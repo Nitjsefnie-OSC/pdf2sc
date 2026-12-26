@@ -19,6 +19,8 @@ def roles(views):
     same_x = lambda a, b: near(a.x0, b.x0, 1) and near(a.x1, b.x1, 1)
     same_y = lambda a, b: near(a.y0, b.y0, 1) and near(a.y1, b.y1, 1)
     fits = [v for v in views if all(v is w or same_x(v, w) or same_y(v, w) for w in views)]
+    if len(views) > 2 and len(fits) > 1:  # all in one column or one row: the front view is the one in the middle
+        fits = [v for v in fits if len({(w.x0 > v.x1, w.x1 < v.x0, w.y0 > v.y1, w.y1 < v.y0) for w in views if w is not v}) == len(views) - 1]
     if len(views) == 2 and fits:
         a, b = views
         front = (a if a.y0 > b.y0 else b) if same_x(a, b) else (a if a.x0 < b.x0 else b)
@@ -46,6 +48,8 @@ class Solver:
         self.marks = [[], [], []]  # per axis: places on the page, counted from the lowest end of the part
         self.steps = [[], [], []]
         self.sizes = [s for s in got["read"]["sizes"] if s["kind"] != "note" and s["value"] is not None and s["points"]]
+        self.radii = []  # (view, arc, radius) of the arcs whose size was read
+        self.used = []  # the sizes of rounds that belong to an arc of a view
         self.depths = [s for s in got["read"]["sizes"] if s["kind"] == "note" and s["about"] == "depth"]
         self._lengths()
 
@@ -78,7 +82,7 @@ class Solver:
     def _of(self, p, q, k):
         """The view that a length belongs to: both of its ends stand at a line or a middle of it."""
         def lines_at(v, value):
-            return any(near(a[k], b[k], 0.05) and near(a[k], value, 0.4) for a, b in v.lines) or any(near(c["centre"][k], value, 0.4) for c in v.arcs) or any(near(e[k], value, 0.4) for a, b in v.lines for e in (a, b))
+            return any(near(a[k], b[k], 0.05) and near(a[k], value, 0.4) for a, b in v.lines + v.dashed) or any(near(c["centre"][k], value, 0.4) for c in v.arcs) or any(near(e[k], value, 0.4) for a, b in v.lines for e in (a, b))
         away = lambda v: max(0, v.y0 - p[1], p[1] - v.y1) if k == 0 else max(0, v.x0 - p[0], p[0] - v.x1)
         fits = [v for v in self.views if lines_at(v, p[k]) and lines_at(v, q[k])]
         if not fits:
@@ -120,6 +124,16 @@ class Solver:
         for i, m in enumerate(self.marks[axis]):
             if near(m, value, 0.5) and i in self.at[axis]:
                 return axis, self.at[axis][i]
+        for v, c, r in self.radii:  # the outermost point of a round: its middle and one radius
+            for j in (0, 1):
+                for sign in (1, -1):
+                    turn = (math.pi / 2 * (j + (0 if sign > 0 else 2)) - c["from"]) % (2 * math.pi)
+                    if RUNS[v.role][j][0] != axis or turn > c["sweep"] + 0.01 or not near(self.on(v, j, c["centre"][j] + sign * c["radius"])[1], value, 0.5):
+                        continue
+                    middle = self.on(v, j, c["centre"][j])[1]
+                    for i, m in enumerate(self.marks[axis]):
+                        if near(m, middle, 0.5) and i in self.at[axis]:
+                            return axis, self.at[axis][i] + sign * RUNS[v.role][j][1] * r
         raise NotBuilt("a place without a size")
 
     def round_sizes(self, view):
@@ -131,6 +145,7 @@ class Solver:
             c = circle(*s["points"]) if len(s["points"]) == 3 else None
             mine = c and next((a for a in view.arcs if math.dist(a["centre"], c[:2]) < 1 and near(a["radius"], c[2], 1)), None)
             if mine:
+                self.used.append(id(s))
                 deep = [d for d in self.depths if math.dist(d["at"], s["at"]) < 1]
                 given.append((mine, s, float("".join(x for x in deep[0]["text"] if x.isdigit() or x == ".")) if deep else None))
         for a in view.arcs:
@@ -144,4 +159,10 @@ class Solver:
             if arc is not a and s["count"] < 2:
                 raise NotBuilt("a round without a size")
             out.append((a, s["value"] / (2 if s["kind"] == "diameter" else 1), s["words"], depth))
+            self.radii.append((view, a, out[-1][1]))
         return out
+
+    def all_used(self):
+        """Every diameter and radius that was read has to belong to a round that is seen."""
+        if any(s["kind"] in ("diameter", "radius") and id(s) not in self.used for s in self.sizes):
+            raise NotBuilt("a diameter or radius of a round that only dashed lines show")

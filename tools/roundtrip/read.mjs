@@ -49,7 +49,7 @@ async function byWidth(page, layers) {
     const part = { fnArray: list.fnArray.filter((_, i) => keep[i]), argsArray: list.argsArray.filter((_, i) => keep[i]) };
     const only = { getViewport: (o) => page.getViewport(o), getOperatorList: async () => part, getTextContent: async () => ({ items: [] }), getAnnotations: async () => [] };
     const { lines, arcs } = await content(only, OPS, layers);
-    if (lines.length || arcs.length) out.push({ width, lines, arcs });
+    if (lines.length || arcs.length) out.push({ width, lines: lines.map(([a, b, dash]) => [a, b, dash ?? false]), arcs });
   }
   return out;
 }

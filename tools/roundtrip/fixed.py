@@ -88,4 +88,5 @@ def check(needs, sheet):
 
 def key(r):
     """What makes two rounds alike on paper."""
-    return (r.axis, round(r.radius, 3), bool(r.hollow), r.full, round(r.depth or 0, 3), bool(r.through))
+    even = lambda v: round(v + 1e-6, 3)  # half of 9.525 is 4.7625: noise must not round it to two numbers
+    return (r.axis, even(2 * r.radius), bool(r.hollow), r.full, even(r.depth or 0), bool(r.through))

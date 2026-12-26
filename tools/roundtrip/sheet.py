@@ -14,6 +14,7 @@ TITLE = 78  # the height kept free for the title block and the line above it
 FIRST, ROW, LETTER = 11.0, 8.0, 2.6  # mm: first row, next rows, width of a letter of 3.5 mm
 TIGHT = 15.0  # a shorter dimension line has its number beside it
 MOST_ROWS = 9
+MARK = 12.0  # mm: how far the line of a section goes beyond the view, so that its thick ends stand free
 SMALLEST = 1.2  # mm on paper: anything smaller cannot be read
 DENSITY = 2.7  # g/cm3: only so that the title block has a weight that belongs to the volume
 
@@ -70,6 +71,8 @@ class Layout:
             right = 14 + LETTER * max(len(text_of(s)) for s in calls) if calls else 6
             right = max(right, 8 + 16 * len(sides)) if sides else right
             margins[view] = {"left": FIRST + ROW * m if m else 6, "right": right, "down": 6 if view == "above" else down, "up": down if view == "above" else 10}
+            if plan.cut and view == "left":
+                margins[view].update(up=MARK + 6, down=MARK + 6)
             self.crowded = max(n, m) > MOST_ROWS
             if self.crowded:
                 return
@@ -150,7 +153,7 @@ def draw(plan, title, design, pdf):
     if plan.cut:
         lows, highs = shape.box
         middle = [(a + b) / 2 for a, b in zip(lows, highs)]
-        reach = (highs[1] - lows[1]) * 0.6
+        reach = (highs[1] - lows[1]) / 2 + MARK / layout.scale
         line = [[middle[2], middle[1] - reach], [middle[2], middle[1] + reach]]
         steps.append(("drawing.view.section", {"parent": views[first], "line": {"kind": "full", "points": line, "arrows": "left"}, "place": {"at": layout.centre["front"]}}))
         names.append("front")
@@ -183,11 +186,10 @@ def dimension(layout, s, sizes):
     if s["kind"] == "length":
         up = s["view"] == "above" and s["across"]
         side = max if up else min
-        chosen = [side((p for p in list_ if p["hidden"] == list_[0]["hidden"] and (p["kind"] != "face") != layout.plan.spin), key=lambda p: p["other"], default=None) or list_[0] for list_ in s["picks"]]
+        chosen = [side((p for p in list_ if p["hidden"] == list_[0]["hidden"]), key=lambda p: p["other"]) for list_ in s["picks"]]
         if all(p["kind"] == "face" for p in chosen):
             out["kind"] = {"faces": {k: {"body": body, "index": p["face"]} for k, p in zip("ab", chosen)}}
         else:
-            chosen = [next(p for p in list_ if p["kind"] != "face") if p["kind"] == "face" else p for p, list_ in zip(chosen, s["picks"])]
             grip = lambda p: {"centre": {"body": body, "index": p["edge"]}} if p["kind"] == "centre" else {"point": [sum(back[k][i] * p["point"][k] for k in range(3)) for i in range(3)]}
             out["kind"] = {"linear": {"a": grip(chosen[0]), "b": grip(chosen[1]), "direction": "horizontal" if s["across"] else "vertical"}}
         away = FIRST + ROW * s["row"]
@@ -228,6 +230,8 @@ def placed(s, reply, layout):
            "at": page([sum(p[i] for p in boxes[0]) / 4 for i in (0, 1)]) if boxes else None,
            "box": [page(p) for p in boxes[0]] if boxes else None, "round_key": key(s["round"]) if "round" in s else None,
            "tips": [page(a["tip"]) for a in drawn.get("arrows", [])]}
+    if "spots" not in s and len(out["tips"]) != 2:
+        raise LeftOut("a size that was drawn without its two arrows")
     if "spots" in s:
         out["circles"] = [[*page(layout.on_paper(s["view"], *x["centre"])), round(x["radius"] * layout.scale * 72 / 25.4, 3)] for x in s["spots"]]
     if s["kind"] == "length":

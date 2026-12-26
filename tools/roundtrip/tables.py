@@ -5,6 +5,9 @@ from collections import Counter
 
 READ = (("right", "Right"), ("not_joined", "Right, not joined"), ("wrong", "Wrong"), ("joined_wrongly", "Wrongly joined"), ("missed", "Missed"), ("invented", "Invented"), ("sure_but_wrong", "Wrong, yet offered as fitting"))
 
+# Reasons of the builder that are the drawing's fault: SolidCraft drew the section, but no hatch in it.
+OURS = ("a hollow without a hatched section",)
+
 
 def causes(records):
     """Counter of (whose, cause) by parts. A part counts once for each cause."""
@@ -23,7 +26,7 @@ def causes(records):
                 out[("reader", f"the scale of the title block was not taken ({r['read']['scale']})")] += 1
             made = r.get("ideal")
             if made and made["state"] == "not built":
-                out[("building", f"not built: {made['why']}")] += 1
+                out[("drawing" if made["why"] in OURS else "building", f"not built: {made['why']}")] += 1
             elif made and made["state"] in ("differs", "failed"):
                 out[("building", "built, but another part" if made["state"] == "differs" else f"SolidCraft refused a step: {made['why']}")] += 1
     return out

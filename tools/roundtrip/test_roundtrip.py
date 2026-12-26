@@ -15,9 +15,12 @@ import own_parts
 from bodies import compare
 from cad import run
 from fixed import check, key, overlap
+from explain import hidden_too
 from linework import NotBuilt, View, outer_loop, slots_of, whole
 from needs import Needs
+from places import Solver, roles
 from plan import Plan, digits
+from rebuild import joint, without_marks
 from score import score
 from shape import LeftOut, load
 from sheet import draw
@@ -94,6 +97,39 @@ class Alone(unittest.TestCase):
         self.assertTrue(whole(View([], [half(20, 0), half(20, math.pi)]).arcs[0]))
         with self.assertRaises(NotBuilt):
             slots_of(View([((20, 15), (50, 15))], [half(20, math.pi / 2), half(50, -math.pi / 2)]), [])
+
+    def test_three_views_in_a_column(self):
+        rect = lambda y: View([((0, y), (90, y)), ((90, y), (90, y + 40)), ((90, y + 40), (0, y + 40)), ((0, y + 40), (0, y))], [])
+        views = [rect(200), rect(0), rect(100)]
+        self.assertIs(roles(views), views[2])
+        self.assertEqual([v.role for v in views], ["below", "above", "front"])
+
+    def test_marks_of_a_section_are_no_outline(self):
+        disc = {"centre": (50, 50), "radius": 40, "from": 0, "sweep": 2 * math.pi, "dash": False}
+        self.assertEqual(without_marks(View([((50, 0), (50, 9.8)), ((50, 90.2), (50, 100))], [disc])).lines, [])
+        square = [((10, 10), (90, 10)), ((90, 10), (90, 90)), ((90, 90), (10, 90)), ((10, 90), (10, 10))]
+        self.assertEqual(len(without_marks(View(square, [disc])).lines), 4)
+
+    def two_views(self, arcs=()):
+        rect = lambda y, more=(): View([((0, y), (90, y)), ((90, y), (90, y + 40)), ((90, y + 40), (0, y + 40)), ((0, y + 40), (0, y))], list(more))
+        views = [rect(100, arcs), rect(0)]
+        roles(views)
+        views[1].dashed = [((25, 0), (25, 40))]
+        return Solver({"read": {"sizes": []}}, views), views, {id(v): outer_loop(v) for v in views}
+
+    def test_a_dashed_line_needs_a_reason(self):
+        with self.assertRaisesRegex(NotBuilt, "dashed lines"):
+            hidden_too(*self.two_views(), [])
+        hidden_too(*self.two_views([{"centre": (30, 120), "radius": 5, "from": 0, "sweep": 2 * math.pi, "dash": False}]), [])
+
+    def test_a_corner_has_to_lie_on_its_round(self):
+        # A side at x = 30 and a round of radius 50 about (0, 0): the corner is at y = 40, whatever place stands near it.
+        arc, end = {"centre": (0, 0)}, (30, -40.1)
+        loop = [((30, 0), None, True), (end, arc, True)]
+        solver = Thing(true=lambda view, k, value: (k, {(0, 30): 30.0, (1, -40.1): 39.9, (0, 0): 0.0, (1, 0): 0.0}[(k, value)]))
+        x, y = joint(solver, Thing(role="front"), loop, 1, [(arc, 50.0)])
+        self.assertAlmostEqual(x, 30)
+        self.assertAlmostEqual(y, 40)
 
     def test_causes_tell_whose_fault(self):
         records = [{"state": "left out", "why": "x"}, {"state": "drawn", "read": {"faults": [("not joined", "Ø9", "Ø9")], "scale": "agree"}, "ideal": {"state": "not built", "why": "y"}}]

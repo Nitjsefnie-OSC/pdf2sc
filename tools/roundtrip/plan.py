@@ -4,6 +4,7 @@ seen best, never the same size twice. Original code."""
 
 import math
 
+from fixed import key
 from shape import LeftOut, SAME_VIEW, VIEWS
 
 HIDDEN = 10  # a size at a hidden line only when no view shows it otherwise
@@ -44,7 +45,7 @@ class Plan:
     def _sizes(self):
         groups = {}
         for r in self.needs.rounds:
-            groups.setdefault((r.axis, round(r.radius, 3), r.hollow, r.full, round(r.depth or 0, 3), bool(r.through)), []).append(r)
+            groups.setdefault(key(r), []).append(r)
         for (axis, *_), group in groups.items():
             if self.spin:
                 self.rounds.append({"view": "front", "kind": "diameter", "side": True, "face": group[0].faces[0], "value": 2 * group[0].radius, "count": 1, "words": None, "depth": None, "round": group[0]})
@@ -61,12 +62,12 @@ class Plan:
     def _callouts(self, axis, group):
         first = group[0]
         left = list(group)
-        for view in sorted(VIEWS, key=COST.get):
+        for seen, view in [(seen, v) for seen in (True, False) for v in sorted(VIEWS, key=COST.get)]:  # hidden ones last
             if VIEWS[view][2][0] != axis or not left:
                 continue
             mine = []
             for r in left:
-                arcs = [x for x in self.shape.views[view] if "centre" in x and x["seen"] and x["edge"] in r.edges]
+                arcs = [x for x in self.shape.views[view] if "centre" in x and x["seen"] >= seen and x["edge"] in r.edges]
                 if arcs:
                     mine.append((r, max(arcs, key=outward)))
             if not mine:
@@ -76,7 +77,7 @@ class Plan:
             value = first.radius * (2 if turn else 1)
             best = max((m[1] for m in mine), key=outward)
             self.rounds.append({"view": view, "kind": "diameter" if turn else "radius", "side": False, "edge": best["edge"], "spot": best, "spots": [m[1] for m in mine], "value": value,
-                                "count": len(mine), "words": "THRU" if first.through else None, "depth": first.depth, "round": first})
+                                "count": len(mine), "words": "THRU" if first.through else None, "depth": first.depth, "round": first, "hidden": not seen})
         if left:
             raise LeftOut("a round that no view shows from its open side")
 
@@ -131,15 +132,26 @@ class Plan:
                 if k not in picks or base not in picks:
                     continue
                 far = 0 if base == self.root[axis] else 0.5 + 1e-3 * abs(at[k] - at[base])
-                cost = COST[view] + far + HIDDEN * (picks[k][0]["hidden"] + picks[base][0]["hidden"])
-                if best is None or cost < best[0]:
-                    best = (cost, view, base, picks)
+                held = self._pair(picks[base], picks[k])
+                if held and (best is None or COST[view] + far + HIDDEN * held[0] < best[0]):
+                    best = (COST[view] + far + HIDDEN * held[0], view, base, held)
         if not best:
             raise LeftOut("a size that no view can carry")
-        cost, view, base, picks = best
+        _, view, base, (hidden, picks) = best
         across = VIEWS[view][0][0] == axis
-        return {"view": view, "kind": "length", "across": across, "axis": axis, "from": base, "to": k, "picks": (picks[base], picks[k]),
-                "value": abs(at[k] - at[base]), "hidden": bool(picks[k][0]["hidden"] or picks[base][0]["hidden"]), "count": 1, "words": None, "depth": None}
+        return {"view": view, "kind": "length", "across": across, "axis": axis, "from": base, "to": k, "picks": picks,
+                "value": abs(at[k] - at[base]), "hidden": hidden > 0, "count": 1, "words": None, "depth": None}
+
+    def _pair(self, one, two):
+        """(hidden ones, picks of both ends) that go together: a dimension holds two faces, or two points or middles."""
+        best = None
+        for faces in ((True, False) if self.spin else (False, True)):
+            both = [[p for p in ends if (p["kind"] == "face") == faces] for ends in (one, two)]
+            if all(both):
+                hidden = both[0][0]["hidden"] + both[1][0]["hidden"]
+                if best is None or hidden < best[0]:
+                    best = (hidden, both)
+        return best
 
     def picks(self, view, axis):
         """{place: [pick, ...]} of a view: what a dimension can take hold of, seen before hidden."""

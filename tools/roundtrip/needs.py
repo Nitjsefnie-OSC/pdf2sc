@@ -115,13 +115,13 @@ class Needs:
                 if not set(e["sides"]) & set(r.faces):
                     continue
                 ends += [p[r.axis] for p in e["ends"]]
-                circle = self.shape.circles.get(n)
-                if circle and circle[0] == r.axis and abs(circle[2] - r.radius) < SAME:
+                heights = [p[r.axis] for p in (*e["ends"], e["mid"])]
+                if max(heights) - min(heights) < EPS:  # square to the axis: a piece of a circle
                     r.edges.append(n)
-                    level = round(circle[1][r.axis], 3)
-                    levels[level] = levels.get(level, 0) + circle[3]
+                    level = round(heights[0], 3)
+                    levels[level] = levels.get(level, 0) + e["long"] / r.radius
             if not levels:
-                raise LeftOut("a round face without a round edge")
+                raise LeftOut("a rounding that ends aslant at both ends")
             r.sweep, r.low, r.high = min(2 * math.pi, max(levels.values())), min(ends), max(ends)
             r.nodes = {a: self.places[a].add(r.centre[a]) for a in range(3) if a != r.axis}
 

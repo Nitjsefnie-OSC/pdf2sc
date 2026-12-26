@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The round trip of #8: STEP file -> drawing (PDF) -> reader -> part -> compared with the STEP file. The reader and the
 builder see only the PDF. Original code; what each step does and from what stands in its own module.
-Usage: python3 tools/roundtrip/roundtrip.py <STEP files or folders>... --out DIR --reader <web/page> --pdfjs <pdf.min.mjs>
+Usage: python3 tools/roundtrip/roundtrip.py <STEP files, folders or lists of pick.py>... --out DIR --reader <web/page> --pdfjs <pdf.min.mjs>
 Writes DIR/results.json (one record for each part) and prints the tables."""
 
 import argparse
@@ -115,7 +115,12 @@ def main():
     ask.add_argument("--reader", required=True)
     ask.add_argument("--pdfjs", required=True)
     args = ask.parse_args()
-    files = sorted(f.resolve() for p in args.parts for f in ([p] if p.is_file() else [*p.glob("*.step"), *p.glob("*.stp")]))
+    files = []
+    for p in args.parts:
+        if p.suffix == ".json":  # a list of pick.py
+            files += [pathlib.Path(f) for f in json.loads(p.read_text(encoding="utf-8"))]
+        else:
+            files += [p.resolve()] if p.is_file() else sorted(f.resolve() for f in p.iterdir() if f.suffix.lower() in (".step", ".stp"))
     records = round_trip(files, args.out.resolve(), {"reader": args.reader, "pdfjs": args.pdfjs})
     print(tables(records))
     return 0

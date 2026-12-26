@@ -96,10 +96,17 @@ const NUMBER = String.raw`(?:\d+ )?\d+ ?[/\u2044] ?\d+|\d+[.,]?\d*|[.,]\d+`;
 const LIMIT = String.raw`[+-] ?(?:${NUMBER})|0+(?:[.,]0*)?|[.,]0+`; // with its sign; only 0 needs none
 const TWO = new RegExp(String.raw`^(${LIMIT})( ?[/;] ?| |(?=[+-]))(${LIMIT})$`);
 
+// The unit behind each limit, when it is the one of the size: ±0.5° of an angle, ±0.1 mm of a length.
+const BEHIND = { degree: / ?(?:°|º|deg\.?)(?= |\/|;|[+-]|$)/gi, mm: / ?mm(?= |\/|;|[+-]|$)/gi, inch: / ?(?:inch|in\.?|")(?= |\/|;|[+-]|$)/gi };
+
 // {tolerance: {upper, lower} or null} or {error}: "±0.1", "0.1", "+0.1 -0.05", "+0.1/-0.05", "+0.2 +0.1", "+0.1 0".
-export function parseTolerance(text) {
-  const s = simple(text).replace(/^\+ ?\/? ?- ?(?=[\d.,])/, "±");
-  if (!s) return { tolerance: null };
+// `unit`: "mm", "inch" or "degree", as the size has it.
+export function parseTolerance(text, unit = null) {
+  const own = BEHIND[unit] ? simple(text).replace(BEHIND[unit], "") : simple(text);
+  const s = own.replace(/^\+ ?\/? ?- ?(?=[\d.,])/, "±");
+  if (!s) return simple(text) ? bad(TOLERANCE) : { tolerance: null };
+  const other = s.match(/\d ?(°|º|deg|mm|inch|in\b|"|')/i);
+  if (other) return bad(`The tolerance says ${other[1]}${unit ? `, but the size is in ${{ mm: "mm", inch: "inches", degree: "degrees" }[unit]}` : ""}. Type only its numbers, such as ±0.1.`);
   const two = s.match(TWO);
   if (two) {
     const [, first, between, second] = two;

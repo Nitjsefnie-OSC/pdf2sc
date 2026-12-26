@@ -19,7 +19,7 @@ What stands on a drawing of one part, as a person or a program read it. The page
 
 ## Rules between the fields
 
-- Number of `points`: length 2, diameter and radius 3 on the circle, angle 3 (the corner first), note 1; or none for a size that is missing on the drawing. All are on the page, and no two are the same.
+- Number of `points`: length 2, diameter and radius 3 on the circle, angle 3 (the corner first), note 1; or none for a size that is missing on the drawing, or that a reader could join to no line. All are on the page, and no two are the same.
 - Lengths have the unit of the drawing, angles have `degree`. A scale needs a unit.
 - A note has `text` and `about`, and no value, unit or tolerance. Only a note has `about`.
 - `tolerance.lower` is not above `tolerance.upper`; both are differences from the value.

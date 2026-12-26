@@ -2,8 +2,10 @@
 // dimensions, where a press on a row shows the place. The form's draft becomes a dimension only by a
 // press of the person. Original code.
 
+import { around, distance } from "./geometry.js";
 import { compare, flags, isOpen } from "./judge.js";
 import { parseTolerance, parseValue, showTolerance, showValue } from "./values.js";
+import { hintsOf, parts, showConfirm, showOthers } from "./proposals.js";
 import { $, app, ask, collect, forms, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
 
 const VIEWS = { front: "Front", top: "Top", bottom: "Bottom", left: "Left side", right: "Right side", back: "Back", section: "Section", detail: "Detail", other: "Another view" };
@@ -43,6 +45,11 @@ function row(d, i) {
     line.append(element("b", "", f.sign), f.text);
     button.append(line);
   }
+  for (const hint of hintsOf(d)) {
+    const line = element("span", "flag hint", "");
+    line.append(element("b", "", "i"), hint);
+    button.append(line);
+  }
   button.onclick = async () => {
     if (await mayLeave()) choose(app.stage.chosen === d.id ? null : d.id);
   };
@@ -54,7 +61,9 @@ function row(d, i) {
 export function showList() {
   const form = $("dimension");
   if ($("list").contains(form)) $("list-title").before(form);
-  $("list").replaceChildren(...app.work.dimensions.map(row));
+  const groups = parts(app.work.dimensions, app.work.drawing);
+  $("list").replaceChildren(...(groups ? groups.flatMap(([title, list]) => [element("li", "group", `${title} (${list.length})`), ...list.map(([d, i]) => row(d, i))]) : app.work.dimensions.map(row)));
+  showConfirm();
   $("list-empty").hidden = app.work.dimensions.length > 0;
   if (draft?.old) rowOf(draft.old.id)?.parentElement.append(form);
 }
@@ -90,15 +99,15 @@ function read(blank = false) {
     Object.assign(d, { about: $("about").value, unit: null, name: old?.name ?? null, text: $("note").value.trim() });
     return d.text ? { d } : { error: "Type what the note says.", field: "note" };
   }
+  if (kind !== "angle" && !unit && !blank) return { error: "First choose millimeters or inches in step 1.", field: "value" };
   if (blank) {
     if (points.length || d.name) return { d };
     return { error: "Type what this size is, such as: thickness of the plate.", field: "name" };
   }
-  if (kind !== "angle" && !unit) return { error: "First choose millimeters or inches in step 1.", field: "value" };
   d.text = $("value").value.trim();
   const { value, error } = parseValue(d.text, kind, unit);
   if (error) return { error, field: "value" };
-  const { tolerance, error: wrong } = parseTolerance($("tolerance").value);
+  const { tolerance, error: wrong } = parseTolerance($("tolerance").value, d.unit);
   if (wrong) return { error: wrong, field: "tolerance" };
   return { d: { ...d, value, tolerance } };
 }
@@ -127,14 +136,75 @@ function showViews(chosen) {
 }
 
 function live() {
-  const { kind, points } = draft;
+  const { kind, points, old } = draft;
   const typed = kind === "note" ? {} : parseValue($("value").value, kind, app.work.drawing.unit);
-  const d = { kind, points, value: typed.value ?? null, unit: null };
+  const d = { kind, points, value: typed.value ?? null, unit: null, read_by: old?.read_by };
   const { text = "", good = false, bad = false } = compare(d, app.work.drawing) ?? {};
   $("measured").textContent = text;
   $("measured").classList.toggle("good", good);
   $("measured").classList.toggle("bad", bad);
   $("form-error").textContent = "";
+}
+
+// What a program has read, how sure it was, and what else it could be. A press on another reading takes it.
+function showDoubt(old, kind) {
+  const by = old?.read_by.who === "reader" && !old.confirmed;
+  $("doubt").hidden = !by;
+  if (!by) return;
+  const hints = app.reading?.hints.get(old.id) ?? [];
+  const sure = old.confidence >= 0.9 ? "quite sure" : old.confidence >= 0.6 ? "fairly sure" : "not sure";
+  $("doubt-text").textContent = [`Read by ${old.read_by.name}: ${old.text ?? "nothing that is a number"}. It is ${sure} (${Math.round(100 * old.confidence)} %).`, ...hints].join(" ");
+  $("doubt-others").hidden = !old.other_readings.length;
+  $("doubt-buttons").replaceChildren(...old.other_readings.map((text) => {
+    const b = element("button", "", text);
+    b.type = "button";
+    b.onclick = () => takeReading(text, kind);
+    return b;
+  }));
+}
+
+// Another reading can also be of another kind: R12 for Ø12, Ø.250 for .250.
+function takeReading(text, kind) {
+  const other = /^[Ø⌀]/.test(text) ? "diameter" : /^R/.test(text) ? "radius" : kind;
+  const { points, old } = draft;
+  if (other !== kind) {
+    const { width, height } = app.work.drawing.page;
+    const now = kind === "length" && points.length ? around(...points, ([x, y]) => x >= 0 && y >= 0 && x <= width && y <= height) : points;
+    if (!now) return say("The marks of this size cannot be used for a circle. Mark it again.", true);
+    app.stage.set({ points: now, kind: other });
+    app.task = { ...app.task, kind: other };
+    openForm(other, now, old);
+    draft.first = "";
+  }
+  // The 10 of "10 x 60" is then the other side of a slot, and no longer how many times.
+  if (old?.count > 1 && text === String(old.count)) {
+    $("count").value = 1;
+    $("more").open = true;
+  }
+  $("value").value = text;
+  return live();
+}
+
+// Sets the points of a size that was read and belongs to no line yet.
+function markPlace() {
+  const { kind } = draft;
+  collect({
+    ...pointTask(kind),
+    full(points) {
+      draft.points = points;
+      $("place").hidden = true;
+      live();
+    },
+  });
+  $("view").focus();
+}
+
+// A text that was not taken as a size: the person marks it, and its words stand in the field.
+let prefill = "";
+export async function startOther(text) {
+  const kind = /[Ø⌀]|DIA/i.test(text) ? "diameter" : /^\s*(?:\d+\s*[xX×]\s*)?R\s*[\d.,]/.test(text) ? "radius" : text.includes("°") ? "angle" : "length";
+  await startTool(document.querySelector(`[data-tool="${kind}"]`));
+  prefill = text.slice(0, 80);
 }
 
 function openForm(kind, points, old = null) {
@@ -148,13 +218,17 @@ function openForm(kind, points, old = null) {
   $("value-field").hidden = note;
   $("value-label").textContent = absent ? "Its value, if you know it" : "What does the drawing say?";
   $("value").placeholder = { length: "such as 120 or 3 7/16", diameter: "such as 9 or Ø9", radius: "such as 5 or R5", angle: "such as 45 or 45° 30'" }[kind] ?? "";
-  $("value").value = (!note && old?.text) || "";
+  $("value").value = (!note && (old ? old.text : prefill)) || "";
+  prefill = "";
+  showDoubt(old, kind);
+  $("place").hidden = !old || note || points.length > 0;
   $("note").value = (note && old?.text) || "";
   $("about").value = old?.about ?? "thread";
   $("name").value = old?.name ?? "";
   $("tolerance").value = showTolerance(old?.tolerance);
   $("count").value = old?.count ?? 1;
-  $("doubtful").checked = old?.doubtful ?? false;
+  // The doubt of a program stands above; here only the person says it.
+  $("doubtful").checked = Boolean(old?.doubtful && (old.confirmed || old.read_by.who === "person"));
   $("more").open = Boolean(old && (old.tolerance || old.count > 1 || old.view));
   showViews(old?.view);
   $("add").textContent = !old ? "Add" : old.confirmed ? "Save the change" : "Yes, this is right";
@@ -174,6 +248,7 @@ function openForm(kind, points, old = null) {
 
 function closeForm() {
   draft = null;
+  prefill = "";
   $("dimension").hidden = true;
   for (const b of document.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", "false");
 }
@@ -213,14 +288,15 @@ export function choose(id) {
   stopTask();
   closeForm();
   const d = app.work.dimensions.find((x) => x.id === id);
-  app.stage.set({ chosen: d?.id ?? null });
+  app.stage.set({ chosen: d?.id ?? null, spot: app.reading?.places.get(id) ?? null });
   showList();
   if (!d) return;
   collect(pointTask(d.kind), d.points.length ? d.points : []);
   if (!d.points.length) collect(null);
   openForm(d.kind, d.points, d);
-  app.stage.reveal(d.points);
-  say(d.points.length ? `Dimension ${app.work.dimensions.indexOf(d) + 1} is marked on the drawing. Drag a point to move it.` : "This size has no place on the drawing.");
+  const place = app.reading?.places.get(id);
+  app.stage.reveal(d.points.length ? d.points : place ?? []);
+  say(d.points.length ? `Dimension ${app.work.dimensions.indexOf(d) + 1} is marked on the drawing. Drag a point to move it.` : place ? "This number was read here, but belongs to no line yet." : "This size has no place on the drawing.");
   rowOf(id).scrollIntoView({ block: "nearest" });
 }
 
@@ -230,15 +306,27 @@ function keep(d) {
   d.view = viewOf($("in-view").value);
   if (old) {
     const first = old.corrected_from ?? { text: old.text, value: old.value };
-    if (d.text !== first.text || d.value !== first.value) d.corrected_from = first;
+    // Also a change of only the tolerance or the count is a correction: text and value are then the same.
+    const beside = (x) => `${x.count} ${showTolerance(x.tolerance)}`;
+    if (d.text !== first.text || d.value !== first.value || beside(d) !== beside(old) || (old.corrected_from?.text === old.text && old.corrected_from?.value === old.value)) d.corrected_from = first;
     list[list.indexOf(old)] = d;
   } else list.push(d);
   const number = list.indexOf(d) + 1;
   choose(null);
   const open = flags(d, app.work.drawing).filter((f) => f.flag !== "corrected");
   say(`${old ? "Changed" : "Added"} ${number}: ${KINDS[d.kind]} ${showValue(d)}. ${open.length ? `${open[0].text}.` : "Choose the next one."}`);
+  if (old && !old.confirmed) {
+    // One by one: the next proposal opens by itself, those that need a look first.
+    const rest = parts(list, app.work.drawing)?.flatMap(([, part]) => part.map(([x]) => x)).find((x) => !x.confirmed);
+    if (rest) {
+      const told = $("hint").textContent;
+      choose(rest.id);
+      say(`${told.replace(/Choose the next one\.$/, "")} Next: ${list.indexOf(rest) + 1}.`);
+      return $("add").focus({ preventScroll: true });
+    }
+  }
   const next = old ? rowOf(d.id) : document.querySelector(`[data-tool="${d.points.length ? d.kind : "absent"}"]`);
-  next?.focus({ preventScroll: true });
+  return next?.focus({ preventScroll: true });
 }
 
 function submit(blank) {
@@ -252,7 +340,7 @@ function submit(blank) {
 // "I cannot read it" keeps the size without a number: a number that is typed there would get lost.
 async function giveUp() {
   const lost = [$("value"), $("tolerance")].map((e) => e.value.trim()).filter(Boolean).join(" ");
-  if (lost && content() !== draft.first && !(await ask(`This keeps the size without a value. Lose what you have typed (${lost})?`, "Yes, lose it"))) return;
+  if (lost && (content() !== draft.first || $("tolerance").value.trim()) && !(await ask(`This keeps the size without a value. Lose what you have typed (${lost})?`, "Yes, lose it"))) return;
   submit(true);
 }
 
@@ -268,6 +356,7 @@ async function remove() {
 
 export function showStep2() {
   choose(null);
+  showOthers();
   for (const [key, value] of Object.entries(app.work.drawing.title_block)) $(key).value = value ?? "";
 }
 
@@ -287,6 +376,7 @@ export function startMark() {
   };
   $("unreadable").onclick = giveUp;
   $("delete").onclick = remove;
+  $("place").onclick = markPlace;
   $("cancel").onclick = stopMark;
   $("stop-mark").onclick = stopMark;
   for (const key of ["part_name", "drawing_number", "revision", "material", "scale"]) {

@@ -12,7 +12,9 @@ export const app = {
   file: null, // {blob, kind, name, example} of the drawing
   stage: null,
   saved: "", // the work as it was last saved or opened
+  untouched: null, // a new work as the page made it, as long as it is in no file; else null
   step: 1,
+  reading: null, // what the page read by itself (proposals.js)
   task: null, // {kind, hints, need, full(points), moved(points), stopped(), stop}: what the points are for
 };
 
@@ -36,8 +38,9 @@ export function newWork({ sha256, kind, pages }, number, { width, height, unit }
   };
 }
 
-export const hasMarks = () => Boolean(app.work && (app.work.dimensions.length || app.work.drawing.scale));
 export const isChanged = () => Boolean(app.work) && write(app.work) !== app.saved;
+// Marks of the person on this page; what the page read by itself, and nobody touched, is not lost.
+export const hasMarks = () => Boolean(app.work && (app.work.dimensions.some((d) => d.confirmed) || (isChanged() && (app.work.dimensions.length || app.work.drawing.scale))));
 
 // Each form says here what is typed in it and not kept yet: a function that gives a text, or "".
 export const forms = [];

@@ -81,6 +81,7 @@ function dimension(d, at, file, views, tell) {
   if (d.view !== null && !views.has(d.view)) tell(`${at}.view`, `there is no view ${show(d.view)}`);
   if (d.kind === "note") {
     if (d.about === null) tell(`${at}.about`, "is needed for a note");
+    if (d.text === null) tell(`${at}.text`, "is needed for a note: what does it say?");
     for (const k of ["value", "unit", "tolerance"]) if (d[k] !== null) tell(`${at}.${k}`, "must be null for a note");
   } else {
     if (d.about !== null) tell(`${at}.about`, "is only for a note");

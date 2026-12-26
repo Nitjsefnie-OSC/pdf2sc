@@ -9,6 +9,9 @@ export const KINDS = { length: "Length", diameter: "Diameter", radius: "Radius",
 export const POINTS = { length: 2, diameter: 3, radius: 3, angle: 3, note: 1 };
 const SHARE = 0.02; // of the value: what a print or a scan is stretched
 const HAND = 0.002; // of the page's longer side: how well a hand sets a point
+// The text reader takes its points from the lines of a CAD program, which are exact (docs/decisions/6-read-cad-pdf.md).
+export const READER = "pdf2sc text reader";
+const DRAWN = { share: 0.01, points: 1.2 };
 
 // Length on the page to true length; null while the scale is not known.
 export const perPage = ({ scale }) => (scale ? scale.distance / distance(scale.from, scale.to) : null);
@@ -25,7 +28,8 @@ export function measure({ kind, points }, drawing) {
 }
 
 // How far value and measure may be apart before the page says that they do not agree.
-export function margin({ kind, points, value }, drawing) {
+export function margin({ kind, points, value, read_by: by }, drawing) {
+  if (kind !== "angle" && by?.who === "reader" && by.name?.startsWith(READER)) return Math.max(DRAWN.share * value, DRAWN.points * perPage(drawing));
   const hand = HAND * Math.max(drawing.page.width, drawing.page.height);
   if (kind === "angle") {
     const side = Math.min(distance(points[0], points[1]), distance(points[0], points[2]));
@@ -49,8 +53,10 @@ export function flags(d, drawing) {
   if (d.kind !== "note" && d.value === null) {
     out.push({ flag: "missing", sign: "!", text: d.points.length ? "No value" : "Missing on the drawing" });
   }
-  if (d.doubtful) out.push({ flag: "doubtful", sign: "?", text: "Not sure" });
-  if (!d.confirmed) out.push({ flag: "unconfirmed", sign: "?", text: `Read by ${d.read_by.name ?? "a program"}, not confirmed` });
+  if (!d.confirmed && d.kind !== "note" && !d.points.length && d.value !== null) out.push({ flag: "unjoined", sign: "!", text: "Not joined to a line of the drawing" });
+  const read = d.read_by.who === "reader" && !d.confirmed && d.confidence !== null; // then its own number says how sure it is
+  if (d.doubtful && !read) out.push({ flag: "doubtful", sign: "?", text: "Not sure" });
+  if (!d.confirmed) out.push({ flag: "unconfirmed", sign: "?", text: read ? `Read by a program, ${Math.round(100 * d.confidence)} % sure, not confirmed` : `Read by ${d.read_by.name ?? "a program"}, not confirmed` });
   if (agrees(d, drawing) === false) {
     out.push({ flag: "differs", sign: "≠", text: `Does not fit: measures ${plain(measure(d, drawing), 2)}${unitSign(d.unit)}` });
   }
@@ -59,7 +65,8 @@ export function flags(d, drawing) {
     out.push({ flag: "differs", sign: "≠", text: `Does not fit: the text says ${d.text}, the value is ${plain(d.value)}${unitSign(d.unit)}` });
   }
   if (d.corrected_from) {
-    out.push({ flag: "corrected", sign: "✎", text: `Corrected, was ${d.corrected_from.text ?? "without a value"}` });
+    const { text, value } = d.corrected_from;
+    out.push({ flag: "corrected", sign: "✎", text: text === d.text && value === d.value ? "Corrected: its tolerance or how many times" : `Corrected, was ${text ?? "without a value"}` });
   }
   return out;
 }

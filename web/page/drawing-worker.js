@@ -6,6 +6,7 @@
 
 let limits;
 let pdfjs = null;
+let reader = null; // content.js and read.js
 let data = null; // of pdf.js: name -> bytes
 let open = null; // {kind, bytes, doc, page, turning, picture, task}; page: the last one that was shown
 
@@ -69,6 +70,7 @@ async function init({ scripts, engine, limits: l }) {
   data = unpack(engine);
   await import(scripts.worker); // pdf.js then does its reading in this same worker
   pdfjs = await import(scripts.main);
+  reader = { ...(await import(scripts.content)), ...(await import(scripts.read)) };
 }
 
 async function openPdf() {
@@ -196,6 +198,13 @@ async function detail({ matrix, width, height }) {
   }
 }
 
+// What the open page says by itself (#5, #6): the texts and lines of a PDF, put together by read.js.
+async function read() {
+  if (!open.page) return { state: "picture", sizes: [], others: [], scale: { state: "none" }, unit: null, turn: 0, tell: [] };
+  const { width, height } = open.page.getViewport({ scale: 1 });
+  return reader.readPage(await reader.content(open.page, pdfjs.OPS, await open.doc.getOptionalContentConfig()), { width, height });
+}
+
 const words = (e) => {
   if (e instanceof Plain) return e.message;
   if (e.name === "PasswordException") return "This PDF is locked with a password. Save a copy without the password and try that.";
@@ -205,7 +214,7 @@ const words = (e) => {
 
 self.onmessage = async ({ data: { id, call, args } }) => {
   try {
-    const result = await { init, start, page, detail }[call](args);
+    const result = await { init, start, page, detail, read }[call](args);
     const bitmap = result instanceof ImageBitmap ? result : result?.bitmap;
     self.postMessage({ id, result }, bitmap ? [bitmap] : []);
   } catch (e) {

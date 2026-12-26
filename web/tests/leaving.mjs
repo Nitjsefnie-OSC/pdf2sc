@@ -33,8 +33,7 @@ async function lose(h, leave) {
 const closing = (h) => h.run(`!dispatchEvent(new Event("beforeunload", { cancelable: true }))`);
 
 async function start(h) {
-  await h.click("example");
-  await h.says("Turn the drawing upright");
+  await h.example();
   assert.equal(await closing(h), false, "nothing is done yet");
   await h.run(`document.querySelector('[name="unit"][value="mm"]').click()`);
   await h.click("set-scale");
@@ -135,8 +134,7 @@ await test("leaving a form", {}, async (h) => {
 });
 
 await test("title block, saved work and Cancel", {}, async (h) => {
-  await h.click("example");
-  await h.says("Turn the drawing upright");
+  await h.example();
   // Cancel for each thing that takes points, in both steps.
   for (const [n, begin, stop] of [[1, "straighten", "stop-straighten"], [1, "set-scale", "stop-scale"], [2, null, "stop-mark"]]) {
     await step(h, n);
@@ -175,7 +173,7 @@ await test("title block, saved work and Cancel", {}, async (h) => {
   await h.click("without");
   assert.equal(await h.run(`${h.id("without")}.hidden`), true);
   await h.choose(example(h));
-  await h.says("Turn the drawing upright");
+  await h.says("The page has read this drawing");
   await step(h, 2);
   assert.equal(await h.run(`${h.id("material")}.value`), "", "a new work");
 

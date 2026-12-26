@@ -32,6 +32,12 @@ The page does not need to know a text to be careful with it. **Every** text near
 
 At the end the page goes through all texts of the drawing once more: each one is in a size, is told beside one, or is in the list "Not taken as sizes". How many are in that list stands in sight in each of the three steps, also while the list is closed. `web/tests/made-up.mjs` tries this with 400 made-up texts at 4400 places.
 
+## Hidden texts
+
+A PDF can hold texts that nobody sees: on a layer that is off, as for the other unit or another language, or invisible ones. They are not read. A visible text at the same place stays: the page finds each letter again in the order in which the file draws it, not by its place.
+
+In a few files that is not certain, for example when an equal text stands outside of the page, or when a part of one text is hidden. Then the text stays, step 1 names it, and its size is doubtful and needs a look of its own. `web/tests/layers.mjs` tries this.
+
 ## How a number finds its line
 
 Arrows (filled, open, slashes) make dimension lines, leaders to circles, and the round lines of angles. A number belongs to the line that it stands on, above, or behind. When two lines are equally near, the length that fits the scale wins, and the page says that there was another one. A number without a line is "not joined".

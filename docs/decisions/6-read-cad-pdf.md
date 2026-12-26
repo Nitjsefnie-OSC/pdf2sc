@@ -8,7 +8,7 @@
 - **Nothing goes in silence.** This is a rule about places, not a list of known words: a text near a size that was not taken in full makes the size doubtful, whatever it says. The price is that more sizes need a look of their own. A check over the whole page then accounts for each text, and the number of those not taken is always in sight. Words beside a number are kept in `name`, in the letters of the drawing. What belongs to no size is listed: loose tolerances, lines without a number, comments in the PDF.
 - **The scale** is set without a question only when the title block and at least two lengths say the same within 2 percent, and the unit is written on the drawing. In every other case the person is asked.
 - **A narrow margin.** Lines of a CAD program are exact, so a size that was read counts as fitting only within 1 percent or 1.2 points of the page, whichever is more. The wider margin of [#2](2-web-page.md) is for marks that a hand sets.
-- **Hidden text is not read**: a layer that is off, and the invisible text that scanners put under a picture, which is a guess of another program.
+- **Hidden text is not read**: a layer that is off, and the invisible text that scanners put under a picture, which is a guess of another program. Only the hidden text itself is left out, never a visible one at its place. When the page cannot tell the two apart, it keeps the text, says so, and makes the size doubtful.
 - **Caps.** 6000 texts, 60 000 lines, 20 seconds. Beyond that the page says that it did not read the drawing, and all works by hand.
 - **A saved work gets nothing added** when it is opened again: a size that the person deleted stays deleted.
 
@@ -23,4 +23,4 @@ The 80 percent, the lowering of the confidence for each doubt, and all margins a
 
 **Known gaps.** Our test drawings and the reader have one author. A drawing in a style that nobody tried can be read wrong; the measure against the line then catches a wrong length, but not a wrong tolerance or count. A tolerance that stands farther from its size than 3 letter heights is only in the list and its number, not at the size.
 
-**Cost to change.** The reader is ten modules without a tie to the page: `readPage(content, page)` in `web/page/read.js` gives plain data. Another reader, also one for scans, can give the same.
+**Cost to change.** The reader is eleven modules without a tie to the page: `readPage(content, page)` in `web/page/read.js` gives plain data. Another reader, also one for scans, can give the same.

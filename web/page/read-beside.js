@@ -26,7 +26,7 @@ function apart(o, s) {
   return along / (3 * em) + across / (1.5 * em);
 }
 
-function heed({ main }, hint, by = 0.9) {
+export function heed({ main }, hint, by = 0.9) {
   main.sure *= by;
   main.look = true;
   main.hints.push(hint);

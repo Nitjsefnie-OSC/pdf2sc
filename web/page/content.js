@@ -3,6 +3,7 @@
 // is off, the invisible text under a scan) is not taken. Path codes and operators: pdf.js, ISO 32000-1. Original code.
 
 import { apply, circle, distance } from "./geometry.js";
+import { inSight } from "./in-sight.js";
 
 // A page with more than this is no drawing of one part, or it is hostile. It is then not read, and says so.
 export const MOST = { texts: 6000, letters: 100_000, lines: 60_000, steps: 400_000 };
@@ -122,9 +123,10 @@ function filled(run, out) {
   if (corners.length >= 3 && corners.length <= 60) out.fills.push(corners);
 }
 
-// Walks through the operators of the page. Returns {lines, arcs, fills, pictures, hidden}, or null when it is too much.
+// Walks through the operators of the page. Returns {lines, arcs, fills, pictures, unseen, drawn: its texts in their
+// order as [{text, hidden}]}, or null when it is too much.
 function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
-  const out = { lines: [], arcs: [], fills: [], pictures: 0, hidden: [], unseen: 0 };
+  const out = { lines: [], arcs: [], fills: [], pictures: 0, drawn: [], unseen: 0 };
   const FILLS = new Set([OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
   const STROKES = new Set([OPS.stroke, OPS.closeStroke, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
   const CLOSES = new Set([OPS.closeStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
@@ -133,10 +135,8 @@ function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
   const stack = [];
   const groups = []; // of marked content: is it hidden?
   let notes = 0; // inside of an annotation
-  let text = [1, 0, 0, 1, 0, 0];
-  let leading = 0;
   let steps = 0;
-  const move = (x, y) => { text = times(text, [1, 0, 0, 1, x, y]); };
+  let letters = 0;
   for (let i = 0; i < fnArray.length; i += 1) {
     const [op, args] = [fnArray[i], argsArray[i]];
     const off = notes > 0 || groups.includes(true);
@@ -154,19 +154,14 @@ function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
     else if (op === OPS.endMarkedContent) groups.pop();
     else if (op === OPS.setDash) state.dash = args[0]?.length > 0;
     else if (op === OPS.setTextRenderingMode) [state.mode] = args;
-    else if (op === OPS.beginText) text = [1, 0, 0, 1, 0, 0];
-    else if (op === OPS.setTextMatrix) text = [...(args.length === 6 ? args : args[0])];
-    else if (op === OPS.setLeading) leading = -args[0];
-    else if (op === OPS.moveText) move(args[0], args[1]);
-    else if (op === OPS.setLeadingMoveText) {
-      leading = args[1];
-      move(args[0], args[1]);
-    } else if (op === OPS.nextLine) move(0, leading);
-    else if (op === OPS.showText && (off || state.mode === 3 || state.mode === 7)) {
-      out.hidden.push(apply(state.m, [text[4], text[5]]));
-      if (!off) out.unseen += 1;
-    }
-    else if (PICTURES.has(op) && !off) {
+    else if (op === OPS.showText && !notes) { // pdf.js does not give the texts of annotations
+      const invisible = state.mode === 3 || state.mode === 7;
+      const text = args[0].map((glyph) => glyph?.unicode ?? "").join("");
+      letters += text.length;
+      if (letters > 4 * MOST.letters) return null;
+      out.drawn.push({ text, hidden: off || invisible });
+      if (invisible && !off) out.unseen += 1;
+    } else if (PICTURES.has(op) && !off) {
       const [w, h] = [Math.hypot(state.m[0], state.m[1]), Math.hypot(state.m[2], state.m[3])];
       out.pictures = Math.max(out.pictures, (w * h) / (viewport.width * viewport.height));
     } else if (op === OPS.constructPath && !off) {
@@ -204,30 +199,35 @@ async function commentsOf(page, viewport) {
   }).filter(({ box }) => box.flat().every(Number.isFinite));
 }
 
-// {texts: [{text, at, along, width, height}], lines: [[a, b, dashed]], arcs, fills, pictures: the share of the
+// {texts: [{text, at, along, width, height, unsure: it may be a hidden one}], lines: [[a, b, dashed]], arcs, fills,
+// pictures: the share of the
 // page that its largest picture has, comments: [{text, box}], unseen: how many texts nobody sees, tooMuch}. `along` is the way of the letters as a unit vector.
 export async function content(page, OPS, layers) {
   const viewport = page.getViewport({ scale: 1 });
   const found = shapes(await page.getOperatorList(), OPS, viewport, layers);
-  const { items } = await page.getTextContent({ disableNormalization: true });
+  // With the marks of the layers pdf.js does not put texts of two layers together.
+  const layered = found?.drawn.some(({ hidden }) => hidden) ?? false;
+  const items = (await page.getTextContent({ disableNormalization: true, includeMarkedContent: layered })).items.filter(({ str }) => typeof str === "string");
   const comments = await commentsOf(page, viewport);
-  const letters = items.reduce((n, { str }) => n + (str?.length ?? 0), 0);
+  const letters = items.reduce((n, { str }) => n + str.length, 0);
   if (!found || items.length > MOST.texts || letters > MOST.letters) return { tooMuch: true, texts: [], lines: [], arcs: [], fills: [], pictures: found?.pictures ?? 0, comments };
   const texts = [];
   let odd = 0; // too small or too large to be read
-  for (const { str, transform, width } of items) {
-    if (!str?.trim() || !transform) continue;
+  const sight = inSight(items.map(({ str }) => str), found.drawn);
+  for (const [i, { transform, width }] of items.entries()) {
+    const seen = sight[i];
+    if (!seen?.text.trim() || !transform) continue;
     const m = times(viewport.transform, transform);
     const size = Math.hypot(m[2], m[3]);
     const long = Math.hypot(m[0], m[1]);
-    const at = [m[4], m[5]];
+    const along = [m[0] / long, m[1] / long];
+    const at = [m[4] + along[0] * width * seen.from, m[5] + along[1] * width * seen.from];
     if (!(size > 0.5 && size < 500 && long > 0) || !at.every(Number.isFinite)) {
       odd += 1;
       continue;
     }
-    if (found.hidden.some((h) => distance(h, at) < 0.5)) continue;
-    texts.push({ text: str, at, along: [m[0] / long, m[1] / long], width, height: size });
+    texts.push({ text: seen.text, at, along, width: width * (seen.to - seen.from), height: size, unsure: seen.unsure });
   }
-  delete found.hidden;
+  delete found.drawn;
   return { ...found, texts, comments, unseen: found.unseen + odd, tooMuch: false };
 }

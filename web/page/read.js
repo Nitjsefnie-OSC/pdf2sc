@@ -4,7 +4,7 @@
 
 import { angle, distance } from "./geometry.js";
 import { arrowsOf, circleAt, circlesOf, fansOf, leaderOf, onCircle, pairsOf } from "./read-lines.js";
-import { beside, general, textOf } from "./read-beside.js";
+import { beside, general, heed, textOf } from "./read-beside.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
 import { frames, sheetOf, wayOf } from "./read-sheet.js";
 import { corners, middle, once, runsOf, shapesNear } from "./read-texts.js";
@@ -145,6 +145,15 @@ function atLines(others, unit, drawn, done) {
   return found;
 }
 
+// A text that may be a hidden one makes the size that it is in doubtful, also as its second unit.
+function mayHide(kept, second, texts) {
+  for (const item of kept) {
+    const runs = [item.r, ...[...second].filter(([, main]) => main === item).map(([r]) => r)];
+    const which = [...new Set(runs.flatMap((r) => r.from))].filter((i) => texts[i].unsure).map((i) => texts[i].text);
+    if (which.length) heed(item, `The file hides a text here. The page cannot tell for sure whether the drawing shows this one: ${which.join(" ")}.`, 0.7);
+  }
+}
+
 // What a person should know about the page and does not see in the list.
 function told(content, others = new Map(), table = 0, unsure = [], bare = 0) {
   const out = [];
@@ -156,6 +165,8 @@ function told(content, others = new Map(), table = 0, unsure = [], bare = 0) {
   if (table) out.push(`${table} numbers stand at no dimension line, so they look like a table or a text. They are below the list in step 2.`);
   if (content.texts.length && content.pictures > 0.1) out.push(`A picture covers ${Math.round(100 * Math.min(1, content.pictures))} % of this page. What stands in it is not read.`);
   if (content.comments?.length) out.push(`This file has comments, stamps or form fields (${content.comments.length}). They are not read as sizes, and stand below the list in step 2.`);
+  const both = content.texts.filter((t) => t.unsure).map((t) => t.text.slice(0, 60));
+  if (both.length) out.push(`This file also has hidden texts, and the page cannot tell for sure whether the drawing shows these: ${most(both)}. Compare them with the drawing.`);
   if (content.unseen) out.push(`Texts of this file that are invisible, very small or very large are not read (${content.unseen}). Compare the drawing with the list.`);
   return out;
 }
@@ -250,6 +261,7 @@ export function readPage(content, page) {
   });
   // Only now, with each size at its line, it is known which texts are left: none of them near a size is passed over.
   beside(kept, kept.filter((item) => doubted(item.main, placeOf(item)?.place, perPoint)), others, near, unit);
+  mayHide(kept, second, texts);
   const sizes = [];
   for (const item of kept) {
     const box = (item.own ?? corners(item.r)).map(round);

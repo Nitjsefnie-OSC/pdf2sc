@@ -1,0 +1,28 @@
+[package]
+name = "pdf2sc-plugin"
+description = "A SolidCraft plugin that makes the confirmed sizes of a pdf2sc file named parameters of the open design"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "Apache-2.0"
+repository = "https://github.com/mkinney/pdf2sc"
+publish = false
+
+# `cdylib` is the module that package.sh wraps as a WebAssembly component; `rlib` lets the tests and
+# the program that writes the manifest use the same code.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# serde and serde_json (MIT or Apache-2.0) read the file into types that refuse unknown fields.
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+# wit-bindgen (Apache-2.0 or MIT) is what SolidCraft's plugin guide uses to speak its interface.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wit-bindgen = "0.64"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

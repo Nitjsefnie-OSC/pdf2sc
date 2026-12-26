@@ -39,6 +39,9 @@ const cases = [
   [plate, (f, d, w) => { w.views[0].lines_up_with[0].view = "v9"; }, /there is no view "v9"/],
   [plate, (f, d, w) => { w.views[1].id = "v1"; }, /"v1" is used twice/],
   [plate, (f, d) => { d[1].id = "d1"; }, /^dimensions\[1\]\.id: "d1" is used twice/],
+  [plate, (f, d) => { d[1].key = d[0].key; }, /^dimensions\[1\]\.key: "[0-9a-f]{16}" is used twice/],
+  [plate, (f, d) => { d[0].key = "D1"; }, /^dimensions\[0\]\.key: has a form that is not allowed/],
+  [plate, (f, d) => { d[0].key = null; }, /^dimensions\[0\]\.key: must be string/],
   [plate, (f, d) => { d[0].points.pop(); }, /a length needs 2, and has 1/],
   [plate, (f, d) => { d[0].points[1] = [900, 400]; }, /^dimensions\[0\]\.points\[1\]: is not on the page/],
   [plate, (f, d) => { d[0].points[1] = d[0].points[0]; }, /two of them are the same/],
@@ -67,6 +70,9 @@ for (const [file, change, message] of cases) {
   const found = broken(file, change);
   assert.ok(found.some((p) => message.test(p)), `${message} is not in ${JSON.stringify(found)}`);
 }
+
+// A file from before the key was added has none, and is right.
+assert.deepEqual(broken(plate, (f, d) => { for (const x of d) delete x.key; }), []);
 
 // Hostile files: an answer, short and soon.
 const bytes = (s) => new TextEncoder().encode(s);

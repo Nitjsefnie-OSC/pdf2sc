@@ -46,6 +46,13 @@ def gusset(a, b, r, high):
     return solid([("line", [0.0, 0.0], q), ("line", q, p), ("arc", c, p, [0.0, c[1]], False), ("line", [0.0, c[1]], [0.0, 0.0])], high, [(r + 2, r + 2, 6)])
 
 
+def bow(a, b, r, high):
+    """A plate with one side that is a flat arc: its middle lies far below the plate."""
+    c = [a / 2, b - math.sqrt(r * r - a * a / 4)]
+    p, q = [0.0, float(b)], [float(a), float(b)]
+    return solid([("line", [0.0, 0.0], [q[0], 0.0]), ("line", [q[0], 0.0], q), ("arc", c, q, p, False), ("line", p, [0.0, 0.0])], high)
+
+
 def fork(a, b, h, wall, d):
     """Two walls on a floor with one hole through both."""
     return [own_parts.box(0, 0, 0, a, b, h), own_parts.box(wall, 0, wall, a - 2 * wall, b, h, "cut"), own_parts.hole(0, b / 2, h - d, d, a, "X")]
@@ -89,6 +96,19 @@ class Smooth(unittest.TestCase):
             drawn = draw_one(step, None, folder, True)
             self.assertEqual(drawn["state"], "drawn", drawn.get("why"))
             return built(ideal(read(folder / f"{drawn['number']}.pdf", {"reader": str(REPO / "web/page"), "pdfjs": str(PDFJS)}), drawn["sheet"]), step, drawn)["state"]
+
+    def test_nothing_stands_off_the_paper(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = pathlib.Path(folder)
+            for r, far in ((300, True), (45, False)):  # the middle of the second one is 25 mm below the plate
+                step = folder / f"bow-{r}.step"
+                run([*bow(60, 20, r, 6), ("file.export_step", {"path": str(step)})])
+                drawn = draw_one(step, None, folder, False)
+                self.assertEqual("a middle far off the part" in drawn["gaps"], far)
+                self.assertEqual(draw_one(step, None, folder, True)["state"], "left out" if far else "drawn")
+                wide, high = (v * 72 / 25.4 for v in drawn["sheet"]["paper"])
+                for s in drawn["sheet"]["sizes"]:
+                    self.assertTrue(all(0 < x < wide and 0 < y < high for x, y in s["tips"] + s["box"]), s["text"])
 
     def test_one_hole_through_two_walls(self):
         self.way(fork(50, 40, 36, 6, 10), ["50", "6", "44", "6", "40", "36", "26", "20", "Ø10 THRU"], whole=False)

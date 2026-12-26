@@ -12,6 +12,7 @@ PAPERS = [("iso-a3-part", 420, 297), ("iso-a2-part", 594, 420), ("iso-a1-part", 
 EDGE = (22, 12)  # the border: left, and the other sides
 TITLE = 78  # the height kept free for the title block and the line above it
 FIRST, ROW, LETTER = 11.0, 8.0, 2.6  # mm: first row, next rows, width of a letter of 3.5 mm
+CALL = 9.0  # mm from one callout to the next
 TIGHT = 15.0  # a shorter dimension line has its number beside it
 MOST_ROWS = 14
 MARK = 12.0  # mm: how far the line of a section goes beyond the view, so that its thick ends stand free
@@ -44,6 +45,7 @@ def rows_of(sizes, scale):
             rows.append([])
             row = len(rows) - 1
         rows[row].append((low, high))
+        size["span"] = (low, high)
         size["row"] = row
     return len(rows)
 
@@ -71,6 +73,13 @@ class Layout:
             right = 14 + LETTER * max(len(text_of(s)) for s in calls) if calls else 6
             right = max(right, 8 + 16 * len(sides)) if sides else right
             margins[view] = {"left": FIRST + ROW * m if m else 6, "right": right, "down": 6 if view == "above" else down, "up": down if view == "above" else 10}
+            room = margins[view]
+            for list_, ends, near, far in ((across, (u[0], u[1]), "left", "right"), (upright, (v[0], v[1]), "down", "up")):
+                for s in list_:  # the middle of a large arc can lie beside the part, and a short size has its number there
+                    room[near] = max(room[near], ends[0] * scale - s["span"][0] + 2)
+                    room[far] = max(room[far], s["span"][1] - ends[1] * scale + 2)
+            column = (CALL * len(calls) - (v[1] - v[0]) * scale) / 2
+            room.update(up=max(room["up"], column), down=max(room["down"], column))
             if plan.cut and view == "left":
                 margins[view].update(up=MARK + 6, down=MARK + 6)
             self.crowded = max(n, m) > MOST_ROWS
@@ -111,6 +120,13 @@ def reaches(plan):
         s["reach"] = sorted((at[s["from"]] * sign, at[s["to"]] * sign))
 
 
+def beside(plan, s):
+    """How far a size reaches beyond the part."""
+    axis, sign = VIEWS[s["view"]][0 if s["across"] else 1]
+    low, high = sorted((plan.shape.box[0][axis] * sign, plan.shape.box[1][axis] * sign))
+    return max(low - s["reach"][0], s["reach"][1] - high)
+
+
 class Bad(Exception):
     """These sizes cannot stand on the sheet: (sizes, why)."""
 
@@ -122,6 +138,9 @@ def arrange(plan):
     reaches(plan)
     lows, highs = plan.shape.box
     longest = max(b - a for a, b in zip(lows, highs))
+    far = [s for s in plan.lengths if beside(plan, s) > longest]
+    if far:
+        raise Bad(far, "a middle far off the part")
     sizes = [s["value"] for s in plan.lengths + plan.rounds]
     fallback, crowded = None, None
     for paper in PAPERS:
@@ -259,7 +278,7 @@ def dimension(layout, s, sizes):
     k = [t is s for t in mine].index(True)
     x, _ = layout.on_paper(s["view"], b, d)
     middle = layout.on_paper(s["view"], b, (c + d) / 2)[1]
-    out["text_to_mm"] = [x + 12 + LETTER * len(text_of(s)) / 2, middle + 9.0 * (k - (len(mine) - 1) / 2)]
+    out["text_to_mm"] = [x + 12 + LETTER * len(text_of(s)) / 2, middle + CALL * (k - (len(mine) - 1) / 2)]
     out["override_text"] = text_of({**s, "value": 0}).replace({"diameter": "Ø0", "radius": "R0"}[s["kind"]], "{value}")
     return out
 
@@ -284,6 +303,9 @@ def placed(s, reply, layout):
         return None
     out["slip"] = max(abs(out["value"] - s["value"]), abs((out["depth"] or 0) - (s["depth"] or 0)))
     if "spots" not in s and len(out["tips"]) != 2:
+        return None
+    wide, tall = (v * 72 / 25.4 for v in layout.paper[1:])
+    if not all(0 <= x <= wide and 0 <= y <= tall for x, y in out["tips"] + (out["box"] or [])):
         return None
     if "spots" in s:
         out["circles"] = [[*page(layout.on_paper(s["view"], *x["centre"])), round(x["radius"] * layout.scale * 72 / 25.4, 3)] for x in s["spots"]]

@@ -69,6 +69,18 @@ check("two sizes in rows close together are two sizes, not two limits", () => {
   assert.ok(got.sizes.every((s) => !s.tolerance && !s.words));
 });
 
+// A short dimension with its number beside it: the arrows point inwards, and the piece of line under the number is drawn
+// for itself, as in the PDFs of SolidCraft.
+const beside = (t, x0, x1, y) => ({
+  lines: [[[x0, 20], [x0, y + 5]], [[x1, 20], [x1, y + 5]], [[x0 - 16, y], [x1 + 10, y]], [[x1 + 10, y], [x1 + 50, y]]],
+  fills: [arrow([x0, y], [1, 0]), arrow([x1, y], [-1, 0])],
+  texts: [text(t, x1 + 12, y - 4)],
+});
+check("two short sizes in rows with their numbers beside them are two sizes", () => {
+  const got = page(both(beside("1.635", 100, 104.6, 122), beside("1.768", 98, 103, 100)));
+  assert.deepEqual(got.sizes.map((s) => [s.text, s.points.length, s.tolerance ?? null]).sort(), [["1.635", 2, null], ["1.768", 2, null]]);
+});
+
 check("nor the parts of a fraction, when the line of one is short", () => {
   const got = page(both(level("160", 60, 124, 100, 80), level("190", 50, 126, 122.7, 78)));
   assert.deepEqual(said(got), [["length", 160, 2], ["length", 190, 2]]);

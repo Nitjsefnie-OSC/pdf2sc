@@ -261,7 +261,23 @@ function inRows(near, up, down) {
     .filter((s) => s.line).map(({ line }) => [up.local(line[0]), up.local(line[1])].sort((p, q) => p[0] - q[0])).filter(([a, b]) => Math.abs(a[1] - b[1]) < 0.1);
   const between = all.filter(([a, b]) => a[1] > v0 && a[1] < v1 && Math.min(u1, b[0]) - Math.max(u0, a[0]) > 0.5 * (u1 - u0));
   const own = ([a, b]) => a[1] > down.y - 1.1 * em && a[1] < up.y + 1.9 * em && b[0] > u0 - em && a[0] < u1 + em && between.every(([c]) => Math.abs(c[1] - a[1]) > 0.5);
-  return between.some((l) => arrowed(near, up, l)) && all.some((l) => own(l) && arrowed(near, up, l));
+  return between.some((l) => arrowed(near, up, whole(near, up, l))) && all.some((l) => own(l) && arrowed(near, up, whole(near, up, l)));
+}
+
+// A level line with the pieces that go on from its ends: the part under a number is often drawn for itself.
+function whole(near, r, [a, b]) {
+  const ends = [a, b];
+  for (const i of [0, 1]) {
+    for (let step = 0; step < 4; step += 1) {
+      const [x, y] = ends[i];
+      const next = near.in(boxOf([r.corner(x, y), r.corner(x, y)]).map((v, k) => v + (k < 2 ? -0.8 : 0.8))).filter((s) => s.line)
+        .map(({ line }) => [r.local(line[0]), r.local(line[1])].sort((p, q) => p[0] - q[0]))
+        .find(([p, q]) => Math.abs(p[1] - y) < 0.3 && Math.abs(q[1] - y) < 0.3 && Math.abs([q, p][i][0] - x) < 0.8 && Math.abs(q[0] - p[0]) > 0.8);
+      if (!next) break;
+      ends[i] = next[i];
+    }
+  }
+  return ends;
 }
 
 // Is there an arrow on the level line a-b: the corner of a filled one, or a short slanted line of an open one or a slash?

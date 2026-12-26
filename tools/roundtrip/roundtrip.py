@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
 """The round trip of #8: STEP file -> drawing (PDF) -> reader -> part -> compared with the STEP file. The reader and the
 builder see only the PDF. Original code; what each step does and from what stands in its own module.
-Usage: python3 tools/roundtrip/roundtrip.py <STEP files, folders or lists of pick.py>... --out DIR --reader <web/page> --pdfjs <pdf.min.mjs>
-Writes DIR/results.json (one record for each part) and prints the tables."""
+Usage: python3 tools/roundtrip/roundtrip.py <STEP files or folders>... --out DIR --reader <web/page> --pdfjs <pdf.min.mjs>
+       python3 tools/roundtrip/roundtrip.py --sorted DIR --root <folder> --part work|aside ... (DIR: what sort.py wrote)
+Drawings and readings stand in journals below --out: a run that was stopped goes on, and a new reader (--as NAME) does not
+draw again. Prints the tables."""
 
 import argparse
 import copy
+import hashlib
 import json
 import math
 import pathlib
 import subprocess
 import sys
-from concurrent.futures import ProcessPoolExecutor
 
 from bodies import compare, plain
-from cad import CadError
-from fixed import check
+from cad import CadError, Late, found, left, limit, run
+from fixed import check, fixes
+from journal import WORKERS, work
 from linework import NotBuilt
 from needs import Needs
 from plan import Plan
@@ -23,13 +26,17 @@ from rebuild import build
 from score import score
 from shape import LeftOut, load
 from sheet import draw
+from sort import aside_of, refuse_repo, sort
 from tables import tables
 
-WORKERS = 5  # each runs one program at a time
+LATE = "not finished within a minute"
 
 
 def read(pdf, tools):
-    done = subprocess.run(["nice", "node", str(pathlib.Path(__file__).with_name("read.mjs")), tools["reader"], tools["pdfjs"], str(pdf)], capture_output=True, text=True, timeout=120)
+    try:
+        done = subprocess.run(["nice", "node", str(pathlib.Path(__file__).with_name("read.mjs")), tools["reader"], tools["pdfjs"], str(pdf)], capture_output=True, text=True, timeout=left())
+    except subprocess.TimeoutExpired as late:
+        raise Late(LATE) from late
     if done.returncode:
         raise RuntimeError(done.stderr[-300:])
     return json.loads(done.stdout)
@@ -54,75 +61,125 @@ def ideal(got, sheet):
     return {**got, "read": {**got["read"], "state": "read", "sizes": sizes}}
 
 
-def built(got, step, frame, mirrored=False):
+def built(got, step, drawn):
     """What becomes of the part when it is built from this reading."""
     try:
-        kind, commands, body = build(copy.deepcopy(got))
+        with limit():
+            kind, commands, body = build(copy.deepcopy(got))
+            out = compare(step, drawn["frame"], commands, body, drawn["sheet"]["slip"])
     except NotBuilt as why:
         return {"state": "not built", "why": str(why)}
-    try:
-        out = compare(step, frame, commands, body, mirrored)
+    except Late:
+        return {"state": "failed", "why": LATE}
     except (CadError, StopIteration) as why:
-        return {"state": "failed", "kind": kind, "why": plain(str(why))}
+        return {"state": "failed", "why": plain(str(why))}
     return {"state": "same" if out["same"] else "differs", "kind": kind, **out}
 
 
-def one(step, out, tools, number):
-    """The whole way of one part. The name in the record is a number, so that a table never names a part."""
+def name_of(step, body=None):
+    """A part's name in the results is a number, so that a table never names a part."""
+    return hashlib.sha256(str(step).encode()).hexdigest()[:12] + ("" if body is None else f"-{body + 1}")
+
+
+def alone(step, body, folder):
+    """One body of a file with several, as a file of its own."""
+    if body is None:
+        return step
+    out = folder / f"{name_of(step, body)}.step"
+    if not out.exists():
+        names = [b["name"] for b in run([("inspect.measure", {})], start=step)[0]["bodies"]]
+        if len(set(names)) < len(names):
+            raise LeftOut("bodies that share a name")
+        folder.mkdir(parents=True, exist_ok=True)
+        run([("file.export_step", {"path": str(out), "bodies": [names[body]]})], start=step)
+    return out
+
+
+def draw_one(step, body, out, strict):
+    """The sheet of one part, or why there is none."""
+    number = name_of(step, body)
     record = {"number": number}
     try:
-        shape, spin = load(step)
-        needs = Needs(shape)
-        plan = Plan(needs, spin)
-        record["faces"] = len(shape.faces)
-        pdf = out / f"{number}.pdf"
-        sheet = draw(plan, f"Part {number}", out / f"{number}.sc", pdf)
-        check(needs, sheet)
+        with limit():
+            step = alone(step, body, out / "bodies")
+            shape, spin = load(step, strict)
+            needs = Needs(shape)
+            plan = Plan(needs, spin)
+            record["faces"] = len(shape.faces)
+            sheet = draw(plan, f"Part {number}", out / f"{number}.sc", out / f"{number}.pdf")
+            if strict:
+                check(needs, sheet)
+            gaps = [] if strict else fixes(needs, sheet)
     except LeftOut as why:
         return {**record, "state": "left out", "why": str(why)}
+    except Late:
+        return {**record, "state": "left out", "why": LATE}
     except CadError as why:
         return {**record, "state": "left out", "why": f"SolidCraft: {plain(str(why))}"}
-    record.update(state="drawn", sheet=sheet, frame=shape.frame, hidden=sum(s["hidden"] for s in sheet["sizes"]))
-    got = read(pdf, tools)
+    finally:
+        for old in out.glob(f"{number}.sc*"):  # the design is large, and can be made again
+            old.unlink()
+    return {**record, "state": "drawn", "step": str(step), "sheet": sheet, "frame": shape.frame, "hidden": sum(s["hidden"] for s in sheet["sizes"]), "gaps": gaps}
+
+
+def read_one(drawn, out, tools):
+    """What the reader makes of a sheet, and what is built from that."""
+    try:
+        with limit():
+            got = read(out / f"{drawn['number']}.pdf", tools)
+    except Late:
+        return {"read": None, "why": LATE}
     if got.get("error"):
-        return {**record, "read": None, "why": got["error"]}
-    record["read"] = score(sheet["sizes"], got["read"])
-    record["built"] = built(got, step, shape.frame)
+        return {"read": None, "why": got["error"]}
+    record = {"read": score(drawn["sheet"]["sizes"], got["read"])}
+    if drawn["gaps"]:
+        return record
+    record["built"] = built(got, drawn["step"], drawn)
     if record["built"]["state"] != "same":
-        record["ideal"] = built(ideal(got, sheet), step, shape.frame)
+        record["ideal"] = built(ideal(got, drawn["sheet"]), drawn["step"], drawn)
     return record
 
 
-def job(args):
-    try:
-        return one(*args)
-    except Exception as error:  # a fault of ours: counted as one, never hidden
-        return {"number": args[3], "state": "our fault", "why": f"{type(error).__name__}: {plain(str(error))}"}
-
-
-def round_trip(files, out, tools, workers=WORKERS):
+def round_trip(jobs, out, tools, strict=True, label="read", workers=WORKERS):
+    """jobs: {key: (file, body or None)}. Returns the records of all parts, drawn and read."""
     out.mkdir(parents=True, exist_ok=True)
-    with ProcessPoolExecutor(workers) as pool:
-        records = list(pool.map(job, [(f, out, tools, i + 1) for i, f in enumerate(files)]))
-    (out / "results.json").write_text(json.dumps(records, indent=1), encoding="utf-8")
-    return records
+    drawn = work({k: (step, body, out, strict) for k, (step, body) in jobs.items()}, draw_one, out / "drawn.jsonl", workers)
+    ready = {k: r for k, r in drawn.items() if r["state"] == "drawn"}
+    seen = work({k: (r, out, tools) for k, r in ready.items()}, read_one, out / f"{label}.jsonl", workers)
+    return {k: {**r, **seen.get(k, {})} for k, r in drawn.items()}
 
 
 def main():
     ask = argparse.ArgumentParser()
-    ask.add_argument("parts", nargs="+", type=pathlib.Path)
+    ask.add_argument("parts", nargs="*", type=pathlib.Path)
+    ask.add_argument("--sorted", type=pathlib.Path, help="the folder that sort.py wrote for --root")
+    ask.add_argument("--root", type=pathlib.Path)
+    ask.add_argument("--part", choices=("work", "aside"), default="work")
     ask.add_argument("--out", type=pathlib.Path, required=True)
     ask.add_argument("--reader", required=True)
     ask.add_argument("--pdfjs", required=True)
+    ask.add_argument("--as", dest="label", default="read", help="a name for this reader: its readings get a journal of their own")
+    ask.add_argument("--workers", type=int, default=WORKERS)
     args = ask.parse_args()
-    files = []
+    out = refuse_repo(args.out)
+    # A missing program would leave out every part and still look like a result.
+    print(found())
+    for needed in (pathlib.Path(args.pdfjs), pathlib.Path(args.reader) / "read.js"):
+        if not needed.is_file():
+            sys.exit(f"not there: {needed}")
+    jobs, families = {}, None
+    if args.sorted:
+        root = args.root.resolve()
+        every = sort(root, args.sorted, args.workers)
+        away = aside_of(every)
+        mine = {k: r for k, r in every.items() if r["simple"] and (k in away) == (args.part == "aside")}
+        jobs = {k: (str(root / k), None) for k in mine}
+        families = {k: r["family"] for k, r in mine.items()}
     for p in args.parts:
-        if p.suffix == ".json":  # a list of pick.py
-            files += [pathlib.Path(f) for f in json.loads(p.read_text(encoding="utf-8"))]
-        else:
-            files += [p.resolve()] if p.is_file() else sorted(f.resolve() for f in p.iterdir() if f.suffix.lower() in (".step", ".stp"))
-    records = round_trip(files, args.out.resolve(), {"reader": args.reader, "pdfjs": args.pdfjs})
-    print(tables(records))
+        files = [p.resolve()] if p.is_file() else sorted(f.resolve() for f in p.iterdir() if f.suffix.lower() in (".step", ".stp"))
+        jobs.update({str(f): (str(f), None) for f in files})
+    done = round_trip(jobs, out, {"reader": args.reader, "pdfjs": args.pdfjs}, label=args.label, workers=args.workers)
+    print(tables(done, families, causes_too=args.part != "aside"))
     return 0
 
 

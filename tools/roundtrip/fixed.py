@@ -23,6 +23,17 @@ def overlap(a, b):
     return all(min(max(p[i] for p in a), max(p[i] for p in b)) - max(min(p[i] for p in a), min(p[i] for p in b)) > 1 for i in (0, 1))
 
 
+def fixes(needs, sheet):
+    """Why the sizes do not fix the part, as a list; empty when they do."""
+    gaps = list(needs.shape.gaps.found)
+    if not gaps:
+        try:
+            check(needs, sheet)
+        except LeftOut as why:
+            gaps.append(str(why))
+    return gaps
+
+
 def check(needs, sheet):
     """LeftOut when a place or radius of the part does not follow from the texts, or follows wrongly."""
     sizes = sheet["sizes"]

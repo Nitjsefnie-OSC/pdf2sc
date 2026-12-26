@@ -45,7 +45,21 @@ def axis_of(d):
     return None
 
 
-def survey(path):
+class Gaps:
+    """What a part has that its sheet will not say. Strict: the first gap leaves the part out. Else the gaps are
+    collected, the sheet gets the sizes that can be given, and nobody may say that it fixes the part."""
+
+    def __init__(self, strict=True):
+        self.strict, self.found = strict, []
+
+    def miss(self, why):
+        if self.strict:
+            raise LeftOut(why)
+        if why not in self.found:
+            self.found.append(why)
+
+
+def survey(path, gaps):
     """What a part is made of, or LeftOut. The first look: one body, only planes, cylinders and cones, not too much."""
     measure = run([("inspect.measure", {})], start=path)[0]
     bodies = measure["bodies"]
@@ -57,17 +71,17 @@ def survey(path):
     kinds = body["face_types"]
     odd = sorted(k for k, n in kinds.items() if n and k not in ("plane", "cylinder", "cone"))
     if odd:
-        raise LeftOut("free, ball or ring faces")
+        gaps.miss("free, ball or ring faces")
     if body["faces"] > MOST_FACES:
-        raise LeftOut(f"more than {MOST_FACES} faces")
+        gaps.miss(f"more than {MOST_FACES} faces")
     return body
 
 
 class Shape:
     """One body: `faces`, `edges` and `views` in the frame of the sheet, and `box`, volume and name."""
 
-    def __init__(self, path, body, frame):
-        self.path, self.body, self.frame = path, body["name"], frame
+    def __init__(self, path, body, frame, gaps):
+        self.path, self.body, self.frame, self.gaps = path, body["name"], frame, gaps
         self.volume = body["volume_mm3"]
         steps = [("model.faces", {"body": self.body}), ("model.edges", {"body": self.body})]
         for right, up, eye in VIEWS.values():
@@ -192,8 +206,9 @@ def turning_axis(faces):
     return axis
 
 
-def load(path):
+def load(path, strict=True):
     """(Shape, turned) of a STEP file, or LeftOut."""
-    body = survey(path)
+    gaps = Gaps(strict)
+    body = survey(path, gaps)
     frame, spin = frame_of(path, body)
-    return Shape(path, body, frame), spin
+    return Shape(path, body, frame, gaps), spin

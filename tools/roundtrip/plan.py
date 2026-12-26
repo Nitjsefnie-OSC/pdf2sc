@@ -5,7 +5,7 @@ seen best, never the same size twice. Original code."""
 import math
 
 from fixed import key
-from shape import LeftOut, SAME_VIEW, VIEWS
+from shape import SAME_VIEW, VIEWS
 
 HIDDEN = 10  # a size at a hidden line only when no view shows it otherwise
 COST = {"front": 0, "above": 1, "right": 2, "left": 4, "below": 5}
@@ -25,7 +25,7 @@ def outward(arc):
 class Plan:
     def __init__(self, needs, spin):
         self.needs, self.shape, self.spin = needs, needs.shape, spin
-        self.lengths, self.rounds = [], []
+        self.lengths, self.rounds, self.miss, self._held = [], [], needs.shape.gaps.miss, {}
         self.cut = spin and any(r.hollow for r in needs.rounds)
         self.known = [set(), set(), set()]
         self.root = [self._root(a) for a in range(3)]
@@ -79,7 +79,7 @@ class Plan:
             self.rounds.append({"view": view, "kind": "diameter" if turn else "radius", "side": False, "edge": best["edge"], "spot": best, "spots": [m[1] for m in mine], "value": value,
                                 "count": len(mine), "words": "THRU" if first.through else None, "depth": first.depth, "round": first, "hidden": not seen})
         if left:
-            raise LeftOut("a round that no view shows from its open side")
+            self.miss("a round that no view shows from its open side")
 
     # --- places
 
@@ -117,7 +117,11 @@ class Plan:
         for k in order:
             if k in known:
                 continue
-            self.lengths.append(self._length(axis, k))
+            length = self._length(axis, k)
+            if not length:
+                self.miss("a size that no view can carry")
+                continue
+            self.lengths.append(length)
             known.add(k)
             self._follow(axis)
 
@@ -136,7 +140,7 @@ class Plan:
                 if held and (best is None or COST[view] + far + HIDDEN * held[0] < best[0]):
                     best = (COST[view] + far + HIDDEN * held[0], view, base, held)
         if not best:
-            raise LeftOut("a size that no view can carry")
+            return None
         _, view, base, (hidden, picks) = best
         across = VIEWS[view][0][0] == axis
         return {"view": view, "kind": "length", "across": across, "axis": axis, "from": base, "to": k, "picks": picks,
@@ -155,6 +159,9 @@ class Plan:
 
     def picks(self, view, axis):
         """{place: [pick, ...]} of a view: what a dimension can take hold of, seen before hidden."""
+        held = self._held.get((view, axis))
+        if held and held[0] == len(self.needs.places[axis].at):
+            return held[1]
         found = {}
         (ra, rs), (ua, us), _ = VIEWS[view]
         own = 0 if ra == axis else 1
@@ -194,4 +201,10 @@ class Plan:
                     add(k, {"kind": "corner", "point": end, "other": spot[1 - own], "hidden": hidden})
         for list_ in found.values():
             list_.sort(key=lambda p: p["hidden"])
+        self._held[(view, axis)] = (len(at), found)
         return found
+
+    def without(self, sizes):
+        """The plan without these sizes. What they would have said is a gap from now on."""
+        self.lengths = [s for s in self.lengths if all(s is not x for x in sizes)]
+        self.rounds = [s for s in self.rounds if all(s is not x for x in sizes)]

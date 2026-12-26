@@ -101,7 +101,17 @@ class Solver:
                     _, middle = self.on(view, k, c["centre"][k])
                     self.steps[axis].append((self.mark(axis, side), self.mark(axis, middle), value if middle > side else -value))
 
+    def _middle_line(self):
+        """Where no size runs along an axis, the part lies evenly about one middle, and that is the place to count from.
+        A round with another middle still has no size then."""
+        for v, c, _ in self.radii:
+            for k in (0, 1):
+                axis, value = self.on(v, k, c["centre"][k])
+                if not self.marks[axis]:
+                    self.mark(axis, value)
+
     def solve(self):
+        self._middle_line()
         self.at = []
         for axis in range(3):
             marks, steps = self.marks[axis], self.steps[axis]

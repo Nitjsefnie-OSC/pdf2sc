@@ -60,8 +60,8 @@ class Alone(unittest.TestCase):
         self.assertFalse(overlap(box((0, 0)), box((10, 0))))
 
     def test_a_radius_needs_its_size(self):
-        r = Thing(axis=2, radius=4.5, hollow=True, full=True, depth=None, through=True)
-        needs = Thing(rounds=[r, r], rims=[], ties=[], places=[Thing(at=[0.0])] * 3)
+        r, other, behind = (Thing(axis=2, centre=[x, 0.0, None], radius=4.5, hollow=True, full=True, depth=None, through=True) for x in (0.0, 20.0, 20.0))
+        needs = Thing(rounds=[r, other, behind], rims=[], ties=[], places=[Thing(at=[0.0])] * 3)
         size = {**length(9, 0, 0), "kind": "diameter", "text": "2× Ø9 THRU", "round_key": key(r)}
         check(needs, {"turned": False, "sizes": [size]})
         with self.assertRaisesRegex(LeftOut, "a count"):

@@ -5,7 +5,7 @@ geometry of our own. Original code."""
 import math
 
 from cad import run
-from shape import EPS, axis_of
+from shape import EPS, SAME_VIEW, axis_of
 
 SAME = 1e-3  # mm: two places nearer than this are one place on paper
 PROBE = 0.02  # mm: how far beside a face it is asked where the material is
@@ -82,18 +82,22 @@ class Needs:
         """A slanted face is fixed by its two ends, seen along the axis that it runs with."""
         b, c = [a for a in range(3) if a != along]
         way = (-f["normal"][c], f["normal"][b])
-        ends = []
+        ends, smooth = [], []
         for e in self.shape.edges.values():
             if i not in e["sides"]:
                 continue
+            here = [(p[b] * way[0] + p[c] * way[1], p) for p in e["ends"]]
+            ends += here
             for other in e["sides"]:
                 g = self.shape.faces[other]
                 if g["kind"] == "cylinder" and (axis_of(g["axis"]) or (None,))[0] == along:
-                    return self.miss("a slanted face that runs into a round")
-            ends += [(p[b] * way[0] + p[c] * way[1], p) for p in e["ends"]]
+                    off = abs(sum((g["origin"][a] - f["point"][a]) * f["normal"][a] for a in (b, c)))
+                    smooth += [t for t, _ in here] if abs(off - g["radius"]) < SAME_VIEW else []
         if not ends:
             return self.miss("a slanted face without straight ends")
-        for _, p in (min(ends), max(ends)):
+        for t, p in (min(ends), max(ends)):
+            if any(abs(t - s) < SAME_VIEW for s in smooth):
+                continue  # it runs smoothly into a round there: the round and the other end say where it lies
             self.places[b].add(p[b])
             self.places[c].add(p[c])
 

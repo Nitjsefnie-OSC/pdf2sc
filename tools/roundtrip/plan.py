@@ -4,7 +4,7 @@ seen best, never the same size twice. Original code."""
 
 import math
 
-from fixed import key
+from fixed import key, speakers
 from shape import SAME_VIEW, VIEWS
 
 HIDDEN = 10  # a size at a hidden line only when no view shows it otherwise
@@ -44,7 +44,7 @@ class Plan:
 
     def _sizes(self):
         groups = {}
-        for r in self.needs.rounds:
+        for r in speakers(self.needs.rounds):
             groups.setdefault(key(r), []).append(r)
         for (axis, *_), group in groups.items():
             if self.spin:
@@ -67,9 +67,10 @@ class Plan:
                 continue
             mine = []
             for r in left:
-                arcs = [x for x in self.shape.views[view] if "centre" in x and x["seen"] >= seen and x["edge"] in r.edges]
+                arcs = [x for x in self.shape.views[view] if "centre" in x and x["seen"] >= seen and x["edge"] is not None and (x["edge"] in r.edges or self._on(view, x, r))]
                 if arcs:
-                    mine.append((r, max(arcs, key=outward)))
+                    arc = max(arcs, key=outward)
+                    mine.append((r, arc if arc["edge"] in r.edges else {**arc, "edge": r.edges[0]}))
             if not mine:
                 continue
             left = [r for r in left if all(r is not m for m, _ in mine)]
@@ -80,6 +81,12 @@ class Plan:
                                 "count": len(mine), "words": "THRU" if first.through else None, "depth": first.depth, "round": first, "hidden": not seen})
         if left:
             self.miss("a round that no view shows from its open side")
+
+    @staticmethod
+    def _on(view, line, r):
+        """Is this line of a view the circle of r, drawn for another edge that lies in front of or behind it?"""
+        spot = [r.centre[a] * sign for a, sign in VIEWS[view][:2]]
+        return abs(line["radius"] - r.radius) < SAME_VIEW and math.dist(spot, line["centre"]) < SAME_VIEW
 
     # --- places
 

@@ -108,6 +108,9 @@ class Shape:
         out = {"kind": f["surface_type"], "area": f["area"], "point": turned(self.frame, f["point"])}
         if f.get("plane_normal"):
             out["normal"] = turned(self.frame, f["plane_normal"])
+        elif out["kind"] == "plane":
+            out["kind"] = "unknown"
+            self.gaps.miss("a flat face without a direction")
         round_part = f.get("cylinder") or f.get("cone")
         if round_part:
             out["axis"] = turned(self.frame, round_part["axis"])

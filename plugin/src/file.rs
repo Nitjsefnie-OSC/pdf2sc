@@ -53,6 +53,11 @@ fn given<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<
     Option::deserialize(d)
 }
 
+/// A field that may be missing, but not null.
+fn maybe<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    String::deserialize(d).map(Some)
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct File {
@@ -174,7 +179,7 @@ pub struct LinesUp {
     pub _along: Along,
 }
 
-#[derive(Deserialize, PartialEq, Eq)]
+#[derive(Deserialize, Serialize, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum About {
     Thread,
@@ -212,6 +217,9 @@ pub struct First {
 #[serde(deny_unknown_fields)]
 pub struct Dimension {
     pub id: String,
+    /// Random, for this one mark; none in a file from before it was added.
+    #[serde(default, deserialize_with = "maybe")]
+    pub key: Option<String>,
     pub kind: Kind,
     #[serde(deserialize_with = "given")]
     pub about: Option<About>,

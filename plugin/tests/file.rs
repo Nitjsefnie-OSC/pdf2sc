@@ -106,6 +106,20 @@ fn broken_copies_are_refused_with_the_reason() {
             "dimension 2: its id is used twice",
         ),
         (PLATE, d0("id"), json!("D 1"), "the id has a form"),
+        (
+            PLATE,
+            d0("key"),
+            json!("5B0C9E2F7A41D836"),
+            "its key has a form",
+        ),
+        (PLATE, d0("key"), json!("5b0c"), "its key has a form"),
+        (PLATE, d0("key"), json!(null), "invalid type: null"),
+        (
+            PLATE,
+            d0("key"),
+            json!("c27e40b1986fd35a"),
+            "dimension 2: its key is used twice",
+        ),
         (PLATE, d0("points/1"), json!(null), "invalid type"),
         (PLATE, d0("points/1"), json!([900, 400]), "not on the page"),
         (
@@ -215,7 +229,8 @@ fn every_field_has_to_be_there() {
         "/dimensions/0",
         "/dimensions/0/read_by",
     ] {
-        for key in file.pointer(at).unwrap().as_object().unwrap().keys() {
+        let fields = file.pointer(at).unwrap().as_object().unwrap();
+        for key in fields.keys().filter(|k| *k != "key") {
             broken(PLATE, &format!("{at}/{key}"), None);
         }
     }
@@ -266,7 +281,8 @@ fn other_files_and_newer_versions_are_named() {
 #[test]
 fn a_file_with_too_many_rows_says_what_to_do() {
     let mut file: Value = serde_json::from_str(PLATE).unwrap();
-    let one = file["dimensions"][0].clone();
+    let mut one = file["dimensions"][0].clone();
+    one.as_object_mut().unwrap().remove("key");
     let many = |n: usize| {
         let mut all = vec![one.clone(); n];
         for (i, d) in all.iter_mut().enumerate() {

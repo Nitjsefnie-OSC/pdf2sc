@@ -106,7 +106,7 @@ def first_run(host):
     p = by_name(r[2])
     assert {n: (x["expression"], x["value"]) for n, x in p.items()} == {
         "plate_length": ("120 mm", 120), "hole_diameter": ("9 mm", 9), "plate_thickness": ("10 mm", 10)}, p
-    assert p["plate_length"]["comment"] == '[pdf2sc d1 aaaaaaaaaaaa: on the drawing "120", tolerance ±0.1 mm, from cover-plate.pdf]', p
+    assert p["plate_length"]["comment"] == '[pdf2sc #5b0c9e2f7a41d836 aaaaaaaaaaaa p1: a length, named "plate length", on the drawing "120", tolerance ±0.1 mm, from cover-plate.pdf]', p
     assert "4 times" in p["hole_diameter"]["comment"]
     assert r[1]["status"].startswith("3 sizes made."), r[1]
     assert all(x["take"] != "YES" for x in r[1]["rows"])
@@ -115,6 +115,7 @@ def first_run(host):
 
 def inches(host):
     file = example("pin-from-a-reader")
+    file["drawing"]["scale"] = None  # 2.40 does not fit the marks of this example
     file["dimensions"][1].update(text="2.40", value=2.4, confirmed=True, doubtful=False)
     r, error = host.run(opened(file), MAKE, LIST)
     assert error is None, error
@@ -136,10 +137,11 @@ def second_run(host):
     new["dimensions"][0].update(text="125", value=125)
     new["dimensions"][2]["tolerance"] = {"upper": 0.2, "lower": 0}
     del new["dimensions"][1]
+    mark = "[pdf2sc #90a3f6d58e1b4c72 aaaaaaaaaaaa p1: x]"
     r, error = host.run(
         opened(old), rename("d3", "thickness"), MAKE,
         ("parameters.change", {"name": "plate_length", "new_name": "whole_length"}),
-        ("parameters.change", {"name": "thickness", "comment": "mine [pdf2sc d3 aaaaaaaaaaaa: x] and mine"}),
+        ("parameters.change", {"name": "thickness", "comment": f"mine {mark} and mine"}),
         opened(old), opened(new), MAKE, tick("d1"), MAKE, LIST, tick("d3"), MAKE, LIST)
     assert error is None, error
     assert row(r[5], "d2")["remark"].startswith("In the design already."), r[5]
@@ -150,20 +152,21 @@ def second_run(host):
     assert r[7]["done"] is False, "nothing is changed that was not ticked"
     p = by_name(r[10])
     assert (p["whole_length"]["expression"], p["thickness"]["expression"], p["hole_diameter"]["expression"]) == ("125 mm", "10 mm", "9 mm"), p
-    assert p["thickness"]["comment"] == "mine [pdf2sc d3 aaaaaaaaaaaa: x] and mine"
+    assert p["thickness"]["comment"] == f"mine {mark} and mine"
     note = by_name(r[13])["thickness"]["comment"]
-    assert note.startswith("mine [pdf2sc d3 ") and "tolerance +0.2 0 mm" in note and note.endswith("] and mine"), note
+    assert note.startswith("mine [pdf2sc #90a3f6d58e1b4c72 ") and "tolerance +0.2 0 mm" in note and note.endswith("] and mine"), note
 
 
 def name_in_use(host):
     r, error = host.run(
         ("parameters.add", {"name": "plate_length", "expression": "50 mm"}),
-        opened(example("plate")), tick("d1"), MAKE, LIST, rename("d1", "drawing_length"), MAKE, LIST)
+        opened(example("plate")), tick("d1"), MAKE, LIST, rename("d1", "drawing_length"), tick("d1"), MAKE, LIST)
     assert error is None, error
     assert row(r[1], "d1")["take"] == "-" and "uses this name for something else" in row(r[1], "d1")["remark"], r[1]
     assert r[2]["done"] is False
     assert by_name(r[4])["plate_length"]["expression"] == "50 mm" and r[4]["count"] == 3
-    p = by_name(r[7])
+    assert "1 size not taken" in r[1]["status"] and "1 size not taken" in r[3]["status"], r[3]["status"]
+    p = by_name(r[8])
     assert (p["plate_length"]["expression"], p["drawing_length"]["expression"]) == ("50 mm", "120 mm"), p
 
 
@@ -191,7 +194,7 @@ def other_design(host):
 def the_most_sizes(host):
     """200 sizes, one call for each, stay within the calls and the work that SolidCraft allows a run."""
     file = example("plate")
-    file["dimensions"] = [dict(file["dimensions"][0], id=f"d{i}", name=f"step number {i}") for i in range(200)]
+    file["dimensions"] = [dict(file["dimensions"][0], id=f"d{i}", key=f"{i:016x}", name=f"step number {i}") for i in range(200)]
     r, error = host.run(opened(file), MAKE, LIST, opened(file))
     assert error is None, error
     assert r[2]["count"] == 200 and r[1]["status"].startswith("200 sizes made."), r[1]["status"]
@@ -231,6 +234,8 @@ def from_folder(cli, package, scratch):
     for name in ("plate.pdf2sc.json", "plate", "bom.json"):
         r, error = host.run(("open", {"folder": str(folder), "file": name}))
         assert error is None and len(r[0]["rows"]) == 4, (name, error)
+        opened_file = "plate.pdf2sc.json" if name == "plate" else name
+        assert r[0]["status"].startswith(f"Opened {opened_file}, sizes from cover-plate.pdf."), r[0]["status"]
     refused = {"other.json": "There is no file", "../drawings/bom.json": "Type only the name", "": "Type the name",
                "large.json": "too large", "marks.json": "wrong number of marks",
                **{f"{n}.json": "not a file of pdf2sc" for n in hostile}}

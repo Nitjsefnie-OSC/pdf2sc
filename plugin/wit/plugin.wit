@@ -1,5 +1,5 @@
 // The part of SolidCraft's plugin contract that this plugin uses, with names and types unchanged, from
-// SolidCraft v0.68.0, crates/craft-plugin/wit/plugin.wit (https://github.com/bherbruck/solidcraft,
+// SolidCraft v0.68.0, crates/craft-plugin/wit/plugin.wit (https://github.com/tangency-labs/solidcraft,
 // Apache-2.0). Its guide for plugin authors says to copy this file. Left out: what we do not call.
 // Only the world at the end is ours: what is not in it, the plugin cannot reach.
 package craft:plugin@0.2.0;

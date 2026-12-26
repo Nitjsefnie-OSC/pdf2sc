@@ -8,11 +8,14 @@ mod component;
 pub mod comment;
 pub mod design;
 pub mod file;
+pub mod found;
 pub mod kept;
 pub mod manifest;
+pub mod measure;
 pub mod names;
 pub mod number;
 pub mod panel;
+pub mod row;
 pub mod rules;
 pub mod table;
 
@@ -20,11 +23,21 @@ pub mod table;
 /// (one for each parameter) and within the 64 KiB that a plugin may keep.
 pub const MAX_ROWS: usize = 200;
 
-/// `text` on one line, without control characters, and at most `max` characters long.
+/// Characters that nobody sees, but that can hide a letter or turn the text behind them around.
+fn is_hidden(c: char) -> bool {
+    matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}'
+        | '\u{2060}'..='\u{206f}' | '\u{feff}' | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}')
+}
+
+/// `text` on one line and at most `max` characters long. A hidden character becomes a visible sign.
 pub fn short(text: &str, max: usize) -> String {
     let clean: String = text
         .chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
+        .map(|c| match c {
+            c if c.is_control() => ' ',
+            c if is_hidden(c) => '\u{fffd}',
+            c => c,
+        })
         .collect();
     let words = clean.split_whitespace().collect::<Vec<_>>().join(" ");
     if words.chars().count() <= max {

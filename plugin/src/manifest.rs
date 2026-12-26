@@ -12,9 +12,6 @@ const COMMANDS: [&str; 3] = ["parameters.list", "parameters.add", "parameters.ch
 const ICON: &str = "icons/pdf2sc.svg";
 /// The form's field for the folder. SolidCraft uses the same word for the right to read it.
 pub const FOLDER: &str = "folder";
-/// The name that the web page gives a file when the drawing's name is not in it.
-const FILE_NAME: &str = "drawing.pdf2sc.json";
-
 fn schema(title: &str, text: &str, properties: Value) -> Value {
     json!({
         "type": "object",
@@ -35,11 +32,11 @@ pub fn manifest(version: &str) -> Value {
             FOLDER: {
                 "type": "string", "format": "directory", "x-solidcraft-grant": "read",
                 "title": "Folder of the file",
-                "description": "Press Browse and choose the folder where the file is, often Downloads. The plugin may read it this one time, and opens only the file that you name."
+                "description": "Press Browse and choose the folder where the file is, often Downloads. SolidCraft lets the plugin read this whole folder, for this one time. The plugin opens only the file that you name."
             },
             "file": {
-                "type": "string", "title": "Name of the file", "default": FILE_NAME,
-                "description": "As the web page saved it. It ends in .pdf2sc.json."
+                "type": "string", "title": "Name of the file",
+                "description": "Such as drawing.pdf2sc.json. Look in the folder for the newest one: when you save a second time, the browser adds a number to the name, such as drawing.pdf2sc (1).json."
             },
             "text": {
                 "type": "string", "title": "Or paste its text",

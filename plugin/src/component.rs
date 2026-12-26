@@ -66,9 +66,9 @@ fn show(kept: &Kept, rows: &[table::Row], status: &str) -> Result<Value, PluginE
     let record = kept.save().map_err(PluginError::Unsupported)?;
     user_storage::set(kept::KEY, &record)?;
     ui::clear_data(PANEL)?;
-    write(panel::cells(rows, status))?;
+    write(panel::cells(rows, status, &kept.about))?;
     ui::show_panel(PANEL, true)?;
-    Ok(panel::reply(rows, status))
+    Ok(panel::reply(rows, status, &kept.about))
 }
 
 /// Says why nothing was done. The table stays as it is.
@@ -78,8 +78,8 @@ fn say(status: &str) -> Result<Value, PluginError> {
     Ok(json!({"done": false, "status": status}))
 }
 
-/// The file that the person named, from the folder that they chose for this run.
-fn from_folder(name: &str) -> Result<Vec<u8>, PluginError> {
+/// The name and the bytes of the file that the person named, from the folder that they chose for this run.
+fn from_folder(name: &str) -> Result<(String, Vec<u8>), PluginError> {
     if name.is_empty() {
         return Err(invalid(
             "file",
@@ -111,7 +111,7 @@ fn from_folder(name: &str) -> Result<Vec<u8>, PluginError> {
             }
             bytes.extend(part);
         }
-        return Ok(bytes);
+        return Ok((name.into(), bytes));
     }
     let name = crate::short(name, 80);
     Err(invalid(
@@ -128,15 +128,18 @@ fn open(params: &Value) -> Result<Value, PluginError> {
         return Ok(json!({"opened": "open"}));
     }
     let text = |key: &str| params.get(key).and_then(Value::as_str).unwrap_or("").trim();
-    let bytes = match (text(FOLDER), text("text")) {
+    let (name, bytes) = match (text(FOLDER), text("text")) {
         ("", "") => {
             return Err(invalid(
                 FOLDER,
                 "Press Browse and choose the folder of the file, or paste the text of the file.",
             ));
         }
-        ("", pasted) => pasted.as_bytes().to_vec(),
-        (_, "") => from_folder(text("file"))?,
+        ("", pasted) => (None, pasted.as_bytes().to_vec()),
+        (_, "") => {
+            let (name, bytes) = from_folder(text("file"))?;
+            (Some(name), bytes)
+        }
         _ => {
             return Err(invalid(
                 "text",
@@ -158,7 +161,7 @@ fn open(params: &Value) -> Result<Value, PluginError> {
     let design = read_design()?;
     table::start(&mut kept, &design);
     let rows = table::rows(&kept, &design);
-    show(&kept, &rows, &panel::opened(&rows, &kept.drawing))
+    show(&kept, &rows, &panel::opened(&rows, &kept, name.as_deref()))
 }
 
 /// The table that was opened for this design; else what to do.

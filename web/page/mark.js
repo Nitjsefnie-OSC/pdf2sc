@@ -67,6 +67,7 @@ function read(blank = false) {
   const { unit } = app.work.drawing;
   const d = {
     id: old?.id ?? nextId("d", app.work.dimensions),
+    key: old?.key ?? newKey(),
     kind,
     about: null,
     name: $("name").value.trim() || null,
@@ -103,6 +104,9 @@ function read(blank = false) {
 }
 
 const nextId = (letter, list) => `${letter}${1 + Math.max(0, ...list.map(({ id }) => Number(id.match(/^[a-z](\d{1,9})$/)?.[1] ?? 0)))}`;
+
+// An id is used again after its dimension is deleted, and on another page. This key never is.
+export const newKey = () => [...crypto.getRandomValues(new Uint8Array(8))].map((n) => n.toString(16).padStart(2, "0")).join("");
 
 function viewOf(choice) {
   const [how, what] = choice.split(":");

@@ -15,4 +15,6 @@
 - What the marks measure and whether it fits: both follow from the places and the scale. Stored, they could contradict them.
 - A library for JSON Schema in the page: the checker knows only the words that our schema uses, and stops at any other.
 
+**Proposed with #7: the optional field `key` within version 1**, an exception to "a new field means a new version". The SolidCraft plugin took a new dimension for a deleted one, because the page uses an `id` again. The key is random and says nothing about the drawing or the person. A version 2 would have made every saved work ask for a newer reader, and no other program reads version 1 yet.
+
 **Cost to change.** Before the first reader exists: small. After that, each version needs a reader for the older ones.

@@ -116,6 +116,11 @@ function rules(file, tell) {
     else if (!known.has(l.view)) tell(at, `there is no view ${show(l.view)}`);
   }));
   unique(file.dimensions, "dimensions", tell);
+  const keys = new Set();
+  file.dimensions.forEach(({ key }, i) => {
+    if (key && keys.has(key)) tell(`dimensions[${i}].key`, `${show(key)} is used twice`);
+    keys.add(key);
+  });
   file.dimensions.forEach((d, i) => dimension(d, `dimensions[${i}]`, file, known, tell));
 }
 

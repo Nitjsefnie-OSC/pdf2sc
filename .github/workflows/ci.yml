@@ -38,3 +38,5 @@ jobs:
         run: solidcraft-cli plugin test target/pdf2sc --require-cases
       - name: What a person clicks, one after the other
         run: python3 -I ci/clicks.py target/pdf2sc "$RUNNER_TEMP/clicks"
+      - name: No size is taken for another one
+        run: python3 -I ci/again.py target/pdf2sc "$RUNNER_TEMP/again"

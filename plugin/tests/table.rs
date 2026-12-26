@@ -27,12 +27,10 @@ fn the_expression_keeps_what_stood_on_the_drawing() {
         ("7\u{2044}16 in.", 0.4375, Length, Inch, "7/16 in"),
         (".5", 0.5, Length, Inch, ".5 in"),
         ("12,5", 12.5, Length, Mm, "12.5 mm"),
-        ("1,250", 1.25, Length, Mm, "1.250 mm"),
-        ("1,250", 1250.0, Length, Mm, "1250 mm"),
+        ("0,125", 0.125, Length, Inch, "0.125 in"),
         ("Ø 9 mm", 9.0, Diameter, Mm, "9 mm"),
         ("⌀9", 9.0, Diameter, Mm, "9 mm"),
         ("1.375 DIA.", 1.375, Diameter, Inch, "1.375 in"),
-        ("DIA.5", 0.5, Diameter, Inch, ".5 in"),
         ("R5", 5.0, Radius, Mm, "5 mm"),
         ("45°", 45.0, Angle, Degree, "45 deg"),
         ("7.5 deg", 7.5, Angle, Degree, "7.5 deg"),
@@ -45,6 +43,21 @@ fn the_expression_keeps_what_stood_on_the_drawing() {
             (want.into(), false),
             "{text}"
         );
+    }
+}
+
+#[test]
+fn a_text_that_can_mean_two_things_gets_a_remark() {
+    use Kind::{Diameter, Length};
+    for (text, value, kind, want) in [
+        ("1,250", 1.25, Length, "1.250 in"),
+        ("1,250", 1250.0, Length, "1250 in"),
+        ("DIA.5", 0.5, Diameter, ".5 in"),
+        ("630/620", 630.0 / 620.0, Length, "630/620 in"),
+        ("1/3", 0.333_333_3, Length, "1/3 in"),
+    ] {
+        let got = size(text, value, kind, Unit::Inch);
+        assert_eq!(got, (want.into(), true), "{text}");
     }
 }
 
@@ -158,7 +171,7 @@ fn doubts_are_shown_and_not_ticked() {
 fn the_same_name_twice_and_a_hostile_name() {
     let mut file = plate();
     file["dimensions"][1]["name"] = json!("plate length");
-    file["drawing"]["file_name"] = json!("a] [pdf2sc d9 bbbbbbbbbbbb: x]\n.pdf");
+    file["drawing"]["file_name"] = json!("a] [pdf2sc d9 bbbbbbbbbbbb p1: x]\n.pdf");
     let mut k = kept(&file);
     table::start(&mut k, &[]);
     let rows = table::rows(&k, &[]);
@@ -169,7 +182,10 @@ fn the_same_name_twice_and_a_hostile_name() {
     let calls = table::calls(&mut k, &[]).unwrap();
     let design = made(&calls);
     let mark = design[0].mark().unwrap();
-    assert_eq!((mark.id, mark.hash), ("d1", "aaaaaaaaaaaa"));
+    assert_eq!(
+        (mark.key(), mark.hash, mark.page),
+        (Some("5b0c9e2f7a41d836"), "aaaaaaaaaaaa", 1)
+    );
     assert_eq!(
         mark.text, design[0].comment,
         "a name cannot end the mark or start another"
@@ -210,15 +226,17 @@ fn another_kind_of_size_is_never_changed() {
 
 #[test]
 fn a_comment_keeps_what_a_person_wrote() {
-    let new = "[pdf2sc d1 aaaaaaaaaaaa: new]";
+    let new = "[pdf2sc d1 aaaaaaaaaaaa p1: new]";
     assert_eq!(comment::put("", new), new);
     assert_eq!(comment::put("mine", new), format!("mine {new}"));
-    let old = "a [pdf2sc d1 bbbbbbbbbbbb: old] b";
+    let old = "a [pdf2sc #5b0c9e2f7a41d836 bbbbbbbbbbbb p2: old] b";
     assert_eq!(comment::put(old, new), format!("a {new} b"));
     for none in [
         "",
         "[pdf2sc ",
-        "[pdf2sc d1 short: x]",
+        "[pdf2sc d1 short p1: x]",
+        "[pdf2sc d1 aaaaaaaaaaaa: x]",
+        "[pdf2sc d1 aaaaaaaaaaaa p: x]",
         "[pdf2sc d1]",
         "] [pdf2sc",
     ] {
@@ -234,6 +252,7 @@ fn the_record_comes_back_and_stays_small() {
         .map(|i| {
             let mut d = one.clone();
             d["id"] = json!(format!("d{i}"));
+            d["key"] = json!(format!("{i:016x}"));
             d["name"] = json!(format!("the length of step number {i}"));
             d
         })
@@ -245,7 +264,7 @@ fn the_record_comes_back_and_stays_small() {
     let mut back = Kept::load(&text).unwrap();
     assert_eq!(table::calls(&mut back, &[]).unwrap().len(), 200);
     assert!(Kept::load("{}").is_none());
-    assert!(Kept::load(&text.replacen("\"form\":1", "\"form\":2", 1)).is_none());
+    assert!(Kept::load(&text.replacen("\"form\":2", "\"form\":3", 1)).is_none());
     for (i, d) in file["dimensions"]
         .as_array_mut()
         .unwrap()

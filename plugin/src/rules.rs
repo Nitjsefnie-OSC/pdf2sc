@@ -221,10 +221,17 @@ pub fn check(file: &File) -> Checked {
         "there are more than 2000",
     )?;
     let mut seen = HashSet::new();
+    let mut keys = HashSet::new();
     for (i, d) in file.dimensions.iter().enumerate() {
         let at = format!("dimension {}", i + 1);
         id(&d.id, &at)?;
         ensure(seen.insert(d.id.as_str()), &at, "its id is used twice")?;
+        if let Some(key) = &d.key {
+            let hex = |c: char| c.is_ascii_digit() || ('a'..='f').contains(&c);
+            let right = key.len() == 16 && key.chars().all(hex);
+            ensure(right, &at, "its key has a form that is not allowed")?;
+            ensure(keys.insert(key.as_str()), &at, "its key is used twice")?;
+        }
         dimension(d, file, &views, &at)?;
     }
     Ok(())

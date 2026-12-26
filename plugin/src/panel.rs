@@ -2,6 +2,7 @@
 //! constants make plugin.json's `runtime.ui` and the component's `describe`, so the two cannot drift.
 //! Provenance: original code; the declarations are SolidCraft's (docs/plugins.md, Docked panels, v0.68.0).
 
+use crate::kept::Kept;
 use crate::table::{Call, Row};
 use serde_json::{Value, json};
 
@@ -68,9 +69,13 @@ pub fn status_cells(status: &str) -> Vec<(String, String)> {
     ]
 }
 
-/// (path, text) of every cell.
-pub fn cells(rows: &[Row], status: &str) -> Vec<(String, String)> {
+/// (path, text) of every cell. Under the status stands what is to know about the whole drawing.
+pub fn cells(rows: &[Row], status: &str, about: &str) -> Vec<(String, String)> {
     let mut out = status_cells(status);
+    if !about.is_empty() {
+        out.push((format!("{STATUS}/1/id"), "about".into()));
+        out.push((format!("{STATUS}/1/{}", STATUS_COLUMN.0), about.into()));
+    }
     for (i, r) in rows.iter().enumerate() {
         let row = [
             ("id", r.id.as_str()),
@@ -86,49 +91,58 @@ pub fn cells(rows: &[Row], status: &str) -> Vec<(String, String)> {
 }
 
 /// The rows as an entry replies them, for scripts and tests.
-pub fn reply(rows: &[Row], status: &str) -> Value {
+pub fn reply(rows: &[Row], status: &str, about: &str) -> Value {
     let rows: Vec<Value> = rows
         .iter()
         .map(|r| json!({"id": r.id, "take": take(r), "name": r.name, "size": r.size, "design": r.design, "remark": r.remark}))
         .collect();
-    json!({"done": true, "status": status, "rows": rows})
+    json!({"done": true, "status": status, "about": about, "rows": rows})
 }
 
 fn sizes(n: usize) -> String {
     format!("{n} {}", if n == 1 { "size" } else { "sizes" })
 }
 
-/// How many rows are not taken and are not in the design either: their remark says why.
+/// Every size of the file that is not ticked and that the design does not have as the file says it.
 fn left(rows: &[Row]) -> String {
-    let n = rows
+    let open = |r: &&Row| !r.ticked && !r.settled && !r.gone && !r.name.is_empty();
+    let (differ, not): (Vec<&Row>, Vec<&Row>) = rows
         .iter()
-        .filter(|r| !r.ticked && !r.name.is_empty() && r.design.is_empty())
-        .count();
-    match n {
-        0 => String::new(),
-        n => format!(" {} not taken: read the last column.", sizes(n)),
-    }
-}
-
-pub fn opened(rows: &[Row], drawing: &str) -> String {
-    let from = if drawing.is_empty() {
-        String::new()
-    } else {
-        format!(" from {drawing}")
-    };
-    let ticked = rows.iter().filter(|r| r.ticked).count();
-    let differ = rows
-        .iter()
-        .filter(|r| r.call.is_some() && !r.design.is_empty())
-        .count();
-    let mut text = format!("Opened{from}. {} ticked.", sizes(ticked));
-    if differ > 0 {
+        .filter(open)
+        .partition(|r| r.call.is_some() && !r.is_new());
+    let mut text = String::new();
+    if !differ.is_empty() {
         text += &format!(
-            " {} different in the design: tick what should change.",
-            sizes(differ)
+            " {} not as in the design: read the last column, and tick what should change.",
+            sizes(differ.len())
         );
     }
+    if !not.is_empty() {
+        text += &format!(" {} not taken: read the last column.", sizes(not.len()));
+    }
+    text
+}
+
+/// `file`: the name of the file that was opened; none for a pasted text.
+pub fn opened(rows: &[Row], kept: &Kept, file: Option<&str>) -> String {
+    let file = file.map_or("the pasted text".into(), |f| crate::short(f, 80));
+    let from = if kept.drawing.is_empty() {
+        String::new()
+    } else {
+        format!(", sizes from {}", kept.drawing)
+    };
+    let count = |f: fn(&Row) -> bool| rows.iter().filter(|r| f(r)).count();
+    let ticked = count(|r| r.ticked);
+    let mut text = format!("Opened {file}{from}. {} ticked.", sizes(ticked));
     text += &left(rows);
+    match count(|r| r.renamed) {
+        0 => {}
+        n => text += &format!(" {} with another name than in the file.", sizes(n)),
+    }
+    match count(|r| r.gone) {
+        0 => {}
+        n => text += &format!(" {} in the design, but not in this file.", sizes(n)),
+    }
     if ticked > 0 {
         text += " Then press Make parameters.";
     }
@@ -149,7 +163,7 @@ pub fn made(calls: &[Call], rows: &[Row], failed: &[String]) -> String {
     if !failed.is_empty() {
         text += &format!(
             " SolidCraft could not build these again: {}.",
-            failed.join(", ")
+            crate::short(&failed.join(", "), 200)
         );
     }
     text + &left(rows)

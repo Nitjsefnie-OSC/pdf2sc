@@ -1,0 +1,135 @@
+"""No size is taken for another one, on a real design through solidcraft-cli without a window (#7):
+python3 -I again.py <package folder> <scratch folder> [solidcraft-cli]
+
+Each test opens a file on a design that has the parameters of another file: a mark deleted and a new one
+with its id, another page, another drawing, a file without keys. Original code."""
+import copy
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from clicks import LIST, MAKE, Host, by_name, example, opened, rename, row, tick  # noqa: E402
+
+
+def plate(keys=True):
+    file = example("plate")
+    if not keys:
+        for d in file["dimensions"]:
+            d.pop("key", None)
+    return file
+
+
+def slot(keys=True):
+    """The plate with its third mark deleted and another one set: the web page gives it the same id."""
+    file = plate(keys)
+    file["dimensions"][2].update(name="slot width", points=[[200, 220], [220, 220]])
+    if keys:
+        file["dimensions"][2]["key"] = "0123456789abcdef"
+    return file
+
+
+def an_id_used_again(host):
+    r, error = host.run(opened(plate()), MAKE, opened(slot()), MAKE, LIST)
+    assert error is None, error
+    new = row(r[2], "d3")
+    assert (new["take"], new["name"], new["design"]) == ("YES", "slot_width", ""), new
+    assert row(r[2], "gone 0")["name"] == "plate_thickness", r[2]
+    p = by_name(r[4])
+    assert (p["slot_width"]["expression"], p["plate_thickness"]["expression"]) == ("10 mm", "10 mm"), p
+    assert '"slot width"' in p["slot_width"]["comment"] and "plate thickness" in p["plate_thickness"]["comment"], p
+
+
+def an_id_used_again_without_keys(host):
+    """A file from before the keys: both names are shown, and the person says what it is."""
+    start = (opened(plate(False)), MAKE, opened(slot(False)))
+    r, error = host.run(*start, MAKE, rename("d3", "slot_width"), tick("d3"), MAKE, LIST)
+    assert error is None, error
+    asked = row(r[2], "d3")
+    assert (asked["take"], asked["name"], asked["design"]) == ("no", "slot_width", "plate_thickness: 10 mm"), asked
+    assert "may be this size" in asked["remark"], asked
+    assert r[3]["done"] is False, "nothing is made before the person has said what it is"
+    assert by_name(r[7])["slot_width"]["expression"] == "10 mm" and r[7]["count"] == 4, r[7]
+    r, error = host.run(*start, tick("d3"), MAKE, LIST)
+    assert error is None, error
+    assert r[5]["count"] == 3 and '"slot width"' in by_name(r[5])["plate_thickness"]["comment"], r[5]
+
+
+def another_page(host):
+    for keys in (True, False):
+        one, two = plate(keys), plate(keys)
+        one["drawing"]["page"]["of"] = 2
+        two["drawing"]["page"].update(number=2, of=2)
+        del two["dimensions"][1:]
+        two["dimensions"][0].update(name="shaft length", text="77", value=77, points=[[100, 400], [254, 400]])
+        if keys:
+            two["dimensions"][0]["key"] = "0123456789abcdef"
+        r, error = host.run(opened(one), MAKE, opened(two), MAKE, LIST)
+        assert error is None, error
+        assert [(x["name"], x["take"], x["design"]) for x in r[2]["rows"]] == [("shaft_length", "YES", "")], r[2]
+        assert "page 2 of 2" in r[2]["about"], r[2]
+        p = by_name(r[4])
+        assert (p["plate_length"]["expression"], p["shaft_length"]["expression"]) == ("120 mm", "77 mm"), p
+
+
+def another_drawing(host):
+    other = plate(False)
+    other["drawing"].update(sha256="b" * 64, file_name="other.pdf")
+    r, error = host.run(opened(plate()), MAKE, opened(other))
+    assert error is None, error
+    for x in r[2]["rows"][:3]:
+        assert x["take"] == "no" and "from another drawing" in x["remark"], x
+    assert "3 sizes not as in the design" in r[2]["status"], r[2]["status"]
+
+
+def two_files_of_one_page(host):
+    """What the plugin advises for more than 200 dimensions: the same work saved in two parts."""
+    a, b = plate(), plate()
+    del a["dimensions"][2:]
+    del b["dimensions"][:2]
+    r, error = host.run(opened(a), MAKE, opened(b), MAKE, LIST, opened(plate()))
+    assert error is None, error
+    assert r[4]["count"] == 3, r[4]
+    assert all(x["remark"].startswith("In the design already.") for x in r[5]["rows"][:3]), r[5]
+
+
+def doubt_and_names(host):
+    file = plate()
+    file["dimensions"][0]["doubtful"] = True
+    file["dimensions"][2].update(text="12", value=12)
+    r, error = host.run(opened(file), rename("d1", "len"), MAKE, LIST, tick("d3"), MAKE, LIST)
+    assert error is None, error
+    assert row(r[1], "d1")["take"] == "no" and "not ticked" in r[1]["status"], r[1]
+    assert row(r[0], "d3")["take"] == "no" and "they measure 10 mm" in row(r[0], "d3")["remark"], r[0]
+    assert list(by_name(r[3])) == ["hole_diameter"], r[3]
+    assert "does not fit its marks" in by_name(r[6])["plate_thickness"]["comment"], r[6]
+
+
+def formulas(host):
+    file = plate()
+    changed = copy.deepcopy(file)
+    changed["dimensions"][0].update(text="121", value=121)
+    r, error = host.run(opened(file), MAKE,
+                        ("parameters.change", {"name": "plate_length", "expression": "hole_diameter * 14"}),
+                        ("parameters.change", {"name": "plate_thickness", "expression": "0.5 in"}), opened(changed))
+    assert error is None, error
+    assert row(r[4], "d1")["design"] == "hole_diameter * 14 = 126 mm", r[4]
+    assert "formula" in row(r[4], "d1")["remark"], r[4]
+    assert row(r[4], "d3")["design"] == "0.5 in = 12.7 mm", r[4]
+
+
+def main(package, scratch, cli="solidcraft-cli"):
+    host = Host(cli, pathlib.Path(package).resolve(), pathlib.Path(scratch).resolve() / "again")
+    failed = 0
+    for test in (an_id_used_again, an_id_used_again_without_keys, another_page, another_drawing,
+                 two_files_of_one_page, doubt_and_names, formulas):
+        try:
+            test(host)
+            print(f"{test.__name__}: ok")
+        except (AssertionError, KeyError, StopIteration, IndexError) as e:
+            failed += 1
+            print(f"{test.__name__}: FAILED: {e!r:.600}")
+    return failed
+
+
+if __name__ == "__main__":
+    sys.exit(1 if main(*sys.argv[1:]) else 0)

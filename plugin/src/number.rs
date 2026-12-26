@@ -24,7 +24,10 @@ pub struct Size {
     pub remark: Option<String>,
 }
 
-/// `12.5`, `12,5`, `.5`, `5.`; `1,250` can be two numbers.
+/// How an inch is divided on a drawing, as in web/page/values.js.
+const PARTS: [f64; 7] = [2.0, 4.0, 8.0, 16.0, 32.0, 64.0, 128.0];
+
+/// `12.5`, `12,5`, `.5`, `5.`; `1,250` can be two numbers, `0,125` only one.
 fn decimal(s: &str) -> Vec<Reading> {
     let digits = s.chars().filter(char::is_ascii_digit).count();
     let marks = s.chars().filter(|c| matches!(c, '.' | ',')).count();
@@ -32,7 +35,9 @@ fn decimal(s: &str) -> Vec<Reading> {
         return Vec::new();
     }
     let mut ways = vec![s.replace(',', ".")];
-    if s.split_once(',').is_some_and(|(_, after)| after.len() == 3) {
+    let thousands =
+        |(before, after): (&str, &str)| after.len() == 3 && !before.is_empty() && before != "0";
+    if s.split_once(',').is_some_and(thousands) {
         ways.push(s.replace(',', ""));
     }
     ways.into_iter()
@@ -62,6 +67,21 @@ fn number(s: &str) -> Vec<Reading> {
     }
     let written = format!("{whole} {top}/{bottom}");
     vec![(Some(written.trim_start().into()), w + t / b)]
+}
+
+/// Whether the text is a number and nothing else.
+pub fn is_plain(s: &str) -> bool {
+    !number(s).is_empty()
+}
+
+/// `630/620`: more likely the two limits of a size than a fraction, as web/page/values.js has it.
+fn is_two_limits(written: &str) -> bool {
+    written.split_once('/').is_some_and(|(top, bottom)| {
+        let (Ok(t), Ok(b)) = (top.parse::<f64>(), bottom.parse::<f64>()) else {
+            return false; // a whole number stands before the fraction
+        };
+        (t >= 10.0 || t >= b) && !PARTS.contains(&b)
+    })
 }
 
 /// `45`, `7.5°`, `45 deg`, `45° 30' 15"`. SolidCraft has no unit for minutes, so these have no text.
@@ -172,14 +192,22 @@ pub fn size(text: &str, value: f64, kind: Kind, unit: Unit) -> Result<Size, Stri
     let near = |n: f64| (n - value).abs() <= NEAR * value;
     let of_value = format!("{value} {sign}");
     match ways.iter().find(|(_, n)| near(*n)) {
-        Some((Some(written), _)) => Ok(Size {
-            expression: format!("{written} {sign}"),
-            remark: None,
-        }),
-        Some((None, _)) => Ok(Size {
-            expression: of_value,
-            remark: None,
-        }),
+        Some((written, n)) => {
+            let limits = written.as_deref().is_some_and(is_two_limits);
+            let remark = if limits || ways.len() > 1 {
+                Some(format!(
+                    "The text \"{shown}\" can mean two things. It is taken as {value} {sign}."
+                ))
+            } else if (n - value).abs() > 1e-9 * value {
+                Some(format!(
+                    "The text says \"{shown}\", the number in the file is {value} {sign}. Check them."
+                ))
+            } else {
+                None
+            };
+            let expression = written.as_ref().map_or(of_value, |w| format!("{w} {sign}"));
+            Ok(Size { expression, remark })
+        }
         None if ways.is_empty() => Ok(Size {
             expression: of_value,
             remark: Some(format!(

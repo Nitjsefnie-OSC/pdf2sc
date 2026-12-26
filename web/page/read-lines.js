@@ -3,7 +3,7 @@
 // Nothing here looks at the numbers. Original code.
 
 import { distance, toSegment } from "./geometry.js";
-import { boxOf, Near } from "./read-texts.js";
+import { boxOf, Near } from "./read-near.js";
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 const cross = (a, b) => a[0] * b[1] - a[1] * b[0];

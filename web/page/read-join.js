@@ -2,7 +2,8 @@
 // which number, by their places alone; only between two equal ones the scale decides. Original code.
 
 import { angle, distance } from "./geometry.js";
-import { boxOf, corners, middle } from "./read-texts.js";
+import { boxOf } from "./read-near.js";
+import { corners, middle } from "./read-texts.js";
 import { together } from "./read-words.js";
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];

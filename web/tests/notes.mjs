@@ -55,9 +55,83 @@ check("a size beside the list is not swallowed", () => {
   assert.deepEqual(sizes(got), ["12.5"]);
 });
 
+// A size that has a line, a circle or a leader of its own is never a note (review of #20). The list begins at (100, 100).
+const TWO = [text("1. DEBURR", 100, 100), text("2. PAINT", 100, 116)];
+const APART = [text("1.", 100, 100), text("DEBURR", 120, 100), text("2.", 100, 116), text("PAINT", 120, 116)];
+const MORE = size("80");
+const add = (...parts) => ({ lines: parts.flatMap((p) => p.lines ?? []), fills: parts.flatMap((p) => p.fills ?? []), arcs: parts.flatMap((p) => p.arcs ?? []), texts: parts.flatMap((p) => p.texts ?? []) });
+const circle = (x, y, radius) => ({ centre: [x, y], radius, from: 0, sweep: 2 * Math.PI, ends: [[x + radius, y], [x + radius, y]], dash: false });
+// A text at (x, y) with a level leader to a circle, or to an upright edge.
+const hole = (t, x, y, edge = false) => {
+  const [from, tip] = [x + 5.2 * t.length + 2, x + 5.2 * t.length + 60];
+  return { lines: [[[from, y - 3.5], [tip - 8, y - 3.5]], ...(edge ? [[[tip, y - 40], [tip, y + 40]]] : [])], fills: [arrow([tip, y - 3.5], 1)], arcs: edge ? [] : [circle(tip + 20, y - 3.5, 20)], texts: [text(t, x, y)] };
+};
+// A number at x over its own dimension line from x0 to x1.
+const row = (t, x0, x1, y, x) => ({ lines: [[[x0, y - 8], [x0, y + 7]], [[x1, y - 8], [x1, y + 7]], [[x0 + 8, y + 3], [x1 - 8, y + 3]]], fills: [arrow([x0, y + 3], -1), arrow([x1, y + 3], 1)], texts: [text(t, x, y)] });
+const joined = (got) => got.sizes.filter((s) => s.kind !== "note" && s.points.length).map((s) => s.text).sort();
+for (const [name, list] of [["in one text", TWO], ["with the numbers apart", APART]]) {
+  for (const [x, y] of [[172, 116], [172, 100], [100, 132], [116, 132]]) check(`Ø16 with a leader at ${x}, ${y} beside a list ${name}`, () => {
+    const got = page(list, add(MORE, hole("Ø16", x, y)));
+    assert.deepEqual(joined(got), ["80", "Ø16"]);
+    // Each text of the list is a note, or is told beside the size when it stands near it.
+    for (const { text: t } of list) assert.ok(why(got, t) === "note" || got.sizes.some((s) => s.text === "Ø16" && s.look && s.hints.some((h) => h.includes(t))), t);
+  });
+  check(`Ø16 with a leader to an edge, below the words of a list ${name}`, () => assert.deepEqual(sizes(page(list, add(MORE, hole("Ø16", 120, 132, true)))).sort(), ["80", "Ø16"]));
+  check(`Ø16 without a line, near a list ${name}, is asked about`, () => {
+    for (const [x, y] of [[172, 116], [100, 132]]) assert.ok(page(list, add(MORE, { texts: [text("Ø16", x, y)] })).sizes.some((s) => s.text === "Ø16" && s.look), `${x}, ${y}`);
+  });
+  check(`three dimensions below a list ${name}`, () => {
+    const got = page(list, add(MORE, row("12.5", 90, 150, 134, 110), row("25", 90, 150, 153, 110), row("30", 90, 150, 172, 110)));
+    assert.deepEqual(joined(got), ["12.5", "25", "30", "80"]);
+    assert.ok(!got.others.some((o) => o.why === "line"));
+  });
+}
+check("1. and 2. at their own dimension lines, with a word behind each", () => {
+  const got = page([text("BORE", 128, 100), text("BORE", 128, 160)], add(MORE, row("1.", 80, 140, 100, 106), row("2.", 80, 140, 160, 106)));
+  assert.deepEqual(joined(got), ["1.", "2.", "80"]);
+});
+check("many lists beside each other do not make the page slow", () => {
+  const many = [40, 60].flatMap((y, k) => Array.from({ length: 800 }, (_, i) => text(`${k + 1}. AB`, 40 + 40 * i, y)));
+  const from = performance.now();
+  page(many);
+  assert.ok(performance.now() - from < 5000);
+});
+
 const thread = (t) => page([text(t, 40, 60)]).sizes.filter((s) => s.kind === "note").map((s) => [s.about, s.count, s.text])[0];
 const THREADS = [["3/8-16 threads 5x", 5], ["3/8-16 5x", 5], ["3/8-16", 1], ["4X 1/4-20 UNC", 4], ["1/4-20 UNC-2B 6 PLACES", 6], ["5/16-24 UNF (3X)", 3], ["#10-32 4x", 4], ["1-1/8-12 UNF 2X", 2],
   ["M6 4X", 4], ["4X M6 x 1", 4], ["M8 x 1.25 THRU 2X", 2], ["M20 x 1.5 - 6g", 1], ["M6 TAP 3 HOLES", 3], ["1/4 NPT 2X", 2], ["2x 1/8 NPT", 2], ["1/2 pipe thread 2x", 2], ["G 1/4 2X", 2]];
 for (const [t, n] of THREADS) check(t, () => assert.deepEqual(thread(t), ["thread", n, t]));
 for (const t of ["3/8", "2X 3/8", "1-1/2", "12-14", "Ø3/8 5X", "10 x 60", "1/2-13/16"]) check(`${t} is no thread`, () => assert.notEqual(thread(t)?.[0], "thread"));
+// Without a pitch the word THREAD or TAP makes no thread of a length or of a drill.
+for (const [t, value] of [["1.25 THREAD LENGTH", 1.25], [".75 TAP DEPTH", 0.75], [".50 THREADED", 0.5], ["1/2 THREAD", 0.5], [".312 TAP DRILL", 0.312]]) check(`${t} at a dimension line keeps its value`, () => {
+  const [got] = page([], add(row(t, 60, 300, 200, 120), { texts: [text("DIMENSIONS IN INCHES", 40, 380)] })).sizes;
+  assert.deepEqual([got.kind, got.value, got.points.length, got.look], ["length", value, 2, true]);
+});
+for (const [t, value] of [["5/16 TAP DRILL", 0.3125], [".312 TAP DRILL", 0.312]]) check(`${t} at a hole keeps its value`, () => {
+  const [got] = page([], add(hole(t, 60, 200), { texts: [text("DIMENSIONS IN INCHES", 40, 380)] })).sizes;
+  assert.deepEqual([got.kind, got.value, got.points.length, got.look], ["diameter", value, 3, true]);
+});
+check("a drill or a length behind a thread is asked about", () => {
+  for (const t of ["3/8-16 TAP DRILL .312", "M8 THREAD LENGTH 20"]) {
+    const [got] = page([text(t, 40, 60)], add({})).sizes;
+    assert.deepEqual([got.about, got.look, got.hints.length], ["thread", true, 1], t);
+  }
+});
+
+// A count that is not clear is said, as for a size.
+const UNCLEAR = [["4X 3/8-16 UNC 2 PLACES", 1, "4, 2"], ["3/8-16 0X", 1, "0"], ["1/4-20 UNC 2X .50 DEEP", 1, "2X .50"], ["3/8-16 threads 5x TYP", 5, "TYP"], ["3/8-16 UNC-2B 4 HOLES EQ SP", 4, "EQ SP"], ["3/8-16 UNC TYP", 1, "TYP"]];
+for (const [t, n, words] of UNCLEAR) check(`${t}: the count is asked about`, () => {
+  const got = page([text(t, 40, 60)], add({})).sizes[0];
+  assert.deepEqual([got.kind, got.about, got.count, got.look], ["note", "thread", n, true]);
+  assert.ok(got.hints.some((h) => h.includes(words)), got.hints.join());
+  assert.ok(got.sure < 0.9);
+});
+const { parts, propose } = await import(pathToFileURL(resolve(process.argv[2], "proposals.js")).href);
+check("a thread with a count that is not clear stands under the texts to look at", () => {
+  const [work, result] = [{ drawing: { title_block: {} }, dimensions: [] }, page([text("3/8-16 5x", 40, 60), text("4X 3/8-16 UNC 2 PLACES", 40, 160)], add({}))];
+  propose(work, { ...result, scale: { state: "none" } });
+  assert.deepEqual(parts(work.dimensions, work.drawing).map(([head, list]) => [head.split(" ")[0], ...list.map(([d]) => d.text)]), [["Look", "4X 3/8-16 UNC 2 PLACES"], ["These", "3/8-16 5x"]]);
+});
+for (const t of ["4 HOLES 3/8-16 UNC", "4 HOLES, M6", "4 PLCS 1/4-20 UNC-2B"]) check(`${t} is a thread four times`, () => assert.deepEqual(thread(t), ["thread", 4, t]));
+for (const [t] of THREADS) check(`${t} has nothing to ask`, () => assert.equal(page([text(t, 40, 60)]).sizes.find((s) => s.kind === "note").look, false));
 console.log(`numbered notes and threads: ${count} checks ok`);

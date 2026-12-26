@@ -62,6 +62,16 @@ class Needs:
         self._cones()
         self._sides()
         self._ties()
+        self._outer()
+
+    def _outer(self):
+        """A body without any place along an axis, all of free faces: the sheet can still say how far its edges reach."""
+        for axis, places in enumerate(self.places):
+            ends = [p[axis] for e in self.shape.edges.values() for p in e["ends"]]
+            if not places.at and ends:
+                self.miss("a direction with free faces only")
+                places.add(min(ends))
+                places.add(max(ends))
 
     def _flat(self):
         for i, f in self.shape.faces.items():

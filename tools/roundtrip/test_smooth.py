@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of slanted lines that run into a round without a bend, and of holes that lie behind each other (#8): from a made-up
+"""Tests of slanted lines that run into a round without a bend, of holes that lie behind each other and of windows (#8): from a made-up
 part to its sheet, and with the lines of the PDF back to the same part. Needs solidcraft-cli and pdf.js. Original code.
 Usage: python3 tools/roundtrip/test_smooth.py"""
 
@@ -73,6 +73,22 @@ class Smooth(unittest.TestCase):
 
     def test_a_gusset(self):
         self.way(gusset(80, 50, 9, 6), ["80", "R9", "41", "6", "Ø6 THRU", "11", "11"])
+
+    def test_a_window_only_when_it_goes_through(self):
+        block = own_parts.box(0, 0, 0, 60, 40, 30)
+        window = own_parts.box(8, 8, 0, 44, 24, 30, "cut")
+        self.assertEqual(self.state([block, window]), "same")
+        self.assertEqual(self.state([block, own_parts.box(8, 8, 1, 44, 24, 29, "cut")]), "not built", "a pocket with a thin floor")
+        self.assertEqual(self.state([own_parts.box(0, 0, 0, 60, 40, 5), own_parts.box(8, 8, 5, 44, 24, 25, "join")]), "not built", "a pad")
+
+    def state(self, recipe):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = pathlib.Path(folder)
+            step = folder / "part.step"
+            run([*recipe, ("file.export_step", {"path": str(step)})])
+            drawn = draw_one(step, None, folder, True)
+            self.assertEqual(drawn["state"], "drawn", drawn.get("why"))
+            return built(ideal(read(folder / f"{drawn['number']}.pdf", {"reader": str(REPO / "web/page"), "pdfjs": str(PDFJS)}), drawn["sheet"]), step, drawn)["state"]
 
     def test_one_hole_through_two_walls(self):
         self.way(fork(50, 40, 36, 6, 10), ["50", "6", "44", "6", "40", "36", "26", "20", "Ø10 THRU"], whole=False)

@@ -203,24 +203,3 @@ def straight(loop):
             continue
         out.append((p, arc, forward))
     return out
-
-
-def slots_of(view, used):
-    """Pairs of half circles inside of a view with straight sides: [(arc, arc)]."""
-    halves = [c for c in view.arcs if not whole(c) and not any(c is u for u in used) and near(c["sweep"], math.pi, 0.05)]
-    out = []
-    while halves:
-        c = halves.pop()
-        best = None
-        for d in halves:
-            if not near(c["radius"], d["radius"], 0.2):
-                continue
-            joints = [any(near(math.dist(a, p), 0) and near(math.dist(b, q), 0) or near(math.dist(b, p), 0) and near(math.dist(a, q), 0) for a, b in view.lines)
-                      for p, q in ((end_of(c, 0), end_of(d, d["sweep"])), (end_of(c, c["sweep"]), end_of(d, 0)))]
-            if all(joints):
-                best = d
-        if best is None:
-            raise NotBuilt("a round inside of a view that is no hole and no slot")
-        halves = [h for h in halves if h is not best]
-        out.append((c, best))
-    return out

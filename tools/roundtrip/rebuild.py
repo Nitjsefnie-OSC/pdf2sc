@@ -1,14 +1,16 @@
-"""Builds simple parts from a read drawing (#8): plates and stepped blocks with holes and slots, and turned parts. It
+"""Builds simple parts from a read drawing (#8): plates and stepped blocks with holes and windows, and turned parts. It
 gets only what read.mjs found in the PDF: the shape from the outlines, every size from the numbers that were read.
 Anything else ends with NotBuilt and its reason. Third-angle projection. Original code."""
 
 import math
 
+from corners import outline, spot
 from explain import explained, hidden_too
-from linework import NotBuilt, View, near, outer_loop, slots_of, views_of, whole
-from places import AGREE, RUNS, Solver, roles
+from linework import NotBuilt, View, near, outer_loop, views_of, whole
+from places import RUNS, Solver, roles
 from score import circle
 from shape import VIEWS
+from windows import sides, windows_of
 
 BODY = "Built"
 
@@ -27,7 +29,7 @@ class Script:
             if kind == "line":
                 self.steps.append(("sketch.line", {"points": [c[0], c[1]], "infer": False}))
             elif kind == "arc":
-                self.steps.append(("sketch.arc.center_point", {"center": c[0], "start": c[1], "end": c[2], "clockwise": c[3]}))
+                self.steps.append(("sketch.arc.three_point", {"start": c[1], "through": middle_of(*c), "end": c[2]}))
             else:
                 self.steps.append(("sketch.circle.center", {"center": c[0], "radius": c[1]}))
         self.steps.append(("sketch.finish", {}))
@@ -47,6 +49,14 @@ class Script:
 
     def combine(self, target, tool, how):
         self.steps.append(("solid.combine", {"target": target, "tools": [tool], "operation": how}))
+
+
+def middle_of(centre, start, end, clockwise):
+    """The middle of an arc. With it the arc meets both ends, also when rounded numbers put them a little off the round."""
+    a, b = (math.atan2(p[1] - centre[1], p[0] - centre[0]) for p in (start, end))
+    turn = (a - b if clockwise else b - a) % (2 * math.pi)
+    at, r = a + turn / 2 * (-1 if clockwise else 1), (math.dist(start, centre) + math.dist(end, centre)) / 2
+    return [centre[0] + r * math.cos(at), centre[1] + r * math.sin(at)]
 
 
 def polygon(points):
@@ -180,137 +190,32 @@ def prism(got, views):
             script.combine(body, name, "intersect")
         body = body or name
         stepped += v is not front
-    floors = []
+    floors, holes = [], []
     for v in views:
         loop = loops[id(v)]
         used = [loop] if isinstance(loop, dict) else [arc for _, arc, _ in loop if arc]
+        windows = windows_of(v, loop)
+        used += [arc for w in windows for arc in w.arcs]
         inside = [r for r in rounds[id(v)] if not any(r[0] is u for u in used)]
-        slots = slots_of(v, used)
-        explained(solver, views, loops, v, slots)
+        explained(solver, views, loops, v, [line for w in windows for line in w.lines])
         for arc, r, words, depth in inside:
-            if any(arc is c for pair in slots for c in pair):
-                continue
             if not whole(arc):
                 raise NotBuilt("a round inside of a view that is no hole and no slot")
             low, high = bore(solver, views, loops, v, arc, words, depth)
             script.combine(body, script.body([("circle", spot(solver, v, arc["centre"]), r)], low, high, v.role), "cut")
             if depth is not None:
                 floors.append((v, low))
-        for c, d in slots:
-            r = next(x[1] for x in rounds[id(v)] if x[0] is c)
-            goes_through(solver, views, loops, v, c)
-            a, b = spot(solver, v, c["centre"]), spot(solver, v, d["centre"])
-            long = math.dist(a, b)
-            n = [-(b[1] - a[1]) / long * r, (b[0] - a[0]) / long * r]
-            p = [[a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]], [b[0] - n[0], b[1] - n[1]], [a[0] - n[0], a[1] - n[1]]]
+        for w in windows:
+            goes_through(solver, views, loops, v, w)
             low, high = reach(solver, views, v)
-            script.combine(body, script.body([("line", p[0], p[1]), ("arc", b, p[1], p[2], True), ("line", p[2], p[3]), ("arc", a, p[3], p[0], True)], low - 1, high + 1, v.role), "cut")
-    hidden_too(solver, views, loops, [(*VIEWS[v.role][2], floor, reach(solver, views, v)) for v, floor in floors])
+            script.combine(body, script.body(outline(solver, v, w.loop, rounds[id(v)]), low - 1, high + 1, v.role), "cut")
+            holes.append((v, [p for p, _, _ in w.loop]))
+    hidden_too(solver, views, loops, [(*VIEWS[v.role][2], floor, reach(solver, views, v)) for v, floor in floors], holes)
     return "stepped block" if stepped or not is_box(loops[id(front)]) and not any(v.arcs for v in views) else "plate", script.steps, body
 
 
 def is_box(loop):
     return not isinstance(loop, dict) and len(loop) == 4 and all(arc is None and min(abs(p[k] - loop[(i + 1) % 4][0][k]) for k in (0, 1)) < 0.1 for i, (p, arc, _) in enumerate(loop))
-
-
-def spot(solver, view, p):
-    """A point of the page in the paper's directions of its view, in true size."""
-    out = []
-    for k in (0, 1):
-        axis, value = solver.true(view, k, p[k])
-        out.append(VIEWS[view.role][k][1] * value)
-    return out
-
-
-def joint(solver, view, loop, i, rounds):
-    """A corner of an outline. Where a round meets a straight side, it has to lie on that round: two places that look
-    like one on paper are told apart by it, and a corner without a size of its own follows from it."""
-    p, after, _ = loop[i]
-    before = loop[i - 1][1]
-    at = smooth(solver, view, loop, i, rounds)
-    if at:
-        return at
-    failed = at = None
-    try:
-        at = spot(solver, view, p)
-    except NotBuilt as why:
-        failed = why
-    for arc, other, q in ((after, before, loop[i - 1][0]), (before, after, loop[(i + 1) % len(loop)][0])):
-        if not arc:
-            continue
-        c, r = spot(solver, view, arc["centre"]), next(x[1] for x in rounds if x[0] is arc)
-        if at and abs(math.dist(at, c) - r) < AGREE:
-            continue
-        k = next((k for k in (0, 1) if near(p[k], q[k], 0.1)), None)
-        if other or k is None:
-            raise failed or NotBuilt("sizes that do not add up")
-        side = VIEWS[view.role][k][1] * solver.true(view, k, p[k])[1]
-        half = r * r - (side - c[k]) ** 2
-        if half < 0:
-            raise NotBuilt("sizes that do not add up")
-        half = math.sqrt(half) * (1 if (p[1 - k] > arc["centre"][1 - k]) == (k == 1) else -1)
-        at = [side, c[1] + half] if k == 0 else [c[0] + half, side]
-        failed = None
-    if failed:
-        raise failed
-    return at
-
-
-def smooth(solver, view, loop, i, rounds):
-    """A corner where a round runs without a bend into a slanted line or into another round: it follows from the round
-    and from what lies at the other end of the line. The page only says on which side the line touches."""
-    (p, after, _), (o, before, _) = loop[i], loop[i - 1]
-    n = loop[(i + 1) % len(loop)][0]
-    true = lambda arc: (spot(solver, view, arc["centre"]), next(x[1] for x in rounds if x[0] is arc))
-    if before and after:
-        if not near(abs(math.dist(before["centre"], after["centre"]) - before["radius"]), after["radius"], 0.1) and not near(math.dist(before["centre"], after["centre"]) + before["radius"], after["radius"], 0.1):
-            return None
-        (c, r), (d, s) = true(before), true(after)
-        long = math.dist(c, d)
-        if long < AGREE:
-            return None
-        side = 1 if sum((a - b) * (x - b) for a, b, x in zip(p, before["centre"], after["centre"])) > 0 else -1
-        at = [a + side * r * (b - a) / long for a, b in zip(c, d)]
-        if abs(math.dist(at, d) - s) > AGREE:
-            raise NotBuilt("sizes that do not add up")
-        return at
-    arc, far, k = (after, o, i - 1) if after else (before, n, (i + 1) % len(loop))
-    if not arc or min(abs(p[0] - far[0]), abs(p[1] - far[1])) < 0.1 or not touches(arc, p, far):
-        return None
-    other = loop[k - 1][1] if after else loop[k][1]
-    c, r = true(arc)
-    if other and touches(other, far, p):
-        d, s = true(other)
-        beyond = [(a - b) for a, b in zip(far, other["centre"])]
-    else:
-        d, s, beyond = joint(solver, view, loop, k, rounds), 0.0, (0, 0)
-    look = [(p[0] - arc["centre"][0]) / arc["radius"], (arc["centre"][1] - p[1]) / arc["radius"]]  # the paper's y goes down
-    s *= 1 if beyond[0] * look[0] - beyond[1] * look[1] > 0 else -1
-    way = [b - a for a, b in zip(c, d)]
-    long, gap = math.hypot(*way), r - s
-    if long <= abs(gap):
-        raise NotBuilt("sizes that do not add up")
-    across = math.sqrt(long * long - gap * gap)
-    ways = [[(gap * way[0] - t * way[1]) / long ** 2, (gap * way[1] + t * way[0]) / long ** 2] for t in (across, -across)]
-    best = min(ways, key=lambda w: math.dist(w, look))
-    return [c[0] + r * best[0], c[1] + r * best[1]]
-
-
-def touches(arc, p, far):
-    """Does the line from p, an end of the arc, to `far` go on without a bend?"""
-    (x, y), long = arc["centre"], math.dist(p, far)
-    return long > 0 and abs((p[0] - x) * (far[0] - p[0]) + (p[1] - y) * (far[1] - p[1])) / long < 0.03 * arc["radius"] + 0.05
-
-
-def outline(solver, view, loop, rounds):
-    if isinstance(loop, dict):
-        return [("circle", spot(solver, view, loop["centre"]), next(r[1] for r in rounds if r[0] is loop))]
-    out = []
-    points = [joint(solver, view, loop, i, rounds) for i in range(len(loop))]
-    for i, (_, arc, forward) in enumerate(loop):
-        p, q = points[i], points[(i + 1) % len(points)]
-        out.append(("line", p, q) if arc is None else ("arc", spot(solver, view, arc["centre"]), p, q, forward))
-    return out
 
 
 def reach(solver, views, view):
@@ -375,13 +280,10 @@ def bore(solver, views, loops, view, arc, words, depth):
     return top - depth, high + 1
 
 
-def goes_through(solver, views, loops, view, arc):
-    """A slot counts as open on both sides only when another view shows its side as a hidden line from end to end."""
-    for side in (-1, 1):
-        for j in (0, 1):
-            p = list(arc["centre"])
-            p[j] += side * arc["radius"]
-            for w, k, at, value in walls(solver, views, loops, view, p):
-                if len(at) == 2 and any(near(a[1 - k], value, 0.5) and near(b[1 - k], value, 0.5) and abs(a[k] - b[k]) > 0.97 * (at[1] - at[0]) for a, b in w.dashed + w.lines):
-                    return
-    raise NotBuilt("a slot that is not shown to go through")
+def goes_through(solver, views, loops, view, window):
+    """A window counts as open on both sides only when another view shows its side as a hidden line from end to end."""
+    for p in sides(window):
+        for w, k, at, value in walls(solver, views, loops, view, p):
+            if len(at) == 2 and any(near(a[1 - k], value, 0.5) and near(b[1 - k], value, 0.5) and min(a[k], b[k]) < at[0] + 0.5 and max(a[k], b[k]) > at[1] - 0.5 for a, b in w.dashed + w.lines):
+                return
+    raise NotBuilt("a window that is not shown to go through")

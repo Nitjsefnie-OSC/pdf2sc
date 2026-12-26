@@ -15,6 +15,12 @@ def short(text):
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
+def sides_of(edge, called):
+    """The indexes of the faces that meet in an edge. Its name holds their names, and ~1, ~2 when they meet more than once.
+    The number in a face's name is often its index, but not always."""
+    return [called[n] for n in (re.sub(r"~\d+$", "", part) for part in edge["name"].split("|")) if n in called]
+
+
 def corner(a, b, middle):
     """How two flat faces meet: "in" (material around the corner), "out", or "" when one of them is not flat or not measured."""
     inner = b.get("centroid") or b.get("point")
@@ -28,9 +34,10 @@ def family(faces, edges):
     by = {f["index"]: f for f in faces}
     said = {i: f["surface_type"] for i, f in by.items()}
     beside = {i: [] for i in by}
+    called = {f["name"]: f["index"] for f in faces}
     for e in edges:
-        sides = [int(n) for n in re.findall(r"face:(\d+)", e["name"])]
-        if len(sides) != 2 or any(s not in by for s in sides):
+        sides = sides_of(e, called)
+        if len(sides) != 2:
             continue
         middle = [(p + q) / 2 for p, q in zip(e["start"], e["end"])]
         straight = math.dist(middle, e["mid"]) < 1e-4 * max(1.0, e["length"]) and math.dist(e["start"], e["end"]) > 1e-9

@@ -166,7 +166,7 @@ class Solver:
             if len({(g[1]["value"], g[1]["words"], g[2]) for g in same}) > 1:
                 raise NotBuilt("two sizes for one round")
             arc, s, depth = same[0]
-            if arc is not a and s["count"] < 2:
+            if arc is not a and s["count"] < 2 and math.dist(arc["centre"], a["centre"]) > 0.3:  # two arcs of one circle share it
                 raise NotBuilt("a round without a size")
             out.append((a, s["value"] / (2 if s["kind"] == "diameter" else 1), s["words"], depth))
             self.radii.append((view, a, out[-1][1]))

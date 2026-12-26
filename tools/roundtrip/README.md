@@ -30,7 +30,7 @@ Tests: `test_roundtrip.py`, `test_whole.py`, `test_smooth.py`.
 | check | `fixed.py` | do the texts on the sheet alone fix the part? If not, it is left out |
 | read | `read.mjs` | the page's own reader on the PDF, and the lines by their width |
 | score | `score.py` | sizes read against sizes set |
-| build | `linework.py`, `places.py`, `rebuild.py`, `explain.py` | plates, stepped blocks and turned parts from the reading, or "not built" with the reason |
+| build | `linework.py`, `places.py`, `corners.py`, `windows.py`, `rebuild.py`, `explain.py` | plates, stepped blocks with holes and windows, and turned parts from the reading, or "not built" with the reason |
 | compare | `bodies.py` | volume, box, the place of each hole, and both bodies laid on each other |
 | count | `tables.py` | for parts and for families, and the causes of what went wrong |
 

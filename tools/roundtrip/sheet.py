@@ -2,7 +2,7 @@
 part, sizes in rows beside their view, callouts in a column. Returns every size that was set, with its text, its place
 and what it measures. The scales and the distances of the rows are choices of ours. Original code."""
 
-from cad import CadError, run
+from cad import CadError, Late, run
 from fixed import key, overlap, said
 from plan import digits
 from shape import LeftOut, VIEWS
@@ -200,8 +200,16 @@ def draw_all(plan, title, design, pdf):
               ("drawing.export", {"sheet": "Sheet 1", "format": "pdf", "path": str(pdf), "stamp": False})]
     try:
         made = run(steps, start=design, save=design)
+    except Late:
+        raise
     except CadError as error:
-        if plan.shape.gaps.strict or error.step is None or not 0 <= error.step - ahead < len(sizes):
+        if error.step is None or not 0 <= error.step - ahead < len(sizes):
+            raise
+        refused = sizes[error.step - ahead]
+        if refused.get("others"):  # some files hold one edge of a round as a free curve, and the next one as a circle
+            refused["edge"] = refused["others"].pop(0)
+            return draw_all(plan, title, design, pdf)
+        if plan.shape.gaps.strict:
             raise
         raise Bad([sizes[error.step - ahead]], "a size that SolidCraft refuses") from error
     out = [placed(s, reply, layout) for s, reply in zip(sizes, made[ahead:])]

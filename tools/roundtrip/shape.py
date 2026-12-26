@@ -2,9 +2,9 @@
 and the lines of each view come from solidcraft-cli's own commands; nothing here reads the STEP text. Original code."""
 
 import math
-import re
 
 from cad import run
+from family import sides_of
 
 EPS = 1e-5  # mm
 SAME_VIEW = 2e-3  # mm of the part: two lines of a view nearer than this are at one place
@@ -91,8 +91,9 @@ class Shape:
         faces, edges, *shots = run(steps, start=path)
         self.faces = {f["index"]: self._face(f) for f in faces["faces"]}
         self.edges = {}
+        called = {f["name"]: f["index"] for f in faces["faces"]}
         for e in edges["edges"]:
-            sides = [int(n) for n in re.findall(r"face:(\d+)", e["name"])]
+            sides = sides_of(e, called)
             self.edges[e["index"]] = {"ends": [turned(frame, e["start"]), turned(frame, e["end"])], "mid": turned(frame, e["mid"]), "sides": sides, "long": e["length"]}
         self.views = {name: self._view(shot) for name, shot in zip(VIEWS, shots)}
         points = [p for e in self.edges.values() for p in e["ends"]]

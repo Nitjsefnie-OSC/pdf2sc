@@ -5,7 +5,7 @@ seen best, never the same size twice. Original code."""
 import math
 
 from fixed import key, speakers
-from shape import SAME_VIEW, VIEWS
+from shape import EPS, SAME_VIEW, VIEWS
 
 HIDDEN = 10  # a size at a hidden line only when no view shows it otherwise
 COST = {"front": 0, "above": 1, "right": 2, "left": 4, "below": 5}
@@ -78,7 +78,8 @@ class Plan:
             value = first.radius * (2 if turn else 1)
             best = max((m[1] for m in mine), key=outward)
             self.rounds.append({"view": view, "kind": "diameter" if turn else "radius", "side": False, "edge": best["edge"], "spot": best, "spots": [m[1] for m in mine], "value": value,
-                                "count": len(mine), "words": "THRU" if first.through else None, "depth": first.depth, "round": first, "hidden": not seen})
+                                "count": len(mine), "words": "THRU" if first.through else None, "depth": first.depth, "round": first, "hidden": not seen,
+                                "others": [e for r, _ in mine for e in r.edges if e != best["edge"]]})
         if left:
             self.miss("a round that no view shows from its open side")
 
@@ -95,7 +96,7 @@ class Plan:
         for r in self.needs.rounds:
             if r.full and not r.hollow and axis in r.nodes:
                 return r.nodes[axis]
-        return min(range(len(places)), key=places.__getitem__)
+        return min(range(len(places)), key=places.__getitem__, default=None)
 
     def _follow(self, axis):
         """Adds what follows from the known places: a round that touches a face, the floor of a hole with its depth."""
@@ -115,6 +116,8 @@ class Plan:
     def _places(self, axis):
         at = self.needs.places[axis].at
         known = self.known[axis]
+        if not at:
+            return
         known.add(self.root[axis])
         self._follow(axis)
         tied = {p for a, _, p, r, _ in self.needs.ties if a == axis and r.sweep > 3.1}
@@ -170,7 +173,7 @@ class Plan:
         if held and held[0] == len(self.needs.places[axis].at):
             return held[1]
         found = {}
-        (ra, rs), (ua, us), _ = VIEWS[view]
+        (ra, rs), (ua, us), (eye, _) = VIEWS[view]
         own = 0 if ra == axis else 1
         sign = rs if ra == axis else us
         at = self.needs.places[axis].at
@@ -186,7 +189,8 @@ class Plan:
             edge = self.shape.edges[line["edge"]]
             if "centre" in line:
                 k = near(line["centre"][own] * sign)
-                if k is not None and not self.spin:
+                level = [p[eye] for p in (*edge["ends"], edge["mid"])]  # the slanted end of a round only looks like a circle
+                if k is not None and not self.spin and max(level) - min(level) < EPS:
                     add(k, {"kind": "centre", "edge": line["edge"], "other": line["centre"][1 - own], "hidden": hidden})
                 continue
             (p, q) = line["line"]

@@ -10,7 +10,7 @@ EPS = 1e-5  # mm
 SAME_VIEW = 2e-3  # mm of the part: two lines of a view nearer than this are at one place
 MOST_FACES = 80
 # How each view sees the sheet's frame (x to the right, y up, z to the eye in the front view): for the paper's
-# x and y the axis and its sign, and the axis that points to the eye. Third-angle projection, ISO 5456-2.
+# x and y the axis and its sign, and the axis that points to the eye. Third-angle projection.
 VIEWS = {
     "front": ((0, 1), (1, 1), (2, 1)),
     "above": ((0, 1), (2, -1), (1, 1)),

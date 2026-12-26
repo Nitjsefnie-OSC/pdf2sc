@@ -4,605 +4,105 @@
  "at": "398e28462638aa1ce4d234d187b169a271d557bf",
  "note": "author: the GitHub account of the commit that added the file",
  "parts": [
-  {
-   "path": "Architectural Parts/Construction blocks/Concrete block 14x19x19.step",
-   "author": "yorikvanhavre",
-   "commit": "5490996448262af069cd11c962d2b64122b0b457",
-   "blob": "78064c040c24a8bb0fc7e61cf2a7f11947184137"
-  },
-  {
-   "path": "Architectural Parts/Construction blocks/Concrete block 14x39x19.step",
-   "author": "yorikvanhavre",
-   "commit": "5490996448262af069cd11c962d2b64122b0b457",
-   "blob": "5ec9e6e29c2d3f453df42d345d4901e04293b124"
-  },
-  {
-   "path": "Architectural Parts/Construction blocks/Concrete block 19x19x19.step",
-   "author": "yorikvanhavre",
-   "commit": "5490996448262af069cd11c962d2b64122b0b457",
-   "blob": "593cf08a3af0eb92809bd6adefe4482a6c0a81b1"
-  },
-  {
-   "path": "Architectural Parts/Construction blocks/Concrete block 9x39x19.step",
-   "author": "yorikvanhavre",
-   "commit": "5490996448262af069cd11c962d2b64122b0b457",
-   "blob": "be0c9e21b3ca5a1f3bd2de699a9580ddffb3366e"
-  },
-  {
-   "path": "Architectural Parts/Construction blocks/Concrete canal block 19x39x19.step",
-   "author": "yorikvanhavre",
-   "commit": "5490996448262af069cd11c962d2b64122b0b457",
-   "blob": "4d1aec4a8f7c1e258d03acbcde04643ab7149fa0"
-  },
-  {
-   "path": "Generic objects/Foundation/Block_and_3_pile_assembly.step",
-   "author": "xolotl-hub",
-   "commit": "5d1105126aec8cbfa5e017241179ec72ab657fea",
-   "blob": "17c23e22fa12732d5dff9150abd1df0ae7c8483f"
-  },
-  {
-   "path": "Generic objects/Scale Models/Bourjault ballpoint/Complex model/ink.stp",
-   "author": "martcram",
-   "commit": "8a6286b94eb655a9a6c483f3f307895589116eec",
-   "blob": "d8d06c7df4f039a5533d167fc74ee49ad06de627"
-  },
-  {
-   "path": "Generic objects/Scale Models/Bourjault ballpoint/Simplified model/body.stp",
-   "author": "martcram",
-   "commit": "4377e5dd0294628b1dc1af5d62ea96d33d1e59fd",
-   "blob": "6a7585278b2d4cb9350e04ef554ec99064b96ae1"
-  },
-  {
-   "path": "Generic objects/Scale Models/Bourjault ballpoint/Simplified model/button.stp",
-   "author": "martcram",
-   "commit": "4377e5dd0294628b1dc1af5d62ea96d33d1e59fd",
-   "blob": "1f06d95e2062cd1e1a59a23c751ebaa2afa47ceb"
-  },
-  {
-   "path": "Generic objects/Scale Models/Bourjault ballpoint/Simplified model/cartridge.stp",
-   "author": "martcram",
-   "commit": "4377e5dd0294628b1dc1af5d62ea96d33d1e59fd",
-   "blob": "a6da33f6eb0efa62de93def7e0f6ba83d7a7200c"
-  },
-  {
-   "path": "Generic objects/Scale Models/Cement mixer truck/cabin_bumper.stp",
-   "author": "xolotl-hub",
-   "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d",
-   "blob": "a879d4b984ae49e70e2e11b17d804dad343ce473"
-  },
-  {
-   "path": "Generic objects/Scale Models/Cement mixer truck/cabin_door.stp",
-   "author": "xolotl-hub",
-   "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d",
-   "blob": "67ef44f8a2ef53eb3149de5e95a0a47bad73ff07"
-  },
-  {
-   "path": "Generic objects/Scale Models/Cement mixer truck/cabin_hood.stp",
-   "author": "xolotl-hub",
-   "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d",
-   "blob": "9db9ff666dc3bfeccd4e39c08f5e13ebde48309f"
-  },
-  {
-   "path": "Generic objects/Scale Models/Cement mixer truck/drum_support_bottom.stp",
-   "author": "xolotl-hub",
-   "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d",
-   "blob": "14b9a35a612c3186bae78c0bfd9211a6aa47b6c8"
-  },
-  {
-   "path": "Generic objects/Scale Models/Cement mixer truck/wheel_arch.stp",
-   "author": "xolotl-hub",
-   "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d",
-   "blob": "aacca144c8fd24d49f43f46455fa59c1725c8e78"
-  },
-  {
-   "path": "Generic objects/Scale Models/Sol Expert/1_87/Dir_C.step",
-   "author": "xolotl-hub",
-   "commit": "5d1105126aec8cbfa5e017241179ec72ab657fea",
-   "blob": "cabe704d0e436203f6cdc2220fb5c8e3262276c4"
-  },
-  {
-   "path": "Generic objects/Scale Models/Sol Expert/1_87/Dir_E.step",
-   "author": "xolotl-hub",
-   "commit": "5d1105126aec8cbfa5e017241179ec72ab657fea",
-   "blob": "c77de428ab6a5adb269005c9013d1a3bd18d9b00"
-  },
-  {
-   "path": "Generic objects/Scale Models/Sol Expert/1_87/Dir_F.step",
-   "author": "xolotl-hub",
-   "commit": "5d1105126aec8cbfa5e017241179ec72ab657fea",
-   "blob": "9d5cd75ace32721f41a19d8639910797439ac4f5"
-  },
-  {
-   "path": "Industrial Design/Appliances/TV_50inches.step",
-   "author": "xolotl-hub",
-   "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d",
-   "blob": "23ffddc575c49b24bb61016fd89267da486a4764"
-  },
-  {
-   "path": "Industrial Design/Coffee Tables/IKEA_Lack_550_550_450.step",
-   "author": "xolotl-hub",
-   "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d",
-   "blob": "d6e5a1d1bb0492a316bb2d3547ebc959755cb782"
-  },
-  {
-   "path": "Industrial Design/Locks/cabinet_lock_40x42mm.step",
-   "author": "xolotl-hub",
-   "commit": "3feb0daed9ae99c691bb3dfd9a800a2d611f658b",
-   "blob": "29969642ea823548858c18828e67871a64282ccc"
-  },
-  {
-   "path": "Industrial Design/Tables/GenericTable_1x2m.step",
-   "author": "xolotl-hub",
-   "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d",
-   "blob": "ebf936176eb8cb4ae859f325f6dc29d11215ab3b"
-  },
-  {
-   "path": "Mechanical Parts/Carpentry iron profile/Perfil_R_5853.step",
-   "author": "disenator",
-   "commit": "4d12a68ba622e5b60e6371c971f7d02d1d53acf0",
-   "blob": "2dfc8cf0c854c7b82d9cbd8f2ca6d500f6720ba2"
-  },
-  {
-   "path": "Mechanical Parts/Mountings/Corner/2020_corner_bracket-Corner.step",
-   "author": "hasecilu",
-   "commit": "b342740f9b9ecc63dab5855bab3b9fdf3e3e3488",
-   "blob": "cdbd2f55ca29c85fb5ff03a0762f6b8b7d4e7211"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-2 HE-B-Profiles/HE-B-Profile 100 DIN1025-2 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "f51df6000e8afe996db16a3d84d0daa39678e736"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-2 HE-B-Profiles/HE-B-Profile 200 DIN1025-2 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "e5f4377541a3d8f9d3d4b6411d66a3e4dec3c37e"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-2 HE-B-Profiles/HE-B-Profile 240 DIN1025-2 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "891c4c8148521e662ff292bb6f45dc1cb36227c7"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-2 HE-B-Profiles/HE-B-Profile 450 DIN1025-2 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "d84659cc6443780e375ae51fa53b2485fb8d37e5"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-2 HE-B-Profiles/HE-B-Profile 500 DIN1025-2 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "b8fcd7f6e431c9de158617051ec10299c0bc293f"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-2 HE-B-Profiles/HE-B-Profile 550 DIN1025-2 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "ee9c2529e71aec82b79af9855591095f116ca634"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-3 HE-A-Profiles/HE-A-Profile 100 DIN1025-3 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "d56de2c60eaa155988adb9ae30ea70a2c076b12c"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-3 HE-A-Profiles/HE-A-Profile 1000 DIN1025-3 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "5f66ee335e297c9ffe8bb7ba1fab96e87af4932b"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-3 HE-A-Profiles/HE-A-Profile 300 DIN1025-3 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "84c83b5e09f99dd67c40706c46ec04cbbe8522d4"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-3 HE-A-Profiles/HE-A-Profile 360 DIN1025-3 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "f7f9c87dcb46881f6b5ab7c00fb798062e46145b"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-3 HE-A-Profiles/HE-A-Profile 450 DIN1025-3 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "cde85dc8b5a0de14a74c996b1054255ed0a29497"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-3 HE-A-Profiles/HE-A-Profile 650 DIN1025-3 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "008c7de2f7c0a784123e9b30611dff1ee3b22654"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-4 HE-M-Profiles/HE-M-Profile 180 DIN1025-4 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "6bf37e419155e12a4812a36f65566f36ea2f369b"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-4 HE-M-Profiles/HE-M-Profile 240 DIN1025-4 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "44c960ff1756b9b65c89b28e6e9361020e5b39f6"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-4 HE-M-Profiles/HE-M-Profile 260 DIN1025-4 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "41b2d75d06153262dd9fe7e1c71be58bf7fda6e0"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-4 HE-M-Profiles/HE-M-Profile 320x305 DIN1025-4 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "c55cfee35943a8fb4941715573d31a2e5d9017fc"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-4 HE-M-Profiles/HE-M-Profile 600 DIN1025-4 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "5f0c88c269f4ab75261db7fb8d93ba036f90f87c"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-4 HE-M-Profiles/HE-M-Profile 700 DIN1025-4 S235JR.step",
-   "author": "Peta-T",
-   "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17",
-   "blob": "5c11356d1a8a6852882f0732d13f07080a9127d5"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-5 IPE-Profiles/IPE-Profile 180 DIN1025-5 S235JR.step",
-   "author": "Peta-T",
-   "commit": "fefe6a6f7fe0bc268d2f0f2fd050b8d1a48ebd63",
-   "blob": "cddfef3a3beae8c897abd87bc90e18604b144732"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-5 IPE-Profiles/IPE-Profile 300 DIN1025-5 S235JR.step",
-   "author": "Peta-T",
-   "commit": "fefe6a6f7fe0bc268d2f0f2fd050b8d1a48ebd63",
-   "blob": "9ca5ea656c37f7fc768f7202b58f959f42395b10"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-5 IPE-Profiles/IPE-Profile 330 DIN1025-5 S235JR.step",
-   "author": "Peta-T",
-   "commit": "fefe6a6f7fe0bc268d2f0f2fd050b8d1a48ebd63",
-   "blob": "239bb599827d95390d9c5028c9ed4c530d21e794"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-5 IPE-Profiles/IPE-Profile 500 DIN1025-5 S235JR.step",
-   "author": "Peta-T",
-   "commit": "fefe6a6f7fe0bc268d2f0f2fd050b8d1a48ebd63",
-   "blob": "65bf2589845af416c49c067ca28031ad1269dd6d"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-5 IPE-Profiles/IPE-Profile 550 DIN1025-5 S235JR.step",
-   "author": "Peta-T",
-   "commit": "fefe6a6f7fe0bc268d2f0f2fd050b8d1a48ebd63",
-   "blob": "912c55418854de094fcf245380682968b877c1d4"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1025-5 IPE-Profiles/IPE-Profile 600 DIN1025-5 S235JR.step",
-   "author": "Peta-T",
-   "commit": "fefe6a6f7fe0bc268d2f0f2fd050b8d1a48ebd63",
-   "blob": "fa2eb5d1ff2b974abfa21f3b99bfc2b6735dfae5"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1026-2 UPE-Profiles/UPE-Profile 140 DIN1026-2 S235JR.step",
-   "author": "HenBek",
-   "commit": "8b69a4565c1097db3c76b9452328418fd4244356",
-   "blob": "802b08257f3e4d86da8f4c602a7e5f0b941af060"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1026-2 UPE-Profiles/UPE-Profile 180 DIN1026-2 S235JR.step",
-   "author": "HenBek",
-   "commit": "8b69a4565c1097db3c76b9452328418fd4244356",
-   "blob": "6b12dcbd51f4925c485ea07c3b239115d1dc78f0"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1026-2 UPE-Profiles/UPE-Profile 220 DIN1026-2 S235JR.step",
-   "author": "HenBek",
-   "commit": "8b69a4565c1097db3c76b9452328418fd4244356",
-   "blob": "2339ff93ed448d33b1b8286ee1b8a8fa30e2c751"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1026-2 UPE-Profiles/UPE-Profile 300 DIN1026-2 S235JR.step",
-   "author": "HenBek",
-   "commit": "8b69a4565c1097db3c76b9452328418fd4244356",
-   "blob": "f4c760785e09af5978a8008b261638b2efb3ddaa"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1026-2 UPE-Profiles/UPE-Profile 330 DIN1026-2 S235JR.step",
-   "author": "HenBek",
-   "commit": "8b69a4565c1097db3c76b9452328418fd4244356",
-   "blob": "dd7c1fc471d2e243383f505659e388000976f500"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/DIN1026-2 UPE-Profiles/UPE-Profile 80 DIN1026-2 S235JR.step",
-   "author": "HenBek",
-   "commit": "cc9de0ac53e000c826acd9414ab5c69d55900f27",
-   "blob": "c46e4dd2926c9f312d241915802f8a14c267a49f"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10056 Equal Angle Bars/Angle Bar L120x120x11 EN10056 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "6760562d3c28067358b04a503cd98e3f08dff97d"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10056 Equal Angle Bars/Angle Bar L120x120x8 EN10056 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "cf43737d3e2febb34708688901008a217a62e841"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10056 Equal Angle Bars/Angle Bar L160x160x10 EN10056 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "d325f7469acb158569c576c34f6c35f2915d564a"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10056 Equal Angle Bars/Angle Bar L40x40x3 EN10056 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "60ba9c81d5f39ecdbbbd87087992e46fea8bd3be"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10056 Equal Angle Bars/Angle Bar L45x45x4 EN10056 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "dd9ed40998fe74e8093578bd083431006d2ac262"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10056 Equal Angle Bars/Angle Bar L70x70x7 EN10056 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "3d56ea122a12bc3c18b960219a4afeae0313d962"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10056 Unequal Angle Bars/Angle Bar 100x50x10 EN10056 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "643066e50039adfa6cae43b4286e76c042864ee2"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10056 Unequal Angle Bars/Angle Bar 100x65x10 EN10056 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "22dbc783e135d732fa1d0e32324898eead2e8bb3"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10056 Unequal Angle Bars/Angle Bar 100x65x9 EN10056 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "174d531d7e1159eadbc2012fe640423fb99d1839"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10056 Unequal Angle Bars/Angle Bar 100x75x11 EN10056 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "6c616482c8021d22864fe0dc3e7f67cbcce41def"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10056 Unequal Angle Bars/Angle Bar 140x90x10 EN10056 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "b0d23cbad8b419d17ffab6a07ce749541a75caa3"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10056 Unequal Angle Bars/Angle Bar 70x50x7 EN10056 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "c7ae6193770a193c66dcf8a10768b58b2c212c4c"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10058 Flat steel bars/Flat Bar 110x40 EN10058 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "6b5b47410c147f2875c8be2c9a196fd34c1f00e1"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10058 Flat steel bars/Flat Bar 130x12 EN10058 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "06f841d474ad3a99b968e5c8c66a29bf2924b891"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10058 Flat steel bars/Flat Bar 140x30 EN10058 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "8c05397bf5820a057737b9bed9c8f28c974e498c"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10058 Flat steel bars/Flat Bar 30x3 EN10058 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "accd4395bb1a5cf22771ee542171069b34e7e078"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10058 Flat steel bars/Flat Bar 40x4 EN10058 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "417a5662599fa7b21a74739fe12dfecd96c7b479"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10058 Flat steel bars/Flat Bar 60x3 EN10058 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "5100f45201015ad8014edab4cf4558ed0085d84f"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10059 Square steel bars/Square Bar 110 EN10059 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "4884ab96e4aec9f3c9cb99fe35d438df76376bcc"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10059 Square steel bars/Square Bar 130 EN10059 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "86336c3d1e5ca21c21ae068eceb74f278559f206"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10059 Square steel bars/Square Bar 135 EN10059 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "60d160042b0c076f509978deb32a8c121ddb935c"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10059 Square steel bars/Square Bar 16 EN10059 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "eac8cad30fc1fe8bb37d5cb188dc46ae5fcc76cd"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10059 Square steel bars/Square Bar 50 EN10059 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "0e3c3e5d32388e83be8582dbd7f1186fde745a6a"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10059 Square steel bars/Square Bar 8 EN10059 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "85fc79fe266b0a3dd8f258fe75e4fa8def00a1cd"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10060 Round steel bars/Round Bar 120 EN10060 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "9d58da41bd12a8d3139c05268dbc9d53908c7298"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10060 Round steel bars/Round Bar 135 EN10060 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "dc739a56633d079cfcb5f49b8832ce0a3866693a"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10060 Round steel bars/Round Bar 290 EN10060 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "3204eba0dfa2d706ee1c7474a074ef2e0cdf4716"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10060 Round steel bars/Round Bar 380 EN10060 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "110d621a0ceaea4ccefb4761647f91c79d6f0329"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10060 Round steel bars/Round Bar 40 EN10060 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "e3521768c77cf22f5ce9e10b8e4223aa75448693"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10060 Round steel bars/Round Bar 52 EN10060 S235JR.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "caaa39277fe1af80915ae7207b3b07d49f48a653"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10219 Rectangular Hollow Sections/Rectangular hollow section 140x80x6.3 EN10219 S235JRH.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "a7e2dd173cf63bf23f7df47c44738ee64d9f60e4"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10219 Rectangular Hollow Sections/Rectangular hollow section 150x100x8 EN10219 S235JRH.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "e5a88aa44f23f4c6b7719ae47bcb24219dbd3238"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10219 Rectangular Hollow Sections/Rectangular hollow section 200x100x6.3 EN10219 S235JRH.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "e408f35605d4bca0596a89cc923af3abccbd7c49"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10219 Rectangular Hollow Sections/Rectangular hollow section 260x180x12 EN10219 S235JRH.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "ffdc699e1f3ff92d943714f24d5748e867d97f12"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10219 Rectangular Hollow Sections/Rectangular hollow section 300x200x10 EN10219 S235JRH.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "120acc2ba4bcb19f8b0b0b16e764e43a112552d0"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10219 Rectangular Hollow Sections/Rectangular hollow section 400x200x6 EN10219 S235JRH.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "e192b8454a5941b8c89adb99baacac22cca202ee"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10219 Square Hollow Sections/Square hollow section 150x150x12.5 EN10219 S235JRH.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "668b3fa2953bb049843cb033c2d2cbe9ee3624b2"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10219 Square Hollow Sections/Square hollow section 150x150x6 EN10219 S235JRH.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "25b01eb318b1aeab2584c05782626bd23ac58998"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10219 Square Hollow Sections/Square hollow section 180x180x10 EN10219 S235JRH.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "42d7c2491433530d5f338cc006fbfc8beef4fde2"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10219 Square Hollow Sections/Square hollow section 350x350x16 EN10219 S235JRH.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "b1eed2d3a023a018fb57b5500314f28c9f5abb87"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10219 Square Hollow Sections/Square hollow section 50x50x2.5 EN10219 S235JRH.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "88fc7674f8296badfd98041baadfda9ff43f3143"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/EN10219 Square Hollow Sections/Square hollow section 90x90x5 EN10219 S235JRH.step",
-   "author": "Peta-T",
-   "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550",
-   "blob": "10e89b294d6cbbd6f63387d68f57e888946c2f11"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/Makerbeam/makerbeam_bracket_90degree.stp",
-   "author": "benjaminaigner",
-   "commit": "f058ae8ed527b4448c17dfc64e1fbcf218884a0e",
-   "blob": "e13dc52a3fa501952bfe48222f979c2af8fab3ad"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/Makerbeam/makerbeam_bracket_corner.stp",
-   "author": "benjaminaigner",
-   "commit": "f058ae8ed527b4448c17dfc64e1fbcf218884a0e",
-   "blob": "51a118f2e56b41b0ac859c0078a2b9f6f0b9769f"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/Makerbeam/makerbeam_bracket_straight.stp",
-   "author": "benjaminaigner",
-   "commit": "f058ae8ed527b4448c17dfc64e1fbcf218884a0e",
-   "blob": "4a570a2ec9fc0e9beb2430a9d27980a7deb7c5ea"
-  },
-  {
-   "path": "Mechanical Parts/Profiles EN/Sigma profiles/Avare rulo.step",
-   "author": "xolotl-hub",
-   "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d",
-   "blob": "9f01b76d538fa2e7f9ea287f1ee16ef1de4e5042"
-  }
+  {"path": "Architectural Parts/Construction blocks/Concrete block 14x19x19.step", "author": "yorikvanhavre", "commit": "5490996448262af069cd11c962d2b64122b0b457", "blob": "78064c040c24a8bb0fc7e61cf2a7f11947184137"},
+  {"path": "Architectural Parts/Construction blocks/Concrete block 14x39x19.step", "author": "yorikvanhavre", "commit": "5490996448262af069cd11c962d2b64122b0b457", "blob": "5ec9e6e29c2d3f453df42d345d4901e04293b124"},
+  {"path": "Architectural Parts/Construction blocks/Concrete block 19x19x19.step", "author": "yorikvanhavre", "commit": "5490996448262af069cd11c962d2b64122b0b457", "blob": "593cf08a3af0eb92809bd6adefe4482a6c0a81b1"},
+  {"path": "Architectural Parts/Construction blocks/Concrete block 9x39x19.step", "author": "yorikvanhavre", "commit": "5490996448262af069cd11c962d2b64122b0b457", "blob": "be0c9e21b3ca5a1f3bd2de699a9580ddffb3366e"},
+  {"path": "Architectural Parts/Construction blocks/Concrete canal block 19x39x19.step", "author": "yorikvanhavre", "commit": "5490996448262af069cd11c962d2b64122b0b457", "blob": "4d1aec4a8f7c1e258d03acbcde04643ab7149fa0"},
+  {"path": "Generic objects/Foundation/Block_and_3_pile_assembly.step", "author": "xolotl-hub", "commit": "5d1105126aec8cbfa5e017241179ec72ab657fea", "blob": "17c23e22fa12732d5dff9150abd1df0ae7c8483f"},
+  {"path": "Generic objects/Scale Models/Bourjault ballpoint/Complex model/ink.stp", "author": "martcram", "commit": "8a6286b94eb655a9a6c483f3f307895589116eec", "blob": "d8d06c7df4f039a5533d167fc74ee49ad06de627"},
+  {"path": "Generic objects/Scale Models/Bourjault ballpoint/Simplified model/body.stp", "author": "martcram", "commit": "4377e5dd0294628b1dc1af5d62ea96d33d1e59fd", "blob": "6a7585278b2d4cb9350e04ef554ec99064b96ae1"},
+  {"path": "Generic objects/Scale Models/Bourjault ballpoint/Simplified model/button.stp", "author": "martcram", "commit": "4377e5dd0294628b1dc1af5d62ea96d33d1e59fd", "blob": "1f06d95e2062cd1e1a59a23c751ebaa2afa47ceb"},
+  {"path": "Generic objects/Scale Models/Bourjault ballpoint/Simplified model/cartridge.stp", "author": "martcram", "commit": "4377e5dd0294628b1dc1af5d62ea96d33d1e59fd", "blob": "a6da33f6eb0efa62de93def7e0f6ba83d7a7200c"},
+  {"path": "Generic objects/Scale Models/Cement mixer truck/cabin_bumper.stp", "author": "xolotl-hub", "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d", "blob": "a879d4b984ae49e70e2e11b17d804dad343ce473"},
+  {"path": "Generic objects/Scale Models/Cement mixer truck/cabin_door.stp", "author": "xolotl-hub", "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d", "blob": "67ef44f8a2ef53eb3149de5e95a0a47bad73ff07"},
+  {"path": "Generic objects/Scale Models/Cement mixer truck/cabin_hood.stp", "author": "xolotl-hub", "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d", "blob": "9db9ff666dc3bfeccd4e39c08f5e13ebde48309f"},
+  {"path": "Generic objects/Scale Models/Cement mixer truck/drum_support_bottom.stp", "author": "xolotl-hub", "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d", "blob": "14b9a35a612c3186bae78c0bfd9211a6aa47b6c8"},
+  {"path": "Generic objects/Scale Models/Cement mixer truck/wheel_arch.stp", "author": "xolotl-hub", "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d", "blob": "aacca144c8fd24d49f43f46455fa59c1725c8e78"},
+  {"path": "Generic objects/Scale Models/Sol Expert/1_87/Dir_C.step", "author": "xolotl-hub", "commit": "5d1105126aec8cbfa5e017241179ec72ab657fea", "blob": "cabe704d0e436203f6cdc2220fb5c8e3262276c4"},
+  {"path": "Generic objects/Scale Models/Sol Expert/1_87/Dir_E.step", "author": "xolotl-hub", "commit": "5d1105126aec8cbfa5e017241179ec72ab657fea", "blob": "c77de428ab6a5adb269005c9013d1a3bd18d9b00"},
+  {"path": "Generic objects/Scale Models/Sol Expert/1_87/Dir_F.step", "author": "xolotl-hub", "commit": "5d1105126aec8cbfa5e017241179ec72ab657fea", "blob": "9d5cd75ace32721f41a19d8639910797439ac4f5"},
+  {"path": "Industrial Design/Appliances/TV_50inches.step", "author": "xolotl-hub", "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d", "blob": "23ffddc575c49b24bb61016fd89267da486a4764"},
+  {"path": "Industrial Design/Coffee Tables/IKEA_Lack_550_550_450.step", "author": "xolotl-hub", "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d", "blob": "d6e5a1d1bb0492a316bb2d3547ebc959755cb782"},
+  {"path": "Industrial Design/Locks/cabinet_lock_40x42mm.step", "author": "xolotl-hub", "commit": "3feb0daed9ae99c691bb3dfd9a800a2d611f658b", "blob": "29969642ea823548858c18828e67871a64282ccc"},
+  {"path": "Industrial Design/Tables/GenericTable_1x2m.step", "author": "xolotl-hub", "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d", "blob": "ebf936176eb8cb4ae859f325f6dc29d11215ab3b"},
+  {"path": "Mechanical Parts/Carpentry iron profile/Perfil_R_5853.step", "author": "disenator", "commit": "4d12a68ba622e5b60e6371c971f7d02d1d53acf0", "blob": "2dfc8cf0c854c7b82d9cbd8f2ca6d500f6720ba2"},
+  {"path": "Mechanical Parts/Mountings/Corner/2020_corner_bracket-Corner.step", "author": "hasecilu", "commit": "b342740f9b9ecc63dab5855bab3b9fdf3e3e3488", "blob": "cdbd2f55ca29c85fb5ff03a0762f6b8b7d4e7211"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-2 HE-B-Profiles/HE-B-Profile 100 DIN1025-2 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "f51df6000e8afe996db16a3d84d0daa39678e736"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-2 HE-B-Profiles/HE-B-Profile 200 DIN1025-2 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "e5f4377541a3d8f9d3d4b6411d66a3e4dec3c37e"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-2 HE-B-Profiles/HE-B-Profile 240 DIN1025-2 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "891c4c8148521e662ff292bb6f45dc1cb36227c7"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-2 HE-B-Profiles/HE-B-Profile 450 DIN1025-2 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "d84659cc6443780e375ae51fa53b2485fb8d37e5"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-2 HE-B-Profiles/HE-B-Profile 500 DIN1025-2 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "b8fcd7f6e431c9de158617051ec10299c0bc293f"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-2 HE-B-Profiles/HE-B-Profile 550 DIN1025-2 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "ee9c2529e71aec82b79af9855591095f116ca634"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-3 HE-A-Profiles/HE-A-Profile 100 DIN1025-3 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "d56de2c60eaa155988adb9ae30ea70a2c076b12c"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-3 HE-A-Profiles/HE-A-Profile 1000 DIN1025-3 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "5f66ee335e297c9ffe8bb7ba1fab96e87af4932b"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-3 HE-A-Profiles/HE-A-Profile 300 DIN1025-3 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "84c83b5e09f99dd67c40706c46ec04cbbe8522d4"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-3 HE-A-Profiles/HE-A-Profile 360 DIN1025-3 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "f7f9c87dcb46881f6b5ab7c00fb798062e46145b"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-3 HE-A-Profiles/HE-A-Profile 450 DIN1025-3 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "cde85dc8b5a0de14a74c996b1054255ed0a29497"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-3 HE-A-Profiles/HE-A-Profile 650 DIN1025-3 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "008c7de2f7c0a784123e9b30611dff1ee3b22654"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-4 HE-M-Profiles/HE-M-Profile 180 DIN1025-4 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "6bf37e419155e12a4812a36f65566f36ea2f369b"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-4 HE-M-Profiles/HE-M-Profile 240 DIN1025-4 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "44c960ff1756b9b65c89b28e6e9361020e5b39f6"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-4 HE-M-Profiles/HE-M-Profile 260 DIN1025-4 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "41b2d75d06153262dd9fe7e1c71be58bf7fda6e0"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-4 HE-M-Profiles/HE-M-Profile 320x305 DIN1025-4 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "c55cfee35943a8fb4941715573d31a2e5d9017fc"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-4 HE-M-Profiles/HE-M-Profile 600 DIN1025-4 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "5f0c88c269f4ab75261db7fb8d93ba036f90f87c"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-4 HE-M-Profiles/HE-M-Profile 700 DIN1025-4 S235JR.step", "author": "Peta-T", "commit": "29423c03d6f8f3b58306d6ad5f9b0fe4a4077a17", "blob": "5c11356d1a8a6852882f0732d13f07080a9127d5"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-5 IPE-Profiles/IPE-Profile 180 DIN1025-5 S235JR.step", "author": "Peta-T", "commit": "fefe6a6f7fe0bc268d2f0f2fd050b8d1a48ebd63", "blob": "cddfef3a3beae8c897abd87bc90e18604b144732"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-5 IPE-Profiles/IPE-Profile 300 DIN1025-5 S235JR.step", "author": "Peta-T", "commit": "fefe6a6f7fe0bc268d2f0f2fd050b8d1a48ebd63", "blob": "9ca5ea656c37f7fc768f7202b58f959f42395b10"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-5 IPE-Profiles/IPE-Profile 330 DIN1025-5 S235JR.step", "author": "Peta-T", "commit": "fefe6a6f7fe0bc268d2f0f2fd050b8d1a48ebd63", "blob": "239bb599827d95390d9c5028c9ed4c530d21e794"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-5 IPE-Profiles/IPE-Profile 500 DIN1025-5 S235JR.step", "author": "Peta-T", "commit": "fefe6a6f7fe0bc268d2f0f2fd050b8d1a48ebd63", "blob": "65bf2589845af416c49c067ca28031ad1269dd6d"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-5 IPE-Profiles/IPE-Profile 550 DIN1025-5 S235JR.step", "author": "Peta-T", "commit": "fefe6a6f7fe0bc268d2f0f2fd050b8d1a48ebd63", "blob": "912c55418854de094fcf245380682968b877c1d4"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1025-5 IPE-Profiles/IPE-Profile 600 DIN1025-5 S235JR.step", "author": "Peta-T", "commit": "fefe6a6f7fe0bc268d2f0f2fd050b8d1a48ebd63", "blob": "fa2eb5d1ff2b974abfa21f3b99bfc2b6735dfae5"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1026-2 UPE-Profiles/UPE-Profile 140 DIN1026-2 S235JR.step", "author": "HenBek", "commit": "8b69a4565c1097db3c76b9452328418fd4244356", "blob": "802b08257f3e4d86da8f4c602a7e5f0b941af060"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1026-2 UPE-Profiles/UPE-Profile 180 DIN1026-2 S235JR.step", "author": "HenBek", "commit": "8b69a4565c1097db3c76b9452328418fd4244356", "blob": "6b12dcbd51f4925c485ea07c3b239115d1dc78f0"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1026-2 UPE-Profiles/UPE-Profile 220 DIN1026-2 S235JR.step", "author": "HenBek", "commit": "8b69a4565c1097db3c76b9452328418fd4244356", "blob": "2339ff93ed448d33b1b8286ee1b8a8fa30e2c751"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1026-2 UPE-Profiles/UPE-Profile 300 DIN1026-2 S235JR.step", "author": "HenBek", "commit": "8b69a4565c1097db3c76b9452328418fd4244356", "blob": "f4c760785e09af5978a8008b261638b2efb3ddaa"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1026-2 UPE-Profiles/UPE-Profile 330 DIN1026-2 S235JR.step", "author": "HenBek", "commit": "8b69a4565c1097db3c76b9452328418fd4244356", "blob": "dd7c1fc471d2e243383f505659e388000976f500"},
+  {"path": "Mechanical Parts/Profiles EN/DIN1026-2 UPE-Profiles/UPE-Profile 80 DIN1026-2 S235JR.step", "author": "HenBek", "commit": "cc9de0ac53e000c826acd9414ab5c69d55900f27", "blob": "c46e4dd2926c9f312d241915802f8a14c267a49f"},
+  {"path": "Mechanical Parts/Profiles EN/EN10056 Equal Angle Bars/Angle Bar L120x120x11 EN10056 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "6760562d3c28067358b04a503cd98e3f08dff97d"},
+  {"path": "Mechanical Parts/Profiles EN/EN10056 Equal Angle Bars/Angle Bar L120x120x8 EN10056 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "cf43737d3e2febb34708688901008a217a62e841"},
+  {"path": "Mechanical Parts/Profiles EN/EN10056 Equal Angle Bars/Angle Bar L160x160x10 EN10056 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "d325f7469acb158569c576c34f6c35f2915d564a"},
+  {"path": "Mechanical Parts/Profiles EN/EN10056 Equal Angle Bars/Angle Bar L40x40x3 EN10056 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "60ba9c81d5f39ecdbbbd87087992e46fea8bd3be"},
+  {"path": "Mechanical Parts/Profiles EN/EN10056 Equal Angle Bars/Angle Bar L45x45x4 EN10056 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "dd9ed40998fe74e8093578bd083431006d2ac262"},
+  {"path": "Mechanical Parts/Profiles EN/EN10056 Equal Angle Bars/Angle Bar L70x70x7 EN10056 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "3d56ea122a12bc3c18b960219a4afeae0313d962"},
+  {"path": "Mechanical Parts/Profiles EN/EN10056 Unequal Angle Bars/Angle Bar 100x50x10 EN10056 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "643066e50039adfa6cae43b4286e76c042864ee2"},
+  {"path": "Mechanical Parts/Profiles EN/EN10056 Unequal Angle Bars/Angle Bar 100x65x10 EN10056 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "22dbc783e135d732fa1d0e32324898eead2e8bb3"},
+  {"path": "Mechanical Parts/Profiles EN/EN10056 Unequal Angle Bars/Angle Bar 100x65x9 EN10056 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "174d531d7e1159eadbc2012fe640423fb99d1839"},
+  {"path": "Mechanical Parts/Profiles EN/EN10056 Unequal Angle Bars/Angle Bar 100x75x11 EN10056 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "6c616482c8021d22864fe0dc3e7f67cbcce41def"},
+  {"path": "Mechanical Parts/Profiles EN/EN10056 Unequal Angle Bars/Angle Bar 140x90x10 EN10056 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "b0d23cbad8b419d17ffab6a07ce749541a75caa3"},
+  {"path": "Mechanical Parts/Profiles EN/EN10056 Unequal Angle Bars/Angle Bar 70x50x7 EN10056 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "c7ae6193770a193c66dcf8a10768b58b2c212c4c"},
+  {"path": "Mechanical Parts/Profiles EN/EN10058 Flat steel bars/Flat Bar 110x40 EN10058 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "6b5b47410c147f2875c8be2c9a196fd34c1f00e1"},
+  {"path": "Mechanical Parts/Profiles EN/EN10058 Flat steel bars/Flat Bar 130x12 EN10058 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "06f841d474ad3a99b968e5c8c66a29bf2924b891"},
+  {"path": "Mechanical Parts/Profiles EN/EN10058 Flat steel bars/Flat Bar 140x30 EN10058 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "8c05397bf5820a057737b9bed9c8f28c974e498c"},
+  {"path": "Mechanical Parts/Profiles EN/EN10058 Flat steel bars/Flat Bar 30x3 EN10058 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "accd4395bb1a5cf22771ee542171069b34e7e078"},
+  {"path": "Mechanical Parts/Profiles EN/EN10058 Flat steel bars/Flat Bar 40x4 EN10058 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "417a5662599fa7b21a74739fe12dfecd96c7b479"},
+  {"path": "Mechanical Parts/Profiles EN/EN10058 Flat steel bars/Flat Bar 60x3 EN10058 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "5100f45201015ad8014edab4cf4558ed0085d84f"},
+  {"path": "Mechanical Parts/Profiles EN/EN10059 Square steel bars/Square Bar 110 EN10059 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "4884ab96e4aec9f3c9cb99fe35d438df76376bcc"},
+  {"path": "Mechanical Parts/Profiles EN/EN10059 Square steel bars/Square Bar 130 EN10059 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "86336c3d1e5ca21c21ae068eceb74f278559f206"},
+  {"path": "Mechanical Parts/Profiles EN/EN10059 Square steel bars/Square Bar 135 EN10059 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "60d160042b0c076f509978deb32a8c121ddb935c"},
+  {"path": "Mechanical Parts/Profiles EN/EN10059 Square steel bars/Square Bar 16 EN10059 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "eac8cad30fc1fe8bb37d5cb188dc46ae5fcc76cd"},
+  {"path": "Mechanical Parts/Profiles EN/EN10059 Square steel bars/Square Bar 50 EN10059 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "0e3c3e5d32388e83be8582dbd7f1186fde745a6a"},
+  {"path": "Mechanical Parts/Profiles EN/EN10059 Square steel bars/Square Bar 8 EN10059 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "85fc79fe266b0a3dd8f258fe75e4fa8def00a1cd"},
+  {"path": "Mechanical Parts/Profiles EN/EN10060 Round steel bars/Round Bar 120 EN10060 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "9d58da41bd12a8d3139c05268dbc9d53908c7298"},
+  {"path": "Mechanical Parts/Profiles EN/EN10060 Round steel bars/Round Bar 135 EN10060 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "dc739a56633d079cfcb5f49b8832ce0a3866693a"},
+  {"path": "Mechanical Parts/Profiles EN/EN10060 Round steel bars/Round Bar 290 EN10060 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "3204eba0dfa2d706ee1c7474a074ef2e0cdf4716"},
+  {"path": "Mechanical Parts/Profiles EN/EN10060 Round steel bars/Round Bar 380 EN10060 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "110d621a0ceaea4ccefb4761647f91c79d6f0329"},
+  {"path": "Mechanical Parts/Profiles EN/EN10060 Round steel bars/Round Bar 40 EN10060 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "e3521768c77cf22f5ce9e10b8e4223aa75448693"},
+  {"path": "Mechanical Parts/Profiles EN/EN10060 Round steel bars/Round Bar 52 EN10060 S235JR.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "caaa39277fe1af80915ae7207b3b07d49f48a653"},
+  {"path": "Mechanical Parts/Profiles EN/EN10219 Rectangular Hollow Sections/Rectangular hollow section 140x80x6.3 EN10219 S235JRH.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "a7e2dd173cf63bf23f7df47c44738ee64d9f60e4"},
+  {"path": "Mechanical Parts/Profiles EN/EN10219 Rectangular Hollow Sections/Rectangular hollow section 150x100x8 EN10219 S235JRH.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "e5a88aa44f23f4c6b7719ae47bcb24219dbd3238"},
+  {"path": "Mechanical Parts/Profiles EN/EN10219 Rectangular Hollow Sections/Rectangular hollow section 200x100x6.3 EN10219 S235JRH.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "e408f35605d4bca0596a89cc923af3abccbd7c49"},
+  {"path": "Mechanical Parts/Profiles EN/EN10219 Rectangular Hollow Sections/Rectangular hollow section 260x180x12 EN10219 S235JRH.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "ffdc699e1f3ff92d943714f24d5748e867d97f12"},
+  {"path": "Mechanical Parts/Profiles EN/EN10219 Rectangular Hollow Sections/Rectangular hollow section 300x200x10 EN10219 S235JRH.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "120acc2ba4bcb19f8b0b0b16e764e43a112552d0"},
+  {"path": "Mechanical Parts/Profiles EN/EN10219 Rectangular Hollow Sections/Rectangular hollow section 400x200x6 EN10219 S235JRH.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "e192b8454a5941b8c89adb99baacac22cca202ee"},
+  {"path": "Mechanical Parts/Profiles EN/EN10219 Square Hollow Sections/Square hollow section 150x150x12.5 EN10219 S235JRH.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "668b3fa2953bb049843cb033c2d2cbe9ee3624b2"},
+  {"path": "Mechanical Parts/Profiles EN/EN10219 Square Hollow Sections/Square hollow section 150x150x6 EN10219 S235JRH.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "25b01eb318b1aeab2584c05782626bd23ac58998"},
+  {"path": "Mechanical Parts/Profiles EN/EN10219 Square Hollow Sections/Square hollow section 180x180x10 EN10219 S235JRH.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "42d7c2491433530d5f338cc006fbfc8beef4fde2"},
+  {"path": "Mechanical Parts/Profiles EN/EN10219 Square Hollow Sections/Square hollow section 350x350x16 EN10219 S235JRH.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "b1eed2d3a023a018fb57b5500314f28c9f5abb87"},
+  {"path": "Mechanical Parts/Profiles EN/EN10219 Square Hollow Sections/Square hollow section 50x50x2.5 EN10219 S235JRH.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "88fc7674f8296badfd98041baadfda9ff43f3143"},
+  {"path": "Mechanical Parts/Profiles EN/EN10219 Square Hollow Sections/Square hollow section 90x90x5 EN10219 S235JRH.step", "author": "Peta-T", "commit": "56eb42e64b7f7204c21167f7f6e4057081be7550", "blob": "10e89b294d6cbbd6f63387d68f57e888946c2f11"},
+  {"path": "Mechanical Parts/Profiles EN/Makerbeam/makerbeam_bracket_90degree.stp", "author": "benjaminaigner", "commit": "f058ae8ed527b4448c17dfc64e1fbcf218884a0e", "blob": "e13dc52a3fa501952bfe48222f979c2af8fab3ad"},
+  {"path": "Mechanical Parts/Profiles EN/Makerbeam/makerbeam_bracket_corner.stp", "author": "benjaminaigner", "commit": "f058ae8ed527b4448c17dfc64e1fbcf218884a0e", "blob": "51a118f2e56b41b0ac859c0078a2b9f6f0b9769f"},
+  {"path": "Mechanical Parts/Profiles EN/Makerbeam/makerbeam_bracket_straight.stp", "author": "benjaminaigner", "commit": "f058ae8ed527b4448c17dfc64e1fbcf218884a0e", "blob": "4a570a2ec9fc0e9beb2430a9d27980a7deb7c5ea"},
+  {"path": "Mechanical Parts/Profiles EN/Sigma profiles/Avare rulo.step", "author": "xolotl-hub", "commit": "c48dd89d1b1181148bb0cc03d1a63eff6d6c949d", "blob": "9f01b76d538fa2e7f9ea287f1ee16ef1de4e5042"}
  ]
 }

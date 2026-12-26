@@ -1,6 +1,6 @@
 """Builds simple parts from a read drawing (#8): plates and stepped blocks with holes and slots, and turned parts. It
 gets only what read.mjs found in the PDF: the shape from the outlines, every size from the numbers that were read.
-Anything else ends with NotBuilt and its reason. Third-angle projection, ISO 5456-2. Original code."""
+Anything else ends with NotBuilt and its reason. Third-angle projection. Original code."""
 
 import math
 

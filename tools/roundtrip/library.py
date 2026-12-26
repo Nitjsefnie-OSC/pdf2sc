@@ -62,6 +62,13 @@ def gh(path, query):
     return done.stdout
 
 
+def write(found):
+    """One line for each part, so that a change is easy to review."""
+    head = json.dumps({**found, "parts": []}, indent=1, ensure_ascii=False)
+    lines = ",\n".join("  " + json.dumps(p, ensure_ascii=False) for p in found["parts"])
+    LIST.write_text(head.replace('"parts": []', f'"parts": [\n{lines}\n ]') + "\n", encoding="utf-8")
+
+
 def choose(folder):
     folder.mkdir(parents=True, exist_ok=True)
     tree = json.loads(gh(f"repos/{REPO}/git/trees/{COMMIT}?recursive=1", "[.tree[] | select(.type == \"blob\") | {path, sha, size}]"))
@@ -93,7 +100,7 @@ def choose(folder):
             why = "its author has no GitHub account that could be named"
         if why:
             counts[why] = counts.get(why, 0) + 1
-    LIST.write_text(json.dumps({"source": f"https://github.com/{REPO}", "licence": "CC-BY 3.0", "at": COMMIT, "note": "author: the GitHub account of the commit that added the file", "parts": sorted(parts, key=lambda p: p["path"])}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    write({"source": f"https://github.com/{REPO}", "licence": "CC-BY 3.0", "at": COMMIT, "note": "author: the GitHub account of the commit that added the file", "parts": sorted(parts, key=lambda p: p["path"])})
     print(f"{len(files)} files are small and by their name no fine detail; {min(TRIED, len(files))} tried; {len(parts)} taken")
     for why, n in sorted(counts.items(), key=lambda c: -c[1]):
         print(f"{n:6} {why}")

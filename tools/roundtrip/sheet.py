@@ -1,6 +1,6 @@
 """Draws a plan (plan.py) as a sheet with solidcraft-cli and writes its PDF (#8): scale and paper by the size of the
 part, sizes in rows beside their view, callouts in a column. Returns every size that was set, with its text, its place
-and what it measures. Preferred scales: ISO 5455; first row 10 mm and more rows 8 mm away as in ISO 129-1. Original code."""
+and what it measures. The scales and the distances of the rows are choices of ours. Original code."""
 
 from cad import run
 from fixed import key, said

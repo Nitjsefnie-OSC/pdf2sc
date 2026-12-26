@@ -1,6 +1,6 @@
 """What has to be dimensioned on a part (#8): the places of its flat faces, middles and slanted ends along x, y and z,
 and the sizes of its round faces; and what follows without a number, because a round touches a flat face. Coordinate
-geometry of our own; how holes are called out follows ISO 129-1 in general terms. Original code."""
+geometry of our own. Original code."""
 
 import math
 

@@ -3,7 +3,7 @@ part, sizes in rows beside their view, callouts in a column. Returns every size 
 and what it measures. Preferred scales: ISO 5455; first row 10 mm and more rows 8 mm away as in ISO 129-1. Original code."""
 
 from cad import run
-from fixed import key
+from fixed import key, said
 from plan import digits
 from shape import LeftOut, VIEWS
 
@@ -225,11 +225,13 @@ def placed(s, reply, layout):
     page = lambda p: [round(p[0] * 72 / 25.4, 3), round((high - p[1]) * 72 / 25.4, 3)]
     drawn = reply.get("layout") or {}
     boxes = drawn.get("text_boxes") or []
-    out = {"view": s["view"], "kind": s["kind"], "value": round(s["value"], digits(s["value"])), "count": s["count"], "words": s["words"], "depth": s["depth"] and round(s["depth"], digits(s["depth"])),
+    out = {"view": s["view"], "kind": s["kind"], "count": s["count"], "words": s["words"],
            "text": reply.get("text"), "says": reply.get("value"), "status": reply.get("status"), "hidden": s.get("hidden", False),
            "at": page([sum(p[i] for p in boxes[0]) / 4 for i in (0, 1)]) if boxes else None,
            "box": [page(p) for p in boxes[0]] if boxes else None, "round_key": key(s["round"]) if "round" in s else None,
            "tips": [page(a["tip"]) for a in drawn.get("arrows", [])]}
+    # What counts is the number that stands on the sheet: 29.5275 is 29.528 there, and 29.527 for Python's round().
+    _, _, out["value"], out["depth"] = said(out)
     if "spots" not in s and len(out["tips"]) != 2:
         raise LeftOut("a size that was drawn without its two arrows")
     if "spots" in s:

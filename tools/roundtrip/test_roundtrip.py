@@ -173,6 +173,12 @@ class WithSolidCraft(unittest.TestCase):
         moved[-1][1]["base"][0] -= 1
         self.assertFalse(compare(step, plain, moved, own_parts.NAME)["same"])
 
+    def test_the_number_on_the_sheet_counts(self):
+        shape, spin = load(self.part("inch", [own_parts.box(0, 0, 0, 29.5275, 20, 10)]))
+        here = pathlib.Path(self.folder.name)
+        sheet = draw(Plan(Needs(shape), spin), "inch", here / "a.sc", here / "a.pdf")
+        self.assertEqual({(s["text"], s["value"]) for s in sheet["sizes"]}, {("29.528", 29.528), ("20", 20.0), ("10", 10.0)})
+
     def test_left_out(self):
         ball = self.part("ball", [("solid.sphere", {"diameter": 20})])
         with self.assertRaisesRegex(LeftOut, "free, ball or ring"):

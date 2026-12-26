@@ -59,7 +59,8 @@ def depth_of(note):
 
 
 def score(sizes, read):
-    """{right, not_joined, wrong, joined_wrongly, missed, invented, faults: [(what, text set, text read)], scale}."""
+    """{right, not_joined, wrong, joined_wrongly, missed, invented, faults: [(what, text set, text read)],
+    each: [(what, text read)] in the order of the sizes, extra: [(text, place)] of the invented ones, scale}."""
     found = [g for g in read["sizes"] if g["kind"] != "note"]
     notes = [g for g in read["sizes"] if g["kind"] == "note"]
     pairs = sorted((math.dist(s["at"], g["at"]), i, k) for i, s in enumerate(sizes) for k, g in enumerate(found) if math.dist(s["at"], g["at"]) < FAR)
@@ -68,11 +69,12 @@ def score(sizes, read):
         if i not in of and k not in used:
             of[i] = k
             used.add(k)
-    out = {"sizes": len(sizes), "right": 0, "not_joined": 0, "wrong": 0, "joined_wrongly": 0, "missed": 0, "invented": 0, "sure_but_wrong": 0, "faults": []}
+    out = {"sizes": len(sizes), "right": 0, "not_joined": 0, "wrong": 0, "joined_wrongly": 0, "missed": 0, "invented": 0, "sure_but_wrong": 0, "faults": [], "each": [], "extra": []}
     for i, s in enumerate(sizes):
         if i not in of:
             out["missed"] += 1
             out["faults"].append(("missed", s["text"], None))
+            out["each"].append(("missed", None))
             continue
         g = found[of[i]]
         beside = [depth_of(n) for n in notes if n["about"] == "depth" and math.dist(n["at"], g["at"]) < 1]
@@ -80,6 +82,7 @@ def score(sizes, read):
         g["set"] = i
         slot = {"": "right", "not joined": "not_joined", "joined wrongly": "joined_wrongly"}.get(bad, "wrong")
         out[slot] += 1
+        out["each"].append((slot, g["text"]))
         if bad:
             out["faults"].append((bad, s["text"], g["text"]))
         if slot in ("wrong", "joined_wrongly") and offered(g):
@@ -88,6 +91,7 @@ def score(sizes, read):
         if k not in used:
             out["invented"] += 1
             out["faults"].append(("invented", None, g["text"]))
+            out["extra"].append((g["text"], g["at"]))
             out["sure_but_wrong"] += 1 if offered(g) else 0
     out["scale"] = read["scale"]["state"]
     return out

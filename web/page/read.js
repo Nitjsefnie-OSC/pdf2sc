@@ -6,6 +6,7 @@ import { angle, distance } from "./geometry.js";
 import { arrowsOf, circleAt, circlesOf, fansOf, leaderOf, onCircle, pairsOf } from "./read-lines.js";
 import { beside, general, heed, textOf } from "./read-beside.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
+import { inLists } from "./read-notes.js";
 import { frames, sheetOf, wayOf } from "./read-sheet.js";
 import { corners, middle, once, runsOf, shapesNear } from "./read-texts.js";
 import { readRun, strange, unitOf } from "./read-words.js";
@@ -227,6 +228,11 @@ export function readPage(content, page) {
   }
   const leaders = left.map((a) => ({ path: leaderOf(a, found.ends, near), circle: circleAt(a, circles) })).filter((l) => l.path && l.circle);
   const drawn = { pairs, leaders, ends: found.ends, arrows: found.arrows, fans: fansOf(circles, found.arrows) };
+  // The numbers of a list of notes, and those in it, are no sizes; what has a line of its own stays one.
+  for (const item of inLists(items, runs, near, drawn)) {
+    items.splice(items.indexOf(item), 1);
+    others.set(item.r, "note");
+  }
   const { list, head } = candidates(items, [...items.map((i) => i.r), ...[...others].filter(([, why]) => why === "note").map(([r]) => r)], drawn);
   let done = assign(list, null);
   let lines = lengthsSay(done);
@@ -269,7 +275,7 @@ export function readPage(content, page) {
     const got = placeOf(item);
     for (const [i, read] of item.reads.entries()) {
       const { kind, about, text, value, count, sure, hints } = read;
-      const size = kind === "note" ? { kind, about, text, value, tolerance: null, count, others: [], hints, points: [at], fits: null, sure, reference: false, words: null, look: false } : finish(item, i === 0 ? got : null, { perPoint, views: sheet.views, circles, page });
+      const size = kind === "note" ? { kind, about, text, value, tolerance: null, count, others: [], hints, points: [at], fits: null, sure, reference: false, words: null, look: read.look } : finish(item, i === 0 ? got : null, { perPoint, views: sheet.views, circles, page });
       const on = size.points.every(([x, y]) => x >= 0 && y >= 0 && x <= page.width && y <= page.height);
       sizes.push({ ...size, points: on ? size.points : [], box, at });
     }

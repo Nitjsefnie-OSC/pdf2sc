@@ -15,6 +15,7 @@ for (const file of ["hostile.mjs", "smoke.mjs", "people.mjs", "leaving.mjs", "re
   if (!names.length) throw new Error(`${file} has no test`);
   jobs.push(...names.map((name) => [here(file), dir, out, chrome, name]));
 }
+jobs.push([here("notes.mjs"), dir]);
 let failed = 0;
 const worker = async () => {
   for (let job = jobs.shift(); job; job = jobs.shift()) {

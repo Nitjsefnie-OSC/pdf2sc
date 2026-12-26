@@ -81,6 +81,41 @@ check("two short sizes in rows with their numbers beside them are two sizes", ()
   assert.deepEqual(got.sizes.map((s) => [s.text, s.points.length, s.tolerance ?? null]).sort(), [["1.635", 2, null], ["1.768", 2, null]]);
 });
 
+// A place that is shorter than its arrows, as a small hole: their backs stick out on both sides.
+check("a place shorter than its arrows", () => {
+  const got = page({
+    lines: [[[100, 20], [100, 105]], [[105, 20], [105, 105]], [[88, 100], [117, 100]], [[117, 100], [150, 100]]],
+    fills: [arrow([100, 100], [1, 0]), arrow([105, 100], [-1, 0])], texts: [text("2.5", 120, 96)],
+  });
+  assert.deepEqual(said(got), [["length", 2.5, 2]]);
+});
+
+// Upright lines at these places, and one line through all of them with arrows [place, way], in pieces.
+const row = (xs, arrows, pieces, texts, y = 100) => ({
+  lines: [...xs.map((x) => [[x, 20], [x, y + 5]]), ...pieces.map(([a, b]) => [[a, y], [b, y]])],
+  fills: arrows.map(([x, way]) => arrow([x, y], [way, 0])), texts: texts.map(([t, x, up = 4]) => text(t, x, y - up)),
+});
+const scaled = both(level("100", 50, 250, 300, 130, 280), level("60", 300, 420, 300, 350, 280)); // 0.5 for a point
+const at = (got) => Object.fromEntries(got.sizes.map((s) => [s.text, s.points.map(([x]) => Math.round(x)).sort((a, b) => a - b)]));
+check("the number between two narrow places belongs to the one that it fits", () => {
+  const got = page(both(scaled, row([100, 120, 200, 224], [[100, 1], [120, -1], [200, 1], [224, -1]], [[85, 92], [128, 163], [185, 192], [232, 270]], [["10", 146], ["12", 250]])));
+  assert.deepEqual(at(got), { 60: [300, 420], 100: [50, 250], 10: [100, 120], 12: [200, 224] });
+});
+check("and to the wide one when it fits that", () => {
+  const got = page(both(scaled, row([100, 120, 200, 224], [[100, 1], [120, -1], [200, 1], [224, -1]], [[62, 92], [128, 163], [185, 192], [232, 270]], [["40", 167, -5]])));
+  assert.deepEqual(at(got)[40], [120, 200]);
+});
+check("two sizes side by side can share an arrow", () => {
+  const got = page(both(scaled, row([100, 120, 200], [[100, 1], [120, -1], [200, 1]], [[62, 92], [92, 192]], [["10", 66], ["40", 153]])));
+  assert.deepEqual(at(got), { 60: [300, 420], 100: [50, 250], 10: [100, 120], 40: [120, 200] });
+});
+check("a line between two sizes takes no number from the edge of the sheet", () => {
+  const chain = row([100, 120, 200, 224], [[100, 1], [120, -1], [200, 1], [224, -1]], [[12, 92], [92, 232], [232, 270]], [["10", 40], ["12", 240]], 200);
+  const frame = { lines: [[[8, 8], [592, 8]], [[592, 8], [592, 392]], [[8, 392], [592, 392]], [[8, 8], [8, 392]]], texts: [text("4", 0, 203, 7)] };
+  const got = page(both(scaled, chain, frame));
+  assert.deepEqual(at(got), { 60: [300, 420], 100: [50, 250], 10: [100, 120], 12: [200, 224] });
+});
+
 check("nor the parts of a fraction, when the line of one is short", () => {
   const got = page(both(level("160", 60, 124, 100, 80), level("190", 50, 126, 122.7, 78)));
   assert.deepEqual(said(got), [["length", 160, 2], ["length", 190, 2]]);

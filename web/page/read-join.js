@@ -159,7 +159,9 @@ export const lengthOf = (kind, place) => (place.circle ? place.circle.radius * (
 // `before`: the sizes that have their places already.
 export function assign(list, perPoint, before = new Map()) {
   const key = (place) => place.fan ?? place.leader?.arrow ?? place.pair;
-  const [done, taken] = [new Map(), new Set([...before.values()].map(({ place }) => key(place)))];
+  // What cannot be true together with this place is taken with it.
+  const all = (place) => [key(place), ...(place.pair?.not ?? [])];
+  const [done, taken] = [new Map(), new Set([...before.values()].flatMap(({ place }) => all(place)))];
   const value = ({ item, place, score }) => {
     if (!perPoint || place.fan || !item.main.value) return score;
     return score + (Math.abs(lengthOf(item.main.kind, place) * perPoint - item.main.value) > Math.max(0.02 * item.main.value, 1.5 * perPoint) ? 1.5 : 0);
@@ -173,7 +175,7 @@ export function assign(list, perPoint, before = new Map()) {
       continue;
     }
     done.set(c.item, { ...c, next: null });
-    taken.add(key(c.place));
+    for (const k of all(c.place)) taken.add(k);
   }
   return done;
 }

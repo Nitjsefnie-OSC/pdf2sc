@@ -131,12 +131,21 @@ function finish(item, got, { perPoint, views, circles, page }) {
 
 const WHERE = { title: "in the title block", table: "in a table", zone: "at the edge of the sheet", letter: "alone in a circle", finish: "at a surface sign" };
 
-// A number of the title block or the edge that stands exactly at a free dimension line is a size after all.
-function atLines(others, unit, drawn, done) {
+// Pairs of arrows that have no number yet, and are not only another way to see arrows that have one.
+function freeOf(pairs, done) {
+  const used = new Set([...done.values()].map(({ place }) => place.pair));
+  return pairs.filter((d) => !used.has(d) && ![...(d.not ?? []), ...(d.beside ?? [])].some((o) => used.has(o)));
+}
+
+// A number of the title block or the edge that stands exactly at a free dimension line is a size after all. A line
+// between two sizes counts only when the number fits its length.
+function atLines(others, unit, drawn, done, perPoint) {
   const hidden = [...others].filter(([, why]) => WHERE[why]).map(([r, why]) => ({ r, why, reads: readRun(r, unit) }))
     .filter(({ reads }) => reads && reads[0].kind !== "note" && !reads[0].loose).map((i) => ({ ...i, main: i.reads[0] }));
   const { list } = candidates(hidden, hidden.map((i) => i.r), drawn);
-  const found = assign(list.filter(({ score }) => score < 0.6), null, done);
+  const free = new Set(freeOf(drawn.pairs, done));
+  const fits = ({ main }, pair) => perPoint && main.value && Math.abs(pair.long * perPoint - main.value) < Math.max(0.02 * main.value, 1.5 * perPoint);
+  const found = assign(list.filter(({ item, place, score }) => score < 0.6 && (!place.pair || free.has(place.pair) || fits(item, place.pair))), null, done);
   for (const { main, why } of found.keys()) {
     main.sure *= 0.8;
     main.look = true;
@@ -173,8 +182,7 @@ function told(content, others = new Map(), table = 0, unsure = [], bare = 0) {
 
 // Dimension lines that got no number: a number there is missing, or could not be read. As a thin box around each.
 function bareLines(pairs, done) {
-  const used = new Set([...done.values()].map(({ place }) => place.pair));
-  return pairs.filter((d) => d.inside && !used.has(d)).map(({ p, q, way }) => {
+  return freeOf(pairs, done).filter((d) => d.inside).map(({ p, q, way }) => {
     const across = ([x, y], s) => round([x - s * way[1], y + s * way[0]]);
     return { why: "line", text: `a line of ${Math.round(distance(p, q))} points`, box: [across(p, -4), across(q, -4), across(q, 4), across(p, 4)] };
   });
@@ -238,7 +246,7 @@ export function readPage(given, page) {
     done = assign(list, lines.perPoint);
     lines = lengthsSay(done) ?? lines;
   }
-  const late = [...atLines(others, unit, drawn, done)].map(([item, got]) => [{ ...item, sheet: sheet.scale ?? { of: 1, to: 1 } }, got]);
+  const late = [...atLines(others, unit, drawn, done, lines?.perPoint)].map(([item, got]) => [{ ...item, sheet: sheet.scale ?? { of: 1, to: 1 } }, got]);
   for (const [item, got] of late) {
     items.push(item);
     done.set(item, got);

@@ -1,0 +1,57 @@
+// Step 3 (#2): what is still open, and the two files that the person can save. Original code.
+
+import { problems, write } from "./check.js";
+import { flags, isOpen, scaleProblem } from "./judge.js";
+import { picture } from "./paint.js";
+import schema from "./schema.js";
+import { showValue } from "./values.js";
+import { $, app, KINDS, say } from "./work.js";
+
+function download(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+}
+
+const stem = () => app.work.drawing.file_name?.replace(/\.[^.]*$/, "") || "drawing";
+
+export function showSave() {
+  const { drawing, dimensions } = app.work;
+  const open = dimensions.map((d, i) => ({ d, i, found: flags(d, drawing) })).filter(({ found }) => isOpen(found));
+  const n = dimensions.length;
+  const wrong = scaleProblem(drawing);
+  $("summary").textContent = !n ? "You have not marked any dimension yet."
+    : `${n} ${n === 1 ? "dimension" : "dimensions"}, ${open.length ? `${open.length} still open:` : "none of them open."}${drawing.scale ? "" : " The scale is not set, so the numbers are not checked against the drawing."}${wrong ? ` ${wrong}` : ""}`;
+  $("summary").classList.toggle("good", n > 0 && !open.length && Boolean(drawing.scale) && !wrong);
+  $("open-list").replaceChildren(...open.map(({ d, i, found }) => {
+    const li = document.createElement("li");
+    const what = d.value === null ? (d.name ?? "") : showValue(d);
+    li.textContent = `${i + 1}. ${`${KINDS[d.kind]} ${what}`.trim()}: ${found.filter((f) => f.flag !== "corrected").map((f) => f.text).join(". ")}`;
+    return li;
+  }));
+  $("keep-name").checked = drawing.file_name !== null;
+}
+
+export function startSave() {
+  $("keep-name").onchange = () => {
+    app.work.drawing.file_name = $("keep-name").checked ? [...app.file.name].slice(0, 255).join("") : null;
+  };
+  $("save-work").onclick = () => {
+    const wrong = problems(app.work, schema);
+    if (wrong.length) return say(`Not saved, this is a mistake of the page: ${wrong[0]}. Please report it.`, true);
+    app.saved = write(app.work);
+    download(new Blob([app.saved], { type: "application/json" }), `${stem()}.pdf2sc.json`);
+    return say("Your work is saved. Keep the file together with your drawing.");
+  };
+  $("save-picture").onclick = async () => {
+    say("Making the picture...");
+    try {
+      download(await picture(app.stage.page.bitmap, app.work), `${stem()}-marked.png`);
+      say("The picture is saved. It shows your drawing: share it only if you may.");
+    } catch (e) {
+      say(e.message, true);
+    }
+  };
+}

@@ -1,0 +1,160 @@
+<!doctype html>
+<!-- The pdf2sc page (#2). Original design, of one family with https://mkinney.github.io/nc2sc/. No scripts,
+fonts or images from another site. The script adds a second policy after loading: no request at all (engine.js). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src blob:; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Mark the sizes on an old shop drawing, in your browser. Nothing is uploaded.">
+<title>pdf2sc: mark the sizes on an old shop drawing</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1>pdf2sc<span>:</span> <small>From an old shop drawing to a SolidCraft part</small></h1>
+
+<section id="start" aria-label="Open a drawing">
+<div id="drop" class="drop">
+<input id="file" class="covered" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.json,application/pdf,image/png,image/jpeg,application/json">
+<label for="file" class="big">
+<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 4h20l8 8v32H10z"/><path d="M30 4v8h8M24 18v16M17 28l7 7 7-7"/></svg>
+<strong>Drop your drawing here</strong>
+<span>or press to choose it: a PDF or a picture (PNG, JPEG)</span>
+</label>
+</div>
+<p class="try">No drawing at hand? <button id="example" type="button" disabled>Try an example drawing</button></p>
+<p id="status" role="status">Loading...</p>
+<p class="buttons"><button id="without" type="button" hidden>Start without my saved work</button></p>
+<p class="today"><strong>Today you mark the dimensions yourself, and the page measures whether your numbers fit the drawing; it does not read the drawing by itself yet.</strong></p>
+<p class="privacy"><strong>Your drawing stays on your computer.</strong> Nothing is uploaded, and there are no cookies and no tracking.</p>
+<p class="help">Have you saved your work here before? Drop that file (.json) here too, together with its drawing.</p>
+</section>
+
+<section id="work" aria-label="Your drawing" hidden>
+<nav aria-label="Steps"><ol class="steps">
+<li><button type="button" data-step="1"><b>1</b> <span>Straighten and scale</span></button></li>
+<li><button type="button" data-step="2"><b>2</b> <span>Mark dimensions</span></button></li>
+<li><button type="button" data-step="3"><b>3</b> <span>Save</span></button></li>
+</ol></nav>
+<div class="bench">
+<div class="stage">
+<p id="hint" role="status"></p>
+<canvas id="view" tabindex="0" role="application" aria-label="The drawing. Arrow keys move a cross, with Shift in small steps. Enter sets a point or chooses a mark. Plus and minus zoom, 0 shows all, Escape stops." aria-describedby="hint"></canvas>
+<div class="zoom">
+<button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+<button id="zoom-out" type="button" aria-label="Zoom out">&minus;</button>
+<button id="zoom-fit" type="button">Show all</button>
+</div>
+</div>
+
+<div class="panel">
+<section id="step-1" aria-labelledby="title-1">
+<h2 id="title-1" tabindex="-1">1. Straighten and set the scale</h2>
+<p id="incomplete" class="caution" hidden><strong>A part of this PDF is damaged or too large, and is not shown.</strong> Compare what you see with the original.</p>
+<p id="pages" hidden><label for="page">Page</label> <select id="page"></select></p>
+<h3>Is it upright and straight?</h3>
+<p class="buttons">
+<button id="turn-left" type="button">Turn left</button>
+<button id="turn-right" type="button">Turn right</button>
+<button id="straighten" type="button">Straighten by a line</button>
+<button id="stop-straighten" type="button" data-stop="straighten" hidden>Cancel</button>
+</p>
+<p><label for="turn">Turned by (degrees)</label> <input id="turn" class="short" type="number" step="0.1" min="-180" max="180" value="0"></p>
+<h3>How large is the part?</h3>
+<fieldset><legend>The drawing is in</legend>
+<label class="choice"><input type="radio" name="unit" value="mm"> millimeters</label>
+<label class="choice"><input type="radio" name="unit" value="inch"> inches</label>
+</fieldset>
+<p class="help">Choose a long dimension whose number you can read well. Press its two ends on the drawing, then type its number.</p>
+<p class="buttons"><button id="set-scale" type="button">Mark a known length</button> <button id="stop-scale" type="button" data-stop="scale" hidden>Cancel</button></p>
+<form id="scale-form" hidden novalidate>
+<p><label for="distance">What does the drawing say for this length?</label>
+<input id="distance" type="text" autocomplete="off" spellcheck="false" placeholder="such as 120 or 3 7/16" aria-describedby="scale-error"></p>
+<p id="scale-error" class="error" role="alert"></p>
+<p class="buttons"><button type="submit" class="main">Set the scale</button> <button id="scale-cancel" type="button">Cancel</button></p>
+</form>
+<p id="scale-now" class="result"></p>
+<p class="buttons"><button id="to-2" type="button" class="main">Next: mark the dimensions</button></p>
+</section>
+
+<section id="step-2" aria-labelledby="title-2" hidden>
+<h2 id="title-2" tabindex="-1">2. Mark the dimensions</h2>
+<p id="choose-help">What do you want to mark?</p>
+<div class="tools" role="group" aria-labelledby="choose-help">
+<button type="button" data-tool="length"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 8v16M28 8v16M5 16h22M9 12l-4 4 4 4M23 12l4 4-4 4"/></svg>Length</button>
+<button type="button" data-tool="diameter"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="10"/><path d="M6 26L26 6"/></svg>Diameter</button>
+<button type="button" data-tool="radius"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 26A20 20 0 0 1 26 6M26 26L12 12M12 18v-6h6"/></svg>Radius</button>
+<button type="button" data-tool="angle"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M26 6L6 26h22M18 26a12 12 0 0 0-4-8"/></svg>Angle</button>
+<button type="button" data-tool="note"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 6h22v15H15l-6 6v-6H5zM10 11h12M10 16h8"/></svg>Note</button>
+<button type="button" data-tool="absent"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 12a5 5 0 1 1 7 4.500c-1.500 1-2 2-2 4M16 25v1"/></svg>A size is not there</button>
+</div>
+<p class="buttons"><button id="stop-mark" type="button" data-stop="mark" hidden>Cancel</button></p>
+<form id="dimension" hidden novalidate>
+<h3 id="form-title"></h3>
+<p id="about-field"><label for="about">What is the note about?</label>
+<select id="about"><option value="thread">A thread</option><option value="material">The material</option><option value="depth">A depth</option><option value="surface">The surface</option><option value="other">Something else</option></select></p>
+<p id="value-field"><label for="value" id="value-label">What does the drawing say?</label>
+<input id="value" type="text" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="form-error measured"></p>
+<p id="note-field"><label for="note">What does the note say?</label>
+<textarea id="note" rows="2" maxlength="500" aria-describedby="form-error"></textarea></p>
+<p id="form-error" class="error" role="alert"></p>
+<p id="measured" class="result"></p>
+<p><label class="choice"><input id="doubtful" type="checkbox"> I am not sure about this</label></p>
+<p id="name-field"><label for="name">What is it? <small>(plate length)</small></label>
+<input id="name" type="text" maxlength="80" autocomplete="off"></p>
+<details id="more"><summary>Tolerance, number of times, view</summary>
+<p id="tolerance-field"><label for="tolerance">Tolerance</label>
+<input id="tolerance" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="such as ±0.1 or +0.1 -0.05"></p>
+<p><label for="count">How many times <small>(4 for "4 HOLES")</small></label>
+<input id="count" class="short" type="number" min="1" max="10000" step="1" value="1"></p>
+<p><label for="in-view">In which view</label> <select id="in-view"></select></p>
+</details>
+<p class="buttons">
+<button id="add" type="submit" class="main">Add</button>
+<button id="unreadable" type="button">I cannot read it</button>
+<button id="delete" type="button">Delete</button>
+<button id="cancel" type="button">Cancel</button>
+</p>
+</form>
+<h3 id="list-title">Your dimensions</h3>
+<p id="list-empty" class="help">None yet. Choose what you want to mark, then press on the drawing.</p>
+<ol id="list" aria-labelledby="list-title"></ol>
+<details id="title-block"><summary>What the title block says</summary>
+<p><label for="part_name">Name of the part</label> <input id="part_name" type="text" maxlength="200" autocomplete="off"></p>
+<p><label for="drawing_number">Number of the drawing</label> <input id="drawing_number" type="text" maxlength="200" autocomplete="off"></p>
+<p><label for="revision">Revision</label> <input id="revision" type="text" maxlength="200" autocomplete="off"></p>
+<p><label for="material">Material</label> <input id="material" type="text" maxlength="200" autocomplete="off"></p>
+<p><label for="scale">Scale</label> <input id="scale" type="text" maxlength="200" autocomplete="off"></p>
+</details>
+<p class="buttons"><button id="to-3" type="button" class="main">Next: save</button></p>
+</section>
+
+<section id="step-3" aria-labelledby="title-3" hidden>
+<h2 id="title-3" tabindex="-1">3. Save</h2>
+<p id="summary" class="result"></p>
+<ul id="open-list"></ul>
+<p class="buttons"><button id="save-work" type="button" class="main">Save my work</button></p>
+<p class="help">A small file with your dimensions. The drawing is not in it: keep the two together. To go on later, drop both on this page.</p>
+<p class="help" id="hash-note">The file always holds a fingerprint of your drawing (its hash), so that the page finds the right drawing again; the drawing's file name is in it only if you want that.</p>
+<p><label class="choice"><input id="keep-name" type="checkbox"> Write the drawing's file name into it</label></p>
+<p class="buttons"><button id="save-picture" type="button">Save a picture of the marked drawing</button></p>
+<p class="help">What is it good for today? A clean list of sizes that was checked against the drawing, to draw the part by hand. A later version is meant to build the SolidCraft part from this file.</p>
+</section>
+<p class="buttons other"><button id="another" type="button">Open another drawing</button></p>
+</div>
+</div>
+</section>
+
+<footer>
+<p>The example was drawn by <a href="https://github.com/mkinney/pdf2sc/blob/main/web/example.py" rel="noopener noreferrer">a script of ours</a>; it is no real part. A <a href="https://github.com/mkinney/pdf2sc/blob/main/docs/web-page.md" rel="noopener noreferrer">guide to this page</a>, and <a href="https://github.com/mkinney/pdf2sc/issues" rel="noopener noreferrer">where to report a problem</a>: issues are public, so attach only a drawing that you may share.</p>
+<p><a href="https://github.com/mkinney/pdf2sc" rel="noopener noreferrer">Source</a> (Apache-2.0), <a href="licences.txt">licences</a>. PDF pages are drawn by pdf.js. <span id="version">commit not known</span></p>
+<p>pdf2sc is an independent project. It is not affiliated with Tangency Labs, the makers of SolidCraft.</p>
+</footer>
+</main>
+<dialog id="ask" aria-labelledby="ask-text"><p id="ask-text"></p><p class="buttons"><button id="ask-no" type="button" class="main" autofocus>Go back</button><button id="ask-yes" type="button"></button></p></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

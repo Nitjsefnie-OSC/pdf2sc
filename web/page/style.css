@@ -1,0 +1,161 @@
+/* The pdf2sc page (#2), in the look of the nc2sc page. System fonts only, nothing from another site.
+All sizes follow the letter size that the person has set. */
+:root {
+  color-scheme: light dark;
+  --text: #1b1f24;
+  --soft: #474f58;
+  --back: #fafbfc;
+  --panel: #ffffff;
+  --line: #d0d7de;
+  --edge: #6e7781;
+  --accent: #1f5fbf;
+  --on-accent: #ffffff;
+  --desk: #dfe4ea;
+  --bad: #b3261e;
+  --look: #8a5a00;
+  --good: #2f7d32;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #f0f2f5;
+    --soft: #b9c2cc;
+    --back: #15181c;
+    --panel: #1e2329;
+    --line: #3a424c;
+    --edge: #8b96a2;
+    --accent: #8ab4ff;
+    --on-accent: #10151c;
+    --desk: #0c0e11;
+    --bad: #ff8a80;
+    --look: #f0b840;
+    --good: #7cc97f;
+  }
+}
+@media (prefers-contrast: more) {
+  :root { --text: #000; --soft: #000; --back: #fff; --line: #000; --edge: #000; --accent: #003c9e; }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root { --text: #fff; --soft: #fff; --back: #000; --panel: #000; --line: #fff; --edge: #fff; --accent: #b3d0ff; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 1.125rem/1.5 system-ui, sans-serif; color: var(--text); background: var(--back); overflow-wrap: break-word; }
+main { max-width: 62rem; margin: 0 auto; padding: 1rem; }
+main.working { max-width: 100rem; padding-top: 0.5rem; }
+h1 { margin: 0.5rem 0 0.75rem; }
+h1 small { display: block; color: var(--soft); font-size: 1.25rem; font-weight: 400; }
+.working h1 { margin: 0 0 0.5rem; font-size: 1.25rem; }
+.working h1 span, .working h1 small { display: none; }
+h2 { margin: 0 0 0.5rem; font-size: 1.375rem; }
+h2:focus { outline: none; }
+h3 { margin: 1.25rem 0 0.25rem; font-size: 1.125rem; }
+a { color: var(--accent); }
+.privacy { border-left: 4px solid var(--good); padding: 0.25rem 0.75rem; }
+.today, .caution { border-left: 4px solid var(--look); padding: 0.25rem 0.75rem; }
+.today strong { font-weight: 600; }
+.help { margin: 0.25rem 0 0.75rem; font-size: 1rem; color: var(--soft); }
+label, legend { font-weight: 600; }
+label small { font-size: inherit; font-weight: 400; color: var(--soft); }
+input, select, textarea, button { font: inherit; }
+/* A button and a field are as large as a finger. */
+button, input, select, textarea { min-height: 2.75rem; }
+input:not([type="radio"], [type="checkbox"]), select, textarea {
+  display: block;
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+input.short:not([type="radio"]) { width: 9rem; max-width: 100%; }
+#value, #distance { font-size: 1.375rem; }
+fieldset { margin: 0.5rem 0; padding: 0; border: 0; }
+legend { padding: 0; }
+.choice { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; font-weight: 400; cursor: pointer; }
+.choice input { flex: none; width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; accent-color: var(--accent); }
+button {
+  padding: 0.4rem 1rem;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  cursor: pointer;
+}
+button.main { color: var(--on-accent); background: var(--accent); border-color: var(--accent); font-weight: 600; }
+button:hover:enabled { border-color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; margin: 0.75rem 0; }
+.buttons:not(:has(> :not([hidden]))) { display: none; }
+.error { margin: 0.25rem 0; color: var(--bad); font-weight: 600; }
+.error:empty, .result:empty { display: none; }
+.result { border-left: 4px solid var(--line); padding: 0.25rem 0.75rem; }
+.result.good { border-color: var(--good); }
+.result.bad { border-color: var(--bad); }
+summary { min-height: 2.75rem; padding: 0.5rem 0; cursor: pointer; font-weight: 600; }
+
+.drop { border: 3px dashed var(--edge); border-radius: 12px; background: var(--panel); }
+.drop.over { border-color: var(--accent); border-style: solid; }
+.big { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; min-height: min(20rem, 45vh); padding: 1.5rem 1rem; text-align: center; font-weight: 400; cursor: pointer; }
+.big strong { font-size: clamp(1.5rem, 6vw, 2.5rem); line-height: 1.2; color: var(--accent); }
+.big span { color: var(--soft); }
+.big svg { width: 4.5rem; height: 4.5rem; }
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.covered { position: absolute; width: 1px !important; height: 1px; min-height: 0 !important; overflow: hidden; clip-path: inset(50%); }
+.covered:focus-visible + label { outline: 4px solid var(--accent); outline-offset: 4px; border-radius: 12px; }
+#status { min-height: 1.5em; font-weight: 600; white-space: pre-line; }
+#status.bad, #hint.bad { color: var(--bad); }
+
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.2rem), 1fr)); gap: 0.5rem; margin: 0 0 0.75rem; padding: 0; list-style: none; }
+.steps button { width: 100%; height: 100%; padding: 0.4rem 0.5rem; }
+.steps b { display: inline-block; min-width: 1.75em; border: 2px solid currentColor; border-radius: 1em; }
+.steps [aria-current] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.bench { display: grid; gap: 1rem; }
+.stage { position: relative; min-width: 0; background: var(--back); }
+#hint { margin: 0 0 0.4rem; min-height: 1.5em; font-weight: 600; }
+#view { display: block; width: 100%; height: 46vh; min-height: 14rem; background: var(--desk); border: 1px solid var(--edge); border-radius: 8px; touch-action: none; cursor: grab; }
+#view.set { cursor: crosshair; }
+.zoom { position: absolute; right: 0.5rem; bottom: 0.5rem; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
+.zoom button { min-width: 2.75rem; }
+/* Large letters on a small screen (app.js): the buttons stand under the drawing, not on it. */
+.tight .zoom { position: static; margin-top: 0.4rem; justify-content: flex-start; }
+.tight #view { min-height: min(14rem, 46vh); }
+.panel { min-width: 0; }
+.tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 0.5rem; }
+.tools button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; padding: 0.5rem 0.25rem; line-height: 1.2; }
+.tools svg { width: 2rem; height: 2rem; }
+.tools [aria-pressed="true"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+#dimension, #scale-form { margin: 1rem 0; padding: 0.25rem 1rem; background: var(--panel); border: 2px solid var(--accent); border-radius: 8px; }
+#dimension h3 { margin-top: 0.5rem; }
+#list { margin: 0.5rem 0; padding: 0; list-style: none; }
+#list .row { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0 0.5rem; width: 100%; margin: 0 0 0.4rem; padding: 0.5rem; text-align: left; border-left: 6px solid var(--accent); }
+#list .row.open { border-left-color: var(--bad); border-left-style: dashed; }
+#list .row[aria-pressed="true"] { outline: 3px solid var(--accent); }
+#list .n { font-weight: 700; text-align: center; }
+#list .v { font-weight: 600; }
+#list .k { grid-column: 2; color: var(--soft); font-size: 1rem; }
+.flag { grid-column: 2; font-size: 1rem; }
+.flag b { display: inline-block; min-width: 1.5em; margin-right: 0.3em; border: 2px solid currentColor; border-radius: 1em; text-align: center; line-height: 1.3; }
+.flag.missing, .flag.differs { color: var(--bad); }
+.flag.doubtful, .flag.unconfirmed { color: var(--look); }
+.other { margin-top: 2rem; }
+dialog { max-width: min(30rem, 92vw); color: var(--text); background: var(--panel); border: 2px solid var(--edge); border-radius: 12px; }
+dialog::backdrop { background: #000a; }
+footer { margin-top: 2.5rem; border-top: 1px solid var(--line); font-size: 1rem; color: var(--soft); }
+@media (min-width: 62rem) {
+  .bench { grid-template-columns: minmax(0, 1fr) minmax(22rem, 28rem); }
+  .stage { position: sticky; top: 0.5rem; align-self: start; }
+  #view { height: calc(100vh - 9rem); }
+}
+/* On a phone the drawing stays in sight while the steps scroll under it, when there is room (app.js). */
+.over .stage { position: sticky; top: 0; z-index: 1; padding-bottom: 0.5rem; }
+.over .zoom { bottom: 1rem; }
+@media (max-width: 32rem) {
+  main { padding: 0.75rem; }
+  .steps button { font-size: 0.9rem; line-height: 1.2; }
+  .steps b { display: block; width: 1.75em; margin: 0 auto 0.2rem; }
+}
+@media (forced-colors: active) {
+  .steps [aria-current], .tools [aria-pressed="true"] { border: 4px solid Highlight; }
+}

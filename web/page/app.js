@@ -3,7 +3,8 @@
 
 import { MAX_BYTES, read, write } from "./check.js";
 import * as engine from "./engine.js";
-import { choose, showStep2, startMark, stopMark } from "./mark.js";
+import { choose, showStep2, startMark, startOther, stopMark } from "./mark.js";
+import { propose, setUnit, showReading, startProposals } from "./proposals.js";
 import { showSave, startSave } from "./save.js";
 import { showScale, startScale, stopScale } from "./scale.js";
 import schema from "./schema.js";
@@ -18,6 +19,8 @@ let job = 0; // counts what the person opens: an answer to an older one changes 
 
 const WHAT = {
   1: "Turn the drawing upright, then set the scale.",
+  look: "Press a size in the list to look at it and confirm it. What the page did not find, you mark yourself.",
+  read: "The page has read this drawing. Look at the scale, then at each size.",
   2: "Choose what you want to mark.",
   3: "Save your work.",
 };
@@ -32,7 +35,8 @@ function step(n, focus = true) {
     else b.removeAttribute("aria-current");
   }
   ({ 1: showScale, 2: showStep2, 3: showSave })[n]();
-  say(WHAT[n]);
+  const proposals = app.work.dimensions.some((d) => d.read_by.who === "reader" && !d.confirmed);
+  say(proposals && n < 3 ? { 1: WHAT.read, 2: WHAT.look }[n] : WHAT[n]);
   if (focus) {
     $(`title-${n}`).focus({ preventScroll: true });
     scrollTo(0, 0);
@@ -83,9 +87,33 @@ async function attach(file, number) {
   return page;
 }
 
+// What the open page says by itself. It never stops the person: without it all works by hand.
+const readNow = () => engine.readPage().catch(() => ({ state: "failed", sizes: [], others: [], scale: { state: "none" } }));
+
+// Gives the drawing on the screen its worker back, after something took too long there.
+async function revive() {
+  const { file, work } = app;
+  const mine = job;
+  const page = await attach(file, work.drawing.page.number).catch(() => null);
+  page?.bitmap.close();
+  return Boolean(page) && mine === job && app.file === file;
+}
+
+let late = 0; // how often a sharp picture of this page took too long
 async function detail(matrix, width, height) {
-  if (opened?.file !== app.file || opened?.number !== app.work.drawing.page.number || !engine.running()) return null;
-  return engine.openDetail(matrix, width, height).catch(() => null); // the page's own picture stays
+  const { file, work } = app;
+  if (late > 1 || !file) return null;
+  if (opened?.file !== file || opened?.number !== work.drawing.page.number || !engine.running()) {
+    if ($("view").inert || !(await revive())) return null; // something else is opening now
+  }
+  try {
+    return await engine.openDetail(matrix, width, height);
+  } catch {
+    if (engine.running() || app.file !== file) return null; // the page's own picture stays
+    late += 1;
+    if (late > 1) say("This drawing is too heavy to be shown sharply here. You see a coarser picture of it.", true);
+    return null;
+  }
 }
 
 // `saved`: the work as it is in a file, or as it is when nothing is done yet.
@@ -93,6 +121,9 @@ function show(file, page, work, saved = write(work)) {
   busy(false);
   if (app.work) stopTask();
   Object.assign(app, { file, work, saved });
+  app.stage.places = app.reading?.places ?? null;
+  app.stage.avoid = app.reading?.result.others.map((o) => o.box) ?? [];
+  late = 0;
   wait(null);
   screen(true);
   $("incomplete").hidden = !page.incomplete;
@@ -100,17 +131,19 @@ function show(file, page, work, saved = write(work)) {
   $("pages").hidden = of < 2;
   $("page").replaceChildren(...Array.from({ length: of }, (_, i) => new Option(`${i + 1} of ${of}`, i + 1, false, i + 1 === number)));
   app.stage.show(page, work);
-  step(work.dimensions.length ? 2 : 1);
+  step(work.dimensions.length && !app.reading?.first ? 2 : 1);
 }
 
 // A work and a drawing belong together when the drawing's hash is the same. Otherwise the person decides.
 async function join(work, info, page) {
   const { drawing } = work;
-  if (drawing.sha256 === info.sha256) return true;
-  const { width, height, unit } = drawing.page;
-  if (unit !== page.unit || Math.abs(width - page.width) > 1 || Math.abs(height - page.height) > 1) {
-    throw new Error("This is not the drawing that your work was made on: its page has another size. Drop the right drawing.");
+  const { width, height, unit, of } = drawing.page;
+  const same = drawing.sha256 === info.sha256;
+  if (unit !== page.unit || Math.abs(width - page.width) > 1 || Math.abs(height - page.height) > 1 || (same && (of !== info.pages || drawing.kind !== info.kind))) {
+    throw new Error(same ? "Your saved work is damaged: it names this drawing, but another page size, unit or number of pages. Its marks cannot be trusted."
+      : "This is not the drawing that your work was made on: its page has another size. Drop the right drawing.");
   }
+  if (same) return true;
   if (!(await ask("This is not the same file that your work was made on. The marks may stand in wrong places. Use it anyway?", "Use it anyway"))) return false;
   Object.assign(drawing, { sha256: info.sha256, kind: info.kind, file_name: null });
   drawing.page.of = info.pages;
@@ -134,7 +167,14 @@ async function openDrawing(file, work) {
       say("Your work still waits for its drawing. Drop the right one.");
       return;
     }
-    if (mine === job) show(file, page, work ?? newWork(info, number, page));
+    if (mine !== job) return;
+    say(`Reading ${file.name}...`);
+    const result = await readNow();
+    if (mine !== job) return;
+    const kept = work && write(work);
+    const now = work ?? newWork(info, number, page);
+    propose(now, result, !work);
+    show(file, page, now, kept ?? write(now));
   } catch (e) {
     if (mine !== job) return;
     if (work) wait(work);
@@ -190,9 +230,14 @@ async function changePage() {
   try {
     const page = await attach(app.file, number);
     if (mine !== job) return;
+    const result = await readNow();
+    if (mine !== job) return;
     const work = newWork({ sha256: old.sha256, kind: old.kind, pages: old.page.of }, number, page);
+    propose(work, result);
     const fresh = write(work); // what is kept from the page before is still not in a file
-    Object.assign(work.drawing, { unit: old.unit, title_block: old.title_block, file_name: old.file_name });
+    if (!work.drawing.unit && old.unit) setUnit(work, old.unit);
+    const { title_block: read } = work.drawing;
+    Object.assign(work.drawing, { title_block: { ...old.title_block, scale: read.scale ?? old.title_block.scale }, file_name: old.file_name });
     show(app.file, page, work, fresh);
   } catch (e) {
     if (mine === job) say(e.message, true);
@@ -270,6 +315,16 @@ function start() {
   startScale();
   startMark();
   startSave();
+  startProposals({
+    scale: showScale,
+    list: showStep2,
+    hand() {
+      Object.assign(app.stage, { places: null, avoid: [] });
+      step(1);
+      showReading();
+    },
+    take: startOther,
+  });
   startDrop();
   addEventListener("beforeunload", (e) => {
     if (isChanged() || isTyped()) e.preventDefault();

@@ -3,7 +3,7 @@
 // place however the page is zoomed or turned. Original code; browser APIs only.
 
 import { apply, distance, invert, turnedSize, viewMatrix } from "./geometry.js";
-import { drawCross, drawMarks, drawPoints, pick } from "./paint.js";
+import { drawCross, drawMarks, drawPoints, drawSpot, pick } from "./paint.js";
 
 const REACH = 22; // pixels: half of a finger's 44
 const STEP = 10;
@@ -12,7 +12,7 @@ export class Stage {
   // `on`: tap(point), pick(id or null), move(index, point), cancel(), back(), detail(matrix, w, h).
   constructor(canvas, on) {
     Object.assign(this, { canvas, on, page: null, work: null, sharp: null, cursor: null, loupe: null });
-    Object.assign(this, { points: [], kind: null, tool: false, chosen: null, down: new Map(), drag: null });
+    Object.assign(this, { points: [], kind: null, tool: false, chosen: null, places: null, avoid: [], spot: null, down: new Map(), drag: null });
     this.context = canvas.getContext("2d");
     new ResizeObserver(() => this.resize()).observe(canvas);
     canvas.addEventListener("pointerdown", (e) => this.press(e));
@@ -30,7 +30,7 @@ export class Stage {
   // page: {width, height, bitmap, sharp}. The work gives the turn and the marks.
   show(page, work) {
     this.page?.bitmap.close();
-    Object.assign(this, { page, work, cursor: null, points: [], tool: false, chosen: null });
+    Object.assign(this, { page, work, cursor: null, points: [], tool: false, chosen: null, spot: null });
     this.resize();
     this.fit();
   }
@@ -135,7 +135,8 @@ export class Stage {
       c.drawImage(this.sharp.bitmap, 0, 0, this.w, this.h);
       c.restore();
     } else this.sharpen(m, key);
-    this.labels = drawMarks(c, m, this.work, { chosen: this.chosen, room: [this.w, this.h] });
+    this.labels = drawMarks(c, m, this.work, { chosen: this.chosen, room: [this.w, this.h], places: this.places, avoid: this.avoid });
+    if (this.spot) drawSpot(c, m, this.spot);
     drawPoints(c, m, this.points, this.kind);
     if (this.cursor) drawCross(c, apply(m, this.cursor));
     if (this.loupe) this.magnify(c);

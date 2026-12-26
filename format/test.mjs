@@ -55,6 +55,7 @@ const cases = [
   [plate, (f, d) => { d[1].count = 1.5; }, /^dimensions\[1\]\.count: must be integer, not 1.5/],
   [plate, (f, d) => { d[3].about = null; }, /is needed for a note/],
   [plate, (f, d) => { d[3].value = 1; }, /must be null for a note/],
+  [plate, (f, d) => { d[3].text = null; }, /^dimensions\[3\]\.text: is needed for a note/],
   [plate, (f, d) => { d[3].text = "x".repeat(501); }, /too long \(501 characters, at most 500\)/],
   [pin, (f, d) => { d[0].read_by.name = null; }, /which reader was it/],
   [pin, (f, d) => { d[0].confidence = 1.1; }, /must be 1 or less/],

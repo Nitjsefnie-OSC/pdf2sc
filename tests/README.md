@@ -6,5 +6,19 @@ Each drawing in this repository has a row here. No row, no drawing.
 |---|---|---|---|
 | [../docs/page.png](../docs/page.png) | the web page with its example, a cover plate in two views | made up, drawn by [web/example.py](../web/example.py); no real part | Apache-2.0, as this repository |
 | [../docs/without-fonts.png](../docs/without-fonts.png) | the web page with a PDF that names ten fonts and carries none | made up, drawn by [web/tests/fonts.mjs](../web/tests/fonts.mjs); no real part | Apache-2.0, as this repository |
+| [drawings/01-plate.pdf](drawings/01-plate.pdf) | ISO look: words above the line and turned with it | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
+| [drawings/02-bracket.pdf](drawings/02-bracket.pdf) | US look: inches, words in a gap, two limits above each other, half size | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
+| [drawings/03-shaft.pdf](drawings/03-shaft.pdf) | fractions, also with a bar, slashes for arrows | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
+| [drawings/04-tolerances.pdf](drawings/04-tolerances.pdf) | tolerance frames, basic sizes, datums, signs drawn as lines | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
+| [drawings/05-angles.pdf](drawings/05-angles.pdf) | angles, a radius, a chamfer, open arrows | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
+| [drawings/06-turned.pdf](drawings/06-turned.pdf) | a turned part at 2:1, diameter with limits, thread, narrow groove | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
+| [drawings/07-printed-smaller.pdf](drawings/07-printed-smaller.pdf) | printed to 94 %, so that the scale in the title block is not true | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
+| [drawings/08-details.pdf](drawings/08-details.pdf) | a detail with a scale of its own, chains, words after a bend | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
+| [drawings/09-lying.pdf](drawings/09-lying.pdf) | the page lies on its side in the file, decimal commas, lines as thin boxes | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
+| [drawings/10-two-units.pdf](drawings/10-two-units.pdf) | inches with millimeters in brackets, a size for reference, a counterbore | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
+| [drawings/11-no-scale.pdf](drawings/11-no-scale.pdf) | no scale and no unit, one length that is not drawn true | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
+| [drawings/12-crowded.pdf](drawings/12-crowded.pdf) | 19 sizes close together, one hole that is drawn too small | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
+
+[drawings/truth.json](drawings/truth.json) says for each of the twelve what stands on it and where: kind, value, tolerance, count, and the line or circle it belongs to. The script writes it while it draws. [web/tests/reading.mjs](../web/tests/reading.mjs) counts what the page reads right, wrong, not at all and too much, and checks that the files are what the script draws.
 
 The browser tests make their own drawings while they run ([web/tests/files.mjs](../web/tests/files.mjs)).

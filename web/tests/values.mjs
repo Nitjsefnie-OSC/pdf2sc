@@ -29,6 +29,28 @@ const wrong = [
 ];
 for (const [text, message, kind = "length"] of wrong) assert.match(parseValue(text, kind, "mm").error ?? "", message, text);
 
+// The unit of the drawing may stand behind a tolerance; another one is refused with the reason (#10).
+for (const [text, unit, want] of [["±0.5°", "degree", 0.5], ["±0.1 mm", "mm", 0.1], ["±0.1mm", "mm", 0.1], ['±.005"', "inch", 0.005]]) {
+  const { tolerance, error } = parseTolerance(text, unit);
+  assert.equal(error, undefined, `${text}: ${error}`);
+  near(tolerance.upper, want);
+  near(tolerance.lower, -want);
+}
+for (const [text, unit] of [["±0.1 mm", "inch"], ["±0.5°", "mm"], ["±0.1 mm", "degree"]]) assert.ok(parseTolerance(text, unit).error?.length > 15, `${text} is no tolerance in ${unit}`);
+
+// Title block and lengths together (#6): only when both say the same, no question is asked.
+const { weigh } = await from("read.js");
+const said = { of: 2, to: 1 }; // 2:1
+const true1 = 25.4 / 72 / 2;
+assert.equal(weigh(said, "mm", { perPoint: true1 }).state, "agree");
+assert.equal(weigh(said, "mm", { perPoint: true1 * 1.03 }).state, "differ");
+assert.equal(weigh(said, "inch", { perPoint: true1 }).state, "differ");
+assert.deepEqual([weigh(said, null, { perPoint: true1 }).state, weigh(said, null, { perPoint: true1 }).unit], ["unit", "mm"]);
+assert.equal(weigh(said, null, { perPoint: 7 }).state, "differ");
+assert.equal(weigh(null, "mm", { perPoint: 7 }).state, "lines");
+assert.equal(weigh(said, "mm", null).state, "words");
+assert.equal(weigh(null, "mm", null).state, "none");
+
 const limits = [
   ["", null], ["±0.1", [0.1, -0.1]], ["0.1", [0.1, -0.1]], ["+/- 0.1", [0.1, -0.1]], ["+-0,1", [0.1, -0.1]], ["+0.1 -0.05", [0.1, -0.05]], ["+0.1/-0.05", [0.1, -0.05]],
   ["-0.05 +0.1", [0.1, -0.05]], ["+0.2 +0.1", [0.2, 0.1]], ["+0.1 0", [0.1, 0]], ["± 1/64", [1 / 64, -1 / 64]], ["+0.1 −0.2", [0.1, -0.2]],

@@ -13,7 +13,9 @@ export const LIMITS = {
   base: 12e6, // pixels of the page's own picture of a page
   side: 6000,
 };
-const SECONDS = { init: 60, start: 30, page: 30, detail: 20 };
+const SECONDS = { init: 60, start: 30, page: 30, detail: 20, read: 20 };
+// The modules that read a page, each after the ones that it imports.
+const READING = ["geometry.js", "values.js", "read-texts.js", "read-words.js", "read-lines.js", "read-sheet.js", "read-join.js", "content.js", "read.js"];
 
 let assets = null;
 let worker = null;
@@ -31,7 +33,13 @@ export async function load() {
     get("drawing-worker.js", "text"), get("pdf.min.mjs", "text"), get("pdf.worker.min.mjs", "text"), get("engine.bin", "arrayBuffer"), get("example.pdf", "blob"),
   ]);
   const address = (text) => URL.createObjectURL(new Blob([text], { type: "text/javascript" }));
-  assets = { own: address(own), scripts: { main: address(main), worker: address(reader) }, engine };
+  // A module from a blob: address cannot name its neighbors: their names become their addresses.
+  const texts = await Promise.all(READING.map((name) => get(name, "text")));
+  const at = {};
+  const plain = (name) => name.replace(/\?.*$/, "");
+  // By the plain name and by the one with the version (web/stamp.py).
+  READING.forEach((name, i) => { at[name] = at[plain(name)] = address(texts[i].replace(/(from ")\.\/([^"?]+)[^"]*(?=")/g, (_, from, other) => from + at[other])); });
+  assets = { own: address(own), scripts: { main: address(main), worker: address(reader), content: at["content.js"], read: at["read.js"] }, engine };
   return example;
 }
 
@@ -49,11 +57,16 @@ export function stop(reason = "Stopped.") {
   calls = new Map();
 }
 
+const LATE = {
+  page: "This drawing takes too long to open, so the page stopped it. Save the page with your drawing as a PNG picture and try that.",
+  read: "This page takes too long to read.",
+};
+
 function call(name, args, transfer = []) {
   return new Promise((ok, fail) => {
     last += 1;
     const id = last;
-    const late = setTimeout(() => stop("This drawing takes too long to open, so the page stopped it. Save the page with your drawing as a PNG picture and try that."), SECONDS[name] * 1000);
+    const late = setTimeout(() => stop(LATE[name] ?? LATE.page), SECONDS[name] * 1000);
     const end = (f) => (x) => {
       clearTimeout(late);
       f(x);
@@ -90,6 +103,7 @@ export async function openDrawing(blob, kind) {
 }
 
 export const openPage = (number) => call("page", { number });
+export const readPage = () => call("read", {});
 export const openDetail = (matrix, width, height) => call("detail", { matrix, width, height });
 
 const starts = (b, ...bytes) => bytes.every((x, i) => b[i] === x);

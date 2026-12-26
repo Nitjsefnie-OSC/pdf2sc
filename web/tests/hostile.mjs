@@ -116,6 +116,5 @@ await test("a drawing that never ends", {}, async (h) => {
   await says("takes too long to open, so the page stopped it");
   assert.ok(longest < 3000, `the page answers within ${longest} ms`);
   console.log(`  the page answered within ${longest} ms while it opened a hostile drawing`);
-  await click("example");
-  await says("Turn the drawing upright");
+  await h.example();
 });

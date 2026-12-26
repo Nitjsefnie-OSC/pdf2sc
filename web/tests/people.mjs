@@ -22,8 +22,7 @@ async function fits(h, where) {
 async function withFingers(h, name) {
   await fits(h, `${name}, first screen`);
   await h.picture(`${name}-1-start`);
-  await h.click("example");
-  await h.says("Turn the drawing upright");
+  await h.example();
   await unit(h, "mm");
   await h.click("set-scale");
   await h.tap(plate(0, 0));
@@ -97,6 +96,9 @@ await test("keys only", {}, async (h) => {
   await focus("file");
   await h.picture("keys-1-field");
   await focus("example");
+  await key("Enter");
+  await h.says("The page has read this drawing");
+  await focus("by-hand");
   await key("Enter");
   await h.says("Turn the drawing upright");
   assert.equal(await h.run("document.activeElement.id"), "title-1");
@@ -183,8 +185,7 @@ await test("dark, large text, high contrast", PHONE, async (h) => {
   await sleep(200);
   await fits(h, "large text, first screen");
   await h.picture("large-1-start");
-  await h.click("example");
-  await h.says("Turn the drawing upright");
+  await h.example();
   await fits(h, "large text, step 1");
   await h.picture("large-2-scale");
   await h.click("to-2");

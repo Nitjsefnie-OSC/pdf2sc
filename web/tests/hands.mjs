@@ -2,7 +2,7 @@
 // nothing left the page. Original code, no packages.
 
 import assert from "node:assert/strict";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { open, serve, sleep } from "./chrome.mjs";
 
@@ -32,6 +32,13 @@ export async function begin(name, { width = 1280, height = 900, scale = 1, mobil
   h.click = (name) => run(`${h.id(name)}.click()`);
   h.type = (name, value) => run(`{ const e = ${h.id(name)}; e.value = ${j(value)}; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }`);
   h.says = (text) => until(`${h.id("status")}?.textContent.includes(${j(text)})`);
+  // The example as a drawing that is marked by hand: what the page has read is put away.
+  h.example = async () => {
+    await h.click("example");
+    await h.says("The page has read this drawing");
+    await h.click("by-hand");
+    await h.says("Turn the drawing upright");
+  };
   h.still = async () => {
     await run("new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d)))");
   };
@@ -117,6 +124,7 @@ export async function begin(name, { width = 1280, height = 900, scale = 1, mobil
   h.rows = () => run(`[...document.querySelectorAll("#list .row")].map((b) => b.innerText.replace(/\\s+/g, " ").trim())`);
   h.wide = () => run("document.documentElement.scrollWidth - document.documentElement.clientWidth");
   h.save = async (name = "drawing.pdf2sc.json") => {
+    await rm(join(out, name), { force: true }); // the browser writes over an older one
     await h.click("save-work");
     return JSON.parse(await h.downloaded(name));
   };

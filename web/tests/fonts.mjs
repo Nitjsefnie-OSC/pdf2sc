@@ -36,7 +36,7 @@ await test("a PDF without its fonts", {}, async (h) => {
   const fonts = NAMES.map((name) => `<< /Type /Font /Subtype /${name.startsWith("Arial") ? "TrueType" : "Type1"} /BaseFont /${name} /Encoding /WinAnsiEncoding >>`);
   const resources = `/Font << ${NAMES.map((_, i) => `/F${i} ${4 + i} 0 R`).join(" ")} >>`;
   await h.choose(await h.file("fonts.pdf", pages(1, lines, { resources, more: fonts })));
-  await h.says("Turn the drawing upright");
+  await h.says("The page has read this drawing");
   await h.picture("without-fonts");
   assert.equal(await h.run(`${h.id("incomplete")}.hidden`), true, "nothing is left out");
 

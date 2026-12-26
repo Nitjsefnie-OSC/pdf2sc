@@ -2,11 +2,11 @@
 
 You have a drawing on paper or as a scan, and you want the part in [SolidCraft](https://solidcraft.io) with sizes that you can change. pdf2sc is meant to read the drawing, show you every dimension that it found, let you correct them, and then build the part.
 
-**[Try the web page](https://mkinney.github.io/pdf2sc/)**: drop a drawing, mark its dimensions, type what it says, and the page tells you when a number does not fit. Nothing is uploaded ([more](docs/web-page.md)).
+**[Try the web page](https://mkinney.github.io/pdf2sc/)**: drop a drawing. The page reads the sizes of a PDF from a CAD program by itself, and you confirm each one ([how](docs/reading.md)). On a scan you mark them, and the page tells you when a number does not fit. Nothing is uploaded ([more](docs/web-page.md)).
 
-[![The page with a drawing of a plate: a length is marked, the number 60 is typed, and the page says that the marks measure 80 mm](docs/page.png)](https://mkinney.github.io/pdf2sc/)
+[![The page with a drawing of a plate: seven sizes are read and marked, none is confirmed yet](docs/page.png)](https://mkinney.github.io/pdf2sc/)
 
-**This is the start. The page does not read the drawing by itself yet, and there is no program to download.** First comes a trial with three simple drawings that are free for all. Its result, good or bad, will stand here, and it decides whether and how pdf2sc is built.
+**This is the start. The page does not read scans by itself yet, it does not build the part, and there is no program to download.** For scans, a trial with three simple drawings that are free for all comes first. Its result, good or bad, will stand here, and it decides whether and how that is built.
 
 ## What it should do
 
@@ -19,7 +19,7 @@ It starts with plates, brackets and turned parts. Whole machines, free curves an
 
 ## Is your PDF from a CAD program?
 
-Then its lines are still in the file, and you may not need this. The free plugin [PDF to DXF for SolidCraft](https://github.com/NorthwestNosmo/solidcraft-pdf-to-dxf) opens such a drawing as a sketch in true size. It is not ours, and pdf2sc does not repeat it.
+Then its lines and texts are still in the file, and the page can read the sizes. If you only need the lines, you may not need this: the free plugin [PDF to DXF for SolidCraft](https://github.com/NorthwestNosmo/solidcraft-pdf-to-dxf) opens such a drawing as a sketch in true size. It is not ours, and pdf2sc does not repeat it.
 
 ## Rules
 

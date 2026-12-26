@@ -15,13 +15,16 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }
 
+// A number without a unit is a guess: such a work cannot be saved (docs/format.md).
+const unitProblem = () => (!app.work.drawing.unit && app.work.dimensions.some((d) => d.value !== null && d.unit === null) ? "First say in step 1 whether the drawing is in millimeters or inches." : null);
+
 const stem = () => app.work.drawing.file_name?.replace(/\.[^.]*$/, "") || "drawing";
 
 export function showSave() {
   const { drawing, dimensions } = app.work;
   const open = dimensions.map((d, i) => ({ d, i, found: flags(d, drawing) })).filter(({ found }) => isOpen(found));
   const n = dimensions.length;
-  const wrong = scaleProblem(drawing);
+  const wrong = scaleProblem(drawing) ?? unitProblem();
   $("summary").textContent = !n ? "You have not marked any dimension yet."
     : `${n} ${n === 1 ? "dimension" : "dimensions"}, ${open.length ? `${open.length} still open:` : "none of them open."}${drawing.scale ? "" : " The scale is not set, so the numbers are not checked against the drawing."}${wrong ? ` ${wrong}` : ""}`;
   $("summary").classList.toggle("good", n > 0 && !open.length && Boolean(drawing.scale) && !wrong);
@@ -39,6 +42,7 @@ export function startSave() {
     app.work.drawing.file_name = $("keep-name").checked ? [...app.file.name].slice(0, 255).join("") : null;
   };
   $("save-work").onclick = () => {
+    if (unitProblem()) return say(`Not saved. ${unitProblem()}`, true);
     const wrong = problems(app.work, schema);
     if (wrong.length) return say(`Not saved, this is a mistake of the page: ${wrong[0]}. Please report it.`, true);
     app.saved = write(app.work);
@@ -48,7 +52,7 @@ export function startSave() {
   $("save-picture").onclick = async () => {
     say("Making the picture...");
     try {
-      download(await picture(app.stage.page.bitmap, app.work), `${stem()}-marked.png`);
+      download(await picture(app.stage.page.bitmap, app.work, app.stage.places, app.stage.avoid), `${stem()}-marked.png`);
       say("The picture is saved. It shows your drawing: share it only if you may.");
     } catch (e) {
       say(e.message, true);

@@ -7,14 +7,14 @@ fonts or images from another site. The script adds a second policy after loading
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src blob:; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Mark the sizes on an old shop drawing, in your browser. Nothing is uploaded.">
-<title>pdf2sc: mark the sizes on an old shop drawing</title>
+<meta name="description" content="Mark and check the sizes on a shop drawing, in your browser. Nothing is uploaded.">
+<title>pdf2sc: mark and check the sizes on a shop drawing</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
-<h1>pdf2sc<span>:</span> <small>From an old shop drawing to a SolidCraft part</small></h1>
+<h1>pdf2sc <small>Mark and check the sizes on a shop drawing</small></h1>
 
 <section id="start" aria-label="Open a drawing">
 <div id="drop" class="drop">
@@ -28,7 +28,7 @@ fonts or images from another site. The script adds a second policy after loading
 <p class="try">No drawing at hand? <button id="example" type="button" disabled>Try an example drawing</button></p>
 <p id="status" role="status">Loading...</p>
 <p class="buttons"><button id="without" type="button" hidden>Start without my saved work</button></p>
-<p class="today"><strong>Today you mark the dimensions yourself, and the page measures whether your numbers fit the drawing; it does not read the drawing by itself yet.</strong></p>
+<p class="today"><strong>A PDF from a CAD program: the page reads its sizes by itself, and you confirm each one. A scan or a photo: you mark the sizes yourself, and the page measures whether your numbers fit the drawing.</strong></p>
 <p class="privacy"><strong>Your drawing stays on your computer.</strong> Nothing is uploaded, and there are no cookies and no tracking.</p>
 <p class="help">Have you saved your work here before? Drop that file (.json) here too, together with its drawing.</p>
 </section>
@@ -55,6 +55,10 @@ fonts or images from another site. The script adds a second policy after loading
 <h2 id="title-1" tabindex="-1">1. Straighten and set the scale</h2>
 <p id="incomplete" class="caution" hidden><strong>A part of this PDF is damaged or too large, and is not shown.</strong> Compare what you see with the original.</p>
 <p id="pages" hidden><label for="page">Page</label> <select id="page"></select></p>
+<div id="reading" class="result" hidden>
+<p id="reading-text"></p>
+<p class="buttons"><button id="use-lines" type="button" class="main" hidden></button> <button id="use-words" type="button" hidden></button> <button id="by-hand" type="button" hidden>Put the readings away, I mark by hand</button></p>
+</div>
 <h3>Is it upright and straight?</h3>
 <p class="buttons">
 <button id="turn-left" type="button">Turn left</button>
@@ -77,6 +81,7 @@ fonts or images from another site. The script adds a second policy after loading
 <p class="buttons"><button type="submit" class="main">Set the scale</button> <button id="scale-cancel" type="button">Cancel</button></p>
 </form>
 <p id="scale-now" class="result"></p>
+<p class="buttons"><button id="undo-scale" type="button" hidden>Put the scale back as it was</button></p>
 <p class="buttons"><button id="to-2" type="button" class="main">Next: mark the dimensions</button></p>
 </section>
 
@@ -94,6 +99,10 @@ fonts or images from another site. The script adds a second policy after loading
 <p class="buttons"><button id="stop-mark" type="button" data-stop="mark" hidden>Cancel</button></p>
 <form id="dimension" hidden novalidate>
 <h3 id="form-title"></h3>
+<div id="doubt" class="result" hidden>
+<p id="doubt-text"></p>
+<div id="doubt-others"><p id="doubt-ask">It could also be:</p><div id="doubt-buttons" class="buttons" role="group" aria-labelledby="doubt-ask"></div></div>
+</div>
 <p id="about-field"><label for="about">What is the note about?</label>
 <select id="about"><option value="thread">A thread</option><option value="material">The material</option><option value="depth">A depth</option><option value="surface">The surface</option><option value="other">Something else</option></select></p>
 <p id="value-field"><label for="value" id="value-label">What does the drawing say?</label>
@@ -114,6 +123,7 @@ fonts or images from another site. The script adds a second policy after loading
 </details>
 <p class="buttons">
 <button id="add" type="submit" class="main">Add</button>
+<button id="place" type="button" hidden>Mark its place</button>
 <button id="unreadable" type="button">I cannot read it</button>
 <button id="delete" type="button">Delete</button>
 <button id="cancel" type="button">Cancel</button>
@@ -121,7 +131,13 @@ fonts or images from another site. The script adds a second policy after loading
 </form>
 <h3 id="list-title">Your dimensions</h3>
 <p id="list-empty" class="help">None yet. Choose what you want to mark, then press on the drawing.</p>
+<p class="buttons"><button id="confirm-all" type="button" hidden></button></p>
 <ol id="list" aria-labelledby="list-title"></ol>
+<details id="others" hidden><summary id="others-title"></summary>
+<p class="help">Numbers in these texts are not sizes of the part, as far as the page can tell. Press one to see where it stands.</p>
+<div id="others-list"></div>
+<button id="take" type="button" hidden>This is a size: mark it</button>
+</details>
 <details id="title-block"><summary>What the title block says</summary>
 <p><label for="part_name">Name of the part</label> <input id="part_name" type="text" maxlength="200" autocomplete="off"></p>
 <p><label for="drawing_number">Number of the drawing</label> <input id="drawing_number" type="text" maxlength="200" autocomplete="off"></p>

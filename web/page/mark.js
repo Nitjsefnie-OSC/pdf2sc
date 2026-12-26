@@ -5,7 +5,7 @@
 import { around, distance } from "./geometry.js";
 import { compare, flags, isOpen } from "./judge.js";
 import { parseTolerance, parseValue, showTolerance, showValue } from "./values.js";
-import { parts, showConfirm, showOthers } from "./proposals.js";
+import { hintsOf, parts, showConfirm, showOthers } from "./proposals.js";
 import { $, app, ask, collect, forms, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
 
 const VIEWS = { front: "Front", top: "Top", bottom: "Bottom", left: "Left side", right: "Right side", back: "Back", section: "Section", detail: "Detail", other: "Another view" };
@@ -43,6 +43,11 @@ function row(d, i) {
   for (const f of found) {
     const line = element("span", `flag ${f.flag}`, "");
     line.append(element("b", "", f.sign), f.text);
+    button.append(line);
+  }
+  for (const hint of hintsOf(d)) {
+    const line = element("span", "flag hint", "");
+    line.append(element("b", "", "i"), hint);
     button.append(line);
   }
   button.onclick = async () => {

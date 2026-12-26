@@ -4,20 +4,13 @@
 
 import assert from "node:assert/strict";
 import { scan } from "./files.mjs";
-import { plate, sleep, test } from "./hands.mjs";
+import { fits, plate, sleep, test } from "./hands.mjs";
 
 const near = (a, b, by) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
 const PHONE = { width: 390, height: 844, scale: 3, mobile: true };
 const submit = (h, form) => h.run(`${h.id(form)}.requestSubmit()`);
 const unit = (h, u) => h.run(`document.querySelector('[name="unit"][value="${u}"]').click()`);
 const tool = (h, t) => h.run(`document.querySelector('[data-tool="${t}"]').click()`);
-
-// Nothing sticks out to the side, and what one presses is as large as a finger (44 px).
-async function fits(h, where) {
-  assert.ok((await h.wide()) <= 0, `${where}: the page is ${await h.wide()} px too wide`);
-  const small = await h.run(`[...document.querySelectorAll("button, select, input:not(.covered), summary, .choice")].filter((e) => e.checkVisibility() && !e.closest(".choice > *") && !(e.matches("input") && e.closest(".choice"))).filter((e) => e.getBoundingClientRect().height < 43.5 || e.getBoundingClientRect().width < 43.5).map((e) => e.id || e.textContent)`);
-  assert.deepEqual(small, [], `${where}: too small for a finger`);
-}
 
 async function withFingers(h, name) {
   await fits(h, `${name}, first screen`);

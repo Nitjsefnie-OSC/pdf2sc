@@ -4,7 +4,7 @@ https://mkinney.github.io/pdf2sc/ opens an old shop drawing in your browser. A P
 
 1. **Drop your drawing**: a PDF, PNG or JPEG file up to 32 MB. Or try the example.
 2. **Straighten and scale.** Turn the page upright. If it lies askew, press the two ends of a line that should be level or upright. Say millimeters or inches, then mark a long dimension and type its number: that is the scale. When the page has read the drawing, it says what it found: the scale is set when the title block and the lengths say the same, else it asks. A moved end of the scale can be put back.
-3. **Look at what was read.** What does not fit or has no line stands on top. Press a size to see its place, how sure the page is, why it doubts, and what else it could be. "Yes, this is right" confirms it and opens the next one; you can correct every value. "Confirm all that fit" confirms the others with one press after a look. Texts that were not taken as sizes stand below the list.
+3. **Look at what was read.** What does not fit or has no line stands on top. Press a size to see its place, how sure the page is, why it doubts, and what else it could be. "Yes, this is right" confirms it and opens the next one; you can correct every value. "Confirm all that fit" confirms the others after a question that lists them with count, tolerance and words; a size with a fit, a limit or the like beside it needs a look of its own. Texts that were not taken as sizes stand below the list. You can also put the readings away and mark by hand: once anything was changed or saved, the page asks first, and what you have confirmed and the scale stay.
 4. **Mark the dimensions** that are missing, or all of them. Choose length, diameter, radius, angle or note, press the places on the drawing, and type what it says: `120`, `3 7/16`, `Ø9`, `R5`, `45° 30'`. A tolerance has both limits: `±0.1`, `+0.1 -0.05` or `+0.1 0`. What can mean two numbers is refused, with the ways to write it. The page says when your number and your marks do not fit. Say so when you are not sure, cannot read a number, or miss a size on the drawing. A press on a row shows its place, a press on a mark shows its row.
 5. **Save.** Your work is a small file ([the format](format.md)) without the drawing in it; keep the two together. It always holds a fingerprint of the drawing (its hash), so that the page finds the right drawing again; the drawing's file name is in it only if you want that. To go on later, drop both. You can also save a picture of the marked drawing; what has no place on the drawing is named below it.
 
@@ -38,7 +38,7 @@ The third argument is the Chrome to use. To see the page, serve it: `python3 -m 
 | `format/` | the format of the saved work: schema, checker, examples |
 | `web/page/` | the page: plain HTML, CSS and JavaScript modules |
 | `web/example.py` | draws the example |
-| `tests/drawings/` | twelve drawings with the truth about each size, and the script that draws them |
+| `tests/drawings/` | fourteen drawings with the truth about each size, and the script that draws them |
 | `web/vendor.py` | brings pdf.js and the font Arimo into the build |
 
 [Pages](../.github/workflows/pages.yml) builds and tests the page in each pull request and deploys it from `main`. What was decided and why: [the page](decisions/2-web-page.md), [reading CAD PDFs](decisions/6-read-cad-pdf.md).

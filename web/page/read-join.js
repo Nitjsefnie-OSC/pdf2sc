@@ -3,6 +3,7 @@
 
 import { angle, distance } from "./geometry.js";
 import { boxOf, corners, middle } from "./read-texts.js";
+import { together } from "./read-words.js";
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 const minus = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -130,7 +131,7 @@ export function candidates(items, runs, { pairs, leaders, fans, arrows, ends }) 
   for (const item of items) {
     const { r, main } = item;
     if (main.kind === "note") continue;
-    const add = (place, score) => { if (score < Infinity) out.push({ item, place, score }); };
+    const add = (place, score) => { if (score < Infinity) out.push({ item, place, score: score + (main.loose && main.value === null ? 0.8 : 0) }); };
     if (main.kind === "angle") angles(item, { fans, arrows }, add);
     if (main.kind === "angle") continue;
     const block = rows.get(top(r));
@@ -149,19 +150,20 @@ export function candidates(items, runs, { pairs, leaders, fans, arrows, ends }) 
 export const lengthOf = (kind, place) => (place.circle ? place.circle.radius * (kind === "radius" ? 1 : 2) : place.pair.long);
 
 // Gives each size its place. When two places are as good, the one that fits the scale wins, once it is known.
-export function assign(list, perPoint) {
-  const [done, taken] = [new Map(), new Set()];
+// `before`: the sizes that have their places already.
+export function assign(list, perPoint, before = new Map()) {
   const key = (place) => place.fan ?? place.leader ?? place.pair;
+  const [done, taken] = [new Map(), new Set([...before.values()].map(({ place }) => key(place)))];
   const value = ({ item, place, score }) => {
     if (!perPoint || place.fan || !item.main.value) return score;
     return score + (Math.abs(lengthOf(item.main.kind, place) * perPoint - item.main.value) > Math.max(0.02 * item.main.value, 1.5 * perPoint) ? 1.5 : 0);
   };
   for (const c of list.map((x) => ({ ...x, score: value(x) })).sort((a, b) => a.score - b.score)) {
     if (taken.has(key(c.place))) continue;
-    const before = done.get(c.item);
-    if (before) {
+    const mine = done.get(c.item);
+    if (mine) {
       // The same two ends found in two ways are no second place.
-      if (!c.place.fan || !before.place.fan || distance(c.place.fan.centre, before.place.fan.centre) > 3) before.next ??= c.score;
+      if (!c.place.fan || !mine.place.fan || distance(c.place.fan.centre, mine.place.fan.centre) > 3) mine.next ??= c.score;
       continue;
     }
     done.set(c.item, { ...c, next: null });
@@ -184,7 +186,13 @@ export function secondUnit(items, unit) {
     if (!unit && !/[[\]]/.test(a.text + b.text)) continue;
     second.set(other.r, main);
     const box = { x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), low: Math.min(a.low, b.low), high: Math.max(a.high, b.high) };
-    main.main.hints.push(`Beside it stands the same size in ${main === mm ? "inches" : "millimeters"}: ${other.main.text}.`);
+    main.main.hints.push(`Beside it stands the same size in ${main === mm ? "inches" : "millimeters"}: ${[other.r.text, ...(other.r.limits ?? other.r.pair ?? [])].join(" ")}.`);
+    // What only the other one says is not lost with it.
+    const [a1, b1] = [main.main, other.main];
+    if ((b1.tolerance && !a1.tolerance) || b1.count !== a1.count || (b1.words && b1.words !== a1.words)) {
+      a1.look = true;
+      a1.words = together(a1.words, other.r.text);
+    }
     main.own = corners(main.r);
     main.r = Object.assign(Object.create(null), main.r, box);
   }

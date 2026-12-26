@@ -159,6 +159,13 @@ export async function begin(name, { width = 1280, height = 900, scale = 1, mobil
   return h;
 }
 
+// Nothing sticks out to the side, and what one presses is as large as a finger (44 px).
+export async function fits(h, where) {
+  assert.ok((await h.wide()) <= 0, `${where}: the page is ${await h.wide()} px too wide`);
+  const small = await h.run(`[...document.querySelectorAll("button, select, input:not(.covered), summary, .choice")].filter((e) => e.checkVisibility() && !e.closest(".choice > *") && !(e.matches("input") && e.closest(".choice"))).filter((e) => e.getBoundingClientRect().height < 43.5 || e.getBoundingClientRect().width < 43.5).map((e) => e.id || e.textContent)`);
+  assert.deepEqual(small, [], `${where}: too small for a finger`);
+}
+
 // Runs a test with a page of its own, and closes the page however it ends. With a name on the command
 // line, only that test runs (all.mjs runs them side by side); pictures go to a folder of each test.
 export async function test(name, options, body) {

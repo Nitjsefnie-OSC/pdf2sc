@@ -87,6 +87,7 @@ class Sheet:
     def text(self, x, y, words, size=None, turn=0):
         """Words from (x, y) on, turned by `turn` degrees; signs as letters or as lines."""
         size = size or self.size
+        self.last = (x, y, turn, self.wide(words, size))
         cos, sin = math.cos(math.radians(turn)), math.sin(math.radians(turn))
         u, piece, start = 0, "", 0
         for c in words + "\0":
@@ -152,10 +153,20 @@ class Sheet:
             self.out.append(f"0.35 w [] 0 d {u1:.3f} {v1:.3f} m {x:.3f} {y:.3f} l {u2:.3f} {v2:.3f} l S")
 
     # The truth
-    def know(self, kind, value, x, y, points=None, tolerance=None, count=1, fits=True, reference=False, circle=None):
-        self.sizes.append({"kind": kind, "value": value, "at": self.shown(x, y), "tolerance": tolerance, "count": count, "fits": fits, "reference": reference,
+    def know(self, kind, value, x, y, points=None, tolerance=None, count=1, fits=True, reference=False, circle=None, told=None):
+        """`told`: what the reader has to tell besides the size, as it stands on the drawing."""
+        self.sizes.append({"kind": kind, "value": value, "at": self.shown(x, y), "tolerance": tolerance, "count": count, "fits": fits, "reference": reference, "words": told,
                            "points": points and [self.shown(*p) for p in points],
                            "circle": circle and [*self.shown(circle[0], circle[1]), round(circle[2] * self.printed, 2)]})
+
+    def aside(self, words, right=None, up=0, size=None, told=None, **truth):
+        """A text of its own beside the number that was drawn last, `right` points behind its end (0.8 of the letters)."""
+        x, y, turn, width = self.last
+        co, si = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        u = width + (0.8 * self.size if right is None else right)
+        self.text(x + u * co - up * si, y + u * si + up * co, words, size, turn)
+        self.last = (x, y, turn, width)
+        self.sizes[-1].update({"words": told or self.sizes[-1]["words"], **truth})
 
     def note(self, x, y, words, about, size=None):
         self.text(x, y, words, size)

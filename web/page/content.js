@@ -6,6 +6,7 @@ import { apply, circle, distance } from "./geometry.js";
 
 // A page with more than this is no drawing of one part, or it is hostile. It is then not read, and says so.
 export const MOST = { texts: 6000, letters: 100_000, lines: 60_000, steps: 400_000 };
+const MOST_COMMENTS = 200;
 const ROUND = 2 * Math.PI;
 const times = (m, n) => [
   m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
@@ -123,7 +124,7 @@ function filled(run, out) {
 
 // Walks through the operators of the page. Returns {lines, arcs, fills, pictures, hidden}, or null when it is too much.
 function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
-  const out = { lines: [], arcs: [], fills: [], pictures: 0, hidden: [] };
+  const out = { lines: [], arcs: [], fills: [], pictures: 0, hidden: [], unseen: 0 };
   const FILLS = new Set([OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
   const STROKES = new Set([OPS.stroke, OPS.closeStroke, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
   const CLOSES = new Set([OPS.closeStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
@@ -161,7 +162,10 @@ function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
       leading = args[1];
       move(args[0], args[1]);
     } else if (op === OPS.nextLine) move(0, leading);
-    else if (op === OPS.showText && (off || state.mode === 3 || state.mode === 7)) out.hidden.push(apply(state.m, [text[4], text[5]]));
+    else if (op === OPS.showText && (off || state.mode === 3 || state.mode === 7)) {
+      out.hidden.push(apply(state.m, [text[4], text[5]]));
+      if (!off) out.unseen += 1;
+    }
     else if (PICTURES.has(op) && !off) {
       const [w, h] = [Math.hypot(state.m[0], state.m[1]), Math.hypot(state.m[2], state.m[3])];
       out.pictures = Math.max(out.pictures, (w * h) / (viewport.width * viewport.height));
@@ -190,25 +194,40 @@ function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
   return out;
 }
 
+// What lies on the page and does not belong to it: comments, stamps, form fields. Links have nothing to say.
+async function commentsOf(page, viewport) {
+  const all = (await page.getAnnotations()).filter((a) => !["Link", "Popup"].includes(a.subtype) && !(a.annotationFlags & 2) && a.rect);
+  return all.slice(0, MOST_COMMENTS).map((a) => {
+    const says = a.contentsObj?.str?.trim() || (typeof a.fieldValue === "string" && a.fieldValue.trim());
+    const [x0, y0, x1, y1] = a.rect;
+    return { text: (says || `(${a.subtype})`).slice(0, 200), box: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map((p) => apply(viewport.transform, p)) };
+  }).filter(({ box }) => box.flat().every(Number.isFinite));
+}
+
 // {texts: [{text, at, along, width, height}], lines: [[a, b, dashed]], arcs, fills, pictures: the share of the
-// page that its largest picture has, tooMuch}. `along` is the way of the letters as a unit vector.
+// page that its largest picture has, comments: [{text, box}], unseen: how many texts nobody sees, tooMuch}. `along` is the way of the letters as a unit vector.
 export async function content(page, OPS, layers) {
   const viewport = page.getViewport({ scale: 1 });
   const found = shapes(await page.getOperatorList(), OPS, viewport, layers);
   const { items } = await page.getTextContent({ disableNormalization: true });
+  const comments = await commentsOf(page, viewport);
   const letters = items.reduce((n, { str }) => n + (str?.length ?? 0), 0);
-  if (!found || items.length > MOST.texts || letters > MOST.letters) return { tooMuch: true, texts: [], lines: [], arcs: [], fills: [], pictures: found?.pictures ?? 0 };
+  if (!found || items.length > MOST.texts || letters > MOST.letters) return { tooMuch: true, texts: [], lines: [], arcs: [], fills: [], pictures: found?.pictures ?? 0, comments };
   const texts = [];
+  let odd = 0; // too small or too large to be read
   for (const { str, transform, width } of items) {
     if (!str?.trim() || !transform) continue;
     const m = times(viewport.transform, transform);
     const size = Math.hypot(m[2], m[3]);
     const long = Math.hypot(m[0], m[1]);
     const at = [m[4], m[5]];
-    if (!(size > 0.5 && size < 500 && long > 0) || !at.every(Number.isFinite)) continue;
+    if (!(size > 0.5 && size < 500 && long > 0) || !at.every(Number.isFinite)) {
+      odd += 1;
+      continue;
+    }
     if (found.hidden.some((h) => distance(h, at) < 0.5)) continue;
     texts.push({ text: str, at, along: [m[0] / long, m[1] / long], width, height: size });
   }
   delete found.hidden;
-  return { ...found, texts, tooMuch: false };
+  return { ...found, texts, comments, unseen: found.unseen + odd, tooMuch: false };
 }

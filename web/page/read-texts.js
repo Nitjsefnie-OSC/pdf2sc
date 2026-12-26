@@ -187,10 +187,16 @@ function stack(runs, near) {
       const limits = !both && PLAIN.test(up.text) && /^[\d.,]+$/.test(down.text) && /[.,]/.test(up.text) && /[.,]/.test(down.text) && Math.abs(read(up.text) - read(down.text)) < 0.1 * read(up.text) && away < 1.6 * em;
       if (!bar && !both && !limits) continue;
       const [x0, x1] = [Math.min(up.x0, down.x0), Math.max(up.x1, down.x1)];
-      const host = close(up).concat(close(down)).find((h) => h !== up && h !== down && h.y < up.y - 0.1 * em && h.y > down.y + 0.1 * em && x0 - h.x1 > -0.3 * em && x0 - h.x1 < 1.2 * em);
-      if (both && !host) continue;
+      let host = close(up).concat(close(down)).find((h) => h !== up && h !== down && h.y < up.y - 0.1 * em && h.y > down.y + 0.1 * em && x0 - h.x1 > -0.3 * em && x0 - h.x1 < 1.2 * em);
       if (host && bar && !/\d$/.test(host.text)) continue;
+      // 60 and then 60.1 over 59.9 are two texts: one number is never written into another one.
+      if (limits && /[\d.,]$/.test(host?.text ?? "")) host = undefined;
       gone.add(down);
+      if (both && !host) {
+        // The number that they belong to stands farther away (read-beside.js).
+        Object.assign(up, { text: `${up.text} ${down.text}`, stack: true, x0, x1, y: (up.y + down.y) / 2, low: down.y - 0.1 * em, high: up.y + 0.8 * em });
+        break;
+      }
       const target = host ?? up;
       if (host) gone.add(up);
       if (bar) target.text = host ? `${host.text} ${up.text}/${down.text}` : `${up.text}/${down.text}`;
@@ -272,13 +278,18 @@ export function runsOf({ texts }, near) {
   }
   // A sign that is drawn before the first letter. One that is not known is no reason to be sure (`odd`).
   const first = (r) => {
-    const before = /^[\d.,(]/.test(r.text) ? signIn(near, r, r.x0 - 1.7 * r.size, r.x0 + 0.1 * r.size) : "";
-    if (["Ø", "□", "↧", "⌵", "⌴"].includes(before)) {
+    const sign = () => signIn(near, r, r.x0 - 1.7 * r.size, r.x0 + 0.1 * r.size);
+    const put = (before) => {
       r.text = `${before}${r.text}`;
       r.x0 -= 1.2 * r.size;
       r.signs += 1;
-    }
+    };
+    const before = /^[\d.,(]/.test(r.text) ? sign() : "";
+    if (["Ø", "□", "↧", "⌵", "⌴", "±"].includes(before)) put(before);
     r.odd = before === "?";
+    // Before a Ø there can be one more: a counterbore, a countersink.
+    const more = /^Ø/.test(r.text) ? sign() : "";
+    if (["⌵", "⌴"].includes(more)) put(more);
   };
   for (const r of all) {
     first(r);

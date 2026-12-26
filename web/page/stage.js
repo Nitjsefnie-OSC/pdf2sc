@@ -30,7 +30,8 @@ export class Stage {
   // page: {width, height, bitmap, sharp}. The work gives the turn and the marks.
   show(page, work) {
     this.page?.bitmap.close();
-    Object.assign(this, { page, work, cursor: null, points: [], tool: false, chosen: null, spot: null });
+    this.sharp?.bitmap.close(); // else it lies over the new page, when both are equally large
+    Object.assign(this, { page, work, sharp: null, cursor: null, points: [], tool: false, chosen: null, spot: null });
     this.resize();
     this.fit();
   }

@@ -116,11 +116,11 @@ async function detail(matrix, width, height) {
   }
 }
 
-// `saved`: the work as it is in a file, or as it is when nothing is done yet.
-function show(file, page, work, saved = write(work)) {
+// `saved`: the work as it is in a file, or as it is when nothing is done yet (`untouched`).
+function show(file, page, work, saved, untouched) {
   busy(false);
   if (app.work) stopTask();
-  Object.assign(app, { file, work, saved });
+  Object.assign(app, { file, work, saved, untouched: untouched ? saved : null });
   app.stage.places = app.reading?.places ?? null;
   app.stage.avoid = app.reading?.result.others.map((o) => o.box) ?? [];
   late = 0;
@@ -174,7 +174,7 @@ async function openDrawing(file, work) {
     const kept = work && write(work);
     const now = work ?? newWork(info, number, page);
     propose(now, result, !work);
-    show(file, page, now, kept ?? write(now));
+    show(file, page, now, kept ?? write(now), !work);
   } catch (e) {
     if (mine !== job) return;
     if (work) wait(work);
@@ -238,7 +238,7 @@ async function changePage() {
     if (!work.drawing.unit && old.unit) setUnit(work, old.unit);
     const { title_block: read } = work.drawing;
     Object.assign(work.drawing, { title_block: { ...old.title_block, scale: read.scale ?? old.title_block.scale }, file_name: old.file_name });
-    show(app.file, page, work, fresh);
+    show(app.file, page, work, fresh, true);
   } catch (e) {
     if (mine === job) say(e.message, true);
   } finally {

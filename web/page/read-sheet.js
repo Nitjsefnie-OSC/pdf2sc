@@ -141,7 +141,10 @@ export function sheetOf({ runs, near, lines, page, way }) {
   const named = found.filter((s) => s.label);
   const one = (list) => (list.length && list.every((s) => Math.abs(s.of / s.to - list[0].of / list[0].to) < 1e-9) ? list[0] : null);
   const scale = one(block.filter((s) => s.label)) ?? one(block) ?? (block.length ? null : one(named));
-  return { others, scale, views: named.filter((s) => !s.title && s !== scale) };
+  // Scales in the title block that do not agree: none of them is taken, and the page says so.
+  const label = block.filter((s) => s.label);
+  const unsure = scale ? [] : [...new Set((label.length ? label : block.length ? block : named).map((s) => s.text))];
+  return { others, scale, unsure, views: named.filter((s) => !s.title && s !== scale) };
 }
 
 // A number alone in a circle is the number of a part or of a step.
@@ -184,6 +187,6 @@ export function frames(runs, others, near) {
       if (!sign || sign === "?") read = false;
       return sign || "?";
     });
-    return { runs: list, text: read ? cells.join(" | ") : `${cells.join(" | ")} (tolerance, not read)`, corners: [r.corner(posts[0], low), r.corner(posts.at(-1), low), r.corner(posts.at(-1), high), r.corner(posts[0], high)] };
+    return { r, text: read ? cells.join(" | ") : `${cells.join(" | ")} (tolerance, not read)`, corners: [r.corner(posts[0], low), r.corner(posts.at(-1), low), r.corner(posts.at(-1), high), r.corner(posts[0], high)] };
   });
 }

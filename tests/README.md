@@ -18,7 +18,9 @@ Each drawing in this repository has a row here. No row, no drawing.
 | [drawings/10-two-units.pdf](drawings/10-two-units.pdf) | inches with millimeters in brackets, a size for reference, a counterbore | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
 | [drawings/11-no-scale.pdf](drawings/11-no-scale.pdf) | no scale and no unit, one length that is not drawn true | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
 | [drawings/12-crowded.pdf](drawings/12-crowded.pdf) | 19 sizes close together, one hole that is drawn too small | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
+| [drawings/13-apart.pdf](drawings/13-apart.pdf) | tolerances, counts and words that stand a little away from their number | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
+| [drawings/14-words.pdf](drawings/14-words.pdf) | words behind a number: fits, limits, bolt circle, basic, typical | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
 
-[drawings/truth.json](drawings/truth.json) says for each of the twelve what stands on it and where: kind, value, tolerance, count, and the line or circle it belongs to. The script writes it while it draws. [web/tests/reading.mjs](../web/tests/reading.mjs) counts what the page reads right, wrong, not at all and too much, and checks that the files are what the script draws.
+[drawings/truth.json](drawings/truth.json) says for each of the fourteen what stands on it and where: kind, value, tolerance, count, and the line or circle it belongs to. The script writes it while it draws. [web/tests/reading.mjs](../web/tests/reading.mjs) counts what the page reads right, wrong, not at all and too much, and checks that the files are what the script draws.
 
 The browser tests make their own drawings while they run ([web/tests/files.mjs](../web/tests/files.mjs)).

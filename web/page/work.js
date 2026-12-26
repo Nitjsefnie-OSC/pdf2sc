@@ -12,6 +12,7 @@ export const app = {
   file: null, // {blob, kind, name, example} of the drawing
   stage: null,
   saved: "", // the work as it was last saved or opened
+  untouched: null, // a new work as the page made it, as long as it is in no file; else null
   step: 1,
   reading: null, // what the page read by itself (proposals.js)
   task: null, // {kind, hints, need, full(points), moved(points), stopped(), stop}: what the points are for

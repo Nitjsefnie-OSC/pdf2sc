@@ -16,10 +16,15 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `±0.1`, `+0.1` over `-0.05` | tolerance |
 | `25.00` over `24.98` | the upper limit, and the lower one as its tolerance; the page says so |
 | `(40)`, `40 REF` | only for reference; never confirmed together with others |
+| `±0.1` or `4X` a little away from a number | the tolerance or the count of the only size near it, and the page says that it stood apart |
+| `Ø20 h7`, `60 MAX`, `60 TYP`, `Ø40 B.C.`, `4X Ø9 EQ SP`, `60 BSC`, `Ø20 THRU` | the size, with the words as they stand on the drawing |
+| `10 x 60` | ten times 60, in doubt: it can also be 10 by 60 |
 | `5.00 [127.0]` | the size in the drawing's unit; the other one is told beside it |
 | `M20 x 1.5`, `2 x 45°`, a depth | a note |
 
 Numbers in the title block, tolerance frames, notes, tables, item circles, zone letters and scales are no sizes. They stand in a list of their own, "Not taken as sizes"; one press makes a size of them.
+
+The same list also names what the page could not place: tolerances that belong to no size, dimension lines without a number, and comments, stamps and form fields of the PDF. Then it is open from the start. Step 3 counts the texts that will not be in the file.
 
 ## How a number finds its line
 
@@ -37,11 +42,13 @@ Arrows (filled, open, slashes) make dimension lines, leaders to circles, and the
 
 ## How sure it is
 
-The percentage is no measured chance. It begins high and gets lower for each doubt: not joined, does not fit its line, another line as near, a sign that cannot be read, other words beside it. The form shows the reasons and other readings. "Confirm all that fit" takes only sizes with 80 % or more that fit their lines and have nothing else open.
+The percentage is no measured chance. It begins high and gets lower for each doubt: not joined, does not fit its line, another line as near, a sign that cannot be read, other words beside it. The row and the form show the reasons, the form also other readings. "Confirm all that fit" takes only sizes with 80 % or more that fit their lines and have nothing else open.
+
+A size needs **a look of its own**, however sure it is, when something beside it can change what it means: a fit, a limit, `TYP`, a bolt circle, a tolerance that stood apart, words that the page does not know. Only `THRU`, counterbore and countersink do not ask for it. The words go into the name of the size, so they are in the saved file.
 
 ## How well it works
 
-[tests/drawings](../tests/drawings) has twelve drawings of ours with every size written down, and a program counts: right, wrong, missed, invented. The same twelve are drawn again in 15 other styles.
+[tests/drawings](../tests/drawings) has fourteen drawings of ours with every size written down, and a program counts: right, wrong, missed, invented. The same fourteen are drawn again in 15 other styles.
 
 ```sh
 node web/tests/reading.mjs target/web-page target/smoke/drawings -v
@@ -52,7 +59,8 @@ These drawings and the reader have the same author, so a good count here shows t
 ## What it does not read
 
 - Scans, and PDFs whose letters are drawn as lines.
-- The meaning of tolerance frames, fits (`H7`), surface signs and welding signs.
+- The meaning of tolerance frames, fits (`H7`), surface signs and welding signs. The page shows a fit, but not its limits.
+- General tolerances, as in a title block: step 1 shows them, but the page does not put them on the sizes.
 - Ordinate dimensions, and tables of holes.
 - Which view a size belongs to. A detail with a scale of its own is shown as not fitting, with a hint.
 - A depth or a thread as a size: they stay notes.

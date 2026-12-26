@@ -10,7 +10,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const list = process.argv.includes("-v");
-// Of the 104 sizes in 15 styles these are said to be not joined to a line; none is wrong.
+// Of all sizes in 15 styles these are said to be not joined to a line; none is wrong.
 const KNOWN = { alone: 4 };
 const [dir, out] = process.argv.slice(2).filter((a) => a !== "-v");
 const load = (name) => import(pathToFileURL(resolve(dir, name)).href);
@@ -55,13 +55,16 @@ function fault(t, g) {
   if (Math.abs((g.tolerance?.upper ?? 0) - upper) > 1e-6 || Math.abs((g.tolerance?.lower ?? 0) - lower) > 1e-6) return "tolerance";
   if (g.count !== t.count) return "count";
   if (g.reference !== t.reference) return "reference";
+  if ((g.words ?? null) !== t.words) return "words";
+  // What is told has to be looked at.
+  if (t.words && !["THRU", "counterbore"].includes(t.words) && !g.look) return "look";
   if (!g.points.length) return "not joined";
   if (!placed(t, g)) return "line";
   return g.fits === t.fits ? "" : "fits";
 }
 
 // A wrong one that the page would offer with "Confirm all that fit" is the worst that can happen.
-const silent = (g) => g.kind === "note" || (g.points.length > 0 && g.fits === true && g.sure >= 0.8 && !g.reference);
+const silent = (g) => g.kind === "note" || (g.points.length > 0 && g.fits === true && g.sure >= 0.8 && !g.look);
 const zero = () => ({ sizes: 0, right: 0, alone: 0, wrong: 0, missed: 0, invented: 0, silent: 0, scale: 0, drawings: 0 });
 
 function count(truth, got, name) {
@@ -69,7 +72,7 @@ function count(truth, got, name) {
   const tell = (...words) => {
     if (list) console.log(`  ${name}:`, ...words);
   };
-  const show = (g) => `${g.count ?? 1}x ${g.kind} ${g.text ?? g.value ?? g.about} ${g.tolerance ? JSON.stringify(g.tolerance) : ""}`;
+  const show = (g) => `${g.count ?? 1}x ${g.kind} ${g.text ?? g.value ?? g.about} ${g.tolerance ? JSON.stringify(g.tolerance) : ""} ${g.words ?? ""}`;
   n.sizes = truth.sizes.length;
   n.drawings = 1;
   const pairs = [];
@@ -142,8 +145,8 @@ for (const name of (await readdir(styles)).sort()) {
   other = add(other, n);
 }
 console.log(row("**all**", other));
-assert.ok(own.drawings >= 12 && other.drawings >= 180, "all drawings are there");
-assert.equal(own.right, own.sizes, "each size of the twelve drawings is read right");
+assert.ok(own.drawings >= 14 && other.drawings >= 210, "all drawings are there");
+assert.equal(own.right, own.sizes, "each size of our drawings is read right");
 for (const n of [own, other]) {
   assert.deepEqual([n.wrong, n.missed, n.invented, n.silent], [0, 0, 0, 0], "wrong, missed, invented, offered as fitting");
   assert.equal(n.scale, n.drawings, "the scale");

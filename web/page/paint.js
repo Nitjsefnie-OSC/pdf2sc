@@ -153,7 +153,9 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
     stroke(c, mark.shape, mark.color, d.id === chosen ? 4 : 2.5, open.length > 0);
     for (const p of mark.shape.dots ?? []) dot(c, p, 4, mark.color);
     const count = d.count > 1 ? `${d.count} x ` : "";
-    const value = values || d.id === chosen ? `: ${count}${showValue(d)} ${showTolerance(d.tolerance)}`.trimEnd() : "";
+    // What was read beside the number is written beside it here too: H7, TYP, for reference.
+    const beside = d.kind !== "note" && d.read_by?.who === "reader" && d.name ? ` (${d.name})` : "";
+    const value = values || d.id === chosen ? `: ${count}${showValue(d)} ${showTolerance(d.tolerance)}`.trimEnd() + beside : "";
     mark.text = `${i + 1}${open.length ? ` ${open[0].sign}` : ""}${value.length > 45 ? `${value.slice(0, 44)}...` : value}`;
   }
   c.restore();

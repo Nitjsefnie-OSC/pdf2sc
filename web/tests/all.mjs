@@ -8,9 +8,9 @@ import { join } from "node:path";
 
 const [dir, out, chrome = "google-chrome"] = process.argv.slice(2);
 const here = (name) => new URL(name, import.meta.url);
-const jobs = [[here("../../format/test.mjs")], [here("values.mjs"), dir], [here("entries.mjs"), dir], [here("reading.mjs"), dir, join(out, "drawings")]];
+const jobs = [[here("../../format/test.mjs")], [here("values.mjs"), dir], [here("kept.mjs"), dir], [here("entries.mjs"), dir], [here("reading.mjs"), dir, join(out, "drawings")]];
 // The hostile files first: they take longest.
-for (const file of ["hostile.mjs", "smoke.mjs", "people.mjs", "leaving.mjs", "reads.mjs", "fonts.mjs"]) {
+for (const file of ["hostile.mjs", "smoke.mjs", "people.mjs", "leaving.mjs", "reads.mjs", "looks.mjs", "fonts.mjs"]) {
   const names = [...(await readFile(here(file), "utf8")).matchAll(/^await test\("([^"]+)"/gm)].map((m) => m[1]).reverse();
   if (!names.length) throw new Error(`${file} has no test`);
   jobs.push(...names.map((name) => [here(file), dir, out, chrome, name]));

@@ -200,7 +200,7 @@ async function detail({ matrix, width, height }) {
 
 // What the open page says by itself (#5, #6): the texts and lines of a PDF, put together by read.js.
 async function read() {
-  if (!open.page) return { state: "picture", sizes: [], others: [], scale: { state: "none" }, unit: null, turn: 0 };
+  if (!open.page) return { state: "picture", sizes: [], others: [], scale: { state: "none" }, unit: null, turn: 0, tell: [] };
   const { width, height } = open.page.getViewport({ scale: 1 });
   return reader.readPage(await reader.content(open.page, pdfjs.OPS, await open.doc.getOptionalContentConfig()), { width, height });
 }

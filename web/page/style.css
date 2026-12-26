@@ -144,9 +144,10 @@ h4 { margin: 0.75rem 0 0.25rem; font-size: 1rem; }
 .texts [aria-pressed="true"] { border-color: var(--accent); outline: 2px solid var(--accent); }
 #take { font-weight: 600; }
 .flag.missing, .flag.differs, .flag.unjoined { color: var(--bad); }
-.flag.doubtful, .flag.unconfirmed { color: var(--look); }
+.more { margin: 0.5rem 0; padding-left: 1.25rem; font-size: 1rem; }
+.flag.doubtful, .flag.unconfirmed, .flag.hint { color: var(--look); }
 .other { margin-top: 2rem; }
-dialog { max-width: min(30rem, 92vw); color: var(--text); background: var(--panel); border: 2px solid var(--edge); border-radius: 12px; }
+dialog { max-width: min(30rem, 92vw); max-height: 92vh; overflow: auto; color: var(--text); background: var(--panel); border: 2px solid var(--edge); border-radius: 12px; }
 dialog::backdrop { background: #000a; }
 footer { margin-top: 2.5rem; border-top: 1px solid var(--line); font-size: 1rem; color: var(--soft); }
 @media (min-width: 62rem) {

@@ -3,6 +3,7 @@
 // Usage: node web/tests/notes.mjs <built page>
 
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -134,4 +135,12 @@ check("a thread with a count that is not clear stands under the texts to look at
 });
 for (const t of ["4 HOLES 3/8-16 UNC", "4 HOLES, M6", "4 PLCS 1/4-20 UNC-2B"]) check(`${t} is a thread four times`, () => assert.deepEqual(thread(t), ["thread", 4, t]));
 for (const [t] of THREADS) check(`${t} has nothing to ask`, () => assert.equal(page([text(t, 40, 60)]).sizes.find((s) => s.kind === "note").look, false));
+// The worker gets the reader as a list of modules (engine.js): one that is missing there stops every drawing in a browser.
+const file = (name) => readFile(resolve(process.argv[2], name), "utf8");
+const named = (code, before) => [...code.matchAll(before)].map((m) => m[1]);
+const loaded = named((await file("engine.js")).match(/const READING = \[(.*)\];/)[1], /"([^"?]+)[^"]*"/g);
+const imports = await Promise.all(loaded.map(async (name) => named(await file(name), /from "\.\/([^"?]+)/g)));
+check("the worker has each module of the reader, after those that it imports", () => {
+  loaded.forEach((name, i) => imports[i].forEach((other) => assert.ok(loaded.slice(0, i).includes(other), `${name} needs ${other}`)));
+});
 console.log(`numbered notes and threads: ${count} checks ok`);

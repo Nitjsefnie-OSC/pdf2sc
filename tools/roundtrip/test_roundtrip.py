@@ -167,8 +167,8 @@ class WithSolidCraft(unittest.TestCase):
         plain = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
         self.assertTrue(compare(step, plain, commands, own_parts.NAME)["same"])
         mirrored = compare(step, plain, commands, own_parts.NAME, mirrored=True)
-        self.assertTrue(mirrored["volume"] and mirrored["box"] and mirrored["holes"])
-        self.assertFalse(mirrored["same"], "volume, box and holes agree; only laying them on each other tells")
+        self.assertTrue(mirrored["volume"] and mirrored["box"])
+        self.assertFalse(mirrored["holes"] or mirrored["same"], "volume and box agree; the places of the holes tell")
         moved = copy.deepcopy(commands)
         moved[-1][1]["base"][0] -= 1
         self.assertFalse(compare(step, plain, moved, own_parts.NAME)["same"])

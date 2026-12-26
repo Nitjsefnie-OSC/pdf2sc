@@ -265,19 +265,18 @@ function inRows(near, up, down) {
 }
 
 // A level line with the pieces that go on from its ends: the part under a number is often drawn for itself.
-function whole(near, r, [a, b]) {
-  const ends = [a, b];
-  for (const i of [0, 1]) {
+function whole(near, r, ends) {
+  return ends.map((end, i) => {
     for (let step = 0; step < 4; step += 1) {
-      const [x, y] = ends[i];
+      const [x, y] = end;
       const next = near.in(boxOf([r.corner(x, y), r.corner(x, y)]).map((v, k) => v + (k < 2 ? -0.8 : 0.8))).filter((s) => s.line)
         .map(({ line }) => [r.local(line[0]), r.local(line[1])].sort((p, q) => p[0] - q[0]))
-        .find(([p, q]) => Math.abs(p[1] - y) < 0.3 && Math.abs(q[1] - y) < 0.3 && Math.abs([q, p][i][0] - x) < 0.8 && Math.abs(q[0] - p[0]) > 0.8);
+        .find((l) => l.every((p) => Math.abs(p[1] - y) < 0.3) && Math.abs(l[1 - i][0] - x) < 0.8 && l[1][0] - l[0][0] > 0.8);
       if (!next) break;
-      ends[i] = next[i];
+      end = next[i];
     }
-  }
-  return ends;
+    return end;
+  });
 }
 
 // Is there an arrow on the level line a-b: the corner of a filled one, or a short slanted line of an open one or a slash?

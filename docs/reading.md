@@ -40,9 +40,11 @@ In a few files that is not certain, for example when an equal text stands outsid
 
 ## How a number finds its line
 
-Arrows (filled, open, slashes) make dimension lines, leaders to circles, and the round lines of angles. A number belongs to the line that it stands on, above, or behind. When two lines are equally near, the length that fits the scale wins, and the page says that there was another one. A number without a line is "not joined".
+Arrows (filled, open, slashes) make dimension lines, leaders to circles, and the round lines of angles. A number belongs to the line that it stands on, above, or behind. When two lines are equally near, the length that fits the scale wins, and the page says that there was another one. A number without a line is "not joined". A line may also run over its arrow to the number, as from the middle of a round. Two numbers with a dimension line between them are two sizes, never two limits or a fraction. The order in which a program wrote the lines does not change the result.
 
 ## The scale
+
+The number of the sheet, `1/1` or `1/2` below the word SHEET, is no scale.
 
 | Title block and lengths | What the page does |
 |---|---|

@@ -137,7 +137,11 @@ export function sheetOf({ runs, near, lines, page, way }) {
     else if (NOTE.test(r.text) && /[A-Z]{3}/i.test(r.text) && !/HOLES|PLACES|PLCS/i.test(r.text)) others.set(r, "note");
     else if (em < 1) others.set(r, "note");
   }
-  const block = found.filter((s) => s.title);
+  // A number of the sheet, 1/2 in the cell SHEET, is no scale. Beside a scale with a colon, or nearer to that word
+  // than to the word SCALE, a pair with a slash is taken as one.
+  const cell = (word, at) => Math.min(...runs.filter((r) => word.test(r.text) && titled(up(middle(r)))).map((r) => distance(middle(r), at)));
+  const colon = found.some((s) => s.title && !s.slash);
+  const block = found.filter((s) => s.title && (s.label || !s.slash || !(colon || cell(/\b(?:SHEET|PAGE)\b/i, s.at) < cell(/\bSCALE\b/i, s.at))));
   const named = found.filter((s) => s.label);
   const one = (list) => (list.length && list.every((s) => Math.abs(s.of / s.to - list[0].of / list[0].to) < 1e-9) ? list[0] : null);
   const scale = one(block.filter((s) => s.label)) ?? one(block) ?? (block.length ? null : one(named));

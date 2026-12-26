@@ -1,0 +1,143 @@
+// What the round trip (#8) found that the reader took wrongly: a line that goes over its arrow to the number, numbers
+// in rows close together, the number of the sheet as a scale, and a result that changed with the order in the file.
+// The small pages are made here, in points, y down; no PDF is needed for them. Original code.
+// Usage: node web/tests/rows.mjs <built page>
+
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const dir = process.argv[2];
+const load = (name) => import(pathToFileURL(resolve(dir, name)).href);
+const { readPage } = await load("read.js");
+const PAGE = { width: 600, height: 400 };
+const EM = 14;
+
+const text = (t, x, y, height = EM) => ({ text: t, at: [x, y], along: [1, 0], width: 0.52 * height * t.length, height });
+const circle = (x, y, radius) => ({ centre: [x, y], radius, from: 0, sweep: 2 * Math.PI, ends: [[x + radius, y], [x + radius, y]], dash: false });
+// A quarter of a round, from the right side to the lower one.
+const quarter = (x, y, radius) => ({ centre: [x, y], radius, from: 0, sweep: Math.PI / 2, ends: [[x + radius, y], [x, y + radius]], dash: false });
+// A filled arrow with its tip at p, that points along the unit way w.
+const arrow = ([x, y], [u, v]) => [[x, y], [x - 8 * u - 1.4 * v, y - 8 * v + 1.4 * u], [x - 8 * u + 1.4 * v, y - 8 * v - 1.4 * u]];
+const page = (parts) => readPage({ lines: [], arcs: [], fills: [], texts: [], pictures: 0, unseen: 0, comments: [], ...parts }, PAGE);
+const said = (got) => got.sizes.map((s) => [s.kind, s.value, s.points.length]).sort((a, b) => a[1] - b[1]);
+
+// A level dimension from x0 to x1 at y, between two upright lines; its number stands above it, at x.
+const level = (t, x0, x1, y, x, top = 20) => ({
+  lines: [[[x0, top], [x0, y + 5]], [[x1, top], [x1, y + 5]], [[x0 + 8, y], [x1 - 8, y]]],
+  fills: [arrow([x0, y], [-1, 0]), arrow([x1, y], [1, 0])],
+  texts: [text(t, x, y - 3)],
+});
+const both = (...parts) => Object.fromEntries(["lines", "arcs", "fills", "texts"].map((k) => [k, parts.flatMap((p) => p[k] ?? [])]));
+
+let count = 0;
+function check(name, body) {
+  count += 1;
+  try {
+    body();
+  } catch (e) {
+    e.message = `${name}: ${e.message}`;
+    throw e;
+  }
+}
+
+check("a radius whose line runs from the middle over the arrow to the number", () => {
+  const [u, v] = [Math.cos(0.6), Math.sin(0.6)];
+  const got = page({ arcs: [quarter(100, 100, 40)], lines: [[[100, 100], [100 + 90 * u, 100 + 90 * v]]], fills: [arrow([100 + 40 * u, 100 + 40 * v], [u, v])], texts: [text("R20", 178, 156)] });
+  assert.deepEqual(said(got), [["radius", 20, 3]]);
+});
+
+check("a radius whose line ends at its arrow, as before", () => {
+  const [u, v] = [Math.cos(0.6), Math.sin(0.6)];
+  const got = page({ arcs: [quarter(100, 100, 40)], lines: [[[100 + 40 * u, 100 + 40 * v], [100 + 90 * u, 100 + 90 * v]]], fills: [arrow([100 + 40 * u, 100 + 40 * v], [-u, -v])], texts: [text("R20", 178, 156)] });
+  assert.deepEqual(said(got), [["radius", 20, 3]]);
+});
+
+check("a diameter whose slanted line ends under the middle of its text", () => {
+  const [u, v] = [Math.cos(0.6), -Math.sin(0.6)];
+  const [a, b] = [[100 - 40 * u, 200 - 40 * v], [100 + 40 * u, 200 + 40 * v]];
+  const end = [100 + 130 * u, 200 + 130 * v];
+  const got = page({ arcs: [circle(100, 200, 40)], lines: [[a, end]], fills: [arrow(a, [-u, -v]), arrow(b, [u, v])], texts: [text("4× Ø40 THRU", end[0] - 40, end[1] - 1.5)] });
+  assert.deepEqual(said(got), [["diameter", 40, 3]]);
+  assert.equal(got.sizes[0].count, 4);
+});
+
+check("two sizes in rows close together are two sizes, not two limits", () => {
+  const got = page(both(level("83.75", 50, 217, 100, 120), level("76.25", 60, 212, 122.7, 122)));
+  assert.deepEqual(said(got), [["length", 76.25, 2], ["length", 83.75, 2]]);
+  assert.ok(got.sizes.every((s) => !s.tolerance && !s.words));
+});
+
+check("nor the parts of a fraction, when the line of one is short", () => {
+  const got = page(both(level("160", 60, 124, 100, 80), level("190", 50, 126, 122.7, 78)));
+  assert.deepEqual(said(got), [["length", 160, 2], ["length", 190, 2]]);
+});
+
+check("two limits above each other stay limits", () => {
+  const one = page({ ...level("20.10", 50, 250, 118, 130), texts: [text("20.10", 130, 97), text("20.05", 130, 114)] });
+  assert.deepEqual([one.sizes.length, one.sizes[0].value, one.sizes[0].tolerance?.lower], [1, 20.1, -0.05]);
+});
+
+check("a fraction with its bar stays a fraction", () => {
+  const got = page({ ...level("3", 50, 250, 120, 146), lines: [...level("3", 50, 250, 120, 146).lines, [[145, 101], [155, 101]]], texts: [text("3", 146, 98.5), text("8", 146, 114)] });
+  assert.deepEqual(got.sizes.map((s) => s.text), ["3/8"]);
+});
+
+check("R1 above Ø16.5 is not the same size in inches", () => {
+  const got = page({ texts: [text("4× R1", 200, 100), text("Ø16.5", 200, 125.5)], lines: [[[20, 300], [90, 300]]] });
+  assert.deepEqual(got.sizes.map((s) => s.text).sort(), ["R1", "Ø16.5"]);
+});
+
+check("25.40 above 1.000 is", () => {
+  const got = page({ texts: [text("25.40", 200, 100), text("1.000", 200, 118), text("DIMENSIONS IN MM", 20, 350)], lines: [[[20, 300], [90, 300]]] });
+  assert.deepEqual(got.sizes.filter((s) => s.value).map((s) => s.value), [25.4]);
+});
+
+// A title block in the lower right corner, with a cell for the sheet and maybe one for the scale.
+function block(cells) {
+  const lines = [[[300, 320], [590, 320]], [[300, 390], [590, 390]], [[300, 320], [300, 390]], [[590, 320], [590, 390]], [[300, 355], [590, 355]], [[400, 320], [400, 390]], [[500, 320], [500, 390]]];
+  const texts = [text("Title", 304, 330, 8), text("Material", 404, 330, 8), ...cells.flatMap(([head, value], i) => [text(head, 304 + 100 * i, 364, 8), text(value, 320 + 100 * i, 382, 10)])];
+  return readPage({ lines, arcs: [], fills: [], texts: [...texts, text("A NOTE ON THE PAGE", 40, 60)], pictures: 0, unseen: 0, comments: [] }, PAGE).scale.said;
+}
+check("the number of the sheet is no scale", () => {
+  assert.equal(block([["Scale", "1:2"], ["Sheet", "1/1"]])?.text, "1:2");
+  assert.equal(block([["Sheet", "1/2"], ["Mass", "3 kg"]]), null);
+});
+check("a scale with a slash stays one below its word", () => {
+  assert.deepEqual([block([["Scale", "1/2"], ["Sheet", "1/1"]])].map((s) => s && s.of / s.to), [0.5]);
+});
+
+// The same page in another order, and with its lines drawn from the other end, is read in the same way.
+const warn = console.warn;
+console.warn = () => {}; // pdf.js misses the canvas of a browser, which reading does not need
+const pdfjs = await load("pdf.min.mjs");
+console.warn = warn;
+pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(resolve(dir, "pdf.worker.min.mjs")).href;
+const { content } = await load("content.js");
+let seed = 8;
+const chance = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
+function mixed(list) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const k = Math.floor(chance() * (i + 1));
+    [out[i], out[k]] = [out[k], out[i]];
+  }
+  return out;
+}
+const folder = fileURLToPath(new URL("../../tests/drawings/", import.meta.url));
+for (const name of (await readdir(folder)).filter((n) => n.endsWith(".pdf"))) {
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await readFile(join(folder, name))), verbosity: 0 }).promise;
+  const sheet = await doc.getPage(1);
+  const { width, height } = sheet.getViewport({ scale: 1 });
+  const found = await content(sheet, pdfjs.OPS, await doc.getOptionalContentConfig());
+  const first = readPage(found, { width, height });
+  check(`${name}, in another order`, () => {
+    for (let i = 0; i < 5; i += 1) {
+      const lines = mixed(found.lines).map((l) => (chance() < 0.5 ? l : Object.assign([...l], { 0: l[1], 1: l[0] })));
+      assert.deepEqual(readPage({ ...found, lines, arcs: mixed(found.arcs), fills: mixed(found.fills), texts: mixed(found.texts) }, { width, height }), first);
+    }
+  });
+  await doc.loadingTask.destroy();
+}
+console.log(`rows, lines over their arrow, sheet numbers and another order: ${count} checks ok`);

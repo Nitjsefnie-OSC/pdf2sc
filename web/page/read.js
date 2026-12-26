@@ -3,11 +3,11 @@
 // it says that it is not joined. All of it is a proposal: only a person confirms (AGENTS.md). Original code.
 
 import { angle, distance } from "./geometry.js";
-import { arrowsOf, circleAt, circlesOf, fansOf, leaderOf, onCircle, pairsOf } from "./read-lines.js";
+import { arrowsOf, circleAt, circlesOf, fansOf, leadersOf, onCircle, pairsOf } from "./read-lines.js";
 import { beside, general, heed, textOf } from "./read-beside.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
 import { frames, sheetOf, wayOf } from "./read-sheet.js";
-import { corners, middle, once, runsOf, shapesNear } from "./read-texts.js";
+import { corners, inOrder, middle, once, runsOf, shapesNear } from "./read-texts.js";
 import { readRun, strange, unitOf } from "./read-words.js";
 
 const READER = "pdf2sc text reader 1";
@@ -190,7 +190,8 @@ function missed(texts, seen) {
 const commentsOf = ({ comments = [] }) => comments.map(({ text, box }) => ({ why: "comment", text, box: box.map(round) }));
 
 // `content`: what content.js gives. Returns {state, turn, unit, scale, sizes, others}; docs/reading.md says what each means.
-export function readPage(content, page) {
+export function readPage(given, page) {
+  const content = inOrder(given);
   const none = (state) => ({ state, turn: 0, unit: null, scale: { state: "none" }, sizes: [], others: commentsOf(content), tell: told(content) });
   if (content.tooMuch) return none("too much");
   if (!content.texts.length) return none(content.pictures > 0.3 || !content.lines.length ? "scan" : "no text");
@@ -225,7 +226,10 @@ export function readPage(content, page) {
     const centre = [(d.p[0] + d.q[0]) / 2, (d.p[1] + d.q[1]) / 2];
     d.circle = circles.find((c) => c.sweep > 1 && Math.abs(c.radius - d.long / 2) < 0.4 && distance(c.centre, centre) < 0.4);
   }
-  const leaders = left.map((a) => ({ path: leaderOf(a, found.ends, near), circle: circleAt(a, circles) })).filter((l) => l.path && l.circle);
+  const leaders = left.flatMap((arrow) => {
+    const circle = circleAt(arrow, circles);
+    return circle ? leadersOf(arrow, found.ends, near).map((path) => ({ arrow, path, circle })) : [];
+  });
   const drawn = { pairs, leaders, ends: found.ends, arrows: found.arrows, fans: fansOf(circles, found.arrows) };
   const { list, head } = candidates(items, [...items.map((i) => i.r), ...[...others].filter(([, why]) => why === "note").map(([r]) => r)], drawn);
   let done = assign(list, null);

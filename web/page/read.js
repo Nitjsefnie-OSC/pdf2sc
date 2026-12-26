@@ -8,7 +8,8 @@ import { beside, general, heed, textOf } from "./read-beside.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
 import { inLists } from "./read-notes.js";
 import { frames, sheetOf, wayOf } from "./read-sheet.js";
-import { corners, inOrder, middle, once, runsOf, shapesNear } from "./read-texts.js";
+import { inOrder, onPage, shapesNear } from "./read-near.js";
+import { corners, middle, once, runsOf } from "./read-texts.js";
 import { readRun, strange, unitOf } from "./read-words.js";
 
 const READER = "pdf2sc text reader 1";
@@ -125,6 +126,7 @@ function finish(item, got, { perPoint, views, circles, page }) {
   if (!points.length) doubt(0.5, ALONE);
   else if (fits === false) doubt(0.4, UNFIT);
   if (r.odd && !r.frame) doubt(0.7, "Something is drawn before this number that the page cannot read.");
+  if (r.vague) doubt(0.8, `Close to it stand${r.vague.length > 1 ? "" : "s"} ${r.vague.join(" and ")}. The page does not know for sure which of these numbers are the two limits of one size.`);
   if (r.frame?.cells === 1) hints.push("Basic size (in a box): the exact one, its tolerance stands in a frame.");
   if (main.reference) hints.push("In brackets or marked REF: only for reference.");
   return { kind, about: null, text, value: main.value, tolerance: main.tolerance, count: main.count, others, hints, points, fits, sure: Math.round(sure * 100) / 100, reference: Boolean(main.reference), words: main.words ?? null, look: look || Boolean(main.reference) };
@@ -168,7 +170,7 @@ function told(content, others = new Map(), table = 0, unsure = [], bare = 0) {
   if (content.comments?.length) out.push(`This file has comments, stamps or form fields (${content.comments.length}). They are not read as sizes, and stand below the list in step 2.`);
   const both = content.texts.filter((t) => t.unsure).map((t) => t.text.slice(0, 60));
   if (both.length) out.push(`This file also has hidden texts, and the page cannot tell for sure whether the drawing shows these: ${most(both)}. Compare them with the drawing.`);
-  if (content.unseen) out.push(`Texts of this file that are invisible, very small or very large are not read (${content.unseen}). Compare the drawing with the list.`);
+  if (content.unseen) out.push(`Texts of this file that are invisible, very small, very large or far outside of the page are not read (${content.unseen}). Compare the drawing with the list.`);
   return out;
 }
 
@@ -192,7 +194,7 @@ const commentsOf = ({ comments = [] }) => comments.map(({ text, box }) => ({ why
 
 // `content`: what content.js gives. Returns {state, turn, unit, scale, sizes, others}; docs/reading.md says what each means.
 export function readPage(given, page) {
-  const content = inOrder(given);
+  const content = inOrder(onPage(given, page));
   const none = (state) => ({ state, turn: 0, unit: null, scale: { state: "none" }, sizes: [], others: commentsOf(content), tell: told(content) });
   if (content.tooMuch) return none("too much");
   if (!content.texts.length) return none(content.pictures > 0.3 || !content.lines.length ? "scan" : "no text");

@@ -29,6 +29,8 @@ Numbers in the title block, tolerance frames, notes, tables, item circles, zone 
 
 The same list also names what the page could not place: tolerances that belong to no size, dimension lines without a number, and comments, stamps and form fields of the PDF. Then it is open from the start.
 
+What lies farther outside of the page than the page is large is left out. Step 1 says how many texts were left out like this, or because they are invisible, very small or very large.
+
 ## No text is lost in silence
 
 The page does not need to know a text to be careful with it. **Every** text near a size that it did not take in full, with or without digits and in any direction, makes that size doubtful and is shown beside it: `±0.1 TYP`, `H7/g6`, `SEE NOTE 3`, `AFTER PLATING`. The same holds for a number near it that is no certain size itself. "Near" is up to 3 letter heights beside the size, or 1.5 above or below it.
@@ -44,6 +46,8 @@ In a few files that is not certain, for example when an equal text stands outsid
 ## How a number finds its line
 
 Arrows (filled, open, slashes) make dimension lines, leaders to circles, and the round lines of angles. A number belongs to the line that it stands on, above, or behind. When two lines are equally near, the length that fits the scale wins, and the page says that there was another one. A number without a line is "not joined". A line may also run over its arrow to the number, as from the middle of a round. Two numbers in rows, each at a dimension line of its own, are two sizes, not two limits, also when the line is drawn in pieces. A bar without arrows between two limits is no dimension line, and limits may also stand above and below their line. The order in which a program wrote the lines does not change the result.
+
+Two limits stay together also when the rows of other dimensions are close by: a line at which another number stands never splits them. When a number could be a limit of two sizes, the page takes the more likely one, and asks for a look at both.
 
 ## The scale
 

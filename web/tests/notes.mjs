@@ -87,6 +87,18 @@ for (const [name, list] of [["in one text", TWO], ["with the numbers apart", APA
     assert.ok(!got.others.some((o) => o.why === "line"));
   });
 }
+// A thread or a chamfer has no size, but with a leader of its own it is no note of the list either (#17).
+for (const [name, list] of [["in one text", TWO], ["with the numbers apart", APART]]) {
+  for (const [t, x, y, edge] of [["4X M6", 172, 116], ["4X M6", 120, 132], ["3/8-16 5x", 120, 132], ["2 x 45°", 120, 132, true], ["2 x 45°", 172, 100, true]]) check(`${t} with a leader at ${x}, ${y} beside a list ${name}`, () => {
+    const got = page(list, add(MORE, hole(t, x, y, edge)));
+    assert.deepEqual(got.sizes.map((s) => s.text).sort(), [t, "80"].sort());
+    assert.equal(why(got, t), undefined);
+  });
+  check(`a thread in the words of a list ${name} stays a note`, () => {
+    const got = page([...list, text("M6 x 1", 120, 132)], MORE);
+    assert.deepEqual(got.sizes.map((s) => s.text), ["80"]);
+  });
+}
 check("1. and 2. at their own dimension lines, with a word behind each", () => {
   const got = page([text("BORE", 128, 100), text("BORE", 128, 160)], add(MORE, row("1.", 80, 140, 100, 106), row("2.", 80, 140, 160, 106)));
   assert.deepEqual(joined(got), ["1.", "2.", "80"]);

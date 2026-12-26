@@ -3,7 +3,8 @@
 // reason, so that the person can see it. Original code.
 
 import { distance } from "./geometry.js";
-import { boxOf, corners, middle, signOf } from "./read-texts.js";
+import { boxOf } from "./read-near.js";
+import { corners, middle, signOf } from "./read-texts.js";
 import { scaleOf } from "./read-words.js";
 
 const TITLE = /\b(?:TITLE|DWG|DRAWING (?:NO|NUMBER)|SCALE|SHEET|REV(?:ISION)?|MATERIAL|DRAWN|CHECKED|APPROVED|DATE|FINISH|SIZE|TOLERANCES?|UNLESS OTHERWISE|PART (?:NO|NUMBER|NAME)|NAME|WEIGHT|PROJECTION|DESIGNED|DIMENSIONS (?:ARE )?IN|QTY|COMPANY|SCHOOL)\b/i;

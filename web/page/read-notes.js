@@ -3,7 +3,8 @@
 
 import { distance } from "./geometry.js";
 import { assign, candidates } from "./read-join.js";
-import { boxOf, corners, Near } from "./read-texts.js";
+import { boxOf, Near } from "./read-near.js";
+import { corners } from "./read-texts.js";
 
 const START = /^(\d{1,2})[.)](?: |$)/;
 const same = (a, b) => a.along[0] * b.along[0] + a.along[1] * b.along[1] > 0.999 && Math.abs(a.size - b.size) < 0.15 * a.size;
@@ -68,6 +69,8 @@ function led(r, near, { ends }, tips) {
 // The items (read.js) that belong to a list of notes, and are no sizes.
 export function inLists(items, runs, near, drawn) {
   const plain = new Set(items.filter(({ main }) => main.kind !== "note" && !main.loose).map(({ r }) => r));
+  // A thread, a chamfer or a depth has no size to put at a line, but it can have a leader of its own.
+  const called = new Set(items.filter(({ main }) => main.kind === "note").map(({ r }) => r));
   // Only a page with a list needs to know what stands at a line.
   const first = lists(runs, new Set(), plain);
   if (!items.some(({ r }) => first.has(r))) return [];
@@ -75,7 +78,7 @@ export function inLists(items, runs, near, drawn) {
   const own = new Set([...assign(items.flatMap((item) => candidates([item], [item.r], drawn).list), null).keys()].map(({ r }) => r));
   const tips = new Near();
   for (const a of drawn.arrows) tips.add(a, [...a.tip, ...a.tip]);
-  for (const r of first) if (plain.has(r) && !START.test(r.text) && led(r, near, drawn, tips)) own.add(r);
+  for (const r of first) if ((plain.has(r) || called.has(r)) && !START.test(r.text) && led(r, near, drawn, tips)) own.add(r);
   const all = lists(runs, own, plain);
   return items.filter(({ r }) => all.has(r) && !own.has(r));
 }

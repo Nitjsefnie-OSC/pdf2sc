@@ -208,7 +208,7 @@ export function parts(dimensions, drawing) {
   dimensions.forEach((d, i) => {
     const open = isOpen(flags(d, drawing));
     if (!open) done.push([d, i]);
-    else if (mayConfirm(d, drawing) || (d.kind === "note" && !d.doubtful && !d.confirmed)) fit.push([d, i]);
+    else if (mayConfirm(d, drawing) || (d.kind === "note" && !d.doubtful && !d.confirmed && !app.reading?.looks.has(d.id))) fit.push([d, i]);
     else look.push([d, i]);
   });
   return [["Look at these first", look], ["These fit or are notes, and are not confirmed yet", fit], ["Confirmed", done]].filter(([, list]) => list.length);

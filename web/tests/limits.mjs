@@ -1,0 +1,132 @@
+// Limits on a crowded page, and what lies far outside of the page (#23). Which two numbers are the limits of one size, with
+// the rows of other dimensions close by; a wrong one is never without a mark. The pages are made here, in points, y
+// down. Original code.
+// Usage: node web/tests/limits.mjs <built page>
+
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const { readPage } = await import(pathToFileURL(resolve(process.argv[2], "read.js")).href);
+const PAGE = { width: 600, height: 400 };
+const text = (t, x, y, height = 14) => ({ text: t, at: [x, y], along: [1, 0], width: 0.52 * height * t.length, height });
+const arrow = ([x, y], u) => [[x, y], [x - 8 * u, y + 1.4], [x - 8 * u, y - 1.4]];
+// A level dimension from x0 to x1 at y, between two upright lines, with its texts: [text, x, y].
+const level = (x0, x1, y, ...texts) => ({
+  lines: [[[x0, 20], [x0, y + 5]], [[x1, 20], [x1, y + 5]], [[x0 + 8, y], [x1 - 8, y]]],
+  fills: [arrow([x0, y], -1), arrow([x1, y], 1)], texts: texts.map((t) => text(...t)),
+});
+const MM = { texts: [text("DIMENSIONS IN MM", 40, 390, 10)] };
+const SCALE = [MM, level(50, 250, 330, ["100", 130, 327]), level(300, 400, 330, ["50", 340, 327])]; // 0.5 for a point
+const page = (...parts) => readPage({ ...Object.fromEntries(["lines", "arcs", "fills", "texts"].map((k) => [k, parts.flatMap((p) => p[k] ?? [])])), pictures: 0, unseen: 0, comments: [] }, PAGE);
+const marked = (s) => s.look || s.fits === false || !s.points.length;
+const said = (got, less = ["50", "100"]) => got.sizes.filter((s) => !less.includes(s.text)).map((s) => [s.text, s.tolerance?.upper ?? null, s.tolerance?.lower ?? null, s.points[0]?.[1] ?? null]).sort((a, b) => a[0].localeCompare(b[0]));
+
+let count = 0;
+function check(name, body) {
+  count += 1;
+  try {
+    body();
+  } catch (e) {
+    e.message = `${name}: ${e.message}`;
+    throw e;
+  }
+}
+
+const around = level(100, 140.2, 150, ["20.10", 102, 147], ["20.05", 102, 163]);
+check("limits above and below their line, with a close row on both sides", () => {
+  const got = page(...SCALE, around, level(40, 200, 129, ["80", 60, 126]), level(100, 140.04, 187, ["20.02", 102, 184]));
+  assert.deepEqual(said(got), [["20.02", null, null, 187], ["20.10", 0, -0.05, 150], ["80", null, null, 129]]);
+  assert.ok(marked(got.sizes.find((s) => s.text === "20.10")));
+});
+for (const y of [122, 125, 128, 172, 175, 178]) check(`and with one row ${Math.abs(150 - y)} points ${y < 150 ? "above" : "below"}`, () => {
+  assert.deepEqual(said(page(...SCALE, around, level(40, 200, y, ["80", 150, y - 3]))), [["20.10", 0, -0.05, 150], ["80", null, null, y]]);
+});
+check("a limit that could also belong to the next dimension: all of these sizes are marked", () => {
+  const got = page(...SCALE, around, level(100, 140, 178, ["20.00", 102, 175]));
+  assert.deepEqual(said(got), [["20.00", null, null, 178], ["20.10", 0, -0.05, 150]]);
+  assert.ok(got.sizes.filter((s) => s.text.startsWith("20")).every((s) => s.look && s.hints.some((h) => h.includes("which of these numbers"))));
+});
+check("two limits above their line, right below the line of another size", () => {
+  const got = page(...SCALE, level(100, 214, 150, ["57.00", 140, 147]), level(260, 374, 180, ["57.39", 300, 161], ["57.28", 300, 177]), level(100, 214.6, 180.5, ["57.30", 140, 161.5], ["57.20", 140, 177.5]));
+  for (const s of got.sizes.filter((x) => /^57\.[023]/.test(x.text))) assert.ok(marked(s), s.text);
+  assert.ok(!got.sizes.some((s) => ["57.28", "57.20"].includes(s.text)));
+});
+check("rows of plain numbers stay sizes of their own, without a mark", () => {
+  const got = page(...SCALE, ...[100, 121, 142].map((y, i) => level(100, 260 + 2 * i, y, [`${80 + i}.00`, 160, y - 3])));
+  assert.deepEqual(said(got).map(([t]) => t), ["80.00", "81.00", "82.00"]);
+  assert.ok(got.sizes.every((s) => !marked(s)));
+});
+
+check("the number of the next dimension of a chain does not take the line, also when one line goes on through both", () => {
+  const chain = [level(100, 180, 122, ["40.00", 122, 119]), level(180, 260, 122, ["40.02", 202, 119]), { lines: [[[100, 122], [260, 122]]] }];
+  assert.deepEqual(said(page(...SCALE, level(100, 180.2, 100, ["40.10", 122, 97]), ...chain)).map(([t, , low, y]) => [t, low, y]), [["40.00", null, 122], ["40.02", null, 122], ["40.10", null, 100]]);
+});
+
+// Random crowded pages: rows 20 to 50 points apart, a third of the sizes with limits, of three kinds.
+let seed = 23;
+const chance = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
+const from = (a, b) => a + (b - a) * chance();
+const LIMITS = {
+  beside: (x, y, w, low, less) => [["+0.10", x + w + 2, y - 10, 11], [`-${less}`, x + w + 2, y - 0.5, 11]],
+  above: (x, y, w, low) => [[low, x, y - 3]],
+  "above and below": (x, y, w, low) => [[low, x, y + 13]],
+};
+function sheet(kind) {
+  const rows = [];
+  let y = from(50, 70);
+  for (let i = 0; i < 5; i += 1) {
+    // Half of the rows are nearly as long as the one before.
+    const wide = Math.round(100 * (i && chance() < 0.5 ? rows.at(-1).value * from(0.985, 1.015) : from(30, 120))) / 100;
+    const [x0, t] = [from(20, 570 - 2 * wide), wide.toFixed(2)];
+    const [x, w] = [x0 + wide - 0.26 * 14 * t.length, 0.52 * 14 * t.length];
+    const less = chance() < 1 / 3 ? (Math.ceil(from(0, 10)) / 100).toFixed(2) : null;
+    // Rows whose texts would lie on each other are farther apart.
+    y += less && kind === "above" ? 17 : 0;
+    const up = less && kind === "above" ? 16 : 0;
+    rows.push({ value: wide, x0, y, low: less && [kind === "beside" ? 0.1 : 0, -Number(less)], part: level(x0, x0 + 2 * wide, y, [t, x, y - 3 - up], ...(less ? LIMITS[kind](x, y, w, (wide - less).toFixed(2), less) : [])) });
+    y += from(less && kind === "above and below" ? 28 : 20, 50);
+  }
+  return rows;
+}
+const near = (a, b) => Math.abs(a - b) < 0.1;
+for (const [kind, least] of [["beside", 1], ["above", 0.98], ["above and below", 0.995]]) check(`limits ${kind}: on random crowded pages nothing wrong is without a mark`, () => {
+  let [all, right] = [0, 0];
+  for (let i = 0; i < 400; i += 1) {
+    const rows = sheet(kind);
+    const got = page(MM, ...rows.map((r) => r.part));
+    const is = (s, r) => Math.abs(s.value - r.value) < 1e-6 && s.points.length === 2 && near(s.points[0][1], r.y) && s.points.some((p) => near(p[0], r.x0)) && (s.tolerance?.upper ?? null) === (r.low?.[0] ?? null) && (s.tolerance?.lower ?? null) === (r.low?.[1] ?? null);
+    for (const s of got.sizes) assert.ok(marked(s) || rows.some((r) => is(s, r)), `page ${i}: ${s.text} is wrong, without a mark`);
+    all += rows.length;
+    right += rows.filter((r) => got.sizes.some((s) => is(s, r))).length;
+  }
+  assert.ok(right >= least * all, `${right} of ${all}`);
+});
+
+// What lies far outside of the page: it would take all the time and memory, and nobody sees it.
+const FAR = {
+  "a filled shape with a corner far out": { fills: [[[1e19, 10], [1e19, 20], [30, 10]]] },
+  "a level line that goes far out on both sides": { lines: [[[-9e11, 105], [9e11, 105]]] },
+  "an upright line far out": { lines: [[[1e19, 10], [1e19, 200]]] },
+  "a line from the page to far out": { lines: [[[300, 200], [1e19, 1e18]]] },
+  "a round far out": { arcs: [{ centre: [1e19, 1e19], radius: 50, from: 0, sweep: 6.28, ends: [[1e19, 1e19], [1e19, 1e19]], dash: false }] },
+  "a text far out": { texts: [text("12.5", 1e19, 1e19)] },
+  "a text that is far too wide": { texts: [{ ...text("12.5", 100, 200), width: 1e19 }] },
+  "places that are no numbers": { lines: [[[NaN, 10], [20, Infinity]]], fills: [[[NaN, 1], [2, 2], [3, 9]]] },
+};
+const two = [...SCALE, level(100, 140.2, 100, ["20.10", 102, 97])];
+const plain = page(...two);
+for (const [name, part] of Object.entries(FAR)) check(`${name} is left out`, () => {
+  const start = performance.now();
+  const got = page(...two, part);
+  assert.ok(performance.now() - start < 2000);
+  assert.deepEqual(got.sizes, plain.sizes);
+  // A text is not left out in silence.
+  assert.equal(got.tell.some((t) => t.includes("far outside of the page are not read (1)")), Boolean(part.texts));
+});
+check("what lies a little outside of the page stays", () => {
+  const got = page(...two, level(500, 700, 250, ["100.0", 540, 247]), { texts: [text("A WORD", 620, 200)] });
+  assert.ok(got.sizes.some((s) => s.text === "100.0"));
+  assert.ok(!got.tell.some((t) => t.includes("far outside")));
+});
+console.log(`limits on crowded pages, and what lies far outside of the page: ${count} checks ok`);

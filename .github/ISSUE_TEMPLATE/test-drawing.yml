@@ -1,0 +1,19 @@
+name: A drawing for the tests
+description: A drawing of one part that is free for all
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: "Please only drawings in the public domain or with a licence that allows sharing. No customer drawings, no pages of books or magazines under copyright."
+  - type: input
+    id: source
+    attributes: {label: Where it comes from, description: "Book or site, figure, page, link"}
+    validations: {required: true}
+  - type: input
+    id: licence
+    attributes: {label: Why it is free to use, description: "For example: work of the US government, published before 1931, CC0"}
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes: {label: What it shows, description: "Kind of part, number of views, anything hard to read"}
+    validations: {required: true}

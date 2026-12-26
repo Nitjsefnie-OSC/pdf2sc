@@ -1,0 +1,24 @@
+# pdf2sc: from an old shop drawing to a SolidCraft part
+
+You have a drawing on paper or as a scan, and you want the part in [SolidCraft](https://solidcraft.io) with sizes that you can change. pdf2sc is meant to read the drawing, show you every dimension that it found, let you correct them, and then build the part.
+
+**This is the start. There is no program to download yet.** First comes a trial with three simple drawings that are free for all. Its result, good or bad, will stand here, and it decides whether and how pdf2sc is built.
+
+## What it should do
+
+1. Take a scan or a PDF of a drawing of **one part** with two or three views.
+2. Show **what it read**: each dimension, marked on the drawing, how sure it is, and what is missing or does not add up.
+3. **You** confirm or correct. Nothing is built from a guess that you did not see.
+4. Write a SolidCraft design with plain names for the sizes, so that you can change them later.
+
+It starts with plates, brackets and turned parts. Whole machines, free curves and hand sketches are not the goal.
+
+## Is your PDF from a CAD program?
+
+Then its lines are still in the file, and you may not need this. The free plugin [PDF to DXF for SolidCraft](https://github.com/NorthwestNosmo/solidcraft-pdf-to-dxf) opens such a drawing as a sketch in true size. It is not ours, and pdf2sc does not repeat it.
+
+## Rules
+
+Built clean room: no code, files or output of other CAD programs, and only drawings that may be shared ([AGENTS.md](AGENTS.md)). Independent of Tangency Labs, the makers of SolidCraft. Licence: Apache-2.0.
+
+Ideas, or a drawing in the public domain that would make a good test? [Open an issue](https://github.com/mkinney/pdf2sc/issues). Please attach only drawings that you may share.

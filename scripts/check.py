@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Repository rules that a machine can hold (AGENTS.md): each drawing has a row in tests/README.md, files stay under
+400 lines, no private paths. Original code."""
+import pathlib, re, subprocess, sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DRAWINGS = {".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".sc", ".step", ".stl", ".dxf"}
+
+
+def problems(files, rows, read):
+    out = []
+    for name in files:
+        path = pathlib.PurePosixPath(name)
+        if path.suffix.lower() in DRAWINGS:
+            if path.parts[0] == "tests" and name.removeprefix("tests/") not in rows:
+                out.append(f"{name}: no row in tests/README.md")
+            continue
+        text = read(name)
+        if name not in ("LICENSE", "Cargo.lock") and text.count("\n") > 400:
+            out.append(f"{name}: more than 400 lines")
+        if not name.startswith("scripts/") and re.search(r"/Users/|/home/[a-z]", text):
+            out.append(f"{name}: a private path")
+    return out
+
+
+def main():
+    files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")
+    rows = (ROOT / "tests/README.md").read_text(encoding="utf-8")
+    found = problems([f for f in files if f], rows, lambda f: (ROOT / f).read_text(encoding="utf-8", errors="replace"))
+    print("\n".join(found) or "repository rules: ok")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

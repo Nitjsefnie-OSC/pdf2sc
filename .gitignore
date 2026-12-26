@@ -1,0 +1,9 @@
+target/
+.worktrees/
+.claude/worktrees/
+__pycache__/
+.venv/
+*.part
+.DS_Store
+# scans and drawings of users never belong here (AGENTS.md, Private data)
+/private/

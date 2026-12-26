@@ -106,6 +106,9 @@ class Shape:
         self.circles = self._circles()
 
     def _face(self, f):
+        if not f.get("point"):
+            self.gaps.miss("a face without a place")
+            return {"kind": "unknown", "area": f["area"], "point": [0.0, 0.0, 0.0]}
         out = {"kind": f["surface_type"], "area": f["area"], "point": turned(self.frame, f["point"])}
         if f.get("plane_normal"):
             out["normal"] = turned(self.frame, f["plane_normal"])

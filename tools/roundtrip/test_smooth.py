@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 import own_parts
-from cad import run
+from cad import CadError, run
 from rebuild import Script
 from roundtrip import built, draw_one, ideal, read
 from test_whole import HAVE, PDFJS, REPO
@@ -74,6 +74,14 @@ class Smooth(unittest.TestCase):
                 got = ideal(read(folder / f"{drawn['number']}.pdf", {"reader": str(REPO / "web/page"), "pdfjs": str(PDFJS)}), drawn["sheet"])
                 out = built(got, step, drawn)
                 self.assertEqual(out["state"], "same", out)
+
+    def test_the_refused_step_is_named(self):
+        for k in range(3):
+            steps = [own_parts.box(0, 0, 0, 10, 10, 10) for _ in range(3)]
+            steps[k] = ("drawing.open", {"drawing": "none"})
+            with self.assertRaises(CadError) as caught:
+                run(steps)
+            self.assertEqual(caught.exception.step, k)
 
     def test_a_lever(self):
         self.way(lever(20, 11, 70, 8), ["Ø40", "R11", "70", "8", "Ø20 THRU", "Ø11 THRU"])

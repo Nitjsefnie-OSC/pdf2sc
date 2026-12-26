@@ -90,7 +90,8 @@ def run(commands, start=None, save=None, seconds=SECONDS):
         out = folder / "out.json"
         reply = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
         if isinstance(reply, dict) and "error" in reply:
-            raise CadError(nameless(f"{reply['error'].get('command')}: {reply['error'].get('error')}", start, folder), reply["error"].get("step"))
+            at = reply["error"].get("step")  # counted from 1
+            raise CadError(nameless(f"{reply['error'].get('command')}: {reply['error'].get('error')}", start, folder), at - 1 if at else None)
         if done.returncode or not isinstance(reply, list):
             raise CadError(nameless((done.stderr.strip() or "no reply").splitlines()[-1], start, folder)[:300])
         return reply

@@ -4,6 +4,7 @@
 mod common;
 
 use common::{made, make, old_plate, open, plate, set};
+use pdf2sc_plugin::design::Parameter;
 use pdf2sc_plugin::{panel, table};
 use serde_json::{Value, json};
 
@@ -196,6 +197,33 @@ fn a_tick_to_change_a_parameter_is_no_tick_for_a_new_one() {
     table::tick(&mut kept, &design, "d3").unwrap();
     table::rename(&mut kept, &design, "d3", "slot").unwrap();
     assert!(table::calls(&mut kept, &design).is_err());
+}
+
+#[test]
+fn the_status_does_not_count_what_was_just_made() {
+    let mine = Parameter {
+        name: "plate_length".into(),
+        expression: "50 mm".into(),
+        value: Some(50.0),
+        unit: "mm".into(),
+        comment: String::new(),
+        user: true,
+    };
+    let (mut kept, _) = open(&old_plate(), std::slice::from_ref(&mine));
+    let calls = table::calls(&mut kept, std::slice::from_ref(&mine)).unwrap();
+    let design = make(&mut kept, &[mine]);
+    table::finish(&mut kept, &design);
+    assert_eq!(
+        panel::made(&calls, &table::rows(&kept, &design), &[]),
+        "2 sizes made. One Undo takes it back. 1 size not taken: read the last column."
+    );
+    let (kept, rows) = open(&old_plate(), &design);
+    let status = panel::opened(&rows, &kept, None);
+    assert!(
+        status.contains("1 size not taken")
+            && status.contains("2 sizes may be in the design already"),
+        "{status}"
+    );
 }
 
 #[test]

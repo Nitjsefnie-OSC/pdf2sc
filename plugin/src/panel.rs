@@ -104,10 +104,17 @@ fn sizes(n: usize) -> String {
 }
 
 /// Every size of the file that is not ticked and that the design does not have as the file says it.
-fn left(rows: &[Row]) -> String {
+/// `made`: what was made or changed just now is not left out.
+fn left(rows: &[Row], made: &[Call]) -> String {
+    let now = |r: &Row| {
+        made.iter()
+            .any(|c| c.args["name"].as_str() == r.leads.as_deref())
+    };
+    let (unsure, rows): (Vec<&Row>, Vec<&Row>) = rows.iter().partition(|r| r.unsure);
+    let unsure = unsure.iter().filter(|r| !now(r)).count();
     let open = |r: &&Row| !r.ticked && !r.settled && !r.gone && !r.name.is_empty();
     let (differ, not): (Vec<&Row>, Vec<&Row>) = rows
-        .iter()
+        .into_iter()
         .filter(open)
         .partition(|r| r.call.is_some() && !r.is_new());
     let mut text = String::new();
@@ -119,6 +126,12 @@ fn left(rows: &[Row]) -> String {
     }
     if !not.is_empty() {
         text += &format!(" {} not taken: read the last column.", sizes(not.len()));
+    }
+    if unsure > 0 {
+        text += &format!(
+            " {} may be in the design already: read the last column.",
+            sizes(unsure)
+        );
     }
     text
 }
@@ -134,7 +147,7 @@ pub fn opened(rows: &[Row], kept: &Kept, file: Option<&str>) -> String {
     let count = |f: fn(&Row) -> bool| rows.iter().filter(|r| f(r)).count();
     let ticked = count(|r| r.ticked);
     let mut text = format!("Opened {file}{from}. {} ticked.", sizes(ticked));
-    text += &left(rows);
+    text += &left(rows, &[]);
     match count(|r| r.renamed) {
         0 => {}
         n => text += &format!(" {} with another name than in the file.", sizes(n)),
@@ -166,7 +179,7 @@ pub fn made(calls: &[Call], rows: &[Row], failed: &[String]) -> String {
             crate::short(&failed.join(", "), 200)
         );
     }
-    text + &left(rows)
+    text + &left(rows, calls)
 }
 
 /// Whether `params` are a click in the panel.

@@ -34,6 +34,8 @@ pub struct Row {
     pub ask: bool,
     /// The design has this size already, from this mark.
     pub settled: bool,
+    /// The design may have it already, exactly so, but no key proves it.
+    pub unsure: bool,
     /// It is in the design and not in the file.
     pub gone: bool,
     /// Its name is not the one that the file gives it.
@@ -202,6 +204,7 @@ fn offer(row: &mut Row, found: &Found, size: &Size, read: &number::Size, mark: &
         }
         (_, change) => {
             row.ask = true;
+            row.unsure = matches!(change, Ok(None));
             let who = match found {
                 Found::Elsewhere(_, origin) => format!("The design has {} {origin}.", p.name),
                 _ => format!(

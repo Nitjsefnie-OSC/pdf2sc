@@ -1,0 +1,29 @@
+# The file of dimensions, version 1
+
+What stands on a drawing of one part, as a person or a program read it. The page (#2) saves it; readers (#5, #6) are meant to write it and the builder (#7) to take it. It is JSON in UTF-8, usually named `<drawing>.pdf2sc.json`.
+
+- [The schema](../format/pdf2sc-1.schema.json) (JSON Schema 2020-12) describes each field.
+- [The checker](../format/check.js) holds the schema and the rules below: `node format/check.mjs <file>...`
+- Three made-up examples: [a plate](../format/examples/plate.pdf2sc.json) by a person, [a pin](../format/examples/pin-from-a-reader.pdf2sc.json) by a program and partly corrected, [a bracket](../format/examples/bracket-not-finished.pdf2sc.json) with sizes that are missing.
+
+## How to read it
+
+- **Places** are `[x, y]` on the page as the file shows it, before `drawing.turn` is applied: from the top left corner, y down, in points (1/72 inch) for a PDF page and in pixels for a picture. So a mark does not move when the page is turned. For a PDF the page is its crop box with its own rotation, for a JPEG it is the picture after its EXIF orientation.
+- **The scale** is two places and the true distance between them. Measured length = length on the page x `distance` / distance of the two places.
+- **A value** always has the `text` that it was read from and its `unit`. `value: null` says that it is missing: with `points`, the number cannot be read; without, the size is not on the drawing, and `name` says which one it is.
+- **Doubt.** `doubtful` asks for another look. A program gives its `confidence` and its `other_readings` too.
+- **`confirmed`** is true only when a person has seen the dimension and agrees. Nothing is built from one that is not confirmed or has no value.
+- **`corrected_from`** keeps the first reading when a person changed it. The value beside it wins.
+- **Which drawing.** `sha256` is the hash of the drawing's file. Its name is in the file only when the person wants it. The drawing itself never is, and neither is the name of a person.
+
+## Rules between the fields
+
+- Number of `points`: length 2, diameter and radius 3 on the circle, angle 3 (the corner first), note 1; or none for a size that is missing on the drawing. All are on the page, and no two are the same.
+- Lengths have the unit of the drawing, angles have `degree`. A scale needs a unit.
+- A note has `text` and `about`, and no value, unit or tolerance. Only a note has `about`.
+- `tolerance.lower` is not above `tolerance.upper`; both are differences from the value.
+- Each `id` is used once; `view` and `lines_up_with` name views that exist.
+- A person has no `name` and no `confidence`; a reader has a name.
+- At most 2 MB, 2000 dimensions and 50 views; each text has its own limit in the schema.
+
+Unknown fields are errors: a new field means a new version. A file of a newer version is refused with a message that says so.

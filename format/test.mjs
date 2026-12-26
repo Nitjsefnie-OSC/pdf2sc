@@ -1,0 +1,82 @@
+// Tests of the format (#3): the examples are right, and each broken copy gets the message that says
+// what is wrong. Usage: node format/test.mjs. Original code, no packages.
+
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import { MAX_BYTES, problems, read, write } from "./check.js";
+
+const here = (name) => new URL(name, import.meta.url);
+const schema = JSON.parse(await readFile(here("pdf2sc-1.schema.json"), "utf8"));
+const names = (await readdir(here("examples/"))).sort();
+assert.equal(names.length, 3);
+const examples = {};
+for (const name of names) {
+  const bytes = await readFile(here(`examples/${name}`));
+  const { file, problems: found } = read(bytes, schema);
+  assert.equal(found, undefined, `${name}: ${found}`);
+  assert.deepEqual(read(new TextEncoder().encode(write(file)), schema).file, file, "written and read again: the same");
+  examples[name.split(".")[0]] = file;
+}
+const { plate, "pin-from-a-reader": pin, "bracket-not-finished": bracket } = examples;
+
+// Changes a copy of an example and gives the problems of it.
+const broken = (file, change) => {
+  const copy = structuredClone(file);
+  change(copy, copy.dimensions, copy.drawing);
+  return problems(copy, schema);
+};
+const cases = [
+  [plate, (f) => { f.version = 2; }, /^version: this is version 2 of the format, and only version 1/],
+  [plate, (f) => { f.format = "other"; }, /^format: must be "pdf2sc-dimensions"/],
+  [plate, (f) => { delete f.drawing; }, /^drawing: is missing/],
+  [plate, (f) => { f.picture = "data"; }, /^picture: is not part of this format/],
+  [plate, (f, d, w) => { w.sha256 = "A".repeat(64); }, /^drawing\.sha256: has a form that is not allowed/],
+  [plate, (f, d, w) => { w.page.number = 2; }, /no page 2 of 1/],
+  [plate, (f, d, w) => { w.page.width = 1e999; }, /^drawing\.page\.width: is too large a number/],
+  [plate, (f, d, w) => { w.turn = -180; }, /^drawing\.turn: must be more than -180/],
+  [plate, (f, d, w) => { w.unit = null; }, /^drawing\.unit: is needed: a scale without a unit is a guess/],
+  [plate, (f, d, w) => { w.scale.to = w.scale.from; }, /two points are the same/],
+  [plate, (f, d, w) => { w.views[0].lines_up_with[0].view = "v9"; }, /there is no view "v9"/],
+  [plate, (f, d, w) => { w.views[1].id = "v1"; }, /"v1" is used twice/],
+  [plate, (f, d) => { d[1].id = "d1"; }, /^dimensions\[1\]\.id: "d1" is used twice/],
+  [plate, (f, d) => { d[0].points.pop(); }, /a length needs 2, and has 1/],
+  [plate, (f, d) => { d[0].points[1] = [900, 400]; }, /^dimensions\[0\]\.points\[1\]: is not on the page/],
+  [plate, (f, d) => { d[0].points[1] = d[0].points[0]; }, /two of them are the same/],
+  [plate, (f, d) => { d[0].value = 0; }, /must be more than 0/],
+  [plate, (f, d) => { d[0].value = "120"; }, /^dimensions\[0\]\.value: must be number or null, not "120"/],
+  [plate, (f, d) => { d[0].text = null; }, /a value without the text that it was read from is a guess/],
+  [plate, (f, d) => { d[0].unit = null; }, /a value without a unit is a guess/],
+  [plate, (f, d) => { d[0].unit = "inch"; }, /is "inch", and the drawing is in "mm"/],
+  [plate, (f, d) => { d[0].unit = "degree"; }, /does not fit a length/],
+  [plate, (f, d) => { d[0].tolerance = { upper: -1, lower: 1 }; }, /lower limit is above/],
+  [plate, (f, d) => { d[0].view = "v7"; }, /there is no view "v7"/],
+  [plate, (f, d) => { d[0].read_by.name = "A Person"; }, /no names of people/],
+  [plate, (f, d) => { d[0].confidence = 0.5; }, /only for a reader/],
+  [plate, (f, d) => { d[1].count = 1.5; }, /^dimensions\[1\]\.count: must be integer, not 1.5/],
+  [plate, (f, d) => { d[3].about = null; }, /is needed for a note/],
+  [plate, (f, d) => { d[3].value = 1; }, /must be null for a note/],
+  [plate, (f, d) => { d[3].text = "x".repeat(501); }, /too long \(501 characters, at most 500\)/],
+  [pin, (f, d) => { d[0].read_by.name = null; }, /which reader was it/],
+  [pin, (f, d) => { d[0].confidence = 1.1; }, /must be 1 or less/],
+  [pin, (f, d) => { d[0].other_readings = Array(6).fill("1"); }, /too many entries \(6, at most 5\)/],
+  [bracket, (f, d) => { d[1].value = 361; }, /360 degrees or less/],
+  [bracket, (f, d) => { d[2].name = null; }, /nobody can tell which size is missing/],
+  [bracket, (f, d) => { f.dimensions = Array(2001).fill(d[0]); }, /too many entries \(2001, at most 2000\)/],
+];
+for (const [file, change, message] of cases) {
+  const found = broken(file, change);
+  assert.ok(found.some((p) => message.test(p)), `${message} is not in ${JSON.stringify(found)}`);
+}
+
+// Hostile files: an answer, short and soon.
+const bytes = (s) => new TextEncoder().encode(s);
+assert.match(read(new Uint8Array(MAX_BYTES + 1), schema).problems[0], /too large/);
+for (const s of ["", "{", "[".repeat(1_000_000), "\u0000", "%PDF-1.4"]) assert.match(read(bytes(s), schema).problems[0], /is not JSON text/);
+assert.match(read(new Uint8Array([0x7b, 0xff, 0x7d]), schema).problems[0], /is not JSON text/);
+for (const s of ["null", "[]", "7", '"x"']) assert.match(read(bytes(s), schema).problems[0], /^the file: must be object/);
+assert.ok(broken(plate, (f) => { Object.defineProperty(f, "__proto__", { value: { x: 1 }, enumerable: true }); }).some((p) => /__proto__: is not part/.test(p)));
+const many = broken(plate, (f, d) => { f.dimensions = Array(1000).fill({ [`<b>${"x".repeat(900)}`]: d }); });
+assert.equal(many.length, 21);
+assert.match(many[20], /^and \d+ more$/);
+assert.ok(many.every((p) => p.length < 200), "messages stay short");
+console.log(`format: ${names.length} examples and ${cases.length} broken copies: ok`);

@@ -1,0 +1,33 @@
+// Runs all tests of the page side by side, each in a process and a browser of its own (#2).
+// Usage: node web/tests/all.mjs <built page> <folder for pictures> [chrome]. Original code, no packages.
+
+import { spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { availableParallelism } from "node:os";
+
+const [dir, out, chrome = "google-chrome"] = process.argv.slice(2);
+const here = (name) => new URL(name, import.meta.url);
+const jobs = [[here("../../format/test.mjs")], [here("values.mjs"), dir]];
+// The hostile files first: they take longest.
+for (const file of ["hostile.mjs", "smoke.mjs", "people.mjs"]) {
+  const names = [...(await readFile(here(file), "utf8")).matchAll(/^await test\("([^"]+)"/gm)].map((m) => m[1]).reverse();
+  if (!names.length) throw new Error(`${file} has no test`);
+  jobs.push(...names.map((name) => [here(file), dir, out, chrome, name]));
+}
+let failed = 0;
+const worker = async () => {
+  for (let job = jobs.shift(); job; job = jobs.shift()) {
+    const [file, ...args] = job;
+    const child = spawn(process.execPath, [file.pathname, ...args], { stdio: ["ignore", "pipe", "pipe"] });
+    let text = "";
+    for (const stream of [child.stdout, child.stderr]) stream.on("data", (d) => { text += d; });
+    const code = await new Promise((done) => child.once("close", done));
+    process.stdout.write(code === 0 ? text : `FAILED: ${args.at(-1) ?? file.pathname}\n${text}`);
+    if (code !== 0) failed += 1;
+  }
+};
+await Promise.all(Array.from({ length: Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2))) }, worker));
+if (failed) {
+  console.error(`${failed} failed`);
+  process.exit(1);
+}

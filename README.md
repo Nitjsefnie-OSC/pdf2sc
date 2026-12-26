@@ -2,7 +2,11 @@
 
 You have a drawing on paper or as a scan, and you want the part in [SolidCraft](https://solidcraft.io) with sizes that you can change. pdf2sc is meant to read the drawing, show you every dimension that it found, let you correct them, and then build the part.
 
-**This is the start. There is no program to download yet.** First comes a trial with three simple drawings that are free for all. Its result, good or bad, will stand here, and it decides whether and how pdf2sc is built.
+**[Try the web page](https://mkinney.github.io/pdf2sc/)**: drop a drawing, mark its dimensions, type what it says, and the page tells you when a number does not fit. Nothing is uploaded ([more](docs/web-page.md)).
+
+[![The page with a drawing of a plate: a length is marked, the number 60 is typed, and the page says that the marks measure 80 mm](docs/page.png)](https://mkinney.github.io/pdf2sc/)
+
+**This is the start. The page does not read the drawing by itself yet, and there is no program to download.** First comes a trial with three simple drawings that are free for all. Its result, good or bad, will stand here, and it decides whether and how pdf2sc is built.
 
 ## What it should do
 

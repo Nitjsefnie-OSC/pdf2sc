@@ -1,0 +1,91 @@
+// Tests of the page's numbers without a browser (#2): what a person types, what the marks measure, when
+// the two do not agree. Usage: node web/tests/values.mjs <built page>. Original code, no packages.
+
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const from = (name) => import(pathToFileURL(resolve(process.argv[2], name)));
+const { parseValue, parseTolerance, showTolerance, showValue } = await from("values.js");
+const g = await from("geometry.js");
+const { agrees, compare, flags, measure } = await from("judge.js");
+const near = (a, b, by = 1e-9) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
+
+const right = [
+  ["40", 40], [" 1.375 ", 1.375], [".5", 0.5], ["12,5", 12.5], ["0,125", 0.125], ["1,25", 1.25], ["3 7/16", 3.4375], ["3-7/16", 3.4375],
+  ["3 - 7/16", 3.4375], ["7/16", 0.4375], ["15/8", 1.875], ["120 mm", 120],
+  ["Ø 9", 9, "diameter"], ["⌀9", 9, "diameter"], ["9 DIA.", 9, "diameter"], ["R8", 8, "radius"], ["8 R", 8, "radius"], ["R 8 mm", 8, "radius"],
+  ["45", 45, "angle"], ["45°", 45, "angle"], ["7,5 deg", 7.5, "angle"], ["45° 30'", 45.5, "angle"], ["10° 0' 36\"", 10.01, "angle"], ["360", 360, "angle"],
+];
+for (const [text, value, kind = "length"] of right) near(parseValue(text, kind, "mm").value, value);
+near(parseValue('3 7/16"', "length", "inch").value, 3.4375);
+near(parseValue("2 in.", "length", "inch").value, 2);
+
+// What can mean two things, or nothing, is asked, never guessed.
+const wrong = [
+  ["", /Type the value/], ["1,250", /1\.250 or 1250/], ["12,500", /two numbers/], ["3 7/0", /0 below/], ["3 16/7", /one or more/], ["0", /more than 0/], ["-5", /Type a number/],
+  ["1e3", /Type a number/], ["12 5", /Type a number/], ["3O", /Type a number/], ["1.2.3", /Type a number/], ["9999999", /too large/], ["R8", /Type a number/], ['2"', /says inch, but the drawing is set to mm/],
+  ["361", /too large/, "angle"], ["45° 75'", /below 60/, "angle"], ["<b>", /Type the angle/, "angle"], ["1".repeat(400), /too large/],
+];
+for (const [text, message, kind = "length"] of wrong) assert.match(parseValue(text, kind, "mm").error ?? "", message, text);
+
+const limits = [
+  ["", null], ["±0.1", [0.1, -0.1]], ["0.1", [0.1, -0.1]], ["+/- 0.1", [0.1, -0.1]], ["+-0,1", [0.1, -0.1]], ["+0.1 -0.05", [0.1, -0.05]], ["+0.1/-0.05", [0.1, -0.05]],
+  ["-0.05 +0.1", [0.1, -0.05]], ["+0.2 +0.1", [0.2, 0.1]], ["+0.1 0", [0.1, 0]], ["± 1/64", [1 / 64, -1 / 64]], ["+0.1 −0.2", [0.1, -0.2]],
+];
+for (const [text, both] of limits) {
+  const { tolerance, error } = parseTolerance(text);
+  assert.equal(error, undefined, `${text}: ${error}`);
+  assert.deepEqual(tolerance && [tolerance.upper, tolerance.lower], both, text);
+  assert.deepEqual(parseTolerance(showTolerance(tolerance)).tolerance?.lower.toFixed(4), tolerance?.lower.toFixed(4), `${text} shown and read again`);
+}
+for (const text of ["x", "H7", "0.1 0.2 0.3", "±"]) assert.match(parseTolerance(text).error, /Type the tolerance/, text);
+
+// Turning the page never moves a mark on it.
+for (const turn of [0, 1.2, 90, -90, 180, 33.33]) {
+  const m = g.viewMatrix(turn, 2.5, [421, 297], [300, 200]);
+  near(g.distance(g.apply(m, [421, 297]), [300, 200]), 0, 1e-9);
+  near(g.distance(g.apply(g.invert(m), g.apply(m, [17, 580])), [17, 580]), 0, 1e-9);
+}
+assert.deepEqual(g.apply(g.viewMatrix(90, 1, [0, 0], [0, 0]), [10, 0]).map(Math.round), [0, 10], "90 degrees are clockwise");
+for (const [d, tidy] of [[190, -170], [-180, 180], [360, 0], [-1.234, -1.23], [540, 180], [179.999, 180]]) assert.equal(g.tidyTurn(d) + 0, tidy);
+near(g.straighten([0, 0], [100, 2], 0), -1.15);
+near(g.straighten([100, 2], [0, 0], 0), -1.15, 1e-9); // the same line from its other end
+near(g.straighten([0, 0], [2, 100], 0), 1.15);
+near(g.straighten([0, 0], [100, 2], 90), 88.85);
+const c = g.circle([10, 0], [0, 10], [-10, 0]);
+near(c.radius, 10);
+near(g.distance(c.centre, [0, 0]), 0);
+assert.equal(g.circle([0, 0], [5, 0.01], [10, 0]), null, "three points on a line are no circle");
+near(g.angle([0, 0], [10, 0], [0, 10]), 90);
+near(g.angle([0, 0], [10, 0], [-10, 0.0001]), 180, 0.01);
+
+// 1 mm is 3 points on this page; its longer side is 842, so a hand is 1.7 points or 0.56 mm.
+const drawing = { unit: "mm", page: { width: 842, height: 595 }, scale: { from: [0, 0], to: [300, 0], distance: 100 } };
+const d = (kind, points, value, more) => ({
+  kind, points, value, text: value === null ? null : String(value), unit: kind === "angle" ? "degree" : "mm", count: 1, doubtful: false, confirmed: true, corrected_from: null, read_by: { who: "person", name: null }, ...more,
+});
+near(measure(d("length", [[0, 0], [0, 120]], 40), drawing), 40);
+near(measure(d("diameter", [[30, 0], [0, 30], [-30, 0]], 20), drawing), 20);
+near(measure(d("radius", [[30, 0], [0, 30], [-30, 0]], 10), drawing), 10);
+assert.equal(measure(d("length", [[0, 0], [0, 120]], 40), { ...drawing, scale: null }), null);
+const line = (value) => d("length", [[0, 0], [0, 120]], value);
+assert.equal(agrees(line(40.5), drawing), true);
+assert.equal(agrees(line(41), drawing), false);
+assert.equal(agrees(line(null), drawing), null);
+const long = (value) => d("length", [[0, 0], [600, 0]], value); // 200 mm: two percent count
+assert.equal(agrees(long(203.9), drawing), true);
+assert.equal(agrees(long(205), drawing), false);
+const corner = (value) => d("angle", [[0, 0], [300, 0], [0, 300]], value);
+assert.deepEqual([90, 91, 92, 270].map((v) => agrees(corner(v), drawing)), [true, true, false, true]);
+const names = (x) => flags(x, drawing).map((f) => f.flag);
+assert.deepEqual(names(line(40)), []);
+assert.deepEqual(names(line(null)), ["missing"]);
+assert.deepEqual(names(line(48)), ["differs"]);
+assert.deepEqual(names({ ...line(40), doubtful: true, confirmed: false, corrected_from: { text: "48", value: 48 } }), ["doubtful", "unconfirmed", "corrected"]);
+assert.deepEqual(names({ ...line(40), text: "4" }), ["differs"], "a file whose text and value are not the same number");
+assert.match(compare(line(48), drawing).text, /measure 40 mm\. That does not fit 48\./);
+assert.match(compare(line(40), { ...drawing, scale: null }).text, /scale is not set/);
+assert.equal(showValue({ ...d("diameter", [], 9), text: "9" }), "Ø9 mm");
+assert.equal(showValue({ ...d("length", [], 3.4375), text: "3 7/16", unit: "inch" }), "3 7/16 (3.4375 inch)");
+console.log("values and measures: ok");

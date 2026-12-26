@@ -8,6 +8,8 @@ You have a drawing on paper or as a scan, and you want the part in [SolidCraft](
 
 **This is the start. The page does not read the drawing by itself yet, and there is no program to download.** First comes a trial with three simple drawings that are free for all. Its result, good or bad, will stand here, and it decides whether and how pdf2sc is built.
 
+A first, small [plugin for SolidCraft](docs/plugin.md) makes the sizes that you confirmed on the page named parameters of your design. It draws nothing, and it has no release yet: who wants to try it builds it.
+
 ## What it should do
 
 1. Take a scan or a PDF of a drawing of **one part** with two or three views.

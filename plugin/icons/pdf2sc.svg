@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<title>Sizes from a drawing</title>
+<path d="M 10 6 L 54 6 L 54 58 L 10 58 Z" fill="#e2e8ef" stroke="#34465b" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M 18 14 L 46 14 L 46 30 L 18 30 Z" fill="#b9ddf8" stroke="#34465b" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M 18 36 L 18 50" fill="none" stroke="#236ead" stroke-width="3" stroke-linecap="round"/>
+<path d="M 46 36 L 46 50" fill="none" stroke="#236ead" stroke-width="3" stroke-linecap="round"/>
+<path d="M 18 43 L 46 43" fill="none" stroke="#236ead" stroke-width="3" stroke-linecap="round"/>
+</svg>

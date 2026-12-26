@@ -95,6 +95,11 @@
         "type": "object",
         "properties": {
           "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+          "key": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$",
+            "description": "optional (added to version 1 for #7): random, made once for each mark and never used again, also when the mark is deleted; by it a program knows that it is still the same dimension"
+          },
           "kind": {"enum": ["length", "diameter", "radius", "angle", "note"]},
           "about": {"enum": ["thread", "material", "depth", "surface", "other", null], "description": "for a note: what it is about; else null"},
           "name": {

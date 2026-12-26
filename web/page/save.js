@@ -2,6 +2,7 @@
 
 import { problems, write } from "./check.js";
 import { flags, isOpen, scaleProblem } from "./judge.js";
+import { newKey } from "./mark.js";
 import { picture } from "./paint.js";
 import { leftOut } from "./proposals.js";
 import schema from "./schema.js";
@@ -52,6 +53,7 @@ export function startSave() {
     if (unitProblem()) return say(`Not saved. ${unitProblem()}`, true);
     const wrong = problems(app.work, schema);
     if (wrong.length) return say(`Not saved, this is a mistake of the page: ${wrong[0]}. Please report it.`, true);
+    for (const d of app.work.dimensions) d.key ??= newKey(); // from an older file, or from a program
     app.saved = write(app.work);
     app.untouched = null;
     download(new Blob([app.saved], { type: "application/json" }), `${stem()}.pdf2sc.json`);

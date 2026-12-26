@@ -18,6 +18,7 @@
   "dimensions": [
     {
       "id": "d1",
+      "key": "5b0c9e2f7a41d836",
       "kind": "length",
       "about": null,
       "name": "plate length",
@@ -37,6 +38,7 @@
     },
     {
       "id": "d2",
+      "key": "c27e40b1986fd35a",
       "kind": "diameter",
       "about": null,
       "name": "hole diameter",
@@ -56,6 +58,7 @@
     },
     {
       "id": "d3",
+      "key": "90a3f6d58e1b4c72",
       "kind": "length",
       "about": null,
       "name": "plate thickness",
@@ -75,6 +78,7 @@
     },
     {
       "id": "d4",
+      "key": "1fd8462ab7c9e053",
       "kind": "note",
       "about": "other",
       "name": null,

@@ -1,0 +1,127 @@
+//! What the plugin writes into a parameter's comment: which mark of which page of which drawing it is
+//! from, its text, its tolerance and what was doubtful. By this a second run finds the parameter again,
+//! also when the person has renamed it. What a person writes before or behind it stays.
+//! Provenance: original code.
+
+use crate::file::{Kind, Tolerance};
+use crate::kept::{Kept, Size};
+
+const START: &str = "[pdf2sc ";
+/// How much of the drawing's hash stands in the mark.
+pub const HASH: usize = 12;
+
+pub struct Mark<'a> {
+    /// `#` and the key of the dimension; or its id, from a file without keys.
+    pub who: &'a str,
+    pub hash: &'a str,
+    pub page: u32,
+    /// What stands in it for the person.
+    pub facts: &'a str,
+    /// The whole mark, from its [ to its ].
+    pub text: &'a str,
+}
+
+impl Mark<'_> {
+    pub fn key(&self) -> Option<&str> {
+        self.who.strip_prefix('#')
+    }
+
+    pub fn id(&self) -> Option<&str> {
+        (!self.who.starts_with('#')).then_some(self.who)
+    }
+}
+
+/// The first mark in a comment.
+pub fn find(comment: &str) -> Option<Mark<'_>> {
+    let start = comment.find(START)?;
+    let end = start + comment[start..].find(']')?;
+    let (head, facts) = comment[start + START.len()..end].split_once(':')?;
+    let (who, rest) = head.split_once(' ')?;
+    let (hash, page) = rest.split_once(" p")?;
+    let page = page.parse().ok()?;
+    (hash.len() == HASH).then_some(Mark {
+        who,
+        hash,
+        page,
+        facts: facts.trim(),
+        text: &comment[start..=end],
+    })
+}
+
+/// `comment` with `mark` in the place of the old one, or alone.
+pub fn put(comment: &str, mark: &str) -> String {
+    match find(comment) {
+        Some(old) => comment.replacen(old.text, mark, 1),
+        None if comment.trim().is_empty() => mark.into(),
+        None => format!("{} {mark}", comment.trim_end()),
+    }
+}
+
+/// A number as short as it can be without becoming another one: a very small one has no row of zeros.
+fn digits(n: f64) -> String {
+    if n == 0.0 {
+        "0".into()
+    } else if n.abs() < 1e-6 {
+        format!("{n:e}")
+    } else {
+        n.to_string()
+    }
+}
+
+/// `±0.1`, `+0.2 -0.1`: the two differences, in the unit of the size.
+pub fn tolerance(t: Tolerance) -> String {
+    if t.upper == -t.lower {
+        return format!("±{}", digits(t.upper.abs()));
+    }
+    let sign = |n: f64| format!("{}{}", if n > 0.0 { "+" } else { "" }, digits(n));
+    format!("{} {}", sign(t.upper), sign(t.lower))
+}
+
+pub fn kind(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Length => "a length",
+        Kind::Diameter => "a diameter",
+        Kind::Radius => "a radius",
+        Kind::Angle => "an angle",
+        Kind::Note => "a note",
+    }
+}
+
+/// The mark of a size.
+pub fn mark(size: &Size, kept: &Kept) -> String {
+    let unit = size.unit.map_or("", |u| u.sign());
+    let text = size.text.as_deref().unwrap_or("");
+    let mut facts = vec![kind(size.kind).to_string()];
+    if let Some(words) = &size.words {
+        facts.push(format!("named \"{words}\""));
+    }
+    facts.push(if size.placed {
+        format!("on the drawing \"{text}\"")
+    } else {
+        format!("without a place on the drawing, given as \"{text}\"")
+    });
+    if let Some(t) = size.tolerance {
+        facts.push(format!("tolerance {} {unit}", tolerance(t)));
+    }
+    if size.count > 1 {
+        facts.push(format!("{} times", size.count));
+    }
+    if let Some(first) = &size.first {
+        facts.push(first.clone());
+    }
+    if size.doubtful {
+        facts.push("marked as doubtful".into());
+    }
+    if let Some(measured) = &size.misfit {
+        facts.push(format!("does not fit its marks, which measure {measured}"));
+    }
+    if !kept.drawing.is_empty() {
+        facts.push(format!("from {}", kept.drawing));
+    }
+    let facts = facts.join(", ").replace('[', "(").replace(']', ")");
+    let who = size
+        .key
+        .as_ref()
+        .map_or_else(|| size.id.clone(), |k| format!("#{k}"));
+    format!("{START}{who} {} p{}: {facts}]", kept.hash, kept.page)
+}

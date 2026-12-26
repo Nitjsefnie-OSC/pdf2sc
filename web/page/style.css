@@ -45,7 +45,7 @@ main.working { max-width: 100rem; padding-top: 0.5rem; }
 h1 { margin: 0.5rem 0 0.75rem; }
 h1 small { display: block; color: var(--soft); font-size: 1.25rem; font-weight: 400; }
 .working h1 { margin: 0 0 0.5rem; font-size: 1.25rem; }
-.working h1 span, .working h1 small { display: none; }
+.working h1 small { display: none; }
 h2 { margin: 0 0 0.5rem; font-size: 1.375rem; }
 h2:focus { outline: none; }
 h3 { margin: 1.25rem 0 0.25rem; font-size: 1.125rem; }
@@ -129,6 +129,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 #dimension, #scale-form { margin: 1rem 0; padding: 0.25rem 1rem; background: var(--panel); border: 2px solid var(--accent); border-radius: 8px; }
 #dimension h3 { margin-top: 0.5rem; }
 #list { margin: 0.5rem 0; padding: 0; list-style: none; }
+#list .group { margin: 1rem 0 0.4rem; font-weight: 600; }
 #list .row { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0 0.5rem; width: 100%; margin: 0 0 0.4rem; padding: 0.5rem; text-align: left; border-left: 6px solid var(--accent); }
 #list .row.open { border-left-color: var(--bad); border-left-style: dashed; }
 #list .row[aria-pressed="true"] { outline: 3px solid var(--accent); }
@@ -137,10 +138,16 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 #list .k { grid-column: 2; color: var(--soft); font-size: 1rem; }
 .flag { grid-column: 2; font-size: 1rem; }
 .flag b { display: inline-block; min-width: 1.5em; margin-right: 0.3em; border: 2px solid currentColor; border-radius: 1em; text-align: center; line-height: 1.3; }
-.flag.missing, .flag.differs { color: var(--bad); }
-.flag.doubtful, .flag.unconfirmed { color: var(--look); }
+h4 { margin: 0.75rem 0 0.25rem; font-size: 1rem; }
+.texts { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.texts button { min-width: 2.75rem; max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+.texts [aria-pressed="true"] { border-color: var(--accent); outline: 2px solid var(--accent); }
+#take { font-weight: 600; }
+.flag.missing, .flag.differs, .flag.unjoined { color: var(--bad); }
+.more { margin: 0.5rem 0; padding-left: 1.25rem; font-size: 1rem; }
+.flag.doubtful, .flag.unconfirmed, .flag.hint { color: var(--look); }
 .other { margin-top: 2rem; }
-dialog { max-width: min(30rem, 92vw); color: var(--text); background: var(--panel); border: 2px solid var(--edge); border-radius: 12px; }
+dialog { max-width: min(30rem, 92vw); max-height: 92vh; overflow: auto; color: var(--text); background: var(--panel); border: 2px solid var(--edge); border-radius: 12px; }
 dialog::backdrop { background: #000a; }
 footer { margin-top: 2.5rem; border-top: 1px solid var(--line); font-size: 1rem; color: var(--soft); }
 @media (min-width: 62rem) {

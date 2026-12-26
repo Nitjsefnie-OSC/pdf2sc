@@ -1,0 +1,89 @@
+{
+  "open-plate": {
+    "entry": "open",
+    "description": "The plate: three confirmed sizes are ticked, with tolerance and count; the note is shown and not taken.",
+    "params": {"text": {"$example": "plate"}},
+    "expect": {"reply": {"result": {"done": true, "about": "Part: Cover plate (made up). Material: Steel.", "rows": [
+      {"id": "d1", "take": "YES", "name": "plate_length", "size": "120 mm ±0.1", "design": "", "remark": ""},
+      {"id": "d2", "take": "YES", "name": "hole_diameter", "size": "Ø9 mm", "remark": "4 times on the part."},
+      {"id": "d3", "take": "YES", "name": "plate_thickness", "size": "10 mm", "remark": ""},
+      {"id": "d4", "take": "-", "name": "", "size": "BREAK SHARP EDGES", "remark": "A note, not a size."}
+    ]}}}
+  },
+  "open-pin": {
+    "entry": "open",
+    "description": "The pin, in inches, read by a program: a fraction stays a fraction, a size that nobody confirmed is not taken, a corrected one says what was read first.",
+    "params": {"text": {"$example": "pin-from-a-reader"}},
+    "expect": {"reply": {"result": {"done": true, "rows": [
+      {"id": "d1", "take": "YES", "name": "pin_length", "size": "3 7/16 in"},
+      {"id": "d2", "take": "-", "name": "head_diameter", "size": "Ø1.375 in",
+       "remark": "Nobody has confirmed it. Confirm it on the web page. Marked as doubtful: look at the drawing again. It could also be read as \"1.875\"."},
+      {"id": "d3", "take": "YES", "name": "head_length", "size": "5/8 in", "remark": "Corrected: first read as \"6/8\"."},
+      {"id": "d4", "take": "-", "size": "1/2-13 UNC-2A"}
+    ]}}}
+  },
+  "open-bracket": {
+    "entry": "open",
+    "description": "The bracket that is not finished: sizes without a number are shown and not taken; an angle without a name gets one from its kind.",
+    "params": {"text": {"$example": "bracket-not-finished"}},
+    "expect": {"reply": {"result": {"done": true, "rows": [
+      {"id": "d1", "take": "-", "name": "arm_length", "size": "?"},
+      {"id": "d2", "take": "YES", "name": "angle_1", "size": "45 deg"},
+      {"id": "d3", "take": "-", "name": "bracket_thickness", "size": "?"}
+    ]}}}
+  },
+  "open-nothing": {
+    "entry": "open",
+    "description": "Without a folder and without a text it says what to do.",
+    "params": {"file": "drawing.pdf2sc.json"},
+    "expect": {"error": "invalid_input", "message": "Press Browse and choose the folder of the file"}
+  },
+  "open-damaged": {
+    "entry": "open",
+    "description": "Half a file ends with a plain message.",
+    "params": {"text": "{\"format\": \"pdf2sc-dimensions\", \"version\": 1, \"drawing\": {"},
+    "expect": {"error": "invalid_input", "message": "The file is damaged, or it is another kind of file."}
+  },
+  "open-other-file": {
+    "entry": "open",
+    "description": "Another JSON file is refused in plain words.",
+    "params": {"text": "{\"name\": \"something\"}"},
+    "expect": {"error": "invalid_input", "message": "This is not a file of pdf2sc."}
+  },
+  "open-newer": {
+    "entry": "open",
+    "description": "A file of a newer version says that the plugin is too old.",
+    "params": {"text": "{\"format\": \"pdf2sc-dimensions\", \"version\": 2, \"new\": []}"},
+    "expect": {"error": "unsupported", "message": "Install a newer pdf2sc plugin."}
+  },
+  "open-folder-not-granted": {
+    "entry": "open",
+    "description": "A script that names a folder does not get the right to read it: only a person gives it, in the form.",
+    "params": {"folder": "/", "file": "drawing.pdf2sc.json"},
+    "expect": {"error": "permission_denied"}
+  },
+  "open-click": {
+    "entry": "open",
+    "description": "The panel's button asks SolidCraft for the form. Without a window SolidCraft says so.",
+    "params": {"panel": "pdf2sc", "event": "press", "path": "open", "row": null, "value": null},
+    "expect": {"error": "any", "message": "requires the app form"}
+  },
+  "tick-no-file": {
+    "entry": "tick",
+    "description": "A tick before a file is open says what to do.",
+    "params": {"panel": "pdf2sc", "event": "edit", "path": "/sizes", "row": "d1", "value": null},
+    "expect": {"reply": {"result": {"done": false, "status": "Open a file first."}}}
+  },
+  "rename-no-file": {
+    "entry": "rename",
+    "description": "Rename before a file is open says what to do.",
+    "params": {"row": "d1", "name": "plate_width"},
+    "expect": {"reply": {"result": {"done": false, "status": "Open a file first."}}}
+  },
+  "make-no-file": {
+    "entry": "make",
+    "description": "Make parameters before a file is open says what to do and changes nothing.",
+    "params": {},
+    "expect": {"reply": {"result": {"done": false, "status": "Open a file first."}}, "model": {"body_count": 0}}
+  }
+}

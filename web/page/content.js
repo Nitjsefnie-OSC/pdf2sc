@@ -1,0 +1,233 @@
+// The texts and lines of a PDF page, from the public API of pdf.js (#5, #6): each text with its place, each
+// line, circle and filled shape, in points of the page as it is shown, y down. What a page hides (a layer that
+// is off, the invisible text under a scan) is not taken. Path codes and operators: pdf.js, ISO 32000-1. Original code.
+
+import { apply, circle, distance } from "./geometry.js";
+import { inSight } from "./in-sight.js";
+
+// A page with more than this is no drawing of one part, or it is hostile. It is then not read, and says so.
+export const MOST = { texts: 6000, letters: 100_000, lines: 60_000, steps: 400_000 };
+const MOST_COMMENTS = 200;
+const ROUND = 2 * Math.PI;
+const times = (m, n) => [
+  m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+  m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5],
+];
+
+// The circle's arc through these points in their order: {centre, radius, from, to, points}, or null. `from` to
+// `to` runs the way of growing angles.
+function arcOf(points) {
+  const [a, z] = [points[0], points.at(-1)];
+  const closed = distance(a, z) < 0.02 * distance(a, points[points.length >> 1]);
+  const third = Math.floor(points.length / 3);
+  const c = closed ? circle(a, points[third], points[2 * third]) : circle(a, points[points.length >> 1], z);
+  if (!c || c.radius > 5000) return null;
+  const off = Math.max(0.05, 0.006 * c.radius);
+  if (points.some((p) => Math.abs(distance(p, c.centre) - c.radius) > off)) return null;
+  let sweep = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    const [u, v] = [points[i - 1], points[i]].map((p) => [p[0] - c.centre[0], p[1] - c.centre[1]]);
+    const step = Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]);
+    if (sweep && step * sweep < 0) return null;
+    sweep += step;
+  }
+  if (Math.abs(sweep) < 0.05) return null;
+  const at = (p) => Math.atan2(p[1] - c.centre[1], p[0] - c.centre[0]);
+  const [first, last] = sweep > 0 ? [a, z] : [z, a];
+  return { ...c, from: at(first), sweep: Math.min(ROUND, Math.abs(sweep)), ends: [first, last] };
+}
+
+// Splits one run of points into straight lines and arcs. A circle often comes as many short lines.
+function split(points, bent, out) {
+  let i = 0;
+  while (i < points.length - 1) {
+    let j = i + 1;
+    if (bent[i]) while (j < points.length - 1 && bent[j]) j += 1;
+    else {
+      // Short steps that all turn the same way by about the same angle.
+      const turn = (k) => {
+        const [a, b, c] = [points[k - 1], points[k], points[k + 1]];
+        return Math.atan2((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]), (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]));
+      };
+      let way = 0;
+      while (j < points.length - 1 && !bent[j]) {
+        const t = turn(j);
+        if (Math.abs(t) > 0.6 || Math.abs(t) < 0.002 || (way && (t * way < 0 || Math.abs(t) > 2.5 * Math.abs(way) || Math.abs(t) < 0.4 * Math.abs(way)))) break;
+        way = t;
+        j += 1;
+      }
+    }
+    const part = points.slice(i, j + 1);
+    const arc = part.length >= 5 ? arcOf(part) : null;
+    if (arc) out.arcs.push(arc);
+    else for (let k = 1; k < part.length; k += 1) if (distance(part[k - 1], part[k]) > 0.01) out.lines.push([part[k - 1], part[k]]);
+    i = j;
+  }
+}
+
+// The runs of a path as points on the page; `bent[i]`: the step from point i to i + 1 is a part of a curve.
+function* runs(data, m) {
+  let [points, bent] = [[], []];
+  const on = (x, y) => apply(m, [x, y]);
+  for (let i = 0; i < data.length;) {
+    const code = data[i];
+    if (code === 0) {
+      if (points.length > 1) yield { points, bent, closed: false };
+      [points, bent] = [[on(data[i + 1], data[i + 2])], []];
+      i += 3;
+    } else if (code === 1) {
+      points.push(on(data[i + 1], data[i + 2]));
+      bent.push(false);
+      i += 3;
+    } else if (code === 2 || code === 3) {
+      const last = points.at(-1) ?? [0, 0];
+      const n = code === 2 ? 3 : 2;
+      const q = [last, ...Array.from({ length: n }, (_, k) => on(data[i + 1 + 2 * k], data[i + 2 + 2 * k]))];
+      for (let s = 1; s <= 8; s += 1) {
+        let p = q;
+        const t = s / 8;
+        while (p.length > 1) p = p.slice(1).map((b, k) => [p[k][0] + (b[0] - p[k][0]) * t, p[k][1] + (b[1] - p[k][1]) * t]);
+        points.push(p[0]);
+        bent.push(true);
+      }
+      i += 1 + 2 * n;
+    } else {
+      if (points.length > 1) {
+        if (distance(points[0], points.at(-1)) > 0.01) {
+          points.push(points[0]);
+          bent.push(false);
+        }
+        yield { points, bent, closed: true };
+        [points, bent] = [[points[0]], []];
+      }
+      i += 1;
+    }
+  }
+  if (points.length > 1) yield { points, bent, closed: false };
+}
+
+function filled(run, out) {
+  const corners = run.points.filter((p, i) => i === 0 || distance(p, run.points[i - 1]) > 0.02);
+  if (corners.length > 1 && distance(corners[0], corners.at(-1)) <= 0.02) corners.pop();
+  // Some programs draw a line as a thin filled box.
+  if (corners.length === 4) {
+    const sides = corners.map((p, i) => distance(p, corners[(i + 1) % 4]));
+    const [s, t] = [Math.max(sides[0], sides[2]), Math.max(sides[1], sides[3])];
+    if (Math.min(s, t) < 1.5 && Math.max(s, t) > 6 * Math.min(s, t)) {
+      const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const [a, b, c, d] = corners;
+      out.lines.push(s > t ? [mid(a, d), mid(b, c)] : [mid(a, b), mid(c, d)]);
+      return;
+    }
+  }
+  if (corners.length >= 3 && corners.length <= 60) out.fills.push(corners);
+}
+
+// Walks through the operators of the page. Returns {lines, arcs, fills, pictures, unseen, drawn: its texts in their
+// order as [{text, hidden}]}, or null when it is too much.
+function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
+  const out = { lines: [], arcs: [], fills: [], pictures: 0, drawn: [], unseen: 0 };
+  const FILLS = new Set([OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
+  const STROKES = new Set([OPS.stroke, OPS.closeStroke, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
+  const CLOSES = new Set([OPS.closeStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
+  const PICTURES = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject, OPS.paintImageXObjectRepeat]);
+  let state = { m: viewport.transform, mode: 0, dash: false };
+  const stack = [];
+  const groups = []; // of marked content: is it hidden?
+  let notes = 0; // inside of an annotation
+  let steps = 0;
+  let letters = 0;
+  for (let i = 0; i < fnArray.length; i += 1) {
+    const [op, args] = [fnArray[i], argsArray[i]];
+    const off = notes > 0 || groups.includes(true);
+    if (op === OPS.save || op === OPS.beginGroup) stack.push({ ...state });
+    else if (op === OPS.restore || op === OPS.endGroup) state = stack.pop() ?? state;
+    else if (op === OPS.transform) state.m = times(state.m, args);
+    else if (op === OPS.paintFormXObjectBegin) {
+      stack.push({ ...state });
+      if (args[0]) state.m = times(state.m, args[0]);
+    } else if (op === OPS.paintFormXObjectEnd) state = stack.pop() ?? state;
+    else if (op === OPS.beginAnnotation) notes += 1;
+    else if (op === OPS.endAnnotation) notes -= 1;
+    else if (op === OPS.beginMarkedContent) groups.push(false);
+    else if (op === OPS.beginMarkedContentProps) groups.push(args[0] === "OC" && !layers.isVisible(args[1]));
+    else if (op === OPS.endMarkedContent) groups.pop();
+    else if (op === OPS.setDash) state.dash = args[0]?.length > 0;
+    else if (op === OPS.setTextRenderingMode) [state.mode] = args;
+    else if (op === OPS.showText && !notes) { // pdf.js does not give the texts of annotations
+      const invisible = state.mode === 3 || state.mode === 7;
+      const text = args[0].map((glyph) => glyph?.unicode ?? "").join("");
+      letters += text.length;
+      if (letters > 4 * MOST.letters) return null;
+      out.drawn.push({ text, hidden: off || invisible });
+      if (invisible && !off) out.unseen += 1;
+    } else if (PICTURES.has(op) && !off) {
+      const [w, h] = [Math.hypot(state.m[0], state.m[1]), Math.hypot(state.m[2], state.m[3])];
+      out.pictures = Math.max(out.pictures, (w * h) / (viewport.width * viewport.height));
+    } else if (op === OPS.constructPath && !off) {
+      const data = args[1]?.[0];
+      const [fill, stroke] = [FILLS.has(args[0]), STROKES.has(args[0])];
+      if (!data?.length || (!fill && !stroke)) continue;
+      steps += data.length;
+      if (steps > 3 * MOST.steps) return null;
+      for (const run of runs(data, state.m)) {
+        if (stroke) {
+          if (CLOSES.has(args[0]) && !run.closed && distance(run.points[0], run.points.at(-1)) > 0.01) {
+            run.points.push(run.points[0]);
+            run.bent.push(false);
+          }
+          const part = { lines: [], arcs: [] };
+          split(run.points, run.bent, part);
+          for (const [a, b] of part.lines) out.lines.push([a, b, state.dash]);
+          for (const arc of part.arcs) out.arcs.push({ ...arc, dash: state.dash });
+        }
+        if (fill) filled(run, out);
+      }
+      if (out.lines.length + out.arcs.length + out.fills.length > MOST.lines) return null;
+    }
+  }
+  return out;
+}
+
+// What lies on the page and does not belong to it: comments, stamps, form fields. Links have nothing to say.
+async function commentsOf(page, viewport) {
+  const all = (await page.getAnnotations()).filter((a) => !["Link", "Popup"].includes(a.subtype) && !(a.annotationFlags & 2) && a.rect);
+  return all.slice(0, MOST_COMMENTS).map((a) => {
+    const says = a.contentsObj?.str?.trim() || (typeof a.fieldValue === "string" && a.fieldValue.trim());
+    const [x0, y0, x1, y1] = a.rect;
+    return { text: (says || `(${a.subtype})`).slice(0, 200), box: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map((p) => apply(viewport.transform, p)) };
+  }).filter(({ box }) => box.flat().every(Number.isFinite));
+}
+
+// {texts: [{text, at, along, width, height, unsure: it may be a hidden one}], lines: [[a, b, dashed]], arcs, fills,
+// pictures: the share of the
+// page that its largest picture has, comments: [{text, box}], unseen: how many texts nobody sees, tooMuch}. `along` is the way of the letters as a unit vector.
+export async function content(page, OPS, layers) {
+  const viewport = page.getViewport({ scale: 1 });
+  const found = shapes(await page.getOperatorList(), OPS, viewport, layers);
+  // With the marks of the layers pdf.js does not put texts of two layers together.
+  const layered = found?.drawn.some(({ hidden }) => hidden) ?? false;
+  const items = (await page.getTextContent({ disableNormalization: true, includeMarkedContent: layered })).items.filter(({ str }) => typeof str === "string");
+  const comments = await commentsOf(page, viewport);
+  const letters = items.reduce((n, { str }) => n + str.length, 0);
+  if (!found || items.length > MOST.texts || letters > MOST.letters) return { tooMuch: true, texts: [], lines: [], arcs: [], fills: [], pictures: found?.pictures ?? 0, comments };
+  const texts = [];
+  let odd = 0; // too small or too large to be read
+  const sight = inSight(items.map(({ str }) => str), found.drawn);
+  for (const [i, { transform, width }] of items.entries()) {
+    const seen = sight[i];
+    if (!seen?.text.trim() || !transform) continue;
+    const m = times(viewport.transform, transform);
+    const size = Math.hypot(m[2], m[3]);
+    const long = Math.hypot(m[0], m[1]);
+    const along = [m[0] / long, m[1] / long];
+    const at = [m[4] + along[0] * width * seen.from, m[5] + along[1] * width * seen.from];
+    if (!(size > 0.5 && size < 500 && long > 0) || !at.every(Number.isFinite)) {
+      odd += 1;
+      continue;
+    }
+    texts.push({ text: seen.text, at, along, width: width * (seen.to - seen.from), height: size, unsure: seen.unsure });
+  }
+  delete found.drawn;
+  return { ...found, texts, comments, unseen: found.unseen + odd, tooMuch: false };
+}

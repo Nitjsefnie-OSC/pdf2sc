@@ -1,0 +1,248 @@
+// What a text of a CAD drawing says (#6): a size with its sign, count and tolerance, a thread, a depth, or no
+// size at all. A pattern takes the whole text or nothing: what is left over goes into `words`, as it stands on the
+// drawing, and `look` says that a person has to look at this size by itself. The numbers go through the same
+// rules as those that a person types (values.js). Original code.
+
+import { parseTolerance, parseValue } from "./values.js";
+
+const NUMBER = String.raw`(?:\d+[ -]\d+ ?[/\u2044] ?\d+|\d+ ?[/\u2044] ?\d+|\d+[.,]\d+(?:[.,]\d+)?|\d+\.?|[.,]\d+)`;
+const SIGN = String.raw`(?:Ø|SØ|SR|R|DIA\.?|□)`;
+// Of two limits only a 0 needs no sign: +0.021 0. It is a number of its own: 60 +0.1 is not 6 with 0 +0.1.
+const ZERO = String.raw`(?<![\d.,])0(?:[.,]0*)?(?![\d.,])`;
+const TOLERANCE = String.raw`(?:± ?${NUMBER}|[+-] ?${NUMBER} ?/? ?[+-] ?${NUMBER}|[+-] ?${NUMBER}(?: ?/ ?| )${ZERO}|${ZERO}(?: ?/ ?| )[+-] ?${NUMBER})`;
+const UNIT = String.raw`(?:MM|INCH|IN\.?|")`;
+const BEHIND = String.raw`DIA\.?|RAD\.?|R|THRU(?: ALL)?|TYP\.?|REF\.?|MAX\.?|MIN\.?|BSC\.?|BASIC|HOLES?|PLACES?|PLCS?\.?|EQ\.? ?SP\.?|EQUALLY SPACED|[A-HJ-NP-Z]{1,2}\d{1,2}|B\.?C\.?`;
+const SIZE = new RegExp(String.raw`^(?:(?<count>\d{1,3}) ?(?:[X×](?= ?[Ø.\dRS□(])|(?:HOLES?|PLACES?|PLCS?\.?)(?= )) ?)?(?<sign>${SIGN})? ?(?<number>${NUMBER})(?<degree> ?(?:°|DEG\.?)(?: ?\d+ ?')?(?: ?\d+ ?")?)?(?<unit> ?${UNIT})? ?(?<tolerance>${TOLERANCE})?(?<tail> ?(?:°|${UNIT}))?(?<behind>(?: ?,? ?(?:${BEHIND})(?![A-Z]))*)(?: ?\(?(?<times>\d{1,3}) ?(?:X|PLACES?|PLCS?\.?|HOLES?)\)?)?$`, "d");
+const THREAD = /^(?:\d{1,3} ?[X×] ?)?(?:M\d+(?:[.,]\d+)?(?: ?[X×] ?\d+(?:[.,]\d+)?)?(?: ?-? ?\d[A-Za-z]{1,2})?|(?:#?\d+|\d+\/\d+|\d+[ -]\d+\/\d+|\d*\.\d+) ?- ?\d+(?:\.\d+)? ?-? ?(?:UN[A-Z]*|N[CFS]|NPT[A-Z]*|ACME)\b.*|\d+\/\d+ ?(?:NPT[A-Z]*|BSP[A-Z]*)\b.*|G ?\d+\/\d+|TR ?\d+ ?[X×] ?\d+)(?: ?(?:TAP|THRU|LH|RH|TYP|REF).*)?$/i;
+const DEPTH = new RegExp(String.raw` ?(?:↧ ?(?<a>${NUMBER})|[X×]? ?(?<b>${NUMBER}) ?(?:DEEP|DP\.?|DEPTH))(?<more> (?:MIN|MAX)\.?)?$`);
+const CHAMFER = new RegExp(String.raw`^(?:\d{1,3} ?[X×] ?)?(?:${NUMBER} ?[X×] ?${NUMBER} ?°|\d*[./,]\d+ ?[X×] ?${NUMBER})(?: .*)?$|CHAM`, "i");
+// A size among other words: DRILL .213, .256 TO PIN, .7500 (.745).
+const AMONG = new RegExp(String.raw`^(?<before>[A-Z][A-Z .]{1,24} )?(?<size>(?:\d{1,3} ?[X×] ?)?${SIGN}? ?${NUMBER}(?: ?${TOLERANCE})?(?: ?(?:°|"|(?:MM|INCH|IN)(?![A-Z]))(?!\d))?)(?<words>[ ,;(+/±*-].{0,50})?$`, "d");
+// What can stand beside a size as a text of its own: a tolerance, a count, a word such as TYP or a fit.
+const APART = new RegExp(String.raw`^\(?(${TOLERANCE}|[+-] ?(?=[\d ]*[.,/])${NUMBER}|\+ ?\d+)( ?(?:°|${UNIT}))?\)?$`);
+// How many, and no size: 4 HOLES EQ SP.
+const MANY = /^\(?\d{1,3} ?(?:HOLES?|PLACES?|PLCS?)(?![A-Z])\D*$/;
+const TIMES = /^\(?(\d{1,3}) ?(?:[X×]|PLACES?|PLCS?\.?|HOLES?)\)?$/;
+// R10 alone is a radius and M6 a thread, no fit.
+const WORD = new RegExp(String.raw`^(?!S?R ?\d|M\d)\(?(?:(?:${BEHIND})(?![A-Z])[ ,]*)+\)?$`);
+
+const tidy = (s) => s.replace(/\s+/g, " ").replace(/[\u2300\u2205\u00f8\u03a6\u03c6\u0278]/g, "Ø").replace(/[\u2010-\u2013\u2212]/g, "-").replace(/\u00ba/g, "°").replace(/\+ ?\/ ?- ?/g, "±")
+  .replace(/%%c/gi, "Ø").replace(/%%d/gi, "°").replace(/%%p/gi, "±").trim();
+// Letter by letter, so that each one keeps its place.
+const upperOf = (s) => [...s].map((c) => (c.toUpperCase().length === c.length ? c.toUpperCase() : c)).join("");
+
+// A letter that no person can read here: a sign of a font without a name, or a hole in the text.
+export const strange = (s) => /[\ue000-\uf8ff\ufffd\u0000-\u0008\u000e-\u001f]/.test(s);
+
+export const readable = (s) => [...s].map((c) => (strange(c) ? "?" : c)).join("");
+
+// Words that change nothing about the size itself.
+export const HARMLESS = /^(?:THRU(?: ALL)?|counterbore|countersink)$/i;
+export const together = (...words) => words.filter(Boolean).join(", ") || null;
+
+const note = (about, text, hints = []) => [{ kind: "note", about, text, value: null, tolerance: null, count: 1, others: [], hints, sure: 0.95, words: null, look: false }];
+const NOTHING = { kind: "length", about: null, text: null, value: null, tolerance: null, count: 1, others: [], sure: 0.1, words: null, look: true, signed: false };
+// A text with a number that no pattern knows. It is shown when it stands at a line (read.js), without a value.
+const unread = (text) => (text.length > 40 ? null : [{ ...NOTHING, hints: [`Not read: ${text}`], words: text, loose: true }]);
+
+// {tolerance}, {count} or {word} for a text that says something about the size beside it; else null.
+export function markOf(text) {
+  const upper = upperOf(tidy(text));
+  const found = upper.match(APART);
+  if (found) return { tolerance: `${found[1].replace(/^([+-]) /, "$1")}${found[2] ?? ""}` };
+  const times = upper.match(TIMES);
+  if (times && Number(times[1]) > 0) return { count: Number(times[1]) };
+  return WORD.test(upper) ? { word: tidy(text) } : null;
+}
+
+function tolerance(r, m) {
+  if (r.limits) {
+    const [a, b] = r.limits.map((s) => s.replace(/ /g, ""));
+    return `${a} ${b}`;
+  }
+  return m.groups.tolerance?.replace(/^([+-]) ?/, "$1").replace(/ ?\/ ?(?=[+-])/, " ").replace(/([\d.,]) ?([+-]) ?/, "$1 $2") ?? "";
+}
+
+// 1,250 can be two numbers: both are shown, and the person says which.
+const comma = (s) => (/^\d{1,3},\d{3}$/.test(s) && !/^0,/.test(s) ? [s.replace(",", "."), s.replace(",", "")] : []);
+
+// Words behind a number that change what it means: [pattern, how much less sure, what the person is told].
+const MEANS = [
+  [/(?:^|[ ,\d])[A-HJ-NP-Z]{1,2}\d{1,2}/, 0.9, (rest) => `A fit stands beside it: ${rest}. Its limits are not read.`],
+  [/TYP/, 0.95, () => "Typical (TYP): it counts for more places than this one. How many is not said."],
+  [/MAX/, 0.9, () => "Only a limit (MAX): at most this size."],
+  [/MIN/, 0.9, () => "Only a limit (MIN): at least this size."],
+  [/BSC|BASIC/, 0.95, () => "Basic size: the exact one, its tolerance stands elsewhere."],
+  [/EQ/, 0.95, () => "Equally spaced: where the others stand is not read."],
+  [/B\.?C\b/, 0.9, () => "Of a bolt circle (B.C.): the circle through the middles of holes, not a hole."],
+];
+
+function size(r, whole, unit) {
+  const inner = whole.replace(/^\((.*)\)$/, "$1");
+  const upper = upperOf(inner);
+  const m = upper.match(SIZE);
+  if (!m) return null;
+  const { count, sign = "", behind = "", times, tail = "" } = m.groups;
+  const own = m.groups.unit ?? tail.replace(/ ?°/, "");
+  const degree = m.groups.degree ?? (/°/.test(tail) ? "°" : undefined);
+  const number = m.groups.number.replace(/ ?[/\u2044] ?/, "/").replace(/-(?=\d+\/)/, " ");
+  const hints = [];
+  const words = [];
+  let [sure, look] = [0.98, false];
+  const doubt = (by, hint) => {
+    sure *= by;
+    look = true;
+    hints.push(hint);
+  };
+  const angle = Boolean(degree);
+  const kind = angle ? "angle" : /Ø|DIA/.test(sign + behind) ? "diameter" : /R$/.test(sign) || /\bR(?:AD\.?)?(?![A-Z])/.test(behind.replace(/REF/, "")) ? "radius" : "length";
+  const plain = angle ? `${number}${degree.replace(/ /g, "").replace(/DEG\.?/, "°")}` : `${{ diameter: "Ø", radius: "R" }[kind] ?? ""}${number}${own.replace(/^ ?(?=")/, "")}`.replace(/(\d)(MM|IN)/, "$1 $2").toLowerCase().replace("ø", "Ø").replace("r", "R");
+  const others = comma(number);
+  if (/Ø|DIA/.test(sign + behind) && /R/.test(sign + behind.replace(/REF|THRU|[A-Z]\d+/g, ""))) {
+    doubt(0.5, "The signs of a diameter and of a radius stand at the same number.");
+    words.push(inner);
+  }
+  const { value = null, error } = parseValue(plain, kind, unit ?? (/mm/i.test(own) ? "mm" : "inch"));
+  if (error) doubt(0.3, error);
+  let limits = tolerance(r, m);
+  let parsed = limits ? parseTolerance(limits) : { tolerance: null };
+  if (m.groups.unit && tail && !angle && /MM/.test(own) !== /MM/.test(tail)) {
+    parsed = { error: "another unit" };
+    limits += tail;
+  }
+  if (m.groups.tolerance && (r.limits || r.pair)) {
+    doubt(0.5, `More than one tolerance stands here. This one is not taken: ${m.groups.tolerance.trim()}.`);
+    words.push(m.groups.tolerance.trim());
+  }
+  if (r.pair && value) {
+    // Two limits: the upper one is the size, the lower one its tolerance.
+    const [a, b] = r.pair.map((s) => Number(s.replace(",", ".")));
+    const digits = Math.max(...r.pair.map((s) => s.split(/[.,]/)[1]?.length ?? 0));
+    if (a >= b) parsed = parseTolerance(`0 -${(a - b).toFixed(digits)}`);
+    else parsed = parseTolerance(`+${(b - a).toFixed(digits)} 0`);
+    limits = `${r.pair[0]} / ${r.pair[1]}`;
+    doubt(0.95, `Two limits stand here, ${r.pair[0]} and ${r.pair[1]}. The part is built with ${r.pair[0]}, the other one is its tolerance.`);
+  }
+  if (parsed.error || (limits && value === null)) {
+    doubt(0.4, `The tolerance ${limits} is not read.`);
+    words.push(limits);
+  }
+  // What stands behind the number, in the letters of the drawing: h7 is another fit than H7.
+  const said = m.indices.groups.behind ? inner.slice(...m.indices.groups.behind) : "";
+  const counted = count || times ? /\b(?:HOLES?|PLACES?|PLCS?)\b\.?/gi : /^$/;
+  const rest = said.replace(/\b(?:DIA|RAD|R|REF)\b\.?/gi, "").replace(counted, "").replace(/^[ ,]+|[ ,]+$/g, "").replace(/ {2,}/g, " ");
+  if (rest) words.push(rest);
+  for (const [test, by, hint] of MEANS) if (rest && test.test(upperOf(rest))) doubt(by, hint(rest));
+  if (/^□/.test(sign)) {
+    doubt(0.9, "A square: this size counts both ways.");
+    words.push("square");
+  }
+  if (/^S/.test(sign)) {
+    doubt(0.95, "Of a ball (S).");
+    words.push("ball");
+  }
+  const n = Number(count ?? times ?? 1);
+  if (behind.match(/HOLES?|PLACES?|PLCS?/) && !count && !times) doubt(0.8, "How many times is not read.");
+  if (n < 1 || (count && times)) {
+    doubt(0.7, `How many times is not clear: ${together(count, times)}.`);
+    words.push(`${together(count, times)} times?`);
+  }
+  // 10 x 60: ten times 60, or a slot of 10 by 60. Only a sign makes it clear.
+  if (count && /^\d+ ?[X×]/.test(upper) && kind === "length" && !/^□/.test(sign)) {
+    doubt(0.75, `It is read as ${n} times ${number}, but it can also be ${n} by ${number}, as of a slot.`);
+    others.push(count);
+  }
+  return [{
+    kind, about: null, text: plain, value, tolerance: value === null ? null : parsed.tolerance ?? null, count: n >= 1 ? n : 1, others, hints, sure, words: together(...words), look,
+    reference: inner !== whole || /REF/.test(behind), signed: Boolean(sign) || angle || kind !== "length",
+  }];
+}
+
+// The same size in a second unit, in square brackets: .313[7.95]. Is it the same?
+function second(read, inside) {
+  const [main] = read ?? [];
+  if (!main || main.kind === "note") return read;
+  const told = inside.map((s) => s.trim()).join(" ");
+  const n = Number(told.replace(/[^\d.,]/g, "").replace(",", "."));
+  const near = (a) => Math.abs(a - n) <= 0.01 * n;
+  if (inside.length === 1 && main.value && (near(main.value * 25.4) || near(main.value / 25.4))) main.hints.push(`Beside it stands the same size in another unit: ${told}.`);
+  else {
+    main.hints.push(`Beside it stands ${told}, which is not the same size in another unit.`);
+    Object.assign(main, { sure: main.sure * 0.6, look: true, words: together(main.words, told) });
+  }
+  return read;
+}
+
+// The readings of a run: one, or a hole and its depth; null when it is no size. `unit` can be null.
+export function readRun(r, unit) {
+  const both = tidy([r.text, r.after].filter(Boolean).join(" "));
+  if (!r.limits && !r.pair && markOf(both)) return null;
+  const inside = both.match(/(?<=\d) ?\[ ?[\d.,]+ ?(?:mm|in)?\]/gi);
+  const text = inside ? inside.reduce((t, x) => t.replace(x, ""), both) : both.replace(/^\[ ?([^[\]]*?) ?\]$/, "$1");
+  if (!/\d/.test(text) || text.length > 80) return null;
+  if (strange(text)) return /^[^A-Za-z]{2,20}$/.test(text) ? [{ ...NOTHING, hints: [`A letter of this text cannot be read: ${readable(text)}`] }] : null;
+  const read = parts(r, text, unit);
+  if (inside) return second(read, inside);
+  if (text !== both && read && read[0].kind !== "note") {
+    read[0].hints.push("It stands in square brackets: often the size in another unit.");
+    read[0].look = true;
+  }
+  return read;
+}
+
+function parts(r, text, unit) {
+  const upper = upperOf(text);
+  const beside = (r.limits ?? r.pair ?? []).join(" ");
+  if (THREAD.test(upper) && !beside) return note("thread", text);
+  if (CHAMFER.test(upper)) {
+    const which = /^\d{1,3} ?[X×] ?[\d.,]+ ?°$/.test(upper) ? "It can be a chamfer, or an angle that is there several times." : /°|CHAM/.test(upper) ? null : "It can be a chamfer, or two sizes.";
+    return note("other", together(text, beside), which ? [which] : []);
+  }
+  if (/^(?:\d{1,3} ?[X×] ?)?[⌴⌵]/.test(upper)) {
+    const read = readRun({ ...r, text: text.replace(/[⌴⌵] ?/, ""), after: undefined }, unit);
+    const what = /⌴/.test(upper) ? "counterbore" : "countersink";
+    if (read && read[0].kind !== "note") {
+      read[0].hints.push(`Of a ${what}.`);
+      read[0].words = together(what, read[0].words);
+    }
+    return read;
+  }
+  const depth = upper.match(DEPTH);
+  // Limits that stand behind the depth are its own, not those of the hole.
+  const deep = depth && note("depth", together(text.slice(depth.index).trim(), beside));
+  if (depth && depth.index === 0) return deep;
+  if (depth) {
+    const hole = size({ ...r, limits: undefined, pair: undefined }, text.slice(0, depth.index).replace(/ ?[Xx×]$/, ""), unit);
+    return hole ? [...hole, ...deep] : unread(together(text, beside));
+  }
+  if (MANY.test(upper)) return unread(together(text, beside));
+  return size(r, text, unit) ?? among(r, text, unit) ?? unread(together(text, beside));
+}
+
+// The number counts only when it stands at a line of the drawing (read.js); else the text is a note.
+function among(r, text, unit) {
+  const m = upperOf(text).match(AMONG);
+  if (!m || (!m.groups.before && !m.groups.words)) return null;
+  const at = m.indices.groups;
+  const read = size(r, text.slice(...at.size), unit);
+  if (!read) return null;
+  const words = [at.before, at.words].filter(Boolean).map((a) => text.slice(...a).trim()).join(" ... ");
+  return [{ ...read[0], sure: read[0].sure * 0.75, hints: [...read[0].hints, `Other words stand beside it: ${words}`], loose: true, look: true, words: together(read[0].words, words) }];
+}
+
+// The unit that the words of a drawing name: "mm", "inch", or null when they name none or both.
+export function unitOf(texts) {
+  const all = texts.join("\n").toUpperCase();
+  const says = (words) => new RegExp(String.raw`(?:DIM(?:ENSION)?S?\.?|UNITS?|LINEAR|SIZES)[^\n]{0,40}\b(?:${words})\b|^\(?(?:${words})\)?$|\b(?:ALL|IN) (?:${words})\b`, "m").test(all);
+  const [mm, inch] = [says("MM|MILLIMET(?:ER|RE)S?") || /\bMILLIMET(?:ER|RE)S\b/.test(all), says("INCH(?:ES)?") || /\bINCHES\b/.test(all)];
+  return mm === inch ? null : mm ? "mm" : "inch";
+}
+
+// A scale in words: {of, to, text}: `of` on the paper for `to` of the part. null: none, or not to scale.
+export function scaleOf(text) {
+  if (/\b(?:FULL SIZE|FULL SCALE)\b/i.test(text)) return { of: 1, to: 1, text: text.trim() };
+  if (/\bHALF (?:SIZE|SCALE)\b/i.test(text)) return { of: 1, to: 2, text: text.trim() };
+  const m = text.match(/^(?:.*\bSCALE\b ?[:=]? ?|\(?)(\d+(?:\.\d+)?) ?[:/] ?(\d+(?:\.\d+)?)\)?(?=$|[ ,;])/i);
+  if (!m || !(Number(m[1]) > 0) || !(Number(m[2]) > 0)) return null;
+  return { of: Number(m[1]), to: Number(m[2]), text: `${m[1]}:${m[2]}` };
+}

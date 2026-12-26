@@ -4,6 +4,7 @@
 import { distance, straighten, tidyTurn } from "./geometry.js";
 import { perPage, scaleProblem } from "./judge.js";
 import { parseValue, plain, showValue, unitSign } from "./values.js";
+import { showReading } from "./proposals.js";
 import { $, app, ask, collect, forms, HINTS, mayLeave, say, stopTask } from "./work.js";
 
 const units = () => [...document.querySelectorAll('input[name="unit"]')];
@@ -20,6 +21,8 @@ function askScale() {
   $("distance").focus();
 }
 
+let before = null; // the scale as it was before one of its ends was moved
+
 const scaleTask = () => ({
   kind: "length",
   need: 2,
@@ -28,8 +31,11 @@ const scaleTask = () => ({
   moved(points) {
     const { scale } = app.work.drawing;
     if (!scale || !$("scale-form").hidden) return; // not set yet, or its number is being typed
+    before ??= { ...scale };
     [scale.from, scale.to] = points;
     showScale(false);
+    $("undo-scale").hidden = false;
+    say("The scale has changed: you have moved an end of its length.");
   },
   stopped() {
     $("scale-form").hidden = true;
@@ -55,6 +61,11 @@ export async function stopScale() {
 // Shows the state of step 1; with `points`, the two ends of the scale stay on the drawing and can be moved.
 export function showScale(points = true) {
   const { turn, unit, scale, page } = app.work.drawing;
+  if (points) {
+    before = null;
+    $("undo-scale").hidden = true;
+  }
+  showReading();
   $("turn").value = turn;
   for (const radio of units()) radio.checked = radio.value === unit;
   $("set-scale").textContent = scale ? "Mark another known length" : "Mark a known length";
@@ -74,7 +85,7 @@ export function showScale(points = true) {
 
 async function changeUnit(radio) {
   const { drawing, dimensions } = app.work;
-  const count = dimensions.filter((d) => d.value !== null && d.kind !== "angle").length + (drawing.scale ? 1 : 0);
+  const count = drawing.unit ? dimensions.filter((d) => d.value !== null && d.kind !== "angle").length + (drawing.scale ? 1 : 0) : 0;
   const word = radio.value === "mm" ? "millimeters" : "inches";
   if (count && !(await ask(`Your numbers stay as they are, and now count as ${word}. Is that right?`, `Yes, they are ${word}`))) return showScale();
   drawing.unit = radio.value;
@@ -128,6 +139,12 @@ export function startScale() {
       },
     });
     $("view").focus();
+  };
+  $("undo-scale").onclick = () => {
+    app.work.drawing.scale = before;
+    collect(null);
+    showScale();
+    say("The scale is as it was before.");
   };
   $("set-scale").onclick = async () => {
     if (!(await mayLeave())) return;

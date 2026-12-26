@@ -12,3 +12,33 @@ jobs:
         with: {persist-credentials: false}
       - run: python3 scripts/test_check.py
       - run: python3 scripts/check.py
+  # The SolidCraft plugin (#7): built and tested without a window. Nothing is released.
+  plugin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run: {working-directory: plugin}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
+          rustup default 1.99.1
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Clippy on the part that only the WebAssembly build has
+        run: cargo clippy --locked --lib --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo test --locked
+      - name: Install solidcraft-cli and wasm-tools, checked by their sums
+        run: sh ci/install-tools.sh "$RUNNER_TEMP/tools"
+      - run: sh package.sh target/pdf2sc
+      - run: solidcraft-cli plugin check target/pdf2sc
+      - name: One case or more for each entry
+        run: solidcraft-cli plugin test target/pdf2sc --require-cases
+      - name: What a person clicks, one after the other
+        run: python3 -I ci/clicks.py target/pdf2sc "$RUNNER_TEMP/clicks"
+      - name: No size is taken for another one
+        run: python3 -I ci/again.py target/pdf2sc "$RUNNER_TEMP/again"
+      # The round trip (#8), here because its tests draw and compare with solidcraft-cli.
+      - run: python3 ../tools/roundtrip/test_roundtrip.py

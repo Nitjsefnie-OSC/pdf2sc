@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { scan } from "./files.mjs";
-import { plate, sleep, test } from "./hands.mjs";
+import { fits, plate, sleep, test } from "./hands.mjs";
 
 const near = (a, b, by) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
 const PHONE = { width: 390, height: 844, scale: 3, mobile: true };
@@ -12,18 +12,10 @@ const submit = (h, form) => h.run(`${h.id(form)}.requestSubmit()`);
 const unit = (h, u) => h.run(`document.querySelector('[name="unit"][value="${u}"]').click()`);
 const tool = (h, t) => h.run(`document.querySelector('[data-tool="${t}"]').click()`);
 
-// Nothing sticks out to the side, and what one presses is as large as a finger (44 px).
-async function fits(h, where) {
-  assert.ok((await h.wide()) <= 0, `${where}: the page is ${await h.wide()} px too wide`);
-  const small = await h.run(`[...document.querySelectorAll("button, select, input:not(.covered), summary, .choice")].filter((e) => e.checkVisibility() && !e.closest(".choice > *") && !(e.matches("input") && e.closest(".choice"))).filter((e) => e.getBoundingClientRect().height < 43.5 || e.getBoundingClientRect().width < 43.5).map((e) => e.id || e.textContent)`);
-  assert.deepEqual(small, [], `${where}: too small for a finger`);
-}
-
 async function withFingers(h, name) {
   await fits(h, `${name}, first screen`);
   await h.picture(`${name}-1-start`);
-  await h.click("example");
-  await h.says("Turn the drawing upright");
+  await h.example();
   await unit(h, "mm");
   await h.click("set-scale");
   await h.tap(plate(0, 0));
@@ -97,6 +89,9 @@ await test("keys only", {}, async (h) => {
   await focus("file");
   await h.picture("keys-1-field");
   await focus("example");
+  await key("Enter");
+  await h.says("The page has read this drawing");
+  await focus("by-hand");
   await key("Enter");
   await h.says("Turn the drawing upright");
   assert.equal(await h.run("document.activeElement.id"), "title-1");
@@ -183,8 +178,7 @@ await test("dark, large text, high contrast", PHONE, async (h) => {
   await sleep(200);
   await fits(h, "large text, first screen");
   await h.picture("large-1-start");
-  await h.click("example");
-  await h.says("Turn the drawing upright");
+  await h.example();
   await fits(h, "large text, step 1");
   await h.picture("large-2-scale");
   await h.click("to-2");

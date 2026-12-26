@@ -4,7 +4,7 @@
 // Original code, no packages.
 
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { read } from "../../format/check.js";
 import { plate, sleep, test } from "./hands.mjs";
@@ -15,11 +15,11 @@ const round = (x, y, r) => [20, 140, 260].map((a) => plate(x + r * Math.cos((a *
 
 await test("the whole work with a mouse", {}, async (h) => {
   const { run, click, type, press, says, text, rows, picture } = h;
-  assert.match(await run(`document.querySelector(".today").textContent`), /does not read the drawing by itself yet/);
+  assert.match(await run(`document.querySelector(".today").textContent`), /reads its sizes by itself, and you confirm each one/);
+  assert.equal(await run(`document.querySelector("h1").textContent`), "pdf2sc Mark and check the sizes on a shop drawing");
   assert.match(await text("version"), /^pdf2sc, commit [0-9a-f]{12}$/);
   await picture("1-start");
-  await click("example");
-  await says("Turn the drawing upright");
+  await h.example();
 
   // Step 1. The example lies 1.2 degrees askew.
   await click("straighten");
@@ -184,6 +184,7 @@ await test("the whole work with a mouse", {}, async (h) => {
   assert.equal(first.drawing.file_name, null, "no file name unless the person wants it");
   assert.deepEqual(first.dimensions[5].corrected_from, { text: "60", value: 60 });
   assert.equal(first.dimensions[6].count, 4);
+  assert.equal(new Set(first.dimensions.map((d) => d.key)).size, 9, "each mark has a key of its own");
   assert.equal(first.drawing.views[0].kind, "front");
   assert.equal(first.drawing.title_block.part_name, "Cover plate");
   first.dimensions[0].points.forEach((p, i) => {
@@ -216,6 +217,40 @@ await test("the whole work with a mouse", {}, async (h) => {
   await h.choose(work, drawing);
   await says("Choose what you want to mark.");
   assert.equal((await rows()).length, 9);
+
+  // A changed mark keeps its key. A deleted one leaves its id to the next mark, but never its key.
+  const again = async () => {
+    await run(`document.querySelector('[data-step="3"]').click()`);
+    await rm(work, { force: true });
+    const { dimensions } = await h.save();
+    await run(`document.querySelector('[data-step="2"]').click()`);
+    return dimensions;
+  };
+  const open = (i) => run(`document.querySelectorAll("#list .row")[${i}].click()`);
+  await open(0);
+  await type("name", "distance of the holes");
+  await add();
+  await open(8);
+  await click("delete");
+  await click("ask-yes");
+  await says("is deleted");
+  await tool("length");
+  await press(plate(0, 0));
+  await press(plate(120, 0));
+  await type("value", "120");
+  await add();
+  const now = await again();
+  assert.deepEqual([now[0].name, now[0].key], ["distance of the holes", first.dimensions[0].key]);
+  assert.equal(now[8].id, first.dimensions[8].id);
+  assert.notEqual(now[8].key, first.dimensions[8].key, "a new mark is not taken for the deleted one");
+
+  // A work from before the key was added opens, and has keys when it is saved again.
+  for (const d of named.dimensions) delete d.key;
+  const older = await h.file("older.pdf2sc.json", JSON.stringify(named));
+  await h.load();
+  await h.choose(older, drawing);
+  await says("Choose what you want to mark.");
+  assert.equal(new Set((await again()).map((d) => d.key)).size, 9);
   await sleep(500);
   await h.quiet();
   const sent = h.requests.length;

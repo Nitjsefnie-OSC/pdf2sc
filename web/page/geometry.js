@@ -48,6 +48,13 @@ export function circle(a, b, c) {
   return { centre: [a[0] + x, a[1] + y], radius: Math.hypot(x, y) };
 }
 
+// Three points of the circle that has p and q at its two sides; the third one where `fine` allows it, or null.
+export function around(p, q, fine) {
+  const [x, y, dx, dy] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (q[0] - p[0]) / 2, (q[1] - p[1]) / 2];
+  const third = [[x - dy, y + dx], [x + dy, y - dx]].find(fine);
+  return third ? [p, q, third] : null;
+}
+
 // The angle at `corner` between the sides to p and q, 0 to 180 degrees.
 export function angle(corner, p, q) {
   const [ax, ay, bx, by] = [p[0] - corner[0], p[1] - corner[1], q[0] - corner[0], q[1] - corner[1]];

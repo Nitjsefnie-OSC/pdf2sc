@@ -1,0 +1,216 @@
+//! What the plugin keeps between two clicks: the sizes of the opened file, with names and ticks. SolidCraft
+//! gives a plugin 64 KiB for that, so only what the table needs is kept, with short keys.
+//! Provenance: original code; the limits are SolidCraft's (docs/plugins.md, user-storage, v0.68.0).
+
+use crate::comment::HASH;
+use crate::file::{About, Dimension, Drawing, File, Kind, Tolerance, Unit};
+use crate::measure::{misfit, tidy};
+use crate::{number, short};
+use serde::{Deserialize, Serialize};
+
+pub const KEY: &str = "sizes";
+/// Of SolidCraft's 65,536 bytes; the rest is for the key and its quotes.
+const MAX_BYTES: usize = 64_000;
+/// A record of another form is of another version of the plugin, and is not read.
+const FORM: u32 = 2;
+
+fn no(b: &bool) -> bool {
+    !*b
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Size {
+    #[serde(rename = "i")]
+    pub id: String,
+    /// What proves that a parameter was made from this very mark.
+    #[serde(rename = "j", default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    #[serde(rename = "k")]
+    pub kind: Kind,
+    /// What a note is about.
+    #[serde(rename = "a", default, skip_serializing_if = "Option::is_none")]
+    pub about: Option<About>,
+    /// The name in the file, in the words of the person.
+    #[serde(rename = "w", default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
+    /// The parameter's name, from the table.
+    #[serde(rename = "n", default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The person gave it this name: it is no size that the design may have under another one.
+    #[serde(rename = "o", default, skip_serializing_if = "no")]
+    pub own: bool,
+    #[serde(rename = "t", default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(rename = "v", default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    #[serde(rename = "u", default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<Unit>,
+    #[serde(rename = "l", default, skip_serializing_if = "Option::is_none")]
+    pub tolerance: Option<Tolerance>,
+    #[serde(rename = "c")]
+    pub count: u32,
+    #[serde(rename = "d", default, skip_serializing_if = "no")]
+    pub doubtful: bool,
+    #[serde(rename = "y", default, skip_serializing_if = "no")]
+    pub confirmed: bool,
+    /// It has marks on the drawing.
+    #[serde(rename = "p", default, skip_serializing_if = "no")]
+    pub placed: bool,
+    /// What its marks measure, when that does not fit.
+    #[serde(rename = "m", default, skip_serializing_if = "Option::is_none")]
+    pub misfit: Option<String>,
+    /// The other readings of a program.
+    #[serde(rename = "r", default, skip_serializing_if = "Option::is_none")]
+    pub others: Option<String>,
+    /// What was read first, when a person corrected it.
+    #[serde(rename = "f", default, skip_serializing_if = "Option::is_none")]
+    pub first: Option<String>,
+    #[serde(rename = "x", default, skip_serializing_if = "no")]
+    pub ticked: bool,
+    /// What the table last said about the design: a tick is for this and for nothing else.
+    #[serde(rename = "s", default)]
+    pub seen: u64,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Kept {
+    form: u32,
+    /// The open design that the table was made for.
+    pub design: Option<String>,
+    pub hash: String,
+    pub page: u32,
+    pub drawing: String,
+    /// What the person should know about the whole drawing.
+    pub about: String,
+    pub sizes: Vec<Size>,
+}
+
+/// What the file says about the whole drawing and what no row shows.
+fn about(d: &Drawing) -> String {
+    let mut out = Vec::new();
+    if d.page.of > 1.0 {
+        out.push(format!(
+            "This is page {} of {}: a file has the sizes of one page only.",
+            d.page.number, d.page.of
+        ));
+    }
+    let t = &d.title_block;
+    for (what, text) in [
+        ("Part", &t.part_name),
+        ("Drawing number", &t.drawing_number),
+        ("Revision", &t.revision),
+        ("Material", &t.material),
+        ("Scale", &t.scale),
+    ] {
+        let text = text.as_ref().map(|t| short(t, 200));
+        if let Some(text) = text.filter(|t| !t.is_empty()) {
+            out.push(format!("{what}: {text}."));
+        }
+    }
+    match (&d.scale, d.unit) {
+        (Some(s), Some(unit)) => {
+            let wrong = match number::size(&s.text, s.distance, Kind::Length, unit) {
+                Ok(read) => read.remark,
+                Err(why) => Some(why),
+            };
+            out.extend(wrong.map(|w| format!("The scale that was set may be wrong. {w}")));
+        }
+        _ => out.push(
+            "The scale was not set on the web page, so no length was compared with the drawing."
+                .into(),
+        ),
+    }
+    out.join(" ")
+}
+
+/// What a person corrected, in words.
+fn corrected(d: &Dimension) -> Option<String> {
+    let first = d.corrected_from.as_ref()?;
+    let value = first.value.map(|v| v.to_string());
+    let was = match (&first.text, &value) {
+        _ if first.text == d.text && first.value == d.value => {
+            return Some("its tolerance or how many times".into());
+        }
+        (Some(text), Some(value)) if first.text == d.text => format!("\"{text}\" as {value}"),
+        (Some(text), _) => format!("\"{text}\""),
+        (None, Some(value)) => format!("\"{value}\""),
+        (None, None) => "nothing".into(),
+    };
+    Some(format!("first read as {}", short(&was, 60)))
+}
+
+impl Size {
+    fn new(d: Dimension, drawing: &Drawing) -> Self {
+        let sign = d.unit.map_or("", |u| u.sign());
+        let others: Vec<String> = d
+            .other_readings
+            .iter()
+            .map(|o| format!("\"{o}\""))
+            .collect();
+        Size {
+            misfit: misfit(&d, drawing).map(|m| format!("{} {sign}", tidy(m, 2))),
+            first: corrected(&d),
+            others: (!others.is_empty()).then(|| short(&others.join(" or "), 100)),
+            placed: !d.points.is_empty(),
+            id: d.id,
+            key: d.key,
+            kind: d.kind,
+            about: d.about,
+            words: d.name.map(|n| short(&n, 80)).filter(|n| !n.is_empty()),
+            name: None,
+            own: false,
+            text: d.text.map(|t| short(&t, 80)),
+            value: d.value,
+            unit: d.unit,
+            tolerance: d.tolerance,
+            count: d.count as u32,
+            doubtful: d.doubtful,
+            confirmed: d.confirmed,
+            ticked: false,
+            seen: 0,
+        }
+    }
+}
+
+impl Kept {
+    pub fn new(file: File, design: Option<String>) -> Self {
+        let dimensions: Vec<Size> = file
+            .dimensions
+            .into_iter()
+            .map(|d| Size::new(d, &file.drawing))
+            .collect();
+        let d = file.drawing;
+        let about = about(&d);
+        let block = d.title_block;
+        let drawing = [d.file_name, block.drawing_number, block.part_name]
+            .into_iter()
+            .flatten()
+            .map(|n| short(&n, 80))
+            .find(|n| !n.is_empty())
+            .unwrap_or_default();
+        Kept {
+            form: FORM,
+            design,
+            hash: d.sha256.chars().take(HASH).collect(),
+            page: d.page.number as u32,
+            drawing,
+            about,
+            sizes: dimensions,
+        }
+    }
+
+    /// The record as text, or why it cannot be kept.
+    pub fn save(&self) -> Result<String, String> {
+        match serde_json::to_string(self) {
+            Ok(text) if text.len() <= MAX_BYTES => Ok(text),
+            Ok(_) => Err("The file has too much text for one table. Split it into two files on the web page.".into()),
+            Err(e) => Err(format!("The table cannot be kept: {e}")),
+        }
+    }
+
+    /// The record that `save` made; none when it is of another version.
+    pub fn load(text: &str) -> Option<Self> {
+        let kept: Self = serde_json::from_str(text).ok()?;
+        (kept.form == FORM && kept.sizes.len() <= crate::MAX_ROWS).then_some(kept)
+    }
+}

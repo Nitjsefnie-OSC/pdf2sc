@@ -14,16 +14,21 @@ What stands on a drawing of one part, as a person or a program read it. The page
 - **Doubt.** `doubtful` asks for another look. A program gives its `confidence` and its `other_readings` too.
 - **`confirmed`** is true only when a person has seen the dimension and agrees. Nothing is built from one that is not confirmed or has no value.
 - **`corrected_from`** keeps the first reading when a person changed it. The value beside it wins.
+- **Which dimension.** An `id` holds only inside one file: after a dimension is deleted, and on another page, the page uses it again. The optional `key` is random, made once for each mark and never used again. A program that meets a dimension a second time goes by the `key`; without one, it asks the person.
 - **Which drawing.** `sha256` is the hash of the drawing's file. Its name is in the file only when the person wants it. The drawing itself never is, and neither is the name of a person.
 
 ## Rules between the fields
 
-- Number of `points`: length 2, diameter and radius 3 on the circle, angle 3 (the corner first), note 1; or none for a size that is missing on the drawing. All are on the page, and no two are the same.
+- Number of `points`: length 2, diameter and radius 3 on the circle, angle 3 (the corner first), note 1; or none for a size that is missing on the drawing, or that a reader could join to no line. All are on the page, and no two are the same.
 - Lengths have the unit of the drawing, angles have `degree`. A scale needs a unit.
 - A note has `text` and `about`, and no value, unit or tolerance. Only a note has `about`.
 - `tolerance.lower` is not above `tolerance.upper`; both are differences from the value.
-- Each `id` is used once; `view` and `lines_up_with` name views that exist.
+- Each `id` is used once, and so is each `key`; `view` and `lines_up_with` name views that exist.
 - A person has no `name` and no `confidence`; a reader has a name.
 - At most 2 MB, 2000 dimensions and 50 views; each text has its own limit in the schema.
 
 Unknown fields are errors: a new field means a new version. A file of a newer version is refused with a message that says so.
+
+## Changes within version 1
+
+- **2026-12-26: `key` of a dimension**, optional. All files from before stay right. A checker from before refuses a file with keys as damaged; the page and the plugin of this repository get it together. The page gives a key to each dimension that has none when the work is saved.

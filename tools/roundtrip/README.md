@@ -1,0 +1,44 @@
+# The round trip
+
+STEP file → drawing (PDF) → reader → part → compared with the STEP file (#8). What came out: [docs/round-trip.md](../../docs/round-trip.md).
+
+It needs Python 3 (no packages), Node, solidcraft-cli, and pdf.js as an ordinary npm package outside of the repository, in the release that [web/vendor.py](../../web/vendor.py) names. SolidCraft itself is never started.
+
+```sh
+npm install --ignore-scripts --prefix target/reader pdfjs-dist@6.5.438
+python3 tools/roundtrip/own_parts.py target/own              # 20 made-up parts, each in two sizes
+python3 tools/roundtrip/library.py fetch target/library      # the 100 parts of library.json
+python3 tools/roundtrip/roundtrip.py target/own --out target/run-own --reader web/page \
+  --pdfjs target/reader/node_modules/pdfjs-dist/legacy/build/pdf.min.mjs
+python3 tools/roundtrip/test_roundtrip.py
+```
+
+A run of 100 parts takes less than a minute with five programs at once. The folder of `--out` then has the PDF and the design of each part and `results.json`. For a folder of your own, `pick.py` chooses simple parts by chance and sets some aside. It writes only outside of this repository and prints only counts. **Never commit its results:** they name the files.
+
+## The way of a part
+
+| Step | File | What it does |
+|---|---|---|
+| look | `shape.py` | one closed body of flat faces, cylinders and cones; how it lies on the sheet; the lines of each view |
+| find | `needs.py` | the places along x, y and z and the radii that need a size |
+| plan | `plan.py` | which size goes into which view, each once |
+| draw | `sheet.py` | scale, paper, title block, rows of sizes, PDF |
+| check | `fixed.py` | do the texts on the sheet alone fix the part? If not, it is left out |
+| read | `read.mjs` | the page's own reader on the PDF, and the lines by their width |
+| score | `score.py` | sizes read against sizes set |
+| build | `linework.py`, `places.py`, `rebuild.py`, `explain.py` | plates, stepped blocks and turned parts from the reading, or "not built" with the reason |
+| compare | `bodies.py` | volume, box, holes, and both bodies laid on each other |
+
+If the part is not the same, it is built once more from the sizes as they were set. What fails then too is the builder's fault, not the reader's.
+
+## Rules of the builder
+
+- Every size comes from a number that was read. The scale of the paper is never used for a size.
+- Nothing is left away in silence. A line, a dashed line, a round or a diameter that it cannot explain ends with "not built".
+- It takes the projection from the sheet, and builds nothing if the sheet does not name it.
+
+## Limits
+
+- `drawing.check` of solidcraft-cli runs on each sheet, and its findings are kept in `results.json`. For a STEP file it cannot say which feature has no size, because there are no features; `fixed.py` does that.
+- The title block gives a weight for 2.7 g/cm³. That is only there so that the cell is filled as on a real drawing.
+- Scales, papers and the distances of the rows are choices of ours, not taken from a standard.

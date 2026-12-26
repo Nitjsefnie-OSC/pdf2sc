@@ -81,6 +81,7 @@ function dimension(d, at, file, views, tell) {
   if (d.view !== null && !views.has(d.view)) tell(`${at}.view`, `there is no view ${show(d.view)}`);
   if (d.kind === "note") {
     if (d.about === null) tell(`${at}.about`, "is needed for a note");
+    if (d.text === null) tell(`${at}.text`, "is needed for a note: what does it say?");
     for (const k of ["value", "unit", "tolerance"]) if (d[k] !== null) tell(`${at}.${k}`, "must be null for a note");
   } else {
     if (d.about !== null) tell(`${at}.about`, "is only for a note");
@@ -116,6 +117,11 @@ function rules(file, tell) {
     else if (!known.has(l.view)) tell(at, `there is no view ${show(l.view)}`);
   }));
   unique(file.dimensions, "dimensions", tell);
+  const keys = new Set();
+  file.dimensions.forEach(({ key }, i) => {
+    if (key && keys.has(key)) tell(`dimensions[${i}].key`, `${show(key)} is used twice`);
+    keys.add(key);
+  });
   file.dimensions.forEach((d, i) => dimension(d, `dimensions[${i}]`, file, known, tell));
 }
 

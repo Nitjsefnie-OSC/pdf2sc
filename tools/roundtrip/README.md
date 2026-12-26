@@ -1,24 +1,28 @@
 # The round trip
 
-STEP file → drawing (PDF) → reader → part → compared with the STEP file (#8). What came out: [docs/round-trip.md](../../docs/round-trip.md).
+STEP file → drawing (PDF) → reader → part → compared with the STEP file (#8). What came out: [docs/results.md](../../docs/results.md), and the first trial with 100 parts in [docs/round-trip.md](../../docs/round-trip.md).
 
-It needs Python 3 (no packages), Node, solidcraft-cli, and pdf.js as an ordinary npm package outside of the repository, in the release that [web/vendor.py](../../web/vendor.py) names. SolidCraft itself is never started.
+It needs Python 3 (no packages), Node, solidcraft-cli, git, and pdf.js as an ordinary npm package outside of the repository, in the release that [web/vendor.py](../../web/vendor.py) names. SolidCraft itself is never started.
 
 ```sh
 npm install --ignore-scripts --prefix target/reader pdfjs-dist@6.5.438
-python3 tools/roundtrip/own_parts.py target/own              # 20 made-up parts, each in two sizes
-python3 tools/roundtrip/library.py fetch target/library      # the 100 parts of library.json
-python3 tools/roundtrip/roundtrip.py target/own --out target/run-own --reader web/page \
-  --pdfjs target/reader/node_modules/pdfjs-dist/legacy/build/pdf.min.mjs
-python3 tools/roundtrip/test_roundtrip.py
+python3 tools/roundtrip/library.py fetch target/library      # the FreeCAD library at one commit, 1.6 GB
+python3 tools/roundtrip/sort.py target/library --out target/sorted
+python3 tools/roundtrip/roundtrip.py --sorted target/sorted --root target/library --part work --out target/run \
+  --reader web/page --pdfjs target/reader/node_modules/pdfjs-dist/legacy/build/pdf.min.mjs
 ```
 
-A run of 100 parts takes less than a minute with five programs at once. The folder of `--out` then has the PDF and the design of each part and `results.json`. For a folder of your own, `pick.py` chooses simple parts by chance and sets some aside. It writes only outside of this repository and prints only counts. **Never commit its results:** they name the files.
+`--part aside` does the same with the parts that are set aside, and prints only totals. Both programs work with five at once (`--workers`), write each finished part into a journal and go on there when they are started again. A part gets one minute for each step, so a slow or busy computer can leave out a few more. A run over all parts of the library takes about an hour.
+
+Other sources: `roundtrip.py <STEP files or folders>` takes any file, and `own_parts.py <folder>` makes 20 made-up parts, each in two sizes. Results are refused inside of the repository, except below `target/`. **Never commit those of private parts:** the journals name the files.
+
+Tests: `test_roundtrip.py`, `test_whole.py`, `test_smooth.py`.
 
 ## The way of a part
 
 | Step | File | What it does |
 |---|---|---|
+| sort | `sort.py`, `family.py` | simple or not, with the reason; the family of each part; which parts are set aside |
 | look | `shape.py` | one closed body of flat faces, cylinders and cones; how it lies on the sheet; the lines of each view |
 | find | `needs.py` | the places along x, y and z and the radii that need a size |
 | plan | `plan.py` | which size goes into which view, each once |
@@ -27,7 +31,8 @@ A run of 100 parts takes less than a minute with five programs at once. The fold
 | read | `read.mjs` | the page's own reader on the PDF, and the lines by their width |
 | score | `score.py` | sizes read against sizes set |
 | build | `linework.py`, `places.py`, `rebuild.py`, `explain.py` | plates, stepped blocks and turned parts from the reading, or "not built" with the reason |
-| compare | `bodies.py` | volume, box, holes, and both bodies laid on each other |
+| compare | `bodies.py` | volume, box, the place of each hole, and both bodies laid on each other |
+| count | `tables.py` | for parts and for families, and the causes of what went wrong |
 
 If the part is not the same, it is built once more from the sizes as they were set. What fails then too is the builder's fault, not the reader's.
 
@@ -39,6 +44,6 @@ If the part is not the same, it is built once more from the sizes as they were s
 
 ## Limits
 
-- `drawing.check` of solidcraft-cli runs on each sheet, and its findings are kept in `results.json`. For a STEP file it cannot say which feature has no size, because there are no features; `fixed.py` does that.
+- `drawing.check` of solidcraft-cli runs on each sheet, and its findings are kept in the journal. For a STEP file it cannot say which feature has no size, because there are no features; `fixed.py` does that.
 - The title block gives a weight for 2.7 g/cm³. That is only there so that the cell is filled as on a real drawing.
 - Scales, papers and the distances of the rows are choices of ours, not taken from a standard.

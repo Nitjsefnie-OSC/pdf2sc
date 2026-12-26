@@ -111,6 +111,39 @@ function rimOf(lines, up, all, size) {
 
 const NOTE = /^(?:NOTES?:?|\d{1,2}[.)] )/i;
 
+const START = /^(\d{1,2})[.)](?: |$)/;
+
+// A numbered list is a note as a whole: its numbers, its words, and the lines that go on below them. A list has a
+// number 2 below a number 1 and so on, in one column, each with words behind it; or one number below the word NOTES.
+function lists(runs) {
+  const out = new Set();
+  const same = (a, b) => a.along[0] * b.along[0] + a.along[1] * b.along[1] > 0.999 && Math.abs(a.size - b.size) < 0.15 * a.size;
+  const behind = (r) => runs.filter((o) => o !== r && same(o, r) && Math.abs(o.y - r.y) < 0.2 * r.size && o.x0 > r.x1 && o.x0 - r.x1 < 4 * r.size).sort((a, b) => a.x0 - b.x0)[0];
+  const heads = [];
+  for (const r of runs) {
+    const m = r.text.match(START);
+    if (!m) continue;
+    const words = m[0].length < r.text.length ? r : behind(r);
+    if (words && /[A-Z]{2}/i.test(words.text)) heads.push({ r, words, n: Number(m[1]) });
+  }
+  const column = (a, b) => same(a.r, b.r) && Math.min(Math.abs(a.r.x0 - b.r.x0), Math.abs(a.words.x0 - b.words.x0)) < 0.8 * a.r.size;
+  const titled = ({ r }) => runs.some((o) => /^(?:GENERAL )?NOTES?:?$/i.test(o.text) && same(o, r) && o.y > r.y && o.y - r.y < 3.5 * r.size && Math.abs(o.x0 - r.x0) < 6 * r.size);
+  const listed = heads.filter((h) => titled(h) || heads.some((o) => Math.abs(o.n - h.n) === 1 && (o.n - h.n) * (h.r.y - o.r.y) > 0 && Math.abs(h.r.y - o.r.y) < 16 * h.r.size && column(h, o)));
+  for (const { r, words } of listed) {
+    out.add(r);
+    // The whole line, also when it is in pieces; then line by line down, as long as they begin where the words began.
+    let line = words;
+    const left = words === r ? null : words.x0;
+    for (let i = 0; i < 12 && line; i += 1) {
+      const first = line;
+      for (let piece = line; piece; piece = behind(piece)) out.add(piece);
+      line = runs.filter((o) => !out.has(o) && same(o, r) && !START.test(o.text) && o.y < first.y - 0.8 * r.size && first.y - o.y < 2 * r.size
+        && (left === null ? o.x0 > r.x0 - 0.3 * r.size && o.x0 < r.x0 + 3.5 * r.size : Math.abs(o.x0 - left) < 0.5 * r.size)).sort((a, b) => b.y - a.y)[0];
+    }
+  }
+  return out;
+}
+
 // Gives each run that is no size its reason: "frame", "title", "table", "zone", "scale", "letter", "finish",
 // "note". Returns {others: Map(run -> reason), views: scales of single views, scale: of the sheet}.
 export function sheetOf({ runs, near, lines, page, way }) {
@@ -118,6 +151,7 @@ export function sheetOf({ runs, near, lines, page, way }) {
   const up = ([x, y]) => [x * Math.cos(turn) - y * Math.sin(turn), x * Math.sin(turn) + y * Math.cos(turn)];
   const { inTitle: titled, tables, rim, all, size } = parts(runs, lines, page, up);
   const others = new Map();
+  const listed = lists(runs);
   const found = [];
   for (const r of runs) {
     const at = up(middle(r));
@@ -130,6 +164,7 @@ export function sheetOf({ runs, near, lines, page, way }) {
     else if (tables.some((b) => inBox(at, b))) others.set(r, "table");
     else if (edge) others.set(r, "zone");
     else if (r.frame?.cells > 1) others.set(r, "frame");
+    else if (listed.has(r)) others.set(r, "note");
     else if (scale && /SCALE|SIZE/i.test(r.text)) others.set(r, "scale");
     else if (/^\(?-?[A-Z]{1,2}-?\)?$/.test(r.text)) others.set(r, "letter");
     else if (/^\d{1,3}$/.test(r.text) && round(near, r)) others.set(r, "letter");

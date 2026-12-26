@@ -21,6 +21,8 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `10 x 60` | ten times 60, in doubt: it can also be 10 by 60 |
 | `5.00 [127.0]` | the size in the drawing's unit; the other one is told beside it |
 | `M20 x 1.5`, `2 x 45°`, a depth | a note |
+| `3/8-16 threads 5x`, `4X 1/4-20 UNC`, `1/4 NPT 2X` | a thread, as a note with its count |
+| `1.` `2.` `3.` below each other, each with words behind it | a list of notes: no number in it is a size |
 
 Numbers in the title block, tolerance frames, notes, tables, item circles, zone letters and scales are no sizes. They stand in a list of their own, "Not taken as sizes"; one press makes a size of them.
 

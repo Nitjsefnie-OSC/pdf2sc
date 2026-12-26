@@ -72,11 +72,19 @@ export function propose(work, result, fresh = true) {
       app.reading.first = true;
       dimensions.push(d);
     }
-    hints.set(d.id, s.hints);
+    const other = old && !old.confirmed ? unlike(old, s) : null;
+    hints.set(d.id, other ? [other, ...s.hints] : s.hints);
     places.set(d.id, s.box);
-    if (s.look) looks.add(d.id);
+    if (s.look || other) looks.add(d.id);
   }
   if (fresh && result.scale.state === "agree") useLines(work);
+}
+
+// What an open proposal of a saved work says and the drawing, read again now, does not; null when both say the same.
+function unlike(d, s) {
+  const now = { ...d, text: s.text, value: s.value, tolerance: s.value === null ? null : s.tolerance, count: s.count, name: d.kind === "note" ? d.name : nameOf(s) };
+  const [saved, read] = [d, now].map((x) => JSON.stringify([x.text, x.value, x.tolerance && [x.tolerance.upper, x.tolerance.lower], x.count, x.name]));
+  return saved === read ? null : `Your saved work says ${inFull(d)} here, but the page now reads ${inFull(now)} on the drawing. Which one is right?`;
 }
 
 const same = (d, s) => d.kind === s.kind && d.points.length === s.points.length && (d.points.length ? d.points.every((p, i) => distance(p, s.points[i]) < 0.1) : (d.corrected_from?.text ?? d.text) === s.text);
@@ -119,10 +127,17 @@ const confirmed = (list) => {
   return n === list.length ? `All ${n} in your list are confirmed.` : `${n} of the ${list.length} in your list ${n === 1 ? "is" : "are"} confirmed: look at the others in step 2.`;
 };
 
+// The texts of the drawing that are in no size: the same number in each step, in sight without opening the list.
+export const leftOut = () => (app.reading?.result.others ?? []).filter(({ why }) => why !== "line");
+const leftWords = (n) => `${plural(n, "text")} of the drawing ${n === 1 ? "was" : "were"} not taken as ${n === 1 ? "a size" : "sizes"}`;
+
 // What the person should know besides: one line for each.
 function more({ result, absent, over }) {
   const { number, of } = app.work.drawing.page;
-  const out = [...result.tell];
+  const out = [...(result.tell ?? [])];
+  const left = leftOut();
+  const by = Object.entries(WHY).map(([why, title]) => [title.toLowerCase(), left.filter((o) => o.why === why).length]).filter(([, n]) => n);
+  if (left.length) out.unshift(`${leftWords(left.length)}: ${by.map(([title, n]) => `${title} ${n}`).join(", ")}. They stand below the list in step 2.`);
   if (of > 1) out.push(`This PDF has ${of} pages. Only page ${number} was read.`);
   if (over) out.push(`${over} sizes are not in the list: a work holds at most ${MOST}.`);
   if (absent.length) out.push(`${plural(absent.length, "size or note", "sizes and notes")} of this drawing ${absent.length === 1 ? "is" : "are"} not in your saved work: deleted by you, or read in another way. They stand below the list in step 2.`);
@@ -234,9 +249,13 @@ const WHY = { tolerance: "Tolerances that belong to no size yet", line: "Dimensi
 export function showOthers() {
   const others = [...(app.reading?.result.others ?? []), ...(app.reading?.absent ?? [])];
   $("others").hidden = !others.length;
+  const left = leftOut().length;
+  $("left-out").hidden = !left;
+  $("left-out").textContent = left ? `${leftWords(left)}. Below the list you can see which.` : "";
   // These are not closed away: a size can be wrong without them.
   $("others").open = others.some(({ why }) => ["tolerance", "line", "comment"].includes(why));
-  $("others-title").textContent = `Not taken as sizes: ${plural(others.length, "text")}`;
+  const more = others.length - left;
+  $("others-title").textContent = `Not taken as sizes: ${plural(left, "text")}${more ? `, and ${plural(more, "other place")} to look at` : ""}`;
   $("take").hidden = true;
   $("others-list").replaceChildren(...Object.entries(WHY).flatMap(([why, title]) => {
     const list = others.filter((o) => o.why === why);

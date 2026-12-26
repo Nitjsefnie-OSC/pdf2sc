@@ -4,58 +4,7 @@
 // Usage: node web/tests/kept.mjs <built page>. Original code, no packages.
 
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-
-// By the address with the version that the modules use for each other (web/stamp.py): else `app` is there twice.
-const version = (await readFile(resolve(process.argv[2], "proposals.js"), "utf8")).match(/work\.js(\?[^"]*)?"/)[1] ?? "";
-const from = (name) => import(pathToFileURL(resolve(process.argv[2], name)).href + version);
-const { readPage } = await from("read.js");
-const { mayConfirm, propose } = await from("proposals.js");
-const { app, newWork } = await from("work.js");
-
-const K = 72 / 25.4;
-const PAGE = { width: 842, height: 595 };
-const wide = (s, size) => [...s].reduce((n, c) => n + (c === " " || c === "." ? 0.278 : 0.56), 0) * size;
-const put = (text, x, y, height = 10) => ({ text, at: [x, y], along: [1, 0], width: wide(text, height), height });
-const arrow = ([x, y], [u, v]) => [[x, y], [x - 9 * u - 1.5 * v, y - 9 * v + 1.5 * u], [x - 9 * u + 1.5 * v, y - 9 * v - 1.5 * u]];
-function dimension(out, a, b) {
-  const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const way = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
-  out.lines.push([a, b, false]);
-  out.fills.push(arrow(b, way), arrow(a, [-way[0], -way[1]]));
-}
-
-// A plate of 120 x 70 at 1:1. `near`: [text, right, down, size] from the first letter of the number.
-function sheet(number, near = [], { hole = false, more = [] } = {}) {
-  const out = { texts: [], lines: [], arcs: [], fills: [], pictures: 0, tooMuch: false };
-  dimension(out, [100, 500], [100 + 120 * K, 500]);
-  out.texts.push(put("120", 260, 497), put("DIMENSIONS IN MM", 500, 560));
-  dimension(out, [60, 480], [60, 480 - 70 * K]);
-  out.texts.push({ text: "70", at: [57, 390], along: [0, -1], width: 11, height: 10 });
-  let [x, y] = [170, 297];
-  if (hole) {
-    const [cx, cy, r] = [400, 200, 10 * K];
-    out.arcs.push({ centre: [cx, cy], radius: r, from: 0, sweep: 2 * Math.PI, ends: [[cx + r, cy], [cx + r, cy]], points: [], dash: false });
-    out.fills.push(arrow([cx + r, cy], [-1, 0]));
-    out.lines.push([[cx + r, cy], [500, cy], false]);
-    [x, y] = [503, cy + 3.5];
-  } else dimension(out, [100, 300], [100 + 60 * K, 300]);
-  out.texts.push(put(number, x, y), ...near.map(([t, dx, dy, size]) => put(t, x + dx, y + dy, size)), ...more);
-  return out;
-}
-
-// Reads a page and says what the list of the page would hold.
-function read(content) {
-  const result = readPage(content, PAGE);
-  const work = newWork({ sha256: "0".repeat(64), kind: "pdf", pages: 1 }, 1, { ...PAGE, unit: "pt" });
-  propose(work, result);
-  const scale = { from: [0, 0], to: [120 * K, 0], distance: 120, text: "120" };
-  work.drawing.scale ??= scale;
-  app.work = work;
-  return { result, work, offered: work.dimensions.filter((d) => mayConfirm(d, work.drawing)) };
-}
+import { app, dimension, H, K, L, mayConfirm, propose, put, read, sheet } from "./sheet.mjs";
 
 let failed = 0;
 function check(name, body) {
@@ -70,8 +19,6 @@ function check(name, body) {
 // [number, texts near it, what is expected]. `says`: what the hints or the name must hold. `together`: may be
 // confirmed with the others.
 const both = (t) => t && [t.upper, t.lower];
-const L = { hole: false };
-const H = { hole: true };
 const CASES = [
   ["60", [], L, { value: 60, together: true }],
   ["Ø20", [], H, { value: 20, together: true }],
@@ -118,6 +65,18 @@ const CASES = [
   ["R10", [], H, { value: 10, together: true }],
   ["Ø20 MM STOCK", [], H, { value: 20, says: /STOCK/ }],
   ["60 +0.1", [], L, { value: 60, says: /\+0\.1/ }],
+  // Two words or more in one text beside the size (review of 538da831, 1): no pattern has to know them.
+  ...["±0.1 TYP", "±0.1 MAX", "±0.1 (2X)", "+0.1/-0.2 TYP", "TOL 0.1", "2 PL", "SEE NOTE 3"].map((t) => ["60", [[t, 19, 0]], L, { value: 60, holds: t }]),
+  ...["H7/g6", "H7 (+0.021 0)", "+0.021/0 TYP", "4X THRU", "ON 60 B.C.", "4 HOLES EQ SP"].flatMap((t) => [["Ø20", [[t, 27, 0]], H, { value: 20, holds: t }], ["Ø20", [[t, 0, 12]], H, { value: 20, holds: t }]]),
+  // Only the 0 of two limits has no sign (4), and no number is cut for it.
+  ["Ø20 +0.021 0", [], H, { value: 20, tolerance: [0.021, 0], together: true }],
+  ["Ø20 +0.021/0", [], H, { value: 20, tolerance: [0.021, 0], together: true }],
+  ["Ø20 0/-0.013", [], H, { value: 20, tolerance: [0, -0.013], together: true }],
+  ["60 0 -0.1", [], L, { value: 60, tolerance: [0, -0.1], together: true }],
+  ["60 -0.1", [], L, { value: 60, says: /-0\.1/ }],
+  // A number that can say something about the size beside it.
+  ["Ø20", [["3", 2, -13]], H, { value: 20, more: 1, holds: "3" }],
+  ["Ø20 R", [], H, { value: 20, says: /radius/ }],
   ["1,250 ±0.1", [], L, { value: null, says: /±0\.1/ }],
 ];
 for (const [number, near, how, want] of CASES) {
@@ -126,12 +85,13 @@ for (const [number, near, how, want] of CASES) {
     const at = how.hole ? [503, 200] : [170, 297];
     const own = work.dimensions.filter((d, i) => Math.hypot(result.sizes[i].at[0] - at[0], result.sizes[i].at[1] - at[1]) < 60);
     assert.equal(own.length, 1 + (want.more ?? 0), `one size, not ${own.map((d) => d.text).join(", ") || "none"}`);
-    const [d] = own;
+    const d = own.find((x) => x.value === want.value) ?? own[0];
     const words = [d.name ?? "", ...(app.reading.hints.get(d.id) ?? [])].join(" | ");
     assert.equal(d.value, want.value, "value");
     assert.deepEqual(both(d.tolerance), want.tolerance ?? null, "tolerance");
     assert.equal(d.count, want.count ?? (/^2X/.test(number) ? 2 : 1), "count");
     if (want.says) assert.match(words, want.says);
+    if (want.holds) assert.ok(words.includes(want.holds), `${want.holds} is not told: ${words}`);
     if (want.never) assert.doesNotMatch(words, want.never);
     if (want.other) assert.ok(d.other_readings.includes(want.other), `other readings: ${d.other_readings}`);
     assert.equal(offered.includes(d), Boolean(want.together), `offered with the others: ${offered.includes(d)}`);
@@ -201,8 +161,37 @@ check("a circle where a length stands is not renamed in silence", () => {
   assert.ok(d && !offered.includes(d), "the sign is a guess");
 });
 
+check("a tolerance for one size is not told as one for many", () => {
+  const { result } = read(sheet("60", [["±0.1 TYP", 19, 0]]));
+  assert.ok(!result.tell.some((t) => /for many sizes/.test(t)), JSON.stringify(result.tell));
+});
+check("a text in another direction is told", () => {
+  const page = sheet("60", [], { more: [{ ...put("GRIND", 188, 305), along: [0, -1] }] });
+  const { work, hints, offered } = read(page);
+  const d = work.dimensions.find((x) => x.value === 60);
+  assert.ok(hints.get(d.id).some((t) => /GRIND/.test(t)) && !offered.includes(d));
+});
+// A saved work whose open proposal is not what the drawing says (review of 538da831, 3).
+for (const [name, change, says] of [
+  ["value", (d) => { [d.text, d.value] = ["60.4", 60.4]; }, /60\.4 .*reads 60 ±0\.1/],
+  ["tolerance", (d) => { d.tolerance = null; }, /says 60 here.*reads 60 ±0\.1/],
+  ["count", (d) => { d.count = 3; }, /says 3 x 60 ±0\.1 here/],
+  ["name", (d) => { d.name = "thickness"; }, /\(thickness\) here/],
+  ["nothing", () => {}, null],
+]) check(`a saved proposal that differs in ${name}`, () => {
+  const { work, result } = read(sheet("60 ±0.1"));
+  const d = work.dimensions.find((x) => x.value === 60);
+  change(d);
+  propose(work, result, false);
+  assert.equal(mayConfirm(d, work.drawing), !says, "offered with the others");
+  if (says) assert.match(app.reading.hints.get(d.id)[0], says);
+  d.confirmed = true;
+  propose(work, result, false);
+  assert.ok(!app.reading.hints.get(d.id).some((t) => /Your saved work says/.test(t)), "what the person has confirmed wins");
+});
+
 if (failed) {
-  console.error(`${failed} of ${CASES.length + 11} failed`);
+  console.error(`${failed} of ${CASES.length} cases and 18 others failed`);
   process.exit(1);
 }
 console.log("nothing beside a number is lost: ok");

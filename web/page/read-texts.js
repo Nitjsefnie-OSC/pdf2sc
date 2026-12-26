@@ -47,11 +47,11 @@ export function shapesNear({ lines, arcs }) {
 }
 
 // A run of letters has its own axes: x along the letters, y up. `corner(x, y)` is a point of the page.
-function run(item) {
+function run(item, i) {
   const [cos, sin] = item.along;
   const local = ([x, y]) => [x * cos + y * sin, x * sin - y * cos];
   const [x0, y] = local(item.at);
-  return { text: item.text.trim(), along: item.along, size: item.height, x0, x1: x0 + item.width, y, local, signs: 0, corner: (u, v) => [u * cos + v * sin, u * sin - v * cos] };
+  return { from: [i], text: item.text.trim(), along: item.along, size: item.height, x0, x1: x0 + item.width, y, local, signs: 0, corner: (u, v) => [u * cos + v * sin, u * sin - v * cos] };
 }
 
 export const corners = (r, more = 0) => [r.corner(r.x0 - more, r.low - more), r.corner(r.x1 + more, r.low - more), r.corner(r.x1 + more, r.high + more), r.corner(r.x0 - more, r.high + more)];
@@ -130,13 +130,14 @@ function cells(near, r) {
     .filter(([a, b]) => Math.abs(a[0] - b[0]) < 0.05 * r.size && Math.abs(a[1] - b[1]) > 1.1 * r.size && a[0] > r.x0 && a[0] < r.x1).map(([a]) => a[0]).sort((a, b) => a - b).filter((x, i, all) => i === 0 || x - all[i - 1] > 0.5);
   if (posts.length !== words.length - 1) return [r];
   const e = 0.2 * r.size;
-  return words.map((text, i) => ({ ...r, text, x0: i ? posts[i - 1] + e : r.x0, x1: i < posts.length ? posts[i] - e : r.x1 }));
+  return words.map((text, i) => ({ ...r, from: [...r.from], text, x0: i ? posts[i - 1] + e : r.x0, x1: i < posts.length ? posts[i] - e : r.x1 }));
 }
 
 const append = (r, sign, next, gap) => {
   r.text += sign === "°" ? "°" : sign ? ` ${sign}` : gap > 0.13 * r.size ? " " : "";
   r.text += next.text;
   r.x1 = next.x1;
+  r.from.push(...next.from);
   r.signs += (sign ? 1 : 0) + next.signs;
 };
 
@@ -194,10 +195,12 @@ function stack(runs, near) {
       gone.add(down);
       if (both && !host) {
         // The number that they belong to stands farther away (read-beside.js).
+        up.from.push(...down.from);
         Object.assign(up, { text: `${up.text} ${down.text}`, stack: true, x0, x1, y: (up.y + down.y) / 2, low: down.y - 0.1 * em, high: up.y + 0.8 * em });
         break;
       }
       const target = host ?? up;
+      target.from.push(...down.from, ...(host ? up.from : []));
       if (host) gone.add(up);
       if (bar) target.text = host ? `${host.text} ${up.text}/${down.text}` : `${up.text}/${down.text}`;
       else if (both) target.limits = [up.text, down.text];
@@ -210,6 +213,7 @@ function stack(runs, near) {
       if (after && !after.stack) {
         gone.add(after);
         target.after = after.text;
+        target.from.push(...after.from);
         target.x1 = after.x1;
       }
       break;
@@ -251,18 +255,25 @@ function frame(near, r) {
   return { cells: posts.length - 1, posts, x0: posts[0], x1: posts.at(-1), low: below, high: above };
 }
 
-// All runs of the page with their frames. A run: {text, x0, x1, y, low, high, size, along, limits, pair, frame...}.
-export function runsOf({ texts }, near) {
+// The same text twice on one place is a bold letter of some programs: it is taken once.
+export function once(texts) {
   const seen = new Near();
+  return texts.filter(({ text, at }) => {
+    const spot = [...at, ...at];
+    if (seen.in(spot.map((v, i) => v + (i < 2 ? -0.6 : 0.6))).includes(text)) return false;
+    seen.add(text, spot);
+    return true;
+  });
+}
+
+// All runs of the page with their frames. A run: {text, x0, x1, y, low, high, size, along, limits, pair, frame...};
+// `from`: which of the texts are in it, so that at the end each one can be accounted for (read.js).
+export function runsOf(texts, near) {
   const ways = new Map();
-  for (const item of texts) {
-    // The same text twice on one place is a bold letter of some programs.
-    const spot = [...item.at, ...item.at];
-    if (seen.in(spot.map((v, i) => v + (i < 2 ? -0.6 : 0.6))).includes(item.text)) continue;
-    seen.add(item.text, spot);
+  for (const [i, item] of texts.entries()) {
     const way = Math.round((Math.atan2(item.along[1], item.along[0]) * 180) / Math.PI);
     if (!ways.has(way)) ways.set(way, []);
-    ways.get(way).push(...cells(near, run(item)));
+    ways.get(way).push(...cells(near, run(item, i)));
   }
   const all = [];
   for (const group of ways.values()) {

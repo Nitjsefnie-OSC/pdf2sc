@@ -7,7 +7,7 @@ import { arrowsOf, circleAt, circlesOf, fansOf, leaderOf, onCircle, pairsOf } fr
 import { beside, general, textOf } from "./read-beside.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
 import { frames, sheetOf, wayOf } from "./read-sheet.js";
-import { corners, middle, runsOf, shapesNear } from "./read-texts.js";
+import { corners, middle, once, runsOf, shapesNear } from "./read-texts.js";
 import { readRun, strange, unitOf } from "./read-words.js";
 
 const READER = "pdf2sc text reader 1";
@@ -45,6 +45,11 @@ export function weigh(said, unit, lines) {
 }
 
 const off = (value, length, perPoint) => Math.abs(length * perPoint - value) > Math.max(TIGHT * value, SLIP * perPoint);
+
+// A number that is no certain size: among words, without a line, at a circle without its sign, or not as long as its
+// line. It can say something about the size beside it.
+const doubted = (main, place, perPoint) => main.kind !== "note" && (main.loose || !place || !main.value || (main.kind === "length" && Boolean(place.circle))
+  || Boolean(perPoint && !place.fan && off(main.value, lengthOf(main.kind, place), perPoint)));
 
 // The points of a mark (docs/format.md) for a size at its place; [] when it has none on this page.
 function pointsOf(kind, place, page) {
@@ -164,6 +169,13 @@ function bareLines(pairs, done) {
   });
 }
 
+// The check over the whole page: each of its texts is in a size, is told beside one, or stands in the list of those
+// that were not taken. `seen`: the runs that a person gets to see. A text in none of them is put into the list.
+function missed(texts, seen) {
+  const all = new Set(seen.flatMap((r) => r.from));
+  return texts.filter((_, i) => !all.has(i)).map(({ text, at: [x, y], height }) => ({ why: "note", text, box: [[x, y], [x + height, y], [x + height, y - height], [x, y - height]].map(round) }));
+}
+
 const commentsOf = ({ comments = [] }) => comments.map(({ text, box }) => ({ why: "comment", text, box: box.map(round) }));
 
 // `content`: what content.js gives. Returns {state, turn, unit, scale, sizes, others}; docs/reading.md says what each means.
@@ -172,7 +184,8 @@ export function readPage(content, page) {
   if (content.tooMuch) return none("too much");
   if (!content.texts.length) return none(content.pictures > 0.3 || !content.lines.length ? "scan" : "no text");
   const near = shapesNear(content);
-  const runs = runsOf(content, near);
+  const texts = once(content.texts);
+  const runs = runsOf(texts, near);
   const way = wayOf(content.texts);
   const sheet = sheetOf({ runs, near, lines: content.lines, page, way });
   const { others } = sheet;
@@ -190,7 +203,6 @@ export function readPage(content, page) {
     items.splice(items.findIndex((i) => i.r === r), 1);
     others.set(r, "second");
   }
-  beside(items, others, near, unit);
   const circles = circlesOf(content.arcs);
   const found = arrowsOf(content);
   const isText = (p) => runs.some((r) => {
@@ -204,7 +216,7 @@ export function readPage(content, page) {
   }
   const leaders = left.map((a) => ({ path: leaderOf(a, found.ends, near), circle: circleAt(a, circles) })).filter((l) => l.path && l.circle);
   const drawn = { pairs, leaders, ends: found.ends, arrows: found.arrows, fans: fansOf(circles, found.arrows) };
-  const { list, head } = candidates(items, [...items.map((i) => i.r), ...[...others].filter(([, why]) => ["note", "joined", "tolerance"].includes(why)).map(([r]) => r)], drawn);
+  const { list, head } = candidates(items, [...items.map((i) => i.r), ...[...others].filter(([, why]) => why === "note").map(([r]) => r)], drawn);
   let done = assign(list, null);
   let lines = lengthsSay(done);
   if (lines) {
@@ -217,28 +229,32 @@ export function readPage(content, page) {
     done.set(item, got);
     others.delete(item.r);
   }
-  beside(late.map(([item]) => item), others, near, unit);
   const scale = { ...weigh(sheet.scale, unit, lines), said: sheet.scale && { of: sheet.scale.of, to: sheet.scale.to, text: sheet.scale.text }, fit: lines?.fit ?? 0, of: lines?.of ?? 0 };
   const perPoint = lines?.perPoint ?? null;
 
-  const sizes = [];
+  // A size below another one in the same callout belongs to the same circle.
+  const placeOf = (item) => {
+    const top = head(item);
+    if (done.get(item) || top === item || !["diameter", "radius"].includes(item.main.kind) || !done.get(top)?.place.circle) return done.get(item) ?? null;
+    return { place: { ...done.get(top).place, leader: null }, score: 0, next: null };
+  };
   const alone = (item) => !done.get(item) && item.main.kind !== "note";
   // A page full of numbers without one dimension line is a table or a text.
   const words = !done.size && items.filter(alone).length > 25 ? items.filter(alone).length : 0;
-  for (const item of items) {
+  const kept = items.filter((item) => {
     // On a page with dimension lines a hole or a radius among other words is a size also without one: BORE Ø20 (PART B).
     const hole = done.size > 0 && ["diameter", "radius"].includes(item.main.kind) && item.r.text.length <= 40;
-    if (alone(item) && ((item.main.loose && !hole) || words)) {
-      others.set(item.r, words ? "table" : "note");
-      continue;
-    }
+    if (!alone(item) || (!words && (!item.main.loose || hole))) return true;
+    others.set(item.r, words ? "table" : "note");
+    return false;
+  });
+  // Only now, with each size at its line, it is known which texts are left: none of them near a size is passed over.
+  beside(kept, kept.filter((item) => doubted(item.main, placeOf(item)?.place, perPoint)), others, near, unit);
+  const sizes = [];
+  for (const item of kept) {
     const box = (item.own ?? corners(item.r)).map(round);
     const at = round(middle(item.r));
-    let got = done.get(item);
-    const top = head(item);
-    if (!got && top !== item && ["diameter", "radius"].includes(item.main.kind) && done.get(top)?.place.circle) {
-      got = { place: { ...done.get(top).place, leader: null }, score: 0, next: null };
-    }
+    const got = placeOf(item);
     for (const [i, read] of item.reads.entries()) {
       const { kind, about, text, value, count, sure, hints } = read;
       const size = kind === "note" ? { kind, about, text, value, tolerance: null, count, others: [], hints, points: [at], fits: null, sure, reference: false, words: null, look: false } : finish(item, i === 0 ? got : null, { perPoint, views: sheet.views, circles, page });
@@ -250,6 +266,9 @@ export function readPage(content, page) {
   const bare = bareLines(pairs, done);
   const list2 = [...others].filter(([, why]) => !["frame", "joined"].includes(why)).map(([r, why]) => ({ why, text: textOf(r), box: corners(r).map(round) }));
   for (const f of boxes) list2.push({ why: "frame", text: f.text, box: f.corners.map(round) });
+  // A text of a frame that is in none of its cells stands in the list by itself.
+  const listed = [...others].filter(([r, why]) => why !== "frame" || boxes.some((f) => f.text.includes(r.text))).map(([r]) => r);
+  list2.push(...missed(texts, [...kept.map(({ r }) => r), ...listed]));
   // What does not fit or has no line stands first, then what needs a look; each as on the page, from top to bottom.
   const worry = (s) => (s.kind === "note" ? 3 : !s.points.length || s.fits === false || s.value === null ? 0 : s.look ? 1 : 2);
   sizes.sort((a, b) => worry(a) - worry(b) || a.at[1] - b.at[1] || a.at[0] - b.at[0]);

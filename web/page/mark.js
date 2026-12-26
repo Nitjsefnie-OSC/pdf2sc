@@ -172,6 +172,11 @@ function takeReading(text, kind) {
     openForm(other, now, old);
     draft.first = "";
   }
+  // The 10 of "10 x 60" is then the other side of a slot, and no longer how many times.
+  if (old?.count > 1 && text === String(old.count)) {
+    $("count").value = 1;
+    $("more").open = true;
+  }
   $("value").value = text;
   return live();
 }

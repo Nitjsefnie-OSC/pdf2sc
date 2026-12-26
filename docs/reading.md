@@ -13,7 +13,7 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `R5` | radius |
 | `45°`, `36° 52'` | angle |
 | `4X Ø9`, `4 x 9` | the same size four times |
-| `±0.1`, `+0.1` over `-0.05` | tolerance |
+| `±0.1`, `+0.1` over `-0.05`, `+0.021 0` | tolerance |
 | `25.00` over `24.98` | the upper limit, and the lower one as its tolerance; the page says so |
 | `(40)`, `40 REF` | only for reference; never confirmed together with others |
 | `±0.1` or `4X` a little away from a number | the tolerance or the count of the only size near it, and the page says that it stood apart |
@@ -24,7 +24,13 @@ Everything that is read is a **proposal**. Only a person confirms.
 
 Numbers in the title block, tolerance frames, notes, tables, item circles, zone letters and scales are no sizes. They stand in a list of their own, "Not taken as sizes"; one press makes a size of them.
 
-The same list also names what the page could not place: tolerances that belong to no size, dimension lines without a number, and comments, stamps and form fields of the PDF. Then it is open from the start. Step 3 counts the texts that will not be in the file.
+The same list also names what the page could not place: tolerances that belong to no size, dimension lines without a number, and comments, stamps and form fields of the PDF. Then it is open from the start.
+
+## No text is lost in silence
+
+The page does not need to know a text to be careful with it. **Every** text near a size that it did not take in full, with or without digits and in any direction, makes that size doubtful and is shown beside it: `±0.1 TYP`, `H7/g6`, `SEE NOTE 3`, `AFTER PLATING`. The same holds for a number near it that is no certain size itself. "Near" is up to 3 letter heights beside the size, or 1.5 above or below it.
+
+At the end the page goes through all texts of the drawing once more: each one is in a size, is told beside one, or is in the list "Not taken as sizes". How many are in that list stands in sight in each of the three steps, also while the list is closed. `web/tests/made-up.mjs` tries this with 400 made-up texts at 4400 places.
 
 ## How a number finds its line
 
@@ -44,7 +50,9 @@ Arrows (filled, open, slashes) make dimension lines, leaders to circles, and the
 
 The percentage is no measured chance. It begins high and gets lower for each doubt: not joined, does not fit its line, another line as near, a sign that cannot be read, other words beside it. The row and the form show the reasons, the form also other readings. "Confirm all that fit" takes only sizes with 80 % or more that fit their lines and have nothing else open.
 
-A size needs **a look of its own**, however sure it is, when something beside it can change what it means: a fit, a limit, `TYP`, a bolt circle, a tolerance that stood apart, words that the page does not know. Only `THRU`, counterbore and countersink do not ask for it. The words go into the name of the size, so they are in the saved file.
+A size needs **a look of its own**, however sure it is, when something beside it can change what it means: a fit, a limit, `TYP`, a bolt circle, a tolerance that stood apart, any text near it that was not taken in full. Only `THRU`, counterbore and countersink do not ask for it. The words go into the name of the size, as far as they have room there and it is clear whose they are, so they are in the saved file.
+
+When a saved work is opened again and an open proposal in it says something else than the drawing, the page shows both and asks for a look.
 
 ## How well it works
 

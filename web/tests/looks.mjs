@@ -64,7 +64,15 @@ await test("words and tolerances are shown before they are confirmed", {}, async
 await test("a saved work keeps its scale and its proposals", {}, async (h) => {
   await open(h, drawing("01-plate"));
   assert.match(await h.text("reading-text"), /None is confirmed/);
+  // How many texts are in no size stands in sight in each step, and the list has as many.
+  const [, left] = (await h.text("reading-more")).match(/(\d+) texts of the drawing were not taken as sizes: .*title block \d+/) ?? [];
+  assert.ok(Number(left) > 0, await h.text("reading-more"));
+  await h.picture("left-out-1");
   await step(h, 2);
+  assert.equal(await h.run(`${h.id("others")}.open`), false);
+  assert.match(await h.text("left-out"), new RegExp(`^${left} texts of the drawing were not taken as sizes`));
+  assert.equal(await h.run(`document.querySelectorAll("#others-list button").length`), Number(left));
+  await h.picture("left-out-2");
   await row(h, "130 mm");
   await add(h);
   await h.click("cancel");
@@ -123,11 +131,30 @@ await test("what is not read is told", {}, async (h) => {
   for (const words of [/1 line with two arrows has no number/, /comments, stamps or form fields \(1\)/, /2 pages\. Only page 1 was read/]) assert.match(more, words);
   await step(h, 2);
   assert.equal(await h.run(`${h.id("others")}.open`), true, "the list is not closed");
+  assert.equal(await h.text("others-title"), "Not taken as sizes: 2 texts, and 1 other place to look at");
+  assert.match(await h.text("left-out"), /^2 texts of the drawing were not taken/);
   const others = await h.text("others-list");
   for (const words of [/belong to no size yet.*±0\.4/, /without a number.*200 points/, /form fields.*make it 210/]) assert.match(others, words);
   await h.picture("told");
   await h.click("to-3");
   assert.match(await h.text("summary"), /2 texts of the drawing are not taken as sizes and will not be in the file/);
+});
+
+// A length with "10 x 60" and one with a text of two words beside it.
+const SLOT = `BT /F1 10 Tf 185 203 Td (10 x 60) Tj ET BT /F1 10 Tf 185 103 Td (200) Tj ET BT /F1 10 Tf 212 103 Td (\\2610.1 TYP) Tj ET 1 w ${LINE(200)} ${LINE(100)}`;
+await test("a slot is no count and two words are told", {}, async (h) => {
+  await open(h, await h.file("slot.pdf", pages(1, SLOT, { ...FONT, page: "" })));
+  await h.run(`document.querySelector('[name="unit"][value="mm"]').click()`);
+  await step(h, 2);
+  assert.ok((await h.rows()).some((r) => /^\d+ 200 mm.*±0\.1 TYP/.test(r)), (await h.rows()).join("\n"));
+  assert.equal(await h.run(`${h.id("confirm-all")}.hidden`), true);
+  await h.picture("two-words");
+  await row(h, "10 x 60 mm");
+  await h.run(`[...document.querySelectorAll("#doubt-buttons button")].find((b) => b.textContent === "10").click()`);
+  assert.deepEqual(await h.run(`[${h.id("value")}.value, ${h.id("count")}.value, ${h.id("more")}.open]`), ["10", "1", true]);
+  await h.picture("slot");
+  await add(h);
+  assert.ok((await h.rows()).some((r) => /^\d+ 10 mm/.test(r)), (await h.rows()).join("\n"));
 });
 
 await test("the picture is the one of the drawing that is open", {}, async (h) => {

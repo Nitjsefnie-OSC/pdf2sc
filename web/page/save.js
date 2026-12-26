@@ -3,6 +3,7 @@
 import { problems, write } from "./check.js";
 import { flags, isOpen, scaleProblem } from "./judge.js";
 import { picture } from "./paint.js";
+import { leftOut } from "./proposals.js";
 import schema from "./schema.js";
 import { showTolerance, showValue } from "./values.js";
 import { $, app, KINDS, say } from "./work.js";
@@ -20,7 +21,7 @@ const unitProblem = () => (!app.work.drawing.unit && app.work.dimensions.some((d
 
 // The texts that are in no dimension are not in the file: said once more before it is saved.
 const rest = () => {
-  const n = (app.reading?.result.others ?? []).filter((o) => o.why !== "line").length;
+  const n = leftOut().length;
   return n ? ` ${n} ${n === 1 ? "text" : "texts"} of the drawing ${n === 1 ? "is" : "are"} not taken as sizes and will not be in the file: they stand below the list in step 2.` : "";
 };
 

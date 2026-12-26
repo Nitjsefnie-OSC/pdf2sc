@@ -7,7 +7,9 @@ import { parseTolerance, parseValue } from "./values.js";
 
 const NUMBER = String.raw`(?:\d+[ -]\d+ ?[/\u2044] ?\d+|\d+ ?[/\u2044] ?\d+|\d+[.,]\d+(?:[.,]\d+)?|\d+\.?|[.,]\d+)`;
 const SIGN = String.raw`(?:Ø|SØ|SR|R|DIA\.?|□)`;
-const TOLERANCE = String.raw`(?:± ?${NUMBER}|[+-] ?${NUMBER} ?/? ?[+-] ?${NUMBER})`;
+// Of two limits only a 0 needs no sign: +0.021 0. It is a number of its own: 60 +0.1 is not 6 with 0 +0.1.
+const ZERO = String.raw`(?<![\d.,])0(?:[.,]0*)?(?![\d.,])`;
+const TOLERANCE = String.raw`(?:± ?${NUMBER}|[+-] ?${NUMBER} ?/? ?[+-] ?${NUMBER}|[+-] ?${NUMBER}(?: ?/ ?| )${ZERO}|${ZERO}(?: ?/ ?| )[+-] ?${NUMBER})`;
 const UNIT = String.raw`(?:MM|INCH|IN\.?|")`;
 const BEHIND = String.raw`DIA\.?|RAD\.?|R|THRU(?: ALL)?|TYP\.?|REF\.?|MAX\.?|MIN\.?|BSC\.?|BASIC|HOLES?|PLACES?|PLCS?\.?|EQ\.? ?SP\.?|EQUALLY SPACED|[A-HJ-NP-Z]{1,2}\d{1,2}|B\.?C\.?`;
 const SIZE = new RegExp(String.raw`^(?:(?<count>\d{1,3}) ?(?:[X×](?= ?[Ø.\dRS□(])|(?:HOLES?|PLACES?|PLCS?\.?)(?= )) ?)?(?<sign>${SIGN})? ?(?<number>${NUMBER})(?<degree> ?(?:°|DEG\.?)(?: ?\d+ ?')?(?: ?\d+ ?")?)?(?<unit> ?${UNIT})? ?(?<tolerance>${TOLERANCE})?(?<tail> ?(?:°|${UNIT}))?(?<behind>(?: ?,? ?(?:${BEHIND})(?![A-Z]))*)(?: ?\(?(?<times>\d{1,3}) ?(?:X|PLACES?|PLCS?\.?|HOLES?)\)?)?$`, "d");
@@ -17,8 +19,9 @@ const CHAMFER = new RegExp(String.raw`^(?:\d{1,3} ?[X×] ?)?(?:${NUMBER} ?[X×] 
 // A size among other words: DRILL .213, .256 TO PIN, .7500 (.745).
 const AMONG = new RegExp(String.raw`^(?<before>[A-Z][A-Z .]{1,24} )?(?<size>(?:\d{1,3} ?[X×] ?)?${SIGN}? ?${NUMBER}(?: ?${TOLERANCE})?(?: ?(?:°|"|(?:MM|INCH|IN)(?![A-Z]))(?!\d))?)(?<words>[ ,;(+/±*-].{0,50})?$`, "d");
 // What can stand beside a size as a text of its own: a tolerance, a count, a word such as TYP or a fit.
-const ZERO = String.raw`0(?:[.,]0*)?`;
-const APART = new RegExp(String.raw`^\(?(${TOLERANCE}|[+-] ?${NUMBER}(?: ?/ ?| )${ZERO}|${ZERO}(?: ?/ ?| )[+-] ?${NUMBER}|[+-] ?(?=[\d ]*[.,/])${NUMBER}|\+ ?\d+)( ?(?:°|${UNIT}))?\)?$`);
+const APART = new RegExp(String.raw`^\(?(${TOLERANCE}|[+-] ?(?=[\d ]*[.,/])${NUMBER}|\+ ?\d+)( ?(?:°|${UNIT}))?\)?$`);
+// How many, and no size: 4 HOLES EQ SP.
+const MANY = /^\(?\d{1,3} ?(?:HOLES?|PLACES?|PLCS?)(?![A-Z])\D*$/;
 const TIMES = /^\(?(\d{1,3}) ?(?:[X×]|PLACES?|PLCS?\.?|HOLES?)\)?$/;
 // R10 alone is a radius and M6 a thread, no fit.
 const WORD = new RegExp(String.raw`^(?!S?R ?\d|M\d)\(?(?:(?:${BEHIND})(?![A-Z])[ ,]*)+\)?$`);
@@ -30,6 +33,8 @@ const upperOf = (s) => [...s].map((c) => (c.toUpperCase().length === c.length ? 
 
 // A letter that no person can read here: a sign of a font without a name, or a hole in the text.
 export const strange = (s) => /[\ue000-\uf8ff\ufffd\u0000-\u0008\u000e-\u001f]/.test(s);
+
+export const readable = (s) => [...s].map((c) => (strange(c) ? "?" : c)).join("");
 
 // Words that change nothing about the size itself.
 export const HARMLESS = /^(?:THRU(?: ALL)?|counterbore|countersink)$/i;
@@ -93,6 +98,10 @@ function size(r, whole, unit) {
   const kind = angle ? "angle" : /Ø|DIA/.test(sign + behind) ? "diameter" : /R$/.test(sign) || /\bR(?:AD\.?)?(?![A-Z])/.test(behind.replace(/REF/, "")) ? "radius" : "length";
   const plain = angle ? `${number}${degree.replace(/ /g, "").replace(/DEG\.?/, "°")}` : `${{ diameter: "Ø", radius: "R" }[kind] ?? ""}${number}${own.replace(/^ ?(?=")/, "")}`.replace(/(\d)(MM|IN)/, "$1 $2").toLowerCase().replace("ø", "Ø").replace("r", "R");
   const others = comma(number);
+  if (/Ø|DIA/.test(sign + behind) && /R/.test(sign + behind.replace(/REF|THRU|[A-Z]\d+/g, ""))) {
+    doubt(0.5, "The signs of a diameter and of a radius stand at the same number.");
+    words.push(inner);
+  }
   const { value = null, error } = parseValue(plain, kind, unit ?? (/mm/i.test(own) ? "mm" : "inch"));
   if (error) doubt(0.3, error);
   let limits = tolerance(r, m);
@@ -171,7 +180,7 @@ export function readRun(r, unit) {
   const inside = both.match(/(?<=\d) ?\[ ?[\d.,]+ ?(?:mm|in)?\]/gi);
   const text = inside ? inside.reduce((t, x) => t.replace(x, ""), both) : both.replace(/^\[ ?([^[\]]*?) ?\]$/, "$1");
   if (!/\d/.test(text) || text.length > 80) return null;
-  if (strange(text)) return /^[^A-Za-z]{2,20}$/.test(text) ? [{ ...NOTHING, hints: ["A letter of this text cannot be read."] }] : null;
+  if (strange(text)) return /^[^A-Za-z]{2,20}$/.test(text) ? [{ ...NOTHING, hints: [`A letter of this text cannot be read: ${readable(text)}`] }] : null;
   const read = parts(r, text, unit);
   if (inside) return second(read, inside);
   if (text !== both && read && read[0].kind !== "note") {
@@ -204,8 +213,9 @@ function parts(r, text, unit) {
   if (depth && depth.index === 0) return deep;
   if (depth) {
     const hole = size({ ...r, limits: undefined, pair: undefined }, text.slice(0, depth.index).replace(/ ?[Xx×]$/, ""), unit);
-    return hole && [...hole, ...deep];
+    return hole ? [...hole, ...deep] : unread(together(text, beside));
   }
+  if (MANY.test(upper)) return unread(together(text, beside));
   return size(r, text, unit) ?? among(r, text, unit) ?? unread(together(text, beside));
 }
 

@@ -137,11 +137,8 @@ export function sheetOf({ runs, near, lines, page, way }) {
     else if (NOTE.test(r.text) && /[A-Z]{3}/i.test(r.text) && !/HOLES|PLACES|PLCS/i.test(r.text)) others.set(r, "note");
     else if (em < 1) others.set(r, "note");
   }
-  // A number of the sheet, 1/2 in the cell SHEET, is no scale. Beside a scale with a colon, or nearer to that word
-  // than to the word SCALE, a pair with a slash is taken as one.
-  const cell = (word, at) => Math.min(...runs.filter((r) => word.test(r.text) && titled(up(middle(r)))).map((r) => distance(middle(r), at)));
-  const colon = found.some((s) => s.title && !s.slash);
-  const block = found.filter((s) => s.title && (s.label || !s.slash || !(colon || cell(/\b(?:SHEET|PAGE)\b/i, s.at) < cell(/\bSCALE\b/i, s.at))));
+  // A pair with a slash that is the number of the sheet, 1/2 in the cell SHEET, is no scale.
+  const block = found.filter((s) => s.title && (s.label || !s.slash || !sheetNumber(up(s.at), { runs, near, up, turn, far: size[0] + size[1] })));
   const named = found.filter((s) => s.label);
   const one = (list) => (list.length && list.every((s) => Math.abs(s.of / s.to - list[0].of / list[0].to) < 1e-9) ? list[0] : null);
   const scale = one(block.filter((s) => s.label)) ?? one(block) ?? (block.length ? null : one(named));
@@ -149,6 +146,29 @@ export function sheetOf({ runs, near, lines, page, way }) {
   const label = block.filter((s) => s.label);
   const unsure = scale ? [] : [...new Set((label.length ? label : block.length ? block : named).map((s) => s.text))];
   return { others, scale, unsure, views: named.filter((s) => !s.title && s !== scale) };
+}
+
+// Does this place stand in the sheet's own cell? Lines go around that cell on all four sides, and it holds the word
+// SHEET or PAGE, no other word of a title block and no second number. In every other case the pair stays a scale, so
+// that the page asks: where the words stand and how far away says nothing.
+function sheetNumber(at, { runs, near, up, turn, far }) {
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  const back = ([x, y]) => [x * cos + y * sin, y * cos - x * sin];
+  const cell = [-Infinity, -Infinity, Infinity, Infinity];
+  for (const i of [0, 1]) {
+    const ray = [-far, far].map((d) => back(i ? [at[0], at[1] + d] : [at[0] + d, at[1]]));
+    for (const { line } of near.in(boxOf(ray))) {
+      if (!line) continue;
+      const b = boxOf([up(line[0]), up(line[1])]);
+      if (b[i + 2] - b[i] > 0.4 || b[1 - i] > at[1 - i] || b[3 - i] < at[1 - i]) continue;
+      if (b[i] < at[i]) cell[i] = Math.max(cell[i], b[i]);
+      else cell[i + 2] = Math.min(cell[i + 2], b[i]);
+    }
+  }
+  if (!cell.every(Number.isFinite)) return false;
+  const inside = runs.filter((r) => inBox(up(middle(r)), cell, 0)).map((r) => r.text);
+  const words = inside.filter((t) => !/^\(?\d/.test(t));
+  return inside.length - words.length === 1 && words.some((t) => /\b(?:SHEET|PAGE)\b/i.test(t)) && !words.some((t) => /\d/.test(t) || TITLE.test(t.replace(/\bSHEET\b/gi, "")));
 }
 
 // A number alone in a circle is the number of a part or of a step.

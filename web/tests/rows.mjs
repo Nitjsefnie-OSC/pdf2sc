@@ -108,6 +108,70 @@ check("a scale with a slash stays one below its word", () => {
   assert.deepEqual([block([["Scale", "1/2"], ["Sheet", "1/1"]])].map((s) => s && s.of / s.to), [0.5]);
 });
 
+// The cells above with their values `at` points right of the labels, two dimension lines of another scale when `dims`,
+// and without the line between the first two cells when `open`.
+function titled(cells, at, { dims = true, open = false } = {}) {
+  const lines = [[[300, 320], [590, 320]], [[300, 390], [590, 390]], [[300, 320], [300, 390]], [[590, 320], [590, 390]], [[300, 355], [590, 355]], [[400, 320], [400, open ? 355 : 390]], [[500, 320], [500, 390]]];
+  const texts = [text("Title", 304, 330, 8), text("Material", 404, 330, 8), text("DIMENSIONS IN MM", 40, 300, 10), ...cells.flatMap(([head, value], i) => [text(head, 304 + 100 * i, 364, 8), text(value, 304 + at + 100 * i, 382, 10)])];
+  return page(both({ lines, texts }, ...(dims ? [level("100", 50, 250, 118, 130), level("50", 300, 400, 118, 340)] : [])));
+}
+for (const at of [10, 40, 50, 60, 74]) {
+  check(`a scale 1/2 that stands ${at} points right in its cell is asked about when the lengths say something else`, () => {
+    for (const sheet of ["1 of 1", "1/1"]) {
+      const { scale } = titled([["Scale", "1/2"], ["Sheet", sheet]], at);
+      assert.deepEqual([scale.state, scale.said?.text], ["differ", "1:2"], sheet);
+    }
+  });
+  check(`and is offered without lengths, ${at} points right`, () => {
+    const { scale } = titled([["Scale", "1/2"], ["Sheet", "1 of 1"]], at, { dims: false });
+    assert.deepEqual([scale.state, scale.said?.text], ["words", "1:2"]);
+  });
+  check(`the number of the sheet is none, ${at} points right in its cell`, () => {
+    assert.equal(titled([["Mass", "3 kg"], ["Sheet", "1/2"]], at).scale.said, null);
+  });
+}
+check("a value in a cell with both words is kept", () => {
+  assert.equal(titled([["Scale", "1/2"], ["Sheet", "1 of 1"]], 60, { open: true }).scale.said?.text, "1:2");
+});
+check("a pair with a slash outside of the cell of the sheet is not dropped in silence", () => {
+  const got = titled([["Scale", "1:2"], ["Stock", "3/8"]], 40);
+  assert.equal(got.scale.said, null);
+  assert.ok(got.tell.some((t) => t.startsWith("The sheet names more than one scale") && t.includes("1:2") && t.includes("3:8")), got.tell.join());
+});
+
+// Two limits, their bar or a dimension line between them. `more`: other parts of the page.
+const MM = { texts: [text("DIMENSIONS IN MM", 40, 380, 10)] };
+const limits = (y, low, more) => page(both(MM, more, { texts: [text("20.10", 130, y), text("20.05", 130, low)] }));
+const bare = (...level_) => ({ ...level(...level_), texts: [] });
+const oneSize = (got) => assert.deepEqual(got.sizes.map((s) => [s.text, s.tolerance?.upper, s.tolerance?.lower, s.points.length]), [["20.10", 0, -0.05, 2]]);
+check("two limits with a bar between them stay limits", () => {
+  oneSize(limits(96, 114, both(bare("", 128, 168.2, 118, 0), { lines: [[[129, 99.5], [167, 99.5]]] })));
+});
+check("two limits with a bar, in a box", () => {
+  const box = [[[126, 82], [170, 82]], [[126, 117], [170, 117]], [[126, 82], [126, 117]], [[170, 82], [170, 117]], [[126, 99.5], [170, 99.5]]];
+  oneSize(limits(96, 114, both(bare("", 60, 240, 120, 0), { lines: box })));
+});
+check("one limit above and one below their dimension line stay limits", () => {
+  oneSize(limits(115, 131, bare("", 60, 240, 118, 0)));
+});
+check("two sizes in rows with open arrows are two sizes", () => {
+  const open = (t, x0, x1, y, x) => {
+    const legs = [[x0, 1], [x1, -1]].flatMap(([tip, s]) => [[[tip, y], [tip + 8 * s, y + 1.6]], [[tip, y], [tip + 8 * s, y - 1.6]]]);
+    return { lines: [[[x0, 20], [x0, y + 5]], [[x1, 20], [x1, y + 5]], [[x0, y], [x1, y]], ...legs], texts: [text(t, x, y - 3)] };
+  };
+  const got = page(both(open("83.75", 50, 217, 100, 120), open("76.25", 60, 212, 122.7, 122)));
+  assert.deepEqual(said(got), [["length", 76.25, 2], ["length", 83.75, 2]]);
+});
+
+for (const [mm, inch] of [["0.8", "[.03]"], ["0.4", "[.02]"], ["0.3", "[.01]"], ["0.2", "[.01]"], ["4", "[.2]"], ["1.5", "[.06]"]]) check(`${mm} over ${inch} is one size in two units`, () => {
+  const got = page(both(MM, bare("", 60, 240, 120, 0), { texts: [text(mm, 140, 101), text(inch, 140, 117)] }));
+  assert.deepEqual(got.sizes.map((s) => [s.value, s.points.length]), [[Number(mm), 2]]);
+  assert.ok(got.sizes[0].hints.some((h) => h.includes("the same size in inches")));
+});
+check("R0.4 over [R.02] is one radius", () => {
+  assert.deepEqual(page(both(MM, { texts: [text("R0.4", 140, 101), text("[R.02]", 140, 117)], lines: [[[20, 300], [90, 300]]] })).sizes.map((s) => s.text), ["R0.4"]);
+});
+
 // The same page in another order, and with its lines drawn from the other end, is read in the same way.
 const warn = console.warn;
 console.warn = () => {}; // pdf.js misses the canvas of a browser, which reading does not need

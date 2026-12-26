@@ -187,10 +187,12 @@ export function secondUnit(items, unit) {
     const [a, b] = [mm.r, inch.r];
     if (mm === inch || second.has(a) || second.has(b) || Math.abs(a.y - b.y) > 2 * a.size || dot(a.along, b.along) < 0.999 || Math.min(a.x1, b.x1) < Math.max(a.x0, b.x0)) continue;
     const digits = inch.main.text.split(/[.,]/)[1]?.length ?? 0;
-    if (Math.abs(mm.main.value / 25.4 - inch.main.value) > Math.min(0.6 * 10 ** -digits, 0.03 * inch.main.value)) continue;
+    // Square brackets say that it is a second unit: then only the last digit is rounded, .8 [.03]. Without them it must fit better.
+    const bracket = /[[\]]/.test(a.text + b.text);
+    if (Math.abs(mm.main.value / 25.4 - inch.main.value) > Math.min(0.6 * 10 ** -digits, bracket ? Infinity : 0.03 * inch.main.value)) continue;
     if (mm.main.kind !== inch.main.kind && mm.main.signed && inch.main.signed) continue;
     const [main, other] = unit === "mm" ? [mm, inch] : [inch, mm];
-    if (!unit && !/[[\]]/.test(a.text + b.text)) continue;
+    if (!unit && !bracket) continue;
     second.set(other.r, main);
     const box = { x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), low: Math.min(a.low, b.low), high: Math.max(a.high, b.high) };
     main.main.hints.push(`Beside it stands the same size in ${main === mm ? "inches" : "millimeters"}: ${[other.r.text, ...(other.r.limits ?? other.r.pair ?? [])].join(" ")}.`);

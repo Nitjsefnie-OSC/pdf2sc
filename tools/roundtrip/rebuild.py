@@ -119,11 +119,23 @@ def turned(got, side, ends):
     if not known:
         raise NotBuilt("no diameters, so it is no turned part" if not ends else "a diameter without a size")
 
+    known.sort()
+    if any(r > s + 1e-6 for (_, r), (_, s) in zip(known, known[1:])):
+        raise NotBuilt("two diameters too close to tell apart")
+    shown = set()
+
     def radius(on_page):
         best = min(known, key=lambda k: abs(k[0] - on_page))
         if not near(best[0], on_page, 0.6):
             raise NotBuilt("a diameter without a size")
+        shown.add(best[1])
         return best[1]
+
+    def along(a, b, place):
+        """The true radius of a side at a true place: only its two ends have a size, a cone runs straight between them."""
+        r, s = radius(middle - a[1]), radius(middle - b[1])
+        x, y = (solver.true(side, 0, p[0])[1] for p in (a, b))
+        return r if r == s else r + (s - r) * (place - x) / (y - x)
 
     hatch = [1 for group in got["drawn"] for a, b, dash in group["lines"] if not dash and near(abs(a[0] - b[0]), abs(a[1] - b[1]), 0.1) and math.dist(a, b) > 0.7
              and all(side.x0 - 1 < p[0] < side.x1 + 1 and side.y0 - 1 < p[1] < side.y1 + 1 for p in (a, b)) and [a, b] not in [list(x) for x in side.lines]]
@@ -140,20 +152,21 @@ def turned(got, side, ends):
         rims = []
         for a, b in upper:
             if a[0] < at < b[0]:
-                height = lambda x: middle - (a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]))
-                rims.append((height(at), height(low), height(high)))
+                rims.append((middle - (a[1] + (b[1] - a[1]) * (at - a[0]) / (b[0] - a[0])), a, b))
         rims.sort()
         if not rims:
             raise NotBuilt("a turned part with a gap in its outline")
         if len(rims) > 1 and not hatch:
             raise NotBuilt("a hollow without a hatched section")
         span = [solver.true(side, 0, x)[1] for x in (low, high)]
-        rims = [(radius(r[1]), radius(r[2])) for r in rims]
+        rims = [[along(a, b, x) for x in span] for _, a, b in rims]
         outer += [(span[0], rims[-1][0]), (span[1], rims[-1][1])]
         # From the outside to the axis, material and hollow take turns.
         for i in range(len(rims) - 2, -1, -2):
             floor = rims[i - 1] if i else (0.0, 0.0)
             hollows.append([(span[0], floor[0]), (span[0], rims[i][0]), (span[1], rims[i][1]), (span[1], floor[1])])
+    if {r for _, r in known} - shown:
+        raise NotBuilt("a diameter that the side view does not show")
     script = Script()
     contour = [(outer[0][0], 0.0), *outer, (outer[-1][0], 0.0)]
     for k, points in enumerate([contour, *hollows]):

@@ -56,6 +56,7 @@ class Needs:
         self.planes = {}  # (axis, number): faces
         self.rounds = []
         self.rims = []  # circles of cones: (Round-like, place on the axis)
+        self.slants = set()  # the axes along which a slanted face is seen as a line
         self.ties = []  # (axis, place, place of the flat face, round, sign): place = face + sign * radius
         self._flat()
         self._round()
@@ -90,6 +91,7 @@ class Needs:
 
     def _slanted(self, i, f, along):
         """A slanted face is fixed by its two ends, seen along the axis that it runs with."""
+        self.slants.add(along)
         b, c = [a for a in range(3) if a != along]
         way = (-f["normal"][c], f["normal"][b])
         ends, smooth = [], []

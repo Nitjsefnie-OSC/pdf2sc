@@ -179,7 +179,7 @@ def outer_loop(view):
     if not ways:
         raise NotBuilt("a view without a closed outline")
     start = min(ways, key=lambda i: (round(corners[i][0], 1), corners[i][1]))
-    loop, here, came = [], start, math.pi / 2  # as if it came from above, going down along the left side
+    loop, here, came = [], start, -math.pi / 2  # as if it came from below, going up along the left side
     for _ in range(4 * len(pieces) + 4):
         back = came + math.pi
         # The next way clockwise from where it came from is the outermost one; the way back itself comes last.
@@ -189,8 +189,18 @@ def outer_loop(view):
         came = angle if n is None else angle + view.arcs[n]["sweep"] * (1 if forward else -1)
         here = to
         if here == start:
-            return straight([(corners[i], None if n is None else view.arcs[n], f) for i, n, f in loop])
+            found = straight([(corners[i], None if n is None else view.arcs[n], f) for i, n, f in loop])
+            if not as_large(found, view):
+                raise NotBuilt("an outline that is not the outermost one")
+            return found
     raise NotBuilt("a view without a closed outline")
+
+
+def as_large(loop, view):
+    """Does the loop reach as far as the view on all four sides?"""
+    boxes = [(*p, *p) for p, _, _ in loop] + [(min(x), min(y), max(x), max(y)) for x, y in (zip(*arc_box(arc)) for _, arc, _ in loop if arc)]
+    ends = [side(b[k] for b in boxes) for k, side in enumerate((min, min, max, max))]
+    return all(near(a, b, 1.0) for a, b in zip(ends, (view.x0, view.y0, view.x1, view.y1)))
 
 
 def straight(loop):

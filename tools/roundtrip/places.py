@@ -6,7 +6,7 @@ import math
 from linework import NotBuilt, end_of, near, whole
 from score import circle
 
-AGREE = 0.02  # mm: two ways to one place may differ by this, from rounding on the sheet
+AGREE = 0.004  # mm: two ways to one place may differ by this, from rounding on the sheet
 # For each view: which axis runs along the paper's x and y, and its sign to the right and down.
 RUNS = {"front": ((0, 1), (1, -1)), "above": ((0, 1), (2, 1)), "right": ((2, -1), (1, -1)), "left": ((2, 1), (1, -1)), "below": ((0, 1), (2, -1))}
 

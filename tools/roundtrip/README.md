@@ -16,7 +16,7 @@ python3 tools/roundtrip/roundtrip.py --sorted target/sorted --root target/librar
 
 Other sources: `roundtrip.py <STEP files or folders>` takes any file, and `own_parts.py <folder>` makes 20 made-up parts, each in two sizes. Results are refused inside of the repository, except below `target/`. **Never commit those of private parts:** the journals name the files.
 
-Tests: `test_roundtrip.py`, `test_whole.py`, `test_smooth.py`.
+Tests: `test_roundtrip.py`, `test_whole.py`, `test_smooth.py`, `test_same.py`.
 
 ## The way of a part
 

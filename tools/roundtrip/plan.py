@@ -22,11 +22,31 @@ def outward(arc):
     return arc["centre"][0] + (0 if abs(arc["sweep"]) > 6.2 else arc["radius"] * math.cos(middle))
 
 
+def hollow_cone(needs):
+    """Does a cone of a turned part lie inside of another round face?"""
+    spans = [(r.low, r.high, r.radius, r.radius) for r in needs.rounds]
+    cones = {}
+    for rim, _ in needs.rims:
+        cones.setdefault(rim.faces[0], []).append((rim.low, rim.radius))
+    for face, ends in cones.items():
+        f = needs.shape.faces[face]
+        ends = sorted(ends if len(ends) == 2 else [*ends, (f["origin"][needs.rims[0][0].axis], 0.0)])
+        cones[face] = (ends[0][0], ends[1][0], ends[0][1], ends[1][1])
+    spans += cones.values()
+    wide = lambda s, x: s[2] + (s[3] - s[2]) * (x - s[0]) / (s[1] - s[0])
+    for s in cones.values():
+        for t in spans:
+            low, high = max(s[0], t[0]), min(s[1], t[1])
+            if high - low > EPS and wide(t, (low + high) / 2) > wide(s, (low + high) / 2) + EPS:
+                return True
+    return False
+
+
 class Plan:
     def __init__(self, needs, spin):
         self.needs, self.shape, self.spin = needs, needs.shape, spin
         self.lengths, self.rounds, self.miss, self._held = [], [], needs.shape.gaps.miss, {}
-        self.cut = spin and any(r.hollow for r in needs.rounds)
+        self.cut = spin and (any(r.hollow for r in needs.rounds) or hollow_cone(needs))
         self.known = [set(), set(), set()]
         self.root = [self._root(a) for a in range(3)]
         self._sizes()
@@ -39,6 +59,9 @@ class Plan:
             self.views.append("left")
         if not spin and not {"above", "right"} & set(self.views):
             self.views.append("above")
+        for axis in () if spin else needs.slants:  # without this view a wedge looks like a block
+            if all(VIEWS[v][2][0] != axis for v in self.views):
+                self.views.append(min((v for v in VIEWS if VIEWS[v][2][0] == axis), key=COST.get))
 
     # --- radii and diameters
 

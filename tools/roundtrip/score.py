@@ -5,6 +5,7 @@ import math
 import re
 
 NEAR = 1.5  # points
+ON = 0.5  # points: this near to a circle is on it
 FAR = 30  # points: a reading further from a text is not of that text
 
 
@@ -31,7 +32,8 @@ def joined(size, got):
     if not c:
         return False
     if size.get("circles"):
-        return any(math.dist(c[:2], o[:2]) < NEAR and abs(c[2] - o[2]) < NEAR for o in size["circles"])
+        # The circle through three points close together is not exact; then it counts that all of them lie on the right one.
+        return any(math.dist(c[:2], o[:2]) < NEAR and abs(c[2] - o[2]) < NEAR or all(abs(math.dist(p, o[:2]) - o[2]) < ON for p in points) for o in size["circles"])
     a, b = size["tips"]
     return math.dist(c[:2], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) < NEAR and abs(c[2] - math.dist(a, b) / 2) < NEAR
 

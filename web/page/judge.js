@@ -3,7 +3,7 @@
 // docs/decisions/2-web-page.md. Original code.
 
 import { angle, circle, distance } from "./geometry.js";
-import { parseValue, plain, unitSign } from "./values.js";
+import { plain, saysValue, unitSign } from "./values.js";
 
 export const KINDS = { length: "Length", diameter: "Diameter", radius: "Radius", angle: "Angle", note: "Note" };
 export const POINTS = { length: 2, diameter: 3, radius: 3, angle: 3, note: 1 };
@@ -54,16 +54,20 @@ export function flags(d, drawing) {
   if (agrees(d, drawing) === false) {
     out.push({ flag: "differs", sign: "≠", text: `Does not fit: measures ${plain(measure(d, drawing), 2)}${unitSign(d.unit)}` });
   }
-  if (d.value !== null) {
-    const typed = parseValue(d.text, d.kind, d.unit);
-    if (typed.value !== undefined && Math.abs(typed.value - d.value) > 1e-6 * d.value) {
-      out.push({ flag: "differs", sign: "≠", text: `The text says ${d.text}, the value is ${plain(d.value)}` });
-    }
+  // Also a text that cannot be read as a value here, such as 120 mm after the drawing was set to inches.
+  if (d.value !== null && !saysValue(d)) {
+    out.push({ flag: "differs", sign: "≠", text: `Does not fit: the text says ${d.text}, the value is ${plain(d.value)}${unitSign(d.unit)}` });
   }
   if (d.corrected_from) {
     out.push({ flag: "corrected", sign: "✎", text: `Corrected, was ${d.corrected_from.text ?? "without a value"}` });
   }
   return out;
+}
+
+// The same for the text of the scale: what is wrong, or null.
+export function scaleProblem({ scale, unit }) {
+  if (!scale || saysValue({ text: scale.text, kind: "length", unit, value: scale.distance })) return null;
+  return `The scale does not fit: its text says ${scale.text}, the value is ${plain(scale.distance)}${unitSign(unit)}. Mark a known length again.`;
 }
 
 export const isOpen = (list) => list.some(({ flag }) => flag !== "corrected");

@@ -88,4 +88,23 @@ assert.match(compare(line(48), drawing).text, /measure 40 mm\. That does not fit
 assert.match(compare(line(40), { ...drawing, scale: null }).text, /scale is not set/);
 assert.equal(showValue({ ...d("diameter", [], 9), text: "9" }), "Ø9 mm");
 assert.equal(showValue({ ...d("length", [], 3.4375), text: "3 7/16", unit: "inch" }), "3 7/16 (3.4375 inch)");
+
+// The unit of the drawing is changed after 120 mm was typed: the text and the value do not fit any more.
+const changed = { ...line(40), text: "40 mm", unit: "inch" };
+assert.deepEqual(names({ ...line(40), text: "40 mm" }), []);
+assert.match(flags(changed, { ...drawing, scale: null }).map((f) => f.text).join(), /the text says 40 mm, the value is 40 inch/);
+assert.equal(showValue(changed), "40 mm (40 inch)");
+const { scaleProblem } = await from("judge.js");
+assert.equal(scaleProblem({ unit: "mm", scale: { ...drawing.scale, text: "100 mm" } }), null);
+assert.match(scaleProblem({ unit: "inch", scale: { ...drawing.scale, text: "100 mm" } }), /its text says 100 mm, the value is 100 inch/);
+
+// The label of a mark that is seen at the edge of the screen stays on the screen.
+const { drawMarks } = await from("paint.js");
+const nothing = () => {};
+const context = new Proxy({ measureText: (t) => ({ width: t.length * 8 }) }, { get: (o, k) => o[k] ?? nothing, set: () => true });
+const edge = { drawing, dimensions: [{ ...d("length", [[4, 100], [4, 300]], 66.7), id: "d1" }, { ...d("length", [[-900, 100], [-900, 300]], 66.7), id: "d2" }] };
+const labels = drawMarks(context, [1, 0, 0, 1, 0, 0], edge, { chosen: "d1", room: [390, 350] });
+const { x, w } = labels.get("d1");
+assert.ok(x - w / 2 >= 0, `the label begins at ${x - w / 2}`);
+assert.ok(labels.get("d2").x < -800, "a mark that is not on the screen has no label there");
 console.log("values and measures: ok");

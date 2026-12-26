@@ -135,7 +135,7 @@ export class Stage {
       c.drawImage(this.sharp.bitmap, 0, 0, this.w, this.h);
       c.restore();
     } else this.sharpen(m, key);
-    this.labels = drawMarks(c, m, this.work, { chosen: this.chosen });
+    this.labels = drawMarks(c, m, this.work, { chosen: this.chosen, room: [this.w, this.h] });
     drawPoints(c, m, this.points, this.kind);
     if (this.cursor) drawCross(c, apply(m, this.cursor));
     if (this.loupe) this.magnify(c);

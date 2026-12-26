@@ -32,7 +32,9 @@ await test("the whole work with a mouse", {}, async (h) => {
   await press(plate(0, 40));
   await press(plate(120, 40));
   await type("distance", "120");
-  await click("to-2"); // leaving is allowed at any time, and what was half done is gone
+  await click("to-2"); // leaving is allowed at any time; what was half done is gone only after a yes
+  await click("ask-yes");
+  await h.until(`!${h.id("step-2")}.hidden`);
   await run(`document.querySelector('[data-step="1"]').click()`);
   assert.equal(await run(`${h.id("scale-form")}.hidden`), true);
   await click("set-scale");
@@ -143,8 +145,9 @@ await test("the whole work with a mouse", {}, async (h) => {
   await picture("5-magnifier");
   await release();
   assert.match(await text("measured"), /That fits/);
-  await h.key("Escape");
-  await click("cancel");
+  await h.key("Escape"); // the point was moved: the page asks
+  await click("ask-yes");
+  await h.until(`${h.id("dimension")}.hidden`);
 
   // The marks stay in place when the drawing is zoomed, moved and turned: the same points of the page,
   // and on the screen a mark still lies on its line.

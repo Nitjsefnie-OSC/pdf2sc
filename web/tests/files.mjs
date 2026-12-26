@@ -61,14 +61,14 @@ export function pdf(objects) {
   return Buffer.concat(parts);
 }
 
-// A PDF with `count` pages that all show the same content.
-export function pages(count, content, { box = "0 0 600 400", catalog = "", page = "", resources = "", more = [] } = {}) {
+// A PDF with `count` pages that all show the same content; `boxes` gives pages a size of their own.
+export function pages(count, content, { box = "0 0 600 400", boxes = [], catalog = "", page = "", resources = "", more = [] } = {}) {
   const kids = Array.from({ length: count }, (_, i) => `${4 + more.length + i} 0 R`).join(" ");
   return pdf([
     `<< /Type /Catalog /Pages 2 0 R ${catalog} >>`,
     `<< /Type /Pages /Kids [${kids}] /Count ${count} >>`,
     ["/Filter /FlateDecode", deflateSync(content)],
     ...more,
-    ...Array.from({ length: count }, () => `<< /Type /Page /Parent 2 0 R /MediaBox [${box}] /Contents 3 0 R /Resources << ${resources} >> ${page} >>`),
+    ...Array.from({ length: count }, (_, i) => `<< /Type /Page /Parent 2 0 R /MediaBox [${boxes[i] ?? box}] /Contents 3 0 R /Resources << ${resources} >> ${page} >>`),
   ]);
 }

@@ -2,9 +2,9 @@
 // inches make a wrong part. Original code.
 
 import { distance, straighten, tidyTurn } from "./geometry.js";
-import { perPage } from "./judge.js";
-import { parseValue, plain, unitSign } from "./values.js";
-import { $, app, ask, collect, HINTS, say, stopTask } from "./work.js";
+import { perPage, scaleProblem } from "./judge.js";
+import { parseValue, plain, showValue, unitSign } from "./values.js";
+import { $, app, ask, collect, forms, HINTS, mayLeave, say, stopTask } from "./work.js";
 
 const units = () => [...document.querySelectorAll('input[name="unit"]')];
 
@@ -34,7 +34,23 @@ const scaleTask = () => ({
   stopped() {
     $("scale-form").hidden = true;
   },
+  stop: "scale",
 });
+
+// What is typed in step 1 and not kept yet: the known length, or a turn while its field has the focus.
+function typed() {
+  const text = $("distance").value.trim();
+  if (text && !$("scale-form").hidden) return `the known length (${text})`;
+  const turn = $("turn");
+  return app.work && app.step === 1 && (turn.validity.badInput || Number(turn.value) !== app.work.drawing.turn) ? "the new turn" : "";
+}
+
+export async function stopScale() {
+  if (!(await mayLeave())) return;
+  stopTask();
+  showScale();
+  say("Turn the drawing upright, then set the scale.");
+}
 
 // Shows the state of step 1; with `points`, the two ends of the scale stay on the drawing and can be moved.
 export function showScale(points = true) {
@@ -42,10 +58,13 @@ export function showScale(points = true) {
   $("turn").value = turn;
   for (const radio of units()) radio.checked = radio.value === unit;
   $("set-scale").textContent = scale ? "Mark another known length" : "Mark a known length";
-  $("scale-now").classList.toggle("good", Boolean(scale));
-  if (scale) {
+  const wrong = scaleProblem(app.work.drawing);
+  $("scale-now").classList.toggle("good", Boolean(scale) && !wrong);
+  $("scale-now").classList.toggle("bad", Boolean(wrong));
+  if (wrong) $("scale-now").textContent = wrong;
+  else if (scale) {
     const size = [page.width, page.height].map((n) => plain(n * perPage(app.work.drawing), 0)).join(" x ");
-    $("scale-now").textContent = `The scale is set: the marked length is ${scale.text}${unitSign(unit)}. The whole page is then ${size}${unitSign(unit)} at the size of the part.`;
+    $("scale-now").textContent = `The scale is set: the marked length is ${showValue({ kind: "length", text: scale.text, value: scale.distance, unit })}. The whole page is then ${size}${unitSign(unit)} at the size of the part.`;
   } else $("scale-now").textContent = "The scale is not set yet. You can mark dimensions without it, but then the page cannot check your numbers.";
   if (points && app.step === 1 && !app.stage.tool && $("scale-form").hidden) {
     if (scale) collect(scaleTask(), [scale.from, scale.to]);
@@ -87,15 +106,19 @@ function setScale(e) {
 export function startScale() {
   $("turn-left").onclick = () => turnTo(app.work.drawing.turn - 90);
   $("turn-right").onclick = () => turnTo(app.work.drawing.turn + 90);
+  forms.push(typed);
   $("turn").onchange = () => {
     const n = $("turn").valueAsNumber;
+    if (!Number.isFinite(n)) say("The turn must be a number of degrees, such as 1.2. It is as before.", true);
     turnTo(Number.isFinite(n) ? n : app.work.drawing.turn);
   };
-  $("straighten").onclick = () => {
+  $("straighten").onclick = async () => {
+    if (!(await mayLeave())) return;
     stopTask();
     collect({
       kind: "length",
       need: 2,
+      stop: "straighten",
       hints: ["Press one end of a line that should be level or upright.", "Press the other end of this line."],
       full([p, q]) {
         const before = app.work.drawing.turn;
@@ -106,12 +129,14 @@ export function startScale() {
     });
     $("view").focus();
   };
-  $("set-scale").onclick = () => {
+  $("set-scale").onclick = async () => {
+    if (!(await mayLeave())) return;
     stopTask();
     $("distance").value = "";
     collect(scaleTask());
     $("view").focus();
   };
   $("scale-form").onsubmit = setScale;
+  for (const id of ["stop-straighten", "stop-scale", "scale-cancel"]) $(id).onclick = stopScale;
   for (const radio of units()) radio.onchange = () => changeUnit(radio);
 }

@@ -13,7 +13,7 @@ export const app = {
   stage: null,
   saved: "", // the work as it was last saved or opened
   step: 1,
-  task: null, // {kind, hints, need, full(points), moved(points), stopped()}: what the points are for
+  task: null, // {kind, hints, need, full(points), moved(points), stopped(), stop}: what the points are for
 };
 
 export function newWork({ sha256, kind, pages }, number, { width, height, unit }) {
@@ -37,7 +37,17 @@ export function newWork({ sha256, kind, pages }, number, { width, height, unit }
 }
 
 export const hasMarks = () => Boolean(app.work && (app.work.dimensions.length || app.work.drawing.scale));
-export const isChanged = () => hasMarks() && write(app.work) !== app.saved;
+export const isChanged = () => Boolean(app.work) && write(app.work) !== app.saved;
+
+// Each form says here what is typed in it and not kept yet: a function that gives a text, or "".
+export const forms = [];
+export const isTyped = () => forms.some((typed) => typed());
+
+// Each way out of a form goes through here first: true when nothing gets lost, or the person agrees.
+export async function mayLeave() {
+  const typed = forms.map((f) => f()).find(Boolean);
+  return !typed || ask(`This is not kept yet: ${typed}. Leave it and lose it?`, "Yes, lose it");
+}
 
 export function say(message, bad = false) {
   for (const id of ["status", "hint"]) {
@@ -49,10 +59,11 @@ export function say(message, bad = false) {
 // Asks before something is lost. Resolves to true or false; Escape is false.
 export function ask(question, yes) {
   const box = $("ask");
+  if (box.open) return Promise.resolve(false); // one question at a time
   $("ask-text").textContent = question;
   $("ask-yes").textContent = yes;
   box.returnValue = "";
-  if (!box.open) box.showModal();
+  box.showModal();
   return new Promise((done) => {
     $("ask-yes").onclick = () => box.close("yes");
     $("ask-no").onclick = () => box.close("");
@@ -68,7 +79,13 @@ export function collect(task, points = []) {
   const tool = Boolean(task) && points.length < (task.need ?? 0);
   app.stage.set({ tool, points: [...points], kind: task?.kind ?? null });
   $("view").classList.toggle("set", tool);
+  showStop(tool);
   if (tool) hint();
+}
+
+// The Cancel button beside the button that started the points.
+function showStop(on) {
+  for (const b of document.querySelectorAll("[data-stop]")) b.hidden = !on || b.dataset.stop !== app.task.stop;
 }
 
 export function stopTask() {
@@ -96,6 +113,7 @@ export const onPoints = {
     if (points.length < task.need) return hint();
     stage.set({ tool: false });
     $("view").classList.remove("set");
+    showStop(false);
     say("Drag a point to move it.");
     return task.full(points);
   },

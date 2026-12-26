@@ -7,7 +7,7 @@
 let limits;
 let pdfjs = null;
 let data = null; // of pdf.js: name -> bytes
-let open = null; // {kind, bytes, doc, page, picture, task}
+let open = null; // {kind, bytes, doc, page, turning, picture, task}; page: the last one that was shown
 
 // pdf.js leaves out what it cannot draw and only warns. The person has to know it (AGENTS.md, no silent
 // guess), so the worker listens to these warnings.
@@ -49,7 +49,10 @@ class FilterFactory {
 class BinaryDataFactory {
   async fetch({ kind, filename }) {
     const folder = { cMapUrl: "cmaps/", standardFontDataUrl: "standard_fonts/", wasmUrl: "wasm/" }[kind];
-    const found = data.get(folder + filename);
+    // For Helvetica and Arial pdf.js asks for its Liberation Sans, which is not in this page (GPL,
+    // web/vendor.py). Arimo has the same widths; slanted letters are drawn upright.
+    const name = filename.replace(/^LiberationSans-(Bold)?.*$/, (_, bold) => `Arimo-${bold ?? "Regular"}.ttf`);
+    const found = data.get(folder + name);
     if (!found) throw new Error(`${filename} is not in this page`);
     return found.slice();
   }
@@ -124,7 +127,7 @@ async function openPicture() {
 const hex = (buffer) => [...new Uint8Array(buffer)].map((x) => x.toString(16).padStart(2, "0")).join("");
 
 async function start({ bytes, kind }) {
-  open = { bytes: new Uint8Array(bytes), kind, doc: null, page: null, picture: null, task: null };
+  open = { bytes: new Uint8Array(bytes), kind, doc: null, page: null, turning: false, picture: null, task: null };
   const sha256 = hex(await crypto.subtle.digest("SHA-256", open.bytes));
   if (kind === "pdf") await openPdf();
   else await openPicture();
@@ -135,8 +138,9 @@ async function start({ bytes, kind }) {
   return { sha256, kind, pages };
 }
 
-async function paint(c, matrix) {
-  const context = c.getContext("2d", { alpha: false });
+async function paint(c, matrix, sheet = open.page) {
+  // Painted here and now, not later by the browser for the whole page: only so can the page stop it.
+  const context = c.getContext("2d", { alpha: false, willReadFrequently: true });
   context.fillStyle = "#fff";
   context.fillRect(0, 0, c.width, c.height);
   if (open.picture) {
@@ -145,31 +149,45 @@ async function paint(c, matrix) {
     context.drawImage(open.picture, 0, 0);
   } else {
     open.task?.cancel();
-    const task = open.page.render({ canvas: null, canvasContext: context, viewport: open.page.getViewport({ scale: 1 }), transform: matrix });
+    const task = sheet.render({ canvas: null, canvasContext: context, viewport: sheet.getViewport({ scale: 1 }), transform: matrix });
     open.task = task;
     await task.promise.finally(() => { if (open.task === task) open.task = null; });
   }
+  context.getImageData(0, 0, 1, 1); // waits until all of it is painted
   return c.transferToImageBitmap();
 }
 
+// A page that is refused does not become the open one: the page before it is still on the screen.
 async function page({ number }) {
+  open.turning = true;
+  try {
+    return await turnTo(number);
+  } finally {
+    open.turning = false;
+  }
+}
+
+async function turnTo(number) {
+  let sheet = null;
   let [width, height] = [open.picture?.width, open.picture?.height];
   let scale = open.picture ? reduce(width, height) : 0;
   if (!open.picture) {
     leftOut = false;
-    open.page = await open.doc.getPage(number);
-    ({ width, height } = open.page.getViewport({ scale: 1 }));
+    sheet = await open.doc.getPage(number);
+    ({ width, height } = sheet.getViewport({ scale: 1 }));
     if (!(width >= 1 && height >= 1 && width <= limits.points && height <= limits.points)) {
       throw new Plain("This page of the PDF has a size that cannot be right.");
     }
     scale = Math.min(limits.side / Math.max(width, height), Math.sqrt(limits.base / (width * height)));
   }
-  const bitmap = await paint(canvas(width * scale, height * scale), [scale, 0, 0, scale, 0, 0]);
+  const bitmap = await paint(canvas(width * scale, height * scale), [scale, 0, 0, scale, 0, 0], sheet);
+  open.page = sheet;
   return { width, height, unit: open.picture ? "px" : "pt", bitmap, incomplete: leftOut, sharp: !open.picture || scale < 1 };
 }
 
 // The part of the page that is on the screen, as sharp as the screen is; null when a newer one came.
 async function detail({ matrix, width, height }) {
+  if (open.turning) return null; // it would stop the painting of the new page
   try {
     return await paint(canvas(width, height), matrix);
   } catch (e) {

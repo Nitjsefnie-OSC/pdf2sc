@@ -195,6 +195,13 @@ await test("dark, large text, high contrast", PHONE, async (h) => {
   await h.run(`document.querySelector("#list .row").click()`);
   await fits(h, "large text, change");
   await h.picture("large-3-change");
+  // The buttons for the zoom do not lie on the drawing, and the drawing leaves room for the form.
+  const over = await h.run(`(() => { const [a, b] = [${h.id("view")}, ${h.id("zoom-in")}].map((e) => e.getBoundingClientRect()); return b.top < a.bottom; })()`);
+  assert.equal(over, false, "large text: the zoom buttons cover the drawing");
+  const stays = await h.run(`getComputedStyle(document.querySelector(".stage")).position`);
+  assert.notEqual(stays, "sticky", "large text: the drawing scrolls away and leaves room");
+  await h.run("scrollTo(0, 0)");
+  await h.picture("large-4-drawing");
   await h.run(`document.documentElement.style.fontSize = ""`);
   await h.size(1280, 900);
   await h.picture("dark-2-change");

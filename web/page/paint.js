@@ -105,7 +105,8 @@ function stroke(c, s, color, width, dashed) {
 }
 
 // Draws all marks, then all numbers over them. `values` writes the values beside the numbers; `room` is
-// the size of a picture that no label may leave. Returns where the labels are: id -> {x, y, w, h}.
+// the size of the picture or the screen: a label of a mark that is seen there does not leave it. Returns
+// where the labels are: id -> {x, y, w, h}.
 export function drawMarks(c, m, work, { chosen = null, values = false, room = null } = {}) {
   const size = 15;
   const all = work.dimensions.map((d, i) => ({ d, i })).filter(({ d }) => d.points.length);
@@ -126,7 +127,8 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
   c.textBaseline = "middle";
   const labels = new Map();
   for (const { d, shape: s, text, color } of all) {
-    const box = place(c, s.label, text, size, [...labels.values()], room);
+    const seen = room && [s.label, ...d.points.map((p) => apply(m, p))].some(([x, y]) => x >= 0 && y >= 0 && x <= room[0] && y <= room[1]);
+    const box = place(c, s.label, text, size, [...labels.values()], seen ? room : null);
     labels.set(d.id, box);
     badge(c, box, text, color);
   }

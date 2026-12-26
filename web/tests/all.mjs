@@ -7,9 +7,9 @@ import { availableParallelism } from "node:os";
 
 const [dir, out, chrome = "google-chrome"] = process.argv.slice(2);
 const here = (name) => new URL(name, import.meta.url);
-const jobs = [[here("../../format/test.mjs")], [here("values.mjs"), dir]];
+const jobs = [[here("../../format/test.mjs")], [here("values.mjs"), dir], [here("entries.mjs"), dir]];
 // The hostile files first: they take longest.
-for (const file of ["hostile.mjs", "smoke.mjs", "people.mjs"]) {
+for (const file of ["hostile.mjs", "smoke.mjs", "people.mjs", "leaving.mjs", "fonts.mjs"]) {
   const names = [...(await readFile(here(file), "utf8")).matchAll(/^await test\("([^"]+)"/gm)].map((m) => m[1]).reverse();
   if (!names.length) throw new Error(`${file} has no test`);
   jobs.push(...names.map((name) => [here(file), dir, out, chrome, name]));

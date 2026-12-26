@@ -1,8 +1,11 @@
-"""Puts pdf.js (Mozilla, Apache-2.0, https://mozilla.github.io/pdf.js/) into the built page.
+"""Puts pdf.js (Mozilla, Apache-2.0, https://mozilla.github.io/pdf.js/) and the font Arimo into the built page.
 
 The build downloads one named release from the npm registry, checks its SHA-512 against the value
 below, and takes only the named files. Not taken: pdf.sandbox and quickjs (they run the scripts that
-a PDF can carry), and the viewer. Fonts, character maps and decoders go into one file, `engine.bin`,
+a PDF can carry), the viewer, and its four Liberation Sans fonts, which are under the GPL (AGENTS.md).
+pdf.js needs them for a PDF that names Helvetica or Arial without carrying it. In their place stands
+Arimo (The Arimo Project Authors, SIL Open Font License 1.1), whose letters have the same widths: two
+unchanged files of one commit of its repository, each with its SHA-512. Fonts, character maps and decoders go into one file, `engine.bin`,
 so that the page has all of it before a drawing is opened and asks for nothing afterwards.
 Original code, no packages. Usage: python3 -I web/vendor.py <cache folder> <built page>
 """
@@ -20,10 +23,16 @@ URL = f"https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-{VERSION}.tgz"
 # The registry's own value: npm view pdfjs-dist@6.5.438 dist.integrity
 SHA512 = "vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHOg1JYOvLhP756boddFxpA=="
 SCRIPTS = {"pdf.min.mjs": "legacy/build/pdf.min.mjs", "pdf.worker.min.mjs": "legacy/build/pdf.worker.min.mjs"}
-DATA_FOLDERS = ("cmaps/", "standard_fonts/")
+ARIMO = "https://raw.githubusercontent.com/googlefonts/Arimo/22e482e2ce0ebb2e6f88ba49d029d60f558d5d67/"
+FONTS = {
+    "fonts/ttf/Arimo-Regular.ttf": "YM+p3PvmO22Aoavj1SdQFO2QVApuCH720GonTWmwsssB31DbeJ+Zd/qLwMbrb28jCrAFDK4MSzQsSPRk9DkHgg==",
+    "fonts/ttf/Arimo-Bold.ttf": "VygcF7VSkuhfixBUre3TgE4jpHUhF/QPfej1LjgxYQttfMsR+3lic9Xuk+iFJHDnRvbOgKLN8VO3qtKSEiYEXA==",
+    "OFL.txt": "ZGbH1+3qCVCjB8IfSACk3wLKaO6E/BpFFcxI8n/8tcUS62KouRgch/UlIh0XlJIIpOBQceJ084ooxar0kPfQDQ==",
+}
+DATA_FOLDERS = ("cmaps/", "standard_fonts/Foxit")
 DATA_FILES = ("wasm/jbig2.wasm", "wasm/openjpeg.wasm")
 LICENCES = (
-    "LICENSE", "cmaps/LICENSE", "standard_fonts/LICENSE_FOXIT", "standard_fonts/LICENSE_LIBERATION",
+    "LICENSE", "cmaps/LICENSE", "standard_fonts/LICENSE_FOXIT",
     "wasm/LICENSE_JBIG2", "wasm/LICENSE_PDFJS_JBIG2", "wasm/LICENSE_OPENJPEG", "wasm/LICENSE_PDFJS_OPENJPEG",
 )
 MAX_BYTES = 32 * 1024 * 1024
@@ -33,16 +42,17 @@ def checksum(data):
     return base64.b64encode(hashlib.sha512(data).digest()).decode()
 
 
-def archive(cache):
-    file = cache / f"pdfjs-dist-{VERSION}.tgz"
+def fetched(cache, url, name, expected):
+    """The file of this address, from the cache or once from the net, only with the right checksum."""
+    file = cache / name
     if not file.exists():
         cache.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(URL, timeout=120) as answer:
+        with urllib.request.urlopen(url, timeout=120) as answer:
             data = answer.read(MAX_BYTES + 1)
-        if checksum(data) != SHA512:
-            sys.exit(f"{URL}: not the file that this build expects (SHA-512)")
+        if checksum(data) != expected:
+            sys.exit(f"{url}: not the file that this build expects (SHA-512)")
         file.write_bytes(data)
-    if checksum(file.read_bytes()) != SHA512:
+    if checksum(file.read_bytes()) != expected:
         sys.exit(f"{file.name} in the cache is not the file that this build expects (SHA-512); delete it")
     return file
 
@@ -59,18 +69,22 @@ def pack(files):
 
 def main():
     cache, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-    with tarfile.open(archive(cache), "r:gz") as tar:
+    with tarfile.open(fetched(cache, URL, f"pdfjs-dist-{VERSION}.tgz", SHA512), "r:gz") as tar:
         read = {m.name.removeprefix("package/"): tar.extractfile(m).read() for m in tar if m.isfile()}
     for name, source in SCRIPTS.items():
         (out / name).write_bytes(read[source])
     data = {n: c for n, c in read.items() if n in DATA_FILES or (n.startswith(DATA_FOLDERS) and "LICENSE" not in n)}
+    fonts = {n: fetched(cache, ARIMO + n, f"arimo-{n.rsplit('/', 1)[-1]}", s).read_bytes() for n, s in FONTS.items()}
+    data |= {f"standard_fonts/{n.rsplit('/', 1)[-1]}": c for n, c in fonts.items() if n.endswith(".ttf")}
     (out / "engine.bin").write_bytes(pack(data))
     parts = [
         f"This page contains files of pdf.js {VERSION} (pdfjs-dist), copyright Mozilla Foundation, unchanged.\n"
         f"Source: {URL}\nSHA-512: {SHA512}\n"
-        "Its parts and their licences follow. pdf2sc itself is Apache-2.0, the same text as the first one.\n"
+        "Its parts and their licences follow, and at the end the font Arimo with its own. pdf2sc itself is Apache-2.0, the same text as the first one.\n"
     ]
     parts += [f"\n{'=' * 72}\n{name}\n{'=' * 72}\n{read[name].decode('utf-8', 'replace')}" for name in LICENCES]
+    sums = "".join(f"{ARIMO}{n}\nSHA-512: {s}\n" for n, s in FONTS.items())
+    parts.append(f"\n{'=' * 72}\nArimo, two fonts, unchanged\n{'=' * 72}\n{sums}\n{fonts['OFL.txt'].decode()}")
     (out / "licences.txt").write_text("".join(parts), encoding="utf-8")
 
 

@@ -6,7 +6,7 @@
 - **Places before turning**, in the units of the drawing's own page. They stay right when somebody turns the page again, and any program can find them without our page.
 - **`confirmed` is a field of its own**, apart from `doubtful` and `confidence`. A program can be sure and wrong; only a person confirms.
 - **The text beside the value.** A value without the text that it was read from is refused.
-- **The hash is always in the file, the file name only when the person wants it.** Issue #3 can also be read so that both are a choice. The hash is needed to say that a work and a drawing belong together, and does not show what is on the drawing. But who already has the same drawing can recognize it by the hash.
+- **The hash is always in the file, because the page finds the right drawing again by it; the file name only when the person wants it.** The page says so beside the button that saves. The hash does not show what is on the drawing. But who already has the same drawing can recognize it by the hash.
 - **No names of people** in it.
 
 **Why.** Reading and building are separate steps, so that a mistake in one can be told from a mistake in the other, and a person stands between them.

@@ -4,10 +4,21 @@
 
 import { compare, flags, isOpen } from "./judge.js";
 import { parseTolerance, parseValue, showTolerance, showValue } from "./values.js";
-import { $, app, ask, collect, HINTS, KINDS, needs, say, stopTask } from "./work.js";
+import { $, app, ask, collect, forms, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
 
 const VIEWS = { front: "Front", top: "Top", bottom: "Bottom", left: "Left side", right: "Right side", back: "Back", section: "Section", detail: "Detail", other: "Another view" };
-let draft = null; // {kind, points, old}: the dimension in the form; old is the one that is changed
+const FIELDS = ["value", "note", "about", "name", "tolerance", "count", "in-view"];
+let draft = null; // {kind, points, old, first}: the dimension in the form; old is the one that is changed
+
+// What the form holds: when it is not what it was opened with (`first`), something would get lost.
+const content = () => JSON.stringify([draft.points, $("doubtful").checked, ...FIELDS.map((id) => [$(id).value, $(id).validity.badInput])]);
+
+function typed() {
+  if (!draft || content() === draft.first) return "";
+  const text = $(draft.kind === "note" ? "note" : "value").value.trim() || $("name").value.trim();
+  const what = draft.old ? `your change of dimension ${app.work.dimensions.indexOf(draft.old) + 1}` : `a new ${KINDS[draft.kind].toLowerCase()}`;
+  return text ? `${what} (${text.length > 40 ? `${text.slice(0, 40)}...` : text})` : what;
+}
 
 function element(tag, className, text) {
   const e = document.createElement(tag);
@@ -32,7 +43,9 @@ function row(d, i) {
     line.append(element("b", "", f.sign), f.text);
     button.append(line);
   }
-  button.onclick = () => choose(app.stage.chosen === d.id ? null : d.id);
+  button.onclick = async () => {
+    if (await mayLeave()) choose(app.stage.chosen === d.id ? null : d.id);
+  };
   const li = document.createElement("li");
   li.append(button);
   return li;
@@ -145,6 +158,7 @@ function openForm(kind, points, old = null) {
   $("unreadable").textContent = absent ? "I do not know it" : "I cannot read it";
   $("delete").hidden = !old;
   $("dimension").hidden = false;
+  draft.first = content();
   live();
   if (old) rowOf(old.id)?.parentElement.append($("dimension"));
   else {
@@ -171,11 +185,13 @@ const pointTask = (kind) => ({
     live();
   },
   stopped: closeForm,
+  stop: "mark",
 });
 
-function startTool(button) {
+async function startTool(button) {
   const { tool } = button.dataset;
   const on = button.getAttribute("aria-pressed") === "true";
+  if (!(await mayLeave())) return undefined;
   choose(null);
   if (on) return say("Choose what you want to mark.");
   button.setAttribute("aria-pressed", "true");
@@ -229,6 +245,13 @@ function submit(blank) {
   return $(field).focus();
 }
 
+// "I cannot read it" keeps the size without a number: a number that is typed there would get lost.
+async function giveUp() {
+  const lost = [$("value"), $("tolerance")].map((e) => e.value.trim()).filter(Boolean).join(" ");
+  if (lost && content() !== draft.first && !(await ask(`This keeps the size without a value. Lose what you have typed (${lost})?`, "Yes, lose it"))) return;
+  submit(true);
+}
+
 async function remove() {
   const { old } = draft;
   const number = app.work.dimensions.indexOf(old) + 1;
@@ -244,20 +267,25 @@ export function showStep2() {
   for (const [key, value] of Object.entries(app.work.drawing.title_block)) $(key).value = value ?? "";
 }
 
+export async function stopMark() {
+  if (!(await mayLeave())) return;
+  choose(null);
+  say("Choose what you want to mark.");
+}
+
 export function startMark() {
+  forms.push(typed);
   for (const b of document.querySelectorAll("[data-tool]")) b.onclick = () => startTool(b);
   for (const id of ["value", "note"]) $(id).oninput = live;
   $("dimension").onsubmit = (e) => {
     e.preventDefault();
     submit(false);
   };
-  $("unreadable").onclick = () => submit(true);
+  $("unreadable").onclick = giveUp;
   $("delete").onclick = remove;
-  $("cancel").onclick = () => {
-    choose(null);
-    say("Choose what you want to mark.");
-  };
+  $("cancel").onclick = stopMark;
+  $("stop-mark").onclick = stopMark;
   for (const key of ["part_name", "drawing_number", "revision", "material", "scale"]) {
-    $(key).onchange = () => { app.work.drawing.title_block[key] = $(key).value.trim() || null; };
+    $(key).oninput = () => { app.work.drawing.title_block[key] = $(key).value.trim() || null; };
   }
 }

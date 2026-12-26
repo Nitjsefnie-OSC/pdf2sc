@@ -77,15 +77,37 @@ await test("broken and hostile files", {}, async (h) => {
   assert.equal(await run(`${h.id("page")}.value`), "2");
 });
 
+await test("a page that is refused", {}, async (h) => {
+  // Page 2 is too large. Its black square, far outside of page 1 when turned to its size, would show it.
+  await h.choose(await h.file("two.pdf", pages(2, "0 0 m 300 200 l S 500 300 400 400 re f", { boxes: ["0 0 400 300", "0 0 30000 30000"] })));
+  await h.says("Turn the drawing upright");
+  await h.type("page", "2");
+  await h.says("a size that cannot be right");
+  assert.equal(await h.run(`${h.id("page")}.value`), "1");
+  const clean = async (when) => {
+    await sleep(900); // until the drawing is sharp
+    assert.deepEqual(await h.color([200, 250]), [255, 255, 255], `${when}: the place is empty on page 1`);
+    const line = await h.run(`(() => { const c = ${h.id("view")}, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] < 60; return n; })()`);
+    assert.ok(line > 100, `${when}: the line of page 1 is there (${line} dark pixels)`);
+  };
+  for (const [at, by] of [[[200, 150], -200], [[200, 150], -200], [[200, 150], 300]]) {
+    await h.wheel(at, by);
+    await clean(`zoomed by ${by}`);
+  }
+  await h.picture("page-1-after-the-refusal");
+});
+
 await test("a drawing that never ends", {}, async (h) => {
   const { run, choose, file, says, click } = h;
-  // A drawing that would take minutes: the page stays awake, stops it, says so, and still works.
-  const lines = Buffer.from(Array.from({ length: 1000 }, (_, i) => `${i % 600} 0 m ${(i * 7) % 600} 400 l 9 w S\n`).join("").repeat(3000));
+  // A drawing that would take minutes, also on a fast computer: each line has thousands of dashes. The page stays awake, stops it, says so, and still works.
+  const lines = Buffer.from(`[.05 .05] 0 d\n${Array.from({ length: 1000 }, (_, i) => `${i % 600} 0 m ${(i * 7) % 600} 400 l 9 w S\n`).join("").repeat(300)}`);
   const slow = await file("slow.pdf", pages(1, lines));
   await choose(slow);
   let longest = 0;
   const end = Date.now() + 150_000;
+  const begun = Date.now();
   while (Date.now() < end && !(await h.text("status")).includes("takes too long")) {
+    assert.ok(!(await h.text("status")).includes("Turn the drawing"), `this drawing is not hostile enough: it opened in ${Date.now() - begun} ms`);
     const before = Date.now();
     await run("new Promise((d) => setTimeout(d, 0))");
     longest = Math.max(longest, Date.now() - before);

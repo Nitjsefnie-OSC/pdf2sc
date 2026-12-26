@@ -35,9 +35,37 @@ export class Near {
 
 export const boxOf = (points) => [Math.min(...points.map((p) => p[0])), Math.min(...points.map((p) => p[1])), Math.max(...points.map((p) => p[0])), Math.max(...points.map((p) => p[1]))];
 
-// Lines and arcs by their place. Each: {line: [a, b]} or {arc}.
-export function shapesNear({ lines, arcs }) {
+// The same page whatever the order in which a program wrote its lines and texts, and from whichever end a line was drawn.
+export function inOrder(content) {
+  const less = (a, b) => {
+    for (let i = 0; i < Math.min(a.length, b.length); i += 1) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+    return a.length - b.length;
+  };
+  const sorted = (list, key) => list.map((x) => [key(x), x]).sort(([a], [b]) => less(a, b)).map(([, x]) => x);
+  // Of a filled shape the corners keep their order; only the first one is chosen anew.
+  const turned = (f) => {
+    const first = f.reduce((best, p, i) => (less(p, f[best]) < 0 ? i : best), 0);
+    return [...f.slice(first), ...f.slice(0, first)];
+  };
+  const lines = content.lines.map((l) => (less(l[0], l[1]) <= 0 ? l : Object.assign([...l], { 0: l[1], 1: l[0] })));
+  return {
+    ...content,
+    lines: sorted(lines, ([a, b, dash]) => [...a, ...b, dash ? 1 : 0]),
+    arcs: sorted(content.arcs, (a) => [...a.centre, a.radius, a.from, a.sweep, a.dash ? 1 : 0]),
+    fills: sorted(content.fills.map(turned), (f) => f.flat()),
+    texts: sorted(content.texts, (t) => [t.at[1], t.at[0], t.text]),
+  };
+}
+
+// Lines and arcs by their place. Each: {line: [a, b]} or {arc}. `arrows`: the corners and the middles of the sides of
+// what can be a filled arrow, because a line can end at its back.
+export function shapesNear({ lines, arcs, fills = [] }) {
   const near = new Near();
+  near.arrows = new Near();
+  for (const f of fills) if (f.length === 3 || f.length === 4) for (const [i, p] of f.entries()) {
+    const q = f[(i + 1) % f.length];
+    for (const at of [p, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]]) near.arrows.add(at, [...at, ...at]);
+  }
   for (const line of lines) near.add({ line }, boxOf([line[0], line[1]]));
   for (const arc of arcs) {
     const { centre: [x, y], radius: r } = arc;
@@ -185,7 +213,7 @@ function stack(runs, near) {
       if (away < 0.6 * em || away > 2 * em || over < 0.5 * Math.min(up.x1 - up.x0, down.x1 - down.x0) || Math.abs(up.size - down.size) > 0.2 * em || down.stack) continue;
       const bar = /^\d+$/.test(up.text) && /^\d+$/.test(down.text) && Number(up.text) < Number(down.text) && away < 1.7 * em && hasBar(near, up, down);
       const both = signed && SIGNED.test(down.text) && /[+-]/.test(up.text + down.text);
-      const limits = !both && PLAIN.test(up.text) && /^[\d.,]+$/.test(down.text) && /[.,]/.test(up.text) && /[.,]/.test(down.text) && Math.abs(read(up.text) - read(down.text)) < 0.1 * read(up.text) && away < 1.6 * em;
+      const limits = !both && PLAIN.test(up.text) && /^[\d.,]+$/.test(down.text) && /[.,]/.test(up.text) && /[.,]/.test(down.text) && Math.abs(read(up.text) - read(down.text)) < 0.1 * read(up.text) && away < 1.6 * em && !inRows(near, up, down);
       if (!bar && !both && !limits) continue;
       const [x0, x1] = [Math.min(up.x0, down.x0), Math.max(up.x1, down.x1)];
       let host = close(up).concat(close(down)).find((h) => h !== up && h !== down && h.y < up.y - 0.1 * em && h.y > down.y + 0.1 * em && x0 - h.x1 > -0.3 * em && x0 - h.x1 < 1.2 * em);
@@ -222,13 +250,64 @@ function stack(runs, near) {
   return runs.filter((r) => !gone.has(r));
 }
 
+// Two numbers in two rows, each at a dimension line of its own, are two sizes and not two limits: one of the lines lies
+// between them, the other one below the lower number, above the upper one, or beside one of them. A bar between two
+// limits has no arrows, and limits above and below their line have only that one.
+function inRows(near, up, down) {
+  const em = up.size;
+  const [v0, v1] = [down.y + 0.7 * down.size, up.y - 0.02 * em];
+  const [u0, u1] = [Math.max(up.x0, down.x0), Math.min(up.x1, down.x1)];
+  const all = near.in(boxOf([up.corner(u0 - em, down.y - 1.1 * em), up.corner(u1 + em, down.y - 1.1 * em), up.corner(u1 + em, up.y + 1.9 * em), up.corner(u0 - em, up.y + 1.9 * em)]))
+    .filter((s) => s.line).map(({ line }) => [up.local(line[0]), up.local(line[1])].sort((p, q) => p[0] - q[0])).filter(([a, b]) => Math.abs(a[1] - b[1]) < 0.1);
+  const between = all.filter(([a, b]) => a[1] > v0 && a[1] < v1 && Math.min(u1, b[0]) - Math.max(u0, a[0]) > 0.5 * (u1 - u0));
+  const own = ([a, b]) => a[1] > down.y - 1.1 * em && a[1] < up.y + 1.9 * em && b[0] > u0 - em && a[0] < u1 + em && between.every(([c]) => Math.abs(c[1] - a[1]) > 0.5);
+  return between.some((l) => arrowed(near, up, whole(near, up, l))) && all.some((l) => own(l) && arrowed(near, up, whole(near, up, l)));
+}
+
+// A level line with the pieces that go on from its ends: the part under a number is often drawn for itself.
+function whole(near, r, ends) {
+  return ends.map((end, i) => {
+    for (let step = 0; step < 4; step += 1) {
+      const [x, y] = end;
+      const next = near.in(boxOf([r.corner(x, y), r.corner(x, y)]).map((v, k) => v + (k < 2 ? -0.8 : 0.8))).filter((s) => s.line)
+        .map(({ line }) => [r.local(line[0]), r.local(line[1])].sort((p, q) => p[0] - q[0]))
+        .find((l) => l.every((p) => Math.abs(p[1] - y) < 0.3) && Math.abs(l[1 - i][0] - x) < 0.8 && l[1][0] - l[0][0] > 0.8);
+      if (!next) break;
+      end = next[i];
+    }
+    return end;
+  });
+}
+
+// Is there an arrow on the level line a-b: the corner of a filled one, or a short slanted line of an open one or a slash?
+function arrowed(near, r, [a, b]) {
+  const box = boxOf([r.corner(a[0], a[1]), r.corner(b[0], b[1])]).map((v, i) => v + (i < 2 ? -0.8 : 0.8));
+  const on = ([x, y]) => Math.abs(y - a[1]) < 0.8 && x > a[0] - 0.8 && x < b[0] + 0.8;
+  return near.arrows.in(box).some((p) => on(r.local(p))) || near.in(box).some(({ line }) => {
+    if (!line || distance(line[0], line[1]) > 25) return false;
+    const [p, q] = [r.local(line[0]), r.local(line[1])];
+    return Math.abs(p[0] - q[0]) > 0.5 && crosses(p, q, a, b);
+  });
+}
+
+// Does the line p-q touch or cross the level line a-b?
+function crosses(p, q, a, b) {
+  const [low, high] = p[1] < q[1] ? [p, q] : [q, p];
+  if (high[1] - low[1] < 0.5 || low[1] > a[1] + 0.8 || high[1] < a[1] - 0.8) return false;
+  const x = low[0] + ((high[0] - low[0]) * Math.min(1, Math.max(0, (a[1] - low[1]) / (high[1] - low[1]))));
+  return x > a[0] - 0.8 && x < b[0] + 0.8;
+}
+
+// Nothing touches or crosses the bar of a fraction. A dimension line goes to its arrows and to other lines.
 function hasBar(near, up, down) {
   const [v0, v1] = [down.y + 0.5 * down.size, up.y + 0.1 * up.size];
   const [u0, u1] = [Math.min(up.x0, down.x0), Math.max(up.x1, down.x1)];
   return near.in(boxOf([up.corner(u0, v0), up.corner(u1, v1)])).some(({ line }) => {
     if (!line) return false;
     const [a, b] = [up.local(line[0]), up.local(line[1])].sort((p, q) => p[0] - q[0]);
-    return Math.abs(a[1] - b[1]) < 0.1 && a[1] > v0 && a[1] < v1 && a[0] < u0 + 0.3 * up.size && b[0] > u1 - 0.3 * up.size && b[0] - a[0] < 2 * (u1 - u0) + up.size;
+    return Math.abs(a[1] - b[1]) < 0.1 && a[1] > v0 && a[1] < v1 && a[0] < u0 + 0.3 * up.size && b[0] > u1 - 0.3 * up.size && b[0] - a[0] < 2 * (u1 - u0) + up.size
+      && !near.in(boxOf([line[0], line[1]]).map((v, i) => v + (i < 2 ? -0.8 : 0.8))).some((o) => o.line && o.line !== line && crosses(up.local(o.line[0]), up.local(o.line[1]), a, b))
+      && !line.slice(0, 2).some(([x, y]) => near.arrows.in([x - 0.8, y - 0.8, x + 0.8, y + 0.8]).length);
   });
 }
 

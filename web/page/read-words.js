@@ -279,5 +279,6 @@ export function scaleOf(text) {
   if (/\bHALF (?:SIZE|SCALE)\b/i.test(text)) return { of: 1, to: 2, text: text.trim() };
   const m = text.match(/^(?:.*\bSCALE\b ?[:=]? ?|\(?)(\d+(?:\.\d+)?) ?[:/] ?(\d+(?:\.\d+)?)\)?(?=$|[ ,;])/i);
   if (!m || !(Number(m[1]) > 0) || !(Number(m[2]) > 0)) return null;
-  return { of: Number(m[1]), to: Number(m[2]), text: `${m[1]}:${m[2]}` };
+  // 1/2 can be a scale, and also the first of two sheets (read-sheet.js).
+  return { of: Number(m[1]), to: Number(m[2]), text: `${m[1]}:${m[2]}`, slash: /^\(?\d+(?:\.\d+)? ?\//.test(text) };
 }

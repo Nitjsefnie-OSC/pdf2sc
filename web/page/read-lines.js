@@ -198,13 +198,18 @@ function touched(near, { tip, way, long }) {
   });
 }
 
-// The line from an arrow to its words: a list of points from the tip to the free end, at most five pieces.
-export function leaderOf(arrow, ends, near) {
+// The lines from an arrow to its words: the one behind it, and the one that goes on over its tip, as from the middle
+// of a round over the arrow to the number.
+export const leadersOf = (arrow, ends, near) => [leaderOf(arrow, ends, near), leaderOf({ ...arrow, way: [-arrow.way[0], -arrow.way[1]], long: 0 }, ends, near, true)].filter(Boolean);
+
+// A list of points from the tip to the free end, at most five pieces.
+function leaderOf(arrow, ends, near, over = false) {
   const path = [arrow.tip];
   const back = [-arrow.way[0], -arrow.way[1]];
   const far = drawn(near, arrow.tip, back, -0.5, 1500).find(([u, v]) => u < arrow.long + 1.5 && v > arrow.long + 0.5);
   const gone = new Set();
   if (far) path.push([arrow.tip[0] + back[0] * far[1], arrow.tip[1] + back[1] * far[1]]);
+  else if (over) return null;
   else {
     // An arrow that does not lie exactly on its line.
     const own = ends.in(around(arrow.tip, 1)).map((l) => [l, distance(l[0], arrow.tip) < distance(l[1], arrow.tip) ? l[1] : l[0]]).find(([, p]) => distance(p, arrow.tip) > 1.3 * arrow.long && dot(back, unit(minus(p, arrow.tip))) > 0.94);

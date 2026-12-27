@@ -2,6 +2,7 @@
 //! Provenance: original code on the public interface of hayro-interpret (MIT or Apache-2.0); the rules are those of `shapes`
 //! in `web/page/content.js`.
 
+use crate::clip;
 use crate::shapes::{self, Arc, Found, Point, Run, distance};
 use crate::sight::{Letter, Rows, Sight, Text};
 use hayro_interpret::font::{Glyph, GlyphRun};
@@ -18,6 +19,8 @@ use hayro_interpret::{
 const MOST_TEXTS: usize = 6000;
 const MOST_LETTERS: usize = 100_000;
 const MOST_LINES: usize = 60_000;
+/// Points: a line that ends farther away than this ends nowhere (as LONGEST in lib.rs, on both sides).
+const FARTHEST: f64 = 100_000.0;
 
 /// How a stroke is drawn: its width in points, and "none", "dash" or "chain" (as in linework.js).
 #[derive(Clone, Debug, PartialEq)]
@@ -38,13 +41,17 @@ pub struct Page {
     /// How many texts nobody sees, or not all of them, and how many pictures there are.
     pub unseen: usize,
     pub images: usize,
+    /// How many of the lines, arcs and filled shapes may be hidden, or have no place: nobody can say for sure.
+    pub unsure: usize,
     /// A font could not be read: texts can be missing.
     pub font_missing: bool,
     pub(crate) too_much: bool,
     rows: Rows,
     clips: Vec<Rect>,
-    /// Of each transparency group: does it let anything be seen?
-    groups: Vec<bool>,
+    /// How many lines and shapes nobody sees. They count for the limit too.
+    hidden: usize,
+    /// Of each transparency group: how much of it can be seen?
+    groups: Vec<Sight>,
     /// Of each marked content: does it stand on a layer whose rule hayro may not know?
     layers: Vec<bool>,
     row: Option<(Run, Pen)>,
@@ -72,6 +79,12 @@ fn pen(props: &StrokeProps, transform: Affine) -> Pen {
     }
 }
 
+/// About how many lines a run counts for: a curve has eight steps.
+fn lines_of(run: &Run) -> usize {
+    let bent = run.bent.iter().filter(|b| **b).count();
+    run.bent.len() - bent + bent.div_ceil(8)
+}
+
 /// Nobody sees what is painted with a color that lets all through.
 fn is_clear(paint: &Paint<'_>) -> bool {
     matches!(paint, Paint::Color(c) if c.to_rgba().to_rgba8()[3] == 0)
@@ -92,7 +105,33 @@ impl Page {
 
     pub(crate) fn finish(&mut self) {
         self.flush();
-        (self.texts, self.unseen) = std::mem::take(&mut self.rows).finish();
+        let (texts, unseen) = std::mem::take(&mut self.rows).finish();
+        self.texts = texts;
+        self.unseen += unseen;
+    }
+
+    /// Makes all of it larger: `UserUnit` says how many points one unit of the page is.
+    pub(crate) fn enlarge(&mut self, by: f64) {
+        let on = |p: &mut Point| *p = p.map(|n| n * by);
+        self.width *= by;
+        self.height *= by;
+        for text in &mut self.texts {
+            on(&mut text.at);
+            text.width *= by;
+            text.height *= by;
+        }
+        for (line, pen) in &mut self.lines {
+            line.iter_mut().for_each(on);
+            if let Some(pen) = pen {
+                pen.width *= by;
+            }
+        }
+        for (arc, pen) in &mut self.arcs {
+            on(&mut arc.centre);
+            arc.radius *= by;
+            pen.width *= by;
+        }
+        self.fills.iter_mut().flatten().for_each(on);
     }
 
     fn stroked(&mut self, run: &Run, pen: &Pen) {
@@ -133,21 +172,77 @@ impl Page {
         }
     }
 
-    fn sight(&self, letter: &Letter) -> Sight {
-        let sight = self
-            .clips
-            .last()
-            .map_or(Sight::Seen, |clip| letter.through(*clip));
-        if sight == Sight::Seen && self.layers.contains(&true) {
+    fn clip(&self) -> Rect {
+        self.clips.last().copied().unwrap_or(Rect::ZERO)
+    }
+
+    /// Can a person see what is painted like this, wherever it is? What a soft mask leaves of it is not worked out.
+    fn sight(&self, props: &DrawProps<'_>) -> Sight {
+        if is_clear(&props.paint) || self.groups.contains(&Sight::Hidden) {
+            Sight::Hidden
+        } else if props.soft_mask.is_some()
+            || self.groups.contains(&Sight::Unsure)
+            || self.layers.contains(&true)
+        {
             Sight::Unsure
         } else {
-            sight
+            Sight::Seen
+        }
+    }
+
+    /// One run with a fill or a stroke or both, already on the page.
+    fn draw(&mut self, run: Run, fill: bool, pen: Option<Pen>, sight: Sight) {
+        let nowhere = |n: &f64| !(-FARTHEST..=FARTHEST).contains(n);
+        if run.points.iter().flatten().any(nowhere) {
+            self.hidden += 1;
+            self.unsure += usize::from(sight != Sight::Hidden);
+            return;
+        }
+        let clip = self.clip();
+        let mut drawn = false;
+        if sight != Sight::Hidden && !clip.is_zero_area() {
+            if fill && clip::touches(&run, clip) {
+                self.fill(&run, clip);
+                drawn = true;
+            }
+            if let Some(pen) = pen {
+                // A line on the edge is seen with half of its width.
+                let half = pen.width / 2.0 + 0.01;
+                let mut left = lines_of(&run);
+                for piece in clip::seen(&run, clip.inflate(half, half)) {
+                    left = left.saturating_sub(lines_of(&piece));
+                    self.stroke(piece, pen.clone());
+                    drawn = true;
+                }
+                self.hidden += if drawn { left } else { 0 };
+            }
+        }
+        if drawn {
+            self.unsure += usize::from(sight == Sight::Unsure);
+        } else {
+            let mut found = Found::default();
+            shapes::split(&run, &mut found);
+            self.hidden += found.lines.len() + found.arcs.len() + 1;
+        }
+    }
+
+    fn fill(&mut self, run: &Run, clip: Rect) {
+        let mut thin = Vec::new();
+        shapes::filled(run, &mut thin, &mut self.fills);
+        for [a, b] in thin {
+            let line = Run {
+                points: vec![a, b],
+                bent: vec![false],
+            };
+            for piece in clip::seen(&line, clip.inflate(1.0, 1.0)) {
+                self.lines.push(([piece.points[0], piece.points[1]], None));
+            }
         }
     }
 
     fn is_too_much(&self) -> bool {
         let row = self.row.as_ref().map_or(0, |(run, _)| run.points.len());
-        self.lines.len() + self.arcs.len() + self.fills.len() + row > MOST_LINES
+        self.lines.len() + self.arcs.len() + self.fills.len() + self.hidden + row > MOST_LINES
             || self.rows.len() > MOST_TEXTS
             || self.rows.letters() > MOST_LETTERS
     }
@@ -164,15 +259,9 @@ impl<'a> Device<'a> for Page {
         if self.too_much {
             return;
         }
+        let sight = self.sight(&props);
         for run in shapes::runs(path, props.transform) {
-            if fill {
-                let mut thin = Vec::new();
-                shapes::filled(&run, &mut thin, &mut self.fills);
-                self.lines.extend(thin.into_iter().map(|l| (l, None)));
-            }
-            if let Some(s) = stroke {
-                self.stroke(run, pen(s, props.transform));
-            }
+            self.draw(run, fill, stroke.map(|s| pen(s, props.transform)), sight);
         }
         self.too_much = self.is_too_much();
     }
@@ -194,9 +283,10 @@ impl<'a> Device<'a> for Page {
         if outline {
             return;
         }
-        let hidden = matches!(mode, DrawMode::Invisible)
-            || is_clear(&props.paint)
-            || self.groups.contains(&false);
+        let whole = match mode {
+            DrawMode::Invisible => Sight::Hidden,
+            _ => self.sight(&props),
+        };
         for glyph in run.glyphs() {
             let text = match glyph.as_unicode() {
                 Some(BfString::Char(c)) => c.to_string(),
@@ -224,11 +314,7 @@ impl<'a> Device<'a> for Page {
                 self.unseen += 1;
                 continue;
             }
-            let sight = if hidden {
-                Sight::Hidden
-            } else {
-                self.sight(&letter)
-            };
+            let sight = whole.max(letter.through(self.clip()));
             self.rows.add(letter, sight);
         }
         self.too_much = self.is_too_much();
@@ -251,12 +337,16 @@ impl<'a> Device<'a> for Page {
     fn push_transparency_group(
         &mut self,
         opacity: f32,
-        _: Option<SoftMask<'a>>,
+        mask: Option<SoftMask<'a>>,
         _: BlendMode,
         _: bool,
         _: bool,
     ) {
-        self.groups.push(opacity > 0.0);
+        self.groups.push(match mask {
+            _ if opacity <= 0.0 => Sight::Hidden,
+            Some(_) => Sight::Unsure,
+            None => Sight::Seen,
+        });
     }
 
     fn pop_transparency_group(&mut self) {

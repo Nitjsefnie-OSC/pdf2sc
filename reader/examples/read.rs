@@ -20,7 +20,7 @@ fn as_json(page: &Page) -> Value {
         json!({"centre": a.centre, "radius": a.radius, "from": a.from, "sweep": a.sweep, "pen": pen(p)})
     });
     json!({
-        "width": page.width, "height": page.height, "unseen": page.unseen, "images": page.images,
+        "width": page.width, "height": page.height, "unseen": page.unseen, "images": page.images, "unsure": page.unsure,
         "texts": texts.collect::<Vec<_>>(), "lines": lines.collect::<Vec<_>>(), "arcs": arcs.collect::<Vec<_>>(),
         "fills": page.fills,
     })

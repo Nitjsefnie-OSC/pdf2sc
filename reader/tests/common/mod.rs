@@ -6,6 +6,9 @@ use pdf2sc_reader::{Drawing, Page, Refusal};
 /// Objects 1 to 3 are the catalog, the pages and the content of page 1.
 pub struct Sheet {
     pub content: String,
+    /// What stands with the content, and with each page.
+    pub content_entries: &'static str,
+    pub page: &'static str,
     pub catalog: &'static str,
     pub resources: &'static str,
     pub trailer: &'static str,
@@ -19,6 +22,8 @@ impl Default for Sheet {
     fn default() -> Self {
         Self {
             content: String::new(),
+            content_entries: "",
+            page: "",
             catalog: "/OCProperties << /OCGs [5 0 R 6 0 R] /D << /ON [5 0 R] /OFF [6 0 R] >> >>",
             resources: "/Properties << /On 5 0 R /Off 6 0 R >>",
             trailer: "",
@@ -52,15 +57,20 @@ impl Sheet {
                 kids.join(" "),
                 self.pages
             ),
-            stream("", &self.content),
+            stream(self.content_entries, &self.content),
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
                 .into(),
         ];
         objects.extend(self.more.iter().cloned());
+        let content = if self.page.contains("/Contents") {
+            ""
+        } else {
+            "/Contents 3 0 R"
+        };
         for _ in 0..self.pages {
             objects.push(format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [{}] /Contents 3 0 R /Resources << /Font << /F1 4 0 R >> {} >> >>",
-                self.box_, self.resources
+                "<< /Type /Page /Parent 2 0 R /MediaBox [{}] {content} {} /Resources << /Font << /F1 4 0 R >> {} >> >>",
+                self.box_, self.page, self.resources
             ));
         }
         let mut out = String::from("%PDF-1.7\n");

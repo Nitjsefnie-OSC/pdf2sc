@@ -3,16 +3,19 @@
 //! (#167): this library knows nothing of SolidCraft, so that the web page and a command line tool can use it.
 //! Provenance: original code on the public interface of hayro-interpret (MIT or Apache-2.0).
 
+mod clip;
 mod page;
 #[cfg(feature = "picture")]
 pub mod picture;
 pub mod shapes;
 mod sight;
+mod unpack;
+mod work;
 
 pub use page::{Page, Pen};
 pub use sight::Text;
 
-use hayro_interpret::hayro_syntax::object::dict::keys::{OCMD, TYPE, VE};
+use hayro_interpret::hayro_syntax::object::dict::keys::{OCMD, TYPE, USER_UNIT, VE};
 use hayro_interpret::hayro_syntax::object::{Dict, Name, Object};
 use hayro_interpret::hayro_syntax::page::Page as PdfPage;
 use hayro_interpret::hayro_syntax::{LoadPdfError, Pdf};
@@ -38,6 +41,7 @@ pub enum Refusal {
     NoPage,
     PageSize,
     TooMuch,
+    TooLong,
     Picture,
     Empty,
 }
@@ -53,6 +57,7 @@ impl fmt::Display for Refusal {
             Self::NoPage => "it has no page",
             Self::PageSize => "its page has no size that can be used",
             Self::TooMuch => "the page has more lines or texts than a drawing of one part",
+            Self::TooLong => "a part of it is longer than 256 MB when it is unpacked",
             Self::Picture => {
                 "the page is a scan or a photo. Only a PDF that a CAD program saved can be opened so far"
             }
@@ -62,6 +67,15 @@ impl fmt::Display for Refusal {
 }
 
 impl std::error::Error for Refusal {}
+
+/// How many points of 1/72 inch one unit of the page is; `None` when what the page says is no such number.
+fn unit(page: &PdfPage<'_>) -> Option<f32> {
+    if page.raw().contains_key(USER_UNIT) {
+        page.raw().get::<f32>(USER_UNIT).filter(|n| *n > 0.0)
+    } else {
+        Some(1.0)
+    }
+}
 
 /// A PDF file that is open.
 pub struct Drawing {
@@ -73,10 +87,16 @@ impl Drawing {
         if bytes.len() as u64 > MOST_BYTES {
             return Err(Refusal::TooLarge);
         }
+        unpack::check(&bytes).map_err(|_| Refusal::TooLong)?;
         let pdf = Pdf::new(bytes).map_err(|why| match why {
             LoadPdfError::Decryption(_) => Refusal::Password,
             LoadPdfError::Invalid => Refusal::NoPdf,
         })?;
+        for object in pdf.objects() {
+            if let Object::Stream(part) = object {
+                unpack::length(&part, unpack::MOST_UNPACKED).map_err(|_| Refusal::TooLong)?;
+            }
+        }
         Ok(Self { pdf })
     }
 
@@ -87,11 +107,13 @@ impl Drawing {
     fn page(&self, number: usize) -> Result<&PdfPage<'_>, Refusal> {
         let page = self.pdf.pages().get(number).ok_or(Refusal::NoPage)?;
         let (width, height) = page.render_dimensions();
-        if [width, height].iter().all(|n| (1.0..=LONGEST).contains(n)) {
-            Ok(page)
-        } else {
-            Err(Refusal::PageSize)
+        let unit = unit(page).ok_or(Refusal::PageSize)?;
+        let fits = |n: f32| [n, n * unit].iter().all(|n| (1.0..=LONGEST).contains(n));
+        if !fits(width) || !fits(height) {
+            return Err(Refusal::PageSize);
         }
+        work::check(page).map_err(|_| Refusal::TooMuch)?;
+        Ok(page)
     }
 
     /// All that a person sees on page `number` (from 0), or why it is no drawing that can be read.
@@ -117,6 +139,8 @@ impl Drawing {
         let mut context = Context::new(start, area, &cache, self.pdf.xref(), settings);
         interpret_page(page, &mut context, &mut out);
         out.finish();
+        // Not before: the rules for lines and letters are for the units that the page was drawn in.
+        out.enlarge(unit(page).map_or(1.0, f64::from));
         out.font_missing = font_missing.load(Ordering::Relaxed);
         if out.too_much {
             return Err(Refusal::TooMuch);

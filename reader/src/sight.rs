@@ -33,7 +33,8 @@ pub struct Letter {
     pub em: f64,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+/// The later one counts when two of them come together.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Sight {
     Seen,
     Unsure,

@@ -8,6 +8,7 @@
 - **Written unless the person says no.** The lines show the shape of the part, so the box for it stands beside the button that saves, and the text there says it. It is on at the start, because without the lines nothing can be built.
 - **`words` apart from `name`.** `THRU` is not what a person calls a size. The builder needs the one, the parameter the other.
 - **`belongs_to`.** A depth is a note on the drawing. Which hole it belongs to is said by the reader or the person, and never found by the plugin.
+- **One file, one drawing.** The lines, the projection, the unit, the scale and the title block of a file are those of the drawing whose hash it has. A work that is used on another drawing, such as the next revision, brings only its list of sizes, and none stays confirmed: else the old part would be built under the name of the new drawing, and the look after building, which compares with the same lines, could not find it.
 - Files of version 1 still open, in the page and in the plugin. They have no lines, so they give parameters and no part.
 
 **What is built, and from what.**

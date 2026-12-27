@@ -12,7 +12,7 @@ What stands on a drawing of one part, as a person or a program read it. The [pag
 - **The scale** is two places and the true distance between them. Measured length = length on the page x `distance` / distance of the two places.
 - **A value** always has the `text` that it was read from and its `unit`. `value: null` says that it is missing: with `points`, the number cannot be read; without, the size is not on the drawing, and `name` says which one it is.
 - **Doubt.** `doubtful` asks for another look. A program gives its `confidence` and its `other_readings` too.
-- **`confirmed`** is true only when a person has seen the dimension and agrees. Nothing is built from one that is not confirmed or has no value.
+- **`confirmed`** is true only when a person has seen the dimension on the drawing that `sha256` names, and agrees. When the page puts a work on another drawing, nothing stays confirmed. Nothing is built from one that is not confirmed or has no value.
 - **`corrected_from`** keeps the first reading when a person changed it. The value beside it wins.
 - **Which dimension.** An `id` holds only inside one file: after a dimension is deleted, and on another page, the page uses it again. The optional `key` is random, made once for each mark and never used again. A program that meets a dimension a second time goes by the `key`; without one, it asks the person.
 - **Which drawing.** `sha256` is the hash of the drawing's file. Its name is in the file only when the person wants it, and so are its lines. The drawing itself never is, and neither is the name of a person. The page can save this file [together with a picture](#a-work-with-its-picture), in a wrapper.

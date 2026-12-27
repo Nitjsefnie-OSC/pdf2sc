@@ -5,6 +5,7 @@ import { startBring } from "./bring.js";
 import { MAX_BYTES, newest, read, write } from "./check.js";
 import * as engine from "./engine.js";
 import { choose, showStep2, startMark, startOther, stopMark } from "./mark.js";
+import { onOther, QUESTION } from "./other-drawing.js";
 import { propose, setUnit, showReading, startProposals } from "./proposals.js";
 import { showSave, startSave } from "./save.js";
 import { showScale, startScale, stopScale } from "./scale.js";
@@ -23,6 +24,7 @@ const WHAT = {
   1: "Turn the drawing upright, then set the scale.",
   look: "Press a size in the list to look at it and confirm it. What the page did not find, you mark yourself.",
   read: "The page has read this drawing. Look at the scale, then at each size.",
+  moved: "Your saved work is on another drawing now, and none of its sizes is confirmed for it. Look first at what has changed, and at the scale.",
   picture: "The page cannot read the numbers in a picture: you mark each size and type its number, and the page measures whether it fits the drawing.",
   2: "Choose what you want to mark.",
   3: "Save your work.",
@@ -38,8 +40,10 @@ function step(n, focus = true) {
     else b.removeAttribute("aria-current");
   }
   ({ 1: showScale, 2: showStep2, 3: showSave })[n]();
-  const proposals = app.work.dimensions.some((d) => d.read_by.who === "reader" && !d.confirmed);
-  say(proposals && n < 3 ? { 1: WHAT.read, 2: WHAT.look }[n] : n === 1 && app.work.drawing.kind !== "pdf" ? WHAT.picture : WHAT[n]);
+  const { dimensions } = app.work;
+  const proposals = dimensions.some((d) => d.read_by.who === "reader" && !d.confirmed);
+  const look = n === 2 && dimensions.some((d) => !d.confirmed);
+  say(look ? WHAT.look : proposals && n === 1 ? (app.reading?.moved ? WHAT.moved : WHAT.read) : n === 1 && app.work.drawing.kind !== "pdf" ? WHAT.picture : WHAT[n]);
   if (focus) {
     $(`title-${n}`).focus({ preventScroll: true });
     scrollTo(0, 0);
@@ -135,10 +139,12 @@ function show(file, page, work, saved, untouched) {
   $("pages").hidden = of < 2;
   $("page").replaceChildren(...Array.from({ length: of }, (_, i) => new Option(`${i + 1} of ${of}`, i + 1, false, i + 1 === number)));
   app.stage.show(page, work);
-  step(work.dimensions.length && !app.reading?.first ? 2 : 1);
+  step(work.dimensions.length && !app.reading?.first && !app.reading?.moved ? 2 : 1);
+  if (app.reading?.moved) say(WHAT.moved);
 }
 
-// A work and a drawing belong together when the drawing's hash is the same. Otherwise the person decides.
+// A work and a drawing belong together when the drawing's hash is the same. Otherwise the person decides. Returns
+// "same", "other" (the person wants it on this one), or null. The work itself stays as it is.
 async function join(work, info, page, { inside, sum }) {
   const { drawing } = work;
   const { width, height, unit, of } = drawing.page;
@@ -149,11 +155,8 @@ async function join(work, info, page, { inside, sum }) {
     throw new Error(same ? "Your saved work is damaged: it names this drawing, but another page size, unit or number of pages. Its marks cannot be trusted."
       : "This is not the drawing that your work was made on: its page has another size. Drop the right drawing.");
   }
-  if (same) return true;
-  if (!(await ask("This is not the same file that your work was made on. The marks may stand in wrong places. Use it anyway?", "Use it anyway"))) return false;
-  Object.assign(drawing, { sha256: info.sha256, kind: info.kind, file_name: null });
-  drawing.page.of = info.pages;
-  return true;
+  if (same) return "same";
+  return (await ask(QUESTION, "Use it anyway")) ? "other" : null;
 }
 
 async function openDrawing(file, work) {
@@ -168,7 +171,8 @@ async function openDrawing(file, work) {
     const page = await attach(file, number);
     if (mine !== job) return;
     const { info } = opened;
-    if (work && !(await join(work, info, page, file))) {
+    const how = work && await join(work, info, page, file);
+    if (work && !how) {
       wait(work);
       say("Your work still waits for its drawing. Drop the right one.");
       return;
@@ -178,8 +182,8 @@ async function openDrawing(file, work) {
     const result = await readNow();
     if (mine !== job) return;
     const kept = work && write(work);
-    const now = work ?? newWork(info, number, page);
-    propose(now, result, !work);
+    const now = how === "other" ? onOther(work, info, page, result) : work ?? newWork(info, number, page);
+    if (how !== "other") propose(now, result, !work);
     show(file, page, now, kept ?? write(now), !work);
   } catch (e) {
     if (mine !== job) return;

@@ -151,7 +151,10 @@ export function candidates(items, runs, { pairs, leaders, fans, arrows, ends }) 
     const whole = block.length > 1 && sized.get(top(r)).length === 1 && {
       ...r, x0: Math.min(...block.map((b) => b.x0)), x1: Math.max(...block.map((b) => b.x1)), low: Math.min(...block.map((b) => b.low)), high: Math.max(...block.map((b) => b.high)),
     };
-    if (main.kind !== "radius") for (const pair of pairs) add({ pair, circle: pair.circle }, Math.min(atPair(r, pair, ends), whole ? 0.2 + atPair(whole, pair, ends) : Infinity));
+    // When its limits hang to one side of it (`row`), the number by itself says more than all of it.
+    const parts = r.row ? [[{ ...r, ...r.row }, 0], [r, 0.2]] : [[r, 0]];
+    if (whole) parts.push([whole, 0.2]);
+    if (main.kind !== "radius") for (const pair of pairs) add({ pair, circle: pair.circle }, Math.min(...parts.map(([part, more]) => more + atPair(part, pair, ends))));
     if (head(item) === item) for (const leader of leaders) {
       add({ circle: leader.circle, tip: leader.path[0], leader }, Math.min(...block.map((b) => atLeader(b, leader.path))) + (main.signed ? 0 : 1));
     }
@@ -268,7 +271,7 @@ export function secondUnit(items, unit, near) {
     const [main, other] = own === "mm" ? [mm, inch] : [inch, mm];
     if (!unit) main.main.unit ??= own;
     second.set(other.r, main);
-    const box = { x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), low: Math.min(a.low, b.low), high: Math.max(a.high, b.high) };
+    const box = { x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), low: Math.min(a.low, b.low), high: Math.max(a.high, b.high), row: undefined };
     const said = main === mm ? "inches" : "millimeters";
     if (mayCount(other.r.text)) {
       main.main.hints.push(`Beside it stands ${other.r.text}. It can be a count, or the same size in ${said}.`);

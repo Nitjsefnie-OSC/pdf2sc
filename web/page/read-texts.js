@@ -4,6 +4,7 @@
 
 import { circle, distance } from "./geometry.js";
 import { ring, setAside } from "./read-brackets.js";
+import { cut, zeros } from "./read-level.js";
 import { stack } from "./read-limits.js";
 import { boxOf, Near } from "./read-near.js";
 
@@ -151,6 +152,8 @@ function cells(near, r) {
 }
 
 const append = (r, sign, next, gap) => {
+  const piece = (o) => o.pieces ?? [{ text: o.text, x0: o.x0, x1: o.x1, size: o.size, from: [...o.from] }];
+  r.pieces = [...piece(r), ...piece(next)];
   r.text += sign === "°" ? "°" : sign ? ` ${sign}` : gap > 0.13 * r.size ? " " : "";
   r.text += next.text;
   r.x1 = next.x1;
@@ -255,7 +258,8 @@ export function runsOf(texts, near) {
     }
     Object.assign(r, { low: r.y - 0.1 * r.size, high: r.y + 0.8 * r.size });
   }
-  const out = stack(all, near);
+  const out = stack(cut(all), near);
+  zeros(out);
   // One sign before two limits stands at the middle of both.
   for (const r of out) if (r.pair && !/^Ø/.test(r.text)) first(r);
   for (const r of out) {

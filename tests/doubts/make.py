@@ -77,8 +77,51 @@ def brackets():
     return s
 
 
-make.DRAWINGS = {"brackets": brackets}
-make.SCALES = {}
+LOWER, UPPER = (1.05, 0), (0, -1.05)  # the rows of two limits: the size stands on the lower one, on the upper one
+
+
+def rows():
+    """Two limits above each other, and the size on the row of the lower or of the upper one, or between them."""
+    s = Sheet(words="gap").view(130, 200)
+    s.edge([(0, 0), (120, 0), (120, 80), (0, 80)], close=True)
+    for x, y, d in ((25, 55, 20), (60, 55, 14), (95, 55, 10)):
+        s.hole(x, y, d)
+    s.across((0, 0), (120, 0), -90, "120", 120, stack=("+0.2", "-0.1"), rows=LOWER, tolerance=[0.2, -0.1], asks=False)
+    s.across((0, 0), (70, 0), -60, "70", 70, stack=("0", "-0.15"), rows=LOWER, tolerance=[0, -0.15], asks=False)
+    s.across((70, 0), (120, 0), -60, "50", 50, stack=("+0.05", "0"), rows=UPPER, tolerance=[0.05, 0], asks=False)
+    s.across((0, 0), (50, 0), -30, "50", 50, stack=("+0.1", "-0.2"), tolerance=[0.1, -0.2], asks=False)
+    s.across((0, 0), (0, 80), 60, "80", 80, stack=("0.00", "-0.12"), rows=LOWER, tolerance=[0, -0.12], asks=False)
+    s.across((120, 0), (120, 80), -60, "80", 80, stack=("+0.3", "+0.1"), rows=UPPER, tolerance=[0.3, 0.1], asks=False)
+    for (x, y, d), up, low, high, drop in (((25, 55, 20), "+0.02", "-0.01", LOWER, 110), ((60, 55, 14), "0", "-0.03", LOWER, 110), ((95, 55, 10), "+0.015", "0", UPPER, 110)):
+        s.leader(x, y, d / 2, 70, 14, f"{O}{d}", d, drop=drop, asks=False, tolerance=[float(up), float(low)])
+        for words, v in zip((up, low), high):
+            s.aside(words, right=0.35 * s.size, up=v * s.size)
+    s.frame(title("PLATE WITH LIMITS", "1:1", "MM"))
+    return s
+
+
+def rows_inch():
+    """The same in inches, without a 0 before the point: a hole, a narrow step, and a depth before its limits."""
+    s = Sheet(792, 612, pen.INCH, 1, words="gap").view(120, 210)
+    s.edge([(0, 0), (4, 0), (4, 2), (0, 2)], close=True)
+    s.hole(2, 1, 0.5)
+    s.across((0, 0), (4, 0), -40, "4.00", 4, asks=False)
+    s.across((0, 0), (0, 2), 40, "2.00", 2, stack=(".000", "-.003"), rows=LOWER, tolerance=[0, -0.003], asks=False)
+    x, y = s.leader(2, 1, 0.25, 60, 20, f"{O}.500", 0.5, drop=130, tolerance=[0.002, -0.001], asks=False)
+    for words, v in (("+.002", LOWER[0]), ("-.001", LOWER[1])):
+        s.aside(words, right=0.35 * s.size, up=v * s.size)
+    s.note(x, y - 2.6 * s.size, f"{DOWN}.250", "depth")
+    for words, v in ((".000", LOWER[0]), ("-.005", LOWER[1])):
+        s.text(x + s.wide(f"{DOWN}.250") + 0.35 * s.size, y - 2.6 * s.size + v * s.size, words)
+    s.view(520, 210)
+    s.edge([(0, 0), (0.25, 0), (0.25, 2), (0.12, 2), (0.12, 1), (0, 1)], close=True)
+    s.across((0, 2), (0.12, 2), 40, ".120", 0.12, stack=(".000", "-.003"), rows=LOWER, tolerance=[0, -0.003], narrow=True, asks=False)
+    s.frame(title("STEP PLATE", "1:1", "INCHES"))
+    return s
+
+
+make.DRAWINGS = {"brackets": brackets, "rows": rows, "rows-inch": rows_inch}
+make.SCALES, make.INCHES = {}, {"rows-inch"}
 
 if __name__ == "__main__":
     make.main()

@@ -76,7 +76,7 @@ const SAID = /^(?:DIA|RAD|S?R|SØ?|REF|DEG|MM|IN|INCH|"|°|HOLES?|PLACES?|PLCS?)
 // The words and numbers in the text of a size that none of its rows says: they were read and left out. First the texts of
 // the page that went into it and are not in its text; `own`: is this text of the page in no other run?
 function unsaid({ r, reads }, texts, own) {
-  let whole = textOf(r).replace(/\s/g, "");
+  let whole = [textOf(r), r.whole].filter(Boolean).join("|").replace(/\s/g, ""); // `whole`: before it was cut (read-level.js)
   const gone = r.from.filter(own).map((i) => texts[i].text).sort((a, b) => b.length - a.length).filter((t) => {
     const bare = t.replace(/\s/g, "");
     const there = whole.includes(bare);

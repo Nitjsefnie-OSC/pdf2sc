@@ -210,9 +210,9 @@ export function readPage(given, page) {
   const sayings = runs.map((r) => r.text).filter((t) => !/^\[/.test(t));
   const take = (list, u) => {
     const all = list.filter((r) => !others.has(r)).map((r) => ({ r, reads: bracketed(r, readRun(r, u)), sheet: sheet.scale ?? { of: 1, to: 1 } }));
-    const read = all.filter((i) => i.reads).map((i) => ({ ...i, main: i.reads[0] }));
+    const read = all.filter((i) => i.reads && !i.r.nil).map((i) => ({ ...i, main: i.reads[0] }));
     const two = secondUnit(read, u, near);
-    return { items: read.filter((i) => !two.has(i.r)), second: two, none: all.filter((i) => !i.reads).map((i) => i.r) };
+    return { items: read.filter((i) => !two.has(i.r)), second: two, none: all.filter((i) => !i.reads || i.r.nil).map((i) => i.r) };
   };
   // The sizes say their unit too. They are asked on a copy: the pieces of a callout are put together for good only when
   // the unit is known, because a size of the other one has no value.

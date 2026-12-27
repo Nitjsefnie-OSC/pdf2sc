@@ -11,8 +11,8 @@ import sys
 CLI, SCRATCH = sys.argv[1], pathlib.Path(sys.argv[2])
 SCRATCH.mkdir(parents=True, exist_ok=True)
 PARAMETERS = [("parameters.add", {"name": n, "expression": e}) for n, e in
-              (("w", "2.500 in"), ("h", "1 1/4 in"), ("d", ".625 in"), ("x", ".0005 in"))]
-OUTLINE = [["0 mm", "0 mm"], ["w", "0 mm"], ["w", "h"], ["0 mm", "h"], ["0 mm", "0 mm"]]
+              (("w", "2.500 in"), ("h", "1 1/4 in"), ("d", ".625 in"), ("a", "20 mm"))]
+QUIET = ("parameters.add", "sketch.finish", "sketch.create")
 
 
 def call(*args):
@@ -22,11 +22,11 @@ def call(*args):
                           env=dict(os.environ, SOLIDCRAFT_SETTINGS_DIR=str(settings)))
 
 
-def show(title, steps, most=1500):
+def show(title, steps, *more, most=700):
     print(f"\n### {title}", flush=True)
     script = SCRATCH / "script.json"
     script.write_text(json.dumps({"commands": [{"command": c, "params": p} for c, p in steps]}), encoding="utf-8")
-    done = call("run", str(script), "--results")
+    done = call("run", str(script), "--results", *more)
     try:
         out = json.loads(done.stdout)
     except ValueError:
@@ -34,35 +34,67 @@ def show(title, steps, most=1500):
         return
     results = out.get("results", []) if isinstance(out, dict) else out
     for (command, params), reply in zip(steps, results):
-        if command not in ("parameters.add", "sketch.finish"):
-            print(f"{command} {json.dumps(params)}\n   -> {json.dumps(reply)[:most]}")
+        if command in QUIET:
+            continue
+        reply = reply.get("result", reply) if isinstance(reply, dict) else reply
+        if command == "sketch.inspect":
+            points = {p["id"]: p["at"] for p in reply["points"]}
+            reply = {"dof": reply["dof"], "status": reply["status"], "points": points}
+        print(f"{command} {json.dumps(params)}\n   -> {json.dumps(reply)[:most]}")
     if isinstance(out, dict) and out.get("error"):
         print("ERROR", json.dumps(out["error"])[:most])
-    if done.returncode:
-        print("exit", done.returncode, done.stderr[:most])
 
 
 print(call("--version").stdout.strip())
-for command in ("sketch.dimension", "sketch.dimension_tolerance"):
-    listed = [line for line in call("commands").stdout.splitlines() if command in line]
-    print(f"\n### {command}: {len(listed)} lines", *listed[:3], sep="\n")
-    print(call("exec", "engine.describe", json.dumps({"command": command})).stdout[:9000])
+print("\n### commands about units and constraints")
+for line in call("commands").stdout.splitlines():
+    if '"id"' in line and any(word in line for word in ("sketch.constraint", '"doc.', "unit")):
+        print(line.strip()[:120])
 
-PLATE = [*PARAMETERS, ("sketch.create", {"plane": "XY", "name": "Outline"}),
-         ("sketch.line", {"points": OUTLINE, "infer": False})]
-HOLE = ("sketch.circle.center", {"center": ["w / 2", "h / 2"], "diameter": "d"})
-LOOK = [("sketch.inspect", {}), ("sketch.solve", {}), ("sketch.finish", {}), ("parameters.list", {"filter": "sketch"}),
-        ("parameters.list", {"filter": "driven"})]
-OWN = {"plus": 0.1, "minus": 0.05}
-show("a dimension on an outline whose points are formulas", [*PLATE, ("sketch.dimension", {"entities": ["l1"], "value": "w", "tolerance": OWN}), *LOOK], 5000)
-show("a circle whose diameter is a formula", [*PLATE, HOLE, *LOOK], 5000)
-show("a tolerance on the dimension that the circle has", [*PLATE, HOLE, ("sketch.dimension", {"entities": ["c1"], "type": "diameter", "value": "d", "tolerance": {"fit": "H7"}}), *LOOK], 5000)
-FREE = [*PARAMETERS, ("sketch.create", {"plane": "XY", "name": "Outline"}),
-        ("sketch.line", {"points": ["origin", [63.5, 0], [63.5, 31.75], [0, 31.75], "origin"], "infer": True})]
-WIDE = ("sketch.dimension", {"entities": ["l1"], "value": "w", "tolerance": OWN})
-show("a dimension that drives", [*FREE, WIDE, *LOOK], 5000)
-for given in ({"upper": 0.1, "lower": -0.05}, {"upper": 63.6, "lower": 63.4}, {"plus": 0, "minus": 0.05}, {"plus": 0.2, "minus": -0.1},
-              {"plus": "0.005 in", "minus": "0.003 in"}, {"fit": "H7"}, {"plus": 0, "minus": 0}):
-    show(f"tolerance {given}", [*FREE, ("sketch.dimension", {"entities": ["l1"], "value": "w", "tolerance": given}), ("sketch.inspect", {})], 3500)
+DRAW = [*PARAMETERS, ("sketch.create", {"plane": "XY", "name": "Outline"})]
+OWN = {"plus": 0.127, "minus": 0.0508}
+
+
+def tolerated(dimension, tolerance):
+    return ("sketch.dimension_tolerance", {"dimension": dimension, "tolerance": tolerance})
+
+
+def line(*points):
+    return ("sketch.line", {"points": list(points), "infer": False})
+
+
+def distance(a, b, way, value):
+    return ("sketch.dimension", {"entities": [a, b], "type": way, "value": value})
+
+
+ZERO = ["0 mm", "0 mm"]
+BOTH = [distance("origin", "l2.end", "horizontal", "w"), distance("origin", "l2.end", "vertical", "h")]
+END = [("sketch.inspect", {}), ("sketch.finish", {}),
+       ("solid.extrude", {"sketch": "Outline", "distance": "a", "body_name": "B"}), ("inspect.measure", {})]
+GROW = [("parameters.change", {"name": "w", "expression": "9 in"}), ("parameters.change", {"name": "h", "expression": ".25 in"}),
+        ("inspect.measure", {}), ("sketch.dimension_tolerance", {"sketch": "Outline", "dimension": "k3"})]
+show("a corner held by two dimensions, then changed",
+     [*DRAW, line(ZERO, ["w", "0 mm"], [63.5, 31.75], ["0 mm", "h"], ZERO), *BOTH, tolerated("k3", OWN),
+      tolerated("k4", {"plus": 0.2, "minus": -0.1}), *END, *GROW])
+show("held level with a fixed corner",
+     [*DRAW, line(ZERO, [63.5, 0], ["w", "h"], ["0 mm", "h"], ZERO), distance("l1.start", "l1.end", "horizontal", "w"),
+      ("sketch.constraint.horizontal", {"entities": ["l1.start", "l1.end"]}), tolerated("k3", OWN), *END, *GROW])
+show("from a fixed corner to a free one, not at zero",
+     [*DRAW, line(["a", "a"], ["a + w", "a"], [83.5, 51.75], ["a", "a + h"], ["a", "a"]), distance("l1.start", "l2.end", "horizontal", "w"),
+      distance("origin", "l2.end", "vertical", "a + h"), ("sketch.inspect", {})])
+show("on the other side of zero",
+     [*DRAW, line(ZERO, ["-w", "0 mm"], [-63.5, -31.75], ["0 mm", "-h"], ZERO), *BOTH, *END, *GROW])
+CIRCLE = ("sketch.circle.center", {"center": [31.75, 15.875], "diameter": "d"})
+show("a circle: its diameter, and its middle held by dimensions",
+     [*DRAW, CIRCLE, distance("origin", "c1.center", "horizontal", "w / 2"), distance("origin", "c1.center", "vertical", "h / 2"),
+      tolerated("k1", OWN), tolerated("k1", {"fit": "H7"}), ("sketch.inspect", {})])
+show("a fit that does not exist", [*DRAW, CIRCLE, tolerated("k1", {"fit": "Q7"})])
+show("only read", [*DRAW, CIRCLE, tolerated("k1", OWN), ("sketch.dimension_tolerance", {"dimension": "k1"})])
 for role in ("auxiliary", "exact"):
-    show(f"role {role}", [*FREE, ("sketch.dimension", {"entities": ["l1"], "value": "w", "role": role}), ("sketch.inspect", {})], 3500)
+    show(f"role {role}", [*DRAW, CIRCLE, ("sketch.dimension_tolerance", {"dimension": "k1", "role": role}), tolerated("k1", OWN)])
+for name, params in (("doc.units", {"units": "in"}), ("doc.settings", {"units": "in"}), ("doc.set_units", {"units": "in"})):
+    show(f"a design in inches by {name}", [(name, params), *DRAW, CIRCLE, tolerated("k1", {"plus": 1, "minus": 0.5}), ("sketch.inspect", {})])
+saved = SCRATCH / "saved.sc"
+show("saved", [*DRAW, CIRCLE, tolerated("k1", OWN), ("sketch.finish", {})], "--save", str(saved))
+show("opened again", [("doc.open", {"path": str(saved)}), ("parameters.list", {}),
+                      ("sketch.dimension_tolerance", {"sketch": "Outline", "dimension": "k1"})], most=2500)

@@ -17,7 +17,9 @@ const around = (p, r) => [p[0] - r, p[1] - r, p[0] + r, p[1] + r];
 const MOST_ARROWS = 3000;
 
 // An arrow is {tip, way, long}: `way` points out of the arrow over its tip. A dot or a slash has no way.
-function filledArrows(fills) {
+// A head that is short and wide looks like any small triangle: it counts only with a line that runs into the middle of its
+// back, and with something to touch at its tip (#40).
+function filledArrows(fills, near) {
   const out = [];
   for (const f of fills) {
     if (f.length !== 3 && f.length !== 4) continue;
@@ -30,12 +32,42 @@ function filledArrows(fills) {
       // Of four corners the last one is the notch at the back of the arrow, on its middle line.
       if (f.length === 4 && toSegment(rest[1], f[i], foot) > 0.12 * long) continue;
       if (Math.abs(distance(f[i], a) - distance(f[i], b)) > 0.12 * long) continue;
-      if (long >= 1.3 * wide && long <= 12 * wide && long >= 1.5 && long <= 40 && (!best || long > best.long)) best = { tip: f[i], way: unit(minus(f[i], foot)), long };
+      if (long < 1.5 || long > 40 || long > 12 * wide || long < 0.4 * wide || (best && long <= best.long)) continue;
+      const head = { tip: f[i], way: unit(minus(f[i], foot)), long };
+      if (long >= 1.3 * wide) best = head;
+      else {
+        const own = lineOf(head, near) ? null : roundOf(head, near);
+        if (own !== undefined && touched(near, { ...head, long: distance(f[i], a) }, own)) best = head;
+      }
     }
-    if (best) out.push(best);
+    if (best) out.push(along(best, near));
   }
   return out;
 }
+
+// The line that runs into the back of a head, or through all of it, as its way over the tip; null without one.
+function lineOf({ tip, way, long }, near) {
+  const back = [tip[0] - way[0] * long, tip[1] - way[1] * long];
+  const crooked = 0.02 + 0.15 / long; // two corners, each up to 0.07 points off
+  let best = null;
+  for (const { line } of near.in(boxOf([tip, back]).map((v, i) => v + (i < 2 ? -0.5 : 0.5)))) {
+    if (!line) continue;
+    const l = distance(line[0], line[1]);
+    const u = unit(minus(line[1], line[0]));
+    if (l < 1.3 * long || (best && l <= best.l) || Math.abs(cross(way, u)) > crooked || Math.abs(cross(u, minus(tip, line[0]))) > 0.2) continue;
+    const s = line.slice(0, 2).map((p) => dot(way, minus(p, tip)));
+    if (Math.min(...s) < -1.3 * long && Math.max(...s) > -long - 1) best = { l, way: dot(u, way) > 0 ? u : [-u[0], -u[1]] };
+  }
+  return best?.way ?? null;
+}
+
+// The round line of an angle that goes through the tip and the back of a head; undefined without one.
+const roundOf = ({ tip, way, long }, near) => near.in(around(tip, 0.5)).map(({ arc }) => arc).find((arc) => arc && arc.radius >= 4 && arc.sweep * arc.radius > 1.3 * long && arc.sweep < 6.2
+  && [0, long].every((s) => Math.abs(distance([tip[0] - way[0] * s, tip[1] - way[1] * s], arc.centre) - arc.radius) < 0.5));
+
+// The way of a head after its line: that is much longer, so a corner that the file has rounded turns it less (#41). A head
+// without such a line keeps its own way.
+const along = (arrow, near) => ({ ...arrow, way: lineOf(arrow, near) ?? arrow.way });
 
 // The length of two short lines from `tip`, one on each side of the way that comes in there; 0 without them.
 function legs(ends, tip, way, long, line, slip) {
@@ -98,7 +130,7 @@ function slashes({ lines, arcs }, ends) {
   return out;
 }
 
-export function arrowsOf({ lines, arcs, fills }) {
+export function arrowsOf({ lines, arcs, fills }, near) {
   const ends = new Near();
   for (const l of lines) for (const p of [l[0], l[1]]) ends.add(l, around(p, 0));
   const known = new Near();
@@ -110,7 +142,7 @@ export function arrowsOf({ lines, arcs, fills }) {
       known.add(a, around(a.tip, 0));
     }
   };
-  keep(filledArrows(fills));
+  keep(filledArrows(fills, near));
   keep(openArrows({ lines, arcs }, ends, known));
   keep(slashes({ lines, arcs }, ends));
   return { arrows: all, ends };
@@ -241,9 +273,10 @@ export function pairsOf({ arrows }, near, textsAt) {
   return { pairs, open, left: arrows.filter((a) => !used.has(a) && !either.has(a)) };
 }
 
-// Is there a line or a curve at the tip that is not the arrow's own?
-function touched(near, { tip, way, long }) {
+// Is there a line or a curve at the tip that is not the arrow's own? `own`: the round line that it stands on.
+function touched(near, { tip, way, long }, own = null) {
   return near.in(around(tip, 1.2)).some(({ line, arc }) => {
+    if (arc && arc === own) return false;
     if (arc) return Math.abs(distance(tip, arc.centre) - arc.radius) < 1.2;
     const l = distance(line[0], line[1]);
     return l > 0.3 * long && Math.abs(cross(way, unit(minus(line[1], line[0])))) > 0.3 && toSegment(tip, line[0], line[1]) < 1.2 && !(distance(line[0], tip) < 0.3 && l < 1.3 * long) && !(distance(line[1], tip) < 0.3 && l < 1.3 * long);

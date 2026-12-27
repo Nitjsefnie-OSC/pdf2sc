@@ -17,7 +17,7 @@ export const LIMITS = {
 };
 const SECONDS = { init: 60, start: 30, page: 30, detail: 20, read: 20 };
 // The modules that read a page, each after the ones that it imports.
-const READING = ["geometry.js", "values.js", "read-near.js", "read-limits.js", "read-texts.js", "read-words.js", "read-unit.js", "read-lines.js", "read-sheet.js", "read-join.js", "read-bare.js", "read-notes.js", "read-beside.js", "in-sight.js", "content.js", "read.js", "pictures.js"];
+const READING = ["geometry.js", "values.js", "read-near.js", "read-limits.js", "read-texts.js", "read-words.js", "read-unit.js", "read-callouts.js", "read-lines.js", "read-sheet.js", "read-join.js", "read-bare.js", "read-notes.js", "read-beside.js", "in-sight.js", "content.js", "read.js", "pictures.js"];
 
 let assets = null;
 let worker = null;

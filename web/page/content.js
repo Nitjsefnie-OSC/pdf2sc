@@ -22,7 +22,8 @@ function arcOf(points) {
   const third = Math.floor(points.length / 3);
   const c = closed ? circle(a, points[third], points[2 * third]) : circle(a, points[points.length >> 1], z);
   if (!c || c.radius > 5000) return null;
-  const off = Math.max(0.05, 0.006 * c.radius);
+  // A place with one digit after the point is up to 0.07 off, and so is the circle through three of them (#41).
+  const off = Math.max(0.05, Math.min(0.15, 0.02 * c.radius), 0.006 * c.radius);
   if (points.some((p) => Math.abs(distance(p, c.centre) - c.radius) > off)) return null;
   let sweep = 0;
   for (let i = 1; i < points.length; i += 1) {
@@ -39,6 +40,12 @@ function arcOf(points) {
 
 // Splits one run of points into straight lines and arcs. A circle often comes as many short lines.
 function split(points, bent, out) {
+  // All of it first: with rounded places the short steps of one round do not turn evenly (#41).
+  const all = points.length >= 12 && !bent.includes(true) ? arcOf(points) : null;
+  if (all) {
+    out.arcs.push(all);
+    return;
+  }
   let i = 0;
   while (i < points.length - 1) {
     let j = i + 1;

@@ -13,7 +13,7 @@ export async function orScan(result, going = () => true) {
   if (going()) say("This is a scan or a picture. The page reads it now, on your computer. That can take a minute.");
   const read = await engine.readScan().catch((e) => ({ state: "failed", why: e.message, sizes: [], others: [], tell: [] }));
   if (read.state === "read" && read.sizes.length) return read;
-  return { ...result, state: "read", sizes: [], others: read.others, tell: [], unit: null, turn: 0, scale: { state: "none" }, scan: true, none: read.state, why: read.why };
+  return { ...result, state: "read", sizes: [], others: read.others, tell: [], unit: null, turn: 0, scale: { state: "none" }, scan: true, flat: read.flat ?? null, none: read.state, why: read.why };
 }
 
 const NONE = {
@@ -48,7 +48,10 @@ export const limits = (result) => (result.scan && result.sizes.length ? [LIMIT] 
 // The piece of the scan where a size was read, or null. `large`: in the form.
 export function pieceOf(id, large = false) {
   const piece = app.reading?.pieces.get(id);
-  if (!piece) return null;
+  return piece ? canvasOf(piece, large) : null;
+}
+
+export function canvasOf(piece, large = false) {
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [piece.w, piece.h];
   canvas.className = large ? "piece large" : "piece";

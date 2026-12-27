@@ -16,6 +16,8 @@ fonts or images from another site. The script adds a second policy after loading
 <main>
 <h1>pdf2sc <small>Mark and check the sizes on a shop drawing</small></h1>
 
+<ol id="way" class="steps way" aria-label="The three steps"><li data-way="open"><b>1</b> Open</li><li data-way="check"><b>2</b> Check</li><li data-way="part"><b>3</b> Get the part</li></ol>
+
 <section id="start" aria-label="Open a drawing">
 <div id="drop" class="drop">
 <input id="file" class="covered" type="file" multiple accept=".pdf,.json,.heic,.heif,.avif,application/pdf,application/json,image/*">
@@ -35,7 +37,7 @@ fonts or images from another site. The script adds a second policy after loading
 </section>
 
 <section id="work" aria-label="Your drawing" hidden>
-<nav aria-label="Steps"><ol class="steps">
+<nav id="by-hand-steps" aria-label="Steps"><ol class="steps">
 <li><button type="button" data-step="1"><b>1</b> <span>Straighten and scale</span></button></li>
 <li><button type="button" data-step="2"><b>2</b> <span>Mark dimensions</span></button></li>
 <li><button type="button" data-step="3"><b>3</b> <span>Save</span></button></li>
@@ -52,10 +54,49 @@ fonts or images from another site. The script adds a second policy after loading
 </div>
 
 <div class="panel">
+<p id="first-only" class="caution" hidden><strong>This file holds several pictures, and you see only the first one.</strong></p>
+<section id="flat-check" aria-labelledby="flat-title" hidden>
+<h2 id="flat-title" tabindex="-1">Check the sizes</h2>
+<p id="flat-sum" class="result"></p>
+<div id="flat-ask" class="asked" role="group" aria-labelledby="flat-question" hidden>
+<div id="flat-piece"></div>
+<p id="flat-question"></p>
+<div id="flat-choices" class="buttons"></div>
+<form id="flat-form" novalidate>
+<p><label for="flat-value">Type the right size</label>
+<input id="flat-value" type="text" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="flat-error"></p>
+<p id="flat-error" class="error" role="alert"></p>
+<p class="buttons"><button type="submit">Take this size</button> <button id="flat-back" type="button">Close</button></p>
+</form>
+</div>
+<ol id="flat-list" class="flat-list" aria-label="All sizes"></ol>
+<fieldset><legend>The drawing is in <small>(it does not say so: please check)</small></legend>
+<div class="units"><label class="choice"><input type="radio" name="flat-unit" value="mm" checked> millimeters</label>
+<label class="choice"><input type="radio" name="flat-unit" value="inch"> inches</label></div>
+</fieldset>
+<p><label for="flat-thick">How thick is the part? <small>(the drawing cannot say it)</small></label>
+<input id="flat-thick" class="short" type="text" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="flat-thick-error"></p>
+<p id="flat-thick-error" class="error" role="alert"></p>
+<p id="flat-lacks" class="help"></p>
+<p class="buttons"><button id="flat-ok" type="button" class="main">All right</button></p>
+<p class="help">With this press you say that the list is right. The page saves the file for the part.</p>
+<p class="buttons"><button id="flat-hand" type="button" class="small">Mark by hand</button></p>
+</section>
+<section id="flat-part" aria-labelledby="flat-part-title" hidden>
+<h2 id="flat-part-title" tabindex="-1">Get the part</h2>
+<p id="flat-saved" class="result good"></p>
+<p>SolidCraft makes the part from this file:</p>
+<ol class="todo">
+<li>In SolidCraft, on the tab <b>Model</b>, in the group <b>Plugins</b>, press <b>Sizes from a drawing</b>.</li>
+<li>Press <b>Browse</b> and choose the folder where the file is, mostly Downloads. Type the name of the file: <b id="flat-name"></b></li>
+<li>Press <b>Show the sizes</b>, and then <b>Build the part</b>.</li>
+</ol>
+<p class="help">The plugin has no release yet. <a href="https://github.com/mkinney/pdf2sc/blob/main/docs/plugin.md#build-and-test" rel="noopener noreferrer">How to build and install it</a>. This page cannot make the part by itself.</p>
+<p class="buttons"><button id="flat-again" type="button">Save the file once more</button> <button id="flat-return" type="button">Back to the list</button></p>
+</section>
 <section id="step-1" aria-labelledby="title-1">
 <h2 id="title-1" tabindex="-1">1. Straighten and set the scale</h2>
 <p id="incomplete" class="caution" hidden><strong>A part of this PDF is damaged or too large, and is not shown.</strong> Compare what you see with the original.</p>
-<p id="first-only" class="caution" hidden><strong>This file holds several pictures, and you see only the first one.</strong></p>
 <p id="pages" hidden><label for="page">Page</label> <select id="page"></select></p>
 <div id="reading" class="result" hidden>
 <p id="reading-text"></p>

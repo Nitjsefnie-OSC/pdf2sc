@@ -12,7 +12,7 @@ export class Stage {
   // `on`: tap(point), pick(id or null), move(index, point), cancel(), back(), detail(matrix, w, h).
   constructor(canvas, on) {
     Object.assign(this, { canvas, on, page: null, work: null, sharp: null, cursor: null, loupe: null });
-    Object.assign(this, { points: [], kind: null, tool: false, chosen: null, places: null, avoid: [], spot: null, down: new Map(), drag: null });
+    Object.assign(this, { points: [], kind: null, tool: false, chosen: null, places: null, avoid: [], flat: null, spot: null, down: new Map(), drag: null });
     this.context = canvas.getContext("2d");
     new ResizeObserver(() => this.resize()).observe(canvas);
     canvas.addEventListener("pointerdown", (e) => this.press(e));
@@ -136,7 +136,9 @@ export class Stage {
       c.drawImage(this.sharp.bitmap, 0, 0, this.w, this.h);
       c.restore();
     } else this.sharpen(m, key);
-    this.labels = drawMarks(c, m, this.work, { chosen: this.chosen, room: [this.w, this.h], places: this.places, avoid: this.avoid });
+    // A flat outline has its own list and its own marks (flat-page.js).
+    if (this.flat) this.labels = this.flat(c, m);
+    else this.labels = drawMarks(c, m, this.work, { chosen: this.chosen, room: [this.w, this.h], places: this.places, avoid: this.avoid });
     if (this.spot) drawSpot(c, m, this.spot);
     drawPoints(c, m, this.points, this.kind);
     if (this.cursor) drawCross(c, apply(m, this.cursor));

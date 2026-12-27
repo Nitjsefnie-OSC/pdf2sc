@@ -13,7 +13,6 @@ import { evened, inkBelow, inkOf, pieces } from "./scan-picture.js";
 import { chainsOf, thinned } from "./scan-thin.js";
 import { letterHeight } from "./scan-words.js";
 
-export const FLAT_READER = "pdf2sc outline reader 1";
 const MOST = { pieces: 6000, lines: 1500, corners: 60, marks: 80 };
 const SAME = [1, 0, 0, 1, 0, 0];
 

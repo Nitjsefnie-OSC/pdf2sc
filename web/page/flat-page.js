@@ -1,0 +1,244 @@
+// The steps Check and Get the part for a flat outline that the page has read (#31): one list of all sizes, one question at a
+// time with its piece of the picture, the thickness, and one button "All right" that saves the file. Original code.
+
+import { drawFlat, SIGNS } from "./flat-draw.js";
+import { fileOf, spanOf } from "./flat-file.js";
+import { agree, answer, begin, forget, inOneLine, leaveOut, oddly, settle } from "./flat-state.js";
+import { called, HOW, lacks, summary, withUnit, wordsOf } from "./flat-ask.js";
+import { newKey } from "./mark.js";
+import { savable } from "./savable.js";
+import { download } from "./save.js";
+import schemas from "./schema.js";
+import { canvasOf } from "./scan-page.js";
+import { parseValue } from "./values.js";
+import { $, app, forms, say } from "./work.js";
+
+let it = null; // {state, now, k, chosen, keys, touched, saved: {text, name}}: the outline on the screen
+let hand = null; // what "Mark by hand" does
+
+export const isFlat = () => it !== null;
+
+function element(tag, className, text) {
+  const e = document.createElement(tag);
+  e.className = className;
+  e.textContent = text;
+  return e;
+}
+
+// Which step the page is in: "open", "check", "part", or null when the person marks by hand.
+export function showWay(step) {
+  $("way").hidden = !step;
+  $("by-hand-steps").hidden = Boolean(step);
+  for (const li of $("way").children) {
+    if (li.dataset.way === step) li.setAttribute("aria-current", "step");
+    else li.removeAttribute("aria-current");
+  }
+}
+
+const thick = () => parseValue($("flat-thick").value, "length", it.state.unit);
+
+// The question that is open, or the row that the person has pressed.
+function open() {
+  const { state, now, chosen } = it;
+  const row = chosen && now.list.find((r) => r.id === chosen);
+  if (!row || row === now.question?.row) return { words: wordsOf(state, now), row: now.question?.row, q: now.question };
+  const text = row.text ? `The ${called(state, row)} is ${withUnit(row, row.text, state.unit)}${row.reason ? ` = ${row.reason}` : ""}. Is another size right?` : `The ${called(state, row)}: how long is it?`;
+  const choices = row.how === "person" ? [{ say: row.size?.readings.length ? "Take back what I said" : "Take this size away", do: "forget" }] : [];
+  return { words: { text, piece: row.size?.crop ?? null, choices, field: true }, row, q: null };
+}
+
+function rowOf(row) {
+  const { state, chosen } = it;
+  const button = element("button", row.how, "");
+  button.type = "button";
+  button.dataset.id = row.id;
+  button.setAttribute("aria-pressed", String(chosen === row.id));
+  button.append(element("span", "v", row.text ? withUnit(row, row.text, state.unit) : "?"), element("span", "", called(state, row)), element("span", "h", `${SIGNS[row.how]} ${HOW[row.how]}`));
+  if (row.how === "worked") button.append(element("span", "why", `= ${row.reason}`));
+  button.onclick = () => {
+    it.chosen = chosen === row.id ? null : row.id;
+    show();
+    const now = it.now.list.find((r) => r.id === it.chosen);
+    if (now?.size?.box) app.stage.reveal([[0, 1], [2, 3]].map((p) => p.map((i) => now.size.box[i] * it.k)));
+  };
+  const li = document.createElement("li");
+  li.append(button);
+  return li;
+}
+
+function show() {
+  const { state } = it;
+  it.now = settle(state);
+  const { now } = it;
+  const { words, row, q } = open();
+  $("flat-sum").textContent = `${now.list.length} sizes: ${summary(now.list)}. Compare the list with the drawing. Press a size to see where it is, or to correct it.`;
+  $("flat-ask").hidden = !words;
+  if (words) {
+    $("flat-question").textContent = words.text;
+    $("flat-piece").replaceChildren(...(words.piece ? [canvasOf(words.piece, true)] : []));
+    $("flat-choices").replaceChildren(...words.choices.map((choice) => {
+      const b = element("button", choice === words.choices[0] && q ? "main" : "", choice.say);
+      b.type = "button";
+      b.onclick = () => act(choice, row, q);
+      return b;
+    }));
+    $("flat-form").hidden = !words.field;
+    $("flat-value").value = "";
+    $("flat-error").textContent = "";
+    $("flat-back").hidden = Boolean(q);
+  }
+  $("flat-list").replaceChildren(...now.list.map(rowOf));
+  tell();
+  const lit = row ? [...(q?.uses ?? row.uses)] : [];
+  const levels = q?.type === "same" ? q : null;
+  const spot = q?.type === "loose" ? q.loose.box : null;
+  app.stage.flat = (c, m) => drawFlat(c, m, { state, now, chosen: row?.id ?? null, lit, levels, spot, k: it.k });
+  app.stage.draw();
+}
+
+function tell() {
+  const { value } = thick();
+  $("flat-lacks").textContent = lacks(it.now, value !== undefined && value !== null) || `The part will be ${spanOf(it.now.corners, value, it.state.unit)}.`;
+}
+
+// One more answer: everything is worked out again, and the next question comes by itself.
+function next(state) {
+  Object.assign(it, { state, chosen: null, touched: true });
+  show();
+  const { question } = it.now;
+  say(question ? "Look at the question beside the drawing." : "Compare the list with the drawing. If all is right, say how thick the part is and press All right.");
+  if (question) $("flat-question").scrollIntoView({ block: "nearest" });
+}
+
+function act(choice, row, q) {
+  const { state } = it;
+  if (choice.do === "hand") return hand();
+  if (choice.do === "agree") return next(agree(state, row));
+  if (choice.do === "answer") return next(answer(state, row, choice.value, choice.text));
+  if (choice.do === "out") return next(leaveOut(state, q));
+  if (choice.do === "same" || choice.do === "apart") return next(inOneLine(state, q, choice.do === "same"));
+  if (choice.do === "forget") return next(forget(state, row.id));
+  return next(oddly(state));
+}
+
+function typed(e) {
+  e.preventDefault();
+  const { row } = open();
+  const text = $("flat-value").value.trim();
+  const { value, error } = parseValue(text, row.kind, it.state.unit);
+  if (error) {
+    $("flat-error").textContent = error;
+    return $("flat-value").focus();
+  }
+  return next(answer(it.state, row, value, text));
+}
+
+// A short name that is another one when the file is: the browser then never makes a "(1)" of it.
+function nameFor(text) {
+  let sum = 2166136261;
+  for (let i = 0; i < text.length; i += 1) sum = Math.imul(sum ^ text.charCodeAt(i), 16777619) >>> 0;
+  return `part-${sum.toString(36).padStart(7, "0").slice(-5)}.pdf2sc.json`;
+}
+
+function save() {
+  download(new Blob([it.saved.text], { type: "application/json" }), it.saved.name);
+}
+
+function allRight() {
+  const { state, now, keys, k } = it;
+  if (now.question) {
+    it.chosen = null;
+    show();
+    $("flat-ask").scrollIntoView({ block: "nearest" });
+    return say("First answer the question beside the drawing.", true);
+  }
+  const text = $("flat-thick").value.trim();
+  const { value, error } = thick();
+  if (error || !value) {
+    $("flat-thick-error").textContent = text ? error : "Say how thick the part is. A drawing with one view cannot say it.";
+    return $("flat-thick").focus();
+  }
+  const keyOf = (id) => {
+    if (!keys.has(id)) keys.set(id, newKey());
+    return keys.get(id);
+  };
+  const { work, wrong } = fileOf(app.work, state, now, { value, text }, keyOf, k);
+  if (wrong) return say(`Not saved. ${wrong}`, true);
+  const file = savable(work, schemas);
+  // Half of a flat outline is no part: what does not fit into the file as a whole is not saved.
+  if (file.wrong || file.left.length) return say(`Not saved, this is a mistake of the page: ${file.wrong ?? file.left.join(" ")} Please report it.`, true);
+  Object.assign(it, { saved: { text: file.text, name: nameFor(file.text) }, touched: false });
+  save();
+  $("flat-check").hidden = true;
+  $("flat-part").hidden = false;
+  $("flat-name").textContent = it.saved.name;
+  $("flat-saved").textContent = `The file ${it.saved.name} is saved. The part is ${spanOf(now.corners, value, state.unit)}, with ${now.corners.length} corners.`;
+  showWay("part");
+  say("The file is saved. Now open it in SolidCraft, as it stands beside the drawing.");
+  $("flat-part-title").focus({ preventScroll: true });
+  return scrollTo(0, 0);
+}
+
+function back() {
+  $("flat-part").hidden = true;
+  $("flat-check").hidden = false;
+  showWay("check");
+  show();
+  say("Change what you want, and press All right again.");
+  $("flat-title").focus({ preventScroll: true });
+}
+
+// Shows the outline that was read. Everything of the way by hand is put away.
+export function showFlat(flat) {
+  it = { state: begin(flat), now: null, k: flat.k, chosen: null, keys: new Map(), touched: false, saved: null };
+  $("flat-thick").value = "";
+  $("flat-thick-error").textContent = "";
+  document.querySelector('[name="flat-unit"][value="mm"]').checked = true;
+  for (const i of [1, 2, 3]) $(`step-${i}`).hidden = true;
+  $("flat-part").hidden = true;
+  $("flat-check").hidden = false;
+  app.step = "flat";
+  showWay("check");
+  show();
+  say(it.now.question ? "The page has read this drawing. It asks about what is not clear." : "The page has read this drawing. Compare the list, say how thick the part is, and press All right.");
+  $("flat-title").focus({ preventScroll: true });
+  scrollTo(0, 0);
+}
+
+export function leaveFlat() {
+  it = null;
+  if (app.stage) app.stage.flat = null;
+  for (const id of ["flat-check", "flat-part"]) $(id).hidden = true;
+  showWay(null);
+}
+
+// A press on a size in the drawing, or beside all (null).
+export function chooseFlat(id) {
+  if ($("flat-check").hidden) return;
+  it.chosen = id;
+  show();
+  $("flat-list").querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: "nearest" });
+}
+
+// `byHand()`: goes on in the steps for marking by hand.
+export function startFlat(byHand) {
+  hand = byHand;
+  forms.push(() => (it?.touched ? "your answers about the sizes" : ""));
+  $("flat-form").onsubmit = typed;
+  $("flat-back").onclick = () => chooseFlat(null);
+  $("flat-ok").onclick = allRight;
+  $("flat-hand").onclick = byHand;
+  $("flat-again").onclick = save;
+  $("flat-return").onclick = back;
+  $("flat-thick").oninput = () => {
+    it.touched = true;
+    $("flat-thick-error").textContent = "";
+    tell();
+  };
+  $("flat-thick").onkeydown = (e) => { if (e.key === "Enter") allRight(); };
+  for (const radio of document.querySelectorAll('[name="flat-unit"]')) radio.onchange = () => {
+    it.state = { ...it.state, unit: radio.value };
+    it.touched = true;
+    show();
+  };
+}

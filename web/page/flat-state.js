@@ -70,7 +70,9 @@ export function settle(state) {
       const right = [...new Set(readings.filter((r) => !apart(r.value, sum, row.tie)).map((r) => r.value))];
       if (right.length === 1) {
         const { value, text } = readings.find((r) => r.value === right[0]);
-        Object.assign(row, { how: "unsure", ask: "look", value, text });
+        // When the letters say another number, both are shown.
+        const [first] = seen.filter((r) => r.seen);
+        Object.assign(row, { how: "unsure", ask: first && first.value !== value ? "clash" : "look", value, text });
       } else {
         const value = round(sum.value, slack.length);
         const fits = fitsLine(sum.value, markOf(state, row.tie), state.perUnit);

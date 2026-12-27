@@ -9,6 +9,7 @@ import { propose, setUnit, showReading, startProposals } from "./proposals.js";
 import { showSave, startSave } from "./save.js";
 import { orScan } from "./scan-page.js";
 import { showScale, startScale, stopScale } from "./scale.js";
+import { chooseFlat, isFlat, leaveFlat, showFlat, showWay, startFlat } from "./flat-page.js";
 import schemas from "./schema.js";
 import { Stage } from "./stage.js";
 import { $, app, ask, hasMarks, isChanged, isTyped, mayLeave, newWork, onPoints, say, stopTask } from "./work.js";
@@ -30,6 +31,7 @@ const WHAT = {
 };
 
 function step(n, focus = true) {
+  leaveFlat();
   stopTask();
   choose(null);
   app.step = n;
@@ -75,6 +77,10 @@ function putAway() {
 function screen(working) {
   $("start").hidden = working;
   $("work").hidden = !working;
+  if (!working) {
+    leaveFlat();
+    showWay("open");
+  }
   document.querySelector("main").classList.toggle("working", working);
 }
 
@@ -136,7 +142,9 @@ function show(file, page, work, saved, untouched) {
   $("pages").hidden = of < 2;
   $("page").replaceChildren(...Array.from({ length: of }, (_, i) => new Option(`${i + 1} of ${of}`, i + 1, false, i + 1 === number)));
   app.stage.show(page, work);
-  step(work.dimensions.length && !app.reading?.first ? 2 : 1);
+  const flat = untouched && app.reading?.result.flat;
+  if (flat) showFlat(flat);
+  else step(work.dimensions.length && !app.reading?.first ? 2 : 1);
 }
 
 // A work and a drawing belong together when the drawing's hash is the same. Otherwise the person decides.
@@ -284,6 +292,7 @@ function start() {
     cancel() {
       if (app.step === 1) stopScale();
       if (app.step === 2) stopMark();
+      if (isFlat()) chooseFlat(null);
     },
     detail,
   });
@@ -321,6 +330,10 @@ function start() {
     },
     take: startOther,
   });
+  startFlat(async () => {
+    if (await mayLeave()) step(1);
+  });
+  showWay("open");
   startOpening();
   addEventListener("beforeunload", (e) => {
     if (isChanged() || isTyped()) e.preventDefault();
@@ -329,6 +342,7 @@ function start() {
 
 // A press on a mark, in any step, opens the dimension in step 2.
 async function choosePlace(id) {
+  if (isFlat()) return chooseFlat(id);
   if (!(await mayLeave())) return;
   if (!id) {
     if (app.step === 2) choose(null);

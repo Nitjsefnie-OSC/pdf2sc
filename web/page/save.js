@@ -12,7 +12,7 @@ import { pack } from "./with-picture.js";
 
 let taken = null; // the lines that a press has just taken out of a work
 
-function download(blob, name) {
+export function download(blob, name) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = name;

@@ -1,9 +1,15 @@
 // A flat outline from a picture to its true corners (#31), on drawings that are painted here. Each size in turn is taken
 // away, blurred, or stands wrong: the same part has to come out, or a question. A value that is wrong and that nobody
 // asked about is the worst fault, so it is looked for each time. Original code.
-// Run: node web/tests/flat.mjs <built page> [gone|bare|blurred|wrong|few|others] [--say]
+// Run: node web/tests/flat.mjs <built page> [gone|bare|blurred|wrong|few|file|others] [--say] [--write]
+// --write: puts the file of the plate into format/examples, for the tests of the plugin.
 
 import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { problems, read as readWork, write } from "../../format/check.js";
+import { fileOf } from "../page/flat-file.js";
 import { readFlat } from "../page/flat.js";
 import { begin, settle } from "../page/flat-state.js";
 import { area, paint, PLATE } from "./flat-paint.mjs";
@@ -11,6 +17,11 @@ import { person } from "./flat-person.mjs";
 import { recognizer } from "./recognizer.mjs";
 
 const [dir = "target/web-page", only] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const schema = async (n) => JSON.parse(await readFile(new URL(`../../format/pdf2sc-${n}.schema.json`, import.meta.url), "utf8"));
+const schemas = { 1: await schema(1), 2: await schema(2) };
+globalThis.document = { getElementById: () => null };
+const { newWork } = await import(pathToFileURL(resolve(dir, "work.js")).href);
+const EXAMPLE = new URL("../../format/examples/flat-plate.pdf2sc.json", import.meta.url);
 const say = process.argv.includes("--say");
 const recognize = await recognizer(dir);
 const down = (corners) => {
@@ -27,7 +38,8 @@ const PARTS = [["two over", PLATE], ["one over", ONE_OVER]];
 const NEEDED = [0, 5]; // nothing repeats these two sizes
 
 const read = (part) => {
-  const flat = readFlat(paint(part).pic, recognize);
+  const { pic } = paint(part);
+  const flat = { ...readFlat(pic, recognize), page: { width: pic.w, height: pic.h, unit: "px" } };
   assert.equal(flat.state, "outline", `declined: ${flat.why}`);
   return flat;
 };
@@ -35,7 +47,7 @@ const read = (part) => {
 // Reads it, plays the person, and compares each corner with the true part. Gives the questions.
 function run(part, what) {
   const flat = read(part);
-  const { asked, wrong, now } = person(flat, down(part.corners));
+  const { asked, wrong, now, state } = person(flat, down(part.corners));
   if (say) console.log(what, "|", asked.join() || "-", "|", now.list.filter((r) => r.how !== "read").map((r) => `${r.id} ${r.how} ${r.text}${r.reason ? ` = ${r.reason}` : ""}`).join("; "));
   assert.deepEqual(wrong, [], `${what}: ${asked}`);
   assert.ok(now.done, `${what}: not done`);
@@ -43,7 +55,18 @@ function run(part, what) {
   // A slope of 24 by 24 stands there as 33.94.
   down(part.corners).forEach((want, i) => want.forEach((v, k) => assert.ok(Math.abs(v - is[i][k]) < 0.02, `${what}: corner ${i} is at ${is[i]}, not ${want}`)));
   assert.ok(Math.abs(area(is) - area(part.corners)) < 2, `${what}: area ${area(is)}`);
-  return { asked, flat };
+  return { asked, flat, state, now };
+}
+
+// The file that the page saves for it, checked against docs/format.md.
+function fileFor({ flat, state, now }) {
+  let n = 0;
+  const key = () => (n += 1).toString(16).padStart(16, "0");
+  const { work, wrong } = fileOf(newWork({ sha256: "0".repeat(64), kind: "png", pages: 1 }, 1, flat.page), state, now, { value: 10, text: "10" }, key);
+  assert.equal(wrong, undefined);
+  assert.deepEqual(problems(work, schemas), []);
+  assert.deepEqual(readWork(new TextEncoder().encode(write(work)), schemas).file, work);
+  return work;
 }
 
 const each = (change, name, check) => {
@@ -94,6 +117,25 @@ const groups = {
     }
     return `${n} drawings, each one asked about`;
   },
+  // The file: each size with its ends on the edges that it measures.
+  file: async () => {
+    const work = fileFor(run(PLATE, "the file"));
+    const { drawing, dimensions } = work;
+    assert.deepEqual(dimensions.map((d) => `${d.name} ${d.text}`).sort(), ["corner angle 135°", "height between corners 9", "lower edge 44", "right edge 14", "right edge 20", "slope 33.94", "thickness 10", "total height 58", "total width 80", "upper edge 36", "width between corners 12"]);
+    assert.ok(dimensions.every((d) => d.confirmed && !d.doubtful));
+    assert.deepEqual([drawing.unit, drawing.lines.length, drawing.lines[0].lines.length, drawing.scale.distance], ["mm", 1, 8, 80]);
+    const xs = new Set(drawing.lines[0].lines.flatMap(([x, , u]) => [x, u]));
+    const level = dimensions.filter((d) => d.kind === "length" && d.points.length && d.points[0][1] === d.points[1][1]);
+    for (const d of level) for (const [x] of d.points) assert.ok(xs.has(x), `${d.name}: ${x}`);
+    // The plugin's tests build the part from this very file.
+    if (process.argv.includes("--write")) await writeFile(EXAMPLE, write(work));
+    assert.equal(await readFile(EXAMPLE, "utf8"), write(work), "the example is not what the page saves now: run this with --write");
+    // A number that could not be read is a note there, and no size.
+    const blurred = fileFor(run(but(PLATE, 1, { hide: "smear" }), "the file without a number"));
+    assert.equal(blurred.dimensions.find((d) => d.kind === "note").text, "This number could not be read. From the other sizes it is 80 = 12 + 44 + 33.94 x cos 45°");
+    assert.ok(!blurred.dimensions.some((d) => d.value === 80));
+    return "2 files of the format";
+  },
   // What this reader is not made for is left to the other one, and nothing breaks it.
   others: () => {
     const { pic } = paint(PLATE);
@@ -128,5 +170,5 @@ const groups = {
 
 const { asked } = run(PLATE, "as it is");
 assert.deepEqual(asked, []);
-for (const [name, group] of Object.entries(groups)) if (!only || only === name) console.log(`flat, ${name}: ${group()}: ok`);
+for (const [name, group] of Object.entries(groups)) if (!only || only === name) console.log(`flat, ${name}: ${await group()}: ok`);
 process.exit(0);

@@ -222,7 +222,11 @@ async function scan({ scripts, letters }) {
   const c = canvas(width * scale, height * scale);
   await paint(c, [scale, 0, 0, scale, 0, 0], open.page, true);
   const { data: rgba } = c.getContext("2d").getImageData(0, 0, c.width, c.height);
-  return readScan(greyOf(rgba, c.width, c.height), { width, height, unit: open.picture ? "px" : "pt" }, recognize);
+  const grey = greyOf(rgba, c.width, c.height);
+  // A clean picture of a flat part has a reader of its own (#31). What it cannot read is left to the other one.
+  const flat = open.picture ? (await import(scripts.flat)).readFlat(grey, recognize) : null;
+  const result = readScan(grey, { width, height, unit: open.picture ? "px" : "pt" }, recognize);
+  return { ...result, flat: flat?.state === "outline" ? { ...flat, k: 1 / scale } : null };
 }
 
 const words = (e) => {

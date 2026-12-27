@@ -1,0 +1,37 @@
+{
+"clean": {"file": "clean.pdf", "page": 1, "about": "The part as it should be.", "unit": "mm", "open": [], "sizes": [
+  {"kind": "length", "value": 120, "at": [300.08, 373.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[130.0, 373.0], [470.16, 373.0]], "circle": null},
+  {"kind": "length", "value": 25, "at": [165.43, 345.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[130.0, 345.0], [200.87, 345.0]], "circle": null},
+  {"kind": "length", "value": 55, "at": [278.82, 345.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[200.87, 345.0], [356.77, 345.0]], "circle": null},
+  {"kind": "length", "value": 40, "at": [413.46, 345.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[356.77, 345.0], [470.16, 345.0]], "circle": null},
+  {"kind": "length", "value": 60, "at": [70.0, 229.96], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[70.0, 315.0], [70.0, 144.92]], "circle": null},
+  {"kind": "length", "value": 30, "at": [98.0, 272.48], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[98.0, 315.0], [98.0, 229.96]], "circle": null},
+  {"kind": "diameter", "value": 11, "at": [443.52, 155.84], "tolerance": null, "count": 2, "fits": true, "reference": false, "words": null, "points": null, "circle": [356.77, 229.96, 15.59]},
+  {"kind": "length", "value": 16, "at": [98.0, 452.32], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[98.0, 475.0], [98.0, 429.65]], "circle": null},
+  {"kind": "length", "value": 8, "at": [510.16, 506.78], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[510.16, 452.32], [510.16, 475.0]], "circle": null},
+  {"kind": "length", "value": 30, "at": [427.64, 505.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[385.12, 505.0], [470.16, 505.0]], "circle": null}
+]},
+"missing": {"file": "missing.pdf", "page": 1, "about": "The same without one dimension.", "unit": "mm", "open": ["The distance between the two holes, 55, is not on the sheet. It follows from the others: 120 - 25 - 40."], "sizes": [
+  {"kind": "length", "value": 120, "at": [300.08, 373.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[130.0, 373.0], [470.16, 373.0]], "circle": null},
+  {"kind": "length", "value": 25, "at": [165.43, 345.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[130.0, 345.0], [200.87, 345.0]], "circle": null},
+  {"kind": "length", "value": 40, "at": [413.46, 345.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[356.77, 345.0], [470.16, 345.0]], "circle": null},
+  {"kind": "length", "value": 60, "at": [70.0, 229.96], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[70.0, 315.0], [70.0, 144.92]], "circle": null},
+  {"kind": "length", "value": 30, "at": [98.0, 272.48], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[98.0, 315.0], [98.0, 229.96]], "circle": null},
+  {"kind": "diameter", "value": 11, "at": [443.52, 155.84], "tolerance": null, "count": 2, "fits": true, "reference": false, "words": null, "points": null, "circle": [356.77, 229.96, 15.59]},
+  {"kind": "length", "value": 16, "at": [98.0, 452.32], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[98.0, 475.0], [98.0, 429.65]], "circle": null},
+  {"kind": "length", "value": 8, "at": [510.16, 506.78], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[510.16, 452.32], [510.16, 475.0]], "circle": null},
+  {"kind": "length", "value": 30, "at": [427.64, 505.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[385.12, 505.0], [470.16, 505.0]], "circle": null}
+]},
+"not-adding-up": {"file": "not-adding-up.pdf", "page": 1, "about": "The same, but the row of sizes is longer than the part.", "unit": "mm", "open": ["25 + 57 + 40 is 122, and the whole length says 120. The line under 57 is 55 long."], "sizes": [
+  {"kind": "length", "value": 120, "at": [300.08, 373.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[130.0, 373.0], [470.16, 373.0]], "circle": null},
+  {"kind": "length", "value": 25, "at": [165.43, 345.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[130.0, 345.0], [200.87, 345.0]], "circle": null},
+  {"kind": "length", "value": 57, "at": [278.82, 345.0], "tolerance": null, "count": 1, "fits": false, "reference": false, "words": null, "points": [[200.87, 345.0], [356.77, 345.0]], "circle": null},
+  {"kind": "length", "value": 40, "at": [413.46, 345.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[356.77, 345.0], [470.16, 345.0]], "circle": null},
+  {"kind": "length", "value": 60, "at": [70.0, 229.96], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[70.0, 315.0], [70.0, 144.92]], "circle": null},
+  {"kind": "length", "value": 30, "at": [98.0, 272.48], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[98.0, 315.0], [98.0, 229.96]], "circle": null},
+  {"kind": "diameter", "value": 11, "at": [443.52, 155.84], "tolerance": null, "count": 2, "fits": true, "reference": false, "words": null, "points": null, "circle": [356.77, 229.96, 15.59]},
+  {"kind": "length", "value": 16, "at": [98.0, 452.32], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[98.0, 475.0], [98.0, 429.65]], "circle": null},
+  {"kind": "length", "value": 8, "at": [510.16, 506.78], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[510.16, 452.32], [510.16, 475.0]], "circle": null},
+  {"kind": "length", "value": 30, "at": [427.64, 505.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[385.12, 505.0], [470.16, 505.0]], "circle": null}
+]}
+}

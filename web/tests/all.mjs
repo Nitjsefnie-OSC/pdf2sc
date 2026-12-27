@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 const [dir, out, chrome = "google-chrome"] = process.argv.slice(2);
 const here = (name) => new URL(name, import.meta.url);
-const jobs = [[here("../../format/test.mjs")], [here("values.mjs"), dir], [here("offers.mjs"), dir], [here("kept.mjs"), dir], [here("made-up.mjs"), dir], [here("layers.mjs"), dir], [here("entries.mjs"), dir], [here("rows.mjs"), dir], [here("named.mjs"), dir], [here("signs.mjs"), dir], [here("heads.mjs"), dir], [here("holes.mjs"), dir], [here("reading.mjs"), dir, join(out, "drawings")]];
+const jobs = [[here("../../format/test.mjs")], [here("values.mjs"), dir], [here("offers.mjs"), dir], [here("kept.mjs"), dir], [here("made-up.mjs"), dir], [here("layers.mjs"), dir], [here("entries.mjs"), dir], [here("rows.mjs"), dir], [here("named.mjs"), dir], [here("signs.mjs"), dir], [here("heads.mjs"), dir], [here("holes.mjs"), dir], [here("flats.mjs"), dir], [here("reading.mjs"), dir, join(out, "drawings")]];
 // The hostile files first: they take longest.
 for (const file of ["hostile.mjs", "smoke.mjs", "pictures.mjs", "camera.mjs", "people.mjs", "marks.mjs", "taps.mjs", "leaving.mjs", "revision.mjs", "reads.mjs", "looks.mjs", "units.mjs", "fonts.mjs"]) {
   const names = [...(await readFile(here(file), "utf8")).matchAll(/^await test\("([^"]+)"/gm)].map((m) => m[1]).reverse();
@@ -18,6 +18,7 @@ for (const file of ["hostile.mjs", "smoke.mjs", "pictures.mjs", "camera.mjs", "p
 jobs.push([here("only-picture.mjs"), dir]);
 jobs.push([here("notes.mjs"), dir]);
 jobs.push([here("limits.mjs"), dir]);
+jobs.push(...["public", "made"].map((which) => [here("public.mjs"), dir, out, chrome, which]));
 jobs.push([here("random.mjs"), dir]);
 jobs.push([here("told.mjs"), dir]);
 jobs.push([here("saves.mjs"), dir]);

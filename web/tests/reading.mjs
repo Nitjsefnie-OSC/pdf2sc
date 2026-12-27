@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 
 const list = process.argv.includes("-v");
 // Of all sizes in 19 styles these are said to be not joined to a line; none is wrong.
-const KNOWN = { alone: 6, doubts: 2 };
+const KNOWN = { alone: 5, doubts: 1 };
 const [dir, out] = process.argv.slice(2).filter((a) => a !== "-v");
 const load = (name) => import(pathToFileURL(resolve(dir, name)).href);
 const warn = console.warn;

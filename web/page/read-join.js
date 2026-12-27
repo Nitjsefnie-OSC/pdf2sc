@@ -1,6 +1,7 @@
 // Joins the numbers of a CAD page to its dimension lines, circles and angles (#5, #6): which line stands next to
 // which number, by their places alone; only between two equal ones the scale decides. Original code.
 
+import { covers } from "./read-arcs.js";
 import { angle, distance } from "./geometry.js";
 import { split } from "./read-limits.js";
 import { boxOf } from "./read-near.js";
@@ -104,7 +105,7 @@ function angles({ r, main }, { fans, arrows }, add) {
   for (const fan of fans) {
     const away = Math.abs(distance(c, fan.centre) - fan.radius);
     const nearest = Math.min(...fan.tips.map((t) => distance(t, c)));
-    if (away < 3 * em && nearest < Math.max(6 * em, 1.2 * fan.radius)) add({ fan }, away / em / 2);
+    if (away < 3 * em && (nearest < Math.max(6 * em, 1.2 * fan.radius) || covers(fan, c))) add({ fan }, away / em / 2);
   }
   // Without a whole round line only two arrows that make this very angle count.
   const close = arrows.filter((a) => distance(a.tip, c) < 14 * em).slice(0, 40);

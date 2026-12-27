@@ -3,6 +3,7 @@
 // it says that it is not joined. All of it is a proposal: only a person confirms (AGENTS.md). Original code.
 
 import { angle, distance, onto } from "./geometry.js";
+import { roundLines, slipOf } from "./read-arcs.js";
 import { arrowsOf, circleAt, circlesOf, fansOf, leadersOf, onCircle, pairsOf } from "./read-lines.js";
 import { beside, general, heed, textOf } from "./read-beside.js";
 import { bareLines, freeOf } from "./read-bare.js";
@@ -123,7 +124,7 @@ function finish(item, got, { perPoint, views, circles, page, near, points: writt
     if (place.fan && main.value) {
       const best = sides(place.fan, main.value);
       place.tips = best.tips;
-      fits = best.away < 0.6;
+      fits = best.away < slipOf(place.fan);
     } else if (perPoint && main.value) {
       fits = !off(main.value, lengthOf(kind, place), perPoint);
       if (!fits && place.circle) {
@@ -255,7 +256,8 @@ export function readPage(given, page) {
     const circle = circleAt(arrow, circles);
     return circle ? leadersOf(arrow, found.ends, near).map((path) => ({ arrow, path, circle })) : [];
   });
-  const drawn = { pairs, leaders, ends: found.ends, arrows: found.arrows, fans: fansOf(circles, found.arrows) };
+  const { chains, single } = roundLines(content.arcs);
+  const drawn = { pairs, leaders, ends: found.ends, arrows: found.arrows, fans: fansOf([...chains, ...circlesOf(single)], found.arrows) };
   // The numbers of a list of notes, and those in it, are no sizes; what has a line of its own stays one.
   for (const item of inLists(items, runs, near, drawn)) {
     items.splice(items.indexOf(item), 1);

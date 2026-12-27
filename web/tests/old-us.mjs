@@ -221,12 +221,12 @@ try {
 } finally {
   await end();
 }
+assert.deepEqual(problems, [], "worse than the table in docs/old-us-sheets.md");
 if (!scan) {
   // Each sheet has both rows, and the last two rows are the sums of the others.
   assert.equal(known.size, 2 * names.length + 2, "the rows of the table in docs/old-us-sheets.md");
   for (const f of ["clean", "scan"]) for (const k of KEYS) assert.equal(known.get(`all, ${f}`)[k], names.reduce((n, s) => n + known.get(`${s}, ${f}`)[k], 0), `the table: all, ${f}, ${k}`);
 }
-assert.deepEqual(problems, [], "worse than the table in docs/old-us-sheets.md");
 if (better.length) console.log(`The table in docs/old-us-sheets.md is not of today any more, bring it up to date: ${better.join(", ")}`);
 console.log(`old US sheets, ${part}: ok`);
 process.exit(0); // the text recognition keeps a handle open

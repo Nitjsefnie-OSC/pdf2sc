@@ -60,12 +60,34 @@ jobs:
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: target/moved
+  # The ten old US sheets (#115), beside the job `build`, whose tests need nearly all of its 15 minutes.
+  old-us-sheets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Build the page
+        run: sh web/build.sh target/web-page
+      - name: Read the clean copies
+        run: node web/tests/old-us.mjs target/web-page target/smoke google-chrome clean -v
+      - name: Read the scans, two halves side by side
+        run: |
+          node web/tests/old-us.mjs target/web-page target/smoke google-chrome scans-1 -v & first=$!
+          node web/tests/old-us.mjs target/web-page target/smoke google-chrome scans-2 -v
+          wait "$first"
   # The tested page as one file on the release `page`, with a signed statement of GitHub that says which
   # repository, workflow and commit made it. The Labs site takes the newest one from there and checks it
   # (CamCraftLabs, scripts/site/tool_pages.py). This job runs no code of this repository.
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, old-us-sheets]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

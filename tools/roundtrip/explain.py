@@ -1,5 +1,6 @@
-"""Is every line of the views accounted for by what was built (#8)? A line that nothing explains is a pocket, a rib or a
-step that the builder does not know, and it says so instead of leaving it away. Original code."""
+"""A first look at the lines of the views, before anything is built (#8): a line at a place that no outline and no round
+has is a pocket, a rib or a step that the builder does not know. This asks only where a line lies, and names the reason.
+Whether each line also runs as far as it should is asked of the built part, in looks.py. Original code."""
 
 import math
 
@@ -7,7 +8,7 @@ from linework import NotBuilt, near, whole
 from places import RUNS
 
 
-def explained(solver, views, loops, view, slots):
+def explained(solver, views, loops, view, windows):
     """Every straight line inside a view has to be a step that the outline of another view shows."""
     loop = loops[id(view)]
     rim = [] if isinstance(loop, dict) else [p for p, _, _ in loop]
@@ -15,7 +16,7 @@ def explained(solver, views, loops, view, slots):
         k = 0 if near(a[0], b[0], 0.05) else 1 if near(a[1], b[1], 0.05) else None
         if on_rim(loop, rim, a, b):
             continue
-        if any(near(abs(a[j] - c["centre"][j]), c["radius"], 0.3) and near(a[j], b[j], 0.3) for c, _ in slots for j in (0, 1)):
+        if (a, b) in windows:
             continue
         shown = False
         if k is not None:
@@ -40,9 +41,9 @@ def on_rim(loop, rim, a, b):
     return False
 
 
-def hidden_too(solver, views, loops, floors):
-    """The same for the dashed lines: each is the side or the middle of a round, a corner of an outline or the floor
-    of a hole. `floors`: (axis, sign, place counted towards the eye, (low, high) of the part that way)."""
+def hidden_too(solver, views, loops, floors, windows=()):
+    """The same for the dashed lines: each is the side of a round, a corner of an outline or the floor
+    of a hole, or a corner of a window. `windows`: (view, corners). `floors`: (axis, sign, place counted towards the eye, (low, high) of the part that way)."""
     for view in views:
         for a, b in view.dashed:
             k = 0 if near(a[0], b[0], 0.05) else 1 if near(a[1], b[1], 0.05) else None
@@ -54,9 +55,10 @@ def hidden_too(solver, views, loops, floors):
                 for j in (0, 1):
                     if RUNS[w.role][j][0] != axis:
                         continue
-                    here = [c["centre"][j] + s * c["radius"] for c in w.arcs for s in ((-1, 0, 1) if w is not view else (0,))]
+                    here = [c["centre"][j] + s * c["radius"] for c in w.arcs for s in (-1, 1) if w is not view]
                     if not isinstance(loops[id(w)], dict):
                         here += [p[j] for p, _, _ in loops[id(w)]]
+                    here += [p[j] for v, corners in windows if v is w for p in corners]
                     places += [solver.on(w, j, p)[1] for p in here]
             for deep, sign, floor, (low, high) in floors:
                 if deep == axis:

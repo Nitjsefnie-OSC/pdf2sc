@@ -1,4 +1,6 @@
-# The round trip: how well the page reads, measured
+# The round trip: the first trial, with 100 parts
+
+**This page is the first trial (#18). What holds now: [results.md](results.md).** The faults of the reader that are named here are mended in #19.
 
 STEP file → drawing (PDF) → the page's reader → sizes → part → compared with the STEP file. The reader and the builder see **only the PDF**. The programs are in [tools/roundtrip](../tools/roundtrip/README.md).
 
@@ -85,17 +87,18 @@ The tables above show no part that came out as another one. A later run over mor
 |---|---|---|---|---|---|---|---|
 | 1998 by chance, made after the mending | before | 1086 | **3** | - | 801 | 107 | 1 |
 | | now | 1085 | **0** | 0 | 805 | 107 | 1 |
-| 243 for causes 1 and 3: 240 blocks with a hole that ends in a bore, and 3 parts found before | before | 0 | **41** | - | 124 | 78 | 0 |
+| 243 for causes 1 and 3: 240 blocks with a hole that ends in a bore, and 3 parts found before (their program is not in this repository) | before | 0 | **41** | - | 124 | 78 | 0 |
 | | now | 0 | **0** | 1 | 164 | 78 | 0 |
 
 In the second group, 5 of the 78 stopped the old programs with an error: SolidCraft gives no direction for one of their flat faces. Now they are left out with that reason.
 
 The one good part that is refused now is a beam whose web ends 3 millionths of a millimetre above its flange, by a rounding in `random_parts.py`. The sheet has a line there.
 
-**What this does not say:**
+**A fourth cause was found later**, by the [review of #25](https://github.com/mkinney/pdf2sc/pull/25#issuecomment-8111372605): the hidden lines of a pocket were taken for the middle lines of holes. It is stopped in #21, where turned parts are drawn again too. The numbers of now stand in [results.md](results.md).
 
-- Whether the 3 parts of the library have these causes. That needs a new score.
-- Turned parts are not drawn again. All 286 that were built by chance (round bars, rings, shafts) came out the same.
+**What this did not say:**
+
+- Whether the 3 parts of the library have these causes.
 - Two parts with the same lines in every view of the sheet cannot be told apart by this, nor by a person.
 - 4 of 10 parts by chance are not built. That is safe, but it is no success.
 

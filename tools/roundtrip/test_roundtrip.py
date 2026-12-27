@@ -13,18 +13,20 @@ from types import SimpleNamespace as Thing
 
 import own_parts
 from bodies import compare
+from corners import joint
 from cad import run
 from fixed import check, key, overlap
 from explain import hidden_too
-from linework import NotBuilt, View, outer_loop, slots_of, whole
+from linework import NotBuilt, View, outer_loop, whole
 from needs import Needs
 from places import Solver, roles
 from plan import Plan, digits
-from rebuild import joint, without_marks
+from rebuild import without_marks
 from score import score
 from shape import LeftOut, load
 from sheet import draw
 from tables import causes
+from windows import windows_of
 
 
 def box(at):
@@ -60,8 +62,8 @@ class Alone(unittest.TestCase):
         self.assertFalse(overlap(box((0, 0)), box((10, 0))))
 
     def test_a_radius_needs_its_size(self):
-        r = Thing(axis=2, radius=4.5, hollow=True, full=True, depth=None, through=True)
-        needs = Thing(rounds=[r, r], rims=[], ties=[], places=[Thing(at=[0.0])] * 3)
+        r, other, behind = (Thing(axis=2, centre=[x, 0.0, None], radius=4.5, hollow=True, full=True, depth=None, through=True) for x in (0.0, 20.0, 20.0))
+        needs = Thing(rounds=[r, other, behind], rims=[], ties=[], places=[Thing(at=[0.0])] * 3)
         size = {**length(9, 0, 0), "kind": "diameter", "text": "2× Ø9 THRU", "round_key": key(r)}
         check(needs, {"turned": False, "sizes": [size]})
         with self.assertRaisesRegex(LeftOut, "a count"):
@@ -90,13 +92,18 @@ class Alone(unittest.TestCase):
         v = View([((0, 0), (90, 0)), ((90, 0), (90, 40)), ((90, 40), (0, 40)), ((0, 40), (0, 0)), ((30, 0), (30, 40))], [])
         self.assertEqual({tuple(p) for p, _, _ in outer_loop(v)}, {(0, 0), (90, 0), (90, 40), (0, 40)})
 
-    def test_slot_and_split_circle(self):
+    def test_windows_and_split_circle(self):
         half = lambda x, start: {"centre": (x, 20), "radius": 5, "from": start, "sweep": math.pi, "dash": False}
-        v = View([((20, 15), (50, 15)), ((20, 25), (50, 25))], [half(20, math.pi / 2), half(50, -math.pi / 2)])
-        self.assertEqual(len(slots_of(v, [])), 1)
+        rim = [((0, 0), (90, 0)), ((90, 0), (90, 40)), ((90, 40), (0, 40)), ((0, 40), (0, 0))]
+        slot = [((20, 15), (50, 15)), ((20, 25), (50, 25))]
+        of = lambda lines, arcs: windows_of(View(rim + lines, arcs), outer_loop(View(rim, [])))
+        found = of(slot, [half(20, math.pi / 2), half(50, -math.pi / 2)])
+        self.assertEqual([(len(w.lines), len(w.arcs), [round(x) for x in w.box]) for w in found], [(2, 2, [15, 15, 55, 25])])
         self.assertTrue(whole(View([], [half(20, 0), half(20, math.pi)]).arcs[0]))
-        with self.assertRaises(NotBuilt):
-            slots_of(View([((20, 15), (50, 15))], [half(20, math.pi / 2), half(50, -math.pi / 2)]), [])
+        with self.assertRaisesRegex(NotBuilt, "no closed window"):
+            of(slot[:1], [half(20, math.pi / 2), half(50, -math.pi / 2)])
+        with self.assertRaisesRegex(NotBuilt, "inside of a window"):
+            of(slot, [half(20, math.pi / 2), half(50, -math.pi / 2), {"centre": (35, 20), "radius": 2, "from": 0, "sweep": 2 * math.pi, "dash": False}])
 
     def test_three_views_in_a_column(self):
         rect = lambda y: View([((0, y), (90, y)), ((90, y), (90, y + 40)), ((90, y + 40), (0, y + 40)), ((0, y + 40), (0, y))], [])
@@ -167,8 +174,8 @@ class WithSolidCraft(unittest.TestCase):
         plain = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
         self.assertTrue(compare(step, plain, commands, own_parts.NAME)["same"])
         mirrored = compare(step, plain, commands, own_parts.NAME, mirrored=True)
-        self.assertTrue(mirrored["volume"] and mirrored["box"] and mirrored["holes"])
-        self.assertFalse(mirrored["same"], "volume, box and holes agree; only laying them on each other tells")
+        self.assertTrue(mirrored["volume"] and mirrored["box"])
+        self.assertFalse(mirrored["holes"] or mirrored["same"], "volume and box agree; the places of the holes tell")
         moved = copy.deepcopy(commands)
         moved[-1][1]["base"][0] -= 1
         self.assertFalse(compare(step, plain, moved, own_parts.NAME)["same"])

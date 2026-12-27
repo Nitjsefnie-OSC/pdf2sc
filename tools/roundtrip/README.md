@@ -1,51 +1,60 @@
 # The round trip
 
-STEP file → drawing (PDF) → reader → part → compared with the STEP file (#8). What came out: [docs/round-trip.md](../../docs/round-trip.md).
+STEP file → drawing (PDF) → reader → part → compared with the STEP file (#8). What came out: [docs/results.md](../../docs/results.md), the earlier rounds in [docs/results-details.md](../../docs/results-details.md), and the first trial with 100 parts in [docs/round-trip.md](../../docs/round-trip.md).
 
-It needs Python 3 (no packages), Node, solidcraft-cli, and pdf.js as an ordinary npm package outside of the repository, in the release that [web/vendor.py](../../web/vendor.py) names. SolidCraft itself is never started.
+It needs Python 3 (no packages), Node, solidcraft-cli, git, and pdf.js as an ordinary npm package outside of the repository, in the release that [web/vendor.py](../../web/vendor.py) names. SolidCraft itself is never started.
 
 ```sh
 npm install --ignore-scripts --prefix target/reader pdfjs-dist@6.5.438
-python3 tools/roundtrip/own_parts.py target/own              # 20 made-up parts, each in two sizes
-python3 tools/roundtrip/library.py fetch target/library      # the 100 parts of library.json
-python3 tools/roundtrip/roundtrip.py target/own --out target/run-own --reader web/page \
-  --pdfjs target/reader/node_modules/pdfjs-dist/legacy/build/pdf.min.mjs
-python3 tools/roundtrip/test_roundtrip.py
-python3 tools/roundtrip/test_another.py
+python3 tools/roundtrip/library.py fetch target/library      # the FreeCAD library at one commit, 4.2 GB with git's own copy
+python3 tools/roundtrip/sort.py target/library --out target/sorted
+python3 tools/roundtrip/roundtrip.py --sorted target/sorted --root target/library --part work --out target/run \
+  --reader web/page --pdfjs target/reader/node_modules/pdfjs-dist/legacy/build/pdf.min.mjs
 ```
 
-A run of 100 parts takes less than a minute with five programs at once. The folder of `--out` then has the PDF and the design of each part and `results.json`. For a folder of your own, `pick.py` chooses simple parts by chance and sets some aside. It writes only outside of this repository and prints only counts. **Never commit its results:** they name the files.
+`--part aside` does the same with the parts that are set aside, and prints only totals. Both programs work with five at once (`--workers`), write each finished part into a journal and go on there when they are started again. A part gets one minute for each step, so a slow or busy computer can leave out a few more. A run over all parts of the library takes about an hour.
+
+Other sources: `roundtrip.py <STEP files or folders>` takes any file, and `own_parts.py <folder>` makes 20 made-up parts, each in two sizes. Results, also those of `sort.py` and `--sorted`, are refused inside of the repository, except below `target/`. **Never commit those of private parts:** the journals name the files. The program that chose the private parts and made their tables is not here.
+
+A journal knows by which programs, reader and SolidCraft it was made. After a change of any of them it is refused: take a new `--out`, or for another reader or builder on the same sheets a new `--as NAME`.
+
+Tests: `test_roundtrip.py`, `test_whole.py`, `test_smooth.py`, `test_same.py`, `test_another.py`, `test_evidence.py`.
 
 ## The way of a part
 
 | Step | File | What it does |
 |---|---|---|
+| sort | `sort.py`, `family.py` | simple or not, with the reason; the family of each part; which parts are set aside |
 | look | `shape.py` | one closed body of flat faces, cylinders and cones; how it lies on the sheet; the lines of each view |
 | find | `needs.py` | the places along x, y and z and the radii that need a size |
 | plan | `plan.py` | which size goes into which view, each once |
 | draw | `sheet.py` | scale, paper, title block, rows of sizes, PDF |
 | check | `fixed.py` | do the texts on the sheet alone fix the part? If not, it is left out |
-| read | `read.mjs` | the page's own reader on the PDF, and the lines by their width |
+| read | `read.mjs` | the page's own reader on the PDF, and the lines by their kind: width, and whole, dashed or a chain |
 | score | `score.py` | sizes read against sizes set |
-| build | `linework.py`, `places.py`, `rebuild.py`, `explain.py` | plates, stepped blocks and turned parts from the reading, or "not built" with the reason |
-| look again | `looks.py` | draws the built part in the views of the sheet: when a line of the one lies on no line of the other, it is "not built" |
-| compare | `bodies.py` | volume, box, holes, and both bodies laid on each other |
+| build | `linework.py`, `places.py`, `corners.py`, `windows.py`, `rebuild.py`, `explain.py` | plates, stepped blocks with holes and windows, and turned parts from the reading, or "not built" with the reason |
+| look again | `looks.py` | draws the built part in the views of the sheet: a line that is left over or missing, or a size that is not there, ends with "not built" and is named |
+| compare | `bodies.py` | volume, box, the place of each hole, and both bodies laid on each other |
+| count | `tables.py` | for parts and for families, and the causes of what went wrong |
 
 If the part is not the same, it is built once more from the sizes as they were set. What fails then too is the builder's fault, not the reader's.
 
-`random_parts.py <folder> 2000` makes parts by chance, as many as wanted, each from its number alone: with equal and nearly equal sizes, symmetric and not quite, with thin walls and with holes that end in other holes. They are for finding another part that comes out without a word.
+`random_parts.py <folder> 2000` makes parts by chance, as many as wanted, each from its number alone: with equal and nearly equal sizes, symmetric and not quite, with thin walls and with holes that end in other holes. `aligned_parts.py <folder> 600` makes blocks whose steps, windows, pockets and holes all lie on one coarse grid, so that their lines fall on each other. Both are for finding another part that comes out without a word.
 
 "Not compared" means that SolidCraft could not measure what only one of the two bodies has. Such a part is neither the same nor another one, and stands in a column of its own.
 
 ## Rules of the builder
 
-- What was built has to look like the drawing in every view, line for line. A turned part is not looked at again.
+- What was built has to look like the drawing in every view: each line at its place and in its length, seen on seen and hidden on hidden. A middle line counts only along its own round. A turned part with a bore is looked at as the section that its sheet shows.
+- Each size that was read has to be there on the built part, and a count has to fit the rounds of the view.
+- Two outlines that are no plain boxes need a view of the third direction.
+- A window goes through only when lines of its own say so. When they could belong to something else, it is "not built".
 - Every size comes from a number that was read. The scale of the paper is never used for a size.
 - Nothing is left away in silence. A line, a dashed line, a round or a diameter that it cannot explain ends with "not built".
 - It takes the projection from the sheet, and builds nothing if the sheet does not name it.
 
 ## Limits
 
-- `drawing.check` of solidcraft-cli runs on each sheet, and its findings are kept in `results.json`. For a STEP file it cannot say which feature has no size, because there are no features; `fixed.py` does that.
+- `drawing.check` of solidcraft-cli runs on each sheet, and its findings are kept in the journal. For a STEP file it cannot say which feature has no size, because there are no features; `fixed.py` does that.
 - The title block gives a weight for 2.7 g/cm³. That is only there so that the cell is filled as on a real drawing.
 - Scales, papers and the distances of the rows are choices of ours, not taken from a standard.

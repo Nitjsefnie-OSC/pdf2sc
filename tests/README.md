@@ -23,6 +23,6 @@ Each drawing in this repository has a row here. No row, no drawing.
 
 [drawings/truth.json](drawings/truth.json) says for each of the fourteen what stands on it and where: kind, value, tolerance, count, and the line or circle it belongs to. The script writes it while it draws. [web/tests/reading.mjs](../web/tests/reading.mjs) counts what the page reads right, wrong, not at all and too much, and checks that the files are what the script draws.
 
-The [round trip](../tools/roundtrip/README.md) makes its drawings while it runs, too. Its 100 parts of the [FreeCAD library](https://github.com/FreeCAD/FreeCAD-library) (CC-BY 3.0) are not here: [library.json](../tools/roundtrip/library.json) names each with its author and commit.
+The [round trip](../tools/roundtrip/README.md) makes its drawings while it runs, too. Its parts of the [FreeCAD library](https://github.com/FreeCAD/FreeCAD-library) (CC-BY 3.0) are not here, and neither are their drawings: [sources.json](../tools/roundtrip/sources.json) names each of the 1417 with its authors and commit. [library.json](../tools/roundtrip/library.json) names the 100 of the first trial.
 
 The browser tests make their own drawings while they run ([web/tests/files.mjs](../web/tests/files.mjs)).

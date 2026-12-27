@@ -312,10 +312,13 @@ def part(number):
 
 
 def write(job):
-    """The STEP file of one part, or None when its sizes do not make a body."""
     folder, number = job
     kind, commands = part(number)
-    file = pathlib.Path(folder) / f"{number:05}-{kind}.step"
+    return save(pathlib.Path(folder) / f"{number:05}-{kind}.step", commands)
+
+
+def save(file, commands):
+    """The STEP file of one part, or None when its sizes do not make a body."""
     try:
         run([*commands, ("file.export_step", {"path": str(file)})])
     except CadError:

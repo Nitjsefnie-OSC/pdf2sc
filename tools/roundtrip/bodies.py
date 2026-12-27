@@ -2,25 +2,43 @@
 only one of the two has when both lie on each other. The file's body is put into the frame of the sheet, which has a
 right hand; so a mirrored part never fits, unless the part is its own mirror image. Original code."""
 
+import math
 import pathlib
 import re
 import tempfile
 
 from cad import CadError, run
 
-SHARE = 1e-3  # of the volume: what rounding on the sheet can leave
-LENGTH = 0.02  # mm
+SHARE = 1e-5  # of the volume: what the reckoning itself can leave
+LENGTH = 2e-3  # mm
 
 
 def holes_of(reply, name):
-    """The holes as (diameter, depth, through), each rounded, sorted."""
-    return sorted((round(h["diameter"], 1), round(h["depth"], 1), h["through"]) for h in reply["holes"] if h["body"] == name)
+    """The holes as (diameter, depth, through, where the axis passes the origin, its direction without a sign)."""
+    out = []
+    for h in reply["holes"]:
+        if h["body"] == name:
+            along = sum(c * a for c, a in zip(h["center"], h["axis"]))
+            out.append((h["diameter"], h["depth"], h["through"], [c - along * a for c, a in zip(h["center"], h["axis"])], [abs(a) for a in h["axis"]]))
+    return out
 
 
-def compare(step, frame, commands, body, mirrored=False):
+def same_holes(mine, others, by):
+    """Has each hole its partner: as wide, as deep, on the same axis? `by`: mm that a size may be off."""
+    left = list(others)
+    for d, deep, through, foot, way in mine:
+        k = next((k for k, o in enumerate(left) if abs(d - o[0]) <= by and abs(deep - o[1]) <= by and through == o[2] and math.dist(foot, o[3]) <= by and math.dist(way, o[4]) < 1e-4), None)
+        if k is None:
+            return False
+        left.pop(k)
+    return not left
+
+
+def compare(step, frame, commands, body, slip=0.0, mirrored=False):
     """{same: True, False or None when it could not be told, volume, box, holes, apart: volume that only one of the two
-    has, as a share of the part}. The part is built
-    in a design of its own: a cut there can never touch the body of the file."""
+    has, as a share of the part}. The part is built in a design of its own: a cut there can never touch the body of the
+    file. `slip`: by how many mm the numbers on the sheet are rounded. Only that much, on every face, may the two be
+    apart; without rounding nearly nothing."""
     with tempfile.TemporaryDirectory(prefix="roundtrip-") as folder:
         file = str(pathlib.Path(folder) / "built.step")
         turn = [("solid.mirror", {"bodies": [body], "plane": "YZ"})] if mirrored else []
@@ -46,15 +64,16 @@ def compare(step, frame, commands, body, mirrored=False):
     pieces = [done[-1][side]["volume_mm3"] for side in ("only_in_a", "only_in_b")]
     if abs(mine["volume_mm3"] - volume) > 1e-6 * volume:
         raise CadError("the body of the file changed while it was compared")
+    most, by = SHARE + 4 * slip * truth["area_mm2"] / volume, LENGTH + 4 * slip
     out = {
-        "volume": abs(other["volume_mm3"] - volume) <= SHARE * volume,
-        "box": all(abs(p - q) <= LENGTH for end in ("min", "max") for p, q in zip(mine["bbox"][end], other["bbox"][end])),
-        "holes": holes_of(done[-2], mine["name"]) == holes_of(done[-2], other["name"]),
+        "volume": abs(other["volume_mm3"] - volume) <= most * volume,
+        "box": all(abs(p - q) <= by for end in ("min", "max") for p, q in zip(mine["bbox"][end], other["bbox"][end])),
+        "holes": same_holes(holes_of(done[-2], mine["name"]), holes_of(done[-2], other["name"]), by),
         "apart": None if None in pieces else sum(pieces) / volume,
     }
     # SolidCraft can fail to measure what only one of them has. Then nobody knows: it is neither the same nor another part.
     agree = out["volume"] and out["box"] and out["holes"]
-    out["same"] = None if agree and out["apart"] is None else agree and out["apart"] <= SHARE
+    out["same"] = None if agree and out["apart"] is None else agree and out["apart"] <= most
     return out
 
 

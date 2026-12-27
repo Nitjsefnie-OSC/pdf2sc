@@ -4,8 +4,8 @@ seen best, never the same size twice. Original code."""
 
 import math
 
-from fixed import key
-from shape import LeftOut, SAME_VIEW, VIEWS
+from fixed import key, speakers
+from shape import EPS, SAME_VIEW, VIEWS
 
 HIDDEN = 10  # a size at a hidden line only when no view shows it otherwise
 COST = {"front": 0, "above": 1, "right": 2, "left": 4, "below": 5}
@@ -22,11 +22,31 @@ def outward(arc):
     return arc["centre"][0] + (0 if abs(arc["sweep"]) > 6.2 else arc["radius"] * math.cos(middle))
 
 
+def hollow_cone(needs):
+    """Does a cone of a turned part lie inside of another round face?"""
+    spans = [(r.low, r.high, r.radius, r.radius) for r in needs.rounds]
+    cones = {}
+    for rim, _ in needs.rims:
+        cones.setdefault(rim.faces[0], []).append((rim.low, rim.radius))
+    for face, ends in cones.items():
+        f = needs.shape.faces[face]
+        ends = sorted(ends if len(ends) == 2 else [*ends, (f["origin"][needs.rims[0][0].axis], 0.0)])
+        cones[face] = (ends[0][0], ends[1][0], ends[0][1], ends[1][1])
+    spans += cones.values()
+    wide = lambda s, x: s[2] + (s[3] - s[2]) * (x - s[0]) / (s[1] - s[0])
+    for s in cones.values():
+        for t in spans:
+            low, high = max(s[0], t[0]), min(s[1], t[1])
+            if high - low > EPS and wide(t, (low + high) / 2) > wide(s, (low + high) / 2) + EPS:
+                return True
+    return False
+
+
 class Plan:
     def __init__(self, needs, spin):
         self.needs, self.shape, self.spin = needs, needs.shape, spin
-        self.lengths, self.rounds = [], []
-        self.cut = spin and any(r.hollow for r in needs.rounds)
+        self.lengths, self.rounds, self.miss, self._held = [], [], needs.shape.gaps.miss, {}
+        self.cut = spin and (any(r.hollow for r in needs.rounds) or hollow_cone(needs))
         self.known = [set(), set(), set()]
         self.root = [self._root(a) for a in range(3)]
         self._sizes()
@@ -39,12 +59,15 @@ class Plan:
             self.views.append("left")
         if not spin and not {"above", "right"} & set(self.views):
             self.views.append("above")
+        for axis in () if spin else needs.slants:  # without this view a wedge looks like a block
+            if all(VIEWS[v][2][0] != axis for v in self.views):
+                self.views.append(min((v for v in VIEWS if VIEWS[v][2][0] == axis), key=COST.get))
 
     # --- radii and diameters
 
     def _sizes(self):
         groups = {}
-        for r in self.needs.rounds:
+        for r in speakers(self.needs.rounds):
             groups.setdefault(key(r), []).append(r)
         for (axis, *_), group in groups.items():
             if self.spin:
@@ -67,9 +90,10 @@ class Plan:
                 continue
             mine = []
             for r in left:
-                arcs = [x for x in self.shape.views[view] if "centre" in x and x["seen"] >= seen and x["edge"] in r.edges]
+                arcs = [x for x in self.shape.views[view] if "centre" in x and x["seen"] >= seen and x["edge"] is not None and (x["edge"] in r.edges or self._on(view, x, r))]
                 if arcs:
-                    mine.append((r, max(arcs, key=outward)))
+                    arc = max(arcs, key=outward)
+                    mine.append((r, arc if arc["edge"] in r.edges else {**arc, "edge": r.edges[0]}))
             if not mine:
                 continue
             left = [r for r in left if all(r is not m for m, _ in mine)]
@@ -77,9 +101,16 @@ class Plan:
             value = first.radius * (2 if turn else 1)
             best = max((m[1] for m in mine), key=outward)
             self.rounds.append({"view": view, "kind": "diameter" if turn else "radius", "side": False, "edge": best["edge"], "spot": best, "spots": [m[1] for m in mine], "value": value,
-                                "count": len(mine), "words": "THRU" if first.through else None, "depth": first.depth, "round": first, "hidden": not seen})
+                                "count": len(mine), "words": "THRU" if first.through else None, "depth": first.depth, "round": first, "hidden": not seen,
+                                "others": [e for r, _ in mine for e in r.edges if e != best["edge"]]})
         if left:
-            raise LeftOut("a round that no view shows from its open side")
+            self.miss("a round that no view shows from its open side")
+
+    @staticmethod
+    def _on(view, line, r):
+        """Is this line of a view the circle of r, drawn for another edge that lies in front of or behind it?"""
+        spot = [r.centre[a] * sign for a, sign in VIEWS[view][:2]]
+        return abs(line["radius"] - r.radius) < SAME_VIEW and math.dist(spot, line["centre"]) < SAME_VIEW
 
     # --- places
 
@@ -88,7 +119,7 @@ class Plan:
         for r in self.needs.rounds:
             if r.full and not r.hollow and axis in r.nodes:
                 return r.nodes[axis]
-        return min(range(len(places)), key=places.__getitem__)
+        return min(range(len(places)), key=places.__getitem__, default=None)
 
     def _follow(self, axis):
         """Adds what follows from the known places: a round that touches a face, the floor of a hole with its depth."""
@@ -108,6 +139,8 @@ class Plan:
     def _places(self, axis):
         at = self.needs.places[axis].at
         known = self.known[axis]
+        if not at:
+            return
         known.add(self.root[axis])
         self._follow(axis)
         tied = {p for a, _, p, r, _ in self.needs.ties if a == axis and r.sweep > 3.1}
@@ -117,7 +150,11 @@ class Plan:
         for k in order:
             if k in known:
                 continue
-            self.lengths.append(self._length(axis, k))
+            length = self._length(axis, k)
+            if not length:
+                self.miss("a size that no view can carry")
+                continue
+            self.lengths.append(length)
             known.add(k)
             self._follow(axis)
 
@@ -136,7 +173,7 @@ class Plan:
                 if held and (best is None or COST[view] + far + HIDDEN * held[0] < best[0]):
                     best = (COST[view] + far + HIDDEN * held[0], view, base, held)
         if not best:
-            raise LeftOut("a size that no view can carry")
+            return None
         _, view, base, (hidden, picks) = best
         across = VIEWS[view][0][0] == axis
         return {"view": view, "kind": "length", "across": across, "axis": axis, "from": base, "to": k, "picks": picks,
@@ -155,8 +192,11 @@ class Plan:
 
     def picks(self, view, axis):
         """{place: [pick, ...]} of a view: what a dimension can take hold of, seen before hidden."""
+        held = self._held.get((view, axis))
+        if held and held[0] == len(self.needs.places[axis].at):
+            return held[1]
         found = {}
-        (ra, rs), (ua, us), _ = VIEWS[view]
+        (ra, rs), (ua, us), (eye, _) = VIEWS[view]
         own = 0 if ra == axis else 1
         sign = rs if ra == axis else us
         at = self.needs.places[axis].at
@@ -172,7 +212,8 @@ class Plan:
             edge = self.shape.edges[line["edge"]]
             if "centre" in line:
                 k = near(line["centre"][own] * sign)
-                if k is not None and not self.spin:
+                level = [p[eye] for p in (*edge["ends"], edge["mid"])]  # the slanted end of a round only looks like a circle
+                if k is not None and not self.spin and max(level) - min(level) < EPS:
                     add(k, {"kind": "centre", "edge": line["edge"], "other": line["centre"][1 - own], "hidden": hidden})
                 continue
             (p, q) = line["line"]
@@ -194,4 +235,10 @@ class Plan:
                     add(k, {"kind": "corner", "point": end, "other": spot[1 - own], "hidden": hidden})
         for list_ in found.values():
             list_.sort(key=lambda p: p["hidden"])
+        self._held[(view, axis)] = (len(at), found)
         return found
+
+    def without(self, sizes):
+        """The plan without these sizes. What they would have said is a gap from now on."""
+        self.lengths = [s for s in self.lengths if all(s is not x for x in sizes)]
+        self.rounds = [s for s in self.rounds if all(s is not x for x in sizes)]

@@ -23,6 +23,17 @@ def overlap(a, b):
     return all(min(max(p[i] for p in a), max(p[i] for p in b)) - max(min(p[i] for p in a), min(p[i] for p in b)) > 1 for i in (0, 1))
 
 
+def fixes(needs, sheet):
+    """Why the sizes do not fix the part, as a list; empty when they do."""
+    gaps = list(needs.shape.gaps.found)
+    if not gaps:
+        try:
+            check(needs, sheet)
+        except LeftOut as why:
+            gaps.append(str(why))
+    return gaps
+
+
 def check(needs, sheet):
     """LeftOut when a place or radius of the part does not follow from the texts, or follows wrongly."""
     sizes = sheet["sizes"]
@@ -32,11 +43,13 @@ def check(needs, sheet):
         size["_said"] = (count, sign, value, depth)
         if sign:
             radii.setdefault(size["round_key"], []).append((value / (2 if sign == "Ø" else 1), depth, count))
-    seen = {}
+    seen, spoken = {}, speakers(needs.rounds)
     for r in needs.rounds:
+        r = next((o for o in spoken if r is not o and same_circle(r, o)), r) if all(r is not o for o in spoken) else r
         got = radii.get(key(r))
         if not got or abs(got[0][0] - r.radius) > ROUNDED + 1e-3:
             raise LeftOut("a radius without a size")
+    for r in spoken:
         seen[key(r)] = seen.get(key(r), 0) + 1
     for rim, _ in needs.rims:  # the ends of a cone: each is the edge of a sized round, or has a size of its own
         if any(r.axis == rim.axis and abs(r.radius - rim.radius) < 2e-3 and set(r.edges) & set(rim.edges) for r in needs.rounds):
@@ -58,6 +71,7 @@ def check(needs, sheet):
                 steps.append((a, b, size["_said"][2] * (1 if places[b] > places[a] else -1)))
         for a, m, p, r, sign in needs.ties:
             if a == axis:
+                r = next(o for o in spoken if r is o or same_circle(r, o))
                 steps.append((p, m, sign * radii[key(r)][0][0]))
         for r in needs.rounds:
             if r.axis == axis and r.depth is not None:
@@ -84,6 +98,22 @@ def check(needs, sheet):
         raise LeftOut("a size that did not come onto the sheet")
     if any(overlap(a, b) for i, a in enumerate(boxes) for b in boxes[:i]):
         raise LeftOut("numbers on top of each other")
+
+
+def same_circle(r, o):
+    """Is r on paper the same circle as o, and all said about it by the size of o? Two holes that lie behind each other
+    are one circle when both go through; a piece of a round says nothing that the whole does not."""
+    return (r.axis == o.axis and abs(r.radius - o.radius) < SAME_VIEW and all(a is None or abs(a - b) < SAME_VIEW for a, b in zip(r.centre, o.centre))
+            and r.depth is None and o.depth is None and (key(r) == key(o) or not r.full))
+
+
+def speakers(rounds):
+    """The rounds that need a size of their own: of those that are one circle on paper only the first."""
+    out = []
+    for r in sorted(rounds, key=lambda r: not r.full):
+        if not any(same_circle(r, o) for o in out):
+            out.append(r)
+    return out
 
 
 def key(r):

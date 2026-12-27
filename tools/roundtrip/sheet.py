@@ -2,18 +2,19 @@
 part, sizes in rows beside their view, callouts in a column. Returns every size that was set, with its text, its place
 and what it measures. The scales and the distances of the rows are choices of ours. Original code."""
 
-from cad import run
-from fixed import key, said
+from cad import CadError, Late, run
+from fixed import key, overlap, said
 from plan import digits
 from shape import LeftOut, VIEWS
 
-SCALES = [(20, 1), (10, 1), (5, 1), (2, 1), (1, 1), (1, 2), (1, 5), (1, 10), (1, 20), (1, 50)]
+SCALES = [(20, 1), (10, 1), (5, 1), (2, 1), (1, 1), (1, 2), (1, 5), (1, 10), (1, 20), (1, 50), (1, 100), (1, 200), (1, 500)]
 PAPERS = [("iso-a3-part", 420, 297), ("iso-a2-part", 594, 420), ("iso-a1-part", 841, 594)]
 EDGE = (22, 12)  # the border: left, and the other sides
 TITLE = 78  # the height kept free for the title block and the line above it
 FIRST, ROW, LETTER = 11.0, 8.0, 2.6  # mm: first row, next rows, width of a letter of 3.5 mm
+CALL = 9.0  # mm from one callout to the next
 TIGHT = 15.0  # a shorter dimension line has its number beside it
-MOST_ROWS = 9
+MOST_ROWS = 14
 MARK = 12.0  # mm: how far the line of a section goes beyond the view, so that its thick ends stand free
 SMALLEST = 1.2  # mm on paper: anything smaller cannot be read
 DENSITY = 2.7  # g/cm3: only so that the title block has a weight that belongs to the volume
@@ -44,6 +45,7 @@ def rows_of(sizes, scale):
             rows.append([])
             row = len(rows) - 1
         rows[row].append((low, high))
+        size["span"] = (low, high)
         size["row"] = row
     return len(rows)
 
@@ -71,6 +73,13 @@ class Layout:
             right = 14 + LETTER * max(len(text_of(s)) for s in calls) if calls else 6
             right = max(right, 8 + 16 * len(sides)) if sides else right
             margins[view] = {"left": FIRST + ROW * m if m else 6, "right": right, "down": 6 if view == "above" else down, "up": down if view == "above" else 10}
+            room = margins[view]
+            for list_, ends, near, far in ((across, (u[0], u[1]), "left", "right"), (upright, (v[0], v[1]), "down", "up")):
+                for s in list_:  # the middle of a large arc can lie beside the part, and a short size has its number there
+                    room[near] = max(room[near], ends[0] * scale - s["span"][0] + 2)
+                    room[far] = max(room[far], s["span"][1] - ends[1] * scale + 2)
+            column = (CALL * len(calls) - (v[1] - v[0]) * scale) / 2
+            room.update(up=max(room["up"], column), down=max(room["down"], column))
             if plan.cut and view == "left":
                 margins[view].update(up=MARK + 6, down=MARK + 6)
             self.crowded = max(n, m) > MOST_ROWS
@@ -111,17 +120,33 @@ def reaches(plan):
         s["reach"] = sorted((at[s["from"]] * sign, at[s["to"]] * sign))
 
 
+def beside(plan, s):
+    """How far a size reaches beyond the part."""
+    axis, sign = VIEWS[s["view"]][0 if s["across"] else 1]
+    low, high = sorted((plan.shape.box[0][axis] * sign, plan.shape.box[1][axis] * sign))
+    return max(low - s["reach"][0], s["reach"][1] - high)
+
+
+class Bad(Exception):
+    """These sizes cannot stand on the sheet: (sizes, why)."""
+
+
 def arrange(plan):
-    """The largest preferred scale on the smallest paper that shows the part well."""
+    """The largest preferred scale on the smallest paper that shows the part well, or Bad."""
+    if not plan.lengths + plan.rounds:
+        raise LeftOut("no size that a view can carry")
     reaches(plan)
     lows, highs = plan.shape.box
     longest = max(b - a for a, b in zip(lows, highs))
+    far = [s for s in plan.lengths if beside(plan, s) > longest]
+    if far:
+        raise Bad(far, "a middle far off the part")
     sizes = [s["value"] for s in plan.lengths + plan.rounds]
-    fallback, crowded = None, False
+    fallback, crowded = None, None
     for paper in PAPERS:
         for of, to in SCALES:
             layout = Layout(plan, of / to, paper)
-            crowded = crowded or layout.crowded
+            crowded = layout if layout.crowded else crowded
             if layout.crowded or not layout.fits:
                 continue
             layout.name, layout.paper = f"{of}:{to}", paper
@@ -131,10 +156,29 @@ def arrange(plan):
             break
     if fallback and min(sizes) * fallback.scale >= SMALLEST:
         return fallback
-    raise LeftOut("too many sizes for one side of a view" if crowded and not fallback else "a detail too small for the paper")
+    if fallback:
+        raise Bad([s for s in plan.lengths + plan.rounds if s["value"] * fallback.scale < SMALLEST], "a detail too small for the paper")
+    if not crowded:
+        raise LeftOut("too large for the paper")
+    rows = {}
+    for s in plan.lengths:
+        rows.setdefault((s["view"], s["across"]), []).append(s)
+    full = max(rows.values(), key=lambda list_: max(s.get("row", 0) for s in list_)) if rows else plan.rounds
+    raise Bad(sorted(full, key=lambda s: s["value"])[:max(1, len(full) // 5)], "too many sizes for one side of a view")
 
 
 def draw(plan, title, design, pdf):
+    """Draws the sheet. A size that cannot stand on it leaves the part out; when gaps are allowed, only the size goes."""
+    while True:
+        try:
+            return draw_all(plan, title, design, pdf)
+        except Bad as bad:
+            sizes, why = bad.args
+            plan.miss(why)
+            plan.without(sizes)
+
+
+def draw_all(plan, title, design, pdf):
     """Draws the sheet, saves it as `design` and `pdf`. Returns the sizes that were set and what the check found."""
     layout = arrange(plan)
     shape = plan.shape
@@ -173,9 +217,29 @@ def draw(plan, title, design, pdf):
     steps += [("drawing.dimension.add", {"view": views[s["view"]], **dimension(layout, s, sizes)}) for s in sizes]
     steps += [("drawing.check", {}), ("drawing.scene", {"sheet": "Sheet 1"}),
               ("drawing.export", {"sheet": "Sheet 1", "format": "pdf", "path": str(pdf), "stamp": False})]
-    made = run(steps, start=design, save=design)
+    try:
+        made = run(steps, start=design, save=design)
+    except Late:
+        raise
+    except CadError as error:
+        if error.step is None or not 0 <= error.step - ahead < len(sizes):
+            raise
+        refused = sizes[error.step - ahead]
+        if refused.get("others"):  # some files hold one edge of a round as a free curve, and the next one as a circle
+            refused["edge"] = refused["others"].pop(0)
+            return draw_all(plan, title, design, pdf)
+        if plan.shape.gaps.strict:
+            raise
+        raise Bad([sizes[error.step - ahead]], "a size that SolidCraft refuses") from error
     out = [placed(s, reply, layout) for s, reply in zip(sizes, made[ahead:])]
-    return {"sizes": out, "turned": plan.spin, "scale": layout.name, "paper": layout.paper[1:], "views": plan.views, "check": made[-3]["findings"], "bounds": [o for o in made[-2]["objects"] if o["kind"] in ("dimension", "view")]}
+    lost = [s for s, o in zip(sizes, out) if o is None]
+    if lost:
+        raise Bad(lost, "a size that did not come onto the sheet with its two arrows")
+    if not plan.shape.gaps.strict:
+        on_top = [s for i, s in enumerate(sizes) if out[i]["box"] and any(out[k]["box"] and overlap(out[i]["box"], out[k]["box"]) for k in range(i))]
+        if on_top:
+            raise Bad(on_top, "numbers on top of each other")
+    return {"sizes": out, "slip": max(o["slip"] for o in out), "turned": plan.spin, "scale": layout.name, "paper": layout.paper[1:], "views": plan.views, "check": made[-3]["findings"], "bounds": [o for o in made[-2]["objects"] if o["kind"] in ("dimension", "view")]}
 
 
 def dimension(layout, s, sizes):
@@ -214,7 +278,7 @@ def dimension(layout, s, sizes):
     k = [t is s for t in mine].index(True)
     x, _ = layout.on_paper(s["view"], b, d)
     middle = layout.on_paper(s["view"], b, (c + d) / 2)[1]
-    out["text_to_mm"] = [x + 12 + LETTER * len(text_of(s)) / 2, middle + 9.0 * (k - (len(mine) - 1) / 2)]
+    out["text_to_mm"] = [x + 12 + LETTER * len(text_of(s)) / 2, middle + CALL * (k - (len(mine) - 1) / 2)]
     out["override_text"] = text_of({**s, "value": 0}).replace({"diameter": "Ø0", "radius": "R0"}[s["kind"]], "{value}")
     return out
 
@@ -231,9 +295,18 @@ def placed(s, reply, layout):
            "box": [page(p) for p in boxes[0]] if boxes else None, "round_key": key(s["round"]) if "round" in s else None,
            "tips": [page(a["tip"]) for a in drawn.get("arrows", [])]}
     # What counts is the number that stands on the sheet: 29.5275 is 29.528 there, and 29.527 for Python's round().
-    _, _, out["value"], out["depth"] = said(out)
+    try:
+        _, _, out["value"], out["depth"] = said(out)
+    except LeftOut:
+        if layout.plan.shape.gaps.strict:
+            raise
+        return None
+    out["slip"] = max(abs(out["value"] - s["value"]), abs((out["depth"] or 0) - (s["depth"] or 0)))
     if "spots" not in s and len(out["tips"]) != 2:
-        raise LeftOut("a size that was drawn without its two arrows")
+        return None
+    wide, tall = (v * 72 / 25.4 for v in layout.paper[1:])
+    if not all(0 <= x <= wide and 0 <= y <= tall for x, y in out["tips"] + (out["box"] or [])):
+        return None
     if "spots" in s:
         out["circles"] = [[*page(layout.on_paper(s["view"], *x["centre"])), round(x["radius"] * layout.scale * 72 / 25.4, 3)] for x in s["spots"]]
     if s["kind"] == "length":

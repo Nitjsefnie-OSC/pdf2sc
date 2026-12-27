@@ -2,9 +2,9 @@
 and the lines of each view come from solidcraft-cli's own commands; nothing here reads the STEP text. Original code."""
 
 import math
-import re
 
 from cad import run
+from family import sides_of
 
 EPS = 1e-5  # mm
 SAME_VIEW = 2e-3  # mm of the part: two lines of a view nearer than this are at one place
@@ -45,7 +45,21 @@ def axis_of(d):
     return None
 
 
-def survey(path):
+class Gaps:
+    """What a part has that its sheet will not say. Strict: the first gap leaves the part out. Else the gaps are
+    collected, the sheet gets the sizes that can be given, and nobody may say that it fixes the part."""
+
+    def __init__(self, strict=True):
+        self.strict, self.found = strict, []
+
+    def miss(self, why):
+        if self.strict:
+            raise LeftOut(why)
+        if why not in self.found:
+            self.found.append(why)
+
+
+def survey(path, gaps):
     """What a part is made of, or LeftOut. The first look: one body, only planes, cylinders and cones, not too much."""
     measure = run([("inspect.measure", {})], start=path)[0]
     bodies = measure["bodies"]
@@ -57,17 +71,17 @@ def survey(path):
     kinds = body["face_types"]
     odd = sorted(k for k, n in kinds.items() if n and k not in ("plane", "cylinder", "cone"))
     if odd:
-        raise LeftOut("free, ball or ring faces")
+        gaps.miss("free, ball or ring faces")
     if body["faces"] > MOST_FACES:
-        raise LeftOut(f"more than {MOST_FACES} faces")
+        gaps.miss(f"more than {MOST_FACES} faces")
     return body
 
 
 class Shape:
     """One body: `faces`, `edges` and `views` in the frame of the sheet, and `box`, volume and name."""
 
-    def __init__(self, path, body, frame):
-        self.path, self.body, self.frame = path, body["name"], frame
+    def __init__(self, path, body, frame, gaps):
+        self.path, self.body, self.frame, self.gaps = path, body["name"], frame, gaps
         self.volume = body["volume_mm3"]
         steps = [("model.faces", {"body": self.body}), ("model.edges", {"body": self.body})]
         for right, up, eye in VIEWS.values():
@@ -77,8 +91,9 @@ class Shape:
         faces, edges, *shots = run(steps, start=path)
         self.faces = {f["index"]: self._face(f) for f in faces["faces"]}
         self.edges = {}
+        called = {f["name"]: f["index"] for f in faces["faces"]}
         for e in edges["edges"]:
-            sides = [int(n) for n in re.findall(r"face:(\d+)", e["name"])]
+            sides = sides_of(e, called)
             self.edges[e["index"]] = {"ends": [turned(frame, e["start"]), turned(frame, e["end"])], "mid": turned(frame, e["mid"]), "sides": sides, "long": e["length"]}
         self.views = {name: self._view(shot) for name, shot in zip(VIEWS, shots)}
         points = [p for e in self.edges.values() for p in e["ends"]]
@@ -91,9 +106,15 @@ class Shape:
         self.circles = self._circles()
 
     def _face(self, f):
+        if not f.get("point"):
+            self.gaps.miss("a face without a place")
+            return {"kind": "unknown", "area": f["area"], "point": [0.0, 0.0, 0.0]}
         out = {"kind": f["surface_type"], "area": f["area"], "point": turned(self.frame, f["point"])}
         if f.get("plane_normal"):
             out["normal"] = turned(self.frame, f["plane_normal"])
+        elif out["kind"] == "plane":
+            out["kind"] = "unknown"
+            self.gaps.miss("a flat face without a direction")
         round_part = f.get("cylinder") or f.get("cone")
         if round_part:
             out["axis"] = turned(self.frame, round_part["axis"])
@@ -194,8 +215,9 @@ def turning_axis(faces):
     return axis
 
 
-def load(path):
+def load(path, strict=True):
     """(Shape, turned) of a STEP file, or LeftOut."""
-    body = survey(path)
+    gaps = Gaps(strict)
+    body = survey(path, gaps)
     frame, spin = frame_of(path, body)
-    return Shape(path, body, frame), spin
+    return Shape(path, body, frame, gaps), spin

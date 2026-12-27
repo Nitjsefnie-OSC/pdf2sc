@@ -17,7 +17,7 @@ import roundtrip
 import shape as shapes
 from cad import run
 from linework import NotBuilt
-from looks import Place, look_again, shown
+from looks import Built, look_again
 from needs import Needs
 from plan import Plan
 from shape import VIEWS, LeftOut, frame_of, load
@@ -35,18 +35,22 @@ class Spot:
         self.y0 = self.y1 = y
 
 
+def again(page, commands):
+    look_again(page, "stepped block", commands)
+
+
 def sheet(commands, roles=("front", "above")):
     """What read.mjs would give for a sheet of this part: its lines in two widths, and one size at the outline."""
     unit = lambda axis, sign: [float(sign) if k == axis else 0.0 for k in range(3)]
     shots = run([*commands, *(("drawing.view.snapshot", {"view": {"direction": unit(VIEWS[r][2][0], -VIEWS[r][2][1]), "up": unit(*VIEWS[r][1])}, "scale": "1:1", "visual_style": "visible_hidden", "tangent_edges": "show"}) for r in roles)])[-len(roles):]
     wide, thin = {"width": 1.4, "lines": [], "arcs": []}, {"width": 0.7, "lines": [], "arcs": []}
     for shot, (x, y) in zip(shots, [{"front": (300, 400), "above": (300, 150), "right": (550, 400)}[r] for r in roles]):
-        seen, smooth, hidden = shown(shot, Place(shot, Spot(x, y), SCALE))
-        for group, part, dash in ((wide, seen, False), (wide, smooth, False), (thin, hidden, True)):
+        part = Built(shot, Spot(x, y), SCALE)
+        for group, part, dash in ((wide, part.seen, False), (wide, part.smooth, False), (thin, part.hidden, True)):
             group["lines"] += [(a, b, dash) for a, b in part.lines]
             group["arcs"] += [{**c, "dash": dash} for c in part.arcs]
     xs = [p[0] for a, b, _ in wide["lines"] for p in (a, b)]
-    size = {"kind": "length", "points": [(min(xs), 500), (max(xs), 500)]}
+    size = {"kind": "length", "points": [(min(xs), 500), (max(xs), 500)], "value": (max(xs) - min(xs)) / SCALE}
     return {"page": {"width": 1190, "height": 842}, "read": {"sizes": [size]}, "drawn": [wide, thin]}
 
 
@@ -73,7 +77,7 @@ class Another(unittest.TestCase):
     def test_a_built_part_has_to_look_like_its_drawing(self):
         into = [*BLOCK, own_parts.hole(19, 0, 16, 8, 11, "Y")]
         page = sheet(into)
-        look_again(page, into)
+        again(page, into)
         others = {
             "drilled on through the wall behind the bore": [*BLOCK, own_parts.hole(19, 0, 16, 8, 40, "Y")],
             "no second hole": BLOCK,
@@ -85,7 +89,7 @@ class Another(unittest.TestCase):
         }
         for name, other in others.items():
             with self.subTest(name), self.assertRaisesRegex(NotBuilt, "does not look like the drawing"):
-                look_again(page, other)
+                again(page, other)
 
     def test_steps_that_lie_on_the_same_planes(self):
         """A corner cut out and a step all along have their lines at the same places."""
@@ -93,39 +97,63 @@ class Another(unittest.TestCase):
         corner, step = [block, own_parts.box(20, 0, 20, 20, 20, 20, "cut")], [block, own_parts.box(20, 0, 20, 20, 40, 20, "cut")]
         for a, b in ((corner, step), (step, corner)):
             page = sheet(a)
-            look_again(page, a)
+            again(page, a)
             with self.assertRaises(NotBuilt):
-                look_again(page, b)
+                again(page, b)
 
     def test_a_step_as_deep_as_the_groove_beside_it(self):
         """No outline shows the step, and its line lies at the place of the groove's, which was taken as its reason."""
         groove = [own_parts.box(0, 0, 0, 38, 70.4, 54), own_parts.box(0, 0, 18, 38, 4, 18, "cut"), own_parts.hole(19, 35.2, 0, 16, 25)]
         page = sheet([*groove, own_parts.box(19, 0, 36, 19, 4, 18, "cut")])
         with self.assertRaises(NotBuilt):
-            look_again(page, groove)
+            again(page, groove)
 
     def test_a_step_that_only_hidden_lines_tell(self):
         """A groove below that gets wider at the back: seen lines and outlines are those of the narrow one."""
         narrow = [own_parts.box(0, 0, 0, 60, 40, 30), own_parts.box(10, 0, 0, 20, 40, 10, "cut")]
         page = sheet([*narrow, own_parts.box(30, 0, 0, 10, 20, 10, "cut")])
         with self.assertRaises(NotBuilt):
-            look_again(page, narrow)
+            again(page, narrow)
 
     def test_good_parts_look_like_their_drawing(self):
         for name in ("plate-slot", "plate-blind-bore", "plate-counterbores", "plate-round-corners", "block-stairs", "bracket-angle", "block-groove-bore", "link-round-ends"):
             with self.subTest(name):
                 commands = own_parts.PARTS[name](0)
-                look_again(sheet(commands), commands)
+                again(sheet(commands), commands)
 
     def test_a_middle_line_through_the_holes_is_no_hidden_round(self):
         plate = own_parts.plate(60, 60, 10) + own_parts.four(60, 60, 10, 15, 8)
         page = sheet(plate)
         middle = {"centre": (300, 400), "radius": 15 * 2 ** 0.5 * SCALE, "from": 0.0, "sweep": 6.2831853, "dash": True}
-        page["drawn"][1]["arcs"].append(middle)
-        look_again(page, plate)
+        page["drawn"].append({"width": 0.7, "chain": True, "lines": [], "arcs": [middle]})
+        again(page, plate)
         middle["radius"] -= 5
-        with self.assertRaises(NotBuilt):
-            look_again(page, plate)
+        with self.assertRaisesRegex(NotBuilt, "middle line"):
+            again(page, plate)
+
+    def test_a_middle_line_ends_where_its_hole_ends(self):
+        """A dashed line at the middle of a hole is no reason for it, and neither is a middle line beside the hole."""
+        plate = own_parts.plate(80, 60, 40) + [own_parts.hole(20, 30, 30, 8, 10)]
+        page = sheet(plate)
+        x, face = 300 - 20 * SCALE, 150 + 20 * SCALE  # in the view from above, where the hole is seen from its side
+        chain = {"width": 0.7, "chain": True, "lines": [((x, face - 12 * SCALE), (x, face), True)], "arcs": []}
+        page["drawn"].append(chain)
+        again(page, plate)
+        chain["lines"][0] = ((x, face - 38 * SCALE), (x, face - 20 * SCALE), True)
+        with self.assertRaisesRegex(NotBuilt, "middle line"):
+            again(page, plate)
+        chain["lines"][0] = ((x, face - 12 * SCALE), (x, face), True)
+        chain["chain"] = False
+        with self.assertRaisesRegex(NotBuilt, "hidden line"):
+            again(page, plate)
+
+    def test_each_size_is_there(self):
+        """100 and 100.1 are one line on paper: the size tells them apart."""
+        block = own_parts.plate(100, 60, 20)
+        page = sheet(block)
+        page["read"]["sizes"][0]["value"] = 100.1
+        with self.assertRaisesRegex(NotBuilt, "a size that the part does not have"):
+            again(page, block)
 
     def test_the_same_number_makes_the_same_part(self):
         for number in range(len(random_parts.KINDS)):
@@ -135,7 +163,7 @@ class Another(unittest.TestCase):
 class Compared(unittest.TestCase):
     def compared(self, apart, off=0.0):
         """compare() with the replies of a SolidCraft that measured the difference as `apart`."""
-        body = lambda name, volume: {"name": name, "volume_mm3": volume, "bbox": {"min": [0, 0, 0], "max": [10, 10, 10]}}
+        body = lambda name, volume: {"name": name, "volume_mm3": volume, "area_mm2": 600.0, "bbox": {"min": [0, 0, 0], "max": [10, 10, 10]}}
         both = {"bodies": [body("Part", 1000.0), body("Built", 1000.0 + off)]}
         replies = [[{"bodies": [body("Built", 1000.0)]}], [], [{"bodies": [body("Part", 1000.0)]}], [both],
                    [both, {"holes": []}, {"only_in_a": {"volume_mm3": apart}, "only_in_b": {"volume_mm3": 0.0}}]]
@@ -156,11 +184,11 @@ class Compared(unittest.TestCase):
 
     def test_it_has_a_column_of_its_own(self):
         got = {"read": {"sizes": []}}
-        with mock.patch.object(roundtrip, "build", return_value=("turned part", [], "Built")), mock.patch.object(roundtrip, "compare", return_value={"same": None}):
-            state = roundtrip.built(got, "part.step", [])
+        with mock.patch.object(roundtrip, "build", return_value=("turned part", [], "Built")), mock.patch.object(roundtrip, "look_again"), mock.patch.object(roundtrip, "compare", return_value={"same": None}):
+            state = roundtrip.built(got, "part.step", {"frame": [], "sheet": {"slip": 0.0}})
         self.assertEqual(state["state"], "not compared")
         read = {"sizes": 1, "right": 1, "not_joined": 0, "wrong": 0, "joined_wrongly": 0, "missed": 0, "invented": 0, "sure_but_wrong": 0, "faults": [], "scale": "agree"}
-        text = tables([{"state": "drawn", "read": read, "built": state, "ideal": state}])
+        text = tables({"a": {"state": "drawn", "read": read, "built": state, "ideal": state}})
         self.assertIn("| what was read | 0 | 0 | 1 | 0 | 0 |", text)
         self.assertIn("could not measure the difference", text)
 

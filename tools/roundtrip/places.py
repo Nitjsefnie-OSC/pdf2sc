@@ -6,7 +6,7 @@ import math
 from linework import NotBuilt, end_of, near, whole
 from score import circle
 
-AGREE = 0.02  # mm: two ways to one place may differ by this, from rounding on the sheet
+AGREE = 0.004  # mm: two ways to one place may differ by this, from rounding on the sheet
 # For each view: which axis runs along the paper's x and y, and its sign to the right and down.
 RUNS = {"front": ((0, 1), (1, -1)), "above": ((0, 1), (2, 1)), "right": ((2, -1), (1, -1)), "left": ((2, 1), (1, -1)), "below": ((0, 1), (2, -1))}
 
@@ -82,7 +82,7 @@ class Solver:
     def _of(self, p, q, k):
         """The view that a length belongs to: both of its ends stand at a line or a middle of it."""
         def lines_at(v, value):
-            return any(near(a[k], b[k], 0.05) and near(a[k], value, 0.4) for a, b in v.lines + v.dashed) or any(near(c["centre"][k], value, 0.4) for c in v.arcs) or any(near(e[k], value, 0.4) for a, b in v.lines for e in (a, b))
+            return any(near(a[k], b[k], 0.05) and near(a[k], value, 0.4) for a, b in v.lines + v.dashed + v.middles) or any(near(c["centre"][k], value, 0.4) for c in v.arcs) or any(near(e[k], value, 0.4) for a, b in v.lines for e in (a, b))
         away = lambda v: max(0, v.y0 - p[1], p[1] - v.y1) if k == 0 else max(0, v.x0 - p[0], p[0] - v.x1)
         fits = [v for v in self.views if lines_at(v, p[k]) and lines_at(v, q[k])]
         if not fits:
@@ -101,7 +101,17 @@ class Solver:
                     _, middle = self.on(view, k, c["centre"][k])
                     self.steps[axis].append((self.mark(axis, side), self.mark(axis, middle), value if middle > side else -value))
 
+    def _middle_line(self):
+        """Where no size runs along an axis, the part lies evenly about one middle, and that is the place to count from.
+        A round with another middle still has no size then."""
+        for v, c, _ in self.radii:
+            for k in (0, 1):
+                axis, value = self.on(v, k, c["centre"][k])
+                if not self.marks[axis]:
+                    self.mark(axis, value)
+
     def solve(self):
+        self._middle_line()
         self.at = []
         for axis in range(3):
             marks, steps = self.marks[axis], self.steps[axis]
@@ -138,7 +148,7 @@ class Solver:
 
     def round_sizes(self, view):
         """The size of each circle and arc of a view: [(arc, radius, words, depth)], from the numbers that were read."""
-        out, given = [], []
+        out, given, found = [], [], {}
         for s in self.sizes:
             if s["kind"] not in ("diameter", "radius"):
                 continue
@@ -156,10 +166,15 @@ class Solver:
             if len({(g[1]["value"], g[1]["words"], g[2]) for g in same}) > 1:
                 raise NotBuilt("two sizes for one round")
             arc, s, depth = same[0]
-            if arc is not a and s["count"] < 2:
+            if arc is not a and s["count"] < 2 and math.dist(arc["centre"], a["centre"]) > 0.3:  # two arcs of one circle share it
                 raise NotBuilt("a round without a size")
+            spots = found.setdefault((s["kind"], s["value"], s["words"], depth), [])
+            if all(math.dist(a["centre"], p) > 0.3 for p in spots):  # arcs of one circle are one round
+                spots.append(a["centre"])
             out.append((a, s["value"] / (2 if s["kind"] == "diameter" else 1), s["words"], depth))
             self.radii.append((view, a, out[-1][1]))
+        if any(sum(g[1]["count"] for g in given if (g[1]["kind"], g[1]["value"], g[1]["words"], g[2]) == like) != len(spots) for like, spots in found.items()):
+            raise NotBuilt("a round size that counts more or fewer rounds than the view shows")
         return out
 
     def all_used(self):

@@ -33,7 +33,8 @@ async function confirm(h) {
     await h.click("confirm-all");
     await h.until(`${h.id("ask")}.open`);
     await h.click("ask-yes");
-    await h.until(`!${h.id("ask")}.open`);
+    // The page says so when the list is new and the first of the others is open: before that, the loop would see the old list.
+    await h.says("sizes confirmed");
   }
   const left = `[...document.querySelectorAll("#list .row")].find((r) => /not confirmed/.test(r.innerText))`;
   for (let i = 0; i < 60 && await h.run(`Boolean(${left})`); i += 1) {

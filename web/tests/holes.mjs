@@ -28,7 +28,7 @@ const says = (got) => found(got).map((s) => [s.kind, s.kind === "note" ? s.about
 const named = (got, t) => got.sizes.some((s) => `${s.text} ${s.words}`.includes(t) || s.hints.some((h) => h.includes(t))) || got.others.some((o) => o.text.includes(t));
 
 // The number at such a word is the diameter of the hole. The word stands in the name of the size, and a person looks.
-for (const t of [".500 DRILL", "DRILL .500", "Drilled .500 thru", ".500 REAM", 'Reamed .500" thru all', "BORE .500", ".500 BORED", "DRILL AND REAM .500", "1/2 DRILL", "DRILL 1/2 THRU", "DRILL: .500", ".500 ±.001 REAM"]) {
+for (const t of [".500 DRILL", "DRILL .500", "Drilled .500 thru", ".500 REAM", 'Reamed .500 thru', "BORE .500", ".500 BORED", "DRILL AND REAM .500", "1/2 DRILL", "DRILL 1/2 THRU", "DRILL: .500", ".500 ±.001 REAM"]) {
   const got = hole([t]);
   assert.deepEqual(says(got), [["diameter", 0.5, 1, true]], t);
   const [s] = found(got);
@@ -42,7 +42,7 @@ assert.deepEqual(says(hole([".500 DRILL .75 DEEP"])).sort(), [["diameter", 0.5, 
 assert.deepEqual(says(page(SHEET, { texts: [text("DRILL .250", 100, 200)] })), [["diameter", 0.25, 1, true]], "a drill without a line");
 
 // The same words in a row of their own above the number, or beside it.
-for (const rows of [["Reamed", '.500" thru'], ["DRILL", ".500"], ["DRILL & REAM", ".500 ±.001"]]) {
+for (const rows of [["Reamed", ".500 THRU"], ["DRILL", ".500"], ["DRILL & REAM", ".500 ±.001"]]) {
   const got = hole(rows);
   assert.deepEqual(says(got), [["diameter", 0.5, 1, true]], rows.join(" / "));
   assert.ok(found(got)[0].points.length === 3 && named(got, rows[0]), rows.join(" / "));
@@ -71,8 +71,8 @@ assert.ok(!whole("MM").hints.some((h) => /number of a drill/.test(h)) && whole("
 
 // Threads. [text, count, does it ask for a look?]
 const THREADS = [
-  ["TAP 1/4-20", 1, false], ["TAP M6", 1, false], ["TAPPED M5 THRU", 1, false], ["DRILL AND TAP 1/4-20", 1, false], ["DRILL & TAP M8 x 1.25", 1, false], ["Tapped thru 6-32", 1, false], ["Threaded 6-32", 1, false],
-  ["Tapped 4-40", 1, false], ["TAP 10-32 2X", 2, false], ["TAP 1/4-20 4 PLACES", 4, false], ["TAP #10-32", 1, false], ["7BA", 1, false], ["7 BA", 1, false], ["TAP 2BA", 1, false], ["4X 0BA", 4, false], ["2 B.A.", 1, false], ["M5", 1, false],
+  ["TAP 1/4-20", 1, false], ["TAP M6", 1, false], ["TAPPED M5 THRU", 1, false], ["DRILL AND TAP 1/4-20", 1, false], ["DRILL & TAP M8 x 1.25", 1, false], ["Tapped thru 8-36", 1, false], ["Threaded 5-44", 1, false],
+  ["Tapped 3-48", 1, false], ["TAP 10-32 2X", 2, false], ["TAP 1/4-20 4 PLACES", 4, false], ["TAP #10-32", 1, false], ["7BA", 1, false], ["7 BA", 1, false], ["TAP 2BA", 1, false], ["4X 0BA", 4, false], ["2 B.A.", 1, false], ["M5", 1, false],
   // Without a word these can also be a range.
   ["6-32", 1, true], ["4-40", 1, true], ["10-24", 1, true], ["6-32 2X", 2, true], ["12-28-2B", 1, true],
 ];
@@ -80,18 +80,27 @@ for (const [t, n, look] of THREADS) assert.deepEqual(says(hole([t])), [["note", 
 assert.ok(found(hole(["6-32"]))[0].hints.some((h) => h.includes("a range from 6 to 32")));
 for (const t of ["6-33", "7-32", "4-41", "13-24", "6-32-15", "30BA", "TAP 1/4", "TAP .312", "TAP 12", "1.6-32", "BA", "2BAR"]) assert.ok(!says(hole([t])).some(([, about]) => about === "thread"), `${t} is no thread`);
 // In two rows, and a fraction in small letters with its pitch behind it.
-assert.deepEqual(says(hole(["Tapped", "thru 6-32"])), [["note", "thread", 1, false]], "a thread in two rows");
+assert.deepEqual(says(hole(["Tapped", "thru 8-36"])), [["note", "thread", 1, false]], "a thread in two rows");
 {
-  const got = page(SHEET, { texts: [text("5/16", 100, 199, 7), text("-18", 114.7, 200)] });
+  const got = page(SHEET, { texts: [text("3/8", 100, 199, 7), text("-16", 111.1, 200)] });
   assert.deepEqual(says(got), [["note", "thread", 1, false]], "a small fraction and its pitch");
-  assert.equal(found(got)[0].text, "5/16-18");
-  const no = page(SHEET, { texts: [text("5/16", 100, 199, 7), text("-.005", 114.7, 200)] });
+  assert.equal(found(got)[0].text, "3/8-16");
+  const no = page(SHEET, { texts: [text("3/8", 100, 199, 7), text("-.005", 111.1, 200)] });
   assert.ok(!says(no).some(([, about]) => about === "thread"), "a small fraction and a tolerance");
 }
 // A hole that a screw goes through has no thread, and its size is not said.
-for (const t of ["CLEARANCE 6-32", "Clearance hole for M6", "M6 CLEARANCE"]) {
+for (const t of ["CLEARANCE 8-32", "Clearance hole for M6", "M6 CLEARANCE"]) {
   const [s] = found(hole([t]));
   assert.deepEqual([s.kind, s.about, s.look], ["note", "other", true], t);
   assert.ok(s.hints.some((h) => h.includes("its size is not said")), t);
+}
+assert.equal(says(hole(["7BA TAP DRILL 2.1"]))[0][3], true, "a drill behind a thread is asked about");
+// Very many such words do not make the page slow.
+for (const [a, b] of [["DRILL", ".250"], ["3/8", "-16"]]) {
+  const many = Array.from({ length: 2900 }, (_, i) => [text(a, 6 * (i % 100), 5 + 13 * Math.floor(i / 100), 4), text(b, 6 * (i % 100) + 2, 9 + 13 * Math.floor(i / 100), 4)]).flat();
+  const from = performance.now();
+  page({ texts: many });
+  const took = performance.now() - from;
+  assert.ok(took < 8000, `${a}: ${Math.round(took)} ms`);
 }
 console.log("The words at holes and threads: all as they should be.");

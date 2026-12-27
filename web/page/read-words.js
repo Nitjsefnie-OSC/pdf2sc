@@ -26,7 +26,7 @@ const NUMBERED = String.raw`(?:0-80|1-(?:64|72)|2-(?:56|64)|3-(?:48|56)|4-(?:40|
 // British Association threads go from 0BA to 22BA: en.wikipedia.org/wiki/British_Association_screw_threads, read 2026-12-26.
 const ASSOCIATION = String.raw`(?:1?\d|2[0-2]) ?B\.?A(?:\.|\b)`;
 const SHORT = new RegExp(String.raw`^(?:${NUMBERED}|${ASSOCIATION})(?: (?:TAP|THRU|THROUGH|LH|RH|TYP|REF)\b.*)?$`);
-// What stands before a thread: TAP 1/4-20, DRILL AND TAP M6, TAPPED THRU 6-32.
+// What stands before a thread: TAP 1/4-20, DRILL AND TAP M6, TAPPED THRU 8-32.
 const LEAD = /^(?:DRILL(?:ED)? ?(?:AND|&|,|\+) ?)?(?:TAP(?:PED)?|THREAD(?:ED)?|THDS?|THRDS?)\b[ .:,-]*(?:THRU(?: ALL)?\b[ ,]*)?/;
 // A hole that a screw goes through: the thread is the one of the screw.
 const CLEARANCE = /^CLEARANCE(?: HOLES?)?(?: FOR)? (.+)$|^(.+?) CLEARANCE(?: HOLES?)?$/;

@@ -1,4 +1,4 @@
-// Puts the pieces of one callout at a hole together (#6): the word REAMED over .250 THRU, TAPPED over 6-32, or a fraction
+// Puts the pieces of one callout at a hole together (#6): the word REAMED over .375, TAPPED over 8-32, or a fraction
 // in small letters with its pitch behind it. Only what then reads as a hole or a thread is joined, and only when no other
 // number is as near. Common practice of callouts; the distances were chosen on our own drawings. Original code.
 
@@ -33,7 +33,7 @@ export function callouts(runs, others, near, unit) {
     Object.assign(host, merged);
     gone.add(more);
   };
-  // 5/16 in small letters, and -18 right behind it.
+  // 3/8 in small letters, and -16 right behind it.
   for (const r of runs) {
     if (!/^-\d{1,2}(?!\d|[.,/])/.test(r.text) || !free(r)) continue;
     const host = around(r).find((o) => /(?:^|[ -])\d+[/\u2044]\d+$/.test(o.text) && beside(o, r, 0.4));

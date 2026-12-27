@@ -5,6 +5,9 @@ on:
   workflow_call: # plugin-release.yml: the same build and tests, at the tag
 permissions: {contents: read}
 jobs:
+  # Only text is changed? Then only `rules` runs. A release and every doubt run everything.
+  changes:
+    uses: ./.github/workflows/changes.yml
   rules:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -13,9 +16,12 @@ jobs:
         with: {persist-credentials: false}
       - run: python3 scripts/test_check.py
       - run: python3 scripts/test_download.py
+      - run: python3 scripts/test_text_only.py
       - run: python3 scripts/check.py
   # "Send a drawing": the page, the Worker and the fetching side in Cloudflare's local simulator, no account.
   send:
+    needs: changes
+    if: needs.changes.outputs.text_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -32,6 +38,8 @@ jobs:
   # once, here. The jobs after this one run side by side on what it holds, on three systems, and none builds it again.
   # Nothing is released here.
   pack:
+    needs: changes
+    if: needs.changes.outputs.text_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -193,8 +201,9 @@ jobs:
   # Only a file that passed all of it, on all three systems. The first artifact is what plugin-release.yml takes. The second
   # is for a person who wants to try it: the .zip itself, not a .zip inside of another one.
   tested:
-    if: ${{ always() }} # also when the run is cancelled: a skipped job would count as passed
-    needs: [rules, pack, plugin, systems]
+    # Also when the run is cancelled: a skipped job would count as passed. Not for a change of text: it packs nothing.
+    if: ${{ always() && needs.changes.outputs.text_only != 'true' }}
+    needs: [changes, rules, pack, plugin, systems]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -202,7 +211,7 @@ jobs:
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          if [ "$RESULTS" != "success success success success" ]; then
+          if [ "$RESULTS" != "success success success success success" ]; then
             echo "::error::not all passed: $RESULTS"
             exit 1
           fi

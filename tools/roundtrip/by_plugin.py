@@ -3,7 +3,8 @@ python3 tools/roundtrip/by_plugin.py <package folder> <run folder> <folder of pa
 
 <run folder> is what roundtrip.py wrote (drawn.jsonl), the page files are those of pagefile.mjs, one for each sheet.
 Each part: the plugin opens the file and builds, the part is exported and laid on the STEP file, as bodies.py does it.
-Then one parameter is changed: the part has to follow without an error. Original code."""
+Then one parameter is changed: the part has to follow without an error. "late" is a comparison that did not finish within a
+minute, also when it was repeated alone. Original code."""
 
 import argparse
 import concurrent.futures
@@ -15,7 +16,7 @@ import tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "plugin/ci"))
 from bodies import against, plain  # noqa: E402
-from cad import CadError  # noqa: E402
+from cad import CadError, Late  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
 
 MEASURE = ("inspect.measure", {})
@@ -49,6 +50,8 @@ def one(host, drawn, text, scratch):
         return {"number": number, "state": "not built", "said": plain(said)}
     try:
         found = against(drawn["step"], drawn["frame"], str(out), drawn["sheet"]["slip"])
+    except Late:
+        return {"number": number, "state": "late"}
     except CadError as why:
         return {"number": number, "state": "not compared", "said": plain(str(why))}
     state = {True: "same", False: "another part", None: "not compared"}[found.pop("same")]
@@ -86,6 +89,8 @@ def main():
 
         with concurrent.futures.ThreadPoolExecutor(args.workers) as pool:
             rows = list(pool.map(work, jobs))
+        # Four comparisons at once can be too much for a small computer: what was not finished gets it for itself.
+        rows = [work(d) if r["state"] == "late" else r for d, r in zip(jobs, rows)]
     args.out.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     count = {}
     for r in rows:

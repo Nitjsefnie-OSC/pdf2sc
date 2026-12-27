@@ -3,6 +3,8 @@
 // signs look like: common practice; their shapes were measured on drawings, not copied. Original code.
 
 import { circle, distance } from "./geometry.js";
+import { ring, setAside } from "./read-brackets.js";
+import { cut, zeros } from "./read-level.js";
 import { stack } from "./read-limits.js";
 import { boxOf, Near } from "./read-near.js";
 
@@ -64,6 +66,7 @@ function signIn(near, r, u0, u1) {
   const rounds = [];
   const bows = []; // small pieces of a round, as straight strokes
   for (const { line, arc } of near.in(box)) {
+    if (near.aside?.has(line ?? arc)) continue; // of a bracket (#60)
     if (line) {
       const [a, b] = [r.local(line[0]), r.local(line[1])];
       // The outline of an arrow head is no sign (#40).
@@ -149,6 +152,8 @@ function cells(near, r) {
 }
 
 const append = (r, sign, next, gap) => {
+  const piece = (o) => o.pieces ?? [{ text: o.text, x0: o.x0, x1: o.x1, size: o.size, from: [...o.from] }];
+  r.pieces = [...piece(r), ...piece(next)];
   r.text += sign === "°" ? "°" : sign ? ` ${sign}` : gap > 0.13 * r.size ? " " : "";
   r.text += next.text;
   r.x1 = next.x1;
@@ -218,6 +223,7 @@ export function runsOf(texts, near) {
     ways.get(way).push(...cells(near, run(item, i)));
   }
   const all = [];
+  setAside([...ways.values()].flat(), near);
   for (const group of ways.values()) {
     // Lines of text from top to bottom, each from its first letter on.
     group.sort((a, b) => b.y - a.y);
@@ -254,10 +260,14 @@ export function runsOf(texts, near) {
     if (/^\(.*\d \)$/.test(r.text) && signIn(near, r, r.x1 - 0.95 * r.size, r.x1 - 0.2 * r.size) === "°") r.text = r.text.replace(/ \)$/, "°)");
     Object.assign(r, { low: r.y - 0.1 * r.size, high: r.y + 0.8 * r.size });
   }
-  const out = stack(all, near);
+  const out = stack(cut(all), near);
+  zeros(out);
   // One sign before two limits stands at the middle of both.
   for (const r of out) if (r.pair && !/^Ø/.test(r.text)) first(r);
-  for (const r of out) r.frame = frame(near, r);
+  for (const r of out) {
+    r.frame = frame(near, r);
+    ring(r, near);
+  }
   return out;
 }
 

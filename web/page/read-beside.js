@@ -76,8 +76,8 @@ const SAID = /^(?:DIA|RAD|S?R|SØ?|REF|DEG|MM|IN|INCH|"|°|HOLES?|PLACES?|PLCS?)
 // The words and numbers in the text of a size that none of its rows says: they were read and left out. First the texts of
 // the page that went into it and are not in its text; `own`: is this text of the page in no other run?
 function unsaid({ r, reads }, texts, own) {
-  // A sign for degrees can be drawn in the middle of a text: (70 ).
-  let whole = textOf(r).replace(/[\s°]/g, "");
+  // `whole`: before it was cut (read-level.js). A sign for degrees can be drawn in the middle of a text: (70 ).
+  let whole = [textOf(r), r.whole].filter(Boolean).join("|").replace(/[\s°]/g, "");
   const gone = r.from.filter(own).map((i) => texts[i].text).sort((a, b) => b.length - a.length).filter((t) => {
     const bare = t.replace(/[\s°]/g, "");
     const there = whole.includes(bare);
@@ -129,15 +129,16 @@ const shown = (text) => (text.length > SHOWN ? `${readable(text.slice(0, SHOWN))
 
 // `items`: the sizes, once each has its line; `stray`: those of them that belong to no line, or are a number among
 // words. `others`: the texts that are no size; the reason of one that a size has taken becomes "joined", and that
-// of a tolerance without a size "tolerance". `texts`: those of the page, to which the runs point.
-export function beside(items, stray, others, near, unit, { comments = [], texts: raw }) {
+// of a tolerance without a size "tolerance". `texts`: those of the page, to which the runs point. `own`: the texts that the
+// sheet itself shows to be no part of any size (read-own.js); they stand in the list, and no size asks because of them.
+export function beside(items, stray, others, near, unit, { comments = [], texts: raw, own = new Set() }) {
   const more = new Map(); // item -> how many texts are near it
   const named = (item, hint, by, who = item) => {
     more.set(item, (more.get(item) ?? 0) + 1);
     if (more.get(item) <= MOST) heed(who, hint, by);
   };
   const sizes = items.map((item) => ({ item, ...round(item.r) }));
-  const texts = [...others].filter(([, why]) => !["second", "frame"].includes(why)).map(([r, why]) => ({ why, ...round(r) }));
+  const texts = [...others].filter(([r, why]) => !["second", "frame"].includes(why) && !own.has(r)).map(([r, why]) => ({ why, ...round(r) }));
   const runs = new Map(); // text of the page -> in how many runs it is
   for (const r of [...items.map((item) => item.r), ...others.keys()]) for (const i of r.from) runs.set(i, (runs.get(i) ?? 0) + 1);
   for (const item of items) {

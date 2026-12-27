@@ -1,0 +1,54 @@
+"""THIRD-PARTY.txt names each crate that is built into the plugin, with its version and licence, and nothing else; each
+licence is one that AGENTS.md allows: python3 -I notices.py
+
+Cargo says which crates those are: the ordinary dependencies for WebAssembly, without the macros, which run only while it is
+built. The texts of the licences in THIRD-PARTY.txt are put there by hand. Original code."""
+
+import json
+import pathlib
+import re
+import subprocess
+import sys
+
+PLUGIN = pathlib.Path(__file__).resolve().parents[1]
+ALLOWED = {"MIT", "Apache-2.0"}
+
+
+def built_in(metadata):
+    """{(name, version, licence)} of the crates whose code is in the plugin, without the plugin itself."""
+    packages = {p["id"]: p for p in metadata["packages"]}
+    nodes = {n["id"]: n for n in metadata["resolve"]["nodes"]}
+    root = metadata["resolve"]["root"]
+    seen, todo = set(), [root]
+    while todo:
+        this = todo.pop()
+        if this in seen or any("proc-macro" in t["kind"] for t in packages[this]["targets"]):
+            continue
+        seen.add(this)
+        todo += [d["pkg"] for d in nodes[this]["deps"] if any(k["kind"] is None for k in d["dep_kinds"])]
+    return {(p["name"], p["version"], p["license"]) for p in map(packages.get, seen - {root})}
+
+
+def problems(crates, text, rust):
+    listed = set(re.findall(r"^- (\S+) (\S+) \((.+)\)$", text.split("\nCrates\n")[-1].split("\nRust\n")[0], flags=re.M))
+    out = [f"not in THIRD-PARTY.txt: {' '.join(map(str, c))}" for c in sorted(crates - listed)]
+    out += [f"in THIRD-PARTY.txt, but not in the plugin: {' '.join(c)}" for c in sorted(listed - crates)]
+    out += [f"{name}: the licence {licence} needs a look" for name, _, licence in sorted(crates)
+            if not ALLOWED & set((licence or "").split(" OR "))]
+    if f"\n- Rust {rust}:" not in text:
+        out.append(f"THIRD-PARTY.txt is for another Rust than {rust}: its library is in the plugin too")
+    return out
+
+
+def main():
+    ask = ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", "wasm32-unknown-unknown"]
+    metadata = json.loads(subprocess.run(ask, cwd=PLUGIN, check=True, capture_output=True, text=True).stdout)
+    rust = subprocess.run(["rustc", "--version"], cwd=PLUGIN, check=True, capture_output=True, text=True).stdout.split()[1]
+    crates = built_in(metadata)
+    found = problems(crates, (PLUGIN / "THIRD-PARTY.txt").read_text(encoding="utf-8"), rust)
+    print("\n".join(found) or f"notices: ok, {len(crates)} crates and Rust {rust}")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

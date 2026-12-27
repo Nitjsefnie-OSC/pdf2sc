@@ -1,1 +1,0 @@
-For one run only: every text file of the list in scripts/text_only.py is gone, and this file, which is not on it, starts everything.

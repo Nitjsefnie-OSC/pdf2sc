@@ -47,7 +47,8 @@ function split(points, slip, least, out) {
     const d = long < 1 ? distance(points[i], a) : Math.abs(cross(minus(z, a), minus(points[i], a))) / long;
     if (d > far) [far, at] = [d, i];
   }
-  if (far <= slip && long >= 1) {
+  // Paper is wavy: a long line may leave its chord a little more, before it is an arc.
+  if (long >= 1 && far <= (long > 60 * slip ? 1.8 : 1) * slip) {
     out.lines.push(points);
     return;
   }
@@ -165,7 +166,7 @@ function rounded(rounds, ink, cap) {
       const points = [...g.points, ...r.points];
       const c = circleThrough(points);
       const off = c ? worst(points, c) : Infinity;
-      if (off < 1.6 + 0.006 * c.radius + 0.04 * cap && (!best || off < best.off)) best = { g, c, points, off };
+      if (off < 1.6 + Math.min(0.006 * c.radius, 0.12 * cap) + 0.04 * cap && (!best || off < best.off)) best = { g, c, points, off };
     }
     if (best) Object.assign(best.g, best.c, { points: best.points });
     else groups.push({ ...r });

@@ -6,6 +6,7 @@ import { apply, distance } from "./geometry.js";
 import { boxOf } from "./read-near.js";
 import { readPage, weigh } from "./read.js";
 import { arrowsOn, arrowsOnArcs, cornersOf, slashed } from "./scan-arrows.js";
+import { unreadBeside } from "./scan-beside.js";
 import { lookAt } from "./scan-doubt.js";
 import { readRow, UNKNOWN } from "./scan-letters.js";
 import { linesOf } from "./scan-lines.js";
@@ -105,6 +106,7 @@ export function readScan(grey, page, recognize) {
   const { lines: found, rounds } = linesOf(chains, now.ink, cap);
   const lines = slashed(found, cap);
   const arrows = [...arrowsOn(now.ink, lines, rounds, cap), ...arrowsOnArcs(now.ink, rounds, cap)];
+  unreadBeside(rows, lines, arrows, cap);
 
   // For the reader of CAD pages: points, with letters of the size that it knows.
   const q = (EM * CAPITAL) / cap;

@@ -25,7 +25,7 @@ function profile({ w, h, b }, line, over, most) {
     // One side alone is a line that starts here, not an arrow.
     if (Math.min(up, -down) < 0.18 * (up - down)) out[i] = -out[i];
     let [left, right] = [0, 0];
-    for (let s = 0; s <= 0.55 * most; s += 0.5) {
+    for (let s = 0; s <= 0.4 * most; s += 0.5) {
       if (at(s)) left = s;
       if (at(-s)) right = s;
     }
@@ -49,12 +49,25 @@ function ramp(list, i, j) {
 
 const median = (list) => (list.length ? [...list].sort((a, b) => a - b)[list.length >> 1] : 0);
 
+// The part of a heap of thicknesses that only grows, or only falls: without the edge of a line that crosses there, and
+// without the rounded back of the arrow.
+function growing(list, [i, j], tall) {
+  const at = (k) => Math.abs(list[k] ?? 0);
+  if (at(i - 1) >= tall) while (i < j && at(i) > at(i + 1)) i += 1;
+  if (at(j + 1) >= tall) while (j > i && at(j) > at(j - 1)) j -= 1;
+  let top = i;
+  for (let k = i; k <= j; k += 1) if (at(k) > at(top)) top = k;
+  const [left, right] = [top - i, j - top];
+  if (left > 2.5 * right) return [i, top];
+  return right > 2.5 * left ? [top, j] : [i, j];
+}
+
 // The arrows of one line: [{tip, way, long, wide}]; `way` points out of the arrow over its tip.
 function onLine(ink, line, cap) {
   const over = Math.round(0.3 * cap);
-  const { out, wide, way, long } = profile(ink, line, over, 1.1 * cap);
+  const { out, wide, way, long } = profile(ink, line, over, 1.65 * cap);
   const plain = median([...out].filter((v) => v > 0 && v < 0.5 * cap)) || 1;
-  const tall = 1.05 * cap;
+  const tall = 1.6 * cap;
   const crossings = [];
   const heaps = [];
   let [run, high] = [null, null];
@@ -73,21 +86,26 @@ function onLine(ink, line, cap) {
     }
   }
   const found = [];
-  for (const [i, j] of heaps) {
+  for (const heap of heaps) {
+    const [i, j] = growing(out, heap, tall);
     const n = j - i + 1;
-    if (n < 0.22 * cap || n > 2.2 * cap) continue;
+    if (n < 0.22 * cap || n > 3.2 * cap) continue;
     let most = 0;
     for (let k = i; k <= j; k += 1) most = Math.max(most, Math.abs(out[k]));
-    if (most < Math.max(plain + 2, 0.16 * cap) || most > 1.02 * cap) continue;
+    if (most < Math.max(plain + 2, 0.16 * cap) || most > 1.5 * cap) continue;
     // A straight line through the thicknesses: it must rise or fall, and lie near to them.
     const r = ramp(out, i, j);
-    if (r && r.fit > 0.6 && Math.abs(r.slope) > 0.1 && Math.abs(r.slope) < 1.3) keep(r, r.slope > 0 ? j : i, most);
+    if (r && r.fit > 0.6 && Math.abs(r.slope) > 0.1 && Math.abs(r.slope) < 1.6) keep(r, r.slope > 0 ? j : i, most, r.slope > 0 ? i : j);
   }
   if (!found.length) open();
   // `r.zero`, where the thickness would be nothing, is the tip.
-  function keep({ slope, fit, zero }, back, most) {
+  function keep({ slope, fit, zero: point }, back, most, front = back) {
+    // An arrow drawn by hand has a blunt tip: it ends where its ink does, or at the line that it touches.
+    const touched = crossings.find((c) => front !== back && Math.abs(c - front) < 0.5 * cap && (c - front) * (point - front) > 0);
+    const blunt = front !== back && Math.abs(point - front) > 0.3 * cap && Math.abs(out[front]) > plain + 0.16 * cap;
+    const zero = touched ?? (blunt ? front + Math.sign(point - front) * 0.1 * cap : point);
     const size = Math.abs(back - zero);
-    if (size < 0.35 * cap || size > 2.4 * cap) return;
+    if (size < 0.35 * cap || size > 3.4 * cap || (most > 1.02 * cap && size < 0.75 * most)) return;
     // The tip stands at the middle of the line that it touches.
     const stop = crossings.filter((c) => Math.abs(c - zero) < 0.36 * cap).sort((a, b) => Math.abs(a - zero) - Math.abs(b - zero))[0];
     const s = (stop ?? zero) - over;

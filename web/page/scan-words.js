@@ -60,7 +60,16 @@ function rowsOf(items, cap, up) {
       if (a.v1 - a.v0 >= 0.5 * cap) [r.v0, r.v1] = [Math.min(r.v0, a.v0), Math.max(r.v1, a.v1)];
     } else rows.push({ items: [a.p], u0: a.u0, u1: a.u1, v0: a.v0, v1: a.v1 });
   }
-  return rows.map(({ items: list }) => list);
+  // The bar of a ± can begin a row before its + is there: what holds no letter goes to the row that it stands in.
+  const empty = (r) => r.items.every((p) => p.role === "small" || (up ? wide(p) : high(p)) < 0.3 * cap);
+  for (const e of rows.filter(empty)) {
+    const home = rows.find((r) => !empty(r) && e.u0 >= r.u0 - 0.3 * cap && e.u0 <= r.u1 + 0.95 * cap && overlap(e.v0, e.v1, r.v0, r.v1) > 0.25 * (e.v1 - e.v0 + 1));
+    if (!home) continue;
+    home.items.push(...e.items);
+    home.u0 = Math.min(home.u0, e.u0);
+    e.items = [];
+  }
+  return rows.filter((r) => r.items.length).map(({ items: list }) => list);
 }
 
 const boxOf = (list) => ({ x0: Math.min(...list.map((p) => p.x0)), y0: Math.min(...list.map((p) => p.y0)), x1: Math.max(...list.map((p) => p.x1)), y1: Math.max(...list.map((p) => p.y1)) });

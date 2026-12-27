@@ -56,6 +56,11 @@ def test_pack(folder):
     release.unpack(out, package)
     assert (package / "pdf2sc.wasm").read_text() == "pdf2sc.wasm" and not (package / "left-over.txt").exists()
     assert (package / "tests/case.json").exists()
+    other = folder / "mine"
+    other.mkdir()
+    (other / "notes.txt").write_text("not ours")
+    refused("must have the name of the plugin", release.unpack, out, other)
+    assert (other / "notes.txt").exists()
     with zipfile.ZipFile(out / "pdf2sc-1.2.3.zip", "a") as made:
         made.writestr("more.txt", "x")
     refused("not the file that SHA256SUMS names", release.unpack, out, package)
@@ -122,8 +127,11 @@ def test_notices(_):
     crates = notices.built_in(metadata)
     assert crates == {("a", "1.0.0", "MIT OR Apache-2.0"), ("b", "1.0.0", "MIT")}
     text = "x\n\nCrates\n\n- a 1.0.0 (MIT OR Apache-2.0)\n- b 1.0.0 (MIT)\n\nRust\n\n- Rust 1.99.1: x\n- c 1.0.0 (MIT)\n"
+    text += "\n".join(notices.UNICODE).replace("{rust}", "1.99.1")
     assert notices.problems(crates, text, "1.99.1") == []
-    assert len(notices.problems(crates, text, "1.99.2")) == 1
+    assert len(notices.problems(crates, text, "1.99.2")) == 2, "Rust, and its Unicode tables"
+    for words in notices.UNICODE:
+        assert len(notices.problems(crates, text.replace(words.replace("{rust}", "1.99.1"), ""), "1.99.1")) == 1, words
     assert len(notices.problems(crates, text.replace("- b 1.0.0", "- b 1.0.1"), "1.99.1")) == 2
     copyleft = {("g", "1.0.0", "LGPL-3.0")}
     assert notices.problems(copyleft, text.replace("Crates\n", "Crates\n\n- g 1.0.0 (LGPL-3.0)\n"), "1.99.1")[-1] == "g: the licence LGPL-3.0 needs a look"

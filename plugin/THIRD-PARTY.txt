@@ -1,9 +1,11 @@
 What the plugin file of pdf2sc contains that is not ours
 
 pdf2sc itself is under the Apache License 2.0: the file LICENSE beside this one. pdf2sc.wasm also has
-code from the works below. Each may be used under the MIT License, and that is how it is used here; the text
-stands once at the end and holds for all of them, each with its copyright lines. Where a work names
-no holder in its licence file, this list says so.
+code from the works below. They are used under the MIT License, with two exceptions, both in Rust's own
+library: the Unicode tables are under the Unicode License V3, and the newer parts of compiler-builtins under
+the Apache License 2.0 with the LLVM exception. The texts of the MIT License and of the Unicode License stand
+once at the end; the MIT License holds for each work that is used under it, with its copyright lines.
+Where neither the licence file nor the source files of a crate name a holder, this list says so.
 
 Crates
 
@@ -12,32 +14,42 @@ Crates
   Copyright (c) 2014 The Rust Project Developers
 - itoa 1.0.19 (MIT OR Apache-2.0)
   https://github.com/dtolnay/itoa
-  Its licence file names no holder.
+  Its files name no holder.
 - memchr 2.8.4 (Unlicense OR MIT)
   https://github.com/BurntSushi/memchr
   Copyright (c) 2015 Andrew Gallant
 - serde 1.0.230 (MIT OR Apache-2.0)
   https://github.com/serde-rs/serde
-  Its licence file names no holder.
+  Its files name no holder.
 - serde_core 1.0.230 (MIT OR Apache-2.0)
   https://github.com/serde-rs/serde
-  Its licence file names no holder.
+  Its files name no holder.
 - serde_json 1.0.157 (MIT OR Apache-2.0)
   https://github.com/serde-rs/json
-  Its licence file names no holder.
+  Its licence file names no holder. Its module `lexical` is derived from the crate `lexical`
+  (https://github.com/Alexhuszagh/rust-lexical), MIT and Apache 2.0:
+  Copyright Alexander Huszagh
 - wit-bindgen 0.64.1 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT)
   https://github.com/bytecodealliance/wit-bindgen
-  Its licence file names no holder. A project of the Bytecode Alliance. It also wrote the code that
+  Its files name no holder. A project of the Bytecode Alliance. It also wrote the code that
   speaks to SolidCraft, from SolidCraft's interface below.
 - zmij 1.0.23 (MIT)
   https://github.com/dtolnay/zmij
-  Its licence file names no holder.
+  Its licence file names no holder. It is a port of the C++ library of the same name
+  (https://github.com/vitaut/zmij), MIT:
+  Copyright (c) 2025 Victor Zverovich
 
 Rust
 
 - Rust 1.99.1: its core, alloc and std libraries (MIT OR Apache-2.0)
   https://github.com/rust-lang/rust
   Copyright (c) The Rust Project Contributors
+  The search for a byte in core (library/core/src/slice/memchr.rs) is taken from rust-memchr:
+  Copyright 2015 Andrew Gallant, bluss and Nicolas Koch
+- The Unicode tables in core, library/core/src/unicode/unicode_data.rs of Rust 1.99.1 (Unicode-3.0)
+  https://github.com/rust-lang/rust
+  Copyright © 1991-2024 Unicode, Inc.
+  Under the Unicode License V3 only; its text is at the end.
 - dlmalloc 0.2.14, a part of std (MIT OR Apache-2.0)
   https://github.com/alexcrichton/dlmalloc-rs
   Copyright (c) 2014 Alex Crichton
@@ -100,3 +112,44 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+------------------------------------------------------------------------------
+UNICODE LICENSE V3
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 1991-2024 Unicode, Inc.
+
+NOTICE TO USER: Carefully read the following legal agreement. BY
+DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of data files and any associated documentation (the "Data Files") or
+software and any associated documentation (the "Software") to deal in the
+Data Files or Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, and/or sell
+copies of the Data Files or Software, and to permit persons to whom the
+Data Files or Software are furnished to do so, provided that either (a)
+this copyright and permission notice appear with all copies of the Data
+Files or Software, or (b) this copyright and permission notice appear in
+associated Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+THIRD PARTY RIGHTS.
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or other
+dealings in these Data Files or Software without prior written
+authorization of the copyright holder.

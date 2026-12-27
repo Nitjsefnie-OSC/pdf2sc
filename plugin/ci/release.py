@@ -93,6 +93,8 @@ def the_zip(out):
 
 def unpack(out, package):
     """Every test after this one runs on the files that a person gets. A file that the zip lacks is missing then."""
+    if package.resolve().name != "pdf2sc":
+        raise Refused(f"the package folder is emptied first, so it must have the name of the plugin, pdf2sc: {package}")
     file = the_zip(out)
     for old in package.iterdir():
         if old.name != "tests":

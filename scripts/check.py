@@ -19,7 +19,7 @@ def problems(files, rows, read):
             if not drawn:
                 continue
         text = read(name)
-        if not drawn and name not in ("LICENSE", "Cargo.lock") and text.count("\n") > 400:
+        if not drawn and path.name not in ("LICENSE", "Cargo.lock", "package-lock.json") and text.count("\n") > 400:
             out.append(f"{name}: more than 400 lines")
         if not name.startswith("scripts/") and re.search(r"/Users/|/home/[a-z]", text):
             out.append(f"{name}: a private path")

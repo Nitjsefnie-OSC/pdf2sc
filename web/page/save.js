@@ -9,6 +9,7 @@ import schema from "./schema.js";
 import { unitLine, why } from "./unit.js";
 import { showTolerance, showValue } from "./values.js";
 import { $, app, KINDS, say } from "./work.js";
+import { pack } from "./with-picture.js";
 
 function download(blob, name) {
   const a = document.createElement("a");
@@ -44,21 +45,55 @@ export function showSave() {
     return li;
   }));
   $("keep-name").checked = drawing.file_name !== null;
+  const held = drawing.kind !== "pdf"; // a picture goes into the file, a PDF stays beside it
+  for (const id of ["together", "sizes"]) $(id).hidden = !held;
+  $("alone").hidden = held;
+}
+
+// The work as text for a file, or null when it cannot be saved: then the page has said why.
+function ready() {
+  const wrong = problems(app.work, schema);
+  if (wrong.length) {
+    say(`Not saved, this is a mistake of the page: ${wrong[0]}. Please report it.`, true);
+    return null;
+  }
+  for (const d of app.work.dimensions) d.key ??= newKey(); // from an older file, or from a program
+  return write(app.work);
+}
+
+const isSaved = (text) => Object.assign(app, { saved: text, untouched: null });
+
+function saveSizes() {
+  const text = ready();
+  if (!text) return;
+  const { pasted } = app.file;
+  if (!pasted) isSaved(text); // a pasted picture may be in no file yet
+  download(new Blob([text], { type: "application/json" }), `${stem()}.pdf2sc.json`);
+  say(app.work.drawing.kind === "pdf" ? "Your work is saved. Keep the file together with your drawing."
+    : `The sizes are saved, without the picture.${pasted ? " You pasted this picture: to go on later, save your work with the picture too." : ""}`);
+}
+
+async function saveWithPicture() {
+  const { file, work } = app;
+  const text = ready();
+  if (!text) return;
+  say("Saving...");
+  try {
+    download(await pack(text, file.blob), `${stem()}.pdf2sc-work.json`);
+    if (app.work !== work) return;
+    isSaved(text);
+    say("Your work is saved, with the picture in it. To go on later, drop this one file on the page.");
+  } catch (e) {
+    say(`Not saved. ${e.message}`, true);
+  }
 }
 
 export function startSave() {
   $("keep-name").onchange = () => {
     app.work.drawing.file_name = $("keep-name").checked ? [...app.file.name].slice(0, 255).join("") : null;
   };
-  $("save-work").onclick = () => {
-    const wrong = problems(app.work, schema);
-    if (wrong.length) return say(`Not saved, this is a mistake of the page: ${wrong[0]}. Please report it.`, true);
-    for (const d of app.work.dimensions) d.key ??= newKey(); // from an older file, or from a program
-    app.saved = write(app.work);
-    app.untouched = null;
-    download(new Blob([app.saved], { type: "application/json" }), `${stem()}.pdf2sc.json`);
-    return say("Your work is saved. Keep the file together with your drawing.");
-  };
+  $("save-work").onclick = () => (app.work.drawing.kind === "pdf" ? saveSizes() : saveWithPicture());
+  $("save-sizes").onclick = saveSizes;
   $("save-picture").onclick = async () => {
     say("Making the picture...");
     try {

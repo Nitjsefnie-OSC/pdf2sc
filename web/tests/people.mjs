@@ -139,7 +139,7 @@ await test("keys only", {}, async (h) => {
 await test("a turned scan", {}, async (h) => {
   const { bytes, at } = scan(2);
   await h.choose(await h.file("scan.png", bytes));
-  await h.says("Turn the drawing upright");
+  await h.says("The page cannot read the numbers in a picture");
   await h.click("straighten");
   await h.press(at(-1.4, 1));
   await h.press(at(1.4, 1));

@@ -3,6 +3,7 @@
 // <folder> [chrome]. Original code, no packages.
 
 import assert from "node:assert/strict";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { pages, scan } from "./files.mjs";
 import { fits, test } from "./hands.mjs";
@@ -19,6 +20,12 @@ const another = async (h) => {
 };
 const step = (h, n) => h.run(`document.querySelector('[data-step="${n}"]').click()`);
 const press = (h, unit) => h.run(`document.querySelector('[name="unit"][value="${unit}"]').click()`);
+// The work of a picture without the picture in it.
+const sizes = async (h) => {
+  await rm(join(h.out, "drawing.pdf2sc.json"), { force: true });
+  await h.click("save-sizes");
+  return JSON.parse(await h.downloaded("drawing.pdf2sc.json"));
+};
 const asked = (h) => h.run(`${h.id("ask")}.open`);
 // [the unit that is chosen, why, the largest size]
 const shown = async (h) => [await h.run(`document.querySelector('[name="unit"]:checked')?.value ?? null`), await h.text("unit-why"), await h.text("unit-size")];
@@ -160,7 +167,7 @@ await test("a scan and saved works of an older version", {}, async (h) => {
   assert.equal((await shown(h))[2], "Largest size: 50 mm wide (1.97 in)");
   await h.picture("one-size");
   await step(h, 3);
-  const saved = await h.save();
+  const saved = await sizes(h);
   await another(h);
 
   // From before #30: a unit, and nobody knows who chose it. Opening it changes nothing.
@@ -174,11 +181,11 @@ await test("a scan and saved works of an older version", {}, async (h) => {
   await step(h, 3);
   assert.equal(await h.text("unit-saved"), "The drawing is in inches. Largest size: 50 in wide (1270 mm).");
   assert.equal(await h.run(`dispatchEvent(new Event("beforeunload", { cancelable: true }))`), true, "nothing has changed");
-  assert.ok(!("unit_from" in (await h.save()).drawing), "nobody has said it");
+  assert.ok(!("unit_from" in (await sizes(h)).drawing), "nobody has said it");
   await step(h, 1);
   await press(h, "inch");
   await step(h, 3);
-  assert.equal((await h.save()).drawing.unit_from, "person");
+  assert.equal((await sizes(h)).drawing.unit_from, "person");
   await another(h);
 
   // One that was saved before the unit was said: it gets one, and is no dead end.
@@ -187,7 +194,7 @@ await test("a scan and saved works of an older version", {}, async (h) => {
   await step(h, 1);
   assert.deepEqual((await shown(h)).slice(0, 2), ["inch", "As last time. The page cannot read it here, please check."]);
   await step(h, 3);
-  assert.equal((await h.save()).drawing.unit_from, "last_time");
+  assert.equal((await sizes(h)).drawing.unit_from, "last_time");
 });
 
 await test("the unit on another page and without a memory", {}, async (h) => {

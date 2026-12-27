@@ -1,6 +1,7 @@
 // The pdf2sc page (#2): opens a drawing and a saved work, and leads through the three steps. The drawing
 // stays in this tab: after loading, the page has no right to make a request (engine.js). Original code.
 
+import { startBring } from "./bring.js";
 import { MAX_BYTES, read, write } from "./check.js";
 import * as engine from "./engine.js";
 import { choose, showStep2, startMark, startOther, stopMark } from "./mark.js";
@@ -10,6 +11,7 @@ import { showScale, startScale, stopScale } from "./scale.js";
 import schema from "./schema.js";
 import { Stage } from "./stage.js";
 import { $, app, ask, hasMarks, isChanged, isTyped, mayLeave, newWork, onPoints, say, stopTask } from "./work.js";
+import { unpack } from "./with-picture.js";
 
 let ready = false;
 let example = null;
@@ -21,6 +23,7 @@ const WHAT = {
   1: "Turn the drawing upright, then set the scale.",
   look: "Press a size in the list to look at it and confirm it. What the page did not find, you mark yourself.",
   read: "The page has read this drawing. Look at the unit and the scale, then at each size.",
+  picture: "The page cannot read the numbers in a picture: you mark each size and type its number, and the page measures whether it fits the drawing.",
   2: "Choose what you want to mark.",
   3: "Save your work.",
 };
@@ -36,7 +39,7 @@ function step(n, focus = true) {
   }
   ({ 1: showScale, 2: showStep2, 3: showSave })[n]();
   const proposals = app.work.dimensions.some((d) => d.read_by.who === "reader" && !d.confirmed);
-  say(proposals && n < 3 ? { 1: WHAT.read, 2: WHAT.look }[n] : WHAT[n]);
+  say(proposals && n < 3 ? { 1: WHAT.read, 2: WHAT.look }[n] : n === 1 && app.work.drawing.kind !== "pdf" ? WHAT.picture : WHAT[n]);
   if (focus) {
     $(`title-${n}`).focus({ preventScroll: true });
     scrollTo(0, 0);
@@ -128,6 +131,7 @@ function show(file, page, work, saved, untouched, given = false) {
   wait(null);
   screen(true);
   $("incomplete").hidden = !page.incomplete;
+  $("first-only").hidden = !opened?.info.several;
   const { number, of } = work.drawing.page;
   $("pages").hidden = of < 2;
   $("page").replaceChildren(...Array.from({ length: of }, (_, i) => new Option(`${i + 1} of ${of}`, i + 1, false, i + 1 === number)));
@@ -136,10 +140,11 @@ function show(file, page, work, saved, untouched, given = false) {
 }
 
 // A work and a drawing belong together when the drawing's hash is the same. Otherwise the person decides.
-async function join(work, info, page) {
+async function join(work, info, page, inside) {
   const { drawing } = work;
   const { width, height, unit, of } = drawing.page;
   const same = drawing.sha256 === info.sha256;
+  if (!same && inside) throw new Error("Your saved work is damaged: the picture in it is not the one that its marks were made on.");
   if (unit !== page.unit || Math.abs(width - page.width) > 1 || Math.abs(height - page.height) > 1 || (same && (of !== info.pages || drawing.kind !== info.kind))) {
     throw new Error(same ? "Your saved work is damaged: it names this drawing, but another page size, unit or number of pages. Its marks cannot be trusted."
       : "This is not the drawing that your work was made on: its page has another size. Drop the right drawing.");
@@ -163,7 +168,7 @@ async function openDrawing(file, work) {
     const page = await attach(file, number);
     if (mine !== job) return;
     const { info } = opened;
-    if (work && !(await join(work, info, page))) {
+    if (work && !(await join(work, info, page, file.inside))) {
       wait(work);
       say("Your work still waits for its drawing. Drop the right one.");
       return;
@@ -196,18 +201,23 @@ async function openDrawing(file, work) {
 
 const mayReplace = async () => !(isChanged() || isTyped()) || ask("Your work is not saved. Open something else and lose it?", "Yes, lose it");
 
-async function openFiles(list) {
+async function openFiles(list, pasted = false) {
   if (!ready || !list.length) return;
   // A drawing and its saved work are two files. What is dropped beyond that is not left out in silence.
   if (list.length > 2) return say(`These are ${list.length} files. Please drop one drawing at a time, or a drawing together with its saved work. Nothing was opened.`, true);
-  const files = await Promise.all([...list].map(async (blob) => ({ blob, name: blob.name, ...(await engine.sniff(blob).catch(() => ({ error: "This file cannot be read." }))) })));
+  const files = await Promise.all([...list].map(async (blob) => ({ blob, name: blob.name, pasted, ...(await engine.sniff(blob).catch(() => ({ error: "This file cannot be read." }))) })));
   const wrong = files.find((f) => f.error);
   if (wrong) return say(`${wrong.name}: ${wrong.error}`, true);
   const works = files.filter((f) => f.kind === "work");
   const drawings = files.filter((f) => f.kind !== "work");
   if (works.length > 1 || drawings.length > 1) return say("Please drop one drawing at a time.", true);
   let work = waiting;
-  if (works.length) {
+  if (works[0]?.holds) {
+    const { work: held, file, problems } = await unpack(works[0].blob);
+    if (problems) return say(`${works[0].name} is no work of this page that can be opened:\n${problems.slice(0, 5).join("\n")}`, true);
+    work = held;
+    if (!drawings.length) drawings.push(file);
+  } else if (works.length) {
     const { file, problems } = works[0].blob.size > MAX_BYTES ? { problems: ["the file: is too large"] } : read(new Uint8Array(await works[0].blob.arrayBuffer()), schema);
     if (problems) return say(`${works[0].name} is no work of this page that can be opened:\n${problems.slice(0, 5).join("\n")}`, true);
     work = file;
@@ -248,23 +258,8 @@ async function changePage() {
   }
 }
 
-function startDrop() {
-  $("file").onchange = () => {
-    openFiles([...$("file").files]);
-    $("file").value = "";
-  };
-  addEventListener("dragover", (e) => {
-    e.preventDefault();
-    $("drop").classList.add("over");
-  });
-  addEventListener("dragleave", (e) => {
-    if (!e.relatedTarget) $("drop").classList.remove("over");
-  });
-  addEventListener("drop", (e) => {
-    e.preventDefault();
-    $("drop").classList.remove("over");
-    if (!$("ask").open) openFiles([...e.dataTransfer.files]);
-  });
+function startOpening() {
+  startBring(openFiles);
   $("example").onclick = async () => {
     if (!(await mayReplace())) return;
     wait(null);
@@ -327,7 +322,7 @@ function start() {
     },
     take: startOther,
   });
-  startDrop();
+  startOpening();
   addEventListener("beforeunload", (e) => {
     if (isChanged() || isTyped()) e.preventDefault();
   });

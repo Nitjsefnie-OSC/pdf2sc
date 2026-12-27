@@ -136,6 +136,14 @@ def times():
     s.across((21, 90), (69, 90), 24, "8x 48", 48, count=8, asks=True)
     s.across((90, 90), (120, 90), 52, "3x 30", 30, count=3, asks=False)
     s.across((90, 90), (130, 90), 80, "6 x 40", 40, count=6, asks=True)
+    # A pocket of 40 by 12 with round corners of 3.
+    s.edge([(93, 20), (127, 20)])
+    s.edge([(93, 32), (127, 32)])
+    s.edge([(90, 23), (90, 29)])
+    s.edge([(130, 23), (130, 29)])
+    for x, y, a in ((93, 23, 180), (127, 23, 270), (127, 29, 0), (93, 29, 90)):
+        s.arc(*s.at(x, y), 3 * s.unit, a, a + 90)
+    s.across((90, 0), (130, 0), -90, "12x 40", 40, count=12, asks=True)
     s.frame(title("PLATE WITH SLOTS", "1:1", "MM"))
     return s
 

@@ -64,6 +64,19 @@ const slots = {
 for (const [name, points] of Object.entries(slots)) asks(shape(sheet("10x 60", [], L), points, [X, 260]), 10, `a slot, ${name}`);
 const tall = [[0, 0], [0, 80], [60, 0], [60, 80]];
 asks(shape(sheet("80x 60", [], L), tall, [X, 290]), 80, "a slot that is longer the other way");
+// A pocket with round corners of any radius up to half its width, or with chamfers: its sides are shorter by that at each end.
+const pocket = (long, wide, r, [a, b, c, d] = [r, r, r, r]) => [[a, 0], [long - b, 0], [long, b], [long, wide - c], [long - c, wide], [d, wide], [0, wide - d], [0, a]];
+for (const r of [0.3, 1, 2, 3, 4, 4.7, 5]) asks(shape(sheet("10x 60", [], L), pocket(60, 10, r), [X, 260]), 10, `a pocket with corners of ${r}`);
+asks(shape(sheet("20x 60", [], L), pocket(60, 20, 5), [X, 280]), 20, "a pocket of 20 with corners of 5");
+asks(shape(sheet("10x 60", [], L), pocket(60, 10, 0, [3, 0, 0, 0]), [X, 260]), 10, "a pocket with one round corner");
+for (const r of [2, 10, 29]) asks(shape(sheet("80x 60", [], L), pocket(60, 80, r), [X, 290]), 80, `a pocket that is longer the other way, corners of ${r}`);
+asks(shape(sheet("80x 60", [], L), [[5, 0], [55, 0], [5, 80], [55, 80], [0, 5], [0, 40], [0, 40], [0, 75], [60, 5], [60, 75]], [X, 290]), 80, "the same, a side in pieces");
+// On a sheet at 1:10 a groove of 2 is as thin as a line: one side of it is enough to ask.
+{
+  const c = shape(sheet("2x 600", [], L), [[0, 0], [60, 0]], [X, 260]);
+  c.texts = c.texts.map((o) => ({ ...o, text: { 120: "1200", 70: "700" }[o.text] ?? o.text }));
+  asks(c, 2, "a groove as thin as a line", 600);
+}
 // Not a slot of this size: lines that are shorter, that stand elsewhere, or are another distance apart.
 sure(shape(sheet("10x 60", [], L), [[5, 0], [25, 0], [5, 10], [25, 10]], [X, 260]), 10, "a short slot");
 sure(shape(sheet("10x 60", [], L), slots.square, [X + 150 * K, 260]), 10, "elsewhere");

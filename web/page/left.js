@@ -19,6 +19,8 @@ export function left({ dimensions, drawing }) {
   if (done === n && !look) return line(n === 1 ? "The one size is confirmed." : `All ${n} are confirmed.`, !also && "Next: save.");
   if (fit === n) return line(n === 1 ? "1 size read, and it fits. Confirm it with one press." : `All ${n} sizes are read, and they fit. Confirm them with one press.`);
   const kinds = dimensions.some((d) => d.kind === "note") ? ["size or note", "sizes and notes"] : ["size"];
+  // Each size of a scan needs a look, so the line says how.
+  if (look === n && !done && app.reading?.result.scan && !app.reading.moved && dimensions.every((d) => d.read_by.who === "reader")) return line(`${plural(n, ...kinds)} read. Compare ${n === 1 ? "it with its" : "each one with its"} picture.`);
   return line(done ? `${done} of ${n} confirmed.` : `${plural(n, ...kinds)} ${app.reading?.moved || !dimensions.some((d) => d.read_by.who === "reader") ? "in your list" : app.reading?.result.scan ? "read from this scan" : "read"}.`, look && `Look at ${look}.`,
     fit && `${look || done ? "The other " : ""}${fit} ${fit === 1 ? "fits: confirm it" : "fit: confirm them"} with one press.`,
     notes && `Then compare ${plural(notes, "note")} with the drawing.`);

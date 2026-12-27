@@ -33,12 +33,13 @@ The drawing in these pictures is made up by us, and the plugin built the part fr
 - **A clean PDF from a CAD program.** On drawings that our own program made of simple parts, 1484 of 1488 sizes were read right.
 - **Simple plates, brackets, blocks with ribs and turned parts.** All 42 parts of our own test came out the same as the original.
 - **A clean printed scan, for its sizes only.** On scans of our own drawings about nine of ten sizes were right. You compare each one with the picture, and they can become parameters.
+- **One flat part from a clean picture**, such as a screenshot: straight edges and round holes that go through. You look at each size and type the thickness. It was tried only on pictures that our own tests paint.
 
 ## What does not work yet
 
 - **Most real drawings.** On drawings of other people, about half of the sizes are right without a question today, and most of these drawings do not become a part.
 - **Known fault: a wrong part without a word.** A thin three-cornered bar is built as a full square bar ([#78](https://github.com/mkinney/pdf2sc/issues/78)).
-- **Building from a scan or a photo**, and reading handwriting.
+- **Building from any other scan or photo**, and reading handwriting.
 - **Pockets, threads that do not go through, angles that the shape needs, tolerance frames (GD&T), several parts on one sheet.**
 - **Threads are never cut.** The hole gets the size of the drill.
 

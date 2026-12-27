@@ -2,6 +2,7 @@
 //! out. When anything is not as planned, the run fails, and SolidCraft takes all of it back.
 //! Provenance: original code against SolidCraft's commands (docs/commands, v0.68.0).
 
+use crate::build::flat;
 use crate::build::look::{self, Place};
 use crate::build::num::named;
 use crate::build::own::{asked, is_saved, unit_of};
@@ -232,7 +233,8 @@ pub fn build() -> Done<Value> {
     let whole = measured(&body)?;
     let sheet = part::sheet(&kept, plan, &design);
     let shots = pictures(&sheet, &body, &whole, &place)?;
-    look::unlike(&sheet, &shots).map_err(|why| {
+    let looks = flat::thick(&sheet, &whole).and_then(|()| look::unlike(&sheet, &shots));
+    looks.map_err(|why| {
         let name = |i: usize| names.get(i).cloned().flatten().unwrap_or_default();
         failed(&format!(
             "what these sizes make does not look like the drawing. {}",

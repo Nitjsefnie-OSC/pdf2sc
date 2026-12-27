@@ -203,6 +203,26 @@ footer { margin-top: 2.5rem; border-top: 1px solid var(--line); font-size: 1rem;
 }
 /* The piece of a scan beside its number: white paper in both themes. */
 .piece { display: block; grid-column: 2; width: auto; height: auto; max-width: 100%; max-height: 3.5rem; margin: 0.25rem 0; background: #fff; border: 1px solid var(--line); }
+/* A flat outline (flat-page.js): the three steps, the question that is open, and one list of all sizes. */
+.way li { padding: 0.4rem 0.5rem; border: 1px solid var(--line); border-radius: 6px; text-align: center; }
+.asked { margin: 0.75rem 0; padding: 0.5rem 1rem; background: var(--panel); border: 2px solid var(--look); border-radius: 8px; }
+.asked .piece { max-height: 7rem; margin: 0.25rem 0.5rem 0.25rem 0; }
+#flat-piece { display: flex; flex-wrap: wrap; }
+.flat-list { margin: 0.5rem 0; padding: 0; list-style: none; }
+.flat-list button { display: flex; flex-wrap: wrap; gap: 0 0.75rem; align-items: center; width: 100%; margin: 0 0 0.3rem; text-align: left; border-left: 6px solid var(--accent); }
+.flat-list .read, .flat-list .unsure, .flat-list .missing { border-left: 6px dashed var(--bad); }
+.flat-list span { min-width: 0; overflow-wrap: anywhere; }
+.flat-list .v { min-width: min(5.5rem, 100%); font-weight: 700; }
+.flat-list .v + span { flex: 1 1 7rem; }
+.flat-list .h { color: var(--soft); font-size: 1rem; }
+.flat-list .why { flex: 1 0 100%; color: var(--soft); font-size: 1rem; }
+.flat-list [aria-pressed="true"] { outline: 3px solid var(--accent); }
+.flat-said { margin: 0.25rem 0; padding: 0; list-style: none; }
+.flat-said li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; justify-content: space-between; margin: 0 0 0.3rem; }
+.flat-said span { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.units { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+button.small { font-size: 1rem; color: var(--soft); }
+.todo li { margin: 0.4rem 0; }
 .piece.near { max-height: 14rem; } /* not .large: an empty one of those is hidden, and a canvas is always empty */
 #way { max-width: min(48rem, 94vw); }
 #way-picture { display: block; max-width: 100%; max-height: 50vh; margin: 0.5rem auto; background: #fff; border: 1px solid var(--line); }

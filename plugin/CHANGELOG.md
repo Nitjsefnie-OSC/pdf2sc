@@ -6,7 +6,9 @@ The part of a version is also the text of its release. Before a version is tagge
 
 **Still an alpha. A wrong part is possible: check each size and the finished part against the drawing before anybody cuts metal.**
 
-- The text and the pictures for the SolidCraft Workshop. The plugin itself does the same as 0.1.0.
+- Builds a flat part from a picture too: one outline of straight edges with round holes that go through, when the page has read the outline and you have looked at each size and typed the thickness. From any other scan or picture it still builds nothing.
+- A plate with one view only is still refused when it has no thickness.
+- The text and the pictures for the SolidCraft Workshop.
 
 ## 0.1.0 - 2026-12-27
 

@@ -340,6 +340,8 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
                 let any = built.iter().any(|b| b.rounds.iter().any(|o| is(b, o)));
                 (size, any)
             }
+            // flat.rs has compared it.
+            Marked::Thick(..) => continue,
         };
         if !fits {
             return Err(format!(

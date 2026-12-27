@@ -201,6 +201,17 @@ def the_most_sizes(host):
     assert all(x["remark"] == "In the design already." for x in r[3]["rows"])
 
 
+def many_parameters(host):
+    """200 sizes on a design that has 800 parameters already, 200 of them from this page."""
+    file = example("plate")
+    file["dimensions"] = [dict(file["dimensions"][0], id=f"d{i}", key=f"{i:016x}", name=f"step number {i}") for i in range(200)]
+    more = [("parameters.add", {"name": f"other_{i}", "expression": "1 mm", "comment": f"[pdf2sc #{i:016x} bbbbbbbbbbbb p1: a length, from other.pdf]"})
+            for i in range(600)]
+    r, error = host.run(opened(file), MAKE, *more, opened(file), LIST)
+    assert error is None, error
+    assert r[-1]["count"] == 800 and all(x["remark"] == "In the design already." for x in r[-2]["rows"]), r[-2]["status"]
+
+
 def bad_names(host):
     for name, words in (("2nd", "does not start with a digit"), ("max", "for a unit or a function"),
                         ("a b", "only letters"), ("", "Type a name"), ("hole_diameter", "Another row")):
@@ -250,7 +261,7 @@ def main(package, scratch, cli="solidcraft-cli"):
     package, scratch = pathlib.Path(package).resolve(), pathlib.Path(scratch).resolve()
     host = Host(cli, package, scratch / "clicks")
     for test in (first_run, inches, angle, second_run, name_in_use, changed_meanwhile, other_design,
-                 the_most_sizes, bad_names, reserved_names):
+                 the_most_sizes, many_parameters, bad_names, reserved_names):
         test(host)
         print(f"{test.__name__}: ok")
     from_folder(cli, package, scratch / "folder")

@@ -156,9 +156,21 @@ def not_like_the_drawing(host):
         assert "Nothing was built" in error and "does not look like the drawing" in error, error
 
 
+def the_most_lines(host):
+    """A drawing with nearly as many lines as a file may hold: the sizes are shown in any case."""
+    for dash in ("none", "dash", "chain"):
+        for step in (0, 5):
+            file = part()
+            lines = [[420 + i % 80 * 4.4, 220 + i // 80 * 2.5, 424.4 + i % 80 * 4.4, 220 + i // 80 * 2.5 + step] for i in range(7600)]
+            file["drawing"]["lines"].append({"width": 1.42, "dash": dash, "lines": lines, "arcs": []})
+            r, error = host.run(opened(file), LIST)
+            assert error is None, (dash, error)
+            assert len(r[0]["rows"]) == 10 and r[0]["part"]["can_be_built"] is False, (dash, r[0]["part"])
+
+
 def main(package, scratch, cli="solidcraft-cli"):
     host = Host(cli, pathlib.Path(package).resolve(), pathlib.Path(scratch).resolve())
-    for test in (beside_others, follows, in_inches, with_parameters_made_before, in_a_component, open_sizes, refused, not_like_the_drawing):
+    for test in (beside_others, follows, in_inches, with_parameters_made_before, in_a_component, open_sizes, refused, not_like_the_drawing, the_most_lines):
         test(host)
         print(f"{test.__name__}: ok", flush=True)
 

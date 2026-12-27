@@ -4,7 +4,32 @@ It takes the file that the [web page](web-page.md) saved, makes the sizes that y
 
 It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, and refuses what it does not know. Then the parameters are still there, and you draw with them: type `plate_length` where SolidCraft asks for a length.
 
-**There is no release yet.** Who wants to try it builds it: see [below](#build-and-test).
+**There is no release yet.** Who wants to try it now takes the file that our tests built, or [builds it](#build-and-test). What is in the first version: [changes](../plugin/CHANGELOG.md).
+
+## Install, update, remove
+
+You need SolidCraft 0.68.0 or later on a computer; SolidCraft in the browser cannot install plugins.
+
+**Get the file, as long as there is no release.** Sign in to GitHub and open the newest green run of [CI on `main`](https://github.com/mkinney/pdf2sc/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess). At its end, under **Artifacts**, click `pdf2sc-0.1.0.zip`. **Do not unpack it.** GitHub keeps it for 30 days.
+
+**Install it from the file.**
+
+1. In SolidCraft open **Preferences > Plugins**.
+2. Press **Install plugin…** and choose the `.zip`.
+3. SolidCraft shows the name, the version and what the plugin asks for. It asks for no folder and no group of commands. Press **Install**.
+4. The button **Sizes from a drawing** is on the **Model** tab, without a restart.
+
+**Install it from GitHub, as soon as there is a release.** On the same page press **Install from URL…**, paste `mkinney/pdf2sc`, press **Review package**, and go on with step 3.
+
+**Update.** When a newer release is out, the card of the plugin in **Preferences > Plugins** shows **Update to** and the version. Press it, and then **Update**. Or install the newer `.zip` as above: it takes the place of the old one. **If you tried the file from CI, do that for 0.1.0 too:** both have the same number, so SolidCraft does not offer it.
+
+**Remove.** On the card press **Remove** and confirm. Parameters and parts that the plugin made are ordinary ones and stay in your designs. SolidCraft keeps the sizes of the last file in its settings, unless you tick **Remove this plugin's saved user settings too**.
+
+| Step | How it was checked |
+|---|---|
+| Install the file, put a newer one in the place of an older one, remove it | tried in CI, with the commands behind these buttons ([install.py](../plugin/ci/install.py)), in SolidCraft 0.68.0 and 0.74.0 |
+| All buttons and windows named here | **not tried**; from SolidCraft's documentation for [0.74.0](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/docs/plugins.md#installing) ("Installing", "Updates", "Removing") and, for the tick at Remove, [its texts](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/assets/locales/en-GB.json) |
+| **Install from URL…** and **Update to** | **not tried**: they need a release |
 
 ## How it goes
 
@@ -25,9 +50,9 @@ It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, a
 
 | | |
 |---|---|
-| Plates and brackets | the outline with round and cut corners, steps, slots and windows that go through, holes that go through or have a depth, counterbores, the holes of threads that go through |
+| Plates and brackets | the outline with round and cut corners, steps, slots and windows that go through, holes that go through or have a depth, counterbores, the holes of threads that go through, chamfers with a note such as `2 X 45°` |
 | Blocks with ribs | what the outlines of the views leave together: ribs that stand on a base, with sloping sides and rounded tops. The holes as in a plate |
-| Turned parts | steps, chamfers and grooves outside; bores and grooves inside, when the drawing shows a section |
+| Turned parts | steps, chamfers and grooves outside; bores and grooves inside, when the drawing shows a section, or when dashed lines and the circle in an end view show them |
 
 - **Only from sizes that you confirmed.** It needs all of them: a size that is not ticked, or that has another value in your design, stops it, and it says which one.
 - **It needs the lines of the drawing.** They are in the file when the drawing is a PDF from a CAD program and you left the tick at step 5 of the page. From a scan it builds nothing yet.
@@ -37,18 +62,23 @@ It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, a
   - **`TYP`** counts for all equal rounds of its view that have no size of their own.
   - **A round without a mark on the drawing** goes to the round that it fits, if there is only one. If more fit, it is a question.
   - **`2X` at one of two equal places** counts for the other one, when there are exactly as many as it says.
+  - **A hole without `THRU` or a depth** goes through when another view shows both of its walls from face to face. Else it is a question.
+  - **`2 X 45°`** gives both lengths of the slanted edges that are drawn that large. Their number has to fit the count in the note.
   - **`CENTERED`** beside a length puts it evenly about the middle of its view.
   - **The middle of a round at the outer end** lies one radius from that end.
   - **A drawing without any hidden line** is built, and what none of its views shows is taken as not there.
 - **A depth can stand in the section only,** at its own dimension line. It is taken for the hole whose walls end there.
 - **A size for reference, in brackets or with `REF`, is skipped,** and the panel names it. Only a round that has no other size, or a place that no other size gives, is made with it, and that is said too.
+- **Several parts on one sheet:** the panel lists the views with their numbers and says which ones line up. Open the file again and type those of one part into **Which views**, such as `1, 3`. What you did not choose is named with its sizes. [How it is decided](decisions/102-one-part-of-a-sheet.md).
+- **A 3D picture of the part is left out** when no size stands at it, and the panel says so.
+- **One size at several equal rounds** needs a count or `TYP`. Without it the panel asks: type how many times on the web page.
 - **The frame of the sheet, its title block and centering marks are no views.** The panel says how many lines it left out.
 - **A view can be small.** What lines up with another view is a view, also when it is as small as an arrow. A closed shape that lines up with none is a question.
 - **Each place hangs on the parameters.** If the drawing gives a size twice, by itself and as a sum of others, the part goes by one of the two, and the panel says which one changes nothing.
 - **Nothing that is there is touched.** The part is one new body in the active component, named after its drawing.
 - **Then it is measured.** The plugin looks at the new part from the sides of the drawing, compares each line and each size with the file, and says the result. If something does not fit, nothing is built, and your design is as it was.
 
-It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, or with a word beside it that it does not know, a depth in another unit than the drawing, views from which the shape is not clear, **a side that no view shows**, a closed shape or a dashed line that it cannot place, a length, a depth or a diameter that nothing on the part goes by, a projection that nobody has named, angles that are needed, pockets, threads that do not go through, a plate with one view only, a drawing without hidden lines where the part has one at a place that no other view shows. Notes are not built, and that is said too.
+It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, or with a word beside it that it does not know, a depth in another unit than the drawing, views from which the shape is not clear, **a side that no view shows**, a closed shape or a dashed line that it cannot place, a length, a depth or a diameter that nothing on the part goes by, a projection that nobody has named, angles that are needed, pockets, threads that do not go through, a plate with one view only, a drawing without hidden lines where the part has one at a place that no other view shows. Other notes are not built, and that is said too.
 
 **"What does it look like from there?"** Two views with only straight sides fit a square bar, a three-cornered one and one with a round side. The plugin does not take the square one: also a plain plate in two views is refused. A third view, a step, or a hole that goes through answers it. There is no way to answer in the plugin or on the page yet: until then, draw the part with the parameters. [Why](decisions/78-nothing-left-out.md).
 
@@ -90,7 +120,7 @@ When the design changed after the table was shown, nothing is done, and you look
 
 - In the design: list, add and change parameters, make sketches and one new body, and measure. The only thing that it deletes is a cut of its own, which it makes to look at the part as the section on the drawing does.
 - Files: **SolidCraft gives it the right to read the whole folder that you choose, for that one run.** The right ends with the run and is not kept. The plugin opens only the file that you name. It is a folder because a plugin that works in the open design cannot ask SolidCraft for one file. If you do not want that, paste the text: then it can read no file at all.
-- No network: SolidCraft gives none to any plugin.
+- No network: SolidCraft gives none to any plugin. SolidCraft itself asks GitHub at its start and once a day whether there is a newer release of this plugin; you can turn that off in its settings.
 - It keeps the sizes of the last file in SolidCraft's settings on your computer, so that the table knows them at the next click.
 
 At most 200 dimensions in one file, notes included. For more, save the work twice on the web page, each time with a part of the dimensions deleted: the plugin still knows each one. It asks about the sizes of the second file, because the first ones are not in it. The part can only be built from a file that has all of its sizes.
@@ -110,6 +140,6 @@ python3 -I ci/again.py target/pdf2sc <empty folder>
 python3 -I ci/builds.py target/pdf2sc <empty folder>
 ```
 
-Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [tolerances](decisions/57-tolerances.md), [what follows without a number](decisions/90-what-follows.md). [test_precision.py](../tools/roundtrip/test_precision.py) follows made-up sheets from the text on the drawing to the measured part and the tolerances that SolidCraft has.
+Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [the release](decisions/7-release.md), [tolerances](decisions/57-tolerances.md), [what follows without a number](decisions/90-what-follows.md), [one part of a sheet](decisions/102-one-part-of-a-sheet.md). [test_precision.py](../tools/roundtrip/test_precision.py) follows made-up sheets from the text on the drawing to the measured part and the tolerances that SolidCraft has.
 
 These tests run without a window. How the form and the table look, and the right to a folder for one run, were not tested in the window of SolidCraft yet.

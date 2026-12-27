@@ -5,6 +5,8 @@ use crate::panel;
 use serde_json::{Value, json};
 
 pub const ID: &str = "pdf2sc";
+/// Where SolidCraft looks for a newer release (its docs/plugins.md, "Updates").
+const REPOSITORY: &str = "mkinney/pdf2sc";
 /// The version that the plugin is built and tested with.
 const MIN_HOST_VERSION: &str = "0.68.0";
 /// All that the plugin may do to a design: parameters, a new body from sketches, and measuring. None of them is in
@@ -89,6 +91,7 @@ pub fn manifest(version: &str) -> Value {
         "version": version,
         "description": "Makes the sizes that you confirmed on the pdf2sc web page named parameters of the open design, and builds plates, brackets and turned parts from them. You see first what will be made and what not.",
         "min_host_version": MIN_HOST_VERSION,
+        "updates": {"github": REPOSITORY},
         "capabilities": ["commands@0.2", "ui@0.1", "forms@0.1", "user-storage@0.1", "design@0.1", "folders@0.1"],
         "runtime": {
             "module": format!("{ID}.wasm"),

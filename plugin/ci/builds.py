@@ -129,12 +129,19 @@ def refused(host):
             file["dimensions"] = [d for d in file["dimensions"] if d["id"] not in names]
         return change
 
+    def no_walls(file, by_id):
+        """No THRU, and the hidden walls end inside of the plate: whole ones would show that the hole goes through (#128)."""
+        by_id["d4"].update(words=None)
+        for line in next(g for g in file["drawing"]["lines"] if g["dash"] == "dash")["lines"]:
+            if line[0] > 700:
+                line[3] = 130
+
     said("does not name its projection", lambda f, _: f["drawing"].update(projection=None))
     said("no lines of the drawing", lambda f, _: f["drawing"].update(lines=None))
     said("nobody has confirmed (length_1 (14 mm))", lambda _, d: d["d1"].update(confirmed=False))
     said("without a place on the drawing (length_1 (14 mm))", lambda _, d: d["d1"].update(points=[]))
     said("nor has a depth (diameter_1 (Ø22 mm))", without("d10"))
-    said("nor has a depth (diameter_2 (Ø5.5 mm))", lambda _, d: d["d4"].update(words=None))
+    said("nor has a depth (diameter_2 (Ø5.5 mm))", no_walls)
     said("a place without a size", without("d8"))
     said("belongs to no hole", lambda _, d: d["d10"].update(belongs_to=None))
     said("a depth in another unit than the drawing", lambda _, d: d["d10"].update(text="x 9 IN DEEP"))
@@ -208,11 +215,10 @@ def threads(host):
             (one,) = r[2]["bodies"]
             assert abs(one["volume_mm3"] - volume(5)) < 1e-4 * WHOLE, (wide, one)
             assert "for 75 % of the thread" in r[0]["part"]["text"] and "Assumed: " in r[1]["status"], r[1]["status"]
-    for note, how in (("M14 THRU", "smaller"), ("M2 THRU", "larger")):
-        r, error = host.run(opened(tapped(note, 5.5)), BUILD, MEASURE)
-        assert error is None and "fits no group of equal holes" in r[0]["part"]["text"] and not r[2]["bodies"], (note, error, r)
-        _, error = host.run(opened(tapped(note, 5.5, scaled=False)), BUILD)
-        assert "Nothing was built" in error and f"is drawn {how} than that thread has it" in error, (note, error)
+    for note in ("M14 THRU", "M2 THRU"):
+        for scaled in (True, False):
+            r, error = host.run(opened(tapped(note, 5.5, scaled)), BUILD, MEASURE)
+            assert error is None and "fits no group of equal holes" in r[0]["part"]["text"] and not r[2]["bodies"], (note, scaled, error, r)
     # The number of holes in the text counts, and another one beside it is a question.
     for note, count, words in (("4X M6 THRU", 1, "4 times"), ("4X M6 THRU", 2, "4 in its text, 2 beside it"), ("M6 THRU, 0.5 DRILL", 1, "between the core and the outside")):
         r, error = host.run(opened(tapped(note, 5.5, count=count)), BUILD, MEASURE)
@@ -252,10 +258,7 @@ def small_sheets(host):
                 assert abs(r[2]["bodies"][0]["volume_mm3"] - volume) < 1e-4 * WHOLE, (by, scaled, wide)
             for wide, note in ((6.6, "M6"), (5.5, "M8"), (5.5, "M10"), (7, "M6"), (7, "M10"), (7, "M12")):
                 r, error = host.run(opened(smaller(tapped(f"{note} THRU", wide, scaled), by)), BUILD, MEASURE)
-                if scaled:
-                    assert error is None and "fits no group of equal holes" in r[0]["part"]["text"] and not r[2]["bodies"], (by, wide, note, error, r)
-                else:
-                    assert error and "Nothing was built" in error and "than that thread has it" in error, (by, wide, note, error)
+                assert error is None and "fits no group of equal holes" in r[0]["part"]["text"] and not r[2]["bodies"], (by, scaled, wide, note, error, r)
         # A diameter that nobody marked, at a hole of another size.
         for scaled in (True, False):
             for wide in (6, 7):

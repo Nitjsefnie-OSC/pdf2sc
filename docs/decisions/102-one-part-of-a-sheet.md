@@ -1,0 +1,39 @@
+## #102 - One part of a sheet, and what a shop drawing leaves to the reader
+
+**Proposed** in the pull request that adds this file.
+
+**Why.** Real shop sheets have more on them than the views of one part: a second part, a section of another one, a small 3D picture. And they leave out words that a machinist does not need, such as `THRU` at a hole whose walls are drawn from face to face. The builder refused such sheets as a whole.
+
+**The person chooses the part.** When the views do not line up as one part, the panel lists all of them with a number and the place on the sheet, and says which ones line up. The person opens the file again and types the numbers of one part into **Which views**. The plugin never chooses between two parts.
+- **What is not chosen is named,** with the sizes that go with it.
+- **A size that may belong to a chosen view or to another one** is a question. It belongs to the views that have its two ends or its round, and of these to the nearest.
+- **A size without a place** (a note that nobody marked) is left out when only some of the views are chosen, and that is said: nobody knows for which part it is.
+- **The choice holds for one run.** It is not written into the file, so the file format is the same.
+
+**What is taken without a question, and said under "Assumed" or "Not built"**
+
+| On the sheet | What is taken | When it is a question |
+|---|---|---|
+| A picture of the part, seen aslant ([#103](https://github.com/mkinney/pdf2sc/issues/103)) | It is left out | A size stands at it, it lines up with a view, or it has fewer than three edges in each of two slanted directions that are not square to each other |
+| A hole without `THRU` or a depth ([#128](https://github.com/mkinney/pdf2sc/issues/128)) | It goes through, when another view shows both of its walls, hidden or cut, from face to face | Another hole that can have drawn the same walls, or walls that end inside |
+| A thread without `THRU` or a depth | The same rule. Before, it was always a question ([#62](62-tap-drill.md)) | As above |
+| `2 X 45°` beside slanted edges that are drawn that large ([#104](https://github.com/mkinney/pdf2sc/issues/104)) | Both legs of each of these edges | The count in the note, or 1 without one, is not the number of edges in the views. With `TYP` it counts for all |
+| A bore that a turned part shows only by dashed lines | It is built, when an end view shows its circle too | No end view |
+| Two diameters that are drawn almost alike ([#107](https://github.com/mkinney/pdf2sc/issues/107)) | Which is which follows from where their extension lines end | The lines do not say it, or the larger one is drawn smaller |
+
+**Equal rounds with one size** ([#127](https://github.com/mkinney/pdf2sc/issues/127)). A size at one of several equal rounds, without a count or `TYP`, stays a question. New is only what the question says: which size, how many rounds, and that a count on the web page answers it. That rounds look equal is no proof.
+
+**The frame.** Some sheets have a wide frame that ends far above the lower edge of the page, with the title block below. It is a frame when it is as wide as nine tenths of the page and as high as half of it, and all marks of sizes are inside.
+
+**What stays the same.** No size comes from the paper. The scale says only which edge or round is meant. After building, each view that was used is drawn again and compared, and if something does not fit, nothing is built.
+
+**What can still go wrong.** A person can choose views of two parts that happen to line up. Then the sizes or the look at the built part mostly do not fit, but two plain parts can fit by chance. So the panel names what was not chosen, and the result says it again.
+
+**Dropped.**
+- To take the part with the most views, or the largest one, without a question. It would build a part that nobody asked for.
+- To save the choice in the file. The page does not know the numbers, and the format would change for one run.
+- To take a sharp corner where a chamfer note fits no edge. The note stays a note, and the panel names it.
+
+**Known gaps.** Angles, threads with a depth, a view in another kind of line, and views at different scales on one sheet. The [test builder](../../tools/roundtrip/README.md#rules-of-the-builder) does not have these rules. Tests: [several.rs](../../plugin/tests/several.rs), [through.rs](../../plugin/tests/through.rs), [bores.rs](../../plugin/tests/bores.rs), and in SolidCraft [test_parts.py](../../tools/roundtrip/test_parts.py), all on made-up sheets.
+
+**Cost to change.** One field of the form, and no change of the file format.

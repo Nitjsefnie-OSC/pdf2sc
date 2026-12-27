@@ -25,6 +25,8 @@ cargo test
 
 ## Where things are
 
+The reader moves from JavaScript to Rust ([why](docs/decisions/163-rust-first.md)). A fix in `web/page/read*.js` is still welcome: add a drawing with its right sizes as the test, because the Rust version must pass it too.
+
 | You want to change | Look in | Test it with |
 |---|---|---|
 | how a PDF is read | `web/page/read*.js`, [how it reads](docs/reading.md) | `node web/tests/<name>.mjs target/web-page`, after `sh web/build.sh` |

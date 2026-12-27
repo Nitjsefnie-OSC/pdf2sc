@@ -6,6 +6,7 @@
 - **A list, not the files.** `library.json` holds the path, the GitHub account of the author, the commit and the checksum of 100 parts. Files that speak of a licence of their own are not taken. No part, and no drawing made from one, is in this repository.
 - **Private parts.** Only counts may leave the machine: no name, picture or size of a part. The program that chooses them refuses to write into the repository, and prints only counts.
 - **What counts as the same part.** Volume within 0.1 %, box within 0.02 mm, the same holes, and at most 0.1 % of the volume outside of the other body when both lie on each other. The first three alone would pass a mirrored part. These limits are choices of ours; they leave room for sizes rounded to three decimals.
+- **What is not accepted.** A built part whose views do not have the lines of the sheet is not given out, also when all sizes fit. A part whose difference SolidCraft cannot measure is "not compared", never "the same".
 - **Languages.** Python without packages, and Node for the page's own reader, which is JavaScript. This is a measuring tool. It does not settle the language of a helper for people, which AGENTS.md leaves until after the trial.
 
 **Why.** Everybody can repeat the numbers of the own and the library parts. The private ones only check that the library is not too kind.

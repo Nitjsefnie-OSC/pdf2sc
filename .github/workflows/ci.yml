@@ -42,3 +42,4 @@ jobs:
         run: python3 -I ci/again.py target/pdf2sc "$RUNNER_TEMP/again"
       # The round trip (#8), here because its tests draw and compare with solidcraft-cli.
       - run: python3 ../tools/roundtrip/test_roundtrip.py
+      - run: python3 ../tools/roundtrip/test_another.py

@@ -148,6 +148,8 @@ def frame_of(path, body):
     """The three directions of the sheet: the front view shows the most, and the longer side lies across."""
     name = body["name"]
     faces = run([("model.faces", {"body": name})], start=path)[0]["faces"]
+    if any(f["surface_type"] == "plane" and not f.get("plane_normal") for f in faces):
+        raise LeftOut("a flat face whose direction SolidCraft does not give")
     spin = turning_axis(faces)
     size = [b - a for a, b in zip(body["bbox"]["min"], body["bbox"]["max"])]
     unit = lambda i, s=1: [float(s) if k == i else 0.0 for k in range(3)]

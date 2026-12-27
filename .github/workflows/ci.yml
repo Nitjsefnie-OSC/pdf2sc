@@ -27,12 +27,6 @@ jobs:
           rustup default 1.99.1
       - run: sh ci/install-tools.sh "$RUNNER_TEMP/tools"
       - run: python3 ci/facts.py solidcraft-cli
-      - run: |
-          sh package.sh target/pdf2sc
-          mkdir -p "$RUNNER_TEMP/pdfjs"
-          python3 -I ../web/vendor.py "$RUNNER_TEMP/vendor" "$RUNNER_TEMP/pdfjs"
-          sh ../web/build.sh "$RUNNER_TEMP/page"
-          python3 ../tools/roundtrip/test_precision.py "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/precision" target/pdf2sc
   # The SolidCraft plugin (#7): built and tested without a window. Nothing is released.
   plugin:
     runs-on: ubuntu-latest

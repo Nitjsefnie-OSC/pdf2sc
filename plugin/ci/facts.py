@@ -13,10 +13,15 @@ def run(steps):
     return done.stdout, done.stderr
 
 
+first = json.loads(run([("sketch.create", {"plane": "XY"}), ("sketch.circle.center", {"center": "origin", "diameter": 3})])[0])
+ID = first[-1]["result"]["created"]["dimensions"][0] if "result" in first[-1] else first[-1]["created"]["dimensions"][0]
+print("id", ID)
+
+
 def circle(wide, tolerance, **more):
     out, error = run([("sketch.create", {"plane": "XY"}), ("sketch.circle.center", {"center": "origin", "diameter": wide}),
-                      ("sketch.dimension_tolerance", {"dimension": "d1", "tolerance": tolerance, **more})])
-    return f"{wide} {tolerance}: " + (error.strip()[-260:] or json.dumps(json.loads(out)["results"][-1] if isinstance(json.loads(out), dict) else json.loads(out)[-1])[:260])
+                      ("sketch.dimension_tolerance", {"dimension": ID, "tolerance": tolerance, **more})])
+    return f"{wide} {tolerance}: " + (("REFUSED " + error.strip()[-200:]) if error.strip() else " ".join(out.split())[-170:])
 
 
 CASES = [(w, {"fit": f"H{g}"}) for w in (0.3, 0.9, 1, 3, 10, 500, 501, 3150, 3151, 9000) for g in (1, 5, 7, 11, 13, 14, 18)]
@@ -25,6 +30,3 @@ CASES += [(3, {"plus": 5, "minus": 5}), (3, {"plus": 0.1, "minus": 3}), (3, {"pl
 with ThreadPoolExecutor(4) as pool:
     for line in pool.map(lambda c: circle(*c), CASES):
         print(line, flush=True)
-for params in ({}, {"units": "in"}, {"unit": "in"}, {"length": "in"}):
-    out, error = run([("document.units", params)])
-    print("document.units", params, out[-300:].replace("\n", " "), error[-300:])

@@ -126,6 +126,14 @@ await check("a point that is moved to the edge stays on the page", () => {
   onPoints.move(1, [595.2756, 841.8898]);
   assert.equal(moved.length, 1);
   for (const [x, y] of moved[0]) assert.ok(x <= w.drawing.page.width && y <= w.drawing.page.height, `${x}, ${y}`);
+  // A circle is moved as a whole or not at all: at the edge of the page it does not become another one.
+  const round = [[560, 100], [580, 120], [560, 140]];
+  Object.assign(app.stage, { points: round, kind: "diameter", tool: false });
+  onPoints.move(0, [594, 120], round);
+  assert.deepEqual(app.stage.points, round, "it would stick out");
+  onPoints.move(0, [570, 120], round);
+  assert.deepEqual(app.stage.points, [[570, 100], [590, 120], [570, 140]]);
+  Object.assign(app.stage, { kind: "length", tool: true });
   // The drawing may be up to one point larger than the page that the work was made on.
   Object.assign(app.stage, { points: [[10, 10]], tool: true });
   onPoints.tap([595.9, 20]);

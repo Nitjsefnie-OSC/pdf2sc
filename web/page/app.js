@@ -6,7 +6,8 @@ import { MAX_BYTES, newest, read, write } from "./check.js";
 import * as engine from "./engine.js";
 import { giveUnit } from "./filled-in.js";
 import { pointAt, startGuide } from "./guide.js";
-import { choose, showStep2, startMark, startOther, stopMark } from "./mark.js";
+import { choose, openNext, showStep2, startMark, startOther, stopMark } from "./mark.js";
+import { moveMark } from "./move.js";
 import { onOther, QUESTION } from "./other-drawing.js";
 import { propose, showReading, startProposals } from "./proposals.js";
 import { showSave, startSave } from "./save.js";
@@ -24,7 +25,7 @@ let job = 0; // counts what the person opens: an answer to an older one changes 
 
 const WHAT = {
   1: "Turn the drawing upright, then set the scale.",
-  look: "Press a size in the list to look at it and confirm it. What the page did not find, you mark yourself.",
+  look: "Press a size to look at it.",
   read: "The page has read this drawing. Look at the unit and the scale, then at each size.",
   moved: "Your saved work is on another drawing now, and none of its sizes is confirmed for it. Look first at what has changed, and at the unit and the scale.",
   picture: "The page cannot read the numbers in a picture: you mark each size and type its number, and the page measures whether it fits the drawing.",
@@ -132,7 +133,8 @@ function show(file, page, work, saved, untouched, given = false) {
   if (app.work) stopTask();
   Object.assign(app, { file, work, saved, untouched: untouched ? saved : null });
   app.stage.places = app.reading?.places ?? null;
-  app.stage.avoid = app.reading?.result.others.map((o) => o.box) ?? [];
+  app.stage.avoid = app.reading ? [...app.reading.result.others.map((o) => o.box), ...(app.reading.result.joined ?? [])] : [];
+  app.stage.reading = app.reading;
   late = 0;
   wait(null);
   screen(true);
@@ -291,7 +293,8 @@ function start() {
     pick: choosePlace,
     cancel() {
       if (app.step === 1) stopScale();
-      if (app.step === 2) stopMark();
+      if (app.step === 2 && app.stage.moving) moveMark(false);
+      else if (app.step === 2) stopMark();
     },
     detail,
     point: pointAt,
@@ -328,8 +331,9 @@ function start() {
   startProposals({
     scale: showScale,
     list: showStep2,
+    next: openNext,
     hand() {
-      Object.assign(app.stage, { places: null, avoid: [] });
+      Object.assign(app.stage, { places: null, avoid: [], reading: null });
       step(1);
       showReading();
     },

@@ -41,7 +41,8 @@ async function withFingers(h, name) {
   await h.tap(plate(0, 80));
   await h.type("value", "80");
   assert.match(await h.text("measured"), /That fits/);
-  // A finger moves a point, with the magnifier.
+  // A finger moves a point, with the magnifier, after the person has asked for it (#58).
+  await h.click("move");
   const from = await h.at(plate(0, 80));
   await h.touch("touchStart", [from]);
   for (let i = 1; i <= 5; i += 1) await h.touch("touchMove", [[from[0] + 2 * i, from[1] + 6 * i]]);

@@ -188,11 +188,13 @@ def draw_all(plan, title, design, pdf):
     first = "left" if plan.cut else "front"
     made = run([
         ("drawing.create", {"name": "Drawing", "template": layout.paper[0], "units": "mm", "projection": "third", "reply": "short"}),
+        # The block of 180 x 61 mm that TITLE keeps free. A new drawing has a smaller one since SolidCraft 0.75.0, with fewer cells.
+        ("drawing.sheet.set", {"sheet": "Sheet 1", "title_block": "iso-7200"}),
         ("drawing.sheet.set", {"sheet": "Sheet 1", "scale": layout.name, "title_block_overrides": {
             "title": title, "identification_number": title, "mass": f"{shape.volume * DENSITY / 1e6:.4g} kg", "material": f"{DENSITY} g/cm³", "general_tolerances": "All sizes in mm. Third-angle projection."}}),
         ("drawing.view.base", {"sheet": "Sheet 1", "view": look(first), "position_mm": layout.centre[first], "visual_style": style}),
     ], start=shape.path, save=design)
-    drawing, views = made[0]["id"], {first: made[2]["view"]}
+    drawing, views = made[0]["id"], {first: made[-1]["view"]}
     steps, names = [("drawing.open", {"drawing": drawing})], [None]
     if plan.cut:
         lows, highs = shape.box

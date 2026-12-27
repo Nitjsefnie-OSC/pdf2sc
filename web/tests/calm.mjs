@@ -90,6 +90,47 @@ await test("a size that does not fit is told in words", {}, async (h) => {
   assert.match((await flagsOf(h, "200 mm")).text, /Does not fit/);
 });
 
+// The plugin builds no part from a confirmed size that has no place on the drawing: step 3 says it, and leads back (#97).
+await test("a confirmed size without a place", {}, async (h) => {
+  const file = drawing("01-plate");
+  await open(h, file);
+  await h.click("confirm-all");
+  await h.click("ask-yes");
+  await sleep(100);
+  await add(h);
+  await h.click("to-3");
+  assert.match(await h.text("summary"), /^7 dimensions, none of them open\./);
+  assert.equal(await h.run(`${h.id("open-list")}.children.length`), 0);
+  // Three sizes more without a place: a length, a radius, and one that is only for reference.
+  const work = await h.save("drawing.pdf2sc.json");
+  const more = [["length", "12", 12, null], ["radius", "R7", 7, null], ["length", "33", 33, "REF"]];
+  work.dimensions.push(...more.map(([kind, text, value, words], i) => ({ ...work.dimensions[0], id: `more-${i}`, key: undefined, kind, text, value, words, count: 1, tolerance: null, points: [], confirmed: true, doubtful: false, corrected_from: null })));
+  await h.click("another");
+  await h.choose(await h.file("more.pdf2sc.json", JSON.stringify(work)), file);
+  await h.until(`!${h.id("work")}.hidden && !${h.id("view")}.inert && document.querySelectorAll("#list .row").length === 10`);
+  await h.click("to-3");
+  assert.match(await h.text("summary"), /^10 dimensions, all confirmed\. 2 confirmed sizes have no place on the drawing: mark them before you build the part\./);
+  assert.equal(await h.run(`${h.id("summary")}.classList.contains("good")`), false);
+  const said = () => h.run(`[...${h.id("open-list")}.children].map((li) => li.textContent)`);
+  assert.deepEqual(await said(), [
+    "8. Length 12 mm: It has no place on the drawing, so the part cannot be built from it. Mark the place of 8",
+    "9. Radius R7 mm: It has no place on the drawing, so the part cannot be built from it, unless a single round there fits it. Mark the place of 9",
+  ]);
+  await h.picture("no-place");
+  // The way back: the size is open in step 2, and the button that marks its place has the focus.
+  await h.run(`document.querySelector("#open-list button").click()`);
+  await h.until(`!${h.id("step-2")}.hidden`);
+  assert.equal(await h.run(`${h.id("value")}.value`), "12");
+  assert.equal(await h.run("document.activeElement.id"), "place");
+  await h.click("place");
+  await h.press([200, 200]);
+  await h.press([240, 200]);
+  await add(h);
+  await h.click("to-3");
+  assert.match(await h.text("summary"), / 1 confirmed size has no place on the drawing: mark it before/);
+  assert.match((await said()).at(-1), /^9\. Radius R7/);
+});
+
 await test("the marked picture says what is not confirmed", {}, async (h) => {
   await open(h, drawing("01-plate"));
   await h.click("to-3");

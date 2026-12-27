@@ -4,6 +4,7 @@
 
 import { beside } from "./beside.js";
 import { byStandard } from "./iso-tolerances.js";
+import { placesOf } from "./read-agree.js";
 import { typed } from "./read-general.js";
 import { showTolerance, unitSign } from "./values.js";
 import { $, app, say, stays } from "./work.js";
@@ -28,14 +29,6 @@ const WHY = {
 const before = { sum: "", page: 0, general: null }; // what another page of this file says
 let gone = null; // {drawing, text}: what is said there of an assumed one that is not used any more
 const went = (drawing, g) => ({ drawing, text: `${g.text} went away with the other unit.` });
-
-// The number of decimals as the drawing shows them: 3 for .500, 0 for 40, "fraction" for 3 7/16; null when that is not clear.
-export function placesOf(text) {
-  if (/[/\u2044]/.test(text)) return "fraction";
-  const [number, second] = text.match(/\d+[.,]\d+|[.,]\d+|\d+/g) ?? [];
-  if (!number || second || (/^[1-9]\d{0,2},\d{3}$/.test(number))) return null;
-  return number.split(/[.,]/)[1]?.length ?? 0;
-}
 
 // What the drawing says, when it can be used with this unit; else null.
 function said(result, unit) {
@@ -81,10 +74,12 @@ const NAME = { all: "", angle: "angles", fraction: "fractions" };
 const nameOf = (r) => (r.for === "decimals" ? (r.places === null ? "decimals" : r.places ? `.${"X".repeat(r.places)}` : "whole numbers") : NAME[r.for]);
 
 const FIT = /(?:^|[\s,(])(?:[A-Z]{1,2}|[a-z]{1,2})(?:[4-9]|1[0-6])(?![\w.])/; // H7, g6, js5
-const OWN = [[/±/, "a tolerance stands beside it"], [/\b(?:MAX|MIN)\b/i, "MAX or MIN is its limit"], [/\bBSC\b|\bBASIC\b/i, "a basic size is exact"], [/\bREF\b|for reference/i, "it is only for reference"], [FIT, "a fit stands beside it"]];
+const FOR_REFERENCE = "it is only for reference";
+const OWN = [[/±/, "a tolerance stands beside it"], [/\b(?:MAX|MIN)\b/i, "MAX or MIN is its limit"], [/\bBSC\b|\bBASIC\b/i, "a basic size is exact"], [/\bREF\b|for reference/i, FOR_REFERENCE], [FIT, "a fit stands beside it"]];
 
 // Why a size gets none, whatever the drawing says; undefined when it gets one.
-const without = (d) => (d.role === "basic" ? "a basic size is exact" : d.role === "reference" ? "it is only for reference" : OWN.find(([test]) => test.test(beside(d)))?.[1]);
+const without = (d) => (d.role === "basic" ? "a basic size is exact" : d.role === "reference" ? FOR_REFERENCE : OWN.find(([test]) => test.test(beside(d)))?.[1]);
+export const isReference = (d) => without(d) === FOR_REFERENCE;
 const needsNone = (d) => d.kind === "note" || d.value === null || Boolean(d.tolerance);
 
 // What the general tolerance is for one size: {tolerance, by} or {none: why}; null when there is nothing to say: no general
@@ -119,6 +114,8 @@ export function generalAt(d, drawing) {
   if (!found) return "";
   const asked = d.kind === "angle" && isRead(drawing.general_tolerance) ? app.result.general.angles : [];
   if (found.none && asked?.length) return `No general tolerance: the page cannot tell which one the drawing gives for this angle: ${asked.join("; ")}.`;
+  const { left } = isRead(drawing.general_tolerance) ? app.result.general : {};
+  if (found.none && left && d.kind !== "angle") return `No general tolerance: the drawing gives more than one for a size with these decimals: ${left}.`;
   if (found.none) return `No general tolerance: ${found.none}.`;
   const { general_tolerance: g } = drawing;
   const value = `${showTolerance(found.tolerance)}${unitSign(d.unit)}`;
@@ -167,7 +164,8 @@ export function showGeneral() {
   const doubt = !g && result?.general?.state === "doubt" ? result.general : null;
   const lines = [generalLine(drawing, result)];
   if (!g && read?.unit && read.unit !== drawing.unit) lines.push(`It is in ${UNITS[read.unit]}, and the drawing is set to ${UNITS[drawing.unit]}.`);
-  if (g && isRead(g) && read?.angles.length) lines.push(`For angles it is not clear: ${read.angles.join("; ")}.`);
+  // Only where an angle needs one: not for a sheet without angles, or with one for reference.
+  if (g && isRead(g) && read?.angles.length && app.work.dimensions.some((d) => d.kind === "angle" && !needsNone(d) && !without(d))) lines.push(`For angles it is not clear: ${read.angles.join("; ")}.`);
   if (gone?.drawing === drawing) lines.push(gone.text);
   $("general-text").textContent = lines.join(" ");
   $("general").classList.toggle("look", !g || g.from === "assumed" || Boolean(read && !isRead(g)) || differs(g) || lines.length > 1);

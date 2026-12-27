@@ -1,12 +1,16 @@
 ## #5, #6 - The page reads printed scans, and marks every size from them
 
 **Decided.**
-- **Own code for lines, circles and arrow heads.** The page straightens the sheet, thins the ink and finds the rest in twelve small modules (`web/page/scan*.js`). They give the reader of CAD PDFs the same plain data as a PDF does, so a number finds its line by the same rules ([reading.md](../reading.md)).
+- **Own code for lines, circles and arrow heads.** The page straightens the sheet, thins the ink and finds the rest in small modules (`web/page/scan*.js`). They give the reader of CAD PDFs the same plain data as a PDF does, so a number finds its line by the same rules ([reading.md](../reading.md)).
 - **Tesseract for the letters**, as `tesseract.js-core` 7.0.0 with its English data: three files, checked by SHA-512, that the build brings into the page. Its wrapper `tesseract.js` is not taken: by default it loads these parts from another site.
-- **Its confidence is no evidence.** It was 96 to 99 percent sure of `2000` for `20.00`. So points and signs are recognized by their shape, each digit is compared with drawn ones a second time, and a digit that looks like another one is shown both ways.
+- **Which way is up needs a proof.** The page reads the rows of letters both ways round. Three signs count: whole words from a list of words of drawings, digits that have only one way up (3, 4, 7), and lengths that agree with each other, at least three and at least three times as many as on its head. Numbers on their side are read from below. When no sign is there, or two contradict each other, the page asks the person with a picture, before it shows any size. A sheet that the person turns is read again.
+- **Light on dark is turned around.** Each line is measured against the lightest pixel beside it, so that grey and colored lines count like white ones. A picture with more than 40 percent ink is refused at once.
+- **Its confidence is no evidence.** It was 94 to 96 percent sure of sheets that stood on their head. It was 96 to 99 percent sure of `2000` for `20.00`. So points and signs are recognized by their shape, each digit is compared with drawn ones a second time, and a digit that looks like another one is shown both ways.
 - **Always marked.** Each size and note from a scan needs a look of its own. Its confidence stays below the 80 percent of "Confirm all that fit", so it is never confirmed together with others. The piece of the scan stands beside the number, upright, taken from the picture as it came.
 - **The scale and the unit are always asked**, also when title block and lengths say the same. It is one press.
 - **What was found and not read is told**: ink close to a number, letters without a reading, lines without a number.
+- **It can be stopped.** While a scan is read, a button stops it, and all works by hand.
+- **Notices.** The WebAssembly file also holds Leptonica, libpng, libtiff, zlib, libjpeg, libwebp, giflib, OpenLibm and the libraries of its compiler. Their notices are in [web/notices](../../web/notices) and go into `licences.txt`. The package of the language data says MIT, its source says Apache-2.0; both are named.
 - **Caps.** 18 million pixels (a larger picture is made smaller), 60 000 pieces of ink, 1200 rows of letters, 120 seconds. After that all works by hand.
 
 **What it can do.** Each row has 118 sizes and notes, from the fourteen test drawings, painted and made worse by [scan-worse.mjs](../../web/tests/scan-worse.mjs). "Doubt": the page gives a reason of its own, besides the mark that each size has.

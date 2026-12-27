@@ -10,9 +10,10 @@ const PAD = 14;
 export const UNKNOWN = "\ufffd";
 
 // A row as it is read, from left to right: the place (u, v) on it is the place at(u, v) of the picture. `down`: letters on
-// their side that are read from above.
+// their side are read from above, level ones from the other end: the row stands on its head.
 function frameOf(word, down) {
   const { up, x0, y0, x1, y1 } = word;
+  if (down && !up) return { w: x1 - x0 + 1, h: y1 - y0 + 1, at: (u, v) => [x1 - u, y1 - v], of: (p) => ({ u0: x1 - p.x1, u1: x1 - p.x0, v0: y1 - p.y1, v1: y1 - p.y0 }) };
   if (down) return { w: y1 - y0 + 1, h: x1 - x0 + 1, at: (u, v) => [x1 - v, y0 + u], of: (p) => ({ u0: p.y0 - y0, u1: p.y1 - y0, v0: x1 - p.x1, v1: x1 - p.x0 }) };
   if (up) return { w: y1 - y0 + 1, h: x1 - x0 + 1, at: (u, v) => [x0 + v, y1 - u], of: (p) => ({ u0: y1 - p.y1, u1: y1 - p.y0, v0: p.x0 - x0, v1: p.x1 - x0 }) };
   return { w: x1 - x0 + 1, h: y1 - y0 + 1, at: (u, v) => [x0 + u, y0 + v], of: (p) => ({ u0: p.x0 - x0, u1: p.x1 - x0, v0: p.y0 - y0, v1: p.y1 - y0 }) };
@@ -63,6 +64,12 @@ const pieceOf = (pic, id, frame, box, parts) => {
     return ids.has(id[b * pic.w + a]);
   } };
 };
+
+// The tall pieces of a row that are one letter each, from left to right, for a look at their shape alone.
+export function piecesIn(pic, id, word, cap, down) {
+  const frame = frameOf(word, down);
+  return columnsOf(word, frame).filter((c) => c.parts.length === 1 && c.v1 - c.v0 > 0.5 * cap).map((c) => pieceOf(pic, id, frame, c, c.parts));
+}
 
 // A sign that is known by its shape alone, or null. `base` and `top`: where the letters of the row stand and end.
 function signOf(col, piece, { base, top }) {

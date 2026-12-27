@@ -1,0 +1,78 @@
+// Which way up a scan stands (#5, #6): a sheet with nothing on it but 6, 8, 9, 0 and 1 is read right in each of the four
+// ways it can lie, or the page asks; one that reads the same on its head is always asked. And pictures that are light on
+// dark, or nearly all ink, are done soon. Usage: node web/tests/scan-ways.mjs <built page> <folder> [chrome].
+// Original code, no packages.
+
+import assert from "node:assert/strict";
+import { painter, readScan, recognizer, sheetOf } from "./scan-hands.mjs";
+import { darkened, quartered } from "./scan-worse.mjs";
+
+const recognize = await recognizer();
+const { paint, file, end } = await painter("scan-ways");
+const page = (pic, dpi) => ({ width: (pic.w * 72) / dpi, height: (pic.h * 72) / dpi, unit: "pt" });
+const values = (got) => got.sizes.filter((s) => s.kind === "length").map((s) => s.value).sort((a, b) => a - b);
+const quarter = (got) => ((Math.round(-got.turn / 90) % 4) + 4) % 4;
+const drawn = async (name, what, dpi) => paint(await file(`${name}.pdf`, sheetOf(what)), "pdf", dpi);
+const problems = [];
+const check = (name, body) => {
+  try {
+    console.log(`${name}: ${body() ?? "ok"}`);
+  } catch (e) {
+    problems.push(name);
+    console.log(`FAILED ${name}: ${e.message}`);
+  }
+};
+
+try {
+  // On its head 160 is 091, 90 is 06, 61 is 19 and 108 is 801.
+  const figures = { level: [160, 90, 61, 108, 80], upright: [96, 60, 19] };
+  const all = [...figures.level, ...figures.upright].sort((a, b) => a - b);
+  for (const dpi of [150, 300]) {
+    const clean = await drawn("figures", figures, dpi);
+    for (const turn of [0, 1, 2, 3]) check(`only 6, 8, 9, 0 and 1, ${dpi} dpi, turned by ${90 * turn}`, () => {
+      const pic = quartered(clean, turn);
+      const got = readScan(pic, page(pic, dpi), recognize);
+      if (got.state === "way") {
+        assert.deepEqual(got.sizes, []);
+        return "asks";
+      }
+      assert.equal(quarter(got), turn, `read ${values(got)}`);
+      assert.deepEqual(values(got), all);
+      return `right, by ${got.proof}`;
+    });
+  }
+
+  // 88, 906 and 689 say the same on their head: nothing can prove it. (A printed 1 has a flag, so it can.)
+  const same = await drawn("same", { level: [888, 808, 906, 88], upright: [689, 609], scale: 0.15 }, 200);
+  for (const turn of [0, 1, 2, 3]) check(`the same on its head, turned by ${90 * turn}`, () => {
+    const pic = quartered(same, turn);
+    const got = readScan(pic, page(pic, 200), recognize);
+    assert.equal(got.state, "way", `says ${values(got)}`);
+    assert.deepEqual([got.sizes, got.others], [[], []]);
+    // The person says how it stands: then it is read so.
+    assert.deepEqual(values(readScan(pic, page(pic, 200), recognize, turn)), [88, 609, 689, 808, 888, 906]);
+  });
+
+  // Light on dark, as large as a screen: read in seconds, and right.
+  const plate = await drawn("dark", { level: [120, 75, 43], words: [[600, 40, 12, "MATERIAL STEEL"], [600, 60, 12, "SCALE 1:1"]] }, 170);
+  for (const [name, ...colors] of [["white on black", [[255, 255, 255]], [0, 0, 0]], ["grey on dark", [[130, 134, 138]], [33, 40, 48]], ["colored lines"], ["white on blue", [[240, 245, 255]], [20, 60, 140]]]) check(`a dark screen, ${name}`, () => {
+    const start = performance.now();
+    const got = readScan(darkened(plate, ...colors), page(plate, 170), recognize);
+    assert.ok(performance.now() - start < 30_000, "it takes too long");
+    assert.deepEqual(values(got), [43, 75, 120]);
+    assert.ok(got.tell.some((t) => /light on dark/.test(t)), "the person is told");
+  });
+  check("a picture that is nearly all ink", () => {
+    const g = new Uint8Array(2000 * 1400).map((_, i) => ((i % 2000) % 8 < 6 || (i / 2000) % 8 < 6 ? 20 : 250));
+    const start = performance.now();
+    assert.equal(readScan({ w: 2000, h: 1400, g }, { width: 2000, height: 1400, unit: "px" }, recognize).state, "mostly ink");
+    assert.ok(performance.now() - start < 10_000, "it is refused at once");
+  });
+} finally {
+  await end();
+}
+if (problems.length) {
+  console.error(`${problems.length} failed`);
+  process.exit(1);
+}
+process.exit(0); // the core keeps a handle open

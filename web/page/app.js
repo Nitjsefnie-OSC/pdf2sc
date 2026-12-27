@@ -7,7 +7,8 @@ import * as engine from "./engine.js";
 import { choose, showStep2, startMark, startOther, stopMark } from "./mark.js";
 import { propose, setUnit, showReading, startProposals } from "./proposals.js";
 import { showSave, startSave } from "./save.js";
-import { orScan } from "./scan-page.js";
+import { startAgain } from "./scan-again.js";
+import { leaveScan, orScan, startScan } from "./scan-page.js";
 import { showScale, startScale, stopScale } from "./scale.js";
 import schema from "./schema.js";
 import { Stage } from "./stage.js";
@@ -92,7 +93,8 @@ async function attach(file, number) {
 }
 
 // What the open page says by itself. It never stops the person: without it all works by hand.
-const readNow = (mine) => engine.readPage().catch(() => ({ state: "failed", sizes: [], others: [], scale: { state: "none" } })).then((r) => (mine === job ? orScan(r, () => mine === job) : r));
+// `turn`: how the person has turned it in a saved work; null: nobody has.
+const readNow = (mine, page, turn = null) => engine.readPage().catch(() => ({ state: "failed", sizes: [], others: [], scale: { state: "none" } })).then((r) => (mine === job ? orScan(r, page, turn, () => mine === job) : r));
 
 // Gives the drawing on the screen its worker back, after something took too long there.
 async function revive() {
@@ -159,6 +161,7 @@ async function join(work, info, page, { inside, sum }) {
 
 async function openDrawing(file, work) {
   job += 1;
+  leaveScan();
   const mine = job;
   const before = app.file && { file: app.file, number: app.work.drawing.page.number };
   $("example").disabled = true;
@@ -176,7 +179,7 @@ async function openDrawing(file, work) {
     }
     if (mine !== job) return;
     say(`Reading ${file.name}...`);
-    const result = await readNow(mine);
+    const result = await readNow(mine, page, work?.drawing.turn);
     if (mine !== job) return;
     const kept = work && write(work);
     const now = work ?? newWork(info, number, page);
@@ -242,7 +245,7 @@ async function changePage() {
   try {
     const page = await attach(app.file, number);
     if (mine !== job) return;
-    const result = await readNow(mine);
+    const result = await readNow(mine, page);
     if (mine !== job) return;
     const work = newWork({ sha256: old.sha256, kind: old.kind, pages: old.page.of }, number, page);
     propose(work, result);
@@ -309,7 +312,24 @@ function start() {
   $("to-2").onclick = () => go(2);
   $("to-3").onclick = () => go(3);
   $("page").onchange = changePage;
-  startScale();
+  startScan();
+  startScale(startAgain({
+    begin() {
+      job += 1;
+      busy(true);
+      return job;
+    },
+    going: (mine) => mine === job,
+    attach,
+    end(mine) {
+      if (mine !== job) return;
+      busy(false);
+      Object.assign(app.stage, { places: app.reading.places, avoid: app.reading.result.others.map((o) => o.box) });
+      if (app.step === 1) showScale();
+      if (app.step === 2) showStep2();
+      if (app.step === 3) showSave();
+    },
+  }));
   startMark();
   startSave();
   startProposals({

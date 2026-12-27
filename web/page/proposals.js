@@ -7,7 +7,7 @@ import { distance } from "./geometry.js";
 import { agrees, flags, isOpen, perPage } from "./judge.js";
 import { ALONE, UNFIT } from "./read.js";
 import { HARMLESS, together } from "./read-words.js";
-import { askScan, limits } from "./scan-page.js";
+import { askScan, limits, quarterOf } from "./scan-page.js";
 import { plain, showCount, showTolerance, showValue, unitSign } from "./values.js";
 import { $, app, ask, isChanged, say } from "./work.js";
 
@@ -26,7 +26,8 @@ function nameOf({ reference, words }) {
 // app.reading: {result, hints: Map(id -> [text]), places: Map(id -> four corners), looks: Set(id) of the sizes that
 // need a look of their own, absent: sizes that are read here but not in a saved work, over, before}, or null.
 // pieces: Map(id -> the piece of a scan where it stands). `fresh`: a new work. A saved one holds what the person kept, and gets nothing added.
-export function propose(work, result, fresh = true) {
+// `kept`: the reading before this one, when a scan was turned by hand and is read again (scan-again.js).
+export function propose(work, result, fresh = true, kept = null) {
   const { drawing, dimensions } = work;
   const hints = new Map();
   const places = new Map();
@@ -34,21 +35,31 @@ export function propose(work, result, fresh = true) {
   const looks = new Set();
   const absent = [];
   const pieces = new Map();
-  app.reading = { result, hints, places, pieces, looks, absent, over: 0, before };
+  const made = new Map(); // id -> the proposal as it was made
+  // quarter: which way up a scan was read; null: it was not.
+  app.reading = { result, hints, places, pieces, looks, absent, made, over: 0, before, quarter: result.scan && result.none !== "way" ? quarterOf(result.turn) : null };
   if (result.state !== "read") return;
-  if (fresh) {
+  // What stays from the reading before keeps its place, and is not proposed a second time.
+  const stays = kept ? dimensions.map((d) => ({ d, box: kept.places.get(d.id) })) : [];
+  for (const { d, box } of stays) {
+    if (box) places.set(d.id, box);
+    if (kept.pieces.has(d.id)) pieces.set(d.id, kept.pieces.get(d.id));
+  }
+  let last = Math.max(0, ...dimensions.map((d) => Number(d.id.match(/^d(\d+)$/)?.[1] ?? 0)));
+  if (fresh && !kept) {
     drawing.turn = Math.round(result.turn * 100) / 100 || 0;
     drawing.unit = result.scan ? null : result.unit; // from a scan it is asked together with the scale
-    drawing.title_block.scale ??= result.scale.said?.text ?? null;
+    if (!result.scan) drawing.title_block.scale ??= result.scale.said?.text ?? null; // from a scan only when the person takes it
   }
   for (const s of result.sizes) {
+    if (stays.some(({ d, box }) => (box ? within(s.at, box) : marked(d, s, drawing.page)))) continue;
     const old = dimensions.find((d) => d.read_by.who === "reader" && same(d, s) && !hints.has(d.id));
     if (!old && !fresh) {
       if (!dimensions.some((d) => d.read_by.who === "person" && d.kind === s.kind && d.value === s.value)) absent.push({ why: "absent", text: [s.text, s.words].filter(Boolean).join(" "), box: s.box });
       continue;
     }
     const d = old ?? {
-      id: `d${dimensions.length + 1}`,
+      id: `d${last + 1}`,
       kind: s.kind,
       about: s.about,
       name: s.kind === "note" ? null : nameOf(s),
@@ -73,6 +84,8 @@ export function propose(work, result, fresh = true) {
       }
       app.reading.first = true;
       dimensions.push(d);
+      last += 1;
+      made.set(d.id, JSON.stringify(d));
     }
     const other = old && !old.confirmed ? unlike(old, s) : null;
     hints.set(d.id, other ? [other, ...s.hints] : s.hints);
@@ -91,6 +104,13 @@ function unlike(d, s) {
 }
 
 const same = (d, s) => d.kind === s.kind && d.points.length === s.points.length && (d.points.length ? d.points.every((p, i) => distance(p, s.points[i]) < 0.1) : (d.corrected_from?.text ?? d.text) === s.text);
+
+// Has the person marked this size already: the same number at the same place? Another one like it is still proposed.
+const centre = (points) => [0, 1].map((i) => points.reduce((n, p) => n + p[i], 0) / points.length);
+const marked = (d, s, page) => d.kind === s.kind && d.value === s.value && d.points.length > 0 && s.points.length > 0 && distance(centre(d.points), centre(s.points)) < 0.02 * Math.max(page.width, page.height);
+
+// Is the point inside the box around these corners?
+const within = ([x, y], box) => [[x, 0], [y, 1]].every(([v, i]) => v >= Math.min(...box.map((p) => p[i])) && v <= Math.max(...box.map((p) => p[i])));
 
 export function setUnit(work, unit) {
   work.drawing.unit = unit;
@@ -203,6 +223,8 @@ function use(which) {
   const { said } = scale;
   if (which === "lines") useLines(work);
   else useFactor(work, (((unit === "inch" ? 1 : 25.4) / 72) * said.to) / said.of);
+  if (which === "words" && reading.result.scan) work.drawing.title_block.scale ??= said.text;
+  reading.scale = JSON.stringify(work.drawing.scale); // when it is still this one, it came from the reading
   return true;
 }
 

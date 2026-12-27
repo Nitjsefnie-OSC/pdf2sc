@@ -1,5 +1,6 @@
 // The piece of a scan where a size stands, upright and large, so that a person can compare it with the number that was
-// read (#6). Taken from the picture as it came, not from the cleaned one. Original code.
+// read (#6). Taken from the picture as it came, not from the cleaned one; of a dark screen
+// from the one that was made light. Original code.
 
 import { through } from "./scan-picture.js";
 

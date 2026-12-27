@@ -5,8 +5,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { deflateSync } from "node:zlib";
-import { pages, png } from "./files.mjs";
+import { pages } from "./files.mjs";
 import { fits, sleep, test } from "./hands.mjs";
+import { paintIn, pngOf } from "./scan-hands.mjs";
 import { greyed } from "./scan-worse.mjs";
 
 const drawing = (name) => new URL(`../../tests/drawings/${name}.pdf`, import.meta.url).pathname;
@@ -16,29 +17,7 @@ const open = async (h, file) => {
 };
 
 // The page paints a drawing by itself, and that picture becomes the scan: {w, h, g}.
-async function scanOf(h, name, dpi) {
-  const bytes = (await readFile(drawing(name))).toString("base64");
-  const engine = (await readFile(new URL(`file://${h.dir}/app.js`), "utf8")).match(/engine\.js\?v=[\w.-]+/)[0];
-  const [w, high, text] = await h.run(`(async () => {
-    const engine = await import(new URL("${engine}", location.href).href);
-    await engine.openDrawing(new Blob([Uint8Array.from(atob("${bytes}"), (c) => c.charCodeAt(0))]), "pdf");
-    const page = await engine.openPage(1);
-    const k = ${dpi} / 72;
-    const [w, h] = [Math.round(page.width * k), Math.round(page.height * k)];
-    const c = new OffscreenCanvas(w, h).getContext("2d");
-    c.drawImage(await engine.openDetail([k, 0, 0, k, 0, 0], w, h), 0, 0);
-    const { data } = c.getImageData(0, 0, w, h);
-    let text = "";
-    for (let i = 0; i < w * h; i += 32768) text += String.fromCharCode(...Array.from({ length: Math.min(32768, w * h - i) }, (_, n) => data[4 * (i + n)]));
-    return [w, h, btoa(text)];
-  })()`);
-  return { w, h: high, g: new Uint8Array(Buffer.from(text, "base64")) };
-}
-const pngOf = ({ w, h, g }) => {
-  const rows = Buffer.alloc((w + 1) * h);
-  for (let y = 0; y < h; y += 1) rows.set(g.subarray(y * w, (y + 1) * w), y * (w + 1) + 1);
-  return png(w, h, rows);
-};
+const scanOf = async (h, name, dpi) => paintIn(h, await readFile(drawing(name)), "pdf", dpi);
 const pieces = (h) => h.run(`[...document.querySelectorAll("#list .row")].map((b) => { const c = b.querySelector("canvas.piece"); if (!c) return null; const { data } = c.getContext("2d").getImageData(0, 0, c.width, c.height); return { w: c.width, h: c.height, high: c.getBoundingClientRect().height, dark: data.filter((v, i) => i % 4 === 0 && v < 110).length }; })`);
 
 await test("a scan is read and compared", {}, async (h) => {

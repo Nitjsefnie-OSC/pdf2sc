@@ -202,7 +202,7 @@ async function read() {
 
 let recognize = null;
 // The same for a page that is only a picture (#5, #6): its picture in grey, read by scan.js.
-async function scan({ scripts, letters }) {
+async function scan({ scripts, letters, quarter }) {
   const { greyOf, MOST_PIXELS } = await import(scripts.picture);
   const { readScan } = await import(scripts.scan);
   if (!recognize) {
@@ -216,7 +216,7 @@ async function scan({ scripts, letters }) {
   const c = canvas(width * scale, height * scale);
   await paint(c, [scale, 0, 0, scale, 0, 0], open.page, true);
   const { data: rgba } = c.getContext("2d").getImageData(0, 0, c.width, c.height);
-  return readScan(greyOf(rgba, c.width, c.height), { width, height, unit: open.picture ? "px" : "pt" }, recognize);
+  return readScan(greyOf(rgba, c.width, c.height), { width, height, unit: open.picture ? "px" : "pt" }, recognize, quarter);
 }
 
 const words = (e) => {

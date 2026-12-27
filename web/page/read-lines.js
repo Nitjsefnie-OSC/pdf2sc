@@ -37,6 +37,24 @@ function filledArrows(fills) {
   return out;
 }
 
+// The way of a head after the line that runs into its back, or through all of it: that line is much longer, so a corner
+// that the file has rounded turns it less (#41). A head without such a line keeps its own way.
+function along(arrow, near) {
+  const { tip, way, long } = arrow;
+  const back = [tip[0] - way[0] * long, tip[1] - way[1] * long];
+  const crooked = 0.02 + 0.15 / long; // two corners, each up to 0.07 points off
+  let best = null;
+  for (const { line } of near.in(boxOf([tip, back]).map((v, i) => v + (i < 2 ? -0.5 : 0.5)))) {
+    if (!line) continue;
+    const l = distance(line[0], line[1]);
+    const u = unit(minus(line[1], line[0]));
+    if (l < 1.3 * long || (best && l <= best.l) || Math.abs(cross(way, u)) > crooked || Math.abs(cross(u, minus(tip, line[0]))) > 0.2) continue;
+    const s = line.slice(0, 2).map((p) => dot(way, minus(p, tip)));
+    if (Math.min(...s) < -1.3 * long && Math.max(...s) > -long - 1) best = { l, way: dot(u, way) > 0 ? u : [-u[0], -u[1]] };
+  }
+  return best ? { ...arrow, way: best.way } : arrow;
+}
+
 // The length of two short lines from `tip`, one on each side of the way that comes in there; 0 without them.
 function legs(ends, tip, way, long, line, slip) {
   const all = ends.in(around(tip, 0.4)).filter((l) => l !== line).map((l) => (distance(l[0], tip) < distance(l[1], tip) ? l[1] : l[0])).map((p) => ({ l: distance(p, tip), side: cross(way, unit(minus(tip, p))), on: dot(way, unit(minus(tip, p))) })).filter(({ l, on, side }) => l > 1.2 && l < 25 && l < 0.9 * long + 3 && on > 0.75 && Math.abs(side) > 0.08);
@@ -98,7 +116,7 @@ function slashes({ lines, arcs }, ends) {
   return out;
 }
 
-export function arrowsOf({ lines, arcs, fills }) {
+export function arrowsOf({ lines, arcs, fills }, near) {
   const ends = new Near();
   for (const l of lines) for (const p of [l[0], l[1]]) ends.add(l, around(p, 0));
   const known = new Near();
@@ -110,7 +128,7 @@ export function arrowsOf({ lines, arcs, fills }) {
       known.add(a, around(a.tip, 0));
     }
   };
-  keep(filledArrows(fills));
+  keep(filledArrows(fills).map((a) => along(a, near)));
   keep(openArrows({ lines, arcs }, ends, known));
   keep(slashes({ lines, arcs }, ends));
   return { arrows: all, ends };

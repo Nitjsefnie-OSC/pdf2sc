@@ -217,7 +217,7 @@ export function readPage(given, page) {
     others.set(r, "second");
   }
   const circles = circlesOf(content.arcs);
-  const found = arrowsOf(content);
+  const found = arrowsOf(content, near);
   const textsAt = (p) => runs.filter((r) => {
     const [x, y] = r.local(p);
     return x > r.x0 - r.size && x < r.x1 + r.size && y > r.low - 0.6 * r.size && y < r.high + 0.6 * r.size;

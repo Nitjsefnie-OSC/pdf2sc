@@ -5,6 +5,7 @@ Original code. Used by make.py.
 """
 
 import math
+import re
 
 MM = 72 / 25.4
 INCH = 72.0
@@ -16,10 +17,10 @@ DRAWN = {"\u00d8": 1.0, "\u00b1": 0.8, "\u00b0": 0.4, "\u21a7": 0.95, "\u2334": 
 
 class Sheet:
     def __init__(self, width=842, height=595, unit=MM, scale=1.0, arrows="fill", signs="text", words="above", round_="curve",
-                 lines="stroke", rotate=0, printed=1.0, size=10):
+                 lines="stroke", rotate=0, printed=1.0, size=10, digits=3):
         self.width, self.height, self.printed, self.rotate = width, height, printed, rotate
         self.unit, self.arrows, self.signs, self.words, self.round, self.lines = unit * scale, arrows, signs, words, round_, lines
-        self.size = size
+        self.size, self.digits = size, digits
         self.x0 = self.y0 = 0
         self.out, self.sizes, self.others = [], [], []
 
@@ -304,7 +305,9 @@ class Sheet:
 
     def pdf(self):
         w, h = self.width * self.printed, self.height * self.printed
-        body = "\n".join(self.out)
+        # Some programs write the places with one digit after the point. The letters of a text stay as they are.
+        short = lambda o: re.sub(r"-?\d+\.\d{3}(?!\d)", lambda m: f"{float(m[0]):.{self.digits}f}", o)
+        body = "\n".join("(".join([short(o.split("(")[0]), *o.split("(")[1:]]) for o in self.out)
         if self.rotate == 90:  # the page lies on its side in the file, and says so
             place, media, extra = f"0 {self.printed} {-self.printed} 0 {h:.3f} 0 cm", f"0 0 {h:.2f} {w:.2f}", "/Rotate 90"
         else:

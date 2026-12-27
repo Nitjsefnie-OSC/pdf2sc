@@ -5,6 +5,7 @@ Original code. Used by make.py.
 """
 
 import math
+import re
 
 MM = 72 / 25.4
 INCH = 72.0
@@ -16,10 +17,10 @@ DRAWN = {"\u00d8": 1.0, "\u00b1": 0.8, "\u00b0": 0.4, "\u21a7": 0.95, "\u2334": 
 
 class Sheet:
     def __init__(self, width=842, height=595, unit=MM, scale=1.0, arrows="fill", signs="text", words="above", round_="curve",
-                 lines="stroke", rotate=0, printed=1.0, size=10):
+                 lines="stroke", rotate=0, printed=1.0, size=10, digits=3):
         self.width, self.height, self.printed, self.rotate = width, height, printed, rotate
         self.unit, self.arrows, self.signs, self.words, self.round, self.lines = unit * scale, arrows, signs, words, round_, lines
-        self.size = size
+        self.size, self.digits = size, digits
         self.x0 = self.y0 = 0
         self.out, self.sizes, self.others = [], [], []
 
@@ -82,7 +83,7 @@ class Sheet:
     # Letters
     def wide(self, words, size=None):
         size = size or self.size
-        return sum(DRAWN[c] if c in DRAWN and (self.signs == "drawn" or c in "\u21a7\u2334\u2316\u27c2") else WIDTHS.get(c, 556 if c.isdigit() else 667) / 1000 for c in words) * size
+        return sum(DRAWN[c] if c in DRAWN and (self.signs != "text" or c in "\u21a7\u2334\u2316\u27c2") else WIDTHS.get(c, 556 if c.isdigit() else 667) / 1000 for c in words) * size
 
     def text(self, x, y, words, size=None, turn=0):
         """Words from (x, y) on, turned by `turn` degrees; signs as letters or as lines."""
@@ -91,7 +92,7 @@ class Sheet:
         cos, sin = math.cos(math.radians(turn)), math.sin(math.radians(turn))
         u, piece, start = 0, "", 0
         for c in words + "\0":
-            drawn = c in DRAWN and (self.signs == "drawn" or c in "\u21a7\u2334\u2316\u27c2")
+            drawn = c in DRAWN and (self.signs != "text" or c in "\u21a7\u2334\u2316\u27c2")
             if (drawn or c == "\0") and piece.strip():
                 lead = len(piece) - len(piece.lstrip())
                 v = start + lead * 0.278 * size
@@ -114,7 +115,13 @@ class Sheet:
                 self.out.append(f"0.5 w [] 0 d {x1:.3f} {y1:.3f} m {x2:.3f} {y2:.3f} l S")
 
         def ring(a, b, r):
-            self.arc(*on(a, b), r * size, width=0.5, force="lines")
+            if self.signs in ("strokes", "twice"):  # each short piece of the round is a path of its own
+                turn = [math.radians(9 * i) for i in range(41)]
+                for u, v in zip(turn, turn[1:]):
+                    stroke((a + r * math.cos(u), b + r * math.sin(u)), (a + r * math.cos(v), b + r * math.sin(v)))
+            else:
+                self.arc(*on(a, b), r * size, width=0.5, force="lines")
+        start = len(self.out)
         if c == "\u00d8":
             ring(0.5, 0.35, 0.31)
             stroke((0.3, -0.13), (0.7, 0.83))
@@ -137,6 +144,8 @@ class Sheet:
         elif c == "\u27c2":
             stroke((0.1, 0.0), (0.9, 0.0))
             stroke((0.5, 0.0), (0.5, 0.75))
+        if self.signs == "twice":  # some programs write each stroke of a sign two times
+            self.out += self.out[start:]
 
     def arrow(self, x, y, angle):
         """An arrow whose tip is at (x, y) and points along `angle`."""
@@ -145,9 +154,9 @@ class Sheet:
             b = a + math.radians(45)
             self.out.append(f"0.8 w [] 0 d {x - 4 * math.cos(b):.3f} {y - 4 * math.sin(b):.3f} m {x + 4 * math.cos(b):.3f} {y + 4 * math.sin(b):.3f} l S")
             return
-        spread, long = (0.16, 9) if self.arrows == "fill" else (0.26, 8)
+        spread, long = {"fill": (0.16, 9), "wide": (math.pi / 4, 3 * math.sqrt(2))}.get(self.arrows, (0.26, 8))
         (u1, v1), (u2, v2) = [(x - long * math.cos(a + s), y - long * math.sin(a + s)) for s in (spread, -spread)]
-        if self.arrows == "fill":
+        if self.arrows != "open":
             self.out.append(f"{x:.3f} {y:.3f} m {u1:.3f} {v1:.3f} l {u2:.3f} {v2:.3f} l h f")
         else:
             self.out.append(f"0.35 w [] 0 d {u1:.3f} {v1:.3f} m {x:.3f} {y:.3f} l {u2:.3f} {v2:.3f} l S")
@@ -296,7 +305,9 @@ class Sheet:
 
     def pdf(self):
         w, h = self.width * self.printed, self.height * self.printed
-        body = "\n".join(self.out)
+        # Some programs write the places with one digit after the point. The letters of a text stay as they are.
+        short = lambda o: re.sub(r"-?\d+\.\d{3}(?!\d)", lambda m: f"{float(m[0]):.{self.digits}f}", o)
+        body = "\n".join("(".join([short(o.split("(")[0]), *o.split("(")[1:]]) for o in self.out)
         if self.rotate == 90:  # the page lies on its side in the file, and says so
             place, media, extra = f"0 {self.printed} {-self.printed} 0 {h:.3f} 0 cm", f"0 0 {h:.2f} {w:.2f}", "/Rotate 90"
         else:

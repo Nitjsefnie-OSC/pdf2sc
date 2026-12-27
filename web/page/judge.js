@@ -11,6 +11,7 @@ const SHARE = 0.02; // of the value: what a print or a scan is stretched
 const HAND = 0.002; // of the page's longer side: how well a hand sets a point
 // The text reader takes its points from the lines of a CAD program, which are exact (docs/decisions/6-read-cad-pdf.md).
 export const READER = "pdf2sc text reader";
+const SCANNED = "pdf2sc scan reader"; // its sizes are not sure by any number
 const DRAWN = { share: 0.01, points: 1.2 };
 
 // Length on the page to true length; null while the scale is not known.
@@ -56,7 +57,7 @@ export function flags(d, drawing) {
   if (!d.confirmed && d.kind !== "note" && !d.points.length && d.value !== null) out.push({ flag: "unjoined", sign: "!", text: "Not joined to a line of the drawing" });
   const read = d.read_by.who === "reader" && !d.confirmed && d.confidence !== null; // then its own number says how sure it is
   if (d.doubtful && !read) out.push({ flag: "doubtful", sign: "?", text: "Not sure" });
-  if (!d.confirmed) out.push({ flag: "unconfirmed", sign: "?", text: read ? `Read by a program, ${Math.round(100 * d.confidence)} % sure, not confirmed` : `Read by ${d.read_by.name ?? "a program"}, not confirmed` });
+  if (!d.confirmed) out.push({ flag: "unconfirmed", sign: "?", text: read && d.read_by.name?.startsWith(SCANNED) ? "Read from a scan, not confirmed: compare it with the picture" : read ? `Read by a program, ${Math.round(100 * d.confidence)} % sure, not confirmed` : `Read by ${d.read_by.name ?? "a program"}, not confirmed` });
   if (agrees(d, drawing) === false) {
     out.push({ flag: "differs", sign: "≠", text: `Does not fit: measures ${plain(measure(d, drawing), 2)}${unitSign(d.unit)}` });
   }

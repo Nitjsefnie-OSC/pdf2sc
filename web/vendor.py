@@ -29,6 +29,17 @@ FONTS = {
     "fonts/ttf/Arimo-Bold.ttf": "VygcF7VSkuhfixBUre3TgE4jpHUhF/QPfej1LjgxYQttfMsR+3lic9Xuk+iFJHDnRvbOgKLN8VO3qtKSEiYEXA==",
     "OFL.txt": "ZGbH1+3qCVCjB8IfSACk3wLKaO6E/BpFFcxI8n/8tcUS62KouRgch/UlIh0XlJIIpOBQceJ084ooxar0kPfQDQ==",
 }
+# Text recognition for scans (#6): the core of tesseract.js and its English language data, unchanged. Not taken: its
+# wrapper, which loads its parts from another site. npm view tesseract.js-core@7.0.0 dist.integrity, and the same for
+# @tesseract.js-data/eng@1.0.0.
+OCR = {
+    "https://registry.npmjs.org/tesseract.js-core/-/tesseract.js-core-7.0.0.tgz": (
+        "WnNH518NzmbSq9zgTPeoF8c+xmilS8rFIl1YKbk/ptuuc7p6cLNELNuPAzcmsYw450ca6bLa8j3t0VAtq435Vw==",
+        {"tesseract-core-simd-lstm.js": "tesseract-core.mjs", "tesseract-core-simd-lstm.wasm": "core.wasm", "LICENSE": "LICENSE"}),
+    "https://registry.npmjs.org/@tesseract.js-data/eng/-/eng-1.0.0.tgz": (
+        "mbTumm6KQPUHyzTPQaF3ObXYnx0SqqfV2nabqFVQBwD6Kl7PhGSLSzOlfFTWy0P3BjghaSKA2W9GB19Jk+ZcTg==",
+        {"4.0.0_best_int/eng.traineddata.gz": "eng.traineddata.gz"}),
+}
 DATA_FOLDERS = ("cmaps/", "standard_fonts/Foxit")
 DATA_FILES = ("wasm/jbig2.wasm", "wasm/openjpeg.wasm")
 LICENCES = (
@@ -67,6 +78,20 @@ def pack(files):
     return len(head).to_bytes(4, "little") + head + data
 
 
+def letters(cache, out):
+    """The text recognition: its script, its other files in one, and what the licences have to say."""
+    files, sums = {}, ""
+    for url, (expected, wanted) in OCR.items():
+        with tarfile.open(fetched(cache, url, url.rsplit("/", 1)[-1], expected), "r:gz") as tar:
+            files |= {name: tar.extractfile(f"package/{source}").read() for source, name in wanted.items()}
+        sums += f"{url}\nSHA-512: {expected}\n"
+    (out / "tesseract-core.mjs").write_bytes(files.pop("tesseract-core.mjs"))
+    licence = files.pop("LICENSE").decode()
+    (out / "letters.bin").write_bytes(pack(files))
+    return (f"\n{'=' * 72}\nTesseract as WebAssembly (tesseract.js-core) and its English language data (tessdata_best), "
+            f"unchanged; both Apache-2.0\n{'=' * 72}\n{sums}\n{licence}")
+
+
 def main():
     cache, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
     with tarfile.open(fetched(cache, URL, f"pdfjs-dist-{VERSION}.tgz", SHA512), "r:gz") as tar:
@@ -85,6 +110,7 @@ def main():
     parts += [f"\n{'=' * 72}\n{name}\n{'=' * 72}\n{read[name].decode('utf-8', 'replace')}" for name in LICENCES]
     sums = "".join(f"{ARIMO}{n}\nSHA-512: {s}\n" for n, s in FONTS.items())
     parts.append(f"\n{'=' * 72}\nArimo, two fonts, unchanged\n{'=' * 72}\n{sums}\n{fonts['OFL.txt'].decode()}")
+    parts.append(letters(cache, out))
     (out / "licences.txt").write_text("".join(parts), encoding="utf-8")
 
 

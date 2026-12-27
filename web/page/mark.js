@@ -6,6 +6,7 @@ import { around, distance } from "./geometry.js";
 import { compare, flags, isOpen } from "./judge.js";
 import { parseTolerance, parseValue, showCount, showTolerance, showValue } from "./values.js";
 import { hintsOf, parts, showConfirm, showOthers } from "./proposals.js";
+import { doubtOf, fromScan, pieceOf } from "./scan-page.js";
 import { $, app, ask, collect, forms, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
 
 const VIEWS = { front: "Front", top: "Top", bottom: "Bottom", left: "Left side", right: "Right side", back: "Back", section: "Section", detail: "Detail", other: "Another view" };
@@ -39,6 +40,8 @@ function row(d, i) {
   const value = d.kind !== "note" && d.value === null ? "?" : `${showCount(d)} ${showValue(d)} ${showTolerance(d.tolerance)}`.trim();
   button.append(element("span", "n", String(i + 1)), element("span", "v", value));
   button.append(element("span", "k", d.name ? `${KINDS[d.kind]}: ${d.name}` : KINDS[d.kind]));
+  const piece = pieceOf(d.id);
+  if (piece) button.append(piece);
   for (const f of found) {
     const line = element("span", `flag ${f.flag}`, "");
     line.append(element("b", "", f.sign), f.text);
@@ -152,7 +155,8 @@ function showDoubt(old, kind) {
   if (!by) return;
   const hints = app.reading?.hints.get(old.id) ?? [];
   const sure = old.confidence >= 0.9 ? "quite sure" : old.confidence >= 0.6 ? "fairly sure" : "not sure";
-  $("doubt-text").textContent = [`Read by ${old.read_by.name}: ${old.text ?? "nothing that is a number"}. It is ${sure} (${Math.round(100 * old.confidence)} %).`, ...hints].join(" ");
+  $("doubt-piece").replaceChildren(...[pieceOf(old.id, true)].filter(Boolean));
+  $("doubt-text").textContent = [fromScan(old) ? doubtOf(old) : `Read by ${old.read_by.name}: ${old.text ?? "nothing that is a number"}. It is ${sure} (${Math.round(100 * old.confidence)} %).`, ...hints].join(" ");
   $("doubt-others").hidden = !old.other_readings.length;
   $("doubt-buttons").replaceChildren(...old.other_readings.map((text) => {
     const b = element("button", "", text);

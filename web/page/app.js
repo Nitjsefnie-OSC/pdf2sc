@@ -6,6 +6,7 @@ import * as engine from "./engine.js";
 import { choose, showStep2, startMark, startOther, stopMark } from "./mark.js";
 import { propose, setUnit, showReading, startProposals } from "./proposals.js";
 import { showSave, startSave } from "./save.js";
+import { orScan } from "./scan-page.js";
 import { showScale, startScale, stopScale } from "./scale.js";
 import schema from "./schema.js";
 import { Stage } from "./stage.js";
@@ -88,7 +89,7 @@ async function attach(file, number) {
 }
 
 // What the open page says by itself. It never stops the person: without it all works by hand.
-const readNow = () => engine.readPage().catch(() => ({ state: "failed", sizes: [], others: [], scale: { state: "none" } }));
+const readNow = (mine) => engine.readPage().catch(() => ({ state: "failed", sizes: [], others: [], scale: { state: "none" } })).then((r) => (mine === job ? orScan(r, () => mine === job) : r));
 
 // Gives the drawing on the screen its worker back, after something took too long there.
 async function revive() {
@@ -169,7 +170,7 @@ async function openDrawing(file, work) {
     }
     if (mine !== job) return;
     say(`Reading ${file.name}...`);
-    const result = await readNow();
+    const result = await readNow(mine);
     if (mine !== job) return;
     const kept = work && write(work);
     const now = work ?? newWork(info, number, page);
@@ -230,7 +231,7 @@ async function changePage() {
   try {
     const page = await attach(app.file, number);
     if (mine !== job) return;
-    const result = await readNow();
+    const result = await readNow(mine);
     if (mine !== job) return;
     const work = newWork({ sha256: old.sha256, kind: old.kind, pages: old.page.of }, number, page);
     propose(work, result);

@@ -7,6 +7,7 @@ import { distance } from "./geometry.js";
 import { agrees, flags, isOpen, perPage } from "./judge.js";
 import { ALONE, UNFIT } from "./read.js";
 import { HARMLESS, together } from "./read-words.js";
+import { askScan, limits } from "./scan-page.js";
 import { plain, showCount, showTolerance, showValue, unitSign } from "./values.js";
 import { $, app, ask, isChanged, say } from "./work.js";
 
@@ -24,7 +25,7 @@ function nameOf({ reference, words }) {
 
 // app.reading: {result, hints: Map(id -> [text]), places: Map(id -> four corners), looks: Set(id) of the sizes that
 // need a look of their own, absent: sizes that are read here but not in a saved work, over, before}, or null.
-// `fresh`: a new work. A saved one holds what the person kept, and gets nothing added.
+// pieces: Map(id -> the piece of a scan where it stands). `fresh`: a new work. A saved one holds what the person kept, and gets nothing added.
 export function propose(work, result, fresh = true) {
   const { drawing, dimensions } = work;
   const hints = new Map();
@@ -32,11 +33,12 @@ export function propose(work, result, fresh = true) {
   const before = { turn: drawing.turn, unit: drawing.unit };
   const looks = new Set();
   const absent = [];
-  app.reading = { result, hints, places, looks, absent, over: 0, before };
+  const pieces = new Map();
+  app.reading = { result, hints, places, pieces, looks, absent, over: 0, before };
   if (result.state !== "read") return;
   if (fresh) {
     drawing.turn = Math.round(result.turn * 100) / 100 || 0;
-    drawing.unit = result.unit;
+    drawing.unit = result.scan ? null : result.unit; // from a scan it is asked together with the scale
     drawing.title_block.scale ??= result.scale.said?.text ?? null;
   }
   for (const s of result.sizes) {
@@ -75,9 +77,10 @@ export function propose(work, result, fresh = true) {
     const other = old && !old.confirmed ? unlike(old, s) : null;
     hints.set(d.id, other ? [other, ...s.hints] : s.hints);
     places.set(d.id, s.box);
+    if (s.crop) pieces.set(d.id, s.crop);
     if (s.look || other) looks.add(d.id);
   }
-  if (fresh && result.scale.state === "agree") useLines(work);
+  if (fresh && result.scale.state === "agree" && !result.scan) useLines(work);
 }
 
 // What an open proposal of a saved work says and the drawing, read again now, does not; null when both say the same.
@@ -134,7 +137,7 @@ const leftWords = (n) => `${plural(n, "text")} of the drawing ${n === 1 ? "was" 
 // What the person should know besides: one line for each.
 function more({ result, absent, over }) {
   const { number, of } = app.work.drawing.page;
-  const out = [...(result.tell ?? [])];
+  const out = [...limits(result), ...(result.tell ?? [])];
   const left = leftOut();
   const by = Object.entries(WHY).map(([why, title]) => [title.toLowerCase(), left.filter((o) => o.why === why).length]).filter(([, n]) => n);
   if (left.length) out.unshift(`${leftWords(left.length)}: ${by.map(([title, n]) => `${title} ${n}`).join(", ")}. They stand below the list in step 2.`);
@@ -149,11 +152,12 @@ function question({ result }) {
   if (PLAIN[result.state]) return [PLAIN[result.state], []];
   const { state, said, fit, of, unit, perPoint } = result.scale;
   const n = result.sizes.length;
-  if (!n) return ["This page has text, but no size was found in it. Mark the sizes by hand, as below.", []];
+  if (!n && !result.scan) return ["This page has text, but no size was found in it. Mark the sizes by hand, as below.", []];
   const loose = result.sizes.filter((s) => s.kind !== "note" && !s.points.length).length;
-  const begin = `${plural(n, "size or note", "sizes and notes")} read from the text of this PDF${loose ? `, ${loose} of them not joined to a line` : ""}. ${confirmed(app.work.dimensions)}`;
+  const begin = `${plural(n, "size or note", "sizes and notes")} read from ${result.scan ? "this scan" : "the text of this PDF"}${loose ? `, ${loose} of them not joined to a line` : ""}. ${confirmed(app.work.dimensions)}`;
   const lines = `${fit} of ${plural(of, "length")}`;
   const paper = perPoint && unit ? ` (1 ${unit} on the paper is ${plain((perPoint * 72) / (unit === "mm" ? 25.4 : 1), 3)} ${unit} of the part)` : "";
+  if (result.scan) return askScan({ result }, begin, app.work.drawing.page.unit === "pt" ? paper : "");
   const { drawing } = app.work;
   if (drawing.scale) {
     // The scale in the work can be the person's own, and another one than what was read.
@@ -192,7 +196,8 @@ export function showReading() {
 function use(which) {
   const { work, reading } = app;
   const { scale } = reading.result;
-  if (scale.state === "unit") setUnit(work, scale.unit);
+  const asked = scale.unit ?? reading.result.unit;
+  if (scale.state === "unit" || (reading.result.scan && asked && !work.drawing.unit)) setUnit(work, asked);
   const { unit } = work.drawing;
   if (!unit) return false;
   const { said } = scale;

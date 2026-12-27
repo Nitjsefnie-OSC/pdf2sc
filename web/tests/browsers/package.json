@@ -1,0 +1,8 @@
+{
+  "name": "pdf2sc-browsers",
+  "description": "Only for the test in this folder: Firefox and WebKit, each in the build that this version of Playwright names. Nothing of it is in the page.",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "devDependencies": { "playwright": "1.66.1" }
+}

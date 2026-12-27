@@ -17,6 +17,7 @@ from bodies import compare, plain
 from cad import CadError
 from fixed import check
 from linework import NotBuilt
+from looks import look_again
 from needs import Needs
 from plan import Plan
 from rebuild import build
@@ -58,13 +59,17 @@ def built(got, step, frame, mirrored=False):
     """What becomes of the part when it is built from this reading."""
     try:
         kind, commands, body = build(copy.deepcopy(got))
+        if kind != "turned part":
+            look_again(copy.deepcopy(got), commands)
     except NotBuilt as why:
         return {"state": "not built", "why": str(why)}
+    except CadError as why:
+        return {"state": "failed", "why": plain(str(why))}
     try:
         out = compare(step, frame, commands, body, mirrored)
     except (CadError, StopIteration) as why:
         return {"state": "failed", "kind": kind, "why": plain(str(why))}
-    return {"state": "same" if out["same"] else "differs", "kind": kind, **out}
+    return {"state": {True: "same", False: "differs", None: "not compared"}[out["same"]], "kind": kind, **out}
 
 
 def one(step, out, tools, number):

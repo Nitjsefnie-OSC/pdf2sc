@@ -13,13 +13,13 @@ def run(steps):
     return done.stdout, done.stderr
 
 
-first = json.loads(run([("sketch.create", {"plane": "XY"}), ("sketch.circle.center", {"center": "origin", "diameter": 3})])[0])
+first = json.loads(run([("sketch.create", {"plane": "XY"}), ("sketch.circle.center", {"center": "origin", "diameter": "3 mm"})])[0])
 ID = first[-1]["result"]["created"]["dimensions"][0] if "result" in first[-1] else first[-1]["created"]["dimensions"][0]
 print("id", ID)
 
 
 def circle(wide, tolerance, **more):
-    out, error = run([("sketch.create", {"plane": "XY"}), ("sketch.circle.center", {"center": "origin", "diameter": wide}),
+    out, error = run([("sketch.create", {"plane": "XY"}), ("sketch.circle.center", {"center": "origin", "diameter": f"{wide} mm"}),
                       ("sketch.dimension_tolerance", {"dimension": ID, "tolerance": tolerance, **more})])
     return f"{wide} {tolerance}: " + (("REFUSED " + error.strip()[-200:]) if error.strip() else " ".join(out.split())[-170:])
 

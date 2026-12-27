@@ -202,7 +202,7 @@ const under = (r, s, runs) => !s.unless && !s.standard && !placed(s) && !/GENERA
   && runs.some((o) => o !== r && same(o, r) && o.x0 < r.x1 && o.x1 > r.x0 && o.y - r.y > 0.7 * r.size && o.y - r.y < 2.6 * r.size && statement(o.text).unknown.length > 0);
 
 // These are never asked: their numbers belong to a frame, a surface, a scale or a size.
-const NEVER = new Set(["frame", "finish", "letter", "joined", "second", "strange", "scale"]);
+const NEVER = new Set(["frame", "finish", "letter", "flag", "joined", "second", "strange", "scale"]);
 const placed = (s) => s.rules.some((x) => x.for === "decimals" && x.places !== null);
 const strong = (s) => Boolean(s.speaks || s.unless || s.standard || placed(s));
 

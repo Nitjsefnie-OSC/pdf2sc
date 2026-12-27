@@ -36,6 +36,24 @@ export function noCells(pairs, others) {
   for (const { inside, gap, texts } of pairs) if (inside && gap) for (const r of texts) if (others.get(r) === "table") others.delete(r);
 }
 
+// The numbers of a "table" that is a crowded view with its dimension lines: many arrows stand in it, and a table has none. Only
+// what says by itself that it is a size, by its sign or its tolerance, is taken out, and it asks for a look (#141).
+const ARROWS = 6;
+const DATE = /^\d{1,2} ?[-/.] ?\d{1,2} ?[-/.] ?\d{2,4}$/; // 3-11-49 of the changes is no 3 with two limits
+export function inViews({ others, tables, up }, arrows, readOf) {
+  const inBox = ([x, y], [a, b, c, d]) => x > a - 1 && x < c + 1 && y > b - 1 && y < d + 1;
+  const views = tables.filter((box) => arrows.filter(({ tip }) => inBox(up(tip), box)).length >= ARROWS);
+  if (!views.length) return [];
+  return [...others].filter(([r, why]) => why === "table" && views.some((box) => inBox(up(r.corner((r.x0 + r.x1) / 2, r.y)), box))).flatMap(([r]) => {
+    const reads = readOf(r);
+    const [main] = reads ?? [];
+    if (!main || DATE.test(r.text.trim()) || main.kind === "note" || main.loose || main.value === null || !(main.signed || main.tolerance)) return [];
+    main.look = true;
+    main.hints.push("It stands among many lines that touch each other, as in a table, and the page finds no line for it.");
+    return [{ r, reads, main }];
+  });
+}
+
 // The same for a number over a whole line, or at a narrow place, once the scale is known and the number fits: is there no other
 // line that it stands nearly as near to?
 export const onlyLine = (item, { place, score }, list) => !list.some((c) => c.item === item && c.place.pair !== place.pair && !c.place.pair?.none && c.score < score + 0.25);

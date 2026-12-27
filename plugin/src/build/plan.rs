@@ -2,6 +2,7 @@
 //! opened, so that the person reads it before anything is built.
 //! Provenance: original code.
 
+use super::aside::said_aside;
 use super::beside::beside_the_views;
 use super::beyond::no_line_beyond;
 use super::follows::{COUNT, MIDDLE, WHICH};
@@ -105,7 +106,8 @@ fn each_depth_used(sizes: &[Given], steps: &[Step]) -> Res<()> {
 }
 
 /// What stands in the file and is not built.
-fn left_out(file: &File, sizes: &[Given], aside: &[(Given, bool)], steps: &[Step]) -> Vec<String> {
+/// `aside`: what is said about the sizes for reference (aside.rs).
+fn left_out(file: &File, sizes: &[Given], aside: Vec<String>, steps: &[Step]) -> Vec<String> {
     let mut out = Vec::new();
     for (i, d) in file.dimensions.iter().enumerate() {
         if sizes.iter().any(|s| s.size == i) {
@@ -128,13 +130,7 @@ fn left_out(file: &File, sizes: &[Given], aside: &[(Given, bool)], steps: &[Step
             out.push(format!("\"{}\" beside {}", short(words, 60), s.name()));
         }
     }
-    if !aside.is_empty() {
-        let all: Vec<String> = aside.iter().map(|s| s.0.name()).collect();
-        let what = "which the drawing has for reference only";
-        out.push(format!("{}, {what}", all.join(", ")));
-        let deep = aside.iter().filter(|s| s.0.depth.is_some());
-        out.extend(deep.map(|s| format!("a depth of {}", s.0.name())));
-    }
+    out.extend(aside);
     let used = used_in(steps);
     let all = sizes
         .iter()
@@ -301,7 +297,8 @@ fn made(file: &File, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
             s.other = s.other.take().or(s.centered.take());
         }
     }
-    let mut not = left_out(file, &sizes, &all.aside, &draft.steps);
+    let aside = said_aside(&views, &all.aside, side.is_some())?;
+    let mut not = left_out(file, &sizes, aside, &draft.steps);
     not.extend(draft.not);
     let beside = beside_the_views(&left.loose, &known, &views, &threads, page);
     let left = left.told(page).into_iter().chain(beside);

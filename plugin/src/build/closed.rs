@@ -3,9 +3,20 @@
 //! of a view hides nothing.
 //! Provenance: original code; plane geometry, and the usual way to find what hangs together in a graph.
 
-use super::bridges::{bridges, join, root, stretches};
+use super::bridges::{Stretch, bridges, join, root, stretches};
 use super::meets::{NOTHING, Piece, items, met, wider};
 use super::page::{Bounds, Group, TOUCH};
+
+/// Points: how far beside a strip its lines may lie, as for two views that line up.
+const NEAR: f64 = 1.0;
+
+/// A stretch of a closed shape. A whole circle begins and ends at one place.
+struct Part {
+    stretch: Stretch,
+    bounds: Bounds,
+    /// The box of the shape that it belongs to.
+    shape: Bounds,
+}
 
 #[derive(Default)]
 pub struct Closed {
@@ -15,6 +26,41 @@ pub struct Closed {
     pub parts: Vec<Bounds>,
     /// The lines that close nothing.
     pub loose: Group,
+    /// What the shapes are made of, and how many places there are where lines meet.
+    stretches: Vec<Part>,
+    places: usize,
+}
+
+impl Closed {
+    /// The shapes that are closed by what lies between two places along the paper's k alone. The lines of a size that touch a
+    /// view close a larger shape together with it, but they leave the strip that the view stands in. `not_in`: the shapes that
+    /// are not looked at, such as the frame of the sheet with its marks.
+    pub fn between(
+        &self,
+        k: usize,
+        low: f64,
+        high: f64,
+        not_in: &dyn Fn(&Bounds) -> bool,
+    ) -> Vec<Bounds> {
+        let within = |b: &Bounds| low - NEAR < b[k] && b[k + 2] < high + NEAR;
+        let mine = self.stretches.iter();
+        let mine: Vec<&Part> = mine
+            .filter(|p| within(&p.bounds) && !not_in(&p.shape))
+            .collect();
+        if mine.is_empty() {
+            return Vec::new();
+        }
+        let all: Vec<Stretch> = mine.iter().map(|p| p.stretch).collect();
+        let bridge = bridges(&all, self.places);
+        let mut place: Vec<usize> = (0..self.places).collect();
+        let mut kept = Vec::new();
+        for (p, _) in mine.iter().zip(&bridge).filter(|(_, bridge)| !**bridge) {
+            let [a, b] = p.stretch.places;
+            join(&mut place, a, b);
+            kept.push((a, p.bounds));
+        }
+        boxes(&kept, place)
+    }
 }
 
 /// The boxes of what hangs together, each piece with its number in `of`. What is only a line closes nothing.
@@ -68,7 +114,7 @@ pub fn closed_shapes(groups: &[&Group]) -> Option<Closed> {
     let gone = items.iter().zip(&stays).filter(|(_, stays)| !**stays);
     gone.for_each(|(item, _)| add(item.part([0.0, 1.0])));
     // What stays, with its place for `whole` and with its own number for `parts`.
-    let (mut kept, mut parts) = (Vec::new(), Vec::new());
+    let (mut kept, mut parts, mut own) = (Vec::new(), Vec::new(), Vec::new());
     let mut of: Vec<usize> = (0..all.len() + items.len()).collect();
     // The stretches at the two ends of each item.
     let mut last: Vec<[Option<usize>; 2]> = vec![[None; 2]; items.len()];
@@ -79,6 +125,7 @@ pub fn closed_shapes(groups: &[&Group]) -> Option<Closed> {
             continue;
         }
         kept.push((s.places[0], piece.bounds()));
+        own.push(*s);
         parts.push((n, piece.bounds()));
         join(&mut place, s.places[0], s.places[1]);
         if s.reach[0] == 0.0 {
@@ -92,6 +139,11 @@ pub fn closed_shapes(groups: &[&Group]) -> Option<Closed> {
     }
     for (i, item) in items.iter().enumerate().filter(|(i, _)| !open[*i]) {
         kept.push((2 * i, item.bounds()));
+        own.push(Stretch {
+            item: i,
+            places: [root(&mut place, 2 * i); 2],
+            reach: [0.0, 1.0],
+        });
         parts.push((all.len() + i, item.bounds()));
     }
     for m in &met {
@@ -101,10 +153,24 @@ pub fn closed_shapes(groups: &[&Group]) -> Option<Closed> {
             }
         }
     }
+    let places = place.len();
+    let mut shape = vec![NOTHING; places];
+    for (at, b) in &kept {
+        let r = root(&mut place, *at);
+        shape[r] = wider(shape[r], *b);
+    }
+    let mut part = |(stretch, (at, bounds)): (Stretch, &(usize, Bounds))| Part {
+        stretch,
+        bounds: *bounds,
+        shape: shape[root(&mut place, *at)],
+    };
+    let stretches = own.into_iter().zip(&kept).map(&mut part).collect();
     Some(Closed {
         whole: boxes(&kept, place),
         parts: boxes(&parts, of),
         loose,
+        stretches,
+        places,
     })
 }
 

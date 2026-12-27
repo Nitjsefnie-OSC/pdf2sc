@@ -189,3 +189,62 @@ fn the_depth_of_a_bore_is_its_length() {
         }
     }
 }
+
+#[test]
+fn a_view_that_the_lines_of_its_size_touch_is_seen_too() {
+    // Extension lines that begin at the corners and end at the dimension line close a larger shape together with the view.
+    let (left, right, low, high) = (840.0, 919.0, 212.598, 484.724);
+    let below = [
+        [left, high, left, 505.0],
+        [right, high, right, 505.0],
+        [left, 505.0, right, 505.0],
+    ];
+    let above = below.map(|[a, b, c, d]| [a, low + high - b, c, low + high - d]);
+    let beside = [
+        [right, 348.661, 940.0, 348.661],
+        [right, high, 940.0, high],
+        [940.0, 348.661, 940.0, high],
+    ];
+    let edge = [[880.0, 348.661, 840.0, 348.661]];
+    let mut above_too = corner();
+    above_too[4] = [right, high, left, high];
+    // At the upper side the L goes only as far as 880.
+    let short = above.map(|l| l.map(|v| if v == right { 880.0 } else { v }));
+    for more in [
+        vec![&below[..]],
+        vec![&short],
+        vec![&beside],
+        vec![&below, &beside],
+        vec![&below, &short, &beside, &edge],
+    ] {
+        let end = [corner(), more.concat()].concat();
+        asked(&with(plate(), 0.7, "none", &end), OTHER);
+        // The size in a width of its own.
+        let file = with(plate(), 0.7, "none", &corner());
+        asked(&with(file, 0.5, "none", &more.concat()), OTHER);
+    }
+    // One line for a side and the extension line behind it.
+    let mut one = corner();
+    one.remove(5);
+    one.push([left, low, left, 505.0]);
+    one.extend(&below[1..]);
+    asked(&with(plate(), 0.7, "none", &one), OTHER);
+    // The end of the shaft, with a size over its whole width.
+    let size = [
+        [600.0, 300.0, 600.0, 400.0],
+        [700.0, 300.0, 700.0, 400.0],
+        [600.0, 400.0, 700.0, 400.0],
+    ];
+    let end = [hexagon(), size.to_vec()].concat();
+    asked(&with(shaft(), 0.7, "none", &end), OTHER);
+    // Marks between the two lines of a frame, two of them in line with the plate, are no view.
+    let mut frame = common::rectangle(10.0, 10.0, 1180.0, 830.0);
+    frame.extend(common::rectangle(24.0, 24.0, 1166.0, 816.0));
+    frame.extend([413.8, 776.0].map(|x| [x, 816.0, x, 830.0]));
+    frame.extend([212.9, 484.4].map(|y| [10.0, y, 24.0, y]));
+    built(&with(plate(), 0.7, "none", &frame), "a plate of");
+    let end = [corner(), below.to_vec(), frame].concat();
+    asked(&with(plate(), 0.7, "none", &end), OTHER);
+    // The same three lines without a view in them close nothing.
+    built(&with(plate(), 0.7, "none", &below), "a plate of");
+}

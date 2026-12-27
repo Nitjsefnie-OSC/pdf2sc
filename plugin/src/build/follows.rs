@@ -32,13 +32,13 @@ const BESIDE: f64 = 0.5;
 const SLIP: f64 = 0.03;
 
 /// The length, its view, the paper's way that it runs along, and its two ends there from low to high.
-struct Long {
-    view: usize,
-    k: usize,
-    ends: [f64; 2],
+pub struct Long {
+    pub view: usize,
+    pub k: usize,
+    pub ends: [f64; 2],
 }
 
-fn long(solver: &Solver, given: &Given) -> Option<Long> {
+pub fn long(solver: &Solver, given: &Given) -> Option<Long> {
     let (Kind::Length, &[p, q]) = (given.kind, given.points.as_slice()) else {
         return None;
     };
@@ -65,11 +65,21 @@ fn doubt(solver: &mut Solver, view: usize, k: usize, ends: [f64; 2], why: &Stop)
     }
 }
 
+/// Says it once, also when it is found again.
+fn tell(told: &mut Vec<String>, text: String) {
+    if !told.contains(&text) {
+        told.push(text);
+    }
+}
+
 /// So far from the low end of the page to the high one, with the sign of the axis.
 fn step(solver: &mut Solver, view: usize, k: usize, [a, b]: [f64; 2], by: &Num) {
     let (axis, from) = solver.on(view, k, a);
     let (_, to) = solver.on(view, k, b);
     let sign = runs(solver.views[view].role)[k].1;
+    for at in [from, to] {
+        solver.join_round(axis, at);
+    }
     solver.step(axis, from, to, by.times(sign));
 }
 
@@ -81,7 +91,7 @@ fn off_middle(v: &View, s: &Given) -> Stop {
 
 /// The two ends of something that is CENTERED have to be drawn evenly about the middle of the view, whether or not the word
 /// is needed for a place.
-fn even(v: &View, s: &Given, k: usize, ends: [f64; 2]) -> Res<()> {
+pub fn even(v: &View, s: &Given, k: usize, ends: [f64; 2]) -> Res<()> {
     let whole = reach(v, k);
     if near((ends[0] + ends[1]) / 2.0, (whole[0] + whole[1]) / 2.0, EVEN) {
         return Ok(());
@@ -136,11 +146,12 @@ fn centered(solver: &mut Solver, told: &mut Vec<String>) -> Res<()> {
         }
         let total = total.times(runs(v.role)[k].1);
         let beside = total.sub(&s.num()).times(0.5);
-        told.push(format!(
+        let text = format!(
             "{} is CENTERED: it lies evenly about the middle of {}",
             s.name(),
             v.called()
-        ));
+        );
+        tell(told, text);
         step(solver, view, k, [whole[0], ends[0]], &beside);
         solver.solve()?;
     }
@@ -188,7 +199,7 @@ fn level(of: &Loop, k: usize) -> Vec<[f64; 2]> {
 /// The places of a view that are drawn like the one between these two ends, with that one: a rib or a gap between two lines
 /// across, or else a straight side of the outline, such as a foot beside a rib that slopes. None when it is neither, as from
 /// one hole to another: then nothing says what else is so far apart.
-fn alike(v: &View, of: &Loop, k: usize, ends: [f64; 2]) -> Option<Vec<[f64; 2]>> {
+pub fn alike(v: &View, of: &Loop, k: usize, ends: [f64; 2]) -> Option<Vec<[f64; 2]>> {
     let sides = sides(v, k);
     let far = ends[1] - ends[0];
     let Some(kind) = solid(of, &sides, k, ends) else {
@@ -259,13 +270,14 @@ fn counted(solver: &mut Solver, loops: &[Loop], told: &mut Vec<String>) -> Res<V
         if open.is_empty() {
             continue;
         }
-        told.push(format!(
+        let text = format!(
             "{} counts for {} equal places of {}, because {}X stands beside it",
             s.name(),
             s.count,
             v.called(),
             s.count
-        ));
+        );
+        tell(told, text);
         for e in open {
             step(solver, view, k, e, &s.num());
         }
@@ -311,11 +323,12 @@ fn at_the_end(solver: &mut Solver, told: &mut Vec<String>) -> Res<()> {
             {
                 continue;
             }
-            told.push(format!(
+            let text = format!(
                 "the middle of the round in {} lies one radius, {{{}}}, from the outer end of the part that it touches",
                 v.called(),
                 solver.sizes[round.given].size
-            ));
+            );
+            tell(told, text);
             let way = if middle > outer { 1.0 } else { -1.0 };
             solver.step(axis, outer, middle, round.radius.times(way));
             solver.solve()?;
@@ -328,13 +341,13 @@ fn at_the_end(solver: &mut Solver, told: &mut Vec<String>) -> Res<()> {
 pub fn follow(solver: &mut Solver, loops: &[Loop]) -> Res<(Vec<String>, Vec<String>)> {
     let mut told = Vec::new();
     loop {
-        // One of them can give the other what it needs.
-        let before = told.len();
+        // One of them can give the other what it needs. Each time a new place has to be reached, so this comes to an end.
+        let before = solver.reached();
         solver.doubts.clear();
         centered(solver, &mut told)?;
         let unclear = counted(solver, loops, &mut told)?;
         at_the_end(solver, &mut told)?;
-        if told.len() == before {
+        if solver.reached() <= before {
             return Ok((told, unclear));
         }
     }

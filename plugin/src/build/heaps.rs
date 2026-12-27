@@ -7,6 +7,8 @@ use super::frame::{Left, SMALL, encloses_nothing, from_line, place};
 use super::page::{Arc, Bounds, Group, Line, P, TOUCH, View, bounds, near};
 use super::{Res, stop};
 
+/// More views than a part has sides that a sheet shows are refused later (sides.rs).
+const SIDES: usize = 5;
 /// A share of the page: as wide as the frame of the sheet.
 const WIDE: f64 = 0.9;
 
@@ -144,10 +146,20 @@ pub fn no_other_view(
             let rule = "more lines close to each other than the builder can look through";
             return Err(stop(rule, ""));
         };
-        match found.whole.iter().chain(&found.parts).find(view) {
-            Some(b) => Err(stop(rule, &place(*b, page))),
-            None => Ok(found),
+        if let Some(b) = found.whole.iter().chain(&found.parts).find(view) {
+            return Err(stop(rule, &place(*b, page)));
         }
+        // Without the lines of a size that touch it and go on beyond the view beside it. What goes around a view is a frame, and
+        // two of its marks can stand in line with the view.
+        let strips = views
+            .iter()
+            .flat_map(|v| [(0, v.x0, v.x1), (1, v.y0, v.y1)]);
+        for (k, low, high) in strips.filter(|_| views.len() <= SIDES) {
+            if let Some(b) = found.between(k, low, high, &around).iter().find(view) {
+                return Err(stop(rule, &place(*b, page)));
+            }
+        }
+        Ok(found)
     };
     for groups in others {
         let mut found = find(&groups, "a view in another kind of line")?;

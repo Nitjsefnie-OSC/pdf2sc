@@ -210,6 +210,19 @@ class Lines(unittest.TestCase):
         end = lines_of([(500, low), (500, top), (530, top), (530, 400), (545, 400), (545, low)])
         self.assertEqual(asked(self.with_lines(0.5, [*size, *end, ((530, 400), (500, 400), False)])), "a view in another kind of line", "a view beside it")
 
+    def test_a_view_that_the_lines_of_its_size_touch_is_seen(self):
+        """Extension lines that begin at its corners and end at the dimension line, below, above and beside it."""
+        low, top = 400 + 40 * SCALE / 2, 400 - 40 * SCALE / 2
+        end = lines_of([(500, low), (500, top), (530, top), (530, 400), (545, 400), (545, low)])
+        size = lambda a, b, off: [(a, (a[0] + off[0], a[1] + off[1]), False), (b, (b[0] + off[0], b[1] + off[1]), False), ((a[0] + off[0], a[1] + off[1]), (b[0] + off[0], b[1] + off[1]), False)]
+        below, above, beside = size((500, low), (545, low), (0, 20)), size((500, top), (530, top), (0, -20)), size((545, 400), (545, low), (20, 0))
+        for more in (below, above, beside, [*below, *above, *beside]):
+            self.assertEqual(asked(self.with_lines(0.5, [*end, *more])), "a view in another kind of line")
+        self.assertIsNone(asked(self.with_lines(0.5, below)), "the size alone")
+        outer, inner = (lines_of([(d, d), (1190 - d, d), (1190 - d, 842 - d), (d, 842 - d)]) for d in (10, 24))
+        marks = [((10, y), (24, y), False) for y in (top, low)]
+        self.assertIsNone(asked(self.with_lines(0.5, [*outer, *inner, *marks])), "a frame with two marks in line with a view")
+
     def test_lines_that_go_on_beyond_a_view(self):
         top = 150 - 30 * SCALE / 2
         across = lambda x: [((x, top - 10), (x, top + 40), True)]

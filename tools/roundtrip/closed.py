@@ -7,6 +7,8 @@ import math
 
 from linework import TOUCH, arc_box, end_of, near, off, whole
 
+NEAR = 1.0  # points: how far beside a strip its lines may lie, as for two views that line up
+
 
 def box_of(spots):
     xs, ys = zip(*spots)
@@ -117,8 +119,27 @@ def without_loose_ends(items, met):
     return stays
 
 
-def closed_shapes(lines, arcs):
-    """The boxes of the shapes. All that touches each other is one shape, and so is what goes on from end to end."""
+def around(b, v):
+    return b[0] < v[0] and b[1] < v[1] and v[2] < b[2] and v[3] < b[3]
+
+
+def in_a_strip(pieces, k, low, high):
+    """The boxes of the shapes that are closed by the pieces (from, to, box) between two places along the paper's k alone: the lines
+    of a size that touch a view close a larger shape together with it, but they leave the strip that the view stands in."""
+    mine = [p for p in pieces if low - NEAR < p[2][k] and p[2][k + 2] < high + NEAR]
+    gone, heaps, spots = bridges([p[:2] for p in mine]), Heaps(), {}
+    kept = [p for n, p in enumerate(mine) if n not in gone]
+    for a, b, _ in kept:
+        heaps.join(a, b)
+    for a, _, b in kept:
+        spots.setdefault(heaps.root(a), []).extend((b[:2], b[2:]))
+    return [box_of(s) for s in spots.values()]
+
+
+def closed_shapes(lines, arcs, views=()):
+    """The boxes of the shapes. All that touches each other is one shape, and so is what goes on from end to end, and what is closed
+    within the width or the height of one of these views (boxes) alone. What goes around a view is a frame: two of its marks can
+    stand in line with the view."""
     once = {tuple(sorted((tuple(round(v, 1) for v in a), tuple(round(v, 1) for v in b)))): (a, b) for a, b in lines if math.dist(a, b) > 0.05}
     arcs = {tuple(round(v, 1) for v in (*c["centre"], c["radius"], c["from"] * c["radius"], c["sweep"] * c["radius"])): c for c in arcs}
     items = [Line(a, b) for a, b in once.values()] + [Round(c) for c in arcs.values()]
@@ -140,7 +161,9 @@ def closed_shapes(lines, arcs):
     for i, mine in stops.items():
         mine.sort(key=lambda s: s[0])
         all_ += [(i, low, high, (a, b)) for (low, a), (high, b) in zip(mine, mine[1:])]
-    gone = bridges([(places.root(a), places.root(b)) for *_, (a, b) in all_])
+    pieces = [(places.root(a), places.root(b), items[i].part(low, high)) for i, low, high, (a, b) in all_]
+    pieces += [(places.root((i, 0)), places.root((i, 0)), items[i].box) for i in stays if not items[i].ends]
+    gone = bridges([p[:2] for p in pieces[: len(all_)]])
     kept = [s for n, s in enumerate(all_) if n not in gone]
     boxes = [items[i].part(low, high) for i, low, high, _ in kept] + [items[i].box for i in stays if not items[i].ends]
     for *_, (a, b) in kept:
@@ -164,4 +187,10 @@ def closed_shapes(lines, arcs):
         for name, b in zip(names, boxes):
             spots.setdefault(name, []).extend((b[:2], b[2:]))
         out += [box_of(s) for s in spots.values()]
+    shapes = {}
+    for name, b in zip(whole_, boxes):
+        shapes.setdefault(name, []).extend((b[:2], b[2:]))
+    frames = {name for name, spots in shapes.items() if any(around(box_of(spots), v) for v in views)}
+    pieces = [p for n, p in enumerate(pieces) if n not in gone and places.root(p[0]) not in frames]
+    out += [b for v in views for k in (0, 1) for b in in_a_strip(pieces, k, v[k], v[k + 2])]
     return [b for b in out if b[2] - b[0] > TOUCH and b[3] - b[1] > TOUCH]

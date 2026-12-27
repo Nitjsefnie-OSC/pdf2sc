@@ -16,10 +16,11 @@ SAME, BESIDE, PIECE, INSIDE = 0.5, 0.25, 1.0, 2.0  # points
 def no_other_view(got, views):
     """A view that is drawn in other kinds of line than the others is none for the builder: that is a question."""
     width = outlines(got)[0]
+    boxes = [(v.x0, v.y0, v.x1, v.y1) for v in views]
     holds = lambda v, b: v.x0 - 1 < b[0] and b[2] < v.x1 + 1 and v.y0 - 1 < b[1] and b[3] < v.y1 + 1
     for chain, dash in ((False, False), (False, True), (True, True)):
         groups = [g for g in got["drawn"] if bool(g.get("chain")) == chain and (dash or g["width"] != width)]
-        shapes = closed_shapes([(a, b) for g in groups for a, b, d in g["lines"] if d == dash], [c for g in groups for c in g["arcs"] if c["dash"] == dash])
+        shapes = closed_shapes([(a, b) for g in groups for a, b, d in g["lines"] if d == dash], [c for g in groups for c in g["arcs"] if c["dash"] == dash], boxes)
         if any(line_up((v.x0, v.y0, v.x1, v.y1), b) for b in shapes if not any(holds(v, b) for v in views) for v in views):
             raise NotBuilt("a view in another kind of line")
 

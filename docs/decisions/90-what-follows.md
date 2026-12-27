@@ -7,7 +7,7 @@
 | On the sheet | What is taken | When it is a question |
 |---|---|---|
 | A small round in several paths ([#90](https://github.com/mkinney/pdf2sc/issues/90)) | One whole circle: the pieces go on from end to end and lie on one circle | A piece is missing. If a thread note points there, the question names the thread |
-| `2X` at one of two equal places ([#91](https://github.com/mkinney/pdf2sc/issues/91)): two ribs or gaps, or two straight sides of the outline, such as the feet beside ribs that slope | The other one has the same length | Not exactly as many equal places as the count says, or one of them has another size. Also when no place lacks a size |
+| `2X` at one of two equal places ([#91](https://github.com/mkinney/pdf2sc/issues/91)): two ribs or gaps, or two straight sides of the outline, such as the feet beside ribs that slope, or the flat places beside a round | The other one has the same length | Not exactly as many equal places as the count says, or one of them has another size. Also when no place lacks a size |
 | `CENTERED` beside a length ([#92](https://github.com/mkinney/pdf2sc/issues/92)) | Both of its sides lie evenly about the middle of the view | They are not drawn so, or other sizes give another place. Also when no place lacks a size, and on a turned part |
 | A round that touches the outer end ([#93](https://github.com/mkinney/pdf2sc/issues/93)) | Its middle lies one radius from that end | A straight piece at the same height, or no size for the end |
 | A depth at its own dimension line in a section ([#74](https://github.com/mkinney/pdf2sc/issues/74)) | The depth of the hole whose two walls end at that line | No such line or more than one, or another hole that can be the one in the section |
@@ -16,6 +16,8 @@
 
 - **A word or a count that the drawing contradicts is a question, never silence.** It does not matter whether the builder needs it: when `CENTERED` stands at a rib that is not in the middle, or `5X` where the view has two, somebody has read or drawn something wrong, and nobody knows what. So nothing is built, also when each place has a size of its own.
 - **What cannot be checked is named.** A count at a length that the builder finds no equal places for, as from one hole to another, stands under "Not built", and in the question when a place of that view lacks a size. So does each count on a turned part, and `CENTERED` there when it is drawn so: no place follows from them.
+- **A size for reference is no exception.** No place goes by it, but a count or `CENTERED` beside such a length is a question when the drawing contradicts it. A count that cannot be checked, and every other word beside it, is named. So is all of it when nobody has confirmed the size.
+- **The search comes to an end.** One place that follows can give the next one what it needs, so the builder looks again, but only as long as it reached a new place. The first form went on for as long as it had something to say, and one valid sheet with a round kept it busy for ever.
 - **Said before and after.** The count, `CENTERED`, the middle of a round and a sheet without hidden lines stand under "Assumed". That is said for every sheet without hidden lines, also for a turned part and for a part without holes. A depth from the section is called so in the line of its hole.
 - **The paper gives no size.** How close two lines are on the page says only which place is meant. Each number of the part comes from a size on the sheet.
 - **That something looks centered or equal is nothing.** Without the word or the count it is a question, as before.
@@ -32,6 +34,6 @@
 - To take the depth of a hole from the distance on the paper. It would be a guess with the precision of the page.
 - To take a missing size when the part looks even. Many parts are nearly even.
 
-**Known gaps.** The [test builder](../../tools/roundtrip/README.md#rules-of-the-builder) does not have these rules: the drawings that it is measured with have a number and hidden lines for each of these. The tests of the rules are [follows.rs](../../plugin/tests/follows.rs), [contradicts.rs](../../plugin/tests/contradicts.rs) and, in SolidCraft, [test_follows.py](../../tools/roundtrip/test_follows.py), all on one made-up sheet.
+**Known gaps.** The [test builder](../../tools/roundtrip/README.md#rules-of-the-builder) does not have these rules: the drawings that it is measured with have a number and hidden lines for each of these. The tests of the rules are [follows.rs](../../plugin/tests/follows.rs), [contradicts.rs](../../plugin/tests/contradicts.rs), [rounds_end.rs](../../plugin/tests/rounds_end.rs) and, in SolidCraft, [test_follows.py](../../tools/roundtrip/test_follows.py), all on made-up sheets.
 
 **Cost to change.** None for others: the file format is the same.

@@ -248,3 +248,48 @@ fn a_size_over_the_whole_view_with_outlined_arrows_is_no_view() {
     draw(&mut file, 0.7, "none", &end, &[]);
     asked(&file, "a view in another kind of line");
 }
+
+#[test]
+fn what_a_size_for_reference_says_is_looked_at_or_named() {
+    // One more size, for reference only, with the marks of another one.
+    let with = |marks: [[f64; 2]; 2], inch: f64, fields: Value| {
+        let mut file = shop();
+        let i = size(&mut file, "length", inch, &marks, Some("for reference"));
+        file["dimensions"][i]["role"] = json!("reference");
+        file["dimensions"][i]["unit"] = json!("inch");
+        common::set(&mut file["dimensions"][i], fields);
+        file
+    };
+    let rib = |fields: Value| with([[744.0, 684.0], [780.0, 684.0]], 0.5, fields);
+    let plain = told(&rib(json!({})));
+    assert!(plain.starts_with("Will be built: ") && !plain.contains("times:"));
+    // The view has two such ribs, and neither of them is in the middle.
+    assert_eq!(told(&rib(json!({"count": 2}))), plain);
+    asked(&rib(json!({"count": 5})), "5 times, and 2 in the view from");
+    let word = json!({"words": "for reference CENTERED"});
+    asked(&rib(word.clone()), "a size that is CENTERED");
+    // The slot is in the middle; the word places nothing here.
+    let slot = with([[780.0, 684.0], [816.0, 684.0]], 0.5, word);
+    built(&slot, "\"CENTERED\" beside ");
+    // What cannot be looked at is named: from hole to hole, a word that nobody knows, and a size that nobody confirmed.
+    let holes = with([[226.0, 100.0], [514.0, 100.0]], 4.0, json!({"count": 3}));
+    built(&holes, "is there 3 times: it is for reference only");
+    let words = json!({"words": "for reference AFTER PLATING"});
+    built(&rib(words), "\"AFTER PLATING\" beside ");
+    let open = json!({"count": 5, "confirmed": false});
+    built(&rib(open), "is there 5 times: it is for reference only");
+    // The total height of the sheet itself.
+    let mut file = shop();
+    by(&mut file, "total height")["count"] = json!(2);
+    asked(&file, "2 times, and 1 in the view from the right");
+}
+
+#[test]
+fn a_count_for_reference_on_a_turned_part_is_named() {
+    let mut file = shaft();
+    let marks = [[200.0, 400.0], [500.0, 400.0]];
+    let i = size(&mut file, "length", 60.0, &marks, Some("for reference"));
+    file["dimensions"][i]["role"] = json!("reference");
+    file["dimensions"][i]["count"] = json!(3);
+    built(&file, "is there 3 times: it is for reference only");
+}

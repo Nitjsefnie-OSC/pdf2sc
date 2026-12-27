@@ -13,6 +13,7 @@ pub struct Met {
 }
 
 /// A piece of an item, from one share of it to another, and the numbers of the places where it begins and ends.
+#[derive(Clone, Copy)]
 pub struct Stretch {
     pub item: usize,
     pub places: [usize; 2],

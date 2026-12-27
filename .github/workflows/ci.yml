@@ -14,6 +14,20 @@ jobs:
       - run: python3 scripts/test_check.py
       - run: python3 scripts/test_download.py
       - run: python3 scripts/check.py
+  # "Send a drawing": the page, the Worker and the fetching side in Cloudflare's local simulator, no account.
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version: "22"}
+      - run: npm ci --ignore-scripts --prefix send
+      - run: npm test --prefix send
+      # Ubuntu keeps `unshare` from people who are not root; the maintainer's tool needs it to shut off the network.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: python3 send/test/test_fetch.py
   # The SolidCraft plugin (#7): built and tested without a window. The file that SolidCraft installs is packed
   # once, here. The jobs after this one run side by side on what it holds, on three systems, and none builds it again.
   # Nothing is released here.

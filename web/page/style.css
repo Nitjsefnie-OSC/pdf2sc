@@ -174,7 +174,8 @@ h4 { margin: 0.75rem 0 0.25rem; font-size: 1rem; }
 #offer { padding: 0.4rem 0.6rem; font-size: 1.25rem; font-weight: 700; border: 3px solid var(--accent); }
 .flag.missing, .flag.differs, .flag.unjoined { color: var(--bad); }
 .more { margin: 0.5rem 0; padding-left: 1.25rem; font-size: 1rem; }
-.flag.doubtful, .flag.unconfirmed, .flag.hint { color: var(--look); }
+.flag.doubtful, .flag.unsure, .flag.hint { color: var(--look); }
+.flag.unconfirmed { color: var(--soft); }
 .other { margin-top: 2rem; }
 dialog { max-width: min(30rem, 92vw); max-height: 92vh; overflow: auto; color: var(--text); background: var(--panel); border: 2px solid var(--edge); border-radius: 12px; }
 dialog::backdrop { background: #000a; }

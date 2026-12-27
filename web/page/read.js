@@ -9,6 +9,7 @@ import { bareLines, freeOf } from "./read-bare.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
 import { inLists } from "./read-notes.js";
 import { callouts } from "./read-callouts.js";
+import { countCircles } from "./read-count.js";
 import { frames, sheetOf, wayOf } from "./read-sheet.js";
 import { inOrder, onPage, shapesNear } from "./read-near.js";
 import { corners, middle, once, runsOf } from "./read-texts.js";
@@ -294,6 +295,7 @@ export function readPage(given, page) {
       sizes.push({ ...size, points: on ? size.points : [], box, at });
     }
   }
+  countCircles(sizes, circles);
   const boxes = frames(runs, others, near);
   const bare = bareLines({ pairs, open, ends: found.ends, near, runs }, done);
   const list2 = [...others].filter(([, why]) => !["frame", "joined"].includes(why)).map(([r, why]) => ({ why, text: textOf(r), box: corners(r).map(round) }));
@@ -306,5 +308,5 @@ export function readPage(given, page) {
   sizes.sort((a, b) => worry(a) - worry(b) || a.at[1] - b.at[1] || a.at[0] - b.at[0]);
   // Not one line, although there are numbers for some: the person is told why nothing is joined (#40).
   const lost = pairs.length || open.length || leaders.length ? 0 : Math.max(words, kept.filter(alone).length);
-  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, sizes, others: [...bare, ...list2, ...commentsOf(content)], tell: told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0) };
+  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), tell: told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0) };
 }

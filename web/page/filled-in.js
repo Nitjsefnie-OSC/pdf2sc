@@ -61,11 +61,20 @@ function factorScale(drawing, perPoint) {
   return Number(text) > 0 && Number(text) <= 1e6 ? { from, to, distance: Number(text), text } : null;
 }
 
-// The scale that the title block says, in the unit of the drawing; null when it says none. app.said: what it said when the
-// scale was set, before a scan was read again.
-function wordsScale(drawing) {
+// The true length of a point of the page as the title block says it, in the unit of the drawing; null when it says none.
+// app.said: what it said when the scale was set, before a scan was read again.
+function perWords({ unit }) {
   const said = app.said ?? app.result?.scale.said;
-  return said ? factorScale(drawing, (((drawing.unit === "inch" ? 1 : 25.4) / 72) * said.to) / said.of) : null;
+  return said ? (((unit === "inch" ? 1 : 25.4) / 72) * said.to) / said.of : null;
+}
+function wordsScale(drawing) {
+  const factor = perWords(drawing);
+  return factor && factorScale(drawing, factor);
+}
+// Is the scale that is set another one than the title block says? Not for a picture: its points have no size on paper.
+export function notAsWords(drawing) {
+  const factor = drawing.page.unit === "pt" && perWords(drawing);
+  return Boolean(factor && drawing.scale) && Math.abs(perPage(drawing) / factor - 1) >= 0.02;
 }
 
 // Is it a line of factorScale? Also when the person has moved one of its ends: nobody read or typed its number.

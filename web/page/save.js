@@ -4,6 +4,7 @@ import { beside } from "./beside.js";
 import { largest } from "./filled-in.js";
 import { generalLine, notUsed } from "./general.js";
 import { isOpen, scaleProblem, told } from "./judge.js";
+import { left } from "./left.js";
 import { newKey } from "./mark.js";
 import { picture } from "./paint.js";
 import { leftOut } from "./proposals.js";
@@ -37,14 +38,16 @@ export function showSave() {
   const open = dimensions.map((d, i) => ({ d, i, found: told(d, drawing, app.reading) })).filter(({ found }) => isOpen(found));
   const n = dimensions.length;
   const wrong = scaleProblem(drawing);
-  $("summary").textContent = !n ? "You have not marked any dimension yet."
+  const again = app.reading?.result.none === "again"; // turned, and not read yet (scan-again.js)
+  $("summary").textContent = again ? `${left(app.work)}${n ? ` ${n} that you confirmed or marked ${n === 1 ? "stays" : "stay"}.` : ""}`
+    : !n ? "You have not marked any dimension yet."
     : `${n} ${n === 1 ? "dimension" : "dimensions"}, ${open.length ? `${open.length} still open:` : "none of them open."}${drawing.scale ? "" : " The scale is not set, so the numbers are not checked against the drawing."}${wrong ? ` ${wrong}` : ""}${rest()}`;
   const { warning, check } = why(drawing, app.result);
   $("unit-saved").textContent = unitLine(drawing, largest(app.work), warning);
   $("unit-saved").classList.toggle("look", check);
   $("general-saved").textContent = `${generalLine(drawing, app.result)}${notUsed()}`;
   $("general-saved").classList.toggle("look", !["drawing", "person"].includes(drawing.general_tolerance?.from));
-  $("summary").classList.toggle("good", n > 0 && !open.length && Boolean(drawing.scale) && !wrong);
+  $("summary").classList.toggle("good", !again && n > 0 && !open.length && Boolean(drawing.scale) && !wrong);
   $("open-list").replaceChildren(...open.map(({ d, i, found }) => {
     const li = document.createElement("li");
     const what = [d.value === null ? "" : `${showValue(d)} ${showTolerance(d.tolerance)}`.trim(), beside(d)].filter(Boolean).join(", ");

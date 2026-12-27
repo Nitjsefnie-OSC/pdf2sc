@@ -18,7 +18,7 @@ export const LIMITS = {
 };
 const SECONDS = { init: 60, start: 30, page: 30, detail: 20, read: 20, scan: 120 };
 // The modules that read a page, each after the ones that it imports.
-const READING = ["geometry.js", "values.js", "read-near.js", "read-limits.js", "read-texts.js", "read-words.js", "read-unit.js", "read-callouts.js", "read-count.js", "read-lines.js", "read-sheet.js", "read-join.js", "read-bare.js", "read-notes.js", "read-beside.js", "read-limited.js", "read-general.js", "read-title.js", "in-sight.js", "content.js", "linework.js", "read.js", "scan-picture.js", "scan-words.js", "scan-thin.js", "scan-lines.js", "scan-arrows.js", "scan-digits.js", "scan-letters.js", "scan-ocr.js", "scan-beside.js", "scan-crop.js", "scan-doubt.js", "scan-way.js", "scan.js", "pictures.js"];
+const READING = ["geometry.js", "values.js", "read-near.js", "read-limits.js", "read-texts.js", "read-words.js", "read-unit.js", "read-callouts.js", "read-count.js", "read-lines.js", "read-sheet.js", "read-join.js", "read-bare.js", "read-notes.js", "read-beside.js", "read-limited.js", "read-general.js", "read-title.js", "in-sight.js", "content.js", "linework.js", "read.js", "scan-picture.js", "scan-words.js", "scan-thin.js", "scan-lines.js", "scan-arrows.js", "scan-digits.js", "scan-letters.js", "scan-ocr.js", "scan-beside.js", "scan-crop.js", "scan-fraction.js", "scan-doubt.js", "scan-way.js", "scan.js", "pictures.js"];
 
 let assets = null;
 let worker = null;

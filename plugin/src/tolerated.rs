@@ -161,7 +161,7 @@ pub fn after(kept: &Kept, plan: &Plan, rows: &[Row]) -> String {
 /// After parameters were changed: the dimensions of a part from before keep the tolerance that they got. `before`:
 /// the design as it was, because a tolerance or a fit can also be gone now.
 pub fn old_parts(calls: &[Call], before: &[Parameter]) -> &'static str {
-    let speaks = |comment: &str| comment.contains("tolerance ") || comment.contains(" beside it");
+    let speaks = |comment: &str| comment.contains("tolerance") || comment.contains(" beside it");
     let changed = |c: &Call| {
         let old = before.iter().find(|p| c.args["name"] == p.name.as_str());
         c.command == "parameters.change"

@@ -175,6 +175,7 @@ fn a_part_from_before_is_spoken_of_when_a_tolerance_changes_or_goes() {
         (with(&[(HOLE, tolerance(0.2, -0.2))]), true),
         (with(&[]), true),
         (with(&[(HOLE, tolerance(0.1, -0.1))]), false),
+        (with(&[(WIDTH, json!({"role": "basic"}))]), true),
     ] {
         let (mut kept, rows) = open(&now, &before);
         for row in rows.iter().filter(|r| r.call.is_some() && !r.ticked) {
@@ -271,4 +272,23 @@ fn a_size_that_the_general_tolerance_does_not_cover_is_named() {
             "{text}"
         );
     });
+}
+
+#[test]
+fn a_role_that_a_person_chose_stands_in_the_comment_and_an_old_part_is_spoken_of() {
+    let before = made(&with(&[]));
+    for (role, words) in [
+        ("basic", "a basic size, without a tolerance"),
+        ("reference", "only for reference, without a tolerance"),
+    ] {
+        let now = with(&[(WIDTH, json!({ "role": role }))]);
+        let comments: Vec<String> = made(&now).iter().map(|p| p.comment().into()).collect();
+        assert_eq!(comments.iter().filter(|c| c.contains(words)).count(), 1);
+        let (mut kept, rows) = open(&now, &before);
+        for row in rows.iter().filter(|r| r.call.is_some() && !r.ticked) {
+            table::tick(&mut kept, &before, &row.id).unwrap();
+        }
+        let calls = table::calls(&mut kept, &before).unwrap();
+        assert!(!old_parts(&calls, &before).is_empty(), "{role}");
+    }
 }

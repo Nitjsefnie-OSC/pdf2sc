@@ -1,9 +1,12 @@
 //! What the planner starts from: the lines of the page by their kind, and the sizes that a part may be built from.
 //! Provenance: original code; the fields are those of docs/format.md.
 
+use super::own::{Own, fit};
 use super::page::{Arc, Group, P};
 use super::{Depth, Given, Res, stop};
 use crate::file::{About, Dash, Dimension, Drawing, File, Kind, Unit};
+use crate::general::Role;
+use crate::holds::{Whole, its_fit, role, whole};
 use crate::measure::tidy;
 
 /// What a note about a depth says.
@@ -53,18 +56,58 @@ pub fn depth_of(d: &Dimension, unit: Unit) -> Option<Said> {
     deep(d.text.as_deref()?, unit)
 }
 
+/// What the page writes beside a size that the drawing has only for reference.
+const REFERENCE: &str = "for reference";
+
+/// Whether the words beside a size say that it is only for reference.
+pub fn is_reference(words: &str) -> bool {
+    let short = |w: &str| w.trim_matches(['(', ')', '.']).eq_ignore_ascii_case("ref");
+    words.contains(REFERENCE) || pieces(words).any(short)
+}
+
+/// The tolerance of the size, and whether it is the general one of the drawing. Its own numbers go before a fit: they
+/// are the ones that somebody measures by.
+fn own(d: &Dimension, drawing: &Drawing, factor: f64) -> (Option<Own>, bool) {
+    let own = match (role(d), d.tolerance) {
+        (Some(Role::Reference), _) => Some(Own::Reference),
+        (Some(Role::Basic), _) => Some(Own::Basic),
+        (None, Some(t)) => Own::new(t, factor),
+        (None, None) => its_fit(d.kind, d.words.as_deref().unwrap_or("")).map(Own::Fit),
+    };
+    match whole(d, drawing) {
+        Some(Whole::Gives { tolerance, .. }) if own.is_none() => {
+            (Own::new(tolerance, factor), true)
+        }
+        _ => (own, false),
+    }
+}
+
+/// The one fit among the words beside a hole.
+pub fn fit_beside(words: &str) -> Option<String> {
+    let mut all = pieces(words).filter_map(fit);
+    all.next().filter(|_| all.next().is_none())
+}
+
+pub fn pieces(words: &str) -> impl Iterator<Item = &str> {
+    words.split(|c: char| c.is_whitespace() || ",;".contains(c))
+}
+
 /// Whether THRU stands beside a number, in any way of writing it, and what else does.
-fn beside(words: &str) -> (bool, Option<String>) {
+fn beside(words: &str, kind: Kind) -> (bool, Option<String>) {
     let (mut through, mut other) = (false, Vec::new());
     let mut before = String::new();
-    // The page writes this one itself.
-    let words = words.replace("for reference", " ");
-    for word in words.split(|c: char| c.is_whitespace() || ",;".contains(c)) {
+    let words = words.replace(REFERENCE, " ");
+    let its = its_fit(kind, &words);
+    for word in pieces(&words) {
         let upper = word.trim_end_matches('.').to_uppercase();
         match upper.as_str() {
             "" => continue,
             "THRU" | "THROUGH" => through = true,
             "ALL" | "HOLE" if matches!(before.as_str(), "THRU" | "THROUGH" | "ALL") => {}
+            // What the role of the size says already.
+            "BSC" | "BASIC" => {}
+            // A fit says how far the hole may be off, and changes nothing about its shape.
+            _ if its.as_deref() == Some(word) => {}
             _ => other.push(word),
         }
         before = upper;
@@ -198,7 +241,8 @@ pub fn given(file: &File, turn: &Turn) -> Res<Vec<Given>> {
         if depths.next().is_some() {
             return refuse("two depths for one hole");
         }
-        let (through, other) = beside(d.words.as_deref().unwrap_or(""));
+        let (own, general) = own(d, &file.drawing, factor);
+        let (through, other) = beside(d.words.as_deref().unwrap_or(""), d.kind);
         out.push(Given {
             size,
             kind: d.kind,
@@ -208,6 +252,8 @@ pub fn given(file: &File, turn: &Turn) -> Res<Vec<Given>> {
             count: d.count as u32,
             points: d.points.iter().map(|p| turn.at(*p)).collect(),
             depth,
+            own,
+            general,
         });
     }
     Ok(out)

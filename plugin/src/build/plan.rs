@@ -28,6 +28,8 @@ pub struct Plan {
     pub steps: Vec<Step>,
     /// The sizes of the drawing that the builder went by.
     pub sizes: Vec<usize>,
+    /// Those whose tolerance goes onto a dimension of a sketch. All others have theirs in the comment only.
+    pub tolerated: Vec<usize>,
     pub sheet: Sheet,
     #[serde(skip)]
     pub roles: BTreeMap<usize, String>,
@@ -73,9 +75,6 @@ fn left_out(file: &File, sizes: &[Given], steps: &[Step]) -> Vec<String> {
             out.push(format!("\"{}\" beside {}", short(words, 60), s.name()));
         }
     }
-    if file.dimensions.iter().any(|d| d.tolerance.is_some()) {
-        out.push("the tolerances (the part gets the numbers themselves)".into());
-    }
     let used: BTreeSet<usize> = steps
         .iter()
         .flat_map(|s| sizes_in(&s.1.to_string()).collect::<Vec<_>>())
@@ -97,14 +96,43 @@ fn left_out(file: &File, sizes: &[Given], steps: &[Step]) -> Vec<String> {
     out
 }
 
+/// With more steps than this the part is built with fewer of the dimensions that only carry a tolerance: one click has
+/// room for only so many calls, and the part comes first.
+const MANY: usize = 200;
+
+/// Which tolerances go onto dimensions. Fewer make a shorter plan; the others stay in the comments.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Which {
+    All,
+    /// Not the general one.
+    Own,
+    None,
+}
+
 /// `first`: in first-angle projection.
-fn drawn(file: &File, first: bool) -> Res<Plan> {
+fn drawn(file: &File, first: bool, which: Which) -> Res<Plan> {
+    let plan = with(file, first, which)?;
+    if plan.steps.len() <= MANY || plan.tolerated.is_empty() {
+        return Ok(plan);
+    }
+    match which {
+        Which::All => drawn(file, first, Which::Own),
+        _ => with(file, first, Which::None),
+    }
+}
+
+fn with(file: &File, first: bool, which: Which) -> Res<Plan> {
     let d = &file.drawing;
     if d.lines.is_none() {
         return Err(stop("no lines of the drawing in the file", ""));
     }
     let turn = Turn::new(d.turn)?;
-    let sizes = given(file, &turn)?;
+    let mut sizes = given(file, &turn)?;
+    for s in &mut sizes {
+        if which == Which::None || (which == Which::Own && s.general) {
+            s.own = None;
+        }
+    }
     let groups = groups(d, &turn);
     let wide = if turn.sin == 0.0 {
         d.page.width
@@ -134,6 +162,7 @@ fn drawn(file: &File, first: bool) -> Res<Plan> {
         kind: draft.kind.into(),
         will: draft.will,
         roles: draft.roles,
+        tolerated: draft.tolerated,
         steps: draft.steps,
         sizes: sizes
             .iter()
@@ -145,9 +174,13 @@ fn drawn(file: &File, first: bool) -> Res<Plan> {
 
 /// The plan of the part, or why there is none.
 pub fn plan(file: &File) -> Res<Plan> {
-    let ways = || [false, true].map(|first| drawn(file, first));
+    plan_with(file, Which::All)
+}
+
+pub fn plan_with(file: &File, which: Which) -> Res<Plan> {
+    let ways = || [false, true].map(|first| drawn(file, first, which));
     let out = match *file.drawing.projection {
-        Some(p) => drawn(file, p == Projection::First),
+        Some(p) => drawn(file, p == Projection::First, which),
         // Only when the answer makes a difference has somebody to give it.
         None => match ways() {
             [Ok(one), Ok(other)] if one.same(&other) => Ok(one),
@@ -183,7 +216,7 @@ fn advice(rule: &str) -> &'static str {
             "How deep is it? Say it on the web page: type THRU as what stands beside its number, or mark a note about its depth."
         }
         "a word beside a hole that the builder does not know" => {
-            "It knows only THRU there. When the word changes nothing about the shape, as a fit, take it out of what stands beside the number on the web page, and keep it as a note."
+            "It knows only THRU and one fit for a hole there, such as H7. When the word changes nothing about the shape, take it out of what stands beside the number on the web page, and keep it as a note."
         }
         "a depth in another unit than the drawing" => {
             "Change the note on the web page: the depth in the unit of the drawing."

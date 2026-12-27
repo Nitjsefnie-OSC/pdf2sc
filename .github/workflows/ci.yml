@@ -62,6 +62,8 @@ jobs:
           python3 ../tools/roundtrip/roundtrip.py "$RUNNER_TEMP/own" --out "$RUNNER_TEMP/run" --reader "$RUNNER_TEMP/page" --pdfjs "$RUNNER_TEMP/pdfjs/pdf.min.mjs" --workers 4
           node ../tools/roundtrip/pagefile.mjs "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/files" "$RUNNER_TEMP"/run/*.pdf
           python3 ../tools/roundtrip/by_plugin.py target/pdf2sc "$RUNNER_TEMP/run" "$RUNNER_TEMP/files" --out "$RUNNER_TEMP/by-plugin.jsonl" --least 42
+      - name: Each size as precise as on the drawing, and its tolerance
+        run: python3 ../tools/roundtrip/test_precision.py "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/precision" target/pdf2sc
       - name: The test drawings through the page and the plugin
         run: |
           mkdir "$RUNNER_TEMP/drawings"

@@ -14,7 +14,7 @@
 **Not possible in SolidCraft 0.68.0.**
 - A plugin that works in the open design cannot ask for one file, only for a folder. An importer gets one file, but opens it as a new design and cannot change the open one. So the plugin may read the chosen folder for one run, opens only the named file in it, and says so. AGENTS.md has this rule.
 - It cannot list the folder either, so the person types the file's name.
-- A parameter has no field for a tolerance. It goes into the comment.
+- A parameter has no field for a tolerance. It goes into the comment, and since #57 also onto a dimension of the part ([how](57-tolerances.md)).
 - The table's cells cannot be edited, and it has no boxes to tick. So a double-click ticks, and a form changes the name.
 
 **Dropped.**

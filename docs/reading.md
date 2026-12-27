@@ -15,7 +15,7 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `4X Ø9`, `4 x 9` | the same size four times |
 | `±0.1`, `+0.1` over `-0.05`, `+0.021 0` | tolerance |
 | `.500 -.001` with `+.002` right above its end, or the size on the upper row | the tolerance, as when the size stands between the two rows. A `0` or `.000` in such a place is never a size of its own |
-| `25.00` over `24.98` | the upper limit, and the lower one as its tolerance; the page says so |
+| `25.00` over `24.98` | the upper limit, and the lower one as its tolerance; the page says so, and that the part is built with the upper one |
 | `(40)`, `40 REF` | only for reference; never confirmed together with others |
 | `(40)` whose brackets are drawn as curves | the same: only for reference. When only one of the two brackets is found, the size asks for a look |
 | `±0.1` or `4X` a little away from a number | the tolerance or the count of the only size near it, and the page says that it stood apart |

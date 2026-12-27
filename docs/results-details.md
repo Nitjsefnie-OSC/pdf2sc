@@ -1,6 +1,6 @@
 # The round trip in detail: the rounds before, the causes, private parts
 
-**What holds now stands in [results.md](results.md).** This page keeps the earlier runs. All of its numbers are those of the programs of `07c9fac` and, unless a row says otherwise, of the reader of `2650b57`. That reader is an early state of [#22](https://github.com/mkinney/pdf2sc/pull/22) that never was on the page.
+**What holds now stands in [results.md](results.md).** This page keeps the earlier runs. All of its numbers are those of the programs of `07c9fac` and, unless a row says otherwise, of the reader of `2650b57`; only the [second pass over the private parts](#private-parts-second-pass) is newer. That reader is an early state of [#22](https://github.com/mkinney/pdf2sc/pull/22) that never was on the page.
 
 STEP file → drawing (PDF) → the page's reader → sizes → part → compared with the STEP file. The reader and the builder see **only the PDF**. How it works and how to repeat it: [tools/roundtrip](../tools/roundtrip/README.md). The rules: [decision file](decisions/8-round-trip.md). The first trial, with 100 parts: [round-trip.md](round-trip.md).
 
@@ -104,7 +104,7 @@ Before the first repair, by parts (families in brackets):
 
 What is left in the last run, all of it in the builder or the drawing maker: lines inside a view 9, a round that only dashed lines show 8, a detail too small for the paper 7, views that do not line up with one front view 7, a face slanted in two directions 7, a place without a size 5, an outline that is not the outermost one 4, a size that no view can carry 4, too many sizes for one side 4, a rounding that ends aslant 4, and 17 parts with nine rarer causes.
 
-## Private parts
+## Private parts, first pass
 
 A second source, with far more kinds: 1624 private STEP files, with a sheet for each body up to ten. They stay private, so only totals stand here, and nobody else can check them. The program that chose them, split the files into bodies and made these tables is not in this repository either. Here a sheet is drawn even when it cannot say everything about the part; only sheets that do are built. A fifth is set aside by the same rule.
 
@@ -125,6 +125,37 @@ A second source, with far more kinds: 1624 private STEP files, with a sheet for 
 - The first run counted 52 of them. Between the runs the score itself was corrected too: a circle that lies on its own round was counted as wrong when the points on it stood close together. So not all of the difference is a repair.
 - 13 of the 2963 and 1 of the 591 were not finished within a minute, each tried twice.
 - Left out before any drawing: 939 of the 2563 files, among them 350 with more than ten bodies and 280 without a solid body, and 269 that are not to be used or whose name is not clear.
+
+## Private parts, second pass
+
+Measured on 2026-12-26 and 27 with the programs and the reader of `60419be`, which `main` had then, and solidcraft-cli 0.68.0. The program for this pass is not in this repository either, so nobody else can check these numbers.
+
+What is different from the first pass:
+
+- **No limit on the number of bodies.** The limit of ten was a choice, not a technical one. 350 files have more; 320 of them have drawings now.
+- **Each different body of a file gets one sheet**, equal ones only once. Two bodies are equal when a turn and a shift bring the faces of one onto the other; a mirror image is another body. The 967 files with several bodies have 99628 of them, 34289 different ones. 21365 of those are closed solids, the others are mostly open surfaces.
+- **Ten minutes for measuring a file, and ten for all of its sheets**, the largest bodies first. 36 files had not opened within a minute; 22 of them have drawings now.
+- 42 files that were left out before were tried too; 32 have drawings now.
+
+| | Files with a sheet tried | Sheets tried | Drawings | Sizes set | Right | Not joined | Wrong | Wrongly joined | Missed | Invented | Wrong, yet offered as fitting | Drawings without a fault |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| May be looked at | 1649 | 18408 | 11510 | 178443 | 176050 (98.7 %) | 810 | 15 | 1085 | 483 | 2 | 69 | 10656 (92.6 %) |
+| Set aside | 352 | 4015 | 2615 | 43034 | 42462 (98.7 %) | 214 | 4 | 297 | 57 | 0 | 46 | 2412 (92.2 %) |
+| **Of these, files never read before** | 78 | 3513 | 2136 | 33888 | **33443 (98.7 %)** | 176 | 1 | 233 | 35 | 0 | 46 | 1974 (92.4 %) |
+
+| | Same part / another / not built / refused, from what was read | The same, from the sizes as they were set | Families: every size right | Families: every part built | Sizes right, each family once |
+|---|---|---|---|---|---|
+| May be looked at | 1401 / **1** / 874 / 1 | 1416 / 1 / 859 / 1 | 1013 of 1312 | 98 of 1312 | 98.8 % |
+| Set aside | 343 / 0 / 173 / 4 | 343 / 0 / 173 / 4 | 208 of 280 | 10 of 280 | 99.0 % |
+| **Of these, files never read before** | 275 / 0 / 123 / 4 | 275 / 0 / 123 / 4 | 34 of 76 | 1 of 76 | 98.4 % |
+
+- **One part came out as another part, without a word.** The likely cause is known and not mended, see [results.md](results.md#what-may-still-go-wrong).
+- **115 of 221477 sizes were wrong or joined to another line and still offered as fitting**, about 1 in 1900. In the first pass it was 10 of 49138, about 1 in 4900, on fewer kinds of files.
+- The last row is the fairest score: what is set aside was fixed by the rule before the first sheet, and no reader or program was changed because of these files. The other files that are set aside had been read once before, by older programs.
+- **The files are not independent.** More than twenty seem to hold the same assembly, going by their names and counts of bodies. Of the 14125 drawings, 8440 differ in their faces and sizes.
+- 8298 of the 22423 sheets tried gave no drawing: for 6658 the ten minutes of their file were over (30 files), 1296 have no size that a view can carry, 214 have a flat face whose direction SolidCraft does not give, and 130 have rarer reasons.
+- 1966 of the 2563 files have at least one drawing. Of the other 597, 370 have a technical reason (287 of them have no solid body), and 227 are not to be used or their name is not clear.
+- 16 files that had a drawing in the first pass have none now, because the programs refuse more since.
 
 ## Sources
 

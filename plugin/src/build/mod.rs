@@ -11,6 +11,7 @@ pub mod look;
 pub mod num;
 pub mod outer;
 pub mod over;
+pub mod own;
 pub mod page;
 pub mod places;
 pub mod plan;
@@ -18,6 +19,7 @@ pub mod prism;
 pub mod sheet;
 pub mod sides;
 pub mod steps;
+pub mod tolerances;
 pub mod turned;
 pub mod windows;
 
@@ -78,6 +80,10 @@ pub struct Given {
     pub count: u32,
     pub points: Vec<page::P>,
     pub depth: Option<Depth>,
+    /// Its tolerance, fit or role, when SolidCraft can take it.
+    pub own: Option<own::Own>,
+    /// The tolerance is the general one of the drawing.
+    pub general: bool,
 }
 
 impl Given {
@@ -106,6 +112,8 @@ pub struct Draft {
     /// Plain names for the sizes, from what they are on the part.
     pub roles: BTreeMap<usize, String>,
     pub steps: Vec<steps::Step>,
+    /// The sizes whose tolerance goes onto a dimension of a sketch.
+    pub tolerated: Vec<usize>,
     holes: usize,
 }
 
@@ -116,6 +124,7 @@ impl Draft {
             will: Vec::new(),
             roles: BTreeMap::new(),
             steps: Vec::new(),
+            tolerated: Vec::new(),
             holes: 0,
         }
     }

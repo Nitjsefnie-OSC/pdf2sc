@@ -12,7 +12,7 @@ const ZERO = String.raw`(?<![\d.,])0(?:[.,]0*)?(?![\d.,])`;
 const TOLERANCE = String.raw`(?:± ?${NUMBER}|[+-] ?${NUMBER} ?/? ?[+-] ?${NUMBER}|[+-] ?${NUMBER}(?: ?/ ?| )${ZERO}|${ZERO}(?: ?/ ?| )[+-] ?${NUMBER})`;
 const UNIT = String.raw`(?:MM|INCH|IN\.?|")`;
 const BEHIND = String.raw`DIA\.?|RAD\.?|R|THRU(?: ALL)?|TYP\.?|REF\.?|MAX\.?|MIN\.?|BSC\.?|BASIC|HOLES?|PLACES?|PLCS?\.?|EQ\.? ?SP\.?|EQUALLY SPACED|[A-HJ-NP-Z]{1,2}\d{1,2}|B\.?C\.?`;
-const SIZE = new RegExp(String.raw`^(?:(?<count>\d{1,3}) ?(?:[X×](?= ?[Ø.\dRS□(])|(?:HOLES?|PLACES?|PLCS?\.?)(?= )) ?)?(?<sign>${SIGN})? ?(?<number>${NUMBER})(?<degree> ?(?:°|DEG\.?)(?: ?\d+ ?')?(?: ?\d+ ?")?)?(?<unit> ?${UNIT})? ?(?<tolerance>${TOLERANCE})?(?<tail> ?(?:°|${UNIT}))?(?<behind>(?: ?,? ?(?:${BEHIND})(?![A-Z]))*)(?: ?\(?(?<times>\d{1,3}) ?(?:X|PLACES?|PLCS?\.?|HOLES?)\)?)?$`, "d");
+const SIZE = new RegExp(String.raw`^(?:(?<count>\d{1,3}) ?(?:[X×](?= ?[Ø.\dRS□(])|(?:HOLES?|PLACES?|PLCS?\.?)(?= )) ?)?(?<sign>${SIGN})? ?(?<number>${NUMBER})(?<degree> ?(?:°|DEG\.?)(?: ?\d+ ?')?(?: ?\d+ ?")?)?(?<unit> ?${UNIT})? ?(?<tolerance>${TOLERANCE})?(?<tail> ?(?:°|${UNIT}))?(?<behind>(?: ?,? ?(?:${BEHIND})(?![A-Z]))*)(?: ?\(?(?<![\d.,])(?<times>\d{1,3}) ?(?:X|PLACES?|PLCS?\.?|HOLES?)\)?)?$`, "d");
 const THREAD = /^(?:\d{1,3} ?[X×] ?)?(?:M\d+(?:[.,]\d+)?(?: ?[X×] ?\d+(?:[.,]\d+)?)?(?: ?-? ?\d[A-Za-z]{1,2})?|(?:#?\d+|\d+\/\d+|\d+[ -]\d+\/\d+|\d*\.\d+) ?- ?\d+(?:\.\d+)? ?-? ?(?:UN[A-Z]*|N[CFS]|NPT[A-Z]*|ACME)\b.*|\d+\/\d+ ?(?:NPT[A-Z]*|BSP[A-Z]*)\b.*|G ?\d+\/\d+|TR ?\d+ ?[X×] ?\d+)(?: ?(?:TAP|THRU|LH|RH|TYP|REF).*)?$/i;
 // A thread without the letters of its standard: 3/8-16, #10-32, or a size with its pitch before the word THREAD or TAP.
 // Without a pitch 1.25 THREAD LENGTH is a length and 5/16 TAP DRILL a hole; only 1/2 PIPE THREAD is a thread.
@@ -230,10 +230,11 @@ export function readRun(r, unit) {
   const both = tidy([r.text, r.after].filter(Boolean).join(" "));
   if (!r.limits && !r.pair && markOf(both)) return null;
   const inside = both.match(SQUARE);
-  const text = inside ? inside.reduce((t, x) => t.replace(x, ""), both) : both.replace(/^\[ ?([^[\]]*?) ?\]$/, "$1");
+  const without = (s) => (inside ? inside.reduce((t, x) => t.replace(x, ""), s) : s.replace(/^\[ ?([^[\]]*?) ?\]$/, "$1"));
+  const text = without(both);
   if (!/\d/.test(text) || text.length > 80) return null;
   if (strange(text)) return /^[^A-Za-z]{2,20}$/.test(text) ? [{ ...NOTHING, hints: [`A letter of this text cannot be read: ${readable(text)}`] }] : null;
-  const read = (!inside && rounded(r, text, unit)) || parts(r, text, unit);
+  const read = (!inside && rounded(r, text, unit)) || parts(r, text, unit, without(tidy(r.text)));
   if (inside) return second(read, inside, unit);
   if (text !== both && read && read[0].kind !== "note") {
     read[0].hints.push("It stands in square brackets: often the size in another unit.");
@@ -242,7 +243,8 @@ export function readRun(r, unit) {
   return read;
 }
 
-function parts(r, text, unit) {
+// `head`: the part of the text that stands before the limits of the run, when it has some.
+function parts(r, text, unit, head) {
   const upper = upperOf(text);
   const beside = (r.limits ?? r.pair ?? []).join(" ");
   const { n, a, b, behind } = (!beside && upper.match(CLEARANCE)?.groups) || {};
@@ -255,7 +257,8 @@ function parts(r, text, unit) {
     return note("other", together(text, beside), which ? [which] : []);
   }
   if (/^(?:\d{1,3} ?[X×] ?)?[⌴⌵]/.test(upper)) {
-    const read = readRun({ ...r, text: text.replace(/[⌴⌵] ?/, ""), after: undefined }, unit);
+    const known = text.startsWith(head);
+    const read = readRun({ ...r, text: (known ? head : text).replace(/[⌴⌵] ?/, ""), after: known ? text.slice(head.length) : undefined }, unit);
     const what = /⌴/.test(upper) ? "counterbore" : "countersink";
     if (read && read[0].kind !== "note") {
       read[0].hints.push(`Of a ${what}.`);
@@ -264,13 +267,16 @@ function parts(r, text, unit) {
     return read;
   }
   const depth = upper.match(DEPTH);
-  // Limits that stand behind the depth are its own, not those of the hole.
-  const deep = depth && note("depth", together(text.slice(depth.index).trim(), beside));
-  if (depth && depth.index === 0) return deep;
   if (depth) {
-    const [bare, before] = [{ ...r, limits: undefined, pair: undefined }, text.slice(0, depth.index).replace(/ ?[Xx×]$/, "")];
+    // Limits belong to the number that they stand at: to the depth when its number stands before them, else to the hole (#47).
+    const its = !beside || !text.startsWith(head) || depth.index + depth[0].search(/[\d.,]/) < head.length;
+    const unsure = beside && !text.startsWith(head);
+    const [deep] = note("depth", together(text.slice(depth.index).trim(), its && beside));
+    const ask = (read) => (unsure ? { ...read, look: true, hints: [...read.hints, `The page does not know whether ${beside} belongs to the hole or to its depth.`] } : read);
+    if (depth.index === 0) return [ask(deep)];
+    const [bare, before] = [its ? { ...r, limits: undefined, pair: undefined } : r, text.slice(0, depth.index).replace(/ ?[Xx×]$/, "")];
     const hole = cut(bare, before, unit) ?? size(bare, before, unit);
-    return hole ? [...hole, ...deep] : unread(together(text, beside));
+    return hole ? [...hole, deep].map(ask) : unread(together(text, beside));
   }
   if (MANY.test(upper)) return unread(together(text, beside));
   return cut(r, text, unit) ?? size(r, text, unit) ?? among(r, text, unit) ?? unread(together(text, beside));

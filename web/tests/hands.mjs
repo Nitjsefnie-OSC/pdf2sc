@@ -108,6 +108,22 @@ export async function begin(name, { width = 1280, height = 900, scale = 1, mobil
     await send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", text, ...code });
     await send("Input.dispatchKeyEvent", { type: "keyUp", ...code });
   };
+  // Moves the cross to a point of the page with the arrow keys, in large and small steps, and presses Enter there.
+  h.walk = async (point) => {
+    if (!h.cross) { // the first Enter shows the cross in the middle
+      await h.key("Enter");
+      h.cross = await run(`(() => { const c = ${h.id("view")}, b = c.getBoundingClientRect(); return [b.left + c.clientLeft + c.clientWidth / 2, b.top + c.clientTop + c.clientHeight / 2]; })()`);
+    }
+    const to = await h.at(point);
+    for (const [i, less, more] of [[0, "ArrowLeft", "ArrowRight"], [1, "ArrowUp", "ArrowDown"]]) {
+      const way = Math.round(to[i] - h.cross[i]);
+      for (let n = 0; n < Math.floor(Math.abs(way) / 10); n += 1) await h.key(way < 0 ? less : more);
+      for (let n = 0; n < Math.abs(way) % 10; n += 1) await h.key(way < 0 ? less : more, true);
+      h.cross[i] += way;
+    }
+    await h.key("Enter");
+    await h.still();
+  };
   // Presses Tab until the thing that `test` describes has the focus.
   h.tabTo = async (test, back = false) => {
     for (let i = 0; i < 80; i += 1) {

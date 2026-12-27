@@ -129,4 +129,23 @@ const labels = drawMarks(context, [1, 0, 0, 1, 0, 0], edge, { chosen: "d1", room
 const { x, w } = labels.get("d1");
 assert.ok(x - w / 2 >= 0, `the label begins at ${x - w / 2}`);
 assert.ok(labels.get("d2").x < -800, "a mark that is not on the screen has no label there");
+
+// What is offered for a measure (#32): a number of the drawing first, then a whole one, and none when nothing is near.
+const { offerFor } = await from("offer.js");
+const slope = (degrees) => ({ kind: "angle", points: [[0, 0], [300, 0], [300 * Math.cos((degrees * Math.PI) / 180), 300 * Math.sin((degrees * Math.PI) / 180)]] });
+const offered = (x, reading = null, on = drawing) => offerFor(x, on, reading)?.text ?? null;
+assert.equal(offered(slope(143.64)), "144");
+assert.equal(offered(slope(143.5)), null, "half a degree is near no whole number");
+assert.equal(offered({ kind: "length", points: [[0, 0], [0, 120.6]] }), "40");
+assert.equal(offered({ kind: "length", points: [[0, 0], [0, 120]] }, null, { ...drawing, scale: null }), null);
+assert.equal(offered({ kind: "note", points: [[0, 0]] }), null);
+assert.equal(offered({ kind: "length", points: [] }), null);
+const readAs = (kind, text, value, at = [0, 0]) => ({ kind, text, value, at });
+const sizes = (...list) => ({ sizes: list, others: [] });
+assert.equal(offered(slope(143.64), sizes(readAs("angle", "143.5°", 143.5), readAs("length", "143.7", 143.7))), "143.5°");
+assert.equal(offered(slope(143.64), sizes(readAs("angle", "12°", 12))), "144", "what is far off is not offered");
+assert.equal(offered(slope(143.64), sizes(readAs("angle", "143°", 143, [800, 500]), readAs("angle", "144.5°", 144.5, [90, 60]))), "144.5°", "the one beside the marks");
+const box = [[0, 0], [9, 0], [9, 9], [0, 9]];
+assert.equal(offered(slope(143.64), { sizes: [], others: [{ why: "note", text: "143.7°", box }] }), "143.7°");
+assert.equal(offered(slope(143.64), { sizes: [], others: [{ why: "title", text: "143.7", box }] }), "144", "a number of the title block is no size");
 console.log("values and measures: ok");

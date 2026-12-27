@@ -7,23 +7,34 @@ import { showTolerance, showValue } from "./values.js";
 
 const COLORS = { fine: "#1f5fbf", open: "#b3261e", chosen: "#8a3d00", next: "#5b2ca0" };
 
-function shape(d, m) {
+const STUB = 34;
+
+// `free`: while a person reads the number and types it, no line runs where numbers stand, such as in the middle of a
+// length. Near its points the mark is always as large on the screen, so the number is free after zooming in.
+function shape(d, m, free = false) {
   const p = d.points.map((q) => apply(m, q));
+  const stub = (a, b) => {
+    const t = Math.min(1 / 3, STUB / (distance(a, b) || 1));
+    return [a, [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]];
+  };
   if (d.kind === "length") {
     const [a, b] = p;
     const long = distance(a, b) || 1;
     const [nx, ny] = [-(b[1] - a[1]) / long, (b[0] - a[0]) / long];
     const up = ny > 0 || (ny === 0 && nx > 0) ? -1 : 1;
-    return { lines: [[a, b]], ticks: [a, b].map((q) => [[q[0] - 8 * nx, q[1] - 8 * ny], [q[0] + 8 * nx, q[1] + 8 * ny]]), label: [(a[0] + b[0]) / 2 + 18 * up * nx, (a[1] + b[1]) / 2 + 18 * up * ny] };
+    const ticks = [a, b].map((q) => [[q[0] - 8 * nx, q[1] - 8 * ny], [q[0] + 8 * nx, q[1] + 8 * ny]]);
+    if (free) return { lines: [stub(a, b), stub(b, a)], ticks, label: [b[0] + 40 * ny, b[1] - 40 * nx] };
+    return { lines: [[a, b]], ticks, label: [(a[0] + b[0]) / 2 + 18 * up * nx, (a[1] + b[1]) / 2 + 18 * up * ny] };
   }
   if (d.kind === "note") return { lines: [], dots: p, label: [p[0][0], p[0][1] - 20] };
   if (d.kind === "angle") {
     const [c, a, b] = p;
-    const r = Math.min(distance(c, a), distance(c, b), 60);
+    const r = Math.min(distance(c, a), distance(c, b), 22);
     const [from, to] = [Math.atan2(a[1] - c[1], a[0] - c[0]), Math.atan2(b[1] - c[1], b[0] - c[0])];
     const sweep = ((((to - from) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
     const mid = from + sweep / 2;
-    return { lines: [[c, a], [c, b]], arc: [c, r, from, to, sweep < 0], label: [c[0] + (r + 18) * Math.cos(mid), c[1] + (r + 18) * Math.sin(mid)] };
+    // The number of an angle stands between its sides: the arc is small, and the label is behind the corner.
+    return { lines: [[c, a], [c, b]], arc: [c, r, from, to, sweep < 0], label: [c[0] - 28 * Math.cos(mid), c[1] - 28 * Math.sin(mid)] };
   }
   const round = circle(...p);
   if (!round) return { lines: [[p[0], p[1]], [p[1], p[2]]], label: p[1] };
@@ -33,7 +44,7 @@ function shape(d, m) {
     const [from, by, to] = p.map((q) => Math.atan2(q[1] - centre[1], q[0] - centre[0]));
     const on = (a) => (a - from + 4 * Math.PI) % (2 * Math.PI);
     const out = [(p[1][0] - centre[0]) / radius, (p[1][1] - centre[1]) / radius];
-    return { lines: [[centre, p[1]]], dots: p, arc: [centre, radius, from, to, on(by) > on(to)], label: [p[1][0] + 20 * out[0], p[1][1] + 20 * out[1]] };
+    return { lines: [free ? stub(p[1], centre) : [centre, p[1]]], dots: p, arc: [centre, radius, from, to, on(by) > on(to)], label: [p[1][0] + 20 * out[0], p[1][1] + 20 * out[1]] };
   }
   return { lines: [], dots: p, arc: [centre, radius, 0, 2 * Math.PI, false], label: [centre[0] + (radius + 14) * Math.SQRT1_2, centre[1] - (radius + 14) * Math.SQRT1_2] };
 }
@@ -149,7 +160,7 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
     const { d, i } = mark;
     const open = flags(d, work.drawing).filter((f) => f.flag !== "corrected");
     mark.color = d.id === chosen ? COLORS.chosen : open.some((f) => f.flag !== "unconfirmed") ? COLORS.open : COLORS.fine;
-    mark.shape = mark.box ? around(mark.box, m, 3) : shape(d, m);
+    mark.shape = mark.box ? around(mark.box, m, 3) : shape(d, m, d.id === chosen && !places?.has(d.id));
     stroke(c, mark.shape, mark.color, d.id === chosen ? 4 : 2.5, open.length > 0);
     for (const p of mark.shape.dots ?? []) dot(c, p, 4, mark.color);
     const count = d.count > 1 ? `${d.count} x ` : "";
@@ -174,11 +185,16 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
   return labels;
 }
 
-// The points that a person is setting now, or can move, with a cross in each.
-export function drawPoints(c, m, points, kind) {
+// The points that a person is setting now, or can move, with a cross in each. `next`: where the pointer is while a
+// point is still to come; a line runs there from the last one.
+export function drawPoints(c, m, points, kind, next = null) {
   const p = points.map((q) => apply(m, q));
-  if (kind && p.length === POINTS[kind] && kind !== "note") stroke(c, shape({ kind, points }, m), COLORS.next, 2, true);
-  else if (kind === "angle" && p.length > 1) stroke(c, { lines: [p] }, COLORS.next, 2, true);
+  if (kind && p.length === POINTS[kind]) {
+    if (kind !== "note") stroke(c, shape({ kind, points }, m, true), COLORS.next, 2, kind !== "length");
+  } else {
+    const way = [...(kind === "angle" ? p : p.slice(-1)), ...(next ? [apply(m, next)] : [])];
+    stroke(c, { lines: way.slice(1).map((q, i) => [way[i], q]) }, COLORS.next, 2.5, true);
+  }
   for (const [x, y] of p) {
     dot(c, [x, y], 11, COLORS.next);
     c.lineWidth = 1.5;

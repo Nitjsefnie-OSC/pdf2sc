@@ -117,11 +117,30 @@ function angles({ r, main }, { fans, arrows }, add) {
   }
 }
 
+// Holes named one below the other, each by a leader of its own, are no callout: the leader of a row ends at an end of this row and
+// of no other one (#48). `up` loses these pairs.
+function apart(up, items, leaders) {
+  const signed = new Map(items.filter(({ main }) => main.signed && ["diameter", "radius"].includes(main.kind)).map(({ r }) => [r, null]));
+  const own = (r) => {
+    if (!signed.get(r)) signed.set(r, new Set(leaders.filter(({ path }) => {
+      const [x, y] = r.local(path.at(-1));
+      return y > r.low - 0.1 * r.size && y < r.high + 0.1 * r.size && Math.min(Math.abs(x - r.x0), Math.abs(x - r.x1)) < 1.1 * r.size;
+    }).map(({ arrow }) => arrow)));
+    return signed.get(r);
+  };
+  for (const [low, r] of up) {
+    if (!signed.has(low) || !signed.has(r)) continue;
+    const [a, b] = [own(low), own(r)];
+    if (a.size && b.size && ![...a].some((arrow) => b.has(arrow))) up.delete(low);
+  }
+}
+
 // All places where a size could be measured: {item, place, score}, the best first. `head` gives the first
 // item of the callout that an item stands in.
 export function candidates(items, runs, { pairs, leaders, fans, arrows, ends }) {
   const out = [];
   const up = above(runs);
+  apart(up, items, leaders);
   const top = (r) => {
     let t = r;
     for (let i = 0; i < 8 && up.has(t); i += 1) t = up.get(t);
@@ -173,7 +192,9 @@ export function assign(list, perPoint, before = new Map()) {
   const taken = new Map([...before].map(([item, { place }]) => [key(place), item]));
   const misfit = ({ item, place }) => Boolean(perPoint && !place.fan && item.main.value)
     && Math.abs(lengthOf(item.main.kind, place) * perPoint - item.main.value) > Math.max(0.02 * item.main.value, 1.5 * perPoint);
-  const sorted = list.map((x) => ({ ...x, bare: x.score, off: misfit(x) })).map((x) => ({ ...x, score: x.score + (x.off ? 1.5 : 0) })).sort((a, b) => a.score - b.score);
+  // What only looks like a place (read-none.js) holds a number that fits it, and is no reason to doubt another one.
+  const real = ({ item, place }) => !place.pair?.none || Boolean(perPoint && item.main.value && !misfit({ item, place }));
+  const sorted = list.filter(real).map((x) => ({ ...x, bare: x.score, off: misfit(x) })).map((x) => ({ ...x, score: x.score + (x.off ? 1.5 : 0) })).sort((a, b) => a.score - b.score);
   const [lost, ways] = [[], new Map()];
   for (const c of sorted) {
     if (!ways.has(c.item)) ways.set(c.item, new Map());

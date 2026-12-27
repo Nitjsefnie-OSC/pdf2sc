@@ -29,8 +29,8 @@ const FITS = {
   revision: (t) => /^(?:[A-Z]{1,2}|\d{1,3}|[A-Z]\d{1,2}|\d\.\d)$/i.test(t),
   material: (t) => /[A-Z\d]{2}/i.test(t),
 };
-// SEE NOTE 1, AS NOTED: no value, it stands somewhere else.
-const POINTER = /^(?:(?:SEE|SIEHE|REFER TO)(?= |$)|(?:AS )?(?:NOTED|SPECIFIED)\b|(?:AS )?PER (?:NOTES?|LIST|BOM|TABLE)\b|NOTES? ?\d*$)/i;
+// SEE NOTE 1, AS NOTED, TBD: no value, it stands somewhere else or nowhere yet.
+const POINTER = /^(?:(?:SEE|SIEHE|REFER TO)(?= |$)|(?:AS )?(?:NOTED|SPECIFIED)\b|(?:AS )?PER (?:NOTES?|LIST|BOM|TABLE)\b|NOTES? ?\d*$|TB[ADC]$|TO BE (?:ADVISED|ANNOUNCED|CONFIRMED|DECIDED|DEFINED|DETERMINED)\b)/i;
 const NOTE = /(?:NOTES?|HINWEIS|ANMERKUNG)(?: NO\.?)? ?(\d{1,2})$/i;
 const fits = (field, t) => t.length <= 200 && FITS[field](t) && !/±/.test(t) && !DATE.test(t) && !strange(t);
 

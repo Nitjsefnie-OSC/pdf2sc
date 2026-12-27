@@ -3,7 +3,8 @@
 // frame is never taken, and what is not clear is asked. Usage: node web/tests/title.mjs <built page>. Original code.
 
 import assert from "node:assert/strict";
-import { app, from, L, put, read, sheet } from "./sheet.mjs";
+import { at, cell, check, done, general, INCH, page, rules, usual } from "./blocks.mjs";
+import { app, from, put } from "./sheet.mjs";
 
 const { carryGeneral, generalAt, generalLine, placesOf, unitChanged } = await from("general.js");
 const { carryTitle } = await from("title-block.js");
@@ -11,58 +12,6 @@ const { typed } = await from("read-general.js");
 const { byStandard } = await from("iso-tolerances.js");
 const { setUnit } = await from("proposals.js");
 const { showValue } = await from("values.js");
-
-let failed = 0;
-let count = 0;
-function check(name, body) {
-  count += 1;
-  try {
-    body();
-  } catch (e) {
-    failed += 1;
-    console.error(`${name}: ${e.message.split("\n").slice(0, 14).join("\n   ")}`);
-  }
-}
-
-// A box of rows at the lower right corner. Each row: [height, [[width, text, text...]...]]; a text: [words, right, down, size].
-function block(rows, [left, top] = [480, 440]) {
-  const out = { lines: [], texts: [] };
-  let y = top;
-  const box = (a, b, c, d) => out.lines.push([[a, b], [c, b], false], [[a, d], [c, d], false], [[a, b], [a, d], false], [[c, b], [c, d], false]);
-  for (const [height, cells] of rows) {
-    let x = left;
-    for (const [width, ...texts] of cells) {
-      box(x, y, x + width, y + height);
-      for (const [words, dx, dy, size = 7] of texts) out.texts.push(put(words, x + dx, y + dy, size));
-      x += width;
-    }
-    y += height;
-  }
-  return out;
-}
-// The made-up plate of sheet.mjs, without its line DIMENSIONS IN MM, with this block and these notes.
-function page(number, { rows = [], at, notes = [], unit = "mm", more = () => {} } = {}) {
-  const content = sheet(number, [], L);
-  content.texts = content.texts.filter((t) => t.text !== "DIMENSIONS IN MM");
-  if (unit) content.texts.push(put(unit === "mm" ? "DIMENSIONS IN MM" : "DIMENSIONS ARE IN INCHES", 300, 560, 7));
-  const made = block(rows, at);
-  content.lines.push(...made.lines);
-  content.texts.push(...made.texts, ...notes.map(([t, x, y, size = 7]) => put(t, x, y, size)));
-  more(content);
-  return { ...read(content), content };
-}
-const cell = (width, label, value, size = 9) => [width, [label, 3, 8, 5], ...(value ? [[value, 6, 22, size]] : [])];
-
-// The usual block: a small label in the corner of each cell, its value below.
-const usual = ({ title = "COVER PLATE", number = "PD-1042", rev = "C", material = "6061-T6 ALUMINUM", tolerances = [] } = {}) => [
-  [44, [[170, ...tolerances.map((t, i) => [t, 4, 9 + 9 * i, 6])], cell(170, "MATERIAL", material)]],
-  [28, [cell(340, "TITLE", title, 12)]],
-  [28, [cell(150, "DWG NO.", number), cell(40, "REV", rev), cell(70, "SCALE", "1:1"), cell(80, "SHEET", "1 OF 1")]],
-];
-const INCH = ["UNLESS OTHERWISE SPECIFIED", "TOLERANCES:", ".XX ±.01", ".XXX ±.005", "ANGLES ±1°"];
-const general = ({ result }) => result.general;
-const rules = (got) => Object.fromEntries((got.work.drawing.general_tolerance?.rules ?? []).map((r) => [r.for + (r.places ?? ""), [r.upper, r.lower]]));
-const at = (got, text) => generalAt(got.work.dimensions.find((d) => d.text === text), got.work.drawing);
 
 check("the usual block is filled in", () => {
   const { work, result } = page("60", { rows: usual() });
@@ -177,7 +126,8 @@ for (const [name, notes, state] of TRAPS) {
     const got = page("60", { notes });
     assert.equal(got.work.drawing.general_tolerance, undefined, JSON.stringify(general(got)));
     assert.equal(general(got).state, state, JSON.stringify(general(got)));
-    assert.equal(at(got, "60"), "");
+    if (state === "doubt") assert.match(at(got, "60"), /^General tolerance: not clear /, "the size asks");
+    else assert.equal(at(got, "60"), "");
   });
 }
 check("names in one column and values in the next, and words that go on for all", () => {
@@ -300,6 +250,8 @@ check("SEE NOTE is no material: the note has it", () => {
     ["SEE NOTE 2", "1. ALUMINUM 6061-T6", null, []],
     ["AS NOTED", null, null, []],
     ["SIEHE HINWEIS 1", "1. S235JR", null, ["S235JR"]],
+    ["TBD", null, null, []],
+    ["TO BE DETERMINED", null, null, []],
   ]) {
     const { work, result } = page("60", { rows: usual({ material: words }), notes: note ? [[note, 480, 60]] : [] });
     assert.deepEqual([work.drawing.title_block.material, result.title.material.others, result.title.material.says], [text, others, text ? null : words], words);
@@ -320,8 +272,4 @@ check("another page: what the person said goes along, what page 1 says is only o
   }
 });
 
-if (failed) {
-  console.error(`${failed} of ${count} failed`);
-  process.exit(1);
-}
-console.log(`title block and general tolerance: ${count} cases: ok`);
+done("title block and general tolerance");

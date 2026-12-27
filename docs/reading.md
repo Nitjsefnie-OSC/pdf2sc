@@ -103,7 +103,7 @@ When a saved work is opened again and an open proposal in it says something else
 
 ## The title block
 
-Name, number, revision and material are filled in when a value stands at its label: in the same text (`MATERIAL: STEEL`), in the same cell, or in the cell beside it when another row of the block is made in the same way. English and German labels are known. A text without a label, such as a name in large letters, is only offered, and so are two different answers, the number of the *part*, and a text that holds a second field. `SEE NOTE 1` is no value: the page shows it and offers the note with this number, and `MATERIAL: ...` in a note is filled in. The list of changes is no title block: its letters and dates are never taken. Each value says "From the drawing", and you can change it. An empty field stops nobody.
+Name, number, revision and material are filled in when a value stands at its label: in the same text (`MATERIAL: STEEL`), in the same cell, or in the cell beside it when another row of the block is made in the same way. English and German labels are known. A text without a label, such as a name in large letters, is only offered, and so are two different answers, the number of the *part*, and a text that holds a second field. `TBD` is no value. `SEE NOTE 1` is none either: the page shows it and offers the note with this number, and `MATERIAL: ...` in a note is filled in. The list of changes is no title block: its letters and dates are never taken. Each value says "From the drawing", and you can change it. An empty field stops nobody.
 
 ## The general tolerance
 
@@ -120,7 +120,11 @@ Below each size in step 2 stands what it gets and why: "General tolerance ±0.00
 
 The number of decimals is that of the drawing: `.500` stays `.500` in the list, in the file and in the plugin.
 
-**A text is taken as a whole or not at all.** With one word in it that the page does not know, as in `HOLE TOLERANCE ±.002`, with two values for the same sizes, with a unit that is not the one of the sheet, or in the list of changes, nothing is filled in: the page shows the text and the reason, and you say what holds. The same goes for a table that is only half understood: `.XXX` without a value, a value whose name stands on its right, `.XX = .01` without a ±.
+**A text is taken as a whole or not at all.** With one word in it that the page does not know, as in `HOLE TOLERANCE ±.002`, with two values for the same sizes, with a unit that is not the one of the sheet, or in the list of changes, nothing is filled in: the page shows the text and the reason, and you say what holds. The same goes for a table that is only half understood: `.XXX` without a value, a value whose name stands on its right, `.XX = .01` without a ±. `ALL DIMENSIONS ±0.1` and `ISO 2768-2-K` are asked, too.
+
+**Words that limit a tolerance** often stand in a line of their own: `OVER 100 MM` or `DRILLED HOLES` below `TOLERANCES ±0.5`, a second value such as `HOLES ±0.1`, a material. The page looks at the lines right around the value for them, up to the next note or field of the title block (`web/page/read-limited.js`). It does not work out which sizes are meant. Such a value is used for none, also not for those that it would cover, and the page shows it together with the words. A note that only looks like a limit is asked too.
+
+**When it is not clear**, each size without a tolerance of its own says so: "General tolerance: not clear which one the drawing gives here".
 
 **A sheet can contradict itself**, as with `ALL TOLERANCES ±0.05` in a note and `TWO PLACE DECIMAL ±0.5` in the title block. The page does not choose. It shows both sides, each with a button, and uses none until you press one.
 
@@ -130,7 +134,9 @@ A number at a surface sign, in a tolerance frame or beside a size is never asked
 
 When nothing is found, the page says so and assumes nothing. It also says when a picture covers a part of the page, or when the only text about tolerances stands close to a size. You can choose one with a press. It is then called ASSUMED at each size and in the file.
 
-On another page of the same PDF, what you chose or typed goes along. What the page before says is offered there and not used by itself: it can be a drawing of another part.
+On another page of the same PDF, what you chose or typed goes along. What the page before says is offered there and not used by itself: it can be a drawing of another part. What was only assumed does not go along to a page that says something itself.
+
+**A saved work** keeps its general tolerance. When it says that it is from the drawing and the page reads other values there now, both are shown, at each size it says "from your saved work", and one press takes that of the drawing. In a work from before 2026-12-27 it does not say which sizes stand in a box: they get their mark when you choose a general tolerance.
 
 ## How well it works
 

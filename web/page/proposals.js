@@ -26,7 +26,8 @@ export function nameOf({ reference, words }) {
 }
 
 // app.reading: {result, hints: Map(id -> [text]), places: Map(id -> four corners), looks: Set(id) of the sizes that
-// need a look of their own, absent: sizes that are read here but not in a saved work, over, before}, or null.
+// need a look of their own, absent: sizes that are read here but not in a saved work, over, before, roles: Map(id -> role)
+// for a work from before there were roles (general.js)}, or null.
 // `fresh`: a new work. A saved one holds what the person kept, and gets nothing added. `other`: the drawing as it was on
 // the page before.
 export function propose(work, result, fresh = true, other = undefined) {
@@ -36,7 +37,9 @@ export function propose(work, result, fresh = true, other = undefined) {
   const before = { turn: drawing.turn };
   const looks = new Set();
   const absent = [];
-  app.reading = { result, hints, places, looks, absent, over: 0, before };
+  const roles = new Map();
+  const older = !fresh && !drawing.general_tolerance && !dimensions.some((d) => d.role);
+  app.reading = { result, hints, places, looks, absent, over: 0, before, roles };
   app.result = result;
   if (fresh) giveUnit(work, result, other);
   if (result.state !== "read") return;
@@ -52,6 +55,8 @@ export function propose(work, result, fresh = true, other = undefined) {
       if (!dimensions.some((d) => d.read_by.who === "person" && d.kind === s.kind && d.value === s.value)) absent.push({ why: "absent", text: [s.text, s.words].filter(Boolean).join(" "), box: s.box });
       continue;
     }
+    const role = s.reference ? "reference" : s.basic ? "basic" : null;
+    if (older && old && role) roles.set(old.id, role);
     const d = old ?? {
       id: `d${dimensions.length + 1}`,
       kind: s.kind,
@@ -70,7 +75,7 @@ export function propose(work, result, fresh = true, other = undefined) {
       other_readings: s.others.slice(0, 5),
       corrected_from: null,
       confirmed: false,
-      ...(s.reference ? { role: "reference" } : s.basic && { role: "basic" }),
+      ...(role && { role }),
     };
     if (!old) {
       if (dimensions.length >= MOST) {

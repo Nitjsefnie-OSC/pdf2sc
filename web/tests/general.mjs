@@ -197,3 +197,39 @@ await test("a basic size that is marked by hand stays one", {}, async (h) => {
   await h.says("Added");
   assert.match((await h.rows())[0], /No general tolerance: a basic size is exact\./);
 });
+
+await test("a saved work from before, or with another value, is told", {}, async (h) => {
+  const words = [[195, 204, "76.2"], [100, 60, "DIMENSIONS IN MM"], [100, 40, "SCALE 1:1"], [100, 340, "GENERAL TOLERANCES \\2610.3"]];
+  const again = async (name, bytes, change) => {
+    const drawing = await h.file(`${name}.pdf`, bytes);
+    await h.choose(drawing);
+    await h.says("The page has read this drawing");
+    await step(h, 3);
+    const saved = await h.save();
+    change(saved);
+    await h.click("another");
+    await h.choose(drawing, await h.file(`${name}-changed.pdf2sc.json`, JSON.stringify(saved)));
+    await h.until(`!${h.id("work")}.hidden`);
+    await step(h, 2);
+  };
+  // From before the general tolerance: it holds none, and does not say that the size stands in a box.
+  await again("old", plain(words, "190 201.5 32 13 re S"), ({ drawing, dimensions }) => {
+    delete drawing.general_tolerance;
+    for (const d of dimensions) delete d.role;
+  });
+  await h.click("general-use");
+  assert.match((await h.rows())[0], /No general tolerance: a basic size is exact\./);
+  await step(h, 3);
+  assert.equal((await h.save()).dimensions[0].role, "basic", "the plugin has to know it too");
+  await h.click("another");
+  // A value in the file that is not the one of the drawing.
+  await again("other", plain(words), ({ drawing }) => Object.assign(drawing.general_tolerance.rules[0], { upper: 5, lower: -5 }));
+  assert.match(await h.text("general-text"), /from your saved work: ±5\. But the drawing says: GENERAL TOLERANCES ±0\.3\./);
+  assert.match((await h.rows())[0], /General tolerance ±5 mm, from your saved work, not what the page reads on the drawing\./);
+  await h.picture("other");
+  await step(h, 3);
+  assert.match(await h.text("general-saved"), /But the drawing says: GENERAL TOLERANCES ±0\.3\./);
+  await step(h, 2);
+  await h.click("general-use");
+  assert.match((await h.rows())[0], /General tolerance ±0\.3 mm, on the drawing\./);
+});

@@ -2,6 +2,7 @@
 // whole or not at all: one word that is not known here, and the page asks. How such notes are written: the sources in
 // docs/decisions/56-general-tolerance.md. Original code.
 
+import { isRange, limitOf } from "./read-limited.js";
 import { middle } from "./read-texts.js";
 import { tidy } from "./read-words.js";
 import { parseTolerance } from "./values.js";
@@ -33,6 +34,9 @@ const FILLER = new Set(("SPECIFIED NOTED STATED GIVEN SHOWN INDICATED NOT WHERE 
 const UNITS = { MM: "mm", MILLIMETERS: "mm", MILLIMETRES: "mm", INCH: "inch", INCHES: "inch" };
 // What only a table of tolerances has: .XX, or PLACE DECIMAL. With a number that is not understood it is asked.
 const TABLE = /(?:^|[^A-Z\d])X{0,3}[.,]X{1,5}(?![A-Z\d])|\bPLACES?[ -]DEC/i;
+// Of all sizes, without the word tolerance: ALL DIMENSIONS ±0.1. And a standard that is not read: ISO 2768-2-K. Both are asked.
+const EACH = /(?:^|[^A-Z])(?:ALL|DIMENSIONS?|DIMS?|SIZES|ALLE|MA(?:SS|ß)E)(?![A-Z])/i;
+const NAMED = /ISO ?(?:2768|13920)(?!\d)/i;
 const LONG = 500; // letters of the text in the file (docs/format.md)
 const MOST = 12; // values in it
 
@@ -210,7 +214,7 @@ function sorted(list, runs, title, changed, doubt) {
     else if (s.unknown.length && !s.standard && s.turns.length && s.turns.every(Boolean) && (s.angular || title(r))) out.angles.push(r); // MACH ±1° BEND ±2°
     else if (s.unknown.length) {
       // UNLESS OTHERWISE SPECIFIED, FINISH 125 says nothing about tolerances; HOLE TOLERANCE ±.002 does.
-      if (s.standard || (s.speaks && /\d/.test(r.text)) || placed(s) || (s.unless && s.rules.length && s.unknown.length < 3) || (TABLE.test(r.text) && /\d/.test(r.text))) doubt(r, "words");
+      if (s.standard || NAMED.test(r.text) || (s.turns.length && (EACH.test(r.text) || isRange(tidy(r.text)))) || (s.speaks && /\d/.test(r.text)) || placed(s) || (s.unless && s.rules.length && s.unknown.length < 3) || (TABLE.test(r.text) && /\d/.test(r.text))) doubt(r, "words");
     } else if ((says || s.free) && goesOn(r, runs)) doubt(r, "words");
     else if (says && !title(r) && under(r, s, runs)) doubt(r, "alone");
     else if (says) out[strong(s) ? "used" : "weak"].push({ r, s });
@@ -267,7 +271,7 @@ export function generalOf(runs, others, units) {
     const { upper, lower, turned } = v.s.free;
     for (const { r } of found) named.add(r);
     if (found.length === 1 && (what.for === "angle" || !turned)) used.push({ r: v.r, name: found[0].r, s: { ...v.s, rules: [{ ...what, upper, lower }], speaks: found[0].s.speaks } });
-    else if (found.length || others.get(v.r) === "title") doubt(v.r, "alone");
+    else if (found.length || others.get(v.r) === "title" || EACH.test(v.r.text)) doubt(v.r, "alone");
     else nameless.push(v.r);
   }
   const away = (a, b) => Math.hypot(...middle(a).map((c, i) => c - middle(b)[i])) / a.size;
@@ -289,13 +293,26 @@ export function generalOf(runs, others, units) {
   const none = { text: "", rules: [], standard: null, unit: null, place: null, angles: angles.map((r) => tidy(r.text).slice(0, 120)).slice(0, 3) };
   if (!sure.length) {
     if (!doubts.length) for (const { r, s } of labels) if (s.speaks) doubt(r, "empty");
-    if (!doubts.length) for (const { r, s } of besides) if (s.speaks || s.standard || TABLE.test(r.text) || (s.unless && s.rules.length)) doubt(r, "beside");
+    if (!doubts.length) for (const { r, s } of besides) if (s.speaks || s.standard || NAMED.test(r.text) || TABLE.test(r.text) || (s.unless && s.rules.length)) doubt(r, "beside");
     return { state: doubts.length ? "doubt" : "none", ...none, doubts: doubts.slice(0, 6) };
+  }
+  // A value that other words can limit is not taken for all sizes, and no press takes it for them.
+  const taken = new Set(sure.flatMap(({ r, name }) => [r, name]));
+  const around = {
+    texts: runs.filter((r) => !taken.has(r) && (others.get(r) === "joined" || !NEVER.has(others.get(r))) && r.text.length < LONG),
+    values: new Set([...list, ...besides].filter(({ s }) => s.unknown.length && s.turns.some((turned) => !turned)).map(({ r }) => r)),
+    isSize: (r) => !others.has(r),
+  };
+  const limits = new Map(); // each limit once
+  for (const one of sure.slice(0, 60)) {
+    const by = [one.r, one.name].filter(Boolean).map((r) => limitOf(r, around)).find(Boolean);
+    if (by && !limits.has(by)) limits.set(by, one);
   }
   const clear = together(sure);
   const inUnits = [...new Set(sure.flatMap(({ s }) => [...s.units]))];
   const text = wordsOf(sure);
-  if (!clear) doubts.unshift(...sidesOf(sure));
+  if (!clear) doubts.unshift(...sidesOf(sure).map(({ use, ...side }) => (use && !limits.size ? { ...side, use } : side)));
+  doubts.unshift(...[...limits].map(([by, one]) => ({ text: `${wordsOf([one]).slice(0, 120)}, and beside it ${tidy(by.text).slice(0, 120)}`, why: "limited" })));
   if (new Set([...units, ...inUnits]).size > 1) doubts.unshift({ text: text.slice(0, 120), why: "unit" });
   const place = sure.every(({ r }) => others.get(r) === "title") ? "in the title block" : "on the drawing";
   return { ...none, state: doubts.length ? "doubt" : "read", text, ...clear, unit: inUnits[0] ?? null, place, doubts: doubts.slice(0, 6) };

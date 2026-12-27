@@ -13,20 +13,6 @@ jobs:
       - run: python3 scripts/test_check.py
       - run: python3 scripts/test_download.py
       - run: python3 scripts/check.py
-  # Temporary, for #57.
-  facts:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run: {working-directory: plugin}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
-      - run: |
-          rustup toolchain install 1.99.1 --profile minimal --target wasm32-unknown-unknown
-          rustup default 1.99.1
-      - run: sh ci/install-tools.sh "$RUNNER_TEMP/tools"
-      - run: python3 ci/facts.py solidcraft-cli
   # The SolidCraft plugin (#7): built and tested without a window. Nothing is released.
   plugin:
     runs-on: ubuntu-latest

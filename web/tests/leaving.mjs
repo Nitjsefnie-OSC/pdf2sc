@@ -93,6 +93,7 @@ await test("leaving a form", {}, async (h) => {
 
   // Only a point is moved, or only one of the other fields is changed: this counts too.
   await row(h, 1);
+  await h.click("move");
   await (await h.dragTo(plate(120, 80), plate(100, 80)))();
   await keeps(h, "a moved point", () => h.click("to-3"), "value", "120");
   await lose(h, () => h.click("cancel"));

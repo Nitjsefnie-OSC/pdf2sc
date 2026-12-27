@@ -53,7 +53,8 @@ const CASES = [
   ["2X Ø20 4 PLACES", [], H, { value: 20, says: /4/ }],
   // Two numbers and an x (review, 6).
   ["10 x 60", [], L, { value: 60, count: 10, says: /10 by 60/, other: "10" }],
-  ["4x Ø20", [], H, { value: 20, count: 4, together: true }],
+  // This sheet has only one such circle, so the count is a doubt (#58; with four of them: count.mjs).
+  ["4x Ø20", [], H, { value: 20, count: 4, says: /says 4, but the page finds 1 circle of this size/ }],
   // Units and signs that would change the meaning.
   ["60 ±0.1 mm", [], L, { value: 60, tolerance: [0.1, -0.1], together: true }],
   ["60 [9.99]", [], L, { value: 60, says: /9\.99/ }],

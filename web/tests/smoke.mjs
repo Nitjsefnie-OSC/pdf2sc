@@ -139,11 +139,14 @@ await test("the whole work with a mouse", {}, async (h) => {
   await press(plate(60 + 15 * Math.cos(2.4), 40 + 15 * Math.sin(2.4)));
   assert.equal(await chosen(), "d2");
   await picture("4-marks");
+  await click("move");
   const release = await h.dragTo(round(60, 40, 15)[0], plate(60 + 15, 40));
   await picture("5-magnifier");
   await release();
   assert.match(await text("measured"), /That fits/);
-  await h.key("Escape"); // the point was moved: the page asks
+  await click("move"); // done; the point was moved, so the page asks
+  await run(`${h.id("view")}.focus()`);
+  await h.key("Escape");
   await click("ask-yes");
   await h.until(`${h.id("dimension")}.hidden`);
 

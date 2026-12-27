@@ -23,7 +23,7 @@ export function nameOf({ reference, words }) {
 }
 
 // app.reading: {result, hints: Map(id -> [text]), places: Map(id -> four corners), looks: Set(id) of the sizes that
-// need a look of their own, absent: sizes that are read here but not in a saved work, over, before}, or null.
+// need a look of their own, alike: Map(id -> {points, others}): the mark that was read and the other circles that its count means, absent: sizes that are read here but not in a saved work, over, before}, or null.
 // `fresh`: a new work. A saved one holds what the person kept, and gets nothing added. `other`: the drawing as it was on
 // the page before.
 export function propose(work, result, fresh = true, other = undefined) {
@@ -32,8 +32,9 @@ export function propose(work, result, fresh = true, other = undefined) {
   const places = new Map();
   const before = { turn: drawing.turn };
   const looks = new Set();
+  const alike = new Map();
   const absent = [];
-  app.reading = { result, hints, places, looks, absent, over: 0, before };
+  app.reading = { result, hints, places, looks, alike, absent, over: 0, before };
   app.result = result;
   if (fresh) giveUnit(work, result, other);
   if (result.state !== "read") return;
@@ -77,6 +78,7 @@ export function propose(work, result, fresh = true, other = undefined) {
     const other = old && !old.confirmed ? unlike(old, s) : null;
     hints.set(d.id, other ? [other, ...s.hints] : s.hints);
     places.set(d.id, s.box);
+    if (s.alike?.length) alike.set(d.id, { points: s.points, others: s.alike });
     if (s.look || other) looks.add(d.id);
   }
   if (!fresh || !result.sizes.length) return;

@@ -14,7 +14,7 @@ console.warn = () => {}; // pdf.js misses the canvas of a browser, which reading
 const pdfjs = await plainly("pdf.min.mjs");
 console.warn = warn;
 pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(resolve(process.argv[2], "pdf.worker.min.mjs")).href;
-const [{ content }, { readPage }, { drawMarks, picture }, { apply, circle, distance, viewMatrix }, { doubt }, { showShort }] = [await from("content.js"), await from("read.js"), await from("paint.js"), await from("geometry.js"), await from("judge.js"), await from("values.js")];
+const [{ content }, { readPage }, { drawMarks, numbers, picture }, { apply, circle, distance, viewMatrix }, { doubt, partners }, { showShort }, { gripsOf }] = [await from("content.js"), await from("read.js"), await from("paint.js"), await from("geometry.js"), await from("judge.js"), await from("values.js"), await from("grips.js")];
 
 const folder = new URL("../../tests/drawings/", import.meta.url);
 async function open(name) {
@@ -32,7 +32,7 @@ async function open(name) {
 }
 
 // Draws the marks as the page does and writes down what is written and how many lines are dashed.
-function draw({ work, reading }, [w, h], more = 1, chosen = null) {
+function draw({ work, reading }, [w, h], more = 1, chosen = null, gripped = false) {
   const written = [];
   const lines = []; // [from, to]
   let [dashed, last] = [0, null];
@@ -43,8 +43,11 @@ function draw({ work, reading }, [w, h], more = 1, chosen = null) {
   const zoom = Math.min(w / (lies ? page.height : page.width), h / (lies ? page.width : page.height)) * 0.96 * more;
   const m = viewMatrix(turn, zoom, [page.width / 2, page.height / 2], [w / 2, h / 2]);
   const { others, joined = [] } = reading.result;
-  const labels = drawMarks(c, m, work, { chosen, room: [w, h], places: reading.places, avoid: [...others.map((o) => o.box), ...joined], reading });
-  return { labels, written, dashed, lines, m };
+  const d = gripped && work.dimensions.find((o) => o.id === chosen);
+  const boxes = [...others.map((o) => o.box), ...joined];
+  const grips = d ? gripsOf(m, d.points, d.kind, [w, h], numbers(m, reading.places, boxes)) : [];
+  const labels = drawMarks(c, m, work, { chosen, grips, room: [w, h], places: reading.places, avoid: [...others.map((o) => o.box), ...joined], reading });
+  return { grips, labels, written, dashed, lines, m };
 }
 
 // The box of the letters of a text on the screen; without a pixel at each side.
@@ -129,6 +132,48 @@ await check("the chosen one has its tag, also when all its words have no room", 
   }
 });
 
+// A small hole is what the person has to see: neither its own tag nor a grip lies on it (#58).
+await check("the tag of a chosen hole lies on no hole of it and on no grip", () => {
+  let seen = 0;
+  for (const { name, work, reading } of drawings.values()) {
+    for (const [size, more] of [[PHONE, 1], [PHONE, 2.5], [DESK, 1]]) {
+      for (const d of work.dimensions.filter((o) => o.kind === "diameter" && o.points.length)) {
+        for (const gripped of [false, true]) {
+          const { labels, grips, m } = draw({ work, reading }, size, more, d.id, gripped);
+          const { centre, radius } = circle(...d.points.map((q) => apply(m, q)));
+          if (centre[0] < 0 || centre[1] < 0 || centre[0] > size[0] || centre[1] > size[1] || radius > 60) continue;
+          const { x, y, w, h } = labels.get(d.id);
+          const away = ([a, b]) => Math.hypot(Math.max(0, Math.abs(a - x) - w / 2), Math.max(0, Math.abs(b - y) - h / 2));
+          const where = `${name}: ${d.text}, ${size}, ${more}`;
+          for (const hole of [centre, ...partners(d, reading).map((q) => apply(m, q))]) assert.ok(away(hole) > radius, `${where}: its tag lies on a hole`);
+          for (const { grip } of grips) {
+            assert.ok(away(grip) > 11, `${where}: its tag lies on a grip`);
+            assert.ok(Math.abs(distance(grip, centre) - radius) > 14, `${where}: a grip lies on the line of the hole`);
+            const own = reading.places.get(d.id).map((q) => apply(m, q));
+            const [xs, ys] = [own.map((q) => q[0]), own.map((q) => q[1])];
+            assert.ok(grip[0] < Math.min(...xs) - 10 || grip[0] > Math.max(...xs) + 10 || grip[1] < Math.min(...ys) - 10 || grip[1] > Math.max(...ys) + 10, `${where}: a grip lies on its number`);
+          }
+          seen += 1;
+        }
+      }
+    }
+  }
+  assert.ok(seen > 60, `${seen}`);
+});
+
+await check("a count shows as many holes as it says", () => {
+  let seen = 0;
+  for (const { name, work, reading } of drawings.values()) {
+    for (const d of work.dimensions.filter((o) => o.kind === "diameter" && o.count > 1)) {
+      assert.equal(partners(d, reading).length, d.count - 1, `${name}: ${d.text}`);
+      // Once the mark is at another circle, the page does not know which others belong to it.
+      assert.deepEqual(partners({ ...d, points: d.points.map(([x, y]) => [x + 5, y]) }, reading), []);
+      seen += 1;
+    }
+  }
+  assert.ok(seen >= 8, `${seen}`);
+});
+
 await check("what is not sure is said at one place", () => {
   const { work, reading } = drawings.get("01");
   const { drawing, dimensions } = work;
@@ -170,7 +215,8 @@ await check("the line of a tag starts at its mark", () => {
         if (d.kind === "length") assert.ok(distance(from, [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2]) < 1, where);
         else if (d.kind === "diameter" && p.length) {
           const { centre, radius } = circle(...p);
-          assert.ok(Math.abs(distance(from, centre) - radius) < 1, where);
+          const off = distance(from, centre) - radius; // the ring stands around a small circle (#58)
+          assert.ok(off > -1 && off < 6, where);
         } else if (p.length) assert.ok(p.some((q) => distance(from, q) < 1), where);
       }
     }

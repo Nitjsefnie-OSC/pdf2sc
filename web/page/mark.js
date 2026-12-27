@@ -4,6 +4,7 @@
 
 import { around, distance } from "./geometry.js";
 import { compare, doubt, flags, told } from "./judge.js";
+import { moveMark, placed, showMove } from "./move.js";
 import { newOffers, showOffer } from "./offer.js";
 import { parseTolerance, parseValue, showCount, showTolerance, showValue } from "./values.js";
 import { hintsOf, isRead, parts, showConfirm, showOthers } from "./proposals.js";
@@ -181,6 +182,7 @@ function markPlace() {
     full(points) {
       draft.points = points;
       $("place").hidden = true;
+      showMove(true);
       live();
     },
   });
@@ -211,6 +213,7 @@ function openForm(kind, points, old = null) {
   prefill = "";
   showDoubt(old, kind);
   $("place").hidden = !old || note || points.length > 0;
+  showMove(!absent);
   $("note").value = (note && old?.text) || "";
   $("about").value = old?.about ?? "thread";
   $("name").value = old?.name ?? "";
@@ -287,7 +290,7 @@ export function choose(id) {
   openForm(d.kind, d.points, d);
   const place = app.reading?.places.get(id);
   app.stage.reveal(d.points.length ? d.points : place ?? []);
-  say(d.points.length ? `Dimension ${app.work.dimensions.indexOf(d) + 1} is marked on the drawing. Drag a point to move it.` : place ? "This number was read here, but belongs to no line yet." : "This size has no place on the drawing.");
+  say(d.points.length ? placed(d) : place ? "This number was read here, but belongs to no line yet." : "This size has no place on the drawing.");
   rowOf(id).scrollIntoView({ block: "nearest" });
 }
 
@@ -376,6 +379,7 @@ export function startMark() {
   $("unreadable").onclick = giveUp;
   $("delete").onclick = remove;
   $("place").onclick = markPlace;
+  $("move").onclick = (e) => moveMark(!app.stage.moving, e.detail === 0);
   $("cancel").onclick = stopMark;
   $("stop-mark").onclick = stopMark;
   for (const key of ["part_name", "drawing_number", "revision", "material", "scale"]) {

@@ -97,6 +97,13 @@ export function doubt(d, drawing, reading) {
   return why && { flag: "unsure", sign: "?", text: `Not sure: ${why}` };
 }
 
+// The middles of the other circles that the count of a size means (read-count.js). None once its mark is another one: they
+// were found for the circle that was read.
+export function partners(d, reading) {
+  const found = reading?.alike?.get(d.id);
+  return found && d.points.length === found.points.length && d.points.every((p, i) => distance(p, found.points[i]) < 0.1) ? found.others : [];
+}
+
 // All that the list says about a dimension, the doubt first.
 export function told(d, drawing, reading) {
   const why = doubt(d, drawing, reading);

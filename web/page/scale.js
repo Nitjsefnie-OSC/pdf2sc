@@ -42,6 +42,7 @@ const scaleTask = () => ({
     $("scale-form").hidden = true;
   },
   stop: "scale",
+  grips: true,
 });
 
 // What is typed in step 1 and not kept yet: the known length, or a turn while its field has the focus.

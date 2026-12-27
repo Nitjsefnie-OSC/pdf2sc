@@ -6,6 +6,7 @@ import { MAX_BYTES, read, write } from "./check.js";
 import * as engine from "./engine.js";
 import { pointAt, startGuide } from "./guide.js";
 import { choose, openNext, showStep2, startMark, startOther, stopMark } from "./mark.js";
+import { moveMark } from "./move.js";
 import { giveUnit, propose, showReading, startProposals } from "./proposals.js";
 import { showSave, startSave } from "./save.js";
 import { showScale, startScale, stopScale } from "./scale.js";
@@ -287,7 +288,8 @@ function start() {
     pick: choosePlace,
     cancel() {
       if (app.step === 1) stopScale();
-      if (app.step === 2) stopMark();
+      if (app.step === 2 && app.stage.moving) moveMark(false);
+      else if (app.step === 2) stopMark();
     },
     detail,
     point: pointAt,

@@ -2,12 +2,16 @@
 // open about it by a sign and a dashed line, not only by its color. Original code.
 
 import { apply, circle, distance, toSegment, turnedSize, viewMatrix } from "./geometry.js";
-import { doubt, KINDS, POINTS } from "./judge.js";
+import { drawGrips } from "./grips.js";
+import { doubt, KINDS, partners, POINTS } from "./judge.js";
 import { showCount, showShort, showTolerance, showValue } from "./values.js";
 
 const COLORS = { fine: "#1f5fbf", open: "#b3261e", chosen: "#8a3d00", next: "#5b2ca0" };
 
 const STUB = 34;
+
+// The ring that marks a circle: on its line, but around a small one, which it would cover.
+const ringOf = (radius) => radius + Math.max(0, Math.min(5.5, (30 - radius) / 3));
 
 // `free`: while a person reads the number and types it, no line runs where numbers stand, such as in the middle of a
 // length. Near its points the mark is always as large on the screen, so the number is free after zooming in.
@@ -26,7 +30,7 @@ function shape(d, m, free = false) {
     if (free) return { lines: [stub(a, b), stub(b, a)], ticks, from: b, label: [b[0] + 40 * ny, b[1] - 40 * nx] };
     return { lines: [[a, b]], ticks, mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], away: Math.atan2(up * ny, up * nx), label: [(a[0] + b[0]) / 2 + 18 * up * nx, (a[1] + b[1]) / 2 + 18 * up * ny] };
   }
-  if (d.kind === "note") return { lines: [], dots: p, from: p[0], label: [p[0][0], p[0][1] - 20] };
+  if (d.kind === "note") return { lines: [], spot: p[0], from: p[0], label: [p[0][0], p[0][1] - 20] };
   if (d.kind === "angle") {
     const [c, a, b] = p;
     const r = Math.min(distance(c, a), distance(c, b), 22);
@@ -44,9 +48,10 @@ function shape(d, m, free = false) {
     const [from, by, to] = p.map((q) => Math.atan2(q[1] - centre[1], q[0] - centre[0]));
     const on = (a) => (a - from + 4 * Math.PI) % (2 * Math.PI);
     const out = [(p[1][0] - centre[0]) / radius, (p[1][1] - centre[1]) / radius];
-    return { lines: [free ? stub(p[1], centre) : [centre, p[1]]], dots: p, arc: [centre, radius, from, to, on(by) > on(to)], from: p[1], label: [p[1][0] + 20 * out[0], p[1][1] + 20 * out[1]] };
+    return { lines: [free ? stub(p[1], centre) : [centre, p[1]]], on: p, arc: [centre, ringOf(radius), from, to, on(by) > on(to)], from: p[1], label: [p[1][0] + 20 * out[0], p[1][1] + 20 * out[1]] };
   }
-  return { lines: [], dots: p, arc: [centre, radius, 0, 2 * Math.PI, false], label: [centre[0] + (radius + 14) * Math.SQRT1_2, centre[1] - (radius + 14) * Math.SQRT1_2] };
+  const ring = ringOf(radius);
+  return { lines: [], arc: [centre, ring, 0, 2 * Math.PI, false], label: [centre[0] + (ring + 14) * Math.SQRT1_2, centre[1] - (ring + 14) * Math.SQRT1_2] };
 }
 
 // The box around a text that belongs to no line yet, or that is chosen.
@@ -75,6 +80,11 @@ function boxAt(corners, m) {
   return { p, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
 }
 
+const asBox = ({ x0, y0, x1, y1 }, more = 0) => ({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0 + more, h: y1 - y0 + more });
+
+// The numbers of the drawing that stay free, as boxes on the screen.
+export const numbers = (m, places, avoid) => [...(places?.values() ?? []), ...avoid].map((o) => asBox(boxAt(o, m)));
+
 export function drawSpot(c, m, corners) {
   stroke(c, around(corners, m, 5), COLORS.chosen, 3, false);
 }
@@ -92,14 +102,35 @@ function trace(c, s) {
   }
 }
 
-function dot(c, [x, y], r, color) {
+// The place of a note: a filled diamond, for a small round looks like a hole.
+function diamond(c, [x, y], color) {
   c.beginPath();
-  c.arc(x, y, r, 0, 2 * Math.PI);
-  c.fillStyle = "#fff";
+  c.moveTo(x, y - 7);
+  for (const p of [[x + 7, y], [x, y + 7], [x - 7, y]]) c.lineTo(...p);
+  c.closePath();
+  c.fillStyle = color;
   c.fill();
-  c.lineWidth = 2.5;
-  c.strokeStyle = color;
+  c.lineWidth = 2;
+  c.strokeStyle = "#fff";
   c.stroke();
+}
+
+// What a tag keeps free of a mark, as small boxes: along its lines and round, and a small circle as a whole.
+function covered({ lines, arc, spot, on }) {
+  const out = [];
+  const add = ([x, y], side = 8) => out.push({ x, y, w: side, h: side });
+  for (const [a, b] of lines) {
+    const n = Math.min(80, Math.ceil(distance(a, b) / 10));
+    for (let i = 0; i <= n; i += 1) add([a[0] + ((b[0] - a[0]) * i) / (n || 1), a[1] + ((b[1] - a[1]) * i) / (n || 1)]);
+  }
+  if (spot) add(spot, 14);
+  if (on) on.forEach((p) => add(p));
+  else if (arc && !lines.length) {
+    const [[x, y], r] = arc;
+    if (r < 40) add([x, y], 2 * r + 5);
+    else for (let i = 0; i < 48; i += 1) add([x + r * Math.cos((i * Math.PI) / 24), y + r * Math.sin((i * Math.PI) / 24)]);
+  }
+  return out;
 }
 
 // The nearest free place for a tag around the point (x, y): {x, y, w, h}, or null when all is taken by a number of the
@@ -158,10 +189,11 @@ const amount = (d) => `${showCount(d)} ${showValue(d)} ${showTolerance(d.toleran
 // Draws all marks, then their tags over them: the value as it stands on the drawing, and a sign only where the page is not
 // sure (#31). `values` writes them in full; `room` is the size of the picture or the screen: a tag of a mark that is seen
 // there does not leave it. Where no place is free there is no tag: the number of the drawing is worth more. Returns where the
-// tags are: id -> {x, y, w, h, full}; full: all that was to be written there is written and in sight.
-export function drawMarks(c, m, work, { chosen = null, values = false, room = null, places = null, avoid = [], reading = null } = {}) {
+// tags are: id -> {x, y, w, h, full}; full: all that was to be written there is written and in sight. `now`: {kind, points} of
+// the chosen one while it is moved; `grips`: gripsOf (grips.js), no tag stands on them.
+export function drawMarks(c, m, work, { chosen = null, values = false, room = null, places = null, avoid = [], reading = null, now = null, grips = [] } = {}) {
   const size = 15;
-  const all = work.dimensions.map((d) => ({ d, box: d.points.length ? null : places?.get(d.id) })).filter(({ d, box }) => d.points.length || box);
+  const all = work.dimensions.map((d) => (now && d.id === chosen ? { ...d, ...now } : d)).map((d) => ({ d, box: d.points.length ? null : places?.get(d.id) })).filter(({ d, box }) => d.points.length || box);
   all.sort((a, b) => (a.d.id === chosen) - (b.d.id === chosen)); // the chosen one on top
   // The numbers that were read stay free: a person has to see them to confirm them.
   const texts = [...(places?.values() ?? [])].map((o) => boxAt(o, m));
@@ -179,10 +211,14 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
     mark.texts = [value.length > 45 ? `${value.slice(0, 44)}...` : value, showShort(d)].map((t) => `${t} ${mark.sign}`.trim()).concat(why ? why.sign : []);
     mark.whole = value.length <= 45;
   }
+  // The other circles that the count of the chosen one means: 4 HOLES shows four.
+  const one = all.find(({ d, shape: s }) => d.id === chosen && d.kind === "diameter" && s.arc);
+  const more = one ? partners(one.d, reading).map((p) => ({ lines: [], arc: [apply(m, p), ...one.shape.arc.slice(1)] })) : [];
   c.font = `600 ${size}px system-ui, sans-serif`;
-  const taken = [...texts, ...avoid.map((o) => boxAt(o, m))].map(({ x0, y0, x1, y1 }) => ({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 }));
-  // The circles stay in sight too, where there is room beside them.
-  const rounds = all.flatMap(({ shape: s }) => s.dots ?? []).map(([x, y]) => ({ x, y, w: 8, h: 8 }));
+  const taken = numbers(m, places, avoid);
+  for (const { grip: [x, y] } of grips) taken.push({ x, y, w: 26, h: 26 });
+  // The marks stay in sight too, where there is room beside them: each small round, and all of its own one.
+  const rounds = [...all.map((o) => o.shape), ...more].flatMap((s) => (s.on || s.spot || (s.arc && s.arc[1] < 40) ? covered({ ...s, lines: s.on || s.spot ? [] : s.lines }) : []));
   const labels = new Map();
   // The chosen one and the doubts get their place first.
   const first = ({ d, sign }) => (d.id === chosen ? 0 : sign ? 1 : 2);
@@ -190,11 +226,15 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
     const { d, box: corners, shape: s } = mark;
     const seen = room && [s.label, ...(corners ?? d.points).map((p) => apply(m, p))].some(([x, y]) => x >= 0 && y >= 0 && x <= room[0] && y <= room[1]);
     const at = seen ? (s.mid ?? s.label).map((v, i) => Math.max(20, Math.min(room[i] - 20, v))) : s.label;
-    for (const text of mark.texts) {
-      const from = s.mid ? { least: 18, away: s.away } : {};
-      const any = place(c, at, text, size, taken, seen ? room : null, from);
-      if (!any) continue;
-      const box = (seen && place(c, at, text, size, [...taken, ...rounds], room, from)) || any;
+    const from = s.mid ? { least: 18, away: s.away } : {};
+    const read = d.id === chosen ? places?.get(d.id) : null; // it has a frame (drawSpot)
+    const clear = seen ? [...taken, ...rounds, ...covered(s), ...(read ? [asBox(boxAt(read, m), 14)] : [])] : taken;
+    // On the screen a shorter text beside the marks is better than a longer one on them; the saved picture says all it can.
+    const words = mark.texts.slice(0, 2);
+    const ways = values ? mark.texts.flatMap((t) => [[t, clear], [t, taken]]) : [...words.map((t) => [t, clear]), ...mark.texts.map((t) => [t, taken])];
+    for (const [text, full] of ways) {
+      const box = place(c, at, text, size, full, seen ? room : null, from);
+      if (!box) continue;
       box.full = Boolean(seen) && mark.whole && text === mark.texts[0];
       labels.set(d.id, box);
       taken.push(box);
@@ -211,6 +251,7 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
     c.closePath();
     c.clip("evenodd");
   }
+  for (const s of more) stroke(c, s, COLORS.chosen, 2, false);
   for (const { d, shape: s, color, sign } of all) {
     const box = labels.get(d.id);
     // A tag that stands away from its mark has a thin line to it.
@@ -223,7 +264,7 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
       c.stroke();
     }
     stroke(c, s, color, d.id === chosen ? 4 : 2.5, Boolean(sign));
-    for (const p of s.dots ?? []) dot(c, p, 4, color);
+    if (s.spot) diamond(c, s.spot, color);
   }
   c.restore();
   c.textAlign = "center";
@@ -232,23 +273,22 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
   return labels;
 }
 
-// The points that a person is setting now, or can move, with a cross in each. `next`: where the pointer is while a
-// point is still to come; a line runs there from the last one.
+// The points that a person is setting now, a small cross at each, and the mark that they make. `next`: where the pointer is
+// while a point is still to come; a line runs there from the last one.
 export function drawPoints(c, m, points, kind, next = null) {
   const p = points.map((q) => apply(m, q));
   if (kind && p.length === POINTS[kind]) {
-    if (kind !== "note") stroke(c, shape({ kind, points }, m, true), COLORS.next, 2, kind !== "length");
-  } else {
-    const way = [...(kind === "angle" ? p : p.slice(-1)), ...(next ? [apply(m, next)] : [])];
-    stroke(c, { lines: way.slice(1).map((q, i) => [way[i], q]) }, COLORS.next, 2.5, true);
+    const s = shape({ kind, points }, m, true);
+    stroke(c, s, COLORS.next, 2, kind !== "length");
+    if (s.spot) diamond(c, s.spot, COLORS.next);
+    return;
   }
-  for (const [x, y] of p) {
-    dot(c, [x, y], 11, COLORS.next);
-    c.lineWidth = 1.5;
-    trace(c, { lines: [[[x - 7, y], [x + 7, y]], [[x, y - 7], [x, y + 7]]] });
-    c.stroke();
-  }
+  const way = [...(kind === "angle" ? p : p.slice(-1)), ...(next ? [apply(m, next)] : [])];
+  stroke(c, { lines: way.slice(1).map((q, i) => [way[i], q]) }, COLORS.next, 2.5, true);
+  stroke(c, { lines: p.flatMap(([x, y]) => [[[x - 6, y - 6], [x + 6, y + 6]], [[x - 6, y + 6], [x + 6, y - 6]]]) }, COLORS.next, 2, false);
 }
+
+export const showGrips = (c, grips, active) => drawGrips(c, grips, COLORS.next, active);
 
 export function drawCross(c, [x, y]) {
   for (const [style, w] of [["#ffffffdd", 5], [COLORS.next, 2]]) {
@@ -266,7 +306,7 @@ export function pick(work, m, at, reach, labels) {
   for (const d of work.dimensions) {
     if (!d.points.length) continue;
     const s = shape(d, m);
-    let away = Math.min(Infinity, ...s.lines.map(([a, b]) => toSegment(at, a, b)), ...(s.dots ?? []).map((p) => distance(at, p)));
+    let away = Math.min(Infinity, ...s.lines.map(([a, b]) => toSegment(at, a, b)), ...[...(s.on ?? []), ...(s.spot ? [s.spot] : [])].map((p) => distance(at, p)));
     if (d.kind === "diameter" && s.arc) away = Math.min(away, Math.abs(distance(at, s.arc[0]) - s.arc[1]));
     if (away < best.away) best = { away, id: d.id };
   }

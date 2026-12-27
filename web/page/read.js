@@ -9,6 +9,7 @@ import { bareLines, freeOf } from "./read-bare.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
 import { inLists } from "./read-notes.js";
 import { callouts } from "./read-callouts.js";
+import { countCircles } from "./read-count.js";
 import { frames, sheetOf, wayOf } from "./read-sheet.js";
 import { inOrder, onPage, shapesNear } from "./read-near.js";
 import { corners, middle, once, runsOf } from "./read-texts.js";
@@ -294,6 +295,7 @@ export function readPage(given, page) {
       sizes.push({ ...size, points: on ? size.points : [], box, at });
     }
   }
+  countCircles(sizes, circles);
   const boxes = frames(runs, others, near);
   const bare = bareLines({ pairs, open, ends: found.ends, near, runs }, done);
   const list2 = [...others].filter(([, why]) => !["frame", "joined"].includes(why)).map(([r, why]) => ({ why, text: textOf(r), box: corners(r).map(round) }));

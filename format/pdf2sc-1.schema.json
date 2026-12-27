@@ -26,7 +26,11 @@
           "additionalProperties": false
         },
         "turn": {"type": "number", "exclusiveMinimum": -180, "maximum": 180, "description": "degrees clockwise that make the page upright and straight"},
-        "unit": {"enum": ["mm", "inch", null], "description": "the unit of the lengths; null until the person has said it"},
+        "unit": {"enum": ["mm", "inch", null], "description": "the unit of the lengths; null when nobody has said it"},
+        "unit_from": {
+          "enum": ["person", "drawing", "last_time", "default"],
+          "description": "optional (added to version 1 for #30): who said the unit. person: chosen. drawing: read on it. last_time, default: filled in, and nobody has chosen it for this drawing. Missing: not known"
+        },
         "scale": {
           "type": ["object", "null"],
           "description": "two points and the true distance between them, in drawing.unit; null when it is not known",

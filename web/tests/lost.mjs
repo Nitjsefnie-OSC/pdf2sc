@@ -11,6 +11,7 @@ import { spawnSync } from "node:child_process";
 import { H, L, put, read, sheet } from "./sheet.mjs";
 
 const verbose = process.argv.includes("-v");
+const only = process.argv.includes("--count"); // counts and checks nothing: for the second page
 const [, other] = process.argv.slice(2).filter((a) => !a.startsWith("-"));
 const MANY = 1500;
 
@@ -184,7 +185,7 @@ function sizesOf(parts) {
   }
   return read(content).result.sizes.filter((s) => s.at[0] > 480);
 }
-if (!other) {
+if (!other && !only) {
   for (const [parts, limits, deep, asks] of CASES) {
     const sizes = sizesOf(parts);
     const [hole, depth] = ["diameter", "note"].map((kind) => sizes.find((s) => s.kind === kind));
@@ -206,5 +207,5 @@ for (let i = 0; i < MANY; i += 1) {
 }
 console.log(`${MANY} callouts made of parts: ${failed.length} lose something without a word${kinds.size ? ` (${[...kinds].map(([k, n]) => `${k} ${n}`).join(", ")})` : ""}; ${asks} ask for a look`);
 if (verbose) for (const f of failed) console.log(`${f.faults.join(", ")}${f.gone.length ? ` [${f.gone.join(" ")}]` : ""} | ${f.name}\n    ${f.sizes.join("\n    ")}`);
-if (other) process.stdout.write(`${other}: ${spawnSync(process.execPath, [new URL(import.meta.url).pathname, other, ...process.argv.filter((a) => a.startsWith("--seed="))], { encoding: "utf8" }).stdout}`);
-else assert.equal(failed.length, 0, failed.slice(0, 10).map((f) => `${f.faults.join(", ")}: ${f.name}`).join("\n"));
+if (other) process.stdout.write(`${other}: ${spawnSync(process.execPath, [new URL(import.meta.url).pathname, other, "--count", ...process.argv.filter((a) => a.startsWith("--seed="))], { encoding: "utf8" }).stdout}`);
+else if (!only) assert.equal(failed.length, 0, failed.slice(0, 10).map((f) => `${f.faults.join(", ")}: ${f.name}`).join("\n"));

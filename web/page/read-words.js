@@ -52,7 +52,7 @@ const TIMES = /^\(?(\d{1,3}) ?(?:[X×]|PLACES?|PLCS?\.?|HOLES?)\)?$/;
 // R10 alone is a radius and M6 a thread, no fit.
 const WORD = new RegExp(String.raw`^(?!S?R ?\d|M\d)\(?(?:(?:${BEHIND})(?![A-Z])[ ,]*)+\)?$`);
 
-export const tidy = (s) => s.replace(/\s+/g, " ").replace(/[\u2300\u2205\u00f8\u03a6\u03c6\u0278]/g, "Ø").replace(/[\u2010-\u2013\u2212]/g, "-").replace(/\u00ba/g, "°").replace(/\+ ?\/ ?- ?/g, "±")
+export const tidy = (s) => s.replace(/\s+/g, " ").replace(/[\u2018\u2019\u2032]/g, "'").replace(/[\u201c\u201d\u2033]|''/g, '"').replace(/[\u2300\u2205\u00f8\u03a6\u03c6\u0278]/g, "Ø").replace(/[\u2010-\u2013\u2212]/g, "-").replace(/\u00ba/g, "°").replace(/\+ ?\/ ?- ?/g, "±")
   .replace(/%%c/gi, "Ø").replace(/%%d/gi, "°").replace(/%%p/gi, "±").trim();
 // Letter by letter, so that each one keeps its place.
 const upperOf = (s) => [...s].map((c) => (c.toUpperCase().length === c.length ? c.toUpperCase() : c)).join("");
@@ -180,18 +180,28 @@ function size(r, whole, unit) {
   }
   return [{
     kind, about: null, text: plain, value, tolerance: value === null ? null : parsed.tolerance ?? null, count: n >= 1 ? n : 1, others, hints, sure, words: together(...words), look,
+    unit: own ? (/mm/i.test(own) ? "mm" : "inch") : null, // what stands at the number itself
     reference: inner !== whole || /REF/.test(behind), signed: Boolean(sign) || angle || kind !== "length",
   }];
 }
 
-// The same size in a second unit, in square brackets: .313[7.95]. Is it the same?
-function second(read, inside) {
+// The same size in a second unit, in square brackets: .313[7.95]. Is it the same? Then the two numbers say the unit of the
+// first one, also when it is not written.
+function second(read, inside, unit) {
   const [main] = read ?? [];
   if (!main || main.kind === "note") return read;
   const told = inside.map((s) => s.trim()).join(" ");
   const n = Number(told.replace(/[^\d.,]/g, "").replace(",", "."));
   const near = (a) => Math.abs(a - n) <= 0.01 * n;
-  if (inside.length === 1 && main.value && (near(main.value * 25.4) || near(main.value / 25.4))) main.hints.push(`Beside it stands the same size in another unit: ${told}.`);
+  if (inside.length === 1 && main.value && (near(main.value * 25.4) || near(main.value / 25.4))) {
+    main.unit ??= near(main.value * 25.4) ? "inch" : "mm";
+    main.hints.push(`Beside it stands the same size in another unit: ${told}.`);
+    if (unit && main.unit !== unit) {
+      const [own, set] = unit === "mm" ? ["inches", "millimeters"] : ["millimeters", "inches"];
+      main.hints.push(`So the first number is in ${own}, but the drawing is set to ${set}.`);
+      Object.assign(main, { sure: main.sure * 0.6, look: true });
+    }
+  }
   else {
     main.hints.push(`Beside it stands ${told}, which is not the same size in another unit.`);
     Object.assign(main, { sure: main.sure * 0.6, look: true, words: together(main.words, told) });
@@ -199,17 +209,30 @@ function second(read, inside) {
   return read;
 }
 
+const OWN = String.raw`(?:mm|inch|in\.?|")?`;
+const SQUARE = new RegExp(String.raw`(?<=\d ?${OWN}) ?\[ ?[\d.,]+ ?${OWN} ?\]`, "gi");
+// Round brackets say many things: they hold a second unit only when it is the same size, 2.00 (50.8). A whole number
+// without a unit can be a count, 51 (2): then the person has to look.
+const ROUND = new RegExp(String.raw`(?<=\d ?${OWN}) ?\( ?([\d.,]+) ?${OWN} ?\)$`, "i");
+export const mayCount = (text) => /^ ?\( ?\d+ ?\)$/.test(text);
+function rounded(r, both, unit) {
+  const found = both.match(ROUND);
+  const read = found && !mayCount(found[0]) && size(r, both.slice(0, found.index), unit);
+  const by = read && read[0].value && Number(found[1].replace(",", ".")) / read[0].value;
+  return by && [25.4, 1 / 25.4].some((n) => Math.abs(by / n - 1) <= 0.01) ? second(read, [found[0]], unit) : null;
+}
+
 // The readings of a run: one, or a hole and its depth; null when it is no size. `unit` can be null.
 export function readRun(r, unit) {
   const both = tidy([r.text, r.after].filter(Boolean).join(" "));
   if (!r.limits && !r.pair && markOf(both)) return null;
-  const inside = both.match(/(?<=\d) ?\[ ?[\d.,]+ ?(?:mm|in)?\]/gi);
+  const inside = both.match(SQUARE);
   const without = (s) => (inside ? inside.reduce((t, x) => t.replace(x, ""), s) : s.replace(/^\[ ?([^[\]]*?) ?\]$/, "$1"));
   const text = without(both);
   if (!/\d/.test(text) || text.length > 80) return null;
   if (strange(text)) return /^[^A-Za-z]{2,20}$/.test(text) ? [{ ...NOTHING, hints: [`A letter of this text cannot be read: ${readable(text)}`] }] : null;
-  const read = parts(r, text, unit, without(tidy(r.text)));
-  if (inside) return second(read, inside);
+  const read = (!inside && rounded(r, text, unit)) || parts(r, text, unit, without(tidy(r.text)));
+  if (inside) return second(read, inside, unit);
   if (text !== both && read && read[0].kind !== "note") {
     read[0].hints.push("It stands in square brackets: often the size in another unit.");
     read[0].look = true;
@@ -326,14 +349,6 @@ function among(r, text, unit) {
   if (!read) return null;
   const words = [at.before, at.words].filter(Boolean).map((a) => text.slice(...a).trim()).join(" ... ");
   return [{ ...read[0], sure: read[0].sure * 0.75, hints: [...read[0].hints, `Other words stand beside it: ${words}`], loose: true, look: true, words: together(read[0].words, words) }];
-}
-
-// The unit that the words of a drawing name: "mm", "inch", or null when they name none or both.
-export function unitOf(texts) {
-  const all = texts.join("\n").toUpperCase();
-  const says = (words) => new RegExp(String.raw`(?:DIM(?:ENSION)?S?\.?|UNITS?|LINEAR|SIZES)[^\n]{0,40}\b(?:${words})\b|^\(?(?:${words})\)?$|\b(?:ALL|IN) (?:${words})\b`, "m").test(all);
-  const [mm, inch] = [says("MM|MILLIMET(?:ER|RE)S?") || /\bMILLIMET(?:ER|RE)S\b/.test(all), says("INCH(?:ES)?") || /\bINCHES\b/.test(all)];
-  return mm === inch ? null : mm ? "mm" : "inch";
 }
 
 // A scale in words: {of, to, text}: `of` on the paper for `to` of the part. null: none, or not to scale.

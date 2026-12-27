@@ -4,7 +4,8 @@
 import { distance, straighten, tidyTurn } from "./geometry.js";
 import { perPage, scaleProblem } from "./judge.js";
 import { parseValue, plain, showValue, unitSign } from "./values.js";
-import { largest, setUnit, showReading } from "./proposals.js";
+import { largest, setUnit } from "./filled-in.js";
+import { showReading } from "./proposals.js";
 import { remember, why, WORDS } from "./unit.js";
 import { $, app, collect, forms, goToView, HINTS, mayLeave, say, stopTask } from "./work.js";
 
@@ -72,6 +73,7 @@ export function showScale(points = true) {
   showReading();
   $("turn").value = turn;
   showUnit();
+  $("projection").value = app.work.drawing.projection ?? "";
   $("set-scale").textContent = scale ? "Mark another known length" : "Mark a known length";
   const wrong = scaleProblem(app.work.drawing);
   $("scale-now").classList.toggle("good", Boolean(scale) && !wrong);
@@ -168,6 +170,7 @@ export function startScale(onTurned) {
     collect(scaleTask());
     goToView();
   };
+  $("projection").onchange = () => { app.work.drawing.projection = $("projection").value || null; };
   $("scale-form").onsubmit = setScale;
   for (const id of ["stop-straighten", "stop-scale", "scale-cancel"]) $(id).onclick = stopScale;
   for (const radio of units()) {

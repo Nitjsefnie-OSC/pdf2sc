@@ -35,10 +35,8 @@ def same_holes(mine, others, by):
 
 
 def compare(step, frame, commands, body, slip=0.0, mirrored=False):
-    """{same: True, False or None when it could not be told, volume, box, holes, apart: volume that only one of the two
-    has, as a share of the part}. The part is built in a design of its own: a cut there can never touch the body of the
-    file. `slip`: by how many mm the numbers on the sheet are rounded. Only that much, on every face, may the two be
-    apart; without rounding nearly nothing."""
+    """against() for the part that these commands build. It is built in a design of its own: a cut there can never touch
+    the body of the file."""
     with tempfile.TemporaryDirectory(prefix="roundtrip-") as folder:
         file = str(pathlib.Path(folder) / "built.step")
         turn = [("solid.mirror", {"bodies": [body], "plane": "YZ"})] if mirrored else []
@@ -47,17 +45,24 @@ def compare(step, frame, commands, body, slip=0.0, mirrored=False):
         if len(made) != (2 if mirrored else 1):
             raise CadError("the built part is in pieces")
         run([*commands, *turn, ("file.export_step", {"path": file, "bodies": [name]})])
-        truth = run([("inspect.measure", {})], start=step)[0]["bodies"][0]
-        place = [("solid.move", {"bodies": [truth["name"]], "matrix": [[*row, 0.0] for row in frame]}), ("file.insert_step", {"path": file})]
-        both = run([*place, ("inspect.measure", {})], start=step)[-1]["bodies"]
-        if len(both) != 2:
-            raise CadError("the built part is no single body")
-        mine = next(b for b in both if b["name"] == truth["name"])
-        other = next(b for b in both if b["name"] != truth["name"])
-        shift = [p - q for p, q in zip(mine["bbox"]["min"], other["bbox"]["min"])]
-        longest = max(q - p for p, q in zip(mine["bbox"]["min"], mine["bbox"]["max"]))
-        done = run([*place, ("solid.move", {"bodies": [other["name"]], "translate": shift}), ("inspect.measure", {}), ("inspect.holes", {}),
-                    ("inspect.compare", {"a": mine["name"], "b": other["name"], "spacing": max(0.5, longest / 200)})], start=step)
+        return against(step, frame, file, slip)
+
+
+def against(step, frame, file, slip=0.0):
+    """{same: True, False or None when it could not be told, volume, box, holes, apart: volume that only one of the two
+    has, as a share of the part}. `file`: the built part as STEP. `slip`: by how many mm the numbers on the sheet are
+    rounded. Only that much, on every face, may the two be apart; without rounding nearly nothing."""
+    truth = run([("inspect.measure", {})], start=step)[0]["bodies"][0]
+    place = [("solid.move", {"bodies": [truth["name"]], "matrix": [[*row, 0.0] for row in frame]}), ("file.insert_step", {"path": file})]
+    both = run([*place, ("inspect.measure", {})], start=step)[-1]["bodies"]
+    if len(both) != 2:
+        raise CadError("the built part is no single body")
+    mine = next(b for b in both if b["name"] == truth["name"])
+    other = next(b for b in both if b["name"] != truth["name"])
+    shift = [p - q for p, q in zip(mine["bbox"]["min"], other["bbox"]["min"])]
+    longest = max(q - p for p, q in zip(mine["bbox"]["min"], mine["bbox"]["max"]))
+    done = run([*place, ("solid.move", {"bodies": [other["name"]], "translate": shift}), ("inspect.measure", {}), ("inspect.holes", {}),
+                ("inspect.compare", {"a": mine["name"], "b": other["name"], "spacing": max(0.5, longest / 200)})], start=step)
     after = {b["name"]: b for b in done[-3]["bodies"]}
     mine, other = after[mine["name"]], after[other["name"]]
     volume = truth["volume_mm3"]

@@ -1,6 +1,7 @@
 // Reads a scan again when the person turns it by hand (#6): the proposals that were read the other way up are taken away at
 // once, before anybody can confirm them. All else stays as it is (scan-kept.js). Original code.
 
+import { tidyDepths } from "./beside.js";
 import { propose } from "./proposals.js";
 import { changes } from "./scan-kept.js";
 import { fromScan, orScan, quarterOf } from "./scan-page.js";
@@ -9,9 +10,13 @@ import { $, app, isTyped, say } from "./work.js";
 const WAIT = 900; // ms after the last press: half a turn is two presses
 
 // Takes the proposals away that nobody has confirmed, also those from a saved work: each press that keeps a change of a
-// size confirms it too, so nobody has touched these.
+// size confirms it too, so nobody has touched these. The list of a work that was made on another drawing stays: it was
+// confirmed there (other-drawing.js). So does the hole of a confirmed depth: without it the depth would be another one.
 export function takeBack(work, reading) {
-  work.dimensions = work.dimensions.filter((d) => d.confirmed || d.corrected_from || !fromScan(d));
+  const stays = (d) => d.confirmed || d.corrected_from || reading.brought.has(d.id) || !fromScan(d);
+  const holes = new Set(work.dimensions.filter(stays).map((d) => d.belongs_to));
+  work.dimensions = work.dimensions.filter((d) => stays(d) || holes.has(d.id));
+  tidyDepths(work.dimensions);
   // Nothing of it is in sight until the new reading is there.
   reading.quarter = null;
   reading.result = { ...reading.result, sizes: [], others: [], tell: [], scale: { state: "none" }, none: "again" };
@@ -39,7 +44,7 @@ export function startAgain(on) {
       const stay = work.dimensions.length;
       const result = await orScan({ state: "scan", sizes: [], others: [], tell: [] }, page, work.drawing.turn, going);
       if (!going()) return;
-      propose(work, result, true, undefined, reading);
+      propose(work, result, true, null, undefined, reading);
       app.reading.quarter = quarterOf(work.drawing.turn);
       say(["The page has read the drawing again, as you turned it.", stay && `${stay} that you confirmed or marked before stayed: look at them again.`, ...changes(work)].filter(Boolean).join(" "));
     } catch (e) {

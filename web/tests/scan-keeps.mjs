@@ -11,10 +11,12 @@ import { app, newWork, propose } from "./sheet.mjs";
 const dir = process.argv[2];
 const version = (await readFile(resolve(dir, "proposals.js"), "utf8")).match(/work\.js(\?[^"]*)?"/)[1] ?? "";
 const from = (name) => import(pathToFileURL(resolve(dir, name)).href + version);
-const { hintsOf, parts, setUnit } = await from("proposals.js");
+const { hintsOf, parts } = await from("proposals.js");
+const { setUnit } = await from("filled-in.js");
 const { askScan } = await from("scan-page.js");
 const { takeBack } = await from("scan-again.js");
 const { changes } = await from("scan-kept.js");
+const { onOther } = await from("other-drawing.js");
 
 const length = (value, x, y, more = {}) => ({ kind: "length", about: null, text: String(value), words: "", reference: false, value, tolerance: null, count: 1, points: [[x, y], [x + 4 * value, y]], sure: 0.7, others: [], hints: [], look: true, at: [x + 100, y], box: [[x + 95, y - 12], [x + 120, y - 12], [x + 120, y + 3], [x + 95, y + 3]], ...more });
 const LINES = { state: "lines", said: null, fit: 3, of: 3, perPoint: 0.25 };
@@ -39,7 +41,7 @@ function begin(result = reading(FIRST(), INCH)) {
 function readAgain(work, result) {
   const { reading: old } = app;
   takeBack(work, old);
-  propose(work, result, true, undefined, old);
+  propose(work, result, true, null, undefined, old);
   return changes(work).join(" ");
 }
 
@@ -126,6 +128,46 @@ check("the first reading fills in the unit when nothing was read before", () => 
   readAgain(work, reading(FIRST(), INCH));
   assert.deepEqual([work.drawing.unit, work.drawing.unit_from], ["inch", "drawing"]);
   assert.ok(work.dimensions.every((d) => d.unit === "inch"));
+});
+
+check("the projection that the person chose stays, and a new reading gives none", () => {
+  const { work } = begin();
+  work.drawing.projection = "third";
+  readAgain(work, reading(FIRST()));
+  assert.equal(work.drawing.projection, "third");
+});
+
+check("a list that came from a work on another drawing stays when that is a scan and is turned", () => {
+  const { work } = begin();
+  for (const d of work.dimensions) d.confirmed = true;
+  const info = { sha256: "1".repeat(64), kind: "png", pages: 1 };
+  // On the new drawing 60 is not there; 43 is new and only told.
+  const moved = onOther(work, info, PAGE, reading([...FIRST().slice(0, 2), length(43, 50, 400)], { ...INCH, scale: { ...LINES, said: { text: "1:2", of: 2, to: 1 } } }));
+  app.work = moved;
+  assert.deepEqual([moved.drawing.scale, moved.drawing.title_block.scale], [null, null], "the scale of a scan is asked");
+  const values = () => moved.dimensions.map((d) => d.value).sort((a, b) => a - b);
+  for (const _ of ["on its head", "and back"]) {
+    readAgain(moved, reading([length(120, 50, 100), length(34, 50, 500)]));
+    assert.deepEqual(values(), [34, 60, 75, 120], "the old list, and what is new once");
+  }
+  assert.ok(moved.dimensions.every((d) => !d.confirmed));
+  assert.match(hintsOf(moved.dimensions.find((d) => d.value === 60))[0], /not find it on this drawing/);
+});
+
+check("a hole and its depth, read again", () => {
+  const at = { at: [500, 500], box: [[495, 488], [560, 488], [560, 503], [495, 503]] };
+  const hole = length(9, 400, 500, { kind: "diameter", points: [[400, 500], [418, 482], [436, 500]], ...at });
+  const depth = length(12, 400, 500, { kind: "note", about: "depth", text: "12 DEEP", points: [[500, 500]], ...at });
+  const both = () => reading([...FIRST(), structuredClone(hole), structuredClone(depth)]);
+  for (const sure of [[], ["diameter"], ["note"], ["diameter", "note"]]) {
+    const { work } = begin(both());
+    for (const d of work.dimensions) d.confirmed = sure.includes(d.kind);
+    const before = JSON.stringify(work.dimensions.filter((d) => d.confirmed));
+    assert.equal(readAgain(work, both()), "", `${sure} confirmed: it reads the same`);
+    assert.equal(JSON.stringify(work.dimensions.filter((d) => d.confirmed)), before, `${sure} confirmed: they stay`);
+    const [round, deep] = ["diameter", "note"].map((kind) => work.dimensions.filter((d) => d.kind === kind));
+    assert.deepEqual([round.length, deep.length, deep[0].belongs_to], [1, 1, round[0].id], `${sure} confirmed: the depth belongs to the hole`);
+  }
 });
 
 if (failed) {

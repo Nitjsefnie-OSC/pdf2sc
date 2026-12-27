@@ -45,7 +45,20 @@ Files with more than one body, with free, ball or cone faces or with more than 6
 - **Only one look was tested:** clean sheets drawn by SolidCraft. Drawings of other programs, scans and old drawings are not measured here. Tolerances, threads and notes are not on these sheets.
 - **On harder drawings the reader is worse.** On the made-up blocks [below](#the-search-for-another-part), 2 of 27779 sizes were joined to a wrong line and still offered as fitting: that is the fault a person sees least. On private parts about one sheet in twelve had a fault, and 10 of 49138 sizes were wrong and still offered as fitting. That was with older programs and the reader of `2650b57`, an early state of [#22](https://github.com/mkinney/pdf2sc/pull/22), and nobody else can check it: neither those parts nor the program for them are in this repository.
 - **Good parts are refused too.** The last rule, that two outlines need a third view, cost 19 of the 1998 parts by chance that had come out the same, and an angle with round corners in our own tests. The sheet could show a third view there; it does not yet.
-- **The builder is a measuring tool.** It is not what will build parts for you in SolidCraft.
+- **The builder of this score is a measuring tool.** The [plugin](#the-plugin) has its rules, but was measured on fewer parts.
+
+## The plugin
+
+The [plugin](plugin.md) builds from the file that the page saves, inside of SolidCraft. Measured on 2026-12-26 with the plugin and the page of the pull request that adds this section, and solidcraft-cli 0.68.0. The person is played by a program that confirms every size that fits its marks.
+
+| Sheets | Same part as the STEP file | Another part | Not built, with the reason | The same verdict as the test builder |
+|---|---|---|---|---|
+| 42 of our own parts | 42 | **0** | 0 | 42 |
+| 93 made by chance or on a coarse grid | 38 | **0** | 55 | 93 |
+
+Compared are the volume, the box, the holes, and what only one of the two has. In each of the 80 parts one size was then changed, and the part followed without an error.
+
+**The 14 [test drawings](../tests/README.md) are all refused**, each with its reason. They were made to test reading, and none is a full drawing of one part: six have one view only, two an angle, two lie on the sheet with views that do not belong together, the bracket does not say how high its holes are, the shaft and the spindle lack a diameter, and one gives two numbers for its thickness. With the one size that the shaft lacks, it is built, and has the volume of its sizes. Parts of the library, drawings of other programs and scans were not tried with the plugin.
 
 ## The search for another part
 

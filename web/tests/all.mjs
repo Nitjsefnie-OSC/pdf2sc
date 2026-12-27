@@ -11,7 +11,7 @@ const [dir, out, chrome = "google-chrome"] = process.argv.slice(2);
 const here = (name) => new URL(name, import.meta.url);
 const jobs = [[here("../../format/test.mjs")], [here("values.mjs"), dir], [here("offers.mjs"), dir], [here("kept.mjs"), dir], [here("made-up.mjs"), dir], [here("layers.mjs"), dir], [here("entries.mjs"), dir], [here("rows.mjs"), dir], [here("named.mjs"), dir], [here("signs.mjs"), dir], [here("heads.mjs"), dir], [here("holes.mjs"), dir], [here("reading.mjs"), dir, join(out, "drawings")]];
 // The hostile files first: they take longest.
-for (const file of ["hostile.mjs", "smoke.mjs", "pictures.mjs", "camera.mjs", "people.mjs", "marks.mjs", "taps.mjs", "leaving.mjs", "reads.mjs", "looks.mjs", "units.mjs", "fonts.mjs", "scan-ui.mjs", "scan-asks.mjs", "scan-again.mjs"]) {
+for (const file of ["hostile.mjs", "smoke.mjs", "pictures.mjs", "camera.mjs", "people.mjs", "marks.mjs", "taps.mjs", "leaving.mjs", "revision.mjs", "reads.mjs", "looks.mjs", "units.mjs", "fonts.mjs", "scan-ui.mjs", "scan-asks.mjs", "scan-again.mjs"]) {
   const names = [...(await readFile(here(file), "utf8")).matchAll(/^await test\("([^"]+)"/gm)].map((m) => m[1]).reverse();
   if (!names.length) throw new Error(`${file} has no test`);
   jobs.push(...names.map((name) => [here(file), dir, out, chrome, name]));
@@ -25,6 +25,7 @@ jobs.push([here("licences.mjs"), dir]);
 jobs.push([here("scan-keeps.mjs"), dir]);
 // The scans, each kind by itself: these take long too, so they begin early.
 jobs.splice(12, 0, ...[...KINDS.keys(), "public"].map((kind) => [here("scans.mjs"), dir, out, chrome, String(kind)]), [here("scan-ways.mjs"), dir, out, chrome]);
+jobs.push([here("saves.mjs"), dir]);
 jobs.push([here("lost.mjs"), dir]);
 let failed = 0;
 const worker = async () => {

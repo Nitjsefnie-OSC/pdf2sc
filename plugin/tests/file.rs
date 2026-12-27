@@ -276,9 +276,9 @@ fn other_files_and_newer_versions_are_named() {
     }
     assert!(refused(&[0x7b, 0xff, 0x7d]).contains("not a file of pdf2sc"));
     assert!(refused(&vec![b' '; MAX_BYTES + 1]).contains("too large"));
-    let newer = broken(PLATE, "/version", Some(json!(2)));
+    let newer = broken(PLATE, "/version", Some(json!(3)));
     assert!(
-        newer.contains("version 2") && newer.contains("Install a newer"),
+        newer.contains("version 3") && newer.contains("Install a newer"),
         "{newer}"
     );
     assert!(broken(PLATE, "/version", Some(json!(0))).contains("which version"));

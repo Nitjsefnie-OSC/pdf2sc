@@ -40,20 +40,23 @@ pub fn make(kept: &mut Kept, design: &[Parameter]) -> Vec<Parameter> {
     for c in table::calls(kept, design).unwrap() {
         let text = |k: &str| c.args[k].as_str().map(String::from);
         let name = text("name").unwrap();
-        if c.command == "parameters.add" {
-            out.push(Parameter {
-                name: name.clone(),
-                expression: String::new(),
-                value: None,
-                unit: String::new(),
-                comment: String::new(),
-                user: true,
-            });
-        }
-        let p = out.iter_mut().find(|p| p.name == name).unwrap();
-        p.comment = text("comment").unwrap();
-        if let Some(expression) = text("expression") {
-            (p.expression, p.unit, p.value) = (expression, text("unit").unwrap(), c.value);
+        let old = out.iter().position(|p| p.name == name);
+        let (expression, unit, value) = match (text("expression"), old) {
+            (Some(expression), _) => (expression, text("unit").unwrap(), c.value),
+            (None, Some(i)) => (out[i].expression.clone(), out[i].unit.clone(), out[i].value),
+            (None, None) => panic!("a new parameter without a number"),
+        };
+        let p = Parameter::new(
+            &name,
+            &expression,
+            value,
+            &unit,
+            &text("comment").unwrap(),
+            true,
+        );
+        match old {
+            Some(i) => out[i] = p,
+            None => out.push(p),
         }
     }
     out

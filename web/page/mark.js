@@ -2,17 +2,18 @@
 // dimensions, where a press on a row shows the place. The form's draft becomes a dimension only by a
 // press of the person. Original code.
 
+import { beside, FIELDS as MORE, readBeside, showBeside, showDepth, tidyDepths } from "./beside.js";
 import { around, distance } from "./geometry.js";
 import { compare, flags, isOpen } from "./judge.js";
 import { newOffers, showOffer } from "./offer.js";
 import { parseTolerance, parseValue, showCount, showTolerance, showValue } from "./values.js";
-import { hintsOf, parts, showConfirm, showOthers } from "./proposals.js";
+import { hintsOf, MOST, parts, showConfirm, showOthers } from "./proposals.js";
 import { doubtOf, fromScan, pieceOf } from "./scan-page.js";
 import { $, app, ask, collect, forms, goToView, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
 
 const VIEWS = { front: "Front", top: "Top", bottom: "Bottom", left: "Left side", right: "Right side", back: "Back", section: "Section", detail: "Detail", other: "Another view" };
 const EXAMPLES = { length: "plate length", diameter: "bolt hole", radius: "corner of the plate", angle: "slope of the side" };
-const FIELDS = ["value", "note", "about", "name", "tolerance", "count", "in-view"];
+const FIELDS = ["value", "note", "about", "name", "tolerance", "count", "in-view", ...MORE];
 let draft = null; // {kind, points, old, first}: the dimension in the form; old is the one that is changed
 
 // What the form holds: when it is not what it was opened with (`first`), something would get lost.
@@ -41,7 +42,7 @@ function row(d, i) {
   button.setAttribute("aria-pressed", String(app.stage.chosen === d.id));
   const value = d.kind !== "note" && d.value === null ? "?" : `${showCount(d)} ${showValue(d)} ${showTolerance(d.tolerance)}`.trim();
   button.append(element("span", "n", String(i + 1)), element("span", "v", value));
-  button.append(element("span", "k", d.name ? `${KINDS[d.kind]}: ${d.name}` : KINDS[d.kind]));
+  button.append(element("span", "k", beside(d) ? `${KINDS[d.kind]}: ${beside(d)}` : KINDS[d.kind]));
   const piece = pieceOf(d.id);
   if (piece) button.append(piece);
   for (const f of found) {
@@ -85,6 +86,7 @@ function read(blank = false) {
     about: null,
     name: $("name").value.trim() || null,
     text: null,
+    ...readBeside(kind),
     value: null,
     unit: kind === "angle" ? "degree" : unit,
     tolerance: null,
@@ -230,6 +232,7 @@ function openForm(kind, points, old = null) {
   $("note").value = (note && old?.text) || "";
   $("about").value = old?.about ?? "thread";
   $("name").value = old?.name ?? "";
+  showBeside(kind, old);
   $("name-example").textContent = `(${absent && !old ? "plate thickness" : EXAMPLES[kind]})`;
   $("tolerance").value = showTolerance(old?.tolerance);
   $("count").value = old?.count ?? 1;
@@ -280,6 +283,7 @@ async function startTool(button) {
   if (!(await mayLeave())) return undefined;
   choose(null);
   if (on) return say("Choose what you want to mark.");
+  if (app.work.dimensions.length >= MOST) return say(`A work holds at most ${MOST} dimensions. Delete one that you do not need, then mark this one.`, true);
   button.setAttribute("aria-pressed", "true");
   if (tool === "absent") {
     collect({ kind: null, need: 0, hints: [], full() {}, stopped: closeForm });
@@ -313,10 +317,11 @@ function keep(d) {
   if (old) {
     const first = old.corrected_from ?? { text: old.text, value: old.value };
     // Also a change of only the tolerance or the count is a correction: text and value are then the same.
-    const beside = (x) => `${x.count} ${showTolerance(x.tolerance)}`;
-    if (d.text !== first.text || d.value !== first.value || beside(d) !== beside(old) || (old.corrected_from?.text === old.text && old.corrected_from?.value === old.value)) d.corrected_from = first;
+    const rest = (x) => `${x.count} ${showTolerance(x.tolerance)} ${x.words} ${x.belongs_to}`;
+    if (d.text !== first.text || d.value !== first.value || rest(d) !== rest(old) || (old.corrected_from?.text === old.text && old.corrected_from?.value === old.value)) d.corrected_from = first;
     list[list.indexOf(old)] = d;
   } else list.push(d);
+  tidyDepths(list);
   const number = list.indexOf(d) + 1;
   choose(null);
   const open = flags(d, app.work.drawing).filter((f) => f.flag !== "corrected");
@@ -355,6 +360,7 @@ async function remove() {
   const number = app.work.dimensions.indexOf(old) + 1;
   if (!(await ask(`Delete dimension ${number} (${KINDS[old.kind]} ${showValue(old)})?`, "Delete it"))) return;
   app.work.dimensions.splice(number - 1, 1);
+  tidyDepths(app.work.dimensions);
   choose(null);
   say(`Dimension ${number} is deleted. The numbers after it have moved up.`);
   $("title-2").focus({ preventScroll: true });
@@ -376,6 +382,7 @@ export function startMark() {
   forms.push(typed);
   for (const b of document.querySelectorAll("[data-tool]")) b.onclick = () => startTool(b);
   for (const id of ["value", "note"]) $(id).oninput = live;
+  $("about").onchange = () => showDepth(draft.kind);
   $("dimension").onsubmit = (e) => {
     e.preventDefault();
     submit(false);

@@ -230,7 +230,7 @@ await test("other readings, other texts and a place", {}, async (h) => {
 await test("a drawing without text", {}, async (h) => {
   const by = async (name, bytes, says) => {
     await open(h, await h.file(name, bytes));
-    await h.says("Turn the drawing upright, then set the scale.");
+    await h.says(name.endsWith(".png") ? "The page cannot read the numbers in a picture" : "Turn the drawing upright, then set the scale.");
     assert.match(await h.text("reading-text"), says);
     assert.equal(await hidden(h, "by-hand"), true);
     await h.picture(name.replace(".", "-"));

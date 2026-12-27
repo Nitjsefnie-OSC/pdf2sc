@@ -2,15 +2,17 @@
 // nothing left the page. Original code, no packages.
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { open, serve, sleep } from "./chrome.mjs";
 
 export { sleep };
 const j = JSON.stringify;
 const KEYS = { Tab: 9, Enter: 13, Escape: 27, " ": 32, Backspace: 8, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
 
-// A place on the plate of web/example.py, in millimeters from its lower left corner, as a point of the page.
+// A place on the plate of askew.py, in millimeters from its lower left corner, as a point of the page.
 export function plate(x, y) {
   const [px, py] = [125 + (x * 72) / 25.4 - 421, 235 + (y * 72) / 25.4 - 297.5];
   const a = (-1.2 * Math.PI) / 180;
@@ -20,21 +22,24 @@ export function plate(x, y) {
 export async function begin(name, { width = 1280, height = 900, scale = 1, mobile = false } = {}) {
   const [dir, out] = [resolve(process.argv[2]), resolve(process.argv[3], name.replace(/\W+/g, "-"))];
   await mkdir(out, { recursive: true });
+  const askew = join(out, "askew.pdf");
+  const drawn = spawnSync("python3", ["-I", fileURLToPath(new URL("askew.py", import.meta.url)), askew], { encoding: "utf8" });
+  assert.equal(drawn.status, 0, drawn.stderr || String(drawn.error));
   const requests = [];
   const site = await serve(dir, requests);
   const page = await open(process.argv[4] ?? "google-chrome", out);
   const { send, run, until, events } = page;
   let loaded = Infinity;
 
-  const h = { ...page, out, dir, requests, site };
+  const h = { ...page, out, dir, askew, requests, site };
   h.id = (name) => `document.getElementById(${j(name)})`;
   h.text = (name) => run(`${h.id(name)}.textContent`);
   h.click = (name) => run(`${h.id(name)}.click()`);
   h.type = (name, value) => run(`{ const e = ${h.id(name)}; e.value = ${j(value)}; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }`);
   h.says = (text) => until(`${h.id("status")}?.textContent.includes(${j(text)})`);
-  // The example as a drawing that is marked by hand: what the page has read is put away.
+  // The drawing of askew.py, to mark by hand: what the page has read is put away.
   h.example = async () => {
-    await h.click("example");
+    await h.choose(askew);
     await h.says("The page has read this drawing");
     await h.click("by-hand");
     await h.says("Turn the drawing upright");

@@ -7,7 +7,7 @@
 
 **A wrong part is possible: check each size and the finished part against the drawing before anybody cuts metal.**
 
-[![The page with a drawing of a plate: seven sizes are read and marked, none is confirmed yet](docs/page.png)](https://labs.craftydevs.org/pdf2sc/)
+[![The page with a drawing of a plate: nine sizes are read and marked, none is confirmed yet](docs/page.png)](https://labs.craftydevs.org/pdf2sc/)
 
 ## Works today
 

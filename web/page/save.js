@@ -67,7 +67,7 @@ function saveSizes() {
   const text = ready();
   if (!text) return;
   const { pasted } = app.file;
-  if (!pasted) isSaved(text); // a pasted picture may be in no file yet
+  if (!pasted || app.work.drawing.kind === "pdf") isSaved(text); // a pasted picture may be in no file yet; a PDF was pasted from its file
   download(new Blob([text], { type: "application/json" }), `${stem()}.pdf2sc.json`);
   say(app.work.drawing.kind === "pdf" ? "Your work is saved. Keep the file together with your drawing."
     : `The sizes are saved, without the picture.${pasted ? " You pasted this picture: to go on later, save your work with the picture too." : ""}`);
@@ -79,12 +79,12 @@ async function saveWithPicture() {
   if (!text) return;
   say("Saving...");
   try {
-    download(await pack(text, file.blob), `${stem()}.pdf2sc-work.json`);
+    download(await pack(text, file, work.drawing), `${stem()}.pdf2sc-work.json`);
     if (app.work !== work) return;
     isSaved(text);
     say("Your work is saved, with the picture in it. To go on later, drop this one file on the page.");
   } catch (e) {
-    say(`Not saved. ${e.message}`, true);
+    say(`Not saved. ${e.message} You can save only the sizes, and keep that file together with your picture.`, true);
   }
 }
 

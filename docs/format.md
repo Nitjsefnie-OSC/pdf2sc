@@ -39,12 +39,14 @@ The page saves the work of a picture as `<drawing>.pdf2sc-work.json`, a wrapper 
 | `format` | `"pdf2sc-work"`, always the first field |
 | `version` | `1` |
 | `work` | the whole file of dimensions, as above |
-| `picture` | the bytes of the picture's file in Base64, at most 32 MB before that. Their SHA-256 is `work.drawing.sha256`, and their kind is `work.drawing.kind` |
+| `picture_sha256` | only there when the picture is not the drawing's file byte by byte: the SHA-256 of the bytes in `picture` |
+| `picture` | the picture in Base64, at most 32 MB before that, without what a camera wrote into its file ([why](decisions/36-camera-data.md)). Its SHA-256 is `picture_sha256`, or without that field `work.drawing.sha256`; its kind is `work.drawing.kind` |
 
-A program that needs only the sizes takes the file of dimensions; the plugin does not read the wrapper. A wrapper whose picture is another one is refused.
+A program that needs only the sizes takes the file of dimensions; the plugin does not read the wrapper, and says which file it wants. A wrapper whose picture is another one is refused.
 
 ## Changes within version 1
 
 - **2026-12-26: `drawing.unit_from`**, optional ([why](decisions/30-unit.md)). All files from before stay right, and the page adds it to an older one only when the unit is chosen there. A checker from before refuses a file with it as damaged.
+- **2026-12-26: `picture_sha256` of a work with its picture**, optional (#36). All files from before stay right. A page from before refuses a file with it. `work.drawing.sha256` stays the hash of the person's own file.
 - **2026-12-26: `drawing.kind`** can also be `webp`, `gif`, `bmp`, `avif` and `heic` (#29). All files from before stay right.
 - **2026-12-26: `key` of a dimension**, optional. All files from before stay right. A checker from before refuses a file with keys as damaged; the page and the plugin of this repository get it together. The page gives a key to each dimension that has none when the work is saved.

@@ -104,12 +104,23 @@ function secondInGif(b) {
   return false;
 }
 
+// Whether a PNG holds more than the picture that is shown: several of a film, or one beside the film.
+function movingPng(b) {
+  let count = 0;
+  for (let i = 8; i + 12 <= b.length && !word(b, i + 4, "IDAT"); i += 12 + view(b).getUint32(i)) {
+    if (word(b, i + 4, "acTL")) count = view(b).getUint32(i + 8) + 1;
+    if (word(b, i + 4, "fcTL")) count -= 1; // the shown one is of the film
+  }
+  return count > 1;
+}
+
 // [width, height] as the file says it, or null when it is damaged.
 export const sizeOf = (kind, b) => SIZE[kind](b);
 
 // Whether the file is a moving picture, of which the browser shows the first one.
 export function several(kind, b) {
   if (kind === "gif") return secondInGif(b);
+  if (kind === "png") return movingPng(b);
   if (kind === "webp") return word(b, 12, "VP8X") && Boolean(b[20] & 2);
   return kind === "avif" && word(b, 8, "avis");
 }

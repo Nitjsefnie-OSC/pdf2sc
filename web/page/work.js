@@ -9,7 +9,7 @@ export const $ = (id) => document.getElementById(id);
 
 export const app = {
   work: null, // the file of docs/format.md, always complete
-  file: null, // {blob, kind, name, pasted, inside} of the drawing; inside: it came in a saved work
+  file: null, // {blob, kind, name, pasted, inside, sum} of the drawing; inside: it came in a saved work, sum: as what
   stage: null,
   saved: "", // the work as it was last saved or opened
   untouched: null, // a new work as the page made it, as long as it is in no file; else null

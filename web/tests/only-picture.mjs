@@ -1,0 +1,89 @@
+// What stays of a picture's file when it goes into the saved work (#36): the picture and which way is up, and
+// nothing that a camera wrote. Without a browser; camera.mjs does the same with one.
+// Usage: node web/tests/only-picture.mjs <built page>. Original code, no packages.
+
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { chunk, png } from "./files.mjs";
+import { AVIF, bmp, frame, gif } from "./made-pictures.mjs";
+import * as photos from "./photos.mjs";
+
+const { onlyPicture } = await import(pathToFileURL(resolve(process.argv[2], "only-picture.js")));
+const [W, H] = [24, 16];
+function clean(kind, b) {
+  const before = Buffer.from(b);
+  const out = Buffer.from(onlyPicture(kind, new Uint8Array(b)));
+  assert.ok(before.equals(b), "the file itself is not changed");
+  assert.ok(!out.includes("PLACE") && !out.includes("xmpmeta"), `${kind}: the place is still there`);
+  assert.deepEqual(Buffer.from(onlyPicture(kind, new Uint8Array(out))), out, `${kind}: once more changes nothing`);
+  return out;
+}
+function seg(marker, ...data) {
+  const body = Buffer.concat(data.map((d) => Buffer.from(d, "latin1")));
+  return Buffer.concat([Buffer.from([0xff, marker, (body.length + 2) >> 8, (body.length + 2) & 255]), body]);
+}
+
+// JPEG: two scans, a color profile and the mark of Adobe, which say how the colors are meant.
+const [SOI, EOI] = [Buffer.from([0xff, 0xd8]), Buffer.from([0xff, 0xd9])];
+const jfif = seg(0xe0, "JFIF\0\x01\x01\0\0\x01\0\x01\0\0");
+const colors = [seg(0xe2, "ICC_PROFILE\0\x01\x01colors"), seg(0xee, "Adobe\0\x64\0\0\0\0\x01")];
+const scans = [seg(0xdb, "table"), seg(0xc2, "frame"), seg(0xda, "one"), Buffer.from([1, 0xff, 0, 2, 0xff, 0xd3, 3])];
+const second = [seg(0xc4, "codes"), seg(0xda, "two"), Buffer.from([4, 0xff, 0, 5])];
+const plain = Buffer.concat([SOI, jfif, ...colors, ...scans, ...second, EOI]);
+assert.deepEqual(clean("jpeg", plain), plain, "a picture without notes stays as it is, byte by byte");
+for (const turn of [1, 3, 6, 8]) {
+  const left = seg(0xe1, "Exif\0\0", photos.small(turn));
+  assert.deepEqual(clean("jpeg", photos.jpeg(plain, turn)), Buffer.concat([SOI, left, plain.subarray(2)]), `turn ${turn}`);
+}
+const between = Buffer.concat([SOI, jfif, ...colors, ...scans, seg(0xfe, "PLACE"), seg(0xe1, "PLACE"), ...second, EOI]);
+assert.deepEqual(clean("jpeg", between), plain, "between two scans");
+const preview = Buffer.concat([SOI, seg(0xe0, "JFIF\0\x01\x01\0\0\x01\0\x01\x02\x01PLACE."), seg(0xe0, "JFXX\0PLACE"), ...colors, ...scans, ...second, EOI]);
+assert.deepEqual(clean("jpeg", preview), plain, "a small preview is another picture");
+assert.ok(clean("jpeg", photos.jpeg(plain, 9)).includes(photos.small(1)), "a turn that does not exist");
+const broken = Buffer.concat([SOI, Buffer.from([0xff, 0xe1, 0xff, 0xff]), Buffer.from("PLACE")]);
+clean("jpeg", broken);
+
+// PNG, also a moving one, whose pictures all stay.
+const still = png(W, H, frame(W, H, () => 200));
+assert.deepEqual(clean("png", still), still);
+assert.deepEqual(clean("png", photos.pngPhoto(still, 6)), Buffer.concat([still.subarray(0, 33), chunk("eXIf", photos.small(6)), still.subarray(33)]));
+const behind = Buffer.concat([still.subarray(0, -12), chunk("eXIf", photos.exif(3)), still.subarray(-12)]);
+assert.deepEqual(clean("png", behind), Buffer.concat([still.subarray(0, -12), chunk("eXIf", photos.small(3)), still.subarray(-12)]), "in its own place");
+const moving = Buffer.concat([still.subarray(0, 33), chunk("acTL", Buffer.alloc(8)), chunk("fcTL", Buffer.alloc(26)), still.subarray(33, -12), chunk("fdAT", Buffer.alloc(9)), still.subarray(-12)]);
+assert.deepEqual(clean("png", moving), moving);
+
+// WebP, GIF, BMP.
+const lossy = Buffer.from("RIFF\x10\0\0\0WEBPVP8 \x04\0\0\0abcd", "latin1");
+assert.deepEqual(clean("webp", lossy), lossy);
+const w = clean("webp", photos.webp(lossy, 8, W, H));
+assert.equal(w.readUInt32LE(4), w.length - 8);
+assert.equal(w[20], 8, "it says that it has Exif, and no XMP");
+assert.deepEqual(w.subarray(30), Buffer.concat([lossy.subarray(12), Buffer.from("EXIF\x1a\0\0\0", "latin1"), photos.small(8)]));
+const two = gif(W, H, 2);
+assert.equal(clean("gif", photos.gifPhoto(two)).length, two.length + 19, "only how often it repeats came with it");
+assert.deepEqual(clean("gif", two), two);
+assert.deepEqual(clean("bmp", bmp(W, H)), bmp(W, H));
+
+// AVIF and HEIC: nothing moves, and what is no picture becomes empty.
+assert.deepEqual(clean("avif", AVIF), AVIF);
+for (const kind of ["avif", "heic"]) {
+  const photo = photos.heif(kind);
+  const out = clean(kind, photo);
+  assert.equal(out.length, photo.length);
+  assert.equal(out.indexOf(photos.PIXELS), photo.indexOf(photos.PIXELS), "the picture");
+  assert.ok(out.includes("irot\x01"), "which way is up");
+  assert.ok(out.includes(photos.small(6)));
+}
+// Cut short anywhere, each kind ends with the picture or with a clear message, never with another error.
+const all = { jpeg: photos.jpeg(plain, 6), png: photos.pngPhoto(still, 6), webp: photos.webp(lossy, 6, W, H), gif: photos.gifPhoto(two), avif: photos.heif() };
+for (const [kind, b] of Object.entries(all)) {
+  for (let cut = 14; cut < b.length; cut += 1) {
+    try {
+      onlyPicture(kind, new Uint8Array(b.subarray(0, cut)));
+    } catch (e) {
+      assert.match(e.message, /cannot leave out/, `${kind}, cut at ${cut}`);
+    }
+  }
+}
+console.log("only the picture is kept: ok");

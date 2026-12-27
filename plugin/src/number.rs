@@ -74,6 +74,34 @@ pub fn is_plain(s: &str) -> bool {
     !number(s).is_empty()
 }
 
+/// The value of a decimal number that can mean only one; `1,250` can mean two.
+pub fn decimal_of(s: &str) -> Option<f64> {
+    match decimal(s).as_slice() {
+        [(_, one)] => Some(*one),
+        _ => None,
+    }
+}
+
+/// The unit that a word names; the error is one that no drawing of ours has.
+pub fn unit_of(word: &str) -> Option<Result<Unit, ()>> {
+    match word.to_uppercase().trim_end_matches('.') {
+        "MM" | "MILLIMETER" | "MILLIMETERS" | "MILLIMETRES" => Some(Ok(Unit::Mm)),
+        "IN" | "INCH" | "INCHES" | "\"" | "\u{201d}" | "\u{2033}" => Some(Ok(Unit::Inch)),
+        "CM" | "FT" | "FEET" => Some(Err(())),
+        _ => None,
+    }
+}
+
+/// Whether the words beside a length name another unit than its own: `IN`, `0.5 in`.
+pub fn other_unit(words: &str, unit: Unit) -> bool {
+    let apart = |c: char| c.is_whitespace() || ",;()[]".contains(c);
+    let number = |c: char| c.is_ascii_digit() || "./".contains(c);
+    let mut units = words
+        .split(apart)
+        .filter_map(|w| unit_of(w.trim_start_matches(number)));
+    unit != Unit::Degree && units.any(|u| u != Ok(unit))
+}
+
 /// `630/620`: more likely the two limits of a size than a fraction, as web/page/values.js has it.
 fn is_two_limits(written: &str) -> bool {
     written.split_once('/').is_some_and(|(top, bottom)| {

@@ -4,7 +4,7 @@
 
 use crate::design::Parameter;
 use crate::file::{About, Kind, Unit};
-use crate::found::{Found, copies, find, twin};
+use crate::found::{Found, copies, find, lost, twin};
 use crate::kept::{Kept, Size};
 use crate::measure::tidy;
 use crate::{comment, number, short};
@@ -104,7 +104,8 @@ fn shown(size: &Size) -> String {
     let tolerance = size
         .tolerance
         .map_or(String::new(), |t| format!(" {}", comment::tolerance(t)));
-    format!("{sign}{plain}{tolerance}")
+    let deep = if size.deep { " deep" } else { "" };
+    format!("{sign}{plain}{tolerance}{deep}")
 }
 
 fn note(about: Option<About>) -> String {
@@ -134,7 +135,7 @@ fn change(
     if !fits {
         return Err(());
     }
-    let comment = comment::put(&p.comment, mark);
+    let comment = comment::put(p.comment(), mark);
     let near = |v: f64| (v - value).abs() <= 1e-9 * value;
     Ok(if !p.value.is_some_and(near) {
         Some(Call {
@@ -142,7 +143,7 @@ fn change(
             args: json!({"name": p.name, "expression": read.expression, "unit": unit.sign(), "comment": comment}),
             value: Some(value),
         })
-    } else if comment != p.comment {
+    } else if comment != p.comment() {
         Some(Call {
             command: "parameters.change",
             args: json!({"name": p.name, "comment": comment}),
@@ -259,6 +260,13 @@ fn doubts(size: &Size, out: &mut Vec<String>) -> bool {
         ));
         ask = true;
     }
+    let beside = size.beside.as_deref().zip(size.unit);
+    if beside.is_some_and(|(words, unit)| number::other_unit(words, unit)) {
+        out.push(
+            "Beside it stands another unit than that of the number. Is the number right?".into(),
+        );
+        ask = true;
+    }
     if !size.placed && size.kind != Kind::Note {
         out.push("It has no place on the drawing.".into());
     }
@@ -280,7 +288,8 @@ fn says(name: &str, words: &str) -> bool {
     words.split_whitespace().collect::<Vec<_>>().join("_") == name
 }
 
-pub fn row(kept: &Kept, size: &Size, design: &[Parameter]) -> Row {
+/// `gone`: the parameters of this page that the file does not have.
+pub fn row(kept: &Kept, size: &Size, design: &[Parameter], gone: &[&Parameter]) -> Row {
     let found = find(kept, size, design);
     let mark = comment::mark(size, kept);
     let mut row = Row {
@@ -324,8 +333,20 @@ pub fn row(kept: &Kept, size: &Size, design: &[Parameter]) -> Row {
     row.ask |= doubts(size, &mut remarks);
     if size.kind != Kind::Note {
         if let Some(p) = twin(size, &found, design) {
+            let both = if row.call.is_some() {
+                " Tick this only if you want both."
+            } else {
+                ""
+            };
             remarks.push(format!(
-                "The design has {} already ({}), from another mark. Tick this only if you want both.",
+                "The design has {} already ({}), from another mark.{both}",
+                p.name,
+                written(p, size.unit)
+            ));
+            row.ask = true;
+        } else if let Some(p) = lost(size, gone).filter(|_| row.is_new() && !size.own) {
+            remarks.push(format!(
+                "The design has {} ({}) from this page, and the file does not have it any more. Is this the same size, marked again? Tick this only if it is another one.",
                 p.name,
                 written(p, size.unit)
             ));
@@ -340,6 +361,9 @@ pub fn row(kept: &Kept, size: &Size, design: &[Parameter]) -> Row {
                 ));
             }
         }
+    }
+    if let Some(beside) = &size.beside {
+        remarks.push(format!("Beside it stands \"{beside}\"."));
     }
     if let Some(words) = size.words.as_ref().filter(|w| !says(&row.name, w)) {
         remarks.push(format!("The file calls it \"{words}\"."));

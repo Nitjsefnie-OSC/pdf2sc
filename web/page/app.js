@@ -2,14 +2,16 @@
 // stays in this tab: after loading, the page has no right to make a request (engine.js). Original code.
 
 import { startBring } from "./bring.js";
-import { MAX_BYTES, read, write } from "./check.js";
+import { MAX_BYTES, newest, read, write } from "./check.js";
 import * as engine from "./engine.js";
+import { giveUnit } from "./filled-in.js";
 import { pointAt, startGuide } from "./guide.js";
 import { choose, showStep2, startMark, startOther, stopMark } from "./mark.js";
-import { giveUnit, propose, showReading, startProposals } from "./proposals.js";
+import { onOther, QUESTION } from "./other-drawing.js";
+import { propose, showReading, startProposals } from "./proposals.js";
 import { showSave, startSave } from "./save.js";
 import { showScale, startScale, stopScale } from "./scale.js";
-import schema from "./schema.js";
+import schemas from "./schema.js";
 import { Stage } from "./stage.js";
 import { $, app, ask, goToView, hasMarks, isChanged, isTyped, mayLeave, newWork, onPoints, say, stopTask } from "./work.js";
 import { unpack } from "./with-picture.js";
@@ -24,6 +26,7 @@ const WHAT = {
   1: "Turn the drawing upright, then set the scale.",
   look: "Press a size in the list to look at it and confirm it. What the page did not find, you mark yourself.",
   read: "The page has read this drawing. Look at the unit and the scale, then at each size.",
+  moved: "Your saved work is on another drawing now, and none of its sizes is confirmed for it. Look first at what has changed, and at the unit and the scale.",
   picture: "The page cannot read the numbers in a picture: you mark each size and type its number, and the page measures whether it fits the drawing.",
   2: "Choose what you want to mark.",
   3: "Save your work.",
@@ -39,8 +42,10 @@ function step(n, focus = true) {
     else b.removeAttribute("aria-current");
   }
   ({ 1: showScale, 2: showStep2, 3: showSave })[n]();
-  const proposals = app.work.dimensions.some((d) => d.read_by.who === "reader" && !d.confirmed);
-  say(proposals && n < 3 ? { 1: WHAT.read, 2: WHAT.look }[n] : n === 1 && app.work.drawing.kind !== "pdf" ? WHAT.picture : WHAT[n]);
+  const { dimensions } = app.work;
+  const proposals = dimensions.some((d) => d.read_by.who === "reader" && !d.confirmed);
+  const look = n === 2 && dimensions.some((d) => !d.confirmed);
+  say(look ? WHAT.look : proposals && n === 1 ? (app.reading?.moved ? WHAT.moved : WHAT.read) : n === 1 && app.work.drawing.kind !== "pdf" ? WHAT.picture : WHAT[n]);
   if (focus) {
     $(`title-${n}`).focus({ preventScroll: true });
     scrollTo(0, 0);
@@ -137,10 +142,12 @@ function show(file, page, work, saved, untouched, given = false) {
   $("pages").hidden = of < 2;
   $("page").replaceChildren(...Array.from({ length: of }, (_, i) => new Option(`${i + 1} of ${of}`, i + 1, false, i + 1 === number)));
   app.stage.show(page, work);
-  step(work.dimensions.length && !app.reading?.first && !given ? 2 : 1);
+  step(work.dimensions.length && !app.reading?.first && !app.reading?.moved && !given ? 2 : 1);
+  if (app.reading?.moved) say(WHAT.moved);
 }
 
-// A work and a drawing belong together when the drawing's hash is the same. Otherwise the person decides.
+// A work and a drawing belong together when the drawing's hash is the same. Otherwise the person decides. Returns
+// "same", "other" (the person wants it on this one), or null. The work itself stays as it is.
 async function join(work, info, page, { inside, sum }) {
   const { drawing } = work;
   const { width, height, unit, of } = drawing.page;
@@ -151,11 +158,8 @@ async function join(work, info, page, { inside, sum }) {
     throw new Error(same ? "Your saved work is damaged: it names this drawing, but another page size, unit or number of pages. Its marks cannot be trusted."
       : "This is not the drawing that your work was made on: its page has another size. Drop the right drawing.");
   }
-  if (same) return true;
-  if (!(await ask("This is not the same file that your work was made on. The marks may stand in wrong places. Use it anyway?", "Use it anyway"))) return false;
-  Object.assign(drawing, { sha256: info.sha256, kind: info.kind, file_name: null });
-  drawing.page.of = info.pages;
-  return true;
+  if (same) return "same";
+  return (await ask(QUESTION, "Use it anyway")) ? "other" : null;
 }
 
 async function openDrawing(file, work) {
@@ -170,7 +174,8 @@ async function openDrawing(file, work) {
     const page = await attach(file, number);
     if (mine !== job) return;
     const { info } = opened;
-    if (work && !(await join(work, info, page, file))) {
+    const how = work && await join(work, info, page, file);
+    if (work && !how) {
       wait(work);
       say("Your work still waits for its drawing. Drop the right one.");
       return;
@@ -179,11 +184,11 @@ async function openDrawing(file, work) {
     say(`Reading ${file.name}...`);
     const result = await readNow();
     if (mine !== job) return;
-    const given = Boolean(work && !work.drawing.unit);
+    const given = how === "same" && !work.drawing.unit; // on another drawing onOther chooses it
     if (given) giveUnit(work, result);
     const kept = work && write(work);
-    const now = work ?? newWork(info, number, page);
-    propose(now, result, !work);
+    const now = how === "other" ? onOther(work, info, page, result) : work ?? newWork(info, number, page);
+    if (how !== "other") propose(now, result, !work);
     show(file, page, now, kept ?? write(now), !work, given);
   } catch (e) {
     if (mine !== job) return;
@@ -220,9 +225,9 @@ async function openFiles(list, pasted = false) {
     work = held;
     if (!drawings.length) drawings.push(file);
   } else if (works.length) {
-    const { file, problems } = works[0].blob.size > MAX_BYTES ? { problems: ["the file: is too large"] } : read(new Uint8Array(await works[0].blob.arrayBuffer()), schema);
+    const { file, problems } = works[0].blob.size > MAX_BYTES ? { problems: ["the file: is too large"] } : read(new Uint8Array(await works[0].blob.arrayBuffer()), schemas);
     if (problems) return say(`${works[0].name} is no work of this page that can be opened:\n${problems.slice(0, 5).join("\n")}`, true);
-    work = file;
+    work = newest(file);
   }
   if (!(await mayReplace())) return undefined;
   if (drawings.length) return openDrawing(drawings[0], work);
@@ -248,7 +253,7 @@ async function changePage() {
     const result = await readNow();
     if (mine !== job) return;
     const work = newWork({ sha256: old.sha256, kind: old.kind, pages: old.page.of }, number, page);
-    propose(work, result, true, old);
+    propose(work, result, true, null, old);
     const fresh = write(work); // what is kept from the page before is still not in a file
     const { title_block: read } = work.drawing;
     Object.assign(work.drawing, { title_block: { ...old.title_block, scale: read.scale ?? old.title_block.scale }, file_name: old.file_name });

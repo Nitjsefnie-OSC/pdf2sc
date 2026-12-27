@@ -6,11 +6,11 @@ You have a drawing on paper or as a scan, and you want the part in [SolidCraft](
 
 [![The page with a drawing of a plate: seven sizes are read and marked, none is confirmed yet](docs/page.png)](https://labs.craftydevs.org/pdf2sc/)
 
-**This is the start. The page does not read scans by itself yet, it does not build the part, and there is no program to download.** For scans, a trial with three simple drawings that are free for all comes first. Its result, good or bad, will stand here, and it decides whether and how that is built.
+**This is the start. The page does not read scans by itself yet, and there is no program to download.** For scans, a trial with three simple drawings that are free for all comes first. Its result, good or bad, will stand here, and it decides whether and how that is built.
 
-How well the page reads clean CAD drawings is [measured](docs/results.md), on one style of drawing and simple parts: nearly every size is read right there. Whether a part can be built again from those sizes is measured too, with a test program that rather refuses than guesses. It refuses most shapes that are more than a profile, a plate or a shaft.
+How well the page reads clean CAD drawings is [measured](docs/results.md), on one style of drawing and simple parts: nearly every size is read right there. Whether a part can be built again from those sizes is measured too, with a builder that rather refuses than guesses. It refuses most shapes that are more than a profile, a plate or a shaft.
 
-A first, small [plugin for SolidCraft](docs/plugin.md) makes the sizes that you confirmed on the page named parameters of your design. It draws nothing, and it has no release yet: who wants to try it builds it.
+The [plugin for SolidCraft](docs/plugin.md) makes the sizes that you confirmed on the page named parameters of your design, and builds simple plates, brackets and turned parts from them. It says before what it will build, and refuses what it does not understand. It has no release yet: who wants to try it builds it.
 
 ## What it should do
 

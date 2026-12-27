@@ -6,18 +6,30 @@ use crate::design::Parameter;
 use crate::file::Kind;
 use crate::found::{Found, find, is_gone, is_reserved};
 use crate::kept::{Kept, Size};
+use crate::part::Part;
 pub use crate::row::{Call, Row};
 use crate::row::{row, written};
 use crate::{names, short};
 use std::collections::HashSet;
 
+fn gone<'a>(kept: &Kept, design: &'a [Parameter]) -> Vec<&'a Parameter> {
+    design.iter().filter(|p| is_gone(kept, p)).collect()
+}
+
+fn one_row(kept: &Kept, i: usize, design: &[Parameter]) -> Row {
+    row(kept, &kept.sizes[i], design, &gone(kept, design))
+}
+
 /// The rows of the file, then the parameters of the same page that the file does not have.
 pub fn rows(kept: &Kept, design: &[Parameter]) -> Vec<Row> {
-    let mut rows: Vec<Row> = kept.sizes.iter().map(|s| row(kept, s, design)).collect();
-    let shown: HashSet<String> = rows.iter().filter_map(|r| r.leads.clone()).collect();
-    let gone = design
+    let gone = gone(kept, design);
+    let mut rows: Vec<Row> = kept
+        .sizes
         .iter()
-        .filter(|p| is_gone(kept, p) && !shown.contains(&p.name));
+        .map(|s| row(kept, s, design, &gone))
+        .collect();
+    let shown: HashSet<String> = rows.iter().filter_map(|r| r.leads.clone()).collect();
+    let gone = gone.into_iter().filter(|p| !shown.contains(&p.name));
     rows.extend(gone.enumerate().map(|(i, p)| Row {
         id: format!("gone {i}"),
         name: p.name.clone(),
@@ -53,7 +65,11 @@ pub fn start(kept: &mut Kept, design: &[Parameter]) {
         let size = &kept.sizes[i];
         let kind = size.kind;
         counts[kind as usize] += 1;
-        let name = names::propose(size.words.as_deref(), kind, counts[kind as usize]);
+        let role = match &kept.part {
+            Part::Can(plan) => plan.roles.get(&i).map(String::as_str),
+            Part::Cannot(_) => None,
+        };
+        let name = names::propose(size.words.as_deref(), role, kind, counts[kind as usize]);
         let name = match find(kept, size, design) {
             Found::Ours(p) | Found::Elsewhere(p, _) => p.name.clone(),
             Found::Maybe(p) if p.name == name => name,
@@ -82,7 +98,7 @@ fn place(kept: &Kept, id: &str) -> Result<usize, String> {
 /// Ticks or unticks a row. Gives the status, or why the row cannot be ticked.
 pub fn tick(kept: &mut Kept, design: &[Parameter], id: &str) -> Result<String, String> {
     let i = place(kept, id)?;
-    let row = row(kept, &kept.sizes[i], design);
+    let row = one_row(kept, i, design);
     if row.call.is_none() {
         return Err(format!("{} cannot be ticked. {}", row.name, row.remark)
             .trim()
@@ -136,12 +152,12 @@ pub fn rename(
             "Another row of the table has the name {name}. Choose another name."
         ));
     }
-    let was_new = row(kept, &kept.sizes[i], design).is_new();
+    let was_new = one_row(kept, i, design).is_new();
     let size = &mut kept.sizes[i];
     size.name = Some(name.into());
     size.own = true;
     size.ticked &= was_new; // a tick to change the other parameter is no tick for a new one
-    let row = row(kept, &kept.sizes[i], design);
+    let row = one_row(kept, i, design);
     kept.sizes[i].ticked = row.ticked;
     kept.sizes[i].seen = row.seen();
     Ok(format!(

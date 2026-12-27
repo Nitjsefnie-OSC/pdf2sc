@@ -1,7 +1,7 @@
 //! The limits and the rules between the fields of a file of dimensions, as format/check.js holds them.
-//! Provenance: original code after docs/format.md and format/pdf2sc-1.schema.json of this repository.
+//! Provenance: original code after docs/format.md and the schemas in format/ of this repository.
 
-use crate::file::{Dimension, Drawing, File, Kind, Unit, Who};
+use crate::file::{About, Dimension, Drawing, File, Kind, LineKind, Unit, Who};
 use std::collections::HashSet;
 
 type Checked = Result<(), String>;
@@ -47,6 +47,77 @@ fn on_page(points: &[[f64; 2]], drawing: &Drawing, at: &str) -> Checked {
     let on =
         |p: &[f64; 2]| (0.0..=page.width).contains(&p[0]) && (0.0..=page.height).contains(&p[1]);
     ensure(points.iter().all(on), at, "a mark is not on the page")
+}
+
+/// Lines and arcs in all kinds together, as format/check.js.
+const MOST_LINES: usize = 8000;
+
+fn lines(all: &[LineKind]) -> Checked {
+    let at = "drawing.lines";
+    ensure(all.len() <= 20, at, "there are too many kinds")?;
+    let n: usize = all.iter().map(|k| k.lines.len() + k.arcs.len()).sum();
+    ensure(n <= MOST_LINES, at, "there are more than 8000")?;
+    for kind in all {
+        within(kind.width, 0.0, 100_000.0, at)?;
+        let numbers = kind
+            .lines
+            .iter()
+            .flatten()
+            .chain(kind.arcs.iter().flatten());
+        ensure(
+            numbers.into_iter().all(|n| n.abs() <= 1e6),
+            at,
+            "a number is out of range",
+        )?;
+    }
+    Ok(())
+}
+
+/// What came with version 2 is there in version 2, and only there.
+fn since_two(file: &File) -> Checked {
+    let two = file.version == 2.0;
+    let wrong = if two {
+        "is missing"
+    } else {
+        "is not part of version 1"
+    };
+    let d = &file.drawing;
+    ensure(d.projection.is_there == two, "drawing.projection", wrong)?;
+    ensure(d.lines.is_there == two, "drawing.lines", wrong)?;
+    for (i, d) in file.dimensions.iter().enumerate() {
+        let at = format!("dimension {}", i + 1);
+        ensure(d.words.is_there == two, &format!("{at}, words"), wrong)?;
+        ensure(
+            d.belongs_to.is_there == two,
+            &format!("{at}, belongs_to"),
+            wrong,
+        )?;
+    }
+    lines(d.lines.as_deref().unwrap_or_default())
+}
+
+/// The words beside a number, and whose depth a note says.
+fn beside(d: &Dimension, file: &File, at: &str) -> Checked {
+    length(d.words.as_ref(), 200, at)?;
+    ensure(
+        d.kind != Kind::Note || d.words.is_none(),
+        at,
+        "a note has no words beside it",
+    )?;
+    let Some(whose) = d.belongs_to.as_deref() else {
+        return Ok(());
+    };
+    ensure(
+        d.about == Some(About::Depth),
+        at,
+        "only a note about a depth belongs to a hole",
+    )?;
+    let round = |h: &Dimension| matches!(h.kind, Kind::Diameter | Kind::Radius);
+    ensure(
+        file.dimensions.iter().any(|h| h.id == whose && round(h)),
+        at,
+        "there is no such hole that is so deep",
+    )
 }
 
 fn drawing(d: &Drawing) -> Result<HashSet<&str>, String> {
@@ -171,6 +242,7 @@ fn dimension(d: &Dimension, file: &File, views: &HashSet<&str>, at: &str) -> Che
     length(d.text.as_ref(), 500, at)?;
     whole(d.count, at)?;
     value(d, file.drawing.unit, at)?;
+    beside(d, file, at)?;
     let need = match d.kind {
         Kind::Length => 2,
         Kind::Note => 1,
@@ -219,6 +291,7 @@ fn dimension(d: &Dimension, file: &File, views: &HashSet<&str>, at: &str) -> Che
 
 /// The first thing that is wrong, with its place.
 pub fn check(file: &File) -> Checked {
+    since_two(file)?;
     let views = drawing(&file.drawing)?;
     ensure(
         file.dimensions.len() <= 2000,

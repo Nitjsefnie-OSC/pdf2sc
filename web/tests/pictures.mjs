@@ -12,7 +12,8 @@ import { sleep, test } from "./hands.mjs";
 import { AVIF, bmp, box, frame, gif, webpHead } from "./made-pictures.mjs";
 
 const j = JSON.stringify;
-const schema = JSON.parse(await readFile(new URL("../../format/pdf2sc-1.schema.json", import.meta.url), "utf8"));
+const schema = async (n) => JSON.parse(await readFile(new URL(`../../format/pdf2sc-${n}.schema.json`, import.meta.url), "utf8"));
+const schemas = { 1: await schema(1), 2: await schema(2) };
 const CANNOT_READ = "The page cannot read the numbers in a picture: you mark each size and type its number";
 const [W, H] = [240, 160];
 const bytes = { png: png(W, H, frame(W, H, (dark) => (dark ? 0 : 255))), gif: gif(W, H, 1), bmp: bmp(W, H), avif: AVIF };
@@ -207,7 +208,7 @@ await test("the saved work holds the picture", {}, async (h) => {
   // Only the sizes: the file of dimensions as it always was. The pasted picture would be lost, so the work is not saved yet.
   await h.click("save-sizes");
   await h.says("The sizes are saved, without the picture. You pasted this picture");
-  const { file: sizes, problems } = read(await h.downloaded("drawing.pdf2sc.json"), schema);
+  const { file: sizes, problems } = read(await h.downloaded("drawing.pdf2sc.json"), schemas);
   assert.equal(problems, undefined);
   assert.equal(await leaves(), true, "the page asks before the pasted picture is lost");
 
@@ -228,6 +229,17 @@ await test("the saved work holds the picture", {}, async (h) => {
   await h.click("to-3");
   assert.deepEqual(await h.save("drawing.pdf2sc-work.json"), whole);
 
+  // One from before version 2 of the format (#7) opens too, and is saved in version 2.
+  const before = structuredClone(whole);
+  before.work.version = 1;
+  for (const key of ["projection", "lines"]) delete before.work.drawing[key];
+  for (const d of before.work.dimensions) for (const key of ["words", "belongs_to"]) delete d[key];
+  await h.load();
+  await h.choose(await h.file("before.json", j(before)));
+  await h.says("Choose what you want to mark.");
+  await h.click("to-3");
+  assert.deepEqual(await h.save("drawing.pdf2sc-work.json"), whole);
+
   // A damaged one, one with another picture, and one of a later version are refused.
   const refuse = async (change, message) => {
     const copy = structuredClone(whole);
@@ -243,6 +255,7 @@ await test("the saved work holds the picture", {}, async (h) => {
   await refuse((f) => { f.version = 2; }, "only version 1 of a work with its picture is known here");
   await refuse((f) => { f.more = 1; }, "more: is not part of this format");
   await refuse((f) => { f.work.dimensions[0].value = -1; }, "dimensions[0].value: must be more than 0");
+  await refuse((f) => { f.work.drawing.lines = "none"; }, "drawing.lines: must be array or null");
   // A number that is too large is not turned into "no value", and nesting without end is not met with silence (#36).
   const text = async (name, t, message) => {
     await h.load();

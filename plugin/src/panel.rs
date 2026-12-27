@@ -1,8 +1,9 @@
-//! The panel beside the design: four buttons, a line that says what happened, and the table. The same
+//! The panel beside the design: five buttons, a line that says what happened, and the table. The same
 //! constants make plugin.json's `runtime.ui` and the component's `describe`, so the two cannot drift.
 //! Provenance: original code; the declarations are SolidCraft's (docs/plugins.md, Docked panels, v0.68.0).
 
 use crate::kept::Kept;
+use crate::part::{self, Part, sizes};
 use crate::table::{Call, Row};
 use serde_json::{Value, json};
 
@@ -11,11 +12,12 @@ pub const TITLE: &str = "Sizes from a drawing";
 /// Its opening height, in points.
 pub const HEIGHT: f64 = 420.0;
 /// (entry, label)
-pub const BUTTONS: [(&str, &str); 4] = [
+pub const BUTTONS: [(&str, &str); 5] = [
     ("open", "Open a file"),
     ("tick", "Tick or untick"),
     ("rename", "Rename"),
     ("make", "Make parameters"),
+    ("build", "Build the part"),
 ];
 pub const STATUS: &str = "/status";
 /// (key, label)
@@ -69,12 +71,18 @@ pub fn status_cells(status: &str) -> Vec<(String, String)> {
     ]
 }
 
-/// (path, text) of every cell. Under the status stands what is to know about the whole drawing.
-pub fn cells(rows: &[Row], status: &str, about: &str) -> Vec<(String, String)> {
+/// (path, text) of every cell. Under the status stands what is to know about the part and the whole drawing.
+pub fn cells(rows: &[Row], status: &str, kept: &Kept) -> Vec<(String, String)> {
     let mut out = status_cells(status);
-    if !about.is_empty() {
-        out.push((format!("{STATUS}/1/id"), "about".into()));
-        out.push((format!("{STATUS}/1/{}", STATUS_COLUMN.0), about.into()));
+    let part = part::lines(kept, rows);
+    let part = part.into_iter().enumerate();
+    let mut more: Vec<(String, String)> = part.map(|(i, t)| (format!("part {i}"), t)).collect();
+    if !kept.about.is_empty() {
+        more.push(("about".into(), kept.about.clone()));
+    }
+    for (i, (id, text)) in more.into_iter().enumerate() {
+        out.push((format!("{STATUS}/{}/id", i + 1), id));
+        out.push((format!("{STATUS}/{}/{}", i + 1, STATUS_COLUMN.0), text));
     }
     for (i, r) in rows.iter().enumerate() {
         let row = [
@@ -91,16 +99,13 @@ pub fn cells(rows: &[Row], status: &str, about: &str) -> Vec<(String, String)> {
 }
 
 /// The rows as an entry replies them, for scripts and tests.
-pub fn reply(rows: &[Row], status: &str, about: &str) -> Value {
+pub fn reply(rows: &[Row], status: &str, kept: &Kept) -> Value {
+    let part = json!({"can_be_built": matches!(kept.part, Part::Can(_)), "text": part::lines(kept, rows).join(" ")});
     let rows: Vec<Value> = rows
         .iter()
         .map(|r| json!({"id": r.id, "take": take(r), "name": r.name, "size": r.size, "design": r.design, "remark": r.remark}))
         .collect();
-    json!({"done": true, "status": status, "about": about, "rows": rows})
-}
-
-fn sizes(n: usize) -> String {
-    format!("{n} {}", if n == 1 { "size" } else { "sizes" })
+    json!({"done": true, "status": status, "about": kept.about, "part": part, "rows": rows})
 }
 
 /// Every size of the file that is not ticked and that the design does not have as the file says it.
@@ -157,7 +162,10 @@ pub fn opened(rows: &[Row], kept: &Kept, file: Option<&str>) -> String {
         n => text += &format!(" {} in the design, but not in this file.", sizes(n)),
     }
     if ticked > 0 {
-        text += " Then press Make parameters.";
+        text += match kept.part {
+            Part::Can(_) => " Then press Make parameters, or Build the part, which makes them too.",
+            Part::Cannot(_) => " Then press Make parameters.",
+        };
     }
     text
 }
@@ -173,13 +181,16 @@ pub fn made(calls: &[Call], rows: &[Row], failed: &[String]) -> String {
         text += &format!(", {} changed", sizes(calls.len() - added));
     }
     text += ". One Undo takes it back.";
-    if !failed.is_empty() {
-        text += &format!(
-            " SolidCraft could not build these again: {}.",
-            crate::short(&failed.join(", "), 200)
-        );
+    text + &broken(failed) + &left(rows, calls)
+}
+
+/// The features that SolidCraft could not build again with the new sizes.
+pub fn broken(failed: &[String]) -> String {
+    if failed.is_empty() {
+        return String::new();
     }
-    text + &left(rows, calls)
+    let all = crate::short(&failed.join(", "), 200);
+    format!(" SolidCraft could not build these again: {all}.")
 }
 
 /// Whether `params` are a click in the panel.

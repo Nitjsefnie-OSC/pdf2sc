@@ -135,8 +135,8 @@ function check(hole) {
   const [x, y] = host.at;
   const mine = work.dimensions.map((d, i) => ({ d, s: result.sizes[i] })).filter(({ s }) => s.at[0] > x - 20 && Math.abs(s.at[1] - y) < 90 && (hole || s.at[1] > 280));
   // All that a person sees in the row of a size.
-  const row = ({ d }) => bare([d.count > 1 ? `${d.count}X ${d.count} PLACES (${d.count}X) HOLES` : "", d.text, d.name, d.tolerance ? `${u.limit(d.tolerance.upper)} ${u.limit(-d.tolerance.lower)}` : "", ...hints.get(d.id) ?? []].join(" ~ "));
-  const show = ({ d, s }) => `${offered.includes(d) ? "OFFERED " : ""}${d.count}x ${d.kind} ${d.text} ${d.tolerance ? JSON.stringify(d.tolerance) : ""} (${d.name}) look ${s.look} ${JSON.stringify(hints.get(d.id))}`;
+  const row = ({ d }) => bare([d.count > 1 ? `${d.count}X ${d.count} PLACES (${d.count}X) HOLES` : "", d.text, d.name, d.words, d.tolerance ? `${u.limit(d.tolerance.upper)} ${u.limit(-d.tolerance.lower)}` : "", ...hints.get(d.id) ?? []].join(" ~ "));
+  const show = ({ d, s }) => `${offered.includes(d) ? "OFFERED " : ""}${d.count}x ${d.kind} ${d.text} ${d.tolerance ? JSON.stringify(d.tolerance) : ""} (${d.name}) words (${d.words ?? ""}) look ${s.look} ${JSON.stringify(hints.get(d.id))}`;
   const all = rows.flat(2).flatMap((p) => p.split(" ")).filter((p) => !/^(?:X|"|MM|Ø)$/i.test(p));
   for (const m of mine) {
     const { d, s } = m;

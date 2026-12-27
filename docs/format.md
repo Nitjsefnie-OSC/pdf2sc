@@ -1,10 +1,10 @@
-# The file of dimensions, version 1
+# The file of dimensions, version 2
 
-What stands on a drawing of one part, as a person or a program read it. The page (#2) saves it; readers (#5, #6) are meant to write it and the builder (#7) to take it. It is JSON in UTF-8, usually named `<drawing>.pdf2sc.json`.
+What stands on a drawing of one part, as a person or a program read it. The [page](web-page.md) saves it, and the [plugin](plugin.md) makes parameters and a part from it. It is JSON in UTF-8, usually named `<drawing>.pdf2sc.json`.
 
-- [The schema](../format/pdf2sc-1.schema.json) (JSON Schema 2020-12) describes each field.
+- [The schema](../format/pdf2sc-2.schema.json) (JSON Schema 2020-12) describes each field. Files of [version 1](../format/pdf2sc-1.schema.json) stay right, and the page and the plugin still open them.
 - [The checker](../format/check.js) holds the schema and the rules below: `node format/check.mjs <file>...`
-- Three made-up examples: [a plate](../format/examples/plate.pdf2sc.json) by a person, [a pin](../format/examples/pin-from-a-reader.pdf2sc.json) by a program and partly corrected, [a bracket](../format/examples/bracket-not-finished.pdf2sc.json) with sizes that are missing.
+- Four made-up examples: [a plate with a blind hole and its lines](../format/examples/plate-with-lines.pdf2sc.json), and from version 1 [a plate](../format/examples/plate.pdf2sc.json) by a person, [a pin](../format/examples/pin-from-a-reader.pdf2sc.json) by a program and partly corrected, [a bracket](../format/examples/bracket-not-finished.pdf2sc.json) with sizes that are missing.
 
 ## How to read it
 
@@ -13,20 +13,29 @@ What stands on a drawing of one part, as a person or a program read it. The page
 - **The unit** is `drawing.unit`. The optional `unit_from` says who said it: `person` chose it, `drawing`: it was read there, `last_time` and `default`: a program filled it in and nobody has chosen it. Without the field nobody knows. A wrong unit makes a part 25.4 times too large or too small, so a program that builds shows the unit, and one size in both units, before it makes anything.
 - **A value** always has the `text` that it was read from and its `unit`. `value: null` says that it is missing: with `points`, the number cannot be read; without, the size is not on the drawing, and `name` says which one it is.
 - **Doubt.** `doubtful` asks for another look. A program gives its `confidence` and its `other_readings` too.
-- **`confirmed`** is true only when a person has seen the dimension and agrees. Nothing is built from one that is not confirmed or has no value.
+- **`confirmed`** is true only when a person has seen the dimension on the drawing that `sha256` names, and agrees. When the page puts a work on another drawing, nothing stays confirmed. Nothing is built from one that is not confirmed or has no value.
 - **`corrected_from`** keeps the first reading when a person changed it. The value beside it wins.
 - **Which dimension.** An `id` holds only inside one file: after a dimension is deleted, and on another page, the page uses it again. The optional `key` is random, made once for each mark and never used again. A program that meets a dimension a second time goes by the `key`; without one, it asks the person.
-- **Which drawing.** `sha256` is the hash of the drawing's file. Its name is in the file only when the person wants it. The drawing itself never is, and neither is the name of a person. The page can save this file [together with a picture](#a-work-with-its-picture), in a wrapper.
+- **Which drawing.** `sha256` is the hash of the drawing's file. Its name is in the file only when the person wants it, and so are its lines. The drawing itself never is, and neither is the name of a person. The page can save this file [together with a picture](#a-work-with-its-picture), in a wrapper.
+
+## What the builder needs (new in version 2)
+
+- **`drawing.lines`**: the lines and arcs of the page, apart by their kind: the width, and whether they are whole, dashed, or a chain of long and short dashes. The views of the part, its edges and its middle lines are in there, and also the frame and the arrows: the file does not say which is which, the builder finds it. Places are as for a mark: before `turn` is applied, in points. `null` when the drawing is a picture, holds more than 20 kinds or 8000 lines, or one line that is farther away than 1000000 or wider than 100000, or when the person does not want them in the file: **who has the lines sees the shape of the part.** Then nothing can be built from the file, but the sizes can still be taken.
+- **`drawing.projection`**: where the view from above stands. `third`: above the front view. `first`: below it. `null`: the drawing does not say it, and nobody has. The same views in the other projection are another part, so nothing is built from `null`.
+- **`words`** of a size: what stands beside its number and is not in its value, such as `THRU` or `H7`. In version 1 the page wrote them into `name`. Now `name` is only what a person called it.
+- **`belongs_to`** of a note about a depth: the `id` of the hole that is so deep. "Ø22 x 9 DEEP" is a diameter and a note. The number of the note is in the unit of the drawing; when the note names another one, nothing is made from it.
+- **Which size belongs to which edge** is not a field: the `points` of a size stand on the lines of the drawing, and that says it.
 
 ## Rules between the fields
 
 - Number of `points`: length 2, diameter and radius 3 on the circle, angle 3 (the corner first), note 1; or none for a size that is missing on the drawing, or that a reader could join to no line. All are on the page, and no two are the same.
 - Lengths have the unit of the drawing, angles have `degree`. A scale needs a unit, and so does `unit_from`.
 - A note has `text` and `about`, and no value, unit or tolerance. Only a note has `about`.
+- `words` is null for a note. Only a note about a depth has `belongs_to`, and it names a diameter or a radius of the same file.
 - `tolerance.lower` is not above `tolerance.upper`; both are differences from the value.
 - Each `id` is used once, and so is each `key`; `view` and `lines_up_with` name views that exist.
 - A person has no `name` and no `confidence`; a reader has a name.
-- At most 2 MB, 2000 dimensions and 50 views; each text has its own limit in the schema.
+- At most 2 MB, 2000 dimensions, 50 views and 8000 lines, which may all be of one kind; each text has its own limit in the schema. The page saves the sizes also when something else does not fit: it leaves that out, and says what.
 
 Unknown fields are errors: a new field means a new version. A file of a newer version is refused with a message that says so.
 
@@ -44,9 +53,10 @@ The page saves the work of a picture as `<drawing>.pdf2sc-work.json`, a wrapper 
 
 A program that needs only the sizes takes the file of dimensions; the plugin does not read the wrapper, and says which file it wants. A wrapper whose picture is another one is refused.
 
-## Changes within version 1
+## Changes
 
-- **2026-12-26: `drawing.unit_from`**, optional ([why](decisions/30-unit.md)). All files from before stay right, and the page adds it to an older one only when the unit is chosen there. A checker from before refuses a file with it as damaged.
-- **2026-12-26: `picture_sha256` of a work with its picture**, optional (#36). All files from before stay right. A page from before refuses a file with it. `work.drawing.sha256` stays the hash of the person's own file.
-- **2026-12-26: `drawing.kind`** can also be `webp`, `gif`, `bmp`, `avif` and `heic` (#29). All files from before stay right.
-- **2026-12-26: `key` of a dimension**, optional. All files from before stay right. A checker from before refuses a file with keys as damaged; the page and the plugin of this repository get it together. The page gives a key to each dimension that has none when the work is saved.
+- **Version 2**, 2026-12-26 (#7): `drawing.projection`, `drawing.lines`, and for each dimension `words` and `belongs_to`. All four are needed, also when they are `null`. When the page opens a file of version 1, it saves version 2 again; what version 1 did not say is `null`. A page or a plugin from before refuses version 2 with a message that names the version. Why so: [decision](decisions/7-build.md).
+- **In both versions**, 2026-12-26: `drawing.unit_from`, optional ([why](decisions/30-unit.md)). All files from before stay right, and the page adds it to an older one only when the unit is chosen there. A checker from before refuses a file with it as damaged.
+- **In a work with its picture**, 2026-12-26: `picture_sha256`, optional (#36). All files from before stay right. A page from before refuses a file with it. `work.drawing.sha256` stays the hash of the person's own file.
+- **In both versions**, 2026-12-26: `drawing.kind` can also be `webp`, `gif`, `bmp`, `avif` and `heic` (#29). All files from before stay right.
+- **In version 1**, 2026-12-26: `key` of a dimension, optional. All files from before stay right. A checker from before refuses a file with keys as damaged; the page and the plugin of this repository get it together. The page gives a key to each dimension that has none when the work is saved.

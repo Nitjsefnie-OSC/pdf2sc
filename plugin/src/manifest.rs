@@ -61,6 +61,10 @@ pub fn manifest(version: &str) -> Value {
                 "type": "string", "title": "Or paste its text",
                 "description": "Instead of a folder: open the file in a text editor, copy everything and paste it here."
             },
+            "views": {
+                "type": "string", "title": "Which views",
+                "description": "Leave it empty when the sheet has one part. With several parts on it the panel lists the views with their numbers: open the file again and type those of one part here, such as 1, 3."
+            },
         }),
     );
     open["x-solidcraft-submit-label"] = json!("Show the sizes");

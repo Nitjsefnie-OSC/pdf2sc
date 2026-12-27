@@ -14,7 +14,7 @@ pub type Line = (P, P);
 /// Points: two places that are one.
 pub const TOUCH: f64 = 0.6;
 /// More lines or arcs than this in the outlines are no simple part.
-const MOST: usize = 1500;
+pub const MOST: usize = 1500;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Arc {

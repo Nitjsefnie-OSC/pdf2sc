@@ -2,8 +2,8 @@
 //! touches it, such as the title block, and lines that enclose nothing, such as centering marks. It is counted and told.
 //! Provenance: original code; plane geometry.
 
-use super::page::{Arc, Group, Line, P, TOUCH, View, bounds, dist, near};
-use super::{Given, Stop, measured, stop};
+use super::page::{Arc, Group, Line, P, TOUCH, bounds, dist, near};
+use super::{Given, measured};
 
 /// How far from the edge of the page the frame is, and how much of its side a line of it covers, as shares.
 const EDGE: f64 = 0.15;
@@ -166,24 +166,6 @@ pub fn place(b: [f64; 4], page: [f64; 4]) -> String {
     };
     let [wide, high] = [b[2] - b[0], b[3] - b[1]].map(measured);
     format!("{at}, {wide} wide and {high} high")
-}
-
-/// A refusal because of the views says where on the sheet they are.
-pub fn located(why: Stop, views: &[View], page: [f64; 4]) -> Stop {
-    if why.rule != "views that do not line up with one front view" {
-        return why;
-    }
-    let place = |v: &View| place([v.x0, v.y0, v.x1, v.y1], page);
-    let mut sorted: Vec<&View> = views.iter().collect();
-    sorted.sort_by(|a, b| a.x0.total_cmp(&b.x0));
-    let mut all: Vec<String> = sorted.into_iter().take(8).map(place).collect();
-    if views.len() > 8 {
-        all.push(format!("and {} more", views.len() - 8));
-    }
-    stop(
-        &why.rule,
-        &format!("on the sheet are {}: {}", views.len(), all.join("; ")),
-    )
 }
 
 #[cfg(test)]

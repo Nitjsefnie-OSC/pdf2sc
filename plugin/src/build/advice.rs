@@ -8,6 +8,7 @@ use super::look_thread::EITHER;
 use super::num::named;
 use super::threads::{COUNTS, NO_DEPTH, NOT_LISTED, RANGE, WORD};
 use super::unplaced::PIECES;
+use super::views::{EITHER as EITHER_VIEW, NO_LINE_UP, NOT_THERE, SMALL_SHAPE};
 
 /// What the person can do about it, by the rule.
 fn advice(rule: &str) -> &'static str {
@@ -26,14 +27,18 @@ fn advice(rule: &str) -> &'static str {
         "only one view" => {
             "How thick is it? Only a turned part can be built from one view; any other needs a second one with its size."
         }
-        "views that do not line up with one front view" => {
-            "The builder takes one part on one sheet, without details in another scale."
+        NO_LINE_UP | "two views on the same side" => {
+            "Which views belong to the part? Open the file again and type their numbers into \"Which views\", such as 1, 3. The builder takes one part at a time, without pictures and without details in another scale."
         }
         "a side that no view shows" => {
             "What does it look like from there? The views show only straight sides, and a bar with three corners or with a round side looks the same in them as a square one. The builder needs a drawing with this view."
         }
-        "a small shape that lines up with no view" => {
-            "Is it a view of the part, or a mark of the sheet? A view has to stand in line with another one. When it is only a mark, the builder cannot be told so yet: draw the part with the sizes as parameters."
+        SMALL_SHAPE => {
+            "Is it a view of the part, or a mark of the sheet? A view has to stand in line with another one. When it is only a mark, open the file again and type the numbers of the other views into \"Which views\"."
+        }
+        NOT_THERE => "Open the file again and type only numbers of this list into \"Which views\".",
+        EITHER_VIEW => {
+            "It stands about as near to the one as to the other, and the builder does not guess. Mark it on the web page closer to its own view, or delete it there when it is not for this part."
         }
         "a shape as wide as the page" => {
             "Is it a view of the part, or does it belong to the sheet? The builder cannot tell."

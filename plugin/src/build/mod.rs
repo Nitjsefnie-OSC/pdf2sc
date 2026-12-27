@@ -30,6 +30,7 @@ pub mod plan;
 pub mod prism;
 pub mod reference;
 pub mod round_sizes;
+pub mod scale;
 pub mod sheet;
 pub mod sides;
 pub mod steps;
@@ -39,6 +40,7 @@ pub mod threads;
 pub mod tolerances;
 pub mod turned;
 pub mod unplaced;
+pub mod views;
 pub mod windows;
 
 use crate::file::Kind;
@@ -114,6 +116,26 @@ pub struct Given {
 }
 
 impl Given {
+    /// One that says nothing yet.
+    fn new(size: usize, kind: Kind) -> Self {
+        Given {
+            size,
+            kind,
+            value: 0.0,
+            through: false,
+            other: None,
+            count: 1,
+            points: Vec::new(),
+            depth: None,
+            typical: false,
+            centered: None,
+            wider: false,
+            tap: None,
+            own: None,
+            general: false,
+        }
+    }
+
     pub fn num(&self) -> Num {
         Num::size(self.size, self.value)
     }

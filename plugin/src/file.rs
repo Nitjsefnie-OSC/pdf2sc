@@ -1,9 +1,11 @@
 //! Reads a file of dimensions, version 1 or 2, and refuses everything else with a plain message.
 //! Provenance: original code after docs/format.md and the schemas in format/ of this repository.
 
+pub use crate::fields::{New, given};
+use crate::fields::{maybe, nothing};
 use crate::with_picture::{WITH_PICTURE, has_picture, too_large};
 use crate::{rules, short};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
 /// As format/check.js: a larger file is refused before it is read.
 pub const MAX_BYTES: usize = 2 * 1024 * 1024;
@@ -59,44 +61,6 @@ pub struct Tolerance {
     pub lower: f64,
 }
 
-/// A field that may be null but has to be there: serde alone takes a missing one for null.
-pub fn given<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
-    Option::deserialize(d)
-}
-
-/// A field that may be missing, but not null.
-fn maybe<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
-    T::deserialize(d).map(Some)
-}
-
-/// A field that came with version 2: whether the file has it, and what it says. In version 1 it says nothing.
-#[derive(Default)]
-pub struct New<T> {
-    pub is_there: bool,
-    says: Option<T>,
-}
-
-impl<T> std::ops::Deref for New<T> {
-    type Target = Option<T>;
-
-    fn deref(&self) -> &Option<T> {
-        &self.says
-    }
-}
-
-impl<'de, T: Deserialize<'de>> Deserialize<'de> for New<T> {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let says = Option::deserialize(d)?;
-        let is_there = true;
-        Ok(New { is_there, says })
-    }
-}
-
-fn nothing<T>() -> New<T> {
-    let (is_there, says) = (false, None);
-    New { is_there, says }
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct File {
@@ -105,6 +69,9 @@ pub struct File {
     pub version: f64,
     pub drawing: Drawing,
     pub dimensions: Vec<Dimension>,
+    /// The numbers of the views that the person chose in the plugin (views.rs); none: all. Never in a file.
+    #[serde(skip)]
+    pub picked: Vec<usize>,
 }
 
 #[derive(Deserialize)]

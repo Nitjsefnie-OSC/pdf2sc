@@ -4,6 +4,7 @@
 
 use super::frame::{Left, encloses_nothing, from_line, place};
 use super::page::{Arc, Group, Line, P, TOUCH, View, bounds, dist, near};
+use super::views::SMALL_SHAPE;
 use super::{Res, stop};
 use std::collections::BTreeMap;
 
@@ -22,7 +23,7 @@ pub struct Heap {
 }
 
 /// Whether two boxes begin and end at the same places along the paper's x or y, one beside the other.
-fn line_up(a: &Bounds, b: &Bounds) -> bool {
+pub fn line_up(a: &Bounds, b: &Bounds) -> bool {
     let same = |k: usize| near(a[k], b[k], 1.0) && near(a[k + 2], b[k + 2], 1.0);
     let beside = |k: usize| a[k + 2] < b[k] || b[k + 2] < a[k];
     (0..2).any(|k| same(k) && beside(1 - k))
@@ -66,6 +67,13 @@ impl Heap {
         (b[2] - b[0]).max(b[3] - b[1])
     }
 
+    /// Whether a whole circle goes around all of it.
+    pub fn is_round(&self) -> bool {
+        let size = self.size();
+        let around = |c: &Arc| c.whole() && near(2.0 * c.radius, size, 1.0);
+        self.arcs.iter().any(around)
+    }
+
     fn many(&self) -> usize {
         self.lines.len() + self.arcs.len()
     }
@@ -86,14 +94,29 @@ impl Heap {
     }
 }
 
+fn wide(h: &Heap, page: Bounds) -> bool {
+    h.bounds[2] - h.bounds[0] >= WIDE * (page[2] - page[0])
+}
+
+/// The heaps that may be views, from left to right and from above: so they have their numbers for the person.
+pub fn numbered(mut all: Vec<Heap>, page: Bounds) -> Vec<Heap> {
+    all.retain(|h| {
+        !encloses_nothing(&h.lines, &h.arcs) && !wide(h, page) && (h.size() > SMALL || h.closed())
+    });
+    all.sort_by(|a, b| {
+        let [a, b] = [a, b].map(|h| [h.bounds[0].round(), h.bounds[1]]);
+        a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1]))
+    });
+    all
+}
+
 /// The heaps that are views; what the others are is counted in `left`, or it is a question.
 pub fn views_among(all: Vec<Heap>, page: Bounds, left: &mut Left) -> Res<Vec<Heap>> {
     let (nothing, shapes): (Vec<Heap>, Vec<Heap>) = all
         .into_iter()
         .partition(|h| encloses_nothing(&h.lines, &h.arcs));
     left.single += nothing.iter().map(Heap::many).sum::<usize>();
-    let wide = |h: &&Heap| h.bounds[2] - h.bounds[0] >= WIDE * (page[2] - page[0]);
-    if let Some(h) = shapes.iter().find(wide) {
+    if let Some(h) = shapes.iter().find(|h| wide(h, page)) {
         return Err(stop("a shape as wide as the page", &place(h.bounds, page)));
     }
     let (mut views, small): (Vec<Heap>, Vec<Heap>) =
@@ -105,7 +128,7 @@ pub fn views_among(all: Vec<Heap>, page: Bounds, left: &mut Left) -> Res<Vec<Hea
             views.push(h);
         } else if h.closed() {
             let at = place(h.bounds, page);
-            return Err(stop("a small shape that lines up with no view", &at));
+            return Err(stop(SMALL_SHAPE, &at));
         } else {
             left.small += h.many();
         }

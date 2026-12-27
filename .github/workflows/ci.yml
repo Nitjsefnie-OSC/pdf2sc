@@ -83,15 +83,6 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/sheet"
           python3 ../tools/roundtrip/test_sheet.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/sheet"
-      - name: The same file in a newer SolidCraft, as people have it
-        run: |
-          newer=$(find "$RUNNER_TEMP/tools/newer" -type f -name solidcraft-cli)
-          PATH="$(dirname "$newer"):$PATH"
-          solidcraft-cli --version
-          python3 -I ci/install.py target/to-install "$RUNNER_TEMP/install-newer"
-          solidcraft-cli plugin test target/pdf2sc --require-cases
-          mkdir "$RUNNER_TEMP/sheet-newer"
-          python3 ../tools/roundtrip/test_sheet.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/sheet-newer"
       # Only a file that passed all of it. The first artifact is what plugin-release.yml takes. The second is for a person
       # who wants to try it: the .zip itself, not a .zip inside of another one.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

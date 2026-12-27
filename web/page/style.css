@@ -166,6 +166,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 #list .k { grid-column: 2; color: var(--soft); font-size: 1rem; }
 .flag { grid-column: 2; font-size: 1rem; }
 .flag b { display: inline-block; min-width: 1.5em; margin-right: 0.3em; border: 2px solid currentColor; border-radius: 1em; text-align: center; line-height: 1.3; }
+.from { color: var(--soft); font-size: 1rem; }
+#general { margin-top: 1rem; }
+#general p, #title-open p { margin: 0.4rem 0; }
+#general details { font-weight: 400; }
+.texts > span { align-self: center; }
 h4 { margin: 0.75rem 0 0.25rem; font-size: 1rem; }
 .texts { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .texts button { min-width: 2.75rem; max-width: 100%; text-align: left; overflow-wrap: anywhere; }

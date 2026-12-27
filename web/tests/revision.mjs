@@ -13,7 +13,7 @@ const K = 72 / 25.4;
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 
 // A plate of 120 x 40 at 1:1. `sizes`: [how far up, how long, what it says]; `words`: the title block; `more`: edges.
-const FONT = { resources: "/Font << /F1 4 0 R >>", more: ["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"] };
+const FONT = { resources: "/Font << /F1 4 0 R >>", more: ["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"] };
 const put = (x, y, text) => `BT /F1 10 Tf ${x} ${y} Td (${text}) Tj ET`;
 const sizeOf = ([y, long, text]) => {
   const [a, b] = [100, 100 + long * K];
@@ -21,9 +21,9 @@ const sizeOf = ([y, long, text]) => {
 };
 const pdf = ({ sizes, words, more = "" }) => pages(1, ["1.4 w", `100 250 ${120 * K} ${40 * K} re S`, more, "0.5 w", ...sizes.map(sizeOf), ...words.map((t, i) => put(400, 80 - 14 * i, t))].join("\n"), FONT);
 const SIZES = [[220, 120, "120"], [190, 80, "80"], [160, 45, "45"], [130, 30, "30"]];
-const A = pdf({ sizes: SIZES, words: ["SCALE 1:1", "DIMENSIONS IN MM", "THIRD ANGLE PROJECTION", "REV A"] });
+const A = pdf({ sizes: SIZES, words: ["SCALE 1:1", "DIMENSIONS IN MM", "THIRD ANGLE PROJECTION", "REV A", "GENERAL TOLERANCES \\2610.3"] });
 // One more edge, 80 is now 80.5 on the same line, 45 is gone, 60 is new, and the projection is the other one.
-const B = pdf({ sizes: [SIZES[0], [190, 80, "80.5"], SIZES[3], [100, 60, "60"]], words: ["SCALE 1:1", "DIMENSIONS IN MM", "FIRST ANGLE PROJECTION", "REV B"], more: "200 250 m 200 363 l S" });
+const B = pdf({ sizes: [SIZES[0], [190, 80, "80.5"], SIZES[3], [100, 60, "60"]], words: ["SCALE 1:1", "DIMENSIONS IN MM", "FIRST ANGLE PROJECTION", "REV B", "GENERAL TOLERANCES \\2610.1"], more: "200 250 m 200 363 l S" });
 const INCH = pdf({ sizes: SIZES.map(([y, long]) => [y, long, (long / 25.4).toFixed(3)]), words: ["SCALE 1:1", "DIMENSIONS IN INCHES"] });
 const BARE = pdf({ sizes: SIZES, words: ["REV C"] });
 const SCAN = pages(1, "100 250 340 113 re S"); // no text: nothing can be read
@@ -105,6 +105,7 @@ await test("what is confirmed on one revision is not on the next", {}, async (h)
   assert.match(told, /PLATE.*A/, "what was typed from the old title block is said once more");
   assert.match(told, /1 size or note of this drawing is not in your saved work: new/);
   assert.equal(await h.run(`!dispatchEvent(new Event("beforeunload", { cancelable: true }))`), true, "it counts as not saved");
+  assert.match(told, /the general tolerance GENERAL TOLERANCES ±0\.3\. It is taken out/, "never that of the old drawing");
   await h.picture("told");
   await step(h, 2);
   const rows = await h.rows();
@@ -124,7 +125,8 @@ await test("what is confirmed on one revision is not on the next", {}, async (h)
   const file = await save(h);
   none(file, "B");
   const { title_block: block, scale } = file.drawing;
-  assert.deepEqual([block.revision, block.part_name, block.scale !== null, file.drawing.file_name], [null, null, true, null]);
+  assert.deepEqual([block.revision, block.part_name, block.scale !== null, file.drawing.file_name], ["B", null, true, null]);
+  assert.deepEqual([file.drawing.general_tolerance.from, file.drawing.general_tolerance.rules[0].upper], ["drawing", 0.1], "that of B");
   assert.equal(scale.text, "120", "the scale is measured on a size that both say");
   assert.deepEqual(file.dimensions.map((d) => d.key), work.dimensions.map((d) => d.key), "the same parameters in the design");
 

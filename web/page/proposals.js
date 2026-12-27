@@ -6,10 +6,12 @@
 import { write } from "./check.js";
 import { beside, tidyDepths } from "./beside.js";
 import { asWords, giveScale, giveUnit, setUnit, useLines, useWords } from "./filled-in.js";
+import { fillGeneral } from "./general.js";
 import { distance } from "./geometry.js";
 import { doubt, perPage } from "./judge.js";
 import { ALONE, UNFIT } from "./read.js";
 import { together } from "./read-words.js";
+import { fillTitle } from "./title-block.js";
 import { WORDS } from "./unit.js";
 import { plain, showCount, showTolerance, showValue, unitSign } from "./values.js";
 import { $, app, ask, isChanged, mayLeave, say } from "./work.js";
@@ -29,7 +31,8 @@ export const short = (text) => ([...text].length > 200 ? `${[...text].slice(0, 1
 // app.reading: {result, hints: Map(id -> [text]), places: Map(id -> four corners), looks: Set(id) of the sizes that
 // need a look of their own, differ: Set(id) of those that a saved work has in another way or alone, alike: Map(id ->
 // {points, others}): the mark that was read and the other circles that its count means, absent: sizes that are read here
-// but not in a saved work, over, before, moved}, or null.
+// but not in a saved work, over, before, moved, roles: Map(id -> role) for a work from before there were roles
+// (general.js)}, or null.
 // `fresh`: a new work. A saved one holds what the person kept, and gets nothing added. `moved`: a list, when the saved
 // work was made on another drawing (other-drawing.js); what the page says there about a size is then of this one.
 // `other`: the drawing as it was on the page before.
@@ -42,7 +45,9 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
   const differ = new Set();
   const alike = new Map();
   const absent = [];
-  app.reading = { result, hints, places, looks, differ, alike, absent, over: 0, before, moved };
+  const roles = new Map();
+  const older = !fresh && !moved && !drawing.general_tolerance && !dimensions.some((d) => d.role);
+  app.reading = { result, hints, places, looks, differ, alike, absent, over: 0, before, moved, roles };
   app.result = result;
   if (fresh) giveUnit(work, result, other);
   if (result.state !== "read") return;
@@ -51,6 +56,8 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
     drawing.title_block.scale ??= result.scale.said ? short(result.scale.said.text) : null;
     drawing.projection = result.projection ?? null;
     drawing.lines = result.lines ?? null;
+    fillTitle(work, result);
+    fillGeneral(work, result);
   }
   for (const s of result.sizes) {
     const old = dimensions.find((d) => d.read_by.who === "reader" && same(d, s) && !hints.has(d.id));
@@ -58,6 +65,8 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
       if (!dimensions.some((d) => d.read_by.who === "person" && d.kind === s.kind && d.value === s.value && (!moved || same(d, s)))) absent.push({ why: "absent", text: [s.text, s.words].filter(Boolean).join(" "), box: s.box });
       continue;
     }
+    const role = s.reference ? "reference" : s.basic ? "basic" : null;
+    if (older && old && role) roles.set(old.id, role);
     const d = old ?? {
       id: `d${dimensions.length + 1}`,
       kind: s.kind,
@@ -78,6 +87,7 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
       other_readings: s.others.slice(0, 5),
       corrected_from: null,
       confirmed: false,
+      ...(role && { role }),
     };
     if (!old) {
       if (dimensions.length >= MOST) {
@@ -87,7 +97,7 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
       app.reading.first = true;
       dimensions.push(d);
     }
-    if (moved) Object.assign(old, { confidence: s.sure, other_readings: s.others.slice(0, 5), read_by: { who: "reader", name: result.reader } });
+    if (moved) Object.assign(old, { ...(role && { role }), confidence: s.sure, other_readings: s.others.slice(0, 5), read_by: { who: "reader", name: result.reader } });
     const other = old && !old.confirmed ? unlike(old, s) : null;
     if (other) differ.add(d.id);
     hints.set(d.id, other ? [other, ...s.hints] : s.hints);
@@ -338,7 +348,8 @@ async function byHand(shown) {
   tidyDepths(work.dimensions);
   if (untouched) {
     Object.assign(work.drawing, { ...reading.before, scale: null });
-    work.drawing.title_block.scale = null;
+    for (const key of Object.keys(work.drawing.title_block)) work.drawing.title_block[key] = null;
+    delete work.drawing.general_tolerance;
     app.saved = write(work);
     app.untouched = app.saved;
   }

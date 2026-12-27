@@ -50,7 +50,9 @@ export const hasMarks = () => Boolean(app.work && (app.work.dimensions.some((d) 
 
 // Each form says here what is typed in it and not kept yet: a function that gives a text, or "".
 export const forms = [];
-export const isTyped = () => forms.some((typed) => typed());
+// These keep their text when a row or a step is left: they ask only before the work itself is put away.
+export const stays = [];
+export const isTyped = () => [...forms, ...stays].some((typed) => typed());
 
 // Each way out of a form goes through here first: true when nothing gets lost, or the person agrees.
 export async function mayLeave() {

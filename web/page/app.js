@@ -5,6 +5,7 @@ import { startBring } from "./bring.js";
 import { MAX_BYTES, newest, read, write } from "./check.js";
 import * as engine from "./engine.js";
 import { giveUnit } from "./filled-in.js";
+import { carryGeneral } from "./general.js";
 import { pointAt, startGuide } from "./guide.js";
 import { choose, openNext, showStep2, startMark, startOther, stopMark } from "./mark.js";
 import { moveMark } from "./move.js";
@@ -16,6 +17,7 @@ import { leaveScan, orScan, startScan } from "./scan-page.js";
 import { showScale, startScale, stopScale } from "./scale.js";
 import schemas from "./schema.js";
 import { Stage } from "./stage.js";
+import { carryTitle } from "./title-block.js";
 import { $, app, ask, goToView, hasMarks, isChanged, isTyped, mayLeave, newWork, onPoints, say, stopTask } from "./work.js";
 import { unpack } from "./with-picture.js";
 
@@ -251,6 +253,7 @@ async function openFiles(list, pasted = false) {
 async function changePage() {
   const number = Number($("page").value);
   const old = app.work.drawing;
+  const [before, was] = [app.work, app.result];
   $("page").value = old.page.number;
   if (!(hasMarks() ? await ask("Your marks belong to this page. Go to another page and delete them?", "Delete them and go on") : await mayLeave())) return;
   job += 1;
@@ -265,8 +268,8 @@ async function changePage() {
     const work = newWork({ sha256: old.sha256, kind: old.kind, pages: old.page.of }, number, page);
     propose(work, result, true, null, old);
     const fresh = write(work); // what is kept from the page before is still not in a file
-    const { title_block: read } = work.drawing;
-    Object.assign(work.drawing, { title_block: { ...old.title_block, scale: read.scale ?? old.title_block.scale }, file_name: old.file_name });
+    Object.assign(work.drawing, { title_block: carryTitle(old.title_block, was?.title, work.drawing.title_block), file_name: old.file_name });
+    carryGeneral(before, was, work);
     show(app.file, page, work, fresh, true);
   } catch (e) {
     if (mine === job) say(e.message, true);

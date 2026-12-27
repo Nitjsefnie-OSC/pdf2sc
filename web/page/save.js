@@ -2,6 +2,7 @@
 
 import { beside } from "./beside.js";
 import { largest } from "./filled-in.js";
+import { generalLine, notUsed } from "./general.js";
 import { isOpen, scaleProblem, told } from "./judge.js";
 import { newKey } from "./mark.js";
 import { picture } from "./paint.js";
@@ -41,6 +42,8 @@ export function showSave() {
   const { warning, check } = why(drawing, app.result);
   $("unit-saved").textContent = unitLine(drawing, largest(app.work), warning);
   $("unit-saved").classList.toggle("look", check);
+  $("general-saved").textContent = `${generalLine(drawing, app.result)}${notUsed()}`;
+  $("general-saved").classList.toggle("look", !["drawing", "person"].includes(drawing.general_tolerance?.from));
   $("summary").classList.toggle("good", n > 0 && !open.length && Boolean(drawing.scale) && !wrong);
   $("open-list").replaceChildren(...open.map(({ d, i, found }) => {
     const li = document.createElement("li");

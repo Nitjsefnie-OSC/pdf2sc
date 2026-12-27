@@ -78,10 +78,11 @@ function roundOf({ kind, points }, m, off, drawing) {
   return parts && Math.abs(value - m) <= CLEAR / parts ? at(value, fraction(value, parts)) : null;
 }
 
-const NONE = { tolerance: "", count: 1, words: null, hints: [] };
-const allOf = (s) => ({ tolerance: showTolerance(s.tolerance), count: s.count ?? 1, words: wordsOf(s), hints: (s.hints ?? []).filter((h) => h !== ALONE && h !== UNFIT) });
+const NONE = { tolerance: "", count: 1, words: null, role: "", hints: [] };
+const roleOf = (s) => (s.reference ? "reference" : s.basic ? "basic" : "");
+const allOf = (s) => ({ tolerance: showTolerance(s.tolerance), count: s.count ?? 1, words: wordsOf(s), role: roleOf(s), hints: (s.hints ?? []).filter((h) => h !== ALONE && h !== UNFIT) });
 
-// null, or {text, measured, fits, where, tolerance, count, words, hints, there}. where: "own" (it was read at this place),
+// null, or {text, measured, fits, where, tolerance, count, words, role, hints, there}. where: "own" (it was read at this place),
 // "beside" (at a line close by with the same ends), "free" (it stands at no line), "other" (at another line: `there` is
 // what stands beside it, and is not for this size) or "round". `reading`: what the page read (read.js), or null.
 export function offerFor(d, drawing, reading) {
@@ -106,7 +107,7 @@ export function offerFor(d, drawing, reading) {
   // Sizes with the same ends. When they do not all say the same, the page cannot know which one is meant.
   const spans = sizes.filter((s) => besideLine(d, s, reach) < Infinity);
   if (spans.length) {
-    const says = (s) => JSON.stringify([s.value, showTolerance(s.tolerance), s.count, wordsOf(s)]);
+      const says = (s) => JSON.stringify([s.value, showTolerance(s.tolerance), s.count, wordsOf(s), roleOf(s)]);
     if (!spans.every((s) => fits(s) && says(s) === says(spans[0]))) return null;
     const [near] = nearest(spans, (s) => besideLine(d, s, reach));
     const close = besideLine(d, near, reach) <= BESIDE * Math.max(drawing.page.width, drawing.page.height);
@@ -166,14 +167,14 @@ export function newOffers() {
 
 // Puts what stands beside the number into the fields. What the person has typed there stays; what an offer before this
 // one has put there goes, for it belongs to another number.
-function fill({ tolerance, count, words }) {
-  for (const [id, now, none] of [["tolerance", tolerance, ""], ["count", String(count), "1"], ["words", words ?? "", ""]]) {
+function fill({ tolerance, count, words, role }) {
+  for (const [id, now, none] of [["tolerance", tolerance, ""], ["count", String(count), "1"], ["words", words ?? "", ""], ["role", role, ""]]) {
     const old = $(id).value.trim();
     if (old !== none && old !== given[id]) continue;
     $(id).value = now;
     given[id] = now;
   }
-  if (tolerance || count > 1) $("more").open = true;
+  if (tolerance || count > 1 || role) $("more").open = true;
 }
 
 // Shows the offer for the form's dimension while its field is empty, and then says whether there is one.

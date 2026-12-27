@@ -4,17 +4,19 @@
 
 import { beside, FIELDS as MORE, readBeside, showBeside, showDepth, tidyDepths } from "./beside.js";
 import { around, distance } from "./geometry.js";
+import { generalAt, showGeneral, startGeneral } from "./general.js";
 import { compare, doubt, flags, fromScan, told } from "./judge.js";
 import { moveMark, placed, showMove } from "./move.js";
 import { newOffers, showOffer } from "./offer.js";
 import { parseTolerance, parseValue, showCount, showTolerance, showValue } from "./values.js";
 import { hintsOf, isRead, MOST, parts, showConfirm, showOthers } from "./proposals.js";
 import { doubtOf, pieceOf } from "./scan-page.js";
+import { showTitle, startTitle } from "./title-block.js";
 import { nextId, showViews, viewOf } from "./views.js";
 import { $, app, ask, collect, forms, goToView, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
 
 const EXAMPLES = { length: "plate length", diameter: "bolt hole", radius: "corner of the plate", angle: "slope of the side" };
-const FIELDS = ["value", "note", "about", "name", "tolerance", "count", "in-view", ...MORE];
+const FIELDS = ["value", "note", "about", "name", "tolerance", "count", "in-view", "role", ...MORE];
 let draft = null; // {kind, points, old, first}: the dimension in the form; old is the one that is changed
 
 // What the form holds: when it is not what it was opened with (`first`), something would get lost.
@@ -46,14 +48,11 @@ function row(d, i) {
   button.append(element("span", "k", beside(d) ? `${KINDS[d.kind]}: ${beside(d)}` : KINDS[d.kind]));
   const piece = pieceOf(d.id);
   if (piece) button.append(piece);
-  for (const f of found) {
-    const line = element("span", `flag ${f.flag}`, "");
-    line.append(element("b", "", f.sign), f.text);
-    button.append(line);
-  }
-  for (const hint of hintsOf(d)) {
-    const line = element("span", "flag hint", "");
-    line.append(element("b", "", "i"), hint);
+  const common = generalAt(d, app.work.drawing);
+  if (common) button.append(element("span", "k general", common));
+  for (const { flag, sign, text } of [...found, ...hintsOf(d).map((hint) => ({ flag: "hint", sign: "i", text: hint }))]) {
+    const line = element("span", `flag ${flag}`, "");
+    line.append(element("b", "", sign), text);
     button.append(line);
   }
   button.onclick = async () => {
@@ -115,7 +114,7 @@ function read(blank = false) {
   if (error) return { error, field: "value" };
   const { tolerance, error: wrong } = parseTolerance($("tolerance").value, d.unit);
   if (wrong) return { error: wrong, field: "tolerance" };
-  return { d: { ...d, value, tolerance } };
+  return { d: { ...d, value, tolerance, ...($("role").value && { role: $("role").value }) } };
 }
 
 // An id is used again after its dimension is deleted, and on another page. This key never is.
@@ -211,7 +210,7 @@ function openForm(kind, points, old = null) {
   const number = old ? app.work.dimensions.indexOf(old) + 1 : app.work.dimensions.length + 1;
   $("form-title").textContent = absent && !old ? "A size that is not on the drawing" : `${old ? "Change " : ""}${number}. ${KINDS[kind]}`;
   for (const id of ["about-field", "note-field"]) $(id).hidden = !note;
-  for (const id of ["name-field", "tolerance-field"]) $(id).hidden = note;
+  for (const id of ["name-field", "tolerance-field", "role-field"]) $(id).hidden = note;
   $("value-field").hidden = note;
   $("value-label").textContent = absent ? "Its value, if you know it" : "What does the drawing say?";
   $("value").placeholder = { length: "such as 120 or 3 7/16", diameter: "such as 9 or Ø9", radius: "such as 5 or R5", angle: "such as 45 or 45° 30'" }[kind] ?? "";
@@ -227,9 +226,10 @@ function openForm(kind, points, old = null) {
   $("name-example").textContent = `(${absent && !old ? "plate thickness" : EXAMPLES[kind]})`;
   $("tolerance").value = showTolerance(old?.tolerance);
   $("count").value = old?.count ?? 1;
+  $("role").value = old?.role ?? "";
   // The doubt of a program stands above; here only the person says it.
   $("doubtful").checked = Boolean(old?.doubtful && (old.confirmed || old.read_by.who === "person"));
-  $("more").open = Boolean(old && (old.tolerance || old.count > 1 || old.view));
+  $("more").open = Boolean(old && (old.tolerance || old.count > 1 || old.view || old.role));
   showViews(old?.view);
   $("add").textContent = !old ? "Add" : old.confirmed ? "Save the change" : "Yes, this is right";
   $("unreadable").hidden = note || Boolean(old && old.value === null);
@@ -309,7 +309,7 @@ function keep(d) {
   if (old) {
     const first = old.corrected_from ?? { text: old.text, value: old.value };
     // Also a change of only the tolerance or the count is a correction: text and value are then the same.
-    const rest = (x) => `${x.count} ${showTolerance(x.tolerance)} ${x.words} ${x.belongs_to}`;
+    const rest = (x) => `${x.count} ${showTolerance(x.tolerance)} ${x.words} ${x.belongs_to} ${x.role ?? ""}`;
     if (d.text !== first.text || d.value !== first.value || rest(d) !== rest(old) || (old.corrected_from?.text === old.text && old.corrected_from?.value === old.value)) d.corrected_from = first;
     list[list.indexOf(old)] = d;
   } else list.push(d);
@@ -369,7 +369,8 @@ export function showStep2() {
   $("by-tool").open = !isRead();
   $("title-2").textContent = `2. ${isRead() ? "Check the sizes" : "Mark the dimensions"}`;
   showOthers();
-  for (const [key, value] of Object.entries(app.work.drawing.title_block)) $(key).value = value ?? "";
+  showGeneral();
+  showTitle();
 }
 
 export async function stopMark() {
@@ -393,7 +394,6 @@ export function startMark() {
   $("move").onclick = (e) => moveMark(!app.stage.moving, e.detail === 0);
   $("cancel").onclick = stopMark;
   $("stop-mark").onclick = stopMark;
-  for (const key of ["part_name", "drawing_number", "revision", "material", "scale"]) {
-    $(key).oninput = () => { app.work.drawing.title_block[key] = $(key).value.trim() || null; };
-  }
+  startTitle();
+  startGeneral(() => { showList(); showGeneral(); });
 }

@@ -103,6 +103,43 @@ A size needs **a look of its own**, however sure it is, when something beside it
 
 When a saved work is opened again and an open proposal in it says something else than the drawing, the page shows both and asks for a look.
 
+## The title block
+
+Name, number, revision and material are filled in when a value stands at its label: in the same text (`MATERIAL: STEEL`), in the same cell, or in the cell beside it when another row of the block is made in the same way. English and German labels are known. A text without a label, such as a name in large letters, is only offered, and so are two different answers, the number of the *part*, and a text that holds a second field. `TBD` is no value. `SEE NOTE 1` is none either: the page shows it and offers the note with this number, and `MATERIAL: ...` in a note is filled in. The list of changes is no title block: its letters and dates are never taken. Each value says "From the drawing", and you can change it. An empty field stops nobody.
+
+## The general tolerance
+
+It is what holds for all sizes without a tolerance of their own. The page looks for it in the title block and in the notes:
+
+| On the drawing | What the page takes |
+|---|---|
+| `±0.2 IF NOT GIVEN`, `GENERAL TOLERANCES ±0.3` | one value for all lengths |
+| `.XX ±.01`, `.XXX ±.005`, `THREE PLACE DECIMAL ±.005` | a value for each number of decimals |
+| `FRACTIONS ±1/64`, `ANGLES ±1°`, `ANGULAR ±0° 30'` | for fractions, for angles |
+| `ISO 2768-mK`, `DIN ISO 2768 m`, `ISO 13920-B` | the name of the standard; for lengths in mm also its value ([source](decisions/56-general-tolerance.md)) |
+
+Below each size in step 2 stands what it gets and why: "General tolerance ±0.005 inch, from .XXX in the title block". A tolerance of its own always wins. None gets one: a basic size (in a box), a size for reference, one with a fit, `MAX` or `MIN`. When there is no value for a size, the page says that too. The size and its own tolerance stay as they are.
+
+The number of decimals is that of the drawing: `.500` stays `.500` in the list, in the file and in the plugin.
+
+**A text is taken as a whole or not at all.** With one word in it that the page does not know, as in `HOLE TOLERANCE ±.002`, with two values for the same sizes, with a unit that is not the one of the sheet, or in the list of changes, nothing is filled in: the page shows the text and the reason, and you say what holds. The same goes for a table that is only half understood: `.XXX` without a value, a value whose name stands on its right, `.XX = .01` without a ±. `ALL DIMENSIONS ±0.1` and `ISO 2768-2-K` are asked, too.
+
+**Words that limit a tolerance** often stand in a line of their own: `OVER 100 MM` or `DRILLED HOLES` below `TOLERANCES ±0.5`, a second value such as `HOLES ±0.1`, a material. The page looks at the lines right around the value for them, up to the next note or field of the title block (`web/page/read-limited.js`). It does not work out which sizes are meant. Such a value is used for none, also not for those that it would cover, and the page shows it together with the words. A note that only looks like a limit is asked too.
+
+**When it is not clear**, each size without a tolerance of its own says so: "General tolerance: not clear which one the drawing gives here".
+
+**A sheet can contradict itself**, as with `ALL TOLERANCES ±0.05` in a note and `TWO PLACE DECIMAL ±0.5` in the title block. The page does not choose. It shows both sides, each with a button, and uses none until you press one.
+
+**Two for angles**, as in `ANGULAR: MACH ±1° BEND ±2°`: the rest of the table is read, and each angle says that it is not clear which one holds.
+
+A number at a surface sign, in a tolerance frame or beside a size is never asked for this at all.
+
+When nothing is found, the page says so and assumes nothing. It also says when a picture covers a part of the page, or when the only text about tolerances stands close to a size. You can choose one with a press. It is then called ASSUMED at each size and in the file.
+
+On another page of the same PDF, what you chose or typed goes along. What the page before says is offered there and not used by itself: it can be a drawing of another part. What was only assumed does not go along to a page that says something itself.
+
+**A saved work** keeps its general tolerance. When it says that it is from the drawing and the page reads other values there now, both are shown, at each size it says "from your saved work", and one press takes that of the drawing. In a work from before 2026-12-27 it does not say which sizes stand in a box: they get their mark when you choose a general tolerance.
+
 ## How well it works
 
 [tests/drawings](../tests/drawings) has fourteen drawings of ours with every size written down, and a program counts: right, wrong, missed, invented. The same fourteen are drawn again in 19 other styles.
@@ -127,6 +164,8 @@ A page without text that a program can read is read as a picture, on your comput
 
 **A scan can be misread, so each size from it has a mark and needs a look of its own.** Its piece of the scan stands beside the number. A digit that can be another one is shown both ways, and so is a number that would fit its line better. The scale is asked; a unit that was read from a scan is filled in and marked "please check". "Confirm all that fit" never takes a size from a scan. A scale in the title block is said, and goes into your work only when you take it.
 
+**The title block and the general tolerance of a scan are never filled in.** What the page read there is offered, with one press each: compare it with the picture first. Until you take a general tolerance none is used, and each size without one of its own says so. What you took or typed stays when you turn the scan.
+
 When you turn a scan by a quarter or more, the page reads it again. What was read the other way up goes at once, also in a work that you have saved and opened again. The unit, the scale and what you have confirmed or marked stay as they are. Where the page now reads something else, it says so and asks: only you change it. While a form is open, it waits. A button stops the reading, and then you mark by hand.
 
 What it cannot do:
@@ -142,7 +181,7 @@ Look over the whole drawing for sizes that are not in the list. How many it read
 
 - Handwriting, and small or hand-made letters on a scan.
 - The meaning of tolerance frames, fits (`H7`), surface signs and welding signs. The page shows a fit, but not its limits.
-- General tolerances, as in a title block: step 1 shows them, but the page does not put them on the sizes.
+- The general tolerance of angles and radii when the drawing names only a standard: the page says that you look it up there.
 - Ordinate dimensions, and tables of holes.
 - Which view a size belongs to. A detail with a scale of its own is shown as not fitting, with a hint.
 - A depth or a thread as a size: they stay notes.

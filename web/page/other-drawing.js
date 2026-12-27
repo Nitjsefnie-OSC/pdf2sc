@@ -3,8 +3,10 @@
 // the drawing itself comes from the one that is open now, or is open again. Original code.
 
 import { giveScale, giveUnit } from "./filled-in.js";
+import { fillGeneral } from "./general.js";
 import { onto } from "./geometry.js";
 import { propose, short, turnOf } from "./proposals.js";
+import { fillTitle } from "./title-block.js";
 import { WORDS } from "./unit.js";
 import { app, newWork } from "./work.js";
 
@@ -32,7 +34,9 @@ function changes(old, now, read) {
   if (old.scale && !now.scale) out.push("The scale of your work was that of the other drawing: set the scale again below.");
   if (Math.abs(old.turn - now.turn) > 0.05) out.push(`Your work was turned by ${old.turn} degrees, and this drawing is turned by ${now.turn}. Look whether it is upright.`);
   const block = Object.entries(BLOCK).filter(([key]) => old.title_block[key] && old.title_block[key] !== now.title_block[key]).map(([key, name]) => `${name} ${old.title_block[key]}`);
-  if (block.length) out.push(`Your work had this from the title block of the other drawing: ${block.join(", ")}. It is taken out: type in step 2 what this one says.`);
+  if (block.length) out.push(`Your work had this from the title block of the other drawing: ${block.join(", ")}. It is taken out: look in step 2 at what this one says.`);
+  const { general_tolerance: before } = old;
+  if (before && before.text !== now.general_tolerance?.text) out.push(`Your work had the general tolerance ${before.text}. It is taken out: look in step 2 at what this drawing says.`);
   if (!old.lines && read.lines) out.push("Your work held no lines of the drawing, so those of this one are not written into the file either. You can change that in step 3.");
   return out;
 }
@@ -54,7 +58,9 @@ export function onOther(saved, info, page, result) {
     views: work.drawing.views.map((v) => ({ ...v, box: null, lines_up_with: [] })),
   });
   work.drawing = drawing;
+  if (read) fillTitle(work, result);
   giveUnit(work, result); // with its reason, as for a new drawing: what the old one said does not count
+  if (read) fillGeneral(work, result);
   for (const d of work.dimensions) {
     d.confirmed = false;
     d.points = d.points.map((p) => (p[0] > drawing.page.width || p[1] > drawing.page.height ? onto(p, drawing.page) : p)); // it may be up to one point smaller

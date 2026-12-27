@@ -309,7 +309,7 @@ await test("a second offer takes the place of the first", {}, async (h) => {
     await h.says("Added");
   }
   const mine = (await h.rows()).filter((r) => /130 mm/.test(r) && !/Read by/.test(r)).map((r) => r.replace(/^\d+ /, ""));
-  assert.deepEqual(mine, ["130 mm Length", "130 mm ±0.3 Length"]);
+  assert.deepEqual(mine, ["130 mm Length General tolerance ±0.3 mm, in the title block.", "130 mm ±0.3 Length"]);
 });
 
 // Since version 2 of the file, what the drawing says beside a number has a field of its own (#7).

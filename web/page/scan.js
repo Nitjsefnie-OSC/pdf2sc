@@ -8,7 +8,7 @@ import { readPage, weigh } from "./read.js";
 import { arrowsOn, arrowsOnArcs, cornersOf, slashed } from "./scan-arrows.js";
 import { unreadBeside } from "./scan-beside.js";
 import { cropOf } from "./scan-crop.js";
-import { lookAt } from "./scan-doubt.js";
+import { lookAt, titleAsked } from "./scan-doubt.js";
 import { readRow, UNKNOWN } from "./scan-letters.js";
 import { linesOf } from "./scan-lines.js";
 import { evened, inkBelow, inkOf, pieces, skewOf, through } from "./scan-picture.js";
@@ -98,6 +98,7 @@ function contentOf(rows, bars, { lines, rounds, arrows }, q) {
     arcs: rounds.map((c) => ({ centre: p(c.centre), radius: c.radius * q, from: c.from, sweep: c.sweep, dash: Boolean(c.dash), ends: [c.from, c.from + c.sweep].map((a) => p([c.centre[0] + c.radius * Math.cos(a), c.centre[1] + c.radius * Math.sin(a)])) })),
     fills: arrows.map((a) => cornersOf(a).map(p)),
     pictures: 0, comments: [], unseen: 0, tooMuch: false,
+    scan: true,
     near: ROUND * q, // how far the radii of equal holes can be apart (read-count.js)
   };
 }
@@ -177,7 +178,7 @@ export function readScan(grey, page, recognize, quarter = null) {
   const joined = read.joined.map((box) => box.map(back));
   const others = read.others.map((o) => ({ ...o, text: o.text.replaceAll(UNKNOWN, "?"), box: o.box.map(back) }));
   for (const w of blank) others.push({ why: "strange", text: "?", box: [[w.x0, w.y0], [w.x1, w.y0], [w.x1, w.y1], [w.x0, w.y1]].map(([x, y]) => back(p([x, y]))) });
-  return { ...read, reader: READER, scan: true, turn: turnOf(skew, way.quarter), proof: way.proof, scale: scaleOf(read, page, perPoint && perPoint / perUnit), sizes, others, joined, tell: [...(grey.dark ? [DARK] : []), ...(seen < SMALL ? [`The letters of this scan are only ${seen} pixels high. Many numbers will be missing or wrong. A scan with 300 dpi or more is better.`] : []), ...read.tell] };
+  return { ...read, reader: READER, scan: true, turn: turnOf(skew, way.quarter), proof: way.proof, scale: scaleOf(read, page, perPoint && perPoint / perUnit), sizes, others, joined, title: titleAsked(read.title), general: { ...read.general, doubts: read.general.doubts.map((d) => ({ ...d, text: d.text.replaceAll(UNKNOWN, "?") })) }, tell: [...(grey.dark ? [DARK] : []), ...(seen < SMALL ? [`The letters of this scan are only ${seen} pixels high. Many numbers will be missing or wrong. A scan with 300 dpi or more is better.`] : []), ...read.tell] };
 }
 
 const turnOf = (skew, quarter) => {

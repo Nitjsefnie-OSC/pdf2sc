@@ -6,7 +6,7 @@ import { fromScan } from "./judge.js";
 import { propose } from "./proposals.js";
 import { changes } from "./scan-kept.js";
 import { orScan, quarterOf } from "./scan-page.js";
-import { $, app, isTyped, say } from "./work.js";
+import { $, app, forms, say } from "./work.js";
 
 const WAIT = 900; // ms after the last press: half a turn is two presses
 
@@ -21,10 +21,12 @@ export function takeBack(work, reading) {
   // Nothing of it is in sight until the new reading is there.
   reading.quarter = null;
   reading.result = { ...reading.result, sizes: [], others: [], tell: [], scale: { state: "none" }, none: "again" };
+  app.result = { ...app.result, title: null, general: null, none: "again" };
 }
 
-// Something that the new reading would close: a form, a question, points that are being set, or a drawing that opens.
-const inUse = () => isTyped() || !$("dimension").hidden || !$("scale-form").hidden || app.stage.tool || $("ask").open || $("view").inert;
+// Something that the new reading would close: a form, a question, points that are being set, or a drawing that opens. What
+// is typed for the general tolerance stays in its field (general.js).
+const inUse = () => forms.some((typed) => typed()) || !$("dimension").hidden || !$("scale-form").hidden || app.stage.tool || $("ask").open || $("view").inert;
 
 // `on`: {begin(): a new job, going(job), attach(file, number), end(job)} of app.js. Returns what a turn calls.
 export function startAgain(on) {

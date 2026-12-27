@@ -18,6 +18,12 @@ function numberIn(text) {
   return m && { before: text.slice(0, m.index), number: m[0].trimEnd(), after: text.slice(m.index + m[0].trimEnd().length) };
 }
 
+// The title block of a scan (read-title.js): nothing is filled in by itself, all of it is offered.
+export function titleAsked(title) {
+  const clean = (t) => t.replaceAll(UNKNOWN, "?");
+  return Object.fromEntries(Object.entries(title).map(([field, { text, others, says }]) => [field, { text: null, others: [...new Set([...(text === null ? [] : [text]), ...others].map(clean))], says: says && clean(says) }]));
+}
+
 const swap = (s, at, by) => s.slice(0, at) + by + s.slice(at + 1);
 const digitsOf = (s) => [...s].flatMap((c, i) => (/\d/.test(c) ? [i] : []));
 

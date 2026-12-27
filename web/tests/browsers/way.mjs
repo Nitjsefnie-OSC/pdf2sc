@@ -44,6 +44,7 @@ async function person(browser, engine, size, site) {
     page, press, says, text,
     rows: () => page.locator("#list .row").evaluateAll((all) => all.map((b) => b.innerText.replace(/\s+/g, " ").trim())),
     start: async () => {
+      if (page.url() !== "about:blank") await h.quiet(); // the list of what was blocked begins again with the page
       await page.goto(site.url);
       await says("Ready.");
     },
@@ -63,13 +64,19 @@ async function person(browser, engine, size, site) {
       return path;
     },
     // Before each picture in WebKit, Playwright puts an empty style into the page (inPagePrepareForScreenshots), and the
-    // page's policy refuses it. This one message for each picture is not the page's; every other one counts.
+    // page's policy refuses it. This one for each picture is not the page's; every other one counts.
     picture: async (name) => {
       await page.waitForTimeout(1000); // until the drawing is sharp
       const before = wrong.length;
+      const blocked = await page.evaluate(() => window.blocked.length);
       await page.screenshot({ path: join(out, `${engine}-${size}-${name}.png`) });
       const own = wrong.findIndex((w, i) => i >= before && w.startsWith("console: Refused to apply a stylesheet"));
-      if (engine === "webkit" && own >= 0) wrong.splice(own, 1);
+      if (engine !== "webkit") return;
+      if (own >= 0) wrong.splice(own, 1);
+      await page.evaluate((n) => {
+        const i = window.blocked.findIndex((b, k) => k >= n && b === "style-src-elem inline");
+        if (i >= 0) window.blocked.splice(i, 1);
+      }, blocked);
     },
     // Nothing sticks out to the side, and there is a drawing, not an empty field.
     looks: async (where) => {
@@ -82,7 +89,7 @@ async function person(browser, engine, size, site) {
       assert.ok(wide <= 0, `${where}: the page is ${wide} px too wide`);
       assert.ok(ink > 300, `${where}: only ${ink} dark points on the drawing`);
     },
-    end: async () => {
+    quiet: async () => {
       assert.deepEqual(await page.evaluate(() => window.blocked), [], "nothing was blocked");
       assert.deepEqual(wrong, [], "no error in the page");
     },
@@ -129,7 +136,7 @@ async function sheet(h) {
   await h.open(SHEET, path);
   await h.press('[data-step="2"]');
   assert.deepEqual(await h.rows(), rows, "opened again, the same list");
-  await h.end();
+  await h.quiet();
 }
 
 async function scan(h) {
@@ -152,7 +159,7 @@ async function scan(h) {
   console.log(`  scan: ${dimensions.length} read, and ${right} of the ${sizes.length} sizes on the drawing are among them`);
   assert.ok(right >= 8, "fewer sizes than in Chrome");
   assert.equal(dimensions.filter((d) => d.confirmed).length, 1, "only the one that the person looked at");
-  await h.end();
+  await h.quiet();
 }
 
 await mkdir(out, { recursive: true });

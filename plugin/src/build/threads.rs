@@ -2,6 +2,8 @@
 //! is the usual tap drill, as an assumption that the person sees and can change (#62).
 //! Provenance: original code; the numbers are those of thread_table.rs.
 
+use super::counts::{hyphens, is_places, without_count};
+use super::num::plain;
 use super::thread_table::{INCH, METRIC, between, core, outside};
 use crate::file::Unit;
 use crate::measure::tidy;
@@ -40,59 +42,8 @@ pub const RANGE: &str = "a drill that is not between the core and the outside of
 pub const COUNTS: &str = "a thread with more than one number of holes";
 pub const WORD: &str = "a word at a thread that the builder does not know";
 
-/// `4X `, `4 HOLES ` before the thread: how many is said by the count of the note already.
-fn without_count(text: &str) -> &str {
-    let rest = text.trim_start_matches(|c: char| c.is_ascii_digit());
-    let count = text.len() - rest.len();
-    let word = rest.trim_start();
-    let mut marks = ["X", "x", "×"].iter().filter_map(|x| word.strip_prefix(x));
-    if (1..=3).contains(&count) {
-        if let Some(rest) = marks.next() {
-            return rest.trim_start();
-        }
-        let (first, more) = word.split_once(' ').unwrap_or((word, ""));
-        if is_places(first) {
-            return more.trim_start();
-        }
-    }
-    text
-}
-
-fn is_places(word: &str) -> bool {
-    let word = word.trim_end_matches('.').to_uppercase();
-    matches!(
-        word.as_str(),
-        "HOLE" | "HOLES" | "PLACE" | "PLACES" | "PL" | "PLC" | "PLCS"
-    )
-}
-
-fn is_count(word: &str) -> bool {
-    (1..=3).contains(&word.len()) && word.chars().all(|c| c.is_ascii_digit())
-}
-
-/// How many holes the text itself says: `4X`, `4 HOLES`, `2 PLACES`. More than one number when it is not clear.
-pub fn counts(note: &str) -> Vec<u32> {
-    let text = note.to_uppercase().replace(['(', ')', ',', ';'], " ");
-    let text = text.replace('×', "X");
-    let words: Vec<&str> = text.split_whitespace().collect();
-    let mut out: Vec<u32> = Vec::new();
-    for (i, word) in words.iter().enumerate() {
-        let next = words.get(i + 1);
-        // `4 X M6`, but not the pitch in `M8 X 1 X 20`.
-        let first = i == 0 && next == Some(&"X");
-        let said = match word.strip_suffix('X') {
-            Some(n) => n,
-            None if first || next.is_some_and(|w| is_places(w)) => word,
-            None => continue,
-        };
-        let n = said.parse().ok().filter(|_| is_count(said));
-        out.extend(n.filter(|n| !out.contains(n)));
-    }
-    out
-}
-
 /// The digits, points and slashes at the start, and the rest.
-fn number(text: &str) -> (&str, &str) {
+pub fn number(text: &str) -> (&str, &str) {
     let own = |c: char| !(c.is_ascii_digit() || "./".contains(c));
     text.split_at(text.find(own).unwrap_or(text.len()))
 }
@@ -136,7 +87,8 @@ fn named(text: &str) -> Option<(Named, &str)> {
     let bare = text.strip_prefix('#').unwrap_or(text);
     let (size, rest) = number(bare);
     let (threads, rest) = number(rest.trim_start().strip_prefix('-')?.trim_start());
-    if size.is_empty() || threads.is_empty() {
+    // 1-1/4-7 is one hole of 1/4 or a thread of 1 1/4: a person has to say it.
+    if size.is_empty() || threads.is_empty() || threads.contains('/') {
         return None;
     }
     let row = INCH.iter().find(|(s, t, ..)| *s == size && *t == threads);
@@ -167,10 +119,8 @@ fn class(word: &str) -> Option<bool> {
 
 /// Reads the note. `unit`: that of the drawing, for a drilled size that stands in the note.
 pub fn thread(note: &str, unit: Unit) -> Thread {
-    let text = note.replace(['(', ')', ',', ';', '\u{2010}', '\u{2011}'], " ");
-    let text = text
-        .replace(['\u{2012}', '\u{2013}'], "-")
-        .replace('↧', " DEEP ");
+    let text = hyphens(note).replace(['(', ')', ',', ';'], " ");
+    let text = text.replace('↧', " DEEP ");
     let text = text.replace('Ø', " Ø").replace("Ø ", "Ø");
     let mut rest = without_count(text.trim());
     let mut through = false;
@@ -183,7 +133,7 @@ pub fn thread(note: &str, unit: Unit) -> Thread {
         }
         rest = more.trim_start();
     }
-    let short = |word: &str| crate::short(word, 40);
+    let short = |word: &str| plain(&crate::short(word, 40));
     let Some((its, rest)) = named(rest) else {
         return Thread::Open(NOT_LISTED, short(note));
     };
@@ -304,6 +254,9 @@ mod tests {
             ("2x M6 THRU", "M6x1", "5.00", Unit::Mm),
             ("M8 X 1.0 - 6H THRU", "M8x1", "7.00", Unit::Mm),
             ("M10x1.5-6H THRU TYP", "M10x1.5", "8.50", Unit::Mm),
+            ("2-M6 THRU", "M6x1", "5.00", Unit::Mm),
+            ("4-1/4-20 THRU", "1/4-20", ".2010", Unit::Inch),
+            ("4 - #4\u{2010}40 THRU", "#4-40", ".0890", Unit::Inch),
         ] {
             let tap = hole(note);
             assert_eq!(
@@ -332,25 +285,7 @@ mod tests {
         let tap = hole("#10-24 UNC THRU, .15 DRILL");
         assert_eq!((tap.name.as_str(), tap.assumed), ("#10-24", false));
         assert!((tap.major / Unit::Inch.factor() - 0.190).abs() < 1e-9);
-    }
-
-    #[test]
-    fn a_note_says_how_many_holes_it_is_for() {
-        for (note, n) in [
-            ("4X #4-40 UNC-2B THRU", vec![4]),
-            ("4 X M6 THRU", vec![4]),
-            ("4× M6 THRU", vec![4]),
-            ("4 × M6 THRU", vec![4]),
-            ("4 HOLES 4-40 THRU", vec![4]),
-            ("1/4-20 THRU (4 PLACES)", vec![4]),
-            ("4X M6 THRU, 4 PLCS", vec![4]),
-            ("4X M6 THRU, 2 PLACES", vec![4, 2]),
-            ("M8 X 1 THRU", vec![]),
-            ("M8 × 1 × 20", vec![]),
-            ("M6x1 THRU", vec![]),
-        ] {
-            assert_eq!(counts(note), n, "{note}");
-        }
+        assert_eq!(hole("1.25-7 UNC THRU, 1.11 DRILL").major, 1.25 * 25.4);
     }
 
     #[test]
@@ -360,6 +295,7 @@ mod tests {
             ("7/8-9 UNC THRU", NOT_LISTED),
             ("M8x0.75 THRU", NOT_LISTED),
             ("M20 THRU", NOT_LISTED),
+            ("1-1/4-20 THRU", NOT_LISTED),
             ("1/4 NPT THRU", NOT_LISTED),
             ("#4-40 UNC-2B", NO_DEPTH),
             ("#4-40 UNC-2B .50 DEEP", NO_DEPTH),
@@ -376,6 +312,14 @@ mod tests {
             assert!(
                 matches!(&got, Thread::Open(r, _) if *r == rule),
                 "{note}: {got:?}"
+            );
+        }
+        // `{3}` and `<12>` stand for a size and a length in the text of a refusal.
+        for note in ["M6 {3} <12> THRU", "{3} <12>"] {
+            let got = thread(note, Unit::Mm);
+            assert!(
+                matches!(&got, Thread::Open(_, about) if about.contains("(3) (12)")),
+                "{got:?}"
             );
         }
         for note in ["M20 x 1.5 - 6g", "1/4-20 UNC-2A"] {

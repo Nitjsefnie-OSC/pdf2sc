@@ -211,6 +211,34 @@ fn a_thread_without_a_drill_is_a_hole_with_an_assumption_that_can_be_changed() {
 }
 
 #[test]
+fn the_note_of_a_hole_with_a_size_takes_no_other_hole_in_silence() {
+    // The hole of 5.5 has its size and its thread; a second one, drawn so large, has none.
+    let with = |note: &str, radius: f64| {
+        let mut file = threaded(note);
+        let mut thread = file["dimensions"][3].clone();
+        (thread["id"], thread["key"]) = (json!("d11"), json!("00000000000000ff"));
+        file["dimensions"][3] = plate()["dimensions"][3].clone();
+        file["dimensions"].as_array_mut().unwrap().push(thread);
+        let all = file["drawing"]["lines"].as_array_mut().unwrap();
+        let edges = all.iter_mut().find(|g| g["width"] == 1.42).unwrap();
+        let arcs = edges["arcs"].as_array_mut().unwrap();
+        arcs.push(json!([460.0, 260.0, radius, 0, std::f64::consts::TAU]));
+        told(&file)
+    };
+    for note in ["M6 THRU", "M6 THRU TYP"] {
+        let text = with(note, 14.2);
+        assert!(
+            text.contains("a thread that fits a hole with its size and another one that has none")
+                && text.contains("hole has this thread?"),
+            "{text}"
+        );
+    }
+    // Far from M6: the note is the one of the hole with the size, and the other hole has none.
+    let text = with("M6 THRU", 25.0);
+    assert!(text.contains("a circle without a size"), "{text}");
+}
+
+#[test]
 fn a_thread_counts_as_often_as_its_text_or_typ_says() {
     let mut file = shop();
     let all = file["dimensions"].as_array_mut().unwrap();

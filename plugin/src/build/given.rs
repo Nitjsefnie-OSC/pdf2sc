@@ -1,8 +1,10 @@
 //! What the planner starts from: the lines of the page by their kind, and the sizes that a part may be built from.
 //! Provenance: original code; the fields are those of docs/format.md.
 
+use super::counts::counts;
+use super::num::plain;
 use super::page::{Arc, Group, P};
-use super::threads::{COUNTS, Thread, counts, thread};
+use super::threads::{COUNTS, Thread, thread};
 use super::{Depth, Given, Res, stop};
 use crate::file::{About, Dash, Dimension, Drawing, File, Kind, Unit};
 use crate::general::Role;
@@ -94,12 +96,7 @@ fn beside(words: &str, round: bool) -> Beside {
         }
         before = upper;
     }
-    // In the texts of a plan these signs stand for sizes and places.
-    let plain = other
-        .join(" ")
-        .replace(['<', '{'], "(")
-        .replace(['>', '}'], ")");
-    out.other = (!plain.is_empty()).then_some(plain);
+    out.other = (!other.is_empty()).then(|| plain(&other.join(" ")));
     out
 }
 

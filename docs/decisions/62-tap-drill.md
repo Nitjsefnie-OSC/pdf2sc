@@ -15,14 +15,15 @@
 - The panel says "Assumed", the thread, the drill and where it is from, before the part is built. The result says it again, and so does the comment of the parameter.
 - A drill in the note wins, also for a thread that is not in the table. So does one that the person changed in the design before building: the part gets it and is compared with it.
 - **A drill has to fit its thread:** wider than the core, narrower than the outside. The core is the outside less 1.082532 pitches, and a numbered size has an outside of 0.060 in and 0.013 in more for each number ([Unified Thread Standard](https://en.wikipedia.org/wiki/Unified_Thread_Standard), [ISO metric screw thread](https://en.wikipedia.org/wiki/ISO_metric_screw_thread)). Another number in the note is a question. In the design it is the choice of the person: the part gets it, and the panel and the result say that it does not fit.
-- **The hole on the drawing has to be one of that thread:** drawn at the drill, the core or the outside. The builder compares them when it chooses the holes, if the file has a scale, and always after building. A hole of another size is refused.
-- **How many:** `4X` in the text of the note counts when the file has the note once, and that is said. Two different numbers are a question.
+- **The hole on the drawing has to be one of that thread:** drawn at the drill, the core or the outside. The builder compares them when it chooses the holes, if the file has a scale, and always after building. A hole of another size is refused. It may be 2 % smaller than the core or larger than the outside, the share that a size and its marks may differ ([#2](2-web-page.md)). That is a share of the hole and not a length on the paper, which would be much on the part at 1:5.
+- **A hole that has its size already** and fits the thread as well, beside an open one that fits it: which one is meant is a question. When no open hole fits, the note is the one of the hole with the size.
+- **How many:** `4X` or `4-` before the thread (`4-1/4-20`) in the text of the note counts when the file has the note once, and that is said. Two different numbers are a question, and so is `1-1/4-20`, which can be a thread of 1 1/4 inches.
 - **A question, never an assumption:** a thread that is not in the table and has no drill, a thread that is not said to go through, another word in the note (`HELICOIL`), a thread that fits no group of equal holes or more than one.
 - The thread is not cut. The hole has the size of the drill and carries the name of the thread.
 
 **Other things that are taken for granted, and said the same way.**
 - `TYP` at a round counts for the equal rounds of its view that have no size of their own.
-- A round without a place on the drawing goes to the only group of rounds that it fits. The scale of the paper says which one, never how large it is.
+- A round without a place on the drawing goes to the only group of rounds that it fits. The scale of the paper says which one, never how large it is; on a sheet without a scale, the longest size gives it.
 - A size for reference is left out. Only a round without another size is made with it.
 
 **What belongs to the sheet.** The frame, what touches it or lies outside of it, and lines that enclose nothing are no views, also when they are as wide as the outlines. They are counted and said. A frame is taken for one only when lines run along all four edges of the page and every mark of a size is inside. If a part is ever taken for a frame, its sizes have no lines, and it is refused.

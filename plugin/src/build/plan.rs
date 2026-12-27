@@ -4,8 +4,8 @@
 
 use super::frame::located;
 use super::given::{Turn, given, groups};
-use super::look_thread::threaded;
-use super::num::{named, sizes_in};
+use super::look_thread::{EITHER, threaded};
+use super::num::{named, plain, sizes_in};
 use super::over::passed_over;
 use super::page::{P, bounds, views_of};
 use super::prism::prism;
@@ -78,7 +78,7 @@ fn left_out(file: &File, sizes: &[Given], aside: &[(Given, bool)], steps: &[Step
         if sizes.iter().any(|s| s.size == i) {
             continue;
         }
-        let text = short(d.text.as_deref().unwrap_or(""), 60);
+        let text = plain(&short(d.text.as_deref().unwrap_or(""), 60));
         if d.kind == Kind::Note && d.about != Some(About::Depth) {
             out.push(format!("the note \"{text}\""));
         }
@@ -235,7 +235,7 @@ fn advice(rule: &str) -> &'static str {
             "The builder takes one part on one sheet, without details in another scale."
         }
         NOT_LISTED => {
-            "The drawing does not say the drill, and the builder has none for this thread. Write it into the note on the web page, such as #4-40 THRU, .089 DRILL; a metric thread with its pitch, such as M6x1."
+            "The drawing does not say the drill, and the builder has none for this thread. Write it into the note on the web page, such as #4-40 THRU, .089 DRILL; a metric thread with its pitch, such as M6x1, and one over an inch as 1.25-7."
         }
         RANGE => {
             "Look at the note on the drawing again, and correct the thread or the drill on the web page."
@@ -251,6 +251,9 @@ fn advice(rule: &str) -> &'static str {
         }
         "a thread that fits no group of equal holes" => {
             "How many holes have it? Write it into the note on the web page, such as 4X, or mark one of the holes there as a diameter, with its drill."
+        }
+        EITHER => {
+            "Which hole has this thread? Mark the one without a size as a diameter on the web page: with the drill when it has the thread, else with its own size."
         }
         "a size that fits more than one group of equal rounds" => {
             "Which ones are meant? Mark one of them as a diameter or a radius on the web page."

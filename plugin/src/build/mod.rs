@@ -5,6 +5,7 @@
 //! docs/results.md.
 
 pub mod corners;
+pub mod counts;
 pub mod cut;
 pub mod explain;
 pub mod frame;

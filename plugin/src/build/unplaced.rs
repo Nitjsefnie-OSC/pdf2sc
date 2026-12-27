@@ -4,7 +4,7 @@
 //! Provenance: original code. The scale of the paper only says which round is meant, never how large it is.
 
 use super::given::{Note, Sizes};
-use super::look_thread::shown_as;
+use super::look_thread::{EITHER, shown_as, with_size};
 use super::page::{Arc, P, View, circle, dist, near};
 use super::threads::{Tap, Thread};
 use super::{Given, Res, stop};
@@ -13,8 +13,11 @@ use crate::file::Kind;
 /// Points: equal rounds of a view, as in places.rs.
 const EQUAL: f64 = 0.12;
 
-/// Points: how much smaller or larger than it is a round may be drawn.
-pub const SLIP: f64 = 0.7;
+/// How much smaller or larger than it is a round may be drawn, as a share of it: as in measure.rs for a size with its marks.
+/// Never a length on the paper, because that is much on the part when the sheet is small.
+pub const OFF: f64 = 0.02;
+/// Points: what the numbers of the lines are rounded.
+pub const ROUNDED: f64 = 0.02;
 
 /// Equal rounds of one view without a size.
 struct Open {
@@ -158,12 +161,27 @@ fn fitting(open: &[Open], want: &Wanted, scale: Option<f64>) -> Vec<usize> {
     let fits = |o: &Open| {
         let many = o.middles.len() == want.count as usize || want.typical && want.count == 1;
         let size = scale.is_none_or(|by| {
-            let slip = SLIP * by;
+            let slip = ROUNDED * by;
             want.radius[0] - slip <= o.radius * by && o.radius * by <= want.radius[1] + slip
         });
         o.whole == want.whole && many && size
     };
     (0..open.len()).filter(|i| fits(&open[*i])).collect()
+}
+
+/// How many mm of the part a point of the page is, by the longest size, for a sheet that does not say its scale.
+fn by_length(sizes: &[Given]) -> Option<f64> {
+    let long = |s: &Given| match (s.kind, s.points.as_slice()) {
+        (Kind::Length, &[p, q]) => Some((dist(p, q), s.value)),
+        _ => None,
+    };
+    let longest = sizes
+        .iter()
+        .filter_map(long)
+        .max_by(|a, b| a.0.total_cmp(&b.0));
+    longest
+        .filter(|l| l.0 > 0.0)
+        .map(|(points, mm)| mm / points)
 }
 
 /// The hole of a note about a thread, before it has a place.
@@ -214,9 +232,9 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
             whole: s.kind == Kind::Diameter,
             count: s.count,
             typical: s.typical,
-            radius: [0.98 * by * s.value, 1.02 * by * s.value],
+            radius: [1.0 - OFF, 1.0 + OFF].map(|share| share * by * s.value),
         };
-        let found = fitting(&open, &want, scale);
+        let found = fitting(&open, &want, scale.or_else(|| by_length(&sizes.used)));
         let none = "a size without a place on the drawing";
         let o = &open[take(s.size, s.name(), s.count as usize, &found, none)?];
         s.points = marks(o.middles[0], o.radius);
@@ -249,6 +267,12 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
             radius: shown_as(tap),
         };
         let found = fitting(&open, &want, scale);
+        if let Some(s) = with_size(&out, note, tap) {
+            if found.is_empty() {
+                continue; // The note is the one of that hole.
+            }
+            return Err(stop(EITHER, &format!("{name}, {}", s.name())));
+        }
         let none = "a thread that fits no group of equal holes";
         let o = &open[take(note.size, name, note.count as usize, &found, none)?];
         hole.points = marks(o.middles[0], o.radius);

@@ -4,17 +4,33 @@
 //! Provenance: original code; plane geometry.
 
 use super::Given;
+use super::given::Note;
 use super::page::{Line, P, View, dist, near};
 use super::sheet::{Lines, Marked, Sheet, Shown};
 use super::sides::{place_on, runs, toward};
 use super::threads::Tap;
-use super::unplaced::{SLIP, equal, own};
+use super::unplaced::{OFF, ROUNDED, equal, own};
+use crate::file::Kind;
 use serde::{Deserialize, Serialize};
+
+pub const EITHER: &str = "a thread that fits a hole with its size and another one that has none";
 
 /// The least and the greatest radius in mm that a drawing gives the hole of a thread: it shows the drill, the core or the
 /// outside.
 pub fn shown_as(tap: &Tap) -> [f64; 2] {
-    [0.45 * tap.value(), 0.52 * tap.major]
+    [0.5 * (1.0 - OFF) * tap.core, 0.5 * (1.0 + OFF) * tap.major]
+}
+
+/// A hole that has its size already and can be the one of this thread.
+pub fn with_size<'a>(sizes: &'a [Given], note: &Note, tap: &Tap) -> Option<&'a Given> {
+    let [low, high] = shown_as(tap);
+    let fits = |s: &&Given| {
+        let r = 0.5 * s.value;
+        s.kind == Kind::Diameter && s.tap.is_none() && !s.wider && low <= r && r <= high
+    };
+    let all = || sizes.iter().filter(fits);
+    let many = all().fold(0, |n: u32, s| n.saturating_add(s.count));
+    all().find(|s| tap.typical || [s.count, many].contains(&note.count))
 }
 
 /// A threaded hole of a view: a drawing shows it at its drill, its core or its outside, and often at two of them.
@@ -33,7 +49,10 @@ pub struct Threaded {
 impl Threaded {
     /// The same in points, with what a drawing may be off. `scale`: points for a mm.
     pub fn range(&self, scale: f64) -> [f64; 2] {
-        [self.radius[0] * scale - SLIP, self.radius[1] * scale + SLIP]
+        [
+            self.radius[0] * scale - ROUNDED,
+            self.radius[1] * scale + ROUNDED,
+        ]
     }
 }
 

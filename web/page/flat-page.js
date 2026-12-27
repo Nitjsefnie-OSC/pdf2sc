@@ -2,6 +2,7 @@
 // the picture, one list of all sizes, the thickness, and one button that saves the file. Original code.
 
 import { write } from "./check.js";
+import { isTouched, takeOver } from "./flat-by-hand.js";
 import { drawFlat, SIGNS } from "./flat-draw.js";
 import { fileOf, spanOf } from "./flat-file.js";
 import { setUnit } from "./filled-in.js";
@@ -9,7 +10,7 @@ import { nextOf } from "./flat-next.js";
 import { saidOf } from "./flat-said.js";
 import { agree, answer, begin, forget, inOneLine, leaveOut, setCount, setWords, settle } from "./flat-state.js";
 import { typedSize, typedThickness } from "./flat-typed.js";
-import { BLIND, called, HOW, inFull, lacks, summary, withUnit, wordsOf } from "./flat-ask.js";
+import { BLIND, called, HOW, inFull, keeps, lacks, summary, withUnit, wordsOf } from "./flat-ask.js";
 import { generalLine } from "./general.js";
 import { newKey } from "./mark.js";
 import { savable } from "./savable.js";
@@ -17,12 +18,12 @@ import { download } from "./save.js";
 import schemas from "./schema.js";
 import { canvasOf, quarterOf } from "./scan-page.js";
 import { remember, why } from "./unit.js";
-import { $, app, forms, say } from "./work.js";
+import { $, app, ask, forms, say, stopTask } from "./work.js";
 
-let it = null; // {work, state, now, chosen, keys, touched, saved: {text, name}}: the outline on the screen, and the work that it is of
+let it = null; // {work, state, now, chosen, keys, touched, apart, saved: {text, name}}: the outline on the screen, and the work that it is of; apart: the steps by hand hold something that this list does not
 const READY = "Compare the list with the drawing. Then say how thick the part is and press Get the part.";
 let hand = null; // what "Mark by hand" does
-let left = null; // {it, thick}: the outline that the person has left to mark by hand
+let left = null; // {it, thick, dimensions}: the outline that the person has left to mark by hand, and the sizes by hand as they were then
 
 export const isFlat = () => it !== null;
 
@@ -108,6 +109,7 @@ function show() {
       return b;
     }));
     $("flat-form").hidden = !words.field;
+    $("flat-keeps").textContent = words.field ? keeps(row) : "";
     $("flat-value").value = "";
     $("flat-error").textContent = "";
     $("flat-back").hidden = Boolean(q);
@@ -238,7 +240,7 @@ function allRight() {
   if (file.wrong || file.left.length) return say(`Not saved, this is a mistake of the page: ${file.wrong ?? file.left.join(" ")} Please report it.`, true);
   Object.assign(it, { saved: { text: file.text, name: nameFor(file.text) }, touched: false });
   save();
-  app.saved = write(app.work);
+  if (!it.apart) app.saved = write(app.work); // else the work by hand has more than this file
   $("flat-check").hidden = true;
   $("flat-part").hidden = false;
   $("flat-name").textContent = it.saved.name;
@@ -261,7 +263,7 @@ function back() {
 
 // Shows the outline that was read.
 export function showFlat(flat) {
-  enter({ work: app.work, state: begin(flat, app.work.drawing.unit), now: null, chosen: null, keys: new Map(), touched: false, saved: null }, "");
+  enter({ work: app.work, state: begin(flat, app.work.drawing.unit), now: null, chosen: null, keys: new Map(), touched: false, apart: false, saved: null }, "");
 }
 
 // Only for the drawing on the screen, and as it lay when it was read: turned by hand, it is another reading.
@@ -272,11 +274,29 @@ const readHere = () => (asRead() && app.result?.flat?.state === "outline" ? app.
 export const isKept = () => left?.it.work === app.work && asRead();
 export const canReturn = () => isKept() || Boolean(readHere());
 
-// From the way by hand back to the list, with the answers that were given there.
-export function returnFlat() {
-  if (isKept()) enter(left.it, left.thick);
-  else showFlat(readHere());
+// From the way by hand back to the list, with the answers that were given there. What was said by hand since then goes into the
+// list; the person is asked before anything of it is left behind.
+export async function returnFlat() {
+  const { dimensions } = app.work;
+  const kept = isKept() ? left : null;
+  const found = kept && takeOver(kept.it.state, kept.dimensions, dimensions, (id) => app.reading?.places.get(id));
+  const lost = found ? found.left.length > 0 : dimensions.some(isTouched);
+  const text = found ? `The list cannot take over all that you did by hand. Only there: ${inShort(found.left)}. The part is made from the list, without this.`
+    : "The list starts again from the picture. Sizes that you confirmed or corrected and the thickness are not taken over from your work by hand: you look at each size again. A file that you saved stays as it is.";
+  if (lost && !(await ask(text, found ? "Go to the list" : "Start a new list"))) return;
+  stopTask();
+  if (!found) {
+    showFlat(readHere());
+    it.apart = lost;
+    return;
+  }
+  const { state, taken, again } = found;
+  Object.assign(kept.it, { state, chosen: null, apart: kept.it.apart || lost, touched: kept.it.touched || taken.length + again.length > 0 });
+  enter(kept.it, kept.thick);
+  const told = [taken.length ? `Taken over from your work by hand: ${inShort(taken)}.` : "", again.length ? `Asked again, because the list had another number: ${inShort(again)}.` : ""].filter(Boolean);
+  if (told.length) say(told.join(" "));
 }
+const inShort = (all) => [...all.slice(0, 6), ...(all.length > 6 ? [`${all.length - 6} more`] : [])].join("; ");
 
 // Everything of the way by hand is put away.
 function enter(outline, thickness) {
@@ -296,7 +316,7 @@ function enter(outline, thickness) {
 }
 
 export function leaveFlat() {
-  if (it) left = { it, thick: $("flat-thick").value };
+  if (it) left = { it, thick: $("flat-thick").value, dimensions: structuredClone(it.work.dimensions) };
   it = null;
   if (app.stage) app.stage.flat = null;
   for (const id of ["flat-check", "flat-part"]) $(id).hidden = true;

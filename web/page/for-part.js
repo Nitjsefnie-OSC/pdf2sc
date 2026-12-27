@@ -2,10 +2,10 @@
 // nobody should find that out in SolidCraft. Original code.
 
 import { isFlatFile } from "./flat-file.js";
-import { canReturn, isKept, returnFlat } from "./flat-page.js";
+import { canReturn, returnFlat } from "./flat-page.js";
 import { flags, isOpen } from "./judge.js";
 import { showSave } from "./save.js";
-import { $, app, ask, stopTask } from "./work.js";
+import { $, app } from "./work.js";
 
 // Why the picture gives no outline (flat.js), as far as a person can do something about it.
 const WHY = {
@@ -56,12 +56,7 @@ export function showLast() {
 }
 
 export function startForPart() {
-  $("to-list").onclick = async () => {
-    // Saved answers are not put into a new list: that is said before, and the person decides.
-    if (isFlatFile(app.work) && !isKept() && !(await ask("The list starts again from the picture. Sizes that you corrected and the thickness are not taken over from your saved work: you look at each size again. Your file stays as it is.", "Start a new list"))) return;
-    stopTask();
-    returnFlat();
-  };
+  $("to-list").onclick = returnFlat;
   // The tick for the lines decides whether there can be a part.
   $("keep-lines").addEventListener("change", showForPart);
 }

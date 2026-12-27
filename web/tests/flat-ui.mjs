@@ -186,6 +186,84 @@ await test("a flat part by hand", {}, async (h) => {
   assert.match(await way(h), /Open/);
 });
 
+// In step 2 of the way by hand: opens the row with this value, types into one field, and confirms it.
+const byHand = async (h, value, field, text) => {
+  await h.click("to-2");
+  await h.run(`[...document.querySelectorAll("#list .row")].find((b) => b.querySelector(".v").textContent === ${JSON.stringify(value)}).click()`);
+  await h.until(`!${h.id("dimension")}.hidden`);
+  await h.type(field, text);
+  await h.click("add");
+  await sleep(100);
+};
+const toList = async (h) => {
+  await h.click("to-3");
+  await sleep(100);
+  await h.click("to-list");
+  await sleep(100);
+};
+async function handAndBack(h) {
+  await open(h, PLATE);
+  await look(h);
+  await h.type("flat-thick", "10");
+  await h.click("flat-hand");
+  await h.until(`${h.id("ask")}.open`);
+  await h.click("ask-yes");
+  await sleep(100);
+  // The list says 9 and the person has agreed; corrected by hand, it is 8 in the list and in the file.
+  await byHand(h, "9 mm", "value", "8");
+  await toList(h);
+  assert.equal(await h.run(`${h.id("ask")}.open`), false, "nothing is lost, so nothing is asked");
+  assert.match(await h.text("status"), /^Taken over from your work by hand: Length 9, now 8\.$/);
+  assert.ok((await rows(h)).some((r) => /^8 mm \| .* You said$/.test(r)), (await rows(h)).join("\n"));
+  await h.picture("1-taken-over");
+  await fits(h, "back in the list");
+  if (/looks different/.test((await asked(h)) ?? "")) await pressed(h, "All sizes are right");
+  await h.click("flat-ok");
+  const file = await saved(h);
+  assert.ok(!file.dimensions.some((d) => d.text === "9"));
+  const eight = file.dimensions.find((d) => d.text === "8");
+  assert.deepEqual([eight.value, eight.confirmed, eight.corrected_from], [8, true, { text: "9", value: 9 }]);
+
+  // What the list cannot hold is named, and the person decides.
+  await h.click("flat-return");
+  await h.click("flat-hand");
+  await sleep(100);
+  await byHand(h, "20 mm", "words", "TYP");
+  await toList(h);
+  assert.match(await h.text("ask-text"), /^The list cannot take over all that you did by hand\. Only there: Length 20, now 20 \(TYP\)\./);
+  await h.picture("2-asked");
+  await h.click("ask-no");
+  await sleep(100);
+  assert.equal(await h.run(`${h.id("flat-check")}.hidden`), true);
+  await h.click("to-list");
+  await h.click("ask-yes");
+  await sleep(100);
+  assert.match(await way(h), /Check/);
+  if (/looks different/.test((await asked(h)) ?? "")) await pressed(h, "All sizes are right");
+  await h.click("flat-ok");
+  await saved(h);
+  // The file does not have that, so the work by hand is still not saved.
+  await h.click("another");
+  await h.until(`${h.id("ask")}.open`);
+  assert.match(await h.text("ask-text"), /^Your work is not saved\./);
+  await h.click("ask-no");
+}
+await test("a size corrected by hand goes into the list", {}, handAndBack);
+await test("the same way back on a phone", { width: 390, height: 844, mobile: true }, handAndBack);
+
+await test("a tolerance stays when the number is corrected", {}, async (h) => {
+  await open(h, other((s, i) => (i === 0 ? { ...s, say: "36±0.1" } : s)));
+  await look(h);
+  await row(h, "36 ±0.1 mm");
+  assert.match(await h.text("flat-keeps"), /^Its tolerance ±0\.1 stays/);
+  await h.picture("1-tolerance");
+  await entered(h, "36.0");
+  assert.ok((await rows(h)).some((r) => r.startsWith("36.0 ±0.1 mm")), (await rows(h)).join("\n"));
+  await row(h, "36.0 ±0.1 mm");
+  await entered(h, "36 ±0");
+  assert.ok((await rows(h)).some((r) => r.startsWith("36 mm")), (await rows(h)).join("\n"));
+});
+
 await test("a flat part with a number that is typed and not taken", {}, async (h) => {
   await open(h, PLATE);
   // An answer beside another number in the field is no answer: nothing is thrown away.

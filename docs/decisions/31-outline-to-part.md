@@ -16,7 +16,9 @@
 - a size with which the part looks different from the picture;
 - a word beside a hole that the plugin would refuse, such as `M6` or `C2`: the page and the plugin go by the same rules.
 
-**Nothing that the person said gets lost.** A number that is typed and not taken stops the next step. Each answer that is no row of the list stands below it and can be taken back. A size that the person took away is a note in the file, and the plugin names it. The list belongs to one drawing, as it lay when it was read: with another drawing there is no way back to it.
+**Nothing that the person said gets lost.** A number that is typed and not taken stops the next step. Each answer that is no row of the list stands below it and can be taken back. A size that the person took away is a note in the file, and the plugin names it. The list belongs to one drawing, as it lay when it was read: with another drawing there is no way back to it. A tolerance stays when only its number is corrected, until another one or ±0 is typed.
+
+**The list and the steps by hand.** A size that was confirmed or corrected by hand after the list was left goes into the list, and the page says so. The newer correction wins. When the list has a corrected number and the old one was then confirmed by hand, it is asked again. What the list cannot hold, such as an added or deleted size, other words or a moved mark, is named, and the person decides before the list is shown; the work by hand then still counts as not saved.
 
 **What no picture says.** The thickness is empty and has to be typed. The unit is filled in with its reason ([decision 30](30-unit.md)), and it stands beside the thickness, before the button.
 

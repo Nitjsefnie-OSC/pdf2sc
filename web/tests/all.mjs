@@ -34,7 +34,7 @@ jobs.push([here("scan-keeps.mjs"), dir]);
 jobs.splice(12, 0, ...[...KINDS.keys(), "public"].map((kind) => [here("scans.mjs"), dir, out, chrome, String(kind)]), [here("scan-ways.mjs"), dir, out, chrome], [here("scan-fractions.mjs"), dir, out, chrome]);
 jobs.push([here("saves.mjs"), dir]);
 jobs.push([here("lost.mjs"), dir]);
-jobs.push(...["gone", "bare", "blurred", "wrong", "few", "holes", "proof", "file", "others"].map((group) => [here("flat.mjs"), dir, group]));
+jobs.push(...["gone", "bare", "blurred", "wrong", "few", "holes", "proof", "file", "back", "others"].map((group) => [here("flat.mjs"), dir, group]));
 jobs.push(...["pieces.mjs", "agree.mjs", "stairs.mjs"].map((name) => [here(name), dir]));
 const total = jobs.length;
 jobs.splice(0, total, ...jobs.filter((_, i) => i % parts === part - 1));

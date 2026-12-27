@@ -1,7 +1,7 @@
 // A flat outline from a picture to its true corners and holes (#31), on drawings that are painted here. Each size in turn is
 // taken away, blurred, or stands wrong: the same part has to come out, or a question. A value that is wrong and that nobody
 // asked about is the worst fault, so it is looked for each time. Original code.
-// Run: node web/tests/flat.mjs <built page> [gone|bare|blurred|wrong|few|holes|proof|file|others] [--say] [--write]
+// Run: node web/tests/flat.mjs <built page> [gone|bare|blurred|wrong|few|holes|proof|file|back|others] [--say] [--write]
 // --write: puts the files of the two plates into format/examples, for the tests of the plugin.
 
 import assert from "node:assert/strict";
@@ -9,11 +9,12 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { problems, read as readWork, write } from "../../format/check.js";
+import { keeps } from "../page/flat-ask.js";
 import { fileOf } from "../page/flat-file.js";
 import { readFlat } from "../page/flat.js";
 import { isThrough, nextOf, otherWords } from "../page/flat-next.js";
 import { saidOf } from "../page/flat-said.js";
-import { agree, begin, inOneLine, leaveOut, settle } from "../page/flat-state.js";
+import { agree, answer, begin, inOneLine, leaveOut, settle } from "../page/flat-state.js";
 import { typedSize, typedThickness } from "../page/flat-typed.js";
 import { area, HOLES, paint, PLATE } from "./flat-paint.mjs";
 import { person } from "./flat-person.mjs";
@@ -23,7 +24,8 @@ const [dir = "target/web-page", only] = process.argv.slice(2).filter((a) => !a.s
 const schema = async (n) => JSON.parse(await readFile(new URL(`../../format/pdf2sc-${n}.schema.json`, import.meta.url), "utf8"));
 const schemas = { 1: await schema(1), 2: await schema(2) };
 globalThis.document = { getElementById: () => null };
-const { newWork } = await import(pathToFileURL(resolve(dir, "work.js")).href);
+const built = (name) => import(pathToFileURL(resolve(dir, name)).href);
+const [{ newWork }, { takeOver }] = [await built("work.js"), await built("flat-by-hand.js")];
 const say = process.argv.includes("--say");
 // The examples with each point in one line: files here stay under 400 lines.
 const short = (text) => text.replace(/\[\s+([-\d.]+),\s+([-\d.]+)\s+\]/g, "[$1, $2]");
@@ -190,9 +192,16 @@ const groups = {
       "words that are no size": [first(text), /loose/],
     };
     for (const [what, [is, want]] of Object.entries(cases)) assert.match(is, want, what);
-    // What a person types stands for all of the size.
+    // A tolerance that is not typed stays with the size, and ±0 takes it away.
+    assert.deepEqual(typedSize("36 ±0", "length", "mm"), { value: 36, text: "36", tolerance: null });
+    const limited = begin(flatOf(paint(but(PLATE, 0, { say: "36±0.1" })).pic));
+    const wide = settle(limited).list.find((r) => r.text === "36");
+    assert.deepEqual(wide.size.tolerance, { upper: 0.1, lower: -0.1 });
+    assert.match(keeps(wide), /^Its tolerance ±0\.1 stays/);
+    const typedAs = (text) => { const { value, text: number, ...more } = typedSize(text, "length", "mm"); return answer(limited, wide, value, number, more).sizes.find((s) => s.id === wide.id); };
+    assert.deepEqual(["37", "37 ±0.2", "37 ±0"].map((t) => typedAs(t).tolerance), [{ upper: 0.1, lower: -0.1 }, { upper: 0.2, lower: -0.2 }, null]);
     assert.deepEqual(typedSize("4x Ø9 +0.1 0", "diameter", "mm"), { value: 9, text: "Ø9", tolerance: { upper: 0.1, lower: 0 }, count: 4 });
-    assert.deepEqual(typedSize("3-7/16", "length", "inch"), { value: 3.4375, text: "3-7/16", tolerance: null });
+    assert.deepEqual(typedSize("3-7/16", "length", "inch"), { value: 3.4375, text: "3-7/16" });
     assert.deepEqual(typedSize("36 ±0.1", "length", "mm"), { value: 36, text: "36", tolerance: { upper: 0.1, lower: -0.1 } });
     assert.ok(typedSize("2x 12", "length", "mm").error && typedSize("", "length", "mm").error && typedSize("36 +0.1", "length", "mm").error);
     // The messages name only what this list has, and what would be shown as 0 is not taken.
@@ -245,6 +254,45 @@ const groups = {
     assert.equal(new Set(inOneLine(one, [{ axis: "x", a: 0, b: 1 }], true).sames.map((s) => s.id)).size, 3);
     assert.equal(agree(back, row).out.length, 0);
     return "4 files of the format";
+  },
+  // Back from the steps by hand: what was said there is in the list, or it is named.
+  back: () => {
+    const { state } = run(PLATE, "back from the steps by hand");
+    const corners = ([a, b, c, d]) => [[a, b], [c, b], [c, d], [a, d]];
+    const hand = state.sizes.map((s, i) => ({ id: `d${i + 1}`, kind: s.kind, about: null, name: null, words: null, belongs_to: null, text: s.readings[0].text, value: s.readings[0].value, unit: s.kind === "angle" ? "degree" : "mm", tolerance: null, count: 1, points: [], view: null, read_by: { who: "reader", name: "test" }, doubtful: false, corrected_from: null, confirmed: false }));
+    const placeOf = (id) => corners(state.sizes[Number(id.slice(1)) - 1].box);
+    const nine = hand.findIndex((d) => d.text === "9");
+    const by = (change, i = nine) => hand.map((d, k) => (k === i ? { ...d, ...change } : d));
+    const back = (now, from = state) => takeOver(from, hand, now, placeOf);
+    const inList = (s) => s.sizes[nine];
+    const fresh = begin(first.flat);
+    const eight = { text: "8", value: 8, confirmed: true, corrected_from: { text: "9", value: 9 } };
+    assert.deepEqual(back(hand), { state, taken: [], again: [], left: [] }, "without a change nothing is said");
+    for (const from of [state, fresh]) {
+      const { state: now, taken, left } = back(by(eight), from);
+      assert.deepEqual([inList(now).value, inList(now).person, inList(now).first.text, taken, left], [8, true, "9", ["Length 9, now 8"], []], "a correction wins, also over a size that was looked at");
+    }
+    assert.deepEqual([inList(back(by({ tolerance: { upper: 0.1, lower: -0.1 }, confirmed: true }), fresh).state).tolerance], [{ upper: 0.1, lower: -0.1 }]);
+    const looked = back(by({ confirmed: true }), fresh);
+    assert.deepEqual([inList(looked.state).person, inList(looked.state).changed, looked.taken], [true, false, ["Length 9"]]);
+    // Corrected in the list, and then the old number confirmed by hand: two answers, so it is asked again.
+    const two = back(by({ confirmed: true }), answer(fresh, { id: inList(fresh).id, size: inList(fresh) }, 8, "8"));
+    assert.deepEqual([inList(two.state).person, two.again, two.taken], [false, ["Length 9"], []]);
+    const extra = { ...hand[nine], id: "d99", text: "5", value: 5, confirmed: true };
+    for (const [now, want] of [
+      [[...hand, extra], ["added: Length 5"]],
+      [hand.filter((_, i) => i !== nine), ["deleted: Length 9"]],
+      [by({ words: "TYP", confirmed: true }), ["Length 9, now 9 (TYP)"]],
+      [by({ text: null, value: null, confirmed: true }), ["Length 9, now no value"]],
+      [by({ ...eight, points: [[1, 1], [2, 2]] }), ["Length 9, now 8"]],
+      [by({ doubtful: true, confirmed: true }), ["Length 9, which you are not sure of"]],
+      [by({ points: [[1, 1], [2, 2]], confirmed: true }), ["Length 9, with its mark in another place"]],
+    ]) {
+      const got = back(now);
+      assert.deepEqual([got.left, got.taken], [want, []]);
+      assert.equal(got.state, state, "the list is as it was");
+    }
+    return "13 ways back";
   },
   // What this reader is not made for is left to the list by hand, and nothing breaks it.
   others: () => {

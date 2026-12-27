@@ -18,6 +18,8 @@ export function inFull(row, unit, text = row.text) {
   const own = tolerance ? ` ${showTolerance(tolerance)}` : "";
   return `${count > 1 ? `${count}x ` : ""}${bare(row, String(text).replace(/°$/, ""))}${row.kind === "angle" ? "°" : ""}${own}${row.kind === "angle" ? "" : ` ${unit}`}`;
 }
+// What stays with a size when only another number is typed: said beside the field.
+export const keeps = (row) => (row?.size?.tolerance ? `Its tolerance ${showTolerance(row.size.tolerance)} stays, unless you type another one behind the number. Type ±0 there for none.` : "");
 export const called = (state, row) => (row.tie ? nameOf(state.shape, row.tie) : "a size that belongs to nothing yet");
 const about = (row, unit) => `about ${withUnit(row, show(row.measured, 1), unit)}`;
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

@@ -31,7 +31,7 @@ impl Left {
             out.push(format!("{} {what}", line(self.single)));
         }
         if self.small > 0 {
-            let what = "in small marks beside the views";
+            let what = "in small marks beside the views, such as the ends of a section line";
             out.push(format!("{} {what}", line(self.small)));
         }
         out
@@ -73,13 +73,8 @@ fn frame(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Option<[f64; 4]> 
         .then_some(out)
 }
 
-/// A line or an arc, as straight pieces.
-fn pieces(arc: &Arc) -> Vec<Line> {
-    let at = |n: u32| arc.at(arc.sweep * f64::from(n) / 16.0);
-    (0..16).map(|n| (at(n), at(n + 1))).collect()
-}
-
-fn from_line(p: P, (a, b): Line) -> f64 {
+/// How far a place is from a line with two ends.
+pub fn from_line(p: P, (a, b): Line) -> f64 {
     let way = [b[0] - a[0], b[1] - a[1]];
     let square = (way[0] * way[0] + way[1] * way[1]).max(1e-12);
     let t = ((p[0] - a[0]) * way[0] + (p[1] - a[1]) * way[1]) / square;
@@ -94,18 +89,30 @@ fn meet(one: Line, other: Line) -> bool {
     close(one, other) || close(other, one) || apart(one, other) && apart(other, one)
 }
 
-/// The outlines without what belongs to the frame of the sheet, and how much that is.
+/// The outlines without what belongs to the frame of the sheet, and what that is.
 pub fn without_frame(
     outline: &Group,
     groups: &[Group],
     sizes: &[Given],
     page: [f64; 4],
-) -> (Group, usize) {
+) -> (Group, Group) {
+    let part = |mine: &dyn Fn(usize) -> bool| {
+        let n = outline.lines.len();
+        let lines = (0..n).filter(|i| mine(*i)).map(|i| outline.lines[i]);
+        let arcs = (0..outline.arcs.len()).filter(|i| mine(n + i));
+        Group {
+            lines: lines.collect(),
+            arcs: arcs.map(|i| outline.arcs[i]).collect(),
+            ..*outline
+        }
+    };
     let Some(frame) = frame(groups, sizes, page) else {
-        return (outline.clone(), 0);
+        return (outline.clone(), part(&|_| false));
     };
     let straight = outline.lines.iter().map(|l| vec![*l]);
-    let all: Vec<Vec<Line>> = straight.chain(outline.arcs.iter().map(pieces)).collect();
+    let all: Vec<Vec<Line>> = straight
+        .chain(outline.arcs.iter().map(Arc::pieces))
+        .collect();
     let boxes: Vec<[f64; 4]> = all
         .iter()
         .map(|lines| bounds(&lines.iter().flat_map(|l| [l.0, l.1]).collect::<Vec<P>>()))
@@ -128,16 +135,7 @@ pub fn without_frame(
             }
         }
     }
-    let n = outline.lines.len();
-    let stays = |i: usize| !gone[i];
-    let lines = (0..n).filter(|i| stays(*i)).map(|i| outline.lines[i]);
-    let arcs = (0..outline.arcs.len()).filter(|i| stays(n + i));
-    let left = Group {
-        lines: lines.collect(),
-        arcs: arcs.map(|i| outline.arcs[i]).collect(),
-        ..*outline
-    };
-    (left, gone.iter().filter(|g| **g).count())
+    (part(&|i| !gone[i]), part(&|i| gone[i]))
 }
 
 /// Whether all lines go in one direction, so that they enclose nothing.
@@ -153,26 +151,29 @@ pub fn encloses_nothing(lines: &[Line], arcs: &[Arc]) -> bool {
     arcs.is_empty() && ways.all(|w| (first[0] * w[1] - first[1] * w[0]).abs() < 0.01)
 }
 
+/// Where on the sheet something stands, and how large it is.
+pub fn place(b: [f64; 4], page: [f64; 4]) -> String {
+    let third = |k: usize| {
+        let share = ((b[k] + b[k + 2]) / 2.0 - page[k]) / (page[k + 2] - page[k]);
+        (share * 3.0).clamp(0.0, 2.0) as usize
+    };
+    let (x, y) = (third(0), third(1));
+    let at = match (["left", "", "right"][x], ["upper", "", "lower"][y]) {
+        ("", "") => "in the middle".into(),
+        ("", up) => format!("in the {up} middle"),
+        (side, "") => format!("at the {side}"),
+        (side, up) => format!("in the {up} {side}"),
+    };
+    let [wide, high] = [b[2] - b[0], b[3] - b[1]].map(measured);
+    format!("{at}, {wide} wide and {high} high")
+}
+
 /// A refusal because of the views says where on the sheet they are.
 pub fn located(why: Stop, views: &[View], page: [f64; 4]) -> Stop {
     if why.rule != "views that do not line up with one front view" {
         return why;
     }
-    let place = |v: &View| {
-        let third = |k: usize, low: f64, high: f64| {
-            let share = ((low + high) / 2.0 - page[k]) / (page[k + 2] - page[k]);
-            (share * 3.0).clamp(0.0, 2.0) as usize
-        };
-        let (x, y) = (third(0, v.x0, v.x1), third(1, v.y0, v.y1));
-        let at = match (["left", "", "right"][x], ["upper", "", "lower"][y]) {
-            ("", "") => "in the middle".into(),
-            ("", up) => format!("in the {up} middle"),
-            (side, "") => format!("at the {side}"),
-            (side, up) => format!("in the {up} {side}"),
-        };
-        let [wide, high] = v.size();
-        format!("{at}, {} wide and {} high", measured(wide), measured(high))
-    };
+    let place = |v: &View| place([v.x0, v.y0, v.x1, v.y1], page);
     let mut sorted: Vec<&View> = views.iter().collect();
     sorted.sort_by(|a, b| a.x0.total_cmp(&b.x0));
     let mut all: Vec<String> = sorted.into_iter().take(8).map(place).collect();
@@ -222,7 +223,7 @@ mod tests {
         ];
         let all = sheet(&[&FRAME[..], &more[..]].concat());
         let (left, gone) = without_frame(&all, std::slice::from_ref(&all), &[], PAGE);
-        assert_eq!(gone, 10);
+        assert_eq!(gone.lines.len(), 10);
         assert_eq!(left.lines.len(), 2);
     }
 
@@ -230,7 +231,7 @@ mod tests {
     fn a_page_without_a_whole_frame_loses_nothing() {
         let all = sheet(&FRAME[1..]);
         let (left, gone) = without_frame(&all, std::slice::from_ref(&all), &[], PAGE);
-        assert_eq!((left.lines.len(), gone), (4, 0));
+        assert_eq!((left.lines.len(), gone.lines.len()), (4, 0));
     }
 
     #[test]

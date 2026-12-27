@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Tests of small views, of a side that no view shows, and of lines and sizes that nothing goes by (#78): each is used or a
+question, and never left out without a word. Needs solidcraft-cli, and pdf.js for the way through a PDF. Original code.
+Usage: python3 tools/roundtrip/test_small_views.py"""
+
+import copy
+import math
+import pathlib
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+
+import own_parts
+import small_parts
+from cad import run
+from left_over import no_line_beyond, no_open_side, no_other_view
+from linework import NotBuilt, outer_loop, views_of
+from own_parts import box, hole
+from places import roles
+from rebuild import build, without_marks
+from roundtrip import built, draw_one, ideal, read
+from test_another import SCALE, sheet
+from test_whole import HAVE, PDFJS, REPO
+
+
+def asked(page):
+    """What the builder asks about the lines of this sheet, or None."""
+    try:
+        views = [without_marks(v) for v in views_of(page)]
+        no_other_view(page, views)
+        roles(views)
+        no_open_side(views, {id(v): outer_loop(v) for v in views})
+        no_line_beyond(page, views, False)
+    except NotBuilt as why:
+        return str(why)
+    return None
+
+
+def lines_of(points):
+    return [(a, b, False) for a, b in zip(points, points[1:] + points[:1])]
+
+
+@unittest.skipUnless(HAVE and PDFJS.is_file(), "needs solidcraft-cli and pdf.js, see README.md")
+class Bars(unittest.TestCase):
+    def state(self, commands, change=lambda got: None):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = pathlib.Path(folder)
+            step = folder / "part.step"
+            run([*commands, ("file.export_step", {"path": str(step)})])
+            drawn = draw_one(step, None, folder, True)
+            self.assertEqual(drawn["state"], "drawn", drawn.get("why"))
+            got = ideal(read(folder / f"{drawn['number']}.pdf", {"reader": str(REPO / "web/page"), "pdfjs": str(PDFJS)}), drawn["sheet"])
+            change(got)
+            out = built(got, step, drawn)
+            return out["state"], out.get("why")
+
+    def test_a_small_end_view_is_built_as_it_is(self):
+        for shape in small_parts.SHAPES:
+            for w, long in ((2, 80), (6, 300)):
+                with self.subTest(shape, w=w, long=long):
+                    self.assertEqual(self.state(small_parts.bar(shape, w, long))[0], "same")
+
+    def test_without_its_end_view_a_bar_is_a_question(self):
+        def drop(got):
+            views = views_of(got)
+            end = min(views, key=lambda v: v.x1 - v.x0)
+            is_end = lambda p: end.x0 - 1 < p[0] < end.x1 + 1 and end.y0 - 1 < p[1] < end.y1 + 1
+            for group in got["drawn"]:
+                group["lines"] = [x for x in group["lines"] if not is_end(x[0])]
+
+        for shape in ("triangle", "square"):
+            for w in (2, 12):
+                with self.subTest(shape, w=w):
+                    change = drop if shape == "triangle" else lambda got: None  # a square bar gets two views anyway
+                    self.assertEqual(self.state(small_parts.bar(shape, w, 80), change), ("not built", "a side that no view shows"))
+
+
+BLOCK = box(0, 0, 0, 60, 40, 30)
+PARTS = {
+    "a block": [BLOCK],
+    "a hole down": [BLOCK, hole(20, 15, 0, 8, 30)],
+    "a hole from the front": [BLOCK, hole(20, 0, 12, 8, 40, "Y")],
+    "a blind hole": [BLOCK, hole(20, 15, 18, 8, 12)],
+    "two blind holes": [BLOCK, hole(15, 15, 22, 6, 8), hole(40, 25, 0, 6, 8)],
+    "a counterbore": [BLOCK, hole(20, 15, 0, 6, 30), hole(20, 15, 20, 12, 10)],
+    "a step": [BLOCK, box(35, 0, 18, 25, 40, 12, "cut")],
+    "a step at the back": [BLOCK, box(35, 25, 0, 25, 15, 30, "cut")],
+    "a channel": [BLOCK, box(20, 0, 10, 20, 40, 20, "cut")],
+    "two pieces": [BLOCK, box(35, 0, 18, 25, 40, 12, "cut"), box(35, 30, 0, 25, 10, 18, "cut")],
+    "a piece with a hole": [BLOCK, box(35, 0, 18, 25, 40, 12, "cut"), box(35, 30, 0, 25, 10, 18, "cut"), hole(48, 15, 0, 6, 18)],
+    "a window": [BLOCK, box(15, 10, 0, 20, 18, 30, "cut")],
+    "a slot": [BLOCK, *own_parts.slot(20, 35, 18, 8, 30)],
+    "cut corners": [BLOCK, own_parts.bevels(own_parts.corners(60, 40, 30), 7)],
+    "round corners": [BLOCK, own_parts.rounds(own_parts.corners(60, 40, 30), 7)],
+}
+
+
+def slanted(edge, x0, x1, bow):
+    """Cuts all that lies behind a slanted or a hollow round face from edge to edge of the block, along x from x0 to x1."""
+    y, z = (0 if edge & 1 else 40), (0 if edge & 2 else 30)
+    a, b, far = [40 - y, z], [y, 30 - z], [y, z]
+    side = [("sketch.line", {"points": [a, b], "infer": False})]
+    if bow:
+        middle = [far[0] + (20 - far[0]) * 0.6, far[1] + (15 - far[1]) * 0.6]
+        side = [("sketch.arc.three_point", {"start": a, "through": middle, "end": b})]
+    edges = [("sketch.line", {"points": [p, q], "infer": False}) for p, q in ((b, far), (far, a))]
+    return [("sketch.create", {"plane": "YZ", "name": "Cut"}), *side, *edges, ("sketch.finish", {}),
+            ("solid.extrude", {"sketch": "Cut", "profiles": "all", "start_offset": x0, "distance": x1 - x0, "operation": "cut"})]
+
+
+def drawing(page):
+    """The lines of a sheet, so that two of them can be compared: places on them, 1 point from each other."""
+    out = {True: set(), False: set()}
+    for group in page["drawn"]:
+        for a, b, dash in group["lines"]:
+            n = max(1, round(math.dist(a, b)))
+            out[dash] |= {(round(a[0] + (b[0] - a[0]) * i / n), round(a[1] + (b[1] - a[1]) * i / n)) for i in range(n + 1)}
+        for c in group["arcs"]:
+            n = max(1, round(c["radius"] * c["sweep"]))
+            at = [c["from"] + c["sweep"] * i / n for i in range(n + 1)]
+            out[c["dash"]] |= {(round(c["centre"][0] + c["radius"] * math.cos(t)), round(c["centre"][1] + c["radius"] * math.sin(t))) for t in at}
+    return out
+
+
+def alike(one, other):
+    """Do both have their lines at the same places? A hidden line under a seen one shows nothing."""
+    beside = lambda p, all_: any((p[0] + i, p[1] + k) in all_ for i in (-1, 0, 1) for k in (-1, 0, 1))
+    for a, b in ((one, other), (other, one)):
+        if not all(beside(p, b[False]) for p in a[False]) or not all(beside(p, b[True] | b[False]) for p in a[True]):
+            return False
+    return True
+
+
+@unittest.skipUnless(HAVE, "needs solidcraft-cli")
+class Sides(unittest.TestCase):
+    def test_what_a_slanted_side_would_not_change_is_a_question(self):
+        """Each part from the front and from above, and once more with a face from edge to edge cut along the whole part or one
+        piece of it. When both have the same drawing, the builder has to ask. It asks once more than it would have to: a hole that
+        a view shows dashed is no reason for it."""
+        with ThreadPoolExecutor(4) as pool:
+            pages = dict(zip(PARTS, pool.map(sheet, PARTS.values())))
+            ranges = [(0, 60), (0, 35), (35, 60)]
+            jobs = [(name, edge, reach, bow) for name in PARTS for edge in range(4) for reach in ranges for bow in (False, True)]
+            cut = pool.map(lambda j: sheet([*PARTS[j[0]], *slanted(j[1], *j[2], j[3])]), jobs)
+            found = {name: [] for name in PARTS}
+            for job, page in zip(jobs, cut):
+                if alike(drawing(pages[job[0]]), drawing(page)):
+                    found[job[0]].append(job[1:])
+        self.assertTrue(found["a block"], "the test itself: a block and a three-cornered bar are alike")
+        for name, others in found.items():
+            with self.subTest(name, others=others):
+                self.assertEqual(asked(pages[name]), "a side that no view shows" if others or name == "two blind holes" else None)
+
+    def test_the_third_view_answers_it(self):
+        self.assertIsNone(asked(sheet([BLOCK], ("front", "above", "right"))))
+
+
+@unittest.skipUnless(HAVE, "needs solidcraft-cli")
+class Lines(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.page = sheet(PARTS["a hole down"])
+
+    def with_lines(self, width=1.4, lines=(), arcs=(), chain=False):
+        page = copy.deepcopy(self.page)
+        page["drawn"].append({"width": width, "chain": chain, "lines": list(lines), "arcs": list(arcs)})
+        if width == 1.4:  # the outlines are one group
+            more = page["drawn"].pop()
+            page["drawn"][0]["lines"] += more["lines"]
+            page["drawn"][0]["arcs"] += more["arcs"]
+        return page
+
+    def test_what_stands_beside_the_views(self):
+        self.assertIsNone(asked(self.page))
+        ring = {"centre": (900, 200), "radius": 6, "from": 0.0, "sweep": 2 * math.pi, "dash": False}
+        roof = lines_of([(900, 200), (912, 200), (900, 212)])
+        for arcs, lines in (([ring], []), ([], roof)):
+            self.assertEqual(asked(self.with_lines(lines=lines, arcs=arcs)), "a small shape that lines up with no view")
+        self.assertIsNone(asked(self.with_lines(lines=roof[:2])), "an arrow has loose ends")
+        self.assertIsNone(asked(self.with_lines(lines=[((595, 10), (595, 40), False)])), "a centering mark")
+        self.assertEqual(asked(self.with_lines(lines=lines_of([(20, 700), (1170, 700), (1170, 740), (20, 740)]))), "a shape as wide as the page")
+
+    def test_a_view_in_another_kind_of_line(self):
+        high = 40 * SCALE / 2
+        end = lines_of([(500, 400 - high), (560, 400 + high), (500, 400 + high)])
+        self.assertEqual(asked(self.with_lines(0.5, end)), "a view in another kind of line")
+        self.assertIsNone(asked(self.with_lines(0.5, lines_of([(500, 300), (560, 330), (500, 330)]))), "in line with nothing")
+
+    def test_lines_that_go_on_beyond_a_view(self):
+        top = 150 - 30 * SCALE / 2
+        across = lambda x: [((x, top - 10), (x, top + 40), True)]
+        self.assertEqual(asked(self.with_lines(0.7, across(330))), "a dashed line that goes on beyond its view")
+        self.assertEqual(asked(self.with_lines(0.7, across(330), chain=True)), "a middle line where no round is")
+        self.assertIsNone(asked(self.with_lines(0.7, across(300 + (20 - 30) * SCALE), chain=True)), "the middle of the hole")
+
+
+class Sizes(unittest.TestCase):
+    """A shaft of 60 x 20 from its side, 5 points for a mm."""
+
+    def shaft(self, *more, notes=()):
+        spots = [(200, 250), (500, 250), (500, 350), (200, 350)]
+        size = lambda kind, value, points, words="": {"kind": kind, "about": None, "value": value, "count": 1, "words": words, "points": points, "at": points[0]}
+        sizes = [size("length", 60, [(200, 380), (500, 380)]), size("diameter", 20, [(400, 300), (350, 350), (300, 300)]), *(size(*m) for m in more)]
+        sizes += [{"kind": "note", "about": "depth", "text": text, "value": None, "points": [(400, 300)], "at": (400, 300)} for text in notes]
+        return {"page": {"width": 1190, "height": 842}, "read": {"state": "read", "sizes": sizes}, "texts": [{"text": "Third-angle projection"}],
+                "drawn": [{"width": 1.4, "lines": lines_of(spots), "arcs": []}]}
+
+    def test_each_size_of_a_turned_part_is_used_or_a_question(self):
+        self.assertEqual(build(self.shaft())[0], "turned part")
+        with self.assertRaisesRegex(NotBuilt, "off the middle"):
+            build(self.shaft(("diameter", 4, [(610, 200), (600, 210), (590, 200)])))
+        with self.assertRaisesRegex(NotBuilt, "a depth that no hole"):
+            build(self.shaft(notes=["x 9 DEEP"]))
+        with self.assertRaisesRegex(NotBuilt, "THRU"):
+            build(self.shaft(("diameter", 20, [(400, 300), (350, 350), (300, 300)], "THRU")))
+
+
+if __name__ == "__main__":
+    unittest.main()

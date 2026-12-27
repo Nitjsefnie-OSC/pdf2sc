@@ -6,7 +6,7 @@ use pdf2sc_plugin::design::Parameter;
 use pdf2sc_plugin::file::read;
 use pdf2sc_plugin::kept::Kept;
 use pdf2sc_plugin::table::{self, Row};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 pub fn plate() -> Value {
     serde_json::from_str(include_str!("../../../format/examples/plate.pdf2sc.json")).unwrap()
@@ -64,4 +64,58 @@ pub fn make(kept: &mut Kept, design: &[Parameter]) -> Vec<Parameter> {
 
 pub fn made(file: &Value) -> Vec<Parameter> {
     make(&mut open(file, &[]).0, &[])
+}
+
+/// The plate with the lines of its drawing.
+pub fn plate_with_lines() -> Value {
+    serde_json::from_str(include_str!(
+        "../../../format/examples/plate-with-lines.pdf2sc.json"
+    ))
+    .unwrap()
+}
+
+/// More lines of one kind on this sheet.
+pub fn draw(file: &mut Value, width: f64, dash: &str, lines: &[[f64; 4]], arcs: &[[f64; 5]]) {
+    let group = json!({"width": width, "dash": dash, "lines": lines, "arcs": arcs});
+    let all = file["drawing"]["lines"].as_array_mut().unwrap();
+    all.push(group);
+}
+
+/// One more size, and its number.
+pub fn size(
+    file: &mut Value,
+    kind: &str,
+    value: f64,
+    points: &[[f64; 2]],
+    words: Option<&str>,
+) -> usize {
+    let mut one = plate_with_lines()["dimensions"][0].clone();
+    let all = file["dimensions"].as_array_mut().unwrap();
+    let n = all.len() + 1;
+    let sign = if kind == "diameter" { "Ø" } else { "" };
+    for (key, new) in [
+        ("id", json!(format!("d{n}"))),
+        ("key", json!(format!("{n:016x}"))),
+        ("kind", json!(kind)),
+        ("text", json!(format!("{sign}{value}"))),
+        ("value", json!(value)),
+        ("points", json!(points)),
+        ("words", json!(words)),
+    ] {
+        one[key] = new;
+    }
+    all.push(one);
+    n - 1
+}
+
+/// A note about the depth of this size.
+pub fn depth(file: &mut Value, text: &str, of: usize) {
+    let mut note = plate_with_lines()["dimensions"][9].clone();
+    let all = file["dimensions"].as_array_mut().unwrap();
+    let n = all.len() + 1;
+    note["id"] = json!(format!("d{n}"));
+    note["key"] = json!(format!("{n:016x}"));
+    note["text"] = json!(text);
+    note["belongs_to"] = all[of]["id"].clone();
+    all.push(note);
 }

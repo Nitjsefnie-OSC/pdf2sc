@@ -16,7 +16,7 @@ jobs:
   # The SolidCraft plugin (#7): built and tested without a window. Nothing is released.
   plugin:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run: {working-directory: plugin}
     steps:
@@ -53,15 +53,23 @@ jobs:
           PDFJS="$RUNNER_TEMP/pdfjs/pdf.min.mjs" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_smooth.py
           PDFJS="$RUNNER_TEMP/pdfjs/pdf.min.mjs" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_same.py
           PDFJS="$RUNNER_TEMP/pdfjs/pdf.min.mjs" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_evidence.py
+          PDFJS="$RUNNER_TEMP/pdfjs/pdf.min.mjs" python3 ../tools/roundtrip/test_small_views.py
       - run: python3 ../tools/roundtrip/test_another.py
       # STEP file, drawing, the page's own reader and file, the plugin, and the part compared with the STEP file by number.
+      # The two plain plates are a question: their two views would also fit a wedge (#78).
       - name: 42 parts through the page and the plugin
         run: |
           sh ../web/build.sh "$RUNNER_TEMP/page"
           python3 ../tools/roundtrip/own_parts.py "$RUNNER_TEMP/own"
           python3 ../tools/roundtrip/roundtrip.py "$RUNNER_TEMP/own" --out "$RUNNER_TEMP/run" --reader "$RUNNER_TEMP/page" --pdfjs "$RUNNER_TEMP/pdfjs/pdf.min.mjs" --workers 4
           node ../tools/roundtrip/pagefile.mjs "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/files" "$RUNNER_TEMP"/run/*.pdf
-          python3 ../tools/roundtrip/by_plugin.py target/pdf2sc "$RUNNER_TEMP/run" "$RUNNER_TEMP/files" --out "$RUNNER_TEMP/by-plugin.jsonl" --least 42
+          python3 ../tools/roundtrip/by_plugin.py target/pdf2sc "$RUNNER_TEMP/run" "$RUNNER_TEMP/files" --out "$RUNNER_TEMP/by-plugin.jsonl" --least 40
+      - name: Bars with a small end view, from 1 mm, through the page and the plugin
+        run: |
+          python3 ../tools/roundtrip/small_parts.py "$RUNNER_TEMP/bars"
+          python3 ../tools/roundtrip/roundtrip.py "$RUNNER_TEMP/bars" --out "$RUNNER_TEMP/bars-run" --reader "$RUNNER_TEMP/page" --pdfjs "$RUNNER_TEMP/pdfjs/pdf.min.mjs" --workers 4
+          node ../tools/roundtrip/pagefile.mjs "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/bars-files" "$RUNNER_TEMP"/bars-run/*.pdf
+          python3 ../tools/roundtrip/by_plugin.py target/pdf2sc "$RUNNER_TEMP/bars-run" "$RUNNER_TEMP/bars-files" --out "$RUNNER_TEMP/bars.jsonl" --least 40
       - name: Each size as precise as on the drawing, and its tolerance
         run: python3 ../tools/roundtrip/test_precision.py "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/precision" target/pdf2sc
       - name: The test drawings through the page and the plugin

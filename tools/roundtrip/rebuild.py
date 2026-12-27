@@ -6,6 +6,7 @@ import math
 
 from corners import outline, spot
 from explain import explained, hidden_too
+from left_over import no_line_beyond, no_open_side, no_other_view
 from linework import NotBuilt, View, near, outer_loop, views_of, whole
 from places import RUNS, Solver, roles
 from score import circle
@@ -72,6 +73,7 @@ def build(got):
     if got.get("more"):
         raise NotBuilt("too many kinds of lines on one sheet")
     views = [without_marks(v) for v in views_of(got)]
+    no_other_view(got, views)
     side = turned_view(views)
     if side:
         return turned(got, side, [v for v in views if v is not side])
@@ -116,8 +118,9 @@ def turned(got, side, ends):
         if s["kind"] != "diameter":
             continue
         c = circle(*s["points"])
-        if c and near(c[1], middle, 1):
-            known.append((c[2], s["value"] / 2))
+        if not c or not near(c[1], middle, 1):
+            raise NotBuilt("a diameter off the middle of a turned part")
+        known.append((c[2], s["value"] / 2))
     if not known:
         raise NotBuilt("no diameters, so it is no turned part" if not ends else "a diameter without a size")
 
@@ -148,7 +151,7 @@ def turned(got, side, ends):
             if not any(near(p[0], x) for x in stops):
                 stops.append(p[0])
     stops.sort()
-    outer, hollows = [], []
+    outer, hollows, at_axis = [], [], []
     for low, high in zip(stops, stops[1:]):
         at = (low + high) / 2
         rims = []
@@ -166,9 +169,19 @@ def turned(got, side, ends):
         # From the outside to the axis, material and hollow take turns.
         for i in range(len(rims) - 2, -1, -2):
             floor = rims[i - 1] if i else (0.0, 0.0)
+            at_axis += [] if i else [low]
             hollows.append([(span[0], floor[0]), (span[0], rims[i][0]), (span[1], rims[i][1]), (span[1], floor[1])])
     if {r for _, r in known} - shown:
         raise NotBuilt("a diameter that the side view does not show")
+    solver.all_reached()
+    if solver.depths:
+        raise NotBuilt("a depth that no hole of the part has")
+    open_ends = len(at_axis) == len(stops) - 1
+    if any(s["words"] == "THRU" for s in solver.sizes) and not open_ends:
+        raise NotBuilt("THRU at a turned part without a bore from end to end")
+    for v in ends:
+        v.role = "left" if v.x1 < side.x0 else "right"
+    no_line_beyond(got, [side, *ends], bool(hatch))
     script = Script()
     contour = [(outer[0][0], 0.0), *outer, (outer[-1][0], 0.0)]
     for k, points in enumerate([contour, *hollows]):
@@ -197,6 +210,7 @@ def prism(got, views):
     ways = lambda some: {VIEWS[v.role][2][0] for v in some}
     if len(ways(v for v in views if not is_box(loops[id(v)]))) > 1 and len(ways(views)) < 3:
         raise NotBuilt("two outlines, and no third view that says what belongs together")
+    no_open_side(views, loops)
     script = Script()
     body = None
     stepped = 0
@@ -209,7 +223,7 @@ def prism(got, views):
             script.combine(body, name, "intersect")
         body = body or name
         stepped += v is not front
-    floors, holes = [], []
+    floors, holes, deep = [], [], set()
     for v in views:
         loop = loops[id(v)]
         used = [loop] if isinstance(loop, dict) else [arc for _, arc, _ in loop if arc]
@@ -224,12 +238,17 @@ def prism(got, views):
             script.combine(body, script.body([("circle", spot(solver, v, arc["centre"]), r)], low, high, v.role), "cut")
             if depth is not None:
                 floors.append((v, low))
+                deep.add((r, depth))
         for w in windows:
             goes_through(solver, views, loops, v, w, windows)
             low, high = reach(solver, views, v)
             script.combine(body, script.body(outline(solver, v, w.loop, rounds[id(v)]), low - 1, high + 1, v.role), "cut")
             holes.append((v, [p for p, _, _ in w.loop]))
     hidden_too(solver, views, loops, [(*VIEWS[v.role][2], floor, reach(solver, views, v)) for v, floor in floors], holes)
+    if any(depth is not None and (r, depth) not in deep for all_ in rounds.values() for _, r, _, depth in all_):
+        raise NotBuilt("a depth that no hole of the part has")
+    solver.all_reached()
+    no_line_beyond(got, views, False)
     return "stepped block" if stepped or not is_box(loops[id(front)]) and not any(v.arcs for v in views) else "plate", script.steps, body
 
 

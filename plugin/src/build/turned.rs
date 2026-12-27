@@ -4,7 +4,7 @@
 
 use super::corners::{Side, Spot};
 use super::num::Num;
-use super::page::{Group, Line, TOUCH, View, circle, dist, near};
+use super::page::{Group, Line, Role, TOUCH, View, circle, dist, near};
 use super::places::Solver;
 use super::steps::{How, Script};
 use super::{Draft, Given, Res, measured, stop};
@@ -12,11 +12,11 @@ use crate::file::Kind;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 
-/// An end view without the marks of a section line, which stand outside of its circle but may touch it.
-pub fn without_marks(v: View) -> View {
+/// An end view without the marks of a section line, which stand outside of its circle but may touch it, and how many these are.
+pub fn without_marks(v: View) -> (View, usize) {
     let widest = v.arcs.iter().max_by(|a, b| a.radius.total_cmp(&b.radius));
     let Some(c) = widest.filter(|c| c.whole()).copied() else {
-        return v;
+        return (v, 0);
     };
     let beyond = |p: [f64; 2]| {
         (p[1] - c.centre[1]).abs() > c.radius - 0.5 && (p[0] - c.centre[0]).abs() < c.radius
@@ -25,11 +25,11 @@ pub fn without_marks(v: View) -> View {
         beyond(*a) && beyond(*b) && beyond([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0])
     };
     if v.lines.is_empty() || !v.lines.iter().all(outside) {
-        return v;
+        return (v, 0);
     }
     let mut clean = View::new(Vec::new(), &v.arcs);
     (clean.dashed, clean.middles) = (v.dashed, v.middles);
-    clean
+    (clean, v.lines.len())
 }
 
 /// The number of the view of a turned part from its side: no arcs in it, and nothing but circles about one
@@ -50,6 +50,18 @@ pub fn turned_view(views: &[View]) -> Option<usize> {
     };
     let mut ends = (0..views.len()).filter(|i| *i != side);
     ends.all(|i| round(&views[i])).then_some(side)
+}
+
+/// The side view of a turned part is the front view, and the others show its ends. `first`: in first-angle projection.
+pub fn turned_roles(views: &mut [View], side: usize, first: bool) {
+    let middle = views[side].x0;
+    for (k, v) in views.iter_mut().enumerate() {
+        v.role = match (k == side, (v.x1 < middle) != first) {
+            (true, _) => Role::Front,
+            (_, true) => Role::Left,
+            (_, false) => Role::Right,
+        };
+    }
 }
 
 /// How many slanted lines of a section does this view have?
@@ -137,8 +149,12 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
     };
     let mut owners: Vec<(f64, &Given)> = Vec::new();
     for s in sizes.iter().filter(|s| s.kind == Kind::Diameter) {
-        if let Some((_, r)) = circle(&s.points).filter(|(c, _)| near(c[1], middle, 1.0)) {
-            owners.push((r, s));
+        match circle(&s.points).filter(|(c, _)| near(c[1], middle, 1.0)) {
+            Some((_, r)) => owners.push((r, s)),
+            None => {
+                let rule = "a diameter off the middle of a turned part";
+                return Err(stop(rule, &s.name()));
+            }
         }
     }
     owners.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.value.total_cmp(&b.1.value)));
@@ -261,6 +277,12 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
             &owners[i].1.name(),
         ));
     }
+    solver.all_reached()?;
+    let through = bore.len() == 1 && ends_open == [true, true];
+    if let Some(s) = sizes.iter().find(|s| s.through && !through) {
+        let rule = "THRU at a turned part without a bore from end to end";
+        return Err(stop(rule, &s.name()));
+    }
     let mut draft = Draft::new("turned part");
     let mut script = Script::new(sizes);
     let closed = |mut places: Vec<[Num; 2]>| {
@@ -291,7 +313,6 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
         } else {
             format!("bore {}", n + 1)
         };
-        let through = bores == 1 && ends_open == [true, true];
         draft.will.push(if through {
             format!("a {name} from end to end, {}", diameters(&places))
         } else {

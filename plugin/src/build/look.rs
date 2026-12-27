@@ -39,7 +39,7 @@ fn on_arc(p: P, c: &Arc) -> bool {
 /// Shares of a line of this length: its middle, or places between its ends.
 fn steps(long: f64) -> Vec<f64> {
     if long <= 2.0 * ENDS + STEP {
-        return if long > ENDS { vec![0.5] } else { Vec::new() };
+        return vec![0.5];
     }
     let n = ((long - 2.0 * ENDS) / STEP).ceil() as u32;
     let share = |i| (ENDS + (long - 2.0 * ENDS) * f64::from(i) / f64::from(n)) / long;

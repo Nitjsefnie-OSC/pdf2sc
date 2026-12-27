@@ -5,12 +5,15 @@
 //! docs/results.md.
 
 pub mod advice;
+pub mod beyond;
 pub mod corners;
 pub mod counts;
 pub mod cut;
+pub mod ends;
 pub mod explain;
 pub mod frame;
 pub mod given;
+pub mod heaps;
 pub mod look;
 pub mod look_thread;
 pub mod num;

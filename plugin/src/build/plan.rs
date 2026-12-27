@@ -2,6 +2,7 @@
 //! opened, so that the person reads it before anything is built.
 //! Provenance: original code.
 
+use super::beyond::no_line_beyond;
 use super::frame::located;
 use super::given::{Sizes, Turn, given, groups};
 use super::look_thread::threaded;
@@ -12,7 +13,7 @@ use super::prism::prism;
 use super::sheet::{Section, Sheet};
 use super::steps::Step;
 use super::threads::Tap;
-use super::turned::{hatching, turned, turned_view, without_marks};
+use super::turned::{hatching, turned, turned_roles, turned_view, without_marks};
 use super::unplaced::{only_for_reference, placed};
 use super::{Given, Res, Stop, stop};
 use crate::file::{About, Drawing, File, Kind, Projection, Unit};
@@ -73,6 +74,31 @@ fn on_part(why: Stop, drawing: &Drawing) -> Stop {
     Stop { about: out, ..why }
 }
 
+/// The sizes that the steps go by.
+fn used_in(steps: &[Step]) -> BTreeSet<usize> {
+    let texts = steps.iter().map(|s| s.1.to_string());
+    texts
+        .flat_map(|t| sizes_in(&t).collect::<Vec<_>>())
+        .collect()
+}
+
+/// Every depth has to be that of a hole, or say it once more.
+fn each_depth_used(sizes: &[Given], steps: &[Step]) -> Res<()> {
+    let used = used_in(steps);
+    let deep = || sizes.iter().filter_map(|s| Some((s, s.depth.as_ref()?)));
+    let known = |s: &Given, value: f64| {
+        let same = |o: &Given| (o.kind, o.value) == (s.kind, s.value);
+        deep().any(|(o, d)| used.contains(&d.size) && d.value == value && same(o))
+    };
+    match deep().find(|(s, d)| !known(s, d.value)) {
+        None => Ok(()),
+        Some((s, d)) => {
+            let about = format!("{{{}}} at {}", d.size, s.name());
+            Err(stop("a depth that no hole of the part has", &about))
+        }
+    }
+}
+
 /// What stands in the file and is not built.
 fn left_out(file: &File, sizes: &[Given], aside: &[(Given, bool)], steps: &[Step]) -> Vec<String> {
     let mut out = Vec::new();
@@ -85,6 +111,13 @@ fn left_out(file: &File, sizes: &[Given], aside: &[(Given, bool)], steps: &[Step
             out.push(format!("the note \"{text}\""));
         }
     }
+    // Only at a hole THRU says something that the builder goes by.
+    for s in sizes
+        .iter()
+        .filter(|s| s.through && s.kind != Kind::Diameter)
+    {
+        out.push(format!("\"THRU\" beside {}", s.name()));
+    }
     for s in sizes {
         if let Some(words) = &s.other {
             out.push(format!("\"{}\" beside {}", short(words, 60), s.name()));
@@ -94,11 +127,10 @@ fn left_out(file: &File, sizes: &[Given], aside: &[(Given, bool)], steps: &[Step
         let all: Vec<String> = aside.iter().map(|s| s.0.name()).collect();
         let what = "which the drawing has for reference only";
         out.push(format!("{}, {what}", all.join(", ")));
+        let deep = aside.iter().filter(|s| s.0.depth.is_some());
+        out.extend(deep.map(|s| format!("a depth of {}", s.0.name())));
     }
-    let used: BTreeSet<usize> = steps
-        .iter()
-        .flat_map(|s| sizes_in(&s.1.to_string()).collect::<Vec<_>>())
-        .collect();
+    let used = used_in(steps);
     let all = sizes
         .iter()
         .flat_map(|s| [Some(s.size), s.depth.as_ref().map(|d| d.size)]);
@@ -201,8 +233,9 @@ fn made(file: &File, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
     let groups = groups(d, turn);
     let corner: P = turn.at([d.page.width, d.page.height]);
     let page = bounds(&[[0.0, 0.0], corner]);
-    let (views, left) = views_of(&groups, &all.used, page)?;
-    let mut views: Vec<_> = views.into_iter().map(without_marks).collect();
+    let (views, mut left) = views_of(&groups, &all.used, page)?;
+    let (mut views, marks): (Vec<_>, Vec<_>) = views.into_iter().map(without_marks).unzip();
+    left.small += marks.iter().sum::<usize>();
     let side = turned_view(&views);
     let mut assumed = only_for_reference(&mut all, side.is_some())?;
     let mut sizes = all.used.clone();
@@ -222,6 +255,7 @@ fn made(file: &File, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
     let hatched = (0..views.len()).find(|i| hatching(&groups, &views[*i]) >= HATCH);
     let (draft, section) = match side {
         Some(i) => {
+            turned_roles(&mut views, i, first);
             if let Some(s) = sizes.iter().find(|s| s.points.is_empty()) {
                 return Err(stop("a size without a place on the drawing", &s.name()));
             }
@@ -250,6 +284,8 @@ fn made(file: &File, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
     let known: Vec<Given> = sizes.iter().cloned().chain(aside).collect();
     let threads = threaded(&views, &sizes);
     let cut = section.map(|s| s.view).or(hatched);
+    no_line_beyond(&groups, &views, page, cut.is_some())?;
+    each_depth_used(&sizes, &draft.steps)?;
     let over = passed_over(&groups, &known, &views, &threads, cut)?;
     let mut not = left_out(file, &sizes, &all.aside, &draft.steps);
     not.extend(left.told());
@@ -259,7 +295,7 @@ fn made(file: &File, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
         over,
         assumed,
         taps: taps.collect(),
-        sheet: Sheet::new(&groups, views, &sizes, side, section, first),
+        sheet: Sheet::new(&groups, views, &sizes, side, section),
         kind: draft.kind.into(),
         will: draft.will,
         roles: draft.roles,

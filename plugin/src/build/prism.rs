@@ -4,6 +4,7 @@
 
 use super::corners::{Side, outline, spot};
 use super::cut::cut;
+use super::ends::no_open_side;
 use super::explain::{Floor, explained, hidden_too, shown};
 use super::look_thread::threaded;
 use super::num::Num;
@@ -66,6 +67,7 @@ pub fn prism(
             "",
         ));
     }
+    no_open_side(&solver, &loops)?;
     let part = Prism { solver, loops };
     let mut script = Script::new(sizes);
     let mut stepped = false;
@@ -140,6 +142,7 @@ pub fn prism(
     }
     let threads = threaded(views, sizes);
     hidden_too(&part.solver, &part.loops, &floors, &open, &threads)?;
+    part.solver.all_reached()?;
     draft.tolerated = script.tolerated.into_iter().collect();
     draft.steps = script.steps;
     Ok((draft, section))

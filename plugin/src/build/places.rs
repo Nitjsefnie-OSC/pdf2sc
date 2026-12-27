@@ -355,6 +355,23 @@ impl<'a> Solver<'a> {
         Ok(out)
     }
 
+    /// Every length has to lead to a place that the part goes by, or say once more how far two of them are apart.
+    pub fn all_reached(&self) -> Res<()> {
+        for axis in &self.axes {
+            let lost = |s: &&Step| axis.at[s.from].is_none() || axis.at[s.to].is_none();
+            if let Some(step) = axis.steps.iter().find(lost) {
+                let by = step.by.text();
+                let names = sizes_in(&by).map(|i| format!("{{{i}}}"));
+                let names: Vec<String> = names.collect();
+                return Err(stop(
+                    "a size that no place of the part goes by",
+                    &names.join(", "),
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// Every diameter and radius has to belong to a round that is seen.
     pub fn all_used(&self) -> Res<()> {
         let round = |s: &Given| matches!(s.kind, Kind::Diameter | Kind::Radius);

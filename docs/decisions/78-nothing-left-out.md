@@ -1,0 +1,41 @@
+## #78 - Nothing of the drawing is left out in silence
+
+**Proposed** in the pull request that adds this file.
+
+**Why.** A three-cornered bar of 80 × 2 × 2 mm was built as a square one, with twice its volume and every size read right. Its end view was smaller than 20 points, and the builder took everything of that size for a mark of the sheet. Without the end view, it took the end for a square.
+
+**What is used, named or a question.** The plugin and the test builder ask the same questions, except where it is said. Only the plugin names what it left out: the test builder has no person who would read it.
+
+| On the drawing | What happens |
+|---|---|
+| A small group of lines that lines up with a view | It is a view |
+| A small closed shape that lines up with none | A question |
+| A small group with loose ends, such as an arrow or a letter; lines that enclose nothing | Counted and named |
+| A shape as wide as the page that is not the frame | A question |
+| A closed shape in another kind of line, in line with a view and outside of all | A question |
+| The same, when it hangs on the frame of the sheet | A question (plugin only, the test builder knows no frame) |
+| A dashed line that goes on beyond its view | A question |
+| A middle line that goes on beyond its view, where no round is | A question |
+| A length that no other size ties to the part | A question |
+| A depth that no hole has; a diameter off the middle of a turned part; `THRU` on a turned part without a bore from end to end | A question |
+| `THRU` beside something that is no diameter; the depth of a size for reference | Named |
+
+**A side that no view shows is a question.** Two views with straight sides are the same for a square bar, a three-cornered one and one with a round side. The third side is known only when a line of the drawing would be another one for such a part:
+- a step, a slanted side or a round in one of the views, which has its edge in the other,
+- the walls of a hole or a window that reach both faces.
+
+A blind hole says nothing about the face behind it. The part is looked at piece by piece along the side that is not shown, so a hole in one step of a block says nothing about the other steps.
+
+**What it costs.** A plain plate in two views is refused now, although most people would take it for a plate. That is the price: the same two views fit a wedge. The numbers are in [results.md](../results.md#what-the-questions-cost).
+
+**Known gaps.**
+- **A question has no answer in the page or the plugin yet.** Until then, the part needs a drawing with the view that is missing, or is drawn by hand with the parameters.
+- **One question too many is known:** a block with two blind holes from opposite sides. One of them is a dashed circle, and that is not counted as a wall.
+- Small marks with loose ends are counted in the panel. It does not say where they are.
+- Leaders and edges that differ only in the width of the line are told apart as before: counted and said ([#7](7-build.md)).
+
+**Dropped.**
+- A smaller limit in place of 20 points. A view can be as small as an arrow; what tells them apart is the place and the closed outline.
+- To build the square and warn. A warning is read once, the part is used for years.
+
+**Cost to change.** None for others: the file format is the same.

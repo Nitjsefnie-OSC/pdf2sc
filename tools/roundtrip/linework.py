@@ -5,7 +5,8 @@ own; the way round an outline is the usual walk along the outer face of a plane 
 import math
 
 TOUCH = 0.6  # points
-SMALL = 20  # points: marks of a section line and the like
+SMALL = 20  # points: marks of a section line and the like are smaller, and so can a view be
+WIDE = 0.9  # a share of the page: as wide as the frame of the sheet
 
 
 class NotBuilt(Exception):
@@ -94,6 +95,52 @@ def boxes_touch(a, b, by=1.0):
     return a[0] - by < b[2] and b[0] - by < a[2] and a[1] - by < b[3] and b[1] - by < a[3]
 
 
+def line_up(a, b):
+    """Do two boxes begin and end at the same places along the paper's x or y, one beside the other?"""
+    return any(near(a[k], b[k], 1) and near(a[k + 2], b[k + 2], 1) and (a[3 - k] < b[1 - k] or b[3 - k] < a[1 - k]) for k in (0, 1))
+
+
+def encloses_nothing(lines, arcs):
+    """Do all lines go in one direction, as a centering mark does?"""
+    ways = [((b[0] - a[0]) / math.dist(a, b), (b[1] - a[1]) / math.dist(a, b)) for a, b in lines if math.dist(a, b) > 0.05]
+    return not arcs and all(abs(ways[0][0] * w[1] - ways[0][1] * w[0]) < 0.01 for w in ways)
+
+
+def closed(lines, arcs):
+    """Does each end meet something else, as in the outline of a view? An arrow or a letter has loose ends."""
+    items = [([a, b], [a, b]) for a, b in lines]
+    items += [([end_of(c, c["sweep"] * n / 16) for n in range(17)], [end_of(c, 0), end_of(c, c["sweep"])]) for c in arcs if not whole(c)]
+    met = lambda i, p: any(off(p, a, b) < TOUCH for k, (path, _) in enumerate(items) if k != i for a, b in zip(path, path[1:]))
+    return all(met(i, p) for i, (_, ends) in enumerate(items) for p in ends)
+
+
+def off(p, a, b):
+    """How far a point is from a straight line with two ends."""
+    way = (b[0] - a[0], b[1] - a[1])
+    t = min(1, max(0, ((p[0] - a[0]) * way[0] + (p[1] - a[1]) * way[1]) / max(way[0] ** 2 + way[1] ** 2, 1e-12)))
+    return math.dist(p, (a[0] + way[0] * t, a[1] + way[1] * t))
+
+
+def views_among(groups, wide):
+    """The groups of lines that are views (#78). What lines up with a view is one, however small it is; a closed shape that
+    nobody can place is a question. Lines that enclose nothing and small marks with loose ends belong to the sheet."""
+    shapes = [(box, mine) for box, mine in groups if not encloses_nothing(*mine)]
+    if any(box[2] - box[0] >= WIDE * wide for box, _ in shapes):
+        raise NotBuilt("a shape as wide as the page")
+    is_large = lambda box: max(box[2] - box[0], box[3] - box[1]) > SMALL
+    large = [g for g in shapes if is_large(g[0])]
+    out = list(large)
+    for box, mine in shapes:
+        if is_large(box):
+            continue
+        # Where all is small there is no large view to line up with, and each closed shape is a view.
+        if any(line_up(b, box) for b, _ in large) or not large and closed(*mine):
+            out.append((box, mine))
+        elif closed(*mine):
+            raise NotBuilt("a small shape that lines up with no view")
+    return out
+
+
 def views_of(got):
     """The views as the outlines form them, each with the dashed lines inside of it."""
     width, lines, arcs = outlines(got)
@@ -114,8 +161,7 @@ def views_of(got):
                         grown = True
                         break
             groups.append((box, mine))
-    page = got["page"]
-    views = [View(*mine) for box, mine in groups if max(box[2] - box[0], box[3] - box[1]) > SMALL and box[2] - box[0] < 0.9 * page["width"]]
+    views = [View(*mine) for _, mine in views_among(groups, got["page"]["width"])]
     for v in views:
         for group in got["drawn"]:
             if group["width"] < width:

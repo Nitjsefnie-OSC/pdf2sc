@@ -9,6 +9,9 @@ use crate::file::Kind;
 
 /// Points: how long an arrow is, and how far an extension line goes on behind the dimension line.
 const ARROW: f64 = 10.0;
+/// Shorter lines and smaller rounds than these are arrows and letters; in a small view they are a share of it.
+const SHORT: f64 = 6.0;
+const SHARE: f64 = 0.2;
 
 /// How far a place is from a line, and from the nearer one of its ends.
 fn from_line(p: P, (a, b): Line) -> (f64, f64) {
@@ -86,6 +89,8 @@ pub fn passed_over(
     let mut out = Vec::new();
     for (i, v) in views.iter().enumerate() {
         let threads = || threads.iter().filter(|t| t.view == i);
+        let [wide, high] = v.size();
+        let short = SHORT.min(SHARE * wide.min(high));
         let counts = |l: &&Line| {
             let (a, b) = **l;
             let hatch = cut == Some(i) && near((a[0] - b[0]).abs(), (a[1] - b[1]).abs(), 0.1);
@@ -93,7 +98,7 @@ pub fn passed_over(
             let on = |edge: &Line| from_line(a, *edge).0 < 0.3 && from_line(b, *edge).0 < 0.3;
             v.holds(&a)
                 && v.holds(&b)
-                && dist(a, b) > 6.0
+                && dist(a, b) > short
                 && !hatch
                 && !v.lines.iter().any(on)
                 && !sizes.iter().any(|s| drawn_for(s, **l))
@@ -101,7 +106,7 @@ pub fn passed_over(
         };
         let inside = |c: &&Arc| {
             let all = || c.extremes().iter().all(|p| v.holds(p));
-            c.radius > 3.0
+            c.radius > short / 2.0
                 && (v.holds(&c.centre) || all())
                 && !sizes.iter().any(|s| goes_on(s, c))
                 && !threads().any(|t| round_thread(t, c))

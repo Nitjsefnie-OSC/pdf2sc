@@ -37,6 +37,13 @@ def roles(views):
     return front
 
 
+def place_on(view, k, value):
+    """(axis, how far from the lowest end of the part) of a place on the page along the paper's x (k = 0) or y (k = 1)."""
+    axis, sign = RUNS[view.role][k]
+    low = (view.x0 if sign > 0 else view.x1) if k == 0 else (view.y0 if sign > 0 else view.y1)
+    return axis, (value - low) * sign
+
+
 class Solver:
     """Places of the page in points along each axis, tied together by the sizes that were read."""
 
@@ -55,9 +62,7 @@ class Solver:
 
     def on(self, view, k, value):
         """A place on the page along the paper's x (k = 0) or y (k = 1) of a view, counted along its axis."""
-        axis, sign = RUNS[view.role][k]
-        low = (view.x0 if sign > 0 else view.x1) if k == 0 else (view.y0 if sign > 0 else view.y1)
-        return axis, (value - low) * sign
+        return place_on(view, k, value)
 
     def mark(self, axis, value):
         for i, m in enumerate(self.marks[axis]):
@@ -176,6 +181,11 @@ class Solver:
         if any(sum(g[1]["count"] for g in given if (g[1]["kind"], g[1]["value"], g[1]["words"], g[2]) == like) != len(spots) for like, spots in found.items()):
             raise NotBuilt("a round size that counts more or fewer rounds than the view shows")
         return out
+
+    def all_reached(self):
+        """Every length has to lead to a place that the part goes by, or say once more how far two of them are apart."""
+        if any(i not in at for steps, at in zip(self.steps, self.at) for a, b, _ in steps for i in (a, b)):
+            raise NotBuilt("a size that no place of the part goes by")
 
     def all_used(self):
         """Every diameter and radius that was read has to belong to a round that is seen."""

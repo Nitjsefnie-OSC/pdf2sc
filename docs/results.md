@@ -40,7 +40,7 @@ Files with more than one body, with free, ball or cone faces or with more than 6
 
 ## What may still go wrong
 
-- **Another part without a word still happens: one case is known and not mended.** A made-up three-cornered bar of 80 × 2 × 2 or 80 × 3 × 3 mm is built as a full square bar, twice its volume, with every size read right; 80 × 6 × 6 and 80 × 12 × 12 come out right. Only the end view shows the shape, and the builder drops any view smaller than 20 points as a mark of the sheet (`SMALL` in [linework.py](../tools/roundtrip/linework.py)). One of the 2797 private sheets that were to be built most likely had the same cause.
+- **Another part without a word is still possible.** The case that was known is mended (#78): a three-cornered bar of 80 × 2 × 2 mm came out as a square one, because the builder took its small end view for a mark of the sheet. One of the 2797 private sheets that were to be built most likely had the same cause; it was not tried again.
 - **Other cases are possible.** The built part is drawn again and has to have every line and every size of the sheet. Two different parts with the same lines and sizes in every view would still pass.
 - **The checks were made with parts like these.** After the first repair, 1 of 999 new made-up blocks still came out as another part. That is mended too, but the next surprise may be of another kind.
 - **Only one look was tested:** clean sheets drawn by SolidCraft. Drawings of other programs, scans and old drawings are not measured here. Tolerances, threads and notes are not on these sheets.

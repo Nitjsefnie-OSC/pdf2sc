@@ -2,7 +2,8 @@
 //! points of the page, y down.
 //! Provenance: original code, the same rules as tools/roundtrip/linework.py of this repository.
 
-use super::frame::{Left, encloses_nothing, without_frame};
+use super::frame::{Left, without_frame};
+use super::heaps::{heaps, no_other_view, views_among};
 use super::{Given, Res, stop};
 use crate::file::Kind;
 use std::f64::consts::{FRAC_PI_2, TAU};
@@ -12,8 +13,6 @@ pub type Line = (P, P);
 
 /// Points: two places that are one.
 pub const TOUCH: f64 = 0.6;
-/// Points: marks of a section line and the like are smaller.
-const SMALL: f64 = 20.0;
 /// More lines or arcs than this in the outlines are no simple part.
 const MOST: usize = 1500;
 
@@ -88,6 +87,12 @@ impl Arc {
 
     pub fn ends(&self) -> [P; 2] {
         [self.at(0.0), self.at(self.sweep)]
+    }
+
+    /// The same as straight pieces.
+    pub fn pieces(&self) -> Vec<Line> {
+        let at = |n: u32| self.at(self.sweep * f64::from(n) / 16.0);
+        (0..16).map(|n| (at(n), at(n + 1))).collect()
     }
 
     /// Its ends, and its outermost places to the right, below, left and above.
@@ -238,59 +243,17 @@ pub fn views_of(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Res<(Vec<V
     if outline.lines.len() > MOST || outline.arcs.len() > MOST / 4 {
         return Err(stop("more lines than a simple part has", ""));
     }
-    let (outline, frame) = without_frame(outline, groups, sizes, page);
-    struct Heap {
-        bounds: [f64; 4],
-        lines: Vec<Line>,
-        arcs: Vec<Arc>,
-    }
-    let lines = outline.lines.iter().map(|l| Heap {
-        bounds: bounds(&[l.0, l.1]),
-        lines: vec![*l],
-        arcs: Vec::new(),
-    });
-    let arcs = outline.arcs.iter().map(|c| Heap {
-        bounds: bounds(&c.extremes()),
-        lines: Vec::new(),
-        arcs: vec![*c],
-    });
-    let touch =
-        |a: &[f64; 4], b: &[f64; 4]| (0..2).all(|k| a[k] - 1.0 < b[k + 2] && b[k] - 1.0 < a[k + 2]);
-    let mut heaps: Vec<Heap> = Vec::new();
-    for mut mine in lines.chain(arcs) {
-        while let Some(i) = heaps.iter().position(|h| touch(&h.bounds, &mine.bounds)) {
-            let mut other = heaps.remove(i);
-            let (a, b) = (mine.bounds, other.bounds);
-            mine.bounds = [
-                a[0].min(b[0]),
-                a[1].min(b[1]),
-                a[2].max(b[2]),
-                a[3].max(b[3]),
-            ];
-            mine.lines.append(&mut other.lines);
-            mine.arcs.append(&mut other.arcs);
-        }
-        heaps.push(mine);
-    }
+    let (outline, gone) = without_frame(outline, groups, sizes, page);
     let mut left = Left {
-        frame,
+        frame: gone.lines.len() + gone.arcs.len(),
         ..Left::default()
     };
-    let mut views = Vec::new();
-    for h in heaps {
-        let (wide, high) = (h.bounds[2] - h.bounds[0], h.bounds[3] - h.bounds[1]);
-        let into = if wide >= 0.9 * (page[2] - page[0]) {
-            &mut left.frame
-        } else if encloses_nothing(&h.lines, &h.arcs) {
-            &mut left.single
-        } else if wide.max(high) <= SMALL {
-            &mut left.small
-        } else {
-            views.push(View::new(h.lines, &h.arcs));
-            continue;
-        };
-        *into += h.lines.len() + h.arcs.len();
-    }
+    let found = views_among(heaps(&outline), page, &mut left)?;
+    let mut views: Vec<View> = found
+        .into_iter()
+        .map(|h| View::new(h.lines, &h.arcs))
+        .collect();
+    no_other_view(groups, &outline, &gone, &views, page)?;
     for view in &mut views {
         for group in groups.iter().filter(|g| g.dash && g.width < outline.width) {
             let inside = |l: &&Line| view.holds(&l.0) && view.holds(&l.1);

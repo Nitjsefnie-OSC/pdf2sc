@@ -317,6 +317,24 @@ def the_most_lines(host):
             r, error = host.run(opened(file), LIST)
             assert error is None, (dash, error)
             assert len(r[0]["rows"]) == 10 and r[0]["part"]["can_be_built"] is False, (dash, r[0]["part"])
+    # In another width than the edges, beside the views: joined and in one small place, as letters, and as a table.
+    def zigzag(i):
+        return [900 + i % 2 * 0.5, 500 + i * 0.01]
+
+    def letter(i):
+        x, y = 860 + i // 4 % 60 * 5, 100 + i // 240 * 14
+        spots = [[x, y], [x + 3, y], [x + 3, y + 6], [x, y + 6], [x, y]]
+        return [*spots[i % 4], *spots[i % 4 + 1]]
+
+    close, many = [[*zigzag(i), *zigzag(i + 1)] for i in range(7600)], [letter(i) for i in range(7600)]
+    table = [[850, 100 + i * 0.1, 1100, 100 + i * 0.1] for i in range(3800)] + [[850 + i * 0.05, 100, 850 + i * 0.05, 480] for i in range(3800)]
+    for name, lines in (("close", close), ("letters", many), ("table", table)):
+        file = part()
+        file["drawing"]["lines"].append({"width": 0.7, "dash": "none", "lines": lines, "arcs": []})
+        r, error = host.run(opened(file), LIST)
+        assert error is None, (name, error)
+        said = r[0]["part"]
+        assert len(r[0]["rows"]) == 10 and ("more lines close to each other" in said["text"] or "closed shapes in other kinds" in said["text"] or "another kind of line" in said["text"]), (name, said)
 
 
 def main(package, scratch, cli="solidcraft-cli"):

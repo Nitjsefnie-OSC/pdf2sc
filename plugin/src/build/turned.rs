@@ -143,6 +143,29 @@ fn polygon(places: Vec<[Num; 2]>) -> Vec<Side> {
         .collect()
 }
 
+/// Whether a bore with this diameter ends so far from an end of the part where it is open. The part goes by the lengths of
+/// the drawing, and a depth only says one of them once more. `ends`: where the part begins and ends.
+fn is_so_deep(bore: &[Vec<[Num; 2]>], ends: [f64; 2], wide: f64, depth: f64) -> bool {
+    let is = |p: &&[Num; 2]| (p[1].value * 2.0 - wide).abs() < 1e-6;
+    let near_depth = |end: f64, floor: Option<&[Num; 2]>| {
+        floor.is_some_and(|p| ((p[0].value - end).abs() - depth).abs() < 1e-6)
+    };
+    // The first piece with this diameter, as it is seen from that end.
+    bore.iter().any(|places| {
+        let opens =
+            |p: Option<&[Num; 2]>, end: f64| p.is_some_and(|p| (p[0].value - end).abs() < 1e-6);
+        let from_left = places.iter().skip_while(|p| !is(p)).take_while(is).last();
+        let from_right = places
+            .iter()
+            .rev()
+            .skip_while(|p| !is(p))
+            .take_while(is)
+            .last();
+        opens(places.first(), ends[0]) && near_depth(ends[0], from_left)
+            || opens(places.last(), ends[1]) && near_depth(ends[1], from_right)
+    })
+}
+
 pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Res<Draft> {
     let middle = (side.y0 + side.y1) / 2.0;
     let views = std::slice::from_ref(side);
@@ -287,6 +310,17 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
     if let Some(s) = sizes.iter().find(|s| s.through && !through) {
         let rule = "THRU at a turned part without a bore from end to end";
         return Err(stop(rule, &s.name()));
+    }
+    let ends = [outer.first(), outer.last()].map(|p| p.map_or(0.0, |p| p[0].value));
+    for s in sizes {
+        if let Some(d) = s
+            .depth
+            .as_ref()
+            .filter(|d| !is_so_deep(&bore, ends, s.value, d.value))
+        {
+            let about = format!("{{{}}} at {}", d.size, s.name());
+            return Err(stop("a depth that no hole of the part has", &about));
+        }
     }
     let mut draft = Draft::new("turned part");
     let mut script = Script::new(sizes);

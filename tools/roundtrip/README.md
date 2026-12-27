@@ -60,10 +60,10 @@ The plugin has the same rules, written again in Rust (`plugin/src/build`). A rul
 - Each size that was read has to be there on the built part, and a count has to fit the rounds of the view.
 - Two outlines that are no plain boxes need a view of the third direction.
 - A side that no view shows is "not built", unless a line of the drawing would be another one for a slanted or round side: a step, or walls of a hole or a window that reach both faces.
-- A small group of lines that lines up with a view is a view. A small closed shape that lines up with none is "not built", and so is one in another kind of line that lines up with a view, and a dashed or a middle line that goes on beyond its view without a reason.
+- A small group of lines that lines up with a view is a view. A small closed shape that lines up with none is "not built", and so is one in other kinds of lines that lines up with a view, whatever edges are inside of it, and a dashed or a middle line that goes on beyond its view without a reason.
 - A window goes through only when lines of its own say so. When they could belong to something else, it is "not built".
 - Every size comes from a number that was read. The scale of the paper is never used for a size.
-- Nothing is left away in silence. A line, a dashed line, a round, a diameter, a length or a depth that it cannot explain ends with "not built". [Which, and why](../../docs/decisions/78-nothing-left-out.md).
+- Nothing is left away in silence. The plugin also names a closed shape in other kinds of lines that lines up with no view. A line, a dashed line, a round, a diameter, a length or a depth that it cannot explain ends with "not built". [Which, and why](../../docs/decisions/78-nothing-left-out.md).
 - It takes the projection from the sheet, and builds nothing if the sheet does not name it.
 
 ## Limits

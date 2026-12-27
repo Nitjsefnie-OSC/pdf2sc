@@ -6,6 +6,8 @@
 
 pub mod advice;
 pub mod beyond;
+pub mod bridges;
+pub mod closed;
 pub mod corners;
 pub mod counts;
 pub mod cut;
@@ -20,6 +22,7 @@ pub mod look;
 pub mod look_hidden;
 pub mod look_middle;
 pub mod look_thread;
+pub mod meets;
 pub mod num;
 pub mod outer;
 pub mod over;

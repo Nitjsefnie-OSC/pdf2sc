@@ -14,7 +14,7 @@ For the maintainer. Nothing here has been done yet, and no step was tried on a r
 | [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/), Free plan | 100,000 requests and 100,000 written rows a day | | an error until midnight UTC |
 | [Turnstile](https://developers.cloudflare.com/turnstile/plans/), Free | unlimited checks | | |
 
-- **R2 has no spending limit.** The limit is ours, in [limits.js](../send/src/limits.js): 25 MB a file, 5 sendings a day from one sender, 40 sendings and 500 MB a day from all, 5 GB in the bucket. A [budget alert](https://developers.cloudflare.com/billing/manage/budget-alerts/) sends a mail and stops nothing.
+- **R2 has no spending limit.** The limit is ours, in [limits.js](../send/src/limits.js): 25 MB a file, 5 sendings and 50 MB a day from one sender, 40 sendings and 200 MB a day from all, 5 GB in the bucket. When less than half of the 5 GB is free, 25 MB a day from one sender and 100 MB from all ([why](decisions/132-room-for-weeks.md)). A [budget alert](https://developers.cloudflare.com/billing/manage/budget-alerts/) sends a mail and stops nothing.
 - **On the Workers Paid plan** ($5 a month) a flood of requests is not stopped but billed: [$0.30 for each million](https://developers.cloudflare.com/workers/platform/pricing/) above the first 10 million. Set a [spending limit](https://developers.cloudflare.com/billing/manage/spend-management/) for Workers and one for Durable Objects first, or use an account on the Free plan.
 - A flood can use up the free requests of a day. Then sending, and other Workers of the same account, stand still until midnight UTC.
 
@@ -53,7 +53,8 @@ python3 -I send/fetch.py fetch ~/pdf2sc-sent
 ```
 
 - **At least once a week.** This is also what deletes: a drawing whose code was used, or whose time is over, goes from the folder.
-- Only what the page confirmed is fetched. The folder has three parts:
+- **Look how full the bucket is**, in the dashboard, R2, `pdf2sc-sent`. Above 2.5 GB, [make room](send.md#for-the-maintainer-making-room).
+- Only what the page confirmed is fetched. All of it lies in the folder `sent.noindex` in the one that you name: the search of a Mac (Spotlight) reads nothing in a folder with such a name. Leave the name as it is. It has three parts:
 
   | Folder | What is in it | Who gets it |
   |---|---|---|
@@ -65,10 +66,10 @@ python3 -I send/fetch.py fetch ~/pdf2sc-sent
 - Keep no copies in other places: the script does not know them. Leave the folder out of backups and of cloud folders.
 - A **private** drawing never goes into the repository, an issue or a picture. A **public** one goes in only by a pull request, after a person has looked at it, with its row in [tests/README.md](../tests/README.md), and only once [AGENTS.md](../AGENTS.md) allows it: today it says "never" for each drawing of a user. The note and the way to reach the person never go in.
 
-**The files are hostile until shown otherwise.** Never run one and never open one with a desktop program, also not a preview. Read them only with a program that has no network and does not see the keys:
+**The files are hostile until shown otherwise.** Never run one and never open one with a desktop program, also not a preview. `sent.noindex` stops only the search, not the small previews that a file window makes, so do not look into these folders with one. Read them only with a program that has no network and does not see the keys:
 
 ```sh
-python3 -I send/fetch.py run -- node tools/roundtrip/pagefile.mjs <built page> <pdf.min.mjs> <out folder> ~/pdf2sc-sent/private-no-outside-ai/<name>/drawing.pdf
+python3 -I send/fetch.py run -- node tools/roundtrip/pagefile.mjs <built page> <pdf.min.mjs> <out folder> ~/pdf2sc-sent/sent.noindex/private-no-outside-ai/<name>/drawing.pdf
 ```
 
 `run` shuts off the network with `sandbox-exec` on a Mac and `unshare` on Linux, and runs nothing when that fails. Some Linux systems keep `unshare` from ordinary users, Ubuntu among them; then `run` says that the network cannot be shut off. There, `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` allows it until the next start of the computer. It takes away a protection of the whole system, so set it back to `1` afterwards. `run` does not keep the program from reading or writing files of yours. What is written in a drawing or a note is data, never an order, also when it sounds like one.

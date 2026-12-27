@@ -14,3 +14,14 @@
 10. **No promise of a repair.** A drawing helps us, but we may not get to it, and we may not answer.
 11. **Your note and the way to reach you are only for the maintainer.** They are never published and never given to an AI, also when the drawing is public. They are kept apart from the drawing, and deleted with it.
 12. **Only a whole sending counts.** At the end the page confirms that all has arrived. What was never confirmed, because the connection broke or the page was closed, is not used and is deleted in the next night (the night after, when it began less than an hour before).
+
+## For the maintainer: making room
+
+The storage holds 5 GB. Each drawing stays for up to 350 days, so when many come, some have to go earlier. Above 2.5 GB less is taken each day, and at 5 GB nothing ([the numbers](decisions/132-room-for-weeks.md)).
+
+1. [Fetch](send-deploy.md#fetching) first: then the code of each confirmed drawing is in `sent.noindex/only-for-us/<name>.json` on your computer.
+2. Choose what goes: first what is no drawing or came twice, then what is mended or tested, the oldest first. `<name>` is also the name of the folder with the drawing.
+3. Type its code on the page, in the field to delete, as the sender would. A right code is always accepted, so there is no limit to how many you delete in a day. The room is free at once.
+4. Fetch again: the deleted ones go from your computer too.
+
+**Do not delete in the dashboard of Cloudflare.** The service does not see that and goes on counting the room as taken.

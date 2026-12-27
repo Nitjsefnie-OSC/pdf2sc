@@ -99,7 +99,7 @@ function onLine(ink, line, cap) {
   }
   if (!found.length) open();
   // `r.zero`, where the thickness would be nothing, is the tip.
-  function keep({ slope, fit, zero: point }, back, most, front = back) {
+  function keep({ slope, fit, zero: point }, back, most, front = back) { // without `front`: an open arrow
     // An arrow drawn by hand has a blunt tip: it ends where its ink does, or at the line that it touches.
     const touched = crossings.find((c) => front !== back && Math.abs(c - front) < 0.5 * cap && (c - front) * (point - front) > 0);
     const blunt = front !== back && Math.abs(point - front) > 0.3 * cap && Math.abs(out[front]) > plain + 0.16 * cap;
@@ -109,7 +109,7 @@ function onLine(ink, line, cap) {
     // The tip stands at the middle of the line that it touches.
     const stop = crossings.filter((c) => Math.abs(c - zero) < 0.36 * cap).sort((a, b) => Math.abs(a - zero) - Math.abs(b - zero))[0];
     const s = (stop ?? zero) - over;
-    found.push({ s, tip: [line.a[0] + way[0] * s, line.a[1] + way[1] * s], way: slope > 0 ? [-way[0], -way[1]] : [...way], long: size, wide: most, stop: stop !== undefined, fit });
+    found.push({ s, tip: [line.a[0] + way[0] * s, line.a[1] + way[1] * s], way: slope > 0 ? [-way[0], -way[1]] : [...way], long: size, wide: most, stop: stop !== undefined, fit, open: front === back });
   }
   // Open arrows: from a place on the line two strokes go apart evenly, and end together.
   function open() {

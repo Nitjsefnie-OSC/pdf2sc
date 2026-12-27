@@ -1,5 +1,5 @@
-// Thins the lines of a scan to one pixel and follows them from crossing to crossing (#5). The thinning is the one of
-// T. Y. Zhang and C. Y. Suen (Communications of the ACM 27(3), 1984) as textbooks describe it. Original code.
+// Thins the lines of a scan to one pixel and follows them from crossing to crossing (#5). The thinning takes
+// away border pixels in two passes until a line of one pixel is left, a textbook method. Original code.
 
 // `on(i)`: is this pixel ink of a line? Returns {w, h, b}: the middle lines, one pixel wide.
 export function thinned({ w, h, b }, on) {

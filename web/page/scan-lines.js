@@ -1,6 +1,5 @@
-// Straight lines and circles from the thinned lines of a scan (#5). Lines: a run is split where it leaves its chord most
-// (Ramer 1972, Douglas and Peucker 1973), pieces in one line are put together and fitted by least squares. Circles: the
-// algebraic least squares fit (Kåsa 1976), then a look whether there is ink all the way round. Original code.
+// Straight lines and circles from the thinned lines of a scan (#5). Lines: a run is split where it leaves its chord most,
+// pieces in one line are put together and fitted by least squares. Circles: an algebraic least squares fit, then a look whether there is ink all the way round. Textbook methods. Original code.
 
 import { distance } from "./geometry.js";
 

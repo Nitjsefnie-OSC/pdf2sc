@@ -153,6 +153,11 @@ export function readRow(pic, id, word, cap, recognize, down = false) {
   const digits = list.filter(({ t }) => /\d/.test(t)).length;
   const letters = list.filter(({ t }) => /[A-Za-z|!]/.test(t)).length;
   list.forEach((x, k) => {
+    // I.43 DIA begins with a 1.
+    if (/[Il|!]/.test(x.t) && list[k + 1]?.t === "." && /\d/.test(list[k + 2]?.t ?? "") && !/[A-Za-z]/.test(list[k - 1]?.t ?? "")) {
+      x.was = x.t;
+      x.t = "1";
+    }
     if (!MEANT[x.t] || !(digits >= letters || digitAt(k + 1) && digitAt(k - 1)) || !(digitAt(k - 1) || digitAt(k + 1))) return;
     // 6B, 12R, 4X, H7 and g6 are no numbers with a wrong letter in them.
     if (!/[OoIl|!]/.test(x.t) && !(digitAt(k - 1) && digitAt(k + 1))) return;

@@ -7,6 +7,7 @@ import { boxOf } from "./read-near.js";
 import { readPage, weigh } from "./read.js";
 import { arrowsOn, arrowsOnArcs, cornersOf, slashed } from "./scan-arrows.js";
 import { unreadBeside } from "./scan-beside.js";
+import { cropOf } from "./scan-crop.js";
 import { lookAt } from "./scan-doubt.js";
 import { readRow, UNKNOWN } from "./scan-letters.js";
 import { linesOf } from "./scan-lines.js";
@@ -17,6 +18,7 @@ import { letterHeight, wordsOf } from "./scan-words.js";
 export const READER = "pdf2sc scan reader 1";
 const CAP = 24; // pixels: letters are made at least this high
 const EM = 9; // the reader of CAD pages measures in points; letters are given to it at this size
+const SMALL = 13; // pixels: below this height most numbers are read wrong
 const CAPITAL = 0.72; // height of a capital letter in a font of size 1
 export const MOST = { pieces: 60_000, words: 1200, chains: 60_000 };
 
@@ -77,7 +79,8 @@ function uprightOf(first, skew, k, recognize) {
     if (quarter === 0 && goodness(all) > 0.93) return { quarter, now, good: 1 };
     const turned = quarter ? straight(first, skew, quarter, k) : now;
     const got = lettersOf(turned, recognize, 12);
-    return { quarter, now: turned, good: got ? goodness(got) : 0 };
+    // Few sheets stand on their head: that has to read clearly better.
+    return { quarter, now: turned, good: (got ? goodness(got) : 0) - (quarter > 1 ? 0.1 : 0) };
   });
   return tries.sort((a, b) => b.good - a.good)[0];
 }
@@ -106,7 +109,7 @@ export function readScan(grey, page, recognize) {
   const { lines: found, rounds } = linesOf(chains, now.ink, cap);
   const lines = slashed(found, cap);
   const arrows = [...arrowsOn(now.ink, lines, rounds, cap), ...arrowsOnArcs(now.ink, rounds, cap)];
-  unreadBeside(rows, lines, arrows, cap);
+  unreadBeside(rows, blank, chains, { lines, rounds, arrows }, cap);
 
   // For the reader of CAD pages: points, with letters of the size that it knows.
   const q = (EM * CAPITAL) / cap;
@@ -136,15 +139,19 @@ export function readScan(grey, page, recognize) {
     const [x0, y0, x1, y1] = boxOf(s.box);
     return rows.filter(({ at: [x, y] }) => x > x0 - 3 && x < x1 + 3 && y > y0 - 3 && y < y1 + 3);
   };
+  const pieceAt = (s) => {
+    const { word, down } = inside(s)[0] ?? { word: {} };
+    return cropOf(grey, now.m, boxOf(s.box).map((v) => v / q), cap, !word.up ? "level" : down ? "down" : "up");
+  };
   const sizes = read.sizes.map((s) => {
     const done = lookAt(s, inside(s), { perPoint, slip: 1.6, unit: read.unit });
-    return { ...done, points: s.points.map(back), box: s.box.map(back), at: back(s.at) };
+    return { ...done, crop: pieceAt(s), points: s.points.map(back), box: s.box.map(back), at: back(s.at) };
   });
   const worry = (s) => (s.kind === "note" ? 3 : !s.points.length || s.fits === false || s.value === null ? 0 : s.doubt ? 1 : 2);
   sizes.sort((a, b) => worry(a) - worry(b));
   const others = read.others.map((o) => ({ ...o, text: o.text.replaceAll(UNKNOWN, "?"), box: o.box.map(back) }));
   for (const w of blank) others.push({ why: "strange", text: "?", box: [[w.x0, w.y0], [w.x1, w.y0], [w.x1, w.y1], [w.x0, w.y1]].map(([x, y]) => back(p([x, y]))) });
-  return { ...read, reader: READER, scan: true, turn: turnOf(skew, quarter), scale: scaleOf(read, page, perPoint && perPoint / perUnit), sizes, others };
+  return { ...read, reader: READER, scan: true, turn: turnOf(skew, quarter), scale: scaleOf(read, page, perPoint && perPoint / perUnit), sizes, others, tell: [...(seen < SMALL ? [`The letters of this scan are only ${seen} pixels high. Many numbers will be missing or wrong. A scan with 300 dpi or more is better.`] : []), ...read.tell] };
 }
 
 const turnOf = (skew, quarter) => {

@@ -46,9 +46,10 @@ async function look(body, form = "") {
   const file = pages(1, Buffer.from(lines() + REST + body, "latin1"), {
     box: `0 0 ${PAGE.width} ${PAGE.height}`,
     catalog: "/OCProperties << /OCGs [5 0 R 6 0 R] /D << /ON [5 0 R] /OFF [6 0 R] >> >>",
-    resources: "/Font << /F1 4 0 R >> /Properties << /On 5 0 R /Off 6 0 R >> /XObject << /Cut 7 0 R >>",
+    resources: "/Font << /F1 4 0 R /F2 8 0 R >> /Properties << /On 5 0 R /Off 6 0 R >> /XObject << /Cut 7 0 R >>",
     more: ["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>", "<< /Type /OCG /Name (mm) >>", "<< /Type /OCG /Name (inch) >>",
-      `<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] /Resources << /Font << /F1 4 0 R >> >> /Length ${form.length} >>\nstream\n${form}\nendstream`],
+      `<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] /Resources << /Font << /F1 4 0 R >> >> /Length ${form.length} >>\nstream\n${form}\nendstream`,
+      `<< /Type /Font /Subtype /TrueType /BaseFont /Arial /Encoding /WinAnsiEncoding /FirstChar 48 /LastChar 57 /Widths [${"0 ".repeat(10)}] >>`],
   });
   const doc = await pdfjs.getDocument({ data: new Uint8Array(file), verbosity: 0 }).promise;
   const got = await content(await doc.getPage(1), pdfjs.OPS, await doc.getOptionalContentConfig());
@@ -159,6 +160,56 @@ await check("a text inside of its clip path is read as without one", async () =>
 });
 await check("a text that is cut in the middle is asked about", async () => {
   doubtful(await look(numbers() + cut("180 290 18 20", text("\xb10.1", ...beside60))), 60, /0\.1/);
+});
+// The letters of a text in clip paths of their own (#27): all of it is seen, so it is read as without them. The widths
+// are those of Helvetica, in 1/1000 of its height.
+const WIDTHS = { " ": 278, ".": 278, "\xb1": 584, A: 667, B: 667, C: 722, D: 722, E: 667, F: 611, G: 778, H: 722, I: 278, L: 556, M: 833, N: 722, O: 778, P: 667, R: 722, S: 667, T: 611 };
+const wide = (t) => [...t].reduce((n, c) => n + (WIDTHS[c] ?? 556) / 100, 0);
+const single = (t, x, y) => [...t].map((c, i) => cut(`${f(x + wide(t.slice(0, i)))} ${y - 2.5} ${f(wide(c))} 10`, text(c, x + wide(t.slice(0, i)), y))).join("");
+// The same to a hundredth of a point: without clip paths the letters are drawn in one piece.
+const about = (got) => ({ ...got, texts: got.texts.map((t) => ({ ...t, at: t.at.map((v) => Number(v.toFixed(2))), width: Number(t.width.toFixed(2)) })) });
+for (const [t, x, y] of [["60 AFTER PLATING AND GRINDING BOTH SIDES", ...NUMBERS[60]], ["ALL DIMENSIONS OF THIS PART ARE IN INCH", 480, 500], ["60", ...NUMBERS[60]], ["60 \xb10.1", ...NUMBERS[60]]]) {
+  await check(`each letter in a clip path: ${t}`, async () => assert.deepEqual(about(seen(await look(numbers("60") + single(t, x, y)))), about(seen(await look(numbers("60") + text(t, x, y))))));
+}
+const after = NUMBERS[60][0] + wide("60 ");
+const two = (a, b) => look(numbers("60") + cut(a, text("60 ", ...NUMBERS[60])) + cut(b, text("\xb1.1", after, 298)));
+await check("two pieces in two clip paths that show both in full", async () => {
+  const [plain, got] = [await look(numbers("60") + text("60 \xb1.1", ...NUMBERS[60])), await two("0 0 842 595", "100 250 200 100")];
+  assert.deepEqual(about(seen(got)), about(seen(plain)));
+  assert.ok(!got.result.tell.some((t) => /hidden texts/.test(t)), got.result.tell.join(" | "));
+});
+// But each piece is seen only through its own clip path, also when the one of the other piece shows its place.
+for (const [a, b] of [["0 0 842 595", "600 400 50 50"], ["0 0 842 595", "100 250 85 100"], ["180 250 100 100", "0 0 842 595"], ["180 250 100 100", "100 250 80 100"]]) {
+  await check(`one of two pieces is cut away: ${a}, ${b}`, async () => {
+    const got = await two(a, b);
+    assert.ok(!got.offered.some((t) => t.startsWith("60")), "not offered with the others");
+    assert.ok(!got.work.dimensions.some((d) => d.value === 60) || got.result.tell.some((t) => /cannot tell for sure|cut away/.test(t)), got.result.tell.join(" | "));
+  });
+}
+// Each piece is measured where the file draws it, whatever way it says the place: turned, scaled, spaced, moved, raised.
+await check("pieces that are turned, scaled, spaced, moved and raised", async () => {
+  const WAYS = {
+    turned: (c, s) => [`0 1 -1 0 500 ${f(300 + s)} Tm`, `490 ${f(299.5 + s)} 14 7`],
+    "with a scale in the matrix": (c, s) => [`/F1 1 Tf 10 0 0 10 ${f(500 + s)} 300 Tm`, `${f(499.5 + s)} 297 7 12`],
+    "spaced and narrow": (c, s) => [`1 Tc 80 Tz 1 0 0 1 ${f(500 + 0.8 * s)} 300 Tm`, `${f(499.5 + 0.8 * s)} 297 7 12`],
+    "moved by lines and raised": (c, s) => [`14 TL 3 Ts ${f(500 + s)} 330 Td 0 -10 TD T* T*`, `${f(499.5 + s)} 300 7 12`],
+  };
+  for (const [way, how] of Object.entries(WAYS)) {
+    const letters = (clip) => [..."GRIND ALL"].map((c, i, all) => {
+      const [move, box] = how(c, wide(all.slice(0, i).join("")) + (way.startsWith("spaced") ? i : 0));
+      return `q ${clip ? `${box} re W n ` : ""}BT /F1 10 Tf ${move} (${c}) Tj ET Q\n`;
+    }).join("");
+    const [plain, got] = [(await look(numbers() + letters(false))).texts, (await look(numbers() + letters(true))).texts];
+    assert.deepEqual(got.map((t) => [t.text, t.unsure]), plain.map((t) => [t.text, false]), way);
+    assert.ok(got.some((t) => t.text.includes("GRIND")), `${way}: ${got.map((t) => t.text)}`);
+  }
+});
+await check("a text in a font without widths stays, also inside of a clip path", async () => {
+  const bare = (t, x, y) => text(t, x, y).replace("/F1", "/F2");
+  const plain = await look(numbers("60") + bare("60", ...NUMBERS[60]));
+  assert.ok(plain.texts.some((t) => t.width === 0), "it has no widths");
+  for (const box of ["0 0 842 595", "160 290 40 20"]) assert.deepEqual(seen(await look(numbers("60") + cut(box, bare("60", ...NUMBERS[60])))).texts, plain.texts, box);
+  assert.deepEqual((await look(cut("0 0 842 595", numbers("60") + bare("60", ...NUMBERS[60])))).texts.length, plain.texts.length);
 });
 await check("a script from right to left makes no other text doubtful", () => {
   const drawn = [{ text: "60", hidden: false }, { text: "\u05d0\u05d1\u05d2 5", hidden: false }, { text: "\u00b1.004", hidden: true }, { text: "\u00b10.1", hidden: false }];

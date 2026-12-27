@@ -36,6 +36,8 @@ pub struct Row {
     pub settled: bool,
     /// The design may have it already, exactly so, but no key proves it.
     pub unsure: bool,
+    /// It was assumed, and the person has another value in the design, which is the one to build with.
+    pub changed: bool,
     /// It is in the design and not in the file.
     pub gone: bool,
     /// Its name is not the one that the file gives it.
@@ -196,6 +198,11 @@ fn offer(row: &mut Row, found: &Found, size: &Size, read: &number::Size, mark: &
             row.settled = true;
             "In the design already.".into()
         }
+        (Found::Ours(_), Ok(Some(c))) if c.value.is_some() && size.assumed() => {
+            (row.settled, row.changed) = (true, true);
+            "You have another drill in the design, and the part gets that one. Tick it to go back to the usual one."
+                .into()
+        }
         (Found::Ours(_), Ok(Some(c))) if c.value.is_some() => {
             "Different in the design. Tick it to change it.".into()
         }
@@ -250,6 +257,12 @@ fn refused(size: &Size) -> Option<String> {
 /// What the person should know about the size itself. True when it needs a look before it is taken.
 fn doubts(size: &Size, out: &mut Vec<String>) -> bool {
     let mut ask = false;
+    if let Some(tap) = &size.tap {
+        out.push(format!("On the drawing stands \"{}\".", tap.note));
+        if tap.assumed {
+            out.push(format!("Assumed: the usual drill for {}. If yours is another one, write it into the note on the web page, or change it in the design.", tap.name));
+        }
+    }
     if size.doubtful {
         out.push("Marked as doubtful: look at the drawing again.".into());
         ask = true;

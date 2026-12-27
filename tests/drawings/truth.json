@@ -200,5 +200,36 @@
    {"kind": "diameter", "value": 6, "at": [746.03, 157.2], "tolerance": null, "count": 4, "fits": true, "reference": false, "words": "THRU", "points": null, "circle": [646.69, 225.0, 8.5]},
    {"kind": "diameter", "value": 60, "at": [507.09, 333.1], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": "TYP", "points": null, "circle": [590.0, 225.0, 85.04]}
   ]
+ },
+ "15-shop-sheet": {
+  "about": "The whole way: base with four ribs, slot, counterbore, four threads, a section, frame with centering marks.",
+  "scale": ["agree", "inch"],
+  "sizes": [
+   {"kind": "length", "value": 0.62, "at": [212.32, 663.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[190.0, 670.0], [234.64, 670.0]], "circle": null},
+   {"kind": "length", "value": 2, "at": [370.0, 663.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[298.0, 670.0], [442.0, 670.0]], "circle": null},
+   {"kind": "length", "value": 0.62, "at": [527.68, 663.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[505.36, 670.0], [550.0, 670.0]], "circle": null},
+   {"kind": "length", "value": 1.5, "at": [244.0, 685.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[190.0, 692.0], [298.0, 692.0]], "circle": null},
+   {"kind": "length", "value": 2.5, "at": [280.0, 707.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[190.0, 714.0], [370.0, 714.0]], "circle": null},
+   {"kind": "length", "value": 5, "at": [370.0, 731.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[190.0, 738.0], [550.0, 738.0]], "circle": null},
+   {"kind": "length", "value": 0.5, "at": [155.5, 624.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[162.0, 642.0], [162.0, 606.0]], "circle": null},
+   {"kind": "length", "value": 1.5, "at": [129.5, 588.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[136.0, 642.0], [136.0, 534.0]], "circle": null},
+   {"kind": "length", "value": 1.75, "at": [600.5, 579.0], "tolerance": null, "count": 1, "fits": true, "reference": true, "words": null, "points": [[594.0, 516.0], [594.0, 642.0]], "circle": null},
+   {"kind": "angle", "value": 70, "at": [266.52, 583.68], "tolerance": null, "count": 1, "fits": true, "reference": true, "words": null, "points": [[234.64, 606.0], [258.64, 606.0], [242.85, 583.45]], "circle": null},
+   {"kind": "radius", "value": 0.25, "at": [205.33, 488.97], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": "TYP", "points": null, "circle": [280.0, 534.0, 18.0]},
+   {"kind": "length", "value": 0.5, "at": [208.0, 139.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[190.0, 146.0], [226.0, 146.0]], "circle": null},
+   {"kind": "length", "value": 4, "at": [370.0, 115.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[226.0, 122.0], [514.0, 122.0]], "circle": null},
+   {"kind": "length", "value": 0.4, "at": [153.5, 377.6], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[160.0, 392.0], [160.0, 363.2]], "circle": null},
+   {"kind": "length", "value": 2.2, "at": [153.5, 284.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[160.0, 363.2], [160.0, 204.8]], "circle": null},
+   {"kind": "length", "value": 1.5, "at": [127.5, 338.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[134.0, 392.0], [134.0, 284.0]], "circle": null},
+   {"kind": "note", "about": "thread", "at": [665.53, 146.93]},
+   {"kind": "diameter", "value": 0.406, "at": [622.42, 270.26], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": "THRU", "points": null, "circle": [370.0, 284.0, 14.62]},
+   {"kind": "diameter", "value": 0.75, "at": [627.76, 284.76], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": "counterbore", "points": null, "circle": [370.0, 284.0, 27.0]},
+   {"kind": "note", "about": "depth", "at": [627.76, 284.76]},
+   {"kind": "length", "value": 0.75, "at": [717.0, 663.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[690.0, 670.0], [744.0, 670.0]], "circle": null},
+   {"kind": "length", "value": 0.5, "at": [762.0, 663.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[744.0, 670.0], [780.0, 670.0]], "circle": null},
+   {"kind": "length", "value": 0.5, "at": [798.0, 663.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[780.0, 670.0], [816.0, 670.0]], "circle": null},
+   {"kind": "length", "value": 0.5, "at": [834.0, 663.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[816.0, 670.0], [852.0, 670.0]], "circle": null},
+   {"kind": "length", "value": 3, "at": [798.0, 689.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[690.0, 696.0], [906.0, 696.0]], "circle": null}
+  ]
  }
 }

@@ -4,6 +4,7 @@
 
 use crate::build::given::{Said, depth_of};
 use crate::build::plan::plan;
+use crate::build::threads::Tap;
 use crate::comment::HASH;
 use crate::file::{About, Dimension, Drawing, File, Kind, Tolerance, Unit};
 use crate::measure::{misfit, tidy};
@@ -15,10 +16,23 @@ pub const KEY: &str = "sizes";
 /// Of SolidCraft's 65,536 bytes; the rest is for the key and its quotes.
 const MAX_BYTES: usize = 64_000;
 /// A record of another form is of another version of the plugin, and is not read.
-const FORM: u32 = 3;
+const FORM: u32 = 4;
 
 fn no(b: &bool) -> bool {
     !*b
+}
+
+/// The thread of a hole whose size is its drill.
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Tapped {
+    #[serde(rename = "n")]
+    pub name: String,
+    /// The note on the drawing.
+    #[serde(rename = "t")]
+    pub note: String,
+    /// The drawing does not say the drill.
+    #[serde(rename = "a", default, skip_serializing_if = "no")]
+    pub assumed: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -42,6 +56,8 @@ pub struct Size {
     /// It is the depth of a hole.
     #[serde(rename = "h", default, skip_serializing_if = "no")]
     pub deep: bool,
+    #[serde(rename = "e", default, skip_serializing_if = "Option::is_none")]
+    pub tap: Option<Tapped>,
     /// The parameter's name, from the table.
     #[serde(rename = "n", default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -167,7 +183,12 @@ impl Size {
         }
     }
 
-    fn new(mut d: Dimension, drawing: &Drawing) -> Self {
+    /// Whether nobody but a table says how large it is.
+    pub fn assumed(&self) -> bool {
+        self.tap.as_ref().is_some_and(|t| t.assumed)
+    }
+
+    fn new(mut d: Dimension, drawing: &Drawing, tap: Option<&Tap>) -> Self {
         // "9 DEEP" at a hole is a size too, though the file has it as a note.
         let depth = drawing.unit.and_then(|u| depth_of(&d, u));
         let deep = depth.is_some();
@@ -175,6 +196,17 @@ impl Size {
             (d.kind, d.about, d.unit) = (Kind::Length, None, drawing.unit);
             (d.text, d.value) = (Some(text), Some(value));
         }
+        // So is a thread, at a hole that has no other size.
+        let tap = tap.map(|t| {
+            (d.kind, d.about, d.unit) = (Kind::Diameter, None, Some(t.unit));
+            d.value = Some(t.drill);
+            let note = d.text.replace(t.text.clone()).unwrap_or_default();
+            Tapped {
+                name: t.name.clone(),
+                note: short(&note, 80),
+                assumed: t.assumed,
+            }
+        });
         let sign = d.unit.map_or("", |u| u.sign());
         let others: Vec<String> = d
             .other_readings
@@ -197,6 +229,7 @@ impl Size {
                 .map(|w| short(w, 80))
                 .filter(|w| !w.is_empty()),
             deep,
+            tap,
             name: None,
             own: false,
             text: d.text.map(|t| short(&t, 80)),
@@ -222,7 +255,14 @@ impl Kept {
         let dimensions: Vec<Size> = file
             .dimensions
             .into_iter()
-            .map(|d| Size::new(d, &file.drawing))
+            .enumerate()
+            .map(|(i, d)| {
+                let tap = match &part {
+                    Part::Can(plan) => plan.taps.iter().find(|t| t.0 == i),
+                    Part::Cannot(_) => None,
+                };
+                Size::new(d, &file.drawing, tap.map(|t| &t.1))
+            })
             .collect();
         let d = file.drawing;
         let about = about(&d, unit);

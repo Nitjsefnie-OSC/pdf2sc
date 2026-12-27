@@ -40,7 +40,7 @@ The third argument is the Chrome to use. To see the page, serve it: `python3 -m 
 | `format/` | the format of the saved work: schema, checker, examples |
 | `web/page/` | the page: plain HTML, CSS and JavaScript modules |
 | `web/example.py` | draws the example |
-| `tests/drawings/` | fourteen drawings with the truth about each size, and the script that draws them |
+| `tests/drawings/` | fifteen drawings with the truth about each size, and the script that draws them |
 | `web/tests/` | the tests; all pictures in them are made up |
 | `web/vendor.py` | brings pdf.js and the font Arimo into the build |
 

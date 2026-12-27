@@ -26,7 +26,7 @@ fn main() -> ExitCode {
         println!("{path}");
         match plan(&file) {
             Ok(plan) => {
-                println!("  {}\n  {}", plan.told(&name)[0], plan.told(&name)[1]);
+                println!("  {}", plan.told(&name).join("\n  "));
                 let steps = serde_json::to_string(&plan.steps).map_or(0, |s| s.len());
                 let sheet = serde_json::to_string(&plan.sheet).map_or(0, |s| s.len());
                 println!("  {} calls, {steps} + {sheet} bytes", plan.steps.len());

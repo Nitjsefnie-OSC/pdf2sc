@@ -9,7 +9,7 @@ const here = (name) => new URL(name, import.meta.url);
 const schemas = {};
 for (const n of [1, 2]) schemas[n] = JSON.parse(await readFile(here(`pdf2sc-${n}.schema.json`), "utf8"));
 const names = (await readdir(here("examples/"))).sort();
-assert.equal(names.length, 4);
+assert.equal(names.length, 5);
 const examples = {};
 for (const name of names) {
   const bytes = await readFile(here(`examples/${name}`));

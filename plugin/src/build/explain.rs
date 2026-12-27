@@ -4,30 +4,48 @@
 //! Provenance: original code, the same rules as tools/roundtrip/explain.py of this repository.
 
 use super::outer::Loop;
-use super::page::{Line, P, View, dist, near};
+use super::page::{Line, P, dist, near};
 use super::places::Solver;
 use super::sides::{runs, toward};
+use super::unplaced::Threaded;
 use super::{Res, stop};
 
-/// The bottom of a hole: the view that shows the hole, and how far down its depth it lies, from 0 at the
-/// far side of the part to 1 at the side of the eye.
+/// The bottom of a hole: the view that shows the hole, and how far along its axis it lies, from 0 at the lowest end of the
+/// part to 1 at the other one.
 pub struct Floor {
     pub view: usize,
     pub share: f64,
 }
 
-fn way(a: P, b: P) -> Option<usize> {
+/// Where the bottom of a hole lies along the paper's k of a view, from the lowest end of the part; none when that is
+/// another axis.
+pub fn floor_at(solver: &Solver, f: &Floor, view: usize, k: usize) -> Option<f64> {
+    let v = &solver.views[view];
+    let deep = toward(solver.views[f.view].role).0;
+    (runs(v.role)[k].0 == deep).then(|| f.share * v.size()[k])
+}
+
+pub fn way(a: P, b: P) -> Option<usize> {
     (0..2).find(|k| near(a[*k], b[*k], 0.05))
 }
 
 /// Every straight line inside a view has to be a step that the outline of another view shows.
 pub fn explained(solver: &Solver, loops: &[Loop], view: usize, windows: &[Line]) -> Res<()> {
     let v = &solver.views[view];
-    for (a, b) in &v.lines {
-        if on_rim(&loops[view], *a, *b) || windows.contains(&(*a, *b)) {
-            continue;
-        }
-        let shown = way(*a, *b).is_some_and(|k| {
+    let known = |l: &Line| windows.contains(l) || shown(solver, loops, view, l);
+    if v.lines.iter().all(known) {
+        return Ok(());
+    }
+    Err(stop(
+        "lines inside a view: a pocket, a rib or a step that no outline shows",
+        v.called(),
+    ))
+}
+
+/// Whether a line is on the outline of its view, or a step that the outline of another view shows.
+pub fn shown(solver: &Solver, loops: &[Loop], view: usize, (a, b): &Line) -> bool {
+    on_rim(&loops[view], *a, *b)
+        || way(*a, *b).is_some_and(|k| {
             let (axis, at) = solver.on(view, k, a[k]);
             solver.views.iter().enumerate().any(|(i, w)| {
                 let along = |j: usize| i != view && runs(w.role)[j].0 == axis;
@@ -35,15 +53,7 @@ pub fn explained(solver: &Solver, loops: &[Loop], view: usize, windows: &[Line])
                 corners
                     .any(|c| (0..2).any(|j| along(j) && near(solver.on(i, j, c.at[j]).1, at, 0.5)))
             })
-        });
-        if !shown {
-            return Err(stop(
-                "lines inside a view: a pocket, a rib or a step that no outline shows",
-                v.called(),
-            ));
-        }
-    }
-    Ok(())
+        })
 }
 
 fn on_rim(of: &Loop, a: P, b: P) -> bool {
@@ -66,12 +76,14 @@ fn on_rim(of: &Loop, a: P, b: P) -> bool {
 }
 
 /// The same for the dashed lines: each is the side of a round, a corner of an outline, the floor of a hole
-/// or a corner of a window. `windows`: the view and the corners of each.
+/// or a corner of a window. `windows`: the view and the corners of each. `threads`: a thread has two walls, the drilled one
+/// and the outside, and a drawing can show both.
 pub fn hidden_too(
     solver: &Solver,
     loops: &[Loop],
     floors: &[Floor],
     windows: &[(usize, Vec<P>)],
+    threads: &[Threaded],
 ) -> Res<()> {
     let views = solver.views;
     for (n, view) in views.iter().enumerate() {
@@ -94,14 +106,15 @@ pub fn hidden_too(
                     places.extend(here.into_iter().map(|p| solver.on(i, j, p).1));
                 }
             }
-            for f in floors {
-                let (deep, sign) = toward(views[f.view].role);
-                if deep == axis {
-                    let share = if sign > 0.0 { f.share } else { 1.0 - f.share };
-                    places.push(share * size_of(view, k));
-                }
-            }
-            if !places.iter().any(|p| near(*p, at, 0.6)) {
+            places.extend(floors.iter().filter_map(|f| floor_at(solver, f, n, k)));
+            let in_thread = |t: &Threaded| {
+                let ways = runs(views[t.view].role);
+                (0..2).filter(|j| ways[*j].0 == axis).any(|j| {
+                    let off = (solver.on(t.view, j, t.middle[j]).1 - at).abs();
+                    t.drawn - 0.6 < off && off < t.outside + 0.6
+                })
+            };
+            if !places.iter().any(|p| near(*p, at, 0.6)) && !threads.iter().any(in_thread) {
                 return Err(stop(
                     "dashed lines that no round and no outline explains",
                     view.called(),
@@ -110,8 +123,4 @@ pub fn hidden_too(
         }
     }
     Ok(())
-}
-
-fn size_of(view: &View, k: usize) -> f64 {
-    view.size()[k]
 }

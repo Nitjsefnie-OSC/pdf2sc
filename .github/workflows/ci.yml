@@ -66,3 +66,7 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/drawings"
           python3 ../tools/roundtrip/test_drawings.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/drawings"
+      - name: A shop sheet from the page to the part, with its volume, box and holes
+        run: |
+          mkdir "$RUNNER_TEMP/sheet"
+          python3 ../tools/roundtrip/test_sheet.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/sheet"

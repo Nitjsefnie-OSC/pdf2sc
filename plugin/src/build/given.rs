@@ -2,6 +2,7 @@
 //! Provenance: original code; the fields are those of docs/format.md.
 
 use super::page::{Arc, Group, P};
+use super::threads::{Thread, thread};
 use super::{Depth, Given, Res, stop};
 use crate::file::{About, Dash, Dimension, Drawing, File, Kind, Unit};
 use crate::measure::tidy;
@@ -53,17 +54,38 @@ pub fn depth_of(d: &Dimension, unit: Unit) -> Option<Said> {
     deep(d.text.as_deref()?, unit)
 }
 
-/// Whether THRU stands beside a number, in any way of writing it, and what else does.
-fn beside(words: &str) -> (bool, Option<String>) {
-    let (mut through, mut other) = (false, Vec::new());
+/// What stands beside a number.
+#[derive(Default)]
+struct Beside {
+    through: bool,
+    typical: bool,
+    wider: bool,
+    /// What the builder does not know.
+    other: Option<String>,
+}
+
+/// The page writes this one itself, for a number in brackets or with REF.
+const REFERENCE: &str = "for reference";
+
+fn for_reference(d: &Dimension) -> bool {
+    let words = d.words.as_deref().unwrap_or("");
+    let mut all = words.split(|c: char| !c.is_alphanumeric());
+    words.contains(REFERENCE) || all.any(|w| w.eq_ignore_ascii_case("REF"))
+}
+
+/// THRU, TYP and counterbore, in any way of writing them, and what else. Only at a round the last two say something.
+fn beside(words: &str, round: bool) -> Beside {
+    let (mut out, mut other) = (Beside::default(), Vec::new());
     let mut before = String::new();
-    // The page writes this one itself.
-    let words = words.replace("for reference", " ");
+    // Whether a size is for reference only is asked in its own place.
+    let words = words.replace(REFERENCE, " ");
     for word in words.split(|c: char| c.is_whitespace() || ",;".contains(c)) {
         let upper = word.trim_end_matches('.').to_uppercase();
         match upper.as_str() {
-            "" => continue,
-            "THRU" | "THROUGH" => through = true,
+            "" | "REF" => continue,
+            "THRU" | "THROUGH" => out.through = true,
+            "TYP" | "TYPICAL" if round => out.typical = true,
+            "COUNTERBORE" | "CBORE" | "C'BORE" | "C-BORE" if round => out.wider = true,
             "ALL" | "HOLE" if matches!(before.as_str(), "THRU" | "THROUGH" | "ALL") => {}
             _ => other.push(word),
         }
@@ -74,7 +96,8 @@ fn beside(words: &str) -> (bool, Option<String>) {
         .join(" ")
         .replace(['<', '{'], "(")
         .replace(['>', '}'], ")");
-    (through, (!plain.is_empty()).then_some(plain))
+    out.other = (!plain.is_empty()).then_some(plain);
+    out
 }
 
 /// Turns places of the page as the person turned the drawing.
@@ -137,13 +160,29 @@ pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
     out
 }
 
-/// The sizes that the builder may use: all of them are confirmed, have a number and a place.
-pub fn given(file: &File, turn: &Turn) -> Res<Vec<Given>> {
+/// A note about a thread, before it is known whether it is one of a hole that the builder needs.
+pub struct Note {
+    pub size: usize,
+    pub count: u32,
+    pub confirmed: bool,
+    pub thread: Thread,
+}
+
+#[derive(Default)]
+pub struct Sizes {
+    /// What the builder may use: all of them are confirmed and have a number. Only a round may have no place.
+    pub used: Vec<Given>,
+    /// Those that the drawing has for reference only: they follow from the others. And whether they could be used.
+    pub aside: Vec<(Given, bool)>,
+    pub threads: Vec<Note>,
+}
+
+pub fn given(file: &File, turn: &Turn) -> Res<Sizes> {
     let Some(unit) = file.drawing.unit else {
         return Err(stop("a drawing without a unit", ""));
     };
     let factor = unit.factor();
-    let mut out: Vec<Given> = Vec::new();
+    let mut out = Sizes::default();
     let whose = |d: &Dimension| {
         let id = d.belongs_to.as_deref();
         file.dimensions
@@ -177,15 +216,47 @@ pub fn given(file: &File, turn: &Turn) -> Res<Vec<Given>> {
                     _ => {}
                 }
             }
+            if let (Some(About::Thread), Some(text)) = (d.about, d.text.as_deref()) {
+                out.threads.push(Note {
+                    size,
+                    count: d.count as u32,
+                    confirmed: d.confirmed,
+                    thread: thread(text, unit),
+                });
+            }
             continue;
         }
-        let Some(value) = d.value else {
-            return refuse("a size without a number");
+        let round = matches!(d.kind, Kind::Diameter | Kind::Radius);
+        let Beside {
+            through,
+            typical,
+            wider,
+            other,
+        } = beside(d.words.as_deref().unwrap_or(""), round);
+        let mut one = Given {
+            size,
+            kind: d.kind,
+            value: d.value.unwrap_or(0.0) * factor,
+            through,
+            other,
+            count: d.count as u32,
+            points: d.points.iter().map(|p| turn.at(*p)).collect(),
+            depth: None,
+            typical,
+            wider,
+            tap: None,
         };
+        if for_reference(d) {
+            out.aside.push((one, d.confirmed && d.value.is_some()));
+            continue;
+        }
+        if d.value.is_none() {
+            return refuse("a size without a number");
+        }
         if !d.confirmed {
             return refuse("a size that nobody has confirmed");
         }
-        if d.points.is_empty() {
+        if d.points.is_empty() && !round {
             return refuse("a size without a place on the drawing");
         }
         if d.kind == Kind::Angle {
@@ -194,21 +265,11 @@ pub fn given(file: &File, turn: &Turn) -> Res<Vec<Given>> {
         let mut depths = (0..file.dimensions.len())
             .filter(|i| whose(&file.dimensions[*i]) == Some(size))
             .filter_map(|i| Some((i, depth_of(&file.dimensions[i], unit)?.value * factor)));
-        let depth = depths.next().map(|(size, value)| Depth { size, value });
+        one.depth = depths.next().map(|(size, value)| Depth { size, value });
         if depths.next().is_some() {
             return refuse("two depths for one hole");
         }
-        let (through, other) = beside(d.words.as_deref().unwrap_or(""));
-        out.push(Given {
-            size,
-            kind: d.kind,
-            value: value * factor,
-            through,
-            other,
-            count: d.count as u32,
-            points: d.points.iter().map(|p| turn.at(*p)).collect(),
-            depth,
-        });
+        out.used.push(one);
     }
     Ok(out)
 }

@@ -1,9 +1,10 @@
-"""The 14 made-up test drawings (#4) through the page and the plugin (#7): python3 test_drawings.py <package folder> <built page>
+"""The made-up test drawings (#4) through the page and the plugin (#7): python3 test_drawings.py <package folder> <built page>
 <pdf.min.mjs> <scratch folder>
 
-None of them is a full drawing: they were made to test reading, and each lacks a size, a view or an answer. So the plugin has to
+The first 14 are no full drawings: they were made to test reading, and each lacks a size, a view or an answer. So the plugin has to
 refuse each one, and name what is missing. One is finished here as a person would do it on the page, with the size that the
-drawing does not say. Then the part has the volume that follows from its sizes. Original code."""
+drawing does not say. Then the part has the volume that follows from its sizes. The 15th is a whole shop sheet, and test_sheet.py
+builds it. Original code."""
 
 import json
 import math
@@ -19,7 +20,7 @@ from clicks import Host  # noqa: E402
 SAID = {
     "01-plate": "only one view. How thick is it?",
     "02-bracket": "a place without a size (the front view, about 4 in from its upper end)",
-    "03-shaft": "a diameter without a size (about 1.75 in wide in the side view)",
+    "03-shaft": "a diameter without a size (about 1.75 in wide in the side view; ",
     "04-tolerances": "an angle (angle_1 (90 deg))",
     "05-angles": "an angle (angle_1 (135 deg))",
     "06-turned": "a diameter without a size (about 18 mm wide in the side view)",
@@ -51,7 +52,7 @@ def shaft(file):
 def main(package, page, pdfjs, scratch):
     scratch = pathlib.Path(scratch).resolve()
     drawings = sorted((HERE.parents[1] / "tests/drawings").glob("*.pdf"))
-    assert [d.stem for d in drawings] == sorted(SAID)
+    assert [d.stem for d in drawings] == [*sorted(SAID), "15-shop-sheet"]
     subprocess.run(["node", str(HERE / "pagefile.mjs"), page, pdfjs, str(scratch / "files"), *map(str, drawings)], check=True, stdout=subprocess.DEVNULL)
     (scratch / "host").mkdir()
     host = Host("solidcraft-cli", pathlib.Path(package).resolve(), scratch / "host")

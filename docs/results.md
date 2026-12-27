@@ -58,7 +58,9 @@ The [plugin](plugin.md) builds from the file that the page saves, inside of Soli
 
 Compared are the volume, the box, the holes, and what only one of the two has. In each of the 80 parts one size was then changed, and the part followed without an error.
 
-**The 14 [test drawings](../tests/README.md) are all refused**, each with its reason. They were made to test reading, and none is a full drawing of one part: six have one view only, two an angle, two lie on the sheet with views that do not belong together, the bracket does not say how high its holes are, the shaft and the spindle lack a diameter, and one gives two numbers for its thickness. With the one size that the shaft lacks, it is built, and has the volume of its sizes. Parts of the library, drawings of other programs and scans were not tried with the plugin.
+**A [shop sheet](../tests/drawings/15-shop-sheet.pdf) of ours is built whole** (#62): a base with four ribs, a slot between them, a counterbore and four threads, from three views with a section, a frame and a title block. The part has the volume, the box and the holes that its sizes give. The drill of the threads is not on the sheet, so it is assumed and said.
+
+**The other 14 [test drawings](../tests/README.md) are all refused**, each with its reason. They were made to test reading, and none is a full drawing of one part: six have one view only, two an angle, two lie on the sheet with views that do not belong together, the bracket does not say how high its holes are, the shaft and the spindle lack a diameter, and one gives two numbers for its thickness. With the one size that the shaft lacks, it is built, and has the volume of its sizes. Parts of the library, drawings of other programs and scans were not tried with the plugin.
 
 ## The search for another part
 

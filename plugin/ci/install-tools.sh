@@ -6,10 +6,11 @@
 set -eu
 
 dest=${1:?usage: install-tools.sh <folder>}
+download=$(cd "$(dirname "$0")/../.." && pwd)/scripts/download.py # tries again when a server fails
 
 fetch() { # <program> <address> <sha256>
   mkdir -p "$dest/$1"
-  curl -fsSL --retry 3 -o "$dest/$1.tar.gz" "$2"
+  python3 -I "$download" "$2" "$dest/$1.tar.gz"
   echo "$3  $dest/$1.tar.gz" | sha256sum -c -
   tar -xzf "$dest/$1.tar.gz" -C "$dest/$1"
   rm "$dest/$1.tar.gz"

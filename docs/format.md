@@ -10,6 +10,7 @@ What stands on a drawing of one part, as a person or a program read it. The page
 
 - **Places** are `[x, y]` on the page as the file shows it, before `drawing.turn` is applied: from the top left corner, y down, in points (1/72 inch) for a PDF page and in pixels for a picture. So a mark does not move when the page is turned. For a PDF the page is its crop box with its own rotation, for a JPEG it is the picture after its EXIF orientation.
 - **The scale** is two places and the true distance between them. Measured length = length on the page x `distance` / distance of the two places.
+- **The unit** is `drawing.unit`. The optional `unit_from` says who said it: `person` chose it, `drawing`: it was read there, `last_time` and `default`: a program filled it in and nobody has chosen it. Without the field nobody knows. A wrong unit makes a part 25.4 times too large or too small, so a program that builds shows the unit, and one size in both units, before it makes anything.
 - **A value** always has the `text` that it was read from and its `unit`. `value: null` says that it is missing: with `points`, the number cannot be read; without, the size is not on the drawing, and `name` says which one it is.
 - **Doubt.** `doubtful` asks for another look. A program gives its `confidence` and its `other_readings` too.
 - **`confirmed`** is true only when a person has seen the dimension and agrees. Nothing is built from one that is not confirmed or has no value.
@@ -20,7 +21,7 @@ What stands on a drawing of one part, as a person or a program read it. The page
 ## Rules between the fields
 
 - Number of `points`: length 2, diameter and radius 3 on the circle, angle 3 (the corner first), note 1; or none for a size that is missing on the drawing, or that a reader could join to no line. All are on the page, and no two are the same.
-- Lengths have the unit of the drawing, angles have `degree`. A scale needs a unit.
+- Lengths have the unit of the drawing, angles have `degree`. A scale needs a unit, and so does `unit_from`.
 - A note has `text` and `about`, and no value, unit or tolerance. Only a note has `about`.
 - `tolerance.lower` is not above `tolerance.upper`; both are differences from the value.
 - Each `id` is used once, and so is each `key`; `view` and `lines_up_with` name views that exist.
@@ -45,6 +46,7 @@ A program that needs only the sizes takes the file of dimensions; the plugin doe
 
 ## Changes within version 1
 
+- **2026-12-26: `drawing.unit_from`**, optional ([why](decisions/30-unit.md)). All files from before stay right, and the page adds it to an older one only when the unit is chosen there. A checker from before refuses a file with it as damaged.
 - **2026-12-26: `picture_sha256` of a work with its picture**, optional (#36). All files from before stay right. A page from before refuses a file with it. `work.drawing.sha256` stays the hash of the person's own file.
 - **2026-12-26: `drawing.kind`** can also be `webp`, `gif`, `bmp`, `avif` and `heic` (#29). All files from before stay right.
 - **2026-12-26: `key` of a dimension**, optional. All files from before stay right. A checker from before refuses a file with keys as damaged; the page and the plugin of this repository get it together. The page gives a key to each dimension that has none when the work is saved.

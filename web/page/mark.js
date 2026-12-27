@@ -4,11 +4,13 @@
 
 import { around, distance } from "./geometry.js";
 import { compare, flags, isOpen } from "./judge.js";
+import { newOffers, showOffer } from "./offer.js";
 import { parseTolerance, parseValue, showCount, showTolerance, showValue } from "./values.js";
 import { hintsOf, parts, showConfirm, showOthers } from "./proposals.js";
-import { $, app, ask, collect, forms, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
+import { $, app, ask, collect, forms, goToView, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
 
 const VIEWS = { front: "Front", top: "Top", bottom: "Bottom", left: "Left side", right: "Right side", back: "Back", section: "Section", detail: "Detail", other: "Another view" };
+const EXAMPLES = { length: "plate length", diameter: "bolt hole", radius: "corner of the plate", angle: "slope of the side" };
 const FIELDS = ["value", "note", "about", "name", "tolerance", "count", "in-view"];
 let draft = null; // {kind, points, old, first}: the dimension in the form; old is the one that is changed
 
@@ -98,7 +100,6 @@ function read(blank = false) {
     Object.assign(d, { about: $("about").value, unit: null, name: old?.name ?? null, text: $("note").value.trim() });
     return d.text ? { d } : { error: "Type what the note says.", field: "note" };
   }
-  if (kind !== "angle" && !unit && !blank) return { error: "First choose millimeters or inches in step 1.", field: "value" };
   if (blank) {
     if (points.length || d.name) return { d };
     return { error: "Type what this size is, such as: thickness of the plate.", field: "name" };
@@ -139,7 +140,7 @@ function live() {
   const typed = kind === "note" ? {} : parseValue($("value").value, kind, app.work.drawing.unit);
   const d = { kind, points, value: typed.value ?? null, unit: null, read_by: old?.read_by };
   const { text = "", good = false, bad = false } = compare(d, app.work.drawing) ?? {};
-  $("measured").textContent = text;
+  $("measured").textContent = showOffer(d) ? "" : text;
   $("measured").classList.toggle("good", good);
   $("measured").classList.toggle("bad", bad);
   $("form-error").textContent = "";
@@ -188,14 +189,14 @@ function takeReading(text, kind) {
 function markPlace() {
   const { kind } = draft;
   collect({
-    ...pointTask(kind),
+    ...pointTask(kind, $("place")),
     full(points) {
       draft.points = points;
       $("place").hidden = true;
       live();
     },
   });
-  $("view").focus();
+  goToView();
 }
 
 // A text that was not taken as a size: the person marks it, and its words stand in the field.
@@ -208,6 +209,7 @@ export async function startOther(text) {
 
 function openForm(kind, points, old = null) {
   draft = { kind, points, old };
+  newOffers();
   const note = kind === "note";
   const absent = !points.length;
   const number = old ? app.work.dimensions.indexOf(old) + 1 : app.work.dimensions.length + 1;
@@ -224,6 +226,7 @@ function openForm(kind, points, old = null) {
   $("note").value = (note && old?.text) || "";
   $("about").value = old?.about ?? "thread";
   $("name").value = old?.name ?? "";
+  $("name-example").textContent = `(${absent && !old ? "plate thickness" : EXAMPLES[kind]})`;
   $("tolerance").value = showTolerance(old?.tolerance);
   $("count").value = old?.count ?? 1;
   // The doubt of a program stands above; here only the person says it.
@@ -252,8 +255,9 @@ function closeForm() {
   for (const b of document.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", "false");
 }
 
-const pointTask = (kind) => ({
+const pointTask = (kind, from) => ({
   kind,
+  from,
   need: needs(kind),
   hints: HINTS[kind],
   full: (points) => openForm(kind, points),
@@ -278,8 +282,8 @@ async function startTool(button) {
     say("Say which size is missing. Then you will not forget to find it out.");
     return openForm("length", []);
   }
-  collect(pointTask(tool));
-  return $("view").focus();
+  collect(pointTask(tool, button));
+  return goToView();
 }
 
 // Chooses a dimension (or none): its row and its place are shown, and the form has its values.
@@ -290,8 +294,7 @@ export function choose(id) {
   app.stage.set({ chosen: d?.id ?? null, spot: app.reading?.places.get(id) ?? null });
   showList();
   if (!d) return;
-  collect(pointTask(d.kind), d.points.length ? d.points : []);
-  if (!d.points.length) collect(null);
+  collect(d.points.length ? pointTask(d.kind) : null, d.points);
   openForm(d.kind, d.points, d);
   const place = app.reading?.places.get(id);
   app.stage.reveal(d.points.length ? d.points : place ?? []);

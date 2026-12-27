@@ -16,14 +16,15 @@ const space = (a, b) => [Math.max(0, a.x0 - b.x1, b.x0 - a.x1), Math.max(0, a.lo
 
 const round = (r) => ({ r, at: middle(r), reach: Math.hypot(r.x1 - r.x0, r.high - r.low) / 2 });
 
-// How far a text stands from a size, whatever its direction; 1 is the edge of "near".
-function apart(o, s) {
+// How far a text stands from a size, whatever its direction; 1 is the edge of "near": 3 letters beside it, or `high` above
+// or below it.
+function apart(o, s, high = 1.5) {
   const em = Math.max(o.r.size, s.r.size);
   if (Math.hypot(o.at[0] - s.at[0], o.at[1] - s.at[1]) > o.reach + s.reach + 3 * em) return Infinity;
   const on = corners(o.r).map(s.r.local);
   const [xs, ys] = [on.map((p) => p[0]), on.map((p) => p[1])];
   const [along, across] = space({ x0: Math.min(...xs), x1: Math.max(...xs), low: Math.min(...ys), high: Math.max(...ys) }, s.r);
-  return along / (3 * em) + across / (1.5 * em);
+  return along / (3 * em) + across / (high * em);
 }
 
 export function heed({ main }, hint, by = 0.9) {
@@ -31,6 +32,9 @@ export function heed({ main }, hint, by = 0.9) {
   main.look = true;
   main.hints.push(hint);
 }
+
+// So many texts are named at one size; then only how many more there are. Each of them stands in the list all the same.
+const MOST = 6;
 
 const TAKEN = "stands a little away from the number, and is taken as its";
 
@@ -60,7 +64,12 @@ const shown = (text) => (text.length > SHOWN ? `${readable(text.slice(0, SHOWN))
 // `items`: the sizes, once each has its line; `stray`: those of them that belong to no line, or are a number among
 // words. `others`: the texts that are no size; the reason of one that a size has taken becomes "joined", and that
 // of a tolerance without a size "tolerance".
-export function beside(items, stray, others, near, unit) {
+export function beside(items, stray, others, near, unit, comments = []) {
+  const more = new Map(); // item -> how many texts are near it
+  const named = (item, hint, by) => {
+    more.set(item, (more.get(item) ?? 0) + 1);
+    if (more.get(item) <= MOST) heed(item, hint, by);
+  };
   const sizes = items.map((item) => ({ item, ...round(item.r) }));
   const texts = [...others].filter(([, why]) => !["second", "frame"].includes(why)).map(([r, why]) => ({ why, ...round(r) }));
   for (const o of [...texts, ...stray.map((item) => ({ own: item, ...round(item.r) }))]) {
@@ -80,27 +89,34 @@ export function beside(items, stray, others, near, unit) {
     }
     for (const { item } of close) {
       if (item === taker) continue;
-      if (o.own) heed(item, `${shown(text)} stands near it, and is in the list by itself, but not certain. Does it belong to this one?`);
-      else if (taker) heed(item, `${shown(text)} stands near it too. The page has put it to a size that is nearer.`);
+      if (o.own) named(item, `${shown(text)} stands near it, and is in the list by itself, but not certain. Does it belong to this one?`);
+      else if (taker) named(item, `${shown(text)} stands near it too. The page has put it to a size that is nearer.`);
       else if (may && !clear) {
-        heed(item, `${shown(text)} stands beside it, and as near to another size: the page does not know to which one it belongs.`, 0.8);
+        named(item, `${shown(text)} stands beside it, and as near to another size: the page does not know to which one it belongs.`, 0.8);
         if (item.main.kind !== "note" && text.length <= NAME) item.main.words = together(item.main.words, `${text}?`);
-      } else heed(item, `Near it stands ${shown(text)}. The page does not know whether that belongs to it.`);
+      } else named(item, `Near it stands ${shown(text)}. The page does not know whether that belongs to it.`);
     }
     if (mark?.tolerance && free && !taker) others.set(o.r, "tolerance");
   }
-  // A tolerance frame hangs below its size, or stands behind it.
+  // A tolerance frame hangs below its size, or stands behind it, up to as far away as any other text, in any direction.
   for (const { r, text } of frames([...others.keys()], others, near)) {
-    const close = items.filter((item) => dot(r.along, item.r.along) > 0.999).map((item) => {
-      const [along, across] = space(r.frame, item.r);
-      return { item, away: along / (1.5 * item.r.size) + across / (1.6 * item.r.size) };
-    }).filter(({ away }) => away < 1).sort((a, b) => a.away - b.away);
+    const box = { ...r, ...r.frame };
+    const frame = round(box);
+    const close = sizes.map(({ item, ...s }) => ({ item, away: apart(frame, s, 1.6) })).filter(({ away }) => away <= 1).sort((a, b) => a.away - b.away);
     for (const [i, { item }] of close.entries()) {
       const words = text.replace(" (tolerance, not read)", "");
-      heed(item, `A tolerance frame stands at it, and is not read: ${words}.`, 0.95);
+      named(item, `A tolerance frame stands at it, and is not read: ${words}.`, 0.95);
       if (!i && item.main.kind !== "note") item.main.words = together(item.main.words, words);
     }
   }
+  // A comment, a stamp or a form field that lies on a size or near it: it can be a correction of this very size.
+  for (const { text, box } of comments) for (const { item, r } of sizes) {
+    const on = box.map(r.local);
+    const [xs, ys] = [on.map((p) => p[0]), on.map((p) => p[1])];
+    const [along, across] = space({ x0: Math.min(...xs), x1: Math.max(...xs), low: Math.min(...ys), high: Math.max(...ys) }, r);
+    if (along / (3 * r.size) + across / (1.5 * r.size) <= 1) named(item, `A comment, a stamp or a form field of the file lies ${along || across ? "near" : "on"} it: ${shown(text)}. It can change this size.`);
+  }
+  for (const [item, n] of more) if (n > MOST) heed(item, `And ${n - MOST} more texts stand near it. They are in the list of the texts that are no sizes, or are sizes of their own.`, 1);
 }
 
 // General tolerances: texts with a ± that stand at no size and have no number of their own before it. They hold for many sizes, and are written into none.

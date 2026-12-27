@@ -123,15 +123,29 @@ function filled(run, out) {
   if (corners.length >= 3 && corners.length <= 60) out.fills.push(corners);
 }
 
+// The part of box a that is in box b; a box: [x0, y0, x1, y1].
+const inner = (a, b) => (a ? [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])] : b);
+const around = (points) => [Math.min, Math.min, Math.max, Math.max].map((f, i) => f(...points.map((p) => p[i % 2])));
+const boxOn = (m, [a, b, c, d]) => around([[a, b], [c, b], [c, d], [a, d]].map((p) => apply(m, p)));
+
+// How much of the letters of a text, 0 to 1, lies inside of a clip.
+function share({ at: [x, y], along: [u, v], width, height }, clip) {
+  const box = around([0, width].flatMap((s) => [0, 0.7 * height].map((t) => [x + u * s + v * t, y + v * s - u * t])));
+  const part = inner(box, clip);
+  return Math.max(0, part[2] - part[0]) * Math.max(0, part[3] - part[1]) / Math.max(1e-9, (box[2] - box[0]) * (box[3] - box[1]));
+}
+
 // Walks through the operators of the page. Returns {lines, arcs, fills, pictures, unseen, drawn: its texts in their
-// order as [{text, hidden}]}, or null when it is too much.
+// order as [{text, hidden, clip}]}, or null when it is too much.
 function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
   const out = { lines: [], arcs: [], fills: [], pictures: 0, drawn: [], unseen: 0 };
   const FILLS = new Set([OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
   const STROKES = new Set([OPS.stroke, OPS.closeStroke, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
   const CLOSES = new Set([OPS.closeStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
   const PICTURES = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject, OPS.paintImageXObjectRepeat]);
-  let state = { m: viewport.transform, mode: 0, dash: false };
+  // `clip`: the box around all clip paths, outside of which nothing is seen; null: there is none.
+  let state = { m: viewport.transform, mode: 0, dash: false, clip: null };
+  let cuts = false; // the next path is a clip path
   const stack = [];
   const groups = []; // of marked content: is it hidden?
   let notes = 0; // inside of an annotation
@@ -140,12 +154,18 @@ function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
   for (let i = 0; i < fnArray.length; i += 1) {
     const [op, args] = [fnArray[i], argsArray[i]];
     const off = notes > 0 || groups.includes(true);
-    if (op === OPS.save || op === OPS.beginGroup) stack.push({ ...state });
+    if (op === OPS.save) stack.push({ ...state });
+    else if (op === OPS.beginGroup) {
+      stack.push({ ...state });
+      const { bbox, matrix } = args[0] ?? {};
+      if (bbox) state.clip = inner(state.clip, boxOn(matrix ? times(state.m, matrix) : state.m, bbox));
+    } else if (op === OPS.clip || op === OPS.eoClip) cuts = true;
     else if (op === OPS.restore || op === OPS.endGroup) state = stack.pop() ?? state;
     else if (op === OPS.transform) state.m = times(state.m, args);
     else if (op === OPS.paintFormXObjectBegin) {
       stack.push({ ...state });
       if (args[0]) state.m = times(state.m, args[0]);
+      if (args[1]) state.clip = inner(state.clip, boxOn(state.m, args[1]));
     } else if (op === OPS.paintFormXObjectEnd) state = stack.pop() ?? state;
     else if (op === OPS.beginAnnotation) notes += 1;
     else if (op === OPS.endAnnotation) notes -= 1;
@@ -159,12 +179,15 @@ function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
       const text = args[0].map((glyph) => glyph?.unicode ?? "").join("");
       letters += text.length;
       if (letters > 4 * MOST.letters) return null;
-      out.drawn.push({ text, hidden: off || invisible });
+      out.drawn.push({ text, hidden: off || invisible, clip: state.clip });
       if (invisible && !off) out.unseen += 1;
     } else if (PICTURES.has(op) && !off) {
       const [w, h] = [Math.hypot(state.m[0], state.m[1]), Math.hypot(state.m[2], state.m[3])];
       out.pictures = Math.max(out.pictures, (w * h) / (viewport.width * viewport.height));
-    } else if (op === OPS.constructPath && !off) {
+    } else if (op === OPS.constructPath) {
+      if (cuts && args[2]?.length === 4 && [...args[2]].every(Number.isFinite)) state.clip = inner(state.clip, boxOn(state.m, args[2]));
+      cuts = false;
+      if (off) continue;
       const data = args[1]?.[0];
       const [fill, stroke] = [FILLS.has(args[0]), STROKES.has(args[0])];
       if (!data?.length || (!fill && !stroke)) continue;
@@ -212,7 +235,7 @@ export async function content(page, OPS, layers) {
   const letters = items.reduce((n, { str }) => n + str.length, 0);
   if (!found || items.length > MOST.texts || letters > MOST.letters) return { tooMuch: true, texts: [], lines: [], arcs: [], fills: [], pictures: found?.pictures ?? 0, comments };
   const texts = [];
-  let odd = 0; // too small or too large to be read
+  let odd = 0; // too small or too large to be read, or cut away by a clip path
   const sight = inSight(items.map(({ str }) => str), found.drawn);
   for (const [i, { transform, width }] of items.entries()) {
     const seen = sight[i];
@@ -226,7 +249,14 @@ export async function content(page, OPS, layers) {
       odd += 1;
       continue;
     }
-    texts.push({ text: seen.text, at, along, width: width * (seen.to - seen.from), height: size, unsure: seen.unsure });
+    const text = { text: seen.text, at, along, width: width * (seen.to - seen.from), height: size, unsure: seen.unsure };
+    const shares = (seen.clips ?? []).map((clip) => share(text, clip));
+    if (shares.length && Math.max(...shares) < 0.05) {
+      odd += 1;
+      continue;
+    }
+    if (shares.some((s) => s < 0.6)) text.unsure = true;
+    texts.push(text);
   }
   delete found.drawn;
   return { ...found, texts, comments, unseen: found.unseen + odd, tooMuch: false };

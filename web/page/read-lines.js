@@ -138,11 +138,13 @@ function drawn(near, p, way, from, to) {
 }
 
 // Pairs of arrows on one line. Inside: the line runs between them, whole or with one gap for the number.
-// Outside: the arrows point at each other from both sides of a narrow place.
+// Outside: the arrows point at each other from both sides of a narrow place. `open`: the line has a gap, but no text
+// that the page could read stands in it. These are no places for a number; read.js tells of them.
 export function pairsOf({ arrows }, near, textsAt) {
   const tips = new Near();
   for (const a of arrows) tips.add(a, around(a.tip, 0));
   const pairs = [];
+  const open = [];
   const used = new Set();
   const partners = (a, side, most) => {
     const end = [a.tip[0] + a.way[0] * side * most, a.tip[1] + a.way[1] * side * most];
@@ -173,7 +175,11 @@ export function pairsOf({ arrows }, near, textsAt) {
       const gap = gaps[0] ?? null;
       const hole = gap && [a.tip[0] + (back[0] * (gap[0] + gap[1])) / 2, a.tip[1] + (back[1] * (gap[0] + gap[1])) / 2];
       const texts = gap ? textsAt(hole) : [];
-      if (gap && !texts.length) continue;
+      if (gap && !texts.length) {
+        const ends = gap.map((v) => [a.tip[0] + back[0] * v, a.tip[1] + back[1] * v]);
+        if (!open.some((o) => o.of.includes(a) || o.of.includes(b))) open.push({ p: a.tip, q: b.tip, way: back, long: s, open: ends, of: [a, b] });
+        continue;
+      }
       // The line can go on beyond its arrows, to a number that stands outside. In a place that is shorter than its
       // arrows, as a small hole, their other ends stick out, and the line goes on from there.
       const [low, high] = [Math.min(0, s - b.long + 0.8), Math.max(s, a.long - 0.8)];
@@ -193,7 +199,7 @@ export function pairsOf({ arrows }, near, textsAt) {
     const [ta, tb] = [tail(a), tail(b)];
     if (!ta || !tb || ![a, b].every((x) => touched(near, x))) return null;
     const [low, high] = [reach(a.tip, [-a.way[0], -a.way[1]], ta), reach(b.tip, a.way, tb)];
-    return { p: a.tip, q: b.tip, way: a.way, long: s, inside: false, gap: null, from: -low.far, to: s + high.far, shut: [low.shut, high.shut], alone: free(a, s) && [a, b].some((x) => !used.has(x)) };
+    return { p: a.tip, q: b.tip, way: a.way, long: s, inside: false, gap: null, from: -low.far, to: s + high.far, shut: [low.shut, high.shut], of: [a, b], alone: free(a, s) && [a, b].some((x) => !used.has(x)) };
   };
   // Two narrow places side by side: a number between the inner arrows can belong to them, or to one of the narrow
   // places. Both ways are kept (`not`), and the scale decides. In a chain whose line is not broken, two sizes side by
@@ -204,8 +210,14 @@ export function pairsOf({ arrows }, near, textsAt) {
     const on = d.gap || d.from < -1 || d.to > d.long + 1;
     for (const a of d.of) {
       const next = !a.slash && partners(a, 1, 1500).find(({ b }) => !b.slash);
-      // Arrows that both have a line of their own stand between two separate sizes, unless that line goes on.
-      if (!next || !free(a, next.s) || (!on && used.has(next.b)) || same(a.tip, next.b.tip, !d.gap)) continue;
+      if (!next || !free(a, next.s) || same(a.tip, next.b.tip, !d.gap)) continue;
+      // Arrows that both have a line of their own stand between two separate sizes, unless that line goes on. A number
+      // that stands right there can still be the one of the place between them; without one it is no missing size.
+      if (!on && used.has(next.b)) {
+        const between = !either.has(a) && !either.has(next.b) && outside(a, next);
+        if (between) pairs.push({ ...between, from: 0, to: next.s, shut: [true, true], alone: false, beside: pairs.filter((o) => o.of?.some((x) => x === a || x === next.b)) });
+        continue;
+      }
       let other = either.get(a);
       if (!other && !either.has(next.b)) other = outside(a, next);
       if (!other) continue;
@@ -226,7 +238,7 @@ export function pairsOf({ arrows }, near, textsAt) {
     used.add(a).add(found.b);
     pairs.push(pair);
   }
-  return { pairs, left: arrows.filter((a) => !used.has(a) && !either.has(a)) };
+  return { pairs, open, left: arrows.filter((a) => !used.has(a) && !either.has(a)) };
 }
 
 // Is there a line or a curve at the tip that is not the arrow's own?

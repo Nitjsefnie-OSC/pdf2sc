@@ -230,27 +230,42 @@ function parts(r, text, unit) {
   return size(r, text, unit) ?? among(r, text, unit) ?? unread(together(text, beside));
 }
 
+// What names the thread itself, with its class. A number that is left over behind it can be a count: x5, (5), 5 REQD.
+const NAMED = new RegExp(String.raw`^(?:M\d+(?:[.,]\d+)?(?: ?[X×] ?\d+(?:[.,]\d+)?)?(?: ?-? ?\d[A-Z]{1,2}(?: ?\d[A-Z]{1,2})?)?|G ?\d+\/\d+|TR ?\d+ ?[X×] ?\d+|(?:#?\d+|${FRACTION}|\d*\.\d+) ?- ?\d+(?:\.\d+)?|${FRACTION})`);
+const CLASS = /\b[1-6][ABGH]{1,2}\b/g;
+const LEFT = /(?<![\d.,/\u2044-])\d{1,3}(?![\d/\u2044]|[.,]\d| ?(?:"|MM\b|DEEP|DP\b|DEPTH|LG\b|LONG|°))/g;
+// 20 - 25 THREADED can be a range, 10-32 THREAD a thread: only # or a fraction makes that clear.
+const RANGE = /^(\d+(?:\.\d+)?|\.\d+)( ?)- ?(\d+(?:\.\d+)?)(?= ?-? ?(?:THREAD|THD|THRD|TAP))/;
+
 // A thread with its count, from 4X or 4 HOLES before it or 4X, 4 PLACES behind it: {count, hints}; null when the text is
 // no thread. What is not clear about the count is said, as for a size.
 function threads(upper) {
   const before = upper.match(TIMES_BEFORE);
-  const rest = before ? upper.slice(before[0].length) : upper;
+  const first = before ? upper.slice(before[0].length) : upper;
+  const twice = before && first.match(TIMES_BEFORE); // 2X 4X M6
+  const rest = twice ? first.slice(twice[0].length) : first;
+  const range = rest.match(RANGE);
+  if (range?.[2]) return null;
   const behind = [...rest.matchAll(COUNTS)];
   const core = behind.length ? rest.slice(0, behind[0].index) : rest;
-  if (![core, rest, upper].some((s) => THREAD.test(s) || BARE.test(s) || WORDED.test(s))) return null;
+  if (![core, rest, upper, rest.replace(/[ ,]*(?:\(\d{1,3}\)|\d{1,3} REQ(?:UIRE)?D\.?)$/, "")].some((s) => THREAD.test(s) || BARE.test(s) || WORDED.test(s))) return null;
   const hints = [];
-  const all = [before, ...behind].filter(Boolean).map((m) => m[1]);
+  const all = [before, twice, ...behind].filter(Boolean).map((m) => m[1]);
   // 2X .50 can be two times, or a depth behind it.
   const vague = rest.replace(/^TR ?\d+ ?[X×]/, "").match(/ \d{1,3} ?[X×] ?[\d.]+/);
   if (vague) all.push(vague[0].trim());
-  const clear = all.length === 1 && Number(all[0]) > 0;
+  const measured = WORDED.test(core) && MEASURE.test(core);
+  const left = vague || measured ? [] : rest.replace(COUNTS, " ").replace(NAMED, "").replace(CLASS, "").match(LEFT) ?? [];
+  all.push(...left);
+  const clear = all.length === 1 && !left.length && Number(all[0]) > 0;
   if (all.length && !clear) hints.push(`How many times is not clear: ${together(...all)}.`);
   const last = behind.at(-1);
   const words = last ? rest.slice(last.index + last[0].length).replace(/^[ ,;.-]+|[ ,;]+$/g, "") : "";
   if (words && !HARMLESS.test(words)) hints.push(`Other words stand behind its count: ${words}`);
   const said = !all.length && rest.match(/\b(?:TYP|HOLES|PLACES|PLCS)\b/);
   if (said) hints.push(`How many times is not said: ${said[0]}.`);
-  if (WORDED.test(core) && MEASURE.test(core)) hints.push("A length, a depth or a drill stands behind this thread. It is not read as a size.");
+  if (range) hints.push(`It is read as a thread, but it can also be a range from ${range[1]} to ${range[3]}.`);
+  if (measured) hints.push("A length, a depth or a drill stands behind this thread. It is not read as a size.");
   return { count: clear ? Number(all[0]) : 1, hints };
 }
 

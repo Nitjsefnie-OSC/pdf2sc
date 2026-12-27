@@ -2,6 +2,7 @@
 // which number, by their places alone; only between two equal ones the scale decides. Original code.
 
 import { angle, distance } from "./geometry.js";
+import { split } from "./read-limits.js";
 import { boxOf } from "./read-near.js";
 import { corners, middle } from "./read-texts.js";
 import { together } from "./read-words.js";
@@ -208,32 +209,77 @@ export function assign(list, perPoint, before = new Map()) {
     const next = !inside && [...not, ...beside].includes(mine?.place.pair);
     if (mine && c.off && !mine.off && (c.bare < mine.bare + 0.25 || next) && !own(done.get(taken.get(key(c.place))))) mine.moved = true;
   }
+  shifted(done, taken, ways);
   // The number that it pushed out to another line is as doubtful.
   for (const c of lost) if (done.has(c.item) && done.get(taken.get(key(c.place)))?.moved) done.get(c.item).moved = true;
   return done;
 }
 
+// Do the tolerances of both units say the same? Each number is rounded by itself: at most by the last digit that its text
+// has, and never by a third.
+function sameTolerance(mm, inch) {
+  const digits = ({ r }) => Math.max(...[r.text, ...(r.limits ?? r.pair ?? [])].map((t) => Math.max(0, ...[...t.matchAll(/[.,](\d+)/g)].map((m) => m[1].length))));
+  const slip = 0.6 * (25.4 * 10 ** -digits(inch) + 10 ** -digits(mm));
+  return ["upper", "lower"].every((k) => {
+    const [a, b] = [mm.main.tolerance[k], inch.main.tolerance[k] * 25.4];
+    return Math.abs(a - b) <= Math.min(slip, 0.34 * Math.max(Math.abs(a), Math.abs(b)) + 1e-9);
+  });
+}
+
+// A number that is left without any place, because another one took it: that one may stand at the wrong line, when it has a
+// second one that nobody took. In close rows each number can have taken the line of the one before: all of them are asked.
+function shifted(done, taken, ways) {
+  const near = (item) => [...(ways.get(item) ?? [])].filter(([, score]) => score < 1).map(([k]) => k);
+  // Those that could go to a free line, at once or when others move on too.
+  const could = new Set();
+  for (let more = true; more;) {
+    more = false;
+    for (const item of done.keys()) if (!could.has(item) && near(item).some((k) => !taken.has(k) || (taken.get(k) !== item && could.has(taken.get(k))))) more = Boolean(could.add(item));
+  }
+  const open = [...ways.keys()].filter((item) => !done.has(item));
+  for (const item of open) for (const k of near(item)) {
+    const taker = taken.get(k);
+    if (!could.has(taker) || done.get(taker).pushed) continue;
+    done.get(taker).pushed = true;
+    open.push(taker);
+  }
+}
+
 // The second unit of a size, right above or below it: 25.40 over 1.000. Returns Map(run that is only the
 // second unit -> the item that it belongs to), and lets that item cover both.
-export function secondUnit(items, unit) {
+export function secondUnit(items, unit, near) {
   const second = new Map();
   const plain = items.filter((i) => i.reads.length === 1 && i.main.value && ["length", "diameter", "radius"].includes(i.main.kind));
   for (const mm of plain) for (const inch of plain) {
     const [a, b] = [mm.r, inch.r];
     if (mm === inch || second.has(a) || second.has(b) || Math.abs(a.y - b.y) > 2 * a.size || dot(a.along, b.along) < 0.999 || Math.min(a.x1, b.x1) < Math.max(a.x0, b.x0)) continue;
-    const digits = inch.main.text.split(/[.,]/)[1]?.length ?? 0;
+    const [digits, coarse] = [inch, mm].map((i) => i.main.text.split(/[.,]/)[1]?.length ?? 0);
     // Square brackets say that it is a second unit: then only the last digit is rounded, .8 [.03]. Without them it must fit better.
     const bracket = /[[\]]/.test(a.text + b.text);
-    if (Math.abs(mm.main.value / 25.4 - inch.main.value) > Math.min(0.6 * 10 ** -digits, bracket ? Infinity : 0.03 * inch.main.value)) continue;
+    const miss = Math.abs(mm.main.value / 25.4 - inch.main.value);
+    if (miss > 0.6 * 10 ** -digits) continue;
+    // A small size over its rounded inches, 0.8 over .03, is asked about; not when a dimension line goes between them.
+    const rough = !bracket && miss > 0.03 * inch.main.value;
+    if (rough && !(unit === "mm" && inch.main.value < 1 && digits > coarse && digits > 1 && mm.main.kind === inch.main.kind && !split(near, ...(a.y > b.y ? [a, b] : [b, a])))) continue;
     if (mm.main.kind !== inch.main.kind && mm.main.signed && inch.main.signed) continue;
     const [main, other] = unit === "mm" ? [mm, inch] : [inch, mm];
     if (!unit && !bracket) continue;
     second.set(other.r, main);
     const box = { x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), low: Math.min(a.low, b.low), high: Math.max(a.high, b.high) };
     main.main.hints.push(`Beside it stands the same size in ${main === mm ? "inches" : "millimeters"}: ${[other.r.text, ...(other.r.limits ?? other.r.pair ?? [])].join(" ")}.`);
+    if (rough) {
+      main.main.sure *= 0.8;
+      main.main.look = true;
+      main.main.hints.push("The two are the same only when the inches are rounded. Look whether these are two sizes.");
+    }
     // What only the other one says is not lost with it.
     const [a1, b1] = [main.main, other.main];
-    if ((b1.tolerance && !a1.tolerance) || b1.count !== a1.count || (b1.words && b1.words !== a1.words)) {
+    const differ = Boolean(a1.tolerance && b1.tolerance) && !sameTolerance(mm, inch);
+    if (differ) {
+      a1.sure *= 0.8;
+      a1.hints.push("The tolerances of the two units are not the same. Look which one is right.");
+    }
+    if (differ || (b1.tolerance && !a1.tolerance) || b1.count !== a1.count || (b1.words && b1.words !== a1.words)) {
       a1.look = true;
       a1.words = together(a1.words, other.r.text);
     }

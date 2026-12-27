@@ -5,6 +5,7 @@
 import { angle, distance } from "./geometry.js";
 import { arrowsOf, circleAt, circlesOf, fansOf, leadersOf, onCircle, pairsOf } from "./read-lines.js";
 import { beside, general, heed, textOf } from "./read-beside.js";
+import { bareLines, freeOf } from "./read-bare.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
 import { inLists } from "./read-notes.js";
 import { frames, sheetOf, wayOf } from "./read-sheet.js";
@@ -98,6 +99,7 @@ function finish(item, got, { perPoint, views, circles, page }) {
     const { place } = got;
     if (got.next !== null && got.next - got.score < 0.25) doubt(0.8, "Another dimension line is as near to this number.");
     else if (got.moved) doubt(0.8, "The number fits this line, but it also stands at another one, which it does not fit. Look which one it belongs to.");
+    else if (got.pushed) doubt(0.8, "Another number stands at this line too, and has no line now. Look which one of them belongs to it.");
     if (kind === "length" && place.circle) {
       const bare = text;
       [kind, text] = ["diameter", `Ø${bare}`];
@@ -127,19 +129,14 @@ function finish(item, got, { perPoint, views, circles, page }) {
   if (!points.length) doubt(0.5, ALONE);
   else if (fits === false) doubt(0.4, UNFIT);
   if (r.odd && !r.frame) doubt(0.7, "Something is drawn before this number that the page cannot read.");
-  if (r.vague) doubt(0.8, `Close to it stand${r.vague.length > 1 ? "" : "s"} ${r.vague.join(" and ")}. The page does not know for sure which of these numbers are the two limits of one size.`);
+  if (r.crossed) doubt(0.8, "A line of the drawing runs through the bar of this fraction. Look whether it is a fraction.");
+  if (r.vague) doubt(0.8, `Close to it stand${r.vague.length > 1 ? "" : "s"} ${r.vague.slice(0, 6).join(" and ")}${r.vague.length > 6 ? ` and ${r.vague.length - 6} more` : ""}. The page does not know for sure which of these numbers are the two limits of one size.`);
   if (r.frame?.cells === 1) hints.push("Basic size (in a box): the exact one, its tolerance stands in a frame.");
   if (main.reference) hints.push("In brackets or marked REF: only for reference.");
   return { kind, about: null, text, value: main.value, tolerance: main.tolerance, count: main.count, others, hints, points, fits, sure: Math.round(sure * 100) / 100, reference: Boolean(main.reference), words: main.words ?? null, look: look || Boolean(main.reference) };
 }
 
 const WHERE = { title: "in the title block", table: "in a table", zone: "at the edge of the sheet", letter: "alone in a circle", finish: "at a surface sign" };
-
-// Pairs of arrows that have no number yet, and are not only another way to see arrows that have one.
-function freeOf(pairs, done) {
-  const used = new Set([...done.values()].map(({ place }) => place.pair));
-  return pairs.filter((d) => !used.has(d) && ![...(d.not ?? []), ...(d.beside ?? [])].some((o) => used.has(o)));
-}
 
 // A number of the title block or the edge that stands exactly at a free dimension line is a size after all. A line
 // between two sizes counts only when the number fits its length.
@@ -180,21 +177,8 @@ function told(content, others = new Map(), table = 0, unsure = [], bare = 0) {
   if (content.comments?.length) out.push(`This file has comments, stamps or form fields (${content.comments.length}). They are not read as sizes, and stand below the list in step 2.`);
   const both = content.texts.filter((t) => t.unsure).map((t) => t.text.slice(0, 60));
   if (both.length) out.push(`This file also has hidden texts, and the page cannot tell for sure whether the drawing shows these: ${most(both)}. Compare them with the drawing.`);
-  if (content.unseen) out.push(`Texts of this file that are invisible, very small, very large or far outside of the page are not read (${content.unseen}). Compare the drawing with the list.`);
+  if (content.unseen) out.push(`Texts of this file that are invisible, very small, very large, cut away or far outside of the page are not read (${content.unseen}). Compare the drawing with the list.`);
   return out;
-}
-
-// Dimension lines that got no number: a number there is missing, or could not be read. As a thin box around each.
-// A line between two sizes of a chain is one too. It is left out only when all that stands in its gap is the number of a
-// narrow place beside it (`not`), without a doubt: then the gap is no gap.
-function bareLines(pairs, done) {
-  const used = new Set([...done.values()].map(({ place }) => place.pair));
-  const clear = new Map([...done].filter(([, got]) => got.place.pair && !got.moved).map(([item, { place }]) => [item.r, place.pair]));
-  const explained = (d) => d.gap && d.not && d.texts.every((r) => clear.has(r) && d.not.includes(clear.get(r)));
-  return pairs.filter((d) => (d.inside || d.alone) && !used.has(d) && !explained(d)).map(({ p, q, way }) => {
-    const across = ([x, y], s) => round([x - s * way[1], y + s * way[0]]);
-    return { why: "line", text: `a line of ${Math.round(distance(p, q))} points`, box: [across(p, -4), across(q, -4), across(q, 4), across(p, 4)] };
-  });
 }
 
 // The check over the whole page: each of its texts is in a size, is told beside one, or stands in the list of those
@@ -227,7 +211,7 @@ export function readPage(given, page) {
     else others.set(r, strange(r.text) ? "strange" : "note");
   }
 
-  const second = secondUnit(items, unit);
+  const second = secondUnit(items, unit, near);
   for (const r of second.keys()) {
     items.splice(items.findIndex((i) => i.r === r), 1);
     others.set(r, "second");
@@ -238,7 +222,7 @@ export function readPage(given, page) {
     const [x, y] = r.local(p);
     return x > r.x0 - r.size && x < r.x1 + r.size && y > r.low - 0.6 * r.size && y < r.high + 0.6 * r.size;
   });
-  const { pairs, left } = pairsOf(found, near, textsAt);
+  const { pairs, open, left } = pairsOf(found, near, textsAt);
   for (const d of pairs) {
     const centre = [(d.p[0] + d.q[0]) / 2, (d.p[1] + d.q[1]) / 2];
     d.circle = circles.find((c) => c.sweep > 1 && Math.abs(c.radius - d.long / 2) < 0.4 && distance(c.centre, centre) < 0.4);
@@ -286,7 +270,7 @@ export function readPage(given, page) {
     return false;
   });
   // Only now, with each size at its line, it is known which texts are left: none of them near a size is passed over.
-  beside(kept, kept.filter((item) => doubted(item.main, placeOf(item)?.place, perPoint)), others, near, unit);
+  beside(kept, kept.filter((item) => doubted(item.main, placeOf(item)?.place, perPoint)), others, near, unit, content.comments);
   mayHide(kept, second, texts);
   const sizes = [];
   for (const item of kept) {
@@ -301,7 +285,7 @@ export function readPage(given, page) {
     }
   }
   const boxes = frames(runs, others, near);
-  const bare = bareLines(pairs, done);
+  const bare = bareLines({ pairs, open, ends: found.ends, near, runs }, done);
   const list2 = [...others].filter(([, why]) => !["frame", "joined"].includes(why)).map(([r, why]) => ({ why, text: textOf(r), box: corners(r).map(round) }));
   for (const f of boxes) list2.push({ why: "frame", text: f.text, box: f.corners.map(round) });
   // A text of a frame that is in none of its cells stands in the list by itself.

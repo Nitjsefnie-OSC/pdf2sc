@@ -4,7 +4,7 @@
 
 import { around, distance } from "./geometry.js";
 import { compare, flags, isOpen } from "./judge.js";
-import { parseTolerance, parseValue, showTolerance, showValue } from "./values.js";
+import { parseTolerance, parseValue, showCount, showTolerance, showValue } from "./values.js";
 import { hintsOf, parts, showConfirm, showOthers } from "./proposals.js";
 import { $, app, ask, collect, forms, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
 
@@ -36,8 +36,7 @@ function row(d, i) {
   const found = flags(d, app.work.drawing);
   button.classList.toggle("open", isOpen(found));
   button.setAttribute("aria-pressed", String(app.stage.chosen === d.id));
-  const count = d.count > 1 ? `${d.count} x ` : "";
-  const value = d.kind !== "note" && d.value === null ? "?" : `${count}${showValue(d)} ${showTolerance(d.tolerance)}`.trim();
+  const value = d.kind !== "note" && d.value === null ? "?" : `${showCount(d)} ${showValue(d)} ${showTolerance(d.tolerance)}`.trim();
   button.append(element("span", "n", String(i + 1)), element("span", "v", value));
   button.append(element("span", "k", d.name ? `${KINDS[d.kind]}: ${d.name}` : KINDS[d.kind]));
   for (const f of found) {

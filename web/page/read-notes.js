@@ -57,13 +57,19 @@ function lists(runs, own, plain) {
 }
 
 // Does a line with an arrow at its far end, straight or with one bend, lead to this run? What it points at does not matter.
+// A line without an arrow counts when it ends right before or behind the run, level with it. The sides of a box around the
+// list and a line under a word do not end there.
 function led(r, near, { ends }, tips) {
   const tipped = (p) => tips.in([p[0] - 40, p[1] - 40, p[0] + 40, p[1] + 40]).some((a) => distance(a.tip, p) < a.long + 1);
   const box = boxOf(corners(r, 1.1 * r.size));
   const inside = ([x, y]) => x > box[0] && x < box[2] && y > box[1] && y < box[3];
   const other = (l, p) => (distance(l[0], p) < distance(l[1], p) ? l[1] : l[0]);
+  const beside = (p, q) => {
+    const [[x, y], [u]] = [r.local(p), r.local(q)];
+    return y > r.low && y < r.high && (x <= r.x0 + 0.3 * r.size ? u < x - r.size : x >= r.x1 - 0.3 * r.size && u > x + r.size);
+  };
   return near.in(box).some(({ line }) => line && [[line[0], line[1]], [line[1], line[0]]].some(([here, far]) => inside(here) && !inside(far)
-    && (tipped(far) || ends.in([far[0] - 0.6, far[1] - 0.6, far[0] + 0.6, far[1] + 0.6]).some((l) => l !== line && tipped(other(l, far))))));
+    && (beside(here, far) || tipped(far) || ends.in([far[0] - 0.6, far[1] - 0.6, far[0] + 0.6, far[1] + 0.6]).some((l) => l !== line && tipped(other(l, far))))));
 }
 
 // The items (read.js) that belong to a list of notes, and are no sizes.

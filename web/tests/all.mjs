@@ -17,6 +17,8 @@ for (const file of ["hostile.mjs", "smoke.mjs", "people.mjs", "leaving.mjs", "re
 }
 jobs.push([here("notes.mjs"), dir]);
 jobs.push([here("limits.mjs"), dir]);
+jobs.push([here("random.mjs"), dir]);
+jobs.push([here("told.mjs"), dir]);
 let failed = 0;
 const worker = async () => {
   for (let job = jobs.shift(); job; job = jobs.shift()) {

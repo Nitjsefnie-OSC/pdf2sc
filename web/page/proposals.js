@@ -7,7 +7,7 @@ import { distance } from "./geometry.js";
 import { agrees, flags, isOpen, perPage } from "./judge.js";
 import { ALONE, UNFIT } from "./read.js";
 import { HARMLESS, together } from "./read-words.js";
-import { plain, showTolerance, showValue, unitSign } from "./values.js";
+import { plain, showCount, showTolerance, showValue, unitSign } from "./values.js";
 import { $, app, ask, isChanged, say } from "./work.js";
 
 export const SURE = 0.8; // below this a proposal is not confirmed together with others
@@ -224,7 +224,7 @@ export const mayConfirm = (d, drawing) => !d.confirmed && d.read_by.who === "rea
 export const hintsOf = (d) => (d.read_by.who === "reader" && !d.confirmed ? (app.reading?.hints.get(d.id) ?? []).filter((h) => h !== ALONE && h !== UNFIT) : []);
 
 // A size with all that the list knows about it: 4 x Ø9 +0.1 0 (THRU).
-const inFull = (d) => [d.count > 1 ? `${d.count} x` : "", showValue(d).replace(unitSign(d.unit), ""), showTolerance(d.tolerance), d.name ? `(${d.name})` : ""].filter(Boolean).join(" ");
+const inFull = (d) => [showCount(d), showValue(d).replace(unitSign(d.unit), ""), showTolerance(d.tolerance), d.name ? `(${d.name})` : ""].filter(Boolean).join(" ");
 
 export function showConfirm() {
   const n = app.work.dimensions.filter((d) => mayConfirm(d, app.work.drawing)).length;

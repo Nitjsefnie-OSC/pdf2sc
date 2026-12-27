@@ -32,7 +32,7 @@ cargo test
 | the web page | `web/page/`, [the page](docs/web-page.md#build-and-test) | `node web/tests/all.mjs target/web-page target/smoke` (needs Chrome, takes long) |
 | what the plugin builds | `plugin/src/build/`, [the plugin](docs/plugin.md#build-and-test) | `cargo test` in `plugin/` |
 
-If Chrome has another name on your computer, give its path in the place of `google-chrome`. You do not have to run everything: each pull request runs all tests.
+If Chrome has another name on your computer, give its path in the place of `google-chrome`. You do not have to run everything: each pull request runs all tests. One that changes only text that no program reads, such as this file, gets a check of the repository rules and no more ([the list](scripts/text_only.py)).
 
 ## A pull request
 

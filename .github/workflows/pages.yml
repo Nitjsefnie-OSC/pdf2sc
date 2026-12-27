@@ -1,6 +1,7 @@
 # The web page (#2), https://labs.craftydevs.org/pdf2sc/. A pull request builds and tests the page. A push to
 # main also publishes it: Labs takes the file of the job `publish` (#13). GitHub Pages serves only
 # web/moved, which leads from the old address https://mkinney.github.io/pdf2sc/ to the new one.
+# When only text is changed that no program reads (changes.yml), nothing is built, tested or published.
 # The build and the tests are in page-tests.yml and can only read; the deploy job runs no code of this repository and has
 # the two permissions that GitHub Pages needs.
 name: Pages
@@ -10,32 +11,40 @@ on:
   pull_request:
 permissions: {}
 jobs:
+  changes:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/changes.yml
   page:
+    needs: changes
+    if: needs.changes.outputs.text_only != 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/page-tests.yml
   # The check that a pull request needs, by this name. It is red when a test of the page failed or did not run, also
-  # when somebody cancels the run: a skipped job would count as passed.
+  # when somebody cancels the run: a skipped job would count as passed. When only text is changed, the tests have to be
+  # skipped, and it is green.
   build:
     if: ${{ always() }}
-    needs: page
+    needs: [changes, page]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Did all tests of the page pass?
         env:
-          RESULT: ${{ needs.page.result }}
+          RESULT: ${{ needs.changes.result }} ${{ needs.page.result }}
+          RIGHT: success ${{ needs.changes.outputs.text_only == 'true' && 'skipped' || 'success' }}
         run: |
-          if [ "$RESULT" != success ]; then
-            echo "::error::the tests of the page: $RESULT"
+          if [ "$RESULT" != "$RIGHT" ]; then
+            echo "::error::the look at the changes, then the tests of the page: $RESULT, not $RIGHT"
             exit 1
           fi
   # The tested page as one file on the release `page`, with a signed statement of GitHub that says which
   # repository, workflow and commit made it. The Labs site takes the newest one from there and checks it
   # (CamCraftLabs, scripts/site/tool_pages.py). This job runs no code of this repository.
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.text_only != 'true'
+    needs: [changes, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -71,8 +80,8 @@ jobs:
           fi
           names | tail -n +6 | while read -r old; do gh release delete-asset page "$old" --yes; done
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.text_only != 'true'
+    needs: [changes, build]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

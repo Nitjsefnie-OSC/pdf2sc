@@ -128,6 +128,11 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/sheet"
           python3 ../tools/roundtrip/test_sheet.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/sheet"
+      # What a new person does first (#151): in headless Chrome the page's own example is opened, confirmed and saved.
+      - name: The page's own example, from the page to the part
+        run: |
+          mkdir "$RUNNER_TEMP/example"
+          python3 ../tools/roundtrip/test_example.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/example"
   # The same file on the other systems that people have (#130), with solidcraft-cli from its official release.
   systems:
     needs: pack

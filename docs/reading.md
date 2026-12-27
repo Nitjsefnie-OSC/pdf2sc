@@ -47,6 +47,8 @@ A size whose leader has no arrow, near a list of notes, stays a size and asks fo
 
 Numbers in the title block, tolerance frames, notes, tables, item circles, zone letters and scales are no sizes. They stand in a list of their own, "Not taken as sizes"; one press makes a size of them.
 
+**Tolerance frames** (`web/page/read-frames.js`, `web/page/symbols.js`) are shown there cell by cell, such as `⌖ | Ø0.1Ⓜ | A | B`. The first cell is one of the 14 symbols of ASME Y14.5 and ISO 1101, or a `?`: never another sign, and never left out. A symbol that is drawn as lines is laid over forms that we drew for each symbol; when it fits none of them well, or two of them nearly as well, it is a `?`. A letter in a circle behind a tolerance or a datum (Ⓜ, Ⓛ, Ⓕ and the others) is told from a datum; when something stands beside the text of a cell that the page cannot read, the cell gets a `?`. The page shows a frame and does not use it. `web/tests/symbols.mjs` tries each symbol as a letter and as lines.
+
 The same list also names what the page could not place: tolerances that belong to no size, dimension lines without a number, and comments, stamps and form fields of the PDF. Then it is open from the start.
 
 What lies farther outside of the page than the page is large is left out. Step 1 says how many texts were left out like this, or because they are invisible, cut away by a clip path, very small or very large.
@@ -159,7 +161,7 @@ The number of decimals is that of the drawing: `.500` stays `.500` in the list, 
 
 **A text is taken as a whole or not at all.** With one word in it that the page does not know, as in `HOLE TOLERANCE ±.002`, with two values for the same sizes, with a unit that is not the one of the sheet, or in the list of changes, nothing is filled in: the page shows the text and the reason, and you say what holds. The same goes for a table that is only half understood: `.XXX` without a value, a value whose name stands on its right, `.XX = .01` without a ±. `ALL DIMENSIONS ±0.1` and `ISO 2768-2-K` are asked, too.
 
-**Words that limit a tolerance** often stand in a line of their own: `OVER 100 MM` or `DRILLED HOLES` below `TOLERANCES ±0.5`, a second value such as `HOLES ±0.1`, a material. The page looks at the lines right around the value for them, up to the next note or field of the title block (`web/page/read-limited.js`). It does not work out which sizes are meant. Such a value is used for none, also not for those that it would cover, and the page shows it together with the words. A note that only looks like a limit is asked too. A whole line about the roughness of surfaces, as `SURFACES 63 RA UNLESS OTHERWISE NOTED`, limits no length.
+**Words that limit a tolerance** often stand in a line of their own: `SIZES 100 TO 200 MM`, `100 AND UP`, `OVER 100 MM` or `DRILLED HOLES` below `TOLERANCES ±0.5`, a second value such as `HOLES ±0.1`, a material. The page looks at the lines right around the value for them, up to the next note or field of the title block (`web/page/read-limited.js`). It does not work out which sizes are meant. Such a value is used for none, also not for those that it would cover, and the page shows it together with the words. A note that only looks like a limit is asked too. A whole line about the roughness of surfaces, as `SURFACES 63 RA UNLESS OTHERWISE NOTED`, limits no length.
 
 **A note and a title block that both give one**, as `TOLERANCES ARE ±.003 UNLESS OTHERWISE NOTED` and `THREE PLACE DECIMAL ±.003`, are compared for each number of decimals, for fractions and for angles (`web/page/read-agree.js`). When they say the same for all sizes on the sheet that need a general tolerance, it is taken, also when another row of the block says something else for sizes that the sheet does not have. For those no value is given: a size of that kind that you add later says that the drawing gives more than one. When they differ for one size on the sheet, the page takes none and asks.
 
@@ -209,14 +211,30 @@ The space in `1 3/8` is often lost. Then the page offers `1 3/8` first and `13/8
 
 When you turn a scan by a quarter or more, the page reads it again. What was read the other way up goes at once, also in a work that you have saved and opened again. The unit, the scale and what you have confirmed or marked stay as they are. Where the page now reads something else, it says so and asks: only you change it. While a form is open, it waits. A button stops the reading, and then you mark by hand.
 
+**A PDF whose letters are lines** (`web/page/read-drawn.js`). Some programs draw the numbers as strokes and write only a few words as text. When no size stands at a line and rows of drawn letters are found, the page reads the sheet as a picture, as a scan. Its real texts stay in the list, also when you turn it. A sheet with 60 texts or more is not looked at like this.
+
 What it cannot do:
 
 - handwriting and old hand lettering, and letters under about 2 mm at 300 dpi;
-- tolerance frames and surface signs;
+- surface signs, and tolerance frames that stand askew or on their side. In a level frame each cell that is not clear has a `?`. A row without a known symbol is no frame when its first cell reads as letters or a number, or when one of its sides is a dimension line with an arrow: it can be a chain of sizes or a table, and its numbers stay sizes;
+- a sheet whose small notes have far more letters than its sizes: then most sizes are missing;
 - straighten a photo that was not taken from straight above;
 - read a letter that touches a line. It says that something stands close to the number.
 
 Look over the whole drawing for sizes that are not in the list. How many it reads right, wrong and not at all: [the table](decisions/5-scans.md). `node web/tests/scans.mjs target/web-page target/smoke google-chrome 0 -v` measures the first row of it and lists what is not right.
+
+### A clean picture of one flat outline
+
+What the reader above has found is then looked at once more (`web/page/flat*.js`): is it one flat part that can be built?
+
+1. The thick dark lines are the outline. It has to be one closed way of straight edges. Whole circles inside of it are holes, also small ones that look like a letter.
+2. The ends of each dimension line say which edge, which two corners or which hole it measures. A number whose line was not found is tied to the edge that is as long.
+3. The corners and the middles of the holes are worked out from the sizes, never from the pixels. What follows from others is filled in, with the reason. What does not fit, is missing, or can be read in two ways is asked.
+4. Whatever is left over inside the outline (a line, a spot, a text) is asked about: it can be a step, a bend or a thread.
+
+A round corner, a slot, a ring in a ring, an open outline or a second one: then the page says so, and it goes on as with every other scan.
+
+What is asked, and what makes a part: [the decision](decisions/31-outline-to-part.md). `node web/tests/flat.mjs target/web-page` takes away, blurs and changes one size after the other of two plates of ours: the same part has to come out, or a question.
 
 ## What it does not read
 

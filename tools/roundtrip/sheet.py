@@ -188,11 +188,13 @@ def draw_all(plan, title, design, pdf):
     first = "left" if plan.cut else "front"
     made = run([
         ("drawing.create", {"name": "Drawing", "template": layout.paper[0], "units": "mm", "projection": "third", "reply": "short"}),
+        # The block of 180 x 61 mm that TITLE keeps free. A new drawing has a smaller one since SolidCraft 0.75.0, with fewer cells.
+        ("drawing.sheet.set", {"sheet": "Sheet 1", "title_block": "iso-7200"}),
         ("drawing.sheet.set", {"sheet": "Sheet 1", "scale": layout.name, "title_block_overrides": {
             "title": title, "identification_number": title, "mass": f"{shape.volume * DENSITY / 1e6:.4g} kg", "material": f"{DENSITY} g/cm³", "general_tolerances": "All sizes in mm. Third-angle projection."}}),
         ("drawing.view.base", {"sheet": "Sheet 1", "view": look(first), "position_mm": layout.centre[first], "visual_style": style}),
     ], start=shape.path, save=design)
-    drawing, views = made[0]["id"], {first: made[2]["view"]}
+    drawing, views = made[0]["id"], {first: made[-1]["view"]}
     steps, names = [("drawing.open", {"drawing": drawing})], [None]
     if plan.cut:
         lows, highs = shape.box
@@ -289,8 +291,9 @@ def placed(s, reply, layout):
     page = lambda p: [round(p[0] * 72 / 25.4, 3), round((high - p[1]) * 72 / 25.4, 3)]
     drawn = reply.get("layout") or {}
     boxes = drawn.get("text_boxes") or []
+    # SolidCraft writes ⌀ since 0.73.0, before that Ø. The page reads both as Ø (web/page/read-words.js), and so it is here.
     out = {"view": s["view"], "kind": s["kind"], "count": s["count"], "words": s["words"],
-           "text": reply.get("text"), "says": reply.get("value"), "status": reply.get("status"), "hidden": s.get("hidden", False),
+           "text": (reply.get("text") or "").replace("⌀", "Ø") or None, "says": reply.get("value"), "status": reply.get("status"), "hidden": s.get("hidden", False),
            "at": page([sum(p[i] for p in boxes[0]) / 4 for i in (0, 1)]) if boxes else None,
            "box": [page(p) for p in boxes[0]] if boxes else None, "round_key": key(s["round"]) if "round" in s else None,
            "tips": [page(a["tip"]) for a in drawn.get("arrows", [])]}

@@ -3,8 +3,9 @@
 // reason, so that the person can see it. Original code.
 
 import { distance } from "./geometry.js";
+import { isTolerance } from "./read-frames.js";
 import { boxOf } from "./read-near.js";
-import { corners, middle, signOf } from "./read-texts.js";
+import { corners, middle } from "./read-texts.js";
 import { scaleOf } from "./read-words.js";
 
 const TITLE = /\b(?:TITLE|DWG|DRAWING (?:NO|NUMBER)|SCALE|SHEET|REV(?:ISION)?|MATERIAL|DRAWN|CHECKED|APPROVED|DATE|FINISH|SIZE|TOLERANCES?|UNLESS OTHERWISE|PART (?:NO|NUMBER|NAME)|NAME|WEIGHT|PROJECTION|DESIGNED|DIMENSIONS (?:ARE )?IN|QTY|COMPANY|SCHOOL|WERKSTOFF|BENENNUNG|BEZEICHNUNG|MA(?:SS|ß)STAB|BLATT|ZEICHNUNGSN\w+)\b/i;
@@ -128,7 +129,8 @@ export function sheetOf({ runs, near, lines, page, way }) {
     if (scale && (inTitle || /SCALE|SIZE/i.test(r.text))) found.push({ ...scale, at: middle(r), title: inTitle, label: /SCALE|SIZE/i.test(r.text) });
     const edge = rim ? !inBox(at, rim, -0.2) : Math.min(at[0] - all[0], at[1] - all[1], all[2] - at[0], all[3] - at[1]) < 0.035 * Math.min(...size);
     if (inTitle) others.set(r, "title");
-    else if (tables.some((b) => inBox(at, b))) others.set(r, "table");
+    // Callouts with leaders can look like a table together: a row that is clearly a tolerance frame stays one (#111).
+    else if (tables.some((b) => inBox(at, b))) others.set(r, isTolerance(near, r, runs) ? "frame" : "table");
     else if (edge) others.set(r, "zone");
     else if (r.frame?.cells > 1) others.set(r, "frame");
     else if (scale && /SCALE|SIZE/i.test(r.text)) others.set(r, "scale");
@@ -187,31 +189,3 @@ const check = (near, r) => {
   });
   return slant.some(([a, b]) => slant.some(([c, d]) => (distance(a, c) < 0.6 || distance(b, d) < 0.6) && (b[0] - a[0]) * (d[0] - c[0]) < 0));
 };
-
-// The words of the runs in one tolerance frame, cell by cell, with the drawn signs: "⌖ Ø.010 A B".
-export function frames(runs, others, near) {
-  const groups = new Map();
-  for (const r of runs) {
-    if (others.get(r) !== "frame") continue;
-    const { posts, low } = r.frame;
-    const key = [r.corner(posts[0], low), r.corner(posts.at(-1), low)].flat().map((v) => Math.round(v / 2)).join();
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(r);
-  }
-  return [...groups.values()].map((list) => {
-    const [r] = list;
-    const { posts, low, high } = r.frame;
-    let read = true;
-    const cells = posts.slice(1).map((x, i) => {
-      const own = list.filter((o) => {
-        const c = r.local(middle(o))[0];
-        return c > posts[i] && c < x;
-      }).map((o) => o.text).join(" ");
-      if (own) return own;
-      const sign = signOf(near, r, posts[i], x);
-      if (!sign || sign === "?") read = false;
-      return sign || "?";
-    });
-    return { r, text: read ? cells.join(" | ") : `${cells.join(" | ")} (tolerance, not read)`, corners: [r.corner(posts[0], low), r.corner(posts.at(-1), low), r.corner(posts.at(-1), high), r.corner(posts[0], high)] };
-  });
-}

@@ -4,6 +4,7 @@
 
 import { holesIn, othersFor } from "./scan-digits.js";
 import { through } from "./scan-picture.js";
+import { circled } from "./symbols.js";
 
 const SIZE = 34; // pixels of a capital letter in the picture for the text recognition
 const PAD = 14;
@@ -54,6 +55,14 @@ function columnsOf(word, frame) {
     next.gone = true;
     return true;
   });
+}
+
+// A round with a piece inside of it, as the M of a tolerance frame in its circle: the pieces inside, or null.
+function ringed({ parts }) {
+  if (parts.length < 2) return null;
+  const [ring, ...rest] = [...parts].sort((a, b) => b.u1 - b.u0 - a.u1 + a.u0);
+  const [w, h] = [ring.u1 - ring.u0, ring.v1 - ring.v0];
+  return Math.abs(w - h) < 0.15 * h && rest.every((p) => p.u0 > ring.u0 && p.u1 < ring.u1 && p.v0 > ring.v0 && p.v1 < ring.v1) && rest.some((p) => p.v1 - p.v0 > 0.35 * h) ? rest : null;
 }
 
 // The ink of some pieces in the frame of the row, upright.
@@ -121,6 +130,9 @@ function plusMinus(piece, cap) {
 // Letters that stand for a digit when digits are beside them.
 const MEANT = { O: "0", o: "0", Q: "0", D: "0", I: "1", l: "1", "|": "1", "!": "1", i: "1", Z: "2", z: "2", S: "5", s: "5", B: "8", g: "9", q: "9", A: "4", G: "6", b: "6", T: "7" };
 
+// The sign of a letter in a circle, when it is one of a tolerance frame and clearly read.
+const circledIn = (said) => (said.length === 1 && said[0].confidence >= 80 && circled(said[0].text)) || UNKNOWN;
+
 const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 
 // {text, doubts: [{digit, others}], notes, sure, base, top}: `digit` counts the digits of the text from 0. null: no letters.
@@ -128,7 +140,9 @@ const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 export function readRow(pic, id, word, cap, recognize, down = false) {
   const frame = frameOf(word, down);
   const cols = columnsOf(word, frame);
-  const tall = cols.filter((c) => c.v1 - c.v0 > 0.5 * cap);
+  if (word.framed) for (const c of cols) c.inner = ringed(c); // a cell of a tolerance frame (scan-frames.js)
+  const high = cols.filter((c) => c.v1 - c.v0 > 0.5 * cap);
+  const tall = high.some((c) => !c.inner) ? high.filter((c) => !c.inner) : high;
   if (!tall.length) return null;
   const line = { base: median(tall.map((c) => c.v1)), top: median(tall.map((c) => c.v0)) };
   const own = Math.max(6, line.base - line.top + 1);
@@ -136,8 +150,8 @@ export function readRow(pic, id, word, cap, recognize, down = false) {
   const slim = cols.length === 1 && cols[0].parts.length === 1 && cols[0].u1 - cols[0].u0 < 0.36 * (cols[0].v1 - cols[0].v0);
   const nothing = slim ? { text: "", doubts: [], notes: [], sure: 0, frame, line, own, down, stroke: true } : null;
   // What is known by its shape and only confuses the recognition is not shown to it.
-  for (const c of cols) c.sign = signOf(c, pieceOf(pic, id, frame, c, c.parts), line);
-  const shown = cols.filter((c) => !["Ø", "±", "°", '"'].includes(c.sign)).flatMap((c) => c.parts.map(({ p }) => p));
+  for (const c of cols) c.sign = c.inner ? circledIn(recognize(cut(pic, id, c.inner.map(({ p }) => p), frame, scale))) : signOf(c, pieceOf(pic, id, frame, c, c.parts), line);
+  const shown = cols.filter((c) => !c.inner && !["Ø", "±", "°", '"'].includes(c.sign)).flatMap((c) => c.parts.map(({ p }) => p));
   const symbols = recognize(cut(pic, id, shown, frame, scale)).map((s) => ({ ...s, u: ((s.x0 + s.x1) / 2 - PAD) / scale - 2 }));
   const free = new Set(symbols);
   for (const c of cols) {

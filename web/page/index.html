@@ -16,6 +16,7 @@ fonts or images from another site. The script adds a second policy after loading
 <main>
 <h1>pdf2sc <small>Mark and check the sizes on a shop drawing</small></h1>
 
+<ol id="path-steps" class="steps way" aria-label="The three steps"><li data-way="open"><b>1</b> Open</li><li data-way="check"><b>2</b> Check</li><li data-way="part"><b>3</b> Get the part</li></ol>
 <p id="reading-now" class="buttons" hidden><span>The page is reading your scan.</span> <button id="stop-reading" type="button">Stop reading, I mark by hand</button></p>
 
 <section id="start" aria-label="Open a drawing">
@@ -37,7 +38,7 @@ fonts or images from another site. The script adds a second policy after loading
 </section>
 
 <section id="work" aria-label="Your drawing" hidden>
-<nav aria-label="Steps"><ol class="steps">
+<nav id="by-hand-steps" aria-label="Steps"><ol class="steps">
 <li><button type="button" data-step="1"><b>1</b> <span>Straighten and scale</span></button></li>
 <li><button type="button" data-step="2"><b>2</b> <span>Check the sizes</span></button></li>
 <li><button type="button" data-step="3"><b>3</b> <span>Save</span></button></li>
@@ -55,10 +56,55 @@ fonts or images from another site. The script adds a second policy after loading
 </div>
 
 <div class="panel">
+<p id="first-only" class="caution" hidden><strong>This file holds several pictures, and you see only the first one.</strong></p>
+<section id="flat-check" aria-labelledby="flat-title" hidden>
+<h2 id="flat-title" tabindex="-1">Check the sizes</h2>
+<p id="flat-sum" class="result" tabindex="-1"></p>
+<div id="flat-ask" class="asked" role="group" aria-labelledby="flat-question" hidden>
+<div id="flat-piece"></div>
+<p id="flat-question" tabindex="-1"></p>
+<div id="flat-choices" class="buttons"></div>
+<form id="flat-form" novalidate>
+<p><label for="flat-value">Not right? Type the right size</label>
+<input id="flat-value" type="text" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="flat-keeps flat-error"></p>
+<p id="flat-keeps" class="help"></p>
+<p id="flat-error" class="error" role="alert"></p>
+<p class="buttons"><button type="submit">Take this size</button> <button id="flat-back" type="button">Close</button></p>
+</form>
+</div>
+<p><label for="flat-thick">How thick is the part? <small>(this view does not show it)</small></label>
+<input id="flat-thick" class="short" type="text" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="flat-thick-error"></p>
+<p id="flat-thick-error" class="error" role="alert"></p>
+<fieldset aria-describedby="flat-unit-why"><legend>The drawing is in</legend>
+<div class="units"><label class="choice"><input type="radio" name="flat-unit" value="mm"> millimeters</label>
+<label class="choice"><input type="radio" name="flat-unit" value="inch"> inches</label></div>
+<p id="flat-unit-why" class="result"></p>
+</fieldset>
+<p id="flat-lacks" class="help"></p>
+<p class="buttons"><button id="flat-ok" type="button" class="main">Get the part</button></p>
+<ol id="flat-list" class="flat-list" aria-label="All sizes"></ol>
+<div id="flat-more" hidden>
+<h3 id="flat-more-title">What else you said</h3>
+<ul id="flat-said" class="flat-said" aria-labelledby="flat-more-title"></ul>
+</div>
+<p id="flat-told" class="help"></p>
+<p class="buttons"><button id="flat-hand" type="button" class="small">Mark by hand</button></p>
+</section>
+<section id="flat-part" aria-labelledby="flat-part-title" hidden>
+<h2 id="flat-part-title" tabindex="-1">Get the part</h2>
+<p id="flat-saved" class="result good"></p>
+<p>SolidCraft makes the part from this file:</p>
+<ol class="todo">
+<li>In SolidCraft, on the tab <b>Model</b>, in the group <b>Plugins</b>, press <b>Sizes from a drawing</b>.</li>
+<li>Press <b>Browse</b> and choose the folder where the file is, mostly Downloads. Type the name of the file: <b id="flat-name"></b></li>
+<li>Press <b>Show the sizes</b>, and then <b>Build the part</b>.</li>
+</ol>
+<p class="help">The plugin 0.1.0 cannot build a part from a picture yet. The version after it can, and is not released: <a href="https://github.com/mkinney/pdf2sc/blob/main/docs/plugin.md#build-and-test" rel="noopener noreferrer">how to build it</a>. This page cannot make the part by itself.</p>
+<p class="buttons"><button id="flat-again" type="button">Save the file once more</button> <button id="flat-return" type="button">Back to the list</button></p>
+</section>
 <section id="step-1" aria-labelledby="title-1">
 <h2 id="title-1" tabindex="-1">1. Straighten and set the scale</h2>
 <p id="incomplete" class="caution" hidden><strong>A part of this PDF is damaged or too large, and is not shown.</strong> Compare what you see with the original.</p>
-<p id="first-only" class="caution" hidden><strong>This file holds several pictures, and you see only the first one.</strong></p>
 <p id="pages" hidden><label for="page">Page</label> <select id="page"></select></p>
 <fieldset aria-describedby="unit-why unit-size"><legend>The drawing is in</legend>
 <label class="choice"><input type="radio" name="unit" value="mm"> millimeters</label>
@@ -196,6 +242,8 @@ fonts or images from another site. The script adds a second policy after loading
 <h2 id="title-3" tabindex="-1">3. Save</h2>
 <p id="summary" class="result"></p>
 <ul id="open-list"></ul>
+<p id="for-part" class="result"></p>
+<p class="buttons"><button id="to-list" type="button" class="main" hidden>Back to the list of the page</button></p>
 <p id="unit-saved" class="result"></p>
 <p id="general-saved" class="result"></p>
 <p class="buttons"><button id="save-work" type="button" class="main">Save my work</button></p>

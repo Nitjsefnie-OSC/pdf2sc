@@ -28,6 +28,10 @@ const PIECES = {
   "50-double-gear": [[132, 133], [139, 140]],
 };
 
+// The words that change what a size means, as the page writes them beside it. Whole words only: MINIMUM in a note is no MIN.
+const whole = (word) => new RegExp(`(?<![\\p{L}\\d])${word}(?![\\p{L}\\d])`, "u");
+const KNOWN = { "X45°": /(?<!\p{L})X ?45 ?°/u, ...Object.fromEntries(["THRU", "HEX", "MAX", "MIN"].map((w) => [w, whole(w)])) };
+
 // What a text of truth.json says: {kind, value, tolerance, count, reference, words}. A piece of it that is not understood
 // is an error here, never left out in silence.
 export function sizeOf(text, thread = false) {
@@ -39,7 +43,7 @@ export function sizeOf(text, thread = false) {
     return m;
   };
   const count = Number(take(/^(\d+) ?X /)?.[1] ?? take(/ (\d+) PLACES$/)?.[1] ?? 1);
-  const words = [take(/ X 45°$/i) && "X45°", ...["THRU", "HEX", "MAX", "MIN"].map((w) => take(new RegExp(` ${w}$`)) && w)].filter(Boolean);
+  const words = [take(/ X 45°$/i) && "X45°", ...Object.keys(KNOWN).slice(1).map((w) => take(new RegExp(` ${w}$`)) && w)].filter(Boolean);
   const reference = Boolean(take(/ REF$/));
   const both = take(/ ?± ?(\d*\.?\d+)°?/);
   const [plus, minus] = [take(/ ?\+ ?(\d*\.\d+)/), take(/ ?- ?(\d*\.\d+)/)];
@@ -69,14 +73,25 @@ export function truthOf(name, entries, scan) {
 const same = (a, b) => Math.abs((a ?? 0) - (b ?? 0)) < 1e-6;
 const bare = (text) => (text ?? "").replace(/\s+/g, "").toUpperCase();
 
-// What is wrong about a reading; "" when it says what the sheet says.
-export function fault(t, g) {
+// Are the words of a reading those of the sheet? Each word of the sheet has to be there, and no other known word. What else
+// is left, such as a note nearby or a tolerance that was not taken, is right only where the page asks for a look.
+function sameWords(t, g, free) {
+  let left = (g.words ?? "").toUpperCase();
+  for (const word of t.words ?? []) {
+    if (!KNOWN[word].test(left)) return false;
+    left = left.replace(KNOWN[word], " ");
+  }
+  return !Object.values(KNOWN).some((known) => known.test(left)) && !(free && /[^\s,]/.test(left));
+}
+
+// What is wrong about a reading; "" when it says what the sheet says. `free`: the page would let it pass without a look.
+export function fault(t, g, free) {
   if (t.kind !== g.kind) return "kind";
   if (g.count !== t.count) return "count";
-  if (t.kind === "note") return g.about === t.about && bare(g.text) === bare(t.says) ? "" : "text";
+  if (t.kind === "note") return g.about === t.about && bare(g.text) === bare(t.says) ? (sameWords(t, g, free) ? "" : "words") : "text";
   if (g.value === null || !same(g.value, t.value)) return "value";
   if (!same(g.tolerance?.upper, t.tolerance[0]) || !same(g.tolerance?.lower, t.tolerance[1])) return "tolerance";
-  if (t.words.some((w) => !bare(g.words).includes(w))) return "words";
+  if (!sameWords(t, g, free)) return "words";
   return Boolean(g.reference) === t.reference ? "" : "reference";
 }
 
@@ -96,7 +111,7 @@ export function count({ sizes, unclear }, got, k, scan, tell = () => {}) {
   const n = { sizes: sizes.length, right: 0, doubt: 0, marked: 0, silent: 0, missed: 0, extra: 0 };
   const at = (g) => g.at.map((v) => v * k);
   const show = (g) => `${g.count}x ${g.kind} ${g.says ?? g.text}${g.tolerance && !g.says ? ` ${JSON.stringify(g.tolerance)}` : ""}`;
-  const pairs = sizes.flatMap((t) => got.map((g) => ({ t, g, d: away(t, at(g)), bad: fault(t, g) }))).filter(({ d }) => d < Infinity);
+  const pairs = sizes.flatMap((t) => got.map((g) => ({ t, g, d: away(t, at(g)), bad: fault(t, g, passes(g, scan)) }))).filter(({ d }) => d < Infinity);
   pairs.sort((a, b) => Boolean(a.bad) - Boolean(b.bad) || a.d - b.d);
   const [seen, used] = [new Set(), new Set()];
   for (const { t, g, bad } of pairs) {
@@ -158,6 +173,20 @@ function selfCheck() {
   assert.equal(of({ ...g, value: 1.215, look: true }).marked, 1);
   assert.equal(of({ ...g, at: [200, 5] }).silent, 1, "a size that is not on the sheet is found");
   assert.equal(of({ ...g, value: 1.215 }, true).silent, 1, "also on a scan");
+  // Words that the reader adds: a known one is always a fault, any other one when no look is asked for.
+  for (const words of ["THRU", "MAX", "MIN", "HEX", "X 45°", "-.010", "SEE NOTE", "MAX?"]) {
+    assert.equal(of({ ...g, words }).silent, 1, `${words} is not on the sheet, and not marked`);
+    assert.equal(of({ ...g, words }, true).silent, 1, `${words}, also on a scan`);
+  }
+  for (const words of ["THRU", "-.010, MAX?", "+.01 X 45°"]) assert.equal(of({ ...g, words, look: true }).marked, 1, `${words} is not on the sheet, and marked`);
+  for (const words of ["SECTION A-A?", "MINIMUM, MAXWELL, HEXAGON"]) assert.equal(of({ ...g, words, look: true }).doubt, 1, `${words}: a text nearby, and marked`);
+  const max = { ...sizeOf("1.275 MAX"), boxes: t.boxes };
+  const ofMax = (reading) => count({ sizes: [max], unclear: [] }, [{ ...g, ...reading }], 1, false);
+  assert.equal(ofMax({ words: "MAX" }).right, 1);
+  for (const words of [null, "MIN", "MAXIMUM", "MAX, THRU", "MAX, MAX", "MAX, -.010"]) assert.equal(ofMax({ words }).silent, 1, `${words} for MAX`);
+  const thread = { ...sizeOf("NO. 2-56UNC-2B", true), boxes: t.boxes };
+  const ofThread = (words) => count({ sizes: [thread], unclear: [] }, [{ ...g, kind: "note", about: "thread", text: thread.says, words }], 1, false);
+  assert.deepEqual([ofThread(null).right, ofThread("THRU").silent], [1, 1]);
   const n = of(g);
   assert.deepEqual(worse(n, n), []);
   assert.equal(worse(of({ ...g, look: true }), n).length, 1, "right, but marked now");

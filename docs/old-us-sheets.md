@@ -4,7 +4,7 @@
 
 **Do not make parts from these sheets.** Some values on them are not the printed ones; their README says which.
 
-Measured on 2026-12-27, with the reader of `9b85842`:
+Measured on 2026-12-27, with the reader of `7ff3524`:
 
 | Sheet | Read from | Sizes | Right | Right, but marked | Wrong, but marked | **Wrong and not marked** | Missed | Not a size, marked |
 |---|---|---|---|---|---|---|---|---|
@@ -44,8 +44,9 @@ Measured on 2026-12-27, with the reader of `9b85842`:
 - **A size** is an entry of `truth.json` of the kind `size`, `hole`, `angle`, `basic` or `thread`. A size that stands there in pieces is put together first; the test lists these pieces. Tolerance frames, surface signs, notes, tables, the title block and the general tolerance are no sizes here.
 - **Clean copy:** what `drawn` says, else `text`. All sizes count.
 - **Scan:** entries with `sure: "no"` are left out, so there are fewer sizes. With `"both read it"` only a point or a small letter cannot be seen, so `drawn` is what has to be read.
-- **Right** means kind, value, tolerance, count, words such as THRU or MAX, and "for reference". One of them wrong is wrong.
+- **Right** means kind, value, tolerance, count, words such as THRU or MAX, and "for reference". One of them wrong is wrong. A word THRU, HEX, MAX, MIN or X 45° that the page adds and the sheet does not have is wrong too. Any other text beside the number, such as a note nearby, is wrong when the page does not ask for a look.
 - **Marked** means that the page asks for a look at this size. **Not marked** means that it could pass without one.
+- **Missed** means that the page offers no size at that place; on the clean copies all 19 are still shown to the person, 14 in the list of texts that are no sizes and 5 as words beside another size that is marked (for the scans this was not checked).
 - **Not a size, marked:** the page offers a number as a size that is none, such as the number of a note, and marks it. Without a mark it counts as wrong and not marked. On a scan a marked reading at a place that is left out does not count.
 
 ## When the test fails

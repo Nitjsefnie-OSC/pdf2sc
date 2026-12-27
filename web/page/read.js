@@ -8,6 +8,7 @@ import { beside, general, heed, textOf } from "./read-beside.js";
 import { bareLines, freeOf } from "./read-bare.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
 import { inLists } from "./read-notes.js";
+import { callouts } from "./read-callouts.js";
 import { frames, sheetOf, wayOf } from "./read-sheet.js";
 import { inOrder, onPage, shapesNear } from "./read-near.js";
 import { corners, middle, once, runsOf } from "./read-texts.js";
@@ -204,6 +205,7 @@ export function readPage(given, page) {
   const sheet = sheetOf({ runs, near, lines: content.lines, page, way });
   const { others } = sheet;
   const unit = unitOf(runs.map((r) => r.text).filter((t) => !/^\[/.test(t)));
+  callouts(runs, others, near, unit);
   const items = [];
   for (const r of runs) {
     if (others.has(r)) continue;

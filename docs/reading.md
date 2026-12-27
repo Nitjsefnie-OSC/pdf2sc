@@ -23,11 +23,16 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `M20 x 1.5`, `2 x 45°`, a depth | a note |
 | `3/8-16 threads 5x`, `4X 1/4-20 UNC`, `1/4 NPT 2X` | a thread, as a note with its count. A count that is not clear, as in `4X 3/8-16 UNC 2 PLACES`, `2X 4X M6` or `3/8-16 THREADS, 5 REQD`, asks for a look |
 | `10-32 THREADS`, `20 - 25 THREADED` | a thread that can also be a range, so it asks for a look; with spaces around the line it is a length of 20, in doubt |
+| `TAP 6-32`, `DRILL AND TAP M6`, `7BA`, `TAPPED` over `THRU 4-40` | a thread too. `6-32` alone can be a range, so it asks for a look |
+| `CLEARANCE 6-32`, `M6 CLEARANCE` | a note: a hole that this screw goes through. Its size is not said, so it asks for a look |
+| `.250 DRILL`, `REAMED .250 THRU`, `BORE .750`, `REAMED` over `.250` | a diameter, because of the word. It always asks for a look. Not for a rod, a depth or a count, as in `DRILL ROD` or `DRILL 4 HOLES` |
 | `0.8` over `.03` on a drawing in mm | 0.8, with its rounded inches; it asks for a look |
 | `1.25 THREAD LENGTH`, `5/16 TAP DRILL` | the size, in doubt: without a pitch it is no thread |
 | `1.` `2.` `3.` below each other, each with words behind it | a list of notes: no number in it is a size. What stands at a dimension line, a circle or a leader of its own stays a size, and the list ends there |
 
 A sign that is drawn as lines is known by its shape, also when its round comes as many short strokes, or when each stroke is drawn twice. When the page cannot tell what is drawn before a number, the size asks for a look.
+
+The pairs that are threads without UNC, UNF or UNEF, from 0-80 to 12-32, are those of the [Unified Thread Standard](https://en.wikipedia.org/wiki/Unified_Thread_Standard) (section Designation); BA threads go from [0BA to 22BA](https://en.wikipedia.org/wiki/British_Association_screw_threads). A whole number at the word DRILL can also be the number of a drill: on a sheet that is not in mm the page says so.
 
 A size whose leader has no arrow, near a list of notes, stays a size and asks for a look.
 

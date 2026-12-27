@@ -45,7 +45,7 @@ fn a_size_that_does_not_fit_its_marks_is_shown_before_and_after() {
     let design = make(&mut kept, &[]);
     assert!(
         design[0]
-            .comment
+            .comment()
             .contains("does not fit its marks, which measure 120 mm")
     );
     file["drawing"]["scale"]["text"] = json!("121");
@@ -138,7 +138,7 @@ fn what_a_reader_was_not_sure_of_stands_in_the_table() {
     assert!(
         rows[1]
             .remark
-            .contains("Corrected: its tolerance or how many times.")
+            .contains("Corrected: its tolerance, how many times, or what stands beside it.")
     );
     assert!(rows[2].remark.contains("first read as \"10\" as 100"));
     assert_eq!(

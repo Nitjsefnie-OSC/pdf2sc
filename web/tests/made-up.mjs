@@ -35,7 +35,7 @@ const covers = (box, [x, y]) => {
 const gap = (a, b) => [Math.max(0, a[0] - b[2], b[0] - a[2]), Math.max(0, a[1] - b[3], b[1] - a[3])];
 
 // All that a person sees of a size: its number, tolerance, count, name and hints.
-const seen = (d, hints) => bare([d.count > 1 ? `${d.count} x` : "", d.text, d.value, JSON.stringify(d.tolerance), d.name, ...hints, d.text, d.name].join(" "));
+const seen = (d, hints) => bare([d.count > 1 ? `${d.count} x` : "", d.text, d.value, JSON.stringify(d.tolerance), d.words, ...hints, d.text, d.words].join(" "));
 
 // Is it there as a whole, or, when a line of the drawing runs through it, word by word? (33) is told as 33 for
 // reference, [33] as 33 in brackets, 33R as R33, and the sign of a counterbore as this word.

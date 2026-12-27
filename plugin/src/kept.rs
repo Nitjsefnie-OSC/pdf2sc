@@ -2,9 +2,12 @@
 //! gives a plugin 64 KiB for that, so only what the table needs is kept, with short keys.
 //! Provenance: original code; the limits are SolidCraft's (docs/plugins.md, user-storage, v0.68.0).
 
+use crate::build::given::{Said, depth_of};
+use crate::build::plan::plan;
 use crate::comment::HASH;
 use crate::file::{About, Dimension, Drawing, File, Kind, Tolerance, Unit};
 use crate::measure::{misfit, tidy};
+use crate::part::Part;
 use crate::{number, short, unit};
 use serde::{Deserialize, Serialize};
 
@@ -12,7 +15,7 @@ pub const KEY: &str = "sizes";
 /// Of SolidCraft's 65,536 bytes; the rest is for the key and its quotes.
 const MAX_BYTES: usize = 64_000;
 /// A record of another form is of another version of the plugin, and is not read.
-const FORM: u32 = 2;
+const FORM: u32 = 3;
 
 fn no(b: &bool) -> bool {
     !*b
@@ -33,6 +36,12 @@ pub struct Size {
     /// The name in the file, in the words of the person.
     #[serde(rename = "w", default, skip_serializing_if = "Option::is_none")]
     pub words: Option<String>,
+    /// What stands beside the number on the drawing.
+    #[serde(rename = "b", default, skip_serializing_if = "Option::is_none")]
+    pub beside: Option<String>,
+    /// It is the depth of a hole.
+    #[serde(rename = "h", default, skip_serializing_if = "no")]
+    pub deep: bool,
     /// The parameter's name, from the table.
     #[serde(rename = "n", default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -83,6 +92,12 @@ pub struct Kept {
     /// What the person should know about the whole drawing.
     pub about: String,
     pub sizes: Vec<Size>,
+    /// The name of the part in the title block.
+    pub title: Option<String>,
+    /// How the part is built, or why it cannot be.
+    pub part: Part,
+    /// The body that was built from this table.
+    pub built: Option<String>,
 }
 
 /// What the file says about the whole drawing and what no row shows. `unit`: the line of unit.rs.
@@ -129,7 +144,7 @@ fn corrected(d: &Dimension) -> Option<String> {
     let value = first.value.map(|v| v.to_string());
     let was = match (&first.text, &value) {
         _ if first.text == d.text && first.value == d.value => {
-            return Some("its tolerance or how many times".into());
+            return Some("its tolerance, how many times, or what stands beside it".into());
         }
         (Some(text), Some(value)) if first.text == d.text => format!("\"{text}\" as {value}"),
         (Some(text), _) => format!("\"{text}\""),
@@ -140,7 +155,26 @@ fn corrected(d: &Dimension) -> Option<String> {
 }
 
 impl Size {
-    fn new(d: Dimension, drawing: &Drawing) -> Self {
+    /// What it is, as the comment of its parameter says it.
+    pub fn called(&self) -> &'static str {
+        match self.kind {
+            _ if self.deep => "a depth",
+            Kind::Length => "a length",
+            Kind::Diameter => "a diameter",
+            Kind::Radius => "a radius",
+            Kind::Angle => "an angle",
+            Kind::Note => "a note",
+        }
+    }
+
+    fn new(mut d: Dimension, drawing: &Drawing) -> Self {
+        // "9 DEEP" at a hole is a size too, though the file has it as a note.
+        let depth = drawing.unit.and_then(|u| depth_of(&d, u));
+        let deep = depth.is_some();
+        if let Some(Said { text, value, .. }) = depth {
+            (d.kind, d.about, d.unit) = (Kind::Length, None, drawing.unit);
+            (d.text, d.value) = (Some(text), Some(value));
+        }
         let sign = d.unit.map_or("", |u| u.sign());
         let others: Vec<String> = d
             .other_readings
@@ -157,6 +191,12 @@ impl Size {
             kind: d.kind,
             about: d.about,
             words: d.name.map(|n| short(&n, 80)).filter(|n| !n.is_empty()),
+            beside: d
+                .words
+                .as_ref()
+                .map(|w| short(w, 80))
+                .filter(|w| !w.is_empty()),
+            deep,
             name: None,
             own: false,
             text: d.text.map(|t| short(&t, 80)),
@@ -174,6 +214,10 @@ impl Size {
 
 impl Kept {
     pub fn new(file: File, design: Option<String>) -> Self {
+        let part = match plan(&file) {
+            Ok(plan) => Part::Can(Box::new(plan)),
+            Err(why) => Part::Cannot(why),
+        };
         let unit = unit::line(&file);
         let dimensions: Vec<Size> = file
             .dimensions
@@ -183,6 +227,7 @@ impl Kept {
         let d = file.drawing;
         let about = about(&d, unit);
         let block = d.title_block;
+        let title = block.part_name.as_ref().map(|t| short(t, 60));
         let drawing = [d.file_name, block.drawing_number, block.part_name]
             .into_iter()
             .flatten()
@@ -197,11 +242,15 @@ impl Kept {
             drawing,
             about,
             sizes: dimensions,
+            title: title.filter(|t| !t.is_empty()),
+            part,
+            built: None,
         }
     }
 
     /// The record as text, or why it cannot be kept.
     pub fn save(&self) -> Result<String, String> {
+        // What the table needs comes first; a drawing with very many lines leaves no room for its plan.
         match serde_json::to_string(self) {
             Ok(text) if text.len() <= MAX_BYTES => Ok(text),
             Ok(_) => Err("The file has too much text for one table. Split it into two files on the web page.".into()),

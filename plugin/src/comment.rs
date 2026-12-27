@@ -3,8 +3,9 @@
 //! also when the person has renamed it. What a person writes before or behind it stays.
 //! Provenance: original code.
 
-use crate::file::{Kind, Tolerance};
+use crate::file::Tolerance;
 use crate::kept::{Kept, Size};
+use std::ops::Range;
 
 const START: &str = "[pdf2sc ";
 /// How much of the drawing's hash stands in the mark.
@@ -31,21 +32,51 @@ impl Mark<'_> {
     }
 }
 
+/// Where the parts of a mark stand in its comment.
+#[derive(Clone)]
+pub struct Noted {
+    who: Range<usize>,
+    hash: Range<usize>,
+    page: u32,
+    facts: Range<usize>,
+    text: Range<usize>,
+}
+
+impl Noted {
+    /// The mark in the comment that it was found in.
+    pub fn read<'a>(&self, comment: &'a str) -> Mark<'a> {
+        let part = |r: &Range<usize>| comment.get(r.clone()).unwrap_or("");
+        Mark {
+            who: part(&self.who),
+            hash: part(&self.hash),
+            page: self.page,
+            facts: part(&self.facts).trim(),
+            text: part(&self.text),
+        }
+    }
+}
+
 /// The first mark in a comment.
-pub fn find(comment: &str) -> Option<Mark<'_>> {
+pub fn locate(comment: &str) -> Option<Noted> {
     let start = comment.find(START)?;
     let end = start + comment[start..].find(']')?;
-    let (head, facts) = comment[start + START.len()..end].split_once(':')?;
-    let (who, rest) = head.split_once(' ')?;
-    let (hash, page) = rest.split_once(" p")?;
-    let page = page.parse().ok()?;
-    (hash.len() == HASH).then_some(Mark {
+    let from = start + START.len();
+    let colon = from + comment.get(from..end)?.find(':')?;
+    let who = from..from + comment[from..colon].find(' ')?;
+    let hash = who.end + 1..who.end + 1 + comment[who.end + 1..colon].find(" p")?;
+    let page = comment[hash.end + 2..colon].parse().ok()?;
+    let (facts, text) = (colon + 1..end, start..end + 1);
+    (hash.len() == HASH).then_some(Noted {
         who,
         hash,
         page,
-        facts: facts.trim(),
-        text: &comment[start..=end],
+        facts,
+        text,
     })
+}
+
+pub fn find(comment: &str) -> Option<Mark<'_>> {
+    Some(locate(comment)?.read(comment))
 }
 
 /// `comment` with `mark` in the place of the old one, or alone.
@@ -77,21 +108,14 @@ pub fn tolerance(t: Tolerance) -> String {
     format!("{} {}", sign(t.upper), sign(t.lower))
 }
 
-pub fn kind(kind: Kind) -> &'static str {
-    match kind {
-        Kind::Length => "a length",
-        Kind::Diameter => "a diameter",
-        Kind::Radius => "a radius",
-        Kind::Angle => "an angle",
-        Kind::Note => "a note",
-    }
-}
-
 /// The mark of a size.
 pub fn mark(size: &Size, kept: &Kept) -> String {
     let unit = size.unit.map_or("", |u| u.sign());
     let text = size.text.as_deref().unwrap_or("");
-    let mut facts = vec![kind(size.kind).to_string()];
+    let mut facts = vec![size.called().to_string()];
+    if let Some(beside) = &size.beside {
+        facts.push(format!("with \"{beside}\" beside it"));
+    }
     if let Some(words) = &size.words {
         facts.push(format!("named \"{words}\""));
     }

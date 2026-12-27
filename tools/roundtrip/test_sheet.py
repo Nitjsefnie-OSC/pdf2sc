@@ -21,7 +21,7 @@ from clicks import LIST, MAKE, Host, by_name, opened, row  # noqa: E402
 BUILD, MEASURE, HOLES = ("build", {}), ("inspect.measure", {}), ("inspect.holes", {})
 INCH = 25.4
 DRILL = "thread_4_40_drill"
-LISTED = 0.089  # what the note leaves open: #43 for #4-40, from the tables that threads.rs names
+LISTED = 0.089  # what the note leaves open: #43 for #4-40, from the charts that thread_table.rs names
 
 
 def the_one(reply, said):
@@ -111,8 +111,32 @@ def gaps(host, file):
 
     said("does not name its projection", lambda f: f["drawing"].update(projection=None))
     said("not in the table of tap drills", thread("4X #10-24 UNC-2B THRU"))
+    said("not between the core and the outside of its thread", thread("4X #4-40 UNC-2B THRU, .0089 DRILL"))
     said("not said to go through", thread("4X #4-40 UNC-2B"))
     said("a place without a size", lambda f: f.update(dimensions=[d for d in f["dimensions"] if d["text"] != ".62"]))
+
+
+def another_hole(host, file):
+    """The note of a larger thread at these holes, on a sheet without a scale: the look at the built part finds it."""
+    file = copy.deepcopy(file)
+    file["drawing"]["scale"] = None
+    note = next(d for d in file["dimensions"] if d["about"] == "thread")
+    r, error = host.run(opened(file), BUILD, MEASURE)
+    assert error is None, error
+    is_the_part(the_one(r[2], r[1]["status"]), LISTED)
+    note.update(text="4X 1/4-20 UNC-2B THRU")
+    _, error = host.run(opened(file), BUILD)
+    assert "Nothing was built" in error and "is drawn smaller than that thread has it" in error, error
+
+
+def typed_count(host, file):
+    """A person types 4X into the text of the note, and the page keeps its count of one."""
+    file = copy.deepcopy(file)
+    next(d for d in file["dimensions"] if d["about"] == "thread").update(count=1)
+    r, error = host.run(opened(file), BUILD, MEASURE)
+    assert error is None, error
+    assert "counts for 4 holes, because the text of its note says so" in r[0]["part"]["text"], r[0]["part"]
+    is_the_part(the_one(r[2], r[1]["status"]), LISTED)
 
 
 def main(package, page, pdfjs, scratch):
@@ -126,7 +150,7 @@ def main(package, page, pdfjs, scratch):
     host = Host("solidcraft-cli", pathlib.Path(package).resolve(), scratch / "host")
     n = whole(host, file)
     print(f"the shop sheet: built, {shop.WIDE} x {shop.TOP + shop.ROUND} x {shop.DEEP} in, {shop.volume(LISTED):.6f} cubic inches, {n} holes at their places")
-    for test in (own_drill, without_a_place, gaps):
+    for test in (own_drill, without_a_place, another_hole, typed_count, gaps):
         test(host, file)
         print(f"{test.__name__}: ok", flush=True)
 

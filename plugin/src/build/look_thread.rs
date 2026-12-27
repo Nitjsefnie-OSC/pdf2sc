@@ -1,25 +1,99 @@
 //! A thread on the drawing and the drilled hole of the part, for the look afterwards: a drawing shows a thread at its drill,
-//! at its core or at its outside, and often at two of them. The part has the drilled hole.
+//! at its core or at its outside, and often at two of them. The part has the drilled hole. A round of another size than these
+//! is no hole of the thread, and nothing of it is moved.
 //! Provenance: original code; plane geometry.
 
-use super::page::{Line, View, dist, near};
+use super::Given;
+use super::page::{Line, P, View, dist, near};
 use super::sheet::{Lines, Marked, Sheet, Shown};
 use super::sides::{place_on, runs, toward};
-use super::unplaced::Threaded;
+use super::threads::Tap;
+use super::unplaced::{SLIP, equal, own};
+use serde::{Deserialize, Serialize};
+
+/// The least and the greatest radius in mm that a drawing gives the hole of a thread: it shows the drill, the core or the
+/// outside.
+pub fn shown_as(tap: &Tap) -> [f64; 2] {
+    [0.45 * tap.value(), 0.52 * tap.major]
+}
+
+/// A threaded hole of a view: a drawing shows it at its drill, its core or its outside, and often at two of them.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Threaded {
+    pub size: usize,
+    pub view: usize,
+    pub middle: P,
+    /// In points: as it is drawn, and as far as its thread goes, with some slack.
+    pub drawn: f64,
+    pub outside: f64,
+    /// The least and the greatest radius in mm that a drawing may give it.
+    pub radius: [f64; 2],
+}
+
+impl Threaded {
+    /// The same in points, with what a drawing may be off. `scale`: points for a mm.
+    pub fn range(&self, scale: f64) -> [f64; 2] {
+        [self.radius[0] * scale - SLIP, self.radius[1] * scale + SLIP]
+    }
+}
+
+pub fn threaded(views: &[View], sizes: &[Given]) -> Vec<Threaded> {
+    let mut out = Vec::new();
+    for s in sizes {
+        let Some(tap) = &s.tap else { continue };
+        for (view, v) in views.iter().enumerate() {
+            let Some(arc) = own(v, s) else { continue };
+            let one = |middle| Threaded {
+                size: s.size,
+                view,
+                middle,
+                drawn: arc.radius,
+                outside: 1.1 * arc.radius * tap.major / s.value,
+                radius: shown_as(tap),
+            };
+            out.extend(equal(v, arc, |_| true).into_iter().map(one));
+        }
+    }
+    out
+}
 
 /// A thread, the view that shows it from above, and the radius of the built hole in points.
 struct Hole<'a> {
     thread: &'a Threaded,
     from: &'a Shown,
     built: f64,
+    /// How small and how large the drawing may show it, in points.
+    range: [f64; 2],
+}
+
+/// Whether each thread stands at a hole that can be its own. `scale`: points for a mm.
+pub fn in_place(sheet: &Sheet, scale: f64) -> Result<(), String> {
+    for t in &sheet.threads {
+        let [low, high] = t.range(scale);
+        let how = match t.drawn {
+            r if r < low => "smaller",
+            r if r > high => "larger",
+            _ => continue,
+        };
+        return Err(format!(
+            "the hole of the thread {{{}}} is drawn {how} than that thread has it, so the note may be the one of another hole",
+            t.size
+        ));
+    }
+    Ok(())
+}
+
+/// How far the thread at this place of a view goes from its middle, in points; 0 where none is.
+pub fn reach(sheet: &Sheet, view: usize, middle: P, scale: f64) -> f64 {
+    let here = |t: &&Threaded| t.view == view && dist(t.middle, middle) < 1.5;
+    let all = sheet.threads.iter().filter(here);
+    all.map(|t| t.radius[1] * scale).fold(0.0, f64::max)
 }
 
 impl Hole<'_> {
     /// Whether a wall so far from the middle is one of this thread.
     fn has(&self, off: f64) -> bool {
-        let low = 0.85 * self.built.min(self.thread.drawn);
-        let high = self.thread.outside.max(self.built);
-        low - 0.1 < off && off < high + 0.1
+        self.range[0] <= off && off <= self.range[1]
     }
 
     /// The line at the wall of the built hole; None when it is no line of this thread.
@@ -63,6 +137,7 @@ pub fn as_built(
                 thread,
                 from,
                 built,
+                range: thread.range(scale),
             })
         })
         .collect();

@@ -21,6 +21,7 @@ pub mod prism;
 pub mod sheet;
 pub mod sides;
 pub mod steps;
+pub mod thread_table;
 pub mod threads;
 pub mod turned;
 pub mod unplaced;

@@ -20,7 +20,7 @@ from clicks import Host  # noqa: E402
 SAID = {
     "01-plate": "only one view. How thick is it?",
     "02-bracket": "a place without a size (the front view, about 4 in from its upper end)",
-    "03-shaft": "a diameter without a size (about 1.75 in wide in the side view; ",
+    "03-shaft": "a diameter without a size (about 1.75 in wide in the side view)",
     "04-tolerances": "an angle (angle_1 (90 deg))",
     "05-angles": "an angle (angle_1 (135 deg))",
     "06-turned": "a diameter without a size (about 18 mm wide in the side view)",

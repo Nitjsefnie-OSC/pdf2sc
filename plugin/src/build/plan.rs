@@ -4,15 +4,16 @@
 
 use super::frame::located;
 use super::given::{Turn, given, groups};
+use super::look_thread::threaded;
 use super::num::{named, sizes_in};
 use super::over::passed_over;
 use super::page::{P, bounds, views_of};
 use super::prism::prism;
 use super::sheet::{Section, Sheet};
 use super::steps::Step;
-use super::threads::{NO_DEPTH, NOT_LISTED, Tap, WORD};
+use super::threads::{COUNTS, NO_DEPTH, NOT_LISTED, RANGE, Tap, WORD};
 use super::turned::{hatching, turned, turned_view, without_marks};
-use super::unplaced::{only_for_reference, placed, threaded};
+use super::unplaced::{only_for_reference, placed};
 use super::{Given, Res, Stop, stop};
 use crate::file::{About, Drawing, File, Kind, Projection, Unit};
 use crate::measure::tidy;
@@ -133,12 +134,17 @@ fn drawn(file: &File, first: bool) -> Res<Plan> {
     let mut assumed = only_for_reference(&mut all, side.is_some())?;
     let mut sizes = all.used.clone();
     // What is for reference only is not used, but it may be what the person looks for.
-    let hint = |why: Stop| match all.aside.first() {
-        Some((s, _)) if why.rule.contains("without a size") => Stop {
-            about: format!("{}; {} is only for reference", why.about, s.name()),
-            ..why
-        },
-        _ => why,
+    let hint = |why: Stop| {
+        // A length is no help at a round.
+        let round = !why.rule.contains("place");
+        let is = |s: &&(Given, bool)| matches!(s.0.kind, Kind::Diameter | Kind::Radius) == round;
+        match all.aside.iter().find(is) {
+            Some((s, _)) if why.rule.contains("without a size") => Stop {
+                about: format!("{}; {} is only for reference", why.about, s.name()),
+                ..why
+            },
+            _ => why,
+        }
     };
     let hatched = (0..views.len()).find(|i| hatching(&groups, &views[*i]) >= HATCH);
     let (draft, section) = match side {
@@ -229,7 +235,13 @@ fn advice(rule: &str) -> &'static str {
             "The builder takes one part on one sheet, without details in another scale."
         }
         NOT_LISTED => {
-            "The drawing does not say the drill, and the builder has none for this thread. Write it into the note on the web page, such as #4-40 THRU, .089 DRILL."
+            "The drawing does not say the drill, and the builder has none for this thread. Write it into the note on the web page, such as #4-40 THRU, .089 DRILL; a metric thread with its pitch, such as M6x1."
+        }
+        RANGE => {
+            "Look at the note on the drawing again, and correct the thread or the drill on the web page."
+        }
+        COUNTS => {
+            "How many holes have it? Correct the note, or how many times it is there, on the web page."
         }
         NO_DEPTH => {
             "Does it go through? Then write THRU into the note on the web page. How deep the drill goes in a thread with a depth, the builder does not know."

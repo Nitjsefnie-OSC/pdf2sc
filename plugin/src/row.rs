@@ -38,6 +38,8 @@ pub struct Row {
     pub unsure: bool,
     /// It was assumed, and the person has another value in the design, which is the one to build with.
     pub changed: bool,
+    /// And that one is not between the core and the outside of its thread.
+    pub unfit: bool,
     /// It is in the design and not in the file.
     pub gone: bool,
     /// Its name is not the one that the file gives it.
@@ -200,8 +202,15 @@ fn offer(row: &mut Row, found: &Found, size: &Size, read: &number::Size, mark: &
         }
         (Found::Ours(_), Ok(Some(c))) if c.value.is_some() && size.assumed() => {
             (row.settled, row.changed) = (true, true);
-            "You have another drill in the design, and the part gets that one. Tick it to go back to the usual one."
-                .into()
+            row.unfit = !p.value.is_some_and(|v| size.fits(v));
+            let unfit = if row.unfit {
+                " It is not between the core and the outside of the thread: look at it again."
+            } else {
+                ""
+            };
+            format!(
+                "You have another drill in the design, and the part gets that one.{unfit} Tick it to go back to the usual one."
+            )
         }
         (Found::Ours(_), Ok(Some(c))) if c.value.is_some() => {
             "Different in the design. Tick it to change it.".into()

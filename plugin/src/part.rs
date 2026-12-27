@@ -28,6 +28,10 @@ const MOST_CALLS: usize = 256;
 fn called(rows: &[Row], i: usize) -> String {
     match rows.get(i) {
         Some(r) if r.name.is_empty() => r.size.clone(),
+        Some(r) if r.unfit => format!(
+            "{} ({}, as you have it in the design, which is not between the core and the outside of the thread)",
+            r.name, r.design
+        ),
         Some(r) if r.changed => format!("{} ({}, as you have it in the design)", r.name, r.design),
         Some(r) => format!("{} ({})", r.name, r.size),
         None => format!("size {}", i + 1),

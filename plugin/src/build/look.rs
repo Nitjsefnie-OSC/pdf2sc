@@ -4,7 +4,7 @@
 //! apart. The page's points are used to compare, never for a size.
 //! Provenance: original code, the same rules as tools/roundtrip/looks.py of this repository; plane geometry.
 
-use super::look_thread::as_built;
+use super::look_thread::{as_built, in_place, reach};
 use super::page::{Arc, Line, P, View, dist, near};
 use super::places::AGREE;
 use super::sheet::{Lines, Marked, Sheet};
@@ -208,14 +208,21 @@ impl Built {
 
 /// Does the middle line belong to a round of the built part, and end where that ends? Either it goes through
 /// the middle of a circle, or it runs between the two sides of a round that another view shows as a circle.
-fn on_middle(line: &Line, part: &Built, all: &[Built], side: bool) -> bool {
+/// `thread`: how far the thread at a place of the page goes.
+fn on_middle(
+    line: &Line,
+    part: &Built,
+    all: &[Built],
+    side: bool,
+    thread: impl Fn(P) -> f64,
+) -> bool {
     let (a, b) = *line;
     let long = dist(a, b);
     let across =
         |c: P| ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])).abs() / long;
     let through = |(c, r): &(P, f64)| {
         let c = part.place(*c);
-        let far = r * part.scale + BEYOND;
+        let far = thread(c).max(r * part.scale) + BEYOND;
         across(c) < NEAR && dist(a, c) < far && dist(b, c) < far
     };
     let v = &part.view;
@@ -311,6 +318,7 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
     if !sizes.iter().all(|(p, m)| near(*p, m * scale, 1.5)) {
         return Err("a view is larger or smaller than on the drawing".into());
     }
+    in_place(sheet, scale)?;
     let built = sheet
         .views
         .iter()
@@ -375,10 +383,11 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
             });
         }
         let middles = &on.middles;
+        let thread = |at: P| reach(sheet, i, at, scale);
         if !middles
             .lines
             .iter()
-            .all(|l| on_middle(l, part, &built, side))
+            .all(|l| on_middle(l, part, &built, side, thread))
             || !middles.arcs.iter().all(|c| part.pitch(c))
         {
             return wrong("has a middle line where the part has no round");

@@ -4,7 +4,7 @@
 
 **Why.** Shop drawings write `4X #4-40 UNC-2B THRU` and no drill. Until now such a hole was a diameter without a size, and the whole part was refused.
 
-**The table** is in [threads.rs](../../plugin/src/build/threads.rs): 20 inch threads from #0-80 to 1/2-20, 18 metric ones from M1.6 to M14.
+**The table** is in [thread_table.rs](../../plugin/src/build/thread_table.rs): 20 inch threads from #0-80 to 1/2-20, 18 metric ones from M1.6 to M14.
 - **From two public charts, read on 2026-12-27:** [Drill and Tap Chart](https://medesign.seas.upenn.edu/index.php/Guides.TapDrillChart), University of Pennsylvania, and [Tap & Drill Chart](https://web.mae.ufl.edu/designlab/Lab%20Assignments/EML2322L%20Tap%20Drill%20Chart.pdf), LittleMachineShop.com, pages 1 and 2.
 - **Only what stands in both, with the same drill.** 10-24 is #25 in one chart and #22 in the other, so it is a question.
 - **The columns for 75 % of the thread.** The second chart also has a column for 50 % and recommends it for steel. A person who wants that changes the size.
@@ -13,8 +13,11 @@
 
 **Shown and changeable.**
 - The panel says "Assumed", the thread, the drill and where it is from, before the part is built. The result says it again, and so does the comment of the parameter.
-- A drill in the note wins. So does one that the person changed in the design before building: the part gets it and is compared with it.
-- **A question, never an assumption:** a thread that is not in the table, a thread that is not said to go through, another word in the note (`HELICOIL`), a thread that fits no group of equal holes or more than one.
+- A drill in the note wins, also for a thread that is not in the table. So does one that the person changed in the design before building: the part gets it and is compared with it.
+- **A drill has to fit its thread:** wider than the core, narrower than the outside. The core is the outside less 1.082532 pitches, and a numbered size has an outside of 0.060 in and 0.013 in more for each number ([Unified Thread Standard](https://en.wikipedia.org/wiki/Unified_Thread_Standard), [ISO metric screw thread](https://en.wikipedia.org/wiki/ISO_metric_screw_thread)). Another number in the note is a question. In the design it is the choice of the person: the part gets it, and the panel and the result say that it does not fit.
+- **The hole on the drawing has to be one of that thread:** drawn at the drill, the core or the outside. The builder compares them when it chooses the holes, if the file has a scale, and always after building. A hole of another size is refused.
+- **How many:** `4X` in the text of the note counts when the file has the note once, and that is said. Two different numbers are a question.
+- **A question, never an assumption:** a thread that is not in the table and has no drill, a thread that is not said to go through, another word in the note (`HELICOIL`), a thread that fits no group of equal holes or more than one.
 - The thread is not cut. The hole has the size of the drill and carries the name of the thread.
 
 **Other things that are taken for granted, and said the same way.**

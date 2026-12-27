@@ -202,6 +202,49 @@ fn a_thread_without_a_drill_is_a_hole_with_an_assumption_that_can_be_changed() {
 }
 
 #[test]
+fn a_thread_counts_as_often_as_its_text_or_typ_says() {
+    let mut file = shop();
+    let all = file["dimensions"].as_array_mut().unwrap();
+    let note = all.iter_mut().find(|d| d["about"] == "thread").unwrap();
+    note["count"] = json!(1);
+    assert!(told(&file).contains("counts for 4 holes, because the text of its note says so"));
+    let mut typ = file.clone();
+    for d in typ["dimensions"].as_array_mut().unwrap() {
+        if d["about"] == "thread" {
+            d["text"] = json!("#4-40 UNC-2B THRU TYP");
+        }
+    }
+    let text = told(&typ);
+    assert!(
+        text.contains("thread_4_40_drill (Ø.0890 in) counts for 4 equal rounds"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_hole_for_reference_keeps_its_depth() {
+    let mut file = plate();
+    file["dimensions"][1]["words"] = json!("for reference");
+    let text = told(&file);
+    assert!(
+        text.starts_with("Will be built") && text.contains("(9 mm deep) deep"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_length_for_reference_is_no_hint_for_a_hole() {
+    let mut file = shop();
+    let all = file["dimensions"].as_array_mut().unwrap();
+    all.retain(|d| d["about"] != "thread");
+    let text = told(&file);
+    assert!(
+        text.contains("a circle without a size") && !text.contains("only for reference"),
+        "{text}"
+    );
+}
+
+#[test]
 fn a_drill_in_the_note_is_no_assumption_and_an_unknown_thread_is_one_question() {
     let text = told(&threaded("M6 THRU, 5.2 DRILL"));
     assert!(text.starts_with("Will be built"), "{text}");
@@ -233,7 +276,7 @@ fn the_shop_sheet_is_a_part_with_all_that_was_taken_for_granted() {
         "the wide end of a counterbore",
         "Assumed: ",
         "because TYP stands beside it",
-        ".0890 in is the usual one, from two public tables",
+        ".0890 in is the usual one for 75 % of the thread, from two public tables",
         "Not built: ",
         "which the drawing has for reference only",
         "17 lines of the sheet (its frame",

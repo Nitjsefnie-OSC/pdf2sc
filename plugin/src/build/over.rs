@@ -2,8 +2,8 @@
 //! the lines of a size. They are counted and told before and after the part is built.
 //! Provenance: original code; the distances are those of our own drawings (tools/roundtrip/sheet.py).
 
+use super::look_thread::Threaded;
 use super::page::{Arc, Group, Line, P, View, circle, dist, near, outlines};
-use super::unplaced::Threaded;
 use super::{Given, Res};
 use crate::file::Kind;
 

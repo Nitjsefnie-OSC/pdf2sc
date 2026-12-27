@@ -5,6 +5,7 @@
 use super::corners::{Side, outline, spot};
 use super::cut::cut;
 use super::explain::{Floor, explained, hidden_too, shown};
+use super::look_thread::threaded;
 use super::num::Num;
 use super::outer::{Loop, outer_loop};
 use super::page::{Arc, P, View};
@@ -12,7 +13,6 @@ use super::places::{Round, Solver};
 use super::sheet::Section;
 use super::sides::{roles, runs, toward};
 use super::steps::{Cut, How, Script};
-use super::unplaced::threaded;
 use super::windows::{crossings, goes_through, stands_up, windows_of};
 use super::{Draft, Given, Res, stop};
 use std::collections::BTreeSet;

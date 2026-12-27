@@ -2,7 +2,7 @@
 //! Provenance: original code; the fields are those of docs/format.md.
 
 use super::page::{Arc, Group, P};
-use super::threads::{Thread, thread};
+use super::threads::{COUNTS, Thread, counts, thread};
 use super::{Depth, Given, Res, stop};
 use crate::file::{About, Dash, Dimension, Drawing, File, Kind, Unit};
 use crate::measure::tidy;
@@ -164,8 +164,35 @@ pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
 pub struct Note {
     pub size: usize,
     pub count: u32,
+    /// The text of the note says how many, and the file only one.
+    pub counted: bool,
     pub confirmed: bool,
     pub thread: Thread,
+}
+
+/// `4X` in the text counts where the file has the note once, as when the text was typed. Other numbers are a question.
+fn note(size: usize, d: &Dimension, text: &str, unit: Unit) -> Note {
+    let field = d.count as u32;
+    let said = counts(text);
+    let count = match said.as_slice() {
+        [] => Some(field),
+        &[n] if n > 0 && (field == 1 || field == n) => Some(n),
+        _ => None,
+    };
+    let thread = if count.is_some() {
+        thread(text, unit)
+    } else {
+        let said: Vec<String> = said.iter().map(u32::to_string).collect();
+        let about = format!("{} in its text, {field} beside it", said.join(" and "));
+        Thread::Open(COUNTS, about)
+    };
+    Note {
+        size,
+        count: count.unwrap_or(field),
+        counted: count.is_some_and(|n| n != field),
+        confirmed: d.confirmed,
+        thread,
+    }
 }
 
 #[derive(Default)]
@@ -217,12 +244,7 @@ pub fn given(file: &File, turn: &Turn) -> Res<Sizes> {
                 }
             }
             if let (Some(About::Thread), Some(text)) = (d.about, d.text.as_deref()) {
-                out.threads.push(Note {
-                    size,
-                    count: d.count as u32,
-                    confirmed: d.confirmed,
-                    thread: thread(text, unit),
-                });
+                out.threads.push(note(size, d, text, unit));
             }
             continue;
         }
@@ -246,6 +268,11 @@ pub fn given(file: &File, turn: &Turn) -> Res<Sizes> {
             wider,
             tap: None,
         };
+        let mut depths = (0..file.dimensions.len())
+            .filter(|i| whose(&file.dimensions[*i]) == Some(size))
+            .filter_map(|i| Some((i, depth_of(&file.dimensions[i], unit)?.value * factor)));
+        one.depth = depths.next().map(|(size, value)| Depth { size, value });
+        let two = depths.next().is_some();
         if for_reference(d) {
             out.aside.push((one, d.confirmed && d.value.is_some()));
             continue;
@@ -262,11 +289,7 @@ pub fn given(file: &File, turn: &Turn) -> Res<Sizes> {
         if d.kind == Kind::Angle {
             return refuse("an angle");
         }
-        let mut depths = (0..file.dimensions.len())
-            .filter(|i| whose(&file.dimensions[*i]) == Some(size))
-            .filter_map(|i| Some((i, depth_of(&file.dimensions[i], unit)?.value * factor)));
-        one.depth = depths.next().map(|(size, value)| Depth { size, value });
-        if depths.next().is_some() {
+        if two {
             return refuse("two depths for one hole");
         }
         out.used.push(one);

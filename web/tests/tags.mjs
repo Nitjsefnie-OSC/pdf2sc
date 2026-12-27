@@ -1,5 +1,5 @@
 // The tags on the drawing (#31): the value as it stands there, a sign only where the page is not sure, and never over
-// a number of the drawing. On the fourteen drawings of tests/drawings, as large as on a phone and on a desktop.
+// a number of the drawing. On all drawings of tests/drawings, as large as on a phone and on a desktop.
 // Usage: node web/tests/tags.mjs <built page>. Original code, no packages.
 
 import assert from "node:assert/strict";

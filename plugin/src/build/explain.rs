@@ -3,11 +3,11 @@
 //! lies, and names the reason. Whether each line also runs as far as it should is asked of the built part.
 //! Provenance: original code, the same rules as tools/roundtrip/explain.py of this repository.
 
+use super::look_thread::Threaded;
 use super::outer::Loop;
 use super::page::{Line, P, dist, near};
 use super::places::Solver;
 use super::sides::{runs, toward};
-use super::unplaced::Threaded;
 use super::{Res, stop};
 
 /// The bottom of a hole: the view that shows the hole, and how far along its axis it lies, from 0 at the lowest end of the

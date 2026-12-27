@@ -4,14 +4,17 @@
 //! Provenance: original code. The scale of the paper only says which round is meant, never how large it is.
 
 use super::given::{Note, Sizes};
+use super::look_thread::shown_as;
 use super::page::{Arc, P, View, circle, dist, near};
 use super::threads::{Tap, Thread};
 use super::{Given, Res, stop};
 use crate::file::Kind;
-use serde::{Deserialize, Serialize};
 
 /// Points: equal rounds of a view, as in places.rs.
 const EQUAL: f64 = 0.12;
+
+/// Points: how much smaller or larger than it is a round may be drawn.
+pub const SLIP: f64 = 0.7;
 
 /// Equal rounds of one view without a size.
 struct Open {
@@ -23,7 +26,7 @@ struct Open {
 }
 
 /// The arc of a view that a size stands at.
-fn own<'a>(view: &'a View, s: &Given) -> Option<&'a Arc> {
+pub fn own<'a>(view: &'a View, s: &Given) -> Option<&'a Arc> {
     let (centre, r) = circle(&s.points)?;
     let fits = |a: &&Arc| dist(a.centre, centre) < 1.0 && near(a.radius, r, 1.0);
     view.arcs.iter().find(fits)
@@ -34,7 +37,7 @@ fn is_round(s: &Given) -> bool {
 }
 
 /// The middles of the rounds of a view that are like this one.
-fn equal(view: &View, like: &Arc, free: impl Fn(&Arc) -> bool) -> Vec<P> {
+pub fn equal(view: &View, like: &Arc, free: impl Fn(&Arc) -> bool) -> Vec<P> {
     let mut out: Vec<P> = Vec::new();
     for a in &view.arcs {
         let same = a.whole() == like.whole() && near(a.radius, like.radius, EQUAL);
@@ -115,6 +118,10 @@ fn times(n: usize) -> String {
     format!("{n} {}", if n == 1 { "time" } else { "times" })
 }
 
+fn by_typ(name: &str, n: usize) -> String {
+    format!("{name} counts for {n} equal rounds of its view, because TYP stands beside it")
+}
+
 /// TYP at a round: it counts for all equal ones of its view that have no size of their own.
 fn typical(views: &[View], sizes: &mut [Given], told: &mut Vec<String>) {
     for i in 0..sizes.len() {
@@ -131,10 +138,7 @@ fn typical(views: &[View], sizes: &mut [Given], told: &mut Vec<String>) {
             .collect();
         let n = equal(view, arc, |a| !others.contains(&a.id)).len();
         if n > 1 {
-            told.push(format!(
-                "{} counts for {n} equal rounds of its view, because TYP stands beside it",
-                sizes[i].name()
-            ));
+            told.push(by_typ(&sizes[i].name(), n));
             sizes[i].count = n as u32;
         }
     }
@@ -154,7 +158,7 @@ fn fitting(open: &[Open], want: &Wanted, scale: Option<f64>) -> Vec<usize> {
     let fits = |o: &Open| {
         let many = o.middles.len() == want.count as usize || want.typical && want.count == 1;
         let size = scale.is_none_or(|by| {
-            let slip = 0.7 * by;
+            let slip = SLIP * by;
             want.radius[0] - slip <= o.radius * by && o.radius * by <= want.radius[1] + slip
         });
         o.whole == want.whole && many && size
@@ -242,17 +246,26 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
             whole: true,
             count: note.count,
             typical: tap.typical,
-            // A drawing shows the drilled hole, the core of the thread or its outside.
-            radius: [0.45 * hole.value, 0.52 * tap.major],
+            radius: shown_as(tap),
         };
         let found = fitting(&open, &want, scale);
         let none = "a thread that fits no group of equal holes";
         let o = &open[take(note.size, name, note.count as usize, &found, none)?];
         hole.points = marks(o.middles[0], o.radius);
         hole.count = o.middles.len() as u32;
+        if note.counted {
+            told.push(format!(
+                "{} counts for {} holes, because the text of its note says so",
+                hole.name(),
+                note.count
+            ));
+        }
+        if hole.count > note.count {
+            told.push(by_typ(&hole.name(), hole.count as usize));
+        }
         if tap.assumed {
             told.push(format!(
-                "the drill of the thread {}, {}: the drawing does not say it, and {} {} is the usual one, from two public tables",
+                "the drill of the thread {}, {}: the drawing does not say it, and {} {} is the usual one for 75 % of the thread, from two public tables",
                 tap.name,
                 hole.name(),
                 tap.text,
@@ -262,36 +275,6 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
         out.push(hole);
     }
     Ok((out, told))
-}
-
-/// A threaded hole of a view: a drawing shows it at its drill, its core or its outside, and often at two of them.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Threaded {
-    pub size: usize,
-    pub view: usize,
-    pub middle: P,
-    /// In points: as it is drawn, and as far as its thread goes, with some slack.
-    pub drawn: f64,
-    pub outside: f64,
-}
-
-pub fn threaded(views: &[View], sizes: &[Given]) -> Vec<Threaded> {
-    let mut out = Vec::new();
-    for s in sizes {
-        let Some(tap) = &s.tap else { continue };
-        for (view, v) in views.iter().enumerate() {
-            let Some(arc) = own(v, s) else { continue };
-            let one = |middle| Threaded {
-                size: s.size,
-                view,
-                middle,
-                drawn: arc.radius,
-                outside: 1.1 * arc.radius * tap.major / s.value,
-            };
-            out.extend(equal(v, arc, |_| true).into_iter().map(one));
-        }
-    }
-    out
 }
 
 #[cfg(test)]

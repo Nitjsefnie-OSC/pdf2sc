@@ -3,8 +3,8 @@
 //! Provenance: original code, the same rules as tools/roundtrip/looks.py of this repository.
 
 use super::Given;
+use super::look_thread::{Threaded, threaded};
 use super::page::{Arc, Group, Line, P, Role, View, circle, dist, near};
-use super::unplaced::{Threaded, threaded};
 use crate::file::Kind;
 use serde::{Deserialize, Serialize};
 

@@ -4,6 +4,7 @@
 
 use crate::build::given::{Said, depth_of};
 use crate::build::plan::plan;
+use crate::build::thread_table::between;
 use crate::build::threads::Tap;
 use crate::comment::HASH;
 use crate::file::{About, Dimension, Drawing, File, Kind, Tolerance, Unit};
@@ -33,6 +34,9 @@ pub struct Tapped {
     /// The drawing does not say the drill.
     #[serde(rename = "a", default, skip_serializing_if = "no")]
     pub assumed: bool,
+    /// Its core and its outside in mm.
+    #[serde(rename = "r")]
+    pub range: [f64; 2],
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -188,6 +192,12 @@ impl Size {
         self.tap.as_ref().is_some_and(|t| t.assumed)
     }
 
+    /// Whether its thread can be cut into a hole of this size, in mm.
+    pub fn fits(&self, drill: f64) -> bool {
+        let range = self.tap.as_ref().map(|t| t.range);
+        range.is_none_or(|[core, outside]| between(core, outside, drill))
+    }
+
     fn new(mut d: Dimension, drawing: &Drawing, tap: Option<&Tap>) -> Self {
         // "9 DEEP" at a hole is a size too, though the file has it as a note.
         let depth = drawing.unit.and_then(|u| depth_of(&d, u));
@@ -205,6 +215,7 @@ impl Size {
                 name: t.name.clone(),
                 note: short(&note, 80),
                 assumed: t.assumed,
+                range: [t.core, t.major],
             }
         });
         let sign = d.unit.map_or("", |u| u.sign());

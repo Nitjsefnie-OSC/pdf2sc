@@ -1,0 +1,22 @@
+[package]
+name = "pdf2sc-reader"
+description = "Reads the texts, lines and arcs of a PDF drawing, for the importer, and later for the web page and a command line tool"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# hayro (MIT or Apache-2.0) reads the PDF, walks through its pages and paints them. All of it is Rust.
+[dependencies]
+hayro = { version = "0.10", optional = true }
+hayro-interpret = "0.10"
+
+# serde_json (MIT or Apache-2.0) prints what was found, for web/tests/readers.mjs.
+[dev-dependencies]
+serde_json = "1"
+
+[features]
+# Paints the page as a PNG picture.
+picture = ["dep:hayro"]

@@ -1,4 +1,4 @@
-# pdf2sc: from an old shop drawing to a SolidCraft part
+# pdf2sc: from a shop drawing to a SolidCraft part
 
 **Alpha: an early version, to try out and to help with.** pdf2sc reads the sizes on a shop drawing, you check and correct them, and a plugin builds the part in [SolidCraft](https://solidcraft.io), with sizes that you can change.
 
@@ -70,4 +70,4 @@ Then its lines and texts are still in the file, and the page can read the sizes.
 
 ## Rules
 
-Built clean room: no code, files or output of other CAD programs, and only drawings that may be shared ([AGENTS.md](AGENTS.md)). Independent of Tangency Labs, the makers of SolidCraft. Licence: Apache-2.0.
+Built clean room: no code, files or output of other CAD programs, and only drawings that may be shared ([AGENTS.md](AGENTS.md)). Independent of Tangency Labs, the makers of SolidCraft. Licence: Apache-2.0. The test drawings that are not ours are not under it: [tests/README.md](tests/README.md) names the source and the licence of each.

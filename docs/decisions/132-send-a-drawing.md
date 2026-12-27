@@ -26,7 +26,7 @@
 **Open, for the owner.**
 - AGENTS.md says "Never commit a customer's or user's drawing". Read strictly, a public drawing (CC0) may not go into the repository either. That sentence is not changed here; the pull request proposes another one, by which a public drawing may go in after a person looked at it.
 - Whether the account is on the Workers Free plan, on which the cost of $0 rests.
-- Whether 12 months, 5 GB and 40 sendings a day are right.
+- Whether 12 months, 5 GB and 40 sendings a day are right. How much may come in a day: [room for weeks](132-room-for-weeks.md).
 
 **Known gaps.** Nobody checks whether a sender may really share the drawing. A sender with many addresses can use up the 40 places of a day. A file can be a true PDF and still be hostile, which is why it is only read without a network.
 

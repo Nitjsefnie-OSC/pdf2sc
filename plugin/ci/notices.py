@@ -1,8 +1,8 @@
 """THIRD-PARTY.txt names each crate that is built into the plugin, with its version and licence, and nothing else; each
-licence is one that AGENTS.md allows: python3 -I notices.py
+licence is one that AGENTS.md allows: python3 -I notices.py [folder of the plugin [name of its package]]
 
 Cargo says which crates those are: the ordinary dependencies for WebAssembly, without the macros, which run only while it is
-built. Cargo does not see what is inside of Rust's own library: that part and the texts of the licences are put there by hand,
+built. The rules that the web page gets (page/) may have no others: its licences.txt has the same text. Cargo does not see what is inside of Rust's own library: that part and the texts of the licences are put there by hand,
 and only the notice of its Unicode tables is looked for here. Original code."""
 
 import json
@@ -12,7 +12,8 @@ import subprocess
 import sys
 
 PLUGIN = pathlib.Path(__file__).resolve().parents[1]
-ALLOWED = {"MIT", "Apache-2.0"}
+# The last three ask for their notice only, as MIT does (docs/decisions/166-open-a-pdf.md).
+ALLOWED = {"MIT", "Apache-2.0", "BSD-3-Clause", "Zlib", "Unicode-3.0"}
 # Rust's REUSE.toml has these tables under Unicode-3.0 only. It asks for the copyright and the permission notice.
 UNICODE = ("of Rust {rust} (Unicode-3.0)", "UNICODE LICENSE V3", "Copyright © 1991-2024 Unicode, Inc.",
            "Permission is hereby granted, free of charge, to any person obtaining a\ncopy of data files",
@@ -31,7 +32,12 @@ def built_in(metadata):
             continue
         seen.add(this)
         todo += [d["pkg"] for d in nodes[this]["deps"] if any(k["kind"] is None for k in d["dep_kinds"])]
-    return {(p["name"], p["version"], p["license"]) for p in map(packages.get, seen - {root})}
+    # A package without a source is one of this repository.
+    return {(p["name"], p["version"], p["license"]) for p in map(packages.get, seen - {root}) if p.get("source", "") is not None}
+
+
+def allowed(licence):
+    return any(set(way.split(" AND ")) <= ALLOWED for way in (licence or "").replace("/", " OR ").split(" OR "))
 
 
 def problems(crates, text, rust):
@@ -39,7 +45,7 @@ def problems(crates, text, rust):
     out = [f"not in THIRD-PARTY.txt: {' '.join(map(str, c))}" for c in sorted(crates - listed)]
     out += [f"in THIRD-PARTY.txt, but not in the plugin: {' '.join(c)}" for c in sorted(listed - crates)]
     out += [f"{name}: the licence {licence} needs a look" for name, _, licence in sorted(crates)
-            if not ALLOWED & set((licence or "").split(" OR "))]
+            if not allowed(licence)]
     if f"\n- Rust {rust}:" not in text:
         out.append(f"THIRD-PARTY.txt is for another Rust than {rust}: its library is in the plugin too. Read its REUSE.toml, "
                    "library/Cargo.lock and COPYRIGHT-library.html again")
@@ -48,15 +54,23 @@ def problems(crates, text, rust):
     return out
 
 
-def main():
-    ask = ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", "wasm32-unknown-unknown"]
-    metadata = json.loads(subprocess.run(ask, cwd=PLUGIN, check=True, capture_output=True, text=True).stdout)
-    rust = subprocess.run(["rustc", "--version"], cwd=PLUGIN, check=True, capture_output=True, text=True).stdout.split()[1]
-    crates = built_in(metadata)
-    found = problems(crates, (PLUGIN / "THIRD-PARTY.txt").read_text(encoding="utf-8"), rust)
+def main(plugin=PLUGIN, name="pdf2sc-plugin"):
+    def of(folder, name):
+        ask = ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", "wasm32-unknown-unknown"]
+        metadata = json.loads(subprocess.run(ask, cwd=folder, check=True, capture_output=True, text=True).stdout)
+        metadata["resolve"]["root"] = next(p["id"] for p in metadata["packages"] if p["name"] == name)
+        return built_in(metadata)
+
+    plugin = pathlib.Path(plugin).resolve()
+    rust = subprocess.run(["rustc", "--version"], cwd=plugin, check=True, capture_output=True, text=True).stdout.split()[1]
+    crates = of(plugin, name)
+    found = problems(crates, (plugin / "THIRD-PARTY.txt").read_text(encoding="utf-8"), rust)
+    if plugin == PLUGIN:
+        more = of(PLUGIN / "page", "pdf2sc-page") - crates
+        found += [f"in the rules of the page, but not in the plugin: {' '.join(map(str, c))}" for c in sorted(more)]
     print("\n".join(found) or f"notices: ok, {len(crates)} crates and Rust {rust}")
     return 1 if found else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(*sys.argv[1:]))

@@ -3,9 +3,11 @@
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { png } from "./files.mjs";
 import { sleep, test } from "./hands.mjs";
+import * as more from "./made-more.mjs";
 import * as photos from "./photos.mjs";
 
 const j = JSON.stringify;
@@ -106,6 +108,24 @@ await test("other photos that hold a place", {}, async (h) => {
   await keeps(h, "webp", "six.webp", photos.webp(await inPage(h, "image/webp"), 6, W, H));
   await keeps(h, "avif", "lying.avif", photos.heif());
   assert.deepEqual((await seen(h, "avif", photos.heif())).slice(0, 2), [H, W], "the AVIF lies on its side");
+});
+
+await test("ordinary files of each kind look the same", {}, async (h) => {
+  const { onlyPicture } = await import(pathToFileURL(resolve(process.argv[2], "only-picture.js")));
+  const same = async (kind, b, name) => {
+    const out = Buffer.from(onlyPicture(kind, new Uint8Array(b)));
+    assert.ok(!out.includes("PLACE"), name);
+    const before = await seen(h, kind, b);
+    assert.deepEqual(await seen(h, kind, out), before, name);
+    return before;
+  };
+  for (const how of more.BMPS) for (const notes of [false, true]) await same("bmp", more.bmp({ ...how, notes }), JSON.stringify({ ...how, notes }));
+  for (const loose of [false, true]) {
+    assert.deepEqual((await same("avif", more.heif("avif", more.phone("avif", loose), 3, { loose }), `tiles ${loose}`)).slice(0, 2), [160, 480]);
+    await same("avif", more.heif("avif", more.clear("avif"), 1, { loose }), `clear ${loose}`);
+    await same("avif", more.moving("avif", loose), `moving ${loose}`);
+  }
+  await keeps(h, "bmp", "notes.bmp", more.bmp({ notes: true }));
 });
 
 await test("a photo that cannot be cleaned", {}, async (h) => {

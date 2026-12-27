@@ -1,0 +1,43 @@
+// The part of SolidCraft's plugin contract that this importer uses, with names and types unchanged, from
+// SolidCraft v0.75.0, crates/craft-plugin/wit/plugin.wit (https://github.com/tangency-labs/solidcraft,
+// Apache-2.0). Its guide for plugin authors says to copy this file. Left out: what we do not call.
+// Only the world at the end is ours: what is not in it, the plugin cannot reach.
+package craft:plugin@0.2.0;
+
+interface types {
+    type json = string;
+    record command-failure { command: string, reason: string }
+    record field-failure { field: string, reason: string }
+    variant plugin-error {
+        permission-denied(string),
+        command-failed(command-failure),
+        limit-exceeded(string),
+        invalid-manifest(field-failure),
+        invalid-input(field-failure),
+        trap(string),
+        cancelled,
+        unsupported(string),
+    }
+}
+// The file that the person opened, and no other one.
+interface source {
+    use types.{plugin-error};
+    record file-info { name: string, size: u64 }
+    read: func(path: string, offset: u64, len: u32) -> result<list<u8>, plugin-error>;
+}
+// The new design.
+interface design {
+    use types.{plugin-error};
+    write: func(bytes: list<u8>) -> result<_, plugin-error>;
+}
+interface importer {
+    use types.{json, plugin-error};
+    use source.{file-info};
+    import-file: func(entry: string, file: file-info, options: json) -> result<json, plugin-error>;
+}
+
+world pdf2sc-importer {
+    import source;
+    import design;
+    export importer;
+}

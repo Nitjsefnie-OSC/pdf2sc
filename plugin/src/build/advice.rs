@@ -15,7 +15,7 @@ use super::views::{EITHER as EITHER_VIEW, NO_LINE_UP, NOT_THERE, SMALL_SHAPE};
 use super::walls::NO_DEPTH_AT_ALL;
 
 /// What the person can do about it, by the rule.
-fn advice(rule: &str) -> &'static str {
+pub fn advice(rule: &str) -> &'static str {
     match rule {
         "no lines of the drawing in the file" => {
             "Open your work on the web page again, let it write the lines of the drawing into the file (step 3), and save it. A scan or a photo has no such lines."

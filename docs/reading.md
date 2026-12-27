@@ -15,6 +15,8 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `4X Ø9`, `4 x 9` | the same size four times |
 | `±0.1`, `+0.1` over `-0.05`, `+0.021 0` | tolerance |
 | `.500 -.001` with `+.002` right above its end, or the size on the upper row | the tolerance, as when the size stands between the two rows. A `0` or `.000` in such a place is never a size of its own |
+| `1.21-.02`, `Ø.750+.001` | the size with one limit; the page takes 0 for the other one and says so. In inches, with as many digits in both numbers, it asks for no look because of that; else it does ([decision](decisions/141-one-sided-tolerances.md)). `1.01-1.03` is no such tolerance and stays in doubt |
+| `.01+.01 X 45°` | a chamfer with its tolerance: the size is .01. Its angle stays beside it as words, so it asks for a look |
 | `25.00` over `24.98` | the upper limit, and the lower one as its tolerance; the page says so, and that the part is built with the upper one |
 | `(40)`, `40 REF` | only for reference; never confirmed together with others |
 | `(40)` whose brackets are drawn as curves | the same: only for reference. They can be as high as the number or as both its limits. When only one of the two brackets is found, when they stand at the row of a limit only, or when both stand farther away than 0.8 letter heights (up to 2.8), the size asks for a look |
@@ -45,7 +47,7 @@ A round bracket that is drawn is known by its shape: a bow about as high as the 
 
 A size whose leader has no arrow, near a list of notes, stays a size and asks for a look.
 
-Numbers in the title block, tolerance frames, notes, tables, item circles, zone letters and scales are no sizes. They stand in a list of their own, "Not taken as sizes"; one press makes a size of them.
+Numbers in the title block, tolerance frames, notes, tables, item circles, zone letters and scales are no sizes. Neither are the number of a note in a hexagon, the roughness at the sign of a surface, and the two numbers of a scale that stand above each other behind the word SCALE (`web/page/read-signs.js`). They stand in a list of their own, "Not taken as sizes"; one press makes a size of them.
 
 **Tolerance frames** (`web/page/read-frames.js`, `web/page/symbols.js`) are shown there cell by cell, such as `⌖ | Ø0.1Ⓜ | A | B`. The first cell is one of the 14 symbols of ASME Y14.5 and ISO 1101, or a `?`: never another sign, and never left out. A symbol that is drawn as lines is laid over forms that we drew for each symbol; when it fits none of them well, or two of them nearly as well, it is a `?`. A letter in a circle behind a tolerance or a datum (Ⓜ, Ⓛ, Ⓕ and the others) is told from a datum; when something stands beside the text of a cell that the page cannot read, the cell gets a `?`. The page shows a frame and does not use it. `web/tests/symbols.mjs` tries each symbol as a letter and as lines.
 
@@ -89,6 +91,8 @@ A file can write a limit in pieces, and in any order: the digits before the sign
 **Arrows that make no place** (`web/page/read-none.js`). Two sizes in two views often stand on one line, and then the last arrow of the one points at the first arrow of the other. When both sizes are shorter than the space between them, that space is no size: they had room for their arrows inside, so it would have it too. The arrows at the middles of the sheet's frame, its centring marks, are none either. Such a space takes only a number that fits its length, and it makes no other number doubtful. When the space is not longer than both sizes, the page goes on asking.
 
 **Rows from one edge are no table.** Dimension lines that touch each other look like the rules of a table. A number in the gap of a line with an arrow at both ends is a size like any other. One that stands over such a line, or between two arrows from outside, is one when it fits the length and no other line is as near; else it asks.
+
+**A crowded view is no table.** Leaders and dimension lines that touch each other can look like the rules of a table all over a view. When six arrows or more stand in it, a number that says by its sign or its tolerance that it is a size, as `Ø.500` or `1.21-.02`, is in the list of sizes and asks for a look. A plain `12` or a date stays in the other list.
 
 **Holes named one below the other**, each with a leader of its own, are separate sizes and no callout of several rows.
 

@@ -2,9 +2,9 @@
 //! the sizes in a table, makes the ticked ones named parameters of the open design, and builds the part.
 //! Provenance: original code; the file is docs/format.md, the interface is SolidCraft's (wit/plugin.wit).
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "solidcraft"))]
 mod assemble;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "solidcraft"))]
 mod component;
 
 pub mod build;

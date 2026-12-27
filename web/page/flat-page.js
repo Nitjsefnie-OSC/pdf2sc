@@ -13,6 +13,7 @@ import { typedSize, typedThickness } from "./flat-typed.js";
 import { BLIND, called, HOW, inFull, keeps, lacks, summary, withUnit, wordsOf } from "./flat-ask.js";
 import { generalLine } from "./general.js";
 import { newKey } from "./mark.js";
+import { askRules, inWords } from "./rules.js";
 import { savable } from "./savable.js";
 import { download } from "./save.js";
 import schemas from "./schema.js";
@@ -145,8 +146,36 @@ function showUnit() {
   $("flat-told").textContent = [generalLine(drawing, app.result), ...(app.result?.tell ?? [])].join(" ");
 }
 
+// The work with the part in it, as it is saved: {file, wrong}.
+function partOf(thickness) {
+  const { state, now, keys } = it;
+  const keyOf = (id) => {
+    if (!keys.has(id)) keys.set(id, newKey());
+    return keys.get(id);
+  };
+  const { work, wrong } = fileOf(it.work, state, now, thickness, keyOf);
+  return wrong ? { wrong } : { file: savable(work, schemas) };
+}
+
+let turn = 0; // an answer to an older question changes nothing
+
+// What the plugin will say to this part (#152), as soon as nothing is missing.
+async function askPlugin(value) {
+  turn += 1;
+  const mine = turn;
+  $("flat-answer").textContent = "";
+  const { file } = !it.now.question && value ? partOf({ value, text: $("flat-thick").value.trim() }) : {};
+  if (!file) return;
+  const answer = await askRules(file.text);
+  if (mine !== turn || answer === undefined) return;
+  const { text, good } = inWords(answer);
+  $("flat-answer").textContent = text;
+  $("flat-answer").classList.toggle("good", Boolean(good));
+}
+
 function tell() {
   const { value } = thick();
+  askPlugin(value);
   $("flat-lacks").textContent = lacks(it.now, value !== undefined && value !== null) || `The part will be ${spanOf(it.now.corners.slice(0, it.state.shape.n), value, it.state.unit)}.`;
 }
 
@@ -216,7 +245,7 @@ function allRight() {
     if (take() && !it.now.question) say("Your size is taken. Look at the list, then press Get the part again.");
     return undefined;
   }
-  const { state, now, keys } = it;
+  const { state, now } = it;
   if (now.question) {
     it.chosen = null;
     show();
@@ -229,13 +258,8 @@ function allRight() {
     $("flat-thick-error").textContent = text ? error : "Say how thick the part is. A drawing with one view cannot say it.";
     return $("flat-thick").focus();
   }
-  const keyOf = (id) => {
-    if (!keys.has(id)) keys.set(id, newKey());
-    return keys.get(id);
-  };
-  const { work, wrong } = fileOf(it.work, state, now, { value, text }, keyOf);
+  const { file, wrong } = partOf({ value, text });
   if (wrong) return say(`Not saved. ${wrong}`, true);
-  const file = savable(work, schemas);
   // Half of a flat outline is no part: what does not fit into the file as a whole is not saved.
   if (file.wrong || file.left.length) return say(`Not saved, this is a mistake of the page: ${file.wrong ?? file.left.join(" ")} Please report it.`, true);
   Object.assign(it, { saved: { text: file.text, name: nameFor(file.text) }, touched: false });
@@ -316,6 +340,7 @@ function enter(outline, thickness) {
 }
 
 export function leaveFlat() {
+  turn += 1;
   if (it) left = { it, thick: $("flat-thick").value, dimensions: structuredClone(it.work.dimensions) };
   it = null;
   if (app.stage) app.stage.flat = null;

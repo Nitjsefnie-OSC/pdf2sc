@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { keysOf, network } from "../src/check.js";
-import { ALL_PER_DAY, BUCKET, BYTES_PER_DAY, DAY_MS, KEEP_DAYS, MAX_FILE, SENDER_DELETES, SENDER_PER_DAY, UNFINISHED_MS } from "../src/limits.js";
+import { ALL_PER_DAY, BUCKET, BYTES, BYTES_IN_RESERVE, DAY_MS, KEEP_DAYS, MAX_FILE, RESERVE, SENDER_MISSES, SENDER_PER_DAY, UNFINISHED_MS } from "../src/limits.js";
 import { HTML, JPG, local, PDF, PNG, STEP, TIFF } from "./local.mjs";
 
 const WHOLE = ["drawing", "record.json", "whole"]; // what a sending without a note and a STEP file has
@@ -108,12 +108,35 @@ test("too many of everybody in a day, by number and by size", async () => {
   const c = await counter();
   const now = Date.now();
   const sizes = { drawing: MAX_FILE, step: 0 };
-  const fit = Math.floor(BYTES_PER_DAY / MAX_FILE);
+  const fit = Math.floor((BYTES.all - 1) / MAX_FILE);
   assert.ok(fit < ALL_PER_DAY);
   for (let i = 0; i < fit; i += 1) assert.equal(await c.reserve(`a${i}`, `10.0.0.${i}`, sizes, now), "ok");
-  assert.equal(await c.reserve("b", "10.0.1.1", sizes, now), "day");
-  assert.equal(await c.reserve("c", "10.0.1.1", { drawing: BYTES_PER_DAY % MAX_FILE, step: 0 }, now), "ok", "what is left can be used");
+  const left = BYTES.all - fit * MAX_FILE;
+  assert.equal(await c.reserve("b", "10.0.1.1", { drawing: left, step: 1 }, now), "day");
+  assert.equal(await c.reserve("c", "10.0.1.1", { drawing: left, step: 0 }, now), "ok", "what is left can be used");
   assert.equal(await c.reserve("d", "10.0.1.1", { drawing: 1, step: 0 }, now), "day");
+});
+
+test("one sender has a size for a day too, and what goes again is given back", async () => {
+  const c = await counter();
+  const now = Date.now();
+  const both = { drawing: MAX_FILE, step: MAX_FILE };
+  assert.equal(await c.reserve("a", "10.0.0.1", both, now), "ok", "a drawing and a STEP file of the full size");
+  assert.equal(await c.reserve("b", "10.0.0.1", { drawing: 1, step: 0 }, now), "sender");
+  assert.equal(await c.forget("a", "10.0.0.1", now), "ok");
+  assert.equal(await c.forget("a", "10.0.0.1", now), "ok");
+  assert.equal(await c.reserve("c", "10.0.0.1", both, now), "ok", "the connection broke, and the person sends once more");
+  assert.equal(await c.reserve("d", "10.0.0.1", { drawing: 1, step: 0 }, now), "sender", "given back once, not twice");
+});
+
+test("a file that did not come in right takes nothing of the day", async () => {
+  const large = new Uint8Array(MAX_FILE);
+  large.set(HTML);
+  for (let i = 0; i < 3; i += 1) {
+    const { status, body } = await t.form({ files: { drawing: MAX_FILE } });
+    assert.equal(status, 201, `time ${i + 1}`);
+    assert.equal((await t.file(body.code, "drawing", large)).status, 415);
+  }
 });
 
 test("the number for a day ends it, and the next day begins again", async () => {
@@ -125,17 +148,55 @@ test("the number for a day ends it, and the next day begins again", async () => 
   assert.equal(await c.reserve("next", "10.0.0.1", small, now + DAY_MS), "ok");
 });
 
-test("the bucket has an end", async () => {
+// Everybody sends as much as the limits let them, day after day, from so many addresses. Gives the bytes after each day,
+// until the bucket is full or the days are over.
+async function days(most, senders, each = () => {}) {
   const c = await counter();
-  const sizes = { drawing: MAX_FILE, step: MAX_FILE };
-  let room = "ok";
-  let taken = 0;
-  for (let i = 0; room === "ok"; i += 1) {
-    room = await c.reserve(`c${i}`, `10.0.${i % 200}.1`, sizes, Date.now() + Math.floor(i / 10) * DAY_MS);
-    if (room === "ok") taken += 2 * MAX_FILE;
+  const start = Math.floor(Date.now() / DAY_MS) * DAY_MS;
+  const [held, answers] = [[0], new Set()];
+  for (let d = 0; d < most && !answers.has("full"); d += 1) {
+    let bytes = held.at(-1);
+    for (let who = 0; who < senders; who += 1) {
+      for (const sizes of [{ drawing: MAX_FILE, step: MAX_FILE }, { drawing: MAX_FILE, step: 0 }]) {
+        const room = await c.reserve(`${d}-${who}-${sizes.step}`, `10.${who}.0.1`, sizes, start + d * DAY_MS);
+        answers.add(room);
+        if (room === "ok") bytes += sizes.drawing + sizes.step;
+      }
+    }
+    await each(c, d, start + d * DAY_MS);
+    held.push(bytes);
   }
-  assert.equal(room, "full");
-  assert.ok(taken <= BUCKET && taken + 2 * MAX_FILE > BUCKET);
+  return { held, answers };
+}
+
+test("the bucket has an end, and it lasts for weeks", async () => {
+  const { held, answers } = await days(365, 10);
+  assert.ok(answers.has("full"));
+  assert.ok(held.at(-1) <= BUCKET && held.at(-1) + MAX_FILE > BUCKET);
+  assert.ok(held.length - 1 >= 5 * 7, `full after ${held.length - 1} days`);
+});
+
+test("two addresses leave half of each day to others, also in the reserve", async () => {
+  // A third person sends one drawing of the full size on every day, and takes it back.
+  const { held } = await days(60, 2, async (c, d, now) => {
+    assert.equal(await c.reserve(`other-${d}`, "192.0.2.7", { drawing: MAX_FILE, step: 0 }, now), "ok", `day ${d + 1}`);
+    await c.forget(`other-${d}`, "192.0.2.7", now);
+    await c.remove([`other-${d}`]);
+  });
+  assert.ok(held[7] < BUCKET / 5, "little of the room in a week, after which the maintainer looks");
+  assert.ok(held[21] < BUCKET / 2);
+  for (const some of [BYTES, BYTES_IN_RESERVE]) assert.ok(2 * some.sender <= some.all / 2 && some.sender >= MAX_FILE);
+});
+
+test("in the reserve a drawing of the full size still fits, and the page says what does not", async () => {
+  const c = await counter();
+  const now = Date.now();
+  await days(12, 10);
+  const before = await t.form({ files: { drawing: MAX_FILE, step: 1 } });
+  assert.equal(before.status, 429);
+  assert.match(before.body.error, /without the STEP file/);
+  assert.equal(await c.reserve("x", "192.0.2.9", { drawing: MAX_FILE, step: 0 }, now + 20 * DAY_MS), "ok");
+  assert.ok(RESERVE < BUCKET);
 });
 
 test("delete with a right and a wrong code", async () => {
@@ -151,11 +212,20 @@ test("delete with a right and a wrong code", async () => {
   assert.equal((await t.file(code, "drawing", PDF)).status, 404, "a deleted sending does not come back");
 });
 
-test("codes cannot be tried without end", async () => {
-  const code = await t.send();
-  for (let i = 0; i < SENDER_DELETES; i += 1) assert.equal((await t.remove("0".repeat(24))).status, 404);
-  assert.equal((await t.remove(code)).status, 429);
-  assert.equal((await t.remove(code, from(9))).status, 200);
+test("wrong codes cannot be tried without end, and a right one is always accepted", async () => {
+  const codes = [await t.send(), await t.send()];
+  for (let i = 0; i < SENDER_MISSES; i += 1) assert.equal((await t.remove("0".repeat(24))).status, 404);
+  assert.equal((await t.remove("0".repeat(24))).status, 429);
+  for (const code of codes) assert.equal((await t.remove(code)).status, 200);
+  assert.deepEqual(await t.keys(), []);
+  assert.equal((await t.remove("0".repeat(24), from(9))).status, 404, "another sender has tries of its own");
+});
+
+test("the maintainer can delete many in a day by their codes", async () => {
+  const c = await counter();
+  const now = Date.now();
+  for (let i = 0; i < SENDER_MISSES + 5; i += 1) assert.equal(await c.reserve(`c${i}`, `10.0.${i}.1`, { drawing: 1, step: 0 }, now), "ok");
+  for (let i = 0; i < SENDER_MISSES + 5; i += 1) assert.equal(await c.forget(`c${i}`, "10.1.0.1", now), "ok");
 });
 
 test("a file comes once", async () => {
@@ -248,6 +318,15 @@ test("closed: nothing is taken, and deleting still works", async () => {
     assert.deepEqual((await shut.call("GET", "/api/open")).body, { open: false });
     assert.equal((await shut.form()).status, 503);
     assert.equal((await shut.remove("0".repeat(24))).status, 404);
+    // One that began before it was closed: nothing more of it is taken, and it can be deleted.
+    const code = "1".repeat(24);
+    const c = (await shut.mf.getDurableObjectNamespace("COUNTER")).getByName("all");
+    assert.equal(await c.reserve(code, "192.0.2.1", { drawing: PDF.length, step: 0 }, Date.now()), "ok");
+    assert.equal((await shut.file(code, "drawing", PDF)).status, 503);
+    assert.equal((await shut.confirm(code)).status, 503);
+    assert.equal((await shut.confirm("0".repeat(24))).status, 503, "the counter is not asked");
+    assert.deepEqual(await shut.keys(), []);
+    assert.equal((await shut.remove(code)).status, 200);
   } finally {
     await shut.close();
   }

@@ -2,16 +2,15 @@
 //! hatched section shows cut out of it. Grooves are part of the outline.
 //! Provenance: original code, the same rules as tools/roundtrip/rebuild.py of this repository.
 
+use super::chamfers::Edge;
 use super::corners::{Side, Spot};
+use super::diameters::Diameters;
 use super::follows::on_a_turned_part;
 use super::num::Num;
-use super::page::{Group, Line, Role, TOUCH, View, circle, dist, near};
+use super::page::{Group, Line, Role, TOUCH, View, dist, near};
 use super::places::Solver;
 use super::steps::{How, Script};
-use super::{Draft, Given, Res, measured, stop};
-use crate::file::Kind;
-use std::cell::RefCell;
-use std::collections::BTreeSet;
+use super::{Draft, Given, Res, stop};
 
 /// An end view without the marks of a section line, which stand outside of its circle but may touch it, and how many these are.
 pub fn without_marks(v: View) -> (View, usize) {
@@ -30,6 +29,7 @@ pub fn without_marks(v: View) -> (View, usize) {
     }
     let mut clean = View::new(Vec::new(), &v.arcs);
     (clean.dashed, clean.middles) = (v.dashed, v.middles);
+    clean.dashed_arcs = v.dashed_arcs;
     (clean, v.lines.len())
 }
 
@@ -99,25 +99,6 @@ fn diameters(profile: &[Spot]) -> String {
     }
 }
 
-/// The diameters by their half width on the page.
-struct Known {
-    all: Vec<(f64, Num)>,
-    shown: RefCell<BTreeSet<usize>>,
-}
-
-impl Known {
-    fn radius(&self, on_page: f64) -> Res<Num> {
-        let off = |i: &usize| (self.all[*i].0 - on_page).abs();
-        let best = (0..self.all.len()).min_by(|a, b| off(a).total_cmp(&off(b)));
-        let best = best.filter(|i| off(i) < TOUCH).ok_or_else(|| {
-            let about = format!("{} wide in the side view", measured(2.0 * on_page));
-            stop("a diameter without a size", &about)
-        })?;
-        self.shown.borrow_mut().insert(best);
-        Ok(self.all[best].1.clone())
-    }
-}
-
 /// Straight sides from place to place, without those that have no length, and one side for two that go on
 /// in the same direction.
 fn polygon(places: Vec<[Num; 2]>) -> Vec<Side> {
@@ -167,48 +148,44 @@ fn is_so_deep(bore: &[Vec<[Num; 2]>], ends: [f64; 2], wide: f64, depth: f64) -> 
     })
 }
 
-pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Res<Draft> {
+/// `alone`: no view shows an end of it, so that dashed lines could be anything. `chamfers`: the edges that a note is for.
+pub fn turned(
+    groups: &[Group],
+    side: &View,
+    sizes: &[Given],
+    alone: bool,
+    chamfers: &[Edge],
+) -> Res<Draft> {
     let middle = (side.y0 + side.y1) / 2.0;
     let views = std::slice::from_ref(side);
     let mut solver = Solver::new(views, sizes)?;
+    chamfers.iter().for_each(|c| c.step(&mut solver, &[0]));
     solver.solve()?;
     let not = on_a_turned_part(&solver)?;
-    let mut known = Known {
-        all: Vec::new(),
-        shown: RefCell::default(),
-    };
-    let mut owners: Vec<(f64, &Given)> = Vec::new();
-    for s in sizes.iter().filter(|s| s.kind == Kind::Diameter) {
-        match circle(&s.points).filter(|(c, _)| near(c[1], middle, 1.0)) {
-            Some((_, r)) => owners.push((r, s)),
-            None => {
-                let rule = "a diameter off the middle of a turned part";
-                return Err(stop(rule, &s.name()));
-            }
-        }
-    }
-    owners.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.value.total_cmp(&b.1.value)));
-    known.all = owners
-        .iter()
-        .map(|(r, s)| (*r, s.num().times(0.5)))
-        .collect();
-    if owners.is_empty() {
-        return Err(if alone {
-            stop("no diameters, so it is no turned part", "")
-        } else {
-            stop("a diameter without a size", "")
-        });
-    }
-    if let Some(p) = owners
-        .windows(2)
-        .find(|p| p[0].1.value > p[1].1.value + 1e-6)
-    {
-        let both = [p[0].1.name(), p[1].1.name()].join(" and ");
-        return Err(stop("two diameters too close to tell apart", &both));
-    }
+    let known = Diameters::new(groups, side, sizes, alone)?;
     // The true radius of a side at a true place: only its two ends have a size, a cone runs straight between.
     let along = |a: [f64; 2], b: [f64; 2], place: &Num| -> Res<Num> {
-        let (r, s) = (known.radius(middle - a[1])?, known.radius(middle - b[1])?);
+        let level = near(a[1], b[1], TOUCH);
+        let radius = |p: [f64; 2], q: [f64; 2]| {
+            let at = [p[0], q[0]];
+            known.radius(middle - p[1], &at[..if level { 2 } else { 1 }])
+        };
+        let is = |c: &&Edge| {
+            let same = |p: [f64; 2], q: [f64; 2]| dist(p, a) < 0.1 && dist(q, b) < 0.1;
+            same(c.line.0, c.line.1) || same(c.line.1, c.line.0)
+        };
+        let (r, s) = match (radius(a, b), radius(b, a), chamfers.iter().find(is)) {
+            // Up is where the page's y is small.
+            (Ok(r), Err(_), Some(c)) => {
+                let s = r.add(&c.leg.times(if b[1] < a[1] { 1.0 } else { -1.0 }));
+                (r, s)
+            }
+            (Err(_), Ok(s), Some(c)) => {
+                let r = s.add(&c.leg.times(if a[1] < b[1] { 1.0 } else { -1.0 }));
+                (r, s)
+            }
+            (r, s, _) => (r?, s?),
+        };
         let (_, x) = solver.place(0, 0, a[0])?;
         let (_, y) = solver.place(0, 0, b[0])?;
         if r == s || *place == x {
@@ -220,9 +197,11 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
         let share = place.sub(&x).div(&y.sub(&x));
         Ok(r.add(&s.sub(&r).mul(&share)))
     };
-    let upper: Vec<Line> = side
-        .lines
-        .iter()
+    let hatch = hatching(groups, side) > 0;
+    // Without a section the dashed lines are the walls of a bore, when a view of an end shows that all is round.
+    let dashed: &[Line] = if hatch || alone { &[] } else { &side.dashed };
+    let lines = || side.lines.iter().chain(dashed);
+    let upper: Vec<Line> = lines()
         .filter(|(a, b)| a[1].min(b[1]) < middle - 0.5 && a[1].max(b[1]) < middle + 0.5)
         .map(|&(a, b)| {
             if (a[0], a[1]) <= (b[0], b[1]) {
@@ -233,13 +212,12 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
         })
         .collect();
     let mut stops: Vec<f64> = Vec::new();
-    for x in side.lines.iter().flat_map(|(a, b)| [a[0], b[0]]) {
+    for x in lines().flat_map(|(a, b)| [a[0], b[0]]) {
         if !stops.iter().any(|s| near(*s, x, TOUCH)) {
             stops.push(x);
         }
     }
     stops.sort_by(f64::total_cmp);
-    let hatch = hatching(groups, side) > 0;
     let mut outer: Vec<[Num; 2]> = Vec::new();
     let mut bore: Vec<Vec<[Num; 2]>> = Vec::new();
     let mut rings: Vec<Vec<[Num; 2]>> = Vec::new();
@@ -259,7 +237,14 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
         if rims.is_empty() {
             return Err(stop("a turned part with a gap in its outline", ""));
         }
-        if rims.len() > 1 && !hatch {
+        let all: Vec<f64> = rims.iter().map(|r| r.0).collect();
+        rims.retain(|r| !known.is_outside(r.0, &all));
+        let hidden = |r: &(f64, Line)| {
+            let same = |d: &Line| *d == r.1 || (d.1, d.0) == r.1;
+            dashed.iter().any(same)
+        };
+        let inner = rims.len() - 1;
+        if !hatch && !rims[..inner].iter().all(hidden) {
             return Err(stop("a hollow without a hatched section", ""));
         }
         let (_, from) = solver.place(0, 0, low)?;
@@ -297,16 +282,7 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
         }
         ends_open[1] = open;
     }
-    let shown = known.shown.borrow();
-    if let Some(i) = (0..owners.len()).find(|i| {
-        // Two sizes of one diameter show each other.
-        !(0..owners.len()).any(|k| shown.contains(&k) && owners[k].1.value == owners[*i].1.value)
-    }) {
-        return Err(stop(
-            "a diameter that the side view does not show",
-            &owners[i].1.name(),
-        ));
-    }
+    known.all_shown()?;
     solver.all_reached()?;
     let through = bore.len() == 1 && ends_open == [true, true];
     if let Some(s) = sizes.iter().find(|s| s.through && !through) {
@@ -355,11 +331,19 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
         } else {
             format!("bore {}", n + 1)
         };
-        draft.will.push(if through {
-            format!("a {name} from end to end, {}", diameters(&places))
-        } else {
-            format!("a {name}, {}", diameters(&places))
+        let how = if through { " from end to end" } else { "" };
+        let tap = sizes.iter().find(|s| {
+            let is = |p: &[Num; 2]| p[1] == s.num().times(0.5);
+            s.tap.is_some() && places.iter().any(is)
         });
+        let tap = tap.and_then(|s| Some((s, s.tap.as_ref()?)));
+        let thread = tap.map_or(String::new(), |(s, t)| {
+            draft.roles.insert(s.size, t.role());
+            format!(", {} drilled for the thread {}", s.name(), t.name)
+        });
+        draft
+            .will
+            .push(format!("a {name}{how}, {}{thread}", diameters(&places)));
         script.revolve(&closed(places), How::Cut, &name);
     }
     for (n, places) in rings.into_iter().enumerate() {

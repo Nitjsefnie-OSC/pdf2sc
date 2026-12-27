@@ -3,6 +3,7 @@
 
 use pdf2sc_page::answer::answer;
 use pdf2sc_page::here::{HERE, here};
+use pdf2sc_plugin::build::views::{NO_LINE_UP, SMALL_SHAPE};
 use pdf2sc_plugin::file::read;
 use pdf2sc_plugin::{part, table};
 use serde_json::{Value, json};
@@ -129,6 +130,18 @@ fn what_is_no_file_for_the_plugin_is_said_too() {
     );
     file["dimensions"] = json!([]);
     assert_eq!(asked(&file), json!({"state": "open", "open": 0}));
+}
+
+/// The views of one part are chosen in SolidCraft (#102). The page has no such field, so it says where the field is.
+#[test]
+fn which_views_are_meant_is_said_in_solidcraft() {
+    for rule in [NO_LINE_UP, SMALL_SHAPE, "two views on the same side"] {
+        let words = here(rule);
+        assert!(
+            words.contains("when you open it in SolidCraft, type") && !words.contains("again"),
+            "{rule}: {words}"
+        );
+    }
 }
 
 /// Every rule of the plugin that has advice: none of it sends the person to where they are already, and each rule that

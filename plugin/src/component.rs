@@ -4,6 +4,7 @@
 
 wit_bindgen::generate!({ path: "wit", world: "pdf2sc" });
 
+use crate::build::views;
 use crate::design::{self, Parameter};
 use crate::file::{self, Refused};
 use crate::kept::{self, Kept};
@@ -145,10 +146,12 @@ fn open(params: &Value) -> Result<Value, PluginError> {
             ));
         }
     };
-    let file = file::read(&bytes).map_err(|e| match e {
+    let picked = views::typed(text("views")).map_err(|why| invalid("views", why))?;
+    let mut file = file::read(&bytes).map_err(|e| match e {
         Refused::Broken(why) => invalid("file", why),
         Refused::NotForUs(why) => PluginError::Unsupported(why),
     })?;
+    file.picked = picked;
     let id = open_design()?;
     if file.dimensions.is_empty() {
         return Err(invalid(

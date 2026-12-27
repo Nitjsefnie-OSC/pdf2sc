@@ -1,6 +1,6 @@
 # The web page
 
-https://mkinney.github.io/pdf2sc/ opens an old shop drawing in your browser. A PDF from a CAD program is read by the page itself, and you confirm each size ([how it reads](reading.md)). On a scan or a photo you mark the dimensions and type their values. Both ways the page measures whether they fit the drawing. Nothing is uploaded.
+https://labs.craftydevs.org/pdf2sc/ opens an old shop drawing in your browser. A PDF from a CAD program is read by the page itself, and you confirm each size ([how it reads](reading.md)). On a scan or a photo you mark the dimensions and type their values. Both ways the page measures whether they fit the drawing. Nothing is uploaded.
 
 1. **Drop your drawing**: a PDF, PNG or JPEG file up to 32 MB. Or try the example.
 2. **Straighten and scale.** Turn the page upright. If it lies askew, press the two ends of a line that should be level or upright. Say millimeters or inches, then mark a long dimension and type its number: that is the scale. When the page has read the drawing, it says what it found: the scale is set when the title block and the lengths say the same, else it asks. A moved end of the scale can be put back.
@@ -41,4 +41,4 @@ The third argument is the Chrome to use. To see the page, serve it: `python3 -m 
 | `tests/drawings/` | fourteen drawings with the truth about each size, and the script that draws them |
 | `web/vendor.py` | brings pdf.js and the font Arimo into the build |
 
-[Pages](../.github/workflows/pages.yml) builds and tests the page in each pull request and deploys it from `main`. What was decided and why: [the page](decisions/2-web-page.md), [reading CAD PDFs](decisions/6-read-cad-pdf.md).
+[Pages](../.github/workflows/pages.yml) builds and tests the page in each pull request. From `main`, labs.craftydevs.org takes the built page by itself, usually within an hour, and the old address on github.io leads there ([why](decisions/13-moved.md)). What was decided and why: [the page](decisions/2-web-page.md), [reading CAD PDFs](decisions/6-read-cad-pdf.md).

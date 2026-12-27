@@ -3,6 +3,7 @@
 // Original code, no packages.
 
 import assert from "node:assert/strict";
+import { pages } from "./files.mjs";
 import { fits, sleep, test } from "./hands.mjs";
 
 const PHONE = { width: 390, height: 844, scale: 3, mobile: true };
@@ -181,6 +182,81 @@ await test("a scale or a unit in doubt still asks", {}, async (h) => {
     assert.equal(await h.run(`${h.id("scale-help")}.hidden`), set);
     await h.click("another");
   }
+});
+
+await test("another scale than the title block says still asks", {}, async (h) => {
+  // One length of 200 points and SCALE 1:2: no second length can check it.
+  const text = (x, y, words) => `BT /F1 10 Tf ${x} ${y} Td (${words}) Tj ET`;
+  const line = "1 w 100 200 m 300 200 l S 300 200 m 291 201.5 l 291 198.5 l f 100 200 m 109 201.5 l 109 198.5 l f";
+  const font = { resources: "/Font << /F1 4 0 R >>", more: ["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"] };
+  const file = await h.file("words.pdf", pages(1, [text(185, 203, "200"), text(350, 60, "ALL DIMENSIONS IN MILLIMETERS"), text(350, 40, "SCALE 1:2"), line].join(" "), font));
+  const bring = async (...files) => {
+    await h.choose(...files);
+    await h.until(`!${h.id("work")}.hidden && !${h.id("view")}.inert`);
+    await h.still();
+  };
+  const ASKS = "1. Straighten and set the scale";
+  const asks = async (where) => {
+    assert.equal(await h.text("title-1"), ASKS, where);
+    await step(h, 2);
+    await step(h, 1);
+    assert.equal(await h.text("title-1"), ASKS, `${where}, after step 2`);
+    assert.match(await h.text("hint"), /Look at the unit and the scale/, where);
+    assert.match(await h.text("reading-text"), /The title block says 1:2, but the scale that is set is another one/, where);
+  };
+  await bring(file);
+  assert.equal(await h.text("title-1"), ASKS, "no line has checked the title block");
+
+  // One end is dragged to the middle: now it is twice what the title block says.
+  const { from, to } = await scaleOf(h);
+  await h.click("change-scale");
+  await (await h.dragTo(to, [(from[0] + to[0]) / 2, to[1]]))();
+  await h.says("The scale has changed");
+  await asks("a dragged end");
+  await h.picture("another-scale");
+
+  // An own length far from the title block, also from the saved file; then one that says the same as it.
+  const known = async (number) => {
+    await h.click("set-scale");
+    await h.press([100, 200]);
+    await h.press([300, 200]);
+    await h.type("distance", number);
+    await h.run(`${h.id("scale-form")}.requestSubmit()`);
+    await h.says("The scale is set.");
+  };
+  await known("2000");
+  await asks("an own length");
+  await step(h, 3);
+  const saved = await h.file("saved.json", Buffer.from(JSON.stringify(await h.save())));
+  await h.click("another");
+  await h.says("Drop your next drawing");
+  await bring(file, saved);
+  await step(h, 1);
+  await asks("opened again");
+  await known("141.1"); // 200 points at 1:2
+  assert.equal(await h.text("title-1"), SET);
+});
+
+await test("large letters leave room for the form", PHONE, async (h) => {
+  await open(h, "01-plate");
+  await step(h, 2);
+  await h.run(`document.querySelector("#list .row").click()`);
+  await h.click("move");
+  assert.ok((await legend(h)).length > 1);
+  // [does the drawing stay on top, the pixels left under it when the form is scrolled to]
+  const room = async () => {
+    await h.run(`${h.id("dimension")}.scrollIntoView({ block: "start" })`);
+    await h.still();
+    return h.run(`[document.documentElement.classList.contains("over"), innerHeight - Math.max(0, document.querySelector(".stage").getBoundingClientRect().bottom)]`);
+  };
+  const [over, left] = await room();
+  assert.ok(over && left > 250, `letters of the usual size: ${over}, ${left} px`);
+  await h.run(`document.documentElement.style.fontSize = "150%"`);
+  await sleep(200);
+  const [still, more] = await room();
+  assert.ok(!still && more > 400, `large letters: ${still}, ${more} px`);
+  await fits(h, "large letters");
+  await h.picture("large-letters");
 });
 
 await test("the legend in high contrast and for a screen reader", PHONE, async (h) => {

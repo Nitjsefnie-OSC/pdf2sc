@@ -5,7 +5,7 @@
 import { distance, straighten, tidyTurn } from "./geometry.js";
 import { perPage, scaleProblem } from "./judge.js";
 import { parseValue, plain, showValue, unitSign } from "./values.js";
-import { asWords, largest, setUnit } from "./filled-in.js";
+import { asWords, largest, notAsWords, setUnit } from "./filled-in.js";
 import { BY_KEYS } from "./move.js";
 import { showReading } from "./proposals.js";
 import { remember, why, WORDS } from "./unit.js";
@@ -21,7 +21,7 @@ function isSettled() {
   const { drawing } = app.work;
   const read = app.result?.scale;
   if (!drawing.scale || scaleProblem(drawing) || app.reading?.moved || why(drawing, app.result).check || asWords(drawing)) return false;
-  if (!read?.perPoint) return true; // nothing on the drawing says another one
+  if (!read?.perPoint) return !notAsWords(drawing); // no lengths to go by: only the title block can say another one
   return Math.abs(perPage(drawing) / read.perPoint - 1) < 0.02 && (read.state !== "lines" || read.fit === read.of);
 }
 

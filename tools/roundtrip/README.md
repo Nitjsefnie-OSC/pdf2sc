@@ -1,6 +1,6 @@
 # The round trip
 
-STEP file → drawing (PDF) → reader → part → compared with the STEP file (#8). What came out: [docs/results.md](../../docs/results.md), and the first trial with 100 parts in [docs/round-trip.md](../../docs/round-trip.md).
+STEP file → drawing (PDF) → reader → part → compared with the STEP file (#8). What came out: [docs/results.md](../../docs/results.md), the earlier rounds in [docs/results-details.md](../../docs/results-details.md), and the first trial with 100 parts in [docs/round-trip.md](../../docs/round-trip.md).
 
 It needs Python 3 (no packages), Node, solidcraft-cli, git, and pdf.js as an ordinary npm package outside of the repository, in the release that [web/vendor.py](../../web/vendor.py) names. SolidCraft itself is never started.
 
@@ -30,7 +30,7 @@ Tests: `test_roundtrip.py`, `test_whole.py`, `test_smooth.py`, `test_same.py`, `
 | plan | `plan.py` | which size goes into which view, each once |
 | draw | `sheet.py` | scale, paper, title block, rows of sizes, PDF |
 | check | `fixed.py` | do the texts on the sheet alone fix the part? If not, it is left out |
-| read | `read.mjs` | the page's own reader on the PDF, and the lines by their width |
+| read | `read.mjs` | the page's own reader on the PDF, and the lines by their kind: width, and whole, dashed or a chain |
 | score | `score.py` | sizes read against sizes set |
 | build | `linework.py`, `places.py`, `corners.py`, `windows.py`, `rebuild.py`, `explain.py` | plates, stepped blocks with holes and windows, and turned parts from the reading, or "not built" with the reason |
 | look again | `looks.py` | draws the built part in the views of the sheet: a line that is left over or missing, or a size that is not there, ends with "not built" and is named |
@@ -46,7 +46,8 @@ If the part is not the same, it is built once more from the sizes as they were s
 ## Rules of the builder
 
 - What was built has to look like the drawing in every view: each line at its place and in its length, seen on seen and hidden on hidden. A middle line counts only along its own round. A turned part with a bore is looked at as the section that its sheet shows.
-- Each size that was read has to be there on the built part.
+- Each size that was read has to be there on the built part, and a count has to fit the rounds of the view.
+- Two outlines that are no plain boxes need a view of the third direction.
 - A window goes through only when lines of its own say so. When they could belong to something else, it is "not built".
 - Every size comes from a number that was read. The scale of the paper is never used for a size.
 - Nothing is left away in silence. A line, a dashed line, a round or a diameter that it cannot explain ends with "not built".

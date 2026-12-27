@@ -35,14 +35,40 @@ fn asked(file: &Value, words: &[&str]) {
     }
 }
 
-fn by<'a>(file: &'a mut Value, id: &str) -> &'a mut Value {
-    let mut all = file["dimensions"].as_array_mut().unwrap().iter_mut();
-    all.find(|d| d["id"] == id).unwrap()
+/// The sizes of the sheet by where their dimension line begins: the page numbers them in the order in which it reads them,
+/// and that can change.
+const LENGTHS: [(&str, [f64; 2]); 6] = [
+    ("total height", [594.0, 516.0]),
+    ("middle height", [136.0, 534.0]),
+    ("first gap", [690.0, 670.0]),
+    ("rib", [744.0, 670.0]),
+    ("slot", [780.0, 670.0]),
+    ("other rib", [816.0, 670.0]),
+];
+
+fn is(d: &Value, name: &str) -> bool {
+    match name {
+        "wide end" => d["text"] == "Ø.750",
+        "depth" => d["about"] == "depth",
+        _ => {
+            let place = LENGTHS.iter().find(|l| l.0 == name).unwrap().1;
+            let on = |i: usize| d["points"][0][i].as_f64().unwrap_or(-99.0);
+            let there = (0..2).all(|i| (on(i) - place[i]).abs() < 1.0);
+            d["kind"] == "length" && there
+        }
+    }
 }
 
-fn without(file: &mut Value, ids: &[&str]) {
+fn by<'a>(file: &'a mut Value, name: &str) -> &'a mut Value {
+    let mut all = file["dimensions"].as_array_mut().unwrap().iter_mut();
+    all.find(|d| is(d, name)).unwrap()
+}
+
+fn without(file: &mut Value, names: &[&str]) {
     let all = file["dimensions"].as_array_mut().unwrap();
-    all.retain(|d| !ids.iter().any(|id| d["id"] == *id));
+    let before = all.len();
+    all.retain(|d| !names.iter().any(|name| is(d, name)));
+    assert_eq!(before - all.len(), names.len());
 }
 
 /// The lines in the width of the outlines.
@@ -135,27 +161,27 @@ fn a_dimension_line_with_drawn_arrows_is_no_view() {
 fn a_count_at_one_rib_holds_for_the_equal_one() {
     // The second rib has no width of its own.
     let mut file = shop();
-    without(&mut file, &["d22"]);
+    without(&mut file, &["other rib"]);
     asked(&file, &["a place without a size"]);
-    by(&mut file, "d20")["count"] = json!(2);
+    by(&mut file, "rib")["count"] = json!(2);
     built(&file, &["length_", "(.50 in) counts for 2 equal places"]);
     // It says three, and there are two.
-    by(&mut file, "d20")["count"] = json!(3);
+    by(&mut file, "rib")["count"] = json!(3);
     asked(&file, &["more or fewer equal places", "3 times, and 2 in"]);
     // The gap between them has no size either: that one is no rib.
-    by(&mut file, "d20")["count"] = json!(2);
-    without(&mut file, &["d21"]);
+    by(&mut file, "rib")["count"] = json!(2);
+    without(&mut file, &["slot"]);
     asked(&file, &["a place without a size"]);
 }
 
 #[test]
 fn a_slot_that_is_centered_has_its_place() {
     let mut file = shop();
-    without(&mut file, &["d19"]);
+    without(&mut file, &["first gap"]);
     // That it looks centered is no size.
     asked(&file, &["a place without a size"]);
     for words in ["CENTERED", "CENTERED AS SHOWN", "centred"] {
-        by(&mut file, "d21")["words"] = json!(words);
+        by(&mut file, "slot")["words"] = json!(words);
         built(
             &file,
             &["lies evenly about the middle of the view from the right"],
@@ -163,36 +189,39 @@ fn a_slot_that_is_centered_has_its_place() {
         assert!(!told(&file).contains(&format!("\"{words}\" beside")));
     }
     // Another word is not used, and said.
-    by(&mut file, "d21")["words"] = json!("CENTERED ON BOSS");
+    by(&mut file, "slot")["words"] = json!("CENTERED ON BOSS");
     asked(&file, &["a place without a size"]);
     // A rib that does not lie about the middle.
     let mut file = shop();
-    without(&mut file, &["d19", "d21", "d22"]);
-    by(&mut file, "d20")["words"] = json!("CENTERED");
+    without(&mut file, &["first gap", "slot", "other rib"]);
+    by(&mut file, "rib")["words"] = json!("CENTERED");
     asked(&file, &["CENTERED", "about which middle"]);
 }
 
 #[test]
 fn centered_against_the_other_sizes_does_not_add_up() {
     let mut file = shop();
-    by(&mut file, "d21")["words"] = json!("CENTERED");
+    by(&mut file, "slot")["words"] = json!("CENTERED");
     built(&file, &[]);
-    for id in ["d19", "d20"] {
+    for id in ["first gap", "rib"] {
         (by(&mut file, id)["text"], by(&mut file, id)["value"]) = match id {
-            "d19" => (json!(".752"), json!(0.752)),
+            "first gap" => (json!(".752"), json!(0.752)),
             _ => (json!(".498"), json!(0.498)),
         };
     }
     built(&file, &[]);
-    (by(&mut file, "d19")["text"], by(&mut file, "d19")["value"]) = (json!(".755"), json!(0.755));
+    (
+        by(&mut file, "first gap")["text"],
+        by(&mut file, "first gap")["value"],
+    ) = (json!(".755"), json!(0.755));
     asked(&file, &["do not add up"]);
 }
 
 #[test]
 fn the_middle_of_a_round_is_one_radius_below_the_total_height() {
     let mut file = shop();
-    without(&mut file, &["d17"]);
-    let total = by(&mut file, "d4");
+    without(&mut file, &["middle height"]);
+    let total = by(&mut file, "total height");
     total["words"] = json!(null);
     total.as_object_mut().unwrap().remove("role");
     built(
@@ -208,8 +237,8 @@ fn the_middle_of_a_round_is_one_radius_below_the_total_height() {
 /// The depth of the counterbore stands only at its own dimension line, in the section.
 fn depth_in_section() -> Value {
     let mut file = shop();
-    without(&mut file, &["d25"]);
-    by(&mut file, "d2")["words"] = json!(null);
+    without(&mut file, &["depth"]);
+    by(&mut file, "wide end")["words"] = json!(null);
     asked(&file, &["neither THRU nor has a depth"]);
     size(
         &mut file,
@@ -275,11 +304,11 @@ fn one_broad_rib(file: &mut Value) {
         lines.push(json!([x, 302.0, x, 266.0]));
     }
     lines.push(json!([780.0, 516.0, 816.0, 516.0]));
-    let ends = [[744.0, 670.0], [852.0, 670.0]];
+    let ends = [[744.0, 684.0], [852.0, 684.0]];
     size(file, "length", 1.5, &ends, None);
     let all = file["dimensions"].as_array_mut().unwrap();
     all.last_mut().unwrap()["unit"] = json!("inch");
-    without(file, &["d20", "d21", "d22"]);
+    without(file, &["rib", "slot", "other rib"]);
 }
 
 #[test]

@@ -19,12 +19,26 @@ from clicks import Host, example, opened  # noqa: E402
 from test_sheet import BUILD, HOLES, LISTED, MEASURE, has_its_holes, is_the_part, the_one  # noqa: E402
 
 
+# The sizes of the sheet by where their dimension line begins: the page numbers them in the order in which it reads them, and
+# that can change.
+LENGTHS = {"total height": (594, 516), "middle height": (136, 534), "first gap": (690, 670), "rib": (744, 670), "slot": (780, 670), "other rib": (816, 670), "foot": (505.36, 670)}
+OTHERS = {"wide end": ("text", "Ø.750"), "bore": ("text", "Ø.406"), "depth": ("about", "depth")}
+
+
+def named(d, name):
+    if name in OTHERS:
+        key, value = OTHERS[name]
+        return d[key] == value
+    return d["kind"] == "length" and math.dist(d["points"][0], LENGTHS[name]) < 1
+
+
 def by(file, name):
-    return next(d for d in file["dimensions"] if d["id"] == name)
+    return next(d for d in file["dimensions"] if named(d, name))
 
 
 def without(file, *names):
-    file["dimensions"] = [d for d in file["dimensions"] if d["id"] not in names]
+    gone = [by(file, name) for name in names]
+    file["dimensions"] = [d for d in file["dimensions"] if d not in gone]
 
 
 def edges(file):
@@ -45,28 +59,28 @@ def holes_in_pieces(file):
 
 
 def one_count(file):
-    by(file, "d20")["count"] = 2
-    without(file, "d22")
+    by(file, "rib")["count"] = 2
+    without(file, "other rib")
 
 
 def centered(file):
-    by(file, "d21")["words"] = "CENTERED AS SHOWN"
-    without(file, "d19")
+    by(file, "slot")["words"] = "CENTERED AS SHOWN"
+    without(file, "first gap")
 
 
 def no_middle(file):
     """The total height is no longer for reference, and the height of the middle of the rounds is gone."""
-    total = by(file, "d4")
+    total = by(file, "total height")
     total["words"] = None
     total.pop("role", None)
-    without(file, "d17")
+    without(file, "middle height")
 
 
 def depth_at_its_line(file):
-    by(file, "d2")["words"] = None
-    deep = copy.deepcopy(by(file, "d20"))
+    by(file, "wide end")["words"] = None
+    deep = copy.deepcopy(by(file, "rib"))
     deep.update(id="deep", key="00000000000000de", text=".25", value=0.25, words=None, count=1, points=[[930, 606], [930, 624]])
-    without(file, "d25")
+    without(file, "depth")
     file["dimensions"].append(deep)
 
 
@@ -126,10 +140,10 @@ def a_floor_that_no_view_shows(file):
         new.update(id=name, key=name * 4, **fields)
         file["dimensions"].append(new)
 
-    add("aaa1", "d1", text="Ø.5", value=0.5, words=None, points=[[424, 212], [406, 230], [388, 212]])
-    add("aaa2", "d25", text="↧.2", belongs_to="aaa1", points=[[440, 212]])
-    add("aaa3", "d8", text="3.00", value=3, points=[[190, 160], [406, 160]])
-    add("aaa4", "d8", text=".5", value=0.5, points=[[570, 176], [570, 212]])
+    add("aaa1", "bore", text="Ø.5", value=0.5, words=None, points=[[424, 212], [406, 230], [388, 212]])
+    add("aaa2", "depth", text="↧.2", belongs_to="aaa1", points=[[440, 212]])
+    add("aaa3", "foot", text="3.00", value=3, points=[[190, 160], [406, 160]])
+    add("aaa4", "foot", text=".5", value=0.5, points=[[570, 176], [570, 212]])
 
 
 def some_hidden_lines(file):

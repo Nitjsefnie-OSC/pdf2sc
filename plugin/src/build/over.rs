@@ -4,6 +4,7 @@
 
 use super::look_thread::Threaded;
 use super::page::{Arc, Group, Line, P, View, circle, dist, near, outlines};
+use super::turned::aslant;
 use super::{Given, Res};
 use crate::file::Kind;
 
@@ -93,7 +94,7 @@ pub fn passed_over(
         let short = SHORT.min(SHARE * wide.min(high));
         let counts = |l: &&Line| {
             let (a, b) = **l;
-            let hatch = cut == Some(i) && near((a[0] - b[0]).abs(), (a[1] - b[1]).abs(), 0.1);
+            let hatch = cut == Some(i) && aslant(l);
             // The same edge once more.
             let on = |edge: &Line| from_line(a, *edge).0 < 0.3 && from_line(b, *edge).0 < 0.3;
             v.holds(&a)

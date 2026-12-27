@@ -6,6 +6,7 @@ use super::corners::{Side, outline, spot};
 use super::cut::cut;
 use super::ends::no_open_side;
 use super::explain::{Floor, explained, hidden_too, shown};
+use super::floors::depth_of;
 use super::follows::follow;
 use super::look_thread::threaded;
 use super::num::Num;
@@ -16,12 +17,14 @@ use super::sheet::Section;
 use super::sides::{roles, runs, toward};
 use super::steps::{Cut, How, Script};
 use super::windows::{crossings, goes_through, stands_up, windows_of};
-use super::{Draft, Given, Res, stop};
+use super::{Depth, Draft, Given, Res, stop};
 use std::collections::BTreeSet;
 
 struct Prism<'a> {
     solver: Solver<'a>,
     loops: Vec<Loop>,
+    /// The number of the view that is a section.
+    hatched: Option<usize>,
 }
 
 /// A hole or some equal ones, all from one side.
@@ -70,7 +73,11 @@ pub fn prism(
         ));
     }
     no_open_side(&solver, &loops)?;
-    let part = Prism { solver, loops };
+    let part = Prism {
+        solver,
+        loops,
+        hatched,
+    };
     let mut script = Script::new(sizes);
     let mut stepped = false;
     // The front view first: it makes the body, and the others cut it down.
@@ -221,7 +228,7 @@ impl Prism<'_> {
                     self.solver.views[view].called(),
                 ));
             }
-            let cut = self.bore(view, &round.arc, &self.solver.sizes[round.given], floors)?;
+            let cut = self.bore(view, round, floors)?;
             let circle = Side::Circle(
                 spot(&self.solver, view, round.arc.centre)?,
                 round.radius.clone(),
@@ -260,19 +267,33 @@ impl Prism<'_> {
             what += ", the wide end of a counterbore";
         }
         script.extrude(role, &hole.circles, &hole.cut, How::Cut, &name);
-        let deep = given.depth.as_ref();
-        let far = deep.map_or("through".into(), |d| format!("{{{}}} deep", d.size));
+        let deep = match &hole.cut {
+            Cut::Blind { depth, .. } => Some(depth),
+            _ => None,
+        };
+        let shown = if given.depth.is_none() {
+            ", as the section shows it"
+        } else {
+            ""
+        };
+        let far = deep.map_or("through".into(), |d| format!("{} deep{shown}", d.text()));
         draft.will.push(format!("{what}: {}, {far}", given.name()));
         draft.roles.entry(given.size).or_insert(plain);
-        if let Some(d) = deep {
+        if let Some(size) = deep.and_then(Num::only) {
             let name = format!("hole_{n}_depth");
-            draft.roles.entry(d.size).or_insert(name);
+            draft.roles.entry(size).or_insert(name);
         }
     }
 
     /// From where to where a hole goes.
-    fn bore(&self, view: usize, arc: &Arc, given: &Given, floors: &mut Vec<Floor>) -> Res<Cut> {
+    fn bore(&self, view: usize, round: &Round, floors: &mut Vec<Floor>) -> Res<Cut> {
+        let (arc, given) = (&round.arc, &self.solver.sizes[round.given]);
         let through = given.through;
+        let said = given.depth.as_ref().map(Depth::num);
+        let depth = said.or_else(|| {
+            let section = self.hatched.filter(|s| !through && *s != view)?;
+            depth_of(&self.solver, &self.loops, section, view, round.given)
+        });
         if let Some(other) = &given.other {
             let about = format!("\"{other}\" beside {}", given.name());
             return Err(stop(
@@ -280,7 +301,7 @@ impl Prism<'_> {
                 &about,
             ));
         }
-        if !through && given.depth.is_none() {
+        if !through && depth.is_none() {
             return Err(stop(
                 "a circle that is neither THRU nor has a depth",
                 &given.name(),
@@ -323,7 +344,8 @@ impl Prism<'_> {
                         &given.name(),
                     ));
                 }
-                if at.len() < 2 {
+                // Only a depth is measured from the face.
+                if at.len() < 2 || depth.is_none() {
                     continue;
                 }
                 let ends = at
@@ -333,10 +355,9 @@ impl Prism<'_> {
                 tops.extend(ends.into_iter().max_by(nearer));
             }
         }
-        let Some(depth) = &given.depth else {
+        let Some(depth) = depth else {
             return Ok(Cut::Through([low, high]));
         };
-        let depth = depth.num();
         let end = if sign > 0.0 { &high } else { &low }.clone();
         let top = tops.into_iter().min_by(nearer).unwrap_or(end.clone());
         let floor = top.sub(&depth.times(sign));

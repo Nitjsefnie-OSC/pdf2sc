@@ -64,10 +64,15 @@ pub fn turned_roles(views: &mut [View], side: usize, first: bool) {
     }
 }
 
+/// Whether a line goes aslant as hatching does. The places of a file can be rounded, to about 0.12 of a point.
+pub fn aslant((a, b): &Line) -> bool {
+    near((a[0] - b[0]).abs(), (a[1] - b[1]).abs(), 0.25)
+}
+
 /// How many slanted lines of a section does this view have?
 pub fn hatching(groups: &[Group], side: &View) -> usize {
     let slanted = |(a, b): &Line| {
-        near((a[0] - b[0]).abs(), (a[1] - b[1]).abs(), 0.1)
+        aslant(&(*a, *b))
             && dist(*a, *b) > 0.7
             && side.holds(a)
             && side.holds(b)

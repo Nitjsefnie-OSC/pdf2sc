@@ -6,6 +6,7 @@ use super::beyond::no_line_beyond;
 use super::follows::{COUNT, MIDDLE};
 use super::frame::located;
 use super::given::{Sizes, Turn, given, groups};
+use super::look_hidden::{ASSUMED, bare};
 use super::look_thread::threaded;
 use super::num::{named, plain, sizes_in};
 use super::over::passed_over;
@@ -300,12 +301,17 @@ fn made(file: &File, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
     let mut not = left_out(file, &sizes, &all.aside, &draft.steps);
     not.extend(left.told());
     let taps = sizes.iter().filter_map(|s| Some((s.size, s.tap.clone()?)));
+    let sheet = Sheet::new(&groups, views, &sizes, side, section);
+    // The first line says what the body is; a hole or a window has sides that some view would show as hidden.
+    if side.is_none() && draft.will.len() > 1 && bare(&sheet) {
+        assumed.push(ASSUMED.into());
+    }
     Ok(Plan {
         not,
         over,
         assumed,
         taps: taps.collect(),
-        sheet: Sheet::new(&groups, views, &sizes, side, section),
+        sheet,
         kind: draft.kind.into(),
         will: draft.will,
         roles: draft.roles,

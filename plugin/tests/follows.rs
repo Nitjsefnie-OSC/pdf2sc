@@ -228,9 +228,16 @@ fn depth_in_section() -> Value {
 fn a_depth_at_its_own_dimension_line_is_the_one_of_its_hole() {
     let mut file = depth_in_section();
     built(&file, &["hole_3_depth (.25 in) deep"]);
-    // Another hole at the same height of the view from above can be the one that the section shows.
-    let edges = edges(&mut file)["arcs"].as_array_mut().unwrap();
-    edges.push(json!([470.0, 284.0, 30.0, 0, TAU]));
+    // Another hole at the same height of the view from above can be the one that the section shows. It stands where the two
+    // windows at the right are.
+    let edges = edges(&mut file);
+    edges["lines"].as_array_mut().unwrap().retain(|l| {
+        let inside = |i: usize| (440.0..507.0).contains(&l[i].as_f64().unwrap());
+        let high = |i: usize| (229.0..339.0).contains(&l[i].as_f64().unwrap());
+        !(inside(0) && inside(2) && high(1) && high(3))
+    });
+    let round = json!([470.0, 284.0, 30.0, 0, TAU]);
+    edges["arcs"].as_array_mut().unwrap().push(round);
     size(
         &mut file,
         "diameter",
@@ -238,8 +245,12 @@ fn a_depth_at_its_own_dimension_line_is_the_one_of_its_hole() {
         &[[500.0, 284.0], [470.0, 314.0], [440.0, 284.0]],
         Some("THRU"),
     );
-    let last = file["dimensions"].as_array_mut().unwrap();
-    last.last_mut().unwrap()["unit"] = json!("inch");
+    let ends = [[190.0, 100.0], [470.0, 100.0]];
+    size(&mut file, "length", 280.0 / 72.0, &ends, None);
+    let all = file["dimensions"].as_array_mut().unwrap();
+    for new in all.iter_mut().rev().take(2) {
+        new["unit"] = json!("inch");
+    }
     asked(&file, &["neither THRU nor has a depth"]);
 }
 

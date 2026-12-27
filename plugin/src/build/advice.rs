@@ -2,6 +2,7 @@
 //! Provenance: original code.
 
 use super::Stop;
+use super::cut::NOT_ONE;
 use super::follows::{COUNT, MIDDLE};
 use super::look_thread::EITHER;
 use super::num::named;
@@ -94,8 +95,8 @@ fn advice(rule: &str) -> &'static str {
         "a size that fits more than one group of equal rounds" => {
             "Which ones are meant? Mark one of them as a diameter or a radius on the web page."
         }
-        "a section that does not show in one way where it is cut" => {
-            "The builder takes a section along one plane, through the middle of the holes that it shows."
+        NOT_ONE => {
+            "The builder takes a section along one plane, straight through the holes that it shows."
         }
         "a counterbore without the hole in it" => "Mark the smaller hole on the web page too.",
         "an angle" => "The builder goes by lengths and rounds only.",

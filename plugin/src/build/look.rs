@@ -4,22 +4,22 @@
 //! apart. The page's points are used to compare, never for a size.
 //! Provenance: original code, the same rules as tools/roundtrip/looks.py of this repository; plane geometry.
 
+use super::look_hidden::{bare, none, shown_elsewhere};
+use super::look_middle::{on_middle, pitch};
 use super::look_thread::{as_built, in_place, reach};
 use super::page::{Arc, Line, P, View, dist, near};
 use super::places::AGREE;
 use super::sheet::{Lines, Marked, Sheet};
-use super::sides::{place_on, runs, toward, upward};
+use super::sides::{runs, toward, upward};
 use serde_json::{Value, json};
 use std::f64::consts::TAU;
 
 /// Points: two lines at one place.
-const NEAR: f64 = 0.7;
+pub const NEAR: f64 = 0.7;
 /// Points from one place that is looked at to the next.
 const STEP: f64 = 1.5;
 /// Points at both ends of a line that are not looked at.
 const ENDS: f64 = 1.2;
-/// Points that a middle line goes on past its round: 2 mm on a sheet.
-const BEYOND: f64 = 7.0;
 
 /// How far a point is from a straight line with two ends.
 fn beside(p: P, (a, b): &Line) -> f64 {
@@ -37,7 +37,7 @@ fn on_arc(p: P, c: &Arc) -> bool {
 }
 
 /// Shares of a line of this length: its middle, or places between its ends.
-fn steps(long: f64) -> Vec<f64> {
+pub fn steps(long: f64) -> Vec<f64> {
     if long <= 2.0 * ENDS + STEP {
         return vec![0.5];
     }
@@ -71,20 +71,20 @@ impl Lines {
 }
 
 /// The lines of one view of the built part, in points of the page.
-struct Built {
-    view: View,
+pub struct Built {
+    pub view: View,
     middle: P,
     at: P,
-    scale: f64,
-    seen: Lines,
-    hidden: Lines,
+    pub scale: f64,
+    pub seen: Lines,
+    pub hidden: Lines,
     /// Where a round runs into a side without a bend. A sheet may leave such a line out.
     smooth: Lines,
     smooth_hidden: Lines,
     /// mm along the paper's x and y: where a line ends, or a round has its middle or its side.
     places: [Vec<f64>; 2],
     /// (middle in mm, radius in mm)
-    rounds: Vec<(P, f64)>,
+    pub rounds: Vec<(P, f64)>,
 }
 
 fn pair(v: &Value) -> Option<P> {
@@ -127,7 +127,7 @@ impl Built {
         Some(out)
     }
 
-    fn place(&self, p: P) -> P {
+    pub fn place(&self, p: P) -> P {
         [
             self.at[0] + (p[0] - self.middle[0]) * self.scale,
             self.at[1] - (p[1] - self.middle[1]) * self.scale,
@@ -171,7 +171,7 @@ impl Built {
         Some(())
     }
 
-    fn any(&self, p: P) -> bool {
+    pub fn any(&self, p: P) -> bool {
         let all = [&self.seen, &self.hidden, &self.smooth, &self.smooth_hidden];
         all.iter().any(|l| l.has(p))
     }
@@ -186,85 +186,6 @@ impl Built {
         let fits = |a: f64, b: f64| ((a - b).abs() - value).abs() <= 1.5 * AGREE;
         from.iter().any(|a| to.iter().any(|b| fits(*a, *b)))
     }
-
-    /// Is this the middle line that runs through the middles of three holes or more?
-    fn pitch(&self, c: &Arc) -> bool {
-        let mut spots: Vec<P> = Vec::new();
-        for (o, _) in &self.rounds {
-            if spots.iter().all(|s| dist(*s, *o) > 0.01) {
-                spots.push(*o);
-            }
-        }
-        let on = |o: &&P| {
-            near(
-                dist(c.centre, self.place(**o)),
-                c.radius,
-                super::page::TOUCH,
-            )
-        };
-        spots.iter().filter(on).count() >= 3
-    }
-}
-
-/// Does the middle line belong to a round of the built part, and end where that ends? Either it goes through
-/// the middle of a circle, or it runs between the two sides of a round that another view shows as a circle.
-/// `thread`: how far the thread at a place of the page goes.
-fn on_middle(
-    line: &Line,
-    part: &Built,
-    all: &[Built],
-    side: bool,
-    thread: impl Fn(P) -> f64,
-) -> bool {
-    let (a, b) = *line;
-    let long = dist(a, b);
-    let across =
-        |c: P| ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])).abs() / long;
-    let through = |(c, r): &(P, f64)| {
-        let c = part.place(*c);
-        let far = thread(c).max(r * part.scale) + BEYOND;
-        across(c) < NEAR && dist(a, c) < far && dist(b, c) < far
-    };
-    let v = &part.view;
-    let axis = side && near(a[1], b[1], 0.1) && near(a[1], (v.y0 + v.y1) / 2.0, 0.6);
-    if axis || part.rounds.iter().any(through) {
-        return true;
-    }
-    let Some(k) = (0..2).find(|k| near(a[*k], b[*k], 0.05)) else {
-        return false;
-    };
-    let (axis, at) = place_on(v, k, a[k]);
-    let along = runs(v.role)[1 - k].0;
-    let mut walls: Vec<f64> = Vec::new();
-    for other in all.iter().filter(|o| toward(o.view.role).0 == along) {
-        let j = usize::from(runs(other.view.role)[0].0 != axis);
-        for (c, r) in &other.rounds {
-            let wall = r * part.scale;
-            let here = place_on(&other.view, j, other.place(*c)[j]).1;
-            if near(here, at, 0.6) && walls.iter().all(|w| (w - wall).abs() > 0.01) {
-                walls.push(wall);
-            }
-        }
-    }
-    let shift = |p: P, off: f64, on: f64| {
-        if k == 0 {
-            [p[0] + off, p[1] + on]
-        } else {
-            [p[0] + on, p[1] + off]
-        }
-    };
-    let by_wall = |p: P, r: f64| {
-        let along = -(BEYOND as i32)..=BEYOND as i32;
-        along.into_iter().any(|on| {
-            [r, -r]
-                .iter()
-                .any(|s| part.any(shift(p, *s, f64::from(on))))
-        })
-    };
-    // A counterbored hole has one wall and then another.
-    let at = |t: f64| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-    let beside = |t: f64| walls.iter().any(|r| by_wall(at(t), *r));
-    steps(long).into_iter().all(beside)
 }
 
 /// Where in the design the part is built: in the active component.
@@ -347,9 +268,8 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
             ));
         }
     }
-    // The sheet of a turned part may have no hidden lines at all: each diameter has its size in the side view.
-    let none = |l: &Lines| l.lines.is_empty() && l.arcs.is_empty();
-    let bare = sheet.side.is_some() && sheet.views.iter().all(|v| none(&v.hidden));
+    // The sheet may have no hidden lines at all. On a turned part each diameter has its size in the side view.
+    let bare = bare(sheet);
     for (i, (part, on)) in built.iter().zip(&sheet.views).enumerate() {
         let (side, where_) = (sheet.side == Some(i), part.view.called());
         let wrong = |what: &str| Err(format!("{where_} {what}"));
@@ -375,7 +295,8 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
             return wrong("has a hidden line on the drawing that the part does not have");
         }
         let cut = sheet.section.is_some_and(|s| s.view == i);
-        if !bare && !cut && !part.hidden.all_on(&[&hidden]) {
+        let left_out = bare && (sheet.side.is_some() || shown_elsewhere(i, &built));
+        if !left_out && !cut && !part.hidden.all_on(&[&hidden]) {
             return wrong(if none(&on.hidden) {
                 "shows no hidden lines, and the part has some there: without them the builder cannot check what it makes"
             } else {
@@ -388,7 +309,7 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
             .lines
             .iter()
             .all(|l| on_middle(l, part, &built, side, thread))
-            || !middles.arcs.iter().all(|c| part.pitch(c))
+            || !middles.arcs.iter().all(|c| pitch(part, c))
         {
             return wrong("has a middle line where the part has no round");
         }

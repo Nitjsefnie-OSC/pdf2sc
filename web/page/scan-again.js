@@ -2,6 +2,7 @@
 // once, before anybody can confirm them. All else stays as it is (scan-kept.js). Original code.
 
 import { tidyDepths } from "./beside.js";
+import * as engine from "./engine.js";
 import { fromScan } from "./judge.js";
 import { propose } from "./proposals.js";
 import { changes } from "./scan-kept.js";
@@ -45,7 +46,10 @@ export function startAgain(on) {
       const page = await on.attach(file, work.drawing.page.number);
       page.bitmap.close();
       const stay = work.dimensions.length;
-      const result = await orScan({ state: "scan", sizes: [], others: [], tell: [] }, page, work.drawing.turn, going);
+      // The real texts of the file (#111) are in no picture: they are taken from it again, as when it was opened.
+      const own = await engine.readPage().catch(() => ({ state: "scan", sizes: [], others: [], tell: [] }));
+      if (!going()) return;
+      const result = await orScan(own, page, work.drawing.turn, going);
       if (!going()) return;
       propose(work, result, true, null, undefined, reading);
       app.reading.quarter = quarterOf(work.drawing.turn);

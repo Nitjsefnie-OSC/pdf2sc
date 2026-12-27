@@ -47,6 +47,8 @@ A size whose leader has no arrow, near a list of notes, stays a size and asks fo
 
 Numbers in the title block, tolerance frames, notes, tables, item circles, zone letters and scales are no sizes. They stand in a list of their own, "Not taken as sizes"; one press makes a size of them.
 
+**Tolerance frames** (`web/page/read-frames.js`, `web/page/symbols.js`) are shown there cell by cell, such as `⌖ | Ø0.1Ⓜ | A | B`. The first cell is one of the 14 symbols of ASME Y14.5 and ISO 1101, or a `?`: never another sign, and never left out. A symbol that is drawn as lines is laid over forms that we drew for each symbol; when it fits none of them well, or two of them nearly as well, it is a `?`. A letter in a circle behind a tolerance or a datum (Ⓜ, Ⓛ, Ⓕ and the others) is told from a datum; when something stands beside the text of a cell that the page cannot read, the cell gets a `?`. The page shows a frame and does not use it. `web/tests/symbols.mjs` tries each symbol as a letter and as lines.
+
 The same list also names what the page could not place: tolerances that belong to no size, dimension lines without a number, and comments, stamps and form fields of the PDF. Then it is open from the start.
 
 What lies farther outside of the page than the page is large is left out. Step 1 says how many texts were left out like this, or because they are invisible, cut away by a clip path, very small or very large.
@@ -209,10 +211,13 @@ The space in `1 3/8` is often lost. Then the page offers `1 3/8` first and `13/8
 
 When you turn a scan by a quarter or more, the page reads it again. What was read the other way up goes at once, also in a work that you have saved and opened again. The unit, the scale and what you have confirmed or marked stay as they are. Where the page now reads something else, it says so and asks: only you change it. While a form is open, it waits. A button stops the reading, and then you mark by hand.
 
+**A PDF whose letters are lines** (`web/page/read-drawn.js`). Some programs draw the numbers as strokes and write only a few words as text. When no size stands at a line and rows of drawn letters are found, the page reads the sheet as a picture, as a scan. Its real texts stay in the list, also when you turn it. A sheet with 60 texts or more is not looked at like this.
+
 What it cannot do:
 
 - handwriting and old hand lettering, and letters under about 2 mm at 300 dpi;
-- tolerance frames and surface signs;
+- surface signs, and tolerance frames that stand askew or on their side. In a level frame each cell that is not clear has a `?`. A row without a known symbol is no frame when its first cell reads as letters or a number, or when one of its sides is a dimension line with an arrow: it can be a chain of sizes or a table, and its numbers stay sizes;
+- a sheet whose small notes have far more letters than its sizes: then most sizes are missing;
 - straighten a photo that was not taken from straight above;
 - read a letter that touches a line. It says that something stands close to the number.
 

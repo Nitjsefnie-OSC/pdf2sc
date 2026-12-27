@@ -77,8 +77,10 @@ export async function orScan(result, page, turn = null, going = () => true) {
     if (answer !== null && going()) read = await readOnce(quarterOf(answer));
   }
   const tell = [...new Set([...(result.tell ?? []), ...read.tell])];
-  if (read.state === "read" && read.sizes.length) return { ...read, tell };
-  return { ...result, state: "read", sizes: [], others: [...result.others, ...read.others], tell, unit: null, turn: read.state === "way" ? 0 : read.turn ?? 0, scale: { state: "none" }, scan: true, none: read.state, why: read.why, flat: read.flat ?? null };
+  // What the file says as text is not lost: also its numbers stand in the list.
+  const texts = [...result.others, ...result.sizes.map(({ text, box }) => ({ why: "note", text, box }))];
+  if (read.state === "read" && read.sizes.length) return { ...read, tell, others: [...texts, ...read.others] };
+  return { ...result, state: "read", sizes: [], others: [...texts, ...read.others], tell, unit: null, turn: read.state === "way" ? 0 : read.turn ?? 0, scale: { state: "none" }, scan: true, none: read.state, why: read.why, flat: read.flat ?? null };
 }
 
 export function startScan() {
@@ -97,7 +99,7 @@ const NONE = {
   stopped: "You stopped the reading.",
   again: "You have turned it, so the page reads it again in a moment.",
 };
-const LIMIT = "What the page cannot do on a scan: read handwriting, letters under about 2 mm at 300 dpi, tolerance frames and surface signs, or straighten a photo that was not taken from straight above. In a small screenshot more numbers are missing or wrong. A letter that touches a line is often lost. So look over the whole drawing for sizes that are not in the list.";
+const LIMIT = "What the page cannot do on a scan: read handwriting, letters under about 2 mm at 300 dpi, surface signs, tolerance frames that stand askew or on their side, or straighten a photo that was not taken from straight above. In a small screenshot more numbers are missing or wrong. A letter that touches a line is often lost. So look over the whole drawing for sizes that are not in the list.";
 
 // The words over step 1 and its answers, as in proposals.js: [text, [[which, words]]].
 export function askScan({ result }, begin, paper) {

@@ -1,0 +1,67 @@
+name: This drawing did not work
+description: A size was read wrong or not at all, or the part is wrong or was not built
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Everybody can see this page. Attach only a drawing that you may share with everybody**, and look at its title block for names first. Otherwise describe it in words, or draw a small one with the same fault: that helps just as much.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it go wrong?
+      options:
+        - On the web page, when it read the drawing
+        - In the plugin, in SolidCraft
+        - I am not sure
+    validations: {required: true}
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What went wrong?
+      description: What stands on the drawing, and what came instead? If the page or the plugin gave a reason, copy its words.
+      placeholder: "The drawing says 2X Ø.250 THRU. The page shows Ø.250 once, and no question mark."
+    validations: {required: true}
+  - type: dropdown
+    id: silent
+    attributes:
+      label: Did it warn you?
+      description: A wrong size or a wrong part without a warning is the worst fault, so we look at those first.
+      options:
+        - "No: it was wrong, and nothing said so"
+        - "Yes: it asked, marked it or refused"
+        - I am not sure
+    validations: {required: true}
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of drawing is it?
+      options:
+        - A PDF from a CAD program
+        - A scan
+        - A photo or a screenshot
+        - I do not know
+    validations: {required: true}
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: The commit stands at the foot of the web page. The versions of the plugin and of SolidCraft are only needed when you used them.
+      placeholder: |
+        Page: commit ...
+        Browser:
+        Plugin:
+        SolidCraft:
+    validations: {required: true}
+  - type: textarea
+    id: picture
+    attributes:
+      label: A picture of the page, and the drawing if you may share it
+      description: A screenshot of the web page or the plugin shows the drawing too, so the same rule holds for it. The file that the page saves can hold the lines of the drawing. If you may not share any of it, describe the place here, or draw a small one.
+  - type: checkboxes
+    id: share
+    attributes:
+      label: May everybody see it?
+      options:
+        - label: Everything that I attached may be seen by everybody, or I attached nothing.
+          required: true

@@ -1,14 +1,43 @@
 # pdf2sc: from an old shop drawing to a SolidCraft part
 
-You have a drawing on paper or as a scan, and you want the part in [SolidCraft](https://solidcraft.io) with sizes that you can change. pdf2sc is meant to read the drawing, show you every dimension that it found, let you correct them, and then build the part.
+**Alpha: an early version, to try out and to help with.** pdf2sc reads the sizes on a shop drawing, you check and correct them, and a plugin builds the part in [SolidCraft](https://solidcraft.io), with sizes that you can change.
 
-**[Try the web page](https://labs.craftydevs.org/pdf2sc/)**: drop a drawing. The page reads the sizes of a PDF from a CAD program by itself, and you confirm each one ([how](docs/reading.md)). On a scan it finds printed sizes too, but it can misread them: you compare each one with its piece of the picture and mark what is missing. Nothing is uploaded ([more](docs/web-page.md)).
+- **The web page:** [open it and drop a drawing](https://labs.craftydevs.org/pdf2sc/). Nothing is uploaded.
+- **The plugin for SolidCraft:** [how to get it](docs/plugin.md). It takes the file that the page saves.
+
+**A wrong part is possible: check each size and the finished part against the drawing before anybody cuts metal.**
 
 [![The page with a drawing of a plate: seven sizes are read and marked, none is confirmed yet](docs/page.png)](https://labs.craftydevs.org/pdf2sc/)
 
-**This is the start. There is no program to download.** On scans that we made from our own clean drawings, about nine of ten sizes are read right, and each wrong one was marked. On two real sheets from a US Navy book, with small letters made by hand, it is poor: 6 of 32 sizes were right ([all numbers](docs/decisions/5-scans.md)). It cannot read handwriting.
+## Works today
 
-How well the page reads clean CAD drawings is [measured](docs/results.md), on one style of drawing and simple parts: nearly every size is read right there. Whether a part can be built again from those sizes is measured too, with a builder that rather refuses than guesses. It refuses most shapes that are more than a profile, a plate or a shaft.
+- **Reading a clean PDF from a CAD program.** On drawings that our own program made of simple parts, [1484 of 1488 sizes](docs/results.md#the-score) were right. They all have one style.
+- **Reading a clean printed scan, with your eyes on it.** On clean scans that we made of our own drawings, [about nine of ten sizes](docs/decisions/5-scans.md) were right, and each wrong one was marked. You confirm every size of a scan one by one.
+- **Correcting.** You can change every value, and [only sizes that you confirmed](docs/plugin.md#what-it-builds) go into a part.
+- **Named sizes in SolidCraft.** Each confirmed size can become a parameter such as `plate_length`.
+- **Building simple plates, brackets and turned parts** from a CAD PDF. [All 42 parts of our own test](docs/results.md#the-plugin) came out the same as the original.
+
+## Does not work yet
+
+- **Most real drawings.** On drawings of other people, about half of the sizes are right without a question today, and most of these drawings do not become a part yet. Those drawings are private, so nobody else can check this. Frequent reasons: [several parts on one sheet](https://github.com/mkinney/pdf2sc/issues/102), [a hole that is seen only from the side](https://github.com/mkinney/pdf2sc/issues/105), [a chamfer given as a note](https://github.com/mkinney/pdf2sc/issues/104).
+- **Known fault: a wrong part without a word.** A thin three-cornered bar is built as a full square bar, with twice its volume ([#78](https://github.com/mkinney/pdf2sc/issues/78); the repair, [#86](https://github.com/mkinney/pdf2sc/pull/86), is not in yet).
+- **Building from a scan or a photo.** Its sizes can become parameters, but [no part is built](docs/plugin.md#what-it-builds).
+- **Handwriting and small hand lettering.** On two sheets of a US Navy book, [6 of 32 sizes](docs/decisions/5-scans.md) were right.
+- **Pockets, threads that do not go through, angles that the shape needs** ([#74](https://github.com/mkinney/pdf2sc/issues/74)). Threads are never cut: the hole gets the size of the drill.
+- **Tolerance frames (GD&T).** They are not used, and a symbol can be shown wrong without a mark ([#111](https://github.com/mkinney/pdf2sc/issues/111)).
+- **A file with several sheets as several parts** ([#37](https://github.com/mkinney/pdf2sc/issues/37)).
+- **A test in SolidCraft's window.** The plugin was tested with [the command line only](docs/plugin.md#build-and-test).
+
+When the plugin does not understand a drawing, it is meant to say why and build nothing. [All numbers, and what may still go wrong](docs/results.md).
+
+## How you can help
+
+- **You have a drawing that fails?** [Tell us what went wrong](https://github.com/mkinney/pdf2sc/issues/new?template=drawing-failed.yml). Attach it only if everybody may have it. Else describe it, or draw a small one with the same fault.
+- **You are a machinist and know how drawings are read?** [Tell us](https://github.com/mkinney/pdf2sc/issues/new?template=drawing-failed.yml) where the page reads one in a way that no shop would. Some [open issues](https://github.com/mkinney/pdf2sc/issues) need your knowledge before any code, such as [how deep to drill for a thread](https://github.com/mkinney/pdf2sc/issues/74) when the sheet does not say it.
+- **You write programs?** [From the clone to the first green test](CONTRIBUTING.md) is a few lines. Then take a [good first issue](https://github.com/mkinney/pdf2sc/labels/good%20first%20issue), or one where [help is wanted](https://github.com/mkinney/pdf2sc/labels/help%20wanted).
+- **You already have a piece of this?** A reader for GD&T, a set of free drawings with their models, fonts of old drawings, a better way to find dimension lines: [tell us, even if it is not finished](https://github.com/mkinney/pdf2sc/issues/new?template=something-that-fits.yml).
+
+## More about the plugin
 
 The [plugin for SolidCraft](docs/plugin.md) makes the sizes that you confirmed on the page named parameters of your design, and builds simple plates, brackets and turned parts from them. It says before what it will build, and refuses what it does not understand. It has no release yet: [how to try it](docs/plugin.md#install-update-remove).
 
@@ -28,5 +57,3 @@ Then its lines and texts are still in the file, and the page can read the sizes.
 ## Rules
 
 Built clean room: no code, files or output of other CAD programs, and only drawings that may be shared ([AGENTS.md](AGENTS.md)). Independent of Tangency Labs, the makers of SolidCraft. Licence: Apache-2.0.
-
-Ideas, or a drawing in the public domain that would make a good test? [Open an issue](https://github.com/mkinney/pdf2sc/issues). Please attach only drawings that you may share.

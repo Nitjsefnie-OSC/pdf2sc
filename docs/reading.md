@@ -1,6 +1,6 @@
-# How the page reads a CAD PDF
+# How the page reads a drawing
 
-A PDF from a CAD program holds its text with places and its lines as lines. The page takes both with pdf.js and joins them by geometry. There is no AI in it, nothing is learned, and nothing leaves the browser. A scan holds only a picture: the page says so, and you mark the sizes by hand.
+A PDF from a CAD program holds its text with places and its lines as lines. The page takes both with pdf.js and joins them by geometry. There is no AI in it, nothing is learned, and nothing leaves the browser. A scan holds only a picture: [another part of the page](#scans-photos-and-screenshots) finds its lines and letters first, and then the same rules join them.
 
 Everything that is read is a **proposal**. Only a person confirms.
 
@@ -85,9 +85,29 @@ node web/tests/reading.mjs target/web-page target/smoke/drawings -v
 
 These drawings and the reader have the same author, so a good count here shows that nothing got worse, not that each drawing of the world is read well.
 
+## Scans, photos and screenshots
+
+A page without text that a program can read is read as a picture, on your computer:
+
+1. The paper is made even and the sheet is turned straight.
+2. What has the size of letters goes to the text recognition (Tesseract), row by row. Points, `Ø`, `±` and `°` are known by their shape. Each digit is compared a second time.
+3. The rest becomes lines, circles and arrow heads.
+4. The rules above join each number to its line.
+
+**A scan can be misread, so each size from it has a mark and needs a look of its own.** Its piece of the scan stands beside the number. A digit that can be another one is shown both ways, and so is a number that would fit its line better. The scale and the unit are asked. "Confirm all that fit" never takes a size from a scan.
+
+What it cannot do:
+
+- handwriting and old hand lettering, and letters under about 2 mm at 300 dpi;
+- tolerance frames and surface signs;
+- straighten a photo that was not taken from straight above;
+- read a letter that touches a line. It says that something stands close to the number.
+
+Look over the whole drawing for sizes that are not in the list. How many it reads right, wrong and not at all: [the table](decisions/5-scans.md). `node web/tests/scans.mjs target/web-page target/smoke google-chrome 0 -v` measures the first row of it and lists what is not right.
+
 ## What it does not read
 
-- Scans, and PDFs whose letters are drawn as lines.
+- Handwriting, and small or hand-made letters on a scan.
 - The meaning of tolerance frames, fits (`H7`), surface signs and welding signs. The page shows a fit, but not its limits.
 - General tolerances, as in a title block: step 1 shows them, but the page does not put them on the sizes.
 - Ordinate dimensions, and tables of holes.

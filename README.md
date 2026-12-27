@@ -2,11 +2,11 @@
 
 You have a drawing on paper or as a scan, and you want the part in [SolidCraft](https://solidcraft.io) with sizes that you can change. pdf2sc is meant to read the drawing, show you every dimension that it found, let you correct them, and then build the part.
 
-**[Try the web page](https://labs.craftydevs.org/pdf2sc/)**: drop a drawing. The page reads the sizes of a PDF from a CAD program by itself, and you confirm each one ([how](docs/reading.md)). On a scan you mark them, and the page tells you when a number does not fit. Nothing is uploaded ([more](docs/web-page.md)).
+**[Try the web page](https://labs.craftydevs.org/pdf2sc/)**: drop a drawing. The page reads the sizes of a PDF from a CAD program by itself, and you confirm each one ([how](docs/reading.md)). On a scan it finds printed sizes too, but it can misread them: you compare each one with its piece of the picture and mark what is missing. Nothing is uploaded ([more](docs/web-page.md)).
 
 [![The page with a drawing of a plate: seven sizes are read and marked, none is confirmed yet](docs/page.png)](https://labs.craftydevs.org/pdf2sc/)
 
-**This is the start. The page does not read scans by itself yet, it does not build the part, and there is no program to download.** For scans, a trial with three simple drawings that are free for all comes first. Its result, good or bad, will stand here, and it decides whether and how that is built.
+**This is the start. The page does not build the part, and there is no program to download.** On scans that we made from our own clean drawings, about nine of ten sizes are read right, and each wrong one was marked. On two real sheets from a US Navy book, with small letters made by hand, it is poor: 5 of 32 sizes were right ([all numbers](docs/decisions/5-scans.md)). It cannot read handwriting.
 
 How well the page reads clean CAD drawings is [measured](docs/results.md), on one style of drawing and simple parts: nearly every size is read right there. Whether a part can be built again from those sizes is measured too, with a test program that rather refuses than guesses. It refuses most shapes that are more than a profile, a plate or a shaft.
 

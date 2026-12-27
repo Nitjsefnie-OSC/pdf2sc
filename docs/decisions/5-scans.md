@@ -1,0 +1,50 @@
+## #5, #6 - The page reads printed scans, and marks every size from them
+
+**Decided.**
+- **Own code for lines, circles and arrow heads.** The page straightens the sheet, thins the ink and finds the rest in twelve small modules (`web/page/scan*.js`). They give the reader of CAD PDFs the same plain data as a PDF does, so a number finds its line by the same rules ([reading.md](../reading.md)).
+- **Tesseract for the letters**, as `tesseract.js-core` 7.0.0 with its English data: three files, checked by SHA-512, that the build brings into the page. Its wrapper `tesseract.js` is not taken: by default it loads these parts from another site.
+- **Its confidence is no evidence.** It was 96 to 99 percent sure of `2000` for `20.00`. So points and signs are recognized by their shape, each digit is compared with drawn ones a second time, and a digit that looks like another one is shown both ways.
+- **Always marked.** Each size and note from a scan needs a look of its own. Its confidence stays below the 80 percent of "Confirm all that fit", so it is never confirmed together with others. The piece of the scan stands beside the number, upright, taken from the picture as it came.
+- **The scale and the unit are always asked**, also when title block and lengths say the same. It is one press.
+- **What was found and not read is told**: ink close to a number, letters without a reading, lines without a number.
+- **Caps.** 18 million pixels (a larger picture is made smaller), 60 000 pieces of ink, 1200 rows of letters, 120 seconds. After that all works by hand.
+
+**What it can do.** Each row has 118 sizes and notes, from the fourteen test drawings, painted and made worse by [scan-worse.mjs](../../web/tests/scan-worse.mjs). "Doubt": the page gives a reason of its own, besides the mark that each size has.
+
+| Scan | Right | of these with a doubt | Wrong, with a doubt | Wrong, only the mark | Without any mark | Missed | Invented, with a doubt |
+|---|---|---|---|---|---|---|---|
+| 300 dpi, clean | 111 | 50 | 5 | 0 | 0 | 2 | 2 |
+| 150 dpi, clean | 110 | 48 | 5 | 0 | 0 | 3 | 1 |
+| 300 dpi, turned by 2 degrees | 110 | 53 | 6 | 0 | 0 | 2 | 1 |
+| 300 dpi, grey with noise | 108 | 49 | 6 | 0 | 0 | 4 | 1 |
+| 300 dpi, two folds | 103 | 46 | 10 | 0 | 0 | 5 | 1 |
+| 300 dpi, turned, grey, two folds | 100 | 49 | 13 | 0 | 0 | 5 | 2 |
+| 150 dpi, turned, grey | 103 | 65 | 12 | 0 | 0 | 3 | 4 |
+| a screenshot, 110 dpi, pale lines | 102 | 70 | 12 | 0 | 0 | 4 | 6 |
+| a photo, a little at an angle | 89 | 67 | 17 | 0 | 0 | 12 | 15 |
+| US Navy, a pivot (16 sizes) | 5 | 4 | 7 | 0 | 0 | 4 | 8 |
+| US Navy, a clevis (16 sizes) | 0 | 0 | 5 | 0 | 0 | 11 | 4 |
+
+**What it cannot do.** The two Navy sheets are lettered by hand and printed small, with letters about 1 mm high. The clevis has fractions with a bar in this size: none was read right. Such sheets are still marked by hand, and the page says so. It does not read handwriting, tolerance frames and surface signs, and it does not straighten a photo.
+
+**The libraries that were tried**, on the fourteen drawings:
+
+| | Licence, last release | Adds to the page | At 300 dpi | At 150 dpi | Each sheet, 300 dpi |
+|---|---|---|---|---|---|
+| Own code: lines | - | 0.05 MB | 75 of 75 | 75 of 75 | 0.4 s, all three |
+| Own code: circles | - | | 24 of 25, 59 found | 22 of 25, 62 found | |
+| OpenCV.js (`@techstark/opencv-js` 5.0.0-release.1): lines | Apache-2.0, June 2026 | 13.3 MB | 73 of 75 | 62 of 75 | 0.9 s, both |
+| OpenCV.js: circles | | | 24 of 25, 284 found | 24 of 25, 118 found | |
+| Tesseract alone, given the whole sheet | Apache-2.0, December 2025 | 5.9 MB | 80 of 114 numbers, 9 wrong, 25 not found | 79, 10 wrong, 25 not found | 0.4 s |
+
+A line counts when it passes through both ends of a dimension. Own code was made with these drawings in sight, OpenCV was set up in a short time, so the difference in quality says little. The size decided: OpenCV would more than double the page, and arrows, slashes and broken lines would still need code of ours.
+
+**Dropped.**
+- `line-segment-detector`: AGPL, not opened.
+- `onnxruntime-web` (MIT, November 2026): 150 MB unpacked with all its variants, and it needs a trained model with a licence that allows it. Worth another look for hand lettering.
+- Loading the text recognition only when a scan comes: after loading, the page has no right to make a request, and that stays. The price is 5.9 MB more for each first visit.
+- A version of Tesseract for browsers without WebAssembly SIMD. There the page says that it could not read the scan.
+
+**Known gaps.** The scans were made by us from our own clean drawings: no real scanner, no real camera, one font. The two Navy sheets are the only real ones, and there it is weak. A count that touches a line (`4X`) is told as "something stands close to this number", not read. [#31](https://github.com/mkinney/pdf2sc/issues/31) wants a scale that nobody sets; here it is still one press.
+
+**Cost to change.** `readScan(grey, page, recognize)` in `web/page/scan.js` gives plain data. Another way to find the lines or the letters can take its place.

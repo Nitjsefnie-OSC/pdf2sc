@@ -289,8 +289,9 @@ def placed(s, reply, layout):
     page = lambda p: [round(p[0] * 72 / 25.4, 3), round((high - p[1]) * 72 / 25.4, 3)]
     drawn = reply.get("layout") or {}
     boxes = drawn.get("text_boxes") or []
+    # SolidCraft writes ⌀ since 0.73.0, before that Ø. The page reads both as Ø (web/page/read-words.js), and so it is here.
     out = {"view": s["view"], "kind": s["kind"], "count": s["count"], "words": s["words"],
-           "text": reply.get("text"), "says": reply.get("value"), "status": reply.get("status"), "hidden": s.get("hidden", False),
+           "text": (reply.get("text") or "").replace("⌀", "Ø") or None, "says": reply.get("value"), "status": reply.get("status"), "hidden": s.get("hidden", False),
            "at": page([sum(p[i] for p in boxes[0]) / 4 for i in (0, 1)]) if boxes else None,
            "box": [page(p) for p in boxes[0]] if boxes else None, "round_key": key(s["round"]) if "round" in s else None,
            "tips": [page(a["tip"]) for a in drawn.get("arrows", [])]}

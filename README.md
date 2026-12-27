@@ -3,7 +3,7 @@
 **Alpha: an early version, to try out and to help with.** pdf2sc reads the sizes on a shop drawing, you check and correct them, and a plugin builds the part in [SolidCraft](https://solidcraft.io), with sizes that you can change.
 
 - **The web page:** [open it and drop a drawing](https://labs.craftydevs.org/pdf2sc/). Nothing is uploaded.
-- **The plugin for SolidCraft:** [how to install it](docs/plugin.md#install-update-remove). It takes the file that the page saves, and needs SolidCraft 0.74.0 or newer.
+- **The plugin for SolidCraft:** [how to install it](docs/plugin.md#install-update-remove). It takes the file that the page saves, and needs SolidCraft 0.75.0 or newer.
 
 **A wrong part is possible: check each size and the finished part against the drawing before anybody cuts metal.**
 

@@ -8,7 +8,7 @@ pub const ID: &str = "pdf2sc";
 /// Where SolidCraft looks for a newer release (its docs/plugins.md, "Updates").
 const REPOSITORY: &str = "mkinney/pdf2sc";
 /// The newest stable SolidCraft, the only one that the plugin is tested with (docs/decisions/7-release.md).
-const MIN_HOST_VERSION: &str = "0.74.0";
+const MIN_HOST_VERSION: &str = "0.75.0";
 /// All that the plugin may do to a design: parameters, a new body from sketches, and measuring. None of them is in
 /// a permission group. `solid.box` and `timeline.delete` are for the look at a section (assemble.rs).
 const COMMANDS: [&str; 17] = [

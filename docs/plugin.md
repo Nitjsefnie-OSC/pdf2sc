@@ -8,7 +8,7 @@ It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, a
 
 ## Install, update, remove
 
-It needs SolidCraft 0.74.0 or newer on a computer; SolidCraft in the browser cannot install plugins.
+It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser cannot install plugins.
 
 **Install it from GitHub.**
 
@@ -25,7 +25,7 @@ It needs SolidCraft 0.74.0 or newer on a computer; SolidCraft in the browser can
 
 | Step | How it was checked |
 |---|---|
-| Install the file, put a newer one in the place of an older one, remove it | tried in CI, with the commands behind these buttons ([install.py](../plugin/ci/install.py)), in SolidCraft 0.74.0 on Linux; on Windows and macOS in [a test run](https://github.com/mkinney/pdf2sc/actions/runs/52125004048) of [#131](https://github.com/mkinney/pdf2sc/pull/131) |
+| Install the file, put a newer one in the place of an older one, remove it | tried in CI, with the commands behind these buttons ([install.py](../plugin/ci/install.py)), in SolidCraft 0.75.0 on Linux; on Windows and macOS with 0.74.0, in [a test run](https://github.com/mkinney/pdf2sc/actions/runs/52125004048) of [#131](https://github.com/mkinney/pdf2sc/pull/131) |
 | All buttons and windows named here | **not tried**; from SolidCraft's documentation for [0.74.0](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/docs/plugins.md#installing) ("Installing", "Updates", "Removing") and, for the tick at Remove, [its texts](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/assets/locales/en-GB.json) |
 | **Install from URL…** and **Update to** | **not tried**: they needed a release first |
 
@@ -74,7 +74,7 @@ It refuses, and says why: a place or a diameter without a size, sizes that do no
 - **A size for reference** that the part is made with is marked as such in SolidCraft, and a **basic size** (in a box) as exact. Neither gets a tolerance.
 - **Not every size has a dimension in a sketch.** A thickness, a depth, a radius and the diameters of a turned part have none: their tolerance stands only in the comment of the parameter. The result says how many were set and how many are only notes.
 - **A part that is built already** keeps the tolerances that it got. If they are others now, build it again.
-- **SolidCraft's own drawings and STEP files do not show them**: seen up to version 0.71.0, not tried again in 0.74.0, and [its issue](https://github.com/tangency-labs/solidcraft/issues/39134) is still open. Write them there yourself before a shop gets the file.
+- **Look whether SolidCraft's own drawings and STEP files show them,** before a shop gets the file, and write them there yourself if not. Up to version 0.71.0 they did not. SolidCraft says that [0.75.0](https://github.com/tangency-labs/solidcraft/releases/tag/v0.75.0) puts them into STEP files with PMI; we have not tried it ([its issue](https://github.com/tangency-labs/solidcraft/issues/39134)).
 
 Why so, and what was tried: [decision](decisions/57-tolerances.md).
 
@@ -112,7 +112,7 @@ At most 200 dimensions in one file, notes included. For more, save the work twic
 
 ## Build and test
 
-It needs Rust with the target `wasm32-unknown-unknown`, `wasm-tools`, Python 3 and `solidcraft-cli` 0.74.0. [ci/install-tools.sh](../plugin/ci/install-tools.sh) gets the last two for Linux.
+It needs Rust with the target `wasm32-unknown-unknown`, `wasm-tools`, Python 3 and `solidcraft-cli` 0.75.0. [ci/install-tools.sh](../plugin/ci/install-tools.sh) gets the last two for Linux.
 
 ```sh
 cd plugin

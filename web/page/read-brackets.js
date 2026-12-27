@@ -24,9 +24,16 @@ function strokesIn(near, r, box) {
     }
     if (out.length > MOST) return [];
   }
-  // A bracket can also be a filled shape, as the outline of a letter.
-  for (const f of near.fills.in(box)) if (f.length > 4) out.push({ own: f, full: true, points: f.flatMap((p, i) => spots(r.local(p), r.local(f[(i + 1) % f.length]))) });
+  // A bracket can also be a filled shape, as the outline of a letter. A larger shape is none, and is not cut into points.
+  for (const f of near.fills.in(box)) if (f.length > 4 && around(f, 9 * em)) out.push({ own: f, full: true, points: f.flatMap((p, i) => spots(r.local(p), r.local(f[(i + 1) % f.length]))) });
   return out.length > MOST ? [] : out;
+}
+
+// Is the way around this shape shorter than `most`? The highest bracket is 2.8 letters high (bow).
+function around(f, most) {
+  let way = distance(f.at(-1), f[0]);
+  for (let i = 1; i < f.length && way < most; i += 1) way += distance(f[i - 1], f[i]);
+  return way < most;
 }
 
 // The strokes whose ends touch, as one shape each.
@@ -84,10 +91,11 @@ function free(near, r, { own, x0, x1, y0, y1, side }) {
   });
 }
 
-// The brackets between two places on the row of a run.
+// The brackets between two places on the row of a run, or on both rows of its limits.
 function bowsIn(near, r, u0, u1) {
   const em = r.size;
-  const strokes = strokesIn(near, r, boxOf([[u0, -0.5], [u1, -0.5], [u1, 1.3], [u0, 1.3]].map(([u, v]) => r.corner(u, r.y + v * em))));
+  const [v0, v1] = [Math.min(r.y, r.low ?? r.y) - 0.5 * em, Math.max(r.y + 0.8 * em, r.high ?? r.y) + 0.5 * em];
+  const strokes = strokesIn(near, r, boxOf([[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => r.corner(u, v))));
   return joined(strokes, em).map((shape) => bow(shape, em)).filter((b) => b && b.x1 > u0 && b.x0 < u1 && free(near, r, b));
 }
 
@@ -101,13 +109,15 @@ export function setAside(runs, near) {
 export function ring(r, near) {
   if (!/\d/.test(r.text)) return;
   const em = r.size;
-  const centre = (r.low + r.high) / 2;
-  const all = bowsIn(near, r, r.x0 - 1.2 * em, r.x1 + 1.2 * em).filter((b) => Math.abs((b.y0 + b.y1) / 2 - centre) < 0.35 * em);
+  // As high as the number with both its limits, or as the row of the number alone (#61). At another row it is not clear.
+  const at = (b, { low, high }) => Math.abs((b.y0 + b.y1) / 2 - (low + high) / 2) < 0.35 * em;
+  const inIt = (b) => (b.y0 + b.y1) / 2 > r.low && (b.y0 + b.y1) / 2 < r.high;
+  const all = bowsIn(near, r, r.x0 - 1.2 * em, r.x1 + 1.2 * em).filter((b) => at(b, r) || (r.stack && inIt(b)));
   // The width of a letter is only roughly known, and a sign that is drawn has room around it.
   const left = all.filter((b) => b.side < 0 && b.x1 < r.x0 + 0.5 * em && r.x0 - b.x1 < 0.8 * em).sort((a, b) => b.x1 - a.x1)[0];
   const right = all.filter((b) => b.side > 0 && b.x0 > r.x1 - 0.5 * em && b.x0 - r.x1 < 0.8 * em).sort((a, b) => a.x0 - b.x0)[0];
   const inside = all.some((b) => b !== left && b !== right && (b.x0 + b.x1) / 2 > r.x0 && (b.x0 + b.x1) / 2 < r.x1);
-  const pair = left && right && Math.abs(left.y0 - right.y0) < 0.2 * em && Math.abs(left.y1 - right.y1) < 0.2 * em;
+  const pair = left && right && (at(left, r) || (r.row && at(left, r.row))) && Math.abs(left.y0 - right.y0) < 0.2 * em && Math.abs(left.y1 - right.y1) < 0.2 * em;
   if (pair && !inside) r.ringed = true;
   else if (left || right || inside) r.half = true;
 }

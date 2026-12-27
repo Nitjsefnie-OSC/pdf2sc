@@ -91,6 +91,31 @@ for (const how of Object.keys(HOW)) {
   assert.deepEqual([note.look, note.hints.some((h) => h.startsWith("In brackets"))], [true, true], `${how}: around a thread`);
 }
 
+// Limits above each other, and the size on the row of one of them (#61): brackets as high as this row, or as both.
+for (const how of Object.keys(HOW)) for (const lower of [true, false]) {
+  const [own, above, other] = lower ? ["-0.1", "+0.2", 85.5] : ["+0.2", "-0.1", 106.5];
+  const limited = (top, foot) => of(page(false, FIRST, LAST, level("100", 50, 250, 100, 140), { texts: [text(own, 159.5, 96), text(above, 159.5, other)] }, HOW[how](138.5, top, foot, 2.5, -1), HOW[how](184, top, foot, 2.5, 1)), 100);
+  const what = `${how}, on the ${lower ? "lower" : "upper"} row`;
+  const [row, both, elsewhere] = [limited(87, 98.5), lower ? limited(76.5, 98.5) : limited(87, 109), lower ? limited(76.5, 88) : limited(97.5, 109)];
+  for (const [s, high] of [[row, "one row"], [both, "both rows"]]) assert.deepEqual([s.tolerance, s.reference, s.look], [{ upper: 0.2, lower: -0.1 }, true, true], `${what}: brackets as high as ${high}`);
+  assert.ok(elsewhere.look, `${what}: brackets at the other row`);
+}
+
+// Large filled shapes under many numbers are no brackets and take no time. A filled zigzag over the page is read too.
+{
+  const face = (x, y, w, h, n = 14) => [[0, 0], [1, 0], [1, 1], [0, 1]].flatMap(([a, b], k) => Array.from({ length: n }, (_, i) => {
+    const t = (Math.PI / 2) * (k + 2 + i / (n - 1));
+    return [x + 9 + a * (w - 18) + 9 * Math.cos(t), y + 9 + b * (h - 18) + 9 * Math.sin(t)];
+  }));
+  const many = { fills: Array.from({ length: 60 }, (_, i) => face(i, i / 2, 520, 350)), texts: Array.from({ length: 300 }, (_, i) => text(String(100 + i), 20 + 28 * (i % 20), 20 + 24 * Math.floor(i / 20))) };
+  const start = performance.now();
+  page(false, many);
+  const took = performance.now() - start;
+  assert.ok(took < 4000, `300 numbers on 60 filled faces: ${Math.round(took)} ms`);
+  const zigzag = { fills: [Array.from({ length: 58 }, (_, i) => [10 * i + 5, i % 2 ? 395 : 5])], texts: [{ ...text("7", 300, 380), height: 1, width: 0.6 }] };
+  assert.equal(of(page(false, FIRST, LAST, zigzag), 80).fits, true, "a filled zigzag over the page");
+}
+
 // Other curves beside a number say nothing: a round corner that goes on into its edges, a circle around it, the round line
 // of an angle. Square brackets hold a second unit.
 const read = (more) => of(page(false, FIRST, LAST, level("100.0", 50, 250, 100, 140), more), 100);

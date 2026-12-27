@@ -1,5 +1,6 @@
 // The round line of an angle in a file whose points lie on a grid (#65), as of 1/600 inch: its pieces are still one arc, the
-// number is joined to it, and the right number fits. A wrong number never does. The PDFs are made here. Original code, no packages.
+// number is joined to it, and the right number fits. A number that is 3° wrong never does; on a small round line one that is 2°
+// wrong can, because the places of the file are no better: the table says how often. The PDFs are made here. Original code, no packages.
 // Usage: node web/tests/arcs.mjs <built page>
 
 import assert from "node:assert/strict";
@@ -72,9 +73,9 @@ const ANGLES = Array.from({ length: 11 }, (_, i) => 100 + 5 * i);
 const faults = [];
 // Here the five points of the two curves lie on a circle by chance, so nothing shows that they are rounded: 0.75° stays a misfit.
 const KNOWN = (degrees, r, grid, { pieces }) => degrees === 100 && r === 18 && grid === 0.12 && pieces === 2;
-console.log("| Grid | Radius | Drawn in | Joined | The right number does not fit | A number 4° beside it fits |\n|---|---|---|---|---|---|");
+console.log("| Grid | Radius | Drawn in | Joined | The right number does not fit | A number 2° beside it fits | 3° beside it |\n|---|---|---|---|---|---|---|");
 for (const grid of [0, 0.1, 0.12]) for (const r of [18, 27, 60]) for (const how of [{}, { one: true }, { pieces: 2 }]) {
-  const n = { joined: 0, unfit: 0, wrong: 0 };
+  const n = { joined: 0, unfit: 0, two: 0, wrong: 0 };
   for (const degrees of ANGLES) {
     const s = await read(degrees, r, grid, how);
     if (s.points.length === 3) n.joined += 1;
@@ -84,12 +85,14 @@ for (const grid of [0, 0.1, 0.12]) for (const r of [18, 27, 60]) for (const how 
     }
     if (s.points.length === 3 && Math.abs(angle(...s.points) - degrees) > 2) faults.push(`${degrees} at ${r}, grid ${grid}: marked at ${angle(...s.points)}`);
     if (s.points.length === 3 && s.fits && s.look) faults.push(`${degrees} at ${r}, grid ${grid}: ${s.hints}`);
-    const other = await read(degrees, r, grid, { ...how, said: degrees + 4 });
-    if (other.points.length && other.fits !== false) n.wrong += 1;
+    for (const [key, more] of [["two", 2], ["wrong", 3]]) {
+      const other = await read(degrees, r, grid, { ...how, said: degrees + more });
+      if (other.points.length && other.fits !== false) n[key] += 1;
+    }
   }
   const what = `${how.pieces ?? 4} curves${how.one ? ", one path" : ""}`;
-  console.log(`| ${grid || "exact"} | ${r} | ${what} | ${n.joined} of 11 | ${n.unfit} | ${n.wrong} |`);
-  if (n.joined !== 11 || n.wrong) faults.push(`grid ${grid}, radius ${r}, ${what}: ${JSON.stringify(n)}`);
+  console.log(`| ${grid || "exact"} | ${r} | ${what} | ${n.joined} of 11 | ${n.unfit} | ${n.two} | ${n.wrong} |`);
+  if (n.joined !== 11 || n.wrong || (n.two && (!grid || r === 60))) faults.push(`grid ${grid}, radius ${r}, ${what}: ${JSON.stringify(n)}`);
 }
 // Exact points allow no more than before: 1° beside it is a misfit also on a small round line.
 for (const r of [18, 27, 60]) if ((await read(120, r, 0, { said: 121 })).fits !== false) faults.push(`121 for 120 at ${r} fits`);

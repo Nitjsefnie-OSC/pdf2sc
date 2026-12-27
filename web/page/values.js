@@ -150,6 +150,9 @@ export function saysValue({ text, kind, unit, value }) {
 }
 
 // "3 7/16 (3.4375 inch)", "Ø9 mm", "R5 mm", "45°"; for a note its text.
+// "4 x" before a size; "" when it is there once, or when the text of a note says it already: 4X M6, 3/8-16 threads 5x.
+export const showCount = ({ kind, count, text }) => (count > 1 && !(kind === "note" && new RegExp(String.raw`(?<![\d.,/])${count} ?(?:[x×]|(?:places?|plcs?|holes?)(?![a-z]))`, "i").test(text ?? "")) ? `${count} x` : "");
+
 export function showValue(d) {
   if (d.kind === "note") return d.text;
   if (d.value === null) return d.text ?? "no value";

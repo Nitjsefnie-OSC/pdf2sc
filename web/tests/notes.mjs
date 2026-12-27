@@ -99,6 +99,18 @@ for (const [name, list] of [["in one text", TWO], ["with the numbers apart", APA
     assert.deepEqual(got.sizes.map((s) => s.text), ["80"]);
   });
 }
+// A leader without an arrow: a plain line from the text to a circle, or to an edge (#17).
+const plain = (t, x, y, edge) => ({ ...hole(t, x, y, edge), fills: [], lines: [[[x + 5.2 * t.length + 2, y - 3.5], [x + 5.2 * t.length + 60, y - 3.5]], ...hole(t, x, y, edge).lines.slice(1)] });
+for (const [name, list] of [["in one text", TWO], ["with the numbers apart", APART]]) {
+  for (const [x, y, edge] of [[120, 132], [120, 132, true], [172, 116]]) check(`Ø16 with a leader without an arrow at ${x}, ${y}${edge ? " to an edge" : ""} beside a list ${name} is asked about`, () => {
+    const got = page(list, add(MORE, plain("Ø16", x, y, edge)));
+    assert.ok(got.sizes.some((s) => s.text === "Ø16" && s.look), JSON.stringify(got.sizes.map((s) => s.text)));
+  });
+  check(`a list ${name} in a box, or with a line under its words, stays a list`, () => {
+    const box = [[[94, 84], [240, 84]], [[94, 140], [240, 140]], [[94, 84], [94, 140]], [[240, 84], [240, 140]], [[120, 134], [160, 134]]];
+    assert.deepEqual(sizes(page([...list, text(".015 MAX", 120, 132)], add(MORE, { lines: box }))), ["80"]);
+  });
+}
 check("1. and 2. at their own dimension lines, with a word behind each", () => {
   const got = page([text("BORE", 128, 100), text("BORE", 128, 160)], add(MORE, row("1.", 80, 140, 100, 106), row("2.", 80, 140, 160, 106)));
   assert.deepEqual(joined(got), ["1.", "2.", "80"]);
@@ -132,7 +144,8 @@ check("a drill or a length behind a thread is asked about", () => {
 });
 
 // A count that is not clear is said, as for a size.
-const UNCLEAR = [["4X 3/8-16 UNC 2 PLACES", 1, "4, 2"], ["3/8-16 0X", 1, "0"], ["1/4-20 UNC 2X .50 DEEP", 1, "2X .50"], ["3/8-16 threads 5x TYP", 5, "TYP"], ["3/8-16 UNC-2B 4 HOLES EQ SP", 4, "EQ SP"], ["3/8-16 UNC TYP", 1, "TYP"]];
+const UNCLEAR = [["4X 3/8-16 UNC 2 PLACES", 1, "4, 2"], ["3/8-16 0X", 1, "0"], ["1/4-20 UNC 2X .50 DEEP", 1, "2X .50"], ["3/8-16 threads 5x TYP", 5, "TYP"], ["3/8-16 UNC-2B 4 HOLES EQ SP", 4, "EQ SP"], ["3/8-16 UNC TYP", 1, "TYP"],
+  ["3/8-16 threads x5", 1, "5"], ["3/8-16 THREAD (5)", 1, "5"], ["3/8-16 THREADS, 5 REQD", 1, "5"], ["2X 4X M6", 1, "2, 4"], ["M6 x 1 (4)", 1, "4"], ["10-32 THREADS", 1, "a range from 10 to 32"], ["1.5-2 THREADS", 1, "a range from 1.5 to 2"]];
 for (const [t, n, words] of UNCLEAR) check(`${t}: the count is asked about`, () => {
   const got = page([text(t, 40, 60)], add({})).sizes[0];
   assert.deepEqual([got.kind, got.about, got.count, got.look], ["note", "thread", n, true]);
@@ -144,6 +157,18 @@ check("a thread with a count that is not clear stands under the texts to look at
   const [work, result] = [{ drawing: { title_block: {} }, dimensions: [] }, page([text("3/8-16 5x", 40, 60), text("4X 3/8-16 UNC 2 PLACES", 40, 160)], add({}))];
   propose(work, { ...result, scale: { state: "none" } });
   assert.deepEqual(parts(work.dimensions, work.drawing).map(([head, list]) => [head.split(" ")[0], ...list.map(([d]) => d.text)]), [["Look", "4X 3/8-16 UNC 2 PLACES"], ["These", "3/8-16 5x"]]);
+});
+check("a range with spaces before THREADED is no thread, and is asked about", () => {
+  const [got] = page([], add(row("20 - 25 THREADED", 60, 300, 200, 120), { texts: [text("DIMENSIONS IN MM", 40, 380)] })).sizes;
+  assert.deepEqual([got.kind, got.value, got.points.length, got.look], ["length", 20, 2, true]);
+});
+for (const t of ["M8 x 1.25 THRU", "1/4-20 UNC-2B .50 DEEP", "M8 x 1.25 - 6H", "TR 20 x 4", "G 1/4"]) check(`${t}: no count is left over`, () => {
+  assert.ok(!page([text(t, 40, 60)], add({})).sizes[0].hints.some((h) => h.startsWith("How many")));
+});
+const { showCount } = await import(pathToFileURL(resolve(process.argv[2], "values.js")).href);
+check("the count of a thread stands once in its row", () => {
+  for (const t of ["3/8-16 threads 5x", "5X M6", "M6 5 PLACES"]) assert.equal(showCount({ kind: "note", count: 5, text: t }), "", t);
+  assert.deepEqual([showCount({ kind: "note", count: 5, text: "15X M6" }), showCount({ kind: "note", count: 5, text: "M5" }), showCount({ kind: "length", count: 5, text: "5" }), showCount({ kind: "note", count: 1, text: "M6" })], ["5 x", "5 x", "5 x", ""]);
 });
 for (const t of ["4 HOLES 3/8-16 UNC", "4 HOLES, M6", "4 PLCS 1/4-20 UNC-2B"]) check(`${t} is a thread four times`, () => assert.deepEqual(thread(t), ["thread", 4, t]));
 for (const [t] of THREADS) check(`${t} has nothing to ask`, () => assert.equal(page([text(t, 40, 60)]).sizes.find((s) => s.kind === "note").look, false));

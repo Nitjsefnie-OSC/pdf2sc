@@ -53,6 +53,7 @@ async function way(h, hand) {
   await h.until(`!${h.id("ask")}.open`);
   await press("to-3");
   assert.match(await h.text("summary"), new RegExp(`^${n} dimensions, none of them open\\.`));
+  await h.until(`${h.id("for-part")}.textContent === "The SolidCraft plugin can build this part."`);
   await look("3-save");
   await press("save-work");
   const work = JSON.parse(await h.downloaded("drawing.pdf2sc.json"));

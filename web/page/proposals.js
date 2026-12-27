@@ -4,7 +4,7 @@
 
 import { write } from "./check.js";
 import { beside, inFull, tidyDepths } from "./beside.js";
-import { asWords, giveScale, giveUnit, setUnit, useLines, useWords } from "./filled-in.js";
+import { asWords, giveScale, giveUnit, notAsWords, setUnit, useLines, useWords } from "./filled-in.js";
 import { fillGeneral } from "./general.js";
 import { distance } from "./geometry.js";
 import { doubt, perPage } from "./judge.js";
@@ -226,7 +226,8 @@ function question({ result }) {
       agree: () => `The title block says ${said.text} and ${WORDS[unit]}, and ${lines} fit that: the scale is set.`,
       unit: () => `The title block says ${said.text}, and ${lines} fit that in ${WORDS[unit]}: the scale is set.`,
       lines: () => `No scale was found in the title block, but ${lines} agree with each other${paper}: the scale is set to fit them. ${wrong}`,
-      words: () => (asWords(drawing) ? `The scale is set as the title block says: ${said.text}. No line could check it. ${wrong}` : "The scale is set."),
+      words: () => (asWords(drawing) ? `The scale is set as the title block says: ${said.text}. No line could check it. ${wrong}`
+        : notAsWords(drawing) ? `The title block says ${said.text}, but the scale that is set is another one. Look at it below.` : "The scale is set."),
     }[state];
     return [`${begin} ${how?.() ?? "The scale is set."}`, []];
   }

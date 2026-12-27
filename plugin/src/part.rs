@@ -44,14 +44,18 @@ pub fn sizes(n: usize) -> String {
     format!("{n} {}", if n == 1 { "size" } else { "sizes" })
 }
 
+/// The sizes that the part needs and that wait for a tick or cannot get one.
+pub fn waiting(plan: &Plan, rows: &[Row]) -> Vec<usize> {
+    let waits = |i: &usize| rows.get(*i).is_some_and(|r| !r.ticked && !r.settled);
+    plan.sizes.iter().copied().filter(waits).collect()
+}
+
 /// Why the part cannot be built now, though its plan is right: a size is not ticked and not in the design
 /// as the drawing has it.
 pub fn ready(plan: &Plan, rows: &[Row]) -> Result<(), String> {
-    let open: Vec<&Row> = plan
-        .sizes
-        .iter()
-        .filter_map(|i| rows.get(*i))
-        .filter(|r| !r.ticked && !r.settled)
+    let open: Vec<&Row> = waiting(plan, rows)
+        .into_iter()
+        .filter_map(|i| rows.get(i))
         .collect();
     let Some(first) = open.first() else {
         return Ok(());

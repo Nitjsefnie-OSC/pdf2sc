@@ -2,7 +2,7 @@
 licence is one that AGENTS.md allows: python3 -I notices.py [folder of the plugin [name of its package]]
 
 Cargo says which crates those are: the ordinary dependencies for WebAssembly, without the macros, which run only while it is
-built. Cargo does not see what is inside of Rust's own library: that part and the texts of the licences are put there by hand,
+built. The rules that the web page gets (page/) may have no others: its licences.txt has the same text. Cargo does not see what is inside of Rust's own library: that part and the texts of the licences are put there by hand,
 and only the notice of its Unicode tables is looked for here. Original code."""
 
 import json
@@ -55,13 +55,19 @@ def problems(crates, text, rust):
 
 
 def main(plugin=PLUGIN, name="pdf2sc-plugin"):
+    def of(folder, name):
+        ask = ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", "wasm32-unknown-unknown"]
+        metadata = json.loads(subprocess.run(ask, cwd=folder, check=True, capture_output=True, text=True).stdout)
+        metadata["resolve"]["root"] = next(p["id"] for p in metadata["packages"] if p["name"] == name)
+        return built_in(metadata)
+
     plugin = pathlib.Path(plugin).resolve()
-    ask = ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", "wasm32-unknown-unknown"]
-    metadata = json.loads(subprocess.run(ask, cwd=plugin, check=True, capture_output=True, text=True).stdout)
     rust = subprocess.run(["rustc", "--version"], cwd=plugin, check=True, capture_output=True, text=True).stdout.split()[1]
-    metadata["resolve"]["root"] = next(p["id"] for p in metadata["packages"] if p["name"] == name)
-    crates = built_in(metadata)
+    crates = of(plugin, name)
     found = problems(crates, (plugin / "THIRD-PARTY.txt").read_text(encoding="utf-8"), rust)
+    if plugin == PLUGIN:
+        more = of(PLUGIN / "page", "pdf2sc-page") - crates
+        found += [f"in the rules of the page, but not in the plugin: {' '.join(map(str, c))}" for c in sorted(more)]
     print("\n".join(found) or f"notices: ok, {len(crates)} crates and Rust {rust}")
     return 1 if found else 0
 

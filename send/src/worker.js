@@ -12,6 +12,9 @@ const HEADERS = { "cache-control": "no-store", "x-content-type-options": "nosnif
 const answer = (status, body) => Response.json(body, { status, headers: HEADERS });
 const counter = (env) => env.COUNTER.get(env.COUNTER.idFromName("all"));
 const isOpen = (env) => env.OPEN === "yes" && Boolean(env.SITEKEY && env.TURNSTILE_SECRET);
+const mustBeOpen = (env) => {
+  if (!isOpen(env)) throw new Refused(503, "Sending is not open.");
+};
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 async function readJson(request) {
@@ -44,13 +47,14 @@ async function noRobot(token, request, env) {
 }
 
 const NO_ROOM = {
-  sender: "You have sent as many drawings as one sender can in a day. Please come back tomorrow.",
+  sender: "You have sent as much as one sender can in a day. Please come back tomorrow.",
+  large: "There is little room at the moment, so a drawing and its STEP file can have 25 MB together. Try it without the STEP file.",
   day: "So many drawings came today that no more fit. Please come back tomorrow.",
   full: "There is no room for more drawings at the moment.",
 };
 
 async function takeForm(request, env, ip) {
-  if (!isOpen(env)) throw new Refused(503, "Sending is not open.");
+  mustBeOpen(env);
   const { token, choice, note, contact, sizes } = readForm(await readJson(request));
   await noRobot(token, request, env);
   const [code, now] = [newCode(), Date.now()];
@@ -62,15 +66,15 @@ async function takeForm(request, env, ip) {
     await env.SENT.put(`sent/${code}/record.json`, JSON.stringify(record));
     if (note || contact) await env.SENT.put(`sent/${code}/person.json`, JSON.stringify({ note, contact }));
   } catch (e) {
-    await drop(code, env);
+    await drop(code, env, ip);
     throw e;
   }
   return answer(201, { code });
 }
 
 // Deletes a sending that did not come in whole or right.
-async function drop(code, env) {
-  await counter(env).forget(code, null, Date.now());
+async function drop(code, env, ip) {
+  await counter(env).forget(code, ip, Date.now());
   await env.SENT.delete(keysOf(code));
   await counter(env).remove([code]);
 }
@@ -81,7 +85,8 @@ const NOT_BEGUN = {
   size: [400, "The file has another size than the form said."],
 };
 
-async function takeFile(request, env, role) {
+async function takeFile(request, env, ip, role) {
+  mustBeOpen(env); // before the counter is asked
   if (!ROLES.includes(role)) throw new Refused(404, "Not found.");
   const code = readCode(request.headers.get("x-code"));
   const said = request.headers.get("content-length") ?? "";
@@ -102,7 +107,7 @@ async function takeFile(request, env, role) {
     }
     here = await counter(env).arrived(code, role);
   } finally {
-    if (!here) await drop(code, env);
+    if (!here) await drop(code, env, ip);
   }
   if (!here) throw new Refused(410, "This sending was deleted.");
   return answer(200, { ok: true });
@@ -110,14 +115,15 @@ async function takeFile(request, env, role) {
 
 // The last word of the page: it has the code, and all files came. Only now the sending counts. It may ask twice, because
 // the answer can be lost. When this stops after the mark, the counter does not know it and the night deletes all.
-async function takeConfirmation(request, env) {
+async function takeConfirmation(request, env, ip) {
+  mustBeOpen(env);
   const code = readCode((await readJson(request))?.code);
   const state = code ? await counter(env).ready(code) : "unknown";
   if (state === "unknown") throw new Refused(...NOT_BEGUN.unknown);
   if (state === "files") throw new Refused(409, "Not all files have arrived.");
   await env.SENT.put(`sent/${code}/whole`, "yes");
   if (!(await counter(env).confirm(code))) {
-    await drop(code, env);
+    await drop(code, env, ip);
     throw new Refused(410, "This sending was deleted.");
   }
   return answer(200, { ok: true });
@@ -143,9 +149,9 @@ async function route(request, env) {
   // Only our own page: another site cannot send in the name of its visitors.
   if (request.headers.get("origin") !== origin) throw new Refused(403, "Use the page to send a drawing.");
   if (method === "POST" && pathname === "/api/send") return takeForm(request, env, ip);
-  if (method === "POST" && pathname === "/api/confirm") return takeConfirmation(request, env);
+  if (method === "POST" && pathname === "/api/confirm") return takeConfirmation(request, env, ip);
   if (method === "POST" && pathname === "/api/delete") return deleteByCode(request, env, ip);
-  if (method === "PUT" && pathname.startsWith("/api/file/")) return takeFile(request, env, pathname.slice("/api/file/".length));
+  if (method === "PUT" && pathname.startsWith("/api/file/")) return takeFile(request, env, ip, pathname.slice("/api/file/".length));
   throw new Refused(404, "Not found.");
 }
 

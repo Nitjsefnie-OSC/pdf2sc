@@ -13,17 +13,19 @@ import { HTML, local, PDF, PNG, S3, STEP } from "./local.mjs";
 
 const script = fileURLToPath(new URL("../fetch.py", import.meta.url));
 let t;
-let folder;
+let top; // the folder that the maintainer names
+let folder; // where the sendings lie in it
 before(async () => {
   t = await local();
-  folder = await mkdtemp(join(tmpdir(), "pdf2sc-fetch-"));
+  top = await mkdtemp(join(tmpdir(), "pdf2sc-fetch-"));
+  folder = join(top, "sent.noindex");
 });
 after(async () => {
   await t.close();
-  await rm(folder, { recursive: true, force: true });
+  await rm(top, { recursive: true, force: true });
 });
 
-const fetch = (more = {}, into = folder) => new Promise((done) => {
+const fetch = (more = {}, into = top) => new Promise((done) => {
   const env = { PATH: process.env.PATH, R2_ENDPOINT: new URL("/cdn-cgi/local/r2/s3", t.url).href, R2_ACCESS_KEY_ID: S3.accessKeyId, R2_SECRET_ACCESS_KEY: S3.secretAccessKey, ...more };
   execFile("python3", ["-I", script, "fetch", into], { env }, (e, out, err) => done({ code: e?.code ?? 0, out, err }));
 });
@@ -41,6 +43,7 @@ test("new ones come with the choice, deleted ones go, strange ones stay out", as
   for (const key of ["sent/../../evil", `sent/${first}/../../evil`, "other/x"]) await t.bucket.put(key, "x");
   const one = await fetch();
   assert.equal(one.code, 0, one.err);
+  assert.deepEqual(await readdir(top), ["sent.noindex"], "nothing lies where a Mac's search reads it");
   assert.deepEqual(await folders(), [name(first)]);
   assert.match(one.out, new RegExp(`${name(first)}  new: public`));
   assert.match(one.out, new RegExp(`${name(body.code)}  new: not whole, not taken`));

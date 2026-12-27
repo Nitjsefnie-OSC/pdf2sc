@@ -17,6 +17,7 @@ import { $, app, KINDS, say } from "./work.js";
 import { pack } from "./with-picture.js";
 
 let toSize = null; // opens a size in step 2 (app.js)
+export const openSize = (id) => toSize(id);
 let taken = null; // the lines that a press has just taken out of a work
 
 export function download(blob, name) {

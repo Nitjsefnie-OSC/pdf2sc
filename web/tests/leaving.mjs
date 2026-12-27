@@ -230,6 +230,7 @@ await test("leaving what the page has read", {}, async (h) => {
   const { from, to } = (await h.save()).drawing.scale;
   await step(h, 1);
   const now = await h.text("scale-now");
+  await h.click("change-scale");
   await (await h.dragTo(from, [from[0] + (to[0] - from[0]) / 4, from[1] + (to[1] - from[1]) / 4]))();
   await h.says("The scale has changed");
   await known();

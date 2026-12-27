@@ -5,6 +5,9 @@ on:
   workflow_call: # plugin-release.yml: the same build and tests, at the tag
 permissions: {contents: read}
 jobs:
+  # Only text is changed? Then only `rules` runs. A release and every doubt run everything.
+  changes:
+    uses: ./.github/workflows/changes.yml
   rules:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -13,9 +16,12 @@ jobs:
         with: {persist-credentials: false}
       - run: python3 scripts/test_check.py
       - run: python3 scripts/test_download.py
+      - run: python3 scripts/test_text_only.py
       - run: python3 scripts/check.py
   # "Send a drawing": the page, the Worker and the fetching side in Cloudflare's local simulator, no account.
   send:
+    needs: changes
+    if: needs.changes.outputs.text_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -32,6 +38,8 @@ jobs:
   # once, here. The jobs after this one run side by side on what it holds, on three systems, and none builds it again.
   # Nothing is released here.
   pack:
+    needs: changes
+    if: needs.changes.outputs.text_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -43,11 +51,13 @@ jobs:
         run: |
           rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
           rustup default 1.99.1
-      - run: cargo fmt --check
-      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Clippy on the part that only the WebAssembly build has
-        run: cargo clippy --locked --lib --target wasm32-unknown-unknown -- -D warnings
-      - run: cargo test --locked
+        run: |
+          cargo clippy --locked --lib --target wasm32-unknown-unknown -- -D warnings
+          cargo clippy --locked --package pdf2sc-page --lib --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo test --locked --workspace
       - name: Install solidcraft-cli and wasm-tools, checked by their sums
         run: sh ci/install-tools.sh "$RUNNER_TEMP/tools"
       - run: python3 -I ci/test_release.py
@@ -60,12 +70,15 @@ jobs:
           python3 -I ci/release.py unpack target/to-install target/pdf2sc
       - name: The part that Windows and macOS have to get too, from the same SolidCraft
         run: python3 -I ci/systems.py write target/pdf2sc "$RUNNER_TEMP/systems" target/linux
+      - name: The same rules for the web page (#152)
+        run: sh ../web/rules.sh target/rules.bin
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packed
           path: |
             plugin/target/to-install/
             plugin/target/linux/
+            plugin/target/rules.bin
           if-no-files-found: error
           retention-days: 30
   plugin:
@@ -115,7 +128,7 @@ jobs:
       # The two plain plates are a question: their two views would also fit a wedge (#78).
       - name: 42 parts through the page and the plugin
         run: |
-          sh ../web/build.sh "$RUNNER_TEMP/page"
+          PDF2SC_RULES="$PWD/target/rules.bin" sh ../web/build.sh "$RUNNER_TEMP/page"
           python3 ../tools/roundtrip/own_parts.py "$RUNNER_TEMP/own"
           python3 ../tools/roundtrip/roundtrip.py "$RUNNER_TEMP/own" --out "$RUNNER_TEMP/run" --reader "$RUNNER_TEMP/page" --pdfjs "$RUNNER_TEMP/pdfjs/pdf.min.mjs" --workers 4
           node ../tools/roundtrip/pagefile.mjs "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/files" "$RUNNER_TEMP"/run/*.pdf
@@ -143,8 +156,14 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/example"
           python3 ../tools/roundtrip/test_example.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/example"
+      - name: What the page says before the save is what the plugin says after it
+        run: |
+          mkdir "$RUNNER_TEMP/said"
+          python3 ../tools/roundtrip/test_said.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/said"
   # The PDF reader and the importer that opens a PDF in SolidCraft (#166). It is in no release yet.
   open:
+    needs: changes
+    if: needs.changes.outputs.text_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -222,8 +241,9 @@ jobs:
   # Only a file that passed all of it, on all three systems. The first artifact is what plugin-release.yml takes. The second
   # is for a person who wants to try it: the .zip itself, not a .zip inside of another one.
   tested:
-    if: ${{ always() }} # also when the run is cancelled: a skipped job would count as passed
-    needs: [rules, pack, plugin, systems]
+    # Also when the run is cancelled: a skipped job would count as passed. Not for a change of text: it packs nothing.
+    if: ${{ always() && needs.changes.outputs.text_only != 'true' }}
+    needs: [changes, rules, pack, plugin, systems]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -231,7 +251,7 @@ jobs:
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          if [ "$RESULTS" != "success success success success" ]; then
+          if [ "$RESULTS" != "success success success success success" ]; then
             echo "::error::not all passed: $RESULTS"
             exit 1
           fi

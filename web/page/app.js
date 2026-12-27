@@ -8,6 +8,7 @@ import { giveUnit } from "./filled-in.js";
 import { carryGeneral } from "./general.js";
 import { pointAt, startGuide } from "./guide.js";
 import { choose, openNext, showStep2, startMark, startOther, stopMark } from "./mark.js";
+import { showLegend } from "./legend.js";
 import { moveMark } from "./move.js";
 import { onOther } from "./other-drawing.js";
 import { join } from "./joined.js";
@@ -295,6 +296,7 @@ function start() {
     },
     detail,
     point: pointAt,
+    signs: (now) => showLegend({ ...now, step: app.step }),
   });
   $("one-back").onclick = () => {
     onPoints.back();

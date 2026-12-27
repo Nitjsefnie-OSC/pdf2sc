@@ -89,6 +89,7 @@ async function whole(h) {
   assert.match(await h.text("flat-thick-error"), /^Say how thick/);
   await h.type("flat-thick", "10");
   assert.equal(await h.text("flat-lacks"), "The part will be 80 x 58 x 10 mm.");
+  await h.until(`${h.id("flat-answer")}.textContent.startsWith("The SolidCraft plugin can build this part.")`);
   await h.click("flat-ok");
   const file = await saved(h);
   const first = await h.text("flat-name");
@@ -310,7 +311,8 @@ await test("a flat part with a number that is typed and not taken", {}, async (h
   await h.choose(join(h.out, "part.png"), join(h.out, name));
   await h.until(`!${h.id("work")}.hidden && !${h.id("view")}.inert`, 130_000);
   await h.click("to-3");
-  assert.match(await h.text("for-part"), /^This work is a flat part, with its outline and its thickness: save it/);
+  await h.until(`${h.id("for-part")}.textContent.startsWith("The SolidCraft plugin can build this part. ")`);
+  assert.match(await h.text("for-part"), /To change a size, press it in step 2\./);
   assert.doesNotMatch(await h.text("step-3"), /no place on the drawing|Mark the place/);
   await h.picture("2-again");
   if (!(await h.run(`${h.id("to-list")}.hidden`))) {

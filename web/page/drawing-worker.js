@@ -5,7 +5,7 @@
 
 let limits;
 let pdfjs = null;
-let reader = null; // content.js and read.js
+let reader = null; // content.js, linework.js and read.js
 let pictures = null; // pictures.js
 let data = null; // of pdf.js: name -> bytes
 let open = null; // {kind, bytes, doc, page, turning, picture, task}; page: the last one that was shown
@@ -70,7 +70,7 @@ async function init({ scripts, engine, limits: l }) {
   data = unpack(engine);
   await import(scripts.worker); // pdf.js then does its reading in this same worker
   pdfjs = await import(scripts.main);
-  reader = { ...(await import(scripts.content)), ...(await import(scripts.read)) };
+  reader = { ...(await import(scripts.content)), ...(await import(scripts.lines)), ...(await import(scripts.read)) };
   pictures = await import(scripts.pictures);
 }
 
@@ -97,8 +97,10 @@ async function openPdf() {
 const reduce = (w, h) => Math.min(1, limits.side / Math.max(w, h), Math.sqrt(limits.base / (w * h)));
 
 function fits(w, h) {
-  if (w * h <= limits.pixels) return;
-  throw new Plain(`This picture is too large: ${w} x ${h} pixels. The page opens up to ${Math.floor(limits.pixels / 1e6)} million pixels. Save it smaller and try again.`);
+  if (w * h > limits.pixels) {
+    throw new Plain(`This picture is too large: ${w} x ${h} pixels. The page opens up to ${Math.floor(limits.pixels / 1e6)} million pixels. Save it smaller and try again.`);
+  }
+  if (Math.max(w, h) > limits.long) throw new Plain(`This picture is too long: ${w} x ${h} pixels. The page opens up to ${limits.long} on a side. Cut it and try again.`);
 }
 
 async function openPicture() {
@@ -194,10 +196,14 @@ async function detail({ matrix, width, height }) {
 async function read() {
   if (!open.page) return { state: "picture", sizes: [], others: [], scale: { state: "none" }, unit: null, turn: 0, tell: [] };
   const { width, height } = open.page.getViewport({ scale: 1 });
-  const content = await reader.content(open.page, pdfjs.OPS, await open.doc.getOptionalContentConfig());
-  const result = reader.readPage(content, { width, height });
+  const layers = await open.doc.getOptionalContentConfig();
+  const found = await reader.content(open.page, pdfjs.OPS, layers);
+  const result = reader.readPage(found, { width, height });
+  // For the plugin (#7). Without them the page still does all of its own work.
+  const lines = result.state === "read" ? await reader.linework(open.page, pdfjs.OPS, layers).catch(() => null) : null;
   // A page of a book: text of its own around a drawing that is only a picture.
-  return { ...result, picture: result.state === "read" && !result.sizes.length && content.pictures > 0.1 };
+  const picture = result.state === "read" && !result.sizes.length && found.pictures > 0.1;
+  return { ...result, picture, lines, projection: reader.projection(found.texts) };
 }
 
 let recognize = null;

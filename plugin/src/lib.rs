@@ -1,10 +1,13 @@
 //! The SolidCraft plugin of pdf2sc (#7): it reads the file of dimensions that the web page saves, shows
-//! the sizes in a table and makes the ticked ones named parameters of the open design. It draws nothing.
+//! the sizes in a table, makes the ticked ones named parameters of the open design, and builds the part.
 //! Provenance: original code; the file is docs/format.md, the interface is SolidCraft's (wit/plugin.wit).
 
 #[cfg(target_arch = "wasm32")]
+mod assemble;
+#[cfg(target_arch = "wasm32")]
 mod component;
 
+pub mod build;
 pub mod comment;
 pub mod design;
 pub mod file;
@@ -15,6 +18,7 @@ pub mod measure;
 pub mod names;
 pub mod number;
 pub mod panel;
+pub mod part;
 pub mod row;
 pub mod rules;
 pub mod table;

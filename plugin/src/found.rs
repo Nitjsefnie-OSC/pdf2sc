@@ -99,6 +99,13 @@ pub fn is_gone(kept: &Kept, p: &Parameter) -> bool {
     is_here(kept, p) && !kept.sizes.iter().any(|s| has_key(p, s))
 }
 
+/// A parameter of the same kind from this page that the file does not have: a size without a parameter may be it,
+/// marked once more. `gone`: those of the design that `is_gone` names.
+pub fn lost<'a>(size: &Size, gone: &[&'a Parameter]) -> Option<&'a Parameter> {
+    let kind = |p: &&&Parameter| p.mark().is_some_and(|m| m.facts.starts_with(size.called()));
+    gone.iter().find(kind).copied()
+}
+
 /// Whether a row of another mark must not get the name of this parameter by itself.
 pub fn is_reserved(kept: &Kept, p: &Parameter) -> bool {
     p.mark().is_some_and(|m| m.hash == kept.hash) || kept.sizes.iter().any(|s| has_key(p, s))
@@ -106,7 +113,7 @@ pub fn is_reserved(kept: &Kept, p: &Parameter) -> bool {
 
 /// The parameter from another mark that has the name which the file gives this size.
 pub fn twin<'a>(size: &Size, found: &Found, design: &'a [Parameter]) -> Option<&'a Parameter> {
-    let name = names::propose(Some(size.words.as_deref()?), size.kind, 0);
+    let name = names::propose(Some(size.words.as_deref()?), None, size.kind, 0);
     let same = found.parameter().is_some_and(|p| p.name == name);
     if same || size.name.as_deref() == Some(name.as_str()) {
         return None;

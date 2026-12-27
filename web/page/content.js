@@ -173,7 +173,9 @@ function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
     else if (op === OPS.beginMarkedContentProps) groups.push(args[0] === "OC" && !layers.isVisible(args[1]));
     else if (op === OPS.endMarkedContent) groups.pop();
     else if (op === OPS.setDash) state.dash = args[0]?.length > 0;
-    else if (op === OPS.setTextRenderingMode) [state.mode] = args;
+    else if (op === OPS.setGState) {
+      for (const [key, value] of args[0]) if (key === "D") state.dash = value?.[0]?.length > 0;
+    } else if (op === OPS.setTextRenderingMode) [state.mode] = args;
     else if (op === OPS.showText && !notes) { // pdf.js does not give the texts of annotations
       const invisible = state.mode === 3 || state.mode === 7;
       const text = args[0].map((glyph) => glyph?.unicode ?? "").join("");

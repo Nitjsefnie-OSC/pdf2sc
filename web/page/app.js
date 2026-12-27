@@ -2,14 +2,14 @@
 // stays in this tab: after loading, the page has no right to make a request (engine.js). Original code.
 
 import { startBring } from "./bring.js";
-import { MAX_BYTES, read, write } from "./check.js";
+import { MAX_BYTES, newest, read, write } from "./check.js";
 import * as engine from "./engine.js";
 import { choose, showStep2, startMark, startOther, stopMark } from "./mark.js";
 import { propose, setUnit, showReading, startProposals } from "./proposals.js";
 import { showSave, startSave } from "./save.js";
 import { orScan } from "./scan-page.js";
 import { showScale, startScale, stopScale } from "./scale.js";
-import schema from "./schema.js";
+import schemas from "./schema.js";
 import { Stage } from "./stage.js";
 import { $, app, ask, hasMarks, isChanged, isTyped, mayLeave, newWork, onPoints, say, stopTask } from "./work.js";
 import { unpack } from "./with-picture.js";
@@ -216,9 +216,9 @@ async function openFiles(list, pasted = false) {
     work = held;
     if (!drawings.length) drawings.push(file);
   } else if (works.length) {
-    const { file, problems } = works[0].blob.size > MAX_BYTES ? { problems: ["the file: is too large"] } : read(new Uint8Array(await works[0].blob.arrayBuffer()), schema);
+    const { file, problems } = works[0].blob.size > MAX_BYTES ? { problems: ["the file: is too large"] } : read(new Uint8Array(await works[0].blob.arrayBuffer()), schemas);
     if (problems) return say(`${works[0].name} is no work of this page that can be opened:\n${problems.slice(0, 5).join("\n")}`, true);
-    work = file;
+    work = newest(file);
   }
   if (!(await mayReplace())) return undefined;
   if (drawings.length) return openDrawing(drawings[0], work);

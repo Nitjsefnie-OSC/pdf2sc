@@ -1,0 +1,230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mkinney.github.io/pdf2sc/pdf2sc-2.schema.json",
+  "title": "pdf2sc dimensions, version 2",
+  "description": "What stands on a drawing of one part, as a person or a program read it. The lines of the drawing are in it only when drawing.lines holds them. The rules between the fields: docs/format.md.",
+  "type": "object",
+  "properties": {
+    "format": {"const": "pdf2sc-dimensions"},
+    "version": {"const": 2},
+    "drawing": {
+      "type": "object",
+      "properties": {
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the drawing's file: is this the same drawing?"},
+        "file_name": {"type": ["string", "null"], "maxLength": 255, "description": "only when the person wants it in here"},
+        "kind": {"enum": ["pdf", "png", "jpeg", "webp", "gif", "bmp", "avif", "heic"]},
+        "page": {
+          "type": "object",
+          "properties": {
+            "number": {"type": "integer", "minimum": 1, "maximum": 10000},
+            "of": {"type": "integer", "minimum": 1, "maximum": 10000},
+            "width": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000},
+            "height": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000},
+            "unit": {"enum": ["pt", "px"], "description": "pt: 1/72 inch on a PDF page. px: pixels of a picture"}
+          },
+          "required": ["number", "of", "width", "height", "unit"],
+          "additionalProperties": false
+        },
+        "turn": {"type": "number", "exclusiveMinimum": -180, "maximum": 180, "description": "degrees clockwise that make the page upright and straight"},
+        "unit": {"enum": ["mm", "inch", null], "description": "the unit of the lengths; null until the person has said it"},
+        "scale": {
+          "type": ["object", "null"],
+          "description": "two points and the true distance between them, in drawing.unit; null when it is not known",
+          "properties": {
+            "from": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+            "to": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+            "distance": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000000},
+            "text": {"type": "string", "minLength": 1, "maxLength": 80}
+          },
+          "required": ["from", "to", "distance", "text"],
+          "additionalProperties": false
+        },
+        "projection": {"enum": ["third", "first", null], "description": "where the view from above stands: third-angle projection has it above the front view, first-angle projection below it; null when nobody has said it"},
+        "lines": {
+          "type": ["array", "null"],
+          "maxItems": 20,
+          "description": "the lines of the page, apart by their kind, for a program that builds the part; null when they are not known or the person does not want them in here",
+          "items": {
+            "type": "object",
+            "properties": {
+              "width": {"type": "number", "minimum": 0, "maximum": 100000, "description": "in page.unit; 0 for the thinnest line"},
+              "dash": {"enum": ["none", "dash", "chain"], "description": "none: a whole line. dash: dashes of one length. chain: long and short ones, as middle lines have"},
+              "lines": {
+                "type": "array",
+                "maxItems": 8000,
+                "items": {"type": "array", "items": {"type": "number", "minimum": -1000000, "maximum": 1000000}, "minItems": 4, "maxItems": 4},
+                "description": "[x, y, x, y]: both ends, as in points"
+              },
+              "arcs": {
+                "type": "array",
+                "maxItems": 8000,
+                "items": {"type": "array", "items": {"type": "number", "minimum": -1000000, "maximum": 1000000}, "minItems": 5, "maxItems": 5},
+                "description": "[x, y, radius, from, sweep]: the middle, the radius, and in radians where it begins and how far it runs, clockwise as the page is seen"
+              }
+            },
+            "required": ["width", "dash", "lines", "arcs"],
+            "additionalProperties": false
+          }
+        },
+        "title_block": {
+          "type": "object",
+          "description": "as it stands on the drawing; null for what is not there or was not read",
+          "properties": {
+            "part_name": {"type": ["string", "null"], "maxLength": 200},
+            "drawing_number": {"type": ["string", "null"], "maxLength": 200},
+            "revision": {"type": ["string", "null"], "maxLength": 200},
+            "material": {"type": ["string", "null"], "maxLength": 200},
+            "scale": {"type": ["string", "null"], "maxLength": 200}
+          },
+          "required": ["part_name", "drawing_number", "revision", "material", "scale"],
+          "additionalProperties": false
+        },
+        "views": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+              "kind": {"enum": ["front", "top", "bottom", "left", "right", "back", "section", "detail", "other"]},
+              "name": {"type": ["string", "null"], "maxLength": 80},
+              "box": {
+                "type": ["array", "null"],
+                "items": {"type": "number"},
+                "minItems": 4,
+                "maxItems": 4,
+                "description": "[x, y, width, height] on the page, before it is turned"
+              },
+              "lines_up_with": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "object",
+                  "properties": {"view": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}, "along": {"enum": ["horizontal", "vertical"]}},
+                  "required": ["view", "along"],
+                  "additionalProperties": false
+                },
+                "description": "views that show the same edges: horizontal for a view beside this one (same heights), vertical for one above or below it (same widths)"
+              }
+            },
+            "required": ["id", "kind", "name", "box", "lines_up_with"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["sha256", "file_name", "kind", "page", "turn", "unit", "scale", "projection", "lines", "title_block", "views"],
+      "additionalProperties": false
+    },
+    "dimensions": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+          "key": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$",
+            "description": "optional: random, made once for each mark and never used again, also when the mark is deleted; by it a program knows that it is still the same dimension"
+          },
+          "kind": {"enum": ["length", "diameter", "radius", "angle", "note"]},
+          "about": {"enum": ["thread", "material", "depth", "surface", "other", null], "description": "for a note: what it is about; else null"},
+          "name": {
+            "type": ["string", "null"],
+            "maxLength": 80,
+            "description": "what the size is, in plain words (plate length), for the name of the parameter"
+          },
+          "text": {
+            "type": ["string", "null"],
+            "maxLength": 500,
+            "description": "as it stands on the drawing (3 7/16); null when it cannot be read or is not there"
+          },
+          "words": {
+            "type": ["string", "null"],
+            "maxLength": 200,
+            "description": "what stands beside the number and is not in its value (THRU, H7); null when nothing does, and for a note"
+          },
+          "belongs_to": {
+            "type": ["string", "null"],
+            "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+            "description": "for a note about a depth: the id of the diameter or radius that is so deep; else null"
+          },
+          "value": {
+            "type": ["number", "null"],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000,
+            "description": "the number, in unit; null when it is missing, and for a note"
+          },
+          "unit": {"enum": ["mm", "inch", "degree", null]},
+          "tolerance": {
+            "type": ["object", "null"],
+            "description": "the two limits as differences from the value, in unit; null when none stands beside it",
+            "properties": {
+              "upper": {"type": "number", "minimum": -1000000, "maximum": 1000000},
+              "lower": {"type": "number", "minimum": -1000000, "maximum": 1000000}
+            },
+            "required": ["upper", "lower"],
+            "additionalProperties": false
+          },
+          "count": {"type": "integer", "minimum": 1, "maximum": 10000, "description": "4 for 4 HOLES"},
+          "points": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+            "description": "[x, y] on the page as the file shows it, before it is turned: from its top left corner, y down, in page.unit. length: its two ends. diameter, radius: three points on the circle. angle: the corner, then a point on each side. note: one point. Empty: this size is missing on the drawing"
+          },
+          "view": {"type": ["string", "null"], "pattern": "^[a-z][a-z0-9_-]{0,31}$", "description": "the id of a view"},
+          "read_by": {
+            "type": "object",
+            "properties": {
+              "who": {"enum": ["person", "reader"]},
+              "name": {"type": ["string", "null"], "maxLength": 80, "description": "the program and its version; null for a person"}
+            },
+            "required": ["who", "name"],
+            "additionalProperties": false
+          },
+          "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "how sure a reader is, 0 to 1; null for a person"},
+          "doubtful": {"type": "boolean", "description": "somebody has to look at it again"},
+          "other_readings": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {"type": "string", "minLength": 1, "maxLength": 80},
+            "description": "the next best readings of the text"
+          },
+          "corrected_from": {
+            "type": ["object", "null"],
+            "description": "the first reading, when a person corrected it; else null",
+            "properties": {"text": {"type": ["string", "null"], "maxLength": 500}, "value": {"type": ["number", "null"], "exclusiveMinimum": 0, "maximum": 1000000}},
+            "required": ["text", "value"],
+            "additionalProperties": false
+          },
+          "confirmed": {"type": "boolean", "description": "a person has seen it and agrees; nothing is built from a dimension without this"}
+        },
+        "required": [
+          "id",
+          "kind",
+          "about",
+          "name",
+          "text",
+          "words",
+          "belongs_to",
+          "value",
+          "unit",
+          "tolerance",
+          "count",
+          "points",
+          "view",
+          "read_by",
+          "confidence",
+          "doubtful",
+          "other_readings",
+          "corrected_from",
+          "confirmed"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["format", "version", "drawing", "dimensions"],
+  "additionalProperties": false
+}

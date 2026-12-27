@@ -20,6 +20,7 @@ jobs.push([here("notes.mjs"), dir]);
 jobs.push([here("limits.mjs"), dir]);
 jobs.push([here("random.mjs"), dir]);
 jobs.push([here("told.mjs"), dir]);
+jobs.push([here("saves.mjs"), dir]);
 // The scans, each kind by itself: these take long too, so they begin early.
 jobs.splice(12, 0, ...[...KINDS.keys(), "public"].map((kind) => [here("scans.mjs"), dir, out, chrome, String(kind)]));
 let failed = 0;

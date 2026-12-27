@@ -2,10 +2,10 @@
 // other file. Inside is the file of dimensions as it is, and beside it the picture's own bytes. Base64:
 // RFC 4648. Original code.
 
-import { MAX_BYTES, read, write } from "./check.js";
+import { MAX_BYTES, newest, read } from "./check.js";
 import { LIMITS } from "./engine.js";
 import { kindOf } from "./pictures.js";
-import schema from "./schema.js";
+import schemas from "./schema.js";
 
 const MOST = Math.ceil((LIMITS.bytes * 4) / 3) + MAX_BYTES + 1024;
 
@@ -44,8 +44,9 @@ export async function unpack(blob) {
   const other = Object.keys(all).find((k) => !["format", "version", "work", "picture"].includes(k));
   if (other !== undefined) return wrong(`${other.slice(0, 40)}: is not part of this format`);
   if (typeof all.work !== "object" || !all.work) return wrong("work: is missing");
-  const { file: work, problems } = read(new TextEncoder().encode(write(all.work)), schema);
+  const { file, problems } = read(new TextEncoder().encode(JSON.stringify(all.work)), schemas);
   if (problems) return { problems };
+  const work = newest(file);
   const bytes = typeof all.picture === "string" ? bytesOf(all.picture) : null;
   const kind = bytes?.length && bytes.length <= LIMITS.bytes ? kindOf(bytes) : null;
   if (!kind || kind !== work.drawing.kind) return wrong("picture: is missing or damaged");

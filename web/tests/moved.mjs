@@ -14,8 +14,9 @@ const NEW = "https://labs.craftydevs.org/pdf2sc/";
 const [dir, chrome = "google-chrome"] = process.argv.slice(2);
 const html = await readFile(join(dir, "index.html"), "utf8");
 assert.equal(await readFile(join(dir, "404.html"), "utf8"), html, "404.html is the same page");
-assert.equal(await readFile(join(dir, "pdf2sc-1.schema.json"), "utf8"),
-  await readFile(new URL("../../format/pdf2sc-1.schema.json", import.meta.url), "utf8"), "the schema stays at its address");
+for (const name of ["pdf2sc-1.schema.json", "pdf2sc-2.schema.json"]) {
+  assert.equal(await readFile(join(dir, name), "utf8"), await readFile(new URL(`../../format/${name}`, import.meta.url), "utf8"), "the schema stays at its address");
+}
 const script = html.match(/<script>([^<]*)<\/script>/)[1];
 const hash = createHash("sha256").update(script).digest("base64");
 assert.ok(html.includes(`script-src 'sha256-${hash}'`), `the policy must name the script: sha256-${hash}`);

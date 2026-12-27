@@ -67,7 +67,7 @@ export function flags(d, drawing) {
   }
   if (d.corrected_from) {
     const { text, value } = d.corrected_from;
-    out.push({ flag: "corrected", sign: "✎", text: text === d.text && value === d.value ? "Corrected: its tolerance or how many times" : `Corrected, was ${text ?? "without a value"}` });
+    out.push({ flag: "corrected", sign: "✎", text: text === d.text && value === d.value ? "Corrected: its tolerance, how many times, or what stands beside it" : `Corrected, was ${text ?? "without a value"}` });
   }
   return out;
 }

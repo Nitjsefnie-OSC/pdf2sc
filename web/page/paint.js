@@ -154,7 +154,7 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
     for (const p of mark.shape.dots ?? []) dot(c, p, 4, mark.color);
     const count = d.count > 1 ? `${d.count} x ` : "";
     // What was read beside the number is written beside it here too: H7, TYP, for reference.
-    const beside = d.kind !== "note" && d.read_by?.who === "reader" && d.name ? ` (${d.name})` : "";
+    const beside = d.kind !== "note" && d.read_by?.who === "reader" && (d.words || d.name) ? ` (${[d.name, d.words].filter(Boolean).join(", ")})` : "";
     const value = values || d.id === chosen ? `: ${count}${showValue(d)} ${showTolerance(d.tolerance)}`.trimEnd() + beside : "";
     mark.text = `${i + 1}${open.length ? ` ${open[0].sign}` : ""}${value.length > 45 ? `${value.slice(0, 44)}...` : value}`;
   }
@@ -214,7 +214,7 @@ const LETTERS = "600 15px system-ui, sans-serif";
 
 // What has no place on the drawing, as lines of text that fit the width.
 function missing(c, work, places, width) {
-  const out = work.dimensions.map((d, i) => ({ d, i })).filter(({ d }) => !d.points.length && !places?.has(d.id)).map(({ d, i }) => `${i + 1}: ${d.name ?? KINDS[d.kind]}, ${d.value === null ? "no value" : showValue(d)}`);
+  const out = work.dimensions.map((d, i) => ({ d, i })).filter(({ d }) => !d.points.length && !places?.has(d.id)).map(({ d, i }) => `${i + 1}: ${d.name ?? d.words ?? KINDS[d.kind]}, ${d.value === null ? "no value" : showValue(d)}`);
   if (!out.length) return [];
   const lines = ["Not marked on the drawing:"];
   for (const word of out.join("; ").split(" ")) {

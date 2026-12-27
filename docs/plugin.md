@@ -1,6 +1,8 @@
 # The SolidCraft plugin
 
-It takes the file that the [web page](web-page.md) saved and makes the sizes that you confirmed **named parameters** of the open design. Then you draw the part with them: type `plate_length` where SolidCraft asks for a length. The plugin draws nothing.
+It takes the file that the [web page](web-page.md) saved, makes the sizes that you confirmed **named parameters** of the open design, and **builds the part** from them: a new body of ordinary sketches and features. Change `plate_length`, and the part follows.
+
+It builds plates, brackets, stepped blocks and turned parts, and refuses what it does not know. Then the parameters are still there, and you draw with them: type `plate_length` where SolidCraft asks for a length.
 
 **There is no release yet.** Who wants to try it builds it: see [below](#build-and-test).
 
@@ -10,7 +12,8 @@ It takes the file that the [web page](web-page.md) saved and makes the sizes tha
 2. Press **Browse** and choose the folder of the file, often Downloads. Type the name of the file. **Take the newest one:** when you save a second time, the browser gives the file another name, such as `drawing.pdf2sc (1).json`, and the old one stays beside it. Or open the file in a text editor, copy everything and paste it.
 3. Press **Show the sizes**. A table opens beside your design. Above it stands which file was opened, which page of the drawing it is, and what the title block says. Nothing in the design is changed yet.
 4. Look at the last column, **Look at this**. Double-click a row to tick or untick it. To change a name, click the row and press **Rename**.
-5. Press **Make parameters**. One Undo takes all of it back.
+5. Read the lines above the table: **what will be built and what not**, with the names and sizes, or why nothing can be built.
+6. Press **Build the part**. It makes the ticked parameters too. Or press **Make parameters**, if you only want those. One Undo takes all of it back.
 
 | Take it? | |
 |---|---|
@@ -18,10 +21,30 @@ It takes the file that the [web page](web-page.md) saved and makes the sizes tha
 | no | It can be ticked, but you have to do it. |
 | - | It cannot be taken. The last column says why. |
 
+## What it builds
+
+| | |
+|---|---|
+| Plates and brackets | the outline with round and cut corners, steps, slots and windows that go through, holes that go through or have a depth, counterbores |
+| Turned parts | steps, chamfers and grooves outside; bores and grooves inside, when the drawing shows a section |
+
+- **Only from sizes that you confirmed.** It needs all of them: a size that is not ticked, or that has another value in your design, stops it, and it says which one.
+- **It needs the lines of the drawing.** They are in the file when the drawing is a PDF from a CAD program and you left the tick at step 5 of the page. From a scan it builds nothing yet.
+- **Your names win.** A size without a name is called after what it is on the part, if that is known: `total_width`, `total_length`, `hole_1_diameter`, `hole_2_depth`.
+- **Each place hangs on the parameters.** If the drawing gives a size twice, by itself and as a sum of others, the part goes by one of the two, and the panel says which one changes nothing.
+- **Nothing that is there is touched.** The part is one new body in the active component, named after its drawing.
+- **Then it is measured.** The plugin looks at the new part from the sides of the drawing, compares each line and each size with the file, and says the result. If something does not fit, nothing is built, and your design is as it was.
+
+It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, or with another word beside it such as `H7`, a depth in another unit than the drawing, views from which the shape is not clear, a projection that nobody has named, angles, pockets and ribs, a plate with one view only, a drawing without hidden lines where the part has some. Tolerances, threads and notes are not built, and that is said too.
+
+**A line can be taken for something else.** The plugin goes by the lines that are as wide as those your sizes stand at. Others inside of a view are mostly leaders. It says how many there are, before it builds and in the result: look whether one of them is an edge.
+
+How well it does: [the numbers](results.md#the-plugin).
+
 ## What it takes
 
 - **Ticked at the start:** a size that is confirmed, new in the design, and without an open question. All others are shown and not ticked, and the last column says why: it is doubtful, it does not fit its marks on the drawing, its text is no plain number (`1.5 THK`) or can mean two things (`1,250`). A size that is not confirmed, has no number, or whose text says another number than its value cannot be ticked: correct it on the web page.
-- **Names** come from what you typed on the page: "plate length" gives `plate_length`. Without a name: `length_1`, `diameter_2`, `radius_1`, `angle_1`. The page does not know whether a length is a width or a height, so the plugin does not guess it. When a name is not as you typed it, the last column shows your words. A new name does not tick a row.
+- **Names** come from what you typed on the page: "plate length" gives `plate_length`. Without a name, a size is called after what it is on the part, or `length_1`, `diameter_2`, `radius_1`, `angle_1` when the part cannot be built. When a name is not as you typed it, the last column shows your words. A new name does not tick a row.
 - **The size stays as it stood on the drawing:** `2.40 in`, `3 7/16 in`, `120 mm`, `45 deg`.
 - **The comment** of the parameter holds the rest: the text on the drawing, the tolerance, how many times, what was corrected or doubtful, what does not fit, and which drawing. SolidCraft shows it but does not calculate with the tolerance.
 - **Not in the table:** where the marks are, which view a size is in, and how sure a program was in percent. Look at them on the web page. A long text ends with `...`.
@@ -30,7 +53,7 @@ It takes the file that the [web page](web-page.md) saved and makes the sizes tha
 
 Open the changed file again. The plugin finds its parameters by the mark in their comment, also when you renamed them, and shows both sizes side by side. Behind a formula or another unit stands its value. **It changes only what you tick.** What is not in the file stays in the design and is listed. A parameter that did not come from pdf2sc is never changed: if it has the same name, give the row another name.
 
-- **A mark that you deleted and set again** is a new size for the plugin. If the design has its name already, it is not ticked, and you decide whether you want both.
+- **A mark that you deleted and set again** is a new size for the plugin. While the design has a size of the same kind from this page that is not in the file any more, the new one is not ticked, and you decide whether it is another one.
 - **A file that an older page saved** has no lasting marks. Then the table says "may be this size" and shows both names. If it is the same size, tick it. If it is a new one, press **Rename**. To end these questions, open the work on the web page, save it again, and tick each size once.
 - **More than one page, or more than one drawing:** each page has a file of its own. A size from another page or drawing is never taken for one of this file.
 
@@ -38,12 +61,12 @@ When the design changed after the table was shown, nothing is done, and you look
 
 ## What it may do
 
-- In the design: list, add and change parameters. Nothing else.
+- In the design: list, add and change parameters, make sketches and one new body, and measure. The only thing that it deletes is a cut of its own, which it makes to look inside a turned part.
 - Files: **SolidCraft gives it the right to read the whole folder that you choose, for that one run.** The right ends with the run and is not kept. The plugin opens only the file that you name. It is a folder because a plugin that works in the open design cannot ask SolidCraft for one file. If you do not want that, paste the text: then it can read no file at all.
 - No network: SolidCraft gives none to any plugin.
 - It keeps the sizes of the last file in SolidCraft's settings on your computer, so that the table knows them at the next click.
 
-At most 200 dimensions in one file, notes included. For more, save the work twice on the web page, each time with a part of the dimensions deleted: the plugin still knows each one.
+At most 200 dimensions in one file, notes included. For more, save the work twice on the web page, each time with a part of the dimensions deleted: the plugin still knows each one. It asks about the sizes of the second file, because the first ones are not in it. The part can only be built from a file that has all of its sizes.
 
 ## Build and test
 
@@ -57,6 +80,9 @@ solidcraft-cli plugin check target/pdf2sc
 solidcraft-cli plugin test target/pdf2sc --require-cases
 python3 -I ci/clicks.py target/pdf2sc <empty folder>
 python3 -I ci/again.py target/pdf2sc <empty folder>
+python3 -I ci/builds.py target/pdf2sc <empty folder>
 ```
+
+Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md).
 
 These tests run without a window. How the form and the table look, and the right to a folder for one run, were not tested in the window of SolidCraft yet.

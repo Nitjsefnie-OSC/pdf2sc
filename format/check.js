@@ -70,6 +70,15 @@ function onPage(points, page, at, tell) {
   });
 }
 
+// Since version 2: the words beside a number, and whose depth a note says.
+function beside(d, at, file, tell) {
+  if (d.kind === "note" && d.words !== null) tell(`${at}.words`, "must be null for a note");
+  if (d.belongs_to === null) return;
+  const whose = file.dimensions.find(({ id }) => id === d.belongs_to);
+  if (d.about !== "depth") tell(`${at}.belongs_to`, "is only for a note about a depth");
+  else if (!["diameter", "radius"].includes(whose?.kind)) tell(`${at}.belongs_to`, `there is no diameter or radius ${show(d.belongs_to)}`);
+}
+
 function dimension(d, at, file, views, tell) {
   const { page, unit } = file.drawing;
   const need = POINTS[d.kind];
@@ -95,6 +104,7 @@ function dimension(d, at, file, views, tell) {
     if (d.unit !== null && (d.kind === "angle") !== (d.unit === "degree")) tell(`${at}.unit`, `${show(d.unit)} does not fit a ${d.kind}`);
     if (d.unit !== null && d.kind !== "angle" && unit !== null && d.unit !== unit) tell(`${at}.unit`, `is ${show(d.unit)}, and the drawing is in ${show(unit)}`);
   }
+  if (file.version > 1) beside(d, at, file, tell);
   if (d.tolerance && d.tolerance.lower > d.tolerance.upper) tell(`${at}.tolerance`, "the lower limit is above the upper one");
   if (d.read_by.who === "person") {
     if (d.read_by.name !== null) tell(`${at}.read_by.name`, "must be null for a person: no names of people in this file");
@@ -102,8 +112,12 @@ function dimension(d, at, file, views, tell) {
   } else if (d.read_by.name === null) tell(`${at}.read_by.name`, "is needed: which reader was it?");
 }
 
+export const MOST_LINES = 8000; // in all kinds together
+
 function rules(file, tell) {
   const { page, scale, unit, views } = file.drawing;
+  const n = (file.drawing.lines ?? []).reduce((sum, { lines, arcs }) => sum + lines.length + arcs.length, 0);
+  if (n > MOST_LINES) tell("drawing.lines", `holds ${n} lines, at most ${MOST_LINES}`);
   if (page.number > page.of) tell("drawing.page.number", `there is no page ${page.number} of ${page.of}`);
   if (scale) {
     if (unit === null) tell("drawing.unit", "is needed: a scale without a unit is a guess");
@@ -125,20 +139,32 @@ function rules(file, tell) {
   file.dimensions.forEach((d, i) => dimension(d, `dimensions[${i}]`, file, known, tell));
 }
 
-// The problems of a file that was already parsed: a list of messages, empty when it is right.
-export function problems(file, schema) {
+// The same work in the newest version. What the older one did not say is null: nobody has said it.
+export function newest(file) {
+  if (file.version !== 1) return file;
+  const { sha256, file_name, kind, page, turn, unit, scale, ...rest } = file.drawing;
+  return {
+    ...file,
+    version: 2,
+    drawing: { sha256, file_name, kind, page, turn, unit, scale, projection: null, lines: null, ...rest },
+    dimensions: file.dimensions.map((d) => ({ ...d, words: null, belongs_to: null })),
+  };
+}
+
+// The problems of a file that was already parsed: a list of messages, empty when it is right. `schemas`: {1, 2}.
+export function problems(file, schemas) {
   const found = [];
   const tell = (at, message) => { found.push(`${at || "the file"}: ${message}`); };
-  if (typeOf(file) === "object" && file.format === "pdf2sc-dimensions" && Number.isInteger(file.version) && file.version > 1) {
-    return [`version: this is version ${file.version} of the format, and only version 1 is known here. Use a newer pdf2sc.`];
+  if (typeOf(file) === "object" && file.format === "pdf2sc-dimensions" && Number.isInteger(file.version) && file.version > 2) {
+    return [`version: this is version ${file.version} of the format, and only versions 1 and 2 are known here. Use a newer pdf2sc.`];
   }
-  form(file, schema, "", tell);
+  form(file, schemas[file?.version === 2 ? 2 : 1], "", tell);
   if (!found.length) rules(file, tell);
   return found.length > MAX_PROBLEMS ? [...found.slice(0, MAX_PROBLEMS), `and ${found.length - MAX_PROBLEMS} more`] : found;
 }
 
 // Reads the bytes of a file: {file} when it is right, else {problems}.
-export function read(bytes, schema) {
+export function read(bytes, schemas) {
   if (bytes.length > MAX_BYTES) return { problems: [`the file: is too large (at most ${MAX_BYTES / 1024 / 1024} MB)`] };
   let file;
   try {
@@ -146,8 +172,23 @@ export function read(bytes, schema) {
   } catch {
     return { problems: ["the file: is not JSON text; it is damaged, or it is another kind of file"] };
   }
-  const found = problems(file, schema);
+  const found = problems(file, schemas);
   return found.length ? { problems: found } : { file };
 }
 
-export const write = (file) => `${JSON.stringify(file, null, 1)}\n`;
+export const sizeOf = (text) => new TextEncoder().encode(text).length;
+
+// The lines of the drawing are written one kind in a row: a number on each row would make a large file of a small one.
+// What would be larger than a file may be is written without rows: else nobody could open it again.
+export function write(file) {
+  const text = inRows(file);
+  return 3 * text.length > MAX_BYTES && sizeOf(text) > MAX_BYTES ? `${JSON.stringify(file)}\n` : text;
+}
+
+function inRows(file) {
+  const lines = file.drawing?.lines;
+  if (!lines) return `${JSON.stringify(file, null, 1)}\n`;
+  const text = JSON.stringify({ ...file, drawing: { ...file.drawing, lines: "@" } }, null, 1);
+  // Inside of a text of the file the quotation marks have a backslash: this is the key itself.
+  return `${text.replace('"lines": "@"', () => `"lines": [\n${lines.map((l) => `   ${JSON.stringify(l)}`).join(",\n")}\n  ]`)}\n`;
+}

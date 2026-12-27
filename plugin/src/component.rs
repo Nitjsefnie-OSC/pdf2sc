@@ -98,10 +98,8 @@ fn from_folder(name: &str) -> Result<(String, Vec<u8>), PluginError> {
             continue;
         };
         if size > file::MAX_BYTES as u64 {
-            return Err(invalid(
-                "file",
-                "The file is too large: a file of pdf2sc has at most 2 MB.",
-            ));
+            let start = folders::read(FOLDER, name, 0, PART)?;
+            return Err(invalid("file", file::too_large(&start)));
         }
         let mut bytes = Vec::new();
         while (bytes.len() as u64) < size {

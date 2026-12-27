@@ -132,22 +132,11 @@ impl Marked {
 impl Sheet {
     pub fn new(
         groups: &[Group],
-        mut views: Vec<View>,
+        views: Vec<View>,
         sizes: &[Given],
         side: Option<usize>,
         section: Option<Section>,
-        first: bool,
     ) -> Self {
-        if let Some(i) = side {
-            let middle = views[i].x0;
-            for (k, v) in views.iter_mut().enumerate() {
-                v.role = match (k == i, (v.x1 < middle) != first) {
-                    (true, _) => Role::Front,
-                    (_, true) => Role::Left,
-                    (_, false) => Role::Right,
-                };
-            }
-        }
         let marked = |s: &Given| match (s.kind, s.points.as_slice()) {
             (Kind::Length, &[p, q]) => {
                 let k = usize::from(!near(p[1], q[1], 0.3));

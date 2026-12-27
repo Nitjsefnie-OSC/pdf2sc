@@ -40,7 +40,7 @@ Files with more than one body, with free, ball or cone faces or with more than 6
 
 ## What may still go wrong
 
-- **Another part without a word still happens: one case is known and not mended.** A made-up three-cornered bar of 80 × 2 × 2 or 80 × 3 × 3 mm is built as a full square bar, twice its volume, with every size read right; 80 × 6 × 6 and 80 × 12 × 12 come out right. Only the end view shows the shape, and the builder drops any view smaller than 20 points as a mark of the sheet (`SMALL` in [linework.py](../tools/roundtrip/linework.py)). One of the 2797 private sheets that were to be built most likely had the same cause.
+- **Another part without a word is still possible.** The case that was known is mended (#78): a three-cornered bar of 80 × 2 × 2 mm came out as a square one, because the builder took its small end view for a mark of the sheet. One of the 2797 private sheets that were to be built most likely had the same cause; it was not tried again.
 - **Other cases are possible.** The built part is drawn again and has to have every line and every size of the sheet. Two different parts with the same lines and sizes in every view would still pass.
 - **The checks were made with parts like these.** After the first repair, 1 of 999 new made-up blocks still came out as another part. That is mended too, but the next surprise may be of another kind.
 - **Only one look was tested:** clean sheets drawn by SolidCraft. Drawings of other programs, scans and old drawings are not measured here. Tolerances, threads and notes are not on these sheets.
@@ -62,6 +62,24 @@ Compared are the volume, the box, the holes, and what only one of the two has. I
 **A [shop sheet](../tests/drawings/15-shop-sheet.pdf) of ours is built whole** (#62): a base with four ribs, a slot between them, a counterbore and four threads, from three views with a section, a frame and a title block. The part has the volume, the box and the holes that its sizes give. The drill of the threads is not on the sheet, so it is assumed and said.
 
 **The other 14 [test drawings](../tests/README.md) are all refused**, each with its reason. They were made to test reading, and none is a full drawing of one part: six have one view only, two an angle, two lie on the sheet with views that do not belong together, the bracket does not say how high its holes are, the shaft and the spindle lack a diameter, and one gives two numbers for its thickness. With the one size that the shaft lacks, it is built, and has the volume of its sizes. Parts of the library, drawings of other programs and scans were not tried with the plugin.
+
+### What the questions cost
+
+Since #78 the plugin asks about a side that no view shows, and about everything beside the views that it cannot place ([decision](decisions/78-nothing-left-out.md)). Measured on 2026-12-27 with the plugin before and after on the same sheets, and solidcraft-cli 0.68.0. The table above is from before.
+
+| Sheets | Same part, before | Same part, now | Another part, before | Another part, now | Built before, a question now |
+|---|---|---|---|---|---|
+| 42 of our own parts | 42 | 40 | 0 | **0** | 2 |
+| 41 bars with a small end view, 1 to 12 mm | 26 | 41 | **5** | **0** | 0 |
+| 143 new ones by chance | 92 | 82 | 0 | **0** | 10 |
+| 134 new blocks on a coarse grid | 16 | 16 | 0 | **0** | 0 |
+| The 15 test drawings | 1 | 1 | 0 | **0** | 0 |
+
+- **All 12 that are refused now have the same reason:** two views with nothing but straight sides, which would also fit a wedge. Among them are the two plain plates.
+- The 5 other parts were three-cornered bars that came out square: 1, 2 and 3 mm wide and 80 long, 6 wide and 300 long, 12 wide and 600 long.
+- The test builder gave the same verdict as the plugin on every one of these sheets, the test drawings aside, which only the plugin gets.
+- **The rule for views in other widths of line cost none of these sheets.** It was made wider after a review: an edge inside of such a view hid it. Measured again on the same 360 made-up sheets and the test drawings, with the same numbers. None of these sheets has such a view; that is tested with made-up lines only.
+- **The other tables on this page are from before #78.** The score of the library would have more refusals now. It was not measured again.
 
 ## The search for another part
 

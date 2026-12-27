@@ -6,6 +6,10 @@ The part of a version is also the text of its release. Before a version is tagge
 
 - Builds a flat part from a picture too: one outline of straight edges with round holes that go through, when the page has read the outline and you have looked at each size and typed the thickness. From any other scan or picture it still builds nothing.
 - A plate with one view only is still refused when it has no thickness.
+- Repaired: a thin three-cornered bar was built as a full square bar, without a word ([#78](https://github.com/mkinney/pdf2sc/issues/78)). A side that no view shows is a question now, so a plain plate in two views is refused too: it needs a third view, a step or a hole that goes through.
+- What is on the drawing is used, named, or a question, also small views, closed shapes and lines beside the views.
+- Works out what a shop sheet says without a number: `2X` at one of two equal places, `CENTERED`, the middle of a round at the outer end, a small round in several pieces, and a sheet without hidden lines. It says so under "Assumed".
+- A word or a count that the drawing contradicts is a question, also when every place has its size.
 
 ## 0.1.0 - 2026-12-27
 

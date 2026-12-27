@@ -53,8 +53,9 @@ function proven([a, b], enough, times) {
 // are, those on their side read from below; 1: on their head. On an upright sheet numbers on their side are read from below.
 const PAIRS = [[0, 0], [0, 1], [1, 1], [1, 0]];
 
-// `got`: the rows of a sheet as it lies; `fitOf(rows, quarter)`: how many of its lengths agree with each other when these
-// rows are read so. Returns {quarter, proof}: proof is "words", "figures", "fit" or null, then the quarter is a guess.
+// `got`: the rows of a sheet as it lies; `fitOf(rows)`: {fit, sizes}, how many of its lengths agree with each
+// other and how many sizes there are, when these rows are read so. Returns {quarter, proof}: proof is "words", "figures",
+// "fit", "no size" (in no way round there is one, so nothing has to be asked) or null, then the quarter is a guess.
 export function wayUp({ pic, id, cap, words }, recognize, fitOf) {
   const count = (w) => w.items.filter((p) => p.role !== "small").length;
   const groups = [false, true].map((up) => words.filter((w) => w.up === up && count(w) > 0).sort((a, b) => count(b) - count(a)));
@@ -90,7 +91,9 @@ export function wayUp({ pic, id, cap, words }, recognize, fitOf) {
 
   // Only digits that look like digits on their head too: the numbers have to agree with their lines.
   if (words.length <= ALL) {
-    const fit = PAIRS.map((pair, quarter) => fitOf([0, 1].flatMap((i) => groups[i].map((w) => both(w)[pair[i]]).filter(Boolean)), quarter));
+    const tried = PAIRS.map((pair) => fitOf([0, 1].flatMap((i) => groups[i].map((w) => both(w)[pair[i]]).filter(Boolean))));
+    const fit = tried.map((t) => t.fit);
+    if (tried.every((t) => !t.sizes)) return { quarter: order[0], proof: "no size", signs };
     signs.fit = fit;
     const [best] = [0, 1, 2, 3].sort((a, b) => fit[b] - fit[a] || good[b] - good[a]);
     const against = ways.some((w, i) => typeof w === "number" && level(best) === i && w !== PAIRS[best][i]);

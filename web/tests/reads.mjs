@@ -126,20 +126,11 @@ await test("the scale is asked", {}, async (h) => {
   await h.click("to-2");
   assert.equal(await h.text("confirm-all"), "Confirm all 6 that fit");
 
-  // No scale and no unit: the unit has to be said first.
+  // No scale and no unit: both are filled in, and the page says so (units.mjs).
   await again(h);
   await open(h, drawing("11-no-scale"));
-  assert.match(await h.text("reading-text"), /No scale was found in the title block\. 4 of 5 lengths agree with each other/);
-  await h.click("use-lines");
-  await h.says("First choose millimeters or inches below.");
-  await h.click("to-3");
-  await h.click("save-work");
-  await h.says("Not saved. First say in step 1");
-  await h.run(`document.querySelector('[data-step="1"]').click()`);
-  await h.run(`document.querySelector('[name="unit"][value="mm"]').click()`);
-  assert.equal(await h.run(`${h.id("ask")}.open`), false, "the first choice of the unit is no change");
-  await h.click("use-lines");
-  await h.says("The scale is set.");
+  assert.match(await h.text("reading-text"), /No scale was found in the title block, but 4 of 5 lengths agree with each other: the scale is set to fit them/);
+  assert.equal(await hidden(h, "use-lines"), true);
   await h.click("to-2");
   assert.match((await h.rows())[0], /200 mm/, "the size that is not drawn true stands on top");
   assert.match((await h.rows())[0], /does not fit|not agree|measure/i);

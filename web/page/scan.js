@@ -106,7 +106,9 @@ function uprightOf(sheet, got, recognize) {
   const q = (EM * CAPITAL) / got.cap;
   return wayUp({ pic: sheet.pic, ...got }, recognize, (rows) => {
     drawn ??= drawnOn(sheet, got) ?? { lines: [], rounds: [], arrows: [] };
-    return rows.length ? readPage(contentOf(rows, got.bars, drawn, q), { width: sheet.pic.w * q, height: sheet.pic.h * q }).scale.fit ?? 0 : 0;
+    if (!rows.length) return { fit: 0, sizes: 0 };
+    const { scale, sizes } = readPage(contentOf(rows, got.bars, drawn, q), { width: sheet.pic.w * q, height: sheet.pic.h * q });
+    return { fit: scale.fit ?? 0, sizes: sizes.length };
   });
 }
 
@@ -148,6 +150,9 @@ export function readScan(grey, page, recognize, quarter = null) {
   const size = { width: now.pic.w * q, height: now.pic.h * q };
   const read = readPage(content, size);
   if (read.state !== "read") return nothing(read.state === "scan" ? "no letters" : read.state);
+
+  // It was read once more, and better: then the question comes after all.
+  if (way.proof === "no size" && read.sizes.length) return { ...nothing("way"), turn: turnOf(skew, way.quarter) };
 
   // Back to the page as it is shown.
   const back = (at) => apply(now.m, [at[0] / q, at[1] / q]).map((v) => Math.round((v / zoom) * 100) / 100);

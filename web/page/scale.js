@@ -1,11 +1,12 @@
-// Step 1 (#2): the page, its turn, the unit and the scale. The unit has no default: millimeters read as
-// inches make a wrong part. Original code.
+// Step 1 (#2): the page, its turn, the unit and the scale. The unit is filled in, with the reason and the
+// size of the part beside it (#30, unit.js): millimeters read as inches make a wrong part. Original code.
 
 import { distance, straighten, tidyTurn } from "./geometry.js";
 import { perPage, scaleProblem } from "./judge.js";
 import { parseValue, plain, showValue, unitSign } from "./values.js";
-import { showReading } from "./proposals.js";
-import { $, app, ask, collect, forms, HINTS, mayLeave, say, stopTask } from "./work.js";
+import { largest, setUnit, showReading } from "./proposals.js";
+import { remember, why, WORDS } from "./unit.js";
+import { $, app, collect, forms, HINTS, mayLeave, say, stopTask } from "./work.js";
 
 const units = () => [...document.querySelectorAll('input[name="unit"]')];
 
@@ -70,7 +71,7 @@ export function showScale(points = true) {
   }
   showReading();
   $("turn").value = turn;
-  for (const radio of units()) radio.checked = radio.value === unit;
+  showUnit();
   $("set-scale").textContent = scale ? "Mark another known length" : "Mark a known length";
   const wrong = scaleProblem(app.work.drawing);
   $("scale-now").classList.toggle("good", Boolean(scale) && !wrong);
@@ -86,15 +87,26 @@ export function showScale(points = true) {
   }
 }
 
-async function changeUnit(radio) {
-  const { drawing, dimensions } = app.work;
-  const count = drawing.unit ? dimensions.filter((d) => d.value !== null && d.kind !== "angle").length + (drawing.scale ? 1 : 0) : 0;
-  const word = radio.value === "mm" ? "millimeters" : "inches";
-  if (count && !(await ask(`Your numbers stay as they are, and now count as ${word}. Is that right?`, `Yes, they are ${word}`))) return showScale();
-  drawing.unit = radio.value;
-  for (const d of dimensions) if (["length", "diameter", "radius"].includes(d.kind)) d.unit = radio.value;
+// Which unit it is, why, and how large the part is with it.
+function showUnit() {
+  const { drawing } = app.work;
+  for (const radio of units()) radio.checked = radio.value === drawing.unit;
+  const { text, check } = why(drawing, app.result);
+  $("unit-why").textContent = text;
+  $("unit-why").classList.toggle("look", check);
+  const size = largest(app.work);
+  $("unit-size").textContent = size && `Largest size: ${size}`;
+}
+
+// Also a press on the unit that is filled in already: then the person has chosen it.
+function chooseUnit({ value: unit }) {
+  const changed = app.work.drawing.unit !== unit;
+  setUnit(app.work, unit);
+  app.work.drawing.unit_from = "person";
+  remember(unit);
   $("scale-error").textContent = "";
-  return showScale();
+  showScale();
+  say(`The drawing is in ${WORDS[unit]}.${changed ? " Your numbers are the same as before." : ""}`);
 }
 
 function setScale(e) {
@@ -104,7 +116,6 @@ function setScale(e) {
     $("scale-error").textContent = text;
     field.focus();
   };
-  if (!drawing.unit) return wrong("First choose millimeters or inches above.", units()[0]);
   const { value, error } = parseValue($("distance").value, "length", drawing.unit);
   if (error) return wrong(error, $("distance"));
   const [from, to] = app.stage.points;
@@ -159,5 +170,11 @@ export function startScale(onTurned) {
   };
   $("scale-form").onsubmit = setScale;
   for (const id of ["stop-straighten", "stop-scale", "scale-cancel"]) $(id).onclick = stopScale;
-  for (const radio of units()) radio.onchange = () => changeUnit(radio);
+  for (const radio of units()) {
+    radio.onclick = () => chooseUnit(radio);
+    // The browser makes no click of a key on the unit that is chosen already.
+    radio.onkeydown = (e) => {
+      if (e.key === "Enter" || (e.key === " " && radio.checked)) chooseUnit(radio);
+    };
+  }
 }

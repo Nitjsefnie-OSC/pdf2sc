@@ -1,7 +1,7 @@
 // Reads a scan again when the person turns it by hand (#6): what was read the other way up is taken away at once, before
 // anybody can confirm it, and what the person has confirmed or changed stays. Original code.
 
-import { propose } from "./proposals.js";
+import { endsOf, propose } from "./proposals.js";
 import { orScan, quarterOf } from "./scan-page.js";
 import { app, say } from "./work.js";
 
@@ -13,7 +13,7 @@ function takeBack(work, reading) {
   const plain = (d) => JSON.stringify({ ...d, unit: null, key: undefined });
   const untouched = (d) => reading.made.has(d.id) && plain(JSON.parse(reading.made.get(d.id))) === plain(d);
   work.dimensions = work.dimensions.filter((d) => !untouched(d));
-  if (reading.scale && JSON.stringify(work.drawing.scale) === reading.scale) work.drawing.scale = null;
+  if (reading.scale && endsOf(work.drawing) === reading.scale) work.drawing.scale = null;
   // Nothing of it is in sight until the new reading is there.
   reading.quarter = null;
   reading.result = { ...reading.result, sizes: [], others: [], tell: [], scale: { state: "none" }, none: "again" };
@@ -32,7 +32,7 @@ export function startAgain(on) {
       page.bitmap.close();
       const result = await orScan({ state: "scan", sizes: [], others: [], tell: [] }, page, work.drawing.turn, going);
       if (!going()) return;
-      propose(work, result, true, reading);
+      propose(work, result, true, undefined, reading);
       app.reading.quarter = quarterOf(work.drawing.turn);
       const stay = work.dimensions.filter((d) => !app.reading.made.has(d.id)).length;
       say(`The page has read the drawing again, as you turned it.${stay ? ` ${stay} that you confirmed or marked before stayed: look at them again.` : ""}`);

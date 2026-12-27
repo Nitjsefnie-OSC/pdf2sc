@@ -82,6 +82,11 @@ fn drawing(d: &Drawing) -> Result<HashSet<&str>, String> {
         ensure(s.from != s.to, at, "its two points are the same")?;
         on_page(&[s.from, s.to], d, at)?;
     }
+    ensure(
+        d.unit.is_some() || d.unit_from.is_none(),
+        "drawing.unit_from",
+        "needs a unit",
+    )?;
     let t = &d.title_block;
     for text in [
         &t.part_name,

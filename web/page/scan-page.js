@@ -4,6 +4,7 @@
 
 import * as engine from "./engine.js";
 import { tidyTurn, turnedSize, viewMatrix } from "./geometry.js";
+import { WORDS } from "./unit.js";
 import { $, app, say } from "./work.js";
 
 export const SCAN_READER = "pdf2sc scan reader";
@@ -100,26 +101,21 @@ const NONE = {
 };
 const LIMIT = "What the page cannot do on a scan: read handwriting, letters under about 2 mm at 300 dpi, tolerance frames and surface signs, or straighten a photo that was not taken from straight above. In a small screenshot more numbers are missing or wrong. A letter that touches a line is often lost. So look over the whole drawing for sizes that are not in the list.";
 
-const WORDS = { mm: "millimeters", inch: "inches" };
-
 // The words over step 1 and its answers, as in proposals.js: [text, [[which, words]]].
 export function askScan({ result }, begin, paper) {
   if (!result.sizes.length) return [`This is a scan or a picture. ${NONE[result.none] ?? "The page could not read it."}${result.why ? ` ${result.why}` : ""} Mark the sizes by hand, as below.`, []];
   const { said, fit, of, state, perPoint } = result.scale;
-  // The unit that a press sets: the person's own, when there is one.
-  const read = result.scale.unit ?? result.unit;
-  const unit = app.work.drawing.unit ?? read;
+  const { unit } = app.work.drawing; // a press sets the scale in this one; why it is this one stands below (unit.js)
   const start = `${begin} A scan can be misread: compare each number with its piece of the picture.`;
   if (app.work.drawing.scale) return [`${start} The scale is set.`, []];
   const title = said ? `The title block seems to say ${said.text}. ` : "";
-  const inUnit = !read ? "" : read === unit ? ` The unit seems to be ${WORDS[read]}.` : ` The drawing seems to be in ${WORDS[read]}, but ${WORDS[unit]} are chosen below. Look which one is right.`;
-  const words = ["words", `Use ${said?.text}${unit ? `, in ${WORDS[unit]}` : ""}`];
+  const words = ["words", `Use ${said?.text}, in ${WORDS[unit]}`];
   if (perPoint && state !== "words") {
     const known = state === "differ" ? [words] : [];
-    return [`${start} ${title}${fit} of ${of} lengths agree with each other${state === "differ" ? `, but not with that${paper}` : paper}.${inUnit} Is that right?`, [["lines", `Set the scale from the lengths${unit ? `, in ${WORDS[unit]}` : ""}`], ...known]];
+    return [`${start} ${title}${fit} of ${of} lengths agree with each other${state === "differ" ? `, but not with that${paper}` : paper}. Is that right?`, [["lines", `Set the scale from the lengths, in ${WORDS[unit]}`], ...known]];
   }
-  if (state === "words") return [`${start} ${title}No line could check it.${inUnit} Use it?`, [words]];
-  return [`${start} ${title}${title ? "That alone sets no scale here" : "No scale was found"}: mark a known length below.${inUnit}`, []];
+  if (state === "words") return [`${start} ${title}No line could check it. Use it?`, [words]];
+  return [`${start} ${title}${title ? "That alone sets no scale here" : "No scale was found"}: mark a known length below.`, []];
 }
 
 export const limits = (result) => (result.scan && result.sizes.length ? [LIMIT] : []);

@@ -70,7 +70,7 @@ input:not([type="radio"], [type="checkbox"]), select, textarea {
 }
 input.short:not([type="radio"]) { width: 9rem; max-width: 100%; }
 #value, #distance { font-size: 1.375rem; }
-fieldset { margin: 0.5rem 0; padding: 0; border: 0; }
+fieldset { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin: 0.5rem 0; padding: 0; border: 0; font-size: 1.25rem; }
 legend { padding: 0; }
 .choice { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; font-weight: 400; cursor: pointer; }
 .choice input { flex: none; width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; accent-color: var(--accent); }
@@ -93,6 +93,9 @@ button:disabled { opacity: 0.5; cursor: default; }
 .result { border-left: 4px solid var(--line); padding: 0.25rem 0.75rem; }
 .result.good { border-color: var(--good); }
 .result.bad { border-color: var(--bad); }
+.result.look { border-color: var(--look); font-weight: 600; }
+.large { margin: 0.5rem 0; font-size: 1.375rem; font-weight: 600; }
+.large:empty { display: none; }
 summary { min-height: 2.75rem; padding: 0.5rem 0; cursor: pointer; font-weight: 600; }
 
 .drop { border: 3px dashed var(--edge); border-radius: 12px; background: var(--panel); }

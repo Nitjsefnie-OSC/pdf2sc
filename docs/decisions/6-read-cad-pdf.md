@@ -23,4 +23,4 @@ The 80 percent, the lowering of the confidence for each doubt, and all margins a
 
 **Known gaps.** Our test drawings and the reader have one author. A drawing in a style that nobody tried can be read wrong; the measure against the line then catches a wrong length, but not a wrong tolerance or count. A tolerance that stands farther from its size than 3 letter heights is only in the list and its number, not at the size.
 
-**Cost to change.** The reader is eleven modules without a tie to the page: `readPage(content, page)` in `web/page/read.js` gives plain data. Another reader, also one for scans, can give the same.
+**Cost to change.** The reader is twelve modules without a tie to the page: `readPage(content, page)` in `web/page/read.js` gives plain data. Another reader, also one for scans, can give the same.

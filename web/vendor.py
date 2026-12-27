@@ -16,7 +16,9 @@ import json
 import pathlib
 import sys
 import tarfile
-import urllib.request
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
+from download import download  # noqa: E402
 
 VERSION = "6.5.438"
 URL = f"https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-{VERSION}.tgz"
@@ -61,8 +63,7 @@ def fetched(cache, url, name, expected):
     file = cache / name
     if not file.exists():
         cache.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(url, timeout=120) as answer:
-            data = answer.read(MAX_BYTES + 1)
+        data = download(url, MAX_BYTES)
         if checksum(data) != expected:
             sys.exit(f"{url}: not the file that this build expects (SHA-512)")
         file.write_bytes(data)

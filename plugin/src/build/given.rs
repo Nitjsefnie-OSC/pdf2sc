@@ -5,6 +5,7 @@ use super::page::{Arc, Group, P};
 use super::threads::{COUNTS, Thread, counts, thread};
 use super::{Depth, Given, Res, stop};
 use crate::file::{About, Dash, Dimension, Drawing, File, Kind, Unit};
+use crate::general::Role;
 use crate::measure::tidy;
 
 /// What a note about a depth says.
@@ -64,13 +65,15 @@ struct Beside {
     other: Option<String>,
 }
 
-/// The page writes this one itself, for a number in brackets or with REF.
+/// The page writes this one itself, for a number in brackets or with REF. A person can say the same by its role.
 const REFERENCE: &str = "for reference";
 
 fn for_reference(d: &Dimension) -> bool {
     let words = d.words.as_deref().unwrap_or("");
     let mut all = words.split(|c: char| !c.is_alphanumeric());
-    words.contains(REFERENCE) || all.any(|w| w.eq_ignore_ascii_case("REF"))
+    matches!(d.role, Some(Role::Reference))
+        || words.contains(REFERENCE)
+        || all.any(|w| w.eq_ignore_ascii_case("REF"))
 }
 
 /// THRU, TYP and counterbore, in any way of writing them, and what else. Only at a round the last two say something.

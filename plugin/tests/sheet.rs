@@ -129,12 +129,21 @@ fn a_size_for_reference_is_skipped_and_named() {
     // Wrong on purpose: it follows from the others, so it cannot be in the way.
     (more["text"], more["value"]) = (json!("65"), json!(65));
     file["dimensions"].as_array_mut().unwrap().push(more);
-    let text = told(&file);
-    assert!(text.contains("total_width (64 mm)"), "{text}");
-    assert!(
-        text.contains("(65 mm), which the drawing has for reference only"),
-        "{text}"
-    );
+    // The words beside it say so, or a person by its role alone.
+    let mut role = file.clone();
+    let last = role["dimensions"]
+        .as_array_mut()
+        .unwrap()
+        .last_mut()
+        .unwrap();
+    (last["words"], last["role"]) = (json!(null), json!("reference"));
+    for text in [told(&file), told(&role)] {
+        assert!(text.contains("total_width (64 mm)"), "{text}");
+        assert!(
+            text.contains("(65 mm), which the drawing has for reference only"),
+            "{text}"
+        );
+    }
 }
 
 #[test]

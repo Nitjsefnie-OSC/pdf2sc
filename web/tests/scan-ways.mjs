@@ -1,5 +1,6 @@
 // Which way up a scan stands (#5, #6): only words prove it. A sheet of numbers alone is always asked, and so is a word on
-// its side beside more numbers that are level; then the sheet is read as the person says. And pictures that are light on
+// its side beside more numbers that are level, and a drawing on its side with level words; then the sheet is read as the
+// person says. And pictures that are light on
 // dark, or nearly all ink, are done soon. Usage: node web/tests/scan-ways.mjs <built page> <folder> [chrome].
 // Original code, no packages.
 
@@ -65,6 +66,24 @@ try {
       assert.equal(got.state, "way", `says ${values(got)}, turned by ${90 * quarter(got)}, by ${got.proof}`);
       assert.deepEqual([got.sizes, got.others], [[], []]);
       return `asks, and shows it ${quarter(got) === turn ? "upright" : "turned"}`;
+    });
+  }
+
+  // The words stand in another direction than the drawing, and there are far more letters in them than digits in the numbers.
+  const TITLE = [[720, 60, 14, "MATERIAL STEEL SCALE", UP], [750, 60, 14, "DRAWING NUMBER SHEET", UP]];
+  for (const [name, what, asked] of [
+    ["the words on their side", { level: [160, 90, 66], upright: [80, 60], words: TITLE }, true],
+    ["as many digits both ways", { level: [120, 75], upright: [104, 60], words: TITLE }, true],
+    ["words and most numbers level", { level: [120, 75, 43], upright: [60, 34], words: [[560, 380, 14, "MATERIAL STEEL SCALE"]] }, false],
+  ]) {
+    const clean = await drawn("title", what, 200);
+    for (const turn of [0, 1, 2, 3]) check(`${name}, turned by ${90 * turn}`, () => {
+      const pic = quartered(clean, turn);
+      const got = readScan(pic, page(pic, 200), recognize);
+      assert.equal(got.state, asked ? "way" : "read", `says ${values(got)}, turned by ${90 * quarter(got)}, by ${got.proof}`);
+      if (asked) assert.deepEqual([got.sizes, got.others], [[], []]);
+      const upright = asked ? readScan(pic, page(pic, 200), recognize, turn) : got;
+      assert.deepEqual(values(upright), [...what.level, ...what.upright].sort((a, b) => a - b));
     });
   }
 

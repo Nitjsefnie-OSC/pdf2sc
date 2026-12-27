@@ -300,6 +300,7 @@ await test("a second offer takes the place of the first", {}, async (h) => {
     assert.deepEqual(await fields(), ["100", "±0.1", "1", ""]);
     if (own) await h.type("tolerance", "±0.3");
     await h.type("value", "");
+    await h.click("move");
     for (const i of [1, 0]) await (await h.dragTo(hundred[i], wide[i]))();
     assert.match(await h.text("offer"), /130 mm(\?| measured\. Take it\?)$/);
     await h.click("offer");

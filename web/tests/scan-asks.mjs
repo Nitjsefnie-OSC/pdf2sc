@@ -84,6 +84,7 @@ await test("a scan that is turned by hand is read again", {}, async (h) => {
   await h.click("turn-right");
   await step(h, 2);
   assert.deepEqual(await numbers(h), [75], "what was read the other way up is gone at once");
+  assert.match(await h.text("left"), /the page reads it again in a moment/, "and nobody is told that all is confirmed");
   await h.says("The page has read the drawing again");
   assert.match(await h.text("status"), /1 that you confirmed or marked before stayed/);
   assert.equal((await numbers(h)).filter((v) => v === 75).length, 1, "it is there once");

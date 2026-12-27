@@ -8,9 +8,6 @@ import { otherScale } from "./scan-kept.js";
 import { WORDS } from "./unit.js";
 import { $, app, say } from "./work.js";
 
-export const SCAN_READER = "pdf2sc scan reader";
-export const fromScan = (d) => d.read_by.who === "reader" && Boolean(d.read_by.name?.startsWith(SCAN_READER));
-
 // How many quarters the sheet is turned for the reader (scan.js), from the turn of the page on the screen.
 export const quarterOf = (turn) => ((Math.round(-turn / 90) % 4) + 4) % 4;
 
@@ -129,7 +126,7 @@ export function pieceOf(id, large = false) {
   if (!piece) return null;
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [piece.w, piece.h];
-  canvas.className = large ? "piece large" : "piece";
+  canvas.className = large ? "piece near" : "piece";
   canvas.setAttribute("role", "img");
   canvas.setAttribute("aria-label", "The piece of the scan where this was read");
   const image = new ImageData(piece.w, piece.h);

@@ -17,6 +17,7 @@ const { askScan } = await from("scan-page.js");
 const { takeBack } = await from("scan-again.js");
 const { changes } = await from("scan-kept.js");
 const { onOther } = await from("other-drawing.js");
+const { doubt, told } = await from("judge.js");
 
 const length = (value, x, y, more = {}) => ({ kind: "length", about: null, text: String(value), words: "", reference: false, value, tolerance: null, count: 1, points: [[x, y], [x + 4 * value, y]], sure: 0.7, others: [], hints: [], look: true, at: [x + 100, y], box: [[x + 95, y - 12], [x + 120, y - 12], [x + 120, y + 3], [x + 95, y + 3]], ...more });
 const LINES = { state: "lines", said: null, fit: 3, of: 3, perPoint: 0.25 };
@@ -168,6 +169,32 @@ check("a hole and its depth, read again", () => {
     const [round, deep] = ["diameter", "note"].map((kind) => work.dimensions.filter((d) => d.kind === kind));
     assert.deepEqual([round.length, deep.length, deep[0].belongs_to], [1, 1, round[0].id], `${sure} confirmed: the depth belongs to the hole`);
   }
+});
+
+check("each size of a scan keeps its sign, and one line says that it is from a scan", () => {
+  const { work, sure } = begin(reading([...FIRST(), length(90, 50, 400, { points: [[50, 400], [150, 400]] })], INCH));
+  work.drawing.scale = { ...SCALE };
+  const said = (d) => told(d, work.drawing, app.reading).map(({ sign, text }) => `${sign} ${text}`);
+  const [fits, , , wrong] = work.dimensions;
+  assert.deepEqual(said(fits), ["? Read from a scan, not confirmed: compare it with the picture"], "also when it fits its line");
+  assert.equal(doubt(fits, work.drawing, app.reading).sign, "?");
+  assert.equal(doubt(wrong, work.drawing, app.reading).sign, "≠", "what does not fit is said by its own sign");
+  assert.match(said(wrong).join(), /^≠ Does not fit: measures 25 inch,\? Read from a scan/);
+  assert.deepEqual([doubt(sure, work.drawing, app.reading), said(sure)], [null, []], "a confirmed one has none");
+  fits.confidence = 0.99; // whatever a file says
+  assert.equal(doubt(fits, work.drawing, app.reading).sign, "?");
+  app.reading.asks.set(sure, "Which one is right?");
+  assert.equal(doubt(sure, work.drawing, app.reading).sign, "?", "until the person has answered");
+});
+
+check("what a count means stays with a size that stays", () => {
+  const points = [[400, 500], [418, 482], [436, 500]];
+  const hole = () => length(9, 400, 500, { kind: "diameter", points, count: 2, alike: [[518, 500]] });
+  const { work } = begin(reading([...FIRST(), hole()]));
+  const d = work.dimensions.find((x) => x.kind === "diameter");
+  d.confirmed = true;
+  readAgain(work, reading([...FIRST(), hole()]));
+  assert.deepEqual(app.reading.alike.get(d.id), { points, others: [[518, 500]] });
 });
 
 if (failed) {

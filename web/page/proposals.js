@@ -6,16 +6,16 @@ import { write } from "./check.js";
 import { beside, inFull, tidyDepths } from "./beside.js";
 import { asWords, giveScale, giveUnit, setUnit, useLines, useWords } from "./filled-in.js";
 import { distance } from "./geometry.js";
-import { agrees, flags, isOpen, perPage } from "./judge.js";
+import { doubt, perPage } from "./judge.js";
 import { ALONE, UNFIT } from "./read.js";
-import { HARMLESS, together } from "./read-words.js";
+import { left } from "./left.js";
+import { together } from "./read-words.js";
 import { keptAt, unlikeKept } from "./scan-kept.js";
 import { askScan, limits, quarterOf } from "./scan-page.js";
 import { WORDS } from "./unit.js";
 import { plain } from "./values.js";
-import { $, app, ask, isChanged, say } from "./work.js";
+import { $, app, ask, isChanged, mayLeave, say } from "./work.js";
 
-export const SURE = 0.8; // below this a proposal is not confirmed together with others
 const REFERENCE = "for reference";
 export const MOST = 2000; // dimensions in one file (docs/format.md)
 
@@ -29,8 +29,9 @@ export function wordsOf({ reference, words }) {
 export const short = (text) => ([...text].length > 200 ? `${[...text].slice(0, 197).join("")}...` : text);
 
 // app.reading: {result, hints: Map(id -> [text]), places: Map(id -> four corners), looks: Set(id) of the sizes that
-// need a look of their own, differ: Set(id) of those that a saved work has in another way or alone, absent: sizes that
-// are read here but not in a saved work, over, before, moved}, or null.
+// need a look of their own, differ: Set(id) of those that a saved work has in another way or alone, alike: Map(id ->
+// {points, others}): the mark that was read and the other circles that its count means, absent: sizes that are read here
+// but not in a saved work, over, before, moved}, or null.
 // pieces: Map(id -> the piece of a scan where it stands). `fresh`: a new work. A saved one holds what the person kept, and
 // gets nothing added. `moved`: a list, when the saved work was made on another drawing (other-drawing.js); what the page
 // says there about a size is then of this one, and brought has the ids of that list. `other`: the drawing as it was on the
@@ -44,13 +45,14 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
   const before = { turn: drawing.turn };
   const looks = new Set();
   const differ = new Set();
+  const alike = new Map();
   const absent = [];
   const pieces = new Map();
   const asks = new Map();
   const unread = Boolean(result.none) && (kept ? kept.unread : fresh);
   const brought = kept?.brought ?? new Set(moved ? dimensions.map((d) => d.id) : []);
   // quarter: which way up a scan was read; null: it was not.
-  app.reading = { result, hints, places, pieces, looks, differ, absent, asks, unread, brought, over: 0, before, moved: kept ? stillTold(kept.moved) : moved, quarter: result.scan && result.none !== "way" ? quarterOf(result.turn) : null };
+  app.reading = { result, hints, places, pieces, looks, differ, alike, absent, asks, unread, brought, over: 0, before, moved: kept ? stillTold(kept.moved) : moved, quarter: result.scan && result.none !== "way" ? quarterOf(result.turn) : null };
   app.said = kept ? app.said ?? app.result?.scale.said ?? null : null;
   app.result = result;
   if (kept ? kept.unread && !dimensions.length && !drawing.scale : fresh) giveUnit(work, result, kept ? drawing : other);
@@ -58,7 +60,7 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
   // What stays from the reading before keeps its place and its hints, and is not proposed a second time.
   const stays = kept ? dimensions.map((d) => ({ d, box: kept.places.get(d.id) })) : [];
   for (const { d: { id } } of stays) {
-    for (const [now, then] of [[places, kept.places], [pieces, kept.pieces], [hints, kept.hints]]) if (then.has(id)) now.set(id, then.get(id));
+    for (const [now, then] of [[places, kept.places], [pieces, kept.pieces], [hints, kept.hints], [alike, kept.alike]]) if (then.has(id)) now.set(id, then.get(id));
     for (const [now, then] of [[looks, kept.looks], [differ, kept.differ]]) if (then.has(id)) now.add(id);
   }
   const made = new Map(); // size -> its dimension
@@ -126,6 +128,7 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
     hints.set(d.id, other ? [other, ...s.hints] : s.hints);
     places.set(d.id, s.box);
     if (s.crop) pieces.set(d.id, s.crop);
+    if (s.alike?.length) alike.set(d.id, { points: s.points, others: s.alike });
     if (s.look || other) looks.add(d.id);
   }
   if (!fresh) return;
@@ -156,7 +159,11 @@ function unlike(d, s) {
 
 const same = (d, s) => d.kind === s.kind && d.points.length === s.points.length && (d.points.length ? d.points.every((p, i) => distance(p, s.points[i]) < 0.1) : (d.corrected_from?.text ?? d.text) === s.text);
 
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+// Are there sizes to check, which the page has read or which nobody has confirmed on this drawing? Else the person marks all
+// by hand.
+export const isRead = () => app.work.dimensions.some((d) => d.read_by.who === "reader" || !d.confirmed);
+
+export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const PLAIN = {
   scan: "This page is a scan or a picture: it holds no text that a program can read. Nothing was read by itself. Mark the sizes by hand, as below.",
   picture: "This is a picture: it holds no text that a program can read. Nothing was read by itself. Mark the sizes by hand, as below.",
@@ -223,6 +230,7 @@ function question({ result }) {
 
 export function showReading() {
   const { reading } = app;
+  $("to-2").textContent = isRead() ? "Next: check the sizes" : "Next: mark the dimensions";
   $("reading").hidden = !reading;
   if (!reading) return;
   const [text, answers] = question(reading);
@@ -261,53 +269,52 @@ export function parts(dimensions, drawing) {
   if (dimensions.every((d) => d.read_by.who !== "reader" && d.confirmed)) return null;
   const [look, fit, done] = [[], [], []];
   dimensions.forEach((d, i) => {
-    const open = isOpen(flags(d, drawing));
-    if (app.reading?.asks.has(d)) look.push([d, i]);
-    else if (!open) done.push([d, i]);
-    else if (mayConfirm(d, drawing) || (d.kind === "note" && !d.doubtful && !d.confirmed && !app.reading?.looks.has(d.id))) fit.push([d, i]);
-    else look.push([d, i]);
+    (doubt(d, drawing, app.reading) ? look : d.confirmed ? done : fit).push([d, i]);
   });
   return [["Look at these first", look], ["These fit or are notes, and are not confirmed yet", fit], ["Confirmed", done]].filter(([, list]) => list.length);
 }
 
-// A proposal that fits its lines, is sure enough, and has nothing else open: no word beside it that can change what
-// it means, and no hint that asks for a look. What the page has not read again now is not offered either.
-export const mayConfirm = (d, drawing) => !d.confirmed && d.read_by.who === "reader" && d.confidence >= SURE && !d.doubtful && [d.words, d.name].every((w) => !w || HARMLESS.test(w))
-  && Boolean(app.reading?.hints.has(d.id)) && !app.reading.looks.has(d.id) && agrees(d, drawing) === true
-  && flags(d, drawing).every(({ flag }) => ["unconfirmed", "corrected"].includes(flag));
+// A proposal that the page is sure about (judge.js). A note is not among them: nothing measures it.
+export const mayConfirm = (d, drawing) => !d.confirmed && d.read_by.who === "reader" && d.kind !== "note" && !doubt(d, drawing, app.reading);
 
 // Why the page doubts a proposal, for its row; without what the row says already (judge.js). Of a size that stays: what is
 // read there now.
 export const hintsOf = (d) => (app.reading?.asks.has(d) ? [app.reading.asks.get(d)] : d.confirmed ? [] : (app.reading?.hints.get(d.id) ?? []).filter((h) => h !== ALONE && h !== UNFIT));
 
 export function showConfirm() {
+  $("left").textContent = left(app.work);
   const n = app.work.dimensions.filter((d) => mayConfirm(d, app.work.drawing)).length;
   $("confirm-all").hidden = !n;
   $("confirm-all").textContent = n === 1 ? "Confirm the one that fits" : `Confirm all ${n} that fit`;
 }
 
-async function confirmAll(shown) {
+async function confirmAll({ list: shown, next }) {
+  if (!(await mayLeave())) return;
   const { dimensions, drawing } = app.work;
   const list = dimensions.filter((d) => mayConfirm(d, drawing));
-  const values = list.map((d) => `${dimensions.indexOf(d) + 1}: ${inFull(d)}`).join(", ");
+  const values = list.map(inFull).join(", ");
   app.stage.fit();
   if (!(await ask(`Have you looked at these ${list.length} on the drawing? They fit their lines, but a number can fit and still belong to another place. ${values}`, "Yes, they are right"))) return;
   for (const d of list) d.confirmed = true;
   shown();
-  say(`${plural(list.length, "size")} confirmed. ${dimensions.some((d) => !d.confirmed) ? "Now look at the others one by one." : "All are confirmed."}`);
+  const said = `${plural(list.length, "size")} confirmed. ${dimensions.some((d) => !d.confirmed) ? "Now look at the others one by one." : "All are confirmed."}`;
+  if (!next(said)) say(said);
 }
+
+// These are not closed away: a size can be wrong without them, and on another drawing the ones not in the list can be new.
+export const isPlace = ({ why }) => ["tolerance", "line", "comment"].includes(why) || (why === "absent" && Boolean(app.reading.moved));
+export const otherPlaces = () => [...(app.reading?.result.others ?? []), ...(app.reading?.absent ?? [])];
 
 const WHY = { tolerance: "Tolerances that belong to no size yet", line: "Dimension lines without a number", comment: "Comments, stamps and form fields", absent: "Read here, but not in your list", second: "The same size in another unit", frame: "Tolerance frames", title: "Title block", scale: "Scales", letter: "Letters and item numbers", finish: "Surface signs", note: "Notes and words", table: "Tables", zone: "Edge of the sheet", strange: "Text that cannot be read" };
 
 // The texts that were not taken as sizes, by their reason; a press shows the place.
 export function showOthers() {
-  const others = [...(app.reading?.result.others ?? []), ...(app.reading?.absent ?? [])];
+  const others = otherPlaces();
   $("others").hidden = !others.length;
   const left = leftOut().length;
   $("left-out").hidden = !left;
   $("left-out").textContent = left ? `${leftWords(left)}. Below the list you can see which.` : "";
-  // These are not closed away: a size can be wrong without them.
-  $("others").open = others.some(({ why }) => ["tolerance", "line", "comment"].includes(why));
+  $("others").open = others.some(isPlace);
   const more = others.length - left;
   $("others-title").textContent = `Not taken as sizes: ${plural(left, "text")}${more ? `, and ${plural(more, "other place")} to look at` : ""}`;
   $("take").hidden = true;
@@ -344,6 +351,7 @@ function showOther(other, button) {
 // Takes all proposals away that nobody has confirmed. Only from a reading that is new, that nobody has touched and
 // that is in no file (app.untouched) they go without a question, with the scale and the turn that came with them.
 async function byHand(shown) {
+  if (!(await mayLeave())) return;
   const { work, reading } = app;
   const untouched = !isChanged() && write(work) === app.untouched;
   const n = work.dimensions.filter((d) => !d.confirmed && d.read_by.who === "reader").length;
@@ -360,7 +368,7 @@ async function byHand(shown) {
   shown();
 }
 
-// on: {scale(): step 1 has changed, list(): step 2 has changed, hand(): begins again by hand, take(text)}.
+// on: {scale(): step 1 has changed, list(): step 2 has changed, next(told): opens the next one that is not confirmed, hand(): begins again by hand, take(text)}.
 export function startProposals(on) {
   for (const which of ["lines", "words"]) {
     $(`use-${which}`).onclick = () => {
@@ -375,6 +383,6 @@ export function startProposals(on) {
     };
   }
   $("by-hand").onclick = () => byHand(on.hand);
-  $("confirm-all").onclick = () => confirmAll(on.list);
+  $("confirm-all").onclick = () => confirmAll(on);
   $("take").onclick = () => on.take(chosen.text);
 }

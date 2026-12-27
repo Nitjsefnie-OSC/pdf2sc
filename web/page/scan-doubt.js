@@ -7,7 +7,7 @@ import { ALONE, UNFIT } from "./read.js";
 import { parseValue } from "./values.js";
 import { UNKNOWN } from "./scan-letters.js";
 
-export const MOST_SURE = 0.75; // below the 80 percent of "Confirm all that fit" (proposals.js), on purpose
+export const MOST_SURE = 0.75; // below the 80 percent of "Confirm all that fit" (judge.js), on purpose
 const SHARE = 0.015; // of a length: how much paper and scanner stretch
 // Digits that look alike on a bad print. Only used to find what would fit the line.
 const ALIKE = { 0: "689", 1: "74", 2: "7", 3: "589", 4: "19", 5: "3689", 6: "0589", 7: "12", 8: "03569", 9: "03458" };

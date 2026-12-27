@@ -2,9 +2,10 @@
 // once, before anybody can confirm them. All else stays as it is (scan-kept.js). Original code.
 
 import { tidyDepths } from "./beside.js";
+import { fromScan } from "./judge.js";
 import { propose } from "./proposals.js";
 import { changes } from "./scan-kept.js";
-import { fromScan, orScan, quarterOf } from "./scan-page.js";
+import { orScan, quarterOf } from "./scan-page.js";
 import { $, app, isTyped, say } from "./work.js";
 
 const WAIT = 900; // ms after the last press: half a turn is two presses

@@ -97,9 +97,9 @@ The number of the sheet is no scale: `1/1` or `1/2` in the sheet's own cell, whi
 
 ## How sure it is
 
-The percentage is no measured chance. It begins high and gets lower for each doubt: not joined, does not fit its line, another line as near, a sign that cannot be read, other words beside it. The row and the form show the reasons, the form also other readings. "Confirm all that fit" takes only sizes with 80 % or more that fit their lines and have nothing else open.
+The percentage is no measured chance. It begins high and gets lower for each doubt: not joined, does not fit its line, another line as near, a sign that cannot be read, other words beside it. The row and the form show the reasons, the form also other readings. "Confirm all that fit" takes only sizes with 80 % or more that fit their lines, can be read in one way only, and have nothing else open. All others have a sign on the drawing and in the list. One function decides both: `doubt` in [judge.js](../web/page/judge.js).
 
-A size needs **a look of its own**, however sure it is, when something beside it can change what it means: a fit, a limit, `TYP`, a bolt circle, a tolerance that stood apart, any text near it that was not taken in full. Only `THRU`, counterbore and countersink do not ask for it. The words go into the name of the size, as far as they have room there and it is clear whose they are, so they are in the saved file.
+A size needs **a look of its own**, however sure it is, when something beside it can change what it means: a fit, a limit, `TYP`, a bolt circle, a tolerance that stood apart, any text near it that was not taken in full. So it does when the page finds another number of circles of its size than its count says; circles of one size are counted over the whole sheet, those drawn dashed apart. Only `THRU`, counterbore and countersink do not ask for it. The words stay with the size, as far as they have room there and it is clear whose they are: in its row, and in the saved file.
 
 When a saved work is opened again and an open proposal in it says something else than the drawing, the page shows both and asks for a look.
 
@@ -120,7 +120,7 @@ These drawings and the reader have the same author, so a good count here shows t
 A page without text that a program can read is read as a picture, on your computer:
 
 1. The paper is made even and the sheet is turned straight. A picture that is light on dark, as many screens are, is made dark on light.
-2. The page looks for a proof of which way is up: whole words, in the direction in which most letters and digits stand. Numbers alone prove nothing, and how sure the text recognition is does not count. **Without a proof it shows the sheet and asks "Is this the right way up?"**, before it shows any size.
+2. The page looks for a proof of which way is up: whole words, in the direction in which most letters and digits stand, and more than half of the digits of the numbers. Numbers alone prove nothing, and how sure the text recognition is does not count. **Without a proof it shows the sheet and asks "Is this the right way up?"**, before it shows any size.
 3. What has the size of letters goes to the text recognition (Tesseract), row by row. Points, `Ø`, `±` and `°` are known by their shape. Each digit is compared a second time.
 4. The rest becomes lines, circles and arrow heads.
 5. The rules above join each number to its line.

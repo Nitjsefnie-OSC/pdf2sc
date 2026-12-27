@@ -40,10 +40,15 @@ await test("a scan is read and compared", {}, async (h) => {
   assert.ok(rows.length >= 6, rows.join("\n"));
   for (const r of rows) assert.match(r, /Read from a scan, not confirmed: compare it with the picture/);
   assert.equal(await h.run(`${h.id("confirm-all")}.hidden`), true, "no size of a scan is confirmed together with others");
+  // As calm as a PDF: one line says what is left, one line in each row that it is from a scan, and the tools are closed.
+  assert.match(await h.text("left"), new RegExp(`^${rows.length} sizes(?: and notes)? read from this scan\\. Look at ${rows.length}\\.`));
+  assert.ok(!/one press/.test(await h.text("left")));
+  assert.equal(await h.run(`${h.id("by-tool")}.open`), false);
+  for (const r of rows) assert.equal(r.match(/not confirmed/g).length, 1, r);
   for (const p of await pieces(h)) assert.ok(p && p.w > 30 && p.high >= 30 && p.dark > 20, `a piece of the picture with ink: ${JSON.stringify(p)}`);
   await h.picture("2-scan-list");
   await h.run(`document.querySelector("#list .row").click()`);
-  assert.equal(await h.run(`document.querySelectorAll("#doubt-piece canvas").length`), 1);
+  assert.ok(await h.run(`document.querySelector("#doubt-piece canvas").getBoundingClientRect().height`) >= 40, "the piece is seen in the form too");
   assert.match(await h.text("doubt-text"), /^Read from a scan: .*Compare each digit, the decimal point/);
   await h.picture("3-scan-one");
   await fits(h, "a size of a scan");

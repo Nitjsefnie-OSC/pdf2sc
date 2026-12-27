@@ -20,6 +20,7 @@ export const READER = "pdf2sc scan reader 1";
 const CAP = 24; // pixels: letters are made at least this high
 const EM = 9; // the reader of CAD pages measures in points; letters are given to it at this size
 const SMALL = 13; // pixels: below this height most numbers are read wrong
+const ROUND = 1.5; // pixels: so far apart are the radii that are measured on equal holes
 const CAPITAL = 0.72; // height of a capital letter in a font of size 1
 const INKED = 0.4; // of the picture: with more ink than this it is no drawing, and to thin it would take minutes
 const DARK = "This picture is light on dark. To read it the page made it dark on light, and so are the pieces beside the numbers.";
@@ -97,6 +98,7 @@ function contentOf(rows, bars, { lines, rounds, arrows }, q) {
     arcs: rounds.map((c) => ({ centre: p(c.centre), radius: c.radius * q, from: c.from, sweep: c.sweep, dash: Boolean(c.dash), ends: [c.from, c.from + c.sweep].map((a) => p([c.centre[0] + c.radius * Math.cos(a), c.centre[1] + c.radius * Math.sin(a)])) })),
     fills: arrows.map((a) => cornersOf(a).map(p)),
     pictures: 0, comments: [], unseen: 0, tooMuch: false,
+    near: ROUND * q, // how far the radii of equal holes can be apart (read-count.js)
   };
 }
 
@@ -168,13 +170,14 @@ export function readScan(grey, page, recognize, quarter = null) {
   };
   const sizes = read.sizes.map((s) => {
     const done = lookAt(s, inside(s), { perPoint, slip: 1.6, unit: read.unit });
-    return { ...done, crop: pieceAt(s), points: s.points.map(back), box: s.box.map(back), at: back(s.at) };
+    return { ...done, crop: pieceAt(s), points: s.points.map(back), box: s.box.map(back), at: back(s.at), alike: s.alike?.map(back) };
   });
   const worry = (s) => (s.kind === "note" ? 3 : !s.points.length || s.fits === false || s.value === null ? 0 : s.doubt ? 1 : 2);
   sizes.sort((a, b) => worry(a) - worry(b));
+  const joined = read.joined.map((box) => box.map(back));
   const others = read.others.map((o) => ({ ...o, text: o.text.replaceAll(UNKNOWN, "?"), box: o.box.map(back) }));
   for (const w of blank) others.push({ why: "strange", text: "?", box: [[w.x0, w.y0], [w.x1, w.y0], [w.x1, w.y1], [w.x0, w.y1]].map(([x, y]) => back(p([x, y]))) });
-  return { ...read, reader: READER, scan: true, turn: turnOf(skew, way.quarter), proof: way.proof, scale: scaleOf(read, page, perPoint && perPoint / perUnit), sizes, others, tell: [...(grey.dark ? [DARK] : []), ...(seen < SMALL ? [`The letters of this scan are only ${seen} pixels high. Many numbers will be missing or wrong. A scan with 300 dpi or more is better.`] : []), ...read.tell] };
+  return { ...read, reader: READER, scan: true, turn: turnOf(skew, way.quarter), proof: way.proof, scale: scaleOf(read, page, perPoint && perPoint / perUnit), sizes, others, joined, tell: [...(grey.dark ? [DARK] : []), ...(seen < SMALL ? [`The letters of this scan are only ${seen} pixels high. Many numbers will be missing or wrong. A scan with 300 dpi or more is better.`] : []), ...read.tell] };
 }
 
 const turnOf = (skew, quarter) => {

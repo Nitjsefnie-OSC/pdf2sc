@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { painter, readScan, recognizer } from "./scan-hands.mjs";
+import { circle } from "../page/geometry.js";
 import { add, count, HEAD, row, zero } from "./scan-count.mjs";
 import { KINDS, placeOn } from "./scan-worse.mjs";
 
@@ -19,9 +20,28 @@ const PUBLIC = { clevis: [0, 0], pivot: [4, 0] };
 
 const recognize = await recognizer();
 const { paint, end } = await painter();
+const clear = [0, 1, 9, 10, 11].includes(Number(which)); // where a circle is drawn as a whole
 const lines = [];
 let slow = 0;
 let asked = 0;
+// Is there ink at this place of the page, or beside it?
+const inked = ({ w, h, g }, dpi, [x, y]) => {
+  const [px, py] = [x, y].map((v) => Math.round((v * dpi) / 72));
+  for (let i = -2; i <= 2; i += 1) for (let k = -2; k <= 2; k += 1) if (px + i >= 0 && px + i < w && py + k >= 0 && py + k < h && g[(py + k) * w + px + i] < 170) return true;
+  return false;
+};
+// The other holes that a count means stand where a circle is drawn, also on a sheet that lies on its side.
+let holes = 0;
+function rings(name, sizes, pic, dpi) {
+  for (const s of sizes.filter((x) => x.alike?.length)) {
+    const { radius } = circle(...s.points);
+    for (const [x, y] of s.alike) {
+      const hit = Array.from({ length: 24 }, (_, i) => inked(pic, dpi, [x + radius * Math.cos(i * 0.2618), y + radius * Math.sin(i * 0.2618)])).filter(Boolean).length;
+      assert.ok(hit >= 20, `${name}: no circle at ${x}, ${y}, which ${s.count}x ${s.text} means`);
+      holes += 1;
+    }
+  }
+}
 function measure(name, sizes, pic, dpi, at, near, upright = 0) {
   const start = performance.now();
   const page = { width: (pic.w * 72) / dpi, height: (pic.h * 72) / dpi, unit: "pt" };
@@ -34,6 +54,7 @@ function measure(name, sizes, pic, dpi, at, near, upright = 0) {
   slow = Math.max(slow, performance.now() - start);
   assert.equal(((Math.round(-got.turn / 90) % 4) + 4) % 4, upright, `${name}: read upright`);
   assert.ok(got.sizes.every((s) => s.crop?.w > 0), `${name}: a piece of the picture for each size`);
+  if (clear) rings(name, got.sizes, pic, dpi);
   const n = count(sizes, got, at, near, (s) => lines.push(`  ${name}: ${s}`));
   assert.equal(n.silent, 0, `${name}: a size without a mark`);
   return n;
@@ -58,6 +79,7 @@ try {
       const pic = make(await paint(new URL(`../../tests/drawings/${file}`, import.meta.url).pathname, "pdf", dpi), dpi);
       all = add(all, measure(file, truth[file.replace(".pdf", "")].sizes, pic, dpi, placeOn(KINDS[which], (pic.w * 72) / dpi, (pic.h * 72) / dpi), 16, (Number(KINDS[which][3]) || 0) >= 90 ? KINDS[which][3] / 90 : 0));
     }
+    if (clear) assert.ok(holes >= 10, `only ${holes} holes are known by a count`);
     if (which === "0") console.log(HEAD);
     console.log(row(name, all));
     const [right, bare] = KNOWN[which];

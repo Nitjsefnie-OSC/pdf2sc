@@ -3,12 +3,13 @@
 **Decided.**
 - **Own code for lines, circles and arrow heads.** The page straightens the sheet, thins the ink and finds the rest in small modules (`web/page/scan*.js`). They give the reader of CAD PDFs the same plain data as a PDF does, so a number finds its line by the same rules ([reading.md](../reading.md)).
 - **Tesseract for the letters**, as `tesseract.js-core` 7.0.0 with its English data: three files, checked by SHA-512, that the build brings into the page. Its wrapper `tesseract.js` is not taken: by default it loads these parts from another site.
-- **Which way is up needs a proof.** The page reads the rows of letters both ways round. Only one counts: whole words from a list of words of drawings, in the direction in which most letters and digits stand. Digits that have only one way up (3, 4, 7) and lengths that agree with each other were taken as proofs too, until a sheet of numbers was read lying on its side: they say which way round the rows of one direction stand, not which direction is level. Now they only choose what the question shows first. Without the proof, or when two signs contradict each other, the page asks the person with a picture, before it shows any size. So each sheet without words is asked.
+- **Which way is up needs a proof.** The page reads the rows of letters both ways round. Only one counts: whole words from a list of words of drawings, in the direction in which most letters and digits stand, and only when more than half of the digits of the numbers stand that way too: a drawing on its side can have a level title. Digits that have only one way up (3, 4, 7) and lengths that agree with each other were taken as proofs too, until a sheet of numbers was read lying on its side: they say which way round the rows of one direction stand, not which direction is level. Now they only choose what the question shows first. Without the proof, or when two signs contradict each other, the page asks the person with a picture, before it shows any size. So each sheet without words is asked.
 - **A new reading changes nothing that stands.** A sheet that the person turns is read again. Proposals that nobody has confirmed go at once, also those from a saved work. The unit, the scale and each size that the person has confirmed or marked stay, whatever the new reading says and also when it is stopped. It only adds sizes at other places. Where it reads something else, the page says so and asks, and only the person changes it. The unit is filled in by a new reading only when no reading before gave anything and the list and the scale are empty. The page waits with reading while a form is open or a place is being marked.
 - **Light on dark is turned around.** Each line is measured against the lightest pixel beside it, so that grey and colored lines count like white ones. A picture with more than 40 percent ink is refused at once.
 - **Its confidence is no evidence.** It was 94 to 96 percent sure of sheets that stood on their head. It was 96 to 99 percent sure of `2000` for `20.00`. So points and signs are recognized by their shape, each digit is compared with drawn ones a second time, and a digit that looks like another one is shown both ways.
-- **Always marked.** Each size and note from a scan needs a look of its own. Its confidence stays below the 80 percent of "Confirm all that fit", so it is never confirmed together with others. The piece of the scan stands beside the number, upright, taken from the picture as it came.
+- **Always marked.** Each size and note from a scan needs a look of its own. It has a sign on the drawing and one line in the list that say so until a person confirms it, also when it fits its line (`doubt` in [judge.js](../../web/page/judge.js)). Its confidence stays below the 80 percent of "Confirm all that fit", so it is never confirmed together with others. The piece of the scan stands beside the number, upright, taken from the picture as it came.
 - **The scale is always asked**, also when title block and lengths say the same. It is one press. The unit is filled in with its reason, as for every drawing ([decision 30](30-unit.md)); one that was read from a scan is marked "please check".
+- **Holes are counted here too** (`4x Ø9`), as on a CAD PDF, but their radii may be 1.5 pixels apart. So a count that was lost, such as `Ø9` at four equal circles, is asked.
 - **What was found and not read is told**: ink close to a number, letters without a reading, lines without a number.
 - **It can be stopped.** While a scan is read, a button stops it, and all works by hand.
 - **Notices.** The WebAssembly file also holds Leptonica, libpng, libtiff, zlib, libjpeg, libwebp, giflib, OpenLibm and the libraries of its compiler. Their notices are in [web/notices](../../web/notices) and go into `licences.txt`. The package of the language data says MIT, its source says Apache-2.0; both are named.
@@ -19,23 +20,25 @@
 | Scan | Right | of these with a doubt | Wrong, with a doubt | Wrong, only the mark | Without any mark | Missed | Invented, with a doubt |
 |---|---|---|---|---|---|---|---|
 | 300 dpi, clean | 111 | 50 | 5 | 0 | 0 | 2 | 2 |
-| 150 dpi, clean | 110 | 48 | 5 | 0 | 0 | 3 | 1 |
+| 150 dpi, clean | 110 | 51 | 5 | 0 | 0 | 3 | 1 |
 | 300 dpi, turned by 2 degrees | 110 | 53 | 6 | 0 | 0 | 2 | 1 |
 | 300 dpi, grey with noise | 108 | 49 | 6 | 0 | 0 | 4 | 1 |
-| 300 dpi, two folds | 103 | 46 | 10 | 0 | 0 | 5 | 1 |
+| 300 dpi, two folds | 103 | 47 | 10 | 0 | 0 | 5 | 1 |
 | 300 dpi, turned, grey, two folds | 100 | 49 | 13 | 0 | 0 | 5 | 2 |
-| 150 dpi, turned, grey | 103 | 65 | 12 | 0 | 0 | 3 | 4 |
+| 150 dpi, turned, grey | 103 | 66 | 12 | 0 | 0 | 3 | 4 |
 | a screenshot, 110 dpi, pale lines | 102 | 70 | 12 | 0 | 0 | 4 | 6 |
 | a photo, a little at an angle | 89 | 67 | 17 | 0 | 0 | 12 | 15 |
 | 200 dpi, lying on its right side | 110 | 44 | 6 | 0 | 0 | 2 | 2 |
-| 200 dpi, on its head | 110 | 44 | 6 | 0 | 0 | 2 | 2 |
-| 200 dpi, lying on its left side | 111 | 50 | 5 | 0 | 0 | 2 | 1 |
+| 200 dpi, on its head | 110 | 45 | 6 | 0 | 0 | 2 | 2 |
+| 200 dpi, lying on its left side | 111 | 51 | 5 | 0 | 0 | 2 | 1 |
 | a dark screen, 110 dpi, white on black | 98 | 89 | 14 | 0 | 0 | 6 | 4 |
 | a dark screen, 110 dpi, grey and colored lines | 94 | 84 | 16 | 0 | 0 | 8 | 4 |
 | US Navy, a pivot (16 sizes) | 5 | 4 | 7 | 0 | 0 | 4 | 8 |
 | US Navy, a clevis (16 sizes) | 0 | 0 | 5 | 0 | 0 | 11 | 4 |
 
 Each of the drawings was read the right way up. The page had to ask which way is up for one of the two Navy sheets, and for none of the others.
+
+The eleven real pictures of [tests/public](../../tests/README.md) hold 200 sizes and notes. 45 are read right, none of them on three of the sheets (base, clamp, bench block), 37 wrong with a mark, 118 not at all, and none wrong without a mark. The page asks which way is up for five of them; [public.mjs](../../web/tests/public.mjs) then answers "as it lies". One of the five, the hammer handle, is asked only because most digits of its numbers stand on their side.
 
 **What it cannot do.** The two Navy sheets are lettered by hand and printed small, with letters about 1 mm high. The clevis has fractions with a bar in this size: none was read right. Such sheets are still marked by hand, and the page says so. It does not read handwriting, tolerance frames and surface signs, and it does not straighten a photo.
 

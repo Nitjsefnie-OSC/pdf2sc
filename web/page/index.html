@@ -39,7 +39,7 @@ fonts or images from another site. The script adds a second policy after loading
 <section id="work" aria-label="Your drawing" hidden>
 <nav aria-label="Steps"><ol class="steps">
 <li><button type="button" data-step="1"><b>1</b> <span>Straighten and scale</span></button></li>
-<li><button type="button" data-step="2"><b>2</b> <span>Mark dimensions</span></button></li>
+<li><button type="button" data-step="2"><b>2</b> <span>Check the sizes</span></button></li>
 <li><button type="button" data-step="3"><b>3</b> <span>Save</span></button></li>
 </ol></nav>
 <div class="bench">
@@ -97,6 +97,9 @@ fonts or images from another site. The script adds a second policy after loading
 
 <section id="step-2" aria-labelledby="title-2" hidden>
 <h2 id="title-2" tabindex="-1">2. Mark the dimensions</h2>
+<p id="left" class="large"></p>
+<p class="buttons"><button id="confirm-all" type="button" class="main" hidden></button></p>
+<details id="by-tool"><summary>Add a size that is missing</summary>
 <p id="choose-help">What do you want to mark?</p>
 <div class="tools" role="group" aria-labelledby="choose-help">
 <button type="button" data-tool="length"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 8v16M28 8v16M5 16h22M9 12l-4 4 4 4M23 12l4 4-4 4"/></svg>Length</button>
@@ -111,6 +114,7 @@ fonts or images from another site. The script adds a second policy after loading
 <p id="guide-text"></p>
 <p class="buttons"><button id="one-back" type="button" hidden>One press back</button> <button id="stop-mark" type="button" data-stop="mark" hidden>Cancel</button></p>
 </div>
+</details>
 <form id="dimension" hidden novalidate>
 <h3 id="form-title"></h3>
 <div id="doubt" class="result" hidden>
@@ -144,6 +148,7 @@ fonts or images from another site. The script adds a second policy after loading
 <p class="buttons">
 <button id="add" type="submit" class="main">Add</button>
 <button id="place" type="button" hidden>Mark its place</button>
+<button id="move" type="button" hidden>Move the mark</button>
 <button id="unreadable" type="button">I cannot read it</button>
 <button id="delete" type="button">Delete</button>
 <button id="cancel" type="button">Cancel</button>
@@ -152,7 +157,6 @@ fonts or images from another site. The script adds a second policy after loading
 <h3 id="list-title">Your dimensions</h3>
 <p id="list-empty" class="help">None yet. Choose what you want to mark, then press on the drawing.</p>
 <p id="left-out" hidden></p>
-<p class="buttons"><button id="confirm-all" type="button" hidden></button></p>
 <ol id="list" aria-labelledby="list-title"></ol>
 <details id="others" hidden><summary id="others-title"></summary>
 <p class="help">As far as the page can tell, these are not sizes of the part. They will not be in your file. Press one to see where it stands.</p>

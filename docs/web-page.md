@@ -41,7 +41,8 @@ npm ci --ignore-scripts --prefix web/tests/browsers
 web/tests/browsers/node_modules/.bin/playwright install firefox webkit
 node web/tests/browsers/way.mjs target/web-page target/smoke firefox webkit
 ```
- To see the page, serve it: `python3 -m http.server -d target/web-page`.
+
+To see the page, serve it: `python3 -m http.server -d target/web-page`.
 
 | Folder | What |
 |---|---|

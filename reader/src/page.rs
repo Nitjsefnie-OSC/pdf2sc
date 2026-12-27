@@ -1,0 +1,281 @@
+//! What the operators of a page draw, taken down as texts, lines, arcs and filled shapes.
+//! Provenance: original code on the public interface of hayro-interpret (MIT or Apache-2.0); the rules are those of `shapes`
+//! in `web/page/content.js`.
+
+use crate::shapes::{self, Arc, Found, Point, Run, distance};
+use crate::sight::{Letter, Rows, Sight, Text};
+use hayro_interpret::font::{Glyph, GlyphRun};
+use hayro_interpret::hayro_cmap::BfString;
+use hayro_interpret::hayro_syntax::object::dict::keys::{OCMD, TYPE};
+use hayro_interpret::hayro_syntax::object::{Dict, Name};
+use hayro_interpret::kurbo::{Affine, BezPath, Rect, Shape};
+use hayro_interpret::{
+    BlendMode, ClipPath, Device, DrawMode, DrawProps, Image, ImageDrawProps, Paint, SoftMask,
+    StrokeProps,
+};
+
+/// A page with more than this is no drawing of one part, or it is hostile (as MOST in content.js).
+const MOST_TEXTS: usize = 6000;
+const MOST_LETTERS: usize = 100_000;
+const MOST_LINES: usize = 60_000;
+
+/// How a stroke is drawn: its width in points, and "none", "dash" or "chain" (as in linework.js).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pen {
+    pub width: f64,
+    pub dash: &'static str,
+}
+
+#[derive(Default)]
+pub struct Page {
+    pub width: f64,
+    pub height: f64,
+    pub texts: Vec<Text>,
+    /// A line without a pen was drawn as a thin filled box.
+    pub lines: Vec<([Point; 2], Option<Pen>)>,
+    pub arcs: Vec<(Arc, Pen)>,
+    pub fills: Vec<Vec<Point>>,
+    /// How many texts nobody sees, or not all of them, and how many pictures there are.
+    pub unseen: usize,
+    pub images: usize,
+    /// A font could not be read: texts can be missing.
+    pub font_missing: bool,
+    pub(crate) too_much: bool,
+    rows: Rows,
+    clips: Vec<Rect>,
+    /// Of each transparency group: does it let anything be seen?
+    groups: Vec<bool>,
+    /// Of each marked content: does it stand on a layer whose rule hayro may not know?
+    layers: Vec<bool>,
+    row: Option<(Run, Pen)>,
+    /// Where the first letter of the last text that was filled stands: its outline follows as a second text.
+    filled: Option<(Affine, usize)>,
+}
+
+fn pen(props: &StrokeProps, transform: Affine) -> Pen {
+    let scale = transform.determinant().abs().sqrt();
+    let mut long: Vec<i64> = props
+        .dash_array
+        .iter()
+        .step_by(2)
+        .map(|x| (f64::from(*x) * 100.0).round() as i64)
+        .collect();
+    long.sort_unstable();
+    long.dedup();
+    Pen {
+        width: (f64::from(props.line_width) * scale * 100.0).round() / 100.0,
+        dash: match (props.dash_array.is_empty(), long.len()) {
+            (true, _) => "none",
+            (false, 1) => "dash",
+            _ => "chain",
+        },
+    }
+}
+
+/// Nobody sees what is painted with a color that lets all through.
+fn is_clear(paint: &Paint<'_>) -> bool {
+    matches!(paint, Paint::Color(c) if c.to_rgba().to_rgba8()[3] == 0)
+}
+
+impl Page {
+    /// `doubtful`: it is not known which layers of the file are seen.
+    pub(crate) fn new(width: f64, height: f64, doubtful: bool) -> Self {
+        Self {
+            width,
+            height,
+            // A text beside the page is not seen either.
+            clips: vec![Rect::new(0.0, 0.0, width, height)],
+            layers: vec![doubtful],
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn finish(&mut self) {
+        self.flush();
+        (self.texts, self.unseen) = std::mem::take(&mut self.rows).finish();
+    }
+
+    fn stroked(&mut self, run: &Run, pen: &Pen) {
+        let mut found = Found::default();
+        shapes::split(run, &mut found);
+        self.lines
+            .extend(found.lines.into_iter().map(|l| (l, Some(pen.clone()))));
+        self.arcs
+            .extend(found.arcs.into_iter().map(|a| (a, pen.clone())));
+    }
+
+    fn flush(&mut self) {
+        if let Some((run, pen)) = self.row.take() {
+            self.stroked(&run, &pen);
+        }
+    }
+
+    /// Single straight strokes that go on end to end are one run: a round can be written like that (#89).
+    fn stroke(&mut self, run: Run, pen: Pen) {
+        let one = run.points.len() == 2 && !run.bent[0];
+        if one
+            && let Some((row, with)) = &mut self.row
+            && *with == pen
+            && row
+                .points
+                .last()
+                .is_some_and(|p| distance(*p, run.points[0]) < 0.01)
+        {
+            row.points.push(run.points[1]);
+            row.bent.push(false);
+            return;
+        }
+        self.flush();
+        if one {
+            self.row = Some((run, pen));
+        } else {
+            self.stroked(&run, &pen);
+        }
+    }
+
+    fn sight(&self, letter: &Letter) -> Sight {
+        let sight = self
+            .clips
+            .last()
+            .map_or(Sight::Seen, |clip| letter.through(*clip));
+        if sight == Sight::Seen && self.layers.contains(&true) {
+            Sight::Unsure
+        } else {
+            sight
+        }
+    }
+
+    fn is_too_much(&self) -> bool {
+        let row = self.row.as_ref().map_or(0, |(run, _)| run.points.len());
+        self.lines.len() + self.arcs.len() + self.fills.len() + row > MOST_LINES
+            || self.rows.len() > MOST_TEXTS
+            || self.rows.letters() > MOST_LETTERS
+    }
+}
+
+impl<'a> Device<'a> for Page {
+    fn draw_path(&mut self, path: &BezPath, props: DrawProps<'a>, mode: &DrawMode) {
+        let (fill, stroke) = match mode {
+            DrawMode::Fill(_) => (true, None),
+            DrawMode::Stroke(s) => (false, Some(s)),
+            DrawMode::FillAndStroke(_, s) => (true, Some(s)),
+            DrawMode::Invisible => return,
+        };
+        if self.too_much {
+            return;
+        }
+        for run in shapes::runs(path, props.transform) {
+            if fill {
+                let mut thin = Vec::new();
+                shapes::filled(&run, &mut thin, &mut self.fills);
+                self.lines.extend(thin.into_iter().map(|l| (l, None)));
+            }
+            if let Some(s) = stroke {
+                self.stroke(run, pen(s, props.transform));
+            }
+        }
+        self.too_much = self.is_too_much();
+    }
+
+    fn draw_glyph_run(&mut self, run: &GlyphRun<'_, 'a>, props: DrawProps<'a>, mode: &DrawMode) {
+        if self.too_much {
+            return;
+        }
+        // Letters with a fill and an outline come twice, one after the other.
+        let first = run
+            .glyphs()
+            .first()
+            .map(|g| (props.transform * g.transform(), run.glyphs().len()));
+        let outline = matches!(mode, DrawMode::Stroke(_)) && self.filled.take() == first;
+        self.filled = match mode {
+            DrawMode::Fill(_) => first,
+            _ => None,
+        };
+        if outline {
+            return;
+        }
+        let hidden = matches!(mode, DrawMode::Invisible)
+            || is_clear(&props.paint)
+            || self.groups.contains(&false);
+        for glyph in run.glyphs() {
+            let text = match glyph.as_unicode() {
+                Some(BfString::Char(c)) => c.to_string(),
+                Some(BfString::String(s)) => s,
+                None => "\u{fffd}".into(),
+            };
+            let advance = match &**glyph {
+                Glyph::Outline(g) => g.advance_width(),
+                Glyph::Type3(g) => g.advance_width(),
+            };
+            let [a, b, c, d, x, y] = (props.transform * glyph.transform()).as_coeffs();
+            let wide = a.hypot(b);
+            let letter = Letter {
+                text,
+                at: [x, y],
+                along: [a / wide, b / wide],
+                width: f64::from(advance.unwrap_or(0.0)) * wide,
+                height: c.hypot(d) * 1000.0,
+                em: wide * 1000.0,
+            };
+            // Too small or too large to be read, or at no place at all.
+            if !(wide > 0.0 && letter.height > 0.5 && letter.height < 500.0)
+                || ![x, y, letter.width].iter().all(|n| n.is_finite())
+            {
+                self.unseen += 1;
+                continue;
+            }
+            let sight = if hidden {
+                Sight::Hidden
+            } else {
+                self.sight(&letter)
+            };
+            self.rows.add(letter, sight);
+        }
+        self.too_much = self.is_too_much();
+    }
+
+    fn draw_image(&mut self, _: Image<'a, '_>, _: ImageDrawProps<'a>) {
+        self.images += 1;
+    }
+
+    fn push_clip_path(&mut self, clip: &ClipPath) {
+        let own = clip.path.bounding_box();
+        let own = self.clips.last().map_or(own, |c| c.intersect(own));
+        self.clips.push(own);
+    }
+
+    fn pop_clip(&mut self) {
+        self.clips.pop();
+    }
+
+    fn push_transparency_group(
+        &mut self,
+        opacity: f32,
+        _: Option<SoftMask<'a>>,
+        _: BlendMode,
+        _: bool,
+        _: bool,
+    ) {
+        self.groups.push(opacity > 0.0);
+    }
+
+    fn pop_transparency_group(&mut self) {
+        self.groups.pop();
+    }
+
+    fn begin_marked_content(&mut self, tag: &[u8], properties: Option<&Dict<'_>>) {
+        // hayro takes a membership dictionary (OCMD) that stands in the resources themselves for one that is on.
+        let rule = tag == b"OC"
+            && properties
+                .and_then(|p| p.get::<Name<'_>>(TYPE))
+                .is_some_and(|t| t.as_ref() == OCMD);
+        self.layers.push(rule);
+    }
+
+    fn end_marked_content(&mut self) {
+        // The first one is that of the whole file.
+        if self.layers.len() > 1 {
+            self.layers.pop();
+        }
+    }
+}

@@ -12,6 +12,7 @@ publish = false
 # the program that writes the manifest use the same code.
 [workspace]
 members = ["page"]
+exclude = ["importer"] # it belongs to the workspace of the folder above (#166)
 
 # The glue to SolidCraft. The web page uses the same rules without it (page/).
 [features]

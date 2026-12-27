@@ -1,0 +1,23 @@
+{
+  "id": "pdf2sc-open",
+  "name": "pdf2sc drawings",
+  "version": "0.1.0",
+  "description": "Opens a PDF drawing as a new design: the sheet as a picture, and its lines as a sketch. It reads only the file that you open, and builds no part yet.",
+  "min_host_version": "0.75.0",
+  "capabilities": ["formats@0.2"],
+  "runtime": {
+    "module": "pdf2sc-open.wasm",
+    "commands": [],
+    "entries": [
+      {
+        "name": "drawing",
+        "kind": "importer",
+        "extensions": ["pdf"],
+        "label": "PDF drawing",
+        "title": "Open a PDF drawing",
+        "description": "Makes a new design with the sheet and its lines."
+      }
+    ],
+    "limits": {"fuel": 50000000000, "memory_mib": 128, "deadline_ms": 30000}
+  }
+}

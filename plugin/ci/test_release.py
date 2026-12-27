@@ -135,6 +135,8 @@ def test_notices(_):
     assert len(notices.problems(crates, text.replace("- b 1.0.0", "- b 1.0.1"), "1.99.1")) == 2
     copyleft = {("g", "1.0.0", "LGPL-3.0")}
     assert notices.problems(copyleft, text.replace("Crates\n", "Crates\n\n- g 1.0.0 (LGPL-3.0)\n"), "1.99.1")[-1] == "g: the licence LGPL-3.0 needs a look"
+    for licence, fine in (("MIT/Apache-2.0", True), ("BSD-3-Clause AND MIT", True), ("GPL-3.0 AND MIT", False), ("GPL-3.0 OR Zlib", True), (None, False)):
+        assert notices.allowed(licence) is fine, licence
 
 
 def test_workflows(_):

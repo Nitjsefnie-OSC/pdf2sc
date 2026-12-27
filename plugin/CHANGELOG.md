@@ -2,9 +2,30 @@
 
 The part of a version is also the text of its release. Before a version is tagged, its date takes the place of "not released".
 
-## 0.1.0 - not released
+## 0.1.0 - 2026-12-27
 
-The first version. It takes the file that the [web page](https://labs.craftydevs.org/pdf2sc/) saved from your drawing, and works in the open design of SolidCraft 0.68.0 or later.
+**An alpha: an early version, to try out and to help with.** The [web page](https://labs.craftydevs.org/pdf2sc/) reads the sizes on a shop drawing, you check and correct them, and this plugin builds the part in SolidCraft, with sizes that you can change. It needs SolidCraft 0.75.0 or newer.
+
+**A wrong part is possible: check each size and the finished part against the drawing before anybody cuts metal.**
+
+**Works today**
+
+- Reading a clean PDF from a CAD program: 1484 of 1488 sizes right, on drawings that our own program made of simple parts.
+- Reading a clean printed scan: about nine of ten sizes right on scans of our own drawings. You confirm each one.
+- Your confirmed sizes become named parameters.
+- Simple plates, brackets and turned parts are built from a CAD PDF: all 42 parts of our own test came out the same.
+
+**Does not work yet**
+
+- Most real drawings: on private ones of other people, about half of the sizes are right without a question, and most do not become a part. Nobody else can check this.
+- Known fault: a thin three-cornered bar is built as a full square bar, without a word ([#78](https://github.com/mkinney/pdf2sc/issues/78)).
+- Building from a scan, handwriting, pockets, threads that do not go through, tolerance frames, several parts on one sheet.
+- The plugin was tested with SolidCraft's command line, not in its window: all tests on Linux; on Windows and macOS it installs, and builds one part as on Linux.
+
+**How to help**
+
+- A drawing that fails, knowledge of how drawings are read, code, or a piece of this that you already have: [tell us](https://github.com/mkinney/pdf2sc/issues/new/choose), even if it is not finished.
+- Attach only a drawing that everybody may see. [More](https://github.com/mkinney/pdf2sc#how-you-can-help)
 
 **What it does**
 
@@ -27,5 +48,4 @@ The first version. It takes the file that the [web page](https://labs.craftydevs
 - **Sizes from a scan need a look at each one.** The page can misread them. Compare every size with its piece of the picture before you confirm it.
 - Threads are not cut: the hole has the size of the drill. Notes on the drawing are not built.
 - SolidCraft gives the plugin the right to read the whole folder that you choose, for that one run. The plugin opens only the file that you name. Or paste the text, then it can read no file.
-- It was tested with SolidCraft's command line, not yet in its window.
 - Its texts are in English.

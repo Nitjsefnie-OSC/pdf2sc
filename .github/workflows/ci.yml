@@ -2,6 +2,7 @@ name: CI
 on:
   push: {branches: [main]}
   pull_request:
+  workflow_call: # plugin-release.yml: the same build and tests, at the tag
 permissions: {contents: read}
 jobs:
   rules:
@@ -13,7 +14,8 @@ jobs:
       - run: python3 scripts/test_check.py
       - run: python3 scripts/test_download.py
       - run: python3 scripts/check.py
-  # The SolidCraft plugin (#7): built and tested without a window. Nothing is released.
+  # The SolidCraft plugin (#7): built and tested without a window. The file that SolidCraft installs is packed
+  # once, every test after that runs on what it holds, and it is kept as an artifact. Nothing is released here.
   plugin:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -33,7 +35,16 @@ jobs:
       - run: cargo test --locked
       - name: Install solidcraft-cli and wasm-tools, checked by their sums
         run: sh ci/install-tools.sh "$RUNNER_TEMP/tools"
+      - run: python3 -I ci/test_release.py
+      - name: Each third party part of the plugin has its notice
+        run: python3 -I ci/notices.py
       - run: sh package.sh target/pdf2sc
+      - name: Pack the file that SolidCraft installs, and go on with what it holds
+        run: |
+          python3 -I ci/release.py pack target/pdf2sc target/to-install
+          python3 -I ci/release.py unpack target/to-install target/pdf2sc
+      - name: Install, update and remove it
+        run: python3 -I ci/install.py target/to-install "$RUNNER_TEMP/install"
       - run: solidcraft-cli plugin check target/pdf2sc
       - name: One case or more for each entry
         run: solidcraft-cli plugin test target/pdf2sc --require-cases
@@ -72,3 +83,26 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/sheet"
           python3 ../tools/roundtrip/test_sheet.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/sheet"
+      - name: The same file in a newer SolidCraft, as people have it
+        run: |
+          newer=$(find "$RUNNER_TEMP/tools/newer" -type f -name solidcraft-cli)
+          PATH="$(dirname "$newer"):$PATH"
+          solidcraft-cli --version
+          python3 -I ci/install.py target/to-install "$RUNNER_TEMP/install-newer"
+          solidcraft-cli plugin test target/pdf2sc --require-cases
+          mkdir "$RUNNER_TEMP/sheet-newer"
+          python3 ../tools/roundtrip/test_sheet.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/sheet-newer"
+      # Only a file that passed all of it. The first artifact is what plugin-release.yml takes. The second is for a person
+      # who wants to try it: the .zip itself, not a .zip inside of another one.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-release
+          path: plugin/target/to-install/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: plugin/target/to-install/*.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 30

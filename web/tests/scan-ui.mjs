@@ -41,7 +41,7 @@ await test("a scan is read and compared", {}, async (h) => {
   for (const r of rows) assert.match(r, /Read from a scan, not confirmed: compare it with the picture/);
   assert.equal(await h.run(`${h.id("confirm-all")}.hidden`), true, "no size of a scan is confirmed together with others");
   // As calm as a PDF: one line says what is left, one line in each row that it is from a scan, and the tools are closed.
-  assert.match(await h.text("left"), new RegExp(`^${rows.length} sizes(?: and notes)? read from this scan\\. Look at ${rows.length}\\.`));
+  assert.match(await h.text("left"), new RegExp(`^${rows.length} sizes(?: and notes)? read\\. Compare each one with its picture\\.`));
   assert.ok(!/one press/.test(await h.text("left")));
   assert.equal(await h.run(`${h.id("by-tool")}.open`), false);
   for (const r of rows) assert.equal(r.match(/not confirmed/g).length, 1, r);

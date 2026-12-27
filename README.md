@@ -22,7 +22,7 @@
 - **Most real drawings.** On drawings of other people, about half of the sizes are right without a question today, and most of these drawings do not become a part yet. Those drawings are private, so nobody else can check this. Frequent reasons: [several parts on one sheet](https://github.com/mkinney/pdf2sc/issues/102), [a hole that is seen only from the side](https://github.com/mkinney/pdf2sc/issues/105), [a chamfer given as a note](https://github.com/mkinney/pdf2sc/issues/104).
 - **Known fault: a wrong part without a word.** A thin three-cornered bar is built as a full square bar, with twice its volume ([#78](https://github.com/mkinney/pdf2sc/issues/78); the repair, [#86](https://github.com/mkinney/pdf2sc/pull/86), is not in yet).
 - **Building from a scan or a photo.** Its sizes can become parameters, but [no part is built](docs/plugin.md#what-it-builds).
-- **Handwriting and small hand lettering.** On two sheets of a US Navy book, [5 of 32 sizes](docs/decisions/5-scans.md) were right.
+- **Handwriting and small hand lettering.** On two sheets of a US Navy book, [6 of 32 sizes](docs/decisions/5-scans.md) were right.
 - **Pockets, threads that do not go through, angles that the shape needs** ([#74](https://github.com/mkinney/pdf2sc/issues/74)). Threads are never cut: the hole gets the size of the drill.
 - **Tolerance frames (GD&T).** They are not used, and a symbol can be shown wrong without a mark ([#111](https://github.com/mkinney/pdf2sc/issues/111)).
 - **A file with several sheets as several parts** ([#37](https://github.com/mkinney/pdf2sc/issues/37)).
@@ -39,7 +39,7 @@ When the plugin does not understand a drawing, it is meant to say why and build 
 
 ## More about the plugin
 
-The [plugin for SolidCraft](docs/plugin.md) makes the sizes that you confirmed on the page named parameters of your design, and builds simple plates, brackets and turned parts from them. It says before what it will build, and refuses what it does not understand. It has no release yet: who wants to try it builds it.
+The [plugin for SolidCraft](docs/plugin.md) makes the sizes that you confirmed on the page named parameters of your design, and builds simple plates, brackets and turned parts from them. It says before what it will build, and refuses what it does not understand. It has no release yet: [how to try it](docs/plugin.md#install-update-remove).
 
 ## What it should do
 

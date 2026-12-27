@@ -1,0 +1,155 @@
+What the plugin file of pdf2sc contains that is not ours
+
+pdf2sc itself is under the Apache License 2.0: the file LICENSE beside this one. pdf2sc.wasm also has
+code from the works below. They are used under the MIT License, with two exceptions, both in Rust's own
+library: the Unicode tables are under the Unicode License V3, and the newer parts of compiler-builtins under
+the Apache License 2.0 with the LLVM exception. The texts of the MIT License and of the Unicode License stand
+once at the end; the MIT License holds for each work that is used under it, with its copyright lines.
+Where neither the licence file nor the source files of a crate name a holder, this list says so.
+
+Crates
+
+- bitflags 2.13.2 (MIT OR Apache-2.0)
+  https://github.com/bitflags/bitflags
+  Copyright (c) 2014 The Rust Project Developers
+- itoa 1.0.19 (MIT OR Apache-2.0)
+  https://github.com/dtolnay/itoa
+  Its files name no holder.
+- memchr 2.8.4 (Unlicense OR MIT)
+  https://github.com/BurntSushi/memchr
+  Copyright (c) 2015 Andrew Gallant
+- serde 1.0.230 (MIT OR Apache-2.0)
+  https://github.com/serde-rs/serde
+  Its files name no holder.
+- serde_core 1.0.230 (MIT OR Apache-2.0)
+  https://github.com/serde-rs/serde
+  Its files name no holder.
+- serde_json 1.0.157 (MIT OR Apache-2.0)
+  https://github.com/serde-rs/json
+  Its licence file names no holder. Its module `lexical` is derived from the crate `lexical`
+  (https://github.com/Alexhuszagh/rust-lexical), MIT and Apache 2.0:
+  Copyright Alexander Huszagh
+- wit-bindgen 0.64.1 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT)
+  https://github.com/bytecodealliance/wit-bindgen
+  Its files name no holder. A project of the Bytecode Alliance. It also wrote the code that
+  speaks to SolidCraft, from SolidCraft's interface below.
+- zmij 1.0.23 (MIT)
+  https://github.com/dtolnay/zmij
+  Its licence file names no holder. It is a port of the C++ library of the same name
+  (https://github.com/vitaut/zmij), MIT:
+  Copyright (c) 2025 Victor Zverovich
+
+Rust
+
+- Rust 1.99.1: its core, alloc and std libraries (MIT OR Apache-2.0)
+  https://github.com/rust-lang/rust
+  Copyright (c) The Rust Project Contributors
+  The search for a byte in core (library/core/src/slice/memchr.rs) is taken from rust-memchr:
+  Copyright 2015 Andrew Gallant, bluss and Nicolas Koch
+- The Unicode tables in core, library/core/src/unicode/unicode_data.rs of Rust 1.99.1 (Unicode-3.0)
+  https://github.com/rust-lang/rust
+  Copyright © 1991-2024 Unicode, Inc.
+  Under the Unicode License V3 only; its text is at the end.
+- dlmalloc 0.2.14, a part of std (MIT OR Apache-2.0)
+  https://github.com/alexcrichton/dlmalloc-rs
+  Copyright (c) 2014 Alex Crichton
+- hashbrown 0.17.1, a part of std (MIT OR Apache-2.0)
+  https://github.com/rust-lang/hashbrown
+  Copyright (c) 2016 Amanieu d'Antras
+- compiler-builtins 0.1.160, a part of std (MIT AND Apache-2.0 WITH LLVM-exception; the exception frees
+  what a compiler puts into a program from the conditions 4(a), 4(b) and 4(d) of the Apache License)
+  https://github.com/rust-lang/compiler-builtins
+  Derived from LLVM's compiler-rt (https://llvm.org/):
+  Copyright (c) 2009-2016 by the contributors listed in CREDITS.TXT
+  (https://github.com/llvm/llvm-project/blob/main/compiler-rt/CREDITS.TXT)
+- libm, the mathematics in compiler-builtins (MIT)
+  https://github.com/rust-lang/compiler-builtins, folder libm
+  Copyright (c) 2018 Jorge Aparicio
+  Derived from musl libc (https://www.musl-libc.org/):
+  Copyright © 2005-2020 Rich Felker, et al.
+  and from the CORE-MATH project (https://core-math.gitlabpages.inria.fr/), MIT on a per-file basis.
+  From the COPYRIGHT file of musl libc:
+    Much of the math library code (src/math/* and src/complex/*) is
+    Copyright © 1993,2004 Sun Microsystems or
+    Copyright © 2003-2011 David Schultz or
+    Copyright © 2003-2009 Steven G. Kargl or
+    Copyright © 2003-2009 Bruce D. Evans or
+    Copyright © 2008 Stephen L. Moshier or
+    Copyright © 2017-2018 Arm Limited
+    and labelled as such in comments in the individual source files. All
+    have been licensed under extremely permissive terms.
+
+SolidCraft
+
+- The description of its plugin interface, crates/craft-plugin/wit/plugin.wit of v0.68.0, in parts
+  (MIT OR Apache-2.0)
+  https://github.com/tangency-labs/solidcraft
+  Copyright (c) 2026 SolidCraft contributors
+
+Tools that leave a little of their own in the file: wasm-tools 1.243.0 of the Bytecode Alliance
+(Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT, https://github.com/bytecodealliance/wasm-tools)
+wraps the module as a component.
+
+The icon and all texts of the plugin are ours.
+
+------------------------------------------------------------------------------
+The MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------------
+UNICODE LICENSE V3
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 1991-2024 Unicode, Inc.
+
+NOTICE TO USER: Carefully read the following legal agreement. BY
+DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of data files and any associated documentation (the "Data Files") or
+software and any associated documentation (the "Software") to deal in the
+Data Files or Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, and/or sell
+copies of the Data Files or Software, and to permit persons to whom the
+Data Files or Software are furnished to do so, provided that either (a)
+this copyright and permission notice appear with all copies of the Data
+Files or Software, or (b) this copyright and permission notice appear in
+associated Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+THIRD PARTY RIGHTS.
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or other
+dealings in these Data Files or Software without prior written
+authorization of the copyright holder.

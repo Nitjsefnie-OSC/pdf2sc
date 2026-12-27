@@ -5,12 +5,13 @@ import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
+import { KINDS } from "./scan-worse.mjs";
 
 const [dir, out, chrome = "google-chrome"] = process.argv.slice(2);
 const here = (name) => new URL(name, import.meta.url);
 const jobs = [[here("../../format/test.mjs")], [here("values.mjs"), dir], [here("offers.mjs"), dir], [here("title.mjs"), dir], [here("limited.mjs"), dir], [here("kept.mjs"), dir], [here("made-up.mjs"), dir], [here("layers.mjs"), dir], [here("entries.mjs"), dir], [here("rows.mjs"), dir], [here("named.mjs"), dir], [here("signs.mjs"), dir], [here("tags.mjs"), dir], [here("heads.mjs"), dir], [here("holes.mjs"), dir], [here("flats.mjs"), dir], [here("reading.mjs"), dir, join(out, "drawings")]];
 // The hostile files first: they take longest.
-for (const file of ["hostile.mjs", "smoke.mjs", "pictures.mjs", "camera.mjs", "people.mjs", "marks.mjs", "taps.mjs", "leaving.mjs", "revision.mjs", "reads.mjs", "calm.mjs", "grips.mjs", "looks.mjs", "units.mjs", "general.mjs", "fonts.mjs"]) {
+for (const file of ["hostile.mjs", "smoke.mjs", "pictures.mjs", "camera.mjs", "people.mjs", "marks.mjs", "taps.mjs", "leaving.mjs", "revision.mjs", "reads.mjs", "calm.mjs", "grips.mjs", "looks.mjs", "units.mjs", "general.mjs", "fonts.mjs", "scan-ui.mjs", "scan-asks.mjs", "scan-title.mjs", "scan-again.mjs"]) {
   const names = [...(await readFile(here(file), "utf8")).matchAll(/^await test\("([^"]+)"/gm)].map((m) => m[1]).reverse();
   if (!names.length) throw new Error(`${file} has no test`);
   jobs.push(...names.map((name) => [here(file), dir, out, chrome, name]));
@@ -23,6 +24,10 @@ jobs.push(...["public", "made"].map((which) => [here("public.mjs"), dir, out, ch
 jobs.push([here("random.mjs"), dir]);
 jobs.push([here("told.mjs"), dir]);
 jobs.push([here("count.mjs"), dir]);
+jobs.push([here("licences.mjs"), dir]);
+jobs.push([here("scan-keeps.mjs"), dir]);
+// The scans, each kind by itself: these take long too, so they begin early.
+jobs.splice(12, 0, ...[...KINDS.keys(), "public"].map((kind) => [here("scans.mjs"), dir, out, chrome, String(kind)]), [here("scan-ways.mjs"), dir, out, chrome]);
 jobs.push([here("saves.mjs"), dir]);
 jobs.push([here("lost.mjs"), dir]);
 let failed = 0;

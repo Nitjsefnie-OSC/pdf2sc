@@ -16,6 +16,8 @@ fonts or images from another site. The script adds a second policy after loading
 <main>
 <h1>pdf2sc <small>Mark and check the sizes on a shop drawing</small></h1>
 
+<p id="reading-now" class="buttons" hidden><span>The page is reading your scan.</span> <button id="stop-reading" type="button">Stop reading, I mark by hand</button></p>
+
 <section id="start" aria-label="Open a drawing">
 <div id="drop" class="drop">
 <input id="file" class="covered" type="file" multiple accept=".pdf,.json,.heic,.heif,.avif,application/pdf,application/json,image/*">
@@ -29,7 +31,7 @@ fonts or images from another site. The script adds a second policy after loading
 <p class="try">No drawing at hand? <button id="example" type="button" disabled>Try an example drawing</button></p>
 <p id="status" role="status">Loading...</p>
 <p class="buttons"><button id="without" type="button" hidden>Start without my saved work</button></p>
-<p class="today"><strong>A PDF from a CAD program: the page reads its sizes by itself, and you confirm each one. A scan, a photo or a screenshot: you mark the sizes yourself, and the page measures whether your numbers fit the drawing.</strong></p>
+<p class="today"><strong>A PDF from a CAD program: the page reads its sizes by itself, and you confirm each one. On a scan, a photo or a screenshot it finds printed sizes too, but it can misread them: it shows each number beside its piece of the picture, and you compare. It cannot read handwriting; you mark what it did not find.</strong></p>
 <p class="privacy"><strong>Your drawing stays on your computer.</strong> Nothing is uploaded, and there are no cookies and no tracking. Your browser keeps only the unit that you chose last.</p>
 <p class="help">Have you saved your work here before? Drop that file (.json) here too, together with its drawing. A work that was saved with its picture needs no second file.</p>
 </section>
@@ -116,6 +118,7 @@ fonts or images from another site. The script adds a second policy after loading
 <form id="dimension" hidden novalidate>
 <h3 id="form-title"></h3>
 <div id="doubt" class="result" hidden>
+<div id="doubt-piece"></div>
 <p id="doubt-text"></p>
 <div id="doubt-others"><p id="doubt-ask">It could also be:</p><div id="doubt-buttons" class="buttons" role="group" aria-labelledby="doubt-ask"></div></div>
 </div>
@@ -216,11 +219,16 @@ fonts or images from another site. The script adds a second policy after loading
 
 <footer>
 <p>The example was drawn by <a href="https://github.com/mkinney/pdf2sc/blob/main/web/example.py" rel="noopener noreferrer">a script of ours</a>; it is no real part. A <a href="https://github.com/mkinney/pdf2sc/blob/main/docs/web-page.md" rel="noopener noreferrer">guide to this page</a>, and <a href="https://github.com/mkinney/pdf2sc/issues" rel="noopener noreferrer">where to report a problem</a>: issues are public, so attach only a drawing that you may share.</p>
-<p><a href="https://github.com/mkinney/pdf2sc" rel="noopener noreferrer">Source</a> (Apache-2.0), <a href="licences.txt">licences</a>. PDF pages are drawn by pdf.js. <span id="version">commit not known</span></p>
+<p><a href="https://github.com/mkinney/pdf2sc" rel="noopener noreferrer">Source</a> (Apache-2.0), <a href="licences.txt">licences</a>. PDF pages are drawn by pdf.js, letters in scans are recognized by Tesseract. <span id="version">commit not known</span></p>
 <p>pdf2sc is an independent project. It is not affiliated with Tangency Labs, the makers of SolidCraft.</p>
 </footer>
 </main>
 <dialog id="ask" aria-labelledby="ask-text"><p id="ask-text"></p><p class="buttons"><button id="ask-no" type="button" class="main" autofocus>Go back</button><button id="ask-yes" type="button"></button></p></dialog>
+<dialog id="way" aria-labelledby="way-title" aria-describedby="way-text"><p id="way-title"><strong>Is this the right way up?</strong></p>
+<p id="way-text">The page cannot tell. On its head a 6 is a 9, and 80 is 08. Turn the picture until you can read its numbers.</p>
+<canvas id="way-picture" role="img" aria-label="Your drawing, as the page would read it"></canvas>
+<p class="buttons"><button id="way-left" type="button">Turn left</button> <button id="way-right" type="button">Turn right</button></p>
+<p class="buttons"><button id="way-yes" type="button" class="main">Yes, read it this way</button> <button id="way-no" type="button">I mark by hand</button></p></dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>

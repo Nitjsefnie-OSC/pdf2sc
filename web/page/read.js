@@ -6,7 +6,7 @@ import { angle, distance, onto } from "./geometry.js";
 import { arrowsOf, circleAt, circlesOf, fansOf, leadersOf, onCircle, pairsOf } from "./read-lines.js";
 import { beside, general, heed, textOf } from "./read-beside.js";
 import { bareLines, freeOf } from "./read-bare.js";
-import { generalOf } from "./read-general.js";
+import { generalOf, toCompare } from "./read-general.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
 import { inLists } from "./read-notes.js";
 import { callouts } from "./read-callouts.js";
@@ -299,7 +299,7 @@ export function readPage(given, page) {
       sizes.push({ ...size, points: on ? size.points : [], box, at });
     }
   }
-  countCircles(sizes, circles);
+  countCircles(sizes, circles, given.near);
   const boxes = frames(runs, others, near);
   const bare = bareLines({ pairs, open, ends: found.ends, near, runs }, done);
   const list2 = [...others].filter(([, why]) => !["frame", "joined"].includes(why)).map(([r, why]) => ({ why, text: textOf(r), box: corners(r).map(round) }));
@@ -311,7 +311,7 @@ export function readPage(given, page) {
   const worry = (s) => (s.kind === "note" ? 3 : !s.points.length || s.fits === false || s.value === null ? 0 : s.look ? 1 : 2);
   sizes.sort((a, b) => worry(a) - worry(b) || a.at[1] - b.at[1] || a.at[0] - b.at[0]);
   // Not one line, although there are numbers for some: the person is told why nothing is joined (#40).
-  const common = generalOf(runs, others, units);
+  const common = given.scan ? toCompare(generalOf(runs, others, units)) : generalOf(runs, others, units);
   const lost = pairs.length || open.length || leaders.length ? 0 : Math.max(words, kept.filter(alone).length);
   return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, general: common, covered: content.pictures > 0.1, title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), tell: told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0, common) };
 }

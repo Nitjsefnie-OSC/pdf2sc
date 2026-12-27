@@ -317,3 +317,10 @@ export function generalOf(runs, others, units) {
   const place = sure.every(({ r }) => others.get(r) === "title") ? "in the title block" : "on the drawing";
   return { ...none, state: doubts.length ? "doubt" : "read", text, ...clear, unit: inUnits[0] ?? null, place, doubts: doubts.slice(0, 6) };
 }
+
+// The same from a scan (#6): a digit can be misread there, so it is never taken by itself. The person compares it and takes it.
+export function toCompare(common) {
+  if (common.state !== "read") return common;
+  const { text, rules, standard, angles } = common;
+  return { ...common, state: "doubt", angles: [], doubts: [{ text, why: "scan", use: { rules, standard } }, ...angles.map((t) => ({ text: t, why: "words" }))] };
+}

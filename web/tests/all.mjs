@@ -21,6 +21,7 @@ jobs.push([here("limits.mjs"), dir]);
 jobs.push(...["public", "made"].map((which) => [here("public.mjs"), dir, out, chrome, which]));
 jobs.push([here("random.mjs"), dir]);
 jobs.push([here("told.mjs"), dir]);
+jobs.push([here("lost.mjs"), dir]);
 let failed = 0;
 const worker = async () => {
   for (let job = jobs.shift(); job; job = jobs.shift()) {

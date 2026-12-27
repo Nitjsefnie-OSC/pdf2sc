@@ -152,7 +152,30 @@ def times_inch():
     return s
 
 
-make.DRAWINGS = {"brackets": brackets, "rows": rows, "rows-inch": rows_inch, "times": times, "times-inch": times_inch}
+def views():
+    """Letters that a title names and numbers in circles 1 to 5: no size asks because of them. A letter without a title does ask."""
+    s = Sheet().view(130, 200)
+    s.edge([(0, 0), (120, 0), (120, 80), (0, 80)], close=True)
+    s.hole(60, 40, 20)
+    balloon = lambda x, y, n: (s.arc(x, y, 7, width=0.4), s.text(x - 2.5, y - 3.2, n, 9))
+    for i, (a, b, off, v) in enumerate((((0, 0), (120, 0), -70, 120), ((0, 0), (60, 0), -36, 60), ((60, 0), (120, 0), -36, 60))):
+        s.across(a, b, off, str(v), v, asks=False)
+        x, y = s.at((a[0] + b[0]) / 2, 0)
+        balloon(x + 18, y + off + 8, str(i + 1))
+    s.across((0, 0), (0, 80), 46, "80", 80, asks=False)
+    s.leader(60, 40, 10, 60, 14, f"{O}20", 20, drop=110, asks=False)
+    balloon(*[v + d for v, d in zip(s.at(72, 64), (110, 6))], "4")
+    balloon(700, 200, "5")
+    s.across((0, 80), (50, 80), 24, "50", 50, asks=False)
+    s.text(*[v + d for v, d in zip(s.at(25, 80), (13, 42))], "C", 14)
+    s.text(600, 480, "VIEW C", 12)
+    s.across((50, 80), (120, 80), 24, "70", 70, asks=True)
+    s.text(*[v + d for v, d in zip(s.at(85, 80), (13, 42))], "D", 14)
+    s.frame(title("PLATE WITH VIEWS", "1:1", "MM"))
+    return s
+
+
+make.DRAWINGS = {"brackets": brackets, "rows": rows, "rows-inch": rows_inch, "times": times, "times-inch": times_inch, "views": views}
 make.SCALES, make.INCHES = {}, {"rows-inch", "times-inch"}
 
 if __name__ == "__main__":

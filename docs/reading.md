@@ -56,6 +56,11 @@ The page does not need to know a text to be careful with it. **Every** text near
 
 The same rule holds inside of a callout (`web/page/read-beside.js`): each number and word in the text of a size that its row does not say makes the size ask for a look, and the row shows it. And it holds along the callout: what stands behind or below the depth of a hole, its thread or its counterbore counts as standing beside the hole, so a `4X` at the end is not lost. Limits belong to the number that they stand at: in `Ø20.05 / 20.01 X 12 DEEP` to the hole, in `Ø20 ↧ 12.05 / 11.95` to the depth. A tolerance that stands a little away behind a hole and its depth is not taken, only told. `web/tests/lost.mjs` tries this with 1500 callouts that a program makes of parts.
 
+Two kinds of texts belong to the sheet and make no size doubtful, but only when the sheet itself shows what they are (`web/page/read-own.js`). They stand in the list all the same.
+
+- The letter of a view or a cut, and its title: a text `VIEW C` or `DETAIL C` and one letter `C`, or `SECTION A-A` and two letters `A`. Without the title, with another number of these letters, or right beside a number in letters of the same size, the page asks: the letter can be that of a surface or of a revision.
+- The numbers of an inspection plan: 1, 2, 3 and so on in circles of one size, each once, none missing, at least three. Step 1 says it once. When the sheet has notes, a number in a circle can point to one, and the page asks.
+
 At the end the page goes through all texts of the drawing once more: each one is in a size, is told beside one, or is in the list "Not taken as sizes". How many are in that list stands in sight in each of the three steps, also while the list is closed. `web/tests/made-up.mjs` tries this with 400 made-up texts at 4400 places.
 
 ## Hidden texts

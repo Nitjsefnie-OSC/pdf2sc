@@ -12,6 +12,7 @@ import { bracketed } from "./read-brackets.js";
 import { inLists } from "./read-notes.js";
 import { callouts } from "./read-callouts.js";
 import { countCircles } from "./read-count.js";
+import { ofSheet } from "./read-own.js";
 import { frames, sheetOf, wayOf } from "./read-sheet.js";
 import { inOrder, onPage, shapesNear } from "./read-near.js";
 import { corners, middle, once, runsOf } from "./read-texts.js";
@@ -293,7 +294,8 @@ export function readPage(given, page) {
     return false;
   });
   // Only now, with each size at its line, it is known which texts are left: none of them near a size is passed over.
-  beside(kept, kept.filter((item) => doubted(item.main, placeOf(item)?.place, perPoint)), others, near, unit, { comments: content.comments, texts });
+  const belongs = ofSheet(runs, others, near);
+  beside(kept, kept.filter((item) => doubted(item.main, placeOf(item)?.place, perPoint)), others, near, unit, { comments: content.comments, texts, own: belongs.own });
   mayHide(kept, second, texts);
   const allPointed = pointed(kept.map((item) => item.main));
   const sizes = [];
@@ -322,5 +324,5 @@ export function readPage(given, page) {
   // Not one line, although there are numbers for some: the person is told why nothing is joined (#40).
   const common = generalOf(runs, others, units);
   const lost = pairs.length || open.length || leaders.length ? 0 : Math.max(words, kept.filter(alone).length);
-  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, general: common, covered: content.pictures > 0.1, title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), tell: told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0, common) };
+  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, general: common, covered: content.pictures > 0.1, title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), tell: [...told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0, common), ...belongs.tell] };
 }

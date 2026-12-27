@@ -73,7 +73,7 @@ const CAN = "The SolidCraft plugin can build this part.";
 
 await test("said of a plate with one view", {}, (h) => five(h, drawing("drawings/01-plate"), new RegExp(`^${NOT_YET}only one view\\. `), `${CANNOT}only one view. How thick is it?`));
 await test("said of a bracket that lacks a size", {}, (h) => five(h, drawing("drawings/02-bracket"), new RegExp(`^${NOT_YET}a place without a size `), `${CANNOT}a place without a size (the front view, about 4 in from its upper end). Mark this size.`));
-await test("said of a hole without a depth", {}, (h) => five(h, drawing("made/clean"), /^When you have looked at them, the page says here/, `${CANNOT}a circle that is neither THRU nor has a depth (`));
+await test("said of a hole without a depth", {}, (h) => five(h, drawing("made/clean"), /^When you have looked at them, the page says here/, `${CANNOT}a circle that is neither THRU nor has a depth (size 1: Ø11 mm). How deep is it?`));
 await test("said of a drawing that lies askew", {}, (h) => five(h, h.askew, new RegExp(`^${NOT_YET}a drawing that does not lie straight `), `${CANNOT}a drawing that does not lie straight (it is turned by -1.2 degrees). `));
 await test("said of a shop sheet", {}, (h) => five(h, drawing("drawings/15-shop-sheet"), /^If they are right as they stand, the SolidCraft plugin can build this part\./, CAN));
 
@@ -112,7 +112,7 @@ await test("said with keys only", {}, async (h) => {
   await h.type("words", "THRU");
   await h.click("add");
   await h.still();
-  assert.ok(!(await said(h)).includes("a circle that is neither THRU nor has a depth (1 "), await h.text("for-part"));
+  assert.ok(!(await said(h)).includes("a circle that is neither THRU nor has a depth (size 1: "), await h.text("for-part"));
 });
 
 await test("said without the rules", {}, async (h) => {

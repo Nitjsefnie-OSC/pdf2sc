@@ -86,7 +86,7 @@ fn a_reason_names_the_sizes_by_their_numbers_on_the_page() {
     let i = size(&mut file, ".62");
     file["dimensions"][i]["points"] = json!([]);
     let said = both_refuse(&file, "a size without a place on the drawing");
-    assert_eq!(said["about"], format!("{} (.62 in)", i + 1));
+    assert_eq!(said["about"], format!("size {}: .62 in", i + 1));
     assert_eq!(said["advice"], "Mark in step 2 where it belongs.");
 }
 
@@ -96,7 +96,7 @@ fn a_size_in_doubt_is_named_before() {
     let i = size(&mut file, ".62");
     file["dimensions"][i]["doubtful"] = json!(true);
     let said = asked(&file);
-    assert_eq!(said["look"], json!([format!("{} (.62 in)", i + 1)]));
+    assert_eq!(said["look"], json!([format!("size {}: .62 in", i + 1)]));
     assert!(panel(&file).contains("The part needs 1 size that is not ticked"));
 }
 

@@ -74,7 +74,7 @@ export function inWords(answer) {
     return { text: open ? `${still}When you have looked at ${they}, the page says here whether the SolidCraft plugin can build this part.` : "The SolidCraft plugin needs the sizes of the part to build it." };
   }
   if (state === "can") {
-    const asks = look.length ? ` First it asks you to look at ${look.slice(0, 5).join(", ")}${look.length > 5 ? ` and ${look.length - 5} more` : ""} again.` : "";
+    const asks = look.length ? ` First it asks you to look at ${look.slice(0, 5).join("; ")}${look.length > 5 ? ` and ${look.length - 5} more` : ""} again.` : "";
     const takes = assumed ? " It assumes something that the drawing does not say, and tells you what before it builds." : "";
     return { known: true, good: !open && !look.length, text: `${still}${open ? `If ${stand}, the SolidCraft plugin` : PLUGIN} can build this part.${asks}${takes}` };
   }

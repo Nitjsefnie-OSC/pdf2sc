@@ -21,11 +21,11 @@ fn opened(file: File) -> (Kept, Vec<Row>) {
     (kept, rows)
 }
 
-/// A size as the list of the page counts it: `3 (Ø9 mm)`.
+/// A size as the list of the page counts it: `size 3: Ø9 mm`.
 fn called(rows: &[Row], i: usize) -> String {
     match rows.get(i).map(|r| r.size.as_str()) {
-        None | Some("" | "?") => format!("{}", i + 1),
-        Some(size) => format!("{} ({})", i + 1, pdf2sc_plugin::short(size, 40)),
+        None | Some("" | "?") => format!("size {}", i + 1),
+        Some(size) => format!("size {}: {}", i + 1, pdf2sc_plugin::short(size, 40)),
     }
 }
 

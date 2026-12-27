@@ -53,7 +53,7 @@ said = await words(changed((f) => { f.drawing.lines = null; }));
 assert.match(said.text, /no lines of the drawing in the file\. Tick "Write the lines of the drawing into it" below\./);
 
 said = await words(changed((f) => { f.dimensions.find((d) => d.text === ".62").points = []; }));
-assert.match(said.text, /a size without a place on the drawing \(\d+ \(\.62 in\)\)\. Mark in step 2 where it belongs\./);
+assert.match(said.text, /a size without a place on the drawing \(size \d+: \.62 in\)\. Mark in step 2 where it belongs\./);
 assert.ok(said.size >= 0);
 
 // Whatever comes in, it answers, and the next question is answered too.

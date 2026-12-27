@@ -26,8 +26,15 @@
 | 150 dpi, turned, grey | 103 | 65 | 12 | 0 | 0 | 3 | 4 |
 | a screenshot, 110 dpi, pale lines | 102 | 70 | 12 | 0 | 0 | 4 | 6 |
 | a photo, a little at an angle | 89 | 67 | 17 | 0 | 0 | 12 | 15 |
+| 200 dpi, lying on its right side | 110 | 44 | 6 | 0 | 0 | 2 | 2 |
+| 200 dpi, on its head | 110 | 44 | 6 | 0 | 0 | 2 | 2 |
+| 200 dpi, lying on its left side | 111 | 50 | 5 | 0 | 0 | 2 | 1 |
+| a dark screen, 110 dpi, white on black | 98 | 89 | 14 | 0 | 0 | 6 | 4 |
+| a dark screen, 110 dpi, grey and colored lines | 94 | 84 | 16 | 0 | 0 | 8 | 4 |
 | US Navy, a pivot (16 sizes) | 5 | 4 | 7 | 0 | 0 | 4 | 8 |
 | US Navy, a clevis (16 sizes) | 0 | 0 | 5 | 0 | 0 | 11 | 4 |
+
+Each of the drawings was read the right way up. The page had to ask which way is up for one of the two Navy sheets, and for none of the others.
 
 **What it cannot do.** The two Navy sheets are lettered by hand and printed small, with letters about 1 mm high. The clevis has fractions with a bar in this size: none was read right. Such sheets are still marked by hand, and the page says so. It does not read handwriting, tolerance frames and surface signs, and it does not straighten a photo.
 

@@ -323,10 +323,11 @@ export function circlesOf(arcs) {
     const o = near.in(around(a.centre, 0.4)).find((c) => Math.abs(c.radius - a.radius) < 0.3 && c.dash === a.dash);
     if (o) {
       o.sweep = Math.min(2 * Math.PI, o.sweep + a.sweep);
+      o.off = Math.max(o.off ?? 0, a.off ?? 0);
       o.arcs.push(a);
       continue;
     }
-    const c = { centre: a.centre, radius: a.radius, sweep: a.sweep, dash: a.dash, arcs: [a] };
+    const c = { centre: a.centre, radius: a.radius, sweep: a.sweep, dash: a.dash, off: a.off, arcs: [a] };
     out.push(c);
     near.add(c, around(c.centre, 0));
   }
@@ -359,7 +360,7 @@ export function fansOf(circles, arrows) {
   for (const c of circles) {
     if (c.sweep > 6.2 || c.radius < 4) continue;
     const tips = arrows.filter(({ tip, way }) => Math.abs(distance(tip, c.centre) - c.radius) < 0.8 && Math.abs(dot(way, unit(minus(tip, c.centre)))) < 0.35 && c.arcs.some((a) => a.ends.some((e) => distance(e, tip) < 12)));
-    if (tips.length >= 2) out.push({ centre: c.centre, radius: c.radius, tips: tips.map((a) => a.tip) });
+    if (tips.length >= 2) out.push({ centre: c.centre, radius: c.radius, off: c.off, arcs: c.arcs, tips: tips.map((a) => a.tip) });
   }
   return out;
 }

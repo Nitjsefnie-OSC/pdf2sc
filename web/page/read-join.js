@@ -1,6 +1,7 @@
 // Joins the numbers of a CAD page to its dimension lines, circles and angles (#5, #6): which line stands next to
 // which number, by their places alone; only between two equal ones the scale decides. Original code.
 
+import { covers } from "./read-arcs.js";
 import { angle, distance } from "./geometry.js";
 import { split } from "./read-limits.js";
 import { boxOf } from "./read-near.js";
@@ -104,7 +105,7 @@ function angles({ r, main }, { fans, arrows }, add) {
   for (const fan of fans) {
     const away = Math.abs(distance(c, fan.centre) - fan.radius);
     const nearest = Math.min(...fan.tips.map((t) => distance(t, c)));
-    if (away < 3 * em && nearest < Math.max(6 * em, 1.2 * fan.radius)) add({ fan }, away / em / 2);
+    if (away < 3 * em && (nearest < Math.max(6 * em, 1.2 * fan.radius) || covers(fan, c))) add({ fan }, away / em / 2);
   }
   // Without a whole round line only two arrows that make this very angle count.
   const close = arrows.filter((a) => distance(a.tip, c) < 14 * em).slice(0, 40);
@@ -151,7 +152,10 @@ export function candidates(items, runs, { pairs, leaders, fans, arrows, ends }) 
     const whole = block.length > 1 && sized.get(top(r)).length === 1 && {
       ...r, x0: Math.min(...block.map((b) => b.x0)), x1: Math.max(...block.map((b) => b.x1)), low: Math.min(...block.map((b) => b.low)), high: Math.max(...block.map((b) => b.high)),
     };
-    if (main.kind !== "radius") for (const pair of pairs) add({ pair, circle: pair.circle }, Math.min(atPair(r, pair, ends), whole ? 0.2 + atPair(whole, pair, ends) : Infinity));
+    // When its limits hang to one side of it (`row`), the number by itself says more than all of it.
+    const parts = r.row ? [[{ ...r, ...r.row }, 0], [r, 0.2]] : [[r, 0]];
+    if (whole) parts.push([whole, 0.2]);
+    if (main.kind !== "radius") for (const pair of pairs) add({ pair, circle: pair.circle }, Math.min(...parts.map(([part, more]) => more + atPair(part, pair, ends))));
     if (head(item) === item) for (const leader of leaders) {
       add({ circle: leader.circle, tip: leader.path[0], leader }, Math.min(...block.map((b) => atLeader(b, leader.path))) + (main.signed ? 0 : 1));
     }
@@ -268,7 +272,7 @@ export function secondUnit(items, unit, near) {
     const [main, other] = own === "mm" ? [mm, inch] : [inch, mm];
     if (!unit) main.main.unit ??= own;
     second.set(other.r, main);
-    const box = { x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), low: Math.min(a.low, b.low), high: Math.max(a.high, b.high) };
+    const box = { x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), low: Math.min(a.low, b.low), high: Math.max(a.high, b.high), row: undefined };
     const said = main === mm ? "inches" : "millimeters";
     if (mayCount(other.r.text)) {
       main.main.hints.push(`Beside it stands ${other.r.text}. It can be a count, or the same size in ${said}.`);

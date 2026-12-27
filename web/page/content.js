@@ -24,7 +24,8 @@ function arcOf(points) {
   if (!c || c.radius > 5000) return null;
   // A place with one digit after the point is up to 0.07 off, and so is the circle through three of them (#41).
   const off = Math.max(0.05, Math.min(0.15, 0.02 * c.radius), 0.006 * c.radius);
-  if (points.some((p) => Math.abs(distance(p, c.centre) - c.radius) > off)) return null;
+  const farthest = points.reduce((most, p) => Math.max(most, Math.abs(distance(p, c.centre) - c.radius)), 0);
+  if (!(farthest <= off)) return null;
   let sweep = 0;
   for (let i = 1; i < points.length; i += 1) {
     const [u, v] = [points[i - 1], points[i]].map((p) => [p[0] - c.centre[0], p[1] - c.centre[1]]);
@@ -35,7 +36,7 @@ function arcOf(points) {
   if (Math.abs(sweep) < 0.05) return null;
   const at = (p) => Math.atan2(p[1] - c.centre[1], p[0] - c.centre[0]);
   const [first, last] = sweep > 0 ? [a, z] : [z, a];
-  return { ...c, from: at(first), sweep: Math.min(ROUND, Math.abs(sweep)), ends: [first, last] };
+  return { ...c, off: farthest, from: at(first), sweep: Math.min(ROUND, Math.abs(sweep)), ends: [first, last] };
 }
 
 // Which steps of a round of short strokes are much longer than the others: a flat, as on a D-shaped shaft (#45). The

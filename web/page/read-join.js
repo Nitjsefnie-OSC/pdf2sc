@@ -22,20 +22,24 @@ function atPair(r, d, ends) {
   if (t0 > -0.6 * em && t1 < d.long + 0.6 * em && away < 1.1 * em) return (d.inside ? 0.2 : 0.1) + away / em + (d.gap ? 2 : 0);
   if (d.inside && t0 < d.long && t1 > 0 && away < 0.9 * em && !d.gap) return 0.6 + away / em;
   if (d.inside && !d.gap && d.from > -1 && d.to < d.long + 1) return Math.min(Math.abs(t0 - d.long), Math.abs(t1)) < 1.3 * em && Math.abs(centre) < 0.9 * em ? 0.8 : Infinity;
-  const beside = Math.min(Math.abs(t0 - d.to), Math.abs(d.from - t1));
+  // Where the next arrow of a chain stops the line, no number stands at its end.
+  const [before, after] = d.shut;
+  const beside = Math.min(after ? Infinity : Math.abs(t0 - d.to), before ? Infinity : Math.abs(d.from - t1));
   if (beside < 1.3 * em && Math.abs(centre) < 0.9 * em) return 0.15 + beside / em / 2;
   if (away < 1.1 * em && ((t0 > d.long - 0.5 * em && t1 < d.to + 0.8 * em) || (t1 < 0.5 * em && t0 > d.from - 0.8 * em))) return 0.4 + away / em;
-  // The line goes on to the number with a bend.
+  // The line goes on to the number with a bend. The line itself, which runs back to its other end, is none;
+  // one that goes on almost straight is.
   const box = boxOf(corners(r, 0.9 * em));
-  for (const s of [d.from, d.to]) {
+  const bends = (p, out) => Math.abs(d.way[0] * p[1] - d.way[1] * p[0]) > 0.6 || dot(d.way, p) * out > 0;
+  for (const [s, out] of [...(before ? [] : [[d.from, -1]]), ...(after ? [] : [[d.to, 1]])]) {
     const end = [d.p[0] + d.way[0] * s, d.p[1] + d.way[1] * s];
     for (const l of ends.in([end[0] - 0.6, end[1] - 0.6, end[0] + 0.6, end[1] + 0.6])) {
       const far = distance(l[0], end) < distance(l[1], end) ? l[1] : l[0];
-      if (distance(far, end) > 2 && far[0] > box[0] && far[0] < box[2] && far[1] > box[1] && far[1] < box[3]) return 0.7;
+      if (distance(far, end) > 2 && bends(minus(far, end), out) && far[0] > box[0] && far[0] < box[2] && far[1] > box[1] && far[1] < box[3]) return 0.7;
     }
   }
   // A slanted line that goes on over its arrow and ends at the number, or under it.
-  for (const [s, over] of [[d.from, -d.from], [d.to, d.to - d.long]]) {
+  for (const [s, over] of [[d.from, before ? 0 : -d.from], [d.to, after ? 0 : d.to - d.long]]) {
     const [x, y] = r.local([d.p[0] + d.way[0] * s, d.p[1] + d.way[1] * s]);
     const near = Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.low - y, 0, y - r.high)) / em;
     if (over > 2 && near < 0.6) return 0.5 + near;
@@ -160,22 +164,52 @@ export const lengthOf = (kind, place) => (place.circle ? place.circle.radius * (
 // `before`: the sizes that have their places already.
 export function assign(list, perPoint, before = new Map()) {
   const key = (place) => place.fan ?? place.leader?.arrow ?? place.pair;
-  const [done, taken] = [new Map(), new Set([...before.values()].map(({ place }) => key(place)))];
-  const value = ({ item, place, score }) => {
-    if (!perPoint || place.fan || !item.main.value) return score;
-    return score + (Math.abs(lengthOf(item.main.kind, place) * perPoint - item.main.value) > Math.max(0.02 * item.main.value, 1.5 * perPoint) ? 1.5 : 0);
-  };
-  for (const c of list.map((x) => ({ ...x, score: value(x) })).sort((a, b) => a.score - b.score)) {
-    if (taken.has(key(c.place))) continue;
+  const done = new Map();
+  const taken = new Map([...before].map(([item, { place }]) => [key(place), item]));
+  const misfit = ({ item, place }) => Boolean(perPoint && !place.fan && item.main.value)
+    && Math.abs(lengthOf(item.main.kind, place) * perPoint - item.main.value) > Math.max(0.02 * item.main.value, 1.5 * perPoint);
+  const sorted = list.map((x) => ({ ...x, bare: x.score, off: misfit(x) })).map((x) => ({ ...x, score: x.score + (x.off ? 1.5 : 0) })).sort((a, b) => a.score - b.score);
+  const [lost, ways] = [[], new Map()];
+  for (const c of sorted) {
+    if (!ways.has(c.item)) ways.set(c.item, new Map());
+    const own = ways.get(c.item);
+    if (!own.has(key(c.place))) own.set(key(c.place), c.score);
     const mine = done.get(c.item);
+    if (taken.has(key(c.place))) {
+      if (!mine) lost.push(c);
+      continue;
+    }
     if (mine) {
       // The same two ends found in two ways are no second place.
       if (!c.place.fan || !mine.place.fan || distance(c.place.fan.centre, mine.place.fan.centre) > 3) mine.next ??= c.score;
       continue;
     }
     done.set(c.item, { ...c, next: null });
-    taken.add(key(c.place));
+    taken.set(key(c.place), c.item);
   }
+  // A place that went to another number is a second one all the same when the two could change places: as much worse as
+  // that makes both of them together. A number that has no other place to go to is no reason for a doubt.
+  for (const c of lost) {
+    const [mine, other] = [done.get(c.item), done.get(taken.get(key(c.place)))];
+    const back = mine && other && ways.get(other.item).get(key(mine.place));
+    if (back === undefined) continue;
+    const worse = c.score + back - mine.score - other.score;
+    for (const x of [mine, other]) x.next = Math.min(x.next ?? Infinity, x.score + worse);
+  }
+  // The length must not hide that a number stands at another line, which it does not fit: that line may be the wrong one.
+  // Only when that line has a number of its own, which fits and stands nowhere better, is the choice clear.
+  const best = new Map();
+  for (const c of sorted) best.set(c.item, Math.min(best.get(c.item) ?? Infinity, c.bare));
+  const own = (got) => got && !got.off && got.bare < best.get(got.item) + 0.01;
+  for (const c of sorted) {
+    const mine = done.get(c.item);
+    // A narrow place without a number, right beside the line that this one was given to.
+    const { inside, not = [], beside = [] } = c.place.pair ?? {};
+    const next = !inside && [...not, ...beside].includes(mine?.place.pair);
+    if (mine && c.off && !mine.off && (c.bare < mine.bare + 0.25 || next) && !own(done.get(taken.get(key(c.place))))) mine.moved = true;
+  }
+  // The number that it pushed out to another line is as doubtful.
+  for (const c of lost) if (done.has(c.item) && done.get(taken.get(key(c.place)))?.moved) done.get(c.item).moved = true;
   return done;
 }
 

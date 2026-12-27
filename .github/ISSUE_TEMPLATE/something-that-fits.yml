@@ -1,0 +1,35 @@
+name: I have something that fits
+description: Code, drawings, fonts, a method or knowledge that could help, even if it is not finished
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For example a reader for GD&T, a set of free drawings with their models, fonts of old drawings, or a better way to find dimension lines. **Tell us, even if it is not finished.** A few words are enough.
+
+        Everybody can see this page: attach or link only what you may share with everybody.
+  - type: textarea
+    id: what
+    attributes:
+      label: What do you have?
+      description: What it does or holds, and where it can be seen, if it can
+    validations: {required: true}
+  - type: textarea
+    id: state
+    attributes:
+      label: How far is it, and what does it not do yet?
+  - type: input
+    id: licence
+    attributes:
+      label: Who made it, and under which licence?
+      description: '"Mine, no licence yet" is a fine answer. We cannot use code under GPL, LGPL or AGPL, nor code or files taken from other CAD programs.'
+    validations: {required: true}
+  - type: dropdown
+    id: next
+    attributes:
+      label: What would you like?
+      options:
+        - To bring it in myself, with some help
+        - That somebody else takes it from here
+        - To talk about it first
+    validations: {required: true}

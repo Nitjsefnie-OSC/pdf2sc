@@ -4,7 +4,32 @@ It takes the file that the [web page](web-page.md) saved, makes the sizes that y
 
 It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, and refuses what it does not know. Then the parameters are still there, and you draw with them: type `plate_length` where SolidCraft asks for a length.
 
-**There is no release yet.** Who wants to try it builds it: see [below](#build-and-test).
+**There is no release yet.** Who wants to try it now takes the file that our tests built, or [builds it](#build-and-test). What is in the first version: [changes](../plugin/CHANGELOG.md).
+
+## Install, update, remove
+
+You need SolidCraft 0.68.0 or later on a computer; SolidCraft in the browser cannot install plugins.
+
+**Get the file, as long as there is no release.** Sign in to GitHub and open the newest green run of [CI on `main`](https://github.com/mkinney/pdf2sc/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess). At its end, under **Artifacts**, click `pdf2sc-0.1.0.zip`. **Do not unpack it.** GitHub keeps it for 30 days.
+
+**Install it from the file.**
+
+1. In SolidCraft open **Preferences > Plugins**.
+2. Press **Install plugin…** and choose the `.zip`.
+3. SolidCraft shows the name, the version and what the plugin asks for. It asks for no folder and no group of commands. Press **Install**.
+4. The button **Sizes from a drawing** is on the **Model** tab, without a restart.
+
+**Install it from GitHub, as soon as there is a release.** On the same page press **Install from URL…**, paste `mkinney/pdf2sc`, press **Review package**, and go on with step 3.
+
+**Update.** When a newer release is out, the card of the plugin in **Preferences > Plugins** shows **Update to** and the version. Press it, and then **Update**. Or install the newer `.zip` as above: it takes the place of the old one. **If you tried the file from CI, do that for 0.1.0 too:** both have the same number, so SolidCraft does not offer it.
+
+**Remove.** On the card press **Remove** and confirm. Parameters and parts that the plugin made are ordinary ones and stay in your designs. SolidCraft keeps the sizes of the last file in its settings, unless you tick **Remove this plugin's saved user settings too**.
+
+| Step | How it was checked |
+|---|---|
+| Install the file, put a newer one in the place of an older one, remove it | tried in CI, with the commands behind these buttons ([install.py](../plugin/ci/install.py)), in SolidCraft 0.68.0 and 0.74.0 |
+| All buttons and windows named here | **not tried**; from SolidCraft's documentation for [0.74.0](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/docs/plugins.md#installing) ("Installing", "Updates", "Removing") and, for the tick at Remove, [its texts](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/assets/locales/en-GB.json) |
+| **Install from URL…** and **Update to** | **not tried**: they need a release |
 
 ## How it goes
 
@@ -90,7 +115,7 @@ When the design changed after the table was shown, nothing is done, and you look
 
 - In the design: list, add and change parameters, make sketches and one new body, and measure. The only thing that it deletes is a cut of its own, which it makes to look at the part as the section on the drawing does.
 - Files: **SolidCraft gives it the right to read the whole folder that you choose, for that one run.** The right ends with the run and is not kept. The plugin opens only the file that you name. It is a folder because a plugin that works in the open design cannot ask SolidCraft for one file. If you do not want that, paste the text: then it can read no file at all.
-- No network: SolidCraft gives none to any plugin.
+- No network: SolidCraft gives none to any plugin. SolidCraft itself asks GitHub at its start and once a day whether there is a newer release of this plugin; you can turn that off in its settings.
 - It keeps the sizes of the last file in SolidCraft's settings on your computer, so that the table knows them at the next click.
 
 At most 200 dimensions in one file, notes included. For more, save the work twice on the web page, each time with a part of the dimensions deleted: the plugin still knows each one. It asks about the sizes of the second file, because the first ones are not in it. The part can only be built from a file that has all of its sizes.
@@ -110,6 +135,6 @@ python3 -I ci/again.py target/pdf2sc <empty folder>
 python3 -I ci/builds.py target/pdf2sc <empty folder>
 ```
 
-Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [tolerances](decisions/57-tolerances.md), [what follows without a number](decisions/90-what-follows.md). [test_precision.py](../tools/roundtrip/test_precision.py) follows made-up sheets from the text on the drawing to the measured part and the tolerances that SolidCraft has.
+Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [the release](decisions/7-release.md), [tolerances](decisions/57-tolerances.md), [what follows without a number](decisions/90-what-follows.md). [test_precision.py](../tools/roundtrip/test_precision.py) follows made-up sheets from the text on the drawing to the measured part and the tolerances that SolidCraft has.
 
 These tests run without a window. How the form and the table look, and the right to a folder for one run, were not tested in the window of SolidCraft yet.

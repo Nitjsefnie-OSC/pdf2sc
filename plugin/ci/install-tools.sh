@@ -26,3 +26,9 @@ fetch solidcraft-cli \
 fetch wasm-tools \
   https://github.com/bytecodealliance/wasm-tools/releases/download/v1.243.0/wasm-tools-1.243.0-x86_64-linux.tar.gz \
   f261622f8015d38ebe9c3345cc2f7bb5de055d3a66ab44efdf78f11068ed9d9f
+# A newer SolidCraft, as people have it: in <folder>/newer and not on PATH. The packed file is tried with it too.
+dest=$dest/newer
+GITHUB_PATH=
+fetch solidcraft-cli \
+  https://github.com/tangency-labs/solidcraft/releases/download/v0.74.0/solidcraft-cli-0.74.0-linux-x86_64.tar.gz \
+  116c1a2c90d92c2bf8ad0a5206b6c90689362ca7dda5a8f15bdeeba248258074

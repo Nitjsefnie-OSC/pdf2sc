@@ -1,5 +1,5 @@
-//! Reads a file of dimensions, version 1, and refuses everything else with a plain message.
-//! Provenance: original code after docs/format.md and format/pdf2sc-1.schema.json of this repository.
+//! Reads a file of dimensions, version 1 or 2, and refuses everything else with a plain message.
+//! Provenance: original code after docs/format.md and the schemas in format/ of this repository.
 
 use crate::{rules, short};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -58,13 +58,40 @@ fn maybe<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
     String::deserialize(d).map(Some)
 }
 
+/// A field that came with version 2: whether the file has it, and what it says. In version 1 it says nothing.
+#[derive(Default)]
+pub struct New<T> {
+    pub is_there: bool,
+    says: Option<T>,
+}
+
+impl<T> std::ops::Deref for New<T> {
+    type Target = Option<T>;
+
+    fn deref(&self) -> &Option<T> {
+        &self.says
+    }
+}
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for New<T> {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let says = Option::deserialize(d)?;
+        let is_there = true;
+        Ok(New { is_there, says })
+    }
+}
+
+fn nothing<T>() -> New<T> {
+    let (is_there, says) = (false, None);
+    New { is_there, says }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct File {
     #[serde(rename = "format")]
     _format: String,
-    #[serde(rename = "version")]
-    _version: f64,
+    pub version: f64,
     pub drawing: Drawing,
     pub dimensions: Vec<Dimension>,
 }
@@ -83,8 +110,38 @@ pub struct Drawing {
     pub unit: Option<Unit>,
     #[serde(deserialize_with = "given")]
     pub scale: Option<Scale>,
+    #[serde(default = "nothing")]
+    pub projection: New<Projection>,
+    #[serde(default = "nothing")]
+    pub lines: New<Vec<LineKind>>,
     pub title_block: TitleBlock,
     pub views: Vec<View>,
+}
+
+/// Where the view from above stands: above the front view, or below it.
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum Projection {
+    Third,
+    First,
+}
+
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum Dash {
+    None,
+    Dash,
+    Chain,
+}
+
+/// The lines of one kind.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LineKind {
+    pub width: f64,
+    pub dash: Dash,
+    pub lines: Vec<[f64; 4]>,
+    pub arcs: Vec<[f64; 5]>,
 }
 
 #[derive(Deserialize)]
@@ -179,7 +236,7 @@ pub struct LinesUp {
     pub _along: Along,
 }
 
-#[derive(Deserialize, Serialize, Clone, Copy, PartialEq, Eq)]
+#[derive(Deserialize, Serialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "lowercase")]
 pub enum About {
     Thread,
@@ -227,6 +284,12 @@ pub struct Dimension {
     pub name: Option<String>,
     #[serde(deserialize_with = "given")]
     pub text: Option<String>,
+    /// What stands beside the number.
+    #[serde(default = "nothing")]
+    pub words: New<String>,
+    /// Whose depth a note says.
+    #[serde(default = "nothing")]
+    pub belongs_to: New<String>,
     #[serde(deserialize_with = "given")]
     pub value: Option<f64>,
     #[serde(deserialize_with = "given")]
@@ -283,13 +346,13 @@ pub fn read(bytes: &[u8]) -> Result<File, Refused> {
     if head.format != "pdf2sc-dimensions" {
         return Err(broken(OTHER.into()));
     }
-    if head.version > 1.0 && head.version.fract() == 0.0 {
+    if head.version > 2.0 && head.version.fract() == 0.0 {
         return Err(Refused::NotForUs(format!(
-            "The file has version {} of the format, and this plugin knows only version 1. Install a newer pdf2sc plugin.",
+            "The file has version {} of the format, and this plugin knows only versions 1 and 2. Install a newer pdf2sc plugin.",
             head.version
         )));
     }
-    if head.version != 1.0 {
+    if head.version != 1.0 && head.version != 2.0 {
         return Err(broken(
             "The file does not say which version of the format it has.".into(),
         ));

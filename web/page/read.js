@@ -90,7 +90,7 @@ function sides(fan, value) {
 }
 
 // Finishes a size: its points, how sure it is, and what a person should know about it.
-function finish(item, got, { perPoint, views, circles, page, near, points: written }) {
+function finish(item, got, { perPoint, views, circles, page, near, points: written, pairs }) {
   const { r, main } = item;
   let { sure, look = false } = main;
   let kind = main.kind;
@@ -106,7 +106,7 @@ function finish(item, got, { perPoint, views, circles, page, near, points: writt
   };
   // Before the place is changed below: 2x 60 is a count only where the sheet shows it.
   const clear = got && got.next === null && !got.moved && !got.pushed;
-  if (main.either && !(clear && isCount({ main, place: got.place, fits: (v) => !off(v, lengthOf(kind, got.place), perPoint), perPoint, near, points: written, far: Math.max(page.width, page.height) }))) {
+  if (main.either && !(clear && isCount({ main, place: got.place, fits: (v) => !off(v, lengthOf(kind, got.place), perPoint), perPoint, near, points: written, pairs, far: Math.max(page.width, page.height) }))) {
     doubt(0.75, main.either.hint);
     others.push(String(main.either.n));
   }
@@ -307,7 +307,7 @@ export function readPage(given, page) {
     const got = placeOf(item);
     for (const [i, read] of item.reads.entries()) {
       const { kind, about, text, value, count, sure, hints } = read;
-      const size = kind === "note" ? { kind, about, text, value, tolerance: null, count, others: [], hints, points: [onto(at, page)], fits: null, sure, reference: false, words: null, look: read.look } : finish(item, i === 0 ? got : null, { perPoint, views: sheet.views, circles, page, near, points: allPointed });
+      const size = kind === "note" ? { kind, about, text, value, tolerance: null, count, others: [], hints, points: [onto(at, page)], fits: null, sure, reference: false, words: null, look: read.look } : finish(item, i === 0 ? got : null, { perPoint, views: sheet.views, circles, page, near, points: allPointed, pairs });
       const on = size.points.every(([x, y]) => x >= 0 && y >= 0 && x <= page.width && y <= page.height);
       sizes.push({ ...size, points: on ? size.points : [], box, at });
     }

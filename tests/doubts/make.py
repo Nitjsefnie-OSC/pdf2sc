@@ -148,6 +148,23 @@ def times():
     return s
 
 
+def times_open():
+    """The same with shapes that are open at the edge of the part: a notch of 60 by 10 and a step of 40 by 8, with round corners."""
+    s = Sheet().view(110, 200)
+    s.edge([(43, 80), (97, 80)])
+    s.edge([(100, 83), (100, 90), (140, 90), (140, 8), (102, 8)])
+    s.edge([(100, 6), (100, 0), (0, 0), (0, 90), (40, 90), (40, 83)])
+    for x, y, r, a in ((43, 83, 3, 180), (97, 83, 3, 270), (102, 6, 2, 90)):
+        s.arc(*s.at(x, y), r * s.unit, a, a + 90)
+    s.across((40, 90), (100, 90), 40, "10x 60", 60, count=10, asks=True)
+    s.across((0, 0), (100, 0), -36, "4x 100", 100, count=4, asks=False)
+    s.across((100, 0), (140, 0), -36, "8x 40", 40, count=8, asks=True)
+    s.across((0, 0), (140, 0), -70, "2X 140", 140, count=2, asks=False)
+    s.across((0, 0), (0, 90), 40, "90", 90, asks=False)
+    s.frame(title("PLATE WITH A NOTCH", "1:1", "MM"))
+    return s
+
+
 def times_inch():
     """The same on a sheet that writes each size with a point: there a whole number is no size."""
     s = Sheet(792, 612, pen.INCH, 1, words="gap").view(120, 210)
@@ -183,7 +200,7 @@ def views():
     return s
 
 
-make.DRAWINGS = {"brackets": brackets, "rows": rows, "rows-inch": rows_inch, "times": times, "times-inch": times_inch, "views": views}
+make.DRAWINGS = {"brackets": brackets, "rows": rows, "rows-inch": rows_inch, "times": times, "times-open": times_open, "times-inch": times_inch, "views": views}
 make.SCALES, make.INCHES = {}, {"rows-inch", "times-inch"}
 
 if __name__ == "__main__":

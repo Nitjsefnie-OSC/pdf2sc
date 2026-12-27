@@ -77,6 +77,70 @@ asks(shape(sheet("80x 60", [], L), [[5, 0], [55, 0], [5, 80], [55, 80], [0, 5], 
   c.texts = c.texts.map((o) => ({ ...o, text: { 120: "1200", 70: "700" }[o.text] ?? o.text }));
   asks(c, 2, "a groove as thin as a line", 600);
 }
+// An open shape: one long side and, at an end of it, a short one. `outline` goes through these places in mm; the third number of
+// a place is the radius of its corner, or the size of its chamfer when `cut`. Every line meets the next one, as on a real sheet.
+const outline = (c, places, move, { closed = true, cut = false } = {}) => {
+  const p = places.map(([x, y, r = 0]) => ({ at: [x * K + move[0], move[1] - y * K], r: r * K }));
+  const corner = p.map(({ at, r }, i) => {
+    const [a, b] = [p.at(i - 1).at, p[(i + 1) % p.length].at].map((o) => [o[0] - at[0], o[1] - at[1]]).map(([x, y]) => [x / Math.hypot(x, y), y / Math.hypot(x, y)]);
+    if (!r || (!closed && (i === 0 || i === p.length - 1))) return [at, at];
+    const [from, to] = [a, b].map((w) => [at[0] + r * w[0], at[1] + r * w[1]]);
+    if (cut) c.lines.push([from, to, false]);
+    else {
+      // The corners are square: the middle of the round is where the two ways meet again.
+      const centre = [at[0] + r * (a[0] + b[0]), at[1] + r * (a[1] + b[1])];
+      const [s, t] = [from, to].map((e) => Math.atan2(e[1] - centre[1], e[0] - centre[0]));
+      const more = (((t - s) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) < Math.PI;
+      c.arcs.push({ centre, radius: r, from: more ? s : t, sweep: Math.PI / 2, ends: more ? [from, to] : [to, from], points: [], dash: false });
+    }
+    return [from, to];
+  });
+  for (const i of corner.keys()) if ((closed || i < p.length - 1)) c.lines.push([corner[i][1], corner[(i + 1) % p.length][0], false]);
+  return c;
+};
+// The lines that lead from the part to the dimension line at y = 300: `gap` from the part, and `over` beyond the line.
+const leading = (c, y, { gap = 1, over = 2, ends = [0, 60] } = {}) => {
+  const way = Math.sign(300 - y);
+  for (const x of ends) c.lines.push([[X + x * K, y + way * gap * K], [X + x * K, 300 + way * over * K], false]);
+  return c;
+};
+// A plate of 120 x 70 whose upper edge has a notch of 60 x `deep` with inner corners of r and outer ones of `out`.
+const notched = (deep, r, out = 0) => [[-30, 0], [90, 0], [90, 70], [60, 70, out], [60, 70 - deep, r], [0, 70 - deep, r], [0, 70, out], [-30, 70]];
+const FOOT = 340 + 70 * K;
+for (const [r, out, cut] of [[0, 0], [1, 0], [3, 0], [3, 2], [5, 0], [8, 0], [10, 0], [2, 0, true], [4, 3, true]]) {
+  const what = `a notch with ${cut ? "chamfers" : "corners"} of ${r} and ${out}`;
+  asks(leading(outline(sheet("10x 60", [], L), notched(10, r, out), [X, FOOT], { cut }), 340), 10, what);
+  asks(outline(sheet("10x 60", [], L), notched(10, r, out), [X, 304 + 70 * K], { cut }), 10, `${what}, the dimension line inside it`);
+  asks(outline(sheet("10x 60", [], L), notched(10, r, out).map(([x, y, s]) => [x, 70 - y, s]), [X, 260], { cut }), 10, `${what}, below the dimension line`);
+}
+// A step at a corner of the plate, on both sides, and one that is higher than it is long.
+for (const r of [0, 3, 8]) for (const turn of [false, true]) {
+  const step = [[0, 0], [120, 0], [120, 70], [60, 70], [60, 60, r], [0, 60]].map(([x, y, s]) => [turn ? 60 - x : x, y, s]);
+  asks(leading(outline(sheet("10x 60", [], L), step, [X, FOOT]), 340), 10, `a step with a corner of ${r}${turn ? ", at the other end" : ""}`);
+}
+asks(leading(outline(sheet("80x 60", [], L), [[0, 0], [120, 0], [120, 100], [60, 100], [60, 20, 5], [0, 20]], [X, 580]), 580 - 100 * K), 80, "a step that is longer the other way");
+// A flange: its inner side is shorter by the web, its tip can be round.
+for (const tip of [0, 2, 5]) asks(leading(outline(sheet("10x 60", [], L), [[0, 0], [10, 0], [10, 40, 3], [60, 40, tip], [60, 50, tip], [0, 50]], [X, 340 + 50 * K]), 340), 10, `a flange with a tip of ${tip}`);
+// The long sides run on beyond both ends, and the short ones are round or run on too.
+for (const r of [0, 3]) asks(shape(sheet("10x 60", [], L), [[-10, 0], [70, 0], [-10, 10], [70, 10], [0, r], [0, 10 - r], [60, r], [60, 10 - r]], [X, 260]), 10, `long sides that run on, corners of ${r}`);
+asks(shape(sheet("10x 60", [], L), [[-10, 0], [70, 0], [-10, 10], [70, 10], [0, -5], [0, 15], [60, -5], [60, 15]], [X, 260]), 10, "four lines that cross");
+
+// Not such a shape: the whole edge of the part, with the lines that lead to the dimension line, whatever their length.
+for (let far = 3; far <= 25; far += 1) for (const gap of [0, 1]) for (const n of [2, 4, 8, 12]) {
+  // Exactly as far away as the count says, or with leading lines of exactly this length, the page asks.
+  if (far !== n && far - gap + 2 !== n) sure(leading(outline(sheet(`${n}x 60`, [], L), [[0, 0], [60, 0], [60, 55], [0, 55]], [X, 300 + (55 + far) * K]), 300 + far * K, { gap }), n, `the edge of a part ${far} from its dimension line, gap ${gap}`);
+}
+for (const r of [1, 2, 4]) for (const n of [2, 4]) sure(leading(outline(sheet(`${n}x 60`, [], L), [[0, 0, r], [60, 0, r], [60, 55, r], [0, 55, r]], [X, 330 + 55 * K]), 330), n, `a part with round corners of ${r}`);
+// The same beside a longer edge, and below a longer dimension line that shares an end.
+{
+  const c = leading(outline(sheet("10x 60", [], L), [[0, 0], [120, 0], [120, 40], [0, 40]], [X, 330 + 40 * K]), 330);
+  dimension(c, [X, 300 - 10 * K], [X + 120 * K, 300 - 10 * K]);
+  c.texts.push(put("120", 300, 297 - 10 * K));
+  c.lines.push([[X, 330 - K], [X, 298 - 12 * K], false], [[X + 120 * K, 330 - K], [X + 120 * K, 298 - 12 * K], false]);
+  sure(c, 10, "two dimension lines above each other");
+}
+sure(leading(outline(sheet("4x 60", [], L), notched(10, 3), [X, FOOT]), 340), 4, "a notch of another depth");
+sure(leading(outline(sheet("20x 60", [], L), notched(6, 1), [X, FOOT + 10]), 350), 20, "a notch that is less than half as deep");
 // Not a slot of this size: lines that are shorter, that stand elsewhere, or are another distance apart.
 sure(shape(sheet("10x 60", [], L), [[5, 0], [25, 0], [5, 10], [25, 10]], [X, 260]), 10, "a short slot");
 sure(shape(sheet("10x 60", [], L), slots.square, [X + 150 * K, 260]), 10, "elsewhere");
@@ -99,5 +163,24 @@ sure(shape(point("10x 60.0"), slots.square, [X, 260]), 10, "a sheet with a point
   assert.ok(got.look && !got.fits && by(got), "does not fit");
 }
 asks(sheet("60x 60", [], L), 60, "both fit");
+
+// Hundreds of counts over tens of thousands of lines: the page is read in time, and asks where it did not look at all of them.
+{
+  const c = { texts: [], lines: [], arcs: [], fills: [], pictures: 0, tooMuch: false };
+  for (let i = 0; i < 360; i += 1) {
+    const [x, y] = [10 + 90 * (i % 9), 20 + 14 * Math.floor(i / 9)];
+    dimension(c, [x, y], [x + 80, y]);
+    c.texts.push(put("9x 28", x + 25, y - 1, 5));
+  }
+  for (let i = 0; i < 40_000; i += 1) {
+    const [x, y] = [10 + 90 * (i % 9), (i * 0.0141) % 590];
+    c.lines.push(i % 2 ? [[x + 25, y], [x + 55, y], false] : [[x, y], [x, y + 3], false]);
+  }
+  const start = performance.now();
+  const { result } = read(c);
+  const took = performance.now() - start;
+  assert.ok(result.sizes.length === 360 && result.sizes.every((s) => s.count === 9 && s.look), "a count of many asks");
+  assert.ok(took < 12_000, `360 counts over 40000 lines: ${Math.round(took)} ms`);
+}
 
 console.log("a count before a length: ok");

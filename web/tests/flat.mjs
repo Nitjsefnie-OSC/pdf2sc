@@ -23,6 +23,8 @@ globalThis.document = { getElementById: () => null };
 const { newWork } = await import(pathToFileURL(resolve(dir, "work.js")).href);
 const EXAMPLE = new URL("../../format/examples/flat-plate.pdf2sc.json", import.meta.url);
 const say = process.argv.includes("--say");
+// The example with each point in one line: files here stay under 400 lines.
+const short = (text) => text.replace(/\[\s+([-\d.]+),\s+([-\d.]+)\s+\]/g, "[$1, $2]");
 const recognize = await recognizer(dir);
 const down = (corners) => {
   const top = Math.max(...corners.map(([, y]) => y));
@@ -128,8 +130,8 @@ const groups = {
     const level = dimensions.filter((d) => d.kind === "length" && d.points.length && d.points[0][1] === d.points[1][1]);
     for (const d of level) for (const [x] of d.points) assert.ok(xs.has(x), `${d.name}: ${x}`);
     // The plugin's tests build the part from this very file.
-    if (process.argv.includes("--write")) await writeFile(EXAMPLE, write(work));
-    assert.equal(await readFile(EXAMPLE, "utf8"), write(work), "the example is not what the page saves now: run this with --write");
+    if (process.argv.includes("--write")) await writeFile(EXAMPLE, short(write(work)));
+    assert.equal(await readFile(EXAMPLE, "utf8"), short(write(work)), "the example is not what the page saves now: run this with --write");
     // A number that could not be read is a note there, and no size.
     const blurred = fileFor(run(but(PLATE, 1, { hide: "smear" }), "the file without a number"));
     assert.equal(blurred.dimensions.find((d) => d.kind === "note").text, "This number could not be read. From the other sizes it is 80 = 12 + 44 + 33.94 x cos 45°");

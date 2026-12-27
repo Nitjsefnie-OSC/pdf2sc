@@ -106,6 +106,19 @@ await test("a flat part by hand", {}, async (h) => {
   await h.click("flat-hand");
   await sleep(100);
   assert.deepEqual(await h.run(`["flat-check", "way", "step-1", "by-hand-steps"].map((id) => document.getElementById(id).hidden)`), [true, true, false, false]);
+  // Before saving it hears that this is no part yet, and there is a way back that leads to one.
+  await h.click("to-2");
+  await h.click("to-3");
+  assert.match(await h.text("for-part"), /^For a part this is not enough\. You have confirmed 0 of \d+ sizes\..*how thick it is.*go back to its list/);
+  await h.click("to-list");
+  assert.match(await way(h), /Check/);
+  assert.equal((await rows(h)).length, 13);
+  await h.type("flat-thick", "10");
+  await h.click("flat-ok");
+  assert.equal((await saved(h)).drawing.lines[0].lines.length, 8);
+  await h.click("flat-return");
+  await h.click("flat-hand");
+  await sleep(100);
   await h.click("another");
   assert.match(await way(h), /Open/);
 });

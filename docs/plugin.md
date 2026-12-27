@@ -2,7 +2,7 @@
 
 It takes the file that the [web page](web-page.md) saved, makes the sizes that you confirmed **named parameters** of the open design, and **builds the part** from them: a new body of ordinary sketches and features. Change `plate_length`, and the part follows.
 
-It builds plates, brackets, stepped blocks and turned parts, and refuses what it does not know. Then the parameters are still there, and you draw with them: type `plate_length` where SolidCraft asks for a length.
+It builds plates, brackets, stepped blocks, turned parts, and [flat parts from a screenshot](web-page.md#a-screenshot-of-a-flat-part), and refuses what it does not know. Then the parameters are still there, and you draw with them: type `plate_length` where SolidCraft asks for a length.
 
 **There is no release yet.** Who wants to try it builds it: see [below](#build-and-test).
 
@@ -26,16 +26,17 @@ It builds plates, brackets, stepped blocks and turned parts, and refuses what it
 | | |
 |---|---|
 | Plates and brackets | the outline with round and cut corners, steps, slots and windows that go through, holes that go through or have a depth, counterbores |
+| Flat parts from a clean picture | one closed outline of straight edges, with level, upright and sloping ones, and the thickness that you typed on the page |
 | Turned parts | steps, chamfers and grooves outside; bores and grooves inside, when the drawing shows a section |
 
 - **Only from sizes that you confirmed.** It needs all of them: a size that is not ticked, or that has another value in your design, stops it, and it says which one.
-- **It needs the lines of the drawing.** They are in the file when the drawing is a PDF from a CAD program and you left the tick at step 5 of the page. From a scan it builds nothing yet.
+- **It needs the lines of the drawing.** They are in the file when the drawing is a PDF from a CAD program and you left the tick at step 5 of the page. From a picture they are in it only when the page has read the outline, and you pressed "All right". From any other scan or picture it builds nothing yet.
 - **Your names win.** A size without a name is called after what it is on the part, if that is known: `total_width`, `total_length`, `hole_1_diameter`, `hole_2_depth`.
 - **Each place hangs on the parameters.** If the drawing gives a size twice, by itself and as a sum of others, the part goes by one of the two, and the panel says which one changes nothing.
 - **Nothing that is there is touched.** The part is one new body in the active component, named after its drawing.
 - **Then it is measured.** The plugin looks at the new part from the sides of the drawing, compares each line and each size with the file, and says the result. If something does not fit, nothing is built, and your design is as it was.
 
-It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, or with another word beside it such as `H7`, a depth in another unit than the drawing, views from which the shape is not clear, a projection that nobody has named, angles, pockets and ribs, a plate with one view only, a drawing without hidden lines where the part has some. Tolerances, threads and notes are not built, and that is said too.
+It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, or with another word beside it such as `H7`, a depth in another unit than the drawing, views from which the shape is not clear, a projection that nobody has named, angles (except on a flat part), pockets and ribs, a plate with one view only and no size with the name `thickness`, a drawing without hidden lines where the part has some. Tolerances, threads and notes are not built, and that is said too.
 
 **A line can be taken for something else.** The plugin goes by the lines that are as wide as those your sizes stand at. Others inside of a view are mostly leaders. It says how many there are, before it builds and in the result: look whether one of them is an edge.
 
@@ -81,8 +82,11 @@ solidcraft-cli plugin test target/pdf2sc --require-cases
 python3 -I ci/clicks.py target/pdf2sc <empty folder>
 python3 -I ci/again.py target/pdf2sc <empty folder>
 python3 -I ci/builds.py target/pdf2sc <empty folder>
+python3 -I ci/flat.py target/pdf2sc <empty folder>
 ```
 
-Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md).
+To install it, pack the folder `target/pdf2sc` as a zip file, and choose that file where SolidCraft installs plugins. It shows what the plugin may do and asks before it installs. We tried this only without a window, with the command `plugin.install`.
+
+Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [the flat part](decisions/31-outline-to-part.md).
 
 These tests run without a window. How the form and the table look, and the right to a folder for one run, were not tested in the window of SolidCraft yet.

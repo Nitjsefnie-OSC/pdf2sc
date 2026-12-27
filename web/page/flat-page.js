@@ -15,6 +15,7 @@ import { $, app, forms, say } from "./work.js";
 
 let it = null; // {state, now, k, chosen, keys, touched, saved: {text, name}}: the outline on the screen
 let hand = null; // what "Mark by hand" does
+let left = null; // {it, work}: the outline that the person has left to mark by hand
 
 export const isFlat = () => it !== null;
 
@@ -188,12 +189,27 @@ function back() {
   $("flat-title").focus({ preventScroll: true });
 }
 
-// Shows the outline that was read. Everything of the way by hand is put away.
+// Shows the outline that was read.
 export function showFlat(flat) {
-  it = { state: begin(flat), now: null, k: flat.k, chosen: null, keys: new Map(), touched: false, saved: null };
-  $("flat-thick").value = "";
+  enter({ state: begin(flat), now: null, k: flat.k, chosen: null, keys: new Map(), touched: false, saved: null }, "");
+}
+
+const readHere = () => app.reading?.result.flat ?? null;
+
+export const canReturn = () => left?.work === app.work || Boolean(readHere());
+
+// From the way by hand back to the list, with the answers that were given there.
+export function returnFlat() {
+  if (left?.work === app.work) enter(left.it, left.thick);
+  else showFlat(readHere());
+}
+
+// Everything of the way by hand is put away.
+function enter(outline, thickness) {
+  it = outline;
+  $("flat-thick").value = thickness;
   $("flat-thick-error").textContent = "";
-  document.querySelector('[name="flat-unit"][value="mm"]').checked = true;
+  document.querySelector(`[name="flat-unit"][value="${it.state.unit}"]`).checked = true;
   for (const i of [1, 2, 3]) $(`step-${i}`).hidden = true;
   $("flat-part").hidden = true;
   $("flat-check").hidden = false;
@@ -206,6 +222,7 @@ export function showFlat(flat) {
 }
 
 export function leaveFlat() {
+  if (it) left = { it, work: app.work, thick: $("flat-thick").value };
   it = null;
   if (app.stage) app.stage.flat = null;
   for (const id of ["flat-check", "flat-part"]) $(id).hidden = true;

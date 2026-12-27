@@ -2,6 +2,18 @@
 
 https://labs.craftydevs.org/pdf2sc/ opens an old shop drawing in your browser. A PDF from a CAD program is read by the page itself, and you confirm each size ([how it reads](reading.md)). On a scan, a photo or a screenshot it finds printed sizes too, but it can misread them: compare each one with its piece of the picture, and mark what is missing. The page measures whether the numbers fit the drawing. Nothing is uploaded.
 
+## A screenshot of a flat part
+
+A clean picture of one flat outline with straight edges needs no marks. Three steps:
+
+1. **Open** the picture, or paste it.
+2. **Check.** The page shows all sizes in one list and on the drawing. Each one is *Read*, *Worked out* from the others (it says how), *Not sure* or *Missing*. It asks about the last two, one question at a time, with the piece of the picture beside it. You can correct every size: press it. The drawing says neither the unit nor the thickness: look whether millimeters is right, and type how thick the part is. Then press **All right**.
+3. **Get the part.** The page saves a file and says what to do with it in SolidCraft, where the [plugin](plugin.md) builds the part. The outline is in the file: who has it can see the shape of the part.
+
+With a hole, a round corner or several views the page cannot do this yet. Then, and for a PDF, it goes as below. "Mark by hand" leads there too, and before you save, step 3 says what is still missing for a part.
+
+## All other drawings
+
 1. **Drop your drawing**: a PDF or a picture up to 32 MB. Or paste a screenshot, with Ctrl+V, Cmd+V or the button. Or try the example. The page opens PNG, JPEG, WebP, AVIF, GIF and BMP, and HEIC only in a browser that can show it; of a moving picture it shows the first one and says so.
 2. **Straighten and scale.** Turn the page upright. If it lies askew, press the two ends of a line that should be level or upright. Say millimeters or inches, and, if the drawing does not name its projection and you want the part built, where the view from above stands. Then mark a long dimension and type its number: that is the scale. When the page has read the drawing, it says what it found: the scale is set when the title block and the lengths say the same, else it asks. For a scan it always asks. A moved end of the scale can be put back.
 3. **Look at what was read.** What does not fit or has no line stands on top. Press a size to see its place, how sure the page is, why it doubts, and what else it could be. "Yes, this is right" confirms it and opens the next one; you can correct every value. "Confirm all that fit" confirms the others after a question that lists them with count, tolerance and words; a size with a fit, a limit or the like beside it needs a look of its own, and so does each size from a scan. Texts that were not taken as sizes stand below the list. You can also put the readings away and mark by hand: once anything was changed or saved, the page asks first, and what you have confirmed and the scale stay.

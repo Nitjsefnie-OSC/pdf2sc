@@ -105,6 +105,17 @@ What it cannot do:
 
 Look over the whole drawing for sizes that are not in the list. How many it reads right, wrong and not at all: [the table](decisions/5-scans.md). `node web/tests/scans.mjs target/web-page target/smoke google-chrome 0 -v` measures the first row of it and lists what is not right.
 
+### A clean picture of one flat outline
+
+Such a screenshot has a reader of its own (`web/page/flat*.js`), before the one above:
+
+1. The thick dark lines are the outline. It has to be one closed way of straight edges.
+2. The thin lines with arrows are dimension lines. The place of their ends says which edge, or which two corners, each one measures.
+3. The numbers and the lengths of their lines agree on one scale. Nobody sets it.
+4. The corners are worked out from the sizes. What follows from others is filled in, with the reason. What does not fit, is missing, or can be read in two ways is asked.
+
+What counts as read, and what is asked: [the decision](decisions/31-outline-to-part.md). `node web/tests/flat.mjs target/web-page` takes away, blurs and changes one size after the other of a plate of ours: the same part has to come out, or a question. When something else is on the picture, such as a hole or a round corner, this reader leaves it to the one above.
+
 ## What it does not read
 
 - Handwriting, and small or hand-made letters on a scan.

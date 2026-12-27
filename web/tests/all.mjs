@@ -11,7 +11,7 @@ const [dir, out, chrome = "google-chrome"] = process.argv.slice(2);
 const here = (name) => new URL(name, import.meta.url);
 const jobs = [[here("../../format/test.mjs")], [here("values.mjs"), dir], [here("kept.mjs"), dir], [here("made-up.mjs"), dir], [here("layers.mjs"), dir], [here("entries.mjs"), dir], [here("rows.mjs"), dir], [here("reading.mjs"), dir, join(out, "drawings")]];
 // The hostile files first: they take longest.
-for (const file of ["hostile.mjs", "smoke.mjs", "pictures.mjs", "people.mjs", "leaving.mjs", "reads.mjs", "looks.mjs", "fonts.mjs", "scan-ui.mjs"]) {
+for (const file of ["hostile.mjs", "smoke.mjs", "pictures.mjs", "people.mjs", "leaving.mjs", "reads.mjs", "looks.mjs", "fonts.mjs", "scan-ui.mjs", "flat-ui.mjs"]) {
   const names = [...(await readFile(here(file), "utf8")).matchAll(/^await test\("([^"]+)"/gm)].map((m) => m[1]).reverse();
   if (!names.length) throw new Error(`${file} has no test`);
   jobs.push(...names.map((name) => [here(file), dir, out, chrome, name]));
@@ -23,6 +23,8 @@ jobs.push([here("told.mjs"), dir]);
 jobs.push([here("saves.mjs"), dir]);
 // The scans, each kind by itself: these take long too, so they begin early.
 jobs.splice(12, 0, ...[...KINDS.keys(), "public"].map((kind) => [here("scans.mjs"), dir, out, chrome, String(kind)]));
+// A clean picture with one flat outline (#31), each kind of trouble by itself.
+jobs.splice(12, 0, ...["gone", "bare", "blurred", "wrong", "few", "file", "others"].map((group) => [here("flat.mjs"), dir, group]));
 let failed = 0;
 const worker = async () => {
   for (let job = jobs.shift(); job; job = jobs.shift()) {

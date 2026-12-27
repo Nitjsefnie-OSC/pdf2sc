@@ -7,9 +7,10 @@ import * as engine from "./engine.js";
 import { choose, showStep2, startMark, startOther, stopMark } from "./mark.js";
 import { propose, setUnit, showReading, startProposals } from "./proposals.js";
 import { showSave, startSave } from "./save.js";
+import { showForPart } from "./for-part.js";
 import { orScan } from "./scan-page.js";
 import { showScale, startScale, stopScale } from "./scale.js";
-import { chooseFlat, isFlat, leaveFlat, showFlat, showWay, startFlat } from "./flat-page.js";
+import { chooseFlat, isFlat, leaveFlat, returnFlat, showFlat, showWay, startFlat } from "./flat-page.js";
 import schemas from "./schema.js";
 import { Stage } from "./stage.js";
 import { $, app, ask, hasMarks, isChanged, isTyped, mayLeave, newWork, onPoints, say, stopTask } from "./work.js";
@@ -30,6 +31,11 @@ const WHAT = {
   3: "Save your work.",
 };
 
+function showLast() {
+  showSave();
+  showForPart();
+}
+
 function step(n, focus = true) {
   leaveFlat();
   stopTask();
@@ -40,7 +46,7 @@ function step(n, focus = true) {
     if (Number(b.dataset.step) === n) b.setAttribute("aria-current", "step");
     else b.removeAttribute("aria-current");
   }
-  ({ 1: showScale, 2: showStep2, 3: showSave })[n]();
+  ({ 1: showScale, 2: showStep2, 3: showLast })[n]();
   const proposals = app.work.dimensions.some((d) => d.read_by.who === "reader" && !d.confirmed);
   say(proposals && n < 3 ? { 1: WHAT.read, 2: WHAT.look }[n] : n === 1 && app.work.drawing.kind !== "pdf" ? WHAT.picture : WHAT[n]);
   if (focus) {
@@ -333,6 +339,12 @@ function start() {
   startFlat(async () => {
     if (await mayLeave()) step(1);
   });
+  $("to-list").onclick = () => {
+    stopTask();
+    returnFlat();
+  };
+  // The tick for the lines decides whether there can be a part.
+  $("keep-lines").addEventListener("change", showForPart);
   showWay("open");
   startOpening();
   addEventListener("beforeunload", (e) => {

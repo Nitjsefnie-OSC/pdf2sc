@@ -114,7 +114,7 @@ export function fileOf(work, state, now, thickness, keyOf, k = 1) {
   if (scale) [scale.from, scale.to] = pointsOf(state, longest, at, page).map(out);
   const corner = (i) => out([at.x[shape.levels.x[i]], at.y[shape.levels.y[i]]]);
   const lines = [{ width: round(2 * state.half * k), dash: "none", lines: shape.sides.map(({ a, b }) => [...corner(a), ...corner(b)]), arcs: [] }];
-  return { work: { ...work, drawing: { ...work.drawing, unit, scale: scale ?? null, lines }, dimensions } };
+  return { work: { ...work, drawing: { ...work.drawing, turn: 0, unit, scale: scale ?? null, lines }, dimensions } };
 }
 
 // How large the part is, for the last look: "80 x 58 x 10 mm".

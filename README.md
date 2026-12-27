@@ -2,7 +2,7 @@
 
 You have a drawing on paper or as a scan, and you want the part in [SolidCraft](https://solidcraft.io) with sizes that you can change. pdf2sc is meant to read the drawing, show you every dimension that it found, let you correct them, and then build the part.
 
-**[Try the web page](https://labs.craftydevs.org/pdf2sc/)**: drop a drawing. The page reads the sizes of a PDF from a CAD program by itself, and you confirm each one ([how](docs/reading.md)). On a scan it finds printed sizes too, but it can misread them: you compare each one with its piece of the picture and mark what is missing. Nothing is uploaded ([more](docs/web-page.md)).
+**[Try the web page](https://labs.craftydevs.org/pdf2sc/)**: drop a drawing. The page reads the sizes of a PDF from a CAD program by itself, and you confirm each one ([how](docs/reading.md)). From a clean screenshot of one flat outline with straight edges it reads the outline too: you look at one list, type the thickness, and the plugin builds the part. On any other scan or picture it finds printed sizes, but it can misread them: you compare each one with its piece of the picture and mark what is missing. Nothing is uploaded ([more](docs/web-page.md)).
 
 [![The page with a drawing of a plate: seven sizes are read and marked, none is confirmed yet](docs/page.png)](https://labs.craftydevs.org/pdf2sc/)
 
@@ -10,7 +10,7 @@ You have a drawing on paper or as a scan, and you want the part in [SolidCraft](
 
 How well the page reads clean CAD drawings is [measured](docs/results.md), on one style of drawing and simple parts: nearly every size is read right there. Whether a part can be built again from those sizes is measured too, with a builder that rather refuses than guesses. It refuses most shapes that are more than a profile, a plate or a shaft.
 
-The [plugin for SolidCraft](docs/plugin.md) makes the sizes that you confirmed on the page named parameters of your design, and builds simple plates, brackets and turned parts from them. It says before what it will build, and refuses what it does not understand. It has no release yet: who wants to try it builds it.
+The [plugin for SolidCraft](docs/plugin.md) makes the sizes that you confirmed on the page named parameters of your design, and builds simple plates, brackets, turned parts and flat parts from them. It says before what it will build, and refuses what it does not understand. It has no release yet: who wants to try it builds it.
 
 ## What it should do
 

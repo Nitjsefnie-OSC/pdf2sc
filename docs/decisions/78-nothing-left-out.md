@@ -14,6 +14,7 @@
 | A shape as wide as the page that is not the frame | A question |
 | A closed shape in other kinds of lines, in line with a view and outside of all, also with edges inside of it, and when the lines of a size touch it | A question |
 | A closed shape in other kinds of lines, in line with no view, such as a table or the sign of the projection | Counted and named, with the place of the largest one |
+| The plain frame of the sheet in another kind of line, when it is the only such shape: it runs along all four edges of the page, around every view and every mark of a size, with no table on it | Named as the frame, and not under "Not built" |
 | Lines in other kinds beside the views that close nothing and belong to no size, such as a view whose outline has a gap | Counted and named, with the place of the largest group |
 | More lines close to each other than the plugin can look through | A question (plugin only) |
 | The same, when it hangs on the frame of the sheet | A question (plugin only, the test builder knows no frame) |

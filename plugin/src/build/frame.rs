@@ -20,11 +20,18 @@ pub struct Left {
     /// Closed shapes in other kinds of lines, in line with no view, and the largest of those that go around no view.
     pub shapes: usize,
     pub largest: Option<[f64; 4]>,
+    /// One of these shapes is the plain frame of the sheet and nothing else.
+    pub plain_frame: bool,
     /// The lines in other kinds that close nothing.
     pub loose: Group,
 }
 
 impl Left {
+    /// The only shape is the frame: that is said in its own words, because it is no part of anything that could be built.
+    pub fn framed(&self) -> bool {
+        self.plain_frame && self.shapes == 1
+    }
+
     pub fn count_shape(&mut self, b: [f64; 4], around_a_view: bool) {
         self.shapes += 1;
         let size = |b: &[f64; 4]| (b[2] - b[0]).max(b[3] - b[1]);
@@ -49,7 +56,7 @@ impl Left {
             let what = "in small marks beside the views, such as the ends of a section line";
             out.push(format!("{} {what}", line(self.small)));
         }
-        if self.shapes > 0 {
+        if self.shapes > 0 && !self.framed() {
             let (what, the) = match self.shapes {
                 1 => ("1 closed shape in another kind of line".into(), "it is"),
                 n => (
@@ -109,6 +116,27 @@ fn frame(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Option<[f64; 4]> 
         .flat_map(|s| &s.points)
         .all(inside)
         .then_some(out)
+}
+
+/// What is not built, and the frame, which nobody has to look for in it.
+pub fn with_frame(not: String, framed: bool) -> String {
+    let frame = "The one shape around everything on the sheet is taken for its frame.";
+    match (framed, not.is_empty()) {
+        (false, _) => not,
+        (true, true) => frame.into(),
+        (true, false) => format!("{not} {frame}"),
+    }
+}
+
+/// Whether a closed shape is the frame: it runs along all four edges of the page, around every view and every mark of a size.
+pub fn is_frame(
+    b: &[f64; 4],
+    (groups, sizes, views): (&[Group], &[Given], &[View]),
+    page: [f64; 4],
+) -> bool {
+    let around = |v: &View| b[0] < v.x0 && b[1] < v.y0 && v.x1 < b[2] && v.y1 < b[3];
+    let same = |f: [f64; 4]| (0..4).all(|k| near(f[k], b[k], TOUCH));
+    views.iter().all(around) && frame(groups, sizes, page).is_some_and(same)
 }
 
 /// How far a place is from a line with two ends.

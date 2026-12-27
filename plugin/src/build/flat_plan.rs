@@ -64,6 +64,7 @@ pub fn flat_plan(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>
         assumed.push(ASSUMED.into());
     }
     Ok(Plan {
+        framed: false,
         not,
         over,
         assumed,

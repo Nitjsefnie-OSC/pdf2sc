@@ -3,9 +3,9 @@
 //! Provenance: original code; plane geometry.
 
 use super::closed::closed_shapes;
-use super::frame::{Left, SMALL, encloses_nothing, from_line, place};
+use super::frame::{Left, SMALL, encloses_nothing, from_line, is_frame, place};
 use super::page::{Arc, Bounds, Group, Line, P, TOUCH, View, bounds, near};
-use super::{Res, stop};
+use super::{Given, Res, stop};
 
 /// More views than a part has sides that a sheet shows are refused later (sides.rs).
 const SIDES: usize = 5;
@@ -115,13 +115,14 @@ pub fn views_among(all: Vec<Heap>, page: Bounds, left: &mut Left) -> Res<Vec<Hea
 /// builder: that is a question. A closed shape in line with no view is counted in `left`. `gone`: the lines that were taken
 /// for the frame.
 pub fn no_other_view(
-    groups: &[Group],
+    (groups, sizes): (&[Group], &[Given]),
     outline: &Group,
     gone: &Group,
     views: &[View],
     page: Bounds,
     left: &mut Left,
 ) -> Res<()> {
+    let all_groups = groups;
     let kind = |g: &Group| (g.width, g.dash, g.chain);
     // One shape can have lines in two widths.
     let others = [(false, false), (true, false), (true, true)].map(|how| {
@@ -163,6 +164,15 @@ pub fn no_other_view(
     };
     for groups in others {
         let mut found = find(&groups, "a view in another kind of line")?;
+        // With a table on it, or another frame in it, it is more than a frame.
+        if let [b] = found
+            .parts
+            .iter()
+            .filter(|b| !inside(b))
+            .collect::<Vec<_>>()[..]
+        {
+            left.plain_frame |= is_frame(b, (all_groups, sizes, views), page);
+        }
         for b in found.whole.into_iter().filter(|b| !inside(b)) {
             left.count_shape(b, around(&b));
         }

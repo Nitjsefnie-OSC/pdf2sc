@@ -8,7 +8,7 @@ use super::beyond::no_line_beyond;
 use super::flat::is_flat;
 use super::flat_plan::flat_plan;
 use super::follows::{COUNT, MIDDLE, WHICH};
-use super::frame::located;
+use super::frame::{located, with_frame};
 use super::given::{Sizes, Turn, groups, sizes_of};
 use super::look_hidden::{ASSUMED, bare};
 use super::look_thread::threaded;
@@ -40,6 +40,8 @@ pub struct Plan {
     pub assumed: Vec<String>,
     /// The lines that are passed over, though they could be edges.
     pub over: Vec<String>,
+    /// The one closed shape around everything is the frame of the sheet.
+    pub framed: bool,
     pub steps: Vec<Step>,
     /// The sizes of the drawing that the builder went by.
     pub sizes: Vec<usize>,
@@ -309,6 +311,7 @@ fn made(file: &File, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
     let mut not = left_out(file, &sizes, aside, &draft.steps);
     not.extend(draft.not);
     let beside = beside_the_views(&left.loose, &known, &views, &threads, page);
+    let framed = left.framed();
     let left = left.told(page).into_iter().chain(beside);
     not.extend(left.map(|text| on_part(&text, d)));
     let taps = sizes.iter().filter_map(|s| Some((s.size, s.tap.clone()?)));
@@ -317,6 +320,7 @@ fn made(file: &File, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
         assumed.push(ASSUMED.into());
     }
     Ok(Plan {
+        framed,
         not,
         over,
         assumed,
@@ -383,7 +387,7 @@ impl Plan {
         [
             format!("Will be built: {}.", list(&self.will)),
             assumed,
-            not,
+            with_frame(not, self.framed),
         ]
     }
 

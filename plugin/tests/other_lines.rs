@@ -124,6 +124,38 @@ fn a_closed_shape_in_line_with_nothing_is_named() {
     );
 }
 
+#[test]
+fn a_plain_frame_is_named_as_what_it_is_and_nothing_else_is_taken_for_one() {
+    const FRAME: &str = "The one shape around everything on the sheet is taken for its frame.";
+    // The page of the shaft is as large as that of the plate.
+    let page = &shaft()["drawing"]["page"];
+    let [wide, high] = ["width", "height"].map(|k| page[k].as_f64().unwrap());
+    let edge = common::rectangle(20.0, 20.0, wide - 20.0, high - 20.0);
+    let text = told(&with(shaft(), 0.7, "none", &edge));
+    assert!(text.contains(FRAME), "{text}");
+    assert!(!text.contains("closed shape"), "{text}");
+    // A shape around the views that is not along the edges of the page, a table on the frame, a second frame, and
+    // another shape beside it: each stands in the list of what is not built.
+    let around = common::rectangle(190.0, 240.0, 520.0, 400.0);
+    let table = [
+        [wide - 220.0, high - 20.0, wide - 220.0, high - 90.0],
+        [wide - 220.0, high - 90.0, wide - 20.0, high - 90.0],
+    ];
+    let inner = common::rectangle(34.0, 34.0, wide - 34.0, high - 34.0);
+    let other = lines_of(&[[900.0, 100.0], [1000.0, 100.0], [900.0, 190.0]]);
+    for lines in [
+        around,
+        [edge.clone(), table.to_vec()].concat(),
+        [edge.clone(), inner].concat(),
+        [edge, other].concat(),
+    ] {
+        let text = told(&with(shaft(), 0.7, "none", &lines));
+        assert!(!text.contains(FRAME), "{text}");
+        assert!(text.contains("Not built: "), "{text}");
+        assert!(text.contains("closed shape"), "{text}");
+    }
+}
+
 /// Ø44 x 38 as a section, 5 points for a mm, with a bore of Ø20 that is 14 deep, and in its floor one of Ø10 down to 30.
 /// The note belongs to this one of the sizes: 38, 14, 30, Ø44, Ø20, Ø10. `turned`: the bore is open at the right.
 fn blind(turned: bool, note: &str, of: usize) -> Value {

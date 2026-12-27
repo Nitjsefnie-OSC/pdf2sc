@@ -1,0 +1,122 @@
+//! From the confirmed sizes and the lines of a drawing to the steps that build its part (#7): plates,
+//! brackets and stepped blocks with holes and windows, and turned parts. What it does not know, what is
+//! missing and what could mean two things ends with a reason that names the size or the place.
+//! Provenance: original code, the same rules as tools/roundtrip of this repository; what each means is in
+//! docs/results.md.
+
+pub mod corners;
+pub mod explain;
+pub mod look;
+pub mod num;
+pub mod outer;
+pub mod page;
+pub mod places;
+pub mod plan;
+pub mod prism;
+pub mod sheet;
+pub mod sides;
+pub mod steps;
+pub mod turned;
+pub mod windows;
+
+use crate::file::Kind;
+use num::Num;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// Why the part is not built.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stop {
+    /// The rule, in the words of tools/roundtrip where that has it too.
+    pub rule: String,
+    /// Which size or place: `{3}` stands for size 3, `<12.5>` for so many points on the page.
+    pub about: String,
+}
+
+pub type Res<T> = Result<T, Stop>;
+
+pub fn stop(rule: &str, about: &str) -> Stop {
+    Stop {
+        rule: rule.into(),
+        about: about.into(),
+    }
+}
+
+/// So long on the page: what that is on the part is said later, where the scale is known.
+fn measured(points: f64) -> String {
+    format!("<{points:.2}>")
+}
+
+/// How deep a hole is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Depth {
+    pub size: usize,
+    /// In mm.
+    pub value: f64,
+}
+
+impl Depth {
+    pub fn num(&self) -> Num {
+        Num::size(self.size, self.value)
+    }
+}
+
+/// A confirmed size of the drawing.
+#[derive(Clone, Debug)]
+pub struct Given {
+    /// Its number in the file.
+    pub size: usize,
+    pub kind: Kind,
+    /// In mm.
+    pub value: f64,
+    pub words: Option<String>,
+    pub count: u32,
+    pub points: Vec<page::P>,
+    pub depth: Option<Depth>,
+}
+
+impl Given {
+    pub fn num(&self) -> Num {
+        Num::size(self.size, self.value)
+    }
+
+    fn name(&self) -> String {
+        format!("{{{}}}", self.size)
+    }
+
+    fn what(&self) -> &'static str {
+        if self.kind == Kind::Radius {
+            "radius"
+        } else {
+            "diameter"
+        }
+    }
+}
+
+/// What a builder makes of the views.
+pub struct Draft {
+    pub kind: &'static str,
+    /// What will be built, one line for each.
+    pub will: Vec<String>,
+    /// Plain names for the sizes, from what they are on the part.
+    pub roles: BTreeMap<usize, String>,
+    pub steps: Vec<steps::Step>,
+    holes: usize,
+}
+
+impl Draft {
+    fn new(kind: &'static str) -> Self {
+        Draft {
+            kind,
+            will: Vec::new(),
+            roles: BTreeMap::new(),
+            steps: Vec::new(),
+            holes: 0,
+        }
+    }
+
+    fn next_hole(&mut self) -> usize {
+        self.holes += 1;
+        self.holes
+    }
+}

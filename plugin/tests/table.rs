@@ -106,11 +106,11 @@ fn names_are_plain_and_allowed() {
         (Some("../;'\""), "length_3"),
         (None, "length_3"),
     ] {
-        let name = names::propose(words, Kind::Length, 3);
+        let name = names::propose(words, None, Kind::Length, 3);
         assert_eq!(name, want);
         assert_eq!(names::check(&name), Ok(()));
     }
-    let long = names::propose(Some(&"ü".repeat(80)), Kind::Length, 1);
+    let long = names::propose(Some(&"ü".repeat(80)), None, Kind::Length, 1);
     assert!(long.len() <= 50 && names::check(&long).is_ok());
     let used = HashSet::from(["a".to_string(), "a_2".to_string()]);
     assert_eq!(names::free("a".into(), &used), "a_3");
@@ -132,13 +132,10 @@ fn made(calls: &[table::Call]) -> Vec<Parameter> {
     let text = |c: &table::Call, k: &str| c.args[k].as_str().unwrap().to_string();
     calls
         .iter()
-        .map(|c| Parameter {
-            name: text(c, "name"),
-            expression: text(c, "expression"),
-            value: c.value,
-            unit: text(c, "unit"),
-            comment: text(c, "comment"),
-            user: true,
+        .map(|c| {
+            let [name, expression, unit, comment] =
+                ["name", "expression", "unit", "comment"].map(|k| text(c, k));
+            Parameter::new(&name, &expression, c.value, &unit, &comment, true)
         })
         .collect()
 }
@@ -187,7 +184,8 @@ fn the_same_name_twice_and_a_hostile_name() {
         (Some("5b0c9e2f7a41d836"), "aaaaaaaaaaaa", 1)
     );
     assert_eq!(
-        mark.text, design[0].comment,
+        mark.text,
+        design[0].comment(),
         "a name cannot end the mark or start another"
     );
 }

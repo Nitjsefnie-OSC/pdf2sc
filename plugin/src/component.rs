@@ -1,14 +1,16 @@
-//! The glue to SolidCraft: the four entries, and the panel that the manifest declares. Only the
+//! The glue to SolidCraft: the five entries, and the panel that the manifest declares. Only the
 //! WebAssembly build has it; what it calls is tested natively in the other modules.
 //! Provenance: original code against SolidCraft's interface (wit/plugin.wit).
 
 wit_bindgen::generate!({ path: "wit", world: "pdf2sc" });
 
+use crate::build::stop;
 use crate::design::{self, Parameter};
 use crate::file::{self, Refused};
 use crate::kept::{self, Kept};
 use crate::manifest::FOLDER;
 use crate::panel::{self, PANEL};
+use crate::part::Part;
 use crate::table;
 use craft::plugin::types::{Datum, FieldFailure, PluginError, Value as Cell};
 use craft::plugin::ui::{
@@ -30,12 +32,12 @@ fn invalid(field: &str, reason: impl Into<String>) -> PluginError {
     })
 }
 
-fn run(command: &str, args: &Value) -> Result<Value, PluginError> {
+pub fn run(command: &str, args: &Value) -> Result<Value, PluginError> {
     let reply = commands::run(command, &args.to_string())?;
     serde_json::from_str(&reply).map_err(|e| invalid(command, e.to_string()))
 }
 
-fn read_design() -> Result<Vec<Parameter>, PluginError> {
+pub fn read_design() -> Result<Vec<Parameter>, PluginError> {
     let replies = design::SOURCES
         .iter()
         .map(|s| run("parameters.list", &json!({"filter": s})))
@@ -62,17 +64,17 @@ fn write(cells: Vec<(String, String)>) -> Result<(), PluginError> {
 }
 
 /// Keeps the table and shows it.
-fn show(kept: &Kept, rows: &[table::Row], status: &str) -> Result<Value, PluginError> {
+pub fn show(kept: &Kept, rows: &[table::Row], status: &str) -> Result<Value, PluginError> {
     let record = kept.save().map_err(PluginError::Unsupported)?;
     user_storage::set(kept::KEY, &record)?;
     ui::clear_data(PANEL)?;
-    write(panel::cells(rows, status, &kept.about))?;
+    write(panel::cells(rows, status, kept))?;
     ui::show_panel(PANEL, true)?;
-    Ok(panel::reply(rows, status, &kept.about))
+    Ok(panel::reply(rows, status, kept))
 }
 
 /// Says why nothing was done. The table stays as it is.
-fn say(status: &str) -> Result<Value, PluginError> {
+pub fn say(status: &str) -> Result<Value, PluginError> {
     write(panel::status_cells(status))?;
     ui::show_panel(PANEL, true)?;
     Ok(json!({"done": false, "status": status}))
@@ -160,12 +162,16 @@ fn open(params: &Value) -> Result<Value, PluginError> {
     }
     let design = read_design()?;
     table::start(&mut kept, &design);
+    if kept.save().is_err() {
+        // The table is what counts: a drawing with very many lines leaves no room for the plan of its part.
+        kept.part = Part::Cannot(stop("more lines than the plugin can keep", ""));
+    }
     let rows = table::rows(&kept, &design);
     show(&kept, &rows, &panel::opened(&rows, &kept, name.as_deref()))
 }
 
 /// The table that was opened for this design; else what to do.
-fn opened() -> Result<Result<(Kept, Vec<Parameter>), &'static str>, PluginError> {
+pub fn opened() -> Result<Result<(Kept, Vec<Parameter>), &'static str>, PluginError> {
     let Some(kept) = user_storage::get(kept::KEY)?.and_then(|t| Kept::load(&t)) else {
         return Ok(Err("Open a file first."));
     };
@@ -231,8 +237,17 @@ fn make() -> Result<Value, PluginError> {
             return Ok(json!({"done": false, "status": why}));
         }
     };
+    let failed = apply(&calls)?;
+    let design = read_design()?;
+    table::finish(&mut kept, &design);
+    let rows = table::rows(&kept, &design);
+    show(&kept, &rows, &panel::made(&calls, &rows, &failed))
+}
+
+/// Makes and changes parameters. Gives the features that SolidCraft could not build again with them.
+pub fn apply(calls: &[table::Call]) -> Result<Vec<String>, PluginError> {
     let mut failed: Vec<String> = Vec::new();
-    for call in &calls {
+    for call in calls {
         let reply = run(call.command, &call.args)?;
         let got = reply.get("value").and_then(Value::as_f64);
         if let Some(want) = call.value
@@ -252,10 +267,7 @@ fn make() -> Result<Value, PluginError> {
             }
         }
     }
-    let design = read_design()?;
-    table::finish(&mut kept, &design);
-    let rows = table::rows(&kept, &design);
-    show(&kept, &rows, &panel::made(&calls, &rows, &failed))
+    Ok(failed)
 }
 
 impl exports::craft::plugin::entry::Guest for Plugin {
@@ -267,6 +279,7 @@ impl exports::craft::plugin::entry::Guest for Plugin {
             "tick" => tick(&params),
             "rename" => rename(&params),
             "make" => make(),
+            "build" => crate::assemble::build(),
             _ => Err(invalid("entry", "There is no such entry.")),
         }?;
         Ok(reply.to_string())

@@ -61,7 +61,7 @@ fn without_a_key_the_person_chooses_between_the_same_and_a_new_size() {
     table::tick(&mut kept, &design, "d3").unwrap();
     let same = make(&mut kept, &design);
     assert_eq!(same.len(), 3);
-    assert!(same[2].comment.contains("named \"slot width\""));
+    assert!(same[2].comment().contains("named \"slot width\""));
 }
 
 #[test]
@@ -201,14 +201,7 @@ fn a_tick_to_change_a_parameter_is_no_tick_for_a_new_one() {
 
 #[test]
 fn the_status_does_not_count_what_was_just_made() {
-    let mine = Parameter {
-        name: "plate_length".into(),
-        expression: "50 mm".into(),
-        value: Some(50.0),
-        unit: "mm".into(),
-        comment: String::new(),
-        user: true,
-    };
+    let mine = Parameter::new("plate_length", "50 mm", Some(50.0), "mm", "", true);
     let (mut kept, _) = open(&old_plate(), std::slice::from_ref(&mine));
     let calls = table::calls(&mut kept, std::slice::from_ref(&mine)).unwrap();
     let design = make(&mut kept, &[mine]);
@@ -230,7 +223,8 @@ fn the_status_does_not_count_what_was_just_made() {
 fn the_status_counts_every_size_that_is_left_out() {
     let mut design = made(&plate());
     design.truncate(1);
-    design[0].comment = String::new();
+    let p = &design[0];
+    design[0] = Parameter::new(&p.name, &p.expression, p.value, &p.unit, "", true);
     let (mut kept, _) = open(&plate(), &design);
     let calls = table::calls(&mut kept, &design).unwrap();
     let design = make(&mut kept, &design);

@@ -169,6 +169,8 @@ export async function begin(name, { width = 1280, height = 900, scale = 1, mobil
     await send("Page.navigate", { url: site.url });
     await until(`!!${h.id("status")}`);
     await h.says("Ready.");
+    // The browser itself asks for the icon, on a busy computer only after the page is ready.
+    for (let i = 0; i < 50 && !requests.some((r) => r.includes("/icon.svg")); i += 1) await sleep(100);
     loaded = requests.length;
   };
   await h.load();

@@ -100,7 +100,6 @@ function read(blank = false) {
     Object.assign(d, { about: $("about").value, unit: null, name: old?.name ?? null, text: $("note").value.trim() });
     return d.text ? { d } : { error: "Type what the note says.", field: "note" };
   }
-  if (kind !== "angle" && !unit && !blank) return { error: "First choose millimeters or inches in step 1.", field: "value" };
   if (blank) {
     if (points.length || d.name) return { d };
     return { error: "Type what this size is, such as: thickness of the plate.", field: "name" };

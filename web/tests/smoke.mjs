@@ -41,9 +41,7 @@ await test("the whole work with a mouse", {}, async (h) => {
   await press(plate(0, 40));
   await press(plate(120, 40));
   await type("distance", "120");
-  await run(`${h.id("scale-form")}.requestSubmit()`);
-  assert.match(await text("scale-error"), /First choose millimeters or inches/);
-  await run(`document.querySelector('[name="unit"][value="mm"]').click()`);
+  assert.equal(await text("unit-why"), "From the drawing.");
   await run(`${h.id("scale-form")}.requestSubmit()`);
   await says("The scale is set.");
   assert.match(await text("scale-now"), /marked length is 120 mm/);

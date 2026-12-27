@@ -20,6 +20,22 @@ const FRACTION = String.raw`(?:\d+[ -])?\d+[/\u2044]\d+`;
 const PITCH = String.raw`(?:#\d{1,2}|(?:\d+[ -])?\d+[/\u2044](?:2|4|8|16|32|64)|\d*\.\d+|\d{1,2}) ?- ?\d{1,2}(?:\.5)?`;
 const BARE = /^(?:#\d{1,2}|(?:\d+[ -])?\d+[/\u2044](?:2|4|8|16|32|64)) ?- ?\d{1,2}(?: ?-? ?[123][AB])?$/;
 const TAPPED = String.raw`(?:THREAD(?:S|ED)?|THDS?|THRDS?|TAP(?:PED)?)\b`;
+// The numbered sizes with their threads for an inch, coarse, fine and extra fine: 6-32 needs no letters UNC, which are
+// "optionally followed". Source: en.wikipedia.org/wiki/Unified_Thread_Standard, "Designation", read 2026-12-26.
+const NUMBERED = String.raw`(?:0-80|1-(?:64|72)|2-(?:56|64)|3-(?:48|56)|4-(?:40|48)|5-(?:40|44)|6-(?:32|40)|8-(?:32|36)|10-(?:24|32)|12-(?:24|28|32))(?: ?-? ?[123][AB])?`;
+// British Association threads go from 0BA to 22BA: en.wikipedia.org/wiki/British_Association_screw_threads, read 2026-12-26.
+const ASSOCIATION = String.raw`(?:1?\d|2[0-2]) ?B\.?A(?:\.|\b)`;
+const SHORT = new RegExp(String.raw`^(?:${NUMBERED}|${ASSOCIATION})(?: (?:TAP|THRU|THROUGH|LH|RH|TYP|REF)\b.*)?$`);
+// What stands before a thread: TAP 1/4-20, DRILL AND TAP M6, TAPPED THRU 8-32.
+const LEAD = /^(?:DRILL(?:ED)? ?(?:AND|&|,|\+) ?)?(?:TAP(?:PED)?|THREAD(?:ED)?|THDS?|THRDS?)\b[ .:,-]*(?:THRU(?: ALL)?\b[ ,]*)?/;
+// A hole that a screw goes through: the thread is the one of the screw.
+const CLEARANCE = /^CLEARANCE(?: HOLES?)?(?: FOR)? (.+)$|^(.+?) CLEARANCE(?: HOLES?)?$/;
+// The number at one of these words is the diameter of a hole: "drill 6 holes of 6.8mm diameter" is how
+// en.wikipedia.org/wiki/Engineering_drawing_abbreviations_and_symbols says 6-⌀6.8. Not of a tool, a bar or a depth.
+const CUT = String.raw`(?:DRILL(?:ED)?|REAM(?:ED)?|BORED?)\b(?!-)`;
+const CUTS = String.raw`${CUT}(?: ?(?:AND|&|\+) ?${CUT})*`;
+const HOLE = new RegExp(String.raw`(?<![A-Z-])(?<!\bTAP )${CUTS}(?! ?(?:RODS?|BUSH|JIG|POINT|TIP|BITS?|SIZE|DEPTH|DEEP|LENGTH|STOP))`, "g");
+export const CUTTING = new RegExp(String.raw`^(?:${CUTS}|(?:DRILL(?:ED)? ?(?:AND|&|\+) ?)?(?:TAP(?:PED)?|THREAD(?:ED)?))[:,]?$`, "i");
 const MEASURE = /\b(?:LENGTH|LG|LONG|DEPTH|DRILL)\b/;
 const WORDED = new RegExp(String.raw`^(?:(?:${PITCH}(?: ?-? ?[123][AB])?|M\d+(?:[.,]\d+)?(?: ?[X×] ?\d+(?:[.,]\d+)?)?)"? ?(?:PIPE )?|(?:${FRACTION}|\d*\.\d+)"? ?PIPE (?!.*${MEASURE.source}))${TAPPED}.{0,40}$`);
 const TIMES_BEFORE = /^(\d{1,3}) ?(?:[X×] ?|(?:HOLES?|PLACES?|PLCS?\.?)[ ,:-]{1,3})(?=[#MGT\d.])/;
@@ -36,7 +52,7 @@ const TIMES = /^\(?(\d{1,3}) ?(?:[X×]|PLACES?|PLCS?\.?|HOLES?)\)?$/;
 // R10 alone is a radius and M6 a thread, no fit.
 const WORD = new RegExp(String.raw`^(?!S?R ?\d|M\d)\(?(?:(?:${BEHIND})(?![A-Z])[ ,]*)+\)?$`);
 
-const tidy = (s) => s.replace(/\s+/g, " ").replace(/[\u2300\u2205\u00f8\u03a6\u03c6\u0278]/g, "Ø").replace(/[\u2010-\u2013\u2212]/g, "-").replace(/\u00ba/g, "°").replace(/\+ ?\/ ?- ?/g, "±")
+export const tidy = (s) => s.replace(/\s+/g, " ").replace(/[\u2018\u2019\u2032]/g, "'").replace(/[\u201c\u201d\u2033]|''/g, '"').replace(/[\u2300\u2205\u00f8\u03a6\u03c6\u0278]/g, "Ø").replace(/[\u2010-\u2013\u2212]/g, "-").replace(/\u00ba/g, "°").replace(/\+ ?\/ ?- ?/g, "±")
   .replace(/%%c/gi, "Ø").replace(/%%d/gi, "°").replace(/%%p/gi, "±").trim();
 // Letter by letter, so that each one keeps its place.
 const upperOf = (s) => [...s].map((c) => (c.toUpperCase().length === c.length ? c.toUpperCase() : c)).join("");
@@ -164,18 +180,28 @@ function size(r, whole, unit) {
   }
   return [{
     kind, about: null, text: plain, value, tolerance: value === null ? null : parsed.tolerance ?? null, count: n >= 1 ? n : 1, others, hints, sure, words: together(...words), look,
+    unit: own ? (/mm/i.test(own) ? "mm" : "inch") : null, // what stands at the number itself
     reference: inner !== whole || /REF/.test(behind), signed: Boolean(sign) || angle || kind !== "length",
   }];
 }
 
-// The same size in a second unit, in square brackets: .313[7.95]. Is it the same?
-function second(read, inside) {
+// The same size in a second unit, in square brackets: .313[7.95]. Is it the same? Then the two numbers say the unit of the
+// first one, also when it is not written.
+function second(read, inside, unit) {
   const [main] = read ?? [];
   if (!main || main.kind === "note") return read;
   const told = inside.map((s) => s.trim()).join(" ");
   const n = Number(told.replace(/[^\d.,]/g, "").replace(",", "."));
   const near = (a) => Math.abs(a - n) <= 0.01 * n;
-  if (inside.length === 1 && main.value && (near(main.value * 25.4) || near(main.value / 25.4))) main.hints.push(`Beside it stands the same size in another unit: ${told}.`);
+  if (inside.length === 1 && main.value && (near(main.value * 25.4) || near(main.value / 25.4))) {
+    main.unit ??= near(main.value * 25.4) ? "inch" : "mm";
+    main.hints.push(`Beside it stands the same size in another unit: ${told}.`);
+    if (unit && main.unit !== unit) {
+      const [own, set] = unit === "mm" ? ["inches", "millimeters"] : ["millimeters", "inches"];
+      main.hints.push(`So the first number is in ${own}, but the drawing is set to ${set}.`);
+      Object.assign(main, { sure: main.sure * 0.6, look: true });
+    }
+  }
   else {
     main.hints.push(`Beside it stands ${told}, which is not the same size in another unit.`);
     Object.assign(main, { sure: main.sure * 0.6, look: true, words: together(main.words, told) });
@@ -183,16 +209,29 @@ function second(read, inside) {
   return read;
 }
 
+const OWN = String.raw`(?:mm|inch|in\.?|")?`;
+const SQUARE = new RegExp(String.raw`(?<=\d ?${OWN}) ?\[ ?[\d.,]+ ?${OWN} ?\]`, "gi");
+// Round brackets say many things: they hold a second unit only when it is the same size, 2.00 (50.8). A whole number
+// without a unit can be a count, 51 (2): then the person has to look.
+const ROUND = new RegExp(String.raw`(?<=\d ?${OWN}) ?\( ?([\d.,]+) ?${OWN} ?\)$`, "i");
+export const mayCount = (text) => /^ ?\( ?\d+ ?\)$/.test(text);
+function rounded(r, both, unit) {
+  const found = both.match(ROUND);
+  const read = found && !mayCount(found[0]) && size(r, both.slice(0, found.index), unit);
+  const by = read && read[0].value && Number(found[1].replace(",", ".")) / read[0].value;
+  return by && [25.4, 1 / 25.4].some((n) => Math.abs(by / n - 1) <= 0.01) ? second(read, [found[0]], unit) : null;
+}
+
 // The readings of a run: one, or a hole and its depth; null when it is no size. `unit` can be null.
 export function readRun(r, unit) {
   const both = tidy([r.text, r.after].filter(Boolean).join(" "));
   if (!r.limits && !r.pair && markOf(both)) return null;
-  const inside = both.match(/(?<=\d) ?\[ ?[\d.,]+ ?(?:mm|in)?\]/gi);
+  const inside = both.match(SQUARE);
   const text = inside ? inside.reduce((t, x) => t.replace(x, ""), both) : both.replace(/^\[ ?([^[\]]*?) ?\]$/, "$1");
   if (!/\d/.test(text) || text.length > 80) return null;
   if (strange(text)) return /^[^A-Za-z]{2,20}$/.test(text) ? [{ ...NOTHING, hints: [`A letter of this text cannot be read: ${readable(text)}`] }] : null;
-  const read = parts(r, text, unit);
-  if (inside) return second(read, inside);
+  const read = (!inside && rounded(r, text, unit)) || parts(r, text, unit);
+  if (inside) return second(read, inside, unit);
   if (text !== both && read && read[0].kind !== "note") {
     read[0].hints.push("It stands in square brackets: often the size in another unit.");
     read[0].look = true;
@@ -203,6 +242,8 @@ export function readRun(r, unit) {
 function parts(r, text, unit) {
   const upper = upperOf(text);
   const beside = (r.limits ?? r.pair ?? []).join(" ");
+  const passes = beside ? null : upper.match(CLEARANCE);
+  if (passes && threads(passes[1] ?? passes[2])) return [{ ...note("other", text, ["A hole for this screw to go through, by its words: its size is not said."])[0], sure: 0.8, look: true }];
   const thread = beside ? null : threads(upper);
   if (thread) return [{ ...note("thread", text, thread.hints)[0], count: thread.count, ...(thread.hints.length && { sure: 0.8, look: true }) }];
   if (CHAMFER.test(upper)) {
@@ -223,19 +264,40 @@ function parts(r, text, unit) {
   const deep = depth && note("depth", together(text.slice(depth.index).trim(), beside));
   if (depth && depth.index === 0) return deep;
   if (depth) {
-    const hole = size({ ...r, limits: undefined, pair: undefined }, text.slice(0, depth.index).replace(/ ?[Xx×]$/, ""), unit);
+    const [bare, before] = [{ ...r, limits: undefined, pair: undefined }, text.slice(0, depth.index).replace(/ ?[Xx×]$/, "")];
+    const hole = cut(bare, before, unit) ?? size(bare, before, unit);
     return hole ? [...hole, ...deep] : unread(together(text, beside));
   }
   if (MANY.test(upper)) return unread(together(text, beside));
-  return size(r, text, unit) ?? among(r, text, unit) ?? unread(together(text, beside));
+  return cut(r, text, unit) ?? size(r, text, unit) ?? among(r, text, unit) ?? unread(together(text, beside));
+}
+
+// A size with one word such as DRILL or REAM in it, and nothing else that is not known: the diameter of a hole. It is the
+// word that says so and no sign, so a person looks.
+function cut(r, text, unit) {
+  const upper = upperOf(text);
+  const [word, more] = upper.matchAll(HOLE);
+  if (!word || more) return null;
+  const rest = `${text.slice(0, word.index)} ${text.slice(word.index + word[0].length).replace(/^[ :,]+/, "")}`.replace(/\s+/g, " ").replace(/^[ :,-]+|[ :,-]+$/g, "");
+  const [main] = (!MANY.test(upperOf(rest)) && size(r, rest, unit)) || [];
+  if (!main || main.value === null || !["length", "diameter"].includes(main.kind)) return null;
+  const said = text.slice(word.index, word.index + word[0].length);
+  main.hints.push(`It is read as a diameter, because of the word beside it: ${said}.`);
+  if (main.kind === "length" && /^\d+$/.test(main.text) && unit !== "mm") {
+    main.sure *= 0.7;
+    main.hints.push("A whole number at this word can also be the number of a drill, or how many holes there are.");
+  }
+  return [{ ...main, kind: "diameter", text: main.text.replace(/^Ø?/, "Ø"), sure: main.sure * 0.9, look: true, signed: true, words: together(said, main.words) }];
 }
 
 // What names the thread itself, with its class. A number that is left over behind it can be a count: x5, (5), 5 REQD.
-const NAMED = new RegExp(String.raw`^(?:M\d+(?:[.,]\d+)?(?: ?[X×] ?\d+(?:[.,]\d+)?)?(?: ?-? ?\d[A-Z]{1,2}(?: ?\d[A-Z]{1,2})?)?|G ?\d+\/\d+|TR ?\d+ ?[X×] ?\d+|(?:#?\d+|${FRACTION}|\d*\.\d+) ?- ?\d+(?:\.\d+)?|${FRACTION})`);
+const NAMED = new RegExp(String.raw`^(?:M\d+(?:[.,]\d+)?(?: ?[X×] ?\d+(?:[.,]\d+)?)?(?: ?-? ?\d[A-Z]{1,2}(?: ?\d[A-Z]{1,2})?)?|${ASSOCIATION}|G ?\d+\/\d+|TR ?\d+ ?[X×] ?\d+|(?:#?\d+|${FRACTION}|\d*\.\d+) ?- ?\d+(?:\.\d+)?|${FRACTION})`);
 const CLASS = /\b[1-6][ABGH]{1,2}\b/g;
 const LEFT = /(?<![\d.,/\u2044-])\d{1,3}(?![\d/\u2044]|[.,]\d| ?(?:"|MM\b|DEEP|DP\b|DEPTH|LG\b|LONG|°))/g;
 // 20 - 25 THREADED can be a range, 10-32 THREAD a thread: only # or a fraction makes that clear.
 const RANGE = /^(\d+(?:\.\d+)?|\.\d+)( ?)- ?(\d+(?:\.\d+)?)(?= ?-? ?(?:THREAD|THD|THRD|TAP))/;
+
+const ALONE = new RegExp(String.raw`^(\d+)()-(\d+)(?<=^${NUMBERED})`);
 
 // A thread with its count, from 4X or 4 HOLES before it or 4X, 4 PLACES behind it: {count, hints}; null when the text is
 // no thread. What is not clear about the count is said, as for a size.
@@ -243,18 +305,21 @@ function threads(upper) {
   const before = upper.match(TIMES_BEFORE);
   const first = before ? upper.slice(before[0].length) : upper;
   const twice = before && first.match(TIMES_BEFORE); // 2X 4X M6
-  const rest = twice ? first.slice(twice[0].length) : first;
-  const range = rest.match(RANGE);
+  const counted = twice ? first.slice(twice[0].length) : first;
+  const lead = counted.match(LEAD)?.[0] ?? "";
+  const rest = counted.slice(lead.length);
+  // Behind the word TAP a pair such as 6-32 can only be a thread, alone it can be a range.
+  const range = rest.match(RANGE) ?? (lead ? null : rest.match(ALONE));
   if (range?.[2]) return null;
   const behind = [...rest.matchAll(COUNTS)];
   const core = behind.length ? rest.slice(0, behind[0].index) : rest;
-  if (![core, rest, upper, rest.replace(/[ ,]*(?:\(\d{1,3}\)|\d{1,3} REQ(?:UIRE)?D\.?)$/, "")].some((s) => THREAD.test(s) || BARE.test(s) || WORDED.test(s))) return null;
+  if (![core, rest, upper, rest.replace(/[ ,]*(?:\(\d{1,3}\)|\d{1,3} REQ(?:UIRE)?D\.?)$/, "")].some((s) => THREAD.test(s) || BARE.test(s) || SHORT.test(s) || WORDED.test(s))) return null;
   const hints = [];
   const all = [before, twice, ...behind].filter(Boolean).map((m) => m[1]);
   // 2X .50 can be two times, or a depth behind it.
   const vague = rest.replace(/^TR ?\d+ ?[X×]/, "").match(/ \d{1,3} ?[X×] ?[\d.]+/);
   if (vague) all.push(vague[0].trim());
-  const measured = WORDED.test(core) && MEASURE.test(core);
+  const measured = (WORDED.test(core) || SHORT.test(core)) && MEASURE.test(core);
   const left = vague || measured ? [] : rest.replace(COUNTS, " ").replace(NAMED, "").replace(CLASS, "").match(LEFT) ?? [];
   all.push(...left);
   const clear = all.length === 1 && !left.length && Number(all[0]) > 0;
@@ -278,14 +343,6 @@ function among(r, text, unit) {
   if (!read) return null;
   const words = [at.before, at.words].filter(Boolean).map((a) => text.slice(...a).trim()).join(" ... ");
   return [{ ...read[0], sure: read[0].sure * 0.75, hints: [...read[0].hints, `Other words stand beside it: ${words}`], loose: true, look: true, words: together(read[0].words, words) }];
-}
-
-// The unit that the words of a drawing name: "mm", "inch", or null when they name none or both.
-export function unitOf(texts) {
-  const all = texts.join("\n").toUpperCase();
-  const says = (words) => new RegExp(String.raw`(?:DIM(?:ENSION)?S?\.?|UNITS?|LINEAR|SIZES)[^\n]{0,40}\b(?:${words})\b|^\(?(?:${words})\)?$|\b(?:ALL|IN) (?:${words})\b`, "m").test(all);
-  const [mm, inch] = [says("MM|MILLIMET(?:ER|RE)S?") || /\bMILLIMET(?:ER|RE)S\b/.test(all), says("INCH(?:ES)?") || /\bINCHES\b/.test(all)];
-  return mm === inch ? null : mm ? "mm" : "inch";
 }
 
 // A scale in words: {of, to, text}: `of` on the paper for `to` of the part. null: none, or not to scale.

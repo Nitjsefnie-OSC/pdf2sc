@@ -41,6 +41,16 @@ impl Unit {
     }
 }
 
+/// Who said the unit of the drawing.
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum UnitFrom {
+    Person,
+    Drawing,
+    LastTime,
+    Default,
+}
+
 #[derive(Deserialize, Serialize, Clone, Copy, PartialEq, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Tolerance {
@@ -54,8 +64,8 @@ fn given<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<
 }
 
 /// A field that may be missing, but not null.
-fn maybe<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
-    String::deserialize(d).map(Some)
+fn maybe<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
 }
 
 #[derive(Deserialize)]
@@ -81,6 +91,9 @@ pub struct Drawing {
     pub turn: f64,
     #[serde(deserialize_with = "given")]
     pub unit: Option<Unit>,
+    /// None in a file from before it was added.
+    #[serde(default, deserialize_with = "maybe")]
+    pub unit_from: Option<UnitFrom>,
     #[serde(deserialize_with = "given")]
     pub scale: Option<Scale>,
     pub title_block: TitleBlock,
@@ -269,13 +282,37 @@ struct Head {
 
 const OTHER: &str = "This is not a file of pdf2sc. Choose the file that the web page saved: its name ends in .pdf2sc.json.";
 
+const WITH_PICTURE: &str = "This file holds the picture too, and the plugin takes only the sizes. Open it on the web page, press \"Save only the sizes\" in step 3 and choose that file: its name ends in .pdf2sc.json.";
+
+/// What to say of a file above the limit, by its first bytes.
+pub fn too_large(start: &[u8]) -> &'static str {
+    if has_picture(start) {
+        WITH_PICTURE
+    } else {
+        "The file is too large: a file of pdf2sc has at most 2 MB."
+    }
+}
+
+/// Whether it is a work with its picture: docs/format.md puts `format` first, so its start is enough.
+fn has_picture(bytes: &[u8]) -> bool {
+    let mut rest = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    for word in ["{", "\"format\"", ":", "\"pdf2sc-work\""] {
+        let Some(after) = rest.trim_ascii_start().strip_prefix(word.as_bytes()) else {
+            return false;
+        };
+        rest = after;
+    }
+    true
+}
+
 /// The file, checked against the format.
 pub fn read(bytes: &[u8]) -> Result<File, Refused> {
     let broken = |text: String| Refused::Broken(text);
+    if has_picture(bytes) {
+        return Err(Refused::NotForUs(WITH_PICTURE.into()));
+    }
     if bytes.len() > MAX_BYTES {
-        return Err(broken(
-            "The file is too large: a file of pdf2sc has at most 2 MB.".into(),
-        ));
+        return Err(broken(too_large(bytes).into()));
     }
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
     let head: Head = serde_json::from_slice(bytes).map_err(|e| {

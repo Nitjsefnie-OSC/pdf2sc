@@ -18,6 +18,7 @@ pub mod panel;
 pub mod row;
 pub mod rules;
 pub mod table;
+pub mod unit;
 
 /// The most entries of a file that the table takes. With it a run stays within SolidCraft's 256 calls
 /// (one for each parameter) and within the 64 KiB that a plugin may keep.

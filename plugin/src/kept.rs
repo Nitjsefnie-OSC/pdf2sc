@@ -5,7 +5,7 @@
 use crate::comment::HASH;
 use crate::file::{About, Dimension, Drawing, File, Kind, Tolerance, Unit};
 use crate::measure::{misfit, tidy};
-use crate::{number, short};
+use crate::{number, short, unit};
 use serde::{Deserialize, Serialize};
 
 pub const KEY: &str = "sizes";
@@ -85,9 +85,9 @@ pub struct Kept {
     pub sizes: Vec<Size>,
 }
 
-/// What the file says about the whole drawing and what no row shows.
-fn about(d: &Drawing) -> String {
-    let mut out = Vec::new();
+/// What the file says about the whole drawing and what no row shows. `unit`: the line of unit.rs.
+fn about(d: &Drawing, unit: Option<String>) -> String {
+    let mut out = Vec::from_iter(unit);
     if d.page.of > 1.0 {
         out.push(format!(
             "This is page {} of {}: a file has the sizes of one page only.",
@@ -174,13 +174,14 @@ impl Size {
 
 impl Kept {
     pub fn new(file: File, design: Option<String>) -> Self {
+        let unit = unit::line(&file);
         let dimensions: Vec<Size> = file
             .dimensions
             .into_iter()
             .map(|d| Size::new(d, &file.drawing))
             .collect();
         let d = file.drawing;
-        let about = about(&d);
+        let about = about(&d, unit);
         let block = d.title_block;
         let drawing = [d.file_name, block.drawing_number, block.part_name]
             .into_iter()

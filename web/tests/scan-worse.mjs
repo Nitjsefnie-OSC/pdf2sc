@@ -66,7 +66,42 @@ export function folded({ w, h, g }, dpi) {
   return { w, h, g: out };
 }
 
-// The kinds of scans that are tried: [name, dots per inch, (picture, dpi) -> picture, degrees].
+// A photo that was not taken straight from above: the far edge of the sheet is shorter than the near one by about TILT.
+const TILT = 0.06;
+export function tilted({ w, h, g }) {
+  const out = new Uint8Array(g.length).fill(255);
+  for (let y = 0; y < h; y += 1) {
+    const s = 1 + TILT * (y / h - 0.5);
+    for (let x = 0; x < w; x += 1) {
+      const [u, v] = [w / 2 + (x - w / 2) / s, h / 2 + (y - h / 2) / s];
+      const [i, j] = [Math.floor(u), Math.floor(v)];
+      if (i < 0 || j < 0 || i >= w - 1 || j >= h - 1) continue;
+      const [a, b, k] = [u - i, v - j, j * w + i];
+      out[y * w + x] = (g[k] * (1 - a) + g[k + 1] * a) * (1 - b) + (g[k + w] * (1 - a) + g[k + w + 1] * a) * b + 0.5;
+    }
+  }
+  return { w, h, g: out };
+}
+// Where a point of the sheet is on that photo.
+export const tilting = (w, h) => ([x, y]) => {
+  const v = y / h - 0.5;
+  const s = 1 / (1 - TILT * v);
+  return [w / 2 + (x - w / 2) * s, h / 2 + (y - h / 2) * s];
+};
+
+// Where a point of the clean sheet of w x h is on a scan of this kind.
+export const placeOn = ([, , , degrees], w, h) => {
+  if (degrees === "tilt") return tilting(w, h);
+  const [a, b, c, d, e, f] = turning(w, h, degrees); // turned back: the inverse of a turn is its transpose
+  return ([x, y]) => [a * (x - e) + b * (y - f), c * (x - e) + d * (y - f)];
+};
+
+// A picture of the screen: small, and its thin lines are pale grey.
+export function paled({ w, h, g }) {
+  return { w, h, g: g.map((v) => (v > 90 ? 255 - (255 - v) * 0.7 : v)) };
+}
+
+// The kinds of scans that are tried: [name, dots per inch, (picture, dpi) -> picture, degrees or "tilt"].
 export const KINDS = [
   ["300 dpi, clean", 300, (p) => p, 0],
   ["150 dpi, clean", 150, (p) => p, 0],
@@ -75,4 +110,6 @@ export const KINDS = [
   ["300 dpi, with folds", 300, (p, dpi) => folded(p, dpi), 0],
   ["300 dpi, turned, grey, with folds", 300, (p, dpi) => greyed(folded(blurred(turned(p, 2)), dpi)), 2],
   ["150 dpi, turned, grey", 150, (p) => greyed(turned(p, 2)), 2],
+  ["a screenshot: 110 dpi, thin lines pale", 110, (p) => paled(p), 0],
+  ["a photo of 300 dpi, a little at an angle, grey", 300, (p) => greyed(blurred(tilted(p))), "tilt"],
 ];

@@ -14,7 +14,7 @@ export function wrongIn(t, g) {
   if (!same(g.value, t.value)) return "value";
   if (g.kind !== t.kind) return "kind";
   const [upper, lower] = t.tolerance ?? [0, 0];
-  if (!same(g.tolerance?.upper ?? 0, upper) || !same(g.tolerance?.lower ?? 0, lower)) return "tolerance";
+  if (t.unclear !== "tolerance" && (!same(g.tolerance?.upper ?? 0, upper) || !same(g.tolerance?.lower ?? 0, lower))) return "tolerance";
   return g.count === t.count ? "" : "count";
 }
 

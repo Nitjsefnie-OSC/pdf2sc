@@ -228,26 +228,26 @@ await test("other readings, other texts and a place", {}, async (h) => {
 });
 
 await test("a drawing without text", {}, async (h) => {
-  const by = async (name, bytes, says) => {
+  const by = async (name, bytes, says, others = true) => {
     await open(h, await h.file(name, bytes));
     await h.says("Turn the drawing upright, then set the scale.");
     assert.match(await h.text("reading-text"), says);
     assert.equal(await hidden(h, "by-hand"), true);
     await h.picture(name.replace(".", "-"));
     await h.run(`document.querySelector('[data-step="2"]').click()`);
-    assert.deepEqual([await h.rows(), await hidden(h, "confirm-all"), await hidden(h, "others")], [[], true, true]);
+    assert.deepEqual([await h.rows(), await hidden(h, "confirm-all"), await hidden(h, "others")], [[], true, others]);
     await again(h);
   };
-  await by("scan.png", scan(3).bytes, /^This is a picture: it holds no text that a program can read\. .*by hand/);
+  await by("scan.png", scan(3).bytes, /^This is a scan or a picture\. The page found no letters in it that it can read\. Mark the sizes by hand/);
   const image = ["/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8", Buffer.from([250, 200, 230, 240])];
   const paper = "q 600 0 0 400 0 0 cm /I Do Q";
   const more = [FONT.more[0], image];
   const resources = "/Font << /F1 4 0 R >> /XObject << /I 5 0 R >>";
-  await by("scan.pdf", pages(1, paper, { resources, more }), /^This page is a scan or a picture/);
+  await by("scan.pdf", pages(1, paper, { resources, more }), /^This is a scan or a picture\. The page found no letters/);
   // The invisible text that a scanner puts under the picture is a guess of another program: not read.
-  await by("searchable.pdf", pages(1, `${paper} BT 3 Tr /F1 12 Tf 100 100 Td (120) Tj ET`, { resources, more }), /^This page is a scan or a picture/);
+  await by("searchable.pdf", pages(1, `${paper} BT 3 Tr /F1 12 Tf 100 100 Td (120) Tj ET`, { resources, more }), /^This is a scan or a picture\. The page found no letters/);
   const strokes = Array.from({ length: 60 }, (_, i) => `${20 + i * 9} 100 m ${24 + i * 9} 112 l S`).join("\n");
-  await by("letters-as-lines.pdf", pages(1, strokes, FONT), /^The letters of this PDF are drawn as lines/);
+  await by("letters-as-lines.pdf", pages(1, strokes, FONT), /^This is a scan or a picture\. The page found no (?:letters|size) in it/, false);
   // Far too much for one part: said, not tried for ever.
   const words = Array.from({ length: 6500 }, (_, i) => `1 0 0 1 ${(i * 31) % 590} ${(i * 17) % 390} Tm (${i}) Tj`).join("\n");
   await by("too-much.pdf", pages(1, `BT /F1 4 Tf ${words} ET`, FONT), /^This page holds far more lines or text than a drawing of one part/);

@@ -10,7 +10,7 @@ You have a drawing on paper or as a scan, and you want the part in [SolidCraft](
 
 How well the page reads clean CAD drawings is [measured](docs/results.md), on one style of drawing and simple parts: nearly every size is read right there. Whether a part can be built again from those sizes is measured too, with a builder that rather refuses than guesses. It refuses most shapes that are more than a profile, a plate or a shaft.
 
-The [plugin for SolidCraft](docs/plugin.md) makes the sizes that you confirmed on the page named parameters of your design, and builds simple plates, brackets, turned parts and flat parts from them. It says before what it will build, and refuses what it does not understand. It has no release yet: who wants to try it builds it.
+The [plugin for SolidCraft](docs/plugin.md) makes the sizes that you confirmed on the page named parameters of your design, and builds simple plates, brackets, turned parts and flat parts from them. It says before what it will build, and refuses what it does not understand. It has no release yet: [how to try it](docs/plugin.md#install-update-remove).
 
 ## What it should do
 

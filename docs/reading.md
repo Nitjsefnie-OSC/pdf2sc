@@ -196,12 +196,14 @@ These drawings and the reader have the same author, so a good count here shows t
 A page without text that a program can read is read as a picture, on your computer:
 
 1. The paper is made even and the sheet is turned straight. A picture that is light on dark, as many screens are, is made dark on light.
-2. The page looks for a proof of which way is up: whole words, in the direction in which most letters and digits stand, and more than half of the digits of the numbers. Numbers alone prove nothing, and how sure the text recognition is does not count. **Without a proof it shows the sheet and asks "Is this the right way up?"**, before it shows any size.
+2. The page looks for a proof of which way is up: whole words, in the direction in which most letters and digits stand, and more than half of the digits of the numbers, also of those that stand at a dimension line. Numbers alone prove nothing, and how sure the text recognition is does not count. **Without a proof it shows the sheet and asks "Is this the right way up?"**, before it shows any size.
 3. What has the size of letters goes to the text recognition (Tesseract), row by row. Points, `Ø`, `±` and `°` are known by their shape. Each digit is compared a second time.
 4. The rest becomes lines, circles and arrow heads.
 5. The rules above join each number to its line.
 
-**A scan can be misread, so each size from it has a mark and needs a look of its own.** Its piece of the scan stands beside the number. A digit that can be another one is shown both ways, and so is a number that would fit its line better. The scale is asked; a unit that was read from a scan is filled in and marked "please check". "Confirm all that fit" never takes a size from a scan. A scale in the title block is said, and goes into your work only when you take it.
+**A scan can be misread, so each size from it has a mark and needs a look of its own.** Its piece of the scan stands beside the number. A digit that can be another one is shown both ways, and so is a number that would fit its line better. The scale is asked; a unit that was read from a scan is filled in and marked "please check". A scan that names no unit and whose sizes are mostly fractions, as `7/8` and `2 1/8`, is taken as inches, and the page says why; one press changes it. "Confirm all that fit" never takes a size from a scan. A scale in the title block is said, and goes into your work only when you take it.
+
+The space in `1 3/8` is often lost. Then the page offers `1 3/8` first and `13/8` as the other reading, and when the scale is known, the length of the line decides. A single stroke in the gap between two arrows is read as `1`, and the row says so. When the page finds such a stroke in the gap of a line without arrows, it lists the line as one without a number.
 
 **The title block and the general tolerance of a scan are never filled in.** What the page read there is offered, with one press each: compare it with the picture first. Until you take a general tolerance none is used, and each size without one of its own says so. What you took or typed stays when you turn the scan.
 

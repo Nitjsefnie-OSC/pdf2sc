@@ -4,6 +4,7 @@ import { beside } from "./beside.js";
 import { largest } from "./filled-in.js";
 import { generalLine, isReference, notUsed } from "./general.js";
 import { isOpen, scaleProblem, told } from "./judge.js";
+import { left } from "./left.js";
 import { newKey } from "./mark.js";
 import { picture } from "./paint.js";
 import { leftOut } from "./proposals.js";
@@ -52,14 +53,16 @@ export function showSave() {
   const lacks = away ? ` ${away} confirmed ${away === 1 ? "size has" : "sizes have"} no place on the drawing: mark ${away === 1 ? "it" : "them"} before you build the part.` : "";
   const n = dimensions.length;
   const wrong = scaleProblem(drawing);
-  $("summary").textContent = !n ? "You have not marked any dimension yet."
+  const again = app.reading?.result.none === "again"; // turned, and not read yet (scan-again.js)
+  $("summary").textContent = again ? `${left(app.work)}${n ? ` ${n} that you confirmed or marked ${n === 1 ? "stays" : "stay"}.` : ""}`
+    : !n ? "You have not marked any dimension yet."
     : `${n} ${n === 1 ? "dimension" : "dimensions"}, ${open.length ? `${open.length} still open${away ? "." : ":"}` : away ? "all confirmed." : "none of them open."}${lacks}${drawing.scale ? "" : " The scale is not set, so the numbers are not checked against the drawing."}${wrong ? ` ${wrong}` : ""}${rest()}`;
   const { warning, check } = why(drawing, app.result);
   $("unit-saved").textContent = unitLine(drawing, largest(app.work), warning);
   $("unit-saved").classList.toggle("look", check);
   $("general-saved").textContent = `${generalLine(drawing, app.result)}${notUsed()}`;
   $("general-saved").classList.toggle("look", !["drawing", "person"].includes(drawing.general_tolerance?.from));
-  $("summary").classList.toggle("good", n > 0 && !open.length && !away && Boolean(drawing.scale) && !wrong);
+  $("summary").classList.toggle("good", !again && n > 0 && !open.length && !away && Boolean(drawing.scale) && !wrong);
   $("open-list").replaceChildren(...all.filter(({ found, none }) => none || isOpen(found)).map(({ d, i, found, none }) => {
     const li = document.createElement("li");
     const what = [d.value === null ? "" : `${showValue(d)} ${showTolerance(d.tolerance)}`.trim(), beside(d)].filter(Boolean).join(", ");

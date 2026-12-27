@@ -46,13 +46,18 @@ fonts or images from another site. The script adds a second policy after loading
 <div class="bench">
 <div class="stage">
 <p id="hint" role="status"></p>
+<div class="board">
 <div id="tip" class="away" aria-hidden="true" hidden><div id="tip-picture" class="presses"></div><p id="tip-text"></p></div>
-<canvas id="view" tabindex="0" role="application" aria-label="The drawing. Arrow keys move a cross, with Shift in small steps. Enter sets a point or chooses a mark. Plus and minus zoom, 0 shows all, Escape stops." aria-describedby="hint"></canvas>
+<canvas id="view" tabindex="0" role="application" aria-label="The drawing. Arrow keys move a cross, with Shift in small steps. Enter sets a point or chooses a mark. Plus and minus zoom, 0 shows all, Escape stops." aria-describedby="hint legend"></canvas>
 <div class="zoom">
 <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
 <button id="zoom-out" type="button" aria-label="Zoom out">&minus;</button>
 <button id="zoom-fit" type="button">Show all</button>
 </div>
+</div>
+<!-- With a label on the list itself, only that label is spoken at the drawing. -->
+<p id="legend-title" hidden>What the colors mean</p>
+<ul id="legend" aria-labelledby="legend-title" hidden></ul>
 </div>
 
 <div class="panel">
@@ -125,9 +130,9 @@ fonts or images from another site. The script adds a second policy after loading
 <button id="stop-straighten" type="button" data-stop="straighten" hidden>Cancel</button>
 </p>
 <p><label for="turn">Turned by (degrees)</label> <input id="turn" class="short" type="number" step="0.1" min="-180" max="180" value="0"></p>
-<h3>How large is the part?</h3>
-<p class="help">Choose a long dimension whose number you can read well. Press its two ends on the drawing, then type its number.</p>
-<p class="buttons"><button id="set-scale" type="button">Mark a known length</button> <button id="stop-scale" type="button" data-stop="scale" hidden>Cancel</button></p>
+<h3 id="scale-title">How large is the part?</h3>
+<p id="scale-help" class="help">Choose a long dimension whose number you can read well. Press its two ends on the drawing, then type its number.</p>
+<p class="buttons"><button id="change-scale" type="button" hidden>Change the scale</button> <button id="set-scale" type="button">Mark a known length</button> <button id="stop-scale" type="button" data-stop="scale" hidden>Cancel</button></p>
 <form id="scale-form" hidden novalidate>
 <p><label for="distance">What does the drawing say for this length?</label>
 <input id="distance" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="such as 120 or 3 7/16" aria-describedby="scale-error"></p>

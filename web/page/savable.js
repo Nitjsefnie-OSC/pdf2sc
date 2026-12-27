@@ -29,7 +29,10 @@ export function savable(work, schemas) {
     const bad = new Set(found.map((p) => p.match(/^dimensions\[(\d+)\]/)?.[1]).filter(Boolean).map(Number));
     if (drawing.lines && found.some((p) => p.startsWith("drawing.lines"))) without("lines", LINES);
     else if (drawing.scale && found.some((p) => p.startsWith("drawing.scale"))) without("scale", "The scale is not in the file: mark a known length again.");
-    else if (bad.size) keep((_, i) => !bad.has(i));
+    else if (drawing.general_tolerance && found.some((p) => p.startsWith("drawing.general_tolerance"))) {
+      delete drawing.general_tolerance;
+      left.push("The general tolerance is not in the file: choose it again in step 2.");
+    } else if (bad.size) keep((_, i) => !bad.has(i));
     else return { wrong: found[0] };
   }
   if (gone.length) {

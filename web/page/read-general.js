@@ -2,6 +2,7 @@
 // whole or not at all: one word that is not known here, and the page asks. How such notes are written: the sources in
 // docs/decisions/56-general-tolerance.md. Original code.
 
+import { agreed } from "./read-agree.js";
 import { isRange, limitOf } from "./read-limited.js";
 import { middle } from "./read-texts.js";
 import { tidy } from "./read-words.js";
@@ -252,9 +253,9 @@ function sidesOf(sure) {
 
 // The general tolerance of the sheet: {state, text, rules, standard, unit, place, angles, doubts: [{text, why, use}]}. Only
 // with the state "read" it is filled in; with "doubt" the page shows the texts and asks. `angles`: texts about angles that are
-// not clear, while the rest is. `others`: the texts that are no sizes, with their reason (read-sheet.js), so no size at a
-// line of its own is ever asked here. `units`: those that the drawing names.
-export function generalOf(runs, others, units) {
+// not clear, while the rest is. `left`: what they say together, when they agree only about the sizes of this sheet (#96). `others`: the texts that are no sizes, with their reason (read-sheet.js), so no size at a
+// line of its own is ever asked here. `units`: those that the drawing names; `sizes`: what was read (read.js).
+export function generalOf(runs, others, units, sizes = []) {
   const doubts = [];
   const doubt = (r, why) => doubts.push({ text: tidy(r.text).slice(0, 120), why });
   const list = runs.filter((r) => others.has(r) && !NEVER.has(others.get(r)) && (!r.frame || others.get(r) === "title") && r.text.length < LONG)
@@ -290,7 +291,7 @@ export function generalOf(runs, others, units) {
   const sure = [...used, ...weak].filter(({ r }) => near(r));
   for (const { r } of used.filter((u) => !sure.includes(u))) doubt(r, "alone");
   if (angles.length && (!sure.length || sure.some(({ s }) => s.rules.some((x) => x.for === "angle")))) for (const r of angles.splice(0)) doubt(r, "words");
-  const none = { text: "", rules: [], standard: null, unit: null, place: null, angles: angles.map((r) => tidy(r.text).slice(0, 120)).slice(0, 3) };
+  const none = { text: "", rules: [], standard: null, unit: null, place: null, left: null, angles: angles.map((r) => tidy(r.text).slice(0, 120)).slice(0, 3) };
   if (!sure.length) {
     if (!doubts.length) for (const { r, s } of labels) if (s.speaks) doubt(r, "empty");
     if (!doubts.length) for (const { r, s } of besides) if (s.speaks || s.standard || NAMED.test(r.text) || TABLE.test(r.text) || (s.unless && s.rules.length)) doubt(r, "beside");
@@ -308,14 +309,16 @@ export function generalOf(runs, others, units) {
     const by = [one.r, one.name].filter(Boolean).map((r) => limitOf(r, around)).find(Boolean);
     if (by && !limits.has(by)) limits.set(by, one);
   }
-  const clear = together(sure);
+  const whole = together(sure);
+  const some = whole || sure.some(({ s }) => s.standard || s.rules.some(nothing)) ? null : agreed(sure.flatMap(({ s }) => s.rules), sizes);
+  const clear = whole ?? (some && { rules: some, standard: null });
   const inUnits = [...new Set(sure.flatMap(({ s }) => [...s.units]))];
   const text = wordsOf(sure);
   if (!clear) doubts.unshift(...sidesOf(sure).map(({ use, ...side }) => (use && !limits.size ? { ...side, use } : side)));
   doubts.unshift(...[...limits].map(([by, one]) => ({ text: `${wordsOf([one]).slice(0, 120)}, and beside it ${tidy(by.text).slice(0, 120)}`, why: "limited" })));
   if (new Set([...units, ...inUnits]).size > 1) doubts.unshift({ text: text.slice(0, 120), why: "unit" });
   const place = sure.every(({ r }) => others.get(r) === "title") ? "in the title block" : "on the drawing";
-  return { ...none, state: doubts.length ? "doubt" : "read", text, ...clear, unit: inUnits[0] ?? null, place, doubts: doubts.slice(0, 6) };
+  return { ...none, state: doubts.length ? "doubt" : "read", text, ...clear, left: some && text, unit: inUnits[0] ?? null, place, doubts: doubts.slice(0, 6) };
 }
 
 // The same from a scan (#6): a digit can be misread there, so it is never taken by itself. The person compares it and takes it.

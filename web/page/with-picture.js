@@ -2,11 +2,11 @@
 // other file. Inside is the file of dimensions as it is, and beside it the picture without what a camera wrote
 // into its file (#36). Base64: RFC 4648. Original code.
 
-import { MAX_BYTES, problems, read, write } from "./check.js";
+import { MAX_BYTES, newest, problems, read, write } from "./check.js";
 import { LIMITS } from "./engine.js";
 import { onlyPicture } from "./only-picture.js";
 import { kindOf } from "./pictures.js";
-import schema from "./schema.js";
+import schemas from "./schema.js";
 
 const MOST = Math.ceil((LIMITS.bytes * 4) / 3) + MAX_BYTES + 1024;
 
@@ -63,10 +63,11 @@ export async function unpack(blob) {
   if (other !== undefined) return wrong(`${other.slice(0, 40)}: is not part of this format`);
   if (typeof all.work !== "object" || !all.work) return wrong("work: is missing");
   // Before it is written again: that would make null of a number that is too large, and fail on nesting without end.
-  const found = problems(all.work, schema);
+  const found = problems(all.work, schemas);
   if (found.length) return { problems: found };
-  const { file: work, problems: more } = read(new TextEncoder().encode(write(all.work)), schema);
+  const { file, problems: more } = read(new TextEncoder().encode(write(all.work)), schemas);
   if (more) return { problems: more };
+  const work = newest(file);
   const { picture_sha256: sum = null } = all;
   if (sum !== null && !(typeof sum === "string" && /^[0-9a-f]{64}$/.test(sum))) return wrong("picture_sha256: has a form that is not allowed");
   const bytes = typeof all.picture === "string" ? bytesOf(all.picture) : null;

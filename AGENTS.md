@@ -23,7 +23,7 @@ Rules for each contributor, human or agent. Adapted from [nc2sc](https://github.
 
 ## Code
 
-- What runs inside SolidCraft is Rust: edition 2024, `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and `cargo test` pass, no `unwrap()`, `expect()` or `panic!()` outside tests. A plugin has no network and sees only the file that is opened.
+- What runs inside SolidCraft is Rust: edition 2024, `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and `cargo test` pass, no `unwrap()`, `expect()` or `panic!()` outside tests. A plugin has no network. It opens only the file that the person names, and says so. SolidCraft gives a plugin that works in the open design no smaller right than to read the folder that the person chooses, for that one run; it uses that right for the named file only ([decision](docs/decisions/7-plugin.md)).
 - The language of a helper outside of SolidCraft is decided after the trial, in a decision file.
 - A drawing is hostile input: sizes are capped, and a broken file ends with a clear message.
 - Few dependencies, each named and justified in its PR. Files stay under 400 lines.

@@ -34,6 +34,14 @@ pub struct Rule {
     pub lower: f64,
 }
 
+/// A size that gets no general tolerance.
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    Reference,
+    Basic,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct General {

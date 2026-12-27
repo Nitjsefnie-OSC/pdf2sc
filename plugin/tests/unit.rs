@@ -32,6 +32,27 @@ fn the_unit_says_where_it_is_from() {
 }
 
 #[test]
+fn version_2_says_it_too_and_opens_without_it() {
+    let text = include_str!("../../format/examples/plate-with-lines.pdf2sc.json");
+    let mut file: Value = serde_json::from_str(text).unwrap();
+    assert_eq!(file["version"], 2);
+    assert!(about(&file).starts_with("The drawing is in millimeters, from the drawing. Largest"));
+    file["drawing"]["unit_from"] = json!("default");
+    assert!(about(&file).contains("filled in: please check"));
+    file["drawing"]
+        .as_object_mut()
+        .map(|d| d.remove("unit_from"));
+    assert!(about(&file).starts_with("The drawing is in millimeters. Largest"));
+    for (unit, from) in [("mm", json!(null)), ("mm", json!("somebody"))] {
+        set(
+            &mut file["drawing"],
+            json!({"unit": unit, "unit_from": from}),
+        );
+        assert!(read(file.to_string().as_bytes()).is_err(), "{from}");
+    }
+}
+
+#[test]
 fn a_file_from_before_says_only_the_unit() {
     let mut file = plate();
     file["drawing"]

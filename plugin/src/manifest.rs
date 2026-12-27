@@ -7,8 +7,25 @@ use serde_json::{Value, json};
 pub const ID: &str = "pdf2sc";
 /// The version that the plugin is built and tested with.
 const MIN_HOST_VERSION: &str = "0.68.0";
-/// All that the plugin may do to a design. None of them is in a permission group.
-const COMMANDS: [&str; 3] = ["parameters.list", "parameters.add", "parameters.change"];
+/// All that the plugin may do to a design: parameters, a new body from sketches, and measuring. None of them is in
+/// a permission group. `solid.box` and `timeline.delete` are for the look at a section (assemble.rs).
+const COMMANDS: [&str; 15] = [
+    "parameters.list",
+    "parameters.add",
+    "parameters.change",
+    "sketch.create",
+    "sketch.line",
+    "sketch.arc.center_point",
+    "sketch.circle.center",
+    "sketch.finish",
+    "solid.extrude",
+    "solid.revolve",
+    "solid.box",
+    "timeline.delete",
+    "inspect.measure",
+    "component.list",
+    "drawing.view.snapshot",
+];
 const ICON: &str = "icons/pdf2sc.svg";
 /// The form's field for the folder. SolidCraft uses the same word for the right to read it.
 pub const FOLDER: &str = "folder";
@@ -57,19 +74,21 @@ pub fn manifest(version: &str) -> Value {
             json!({"name": {"type": "string", "title": "Name of the parameter"}}))},
         {"name": "make", "effect": "edit", "input_schema": schema(
             "Make parameters", "Makes the ticked sizes parameters of the open design.", json!({}))},
+        {"name": "build", "effect": "edit", "input_schema": schema(
+            "Build the part", "Builds the part as the panel says it, as a new body whose sizes are the parameters.", json!({}))},
     ]);
     json!({
         "id": ID,
-        "name": "pdf2sc: sizes from a drawing",
+        "name": "pdf2sc: a part from a drawing",
         "version": version,
-        "description": "Makes the sizes that you confirmed on the pdf2sc web page named parameters of the open design. You see them in a table first. It draws nothing.",
+        "description": "Makes the sizes that you confirmed on the pdf2sc web page named parameters of the open design, and builds plates, brackets and turned parts from them. You see first what will be made and what not.",
         "min_host_version": MIN_HOST_VERSION,
         "capabilities": ["commands@0.2", "ui@0.1", "forms@0.1", "user-storage@0.1", "design@0.1", "folders@0.1"],
         "runtime": {
             "module": format!("{ID}.wasm"),
             "commands": COMMANDS,
             // Within SolidCraft's own ceilings, so that there is nothing more to approve.
-            "limits": {"fuel": 5_000_000_000_u64, "memory_mib": 64, "deadline_ms": 10_000, "host_calls": 256},
+            "limits": {"fuel": 50_000_000_000_u64, "memory_mib": 128, "deadline_ms": 30_000, "host_calls": 256},
             "entries": entries,
             "ui": panel::declarations(),
         }

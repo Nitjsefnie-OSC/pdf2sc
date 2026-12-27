@@ -3,27 +3,28 @@
 
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
-import { MAX_BYTES, problems, read, write } from "./check.js";
+import { MAX_BYTES, newest, problems, read, write } from "./check.js";
 
 const here = (name) => new URL(name, import.meta.url);
-const schema = JSON.parse(await readFile(here("pdf2sc-1.schema.json"), "utf8"));
+const schemas = {};
+for (const n of [1, 2]) schemas[n] = JSON.parse(await readFile(here(`pdf2sc-${n}.schema.json`), "utf8"));
 const names = (await readdir(here("examples/"))).sort();
-assert.equal(names.length, 3);
+assert.equal(names.length, 4);
 const examples = {};
 for (const name of names) {
   const bytes = await readFile(here(`examples/${name}`));
-  const { file, problems: found } = read(bytes, schema);
+  const { file, problems: found } = read(bytes, schemas);
   assert.equal(found, undefined, `${name}: ${found}`);
-  assert.deepEqual(read(new TextEncoder().encode(write(file)), schema).file, file, "written and read again: the same");
+  assert.deepEqual(read(new TextEncoder().encode(write(file)), schemas).file, file, "written and read again: the same");
   examples[name.split(".")[0]] = file;
 }
-const { plate, "pin-from-a-reader": pin, "bracket-not-finished": bracket } = examples;
+const { plate, "plate-with-lines": lined, "pin-from-a-reader": pin, "bracket-not-finished": bracket } = examples;
 
 // Changes a copy of an example and gives the problems of it.
 const broken = (file, change) => {
   const copy = structuredClone(file);
   change(copy, copy.dimensions, copy.drawing);
-  return problems(copy, schema);
+  return problems(copy, schemas);
 };
 const RULE = { for: "decimals", places: 2, upper: 0.1, lower: -0.1 };
 const GENERAL = { from: "drawing", text: ".XX ±.1", standard: null, rules: [RULE] };
@@ -41,7 +42,7 @@ const cases = [
   [plate, (f, d, w) => { w.general_tolerance = null; }, /^drawing\.general_tolerance: must be object/],
   [plate, (f, d) => { d[0].role = "other"; }, /^dimensions\[0\]\.role: must be one of/],
   [plate, (f, d) => { d[3].role = "basic"; }, /^dimensions\[3\]\.role: is not for a note/],
-  [plate, (f) => { f.version = 2; }, /^version: this is version 2 of the format, and only version 1/],
+  [plate, (f) => { f.version = 3; }, /^version: this is version 3 of the format, and only versions 1 and 2/],
   [plate, (f) => { f.format = "other"; }, /^format: must be "pdf2sc-dimensions"/],
   [plate, (f) => { delete f.drawing; }, /^drawing: is missing/],
   [plate, (f) => { f.picture = "data"; }, /^picture: is not part of this format/],
@@ -91,23 +92,72 @@ for (const [file, change, message] of cases) {
   assert.ok(found.some((p) => message.test(p)), `${message} is not in ${JSON.stringify(found)}`);
 }
 
+// Version 2: the lines, the words beside a number, and whose depth a note says.
+const hole = lined.dimensions.findIndex((d) => d.kind === "diameter");
+const deep = lined.dimensions.findIndex((d) => d.about === "depth");
+for (const kind of ["lines", "arcs"]) {
+  const full = (n) => broken(lined, (f, d, w) => { w.lines = [{ width: 1, dash: "none", lines: [], arcs: [], [kind]: Array(n).fill(kind === "lines" ? [1, 2, 3, 4] : [1, 2, 3, 4, 5]) }]; });
+  assert.deepEqual(full(8000), [], `8000 ${kind} of one kind`);
+  assert.match(full(8001)[0], /too many entries \(8001, at most 8000\)/);
+}
+for (const [change, message] of [
+  [(f, d, w) => { delete w.lines; }, /^drawing\.lines: is missing/],
+  [(f, d, w) => { w.unit_from = "somebody"; }, /^drawing\.unit_from: must be one of/],
+  [(f, d, w) => { w.unit_from = null; }, /^drawing\.unit_from: must be one of/],
+  [(f, d, w) => { w.unit = null; }, /^drawing\.unit_from: needs a unit/],
+  [(f, d, w) => { w.projection = "second"; }, /^drawing\.projection: must be one of/],
+  [(f, d, w) => { w.lines[0].dash = "dots"; }, /^drawing\.lines\[0\]\.dash: must be one of/],
+  [(f, d, w) => { w.lines[0].lines[0].pop(); }, /^drawing\.lines\[0\]\.lines\[0\]: needs 4 entries, and has 3/],
+  [(f, d, w) => { w.lines[0].lines[0][0] = 1e999; }, /is too large a number/],
+  [(f, d, w) => { w.lines = [0, 1, 2].map(() => ({ ...w.lines[0], lines: Array(3000).fill([1, 2, 3, 4]) })); }, /^drawing\.lines: holds \d+ lines, at most 8000/],
+  [(f, d) => { delete d[0].words; }, /^dimensions\[0\]\.words: is missing/],
+  [(f, d) => { d[deep].words = "THRU"; }, /must be null for a note/],
+  [(f, d) => { d[deep].belongs_to = "d99"; }, /there is no diameter or radius "d99"/],
+  [(f, d) => { d[0].belongs_to = d[hole].id; }, /is only for a note about a depth/],
+]) {
+  const found = broken(lined, change);
+  assert.ok(found.some((p) => message.test(p)), `${message} is not in ${JSON.stringify(found)}`);
+}
+assert.ok(broken(plate, (f, d, w) => { w.lines = null; }).some((p) => /^drawing\.lines: is not part of this format/.test(p)), "version 1 stays as it was");
+// The older file as the page goes on with it: right, and nothing is said that nobody has said.
+for (const file of [plate, pin, bracket]) {
+  const now = newest(file);
+  assert.deepEqual(problems(now, schemas), []);
+  assert.deepEqual([now.version, now.drawing.lines, now.drawing.projection, now.dimensions[0].words], [2, null, null, null]);
+}
+assert.equal(newest(lined), lined);
+// A text that looks like the place of the lines does not move them.
+const trap = structuredClone(lined);
+trap.drawing.file_name = '"lines": "@"';
+assert.deepEqual(read(new TextEncoder().encode(write(trap)), schemas).file, trap);
+
 // A file from before the key was added has none, and is right.
 assert.deepEqual(broken(plate, (f, d) => { for (const x of d) delete x.key; }), []);
 
 // One from before #30 does not say who chose the unit.
-assert.deepEqual(broken(plate, (f, d, w) => { delete w.unit_from; }), []);
+for (const file of [plate, lined]) assert.deepEqual(broken(file, (f, d, w) => { delete w.unit_from; }), []);
+assert.deepEqual([plate, pin].map((file) => newest(file).drawing.unit_from), ["person", undefined], "version 2 says what version 1 said");
 
-// The general tolerance and the role are optional (#56).
-assert.deepEqual(broken(plate, general({})), []);
-assert.deepEqual(broken(plate, general({ from: "assumed", text: "ISO 2768-m", standard: "ISO 2768-m", rules: [] })), []);
-assert.deepEqual(broken(plate, (f, d) => { [d[0].role, d[1].role] = ["basic", "reference"]; }), []);
+// The general tolerance and the role are optional in both versions (#56), and version 2 says what version 1 said.
+for (const file of [plate, lined]) {
+  assert.deepEqual(broken(file, general({})), []);
+  assert.deepEqual(broken(file, general({ from: "assumed", text: "ISO 2768-m", standard: "ISO 2768-m", rules: [] })), []);
+  assert.deepEqual(broken(file, (f, d) => { [d[0].role, d[1].role] = ["basic", "reference"]; }), []);
+}
+{
+  const old = structuredClone(plate);
+  old.drawing.general_tolerance = GENERAL;
+  old.dimensions[0].role = "basic";
+  const { drawing, dimensions } = newest(old);
+  assert.deepEqual([drawing.general_tolerance, dimensions[0].role], [GENERAL, "basic"]);
+}
 
 // Hostile files: an answer, short and soon.
 const bytes = (s) => new TextEncoder().encode(s);
-assert.match(read(new Uint8Array(MAX_BYTES + 1), schema).problems[0], /too large/);
-for (const s of ["", "{", "[".repeat(1_000_000), "\u0000", "%PDF-1.4"]) assert.match(read(bytes(s), schema).problems[0], /is not JSON text/);
-assert.match(read(new Uint8Array([0x7b, 0xff, 0x7d]), schema).problems[0], /is not JSON text/);
-for (const s of ["null", "[]", "7", '"x"']) assert.match(read(bytes(s), schema).problems[0], /^the file: must be object/);
+assert.match(read(new Uint8Array(MAX_BYTES + 1), schemas).problems[0], /too large/);
+for (const s of ["", "{", "[".repeat(1_000_000), "\u0000", "%PDF-1.4"]) assert.match(read(bytes(s), schemas).problems[0], /is not JSON text/);
+assert.match(read(new Uint8Array([0x7b, 0xff, 0x7d]), schemas).problems[0], /is not JSON text/);
+for (const s of ["null", "[]", "7", '"x"']) assert.match(read(bytes(s), schemas).problems[0], /^the file: must be object/);
 assert.ok(broken(plate, (f) => { Object.defineProperty(f, "__proto__", { value: { x: 1 }, enumerable: true }); }).some((p) => /__proto__: is not part/.test(p)));
 const many = broken(plate, (f, d) => { f.dimensions = Array(1000).fill({ [`<b>${"x".repeat(900)}`]: d }); });
 assert.equal(many.length, 21);

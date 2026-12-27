@@ -7,6 +7,9 @@ const RAD = Math.PI / 180;
 export const distance = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
 export const apply = (m, [x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
 
+// The place on the page, to a hundredth; one beside the page, or that would be rounded off it, comes to its edge.
+export const onto = (p, { width, height }) => [width, height].map((most, i) => Math.max(0, Math.min(Math.floor(most * 100) / 100, Math.round(p[i] * 100) / 100)));
+
 export function invert([a, b, c, d, e, f]) {
   const det = a * d - b * c;
   return [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det];

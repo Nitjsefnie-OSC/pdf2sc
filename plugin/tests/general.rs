@@ -49,11 +49,11 @@ fn it_says_who_said_it() {
 fn it_changes_no_parameter() {
     let plain: Vec<_> = made(&plate())
         .into_iter()
-        .map(|p| (p.name, p.expression, p.comment))
+        .map(|p| (p.name.clone(), p.expression.clone(), p.comment().to_owned()))
         .collect();
     let toleranced: Vec<_> = made(&with(general(json!({}))))
         .into_iter()
-        .map(|p| (p.name, p.expression, p.comment))
+        .map(|p| (p.name.clone(), p.expression.clone(), p.comment().to_owned()))
         .collect();
     assert_eq!(plain, toleranced);
 }

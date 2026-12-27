@@ -41,6 +41,6 @@ A general tolerance on the drawing is read and said at each size without one of 
 5. Carr Lane, [General engineering information](https://www.carrlane.com/en-us/general-engineering-information).
 6. NASA [JSC-67701](https://standards.nasa.gov/system/files/tmp/JSC-67701_JSC_Fabrication_Tolerances_and_Practices_Basic_DCN001_Final.pdf), 2025, page 8.
 
-**The file** gets two optional fields within version 1, as `key` and `unit_from` were added: `drawing.general_tolerance` and `role` of a dimension ([format](../format.md)). A drawing without one has no such field.
+**The file** gets two optional fields within versions 1 and 2, as `key` and `unit_from` were added: `drawing.general_tolerance` and `role` of a dimension ([format](../format.md)). A drawing without one has no such field.
 
 **Cost to change.** What is offered, and a default: small. The fields: other programs can depend on them.

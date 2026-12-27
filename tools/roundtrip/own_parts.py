@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Twenty made-up parts, each in two sizes, as STEP files for the round trip (#8). No real part stands behind them.
+"""Twenty-one made-up parts, each in two sizes, as STEP files for the round trip (#8). No real part stands behind them.
 Built with solidcraft-cli from boxes and cylinders. Original code.
 Usage: python3 tools/roundtrip/own_parts.py <empty folder>"""
 
@@ -79,6 +79,7 @@ PARTS = {
     "shaft-bevels": lambda k: [lambda: shaft((16, 30), (24, 35)) + [bevels([[0, 8, 0]], 1.5), bevels([[65, 12, 0]], 2)], lambda: shaft((45, 90), (70, 140)) + [bevels([[0, 22.5, 0]], 3), bevels([[230, 35, 0]], 5)]][k](),
     "bushing-flange": lambda k: [lambda: shaft((40, 6), (24, 24)) + [hole(0, 0, 0, 16, 30, "X")], lambda: shaft((130, 18), (84, 72)) + [hole(0, 0, 0, 60, 90, "X")]][k](),
     "cap-blind": lambda k: [lambda: shaft((32, 28)) + [hole(8, 0, 0, 22, 20, "X")], lambda: shaft((110, 80)) + [hole(20, 0, 0, 78, 60, "X"), hole(0, 0, 0, 30, 20, "X")]][k](),
+    "shaft-grooves": lambda k: shaft(*[[(30, 20), (25, 3), (30, 32), (18, 4), (22, 16)], [(90, 70), (78, 8), (90, 95), (52, 10), (64, 60)]][k]),
     "block-step": lambda k: [lambda: [box(0, 0, 0, 60, 30, 14), box(0, 0, 14, 26, 30, 16, "join")], lambda: [box(0, 0, 0, 180, 80, 45), box(0, 0, 45, 70, 80, 50, "join")]][k](),
     "block-stairs": lambda k: [lambda: [box(0, 0, 0, 72, 36, 10), box(0, 0, 10, 48, 36, 12, "join"), box(0, 0, 22, 20, 36, 9, "join")], lambda: [box(0, 0, 0, 210, 100, 30), box(0, 0, 30, 140, 100, 35, "join"), box(0, 0, 65, 60, 100, 25, "join")]][k](),
     "bracket-angle": lambda k: [lambda: [box(0, 0, 0, 60, 40, 6), box(0, 0, 6, 6, 40, 39, "join"), hole(40, 20, 0, 9, 6), hole(0, 20, 30, 7, 6, "X")], lambda: [box(0, 0, 0, 170, 110, 14), box(0, 0, 14, 14, 110, 116, "join"), hole(110, 55, 0, 26, 14), hole(0, 55, 90, 18, 14, "X")]][k](),

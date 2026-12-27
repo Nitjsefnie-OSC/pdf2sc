@@ -56,7 +56,7 @@ export function flags(d, drawing) {
   if (!d.confirmed && d.kind !== "note" && !d.points.length && d.value !== null) out.push({ flag: "unjoined", sign: "!", text: "Not joined to a line of the drawing" });
   const read = d.read_by.who === "reader" && !d.confirmed && d.confidence !== null; // then its own number says how sure it is
   if (d.doubtful && !read) out.push({ flag: "doubtful", sign: "?", text: "Not sure" });
-  if (!d.confirmed) out.push({ flag: "unconfirmed", sign: "?", text: read ? `Read by a program, ${Math.round(100 * d.confidence)} % sure, not confirmed` : `Read by ${d.read_by.name ?? "a program"}, not confirmed` });
+  if (!d.confirmed) out.push({ flag: "unconfirmed", sign: "?", text: read ? `Read by a program, ${Math.round(100 * d.confidence)} % sure, not confirmed` : d.read_by.who === "person" ? "Not confirmed" : `Read by ${d.read_by.name ?? "a program"}, not confirmed` });
   if (agrees(d, drawing) === false) {
     out.push({ flag: "differs", sign: "≠", text: `Does not fit: measures ${plain(measure(d, drawing), 2)}${unitSign(d.unit)}` });
   }
@@ -66,7 +66,7 @@ export function flags(d, drawing) {
   }
   if (d.corrected_from) {
     const { text, value } = d.corrected_from;
-    out.push({ flag: "corrected", sign: "✎", text: text === d.text && value === d.value ? "Corrected: its tolerance or how many times" : `Corrected, was ${text ?? "without a value"}` });
+    out.push({ flag: "corrected", sign: "✎", text: text === d.text && value === d.value ? "Corrected: its tolerance, how many times, or what stands beside it" : `Corrected, was ${text ?? "without a value"}` });
   }
   return out;
 }

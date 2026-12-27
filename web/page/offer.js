@@ -4,7 +4,7 @@
 
 import { angle, circle, distance } from "./geometry.js";
 import { agrees, HAND, margin, measure, perPage } from "./judge.js";
-import { nameOf } from "./proposals.js";
+import { wordsOf } from "./proposals.js";
 import { ALONE, UNFIT } from "./read.js";
 import { parseValue, plain, showTolerance, unitSign } from "./values.js";
 import { $, app } from "./work.js";
@@ -78,11 +78,11 @@ function roundOf({ kind, points }, m, off, drawing) {
   return parts && Math.abs(value - m) <= CLEAR / parts ? at(value, fraction(value, parts)) : null;
 }
 
-const NONE = { tolerance: "", count: 1, name: null, role: "", hints: [] };
+const NONE = { tolerance: "", count: 1, words: null, role: "", hints: [] };
 const roleOf = (s) => (s.reference ? "reference" : s.basic ? "basic" : "");
-const allOf = (s) => ({ tolerance: showTolerance(s.tolerance), count: s.count ?? 1, name: nameOf(s), role: roleOf(s), hints: (s.hints ?? []).filter((h) => h !== ALONE && h !== UNFIT) });
+const allOf = (s) => ({ tolerance: showTolerance(s.tolerance), count: s.count ?? 1, words: wordsOf(s), role: roleOf(s), hints: (s.hints ?? []).filter((h) => h !== ALONE && h !== UNFIT) });
 
-// null, or {text, measured, fits, where, tolerance, count, name, role, hints, there}. where: "own" (it was read at this place),
+// null, or {text, measured, fits, where, tolerance, count, words, role, hints, there}. where: "own" (it was read at this place),
 // "beside" (at a line close by with the same ends), "free" (it stands at no line), "other" (at another line: `there` is
 // what stands beside it, and is not for this size) or "round". `reading`: what the page read (read.js), or null.
 export function offerFor(d, drawing, reading) {
@@ -107,7 +107,7 @@ export function offerFor(d, drawing, reading) {
   // Sizes with the same ends. When they do not all say the same, the page cannot know which one is meant.
   const spans = sizes.filter((s) => besideLine(d, s, reach) < Infinity);
   if (spans.length) {
-    const says = (s) => JSON.stringify([s.value, showTolerance(s.tolerance), s.count, nameOf(s), roleOf(s)]);
+      const says = (s) => JSON.stringify([s.value, showTolerance(s.tolerance), s.count, wordsOf(s), roleOf(s)]);
     if (!spans.every((s) => fits(s) && says(s) === says(spans[0]))) return null;
     const [near] = nearest(spans, (s) => besideLine(d, s, reach));
     const close = besideLine(d, near, reach) <= BESIDE * Math.max(drawing.page.width, drawing.page.height);
@@ -134,7 +134,7 @@ export function offerFor(d, drawing, reading) {
   return round && offer(round, "round");
 }
 
-const beside = ({ tolerance, count, name }, number = "") => [count > 1 && `${count} x`, number, tolerance, name && `(${name})`].filter(Boolean).join(" ");
+const beside = ({ tolerance, count, words }, number = "") => [count > 1 && `${count} x`, number, tolerance, words && `(${words})`].filter(Boolean).join(" ");
 
 // The words for an offer: {button, note}; the note is "" when there is nothing more to say.
 export function offerWords(found, kind, unit) {
@@ -166,8 +166,8 @@ export function newOffers() {
 
 // Puts what stands beside the number into the fields. What the person has typed there stays; what an offer before this
 // one has put there goes, for it belongs to another number.
-function fill({ tolerance, count, name, role }) {
-  for (const [id, now, none] of [["tolerance", tolerance, ""], ["count", String(count), "1"], ["name", name ?? "", ""], ["role", role, ""]]) {
+function fill({ tolerance, count, words, role }) {
+  for (const [id, now, none] of [["tolerance", tolerance, ""], ["count", String(count), "1"], ["words", words ?? "", ""], ["role", role, ""]]) {
     const old = $(id).value.trim();
     if (old !== none && old !== given[id]) continue;
     $(id).value = now;

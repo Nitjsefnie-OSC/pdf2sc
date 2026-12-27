@@ -29,12 +29,13 @@ def slot(keys=True):
 
 
 def an_id_used_again(host):
-    r, error = host.run(opened(plate()), MAKE, opened(slot()), MAKE, LIST)
+    r, error = host.run(opened(plate()), MAKE, opened(slot()), tick("d3"), MAKE, LIST)
     assert error is None, error
     new = row(r[2], "d3")
-    assert (new["take"], new["name"], new["design"]) == ("YES", "slot_width", ""), new
+    assert (new["take"], new["name"], new["design"]) == ("no", "slot_width", ""), new
+    assert "Is this the same size, marked again?" in new["remark"], new
     assert row(r[2], "gone 0")["name"] == "plate_thickness", r[2]
-    p = by_name(r[4])
+    p = by_name(r[5])
     assert (p["slot_width"]["expression"], p["plate_thickness"]["expression"]) == ("10 mm", "10 mm"), p
     assert '"slot width"' in p["slot_width"]["comment"] and "plate thickness" in p["plate_thickness"]["comment"], p
 
@@ -82,14 +83,16 @@ def another_drawing(host):
 
 
 def two_files_of_one_page(host):
-    """What the plugin advises for more than 200 dimensions: the same work saved in two parts."""
+    """What the plugin advises for more than 200 dimensions: the same work saved in two parts. A size of the second file
+    could be one of the first, marked again, so the person says that it is another one."""
     a, b = plate(), plate()
     del a["dimensions"][2:]
     del b["dimensions"][:2]
-    r, error = host.run(opened(a), MAKE, opened(b), MAKE, LIST, opened(plate()))
+    r, error = host.run(opened(a), MAKE, opened(b), tick("d3"), MAKE, LIST, opened(plate()))
     assert error is None, error
-    assert r[4]["count"] == 3, r[4]
-    assert all(x["remark"].startswith("In the design already.") for x in r[5]["rows"][:3]), r[5]
+    assert row(r[2], "d3")["take"] == "no" and "Is this the same size" in row(r[2], "d3")["remark"], r[2]
+    assert r[5]["count"] == 3, r[5]
+    assert all(x["remark"].startswith("In the design already.") for x in r[6]["rows"][:3]), r[6]
 
 
 def doubt_and_names(host):

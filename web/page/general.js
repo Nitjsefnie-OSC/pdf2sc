@@ -2,6 +2,7 @@
 // with the reason. When nothing stands on the drawing none is assumed: the person can choose one, and it is called assumed
 // in the list, before saving and in the file (docs/decisions/56-general-tolerance.md). It never changes a size. Original code.
 
+import { beside } from "./beside.js";
 import { byStandard } from "./iso-tolerances.js";
 import { typed } from "./read-general.js";
 import { showTolerance, unitSign } from "./values.js";
@@ -82,7 +83,7 @@ const FIT = /(?:^|[\s,(])(?:[A-Z]{1,2}|[a-z]{1,2})(?:[4-9]|1[0-6])(?![\w.])/; //
 const OWN = [[/±/, "a tolerance stands beside it"], [/\b(?:MAX|MIN)\b/i, "MAX or MIN is its limit"], [/\bBSC\b|\bBASIC\b/i, "a basic size is exact"], [/\bREF\b|for reference/i, "it is only for reference"], [FIT, "a fit stands beside it"]];
 
 // Why a size gets none, whatever the drawing says; undefined when it gets one.
-const without = (d) => (d.role === "basic" ? "a basic size is exact" : d.role === "reference" ? "it is only for reference" : OWN.find(([test]) => test.test(d.name ?? ""))?.[1]);
+const without = (d) => (d.role === "basic" ? "a basic size is exact" : d.role === "reference" ? "it is only for reference" : OWN.find(([test]) => test.test(beside(d)))?.[1]);
 const needsNone = (d) => d.kind === "note" || d.value === null || Boolean(d.tolerance);
 
 // What the general tolerance is for one size: {tolerance, by} or {none: why}; null when there is nothing to say: no general

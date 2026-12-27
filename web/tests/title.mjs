@@ -10,7 +10,7 @@ const { carryGeneral, generalAt, generalLine, placesOf, unitChanged } = await fr
 const { carryTitle } = await from("title-block.js");
 const { typed } = await from("read-general.js");
 const { byStandard } = await from("iso-tolerances.js");
-const { setUnit } = await from("proposals.js");
+const { setUnit } = await from("filled-in.js");
 const { showValue } = await from("values.js");
 
 check("the usual block is filled in", () => {

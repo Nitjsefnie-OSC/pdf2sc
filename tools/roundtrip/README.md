@@ -14,7 +14,7 @@ python3 tools/roundtrip/roundtrip.py --sorted target/sorted --root target/librar
 
 `--part aside` does the same with the parts that are set aside, and prints only totals. Both programs work with five at once (`--workers`), write each finished part into a journal and go on there when they are started again. A part gets one minute for each step, so a slow or busy computer can leave out a few more. A run over all parts of the library takes about an hour.
 
-Other sources: `roundtrip.py <STEP files or folders>` takes any file, and `own_parts.py <folder>` makes 20 made-up parts, each in two sizes. Results, also those of `sort.py` and `--sorted`, are refused inside of the repository, except below `target/`. **Never commit those of private parts:** the journals name the files. The program that chose the private parts and made their tables is not here.
+Other sources: `roundtrip.py <STEP files or folders>` takes any file, and `own_parts.py <folder>` makes 21 made-up parts, each in two sizes. Results, also those of `sort.py` and `--sorted`, are refused inside of the repository, except below `target/`. **Never commit those of private parts:** the journals name the files. The program that chose the private parts and made their tables is not here.
 
 A journal knows by which programs, reader and SolidCraft it was made. After a change of any of them it is refused: take a new `--out`, or for another reader or builder on the same sheets a new `--as NAME`.
 
@@ -43,7 +43,19 @@ If the part is not the same, it is built once more from the sizes as they were s
 
 "Not compared" means that SolidCraft could not measure what only one of the two bodies has. Such a part is neither the same nor another one, and stands in a column of its own.
 
+## The same way with the plugin
+
+`pagefile.mjs` writes for each sheet the file that the page saves when a person has confirmed all that fits. `by_plugin.py` lets the [plugin](../../docs/plugin.md) build from it, compares the part with its STEP file as `bodies.py` does, and changes one size to see whether the part follows. `test_drawings.py` does it with the 14 [test drawings](../../tests/README.md).
+
+```sh
+node tools/roundtrip/pagefile.mjs target/web-page <pdf.min.mjs> target/files target/run/*.pdf
+python3 tools/roundtrip/by_plugin.py <package folder> target/run target/files --out target/by-plugin.jsonl
+```
+
 ## Rules of the builder
+
+The plugin has the same rules, written again in Rust (`plugin/src/build`). A rule that changes here changes there.
+
 
 - What was built has to look like the drawing in every view: each line at its place and in its length, seen on seen and hidden on hidden. A middle line counts only along its own round. A turned part with a bore is looked at as the section that its sheet shows.
 - Each size that was read has to be there on the built part, and a count has to fit the rounds of the view.

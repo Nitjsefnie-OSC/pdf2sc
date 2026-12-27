@@ -1,0 +1,38 @@
+//! Prints the plan of a part for each file of dimensions: what the plugin would build, or why not.
+//! `cargo run --example plan -- <file>...`
+//! Provenance: original code.
+
+use pdf2sc_plugin::build::plan::{plan, why};
+use pdf2sc_plugin::file;
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    let mut code = ExitCode::SUCCESS;
+    for path in std::env::args().skip(1) {
+        let read = std::fs::read(&path).map_err(|e| e.to_string());
+        let read = read.and_then(|b| file::read(&b).map_err(|e| format!("{e:?}")));
+        let file = match read {
+            Ok(file) => file,
+            Err(e) => {
+                eprintln!("{path}: {e}");
+                code = ExitCode::FAILURE;
+                continue;
+            }
+        };
+        let name = |i: usize| {
+            let text = file.dimensions.get(i).and_then(|d| d.text.clone());
+            format!("{} ({})", i + 1, text.unwrap_or_default())
+        };
+        println!("{path}");
+        match plan(&file) {
+            Ok(plan) => {
+                println!("  {}\n  {}", plan.told(&name)[0], plan.told(&name)[1]);
+                let steps = serde_json::to_string(&plan.steps).map_or(0, |s| s.len());
+                let sheet = serde_json::to_string(&plan.sheet).map_or(0, |s| s.len());
+                println!("  {} calls, {steps} + {sheet} bytes", plan.steps.len());
+            }
+            Err(stop) => println!("  {}", why(&stop, &name)),
+        }
+    }
+    code
+}

@@ -288,7 +288,7 @@ await test("a number that was read is offered with its tolerance", {}, async (h)
 // The offer that was taken belongs to the wrong line. The marks go to another line, and what the first offer put into the
 // fields goes; what the person typed there stays.
 await test("a second offer takes the place of the first", {}, async (h) => {
-  const fields = () => h.run(`["value", "tolerance", "count", "name"].map((id) => document.getElementById(id).value)`);
+  const fields = () => h.run(`["value", "tolerance", "count", "words"].map((id) => document.getElementById(id).value)`);
   const [hundred, wide] = [[[172.5, 439], [456, 439]], [[130, 457], [498.5, 457]]];
   await h.choose(new URL("../../tests/drawings/01-plate.pdf", import.meta.url).pathname);
   await h.says("The page has read this drawing");
@@ -309,4 +309,21 @@ await test("a second offer takes the place of the first", {}, async (h) => {
   }
   const mine = (await h.rows()).filter((r) => /130 mm/.test(r) && !/Read by/.test(r)).map((r) => r.replace(/^\d+ /, ""));
   assert.deepEqual(mine, ["130 mm Length General tolerance ±0.3 mm, in the title block.", "130 mm ±0.3 Length"]);
+});
+
+// Since version 2 of the file, what the drawing says beside a number has a field of its own (#7).
+await test("the words of an offer are no name", {}, async (h) => {
+  await h.choose(new URL("../../tests/drawings/01-plate.pdf", import.meta.url).pathname);
+  await h.says("The page has read this drawing");
+  await h.run(`document.querySelector('[data-step="2"]').click()`);
+  await tool(h, "diameter");
+  for (const p of [[349, 262], [322, 336], [272, 276]]) await h.press(p);
+  assert.match(await h.text("offer"), /Ø32 \(H7\)\?$/);
+  await h.click("offer");
+  assert.deepEqual(await h.run(`["value", "words", "name"].map((id) => document.getElementById(id).value)`), ["Ø32", "H7", ""]);
+  await h.click("add");
+  await h.says("Added");
+  await h.run(`document.querySelector('[data-step="3"]').click()`);
+  const mine = (await h.save()).dimensions.filter((d) => d.read_by.who === "person");
+  assert.deepEqual(mine.map((d) => [d.text, d.words, d.name]), [["Ø32", "H7", null]]);
 });

@@ -2,6 +2,7 @@
 //! opened, so that the person reads it before anything is built.
 //! Provenance: original code.
 
+use super::flat::{Flat, flat, is_flat};
 use super::given::{Turn, given, groups};
 use super::num::{named, sizes_in};
 use super::over::passed_over;
@@ -104,8 +105,14 @@ fn drawn(file: &File, first: bool) -> Res<Plan> {
         return Err(stop("no lines of the drawing in the file", ""));
     }
     let turn = Turn::new(d.turn)?;
-    let sizes = given(file, &turn)?;
     let groups = groups(d, &turn);
+    if is_flat(file, &groups) {
+        return Ok(of_flat(
+            file,
+            flat(file, &groups, &turn, scale(d).map(|by| 1.0 / by))?,
+        ));
+    }
+    let sizes = given(file, &turn)?;
     let wide = if turn.sin == 0.0 {
         d.page.width
     } else {
@@ -143,6 +150,25 @@ fn drawn(file: &File, first: bool) -> Res<Plan> {
     })
 }
 
+fn of_flat(file: &File, flat: Flat) -> Plan {
+    let Flat {
+        draft,
+        sheet,
+        sizes,
+        over,
+    } = flat;
+    Plan {
+        not: left_out(file, &sizes, &draft.steps),
+        over,
+        sheet,
+        kind: draft.kind.into(),
+        will: draft.will,
+        roles: draft.roles,
+        steps: draft.steps,
+        sizes: sizes.iter().map(|s| s.size).collect(),
+    }
+}
+
 /// The plan of the part, or why there is none.
 pub fn plan(file: &File) -> Res<Plan> {
     let ways = || [false, true].map(|first| drawn(file, first));
@@ -177,6 +203,15 @@ fn advice(rule: &str) -> &'static str {
         }
         "views that do not line up with one front view" => {
             "The builder takes one part on one sheet, without details in another scale."
+        }
+        "a corner without a size" => {
+            "Open the drawing on the web page again: the page asks for what is missing."
+        }
+        "a size that ends at no edge" => {
+            "The builder cannot know what it measures. Open the drawing on the web page again."
+        }
+        "a round on a part with straight edges only" => {
+            "Flat parts with holes and rounds are not built from a picture yet."
         }
         "an angle" => "The builder goes by lengths and rounds only.",
         "a circle that is neither THRU nor has a depth" => {

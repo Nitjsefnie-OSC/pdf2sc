@@ -296,6 +296,20 @@ pub fn questions(sheet: &Sheet, place: &Place) -> Vec<Value> {
         .collect()
 }
 
+/// The size of the thickness, when the built part does not have it. `whole`: what SolidCraft measures of it.
+pub fn thick(sheet: &Sheet, whole: &Value) -> Result<(), String> {
+    let end = |k: &str| whole.get("bbox")?.get(k)?.get(2)?.as_f64();
+    for size in &sheet.sizes {
+        if let Marked::Thick(size, value) = size {
+            let is = end("max").zip(end("min")).map(|(a, b)| a - b);
+            if !is.is_some_and(|is| near(is, *value, AGREE)) {
+                return Err(format!("the part is not as thick as {{{size}}} says"));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// What is not as on the drawing, in words with `{3}` for size 3. `shots`: the answers to `questions`.
 pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
     let strange = || "SolidCraft's picture of the part cannot be read".to_string();
@@ -331,6 +345,8 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
                 let any = built.iter().any(|b| b.rounds.iter().any(|o| is(b, o)));
                 (size, any)
             }
+            // `thick` has compared it.
+            Marked::Thick(..) => continue,
         };
         if !fits {
             return Err(format!(

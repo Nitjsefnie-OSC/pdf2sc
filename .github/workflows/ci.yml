@@ -42,6 +42,8 @@ jobs:
         run: python3 -I ci/again.py target/pdf2sc "$RUNNER_TEMP/again"
       - name: The button Build the part, on designs that are not empty
         run: python3 -I ci/builds.py target/pdf2sc "$RUNNER_TEMP/builds"
+      - name: A flat part from its outline and its thickness, against a calculation by hand
+        run: python3 -I ci/flat.py target/pdf2sc "$RUNNER_TEMP/flat"
       # The round trip (#8), here because its tests draw and compare with solidcraft-cli.
       - run: python3 ../tools/roundtrip/test_roundtrip.py
       - name: The whole way of a part, with pdf.js checked by its sum

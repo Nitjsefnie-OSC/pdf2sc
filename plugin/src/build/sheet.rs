@@ -96,6 +96,8 @@ pub enum Marked {
     Length(usize, f64, usize, [f64; 2]),
     /// Which size, its radius in mm, and its middle and radius on the page.
     Round(usize, f64, P, f64),
+    /// Which size, and how thick the part is towards the eye, in mm: no view shows it.
+    Thick(usize, f64),
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -111,7 +113,7 @@ pub struct Sheet {
 impl Marked {
     pub fn size(&self) -> usize {
         match self {
-            Marked::Length(size, ..) | Marked::Round(size, ..) => *size,
+            Marked::Length(size, ..) | Marked::Round(size, ..) | Marked::Thick(size, _) => *size,
         }
     }
 }

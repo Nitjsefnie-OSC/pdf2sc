@@ -188,7 +188,8 @@ pub fn build() -> Done<Value> {
     }
     let whole = measured(&body)?;
     let shots = pictures(&plan.sheet, &body, &whole, &place)?;
-    look::unlike(&plan.sheet, &shots).map_err(|why| {
+    let looks = look::thick(&plan.sheet, &whole).and_then(|()| look::unlike(&plan.sheet, &shots));
+    looks.map_err(|why| {
         let name = |i: usize| names.get(i).cloned().flatten().unwrap_or_default();
         failed(&format!(
             "what these sizes make does not look like the drawing. {}",

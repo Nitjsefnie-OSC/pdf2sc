@@ -139,7 +139,7 @@ function drawn(near, p, way, from, to) {
 
 // Pairs of arrows on one line. Inside: the line runs between them, whole or with one gap for the number.
 // Outside: the arrows point at each other from both sides of a narrow place.
-export function pairsOf({ arrows }, near, isText) {
+export function pairsOf({ arrows }, near, textsAt) {
   const tips = new Near();
   for (const a of arrows) tips.add(a, around(a.tip, 0));
   const pairs = [];
@@ -172,14 +172,15 @@ export function pairsOf({ arrows }, near, isText) {
       if (!parts.length || gaps.length > 1) continue;
       const gap = gaps[0] ?? null;
       const hole = gap && [a.tip[0] + (back[0] * (gap[0] + gap[1])) / 2, a.tip[1] + (back[1] * (gap[0] + gap[1])) / 2];
-      if (gap && !isText(hole)) continue;
+      const texts = gap ? textsAt(hole) : [];
+      if (gap && !texts.length) continue;
       // The line can go on beyond its arrows, to a number that stands outside. In a place that is shorter than its
       // arrows, as a small hole, their other ends stick out, and the line goes on from there.
       const [low, high] = [Math.min(0, s - b.long + 0.8), Math.max(s, a.long - 0.8)];
       const over = drawn(near, a.tip, back, -200, s + 200).filter(([x, y]) => x < high + (high > s ? 1.6 : 0) && y > low - (low < 0 ? 1.6 : 0)).reduce(([x, y], [u, v]) => [Math.min(x, u), Math.max(y, v)], [0, s]);
       used.add(a).add(b);
       const [before, after] = [reach(a.tip, a.way, Math.max(0, -over[0])), reach(b.tip, back, Math.max(0, over[1] - s))];
-      pairs.push({ p: a.tip, q: b.tip, way: back, long: s, inside: true, gap: hole, from: -before.far, to: s + after.far, shut: [before.shut, after.shut], of: [a, b] });
+      pairs.push({ p: a.tip, q: b.tip, way: back, long: s, inside: true, gap: hole, texts, from: -before.far, to: s + after.far, shut: [before.shut, after.shut], of: [a, b] });
       break;
     }
   }
@@ -189,17 +190,19 @@ export function pairsOf({ arrows }, near, isText) {
     const [ta, tb] = [tail(a), tail(b)];
     if (!ta || !tb || ![a, b].every((x) => touched(near, x))) return null;
     const [low, high] = [reach(a.tip, [-a.way[0], -a.way[1]], ta), reach(b.tip, a.way, tb)];
-    return { p: a.tip, q: b.tip, way: a.way, long: s, inside: false, gap: null, from: -low.far, to: s + high.far, shut: [low.shut, high.shut] };
+    return { p: a.tip, q: b.tip, way: a.way, long: s, inside: false, gap: null, from: -low.far, to: s + high.far, shut: [low.shut, high.shut], alone: [a, b].some((x) => !used.has(x)) };
   };
   // Two narrow places side by side: a number between the inner arrows can belong to them, or to one of the narrow
-  // places. Both ways are kept, each without the other (`not`), and the scale decides. In a chain whose line is not
-  // broken, two sizes side by side share an arrow, and both can be true (`beside`).
+  // places. Both ways are kept (`not`), and the scale decides. In a chain whose line is not broken, two sizes side by
+  // side share an arrow (`beside`).
   const either = new Map();
-  const same = (p, q) => pairs.some((d) => (distance(d.p, p) < 1 && distance(d.q, q) < 1) || (distance(d.p, q) < 1 && distance(d.q, p) < 1));
-  for (const d of pairs.filter(({ gap, from, to, long }) => gap || from < -1 || to > long + 1)) {
+  const same = (p, q, all) => pairs.some((d) => (all || d.inside) && ((distance(d.p, p) < 1 && distance(d.q, q) < 1) || (distance(d.p, q) < 1 && distance(d.q, p) < 1)));
+  for (const d of [...pairs]) {
+    const on = d.gap || d.from < -1 || d.to > d.long + 1;
     for (const a of d.of) {
       const next = !a.slash && partners(a, 1, 1500).find(({ b }) => !b.slash);
-      if (!next || (!d.gap && same(a.tip, next.b.tip))) continue;
+      // Arrows that both have a line of their own stand between two separate sizes, unless that line goes on.
+      if (!next || (!on && used.has(next.b)) || same(a.tip, next.b.tip, !d.gap)) continue;
       let other = either.get(a);
       if (!other && !either.has(next.b)) other = outside(a, next);
       if (!other) continue;

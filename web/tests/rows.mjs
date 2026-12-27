@@ -143,6 +143,43 @@ for (const [name, more] of [["missing", []], ["not readable", [["?#", 153]]]]) c
   assert.ok(got.tell.some((t) => t.startsWith("1 line with two arrows has no number")), got.tell.join());
 });
 
+// A line with a gap for the number of the wide place. What stands in the gap is the number of that line.
+const lined = (got) => got.others.filter((o) => o.why === "line").map((o) => o.text);
+const gapped = [[62, 92], [128, 131], [189, 192], [232, 270]];
+check("a number in a gap that does not fit its line is not offered at the narrow place beside it", () => {
+  const got = page(both(scaled, row([100, 120, 200, 224], four, gapped, [["10", 66], ["10±0.1", 138, -5], ["12", 240]])));
+  const [wide, narrow] = [got.sizes.find((s) => s.tolerance), got.sizes.find((s) => s.text === "10" && !s.tolerance)];
+  assert.ok(wide.look && narrow.look, "both ask for a look");
+  assert.ok(wide.points[0]?.[0] === 120 || lined(got).includes("a line of 80 points"), "the wide line is told");
+  assert.deepEqual(places(got).at(-1), ["12", 0, 200, 224, true, false]);
+});
+check("and with the right number each place of that chain has its own", () => {
+  const got = page(both(scaled, row([100, 120, 200, 224], four, [[62, 92], [128, 145], [175, 192], [232, 270]], [["10", 66], ["40", 153, -5], ["12", 240]])));
+  assert.deepEqual(places(got), [["10", 0, 100, 120, true, false], ["40", 0, 120, 200, true, false], ["12", 0, 200, 224, true, false]]);
+  assert.deepEqual(lined(got), []);
+});
+for (const [name, chain, narrow] of [
+  ["left", row([100, 120, 200], four.slice(0, 3), [[62, 92], [128, 145], [175, 192]], [["10", 66], ["40", 153, -5]]), [100, 120]],
+  ["right", row([100, 180, 200], [[100, -1], [180, 1], [200, -1]], [[108, 125], [155, 172], [208, 238]], [["40", 133, -5], ["10", 220]]), [180, 200]],
+]) check(`a narrow place at the ${name} of a wide one with a gap keeps its number`, () => {
+  const got = page(both(scaled, chain));
+  assert.deepEqual([at(got)[10], places(got).every(([, , , , fits, look]) => fits && !look)], [narrow, true]);
+});
+for (const [name, middle, y] of [["in the gap of", [[128, 145], [175, 192]], -5], ["above", [[128, 192]], 4]]) check(`two numbers that changed places ask for a look, the one ${name} the wide line too`, () => {
+  const got = page(both(scaled, row([100, 120, 200], four.slice(0, 3), [[62, 92], ...middle], [["40", 66], ["10", 153, y]])));
+  assert.deepEqual(got.sizes.filter((s) => ["40", "10"].includes(s.text)).map((s) => s.look), [true, true]);
+  assert.ok(lined(got).length || at(got)[10][0] === 120, "the wide line is told");
+});
+check("a narrow place without a number is told, and one with a number between the arrows is not", () => {
+  assert.deepEqual(lined(page(both(scaled, row([100, 120, 200], four.slice(0, 3), [[62, 92], [128, 145], [175, 192]], [["40", 153, -5]])))), ["a line of 20 points"]);
+  assert.deepEqual(lined(page(both(scaled, row([100, 120, 200, 224], four, [[85, 92], [128, 163], [185, 192], [232, 270]], [["10", 146], ["12", 250]])))), []);
+});
+check("sizes in a row with gaps for their numbers have no other places between them", () => {
+  const cut = (t, x0, x1) => { const m = (x0 + x1) / 2; return row([x0, x1], [[x0, -1], [x1, 1]], [[x0 + 8, m - 12], [m + 12, x1 - 8]], [[t, m - 7, -5]]); };
+  const got = page(both(scaled, cut("35", 60, 130), cut("40", 130, 210), cut("30", 210, 270)));
+  assert.deepEqual(places(got), [["35", 0, 60, 130, true, false], ["40", 0, 130, 210, true, false], ["30", 0, 210, 270, true, false]]);
+});
+
 check("a line that goes on almost straight from a narrow place still leads to its number", () => {
   const got = page(both(scaled, { ...row([100, 109], [[109, 1], [100, -1]], [], []), texts: [text("4.5", 230, 96)] }, { lines: [[[60, 100], [109, 100]], [[109, 100], [236, 100.55]]] }));
   assert.deepEqual(at(got)["4.5"], [100, 109]);

@@ -164,15 +164,11 @@ export const lengthOf = (kind, place) => (place.circle ? place.circle.radius * (
 // `before`: the sizes that have their places already.
 export function assign(list, perPoint, before = new Map()) {
   const key = (place) => place.fan ?? place.leader?.arrow ?? place.pair;
-  // What cannot be true together with this place is taken with it.
-  const all = (place) => [key(place), ...(place.pair?.not ?? [])];
   const done = new Map();
-  const taken = new Map([...before].flatMap(([item, { place }]) => all(place).map((k) => [k, item])));
-  const value = ({ item, place, score }) => {
-    if (!perPoint || place.fan || !item.main.value) return score;
-    return score + (Math.abs(lengthOf(item.main.kind, place) * perPoint - item.main.value) > Math.max(0.02 * item.main.value, 1.5 * perPoint) ? 1.5 : 0);
-  };
-  const sorted = list.map((x) => ({ ...x, score: value(x) })).sort((a, b) => a.score - b.score);
+  const taken = new Map([...before].map(([item, { place }]) => [key(place), item]));
+  const misfit = ({ item, place }) => Boolean(perPoint && !place.fan && item.main.value)
+    && Math.abs(lengthOf(item.main.kind, place) * perPoint - item.main.value) > Math.max(0.02 * item.main.value, 1.5 * perPoint);
+  const sorted = list.map((x) => ({ ...x, bare: x.score, off: misfit(x) })).map((x) => ({ ...x, score: x.score + (x.off ? 1.5 : 0) })).sort((a, b) => a.score - b.score);
   const [lost, ways] = [[], new Map()];
   for (const c of sorted) {
     if (!ways.has(c.item)) ways.set(c.item, new Map());
@@ -189,7 +185,7 @@ export function assign(list, perPoint, before = new Map()) {
       continue;
     }
     done.set(c.item, { ...c, next: null });
-    for (const k of all(c.place)) taken.set(k, c.item);
+    taken.set(key(c.place), c.item);
   }
   // A place that went to another number is a second one all the same when the two could change places: as much worse as
   // that makes both of them together. A number that has no other place to go to is no reason for a doubt.
@@ -200,6 +196,20 @@ export function assign(list, perPoint, before = new Map()) {
     const worse = c.score + back - mine.score - other.score;
     for (const x of [mine, other]) x.next = Math.min(x.next ?? Infinity, x.score + worse);
   }
+  // The length must not hide that a number stands at another line, which it does not fit: that line may be the wrong one.
+  // Only when that line has a number of its own, which fits and stands nowhere better, is the choice clear.
+  const best = new Map();
+  for (const c of sorted) best.set(c.item, Math.min(best.get(c.item) ?? Infinity, c.bare));
+  const own = (got) => got && !got.off && got.bare < best.get(got.item) + 0.01;
+  for (const c of sorted) {
+    const mine = done.get(c.item);
+    // A narrow place without a number, right beside the line that this one was given to.
+    const { inside, not = [], beside = [] } = c.place.pair ?? {};
+    const next = !inside && [...not, ...beside].includes(mine?.place.pair);
+    if (mine && c.off && !mine.off && (c.bare < mine.bare + 0.25 || next) && !own(done.get(taken.get(key(c.place))))) mine.moved = true;
+  }
+  // The number that it pushed out to another line is as doubtful.
+  for (const c of lost) if (done.has(c.item) && done.get(taken.get(key(c.place)))?.moved) done.get(c.item).moved = true;
   return done;
 }
 

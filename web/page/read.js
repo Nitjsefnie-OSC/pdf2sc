@@ -97,6 +97,7 @@ function finish(item, got, { perPoint, views, circles, page }) {
   if (got) {
     const { place } = got;
     if (got.next !== null && got.next - got.score < 0.25) doubt(0.8, "Another dimension line is as near to this number.");
+    else if (got.moved) doubt(0.8, "The number fits this line, but it also stands at another one, which it does not fit. Look which one it belongs to.");
     if (kind === "length" && place.circle) {
       const bare = text;
       [kind, text] = ["diameter", `Ø${bare}`];
@@ -184,10 +185,13 @@ function told(content, others = new Map(), table = 0, unsure = [], bare = 0) {
 }
 
 // Dimension lines that got no number: a number there is missing, or could not be read. As a thin box around each.
-// A line between two sizes of a chain is one too; only what cannot be true together with a size (`not`) is left out.
+// A line between two sizes of a chain is one too. It is left out only when all that stands in its gap is the number of a
+// narrow place beside it (`not`), without a doubt: then the gap is no gap.
 function bareLines(pairs, done) {
   const used = new Set([...done.values()].map(({ place }) => place.pair));
-  return pairs.filter((d) => d.inside && !used.has(d) && !(d.not ?? []).some((o) => used.has(o))).map(({ p, q, way }) => {
+  const clear = new Map([...done].filter(([, got]) => got.place.pair && !got.moved).map(([item, { place }]) => [item.r, place.pair]));
+  const explained = (d) => d.gap && d.not && d.texts.every((r) => clear.has(r) && d.not.includes(clear.get(r)));
+  return pairs.filter((d) => (d.inside || d.alone) && !used.has(d) && !explained(d)).map(({ p, q, way }) => {
     const across = ([x, y], s) => round([x - s * way[1], y + s * way[0]]);
     return { why: "line", text: `a line of ${Math.round(distance(p, q))} points`, box: [across(p, -4), across(q, -4), across(q, 4), across(p, 4)] };
   });
@@ -230,11 +234,11 @@ export function readPage(given, page) {
   }
   const circles = circlesOf(content.arcs);
   const found = arrowsOf(content);
-  const isText = (p) => runs.some((r) => {
+  const textsAt = (p) => runs.filter((r) => {
     const [x, y] = r.local(p);
     return x > r.x0 - r.size && x < r.x1 + r.size && y > r.low - 0.6 * r.size && y < r.high + 0.6 * r.size;
   });
-  const { pairs, left } = pairsOf(found, near, isText);
+  const { pairs, left } = pairsOf(found, near, textsAt);
   for (const d of pairs) {
     const centre = [(d.p[0] + d.q[0]) / 2, (d.p[1] + d.q[1]) / 2];
     d.circle = circles.find((c) => c.sweep > 1 && Math.abs(c.radius - d.long / 2) < 0.4 && distance(c.centre, centre) < 0.4);

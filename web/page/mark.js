@@ -4,11 +4,13 @@
 
 import { around, distance } from "./geometry.js";
 import { compare, flags, isOpen } from "./judge.js";
+import { showOffer } from "./offer.js";
 import { parseTolerance, parseValue, showCount, showTolerance, showValue } from "./values.js";
 import { hintsOf, parts, showConfirm, showOthers } from "./proposals.js";
 import { $, app, ask, collect, forms, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
 
 const VIEWS = { front: "Front", top: "Top", bottom: "Bottom", left: "Left side", right: "Right side", back: "Back", section: "Section", detail: "Detail", other: "Another view" };
+const EXAMPLES = { length: "plate length", diameter: "bolt hole", radius: "corner of the plate", angle: "slope of the side" };
 const FIELDS = ["value", "note", "about", "name", "tolerance", "count", "in-view"];
 let draft = null; // {kind, points, old, first}: the dimension in the form; old is the one that is changed
 
@@ -139,7 +141,7 @@ function live() {
   const typed = kind === "note" ? {} : parseValue($("value").value, kind, app.work.drawing.unit);
   const d = { kind, points, value: typed.value ?? null, unit: null, read_by: old?.read_by };
   const { text = "", good = false, bad = false } = compare(d, app.work.drawing) ?? {};
-  $("measured").textContent = text;
+  $("measured").textContent = showOffer(d) ? "" : text;
   $("measured").classList.toggle("good", good);
   $("measured").classList.toggle("bad", bad);
   $("form-error").textContent = "";
@@ -188,7 +190,7 @@ function takeReading(text, kind) {
 function markPlace() {
   const { kind } = draft;
   collect({
-    ...pointTask(kind),
+    ...pointTask(kind, $("place")),
     full(points) {
       draft.points = points;
       $("place").hidden = true;
@@ -224,6 +226,7 @@ function openForm(kind, points, old = null) {
   $("note").value = (note && old?.text) || "";
   $("about").value = old?.about ?? "thread";
   $("name").value = old?.name ?? "";
+  $("name-example").textContent = `(${absent && !old ? "plate thickness" : EXAMPLES[kind]})`;
   $("tolerance").value = showTolerance(old?.tolerance);
   $("count").value = old?.count ?? 1;
   // The doubt of a program stands above; here only the person says it.
@@ -252,8 +255,9 @@ function closeForm() {
   for (const b of document.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", "false");
 }
 
-const pointTask = (kind) => ({
+const pointTask = (kind, from) => ({
   kind,
+  from,
   need: needs(kind),
   hints: HINTS[kind],
   full: (points) => openForm(kind, points),
@@ -278,7 +282,7 @@ async function startTool(button) {
     say("Say which size is missing. Then you will not forget to find it out.");
     return openForm("length", []);
   }
-  collect(pointTask(tool));
+  collect(pointTask(tool, button));
   return $("view").focus();
 }
 

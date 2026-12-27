@@ -75,8 +75,8 @@ await test("the whole work with a mouse", {}, async (h) => {
   await add();
 
   await tool("angle");
-  await press(plate(60, 40));
   await press(plate(100, 40));
+  await press(plate(60, 40));
   await press(plate(60, 75));
   await type("value", "90°");
   assert.match(await text("measured"), /measure (89|90)(\.\d+)?°\. That fits/);
@@ -133,7 +133,7 @@ await test("the whole work with a mouse", {}, async (h) => {
   const chosen = () => run(`document.querySelector('#list [aria-pressed="true"]')?.dataset.id ?? null`);
   await run(`document.querySelectorAll("#list .row")[5].click()`);
   await h.still();
-  const mark = await h.color(plate(0, 30));
+  const mark = await h.color(plate(0, 7)); // near an end: its middle is left free for the number
   assert.ok(mark[0] < 160 && mark[1] < 80, `the chosen mark is brown, or purple under a dash, not ${mark}`);
   await type("value", "80");
   await add();

@@ -3,6 +3,7 @@
 
 import { MAX_BYTES, read, write } from "./check.js";
 import * as engine from "./engine.js";
+import { pointAt } from "./guide.js";
 import { choose, showStep2, startMark, startOther, stopMark } from "./mark.js";
 import { propose, setUnit, showReading, startProposals } from "./proposals.js";
 import { showSave, startSave } from "./save.js";
@@ -290,7 +291,12 @@ function start() {
       if (app.step === 2) stopMark();
     },
     detail,
+    point: pointAt,
   });
+  $("one-back").onclick = () => {
+    onPoints.back();
+    $("view").focus({ preventScroll: true });
+  };
   // On a narrow page the drawing stays on top when 34 lines of letters have room there, and nothing
   // scrolls to a place under it. A media query does not know how large the letters are now.
   const root = document.documentElement;

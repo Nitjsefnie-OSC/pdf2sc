@@ -42,6 +42,7 @@ fonts or images from another site. The script adds a second policy after loading
 <div class="bench">
 <div class="stage">
 <p id="hint" role="status"></p>
+<div id="tip" class="away" aria-hidden="true" hidden><div id="tip-picture" class="presses"></div><p id="tip-text"></p></div>
 <canvas id="view" tabindex="0" role="application" aria-label="The drawing. Arrow keys move a cross, with Shift in small steps. Enter sets a point or chooses a mark. Plus and minus zoom, 0 shows all, Escape stops." aria-describedby="hint"></canvas>
 <div class="zoom">
 <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
@@ -97,7 +98,11 @@ fonts or images from another site. The script adds a second policy after loading
 <button type="button" data-tool="note"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 6h22v15H15l-6 6v-6H5zM10 11h12M10 16h8"/></svg>Note</button>
 <button type="button" data-tool="absent"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 12a5 5 0 1 1 7 4.500c-1.500 1-2 2-2 4M16 25v1"/></svg>A size is not there</button>
 </div>
-<p class="buttons"><button id="stop-mark" type="button" data-stop="mark" hidden>Cancel</button></p>
+<div id="guide" hidden>
+<div id="guide-picture" class="presses" aria-hidden="true"></div>
+<p id="guide-text"></p>
+<p class="buttons"><button id="one-back" type="button" hidden>One press back</button> <button id="stop-mark" type="button" data-stop="mark" hidden>Cancel</button></p>
+</div>
 <form id="dimension" hidden novalidate>
 <h3 id="form-title"></h3>
 <div id="doubt" class="result" hidden>
@@ -107,13 +112,14 @@ fonts or images from another site. The script adds a second policy after loading
 <p id="about-field"><label for="about">What is the note about?</label>
 <select id="about"><option value="thread">A thread</option><option value="material">The material</option><option value="depth">A depth</option><option value="surface">The surface</option><option value="other">Something else</option></select></p>
 <p id="value-field"><label for="value" id="value-label">What does the drawing say?</label>
-<input id="value" type="text" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="form-error measured"></p>
+<input id="value" type="text" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="form-error measured offer"></p>
+<p class="buttons"><button id="offer" type="button" hidden></button></p>
 <p id="note-field"><label for="note">What does the note say?</label>
 <textarea id="note" rows="2" maxlength="500" aria-describedby="form-error"></textarea></p>
 <p id="form-error" class="error" role="alert"></p>
 <p id="measured" class="result"></p>
 <p><label class="choice"><input id="doubtful" type="checkbox"> I am not sure about this</label></p>
-<p id="name-field"><label for="name">What is it? <small>(plate length)</small></label>
+<p id="name-field"><label for="name">What is it? <small id="name-example"></small></label>
 <input id="name" type="text" maxlength="80" autocomplete="off"></p>
 <details id="more"><summary>Tolerance, number of times, view</summary>
 <p id="tolerance-field"><label for="tolerance">Tolerance</label>

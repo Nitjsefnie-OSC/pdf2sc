@@ -236,7 +236,7 @@ fn a_line_inside_of_a_view_is_never_passed_over_without_a_word() {
     assert!(text.starts_with("The part cannot be built: "), "{text}");
     // In another width it could be a leader, or an edge of another program.
     let text = one_more_line(0.5);
-    let words = "Not built: 1 line inside of the front view, in another width than its edges (if it is an edge, this is not the whole part).";
+    let words = "; 1 line inside of the front view, in another width than its edges (if it is an edge, this is not the whole part).";
     assert!(
         text.starts_with("Will be built") && text.contains(words),
         "{text}"

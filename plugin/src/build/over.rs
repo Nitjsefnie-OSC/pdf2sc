@@ -4,11 +4,15 @@
 
 use super::look_thread::Threaded;
 use super::page::{Arc, Group, Line, P, View, circle, dist, near, outlines};
+use super::turned::aslant;
 use super::{Given, Res};
 use crate::file::Kind;
 
 /// Points: how long an arrow is, and how far an extension line goes on behind the dimension line.
 const ARROW: f64 = 10.0;
+/// Shorter lines and smaller rounds than these are arrows and letters; in a small view they are a share of it.
+const SHORT: f64 = 6.0;
+const SHARE: f64 = 0.2;
 
 /// How far a place is from a line, and from the nearer one of its ends.
 fn from_line(p: P, (a, b): Line) -> (f64, f64) {
@@ -21,7 +25,7 @@ fn from_line(p: P, (a, b): Line) -> (f64, f64) {
 
 /// Whether a line is drawn for this size: its dimension line, whole or in pieces, one of its extension lines, or its
 /// leader. That it only lies in line with a mark says nothing.
-fn drawn_for(s: &Given, line: Line) -> bool {
+pub fn drawn_for(s: &Given, line: Line) -> bool {
     if let (Kind::Angle, &[corner, p, q]) = (s.kind, s.points.as_slice()) {
         // Its two sides run from the corner to behind its round line.
         let on = |e: P| {
@@ -51,7 +55,7 @@ fn drawn_for(s: &Given, line: Line) -> bool {
 }
 
 /// Whether an arc goes on along the round that this size stands at, to its arrow; or is the round line of an angle.
-fn goes_on(s: &Given, c: &Arc) -> bool {
+pub fn goes_on(s: &Given, c: &Arc) -> bool {
     if let (Kind::Angle, &[corner, p, _]) = (s.kind, s.points.as_slice()) {
         return dist(corner, c.centre) < 1.0 && near(dist(corner, p), c.radius, 1.0);
     }
@@ -66,7 +70,7 @@ fn round_thread(t: &Threaded, c: &Arc) -> bool {
     dist(t.middle, c.centre) < 1.0 && t.drawn - 0.6 < c.radius && c.radius < t.outside + 0.6
 }
 
-fn leads_to_thread(t: &Threaded, (a, b): Line) -> bool {
+pub fn leads_to_thread(t: &Threaded, (a, b): Line) -> bool {
     let at =
         |p: P, q: P| dist(t.middle, p) < t.outside + 1.0 && dist(t.middle, q) > 3.0 * t.outside;
     at(a, b) || at(b, a)
@@ -86,14 +90,16 @@ pub fn passed_over(
     let mut out = Vec::new();
     for (i, v) in views.iter().enumerate() {
         let threads = || threads.iter().filter(|t| t.view == i);
+        let [wide, high] = v.size();
+        let short = SHORT.min(SHARE * wide.min(high));
         let counts = |l: &&Line| {
             let (a, b) = **l;
-            let hatch = cut == Some(i) && near((a[0] - b[0]).abs(), (a[1] - b[1]).abs(), 0.1);
+            let hatch = cut == Some(i) && aslant(l);
             // The same edge once more.
             let on = |edge: &Line| from_line(a, *edge).0 < 0.3 && from_line(b, *edge).0 < 0.3;
             v.holds(&a)
                 && v.holds(&b)
-                && dist(a, b) > 6.0
+                && dist(a, b) > short
                 && !hatch
                 && !v.lines.iter().any(on)
                 && !sizes.iter().any(|s| drawn_for(s, **l))
@@ -101,7 +107,7 @@ pub fn passed_over(
         };
         let inside = |c: &&Arc| {
             let all = || c.extremes().iter().all(|p| v.holds(p));
-            c.radius > 3.0
+            c.radius > short / 2.0
                 && (v.holds(&c.centre) || all())
                 && !sizes.iter().any(|s| goes_on(s, c))
                 && !threads().any(|t| round_thread(t, c))
@@ -137,6 +143,7 @@ mod tests {
             points: vec![[110.0, 100.0], [100.0, 110.0], [90.0, 100.0]],
             depth: None,
             typical: false,
+            centered: None,
             wider: false,
             tap: None,
             own: None,

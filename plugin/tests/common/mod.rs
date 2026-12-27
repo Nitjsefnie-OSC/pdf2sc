@@ -2,11 +2,14 @@
 //! Provenance: original code.
 #![allow(dead_code)] // each test program uses a part of it
 
+pub mod shop;
+
 use pdf2sc_plugin::design::Parameter;
 use pdf2sc_plugin::file::read;
 use pdf2sc_plugin::kept::Kept;
+use pdf2sc_plugin::part;
 use pdf2sc_plugin::table::{self, Row};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 pub fn plate() -> Value {
     serde_json::from_str(include_str!("../../../format/examples/plate.pdf2sc.json")).unwrap()
@@ -64,4 +67,115 @@ pub fn make(kept: &mut Kept, design: &[Parameter]) -> Vec<Parameter> {
 
 pub fn made(file: &Value) -> Vec<Parameter> {
     make(&mut open(file, &[]).0, &[])
+}
+
+/// The plate with the lines of its drawing.
+pub fn plate_with_lines() -> Value {
+    serde_json::from_str(include_str!(
+        "../../../format/examples/plate-with-lines.pdf2sc.json"
+    ))
+    .unwrap()
+}
+
+/// More lines of one kind on this sheet.
+pub fn draw(file: &mut Value, width: f64, dash: &str, lines: &[[f64; 4]], arcs: &[[f64; 5]]) {
+    let group = json!({"width": width, "dash": dash, "lines": lines, "arcs": arcs});
+    let all = file["drawing"]["lines"].as_array_mut().unwrap();
+    all.push(group);
+}
+
+/// One more size, and its number.
+pub fn size(
+    file: &mut Value,
+    kind: &str,
+    value: f64,
+    points: &[[f64; 2]],
+    words: Option<&str>,
+) -> usize {
+    let mut one = plate_with_lines()["dimensions"][0].clone();
+    let all = file["dimensions"].as_array_mut().unwrap();
+    let n = all.len() + 1;
+    let sign = if kind == "diameter" { "Ø" } else { "" };
+    for (key, new) in [
+        ("id", json!(format!("d{n}"))),
+        ("key", json!(format!("{n:016x}"))),
+        ("kind", json!(kind)),
+        ("text", json!(format!("{sign}{value}"))),
+        ("value", json!(value)),
+        ("points", json!(points)),
+        ("words", json!(words)),
+    ] {
+        one[key] = new;
+    }
+    all.push(one);
+    n - 1
+}
+
+/// A note about the depth of this size.
+pub fn depth(file: &mut Value, text: &str, of: usize) {
+    let mut note = plate_with_lines()["dimensions"][9].clone();
+    let all = file["dimensions"].as_array_mut().unwrap();
+    let n = all.len() + 1;
+    note["id"] = json!(format!("d{n}"));
+    note["key"] = json!(format!("{n:016x}"));
+    note["text"] = json!(text);
+    note["belongs_to"] = all[of]["id"].clone();
+    all.push(note);
+}
+
+pub fn told(file: &Value) -> String {
+    let (kept, rows) = open(file, &[]);
+    part::lines(&kept, &rows).join("\n")
+}
+
+pub fn built(file: &Value, words: &str) {
+    let text = told(file);
+    assert!(
+        text.starts_with("Will be built: ") && text.contains(words),
+        "{words}: {text}"
+    );
+}
+
+pub fn asked(file: &Value, words: &str) {
+    let text = told(file);
+    assert!(
+        text.starts_with("The part cannot be built: ") && text.contains(words),
+        "{words}: {text}"
+    );
+}
+
+pub fn lines_of(points: &[[f64; 2]]) -> Vec<[f64; 4]> {
+    let next = |i: usize| points[(i + 1) % points.len()];
+    let line = |(i, p): (usize, &[f64; 2])| [p[0], p[1], next(i)[0], next(i)[1]];
+    points.iter().enumerate().map(line).collect()
+}
+
+pub fn rectangle(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<[f64; 4]> {
+    lines_of(&[[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
+}
+
+/// A sheet without a line and without a size.
+pub fn sheet() -> Value {
+    let mut file = plate_with_lines();
+    file["drawing"]["lines"] = json!([]);
+    file["drawing"]["scale"] = json!(null);
+    file["dimensions"] = json!([]);
+    file
+}
+
+/// A shaft of Ø20 x 60 from its side, 5 points for a mm.
+pub fn shaft() -> Value {
+    let mut file = sheet();
+    let side = rectangle(200.0, 250.0, 500.0, 350.0);
+    draw(&mut file, 1.4, "none", &side, &[]);
+    size(
+        &mut file,
+        "length",
+        60.0,
+        &[[200.0, 380.0], [500.0, 380.0]],
+        None,
+    );
+    let round = [[400.0, 300.0], [350.0, 350.0], [300.0, 300.0]];
+    size(&mut file, "diameter", 20.0, &round, None);
+    file
 }

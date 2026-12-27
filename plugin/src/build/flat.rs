@@ -3,6 +3,7 @@
 //! Provenance: original code; the file is that of web/page/flat-file.js of this repository, after docs/format.md.
 
 use super::flat_holes::{Bore, bores, have_room, is_round};
+use super::flat_plan::in_the_middle;
 use super::given::Sizes;
 use super::net::{Known, Net, ONE, Tie};
 use super::num::Num;
@@ -161,7 +162,9 @@ pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> 
     })?;
     let truth: Vec<P> = places.iter().map(|p| [p[0].value, p[1].value]).collect();
     // Every size has to be true in the part, also those that the corners do not go by.
-    for ((tie, known), size) in ties.iter().zip(&named) {
+    let mut given = all.used.iter().chain(all.aside.iter().map(|s| &s.0));
+    for (both, size) in ties.iter().zip(&named) {
+        let (tie, known) = both;
         let off = (net.measured(tie, &truth) - known.num.value).abs();
         if off > known.slack + net.slack(tie) + AGREE {
             let sign = if matches!(tie, Tie::Angle(..)) {
@@ -172,6 +175,9 @@ pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> 
             let by = crate::measure::tidy(off, 3);
             let about = format!("{{{size}}} is {by} {sign} off from what the others say");
             return Err(stop("sizes that do not add up", &about));
+        }
+        if let Some(s) = given.find(|s| s.size == *size) {
+            in_the_middle(s, &net, &truth, both)?;
         }
     }
     if crossed(&truth[..n]) {
@@ -295,7 +301,7 @@ fn shown(
             sizes.push(Marked::Length(*size, net.measured(tie, truth), k, ends));
         }
     }
-    let mut sheet = Sheet::new(&[], vec![view], &[], None, None, false);
+    let mut sheet = Sheet::new(&[], vec![view], &[], None, None);
     sheet.sizes = sizes;
     sheet
 }

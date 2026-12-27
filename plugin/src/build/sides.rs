@@ -109,3 +109,10 @@ pub fn place_on(v: &View, k: usize, value: f64) -> (usize, f64) {
     let low = if sign > 0.0 { from } else { to };
     (axis, (value - low) * sign)
 }
+
+/// The place on the page along the paper's x or y that lies so far along its axis: the way back from `place_on`.
+pub fn page_at(v: &View, k: usize, along: f64) -> f64 {
+    let sign = runs(v.role)[k].1;
+    let (from, to) = if k == 0 { (v.x0, v.x1) } else { (v.y0, v.y1) };
+    (if sign > 0.0 { from } else { to }) + sign * along
+}

@@ -2,9 +2,12 @@
 //! Provenance: original code.
 
 use super::Stop;
+use super::cut::NOT_ONE;
+use super::follows::{COUNT, MIDDLE, WHICH};
 use super::look_thread::EITHER;
 use super::num::named;
 use super::threads::{COUNTS, NO_DEPTH, NOT_LISTED, RANGE, WORD};
+use super::unplaced::PIECES;
 
 /// What the person can do about it, by the rule.
 fn advice(rule: &str) -> &'static str {
@@ -26,6 +29,42 @@ fn advice(rule: &str) -> &'static str {
         "views that do not line up with one front view" => {
             "The builder takes one part on one sheet, without details in another scale."
         }
+        "a side that no view shows" => {
+            "What does it look like from there? The views show only straight sides, and a bar with three corners or with a round side looks the same in them as a square one. The builder needs a drawing with this view."
+        }
+        "a small shape that lines up with no view" => {
+            "Is it a view of the part, or a mark of the sheet? A view has to stand in line with another one. When it is only a mark, the builder cannot be told so yet: draw the part with the sizes as parameters."
+        }
+        "a shape as wide as the page" => {
+            "Is it a view of the part, or does it belong to the sheet? The builder cannot tell."
+        }
+        "a view in another kind of line" => {
+            "It stands in line with a view, but its lines are not of the kind that the sizes point at. The builder takes the lines of one kind for the edges of the part."
+        }
+        "more lines close to each other than the builder can look through" => {
+            "Between them could be a view of the part. A large table or a picture made of lines can be the reason."
+        }
+        "a view that touches the frame of the sheet" => {
+            "What touches the frame is taken for a part of the sheet, and this stands in line with a view."
+        }
+        "a dashed line that goes on beyond its view" => {
+            "A hidden edge ends inside of its view. The builder does not know what this line is."
+        }
+        "a middle line where no round is" => {
+            "A hole or a round may belong to it that the builder does not see."
+        }
+        "a size that no place of the part goes by" => {
+            "It says how far two places are apart, and no other size ties them to the rest of the part. Is a size missing? If it is only for reference, say so on the web page."
+        }
+        "a depth that no hole of the part has" => {
+            "The builder takes a depth only for a round hole that a view shows as a circle, and for a bore that ends so deep. Look on the web page at what the depth belongs to."
+        }
+        "a diameter off the middle of a turned part" => {
+            "The part looks like a turned one, and this round is not around its middle: a hole across it is more than the builder knows."
+        }
+        "THRU at a turned part without a bore from end to end" => {
+            "The drawing shows no bore that goes through. Look at the size and at the word beside it on the web page."
+        }
         NOT_LISTED => {
             "The drawing does not say the drill, and the builder has none for this thread. Write it into the note on the web page, such as #4-40 THRU, .089 DRILL; a metric thread with its pitch, such as M6x1, and one over an inch as 1.25-7."
         }
@@ -44,14 +83,24 @@ fn advice(rule: &str) -> &'static str {
         "a thread that fits no group of equal holes" => {
             "How many holes have it? Write it into the note on the web page, such as 4X, or mark one of the holes there as a diameter, with its drill."
         }
+        PIECES => {
+            "The file has this hole with a gap or as pieces that do not meet, and the builder takes only a whole circle for a hole. A size on the web page does not help here: it needs a PDF that has the circle whole. Or draw the part with the sizes as parameters."
+        }
+        COUNT => {
+            "Which places have it? Correct how many times it is there, or mark the size at each of them on the web page."
+        }
+        WHICH => "Which places have it? Mark the size at each of them on the web page.",
+        MIDDLE => {
+            "The builder takes only the middle of the whole view, when the two sides lie evenly about it. Look at the word on the drawing. When another middle is meant, take the word out of what stands beside the size on the web page, and mark there how far one side is from an edge."
+        }
         EITHER => {
             "Which hole has this thread? Mark the one without a size as a diameter on the web page: with the drill when it has the thread, else with its own size."
         }
         "a size that fits more than one group of equal rounds" => {
             "Which ones are meant? Mark one of them as a diameter or a radius on the web page."
         }
-        "a section that does not show in one way where it is cut" => {
-            "The builder takes a section along one plane, through the middle of the holes that it shows."
+        NOT_ONE => {
+            "The builder takes a section along one plane, straight through the holes that it shows."
         }
         "a counterbore without the hole in it" => "Mark the smaller hole on the web page too.",
         "an angle" => "The builder goes by lengths and rounds only.",

@@ -5,16 +5,29 @@
 //! docs/results.md.
 
 pub mod advice;
+pub mod aside;
+pub mod beside;
+pub mod beyond;
+pub mod bridges;
+pub mod closed;
 pub mod corners;
 pub mod counts;
 pub mod cut;
+pub mod ends;
 pub mod explain;
 pub mod flat;
 pub mod flat_holes;
+pub mod flat_plan;
+pub mod floors;
+pub mod follows;
 pub mod frame;
 pub mod given;
+pub mod heaps;
 pub mod look;
+pub mod look_hidden;
+pub mod look_middle;
 pub mod look_thread;
+pub mod meets;
 pub mod net;
 pub mod num;
 pub mod outer;
@@ -24,9 +37,12 @@ pub mod page;
 pub mod places;
 pub mod plan;
 pub mod prism;
+pub mod reference;
+pub mod round_sizes;
 pub mod sheet;
 pub mod sides;
 pub mod steps;
+pub mod strokes;
 pub mod thread_table;
 pub mod threads;
 pub mod tolerances;
@@ -94,6 +110,8 @@ pub struct Given {
     pub depth: Option<Depth>,
     /// TYP stands beside it: it counts for all equal rounds of its view.
     pub typical: bool,
+    /// CENTERED stands beside this length: the words as they are.
+    pub centered: Option<String>,
     /// It is the wide end of a counterbored hole.
     pub wider: bool,
     /// The thread of a hole whose size is its drill.
@@ -127,6 +145,10 @@ pub struct Draft {
     pub kind: &'static str,
     /// What will be built, one line for each.
     pub will: Vec<String>,
+    /// What follows from the sheet though no number says it.
+    pub assumed: Vec<String>,
+    /// What the sheet says and the builder does not use or cannot check.
+    pub not: Vec<String>,
     /// Plain names for the sizes, from what they are on the part.
     pub roles: BTreeMap<usize, String>,
     pub steps: Vec<steps::Step>,
@@ -140,6 +162,8 @@ impl Draft {
         Draft {
             kind,
             will: Vec::new(),
+            assumed: Vec::new(),
+            not: Vec::new(),
             roles: BTreeMap::new(),
             steps: Vec::new(),
             tolerated: Vec::new(),

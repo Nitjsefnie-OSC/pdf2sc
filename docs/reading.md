@@ -121,7 +121,7 @@ A page without text that a program can read is read as a picture, on your comput
 4. The rest becomes lines, circles and arrow heads.
 5. The rules above join each number to its line.
 
-**A scan can be misread, so each size from it has a mark and needs a look of its own.** Its piece of the scan stands beside the number. A digit that can be another one is shown both ways, and so is a number that would fit its line better. The scale and the unit are asked. "Confirm all that fit" never takes a size from a scan. A scale in the title block is said, and goes into your work only when you take it.
+**A scan can be misread, so each size from it has a mark and needs a look of its own.** Its piece of the scan stands beside the number. A digit that can be another one is shown both ways, and so is a number that would fit its line better. The scale is asked; a unit that was read from a scan is filled in and marked "please check". "Confirm all that fit" never takes a size from a scan. A scale in the title block is said, and goes into your work only when you take it.
 
 When you turn a scan by a quarter or more, the page reads it again. What was read the other way up goes at once; what you have confirmed or changed stays. A button stops the reading, and then you mark by hand.
 

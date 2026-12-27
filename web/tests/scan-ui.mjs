@@ -29,13 +29,10 @@ await test("a scan is read and compared", {}, async (h) => {
   assert.match(await h.text("scale-now"), /not set yet/, "the scale is never set by itself");
   await h.picture("1-scan-scale");
   await fits(h, "step 1 of a scan");
-  // The unit and the scale are one press of the person.
+  // The scale is one press of the person. The unit is filled in and says why (#30).
+  assert.match(await h.text("unit-why"), /please check/);
   assert.match(await h.text("use-lines"), /^Set the scale from the lengths/);
   await h.click("use-lines");
-  if (/First choose/.test(await h.text("status"))) {
-    await h.run(`document.querySelector('[name="unit"][value="mm"]').click()`);
-    await h.click("use-lines");
-  }
   await h.says("The scale is set.");
 
   await h.click("to-2");

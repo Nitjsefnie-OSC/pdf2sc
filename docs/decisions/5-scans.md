@@ -7,7 +7,7 @@
 - **Light on dark is turned around.** Each line is measured against the lightest pixel beside it, so that grey and colored lines count like white ones. A picture with more than 40 percent ink is refused at once.
 - **Its confidence is no evidence.** It was 94 to 96 percent sure of sheets that stood on their head. It was 96 to 99 percent sure of `2000` for `20.00`. So points and signs are recognized by their shape, each digit is compared with drawn ones a second time, and a digit that looks like another one is shown both ways.
 - **Always marked.** Each size and note from a scan needs a look of its own. Its confidence stays below the 80 percent of "Confirm all that fit", so it is never confirmed together with others. The piece of the scan stands beside the number, upright, taken from the picture as it came.
-- **The scale and the unit are always asked**, also when title block and lengths say the same. It is one press.
+- **The scale is always asked**, also when title block and lengths say the same. It is one press. The unit is filled in with its reason, as for every drawing ([decision 30](30-unit.md)); one that was read from a scan is marked "please check".
 - **What was found and not read is told**: ink close to a number, letters without a reading, lines without a number.
 - **It can be stopped.** While a scan is read, a button stops it, and all works by hand.
 - **Notices.** The WebAssembly file also holds Leptonica, libpng, libtiff, zlib, libjpeg, libwebp, giflib, OpenLibm and the libraries of its compiler. Their notices are in [web/notices](../../web/notices) and go into `licences.txt`. The package of the language data says MIT, its source says Apache-2.0; both are named.

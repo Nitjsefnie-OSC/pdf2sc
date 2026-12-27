@@ -126,9 +126,10 @@ await test("the button names the unit that it sets", {}, async (h) => {
   await h.choose(await scan(h, "metric.png", { ...PLATE, words: [[600, 60, 12, "ALL DIMENSIONS IN MM"], [600, 40, 12, "MATERIAL STEEL"]] }));
   await ready(h);
   assert.match(await h.text("use-lines"), /in millimeters$/);
+  assert.equal(await h.text("unit-why"), "As the page read it from the scan, please check.");
   await h.run(`document.querySelector('[name="unit"][value="inch"]').click()`);
   assert.match(await h.text("use-lines"), /in inches$/, "the person has chosen inches");
-  assert.match(await h.text("reading-text"), /seems to be in millimeters, but inches are chosen below/);
+  assert.equal(await h.text("unit-why"), "You chose it. The drawing says millimeters, please check.");
   await h.click("use-lines");
   await h.says("The scale is set.");
   const { drawing, dimensions } = await saved(h);
@@ -136,11 +137,29 @@ await test("the button names the unit that it sets", {}, async (h) => {
   assert.ok(dimensions.every((d) => d.unit === "inch"));
 });
 
+await test("a number of a scan is offered as one that can be misread", {}, async (h) => {
+  await h.choose(await scan(h, "plate.png", PLATE));
+  await ready(h);
+  await h.click("use-lines");
+  await h.says("The scale is set.");
+  await step(h, 2);
+  // One is deleted, and marked again by hand at the same place.
+  const { dimensions } = await saved(h);
+  const { points } = dimensions.find((d) => d.value === 120);
+  await step(h, 2);
+  await h.run(`document.querySelector('[data-tool="length"]').click()`);
+  for (const p of points) await h.press(p);
+  await h.until(`!${h.id("offer")}.hidden`);
+  assert.match(await h.text("offer"), /120/);
+  assert.match(await h.text("offer-note"), /read from a scan and can be wrong: compare it with the drawing/);
+  await h.click("offer");
+  assert.match(await h.text("offer-note"), /read from a scan and can be wrong/, "it stays while the number stands there");
+});
+
 await test("a scale that was read is said, not kept in silence", {}, async (h) => {
   await h.choose(await scan(h, "scale.png", { level: [120], words: [[600, 40, 12, "MATERIAL STEEL"], [600, 60, 12, "SCALE 1:2"]] }));
   await ready(h);
   assert.match(await h.text("reading-text"), /The title block seems to say (?:SCALE )?1:2/);
-  await h.run(`document.querySelector('[name="unit"][value="mm"]').click()`); // without a unit nothing is saved
   const { drawing } = await saved(h);
   assert.equal(drawing.title_block.scale, null, "nobody has confirmed it");
   assert.equal(drawing.scale, null);

@@ -139,6 +139,7 @@ function onStage() {
 function show(file, page, work, saved, untouched, given = false) {
   const { result } = app;
   busy(false);
+  leaveFlat(); // before there is another work: the list on the screen is that of the drawing before
   if (app.work) stopTask();
   Object.assign(app, { file, work, saved, untouched: untouched ? saved : null });
   onStage();

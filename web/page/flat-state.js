@@ -18,7 +18,7 @@ export function begin(flat, unit = flat.unit) {
     shape: shapeOf(flat.corners, flat.holes), half: flat.half, perUnit: flat.perUnit, reader: flat.reader,
     sizes: flat.sizes.map((s, i) => ({ ...s, id: `s${i + 1}`, text: null, value: null, person: false, seen: false, changed: false, first: null, was: { count: s.count, typical: s.typical, words: s.words, tolerance: s.tolerance } })),
     loose: flat.loose.map((t, i) => ({ ...t, id: `t${i + 1}` })), looseSeen: false, lines: flat.lines, linesSeen: false,
-    sames: [], through: false, unit, odd: false,
+    out: [], sames: [], through: false, unit, odd: false,
   };
 }
 
@@ -210,14 +210,27 @@ export function answer(state, row, value, text, more = {}) {
 }
 // "Yes, that is right."
 export const agree = (state, row) => answer(state, row, row.value, row.text);
-// This dimension line measures nothing of the part.
-export const leaveOut = (state, { id }) => ({ ...state, odd: false, sizes: state.sizes.filter((s) => s.id !== id) });
+// This dimension line measures nothing of the outline. It is kept in `out`, so that the person can take that back; `as`:
+// "thickness" when the person says that it is that.
+const drop = (state, id) => ({ ...state, odd: false, sizes: state.sizes.filter((s) => s.id !== id) });
+export const leaveOut = (state, { id }, as = null) => ({ ...drop(state, id), out: [...state.out, ...state.sizes.flatMap((size, at) => (size.id === id ? [{ size, as, at }] : []))] });
+export function takeIn(state, id) {
+  const back = state.out.find(({ size }) => size.id === id);
+  if (!back) return state;
+  const now = { ...state, odd: false, out: state.out.filter((o) => o !== back), sizes: state.sizes.toSpliced(back.at, 0, back.size) };
+  return id.startsWith("n") ? now : forget(now, id); // one that was read is asked again
+}
 // For how many places a size is, and what stands beside it, when the person says something else than was read.
 export const setCount = (state, id, count) => change(state, id, { count, typical: false, changed: true });
 export const setWords = (state, id, words) => change(state, id, { words, changed: true });
-export const inOneLine = (state, pairs, same) => ({ ...state, sames: [...state.sames, ...pairs.map(({ axis, a, b }, i) => ({ id: `l${state.sames.length + i + 1}`, axis, a, b, same }))] });
+// `by`: the pairs of one answer have one number, and are taken back together.
+export function inOneLine(state, pairs, same) {
+  const by = Math.max(0, ...state.sames.map((s) => s.by)) + 1;
+  return { ...state, sames: [...state.sames, ...pairs.map(({ axis, a, b }, i) => ({ id: `l${by}-${i + 1}`, axis, a, b, same, by }))] };
+}
+export const notInOneLine = (state, by) => ({ ...state, odd: false, sames: state.sames.filter((s) => s.by !== by) });
 // Takes back what the person said about a size.
 export function forget(state, id) {
-  if (id.startsWith("n")) return leaveOut(state, { id });
+  if (id.startsWith("n")) return drop(state, id);
   return change(state, id, { ...state.sizes.find((s) => s.id === id).was, person: false, seen: false, changed: false, value: null, text: null, first: null });
 }

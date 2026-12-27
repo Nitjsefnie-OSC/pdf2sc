@@ -121,7 +121,7 @@ fn beside(words: &str, kind: Kind) -> Beside {
             "THRU" | "THROUGH" => out.through = true,
             "TYP" | "TYPICAL" if round => out.typical = true,
             "COUNTERBORE" | "CBORE" | "C'BORE" | "C-BORE" if round => out.wider = true,
-            "ALL" | "HOLE" if matches!(before.as_str(), "THRU" | "THROUGH" | "ALL") => {}
+            "ALL" | "HOLE" | "HOLES" if matches!(before.as_str(), "THRU" | "THROUGH" | "ALL") => {}
             // What the role of the size says already.
             "BSC" | "BASIC" => {}
             // A fit says how far the hole may be off, and changes nothing about its shape.

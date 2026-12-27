@@ -59,10 +59,10 @@ fonts or images from another site. The script adds a second policy after loading
 <p id="first-only" class="caution" hidden><strong>This file holds several pictures, and you see only the first one.</strong></p>
 <section id="flat-check" aria-labelledby="flat-title" hidden>
 <h2 id="flat-title" tabindex="-1">Check the sizes</h2>
-<p id="flat-sum" class="result"></p>
+<p id="flat-sum" class="result" tabindex="-1"></p>
 <div id="flat-ask" class="asked" role="group" aria-labelledby="flat-question" hidden>
 <div id="flat-piece"></div>
-<p id="flat-question"></p>
+<p id="flat-question" tabindex="-1"></p>
 <div id="flat-choices" class="buttons"></div>
 <form id="flat-form" novalidate>
 <p><label for="flat-value">Not right? Type the right size</label>
@@ -82,6 +82,10 @@ fonts or images from another site. The script adds a second policy after loading
 <p id="flat-lacks" class="help"></p>
 <p class="buttons"><button id="flat-ok" type="button" class="main">Get the part</button></p>
 <ol id="flat-list" class="flat-list" aria-label="All sizes"></ol>
+<div id="flat-more" hidden>
+<h3 id="flat-more-title">What else you said</h3>
+<ul id="flat-said" class="flat-said" aria-labelledby="flat-more-title"></ul>
+</div>
 <p id="flat-told" class="help"></p>
 <p class="buttons"><button id="flat-hand" type="button" class="small">Mark by hand</button></p>
 </section>

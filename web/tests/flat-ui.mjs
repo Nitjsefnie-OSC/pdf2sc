@@ -3,6 +3,7 @@
 // Usage: node web/tests/flat-ui.mjs <built page> <folder> [chrome]. Original code, no packages.
 
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { png } from "./files.mjs";
 import { HOLES, paint, PLATE } from "./flat-paint.mjs";
 import { fits, sleep, test } from "./hands.mjs";
@@ -31,6 +32,8 @@ const entered = async (h, text) => {
   await h.type("flat-value", text);
   await h.run(`${h.id("flat-form")}.requestSubmit()`);
 };
+const row = (h, text) => h.run(`[...document.querySelectorAll("#flat-list button")].find((b) => b.textContent.startsWith(${JSON.stringify(text)})).click()`);
+const focus = (h) => h.run("document.activeElement.id");
 const canGet = (h) => h.run(`${h.id("flat-ok")}.checkVisibility()`);
 // Looks at the sizes one by one, as long as nothing else is asked: how many there were.
 const look = async (h) => {
@@ -39,6 +42,7 @@ const look = async (h) => {
     assert.equal(await h.run(`document.querySelectorAll("#flat-piece canvas").length`), 1, "the piece of the picture stands beside it");
     assert.equal(await canGet(h), false, "one button for the next step");
     await pressed(h, "Yes, this is right");
+    assert.match(await focus(h), /^flat-(question|sum)$/, "the keys go on at what is new");
     n += 1;
     assert.ok(n < 40);
   }
@@ -62,6 +66,18 @@ async function whole(h) {
   assert.ok(list.includes("44 mm | upper edge | = Worked out | = 80 - 36"), list.join("\n"));
   await h.picture("1-check");
   await fits(h, "the step Check");
+  // Letters twice as large, also on the smallest phone.
+  if (await h.run("innerWidth < 400")) for (const wide of [390, 320]) {
+    await h.size(wide, 844, 1, true);
+    await h.run(`document.documentElement.style.fontSize = "200%"`);
+    await sleep(200);
+    assert.ok((await h.wide()) <= 0, `large letters at ${wide}: ${await h.wide()} px too wide`);
+    if (wide === 320) await h.run(`${h.id("flat-list")}.scrollIntoView()`);
+    await h.picture(`1-large-${wide}`);
+    await h.run(`document.documentElement.style.fontSize = ""`);
+    await h.size(390, 844, 1, true);
+    await h.run("scrollTo(0, 0)");
+  }
   assert.equal(await look(h), 10, "each size of a picture needs its own look");
   assert.equal(await asked(h), null, "nothing else is asked");
   assert.match(await h.text("flat-sum"), /^10 sizes read from this picture\. You have looked at each one\./);
@@ -86,7 +102,7 @@ async function whole(h) {
 
   // Back in the list a size is corrected; the new file has another name, and says what stood there.
   await h.click("flat-return");
-  await h.run(`[...document.querySelectorAll("#flat-list button")].find((b) => b.textContent.startsWith("9 mm")).click()`);
+  await row(h, "9 mm");
   assert.match(await asked(h), /^The height between corners is 9 mm\. Is another size right\?$/);
   await entered(h, "8");
   if (/looks different/.test((await asked(h)) ?? "")) await pressed(h, "All sizes are right");
@@ -168,4 +184,81 @@ await test("a flat part by hand", {}, async (h) => {
   await sleep(100);
   await h.click("another");
   assert.match(await way(h), /Open/);
+});
+
+await test("a flat part with a number that is typed and not taken", {}, async (h) => {
+  await open(h, PLATE);
+  // An answer beside another number in the field is no answer: nothing is thrown away.
+  await h.type("flat-value", "37");
+  const question = await asked(h);
+  await pressed(h, "Yes, this is right");
+  assert.deepEqual([await asked(h), await h.run(`${h.id("flat-value")}.value`), await focus(h)], [question, "37", "flat-value"]);
+  assert.match(await h.text("flat-error"), /^"37" stands here and is not taken yet/);
+  await row(h, "44 mm");
+  await h.run(`document.querySelector('[name="flat-unit"][value="inch"]').click()`);
+  await h.run(`document.querySelector('[name="flat-unit"][value="mm"]').click()`);
+  assert.deepEqual([await asked(h), await h.run(`${h.id("flat-value")}.value`)], [question, "37"]);
+  await h.type("flat-value", "");
+  await look(h);
+  await h.type("flat-thick", "10");
+  await row(h, "9 mm");
+  await h.type("flat-value", "8");
+  await h.click("flat-ok");
+  assert.equal(await h.run(`${h.id("flat-part")}.hidden`), true, "nothing is saved before the person has seen it");
+  if (/looks different/.test((await asked(h)) ?? "")) await pressed(h, "All sizes are right");
+  assert.ok((await rows(h)).some((r) => /^8 mm \| .* You said$/.test(r)), (await rows(h)).join("\n"));
+
+  // A size that was taken away stands below the list, and comes back with one press.
+  const said = () => h.run(`[...document.querySelectorAll("#flat-said span")].map((e) => e.textContent)`);
+  await row(h, "58 mm");
+  await pressed(h, "Take back what I said");
+  await pressed(h, "It is no size of this part");
+  assert.ok((await said()).includes('"58" is no size of this part'));
+  assert.match(await h.text("flat-sum"), /1 left out\.$/);
+  await h.picture("1-left-out");
+  await h.run(`[...document.querySelectorAll("#flat-said li")].find((li) => li.textContent.includes("58")).querySelector("button").click()`);
+  assert.match(await asked(h), /^Is this 58 mm\?/);
+  await pressed(h, "It is no size of this part");
+  if (/looks different/.test((await asked(h)) ?? "")) await pressed(h, "All sizes are right");
+  await h.click("flat-ok");
+  const file = await saved(h);
+  assert.deepEqual(file.dimensions.filter((d) => ["8", "9", "58"].includes(d.text)).map((d) => d.text), ["8"]);
+  assert.match(file.dimensions.find((d) => d.kind === "note").text, /^"58" is no size/);
+  assert.match(await h.text("flat-saved"), /Left out, as you said: "58"\.$/);
+
+  // The saved file is the part, also when it is opened again: the page does not send the person back for more.
+  const name = await h.text("flat-name");
+  await h.load();
+  await h.choose(join(h.out, "part.png"), join(h.out, name));
+  await h.until(`!${h.id("work")}.hidden && !${h.id("view")}.inert`, 130_000);
+  await h.click("to-3");
+  assert.match(await h.text("for-part"), /^This work is a flat part, with its outline and its thickness: save it/);
+  assert.doesNotMatch(await h.text("step-3"), /no place on the drawing|Mark the place/);
+  await h.picture("2-again");
+  if (!(await h.run(`${h.id("to-list")}.hidden`))) {
+    await h.click("to-list");
+    assert.match(await h.text("ask-text"), /^The list starts again from the picture\./);
+    await h.click("ask-no");
+    assert.equal(await h.run(`${h.id("flat-check")}.hidden`), true);
+  }
+});
+
+await test("a second drawing straight from the list of a flat part", {}, async (h) => {
+  await open(h, PLATE);
+  // The same plate with another size and a ring in a ring: the page makes no list of it.
+  const next = { ...other((s, i) => (i === 0 ? { ...s, say: "37" } : s)), rings: [{ at: [40, 30], d: 14 }, { at: [40, 30], d: 8 }] };
+  await h.choose(await h.file("second.png", pngOf(paint(next).pic)));
+  await h.until(`${h.id("way")}.open`, 130_000);
+  await h.click("way-yes");
+  await h.until(`${h.id("flat-check")}.hidden && !${h.id("view")}.inert`, 130_000);
+  await h.click("to-3");
+  assert.match(await h.text("for-part"), /^No part can be made from this file\./);
+  assert.equal(await h.run(`${h.id("to-list")}.hidden`), true, "no way back to the list of another drawing");
+  // The same when the second one is a PDF.
+  await h.click("another");
+  await open(h, PLATE);
+  await h.click("example");
+  await h.until(`${h.id("flat-check")}.hidden && !${h.id("view")}.inert && !${h.id("step-1")}.hidden`, 130_000);
+  await h.click("to-3");
+  assert.equal(await h.run(`${h.id("to-list")}.hidden`), true);
 });

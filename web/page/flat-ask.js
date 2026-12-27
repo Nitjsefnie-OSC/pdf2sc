@@ -26,11 +26,11 @@ const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const ALIGNS = ["row", "same"];
 
 // The one line over the list.
-export function summary({ list, question }) {
+export function summary({ list, question }, out = 0) {
   const n = (...how) => list.filter((r) => how.includes(r.how)).length;
   const read = list.filter((r) => r.size?.readings.length).length;
   const look = n("read") + n("unsure");
-  return [`${count(read, "size")} read from this picture.`, look ? `Look at ${look === read && look > 1 ? "each one" : look}.` : "You have looked at each one.", n("worked") ? `${n("worked")} more follow${n("worked") === 1 ? "s" : ""} from them.` : "", n("missing") && !ALIGNS.includes(question?.type) ? `${n("missing")} ${n("missing") === 1 ? "is" : "are"} missing.` : ""].filter(Boolean).join(" ");
+  return [`${count(read, "size")} read from this picture.`, look ? `Look at ${look === read && look > 1 ? "each one" : look}.` : "You have looked at each one.", n("worked") ? `${n("worked")} more follow${n("worked") === 1 ? "s" : ""} from them.` : "", n("missing") && !ALIGNS.includes(question?.type) ? `${n("missing")} ${n("missing") === 1 ? "is" : "are"} missing.` : "", out ? `${out} left out.` : ""].filter(Boolean).join(" ");
 }
 
 // What is still missing before there is a part, in one sentence, or "".

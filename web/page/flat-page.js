@@ -6,23 +6,23 @@ import { drawFlat, SIGNS } from "./flat-draw.js";
 import { fileOf, spanOf } from "./flat-file.js";
 import { setUnit } from "./filled-in.js";
 import { nextOf } from "./flat-next.js";
+import { saidOf } from "./flat-said.js";
 import { agree, answer, begin, forget, inOneLine, leaveOut, setCount, setWords, settle } from "./flat-state.js";
-import { typedSize } from "./flat-typed.js";
+import { typedSize, typedThickness } from "./flat-typed.js";
 import { BLIND, called, HOW, inFull, lacks, summary, withUnit, wordsOf } from "./flat-ask.js";
 import { generalLine } from "./general.js";
 import { newKey } from "./mark.js";
 import { savable } from "./savable.js";
 import { download } from "./save.js";
 import schemas from "./schema.js";
-import { canvasOf } from "./scan-page.js";
+import { canvasOf, quarterOf } from "./scan-page.js";
 import { remember, why } from "./unit.js";
-import { parseValue } from "./values.js";
 import { $, app, forms, say } from "./work.js";
 
-let it = null; // {state, now, chosen, keys, touched, saved: {text, name}}: the outline on the screen
+let it = null; // {work, state, now, chosen, keys, touched, saved: {text, name}}: the outline on the screen, and the work that it is of
 const READY = "Compare the list with the drawing. Then say how thick the part is and press Get the part.";
 let hand = null; // what "Mark by hand" does
-let left = null; // {it, work}: the outline that the person has left to mark by hand
+let left = null; // {it, thick}: the outline that the person has left to mark by hand
 
 export const isFlat = () => it !== null;
 
@@ -43,7 +43,19 @@ export function showWay(step) {
   }
 }
 
-const thick = () => parseValue($("flat-thick").value, "length", it.state.unit);
+const thick = () => typedThickness($("flat-thick").value, it.state.unit);
+
+// What stands in the field for a size and is not taken yet, or "".
+const waiting = () => (it && !$("flat-ask").hidden && !$("flat-form").hidden ? $("flat-value").value.trim() : "");
+
+// Nothing goes on over a number that the person has typed: it is taken, or the person empties the field.
+function held() {
+  const text = waiting();
+  if (!text) return false;
+  $("flat-error").textContent = `"${text}" stands here and is not taken yet. Press "Take this size", or empty the field.`;
+  $("flat-value").focus();
+  return true;
+}
 
 // The question that is open, or the row that the person has pressed.
 function open() {
@@ -67,6 +79,7 @@ function rowOf(row) {
   button.append(element("span", "v", row.text ? inFull(row, state.unit) : "?"), element("span", "", called(state, row)), element("span", "h", `${SIGNS[row.how]} ${HOW[row.how]}`.trim()));
   if (row.how === "worked") button.append(element("span", "why", `= ${row.reason}`));
   button.onclick = () => {
+    if (held()) return;
     it.chosen = chosen === row.id ? null : row.id;
     show();
     const now = it.now.list.find((r) => r.id === it.chosen);
@@ -83,7 +96,7 @@ function show() {
   it.now.question = nextOf(state, it.now);
   const { now } = it;
   const { words, row, q } = open();
-  $("flat-sum").textContent = summary(now);
+  $("flat-sum").textContent = summary(now, state.out.length);
   $("flat-ask").hidden = !words;
   if (words) {
     $("flat-question").textContent = words.text;
@@ -100,6 +113,17 @@ function show() {
     $("flat-back").hidden = Boolean(q);
   }
   $("flat-list").replaceChildren(...now.list.map(rowOf));
+  const said = saidOf(state);
+  $("flat-more").hidden = !said.length;
+  $("flat-said").replaceChildren(...said.map(({ text, undo }) => {
+    const b = element("button", "", "Take back");
+    b.type = "button";
+    b.setAttribute("aria-label", `Take back: ${text}`);
+    b.onclick = () => held() || next(undo(it.state));
+    const li = document.createElement("li");
+    li.append(element("span", "", text), b);
+    return li;
+  }));
   tell();
   const lit = row ? [...(q?.uses ?? row.uses)] : [];
   const spots = q?.loose?.map(({ box }) => box) ?? [];
@@ -130,11 +154,14 @@ function next(state) {
   show();
   const { question } = it.now;
   say(question ? "Look at the question beside the drawing." : READY);
+  // The pressed button is gone: the keys and a screen reader go on at what is new.
+  $(question ? "flat-question" : "flat-sum").focus({ preventScroll: true });
   if (question) $("flat-question").scrollIntoView({ block: "nearest" });
 }
 
 function act(choice, row, q) {
   const { state } = it;
+  if (held()) return undefined;
   switch (choice.do) {
     case "hand": return hand();
     case "blind": return say(BLIND, true);
@@ -143,7 +170,7 @@ function act(choice, row, q) {
     case "out": return next(leaveOut(state, row));
     case "thick":
       $("flat-thick").value = choice.text;
-      return next(leaveOut(state, row));
+      return next(leaveOut(state, row, "thickness"));
     case "count": return next(setCount(state, choice.id ?? row.id, choice.value));
     case "words": return next(setWords(state, row.id, null));
     case "same":
@@ -156,16 +183,18 @@ function act(choice, row, q) {
   }
 }
 
-function typed(e) {
-  e.preventDefault();
+// Takes the size in the field: true, or false when it cannot be read.
+function take() {
   const { row } = open();
   const text = $("flat-value").value.trim();
   const { value, text: number, error, ...more } = typedSize(text, row.kind, it.state.unit);
   if (error) {
     $("flat-error").textContent = error;
-    return $("flat-value").focus();
+    $("flat-value").focus();
+    return false;
   }
-  return next(answer(it.state, row, value, number, more));
+  next(answer(it.state, row, value, number, more));
+  return true;
 }
 
 // A short name that is another one when the file is: the browser then never makes a "(1)" of it.
@@ -180,6 +209,11 @@ function save() {
 }
 
 function allRight() {
+  // A size that is typed but not taken is the person's answer. What follows from it is looked at before it is saved.
+  if (waiting()) {
+    if (take() && !it.now.question) say("Your size is taken. Look at the list, then press Get the part again.");
+    return undefined;
+  }
   const { state, now, keys } = it;
   if (now.question) {
     it.chosen = null;
@@ -197,7 +231,7 @@ function allRight() {
     if (!keys.has(id)) keys.set(id, newKey());
     return keys.get(id);
   };
-  const { work, wrong } = fileOf(app.work, state, now, { value, text }, keyOf);
+  const { work, wrong } = fileOf(it.work, state, now, { value, text }, keyOf);
   if (wrong) return say(`Not saved. ${wrong}`, true);
   const file = savable(work, schemas);
   // Half of a flat outline is no part: what does not fit into the file as a whole is not saved.
@@ -209,7 +243,7 @@ function allRight() {
   $("flat-part").hidden = false;
   $("flat-name").textContent = it.saved.name;
   const holes = state.shape.holes.length;
-  $("flat-saved").textContent = `The file ${it.saved.name} is saved. The part is ${spanOf(now.corners.slice(0, state.shape.n), value, state.unit)}, with ${state.shape.n} corners${holes ? ` and ${holes} ${holes === 1 ? "hole" : "holes"}` : ""}.`;
+  $("flat-saved").textContent = `The file ${it.saved.name} is saved. The part is ${spanOf(now.corners.slice(0, state.shape.n), value, state.unit)}, with ${state.shape.n} corners${holes ? ` and ${holes} ${holes === 1 ? "hole" : "holes"}` : ""}.${state.out.length ? ` Left out, as you said: ${state.out.map(({ size }) => (size.said ? `"${size.said}"` : "a line without a number")).join(", ")}.` : ""}`;
   showWay("part");
   say("The file is saved. Now open it in SolidCraft, as it stands beside the drawing.");
   $("flat-part-title").focus({ preventScroll: true });
@@ -227,16 +261,20 @@ function back() {
 
 // Shows the outline that was read.
 export function showFlat(flat) {
-  enter({ state: begin(flat, app.work.drawing.unit), now: null, chosen: null, keys: new Map(), touched: false, saved: null }, "");
+  enter({ work: app.work, state: begin(flat, app.work.drawing.unit), now: null, chosen: null, keys: new Map(), touched: false, saved: null }, "");
 }
 
-const readHere = () => (app.result?.flat?.state === "outline" ? app.result.flat : null);
+// Only for the drawing on the screen, and as it lay when it was read: turned by hand, it is another reading.
+const asRead = () => quarterOf(app.work.drawing.turn) === 0;
+const readHere = () => (asRead() && app.result?.flat?.state === "outline" ? app.result.flat : null);
 
-export const canReturn = () => left?.work === app.work || Boolean(readHere());
+// Whether the answers of the person in the list are still there.
+export const isKept = () => left?.it.work === app.work && asRead();
+export const canReturn = () => isKept() || Boolean(readHere());
 
 // From the way by hand back to the list, with the answers that were given there.
 export function returnFlat() {
-  if (left?.work === app.work) enter(left.it, left.thick);
+  if (isKept()) enter(left.it, left.thick);
   else showFlat(readHere());
 }
 
@@ -258,7 +296,7 @@ function enter(outline, thickness) {
 }
 
 export function leaveFlat() {
-  if (it) left = { it, work: app.work, thick: $("flat-thick").value };
+  if (it) left = { it, thick: $("flat-thick").value };
   it = null;
   if (app.stage) app.stage.flat = null;
   for (const id of ["flat-check", "flat-part"]) $(id).hidden = true;
@@ -267,7 +305,7 @@ export function leaveFlat() {
 
 // A press on a size in the drawing, or beside all (null).
 export function chooseFlat(id) {
-  if ($("flat-check").hidden) return;
+  if ($("flat-check").hidden || held()) return;
   it.chosen = id;
   show();
   $("flat-list").querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: "nearest" });
@@ -276,8 +314,11 @@ export function chooseFlat(id) {
 // `byHand()`: goes on in the steps for marking by hand.
 export function startFlat(byHand) {
   hand = byHand;
-  forms.push(() => (it?.touched ? "your answers about the sizes" : ""));
-  $("flat-form").onsubmit = typed;
+  forms.push(() => (it?.touched || waiting() ? "your answers about the sizes" : ""));
+  $("flat-form").onsubmit = (e) => {
+    e.preventDefault();
+    take();
+  };
   $("flat-back").onclick = () => chooseFlat(null);
   $("flat-ok").onclick = allRight;
   $("flat-hand").onclick = byHand;
@@ -295,6 +336,8 @@ export function startFlat(byHand) {
     remember(radio.value);
     it.state = { ...it.state, unit: radio.value };
     it.touched = true;
+    const text = waiting();
     show();
+    $("flat-value").value = text; // what is typed there stays
   };
 }

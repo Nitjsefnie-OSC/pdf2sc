@@ -211,6 +211,15 @@ fn a_plate_with_holes_names_each_hole_and_how_many() {
         size(f, "Ø9")["words"] = json!("THRU TYP");
     });
     assert!(typical.contains("hole 1 (4 times): "), "{typical}");
+    // The page asks about every other word, by the same rules (web/page/flat-next.js).
+    for words in ["THRU HOLES", "thru all", "H7, THRU"] {
+        let text = bored(|f| size(f, "Ø9")["words"] = json!(words));
+        assert!(text.contains("hole 1 (4 times): "), "{words}: {text}");
+    }
+    for words in ["M6 THRU", "C2 THRU", "H19 THRU", "h7 THRU", "H7 H8 THRU"] {
+        let text = bored(|f| size(f, "Ø9")["words"] = json!(words));
+        assert!(text.contains("a word beside a hole"), "{words}: {text}");
+    }
 }
 
 #[test]

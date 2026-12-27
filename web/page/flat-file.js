@@ -89,6 +89,11 @@ function pointsOf({ shape, perUnit }, row, at, page) {
   return out.every(([x, y]) => x >= 0 && y >= 0 && x <= page.width && y <= page.height) ? out : null;
 }
 
+// Whether a work is the file of a flat part, by the rule of the plugin (`is_flat` in plugin/src/build/flat.rs). Its thickness has
+// no place on the drawing, and needs none.
+export const isThickness = (d) => d.kind === "length" && !d.points.length && d.name?.trim().toLowerCase() === "thickness";
+export const isFlatFile = ({ drawing, dimensions }) => drawing.lines?.length === 1 && dimensions.filter(isThickness).length === 1;
+
 // What stands beside a hole in the file. That it goes through, the drawing or the person has said.
 const besideHole = (size) => (isThrough(size) ? size.words : [size.words, "THRU"].filter(Boolean).join(", "));
 
@@ -128,6 +133,11 @@ export function fileOf(work, state, now, thickness, keyOf) {
   put({ from: "thickness", kind: "length", is: { name: "thickness", text: thickness.text, value: thickness.value, unit } });
   for (const row of left) {
     put({ from: row.id, kind: "note", is: { about: "other", text: `This number could not be read. From the other sizes it is ${row.text} = ${row.reason}`.slice(0, 500), points: [out(row.size.at)], read_by: reader, confidence: 0.5 } });
+  }
+  // What the person took away is no size, but it stands on the drawing: the file says so.
+  for (const { size, as } of state.out) {
+    const what = size.said ? `"${size.said}"` : "A dimension line without a number";
+    put({ from: size.id, kind: "note", is: { about: "other", text: `${what} ${as === "thickness" ? "is the thickness" : "is no size of this part"}, as the person said.`.slice(0, 500), points: [out(size.at)], ...(size.said ? { read_by: reader, confidence: size.sure } : {}) } });
   }
   const longest = now.list.filter((r) => r.tie.axis && r.size && r.how !== "worked").sort((a, b) => b.measured - a.measured)[0];
   const scale = longest && { from: null, to: null, distance: longest.value, text: longest.text };

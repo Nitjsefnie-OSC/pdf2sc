@@ -2,6 +2,7 @@
 
 import { beside } from "./beside.js";
 import { largest } from "./filled-in.js";
+import { isFlatFile, isThickness } from "./flat-file.js";
 import { generalLine, isReference, notUsed } from "./general.js";
 import { isOpen, scaleProblem, told } from "./judge.js";
 import { left } from "./left.js";
@@ -33,8 +34,9 @@ const rest = () => {
 };
 
 // A confirmed size without a place on the drawing (#97): the plugin does not know where it belongs and builds no part. Only
-// a round it can place itself, when a single one fits it. A size for reference is not built.
-const placeless = (d) => d.confirmed && !d.points.length && d.value !== null && ["length", "diameter", "radius"].includes(d.kind) && !isReference(d);
+// a round it can place itself, when a single one fits it. A size for reference is not built. The thickness of a flat part has
+// no place in its one view, and must get none (#31).
+const placeless = (d) => !(isThickness(d) && isFlatFile(app.work)) && d.confirmed && !d.points.length && d.value !== null && ["length", "diameter", "radius"].includes(d.kind) && !isReference(d);
 const lost = ({ kind }) => `It has no place on the drawing, so the part cannot be built from it${kind === "length" ? "" : `, unless a single ${kind === "radius" ? "round" : "circle"} there fits it`}`;
 
 function wayBack(d, i) {

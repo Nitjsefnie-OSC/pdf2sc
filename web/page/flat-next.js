@@ -6,12 +6,21 @@ import { equalTo } from "./flat-holes.js";
 import { inLine, leadsOn, round, slackOf } from "./flat-state.js";
 import { textOf } from "./flat-sum.js";
 
-// What the plugin knows beside a hole (plugin/src/build/given.rs), and a fit.
-const THRU = /\bTHR(?:U|OUGH)\b\.?(?: ALL\b\.?)?(?: HOLES?\b)?/gi;
-const KNOWN = /\b(?:TYP(?:ICAL)?|REF|BSC|BASIC)\b\.?|for reference|(?<![\w.])(?:[A-Z]{1,2}|[a-z]{1,2})\d{1,2}(?![\w.])/g;
+// The words beside a hole, by the rules of the plugin (`beside` in plugin/src/build/given.rs, `fit` in own.rs): what it does
+// not know it refuses, so it is asked here. A fit is H1 to H18 at a diameter; M6 is a thread, C2 a chamfer.
+const pieces = (words) => (words ?? "").split(/[\s,;]+/).filter(Boolean);
+const big = (word) => word.replace(/\.+$/, "").toUpperCase();
+const THRU = ["THRU", "THROUGH"];
+const KNOWN = ["", ...THRU, "TYP", "TYPICAL", "REF", "BSC", "BASIC"];
+const isFit = (word) => /^H(?:[1-9]|1[0-8])$/.test(word);
 
-export const isThrough = ({ words }) => (words ?? "").search(THRU) >= 0;
-export const otherWords = ({ words }) => (words ?? "").replace(THRU, " ").replace(KNOWN, " ").replace(/[\s,;().]+/g, " ").trim();
+export const isThrough = ({ words }) => pieces(words).some((w) => THRU.includes(big(w)));
+export function otherWords({ words, kind }) {
+  const all = pieces(words?.replaceAll("for reference", " "));
+  const fits = kind === "diameter" && all.filter(isFit).length === 1;
+  const behind = (i) => i > 0 && [...THRU, "ALL"].includes(big(all[i - 1])) && ["ALL", "HOLE", "HOLES"].includes(big(all[i]));
+  return all.filter((w, i) => !KNOWN.includes(big(w)) && !(fits && isFit(w)) && !behind(i)).join(" ");
+}
 
 // How far a value is from its line in the picture: in pixels, an angle as at the end of a line of 100.
 const misfit = (state, { kind, value, measured }) => Math.abs(value - measured) * (kind === "angle" ? 1.75 : state.perUnit);

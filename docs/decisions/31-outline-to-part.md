@@ -13,7 +13,10 @@
 - whether a hole goes through, when the drawing does not say it. "No" ends in marking by hand: one view shows no depth;
 - whether holes, or edges, stand in line, when they do in the picture and no size says it;
 - a line, a spot or a text inside the outline that belongs to no size. It can be a step, a pocket, a bend or a thread;
-- a size with which the part looks different from the picture.
+- a size with which the part looks different from the picture;
+- a word beside a hole that the plugin would refuse, such as `M6` or `C2`: the page and the plugin go by the same rules.
+
+**Nothing that the person said gets lost.** A number that is typed and not taken stops the next step. Each answer that is no row of the list stands below it and can be taken back. A size that the person took away is a note in the file, and the plugin names it. The list belongs to one drawing, as it lay when it was read: with another drawing there is no way back to it.
 
 **What no picture says.** The thickness is empty and has to be typed. The unit is filled in with its reason ([decision 30](30-unit.md)), and it stands beside the thickness, before the button.
 
@@ -47,5 +50,7 @@
 - A second reader only for such pictures, which this pull request had at first: two readers would say two things about one picture.
 - Filling a missing length with the measured one: that is a guess, also when it is a good one.
 - Taking a hole without `THRU` as one that goes through, or holes that look aligned as aligned, without a word.
+
+**Not done: a list from a saved file.** Opened again, the file of a flat part goes through the steps by hand, where each size can be changed. The list would start from a new reading, without the saved answers, and the page says so and asks first.
 
 **Cost to change.** Small for the page. The name `thickness` stands in files that people keep, so the plugin has to go on reading it.

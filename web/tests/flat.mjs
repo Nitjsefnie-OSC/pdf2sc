@@ -11,9 +11,10 @@ import { pathToFileURL } from "node:url";
 import { problems, read as readWork, write } from "../../format/check.js";
 import { fileOf } from "../page/flat-file.js";
 import { readFlat } from "../page/flat.js";
-import { nextOf } from "../page/flat-next.js";
-import { begin, settle } from "../page/flat-state.js";
-import { typedSize } from "../page/flat-typed.js";
+import { isThrough, nextOf, otherWords } from "../page/flat-next.js";
+import { saidOf } from "../page/flat-said.js";
+import { agree, begin, inOneLine, leaveOut, settle } from "../page/flat-state.js";
+import { typedSize, typedThickness } from "../page/flat-typed.js";
 import { area, HOLES, paint, PLATE } from "./flat-paint.mjs";
 import { person } from "./flat-person.mjs";
 import { readScan, recognizer } from "./scan-hands.mjs";
@@ -194,6 +195,17 @@ const groups = {
     assert.deepEqual(typedSize("3-7/16", "length", "inch"), { value: 3.4375, text: "3-7/16", tolerance: null });
     assert.deepEqual(typedSize("36 ±0.1", "length", "mm"), { value: 36, text: "36", tolerance: { upper: 0.1, lower: -0.1 } });
     assert.ok(typedSize("2x 12", "length", "mm").error && typedSize("", "length", "mm").error && typedSize("36 +0.1", "length", "mm").error);
+    // The messages name only what this list has, and what would be shown as 0 is not taken.
+    for (const [typed, kind] of [["10 inch", "length"], ["999x 9", "length"], [".630/.620", "length"], ["0.0000001", "length"], ["0.00001", "diameter"]]) {
+      for (const { error } of [typedSize(typed, kind, "mm"), typedThickness(typed, "mm")]) assert.ok(error && !/step 1|How many times|under "Tolerance"/.test(error), `${typed}: ${error}`);
+    }
+    assert.match(typedThickness("10 ±0.1", "mm").error, /no tolerance here/);
+    assert.deepEqual(typedThickness("10", "mm"), { value: 10 });
+    // The words beside a hole: what the plugin refuses is asked here.
+    for (const words of ["THRU", "thru.", "THRU ALL", "THRU HOLES", "H7", "H7, THRU", "TYP. THRU", "THRU REF", null]) assert.equal(otherWords({ words, kind: "diameter" }), "", words);
+    for (const words of ["M6", "M10", "M6x1", "C2", "h7", "H19", "H7 H8", "R5", "CBORE", "HEX", "HOLE"]) assert.equal(otherWords({ words: `${words} THRU`, kind: "diameter" }), words, words);
+    assert.equal(otherWords({ words: "H7 THRU", kind: "radius" }), "H7");
+    assert.deepEqual(["THRU", "Through ALL", "THRUST", null].map((words) => isThrough({ words })), [true, true, false, false]);
     return `${Object.keys(cases).length} pictures, each asked about or refused`;
   },
   // The file: each size with its ends on the edges and holes that it measures.
@@ -216,7 +228,23 @@ const groups = {
     const blurred = fileFor(run(but(PLATE, 1, { hide: "smear" }), "the file without a number"));
     assert.equal(blurred.dimensions.find((d) => d.kind === "note").text, "This number could not be read. From the other sizes it is 80 = 12 + 44 + 33.94 x cos 45°");
     assert.ok(!blurred.dimensions.some((d) => d.value === 80));
-    return "3 files of the format";
+    // What the person takes away stands in the file as a note, and each answer can be taken back.
+    const { flat, state, now } = run(PLATE, "the file without a size");
+    const row = now.list.find((r) => r.text === "58");
+    const without = leaveOut(state, row);
+    const file = fileFor({ flat, state: without, now: settle(without) });
+    assert.equal(file.dimensions.find((d) => d.kind === "note").text, '"58" is no size of this part, as the person said.');
+    assert.ok(!file.dimensions.some((d) => d.value === 58));
+    const [{ text, undo }] = saidOf(without);
+    assert.equal(text, '"58" is no size of this part');
+    const back = undo(without);
+    assert.deepEqual([saidOf(back), back.sizes.map((s) => s.id), nextOf(back, settle(back)).row.id], [[], state.sizes.map((s) => s.id), row.id], "it is back in its place, and asked again");
+    const two = inOneLine(inOneLine(state, [{ axis: "x", a: 0, b: 1 }], true), [{ axis: "y", a: 0, b: 1 }, { axis: "y", a: 1, b: 2 }], false);
+    const one = saidOf(two)[0].undo(two);
+    assert.deepEqual(one.sames.map((s) => s.axis), ["y", "y"], "the pairs of one answer go together");
+    assert.equal(new Set(inOneLine(one, [{ axis: "x", a: 0, b: 1 }], true).sames.map((s) => s.id)).size, 3);
+    assert.equal(agree(back, row).out.length, 0);
+    return "4 files of the format";
   },
   // What this reader is not made for is left to the list by hand, and nothing breaks it.
   others: () => {

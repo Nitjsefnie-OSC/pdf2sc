@@ -33,8 +33,9 @@ export function showSave() {
   const wrong = scaleProblem(drawing);
   $("summary").textContent = !n ? "You have not marked any dimension yet."
     : `${n} ${n === 1 ? "dimension" : "dimensions"}, ${open.length ? `${open.length} still open:` : "none of them open."}${drawing.scale ? "" : " The scale is not set, so the numbers are not checked against the drawing."}${wrong ? ` ${wrong}` : ""}${rest()}`;
-  $("unit-saved").textContent = unitLine(drawing, largest(app.work));
-  $("unit-saved").classList.toggle("look", why(drawing, app.reading?.result).check);
+  const { warning, check } = why(drawing, app.result);
+  $("unit-saved").textContent = unitLine(drawing, largest(app.work), warning);
+  $("unit-saved").classList.toggle("look", check);
   $("summary").classList.toggle("good", n > 0 && !open.length && Boolean(drawing.scale) && !wrong);
   $("open-list").replaceChildren(...open.map(({ d, i, found }) => {
     const li = document.createElement("li");

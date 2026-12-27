@@ -1,5 +1,6 @@
-// What the page read by itself (#6): it goes into the list as proposals, the scale is set only when title block
-// and lines agree, and else the person is asked. Nothing is confirmed here without a press of the person.
+// What the page read by itself (#6): it goes into the list as proposals, and unit and scale are filled in and said (#30).
+// Only when title block and lines say two different scales the person is asked. Nothing is confirmed here without a press
+// of the person.
 // Original code.
 
 import { write } from "./check.js";
@@ -34,6 +35,7 @@ export function propose(work, result, fresh = true, other = undefined) {
   const looks = new Set();
   const absent = [];
   app.reading = { result, hints, places, looks, absent, over: 0, before };
+  app.result = result;
   if (fresh) giveUnit(work, result, other);
   if (result.state !== "read") return;
   if (fresh) {
@@ -97,17 +99,19 @@ const same = (d, s) => d.kind === s.kind && d.points.length === s.points.length 
 // of the drawing: it is worked out again.
 export function setUnit(work, unit) {
   const { drawing } = work;
-  const again = isWordsScale(drawing);
+  const again = isWordsScale(drawing) && { from: drawing.scale.from, to: drawing.scale.to };
   drawing.unit = unit;
-  if (again) drawing.scale = wordsScale(drawing);
+  if (again) drawing.scale = { ...wordsScale(drawing), ...again };
   for (const d of work.dimensions) if (LENGTHS.includes(d.kind)) d.unit = unit;
 }
 
 // The unit that is filled in, for a new work or an old one that was saved without a unit.
 export function giveUnit(work, result, other) {
   const { unit, unit_from } = firstUnit(result, other);
+  app.result = result;
   setUnit(work, unit);
-  work.drawing.unit_from = unit_from;
+  if (unit_from) work.drawing.unit_from = unit_from;
+  else delete work.drawing.unit_from; // from an older file: nobody knows
 }
 
 // The scale from the lines: the longest length that fits the others becomes the known length.
@@ -119,26 +123,35 @@ function useLines(work) {
   else work.drawing.scale = factorScale(work.drawing, perPoint);
 }
 
-// The scale as a number: a level line of a round length on the page.
-function factorScale({ page: { width, height } }, perPoint) {
-  const [from, to] = [[Math.round(width * 10) / 100, Math.round(height * 50) / 100], [Math.round(width * 90) / 100, Math.round(height * 50) / 100]];
+// The scale as a number: a level line over most of the page. Its length stands nowhere on the drawing.
+const across = ({ page: { width, height } }) => [10, 90].map((part) => [Math.round(width * part) / 100, Math.round(height * 50) / 100]);
+function factorScale(drawing, perPoint) {
+  const [from, to] = across(drawing);
   const text = plain(distance(from, to) * perPoint, 5);
   return { from, to, distance: Number(text), text };
 }
 
 // The scale that the title block says, in the unit of the drawing; null when it says none.
 function wordsScale(drawing) {
-  const said = app.reading?.result.scale.said;
+  const said = app.result?.scale.said;
   return said ? factorScale(drawing, (((drawing.unit === "inch" ? 1 : 25.4) / 72) * said.to) / said.of) : null;
 }
 
-const isWordsScale = (drawing) => Boolean(drawing.scale) && JSON.stringify(drawing.scale) === JSON.stringify(wordsScale(drawing));
+// Is it a line of factorScale? Also when the person has moved one of its ends: nobody read or typed its number.
+function isMade(drawing) {
+  const { scale } = drawing;
+  if (!scale) return false;
+  const [from, to] = across(drawing);
+  return distance(scale.from, from) < 0.01 || distance(scale.to, to) < 0.01;
+}
+const isWordsScale = (drawing) => isMade(drawing) && drawing.scale.text === wordsScale(drawing)?.text;
+const asWords = (drawing) => isWordsScale(drawing) && Math.abs(perPage(drawing) / perPage({ scale: wordsScale(drawing) }) - 1) < 1e-4;
 
-// The largest size of the work, in both units (unit.js). The known length is one too, when there is no other; but not the
-// scale that was worked out from the title block.
+// The largest size of the work, in both units (unit.js). The known length is one too, when there is no other; but not one that
+// the page worked out itself.
 export function largest({ drawing, dimensions }) {
   const { scale } = drawing;
-  const known = scale && !isWordsScale(drawing) ? [{ kind: "length", value: scale.distance, points: [scale.from, scale.to] }] : [];
+  const known = scale && !isMade(drawing) ? [{ kind: "length", value: scale.distance, points: [scale.from, scale.to] }] : [];
   return overall(dimensions, drawing) || overall(known, drawing);
 }
 
@@ -195,11 +208,11 @@ function question({ result }) {
       agree: () => `The title block says ${said.text} and ${WORDS[unit]}, and ${lines} fit that: the scale is set.`,
       unit: () => `The title block says ${said.text}, and ${lines} fit that in ${WORDS[unit]}: the scale is set.`,
       lines: () => `No scale was found in the title block, but ${lines} agree with each other${paper}: the scale is set to fit them. ${wrong}`,
-      words: () => (isWordsScale(drawing) ? `The scale is set as the title block says: ${said.text}. No line could check it. ${wrong}` : "The scale is set."),
+      words: () => (asWords(drawing) ? `The scale is set as the title block says: ${said.text}. No line could check it. ${wrong}` : "The scale is set."),
     }[state];
     return [`${begin} ${how?.() ?? "The scale is set."}`, []];
   }
-  if (state === "unit") return [`${begin} The title block says ${said.text}, but no unit was found. ${lines} fit when the drawing is in ${WORDS[unit]}. Is it?`, [["lines", `Yes, it is in ${WORDS[unit]}`]]];
+  if (state === "unit") return [`${begin} The title block says ${said.text}. ${lines} fit that only when the drawing is in ${WORDS[unit]}. Is it?`, [["lines", `Yes, it is in ${WORDS[unit]}`]]];
   if (state === "differ") return [`${begin} The title block says ${said.text}, but ${lines} say something else${paper}. Perhaps the page was printed larger or smaller. Which one is right?`, [["lines", "The lengths are right"], ["words", `The title block is right: ${said.text}`]]];
   if (state === "lines") return [`${begin} No scale was found in the title block. ${lines} agree with each other${paper}. Set the scale from them?`, [["lines", "Yes, from the lengths"]]];
   if (state === "words") return [`${begin} The title block says ${said.text}, but no line could check it. Use it?`, [["words", `Yes, use ${said.text}`]]];

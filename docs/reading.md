@@ -19,7 +19,7 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `±0.1` or `4X` a little away from a number | the tolerance or the count of the only size near it, and the page says that it stood apart |
 | `Ø20 h7`, `60 MAX`, `60 TYP`, `Ø40 B.C.`, `4X Ø9 EQ SP`, `60 BSC`, `Ø20 THRU` | the size, with the words as they stand on the drawing |
 | `10 x 60` | ten times 60, in doubt: it can also be 10 by 60 |
-| `5.00 [127.0]` | the size in the drawing's unit; the other one is told beside it |
+| `5.00 [127.0]`, `5.00 (127.0)` | the size in the drawing's unit; the other one is told beside it |
 | `M20 x 1.5`, `2 x 45°`, a depth | a note |
 | `3/8-16 threads 5x`, `4X 1/4-20 UNC`, `1/4 NPT 2X` | a thread, as a note with its count. A count that is not clear, as in `4X 3/8-16 UNC 2 PLACES`, `2X 4X M6` or `3/8-16 THREADS, 5 REQD`, asks for a look |
 | `10-32 THREADS`, `20 - 25 THREADED` | a thread that can also be a range, so it asks for a look; with spaces around the line it is a length of 20, in doubt |
@@ -52,6 +52,24 @@ In a few files that is not certain, for example when an equal text stands outsid
 Arrows (filled, open, slashes) make dimension lines, leaders to circles, and the round lines of angles. A number belongs to the line that it stands on, above, or behind. When two lines are equally near, the length that fits the scale wins, and the page says that there was another one. A number without a line is "not joined". Arrows between two narrow places side by side can belong to them or to the place between them: the number takes the one that fits the scale. In a chain, a number at one end never belongs to a place beyond the next arrow, also when it does not fit the nearest one. When a number fits one line but stands as near, or nearer, to another one that it does not fit, the page asks for a look: the length alone does not say which line it belongs to. It does not ask when that other line has a number of its own that fits. A number that was pushed out to another line asks for a look too. A line or a narrow place in a chain that has no number is listed, also a line with a gap in which the page finds no text: there the number is missing, or is drawn as lines. Not listed are a line with more than one gap, and a narrow place between two wide ones that shares both of its arrows with them: it may have no size at all. A number that stands there is joined to it. When a number has no line because another one took it, and that one could stand at a free line, both ask for a look. A line with a gap is left out only when all that stands in the gap is the number of a narrow place beside it, without a doubt. A line may also run over its arrow to the number, as from the middle of a round. Two numbers in rows, each at a dimension line of its own, are two sizes, not two limits, also when the line is drawn in pieces. A bar without arrows between two limits is no dimension line, and limits may also stand above and below their line. The order in which a program wrote the lines does not change the result. A fraction whose bar is crossed by an upright line, as a centre line, stays one and asks for a look. Two units above each other are one size; when their tolerances do not say the same, the page asks which one is right.
 
 Two limits stay together also when the rows of other dimensions are close by: a line at which another number stands never splits them. Two limits stand equally far above and below their line, and on one drawing the numbers stand equally far over their lines: that tells limits from two sizes, and when the two signs do not agree, the page asks. When a number could be a limit of two sizes, the page takes the more likely one, and asks for a look at both.
+
+## The unit
+
+The page takes the unit that the drawing names. It can stand in three places:
+
+- in words: `DIMENSIONS IN INCHES`, `ALL DIMENSIONS IN MM`;
+- at the sizes: `2"`, `1/2"`, `2'-6"`, `50.8 mm`. More than half of the sizes must say it, and at least four times as many as say the other unit;
+- in two numbers for one size, as `25.4 [1.00]`: the first one is the size, and only in millimeters both are the same.
+
+| On the drawing | What the page says |
+|---|---|
+| words and sizes say the same, or only one of them says something | From the drawing. |
+| the same, but a few sizes have the other unit | From the drawing. But 1 size says inches, please check. That size gets no value until you give it one |
+| words and most sizes differ, or the sizes say both | The drawing names both units, please check. |
+| only a few sizes say one | Only 1 of 4 sizes says inches, please check. It does not decide: a pipe has inches on a drawing in millimeters too |
+| centimeters, meters or feet | The drawing says feet, which this page does not have. Please check. |
+
+A thread (`1/2"-13 UNC`), a pipe, the seconds of an angle and a word in quotation marks say nothing about the unit. Feet and inches name the unit, but the page does not read their number: you type it in inches.
 
 ## The scale
 

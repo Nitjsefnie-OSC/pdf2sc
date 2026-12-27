@@ -23,34 +23,56 @@ function lastTime() {
   }
 }
 
+// The unit that a page says: by name, or because title block and lengths agree in this one only (read.js, weigh).
+const ownOf = (result) => result?.unit ?? (result?.scale.state === "unit" ? result.scale.unit : null);
+
 // {unit, unit_from} for a page (docs/format.md). `result`: what was read on it. `before`: the drawing as it was on
-// another page of the same file. What the person chose there counts here too, and what stood there is no guess.
-export function firstUnit({ unit, scale }, before = {}) {
+// another page of the same file. What the person chose there counts here too, and what stood there is no guess. Without
+// `unit_from` it is from an older file, where only a person could choose it.
+export function firstUnit(result, before = {}) {
   const same = { unit: before.unit, unit_from: before.unit_from };
-  if (same.unit_from === "person") return same;
-  // The title block and the lengths can say it together, without its name (read.js, weigh).
-  const own = unit ?? (scale?.state === "unit" ? scale.unit : null);
+  if (same.unit && (!same.unit_from || same.unit_from === "person")) return same;
+  const own = ownOf(result);
   if (own) return { unit: own, unit_from: "drawing" };
   if (same.unit_from === "drawing") return same;
   const last = lastTime();
   return last ? { unit: last, unit_from: "last_time" } : { unit: "mm", unit_from: "default" };
 }
 
-// Why it is this unit: {text, check}. `check`: the person should look at it. `result`: what was read, if anything.
+const sizesSay = (n, unit) => `${n === 1 ? "size says" : "sizes say"} ${WORDS[unit]}`;
+
+// Why the drawing itself does not give the unit.
+function missing({ state, units, foreign, marks }) {
+  if (state !== "read") return "The page cannot read it here, please check.";
+  if (units.length > 1) return "The drawing names both units, please check.";
+  if (foreign) return `The drawing says ${foreign}, which this page does not have. Please check.`;
+  const unit = marks.mm ? "mm" : "inch";
+  const n = marks[unit];
+  return n ? `Only ${n} of ${n + marks.none} sizes ${n === 1 ? "says" : "say"} ${WORDS[unit]}, please check.` : "Not on the drawing, please check.";
+}
+
+// What speaks against this unit on the drawing; "" when nothing does.
+function against(unit, result) {
+  const own = ownOf(result);
+  if (own && own !== unit) return result.unit ? `The drawing says ${WORDS[own]}, please check.` : `The lengths fit the scale only in ${WORDS[own]}, please check.`;
+  const other = unit === "mm" ? "inch" : "mm";
+  const n = result?.marks?.[other];
+  return n ? `But ${n} ${sizesSay(n, other)}, please check.` : "";
+}
+
+// Why it is this unit: {text, warning, check}. `check`: the person should look at it; `warning`: what speaks against it.
+// `result`: what was read on this page.
 export function why({ unit, unit_from: from }, result) {
-  const own = result?.unit;
-  const other = own && own !== unit ? ` The drawing says ${WORDS[own]}, please check.` : "";
-  let missing = "Not on the drawing, please check.";
-  if (result?.units?.length > 1) missing = "The drawing names both units, please check.";
-  else if (result && result.state !== "read") missing = "The page cannot read it here, please check.";
-  const byScale = !own && result?.scale.state === "unit" && result.scale.unit === unit;
-  const text = {
-    person: "You chose it.",
-    drawing: byScale ? "From the drawing: only with it the lengths fit the scale." : "From the drawing.",
-    last_time: `As last time. ${missing}`,
-    default: missing,
-  }[from] ?? "From your saved work.";
-  return { text: text + other, check: Boolean(other) || ["last_time", "default"].includes(from) };
+  const own = ownOf(result);
+  const filled = ["last_time", "default"].includes(from);
+  if (filled && !own) return { text: [from === "last_time" && "As last time.", result ? missing(result) : "Please check."].filter(Boolean).join(" "), warning: "", check: true };
+  const warning = against(unit, result);
+  let read = "From the drawing.";
+  if (own && own !== unit) read = "From the drawing, as it was read before.";
+  else if (own && !result.unit) read = "From the drawing: only with it the lengths fit the scale.";
+  else if (!own && result) read = "From the drawing, but not from this page.";
+  const first = { person: "You chose it.", drawing: read, last_time: "As last time.", default: "Filled in." }[from] ?? "From your saved work.";
+  return { text: [first, filled && own === unit && "The drawing says so too.", warning].filter(Boolean).join(" "), warning, check: Boolean(warning) };
 }
 
 // The largest size that is known, in both units: "50 mm wide (1.97 in)"; "" when there is none. Numbers that
@@ -71,7 +93,8 @@ export function overall(dimensions, { unit, turn }) {
 
 const FROM = { person: ", chosen by you", drawing: ", from the drawing", last_time: ", filled in as last time: please check", default: ", filled in: please check" };
 
-// The line before the work is saved, with the text of `overall`. The plugin says the same before it makes anything.
-export function unitLine(drawing, size) {
-  return `The drawing is in ${WORDS[drawing.unit]}${FROM[drawing.unit_from] ?? ""}.${size ? ` Largest size: ${size}.` : ""}`;
+// The line before the work is saved, with the text of `overall` and the warning of `why`. The plugin says the
+// same before it makes anything, but without the warning: that is not in the file.
+export function unitLine(drawing, size, warning) {
+  return `The drawing is in ${WORDS[drawing.unit]}${FROM[drawing.unit_from] ?? ""}.${warning ? ` ${warning}` : ""}${size ? ` Largest size: ${size}.` : ""}`;
 }

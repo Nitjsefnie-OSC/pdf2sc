@@ -88,7 +88,7 @@ export function showScale(points = true) {
 function showUnit() {
   const { drawing } = app.work;
   for (const radio of units()) radio.checked = radio.value === drawing.unit;
-  const { text, check } = why(drawing, app.reading?.result);
+  const { text, check } = why(drawing, app.result);
   $("unit-why").textContent = text;
   $("unit-why").classList.toggle("look", check);
   const size = largest(app.work);

@@ -116,8 +116,9 @@ async function detail(matrix, width, height) {
   }
 }
 
-// `saved`: the work as it is in a file, or as it is when nothing is done yet (`untouched`).
-function show(file, page, work, saved, untouched) {
+// `saved`: the work as it is in a file, or as it is when nothing is done yet (`untouched`). `given`: a saved work had no
+// unit and has got one, so the person sees that first.
+function show(file, page, work, saved, untouched, given = false) {
   busy(false);
   if (app.work) stopTask();
   Object.assign(app, { file, work, saved, untouched: untouched ? saved : null });
@@ -131,7 +132,7 @@ function show(file, page, work, saved, untouched) {
   $("pages").hidden = of < 2;
   $("page").replaceChildren(...Array.from({ length: of }, (_, i) => new Option(`${i + 1} of ${of}`, i + 1, false, i + 1 === number)));
   app.stage.show(page, work);
-  step(work.dimensions.length && !app.reading?.first ? 2 : 1);
+  step(work.dimensions.length && !app.reading?.first && !given ? 2 : 1);
 }
 
 // A work and a drawing belong together when the drawing's hash is the same. Otherwise the person decides.
@@ -171,11 +172,12 @@ async function openDrawing(file, work) {
     say(`Reading ${file.name}...`);
     const result = await readNow();
     if (mine !== job) return;
-    if (work && !work.drawing.unit) giveUnit(work, result);
+    const given = Boolean(work && !work.drawing.unit);
+    if (given) giveUnit(work, result);
     const kept = work && write(work);
     const now = work ?? newWork(info, number, page);
     propose(now, result, !work);
-    show(file, page, now, kept ?? write(now), !work);
+    show(file, page, now, kept ?? write(now), !work, given);
   } catch (e) {
     if (mine !== job) return;
     if (work) wait(work);

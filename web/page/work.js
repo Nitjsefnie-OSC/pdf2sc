@@ -15,6 +15,7 @@ export const app = {
   untouched: null, // a new work as the page made it, as long as it is in no file; else null
   step: 1,
   reading: null, // what the page read by itself (proposals.js)
+  result: null, // what stands on this page (read.js), also after the readings are put away: the unit and the scale need it
   task: null, // {kind, hints, need, full(points), moved(points), stopped(), stop}: what the points are for
 };
 

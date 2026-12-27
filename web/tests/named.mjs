@@ -1,0 +1,127 @@
+// The unit that stands at the sizes themselves (#30): 2", 50.8 mm, two units at one size, one stray mark, feet, a thread,
+// a quotation; and that the reason beside the unit is true. Small pages in points, y down, without a PDF. Original code.
+// Usage: node web/tests/named.mjs <built page>
+
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const load = (name) => import(pathToFileURL(resolve(process.argv[2], name)).href);
+const { readPage } = await load("read.js");
+const { firstUnit, why } = await load("unit.js");
+const PAGE = { width: 600, height: 800 };
+const EM = 10;
+
+const put = (text, x, y) => ({ text, at: [x, y], along: [1, 0], width: 0.5 * EM * text.length, height: EM });
+const arrow = ([x, y], u) => [[x, y], [x - 9 * u, y - 1.5], [x - 9 * u, y + 1.5]];
+// Level dimension lines below each other, each with its number (or its numbers, one below the other), and words in a
+// corner. When all lines are of one length, the lengths say no scale.
+function read(sizes, words = [], long = () => 200) {
+  const content = { lines: [], arcs: [], fills: [], texts: [], pictures: 0, unseen: 0, comments: [] };
+  sizes.forEach((text, i) => {
+    const [y, x1] = [60 + 60 * i, 100 + long(i)];
+    content.lines.push([[100, y], [x1, y]], [[100, y - 20], [100, y + 5]], [[x1, y - 20], [x1, y + 5]]);
+    content.fills.push(arrow([100, y], -1), arrow([x1, y], 1));
+    [text].flat().reverse().forEach((t, k) => content.texts.push(put(t, 120, y - 3 - 12 * k)));
+  });
+  words.forEach((t, i) => content.texts.push(put(t, 340, 500 + 40 * i)));
+  return readPage(content, PAGE);
+}
+let count = 0;
+const wrong = [];
+function check(name, body) {
+  count += 1;
+  try {
+    body();
+  } catch (e) {
+    wrong.push(`${name}: ${e.message}`);
+  }
+}
+const filled = (result) => {
+  const drawing = firstUnit(result);
+  return [drawing.unit, drawing.unit_from, why(drawing, result).text];
+};
+const DRAWN = "From the drawing.";
+const NOT = "Not on the drawing, please check.";
+const BOTH = "The drawing names both units, please check.";
+const strange = (unit) => `The drawing says ${unit}, which this page does not have. Please check.`;
+
+// [name, the numbers, words on the sheet, what is filled in: unit, from, why]
+for (const [name, sizes, words, want] of [
+  ["inches at each size", ['2"', '3"', '4"'], [], ["inch", "drawing", DRAWN]],
+  ["millimeters at each size", ["50.8 mm", "76.2 mm"], [], ["mm", "drawing", DRAWN]],
+  ["one size", ['2"'], [], ["inch", "drawing", DRAWN]],
+  ["the word IN", ["2.00 IN", "3.00 IN."], [], ["inch", "drawing", DRAWN]],
+  ["fractions", ['1/2"', '3 7/16"', '2-1/4"'], [], ["inch", "drawing", DRAWN]],
+  ["round quotes and the sign of seconds", ["2\u201d", "3\u2033", "4''"], [], ["inch", "drawing", DRAWN]],
+  ["a diameter, a radius, a count and a tolerance", ['Ø2"', 'R3"', '4X Ø.5"', '2.00" ±.01"', '2.00 ±.01"'], [], ["inch", "drawing", DRAWN]],
+  ["words that measure", ['2" LONG', '3/4" WIDE', 'Ø1/2" x 3/4" DEEP'], [], ["inch", "drawing", DRAWN]],
+  ["feet and inches", ["2'-6\"", "5' 0\"", "3'-4 1/2\"", '8"'], [], ["inch", "drawing", DRAWN]],
+  ["most sizes", ['2"', '3"', '4"', "5"], [], ["inch", "drawing", DRAWN]],
+  ["both units, as many", ['2"', "50.8 mm"], [], ["mm", "default", BOTH]],
+  ["both units, one above the other", [["50.8 mm", '2.00"'], ["76.2 mm", '3.00"']], [], ["mm", "default", BOTH]],
+  ["one of the other unit among many", ['2"', '3"', '4"', '5"', "12 mm"], [], ["inch", "drawing", "From the drawing. But 1 size says millimeters, please check."]],
+  ["one stray mark", ["200", "120", "80", '1/2"'], [], ["mm", "default", "Only 1 of 4 sizes says inches, please check."]],
+  ["one stray mark against the words", ["200", "120", "80", '1/2"'], ["DIMENSIONS IN MM"], ["mm", "drawing", "From the drawing. But 1 size says inches, please check."]],
+  ["the sizes against the words", ['2"', '3"', '4"'], ["DIMENSIONS IN MM"], ["mm", "default", BOTH]],
+  ["the sizes when the words name both", ['2"', '3"', '4"'], ["DIMENSIONS IN INCHES", "100 MILLIMETERS OF WIRE"], ["inch", "drawing", DRAWN]],
+  ["the words alone, as before", ["2", "3"], ["DIMENSIONS IN INCHES"], ["inch", "drawing", DRAWN]],
+  ["no unit", ["200", "120"], [], ["mm", "default", NOT]],
+  // The number that stands first is the size, the one in brackets says its unit.
+  ["two units without a name, millimeters first", ["25.4 [1.00]", "50.8 [2.00]"], [], ["mm", "drawing", DRAWN]],
+  ["two units without a name, inches first", ["1.00 [25.4]", "2.00 [50.8]"], [], ["inch", "drawing", DRAWN]],
+  ["two units in round brackets", ["1.00 (25.4)", "2.00 (50.8)"], [], ["inch", "drawing", DRAWN]],
+  ["two units with names", ['50.8 mm [2.00"]', "25.4 mm [1.00 in]"], [], ["mm", "drawing", DRAWN]],
+  ["two units with names, inches first", ['2.00" (50.8 mm)', '1.00" [25.4 mm]'], [], ["inch", "drawing", DRAWN]],
+  ["two units above each other, millimeters first", [["25.4", "[1.00]"], ["50.8", "[2.00]"]], [], ["mm", "drawing", DRAWN]],
+  ["two units above each other, inches first", [["1.00", "[25.4]"], ["2.00", "[50.8]"]], [], ["inch", "drawing", DRAWN]],
+  ["two units against the words", ["25.4 [1.00]", "50.8 [2.00]"], ["DIMENSIONS IN INCHES"], ["mm", "default", BOTH]],
+  // These " say nothing about the sizes.
+  ["a thread", ["200", "120", '1/2"-13 UNC', '3/8" NPT'], [], ["mm", "default", NOT]],
+  ["a pipe among words", ["200", '1/2" PIPE', '3/4" PIPE', '1/4"-20 UNC x 3/4" DEEP', '1/2" BOLT 3" LONG'], [], ["mm", "default", NOT]],
+  ["a quotation", ["200", '"2"', 'SEE "DETAIL 2"'], [], ["mm", "default", NOT]],
+  ["the seconds of an angle", ["200", "45° 30' 15\""], [], ["mm", "default", NOT]],
+  // Units that the page does not have.
+  ["centimeters", ["20 cm", "12 cm"], [], ["mm", "default", strange("centimeters")]],
+  ["centimeters in words", ["20", "12"], ["DIMENSIONS IN CM"], ["mm", "default", strange("centimeters")]],
+  ["feet", ["6'", "8'"], [], ["mm", "default", strange("feet")]],
+  ["feet in words", ["6", "8"], ["ALL DIMENSIONS IN FEET"], ["mm", "default", strange("feet")]],
+]) check(name, () => assert.deepEqual(filled(read(sizes, words)), want));
+
+for (const [size, want] of [["25.4 [1.00]", 25.4], [["25.4", "[1.00]"], 25.4], [["1.00", "[25.4]"], 1], ['50.8 mm [2.00"]', 50.8], ['2.00" (50.8 mm)', 2], ["2\u2033", 2]]) check(`the size of ${size}`, () => {
+  assert.deepEqual(read([size]).sizes.map((s) => [s.value, s.points.length]), [[want, 2]]);
+});
+check("two limits in brackets are no second unit", () => {
+  const [got] = read([".7500 (.745)"]).sizes;
+  assert.ok(got.look && got.hints.some((h) => h.includes("Other words stand beside it")), got.hints.join());
+});
+check("a size of the other unit is not taken as a number of this one", () => {
+  const got = read(['2"', '3"', '4"', '5"', "12 mm"]).sizes.find((s) => s.text.startsWith("12"));
+  assert.equal(got.value, null);
+  assert.ok(got.hints.some((h) => h.startsWith("This says mm, but the drawing is set to inch")), got.hints.join());
+});
+
+const say = (unit, from, result) => why({ unit, unit_from: from }, result).text;
+check("the reason holds also for a unit that was filled in before", () => {
+  const inch = read(['2"', '3"']);
+  assert.equal(say("mm", "person", inch), "You chose it. The drawing says inches, please check.");
+  assert.equal(say("mm", undefined, inch), "From your saved work. The drawing says inches, please check.");
+  assert.equal(say("mm", "default", inch), "Filled in. The drawing says inches, please check.");
+  assert.equal(say("mm", "last_time", inch), "As last time. The drawing says inches, please check.");
+  assert.equal(say("inch", "last_time", inch), "As last time. The drawing says so too.");
+  assert.equal(say("inch", "drawing", read(["2", "3"])), "From the drawing, but not from this page.");
+});
+check("the scale fits in only one unit", () => {
+  const result = read(["2.00", "3.00", "4.00"], ["SCALE 1:1"], (i) => 72 * (i + 2));
+  assert.deepEqual(filled(result), ["inch", "drawing", "From the drawing: only with it the lengths fit the scale."]);
+  assert.equal(say("mm", "person", result), "You chose it. The lengths fit the scale only in inches, please check.");
+});
+check("the unit of an older work stays on the next page", () => {
+  const none = read(["200", "120"]);
+  assert.equal(firstUnit(none, { unit: "inch" }).unit, "inch");
+  assert.equal(firstUnit(none, { unit: "inch" }).unit_from, undefined);
+  assert.deepEqual(firstUnit(none, { unit: null }), { unit: "mm", unit_from: "default" });
+  assert.deepEqual(firstUnit(none, { unit: "inch", unit_from: "default" }), { unit: "mm", unit_from: "default" });
+});
+assert.equal(wrong.length, 0, `${wrong.length} of ${count} are wrong\n${wrong.join("\n")}`);
+console.log(`the unit at the sizes: ${count} checks ok`);

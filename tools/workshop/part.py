@@ -20,10 +20,10 @@ VIEWS = {"front": (-0.55, 0.6, 1.0), "corner": (0.8, 0.75, 0.75)}
 INCH = 25.4
 
 
-def draw(cli, design, body, view, out, size=(1200, 1000)):
+def draw(cli, design, body, view, out, size=(1200, 900)):
     low, high = body["bbox"]["min"], body["bbox"]["max"]
     middle = [(a + b) / 2 for a, b in zip(low, high)]
-    far = 2.1 * max(b - a for a, b in zip(low, high)) / sum(w * w for w in VIEWS[view]) ** 0.5
+    far = 1.6 * size[1] / size[0] * max(b - a for a, b in zip(low, high)) / sum(w * w for w in VIEWS[view]) ** 0.5
     camera = {"target": middle, "eye": [m + far * w for m, w in zip(middle, VIEWS[view])], "up": [0, 1, 0]}
     done = subprocess.run([cli, "snapshot", str(design), "--out", str(out), "--width", str(size[0]), "--height", str(size[1]),
                            "--no-grid", "--no-axes", "--transparent", "--camera", json.dumps(camera)],
@@ -50,11 +50,11 @@ def main(package, out, cli="solidcraft-cli"):
     old, new = r[2]["bodies"][0], r[5]["bodies"][0]
     high = [round((b["bbox"]["max"][1] - b["bbox"]["min"][1]) / INCH, 6) for b in (old, new)]
     assert high == [1.75, 2.5], high
-    draw(cli, first, old, "front", out / "part.png")
+    draw(cli, first, old, "front", out / "part.png", (1000, 1250))
     draw(cli, first, old, "corner", out / "corner.png")
     # Both with the camera of the higher one, so that they have the same scale.
-    draw(cli, first, new, "front", out / "before.png", (1000, 1100))
-    draw(cli, second, new, "front", out / "after.png", (1000, 1100))
+    draw(cli, first, new, "front", out / "before.png", (1000, 1250))
+    draw(cli, second, new, "front", out / "after.png", (1000, 1250))
     words = {"before": r[0]["part"]["text"], "name": name, "was": WAS, "now": NOW}
     (out / "words.json").write_text(json.dumps(words, indent=1, ensure_ascii=False), encoding="utf-8")
 

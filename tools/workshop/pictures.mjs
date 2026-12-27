@@ -15,6 +15,7 @@ import { begin } from "../../web/tests/hands.mjs";
 const [built, out, chrome, parts] = process.argv.slice(2);
 const SHEET = fileURLToPath(new URL("../../tests/drawings/15-shop-sheet.pdf", import.meta.url));
 const VIEWS = [0.095, 0.13, 0.595, 0.945]; // the views from above and from the front, as shares of the sheet
+const SECTION = [0.545, 0.6]; // right of and below this is the third view
 const [W, H] = [1200, 900]; // 4:3, as the cards of the Workshop
 await mkdir(out, { recursive: true });
 const words = JSON.parse(await readFile(join(parts, "words.json"), "utf8"));
@@ -63,11 +64,14 @@ const CARDS = {
   changed: `<main class="two">${await half("before", words.was)}${await half("after", words.now)}</main>`,
 };
 
-const PAINT = `import * as pdfjs from "./pdf.min.mjs";
+const PAINT = `const wrong = (e) => { document.title = "error: " + (e.reason ?? e.error ?? e.message); };
+addEventListener("error", wrong);
+addEventListener("unhandledrejection", wrong);
+const pdfjs = await import("./pdf.min.mjs");
 pdfjs.GlobalWorkerOptions.workerSrc = "pdf.worker.min.mjs";
 const c = document.getElementById("sheet");
 if (c) {
-  const page = await (await pdfjs.getDocument("sheet.pdf").promise).getPage(1);
+  const page = await (await pdfjs.getDocument({ url: "sheet.pdf" }).promise).getPage(1);
   const { width, height } = page.getViewport({ scale: 1 });
   const [left, top, right, bottom] = ${JSON.stringify(VIEWS)};
   c.width = c.parentElement.clientWidth - 28;
@@ -75,6 +79,9 @@ if (c) {
   c.height = Math.round((bottom - top) * height * scale);
   const viewport = page.getViewport({ scale, offsetX: -left * width * scale, offsetY: -top * height * scale });
   await page.render({ canvas: c, viewport }).promise;
+  // The section stands beside the front view and would be cut in two: it is left out.
+  const [x, y] = ${JSON.stringify(SECTION)};
+  c.getContext("2d").clearRect((x - left) * width * scale, (y - top) * height * scale, c.width, c.height);
 }
 await Promise.all([...document.images].map((i) => i.decode()));
 document.title = document.querySelector("main").scrollHeight > ${H} ? "too long" : "done";
@@ -87,16 +94,19 @@ await writeFile(join(folder, "paint.mjs"), PAINT);
 const site = await serve(folder, []);
 const page = await open(chrome, folder);
 await page.send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: false });
-for (const [name, body] of Object.entries(CARDS)) {
-  const html = `<!doctype html><meta charset="utf-8"><title>wait</title><style>${STYLE}</style>${body}<script type="module" src="paint.mjs"></script>`;
-  await writeFile(join(folder, `${name}.html`), html);
-  await page.send("Page.navigate", { url: `${site.url}${name}.html` });
-  await page.until(`location.pathname.endsWith("/${name}.html") && ["done", "too long"].includes(document.title)`);
-  assert.equal(await page.run("document.title"), "done", name);
-  const { data } = await page.send("Page.captureScreenshot", { format: "png" });
-  await writeFile(join(out, `workshop-${name}.png`), Buffer.from(data, "base64"));
+try {
+  for (const [name, body] of Object.entries(CARDS)) {
+    const html = `<!doctype html><meta charset="utf-8"><title>wait</title><style>${STYLE}</style>${body}<script type="module" src="paint.mjs"></script>`;
+    await writeFile(join(folder, `${name}.html`), html);
+    await page.send("Page.navigate", { url: `${site.url}${name}.html` });
+    await page.until(`location.pathname.endsWith("/${name}.html") && !["wait", ""].includes(document.title)`, 15_000);
+    assert.equal(await page.run("document.title"), "done", name);
+    const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(out, `workshop-${name}.png`), Buffer.from(data, "base64"));
+  }
+} finally {
+  site.close();
+  await page.close();
+  await rm(folder, { recursive: true, force: true });
 }
-site.close();
-await page.close();
-await rm(folder, { recursive: true, force: true });
 console.log(`written: page, ${Object.keys(CARDS).join(", ")}`);

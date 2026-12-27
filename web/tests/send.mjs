@@ -13,6 +13,8 @@ await mkdir(folder, { recursive: true });
 const html = await readFile(join(dir, "send.html"), "utf8");
 assert.doesNotMatch(html, /<script|<button type="submit"/);
 assert.match(html, /default-src 'none'; style-src 'self'; img-src 'self'; form-action 'none'/, "the page may ask nothing");
+assert.match(html, /only for the maintainer of pdf2sc\. They are never published and never given to an AI, also when the drawing is public/);
+assert.match(html, /never given to an outside AI service/);
 assert.doesNotMatch(await readFile(join(dir, "index.html"), "utf8"), /send\.html/, "no link to it until it is open");
 
 const log = [];

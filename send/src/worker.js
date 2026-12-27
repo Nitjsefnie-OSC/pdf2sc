@@ -1,5 +1,5 @@
 // The receiving side of "Send a drawing": a Cloudflare Worker with a private R2 bucket. It takes a form, then each file,
-// and deletes by code. Nothing in it lists or gives out a file. Original code; Cloudflare's public documentation of
+// then the page's confirmation, without which nothing counts, and deletes by code. Nothing in it lists or gives out a file. Original code; Cloudflare's public documentation of
 // Workers, R2 and Turnstile. The limits: limits.js. What we promise: docs/send.md.
 
 import { fits, keysOf, kindOf, newCode, readCode, readForm, Refused, ROLES } from "./check.js";
@@ -57,9 +57,10 @@ async function takeForm(request, env, ip) {
   const room = await counter(env).reserve(code, ip, sizes, now);
   if (room !== "ok") throw new Refused(429, NO_ROOM[room]);
   const files = Object.fromEntries(ROLES.filter((r) => sizes[r]).map((r) => [r, sizes[r]]));
-  const record = { format: 1, code, choice, sent: day(now), delete_by: day(now + KEEP_DAYS * DAY_MS), files, note, contact };
+  const record = { format: 1, code, choice, sent: day(now), delete_by: day(now + KEEP_DAYS * DAY_MS), files };
   try {
     await env.SENT.put(`sent/${code}/record.json`, JSON.stringify(record));
+    if (note || contact) await env.SENT.put(`sent/${code}/person.json`, JSON.stringify({ note, contact }));
   } catch (e) {
     await drop(code, env);
     throw e;
@@ -97,13 +98,28 @@ async function takeFile(request, env, role) {
     await env.SENT.put(key, request.body);
     const start = await env.SENT.get(key, { range: { offset: 0, length: Math.min(64, size) } });
     if (!start || !fits(role, kindOf(new Uint8Array(await start.arrayBuffer())))) {
-      throw new Refused(415, role === "step" ? "The second file is not a STEP file. Nothing was kept." : "The drawing is not a PDF, PNG, JPG or TIFF. Nothing was kept.");
+      throw new Refused(415, role === "step" ? "The second file is not a STEP file." : "The drawing is not a PDF, PNG, JPG or TIFF.");
     }
     here = await counter(env).arrived(code, role);
   } finally {
     if (!here) await drop(code, env);
   }
   if (!here) throw new Refused(410, "This sending was deleted.");
+  return answer(200, { ok: true });
+}
+
+// The last word of the page: it has the code, and all files came. Only now the sending counts. It may ask twice, because
+// the answer can be lost. When this stops after the mark, the counter does not know it and the night deletes all.
+async function takeConfirmation(request, env) {
+  const code = readCode((await readJson(request))?.code);
+  const state = code ? await counter(env).ready(code) : "unknown";
+  if (state === "unknown") throw new Refused(...NOT_BEGUN.unknown);
+  if (state === "files") throw new Refused(409, "Not all files have arrived.");
+  await env.SENT.put(`sent/${code}/whole`, "yes");
+  if (!(await counter(env).confirm(code))) {
+    await drop(code, env);
+    throw new Refused(410, "This sending was deleted.");
+  }
   return answer(200, { ok: true });
 }
 
@@ -114,7 +130,7 @@ async function deleteByCode(request, env, ip) {
   if (state === "sender") throw new Refused(429, "Too many tries today. Please come back tomorrow.");
   if (state === "unknown") throw new Refused(404, "There is no drawing with this code. Look at the code again; or it is deleted already.");
   await env.SENT.delete(keysOf(code));
-  await counter(env).remove([code]);
+  await counter(env).removeUnlessComing(code);
   return answer(200, { ok: true });
 }
 
@@ -127,6 +143,7 @@ async function route(request, env) {
   // Only our own page: another site cannot send in the name of its visitors.
   if (request.headers.get("origin") !== origin) throw new Refused(403, "Use the page to send a drawing.");
   if (method === "POST" && pathname === "/api/send") return takeForm(request, env, ip);
+  if (method === "POST" && pathname === "/api/confirm") return takeConfirmation(request, env);
   if (method === "POST" && pathname === "/api/delete") return deleteByCode(request, env, ip);
   if (method === "PUT" && pathname.startsWith("/api/file/")) return takeFile(request, env, pathname.slice("/api/file/".length));
   throw new Refused(404, "Not found.");
@@ -142,7 +159,7 @@ export default {
     }
   },
 
-  // Each night: what is 360 days old, what stopped half way, and what a delete left behind.
+  // Each night: what is old (KEEP_DAYS), what the page never confirmed, and what a delete left behind.
   async scheduled(event, env) {
     const codes = await counter(env).old(event.scheduledTime);
     if (!codes.length) return;

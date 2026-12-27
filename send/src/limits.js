@@ -13,5 +13,5 @@ export const ALL_PER_DAY = 40; // sendings of everybody together
 export const BYTES_PER_DAY = 500 * 1024 * 1024;
 export const BUCKET = 5 * 1000 ** 3; // half of what R2 gives free each month
 
-export const KEEP_DAYS = 360; // so that all is gone before 12 months, with days to spare
-export const UNFINISHED_MS = DAY_MS; // a sending that stopped half way
+export const KEEP_DAYS = 350; // so that all is gone before 12 months, also when the fetching comes a week later
+export const UNFINISHED_MS = DAY_MS / 24; // never confirmed: it goes in the next night, but not while it still comes in

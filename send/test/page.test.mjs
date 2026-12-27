@@ -10,6 +10,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { open, sleep } from "../../web/tests/chrome.mjs";
 import { build } from "../build.mjs";
+import { DAY_MS } from "../src/limits.js";
 import { HTML, local, PDF, STEP } from "./local.mjs";
 
 const target = fileURLToPath(new URL("../target/", import.meta.url));
@@ -18,6 +19,8 @@ let t;
 let page;
 let files;
 const asked = [];
+// Paths whose answer is lost after the Worker did its work, and paths that do not reach it at all.
+let [unheard, unsent] = [[], []];
 
 before(async () => {
   files = await mkdtemp(join(tmpdir(), "pdf2sc-send-"));
@@ -28,7 +31,7 @@ before(async () => {
   await writeFile(join(files, "web.pdf"), HTML);
   t = await local({ page: join(target, "test-page"), host: "127.0.0.1" });
   page = await open(process.env.CHROME ?? "google-chrome", files);
-  await page.send("Fetch.enable", { patterns: [{ urlPattern: "https://*" }] });
+  await page.send("Fetch.enable", { patterns: [{ urlPattern: "https://*" }, ...["Request", "Response"].map((requestStage) => ({ urlPattern: "http://*/api/*", requestStage }))] });
 });
 after(async () => {
   await page?.close();
@@ -41,6 +44,13 @@ async function wait(expression) {
   for (const end = Date.now() + 20_000; Date.now() < end; await sleep(50)) {
     for (const { method, params } of page.events.splice(0)) {
       if (method !== "Fetch.requestPaused") continue;
+      const path = new URL(params.request.url).pathname;
+      if (path.startsWith("/api/")) {
+        const answered = params.responseStatusCode !== undefined || params.responseErrorReason !== undefined;
+        const lost = (answered ? unheard : unsent).includes(path);
+        await page.send(lost ? "Fetch.failRequest" : "Fetch.continueRequest", { requestId: params.requestId, ...(lost && { errorReason: "ConnectionReset" }) });
+        continue;
+      }
       asked.push(params.request.url);
       await page.send("Fetch.fulfillRequest", { requestId: params.requestId, responseCode: 200, responseHeaders: [{ name: "content-type", value: "text/javascript" }], body: Buffer.from(ROBOT).toString("base64") });
     }
@@ -100,14 +110,15 @@ test("send, read the code, delete", async () => {
   await click("#may-share");
   await wait(`turnstile.o !== undefined`);
   await click("#send-place button");
-  await wait(`!${id("sent")}.hidden`);
+  await wait(`/it has arrived/.test(${id("sent-title")}.textContent)`);
   const code = await text("code");
   assert.match(code, /^([0-9a-z]{4}-){5}[0-9a-z]{4}$/);
   assert.equal(await page.run("document.activeElement.id"), "sent-title");
   await picture("sent");
   const keys = await t.keys();
-  assert.equal(keys.length, 3);
-  const record = await (await t.bucket.get(keys.find((k) => k.endsWith("record.json")))).text();
+  assert.equal(keys.length, 5);
+  const read = async (name) => (await t.bucket.get(keys.find((k) => k.endsWith(name)))).text();
+  const record = `${await read("record.json")}${await read("person.json")}`;
   assert.ok(!record.includes("secret"), "the name of the file is not sent");
   assert.match(record, /"choice":"public".*a hole is missing/);
 
@@ -130,6 +141,132 @@ test("a file of another kind: the page says so, keeps what was typed, and nothin
   await wait(`/not a PDF/.test(${id("send-status")}.textContent)`);
   assert.equal(await page.run(`${id("note")}.value`), "still here");
   assert.equal(await page.run(`${id("send-fields")}.disabled`), false);
+  assert.deepEqual(await t.keys(), []);
+});
+
+async function sendPrivate() {
+  await go();
+  await choose("drawing", "customer secret.pdf");
+  await page.run(`${id("note")}.value = "a note"`);
+  await click("[value=private]");
+  await click("#may-share");
+  await wait(`turnstile.o !== undefined`);
+  await click("#send-place button");
+}
+const codeShown = `!${id("sent")}.hidden && ${id("code")}.textContent.length === 29`;
+const nextNight = () => t.night(Date.now() + DAY_MS);
+
+test("the code is in sight before the first file goes up", async () => {
+  await sendPrivate();
+  let first;
+  // Stops at the first request for a file, and looks at the page before that request goes on.
+  for (const end = Date.now() + 20_000; !first && Date.now() < end; await sleep(20)) {
+    for (const event of page.events.splice(0)) {
+      if (event.method !== "Fetch.requestPaused") continue;
+      if (event.params.request.url.includes("/api/file/")) first = event;
+      else await page.send("Fetch.continueRequest", { requestId: event.params.requestId });
+    }
+  }
+  assert.ok(first, "a file goes up");
+  assert.ok(await page.run(codeShown));
+  assert.ok(!(await t.keys()).some((k) => k.endsWith("/drawing")));
+  await picture("sending");
+  page.events.unshift(first);
+  await wait(`/it has arrived/.test(${id("sent-title")}.textContent)`);
+  assert.equal((await t.remove(await text("code"))).status, 200);
+});
+
+test("a lost answer and a lost delete: the person has the code, and the next night deletes it", async () => {
+  [unheard, unsent] = [["/api/file/drawing"], ["/api/delete"]];
+  try {
+    await sendPrivate();
+    await wait(`/do not know whether/.test(${id("send-status")}.textContent)`);
+  } finally {
+    [unheard, unsent] = [[], []];
+  }
+  assert.ok(await page.run(codeShown));
+  assert.equal(await page.run(`${id("delete-code")}.value.length`), 24);
+  await picture("unsure");
+  assert.ok((await t.keys()).some((k) => k.endsWith("/drawing")), "the file did arrive");
+  assert.ok(!(await t.keys()).some((k) => k.endsWith("/whole")));
+  await nextNight();
+  assert.deepEqual(await t.keys(), []);
+});
+
+test("a lost answer, and the delete works: nothing is kept, and the page says so", async () => {
+  unheard = ["/api/file/drawing"];
+  try {
+    await sendPrivate();
+    await wait(`/Nothing was kept/.test(${id("send-status")}.textContent)`);
+  } finally {
+    unheard = [];
+  }
+  assert.deepEqual(await t.keys(), []);
+  assert.equal(await page.run(`${id("sent")}.hidden && !${id("send")}.hidden && ${id("note")}.value`), "a note");
+});
+
+test("the answer to the confirmation is lost each time, and the delete too: the code in sight still deletes it", async () => {
+  [unheard, unsent] = [["/api/confirm"], ["/api/delete"]];
+  try {
+    await sendPrivate();
+    await wait(`/do not know whether/.test(${id("send-status")}.textContent)`);
+  } finally {
+    [unheard, unsent] = [[], []];
+  }
+  await nextNight();
+  assert.equal((await t.keys()).length, 4, "it was confirmed, so it is kept, and the page says that it may have arrived");
+  await click("#delete-place button");
+  await wait(`/It is deleted/.test(${id("delete-status")}.textContent)`);
+  assert.deepEqual(await t.keys(), []);
+  assert.equal(await page.run(`${id("sent")}.hidden`), true, "a code that is used up is not shown any more");
+});
+
+test("one lost answer to the confirmation is asked for again", async () => {
+  unheard = ["/api/confirm"];
+  await sendPrivate();
+  setTimeout(() => { unheard = []; }, 800);
+  await wait(`/it has arrived/.test(${id("sent-title")}.textContent)`);
+  await nextNight();
+  assert.equal((await t.keys()).length, 4);
+  assert.equal((await t.remove(await text("code"))).status, 200);
+});
+
+test("the tab is closed before the confirmation: the next night deletes it", async () => {
+  // The file has arrived; its answer is held back while the person leaves the page.
+  await sendPrivate();
+  let left = false;
+  for (const end = Date.now() + 20_000; !left && Date.now() < end; await sleep(20)) {
+    for (const { method, params } of page.events.splice(0)) {
+      if (method !== "Fetch.requestPaused") continue;
+      if (params.request.url.includes("/api/file/") && params.responseStatusCode === 200) {
+        await page.send("Page.navigate", { url: "about:blank" });
+        left = true;
+        break;
+      }
+      await page.send("Fetch.continueRequest", { requestId: params.requestId });
+    }
+  }
+  assert.ok(left);
+  page.events.splice(0);
+  await sleep(300);
+  const keys = await t.keys();
+  assert.ok(keys.some((k) => k.endsWith("/drawing")) && !keys.some((k) => k.endsWith("/whole")), keys.join());
+  await nextNight();
+  assert.deepEqual(await t.keys(), []);
+});
+
+test("the check against robots fails: the page names another way, and goes on when it works again", async () => {
+  await go();
+  await wait(`turnstile.o !== undefined`);
+  assert.equal(await page.run(`turnstile.o["error-callback"]("300010")`), true);
+  assert.match(await text("send-status"), /another browser/);
+  await choose("drawing", "customer secret.pdf");
+  await click("[value=private]");
+  await click("#may-share");
+  await click("#send-place button");
+  assert.match(await text("send-status"), /another browser/);
+  await page.run(`turnstile.o.callback("good")`);
+  assert.equal(await text("send-status"), "");
   assert.deepEqual(await t.keys(), []);
 });
 

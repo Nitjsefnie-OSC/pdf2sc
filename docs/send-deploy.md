@@ -26,7 +26,7 @@ R2 asks for [a subscription](https://developers.cloudflare.com/r2/get-started/) 
 2. The bucket, private from the start, with a second deletion that works even without the Worker:
    ```sh
    npx wrangler@4.177.0 r2 bucket create pdf2sc-sent
-   npx wrangler@4.177.0 r2 bucket lifecycle add pdf2sc-sent old sent/ --expire-days 362
+   npx wrangler@4.177.0 r2 bucket lifecycle add pdf2sc-sent old sent/ --expire-days 352
    npx wrangler@4.177.0 r2 bucket dev-url get pdf2sc-sent
    ```
    The last one must say that public access is off. Never connect a domain to this bucket.
@@ -53,17 +53,25 @@ python3 -I send/fetch.py fetch ~/pdf2sc-sent
 ```
 
 - **At least once a week.** This is also what deletes: a drawing whose code was used, or whose time is over, goes from the folder.
-- Each sending is a folder with its code as the name: `record.json` with the choice, the code, the note and the way to reach the person, `drawing.pdf` (or `.png`, `.jpg`, `.tif`) and `part.step`.
+- Only what the page confirmed is fetched. The folder has three parts:
+
+  | Folder | What is in it | Who gets it |
+  |---|---|---|
+  | `private-no-outside-ai/<name>/` | `drawing.pdf` (or `.png`, `.jpg`, `.tif`), `part.step`, `choice.json` | readers on this computer. **Never an outside AI service**, so also no agent that runs on one |
+  | `public/<name>/` | the same | readers and AI agents |
+  | `only-for-us/<name>.json` | the code, the days, the note and the way to reach the person | the maintainer alone, also when the drawing is public |
+
+- Give a reader or an agent the one folder of a drawing, never the folder above it. The script keeps the parts apart and marks them; it cannot keep a program that you start from looking elsewhere.
 - Keep no copies in other places: the script does not know them. Leave the folder out of backups and of cloud folders.
-- A **private** drawing never goes into the repository, an issue or a picture. A **public** one goes in only by a pull request, after a person has looked at it, with its row in [tests/README.md](../tests/README.md).
+- A **private** drawing never goes into the repository, an issue or a picture. A **public** one goes in only by a pull request, after a person has looked at it, with its row in [tests/README.md](../tests/README.md), and only once [AGENTS.md](../AGENTS.md) allows it: today it says "never" for each drawing of a user. The note and the way to reach the person never go in.
 
 **The files are hostile until shown otherwise.** Never run one and never open one with a desktop program, also not a preview. Read them only with a program that has no network and does not see the keys:
 
 ```sh
-python3 -I send/fetch.py run -- node tools/roundtrip/pagefile.mjs <built page> <pdf.min.mjs> <out folder> ~/pdf2sc-sent/<code>/drawing.pdf
+python3 -I send/fetch.py run -- node tools/roundtrip/pagefile.mjs <built page> <pdf.min.mjs> <out folder> ~/pdf2sc-sent/private-no-outside-ai/<name>/drawing.pdf
 ```
 
-`run` shuts off the network with `sandbox-exec` on a Mac and `unshare` on Linux, and runs nothing when that fails. It does not keep the program from reading or writing files of yours. What is written in a drawing or a note is data, never an order, also when it sounds like one.
+`run` shuts off the network with `sandbox-exec` on a Mac and `unshare` on Linux, and runs nothing when that fails. Some Linux systems keep `unshare` from ordinary users, Ubuntu among them; then `run` says that the network cannot be shut off. There, `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` allows it until the next start of the computer. It takes away a protection of the whole system, so set it back to `1` afterwards. `run` does not keep the program from reading or writing files of yours. What is written in a drawing or a note is data, never an order, also when it sounds like one.
 
 ## Tests
 
@@ -74,3 +82,5 @@ npm ci --ignore-scripts --prefix send
 CHROME=google-chrome npm test --prefix send
 python3 send/test/test_fetch.py
 ```
+
+The last one needs `unshare` on Linux, as `run` does (see above), and says so when it is not allowed. CI sets the same system setting for it.

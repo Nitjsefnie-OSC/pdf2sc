@@ -3,10 +3,11 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { network } from "../src/check.js";
-import { ALL_PER_DAY, BUCKET, BYTES_PER_DAY, DAY_MS, KEEP_DAYS, MAX_FILE, SENDER_DELETES, SENDER_PER_DAY } from "../src/limits.js";
+import { keysOf, network } from "../src/check.js";
+import { ALL_PER_DAY, BUCKET, BYTES_PER_DAY, DAY_MS, KEEP_DAYS, MAX_FILE, SENDER_DELETES, SENDER_PER_DAY, UNFINISHED_MS } from "../src/limits.js";
 import { HTML, JPG, local, PDF, PNG, STEP, TIFF } from "./local.mjs";
 
+const WHOLE = ["drawing", "record.json", "whole"]; // what a sending without a note and a STEP file has
 let t;
 beforeEach(async () => { t = await local(); });
 afterEach(() => t.close());
@@ -20,19 +21,22 @@ test("a drawing and its STEP file arrive with the choice, and nothing says who s
   assert.match(body.code, /^[0-9a-z]{24}$/);
   assert.equal((await t.file(body.code, "drawing", PDF)).status, 200);
   assert.equal((await t.file(body.code, "step", STEP)).status, 200);
-  assert.deepEqual(await t.keys(), ["drawing", "record.json", "step"].map((n) => `sent/${body.code}/${n}`));
+  assert.equal((await t.confirm(body.code)).status, 200);
+  assert.deepEqual(await t.keys(), ["drawing", "person.json", "record.json", "step", "whole"].map((n) => `sent/${body.code}/${n}`));
   const text = await (await t.bucket.get(`sent/${body.code}/record.json`)).text();
   const { sent, delete_by, ...record } = JSON.parse(text);
-  assert.deepEqual(record, { format: 1, code: body.code, choice: "public", files: { drawing: PDF.length, step: STEP.length }, note: "Ø12 was read as 012", contact: "a@example.org" });
+  assert.deepEqual(record, { format: 1, code: body.code, choice: "public", files: { drawing: PDF.length, step: STEP.length } }, "the note and the address lie apart");
+  const person = await (await t.bucket.get(`sent/${body.code}/person.json`)).text();
+  assert.deepEqual(JSON.parse(person), { note: "Ø12 was read as 012", contact: "a@example.org" });
   assert.equal((Date.parse(delete_by) - Date.parse(sent)) / DAY_MS, KEEP_DAYS);
-  assert.ok(KEEP_DAYS < 365);
-  assert.ok(!text.includes("192.0.2.1"), "no address in the record");
+  assert.ok(KEEP_DAYS + 7 < 365, "also with a fetch each week all is gone within 12 months");
+  assert.ok(!(text + person).includes("192.0.2.1"), "no address in the record");
   assert.deepEqual(t.verified, [{ secret: "a-secret", response: "good" }], "the address is not passed on");
 });
 
 test("each kind of drawing is known by its content", async () => {
   for (const [i, bytes] of [PDF, PNG, JPG, TIFF].entries()) await t.send({}, from(i), bytes);
-  assert.equal((await t.keys()).length, 8);
+  assert.equal((await t.keys()).length, 12);
 });
 
 test("too large", async () => {
@@ -139,10 +143,10 @@ test("delete with a right and a wrong code", async () => {
   const wrong = `${code.slice(0, -1)}${code.endsWith("0") ? "1" : "0"}`;
   assert.equal((await t.remove(wrong)).status, 404);
   for (const bad of ["", "abc", undefined, 5, `../${other}`]) assert.equal((await t.remove(bad)).status, 400);
-  assert.equal((await t.keys()).length, 4);
+  assert.equal((await t.keys()).length, 6);
   // As a person types it from paper.
   assert.equal((await t.remove(` ${code.toUpperCase().match(/.{4}/g).join("-").replaceAll("0", "O")} `)).status, 200);
-  assert.deepEqual(await t.keys(), ["drawing", "record.json"].map((n) => `sent/${other}/${n}`));
+  assert.deepEqual(await t.keys(), WHOLE.map((n) => `sent/${other}/${n}`));
   assert.equal((await t.remove(code)).status, 404);
   assert.equal((await t.file(code, "drawing", PDF)).status, 404, "a deleted sending does not come back");
 });
@@ -158,7 +162,7 @@ test("a file comes once", async () => {
   const code = await t.send();
   assert.equal((await t.file(code, "drawing", PDF)).status, 409);
   assert.equal((await t.file(code, "step", STEP)).status, 409, "a STEP file that the form did not name");
-  assert.equal((await t.keys()).length, 2, "the first one stays");
+  assert.equal((await t.keys()).length, 3, "the first one stays");
 });
 
 test("a delete while a file comes in wins", async () => {
@@ -166,7 +170,53 @@ test("a delete while a file comes in wins", async () => {
   const { body } = await t.form();
   assert.equal(await c.begin(body.code, "drawing", PDF.length), "ok");
   assert.equal((await t.remove(body.code)).status, 200);
+  // The file is in the bucket after the delete, and the Worker is ended before it looks: the night deletes it.
+  await t.bucket.put(`sent/${body.code}/drawing`, PDF);
   assert.equal(await c.arrived(body.code, "drawing"), false);
+  assert.equal((await t.confirm(body.code)).status, 404);
+  await t.night();
+  assert.deepEqual(await t.keys(), []);
+  assert.equal((await t.remove(body.code)).status, 404);
+});
+
+test("only a confirmed sending counts; what was never confirmed goes in the next night", async () => {
+  const { body: { code } } = await t.form({ note: "a note", contact: "a@example.org", files: { drawing: PDF.length, step: STEP.length } });
+  assert.equal((await t.confirm(code)).status, 409);
+  await t.file(code, "drawing", PDF);
+  assert.equal((await t.confirm(code)).status, 409, "a file is missing");
+  assert.equal((await t.file(code, "step", STEP)).status, 200);
+  for (const bad of ["0".repeat(24), "", undefined, `../${code}`]) assert.equal((await t.confirm(bad)).status, 404);
+  assert.ok(!(await t.keys()).some((k) => k.endsWith("/whole")));
+  // All files are here, but the page never said so. A night a few minutes later leaves it, because it may still come.
+  await t.night(Date.now() + 5 * 60_000);
+  assert.equal((await t.keys()).length, 4);
+  await t.night(Date.now() + UNFINISHED_MS + 60_000);
+  assert.deepEqual(await t.keys(), []);
+  assert.equal((await t.confirm(code)).status, 404, "too late");
+  assert.ok(UNFINISHED_MS < DAY_MS / 2, "the next night, not the one after");
+});
+
+test("a confirmation whose answer was lost can come again", async () => {
+  const code = await t.send();
+  assert.equal((await t.confirm(code)).status, 200);
+  await t.night(Date.now() + DAY_MS);
+  assert.equal((await t.keys()).length, 3);
+});
+
+test("no confirmation comes between the night's look and its deleting", async () => {
+  const c = await counter();
+  const { body } = await t.form();
+  await t.file(body.code, "drawing", PDF);
+  assert.deepEqual(await c.old(Date.now() + DAY_MS), [body.code]);
+  assert.equal((await t.confirm(body.code)).status, 404);
+  assert.equal(await c.confirm(body.code), false);
+});
+
+test("one night never asks the bucket for more than it deletes in one call", async () => {
+  const c = await counter();
+  for (let i = 0; i < 210; i += 1) assert.equal(await c.reserve(`c${i}`, `10.0.${i}.1`, { drawing: 1, step: 0 }, Date.now() + Math.floor(i / 10) * DAY_MS), "ok");
+  const codes = await c.old(Date.now() + 100 * DAY_MS);
+  assert.ok(codes.length > 0 && codes.flatMap(keysOf).length <= 1000);
 });
 
 test("the night deletes what is old, what stopped half way, and the senders", async () => {
@@ -174,12 +224,12 @@ test("the night deletes what is old, what stopped half way, and the senders", as
   const half = (await t.form({ files: { drawing: PDF.length, step: STEP.length } })).body.code;
   await t.file(half, "drawing", PDF);
   await t.night(Date.now() + 1000);
-  assert.equal((await t.keys()).length, 4);
+  assert.equal((await t.keys()).length, 5);
   await t.night(Date.now() + DAY_MS + 60_000);
-  assert.deepEqual(await t.keys(), ["drawing", "record.json"].map((n) => `sent/${whole}/${n}`));
+  assert.deepEqual(await t.keys(), WHOLE.map((n) => `sent/${whole}/${n}`));
   assert.equal((await t.remove(half, from(3))).status, 404);
   await t.night(Date.now() + (KEEP_DAYS - 1) * DAY_MS);
-  assert.equal((await t.keys()).length, 2);
+  assert.equal((await t.keys()).length, 3);
   await t.night(Date.now() + KEEP_DAYS * DAY_MS + 60_000);
   assert.deepEqual(await t.keys(), []);
 });

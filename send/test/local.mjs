@@ -40,14 +40,17 @@ export async function local({ page, open = "yes", host = "localhost" } = {}) {
   };
   t.form = (more = {}, headers = {}) => t.call("POST", "/api/send", JSON.stringify({ choice: "private", mayShare: true, note: "", contact: "", token: "good", files: { drawing: PDF.length }, ...more }), headers);
   t.file = (code, role, bytes, headers = {}) => t.call("PUT", `/api/file/${role}`, bytes, { "x-code": code, ...headers });
+  t.confirm = (code) => t.call("POST", "/api/confirm", JSON.stringify({ code }));
   t.remove = (code, headers = {}) => t.call("POST", "/api/delete", JSON.stringify({ code }), headers);
   t.night = async (ms = Date.now()) => (await mf.getWorker()).scheduled({ cron: "10 0 * * *", scheduledTime: new Date(ms) });
-  // A whole sending with one drawing; gives its code.
+  // A whole sending with one drawing, confirmed; gives its code.
   t.send = async (more = {}, headers = {}, bytes = PDF) => {
     const { status, body } = await t.form({ files: { drawing: bytes.length }, ...more }, headers);
     if (status !== 201) throw new Error(`${status} ${body?.error}`);
     const put = await t.file(body.code, "drawing", bytes, headers);
     if (put.status !== 200) throw new Error(`${put.status} ${put.body?.error}`);
+    const last = await t.confirm(body.code);
+    if (last.status !== 200) throw new Error(`${last.status} ${last.body?.error}`);
     return body.code;
   };
   return t;

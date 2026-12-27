@@ -26,7 +26,10 @@ export function readCode(text) {
   return /^[0-9a-hjkmnp-tv-z]{24}$/.test(code) ? code : null;
 }
 
-export const keysOf = (code) => ["record.json", ...ROLES].map((name) => `sent/${code}/${name}`);
+// What a sending can have in the bucket: the choice; the note and the way to reach the person, apart from it because only
+// the maintainer reads them; the files; and the mark that the page confirmed all of it.
+export const NAMES = ["record.json", "person.json", ...ROLES, "whole"];
+export const keysOf = (code) => NAMES.map((name) => `sent/${code}/${name}`);
 
 const starts = (bytes, ...signature) => signature.every((b, i) => bytes[i] === b);
 

@@ -16,7 +16,7 @@ export class Counter extends DurableObject {
     this.sql = ctx.storage.sql;
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS sent (code TEXT PRIMARY KEY, at INTEGER, drawing INTEGER, step INTEGER,
-        drawing_is INTEGER, step_is INTEGER, gone INTEGER);
+        drawing_is INTEGER, step_is INTEGER, whole INTEGER, gone INTEGER);
       CREATE TABLE IF NOT EXISTS days (day INTEGER PRIMARY KEY, salt BLOB, sendings INTEGER, bytes INTEGER);
       CREATE TABLE IF NOT EXISTS senders (who TEXT PRIMARY KEY, sendings INTEGER, deletes INTEGER);`);
   }
@@ -53,7 +53,7 @@ export class Counter extends DurableObject {
     if ((this.one("SELECT SUM(drawing + step) AS total FROM sent").total ?? 0) + bytes > BUCKET) return "full";
     this.sql.exec("INSERT INTO senders VALUES (?, 1, 0) ON CONFLICT (who) DO UPDATE SET sendings = sendings + 1", who);
     this.sql.exec("UPDATE days SET sendings = sendings + 1, bytes = bytes + ?", bytes);
-    this.sql.exec("INSERT INTO sent VALUES (?, ?, ?, ?, ?, ?, 0)", code, now, sizes.drawing, sizes.step, WAITING, sizes.step ? WAITING : HERE);
+    this.sql.exec("INSERT INTO sent VALUES (?, ?, ?, ?, ?, ?, 0, 0)", code, now, sizes.drawing, sizes.step, WAITING, sizes.step ? WAITING : HERE);
     return "ok";
   }
 
@@ -71,6 +71,20 @@ export class Counter extends DurableObject {
   arrived(code, role) {
     if (!this.one("SELECT code FROM sent WHERE code = ? AND gone = 0", code)) return false;
     this.set(code, role, HERE);
+    return true;
+  }
+
+  // Whether all files are here, so that the page may confirm: "ok", "files" or "unknown".
+  ready(code) {
+    const row = this.one("SELECT * FROM sent WHERE code = ? AND gone = 0", code);
+    if (!row) return "unknown";
+    return row.drawing_is === HERE && row.step_is === HERE ? "ok" : "files";
+  }
+
+  // From here on the sending counts, and the night leaves it. False when it was deleted meanwhile.
+  confirm(code) {
+    if (this.ready(code) !== "ok") return false;
+    this.sql.exec("UPDATE sent SET whole = 1 WHERE code = ?", code);
     return true;
   }
 
@@ -95,12 +109,22 @@ export class Counter extends DurableObject {
     for (const code of codes) this.sql.exec("DELETE FROM sent WHERE code = ?", code);
   }
 
-  // What has to go tonight. This also forgets the senders of yesterday when nobody came today.
+  // The same after a delete by the person. While a file still comes in, the row stays, marked as gone: should the Worker
+  // be ended before it looks at that file, the night deletes it.
+  removeUnlessComing(code) {
+    this.sql.exec("DELETE FROM sent WHERE code = ? AND drawing_is != ? AND step_is != ?", code, COMING, COMING);
+  }
+
+  // What has to go tonight: old, deleted, or never confirmed. It is marked as gone here, so that no confirmation comes
+  // between this and the deleting. At most 200, because R2 deletes 1000 names in one call and a sending can have five.
+  // This also forgets the senders of yesterday when nobody came today.
   old(now) {
     this.today(now);
     const rows = this.sql.exec(
-      "SELECT code FROM sent WHERE gone = 1 OR at < ? OR (at < ? AND (drawing_is != ? OR step_is != ?)) ORDER BY at LIMIT 300",
-      now - KEEP_DAYS * DAY_MS, now - UNFINISHED_MS, HERE, HERE);
-    return rows.toArray().map((r) => r.code);
+      "SELECT code FROM sent WHERE gone = 1 OR at < ? OR (at < ? AND whole = 0) ORDER BY at LIMIT 200",
+      now - KEEP_DAYS * DAY_MS, now - UNFINISHED_MS);
+    const codes = rows.toArray().map((r) => r.code);
+    for (const code of codes) this.sql.exec("UPDATE sent SET gone = 1 WHERE code = ?", code);
+    return codes;
   }
 }

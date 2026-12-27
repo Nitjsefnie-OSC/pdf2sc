@@ -2,7 +2,8 @@
 // which number, by their places alone; only between two equal ones the scale decides. Original code.
 
 import { angle, distance } from "./geometry.js";
-import { boxOf, corners, middle } from "./read-texts.js";
+import { boxOf } from "./read-near.js";
+import { corners, middle } from "./read-texts.js";
 import { together } from "./read-words.js";
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
@@ -32,6 +33,12 @@ function atPair(r, d, ends) {
       const far = distance(l[0], end) < distance(l[1], end) ? l[1] : l[0];
       if (distance(far, end) > 2 && far[0] > box[0] && far[0] < box[2] && far[1] > box[1] && far[1] < box[3]) return 0.7;
     }
+  }
+  // A slanted line that goes on over its arrow and ends at the number, or under it.
+  for (const [s, over] of [[d.from, -d.from], [d.to, d.to - d.long]]) {
+    const [x, y] = r.local([d.p[0] + d.way[0] * s, d.p[1] + d.way[1] * s]);
+    const near = Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.low - y, 0, y - r.high)) / em;
+    if (over > 2 && near < 0.6) return 0.5 + near;
   }
   return Infinity;
 }
@@ -152,7 +159,7 @@ export const lengthOf = (kind, place) => (place.circle ? place.circle.radius * (
 // Gives each size its place. When two places are as good, the one that fits the scale wins, once it is known.
 // `before`: the sizes that have their places already.
 export function assign(list, perPoint, before = new Map()) {
-  const key = (place) => place.fan ?? place.leader ?? place.pair;
+  const key = (place) => place.fan ?? place.leader?.arrow ?? place.pair;
   const [done, taken] = [new Map(), new Set([...before.values()].map(({ place }) => key(place)))];
   const value = ({ item, place, score }) => {
     if (!perPoint || place.fan || !item.main.value) return score;
@@ -181,9 +188,12 @@ export function secondUnit(items, unit) {
     const [a, b] = [mm.r, inch.r];
     if (mm === inch || second.has(a) || second.has(b) || Math.abs(a.y - b.y) > 2 * a.size || dot(a.along, b.along) < 0.999 || Math.min(a.x1, b.x1) < Math.max(a.x0, b.x0)) continue;
     const digits = inch.main.text.split(/[.,]/)[1]?.length ?? 0;
-    if (Math.abs(mm.main.value / 25.4 - inch.main.value) > 0.6 * 10 ** -digits) continue;
+    // Square brackets say that it is a second unit: then only the last digit is rounded, .8 [.03]. Without them it must fit better.
+    const bracket = /[[\]]/.test(a.text + b.text);
+    if (Math.abs(mm.main.value / 25.4 - inch.main.value) > Math.min(0.6 * 10 ** -digits, bracket ? Infinity : 0.03 * inch.main.value)) continue;
+    if (mm.main.kind !== inch.main.kind && mm.main.signed && inch.main.signed) continue;
     const [main, other] = unit === "mm" ? [mm, inch] : [inch, mm];
-    if (!unit && !/[[\]]/.test(a.text + b.text)) continue;
+    if (!unit && !bracket) continue;
     second.set(other.r, main);
     const box = { x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), low: Math.min(a.low, b.low), high: Math.max(a.high, b.high) };
     main.main.hints.push(`Beside it stands the same size in ${main === mm ? "inches" : "millimeters"}: ${[other.r.text, ...(other.r.limits ?? other.r.pair ?? [])].join(" ")}.`);

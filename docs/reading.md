@@ -21,10 +21,15 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `10 x 60` | ten times 60, in doubt: it can also be 10 by 60 |
 | `5.00 [127.0]` | the size in the drawing's unit; the other one is told beside it |
 | `M20 x 1.5`, `2 x 45°`, a depth | a note |
+| `3/8-16 threads 5x`, `4X 1/4-20 UNC`, `1/4 NPT 2X` | a thread, as a note with its count. A count that is not clear, as in `4X 3/8-16 UNC 2 PLACES`, asks for a look |
+| `1.25 THREAD LENGTH`, `5/16 TAP DRILL` | the size, in doubt: without a pitch it is no thread |
+| `1.` `2.` `3.` below each other, each with words behind it | a list of notes: no number in it is a size. What stands at a dimension line, a circle or a leader of its own stays a size, and the list ends there |
 
 Numbers in the title block, tolerance frames, notes, tables, item circles, zone letters and scales are no sizes. They stand in a list of their own, "Not taken as sizes"; one press makes a size of them.
 
 The same list also names what the page could not place: tolerances that belong to no size, dimension lines without a number, and comments, stamps and form fields of the PDF. Then it is open from the start.
+
+What lies farther outside of the page than the page is large is left out. Step 1 says how many texts were left out like this, or because they are invisible, very small or very large.
 
 ## No text is lost in silence
 
@@ -40,9 +45,13 @@ In a few files that is not certain, for example when an equal text stands outsid
 
 ## How a number finds its line
 
-Arrows (filled, open, slashes) make dimension lines, leaders to circles, and the round lines of angles. A number belongs to the line that it stands on, above, or behind. When two lines are equally near, the length that fits the scale wins, and the page says that there was another one. A number without a line is "not joined".
+Arrows (filled, open, slashes) make dimension lines, leaders to circles, and the round lines of angles. A number belongs to the line that it stands on, above, or behind. When two lines are equally near, the length that fits the scale wins, and the page says that there was another one. A number without a line is "not joined". A line may also run over its arrow to the number, as from the middle of a round. Two numbers in rows, each at a dimension line of its own, are two sizes, not two limits, also when the line is drawn in pieces. A bar without arrows between two limits is no dimension line, and limits may also stand above and below their line. The order in which a program wrote the lines does not change the result.
+
+Two limits stay together also when the rows of other dimensions are close by: a line at which another number stands never splits them. When a number could be a limit of two sizes, the page takes the more likely one, and asks for a look at both.
 
 ## The scale
+
+The number of the sheet is no scale: `1/1` or `1/2` in the sheet's own cell, which has lines on all sides and holds the word SHEET and no other word of a title block. Everywhere else such a pair counts as a scale, and when it does not agree with the others, the page says so and takes none.
 
 | Title block and lengths | What the page does |
 |---|---|

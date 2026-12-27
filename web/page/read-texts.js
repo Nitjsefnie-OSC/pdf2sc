@@ -3,48 +3,8 @@
 // signs look like: common practice; their shapes were measured on drawings, not copied. Original code.
 
 import { distance } from "./geometry.js";
-
-const CELL = 24;
-// Finds what lies near a place without going through all of it.
-export class Near {
-  constructor() {
-    this.cells = new Map();
-  }
-  static range([x0, y0, x1, y1]) {
-    return [x0, y0, x1, y1].map((v) => Math.floor(v / CELL));
-  }
-  // A thing that covers very many cells is kept apart: no page can make this slow.
-  add(thing, box) {
-    const [a, b, c, d] = Near.range(box);
-    if ((c - a + 1) * (d - b + 1) > 400) (this.large ??= []).push([thing, box]);
-    else for (let x = a; x <= c; x += 1) for (let y = b; y <= d; y += 1) {
-      const key = x * 65_536 + y;
-      if (!this.cells.has(key)) this.cells.set(key, []);
-      this.cells.get(key).push([thing, box]);
-    }
-  }
-  in(box) {
-    const [a, b, c, d] = Near.range(box);
-    const out = new Set();
-    const touches = (o) => o[0] <= box[2] && o[2] >= box[0] && o[1] <= box[3] && o[3] >= box[1];
-    for (let x = a; x <= c; x += 1) for (let y = b; y <= d; y += 1) for (const [thing, o] of this.cells.get(x * 65_536 + y) ?? []) if (touches(o)) out.add(thing);
-    for (const [thing, o] of this.large ?? []) if (touches(o)) out.add(thing);
-    return [...out];
-  }
-}
-
-export const boxOf = (points) => [Math.min(...points.map((p) => p[0])), Math.min(...points.map((p) => p[1])), Math.max(...points.map((p) => p[0])), Math.max(...points.map((p) => p[1]))];
-
-// Lines and arcs by their place. Each: {line: [a, b]} or {arc}.
-export function shapesNear({ lines, arcs }) {
-  const near = new Near();
-  for (const line of lines) near.add({ line }, boxOf([line[0], line[1]]));
-  for (const arc of arcs) {
-    const { centre: [x, y], radius: r } = arc;
-    near.add({ arc }, [x - r, y - r, x + r, y + r]);
-  }
-  return near;
-}
+import { stack } from "./read-limits.js";
+import { boxOf, Near } from "./read-near.js";
 
 // A run of letters has its own axes: x along the letters, y up. `corner(x, y)` is a point of the page.
 function run(item, i) {
@@ -157,79 +117,6 @@ function join(runs, near) {
     else out.push(r);
   }
   return out;
-}
-
-const NUMBER = String.raw`(?:\d+[.,]\d+|[.,]\d+|\d+)`;
-const SIGNED = new RegExp(`^[+-] ?${NUMBER}$|^0$|^[.,]0+$|^0[.,]0+$`);
-const PLAIN = new RegExp(`^(?:Ø ?)?${NUMBER}$`);
-const read = (s) => Number(s.replace(/^[^\d.,]+/, "").replace(",", "."));
-
-// Two pieces above each other: the two limits beside a size, the two limits of a size, or a fraction.
-function stack(runs, near) {
-  const gone = new Set();
-  const places = new Near();
-  const at = (r) => boxOf([r.corner(r.x0, r.y), r.corner(r.x1, r.y + 0.7 * r.size)]);
-  for (const r of runs) places.add(r, at(r));
-  const close = (r) => {
-    const [a, b, c, d] = at(r);
-    const e = 2 * r.size;
-    return places.in([a - e, b - e, c + e, d + e]).filter((o) => o !== r && !gone.has(o) && o.along[0] * r.along[0] + o.along[1] * r.along[1] > 0.999);
-  };
-  for (const up of runs) {
-    if (gone.has(up) || up.stack) continue;
-    const signed = SIGNED.test(up.text);
-    if (!signed && !PLAIN.test(up.text)) continue;
-    for (const down of close(up)) {
-      const [em, away] = [up.size, up.y - down.y];
-      const over = Math.min(up.x1, down.x1) - Math.max(up.x0, down.x0);
-      if (away < 0.6 * em || away > 2 * em || over < 0.5 * Math.min(up.x1 - up.x0, down.x1 - down.x0) || Math.abs(up.size - down.size) > 0.2 * em || down.stack) continue;
-      const bar = /^\d+$/.test(up.text) && /^\d+$/.test(down.text) && Number(up.text) < Number(down.text) && away < 1.7 * em && hasBar(near, up, down);
-      const both = signed && SIGNED.test(down.text) && /[+-]/.test(up.text + down.text);
-      const limits = !both && PLAIN.test(up.text) && /^[\d.,]+$/.test(down.text) && /[.,]/.test(up.text) && /[.,]/.test(down.text) && Math.abs(read(up.text) - read(down.text)) < 0.1 * read(up.text) && away < 1.6 * em;
-      if (!bar && !both && !limits) continue;
-      const [x0, x1] = [Math.min(up.x0, down.x0), Math.max(up.x1, down.x1)];
-      let host = close(up).concat(close(down)).find((h) => h !== up && h !== down && h.y < up.y - 0.1 * em && h.y > down.y + 0.1 * em && x0 - h.x1 > -0.3 * em && x0 - h.x1 < 1.2 * em);
-      if (host && bar && !/\d$/.test(host.text)) continue;
-      // 60 and then 60.1 over 59.9 are two texts: one number is never written into another one.
-      if (limits && /[\d.,]$/.test(host?.text ?? "")) host = undefined;
-      gone.add(down);
-      if (both && !host) {
-        // The number that they belong to stands farther away (read-beside.js).
-        up.from.push(...down.from);
-        Object.assign(up, { text: `${up.text} ${down.text}`, stack: true, x0, x1, y: (up.y + down.y) / 2, low: down.y - 0.1 * em, high: up.y + 0.8 * em });
-        break;
-      }
-      const target = host ?? up;
-      target.from.push(...down.from, ...(host ? up.from : []));
-      if (host) gone.add(up);
-      if (bar) target.text = host ? `${host.text} ${up.text}/${down.text}` : `${up.text}/${down.text}`;
-      else if (both) target.limits = [up.text, down.text];
-      else {
-        target.text = host ? `${host.text}${up.text}` : up.text;
-        target.pair = [up.text.replace(/^Ø ?/, ""), down.text];
-      }
-      Object.assign(target, { stack: true, x0: host ? host.x0 : x0, x1, y: host ? host.y : (up.y + down.y) / 2, low: down.y - 0.1 * em, high: up.y + 0.8 * em });
-      const after = close(target).find((n) => n !== host && Math.abs(n.y - target.y) < 0.12 * em && n.x0 - x1 > -0.3 * em && n.x0 - x1 < em);
-      if (after && !after.stack) {
-        gone.add(after);
-        target.after = after.text;
-        target.from.push(...after.from);
-        target.x1 = after.x1;
-      }
-      break;
-    }
-  }
-  return runs.filter((r) => !gone.has(r));
-}
-
-function hasBar(near, up, down) {
-  const [v0, v1] = [down.y + 0.5 * down.size, up.y + 0.1 * up.size];
-  const [u0, u1] = [Math.min(up.x0, down.x0), Math.max(up.x1, down.x1)];
-  return near.in(boxOf([up.corner(u0, v0), up.corner(u1, v1)])).some(({ line }) => {
-    if (!line) return false;
-    const [a, b] = [up.local(line[0]), up.local(line[1])].sort((p, q) => p[0] - q[0]);
-    return Math.abs(a[1] - b[1]) < 0.1 && a[1] > v0 && a[1] < v1 && a[0] < u0 + 0.3 * up.size && b[0] > u1 - 0.3 * up.size && b[0] - a[0] < 2 * (u1 - u0) + up.size;
-  });
 }
 
 // The box that is drawn around a run: {cells, x0, x1, low, high}, or null. One cell: a basic size or a datum.

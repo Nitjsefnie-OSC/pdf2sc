@@ -38,6 +38,9 @@ fn advice(rule: &str) -> &'static str {
         "a view in another kind of line" => {
             "It stands in line with a view, but its lines are not of the kind that the sizes point at. The builder takes the lines of one kind for the edges of the part."
         }
+        "more lines close to each other than the builder can look through" => {
+            "Between them could be a view of the part. A large table or a picture made of lines can be the reason."
+        }
         "a view that touches the frame of the sheet" => {
             "What touches the frame is taken for a part of the sheet, and this stands in line with a view."
         }
@@ -51,7 +54,7 @@ fn advice(rule: &str) -> &'static str {
             "It says how far two places are apart, and no other size ties them to the rest of the part. Is a size missing? If it is only for reference, say so on the web page."
         }
         "a depth that no hole of the part has" => {
-            "The builder takes a depth only for a round hole that a view shows as a circle. Look on the web page at what the depth belongs to."
+            "The builder takes a depth only for a round hole that a view shows as a circle, and for a bore that ends so deep. Look on the web page at what the depth belongs to."
         }
         "a diameter off the middle of a turned part" => {
             "The part looks like a turned one, and this round is not around its middle: a hole across it is more than the builder knows."

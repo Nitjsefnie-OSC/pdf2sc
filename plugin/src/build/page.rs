@@ -253,7 +253,7 @@ pub fn views_of(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Res<(Vec<V
         .into_iter()
         .map(|h| View::new(h.lines, &h.arcs))
         .collect();
-    no_other_view(groups, &outline, &gone, &views, page)?;
+    no_other_view(groups, &outline, &gone, &views, page, &mut left)?;
     for view in &mut views {
         for group in groups.iter().filter(|g| g.dash && g.width < outline.width) {
             let inside = |l: &&Line| view.holds(&l.0) && view.holds(&l.1);

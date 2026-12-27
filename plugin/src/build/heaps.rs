@@ -2,16 +2,13 @@
 //! silence. What lines up with a view is one, however small it is; a closed shape that nobody can place is a question.
 //! Provenance: original code; plane geometry.
 
-use super::frame::{Left, encloses_nothing, from_line, place};
-use super::page::{Arc, Group, Line, P, TOUCH, View, bounds, dist, near};
+use super::closed::{Bounds, closed_shapes};
+use super::frame::{Left, SMALL, encloses_nothing, from_line, place};
+use super::page::{Arc, Group, Line, P, TOUCH, View, bounds, near};
 use super::{Res, stop};
 
-/// Points: marks of a section line and the like are smaller. So can a view be.
-const SMALL: f64 = 20.0;
 /// A share of the page: as wide as the frame of the sheet.
 const WIDE: f64 = 0.9;
-
-type Bounds = [f64; 4];
 
 /// Lines and arcs whose boxes touch each other.
 pub struct Heap {
@@ -112,85 +109,54 @@ pub fn views_among(all: Vec<Heap>, page: Bounds, left: &mut Left) -> Res<Vec<Hea
     Ok(views)
 }
 
-fn root(of: &[usize], mut i: usize) -> usize {
-    while of[i] != i {
-        i = of[i];
-    }
-    i
-}
-
-/// The boxes of the shapes that close by themselves: lines and arcs that go on from end to end until they are back, and whole
-/// circles. The lines of a size do not: they cross each other, and their ends are loose.
-fn closed_shapes(group: &Group) -> Vec<Bounds> {
-    let long = group.lines.iter().filter(|(a, b)| dist(*a, *b) > 0.05);
-    let mut items: Vec<([P; 2], Vec<P>)> = long.map(|&(a, b)| ([a, b], vec![a, b])).collect();
-    let (whole, open): (Vec<&Arc>, Vec<&Arc>) = group.arcs.iter().partition(|c| c.whole());
-    items.extend(open.iter().map(|c| (c.ends(), c.extremes())));
-    // The ends from left to right, so that each one is compared only with those close to it.
-    let mut ends: Vec<(P, usize)> = Vec::new();
-    for (i, (both, _)) in items.iter().enumerate() {
-        ends.extend(both.map(|p| (p, i)));
-    }
-    ends.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
-    let mut of: Vec<usize> = (0..items.len()).collect();
-    let mut met = vec![false; ends.len()];
-    for i in 0..ends.len() {
-        let (p, one) = ends[i];
-        for k in i + 1..ends.len() {
-            let (q, other) = ends[k];
-            if q[0] - p[0] > TOUCH {
-                break;
-            }
-            if one != other && dist(p, q) < TOUCH {
-                (met[i], met[k]) = (true, true);
-                let (a, b) = (root(&of, one), root(&of, other));
-                of[a.max(b)] = a.min(b);
-            }
-        }
-    }
-    let mut spots: Vec<Vec<P>> = vec![Vec::new(); items.len()];
-    for (i, (_, all)) in items.iter().enumerate() {
-        spots[root(&of, i)].extend(all);
-    }
-    for ((_, i), met) in ends.iter().zip(met) {
-        if !met {
-            spots[root(&of, *i)].clear();
-        }
-    }
-    let mut out: Vec<Bounds> = spots
-        .iter()
-        .filter(|all| !all.is_empty())
-        .map(|all| bounds(all))
-        .collect();
-    out.extend(whole.iter().map(|c| bounds(&c.extremes())));
-    out.retain(|b| (0..2).all(|k| b[k + 2] - b[k] > TOUCH));
-    out
-}
-
 /// A view that is drawn in another kind of line than the others, or that hangs on the frame of the sheet, is none for the
-/// builder: that is a question. `gone`: the lines that were taken for the frame.
+/// builder: that is a question. A closed shape in line with no view is counted in `left`. `gone`: the lines that were taken
+/// for the frame.
 pub fn no_other_view(
     groups: &[Group],
     outline: &Group,
     gone: &Group,
     views: &[View],
     page: Bounds,
+    left: &mut Left,
 ) -> Res<()> {
     let kind = |g: &Group| (g.width, g.dash, g.chain);
-    let others = groups.iter().filter(|g| kind(g) != kind(outline));
-    let others = others.map(|g| ("a view in another kind of line", g));
-    let frame = ("a view that touches the frame of the sheet", gone);
-    for (rule, group) in others.chain([frame]) {
-        let view = |b: &Bounds| {
-            // What lies inside of a view is looked at with that view.
-            let has = |v: &View| v.holds(&[b[0], b[1]]) && v.holds(&[b[2], b[3]]);
-            let beside = |v: &View| line_up(&[v.x0, v.y0, v.x1, v.y1], b);
-            views.iter().any(beside) && !views.iter().any(has)
+    // One shape can have lines in two widths.
+    let others = [(false, false), (true, false), (true, true)].map(|how| {
+        let like = |g: &&Group| (g.dash, g.chain) == how && kind(g) != kind(outline);
+        groups.iter().filter(like).collect::<Vec<_>>()
+    });
+    // What lies inside of a view is looked at with that view.
+    let inside = |b: &Bounds| {
+        let has = |v: &View| v.holds(&[b[0], b[1]]) && v.holds(&[b[2], b[3]]);
+        views.iter().any(has)
+    };
+    let around = |b: &Bounds| {
+        let has = |v: &View| b[0] < v.x0 && b[1] < v.y0 && v.x1 < b[2] && v.y1 < b[3];
+        views.iter().any(has)
+    };
+    let view = |b: &&Bounds| {
+        let beside = |v: &View| line_up(&[v.x0, v.y0, v.x1, v.y1], b);
+        views.iter().any(beside) && !inside(b)
+    };
+    let find = |groups: &[&Group], rule: &str| {
+        let Some(found) = closed_shapes(groups) else {
+            let rule = "more lines close to each other than the builder can look through";
+            return Err(stop(rule, ""));
         };
-        if let Some(b) = closed_shapes(group).into_iter().find(view) {
-            return Err(stop(rule, &place(b, page)));
+        match found.whole.iter().chain(&found.parts).find(view) {
+            Some(b) => Err(stop(rule, &place(*b, page))),
+            None => Ok(found.whole),
+        }
+    };
+    for groups in others {
+        for b in find(&groups, "a view in another kind of line")? {
+            if !inside(&b) {
+                left.count_shape(b, around(&b));
+            }
         }
     }
+    find(&[gone], "a view that touches the frame of the sheet")?;
     Ok(())
 }
 
@@ -203,25 +169,6 @@ mod tests {
             lines: lines.iter().map(|l| ([l[0], l[1]], [l[2], l[3]])).collect(),
             ..Group::default()
         }
-    }
-
-    #[test]
-    fn the_lines_of_a_size_are_no_closed_shape_and_an_outline_is_one() {
-        // Two rows of sizes between the same two extension lines, which go on behind them.
-        let sizes = [
-            [0.0, 0.0, 0.0, 50.0],
-            [90.0, 0.0, 90.0, 50.0],
-            [0.0, 20.0, 40.0, 20.0],
-            [40.0, 20.0, 90.0, 20.0],
-            [0.0, 44.0, 90.0, 44.0],
-        ];
-        assert!(closed_shapes(&group(&sizes)).is_empty());
-        let roof = [
-            [0.0, 0.0, 9.0, 0.0],
-            [9.0, 0.0, 0.0, 9.0],
-            [0.0, 9.0, 0.0, 0.0],
-        ];
-        assert_eq!(closed_shapes(&group(&roof)), [[0.0, 0.0, 9.0, 9.0]]);
     }
 
     #[test]

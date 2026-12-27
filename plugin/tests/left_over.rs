@@ -5,52 +5,14 @@
 
 mod common;
 
-use common::{depth, draw, open, plate_with_lines as plate, size};
-use pdf2sc_plugin::part;
+use common::{
+    asked, built, depth, draw, lines_of, plate_with_lines as plate, rectangle, shaft, sheet, size,
+    told,
+};
 use serde_json::{Value, json};
 use std::f64::consts::TAU;
 
 type P = [f64; 2];
-
-fn told(file: &Value) -> String {
-    let (kept, rows) = open(file, &[]);
-    part::lines(&kept, &rows).join("\n")
-}
-
-fn built(file: &Value, words: &str) {
-    let text = told(file);
-    assert!(
-        text.starts_with("Will be built: ") && text.contains(words),
-        "{words}: {text}"
-    );
-}
-
-fn asked(file: &Value, words: &str) {
-    let text = told(file);
-    assert!(
-        text.starts_with("The part cannot be built: ") && text.contains(words),
-        "{words}: {text}"
-    );
-}
-
-fn lines_of(points: &[P]) -> Vec<[f64; 4]> {
-    let next = |i: usize| points[(i + 1) % points.len()];
-    let line = |(i, p): (usize, &P)| [p[0], p[1], next(i)[0], next(i)[1]];
-    points.iter().enumerate().map(line).collect()
-}
-
-fn rectangle(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<[f64; 4]> {
-    lines_of(&[[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
-}
-
-/// A sheet without a line and without a size.
-fn empty() -> Value {
-    let mut file = plate();
-    file["drawing"]["lines"] = json!([]);
-    file["drawing"]["scale"] = json!(null);
-    file["dimensions"] = json!([]);
-    file
-}
 
 /// The front view of a bar begins here, and 1 mm is so many points.
 const X: f64 = 200.0;
@@ -60,7 +22,7 @@ const LONG: f64 = 80.0;
 
 /// A bar of 80 mm and `wide` x `wide` from the front and from above, all sides straight.
 fn bar(wide: f64) -> Value {
-    let mut file = empty();
+    let mut file = sheet();
     let (long, w) = (LONG * MM, wide * MM);
     let front = rectangle(X, Y, X + long, Y + w);
     let above = rectangle(X, Y - 60.0 - w, X + long, Y - 60.0);
@@ -277,23 +239,6 @@ fn short_lines_inside_of_a_small_view_are_named_too() {
         &[],
     );
     built(&file, "1 line inside of the view from the right");
-}
-
-/// A shaft of Ø20 x 60 from its side, 5 points for a mm.
-fn shaft() -> Value {
-    let mut file = empty();
-    let side = rectangle(200.0, 250.0, 500.0, 350.0);
-    draw(&mut file, 1.4, "none", &side, &[]);
-    size(
-        &mut file,
-        "length",
-        60.0,
-        &[[200.0, 380.0], [500.0, 380.0]],
-        None,
-    );
-    let round = [[400.0, 300.0], [350.0, 350.0], [300.0, 300.0]];
-    size(&mut file, "diameter", 20.0, &round, None);
-    file
 }
 
 #[test]

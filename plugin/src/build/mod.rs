@@ -6,6 +6,7 @@
 
 pub mod advice;
 pub mod beyond;
+pub mod closed;
 pub mod corners;
 pub mod counts;
 pub mod cut;

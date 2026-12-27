@@ -55,10 +55,10 @@ fn scale(drawing: &Drawing) -> Option<f64> {
     (long > 0.0).then(|| scale.distance * unit.factor() / long)
 }
 
-/// `<12.5>` in the text of a stop becomes what it is on the part.
-fn on_part(why: Stop, drawing: &Drawing) -> Stop {
+/// `<12.5>` in a text becomes what it is on the part.
+fn on_part(text: &str, drawing: &Drawing) -> String {
     let mut out = String::new();
-    for (i, part) in why.about.split('<').enumerate() {
+    for (i, part) in text.split('<').enumerate() {
         let number = part
             .split_once('>')
             .and_then(|(n, rest)| Some((n.parse::<f64>().ok()?, rest)));
@@ -71,7 +71,7 @@ fn on_part(why: Stop, drawing: &Drawing) -> Stop {
             (_, Some((n, rest)), None) => format!("{} points of the page{rest}", tidy(n, 0)),
         };
     }
-    Stop { about: out, ..why }
+    out
 }
 
 /// The sizes that the steps go by.
@@ -285,10 +285,12 @@ fn made(file: &File, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
     let threads = threaded(&views, &sizes);
     let cut = section.map(|s| s.view).or(hatched);
     no_line_beyond(&groups, &views, page, cut.is_some())?;
-    each_depth_used(&sizes, &draft.steps)?;
+    if side.is_none() {
+        each_depth_used(&sizes, &draft.steps)?;
+    }
     let over = passed_over(&groups, &known, &views, &threads, cut)?;
     let mut not = left_out(file, &sizes, &all.aside, &draft.steps);
-    not.extend(left.told());
+    not.extend(left.told(page).iter().map(|text| on_part(text, d)));
     let taps = sizes.iter().filter_map(|s| Some((s.size, s.tap.clone()?)));
     Ok(Plan {
         not,
@@ -325,7 +327,10 @@ pub fn plan_with(file: &File, which: Which) -> Res<Plan> {
             _ => Err(stop("the sheet does not name its projection", "")),
         },
     };
-    out.map_err(|why| on_part(why, &file.drawing))
+    out.map_err(|why| Stop {
+        about: on_part(&why.about, &file.drawing),
+        ..why
+    })
 }
 
 impl Plan {

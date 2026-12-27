@@ -44,6 +44,11 @@ def place_on(view, k, value):
     return axis, (value - low) * sign
 
 
+def depth_of(note):
+    """The number in a note such as "x 9 DEEP"."""
+    return float("".join(x for x in note["text"] if x.isdigit() or x == "."))
+
+
 class Solver:
     """Places of the page in points along each axis, tied together by the sizes that were read."""
 
@@ -162,7 +167,7 @@ class Solver:
             if mine:
                 self.used.append(id(s))
                 deep = [d for d in self.depths if math.dist(d["at"], s["at"]) < 1]
-                given.append((mine, s, float("".join(x for x in deep[0]["text"] if x.isdigit() or x == ".")) if deep else None))
+                given.append((mine, s, depth_of(deep[0]) if deep else None))
         for a in view.arcs:
             fits = [g for g in given if near(g[0]["radius"], a["radius"], 0.12)]
             same = [g for g in fits if g[0] is a] or fits

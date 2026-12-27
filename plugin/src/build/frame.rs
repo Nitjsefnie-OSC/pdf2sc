@@ -8,6 +8,8 @@ use super::{Given, Stop, measured, stop};
 /// How far from the edge of the page the frame is, and how much of its side a line of it covers, as shares.
 const EDGE: f64 = 0.15;
 const LONG: f64 = 0.8;
+/// Points: marks of a section line and the like are smaller. So can a view be.
+pub const SMALL: f64 = 20.0;
 
 /// How many lines and arcs are taken for no part of a view.
 #[derive(Default, Debug, PartialEq, Clone, Copy)]
@@ -15,11 +17,22 @@ pub struct Left {
     pub frame: usize,
     pub single: usize,
     pub small: usize,
+    /// Closed shapes in other kinds of lines, in line with no view, and the largest of those that go around no view.
+    pub shapes: usize,
+    pub largest: Option<[f64; 4]>,
 }
 
 impl Left {
-    /// In words, one text for each kind.
-    pub fn told(&self) -> Vec<String> {
+    pub fn count_shape(&mut self, b: [f64; 4], around_a_view: bool) {
+        self.shapes += 1;
+        let size = |b: &[f64; 4]| (b[2] - b[0]).max(b[3] - b[1]);
+        if !around_a_view && self.largest.is_none_or(|l| size(&l) < size(&b)) {
+            self.largest = Some(b);
+        }
+    }
+
+    /// In words, one text for each kind. `page`: its left, upper, right and lower end.
+    pub fn told(&self, page: [f64; 4]) -> Vec<String> {
         let line = |n: usize| format!("{n} {}", if n == 1 { "line" } else { "lines" });
         let mut out = Vec::new();
         if self.frame > 0 {
@@ -33,6 +46,29 @@ impl Left {
         if self.small > 0 {
             let what = "in small marks beside the views, such as the ends of a section line";
             out.push(format!("{} {what}", line(self.small)));
+        }
+        if self.shapes > 0 {
+            let (what, the) = match self.shapes {
+                1 => ("1 closed shape in another kind of line".into(), "it is"),
+                n => (
+                    format!("{n} closed shapes in other kinds of lines"),
+                    "the largest is",
+                ),
+            };
+            let (like, at) = match self.largest {
+                None => ("the frame of the sheet", String::new()),
+                Some(b) => {
+                    let small = (b[2] - b[0]).max(b[3] - b[1]) <= SMALL;
+                    let like = ["a table or a symbol", "the sign of the projection"];
+                    (
+                        like[usize::from(small)],
+                        format!("{the} {}; ", place(b, page)),
+                    )
+                }
+            };
+            out.push(format!(
+                "{what}, in line with no view, such as {like} ({at}if one is a view of the part, this is not the whole part)"
+            ));
         }
         out
     }

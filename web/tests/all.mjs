@@ -18,6 +18,7 @@ for (const file of ["hostile.mjs", "smoke.mjs", "pictures.mjs", "camera.mjs", "p
 jobs.push([here("only-picture.mjs"), dir]);
 jobs.push([here("notes.mjs"), dir]);
 jobs.push([here("limits.mjs"), dir]);
+jobs.push(...["public", "made"].map((which) => [here("public.mjs"), dir, out, chrome, which]));
 jobs.push([here("random.mjs"), dir]);
 jobs.push([here("told.mjs"), dir]);
 let failed = 0;

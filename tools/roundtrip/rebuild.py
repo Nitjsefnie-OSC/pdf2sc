@@ -193,6 +193,10 @@ def prism(got, views):
                 solver.touch(v, arc, r)
     solver.solve()
     loops = {id(v): outer_loop(v) for v in views}
+    # Two posts seen from two sides look like four: only a view of the third direction says which places belong together.
+    ways = lambda some: {VIEWS[v.role][2][0] for v in some}
+    if len(ways(v for v in views if not is_box(loops[id(v)]))) > 1 and len(ways(views)) < 3:
+        raise NotBuilt("two outlines, and no third view that says what belongs together")
     script = Script()
     body = None
     stepped = 0

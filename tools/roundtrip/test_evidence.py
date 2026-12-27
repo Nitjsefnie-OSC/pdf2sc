@@ -9,6 +9,7 @@ import pathlib
 import tempfile
 import unittest
 
+import aligned_parts
 import sort
 import test_smooth
 from cad import run
@@ -38,6 +39,10 @@ class Evidence(unittest.TestCase):
 
     def test_four_posts_for_two(self):
         self.refused(two=[BLOCK[0], *POSTS[:2], *BLOCK[1:]], three=[BLOCK[0], *POSTS, *BLOCK[1:]])
+
+    def test_two_posts_on_a_sheet_with_two_views(self):
+        """No size needs the third view, so the sheet does not have it. Two posts and four then have the same lines."""
+        self.refused(posts=aligned_parts.part(10101))
 
     def test_a_pocket_beside_a_window(self):
         """The window's lines run from end to end where the pocket's side is, and the step has the height of its floor."""

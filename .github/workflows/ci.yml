@@ -43,11 +43,13 @@ jobs:
         run: |
           rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
           rustup default 1.99.1
-      - run: cargo fmt --check
-      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Clippy on the part that only the WebAssembly build has
-        run: cargo clippy --locked --lib --target wasm32-unknown-unknown -- -D warnings
-      - run: cargo test --locked
+        run: |
+          cargo clippy --locked --lib --target wasm32-unknown-unknown -- -D warnings
+          cargo clippy --locked --package pdf2sc-page --lib --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo test --locked --workspace
       - name: Install solidcraft-cli and wasm-tools, checked by their sums
         run: sh ci/install-tools.sh "$RUNNER_TEMP/tools"
       - run: python3 -I ci/test_release.py
@@ -60,12 +62,15 @@ jobs:
           python3 -I ci/release.py unpack target/to-install target/pdf2sc
       - name: The part that Windows and macOS have to get too, from the same SolidCraft
         run: python3 -I ci/systems.py write target/pdf2sc "$RUNNER_TEMP/systems" target/linux
+      - name: The same rules for the web page (#152)
+        run: sh ../web/rules.sh target/rules.bin
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packed
           path: |
             plugin/target/to-install/
             plugin/target/linux/
+            plugin/target/rules.bin
           if-no-files-found: error
           retention-days: 30
   plugin:
@@ -115,7 +120,7 @@ jobs:
       # The two plain plates are a question: their two views would also fit a wedge (#78).
       - name: 42 parts through the page and the plugin
         run: |
-          sh ../web/build.sh "$RUNNER_TEMP/page"
+          PDF2SC_RULES="$PWD/target/rules.bin" sh ../web/build.sh "$RUNNER_TEMP/page"
           python3 ../tools/roundtrip/own_parts.py "$RUNNER_TEMP/own"
           python3 ../tools/roundtrip/roundtrip.py "$RUNNER_TEMP/own" --out "$RUNNER_TEMP/run" --reader "$RUNNER_TEMP/page" --pdfjs "$RUNNER_TEMP/pdfjs/pdf.min.mjs" --workers 4
           node ../tools/roundtrip/pagefile.mjs "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/files" "$RUNNER_TEMP"/run/*.pdf
@@ -143,6 +148,10 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/example"
           python3 ../tools/roundtrip/test_example.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/example"
+      - name: What the page says before the save is what the plugin says after it
+        run: |
+          mkdir "$RUNNER_TEMP/said"
+          python3 ../tools/roundtrip/test_said.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/said"
   # The same file on the other systems that people have (#130), with solidcraft-cli from its official release.
   systems:
     needs: pack

@@ -2,8 +2,9 @@
 //! Nothing is changed that the table did not show.
 //! Provenance: original code.
 
+use crate::build::stop;
 use crate::design::Parameter;
-use crate::file::Kind;
+use crate::file::{File, Kind};
 use crate::found::{Found, find, is_gone, is_reserved};
 use crate::kept::{Kept, Size};
 use crate::part::Part;
@@ -85,6 +86,18 @@ pub fn start(kept: &mut Kept, design: &[Parameter]) {
         size.ticked = row.is_new() && !row.ask;
     }
     remember(kept, design);
+}
+
+/// The table of a file that was just opened, with the plan of its part or why there is none. The web page asks the same
+/// (page/), so what the plugin answers here is what the page says before the file is saved.
+pub fn opened(file: File, id: Option<String>, design: &[Parameter]) -> Kept {
+    let mut kept = Kept::new(file, id);
+    start(&mut kept, design);
+    if kept.save().is_err() {
+        // The table is what counts: a drawing with very many lines leaves no room for the plan of its part.
+        kept.part = Part::Cannot(stop("more lines than the plugin can keep", ""));
+    }
+    kept
 }
 
 fn place(kept: &Kept, id: &str) -> Result<usize, String> {

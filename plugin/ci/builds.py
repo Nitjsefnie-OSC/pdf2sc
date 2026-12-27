@@ -137,6 +137,20 @@ def refused(host):
     said("nor has a depth (diameter_2 (Ø5.5 mm))", lambda _, d: d["d4"].update(words=None))
     said("a place without a size", without("d8"))
     said("belongs to no hole", lambda _, d: d["d10"].update(belongs_to=None))
+    said("a depth in another unit than the drawing", lambda _, d: d["d10"].update(text="x 9 IN DEEP"))
+    said("\"H7\" beside diameter_2 (Ø5.5 mm)", lambda _, d: d["d4"].update(words="THRU, H7"))
+
+
+def passed_over(host):
+    """Lines in another width, in line with marks far below them: they are named before the part is built and after it."""
+    file = part()
+    file["dimensions"][3].update(words="thru")
+    file["drawing"]["lines"].append({"width": 0.9, "dash": "none", "lines": [[555.307, 420, 555.307, 470], [719.717, 420, 719.717, 470]], "arcs": []})
+    r, error = host.run(opened(file), BUILD, MEASURE)
+    assert error is None, error
+    for text in (r[0]["part"]["text"], r[1]["status"]):
+        assert "2 lines inside of the front view, in another width" in text, text
+    assert len(r[2]["bodies"]) == 1 and "looks like the drawing." not in r[1]["status"], r[1]["status"]
 
 
 def not_like_the_drawing(host):
@@ -212,7 +226,7 @@ def the_most_lines(host):
 
 def main(package, scratch, cli="solidcraft-cli"):
     host = Host(cli, pathlib.Path(package).resolve(), pathlib.Path(scratch).resolve())
-    for test in (beside_others, follows, in_inches, with_parameters_made_before, in_a_component, open_sizes, refused, not_like_the_drawing, inner_groove, the_most_lines):
+    for test in (beside_others, follows, in_inches, with_parameters_made_before, in_a_component, open_sizes, refused, passed_over, not_like_the_drawing, inner_groove, the_most_lines):
         test(host)
         print(f"{test.__name__}: ok", flush=True)
 

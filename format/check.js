@@ -176,8 +176,16 @@ export function read(bytes, schemas) {
   return found.length ? { problems: found } : { file };
 }
 
+export const sizeOf = (text) => new TextEncoder().encode(text).length;
+
 // The lines of the drawing are written one kind in a row: a number on each row would make a large file of a small one.
+// What would be larger than a file may be is written without rows: else nobody could open it again.
 export function write(file) {
+  const text = inRows(file);
+  return 3 * text.length > MAX_BYTES && sizeOf(text) > MAX_BYTES ? `${JSON.stringify(file)}\n` : text;
+}
+
+function inRows(file) {
   const lines = file.drawing?.lines;
   if (!lines) return `${JSON.stringify(file, null, 1)}\n`;
   const text = JSON.stringify({ ...file, drawing: { ...file.drawing, lines: "@" } }, null, 1);

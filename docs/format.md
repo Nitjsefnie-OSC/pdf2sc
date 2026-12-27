@@ -19,10 +19,10 @@ What stands on a drawing of one part, as a person or a program read it. The [pag
 
 ## What the builder needs (new in version 2)
 
-- **`drawing.lines`**: the lines and arcs of the page, apart by their kind: the width, and whether they are whole, dashed, or a chain of long and short dashes. The views of the part, its edges and its middle lines are in there, and also the frame and the arrows: the file does not say which is which, the builder finds it. Places are as for a mark: before `turn` is applied, in points. `null` when the drawing is a picture, holds more than 20 kinds or 8000 lines, or when the person does not want them in the file: **who has the lines sees the shape of the part.** Then nothing can be built from the file, but the sizes can still be taken.
+- **`drawing.lines`**: the lines and arcs of the page, apart by their kind: the width, and whether they are whole, dashed, or a chain of long and short dashes. The views of the part, its edges and its middle lines are in there, and also the frame and the arrows: the file does not say which is which, the builder finds it. Places are as for a mark: before `turn` is applied, in points. `null` when the drawing is a picture, holds more than 20 kinds or 8000 lines, or one line that is farther away than 1000000 or wider than 100000, or when the person does not want them in the file: **who has the lines sees the shape of the part.** Then nothing can be built from the file, but the sizes can still be taken.
 - **`drawing.projection`**: where the view from above stands. `third`: above the front view. `first`: below it. `null`: the drawing does not say it, and nobody has. The same views in the other projection are another part, so nothing is built from `null`.
 - **`words`** of a size: what stands beside its number and is not in its value, such as `THRU` or `H7`. In version 1 the page wrote them into `name`. Now `name` is only what a person called it.
-- **`belongs_to`** of a note about a depth: the `id` of the hole that is so deep. "Ø22 x 9 DEEP" is a diameter and a note.
+- **`belongs_to`** of a note about a depth: the `id` of the hole that is so deep. "Ø22 x 9 DEEP" is a diameter and a note. The number of the note is in the unit of the drawing; when the note names another one, nothing is made from it.
 - **Which size belongs to which edge** is not a field: the `points` of a size stand on the lines of the drawing, and that says it.
 
 ## Rules between the fields
@@ -34,7 +34,7 @@ What stands on a drawing of one part, as a person or a program read it. The [pag
 - `tolerance.lower` is not above `tolerance.upper`; both are differences from the value.
 - Each `id` is used once, and so is each `key`; `view` and `lines_up_with` name views that exist.
 - A person has no `name` and no `confidence`; a reader has a name.
-- At most 2 MB, 2000 dimensions, 50 views and 8000 lines; each text has its own limit in the schema.
+- At most 2 MB, 2000 dimensions, 50 views and 8000 lines, which may all be of one kind; each text has its own limit in the schema. The page saves the sizes also when something else does not fit: it leaves that out, and says what.
 
 Unknown fields are errors: a new field means a new version. A file of a newer version is refused with a message that says so.
 

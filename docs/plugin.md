@@ -35,9 +35,9 @@ It builds plates, brackets, stepped blocks and turned parts, and refuses what it
 - **Nothing that is there is touched.** The part is one new body in the active component, named after its drawing.
 - **Then it is measured.** The plugin looks at the new part from the sides of the drawing, compares each line and each size with the file, and says the result. If something does not fit, nothing is built, and your design is as it was.
 
-It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, views from which the shape is not clear, a projection that nobody has named, angles, pockets and ribs, a plate with one view only, a drawing without hidden lines where the part has some. Tolerances, threads and notes are not built, and that is said too.
+It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, or with another word beside it such as `H7`, a depth in another unit than the drawing, views from which the shape is not clear, a projection that nobody has named, angles, pockets and ribs, a plate with one view only, a drawing without hidden lines where the part has some. Tolerances, threads and notes are not built, and that is said too.
 
-**A line can be taken for something else.** The plugin goes by the lines that are as wide as those your sizes stand at. Others inside of a view are mostly leaders. It says how many there are: look whether one of them is an edge.
+**A line can be taken for something else.** The plugin goes by the lines that are as wide as those your sizes stand at. Others inside of a view are mostly leaders. It says how many there are, before it builds and in the result: look whether one of them is an edge.
 
 How well it does: [the numbers](results.md#the-plugin).
 

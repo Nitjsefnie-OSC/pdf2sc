@@ -14,8 +14,9 @@
 - The rules are those of the [test builder](../../tools/roundtrip/README.md#rules-of-the-builder), written again in Rust, because a plugin runs nothing else. On 135 made-up sheets both gave the same verdict ([numbers](../results.md#the-plugin)).
 - **Only confirmed sizes.** One size without confirmation, number or place stops the part, and has its name in the message. The scale of the paper is used to find what belongs together, never for a size.
 - **Projection.** When the drawing does not name it, both ways are planned. Only when they differ is it a question. The other projection would be another part.
-- **Lines of another width** inside of a view are taken for leaders and the like, as in the test builder. A drawing of another program could have edges among them, so they are counted and said before anything is built.
-- **Stricter than the test builder:** a depth that belongs to no hole, two depths for one hole, `THRU` with a depth, a radius on a turned part, an angle. Each is a refusal.
+- **Lines of another width** inside of a view are taken for leaders and the like, as in the test builder. A drawing of another program could have edges among them, so they are counted and said before anything is built, and named again in the result. Not counted are only the lines of a size itself: its dimension line, an extension line that ends at its mark, its leader, and the arc that goes on from its round. To lie in line with a mark or an edge is not enough.
+- **Stricter than the test builder:** a depth that belongs to no hole, two depths for one hole, `THRU` with a depth, a radius on a turned part, an angle, a word beside a hole that is not THRU, a depth that counts other holes than its own. Each is a refusal.
+- **A number is taken only with its unit.** A depth in another unit than the drawing (`9 IN DEEP` on a sheet in mm) is refused and never converted, as any other size is: the note or the unit of the drawing can be the wrong one. So is a depth that can mean two (`1,250 DEEP`), and a drawing without a unit. Another unit among the words beside a size takes its tick away.
 - **Every place is a formula of the parameters**, such as `total_width - length_2`. So a changed parameter changes the part, also in SolidCraft's own table. When a size follows from others, the part does not go by it, and the panel says so before.
 
 **Before and after.**

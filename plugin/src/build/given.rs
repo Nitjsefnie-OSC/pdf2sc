@@ -6,34 +6,75 @@ use super::{Depth, Given, Res, stop};
 use crate::file::{About, Dash, Dimension, Drawing, File, Kind, Unit};
 use crate::measure::tidy;
 
-/// The number of a note about a depth, as it stands there: `x 9 DEEP`, `↧ 9`, `DEPTH 9 mm`. None when it says
-/// more than one number or another word: then nobody knows what is meant.
-pub fn deep(text: &str) -> Option<String> {
-    let text = text.to_uppercase().replace(['↧', '⌴'], " DEEP ");
-    let mut number = None;
-    for word in text.split_whitespace() {
-        let bare = word.trim_end_matches(['.', ',', ';']);
-        if matches!(
-            bare,
-            "X" | "×" | "DEEP" | "DP" | "DEPTH" | "MM" | "IN" | "\""
-        ) {
-            continue;
-        }
-        let digits = bare.trim_end_matches("MM").trim_end_matches('"');
-        if number.is_some() || !crate::number::is_plain(digits) || digits.contains('/') {
-            return None;
-        }
-        number = Some(digits.to_string());
-    }
-    number
+/// What a note about a depth says.
+#[derive(Debug, PartialEq)]
+pub struct Said {
+    /// The number, with its unit when the note names one.
+    pub text: String,
+    pub value: f64,
+    /// It is in another unit than the drawing: nobody but the person can say how deep the hole is.
+    pub other_unit: bool,
 }
 
-/// The depth that a note gives a hole, in the unit of the drawing.
-pub fn depth_of(d: &Dimension) -> Option<(String, f64)> {
+/// `x 9 DEEP`, `↧ 9`, `DEPTH 9 mm`, in a drawing with this unit. None when the note says more than one number or another
+/// word, or when its number can mean two: then nobody knows what is meant.
+pub fn deep(text: &str, unit: Unit) -> Option<Said> {
+    let text = text
+        .to_uppercase()
+        .replace('↧', " DEEP ")
+        .replace(['\u{201d}', '\u{2033}'], "\"");
+    let (mut number, mut its) = (None, None);
+    for word in text.split_whitespace() {
+        let bare = word.trim_end_matches(['.', ',', ';']);
+        if matches!(bare, "" | "X" | "×" | "DEEP" | "DP" | "DEPTH") {
+            continue;
+        }
+        let digits = bare.trim_end_matches(|c: char| c.is_alphabetic() || c == '"');
+        if !digits.is_empty() && number.replace(digits.to_string()).is_some() {
+            return None;
+        }
+        let named = &bare[digits.len()..];
+        if !named.is_empty() && its.replace(crate::number::unit_of(named)?.ok()?).is_some() {
+            return None;
+        }
+    }
+    let number = number?;
+    let value = crate::number::decimal_of(&number).filter(|v| *v >= crate::number::LEAST)?;
+    Some(Said {
+        text: its.map_or(number.clone(), |u| format!("{number} {}", u.sign())),
+        value,
+        other_unit: its.is_some_and(|u| u != unit),
+    })
+}
+
+/// The depth that a note gives a hole.
+pub fn depth_of(d: &Dimension, unit: Unit) -> Option<Said> {
     d.belongs_to.as_ref()?;
-    let text = deep(d.text.as_deref()?)?;
-    let value = text.replace(',', ".").parse().ok()?;
-    (value >= crate::number::LEAST).then_some((text, value))
+    deep(d.text.as_deref()?, unit)
+}
+
+/// Whether THRU stands beside a number, in any way of writing it, and what else does.
+fn beside(words: &str) -> (bool, Option<String>) {
+    let (mut through, mut other) = (false, Vec::new());
+    let mut before = String::new();
+    // The page writes this one itself.
+    let words = words.replace("for reference", " ");
+    for word in words.split(|c: char| c.is_whitespace() || ",;".contains(c)) {
+        let upper = word.trim_end_matches('.').to_uppercase();
+        match upper.as_str() {
+            "" => continue,
+            "THRU" | "THROUGH" => through = true,
+            "ALL" | "HOLE" if matches!(before.as_str(), "THRU" | "THROUGH" | "ALL") => {}
+            _ => other.push(word),
+        }
+        before = upper;
+    }
+    // In the texts of a plan these signs stand for sizes and places.
+    let plain = other
+        .join(" ")
+        .replace(['<', '{'], "(")
+        .replace(['>', '}'], ")");
+    (through, (!plain.is_empty()).then_some(plain))
 }
 
 /// Turns places of the page as the person turned the drawing.
@@ -98,7 +139,10 @@ pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
 
 /// The sizes that the builder may use: all of them are confirmed, have a number and a place.
 pub fn given(file: &File, turn: &Turn) -> Res<Vec<Given>> {
-    let factor = file.drawing.unit.unwrap_or(Unit::Mm).factor();
+    let Some(unit) = file.drawing.unit else {
+        return Err(stop("a drawing without a unit", ""));
+    };
+    let factor = unit.factor();
     let mut out: Vec<Given> = Vec::new();
     let whose = |d: &Dimension| {
         let id = d.belongs_to.as_deref();
@@ -112,12 +156,24 @@ pub fn given(file: &File, turn: &Turn) -> Res<Vec<Given>> {
         if d.kind == Kind::Note {
             // A depth that can be read is a size; what cannot be read is one that nobody knows.
             if d.about == Some(About::Depth) {
-                match (d.confirmed, depth_of(d)) {
+                let hole = whose(d).map(|i| (i, file.dimensions[i].count));
+                match (d.confirmed, depth_of(d, unit)) {
                     (false, _) => return refuse("a size that nobody has confirmed"),
                     (_, None) if d.belongs_to.is_some() => {
                         return refuse("a depth that is no plain number");
                     }
                     (_, None) => return refuse("a depth that belongs to no hole"),
+                    (_, Some(said)) if said.other_unit => {
+                        return refuse("a depth in another unit than the drawing");
+                    }
+                    (_, Some(_)) if d.count > 1.0 && hole.is_some_and(|h| h.1 != d.count) => {
+                        let (i, n) = hole.unwrap_or_default();
+                        let about = format!("{name} {} times, {{{i}}} {n} times", d.count);
+                        return Err(stop(
+                            "a depth and a hole that differ in how many times",
+                            &about,
+                        ));
+                    }
                     _ => {}
                 }
             }
@@ -137,17 +193,18 @@ pub fn given(file: &File, turn: &Turn) -> Res<Vec<Given>> {
         }
         let mut depths = (0..file.dimensions.len())
             .filter(|i| whose(&file.dimensions[*i]) == Some(size))
-            .filter_map(|i| Some((i, depth_of(&file.dimensions[i])?.1 * factor)));
+            .filter_map(|i| Some((i, depth_of(&file.dimensions[i], unit)?.value * factor)));
         let depth = depths.next().map(|(size, value)| Depth { size, value });
         if depths.next().is_some() {
             return refuse("two depths for one hole");
         }
-        let words = d.words.as_deref().map(str::trim);
+        let (through, other) = beside(d.words.as_deref().unwrap_or(""));
         out.push(Given {
             size,
             kind: d.kind,
             value: value * factor,
-            words: words.filter(|w| !w.is_empty()).map(String::from),
+            through,
+            other,
             count: d.count as u32,
             points: d.points.iter().map(|p| turn.at(*p)).collect(),
             depth,

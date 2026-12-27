@@ -4,7 +4,8 @@
 
 use super::given::{Turn, given, groups};
 use super::num::{named, sizes_in};
-use super::page::{passed_over, views_of};
+use super::over::passed_over;
+use super::page::views_of;
 use super::prism::prism;
 use super::sheet::Sheet;
 use super::steps::Step;
@@ -22,6 +23,8 @@ pub struct Plan {
     pub kind: String,
     pub will: Vec<String>,
     pub not: Vec<String>,
+    /// The lines that are passed over, though they could be edges.
+    pub over: Vec<String>,
     pub steps: Vec<Step>,
     /// The sizes of the drawing that the builder went by.
     pub sizes: Vec<usize>,
@@ -66,8 +69,7 @@ fn left_out(file: &File, sizes: &[Given], steps: &[Step]) -> Vec<String> {
         }
     }
     for s in sizes {
-        let known = |w: &&String| !matches!(w.as_str(), "THRU" | "THRU ALL" | "for reference");
-        if let Some(words) = s.words.as_ref().filter(known) {
+        if let Some(words) = &s.other {
             out.push(format!("\"{}\" beside {}", short(words, 60), s.name()));
         }
     }
@@ -126,7 +128,8 @@ fn drawn(file: &File, first: bool) -> Res<Plan> {
     let cut = side.is_some_and(|i| hatched(&groups, &views[i]));
     let over = passed_over(&groups, &sizes, &views, side.filter(|_| cut))?;
     Ok(Plan {
-        not: [left_out(file, &sizes, &draft.steps), over].concat(),
+        not: left_out(file, &sizes, &draft.steps),
+        over,
         sheet: Sheet::new(&groups, views, &sizes, side, cut, first),
         kind: draft.kind.into(),
         will: draft.will,
@@ -179,6 +182,18 @@ fn advice(rule: &str) -> &'static str {
         "a circle that is neither THRU nor has a depth" => {
             "How deep is it? Say it on the web page: type THRU as what stands beside its number, or mark a note about its depth."
         }
+        "a word beside a hole that the builder does not know" => {
+            "It knows only THRU there. When the word changes nothing about the shape, as a fit, take it out of what stands beside the number on the web page, and keep it as a note."
+        }
+        "a depth in another unit than the drawing" => {
+            "Change the note on the web page: the depth in the unit of the drawing."
+        }
+        "a depth that is no plain number" => {
+            "Write the note on the web page with one number and DEEP, such as 9 DEEP or 1.25 DEEP."
+        }
+        "a drawing without a unit" => {
+            "Say on the web page, in step 1, whether it is in millimeters or inches."
+        }
         "a depth that belongs to no hole" => {
             "Open the note on the web page and say which hole is so deep."
         }
@@ -216,10 +231,11 @@ impl Plan {
     /// What will be built and what not. `name`: how a size is called.
     pub fn told(&self, name: &dyn Fn(usize) -> String) -> [String; 2] {
         let list = |all: &[String]| named(&all.join("; "), name);
-        let not = if self.not.is_empty() {
+        let not = [self.not.as_slice(), &self.over].concat();
+        let not = if not.is_empty() {
             String::new()
         } else {
-            format!("Not built: {}.", list(&self.not))
+            format!("Not built: {}.", list(&not))
         };
         [format!("Will be built: {}.", list(&self.will)), not]
     }
@@ -233,20 +249,22 @@ impl Plan {
 #[cfg(test)]
 mod tests {
     use crate::build::given::deep;
+    use crate::file::Unit;
 
     #[test]
     fn a_depth_is_one_plain_number_and_nothing_else() {
         for (text, number) in [
             ("x 9 DEEP", Some("9")),
             ("↧ 12.5", Some("12.5")),
-            ("DEPTH 9 mm", Some("9")),
+            ("DEPTH 9 mm", Some("9 mm")),
             ("X .50 DP.", Some(".50")),
             ("9 MIN DEEP", None),
             ("9 DEEP 12 DRILL", None),
             ("DEEP", None),
             ("1/2 DEEP", None),
         ] {
-            assert_eq!(deep(text).as_deref(), number, "{text}");
+            let said = deep(text, Unit::Mm).map(|s| s.text);
+            assert_eq!(said.as_deref(), number, "{text}");
         }
     }
 }

@@ -260,6 +260,13 @@ fn doubts(size: &Size, out: &mut Vec<String>) -> bool {
         ));
         ask = true;
     }
+    let beside = size.beside.as_deref().zip(size.unit);
+    if beside.is_some_and(|(words, unit)| number::other_unit(words, unit)) {
+        out.push(
+            "Beside it stands another unit than that of the number. Is the number right?".into(),
+        );
+        ask = true;
+    }
     if !size.placed && size.kind != Kind::Note {
         out.push("It has no place on the drawing.".into());
     }

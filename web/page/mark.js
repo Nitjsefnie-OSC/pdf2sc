@@ -6,7 +6,7 @@ import { beside, FIELDS as MORE, readBeside, showBeside, showDepth, tidyDepths }
 import { around, distance } from "./geometry.js";
 import { compare, flags, isOpen } from "./judge.js";
 import { parseTolerance, parseValue, showCount, showTolerance, showValue } from "./values.js";
-import { hintsOf, parts, showConfirm, showOthers } from "./proposals.js";
+import { hintsOf, MOST, parts, showConfirm, showOthers } from "./proposals.js";
 import { $, app, ask, collect, forms, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
 
 const VIEWS = { front: "Front", top: "Top", bottom: "Bottom", left: "Left side", right: "Right side", back: "Back", section: "Section", detail: "Detail", other: "Another view" };
@@ -275,6 +275,7 @@ async function startTool(button) {
   if (!(await mayLeave())) return undefined;
   choose(null);
   if (on) return say("Choose what you want to mark.");
+  if (app.work.dimensions.length >= MOST) return say(`A work holds at most ${MOST} dimensions. Delete one that you do not need, then mark this one.`, true);
   button.setAttribute("aria-pressed", "true");
   if (tool === "absent") {
     collect({ kind: null, need: 0, hints: [], full() {}, stopped: closeForm });

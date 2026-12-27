@@ -76,6 +76,11 @@ for (const [file, change, message] of cases) {
 // Version 2: the lines, the words beside a number, and whose depth a note says.
 const hole = lined.dimensions.findIndex((d) => d.kind === "diameter");
 const deep = lined.dimensions.findIndex((d) => d.about === "depth");
+for (const kind of ["lines", "arcs"]) {
+  const full = (n) => broken(lined, (f, d, w) => { w.lines = [{ width: 1, dash: "none", lines: [], arcs: [], [kind]: Array(n).fill(kind === "lines" ? [1, 2, 3, 4] : [1, 2, 3, 4, 5]) }]; });
+  assert.deepEqual(full(8000), [], `8000 ${kind} of one kind`);
+  assert.match(full(8001)[0], /too many entries \(8001, at most 8000\)/);
+}
 for (const [change, message] of [
   [(f, d, w) => { delete w.lines; }, /^drawing\.lines: is missing/],
   [(f, d, w) => { w.projection = "second"; }, /^drawing\.projection: must be one of/],

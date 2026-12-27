@@ -51,13 +51,13 @@
               "dash": {"enum": ["none", "dash", "chain"], "description": "none: a whole line. dash: dashes of one length. chain: long and short ones, as middle lines have"},
               "lines": {
                 "type": "array",
-                "maxItems": 4000,
+                "maxItems": 8000,
                 "items": {"type": "array", "items": {"type": "number", "minimum": -1000000, "maximum": 1000000}, "minItems": 4, "maxItems": 4},
                 "description": "[x, y, x, y]: both ends, as in points"
               },
               "arcs": {
                 "type": "array",
-                "maxItems": 4000,
+                "maxItems": 8000,
                 "items": {"type": "array", "items": {"type": "number", "minimum": -1000000, "maximum": 1000000}, "minItems": 5, "maxItems": 5},
                 "description": "[x, y, radius, from, sweep]: the middle, the radius, and in radians where it begins and how far it runs, clockwise as the page is seen"
               }

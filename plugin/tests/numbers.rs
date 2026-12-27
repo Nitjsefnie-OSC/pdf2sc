@@ -1,0 +1,260 @@
+//! Every number that the plugin takes from a text, and its unit: depths, THRU, counts, words beside a number. What is
+//! not clear is never taken, and the reason names what is in the way. And the lines that the builder passes over.
+//! Provenance: original code.
+
+mod common;
+
+use common::{made, open, set};
+use pdf2sc_plugin::part::{self, Part};
+use serde_json::{Value, json};
+
+const HOLE: usize = 1; // Ø22, 9 deep
+const THROUGH: usize = 3; // Ø5.5 THRU
+const DEPTH: usize = 9; // x 9 DEEP, of HOLE
+
+fn with_lines() -> Value {
+    serde_json::from_str(include_str!(
+        "../../format/examples/plate-with-lines.pdf2sc.json"
+    ))
+    .unwrap()
+}
+
+/// The example, with these fields of one of its dimensions changed.
+fn with(i: usize, fields: Value) -> Value {
+    let mut file = with_lines();
+    set(&mut file["dimensions"][i], fields);
+    file
+}
+
+fn in_inches(mut file: Value) -> Value {
+    file["drawing"]["unit"] = json!("inch");
+    for d in file["dimensions"].as_array_mut().unwrap() {
+        if d["unit"] == json!("mm") {
+            d["unit"] = json!("inch");
+        }
+    }
+    file
+}
+
+fn told(file: &Value) -> String {
+    let (kept, rows) = open(file, &[]);
+    part::lines(&kept, &rows).join("\n")
+}
+
+fn refused(file: &Value, words: &[&str]) {
+    let text = told(file);
+    assert!(text.starts_with("The part cannot be built: "), "{text}");
+    for w in words {
+        assert!(text.contains(w), "{w}: {text}");
+    }
+}
+
+#[test]
+fn a_depth_in_another_unit_than_the_drawing_is_never_taken() {
+    let mm = [
+        "x 9 IN DEEP",
+        "x 9 in. DEEP",
+        "x 9\" DEEP",
+        "x 9\u{201d} DEEP",
+        "x 9IN DEEP",
+        "9 INCHES DEEP",
+        "\u{21a7} 9 INCH",
+    ];
+    let files = mm.map(|t| with(DEPTH, json!({"text": t}))).to_vec();
+    let inch = ["x 9 MM DEEP", "x 9mm DEEP", "DEPTH 9 mm"];
+    let inch = inch.map(|t| in_inches(with(DEPTH, json!({"text": t}))));
+    for file in files.iter().chain(&inch) {
+        let text = &file["dimensions"][DEPTH]["text"];
+        let (_, rows) = open(file, &[]);
+        let row = &rows[DEPTH];
+        assert!(!row.ticked && row.call.is_none(), "{text}: {}", row.size);
+        assert!(
+            row.remark.contains("another unit"),
+            "{text}: {}",
+            row.remark
+        );
+        refused(file, &["another unit", "9"]);
+    }
+}
+
+#[test]
+fn a_depth_in_the_unit_of_the_drawing_keeps_it_in_sight() {
+    for (file, expression, says) in [
+        (
+            with(DEPTH, json!({"text": "x 9 MM DEEP"})),
+            "9 mm",
+            "\"9 mm\"",
+        ),
+        (with(DEPTH, json!({"text": "x 9 DEEP"})), "9 mm", "\"9\""),
+        (
+            in_inches(with(DEPTH, json!({"text": "x .50\" DP."}))),
+            ".50 in",
+            "\".50 in\"",
+        ),
+    ] {
+        let design = made(&file);
+        let depth = design.iter().find(|p| p.comment().contains(": a depth, "));
+        let depth = depth.unwrap();
+        assert_eq!(depth.expression, expression);
+        assert!(depth.comment().contains(says), "{}", depth.comment());
+    }
+}
+
+#[test]
+fn a_depth_that_can_mean_two_things_is_no_depth() {
+    // The number behind the sign of a counterbore is its diameter; 1,250 can be 1.25 or 1250.
+    for text in [
+        "\u{2334} 14",
+        "1,250 DEEP",
+        "9 MM IN DEEP",
+        "9 CM DEEP",
+        "9' DEEP",
+        "2X 9 DEEP",
+        "\u{b1}9 DEEP",
+    ] {
+        let file = with(DEPTH, json!({"text": text}));
+        refused(&file, &["a depth that is no plain number"]);
+        let (_, rows) = open(&file, &[]);
+        assert!(rows[DEPTH].call.is_none(), "{text}");
+    }
+    assert!(told(&with(DEPTH, json!({"text": "9,0 DEEP"}))).starts_with("Will be built"));
+}
+
+#[test]
+fn a_depth_that_counts_other_holes_than_its_own_is_refused() {
+    refused(
+        &with(DEPTH, json!({"count": 4})),
+        &["how many times", "4 times"],
+    );
+}
+
+#[test]
+fn a_drawing_without_a_unit_is_not_taken_for_millimeters() {
+    let mut file = in_inches(with_lines());
+    file["drawing"]["unit"] = json!(null);
+    file["drawing"]["scale"] = json!(null);
+    refused(&file, &["without a unit"]);
+}
+
+#[test]
+fn another_unit_beside_a_number_is_asked_about() {
+    for words in ["IN", "in.", "INCHES", "\"", "TYP, INCH", "cm", "0.5 in"] {
+        let (_, rows) = open(&with(0, json!({"words": words})), &[]);
+        assert!(!rows[0].ticked && rows[0].call.is_some(), "{words}");
+        assert!(
+            rows[0].remark.contains("another unit"),
+            "{}",
+            rows[0].remark
+        );
+    }
+    for words in ["mm", "TYP", "REF", "MIN", "INSIDE"] {
+        let (_, rows) = open(&with(0, json!({"words": words})), &[]);
+        assert!(rows[0].ticked, "{words}: {}", rows[0].remark);
+    }
+}
+
+#[test]
+fn thru_is_known_in_each_way_that_a_person_types_it() {
+    let right = told(&with_lines());
+    for words in [
+        "thru",
+        "Thru",
+        "THRU.",
+        " THRU ",
+        "through",
+        "Thru  All",
+        "THROUGH ALL",
+        "THRU, for reference",
+    ] {
+        let text = told(&with(THROUGH, json!({"words": words})));
+        assert_eq!(text, right, "{words}");
+    }
+}
+
+#[test]
+fn a_word_that_is_in_the_way_is_named() {
+    for (i, words, named) in [
+        (THROUGH, "THRU, H7", "\"H7\""),
+        (THROUGH, "H7 thru", "\"H7\""),
+        (HOLE, "H7", "\"H7\""),
+        (THROUGH, "THRU <5> {2}", "\"(5) (2)\""),
+    ] {
+        let text = told(&with(i, json!({"words": words})));
+        assert!(text.starts_with("The part cannot be built: "), "{text}");
+        assert!(text.contains(named), "{named}: {text}");
+        assert!(!text.contains("neither THRU"), "{text}");
+    }
+    refused(
+        &with(HOLE, json!({"words": "thru"})),
+        &["THRU and has a depth"],
+    );
+}
+
+/// The example with more lines, in another width than its edges.
+fn with_thin(lines: Value, arcs: Value) -> Value {
+    let mut file = with_lines();
+    let more = json!({"width": 0.9, "dash": "none", "lines": lines, "arcs": arcs});
+    file["drawing"]["lines"].as_array_mut().unwrap().push(more);
+    file
+}
+
+#[test]
+fn a_line_is_passed_over_with_a_word_also_in_line_with_a_mark_or_an_edge() {
+    for (lines, many) in [
+        // In line with the marks of two sizes that stand far below.
+        (
+            json!([[555.307, 420, 555.307, 470], [719.717, 420, 719.717, 470]]),
+            "2 lines",
+        ),
+        (json!([[555.307, 420, 555.307, 470]]), "1 line "),
+    ] {
+        let text = told(&with_thin(lines, json!([])));
+        assert!(text.starts_with("Will be built"), "{text}");
+        assert!(
+            text.contains(many) && text.contains("inside of the front view, in another width"),
+            "{text}"
+        );
+    }
+    // An arc in the view whose middle lies outside of it.
+    let arc = json!([[595, 800, 400, 4.6, 0.2]]);
+    assert!(told(&with_thin(json!([]), arc)).contains("1 line inside of the front view"));
+    // The sizes' own lines, that a drawing has inside of a view too, are no news.
+    assert!(!told(&with_lines()).contains("another width"));
+}
+
+#[test]
+fn a_dimension_inside_of_a_view_is_not_told_as_an_edge() {
+    let mut file = with_thin(
+        json!([
+            [555.307, 440, 555.307, 465],
+            [413.6, 440, 413.6, 465],
+            [422, 460, 546, 460]
+        ]),
+        json!([]),
+    );
+    file["dimensions"][6]["points"] = json!([[413.57, 460], [555.31, 460]]);
+    let text = told(&file);
+    assert!(text.starts_with("Will be built"), "{text}");
+    assert!(!text.contains("another width"), "{text}");
+}
+
+#[test]
+fn the_result_names_the_lines_that_were_passed_over() {
+    let body = json!({"bbox": {"min": [0, 0, 0], "max": [64, 48, 14]}, "volume_mm3": 40000.0});
+    let result = |file: &Value| {
+        let (kept, rows) = open(file, &[]);
+        let Part::Can(plan) = &kept.part else {
+            panic!("a plan")
+        };
+        part::result(&kept, plan, &rows, "Part", &body, 0).unwrap()
+    };
+    let text = result(&with_lines());
+    assert!(text.contains("each view looks like the drawing."), "{text}");
+    let thin = json!([[555.307, 420, 555.307, 470], [719.717, 420, 719.717, 470]]);
+    let text = result(&with_thin(thin, json!([])));
+    assert!(
+        text.contains("2 lines inside of the front view")
+            && !text.contains("looks like the drawing."),
+        "{text}"
+    );
+}

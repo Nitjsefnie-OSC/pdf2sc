@@ -77,7 +77,7 @@ fonts or images from another site. The script adds a second policy after loading
 <p class="buttons"><button id="set-scale" type="button">Mark a known length</button> <button id="stop-scale" type="button" data-stop="scale" hidden>Cancel</button></p>
 <form id="scale-form" hidden novalidate>
 <p><label for="distance">What does the drawing say for this length?</label>
-<input id="distance" type="text" autocomplete="off" spellcheck="false" placeholder="such as 120 or 3 7/16" aria-describedby="scale-error"></p>
+<input id="distance" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="such as 120 or 3 7/16" aria-describedby="scale-error"></p>
 <p id="scale-error" class="error" role="alert"></p>
 <p class="buttons"><button type="submit" class="main">Set the scale</button> <button id="scale-cancel" type="button">Cancel</button></p>
 </form>

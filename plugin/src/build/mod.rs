@@ -10,6 +10,7 @@ pub mod given;
 pub mod look;
 pub mod num;
 pub mod outer;
+pub mod over;
 pub mod page;
 pub mod places;
 pub mod plan;
@@ -70,7 +71,10 @@ pub struct Given {
     pub kind: Kind,
     /// In mm.
     pub value: f64,
-    pub words: Option<String>,
+    /// THRU stands beside it.
+    pub through: bool,
+    /// The other words beside it, as a text may show them.
+    pub other: Option<String>,
     pub count: u32,
     pub points: Vec<page::P>,
     pub depth: Option<Depth>,

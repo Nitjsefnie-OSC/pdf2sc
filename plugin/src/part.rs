@@ -174,9 +174,15 @@ pub fn result(
     let left = plan.sizes.iter().filter(|i| !compared.contains(i));
     let left: Vec<String> = left.map(|i| called(rows, *i)).collect();
     out += &format!(
-        " Measured afterwards: {} compared by number and right, and each view looks like the drawing.",
+        " Measured afterwards: {} compared by number and right, and each view looks like the drawing",
         sizes(compared.len())
     );
+    out += &if plan.over.is_empty() {
+        ".".into()
+    } else {
+        let over = plan.over.join("; ");
+        format!(", but for what was passed over: {over}. Look at them on the drawing.")
+    };
     if !left.is_empty() {
         let all = short(&left.join(", "), 200);
         out += &format!(" Compared only by the lines of the drawing: {all}.");

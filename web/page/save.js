@@ -1,10 +1,10 @@
 // Step 3 (#2): what is still open, and the two files that the person can save. Original code.
 
-import { problems, write } from "./check.js";
 import { flags, isOpen, scaleProblem } from "./judge.js";
 import { newKey } from "./mark.js";
 import { picture } from "./paint.js";
 import { leftOut } from "./proposals.js";
+import { savable } from "./savable.js";
 import schemas from "./schema.js";
 import { showTolerance, showValue } from "./values.js";
 import { $, app, KINDS, say } from "./work.js";
@@ -48,8 +48,8 @@ export function showSave() {
   const known = app.reading?.result.lines ?? drawing.lines;
   $("keep-lines").checked = drawing.lines !== null;
   $("keep-lines").disabled = !known;
-  $("lines-note").textContent = known ? "The plugin for SolidCraft needs these lines to build the part. Who has the file can then see the shape of the part. Without them the file holds only the sizes and their places."
-    : "This drawing has no lines that the page can write into the file (it is a picture, or holds too many), so the plugin for SolidCraft cannot build the part from it. It can still take over the sizes.";
+  $("lines-note").textContent = known ? "The file holds the lines of your drawing: whoever gets it can see the part. The plugin for SolidCraft needs them to build it. Without them the file holds only the sizes and their places."
+    : "This drawing has no lines that the page can write into the file (it is a picture, or holds too many, or some that are too far away or too wide), so the plugin for SolidCraft cannot build the part from it. It can still take over the sizes.";
 }
 
 export function startSave() {
@@ -64,13 +64,18 @@ export function startSave() {
   };
   $("save-work").onclick = () => {
     if (unitProblem()) return say(`Not saved. ${unitProblem()}`, true);
-    const wrong = problems(app.work, schemas);
-    if (wrong.length) return say(`Not saved, this is a mistake of the page: ${wrong[0]}. Please report it.`, true);
     for (const d of app.work.dimensions) d.key ??= newKey(); // from an older file, or from a program
-    app.saved = write(app.work);
+    const { text, file, left, wrong } = savable(app.work, schemas);
+    if (wrong) return say(`Not saved, this is a mistake of the page: ${wrong}. Please report it.`, true);
+    // Lines that no file can hold are of no use on the page either. A size that is not in the file stays here, and
+    // the work then counts as not saved.
+    if (!file.drawing.lines) app.work.drawing.lines = null;
+    app.saved = text;
     app.untouched = null;
-    download(new Blob([app.saved], { type: "application/json" }), `${stem()}.pdf2sc.json`);
-    return say("Your work is saved. Keep the file together with your drawing.");
+    download(new Blob([text], { type: "application/json" }), `${stem()}.pdf2sc.json`);
+    if (!left.length) return say("Your work is saved. Keep the file together with your drawing.");
+    showSave();
+    return say(`Saved, but not all of it. ${left.join(" ")} This is a mistake of the page, please report it.`, true);
   };
   $("save-picture").onclick = async () => {
     say("Making the picture...");

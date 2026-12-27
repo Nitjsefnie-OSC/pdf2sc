@@ -211,8 +211,8 @@ impl<'a> Solver<'a> {
         // Where no size runs along an axis, the part lies evenly about one middle, and that is the place to
         // count from. A round with another middle still has no size then.
         for (view, round) in &self.radii {
-            for k in 0..2 {
-                let (axis, value) = place_on(&self.views[*view], k, round.arc.centre[k]);
+            for (k, at) in round.arc.centre.iter().enumerate() {
+                let (axis, value) = place_on(&self.views[*view], k, *at);
                 if self.axes[axis].marks.is_empty() {
                     self.axes[axis].mark(value);
                 }
@@ -284,7 +284,11 @@ impl<'a> Solver<'a> {
         let like = |a: usize, b: usize| {
             let (a, b) = (&self.sizes[a], &self.sizes[b]);
             let deep = |s: &Given| s.depth.as_ref().map(|d| d.value);
-            a.kind == b.kind && a.value == b.value && a.words == b.words && deep(a) == deep(b)
+            a.kind == b.kind
+                && a.value == b.value
+                && a.through == b.through
+                && a.other == b.other
+                && deep(a) == deep(b)
         };
         let at = |a: &Arc| {
             let what = if a.whole() { "diameter" } else { "radius" };

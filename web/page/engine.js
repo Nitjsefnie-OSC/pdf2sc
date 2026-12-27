@@ -9,6 +9,7 @@ export const LIMITS = {
   bytes: 32 * MB, // of a file
   pages: 100, // of a PDF
   pixels: 64e6, // of a picture, also of one inside a PDF
+  long: 100_000, // pixels of a side of a picture: a longer one is in no file (docs/format.md)
   points: 20_000, // of a side of a PDF page, 1/72 inch each
   base: 12e6, // pixels of the page's own picture of a page
   side: 6000,

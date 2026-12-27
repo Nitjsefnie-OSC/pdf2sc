@@ -234,9 +234,15 @@ impl Prism<'_> {
 
     /// From where to where a hole goes.
     fn bore(&self, view: usize, arc: &Arc, given: &Given, floors: &mut Vec<Floor>) -> Res<Cut> {
-        let words = given.words.as_deref().unwrap_or("");
-        let through = matches!(words, "THRU" | "THRU ALL");
-        if !words.is_empty() && !through || words.is_empty() && given.depth.is_none() {
+        let through = given.through;
+        if let Some(other) = &given.other {
+            let about = format!("\"{other}\" beside {}", given.name());
+            return Err(stop(
+                "a word beside a hole that the builder does not know",
+                &about,
+            ));
+        }
+        if !through && given.depth.is_none() {
             return Err(stop(
                 "a circle that is neither THRU nor has a depth",
                 &given.name(),

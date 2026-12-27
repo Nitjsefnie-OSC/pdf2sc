@@ -2,7 +2,7 @@
 //! gives a plugin 64 KiB for that, so only what the table needs is kept, with short keys.
 //! Provenance: original code; the limits are SolidCraft's (docs/plugins.md, user-storage, v0.68.0).
 
-use crate::build::given::depth_of;
+use crate::build::given::{Said, depth_of};
 use crate::build::plan::plan;
 use crate::comment::HASH;
 use crate::file::{About, Dimension, Drawing, File, Kind, Tolerance, Unit};
@@ -169,9 +169,9 @@ impl Size {
 
     fn new(mut d: Dimension, drawing: &Drawing) -> Self {
         // "9 DEEP" at a hole is a size too, though the file has it as a note.
-        let depth = depth_of(&d).filter(|_| drawing.unit.is_some());
+        let depth = drawing.unit.and_then(|u| depth_of(&d, u));
         let deep = depth.is_some();
-        if let Some((text, value)) = depth {
+        if let Some(Said { text, value, .. }) = depth {
             (d.kind, d.about, d.unit) = (Kind::Length, None, drawing.unit);
             (d.text, d.value) = (Some(text), Some(value));
         }

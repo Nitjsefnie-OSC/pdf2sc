@@ -15,13 +15,16 @@ export const SURE = 0.8; // below this a proposal is not confirmed together with
 const REFERENCE = "for reference";
 const WORDS = { mm: "millimeters", inch: "inches" };
 const LENGTHS = ["length", "diameter", "radius"];
-const MOST = 2000; // dimensions in one file (docs/format.md)
+export const MOST = 2000; // dimensions in one file (docs/format.md)
 
 // What stands beside a number and is not in its value stays with it as its words: THRU, H7, "for reference, TYP".
 function wordsOf({ reference, words }) {
   const all = together(reference && REFERENCE, words);
-  return all && [...all].length > 200 ? `${[...all].slice(0, 197).join("")}...` : all || null;
+  return all ? short(all) : null;
 }
+
+// As long as a field of the file may be.
+const short = (text) => ([...text].length > 200 ? `${[...text].slice(0, 197).join("")}...` : text);
 
 // app.reading: {result, hints: Map(id -> [text]), places: Map(id -> four corners), looks: Set(id) of the sizes that
 // need a look of their own, absent: sizes that are read here but not in a saved work, over, before}, or null.
@@ -38,7 +41,7 @@ export function propose(work, result, fresh = true) {
   if (fresh) {
     drawing.turn = Math.round(result.turn * 100) / 100 || 0;
     drawing.unit = result.unit;
-    drawing.title_block.scale ??= result.scale.said?.text ?? null;
+    drawing.title_block.scale ??= result.scale.said ? short(result.scale.said.text) : null;
     drawing.projection = result.projection ?? null;
     drawing.lines = result.lines ?? null;
   }
@@ -115,15 +118,18 @@ function useLines(work) {
   const fit = work.dimensions.filter((d) => d.kind === "length" && d.points.length === 2 && d.value && Math.abs(distance(...d.points) * perPoint / d.value - 1) < 0.01);
   const long = fit.reduce((a, b) => (a && distance(...a.points) >= distance(...b.points) ? a : b), null);
   if (long) work.drawing.scale = { from: long.points[0], to: long.points[1], distance: long.value, text: long.text };
-  else useFactor(work, perPoint);
+  else return useFactor(work, perPoint);
+  return true;
 }
 
-// The scale as a number: a level line of a round length on the page.
-function useFactor(work, perPoint) {
+// The scale as a number: a level line of a round length on the page. False when that is more than a file may hold.
+export function useFactor(work, perPoint) {
   const { width, height } = work.drawing.page;
   const [from, to] = [[Math.round(width * 10) / 100, Math.round(height * 50) / 100], [Math.round(width * 90) / 100, Math.round(height * 50) / 100]];
   const text = plain(distance(from, to) * perPoint, 5);
+  if (!(Number(text) > 0 && Number(text) <= 1e6)) return false;
   work.drawing.scale = { from, to, distance: Number(text), text };
+  return true;
 }
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -203,17 +209,16 @@ export function showReading() {
   }
 }
 
-// Sets the scale as the person chose. Returns false when the unit is still missing.
+// Sets the scale as the person chose. Returns what is in the way, or null.
 function use(which) {
   const { work, reading } = app;
   const { scale } = reading.result;
   if (scale.state === "unit") setUnit(work, scale.unit);
   const { unit } = work.drawing;
-  if (!unit) return false;
+  if (!unit) return "First choose millimeters or inches below.";
   const { said } = scale;
-  if (which === "lines") useLines(work);
-  else useFactor(work, (((unit === "inch" ? 1 : 25.4) / 72) * said.to) / said.of);
-  return true;
+  const set = which === "lines" ? useLines(work) : useFactor(work, (((unit === "inch" ? 1 : 25.4) / 72) * said.to) / said.of);
+  return set ? null : "With this scale the part is too large or too small for this page. Mark a known length below.";
 }
 
 // The list in three parts: what needs a look, what fits, what is confirmed. null: all was marked by hand.
@@ -325,9 +330,10 @@ async function byHand(shown) {
 export function startProposals(on) {
   for (const which of ["lines", "words"]) {
     $(`use-${which}`).onclick = () => {
-      if (!use(which)) {
-        say("First choose millimeters or inches below.", true);
-        return document.querySelector('input[name="unit"]').focus();
+      const wrong = use(which);
+      if (wrong) {
+        say(wrong, true);
+        return document.querySelector(app.work.drawing.unit ? "#set-scale" : 'input[name="unit"]').focus();
       }
       on.scale();
       say("The scale is set.");

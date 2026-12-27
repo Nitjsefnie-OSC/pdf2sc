@@ -34,6 +34,7 @@ await test("broken and hostile files", {}, async (h) => {
   await refuse("pages.pdf", pages(101, box), "This PDF has 101 pages. The page opens up to 100.");
   await refuse("wide.pdf", pages(1, box, { box: "0 0 900000 10" }), "a size that cannot be right");
   await refuse("bomb.png", png(60_000, 60_000, null), "too large: 60000 x 60000 pixels");
+  await refuse("strip.png", png(100_001, 1, null), "too long: 100001 x 1 pixels"); // its work could not be saved
   await refuse("cut.png", png(100, 100, null), "This picture is damaged");
   await refuse("cut.jpg", Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0]), "This JPEG picture is damaged.");
   await refuse("work.json", Buffer.from('{"format": "pdf2sc-dimensions", "version": 9}'), "this is version 9 of the format");

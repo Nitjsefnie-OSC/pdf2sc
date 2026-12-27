@@ -119,6 +119,7 @@ async function openPicture() {
   if (w * h > limits.pixels) {
     throw new Plain(`This picture is too large: ${w} x ${h} pixels. The page opens up to ${Math.floor(limits.pixels / 1e6)} million pixels. Save it smaller and try again.`);
   }
+  if (Math.max(w, h) > limits.long) throw new Plain(`This picture is too long: ${w} x ${h} pixels. The page opens up to ${limits.long} on a side. Cut it and try again.`);
   try {
     open.picture = await createImageBitmap(new Blob([open.bytes], { type: `image/${open.kind}` }));
   } catch {

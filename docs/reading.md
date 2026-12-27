@@ -165,7 +165,7 @@ On another page of the same PDF, what you chose or typed goes along. What the pa
 
 ## How well it works
 
-[tests/drawings](../tests/drawings) has fourteen drawings of ours with every size written down, and a program counts: right, wrong, missed, invented. The same fourteen are drawn again in 19 other styles.
+[tests/drawings](../tests/drawings) has fifteen drawings of ours with every size written down, and a program counts: right, wrong, missed, invented. The same fifteen are drawn again in 19 other styles.
 
 [tests/doubts](../tests/doubts/make.py) draws more sheets while the test runs, in the same styles. Their truth also says which size has to ask for a look, and a size that asks without a reason counts as wrong there.
 

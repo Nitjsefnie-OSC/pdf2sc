@@ -5,7 +5,6 @@ Usage: python3 -I tests/drawings/make.py [folder]            the drawings (defau
        python3 -I tests/drawings/make.py <folder> --styles   each of them again in every style of STYLES
 """
 
-import importlib.util
 import json
 import pathlib
 import sys
@@ -13,9 +12,9 @@ import sys
 sys.dont_write_bytecode = True
 
 HERE = pathlib.Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location("pen", HERE / "pen.py")
-pen = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(pen)
+sys.path.insert(0, str(HERE))
+import pen, shop  # noqa: E401, E402
+
 MM, INCH = pen.MM, pen.INCH
 STYLE = {}  # what all sheets of this run have instead of their own look
 
@@ -358,10 +357,11 @@ def worded():
 
 
 DRAWINGS = {"01-plate": plate, "02-bracket": bracket, "03-shaft": shaft, "04-tolerances": tolerances, "05-angles": angles, "06-turned": turned,
-            "07-printed-smaller": printed, "08-details": details, "09-lying": lying, "10-two-units": two_units, "11-no-scale": no_scale, "12-crowded": crowded, "13-apart": apart, "14-words": worded}
+            "07-printed-smaller": printed, "08-details": details, "09-lying": lying, "10-two-units": two_units, "11-no-scale": no_scale, "12-crowded": crowded, "13-apart": apart, "14-words": worded,
+            "15-shop-sheet": lambda: shop.draw(Sheet, title, (O, DEG, DOWN, CBORE))}
 # What the page must say about the scale: [state, unit].
 SCALES = {"07-printed-smaller": ["differ", "inch"], "11-no-scale": ["lines", None]}
-INCHES = {"02-bracket", "03-shaft", "10-two-units"}
+INCHES = {"02-bracket", "03-shaft", "10-two-units", "15-shop-sheet"}
 STYLES = {
     "filled arrows": {"arrows": "fill"}, "open arrows": {"arrows": "open"}, "slashes": {"arrows": "slash"}, "short and wide arrows": {"arrows": "wide"},
     "signs as letters": {"signs": "text"}, "signs as lines": {"signs": "drawn"}, "signs as short strokes": {"signs": "strokes"}, "signs as strokes, twice": {"signs": "twice"},
@@ -389,7 +389,7 @@ def write(out):
     for name, draw in DRAWINGS.items():
         s = draw()
         (out / f"{name}.pdf").write_bytes(s.pdf())
-        truth[name] = {"about": " ".join(draw.__doc__.split()), "scale": SCALES.get(name, ["differ" if s.printed != 1 else "agree", "inch" if name in INCHES else "mm"]), "sizes": s.sizes}
+        truth[name] = {"about": " ".join((draw.__doc__ or shop.draw.__doc__).split()), "scale": SCALES.get(name, ["differ" if s.printed != 1 else "agree", "inch" if name in INCHES else "mm"]), "sizes": s.sizes}
     # One line for each size, so that a person can compare it with the drawing.
     lines = lambda sizes: ",\n".join("   " + json.dumps(s, ensure_ascii=False) for s in sizes)
     parts = [f' "{name}": {{\n  "about": {json.dumps(t["about"])},\n  "scale": {json.dumps(t["scale"])},\n  "sizes": [\n{lines(t["sizes"])}\n  ]\n }}' for name, t in truth.items()]

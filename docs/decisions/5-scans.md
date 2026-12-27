@@ -16,24 +16,24 @@
 - **Notices.** The WebAssembly file also holds Leptonica, libpng, libtiff, zlib, libjpeg, libwebp, giflib, OpenLibm and the libraries of its compiler. Their notices are in [web/notices](../../web/notices) and go into `licences.txt`. The package of the language data says MIT, its source says Apache-2.0; both are named.
 - **Caps.** 18 million pixels (a larger picture is made smaller), 60 000 pieces of ink, 1200 rows of letters, 120 seconds. After that all works by hand.
 
-**What it can do.** Each row has 118 sizes and notes, from the fourteen test drawings, painted and made worse by [scan-worse.mjs](../../web/tests/scan-worse.mjs). "Doubt": the page gives a reason of its own, besides the mark that each size has.
+**What it can do.** Each row has 143 sizes and notes, from the fifteen test drawings, painted and made worse by [scan-worse.mjs](../../web/tests/scan-worse.mjs). "Doubt": the page gives a reason of its own, besides the mark that each size has.
 
 | Scan | Right | of these with a doubt | Wrong, with a doubt | Wrong, only the mark | Without any mark | Missed | Invented, with a doubt |
 |---|---|---|---|---|---|---|---|
-| 300 dpi, clean | 111 | 50 | 5 | 0 | 0 | 2 | 2 |
-| 150 dpi, clean | 110 | 51 | 5 | 0 | 0 | 3 | 1 |
-| 300 dpi, turned by 2 degrees | 110 | 53 | 6 | 0 | 0 | 2 | 1 |
-| 300 dpi, grey with noise | 108 | 49 | 6 | 0 | 0 | 4 | 1 |
-| 300 dpi, two folds | 103 | 47 | 10 | 0 | 0 | 5 | 1 |
-| 300 dpi, turned, grey, two folds | 100 | 49 | 13 | 0 | 0 | 5 | 2 |
-| 150 dpi, turned, grey | 103 | 66 | 12 | 0 | 0 | 3 | 4 |
-| a screenshot, 110 dpi, pale lines | 102 | 70 | 12 | 0 | 0 | 4 | 6 |
-| a photo, a little at an angle | 89 | 67 | 17 | 0 | 0 | 12 | 15 |
-| 200 dpi, lying on its right side | 110 | 44 | 6 | 0 | 0 | 2 | 2 |
-| 200 dpi, on its head | 110 | 45 | 6 | 0 | 0 | 2 | 2 |
-| 200 dpi, lying on its left side | 111 | 51 | 5 | 0 | 0 | 2 | 1 |
-| a dark screen, 110 dpi, white on black | 98 | 89 | 14 | 0 | 0 | 6 | 4 |
-| a dark screen, 110 dpi, grey and colored lines | 94 | 84 | 16 | 0 | 0 | 8 | 4 |
+| 300 dpi, clean | 132 | 62 | 7 | 0 | 0 | 4 | 3 |
+| 150 dpi, clean | 131 | 62 | 6 | 0 | 0 | 6 | 2 |
+| 300 dpi, turned by 2 degrees | 132 | 69 | 8 | 0 | 0 | 3 | 2 |
+| 300 dpi, grey with noise | 130 | 64 | 7 | 0 | 0 | 6 | 2 |
+| 300 dpi, two folds | 121 | 57 | 14 | 0 | 0 | 8 | 2 |
+| 300 dpi, turned, grey, two folds | 119 | 60 | 16 | 0 | 0 | 8 | 3 |
+| 150 dpi, turned, grey | 124 | 78 | 14 | 0 | 0 | 5 | 5 |
+| a screenshot, 110 dpi, pale lines | 124 | 84 | 13 | 0 | 0 | 6 | 9 |
+| a photo, a little at an angle | 111 | 82 | 18 | 0 | 0 | 14 | 17 |
+| 200 dpi, lying on its right side | 132 | 57 | 7 | 0 | 0 | 4 | 3 |
+| 200 dpi, on its head | 132 | 57 | 7 | 0 | 0 | 4 | 3 |
+| 200 dpi, lying on its left side | 133 | 64 | 6 | 0 | 0 | 4 | 2 |
+| a dark screen, 110 dpi, white on black | 117 | 107 | 16 | 0 | 0 | 10 | 5 |
+| a dark screen, 110 dpi, grey and colored lines | 113 | 102 | 18 | 0 | 0 | 12 | 5 |
 | US Navy, a pivot (16 sizes) | 5 | 4 | 7 | 0 | 0 | 4 | 8 |
 | US Navy, a clevis (16 sizes) | 0 | 0 | 5 | 0 | 0 | 11 | 4 |
 
@@ -43,7 +43,7 @@ The eleven real pictures of [tests/public](../../tests/README.md) hold 200 sizes
 
 **What it cannot do.** The two Navy sheets are lettered by hand and printed small, with letters about 1 mm high. The clevis has fractions with a bar in this size: none was read right. Such sheets are still marked by hand, and the page says so. It does not read handwriting, tolerance frames and surface signs, and it does not straighten a photo.
 
-**The libraries that were tried**, on the fourteen drawings:
+**The libraries that were tried**, on the first fourteen drawings:
 
 | | Licence, last release | Adds to the page | At 300 dpi | At 150 dpi | Each sheet, 300 dpi |
 |---|---|---|---|---|---|

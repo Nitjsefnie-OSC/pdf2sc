@@ -2,7 +2,9 @@
 //! Provenance: original code.
 
 use crate::build::Stop;
-use crate::build::plan::{Plan, why};
+use crate::build::advice::why;
+use crate::build::plan::Plan;
+use crate::build::sheet::{Marked, Sheet};
 use crate::kept::Kept;
 use crate::measure::tidy;
 use crate::row::Row;
@@ -27,6 +29,11 @@ const MOST_CALLS: usize = 256;
 pub fn called(rows: &[Row], i: usize) -> String {
     match rows.get(i) {
         Some(r) if r.name.is_empty() => r.size.clone(),
+        Some(r) if r.unfit => format!(
+            "{} ({}, as you have it in the design, which is not between the core and the outside of the thread)",
+            r.name, r.design
+        ),
+        Some(r) if r.changed => format!("{} ({}, as you have it in the design)", r.name, r.design),
         Some(r) => format!("{} ({})", r.name, r.size),
         None => format!("size {}", i + 1),
     }
@@ -133,6 +140,25 @@ pub fn parameters(kept: &Kept, design: &[crate::design::Parameter]) -> Vec<Optio
     kept.sizes.iter().map(ours).collect()
 }
 
+/// What the built part is compared with. The size that was only assumed is the one of the design: the person may have
+/// changed it there.
+pub fn sheet(kept: &Kept, plan: &Plan, design: &[crate::design::Parameter]) -> Sheet {
+    let mut out = plan.sheet.clone();
+    for mark in &mut out.sizes {
+        let Some(size) = kept.sizes.get(mark.size()).filter(|s| s.assumed()) else {
+            continue;
+        };
+        let value = match found::find(kept, size, design) {
+            found::Found::Ours(p) | found::Found::Maybe(p) => p.value,
+            _ => None,
+        };
+        if let (Marked::Round(_, radius, ..), Some(value)) = (mark, value) {
+            *radius = value / 2.0;
+        }
+    }
+    out
+}
+
 /// `120 x 80 x 10 mm` and the volume, from the one body of `inspect.measure`.
 fn measure(body: &Value) -> Option<String> {
     let end = |k: &str| -> Option<Vec<f64>> {
@@ -184,6 +210,9 @@ pub fn result(
         let over = plan.over.join("; ");
         format!(", but for what was passed over: {over}. Look at them on the drawing.")
     };
+    if !plan.assumed.is_empty() {
+        out += &format!(" {}", plan.told(&|i| called(rows, i))[1]);
+    }
     if !left.is_empty() {
         let all = short(&left.join(", "), 200);
         out += &format!(" Compared only by the lines of the drawing: {all}.");

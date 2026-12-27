@@ -2,7 +2,8 @@
 //! `cargo run --example plan -- <file>...`
 //! Provenance: original code.
 
-use pdf2sc_plugin::build::plan::{plan, why};
+use pdf2sc_plugin::build::advice::why;
+use pdf2sc_plugin::build::plan::plan;
 use pdf2sc_plugin::kept::Kept;
 use pdf2sc_plugin::part::Part;
 use pdf2sc_plugin::{file, table, tolerated};
@@ -28,7 +29,7 @@ fn main() -> ExitCode {
         println!("{path}");
         match plan(&file) {
             Ok(plan) => {
-                println!("  {}\n  {}", plan.told(&name)[0], plan.told(&name)[1]);
+                println!("  {}", plan.told(&name).join("\n  "));
                 let steps = serde_json::to_string(&plan.steps).map_or(0, |s| s.len());
                 let sheet = serde_json::to_string(&plan.sheet).map_or(0, |s| s.len());
                 println!("  {} calls, {steps} + {sheet} bytes", plan.steps.len());

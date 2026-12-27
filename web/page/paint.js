@@ -157,6 +157,8 @@ function place(c, [x, y], text, size, taken, room, { least = 0, away = -Math.PI 
   return null;
 }
 
+const over = (a, b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
+
 function badge(c, { x, y, w, h }, text, color) {
   c.beginPath();
   c.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
@@ -235,7 +237,8 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
     const ways = values ? mark.texts.flatMap((t) => [[t, clear], [t, taken]]) : [...words.map((t) => [t, clear]), ...mark.texts.map((t) => [t, taken])];
     for (const [text, full] of ways) {
       const box = place(c, at, text, size, full, seen ? room : null, from);
-      if (!box) continue;
+      // The tag of a mark that is just out of sight can reach into the screen: there it covers no number either.
+      if (!box || (room && !seen && taken.some((t) => over(t, box)))) continue;
       box.full = Boolean(seen) && mark.whole && text === mark.texts[0];
       labels.set(d.id, box);
       taken.push(box);

@@ -185,6 +185,11 @@ pub fn sizes_in(text: &str) -> impl Iterator<Item = usize> {
         .filter_map(|part| part.split('}').next()?.parse().ok())
 }
 
+/// Words of the drawing for the text of a plan, where `{3}` and `<12>` stand for a size and a length.
+pub fn plain(words: &str) -> String {
+    words.replace(['<', '{'], "(").replace(['>', '}'], ")")
+}
+
 /// The formula with the names of the parameters.
 pub fn named(text: &str, name: impl Fn(usize) -> String) -> String {
     let mut parts = text.split('{');

@@ -3,7 +3,7 @@
 **Proposed** in the pull request that adds this file.
 
 **What the plugin sets, in this order.**
-1. A size for reference: the role `auxiliary` in SolidCraft, no tolerance. A basic size: `exact`, no tolerance. Also when a tolerance stands beside it.
+1. A size for reference, when the part is made with it ([#62](62-tap-drill.md)): the role `auxiliary` in SolidCraft, no tolerance. A basic size: `exact`, no tolerance. Also when a tolerance stands beside it.
 2. The size's own tolerance in numbers.
 3. Its fit, when it is one for a hole (`H7`).
 4. The general tolerance of the drawing, by the rules in [format.md](../format.md). The comment, the table and the result call it so, and name what gives it (`.XXX`, `ISO 2768-m`).

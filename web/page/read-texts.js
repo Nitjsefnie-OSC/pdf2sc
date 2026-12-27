@@ -256,6 +256,8 @@ export function runsOf(texts, near) {
       r.text += "°";
       r.x1 += 0.35 * r.size;
     }
+    // pdf.js can give a size for reference as one text with a blank where the sign is drawn: (70 ).
+    if (/^\(.*\d \)$/.test(r.text) && signIn(near, r, r.x1 - 0.95 * r.size, r.x1 - 0.2 * r.size) === "°") r.text = r.text.replace(/ \)$/, "°)");
     Object.assign(r, { low: r.y - 0.1 * r.size, high: r.y + 0.8 * r.size });
   }
   const out = stack(cut(all), near);

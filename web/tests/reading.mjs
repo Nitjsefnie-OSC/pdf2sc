@@ -158,7 +158,7 @@ console.log(`\n${HEAD}`);
 const doubt = await folder(asked, true);
 console.log(`${row("**all**", doubt)}\n\n${HEAD}`);
 const doubtStyles = await inStyles(askedStyles);
-assert.ok(own.drawings >= 14 && other.drawings >= 266, "all drawings are there");
+assert.ok(own.drawings >= 15 && other.drawings >= 285, "all drawings are there");
 assert.equal(own.right, own.sizes, "each size of our drawings is read right");
 assert.equal(doubt.right, doubt.sizes, "each size of the sheets with doubts is read right, and asks only where it has to");
 for (const n of [own, other, doubt, doubtStyles]) {

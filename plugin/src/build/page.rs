@@ -2,6 +2,7 @@
 //! points of the page, y down.
 //! Provenance: original code, the same rules as tools/roundtrip/linework.py of this repository.
 
+use super::frame::{Left, encloses_nothing, without_frame};
 use super::{Given, Res, stop};
 use crate::file::Kind;
 use std::f64::consts::{FRAC_PI_2, TAU};
@@ -230,12 +231,14 @@ pub fn outlines<'a>(groups: &'a [Group], sizes: &[Given]) -> Res<&'a Group> {
         .ok_or_else(|| stop("no outlines that the sizes belong to", ""))
 }
 
-/// The views as the outlines form them, each with the dashed lines inside of it.
-pub fn views_of(groups: &[Group], sizes: &[Given], page_width: f64) -> Res<Vec<View>> {
+/// The views as the outlines form them, each with the dashed lines inside of it, and how much belongs to none.
+/// `page`: its left, upper, right and lower end.
+pub fn views_of(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Res<(Vec<View>, Left)> {
     let outline = outlines(groups, sizes)?;
     if outline.lines.len() > MOST || outline.arcs.len() > MOST / 4 {
         return Err(stop("more lines than a simple part has", ""));
     }
+    let (outline, frame) = without_frame(outline, groups, sizes, page);
     struct Heap {
         bounds: [f64; 4],
         lines: Vec<Line>,
@@ -269,15 +272,25 @@ pub fn views_of(groups: &[Group], sizes: &[Given], page_width: f64) -> Res<Vec<V
         }
         heaps.push(mine);
     }
-    let is_view = |h: &Heap| {
-        let (wide, high) = (h.bounds[2] - h.bounds[0], h.bounds[3] - h.bounds[1]);
-        wide.max(high) > SMALL && wide < 0.9 * page_width
+    let mut left = Left {
+        frame,
+        ..Left::default()
     };
-    let mut views: Vec<View> = heaps
-        .into_iter()
-        .filter(is_view)
-        .map(|h| View::new(h.lines, &h.arcs))
-        .collect();
+    let mut views = Vec::new();
+    for h in heaps {
+        let (wide, high) = (h.bounds[2] - h.bounds[0], h.bounds[3] - h.bounds[1]);
+        let into = if wide >= 0.9 * (page[2] - page[0]) {
+            &mut left.frame
+        } else if encloses_nothing(&h.lines, &h.arcs) {
+            &mut left.single
+        } else if wide.max(high) <= SMALL {
+            &mut left.small
+        } else {
+            views.push(View::new(h.lines, &h.arcs));
+            continue;
+        };
+        *into += h.lines.len() + h.arcs.len();
+    }
     for view in &mut views {
         for group in groups.iter().filter(|g| g.dash && g.width < outline.width) {
             let inside = |l: &&Line| view.holds(&l.0) && view.holds(&l.1);
@@ -292,5 +305,5 @@ pub fn views_of(groups: &[Group], sizes: &[Given], page_width: f64) -> Res<Vec<V
     if views.is_empty() {
         return Err(stop("no views found", ""));
     }
-    Ok(views)
+    Ok((views, left))
 }

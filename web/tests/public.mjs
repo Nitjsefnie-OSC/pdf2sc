@@ -81,9 +81,20 @@ async function painter() {
   return { paint, end: () => h.end() };
 }
 
+// The words of a note without spaces, and without a count in front: that is compared by itself.
+const words = (text) => (text ?? "").replace(/^\s*\d+\s*[X×]\s+(?=\S)/i, "").replace(/\s+/g, "");
+
+// What is wrong about a note. The reader gives it no value, so its text has to say what the drawing says.
+function noteFault(t, g) {
+  if (t.kind !== g.kind) return "kind";
+  if (t.about !== g.about) return "kind of note";
+  if (words(g.text) !== words(t.says)) return "text of the note";
+  return g.count !== (t.count ?? 1) ? "count" : "";
+}
+
 // What is wrong about a reading; "" when it says what the drawing says.
 function fault(t, g) {
-  if (t.kind === "note" || g.kind === "note") return t.kind !== g.kind ? "kind" : (t.about !== g.about && "kind of note") || (g.count !== (t.count ?? 1) ? "count" : "");
+  if (t.kind === "note" || g.kind === "note") return noteFault(t, g);
   if (g.value === null || !SAME(g.value, t.value)) return "value";
   if (g.kind !== t.kind && !t.also?.includes(g.kind)) return "kind";
   const [upper, lower] = t.tolerance ?? [0, 0];
@@ -165,6 +176,12 @@ async function ours(readPicture, paint) {
   const other = lists.clean.sizes.map((t) => (t.value === 120 ? { ...t, value: 121 } : t));
   assert.equal(count("self-check", other, read, straight, false, true).silent, 1, "a wrong size without a mark is found");
   assert.equal(count("self-check", lists.clean.sizes.filter((t) => t.value !== 120), read, straight, false, true).silent, 1, "a size that is not on the drawing is found");
+  for (const [about, says, wrong] of [["depth", "↧.40", "↧.04"], ["thread", "1/2-13 UNC 2A", "1/2-20 UNF 2A"], ["other", ".60 X 45° TYP", ".60 X 30° TYP"]]) {
+    const one = (text, n = 1) => count("self-check", [{ says, kind: "note", about, at: [0, 0], count: n }], [{ kind: "note", about, text, count: n, at: [0, 0], look: false }], straight, false, true);
+    assert.equal(one(wrong).silent, 1, `${wrong} for ${says} without a mark is found`);
+    assert.equal(one(says.replace(/ /g, "")).right, 1, `${says} is right, with or without its spaces`);
+    assert.equal(one(`2X ${says}`, 2).right, 1, `${says} is right with its count in front`);
+  }
   const clean = await paint(join(folder("made"), "clean.pdf"), DPI);
   for (const [name, pic, place] of [
     ["turned by 2 degrees", turned(clean, 2), turnedPlace((clean.w * 72) / DPI, (clean.h * 72) / DPI, 2)],

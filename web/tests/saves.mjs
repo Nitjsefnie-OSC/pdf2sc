@@ -12,7 +12,7 @@ const element = () => ({ classList: { toggle: nothing, add: nothing, remove: not
 const elements = {};
 globalThis.document = { getElementById: (id) => (elements[id] ??= element()), createElement: element, querySelectorAll: () => [] };
 
-const { app, PAGE, propose, put, read, sheet } = await import("./sheet.mjs");
+const { app, mayConfirm, PAGE, propose, put, read, sheet } = await import("./sheet.mjs");
 const version = (await readFile(resolve(process.argv[2], "proposals.js"), "utf8")).match(/work\.js(\?[^"]*)?"/)[1] ?? "";
 const from = (name) => import(pathToFileURL(resolve(process.argv[2], name)).href + version).catch(() => ({}));
 const { linework } = await from("linework.js");
@@ -20,7 +20,7 @@ const { content } = await from("content.js");
 const { MAX_BYTES, problems, read: readFileOf, write } = await from("check.js");
 const { default: schemas } = await from("schema.js");
 const { savable } = await from("savable.js");
-const { useFactor } = await from("proposals.js");
+const { setUnit, useFactor } = await from("proposals.js");
 const { newWork, onPoints } = await from("work.js");
 
 let [count, failed] = [0, 0];
@@ -184,6 +184,33 @@ await check("2000 sizes with 8000 lines can be opened again", () => {
   const { text, file } = saved(w);
   assert.ok(new TextEncoder().encode(text).length <= MAX_BYTES);
   assert.equal(file.dimensions.length, 2000);
+});
+
+// A work that goes over to another drawing (web/tests/revision.mjs has the rest) still fits the format.
+const { onOther } = await from("other-drawing.js");
+for (const state of ["read", "failed"]) await check(`on another drawing, slightly smaller, that is ${state}`, () => {
+  const { work: w, result } = read(sheet("Ø20 ↧ 30", [], { hole: true }));
+  for (const d of w.dimensions) d.confirmed = true;
+  w.drawing.lines = line(3);
+  w.drawing.views = [{ id: "v1", kind: "front", name: "A", box: [1, 1, 9, 9], lines_up_with: [{ view: "v2", along: "x" }] }, { id: "v2", kind: "top", name: null, box: null, lines_up_with: [] }];
+  w.dimensions[0].view = "v1";
+  const [edge] = w.dimensions.filter((d) => d.kind === "length");
+  edge.points = [[10, 10], [PAGE.width, PAGE.height]];
+  const before = write(w);
+  const page = { width: PAGE.width - 0.7, height: PAGE.height - 0.3, unit: "pt" };
+  const now = onOther(w, { sha256: "1".repeat(64), kind: "pdf", pages: 3 }, page, state === "read" ? { ...result, lines: line(5), projection: "first" } : { state, sizes: [], others: [], scale: { state: "none" } });
+  assert.equal(write(w), before, "the saved work stays as it is");
+  assert.deepEqual([now.drawing.sha256, now.drawing.page.of, now.drawing.page.width], ["1".repeat(64), 3, page.width]);
+  assert.ok(now.dimensions.every((d) => !d.confirmed));
+  assert.deepEqual(now.drawing.views.map((v) => [v.id, v.name, v.box, v.lines_up_with]), [["v1", "A", null, []], ["v2", null, null, []]]);
+  assert.equal(now.dimensions[0].view, "v1");
+  assert.ok(now.dimensions.some((d) => d.belongs_to), "the depth keeps its hole");
+  if (state === "failed") {
+    assert.deepEqual([now.drawing.unit, now.drawing.scale, now.drawing.lines, now.drawing.projection], [null, null, null, null]);
+    assert.ok(now.dimensions.every((d) => app.reading.looks.has(d.id) && !mayConfirm(d, now.drawing)));
+    setUnit(now, "mm"); // the person is asked, as for a new drawing
+  } else assert.deepEqual([now.drawing.lines, now.drawing.projection], [line(5), "first"]);
+  assert.deepEqual(problems(now, schemas), []);
 });
 
 const { startSave } = await from("save.js");

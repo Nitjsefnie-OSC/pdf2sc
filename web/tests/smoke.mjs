@@ -119,7 +119,7 @@ await test("the whole work with a mouse", {}, async (h) => {
   await add();
   let list = await rows();
   assert.equal(list.length, 9);
-  assert.match(list[0], /^1 90 mm \+0\.1 -0\.05 Length: hole distance$/);
+  assert.match(list[0], /^1 90 mm \+0\.1 -0\.05 Length: hole distance The part is built with 90 mm, as written\. That is not the middle of its limits 89\.95 mm and 90\.1 mm\.$/);
   assert.match(list[1], /^2 Ø30 mm Diameter$/);
   assert.match(list[5], /^6 60 mm Length ≠ ?Does not fit: measures (79|80)/);
   assert.match(list[6], /^7 \? Diameter ! ?No value$/);

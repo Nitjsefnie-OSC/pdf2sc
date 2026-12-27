@@ -184,19 +184,21 @@ def kept(host, steps, found, got):
 
 
 def others(host, file):
-    """A size for reference stands in parentheses without a tolerance, and a fit that does not exist is only a note."""
+    """A size for reference, as only the words beside it say, has no tolerance. A fit that does not exist builds nothing."""
     file = json.loads(json.dumps(file))
     by = {bare(d): d for d in file["dimensions"]}
     by["2.500"].update(words="for reference")
-    by[".3750"].update(words="H99 THRU")
     steps = [("open", {"text": json.dumps(file)}), BUILD]
     r, error = host.run(*steps)
     assert error is None and "Built from" in r[1]["status"], (error, r[1:])
     said = r[1]["status"]
-    assert "Tolerances: 3 set" in said and "2 only in the comments" in said and " H99" in said and "for reference, without a tolerance" in said, said
+    assert "Tolerances: 4 set" in said and "1 only in the comments" in said and "for reference, without a tolerance" in said, said
     got = asked(host, steps, [1, 3, 5])
     assert [(round(v / IN, 6), t) for v, t, role in got if role == "auxiliary"] == [(2.5, None)], got
-    assert len(got) == 3 and not any(t and "fit" in t for _, t, _ in got), got
+    assert len(got) == 4, got
+    by[".3750"].update(words="H99 THRU")
+    r, error = host.run(("open", {"text": json.dumps(file)}), BUILD, MEASURE)
+    assert error is None and "a word beside a hole that the builder does not know" in r[1]["status"] and not r[2]["bodies"], (error, r[1:])
     print("a size for reference, and a fit that does not exist: right, and said")
 
 

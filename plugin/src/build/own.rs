@@ -49,11 +49,11 @@ impl Own {
 }
 
 /// The code of a fit for a hole, such as H7, when the word is one. Only H: M6 and R5 are other things beside a
-/// hole, and h7 is a fit for a shaft.
+/// hole, and h7 is a fit for a shaft. SolidCraft takes the grades 1 to 18, and says so when it refuses another.
 pub fn fit(word: &str) -> Option<String> {
-    let grade = word.strip_prefix('H')?;
-    let digits = grade.chars().all(|c| c.is_ascii_digit());
-    (digits && (1..=2).contains(&grade.len())).then(|| word.into())
+    let grade: u32 = word.strip_prefix('H')?.parse().ok()?;
+    let right = (1..=18).contains(&grade) && word == format!("H{grade}");
+    right.then(|| word.into())
 }
 
 /// What `sketch.dimension_tolerance` has to be asked, when one unit of the design is `per` mm: it takes plain
@@ -116,7 +116,9 @@ mod tests {
     fn only_a_fit_for_a_hole_is_one() {
         assert_eq!(fit("H7"), Some("H7".into()));
         assert_eq!(fit("H11"), Some("H11".into()));
-        for word in ["h7", "M6", "R5", "H", "H7/g6", "H123", "HOLE", "THRU"] {
+        for word in [
+            "h7", "M6", "R5", "H", "H7/g6", "H123", "H99", "H0", "H07", "H+7", "HOLE", "THRU",
+        ] {
             assert_eq!(fit(word), None, "{word}");
         }
         assert!(is_saved(&json!({"fit": "H7"}), &json!({"fit": "H7"})));

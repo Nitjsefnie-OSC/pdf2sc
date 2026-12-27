@@ -121,23 +121,21 @@ fn pictures(sheet: &Sheet, body: &str, whole: &Value, place: &Place) -> Done<Vec
     Ok(out)
 }
 
-/// Gives the last dimension its tolerance. False when SolidCraft does not take it: then it stands in the comment
-/// of the parameter only, and the result says so. A wrong one never stays. `per`: how many mm the unit of the
-/// design is, as far as it is known.
+/// Gives the last dimension its tolerance. False when SolidCraft saved another one: that is taken back, it stands in
+/// the comment of the parameter only, and the result says so. What SolidCraft refuses ends the whole run, whatever a
+/// plugin does then: so only what it is known to take gets here. `per`: how many mm the unit of the design is, as far
+/// as it is known.
 fn tolerate(args: &Value, per: &mut f64) -> Done<bool> {
     let meant = &args["tolerance"];
     let mut call = json!({"dimension": args["dimension"]});
     let role = args.get("role");
     if let Some(role) = role {
         call["role"] = role.clone();
-        let reply = commands_may_refuse(&call);
-        return Ok(reply.is_some_and(|r| r.get("role") == Some(role)));
+        return Ok(run(TOLERANCE, &call)?.get("role") == Some(role));
     }
     for _ in 0..2 {
         call["tolerance"] = asked(meant, *per);
-        let Some(reply) = commands_may_refuse(&call) else {
-            return Ok(false);
-        };
+        let reply = run(TOLERANCE, &call)?;
         let saved = reply.get("tolerance").unwrap_or(&Value::Null);
         if is_saved(meant, saved) {
             return Ok(true);
@@ -155,12 +153,7 @@ fn tolerate(args: &Value, per: &mut f64) -> Done<bool> {
     }
 }
 
-/// The reply to a tolerance, or none when SolidCraft refuses it, such as a fit that does not exist.
-fn commands_may_refuse(call: &Value) -> Option<Value> {
-    run(TOLERANCE, call).ok()
-}
-
-/// Gives the sizes whose tolerance SolidCraft did not take.
+/// Gives the sizes whose tolerance SolidCraft did not save as it was meant.
 fn assemble(plan: &Plan, names: &[Option<String>], body: &str) -> Done<Vec<usize>> {
     let mut made = Made::default();
     made.body = body.into();

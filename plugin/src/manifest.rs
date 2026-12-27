@@ -9,7 +9,7 @@ pub const ID: &str = "pdf2sc";
 const MIN_HOST_VERSION: &str = "0.68.0";
 /// All that the plugin may do to a design: parameters, a new body from sketches, and measuring. None of them is in
 /// a permission group. `solid.box` and `timeline.delete` are for the look at a section (assemble.rs).
-const COMMANDS: [&str; 15] = [
+const COMMANDS: [&str; 17] = [
     "parameters.list",
     "parameters.add",
     "parameters.change",
@@ -17,6 +17,8 @@ const COMMANDS: [&str; 15] = [
     "sketch.line",
     "sketch.arc.center_point",
     "sketch.circle.center",
+    "sketch.dimension",
+    "sketch.dimension_tolerance",
     "sketch.finish",
     "solid.extrude",
     "solid.revolve",

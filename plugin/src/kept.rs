@@ -15,7 +15,7 @@ pub const KEY: &str = "sizes";
 /// Of SolidCraft's 65,536 bytes; the rest is for the key and its quotes.
 const MAX_BYTES: usize = 64_000;
 /// A record of another form is of another version of the plugin, and is not read.
-const FORM: u32 = 3;
+const FORM: u32 = 4;
 
 fn no(b: &bool) -> bool {
     !*b

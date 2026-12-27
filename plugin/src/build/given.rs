@@ -2,6 +2,7 @@
 //! Provenance: original code; the fields are those of docs/format.md.
 
 use super::page::{Arc, Group, P};
+use super::tolerances::{Own, fit};
 use super::{Depth, Given, Res, stop};
 use crate::file::{About, Dash, Dimension, Drawing, File, Kind, Unit};
 use crate::measure::tidy;
@@ -53,18 +54,52 @@ pub fn depth_of(d: &Dimension, unit: Unit) -> Option<Said> {
     deep(d.text.as_deref()?, unit)
 }
 
+/// What the page writes beside a size that the drawing has only for reference.
+const REFERENCE: &str = "for reference";
+
+/// Whether the words beside a size say that it is only for reference.
+pub fn is_reference(words: &str) -> bool {
+    let short = |w: &str| w.trim_matches(['(', ')', '.']).eq_ignore_ascii_case("ref");
+    words.contains(REFERENCE) || pieces(words).any(short)
+}
+
+/// The tolerance of the size itself. Its numbers go before a fit: they are the ones that somebody measures by.
+fn own(d: &Dimension, factor: f64) -> Option<Own> {
+    let words = d.words.as_deref().unwrap_or("");
+    if is_reference(words) {
+        return Some(Own::Reference);
+    }
+    match d.tolerance {
+        Some(t) => Own::new(t, factor),
+        None if d.kind == Kind::Diameter => fit_beside(words).map(Own::Fit),
+        None => None,
+    }
+}
+
+/// The one fit among the words beside a hole.
+pub fn fit_beside(words: &str) -> Option<String> {
+    let mut all = pieces(words).filter_map(fit);
+    all.next().filter(|_| all.next().is_none())
+}
+
+fn pieces(words: &str) -> impl Iterator<Item = &str> {
+    words.split(|c: char| c.is_whitespace() || ",;".contains(c))
+}
+
 /// Whether THRU stands beside a number, in any way of writing it, and what else does.
-fn beside(words: &str) -> (bool, Option<String>) {
+fn beside(words: &str, kind: Kind) -> (bool, Option<String>) {
     let (mut through, mut other) = (false, Vec::new());
     let mut before = String::new();
-    // The page writes this one itself.
-    let words = words.replace("for reference", " ");
-    for word in words.split(|c: char| c.is_whitespace() || ",;".contains(c)) {
+    let words = words.replace(REFERENCE, " ");
+    let its = fit_beside(&words).filter(|_| kind == Kind::Diameter);
+    for word in pieces(&words) {
         let upper = word.trim_end_matches('.').to_uppercase();
         match upper.as_str() {
             "" => continue,
             "THRU" | "THROUGH" => through = true,
             "ALL" | "HOLE" if matches!(before.as_str(), "THRU" | "THROUGH" | "ALL") => {}
+            // A fit says how far the hole may be off, and changes nothing about its shape.
+            _ if its.as_deref() == Some(word) => {}
             _ => other.push(word),
         }
         before = upper;
@@ -198,7 +233,7 @@ pub fn given(file: &File, turn: &Turn) -> Res<Vec<Given>> {
         if depths.next().is_some() {
             return refuse("two depths for one hole");
         }
-        let (through, other) = beside(d.words.as_deref().unwrap_or(""));
+        let (through, other) = beside(d.words.as_deref().unwrap_or(""), d.kind);
         out.push(Given {
             size,
             kind: d.kind,
@@ -208,6 +243,7 @@ pub fn given(file: &File, turn: &Turn) -> Res<Vec<Given>> {
             count: d.count as u32,
             points: d.points.iter().map(|p| turn.at(*p)).collect(),
             depth,
+            own: own(d, factor),
         });
     }
     Ok(out)

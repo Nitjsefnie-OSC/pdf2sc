@@ -22,6 +22,7 @@ pub mod part;
 pub mod row;
 pub mod rules;
 pub mod table;
+pub mod tolerated;
 pub mod unit;
 pub mod with_picture;
 

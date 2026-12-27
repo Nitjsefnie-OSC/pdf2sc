@@ -102,6 +102,7 @@ mod tests {
             count: 1,
             points: vec![[110.0, 100.0], [100.0, 110.0], [90.0, 100.0]],
             depth: None,
+            own: None,
         };
         let arc = |x: f64, radius: f64, sweep: f64| Arc {
             centre: [x, 100.0],

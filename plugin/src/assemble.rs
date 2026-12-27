@@ -6,7 +6,8 @@ use crate::build::look::{self, Place};
 use crate::build::num::named;
 use crate::build::plan::Plan;
 use crate::build::sheet::Sheet;
-use crate::build::steps::filled;
+use crate::build::steps::{Made, filled};
+use crate::build::tolerances::{TOLERANCE, asked, is_saved, unit_of};
 use crate::component::{apply, opened, read_design, run, say, show};
 use crate::panel;
 use crate::part::{self, Part};
@@ -119,20 +120,66 @@ fn pictures(sheet: &Sheet, body: &str, whole: &Value, place: &Place) -> Done<Vec
     Ok(out)
 }
 
-fn assemble(plan: &Plan, names: &[Option<String>], body: &str) -> Done<()> {
-    let mut sketch = Value::Null;
+/// Gives the last dimension its tolerance. False when SolidCraft does not take it: then it stands in the comment
+/// of the parameter only, and the result says so. A wrong one never stays. `per`: how many mm the unit of the
+/// design is, as far as it is known.
+fn tolerate(args: &Value, per: &mut f64) -> Done<bool> {
+    let meant = &args["tolerance"];
+    let mut call = json!({"dimension": args["dimension"]});
+    let role = args.get("role");
+    if let Some(role) = role {
+        call["role"] = role.clone();
+        let reply = commands_may_refuse(&call);
+        return Ok(reply.is_some_and(|r| r.get("role") == Some(role)));
+    }
+    for _ in 0..2 {
+        call["tolerance"] = asked(meant, *per);
+        let Some(reply) = commands_may_refuse(&call) else {
+            return Ok(false);
+        };
+        let saved = reply.get("tolerance").unwrap_or(&Value::Null);
+        if is_saved(meant, saved) {
+            return Ok(true);
+        }
+        match unit_of(&call["tolerance"], saved) {
+            Some(unit) => *per = unit,
+            None => break,
+        }
+    }
+    call["tolerance"] = Value::Null;
+    let reply = run(TOLERANCE, &call)?;
+    match reply.get("tolerance") {
+        Some(Value::Null) => Ok(false),
+        _ => Err(failed("a wrong tolerance could not be taken back")),
+    }
+}
+
+/// The reply to a tolerance, or none when SolidCraft refuses it, such as a fit that does not exist.
+fn commands_may_refuse(call: &Value) -> Option<Value> {
+    run(TOLERANCE, call).ok()
+}
+
+/// Gives the sizes whose tolerance SolidCraft did not take.
+fn assemble(plan: &Plan, names: &[Option<String>], body: &str) -> Done<Vec<usize>> {
+    let mut made = Made::default();
+    made.body = body.into();
+    let (mut per, mut refused) = (1.0, Vec::new());
     for (command, args) in &plan.steps {
         let lacks = |i: &usize| names.get(*i).is_none_or(Option::is_none);
         if Plan::needs(args).iter().any(lacks) {
             return Err(failed("a parameter that the part needs is not there"));
         }
         let name = |i: usize| names.get(i).cloned().flatten().unwrap_or_default();
-        let reply = step(command, &filled(args, &name, body, &sketch))?;
-        if command == "sketch.create" {
-            sketch = reply.get("sketch").cloned().unwrap_or(Value::Null);
+        let args = filled(args, &name, &made);
+        if command == TOLERANCE {
+            if !tolerate(&args, &mut per)? {
+                refused.extend(args["size"].as_u64().map(|i| i as usize));
+            }
+            continue;
         }
+        made.take(command, &step(command, &args)?);
     }
-    Ok(())
+    Ok(refused)
 }
 
 /// The entry `build`.
@@ -181,7 +228,7 @@ pub fn build() -> Done<Value> {
         return say("Open the file again.");
     };
     let names = part::parameters(&kept, &design);
-    assemble(plan, &names, &body)?;
+    let refused = assemble(plan, &names, &body)?;
     let after = bodies()?;
     if after.len() != before.len() + 1 || !before.iter().all(|b| after.contains(b)) {
         return Err(failed("the part would not be one body of its own"));
@@ -197,6 +244,9 @@ pub fn build() -> Done<Value> {
     })?;
     table::finish(&mut kept, &design);
     let rows = table::rows(&kept, &design);
+    if let Part::Can(plan) = &mut kept.part {
+        plan.tolerated.retain(|i| !refused.contains(i));
+    }
     let Part::Can(plan) = &kept.part else {
         return say("Open the file again.");
     };

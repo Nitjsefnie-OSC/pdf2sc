@@ -3,11 +3,15 @@
 //! `@body` for the name of the part.
 //! Provenance: original code against SolidCraft's commands (docs/commands, v0.68.0).
 
+use super::Given;
 use super::corners::{Side, Spot, on_axis};
 use super::num::{Num, named};
 use super::page::Role;
 use super::sides::toward;
+use super::tolerances::{CURVE, DIMENSION, Held, Owns, TOLERANCE, tolerance};
+use crate::file::Kind;
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 
 pub const SKETCH: &str = "@sketch";
 pub const BODY: &str = "@body";
@@ -51,6 +55,11 @@ pub type Step = (String, Value);
 #[derive(Default)]
 pub struct Script {
     pub steps: Vec<Step>,
+    /// The tolerances of the lengths and of the diameters, by the number of the size.
+    lengths: Owns,
+    diameters: Owns,
+    /// The sizes that have theirs on a dimension.
+    pub tolerated: BTreeSet<usize>,
 }
 
 /// SolidCraft's plane across an axis, and the axes and signs of its sketch.
@@ -72,19 +81,34 @@ fn point(at: &Spot) -> Value {
 }
 
 impl Script {
+    pub fn new(sizes: &[Given]) -> Self {
+        let of = |kind: Kind| {
+            let mine = sizes.iter().filter(|s| s.kind == kind);
+            mine.filter_map(|s| Some((s.size, (s.value, s.own.clone()?))))
+                .collect()
+        };
+        Script {
+            lengths: of(Kind::Length),
+            diameters: of(Kind::Diameter),
+            ..Script::default()
+        }
+    }
+
     fn add(&mut self, command: &str, args: Value) {
         self.steps.push((command.into(), args));
     }
 
     /// Lines that follow each other are one call: SolidCraft gives a plugin only so many.
     fn curves(&mut self, sides: &[Side]) {
+        let held = Held::new(sides, &self.lengths, &self.tolerated);
+        let place = |i: usize, at: &Spot| held.point(i, at).unwrap_or_else(|| point(at));
         let mut path: Vec<Value> = Vec::new();
-        for side in sides {
+        for (i, side) in sides.iter().enumerate() {
             if let Side::Line(p, q) = side {
                 if path.is_empty() {
                     path.push(point(p));
                 }
-                path.push(point(q));
+                path.push(place(i, q));
                 continue;
             }
             self.line(&mut path);
@@ -93,14 +117,25 @@ impl Script {
                     "sketch.arc.center_point",
                     json!({"center": point(centre), "start": point(p), "end": point(q), "clockwise": clockwise}),
                 ),
-                Side::Circle(centre, radius) => self.add(
-                    "sketch.circle.center",
-                    json!({"center": point(centre), "diameter": radius.times(2.0).text()}),
-                ),
+                Side::Circle(centre, radius) => {
+                    let wide = radius.times(2.0);
+                    self.add(
+                        "sketch.circle.center",
+                        json!({"center": place(i, centre), "diameter": wide.text()}),
+                    );
+                    let own = wide.only().and_then(|s| Some((s, &self.diameters.get(&s)?.1)));
+                    if let Some((size, own)) = own {
+                        self.steps.push(tolerance(size, own));
+                        self.tolerated.insert(size);
+                    }
+                }
                 Side::Line(..) => {}
             }
         }
         self.line(&mut path);
+        let (steps, sizes) = held.steps(sides, &self.lengths);
+        self.steps.extend(steps);
+        self.tolerated.extend(sizes);
     }
 
     fn line(&mut self, path: &mut Vec<Value>) {
@@ -184,18 +219,56 @@ impl Script {
     }
 }
 
+/// What SolidCraft made last: its own names for what later steps speak of.
+#[derive(Default)]
+pub struct Made {
+    pub body: String,
+    sketch: Value,
+    curves: Vec<String>,
+    dimension: Option<String>,
+}
+
+impl Made {
+    /// Takes the names from the reply to a step.
+    pub fn take(&mut self, command: &str, reply: &Value) {
+        if command == "sketch.create" {
+            self.sketch = reply.get("sketch").cloned().unwrap_or(Value::Null);
+            self.curves.clear();
+        }
+        let ids = |v: Option<&Value>| -> Vec<String> {
+            let all = v.and_then(Value::as_array).into_iter().flatten();
+            all.filter_map(Value::as_str).map(String::from).collect()
+        };
+        self.curves.extend(ids(reply.get("curves")));
+        // Never the dimension from before: the tolerance would stand at another size.
+        if command != TOLERANCE {
+            let made = reply.get("created").and_then(|c| c.get("dimensions"));
+            self.dimension = ids(made).pop();
+        }
+    }
+
+    /// `@curve 3.end` in the names of SolidCraft. For a curve that is not there: a name that it refuses.
+    fn curve(&self, text: &str) -> Option<String> {
+        let (i, end) = text.strip_prefix(CURVE)?.split_once('.')?;
+        let id = self.curves.get(i.parse::<usize>().ok()?);
+        Some(format!("{}.{end}", id.map_or("none", String::as_str)))
+    }
+}
+
 /// The arguments of a step with the true names in them.
-pub fn filled(args: &Value, name: &dyn Fn(usize) -> String, body: &str, sketch: &Value) -> Value {
+pub fn filled(args: &Value, name: &dyn Fn(usize) -> String, made: &Made) -> Value {
     match args {
-        Value::String(text) if text == SKETCH => sketch.clone(),
-        Value::String(text) => match text.strip_prefix(BODY) {
-            Some(rest) => json!(format!("{body}{rest}")),
-            None => json!(named(text, name)),
+        Value::String(text) if text == SKETCH => made.sketch.clone(),
+        Value::String(text) if text == DIMENSION => json!(made.dimension),
+        Value::String(text) => match (text.strip_prefix(BODY), made.curve(text)) {
+            (Some(rest), _) => json!(format!("{}{rest}", made.body)),
+            (_, Some(id)) => json!(id),
+            _ => json!(named(text, name)),
         },
-        Value::Array(all) => all.iter().map(|v| filled(v, name, body, sketch)).collect(),
+        Value::Array(all) => all.iter().map(|v| filled(v, name, made)).collect(),
         Value::Object(all) => all
             .iter()
-            .map(|(k, v)| (k.clone(), filled(v, name, body, sketch)))
+            .map(|(k, v)| (k.clone(), filled(v, name, made)))
             .collect::<serde_json::Map<_, _>>()
             .into(),
         other => other.clone(),

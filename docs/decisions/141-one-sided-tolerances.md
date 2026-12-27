@@ -15,12 +15,12 @@ Old US drawings write `1.21-.02` for 1.21 with +0 and -.02, as [the issue](https
 
 All other rules stay: a size that has no line, does not fit it, or stands on a scan needs a look as before. The person can change the tolerance, and that wins.
 
-**Why only inches.** Of the ten old US sheets on which this was measured all are in inches. No sheet has shown yet that one limit alone is meant this way in millimeters.
+**Why only inches.** The [ten old US sheets](https://github.com/mkinney/pdf2sc/pull/146) on which this was measured are all in inches. No sheet has shown yet that one limit alone is meant this way in millimeters.
 
-**The two shares of the size**, a half and three quarters, are our choice and come from no standard. They keep `.34-.04` apart from `1.01-1.03`; the sheets have nothing close to either border.
+**The two shares of the size**, a half and three quarters, are our choice and come from no standard. They keep `.34-.04` apart from `1.01-1.03`. The nearest on the sheets is `R.07-.04`, 0.57 of its size: it is right, and it asks.
 
 **What can go wrong.** A range such as `2.50-1.00` on a sheet in inches, at a line that is 2.50 long, is read as 2.50 with -1.00 and no mark. The same goes for a limit whose partner stands so far away that the page does not see that it belongs there.
 
-**The other way:** ask at every such size. That is safer, and one word changes it: `sure` in `web/page/read-one-side.js`. On old US sheets it would ask at nearly each size, and marks at each size are pressed away without a look.
+**The other way:** ask at every such size. That is safer, and one word changes it: `sure` in `web/page/read-one-side.js`. On the clean copies of the ten sheets the rule lets 4 of 127 sizes pass that would ask then: `.34-.04`, `.28-.04`, `1.78-.06` and `1.21-.02`, all four right. The others with one limit do not pass in any case, for another reason: no scale is known, no line is found, or a text or a frame stands near.
 
 **Cost to change.** Small: the rule stands in one file with a test of its own, and the format of the file does not change.

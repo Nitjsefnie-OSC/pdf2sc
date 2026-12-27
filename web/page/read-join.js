@@ -166,17 +166,21 @@ export function assign(list, perPoint, before = new Map()) {
   const key = (place) => place.fan ?? place.leader?.arrow ?? place.pair;
   // What cannot be true together with this place is taken with it.
   const all = (place) => [key(place), ...(place.pair?.not ?? [])];
-  const [done, taken] = [new Map(), new Set([...before.values()].flatMap(({ place }) => all(place)))];
+  const done = new Map();
+  const taken = new Map([...before].flatMap(([item, { place }]) => all(place).map((k) => [k, item])));
   const value = ({ item, place, score }) => {
     if (!perPoint || place.fan || !item.main.value) return score;
     return score + (Math.abs(lengthOf(item.main.kind, place) * perPoint - item.main.value) > Math.max(0.02 * item.main.value, 1.5 * perPoint) ? 1.5 : 0);
   };
-  // A place that went to another number was as near to this one all the same: the best score of such a place.
-  const lost = new Map();
-  for (const c of list.map((x) => ({ ...x, score: value(x) })).sort((a, b) => a.score - b.score)) {
+  const sorted = list.map((x) => ({ ...x, score: value(x) })).sort((a, b) => a.score - b.score);
+  const [lost, ways] = [[], new Map()];
+  for (const c of sorted) {
+    if (!ways.has(c.item)) ways.set(c.item, new Map());
+    const own = ways.get(c.item);
+    if (!own.has(key(c.place))) own.set(key(c.place), c.score);
     const mine = done.get(c.item);
-    if (!mine && taken.has(key(c.place))) {
-      if (!lost.has(c.item)) lost.set(c.item, c.score);
+    if (taken.has(key(c.place))) {
+      if (!mine) lost.push(c);
       continue;
     }
     if (mine) {
@@ -184,8 +188,17 @@ export function assign(list, perPoint, before = new Map()) {
       if (!c.place.fan || !mine.place.fan || distance(c.place.fan.centre, mine.place.fan.centre) > 3) mine.next ??= c.score;
       continue;
     }
-    done.set(c.item, { ...c, next: lost.get(c.item) ?? null });
-    for (const k of all(c.place)) taken.add(k);
+    done.set(c.item, { ...c, next: null });
+    for (const k of all(c.place)) taken.set(k, c.item);
+  }
+  // A place that went to another number is a second one all the same when the two could change places: as much worse as
+  // that makes both of them together. A number that has no other place to go to is no reason for a doubt.
+  for (const c of lost) {
+    const [mine, other] = [done.get(c.item), done.get(taken.get(key(c.place)))];
+    const back = mine && other && ways.get(other.item).get(key(mine.place));
+    if (back === undefined) continue;
+    const worse = c.score + back - mine.score - other.score;
+    for (const x of [mine, other]) x.next = Math.min(x.next ?? Infinity, x.score + worse);
   }
   return done;
 }

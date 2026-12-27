@@ -19,7 +19,7 @@ export function stack(runs, near) {
   for (const r of runs) places.add(r, at(r));
   const close = (r) => {
     const [a, b, c, d] = at(r);
-    const e = 2 * r.size;
+    const e = WIDEST * r.size;
     return places.in([a - e, b - e, c + e, d + e]).filter((o) => o !== r && !gone.has(o) && o.along[0] * r.along[0] + o.along[1] * r.along[1] > 0.999);
   };
   for (const up of runs) {
@@ -30,16 +30,16 @@ export function stack(runs, near) {
     for (const down of close(up).sort((a, b) => Math.abs(up.y - a.y) - Math.abs(up.y - b.y))) {
       const [em, away] = [up.size, up.y - down.y];
       const over = Math.min(up.x1, down.x1) - Math.max(up.x0, down.x0);
-      if (away < 0.6 * em || away > 2 * em || over < 0.5 * Math.min(up.x1 - up.x0, down.x1 - down.x0) || Math.abs(up.size - down.size) > 0.2 * em || down.stack) continue;
+      const limits = pairs.get(up) === down;
+      if (away < 0.6 * em || (away > 2 * em && !limits) || over < 0.5 * Math.min(up.x1 - up.x0, down.x1 - down.x0) || Math.abs(up.size - down.size) > 0.2 * em || down.stack) continue;
       const bar = /^\d+$/.test(up.text) && /^\d+$/.test(down.text) && Number(up.text) < Number(down.text) && away < 1.7 * em && hasBar(near, up, down);
       const both = signed && SIGNED.test(down.text) && /[+-]/.test(up.text + down.text);
-      const limits = !both && pairs.get(up) === down;
       if (!bar && !both && !limits) continue;
       const [x0, x1] = [Math.min(up.x0, down.x0), Math.max(up.x1, down.x1)];
       let host = close(up).concat(close(down)).find((h) => h !== up && h !== down && h.y < up.y - 0.1 * em && h.y > down.y + 0.1 * em && x0 - h.x1 > -0.3 * em && x0 - h.x1 < 1.2 * em);
       if (host && bar && !/\d$/.test(host.text)) continue;
       // 60 and then 60.1 over 59.9 are two texts: one number is never written into another one.
-      if (limits && /[\d.,]$/.test(host?.text ?? "")) host = undefined;
+      if (limits && !both && /[\d.,]$/.test(host?.text ?? "")) host = undefined;
       gone.add(down);
       if (both && !host) {
         // The number that they belong to stands farther away (read-beside.js).
@@ -71,6 +71,7 @@ export function stack(runs, near) {
   return runs.filter((r) => !gone.has(r));
 }
 
+const WIDEST = 2.2; // of the letters: two limits around a line; right above each other they are nearer
 const DIGITS = 0.72; // the height of a digit, of the size of its letters
 const parallel = (a, b) => a.along[0] * b.along[0] + a.along[1] * b.along[1] > 1 - 1e-6;
 // A number that can have a dimension line of its own, with its count, its sign and what stands behind it.
@@ -80,7 +81,7 @@ const SIZED = /^[([]?(?:\d+ ?[X×] ?)?(?:Ø|SØ|SR|R|□)? ?[\d.,]*\d/i;
 function alike(up, down) {
   const [em, away] = [up.size, up.y - down.y];
   const over = Math.min(up.x1, down.x1) - Math.max(up.x0, down.x0);
-  return away >= 0.6 * em && away < 1.6 * em && over >= 0.5 * Math.min(up.x1 - up.x0, down.x1 - down.x0) && Math.abs(em - down.size) <= 0.2 * em && parallel(up, down)
+  return away >= 0.6 * em && away < WIDEST * em && over >= 0.5 * Math.min(up.x1 - up.x0, down.x1 - down.x0) && Math.abs(em - down.size) <= 0.2 * em && parallel(up, down)
     && PLAIN.test(up.text) && /^[\d.,]+$/.test(down.text) && /[.,]/.test(up.text) && /[.,]/.test(down.text) && Math.abs(read(up.text) - read(down.text)) < 0.1 * read(up.text);
 }
 
@@ -96,21 +97,26 @@ function limitsOf(runs, near) {
   const known = new Map();
   const linesOf = (n) => known.get(n) ?? known.set(n, linesAt(near, n)).get(n);
   const same = (a, b) => Math.abs(a.y - b.y) < 0.5 && a.from < b.to && b.from < a.to;
-  // The numbers that are none of these two and stand at this line, in the same dimension and not farther away.
-  const has = (line, up, down) => {
+  // The numbers that are none of these two and stand at this line, in the same dimension: not farther away, or as far over
+  // it as the upper one stands over its line (`usual`). One below it that stands so over the next line belongs there.
+  const over = (n, y, gap, usual) => n.y > y && Math.abs(gap - usual) < 0.1;
+  const stands = (gap, n, line, usual) => over(n, line.y, gap, usual) || (gap < line.gap + 0.1 && (n.y > line.y || !linesOf(n).some((l) => !same(l, line) && over(n, l.y, l.gap, usual))));
+  const has = (line, up, down, usual) => {
     const e = 1.5 * up.size;
     const box = boxOf([up.corner(line.from - e, line.y - e), up.corner(line.to + e, line.y - e), up.corner(line.to + e, line.y + e), up.corner(line.from - e, line.y + e)]);
-    return places.in(box).filter((n) => n !== up && n !== down && parallel(n, up) && linesOf(n)[0] && same(linesOf(n)[0], line) && linesOf(n)[0].gap < line.gap + 0.1 && !chained(near, line, n, up));
+    return places.in(box).filter((n) => n !== up && n !== down && parallel(n, up) && linesOf(n)[0] && same(linesOf(n)[0], line) && stands(linesOf(n)[0].gap, n, line, usual) && !chained(near, line, n, up));
   };
   const found = [];
   const mark = (...list) => {
     for (const n of list) n.r.vague = [...new Set([...(n.r.vague ?? []), ...list.filter((o) => o !== n).map((o) => o.r.text)])];
   };
-  for (const up of numbers) for (const down of places.in(at(up, 1.7 * up.size))) {
+  for (const up of numbers) for (const down of places.in(at(up, (WIDEST + 0.1) * up.size))) {
     if (!alike(up, down)) continue;
     const [low, high] = [down.y + DIGITS * down.size, up.y];
     const wide = Math.min(up.x1, down.x1) - Math.max(up.x0, down.x0);
     const between = linesOf(up).filter((l) => l.y > low - 0.02 * up.size && l.y < high - 0.02 * up.size && Math.min(l.to, up.x1, down.x1) - Math.max(l.from, up.x0, down.x0) > 0.5 * wide);
+    const away = (up.y - down.y) / up.size;
+    if (!between.length && away >= 1.6) continue;
     if (!between.length) {
       // Limits right above each other have the space of two lines of text between them, about 0.4 of a letter.
       found.push({ up, down, cost: 0.25 + Math.abs((high - low) / up.size - 0.4) });
@@ -119,15 +125,22 @@ function limitsOf(runs, near) {
     // Each of the two at the line between them, or one of them at a line of its own.
     const [line] = between;
     const gaps = [up.y - line.y, line.y - low].map((v) => v / up.size);
-    let [own, shared] = [Infinity, []];
+    const even = Math.abs(gaps[0] - gaps[1]) < 0.15;
+    if (away >= 1.6 && !even) continue;
+    let [own, other, shared] = [Infinity, Infinity, []];
     for (const [i, n] of [up, down].entries()) for (const l of linesOf(n)) {
       if (between.some((m) => same(m, l)) || (i ? l.y > low : l.y < high)) continue;
-      const others = has(l, up, down);
+      const others = has(l, up, down, gaps[0]);
+      // On one drawing the numbers stand equally far from their lines: then this is a line of its own like the one between.
+      const usual = Math.abs(l.gap - gaps[1 - i]) < 0.12;
       if (others.length) { if (l.gap <= gaps[i] + 0.15) shared.push(...others); }
-      else own = Math.min(own, l.gap - gaps[i]);
+      else if (usual) own = Math.min(own, l.gap - gaps[i]);
+      else other = Math.min(other, l.gap - gaps[i]);
     }
-    if (own > 0.5) found.push({ up, down, cost: Math.max(...gaps), shared });
-    else if (own > -0.15) mark(up, down);
+    // Limits stand equally far above and below their line. When only one of the two signs speaks for them, it is asked.
+    if (own < Infinity) { if (even || own > -0.15) mark(up, down); }
+    else if (other > 0.5 || even) found.push({ up, down, cost: Math.max(...gaps), shared: other > 0.5 ? shared : [up, down, ...shared] });
+    else if (other > -0.15) mark(up, down);
   }
   // Of two pairs with one number in both, the one with its upper limit above, with its numbers right below each other
   // and with the smaller distance.
@@ -135,14 +148,15 @@ function limitsOf(runs, near) {
   const order = ({ up, down, cost }) => cost + (read(up.text) < read(down.text) ? 1 : 0) + (flush(up, down) ? 0 : 1);
   found.sort((a, b) => order(a) - order(b) || b.up.y - a.up.y || a.up.x0 - b.up.x0);
   const pairs = new Map();
-  const taken = new Set();
+  const taken = new Map();
   for (const f of found) {
-    if (f.shared?.length) mark(f.up, f.down, ...f.shared);
-    if (taken.has(f.up) || taken.has(f.down)) {
-      for (const [up, down] of pairs) if ([up, down].some((n) => n === f.up || n === f.down)) mark(...new Set([up, down, f.up, f.down]));
+    if (f.shared?.length) mark(...new Set([f.up, f.down, ...f.shared]));
+    const before = new Set([taken.get(f.up), taken.get(f.down)].filter(Boolean));
+    if (before.size) {
+      for (const pair of before) mark(...new Set([...pair, f.up, f.down]));
       continue;
     }
-    taken.add(f.up).add(f.down);
+    taken.set(f.up, [f.up, f.down]).set(f.down, [f.up, f.down]);
     pairs.set(f.up, f.down);
   }
   return new Map([...pairs].map(([up, down]) => [up.r, down.r]));
@@ -183,7 +197,7 @@ function chained(near, { y }, a, b) {
 // A level line with the pieces that go on from its ends: the part under a number is often drawn for itself.
 function whole(near, r, ends) {
   return ends.map((end, i) => {
-    for (let step = 0; step < 4; step += 1) {
+    for (let step = 0; step < 40; step += 1) {
       const [x, y] = end;
       const next = near.in(boxOf([r.corner(x, y), r.corner(x, y)]).map((v, k) => v + (k < 2 ? -0.8 : 0.8))).filter((s) => s.line)
         .map(({ line }) => [r.local(line[0]), r.local(line[1])].sort((p, q) => p[0] - q[0]))

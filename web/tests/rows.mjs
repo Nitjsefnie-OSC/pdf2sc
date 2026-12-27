@@ -174,6 +174,29 @@ check("a narrow place without a number is told, and one with a number between th
   assert.deepEqual(lined(page(both(scaled, row([100, 120, 200], four.slice(0, 3), [[62, 92], [128, 145], [175, 192]], [["40", 153, -5]])))), ["a line of 20 points"]);
   assert.deepEqual(lined(page(both(scaled, row([100, 120, 200, 224], four, [[85, 92], [128, 163], [185, 192], [232, 270]], [["10", 146], ["12", 250]])))), []);
 });
+// A line with a gap in which the page finds no text (#23): the number is missing there, or is drawn as lines.
+for (const [name, part, points] of [
+  ["beside a narrow place", row([100, 120, 200], four.slice(0, 3), [[62, 92], [128, 145], [175, 192]], [["10", 66]]), 80],
+  ["by itself", row([100, 200], [[100, -1], [200, 1]], [[108, 135], [165, 192]], []), 100],
+  ["between two narrow places", row([100, 120, 200, 224], four, [[62, 92], [128, 145], [175, 192], [232, 270]], [["10", 66], ["12", 240]]), 80],
+]) check(`a line ${name} with an empty gap is told`, () => {
+  const got = page(both(scaled, part));
+  assert.deepEqual(lined(got), [`a line of ${points} points`]);
+  assert.ok(got.tell.some((t) => t.startsWith("1 line with two arrows has no number")), got.tell.join());
+});
+check("two leaders that point away from each other are no line with a gap", () => {
+  const got = page(both(scaled, { lines: [[[108, 100], [150, 100]], [[250, 100], [292, 100]]], fills: [arrow([100, 100], [-1, 0]), arrow([300, 100], [1, 0])], texts: [text("GRIND", 152, 104, 10), text("PAINT", 220, 104, 10)] }));
+  assert.deepEqual(lined(got), []);
+});
+// A narrow place between two wide ones: both of its arrows are also theirs.
+const middle = (...says) => page(both(scaled, small(row([100, 180, 204, 290], [[100, -1], [180, 1], [204, -1], [290, 1]], [[108, 172], [212, 282]], says.map((t, i) => [t, [134, 186, 241][i], 3]).filter(([t]) => t)))));
+check("a number over a narrow place between two wide ones is joined to it", () => {
+  assert.deepEqual(places(middle("40", "12", "43")), [["40", 0, 100, 180, true, false], ["12", 0, 180, 204, true, false], ["43", 0, 204, 290, true, false]]);
+  assert.deepEqual(lined(middle("40", null, "43")), [], "without a number it is no missing size");
+});
+check("and one that belongs to the wide place beside it asks for a look", () => {
+  assert.ok(middle("40", "43", "12").sizes.filter((s) => ["43", "12"].includes(s.text)).every((s) => s.look));
+});
 check("sizes in a row with gaps for their numbers have no other places between them", () => {
   const cut = (t, x0, x1) => { const m = (x0 + x1) / 2; return row([x0, x1], [[x0, -1], [x1, 1]], [[x0 + 8, m - 12], [m + 12, x1 - 8]], [[t, m - 7, -5]]); };
   const got = page(both(scaled, cut("35", 60, 130), cut("40", 130, 210), cut("30", 210, 270)));

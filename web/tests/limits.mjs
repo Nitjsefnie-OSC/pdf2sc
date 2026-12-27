@@ -63,6 +63,45 @@ check("the number of the next dimension of a chain does not take the line, also 
   assert.deepEqual(said(page(...SCALE, level(100, 180.2, 100, ["40.10", 122, 97]), ...chain)).map(([t, , low, y]) => [t, low, y]), [["40.00", null, 122], ["40.02", null, 122], ["40.10", null, 100]]);
 });
 
+// From the review of #24: numbers that stand far over their lines, and what is left of points 3 and 4 of #23.
+const asks = (got, ...names) => names.forEach((t) => assert.ok(got.sizes.find((s) => s.text === t)?.look, t));
+check("two limits around their line, the upper one right below the line of another size", () => {
+  const got = page(...SCALE, level(136, 256, 165.5, ["60.00", 178, 159.5]), level(128, 249, 184, ["60.50", 178, 178], ["60.45", 178, 200]));
+  assert.deepEqual(said(got), [["60.00", null, null, 165.5], ["60.50", 0, -0.05, 184]]);
+  asks(got, "60.00", "60.50");
+});
+check("two sizes that stand equally far over their own lines are not two limits", () => {
+  const got = page(...SCALE, level(73.3, 287.8, 181.1, ["107.26", 184.3, 173.2]), level(91.8, 285.3, 199.1, ["96.75", 198.6, 191.3]));
+  assert.deepEqual(said(got), [["107.26", null, null, 181.1], ["96.75", null, null, 199.1]]);
+  asks(got, "107.26", "96.75");
+});
+check("two limits 8 points above and below their line", () => {
+  assert.deepEqual(said(page(...SCALE, level(100, 164.4, 150, ["32.20", 114, 142], ["32.18", 114, 168]), level(80, 144.8, 194, ["32.40", 94, 186]))), [["32.20", 0, -0.02, 150], ["32.40", null, null, 194]]);
+});
+check("two limits whose bar goes on into the line of a neighbour", () => {
+  const got = page(MM, { lines: [[[130, 100], [170, 100]], [[100, 100], [130, 100]]], fills: [arrow([100, 100], -1)] }, level(128, 168.2, 122, ["20.10", 132, 96], ["20.05", 132, 114]));
+  assert.deepEqual(said(got), [["20.10", 0, -0.05, 122]]);
+  asks(got, "20.10");
+});
+for (const n of [6, 12]) check(`two short sizes whose lines are in ${n} pieces are two sizes`, () => {
+  const short = (t, x0, x1, y) => ({
+    lines: [[[x0, 20], [x0, y + 5]], [[x1, 20], [x1, y + 5]], [[x0 - 16, y], [x1 + 10, y]], ...Array.from({ length: n }, (_, i) => [[x1 + 10 + (40 / n) * i, y], [x1 + 10 + (40 / n) * (i + 1), y]])],
+    fills: [arrow([x0, y], 1), arrow([x1, y], -1)], texts: [text(t, x1 + 12, y - 4)],
+  });
+  assert.deepEqual(said(page(MM, short("1.635", 100, 104.6, 122), short("1.768", 98, 103, 100))), [["1.635", null, null, 122], ["1.768", null, null, 100]]);
+});
+check("a number that took the line of another one, which has none now, is marked too", () => {
+  // 91.63 stands nearer to the line above it than to its own.
+  const got = page(MM, level(139.2, 321.9, 148.4, ["91.35", 210, 140.4]), level(216, 399.2, 170.6, ["91.63", 285, 162.6]), level(50, 250, 330, ["100", 130, 327]), level(300, 400, 330, ["50", 340, 327]));
+  for (const s of got.sizes) assert.ok(marked(s) || Math.abs(s.points[0][1] - { 100: 330, 50: 330, 91.35: 148.4, 91.63: 170.6 }[s.text]) < 0.1, s.text);
+});
+check("many numbers on one spot do not make the page slow", () => {
+  const many = Array.from({ length: 1000 }, (_, i) => text((10 + i / 100).toFixed(2), 100 + (i % 30) * 2, 100 + Math.floor(i / 30) * 1.8));
+  const start = performance.now();
+  page(MM, { texts: many });
+  assert.ok(performance.now() - start < 10_000, `${performance.now() - start}`);
+});
+
 // Random crowded pages: rows 20 to 50 points apart, a third of the sizes with limits, of three kinds.
 let seed = 23;
 const chance = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;

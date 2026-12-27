@@ -208,6 +208,12 @@ export function assign(list, perPoint, before = new Map()) {
     const next = !inside && [...not, ...beside].includes(mine?.place.pair);
     if (mine && c.off && !mine.off && (c.bare < mine.bare + 0.25 || next) && !own(done.get(taken.get(key(c.place))))) mine.moved = true;
   }
+  // A number that is left without any place, because another one took it: that one may stand at the wrong line, when it
+  // has a second one that nobody took.
+  for (const c of lost) {
+    const taker = !done.has(c.item) && done.get(taken.get(key(c.place)));
+    if (taker && !c.off && c.score < 1 && [...ways.get(taker.item)].some(([k, score]) => !taken.has(k) && score < 1)) taker.pushed = true;
+  }
   // The number that it pushed out to another line is as doubtful.
   for (const c of lost) if (done.has(c.item) && done.get(taken.get(key(c.place)))?.moved) done.get(c.item).moved = true;
   return done;

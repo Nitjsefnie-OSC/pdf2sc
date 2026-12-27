@@ -197,7 +197,7 @@ function missed(texts, seen) {
 
 const commentsOf = ({ comments = [] }) => comments.map(({ text, box }) => ({ why: "comment", text, box: box.map(round) }));
 
-// `content`: what content.js gives. Returns {state, turn, unit, units, by, marks, foreign, scale, general, title, sizes, others}; read-general.js, read-title.js, read-unit.js and docs/reading.md say what each means.
+// `content`: what content.js gives. Returns {state, turn, unit, units, by, marks, foreign, scale, general, covered, title, sizes, others}; read-general.js, read-title.js, read-unit.js and docs/reading.md say what each means.
 export function readPage(given, page) {
   const content = inOrder(onPage(given, page));
   const none = (state) => ({ state, turn: 0, unit: null, scale: { state: "none" }, sizes: [], others: commentsOf(content), tell: told(content) });
@@ -311,5 +311,5 @@ export function readPage(given, page) {
   // Not one line, although there are numbers for some: the person is told why nothing is joined (#40).
   const common = generalOf(runs, others, units);
   const lost = pairs.length || open.length || leaders.length ? 0 : Math.max(words, kept.filter(alone).length);
-  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, general: common, title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], tell: told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0, common) };
+  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, general: common, covered: content.pictures > 0.1, title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], tell: told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0, common) };
 }

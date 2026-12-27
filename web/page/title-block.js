@@ -16,7 +16,7 @@ export function carryTitle(old, was, now) {
   return { ...now, ...Object.fromEntries(kept), scale: now.scale ?? old.scale };
 }
 
-const readAs = (key) => app.result?.title?.[key] ?? { text: null, others: [] };
+const readAs = (key) => app.result?.title?.[key] ?? { text: null, others: [], says: null };
 const isRead = (key, value) => value !== null && [readAs(key).text, ...readAs(key).others].includes(value);
 
 function badge(key) {
@@ -25,11 +25,11 @@ function badge(key) {
 }
 
 function offers(key) {
-  const { others } = readAs(key);
+  const { others, says } = readAs(key);
   const box = $(`${key}-offers`);
   const ask = document.createElement("span");
-  ask.textContent = "Not sure. On the drawing stands:";
-  box.replaceChildren(...(others.length ? [ask] : []), ...others.map((text) => {
+  ask.textContent = [says && `The drawing says ${says}.`, others.length && "Not sure. On the drawing stands:"].filter(Boolean).join(" ");
+  box.replaceChildren(...(ask.textContent ? [ask] : []), ...others.map((text) => {
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = text;
@@ -43,7 +43,7 @@ function offers(key) {
     };
     return b;
   }));
-  box.hidden = !others.length;
+  box.hidden = !ask.textContent;
 }
 
 // Shows the fields. They change their place only here, never while somebody types.
@@ -52,7 +52,7 @@ export function showTitle() {
   const keys = Object.keys(FIELDS);
   const read = keys.filter((key) => isRead(key, block[key]));
   // Where nothing was found all fields stay together and closed.
-  const some = read.length || keys.some((key) => readAs(key).others.length);
+  const some = read.length || keys.some((key) => readAs(key).others.length || readAs(key).says);
   for (const key of keys) {
     $(key).value = block[key] ?? "";
     badge(key);

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { app, from, L, put, read, sheet } from "./sheet.mjs";
 
-const { generalAt, generalLine, placesOf, unitChanged } = await from("general.js");
+const { carryGeneral, generalAt, generalLine, placesOf, unitChanged } = await from("general.js");
 const { carryTitle } = await from("title-block.js");
 const { typed } = await from("read-general.js");
 const { byStandard } = await from("iso-tolerances.js");
@@ -69,7 +69,7 @@ check("the usual block is filled in", () => {
   assert.deepEqual(work.drawing.title_block, { part_name: "COVER PLATE", drawing_number: "PD-1042", revision: "C", material: "6061-T6 ALUMINUM", scale: "1:1" });
   assert.equal(result.general.state, "none");
   assert.equal(work.drawing.general_tolerance, undefined, "none is assumed");
-  assert.match(generalLine(work.drawing, result), /^No general tolerance on the drawing\. None is assumed\.$/);
+  assert.match(generalLine(work.drawing, result), /^The page found no general tolerance on the drawing\. None is assumed\.$/);
 });
 check("label and value in one text, no lines", () => {
   const notes = [["TITLE: HINGE BRACKET", 500, 460], ["DRAWING NO: 77-120", 500, 472], ["REV: 2", 500, 484], ["MATERIAL: BRASS", 500, 496], ["SCALE 1:1", 500, 508]];
@@ -212,7 +212,7 @@ check("what a person types", () => {
 });
 check("the tables of the two standards", () => {
   const limit = (standard, value) => byStandard(standard, { kind: "length", value, unit: "mm" }).tolerance?.upper;
-  for (const [standard, value, upper] of [["ISO 2768-m", 6, 0.1], ["ISO 2768-m", 6.1, 0.2], ["ISO 2768-f", 120, 0.15], ["ISO 2768-c", 401, 2], ["ISO 2768-v", 30, 1], ["ISO 2768-v", 3, undefined], ["ISO 2768-f", 2500, undefined], ["ISO 2768-m", 0.4, undefined], ["ISO 13920-A", 30, 1], ["ISO 13920-B", 121, 2], ["ISO 13920-D", 25000, 40]]) assert.equal(limit(standard, value), upper, `${standard} ${value}`);
+  for (const [standard, value, upper] of [["ISO 2768-m", 6, 0.1], ["ISO 2768-m", 6.1, 0.2], ["ISO 2768-f", 120, 0.15], ["ISO 2768-c", 401, 2], ["ISO 2768-v", 30, 1], ["ISO 2768-v", 3, undefined], ["ISO 2768-f", 2500, undefined], ["ISO 2768-m", 0.4, undefined], ["ISO 13920-A", 2, undefined], ["ISO 13920-A", 2.1, 1], ["ISO 13920-A", 30, 1], ["ISO 13920-B", 121, 2], ["ISO 13920-D", 25000, 40]]) assert.equal(limit(standard, value), upper, `${standard} ${value}`);
   for (const d of [{ kind: "angle", value: 45, unit: "degree" }, { kind: "radius", value: 5, unit: "mm" }, { kind: "length", value: 5, unit: "inch" }]) assert.ok(byStandard("ISO 2768-m", d).none);
   assert.ok(byStandard("ISO 2768", { kind: "length", value: 5, unit: "mm" }).none);
 });
@@ -240,6 +240,84 @@ check("another page: what was typed goes along, what was read does not", () => {
   const was = { part_name: field("COVER"), drawing_number: field("7"), revision: field(null), material: field(null) };
   const now = carryTitle({ ...none, part_name: "COVER", drawing_number: "8", scale: "1:2" }, was, { ...none, part_name: "PIN" });
   assert.deepEqual(now, { ...none, part_name: "PIN", drawing_number: "8", scale: "1:2" });
+});
+
+// A sheet that contradicts itself: each side is offered as a whole, and none is taken.
+for (const [name, notes, sides] of [
+  ["one for all, and a table", [["ALL TOLERANCES ±0.05", 480, 60], ["TWO PLACE DECIMAL ±0.5", 480, 80], ["THREE PLACE DECIMAL ±0.02", 480, 90], ["ANGLES ±1°", 480, 100]], [["all", "angle"], ["angle", "decimals2", "decimals3"]]],
+  ["for all decimals, and for three", [["TOLERANCES DECIMALS ±0.2", 480, 60], ["TOLERANCES .XXX ±0.1", 480, 80]], [["decimals"], ["decimals3"]]],
+  ["for all, and for fractions", [["TOLERANCES ±0.2", 480, 60], ["TOLERANCES FRACTIONS ±1/64", 480, 80]], [["all"], ["fraction"]]],
+]) {
+  check(`it differs: ${name}`, () => {
+    const got = page("76.20", { notes });
+    assert.equal(general(got).state, "doubt", JSON.stringify(general(got)));
+    assert.equal(got.work.drawing.general_tolerance, undefined);
+    const { doubts } = general(got);
+    assert.ok(doubts.every((d) => d.why === "two"), JSON.stringify(doubts));
+    assert.deepEqual(doubts.map((d) => d.use.rules.map((r) => r.for + (r.places ?? "")).sort()).sort(), sides.sort());
+  });
+}
+check("one for all and a table that say the same are no doubt", () => {
+  const got = page("76.20", { notes: [["ALL TOLERANCES ±0.05", 480, 60], ["TWO PLACE DECIMAL ±0.05", 480, 80]] });
+  assert.equal(general(got).state, "read", JSON.stringify(general(got)));
+});
+for (const [name, notes] of [
+  ["values on the left of their names", [["TOLERANCES", 480, 60], ["±0.5", 480, 70], [".XX", 505, 70], ["±0.05", 480, 80], [".XXX", 505, 80]]],
+  ["a value on the left of a word", [["TOLERANCES", 480, 60], ["±0.5", 480, 70], ["HOLES", 505, 70]]],
+  ["a second value without a name", [["TOLERANCES", 480, 60], ["LINEAR", 480, 70], ["±0.4", 520, 70], ["±0.1", 520, 80]]],
+  ["names for decimals without a value", [["TOLERANCES ±0.4", 480, 60], [".XXX", 480, 70]]],
+  ["values without a sign", [["UNLESS OTHERWISE SPECIFIED", 480, 60], [".XX = .01", 480, 70], [".XXX = .005", 480, 80]]],
+  ["values without a sign, apart", [["UNLESS OTHERWISE SPECIFIED", 480, 60], [".XX", 480, 70], [".01", 510, 70]]],
+  ["values without a sign, farther apart", [["UNLESS OTHERWISE SPECIFIED", 480, 60], [".XX", 480, 70], [".01", 540, 70]]],
+  ["a note close to a size", [["TOLERANCES ±0.3", 170, 312]]],
+  ["words for the decimals and no sign", [["THREE PLACE DECIMAL = .005", 480, 60]]],
+]) {
+  check(`asked, not left out: ${name}`, () => {
+    const got = page("76.200", { notes });
+    assert.equal(general(got).state, "doubt", JSON.stringify(general(got)));
+    assert.equal(got.work.drawing.general_tolerance, undefined);
+  });
+}
+check("a count of places is no tolerance", () => {
+  assert.equal(general(page("60", { notes: [["4X 3/8-16 UNC 2 PLACES", 480, 60]] })).state, "none");
+});
+check("two tolerances for angles: the others are read, and each angle says it", () => {
+  const got = page("60", { rows: usual({ tolerances: ["UNLESS OTHERWISE SPECIFIED", "THREE PLACE DECIMAL ±.005", "ANGULAR: MACH ±1° BEND ±2°"] }), unit: "inch" });
+  assert.equal(general(got).state, "read", JSON.stringify(general(got)));
+  assert.deepEqual(rules(got), { decimals3: [0.005, -0.005] });
+  const angle = { kind: "angle", value: 45, text: "45°", unit: "degree", tolerance: null, name: null };
+  assert.match(generalAt(angle, got.work.drawing), /^No general tolerance: .*ANGULAR: MACH ±1° BEND ±2°/);
+  assert.equal(general(page("60", { notes: [["ANGULAR: MACH ±1° BEND ±2°", 480, 60]] })).state, "doubt");
+});
+check("a picture on the page can hold the block, and the page says so", () => {
+  const got = page("60", { more: (c) => { c.pictures = 0.4; } });
+  assert.match(generalLine(got.work.drawing, got.result), /^The page found no general tolerance on the drawing\. None is assumed\. A picture .* not read/);
+});
+check("SEE NOTE is no material: the note has it", () => {
+  for (const [words, note, text, others] of [
+    ["SEE NOTE 1", "1. ALUMINUM 6061-T6", null, ["ALUMINUM 6061-T6"]],
+    ["SEE NOTES", "MATERIAL: ALUMINUM 6061", "ALUMINUM 6061", []],
+    ["SEE NOTE 2", "1. ALUMINUM 6061-T6", null, []],
+    ["AS NOTED", null, null, []],
+    ["SIEHE HINWEIS 1", "1. S235JR", null, ["S235JR"]],
+  ]) {
+    const { work, result } = page("60", { rows: usual({ material: words }), notes: note ? [[note, 480, 60]] : [] });
+    assert.deepEqual([work.drawing.title_block.material, result.title.material.others, result.title.material.says], [text, others, text ? null : words], words);
+  }
+});
+check("another page: what the person said goes along, what page 1 says is only offered", () => {
+  const mine = { from: "person", text: "±0.07", ...typed("±0.07", "mm") };
+  for (const [was, now] of [[null, undefined], [mine, mine], [{ ...mine, from: "assumed" }, { ...mine, from: "assumed" }]]) {
+    const one = page("60", { notes: [["GENERAL TOLERANCES ±0.3", 480, 60]] });
+    if (was) one.work.drawing.general_tolerance = was;
+    const two = page("60");
+    two.work.drawing.page.number = 2;
+    app.work = one.work;
+    carryGeneral(one.work, one.result, two.work);
+    app.work = two.work;
+    assert.deepEqual(two.work.drawing.general_tolerance, now);
+    assert.match(generalLine(two.work.drawing, two.result), now ? /±0\.07/ : /found no general tolerance on this page\. None is assumed\. Page 1 says: GENERAL TOLERANCES ±0\.3\./);
+  }
 });
 
 if (failed) {

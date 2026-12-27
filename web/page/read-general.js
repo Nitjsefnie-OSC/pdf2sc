@@ -31,6 +31,8 @@ const FILLER = new Set(("SPECIFIED NOTED STATED GIVEN SHOWN INDICATED NOT WHERE 
   + "DIMENSIONS DIMENSION DIMS DIM SIZES IN INCHES INCH MM MILLIMETERS MILLIMETRES UNTOLERANCED WITHOUT PER ACC ACCORDING APPLY INTERPRET "
   + "DIMENSIONING TOLERANCING DRAWING DEGREES NACH FÜR ALLE MASSE NICHT ANDERS ANGEGEBEN TOLERANZANGABE TOLERIERTE TOLERIERUNG ANGABEN IST SIND").split(" "));
 const UNITS = { MM: "mm", MILLIMETERS: "mm", MILLIMETRES: "mm", INCH: "inch", INCHES: "inch" };
+// What only a table of tolerances has: .XX, or PLACE DECIMAL. With a number that is not understood it is asked.
+const TABLE = /(?:^|[^A-Z\d])X{0,3}[.,]X{1,5}(?![A-Z\d])|\bPLACES?[ -]DEC/i;
 const LONG = 500; // letters of the text in the file (docs/format.md)
 const MOST = 12; // values in it
 
@@ -45,10 +47,10 @@ function limits({ value, unit = "", minutes }, angle) {
 }
 
 // What one text says. `rules`: {for, places, upper, lower}; `label`: what it names without a value behind it; `free`: a value
-// that belongs to nothing in this text; `unknown`: what is not known here. `open`: the text as a whole speaks of tolerances.
+// that belongs to nothing in this text; `unknown`: what is not known here; `turns`: of each value, whether it is in degrees. `open`: the text as a whole speaks of tolerances.
 export function statement(given, open = false) {
   const text = tidy(given).replace(/^\d{1,2}[.)] /, "").slice(0, LONG);
-  const out = { rules: [], standard: null, label: null, free: null, speaks: open, unless: false, reads: false, unknown: [], units: new Set() };
+  const out = { rules: [], standard: null, label: null, free: null, speaks: open, unless: false, reads: false, angular: false, turns: [], unknown: [], units: new Set() };
   let at = 0;
   let subject = null;
   const take = (pattern) => {
@@ -60,11 +62,13 @@ export function statement(given, open = false) {
   const name = (what, places = null) => {
     // DECIMALS .XX and LINEAR .XX are one name; DECIMALS AND FRACTIONS are two for one value.
     if (subject && !(what === "decimals" && ["decimals", "all"].includes(subject.for) && subject.places === null)) out.unknown.push("two names for one value");
+    if (what === "angle") out.angular = true;
     subject = { for: what, places };
   };
   const value = (m) => {
     const own = (m.groups.unit ?? "").toUpperCase();
     const turned = /°|DEG|'/.test(own);
+    out.turns.push(turned);
     const what = subject ?? { for: turned ? "angle" : "all", places: null };
     const angle = what.for === "angle";
     const length = /MM|IN|"/.test(own);
@@ -119,16 +123,14 @@ export function statement(given, open = false) {
   return out;
 }
 
-// Each rule once; null when two of them do not say the same.
-function merged(rules) {
-  const by = new Map();
-  for (const r of rules) {
-    const key = `${r.for} ${r.places}`;
-    const old = by.get(key);
-    if (old && (old.upper !== r.upper || old.lower !== r.lower)) return null;
-    by.set(key, r);
-  }
-  return [...by.values()];
+const sameKey = (a, b) => a.for === b.for && a.places === b.places;
+// Do two rules speak of some of the same sizes? One for all does of each length, one for decimals of each number of them.
+const overlap = (a, b) => sameKey(a, b) || (a.for !== "angle" && b.for !== "angle" && (a.for === "all" || b.for === "all" || (a.for === b.for && (a.places === null || b.places === null))));
+// Each rule once; null when two that meet do not say the same.
+function merged(rules, meet) {
+  const all = [...new Map(rules.map((r) => [`${r.for} ${r.places} ${r.upper} ${r.lower}`, r])).values()];
+  const differ = (a, b) => meet(a, b) && (a.upper !== b.upper || a.lower !== b.lower);
+  return all.length > 50 || all.some((a, i) => all.slice(0, i).some((b) => differ(a, b))) ? null : all;
 }
 const nothing = (r) => !r.upper && !r.lower;
 
@@ -136,7 +138,7 @@ const HOW = "Type it as ±0.2, or .XX ±.01 .XXX ±.005, or ISO 2768-m.";
 // What a person types, as it stands on a drawing: {rules, standard} or {error}.
 export function typed(text, unit) {
   const s = statement(text, true);
-  const rules = merged(s.rules);
+  const rules = merged(s.rules, sameKey); // the narrower rule wins: the person has said both
   if (s.unknown.length) return { error: `This is not understood: ${s.unknown[0].slice(0, 40)}. ${HOW}` };
   if (!rules) return { error: "Two values are given for the same sizes." };
   if (rules.length && s.standard) return { error: "Type the values or the standard, not both." };
@@ -178,6 +180,9 @@ function namesOf(v, labels, runs) {
   const beside = runs.filter((r) => row(r) && r.x1 < v.x0 + 0.2 * v.size && v.x0 - r.x1 < 15 * v.size).sort((a, b) => b.x1 - a.x1)[0];
   const left = labels.filter(({ r }) => r === beside);
   if (beside && !left.length) return [];
+  // A name can also stand on the right: ±0.5 | .XX below TOLERANCES.
+  const next = !left.length && runs.filter((r) => row(r) && r.x0 > v.x1 - 0.2 * v.size && r.x0 - v.x1 < 4 * v.size).sort((a, b) => a.x0 - b.x0)[0];
+  if (next && (labels.some(({ r }) => r === next) || statement(next.text).unknown.length)) return [];
   const above = labels.filter(({ r }) => same(r, v) && r.y - v.y > 0.7 * v.size && r.y - v.y < 2.6 * v.size && r.x0 < v.x1 && r.x1 > v.x0);
   return [...left, ...above];
 }
@@ -196,15 +201,16 @@ const NEVER = new Set(["frame", "finish", "letter", "joined", "second", "strange
 const placed = (s) => s.rules.some((x) => x.for === "decimals" && x.places !== null);
 const strong = (s) => Boolean(s.speaks || s.unless || s.standard || placed(s));
 
-// Sorts the texts: {used, weak, labels, frees}, and tells `doubt` which ones it cannot take.
+// Sorts the texts: {used, weak, labels, frees, angles}, and tells `doubt` which ones it cannot take.
 function sorted(list, runs, title, changed, doubt) {
-  const out = { used: [], weak: [], labels: [], frees: [] };
+  const out = { used: [], weak: [], labels: [], frees: [], angles: [] };
   for (const { r, s } of list) {
     const says = s.rules.length > 0 || Boolean(s.standard);
     if ((says || s.free) && changed(r)) doubt(r, "changes");
+    else if (s.unknown.length && !s.standard && s.turns.length && s.turns.every(Boolean) && (s.angular || title(r))) out.angles.push(r); // MACH ±1° BEND ±2°
     else if (s.unknown.length) {
       // UNLESS OTHERWISE SPECIFIED, FINISH 125 says nothing about tolerances; HOLE TOLERANCE ±.002 does.
-      if (s.standard || (s.speaks && /\d/.test(r.text)) || placed(s) || (s.unless && s.rules.length && s.unknown.length < 3)) doubt(r, "words");
+      if (s.standard || (s.speaks && /\d/.test(r.text)) || placed(s) || (s.unless && s.rules.length && s.unknown.length < 3) || (TABLE.test(r.text) && /\d/.test(r.text))) doubt(r, "words");
     } else if ((says || s.free) && goesOn(r, runs)) doubt(r, "words");
     else if (says && !title(r) && under(r, s, runs)) doubt(r, "alone");
     else if (says) out[strong(s) ? "used" : "weak"].push({ r, s });
@@ -214,41 +220,83 @@ function sorted(list, runs, title, changed, doubt) {
   return out;
 }
 
-// The general tolerance of the sheet: {state, text, rules, standard, unit, place, doubts: [{text, why}]}. Only with the state
-// "read" it is filled in; with "doubt" the page shows the texts and asks. `others`: the texts that are no sizes, with their
-// reason (read-sheet.js), so no size at a line of its own is ever asked here. `units`: those that the drawing names.
+// What some texts say together: {rules, standard}; null when they do not agree.
+function together(list) {
+  const rules = merged(list.flatMap(({ s }) => s.rules), overlap);
+  const standards = [...new Set(list.map(({ s }) => s.standard).filter(Boolean))];
+  const clear = rules && rules.length <= MOST && standards.length < 2 && !(standards.length && rules.length) && !rules.some(nothing);
+  return clear ? { rules, standard: standards[0] ?? null } : null;
+}
+const wordsOf = (list) => [...new Set(list.map(({ r, name }) => [name && tidy(name.text), tidy(r.text)].filter(Boolean).join(" ")))].join("; ").slice(0, LONG);
+
+// The sides of a sheet that contradicts itself, to choose one: each with all texts that agree with it, and in `use` what it says.
+function sidesOf(sure) {
+  const list = sure.slice(0, 24);
+  const common = list.filter((a) => list.every((b) => together([a, b])));
+  const sides = [];
+  for (const a of list.filter((x) => !common.includes(x))) {
+    const side = sides.find((o) => together([...o, a]));
+    if (side) side.push(a);
+    else sides.push([a]);
+  }
+  return sides.map((side) => {
+    const all = list.filter((x) => side.includes(x) || common.includes(x));
+    const use = together(all);
+    return { text: wordsOf(all), why: "two", ...(use && { use }) };
+  });
+}
+
+// The general tolerance of the sheet: {state, text, rules, standard, unit, place, angles, doubts: [{text, why, use}]}. Only
+// with the state "read" it is filled in; with "doubt" the page shows the texts and asks. `angles`: texts about angles that are
+// not clear, while the rest is. `others`: the texts that are no sizes, with their reason (read-sheet.js), so no size at a
+// line of its own is ever asked here. `units`: those that the drawing names.
 export function generalOf(runs, others, units) {
   const doubts = [];
   const doubt = (r, why) => doubts.push({ text: tidy(r.text).slice(0, 120), why });
   const list = runs.filter((r) => others.has(r) && !NEVER.has(others.get(r)) && (!r.frame || others.get(r) === "title") && r.text.length < LONG)
     .map((r) => ({ r, s: statement(r.text) }));
-  const { used, weak, labels, frees } = sorted(list, runs, (r) => others.get(r) === "title", list.some(({ s }) => strong(s)) ? changesOf(runs) : () => false, doubt);
+  const { used, weak, labels, frees, angles } = sorted(list, runs, (r) => others.get(r) === "title", list.some(({ s }) => strong(s)) ? changesOf(runs) : () => false, doubt);
+  // Texts that a size close by has taken to itself (read-beside.js). They are never used, only asked when nothing else is found.
+  const besides = runs.filter((r) => others.get(r) === "joined" && r.text.length < LONG).map((r) => ({ r, s: statement(r.text) }));
+  const nameless = [];
+  const named = new Set();
   for (const v of frees.slice(0, 200)) {
     const found = namesOf(v.r, labels.slice(0, 200), runs);
     const label = found[0]?.s.label;
     const what = label?.for === "all" && v.s.free.turned ? { for: "angle", places: null } : label;
     const { upper, lower, turned } = v.s.free;
+    for (const { r } of found) named.add(r);
     if (found.length === 1 && (what.for === "angle" || !turned)) used.push({ r: v.r, name: found[0].r, s: { ...v.s, rules: [{ ...what, upper, lower }], speaks: found[0].s.speaks } });
     else if (found.length || others.get(v.r) === "title") doubt(v.r, "alone");
+    else nameless.push(v.r);
   }
+  const away = (a, b) => Math.hypot(...middle(a).map((c, i) => c - middle(b)[i])) / a.size;
+  // A value without a name beside one that has one, or beside a name: a part of the same table.
+  const table = [...used, ...labels].slice(0, 200);
+  for (const r of nameless) if (table.some((o) => away(r, o.r) < 8)) doubt(r, "alone");
   // ANGLES ±1° alone can speak of one place; near other words about tolerances it is general.
-  const anchors = [...used, ...labels, ...list].filter(({ s }) => strong(s)).map(({ r }) => r);
-  const near = (r) => anchors.some((o) => Math.hypot(...middle(o).map((c, i) => c - middle(r)[i])) < 25 * r.size);
+  const anchors = [...used, ...labels, ...list, ...besides].filter(({ s }) => strong(s)).map(({ r }) => r);
+  const near = (r) => anchors.some((o) => away(r, o) < 25);
+  // .XXX without a value: it was not found. One letter X can be anything.
+  for (const { r, s } of labels) {
+    if (named.has(r) || !near(r)) continue;
+    if (s.label.for === "decimals" && !/^X$/i.test(tidy(r.text))) doubt(r, "empty");
+    else if (s.label.for === "angle") angles.push(r);
+  }
   const sure = [...used, ...weak].filter(({ r }) => near(r));
   for (const { r } of used.filter((u) => !sure.includes(u))) doubt(r, "alone");
-  const none = { text: "", rules: [], standard: null, unit: null, place: null };
+  if (angles.length && (!sure.length || sure.some(({ s }) => s.rules.some((x) => x.for === "angle")))) for (const r of angles.splice(0)) doubt(r, "words");
+  const none = { text: "", rules: [], standard: null, unit: null, place: null, angles: angles.map((r) => tidy(r.text).slice(0, 120)).slice(0, 3) };
   if (!sure.length) {
     if (!doubts.length) for (const { r, s } of labels) if (s.speaks) doubt(r, "empty");
+    if (!doubts.length) for (const { r, s } of besides) if (s.speaks || s.standard || TABLE.test(r.text) || (s.unless && s.rules.length)) doubt(r, "beside");
     return { state: doubts.length ? "doubt" : "none", ...none, doubts: doubts.slice(0, 6) };
   }
-  const rules = merged(sure.flatMap(({ s }) => s.rules));
-  const standards = [...new Set(sure.map(({ s }) => s.standard).filter(Boolean))];
-  const named = [...new Set(sure.flatMap(({ s }) => [...s.units]))];
-  const text = [...new Set(sure.map(({ r, name }) => [name && tidy(name.text), tidy(r.text)].filter(Boolean).join(" ")))].join("; ").slice(0, LONG);
-  const whole = (why) => doubts.push({ text: text.slice(0, 120), why });
-  const clear = rules && rules.length <= MOST && standards.length < 2 && !(standards.length && rules.length) && !rules.some(nothing);
-  if (!clear) whole("two");
-  if (new Set([...units, ...named]).size > 1) whole("unit");
+  const clear = together(sure);
+  const inUnits = [...new Set(sure.flatMap(({ s }) => [...s.units]))];
+  const text = wordsOf(sure);
+  if (!clear) doubts.unshift(...sidesOf(sure));
+  if (new Set([...units, ...inUnits]).size > 1) doubts.unshift({ text: text.slice(0, 120), why: "unit" });
   const place = sure.every(({ r }) => others.get(r) === "title") ? "in the title block" : "on the drawing";
-  return { ...none, state: doubts.length ? "doubt" : "read", text, ...(clear && { rules, standard: standards[0] ?? null }), unit: named[0] ?? null, place, doubts: doubts.slice(0, 6) };
+  return { ...none, state: doubts.length ? "doubt" : "read", text, ...clear, unit: inUnits[0] ?? null, place, doubts: doubts.slice(0, 6) };
 }

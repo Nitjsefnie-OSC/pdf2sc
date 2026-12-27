@@ -29,6 +29,9 @@ const FITS = {
   revision: (t) => /^(?:[A-Z]{1,2}|\d{1,3}|[A-Z]\d{1,2}|\d\.\d)$/i.test(t),
   material: (t) => /[A-Z\d]{2}/i.test(t),
 };
+// SEE NOTE 1, AS NOTED: no value, it stands somewhere else.
+const POINTER = /^(?:(?:SEE|SIEHE|REFER TO)(?= |$)|(?:AS )?(?:NOTED|SPECIFIED)\b|(?:AS )?PER (?:NOTES?|LIST|BOM|TABLE)\b|NOTES? ?\d*$)/i;
+const NOTE = /(?:NOTES?|HINWEIS|ANMERKUNG)(?: NO\.?)? ?(\d{1,2})$/i;
 const fits = (field, t) => t.length <= 200 && FITS[field](t) && !/±/.test(t) && !DATE.test(t) && !strange(t);
 
 // The lines around a place, as a box; null when one side is open.
@@ -75,7 +78,8 @@ function around(one, block, grid) {
   return [{ o, sure: rows }];
 }
 
-// {part_name, drawing_number, revision, material}, each {text, others}. `text` is filled in, or null; `others` are offered.
+// {part_name, drawing_number, revision, material}, each {text, others, says}. `text` is filled in, or null; `others` are
+// offered; `says`: a pointer such as SEE NOTE 1, when nothing is filled in.
 export function titleOf({ runs, others, lines, way }) {
   const turn = (-way * Math.PI) / 180;
   const up = ([x, y]) => [x * Math.cos(turn) - y * Math.sin(turn), x * Math.sin(turn) + y * Math.cos(turn)];
@@ -85,8 +89,10 @@ export function titleOf({ runs, others, lines, way }) {
   const changed = changesOf(runs);
   const found = { part_name: [], drawing_number: [], revision: [], material: [] };
   const taken = new Set();
+  const says = {};
   const add = (field, text, sure) => {
-    if (fits(field, text)) found[field].push({ text, sure });
+    if (POINTER.test(text)) says[field] ??= text.slice(0, 60);
+    else if (fits(field, text)) found[field].push({ text, sure });
   };
   for (const one of block) {
     const label = labelOf(one.text);
@@ -107,11 +113,19 @@ export function titleOf({ runs, others, lines, way }) {
     const value = label?.may && text.slice(label.m[0].length).match(/^ ?: ?(.+)$/)?.[1];
     if (value && !changed(r)) add(label.field, value, !MORE.test(value));
   }
+  // The note that SEE NOTE 1 names is offered: it can say more than this one thing.
+  for (const [field, text] of Object.entries(says)) {
+    const number = text.match(NOTE)?.[1];
+    for (const r of number ? runs : []) {
+      const note = others.has(r) && r.text.length <= 200 && tidy(r.text).match(/^(\d{1,2})[.)] ?(\S.*)$/);
+      if (note && Number(note[1]) === Number(number) && !labelOf(note[2])) add(field, note[2], false);
+    }
+  }
   const bare = block.filter((o) => !taken.has(o) && !isLabel(o.text) && /[A-ZÄÖÜ]{3}/i.test(o.text) && o.text.length <= 60 && fits("part_name", o.text) && !statement(o.text).standard)
     .sort((a, b) => b.r.size - a.r.size || a.at[1] - b.at[1]).map(({ text }) => ({ text }));
   return Object.fromEntries(Object.entries(found).map(([field, list]) => {
     const sure = [...new Set(list.filter((x) => x.sure).map((x) => x.text))];
-    if (sure.length === 1) return [field, { text: sure[0], others: [] }];
-    return [field, { text: null, others: [...new Set([...list, ...(field === "part_name" ? bare : [])].map((x) => x.text))].slice(0, 5) }];
+    if (sure.length === 1) return [field, { text: sure[0], others: [], says: null }];
+    return [field, { text: null, others: [...new Set([...list, ...(field === "part_name" ? bare : [])].map((x) => x.text))].slice(0, 5), says: says[field] ?? null }];
   }));
 }

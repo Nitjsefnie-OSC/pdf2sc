@@ -13,7 +13,7 @@ const TABLES = {
     v: [null, 0.5, 1, 1.5, 2.5, 4, 6, 8],
   },
   13920: {
-    least: 2,
+    above: 2, // not at 2 itself
     to: [30, 120, 400, 1000, 2000, 4000, 8000, 12000, 16000, 20000, Infinity],
     A: [1, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9],
     B: [1, 2, 2, 3, 4, 6, 8, 10, 12, 14, 16],
@@ -31,6 +31,6 @@ export function byStandard(standard, { kind, value, unit }) {
   if (kind === "angle") return { none: `${standard} gives it by the length of the shorter side: look it up there` };
   if (kind === "radius" && number === "2768") return { none: `${standard} has a table of its own for radii: look it up there` };
   if (unit !== "mm") return { none: `${standard} has its values in millimeters` };
-  const limit = value < table.least ? null : table[kindOf][table.to.findIndex((to) => value <= to)] ?? null;
+  const limit = value < table.least || value <= table.above ? null : table[kindOf][table.to.findIndex((to) => value <= to)] ?? null;
   return limit === null ? { none: `${standard} has no value for this size` } : { tolerance: { upper: limit, lower: -limit } };
 }

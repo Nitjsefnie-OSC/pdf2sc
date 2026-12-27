@@ -6,7 +6,7 @@ A general tolerance on the drawing is read and said at each size without one of 
 
 **Recommendation**
 
-- **No silent default.** The page says "No general tolerance on the drawing. None is assumed." and offers some with one press. None is marked as chosen before.
+- **No silent default.** The page says "The page found no general tolerance on the drawing. None is assumed." and offers some with one press. None is marked as chosen before.
 - **What is offered:**
 
 | Drawing in | For | Offered | Why this one |

@@ -44,11 +44,12 @@ await test("the example gives its general tolerance and its material", {}, async
   assert.ok(saved.dimensions.filter((d) => d.value === 120).every((d) => d.tolerance === null), "it changes no size");
 });
 
-// A page with one length and nothing else: made here, no real drawing.
-function plain(words) {
-  const text = words.map(([x, y, t]) => `BT /F1 11 Tf 1 0 0 1 ${x} ${y} Tm (${t}) Tj ET`).join("\n");
-  const body = `0.5 w 100 200 m 316 200 l S 100 200 m 108 201.4 l 108 198.6 l f 316 200 m 308 201.4 l 308 198.6 l f 100 190 m 100 260 l S 316 190 m 316 260 l S\n${text}`;
-  const parts = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 500 400]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>", `<</Length ${body.length}>>stream\n${body}\nendstream`, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>"];
+// Pages with one length each and these words: made here, no real drawing. `box`: a rectangle in the form of PDF.
+const plain = (words, box = "") => pages([words], box);
+function pages(list, box = "") {
+  const bodies = list.map((words) => `0.5 w 100 200 m 316 200 l S 100 200 m 108 201.4 l 108 198.6 l f 316 200 m 308 201.4 l 308 198.6 l f 100 190 m 100 260 l S 316 190 m 316 260 l S ${box}\n${words.map(([x, y, t]) => `BT /F1 11 Tf 1 0 0 1 ${x} ${y} Tm (${t}) Tj ET`).join("\n")}`);
+  const parts = ["<</Type/Catalog/Pages 2 0 R>>", `<</Type/Pages/Kids[${list.map((_, i) => `${4 + 2 * i} 0 R`).join(" ")}]/Count ${list.length}>>`, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
+    ...bodies.flatMap((body, i) => [`<</Type/Page/Parent 2 0 R/MediaBox[0 0 500 400]/Contents ${5 + 2 * i} 0 R/Resources<</Font<</F1 3 0 R>>>>>>`, `<</Length ${body.length}>>stream\n${body}\nendstream`])];
   let out = "%PDF-1.4\n";
   const at = parts.map((p, i) => {
     const place = out.length;
@@ -56,7 +57,7 @@ function plain(words) {
     return String(place).padStart(10, "0");
   });
   const table = out.length;
-  return Buffer.from(`${out}xref\n0 6\n0000000000 65535 f \n${at.map((a) => `${a} 00000 n \n`).join("")}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${table}\n%%EOF\n`, "latin1");
+  return Buffer.from(`${out}xref\n0 ${parts.length + 1}\n0000000000 65535 f \n${at.map((a) => `${a} 00000 n \n`).join("")}trailer<</Size ${parts.length + 1}/Root 1 0 R>>\nstartxref\n${table}\n%%EOF\n`, "latin1");
 }
 
 await test("no general tolerance on the drawing: a choice, saved as assumed", {}, async (h) => {
@@ -64,13 +65,13 @@ await test("no general tolerance on the drawing: a choice, saved as assumed", {}
   await h.choose(drawing);
   await h.says("The page has read this drawing");
   await step(h, 2);
-  assert.match(await h.text("general-text"), /^No general tolerance on the drawing\. None is assumed\.$/);
+  assert.match(await h.text("general-text"), /^The page found no general tolerance on the drawing\. None is assumed\.$/);
   assert.equal(await h.run(`document.querySelectorAll('#general-offers [aria-pressed="true"]').length`), 0, "nothing is chosen before");
   assert.match((await h.rows())[0], /^1 \.500 inch Length/, "the decimals stay");
   assert.ok(!(await h.rows()).some((r) => /general tolerance/i.test(r)));
   await h.picture("none");
   await step(h, 3);
-  assert.match(await h.text("general-saved"), /^No general tolerance on the drawing\. None is assumed\.$/);
+  assert.match(await h.text("general-saved"), /^The page found no general tolerance on the drawing\. None is assumed\.$/);
   let saved = await h.save();
   assert.equal("general_tolerance" in saved.drawing, false);
   assert.equal(saved.dimensions[0].text, ".500");
@@ -107,7 +108,7 @@ await test("no general tolerance on the drawing: a choice, saved as assumed", {}
   await step(h, 2);
   await h.run(`if (!${h.id("general-stands")}.checked) ${h.id("general-stands")}.click()`);
   await h.run(`${h.id("general-form")}.requestSubmit()`);
-  assert.match(await h.text("general-text"), /typed by you from the drawing: ±\.02/);
+  assert.match(await h.text("general-text"), /given by you from the drawing: ±\.02/);
   assert.match((await h.rows())[0], /General tolerance ±0\.02 inch, on the drawing\./);
 
   // An assumed one belongs to its unit.
@@ -116,7 +117,7 @@ await test("no general tolerance on the drawing: a choice, saved as assumed", {}
   await step(h, 1);
   await h.run(`document.querySelector('[name="unit"][value="mm"]').click()`);
   await step(h, 2);
-  assert.match(await h.text("general-text"), /^No general tolerance on the drawing\. None is assumed\. .*went away with the other unit\.$/);
+  assert.match(await h.text("general-text"), /^The page found no general tolerance on the drawing\. None is assumed\. .*went away with the other unit\.$/);
 });
 
 await test("a doubt about the general tolerance is asked", {}, async (h) => {
@@ -130,4 +131,69 @@ await test("a doubt about the general tolerance is asked", {}, async (h) => {
   assert.equal(await shown(h, "general-typed"), true);
   await fits(h, "a phone");
   await h.picture("doubt");
+});
+
+await test("a sheet that contradicts itself: the person says which one counts", {}, async (h) => {
+  await h.choose(await h.file("differ.pdf", plain([[195, 204, "76.20"], [100, 60, "DIMENSIONS IN MM"], [100, 340, "ALL TOLERANCES \\2610.05"], [100, 310, "TWO PLACE DECIMAL \\2610.5"]])));
+  await h.says("The page has read this drawing");
+  await step(h, 2);
+  assert.match(await h.text("general-text"), /not sure about the general tolerance.*None is used/);
+  assert.match(await h.text("general-doubts"), /ALL TOLERANCES ±0\.05: .*TWO PLACE DECIMAL ±0\.5: /);
+  assert.equal(await h.run(`${h.id("general-typed")}.value`), "", "both together are no answer");
+  await fits(h, "two sides");
+  await h.picture("differ");
+  await h.run(`document.querySelector("#general-doubts button").click()`);
+  assert.match(await h.text("general-text"), /given by you from the drawing: ALL TOLERANCES ±0\.05/);
+  assert.match((await h.rows())[0], /General tolerance ±0\.05 mm, on the drawing\./);
+  await step(h, 3);
+  assert.equal((await h.save()).drawing.general_tolerance.from, "person");
+});
+
+await test("another page of the file: what was typed stays, what page 1 says is offered", {}, async (h) => {
+  const size = [[195, 204, "76.2"], [100, 60, "DIMENSIONS IN MM"]];
+  const page = async (n) => {
+    await h.run(`{ const e = ${h.id("page")}; e.value = "${n}"; e.dispatchEvent(new Event("change")); }`);
+    if (await h.run(`${h.id("ask")}.open`)) await h.click("ask-yes"); // something was changed on this page
+    await h.until(`${h.id("page")}.value === "${n}" && !document.querySelector(".panel").inert`);
+    await step(h, 2);
+  };
+  await h.choose(await h.file("two.pdf", pages([[...size, [100, 340, "GENERAL TOLERANCES \\2610.3"]], size])));
+  await h.says("The page has read this drawing");
+  await step(h, 2);
+  await h.click("general-title");
+  await h.type("general-typed", "±0.07");
+  await page(2);
+  assert.match(await h.text("general-text"), /found no general tolerance on this page\. None is assumed\. Page 1 says: GENERAL TOLERANCES ±0\.3\./);
+  assert.equal(await h.run(`${h.id("general-typed")}.value`), "±0.07", "typed and not used: it stays");
+  assert.equal(await shown(h, "general-typed"), true);
+  await h.picture("page-2");
+  await offer(h, "page 1 of this file");
+  assert.match((await h.rows())[0], /General tolerance ±0\.3 mm, on the drawing\./);
+  // What the person says goes along to the next page too.
+  await h.click("general-title");
+  await h.type("general-typed", "±0.07");
+  await h.run(`if (!${h.id("general-stands")}.checked) ${h.id("general-stands")}.click()`);
+  await h.run(`${h.id("general-form")}.requestSubmit()`);
+  await page(1);
+  assert.match(await h.text("general-text"), /given by you from the drawing: ±0\.07\. But the drawing says: GENERAL TOLERANCES ±0\.3\./);
+});
+
+await test("a basic size that is marked by hand stays one", {}, async (h) => {
+  await h.choose(await h.file("basic.pdf", plain([[195, 204, "76.2"], [100, 60, "DIMENSIONS IN MM"], [100, 40, "SCALE 1:1"], [100, 340, "GENERAL TOLERANCES \\2610.3"]], "190 201.5 32 13 re S")));
+  await h.says("The page has read this drawing");
+  await step(h, 2);
+  assert.match((await h.rows())[0], /No general tolerance: a basic size is exact\./);
+  await h.run(`document.querySelector("#list .row").click()`);
+  await h.click("delete");
+  await h.click("ask-yes");
+  await h.says("is deleted");
+  await h.run(`document.querySelector('[data-tool="length"]').click()`);
+  await h.press([100, 200]);
+  await h.press([316, 200]);
+  await h.click("offer");
+  assert.equal(await h.run(`${h.id("role")}.value`), "basic");
+  assert.equal(await shown(h, "role"), true, "what was taken is in sight");
+  await h.click("add");
+  await h.says("Added");
+  assert.match((await h.rows())[0], /No general tolerance: a basic size is exact\./);
 });

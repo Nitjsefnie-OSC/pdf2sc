@@ -17,10 +17,12 @@ const WHY = {
   changes: "it stands in the list of changes",
   words: "it holds words that the page does not know",
   alone: "it is not clear what it belongs to",
+  beside: "it stands close to a size, and can be for this one alone",
   empty: "no value was found for it",
-  two: "it gives more than one value for the same sizes",
+  two: "the drawing also gives another value for the same sizes",
   unit: "it is not clear in which unit it is",
 };
+const before = { sum: "", page: 0, general: null }; // what another page of this file says
 let gone = ""; // an assumed one that went with its unit
 
 // The number of decimals as the drawing shows them: 3 for .500, 0 for 40, "fraction" for 3 7/16; null when that is not clear.
@@ -52,6 +54,22 @@ export function unitChanged({ drawing }) {
   delete drawing.general_tolerance;
 }
 
+// Another page of the same file is opened. What the person chose or typed goes along; what the page before says can be for
+// another part, so it is only offered.
+export function carryGeneral(old, was, work) {
+  const { sha256, page, general_tolerance: g } = old.drawing;
+  if (was?.general?.state === "read") Object.assign(before, { sum: sha256, page: page.number, general: was.general });
+  if (filled === old && open()) filled = work; // typed and not used yet: it stays in the field
+  if (!g || g.from === "drawing") return;
+  if (old.drawing.unit === work.drawing.unit) work.drawing.general_tolerance = g;
+  else gone = g.text;
+}
+const elsewhere = ({ sha256, page, unit }, result) => {
+  const known = before.general && before.sum === sha256 && before.page !== page.number && result?.general?.state !== "read";
+  const found = known && said(before, unit);
+  return found ? { ...found, page: before.page } : null;
+};
+
 const NAME = { all: "", angle: "angles", fraction: "fractions" };
 const nameOf = (r) => (r.for === "decimals" ? (r.places === null ? "decimals" : r.places ? `.${"X".repeat(r.places)}` : "whole numbers") : NAME[r.for]);
 
@@ -78,12 +96,15 @@ export function toleranceOf(d, { general_tolerance: g }) {
 }
 
 // Where a text of the drawing stands is known only as long as the drawing is open.
-const placeOf = (g) => (app.result?.general?.text === g.text && app.result.general.place) || "on the drawing";
+const isRead = (g) => app.result?.general?.state === "read" && app.result.general.text === g.text;
+const placeOf = (g) => (isRead(g) && app.result.general.place) || "on the drawing";
 
 // The line below a size in the list; "" when there is nothing to say.
 export function generalAt(d, drawing) {
   const found = toleranceOf(d, drawing);
   if (!found) return "";
+  const asked = d.kind === "angle" && isRead(drawing.general_tolerance) ? app.result.general.angles : [];
+  if (found.none && asked?.length) return `No general tolerance: the page cannot tell which one the drawing gives for this angle: ${asked.join("; ")}.`;
   if (found.none) return `No general tolerance: ${found.none}.`;
   const { general_tolerance: g } = drawing;
   const value = `${showTolerance(found.tolerance)}${unitSign(d.unit)}`;
@@ -91,15 +112,30 @@ export function generalAt(d, drawing) {
   return `General tolerance ${value}, ${found.by ? `from ${found.by} ` : ""}${placeOf(g)}.`;
 }
 
-const FROM = { drawing: "from the drawing", person: "typed by you from the drawing", assumed: "ASSUMED, not on the drawing" };
+const FROM = { drawing: "from the drawing", person: "given by you from the drawing", assumed: "ASSUMED, not on the drawing" };
 
 // What holds for the whole drawing, in one line: for step 2 and before saving.
-export function generalLine({ general_tolerance: g }, result) {
+export function generalLine(drawing, result) {
+  const { general_tolerance: g } = drawing;
   if (g) return `General tolerance, ${FROM[g.from]}: ${g.text}.`;
   if (result?.general?.state === "read") return `The drawing gives a general tolerance, and your work does not use it: ${result.general.text}.`;
   if (result?.general?.state === "doubt") return "The page is not sure about the general tolerance on the drawing. None is used.";
-  if (result?.state === "read") return "No general tolerance on the drawing. None is assumed.";
+  if (result?.state === "read") {
+    const other = elsewhere(drawing, result);
+    return [`The page found no general tolerance on ${other ? "this page" : "the drawing"}. None is assumed.`, other && `Page ${other.page} says: ${other.text}.`,
+      result.covered && "A picture covers a part of the page, and what stands in it is not read: look there too."].filter(Boolean).join(" ");
+  }
   return "The page cannot read here whether the drawing gives a general tolerance. None is used.";
+}
+
+// A button that takes this tolerance; pressed in when it is the one of now.
+function press(words, tolerance, now = null) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = words;
+  b.setAttribute("aria-pressed", String(now?.from === tolerance.from && now.text === tolerance.text));
+  b.onclick = () => set(tolerance);
+  return b;
 }
 
 export function showGeneral() {
@@ -111,28 +147,27 @@ export function showGeneral() {
   const lines = [generalLine(drawing, result)];
   if (g && read && g.text !== read.text) lines.push(`But the drawing says: ${read.text}.`);
   if (!g && read?.unit && read.unit !== drawing.unit) lines.push(`It is in ${UNITS[read.unit]}, and the drawing is set to ${UNITS[drawing.unit]}.`);
+  if (g && isRead(g) && read?.angles.length) lines.push(`For angles it is not clear: ${read.angles.join("; ")}.`);
   if (gone && !g) lines.push(`${gone} went away with the other unit.`);
   $("general-text").textContent = lines.join(" ");
   $("general").classList.toggle("look", !g || g.from === "assumed" || lines.length > 1);
   $("general-doubts").hidden = !doubt;
-  $("general-doubts").replaceChildren(...(doubt?.doubts ?? []).map(({ text, why }) => {
+  // Of two that differ the person takes one; not while it is open in which unit they are.
+  const unclear = doubt?.doubts.some(({ why }) => why === "unit") || (doubt?.unit && doubt.unit !== drawing.unit);
+  $("general-doubts").replaceChildren(...(doubt?.doubts ?? []).map(({ text, why, use }) => {
     const li = document.createElement("li");
     li.textContent = `${text}: ${WHY[why]}.`;
+    if (use && !unclear) li.append(" ", press("Use this one", { from: "person", text, ...use }));
     return li;
   }));
   $("general-use").hidden = !read || g?.from === "drawing" || !said(result, drawing.unit);
   $("general-none").hidden = !g;
   $("general-title").textContent = g ? "Change the general tolerance" : "Choose a general tolerance";
-  $("general-offers").replaceChildren(...(OFFERS[drawing.unit] ?? []).map(([text, what]) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = `${text} (${what})`;
-    b.setAttribute("aria-pressed", String(g?.from === "assumed" && g.text === text));
-    b.onclick = () => set({ from: "assumed", text, ...typed(text, drawing.unit) });
-    return b;
-  }));
+  const other = elsewhere(drawing, result);
+  const fromPage = other ? [press(`${other.text} (page ${other.page} of this file)`, { from: "person", text: other.text, standard: other.standard, rules: other.rules }, g)] : [];
+  $("general-offers").replaceChildren(...fromPage, ...(OFFERS[drawing.unit] ?? []).map(([text, what]) => press(`${text} (${what})`, { from: "assumed", text, ...typed(text, drawing.unit) }, g)));
   reset();
-  $("general-choose").open = Boolean(doubt);
+  $("general-choose").open = Boolean(doubt || open());
 }
 
 // The field as it stands without a word of the person: with a doubt it holds what was found, to be corrected.
@@ -144,7 +179,9 @@ function reset() {
   filled = app.work;
   const { general_tolerance: g } = app.work.drawing;
   const found = app.result?.general;
-  first = g ? (g.from === "drawing" ? "" : g.text) : found?.state === "doubt" ? found.text || found.doubts[0]?.text || "" : "";
+  // Of two that differ none stands in the field: the person says which one counts.
+  const asks = found?.state === "doubt" && !found.doubts.some(({ why }) => why === "two") ? found.text || found.doubts[0]?.text || "" : "";
+  first = g ? (g.from === "drawing" ? "" : g.text) : asks;
   $("general-typed").value = first;
   $("general-stands").checked = g ? g.from === "person" : found?.state === "doubt"; // else the person says so
   $("general-error").textContent = "";

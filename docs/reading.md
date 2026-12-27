@@ -103,7 +103,7 @@ When a saved work is opened again and an open proposal in it says something else
 
 ## The title block
 
-Name, number, revision and material are filled in when a value stands at its label: in the same text (`MATERIAL: STEEL`), in the same cell, or in the cell beside it when another row of the block is made in the same way. English and German labels are known. A text without a label, such as a name in large letters, is only offered, and so are two different answers, the number of the *part*, and a text that holds a second field. The list of changes is no title block: its letters and dates are never taken. Each value says "From the drawing", and you can change it. An empty field stops nobody.
+Name, number, revision and material are filled in when a value stands at its label: in the same text (`MATERIAL: STEEL`), in the same cell, or in the cell beside it when another row of the block is made in the same way. English and German labels are known. A text without a label, such as a name in large letters, is only offered, and so are two different answers, the number of the *part*, and a text that holds a second field. `SEE NOTE 1` is no value: the page shows it and offers the note with this number, and `MATERIAL: ...` in a note is filled in. The list of changes is no title block: its letters and dates are never taken. Each value says "From the drawing", and you can change it. An empty field stops nobody.
 
 ## The general tolerance
 
@@ -120,9 +120,17 @@ Below each size in step 2 stands what it gets and why: "General tolerance ±0.00
 
 The number of decimals is that of the drawing: `.500` stays `.500` in the list, in the file and in the plugin.
 
-**A text is taken as a whole or not at all.** With one word in it that the page does not know, as in `HOLE TOLERANCE ±.002`, with two values for the same sizes, with a unit that is not the one of the sheet, or in the list of changes, nothing is filled in: the page shows the text and the reason, and you say what holds. A number at a surface sign, in a tolerance frame or beside a size is never asked for this at all.
+**A text is taken as a whole or not at all.** With one word in it that the page does not know, as in `HOLE TOLERANCE ±.002`, with two values for the same sizes, with a unit that is not the one of the sheet, or in the list of changes, nothing is filled in: the page shows the text and the reason, and you say what holds. The same goes for a table that is only half understood: `.XXX` without a value, a value whose name stands on its right, `.XX = .01` without a ±.
 
-When nothing is found, the page says so and assumes nothing. You can choose one with a press. It is then called ASSUMED at each size and in the file.
+**A sheet can contradict itself**, as with `ALL TOLERANCES ±0.05` in a note and `TWO PLACE DECIMAL ±0.5` in the title block. The page does not choose. It shows both sides, each with a button, and uses none until you press one.
+
+**Two for angles**, as in `ANGULAR: MACH ±1° BEND ±2°`: the rest of the table is read, and each angle says that it is not clear which one holds.
+
+A number at a surface sign, in a tolerance frame or beside a size is never asked for this at all.
+
+When nothing is found, the page says so and assumes nothing. It also says when a picture covers a part of the page, or when the only text about tolerances stands close to a size. You can choose one with a press. It is then called ASSUMED at each size and in the file.
+
+On another page of the same PDF, what you chose or typed goes along. What the page before says is offered there and not used by itself: it can be a drawing of another part.
 
 ## How well it works
 

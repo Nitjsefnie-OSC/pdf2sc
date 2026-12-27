@@ -116,9 +116,45 @@ function chain(how, gap) {
   return { content: both(...parts, SCALE), places: list.map((p, n) => ({ ...p, says: says[n] === null ? null : { value: says[n], low: null } })), known: ["100", "60"] };
 }
 
+// Right, changed, copied or missing: what stands at these places.
+function numbers(values, how) {
+  const says = [...values];
+  const i = Math.floor(chance() * says.length);
+  const j = (i + 1) % says.length;
+  if (how === "changed") [says[i], says[j]] = [says[j], says[i]];
+  if (how === "copied") says[i] = says[j];
+  if (how === "missing") says[i] = null;
+  return says;
+}
+const placed = (list, says, y) => list.map(([x0, x1], n) => ({ x0, x1, y: y(n), says: says[n] === null ? null : { value: says[n], low: null } }));
+const gapped = (x0, x1, y, value) => {
+  const [t, m] = [value === null ? "" : String(value), (x0 + x1) / 2];
+  return level(x0, x1, y, "filled", t ? [text(t, m - wide(t, 10) / 2, y + 3.5, 10)] : [], [m - 11, m + 11]);
+};
+
+// Two views side by side, each with a size on the same line, and nothing between them (#48).
+function views(how) {
+  const [a, b, c] = [30, 25, 30].map((v) => 2 * Math.round(from(v, 2.2 * v)));
+  const x = Math.round(from(30, 90));
+  const list = [[x, x + a], [x + a + b, x + a + b + c]];
+  const says = numbers([a / 2, c / 2], how);
+  return { content: both(...list.map(([x0, x1], n) => gapped(x0, x1, 120, says[n])), SCALE), places: placed(list, says, () => 120), known: ["100", "60"] };
+}
+
+// Rows from one edge whose lines touch each other and the outline, as the rules of a table do (#48).
+function steps(how) {
+  const [x, y, by] = [Math.round(from(60, 160)), 90, from(18, 30)];
+  let long = 0;
+  const list = Array.from({ length: 6 }, () => [x, x + (long += 2 * Math.round(from(16, 32)))]);
+  const says = numbers(list.map(([x0, x1]) => (x1 - x0) / 2), how);
+  const outline = { lines: [[[x, 20], [x + long, 20]], [[x, 60], [x + long, 60]], [[x, 20], [x, 60]], [[x + long, 20], [x + long, 60]]] };
+  return { content: both(outline, ...list.map(([x0, x1], n) => gapped(x0, x1, y + by * n, says[n])), SCALE), places: placed(list, says, (n) => y + by * n), known: ["100", "60"] };
+}
+
 const KINDS = {
   ...Object.fromEntries(Object.keys(LIMITS).map((k) => [`rows, ${k}`, () => rows(k)])),
   ...Object.fromEntries(["right", "changed", "copied", "missing"].flatMap((how) => [false, true].map((gap) => [`chains, ${gap ? "with a gap" : "whole line"}, numbers ${how}`, () => chain(how, gap)]))),
+  ...Object.fromEntries([["two views on one line", views], ["rows that touch", steps]].flatMap(([name, make]) => ["right", "changed", "copied", "missing"].map((how) => [`${name}, numbers ${how}`, () => make(how)]))),
 };
 
 const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.6;

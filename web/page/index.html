@@ -18,19 +18,20 @@ fonts or images from another site. The script adds a second policy after loading
 
 <section id="start" aria-label="Open a drawing">
 <div id="drop" class="drop">
-<input id="file" class="covered" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.json,application/pdf,image/png,image/jpeg,application/json">
+<input id="file" class="covered" type="file" multiple accept=".pdf,.json,.heic,.heif,.avif,application/pdf,application/json,image/*">
 <label for="file" class="big">
 <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 4h20l8 8v32H10z"/><path d="M30 4v8h8M24 18v16M17 28l7 7 7-7"/></svg>
 <strong>Drop your drawing here</strong>
-<span>or press to choose it: a PDF or a picture (PNG, JPEG)</span>
+<span>or press to choose it: a PDF or a picture (PNG, JPEG, WebP and others)</span>
 </label>
 </div>
+<p class="try">A screenshot? Paste it here with Ctrl+V, on a Mac with Cmd+V. <button id="paste" type="button" hidden>Paste a picture</button></p>
 <p class="try">No drawing at hand? <button id="example" type="button" disabled>Try an example drawing</button></p>
 <p id="status" role="status">Loading...</p>
 <p class="buttons"><button id="without" type="button" hidden>Start without my saved work</button></p>
-<p class="today"><strong>A PDF from a CAD program: the page reads its sizes by itself, and you confirm each one. On a scan it finds printed sizes too, but it can misread them: it shows each number beside its piece of the picture, and you compare. It cannot read handwriting; you mark what it did not find.</strong></p>
+<p class="today"><strong>A PDF from a CAD program: the page reads its sizes by itself, and you confirm each one. On a scan, a photo or a screenshot it finds printed sizes too, but it can misread them: it shows each number beside its piece of the picture, and you compare. It cannot read handwriting; you mark what it did not find.</strong></p>
 <p class="privacy"><strong>Your drawing stays on your computer.</strong> Nothing is uploaded, and there are no cookies and no tracking.</p>
-<p class="help">Have you saved your work here before? Drop that file (.json) here too, together with its drawing.</p>
+<p class="help">Have you saved your work here before? Drop that file (.json) here too, together with its drawing. A work that was saved with its picture needs no second file.</p>
 </section>
 
 <section id="work" aria-label="Your drawing" hidden>
@@ -54,6 +55,7 @@ fonts or images from another site. The script adds a second policy after loading
 <section id="step-1" aria-labelledby="title-1">
 <h2 id="title-1" tabindex="-1">1. Straighten and set the scale</h2>
 <p id="incomplete" class="caution" hidden><strong>A part of this PDF is damaged or too large, and is not shown.</strong> Compare what you see with the original.</p>
+<p id="first-only" class="caution" hidden><strong>This file holds several pictures, and you see only the first one.</strong></p>
 <p id="pages" hidden><label for="page">Page</label> <select id="page"></select></p>
 <div id="reading" class="result" hidden>
 <p id="reading-text"></p>
@@ -156,7 +158,12 @@ fonts or images from another site. The script adds a second policy after loading
 <p id="summary" class="result"></p>
 <ul id="open-list"></ul>
 <p class="buttons"><button id="save-work" type="button" class="main">Save my work</button></p>
-<p class="help">A small file with your dimensions. The drawing is not in it: keep the two together. To go on later, drop both on this page.</p>
+<p id="together" class="help" hidden>One file with your dimensions and the picture in it. To go on later, drop it on this page. Who has the file sees the picture: share it only if you may.</p>
+<div id="sizes" hidden>
+<p class="buttons"><button id="save-sizes" type="button">Save only the sizes</button></p>
+<p class="help">A small file without the picture. The plugin for SolidCraft takes this one.</p>
+</div>
+<p id="alone" class="help">A small file with your dimensions. The drawing is not in it: keep the two together. To go on later, drop both on this page.</p>
 <p class="help" id="hash-note">The file always holds a fingerprint of your drawing (its hash), so that the page finds the right drawing again; the drawing's file name is in it only if you want that.</p>
 <p><label class="choice"><input id="keep-name" type="checkbox"> Write the drawing's file name into it</label></p>
 <p class="buttons"><button id="save-picture" type="button">Save a picture of the marked drawing</button></p>

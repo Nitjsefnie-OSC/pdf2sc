@@ -11,6 +11,7 @@ pub mod look;
 pub mod num;
 pub mod outer;
 pub mod over;
+pub mod own;
 pub mod page;
 pub mod places;
 pub mod plan;
@@ -79,8 +80,10 @@ pub struct Given {
     pub count: u32,
     pub points: Vec<page::P>,
     pub depth: Option<Depth>,
-    /// Its own tolerance or fit, when SolidCraft can take it.
-    pub own: Option<tolerances::Own>,
+    /// Its tolerance, fit or role, when SolidCraft can take it.
+    pub own: Option<own::Own>,
+    /// The tolerance is the general one of the drawing.
+    pub general: bool,
 }
 
 impl Given {

@@ -13,6 +13,8 @@ pub mod design;
 pub mod file;
 pub mod found;
 pub mod general;
+pub mod holds;
+pub mod iso;
 pub mod kept;
 pub mod manifest;
 pub mod measure;

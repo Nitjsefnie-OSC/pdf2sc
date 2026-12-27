@@ -4,10 +4,11 @@
 
 use crate::build::look::{self, Place};
 use crate::build::num::named;
+use crate::build::own::{asked, is_saved, unit_of};
 use crate::build::plan::Plan;
 use crate::build::sheet::Sheet;
 use crate::build::steps::{Made, filled};
-use crate::build::tolerances::{TOLERANCE, asked, is_saved, unit_of};
+use crate::build::tolerances::TOLERANCE;
 use crate::component::{apply, opened, read_design, run, say, show};
 use crate::panel;
 use crate::part::{self, Part};

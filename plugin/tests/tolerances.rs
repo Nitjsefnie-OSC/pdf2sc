@@ -48,7 +48,7 @@ fn each_tolerance_is_set_or_said_to_be_only_a_note() {
         assert_eq!(plan.tolerated, [THROUGH, WIDTH]);
         for words in [
             "On the dimensions in the sketches: hole_1_diameter (Ø5.5 mm +0.1 -0.05), total_width (64 mm ±0.2).",
-            "Only in the comment of the parameter, because no dimension of a sketch has this size: total_depth (14 mm ±0.3).",
+            "Only in the comment of the parameter, because no dimension of a sketch carries it: total_depth (14 mm ±0.3).",
             "The part has each size as it is written, not the middle of its limits: hole_1_diameter (Ø5.5 mm +0.1 -0.05) is not in the middle of its limits 5.45 mm and 5.6 mm.",
         ] {
             assert!(text.contains(words), "{words}: {text}");
@@ -187,4 +187,88 @@ fn a_part_from_before_is_spoken_of_when_a_tolerance_changes_or_goes() {
     let (mut kept, _) = open(&with(&[(HOLE, tolerance(0.1, -0.1))]), &[]);
     let calls = table::calls(&mut kept, &[]).unwrap();
     assert_eq!(old_parts(&calls, &[]), "");
+}
+
+fn steps(plan: &Plan) -> Vec<&Value> {
+    let mine = plan.steps.iter();
+    mine.filter(|s| s.0 == "sketch.dimension_tolerance")
+        .map(|s| &s.1)
+        .collect()
+}
+
+fn with_general(from: &str, changes: &[(usize, Value)]) -> Value {
+    let mut file = with(changes);
+    file["drawing"]["general_tolerance"] = json!({"from": from, "text": "ALL ±0.3", "standard": null,
+        "rules": [{"for": "all", "places": null, "upper": 0.3, "lower": -0.3}]});
+    file
+}
+
+#[test]
+fn a_size_without_its_own_gets_the_general_tolerance_and_it_is_called_so() {
+    let file = with_general("drawing", &[(WIDTH, tolerance(0.05, -0.05))]);
+    plan_of(&file, |plan, text| {
+        let plus = |size: usize| {
+            let mine = steps(plan).into_iter().find(|a| a["size"] == size);
+            mine.map(|a| a["tolerance"]["plus"].clone())
+        };
+        assert_eq!(plus(WIDTH), Some(json!(0.05)), "its own wins");
+        assert_eq!(plus(THROUGH), Some(json!(0.3)));
+        for words in [
+            "hole_1_diameter (Ø5.5 mm) general tolerance ±0.3 mm of the drawing",
+            "total_width (64 mm ±0.05)",
+        ] {
+            assert!(text.contains(words), "{words}: {text}");
+        }
+        assert!(!text.contains("ASSUMED"), "{text}");
+    });
+}
+
+#[test]
+fn an_assumed_one_is_called_assumed_before_it_is_set() {
+    plan_of(&with_general("assumed", &[]), |plan, text| {
+        assert!(plan.tolerated.contains(&THROUGH));
+        let words =
+            "hole_1_diameter (Ø5.5 mm) ASSUMED general tolerance ±0.3 mm, not on the drawing";
+        assert!(text.contains(words), "{text}");
+    });
+}
+
+#[test]
+fn a_basic_size_is_exact_and_one_for_reference_is_auxiliary() {
+    let role = |name: &str| json!({ "role": name });
+    let file = with_general(
+        "drawing",
+        &[(WIDTH, role("basic")), (THROUGH, role("reference"))],
+    );
+    plan_of(&file, |plan, text| {
+        for (size, role) in [(WIDTH, "exact"), (THROUGH, "auxiliary")] {
+            let all = steps(plan);
+            let step = all.iter().find(|a| a["size"] == size).unwrap();
+            assert_eq!(
+                (&step["role"], &step["tolerance"]),
+                (&json!(role), &Value::Null)
+            );
+        }
+        for words in [
+            "total_width (64 mm) basic, without a tolerance",
+            "hole_1_diameter (Ø5.5 mm) for reference, without a tolerance",
+        ] {
+            assert!(text.contains(words), "{words}: {text}");
+        }
+    });
+}
+
+#[test]
+fn a_size_that_the_general_tolerance_does_not_cover_is_named() {
+    let mut file = with_general("drawing", &[]);
+    file["drawing"]["general_tolerance"]["rules"] =
+        json!([{"for": "decimals", "places": 1, "upper": 0.1, "lower": -0.1}]);
+    plan_of(&file, |plan, text| {
+        assert!(plan.tolerated.contains(&THROUGH) && !plan.tolerated.contains(&WIDTH));
+        let words = "total_width (64 mm): none is given for sizes with no decimals";
+        assert!(
+            text.contains("Without any tolerance: ") && text.contains(words),
+            "{text}"
+        );
+    });
 }

@@ -8,7 +8,7 @@ use super::corners::{Side, Spot, on_axis};
 use super::num::{Num, named};
 use super::page::Role;
 use super::sides::toward;
-use super::tolerances::{CURVE, DIMENSION, Held, Owns, TOLERANCE, tolerance};
+use super::tolerances::{CURVE, DIMENSION, Held, Owned, Owns, TOLERANCE, tolerance};
 use crate::file::Kind;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -84,8 +84,11 @@ impl Script {
     pub fn new(sizes: &[Given]) -> Self {
         let of = |kind: Kind| {
             let mine = sizes.iter().filter(|s| s.kind == kind);
-            mine.filter_map(|s| Some((s.size, (s.value, s.own.clone()?))))
-                .collect()
+            let owned = |s: &Given| {
+                let (long, own, general) = (s.value, s.own.clone()?, s.general);
+                Some((s.size, Owned { long, own, general }))
+            };
+            mine.filter_map(owned).collect()
         };
         Script {
             lengths: of(Kind::Length),
@@ -123,7 +126,7 @@ impl Script {
                         "sketch.circle.center",
                         json!({"center": place(i, centre), "diameter": wide.text()}),
                     );
-                    let own = wide.only().and_then(|s| Some((s, &self.diameters.get(&s)?.1)));
+                    let own = wide.only().and_then(|s| Some((s, &self.diameters.get(&s)?.own)));
                     if let Some((size, own)) = own {
                         self.steps.push(tolerance(size, own));
                         self.tolerated.insert(size);

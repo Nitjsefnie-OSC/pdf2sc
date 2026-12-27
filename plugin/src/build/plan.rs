@@ -96,28 +96,42 @@ fn left_out(file: &File, sizes: &[Given], steps: &[Step]) -> Vec<String> {
     out
 }
 
-/// With more steps than this the part is built without the dimensions that only carry a tolerance: one click has
+/// With more steps than this the part is built with fewer of the dimensions that only carry a tolerance: one click has
 /// room for only so many calls, and the part comes first.
 const MANY: usize = 200;
 
-/// `first`: in first-angle projection.
-fn drawn(file: &File, first: bool) -> Res<Plan> {
-    let plan = with(file, first, true)?;
-    if plan.steps.len() > MANY && !plan.tolerated.is_empty() {
-        return with(file, first, false);
-    }
-    Ok(plan)
+/// Which tolerances go onto dimensions. Fewer make a shorter plan; the others stay in the comments.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Which {
+    All,
+    /// Not the general one.
+    Own,
+    None,
 }
 
-fn with(file: &File, first: bool, tolerances: bool) -> Res<Plan> {
+/// `first`: in first-angle projection.
+fn drawn(file: &File, first: bool, which: Which) -> Res<Plan> {
+    let plan = with(file, first, which)?;
+    if plan.steps.len() <= MANY || plan.tolerated.is_empty() {
+        return Ok(plan);
+    }
+    match which {
+        Which::All => drawn(file, first, Which::Own),
+        _ => with(file, first, Which::None),
+    }
+}
+
+fn with(file: &File, first: bool, which: Which) -> Res<Plan> {
     let d = &file.drawing;
     if d.lines.is_none() {
         return Err(stop("no lines of the drawing in the file", ""));
     }
     let turn = Turn::new(d.turn)?;
     let mut sizes = given(file, &turn)?;
-    if !tolerances {
-        sizes.iter_mut().for_each(|s| s.own = None);
+    for s in &mut sizes {
+        if which == Which::None || (which == Which::Own && s.general) {
+            s.own = None;
+        }
     }
     let groups = groups(d, &turn);
     let wide = if turn.sin == 0.0 {
@@ -160,9 +174,13 @@ fn with(file: &File, first: bool, tolerances: bool) -> Res<Plan> {
 
 /// The plan of the part, or why there is none.
 pub fn plan(file: &File) -> Res<Plan> {
-    let ways = || [false, true].map(|first| drawn(file, first));
+    plan_with(file, Which::All)
+}
+
+pub fn plan_with(file: &File, which: Which) -> Res<Plan> {
+    let ways = || [false, true].map(|first| drawn(file, first, which));
     let out = match *file.drawing.projection {
-        Some(p) => drawn(file, p == Projection::First),
+        Some(p) => drawn(file, p == Projection::First, which),
         // Only when the answer makes a difference has somebody to give it.
         None => match ways() {
             [Ok(one), Ok(other)] if one.same(&other) => Ok(one),

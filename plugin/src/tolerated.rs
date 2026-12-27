@@ -2,40 +2,74 @@
 //! the part has when the drawing gives limits. No tolerance is left out without a word.
 //! Provenance: original code.
 
-use crate::build::given::{fit_beside, is_reference};
 use crate::build::plan::Plan;
 use crate::design::Parameter;
 use crate::file::{Kind, Tolerance};
+use crate::general::Role;
+use crate::holds::{Whole, its_fit};
 use crate::kept::{Kept, Size};
 use crate::measure::tidy;
 use crate::part::called;
 use crate::row::{Call, Row};
 use crate::short;
 
-/// Whether the drawing says of this very size how far it may be off, or that it is only for reference.
-fn has_own(size: &Size) -> bool {
-    let words = size.beside.as_deref().unwrap_or("");
-    let fits = size.kind == Kind::Diameter && fit_beside(words).is_some();
-    size.kind != Kind::Note && (size.tolerance.is_some() || fits || is_reference(words))
+/// The tolerance in numbers that holds for the size: its own, else the general one.
+fn numbers(size: &Size) -> Option<Tolerance> {
+    match (&size.role, size.tolerance, &size.general) {
+        (Some(_), ..) => None,
+        (_, Some(t), _) => Some(t),
+        (_, _, Some(Whole::Gives { tolerance, .. })) => Some(*tolerance),
+        _ => None,
+    }
+}
+
+/// Whether there is something to say: how far the size may be off, or that it is for reference or a basic one.
+fn has_any(size: &Size) -> bool {
+    let fits = its_fit(size.kind, size.beside.as_deref().unwrap_or("")).is_some();
+    let says = size.tolerance.is_some() || numbers(size).is_some() || fits || size.role.is_some();
+    size.kind != Kind::Note && says
 }
 
 /// The sizes with what the drawing says beside them; the tolerance in numbers stands in the size already.
 fn names(kept: &Kept, rows: &[Row], all: &[usize]) -> String {
     let one = |i: &usize| {
-        let words = kept.sizes[*i].beside.as_deref().unwrap_or("");
+        let size = &kept.sizes[*i];
         let name = called(rows, *i);
-        if is_reference(words) {
-            return format!("{name} for reference, without a tolerance");
+        match size.role {
+            Some(Role::Reference) => return format!("{name} for reference, without a tolerance"),
+            Some(Role::Basic) => return format!("{name} basic, without a tolerance"),
+            None => {}
         }
-        fit_beside(words).map_or(name.clone(), |fit| format!("{name} {fit}"))
+        let general = size.general.as_ref().zip(size.unit);
+        if let Some(text) = general.and_then(|(g, unit)| g.text(unit)) {
+            return format!("{name} {text}");
+        }
+        let fit = its_fit(size.kind, size.beside.as_deref().unwrap_or(""));
+        fit.map_or(name.clone(), |fit| format!("{name} {fit}"))
     };
     let all: Vec<String> = all.iter().map(one).collect();
-    short(&all.join(", "), 400)
+    short(&all.join(", "), 1200)
 }
 
-/// The sizes of the part with a tolerance of their own: those that a dimension carries, and the others.
+/// The sizes of the part that the general tolerance says nothing for, each with the reason.
+fn without(kept: &Kept, plan: &Plan, rows: &[Row]) -> String {
+    let mine = plan.sizes.iter().filter_map(|i| {
+        let size = kept.sizes.get(*i).filter(|s| !has_any(s))?;
+        match &size.general {
+            Some(Whole::None(why)) => Some(format!("{}: {why}", called(rows, *i))),
+            _ => None,
+        }
+    });
+    let mine: Vec<String> = mine.collect();
+    if mine.is_empty() {
+        return String::new();
+    }
+    format!(" Without any tolerance: {}.", short(&mine.join("; "), 500))
+}
+
+/// The sizes with a tolerance or a role: those that a dimension carries, and the others.
 fn sorted(kept: &Kept, plan: &Plan) -> (Vec<usize>, Vec<usize>) {
-    let mine = (0..kept.sizes.len()).filter(|i| has_own(&kept.sizes[*i]));
+    let mine = (0..kept.sizes.len()).filter(|i| has_any(&kept.sizes[*i]));
     mine.partition(|i| plan.tolerated.contains(i))
 }
 
@@ -66,10 +100,10 @@ fn as_written(kept: &Kept, plan: &Plan, rows: &[Row]) -> String {
     let mine = plan.sizes.iter().filter_map(|i| {
         let size = kept.sizes.get(*i)?;
         let unit = size.unit?.sign();
-        limits(&called(rows, *i), size.value?, size.tolerance?, unit)
+        limits(&called(rows, *i), size.value?, numbers(size)?, unit)
     });
     let mine: Vec<String> = mine.collect();
-    let some = |i: &usize| kept.sizes.get(*i).is_some_and(|s| s.tolerance.is_some());
+    let some = |i: &usize| kept.sizes.get(*i).is_some_and(|s| numbers(s).is_some());
     if mine.is_empty() && !plan.sizes.iter().any(some) {
         return String::new();
     }
@@ -80,7 +114,7 @@ fn as_written(kept: &Kept, plan: &Plan, rows: &[Row]) -> String {
     format!("{text}: {}.", short(&mine.join("; "), 500))
 }
 
-/// The line before the part is built; empty when no size has a tolerance of its own.
+/// The line before the part is built; empty when no size has one.
 pub fn before(kept: &Kept, plan: &Plan, rows: &[Row]) -> String {
     let (set, notes) = sorted(kept, plan);
     let mut out = String::new();
@@ -92,23 +126,22 @@ pub fn before(kept: &Kept, plan: &Plan, rows: &[Row]) -> String {
     }
     if !notes.is_empty() {
         out += &format!(
-            " Only in the comment of the parameter, because no dimension of a sketch has this size: {}.",
+            " Only in the comment of the parameter, because no dimension of a sketch carries it: {}.",
             names(kept, rows, &notes)
         );
     }
+    out += &without(kept, plan, rows);
     if out.is_empty() {
         return out;
     }
-    format!(
-        "Tolerances of the drawing.{out}{}",
-        as_written(kept, plan, rows)
-    )
+    format!("Tolerances.{out}{}", as_written(kept, plan, rows))
 }
 
 /// The part of the result about them: how many are set, and how many are only notes.
 pub fn after(kept: &Kept, plan: &Plan, rows: &[Row]) -> String {
     let (set, notes) = sorted(kept, plan);
-    if set.is_empty() && notes.is_empty() {
+    let none = without(kept, plan, rows);
+    if set.is_empty() && notes.is_empty() && none.is_empty() {
         return String::new();
     }
     let mut out = format!(
@@ -122,7 +155,7 @@ pub fn after(kept: &Kept, plan: &Plan, rows: &[Row]) -> String {
     if !notes.is_empty() {
         out += &format!(" ({})", names(kept, rows, &notes));
     }
-    out + "." + &as_written(kept, plan, rows)
+    out + "." + &none + &as_written(kept, plan, rows)
 }
 
 /// After parameters were changed: the dimensions of a part from before keep the tolerance that they got. `before`:

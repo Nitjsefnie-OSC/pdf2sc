@@ -4,7 +4,8 @@
 
 import { beside, FIELDS as MORE, readBeside, showBeside, showDepth, tidyDepths } from "./beside.js";
 import { around, distance } from "./geometry.js";
-import { generalAt, showGeneral, startGeneral } from "./general.js";
+import { below } from "./as-written.js";
+import { showGeneral, startGeneral } from "./general.js";
 import { compare, doubt, flags, told } from "./judge.js";
 import { moveMark, placed, showMove } from "./move.js";
 import { newOffers, showOffer } from "./offer.js";
@@ -45,8 +46,7 @@ function row(d, i) {
   const value = d.kind !== "note" && d.value === null ? "?" : `${showCount(d)} ${showValue(d)} ${showTolerance(d.tolerance)}`.trim();
   button.append(element("span", "n", String(i + 1)), element("span", "v", value));
   button.append(element("span", "k", beside(d) ? `${KINDS[d.kind]}: ${beside(d)}` : KINDS[d.kind]));
-  const common = generalAt(d, app.work.drawing);
-  if (common) button.append(element("span", "k general", common));
+  for (const words of below(d, app.work.drawing, hintsOf(d))) button.append(element("span", "k general", words));
   for (const f of found) {
     const line = element("span", `flag ${f.flag}`, "");
     line.append(element("b", "", f.sign), f.text);

@@ -5,8 +5,8 @@
 
 use super::corners::{Side, Spot};
 use super::num::Num;
+use super::own::Own;
 use super::steps::Step;
-use crate::file::Tolerance;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -15,79 +15,18 @@ pub const TOLERANCE: &str = "sketch.dimension_tolerance";
 pub const DIMENSION: &str = "@dimension";
 pub const CURVE: &str = "@curve ";
 
-/// What the drawing says about how far a size may be off, as SolidCraft takes it, but always in mm.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Own {
-    PlusMinus {
-        plus: f64,
-        minus: f64,
-    },
-    Fit(String),
-    /// Only for reference: it gets no tolerance, and SolidCraft shows it in parentheses.
-    Reference,
+/// A size with a tolerance.
+#[derive(Clone)]
+pub struct Owned {
+    /// How long it is, in mm.
+    pub long: f64,
+    pub own: Own,
+    /// It is the general tolerance of the drawing.
+    pub general: bool,
 }
 
-impl Own {
-    /// `factor`: how many mm the unit of the size is. None when the two limits are the same: SolidCraft takes no
-    /// such tolerance.
-    pub fn new(t: Tolerance, factor: f64) -> Option<Own> {
-        let own = Own::PlusMinus {
-            plus: t.upper * factor,
-            minus: 0.0 - t.lower * factor,
-        };
-        (t.upper > t.lower).then_some(own)
-    }
-
-    fn json(&self) -> Value {
-        match self {
-            Own::PlusMinus { plus, minus } => json!({"plus": plus, "minus": minus}),
-            Own::Fit(code) => json!({"fit": code}),
-            Own::Reference => Value::Null,
-        }
-    }
-}
-
-/// The code of a fit for a hole, such as H7, when the word is one. Only H: M6 and R5 are other things beside a
-/// hole, and h7 is a fit for a shaft.
-pub fn fit(word: &str) -> Option<String> {
-    let grade = word.strip_prefix('H')?;
-    let digits = grade.chars().all(|c| c.is_ascii_digit());
-    (digits && (1..=2).contains(&grade.len())).then(|| word.into())
-}
-
-/// What `sketch.dimension_tolerance` has to be asked, when one unit of the design is `per` mm: it takes plain
-/// numbers in the unit of the design, which can be another one than that of the drawing.
-pub fn asked(tolerance: &Value, per: f64) -> Value {
-    let number = |key: &str| tolerance.get(key).and_then(Value::as_f64);
-    match (number("plus"), number("minus")) {
-        (Some(plus), Some(minus)) => json!({"plus": plus / per, "minus": minus / per}),
-        _ => tolerance.clone(),
-    }
-}
-
-/// Whether SolidCraft saved the tolerance that was meant. It replies in mm.
-pub fn is_saved(meant: &Value, saved: &Value) -> bool {
-    if meant.is_null() || meant.get("fit").is_some() {
-        return meant == saved;
-    }
-    ["plus", "minus"].iter().all(|key| {
-        let n = |v: &Value| v.get(*key).and_then(Value::as_f64);
-        matches!((n(meant), n(saved)), (Some(a), Some(b)) if (a - b).abs() <= 1e-9 * a.abs().max(1e-3))
-    })
-}
-
-/// How many mm the unit of the design is, from what came of a tolerance that was sent as if it were 1.
-pub fn unit_of(meant: &Value, saved: &Value) -> Option<f64> {
-    let widest = |v: &Value| {
-        let n = |key: &str| v.get(key).and_then(Value::as_f64);
-        Some(n("plus")? + n("minus")?)
-    };
-    let per = widest(saved)? / widest(meant)?;
-    (per.is_finite() && per > 0.0).then_some(per)
-}
-
-/// By the number of the size: how long it is in mm, and its tolerance.
-pub type Owns = BTreeMap<usize, (f64, Own)>;
+/// By the number of the size.
+pub type Owns = BTreeMap<usize, Owned>;
 
 /// A corner or the middle of a circle, by the number of the side that ends there.
 type Place = usize;
@@ -130,12 +69,16 @@ fn is_long(n: &Num) -> bool {
 }
 
 impl Held {
-    /// Finds for each length in `owns` that is not in `done` two places of the sketch that are so far apart.
+    /// Finds for each length in `owns` that is not in `done` two places of the sketch that are so far apart. Those with
+    /// a tolerance of their own choose first.
     pub fn new(sides: &[Side], owns: &Owns, done: &BTreeSet<usize>) -> Self {
         let mut out = Held::default();
         let mut anchors: BTreeSet<Place> = BTreeSet::new();
-        for (size, (long, _)) in owns.iter().filter(|(s, _)| !done.contains(s)) {
-            out.hold(sides, (*size, *long), &mut anchors);
+        for general in [false, true] {
+            let open = |s: &usize, o: &Owned| o.general == general && !done.contains(s);
+            for (size, owned) in owns.iter().filter(|(s, o)| open(s, o)) {
+                out.hold(sides, (*size, owned.long), &mut anchors);
+            }
         }
         out
     }
@@ -232,7 +175,7 @@ impl Held {
                 let args =
                     json!({"entities": [from, name(*place)], "type": way, "value": by.text()});
                 steps.push(("sketch.dimension".into(), args));
-                if let Some((size, own)) = hold.size.and_then(|s| Some((s, &owns.get(&s)?.1))) {
+                if let Some((size, own)) = hold.size.and_then(|s| Some((s, &owns.get(&s)?.own))) {
                     steps.push(tolerance(size, own));
                     sizes.push(size);
                 }
@@ -245,8 +188,8 @@ impl Held {
 /// The step that gives the last dimension the tolerance of this size.
 pub fn tolerance(size: usize, own: &Own) -> Step {
     let mut args = json!({"dimension": DIMENSION, "tolerance": own.json(), "size": size});
-    if *own == Own::Reference {
-        args["role"] = json!("auxiliary");
+    if let Some(role) = own.role() {
+        args["role"] = json!(role);
     }
     (TOLERANCE.into(), args)
 }
@@ -265,6 +208,11 @@ mod tests {
     /// How long the sizes of these tests are.
     const LONG: [f64; 4] = [20.0, 15.0, 30.0, 10.0];
 
+    fn owned(long: f64, own: &Own, general: bool) -> Owned {
+        let own = own.clone();
+        Owned { long, own, general }
+    }
+
     fn owns(sizes: &[usize]) -> Owns {
         let own = Own::PlusMinus {
             plus: 0.1,
@@ -273,7 +221,7 @@ mod tests {
         let long = |s: usize| LONG.get(s).copied().unwrap_or(1.0);
         sizes
             .iter()
-            .map(|s| (*s, (long(*s), own.clone())))
+            .map(|s| (*s, owned(long(*s), &own, false)))
             .collect()
     }
 
@@ -356,37 +304,5 @@ mod tests {
         assert_eq!(steps[1], r#"["origin","@curve 0.center"] "vertical" "{1}""#);
         // A size that is no distance in the sketch, such as a depth, gets none.
         assert_eq!(dimensions(&sides, &[7]).1.len(), 0);
-    }
-
-    #[test]
-    fn a_tolerance_is_sent_in_the_unit_of_the_design_and_checked() {
-        let t = |upper, lower| Tolerance { upper, lower };
-        let own = Own::new(t(0.005, -0.002), 25.4).unwrap().json();
-        assert_eq!(asked(&own, 1.0), own);
-        let inches = asked(&own, 25.4);
-        assert!((inches["plus"].as_f64().unwrap() - 0.005).abs() < 1e-15);
-        assert!(is_saved(&own, &json!({"plus": 0.127, "minus": 0.0508})));
-        // A design in inches takes 0.127 for inches: seen, and the unit is known then.
-        let wrong = json!({"plus": 0.127 * 25.4, "minus": 0.0508 * 25.4});
-        assert!(!is_saved(&own, &wrong));
-        assert!((unit_of(&own, &wrong).unwrap() - 25.4).abs() < 1e-9);
-        assert!(!is_saved(&own, &Value::Null) && unit_of(&own, &Value::Null).is_none());
-        // Both limits above the size, and one at it.
-        let above = Own::new(t(0.2, 0.1), 1.0).unwrap().json();
-        assert_eq!(above, json!({"plus": 0.2, "minus": -0.1}));
-        let one = Own::new(t(0.0, -0.003), 1.0).unwrap().json();
-        assert!(is_saved(&one, &json!({"plus": 0.0, "minus": 0.003})));
-        assert_eq!(Own::new(t(0.0, 0.0), 1.0), None);
-    }
-
-    #[test]
-    fn only_a_fit_for_a_hole_is_one() {
-        assert_eq!(fit("H7"), Some("H7".into()));
-        assert_eq!(fit("H11"), Some("H11".into()));
-        for word in ["h7", "M6", "R5", "H", "H7/g6", "H123", "HOLE", "THRU"] {
-            assert_eq!(fit(word), None, "{word}");
-        }
-        assert!(is_saved(&json!({"fit": "H7"}), &json!({"fit": "H7"})));
-        assert!(!is_saved(&json!({"fit": "H7"}), &json!({"fit": "H8"})));
     }
 }

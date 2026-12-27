@@ -45,15 +45,14 @@ export function straight(first, skew, quarter, k) {
 
 // The rows of letters of a picture, not read yet: {id, cap, words, bars, taken}; null: far too many.
 // With `recognize` the tolerance frames are read first: their cells are no rows of words.
-function rowsIn(sheet, recognize = null) {
-  const { id, list } = pieces(sheet.ink);
+function rowsIn(sheet, recognize = null, { id, list } = pieces(sheet.ink)) {
   if (list.length > MOST.pieces) return null;
   const cap = letterHeight(list);
-  if (!cap) return { id, cap: 0, words: [], bars: [], taken: new Set(), frames: [] };
+  if (!cap) return { id, list, cap: 0, words: [], bars: [], taken: new Set(), frames: [] };
   const { frames, taken } = recognize ? framesOn(sheet, { id, list }, heightsOf(list), recognize) : { frames: [], taken: new Set() };
   const found = wordsOf(list.filter((p) => !taken.has(p.id)), cap);
   for (const i of taken) found.taken.add(i);
-  return found.words.length > MOST.words ? null : { id, cap, frames, ...found };
+  return found.words.length > MOST.words ? null : { id, list, cap, frames, ...found };
 }
 
 // What they say: `rows`, and `blank`, those that nothing could be read of. `strokes`: each can be a 1, or no letter at all.
@@ -153,7 +152,7 @@ export function readScan(grey, page, recognize, quarter = null) {
   const way = quarter === null ? uprightOf(lying, seenThere, recognize) : { quarter, proof: "person" };
   if (!way.proof) return { ...nothing("way"), turn: turnOf(skew, way.quarter) };
   const now = way.quarter === (quarter ?? 0) ? lying : straight(first, skew, way.quarter, k);
-  const got = rowsIn(now, recognize);
+  const got = now === lying ? rowsIn(now, recognize, seenThere) : rowsIn(now, recognize);
   if (!got) return nothing("too much");
   const { rows, blank, strokes } = lettersOf(now, got, recognize);
   const { cap, bars } = got;

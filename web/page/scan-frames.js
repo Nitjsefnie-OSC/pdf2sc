@@ -9,12 +9,13 @@ import { symbolLike } from "./symbols.js";
 
 const SURE = 0.8; // of the text recognition: below it a cell of a frame gets a "?"
 const MOST_CELLS = 8;
+const [LOW, HIGH] = [1.15, 3.4]; // so many times as high as its letters is a cell
 const TOLERANCE = /^S?Ø? ?(?:0|\d*[.,]\d+)(?: ?[ⒺⒻⓁⓂⓅⓈⓉⓊ])*$/;
 const DATUM = /^[A-HJ-NPR-Z](?:-[A-HJ-NPR-Z])?(?: ?[ⓁⓂⓈ])?$/; // I, O and Q are not used as datums
 
-// The white areas that are a box with four straight sides: [{x0, y0, x1, y1}] of their white pixels.
-function boxesIn({ w, h, b }, cap) {
-  const [least, high, wide] = [1.15 * cap, 3.4 * cap, 14 * cap];
+// The white areas that are a box with four straight sides: [{x0, y0, x1, y1}] of their white pixels. For letters from `small` to `cap` pixels high.
+function boxesIn({ w, h, b }, small, cap) {
+  const [least, high, wide] = [LOW * small, HIGH * cap, 14 * cap];
   const seen = new Uint8Array(w * h);
   const out = [];
   for (let start = w + 1; start < b.length; start += 1) {
@@ -26,11 +27,16 @@ function boxesIn({ w, h, b }, cap) {
     let [x0, y0, x1, y1, open] = [w, h, 0, 0, false];
     while (todo.length && !open) {
       const i = todo.pop();
-      const [x, y] = [i % w, Math.floor(i / w)];
+      const x = i % w;
+      const y = (i - x) / w;
       own.push(i);
-      [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
       open = x === 0 || y === 0 || x === w - 1 || y === h - 1 || x1 - x0 > wide || y1 - y0 > high;
-      if (!open) for (const k of [i - 1, i + 1, i - w, i + w]) {
+      if (!open) for (let n = 0; n < 4; n += 1) {
+        const k = n === 0 ? i - 1 : n === 1 ? i + 1 : n === 2 ? i - w : i + w;
         if (seen[k] === 2) open = true;
         if (b[k] || seen[k]) continue;
         seen[k] = 1;
@@ -38,10 +44,10 @@ function boxesIn({ w, h, b }, cap) {
       }
     }
     if (open) for (const i of [...own, ...todo]) seen[i] = 2; // a part of the paper: what comes to it is open too
-    if (open || y1 - y0 < least || x1 - x0 < 0.8 * cap) continue;
+    if (open || y1 - y0 < least || x1 - x0 < 0.8 * small) continue;
     const mine = new Set(own);
     // A side can be uneven by a few pixels: a line that is not quite level has a step.
-    const deep = Math.max(2, Math.round(0.06 * cap));
+    const deep = Math.max(2, Math.round(0.03 * (y1 - y0)));
     const side = (n, at) => Array.from({ length: n }, (_, k) => k).filter((k) => Array.from({ length: deep + 1 }, (_, d) => at(k, d)).some((i) => mine.has(i))).length > 0.86 * n;
     const [wide1, high1] = [x1 - x0 + 1, y1 - y0 + 1];
     if (side(wide1, (k, d) => (y0 + d) * w + x0 + k) && side(wide1, (k, d) => (y1 - d) * w + x0 + k) && side(high1, (k, d) => (y0 + k) * w + x0 + d) && side(high1, (k, d) => (y0 + k) * w + x1 - d)) out.push({ x0, y0, x1, y1 });
@@ -50,15 +56,16 @@ function boxesIn({ w, h, b }, cap) {
 }
 
 // Boxes of one height side by side, with only a line between them.
-function rowsOf(boxes, cap) {
+function rowsOf(boxes) {
   const left = new Set(boxes);
   const out = [];
   for (const a of [...boxes].sort((p, q) => p.x0 - q.x0)) {
     if (!left.delete(a)) continue;
     const row = [a];
+    const high = a.y1 - a.y0;
     for (let next = a; next;) {
       const last = row.at(-1);
-      next = [...left].find((o) => Math.abs(o.y0 - last.y0) <= 0.12 * cap && Math.abs(o.y1 - last.y1) <= 0.12 * cap && o.x0 > last.x1 && o.x0 - last.x1 < 0.4 * cap);
+      next = [...left].find((o) => Math.abs(o.y0 - last.y0) <= 0.06 * high && Math.abs(o.y1 - last.y1) <= 0.06 * high && o.x0 > last.x1 && o.x0 - last.x1 < 0.2 * high);
       if (next) {
         left.delete(next);
         row.push(next);
@@ -102,29 +109,23 @@ const around = (items) => ({ x0: Math.min(...items.map((p) => p.x0)), y0: Math.m
 
 // {frames, taken}: each frame {cells, texts}, a text for each cell, and the ids of all ink that is read here. A frame is a
 // row of boxes with a symbol in the first one, or with a tolerance in the second one. `heights`: of the letters on the sheet.
-export function framesOn(sheet, found, heights, recognize) {
+export function framesOn({ pic, ink }, { id, list }, heights, recognize) {
   const [frames, taken] = [[], new Set()];
-  for (const cap of [...heights].sort((a, b) => b - a)) {
-    const left = { id: found.id, list: found.list.filter((p) => !taken.has(p.id)) };
-    for (const { items, ...frame } of framesOf(sheet, left, cap, recognize)) {
-      frames.push(frame);
-      for (const p of items) taken.add(p.id);
-    }
-  }
-  return { frames, taken };
-}
-
-function framesOf({ pic, ink }, { id, list }, cap, recognize) {
-  const frames = [];
-  const small = list.filter((p) => p.y1 - p.y0 < 3.4 * cap && p.x1 - p.x0 < 14 * cap && p.n > 3);
-  for (const cells of rowsOf(boxesIn(ink, cap), cap)) {
+  if (!heights.length) return { frames, taken };
+  const small = list.filter((p) => p.n > 3 && p.y1 - p.y0 < HIGH * Math.max(...heights));
+  for (const cells of rowsOf(boxesIn(ink, Math.min(...heights), Math.max(...heights)))) {
+    const high = cells[0].y1 - cells[0].y0;
     const items = cells.map((c) => small.filter((p) => within(p, c)));
-    if (items.some((i) => i.length > 40) || !items[1].some((p) => p.y1 - p.y0 > 0.7 * cap)) continue;
+    if (items.some((i) => i.length > 40)) continue;
+    // Of the letter heights of the sheet the one that the letters in this row have.
+    const tall = items.slice(1).flat().map((p) => p.y1 - p.y0 + 1).filter((v) => v > 0.25 * high).sort((a, b) => a - b);
+    const cap = heights.filter((v) => high >= LOW * v && high <= HIGH * v).sort((a, b) => Math.abs(a - tall[tall.length >> 1]) - Math.abs(b - tall[tall.length >> 1]))[0];
+    if (!cap || !items[1].some((p) => p.y1 - p.y0 > 0.7 * cap)) continue;
     const read = (k) => (items[k].length ? readRow(pic, id, { items: items[k], up: false, framed: true, ...around(items[k]) }, cap, recognize) : null);
     const symbol = symbolIn(ink, id, items[0], cells[0]);
     const known = symbol !== "" && symbol !== "?";
     const second = read(1);
-    if (!known && !/^S?Ø?\d*[.,]\d+/.test(second?.text ?? "")) continue;
+    if (!known && !/^S?Ø? ?\d*[.,]\d+/.test(second?.text ?? "")) continue;
     const texts = cells.map((_, k) => {
       if (k === 0) return known ? symbol : UNKNOWN;
       const row = k === 1 ? second : read(k);
@@ -133,9 +134,10 @@ function framesOf({ pic, ink }, { id, list }, cap, recognize) {
       return good || text.includes(UNKNOWN) ? text : `${text}${UNKNOWN}`;
     });
     if (goesOn(ink, cells, cap)) texts[texts.length - 1] += UNKNOWN;
-    frames.push({ cells, texts, items: items.flat() });
+    frames.push({ cells, texts });
+    for (const p of items.flat()) taken.add(p.id);
   }
-  return frames;
+  return { frames, taken };
 }
 
 // The frames for the reader of CAD pages, in pixels: {texts: [{text, at, width, height}], lines: [[a, b]]}.

@@ -18,7 +18,7 @@ const root = (name) => fileURLToPath(new URL(`../../../${name}`, import.meta.url
 const json = async (path) => JSON.parse(await readFile(path, "utf8"));
 const schemas = { 1: await json(root("format/pdf2sc-1.schema.json")), 2: await json(root("format/pdf2sc-2.schema.json")) };
 const SHEET = root("tests/drawings/15-shop-sheet.pdf");
-const SCAN = root("tests/public/base.png");
+const SCAN = "v-jaw.png"; // of tests/public; Chrome reads 8 of its 16 sizes right (public.mjs)
 // Playwright's Firefox knows fingers, but not the narrow window of a phone that zooms a page out: only its size.
 const SIZES = {
   desktop: () => ({ viewport: { width: 1280, height: 900 } }),
@@ -62,7 +62,8 @@ async function person(browser, engine, size, site) {
       await file.saveAs(path);
       return path;
     },
-    picture: (name) => page.screenshot({ path: join(out, `${engine}-${size}-${name}.png`) }),
+    // Else Playwright puts a style of its own into the page to hide the caret, and the page's policy refuses it in WebKit.
+    picture: (name) => page.screenshot({ caret: "initial", path: join(out, `${engine}-${size}-${name}.png`) }),
     // Nothing sticks out to the side, and there is a drawing, not an empty field.
     looks: async (where) => {
       const { wide, ink } = await page.evaluate(() => {
@@ -126,13 +127,13 @@ async function sheet(h) {
 
 async function scan(h) {
   await h.start();
-  await h.open(SCAN);
+  await h.open(root(`tests/public/${SCAN}`));
   assert.match(await h.text("reading-text"), /sizes and notes read from this scan/);
   await h.looks("the scan");
   await h.press('[data-step="2"]');
   const rows = await h.rows();
   await h.picture("5-scan");
-  const { sizes } = Object.values(await json(root("tests/public/truth.json"))).find((t) => t.file === "base.png");
+  const { sizes } = Object.values(await json(root("tests/public/truth.json"))).find((t) => t.file === SCAN);
   await h.press("#list .row");
   assert.equal(await h.page.locator("#doubt-piece canvas").isVisible(), true, "the number stands beside its piece of the picture");
   await h.press("#add");
@@ -141,7 +142,9 @@ async function scan(h) {
   const { dimensions } = await json(path);
   assert.equal(dimensions.length, rows.length);
   const right = sizes.filter((t) => dimensions.some((d) => d.value !== null && Math.abs(d.value - t.value) < 1e-6)).length;
-  console.log(`  scan: ${dimensions.length} read, ${right} of ${sizes.length} values are on the drawing`);
+  console.log(`  scan: ${dimensions.length} read, and ${right} of the ${sizes.length} sizes on the drawing are among them`);
+  assert.ok(right >= 8, "fewer sizes than in Chrome");
+  assert.equal(dimensions.filter((d) => d.confirmed).length, 1, "only the one that the person looked at");
   await h.end();
 }
 

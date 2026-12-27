@@ -95,6 +95,13 @@ check("a number that took the line of another one, which has none now, is marked
   const got = page(MM, level(139.2, 321.9, 148.4, ["91.35", 210, 140.4]), level(216, 399.2, 170.6, ["91.63", 285, 162.6]), level(50, 250, 330, ["100", 130, 327]), level(300, 400, 330, ["50", 340, 327]));
   for (const s of got.sizes) assert.ok(marked(s) || Math.abs(s.points[0][1] - { 100: 330, 50: 330, 91.35: 148.4, 91.63: 170.6 }[s.text]) < 0.1, s.text);
 });
+check("a shift through three rows: each number took the line of the one above it", () => {
+  const rows = [[57.6, 281.3, 112.2, "111.84"], [140.5, 363.1, 134.8, "111.31"], [249.3, 471.9, 154.8, "111.29"]];
+  for (const up of [6, 7, 8]) {
+    const got = page(MM, ...rows.map(([x0, x1, y, t]) => level(x0, x1, y, [t, (x0 + x1) / 2 - 22, y - up])));
+    for (const s of got.sizes) assert.ok(marked(s) || Math.abs(s.points[0][1] - rows.find(([, , , t]) => t === s.text)[2]) < 0.1, `${s.text}, ${up} points over the line`);
+  }
+});
 check("many numbers on one spot do not make the page slow", () => {
   const many = Array.from({ length: 1000 }, (_, i) => text((10 + i / 100).toFixed(2), 100 + (i % 30) * 2, 100 + Math.floor(i / 30) * 1.8));
   const start = performance.now();

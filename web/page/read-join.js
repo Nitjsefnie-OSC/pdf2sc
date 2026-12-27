@@ -209,12 +209,7 @@ export function assign(list, perPoint, before = new Map()) {
     const next = !inside && [...not, ...beside].includes(mine?.place.pair);
     if (mine && c.off && !mine.off && (c.bare < mine.bare + 0.25 || next) && !own(done.get(taken.get(key(c.place))))) mine.moved = true;
   }
-  // A number that is left without any place, because another one took it: that one may stand at the wrong line, when it
-  // has a second one that nobody took.
-  for (const c of lost) {
-    const taker = !done.has(c.item) && done.get(taken.get(key(c.place)));
-    if (taker && !c.off && c.score < 1 && [...ways.get(taker.item)].some(([k, score]) => !taken.has(k) && score < 1)) taker.pushed = true;
-  }
+  shifted(done, taken, ways);
   // The number that it pushed out to another line is as doubtful.
   for (const c of lost) if (done.has(c.item) && done.get(taken.get(key(c.place)))?.moved) done.get(c.item).moved = true;
   return done;
@@ -229,6 +224,25 @@ function sameTolerance(mm, inch) {
     const [a, b] = [mm.main.tolerance[k], inch.main.tolerance[k] * 25.4];
     return Math.abs(a - b) <= Math.min(slip, 0.34 * Math.max(Math.abs(a), Math.abs(b)) + 1e-9);
   });
+}
+
+// A number that is left without any place, because another one took it: that one may stand at the wrong line, when it has a
+// second one that nobody took. In close rows each number can have taken the line of the one before: all of them are asked.
+function shifted(done, taken, ways) {
+  const near = (item) => [...(ways.get(item) ?? [])].filter(([, score]) => score < 1).map(([k]) => k);
+  // Those that could go to a free line, at once or when others move on too.
+  const could = new Set();
+  for (let more = true; more;) {
+    more = false;
+    for (const item of done.keys()) if (!could.has(item) && near(item).some((k) => !taken.has(k) || (taken.get(k) !== item && could.has(taken.get(k))))) more = Boolean(could.add(item));
+  }
+  const open = [...ways.keys()].filter((item) => !done.has(item));
+  for (const item of open) for (const k of near(item)) {
+    const taker = taken.get(k);
+    if (!could.has(taker) || done.get(taker).pushed) continue;
+    done.get(taker).pushed = true;
+    open.push(taker);
+  }
 }
 
 // The second unit of a size, right above or below it: 25.40 over 1.000. Returns Map(run that is only the

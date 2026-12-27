@@ -69,7 +69,9 @@ jobs:
           name: built-page
           path: target/web-page
       - name: Test the format, the numbers, and the page in headless Chrome
-        run: node web/tests/all.mjs target/web-page target/smoke google-chrome ${{ matrix.part }}/3
+        run: |
+          google-chrome --version
+          node web/tests/all.mjs target/web-page target/smoke google-chrome ${{ matrix.part }}/3
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

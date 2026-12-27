@@ -62,10 +62,14 @@ async function person(browser, engine, size, site) {
       await file.saveAs(path);
       return path;
     },
-    // Else Playwright puts a style of its own into the page to hide the caret, and the page's policy refuses it in WebKit.
+    // Before each picture in WebKit, Playwright puts an empty style into the page (inPagePrepareForScreenshots), and the
+    // page's policy refuses it. This one message for each picture is not the page's; every other one counts.
     picture: async (name) => {
       await page.waitForTimeout(1000); // until the drawing is sharp
-      await page.screenshot({ caret: "initial", path: join(out, `${engine}-${size}-${name}.png`) });
+      const before = wrong.length;
+      await page.screenshot({ path: join(out, `${engine}-${size}-${name}.png`) });
+      const own = wrong.findIndex((w, i) => i >= before && w.startsWith("console: Refused to apply a stylesheet"));
+      if (engine === "webkit" && own >= 0) wrong.splice(own, 1);
     },
     // Nothing sticks out to the side, and there is a drawing, not an empty field.
     looks: async (where) => {
@@ -137,7 +141,7 @@ async function scan(h) {
   const rows = await h.rows();
   await h.picture("5-scan");
   const { sizes } = Object.values(await json(root("tests/public/truth.json"))).find((t) => t.file === SCAN);
-  await h.press("#list .row");
+  await h.press("#list .row >> nth=0");
   assert.equal(await h.page.locator("#doubt-piece canvas").isVisible(), true, "the number stands beside its piece of the picture");
   await h.press("#add");
   await h.press('[data-step="3"]');

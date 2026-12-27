@@ -51,6 +51,9 @@ const LIMITS = {
   "both limits above the line": ({ x, y, up, lower }) => ({ low: [0, -1], raise: 16, texts: [text(lower, x, y - up)] }),
   "one limit above, one below": ({ x, y, up, lower }) => ({ low: [0, -1], texts: [text(lower, x, y + up + 10)] }),
   "both limits in a gap": ({ x, y, w, lower }) => ({ low: [0, -1], raise: "gap", gap: [x - 3, x + w + 3], texts: [text(lower, x, y + 13)] }),
+  // The size stands on the row of one of its limits (#61).
+  "limits beside, on the lower row": ({ x, y, w, up, less }) => ({ low: [0.1, -less], texts: [text("+0.10", x + w + 4, y - up - 11, 11), text(`-${less}`, x + w + 4, y - up, 11)] }),
+  "limits beside, on the upper row": ({ x, y, w, up, less }) => ({ low: [0.1, -less], raise: 8, texts: [text("+0.10", x + w + 4, y - up - 8, 11), text(`-${less}`, x + w + 4, y - up + 3, 11)] }),
 };
 
 // Rows 20 to 50 points apart, a third of them with limits; `up`: how far the numbers of this page stand over their lines.

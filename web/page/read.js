@@ -3,18 +3,22 @@
 // it says that it is not joined. All of it is a proposal: only a person confirms (AGENTS.md). Original code.
 
 import { angle, distance, onto } from "./geometry.js";
+import { roundLines, slipOf } from "./read-arcs.js";
 import { arrowsOf, circleAt, circlesOf, fansOf, leadersOf, onCircle, pairsOf } from "./read-lines.js";
 import { beside, general, heed, textOf } from "./read-beside.js";
 import { bareLines, freeOf } from "./read-bare.js";
 import { noCells, noPlaces, onlyLine } from "./read-none.js";
 import { generalOf, toCompare } from "./read-general.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
+import { bracketed } from "./read-brackets.js";
 import { inLists } from "./read-notes.js";
 import { callouts } from "./read-callouts.js";
 import { countCircles } from "./read-count.js";
+import { ofSheet } from "./read-own.js";
 import { frames, sheetOf, wayOf } from "./read-sheet.js";
 import { inOrder, onPage, shapesNear } from "./read-near.js";
 import { corners, middle, once, runsOf } from "./read-texts.js";
+import { isCount, pointed } from "./read-times.js";
 import { titleOf } from "./read-title.js";
 import { foreignOf, marksOf, named, unitsOf } from "./read-unit.js";
 import { mayCount, readRun, strange, tidy } from "./read-words.js";
@@ -87,7 +91,7 @@ function sides(fan, value) {
 }
 
 // Finishes a size: its points, how sure it is, and what a person should know about it.
-function finish(item, got, { perPoint, views, circles, page }) {
+function finish(item, got, { perPoint, views, circles, page, near, points: written, pairs }) {
   const { r, main } = item;
   let { sure, look = false } = main;
   let kind = main.kind;
@@ -101,6 +105,12 @@ function finish(item, got, { perPoint, views, circles, page }) {
     look = true;
     hints.push(hint);
   };
+  // Before the place is changed below: 2x 60 is a count only where the sheet shows it.
+  const clear = got && got.next === null && !got.moved && !got.pushed;
+  if (main.either && !(clear && isCount({ main, place: got.place, fits: (v) => !off(v, lengthOf(kind, got.place), perPoint), perPoint, near, points: written, pairs, far: Math.max(page.width, page.height) }))) {
+    doubt(0.75, main.either.hint);
+    others.push(String(main.either.n));
+  }
   if (got) {
     const { place } = got;
     if (got.next !== null && got.next - got.score < 0.25) doubt(0.8, "Another dimension line is as near to this number.");
@@ -115,7 +125,7 @@ function finish(item, got, { perPoint, views, circles, page }) {
     if (place.fan && main.value) {
       const best = sides(place.fan, main.value);
       place.tips = best.tips;
-      fits = best.away < 0.6;
+      fits = best.away < slipOf(place.fan);
     } else if (perPoint && main.value) {
       fits = !off(main.value, lengthOf(kind, place), perPoint);
       if (!fits && place.circle) {
@@ -147,7 +157,7 @@ const WHERE = { title: "in the title block", table: "in a table", zone: "at the 
 // A number of the title block or the edge that stands exactly at a free dimension line is a size after all. A line
 // between two sizes counts only when the number fits its length.
 function atLines(others, unit, drawn, done, perPoint) {
-  const hidden = [...others].filter(([, why]) => WHERE[why]).map(([r, why]) => ({ r, why, reads: readRun(r, unit) }))
+  const hidden = [...others].filter(([, why]) => WHERE[why]).map(([r, why]) => ({ r, why, reads: bracketed(r, readRun(r, unit)) }))
     .filter(({ reads }) => reads && reads[0].kind !== "note" && !reads[0].loose).map((i) => ({ ...i, main: i.reads[0] }));
   const { list } = candidates(hidden, hidden.map((i) => i.r), drawn);
   const free = new Set(freeOf(drawn.pairs, done));
@@ -222,10 +232,10 @@ export function readPage(given, page) {
   if ([...others.values()].includes("table")) noCells(pairsOf(found, near, textsAt).pairs, others);
   const sayings = runs.map((r) => r.text).filter((t) => !/^\[/.test(t));
   const take = (list, u) => {
-    const all = list.filter((r) => !others.has(r)).map((r) => ({ r, reads: readRun(r, u), sheet: sheet.scale ?? { of: 1, to: 1 } }));
-    const read = all.filter((i) => i.reads).map((i) => ({ ...i, main: i.reads[0] }));
+    const all = list.filter((r) => !others.has(r)).map((r) => ({ r, reads: bracketed(r, readRun(r, u)), sheet: sheet.scale ?? { of: 1, to: 1 } }));
+    const read = all.filter((i) => i.reads && !i.r.nil).map((i) => ({ ...i, main: i.reads[0] }));
     const two = secondUnit(read, u, near);
-    return { items: read.filter((i) => !two.has(i.r)), second: two, none: all.filter((i) => !i.reads).map((i) => i.r) };
+    return { items: read.filter((i) => !two.has(i.r)), second: two, none: all.filter((i) => !i.reads || i.r.nil).map((i) => i.r) };
   };
   // The sizes say their unit too. They are asked on a copy: the pieces of a callout are put together for good only when
   // the unit is known, because a size of the other one has no value.
@@ -252,7 +262,8 @@ export function readPage(given, page) {
     const circle = circleAt(arrow, circles);
     return circle ? leadersOf(arrow, found.ends, near).map((path) => ({ arrow, path, circle })) : [];
   });
-  const drawn = { pairs, leaders, ends: found.ends, arrows: found.arrows, fans: fansOf(circles, found.arrows) };
+  const { chains, single } = roundLines(content.arcs);
+  const drawn = { pairs, leaders, ends: found.ends, arrows: found.arrows, fans: fansOf([...chains, ...circlesOf(single)], found.arrows) };
   // The numbers of a list of notes, and those in it, are no sizes; what has a line of its own stays one.
   for (const item of inLists(items, runs, near, drawn)) {
     items.splice(items.indexOf(item), 1);
@@ -291,8 +302,10 @@ export function readPage(given, page) {
     return false;
   });
   // Only now, with each size at its line, it is known which texts are left: none of them near a size is passed over.
-  beside(kept, kept.filter((item) => doubted(item.main, placeOf(item)?.place, perPoint)), others, near, unit, { comments: content.comments, texts });
+  const belongs = ofSheet(runs, others, near);
+  beside(kept, kept.filter((item) => doubted(item.main, placeOf(item)?.place, perPoint)), others, near, unit, { comments: content.comments, texts, own: belongs.own });
   mayHide(kept, second, texts);
+  const allPointed = pointed(kept.map((item) => item.main));
   const sizes = [];
   for (const item of kept) {
     const box = (item.own ?? corners(item.r)).map(round);
@@ -300,7 +313,7 @@ export function readPage(given, page) {
     const got = placeOf(item);
     for (const [i, read] of item.reads.entries()) {
       const { kind, about, text, value, count, sure, hints } = read;
-      const size = kind === "note" ? { kind, about, text, value, tolerance: null, count, others: [], hints, points: [onto(at, page)], fits: null, sure, reference: false, words: null, look: read.look } : finish(item, i === 0 ? got : null, { perPoint, views: sheet.views, circles, page });
+      const size = kind === "note" ? { kind, about, text, value, tolerance: null, count, others: [], hints, points: [onto(at, page)], fits: null, sure, reference: false, words: null, look: read.look } : finish(item, i === 0 ? got : null, { perPoint, views: sheet.views, circles, page, near, points: allPointed, pairs });
       const on = size.points.every(([x, y]) => x >= 0 && y >= 0 && x <= page.width && y <= page.height);
       sizes.push({ ...size, points: on ? size.points : [], box, at });
     }
@@ -319,5 +332,5 @@ export function readPage(given, page) {
   // Not one line, although there are numbers for some: the person is told why nothing is joined (#40).
   const common = given.scan ? toCompare(generalOf(runs, others, units)) : generalOf(runs, others, units);
   const lost = pairs.length || open.length || leaders.length ? 0 : Math.max(words, kept.filter(alone).length);
-  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, general: common, covered: content.pictures > 0.1, title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), tell: told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0, common) };
+  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, general: common, covered: content.pictures > 0.1, title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), tell: [...told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0, common), ...belongs.tell] };
 }

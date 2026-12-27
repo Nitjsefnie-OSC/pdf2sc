@@ -256,7 +256,7 @@ pub fn stands_up(solver: &Solver, loops: &[Loop], view: usize, window: &Window) 
 }
 
 /// Do lines at `value` along the paper's k run from `low` to `high` together, without a gap?
-fn covered(lines: &[Line], k: usize, value: f64, low: f64, high: f64) -> bool {
+pub fn covered(lines: &[Line], k: usize, value: f64, low: f64, high: f64) -> bool {
     let mut pieces: Vec<[f64; 2]> = lines
         .iter()
         .filter(|(a, b)| near(a[k], value, 0.5) && near(b[k], value, 0.5))

@@ -5,6 +5,7 @@
 import { distance } from "./geometry.js";
 import { isTolerance } from "./read-frames.js";
 import { boxOf } from "./read-near.js";
+import { atSurface, inHexagon, stackedScale } from "./read-signs.js";
 import { corners, middle } from "./read-texts.js";
 import { scaleOf } from "./read-words.js";
 
@@ -113,7 +114,7 @@ function rimOf(lines, up, all, size) {
 
 const NOTE = /^(?:NOTES?:?|\d{1,2}[.)] )/i;
 
-// Gives each run that is no size its reason: "frame", "title", "table", "zone", "scale", "letter", "finish",
+// Gives each run that is no size its reason: "frame", "title", "table", "zone", "scale", "letter", "flag", "finish",
 // "note". Returns {others: Map(run -> reason), views: scales of single views, scale: of the sheet}.
 export function sheetOf({ runs, near, lines, page, way }) {
   const turn = (-way * Math.PI) / 180;
@@ -121,6 +122,7 @@ export function sheetOf({ runs, near, lines, page, way }) {
   const { inTitle: titled, tables, rim, all, size } = parts(runs, lines, page, up);
   const others = new Map();
   const found = [];
+  const scales = new Set(stackedScale(near, runs));
   for (const r of runs) {
     const at = up(middle(r));
     const em = r.size;
@@ -133,10 +135,11 @@ export function sheetOf({ runs, near, lines, page, way }) {
     else if (tables.some((b) => inBox(at, b))) others.set(r, isTolerance(near, r, runs) ? "frame" : "table");
     else if (edge) others.set(r, "zone");
     else if (r.frame?.cells > 1) others.set(r, "frame");
-    else if (scale && /SCALE|SIZE/i.test(r.text)) others.set(r, "scale");
+    else if (scales.has(r) || (scale && /SCALE|SIZE/i.test(r.text))) others.set(r, "scale");
     else if (/^\(?-?[A-Z]{1,2}-?\)?$/.test(r.text)) others.set(r, "letter");
     else if (/^\d{1,3}$/.test(r.text) && round(near, r)) others.set(r, "letter");
-    else if (/^[\d.]{1,4}$/.test(r.text) && check(near, r)) others.set(r, "finish");
+    else if (/^\d{1,3}$/.test(r.text) && inHexagon(near, r)) others.set(r, "flag");
+    else if (/^[\d.]{1,4}$/.test(r.text) && (check(near, r) || atSurface(near, r))) others.set(r, "finish");
     else if (NOTE.test(r.text) && /[A-Z]{3}/i.test(r.text) && !/HOLES|PLACES|PLCS/i.test(r.text)) others.set(r, "note");
     else if (em < 1) others.set(r, "note");
   }
@@ -148,7 +151,7 @@ export function sheetOf({ runs, near, lines, page, way }) {
   // Scales in the title block that do not agree: none of them is taken, and the page says so.
   const label = block.filter((s) => s.label);
   const unsure = scale ? [] : [...new Set((label.length ? label : block.length ? block : named).map((s) => s.text))];
-  return { others, rim, up, scale, unsure, views: named.filter((s) => !s.title && s !== scale) };
+  return { others, tables, rim, up, scale, unsure, views: named.filter((s) => !s.title && s !== scale) };
 }
 
 // Does this place stand in the sheet's own cell? Lines go around that cell on all four sides, and it holds the word

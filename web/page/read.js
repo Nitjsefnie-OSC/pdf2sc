@@ -7,7 +7,7 @@ import { roundLines, slipOf } from "./read-arcs.js";
 import { arrowsOf, circleAt, circlesOf, fansOf, leadersOf, onCircle, pairsOf } from "./read-lines.js";
 import { beside, general, heed, textOf } from "./read-beside.js";
 import { bareLines, freeOf } from "./read-bare.js";
-import { noCells, noPlaces, onlyLine } from "./read-none.js";
+import { inViews, noCells, noPlaces, onlyLine } from "./read-none.js";
 import { generalOf, toCompare } from "./read-general.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
 import { bracketed } from "./read-brackets.js";
@@ -155,7 +155,7 @@ function finish(item, got, { perPoint, views, circles, page, near, points: writt
   return { kind, about: null, text, value: main.value, tolerance: main.tolerance, count: main.count, others, hints, points, fits, sure: Math.round(sure * 100) / 100, reference: Boolean(main.reference), basic: r.frame?.cells === 1, words: main.words ?? null, look: look || Boolean(main.reference) };
 }
 
-const WHERE = { title: "in the title block", table: "in a table", zone: "at the edge of the sheet", letter: "alone in a circle", finish: "at a surface sign" };
+const WHERE = { title: "in the title block", table: "in a table", zone: "at the edge of the sheet", letter: "alone in a circle", flag: "in a hexagon", finish: "at a surface sign" };
 
 // A number of the title block or the edge that stands exactly at a free dimension line is a size after all. A line
 // between two sizes counts only when the number fits its length.
@@ -168,6 +168,11 @@ function atLines(others, unit, drawn, done, perPoint) {
   const found = assign(list.filter(({ item, place, score }) => score < 0.6 && (!place.pair || free.has(place.pair) || fits(item, place.pair))), null, done);
   for (const [item, got] of found) {
     const { main, why } = item;
+    // The roughness at a leader to a round is no diameter: it stays a surface sign.
+    if (why === "finish" && got.place.circle && !main.signed) {
+      found.delete(item);
+      continue;
+    }
     // Lines that touch each other look like a table. An arrow at both ends and the right length say that this is none.
     if (why === "table" && perPoint && got.place.pair && !off(main.value, got.place.pair.long, perPoint) && onlyLine(item, got, list)) continue;
     main.sure *= 0.8;
@@ -283,6 +288,10 @@ export function readPage(given, page) {
   for (const [item, got] of late) {
     items.push(item);
     done.set(item, got);
+    others.delete(item.r);
+  }
+  for (const item of inViews(sheet, found.arrows, (r) => bracketed(r, readRun(r, unit)))) {
+    items.push({ ...item, sheet: sheet.scale ?? { of: 1, to: 1 } });
     others.delete(item.r);
   }
   depthsAtLines(items, unit, drawn, done, freeOf(pairs, done), lines?.perPoint ?? null);

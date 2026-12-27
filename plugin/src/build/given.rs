@@ -6,6 +6,7 @@ use super::flat::is_thickness;
 use super::num::plain;
 use super::own::{Own, fit};
 use super::page::{Arc, Group, P, dist};
+use super::strokes::whole_rounds;
 use super::threads::{COUNTS, Thread, thread};
 use super::{Depth, Given, Res, stop};
 use crate::file::{About, Dash, Dimension, Drawing, File, Kind, Unit};
@@ -102,6 +103,7 @@ struct Beside {
     through: bool,
     typical: bool,
     wider: bool,
+    centered: Option<String>,
     /// What the builder does not know.
     other: Option<String>,
 }
@@ -130,7 +132,17 @@ fn beside(words: &str, kind: Kind) -> Beside {
         }
         before = upper;
     }
-    out.other = (!other.is_empty()).then(|| plain(&other.join(" ")));
+    let words = plain(&other.join(" "));
+    let said = words.to_uppercase();
+    let centered = matches!(
+        said.as_str(),
+        "CENTERED" | "CENTRED" | "CENTERED AS SHOWN" | "CENTRED AS SHOWN"
+    );
+    if kind == Kind::Length && centered {
+        out.centered = Some(words);
+    } else {
+        out.other = (!other.is_empty()).then_some(words);
+    }
     out
 }
 
@@ -162,7 +174,7 @@ impl Turn {
 }
 
 /// The lines of the page as it is turned. Lines of one kind are one group, however the file has them: what the
-/// outlines are is found by their kind, and nothing of that kind may get lost.
+/// outlines are is found by their kind, and nothing of that kind may get lost. A round in pieces is put together.
 pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
     let mut out: Vec<Group> = Vec::new();
     for l in drawing.lines.iter().flatten() {
@@ -191,6 +203,7 @@ pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
             });
         }
     }
+    out.iter_mut().for_each(whole_rounds);
     out
 }
 
@@ -254,10 +267,6 @@ impl Sizes {
     }
 }
 
-pub fn given(file: &File, turn: &Turn) -> Res<Sizes> {
-    sizes_of(file, turn, false)
-}
-
 /// `flat`: a part from one outline (flat.rs), which goes by angles too, and whose thickness has no place.
 pub fn sizes_of(file: &File, turn: &Turn, flat: bool) -> Res<Sizes> {
     let Some(unit) = file.drawing.unit else {
@@ -308,6 +317,7 @@ pub fn sizes_of(file: &File, turn: &Turn, flat: bool) -> Res<Sizes> {
             through,
             typical,
             wider,
+            centered,
             other,
         } = beside(d.words.as_deref().unwrap_or(""), d.kind);
         let (own, general) = own(d, &file.drawing, factor);
@@ -321,6 +331,7 @@ pub fn sizes_of(file: &File, turn: &Turn, flat: bool) -> Res<Sizes> {
             points: d.points.iter().map(|p| turn.at(*p)).collect(),
             depth: None,
             typical,
+            centered,
             wider,
             tap: None,
             own,
@@ -353,4 +364,26 @@ pub fn sizes_of(file: &File, turn: &Turn, flat: bool) -> Res<Sizes> {
         out.used.push(one);
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_depth_is_one_plain_number_and_nothing_else() {
+        for (text, number) in [
+            ("x 9 DEEP", Some("9")),
+            ("↧ 12.5", Some("12.5")),
+            ("DEPTH 9 mm", Some("9 mm")),
+            ("X .50 DP.", Some(".50")),
+            ("9 MIN DEEP", None),
+            ("9 DEEP 12 DRILL", None),
+            ("DEEP", None),
+            ("1/2 DEEP", None),
+        ] {
+            let said = deep(text, Unit::Mm).map(|s| s.text);
+            assert_eq!(said.as_deref(), number, "{text}");
+        }
+    }
 }

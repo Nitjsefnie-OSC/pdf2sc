@@ -8,7 +8,7 @@ import math
 
 from cad import run
 from linework import NotBuilt, near, views_of, whole
-from places import AGREE, RUNS, roles
+from places import AGREE, RUNS, place_on, roles
 from rebuild import turned_view, without_marks
 from score import circle
 from shape import VIEWS
@@ -44,7 +44,7 @@ class Lines:
 def steps(long):
     """Shares of a line of this length: its middle, or places between its ends."""
     if long <= 2 * ENDS + STEP:
-        return [0.5] if long > ENDS else []
+        return [0.5]
     n = math.ceil((long - 2 * ENDS) / STEP)
     return [(ENDS + (long - 2 * ENDS) * i / n) / long for i in range(n + 1)]
 
@@ -203,13 +203,6 @@ def pitch(c, part):
     """Is this the middle line that runs through the middles of three holes or more?"""
     spots = {(round(o[0], 2), round(o[1], 2)) for o, _ in part.rounds}
     return sum(near(math.dist(c["centre"], part.place(o)), c["radius"]) for o in spots) >= 3
-
-
-def place_on(view, k, value):
-    """(axis, how far from the lowest end of the part) of a place on the page along the paper's x (k = 0) or y (k = 1)."""
-    axis, sign = RUNS[view.role][k]
-    low = (view.x0 if sign > 0 else view.x1) if k == 0 else (view.y0 if sign > 0 else view.y1)
-    return axis, (value - low) * sign
 
 
 def on_middle(line, part, built, side):

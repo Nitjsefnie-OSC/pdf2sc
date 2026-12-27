@@ -41,7 +41,7 @@
 
 **Known gaps.**
 - A plate in one view with its thickness as a word (`t = 5`), pockets, and cones that are given by an angle are refused.
-- Many workshop drawings show no hidden lines. A part that would have some is refused after the look, not before.
+- Many workshop drawings show no hidden lines. A part that has one at a place that no other view shows is refused, after the look and not before ([more](90-what-follows.md)).
 - The sheets are all of our own making, in one style.
 
 **Cost to change.** The file: a reader for version 2. The builder: none for others.

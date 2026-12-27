@@ -3,8 +3,9 @@
 //! Provenance: original code, the same rules as tools/roundtrip/rebuild.py of this repository.
 
 use super::corners::{Side, Spot};
+use super::follows::on_a_turned_part;
 use super::num::Num;
-use super::page::{Group, Line, TOUCH, View, circle, dist, near};
+use super::page::{Group, Line, Role, TOUCH, View, circle, dist, near};
 use super::places::Solver;
 use super::steps::{How, Script};
 use super::{Draft, Given, Res, measured, stop};
@@ -12,11 +13,11 @@ use crate::file::Kind;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 
-/// An end view without the marks of a section line, which stand outside of its circle but may touch it.
-pub fn without_marks(v: View) -> View {
+/// An end view without the marks of a section line, which stand outside of its circle but may touch it, and how many these are.
+pub fn without_marks(v: View) -> (View, usize) {
     let widest = v.arcs.iter().max_by(|a, b| a.radius.total_cmp(&b.radius));
     let Some(c) = widest.filter(|c| c.whole()).copied() else {
-        return v;
+        return (v, 0);
     };
     let beyond = |p: [f64; 2]| {
         (p[1] - c.centre[1]).abs() > c.radius - 0.5 && (p[0] - c.centre[0]).abs() < c.radius
@@ -25,11 +26,11 @@ pub fn without_marks(v: View) -> View {
         beyond(*a) && beyond(*b) && beyond([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0])
     };
     if v.lines.is_empty() || !v.lines.iter().all(outside) {
-        return v;
+        return (v, 0);
     }
     let mut clean = View::new(Vec::new(), &v.arcs);
     (clean.dashed, clean.middles) = (v.dashed, v.middles);
-    clean
+    (clean, v.lines.len())
 }
 
 /// The number of the view of a turned part from its side: no arcs in it, and nothing but circles about one
@@ -52,10 +53,27 @@ pub fn turned_view(views: &[View]) -> Option<usize> {
     ends.all(|i| round(&views[i])).then_some(side)
 }
 
+/// The side view of a turned part is the front view, and the others show its ends. `first`: in first-angle projection.
+pub fn turned_roles(views: &mut [View], side: usize, first: bool) {
+    let middle = views[side].x0;
+    for (k, v) in views.iter_mut().enumerate() {
+        v.role = match (k == side, (v.x1 < middle) != first) {
+            (true, _) => Role::Front,
+            (_, true) => Role::Left,
+            (_, false) => Role::Right,
+        };
+    }
+}
+
+/// Whether a line goes aslant as hatching does. The places of a file can be rounded, to about 0.12 of a point.
+pub fn aslant((a, b): &Line) -> bool {
+    near((a[0] - b[0]).abs(), (a[1] - b[1]).abs(), 0.25)
+}
+
 /// How many slanted lines of a section does this view have?
 pub fn hatching(groups: &[Group], side: &View) -> usize {
     let slanted = |(a, b): &Line| {
-        near((a[0] - b[0]).abs(), (a[1] - b[1]).abs(), 0.1)
+        aslant(&(*a, *b))
             && dist(*a, *b) > 0.7
             && side.holds(a)
             && side.holds(b)
@@ -126,19 +144,47 @@ fn polygon(places: Vec<[Num; 2]>) -> Vec<Side> {
         .collect()
 }
 
+/// Whether a bore with this diameter ends so far from an end of the part where it is open. The part goes by the lengths of
+/// the drawing, and a depth only says one of them once more. `ends`: where the part begins and ends.
+fn is_so_deep(bore: &[Vec<[Num; 2]>], ends: [f64; 2], wide: f64, depth: f64) -> bool {
+    let is = |p: &&[Num; 2]| (p[1].value * 2.0 - wide).abs() < 1e-6;
+    let near_depth = |end: f64, floor: Option<&[Num; 2]>| {
+        floor.is_some_and(|p| ((p[0].value - end).abs() - depth).abs() < 1e-6)
+    };
+    // The first piece with this diameter, as it is seen from that end.
+    bore.iter().any(|places| {
+        let opens =
+            |p: Option<&[Num; 2]>, end: f64| p.is_some_and(|p| (p[0].value - end).abs() < 1e-6);
+        let from_left = places.iter().skip_while(|p| !is(p)).take_while(is).last();
+        let from_right = places
+            .iter()
+            .rev()
+            .skip_while(|p| !is(p))
+            .take_while(is)
+            .last();
+        opens(places.first(), ends[0]) && near_depth(ends[0], from_left)
+            || opens(places.last(), ends[1]) && near_depth(ends[1], from_right)
+    })
+}
+
 pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Res<Draft> {
     let middle = (side.y0 + side.y1) / 2.0;
     let views = std::slice::from_ref(side);
     let mut solver = Solver::new(views, sizes)?;
     solver.solve()?;
+    let not = on_a_turned_part(&solver)?;
     let mut known = Known {
         all: Vec::new(),
         shown: RefCell::default(),
     };
     let mut owners: Vec<(f64, &Given)> = Vec::new();
     for s in sizes.iter().filter(|s| s.kind == Kind::Diameter) {
-        if let Some((_, r)) = circle(&s.points).filter(|(c, _)| near(c[1], middle, 1.0)) {
-            owners.push((r, s));
+        match circle(&s.points).filter(|(c, _)| near(c[1], middle, 1.0)) {
+            Some((_, r)) => owners.push((r, s)),
+            None => {
+                let rule = "a diameter off the middle of a turned part";
+                return Err(stop(rule, &s.name()));
+            }
         }
     }
     owners.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.value.total_cmp(&b.1.value)));
@@ -261,7 +307,25 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
             &owners[i].1.name(),
         ));
     }
+    solver.all_reached()?;
+    let through = bore.len() == 1 && ends_open == [true, true];
+    if let Some(s) = sizes.iter().find(|s| s.through && !through) {
+        let rule = "THRU at a turned part without a bore from end to end";
+        return Err(stop(rule, &s.name()));
+    }
+    let ends = [outer.first(), outer.last()].map(|p| p.map_or(0.0, |p| p[0].value));
+    for s in sizes {
+        if let Some(d) = s
+            .depth
+            .as_ref()
+            .filter(|d| !is_so_deep(&bore, ends, s.value, d.value))
+        {
+            let about = format!("{{{}}} at {}", d.size, s.name());
+            return Err(stop("a depth that no hole of the part has", &about));
+        }
+    }
     let mut draft = Draft::new("turned part");
+    draft.not = not;
     let mut script = Script::new(sizes);
     let closed = |mut places: Vec<[Num; 2]>| {
         if let (Some(first), Some(last)) = (places.first().cloned(), places.last().cloned()) {
@@ -291,7 +355,6 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
         } else {
             format!("bore {}", n + 1)
         };
-        let through = bores == 1 && ends_open == [true, true];
         draft.will.push(if through {
             format!("a {name} from end to end, {}", diameters(&places))
         } else {

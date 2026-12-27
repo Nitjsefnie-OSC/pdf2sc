@@ -4,7 +4,10 @@
 
 use super::corners::{Side, outline, spot};
 use super::cut::cut;
+use super::ends::no_open_side;
 use super::explain::{Floor, explained, hidden_too, shown};
+use super::floors::{depth_of, face_of};
+use super::follows::follow;
 use super::look_thread::threaded;
 use super::num::Num;
 use super::outer::{Loop, outer_loop};
@@ -13,13 +16,15 @@ use super::places::{Round, Solver};
 use super::sheet::Section;
 use super::sides::{roles, runs, toward};
 use super::steps::{Cut, How, Script};
-use super::windows::{crossings, goes_through, stands_up, windows_of};
-use super::{Draft, Given, Res, stop};
+use super::windows::{goes_through, stands_up, windows_of};
+use super::{Depth, Draft, Given, Res, stop};
 use std::collections::BTreeSet;
 
 struct Prism<'a> {
     solver: Solver<'a>,
     loops: Vec<Loop>,
+    /// The number of the view that is a section.
+    hatched: Option<usize>,
 }
 
 /// A hole or some equal ones, all from one side.
@@ -53,6 +58,7 @@ pub fn prism(
     }
     solver.solve()?;
     let loops = views.iter().map(outer_loop).collect::<Res<Vec<_>>>()?;
+    let follows = follow(&mut solver, &loops)?;
     // Two posts seen from two sides look like four: only a view of the third direction says which places
     // belong together.
     let ways = |plain: bool| {
@@ -66,7 +72,12 @@ pub fn prism(
             "",
         ));
     }
-    let part = Prism { solver, loops };
+    no_open_side(&solver, &loops)?;
+    let part = Prism {
+        solver,
+        loops,
+        hatched,
+    };
     let mut script = Script::new(sizes);
     let mut stepped = false;
     // The front view first: it makes the body, and the others cut it down.
@@ -89,6 +100,7 @@ pub fn prism(
         "plate"
     };
     let mut draft = Draft::new(kind);
+    (draft.assumed, draft.not) = follows;
     part.told(&mut draft, front, stepped)?;
     let (mut floors, mut open) = (Vec::new(), Vec::new());
     let mut in_section = Vec::new();
@@ -140,6 +152,7 @@ pub fn prism(
     }
     let threads = threaded(views, sizes);
     hidden_too(&part.solver, &part.loops, &floors, &open, &threads)?;
+    part.solver.all_reached()?;
     draft.tolerated = script.tolerated.into_iter().collect();
     draft.steps = script.steps;
     Ok((draft, section))
@@ -215,7 +228,7 @@ impl Prism<'_> {
                     self.solver.views[view].called(),
                 ));
             }
-            let cut = self.bore(view, &round.arc, &self.solver.sizes[round.given], floors)?;
+            let cut = self.bore(view, round, floors)?;
             let circle = Side::Circle(
                 spot(&self.solver, view, round.arc.centre)?,
                 round.radius.clone(),
@@ -254,19 +267,33 @@ impl Prism<'_> {
             what += ", the wide end of a counterbore";
         }
         script.extrude(role, &hole.circles, &hole.cut, How::Cut, &name);
-        let deep = given.depth.as_ref();
-        let far = deep.map_or("through".into(), |d| format!("{{{}}} deep", d.size));
+        let deep = match &hole.cut {
+            Cut::Blind { depth, .. } => Some(depth),
+            _ => None,
+        };
+        let shown = if given.depth.is_none() {
+            ", as the section shows it"
+        } else {
+            ""
+        };
+        let far = deep.map_or("through".into(), |d| format!("{} deep{shown}", d.text()));
         draft.will.push(format!("{what}: {}, {far}", given.name()));
         draft.roles.entry(given.size).or_insert(plain);
-        if let Some(d) = deep {
+        if let Some(size) = deep.and_then(Num::only) {
             let name = format!("hole_{n}_depth");
-            draft.roles.entry(d.size).or_insert(name);
+            draft.roles.entry(size).or_insert(name);
         }
     }
 
     /// From where to where a hole goes.
-    fn bore(&self, view: usize, arc: &Arc, given: &Given, floors: &mut Vec<Floor>) -> Res<Cut> {
+    fn bore(&self, view: usize, round: &Round, floors: &mut Vec<Floor>) -> Res<Cut> {
+        let (arc, given) = (&round.arc, &self.solver.sizes[round.given]);
         let through = given.through;
+        let said = given.depth.as_ref().map(Depth::num);
+        let depth = said.or_else(|| {
+            let section = self.hatched.filter(|s| !through && *s != view)?;
+            depth_of(&self.solver, &self.loops, section, view, round.given)
+        });
         if let Some(other) = &given.other {
             let about = format!("\"{other}\" beside {}", given.name());
             return Err(stop(
@@ -274,7 +301,7 @@ impl Prism<'_> {
                 &about,
             ));
         }
-        if !through && given.depth.is_none() {
+        if !through && depth.is_none() {
             return Err(stop(
                 "a circle that is neither THRU nor has a depth",
                 &given.name(),
@@ -291,48 +318,18 @@ impl Prism<'_> {
         if through && given.depth.is_some() {
             return Err(stop("a hole that is THRU and has a depth", &given.name()));
         }
-        let views = self.solver.views;
+        let face = face_of(&self.solver, &self.loops, view, arc)
+            .ok_or_else(|| stop("a hole through one wall or through more", &given.name()))?;
         let [low, high] = self.reach(view)?;
-        let (deep, sign) = toward(views[view].role);
-        let nearer = |a: &Num, b: &Num| (sign * a.value).total_cmp(&(sign * b.value));
-        let mut tops: Vec<Num> = Vec::new();
-        for (i, w) in views.iter().enumerate() {
-            for k in 0..2 {
-                let (axis, way) = runs(w.role)[k];
-                if i == view || runs(w.role)[1 - k].0 != deep {
-                    continue;
-                }
-                let mine = usize::from(runs(views[view].role)[0].0 != axis);
-                let (_, along) = self.solver.on(view, mine, arc.centre[mine]);
-                let from = match (k, way > 0.0) {
-                    (0, true) => w.x0,
-                    (0, false) => w.x1,
-                    (_, true) => w.y0,
-                    (_, false) => w.y1,
-                };
-                let at = crossings(&self.loops[i], k, from + way * along);
-                if at.len() > 2 {
-                    return Err(stop(
-                        "a hole through one wall or through more",
-                        &given.name(),
-                    ));
-                }
-                if at.len() < 2 {
-                    continue;
-                }
-                let ends = at
-                    .into_iter()
-                    .map(|e| Ok(self.solver.place(i, 1 - k, e)?.1));
-                let ends = ends.collect::<Res<Vec<Num>>>()?;
-                tops.extend(ends.into_iter().max_by(nearer));
-            }
-        }
-        let Some(depth) = &given.depth else {
+        let Some(depth) = depth else {
             return Ok(Cut::Through([low, high]));
         };
-        let depth = depth.num();
+        let sign = toward(self.solver.views[view].role).1;
         let end = if sign > 0.0 { &high } else { &low }.clone();
-        let top = tops.into_iter().min_by(nearer).unwrap_or(end.clone());
+        let top = match face {
+            Some(face) => self.solver.place(face.view, face.k, face.at)?.1,
+            None => end.clone(),
+        };
         let floor = top.sub(&depth.times(sign));
         floors.push(Floor {
             view,

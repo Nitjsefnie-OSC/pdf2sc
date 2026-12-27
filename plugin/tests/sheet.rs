@@ -87,7 +87,7 @@ fn centering_marks_are_no_views_and_they_are_counted() {
         let (first, rest) = text.split_once('\n').unwrap();
         assert!(plain.starts_with(first), "the same part: {text}");
         assert!(
-            rest.starts_with(&format!("Not built: 4 lines {words}.")),
+            rest.starts_with(&format!("Not built: 4 lines {words}")),
             "{rest}"
         );
     }

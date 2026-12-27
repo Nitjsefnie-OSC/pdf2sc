@@ -112,6 +112,8 @@ async function sheet(h) {
   await h.picture("2-read");
   await h.press("#confirm-all");
   await h.press("#ask-yes");
+  // The page says so in the same moment in which it opens the first of the others: before that, the loop would find no form.
+  await h.says("sizes confirmed");
   // The others open one after the other, and each needs a look.
   for (let i = 0; i < n && await h.page.locator("#dimension").isVisible(); i += 1) {
     assert.equal(await h.text("add"), "Yes, this is right");

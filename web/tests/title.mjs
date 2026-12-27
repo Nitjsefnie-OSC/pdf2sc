@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { at, cell, check, done, general, INCH, page, rules, usual } from "./blocks.mjs";
 import { app, from, put } from "./sheet.mjs";
 
-const { carryGeneral, generalAt, generalLine, placesOf, unitChanged } = await from("general.js");
+const { carryGeneral, generalAt, generalLine, unitChanged } = await from("general.js");
+const { placesOf } = await from("read-agree.js");
 const { carryTitle } = await from("title-block.js");
 const { typed } = await from("read-general.js");
 const { byStandard } = await from("iso-tolerances.js");
@@ -192,14 +193,14 @@ check("another page: what was typed goes along, what was read does not", () => {
   assert.deepEqual(now, { ...none, part_name: "PIN", drawing_number: "8", scale: "1:2" });
 });
 
-// A sheet that contradicts itself: each side is offered as a whole, and none is taken.
-for (const [name, notes, sides] of [
+// A sheet that contradicts itself about a size that stands on it: each side is offered as a whole, and none is taken.
+for (const [name, notes, sides, number = "76.20"] of [
   ["one for all, and a table", [["ALL TOLERANCES ±0.05", 480, 60], ["TWO PLACE DECIMAL ±0.5", 480, 80], ["THREE PLACE DECIMAL ±0.02", 480, 90], ["ANGLES ±1°", 480, 100]], [["all", "angle"], ["angle", "decimals2", "decimals3"]]],
-  ["for all decimals, and for three", [["TOLERANCES DECIMALS ±0.2", 480, 60], ["TOLERANCES .XXX ±0.1", 480, 80]], [["decimals"], ["decimals3"]]],
-  ["for all, and for fractions", [["TOLERANCES ±0.2", 480, 60], ["TOLERANCES FRACTIONS ±1/64", 480, 80]], [["all"], ["fraction"]]],
+  ["for all decimals, and for three", [["TOLERANCES DECIMALS ±0.2", 480, 60], ["TOLERANCES .XXX ±0.1", 480, 80]], [["decimals"], ["decimals3"]], "76.200"],
+  ["for all, and for fractions", [["TOLERANCES ±0.2", 480, 60], ["TOLERANCES FRACTIONS ±1/64", 480, 80]], [["all"], ["fraction"]], "3 3/8"],
 ]) {
   check(`it differs: ${name}`, () => {
-    const got = page("76.20", { notes });
+    const got = page(number, { notes });
     assert.equal(general(got).state, "doubt", JSON.stringify(general(got)));
     assert.equal(got.work.drawing.general_tolerance, undefined);
     const { doubts } = general(got);

@@ -3,6 +3,7 @@
 // a frame has no line of the drawing that could check it. Cells as white areas inside of ink are a textbook method; the
 // form of a frame: ASME Y14.5 and ISO 1101. Original code.
 
+import { arrowsOn } from "./scan-arrows.js";
 import { readRow, UNKNOWN } from "./scan-letters.js";
 import { chainsOf, thinned } from "./scan-thin.js";
 import { symbolLike } from "./symbols.js";
@@ -10,7 +11,8 @@ import { symbolLike } from "./symbols.js";
 const SURE = 0.8; // of the text recognition: below it a cell of a frame gets a "?"
 const MOST_CELLS = 8;
 const [LOW, HIGH] = [1.15, 3.4]; // so many times as high as its letters is a cell
-const TOLERANCE = /^S?Ø? ?(?:0|\d*[.,]\d+)(?: ?[ⒺⒻⓁⓂⓅⓈⓉⓊ])*$/;
+// A comma without a digit before it is a point that was misread: nobody writes ,010.
+const TOLERANCE = /^S?Ø? ?(?:0|\d+[.,]\d+|\.\d+)(?: ?[ⒺⒻⓁⓂⓅⓈⓉⓊ])*$/;
 const DATUM = /^[A-HJ-NPR-Z](?:-[A-HJ-NPR-Z])?(?: ?[ⓁⓂⓈ])?$/; // I, O and Q are not used as datums
 
 // The white areas that are a box with four straight sides: [{x0, y0, x1, y1}] of their white pixels. For letters from `small` to `cap` pixels high.
@@ -107,8 +109,22 @@ function symbolIn({ w: all, b }, id, items, cell) {
 const clear = (row) => !row.doubts.length && !row.notes.length && row.sure >= SURE && !row.text.includes(UNKNOWN);
 const around = (items) => ({ x0: Math.min(...items.map((p) => p.x0)), y0: Math.min(...items.map((p) => p.y0)), x1: Math.max(...items.map((p) => p.x1)), y1: Math.max(...items.map((p) => p.y1)) });
 
+// Is a side of these cells a dimension line, with an arrow that ends at a post or a corner? In a chain of sizes the edge of the part,
+// the dimension line and the extension lines close a white box round each number.
+function dimensioned(ink, cells, cap) {
+  const { x0, y0, x1, y1 } = around(cells);
+  const posts = [x0 - 1, ...cells.map((c) => c.x1 + 1)];
+  const sides = [
+    ...[y0 - 1, y1 + 1].map((y) => ({ line: { a: [x0 - 1, y], b: [x1 + 1, y] }, i: 0, stops: posts })),
+    ...posts.map((x) => ({ line: { a: [x, y0 - 1], b: [x, y1 + 1] }, i: 1, stops: [y0 - 1, y1 + 1] })),
+  ];
+  return sides.some(({ line, i, stops }) => arrowsOn(ink, [line], [], cap).some(({ tip }) => stops.some((s) => Math.abs(tip[i] - s) < 0.4 * cap)));
+}
+
 // {frames, taken}: each frame {cells, texts}, a text for each cell, and the ids of all ink that is read here. A frame is a
-// row of boxes with a symbol in the first one, or with a tolerance in the second one. `heights`: of the letters on the sheet.
+// row of boxes with a known symbol in the first one. Without one it is a frame only when a sign stands there that is no letter
+// and no number, a tolerance in the second one, and no arrow at its sides: else it can be a chain of sizes or a table, and its
+// ink stays for the reader of sizes. To lose a size is worse than to miss a frame. `heights`: of the letters on the sheet.
 export function framesOn({ pic, ink }, { id, list }, heights, recognize) {
   const [frames, taken] = [[], new Set()];
   if (!heights.length) return { frames, taken };
@@ -125,7 +141,7 @@ export function framesOn({ pic, ink }, { id, list }, heights, recognize) {
     const symbol = symbolIn(ink, id, items[0], cells[0]);
     const known = symbol !== "" && symbol !== "?";
     const second = read(1);
-    if (!known && !/^S?Ø? ?\d*[.,]\d+/.test(second?.text ?? "")) continue;
+    if (!known && (symbol === "" || !/^S?Ø? ?\d*[.,]\d+/.test(second?.text ?? "") || /[\p{L}\d]/u.test(read(0)?.text ?? "") || dimensioned(ink, cells, cap))) continue;
     const texts = cells.map((_, k) => {
       if (k === 0) return known ? symbol : UNKNOWN;
       const row = k === 1 ? second : read(k);

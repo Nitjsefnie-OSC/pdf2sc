@@ -45,6 +45,18 @@ function symbolIn(near, r, [u0, u1, low, high]) {
   return Math.max(...xs) - Math.min(...xs) > 0.4 * (high - low) && Math.abs(y - (low + high) / 2) < 0.2 * (high - low) ? sign : "?";
 }
 
+// Does something stand beside the texts of a cell that is in none of them, as a letter in a circle that is drawn as lines?
+function more(near, r, own, [u0, u1, low, high]) {
+  const e = 0.03 * (high - low);
+  const loose = (points) => {
+    const [a, b, c, d] = boxOf(points);
+    const mid = (a + c) / 2;
+    return a > u0 + e && c < u1 - e && b > low + e && d < high - e && Math.max(c - a, d - b) > 0.2 * r.size && !own.some((o) => mid > o.x0 - 0.1 * r.size && mid < o.x1 + 0.1 * r.size);
+  };
+  const box = boxOf([r.corner(u0, low), r.corner(u1, low), r.corner(u1, high), r.corner(u0, high)]);
+  return near.in(box).some(({ line, arc }) => !near.aside?.has(line ?? arc) && loose(line ? [r.local(line[0]), r.local(line[1])] : pointsOf(arc, r))) || near.fills.in(box).some((f) => loose(f.map(r.local)));
+}
+
 // The higher cell on the left that two or more rows of a frame share, as [u0, u1, low, high], or null.
 function sharedCell(near, r, { posts: [x], low, high }) {
   const h = high - low;
@@ -82,8 +94,9 @@ export function frames(runs, others, near) {
     const [r] = list;
     const { posts, low, high } = r.frame;
     const cells = posts.slice(1).map((x, i) => {
-      const own = list.map((o) => ({ o, u: r.local(middle(o))[0] })).filter(({ u }) => u > posts[i] && u < x).sort((a, b) => a.u - b.u).map(({ o }) => o.text).join(" ");
-      if (own && i) return own;
+      const said = list.map((o) => ({ o, u: r.local(middle(o))[0] })).filter(({ u }) => u > posts[i] && u < x).sort((a, b) => a.u - b.u).map(({ o }) => o);
+      const own = said.map((o) => o.text).join(" ");
+      if (own && i) return more(near, r, said, [posts[i], x, low, high]) ? `${own} ?` : own;
       if (own) return symbolOf(own) ?? first(near, r, own);
       return (i ? signOf(near, r, posts[i], x) : symbolIn(near, r, [posts[0], x, low, high])) || "?";
     });

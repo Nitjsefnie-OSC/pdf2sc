@@ -9,7 +9,7 @@ export const SYMBOLS = {
 };
 // Other letters of a font that are drawn in the same way.
 const SAME = { "⊥": "⟂", "◯": "○", "⌾": "◎", "//": "∥", "⫽": "∥", "▱": "⏥" };
-export const symbolOf = (text) => (Object.hasOwn(SYMBOLS, text) ? text : SAME[text] ?? null);
+export const symbolOf = (text) => (Object.hasOwn(SYMBOLS, text) ? text : Object.hasOwn(SAME, text) ? SAME[text] : null);
 
 // The letters that stand in a circle behind a tolerance or a datum: at maximum material Ⓜ, at least material Ⓛ, free state Ⓕ ...
 const CIRCLED = { E: "Ⓔ", F: "Ⓕ", L: "Ⓛ", M: "Ⓜ", P: "Ⓟ", S: "Ⓢ", T: "Ⓣ", U: "Ⓤ" };

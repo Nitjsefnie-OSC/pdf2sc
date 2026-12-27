@@ -50,7 +50,7 @@ const read = (...parts) => framesOf(both(plate, ...parts));
 for (const s of Object.keys(SHAPES)) same(read(frame([s, "0.05", "A", "B"])), [`${s} | 0.05 | A | B`], `${s} as a letter`);
 for (const [letter, s] of [["⊥", "⟂"], ["//", "∥"], ["▱", "⏥"], ["⌾", "◎"], ["◯", "○"]]) same(read(frame([letter, "0.05", "A"])), [`${s} | 0.05 | A`], `${letter} as a letter`);
 // A letter that is none of them, also one that the file does not explain: "?", and what it said stays beside it.
-for (const letter of ["⌴", "j", "\ufffd", "Ø", "\ue000"]) {
+for (const letter of ["⌴", "j", "\ufffd", "Ø", "\ue000", "constructor", "toString", "__proto__"]) {
   const [said] = read(frame([letter, "0.05", "A"]));
   if (!said.startsWith("? | ") || !said.endsWith(`0.05 | A${UNREAD}`)) problems.push(`${letter} in the first cell: ${said}`);
 }
@@ -92,6 +92,19 @@ for (const [letter, sign] of [["M", "Ⓜ"], ["L", "Ⓛ"], ["F", "Ⓕ"]]) for (co
   const ring = strokes ? { lines: chain(Array.from({ length: 33 }, (_, i) => [centre[0] + 6 * Math.cos((i * Math.PI) / 16), centre[1] + 6 * Math.sin((i * Math.PI) / 16)])) } : { arcs: [{ centre, radius: 6, from: 0, sweep: 2 * Math.PI, ends: [[centre[0] + 6, centre[1]], [centre[0] + 6, centre[1]]], dash: false }] };
   const said = read(f, ring, { texts: [{ ...text(letter, x, y), width: 8 }] });
   same(said.map((t) => t.replace(/ (?=[ⒶⒻⓁⓂ])/g, "")), [`⌖ | 0.1${sign} | A`], `${sign}, its circle ${strokes ? "as strokes" : "whole"}`);
+}
+
+// The letter and its circle wholly as lines, behind a tolerance and behind a datum: the page cannot read it, so there is a "?".
+for (const i of [1, 2]) for (const whole of [true, false]) {
+  const f = frame([SHAPES["⌖"][0], "0.1", "A", "B"].map((c, k) => (k === i ? `${c}      ` : c)));
+  const t = f.texts[i - 1];
+  t.text = t.text.trim();
+  t.width = 0.55 * EM * t.text.length;
+  const [x, y] = [t.at[0] + t.width + 13, 200 + HIGH / 2];
+  const letter = placed([[[-0.3, -0.35], [-0.3, 0.35], [0, -0.1], [0.3, 0.35], [0.3, -0.35]]], [x, y], 10);
+  const ring = whole ? { arcs: [{ centre: [x, y], radius: 6, from: 0, sweep: 2 * Math.PI, ends: [[x + 6, y], [x + 6, y]], dash: false }] } : { lines: chain(Array.from({ length: 33 }, (_, k) => [x + 6 * Math.cos((k * Math.PI) / 16), y + 6 * Math.sin((k * Math.PI) / 16)])) };
+  const cells = ["⌖", "0.1", "A", "B"].map((c, k) => (k === i ? `${c} ?` : c));
+  same(read(f, ring, { lines: letter }), [`${cells.join(" | ")}${UNREAD}`], `Ⓜ all as lines behind cell ${i}, its circle ${whole ? "whole" : "as strokes"}`);
 }
 
 // Two rows that share the symbol before them: both have it.

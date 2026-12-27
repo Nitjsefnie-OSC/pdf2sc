@@ -46,15 +46,25 @@ async function symbols([how, dpi, least, worse]) {
   }
 }
 
-// What is no symbol: a "?" in the first cell, and the rest of the frame stays.
+// What is no symbol: a "?" in the first cell, and the rest of the frame stays. A sign that reads as a letter, as a countersink
+// does as V, can begin the row of a table too: then it is no frame, and its number is a size with a mark. Nothing is lost.
 async function others() {
   const strange = Object.entries(STRANGE);
   for (const dpi of [200, 300]) {
-    const { said } = await read("strange", strange.map(([, shape]) => [shape, ["0.05", "A"]]), dpi);
-    if (said.length !== strange.length) problems.push(`strange, ${dpi} dpi: ${said.length} frames of ${strange.length}: ${said.join("; ")}`);
-    else strange.forEach(([name], i) => {
-      if (said[i] !== "? | 0.05 | A (tolerance, not read)") problems.push(`${name}, ${dpi} dpi: ${said[i]}`);
-    });
+    const { said, got } = await read("strange", strange.map(([, shape]) => [shape, ["0.05", "A"]]), dpi);
+    const loose = got.sizes.filter((g) => g.value === 0.05);
+    console.log(`strange, ${dpi} dpi: ${said.length} frames, ${loose.length} sizes`);
+    if (said.length + loose.length !== strange.length || said.length < 5) problems.push(`strange, ${dpi} dpi: ${said.length} frames and ${loose.length} sizes of ${strange.length}: ${said.join("; ")}`);
+    for (const t of said) if (!/^\? \| 0\.05( \| A)? \(tolerance, not read\)$/.test(t)) problems.push(`strange, ${dpi} dpi: ${t}`);
+    if (loose.some((g) => !g.look || g.sure >= 0.8)) problems.push(`strange, ${dpi} dpi: a size without a mark`);
+  }
+
+  // A point that is read as a comma: at 200 dpi .010 can come out as ,010. That has a "?" too.
+  for (const dpi of [200, 300]) for (const high of [17, 18, 20, 22]) {
+    const pic = await paint(await file("point.pdf", sheetOf({ ...PLATE, drawn: framePdf(SHAPES["⌓"][0], [".010", "A", "B", "C"], [450, 555], { high }) })), "pdf", dpi);
+    const texts = readScan(pic, page(pic, dpi), recognize, 0).others.filter((o) => o.why === "frame").map((o) => o.text);
+    if (process.argv.includes("-v")) console.log(`.010, ${dpi} dpi, ${high} points high: ${texts.join("; ")}`);
+    if (!texts.length || texts.some((t) => t !== "⌓ | .010 | A | B | C" && !marked(t))) problems.push(`.010, ${dpi} dpi, ${high} points high: ${texts.join("; ") || "no frame"}`);
   }
 
   // The letters in circles, and a line that runs through a frame: a cell that is lost is said.
@@ -82,6 +92,18 @@ async function onSide() {
 
 // The page itself. The digits are strokes; so many words are text.
 const WORDS = ["FLANGE", "MATERIAL STEEL", "SCALE 1:1", "SHEET 1", "DRAWN 7", "REV A", "PART 12", "ALL OVER", "DEBURR", "MM", "FINISH", "NOTE"];
+// The real texts of the file stay in the list when the person turns the sheet, on its head and back.
+async function turnedAgain(h, words) {
+  for (const way of ["on its head", "and back"]) {
+    await h.run(`document.querySelector('[data-step="1"]').click()`);
+    for (let i = 0; i < 2; i += 1) await h.click("turn-right");
+    await h.until(`/^The page has read the drawing again/.test(${h.id("status")}.textContent) && !${h.id("view")}.inert`, 130_000);
+    await h.run(`document.querySelector('[data-step="2"]').click()`);
+    const others = await h.run(`${h.id("others-list")}.textContent`);
+    const lost = words.filter((w) => !others.includes(w));
+    if (lost.length) problems.push(`turned ${way}: ${lost.join(", ")} went away: ${others}`);
+  }
+}
 async function drawnLetters() {
   const h = await begin("scan-frames-page");
   for (const count of [5, 12]) {
@@ -100,6 +122,7 @@ async function drawnLetters() {
     if (read < 3) problems.push(`${count} words of text: only ${read} of 5 sizes: ${rows.join("; ")}`);
     if (!rows.every((r) => /not confirmed/.test(r))) problems.push(`${count} words of text: a size without a mark: ${rows.join("; ")}`);
     console.log(`${count} words of text: ${read} of 5 sizes. ${says.slice(0, 60)}`);
+    if (count === 5) await turnedAgain(h, WORDS.slice(0, count));
   }
   await h.end();
 }

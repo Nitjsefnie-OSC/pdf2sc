@@ -146,7 +146,7 @@ export function sheetOf({ runs, near, lines, page, way }) {
   // Scales in the title block that do not agree: none of them is taken, and the page says so.
   const label = block.filter((s) => s.label);
   const unsure = scale ? [] : [...new Set((label.length ? label : block.length ? block : named).map((s) => s.text))];
-  return { others, scale, unsure, views: named.filter((s) => !s.title && s !== scale) };
+  return { others, rim, up, scale, unsure, views: named.filter((s) => !s.title && s !== scale) };
 }
 
 // Does this place stand in the sheet's own cell? Lines go around that cell on all four sides, and it holds the word

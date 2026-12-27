@@ -6,6 +6,7 @@
 - **Apache-2.0 does not cover these sheets**, neither the scans nor the copies that are drawn new.
 - **The font** inside of the SVG and PDF files is a changed Relief SingleLine under the SIL Open Font License 1.1. Its notice and the whole licence stand in the README of the sheets. It is not part of the page or the plugin.
 - **The numbers may not get worse**: the table in [old-us-sheets.md](../old-us-sheets.md) is the limit for each sheet.
+- **Added later, proposed with its own pull request: two more scans**, `32-box-exploded` and `33-box-the-views`, from one of the same documents. That makes 43 files. They have no list and no clean copy, because nobody can read them for certain. They have no row in the table; the test only asks that no size on them is called sure.
 
 **Why.** Scan, clean copy and list of the same sheet show whether a fault comes from the letters of a scan or from the rules of the reader.
 

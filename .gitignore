@@ -3,6 +3,8 @@ node_modules/
 .worktrees/
 .claude/worktrees/
 __pycache__/
+.wrangler/
+.dev.vars*
 .venv/
 *.part
 .DS_Store

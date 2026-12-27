@@ -18,7 +18,7 @@ files = sorted(p.name for p in out.iterdir() if p.suffix in {".js", ".mjs", ".cs
 named = re.compile(r"""(["'`])((?:\./)?(?:%s))\1""" % "|".join(map(re.escape, files)))
 seen = set()
 # Not the .mjs files: they are pdf.js and stay as they came.
-for page in [out / "index.html", *sorted(out.glob("*.js"))]:
+for page in [out / "index.html", out / "send.html", *sorted(out.glob("*.js"))]:
     text = page.read_text(encoding="utf-8")
     seen.update(name.removeprefix("./") for _, name in named.findall(text))
     text = named.sub(rf"\1\2?v={version}\1", text)

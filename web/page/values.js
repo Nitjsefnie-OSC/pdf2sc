@@ -52,17 +52,25 @@ const SIGNS = {
 };
 const UNIT = / ?(mm|inch|in\.?|")$/i;
 
+// Where the person puts what is no number, in the steps by hand. The list of a flat part has other fields (flat-typed.js).
+const FIELDS = {
+  unit: "in step 1",
+  times: (before, n) => `Type only the number behind ${before}, and ${n} under "How many times".`,
+  limits: "These are two limits. Type the upper one here, and as its tolerance 0 and the difference, such as 0 -0.01.",
+  tolerance: 'Type only the number here, and its tolerance under "Tolerance".',
+};
+
 // What often stands beside a number on a drawing, and where the person can put it.
-function where(s) {
+function where(s, fields) {
   const times = s.match(/^(\d+) ?[x×] ?(?=\S)/i);
-  if (times && !s.includes("°")) return `Type only the number behind ${times[0].trim()}, and ${times[1]} under "How many times".`;
-  if (/^[\d.,]+ ?[/-] ?[\d.,]+$/.test(s)) return 'These are two limits. Type the upper one here, and as its tolerance 0 and the difference, such as 0 -0.01.';
-  if (/[±+]|\d ?-/.test(s)) return 'Type only the number here, and its tolerance under "Tolerance".';
+  if (times && !s.includes("°")) return fields.times(times[0].trim(), times[1]);
+  if (/^[\d.,]+ ?[/-] ?[\d.,]+$/.test(s)) return fields.limits;
+  if (/[±+]|\d ?-/.test(s)) return fields.tolerance;
   return HOW;
 }
 
 // {value} or {error}. `kind` is the kind of the dimension, `unit` "mm" or "inch" (not for an angle).
-export function parseValue(text, kind, unit) {
+export function parseValue(text, kind, unit, fields = FIELDS) {
   let s = simple(text);
   if (!s) return bad("Type the value that stands on the drawing.");
   let value;
@@ -73,11 +81,11 @@ export function parseValue(text, kind, unit) {
     const written = s.match(UNIT);
     if (written) {
       const its = written[1].toLowerCase() === "mm" ? "mm" : "inch";
-      if (its !== unit) return bad(`This says ${its}, but the drawing is set to ${unit}. Change the unit in step 1, or type the number in ${unit}.`);
+      if (its !== unit) return bad(`This says ${its}, but the drawing is set to ${unit}. Change the unit ${fields.unit}, or type the number in ${unit}.`);
       s = s.slice(0, written.index);
     }
     value = size(s);
-    if (value.error === HOW) value = bad(where(s));
+    if (value.error === HOW) value = bad(where(s, fields));
   }
   if (typeof value !== "number") return value;
   if (!(value > 0)) return bad("The value must be more than 0.");

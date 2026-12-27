@@ -161,7 +161,8 @@ export class Stage {
     // A chosen mark is drawn once, as it is now; the points of a new one have no mark in the work yet.
     const now = this.chosen && !this.tool && this.points.length ? { kind: this.kind, points: this.points } : null;
     const grips = this.grips();
-    this.labels = drawMarks(c, m, this.work, { now, grips, chosen: this.chosen, room: [this.w, this.h], places: this.places, avoid: this.avoid, reading: this.reading });
+    if (this.flat) this.labels = this.flat(c, m); // the list of a flat outline draws its own sizes
+    else this.labels = drawMarks(c, m, this.work, { now, grips, chosen: this.chosen, room: [this.w, this.h], places: this.places, avoid: this.avoid, reading: this.reading });
     if (this.spot) drawSpot(c, m, this.spot);
     const next = this.tool ? this.cursor ?? this.pointer : null;
     if (!now) drawPoints(c, m, this.points, this.kind, next);

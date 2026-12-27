@@ -4,22 +4,20 @@ It takes the file that the [web page](web-page.md) saved, makes the sizes that y
 
 It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, and refuses what it does not know. Then the parameters are still there, and you draw with them: type `plate_length` where SolidCraft asks for a length.
 
-**There is no release yet.** Who wants to try it now takes the file that our tests built, or [builds it](#build-and-test). What is in the first version: [changes](../plugin/CHANGELOG.md).
+**The first release is 0.1.0, an alpha: a wrong part is possible.** Check each size and the finished part against the drawing before anybody cuts metal. What works and what does not: [changes](../plugin/CHANGELOG.md).
 
 ## Install, update, remove
 
-You need SolidCraft 0.68.0 or later on a computer; SolidCraft in the browser cannot install plugins.
+It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser cannot install plugins.
 
-**Get the file, as long as there is no release.** Sign in to GitHub and open the newest green run of [CI on `main`](https://github.com/mkinney/pdf2sc/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess). At its end, under **Artifacts**, click `pdf2sc-0.1.0.zip`. **Do not unpack it.** GitHub keeps it for 30 days.
-
-**Install it from the file.**
+**Install it from GitHub.**
 
 1. In SolidCraft open **Preferences > Plugins**.
-2. Press **Install plugin…** and choose the `.zip`.
+2. Press **Install from URL…**, paste `mkinney/pdf2sc` and press **Review package**.
 3. SolidCraft shows the name, the version and what the plugin asks for. It asks for no folder and no group of commands. Press **Install**.
 4. The button **Sizes from a drawing** is on the **Model** tab, without a restart.
 
-**Install it from GitHub, as soon as there is a release.** On the same page press **Install from URL…**, paste `mkinney/pdf2sc`, press **Review package**, and go on with step 3.
+**Or install it from the file.** Download `pdf2sc-0.1.0.zip` from the [newest release](https://github.com/mkinney/pdf2sc/releases/latest). **Do not unpack it.** In **Preferences > Plugins** press **Install plugin…**, choose the `.zip`, and go on with step 3.
 
 **Update.** When a newer release is out, the card of the plugin in **Preferences > Plugins** shows **Update to** and the version. Press it, and then **Update**. Or install the newer `.zip` as above: it takes the place of the old one. **If you tried the file from CI, do that for 0.1.0 too:** both have the same number, so SolidCraft does not offer it.
 
@@ -27,9 +25,9 @@ You need SolidCraft 0.68.0 or later on a computer; SolidCraft in the browser can
 
 | Step | How it was checked |
 |---|---|
-| Install the file, put a newer one in the place of an older one, remove it | tried in CI, with the commands behind these buttons ([install.py](../plugin/ci/install.py)), in SolidCraft 0.68.0 and 0.74.0 on Linux, and in 0.74.0 on Windows and macOS |
+| Install the file, put a newer one in the place of an older one, remove it | tried in CI, with the commands behind these buttons ([install.py](../plugin/ci/install.py)), in SolidCraft 0.75.0 on Linux, Windows and macOS |
 | All buttons and windows named here | **not tried**; from SolidCraft's documentation for [0.74.0](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/docs/plugins.md#installing) ("Installing", "Updates", "Removing") and, for the tick at Remove, [its texts](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/assets/locales/en-GB.json) |
-| **Install from URL…** and **Update to** | **not tried**: they need a release |
+| **Install from URL…** and **Update to** | **not tried**: they needed a release first |
 
 ## How it goes
 
@@ -52,10 +50,11 @@ You need SolidCraft 0.68.0 or later on a computer; SolidCraft in the browser can
 |---|---|
 | Plates and brackets | the outline with round and cut corners, steps, slots and windows that go through, holes that go through or have a depth, counterbores, the holes of threads that go through |
 | Blocks with ribs | what the outlines of the views leave together: ribs that stand on a base, with sloping sides and rounded tops. The holes as in a plate |
+| Flat parts from a picture (after 0.1.0, not released yet: [build it](#build-and-test)) | one outline of straight edges, with round holes that go through, and the thickness that you typed on the page |
 | Turned parts | steps, chamfers and grooves outside; bores and grooves inside, when the drawing shows a section |
 
 - **Only from sizes that you confirmed.** It needs all of them: a size that is not ticked, or that has another value in your design, stops it, and it says which one.
-- **It needs the lines of the drawing.** They are in the file when the drawing is a PDF from a CAD program and you left the tick at step 5 of the page. From a scan it builds nothing yet.
+- **It needs the lines of the drawing.** They are in the file when the drawing is a PDF from a CAD program and you left the tick at step 5 of the page. From a picture they are in it only when the page has read [a flat outline](web-page.md#a-picture-of-a-flat-part), and you pressed "Get the part". From any other scan or picture it builds nothing yet.
 - **Your names win.** A size without a name is called after what it is on the part, if that is known: `total_width`, `total_length`, `hole_1_diameter`, `hole_2_depth`.
 - **What it assumes is said, and you can change it.** Before you build and again in the result stands a line that begins with "Assumed":
   - **A thread without a drill** (`4X #4-40 UNC-2B THRU`) gets the usual tap drill, for 75 % of the thread, from [two public tables](decisions/62-tap-drill.md). Its parameter is named after the thread: `thread_4_40_drill`. For another drill write it into the note on the web page (`#4-40 THRU, .0935 DRILL`), or change the parameter, before or after you build. A drill in the note has to lie between the core and the outside of its thread, and a thread that is not in the table needs its drill in the note; else it is a question. `4X` in the note says how many holes it is for. The holes on the drawing have to be as large as the thread can be: at its drill, its core or its outside. If a hole with a size and one without can both have the thread, it asks which one. The thread itself is not cut: the hole has the size of the drill.
@@ -67,7 +66,7 @@ You need SolidCraft 0.68.0 or later on a computer; SolidCraft in the browser can
 - **Nothing that is there is touched.** The part is one new body in the active component, named after its drawing.
 - **Then it is measured.** The plugin looks at the new part from the sides of the drawing, compares each line and each size with the file, and says the result. If something does not fit, nothing is built, and your design is as it was.
 
-It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, or with a word beside it that it does not know, a depth in another unit than the drawing, views from which the shape is not clear, a projection that nobody has named, angles that are needed, pockets, threads that do not go through, a plate with one view only, a drawing without hidden lines where the part has some. Notes are not built, and that is said too.
+It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, or with a word beside it that it does not know, a depth in another unit than the drawing, views from which the shape is not clear, a projection that nobody has named, angles that are needed, pockets, threads that do not go through, a plate with one view only and no thickness, a drawing without hidden lines where the part has some. Notes are not built, and that is said too.
 
 ### Tolerances
 
@@ -76,7 +75,7 @@ It refuses, and says why: a place or a diameter without a size, sizes that do no
 - **A size for reference** that the part is made with is marked as such in SolidCraft, and a **basic size** (in a box) as exact. Neither gets a tolerance.
 - **Not every size has a dimension in a sketch.** A thickness, a depth, a radius and the diameters of a turned part have none: their tolerance stands only in the comment of the parameter. The result says how many were set and how many are only notes.
 - **A part that is built already** keeps the tolerances that it got. If they are others now, build it again.
-- **SolidCraft's own drawings and STEP files do not show them** up to version 0.71.0 ([its issue](https://github.com/tangency-labs/solidcraft/issues/39134)). Write them there yourself before a shop gets the file.
+- **Look whether SolidCraft's own drawings and STEP files show them,** before a shop gets the file, and write them there yourself if not. Up to version 0.71.0 they did not. SolidCraft says that [0.75.0](https://github.com/tangency-labs/solidcraft/releases/tag/v0.75.0) puts them into STEP files with PMI; we have not tried it ([its issue](https://github.com/tangency-labs/solidcraft/issues/39134)).
 
 Why so, and what was tried: [decision](decisions/57-tolerances.md).
 
@@ -114,7 +113,7 @@ At most 200 dimensions in one file, notes included. For more, save the work twic
 
 ## Build and test
 
-It needs Rust with the target `wasm32-unknown-unknown`, `wasm-tools`, Python 3 and `solidcraft-cli` 0.68.0. [ci/install-tools.sh](../plugin/ci/install-tools.sh) gets the last two for Linux.
+It needs Rust with the target `wasm32-unknown-unknown`, `wasm-tools`, Python 3 and `solidcraft-cli` 0.75.0. [ci/install-tools.sh](../plugin/ci/install-tools.sh) gets the last two for Linux.
 
 ```sh
 cd plugin
@@ -125,10 +124,11 @@ solidcraft-cli plugin test target/pdf2sc --require-cases
 python3 -I ci/clicks.py target/pdf2sc <empty folder>
 python3 -I ci/again.py target/pdf2sc <empty folder>
 python3 -I ci/builds.py target/pdf2sc <empty folder>
+python3 -I ci/flat.py target/pdf2sc <empty folder>
 ```
 
-Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [the release](decisions/7-release.md), [tolerances](decisions/57-tolerances.md). [test_precision.py](../tools/roundtrip/test_precision.py) follows made-up sheets from the text on the drawing to the measured part and the tolerances that SolidCraft has.
+Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [flat parts](decisions/31-outline-to-part.md), [the release](decisions/7-release.md), [tolerances](decisions/57-tolerances.md). [test_precision.py](../tools/roundtrip/test_precision.py) follows made-up sheets from the text on the drawing to the measured part and the tolerances that SolidCraft has.
 
-CI packs the plugin once, on Linux, and tries this one file on Windows and macOS too: [systems.py](../plugin/ci/systems.py) builds a part from a sheet whose folder and name have spaces, `ä` and `日`, compares each number with the part of Linux, and opens the design that Linux saved. [solidcraft_cli.py](../plugin/ci/solidcraft_cli.py) gets `solidcraft-cli` 0.74.0 for these two.
+CI packs the plugin once, on Linux, and tries this one file on Windows and macOS too: [systems.py](../plugin/ci/systems.py) builds a part from a sheet whose folder and name have spaces, `ä` and `日`, compares each number with the part of Linux, and opens the design that Linux saved. [solidcraft_cli.py](../plugin/ci/solidcraft_cli.py) gets `solidcraft-cli` 0.75.0 for these two.
 
 These tests run without a window. How the form and the table look, and the right to a folder for one run, were not tested in the window of SolidCraft yet.

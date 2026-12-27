@@ -55,6 +55,18 @@ fn advice(rule: &str) -> &'static str {
         }
         "a counterbore without the hole in it" => "Mark the smaller hole on the web page too.",
         "an angle" => "The builder goes by lengths and rounds only.",
+        "a corner without a size" | "a hole without a place" => {
+            "Open the drawing on the web page again: the page asks for what is missing."
+        }
+        "a size that ends at no edge" => {
+            "The builder cannot know what it measures. Open the drawing on the web page again."
+        }
+        "a hole without a size of its own" | "a size for another number of holes" => {
+            "Which holes have which size? Open the drawing on the web page again: it asks for each hole."
+        }
+        "a hole that does not go through a flat part" => {
+            "One view does not show the bottom of a hole. Build the part without it, and cut the hole yourself."
+        }
         "a circle that is neither THRU nor has a depth" => {
             "How deep is it? Say it on the web page: type THRU as what stands beside its number, or mark a note about its depth."
         }

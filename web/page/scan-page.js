@@ -80,7 +80,7 @@ export async function orScan(result, page, turn = null, going = () => true) {
   // What the file says as text is not lost: also its numbers stand in the list.
   const texts = [...result.others, ...result.sizes.map(({ text, box }) => ({ why: "note", text, box }))];
   if (read.state === "read" && read.sizes.length) return { ...read, tell, others: [...texts, ...read.others] };
-  return { ...result, state: "read", sizes: [], others: [...texts, ...read.others], tell, unit: null, turn: read.state === "way" ? 0 : read.turn ?? 0, scale: { state: "none" }, scan: true, none: read.state, why: read.why };
+  return { ...result, state: "read", sizes: [], others: [...texts, ...read.others], tell, unit: null, turn: read.state === "way" ? 0 : read.turn ?? 0, scale: { state: "none" }, scan: true, none: read.state, why: read.why, flat: read.flat ?? null };
 }
 
 export function startScan() {
@@ -125,7 +125,10 @@ export const limits = (result) => (result.scan && result.sizes.length ? [LIMIT] 
 // The piece of the scan where a size was read, or null. `large`: in the form.
 export function pieceOf(id, large = false) {
   const piece = app.reading?.pieces.get(id);
-  if (!piece) return null;
+  return piece ? canvasOf(piece, large) : null;
+}
+
+export function canvasOf(piece, large = false) {
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [piece.w, piece.h];
   canvas.className = large ? "piece near" : "piece";

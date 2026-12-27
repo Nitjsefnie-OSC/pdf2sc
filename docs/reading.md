@@ -223,6 +223,19 @@ What it cannot do:
 
 Look over the whole drawing for sizes that are not in the list. How many it reads right, wrong and not at all: [the table](decisions/5-scans.md). `node web/tests/scans.mjs target/web-page target/smoke google-chrome 0 -v` measures the first row of it and lists what is not right.
 
+### A clean picture of one flat outline
+
+What the reader above has found is then looked at once more (`web/page/flat*.js`): is it one flat part that can be built?
+
+1. The thick dark lines are the outline. It has to be one closed way of straight edges. Whole circles inside of it are holes, also small ones that look like a letter.
+2. The ends of each dimension line say which edge, which two corners or which hole it measures. A number whose line was not found is tied to the edge that is as long.
+3. The corners and the middles of the holes are worked out from the sizes, never from the pixels. What follows from others is filled in, with the reason. What does not fit, is missing, or can be read in two ways is asked.
+4. Whatever is left over inside the outline (a line, a spot, a text) is asked about: it can be a step, a bend or a thread.
+
+A round corner, a slot, a ring in a ring, an open outline or a second one: then the page says so, and it goes on as with every other scan.
+
+What is asked, and what makes a part: [the decision](decisions/31-outline-to-part.md). `node web/tests/flat.mjs target/web-page` takes away, blurs and changes one size after the other of two plates of ours: the same part has to come out, or a question.
+
 ## What it does not read
 
 - Handwriting, and small or hand-made letters on a scan.

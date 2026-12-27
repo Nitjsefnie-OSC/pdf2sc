@@ -29,6 +29,7 @@ pub fn without_marks(v: View) -> (View, usize) {
     }
     let mut clean = View::new(Vec::new(), &v.arcs);
     (clean.dashed, clean.middles) = (v.dashed, v.middles);
+    clean.dashed_arcs = v.dashed_arcs;
     (clean, v.lines.len())
 }
 

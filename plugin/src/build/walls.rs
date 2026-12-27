@@ -1,30 +1,95 @@
 //! Whether a hole goes through when no word beside it says so (#128): another view shows its two walls, hidden or cut, all the
-//! way from face to face. What another hole at the same height may have drawn says nothing.
+//! way from face to face. A wall that something else at the same height may have drawn says nothing.
 //! Provenance: original code; plane geometry.
 
 use super::outer::Loop;
-use super::page::{Line, near};
+use super::page::{Arc, Line, near};
 use super::places::{Round, Solver};
 use super::sides::{page_at, runs, toward};
 use super::windows::{covered, crossings};
-use super::{Res, stop};
+use super::{Given, Res, stop};
 
 /// Points: two places that are one.
 const NEAR: f64 = 0.6;
+/// Points: two holes at one height whose radii differ by less may be drawn by the same lines.
+const ALIKE: f64 = 1.5;
 
 /// The rule for a hole that nobody can know the depth of.
 pub const NO_DEPTH_AT_ALL: &str = "a circle that is neither THRU nor has a depth";
 
+/// How far from its middle the walls of a round may be drawn. A thread is drawn at its core, its drill or its outside.
+fn reach(r: f64, given: Option<&Given>) -> [f64; 2] {
+    let tap = given.and_then(|g| Some((g.tap.as_ref()?, r / g.value)));
+    tap.map_or([r, r], |(t, by)| {
+        [r.min(t.core * by), 1.1 * r.max(t.major * by)]
+    })
+}
+
+/// From where to where along `axis` something else than this hole may have drawn a line that looks like a wall of it: another
+/// round, a slot, a window, a step of the outline, a hidden edge or a hole from behind, in each view that looks the way the hole goes.
+fn others(solver: &Solver, view: usize, round: &Round, axis: usize) -> Vec<[f64; 2]> {
+    let deep = toward(solver.views[view].role).0;
+    let middle = [0, 1].map(|j| solver.on(view, j, round.arc.centre[j]));
+    let r = round.arc.radius;
+    let mut out = Vec::new();
+    for (n, v) in solver.views.iter().enumerate() {
+        let way = (0..2).find(|j| runs(v.role)[*j].0 == axis);
+        let Some(j) = way.filter(|_| toward(v.role).0 == deep) else {
+            continue;
+        };
+        let along = |at: f64| solver.on(n, j, at).1;
+        let mut spot = |at: f64| out.push([along(at) - NEAR, along(at) + NEAR]);
+        for (a, b) in v.lines.iter().chain(&v.dashed) {
+            spot(a[j]);
+            spot(b[j]);
+        }
+        let rounds = || v.arcs.iter().chain(&v.dashed_arcs);
+        let open = rounds().filter(|c| !c.whole());
+        open.flat_map(Arc::extremes).for_each(|p| spot(p[j]));
+        // The hole itself, also as it is seen from the other side, with the other rounds about its middle.
+        let itself = |c: &Arc| {
+            (0..2).all(|m| {
+                let (its, at) = solver.on(n, m, c.centre[m]);
+                middle.iter().any(|q| q.0 == its && near(q.1, at, 1.0))
+            })
+        };
+        for c in rounds().filter(|c| c.whole() && !itself(c)) {
+            let is = |o: &&(usize, Round)| o.0 == n && o.1.arc == *c;
+            let its = solver.radii.iter().find(is).map(|o| o.1.given);
+            if its == Some(round.given) {
+                continue; // One size for both, so both are equally deep.
+            }
+            let at = along(c.centre[j]);
+            let [low, high] = reach(c.radius, its.map(|i| &solver.sizes[i]));
+            let level = middle.iter().any(|q| q.0 == axis && near(q.1, at, NEAR));
+            let more = if level && near(c.radius, r, ALIKE) {
+                ALIKE
+            } else {
+                NEAR
+            };
+            out.push([at + low - more, at + high + more]);
+            out.push([at - high - more, at - low + more]);
+        }
+    }
+    out
+}
+
 /// Whether these lines run along both walls of a hole, at `middle` along the paper's k, wherever there is the part. `walls`: the
-/// least and the greatest distance of a wall from the middle.
-fn both_walls(lines: &[Line], of: &Loop, k: usize, middle: f64, walls: [f64; 2]) -> bool {
+/// least and the greatest distance of a wall from the middle. `counts`: whether a line at this place says anything.
+fn both_walls(
+    lines: &[Line],
+    of: &Loop,
+    (k, middle): (usize, f64),
+    walls: [f64; 2],
+    counts: &dyn Fn(f64) -> bool,
+) -> bool {
     let along = |sign: f64| {
         let level = lines.iter().filter(|l| near(l.0[k], l.1[k], 0.05));
         level
             .map(|l| l.0[k])
             .filter(|at| {
                 let off = (at - middle) * sign;
-                walls[0] - NEAR < off && off < walls[1] + NEAR
+                walls[0] - NEAR < off && off < walls[1] + NEAR && counts(*at)
             })
             .any(|at| {
                 let ends = crossings(of, k, at);
@@ -35,23 +100,25 @@ fn both_walls(lines: &[Line], of: &Loop, k: usize, middle: f64, walls: [f64; 2])
     along(1.0) && along(-1.0)
 }
 
-/// The view that shows the hole of this round going through, in words. `hatched`: the view that is a section.
-pub fn goes_on(
+/// The view that shows a hole going through.
+struct Shown {
+    by: &'static str,
+    /// Nothing else can have drawn the two walls.
+    sure: bool,
+}
+
+/// `hatched`: the view that is a section.
+fn goes_on(
     solver: &Solver,
     loops: &[Loop],
     hatched: Option<usize>,
     view: usize,
     round: &Round,
-) -> Option<&'static str> {
+) -> Option<Shown> {
     let role = solver.views[view].role;
     let deep = toward(role).0;
-    let r = round.arc.radius;
-    let given = &solver.sizes[round.given];
-    // A thread is drawn at its core, its drill or its outside.
-    let walls = given.tap.as_ref().map_or([r, r], |t| {
-        let by = r / given.value;
-        [r.min(t.core * by), 1.1 * r.max(t.major * by)]
-    });
+    let walls = reach(round.arc.radius, Some(&solver.sizes[round.given]));
+    let mut unsure = None;
     for (i, w) in solver.views.iter().enumerate().filter(|(i, _)| *i != view) {
         let Some(k) = (0..2).find(|k| runs(w.role)[1 - k].0 == deep) else {
             continue;
@@ -60,28 +127,27 @@ pub fn goes_on(
         let Some(j) = (0..2).find(|j| runs(role)[*j].0 == axis) else {
             continue;
         };
-        let along = solver.on(view, j, round.arc.centre[j]).1;
-        // Another hole that has a wall at the same height, seen from there, may be the one that is drawn.
-        let hides = |(n, o): &(usize, Round)| {
-            let other = solver.views[*n].role;
-            let here = (0..2).find(|j| runs(other)[*j].0 == axis);
-            let off = here.map(|j| (solver.on(*n, j, o.arc.centre[j]).1 - along).abs());
-            o.given != round.given
-                && toward(other).0 == deep
-                && off.is_some_and(|off| near(off, 0.0, NEAR) && near(o.arc.radius, r, 1.5))
-        };
-        if solver.radii.iter().any(hides) {
-            continue;
-        }
         let mut lines = w.dashed.clone();
         if hatched == Some(i) {
             lines.extend(&w.lines);
         }
-        if both_walls(&lines, &loops[i], k, page_at(w, k, along), walls) {
-            return Some(w.called());
+        let along = solver.on(view, j, round.arc.centre[j]).1;
+        let at = (k, page_at(w, k, along));
+        let shows = |counts: &dyn Fn(f64) -> bool| both_walls(&lines, &loops[i], at, walls, counts);
+        let others = others(solver, view, round, axis);
+        let own = |at: f64| {
+            let along = solver.on(i, k, at).1;
+            !others.iter().any(|o| o[0] < along && along < o[1])
+        };
+        let by = w.called();
+        if shows(&own) {
+            return Some(Shown { by, sure: true });
+        }
+        if unsure.is_none() && shows(&|_| true) {
+            unsure = Some(Shown { by, sure: false });
         }
     }
-    None
+    unsure
 }
 
 /// What was assumed about a hole that nobody says to go through, or the question how deep it is.
@@ -94,9 +160,13 @@ pub fn through(
 ) -> Res<String> {
     let name = solver.sizes[round.given].name();
     match goes_on(solver, loops, hatched, view, round) {
-        Some(by) => Ok(format!(
+        Some(Shown { by, sure: true }) => Ok(format!(
             "the hole {name} goes through: the drawing does not say it, and {by} shows its walls from face to face"
         )),
+        Some(Shown { by, .. }) => {
+            let why = "has lines from face to face there, but something else at the same height can have drawn them";
+            Err(stop(NO_DEPTH_AT_ALL, &format!("{name}; {by} {why}")))
+        }
         None => Err(stop(NO_DEPTH_AT_ALL, &name)),
     }
 }

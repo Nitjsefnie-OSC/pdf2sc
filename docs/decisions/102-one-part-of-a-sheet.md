@@ -15,7 +15,7 @@
 | On the sheet | What is taken | When it is a question |
 |---|---|---|
 | A picture of the part, seen aslant ([#103](https://github.com/mkinney/pdf2sc/issues/103)) | It is left out | A size stands at it, it lines up with a view, or it has fewer than three edges in each of two slanted directions that are not square to each other |
-| A hole without `THRU` or a depth ([#128](https://github.com/mkinney/pdf2sc/issues/128)) | It goes through, when another view shows both of its walls, hidden or cut, from face to face | Another hole that can have drawn the same walls, or walls that end inside |
+| A hole without `THRU` or a depth ([#128](https://github.com/mkinney/pdf2sc/issues/128)) | It goes through, when another view shows both of its walls, hidden or cut, from face to face | One of the two walls stands where another hole, a slot, a window, a step or a hidden edge can have drawn it, or the walls end inside |
 | A thread without `THRU` or a depth | The same rule. Before, it was always a question ([#62](62-tap-drill.md)) | As above |
 | `2 X 45°` beside slanted edges that are drawn that large ([#104](https://github.com/mkinney/pdf2sc/issues/104)) | Both legs of each of these edges | The count in the note, or 1 without one, is not the number of edges in the views. With `TYP` it counts for all |
 | A bore that a turned part shows only by dashed lines | It is built, when an end view shows its circle too | No end view |
@@ -34,6 +34,6 @@
 - To save the choice in the file. The page does not know the numbers, and the format would change for one run.
 - To take a sharp corner where a chamfer note fits no edge. The note stays a note, and the panel names it.
 
-**Known gaps.** Angles, threads with a depth, a view in another kind of line, and views at different scales on one sheet. The [test builder](../../tools/roundtrip/README.md#rules-of-the-builder) does not have these rules. Tests: [several.rs](../../plugin/tests/several.rs), [through.rs](../../plugin/tests/through.rs), [bores.rs](../../plugin/tests/bores.rs), and in SolidCraft [test_parts.py](../../tools/roundtrip/test_parts.py), all on made-up sheets.
+**Known gaps.** Angles, threads with a depth, a view in another kind of line, and views at different scales on one sheet. The [test builder](../../tools/roundtrip/README.md#rules-of-the-builder) does not have these rules. Tests: [several.rs](../../plugin/tests/several.rs), [through.rs](../../plugin/tests/through.rs), [walls.rs](../../plugin/tests/walls.rs), [bores.rs](../../plugin/tests/bores.rs), and in SolidCraft [test_parts.py](../../tools/roundtrip/test_parts.py), all on made-up sheets.
 
 **Cost to change.** One field of the form, and no change of the file format.

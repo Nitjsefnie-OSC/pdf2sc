@@ -58,6 +58,8 @@ pub struct View {
     pub y0: f64,
     pub y1: f64,
     pub dashed: Vec<Line>,
+    /// The hidden rounds, such as a hole from behind.
+    pub dashed_arcs: Vec<Arc>,
     pub middles: Vec<Line>,
     pub role: Role,
 }
@@ -179,6 +181,7 @@ impl View {
             y0,
             y1,
             dashed: Vec::new(),
+            dashed_arcs: Vec::new(),
             middles: Vec::new(),
             role: Role::Front,
         }
@@ -264,6 +267,9 @@ pub fn views_of(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Res<(Vec<V
                 view.middles.extend(mine);
             } else {
                 view.dashed.extend(mine);
+                let inside = |c: &&Arc| view.holds(&c.centre);
+                let rounds: Vec<Arc> = group.arcs.iter().filter(inside).copied().collect();
+                view.dashed_arcs.extend(rounds);
             }
         }
     }

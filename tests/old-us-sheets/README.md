@@ -1,6 +1,6 @@
 # Ten old drawings, each as a scan, as data and drawn new
 
-Each folder holds one drawing sheet:
+Each folder holds one drawing sheet ([two more](#two-more-scans-that-nobody-can-read-for-certain) hold only the scan):
 
 - `scan.png`: the sheet, cut from the page of the source.
 - `truth.json`: every text on the sheet with its place in pixels of `scan.png`, typed by hand from the scan.
@@ -20,6 +20,15 @@ Each folder holds one drawing sheet:
 | [50-double-gear](50-double-gear/) | DOD-STD-00100D(AR), page D-23 | 149 | 12 | 13 |
 
 **Do not make parts from these sheets.** They are for testing programs that read drawings. Some values are our own.
+
+## Two more scans that nobody can read for certain
+
+| Sheet | Source | What it shows |
+|---|---|---|
+| [32-box-exploded](32-box-exploded/) | DOD-STD-00100D(AR), figure 200-2, page 200-3 | a wooden box, exploded, with notes |
+| [33-box-the-views](33-box-the-views/) | DOD-STD-00100D(AR), figure 200-2, page 200-4 | the views of the same box, with its sizes |
+
+These two folders hold only `scan.png`. There is no `truth.json` and no clean copy, on purpose: the figures of nearly all fractions are solid blots, so a list would be a guess. They test one thing: a program that reads them must not call any size sure.
 
 ## How to read truth.json
 

@@ -39,6 +39,10 @@ Measured on 2026-12-27, with the reader of `7ff3524`:
 - **54 of the 56 wrong ones on the clean copies have one cause:** a tolerance with one side only, such as `.985-.010`. The page reads the number, does not take `-.010` as its tolerance, shows it as words beside the number and asks for a look. The other two are a thread (`NO. 2-56UNC-2B`) and a length that is read as a diameter (`3.050`).
 - On a scan the page marks every size, so "Right" is always 0 there.
 
+## Two more scans, too blotted to count
+
+`32-box-exploded` and `33-box-the-views` have no list and no row above: nobody can read their fractions for certain ([why](../tests/old-us-sheets/README.md#two-more-scans-that-nobody-can-read-for-certain)). The test asks one thing of them: **no size may be called sure**, whatever it is. On 2026-12-27, with the reader of `ac57734`, the page offers 9 and 4 numbers as sizes there, and asks for a look at each of them.
+
 ## How it is counted
 
 - **A size** is an entry of `truth.json` of the kind `size`, `hole`, `angle`, `basic` or `thread`. A size that stands there in pieces is put together first; the test lists these pieces. Tolerance frames, surface signs, notes, tables, the title block and the general tolerance are no sizes here.

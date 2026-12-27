@@ -1,6 +1,7 @@
 // Counts what the page reads on ten old sheets of the US government, each as a scan and drawn new (#115), against the
 // truth.json beside them (tests/old-us-sheets/README.md). The table in docs/old-us-sheets.md is the limit: a row that gets
-// worse fails, and so does a size that is wrong and that the page would let pass without a look.
+// worse fails, and so does a size that is wrong and that the page would let pass without a look. Two more scans are too
+// blotted for a truth.json (#140): there no size at all may pass without a look.
 // Usage: node web/tests/old-us.mjs <built page> <folder> <chrome> <clean|scans-1|scans-2> [-v]
 // Original code, no packages.
 
@@ -16,6 +17,9 @@ const [dir, , , part] = process.argv.slice(2);
 assert.ok(["clean", "scans-1", "scans-2"].includes(part), "which part: clean, scans-1 or scans-2");
 const place = (name) => fileURLToPath(new URL(`../../${name}`, import.meta.url));
 const SHEETS = place("tests/old-us-sheets");
+
+// Scans without a truth.json, on purpose: nobody can read them for certain. By the part of the test that reads them.
+const BLOTTED = { "scans-1": ["32-box-exploded"], "scans-2": ["33-box-the-views"] };
 
 // Entries of truth.json that hold a size. The rest are notes, tables, tolerance frames, surface signs and the form.
 const SIZES = ["size", "hole", "angle", "basic", "thread"];
@@ -149,12 +153,12 @@ async function table() {
   return new Map(found.map(([, sheet, from, numbers]) => [`${sheet}, ${from}`, Object.fromEntries(numbers.split(" | ").map((v, i) => [KEYS[i], Number(v)]))]));
 }
 
-// The files are the 41 that were approved, no more and no less, and unchanged.
+// The files are the 43 that were approved, no more and no less, and unchanged.
 async function files() {
   const sums = (await readFile(place("tests/old-us-sheets.sha256"), "utf8")).trim().split("\n").map((l) => l.split(/ [ *](?:\.\/)?/));
   const there = (await readdir(SHEETS, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name).slice(SHEETS.length + 1));
   assert.deepEqual(there.sort(), sums.map(([, name]) => name).sort(), "the files in tests/old-us-sheets are those of the list of sums");
-  assert.equal(sums.length, 41);
+  assert.equal(sums.length, 43);
   for (const [sum, name] of sums) assert.equal(createHash("sha256").update(await readFile(join(SHEETS, name))).digest("hex"), sum, `${name} was changed`);
 }
 
@@ -226,7 +230,8 @@ async function scanReader(paint) {
 selfCheck();
 await files();
 const known = await table();
-const names = (await readdir(SHEETS)).filter((f) => /^\d/.test(f)).sort();
+const blotted = Object.values(BLOTTED).flat();
+const names = (await readdir(SHEETS)).filter((f) => /^\d/.test(f) && !blotted.includes(f)).sort();
 const scan = part !== "clean";
 const from = scan ? "scan" : "clean";
 const { paint, end } = scan ? await painter(`old-us-${part}`) : { end: () => {} };
@@ -247,10 +252,17 @@ try {
     }
     if (n.silent) problems.push(`${name}, ${from}: ${n.silent} wrong and not marked`);
   }
+  for (const name of BLOTTED[part] ?? []) {
+    const { sizes } = await read(join(SHEETS, name, "scan.png"));
+    const sure = sizes.filter((g) => passes(g, true));
+    console.log(`${name}, blotted scan: ${sizes.length} offered as sizes, ${sure.length} of them sure`);
+    if (verbose) for (const g of sizes) console.log(`  ${name}: ${g.count}x ${g.kind} ${g.text} | sure ${g.sure}, look ${g.look}`);
+    problems.push(...sure.map((g) => `${name}: ${g.kind} ${g.text} is called sure, and nobody can read this sheet for certain`));
+  }
 } finally {
   await end();
 }
-assert.deepEqual(problems, [], "worse than the table in docs/old-us-sheets.md");
+assert.deepEqual(problems, [], "worse than the table in docs/old-us-sheets.md, or sure on a blotted scan");
 if (!scan) {
   // Each sheet has both rows, and the last two rows are the sums of the others.
   assert.equal(known.size, 2 * names.length + 2, "the rows of the table in docs/old-us-sheets.md");

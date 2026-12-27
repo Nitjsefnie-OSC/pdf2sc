@@ -3,7 +3,7 @@
 // the text depends on its words. The same holds for what stands in the text of the size itself, and for what goes on
 // behind a depth or a word of the same callout (#47). The distances were chosen on our own drawings. Original code.
 
-import { frames } from "./read-sheet.js";
+import { frames } from "./read-frames.js";
 import { boxOf, Near } from "./read-near.js";
 import { corners, middle } from "./read-texts.js";
 import { markOf, readable, tidy, together } from "./read-words.js";

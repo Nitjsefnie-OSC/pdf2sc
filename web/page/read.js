@@ -14,8 +14,10 @@ import { bracketed } from "./read-brackets.js";
 import { inLists } from "./read-notes.js";
 import { callouts } from "./read-callouts.js";
 import { countCircles } from "./read-count.js";
+import { isDrawn } from "./read-drawn.js";
 import { ofSheet } from "./read-own.js";
-import { frames, sheetOf, wayOf } from "./read-sheet.js";
+import { frames } from "./read-frames.js";
+import { sheetOf, wayOf } from "./read-sheet.js";
 import { inOrder, onPage, shapesNear } from "./read-near.js";
 import { corners, middle, once, runsOf } from "./read-texts.js";
 import { isCount, pointed } from "./read-times.js";
@@ -212,7 +214,7 @@ function missed(texts, seen) {
 
 const commentsOf = ({ comments = [] }) => comments.map(({ text, box }) => ({ why: "comment", text, box: box.map(round) }));
 
-// `content`: what content.js gives. Returns {state, turn, unit, units, by, marks, foreign, scale, general, covered, title, sizes, others}; read-general.js, read-title.js, read-unit.js and docs/reading.md say what each means.
+// `content`: what content.js gives. Returns {state, turn, unit, units, by, marks, foreign, scale, general, covered, drawn, title, sizes, others}; read-general.js, read-title.js, read-unit.js and docs/reading.md say what each means.
 export function readPage(given, page) {
   const content = inOrder(onPage(given, page));
   const none = (state) => ({ state, turn: 0, unit: null, scale: { state: "none" }, sizes: [], others: commentsOf(content), tell: told(content) });
@@ -332,5 +334,5 @@ export function readPage(given, page) {
   // Not one line, although there are numbers for some: the person is told why nothing is joined (#40).
   const common = given.scan ? toCompare(generalOf(runs, others, units)) : generalOf(runs, others, units);
   const lost = pairs.length || open.length || leaders.length ? 0 : Math.max(words, kept.filter(alone).length);
-  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, general: common, covered: content.pictures > 0.1, title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), tell: [...told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0, common), ...belongs.tell] };
+  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, general: common, covered: content.pictures > 0.1, drawn: !given.scan && isDrawn(content, sizes), title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), tell: [...told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0, common), ...belongs.tell] };
 }

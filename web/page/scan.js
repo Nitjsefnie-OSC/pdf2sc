@@ -8,13 +8,14 @@ import { readPage, weigh } from "./read.js";
 import { arrowsOn, arrowsOnArcs, cornersOf, slashed } from "./scan-arrows.js";
 import { unreadBeside } from "./scan-beside.js";
 import { cropOf } from "./scan-crop.js";
+import { asContent, framesOn, without } from "./scan-frames.js";
 import { lookAt, titleAsked } from "./scan-doubt.js";
 import { readRow, UNKNOWN } from "./scan-letters.js";
 import { linesOf } from "./scan-lines.js";
 import { evened, inkBelow, inkOf, pieces, skewOf, through } from "./scan-picture.js";
 import { chainsOf, thinned } from "./scan-thin.js";
 import { wayUp } from "./scan-way.js";
-import { letterHeight, wordsOf } from "./scan-words.js";
+import { heightsOf, letterHeight, wordsOf } from "./scan-words.js";
 
 export const READER = "pdf2sc scan reader 1";
 const CAP = 24; // pixels: letters are made at least this high
@@ -42,13 +43,16 @@ export function straight(first, skew, quarter, k) {
 }
 
 // The rows of letters of a picture, not read yet: {id, cap, words, bars, taken}; null: far too many.
-function rowsIn({ ink }) {
-  const { id, list } = pieces(ink);
+// With `recognize` the tolerance frames are read first: their cells are no rows of words.
+function rowsIn(sheet, recognize = null) {
+  const { id, list } = pieces(sheet.ink);
   if (list.length > MOST.pieces) return null;
   const cap = letterHeight(list);
-  if (!cap) return { id, cap: 0, words: [], bars: [], taken: new Set() };
-  const found = wordsOf(list, cap);
-  return found.words.length > MOST.words ? null : { id, cap, ...found };
+  if (!cap) return { id, cap: 0, words: [], bars: [], taken: new Set(), frames: [] };
+  const { frames, taken } = recognize ? framesOn(sheet, { id, list }, heightsOf(list), recognize) : { frames: [], taken: new Set() };
+  const found = wordsOf(list.filter((p) => !taken.has(p.id)), cap);
+  for (const i of taken) found.taken.add(i);
+  return found.words.length > MOST.words ? null : { id, cap, frames, ...found };
 }
 
 // What they say: `rows`, and `blank`, those that nothing could be read of.
@@ -83,18 +87,20 @@ function drawnOn({ ink }, { id, cap, taken }) {
 }
 
 // All of it for the reader of CAD pages: points, with letters of the size that it knows. `q`: points of a pixel.
-function contentOf(rows, bars, { lines, rounds, arrows }, q) {
+function contentOf(rows, bars, { lines, rounds, arrows }, q, frames = [], cap = 0) {
   const p = ([x, y]) => [x * q, y * q];
   const texts = rows.map((r) => {
     const { frame, line, own, word, down } = r;
     r.at = p(frame.at(0, line.base));
     const along = word.up ? [0, down ? 1 : -1] : [down ? -1 : 1, 0];
-    return { text: r.text, at: r.at, along, width: frame.w * q, height: (own * q) / CAPITAL, unsure: false };
+    return { text: r.text, cell: false, at: r.at, along, width: frame.w * q, height: (own * q) / CAPITAL, unsure: false };
   });
   const flat = bars.map((b) => (b.up ? [[(b.x0 + b.x1) / 2, b.y0], [(b.x0 + b.x1) / 2, b.y1]] : [[b.x0, (b.y0 + b.y1) / 2], [b.x1, (b.y0 + b.y1) / 2]]));
+  const framed = asContent(frames);
+  texts.push(...framed.texts.map((t) => ({ text: t.text, cell: true, at: p(t.at), along: [1, 0], width: t.width * q, height: (t.height * q) / CAPITAL, unsure: false })));
   return {
     texts,
-    lines: [...lines.map(({ a, b }) => [p(a), p(b), false]), ...flat.map(([a, b]) => [p(a), p(b), false])],
+    lines: [...framed.lines.map(([a, b]) => [p(a), p(b), false]), ...without(lines, frames, cap).map(({ a, b }) => [p(a), p(b), false]), ...flat.map(([a, b]) => [p(a), p(b), false])],
     arcs: rounds.map((c) => ({ centre: p(c.centre), radius: c.radius * q, from: c.from, sweep: c.sweep, dash: Boolean(c.dash), ends: [c.from, c.from + c.sweep].map((a) => p([c.centre[0] + c.radius * Math.cos(a), c.centre[1] + c.radius * Math.sin(a)])) })),
     fills: arrows.map((a) => cornersOf(a).map(p)),
     pictures: 0, comments: [], unseen: 0, tooMuch: false,
@@ -138,18 +144,18 @@ export function readScan(grey, page, recognize, quarter = null) {
   const way = quarter === null ? uprightOf(lying, seenThere, recognize) : { quarter, proof: "person" };
   if (!way.proof) return { ...nothing("way"), turn: turnOf(skew, way.quarter) };
   const now = way.quarter === (quarter ?? 0) ? lying : straight(first, skew, way.quarter, k);
-  const got = now === lying ? seenThere : rowsIn(now);
+  const got = rowsIn(now, recognize);
   if (!got) return nothing("too much");
   const { rows, blank } = lettersOf(now, got, recognize);
   const { cap, bars } = got;
-  if (!rows.length) return nothing("no letters");
+  if (!rows.length && !got.frames.length) return nothing("no letters");
   const drawn = drawnOn(now, got);
   if (!drawn) return nothing("too much");
   unreadBeside(rows, blank, drawn.chains, drawn, cap);
 
   const q = (EM * CAPITAL) / cap;
   const p = ([x, y]) => [x * q, y * q];
-  const content = contentOf(rows, bars, drawn, q);
+  const content = contentOf(rows, bars, drawn, q, got.frames, cap);
   const size = { width: now.pic.w * q, height: now.pic.h * q };
   const read = readPage(content, size);
   if (read.state !== "read") return nothing(read.state === "scan" ? "no letters" : read.state);

@@ -41,7 +41,9 @@ Each of the drawings was read the right way up. The page had to ask which way is
 
 The eleven real pictures of [tests/public](../../tests/README.md) hold 200 sizes and notes. 45 are read right, none of them on three of the sheets (base, clamp, bench block), 37 wrong with a mark, 118 not at all, and none wrong without a mark. The page asks which way is up for five of them; [public.mjs](../../web/tests/public.mjs) then answers "as it lies". One of the five, the hammer handle, is asked only because most digits of its numbers stand on their side.
 
-**What it cannot do.** The two Navy sheets are lettered by hand and printed small, with letters about 1 mm high. The clevis has fractions with a bar in this size: none was read right. Such sheets are still marked by hand, and the page says so. It does not read handwriting, tolerance frames and surface signs, and it does not straighten a photo.
+**What it cannot do.** The two Navy sheets are lettered by hand and printed small, with letters about 1 mm high. The clevis has fractions with a bar in this size: none was read right. Such sheets are still marked by hand, and the page says so. It does not read handwriting and surface signs, and it does not straighten a photo.
+
+**Tolerance frames** (#111). A frame that stands level is read cell by cell. It is only shown, never used for the part. A cell stands without a `?` only when its symbol is clearly one of the 14, or its letters are read surely and have the form of a tolerance or of a datum; all else has a `?`. So has a frame whose lines go on beside its last cell. A frame that stands askew or on its side is not read.
 
 **The libraries that were tried**, on the first fourteen drawings:
 

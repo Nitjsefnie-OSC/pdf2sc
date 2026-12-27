@@ -185,13 +185,11 @@ function size(r, whole, unit) {
     doubt(0.7, `How many times is not clear: ${together(count, times)}.`);
     words.push(`${together(count, times)} times?`);
   }
-  // 10 x 60: ten times 60, or a slot of 10 by 60. Only a sign makes it clear.
-  if (count && /^\d+ ?[X×]/.test(upper) && kind === "length" && !/^□/.test(sign)) {
-    doubt(0.75, `It is read as ${n} times ${number}, but it can also be ${n} by ${number}, as of a slot.`);
-    others.push(count);
-  }
+  // 10 x 60: ten times 60, or a slot of 10 by 60. A sign makes it clear, or the sheet (read-times.js); else read.js asks.
+  const either = count && /^\d+ ?[X×]/.test(upper) && kind === "length" && !/^□/.test(sign)
+    ? { n: Number(count), apart: !/^\d+[X×] /.test(upper), hint: `It is read as ${n} times ${number}, but it can also be ${n} by ${number}, as of a slot.` } : null;
   return [{
-    kind, about: null, text: plain, value, tolerance: value === null ? null : parsed.tolerance ?? null, count: n >= 1 ? n : 1, others, hints, sure, words: together(...words), look,
+    kind, about: null, text: plain, value, tolerance: value === null ? null : parsed.tolerance ?? null, count: n >= 1 ? n : 1, others, hints, sure, words: together(...words), look, either,
     unit: own ? (/mm/i.test(own) ? "mm" : "inch") : null, // what stands at the number itself
     reference: inner !== whole || /REF/.test(behind), signed: Boolean(sign) || angle || kind !== "length",
   }];

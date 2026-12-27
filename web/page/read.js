@@ -15,6 +15,7 @@ import { countCircles } from "./read-count.js";
 import { frames, sheetOf, wayOf } from "./read-sheet.js";
 import { inOrder, onPage, shapesNear } from "./read-near.js";
 import { corners, middle, once, runsOf } from "./read-texts.js";
+import { isCount, pointed } from "./read-times.js";
 import { titleOf } from "./read-title.js";
 import { foreignOf, marksOf, named, unitsOf } from "./read-unit.js";
 import { mayCount, readRun, strange, tidy } from "./read-words.js";
@@ -87,7 +88,7 @@ function sides(fan, value) {
 }
 
 // Finishes a size: its points, how sure it is, and what a person should know about it.
-function finish(item, got, { perPoint, views, circles, page }) {
+function finish(item, got, { perPoint, views, circles, page, near, points: written }) {
   const { r, main } = item;
   let { sure, look = false } = main;
   let kind = main.kind;
@@ -101,6 +102,12 @@ function finish(item, got, { perPoint, views, circles, page }) {
     look = true;
     hints.push(hint);
   };
+  // Before the place is changed below: 2x 60 is a count only where the sheet shows it.
+  const clear = got && got.next === null && !got.moved && !got.pushed;
+  if (main.either && !(clear && isCount({ main, place: got.place, fits: (v) => !off(v, lengthOf(kind, got.place), perPoint), perPoint, near, points: written, far: Math.max(page.width, page.height) }))) {
+    doubt(0.75, main.either.hint);
+    others.push(String(main.either.n));
+  }
   if (got) {
     const { place } = got;
     if (got.next !== null && got.next - got.score < 0.25) doubt(0.8, "Another dimension line is as near to this number.");
@@ -288,6 +295,7 @@ export function readPage(given, page) {
   // Only now, with each size at its line, it is known which texts are left: none of them near a size is passed over.
   beside(kept, kept.filter((item) => doubted(item.main, placeOf(item)?.place, perPoint)), others, near, unit, { comments: content.comments, texts });
   mayHide(kept, second, texts);
+  const allPointed = pointed(kept.map((item) => item.main));
   const sizes = [];
   for (const item of kept) {
     const box = (item.own ?? corners(item.r)).map(round);
@@ -295,7 +303,7 @@ export function readPage(given, page) {
     const got = placeOf(item);
     for (const [i, read] of item.reads.entries()) {
       const { kind, about, text, value, count, sure, hints } = read;
-      const size = kind === "note" ? { kind, about, text, value, tolerance: null, count, others: [], hints, points: [onto(at, page)], fits: null, sure, reference: false, words: null, look: read.look } : finish(item, i === 0 ? got : null, { perPoint, views: sheet.views, circles, page });
+      const size = kind === "note" ? { kind, about, text, value, tolerance: null, count, others: [], hints, points: [onto(at, page)], fits: null, sure, reference: false, words: null, look: read.look } : finish(item, i === 0 ? got : null, { perPoint, views: sheet.views, circles, page, near, points: allPointed });
       const on = size.points.every(([x, y]) => x >= 0 && y >= 0 && x <= page.width && y <= page.height);
       sizes.push({ ...size, points: on ? size.points : [], box, at });
     }

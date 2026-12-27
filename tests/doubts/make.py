@@ -120,8 +120,40 @@ def rows_inch():
     return s
 
 
-make.DRAWINGS = {"brackets": brackets, "rows": rows, "rows-inch": rows_inch}
-make.SCALES, make.INCHES = {}, {"rows-inch"}
+def times():
+    """A count before a length: at its line it is one, but not where a slot of these two sides is drawn or the text shows two sides."""
+    s = Sheet().view(110, 200)
+    s.edge([(0, 0), (140, 0), (140, 90), (0, 90)], close=True)
+    s.across((0, 0), (140, 0), -60, "140", 140, asks=False)
+    s.across((0, 0), (30, 0), -30, "2X 30", 30, count=2, asks=False)
+    s.across((30, 0), (120, 0), -30, "90", 90, asks=False)
+    s.across((0, 0), (0, 90), 40, "90", 90, asks=False)
+    for y in (55, 75):
+        s.edge([(25, y - 4), (65, y - 4)])
+        s.edge([(25, y + 4), (65, y + 4)])
+        for x, a in ((25, 90), (65, 270)):
+            s.arc(*s.at(x, y), 4 * s.unit, a, a + 180)
+    s.across((21, 90), (69, 90), 24, "8x 48", 48, count=8, asks=True)
+    s.across((90, 90), (120, 90), 52, "3x 30", 30, count=3, asks=False)
+    s.across((90, 90), (130, 90), 80, "6 x 40", 40, count=6, asks=True)
+    s.frame(title("PLATE WITH SLOTS", "1:1", "MM"))
+    return s
+
+
+def times_inch():
+    """The same on a sheet that writes each size with a point: there a whole number is no size."""
+    s = Sheet(792, 612, pen.INCH, 1, words="gap").view(120, 210)
+    s.edge([(0, 0), (4, 0), (4, 2), (0, 2)], close=True)
+    s.across((0, 0), (4, 0), -70, "2x 4.00", 4, count=2, asks=False)
+    s.across((0, 0), (1, 0), -36, "2x 1.00", 1, count=2, asks=False)
+    s.across((1, 0), (2.5, 0), -36, "3 x 1.50", 1.5, count=3, asks=False)
+    s.across((0, 0), (0, 2), 40, "2x 2.00", 2, count=2, asks=True)
+    s.frame(title("PLATE", "1:1", "INCHES"))
+    return s
+
+
+make.DRAWINGS = {"brackets": brackets, "rows": rows, "rows-inch": rows_inch, "times": times, "times-inch": times_inch}
+make.SCALES, make.INCHES = {}, {"rows-inch", "times-inch"}
 
 if __name__ == "__main__":
     make.main()

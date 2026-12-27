@@ -184,8 +184,10 @@ function told(content, others = new Map(), table = 0, unsure = [], bare = 0) {
 }
 
 // Dimension lines that got no number: a number there is missing, or could not be read. As a thin box around each.
+// A line between two sizes of a chain is one too; only what cannot be true together with a size (`not`) is left out.
 function bareLines(pairs, done) {
-  return freeOf(pairs, done).filter((d) => d.inside).map(({ p, q, way }) => {
+  const used = new Set([...done.values()].map(({ place }) => place.pair));
+  return pairs.filter((d) => d.inside && !used.has(d) && !(d.not ?? []).some((o) => used.has(o))).map(({ p, q, way }) => {
     const across = ([x, y], s) => round([x - s * way[1], y + s * way[0]]);
     return { why: "line", text: `a line of ${Math.round(distance(p, q))} points`, box: [across(p, -4), across(q, -4), across(q, 4), across(p, 4)] };
   });

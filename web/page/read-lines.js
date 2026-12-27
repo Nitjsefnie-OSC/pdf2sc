@@ -149,6 +149,14 @@ export function pairsOf({ arrows }, near, isText) {
     return tips.in(boxOf([a.tip, end]).map((v, i) => v + (i < 2 ? -1 : 1))).map((b) => ({ b, s: dot(minus(b.tip, a.tip), a.way) * side, off: Math.abs(cross(a.way, minus(b.tip, a.tip))) }))
       .filter(({ b, s, off }) => b !== a && s > 0.8 && off < 0.7 && dot(a.way, b.way) < -0.995).sort((x, y) => x.s - y.s);
   };
+  // How far a line runs on from `at`, and whether the next arrow of a chain stops it (`shut`): what stands beyond
+  // another place is not beside this one. The line can also end at the back of that arrow.
+  const reach = (at, way, far) => {
+    const end = [at[0] + way[0] * (far + 42), at[1] + way[1] * (far + 42)];
+    const stops = tips.in(boxOf([at, end]).map((v, i) => v + (i < 2 ? -1 : 1))).filter((b) => Math.abs(dot(b.way, way)) > 0.995 && Math.abs(cross(way, minus(b.tip, at))) < 0.7)
+      .map((b) => ({ s: dot(minus(b.tip, at), way), long: b.long })).filter(({ s, long }) => s > 0.8 && s < far + long + 1.6).map(({ s }) => s);
+    return stops.length ? { far: Math.min(far, ...stops), shut: true } : { far, shut: false };
+  };
   for (const a of arrows) {
     if (used.has(a)) continue;
     const back = [-a.way[0], -a.way[1]];
@@ -170,7 +178,8 @@ export function pairsOf({ arrows }, near, isText) {
       const [low, high] = [Math.min(0, s - b.long + 0.8), Math.max(s, a.long - 0.8)];
       const over = drawn(near, a.tip, back, -200, s + 200).filter(([x, y]) => x < high + (high > s ? 1.6 : 0) && y > low - (low < 0 ? 1.6 : 0)).reduce(([x, y], [u, v]) => [Math.min(x, u), Math.max(y, v)], [0, s]);
       used.add(a).add(b);
-      pairs.push({ p: a.tip, q: b.tip, way: back, long: s, inside: true, gap: hole, from: Math.min(0, over[0]), to: Math.max(s, over[1]), of: [a, b] });
+      const [before, after] = [reach(a.tip, a.way, Math.max(0, -over[0])), reach(b.tip, back, Math.max(0, over[1] - s))];
+      pairs.push({ p: a.tip, q: b.tip, way: back, long: s, inside: true, gap: hole, from: -before.far, to: s + after.far, shut: [before.shut, after.shut], of: [a, b] });
       break;
     }
   }
@@ -178,7 +187,9 @@ export function pairsOf({ arrows }, near, isText) {
   const tail = (x) => drawn(near, x.tip, [-x.way[0], -x.way[1]], -1, 400).filter(([u, v]) => u < x.long + 1.5 && v > x.long + 1).map(([, v]) => v)[0];
   const outside = (a, { b, s }) => {
     const [ta, tb] = [tail(a), tail(b)];
-    return ta && tb && [a, b].every((x) => touched(near, x)) ? { p: a.tip, q: b.tip, way: a.way, long: s, inside: false, gap: null, from: -ta, to: s + tb } : null;
+    if (!ta || !tb || ![a, b].every((x) => touched(near, x))) return null;
+    const [low, high] = [reach(a.tip, [-a.way[0], -a.way[1]], ta), reach(b.tip, a.way, tb)];
+    return { p: a.tip, q: b.tip, way: a.way, long: s, inside: false, gap: null, from: -low.far, to: s + high.far, shut: [low.shut, high.shut] };
   };
   // Two narrow places side by side: a number between the inner arrows can belong to them, or to one of the narrow
   // places. Both ways are kept, each without the other (`not`), and the scale decides. In a chain whose line is not

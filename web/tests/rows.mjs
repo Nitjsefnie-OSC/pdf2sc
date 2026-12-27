@@ -116,6 +116,38 @@ check("a line between two sizes takes no number from the edge of the sheet", () 
   assert.deepEqual(at(got), { 60: [300, 420], 100: [50, 250], 10: [100, 120], 12: [200, 224] });
 });
 
+// What stands at the left end of a chain belongs to the place at the left, whatever the number says. The hints that the
+// page shows with it are UNFIT and "Another dimension line is as near".
+const four = [[100, 1], [120, -1], [200, 1], [224, -1]];
+const places = (got) => got.sizes.map((s) => [s.text, s.tolerance?.upper ?? 0, ...s.points.map(([x]) => x).sort((a, b) => a - b), s.fits, s.look]).filter(([t]) => !["100", "60"].includes(t)).sort((a, b) => a[2] - b[2]);
+const small = (part) => ({ ...part, texts: part.texts.map((t) => text(t.text, ...t.at, 10)) });
+check("a line through a whole chain gives each narrow place its own number, with its tolerance", () => {
+  const got = page(both(scaled, small(row([200, 218, 298, 316], [[200, 1], [218, -1], [298, 1], [316, -1]], [[160, 335.2]], [["9±0.1", 161, 3], ["40", 253, 3], ["9", 329, 3]]))));
+  assert.deepEqual(places(got), [["9", 0.1, 200, 218, true, false], ["40", 0, 218, 298, true, false], ["9", 0, 298, 316, true, false]]);
+});
+check("and two places of nearly the same length do not change sides", () => {
+  const got = page(both(scaled, small(row([200, 220, 300, 320.4], [[200, 1], [220, -1], [300, 1], [320.4, -1]], [[160, 345]], [["10", 165, 3], ["40", 255, 3], ["10.2", 333, 3]]))));
+  assert.deepEqual(places(got), [["10", 0, 200, 220, true, false], ["40", 0, 220, 300, true, false], ["10.2", 0, 300, 320.4, true, false]]);
+});
+check("a number that does not fit its own narrow place is not hidden at the other one", () => {
+  const got = page(both(scaled, row([100, 120, 200, 224], four, [[62, 92], [92, 232], [232, 270]], [["12", 66], ["10", 240]])));
+  assert.deepEqual(places(got), [["12", 0, 100, 120, false, true], ["10", 0, 200, 224, false, true]]);
+});
+check("a number whose nearest place went to another number asks for a look", () => {
+  const got = page(both(row([100, 120, 200], four.slice(0, 3), [[62, 192]], [["30", 124], ["12", 170]])));
+  assert.deepEqual(got.sizes.map((s) => [s.text, s.points.length, s.look, s.hints.some((h) => h.startsWith("Another dimension line"))]).sort(), [["12", 2, true, true], ["30", 2, true, true]]);
+});
+for (const [name, more] of [["missing", []], ["not readable", [["?#", 153]]]]) check(`the line of a chain whose number is ${name} is told`, () => {
+  const got = page(both(scaled, row([100, 120, 200], four.slice(0, 3), [[62, 92], [92, 192]], [["10", 66], ...more])));
+  assert.deepEqual(got.others.filter((o) => o.why === "line").map((o) => o.text), ["a line of 80 points"]);
+  assert.ok(got.tell.some((t) => t.startsWith("1 line with two arrows has no number")), got.tell.join());
+});
+
+check("a line that goes on almost straight from a narrow place still leads to its number", () => {
+  const got = page(both(scaled, { ...row([100, 109], [[109, 1], [100, -1]], [], []), texts: [text("4.5", 230, 96)] }, { lines: [[[60, 100], [109, 100]], [[109, 100], [236, 100.55]]] }));
+  assert.deepEqual(at(got)["4.5"], [100, 109]);
+});
+
 check("nor the parts of a fraction, when the line of one is short", () => {
   const got = page(both(level("160", 60, 124, 100, 80), level("190", 50, 126, 122.7, 78)));
   assert.deepEqual(said(got), [["length", 160, 2], ["length", 190, 2]]);

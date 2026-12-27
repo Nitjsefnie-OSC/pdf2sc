@@ -7,6 +7,7 @@ Each drawing in this repository has a row here. No row, no drawing.
 | [../docs/page.png](../docs/page.png) | the web page with its example, a cover plate in two views | made up, drawn by [web/example.py](../web/example.py); no real part | Apache-2.0, as this repository |
 | [../docs/without-fonts.png](../docs/without-fonts.png) | the web page with a PDF that names ten fonts and carries none | made up, drawn by [web/tests/fonts.mjs](../web/tests/fonts.mjs); no real part | Apache-2.0, as this repository |
 | [../format/examples/plate-with-lines.pdf2sc.json](../format/examples/plate-with-lines.pdf2sc.json) | no drawing, but the lines and sizes of one: a plate with a hole through it and one that is 9 deep | made up, the part `plate-blind-bore` of [tools/roundtrip/own_parts.py](../tools/roundtrip/own_parts.py), drawn and read by our own programs; no real part | Apache-2.0, as this repository |
+| [../web/tests/made-pictures.mjs](../web/tests/made-pictures.mjs), `AVIF` | a frame of 200 x 120 pixels as an AVIF picture, written as Base64: Chrome opens this kind and cannot write it | made up, drawn by us for [web/tests/pictures.mjs](../web/tests/pictures.mjs); no real part | Apache-2.0, as this repository |
 | [drawings/01-plate.pdf](drawings/01-plate.pdf) | ISO look: words above the line and turned with it | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
 | [drawings/02-bracket.pdf](drawings/02-bracket.pdf) | US look: inches, words in a gap, two limits above each other, half size | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
 | [drawings/03-shaft.pdf](drawings/03-shaft.pdf) | fractions, also with a bar, slashes for arrows | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
@@ -26,4 +27,4 @@ Each drawing in this repository has a row here. No row, no drawing.
 
 The [round trip](../tools/roundtrip/README.md) makes its drawings while it runs, too. Its parts of the [FreeCAD library](https://github.com/FreeCAD/FreeCAD-library) (CC-BY 3.0) are not here, and neither are their drawings: [sources.json](../tools/roundtrip/sources.json) names each of the 1417 with its authors and commit. [library.json](../tools/roundtrip/library.json) names the 100 of the first trial.
 
-The browser tests make their own drawings while they run ([web/tests/files.mjs](../web/tests/files.mjs)).
+The browser tests make their other drawings while they run ([web/tests/files.mjs](../web/tests/files.mjs)), also the photos that hold a place ([web/tests/photos.mjs](../web/tests/photos.mjs)): the place is invented.

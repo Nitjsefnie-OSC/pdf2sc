@@ -1,6 +1,7 @@
 //! Reads a file of dimensions, version 1 or 2, and refuses everything else with a plain message.
 //! Provenance: original code after docs/format.md and the schemas in format/ of this repository.
 
+use crate::with_picture::{WITH_PICTURE, has_picture, too_large};
 use crate::{rules, short};
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -335,10 +336,11 @@ const OTHER: &str = "This is not a file of pdf2sc. Choose the file that the web 
 /// The file, checked against the format.
 pub fn read(bytes: &[u8]) -> Result<File, Refused> {
     let broken = |text: String| Refused::Broken(text);
+    if has_picture(bytes) {
+        return Err(Refused::NotForUs(WITH_PICTURE.into()));
+    }
     if bytes.len() > MAX_BYTES {
-        return Err(broken(
-            "The file is too large: a file of pdf2sc has at most 2 MB.".into(),
-        ));
+        return Err(broken(too_large(bytes).into()));
     }
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
     let head: Head = serde_json::from_slice(bytes).map_err(|e| {

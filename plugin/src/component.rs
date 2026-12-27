@@ -11,7 +11,7 @@ use crate::kept::{self, Kept};
 use crate::manifest::FOLDER;
 use crate::panel::{self, PANEL};
 use crate::part::Part;
-use crate::table;
+use crate::{table, with_picture};
 use craft::plugin::types::{Datum, FieldFailure, PluginError, Value as Cell};
 use craft::plugin::ui::{
     self, ButtonSpec, Column, Declarations, DockZone, Layout, Node, PanelSpec, SelectionMode,
@@ -100,10 +100,8 @@ fn from_folder(name: &str) -> Result<(String, Vec<u8>), PluginError> {
             continue;
         };
         if size > file::MAX_BYTES as u64 {
-            return Err(invalid(
-                "file",
-                "The file is too large: a file of pdf2sc has at most 2 MB.",
-            ));
+            let start = folders::read(FOLDER, name, 0, PART)?;
+            return Err(invalid("file", with_picture::too_large(&start)));
         }
         let mut bytes = Vec::new();
         while (bytes.len() as u64) < size {

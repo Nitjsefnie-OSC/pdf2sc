@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Repository rules that a machine can hold (AGENTS.md): each drawing has a row in tests/README.md, files stay under
-400 lines, no private paths. Original code."""
+"""Repository rules that a machine can hold (AGENTS.md): each drawing has a row in tests/README.md, also one
+written as Base64, files stay under 400 lines, no private paths. Original code."""
 import pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -20,6 +20,8 @@ def problems(files, rows, read):
             out.append(f"{name}: more than 400 lines")
         if not name.startswith("scripts/") and re.search(r"/Users/|/home/[a-z]", text):
             out.append(f"{name}: a private path")
+        if re.search(r"[A-Za-z0-9+/]{200}", text) and f"../{name}" not in rows:
+            out.append(f"{name}: a picture in Base64, and no row in tests/README.md")
     return out
 
 

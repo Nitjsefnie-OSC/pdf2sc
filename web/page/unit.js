@@ -23,8 +23,10 @@ function lastTime() {
   }
 }
 
-// The unit that a page says: by name, or because title block and lengths agree in this one only (read.js, weigh).
-export const ownOf = (result) => result?.unit ?? (result?.scale.state === "unit" ? result.scale.unit : null);
+// The unit that a page says: by name, or because title block and lengths agree in this one only (read.js, weigh), or, on a
+// scan that names none, because its sizes are fractions (scan-fraction.js).
+const byFractions = (result) => Boolean(result?.fractions && !result.unit && result.scale.state !== "unit");
+export const ownOf = (result) => result?.unit ?? (result?.scale.state === "unit" ? result.scale.unit : byFractions(result) ? "inch" : null);
 
 // {unit, unit_from} for a page (docs/format.md). `result`: what was read on it. `before`: the drawing as it was on
 // another page of the same file. What the person chose there counts here too, and what stood there is no guess. Without
@@ -57,6 +59,7 @@ function against(unit, result) {
   // Neither of the two units is right then, so no choice takes this away.
   if (result?.foreign) return strange(result.foreign);
   const own = ownOf(result);
+  if (own && own !== unit && byFractions(result)) return "The sizes are fractions, as on a drawing in inches, please check.";
   if (own && own !== unit) return result.unit ? `The drawing says ${WORDS[own]}, please check.` : `The lengths fit the scale only in ${WORDS[own]}, please check.`;
   const other = unit === "mm" ? "inch" : "mm";
   const n = result?.marks?.[other];
@@ -82,6 +85,7 @@ export function why({ unit, unit_from: from }, result) {
     if (from === "drawing" && own) return { text: `As the page read it from the scan before, but now it reads ${WORDS[own]}. Which one is right?`, warning, check: true };
     read = "As the page read it from the scan before, please check.";
   } else if (own && own !== unit) read = "From the drawing, as it was read before.";
+  else if (byFractions(result)) read = "The sizes are fractions, so it is in inches. Please check.";
   else if (own && !result.unit) read = "From the drawing: only with it the lengths fit the scale.";
   else if (own) read = result.scan ? "As the page read it from the scan, please check." : fromDrawing(result);
   else if (result) read = "From the drawing, but not from this page.";

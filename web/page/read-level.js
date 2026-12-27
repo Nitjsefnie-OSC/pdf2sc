@@ -25,18 +25,20 @@ const along = (a, b) => a.along[0] * b.along[0] + a.along[1] * b.along[1] > 0.99
 const over = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
 
 // Where the letters `from` to `to` of a run stand: {x0, x1, size, from: its texts}. Its pieces are known (read-texts.js),
-// inside of one piece the place follows from the widths of the letters.
+// inside of one piece the place follows from the widths of the letters. A file can hold the sign and the digits of a limit
+// as two pieces (#94), also with the size and the sign in one: then the limit begins in one piece and ends in a later one.
 function placeOf(r, from, to) {
   const pieces = r.pieces ?? [r];
-  let [at, first] = [r.text.length, 0];
+  const own = [];
+  let [at, last] = [r.text.length, null];
   // From the end on: a sign that is drawn was put before the first letter.
   for (const p of [...pieces].reverse()) {
-    first = r.text.lastIndexOf(p.text, at - p.text.length);
+    const first = r.text.lastIndexOf(p.text, at - p.text.length);
     if (first < 0) return null;
-    if (from >= first && to <= first + p.text.length) {
-      const k = (p.x1 - p.x0) / long(p.text);
-      return { x0: p.x0 + k * long(p.text.slice(0, from - first)), x1: p.x0 + k * long(p.text.slice(0, to - first)), size: p.size, from: p.from };
-    }
+    const x = (i) => p.x0 + ((p.x1 - p.x0) / long(p.text)) * long(p.text.slice(0, i - first));
+    if (to > first && to <= first + p.text.length) last = { x1: x(to), size: p.size };
+    if (last) own.unshift(...p.from);
+    if (from >= first) return last && from < first + p.text.length ? { x0: x(from), ...last, from: [...new Set(own)] } : null;
     at = first;
   }
   return null;

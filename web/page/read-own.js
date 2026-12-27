@@ -1,6 +1,6 @@
 // Texts that belong to the sheet and say nothing about the size beside them (#64), each shown by the sheet itself: the letter
-// of a view or a cut that a title names, with that title, and the numbers of an inspection plan, 1, 2, 3 ... in circles of
-// one size. What the sheet does not show is no such text, and stays a question. Original code.
+// of a view or a cut that a title names, with that title, the numbers of an inspection plan, 1, 2, 3 ... in circles of
+// one size, and the letters and numbers of the zones, which stand at two opposite edges. What the sheet does not show is no such text, and stays a question. Original code.
 
 import { distance } from "./geometry.js";
 import { middle } from "./read-texts.js";
@@ -58,9 +58,23 @@ const circleOf = (r, near) => {
     .sort((a, b) => a.radius - b.radius)[0] ?? null;
 };
 
+// The zones of a sheet: A, B, C ... or 1, 2, 3 ... at one edge, and the same row at the edge across from it. All of the row has to
+// be there, each at both edges, in letters of one size: a single letter near the edge can be anything.
+function zones(runs, others) {
+  const all = runs.filter((r) => others.get(r) === "zone" && /^(?:[A-Z]|[1-9]\d?)$/.test(r.text) && !r.frame && !r.odd).map((r) => ({ r, at: middle(r), n: /\d/.test(r.text) ? Number(r.text) : r.text.charCodeAt(0) - 64 }));
+  // i: 0 for rows of letters that stand below each other at the left and the right edge, 1 for the upper and the lower one.
+  return [0, 1].flatMap((i) => [/[A-Z]/, /\d/].flatMap((kind) => {
+    const pairs = all.filter(({ r }) => kind.test(r.text)).flatMap((a, _, list) => list.filter((b) => b.r.text === a.r.text && b.at[i] - a.at[i] > 10 * a.r.size && Math.abs(b.at[1 - i] - a.at[1 - i]) < 1).map((b) => [a, b]));
+    const sorted = pairs.sort(([a], [b]) => a.n - b.n);
+    const whole = pairs.length >= 2 && sorted.every(([a, b], k) => a.n === k + 1 && [[a, 0], [b, 1]].every(([o, side]) => Math.abs(o.at[i] - pairs[0][side].at[i]) < 1 && Math.abs(o.r.size - pairs[0][0].r.size) < LIKE));
+    const steps = sorted.slice(1).map(([a], k) => a.at[1 - i] - sorted[k][0].at[1 - i]);
+    return whole && (steps.every((d) => d > 0) || steps.every((d) => d < 0)) ? pairs.flat().map(({ r }) => r) : [];
+  }));
+}
+
 // `others`: the texts that are no size, with their reason (read-sheet.js). Returns {own: Set of runs, tell}.
 export function ofSheet(runs, others, near) {
-  const own = new Set();
+  const own = new Set(zones(runs, others));
   const letters = runs.filter((r) => others.get(r) === "letter" && /^[A-Z]$/.test(r.text));
   const titles = runs.map((r) => ({ r, m: r.text.toUpperCase().match(TITLE) })).filter(({ r, m }) => m && others.has(r));
   for (const { r, m: [, what, a, b] } of titles) {

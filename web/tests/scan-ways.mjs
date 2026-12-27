@@ -11,7 +11,7 @@ import { darkened, quartered } from "./scan-worse.mjs";
 const recognize = await recognizer();
 const { paint, file, end } = await painter("scan-ways");
 const page = (pic, dpi) => ({ width: (pic.w * 72) / dpi, height: (pic.h * 72) / dpi, unit: "pt" });
-const values = (got) => got.sizes.filter((s) => s.kind === "length").map((s) => s.value).sort((a, b) => a - b);
+const values = (got) => got.sizes.filter((s) => s.kind === "length" && s.value !== null).map((s) => s.value).sort((a, b) => a - b);
 const quarter = (got) => ((Math.round(-got.turn / 90) % 4) + 4) % 4;
 const drawn = async (name, what, dpi) => paint(await file(`${name}.pdf`, sheetOf(what)), "pdf", dpi);
 const problems = [];
@@ -71,9 +71,11 @@ try {
 
   // The words stand in another direction than the drawing, and there are far more letters in them than digits in the numbers.
   const TITLE = [[720, 60, 14, "MATERIAL STEEL SCALE", UP], [750, 60, 14, "DRAWING NUMBER SHEET", UP]];
+  const CELLS = ["MATERIAL STEEL", "4471902", "DRAWING NUMBER", "10234567", "DATE", "12101987"].map((t, i) => [690 + 24 * i, 60, 14, t, UP]);
   for (const [name, what, asked] of [
     ["the words on their side", { level: [160, 90, 66], upright: [80, 60], words: TITLE }, true],
     ["as many digits both ways", { level: [120, 75], upright: [104, 60], words: TITLE }, true],
+    ["numbers in cells of their own", { level: [68, 98], upright: [66], words: CELLS }, true], // #81
     ["words and most numbers level", { level: [120, 75, 43], upright: [60, 34], words: [[560, 380, 14, "MATERIAL STEEL SCALE"]] }, false],
   ]) {
     const clean = await drawn("title", what, 200);

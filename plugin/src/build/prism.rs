@@ -6,6 +6,7 @@ use super::corners::{Side, outline, spot};
 use super::cut::cut;
 use super::ends::no_open_side;
 use super::explain::{Floor, explained, hidden_too, shown};
+use super::follows::follow;
 use super::look_thread::threaded;
 use super::num::Num;
 use super::outer::{Loop, outer_loop};
@@ -54,6 +55,7 @@ pub fn prism(
     }
     solver.solve()?;
     let loops = views.iter().map(outer_loop).collect::<Res<Vec<_>>>()?;
+    let follows = follow(&mut solver, &loops)?;
     // Two posts seen from two sides look like four: only a view of the third direction says which places
     // belong together.
     let ways = |plain: bool| {
@@ -91,6 +93,7 @@ pub fn prism(
         "plate"
     };
     let mut draft = Draft::new(kind);
+    draft.assumed = follows;
     part.told(&mut draft, front, stepped)?;
     let (mut floors, mut open) = (Vec::new(), Vec::new());
     let mut in_section = Vec::new();

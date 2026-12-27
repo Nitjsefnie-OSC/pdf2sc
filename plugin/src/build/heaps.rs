@@ -5,6 +5,7 @@
 use super::frame::{Left, encloses_nothing, from_line, place};
 use super::page::{Arc, Group, Line, P, TOUCH, View, bounds, dist, near};
 use super::{Res, stop};
+use std::collections::BTreeMap;
 
 /// Points: marks of a section line and the like are smaller. So can a view be.
 const SMALL: f64 = 20.0;
@@ -119,49 +120,121 @@ fn root(of: &[usize], mut i: usize) -> usize {
     i
 }
 
-/// The boxes of the shapes that close by themselves: lines and arcs that go on from end to end until they are back, and whole
-/// circles. The lines of a size do not: they cross each other, and their ends are loose.
-fn closed_shapes(group: &Group) -> Vec<Bounds> {
-    let long = group.lines.iter().filter(|(a, b)| dist(*a, *b) > 0.05);
-    let mut items: Vec<([P; 2], Vec<P>)> = long.map(|&(a, b)| ([a, b], vec![a, b])).collect();
-    let (whole, open): (Vec<&Arc>, Vec<&Arc>) = group.arcs.iter().partition(|c| c.whole());
-    items.extend(open.iter().map(|c| (c.ends(), c.extremes())));
+/// The two ends of a line or an arc, and its outermost places.
+type Item = ([P; 2], Vec<P>);
+
+/// The places where the ends meet, each with a number: those of the two ends of each item.
+fn joints(items: &[Item]) -> Vec<[usize; 2]> {
     // The ends from left to right, so that each one is compared only with those close to it.
-    let mut ends: Vec<(P, usize)> = Vec::new();
-    for (i, (both, _)) in items.iter().enumerate() {
-        ends.extend(both.map(|p| (p, i)));
-    }
+    let ends = |(i, item): (usize, &Item)| [(item.0[0], 2 * i), (item.0[1], 2 * i + 1)];
+    let mut ends: Vec<(P, usize)> = items.iter().enumerate().flat_map(ends).collect();
     ends.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
-    let mut of: Vec<usize> = (0..items.len()).collect();
-    let mut met = vec![false; ends.len()];
+    let mut of: Vec<usize> = (0..ends.len()).collect();
     for i in 0..ends.len() {
         let (p, one) = ends[i];
-        for k in i + 1..ends.len() {
-            let (q, other) = ends[k];
-            if q[0] - p[0] > TOUCH {
-                break;
-            }
-            if one != other && dist(p, q) < TOUCH {
-                (met[i], met[k]) = (true, true);
-                let (a, b) = (root(&of, one), root(&of, other));
+        for (q, other) in ends[i + 1..].iter().take_while(|e| e.0[0] - p[0] <= TOUCH) {
+            if dist(p, *q) < TOUCH {
+                let (a, b) = (root(&of, one), root(&of, *other));
                 of[a.max(b)] = a.min(b);
             }
         }
     }
-    let mut spots: Vec<Vec<P>> = vec![Vec::new(); items.len()];
-    for (i, (_, all)) in items.iter().enumerate() {
-        spots[root(&of, i)].extend(all);
+    let at = |i: usize| [root(&of, 2 * i), root(&of, 2 * i + 1)];
+    (0..items.len()).map(at).collect()
+}
+
+/// The items that hang together and have no loose end, of those that are asked for.
+fn closed_among(joints: &[[usize; 2]], asked: &[usize]) -> Vec<Vec<usize>> {
+    let mut at: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for &i in asked {
+        joints[i]
+            .iter()
+            .for_each(|n| at.entry(*n).or_default().push(i));
     }
-    for ((_, i), met) in ends.iter().zip(met) {
-        if !met {
-            spots[root(&of, *i)].clear();
+    let mut of: Vec<usize> = (0..joints.len()).collect();
+    for here in at.values() {
+        for pair in here.windows(2) {
+            let (a, b) = (root(&of, pair[0]), root(&of, pair[1]));
+            of[a.max(b)] = a.min(b);
         }
     }
-    let mut out: Vec<Bounds> = spots
-        .iter()
-        .filter(|all| !all.is_empty())
-        .map(|all| bounds(all))
-        .collect();
+    let mut out: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for &i in asked {
+        out.entry(root(&of, i)).or_default().push(i);
+    }
+    for here in at
+        .values()
+        .filter(|here| here.iter().all(|i| *i == here[0]))
+    {
+        out.remove(&root(&of, here[0]));
+    }
+    out.into_values().collect()
+}
+
+/// Which of the items only join two others: without such a one they would hang together no more. The usual walk through a
+/// graph, with a list in place of calls.
+fn bridges(joints: &[[usize; 2]], asked: &[usize]) -> Vec<bool> {
+    let n = 2 * joints.len();
+    let mut ways: Vec<Vec<(usize, usize)>> = vec![Vec::new(); n];
+    for &i in asked {
+        let [a, b] = joints[i];
+        ways[a].push((b, i));
+        ways[b].push((a, i));
+    }
+    let (mut order, mut low) = (vec![0_usize; n], vec![0_usize; n]);
+    let (mut count, mut out) = (0, vec![false; joints.len()]);
+    for &first in asked {
+        let start = joints[first][0];
+        if order[start] > 0 {
+            continue;
+        }
+        let mut walk = vec![(start, usize::MAX, 0)];
+        while let Some((node, came, next)) = walk.last_mut() {
+            let (node, came) = (*node, *came);
+            if *next == 0 {
+                count += 1;
+                (order[node], low[node]) = (count, count);
+            }
+            let Some(&(to, by)) = ways[node].get(*next) else {
+                walk.pop();
+                if let Some((before, ..)) = walk.last() {
+                    low[*before] = low[*before].min(low[node]);
+                    out[came] = low[node] > order[*before];
+                }
+                continue;
+            };
+            *next += 1;
+            if by == came {
+                continue;
+            }
+            if order[to] == 0 {
+                walk.push((to, by, 0));
+            } else {
+                low[node] = low[node].min(order[to]);
+            }
+        }
+    }
+    out
+}
+
+/// The boxes of the shapes that close by themselves: lines and arcs that go on from end to end until they are back, and whole
+/// circles. The lines of a size do not: they cross each other, and their ends are loose, or they only join the two arrows.
+fn closed_shapes(group: &Group) -> Vec<Bounds> {
+    let long = group.lines.iter().filter(|(a, b)| dist(*a, *b) > 0.05);
+    let mut items: Vec<Item> = long.map(|&(a, b)| ([a, b], vec![a, b])).collect();
+    let (whole, open): (Vec<&Arc>, Vec<&Arc>) = group.arcs.iter().partition(|c| c.whole());
+    items.extend(open.iter().map(|c| (c.ends(), c.extremes())));
+    let joints = joints(&items);
+    let all: Vec<usize> = (0..items.len()).collect();
+    let mut closed = closed_among(&joints, &all).concat();
+    let bridge = bridges(&joints, &closed);
+    closed.retain(|i| !bridge[*i]);
+    let spots = |shape: Vec<usize>| -> Vec<P> {
+        let all = shape.iter().flat_map(|i| &items[*i].1);
+        all.copied().collect()
+    };
+    let shapes = closed_among(&joints, &closed).into_iter().map(spots);
+    let mut out: Vec<Bounds> = shapes.map(|all| bounds(&all)).collect();
     out.extend(whole.iter().map(|c| bounds(&c.extremes())));
     out.retain(|b| (0..2).all(|k| b[k + 2] - b[k] > TOUCH));
     out
@@ -222,6 +295,15 @@ mod tests {
             [0.0, 9.0, 0.0, 0.0],
         ];
         assert_eq!(closed_shapes(&group(&roof)), [[0.0, 0.0, 9.0, 9.0]]);
+        // Two arrows and the line between them: only the arrows close.
+        let far = roof.map(|[a, b, c, d]| [90.0 - a, b, 90.0 - c, d]);
+        let line = [[0.0, 0.0, 90.0, 0.0]];
+        let arrows = closed_shapes(&group(&[&roof[..], &far[..], &line[..]].concat()));
+        assert_eq!(arrows, [[0.0, 0.0, 9.0, 9.0], [81.0, 0.0, 90.0, 9.0]]);
+        // With a second line it is one shape.
+        let more = [[9.0, 0.0, 81.0, 0.0], [0.0, 9.0, 90.0, 9.0]];
+        let one = closed_shapes(&group(&[&roof[..], &far[..], &more[..]].concat()));
+        assert_eq!(one, [[0.0, 0.0, 90.0, 9.0]]);
     }
 
     #[test]

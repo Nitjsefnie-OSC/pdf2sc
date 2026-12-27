@@ -3,18 +3,21 @@
 //! Provenance: original code.
 
 use super::beyond::no_line_beyond;
+use super::follows::{COUNT, MIDDLE};
 use super::frame::located;
 use super::given::{Sizes, Turn, given, groups};
 use super::look_thread::threaded;
 use super::num::{named, plain, sizes_in};
 use super::over::passed_over;
 use super::page::{P, bounds, views_of};
+use super::places::NO_SIZE;
 use super::prism::prism;
+use super::reference::only_for_reference;
 use super::sheet::{Section, Sheet};
 use super::steps::Step;
 use super::threads::Tap;
 use super::turned::{hatching, turned, turned_roles, turned_view, without_marks};
-use super::unplaced::{only_for_reference, placed};
+use super::unplaced::placed;
 use super::{Given, Res, Stop, stop};
 use crate::file::{About, Drawing, File, Kind, Projection, Unit};
 use crate::measure::tidy;
@@ -190,7 +193,7 @@ fn with(file: &File, first: bool, which: Which) -> Res<Plan> {
         }
     }
     match made(file, first, &turn, all.clone()) {
-        Err(why) if why.rule == "a place without a size" => {
+        Err(why) if [NO_SIZE, COUNT, MIDDLE].contains(&why.rule.as_str()) => {
             // What stops the part with them says more, unless it is about the lengths again.
             let again = ["place", "add up", "length"];
             by_reference(file, first, &turn, &all).map_err(|other| {
@@ -287,6 +290,13 @@ fn made(file: &File, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
     no_line_beyond(&groups, &views, page, cut.is_some())?;
     each_depth_used(&sizes, &draft.steps)?;
     let over = passed_over(&groups, &known, &views, &threads, cut)?;
+    assumed.extend(draft.assumed);
+    if side.is_some() {
+        // On a turned part the word places nothing.
+        for s in &mut sizes {
+            s.other = s.other.take().or(s.centered.take());
+        }
+    }
     let mut not = left_out(file, &sizes, &all.aside, &draft.steps);
     not.extend(left.told());
     let taps = sizes.iter().filter_map(|s| Some((s.size, s.tap.clone()?)));
@@ -361,28 +371,5 @@ impl Plan {
     /// The sizes that a step needs.
     pub fn needs(args: &Value) -> BTreeSet<usize> {
         sizes_in(&args.to_string()).collect()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::build::given::deep;
-    use crate::file::Unit;
-
-    #[test]
-    fn a_depth_is_one_plain_number_and_nothing_else() {
-        for (text, number) in [
-            ("x 9 DEEP", Some("9")),
-            ("↧ 12.5", Some("12.5")),
-            ("DEPTH 9 mm", Some("9 mm")),
-            ("X .50 DP.", Some(".50")),
-            ("9 MIN DEEP", None),
-            ("9 DEEP 12 DRILL", None),
-            ("DEEP", None),
-            ("1/2 DEEP", None),
-        ] {
-            let said = deep(text, Unit::Mm).map(|s| s.text);
-            assert_eq!(said.as_deref(), number, "{text}");
-        }
     }
 }

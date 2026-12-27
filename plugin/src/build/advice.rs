@@ -2,9 +2,11 @@
 //! Provenance: original code.
 
 use super::Stop;
+use super::follows::{COUNT, MIDDLE};
 use super::look_thread::EITHER;
 use super::num::named;
 use super::threads::{COUNTS, NO_DEPTH, NOT_LISTED, RANGE, WORD};
+use super::unplaced::PIECES;
 
 /// What the person can do about it, by the rule.
 fn advice(rule: &str) -> &'static str {
@@ -76,6 +78,15 @@ fn advice(rule: &str) -> &'static str {
         }
         "a thread that fits no group of equal holes" => {
             "How many holes have it? Write it into the note on the web page, such as 4X, or mark one of the holes there as a diameter, with its drill."
+        }
+        PIECES => {
+            "The file has this hole with a gap or as pieces that do not meet, and the builder takes only a whole circle for a hole. A size on the web page does not help here: it needs a PDF that has the circle whole. Or draw the part with the sizes as parameters."
+        }
+        COUNT => {
+            "Which places have it? Correct how many times it is there, or mark the size at each of them on the web page."
+        }
+        MIDDLE => {
+            "The builder takes only the middle of the whole view, when the two sides lie evenly about it. Mark on the web page how far one side is from an edge."
         }
         EITHER => {
             "Which hole has this thread? Mark the one without a size as a diameter on the web page: with the drill when it has the thread, else with its own size."

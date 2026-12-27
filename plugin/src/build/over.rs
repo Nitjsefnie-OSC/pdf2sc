@@ -142,6 +142,7 @@ mod tests {
             points: vec![[110.0, 100.0], [100.0, 110.0], [90.0, 100.0]],
             depth: None,
             typical: false,
+            centered: None,
             wider: false,
             tap: None,
             own: None,

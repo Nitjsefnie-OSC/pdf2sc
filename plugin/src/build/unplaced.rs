@@ -10,6 +10,8 @@ use super::threads::{Tap, Thread};
 use super::{Given, Res, stop};
 use crate::file::Kind;
 
+pub const PIECES: &str = "a thread whose hole is not drawn as a whole circle";
+
 /// Points: equal rounds of a view, as in places.rs.
 const EQUAL: f64 = 0.12;
 
@@ -35,7 +37,7 @@ pub fn own<'a>(view: &'a View, s: &Given) -> Option<&'a Arc> {
     view.arcs.iter().find(fits)
 }
 
-fn is_round(s: &Given) -> bool {
+pub fn is_round(s: &Given) -> bool {
     matches!(s.kind, Kind::Diameter | Kind::Radius)
 }
 
@@ -85,36 +87,6 @@ fn open_rounds(views: &[View], sizes: &[Given]) -> Vec<Open> {
 fn marks(middle: P, radius: f64) -> Vec<P> {
     let at = |t: f64| [middle[0] + radius * t.cos(), middle[1] + radius * t.sin()];
     vec![at(0.3), at(2.4), at(4.5)]
-}
-
-/// A round that has no other size than one for reference is made with that one. `turned`: diameters stand beside each other
-/// along one axis. Takes them out of those that were set aside.
-pub fn only_for_reference(sizes: &mut Sizes, turned: bool) -> Res<Vec<String>> {
-    let mut told = Vec::new();
-    for (s, usable) in std::mem::take(&mut sizes.aside) {
-        let has_other = |(c, r): (P, f64)| {
-            sizes.used.iter().filter(|o| is_round(o)).any(|o| {
-                let there = circle(&o.points).filter(|(_, own)| near(*own, r, 0.6));
-                let same = |(m, _): (P, f64)| {
-                    turned && near(m[1], c[1], 1.0) || o.count > 1 || o.typical || dist(m, c) < 1.0
-                };
-                there.is_some_and(same)
-            })
-        };
-        if !is_round(&s) || circle(&s.points).is_none_or(has_other) {
-            sizes.aside.push((s, usable));
-            continue;
-        }
-        if !usable {
-            return Err(stop("a size that nobody has confirmed", &s.name()));
-        }
-        told.push(format!(
-            "{} is for reference only, and it is taken because this round has no other size",
-            s.name()
-        ));
-        sizes.used.push(s);
-    }
-    Ok(told)
 }
 
 fn times(n: usize) -> String {
@@ -181,10 +153,41 @@ fn tapped(note: &Note, tap: &Tap) -> Given {
         points: Vec::new(),
         depth: None,
         typical: tap.typical,
+        centered: None,
         wider: false,
         tap: Some(tap.clone()),
         own: None,
         general: false,
+    }
+}
+
+/// The question about a thread whose hole is drawn with a gap, or in pieces that do not go on from one to the next: no size on
+/// the sheet would help there.
+fn in_pieces(
+    views: &[View],
+    open: &[Open],
+    note: &Note,
+    sizes: &[Given],
+    scale: Option<f64>,
+) -> Res<()> {
+    let Thread::Hole(tap) = &note.thread else {
+        return Ok(());
+    };
+    let fits = |whole: bool| Wanted {
+        whole,
+        count: 1,
+        typical: true,
+        radius: shown_as(tap),
+    };
+    if with_size(sizes, note, tap).is_some() || !fitting(open, &fits(true), scale).is_empty() {
+        return Ok(());
+    }
+    match fitting(open, &fits(false), scale).first() {
+        Some(i) if scale.is_some() => {
+            let about = format!("{{{}}}, in {}", note.size, views[open[*i].view].called());
+            Err(stop(PIECES, &about))
+        }
+        _ => Ok(()),
     }
 }
 
@@ -232,11 +235,12 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
             s.name()
         ));
     }
-    // A thread at holes that have their size, or on a part without holes, stays a note.
-    if !open.iter().any(|o| o.whole) {
-        return Ok((out, told));
-    }
     for note in &sizes.threads {
+        in_pieces(views, &open, note, &out, scale)?;
+        // A thread at holes that have their size, or on a part without holes, stays a note.
+        if !open.iter().any(|o| o.whole) {
+            continue;
+        }
         let name = format!("{{{}}}", note.size);
         let tap = match &note.thread {
             Thread::Outside => continue,
@@ -318,6 +322,7 @@ mod tests {
             points: Vec::new(),
             depth: None,
             typical: false,
+            centered: None,
             wider: false,
             tap: None,
             own: None,

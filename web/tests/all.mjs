@@ -31,6 +31,7 @@ jobs.splice(12, 0, ...[...KINDS.keys(), "public"].map((kind) => [here("scans.mjs
 jobs.push([here("saves.mjs"), dir]);
 jobs.push([here("lost.mjs"), dir]);
 jobs.push(...["gone", "bare", "blurred", "wrong", "few", "holes", "proof", "file", "others"].map((group) => [here("flat.mjs"), dir, group]));
+jobs.push(...["pieces.mjs", "agree.mjs", "stairs.mjs"].map((name) => [here(name), dir]));
 let failed = 0;
 const worker = async () => {
   for (let job = jobs.shift(); job; job = jobs.shift()) {

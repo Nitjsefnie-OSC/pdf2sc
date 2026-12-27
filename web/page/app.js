@@ -324,7 +324,10 @@ function start() {
     },
   }));
   startMark();
-  startSave();
+  startSave(async (id) => {
+    await choosePlace(id);
+    $("place").focus({ preventScroll: true });
+  });
   startProposals({
     scale: showScale,
     list: showStep2,

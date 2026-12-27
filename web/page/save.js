@@ -2,7 +2,7 @@
 
 import { beside } from "./beside.js";
 import { largest } from "./filled-in.js";
-import { generalLine, notUsed } from "./general.js";
+import { generalLine, isReference, notUsed } from "./general.js";
 import { isOpen, scaleProblem, told } from "./judge.js";
 import { left } from "./left.js";
 import { newKey } from "./mark.js";
@@ -15,6 +15,7 @@ import { showTolerance, showValue } from "./values.js";
 import { $, app, KINDS, say } from "./work.js";
 import { pack } from "./with-picture.js";
 
+let toSize = null; // opens a size in step 2 (app.js)
 let taken = null; // the lines that a press has just taken out of a work
 
 export function download(blob, name) {
@@ -31,27 +32,42 @@ const rest = () => {
   return n ? ` ${n} ${n === 1 ? "text" : "texts"} of the drawing ${n === 1 ? "is" : "are"} not taken as sizes and will not be in the file: they stand below the list in step 2.` : "";
 };
 
+// A confirmed size without a place on the drawing (#97): the plugin does not know where it belongs and builds no part. Only
+// a round it can place itself, when a single one fits it. A size for reference is not built.
+const placeless = (d) => d.confirmed && !d.points.length && d.value !== null && ["length", "diameter", "radius"].includes(d.kind) && !isReference(d);
+const lost = ({ kind }) => `It has no place on the drawing, so the part cannot be built from it${kind === "length" ? "" : `, unless a single ${kind === "radius" ? "round" : "circle"} there fits it`}`;
+
+function wayBack(d, i) {
+  const b = document.createElement("button");
+  Object.assign(b, { type: "button", textContent: `Mark the place of ${i + 1}`, onclick: () => toSize(d.id) });
+  return b;
+}
+
 const stem = () => app.work.drawing.file_name?.replace(/\.[^.]*$/, "") || "drawing";
 
 export function showSave() {
   const { drawing, dimensions } = app.work;
-  const open = dimensions.map((d, i) => ({ d, i, found: told(d, drawing, app.reading) })).filter(({ found }) => isOpen(found));
+  const all = dimensions.map((d, i) => ({ d, i, found: told(d, drawing, app.reading), none: placeless(d) }));
+  const open = all.filter(({ found }) => isOpen(found));
+  const away = all.filter(({ none }) => none).length;
+  const lacks = away ? ` ${away} confirmed ${away === 1 ? "size has" : "sizes have"} no place on the drawing: mark ${away === 1 ? "it" : "them"} before you build the part.` : "";
   const n = dimensions.length;
   const wrong = scaleProblem(drawing);
   const again = app.reading?.result.none === "again"; // turned, and not read yet (scan-again.js)
   $("summary").textContent = again ? `${left(app.work)}${n ? ` ${n} that you confirmed or marked ${n === 1 ? "stays" : "stay"}.` : ""}`
     : !n ? "You have not marked any dimension yet."
-    : `${n} ${n === 1 ? "dimension" : "dimensions"}, ${open.length ? `${open.length} still open:` : "none of them open."}${drawing.scale ? "" : " The scale is not set, so the numbers are not checked against the drawing."}${wrong ? ` ${wrong}` : ""}${rest()}`;
+    : `${n} ${n === 1 ? "dimension" : "dimensions"}, ${open.length ? `${open.length} still open${away ? "." : ":"}` : away ? "all confirmed." : "none of them open."}${lacks}${drawing.scale ? "" : " The scale is not set, so the numbers are not checked against the drawing."}${wrong ? ` ${wrong}` : ""}${rest()}`;
   const { warning, check } = why(drawing, app.result);
   $("unit-saved").textContent = unitLine(drawing, largest(app.work), warning);
   $("unit-saved").classList.toggle("look", check);
   $("general-saved").textContent = `${generalLine(drawing, app.result)}${notUsed()}`;
   $("general-saved").classList.toggle("look", !["drawing", "person"].includes(drawing.general_tolerance?.from));
-  $("summary").classList.toggle("good", !again && n > 0 && !open.length && Boolean(drawing.scale) && !wrong);
-  $("open-list").replaceChildren(...open.map(({ d, i, found }) => {
+  $("summary").classList.toggle("good", !again && n > 0 && !open.length && !away && Boolean(drawing.scale) && !wrong);
+  $("open-list").replaceChildren(...all.filter(({ found, none }) => none || isOpen(found)).map(({ d, i, found, none }) => {
     const li = document.createElement("li");
     const what = [d.value === null ? "" : `${showValue(d)} ${showTolerance(d.tolerance)}`.trim(), beside(d)].filter(Boolean).join(", ");
-    li.textContent = `${i + 1}. ${`${KINDS[d.kind]} ${what}`.trim()}: ${found.filter((f) => f.flag !== "corrected").map((f) => f.text).join(". ")}`;
+    li.textContent = `${i + 1}. ${`${KINDS[d.kind]} ${what}`.trim()}: ${[...found.filter((f) => f.flag !== "corrected").map((f) => f.text), ...(none ? [lost(d)] : [])].join(". ")}`;
+    if (none) li.append(". ", wayBack(d, i));
     return li;
   }));
   $("keep-name").checked = drawing.file_name !== null;
@@ -110,7 +126,8 @@ async function saveWithPicture() {
   }
 }
 
-export function startSave() {
+export function startSave(open) {
+  toSize = open;
   $("keep-name").onchange = () => {
     app.work.drawing.file_name = $("keep-name").checked ? [...app.file.name].slice(0, 255).join("") : null;
   };

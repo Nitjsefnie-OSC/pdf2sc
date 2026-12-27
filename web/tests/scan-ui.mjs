@@ -94,8 +94,9 @@ await test("a scan inside a PDF, on a telephone", { width: 390, height: 844, sca
   const { w, h: high, g } = await scanOf(h, "01-plate", 200);
   const image = [`/Type /XObject /Subtype /Image /Width ${w} /Height ${high} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode`, deflateSync(g)];
   const [pw, ph] = [Math.round((w * 72) / 200), Math.round((high * 72) / 200)];
-  const paper = `q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`;
-  await open(h, await h.file("scan.pdf", pages(1, paper, { box: `0 0 ${pw} ${ph}`, resources: "/XObject << /I 4 0 R >>", more: [image] })));
+  // As in a book: the page has a text of its own under the drawing.
+  const paper = `q ${pw} 0 0 ${ph} 0 0 cm /I Do Q BT /F1 10 Tf 300 6 Td (Figure 3. A plate) Tj ET`;
+  await open(h, await h.file("scan.pdf", pages(1, paper, { box: `0 0 ${pw} ${ph}`, resources: "/XObject << /I 4 0 R >> /Font << /F1 5 0 R >>", more: [image, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"] })));
   assert.match(await h.text("reading-text"), /read from this scan/);
   await fits(h, "a scan on a telephone");
   await h.run(`document.querySelector('[data-step="2"]').click()`);

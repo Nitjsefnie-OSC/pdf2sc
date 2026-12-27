@@ -4,7 +4,7 @@
 import { MAX_BYTES, read, write } from "./check.js";
 import * as engine from "./engine.js";
 import { choose, showStep2, startMark, startOther, stopMark } from "./mark.js";
-import { propose, setUnit, showReading, startProposals } from "./proposals.js";
+import { giveUnit, propose, showReading, startProposals } from "./proposals.js";
 import { showSave, startSave } from "./save.js";
 import { showScale, startScale, stopScale } from "./scale.js";
 import schema from "./schema.js";
@@ -20,7 +20,7 @@ let job = 0; // counts what the person opens: an answer to an older one changes 
 const WHAT = {
   1: "Turn the drawing upright, then set the scale.",
   look: "Press a size in the list to look at it and confirm it. What the page did not find, you mark yourself.",
-  read: "The page has read this drawing. Look at the scale, then at each size.",
+  read: "The page has read this drawing. Look at the unit and the scale, then at each size.",
   2: "Choose what you want to mark.",
   3: "Save your work.",
 };
@@ -171,6 +171,7 @@ async function openDrawing(file, work) {
     say(`Reading ${file.name}...`);
     const result = await readNow();
     if (mine !== job) return;
+    if (work && !work.drawing.unit) giveUnit(work, result);
     const kept = work && write(work);
     const now = work ?? newWork(info, number, page);
     propose(now, result, !work);
@@ -233,9 +234,8 @@ async function changePage() {
     const result = await readNow();
     if (mine !== job) return;
     const work = newWork({ sha256: old.sha256, kind: old.kind, pages: old.page.of }, number, page);
-    propose(work, result);
+    propose(work, result, true, old);
     const fresh = write(work); // what is kept from the page before is still not in a file
-    if (!work.drawing.unit && old.unit) setUnit(work, old.unit);
     const { title_block: read } = work.drawing;
     Object.assign(work.drawing, { title_block: { ...old.title_block, scale: read.scale ?? old.title_block.scale }, file_name: old.file_name });
     show(app.file, page, work, fresh, true);

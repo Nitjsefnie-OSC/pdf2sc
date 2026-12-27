@@ -29,7 +29,8 @@ export function newWork({ sha256, kind, pages }, number, { width, height, unit }
       kind,
       page: { number, of: pages, width: round(width), height: round(height), unit },
       turn: 0,
-      unit: null,
+      unit: "mm", // there is always one: firstUnit (unit.js) says which
+      unit_from: "default",
       scale: null,
       title_block: { part_name: null, drawing_number: null, revision: null, material: null, scale: null },
       views: [],

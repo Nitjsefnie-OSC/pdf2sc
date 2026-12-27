@@ -104,6 +104,7 @@ function dimension(d, at, file, views, tell) {
 
 function rules(file, tell) {
   const { page, scale, unit, views } = file.drawing;
+  if (unit === null && file.drawing.unit_from) tell("drawing.unit_from", "needs a unit");
   if (page.number > page.of) tell("drawing.page.number", `there is no page ${page.number} of ${page.of}`);
   if (scale) {
     if (unit === null) tell("drawing.unit", "is needed: a scale without a unit is a guess");

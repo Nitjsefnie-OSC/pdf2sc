@@ -60,9 +60,9 @@ The number of the sheet is no scale: `1/1` or `1/2` in the sheet's own cell, whi
 | Title block and lengths | What the page does |
 |---|---|
 | both say the same | sets the scale, and says why |
-| both say the same if the unit is, say, inches, but no unit is written | asks |
+| both say the same if the unit is, say, inches, but no unit is written | takes this unit, sets the scale, and says why |
 | they differ, as when a page was printed smaller | asks which one is right |
-| only one of them says something | asks whether to use it |
+| only one of them says something | sets the scale from it, and says so |
 | nothing is known | you mark a known length |
 
 ## How sure it is

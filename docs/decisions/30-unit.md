@@ -1,0 +1,19 @@
+## #30 - The unit is filled in, and one press changes it
+
+**Proposed** in the pull request that adds this file. It changes one sentence of [decision 2](2-web-page.md): "The unit has no default."
+
+- **The first answer**, in this order: the unit that the drawing names; the unit that the person chose last time in this browser; millimeters. "Names" includes a title block and lengths that fit each other in one of the two units only: they say the same as the word would.
+- **It is no silent guess.** Under the unit stands why it is this one, in bold when nobody has said it for this drawing. Beside it stands the largest size in both units, "50 mm wide (1.97 in)": a unit that is 25.4 times wrong is seen there. The same stands above the button that saves, and in the plugin before anything is made.
+- **One press changes it, without a question.** No number changes, and a second press takes it back. A press on the unit that is filled in already is a choice too. A scale that was worked out from the title block ("1:2") is no number of the drawing and is worked out again.
+- **The file says who said the unit:** the optional field `drawing.unit_from` within version 1, as `key` was added ([decision 3](3-dimension-file.md)). A file without it stays right: then nobody knows, and the page and the plugin say nothing about it.
+- **The scale is filled in too** when nothing speaks against it: from lengths that agree with each other, or from the title block when no length can check it. The page says which. When title block and lengths say two different things, it still asks. The scale only decides when the page speaks up; it never changes a size.
+- **What the browser keeps:** the word `mm` or `inch`, under `pdf2sc.unit`, only after the person has chosen it. It is never sent, and says nothing about a drawing. Where the browser keeps nothing, the page works without it.
+
+**Not filled in:** a number of the part. A missing thickness, a number that cannot be read and an unconfirmed size stay questions.
+
+**Dropped.**
+- The largest size as "the size of the part": the page knows only the sizes that were read or typed. So it is called the largest size. A length that lies level on the drawing is called wide, all others long: a height cannot be told from a depth.
+- Remembering a unit that a drawing named: the next drawing can be of somebody else.
+- A question at the change of the unit: it stopped the person, and the change loses nothing.
+
+**Cost to change.** The order and the words: small. The field: other programs can depend on it.

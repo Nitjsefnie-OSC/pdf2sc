@@ -1,0 +1,197 @@
+// The unit is chosen already, says why, and one press changes it (#30): a drawing that names its unit, one that names
+// none, one that names two, a scan, saved works of an older version. Usage: node web/tests/units.mjs <built page>
+// <folder> [chrome]. Original code, no packages.
+
+import assert from "node:assert/strict";
+import { pages, scan } from "./files.mjs";
+import { fits, test } from "./hands.mjs";
+
+const drawing = (name) => new URL(`../../tests/drawings/${name}.pdf`, import.meta.url).pathname;
+const open = async (h, ...files) => {
+  await h.choose(...files);
+  await h.until(`!${h.id("work")}.hidden && !${h.id("view")}.inert`);
+};
+const another = async (h) => {
+  await h.click("another");
+  if (await h.run(`${h.id("ask")}.open`)) await h.click("ask-yes");
+  await h.says("Drop your next drawing");
+};
+const step = (h, n) => h.run(`document.querySelector('[data-step="${n}"]').click()`);
+const press = (h, unit) => h.run(`document.querySelector('[name="unit"][value="${unit}"]').click()`);
+const asked = (h) => h.run(`${h.id("ask")}.open`);
+// [the unit that is chosen, why, the largest size]
+const shown = async (h) => [await h.run(`document.querySelector('[name="unit"]:checked')?.value ?? null`), await h.text("unit-why"), await h.text("unit-size")];
+const work = async (h, change) => h.file("work.json", Buffer.from(JSON.stringify(change)));
+
+// A length of 200 points with its number, and these words in a corner.
+const LINE = "BT /F1 10 Tf 185 203 Td (200) Tj ET 1 w 100 200 m 300 200 l S 300 200 m 291 201.5 l 291 198.5 l f 100 200 m 109 201.5 l 109 198.5 l f";
+const FONT = { resources: "/Font << /F1 4 0 R >>", more: ["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"] };
+const page = (words) => pages(1, `${LINE} BT /F1 8 Tf 350 40 Td (${words}) Tj ET`, FONT);
+
+await test("the drawing names its unit", {}, async (h) => {
+  // Another unit from last time does not count against the drawing.
+  await h.run(`localStorage.setItem("pdf2sc.unit", "mm")`);
+  await open(h, drawing("02-bracket"));
+  const [unit, why, size] = await shown(h);
+  assert.deepEqual([unit, why], ["inch", "From the drawing."]);
+  assert.match(size, /^Largest size: [\d.]+ in (wide|long|across) \([\d.]+ mm\)$/);
+  const [, inch, mm] = size.match(/: ([\d.]+) in .*\(([\d.]+) mm/);
+  assert.ok(Math.abs(inch * 25.4 - mm) < 0.01, size);
+  await h.picture("named");
+  await step(h, 3);
+  assert.equal(await h.text("unit-saved"), `The drawing is in inches, from the drawing. ${size}.`);
+  const before = await h.save();
+  assert.equal(before.drawing.unit_from, "drawing");
+
+  // One press changes it: no question, and no number is another one.
+  await step(h, 1);
+  await press(h, "mm");
+  assert.equal(await asked(h), false);
+  await h.says("The drawing is in millimeters. Your numbers are the same as before.");
+  const now = await shown(h);
+  assert.deepEqual(now.slice(0, 2), ["mm", "You chose it. The drawing says inches, please check."]);
+  assert.match(now[2], new RegExp(`: ${inch} mm `));
+  await h.picture("changed");
+  await step(h, 3);
+  const after = await h.save();
+  assert.deepEqual([after.drawing.unit, after.drawing.unit_from], ["mm", "person"]);
+  const numbers = (f) => [f.drawing.scale.text, f.drawing.scale.distance, ...f.dimensions.map((d) => [d.text, d.value, d.tolerance])];
+  assert.deepEqual(numbers(after), numbers(before));
+  assert.ok(after.dimensions.every((d) => d.unit === null || d.unit === "degree" || d.unit === "mm"));
+  // And back.
+  await step(h, 1);
+  await press(h, "inch");
+  assert.deepEqual(await shown(h), ["inch", "You chose it.", size]);
+});
+
+await test("the drawing names no unit", {}, async (h) => {
+  await open(h, drawing("11-no-scale"));
+  const [unit, why, size] = await shown(h);
+  assert.deepEqual([unit, why], ["mm", "Not on the drawing, please check."]);
+  assert.equal(size, "Largest size: 200 mm wide (7.87 in)", "also when it is in doubt: it stands on the drawing");
+  assert.match(await h.text("reading-text"), /4 of 5 lengths agree with each other: the scale is set to fit them\. If that is wrong/);
+  assert.match(await h.text("scale-now"), /The scale is set/);
+  await h.picture("not-named");
+  // It is in sight without scrolling: the unit, why, and the size.
+  assert.ok(await h.run(`${h.id("unit-size")}.getBoundingClientRect().bottom < innerHeight`));
+  // Nothing stops the person on the way to the file, and it says that nobody chose the unit.
+  await h.click("to-2");
+  await h.click("to-3");
+  assert.match(await h.text("unit-saved"), /^The drawing is in millimeters, filled in: please check\. Largest size/);
+  await h.picture("before-saving");
+  assert.equal((await h.save()).drawing.unit_from, "default");
+
+  // A press on the unit that is there already is a choice too.
+  await step(h, 1);
+  await press(h, "mm");
+  assert.deepEqual((await shown(h)).slice(0, 2), ["mm", "You chose it."]);
+  await press(h, "inch");
+  await step(h, 3);
+  assert.equal((await h.save()).drawing.unit_from, "person");
+
+  // The next drawing begins with it, also after the page is loaded again; and nothing else is kept.
+  await h.load();
+  await open(h, drawing("11-no-scale"));
+  assert.deepEqual((await shown(h)).slice(0, 2), ["inch", "As last time. Not on the drawing, please check."]);
+  await step(h, 3);
+  assert.equal((await h.save()).drawing.unit_from, "last_time");
+  assert.deepEqual(await h.run("Object.entries(localStorage)"), [["pdf2sc.unit", "inch"]]);
+  assert.equal(await h.run("document.cookie"), "");
+  await h.run(`localStorage.setItem("pdf2sc.unit", "toString")`);
+  await another(h);
+  await open(h, drawing("11-no-scale"));
+  assert.equal((await shown(h))[0], "mm", "what is no unit is not taken");
+});
+
+await test("the drawing names two units", {}, async (h) => {
+  await open(h, await h.file("two.pdf", page("DIMENSIONS IN MM   TOLERANCES IN INCHES")));
+  assert.deepEqual(await shown(h), ["mm", "The drawing names both units, please check.", "Largest size: 200 mm wide (7.87 in)"]);
+  await h.picture("two");
+  await press(h, "inch");
+  assert.deepEqual(await shown(h), ["inch", "You chose it.", "Largest size: 200 in wide (5080 mm)"]);
+  await another(h);
+  await open(h, await h.file("two.pdf", page("DIMENSIONS IN MM   TOLERANCES IN INCHES")));
+  assert.equal((await shown(h))[1], "As last time. The drawing names both units, please check.");
+});
+
+await test("the title block gives the scale", {}, async (h) => {
+  // One length of 200 points: 2.7778 inch or 70.56 mm on the paper. No second one can check it.
+  await open(h, await h.file("words.pdf", page("SCALE 1:2")));
+  assert.match(await h.text("reading-text"), /The scale is set as the title block says: 1:2\. No line could check it\./);
+  const whole = async () => (await h.text("scale-now")).match(/whole page is then (\d+) x \d+ (mm|inch)/).slice(1);
+  assert.deepEqual(await whole(), ["423", "mm"], "600 points at 1:2");
+  // This scale is no number of the drawing: with another unit the page is as large as before.
+  await press(h, "inch");
+  assert.deepEqual(await whole(), ["17", "inch"]);
+  assert.equal((await shown(h))[2], "Largest size: 200 in wide (5080 mm)");
+  await press(h, "mm");
+  assert.deepEqual(await whole(), ["423", "mm"]);
+});
+
+await test("a scan and saved works of an older version", {}, async (h) => {
+  const picture = await h.file("scan.png", scan(0).bytes);
+  await open(h, picture);
+  assert.deepEqual(await shown(h), ["mm", "The page cannot read it here, please check.", ""]);
+  // As soon as one size is known, it stands there.
+  await h.click("set-scale");
+  await h.press([400, 700]);
+  await h.press([1200, 700]);
+  await h.type("distance", "50");
+  await h.run(`${h.id("scale-form")}.requestSubmit()`);
+  await h.says("The scale is set.");
+  assert.equal((await shown(h))[2], "Largest size: 50 mm wide (1.97 in)");
+  await h.picture("one-size");
+  await step(h, 3);
+  const saved = await h.save();
+  await another(h);
+
+  // From before #30: a unit, and nobody knows who chose it. Opening it changes nothing.
+  const older = structuredClone(saved);
+  delete older.drawing.unit_from;
+  older.drawing.unit = "inch";
+  await open(h, picture, await work(h, older));
+  await step(h, 1);
+  assert.deepEqual(await shown(h), ["inch", "From your saved work.", "Largest size: 50 in wide (1270 mm)"]);
+  await h.picture("older");
+  await step(h, 3);
+  assert.equal(await h.text("unit-saved"), "The drawing is in inches. Largest size: 50 in wide (1270 mm).");
+  assert.equal(await h.run(`dispatchEvent(new Event("beforeunload", { cancelable: true }))`), true, "nothing has changed");
+  assert.ok(!("unit_from" in (await h.save()).drawing), "nobody has said it");
+  await step(h, 1);
+  await press(h, "inch");
+  await step(h, 3);
+  assert.equal((await h.save()).drawing.unit_from, "person");
+  await another(h);
+
+  // One that was saved before the unit was said: it gets one, and is no dead end.
+  Object.assign(older.drawing, { unit: null, scale: null });
+  await open(h, picture, await work(h, older));
+  await step(h, 1);
+  assert.deepEqual((await shown(h)).slice(0, 2), ["inch", "As last time. The page cannot read it here, please check."]);
+  await step(h, 3);
+  assert.equal((await h.save()).drawing.unit_from, "last_time");
+});
+
+await test("the unit on another page and without a memory", {}, async (h) => {
+  const two = await h.file("pages.pdf", pages(2, LINE, FONT));
+  await h.send("Page.addScriptToEvaluateOnNewDocument", { source: `Object.defineProperty(window, "localStorage", { get() { throw new DOMException("no", "SecurityError"); } });` });
+  await h.load();
+  await open(h, two);
+  await press(h, "inch");
+  assert.equal((await shown(h))[1], "You chose it.", "it works where the browser keeps nothing");
+  await h.run(`{ const e = ${h.id("page")}; e.value = "2"; e.dispatchEvent(new Event("change")); }`);
+  await h.until(`${h.id("ask")}.open || ${h.id("page")}.value === "2"`);
+  if (await asked(h)) await h.click("ask-yes");
+  await h.until(`${h.id("page")}.value === "2" && !${h.id("view")}.inert`);
+  assert.deepEqual((await shown(h)).slice(0, 2), ["inch", "You chose it."]);
+});
+
+await test("the unit on a phone", { width: 390, height: 844, scale: 3, mobile: true }, async (h) => {
+  await open(h, drawing("11-no-scale"));
+  await h.run(`document.querySelector("fieldset").scrollIntoView({ block: "center" })`);
+  await fits(h, "the unit");
+  await h.picture("phone");
+  await step(h, 3);
+  await fits(h, "saving");
+  await h.picture("phone-save");
+});

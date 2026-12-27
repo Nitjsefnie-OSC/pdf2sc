@@ -280,12 +280,12 @@ function among(r, text, unit) {
   return [{ ...read[0], sure: read[0].sure * 0.75, hints: [...read[0].hints, `Other words stand beside it: ${words}`], loose: true, look: true, words: together(read[0].words, words) }];
 }
 
-// The unit that the words of a drawing name: "mm", "inch", or null when they name none or both.
-export function unitOf(texts) {
+// The units that the words of a drawing name: none, one, or both.
+export function unitsOf(texts) {
   const all = texts.join("\n").toUpperCase();
   const says = (words) => new RegExp(String.raw`(?:DIM(?:ENSION)?S?\.?|UNITS?|LINEAR|SIZES)[^\n]{0,40}\b(?:${words})\b|^\(?(?:${words})\)?$|\b(?:ALL|IN) (?:${words})\b`, "m").test(all);
   const [mm, inch] = [says("MM|MILLIMET(?:ER|RE)S?") || /\bMILLIMET(?:ER|RE)S\b/.test(all), says("INCH(?:ES)?") || /\bINCHES\b/.test(all)];
-  return mm === inch ? null : mm ? "mm" : "inch";
+  return [mm && "mm", inch && "inch"].filter(Boolean);
 }
 
 // A scale in words: {of, to, text}: `of` on the paper for `to` of the part. null: none, or not to scale.

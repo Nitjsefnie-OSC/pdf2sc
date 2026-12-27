@@ -11,7 +11,7 @@ import { inLists } from "./read-notes.js";
 import { frames, sheetOf, wayOf } from "./read-sheet.js";
 import { inOrder, onPage, shapesNear } from "./read-near.js";
 import { corners, middle, once, runsOf } from "./read-texts.js";
-import { readRun, strange, unitOf } from "./read-words.js";
+import { readRun, strange, unitsOf } from "./read-words.js";
 
 const READER = "pdf2sc text reader 1";
 const TIGHT = 0.006; // of a length: a CAD program draws exactly
@@ -190,7 +190,7 @@ function missed(texts, seen) {
 
 const commentsOf = ({ comments = [] }) => comments.map(({ text, box }) => ({ why: "comment", text, box: box.map(round) }));
 
-// `content`: what content.js gives. Returns {state, turn, unit, scale, sizes, others}; docs/reading.md says what each means.
+// `content`: what content.js gives. Returns {state, turn, unit, units, scale, sizes, others}; docs/reading.md says what each means.
 export function readPage(given, page) {
   const content = inOrder(onPage(given, page));
   const none = (state) => ({ state, turn: 0, unit: null, scale: { state: "none" }, sizes: [], others: commentsOf(content), tell: told(content) });
@@ -202,7 +202,8 @@ export function readPage(given, page) {
   const way = wayOf(content.texts);
   const sheet = sheetOf({ runs, near, lines: content.lines, page, way });
   const { others } = sheet;
-  const unit = unitOf(runs.map((r) => r.text).filter((t) => !/^\[/.test(t)));
+  const units = unitsOf(runs.map((r) => r.text).filter((t) => !/^\[/.test(t)));
+  const unit = units.length === 1 ? units[0] : null;
   const items = [];
   for (const r of runs) {
     if (others.has(r)) continue;
@@ -294,5 +295,5 @@ export function readPage(given, page) {
   // What does not fit or has no line stands first, then what needs a look; each as on the page, from top to bottom.
   const worry = (s) => (s.kind === "note" ? 3 : !s.points.length || s.fits === false || s.value === null ? 0 : s.look ? 1 : 2);
   sizes.sort((a, b) => worry(a) - worry(b) || a.at[1] - b.at[1] || a.at[0] - b.at[0]);
-  return { state: "read", reader: READER, turn: -way, unit, scale, sizes, others: [...bare, ...list2, ...commentsOf(content)], tell: told(content, others, words, sheet.unsure, bare.length) };
+  return { state: "read", reader: READER, turn: -way, unit, units, scale, sizes, others: [...bare, ...list2, ...commentsOf(content)], tell: told(content, others, words, sheet.unsure, bare.length) };
 }

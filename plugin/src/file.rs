@@ -60,7 +60,7 @@ pub struct Tolerance {
 }
 
 /// A field that may be null but has to be there: serde alone takes a missing one for null.
-fn given<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
+pub fn given<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
     Option::deserialize(d)
 }
 
@@ -122,6 +122,8 @@ pub struct Drawing {
     /// None in a file from before it was added.
     #[serde(default, deserialize_with = "maybe")]
     pub unit_from: Option<UnitFrom>,
+    #[serde(default, deserialize_with = "maybe")]
+    pub general_tolerance: Option<crate::general::General>,
     #[serde(deserialize_with = "given")]
     pub scale: Option<Scale>,
     #[serde(default = "nothing")]
@@ -315,6 +317,8 @@ pub struct Dimension {
     pub unit: Option<Unit>,
     #[serde(deserialize_with = "given")]
     pub tolerance: Option<Tolerance>,
+    #[serde(default, deserialize_with = "maybe")]
+    pub role: Option<crate::general::Role>,
     pub count: f64,
     pub points: Vec<[f64; 2]>,
     #[serde(deserialize_with = "given")]

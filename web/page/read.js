@@ -6,6 +6,7 @@ import { angle, distance, onto } from "./geometry.js";
 import { arrowsOf, circleAt, circlesOf, fansOf, leadersOf, onCircle, pairsOf } from "./read-lines.js";
 import { beside, general, heed, textOf } from "./read-beside.js";
 import { bareLines, freeOf } from "./read-bare.js";
+import { generalOf } from "./read-general.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
 import { inLists } from "./read-notes.js";
 import { callouts } from "./read-callouts.js";
@@ -13,8 +14,9 @@ import { countCircles } from "./read-count.js";
 import { frames, sheetOf, wayOf } from "./read-sheet.js";
 import { inOrder, onPage, shapesNear } from "./read-near.js";
 import { corners, middle, once, runsOf } from "./read-texts.js";
+import { titleOf } from "./read-title.js";
 import { foreignOf, marksOf, named, unitsOf } from "./read-unit.js";
-import { mayCount, readRun, strange } from "./read-words.js";
+import { mayCount, readRun, strange, tidy } from "./read-words.js";
 
 const READER = "pdf2sc text reader 1";
 const TIGHT = 0.006; // of a length: a CAD program draws exactly
@@ -136,7 +138,7 @@ function finish(item, got, { perPoint, views, circles, page }) {
   if (r.vague) doubt(0.8, `Close to it stand${r.vague.length > 1 ? "" : "s"} ${r.vague.slice(0, 6).join(" and ")}${r.vague.length > 6 ? ` and ${r.vague.length - 6} more` : ""}. The page does not know for sure which of these numbers are the two limits of one size.`);
   if (r.frame?.cells === 1) hints.push("Basic size (in a box): the exact one, its tolerance stands in a frame.");
   if (main.reference) hints.push("In brackets or marked REF: only for reference.");
-  return { kind, about: null, text, value: main.value, tolerance: main.tolerance, count: main.count, others, hints, points, fits, sure: Math.round(sure * 100) / 100, reference: Boolean(main.reference), words: main.words ?? null, look: look || Boolean(main.reference) };
+  return { kind, about: null, text, value: main.value, tolerance: main.tolerance, count: main.count, others, hints, points, fits, sure: Math.round(sure * 100) / 100, reference: Boolean(main.reference), basic: r.frame?.cells === 1, words: main.words ?? null, look: look || Boolean(main.reference) };
 }
 
 const WHERE = { title: "in the title block", table: "in a table", zone: "at the edge of the sheet", letter: "alone in a circle", finish: "at a surface sign" };
@@ -168,10 +170,12 @@ function mayHide(kept, second, texts) {
 }
 
 // What a person should know about the page and does not see in the list.
-function told(content, others = new Map(), table = 0, unsure = [], bare = 0, alone = 0) {
+function told(content, others = new Map(), table = 0, unsure = [], bare = 0, alone = 0, common = null) {
   const out = [];
   const most = (list) => `${list.slice(0, 4).join("; ")}${list.length > 4 ? `; and ${list.length - 4} more` : ""}`;
-  const all = general(others);
+  const isRead = common?.state === "read";
+  const all = general(others).filter((t) => !isRead || !common.text.includes(tidy(t)));
+  if (isRead) out.push(`The general tolerance of the drawing is read: ${common.text}. It holds for the sizes that have none of their own: step 2 says it at each.`);
   if (all.length) out.push(`These tolerances stand on the sheet for many sizes, and are written into none of them: ${most(all)}.`);
   if (bare) out.push(`${bare} ${bare === 1 ? "line with two arrows has" : "lines with two arrows have"} no number that the page could read. Below the list in step 2 you can see where.`);
   if (unsure.length > 1) out.push(`The sheet names more than one scale: ${most(unsure)}.`);
@@ -194,7 +198,7 @@ function missed(texts, seen) {
 
 const commentsOf = ({ comments = [] }) => comments.map(({ text, box }) => ({ why: "comment", text, box: box.map(round) }));
 
-// `content`: what content.js gives. Returns {state, turn, unit, units, by, marks, foreign, scale, sizes, others}; read-unit.js and docs/reading.md say what each means.
+// `content`: what content.js gives. Returns {state, turn, unit, units, by, marks, foreign, scale, general, covered, title, sizes, others}; read-general.js, read-title.js, read-unit.js and docs/reading.md say what each means.
 export function readPage(given, page) {
   const content = inOrder(onPage(given, page));
   const none = (state) => ({ state, turn: 0, unit: null, scale: { state: "none" }, sizes: [], others: commentsOf(content), tell: told(content) });
@@ -307,6 +311,7 @@ export function readPage(given, page) {
   const worry = (s) => (s.kind === "note" ? 3 : !s.points.length || s.fits === false || s.value === null ? 0 : s.look ? 1 : 2);
   sizes.sort((a, b) => worry(a) - worry(b) || a.at[1] - b.at[1] || a.at[0] - b.at[0]);
   // Not one line, although there are numbers for some: the person is told why nothing is joined (#40).
+  const common = generalOf(runs, others, units);
   const lost = pairs.length || open.length || leaders.length ? 0 : Math.max(words, kept.filter(alone).length);
-  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), tell: told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0) };
+  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, general: common, covered: content.pictures > 0.1, title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), tell: told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0, common) };
 }

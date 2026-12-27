@@ -1,6 +1,7 @@
 // The unit and the scale that the page fills in by itself (#30), for a new work and for one that goes over to another
 // drawing (#7), and the largest size with them. Original code.
 
+import { unitChanged } from "./general.js";
 import { distance } from "./geometry.js";
 import { perPage } from "./judge.js";
 import { firstUnit, overall } from "./unit.js";
@@ -14,7 +15,9 @@ const LENGTHS = ["length", "diameter", "radius"];
 export function setUnit(work, unit) {
   const { drawing } = work;
   const again = isWordsScale(drawing) && { from: drawing.scale.from, to: drawing.scale.to };
+  const changed = drawing.unit !== unit;
   drawing.unit = unit;
+  if (changed) unitChanged(work);
   if (again) {
     const made = wordsScale(drawing);
     drawing.scale = made && { ...made, ...again };

@@ -12,6 +12,7 @@ pub mod comment;
 pub mod design;
 pub mod file;
 pub mod found;
+pub mod general;
 pub mod kept;
 pub mod manifest;
 pub mod measure;

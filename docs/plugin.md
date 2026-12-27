@@ -54,6 +54,7 @@ How well it does: [the numbers](results.md#the-plugin).
 - **Names** come from what you typed on the page: "plate length" gives `plate_length`. Without a name, a size is called after what it is on the part, or `length_1`, `diameter_2`, `radius_1`, `angle_1` when the part cannot be built. When a name is not as you typed it, the last column shows your words. A new name does not tick a row.
 - **The size stays as it stood on the drawing:** `2.40 in`, `3 7/16 in`, `120 mm`, `45 deg`.
 - **The comment** of the parameter holds the rest: the text on the drawing, the tolerance, how many times, what was corrected or doubtful, what does not fit, and which drawing. SolidCraft shows it but does not calculate with the tolerance.
+- **The general tolerance** stands above the table, with who said it: from the drawing, typed by a person, or ASSUMED. It is written into no parameter.
 - **Not in the table:** where the marks are, which view a size is in, and how sure a program was in percent. Look at them on the web page. A long text ends with `...`.
 
 ## The second time

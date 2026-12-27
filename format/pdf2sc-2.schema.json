@@ -83,6 +83,33 @@
           "required": ["part_name", "drawing_number", "revision", "material", "scale"],
           "additionalProperties": false
         },
+        "general_tolerance": {
+          "type": "object",
+          "description": "optional (added for #56): what holds for each size without a tolerance of its own. It never changes a size. Missing: none is known",
+          "properties": {
+            "from": {"enum": ["drawing", "person", "assumed"], "description": "drawing: read on it. person: a person typed what stands on it. assumed: it does not stand on the drawing"},
+            "text": {"type": "string", "minLength": 1, "maxLength": 500, "description": "as it stands there, or as it was chosen"},
+            "standard": {"type": ["string", "null"], "minLength": 1, "maxLength": 80, "description": "a named standard with its class, such as ISO 2768-m; its values are not in this file"},
+            "rules": {
+              "type": "array",
+              "maxItems": 12,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "for": {"enum": ["all", "decimals", "fraction", "angle"], "description": "all: each length that no other rule names"},
+                  "places": {"type": ["integer", "null"], "minimum": 0, "maximum": 6, "description": "for decimals: how many the text of the size shows (3 for .500); null: any number of them. Else null"},
+                  "upper": {"type": "number", "minimum": -1000000, "maximum": 1000000},
+                  "lower": {"type": "number", "minimum": -1000000, "maximum": 1000000}
+                },
+                "required": ["for", "places", "upper", "lower"],
+                "additionalProperties": false
+              },
+              "description": "the two limits as differences from the value, in drawing.unit; for an angle in degrees"
+            }
+          },
+          "required": ["from", "text", "standard", "rules"],
+          "additionalProperties": false
+        },
         "views": {
           "type": "array",
           "maxItems": 50,
@@ -170,6 +197,7 @@
             "required": ["upper", "lower"],
             "additionalProperties": false
           },
+          "role": {"enum": ["reference", "basic"], "description": "optional (added for #56): reference: only for information. basic: the exact size, in a box. Neither gets the general tolerance. Missing: an ordinary size"},
           "count": {"type": "integer", "minimum": 1, "maximum": 10000, "description": "4 for 4 HOLES"},
           "points": {
             "type": "array",

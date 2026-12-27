@@ -10,8 +10,8 @@ import { join } from "node:path";
 import { KINDS } from "./scan-worse.mjs";
 
 const [dir, out, chrome = "google-chrome", share = "1/1"] = process.argv.slice(2);
-const [part, parts] = share.split("/").map(Number);
-if (!(part >= 1 && part <= parts)) throw new Error(`which part? ${share}`);
+const [part, parts] = (/^\d+\/\d+$/.test(share) ? share : "").split("/").map(Number);
+if (!(part >= 1 && part <= parts)) throw new Error(`which part? ${share} is not one like 1/3, in whole numbers`);
 const here = (name) => new URL(name, import.meta.url);
 const jobs = [[here("../../format/test.mjs")], [here("values.mjs"), dir], [here("offers.mjs"), dir], [here("title.mjs"), dir], [here("limited.mjs"), dir], [here("kept.mjs"), dir], [here("made-up.mjs"), dir], [here("layers.mjs"), dir], [here("entries.mjs"), dir], [here("rows.mjs"), dir], [here("named.mjs"), dir], [here("signs.mjs"), dir], [here("brackets.mjs"), dir], [here("level.mjs"), dir], [here("times.mjs"), dir], [here("sheets-own.mjs"), dir], [here("arcs.mjs"), dir], [here("tags.mjs"), dir], [here("heads.mjs"), dir], [here("holes.mjs"), dir], [here("flats.mjs"), dir], [here("no-place.mjs"), dir], [here("reading.mjs"), dir, join(out, "drawings")]];
 // The hostile files first: they take longest.

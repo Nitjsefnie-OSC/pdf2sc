@@ -182,7 +182,8 @@ await test("an angle with fingers", PHONE, async (h) => {
     // At the upper edge of the drawing, both in view.
     const [tip, view, guide] = [await box(h, "tip"), await box(h, "view"), await box(h, "guide")];
     assert.ok(tip.top >= 0 && tip.bottom <= view.top + 1 && view.top - tip.bottom < 16 && view.bottom <= 844, `the tip is at ${JSON.stringify([tip, view])}`);
-    assert.ok(guide.top >= view.bottom && guide.bottom <= 844, `the guide is at ${JSON.stringify([guide, view])}`);
+    // A browser scrolls by whole pixels, so an edge can be a part of one farther.
+    assert.ok(guide.top >= view.bottom && guide.bottom < 845, `the guide is at ${JSON.stringify([guide, view])}`);
     await fits(h, `step ${i + 1}`);
     await h.picture(`phone-${i + 1}`);
     await h.tap(plate(...place));
@@ -234,4 +235,52 @@ await test("an angle with keys only", {}, async (h) => {
   await h.key("Enter");
   await h.key("Enter"); // the focus is on "Add"
   await h.says("Added 1: Angle 144°.");
+});
+
+await test("the mouse after the keys", {}, async (h) => {
+  await h.example();
+  await h.run(`document.querySelector('[data-step="2"]').click()`);
+  await move(h, [60, 74]);
+  await tool(h, "length");
+  await h.key("Enter"); // the cross, in the middle
+  await h.key("Enter"); // the first point
+  await h.key("ArrowRight");
+  const start = [421, 297.5];
+  const place = [100, 60];
+  await move(h, place);
+  const to = plate(...place);
+  let n = 0;
+  for (let t = 0.3; t < 0.75; t += 0.02) {
+    const [r, g, b] = await h.color(between(start, to, t));
+    if (r > 60 && r < 130 && g < 90 && b > 130) n += 1;
+  }
+  assert.ok(n > 4, "the line runs to the mouse, not to the cross");
+  const [x, y] = await h.at(to);
+  const { left, top, right, bottom } = await box(h, "tip");
+  const away = Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
+  assert.ok(away > 10 && away < 60, `the tip is ${away} px from the mouse`);
+});
+
+// The page has read 100 ±0.1. The person deletes it and marks its line by hand: the tolerance is not lost.
+await test("a number that was read is offered with its tolerance", {}, async (h) => {
+  await h.choose(new URL("../../tests/drawings/01-plate.pdf", import.meta.url).pathname);
+  await h.says("The page has read this drawing");
+  await h.run(`document.querySelector('[data-step="2"]').click()`);
+  await h.run(`[...document.querySelectorAll("#list .row")].find((b) => b.innerText.includes("±0.1") && b.innerText.includes("100")).click()`);
+  await h.click("delete");
+  await h.click("ask-yes");
+  await h.says("is deleted");
+  await tool(h, "length");
+  await h.press([172.9, 439.4]);
+  await h.press([455.6, 438.7]);
+  assert.match(await h.text("offer"), /100 mm ±0\.1(\?| measured\. Take it\?)$/);
+  assert.deepEqual(await h.run(`["value", "tolerance"].map((id) => document.getElementById(id).value)`), ["", ""], "nothing is filled in by itself");
+  await h.picture("offer");
+  await h.click("offer");
+  assert.deepEqual(await h.run(`["value", "tolerance", "count"].map((id) => document.getElementById(id).value)`), ["100", "±0.1", "1"]);
+  assert.equal(await shown(h, "tolerance"), true, "what was taken is in sight");
+  await h.picture("taken");
+  await h.click("add");
+  await h.says("Added");
+  assert.ok((await h.rows()).some((r) => /100 mm ±0\.1 Length$/.test(r)), "the row has its tolerance");
 });

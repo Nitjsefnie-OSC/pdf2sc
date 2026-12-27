@@ -17,7 +17,7 @@ const LENGTHS = ["length", "diameter", "radius"];
 const MOST = 2000; // dimensions in one file (docs/format.md)
 
 // What stands beside a number and is not in its value stays with it as its name: THRU, H7, "for reference, TYP".
-function nameOf({ reference, words }) {
+export function nameOf({ reference, words }) {
   const name = together(reference && REFERENCE, words);
   return name && [...name].length > 80 ? `${[...name].slice(0, 77).join("")}...` : name;
 }

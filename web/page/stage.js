@@ -12,7 +12,7 @@ export class Stage {
   // `on`: tap(point), pick(id or null), move(index, point), cancel(), back(), detail(matrix, w, h),
   // point(where the next press would be on the screen, or null; the points that are set).
   constructor(canvas, on) {
-    Object.assign(this, { canvas, on, page: null, work: null, sharp: null, cursor: null, pointer: null, loupe: null });
+    Object.assign(this, { canvas, on, page: null, work: null, sharp: null, cursor: null, pointer: null, mouse: null, loupe: null });
     Object.assign(this, { points: [], kind: null, tool: false, chosen: null, places: null, avoid: [], spot: null, down: new Map(), drag: null });
     this.context = canvas.getContext("2d");
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -214,7 +214,12 @@ export class Stage {
 
   slide(e) {
     if (!this.page) return;
+    // The mouse takes over from the cross of the keys when it moves; a browser also reports one that lies still.
+    const mouse = e.pointerType === "touch" ? null : [e.clientX, e.clientY];
+    const moved = mouse && this.mouse && distance(mouse, this.mouse) > 0;
+    this.mouse = mouse;
     if (this.tool) {
+      if (moved) this.cursor = null;
       this.follow(e, this.where(e));
       this.draw();
     }

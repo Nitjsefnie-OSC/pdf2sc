@@ -114,8 +114,9 @@ fonts or images from another site. The script adds a second policy after loading
 <p id="about-field"><label for="about">What is the note about?</label>
 <select id="about"><option value="thread">A thread</option><option value="material">The material</option><option value="depth">A depth</option><option value="surface">The surface</option><option value="other">Something else</option></select></p>
 <p id="value-field"><label for="value" id="value-label">What does the drawing say?</label>
-<input id="value" type="text" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="form-error measured offer"></p>
-<p class="buttons"><button id="offer" type="button" hidden></button></p>
+<input id="value" type="text" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="form-error measured offer offer-note"></p>
+<p class="buttons"><button id="offer" type="button" aria-describedby="offer-note" hidden></button></p>
+<p id="offer-note" class="help" hidden></p>
 <p id="note-field"><label for="note">What does the note say?</label>
 <textarea id="note" rows="2" maxlength="500" aria-describedby="form-error"></textarea></p>
 <p id="form-error" class="error" role="alert"></p>

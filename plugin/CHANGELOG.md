@@ -2,6 +2,12 @@
 
 The part of a version is also the text of its release. Before a version is tagged, its date takes the place of "not released".
 
+## 0.1.1 - not released
+
+**Still an alpha. A wrong part is possible: check each size and the finished part against the drawing before anybody cuts metal.**
+
+- The text and the pictures for the SolidCraft Workshop. The plugin itself does the same as 0.1.0.
+
 ## 0.1.0 - 2026-12-27
 
 **An alpha: an early version, to try out and to help with.** The [web page](https://labs.craftydevs.org/pdf2sc/) reads the sizes on a shop drawing, you check and correct them, and this plugin builds the part in SolidCraft, with sizes that you can change. It needs SolidCraft 0.75.0 or newer.

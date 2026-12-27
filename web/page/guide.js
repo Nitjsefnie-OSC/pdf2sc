@@ -28,6 +28,7 @@ function picture(kind, now) {
   }));
 }
 
+const GAP = 28; // pixels between the pointer and the tip
 let on = false;
 let docked = false; // the tip stands at the upper edge of the drawing, for fingers
 
@@ -76,15 +77,23 @@ export function guideSays(text, bad) {
   if (on) show(bad ? text : words, bad);
 }
 
-// Beside the pointer or the cross at `at` on the drawing; null: it is not there.
-export function pointAt(at) {
+// Beside the pointer or the cross at `at` on the drawing; null: it is not there. `points`: those that are set.
+export function pointAt(at, points = []) {
   const tip = $("tip");
   tip.classList.toggle("away", !at);
   if (!at || docked || tip.hidden) return;
   const view = $("view");
   const [w, h] = [tip.offsetWidth, tip.offsetHeight];
-  const x = at[0] + 28 + w > view.clientWidth ? at[0] - 28 - w : at[0] + 28;
-  const y = at[1] + 28 + h > view.clientHeight ? at[1] - 28 - h : at[1] + 28;
-  tip.style.left = `${view.offsetLeft + Math.max(0, x)}px`;
-  tip.style.top = `${view.offsetTop + Math.max(0, y)}px`;
+  // On the side of the pointer where it covers the least of the points and of the lines between them.
+  const way = [...points, at];
+  const seen = way.slice(1).flatMap((q, i) => Array.from({ length: 21 }, (_, k) => [0, 1].map((j) => way[i][j] + (k / 20) * (q[j] - way[i][j]))));
+  let best = null;
+  for (const down of [true, false]) for (const right of [true, false]) {
+    const [x, y] = [right ? at[0] + GAP : at[0] - GAP - w, down ? at[1] + GAP : at[1] - GAP - h];
+    const out = x < 0 || y < 0 || x + w > view.clientWidth || y + h > view.clientHeight;
+    const covers = (out ? 1000 : 0) + seen.filter(([a, b]) => a > x - 12 && a < x + w + 12 && b > y - 12 && b < y + h + 12).length;
+    if (!best || covers < best.covers) best = { x, y, covers };
+  }
+  tip.style.left = `${view.offsetLeft + Math.max(0, best.x)}px`;
+  tip.style.top = `${view.offsetTop + Math.max(0, best.y)}px`;
 }

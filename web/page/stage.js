@@ -10,7 +10,7 @@ const STEP = 10;
 
 export class Stage {
   // `on`: tap(point), pick(id or null), move(index, point), cancel(), back(), detail(matrix, w, h),
-  // point(where the next press would be on the screen, or null).
+  // point(where the next press would be on the screen, or null; the points that are set).
   constructor(canvas, on) {
     Object.assign(this, { canvas, on, page: null, work: null, sharp: null, cursor: null, pointer: null, loupe: null });
     Object.assign(this, { points: [], kind: null, tool: false, chosen: null, places: null, avoid: [], spot: null, down: new Map(), drag: null });
@@ -142,7 +142,7 @@ export class Stage {
     if (this.spot) drawSpot(c, m, this.spot);
     const next = this.tool ? this.cursor ?? this.pointer : null;
     drawPoints(c, m, this.points, this.kind, next);
-    this.on.point(next && apply(m, next));
+    this.on.point(next && apply(m, next), this.points.map((p) => apply(m, p)));
     if (this.cursor) drawCross(c, apply(m, this.cursor));
     if (this.loupe) this.magnify(c);
     this.canvas.dataset.matrix = key; // where the page is on the screen, for the tests

@@ -135,7 +135,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 /* A finger has no pointer: there the tip stands at the upper edge of the drawing, in the place of the hint. */
 #tip.docked { position: static; visibility: visible; width: auto; max-width: none; min-height: 4.6rem; margin-bottom: 0.4rem; }
 .stage:has(> #tip.docked:not([hidden])) #hint { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
-.tight #view { scroll-margin-top: 7rem; }
+.tight #tip.docked { min-height: 0; }
+.tight #tip.docked .presses { display: none; }
+.tight #guide { grid-template-columns: minmax(0, 1fr); }
 #hint { margin: 0 0 0.4rem; min-height: 1.5em; font-weight: 600; }
 #view { display: block; width: 100%; height: 46vh; min-height: 14rem; background: var(--desk); border: 1px solid var(--edge); border-radius: 8px; touch-action: none; cursor: grab; }
 #view.set { cursor: crosshair; }
@@ -166,7 +168,7 @@ h4 { margin: 0.75rem 0 0.25rem; font-size: 1rem; }
 .texts button { min-width: 2.75rem; max-width: 100%; text-align: left; overflow-wrap: anywhere; }
 .texts [aria-pressed="true"] { border-color: var(--accent); outline: 2px solid var(--accent); }
 #take { font-weight: 600; }
-#offer { font-size: 1.375rem; font-weight: 700; border: 3px solid var(--accent); }
+#offer { padding: 0.4rem 0.6rem; font-size: 1.25rem; font-weight: 700; border: 3px solid var(--accent); }
 .flag.missing, .flag.differs, .flag.unjoined { color: var(--bad); }
 .more { margin: 0.5rem 0; padding-left: 1.25rem; font-size: 1rem; }
 .flag.doubtful, .flag.unconfirmed, .flag.hint { color: var(--look); }

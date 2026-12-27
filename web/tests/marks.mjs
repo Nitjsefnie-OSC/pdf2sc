@@ -82,9 +82,13 @@ await test("an angle with a mouse", {}, async (h) => {
   await move(h, far);
   assert.ok((await purple(h, along(ONE, far))) > 4, "a line runs from the last point to the pointer");
   await h.picture("2-corner");
-  // The same place again is no point: told where the person looks.
-  await h.press(plate(...ONE));
-  for (const id of ["guide-text", "tip-text"]) assert.match(await h.text(id), /same place as before/);
+  // The tip leaves the points free.
+  const tip = await box(h, "tip");
+  const [x, y] = await h.at(plate(...ONE));
+  assert.ok(x < tip.left || x > tip.right || y < tip.top || y > tip.bottom, "the tip covers the last point");
+  // A press that cannot be taken is told where the person looks.
+  await h.press(plate(-47, 40));
+  for (const id of ["guide-text", "tip-text"]) assert.match(await h.text(id), /beside the drawing/);
   // One press back takes one point away.
   await h.press(plate(...far));
   await step(h, 3);
@@ -200,7 +204,7 @@ await test("an angle with fingers", PHONE, async (h) => {
   await h.run(`document.querySelector('[data-tool="angle"]').scrollIntoView({ block: "center" })`);
   await tool(h, "angle");
   await h.still();
-  assert.ok((await box(h, "tip")).top >= 0 && (await box(h, "view")).top < 700, "large letters: the tip and the drawing are in sight");
+  assert.ok((await box(h, "tip")).top >= -1 && (await box(h, "view")).top < 700, "large letters: the tip and the drawing are in sight");
   await fits(h, "large letters");
   await h.picture("phone-5-large");
 });

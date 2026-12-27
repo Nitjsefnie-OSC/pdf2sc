@@ -96,7 +96,10 @@ function showStop(on) {
 
 // Gives the drawing the keys. It is in sight wherever the page is, and the page does not move away from the button
 // that was pressed; only with large letters on a small screen it scrolls away, and has to be brought back (app.js).
-export const goToView = () => $("view").focus({ preventScroll: !document.documentElement.classList.contains("tight") });
+export function goToView() {
+  $("view").focus({ preventScroll: true });
+  if (document.documentElement.classList.contains("tight")) document.querySelector(".stage").scrollIntoView({ block: "start" });
+}
 
 export function stopTask() {
   const { task } = app;

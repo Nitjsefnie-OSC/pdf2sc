@@ -2,7 +2,7 @@
 // nothing is recognized and nothing is learned. Each size is joined to its dimension line or to its circle, or
 // it says that it is not joined. All of it is a proposal: only a person confirms (AGENTS.md). Original code.
 
-import { angle, distance } from "./geometry.js";
+import { angle, distance, onto } from "./geometry.js";
 import { arrowsOf, circleAt, circlesOf, fansOf, leadersOf, onCircle, pairsOf } from "./read-lines.js";
 import { beside, general, heed, textOf } from "./read-beside.js";
 import { bareLines, freeOf } from "./read-bare.js";
@@ -290,7 +290,7 @@ export function readPage(given, page) {
     const got = placeOf(item);
     for (const [i, read] of item.reads.entries()) {
       const { kind, about, text, value, count, sure, hints } = read;
-      const size = kind === "note" ? { kind, about, text, value, tolerance: null, count, others: [], hints, points: [at], fits: null, sure, reference: false, words: null, look: read.look } : finish(item, i === 0 ? got : null, { perPoint, views: sheet.views, circles, page });
+      const size = kind === "note" ? { kind, about, text, value, tolerance: null, count, others: [], hints, points: [onto(at, page)], fits: null, sure, reference: false, words: null, look: read.look } : finish(item, i === 0 ? got : null, { perPoint, views: sheet.views, circles, page });
       const on = size.points.every(([x, y]) => x >= 0 && y >= 0 && x <= page.width && y <= page.height);
       sizes.push({ ...size, points: on ? size.points : [], box, at });
     }

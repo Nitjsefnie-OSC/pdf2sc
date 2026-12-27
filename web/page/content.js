@@ -3,7 +3,7 @@
 // is off, the invisible text under a scan) is not taken. Path codes and operators: pdf.js, ISO 32000-1. Original code.
 
 import { apply, circle, distance } from "./geometry.js";
-import { inSight } from "./in-sight.js";
+import { inSight, PEN, penAfter, written } from "./in-sight.js";
 
 // A page with more than this is no drawing of one part, or it is hostile. It is then not read, and says so.
 export const MOST = { texts: 6000, letters: 100_000, lines: 60_000, steps: 400_000 };
@@ -38,12 +38,38 @@ function arcOf(points) {
   return { ...c, from: at(first), sweep: Math.min(ROUND, Math.abs(sweep)), ends: [first, last] };
 }
 
+// Which steps of a round of short strokes are much longer than the others: a flat, as on a D-shaped shaft (#45). The
+// places of a file can be rounded to 0.1, which makes a step up to 0.15 longer.
+function flatsOf(points) {
+  const long = points.slice(1).map((p, i) => distance(points[i], p));
+  const steps = long.filter((l) => l > 0).sort((a, b) => a - b); // a corner that is written twice makes a step of no length
+  const most = 1.5 * steps[steps.length >> 1] + 0.2;
+  return long.flatMap((l, i) => (l > most ? [i] : []));
+}
+
 // Splits one run of points into straight lines and arcs. A circle often comes as many short lines.
 function split(points, bent, out) {
   // All of it first: with rounded places the short steps of one round do not turn evenly (#41).
   const all = points.length >= 12 && !bent.includes(true) ? arcOf(points) : null;
   if (all) {
-    out.arcs.push(all);
+    const flats = flatsOf(points);
+    if (!flats.length) {
+      out.arcs.push(all);
+      return;
+    }
+    // A closed one is turned so that it ends with a flat: then no piece of the round is cut at the first corner.
+    const cut = flats[0] + 1;
+    const turned = distance(points[0], points.at(-1)) <= 0.01;
+    const ring = turned ? [...points.slice(cut), ...points.slice(1, cut + 1)] : points;
+    let from = 0;
+    for (const i of [...flatsOf(ring), ring.length - 1]) {
+      const part = ring.slice(from, i + 1);
+      const arc = part.length >= 5 ? arcOf(part) : null;
+      if (arc) out.arcs.push(arc);
+      else for (let k = 1; k < part.length; k += 1) out.lines.push([part[k - 1], part[k]]);
+      if (i < ring.length - 1) out.lines.push([ring[i], ring[i + 1]]);
+      from = i + 1;
+    }
     return;
   }
   let i = 0;
@@ -135,15 +161,38 @@ const inner = (a, b) => (a ? [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.m
 const around = (points) => [Math.min, Math.min, Math.max, Math.max].map((f, i) => f(...points.map((p) => p[i % 2])));
 const boxOn = (m, [a, b, c, d]) => around([[a, b], [c, b], [c, d], [a, d]].map((p) => apply(m, p)));
 
+// A font without widths in the file: then the place of a text is known, but not how long it is.
+const unmeasured = ({ width, height }) => Math.abs(width) < 0.01 * height;
+
 // How much of the letters of a text, 0 to 1, lies inside of a clip.
-function share({ at: [x, y], along: [u, v], width, height }, clip) {
+function share(piece, clip) {
+  const { text, at: [x, y], along: [u, v], height } = piece;
+  const width = unmeasured(piece) ? 0.5 * height * text.length : piece.width;
   const box = around([0, width].flatMap((s) => [0, 0.7 * height].map((t) => [x + u * s + v * t, y + v * s - u * t])));
   const part = inner(box, clip);
   return Math.max(0, part[2] - part[0]) * Math.max(0, part[3] - part[1]) / Math.max(1e-9, (box[2] - box[0]) * (box[3] - box[1]));
 }
 
+// How much of each piece of a text is inside of its own clip (#27). A piece is measured where it is drawn, but only when
+// the pieces together are as long as the text and lie in it; else the whole text is. What cannot be measured is
+// never none, so that it is not left out.
+function shares(text, pieces) {
+  const [{ at: [x, y], along: [u, v], height }, blind] = [text, unmeasured(text)];
+  const width = blind ? 0.5 * height * text.text.length : text.width;
+  const inside = ({ at, along, width: w }) => {
+    const [dx, dy] = [at[0] + (along[0] * w) / 2 - x, at[1] + (along[1] * w) / 2 - y];
+    return Math.abs(dy * u - dx * v) < height && dx * u + dy * v > -height && dx * u + dy * v < width + height;
+  };
+  const long = pieces.reduce((n, { place }) => n + (place?.width ?? NaN), 0);
+  const own = pieces.length > 1 && (blind || (long > 0.5 * width && long < 1.1 * width + height)) && pieces.every(({ place }) => place && inside(place));
+  return pieces.map(({ clip, place }) => {
+    const s = share(own ? place : text, clip);
+    return blind || (pieces.length > 1 && !own && s > 0) ? Math.max(s, 0.05) : s;
+  });
+}
+
 // Walks through the operators of the page. Returns {lines, arcs, fills, pictures, unseen, drawn: its texts in their
-// order as [{text, hidden, clip}]}, or null when it is too much.
+// order as [{text, hidden, clip, place}]}, or null when it is too much.
 function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
   const out = { lines: [], arcs: [], fills: [], pictures: 0, drawn: [], unseen: 0 };
   const FILLS = new Set([OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
@@ -151,7 +200,7 @@ function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
   const CLOSES = new Set([OPS.closeStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
   const PICTURES = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject, OPS.paintImageXObjectRepeat]);
   // `clip`: the box around all clip paths, outside of which nothing is seen; null: there is none.
-  let state = { m: viewport.transform, mode: 0, dash: false, clip: null };
+  let state = { m: viewport.transform, mode: 0, dash: false, clip: null, pen: PEN };
   let cuts = false; // the next path is a clip path
   const stack = [];
   const groups = []; // of marked content: is it hidden?
@@ -161,6 +210,7 @@ function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
   for (let i = 0; i < fnArray.length; i += 1) {
     const [op, args] = [fnArray[i], argsArray[i]];
     const off = notes > 0 || groups.includes(true);
+    state.pen = penAfter(state.pen, op, args, OPS);
     if (op === OPS.save) stack.push({ ...state });
     else if (op === OPS.beginGroup) {
       stack.push({ ...state });
@@ -180,13 +230,19 @@ function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
     else if (op === OPS.beginMarkedContentProps) groups.push(args[0] === "OC" && !layers.isVisible(args[1]));
     else if (op === OPS.endMarkedContent) groups.pop();
     else if (op === OPS.setDash) state.dash = args[0]?.length > 0;
-    else if (op === OPS.setTextRenderingMode) [state.mode] = args;
+    else if (op === OPS.setGState) {
+      for (const [key, value] of args[0]) if (key === "D") state.dash = value?.[0]?.length > 0;
+    } else if (op === OPS.setTextRenderingMode) [state.mode] = args;
     else if (op === OPS.showText && !notes) { // pdf.js does not give the texts of annotations
       const invisible = state.mode === 3 || state.mode === 7;
       const text = args[0].map((glyph) => glyph?.unicode ?? "").join("");
       letters += text.length;
       if (letters > 4 * MOST.letters) return null;
-      out.drawn.push({ text, hidden: off || invisible, clip: state.clip });
+      const { m, long, pen } = written(state.pen, args[0]);
+      const [a, b, c, d, x, y] = times(state.m, m);
+      const wide = Math.hypot(a, b);
+      out.drawn.push({ text, hidden: off || invisible, clip: state.clip, place: wide > 0 ? { text, at: [x, y], along: [a / wide, b / wide], width: long * wide, height: Math.hypot(c, d) } : null });
+      state.pen = pen;
       if (invisible && !off) out.unseen += 1;
     } else if (PICTURES.has(op) && !off) {
       const [w, h] = [Math.hypot(state.m[0], state.m[1]), Math.hypot(state.m[2], state.m[3])];
@@ -257,12 +313,12 @@ export async function content(page, OPS, layers) {
       continue;
     }
     const text = { text: seen.text, at, along, width: width * (seen.to - seen.from), height: size, unsure: seen.unsure };
-    const shares = (seen.clips ?? []).map((clip) => share(text, clip));
-    if (shares.length && Math.max(...shares) < 0.05) {
+    const parts = shares(text, seen.clips ?? []);
+    if (parts.length && Math.max(...parts) < 0.05) {
       odd += 1;
       continue;
     }
-    if (shares.some((s) => s < 0.6)) text.unsure = true;
+    if (parts.some((s) => s < 0.6)) text.unsure = true;
     texts.push(text);
   }
   delete found.drawn;

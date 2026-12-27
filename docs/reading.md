@@ -22,16 +22,18 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `5.00 [127.0]`, `5.00 (127.0)` | the size in the drawing's unit; the other one is told beside it |
 | `51 (2)`, `76 (3)` | the size, in doubt: a whole number in round brackets can be a count. It asks for a look and keeps `(2)` as its words |
 | `M20 x 1.5`, `2 x 45°`, a depth | a note |
-| `3/8-16 threads 5x`, `4X 1/4-20 UNC`, `1/4 NPT 2X` | a thread, as a note with its count. A count that is not clear, as in `4X 3/8-16 UNC 2 PLACES`, `2X 4X M6` or `3/8-16 THREADS, 5 REQD`, asks for a look |
-| `10-32 THREADS`, `20 - 25 THREADED` | a thread that can also be a range, so it asks for a look; with spaces around the line it is a length of 20, in doubt |
+| `3/8-16 threads 5x`, `4X 1/4-20 UNC`, `1/4 NPT 2X` | a thread, as a note with its count. A count that is not clear, as in `4X 3/8-16 UNC 2 PLACES`, `2X 4X M6`, `3/8-16 THREADS, 5 REQD` or `3/8-16 threads five`, asks for a look |
+| `G 1/2-14 HOLES`, `M12-2 HOLES` | a thread, once: the number behind the dash can be its pitch or a count, so it asks for a look |
+| `TAPPED 10-32 UNF DRILL .159`, `1/4-20 UNC COUNTERBORE .5` | a thread. The drill or counterbore behind it is not read as a size, so it asks for a look |
+| `10-32 THREADS`, `10 - 32 TAP`, `20 - 25 THREADED` | a thread that can also be a range, so it asks for a look; with spaces around the line only a usual pair is one, and `20 - 25` is a length of 20, in doubt |
 | `TAP 6-32`, `DRILL AND TAP M6`, `7BA`, `TAPPED` over `8-32 THRU` | a thread too. `6-32` alone can be a range, so it asks for a look |
-| `CLEARANCE 8-32`, `M6 CLEARANCE` | a note: a hole that this screw goes through. Its size is not said, so it asks for a look |
-| `.375 DRILL`, `REAMED .375 THRU`, `BORE .875`, `REAMED` over `.375` | a diameter, because of the word. It always asks for a look. Not for a rod, a depth or a count, as in `DRILL ROD` or `DRILL 4 HOLES` |
+| `CLEARANCE 8-32`, `4X M6 CLEARANCE` | a note with its count: a hole that this screw goes through. Its size is not said, so it asks for a look |
+| `.375 DRILL`, `REAMED .375 THRU`, `BORE .875`, `REAMED` over `.375` | a diameter, because of the word. It always asks for a look. Not for a rod, a depth or a count, as in `DRILL ROD` or `DRILL 4 HOLES`. What stands before and behind the word is never one number: `2 DRILL 3/8` is not 2 3/8 |
 | `0.8` over `.03` on a drawing in mm | 0.8, with its rounded inches; it asks for a look |
 | `1.25 THREAD LENGTH`, `5/16 TAP DRILL` | the size, in doubt: without a pitch it is no thread |
 | `1.` `2.` `3.` below each other, each with words behind it | a list of notes: no number in it is a size. What stands at a dimension line, a circle or a leader of its own stays a size, and the list ends there |
 
-A sign that is drawn as lines is known by its shape, also when its round comes as many short strokes, or when each stroke is drawn twice. When the page cannot tell what is drawn before a number, the size asks for a look.
+A sign that is drawn as lines is known by its shape, also when its round comes as many short strokes, or when each stroke is drawn twice. A round of short strokes with a flat, as the end of a D-shaped shaft, stays a round with a flat. When the page cannot tell what is drawn before a number, the size asks for a look.
 
 The pairs that are threads without UNC, UNF or UNEF, from 0-80 to 12-32, are those of the [Unified Thread Standard](https://en.wikipedia.org/wiki/Unified_Thread_Standard) (section Designation); BA threads go from [0BA to 22BA](https://en.wikipedia.org/wiki/British_Association_screw_threads). A whole number at the word DRILL can also be the number of a drill: on a sheet that is not in mm the page says so.
 
@@ -53,7 +55,7 @@ At the end the page goes through all texts of the drawing once more: each one is
 
 ## Hidden texts
 
-A PDF can hold texts that nobody sees: on a layer that is off, as for the other unit or another language, or invisible ones. They are not read, and neither is a text outside of its clip path. For a clip path the page takes the box around it, so a text in a corner that a round path cuts away is still read. A text of which only a part is inside is doubtful. A visible text at the same place stays: the page finds each letter again in the order in which the file draws it, not by its place.
+A PDF can hold texts that nobody sees: on a layer that is off, as for the other unit or another language, or invisible ones. They are not read, and neither is a text outside of its clip path. For a clip path the page takes the box around it, so a text in a corner that a round path cuts away is still read. A text of which only a part is inside is doubtful. When a text is drawn in pieces, each piece is measured against its own clip path, so a text whose letters each have one is read. A text in a font without widths is never left out for its clip path. A visible text at the same place stays: the page finds each letter again in the order in which the file draws it, not by its place.
 
 In a few files that is not certain, for example when an equal text stands outside of the page, or when a part of one text is hidden. Then the text stays, step 1 names it, and its size is doubtful and needs a look of its own. `web/tests/layers.mjs` tries this.
 
@@ -97,7 +99,7 @@ The number of the sheet is no scale: `1/1` or `1/2` in the sheet's own cell, whi
 
 The percentage is no measured chance. It begins high and gets lower for each doubt: not joined, does not fit its line, another line as near, a sign that cannot be read, other words beside it. The row and the form show the reasons, the form also other readings. "Confirm all that fit" takes only sizes with 80 % or more that fit their lines, can be read in one way only, and have nothing else open. All others have a sign on the drawing and in the list. One function decides both: `doubt` in [judge.js](../web/page/judge.js).
 
-A size needs **a look of its own**, however sure it is, when something beside it can change what it means: a fit, a limit, `TYP`, a bolt circle, a tolerance that stood apart, any text near it that was not taken in full. So it does when the page finds another number of circles of its size than its count says; circles of one size are counted over the whole sheet, those drawn dashed apart. Only `THRU`, counterbore and countersink do not ask for it. The words go into the name of the size, as far as they have room there and it is clear whose they are, so they are in the saved file.
+A size needs **a look of its own**, however sure it is, when something beside it can change what it means: a fit, a limit, `TYP`, a bolt circle, a tolerance that stood apart, any text near it that was not taken in full. So it does when the page finds another number of circles of its size than its count says; circles of one size are counted over the whole sheet, those drawn dashed apart. Only `THRU`, counterbore and countersink do not ask for it. The words stay with the size, as far as they have room there and it is clear whose they are: in its row, and in the saved file.
 
 When a saved work is opened again and an open proposal in it says something else than the drawing, the page shows both and asks for a look.
 

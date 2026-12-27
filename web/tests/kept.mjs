@@ -87,7 +87,7 @@ for (const [number, near, how, want] of CASES) {
     const own = work.dimensions.filter((d, i) => Math.hypot(result.sizes[i].at[0] - at[0], result.sizes[i].at[1] - at[1]) < 60);
     assert.equal(own.length, 1 + (want.more ?? 0), `one size, not ${own.map((d) => d.text).join(", ") || "none"}`);
     const d = own.find((x) => x.value === want.value) ?? own[0];
-    const words = [d.name ?? "", ...(app.reading.hints.get(d.id) ?? [])].join(" | ");
+    const words = [d.words ?? "", ...(app.reading.hints.get(d.id) ?? [])].join(" | ");
     assert.equal(d.value, want.value, "value");
     assert.deepEqual(both(d.tolerance), want.tolerance ?? null, "tolerance");
     assert.equal(d.count, want.count ?? (/^2X/.test(number) ? 2 : 1), "count");
@@ -123,7 +123,7 @@ check("a word at the edge of the sheet still belongs to the size beside it", () 
   page.texts.push(put("90", 200, 9), put("TYP", 220, 9));
   const { work, offered } = read(page);
   const d = work.dimensions.find((x) => x.value === 90);
-  assert.match([d.name, ...app.reading.hints.get(d.id)].join(), /TYP/);
+  assert.match([d.words, ...app.reading.hints.get(d.id)].join(), /TYP/);
   assert.ok(!offered.includes(d));
 });
 check("two limits behind a number are not written into it", () => {

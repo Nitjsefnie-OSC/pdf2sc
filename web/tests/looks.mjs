@@ -37,11 +37,11 @@ await test("words and tolerances are shown before they are confirmed", {}, async
   // The word stays with the size when it is confirmed, and is in the file.
   await row(h, "Ø20 mm");
   assert.match(await h.text("doubt-text"), /A fit stands beside it: h7/);
-  assert.equal(await h.run(`${h.id("name")}.value`), "h7");
+  assert.equal(await h.run(`${h.id("words")}.value`), "h7");
   await add(h);
   await h.click("to-3");
   const file = await h.save();
-  assert.deepEqual(file.dimensions.filter((d) => d.confirmed).map((d) => [d.text, d.name]), [["Ø20", "h7"]]);
+  assert.deepEqual(file.dimensions.filter((d) => d.confirmed).map((d) => [d.text, d.name, d.words]), [["Ø20", null, "h7"]]);
 
   await h.click("another");
   await open(h, drawing("13-apart"));

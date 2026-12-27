@@ -26,9 +26,12 @@ fn a_new_mark_with_the_id_of_a_deleted_one_is_a_new_size() {
     let (mut kept, rows) = open(&slot(plate()), &design);
     assert_eq!(
         (rows[2].name.as_str(), rows[2].ticked),
-        ("slot_width", true)
+        ("slot_width", false)
     );
+    let why = "The design has plate_thickness (10 mm) from this page, and the file does not have it any more.";
+    assert!(rows[2].remark.contains(why), "{}", rows[2].remark);
     assert!(rows[4].gone && rows[4].name == "plate_thickness");
+    table::tick(&mut kept, &design, "d3").unwrap();
     let design = make(&mut kept, &design);
     assert_eq!(design.len(), 4);
     assert_eq!(design[2].name, "plate_thickness");
@@ -61,7 +64,7 @@ fn without_a_key_the_person_chooses_between_the_same_and_a_new_size() {
     table::tick(&mut kept, &design, "d3").unwrap();
     let same = make(&mut kept, &design);
     assert_eq!(same.len(), 3);
-    assert!(same[2].comment.contains("named \"slot width\""));
+    assert!(same[2].comment().contains("named \"slot width\""));
 }
 
 #[test]
@@ -201,14 +204,7 @@ fn a_tick_to_change_a_parameter_is_no_tick_for_a_new_one() {
 
 #[test]
 fn the_status_does_not_count_what_was_just_made() {
-    let mine = Parameter {
-        name: "plate_length".into(),
-        expression: "50 mm".into(),
-        value: Some(50.0),
-        unit: "mm".into(),
-        comment: String::new(),
-        user: true,
-    };
+    let mine = Parameter::new("plate_length", "50 mm", Some(50.0), "mm", "", true);
     let (mut kept, _) = open(&old_plate(), std::slice::from_ref(&mine));
     let calls = table::calls(&mut kept, std::slice::from_ref(&mine)).unwrap();
     let design = make(&mut kept, &[mine]);
@@ -230,7 +226,8 @@ fn the_status_does_not_count_what_was_just_made() {
 fn the_status_counts_every_size_that_is_left_out() {
     let mut design = made(&plate());
     design.truncate(1);
-    design[0].comment = String::new();
+    let p = &design[0];
+    design[0] = Parameter::new(&p.name, &p.expression, p.value, &p.unit, "", true);
     let (mut kept, _) = open(&plate(), &design);
     let calls = table::calls(&mut kept, &design).unwrap();
     let design = make(&mut kept, &design);
@@ -266,4 +263,101 @@ fn the_status_names_the_file() {
         "Opened drawing.pdf2sc (1).json, sizes from cover-plate.pdf. 3 sizes ticked. Then press Make parameters."
     );
     assert!(panel::opened(&rows, &kept, None).starts_with("Opened the pasted text, "));
+}
+
+#[test]
+fn a_new_size_waits_only_for_a_missing_one_of_its_kind() {
+    let mut design = made(&plate());
+    let mut file = plate();
+    // The hole is gone from the file, and a length and a diameter are new.
+    let mut length = file["dimensions"][0].clone();
+    set(
+        &mut length,
+        json!({"id": "d8", "key": "00000000000000a8", "name": "rim"}),
+    );
+    set(
+        &mut file["dimensions"][1],
+        json!({"id": "d9", "key": "00000000000000a9", "name": "bore"}),
+    );
+    file["dimensions"].as_array_mut().unwrap().push(length);
+    let (_, rows) = open(&file, &design);
+    let row = |id: &str| rows.iter().find(|r| r.id == id).unwrap();
+    assert!(row("d8").ticked, "no length is missing");
+    assert!(!row("d9").ticked && row("d9").remark.contains("hole_diameter (9 mm)"));
+    // Without the old parameter nothing is asked.
+    design.retain(|p| p.name != "hole_diameter");
+    let (_, rows) = open(&file, &design);
+    assert!(rows.iter().find(|r| r.id == "d9").unwrap().ticked);
+}
+
+#[test]
+fn a_size_without_a_name_whose_key_changed_asks() {
+    let mut file = plate();
+    file["dimensions"][0]["name"] = json!(null);
+    let design = made(&file);
+    assert_eq!(design[0].name, "length_1");
+    file["dimensions"][0]["key"] = json!("0123456789abcdef");
+    let (mut kept, rows) = open(&file, &design);
+    assert!(!rows[0].ticked && !rows[0].settled);
+    assert!(
+        rows[0].remark.contains("Is this the same size"),
+        "{}",
+        rows[0].remark
+    );
+    table::tick(&mut kept, &design, "d1").unwrap();
+    let after = make(&mut kept, &design);
+    assert_eq!((after.len(), after[0].expression.as_str()), (4, "120 mm"));
+}
+
+#[test]
+fn a_row_that_cannot_be_ticked_does_not_say_tick() {
+    let design = made(&plate());
+    let mut file = plate();
+    set(
+        &mut file["dimensions"][0],
+        json!({"key": "0123456789abcdef", "confirmed": false}),
+    );
+    let (_, rows) = open(&file, &design);
+    assert!(rows[0].call.is_none());
+    let said = &rows[0].remark;
+    assert!(
+        said.contains("The design has plate_length already") && !said.contains("Tick this"),
+        "{said}"
+    );
+}
+
+#[test]
+fn many_sizes_on_a_design_with_many_parameters_are_quick() {
+    let mut file = plate();
+    let one = file["dimensions"][0].clone();
+    let many = (0..200).map(|i| {
+        let mut d = one.clone();
+        set(
+            &mut d,
+            json!({"id": format!("d{i}"), "key": format!("{i:016x}"), "name": format!("step {i}")}),
+        );
+        d
+    });
+    file["dimensions"] = many.collect();
+    let mut design = made(&file);
+    let more: Vec<Parameter> = (0..600)
+        .map(|i| {
+            let old = &design[i % 200];
+            let comment = old.comment().replace("aaaaaaaaaaaa", "bbbbbbbbbbbb");
+            Parameter::new(
+                &format!("other_{i}"),
+                "1 mm",
+                Some(1.0),
+                "mm",
+                &comment,
+                true,
+            )
+        })
+        .collect();
+    design.extend(more);
+    let start = std::time::Instant::now();
+    let (_, rows) = open(&file, &design);
+    assert_eq!(rows.iter().filter(|r| r.settled).count(), 200);
+    // ci/clicks.py does the same within the limits of SolidCraft.
+    assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
 }

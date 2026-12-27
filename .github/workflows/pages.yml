@@ -54,7 +54,7 @@ jobs:
           mkdir -p target/moved
           cp web/moved/index.html target/moved/index.html
           cp web/moved/index.html target/moved/404.html
-          cp format/pdf2sc-1.schema.json target/moved/
+          cp format/pdf2sc-1.schema.json format/pdf2sc-2.schema.json target/moved/
           node web/tests/moved.mjs target/moved
       - name: Keep the page of the old address
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

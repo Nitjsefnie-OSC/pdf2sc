@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { read } from "../../format/check.js";
 import { plate, sleep, test } from "./hands.mjs";
 
-const schema = JSON.parse(await readFile(new URL("../../format/pdf2sc-1.schema.json", import.meta.url), "utf8"));
+const schema = async (n) => JSON.parse(await readFile(new URL(`../../format/pdf2sc-${n}.schema.json`, import.meta.url), "utf8"));
+const schemas = { 1: await schema(1), 2: await schema(2) };
 const near = (a, b, by) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
 const round = (x, y, r) => [20, 140, 260].map((a) => plate(x + r * Math.cos((a * Math.PI) / 180), y + r * Math.sin((a * Math.PI) / 180)));
 
@@ -180,7 +181,7 @@ await test("the whole work with a mouse", {}, async (h) => {
   assert.equal(await run(`${h.id("open-list")}.children.length`), 3);
   await picture("8-save");
   const first = await h.save();
-  const checked = read(await readFile(join(h.out, "drawing.pdf2sc.json")), schema);
+  const checked = read(await readFile(join(h.out, "drawing.pdf2sc.json")), schemas);
   assert.equal(checked.problems, undefined);
   assert.equal(first.drawing.file_name, null, "no file name unless the person wants it");
   assert.deepEqual(first.dimensions[5].corrected_from, { text: "60", value: 60 });

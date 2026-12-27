@@ -11,13 +11,14 @@ export const LIMITS = {
   bytes: 32 * MB, // of a file
   pages: 100, // of a PDF
   pixels: 64e6, // of a picture, also of one inside a PDF
+  long: 100_000, // pixels of a side of a picture: a longer one is in no file (docs/format.md)
   points: 20_000, // of a side of a PDF page, 1/72 inch each
   base: 12e6, // pixels of the page's own picture of a page
   side: 6000,
 };
 const SECONDS = { init: 60, start: 30, page: 30, detail: 20, read: 20 };
 // The modules that read a page, each after the ones that it imports.
-const READING = ["geometry.js", "values.js", "read-near.js", "read-limits.js", "read-texts.js", "read-words.js", "read-unit.js", "read-callouts.js", "read-count.js", "read-lines.js", "read-sheet.js", "read-join.js", "read-bare.js", "read-notes.js", "read-beside.js", "in-sight.js", "content.js", "read.js", "pictures.js"];
+const READING = ["geometry.js", "values.js", "read-near.js", "read-limits.js", "read-texts.js", "read-words.js", "read-unit.js", "read-callouts.js", "read-count.js", "read-lines.js", "read-sheet.js", "read-join.js", "read-bare.js", "read-notes.js", "read-beside.js", "in-sight.js", "content.js", "linework.js", "read.js", "pictures.js"];
 
 let assets = null;
 let worker = null;
@@ -41,7 +42,7 @@ export async function load() {
   const plain = (name) => name.replace(/\?.*$/, "");
   // By the plain name and by the one with the version (web/stamp.py).
   READING.forEach((name, i) => { at[name] = at[plain(name)] = address(texts[i].replace(/(from ")\.\/([^"?]+)[^"]*(?=")/g, (_, from, other) => from + at[other])); });
-  assets = { own: address(own), scripts: { main: address(main), worker: address(reader), content: at["content.js"], read: at["read.js"], pictures: at["pictures.js"] }, engine };
+  assets = { own: address(own), scripts: { main: address(main), worker: address(reader), content: at["content.js"], lines: at["linework.js"], read: at["read.js"], pictures: at["pictures.js"] }, engine };
   return example;
 }
 

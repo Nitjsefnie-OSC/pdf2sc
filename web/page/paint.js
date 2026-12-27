@@ -1,6 +1,7 @@
 // Draws the marks over the drawing, on the screen and in the saved picture (#2). A mark says what is
 // open about it by a sign and a dashed line, not only by its color. Original code.
 
+import { beside } from "./beside.js";
 import { apply, circle, distance, toSegment, turnedSize, viewMatrix } from "./geometry.js";
 import { drawGrips } from "./grips.js";
 import { doubt, KINDS, partners, POINTS } from "./judge.js";
@@ -204,8 +205,8 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
     mark.color = d.id === chosen ? COLORS.chosen : why ? COLORS.open : COLORS.fine;
     mark.shape = mark.box ? around(mark.box, m, 3) : shape(d, m, d.id === chosen && !places?.has(d.id));
     // What was read beside the number is written beside it here too: H7, TYP, for reference.
-    const beside = d.kind !== "note" && d.read_by?.who === "reader" && d.name ? ` (${d.name})` : "";
-    const full = amount(d) + beside;
+    const more = d.kind !== "note" && d.read_by?.who === "reader" && beside(d) ? ` (${beside(d)})` : "";
+    const full = amount(d) + more;
     const value = values || d.id === chosen ? full : showShort(d);
     // Where the first one finds no room, the shorter one, and of a doubt at least its sign.
     mark.texts = [value.length > 45 ? `${value.slice(0, 44)}...` : value, showShort(d)].map((t) => `${t} ${mark.sign}`.trim()).concat(why ? why.sign : []);
@@ -320,7 +321,7 @@ const LETTERS = "600 15px system-ui, sans-serif";
 function missing(c, work, places, reading, labels, width) {
   const n = work.dimensions.filter((d) => !d.confirmed).length;
   const said = n ? [`Not confirmed yet: ${n} of ${work.dimensions.length}`] : [];
-  const all = work.dimensions.map((d, i) => ({ d, words: `${i + 1}: ${d.name ?? KINDS[d.kind]}, ${amount(d)} ${doubt(d, work.drawing, reading)?.sign ?? ""}`.trim() }));
+  const all = work.dimensions.map((d, i) => ({ d, words: `${i + 1}: ${d.name ?? KINDS[d.kind]}, ${amount(d)}${d.words ? ` (${d.words})` : ""} ${doubt(d, work.drawing, reading)?.sign ?? ""}`.trim() }));
   const placed = ({ d }) => d.points.length > 0 || Boolean(places?.has(d.id));
   const lines = [...said];
   for (const [title, list] of [["Not marked on the drawing:", all.filter((x) => !placed(x))], ["No room on the drawing for all of:", all.filter((x) => placed(x) && !labels.get(x.d.id)?.full)]]) {

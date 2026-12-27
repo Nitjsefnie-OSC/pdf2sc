@@ -58,7 +58,7 @@ export function flags(d, drawing) {
   if (!d.confirmed && d.kind !== "note" && !d.points.length && d.value !== null) out.push({ flag: "unjoined", sign: "!", text: "Not joined to a line of the drawing" });
   const read = d.read_by.who === "reader" && !d.confirmed && d.confidence !== null; // then its own number says how sure it is
   if (d.doubtful && !read) out.push({ flag: "doubtful", sign: "?", text: "Not sure" });
-  if (!d.confirmed) out.push({ flag: "unconfirmed", sign: "i", text: read ? `Read by a program, ${Math.round(100 * d.confidence)} % sure, not confirmed` : `Read by ${d.read_by.name ?? "a program"}, not confirmed` });
+  if (!d.confirmed) out.push({ flag: "unconfirmed", sign: "i", text: read ? `Read by a program, ${Math.round(100 * d.confidence)} % sure, not confirmed` : d.read_by.who === "person" ? "Not confirmed" : `Read by ${d.read_by.name ?? "a program"}, not confirmed` });
   if (agrees(d, drawing) === false) {
     out.push({ flag: "differs", sign: "≠", text: `Does not fit: measures ${plain(measure(d, drawing), 2)}${unitSign(d.unit)}` });
   }
@@ -68,7 +68,7 @@ export function flags(d, drawing) {
   }
   if (d.corrected_from) {
     const { text, value } = d.corrected_from;
-    out.push({ flag: "corrected", sign: "✎", text: text === d.text && value === d.value ? "Corrected: its tolerance or how many times" : `Corrected, was ${text ?? "without a value"}` });
+    out.push({ flag: "corrected", sign: "✎", text: text === d.text && value === d.value ? "Corrected: its tolerance, how many times, or what stands beside it" : `Corrected, was ${text ?? "without a value"}` });
   }
   return out;
 }
@@ -88,9 +88,10 @@ export function doubt(d, drawing, reading) {
   const own = flags(d, drawing).find(({ flag }) => !["unconfirmed", "corrected"].includes(flag));
   if (own || d.confirmed) return own ?? null;
   const size = d.kind !== "note";
-  const why = d.doubtful || !(d.confidence >= SURE) ? "it is hard to read, or something speaks against it"
+  const why = d.read_by.who === "person" ? "you marked it, but nobody has confirmed it on this drawing"
+    : d.doubtful || !(d.confidence >= SURE) ? "it is hard to read, or something speaks against it"
     : d.other_readings.length ? "it can be read in more than one way"
-    : size && d.name && !HARMLESS.test(d.name) ? "what stands beside it can change what it means"
+    : size && [d.words, d.name].some((w) => w && !HARMLESS.test(w)) ? "what stands beside it can change what it means"
     : !reading?.hints.has(d.id) ? "the page does not read it on this drawing now"
     : reading.looks.has(d.id) ? "it needs a look of its own"
     : size && agrees(d, drawing) !== true ? "it is not measured, the scale is not set" : null;

@@ -41,6 +41,8 @@ jobs:
         run: python3 -I ci/clicks.py target/pdf2sc "$RUNNER_TEMP/clicks"
       - name: No size is taken for another one
         run: python3 -I ci/again.py target/pdf2sc "$RUNNER_TEMP/again"
+      - name: The button Build the part, on designs that are not empty
+        run: python3 -I ci/builds.py target/pdf2sc "$RUNNER_TEMP/builds"
       # The round trip (#8), here because its tests draw and compare with solidcraft-cli.
       - run: python3 ../tools/roundtrip/test_roundtrip.py
       - name: The whole way of a part, with pdf.js checked by its sum
@@ -52,3 +54,15 @@ jobs:
           PDFJS="$RUNNER_TEMP/pdfjs/pdf.min.mjs" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_same.py
           PDFJS="$RUNNER_TEMP/pdfjs/pdf.min.mjs" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_evidence.py
       - run: python3 ../tools/roundtrip/test_another.py
+      # STEP file, drawing, the page's own reader and file, the plugin, and the part compared with the STEP file by number.
+      - name: 42 parts through the page and the plugin
+        run: |
+          sh ../web/build.sh "$RUNNER_TEMP/page"
+          python3 ../tools/roundtrip/own_parts.py "$RUNNER_TEMP/own"
+          python3 ../tools/roundtrip/roundtrip.py "$RUNNER_TEMP/own" --out "$RUNNER_TEMP/run" --reader "$RUNNER_TEMP/page" --pdfjs "$RUNNER_TEMP/pdfjs/pdf.min.mjs" --workers 4
+          node ../tools/roundtrip/pagefile.mjs "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/files" "$RUNNER_TEMP"/run/*.pdf
+          python3 ../tools/roundtrip/by_plugin.py target/pdf2sc "$RUNNER_TEMP/run" "$RUNNER_TEMP/files" --out "$RUNNER_TEMP/by-plugin.jsonl" --least 42
+      - name: The test drawings through the page and the plugin
+        run: |
+          mkdir "$RUNNER_TEMP/drawings"
+          python3 ../tools/roundtrip/test_drawings.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/drawings"

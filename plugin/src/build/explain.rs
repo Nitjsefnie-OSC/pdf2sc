@@ -1,0 +1,117 @@
+//! A first look at the lines of the views, before anything is built: a line at a place that no outline and
+//! no round has is a pocket, a rib or a step that the builder does not know. This asks only where a line
+//! lies, and names the reason. Whether each line also runs as far as it should is asked of the built part.
+//! Provenance: original code, the same rules as tools/roundtrip/explain.py of this repository.
+
+use super::outer::Loop;
+use super::page::{Line, P, View, dist, near};
+use super::places::Solver;
+use super::sides::{runs, toward};
+use super::{Res, stop};
+
+/// The bottom of a hole: the view that shows the hole, and how far down its depth it lies, from 0 at the
+/// far side of the part to 1 at the side of the eye.
+pub struct Floor {
+    pub view: usize,
+    pub share: f64,
+}
+
+fn way(a: P, b: P) -> Option<usize> {
+    (0..2).find(|k| near(a[*k], b[*k], 0.05))
+}
+
+/// Every straight line inside a view has to be a step that the outline of another view shows.
+pub fn explained(solver: &Solver, loops: &[Loop], view: usize, windows: &[Line]) -> Res<()> {
+    let v = &solver.views[view];
+    for (a, b) in &v.lines {
+        if on_rim(&loops[view], *a, *b) || windows.contains(&(*a, *b)) {
+            continue;
+        }
+        let shown = way(*a, *b).is_some_and(|k| {
+            let (axis, at) = solver.on(view, k, a[k]);
+            solver.views.iter().enumerate().any(|(i, w)| {
+                let along = |j: usize| i != view && runs(w.role)[j].0 == axis;
+                let mut corners = loops[i].corners().iter();
+                corners
+                    .any(|c| (0..2).any(|j| along(j) && near(solver.on(i, j, c.at[j]).1, at, 0.5)))
+            })
+        });
+        if !shown {
+            return Err(stop(
+                "lines inside a view: a pocket, a rib or a step that no outline shows",
+                v.called(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn on_rim(of: &Loop, a: P, b: P) -> bool {
+    let all = of.corners();
+    let middle = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+    (0..all.len()).any(|i| {
+        let (p, q) = (all[i].at, all[(i + 1) % all.len()].at);
+        let long = dist(p, q);
+        let off =
+            |c: P| ((c[0] - p[0]) * (q[1] - p[1]) - (c[1] - p[1]) * (q[0] - p[0])).abs() / long;
+        let along =
+            ((middle[0] - p[0]) * (q[0] - p[0]) + (middle[1] - p[1]) * (q[1] - p[1])) / long;
+        all[i].arc.is_none()
+            && long > 0.0
+            && off(a) < 0.4
+            && off(b) < 0.4
+            && -0.5 < along
+            && along < long + 0.5
+    })
+}
+
+/// The same for the dashed lines: each is the side of a round, a corner of an outline, the floor of a hole
+/// or a corner of a window. `windows`: the view and the corners of each.
+pub fn hidden_too(
+    solver: &Solver,
+    loops: &[Loop],
+    floors: &[Floor],
+    windows: &[(usize, Vec<P>)],
+) -> Res<()> {
+    let views = solver.views;
+    for (n, view) in views.iter().enumerate() {
+        for (a, b) in &view.dashed {
+            let k =
+                way(*a, *b).ok_or_else(|| stop("a dashed line that goes aslant", view.called()))?;
+            let (axis, at) = solver.on(n, k, a[k]);
+            let mut places = Vec::new();
+            for (i, w) in views.iter().enumerate() {
+                for j in (0..2).filter(|j| runs(w.role)[*j].0 == axis) {
+                    let mut here: Vec<f64> = Vec::new();
+                    if i != n {
+                        let sides =
+                            |c: &super::page::Arc| [c.centre[j] - c.radius, c.centre[j] + c.radius];
+                        here.extend(w.arcs.iter().flat_map(sides));
+                    }
+                    here.extend(loops[i].corners().iter().map(|c| c.at[j]));
+                    let mine = windows.iter().filter(|(v, _)| *v == i);
+                    here.extend(mine.flat_map(|(_, all)| all.iter().map(|p| p[j])));
+                    places.extend(here.into_iter().map(|p| solver.on(i, j, p).1));
+                }
+            }
+            for f in floors {
+                let (deep, sign) = toward(views[f.view].role);
+                if deep == axis {
+                    let share = if sign > 0.0 { f.share } else { 1.0 - f.share };
+                    places.push(share * size_of(view, k));
+                }
+            }
+            if !places.iter().any(|p| near(*p, at, 0.6)) {
+                return Err(stop(
+                    "dashed lines that no round and no outline explains",
+                    view.called(),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn size_of(view: &View, k: usize) -> f64 {
+    view.size()[k]
+}

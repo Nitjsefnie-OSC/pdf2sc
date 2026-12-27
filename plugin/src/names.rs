@@ -1,5 +1,5 @@
-//! Names for the parameters: from the words on the page (plate length: plate_length), else from the kind
-//! and its number (length_1, diameter_2, radius_1, angle_1).
+//! Names for the parameters: from the words on the page (plate length: plate_length), else from what the size
+//! is on the part (hole_1_diameter), else from the kind and its number (length_1, diameter_2, radius_1).
 //! Provenance: original code; which names are allowed follows SolidCraft's guide to parameters
 //! (docs/book/src/guide/parameters.md) and what solidcraft-cli 0.68.0 refuses.
 
@@ -48,8 +48,9 @@ fn from_words(words: &str) -> Option<String> {
     })
 }
 
-/// The name of a size: `number` counts the sizes of its kind in the file, from 1.
-pub fn propose(words: Option<&str>, kind: Kind, number: usize) -> String {
+/// The name of a size: `role` is what it is on the part, when that is known; `number` counts the sizes of its
+/// kind in the file, from 1.
+pub fn propose(words: Option<&str>, role: Option<&str>, kind: Kind, number: usize) -> String {
     let kind = match kind {
         Kind::Length => "length",
         Kind::Diameter => "diameter",
@@ -59,6 +60,7 @@ pub fn propose(words: Option<&str>, kind: Kind, number: usize) -> String {
     };
     words
         .and_then(from_words)
+        .or_else(|| role.map(String::from))
         .unwrap_or_else(|| format!("{kind}_{number}"))
 }
 

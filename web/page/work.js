@@ -2,7 +2,7 @@
 // is setting now, and how the page speaks to the person. Original code.
 
 import { write } from "./check.js";
-import { circle, distance } from "./geometry.js";
+import { circle, distance, onto } from "./geometry.js";
 import { regrip } from "./grips.js";
 import { endGuide, guide, guideSays } from "./guide.js";
 import { KINDS, POINTS } from "./judge.js";
@@ -25,7 +25,7 @@ export function newWork({ sha256, kind, pages }, number, { width, height, unit }
   const round = (n) => Math.round(n * 1000) / 1000;
   return {
     format: "pdf2sc-dimensions",
-    version: 1,
+    version: 2,
     drawing: {
       sha256,
       file_name: null,
@@ -35,6 +35,8 @@ export function newWork({ sha256, kind, pages }, number, { width, height, unit }
       unit: "mm", // there is always one: firstUnit (unit.js) says which
       unit_from: "default",
       scale: null,
+      projection: null,
+      lines: null,
       title_block: { part_name: null, drawing_number: null, revision: null, material: null, scale: null },
       views: [],
     },
@@ -124,7 +126,8 @@ export const onPoints = {
   tap(at) {
     const { stage, task } = app;
     const p = tidy(at);
-    if (!stage.onPage(p)) return say("That is beside the drawing. Press on the drawing.", true);
+    // Also on the page of the work: a drawing that is opened with it can be up to one point larger (app.js).
+    if (!stage.onPage(p) || distance(p, onto(p, app.work.drawing.page)) > 0) return say("That is beside the drawing. Press on the drawing.", true);
     if (stage.points.some((q) => distance(p, q) < 0.05)) return say("This is the same place as before. Press another one.", true);
     const points = [...stage.points, p];
     if (["diameter", "radius"].includes(task.kind) && points.length === 3 && !circle(...points)) {
@@ -142,10 +145,12 @@ export const onPoints = {
     say(task.grips ? "Drag a square to move an end." : "Marked.");
     return task.full(all);
   },
-  // `from`: the points as they were when the drag began.
-  move(i, at, from) {
-    const points = regrip(from, app.stage.kind, i, at).map(tidy);
-    if (!points.every((p) => app.stage.onPage(p))) return;
+  // `from`: the points as they were when the drag began. All stay on the page of the work, and a circle stays a circle.
+  move(i, at, from = app.stage.points) {
+    const { page } = app.work.drawing;
+    const all = regrip(from, app.stage.kind, i, onto(at, page));
+    const points = all.map((p) => onto(p, page));
+    if (all.some((p, k) => distance(p, points[k]) > 0.02)) return;
     if (points.some((p, k) => points.slice(0, k).some((q) => distance(p, q) < 0.05))) return;
     if (["diameter", "radius"].includes(app.task?.kind) && points.length === 3 && !circle(...points)) return;
     app.stage.set({ points });

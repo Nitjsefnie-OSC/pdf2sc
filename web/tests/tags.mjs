@@ -188,6 +188,13 @@ await check("what is not sure is said at one place", () => {
   assert.equal(sign({ value: null, text: null }), "!", "no value");
   assert.equal(sign({ points: [] }), "!", "not joined");
   assert.equal(sign({ name: "H7" }), "?", "a word that can change it");
+  assert.equal(sign({ words: "H7" }), "?", "the same in the field for the words beside it");
+  assert.equal(sign({ words: "THRU" }), null, "a word that changes nothing");
+  // Marked by hand on another drawing (other-drawing.js), and also when that work is opened again.
+  const byHand = { read_by: { who: "person", name: null }, confidence: null };
+  assert.equal(sign(byHand), "?", "nobody has confirmed it here");
+  assert.equal(sign(byHand, null), "?");
+  assert.equal(sign({ ...byHand, confirmed: true }), null);
   assert.equal(sign({}, null), "?", "not read on this drawing");
   assert.equal(sign({ confirmed: true, value: 150, text: "150" }), "≠", "a confirmed one that does not fit");
   // One press takes no size that has a sign.
@@ -246,6 +253,13 @@ await check("the saved picture leaves no size and no tolerance out", async () =>
   });
   const loose = { ...more[0], id: "loose", name: "thickness", text: "12", value: 12, count: 2, points: [] };
   const full = { ...work, dimensions: [...work.dimensions, ...more, loose] };
+  // What stands beside a number is in the picture too: at a size with a place, at one without, and when it is long.
+  const [long, thru] = [work.dimensions.find((d) => d.text === "130"), work.dimensions.find((d) => d.text === "80")];
+  const besides = { ...work, dimensions: [...work.dimensions.map((d) => (d === long ? { ...d, words: `${"AS CAST ".repeat(10)}END` } : d === thru ? { ...d, words: "H7" } : d)), { ...loose, words: "TYP" }] };
+  const told = await written(besides, reading);
+  assert.match(told, /80 mm \(H7\) \?/);
+  assert.match(told, /130 mm \((AS CAST ){10}END\) \?/);
+  assert.match(told, /thickness, 2 x 12 mm ±0\.1 \(TYP\)/);
   const words = await written(full, reading);
   const lost = more.filter((d) => !words.includes(`${d.text} mm ±0.1`));
   assert.deepEqual(lost.map((d) => d.text), [], "these are not written in full");

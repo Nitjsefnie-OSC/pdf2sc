@@ -14,7 +14,7 @@ console.warn = () => {}; // pdf.js misses the canvas of a browser, which reading
 const pdfjs = await plainly("pdf.min.mjs");
 console.warn = warn;
 pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(resolve(process.argv[2], "pdf.worker.min.mjs")).href;
-const [{ content }, { readPage }, { drawMarks }, { apply, viewMatrix }, { doubt }, { showShort }] = [await from("content.js"), await from("read.js"), await from("paint.js"), await from("geometry.js"), await from("judge.js"), await from("values.js")];
+const [{ content }, { readPage }, { drawMarks, picture }, { apply, circle, distance, viewMatrix }, { doubt }, { showShort }] = [await from("content.js"), await from("read.js"), await from("paint.js"), await from("geometry.js"), await from("judge.js"), await from("values.js")];
 
 const folder = new URL("../../tests/drawings/", import.meta.url);
 async function open(name) {
@@ -34,8 +34,9 @@ async function open(name) {
 // Draws the marks as the page does and writes down what is written and how many lines are dashed.
 function draw({ work, reading }, [w, h], more = 1, chosen = null) {
   const written = [];
-  let dashed = 0;
-  const own = { measureText: (t) => ({ width: t.length * 9 }), fillText: (t) => written.push(t), setLineDash: (d) => { dashed += d.length > 0; } };
+  const lines = []; // [from, to]
+  let [dashed, last] = [0, null];
+  const own = { moveTo: (...p) => { last = p; }, lineTo: (...p) => { lines.push([last, p]); last = p; }, measureText: (t) => ({ width: t.length * 9 }), fillText: (t) => written.push(t), setLineDash: (d) => { dashed += d.length > 0; } };
   const c = new Proxy(own, { get: (o, k) => o[k] ?? (() => {}), set: () => true });
   const { page, turn } = work.drawing;
   const lies = Math.abs(turn) % 180 === 90;
@@ -43,7 +44,7 @@ function draw({ work, reading }, [w, h], more = 1, chosen = null) {
   const m = viewMatrix(turn, zoom, [page.width / 2, page.height / 2], [w / 2, h / 2]);
   const { others, joined = [] } = reading.result;
   const labels = drawMarks(c, m, work, { chosen, room: [w, h], places: reading.places, avoid: [...others.map((o) => o.box), ...joined], reading });
-  return { labels, written, dashed, m };
+  return { labels, written, dashed, lines, m };
 }
 
 // The box of the letters of a text on the screen; without a pixel at each side.
@@ -149,6 +150,63 @@ await check("what is not sure is said at one place", () => {
     app.reading = r;
     for (const d of w.dimensions) assert.equal(mayConfirm(d, w.drawing), d.kind !== "note" && !doubt(d, w.drawing, r), `${d.text}`);
   }
+});
+
+// The thin line from a tag leads to its own mark, and not to a dimension beside it.
+await check("the line of a tag starts at its mark", () => {
+  let seen = 0;
+  for (const { name, work, reading } of drawings.values()) {
+    for (const quarter of [0, 90]) {
+      const turned = { ...work, drawing: { ...work.drawing, turn: work.drawing.turn + quarter } };
+      const { labels, lines, m } = draw({ work: turned, reading }, PHONE);
+      for (const [id, { x, y }] of labels) {
+        const line = lines.find(([, to]) => to[0] === x && to[1] === y);
+        if (!line) continue;
+        seen += 1;
+        const d = work.dimensions.find((o) => o.id === id);
+        const p = d.points.map((q) => apply(m, q));
+        const where = `${name}, turned by ${quarter}: ${d.kind} ${d.text}`;
+        const [from] = line;
+        if (d.kind === "length") assert.ok(distance(from, [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2]) < 1, where);
+        else if (d.kind === "diameter" && p.length) {
+          const { centre, radius } = circle(...p);
+          assert.ok(Math.abs(distance(from, centre) - radius) < 1, where);
+        } else if (p.length) assert.ok(p.some((q) => distance(from, q) < 1), where);
+      }
+    }
+  }
+  assert.ok(seen > 10, `${seen} lines`);
+});
+
+// All that is written in the saved picture, without a browser: the canvas that becomes the file.
+async function written(work, reading) {
+  let words = "";
+  globalThis.document = { createElement: () => {
+    const own = [];
+    const c = new Proxy({ measureText: (t) => ({ width: t.length * 9 }), fillText: (t) => own.push(t) }, { get: (o, k) => o[k] ?? (() => {}), set: () => true });
+    return { getContext: () => c, toBlob: (done) => { words = own.join(" "); done({}); } };
+  } };
+  const { others, joined = [] } = reading.result;
+  await picture({ width: 1684, height: 1190 }, work, reading.places, [...others.map((o) => o.box), ...joined], reading);
+  delete globalThis.document;
+  return words;
+}
+
+await check("the saved picture leaves no size and no tolerance out", async () => {
+  const { work, reading } = drawings.get("01");
+  const more = Array.from({ length: 80 }, (_, i) => {
+    const [x, y] = [100 + 22 * (i % 10), 100 + 9 * Math.floor(i / 10)];
+    return { id: `x${i}`, kind: "length", name: null, text: `${200 + i}`, value: 200 + i, unit: "mm", tolerance: { upper: 0.1, lower: -0.1 }, count: 1, points: [[x, y], [x + 20, y]], read_by: { who: "person", name: null }, other_readings: [], confirmed: true, doubtful: false };
+  });
+  const loose = { ...more[0], id: "loose", name: "thickness", text: "12", value: 12, count: 2, points: [] };
+  const full = { ...work, dimensions: [...work.dimensions, ...more, loose] };
+  const words = await written(full, reading);
+  const lost = more.filter((d) => !words.includes(`${d.text} mm ±0.1`));
+  assert.deepEqual(lost.map((d) => d.text), [], "these are not written in full");
+  assert.match(words, /No room on the drawing for all of:/);
+  assert.match(words, /Not marked on the drawing: 88: thickness, 2 x 12 mm ±0\.1/);
+  // Where all have room there is no such line.
+  assert.doesNotMatch(await written(work, reading), /No room/);
 });
 
 if (failed) process.exit(1);

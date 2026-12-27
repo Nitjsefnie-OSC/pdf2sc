@@ -23,10 +23,10 @@ function shape(d, m, free = false) {
     const [nx, ny] = [-(b[1] - a[1]) / long, (b[0] - a[0]) / long];
     const up = ny > 0 || (ny === 0 && nx > 0) ? -1 : 1;
     const ticks = [a, b].map((q) => [[q[0] - 8 * nx, q[1] - 8 * ny], [q[0] + 8 * nx, q[1] + 8 * ny]]);
-    if (free) return { lines: [stub(a, b), stub(b, a)], ticks, label: [b[0] + 40 * ny, b[1] - 40 * nx] };
+    if (free) return { lines: [stub(a, b), stub(b, a)], ticks, from: b, label: [b[0] + 40 * ny, b[1] - 40 * nx] };
     return { lines: [[a, b]], ticks, mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], away: Math.atan2(up * ny, up * nx), label: [(a[0] + b[0]) / 2 + 18 * up * nx, (a[1] + b[1]) / 2 + 18 * up * ny] };
   }
-  if (d.kind === "note") return { lines: [], dots: p, label: [p[0][0], p[0][1] - 20] };
+  if (d.kind === "note") return { lines: [], dots: p, from: p[0], label: [p[0][0], p[0][1] - 20] };
   if (d.kind === "angle") {
     const [c, a, b] = p;
     const r = Math.min(distance(c, a), distance(c, b), 22);
@@ -34,7 +34,7 @@ function shape(d, m, free = false) {
     const sweep = ((((to - from) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
     const mid = from + sweep / 2;
     // The number of an angle stands between its sides: the arc is small, and the label is behind the corner.
-    return { lines: [[c, a], [c, b]], arc: [c, r, from, to, sweep < 0], label: [c[0] - 28 * Math.cos(mid), c[1] - 28 * Math.sin(mid)] };
+    return { lines: [[c, a], [c, b]], arc: [c, r, from, to, sweep < 0], from: c, label: [c[0] - 28 * Math.cos(mid), c[1] - 28 * Math.sin(mid)] };
   }
   const round = circle(...p);
   if (!round) return { lines: [[p[0], p[1]], [p[1], p[2]]], label: p[1] };
@@ -44,7 +44,7 @@ function shape(d, m, free = false) {
     const [from, by, to] = p.map((q) => Math.atan2(q[1] - centre[1], q[0] - centre[0]));
     const on = (a) => (a - from + 4 * Math.PI) % (2 * Math.PI);
     const out = [(p[1][0] - centre[0]) / radius, (p[1][1] - centre[1]) / radius];
-    return { lines: [free ? stub(p[1], centre) : [centre, p[1]]], dots: p, arc: [centre, radius, from, to, on(by) > on(to)], label: [p[1][0] + 20 * out[0], p[1][1] + 20 * out[1]] };
+    return { lines: [free ? stub(p[1], centre) : [centre, p[1]]], dots: p, arc: [centre, radius, from, to, on(by) > on(to)], from: p[1], label: [p[1][0] + 20 * out[0], p[1][1] + 20 * out[1]] };
   }
   return { lines: [], dots: p, arc: [centre, radius, 0, 2 * Math.PI, false], label: [centre[0] + (radius + 14) * Math.SQRT1_2, centre[1] - (radius + 14) * Math.SQRT1_2] };
 }
@@ -58,7 +58,15 @@ function around(corners, m, more = 0) {
   const side = (q, w) => (Math.sign((q[0] - mid[0]) * w[0] + (q[1] - mid[1]) * w[1]) * more);
   const p = at.map((q) => [q[0] + side(q, u) * u[0] + side(q, v) * v[0], q[1] + side(q, u) * u[1] + side(q, v) * v[1]]);
   const right = p.reduce((a, b) => (b[0] > a[0] ? b : a));
-  return { lines: p.map((q, i) => [q, p[(i + 1) % 4]]), label: [right[0] + 18, right[1]] };
+  return { lines: p.map((q, i) => [q, p[(i + 1) % 4]]), from: right, label: [right[0] + 18, right[1]] };
+}
+
+// Where the thin line of a tag at (x, y) starts: on the mark itself, for beside it another dimension can be nearer.
+function start({ mid, from, arc, label }, { x, y }) {
+  if (mid || from || !arc) return mid ?? from ?? label;
+  const [[cx, cy], r] = arc;
+  const way = Math.atan2(y - cy, x - cx);
+  return [cx + r * Math.cos(way), cy + r * Math.sin(way)];
 }
 
 function boxAt(corners, m) {
@@ -103,11 +111,15 @@ function place(c, [x, y], text, size, taken, room, { least = 0, away = -Math.PI 
   const [w, h] = [Math.max(size * 1.5, c.measureText(text).width + 12), size * 1.5];
   if (!room) return { x, y, w, h };
   const near = taken.filter((t) => Math.abs(t.x - x) < (t.w + w) / 2 + FAR + 2 && Math.abs(t.y - y) < (t.h + h) / 2 + FAR + 2);
+  let last; // what was in the way is often in the way of the next place too
   for (let far = least; far <= FAR; far += 7) {
     for (const way of far ? WAYS : [0]) {
       const [bx, by] = [x + far * Math.cos(away + way), y + far * Math.sin(away + way)];
       if (bx < w / 2 + 3 || by < h / 2 + 3 || bx > room[0] - w / 2 - 3 || by > room[1] - h / 2 - 3) continue;
-      if (!near.some((t) => Math.abs(t.x - bx) < (t.w + w) / 2 + 2 && Math.abs(t.y - by) < (t.h + h) / 2 + 2)) return { x: bx, y: by, w, h };
+      const hits = (t) => Math.abs(t.x - bx) < (t.w + w) / 2 + 2 && Math.abs(t.y - by) < (t.h + h) / 2 + 2;
+      if (last && hits(last)) continue;
+      last = near.find(hits);
+      if (!last) return { x: bx, y: by, w, h };
     }
   }
   return null;
@@ -140,10 +152,13 @@ function stroke(c, s, color, width, dashed) {
   }
 }
 
+// 4 x 9 mm +0.1 0: a size with all that belongs to its number.
+const amount = (d) => `${showCount(d)} ${showValue(d)} ${showTolerance(d.tolerance)}`.trim();
+
 // Draws all marks, then their tags over them: the value as it stands on the drawing, and a sign only where the page is not
 // sure (#31). `values` writes them in full; `room` is the size of the picture or the screen: a tag of a mark that is seen
 // there does not leave it. Where no place is free there is no tag: the number of the drawing is worth more. Returns where the
-// tags are: id -> {x, y, w, h}.
+// tags are: id -> {x, y, w, h, full}; full: all that was to be written there is written and in sight.
 export function drawMarks(c, m, work, { chosen = null, values = false, room = null, places = null, avoid = [], reading = null } = {}) {
   const size = 15;
   const all = work.dimensions.map((d) => ({ d, box: d.points.length ? null : places?.get(d.id) })).filter(({ d, box }) => d.points.length || box);
@@ -158,10 +173,11 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
     mark.shape = mark.box ? around(mark.box, m, 3) : shape(d, m, d.id === chosen && !places?.has(d.id));
     // What was read beside the number is written beside it here too: H7, TYP, for reference.
     const beside = d.kind !== "note" && d.read_by?.who === "reader" && d.name ? ` (${d.name})` : "";
-    const full = `${showCount(d)} ${showValue(d)} ${showTolerance(d.tolerance)}`.trim() + beside;
+    const full = amount(d) + beside;
     const value = values || d.id === chosen ? full : showShort(d);
     // Where the first one finds no room, the shorter one, and of a doubt at least its sign.
     mark.texts = [value.length > 45 ? `${value.slice(0, 44)}...` : value, showShort(d)].map((t) => `${t} ${mark.sign}`.trim()).concat(why ? why.sign : []);
+    mark.whole = value.length <= 45;
   }
   c.font = `600 ${size}px system-ui, sans-serif`;
   const taken = [...texts, ...avoid.map((o) => boxAt(o, m))].map(({ x0, y0, x1, y1 }) => ({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 }));
@@ -176,8 +192,10 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
     const at = seen ? (s.mid ?? s.label).map((v, i) => Math.max(20, Math.min(room[i] - 20, v))) : s.label;
     for (const text of mark.texts) {
       const from = s.mid ? { least: 18, away: s.away } : {};
-      const box = place(c, at, text, size, [...taken, ...rounds], seen ? room : null, from) ?? place(c, at, text, size, taken, room, from);
-      if (!box) continue;
+      const any = place(c, at, text, size, taken, seen ? room : null, from);
+      if (!any) continue;
+      const box = (seen && place(c, at, text, size, [...taken, ...rounds], room, from)) || any;
+      box.full = Boolean(seen) && mark.whole && text === mark.texts[0];
       labels.set(d.id, box);
       taken.push(box);
       mark.text = text;
@@ -198,7 +216,7 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
     // A tag that stands away from its mark has a thin line to it.
     if (box && distance([box.x, box.y], s.mid ?? s.label) > box.h * 1.7) {
       c.beginPath();
-      c.moveTo(...s.label);
+      c.moveTo(...start(s, box));
       c.lineTo(box.x, box.y);
       c.lineWidth = 1.5;
       c.strokeStyle = color;
@@ -257,17 +275,21 @@ export function pick(work, m, at, reach, labels) {
 
 const LETTERS = "600 15px system-ui, sans-serif";
 
-// What the drawing itself does not say, as lines of text that fit the width: how many sizes nobody has confirmed, and what
-// has no place on it.
-function missing(c, work, places, width) {
+// What the drawing itself does not say, as lines of text that fit the width: how many sizes nobody has confirmed, what has no
+// place on it, and what has one but no room there for all its text. `labels`: what drawMarks gave.
+function missing(c, work, places, reading, labels, width) {
   const n = work.dimensions.filter((d) => !d.confirmed).length;
   const said = n ? [`Not confirmed yet: ${n} of ${work.dimensions.length}`] : [];
-  const out = work.dimensions.map((d, i) => ({ d, i })).filter(({ d }) => !d.points.length && !places?.has(d.id)).map(({ d, i }) => `${i + 1}: ${d.name ?? KINDS[d.kind]}, ${d.value === null ? "no value" : showValue(d)}`);
-  if (!out.length) return said;
-  const lines = [...said, "Not marked on the drawing:"];
-  for (const word of out.join("; ").split(" ")) {
-    if (c.measureText(`${lines.at(-1)} ${word}`).width > width) lines.push(word);
-    else lines[lines.length - 1] += ` ${word}`;
+  const all = work.dimensions.map((d, i) => ({ d, words: `${i + 1}: ${d.name ?? KINDS[d.kind]}, ${amount(d)} ${doubt(d, work.drawing, reading)?.sign ?? ""}`.trim() }));
+  const placed = ({ d }) => d.points.length > 0 || Boolean(places?.has(d.id));
+  const lines = [...said];
+  for (const [title, list] of [["Not marked on the drawing:", all.filter((x) => !placed(x))], ["No room on the drawing for all of:", all.filter((x) => placed(x) && !labels.get(x.d.id)?.full)]]) {
+    if (!list.length) continue;
+    lines.push(title);
+    for (const word of list.map(({ words }) => words).join("; ").split(" ")) {
+      if (c.measureText(`${lines.at(-1)} ${word}`).width > width) lines.push(word);
+      else lines[lines.length - 1] += ` ${word}`;
+    }
   }
   return lines;
 }
@@ -282,8 +304,11 @@ export async function picture(bitmap, work, places = null, avoid = [], reading =
   // Marks are drawn as for a screen of 1200 pixels, so that they are as large on a large picture.
   const k = Math.max(1, Math.max(wide, high) / 1200);
   const c = canvas.getContext("2d");
+  // Once only to see which tags find room: the height of the picture depends on it.
+  const marks = () => drawMarks(c, viewMatrix(turn, zoom / k, [page.width / 2, page.height / 2], [wide / 2 / k, high / 2 / k]), work, { values: true, room: [wide / k, high / k], places, avoid, reading });
+  const labels = marks();
   c.font = LETTERS;
-  const below = missing(c, work, places, wide / k - 20);
+  const below = missing(c, work, places, reading, labels, wide / k - 20);
   [canvas.width, canvas.height] = [wide, high + Math.ceil(below.length * 22 * k + (below.length ? 12 * k : 0))];
   c.fillStyle = "#fff";
   c.fillRect(0, 0, canvas.width, canvas.height);
@@ -291,7 +316,7 @@ export async function picture(bitmap, work, places = null, avoid = [], reading =
   c.imageSmoothingQuality = "high";
   c.drawImage(bitmap, 0, 0, page.width, page.height);
   c.setTransform(k, 0, 0, k, 0, 0);
-  drawMarks(c, viewMatrix(turn, zoom / k, [page.width / 2, page.height / 2], [wide / 2 / k, high / 2 / k]), work, { values: true, room: [wide / k, high / k], places, avoid, reading });
+  marks();
   c.font = LETTERS;
   c.textAlign = "left";
   c.fillStyle = COLORS.open;

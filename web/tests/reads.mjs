@@ -217,6 +217,27 @@ await test("other readings, other texts and a place", {}, async (h) => {
   assert.ok(png.readUInt32BE(20) / png.readUInt32BE(16) > 400 / 600 + 0.02, "there is a strip under the drawing");
 });
 
+// "It could also be" takes another number, also one of another kind: what the person has typed is asked about or stays.
+await test("another reading keeps what was typed", {}, async (h) => {
+  await open(h, await h.file("loose.pdf", pages(1, LOOSE, FONT)));
+  await h.run(`document.querySelector('[name="unit"][value="mm"]').click()`);
+  await h.run(`document.querySelector('[data-step="2"]').click()`);
+  await row(h, (await h.rows()).findIndex((r) => /20 mm/.test(r)));
+  const beside = { name: "hub", tolerance: "±0.2", count: "3", "in-view": "kind:top" };
+  for (const [id, value] of Object.entries(beside)) await h.type(id, value);
+  await h.run(`${h.id("doubtful")}.checked = true`);
+  await h.type("value", "21");
+  const form = async () => [await h.run(`${h.id("value")}.value`), Object.fromEntries(await Promise.all(Object.keys(beside).map(async (id) => [id, await h.run(`${h.id(id)}.value`)]))), await h.run(`${h.id("doubtful")}.checked`)];
+  const other = () => h.run(`document.querySelector("#doubt-buttons button").click()`);
+  await other();
+  assert.match(await answer(h, false), /\(21\)/);
+  assert.deepEqual(await form(), ["21", beside, true], "Go back keeps all of it");
+  await other();
+  await answer(h, true);
+  assert.match(await h.text("form-title"), /Radius/);
+  assert.deepEqual(await form(), ["R20", beside, true], "only the number is another one");
+});
+
 await test("a drawing without text", {}, async (h) => {
   const by = async (name, bytes, says) => {
     await open(h, await h.file(name, bytes));

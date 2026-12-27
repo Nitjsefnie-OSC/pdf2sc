@@ -10,7 +10,7 @@ import { ALONE, UNFIT } from "./read.js";
 import { together } from "./read-words.js";
 import { firstUnit, overall, WORDS } from "./unit.js";
 import { plain, showCount, showTolerance, showValue, unitSign } from "./values.js";
-import { $, app, ask, isChanged, say } from "./work.js";
+import { $, app, ask, isChanged, mayLeave, say } from "./work.js";
 
 const REFERENCE = "for reference";
 const LENGTHS = ["length", "diameter", "radius"];
@@ -301,6 +301,7 @@ export function showConfirm() {
 }
 
 async function confirmAll({ list: shown, next }) {
+  if (!(await mayLeave())) return;
   const { dimensions, drawing } = app.work;
   const list = dimensions.filter((d) => mayConfirm(d, drawing));
   const values = list.map(inFull).join(", ");
@@ -361,6 +362,7 @@ function showOther(other, button) {
 // Takes all proposals away that nobody has confirmed. Only from a reading that is new, that nobody has touched and
 // that is in no file (app.untouched) they go without a question, with the scale and the turn that came with them.
 async function byHand(shown) {
+  if (!(await mayLeave())) return;
   const { work, reading } = app;
   const untouched = !isChanged() && write(work) === app.untouched;
   const n = work.dimensions.filter((d) => !d.confirmed && d.read_by.who === "reader").length;

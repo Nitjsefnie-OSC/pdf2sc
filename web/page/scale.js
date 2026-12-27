@@ -151,9 +151,10 @@ export function startScale() {
     });
     goToView();
   };
-  $("undo-scale").onclick = () => {
+  $("undo-scale").onclick = async () => {
+    if (!(await mayLeave())) return;
     app.work.drawing.scale = before;
-    collect(null);
+    stopTask();
     showScale();
     say("The scale is as it was before.");
   };

@@ -7,9 +7,9 @@ import { compare, doubt, flags, told } from "./judge.js";
 import { newOffers, showOffer } from "./offer.js";
 import { parseTolerance, parseValue, showCount, showTolerance, showValue } from "./values.js";
 import { hintsOf, isRead, parts, showConfirm, showOthers } from "./proposals.js";
+import { nextId, showViews, viewOf } from "./views.js";
 import { $, app, ask, collect, forms, goToView, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
 
-const VIEWS = { front: "Front", top: "Top", bottom: "Bottom", left: "Left side", right: "Right side", back: "Back", section: "Section", detail: "Detail", other: "Another view" };
 const EXAMPLES = { length: "plate length", diameter: "bolt hole", radius: "corner of the plate", angle: "slope of the side" };
 const FIELDS = ["value", "note", "about", "name", "tolerance", "count", "in-view"];
 let draft = null; // {kind, points, old, first}: the dimension in the form; old is the one that is changed
@@ -112,28 +112,8 @@ function read(blank = false) {
   return { d: { ...d, value, tolerance } };
 }
 
-const nextId = (letter, list) => `${letter}${1 + Math.max(0, ...list.map(({ id }) => Number(id.match(/^[a-z](\d{1,9})$/)?.[1] ?? 0)))}`;
-
 // An id is used again after its dimension is deleted, and on another page. This key never is.
 export const newKey = () => [...crypto.getRandomValues(new Uint8Array(8))].map((n) => n.toString(16).padStart(2, "0")).join("");
-
-function viewOf(choice) {
-  const [how, what] = choice.split(":");
-  if (how === "id") return what;
-  if (how !== "kind") return null;
-  const { views } = app.work.drawing;
-  const view = { id: nextId("v", views), kind: what, name: null, box: null, lines_up_with: [] };
-  views.push(view);
-  return view.id;
-}
-
-function showViews(chosen) {
-  const { views } = app.work.drawing;
-  const option = (value, text) => new Option(text, value, false, value === `id:${chosen}`);
-  const known = views.map((v) => option(`id:${v.id}`, v.name ? `${VIEWS[v.kind]}: ${v.name}` : VIEWS[v.kind]));
-  const more = Object.entries(VIEWS).filter(([k]) => !views.some((v) => v.kind === k && !v.name)).map(([k, text]) => option(`kind:${k}`, text));
-  $("in-view").replaceChildren(option("", "Not said"), ...known, ...more);
-}
 
 function live() {
   const { kind, points, old } = draft;
@@ -163,8 +143,12 @@ function showDoubt(old, kind) {
   }));
 }
 
-// Another reading can also be of another kind: R12 for Ø12, Ø.250 for .250.
-function takeReading(text, kind) {
+// Another reading can also be of another kind: R12 for Ø12, Ø.250 for .250. A number that the person has typed goes only after
+// a question, and what is typed in the other fields stays.
+async function takeReading(text, kind) {
+  const typed = $("value").value.trim();
+  const read = [draft.old.text ?? "", text, ...draft.old.other_readings];
+  if (typed && !read.includes(typed) && !(await ask(`Take ${text} instead of what you have typed (${typed})?`, `Take ${text}`))) return undefined;
   const other = /^[Ø⌀]/.test(text) ? "diameter" : /^R/.test(text) ? "radius" : kind;
   const { points, old } = draft;
   if (other !== kind) {
@@ -173,11 +157,15 @@ function takeReading(text, kind) {
     if (!now) return say("The marks of this size cannot be used for a circle. Mark it again.", true);
     app.stage.set({ points: now, kind: other });
     app.task = { ...app.task, kind: other };
+    const fields = FIELDS.filter((id) => id !== "value").map((id) => [id, $(id).value]);
+    const [unsure, open] = [$("doubtful").checked, $("more").open];
     openForm(other, now, old);
+    for (const [id, value] of fields) $(id).value = value;
+    [$("doubtful").checked, $("more").open] = [unsure, open];
     draft.first = "";
   }
   // The 10 of "10 x 60" is then the other side of a slot, and no longer how many times.
-  if (old?.count > 1 && text === String(old.count)) {
+  if (old?.count > 1 && text === String(old.count) && $("count").value === text) {
     $("count").value = 1;
     $("more").open = true;
   }

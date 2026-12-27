@@ -11,6 +11,7 @@ python3 tools/roundtrip/library.py fetch target/library      # the 100 parts of 
 python3 tools/roundtrip/roundtrip.py target/own --out target/run-own --reader web/page \
   --pdfjs target/reader/node_modules/pdfjs-dist/legacy/build/pdf.min.mjs
 python3 tools/roundtrip/test_roundtrip.py
+python3 tools/roundtrip/test_another.py
 ```
 
 A run of 100 parts takes less than a minute with five programs at once. The folder of `--out` then has the PDF and the design of each part and `results.json`. For a folder of your own, `pick.py` chooses simple parts by chance and sets some aside. It writes only outside of this repository and prints only counts. **Never commit its results:** they name the files.
@@ -27,12 +28,18 @@ A run of 100 parts takes less than a minute with five programs at once. The fold
 | read | `read.mjs` | the page's own reader on the PDF, and the lines by their width |
 | score | `score.py` | sizes read against sizes set |
 | build | `linework.py`, `places.py`, `rebuild.py`, `explain.py` | plates, stepped blocks and turned parts from the reading, or "not built" with the reason |
+| look again | `looks.py` | draws the built part in the views of the sheet: when a line of the one lies on no line of the other, it is "not built" |
 | compare | `bodies.py` | volume, box, holes, and both bodies laid on each other |
 
 If the part is not the same, it is built once more from the sizes as they were set. What fails then too is the builder's fault, not the reader's.
 
+`random_parts.py <folder> 2000` makes parts by chance, as many as wanted, each from its number alone: with equal and nearly equal sizes, symmetric and not quite, with thin walls and with holes that end in other holes. They are for finding another part that comes out without a word.
+
+"Not compared" means that SolidCraft could not measure what only one of the two bodies has. Such a part is neither the same nor another one, and stands in a column of its own.
+
 ## Rules of the builder
 
+- What was built has to look like the drawing in every view, line for line. A turned part is not looked at again.
 - Every size comes from a number that was read. The scale of the paper is never used for a size.
 - Nothing is left away in silence. A line, a dashed line, a round or a diameter that it cannot explain ends with "not built".
 - It takes the projection from the sheet, and builds nothing if the sheet does not name it.

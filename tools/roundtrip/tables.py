@@ -1,5 +1,5 @@
 """The tables of the round trip (#8): what was drawn, read and built, and the causes of what went wrong, apart by whose
-fault it was: the drawing, the reader or the builder. Only numbers and reasons, never a part. Original code."""
+fault it was: the drawing, the reader, the builder or the comparison. Only numbers and reasons, never a part. Original code."""
 
 from collections import Counter
 
@@ -27,6 +27,8 @@ def causes(records):
             made = r.get("ideal")
             if made and made["state"] == "not built":
                 out[("drawing" if made["why"] in OURS else "building", f"not built: {made['why']}")] += 1
+            elif made and made["state"] == "not compared":
+                out[("comparison", "built, but SolidCraft could not measure the difference")] += 1
             elif made and made["state"] in ("differs", "failed"):
                 out[("building", "built, but another part" if made["state"] == "differs" else f"SolidCraft refused a step: {made['why']}")] += 1
     return out
@@ -46,10 +48,10 @@ def tables(records):
     out = [f"Parts: {len(records)}. With a full drawing: {len(drawn)}. Left out: {len(records) - len(drawn)}.", "",
            "| Sizes set | " + " | ".join(name for _, name in READ) + " | Drawings read without a fault |", "|---" * (len(READ) + 2) + "|",
            f"| {total['sizes']} | " + " | ".join(str(total[k]) for k, _ in READ) + f" | {clean} of {len(seen)} |", "",
-           "| Built from | Same part | Another part | Not built | SolidCraft refused |", "|---|---|---|---|---|"]
+           "| Built from | Same part | Another part | Not compared | Not built | SolidCraft refused |", "|---|---|---|---|---|---|"]
     for name, pick in (("what was read", lambda r: r["built"]), ("the sizes as they were set", lambda r: r.get("ideal") or r["built"])):
         states = Counter(pick(r)["state"] for r in seen)
-        out.append(f"| {name} | {states['same']} | {states['differs']} | {states['not built']} | {states['failed']} |")
+        out.append(f"| {name} | {states['same']} | {states['differs']} | {states['not compared']} | {states['not built']} | {states['failed']} |")
     kinds = Counter(r["built"]["kind"] for r in seen if r["built"]["state"] == "same")
     out += ["", "Same part, by kind: " + (", ".join(f"{k} {n}" for k, n in kinds.most_common()) or "none") + ".", "",
             "| Parts | Whose | Cause |", "|---|---|---|"]

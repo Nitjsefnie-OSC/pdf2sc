@@ -15,6 +15,7 @@ export const app = {
   untouched: null, // a new work as the page made it, as long as it is in no file; else null
   step: 1,
   reading: null, // what the page read by itself (proposals.js)
+  result: null, // what stands on this page (read.js), also after the readings are put away: the unit and the scale need it
   task: null, // {kind, hints, need, full(points), moved(points), stopped(), stop}: what the points are for
 };
 
@@ -29,7 +30,8 @@ export function newWork({ sha256, kind, pages }, number, { width, height, unit }
       kind,
       page: { number, of: pages, width: round(width), height: round(height), unit },
       turn: 0,
-      unit: null,
+      unit: "mm", // there is always one: firstUnit (unit.js) says which
+      unit_from: "default",
       scale: null,
       title_block: { part_name: null, drawing_number: null, revision: null, material: null, scale: null },
       views: [],

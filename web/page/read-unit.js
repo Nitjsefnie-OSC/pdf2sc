@@ -1,0 +1,55 @@
+// Which unit a drawing names (#30): in words, as DIMENSIONS IN INCHES, or at the sizes themselves, as 2" or 50.8 mm, or
+// by two units at one size, 25.4 [1.00]. What does not agree is no answer, and the page says so (unit.js). Common
+// practice of dimensioning; docs/reading.md has the rules. Original code.
+
+import { tidy } from "./read-words.js";
+
+const says = (all, words) => new RegExp(String.raw`(?:DIM(?:ENSION)?S?\.?|UNITS?|LINEAR|SIZES)[^\n]{0,40}\b(?:${words})\b|^\(?(?:${words})\)?$|\b(?:ALL|IN) (?:${words})\b`, "m").test(all);
+
+// The units that the words of a drawing name: none, one, or both.
+export function unitsOf(texts) {
+  const all = texts.join("\n").toUpperCase();
+  const [mm, inch] = [says(all, "MM|MILLIMET(?:ER|RE)S?") || /\bMILLIMET(?:ER|RE)S\b/.test(all), says(all, "INCH(?:ES)?") || /\bINCHES\b/.test(all)];
+  return [mm && "mm", inch && "inch"].filter(Boolean);
+}
+
+const FEET = /^[\d./ ]*\d ?'$/;
+const FEET_INCHES = /^\d+ ?' ?-? ?\d[\d ./\u2044-]*"$/;
+
+// A unit that the page does not have, in words or at a size: "centimeters", "meters", "feet"; or null.
+export function foreignOf(texts, items) {
+  const all = texts.join("\n").toUpperCase();
+  const at = items.map(({ r }) => tidy(r.text).toUpperCase());
+  if (says(all, "CM|CENTIMET(?:ER|RE)S?") || at.some((t) => /^(?:Ø|R)? ?[\d.,]*\d ?CM$/.test(t))) return "centimeters";
+  if (says(all, "METERS|METRES")) return "meters";
+  return says(all, "FEET|FT") || at.some((t) => FEET.test(t) || /^[\d.,/ -]*\d ?(?:FEET|FT\.?)$/.test(t)) ? "feet" : null;
+}
+
+// Words that say that the number before them measures the part, and words of a thread or a pipe, which has inches on a
+// drawing in millimeters too.
+const MEASURES = /\d ?(?:MM|INCH|IN\.?|")?(?: ?[X×,].*)? (?:LONG|LG|WIDE|HIGH|THICK|THK|DEEP|DP|DEPTH)\b/;
+const BOUGHT = /\b(?:UN[A-Z]*|N[CFS]|NPT[A-Z]*|BSP[A-Z]*|PIPE|TUBE|THREADS?|THDS?|TAP(?:PED)?|BOLTS?|SCREWS?)\b/;
+
+// How many sizes say which unit: {mm, inch, none}. A thread, an angle and a number among other words (1/2" PIPE) do not
+// count, on neither side.
+export function marksOf(items) {
+  const marks = { mm: 0, inch: 0, none: 0 };
+  for (const { r, main } of items) {
+    const text = tidy(r.text).toUpperCase();
+    const free = !main.loose || (MEASURES.test(text) && !BOUGHT.test(text));
+    if (FEET_INCHES.test(text)) marks.inch += 1;
+    else if (["length", "diameter", "radius"].includes(main.kind) && free) marks[main.unit ?? "none"] += 1;
+  }
+  return marks;
+}
+
+// Words and sizes together: {unit, units, by}. The sizes name a unit when more than half of them say it, and at least four
+// times as many as say the other one. `unit`: the one that the drawing names, or null; `units`: all that it names; `by`:
+// "words" or "sizes", what the unit is taken from.
+export function named(words, marks) {
+  const [most, other] = marks.mm > marks.inch ? ["mm", "inch"] : ["inch", "mm"];
+  const sizes = marks[most] > marks.none + marks[other] && marks[most] >= 4 * marks[other] ? most : null;
+  const unit = words.length === 1 ? (sizes && sizes !== words[0] ? null : words[0]) : sizes;
+  if (unit) return { unit, units: [unit], by: words.length === 1 ? "words" : "sizes" };
+  return { unit, units: words.length || (marks.mm && marks.inch) ? ["mm", "inch"] : [] };
+}

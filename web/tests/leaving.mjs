@@ -201,9 +201,8 @@ await test("the unit is changed", {}, async (h) => {
   assert.deepEqual(await h.rows(), ["1 120 mm Length"]);
   await step(h, 1);
   await h.run(`document.querySelector('[name="unit"][value="inch"]').click()`);
-  await h.until(`${h.id("ask")}.open`);
-  await h.click("ask-yes");
   await h.still();
+  assert.equal(await asked(h), false, "one press, and one press back");
   assert.match(await h.text("scale-now"), /its text says 120 mm, the value is 120 inch/);
   await h.click("to-2");
   assert.match((await h.rows())[0], /Does not fit: the text says 120 mm, the value is 120 inch/);

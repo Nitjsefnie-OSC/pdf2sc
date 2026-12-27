@@ -36,6 +36,9 @@ const cases = [
   [plate, (f, d, w) => { w.page.width = 1e999; }, /^drawing\.page\.width: is too large a number/],
   [plate, (f, d, w) => { w.turn = -180; }, /^drawing\.turn: must be more than -180/],
   [plate, (f, d, w) => { w.unit = null; }, /^drawing\.unit: is needed: a scale without a unit is a guess/],
+  [plate, (f, d, w) => { w.unit_from = "somebody"; }, /^drawing\.unit_from: must be one of/],
+  [plate, (f, d, w) => { w.unit_from = null; }, /^drawing\.unit_from: must be one of/],
+  [plate, (f, d, w) => { w.unit = null; }, /^drawing\.unit_from: needs a unit/],
   [plate, (f, d, w) => { w.scale.to = w.scale.from; }, /two points are the same/],
   [plate, (f, d, w) => { w.views[0].lines_up_with[0].view = "v9"; }, /there is no view "v9"/],
   [plate, (f, d, w) => { w.views[1].id = "v1"; }, /"v1" is used twice/],
@@ -75,6 +78,9 @@ for (const [file, change, message] of cases) {
 
 // A file from before the key was added has none, and is right.
 assert.deepEqual(broken(plate, (f, d) => { for (const x of d) delete x.key; }), []);
+
+// One from before #30 does not say who chose the unit.
+assert.deepEqual(broken(plate, (f, d, w) => { delete w.unit_from; }), []);
 
 // Hostile files: an answer, short and soon.
 const bytes = (s) => new TextEncoder().encode(s);

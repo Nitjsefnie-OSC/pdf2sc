@@ -3,7 +3,7 @@
     "entry": "open",
     "description": "The plate: three confirmed sizes are ticked, with tolerance and count; the note is shown and not taken.",
     "params": {"text": {"$example": "plate"}},
-    "expect": {"reply": {"result": {"done": true, "about": "Part: Cover plate (made up). Material: Steel.", "rows": [
+    "expect": {"reply": {"result": {"done": true, "about": "The drawing is in millimeters, chosen by a person. Largest size: 120 mm wide (4.72 in). Part: Cover plate (made up). Material: Steel.", "rows": [
       {"id": "d1", "take": "YES", "name": "plate_length", "size": "120 mm ±0.1", "design": "", "remark": ""},
       {"id": "d2", "take": "YES", "name": "hole_diameter", "size": "Ø9 mm", "remark": "4 times on the part."},
       {"id": "d3", "take": "YES", "name": "plate_thickness", "size": "10 mm", "remark": ""},

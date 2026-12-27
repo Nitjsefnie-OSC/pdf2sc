@@ -8,6 +8,7 @@
     "page": {"number": 1, "of": 1, "width": 842, "height": 595, "unit": "pt"},
     "turn": 0,
     "unit": "mm",
+    "unit_from": "person",
     "scale": {"from": [100, 400], "to": [340, 400], "distance": 120, "text": "120"},
     "title_block": {"part_name": "Cover plate (made up)", "drawing_number": null, "revision": null, "material": "Steel", "scale": null},
     "views": [

@@ -240,7 +240,7 @@ fn every_field_has_to_be_there() {
         "/dimensions/0/read_by",
     ] {
         let fields = file.pointer(at).unwrap().as_object().unwrap();
-        for key in fields.keys().filter(|k| *k != "key") {
+        for key in fields.keys().filter(|k| *k != "key" && *k != "unit_from") {
             broken(PLATE, &format!("{at}/{key}"), None);
         }
     }

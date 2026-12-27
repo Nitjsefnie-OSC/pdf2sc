@@ -5,7 +5,7 @@ import { startBring } from "./bring.js";
 import { MAX_BYTES, read, write } from "./check.js";
 import * as engine from "./engine.js";
 import { choose, showStep2, startMark, startOther, stopMark } from "./mark.js";
-import { propose, setUnit, showReading, startProposals } from "./proposals.js";
+import { giveUnit, propose, showReading, startProposals } from "./proposals.js";
 import { showSave, startSave } from "./save.js";
 import { showScale, startScale, stopScale } from "./scale.js";
 import schema from "./schema.js";
@@ -22,7 +22,7 @@ let job = 0; // counts what the person opens: an answer to an older one changes 
 const WHAT = {
   1: "Turn the drawing upright, then set the scale.",
   look: "Press a size in the list to look at it and confirm it. What the page did not find, you mark yourself.",
-  read: "The page has read this drawing. Look at the scale, then at each size.",
+  read: "The page has read this drawing. Look at the unit and the scale, then at each size.",
   picture: "The page cannot read the numbers in a picture: you mark each size and type its number, and the page measures whether it fits the drawing.",
   2: "Choose what you want to mark.",
   3: "Save your work.",
@@ -119,8 +119,9 @@ async function detail(matrix, width, height) {
   }
 }
 
-// `saved`: the work as it is in a file, or as it is when nothing is done yet (`untouched`).
-function show(file, page, work, saved, untouched) {
+// `saved`: the work as it is in a file, or as it is when nothing is done yet (`untouched`). `given`: a saved work had no
+// unit and has got one, so the person sees that first.
+function show(file, page, work, saved, untouched, given = false) {
   busy(false);
   if (app.work) stopTask();
   Object.assign(app, { file, work, saved, untouched: untouched ? saved : null });
@@ -135,7 +136,7 @@ function show(file, page, work, saved, untouched) {
   $("pages").hidden = of < 2;
   $("page").replaceChildren(...Array.from({ length: of }, (_, i) => new Option(`${i + 1} of ${of}`, i + 1, false, i + 1 === number)));
   app.stage.show(page, work);
-  step(work.dimensions.length && !app.reading?.first ? 2 : 1);
+  step(work.dimensions.length && !app.reading?.first && !given ? 2 : 1);
 }
 
 // A work and a drawing belong together when the drawing's hash is the same. Otherwise the person decides.
@@ -177,10 +178,12 @@ async function openDrawing(file, work) {
     say(`Reading ${file.name}...`);
     const result = await readNow();
     if (mine !== job) return;
+    const given = Boolean(work && !work.drawing.unit);
+    if (given) giveUnit(work, result);
     const kept = work && write(work);
     const now = work ?? newWork(info, number, page);
     propose(now, result, !work);
-    show(file, page, now, kept ?? write(now), !work);
+    show(file, page, now, kept ?? write(now), !work, given);
   } catch (e) {
     if (mine !== job) return;
     if (work) wait(work);
@@ -244,9 +247,8 @@ async function changePage() {
     const result = await readNow();
     if (mine !== job) return;
     const work = newWork({ sha256: old.sha256, kind: old.kind, pages: old.page.of }, number, page);
-    propose(work, result);
+    propose(work, result, true, old);
     const fresh = write(work); // what is kept from the page before is still not in a file
-    if (!work.drawing.unit && old.unit) setUnit(work, old.unit);
     const { title_block: read } = work.drawing;
     Object.assign(work.drawing, { title_block: { ...old.title_block, scale: read.scale ?? old.title_block.scale }, file_name: old.file_name });
     show(app.file, page, work, fresh, true);

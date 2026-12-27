@@ -36,7 +36,8 @@ export function stack(runs, near) {
       const both = signed && SIGNED.test(down.text) && /[+-]/.test(up.text + down.text);
       if (!bar && !both && !limits) continue;
       const [x0, x1] = [Math.min(up.x0, down.x0), Math.max(up.x1, down.x1)];
-      let host = close(up).concat(close(down)).find((h) => h !== up && h !== down && h.y < up.y - 0.1 * em && h.y > down.y + 0.1 * em && x0 - h.x1 > -0.3 * em && x0 - h.x1 < 1.2 * em);
+      // What has limits of its own takes no more: what stood behind them would be lost (#47).
+      let host = close(up).concat(close(down)).find((h) => h !== up && h !== down && !h.stack && h.y < up.y - 0.1 * em && h.y > down.y + 0.1 * em && x0 - h.x1 > -0.3 * em && x0 - h.x1 < 1.2 * em);
       if (host && bar && !/\d$/.test(host.text)) continue;
       // 60 and then 60.1 over 59.9 are two texts: one number is never written into another one.
       if (limits && !both && /[\d.,]$/.test(host?.text ?? "")) host = undefined;

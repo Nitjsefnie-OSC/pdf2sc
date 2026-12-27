@@ -4,22 +4,22 @@ It takes the file that the [web page](web-page.md) saved, makes the sizes that y
 
 It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, and refuses what it does not know. Then the parameters are still there, and you draw with them: type `plate_length` where SolidCraft asks for a length.
 
-**There is no release yet.** Who wants to try it now takes the file that our tests built, or [builds it](#build-and-test). What is in the first version: [changes](../plugin/CHANGELOG.md).
+**The first release is 0.1.0, an alpha: a wrong part is possible.** Check each size and the finished part against the drawing before anybody cuts metal. What works and what does not: [changes](../plugin/CHANGELOG.md).
+
+**This page is about the newest state of `main`.** 0.1.0 does not have these yet: the question about a side that no view shows, small views and closed shapes that are not left out in silence, `2X`, `CENTERED`, the middle of a round at the outer end, a depth that stands in the section only, and drawings without hidden lines.
 
 ## Install, update, remove
 
-You need SolidCraft 0.68.0 or later on a computer; SolidCraft in the browser cannot install plugins.
+It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser cannot install plugins.
 
-**Get the file, as long as there is no release.** Sign in to GitHub and open the newest green run of [CI on `main`](https://github.com/mkinney/pdf2sc/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess). At its end, under **Artifacts**, click `pdf2sc-0.1.0.zip`. **Do not unpack it.** GitHub keeps it for 30 days.
-
-**Install it from the file.**
+**Install it from GitHub.**
 
 1. In SolidCraft open **Preferences > Plugins**.
-2. Press **Install plugin…** and choose the `.zip`.
+2. Press **Install from URL…**, paste `mkinney/pdf2sc` and press **Review package**.
 3. SolidCraft shows the name, the version and what the plugin asks for. It asks for no folder and no group of commands. Press **Install**.
 4. The button **Sizes from a drawing** is on the **Model** tab, without a restart.
 
-**Install it from GitHub, as soon as there is a release.** On the same page press **Install from URL…**, paste `mkinney/pdf2sc`, press **Review package**, and go on with step 3.
+**Or install it from the file.** Download `pdf2sc-0.1.0.zip` from the [newest release](https://github.com/mkinney/pdf2sc/releases/latest). **Do not unpack it.** In **Preferences > Plugins** press **Install plugin…**, choose the `.zip`, and go on with step 3.
 
 **Update.** When a newer release is out, the card of the plugin in **Preferences > Plugins** shows **Update to** and the version. Press it, and then **Update**. Or install the newer `.zip` as above: it takes the place of the old one. **If you tried the file from CI, do that for 0.1.0 too:** both have the same number, so SolidCraft does not offer it.
 
@@ -27,9 +27,9 @@ You need SolidCraft 0.68.0 or later on a computer; SolidCraft in the browser can
 
 | Step | How it was checked |
 |---|---|
-| Install the file, put a newer one in the place of an older one, remove it | tried in CI, with the commands behind these buttons ([install.py](../plugin/ci/install.py)), in SolidCraft 0.68.0 and 0.74.0 on Linux, and in 0.74.0 on Windows and macOS |
+| Install the file, put a newer one in the place of an older one, remove it | tried in CI, with the commands behind these buttons ([install.py](../plugin/ci/install.py)), in SolidCraft 0.75.0 on Linux, Windows and macOS |
 | All buttons and windows named here | **not tried**; from SolidCraft's documentation for [0.74.0](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/docs/plugins.md#installing) ("Installing", "Updates", "Removing") and, for the tick at Remove, [its texts](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/assets/locales/en-GB.json) |
-| **Install from URL…** and **Update to** | **not tried**: they need a release |
+| **Install from URL…** and **Update to** | **not tried**: they needed a release first |
 
 ## How it goes
 
@@ -84,7 +84,7 @@ It refuses, and says why: a place or a diameter without a size, sizes that do no
 - **A size for reference** that the part is made with is marked as such in SolidCraft, and a **basic size** (in a box) as exact. Neither gets a tolerance.
 - **Not every size has a dimension in a sketch.** A thickness, a depth, a radius and the diameters of a turned part have none: their tolerance stands only in the comment of the parameter. The result says how many were set and how many are only notes.
 - **A part that is built already** keeps the tolerances that it got. If they are others now, build it again.
-- **SolidCraft's own drawings and STEP files do not show them** up to version 0.71.0 ([its issue](https://github.com/tangency-labs/solidcraft/issues/39134)). Write them there yourself before a shop gets the file.
+- **Look whether SolidCraft's own drawings and STEP files show them,** before a shop gets the file, and write them there yourself if not. Up to version 0.71.0 they did not. SolidCraft says that [0.75.0](https://github.com/tangency-labs/solidcraft/releases/tag/v0.75.0) puts them into STEP files with PMI; we have not tried it ([its issue](https://github.com/tangency-labs/solidcraft/issues/39134)).
 
 Why so, and what was tried: [decision](decisions/57-tolerances.md).
 
@@ -122,7 +122,7 @@ At most 200 dimensions in one file, notes included. For more, save the work twic
 
 ## Build and test
 
-It needs Rust with the target `wasm32-unknown-unknown`, `wasm-tools`, Python 3 and `solidcraft-cli` 0.68.0. [ci/install-tools.sh](../plugin/ci/install-tools.sh) gets the last two for Linux.
+It needs Rust with the target `wasm32-unknown-unknown`, `wasm-tools`, Python 3 and `solidcraft-cli` 0.75.0. [ci/install-tools.sh](../plugin/ci/install-tools.sh) gets the last two for Linux.
 
 ```sh
 cd plugin
@@ -137,6 +137,6 @@ python3 -I ci/builds.py target/pdf2sc <empty folder>
 
 Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [the release](decisions/7-release.md), [tolerances](decisions/57-tolerances.md), [what follows without a number](decisions/90-what-follows.md). [test_precision.py](../tools/roundtrip/test_precision.py) follows made-up sheets from the text on the drawing to the measured part and the tolerances that SolidCraft has.
 
-CI packs the plugin once, on Linux, and tries this one file on Windows and macOS too: [systems.py](../plugin/ci/systems.py) builds a part from a sheet whose folder and name have spaces, `ä` and `日`, compares each number with the part of Linux, and opens the design that Linux saved. [solidcraft_cli.py](../plugin/ci/solidcraft_cli.py) gets `solidcraft-cli` 0.74.0 for these two.
+CI packs the plugin once, on Linux, and tries this one file on Windows and macOS too: [systems.py](../plugin/ci/systems.py) builds a part from a sheet whose folder and name have spaces, `ä` and `日`, compares each number with the part of Linux, and opens the design that Linux saved. [solidcraft_cli.py](../plugin/ci/solidcraft_cli.py) gets `solidcraft-cli` 0.75.0 for these two.
 
 These tests run without a window. How the form and the table look, and the right to a folder for one run, were not tested in the window of SolidCraft yet.

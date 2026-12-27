@@ -42,12 +42,13 @@ const REST = `${text("120", 260, 98)}${text("DIMENSIONS IN MM", 500, 35)}BT /F1 
 const NUMBERS = { 60: [170, 298], Ø20: [503, 391.5] };
 const numbers = (...not) => Object.entries(NUMBERS).filter(([t]) => !not.includes(t)).map(([t, [x, y]]) => text(t, x, y)).join("");
 
-async function look(body) {
+async function look(body, form = "") {
   const file = pages(1, Buffer.from(lines() + REST + body, "latin1"), {
     box: `0 0 ${PAGE.width} ${PAGE.height}`,
     catalog: "/OCProperties << /OCGs [5 0 R 6 0 R] /D << /ON [5 0 R] /OFF [6 0 R] >> >>",
-    resources: "/Font << /F1 4 0 R >> /Properties << /On 5 0 R /Off 6 0 R >>",
-    more: ["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>", "<< /Type /OCG /Name (mm) >>", "<< /Type /OCG /Name (inch) >>"],
+    resources: "/Font << /F1 4 0 R >> /Properties << /On 5 0 R /Off 6 0 R >> /XObject << /Cut 7 0 R >>",
+    more: ["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>", "<< /Type /OCG /Name (mm) >>", "<< /Type /OCG /Name (inch) >>",
+      `<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] /Resources << /Font << /F1 4 0 R >> >> /Length ${form.length} >>\nstream\n${form}\nendstream`],
   });
   const doc = await pdfjs.getDocument({ data: new Uint8Array(file), verbosity: 0 }).promise;
   const got = await content(await doc.getPage(1), pdfjs.OPS, await doc.getOptionalContentConfig());
@@ -135,6 +136,38 @@ await check("a hidden text right behind a visible one", async () => {
   assert.ok(!got.texts.some((t) => /004/.test(t.text)), "the hidden part is not read");
 });
 
+// A text outside of its clip path (#17), in pieces: nobody sees it. `cut`: what is drawn only inside of this box.
+const cut = (box, body) => `q ${box} re W n\n${body}Q\n`;
+const pieces = "BT /F1 10 Tf 1 0 0 1 172 330 Tm (OLD) Tj /F1 8 Tf 17 -32 Td (\\2610.5) Tj /F1 9 Tf (X) Tj ET\n";
+const seen = ({ result, offered, texts }) => ({ sizes: result.sizes, others: result.others, offered, texts });
+await check("a text outside of its clip path is not read, in none of its pieces", async () => {
+  const [plain, got] = [await look(numbers()), await look(numbers() + cut("600 400 50 50", pieces))];
+  assert.deepEqual(seen(got), seen(plain));
+  assert.ok(got.result.tell.some((t) => /cut away.*not read \(3\)/.test(t)), got.result.tell.join(" | "));
+});
+await check("nor one outside of two clip paths together, or of the box of a form", async () => {
+  const plain = seen(await look(numbers()));
+  assert.deepEqual(seen(await look(numbers() + cut("100 250 150 150", cut("600 200 90 200", pieces)))), plain);
+  assert.deepEqual(seen(await look(`${numbers()}/Cut Do\n`, pieces)), plain);
+  assert.deepEqual(seen(await look(`${cut("600 400 50 50", pieces)}${numbers()}`)), plain, "a clip ends with its Q");
+});
+await check("a text inside of its clip path is read as without one", async () => {
+  const there = numbers() + text("\xb10.1", ...beside60);
+  const plain = seen(await look(there));
+  assert.ok(plain.sizes.some((s) => s.value === 60 && s.tolerance?.upper === 0.1));
+  for (const box of ["0 0 842 595", "188 297 30 10"]) assert.deepEqual(seen(await look(numbers() + cut(box, text("\xb10.1", ...beside60)))), plain, box);
+});
+await check("a text that is cut in the middle is asked about", async () => {
+  doubtful(await look(numbers() + cut("180 290 18 20", text("\xb10.1", ...beside60))), 60, /0\.1/);
+});
+await check("a script from right to left makes no other text doubtful", () => {
+  const drawn = [{ text: "60", hidden: false }, { text: "\u05d0\u05d1\u05d2 5", hidden: false }, { text: "\u00b1.004", hidden: true }, { text: "\u00b10.1", hidden: false }];
+  const got = inSight(["60", "5 \u05d2\u05d1\u05d0", "\u00b1.004", "\u00b10.1"], drawn);
+  assert.deepEqual(got.map((g) => g && [g.text, g.unsure]), [["60", false], ["5 \u05d2\u05d1\u05d0", false], null, ["\u00b10.1", false]]);
+  const hidden = inSight(["60", "\u05d2\u05d1\u05d0"], [{ text: "60", hidden: false }, { text: "\u05d0\u05d1\u05d2", hidden: true }]);
+  assert.deepEqual(hidden[1], null);
+});
+
 // The matching by itself, on made-up pages, half of them with texts outside of the page, which pdf.js leaves out: no
 // visible text is taken for a hidden one without a word, and no hidden one for a visible one.
 await check("made-up pages", () => {
@@ -162,7 +195,7 @@ await check("made-up pages", () => {
 });
 await check("a part of a text, and another order", () => {
   const [mixed] = inSight(["60 ±.004"], [{ text: "60", hidden: false }, { text: "±.004", hidden: true }]);
-  assert.deepEqual(mixed, { text: "60", from: 0, to: 0.25, unsure: true });
+  assert.deepEqual(mixed, { text: "60", from: 0, to: 0.25, unsure: true, clips: null });
   assert.equal(inSight(["ab"], [{ text: "ba", hidden: false }, { text: "x", hidden: true }])[0].unsure, true);
 });
 

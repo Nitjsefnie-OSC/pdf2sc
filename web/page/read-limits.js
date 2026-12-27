@@ -32,7 +32,7 @@ export function stack(runs, near) {
       const over = Math.min(up.x1, down.x1) - Math.max(up.x0, down.x0);
       const limits = pairs.get(up) === down;
       if (away < 0.6 * em || (away > 2 * em && !limits) || over < 0.5 * Math.min(up.x1 - up.x0, down.x1 - down.x0) || Math.abs(up.size - down.size) > 0.2 * em || down.stack) continue;
-      const bar = /^\d+$/.test(up.text) && /^\d+$/.test(down.text) && Number(up.text) < Number(down.text) && away < 1.7 * em && hasBar(near, up, down);
+      const bar = /^\d+$/.test(up.text) && /^\d+$/.test(down.text) && Number(up.text) < Number(down.text) && away < 1.7 * em ? barOf(near, up, down) : "";
       const both = signed && SIGNED.test(down.text) && /[+-]/.test(up.text + down.text);
       if (!bar && !both && !limits) continue;
       const [x0, x1] = [Math.min(up.x0, down.x0), Math.max(up.x1, down.x1)];
@@ -50,6 +50,7 @@ export function stack(runs, near) {
       const target = host ?? up;
       target.from.push(...down.from, ...(host ? up.from : []));
       if (host) gone.add(up);
+      if (bar) target.crossed = bar === "crossed";
       if (bar) target.text = host ? `${host.text} ${up.text}/${down.text}` : `${up.text}/${down.text}`;
       else if (both) target.limits = [up.text, down.text];
       else {
@@ -183,6 +184,9 @@ function linesAt(near, r) {
   return out.sort((a, b) => a.gap - b.gap || a.from - b.from);
 }
 
+// Does a dimension line go between these two numbers?
+export const split = (near, up, down) => linesAt(near, up).some((l) => l.y > down.y + 0.5 * down.size && l.y < up.y + 0.1 * up.size);
+
 // In a chain one line goes on through several dimensions. Is there an end of one, an arrow at an upright line, between
 // the middles of these two numbers?
 function chained(near, { y }, a, b) {
@@ -228,15 +232,23 @@ function crosses(p, q, a, b) {
   return x > a[0] - 0.8 && x < b[0] + 0.8;
 }
 
-// Nothing touches or crosses the bar of a fraction. A dimension line goes to its arrows and to other lines.
-function hasBar(near, up, down) {
+// Is there the bar of a fraction between these two? "clear", "crossed" or "". Nothing touches or crosses a bar, and a
+// dimension line goes to its arrows and to other lines. Only an upright line through the middle of it, as a centre line,
+// can also run over a fraction: then the page asks.
+function barOf(near, up, down) {
   const [v0, v1] = [down.y + 0.5 * down.size, up.y + 0.1 * up.size];
   const [u0, u1] = [Math.min(up.x0, down.x0), Math.max(up.x1, down.x1)];
-  return near.in(boxOf([up.corner(u0, v0), up.corner(u1, v1)])).some(({ line }) => {
-    if (!line) return false;
+  let found = "";
+  for (const { line } of near.in(boxOf([up.corner(u0, v0), up.corner(u1, v1)]))) {
+    if (!line) continue;
     const [a, b] = [up.local(line[0]), up.local(line[1])].sort((p, q) => p[0] - q[0]);
-    return Math.abs(a[1] - b[1]) < 0.1 && a[1] > v0 && a[1] < v1 && a[0] < u0 + 0.3 * up.size && b[0] > u1 - 0.3 * up.size && b[0] - a[0] < 2 * (u1 - u0) + up.size
-      && !near.in(boxOf([line[0], line[1]]).map((v, i) => v + (i < 2 ? -0.8 : 0.8))).some((o) => o.line && o.line !== line && crosses(up.local(o.line[0]), up.local(o.line[1]), a, b))
-      && !line.slice(0, 2).some(([x, y]) => near.arrows.in([x - 0.8, y - 0.8, x + 0.8, y + 0.8]).length);
-  });
+    if (!(Math.abs(a[1] - b[1]) < 0.1 && a[1] > v0 && a[1] < v1 && a[0] < u0 + 0.3 * up.size && b[0] > u1 - 0.3 * up.size && b[0] - a[0] < 2 * (u1 - u0) + up.size)) continue;
+    if (line.slice(0, 2).some(([x, y]) => near.arrows.in([x - 0.8, y - 0.8, x + 0.8, y + 0.8]).length)) continue;
+    const over = near.in(boxOf([line[0], line[1]]).map((v, i) => v + (i < 2 ? -0.8 : 0.8))).filter((o) => o.line && o.line !== line).map((o) => [up.local(o.line[0]), up.local(o.line[1])]).filter(([p, q]) => crosses(p, q, a, b));
+    if (!over.length) return "clear";
+    const through = ([p, q]) => Math.abs(p[0] - q[0]) < 0.3 && p[0] > a[0] + 1 && p[0] < b[0] - 1 && Math.max(p[1], q[1]) > up.y + up.size && Math.min(p[1], q[1]) < down.y;
+    const [from, to] = whole(near, up, [a, b]);
+    if (over.every(through) && from[0] === a[0] && to[0] === b[0]) found = "crossed";
+  }
+  return found;
 }

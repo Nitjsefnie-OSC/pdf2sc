@@ -129,7 +129,8 @@ function finish(item, got, { perPoint, views, circles, page }) {
   if (!points.length) doubt(0.5, ALONE);
   else if (fits === false) doubt(0.4, UNFIT);
   if (r.odd && !r.frame) doubt(0.7, "Something is drawn before this number that the page cannot read.");
-  if (r.vague) doubt(0.8, `Close to it stand${r.vague.length > 1 ? "" : "s"} ${r.vague.join(" and ")}. The page does not know for sure which of these numbers are the two limits of one size.`);
+  if (r.crossed) doubt(0.8, "A line of the drawing runs through the bar of this fraction. Look whether it is a fraction.");
+  if (r.vague) doubt(0.8, `Close to it stand${r.vague.length > 1 ? "" : "s"} ${r.vague.slice(0, 6).join(" and ")}${r.vague.length > 6 ? ` and ${r.vague.length - 6} more` : ""}. The page does not know for sure which of these numbers are the two limits of one size.`);
   if (r.frame?.cells === 1) hints.push("Basic size (in a box): the exact one, its tolerance stands in a frame.");
   if (main.reference) hints.push("In brackets or marked REF: only for reference.");
   return { kind, about: null, text, value: main.value, tolerance: main.tolerance, count: main.count, others, hints, points, fits, sure: Math.round(sure * 100) / 100, reference: Boolean(main.reference), words: main.words ?? null, look: look || Boolean(main.reference) };
@@ -176,7 +177,7 @@ function told(content, others = new Map(), table = 0, unsure = [], bare = 0) {
   if (content.comments?.length) out.push(`This file has comments, stamps or form fields (${content.comments.length}). They are not read as sizes, and stand below the list in step 2.`);
   const both = content.texts.filter((t) => t.unsure).map((t) => t.text.slice(0, 60));
   if (both.length) out.push(`This file also has hidden texts, and the page cannot tell for sure whether the drawing shows these: ${most(both)}. Compare them with the drawing.`);
-  if (content.unseen) out.push(`Texts of this file that are invisible, very small, very large or far outside of the page are not read (${content.unseen}). Compare the drawing with the list.`);
+  if (content.unseen) out.push(`Texts of this file that are invisible, very small, very large, cut away or far outside of the page are not read (${content.unseen}). Compare the drawing with the list.`);
   return out;
 }
 
@@ -210,7 +211,7 @@ export function readPage(given, page) {
     else others.set(r, strange(r.text) ? "strange" : "note");
   }
 
-  const second = secondUnit(items, unit);
+  const second = secondUnit(items, unit, near);
   for (const r of second.keys()) {
     items.splice(items.findIndex((i) => i.r === r), 1);
     others.set(r, "second");
@@ -269,7 +270,7 @@ export function readPage(given, page) {
     return false;
   });
   // Only now, with each size at its line, it is known which texts are left: none of them near a size is passed over.
-  beside(kept, kept.filter((item) => doubted(item.main, placeOf(item)?.place, perPoint)), others, near, unit);
+  beside(kept, kept.filter((item) => doubted(item.main, placeOf(item)?.place, perPoint)), others, near, unit, content.comments);
   mayHide(kept, second, texts);
   const sizes = [];
   for (const item of kept) {

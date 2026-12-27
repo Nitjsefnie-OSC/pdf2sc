@@ -230,6 +230,16 @@ check("a fraction with its bar stays a fraction", () => {
   assert.deepEqual(got.sizes.map((s) => s.text), ["3/8"]);
 });
 
+check("a fraction whose bar a centre line crosses is one fraction, and is asked about", () => {
+  const base = level("3", 50, 250, 120, 146);
+  const got = page({ ...base, lines: [...base.lines, [[145, 101], [155, 101]], [[150, 60], [150, 180]]], texts: [text("3", 146, 98.5), text("8", 146, 114)] });
+  assert.deepEqual(got.sizes.map((s) => [s.text, s.points.length, s.look]), [["3/8", 2, true]]);
+  assert.ok(got.sizes[0].hints.some((h) => h.includes("through the bar of this fraction")));
+});
+check("two sizes in rows are no fraction when an upright line crosses the piece of line under a number", () => {
+  const got = page(both(beside("10", 100, 104.6, 100), beside("16", 98, 103, 122), { lines: [[[128, 20], [128, 200]]] }));
+  assert.deepEqual(got.sizes.map((s) => s.text).sort(), ["10", "16"]);
+});
 check("R1 above Ø16.5 is not the same size in inches", () => {
   const got = page({ texts: [text("4× R1", 200, 100), text("Ø16.5", 200, 125.5)], lines: [[[20, 300], [90, 300]]] });
   assert.deepEqual(got.sizes.map((s) => s.text).sort(), ["R1", "Ø16.5"]);

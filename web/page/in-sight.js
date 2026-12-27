@@ -19,37 +19,64 @@ function first(some, all) {
   return out;
 }
 
-// `texts`: those of pdf.js. `drawn`: [{text, hidden}], all that the page draws, in its order. Returns for each text
-// null when it is hidden, else {text, from, to, unsure}: what is to be seen of it, which part of its length that is
-// (0 to 1), and whether the page cannot tell for sure.
+// pdf.js turns the letters of a script from right to left around: such a text is not looked for letter by letter, but
+// stands between the ones before and behind it.
+const TURNED = /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}]/u;
+const MOST = 60; // pieces of the page in which one text is looked for
+
+// `texts`: those of pdf.js. `drawn`: [{text, hidden, clip}], all that the page draws, in its order; `clip`: the box outside
+// of which nothing of it is seen, or null. Returns for each text null when it is hidden, else {text, from, to, unsure,
+// clips}: what is to be seen of it, which part of its length that is (0 to 1), whether the page cannot tell for sure, and
+// the boxes that can be its own, or null when it has none or that is not known.
 export function inSight(texts, drawn) {
-  if (!drawn.some(({ hidden }) => hidden)) return texts.map((text) => ({ text, from: 0, to: 1, unsure: false }));
+  const one = drawn.every(({ clip = null }) => String(clip) === String(drawn[0].clip ?? null));
+  if (one && !drawn.some(({ hidden }) => hidden)) return texts.map((text) => ({ text, from: 0, to: 1, unsure: false, clips: drawn[0]?.clip ? [drawn[0].clip] : null }));
   const all = [];
   const hidden = [0]; // how many hidden letters stand before each one
-  for (const d of drawn) for (const c of letters(d.text)) {
+  const piece = []; // which piece of the page each letter is in
+  for (const [i, d] of drawn.entries()) for (const c of letters(d.text)) {
     all.push(c);
+    piece.push(i);
     hidden.push(hidden.at(-1) + (d.hidden ? 1 : 0));
   }
-  const some = texts.flatMap(letters);
-  const early = first(some, all);
+  let some = texts.flatMap(letters);
+  let early = first(some, all);
+  const loose = !early && texts.some((t) => TURNED.test(t));
+  if (loose) {
+    some = texts.filter((t) => !TURNED.test(t)).flatMap(letters);
+    early = first(some, all);
+  }
   const late = early && first(some.toReversed(), all.toReversed()).map((i) => all.length - 1 - i).reverse();
   let k = -1;
   // Letters outside of the page are not in `texts`: then there can be more than one place. When the order is another
   // one, as in a script from right to left, it can be any.
-  const look = () => {
+  const at = (turned) => {
+    if (!early) return [0, all.length];
+    if (turned) return [k < 0 ? 0 : early[k] + 1, k + 1 < some.length ? late[k + 1] : all.length];
     k += 1;
-    const [a, z] = early ? [early[k], late[k] + 1] : [0, all.length];
+    return [early[k], late[k] + 1];
+  };
+  const look = ([a, z]) => {
     const n = hidden[z] - hidden[a];
     return n === 0 ? "seen" : n === z - a ? "hidden" : "unsure";
   };
+  const clipsOf = (places) => {
+    const [a, z] = [piece[Math.min(...places.map((p) => p[0]))], piece[Math.max(...places.map((p) => p[1])) - 1]];
+    if (!early || !(z - a < MOST)) return null;
+    const clips = drawn.slice(a, z + 1).filter((d) => !d.hidden).map((d) => d.clip ?? null);
+    return clips.includes(null) || !clips.length ? null : clips;
+  };
   return texts.map((text) => {
     const signs = [...text];
-    const looks = signs.map((c) => (BLANK.test(c) ? "" : look()));
-    if (!looks.includes("hidden")) return { text, from: 0, to: 1, unsure: looks.includes("unsure") };
+    const turned = loose && TURNED.test(text);
+    const places = signs.map((c) => (BLANK.test(c) ? null : at(turned)));
+    const looks = places.map((p) => (p ? look(p) : ""));
+    const clips = clipsOf(places.filter(Boolean));
+    if (!looks.includes("hidden")) return { text, from: 0, to: 1, unsure: looks.includes("unsure"), clips };
     const kept = looks.map((l) => l === "seen" || l === "unsure");
     if (!kept.includes(true)) return null;
     // Only a part of it is hidden. Where the other part begins and ends is then measured by the number of letters.
     const rest = signs.map((c, i) => (looks[i] === "hidden" ? " " : c)).join("").replace(/\s+/g, " ").trim();
-    return { text: rest, from: kept.indexOf(true) / signs.length, to: (kept.lastIndexOf(true) + 1) / signs.length, unsure: true };
+    return { text: rest, from: kept.indexOf(true) / signs.length, to: (kept.lastIndexOf(true) + 1) / signs.length, unsure: true, clips };
   });
 }

@@ -2,7 +2,7 @@
 
 You have a drawing on paper or as a scan, and you want the part in [SolidCraft](https://solidcraft.io) with sizes that you can change. pdf2sc is meant to read the drawing, show you every dimension that it found, let you correct them, and then build the part.
 
-**[Try the web page](https://labs.craftydevs.org/pdf2sc/)**: drop a drawing. The page reads the sizes of a PDF from a CAD program by itself, and you confirm each one ([how](docs/reading.md)). From a clean screenshot of one flat outline with straight edges it reads the outline too: you look at one list, type the thickness, and the plugin builds the part. On any other scan or picture it finds printed sizes, but it can misread them: you compare each one with its piece of the picture and mark what is missing. Nothing is uploaded ([more](docs/web-page.md)).
+**[Try the web page](https://labs.craftydevs.org/pdf2sc/)**: drop a drawing. The page reads the sizes of a PDF from a CAD program by itself, and you confirm each one ([how](docs/reading.md)). From a clean picture of one flat part with straight edges and round holes it reads the outline too: you look at each size, type the thickness, and the plugin builds the part. On any other scan or picture it finds printed sizes, but it can misread them: you compare each one with its piece of the picture and mark what is missing. Nothing is uploaded ([more](docs/web-page.md)).
 
 [![The page with a drawing of a plate: seven sizes are read and marked, none is confirmed yet](docs/page.png)](https://labs.craftydevs.org/pdf2sc/)
 

@@ -4,16 +4,26 @@
 import { startBring } from "./bring.js";
 import { MAX_BYTES, newest, read, write } from "./check.js";
 import * as engine from "./engine.js";
-import { choose, showStep2, startMark, startOther, stopMark } from "./mark.js";
-import { propose, setUnit, showReading, startProposals } from "./proposals.js";
-import { showSave, startSave } from "./save.js";
-import { showForPart } from "./for-part.js";
-import { orScan } from "./scan-page.js";
+import { giveUnit } from "./filled-in.js";
+import { carryGeneral } from "./general.js";
+import { pointAt, startGuide } from "./guide.js";
+import { choose, openNext, showStep2, startMark, startOther, stopMark } from "./mark.js";
+import { moveMark } from "./move.js";
+import { onOther } from "./other-drawing.js";
+import { join } from "./joined.js";
+import { startLayout } from "./layout.js";
+import { propose, showReading, startProposals } from "./proposals.js";
+import { startSave } from "./save.js";
+import { startAgain } from "./scan-again.js";
+import { leaveScan, orScan, startScan } from "./scan-page.js";
 import { showScale, startScale, stopScale } from "./scale.js";
-import { chooseFlat, isFlat, leaveFlat, returnFlat, showFlat, showWay, startFlat } from "./flat-page.js";
+import { chooseFlat, isFlat, leaveFlat, showFlat, showWay, startFlat } from "./flat-page.js";
+import { showLast, startForPart } from "./for-part.js";
 import schemas from "./schema.js";
 import { Stage } from "./stage.js";
-import { $, app, ask, hasMarks, isChanged, isTyped, mayLeave, newWork, onPoints, say, stopTask } from "./work.js";
+import { sayMoved, sayStep } from "./step-words.js";
+import { carryTitle } from "./title-block.js";
+import { $, app, ask, goToView, hasMarks, isChanged, isTyped, mayLeave, newWork, onPoints, say, stopTask } from "./work.js";
 import { unpack } from "./with-picture.js";
 
 let ready = false;
@@ -21,20 +31,6 @@ let example = null;
 let waiting = null; // a saved work that waits for its drawing
 let opened = null; // {file, info, number}: what the worker has open
 let job = 0; // counts what the person opens: an answer to an older one changes nothing
-
-const WHAT = {
-  1: "Turn the drawing upright, then set the scale.",
-  look: "Press a size in the list to look at it and confirm it. What the page did not find, you mark yourself.",
-  read: "The page has read this drawing. Look at the scale, then at each size.",
-  picture: "The page cannot read the numbers in a picture: you mark each size and type its number, and the page measures whether it fits the drawing.",
-  2: "Choose what you want to mark.",
-  3: "Save your work.",
-};
-
-function showLast() {
-  showSave();
-  showForPart();
-}
 
 function step(n, focus = true) {
   leaveFlat();
@@ -47,8 +43,7 @@ function step(n, focus = true) {
     else b.removeAttribute("aria-current");
   }
   ({ 1: showScale, 2: showStep2, 3: showLast })[n]();
-  const proposals = app.work.dimensions.some((d) => d.read_by.who === "reader" && !d.confirmed);
-  say(proposals && n < 3 ? { 1: WHAT.read, 2: WHAT.look }[n] : n === 1 && app.work.drawing.kind !== "pdf" ? WHAT.picture : WHAT[n]);
+  sayStep(n);
   if (focus) {
     $(`title-${n}`).focus({ preventScroll: true });
     scrollTo(0, 0);
@@ -104,7 +99,8 @@ async function attach(file, number) {
 }
 
 // What the open page says by itself. It never stops the person: without it all works by hand.
-const readNow = (mine) => engine.readPage().catch(() => ({ state: "failed", sizes: [], others: [], scale: { state: "none" } })).then((r) => (mine === job ? orScan(r, () => mine === job) : r));
+// `turn`: how the person has turned it in a saved work; null: nobody has.
+const readNow = (mine, page, turn = null) => engine.readPage().catch(() => ({ state: "failed", sizes: [], others: [], scale: { state: "none" } })).then((r) => (mine === job ? orScan(r, page, turn, () => mine === job) : r));
 
 // Gives the drawing on the screen its worker back, after something took too long there.
 async function revive() {
@@ -132,13 +128,20 @@ async function detail(matrix, width, height) {
   }
 }
 
-// `saved`: the work as it is in a file, or as it is when nothing is done yet (`untouched`).
-function show(file, page, work, saved, untouched) {
+// What the page read, for the drawing: which numbers stay free of tags, and what is in doubt.
+function onStage() {
+  const { reading } = app;
+  Object.assign(app.stage, { reading, places: reading?.places ?? null, avoid: reading ? [...reading.result.others.map((o) => o.box), ...(reading.result.joined ?? [])] : [] });
+}
+
+// `saved`: the work as it is in a file, or as it is when nothing is done yet (`untouched`). `given`: a saved work had no
+// unit and has got one, so the person sees that first.
+function show(file, page, work, saved, untouched, given = false) {
+  const { result } = app;
   busy(false);
   if (app.work) stopTask();
   Object.assign(app, { file, work, saved, untouched: untouched ? saved : null });
-  app.stage.places = app.reading?.places ?? null;
-  app.stage.avoid = app.reading?.result.others.map((o) => o.box) ?? [];
+  onStage();
   late = 0;
   wait(null);
   screen(true);
@@ -148,30 +151,15 @@ function show(file, page, work, saved, untouched) {
   $("pages").hidden = of < 2;
   $("page").replaceChildren(...Array.from({ length: of }, (_, i) => new Option(`${i + 1} of ${of}`, i + 1, false, i + 1 === number)));
   app.stage.show(page, work);
-  const flat = untouched && app.reading?.result.flat;
-  if (flat) showFlat(flat);
-  else step(work.dimensions.length && !app.reading?.first ? 2 : 1);
-}
-
-// A work and a drawing belong together when the drawing's hash is the same. Otherwise the person decides.
-async function join(work, info, page, inside) {
-  const { drawing } = work;
-  const { width, height, unit, of } = drawing.page;
-  const same = drawing.sha256 === info.sha256;
-  if (!same && inside) throw new Error("Your saved work is damaged: the picture in it is not the one that its marks were made on.");
-  if (unit !== page.unit || Math.abs(width - page.width) > 1 || Math.abs(height - page.height) > 1 || (same && (of !== info.pages || drawing.kind !== info.kind))) {
-    throw new Error(same ? "Your saved work is damaged: it names this drawing, but another page size, unit or number of pages. Its marks cannot be trusted."
-      : "This is not the drawing that your work was made on: its page has another size. Drop the right drawing.");
-  }
-  if (same) return true;
-  if (!(await ask("This is not the same file that your work was made on. The marks may stand in wrong places. Use it anyway?", "Use it anyway"))) return false;
-  Object.assign(drawing, { sha256: info.sha256, kind: info.kind, file_name: null });
-  drawing.page.of = info.pages;
-  return true;
+  // A flat outline has its own list; every other drawing goes through the steps by hand.
+  if (untouched && result?.flat?.state === "outline") return showFlat(result.flat);
+  step(work.dimensions.length && !app.reading?.first && !app.reading?.moved && !given ? 2 : 1);
+  return sayMoved();
 }
 
 async function openDrawing(file, work) {
   job += 1;
+  leaveScan();
   const mine = job;
   const before = app.file && { file: app.file, number: app.work.drawing.page.number };
   $("example").disabled = true;
@@ -182,19 +170,22 @@ async function openDrawing(file, work) {
     const page = await attach(file, number);
     if (mine !== job) return;
     const { info } = opened;
-    if (work && !(await join(work, info, page, file.inside))) {
+    const how = work && await join(work, info, page, file);
+    if (work && !how) {
       wait(work);
       say("Your work still waits for its drawing. Drop the right one.");
       return;
     }
     if (mine !== job) return;
     say(`Reading ${file.name}...`);
-    const result = await readNow(mine);
+    const result = await readNow(mine, page, how === "same" ? work.drawing.turn : null);
     if (mine !== job) return;
+    const given = how === "same" && !work.drawing.unit; // on another drawing onOther chooses it
+    if (given) giveUnit(work, result);
     const kept = work && write(work);
-    const now = work ?? newWork(info, number, page);
-    propose(now, result, !work);
-    show(file, page, now, kept ?? write(now), !work);
+    const now = how === "other" ? onOther(work, info, page, result) : work ?? newWork(info, number, page);
+    if (how !== "other") propose(now, result, !work);
+    show(file, page, now, kept ?? write(now), !work, given);
   } catch (e) {
     if (mine !== job) return;
     if (work) wait(work);
@@ -246,6 +237,7 @@ async function openFiles(list, pasted = false) {
 async function changePage() {
   const number = Number($("page").value);
   const old = app.work.drawing;
+  const [before, was] = [app.work, app.result];
   $("page").value = old.page.number;
   if (!(hasMarks() ? await ask("Your marks belong to this page. Go to another page and delete them?", "Delete them and go on") : await mayLeave())) return;
   job += 1;
@@ -255,14 +247,13 @@ async function changePage() {
   try {
     const page = await attach(app.file, number);
     if (mine !== job) return;
-    const result = await readNow(mine);
+    const result = await readNow(mine, page);
     if (mine !== job) return;
     const work = newWork({ sha256: old.sha256, kind: old.kind, pages: old.page.of }, number, page);
-    propose(work, result);
+    propose(work, result, true, null, old);
     const fresh = write(work); // what is kept from the page before is still not in a file
-    if (!work.drawing.unit && old.unit) setUnit(work, old.unit);
-    const { title_block: read } = work.drawing;
-    Object.assign(work.drawing, { title_block: { ...old.title_block, scale: read.scale ?? old.title_block.scale }, file_name: old.file_name });
+    Object.assign(work.drawing, { title_block: carryTitle(old.title_block, was?.title, work.drawing.title_block), file_name: old.file_name });
+    carryGeneral(before, was, work);
     show(app.file, page, work, fresh, true);
   } catch (e) {
     if (mine === job) say(e.message, true);
@@ -296,41 +287,50 @@ function start() {
     ...onPoints,
     pick: choosePlace,
     cancel() {
-      if (app.step === 1) stopScale();
-      if (app.step === 2) stopMark();
       if (isFlat()) chooseFlat(null);
+      if (app.step === 1) stopScale();
+      if (app.step === 2 && app.stage.moving) moveMark(false);
+      else if (app.step === 2) stopMark();
     },
     detail,
+    point: pointAt,
   });
-  // On a narrow page the drawing stays on top when 34 lines of letters have room there, and nothing
-  // scrolls to a place under it. A media query does not know how large the letters are now.
-  const root = document.documentElement;
-  const stage = document.querySelector(".stage");
-  const layout = () => {
-    const letters = parseFloat(getComputedStyle(root).fontSize);
-    const narrow = !matchMedia("(min-width: 62rem)").matches;
-    const room = innerHeight >= 34 * letters;
-    root.classList.toggle("over", narrow && room);
-    root.classList.toggle("tight", narrow && !room);
-    root.style.scrollPaddingTop = narrow && room ? `${stage.offsetHeight + 8}px` : "";
+  $("one-back").onclick = () => {
+    onPoints.back();
+    goToView();
   };
-  new ResizeObserver(layout).observe(stage);
-  addEventListener("resize", layout);
-  $("zoom-in").onclick = () => app.stage.zoomBy(1.5);
-  $("zoom-out").onclick = () => app.stage.zoomBy(1 / 1.5);
-  $("zoom-fit").onclick = () => app.stage.fit();
+  startLayout();
   for (const b of document.querySelectorAll("[data-step]")) b.onclick = () => go(Number(b.dataset.step));
   $("to-2").onclick = () => go(2);
   $("to-3").onclick = () => go(3);
   $("page").onchange = changePage;
-  startScale();
+  startGuide();
+  startScan();
+  startScale(startAgain({
+    begin() {
+      job += 1;
+      busy(true);
+      return job;
+    },
+    going: (mine) => mine === job,
+    attach,
+    end(mine) {
+      if (mine !== job) return;
+      busy(false);
+      onStage();
+      if (app.step === 1) showScale();
+      if (app.step === 2) showStep2();
+      if (app.step === 3) showLast();
+    },
+  }));
   startMark();
   startSave();
   startProposals({
     scale: showScale,
     list: showStep2,
+    next: openNext,
     hand() {
-      Object.assign(app.stage, { places: null, avoid: [] });
+      Object.assign(app.stage, { places: null, avoid: [], reading: null });
       step(1);
       showReading();
     },
@@ -339,12 +339,7 @@ function start() {
   startFlat(async () => {
     if (await mayLeave()) step(1);
   });
-  $("to-list").onclick = () => {
-    stopTask();
-    returnFlat();
-  };
-  // The tick for the lines decides whether there can be a part.
-  $("keep-lines").addEventListener("change", showForPart);
+  startForPart();
   showWay("open");
   startOpening();
   addEventListener("beforeunload", (e) => {

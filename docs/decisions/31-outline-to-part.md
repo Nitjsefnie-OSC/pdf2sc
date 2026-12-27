@@ -2,30 +2,50 @@
 
 **Proposed** in the pull request that adds this file.
 
-**What is taken without a look at each size.** This changes what decision 5 says for scans, for one kind of picture only: a clean screenshot with one closed outline of straight edges.
-- A size is **Read** when its letters are clear, it fits the length of its line by the scale that the other sizes give, and it does not disagree with what follows from the others.
-- A size is **Worked out** when the others give it. The list says how, in one line: `80 = 12 + 44 + 33.94 x cos 45°`. That also holds for a number that nobody can read.
-- Everything else is asked, one question at a time, with its piece of the picture: letters that can be two numbers, a number that does not fit its line, sizes that do not add up, a corner that no size fixes, a text with a digit that belongs to no line. A length that was only measured in the picture is said as "about", and never taken by itself.
-- The person sees all sizes in one list and on the drawing, and presses "All right" once. That press confirms them all. Only then is there a file.
-- No picture says the unit or the thickness. Millimeters are chosen at the start, and the page says that the drawing does not name them. The thickness is empty and has to be typed.
+**One reader.** The page finds the numbers, lines and circles of a picture with the reader of [decision 5](5-scans.md), and that decision holds here without a change: each size keeps its mark and needs a look of its own, and the page asks which way is up when no word proves it. What is new comes after it: whether the thick lines are one flat part, which edge or hole each size measures, and what is still open.
 
-**Where the page leaves it to the other reader.** A round, a hole, a gap in the outline, more than one outline, too few sizes that agree about the scale, a PDF. Then all is as in decision 5: each size needs a look, and no part comes from a picture.
+**What becomes a part.** One closed outline of straight edges, with whole round holes that go through. The page declines everything else and says why: a round corner or a slot, a ring in a ring, a gap in the outline, a second outline, a picture that does not lie straight. Then it goes on as with every other scan.
 
-**The corners come from the sizes, never from the pixels.** The picture says which edge a size belongs to, and on which side a corner lies. The page works the corners out to show them; the plugin works them out again, as formulas of the parameters, and refuses what does not add up. What the picture shows more than a little differently is said.
+**No part before every question is answered.** The button for the file is not there while one is open. The page asks, one question at a time:
+- each size that was read: "Is this 4x Ø9 mm?", with its piece of the picture;
+- a number that does not fit its line, sizes that do not add up, a place that no size gives. A length that was only measured in the picture is said as "about", and never taken by itself;
+- a hole without a size, or a count that is not the number of equal circles;
+- whether a hole goes through, when the drawing does not say it. "No" ends in marking by hand: one view shows no depth;
+- whether holes, or edges, stand in line, when they do in the picture and no size says it;
+- a line, a spot or a text inside the outline that belongs to no size. It can be a step, a pocket, a bend or a thread;
+- a size with which the part looks different from the picture.
 
-**The file.** Version 2 of [the format](../format.md) as it is. The outline is one group of lines, its corners exactly on the ends of the sizes. The thickness is a length without a place, with the name `thickness`: that name makes the plugin take the file as a flat part. A worked-out number that could not be read is a note and no size.
+**What no picture says.** The thickness is empty and has to be typed. The unit is filled in with its reason ([decision 30](30-unit.md)), and it stands beside the thickness, before the button.
+
+**What follows is worked out**, and the list says how: `80 = 12 + 44 + 33.94 x cos 45°`. That also holds for a number that nobody can read. It needs no look, because it hangs only on sizes that had one.
+
+**The scale is not asked here.** Decision 5 asks for it because marks are measured with it. Here no size of the part comes from it: the file gets it from the longest size that the person has confirmed.
+
+**The corners and the holes come from the sizes, never from the pixels.** The picture says which edge or hole a size belongs to, and on which side it lies. The page works the places out to show them; the plugin works them out again, as formulas of the parameters, and refuses what does not add up. What the picture shows more than a little differently is said.
+
+**The file.** Version 2 of [the format](../format.md) as it is. The outline and its holes are one group of lines, the corners exactly on the ends of the sizes. The thickness is a length without a place, with the name `thickness`: that name makes the plugin take the file as a flat part. When the person says that a hole goes through, `THRU` stands in its words. A worked-out number that could not be read is a note and no size.
 
 **The outline is always in the file.** The part cannot be built without it. So who has the file sees the shape of the part.
 
-**A STEP file from the page, without a server: yes, it can be done** for these parts. Tried on the plate of the tests: a program of about 60 lines, without a CAD kernel and without a package, wrote the solved corners and the thickness as a STEP file of 301 entries. SolidCraft 0.68.0 opened it without a warning: one closed body, 10 faces, 36,820 mm³, the same as by hand. A STEP file is text, so the browser can write it.
-- It is not in the page yet: the owner decides whether it comes, and it needs a review and tests of its own.
+## Open: one press for the whole list
+
+**Proposed, and off.** Nothing in the page does this. It needs a decision of the owner, because it would change decision 5 for one kind of picture.
+
+- **What it would be.** On a clean picture, a size whose letters are clear, that fits the length of its line by the scale of the other sizes, and that does not disagree with what follows from the others, would need no look of its own. One press would confirm all of these. Everything else would be asked as now.
+- **For it.** The plate of the tests has ten sizes, so ten presses. In the tests a digit that is a little off is always asked about, because it does not fit its line or the others.
+- **Against it.** A size that nothing repeats has only its line as a witness. A wrong digit that changes little, such as 33.94 and 33.99, fits the line as well. The pictures of the tests are painted by us, with one kind of letters: they do not show how often that happens on others.
+- **What would decide it.** Pictures from several CAD programs, with the number of wrong sizes that pass all three checks.
+
+## A STEP file from the page
+
+**It can be done without a server** for these parts, and it is not in the page: the owner decides whether it comes. Tried on the plate of the tests: a program of about 60 lines, without a CAD kernel and without a package, wrote the solved corners and the thickness as a STEP file of 301 entries. SolidCraft 0.68.0 opened it without a warning: one closed body, 10 faces, 36,820 mm³, the same as by hand.
 - It would hold the finished shape, without parameters: to change a size, the person comes back to the page. The plugin stays the way to a part with sizes that can be changed.
 - Only one program has opened the file so far. Others have to be tried before the page offers it.
-- Holes and round corners are possible in the same way, with circles and cylinders. Parts from several views need a CAD kernel, which the page does not have. The common free one, Open CASCADE, is LGPL, which AGENTS.md rules out.
+- Parts from several views need a CAD kernel, which the page does not have. The common free one, Open CASCADE, is LGPL, which AGENTS.md rules out.
 
 **Dropped.**
-- Asking for each size, as on a scan: the first real person asked why, and was right.
-- A scale that the person sets: ten sizes say it better than one.
+- A second reader only for such pictures, which this pull request had at first: two readers would say two things about one picture.
 - Filling a missing length with the measured one: that is a guess, also when it is a good one.
+- Taking a hole without `THRU` as one that goes through, or holes that look aligned as aligned, without a word.
 
 **Cost to change.** Small for the page. The name `thickness` stands in files that people keep, so the plugin has to go on reading it.

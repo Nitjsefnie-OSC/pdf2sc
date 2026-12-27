@@ -22,15 +22,51 @@ function first(some, all) {
 // pdf.js turns the letters of a script from right to left around: such a text is not looked for letter by letter, but
 // stands between the ones before and behind it.
 const TURNED = /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}]/u;
+
+// Where the page writes its next text, in the numbers of the PDF: ISO 32000-1, 9.3 and 9.4.
+export const PEN = { size: 0, chars: 0, words: 0, wide: 1, down: 0, rise: 0, m: [1, 0, 0, 1, 0, 0], line: [0, 0], x: 0, y: 0 };
+
+// The pen after an operator that is no text itself.
+export function penAfter(p, op, args, OPS) {
+  const to = (x, y) => ({ ...p, line: [p.line[0] + x, p.line[1] + y], x: p.line[0] + x, y: p.line[1] + y });
+  const at = (m) => ({ ...p, m, line: [0, 0], x: 0, y: 0 });
+  switch (op) {
+    case OPS.beginText: return at(PEN.m);
+    case OPS.setTextMatrix: return at([...(args[0]?.length === 6 ? args[0] : args)]);
+    case OPS.setFont: return { ...p, size: args[1] };
+    case OPS.setCharSpacing: return { ...p, chars: args[0] };
+    case OPS.setWordSpacing: return { ...p, words: args[0] };
+    case OPS.setHScale: return { ...p, wide: args[0] / 100 };
+    case OPS.setTextRise: return { ...p, rise: args[0] };
+    case OPS.setLeading: return { ...p, down: -args[0] };
+    case OPS.moveText: return to(...args);
+    case OPS.setLeadingMoveText: return { ...to(...args), down: args[1] };
+    case OPS.nextLine: return to(0, p.down);
+    default: return p;
+  }
+}
+
+// Of a text of these letters: {m: from letters of the height 1 to the page, long: how long it is in such letters, pen}.
+export function written(p, glyphs) {
+  let long = 0;
+  for (const g of glyphs) {
+    if (typeof g === "number") long -= g / 1000;
+    else if (g) long += (g.width || 0) / 1000 + (p.chars + (g.isSpace ? p.words : 0)) / (p.size || 1);
+  }
+  const [a, b, c, d, e, f] = p.m;
+  const [w, h, y] = [p.size * p.wide, p.size, p.y + p.rise];
+  return { m: [a * w, b * w, c * h, d * h, a * p.x + c * y + e, b * p.x + d * y + f], long, pen: { ...p, x: p.x + long * w } };
+}
+
 const MOST = 60; // pieces of the page in which one text is looked for
 
-// `texts`: those of pdf.js. `drawn`: [{text, hidden, clip}], all that the page draws, in its order; `clip`: the box outside
-// of which nothing of it is seen, or null. Returns for each text null when it is hidden, else {text, from, to, unsure,
+// `texts`: those of pdf.js. `drawn`: [{text, hidden, clip, place}], all that the page draws, in its order; `clip`: the box
+// outside of which nothing of it is seen, or null. Returns for each text null when it is hidden, else {text, from, to, unsure,
 // clips}: what is to be seen of it, which part of its length that is (0 to 1), whether the page cannot tell for sure, and
-// the boxes that can be its own, or null when it has none or that is not known.
+// the pieces of `drawn` that can be its own, or null when one has no clip or that is not known.
 export function inSight(texts, drawn) {
   const one = drawn.every(({ clip = null }) => String(clip) === String(drawn[0].clip ?? null));
-  if (one && !drawn.some(({ hidden }) => hidden)) return texts.map((text) => ({ text, from: 0, to: 1, unsure: false, clips: drawn[0]?.clip ? [drawn[0].clip] : null }));
+  if (one && !drawn.some(({ hidden }) => hidden)) return texts.map((text) => ({ text, from: 0, to: 1, unsure: false, clips: drawn[0]?.clip ? [{ clip: drawn[0].clip }] : null }));
   const all = [];
   const hidden = [0]; // how many hidden letters stand before each one
   const piece = []; // which piece of the page each letter is in
@@ -63,8 +99,8 @@ export function inSight(texts, drawn) {
   const clipsOf = (places) => {
     const [a, z] = [piece[Math.min(...places.map((p) => p[0]))], piece[Math.max(...places.map((p) => p[1])) - 1]];
     if (!early || !(z - a < MOST)) return null;
-    const clips = drawn.slice(a, z + 1).filter((d) => !d.hidden).map((d) => d.clip ?? null);
-    return clips.includes(null) || !clips.length ? null : clips;
+    const clips = drawn.slice(a, z + 1).filter((d) => !d.hidden && letters(d.text).length);
+    return clips.some((d) => !d.clip) || !clips.length ? null : clips;
   };
   return texts.map((text) => {
     const signs = [...text];

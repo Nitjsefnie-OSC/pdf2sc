@@ -4,15 +4,22 @@
 //! Provenance: original code, the same rules as tools/roundtrip of this repository; what each means is in
 //! docs/results.md.
 
+pub mod advice;
 pub mod corners;
+pub mod counts;
+pub mod cut;
 pub mod explain;
 pub mod flat;
+pub mod flat_holes;
+pub mod frame;
 pub mod given;
 pub mod look;
+pub mod look_thread;
 pub mod net;
 pub mod num;
 pub mod outer;
 pub mod over;
+pub mod own;
 pub mod page;
 pub mod places;
 pub mod plan;
@@ -20,13 +27,17 @@ pub mod prism;
 pub mod sheet;
 pub mod sides;
 pub mod steps;
+pub mod thread_table;
+pub mod threads;
+pub mod tolerances;
 pub mod turned;
+pub mod unplaced;
 pub mod windows;
 
 use crate::file::Kind;
 use num::Num;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Why the part is not built.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,8 +89,19 @@ pub struct Given {
     /// The other words beside it, as a text may show them.
     pub other: Option<String>,
     pub count: u32,
+    /// None when it has no place on the drawing (unplaced.rs).
     pub points: Vec<page::P>,
     pub depth: Option<Depth>,
+    /// TYP stands beside it: it counts for all equal rounds of its view.
+    pub typical: bool,
+    /// It is the wide end of a counterbored hole.
+    pub wider: bool,
+    /// The thread of a hole whose size is its drill.
+    pub tap: Option<threads::Tap>,
+    /// Its tolerance, fit or role, when SolidCraft can take it.
+    pub own: Option<own::Own>,
+    /// The tolerance is the general one of the drawing.
+    pub general: bool,
 }
 
 impl Given {
@@ -108,6 +130,8 @@ pub struct Draft {
     /// Plain names for the sizes, from what they are on the part.
     pub roles: BTreeMap<usize, String>,
     pub steps: Vec<steps::Step>,
+    /// The sizes whose tolerance goes onto a dimension of a sketch.
+    pub tolerated: Vec<usize>,
     holes: usize,
 }
 
@@ -118,8 +142,17 @@ impl Draft {
             will: Vec::new(),
             roles: BTreeMap::new(),
             steps: Vec::new(),
+            tolerated: Vec::new(),
             holes: 0,
         }
+    }
+
+    /// The sizes that stand in a formula of the steps.
+    fn sizes_in_steps(&self) -> BTreeSet<usize> {
+        let texts = self.steps.iter().map(|s| s.1.to_string());
+        texts
+            .flat_map(|t| num::sizes_in(&t).collect::<Vec<_>>())
+            .collect()
     }
 
     fn next_hole(&mut self) -> usize {

@@ -2,7 +2,7 @@
 
 It takes the file that the [web page](web-page.md) saved, makes the sizes that you confirmed **named parameters** of the open design, and **builds the part** from them: a new body of ordinary sketches and features. Change `plate_length`, and the part follows.
 
-It builds plates, brackets, stepped blocks, turned parts, and [flat parts from a screenshot](web-page.md#a-screenshot-of-a-flat-part), and refuses what it does not know. Then the parameters are still there, and you draw with them: type `plate_length` where SolidCraft asks for a length.
+It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, and refuses what it does not know. Then the parameters are still there, and you draw with them: type `plate_length` where SolidCraft asks for a length.
 
 **There is no release yet.** Who wants to try it builds it: see [below](#build-and-test).
 
@@ -10,7 +10,7 @@ It builds plates, brackets, stepped blocks, turned parts, and [flat parts from a
 
 1. In SolidCraft, open your design. On the **Model** tab, in the group **Plugins**, press **Sizes from a drawing**.
 2. Press **Browse** and choose the folder of the file, often Downloads. Type the name of the file. **Take the newest one:** when you save a second time, the browser gives the file another name, such as `drawing.pdf2sc (1).json`, and the old one stays beside it. Or open the file in a text editor, copy everything and paste it.
-3. Press **Show the sizes**. A table opens beside your design. Above it stands which file was opened, which page of the drawing it is, and what the title block says. Nothing in the design is changed yet.
+3. Press **Show the sizes**. A table opens beside your design. Above it stands which file was opened, the unit with the largest size in both units, such as "50 mm wide (1.97 in)", which page of the drawing it is, and what the title block says. **Is this size possible?** If not, the unit is wrong: change it on the web page and save again. It also says when nobody has chosen the unit. Nothing in the design is changed yet.
 4. Look at the last column, **Look at this**. Double-click a row to tick or untick it. To change a name, click the row and press **Rename**.
 5. Read the lines above the table: **what will be built and what not**, with the names and sizes, or why nothing can be built.
 6. Press **Build the part**. It makes the ticked parameters too. Or press **Make parameters**, if you only want those. One Undo takes all of it back.
@@ -25,18 +25,36 @@ It builds plates, brackets, stepped blocks, turned parts, and [flat parts from a
 
 | | |
 |---|---|
-| Plates and brackets | the outline with round and cut corners, steps, slots and windows that go through, holes that go through or have a depth, counterbores |
-| Flat parts from a clean picture | one closed outline of straight edges, with level, upright and sloping ones, and the thickness that you typed on the page |
+| Plates and brackets | the outline with round and cut corners, steps, slots and windows that go through, holes that go through or have a depth, counterbores, the holes of threads that go through |
+| Blocks with ribs | what the outlines of the views leave together: ribs that stand on a base, with sloping sides and rounded tops. The holes as in a plate |
+| Flat parts from a picture | one outline of straight edges, with round holes that go through, and the thickness that you typed on the page |
 | Turned parts | steps, chamfers and grooves outside; bores and grooves inside, when the drawing shows a section |
 
 - **Only from sizes that you confirmed.** It needs all of them: a size that is not ticked, or that has another value in your design, stops it, and it says which one.
-- **It needs the lines of the drawing.** They are in the file when the drawing is a PDF from a CAD program and you left the tick at step 5 of the page. From a picture they are in it only when the page has read the outline, and you pressed "All right". From any other scan or picture it builds nothing yet.
+- **It needs the lines of the drawing.** They are in the file when the drawing is a PDF from a CAD program and you left the tick at step 5 of the page. From a picture they are in it only when the page has read [a flat outline](web-page.md#a-picture-of-a-flat-part), and you pressed "Get the part". From any other scan or picture it builds nothing yet.
 - **Your names win.** A size without a name is called after what it is on the part, if that is known: `total_width`, `total_length`, `hole_1_diameter`, `hole_2_depth`.
+- **What it assumes is said, and you can change it.** Before you build and again in the result stands a line that begins with "Assumed":
+  - **A thread without a drill** (`4X #4-40 UNC-2B THRU`) gets the usual tap drill, for 75 % of the thread, from [two public tables](decisions/62-tap-drill.md). Its parameter is named after the thread: `thread_4_40_drill`. For another drill write it into the note on the web page (`#4-40 THRU, .0935 DRILL`), or change the parameter, before or after you build. A drill in the note has to lie between the core and the outside of its thread, and a thread that is not in the table needs its drill in the note; else it is a question. `4X` in the note says how many holes it is for. The holes on the drawing have to be as large as the thread can be: at its drill, its core or its outside. If a hole with a size and one without can both have the thread, it asks which one. The thread itself is not cut: the hole has the size of the drill.
+  - **`TYP`** counts for all equal rounds of its view that have no size of their own.
+  - **A round without a mark on the drawing** goes to the round that it fits, if there is only one. If more fit, it is a question.
+- **A size for reference, in brackets or with `REF`, is skipped,** and the panel names it. Only a round that has no other size, or a place that no other size gives, is made with it, and that is said too.
+- **The frame of the sheet, its title block and centering marks are no views.** The panel says how many lines it left out.
 - **Each place hangs on the parameters.** If the drawing gives a size twice, by itself and as a sum of others, the part goes by one of the two, and the panel says which one changes nothing.
 - **Nothing that is there is touched.** The part is one new body in the active component, named after its drawing.
 - **Then it is measured.** The plugin looks at the new part from the sides of the drawing, compares each line and each size with the file, and says the result. If something does not fit, nothing is built, and your design is as it was.
 
-It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, or with another word beside it such as `H7`, a depth in another unit than the drawing, views from which the shape is not clear, a projection that nobody has named, angles (except on a flat part), pockets and ribs, a plate with one view only and no size with the name `thickness`, a drawing without hidden lines where the part has some. Tolerances, threads and notes are not built, and that is said too.
+It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, or with a word beside it that it does not know, a depth in another unit than the drawing, views from which the shape is not clear, a projection that nobody has named, angles that are needed, pockets, threads that do not go through, a plate with one view only and no thickness, a drawing without hidden lines where the part has some. Notes are not built, and that is said too.
+
+### Tolerances
+
+- **They go onto the dimensions in the sketches:** `±0.1`, `+0.2 -0.1`, and the fit of a hole such as `H7`. A size without one of its own gets the general tolerance of the drawing, and it is called so. One that you only assumed on the page is called ASSUMED everywhere.
+- **The part has each size as it is written,** never the middle of its limits. For `.625 / .622` the plugin says which one the part has.
+- **A size for reference** that the part is made with is marked as such in SolidCraft, and a **basic size** (in a box) as exact. Neither gets a tolerance.
+- **Not every size has a dimension in a sketch.** A thickness, a depth, a radius and the diameters of a turned part have none: their tolerance stands only in the comment of the parameter. The result says how many were set and how many are only notes.
+- **A part that is built already** keeps the tolerances that it got. If they are others now, build it again.
+- **SolidCraft's own drawings and STEP files do not show them** up to version 0.71.0 ([its issue](https://github.com/tangency-labs/solidcraft/issues/39134)). Write them there yourself before a shop gets the file.
+
+Why so, and what was tried: [decision](decisions/57-tolerances.md).
 
 **A line can be taken for something else.** The plugin goes by the lines that are as wide as those your sizes stand at. Others inside of a view are mostly leaders. It says how many there are, before it builds and in the result: look whether one of them is an edge.
 
@@ -47,7 +65,8 @@ How well it does: [the numbers](results.md#the-plugin).
 - **Ticked at the start:** a size that is confirmed, new in the design, and without an open question. All others are shown and not ticked, and the last column says why: it is doubtful, it does not fit its marks on the drawing, its text is no plain number (`1.5 THK`) or can mean two things (`1,250`). A size that is not confirmed, has no number, or whose text says another number than its value cannot be ticked: correct it on the web page.
 - **Names** come from what you typed on the page: "plate length" gives `plate_length`. Without a name, a size is called after what it is on the part, or `length_1`, `diameter_2`, `radius_1`, `angle_1` when the part cannot be built. When a name is not as you typed it, the last column shows your words. A new name does not tick a row.
 - **The size stays as it stood on the drawing:** `2.40 in`, `3 7/16 in`, `120 mm`, `45 deg`.
-- **The comment** of the parameter holds the rest: the text on the drawing, the tolerance, how many times, what was corrected or doubtful, what does not fit, and which drawing. SolidCraft shows it but does not calculate with the tolerance.
+- **The comment** of the parameter holds the rest: the text on the drawing, the tolerance, how many times, what was corrected or doubtful, what does not fit, and which drawing.
+- **The general tolerance** stands above the table, with who said it: from the drawing, typed by a person, or ASSUMED. It changes no number. The last column says at each size what it gets from it, or why it gets none, and the comment has it too.
 - **Not in the table:** where the marks are, which view a size is in, and how sure a program was in percent. Look at them on the web page. A long text ends with `...`.
 
 ## The second time
@@ -62,7 +81,7 @@ When the design changed after the table was shown, nothing is done, and you look
 
 ## What it may do
 
-- In the design: list, add and change parameters, make sketches and one new body, and measure. The only thing that it deletes is a cut of its own, which it makes to look inside a turned part.
+- In the design: list, add and change parameters, make sketches and one new body, and measure. The only thing that it deletes is a cut of its own, which it makes to look at the part as the section on the drawing does.
 - Files: **SolidCraft gives it the right to read the whole folder that you choose, for that one run.** The right ends with the run and is not kept. The plugin opens only the file that you name. It is a folder because a plugin that works in the open design cannot ask SolidCraft for one file. If you do not want that, paste the text: then it can read no file at all.
 - No network: SolidCraft gives none to any plugin.
 - It keeps the sizes of the last file in SolidCraft's settings on your computer, so that the table knows them at the next click.
@@ -85,8 +104,6 @@ python3 -I ci/builds.py target/pdf2sc <empty folder>
 python3 -I ci/flat.py target/pdf2sc <empty folder>
 ```
 
-To install it, pack the folder `target/pdf2sc` as a zip file, and choose that file where SolidCraft installs plugins. It shows what the plugin may do and asks before it installs. We tried this only without a window, with the command `plugin.install`.
-
-Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [the flat part](decisions/31-outline-to-part.md).
+Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [flat parts](decisions/31-outline-to-part.md), [tolerances](decisions/57-tolerances.md). [test_precision.py](../tools/roundtrip/test_precision.py) follows made-up sheets from the text on the drawing to the measured part and the tolerances that SolidCraft has.
 
 These tests run without a window. How the form and the table look, and the right to a folder for one run, were not tested in the window of SolidCraft yet.

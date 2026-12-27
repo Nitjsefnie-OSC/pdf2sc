@@ -1,6 +1,7 @@
 //! Reads a file of dimensions, version 1 or 2, and refuses everything else with a plain message.
 //! Provenance: original code after docs/format.md and the schemas in format/ of this repository.
 
+use crate::with_picture::{WITH_PICTURE, has_picture, too_large};
 use crate::{rules, short};
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -41,6 +42,16 @@ impl Unit {
     }
 }
 
+/// Who said the unit of the drawing.
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum UnitFrom {
+    Person,
+    Drawing,
+    LastTime,
+    Default,
+}
+
 #[derive(Deserialize, Serialize, Clone, Copy, PartialEq, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Tolerance {
@@ -49,13 +60,13 @@ pub struct Tolerance {
 }
 
 /// A field that may be null but has to be there: serde alone takes a missing one for null.
-fn given<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
+pub fn given<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
     Option::deserialize(d)
 }
 
 /// A field that may be missing, but not null.
-fn maybe<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
-    String::deserialize(d).map(Some)
+fn maybe<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
 }
 
 /// A field that came with version 2: whether the file has it, and what it says. In version 1 it says nothing.
@@ -108,6 +119,11 @@ pub struct Drawing {
     pub turn: f64,
     #[serde(deserialize_with = "given")]
     pub unit: Option<Unit>,
+    /// None in a file from before it was added.
+    #[serde(default, deserialize_with = "maybe")]
+    pub unit_from: Option<UnitFrom>,
+    #[serde(default, deserialize_with = "maybe")]
+    pub general_tolerance: Option<crate::general::General>,
     #[serde(deserialize_with = "given")]
     pub scale: Option<Scale>,
     #[serde(default = "nothing")]
@@ -301,6 +317,8 @@ pub struct Dimension {
     pub unit: Option<Unit>,
     #[serde(deserialize_with = "given")]
     pub tolerance: Option<Tolerance>,
+    #[serde(default, deserialize_with = "maybe")]
+    pub role: Option<crate::general::Role>,
     pub count: f64,
     pub points: Vec<[f64; 2]>,
     #[serde(deserialize_with = "given")]
@@ -335,10 +353,11 @@ const OTHER: &str = "This is not a file of pdf2sc. Choose the file that the web 
 /// The file, checked against the format.
 pub fn read(bytes: &[u8]) -> Result<File, Refused> {
     let broken = |text: String| Refused::Broken(text);
+    if has_picture(bytes) {
+        return Err(Refused::NotForUs(WITH_PICTURE.into()));
+    }
     if bytes.len() > MAX_BYTES {
-        return Err(broken(
-            "The file is too large: a file of pdf2sc has at most 2 MB.".into(),
-        ));
+        return Err(broken(too_large(bytes).into()));
     }
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
     let head: Head = serde_json::from_slice(bytes).map_err(|e| {

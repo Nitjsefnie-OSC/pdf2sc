@@ -1,8 +1,9 @@
-// Finds the one closed outline of a clean picture of a flat part (#31): its edges are drawn heavier than all other lines, so
-// the ink across each line is weighed, the heavy ones are fitted by least squares and followed from corner to corner.
+// Finds the one closed outline of a clean picture of a flat part and its holes (#31): edges are drawn heavier than all other
+// lines, so the ink across each line is weighed, the heavy ones are fitted by least squares and followed from corner to corner.
 // Textbook methods (weighted line fit, a walk around a polygon). Original code.
 
 import { distance } from "./geometry.js";
+import { across, holesIn, smallRounds } from "./flat-holes.js";
 import { lineThrough } from "./scan-lines.js";
 
 const LEVEL = 0.35; // degrees: an edge that is less askew was meant to be level or upright
@@ -14,19 +15,6 @@ const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
 const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 
 export const none = (why, at = null) => ({ state: "none", why, at });
-
-// The ink across a line at a place: {n: how much, off: where its middle lies beside the place}. `n`ormal is a unit vector.
-function across({ w, h, g }, [x, y], [u, v], reach) {
-  let [sum, off] = [0, 0];
-  for (let s = -reach; s <= reach; s += 0.5) {
-    const [i, j] = [Math.round(x + u * s), Math.round(y + v * s)];
-    if (i < 0 || j < 0 || i >= w || j >= h) continue;
-    const ink = 255 - g[j * w + i];
-    sum += ink;
-    off += ink * s;
-  }
-  return { n: sum / 2, off: sum ? off / sum : 0 };
-}
 
 // How heavy a line is, pixel by pixel along it.
 function weigh(pic, { a, b }, reach) {
@@ -166,9 +154,9 @@ export function layOf(a, b) {
   return off < UNSURE + slack ? null : "slope";
 }
 
-// {state: "outline", corners, heavy, half} from the evened picture, its lines and circles: the corners clockwise as the
-// picture is seen, from the upper left one on. `half`: how far the ink of an edge reaches from its middle. Or {state: "none", why, at}.
-export function outlineOf(pic, { lines, rounds }, cap) {
+// {state: "outline", corners, holes: [{centre, radius}], heavy, half} from the evened picture, its lines and circles: the corners clockwise as the
+// picture is seen, from the upper left one on. `small`: pieces of ink that can be a small hole. `half`: how far the ink of an edge reaches from its middle. Or {state: "none", why, at}.
+export function outlineOf(pic, { lines, rounds }, cap, small = []) {
   const reach = Math.min(9, Math.max(4, 0.2 * cap));
   const weighed = lines.filter(({ a, b }) => distance(a, b) > 0.3 * cap).map((l) => ({ list: weigh(pic, l, reach) }));
   const above = parting(weighed, cap);
@@ -177,25 +165,18 @@ export function outlineOf(pic, { lines, rounds }, cap) {
   const loops = around(runs, 0.4 * cap).map((l) => ({ ...l, corners: l.loop.map(({ corner }) => corner) }));
   loops.sort((p, q) => Math.abs(area(q.corners)) - Math.abs(area(p.corners)));
   const [best] = loops;
-  // An edge that is a part of a circle, or a hole: what this module cannot do yet.
-  const round = rounds.find((c) => {
-    const n = Math.max(12, Math.round(c.sweep * 12));
-    const on = Array.from({ length: n }, (_, i) => {
-      const a = c.from + (c.sweep * (i + 0.5)) / n;
-      const way = [Math.cos(a), Math.sin(a)];
-      return across(pic, [c.centre[0] + way[0] * c.radius, c.centre[1] + way[1] * c.radius], way, Math.min(reach, 0.6 * c.radius)).n;
-    });
-    return c.sweep * c.radius > 1.2 * cap && c.radius > 0.4 * cap && on.filter((v) => v > above).length > 0.7 * n;
-  });
-  if (round) return none("round", round.centre);
+  const { holes, wrong } = holesIn(pic, [...rounds, ...smallRounds(pic, small, cap)], above, reach, cap, best?.corners);
+  if (wrong) return none(wrong.why, wrong.at);
   if (!best) return none("open");
   if (best.fork) return none("inside", best.fork);
   const used = new Set(best.loop.map(({ i }) => i));
-  const more = runs.find((r, i) => !used.has(i) && r.long > 1.6 * cap);
+  // Pieces of a hole can be found as short straight ones.
+  const onHole = (p) => holes.some((h) => Math.abs(distance(p, h.centre) - h.radius) < 3);
+  const more = runs.find((r, i) => !used.has(i) && r.long > 1.6 * cap && !r.ends.every(onHole));
   if (more) return none("more", more.ends[0]);
   let corners = area(best.corners) < 0 ? [...best.corners].reverse() : best.corners;
   const first = corners.reduce((m, p, i) => (p[0] + p[1] < corners[m][0] + corners[m][1] ? i : m), 0);
   corners = [...corners.slice(first), ...corners.slice(0, first)];
   const thick = median(best.loop.flatMap(({ run }) => run.points.map((p) => across(pic, p, [-run.way[1], run.way[0]], reach).n)));
-  return { state: "outline", corners, heavy: above, half: Math.min(reach, thick / 255 / 2 + 1) };
+  return { state: "outline", corners, holes, heavy: above, half: Math.min(reach, thick / 255 / 2 + 1) };
 }

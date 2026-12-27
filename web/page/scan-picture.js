@@ -4,14 +4,62 @@
 
 export const MOST_PIXELS = 18e6; // of the picture that is read; a larger one is made smaller first
 
-// Grey from the four bytes of a canvas. What is see-through is paper.
+// Is it light on dark, as many screens of CAD programs are? In each tile ink is what differs from the most of it: here
+// it is lighter. A shadow or a dark table around a sheet stands in few tiles, or is even within them.
+function isDark(g, w, h) {
+  const size = Math.max(16, Math.round(Math.max(w, h) / 60));
+  let [dark, lighter, darker, tiles] = [0, 0, 0, 0];
+  for (let y0 = 0; y0 < h; y0 += size) for (let x0 = 0; x0 < w; x0 += size) {
+    const seen = new Uint32Array(256);
+    let n = 0;
+    for (let y = y0; y < Math.min(h, y0 + size); y += 1) for (let x = x0; x < Math.min(w, x0 + size); x += 1) {
+      seen[g[y * w + x]] += 1;
+      n += 1;
+    }
+    let middle = 0;
+    for (let left = n / 2; (left -= seen[middle]) > 0;) middle += 1;
+    tiles += 1;
+    if (middle < 110) dark += 1;
+    for (let v = 0; v < 256; v += 1) if (Math.abs(v - middle) > 30) [lighter, darker] = v > middle ? [lighter + seen[v], darker] : [lighter, darker + seen[v]];
+  }
+  return dark > 0.5 * tiles && lighter > 2 * darker;
+}
+
+// Light on dark made dark on light: how far each pixel is from the most common color, in the color that differs most, so
+// that a blue or a red line counts like a white one. Each line is measured against the lightest pixel near to it, so that
+// grey letters come out as dark as white ones. What is hardly lighter than the ground, such as a grid, stays pale.
+const FAINT = 90;
+function turnedLight(rgba, w, h) {
+  const ground = [0, 1, 2].map((c) => {
+    const seen = new Uint32Array(256);
+    for (let k = c; k < rgba.length; k += 4) seen[rgba[k]] += 1;
+    return seen.indexOf(Math.max(...seen));
+  });
+  const far = new Uint8Array(w * h);
+  for (let i = 0, k = 0; i < far.length; i += 1, k += 4) far[i] = Math.max(Math.abs(rgba[k] - ground[0]), Math.abs(rgba[k + 1] - ground[1]), Math.abs(rgba[k + 2] - ground[2]));
+  // The largest of 5 x 5 pixels, first along the rows, then along the columns.
+  const most = (from, step, long) => {
+    const out = new Uint8Array(from.length);
+    for (let i = 0; i < from.length; i += 1) {
+      const at = step === 1 ? i % w : Math.floor(i / w);
+      let v = 0;
+      for (let d = Math.max(-2, -at); d <= Math.min(2, long - 1 - at); d += 1) v = Math.max(v, from[i + d * step]);
+      out[i] = v;
+    }
+    return out;
+  };
+  const near = most(most(far, 1, w), w, h);
+  return far.map((v, i) => 255 - (v * 255) / Math.max(FAINT, near[i]));
+}
+
+// Grey from the four bytes of a canvas. What is see-through is paper. `dark`: it was light on dark, and is turned.
 export function greyOf(rgba, w, h) {
   const g = new Uint8Array(w * h);
   for (let i = 0, k = 0; i < g.length; i += 1, k += 4) {
     const v = 0.299 * rgba[k] + 0.587 * rgba[k + 1] + 0.114 * rgba[k + 2];
     g[i] = v + ((255 - v) * (255 - rgba[k + 3])) / 255;
   }
-  return { w, h, g };
+  return isDark(g, w, h) ? { w, h, g: turnedLight(rgba, w, h), dark: true } : { w, h, g };
 }
 
 // The picture seen through `m`: the pixel (x, y) of the new one is the point m(x, y) of the old one.

@@ -17,8 +17,8 @@ console.warn = warn;
 pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(resolve(dirname(engine), "pdf.worker.min.mjs")).href;
 // By the address with the version that the modules use for each other (web/stamp.py).
 const version = (await readFile(join(built, "proposals.js"), "utf8")).match(/work\.js(\?[^"]*)?"/)[1] ?? "";
-const names = ["content.js", "linework.js", "read.js", "proposals.js", "work.js", "judge.js", "check.js", "schema.js"];
-const [{ content }, { linework, projection }, { readPage }, { propose, setUnit }, { app, newWork }, { agrees }, { problems, write }, { default: schemas }] = await Promise.all(names.map((name) => load(join(built, name), version)));
+const names = ["content.js", "linework.js", "read.js", "proposals.js", "filled-in.js", "work.js", "judge.js", "check.js", "schema.js"];
+const [{ content }, { linework, projection }, { readPage }, { propose }, { setUnit }, { app, newWork }, { agrees }, { problems, write }, { default: schemas }] = await Promise.all(names.map((name) => load(join(built, name), version)));
 
 await mkdir(out, { recursive: true });
 for (const file of files) {
@@ -34,8 +34,11 @@ for (const file of files) {
   const work = newWork({ sha256, kind: "pdf", pages: 1 }, 1, { width, height, unit: "pt" });
   app.work = work;
   propose(work, result);
-  const said = work.drawing.unit === null;
-  if (said) setUnit(work, "mm"); // the page asks, and the person answers
+  const said = work.drawing.unit_from !== "drawing";
+  if (said) { // the page has filled one in and asks for a look, and the person says mm
+    setUnit(work, "mm");
+    work.drawing.unit_from = "person";
+  }
   // A key is random on the page. Here it is made from the place in the list, so that a file written again is the same.
   for (const [i, d] of work.dimensions.entries()) {
     d.key = (i + 1).toString(16).padStart(16, "0");

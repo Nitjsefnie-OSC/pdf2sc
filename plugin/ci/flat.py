@@ -1,6 +1,6 @@
 """A flat part from its outline and its thickness (#31): python3 -I flat.py <package folder> <scratch folder> [solidcraft-cli]
 
-The plate of format/examples/flat-plate.pdf2sc.json, which web/tests/flat-paint.mjs draws. What SolidCraft measures is
+The plates of format/examples/flat-plate.pdf2sc.json and flat-holes.pdf2sc.json: web/tests/flat-paint.mjs draws them. What SolidCraft measures is
 compared with the corners as they are worked out here, by hand, from the numbers on the drawing. Original code."""
 import json
 import math
@@ -28,9 +28,18 @@ def by_hand(**other):
     return abs(twice) / 2 * s["thickness"], [width, height, s["thickness"]]
 
 
-def without(*names):
-    file = example("flat-plate")
-    file["dimensions"] = [d for d in file["dimensions"] if d["id"] not in names]
+def without(*texts, plate="flat-plate"):
+    """The plate without the sizes with these texts."""
+    file = example(plate)
+    assert all(sum(d["text"] == t for d in file["dimensions"]) == 1 for t in texts), texts
+    file["dimensions"] = [d for d in file["dimensions"] if d["text"] not in texts]
+    return file
+
+
+def changed(old, plate="flat-plate", **by):
+    file = example(plate)
+    (size,) = [d for d in file["dimensions"] if d["text"] == old]
+    size.update(by)
     return file
 
 
@@ -66,9 +75,9 @@ def each_size_moves_it(host):
 
 def from_the_slope(host):
     """The lower edge is not given: its right end follows from the slope's angle, from its length, or from both."""
-    cases = {"the angle": (("d4", "d6"), {}),
-             "the length": (("d6", "d10"), {"foot": 80 - math.sqrt(33.94**2 - 24**2)}),
-             "both": (("d3", "d6"), {"foot": 80 - 33.94 * math.cos(math.radians(45)),
+    cases = {"the angle": (("33.94", "44"), {}),
+             "the length": (("44", "135°"), {"foot": 80 - math.sqrt(33.94**2 - 24**2)}),
+             "both": (("20", "44"), {"foot": 80 - 33.94 * math.cos(math.radians(45)),
                                       "right_edge_2": 58 - 14 - 33.94 * math.sin(math.radians(45))})}
     for what, (gone, other) in cases.items():
         r, error = host.run(opened(without(*gone)), BUILD, MEASURE)
@@ -76,7 +85,7 @@ def from_the_slope(host):
         same(r[2]["bodies"][0], by_hand(**other), what)
     # The formula goes by the angle: at 120 degrees the slope is steeper than the drawn 45.
     steeper = ("parameters.change", {"name": "corner_angle", "expression": "120 deg"})
-    r, error = host.run(opened(without("d4", "d6")), BUILD, steeper, MEASURE)
+    r, error = host.run(opened(without("33.94", "44")), BUILD, steeper, MEASURE)
     assert error is None and not r[2].get("errors"), error
     same(r[3]["bodies"][0], by_hand(foot=80 - 24 / math.tan(math.radians(60))), "120 degrees")
 
@@ -91,8 +100,7 @@ def in_inches(host):
     same(r[2]["bodies"][0], by_hand(), "inches", 25.4)
 
 
-def refused(host):
-    """A size that is missing, open or does not fit: its name, and no part."""
+def refuses(host):
     def said(words, file):
         r, error = host.run(opened(file), BUILD, MEASURE, LIST)
         assert error is None, (words, error)
@@ -100,22 +108,65 @@ def refused(host):
         for text in (r[0]["part"]["text"], r[1]["status"]):
             assert text.startswith("The part cannot be built: ") and words in text, (words, text)
 
-    def changed(name, **by):
-        file = example("flat-plate")
-        next(d for d in file["dimensions"] if d["id"] == name).update(by)
-        return file
+    return said
 
-    said("a corner without a size", without("d9"))
-    said("a corner without a size", without("d4", "d6", "d10"))
-    said("do not add up", changed("d2", text="15", value=15))
-    said("do not add up", changed("d10", text="130°", value=130))
-    said("nobody has confirmed (thickness (10 mm))", changed("d11", confirmed=False))
-    said("nobody has confirmed (total_width (80 mm))", changed("d8", confirmed=False))
+
+def refused(host):
+    """A size that is missing, open or does not fit: its name, and no part."""
+    said = refuses(host)
+    said("a corner without a size", without("9"))
+    said("a corner without a size", without("33.94", "44", "135°"))
+    said("do not add up", changed("14", text="15", value=15))
+    said("do not add up", changed("135°", text="130°", value=130))
+    said("nobody has confirmed (thickness (10 mm))", changed("10", confirmed=False))
+    said("nobody has confirmed (total_width (80 mm))", changed("80", confirmed=False))
+
+
+# The same for the plate with holes: format/examples/flat-holes.pdf2sc.json.
+HOLES = {"hole": 9, "hole_2": 20, "total_width": 90, "total_height": 60, "thickness": 10}
+
+
+def with_holes(host):
+    """Four holes of 9 mm and one of 20 mm: what they take away, one Undo, and what moves with a size."""
+    def by_numbers(**other):
+        s = HOLES | other
+        bored = math.pi / 4 * (4 * s["hole"] ** 2 + s["hole_2"] ** 2)
+        size = [s["total_width"], s["total_height"], s["thickness"]]
+        return (size[0] * size[1] - bored) * size[2], size
+
+    r, error = host.run(opened(example("flat-holes")), BUILD, MEASURE, LIST, UNDO, MEASURE, LIST)
+    assert error is None, error
+    (body,) = r[2]["bodies"]
+    same(body, by_numbers(), "with holes")
+    assert body["closed"] and body["face_types"] == {"plane": 6, "cylinder": 5}, body
+    sizes = by_name(r[3])
+    assert {n: sizes[n]["value"] for n in HOLES} == HOLES, sizes
+    assert not r[5]["bodies"] and r[6]["count"] == 0, "one Undo takes all of it back"
+    for name, value in HOLES.items():
+        change = ("parameters.change", {"name": name, "expression": f"{value + 1} mm"})
+        r, error = host.run(opened(example("flat-holes")), BUILD, change, MEASURE)
+        assert error is None and not r[2].get("errors"), (name, error)
+        same(r[3]["bodies"][0], by_numbers(**{name: value + 1}), name)
+
+
+def holes_that_are_open(host):
+    """A hole whose size, number, depth or place the drawing does not give: its reason, and no part."""
+    said = refuses(host)
+    said("a size for another number of holes", changed("Ø9", "flat-holes", count=5))
+    said("a hole without a size of its own", changed("Ø9", "flat-holes", count=3))
+    said("a hole without a size of its own", without("Ø20", plate="flat-holes"))
+    said("a hole without a place", without("45", plate="flat-holes"))
+    said("neither THRU nor has a depth", changed("Ø20", "flat-holes", words=None))
+    deep = changed("Ø20", "flat-holes", words=None)
+    (hole,) = [d for d in deep["dimensions"] if d["text"] == "Ø20"]
+    deep["dimensions"].append(hole | {"id": "d12", "key": "000000000000000c", "kind": "note", "about": "depth", "belongs_to": hole["id"],
+                                      "name": None, "text": "5 DEEP", "value": None, "unit": None, "points": [[620, 330]]})
+    said("does not go through", deep)
 
 
 def main(package, scratch, cli="solidcraft-cli"):
     host = Host(cli, pathlib.Path(package).resolve(), pathlib.Path(scratch).resolve())
-    for test in (as_drawn, each_size_moves_it, from_the_slope, in_inches, refused):
+    for test in (as_drawn, each_size_moves_it, from_the_slope, in_inches, refused, with_holes, holes_that_are_open):
         test(host)
         print(f"{test.__name__}: ok", flush=True)
 

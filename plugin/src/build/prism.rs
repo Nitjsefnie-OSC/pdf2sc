@@ -3,14 +3,17 @@
 //! Provenance: original code, the same rules as tools/roundtrip/rebuild.py of this repository.
 
 use super::corners::{Side, outline, spot};
-use super::explain::{Floor, explained, hidden_too};
+use super::cut::cut;
+use super::explain::{Floor, explained, hidden_too, shown};
+use super::look_thread::threaded;
 use super::num::Num;
 use super::outer::{Loop, outer_loop};
 use super::page::{Arc, P, View};
 use super::places::{Round, Solver};
+use super::sheet::Section;
 use super::sides::{roles, runs, toward};
 use super::steps::{Cut, How, Script};
-use super::windows::{crossings, goes_through, windows_of};
+use super::windows::{crossings, goes_through, stands_up, windows_of};
 use super::{Draft, Given, Res, stop};
 use std::collections::BTreeSet;
 
@@ -26,7 +29,13 @@ struct Hole {
     circles: Vec<Side>,
 }
 
-pub fn prism(views: &mut [View], sizes: &[Given], first: bool) -> Res<Draft> {
+/// `hatched`: the number of the view that is a section.
+pub fn prism(
+    views: &mut [View],
+    sizes: &[Given],
+    first: bool,
+    hatched: Option<usize>,
+) -> Res<(Draft, Option<Section>)> {
     let front = roles(views, first)?;
     let views = &*views;
     if views.len() < 2 {
@@ -58,7 +67,7 @@ pub fn prism(views: &mut [View], sizes: &[Given], first: bool) -> Res<Draft> {
         ));
     }
     let part = Prism { solver, loops };
-    let mut script = Script::default();
+    let mut script = Script::new(sizes);
     let mut stepped = false;
     // The front view first: it makes the body, and the others cut it down.
     let others = (0..views.len()).filter(|v| *v != front);
@@ -82,12 +91,23 @@ pub fn prism(views: &mut [View], sizes: &[Given], first: bool) -> Res<Draft> {
     let mut draft = Draft::new(kind);
     part.told(&mut draft, front, stepped)?;
     let (mut floors, mut open) = (Vec::new(), Vec::new());
+    let mut in_section = Vec::new();
     for v in 0..views.len() {
-        let windows = windows_of(&views[v], &part.loops[v])?;
+        let mut windows = windows_of(&views[v], &part.loops[v])?;
+        // The plan of a rib is a closed loop as well, and the outlines have made it already.
+        let step = |l: &_| shown(&part.solver, &part.loops, v, l);
+        windows.retain(|w| {
+            let plain = w.arcs.is_empty() && w.lines.iter().all(step);
+            !(plain && stands_up(&part.solver, &part.loops, v, w))
+        });
         let mut used = part.loops[v].arcs();
         used.extend(windows.iter().flat_map(|w| w.arcs.iter().map(|a| a.id)));
         let lines: Vec<_> = windows.iter().flat_map(|w| w.lines.clone()).collect();
-        explained(&part.solver, &part.loops, v, &lines)?;
+        if hatched == Some(v) {
+            in_section = lines; // the floors of the holes are not known yet
+        } else {
+            explained(&part.solver, &part.loops, v, &lines)?;
+        }
         let inside = rounds[v].iter().filter(|r| !used.contains(&r.arc.id));
         for hole in part.holes(v, inside, &mut floors)? {
             part.drill(v, hole, &mut script, &mut draft);
@@ -111,9 +131,18 @@ pub fn prism(views: &mut [View], sizes: &[Given], first: bool) -> Res<Draft> {
             ));
         }
     }
-    hidden_too(&part.solver, &part.loops, &floors, &open)?;
+    let mut section = None;
+    if let Some(v) = hatched {
+        let (lines, at) = cut(&part.solver, &part.loops, v, &floors)?;
+        in_section.extend(lines);
+        explained(&part.solver, &part.loops, v, &in_section)?;
+        section = at;
+    }
+    let threads = threaded(views, sizes);
+    hidden_too(&part.solver, &part.loops, &floors, &open, &threads)?;
+    draft.tolerated = script.tolerated.into_iter().collect();
     draft.steps = script.steps;
-    Ok(draft)
+    Ok((draft, section))
 }
 
 impl Prism<'_> {
@@ -208,24 +237,27 @@ impl Prism<'_> {
         let role = self.solver.views[view].role;
         let given = &self.solver.sizes[hole.given];
         let n = draft.next_hole();
-        let what = match hole.circles.len() {
+        let mut what = match hole.circles.len() {
             1 => format!("hole {n}"),
             many => format!("hole {n} ({many} times)"),
         };
-        script.extrude(
-            role,
-            &hole.circles,
-            &hole.cut,
-            How::Cut,
-            &format!("hole {n}"),
-        );
+        let mut name = format!("hole {n}");
+        let mut plain = format!("hole_{n}_{}", given.what());
+        if let Some(tap) = &given.tap {
+            what += &format!(" for the thread {}, drilled", tap.name);
+            name += &format!(
+                ", thread {}",
+                tap.name.replace('/', "_").trim_start_matches('#')
+            );
+            plain = tap.role();
+        } else if given.wider {
+            what += ", the wide end of a counterbore";
+        }
+        script.extrude(role, &hole.circles, &hole.cut, How::Cut, &name);
         let deep = given.depth.as_ref();
         let far = deep.map_or("through".into(), |d| format!("{{{}}} deep", d.size));
         draft.will.push(format!("{what}: {}, {far}", given.name()));
-        draft
-            .roles
-            .entry(given.size)
-            .or_insert_with(|| format!("hole_{n}_{}", given.what()));
+        draft.roles.entry(given.size).or_insert(plain);
         if let Some(d) = deep {
             let name = format!("hole_{n}_depth");
             draft.roles.entry(d.size).or_insert(name);
@@ -247,6 +279,14 @@ impl Prism<'_> {
                 "a circle that is neither THRU nor has a depth",
                 &given.name(),
             ));
+        }
+        let inner = |c: &&Arc| {
+            c.whole()
+                && c.radius < arc.radius - 0.5
+                && super::page::dist(c.centre, arc.centre) < 1.0
+        };
+        if given.wider && !self.solver.views[view].arcs.iter().any(|c| inner(&c)) {
+            return Err(stop("a counterbore without the hole in it", &given.name()));
         }
         if through && given.depth.is_some() {
             return Err(stop("a hole that is THRU and has a depth", &given.name()));

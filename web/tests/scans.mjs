@@ -1,62 +1,60 @@
 // Measures the reader of scans (#4, #5, #6) on pictures whose true sizes are known: the drawings of tests/drawings,
 // painted by the built page itself in headless Chrome and made worse (scan-worse.mjs), and two scans of a book of the
 // US Navy (tests/scans). It fails when a size comes without a mark, or when the numbers get worse than in KNOWN.
+// When a sheet does not prove which way is up, the reader asks, and here it gets the answer: "asked" counts these.
 // Usage: node web/tests/scans.mjs <built page> <folder> <chrome> <number of the kind, or "public"> [-v]
 // Original code, no packages.
 
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { begin } from "./hands.mjs";
-import { recognizer } from "./recognizer.mjs";
+import { painter, readScan, recognizer } from "./scan-hands.mjs";
+import { circle } from "../page/geometry.js";
 import { add, count, HEAD, row, zero } from "./scan-count.mjs";
 import { KINDS, placeOn } from "./scan-worse.mjs";
 
 const verbose = process.argv.includes("-v");
-const [dir, , , which] = process.argv.slice(2);
+const which = process.argv[5];
 // At least so many right, at most so many wrong without a doubt of their own: a little below what was measured.
-const KNOWN = [[109, 0], [107, 0], [107, 0], [105, 0], [100, 0], [96, 0], [99, 0], [98, 0], [84, 0]];
+const KNOWN = [[130, 0], [128, 0], [129, 0], [127, 0], [118, 0], [115, 0], [120, 0], [120, 0], [106, 0], [129, 0], [129, 0], [129, 0], [114, 0], [110, 0]];
 const PUBLIC = { clevis: [0, 0], pivot: [4, 0] };
 
-const load = (name) => import(pathToFileURL(resolve(dir, name)).href);
-const { readScan } = await load("scan.js");
-
-// Has the page itself paint a file: {w, h, g}, at so many dots per inch, or as a picture is.
-async function painter() {
-  const h = await begin("scans", { width: 500, height: 400 });
-  const engine = (await readFile(join(dir, "app.js"), "utf8")).match(/engine\.js\?v=[\w.-]+/)[0];
-  const paint = async (file, kind, dpi) => {
-    const bytes = (await readFile(file)).toString("base64");
-    const [w, height, text] = await h.run(`(async () => {
-      const engine = await import(new URL("${engine}", location.href).href);
-      const bytes = Uint8Array.from(atob("${bytes}"), (c) => c.charCodeAt(0));
-      await engine.openDrawing(new Blob([bytes]), "${kind}");
-      const page = await engine.openPage(1);
-      const k = ${dpi ? `${dpi} / 72` : 1};
-      const [w, h] = [Math.round(page.width * k), Math.round(page.height * k)];
-      const c = new OffscreenCanvas(w, h).getContext("2d");
-      c.drawImage(await engine.openDetail([k, 0, 0, k, 0, 0], w, h), 0, 0);
-      const { data } = c.getImageData(0, 0, w, h);
-      let text = "";
-      const g = new Uint8Array(w * h).map((_, i) => 0.299 * data[4 * i] + 0.587 * data[4 * i + 1] + 0.114 * data[4 * i + 2] + 0.5);
-      for (let i = 0; i < g.length; i += 32768) text += String.fromCharCode(...g.subarray(i, i + 32768));
-      return [w, h, btoa(text)];
-    })()`);
-    return { w, h: height, g: new Uint8Array(Buffer.from(text, "base64")) };
-  };
-  return { paint, end: () => h.end() };
-}
-
-const recognize = await recognizer(dir);
+const recognize = await recognizer();
 const { paint, end } = await painter();
+const clear = [0, 1, 9, 10, 11].includes(Number(which)); // where a circle is drawn as a whole
 const lines = [];
 let slow = 0;
-function measure(name, sizes, pic, dpi, at, near) {
+let asked = 0;
+// Is there ink at this place of the page, or beside it?
+const inked = ({ w, h, g }, dpi, [x, y]) => {
+  const [px, py] = [x, y].map((v) => Math.round((v * dpi) / 72));
+  for (let i = -2; i <= 2; i += 1) for (let k = -2; k <= 2; k += 1) if (px + i >= 0 && px + i < w && py + k >= 0 && py + k < h && g[(py + k) * w + px + i] < 170) return true;
+  return false;
+};
+// The other holes that a count means stand where a circle is drawn, also on a sheet that lies on its side.
+let holes = 0;
+function rings(name, sizes, pic, dpi) {
+  for (const s of sizes.filter((x) => x.alike?.length)) {
+    const { radius } = circle(...s.points);
+    for (const [x, y] of s.alike) {
+      const hit = Array.from({ length: 24 }, (_, i) => inked(pic, dpi, [x + radius * Math.cos(i * 0.2618), y + radius * Math.sin(i * 0.2618)])).filter(Boolean).length;
+      assert.ok(hit >= 20, `${name}: no circle at ${x}, ${y}, which ${s.count}x ${s.text} means`);
+      holes += 1;
+    }
+  }
+}
+function measure(name, sizes, pic, dpi, at, near, upright = 0) {
   const start = performance.now();
-  const got = readScan(pic, { width: (pic.w * 72) / dpi, height: (pic.h * 72) / dpi, unit: "pt" }, recognize);
+  const page = { width: (pic.w * 72) / dpi, height: (pic.h * 72) / dpi, unit: "pt" };
+  let got = readScan(pic, page, recognize);
+  if (got.state === "way") {
+    asked += 1;
+    assert.equal(got.sizes.length, 0, `${name}: no size before it is known which way is up`);
+    got = readScan(pic, page, recognize, upright);
+  }
   slow = Math.max(slow, performance.now() - start);
+  assert.equal(((Math.round(-got.turn / 90) % 4) + 4) % 4, upright, `${name}: read upright`);
   assert.ok(got.sizes.every((s) => s.crop?.w > 0), `${name}: a piece of the picture for each size`);
+  if (clear) rings(name, got.sizes, pic, dpi);
   const n = count(sizes, got, at, near, (s) => lines.push(`  ${name}: ${s}`));
   assert.equal(n.silent, 0, `${name}: a size without a mark`);
   return n;
@@ -79,14 +77,15 @@ try {
     let all = zero();
     for (const file of files) {
       const pic = make(await paint(new URL(`../../tests/drawings/${file}`, import.meta.url).pathname, "pdf", dpi), dpi);
-      all = add(all, measure(file, truth[file.replace(".pdf", "")].sizes, pic, dpi, placeOn(KINDS[which], (pic.w * 72) / dpi, (pic.h * 72) / dpi), 16));
+      all = add(all, measure(file, truth[file.replace(".pdf", "")].sizes, pic, dpi, placeOn(KINDS[which], (pic.w * 72) / dpi, (pic.h * 72) / dpi), 16, (Number(KINDS[which][3]) || 0) >= 90 ? KINDS[which][3] / 90 : 0));
     }
+    if (clear) assert.ok(holes >= 10, `only ${holes} holes are known by a count`);
     if (which === "0") console.log(HEAD);
     console.log(row(name, all));
     const [right, bare] = KNOWN[which];
     assert.ok(all.right + all.rightDoubt >= right && all.wrongBare <= bare, `${name}: worse than before`);
   }
-  console.log(`scans ${which}: ok, the slowest took ${Math.round(slow)} ms`);
+  console.log(`scans ${which}: ok, asked which way is up ${asked} times, the slowest took ${Math.round(slow)} ms`);
 } finally {
   if (verbose) console.log(lines.join("\n"));
   await end();

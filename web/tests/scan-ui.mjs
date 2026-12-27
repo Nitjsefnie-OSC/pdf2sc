@@ -5,8 +5,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { deflateSync } from "node:zlib";
-import { pages, png } from "./files.mjs";
+import { pages } from "./files.mjs";
 import { fits, sleep, test } from "./hands.mjs";
+import { paintIn, pngOf } from "./scan-hands.mjs";
 import { greyed } from "./scan-worse.mjs";
 
 const drawing = (name) => new URL(`../../tests/drawings/${name}.pdf`, import.meta.url).pathname;
@@ -16,29 +17,7 @@ const open = async (h, file) => {
 };
 
 // The page paints a drawing by itself, and that picture becomes the scan: {w, h, g}.
-async function scanOf(h, name, dpi) {
-  const bytes = (await readFile(drawing(name))).toString("base64");
-  const engine = (await readFile(new URL(`file://${h.dir}/app.js`), "utf8")).match(/engine\.js\?v=[\w.-]+/)[0];
-  const [w, high, text] = await h.run(`(async () => {
-    const engine = await import(new URL("${engine}", location.href).href);
-    await engine.openDrawing(new Blob([Uint8Array.from(atob("${bytes}"), (c) => c.charCodeAt(0))]), "pdf");
-    const page = await engine.openPage(1);
-    const k = ${dpi} / 72;
-    const [w, h] = [Math.round(page.width * k), Math.round(page.height * k)];
-    const c = new OffscreenCanvas(w, h).getContext("2d");
-    c.drawImage(await engine.openDetail([k, 0, 0, k, 0, 0], w, h), 0, 0);
-    const { data } = c.getImageData(0, 0, w, h);
-    let text = "";
-    for (let i = 0; i < w * h; i += 32768) text += String.fromCharCode(...Array.from({ length: Math.min(32768, w * h - i) }, (_, n) => data[4 * (i + n)]));
-    return [w, h, btoa(text)];
-  })()`);
-  return { w, h: high, g: new Uint8Array(Buffer.from(text, "base64")) };
-}
-const pngOf = ({ w, h, g }) => {
-  const rows = Buffer.alloc((w + 1) * h);
-  for (let y = 0; y < h; y += 1) rows.set(g.subarray(y * w, (y + 1) * w), y * (w + 1) + 1);
-  return png(w, h, rows);
-};
+const scanOf = async (h, name, dpi) => paintIn(h, await readFile(drawing(name)), "pdf", dpi);
 const pieces = (h) => h.run(`[...document.querySelectorAll("#list .row")].map((b) => { const c = b.querySelector("canvas.piece"); if (!c) return null; const { data } = c.getContext("2d").getImageData(0, 0, c.width, c.height); return { w: c.width, h: c.height, high: c.getBoundingClientRect().height, dark: data.filter((v, i) => i % 4 === 0 && v < 110).length }; })`);
 
 await test("a scan is read and compared", {}, async (h) => {
@@ -50,13 +29,10 @@ await test("a scan is read and compared", {}, async (h) => {
   assert.match(await h.text("scale-now"), /not set yet/, "the scale is never set by itself");
   await h.picture("1-scan-scale");
   await fits(h, "step 1 of a scan");
-  // The unit and the scale are one press of the person.
+  // The scale is one press of the person. The unit is filled in and says why (#30).
+  assert.match(await h.text("unit-why"), /please check/);
   assert.match(await h.text("use-lines"), /^Set the scale from the lengths/);
   await h.click("use-lines");
-  if (/First choose/.test(await h.text("status"))) {
-    await h.run(`document.querySelector('[name="unit"][value="mm"]').click()`);
-    await h.click("use-lines");
-  }
   await h.says("The scale is set.");
 
   await h.click("to-2");
@@ -64,10 +40,15 @@ await test("a scan is read and compared", {}, async (h) => {
   assert.ok(rows.length >= 6, rows.join("\n"));
   for (const r of rows) assert.match(r, /Read from a scan, not confirmed: compare it with the picture/);
   assert.equal(await h.run(`${h.id("confirm-all")}.hidden`), true, "no size of a scan is confirmed together with others");
+  // As calm as a PDF: one line says what is left, one line in each row that it is from a scan, and the tools are closed.
+  assert.match(await h.text("left"), new RegExp(`^${rows.length} sizes(?: and notes)? read from this scan\\. Look at ${rows.length}\\.`));
+  assert.ok(!/one press/.test(await h.text("left")));
+  assert.equal(await h.run(`${h.id("by-tool")}.open`), false);
+  for (const r of rows) assert.equal(r.match(/not confirmed/g).length, 1, r);
   for (const p of await pieces(h)) assert.ok(p && p.w > 30 && p.high >= 30 && p.dark > 20, `a piece of the picture with ink: ${JSON.stringify(p)}`);
   await h.picture("2-scan-list");
   await h.run(`document.querySelector("#list .row").click()`);
-  assert.equal(await h.run(`document.querySelectorAll("#doubt-piece canvas").length`), 1);
+  assert.ok(await h.run(`document.querySelector("#doubt-piece canvas").getBoundingClientRect().height`) >= 40, "the piece is seen in the form too");
   assert.match(await h.text("doubt-text"), /^Read from a scan: .*Compare each digit, the decimal point/);
   await h.picture("3-scan-one");
   await fits(h, "a size of a scan");

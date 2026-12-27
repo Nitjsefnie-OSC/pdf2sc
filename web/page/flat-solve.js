@@ -2,19 +2,27 @@
 // place; each size ties two places together, and a slope ties them by its length and its angle. What follows from the sizes
 // is followed until nothing new comes. The picture only says on which side a corner lies. School geometry. Original code.
 
-import { distance } from "./geometry.js";
+import { circle, distance } from "./geometry.js";
 import { layOf } from "./flat-edges.js";
 import { legOf, longOf, minusOf, nothing, plus, sizeOf, sizeSum, slopeOf, times, turned } from "./flat-sum.js";
 
 const AXES = ["x", "y"];
 const K = { x: 0, y: 1 };
+// How far a number may be from what its line measures: pixels, and a little for the stretch of the picture.
+const SLIP = { pixels: 1.2, round: 2, share: 0.004, degrees: 0.5 };
+export const fitsLine = (value, { kind, long }, perUnit) => (kind === "angle" ? Math.abs(value - long) <= SLIP.degrees
+  : Math.abs(value * perUnit - measureOf(kind, long)) <= Math.max(kind === "length" ? SLIP.pixels : SLIP.round, SLIP.share * long));
+// A round is as long as its diameter; the size of a radius is half of it.
+export const measureOf = (kind, long) => (kind === "radius" ? long / 2 : long);
 const full = (a, by) => ((a % by) + by) % by;
 
-// {corners, sides: [{a, b, lay}], levels: {x: [level of each corner], y}, at: {x: [pixels of each level], y}}, or null when a
-// picture cannot say whether an edge is level. Corners that share a level are put exactly on it.
-export function shapeOf(found) {
-  const n = found.length;
-  const sides = found.map((p, i) => ({ a: i, b: (i + 1) % n, lay: layOf(p, found[(i + 1) % n]) }));
+// {n, corners, sides: [{a, b, lay}], levels: {x: [level of each corner], y}, at: {x: [pixels of each level], y}}, or null when a
+// picture cannot say whether an edge is level. Corners that share a level are put exactly on it. Behind the `n` corners come
+// the middles of the holes, each with levels of its own: that two of them stand in one line has to be said.
+export function shapeOf(outline, holes = []) {
+  const n = outline.length;
+  const found = [...outline, ...holes.map((h) => h.centre)];
+  const sides = outline.map((p, i) => ({ a: i, b: (i + 1) % n, lay: layOf(p, outline[(i + 1) % n]) }));
   if (sides.some(({ lay }) => !lay)) return null;
   const levels = {};
   const at = {};
@@ -30,12 +38,12 @@ export function shapeOf(found) {
       return all.reduce((s, v) => s + v, 0) / all.length;
     });
   }
-  return { sides, levels, at, corners: found.map((_, i) => AXES.map((axis) => at[axis][levels[axis][i]])) };
+  return { n, holes, sides, levels, at, corners: found.map((_, i) => AXES.map((axis) => at[axis][levels[axis][i]])) };
 }
 
 // What the sizes tie together. A size: {id, value, text, tie}; a tie is one of
 // {axis, from, to}: from one level to the next one, in the direction of the pixels; {slant: [corner, corner]};
-// {angle: {sides: [i, k], sweep}}: clockwise from side i to side k; {same: {axis, a, b}}: two levels are one.
+// {angle: {sides: [i, k], sweep}}: clockwise from side i to side k; {round: hole}: across a hole, no place follows from it; {same: {axis, a, b}}: two levels are one.
 class Net {
   constructor(shape, sizes, slack) {
     Object.assign(this, { shape, edges: { x: [], y: [] }, slants: new Map(), ways: new Map() });
@@ -135,6 +143,7 @@ class Net {
 
   // What a tie measures, from the sizes; null when they do not say it.
   valueOf(tie) {
+    if (tie.round !== undefined) return null;
     if (tie.axis) return this.way(tie.axis, tie.from, tie.to);
     if (tie.slant) {
       const [dx, dy] = AXES.map((axis) => this.between(axis, ...tie.slant));
@@ -185,12 +194,14 @@ function tieOfLevels({ levels, at }, axis, a, b) {
 }
 
 // How long a tie is in the picture: pixels, or degrees.
-export function pixelsOf({ at, corners }, tie) {
+export function pixelsOf({ at, corners, holes }, tie) {
+  if (tie.round !== undefined) return 2 * holes[tie.round].radius;
   if (tie.axis) return Math.abs(at[tie.axis][tie.to] - at[tie.axis][tie.from]);
   return tie.slant ? distance(...tie.slant.map((c) => corners[c])) : tie.angle.sweep;
 }
 
 export function sameTie(p, q) {
+  if (p.round !== undefined || q.round !== undefined) return p.round === q.round;
   if (p.axis) return p.axis === q.axis && p.from === q.from && p.to === q.to;
   if (p.slant) return Boolean(q.slant) && [...p.slant].sort().join() === [...q.slant].sort().join();
   return Boolean(q.angle) && Boolean(p.angle) && p.angle.sides.join() === q.angle.sides.join();
@@ -198,6 +209,11 @@ export function sameTie(p, q) {
 
 // Which corners or edges a dimension line measures, or null when that is not clear. `reach`: how far a tip may be off.
 export function tieOf(shape, mark, reach) {
+  if (["diameter", "radius"].includes(mark.kind)) {
+    const c = circle(...mark.points);
+    const near = c ? shape.holes.findIndex((h) => distance(h.centre, c.centre) < reach && Math.abs(h.radius - c.radius) < reach) : -1;
+    return near < 0 ? null : { round: near };
+  }
   if (mark.kind === "angle") {
     // The arrows say which angle is meant, the edges how large it is.
     const [from, to] = mark.sides.map((s) => shape.sides[s]).map(({ a, b }) => (Math.atan2(shape.corners[b][1] - shape.corners[a][1], shape.corners[b][0] - shape.corners[a][0]) * 180) / Math.PI);

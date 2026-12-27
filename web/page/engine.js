@@ -18,7 +18,7 @@ export const LIMITS = {
 };
 const SECONDS = { init: 60, start: 30, page: 30, detail: 20, read: 20, scan: 120 };
 // The modules that read a page, each after the ones that it imports.
-const READING = ["geometry.js", "values.js", "read-near.js", "read-limits.js", "read-texts.js", "read-words.js", "read-lines.js", "read-sheet.js", "read-join.js", "read-bare.js", "read-notes.js", "read-beside.js", "in-sight.js", "content.js", "linework.js", "read.js", "scan-picture.js", "scan-words.js", "scan-thin.js", "scan-lines.js", "scan-arrows.js", "scan-digits.js", "scan-letters.js", "scan-ocr.js", "scan-beside.js", "scan-crop.js", "scan-doubt.js", "scan.js", "flat-sum.js", "flat-edges.js", "flat-marks.js", "flat-read.js", "flat-solve.js", "flat.js", "pictures.js"];
+const READING = ["geometry.js", "values.js", "read-near.js", "read-arcs.js", "read-brackets.js", "read-level.js", "read-limits.js", "read-texts.js", "read-words.js", "read-unit.js", "read-callouts.js", "read-count.js", "read-times.js", "read-lines.js", "read-sheet.js", "read-own.js", "read-join.js", "read-bare.js", "read-notes.js", "read-beside.js", "read-limited.js", "read-general.js", "read-title.js", "in-sight.js", "content.js", "linework.js", "read.js", "scan-picture.js", "scan-words.js", "scan-thin.js", "scan-lines.js", "scan-arrows.js", "scan-digits.js", "scan-letters.js", "scan-ocr.js", "scan-beside.js", "scan-crop.js", "scan-doubt.js", "scan-way.js", "scan.js", "flat-sum.js", "flat-holes.js", "flat-edges.js", "flat-more.js", "flat-solve.js", "flat.js", "pictures.js"];
 
 let assets = null;
 let worker = null;
@@ -111,8 +111,8 @@ export async function openDrawing(blob, kind) {
 
 export const openPage = (number) => call("page", { number });
 export const readPage = () => call("read", {});
-// The same from the picture of the page (scan.js), with the text recognition.
-export const readScan = () => call("scan", assets.scan);
+// The same from the picture of the page (scan.js), with the text recognition. `quarter`: how a person has turned it.
+export const readScan = (quarter = null) => call("scan", { ...assets.scan, quarter });
 export const openDetail = (matrix, width, height) => call("detail", { matrix, width, height });
 
 const starts = (b, ...bytes) => bytes.every((x, i) => b[i] === x);

@@ -1,8 +1,8 @@
-// A flat outline from a picture to its true corners (#31), on drawings that are painted here. Each size in turn is taken
-// away, blurred, or stands wrong: the same part has to come out, or a question. A value that is wrong and that nobody
+// A flat outline from a picture to its true corners and holes (#31), on drawings that are painted here. Each size in turn is
+// taken away, blurred, or stands wrong: the same part has to come out, or a question. A value that is wrong and that nobody
 // asked about is the worst fault, so it is looked for each time. Original code.
-// Run: node web/tests/flat.mjs <built page> [gone|bare|blurred|wrong|few|file|others] [--say] [--write]
-// --write: puts the file of the plate into format/examples, for the tests of the plugin.
+// Run: node web/tests/flat.mjs <built page> [gone|bare|blurred|wrong|few|holes|proof|file|others] [--say] [--write]
+// --write: puts the files of the two plates into format/examples, for the tests of the plugin.
 
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
@@ -11,26 +11,30 @@ import { pathToFileURL } from "node:url";
 import { problems, read as readWork, write } from "../../format/check.js";
 import { fileOf } from "../page/flat-file.js";
 import { readFlat } from "../page/flat.js";
+import { nextOf } from "../page/flat-next.js";
 import { begin, settle } from "../page/flat-state.js";
-import { area, paint, PLATE } from "./flat-paint.mjs";
+import { typedSize } from "../page/flat-typed.js";
+import { area, HOLES, paint, PLATE } from "./flat-paint.mjs";
 import { person } from "./flat-person.mjs";
-import { recognizer } from "./recognizer.mjs";
+import { readScan, recognizer } from "./scan-hands.mjs";
 
 const [dir = "target/web-page", only] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const schema = async (n) => JSON.parse(await readFile(new URL(`../../format/pdf2sc-${n}.schema.json`, import.meta.url), "utf8"));
 const schemas = { 1: await schema(1), 2: await schema(2) };
 globalThis.document = { getElementById: () => null };
 const { newWork } = await import(pathToFileURL(resolve(dir, "work.js")).href);
-const EXAMPLE = new URL("../../format/examples/flat-plate.pdf2sc.json", import.meta.url);
 const say = process.argv.includes("--say");
-// The example with each point in one line: files here stay under 400 lines.
+// The examples with each point in one line: files here stay under 400 lines.
 const short = (text) => text.replace(/\[\s+([-\d.]+),\s+([-\d.]+)\s+\]/g, "[$1, $2]");
-const recognize = await recognizer(dir);
-const down = (corners) => {
+const recognize = await recognizer();
+// As the picture has it: y down, from the upper left corner of the part.
+function truthOf({ corners, holes = [] }) {
   const top = Math.max(...corners.map(([, y]) => y));
   const left = Math.min(...corners.map(([x]) => x));
-  return corners.map(([x, y]) => [x - left, top - y]);
-};
+  const down = ([x, y]) => [x - left, top - y];
+  const all = holes.map(({ at, d }) => ({ centre: down(at), radius: d / 2, equal: holes.filter((h) => h.d === d).length }));
+  return { corners: corners.map(down), holes: all.sort((p, q) => p.centre[1] - q.centre[1] || p.centre[0] - q.centre[0]) };
+}
 // The part with other sizes: `by(size, i)` gives what is there instead, or null for nothing.
 const other = (part, by) => ({ ...part, sizes: part.sizes.map(by).filter(Boolean) });
 const but = (part, i, change) => other(part, (s, k) => (k === i ? change && { ...s, ...change } : s));
@@ -39,25 +43,33 @@ const ONE_OVER = but(PLATE, 9, null);
 const PARTS = [["two over", PLATE], ["one over", ONE_OVER]];
 const NEEDED = [0, 5]; // nothing repeats these two sizes
 
+// As the page does it, when the person has said that the picture stands upright.
+function flatOf(pic) {
+  let seen = null;
+  const result = readScan(pic, { width: pic.w, height: pic.h, unit: "px" }, recognize, 0, (found) => { seen = found; });
+  return seen ? readFlat(result, seen) : { state: "none", why: result.state };
+}
 const read = (part) => {
   const { pic } = paint(part);
-  const flat = { ...readFlat(pic, recognize), page: { width: pic.w, height: pic.h, unit: "px" } };
+  const flat = flatOf(pic);
   assert.equal(flat.state, "outline", `declined: ${flat.why}`);
-  return flat;
+  return { ...flat, page: { width: pic.w, height: pic.h, unit: "px" } };
 };
 
-// Reads it, plays the person, and compares each corner with the true part. Gives the questions.
+// Reads it, plays the person, and compares each corner and hole with the true part. Gives the questions.
 function run(part, what) {
   const flat = read(part);
-  const { asked, wrong, now, state } = person(flat, down(part.corners));
-  if (say) console.log(what, "|", asked.join() || "-", "|", now.list.filter((r) => r.how !== "read").map((r) => `${r.id} ${r.how} ${r.text}${r.reason ? ` = ${r.reason}` : ""}`).join("; "));
+  const truth = truthOf(part);
+  assert.equal(flat.holes.length, truth.holes.length, `${what}: holes`);
+  const { asked, looks, wrong, now, state } = person(flat, truth);
+  if (say) console.log(what, "|", asked.join() || "-", "|", looks, "looks |", now.list.filter((r) => r.how !== "right").map((r) => `${r.id} ${r.how} ${r.text}${r.reason ? ` = ${r.reason}` : ""}`).join("; "));
   assert.deepEqual(wrong, [], `${what}: ${asked}`);
   assert.ok(now.done, `${what}: not done`);
   const is = now.corners.map((c) => c.map((s) => s.value));
   // A slope of 24 by 24 stands there as 33.94.
-  down(part.corners).forEach((want, i) => want.forEach((v, k) => assert.ok(Math.abs(v - is[i][k]) < 0.02, `${what}: corner ${i} is at ${is[i]}, not ${want}`)));
-  assert.ok(Math.abs(area(is) - area(part.corners)) < 2, `${what}: area ${area(is)}`);
-  return { asked, flat, state, now };
+  [...truth.corners, ...truth.holes.map((h) => h.centre)].forEach((want, i) => want.forEach((v, k) => assert.ok(Math.abs(v - is[i][k]) < 0.02, `${what}: place ${i} is at ${is[i]}, not ${want}`)));
+  assert.ok(Math.abs(area(is.slice(0, part.corners.length)) - area(part.corners)) < 2, `${what}: area`);
+  return { asked, looks, flat, state, now };
 }
 
 // The file that the page saves for it, checked against docs/format.md.
@@ -69,6 +81,12 @@ function fileFor({ flat, state, now }) {
   assert.deepEqual(problems(work, schemas), []);
   assert.deepEqual(readWork(new TextEncoder().encode(write(work)), schemas).file, work);
   return work;
+}
+
+async function example(name, work) {
+  const at = new URL(`../../format/examples/${name}.pdf2sc.json`, import.meta.url);
+  if (process.argv.includes("--write")) await writeFile(at, short(write(work)));
+  assert.equal(await readFile(at, "utf8"), short(write(work)), `the example ${name} is not what the page saves now: run this with --write`);
 }
 
 const each = (change, name, check) => {
@@ -83,17 +101,21 @@ const each = (change, name, check) => {
     all += 1;
     quiet += asked.length === 0;
   });
-  return `${all} drawings, ${quiet} without a question`;
+  return `${all} drawings, ${quiet} with nothing to do but to look at each size`;
 };
-// What others repeat is worked out without a word; what nothing repeats is asked, once.
-const repeated = (asked, i, what) => assert.deepEqual(asked, NEEDED.includes(i) ? ["missing"] : [], what);
-const told = (asked, i, what) => assert.equal(asked.length, 1, `${what}: ${asked}`);
+// What others repeat is worked out; what nothing repeats is asked, once.
+const repeated = (asked, i, what) => {
+  const left = asked.filter((q) => q !== "loose"); // what nobody can read is shown too
+  assert.deepEqual(left, NEEDED.includes(i) ? ["missing"] : [], what);
+};
+const told = (asked, i, what) => assert.ok(asked.length >= 1, `${what}: ${asked}`);
 const valueOf = ({ x, y, long, angle }) => {
   const c = PLATE.corners;
   if (angle !== undefined) return 135;
   const [p, q] = (x ?? y ?? long).map((i) => c[i]);
   return x ? Math.abs(p[0] - q[0]) : y ? Math.abs(p[1] - q[1]) : Math.hypot(p[0] - q[0], p[1] - q[1]);
 };
+const hole = (i, by) => ({ ...HOLES, holes: HOLES.holes.map((h, k) => (k === i ? { ...h, ...by } : h)) });
 
 const groups = {
   gone: () => each(null, "gone", repeated),
@@ -102,7 +124,7 @@ const groups = {
   // A number that is far from its line is always asked. One that is only a little off is asked when others repeat it.
   wrong: () => {
     const far = each((s) => ({ say: s.angle === undefined ? String(Math.round(valueOf(s) * 1.3 + 1)) : "125°" }), "far off", told);
-    const near = each((s, i) => (NEEDED.includes(i) || s.angle !== undefined ? undefined : { say: (valueOf(s) + 0.1).toFixed(2).replace(/0$/, "") }), "a little off", (asked, i, what) => assert.ok(asked.length >= 1 && ["sum", "loose"].includes(asked[0]), `${what}: ${asked}`));
+    const near = each((s, i) => (NEEDED.includes(i) || s.angle !== undefined ? undefined : { say: (valueOf(s) + 0.1).toFixed(2).replace(/0$/, "") }), "a little off", told);
     return `${far}; a little off: ${near}`;
   },
   // Two sizes less, where only one is too many: it asks, and says nothing about the part before that.
@@ -113,13 +135,68 @@ const groups = {
       const what = `without sizes ${a + 1} and ${b + 1}`;
       const { asked, flat } = run(part, what);
       const first = settle(begin(flat));
-      assert.ok(!first.done && first.corners === null && first.missing >= 1 && first.question, what);
+      assert.ok(!first.done && first.corners === null && first.missing >= 1, what);
       assert.ok(asked.length >= first.missing && asked.every((q) => q === "missing"), `${what}: ${asked}`);
       n += 1;
     }
     return `${n} drawings, each one asked about`;
   },
-  // The file: each size with its ends on the edges that it measures.
+  // Holes: how many, how large, where, in line, and whether they go through.
+  holes: () => {
+    const cases = [
+      ["as it is", HOLES, ["row"]],
+      ["without THRU", hole(0, { say: "4x Ø9" }), ["row", "through"]],
+      ["typical", hole(0, { say: "Ø9 TYP THRU" }), ["row"]],
+      ["a count that is lost", hole(0, { say: "Ø9 THRU" }), ["bare", "row"]],
+      ["another count", hole(0, { say: "3x Ø9 THRU" }), ["bare", "row"]],
+      ["a hole without a size", hole(4, { say: null }), ["bare", "row", "through"]],
+      ["a hole without a place", but(HOLES, 6, null), ["row", "missing"]],
+      ["a row without a place", but(but(HOLES, 1, null), 0, null), ["row", "missing", "missing"]],
+      ["a size without its hole", hole(4, { say: "Ø26 THRU" }), ["line"]],
+    ];
+    // A hole as small as a letter, or smaller, is seen too.
+    for (const d of [5, 4, 3, 2.5, 2, 1.5, 1, 0.6]) {
+      const flat = flatOf(paint({ ...HOLES, holes: [...HOLES.holes, { at: [62, 14], d }] }).pic);
+      assert.ok(flat.holes.length === 6 || (d < 1.5 && flat.lines.length), `a hole of ${d} mm is not seen`);
+    }
+    for (const [what, part, want] of cases) {
+      const { asked } = run(part, `holes, ${what}`);
+      for (const q of want) assert.ok(asked.includes(q), `${what}: ${asked}, not ${want}`);
+      if (what === "as it is") assert.deepEqual(asked, want);
+    }
+    return `${cases.length} plates with holes`;
+  },
+  // What the outline does not prove is a question or no part.
+  proof: () => {
+    const first = (part) => {
+      const flat = flatOf(paint(part).pic);
+      if (flat.state !== "outline") return flat.why;
+      const { asked, wrong } = person(flat, truthOf(part));
+      return [...asked, ...wrong].join();
+    };
+    const step = { ...HOLES, thin: [[[0, 38], [90, 38]]] };
+    const pocket = { ...HOLES, thin: [[[55, 5], [68, 5]], [[68, 5], [68, 15]], [[68, 15], [55, 15]], [[55, 15], [55, 5]]] };
+    const text = { ...HOLES, extra: [{ text: "THREE", at: [45, 8] }] };
+    const cases = {
+      "a step across the part": [first(step), /stops at "lines"/],
+      "a bend through the middle of a hole": [first({ ...HOLES, thin: [[[0, 30], [90, 30]]] }), /stops at "lines"/],
+      "a pocket": [first(pocket), /stops at "lines"/],
+      "a thread, a thin circle around a hole": [first({ ...HOLES, rings: [{ at: [45, 30], d: 24, thin: true }] }), /stops at "lines"/],
+      "a counterbore": [first({ ...HOLES, rings: [{ at: [45, 30], d: 26 }] }), /^rings$/],
+      "a second view": [first({ ...HOLES, thick: [[[98, 60], [104, 60]], [[104, 60], [104, 0]], [[104, 0], [98, 0]], [[98, 0], [98, 60]]] }), /^more$/],
+      "a circle with a gap": [first(hole(4, { from: 20, till: 340 })), /^round$/],
+      "an arc that is an edge": [first({ ...HOLES, rings: [], holes: [...HOLES.holes, { at: [60, 12], d: 14, from: 0, till: 180 }] }), /^round$/],
+      "words that are no size": [first(text), /loose/],
+    };
+    for (const [what, [is, want]] of Object.entries(cases)) assert.match(is, want, what);
+    // What a person types stands for all of the size.
+    assert.deepEqual(typedSize("4x Ø9 +0.1 0", "diameter", "mm"), { value: 9, text: "Ø9", tolerance: { upper: 0.1, lower: 0 }, count: 4 });
+    assert.deepEqual(typedSize("3-7/16", "length", "inch"), { value: 3.4375, text: "3-7/16", tolerance: null });
+    assert.deepEqual(typedSize("36 ±0.1", "length", "mm"), { value: 36, text: "36", tolerance: { upper: 0.1, lower: -0.1 } });
+    assert.ok(typedSize("2x 12", "length", "mm").error && typedSize("", "length", "mm").error && typedSize("36 +0.1", "length", "mm").error);
+    return `${Object.keys(cases).length} pictures, each asked about or refused`;
+  },
+  // The file: each size with its ends on the edges and holes that it measures.
   file: async () => {
     const work = fileFor(run(PLATE, "the file"));
     const { drawing, dimensions } = work;
@@ -129,16 +206,19 @@ const groups = {
     const xs = new Set(drawing.lines[0].lines.flatMap(([x, , u]) => [x, u]));
     const level = dimensions.filter((d) => d.kind === "length" && d.points.length && d.points[0][1] === d.points[1][1]);
     for (const d of level) for (const [x] of d.points) assert.ok(xs.has(x), `${d.name}: ${x}`);
-    // The plugin's tests build the part from this very file.
-    if (process.argv.includes("--write")) await writeFile(EXAMPLE, short(write(work)));
-    assert.equal(await readFile(EXAMPLE, "utf8"), short(write(work)), "the example is not what the page saves now: run this with --write");
+    // The plugin's tests build the parts from these very files.
+    await example("flat-plate", work);
+    const holes = fileFor(run(HOLES, "the file with holes"));
+    assert.deepEqual(holes.dimensions.filter((d) => d.kind === "diameter").map((d) => [d.text, d.count, d.words, d.corrected_from]).sort(), [["Ø20", 1, "THRU", null], ["Ø9", 4, "THRU", null]]);
+    assert.equal(holes.drawing.lines[0].arcs.length, 5);
+    await example("flat-holes", holes);
     // A number that could not be read is a note there, and no size.
     const blurred = fileFor(run(but(PLATE, 1, { hide: "smear" }), "the file without a number"));
     assert.equal(blurred.dimensions.find((d) => d.kind === "note").text, "This number could not be read. From the other sizes it is 80 = 12 + 44 + 33.94 x cos 45°");
     assert.ok(!blurred.dimensions.some((d) => d.value === 80));
-    return "2 files of the format";
+    return "3 files of the format";
   },
-  // What this reader is not made for is left to the other one, and nothing breaks it.
+  // What this reader is not made for is left to the list by hand, and nothing breaks it.
   others: () => {
     const { pic } = paint(PLATE);
     const with_ = (draw) => {
@@ -146,13 +226,9 @@ const groups = {
       draw(g, pic);
       return { ...pic, g };
     };
-    const ring = (cx, cy, r) => (g, { w }) => {
-      for (let a = 0; a < 3000; a += 1) for (let d = -2; d <= 2; d += 0.5) g[Math.round(cy + (r + d) * Math.sin(a)) * w + Math.round(cx + (r + d) * Math.cos(a))] = 10;
-    };
     let seed = 7;
     const chance = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
     const cases = {
-      "a hole": with_(ring(350, 420, 60)),
       "a gap in the outline": with_((g, { w }) => { for (let y = 300; y < 360; y += 1) for (let x = 180; x < 200; x += 1) g[y * w + x] = 255; }),
       "white": { w: 300, h: 200, g: new Uint8Array(60000).fill(255) },
       "black": { w: 300, h: 200, g: new Uint8Array(60000) },
@@ -162,15 +238,16 @@ const groups = {
       "no sizes": paint({ ...PLATE, sizes: [] }).pic,
     };
     for (const [name, picture] of Object.entries(cases)) {
-      const got = readFlat(picture, recognize);
+      const got = flatOf(picture);
       if (say) console.log(name, got.state, got.why);
       assert.equal(got.state, "none", name);
     }
-    return `${Object.keys(cases).length} pictures left to the other reader`;
+    return `${Object.keys(cases).length} pictures left to the list by hand`;
   },
 };
 
-const { asked } = run(PLATE, "as it is");
-assert.deepEqual(asked, []);
+const first = run(PLATE, "as it is");
+assert.deepEqual([first.asked, first.looks], [[], 10], "each size has its own look, and nothing else is asked");
+assert.equal(nextOf(begin(first.flat), settle(begin(first.flat))).type, "each");
 for (const [name, group] of Object.entries(groups)) if (!only || only === name) console.log(`flat, ${name}: ${await group()}: ok`);
 process.exit(0);

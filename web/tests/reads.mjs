@@ -59,8 +59,7 @@ await test("read, looked at and confirmed", {}, async (h) => {
   assert.deepEqual(await groups(h), ["Look at these first (2)", "Confirmed (7)"]);
   assert.equal(await hidden(h, "confirm-all"), true);
 
-  // One by one: the form says how sure the reader was and why it doubts; the next one opens by itself.
-  await row(h, 0);
+  // One by one: the form says how sure the reader was and why it doubts; the first one and each next one open by themselves.
   assert.match(await h.text("doubt-text"), /Read by pdf2sc text reader 1: (8|14)\. It is not sure \(39 %\)\. It fits the scale 2:1/);
   assert.equal(await h.text("add"), "Yes, this is right");
   await h.picture("3-doubt");
@@ -126,20 +125,11 @@ await test("the scale is asked", {}, async (h) => {
   await h.click("to-2");
   assert.equal(await h.text("confirm-all"), "Confirm all 6 that fit");
 
-  // No scale and no unit: the unit has to be said first.
+  // No scale and no unit: both are filled in, and the page says so (units.mjs).
   await again(h);
   await open(h, drawing("11-no-scale"));
-  assert.match(await h.text("reading-text"), /No scale was found in the title block\. 4 of 5 lengths agree with each other/);
-  await h.click("use-lines");
-  await h.says("First choose millimeters or inches below.");
-  await h.click("to-3");
-  await h.click("save-work");
-  await h.says("Not saved. First say in step 1");
-  await h.run(`document.querySelector('[data-step="1"]').click()`);
-  await h.run(`document.querySelector('[name="unit"][value="mm"]').click()`);
-  assert.equal(await h.run(`${h.id("ask")}.open`), false, "the first choice of the unit is no change");
-  await h.click("use-lines");
-  await h.says("The scale is set.");
+  assert.match(await h.text("reading-text"), /No scale was found in the title block, but 4 of 5 lengths agree with each other: the scale is set to fit them/);
+  assert.equal(await hidden(h, "use-lines"), true);
   await h.click("to-2");
   assert.match((await h.rows())[0], /200 mm/, "the size that is not drawn true stands on top");
   assert.match((await h.rows())[0], /does not fit|not agree|measure/i);
@@ -225,6 +215,27 @@ await test("other readings, other texts and a place", {}, async (h) => {
   await h.click("save-picture");
   const png = await h.downloaded("drawing-marked.png");
   assert.ok(png.readUInt32BE(20) / png.readUInt32BE(16) > 400 / 600 + 0.02, "there is a strip under the drawing");
+});
+
+// "It could also be" takes another number, also one of another kind: what the person has typed is asked about or stays.
+await test("another reading keeps what was typed", {}, async (h) => {
+  await open(h, await h.file("loose.pdf", pages(1, LOOSE, FONT)));
+  await h.run(`document.querySelector('[name="unit"][value="mm"]').click()`);
+  await h.run(`document.querySelector('[data-step="2"]').click()`);
+  await row(h, (await h.rows()).findIndex((r) => /20 mm/.test(r)));
+  const beside = { name: "hub", tolerance: "±0.2", count: "3", "in-view": "kind:top" };
+  for (const [id, value] of Object.entries(beside)) await h.type(id, value);
+  await h.run(`${h.id("doubtful")}.checked = true`);
+  await h.type("value", "21");
+  const form = async () => [await h.run(`${h.id("value")}.value`), Object.fromEntries(await Promise.all(Object.keys(beside).map(async (id) => [id, await h.run(`${h.id(id)}.value`)]))), await h.run(`${h.id("doubtful")}.checked`)];
+  const other = () => h.run(`document.querySelector("#doubt-buttons button").click()`);
+  await other();
+  assert.match(await answer(h, false), /\(21\)/);
+  assert.deepEqual(await form(), ["21", beside, true], "Go back keeps all of it");
+  await other();
+  await answer(h, true);
+  assert.match(await h.text("form-title"), /Radius/);
+  assert.deepEqual(await form(), ["R20", beside, true], "only the number is another one");
 });
 
 await test("a drawing without text", {}, async (h) => {

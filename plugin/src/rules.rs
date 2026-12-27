@@ -153,6 +153,18 @@ fn drawing(d: &Drawing) -> Result<HashSet<&str>, String> {
         ensure(s.from != s.to, at, "its two points are the same")?;
         on_page(&[s.from, s.to], d, at)?;
     }
+    ensure(
+        d.unit.is_some() || d.unit_from.is_none(),
+        "drawing.unit_from",
+        "needs a unit",
+    )?;
+    if let Some(why) = d
+        .general_tolerance
+        .as_ref()
+        .and_then(|g| g.problem(d.unit.is_some()))
+    {
+        return Err(format!("drawing.general_tolerance: {why}"));
+    }
     let t = &d.title_block;
     for text in [
         &t.part_name,
@@ -193,6 +205,7 @@ fn drawing(d: &Drawing) -> Result<HashSet<&str>, String> {
 fn value(d: &Dimension, unit: Option<Unit>, at: &str) -> Checked {
     if d.kind == Kind::Note {
         ensure(d.about.is_some(), at, "a note must say what it is about")?;
+        ensure(d.role.is_none(), at, "a note has no role")?;
         let empty = d.value.is_none() && d.unit.is_none() && d.tolerance.is_none();
         return ensure(empty, at, "a note has no value, unit or tolerance");
     }

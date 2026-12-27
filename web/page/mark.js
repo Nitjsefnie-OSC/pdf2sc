@@ -4,14 +4,21 @@
 
 import { beside, FIELDS as MORE, readBeside, showBeside, showDepth, tidyDepths } from "./beside.js";
 import { around, distance } from "./geometry.js";
-import { compare, flags, isOpen } from "./judge.js";
+import { below } from "./as-written.js";
+import { showGeneral, startGeneral } from "./general.js";
+import { compare, doubt, flags, told } from "./judge.js";
+import { moveMark, placed, showMove } from "./move.js";
+import { newOffers, showOffer } from "./offer.js";
 import { parseTolerance, parseValue, showCount, showTolerance, showValue } from "./values.js";
-import { hintsOf, MOST, parts, showConfirm, showOthers } from "./proposals.js";
-import { doubtOf, fromScan, pieceOf } from "./scan-page.js";
-import { $, app, ask, collect, forms, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
+import { hintsOf, isRead, MOST, parts, showConfirm, showOthers } from "./proposals.js";
+import { showDoubt } from "./read-by.js";
+import { pieceOf } from "./scan-page.js";
+import { showTitle, startTitle } from "./title-block.js";
+import { nextId, showViews, viewOf } from "./views.js";
+import { $, app, ask, collect, forms, goToView, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
 
-const VIEWS = { front: "Front", top: "Top", bottom: "Bottom", left: "Left side", right: "Right side", back: "Back", section: "Section", detail: "Detail", other: "Another view" };
-const FIELDS = ["value", "note", "about", "name", "tolerance", "count", "in-view", ...MORE];
+const EXAMPLES = { length: "plate length", diameter: "bolt hole", radius: "corner of the plate", angle: "slope of the side" };
+const FIELDS = ["value", "note", "about", "name", "tolerance", "count", "in-view", "role", ...MORE];
 let draft = null; // {kind, points, old, first}: the dimension in the form; old is the one that is changed
 
 // What the form holds: when it is not what it was opened with (`first`), something would get lost.
@@ -35,14 +42,15 @@ function row(d, i) {
   const button = element("button", "row", "");
   button.type = "button";
   button.dataset.id = d.id;
-  const found = flags(d, app.work.drawing);
-  button.classList.toggle("open", isOpen(found));
+  const found = told(d, app.work.drawing, app.reading);
+  button.classList.toggle("open", Boolean(doubt(d, app.work.drawing, app.reading)));
   button.setAttribute("aria-pressed", String(app.stage.chosen === d.id));
   const value = d.kind !== "note" && d.value === null ? "?" : `${showCount(d)} ${showValue(d)} ${showTolerance(d.tolerance)}`.trim();
   button.append(element("span", "n", String(i + 1)), element("span", "v", value));
   button.append(element("span", "k", beside(d) ? `${KINDS[d.kind]}: ${beside(d)}` : KINDS[d.kind]));
   const piece = pieceOf(d.id);
   if (piece) button.append(piece);
+  for (const words of below(d, app.work.drawing, hintsOf(d))) button.append(element("span", "k general", words));
   for (const f of found) {
     const line = element("span", `flag ${f.flag}`, "");
     line.append(element("b", "", f.sign), f.text);
@@ -103,7 +111,6 @@ function read(blank = false) {
     Object.assign(d, { about: $("about").value, unit: null, name: old?.name ?? null, text: $("note").value.trim() });
     return d.text ? { d } : { error: "Type what the note says.", field: "note" };
   }
-  if (kind !== "angle" && !unit && !blank) return { error: "First choose millimeters or inches in step 1.", field: "value" };
   if (blank) {
     if (points.length || d.name) return { d };
     return { error: "Type what this size is, such as: thickness of the plate.", field: "name" };
@@ -113,63 +120,29 @@ function read(blank = false) {
   if (error) return { error, field: "value" };
   const { tolerance, error: wrong } = parseTolerance($("tolerance").value, d.unit);
   if (wrong) return { error: wrong, field: "tolerance" };
-  return { d: { ...d, value, tolerance } };
+  return { d: { ...d, value, tolerance, ...($("role").value && { role: $("role").value }) } };
 }
-
-const nextId = (letter, list) => `${letter}${1 + Math.max(0, ...list.map(({ id }) => Number(id.match(/^[a-z](\d{1,9})$/)?.[1] ?? 0)))}`;
 
 // An id is used again after its dimension is deleted, and on another page. This key never is.
 export const newKey = () => [...crypto.getRandomValues(new Uint8Array(8))].map((n) => n.toString(16).padStart(2, "0")).join("");
-
-function viewOf(choice) {
-  const [how, what] = choice.split(":");
-  if (how === "id") return what;
-  if (how !== "kind") return null;
-  const { views } = app.work.drawing;
-  const view = { id: nextId("v", views), kind: what, name: null, box: null, lines_up_with: [] };
-  views.push(view);
-  return view.id;
-}
-
-function showViews(chosen) {
-  const { views } = app.work.drawing;
-  const option = (value, text) => new Option(text, value, false, value === `id:${chosen}`);
-  const known = views.map((v) => option(`id:${v.id}`, v.name ? `${VIEWS[v.kind]}: ${v.name}` : VIEWS[v.kind]));
-  const more = Object.entries(VIEWS).filter(([k]) => !views.some((v) => v.kind === k && !v.name)).map(([k, text]) => option(`kind:${k}`, text));
-  $("in-view").replaceChildren(option("", "Not said"), ...known, ...more);
-}
 
 function live() {
   const { kind, points, old } = draft;
   const typed = kind === "note" ? {} : parseValue($("value").value, kind, app.work.drawing.unit);
   const d = { kind, points, value: typed.value ?? null, unit: null, read_by: old?.read_by };
   const { text = "", good = false, bad = false } = compare(d, app.work.drawing) ?? {};
-  $("measured").textContent = text;
+  $("measured").textContent = showOffer(d) ? "" : text;
   $("measured").classList.toggle("good", good);
   $("measured").classList.toggle("bad", bad);
   $("form-error").textContent = "";
 }
 
-// What a program has read, how sure it was, and what else it could be. A press on another reading takes it.
-function showDoubt(old, kind) {
-  const by = old?.read_by.who === "reader" && !old.confirmed;
-  $("doubt").hidden = !by;
-  if (!by) return;
-  const hints = app.reading?.hints.get(old.id) ?? [];
-  const sure = old.confidence >= 0.9 ? "quite sure" : old.confidence >= 0.6 ? "fairly sure" : "not sure";
-  $("doubt-piece").replaceChildren(...[pieceOf(old.id, true)].filter(Boolean));
-  $("doubt-text").textContent = [fromScan(old) ? doubtOf(old) : `Read by ${old.read_by.name}: ${old.text ?? "nothing that is a number"}. It is ${sure} (${Math.round(100 * old.confidence)} %).`, ...hints].join(" ");
-  $("doubt-others").hidden = !old.other_readings.length;
-  $("doubt-buttons").replaceChildren(...old.other_readings.map((text) => {
-    const b = element("button", "", text);
-    b.type = "button";
-    b.onclick = () => takeReading(text, kind);
-    return b;
-  }));
-}
-
-// Another reading can also be of another kind: R12 for Ø12, Ø.250 for .250.
-function takeReading(text, kind) {
+// Another reading can also be of another kind: R12 for Ø12, Ø.250 for .250. A number that the person has typed goes only after
+// a question, and what is typed in the other fields stays.
+async function takeReading(text, kind) {
+  const typed = $("value").value.trim();
+  const read = [draft.old.text ?? "", text, ...draft.old.other_readings];
+  if (typed && !read.includes(typed) && !(await ask(`Take ${text} instead of what you have typed (${typed})?`, `Take ${text}`))) return undefined;
   const other = /^[Ø⌀]/.test(text) ? "diameter" : /^R/.test(text) ? "radius" : kind;
   const { points, old } = draft;
   if (other !== kind) {
@@ -178,11 +151,15 @@ function takeReading(text, kind) {
     if (!now) return say("The marks of this size cannot be used for a circle. Mark it again.", true);
     app.stage.set({ points: now, kind: other });
     app.task = { ...app.task, kind: other };
+    const fields = FIELDS.filter((id) => id !== "value").map((id) => [id, $(id).value]);
+    const [unsure, open] = [$("doubtful").checked, $("more").open];
     openForm(other, now, old);
+    for (const [id, value] of fields) $(id).value = value;
+    [$("doubtful").checked, $("more").open] = [unsure, open];
     draft.first = "";
   }
   // The 10 of "10 x 60" is then the other side of a slot, and no longer how many times.
-  if (old?.count > 1 && text === String(old.count)) {
+  if (old?.count > 1 && text === String(old.count) && $("count").value === text) {
     $("count").value = 1;
     $("more").open = true;
   }
@@ -194,14 +171,15 @@ function takeReading(text, kind) {
 function markPlace() {
   const { kind } = draft;
   collect({
-    ...pointTask(kind),
+    ...pointTask(kind, $("place")),
     full(points) {
       draft.points = points;
       $("place").hidden = true;
+      showMove(true);
       live();
     },
   });
-  $("view").focus();
+  goToView();
 }
 
 // A text that was not taken as a size: the person marks it, and its words stand in the field.
@@ -214,28 +192,32 @@ export async function startOther(text) {
 
 function openForm(kind, points, old = null) {
   draft = { kind, points, old };
+  newOffers();
   const note = kind === "note";
   const absent = !points.length;
   const number = old ? app.work.dimensions.indexOf(old) + 1 : app.work.dimensions.length + 1;
   $("form-title").textContent = absent && !old ? "A size that is not on the drawing" : `${old ? "Change " : ""}${number}. ${KINDS[kind]}`;
   for (const id of ["about-field", "note-field"]) $(id).hidden = !note;
-  for (const id of ["name-field", "tolerance-field"]) $(id).hidden = note;
+  for (const id of ["name-field", "tolerance-field", "role-field"]) $(id).hidden = note;
   $("value-field").hidden = note;
   $("value-label").textContent = absent ? "Its value, if you know it" : "What does the drawing say?";
   $("value").placeholder = { length: "such as 120 or 3 7/16", diameter: "such as 9 or Ø9", radius: "such as 5 or R5", angle: "such as 45 or 45° 30'" }[kind] ?? "";
   $("value").value = (!note && (old ? old.text : prefill)) || "";
   prefill = "";
-  showDoubt(old, kind);
+  showDoubt(old, (text) => takeReading(text, kind));
   $("place").hidden = !old || note || points.length > 0;
+  showMove(!absent);
   $("note").value = (note && old?.text) || "";
   $("about").value = old?.about ?? "thread";
   $("name").value = old?.name ?? "";
   showBeside(kind, old);
+  $("name-example").textContent = `(${absent && !old ? "plate thickness" : EXAMPLES[kind]})`;
   $("tolerance").value = showTolerance(old?.tolerance);
   $("count").value = old?.count ?? 1;
+  $("role").value = old?.role ?? "";
   // The doubt of a program stands above; here only the person says it.
   $("doubtful").checked = Boolean(old?.doubtful && (old.confirmed || old.read_by.who === "person"));
-  $("more").open = Boolean(old && (old.tolerance || old.count > 1 || old.view));
+  $("more").open = Boolean(old && (old.tolerance || old.count > 1 || old.view || old.role));
   showViews(old?.view);
   $("add").textContent = !old ? "Add" : old.confirmed ? "Save the change" : "Yes, this is right";
   $("unreadable").hidden = note || Boolean(old && old.value === null);
@@ -259,8 +241,9 @@ function closeForm() {
   for (const b of document.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", "false");
 }
 
-const pointTask = (kind) => ({
+const pointTask = (kind, from) => ({
   kind,
+  from,
   need: needs(kind),
   hints: HINTS[kind],
   full: (points) => openForm(kind, points),
@@ -277,6 +260,7 @@ async function startTool(button) {
   const { tool } = button.dataset;
   const on = button.getAttribute("aria-pressed") === "true";
   if (!(await mayLeave())) return undefined;
+  $("by-tool").open = true;
   choose(null);
   if (on) return say("Choose what you want to mark.");
   if (app.work.dimensions.length >= MOST) return say(`A work holds at most ${MOST} dimensions. Delete one that you do not need, then mark this one.`, true);
@@ -286,8 +270,8 @@ async function startTool(button) {
     say("Say which size is missing. Then you will not forget to find it out.");
     return openForm("length", []);
   }
-  collect(pointTask(tool));
-  return $("view").focus();
+  collect(pointTask(tool, button));
+  return goToView();
 }
 
 // Chooses a dimension (or none): its row and its place are shown, and the form has its values.
@@ -298,12 +282,11 @@ export function choose(id) {
   app.stage.set({ chosen: d?.id ?? null, spot: app.reading?.places.get(id) ?? null });
   showList();
   if (!d) return;
-  collect(pointTask(d.kind), d.points.length ? d.points : []);
-  if (!d.points.length) collect(null);
+  collect(d.points.length ? pointTask(d.kind) : null, d.points);
   openForm(d.kind, d.points, d);
   const place = app.reading?.places.get(id);
   app.stage.reveal(d.points.length ? d.points : place ?? []);
-  say(d.points.length ? `Dimension ${app.work.dimensions.indexOf(d) + 1} is marked on the drawing. Drag a point to move it.` : place ? "This number was read here, but belongs to no line yet." : "This size has no place on the drawing.");
+  say(d.points.length ? placed(d) : place ? "This number was read here, but belongs to no line yet." : "This size has no place on the drawing.");
   rowOf(id).scrollIntoView({ block: "nearest" });
 }
 
@@ -314,7 +297,7 @@ function keep(d) {
   if (old) {
     const first = old.corrected_from ?? { text: old.text, value: old.value };
     // Also a change of only the tolerance or the count is a correction: text and value are then the same.
-    const rest = (x) => `${x.count} ${showTolerance(x.tolerance)} ${x.words} ${x.belongs_to}`;
+    const rest = (x) => `${x.count} ${showTolerance(x.tolerance)} ${x.words} ${x.belongs_to} ${x.role ?? ""}`;
     if (d.text !== first.text || d.value !== first.value || rest(d) !== rest(old) || (old.corrected_from?.text === old.text && old.corrected_from?.value === old.value)) d.corrected_from = first;
     list[list.indexOf(old)] = d;
   } else list.push(d);
@@ -324,17 +307,22 @@ function keep(d) {
   const open = flags(d, app.work.drawing).filter((f) => f.flag !== "corrected");
   say(`${old ? "Changed" : "Added"} ${number}: ${KINDS[d.kind]} ${showValue(d)}. ${open.length ? `${open[0].text}.` : "Choose the next one."}`);
   if (old && !old.confirmed) {
-    // One by one: the next proposal opens by itself, those that need a look first.
-    const rest = parts(list, app.work.drawing)?.flatMap(([, part]) => part.map(([x]) => x)).find((x) => !x.confirmed);
-    if (rest) {
-      const told = $("hint").textContent;
-      choose(rest.id);
-      say(`${told.replace(/Choose the next one\.$/, "")} Next: ${list.indexOf(rest) + 1}.`);
-      return $("add").focus({ preventScroll: true });
-    }
+    if (openNext($("hint").textContent.replace(/Choose the next one\.$/, ""), () => $("add"))) return undefined;
   }
   const next = old ? rowOf(d.id) : document.querySelector(`[data-tool="${d.points.length ? d.kind : "absent"}"]`);
   return next?.focus({ preventScroll: true });
+}
+
+// One by one: the next proposal opens by itself, those that need a look first. false: none is left. After "Confirm all" the
+// focus is on its row: a key that is still held down there must not confirm the one that is not sure.
+export function openNext(before, focus = (id) => rowOf(id)) {
+  const list = app.work.dimensions;
+  const rest = parts(list, app.work.drawing)?.flatMap(([, part]) => part.map(([x]) => x)).find((x) => !x.confirmed);
+  if (!rest) return false;
+  choose(rest.id);
+  say(`${before} Next: ${list.indexOf(rest) + 1}.`);
+  focus(rest.id).focus({ preventScroll: true });
+  return true;
 }
 
 function submit(blank) {
@@ -365,8 +353,12 @@ async function remove() {
 
 export function showStep2() {
   choose(null);
+  // The tools are closed when the page has read sizes: then only what it missed is marked by hand.
+  $("by-tool").open = !isRead();
+  $("title-2").textContent = `2. ${isRead() ? "Check the sizes" : "Mark the dimensions"}`;
   showOthers();
-  for (const [key, value] of Object.entries(app.work.drawing.title_block)) $(key).value = value ?? "";
+  showGeneral();
+  showTitle();
 }
 
 export async function stopMark() {
@@ -387,9 +379,9 @@ export function startMark() {
   $("unreadable").onclick = giveUp;
   $("delete").onclick = remove;
   $("place").onclick = markPlace;
+  $("move").onclick = (e) => moveMark(!app.stage.moving, e.detail === 0);
   $("cancel").onclick = stopMark;
   $("stop-mark").onclick = stopMark;
-  for (const key of ["part_name", "drawing_number", "revision", "material", "scale"]) {
-    $(key).oninput = () => { app.work.drawing.title_block[key] = $(key).value.trim() || null; };
-  }
+  startTitle();
+  startGeneral(() => { showList(); showGeneral(); });
 }

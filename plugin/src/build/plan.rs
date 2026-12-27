@@ -3,14 +3,18 @@
 //! Provenance: original code.
 
 use super::flat::{Flat, flat, is_flat};
-use super::given::{Turn, given, groups};
-use super::num::{named, sizes_in};
+use super::frame::located;
+use super::given::{Sizes, Turn, groups, sizes_of};
+use super::look_thread::threaded;
+use super::num::{named, plain, sizes_in};
 use super::over::passed_over;
-use super::page::views_of;
+use super::page::{P, bounds, views_of};
 use super::prism::prism;
-use super::sheet::Sheet;
+use super::sheet::{Section, Sheet};
 use super::steps::Step;
-use super::turned::{hatched, turned, turned_view, without_marks};
+use super::threads::Tap;
+use super::turned::{hatching, turned, turned_view, without_marks};
+use super::unplaced::{only_for_reference, placed};
 use super::{Given, Res, Stop, stop};
 use crate::file::{About, Drawing, File, Kind, Projection, Unit};
 use crate::measure::tidy;
@@ -24,15 +28,25 @@ pub struct Plan {
     pub kind: String,
     pub will: Vec<String>,
     pub not: Vec<String>,
+    /// What the drawing does not say and the builder took as it usually is.
+    pub assumed: Vec<String>,
     /// The lines that are passed over, though they could be edges.
     pub over: Vec<String>,
     pub steps: Vec<Step>,
     /// The sizes of the drawing that the builder went by.
     pub sizes: Vec<usize>,
+    /// Those whose tolerance goes onto a dimension of a sketch. All others have theirs in the comment only.
+    pub tolerated: Vec<usize>,
     pub sheet: Sheet,
     #[serde(skip)]
     pub roles: BTreeMap<usize, String>,
+    /// The notes about a thread that became the size of a hole.
+    #[serde(skip)]
+    pub taps: Vec<(usize, Tap)>,
 }
+
+/// More slanted lines than this in a view of a plate or a block are the hatching of a section.
+const HATCH: usize = 4;
 
 /// What the page measures as so many mm of the part, for one point of the page.
 fn scale(drawing: &Drawing) -> Option<f64> {
@@ -61,10 +75,13 @@ fn on_part(why: Stop, drawing: &Drawing) -> Stop {
 }
 
 /// What stands in the file and is not built.
-fn left_out(file: &File, sizes: &[Given], steps: &[Step]) -> Vec<String> {
+fn left_out(file: &File, sizes: &[Given], aside: &[(Given, bool)], steps: &[Step]) -> Vec<String> {
     let mut out = Vec::new();
-    for d in &file.dimensions {
-        let text = short(d.text.as_deref().unwrap_or(""), 60);
+    for (i, d) in file.dimensions.iter().enumerate() {
+        if sizes.iter().any(|s| s.size == i) {
+            continue;
+        }
+        let text = plain(&short(d.text.as_deref().unwrap_or(""), 60));
         if d.kind == Kind::Note && d.about != Some(About::Depth) {
             out.push(format!("the note \"{text}\""));
         }
@@ -74,8 +91,10 @@ fn left_out(file: &File, sizes: &[Given], steps: &[Step]) -> Vec<String> {
             out.push(format!("\"{}\" beside {}", short(words, 60), s.name()));
         }
     }
-    if file.dimensions.iter().any(|d| d.tolerance.is_some()) {
-        out.push("the tolerances (the part gets the numbers themselves)".into());
+    if !aside.is_empty() {
+        let all: Vec<String> = aside.iter().map(|s| s.0.name()).collect();
+        let what = "which the drawing has for reference only";
+        out.push(format!("{}, {what}", all.join(", ")));
     }
     let used: BTreeSet<usize> = steps
         .iter()
@@ -98,49 +117,161 @@ fn left_out(file: &File, sizes: &[Given], steps: &[Step]) -> Vec<String> {
     out
 }
 
+/// With more steps than this the part is built with fewer of the dimensions that only carry a tolerance: one click has
+/// room for only so many calls, and the part comes first.
+const MANY: usize = 200;
+
+/// Which tolerances go onto dimensions. Fewer make a shorter plan; the others stay in the comments.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Which {
+    All,
+    /// Not the general one.
+    Own,
+    None,
+}
+
 /// `first`: in first-angle projection.
-fn drawn(file: &File, first: bool) -> Res<Plan> {
+fn drawn(file: &File, first: bool, which: Which) -> Res<Plan> {
+    let plan = with(file, first, which)?;
+    if plan.steps.len() <= MANY || plan.tolerated.is_empty() {
+        return Ok(plan);
+    }
+    match which {
+        Which::All => drawn(file, first, Which::Own),
+        _ => with(file, first, Which::None),
+    }
+}
+
+fn with(file: &File, first: bool, which: Which) -> Res<Plan> {
     let d = &file.drawing;
     if d.lines.is_none() {
         return Err(stop("no lines of the drawing in the file", ""));
     }
     let turn = Turn::new(d.turn)?;
-    let groups = groups(d, &turn);
-    if is_flat(file, &groups) {
-        return Ok(of_flat(
-            file,
-            flat(file, &groups, &turn, scale(d).map(|by| 1.0 / by))?,
-        ));
+    let lines = groups(d, &turn);
+    let is_flat = is_flat(file, &lines);
+    let mut all = sizes_of(file, &turn, is_flat)?;
+    for s in all
+        .used
+        .iter_mut()
+        .chain(all.aside.iter_mut().map(|a| &mut a.0))
+    {
+        if which == Which::None || (which == Which::Own && s.general) {
+            s.own = None;
+        }
     }
-    let sizes = given(file, &turn)?;
-    let wide = if turn.sin == 0.0 {
-        d.page.width
-    } else {
-        d.page.height
+    if is_flat {
+        let per_mm = scale(d).map(|by| 1.0 / by);
+        let made = flat(file, &lines, &all, per_mm)?;
+        return Ok(of_flat(file, made, &all));
+    }
+    match made(file, first, &turn, all.clone()) {
+        Err(why) if why.rule == "a place without a size" => {
+            // What stops the part with them says more, unless it is about the lengths again.
+            let again = ["place", "add up", "length"];
+            by_reference(file, first, &turn, &all).map_err(|other| {
+                let same = again.iter().any(|words| other.rule.contains(words));
+                if same { why } else { other }
+            })
+        }
+        out => out,
+    }
+}
+
+/// The part with the lengths for reference that no other size stands for.
+fn by_reference(file: &File, first: bool, turn: &Turn, all: &Sizes) -> Res<Plan> {
+    let with = |wanted: &dyn Fn(usize) -> bool| {
+        let is = |(s, usable): &(Given, bool)| {
+            *usable && s.kind == Kind::Length && s.points.len() == 2 && wanted(s.size)
+        };
+        let mut sizes = all.clone();
+        let (taken, aside): (Vec<_>, Vec<_>) = sizes.aside.into_iter().partition(is);
+        let names: Vec<String> = taken.iter().map(|s| s.0.name()).collect();
+        sizes.used.extend(taken.into_iter().map(|s| s.0));
+        sizes.aside = aside;
+        made(file, first, turn, sizes).map(|plan| (plan, names))
     };
-    let mut views: Vec<_> = views_of(&groups, &sizes, wide)?
-        .into_iter()
-        .map(without_marks)
-        .collect();
+    // With all of them it shows which ones a place goes by. The others stay aside.
+    let (plan, _) = with(&|_| true)?;
+    let texts: Vec<String> = plan.steps.iter().map(|s| s.1.to_string()).collect();
+    let needed: BTreeSet<usize> = texts.iter().flat_map(|t| sizes_in(t)).collect();
+    let (mut plan, names) = with(&|size| needed.contains(&size))?;
+    plan.assumed.extend(names.iter().map(|name| {
+        format!(
+            "{name} is for reference only, and it is taken because no other size gives this place"
+        )
+    }));
+    Ok(plan)
+}
+
+fn made(file: &File, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
+    let d = &file.drawing;
+    let groups = groups(d, turn);
+    let corner: P = turn.at([d.page.width, d.page.height]);
+    let page = bounds(&[[0.0, 0.0], corner]);
+    let (views, left) = views_of(&groups, &all.used, page)?;
+    let mut views: Vec<_> = views.into_iter().map(without_marks).collect();
     let side = turned_view(&views);
-    let draft = match side {
+    let mut assumed = only_for_reference(&mut all, side.is_some())?;
+    let mut sizes = all.used.clone();
+    // What is for reference only is not used, but it may be what the person looks for.
+    let hint = |why: Stop| {
+        // A length is no help at a round.
+        let round = !why.rule.contains("place");
+        let is = |s: &&(Given, bool)| matches!(s.0.kind, Kind::Diameter | Kind::Radius) == round;
+        match all.aside.iter().find(is) {
+            Some((s, _)) if why.rule.contains("without a size") => Stop {
+                about: format!("{}; {} is only for reference", why.about, s.name()),
+                ..why
+            },
+            _ => why,
+        }
+    };
+    let hatched = (0..views.len()).find(|i| hatching(&groups, &views[*i]) >= HATCH);
+    let (draft, section) = match side {
         Some(i) => {
+            if let Some(s) = sizes.iter().find(|s| s.points.is_empty()) {
+                return Err(stop("a size without a place on the drawing", &s.name()));
+            }
             if let Some(s) = sizes.iter().find(|s| s.kind == Kind::Radius) {
                 return Err(stop("a radius on a turned part", &s.name()));
             }
-            turned(&groups, &views[i], &sizes, views.len() == 1)?
+            let section = (hatching(&groups, &views[i]) > 0).then_some(Section {
+                view: i,
+                axis: 2,
+                sign: 1.0,
+                at: 0.0,
+            });
+            let draft = turned(&groups, &views[i], &sizes, views.len() == 1).map_err(hint)?;
+            (draft, section)
         }
-        None => prism(&mut views, &sizes, first)?,
+        None => {
+            let told;
+            (sizes, told) = placed(&views, &all, scale(d))?;
+            assumed.extend(told);
+            let made = prism(&mut views, &sizes, first, hatched);
+            made.map_err(|why| hint(located(why, &views, page)))?
+        }
     };
-    let cut = side.is_some_and(|i| hatched(&groups, &views[i]));
-    let over = passed_over(&groups, &sizes, &views, side.filter(|_| cut))?;
+    // The lines of the sizes that were set aside are explained as well.
+    let aside = all.aside.iter().map(|s| s.0.clone());
+    let known: Vec<Given> = sizes.iter().cloned().chain(aside).collect();
+    let threads = threaded(&views, &sizes);
+    let cut = section.map(|s| s.view).or(hatched);
+    let over = passed_over(&groups, &known, &views, &threads, cut)?;
+    let mut not = left_out(file, &sizes, &all.aside, &draft.steps);
+    not.extend(left.told());
+    let taps = sizes.iter().filter_map(|s| Some((s.size, s.tap.clone()?)));
     Ok(Plan {
-        not: left_out(file, &sizes, &draft.steps),
+        not,
         over,
-        sheet: Sheet::new(&groups, views, &sizes, side, cut, first),
+        assumed,
+        taps: taps.collect(),
+        sheet: Sheet::new(&groups, views, &sizes, side, section, first),
         kind: draft.kind.into(),
         will: draft.will,
         roles: draft.roles,
+        tolerated: draft.tolerated,
         steps: draft.steps,
         sizes: sizes
             .iter()
@@ -150,20 +281,28 @@ fn drawn(file: &File, first: bool) -> Res<Plan> {
     })
 }
 
-fn of_flat(file: &File, flat: Flat) -> Plan {
+fn of_flat(file: &File, flat: Flat, all: &Sizes) -> Plan {
     let Flat {
         draft,
         sheet,
-        sizes,
+        assumed,
         over,
     } = flat;
+    let used = |s: &&(Given, bool)| draft.sizes_in_steps().contains(&s.0.size);
+    let (taken, aside): (Vec<_>, Vec<_>) = all.aside.iter().partition(used);
+    let taken = taken.into_iter().map(|s| s.0.clone());
+    let sizes: Vec<Given> = all.used.iter().cloned().chain(taken).collect();
+    let aside: Vec<(Given, bool)> = aside.into_iter().cloned().collect();
     Plan {
-        not: left_out(file, &sizes, &draft.steps),
+        not: left_out(file, &sizes, &aside, &draft.steps),
         over,
+        assumed,
+        taps: Vec::new(),
         sheet,
         kind: draft.kind.into(),
         will: draft.will,
         roles: draft.roles,
+        tolerated: draft.tolerated,
         steps: draft.steps,
         sizes: sizes.iter().map(|s| s.size).collect(),
     }
@@ -171,9 +310,13 @@ fn of_flat(file: &File, flat: Flat) -> Plan {
 
 /// The plan of the part, or why there is none.
 pub fn plan(file: &File) -> Res<Plan> {
-    let ways = || [false, true].map(|first| drawn(file, first));
+    plan_with(file, Which::All)
+}
+
+pub fn plan_with(file: &File, which: Which) -> Res<Plan> {
+    let ways = || [false, true].map(|first| drawn(file, first, which));
     let out = match *file.drawing.projection {
-        Some(p) => drawn(file, p == Projection::First),
+        Some(p) => drawn(file, p == Projection::First, which),
         // Only when the answer makes a difference has somebody to give it.
         None => match ways() {
             [Ok(one), Ok(other)] if one.same(&other) => Ok(one),
@@ -184,87 +327,14 @@ pub fn plan(file: &File) -> Res<Plan> {
     out.map_err(|why| on_part(why, &file.drawing))
 }
 
-/// What the person can do about it, by the rule.
-fn advice(rule: &str) -> &'static str {
-    match rule {
-        "no lines of the drawing in the file" => {
-            "Open your work on the web page again, let it write the lines of the drawing into the file (step 3), and save it. A scan or a photo has no such lines."
-        }
-        "the sheet does not name its projection" => {
-            "Say on the web page, in step 1, where the view from above stands. The other way round it is another part."
-        }
-        "a size that nobody has confirmed" => "Confirm it on the web page, or delete it there.",
-        "a size without a number" => "Add the number on the web page.",
-        "a size without a place on the drawing" => {
-            "The builder cannot know where it belongs. Mark it on the drawing, on the web page."
-        }
-        "only one view" => {
-            "How thick is it? Only a turned part can be built from one view; any other needs a second one with its size."
-        }
-        "views that do not line up with one front view" => {
-            "The builder takes one part on one sheet, without details in another scale."
-        }
-        "a corner without a size" => {
-            "Open the drawing on the web page again: the page asks for what is missing."
-        }
-        "a size that ends at no edge" => {
-            "The builder cannot know what it measures. Open the drawing on the web page again."
-        }
-        "a round on a part with straight edges only" => {
-            "Flat parts with holes and rounds are not built from a picture yet."
-        }
-        "an angle" => "The builder goes by lengths and rounds only.",
-        "a circle that is neither THRU nor has a depth" => {
-            "How deep is it? Say it on the web page: type THRU as what stands beside its number, or mark a note about its depth."
-        }
-        "a word beside a hole that the builder does not know" => {
-            "It knows only THRU there. When the word changes nothing about the shape, as a fit, take it out of what stands beside the number on the web page, and keep it as a note."
-        }
-        "a depth in another unit than the drawing" => {
-            "Change the note on the web page: the depth in the unit of the drawing."
-        }
-        "a depth that is no plain number" => {
-            "Write the note on the web page with one number and DEEP, such as 9 DEEP or 1.25 DEEP."
-        }
-        "a drawing without a unit" => {
-            "Say on the web page, in step 1, whether it is in millimeters or inches."
-        }
-        "a depth that belongs to no hole" => {
-            "Open the note on the web page and say which hole is so deep."
-        }
-        "a drawing that does not lie straight" => "Turn it by whole quarters on the web page.",
-        rule if rule.contains("without a size") => {
-            "Mark this size on the web page. When it is not on the drawing, somebody has to say it."
-        }
-        rule if rule.contains("add up") => "Look at these numbers on the drawing again.",
-        _ => "",
-    }
-}
-
-/// The reason in words. `name`: how a size is called.
-pub fn why(stop: &Stop, name: &dyn Fn(usize) -> String) -> String {
-    let about = if stop.about.is_empty() {
-        String::new()
-    } else {
-        format!(" ({})", named(&stop.about, name))
-    };
-    format!(
-        "The part cannot be built: {}{about}. {}",
-        stop.rule,
-        advice(&stop.rule)
-    )
-    .trim_end()
-    .into()
-}
-
 impl Plan {
     fn same(&self, other: &Plan) -> bool {
         let text = |p: &Plan| serde_json::to_string(p).ok();
         text(self).is_some() && text(self) == text(other)
     }
 
-    /// What will be built and what not. `name`: how a size is called.
-    pub fn told(&self, name: &dyn Fn(usize) -> String) -> [String; 2] {
+    /// What will be built, what was assumed for it, and what not. `name`: how a size is called.
+    pub fn told(&self, name: &dyn Fn(usize) -> String) -> [String; 3] {
         let list = |all: &[String]| named(&all.join("; "), name);
         let not = [self.not.as_slice(), &self.over].concat();
         let not = if not.is_empty() {
@@ -272,7 +342,19 @@ impl Plan {
         } else {
             format!("Not built: {}.", list(&not))
         };
-        [format!("Will be built: {}.", list(&self.will)), not]
+        let assumed = if self.assumed.is_empty() {
+            String::new()
+        } else {
+            let all = list(&self.assumed);
+            format!(
+                "Assumed: {all}. If this is not so, change it on the web page, or the size in the design."
+            )
+        };
+        [
+            format!("Will be built: {}.", list(&self.will)),
+            assumed,
+            not,
+        ]
     }
 
     /// The sizes that a step needs.

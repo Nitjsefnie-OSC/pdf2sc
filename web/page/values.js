@@ -151,14 +151,27 @@ export function saysValue({ text, kind, unit, value }) {
 
 // "3 7/16 (3.4375 inch)", "Ø9 mm", "R5 mm", "45°"; for a note its text.
 // "4 x" before a size; "" when it is there once, or when the text of a note says it already: 4X M6, 3/8-16 threads 5x.
-export const showCount = ({ kind, count, text }) => (count > 1 && !(kind === "note" && new RegExp(String.raw`(?<![\d.,/])${count} ?(?:[x×]|(?:places?|plcs?|holes?)(?![a-z]))`, "i").test(text ?? "")) ? `${count} x` : "");
+// The 8 of M8 x 1.25 and the 20 of TR 20 x 4 are sizes and say no count.
+export const showCount = ({ kind, count, text }) => (count > 1 && !(kind === "note" && new RegExp(String.raw`(?<![\d.,/#a-z]|\b(?:m|tr) )${count} ?(?:[x×]|(?:places?|plcs?|(?:clearance )?holes?)(?![a-z]))`, "i").test(text ?? "")) ? `${count} x` : "");
+
+// Short, as it stands on the drawing, for its tag there: "120", "Ø30", "4x Ø9", "45°", "3 7/16".
+export function showShort(d) {
+  const count = showCount(d).replace(" x", "x ");
+  const text = d.kind === "note" || d.value === null || !saysValue(d) ? d.text ?? "no value"
+    : d.kind === "angle" ? `${d.text.trim()}${/[°º]|deg/i.test(d.text) ? "" : "°"}`
+    : `${{ diameter: "Ø", radius: "R" }[d.kind] ?? ""}${d.text.replace(ADDED, "")}`;
+  const all = [...`${count}${text.trim()}`];
+  return all.length > 18 ? `${all.slice(0, 17).join("")}...` : all.join("");
+}
+
+const ADDED = /^\s*[Ø⌀R]\s*|\s*(?:°|mm|inch|")?\s*$/gi; // that are added again
 
 export function showValue(d) {
   if (d.kind === "note") return d.text;
   if (d.value === null) return d.text ?? "no value";
   // Only the number, without the signs that are added again: "Ø 9" is not shown as "Ø 9 (9 mm)". A
   // text that is not the value is shown as it is, with the value beside it.
-  const text = d.text.replace(/^\s*[Ø⌀R]\s*|\s*(?:°|mm|inch|")?\s*$/gi, "");
+  const text = d.text.replace(ADDED, "");
   const before = { diameter: "Ø", radius: "R" }[d.kind] ?? "";
   if (/^[\d.,]+$/.test(text) && saysValue(d)) return `${before}${text}${unitSign(d.unit)}`;
   return `${d.text.trim()} (${plain(d.value)}${unitSign(d.unit)})`;

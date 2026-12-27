@@ -235,6 +235,26 @@ pub fn goes_through(
     Ok(())
 }
 
+/// Whether a closed loop is the plan of something that stands up: every other view that shows how high the part is there
+/// shows it higher than right beside the loop, on both sides. Such a rib is made by the outlines already.
+pub fn stands_up(solver: &Solver, loops: &[Loop], view: usize, window: &Window) -> bool {
+    let sign = toward(solver.views[view].role).1;
+    let all = depths(solver, loops, view, window);
+    let rises = |d: &Deep| {
+        let up = sign * runs(solver.views[d.view].role)[d.k].1;
+        let top = |at: &[f64]| at.iter().map(|v| v * up).max_by(f64::total_cmp);
+        let beside = |spot: f64, other: f64| {
+            let out = spot + 1.5 * (spot - other).signum();
+            top(&crossings(&loops[d.view], 1 - d.k, out))
+        };
+        let [a, b] = d.spots;
+        let mine = top(&d.at);
+        let lower = |t: Option<f64>| t.zip(mine).is_none_or(|(t, m)| t < m - 0.5);
+        lower(beside(a, b)) && lower(beside(b, a))
+    };
+    !all.is_empty() && all.iter().all(rises)
+}
+
 /// Do lines at `value` along the paper's k run from `low` to `high` together, without a gap?
 fn covered(lines: &[Line], k: usize, value: f64, low: f64, high: f64) -> bool {
     let mut pieces: Vec<[f64; 2]> = lines

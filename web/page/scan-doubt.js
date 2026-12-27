@@ -7,7 +7,7 @@ import { ALONE, UNFIT } from "./read.js";
 import { parseValue } from "./values.js";
 import { UNKNOWN } from "./scan-letters.js";
 
-export const MOST_SURE = 0.75; // below the 80 percent of "Confirm all that fit" (proposals.js), on purpose
+export const MOST_SURE = 0.75; // below the 80 percent of "Confirm all that fit" (judge.js), on purpose
 const SHARE = 0.015; // of a length: how much paper and scanner stretch
 // Digits that look alike on a bad print. Only used to find what would fit the line.
 const ALIKE = { 0: "689", 1: "74", 2: "7", 3: "589", 4: "19", 5: "3689", 6: "0589", 7: "12", 8: "03569", 9: "03458" };
@@ -16,6 +16,12 @@ const ALIKE = { 0: "689", 1: "74", 2: "7", 3: "589", 4: "19", 5: "3689", 6: "058
 function numberIn(text) {
   const m = text?.match(/\d[\d.,/ ]*|[.,]\d+/);
   return m && { before: text.slice(0, m.index), number: m[0].trimEnd(), after: text.slice(m.index + m[0].trimEnd().length) };
+}
+
+// The title block of a scan (read-title.js): nothing is filled in by itself, all of it is offered.
+export function titleAsked(title) {
+  const clean = (t) => t.replaceAll(UNKNOWN, "?");
+  return Object.fromEntries(Object.entries(title).map(([field, { text, others, says }]) => [field, { text: null, others: [...new Set([...(text === null ? [] : [text]), ...others].map(clean))], says: says && clean(says) }]));
 }
 
 const swap = (s, at, by) => s.slice(0, at) + by + s.slice(at + 1);

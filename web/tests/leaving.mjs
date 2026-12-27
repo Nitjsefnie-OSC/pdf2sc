@@ -93,6 +93,7 @@ await test("leaving a form", {}, async (h) => {
 
   // Only a point is moved, or only one of the other fields is changed: this counts too.
   await row(h, 1);
+  await h.click("move");
   await (await h.dragTo(plate(120, 80), plate(100, 80)))();
   await keeps(h, "a moved point", () => h.click("to-3"), "value", "120");
   await lose(h, () => h.click("cancel"));
@@ -150,7 +151,7 @@ await test("title block, saved work and Cancel", {}, async (h) => {
 
   // Only the title block is filled: no dimension, no scale.
   assert.equal(await closing(h), false);
-  await h.run(`{ const e = ${h.id("material")}; e.value = "STEEL"; e.dispatchEvent(new Event("input", { bubbles: true })); }`); // still in the field
+  await h.run(`{ const e = ${h.id("material")}; e.value = "BRASS"; e.dispatchEvent(new Event("input", { bubbles: true })); }`); // still in the field
   assert.equal(await closing(h), true, "closing the tab asks");
   await h.click("another");
   await h.until(`${h.id("ask")}.open`, 5000);
@@ -160,7 +161,7 @@ await test("title block, saved work and Cancel", {}, async (h) => {
   await h.click("ask-no");
   await h.click("to-3");
   const saved = await h.save();
-  assert.equal(saved.drawing.title_block.material, "STEEL");
+  assert.equal(saved.drawing.title_block.material, "BRASS");
   await h.click("another");
   assert.equal(await asked(h), false, "it is saved");
 
@@ -175,7 +176,7 @@ await test("title block, saved work and Cancel", {}, async (h) => {
   await h.choose(example(h));
   await h.says("The page has read this drawing");
   await step(h, 2);
-  assert.equal(await h.run(`${h.id("material")}.value`), "", "a new work");
+  assert.equal(await h.run(`${h.id("material")}.value`), "STEEL", "a new work has what stands on the drawing");
 
   // More files than one drawing and its work: said, and none is opened.
   await h.click("another");
@@ -201,13 +202,59 @@ await test("the unit is changed", {}, async (h) => {
   assert.deepEqual(await h.rows(), ["1 120 mm Length"]);
   await step(h, 1);
   await h.run(`document.querySelector('[name="unit"][value="inch"]').click()`);
-  await h.until(`${h.id("ask")}.open`);
-  await h.click("ask-yes");
   await h.still();
+  assert.equal(await asked(h), false, "one press, and one press back");
   assert.match(await h.text("scale-now"), /its text says 120 mm, the value is 120 inch/);
   await h.click("to-2");
   assert.match((await h.rows())[0], /Does not fit: the text says 120 mm, the value is 120 inch/);
   await h.picture("unit");
   await h.click("to-3");
   assert.match(await h.text("summary"), /1 still open.*scale does not fit/);
+});
+
+await test("leaving what the page has read", {}, async (h) => {
+  await h.choose(new URL("../../tests/drawings/01-plate.pdf", import.meta.url).pathname);
+  await h.until(`!${h.id("work")}.hidden && !${h.id("view")}.inert`);
+  // Step 1: a known length is typed, and nothing else is done yet: the readings go without a question, but not what is typed.
+  const known = async () => {
+    await h.click("set-scale");
+    await h.press([100, 100]);
+    await h.press([300, 100]);
+    await h.type("distance", "77");
+  };
+  await known();
+  await keeps(h, "Put the readings away", () => h.click("by-hand"), "distance", "77");
+  await lose(h, () => h.click("scale-cancel"));
+  // The scale can still be put back.
+  await h.click("to-3");
+  const { from, to } = (await h.save()).drawing.scale;
+  await step(h, 1);
+  const now = await h.text("scale-now");
+  await (await h.dragTo(from, [from[0] + (to[0] - from[0]) / 4, from[1] + (to[1] - from[1]) / 4]))();
+  await h.says("The scale has changed");
+  await known();
+  await keeps(h, "Put the scale back", () => h.click("undo-scale"), "distance", "77");
+  await lose(h, () => h.click("undo-scale"));
+  assert.equal(await h.run(`${h.id("scale-form")}.hidden`), true, "no form is left without its points");
+  assert.equal(await h.text("scale-now"), now);
+
+  // Step 2: a correction is typed, and "Confirm all" is pressed before it is kept.
+  await step(h, 2);
+  const round = (await h.rows()).findIndex((r) => r.includes("Ø32"));
+  await row(h, round);
+  await h.type("value", "Ø33");
+  await keeps(h, "Confirm all that fit", () => h.click("confirm-all"), "value", "Ø33");
+  // "Go back" at the second question, too.
+  await lose(h, () => h.click("confirm-all"));
+  assert.match(await h.text("ask-text"), /100 ±0\.1/);
+  await h.click("ask-no");
+  assert.equal(await h.run(`${h.id("value")}.value`), "Ø33", "nothing was confirmed, and nothing is lost");
+  await add(h);
+  await h.click("cancel");
+  await h.click("confirm-all");
+  assert.match(await h.text("ask-text"), /^Have you looked/, "all is kept: only the question with the values");
+  await h.click("ask-yes");
+  await h.click("to-3");
+  const { dimensions } = await h.save();
+  assert.deepEqual(dimensions.filter((d) => d.kind === "diameter" && d.count === 1).map((d) => [d.value, d.confirmed]), [[33, true]]);
 });

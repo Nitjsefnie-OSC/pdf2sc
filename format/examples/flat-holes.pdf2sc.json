@@ -1,0 +1,346 @@
+{
+ "format": "pdf2sc-dimensions",
+ "version": 2,
+ "drawing": {
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "file_name": null,
+  "kind": "png",
+  "page": {
+   "number": 1,
+   "of": 1,
+   "width": 1100,
+   "height": 860,
+   "unit": "px"
+  },
+  "turn": 0,
+  "unit": "mm",
+  "unit_from": "default",
+  "scale": {
+   "from": [190.048, 785.01],
+   "to": [910.048, 785.01],
+   "distance": 90,
+   "text": "90"
+  },
+  "projection": null,
+  "lines": [
+   {"width":6.035,"dash":"none","lines":[[190.048,189.949,910.048,189.949],[910.048,189.949,910.048,669.942],[910.048,669.942,190.048,669.942],[190.048,669.942,190.048,189.949]],"arcs":[[285.837,285.838,35.997,0,6.283185307179586],[813.834,285.838,35.997,0,6.283185307179586],[285.837,573.834,35.997,0,6.283185307179586],[813.834,573.834,35.997,0,6.283185307179586],[549.867,429.888,79.993,0,6.283185307179586]]}
+  ],
+  "title_block": {
+   "part_name": null,
+   "drawing_number": null,
+   "revision": null,
+   "material": null,
+   "scale": null
+  },
+  "views": []
+ },
+ "dimensions": [
+  {
+   "id": "d1",
+   "key": "0000000000000001",
+   "kind": "diameter",
+   "about": null,
+   "name": "hole",
+   "text": "Ø9",
+   "words": "THRU",
+   "belongs_to": null,
+   "value": 9,
+   "unit": "mm",
+   "tolerance": null,
+   "count": 4,
+   "points": [
+    [249.84, 285.838],
+    [285.837, 249.841],
+    [321.834, 285.838]
+   ],
+   "view": null,
+   "read_by": {
+    "who": "reader",
+    "name": "pdf2sc scan reader 1"
+   },
+   "confidence": 0.49,
+   "doubtful": false,
+   "other_readings": [],
+   "corrected_from": null,
+   "confirmed": true
+  },
+  {
+   "id": "d2",
+   "key": "0000000000000002",
+   "kind": "length",
+   "about": null,
+   "name": "hole from the left edge",
+   "text": "45",
+   "words": null,
+   "belongs_to": null,
+   "value": 45,
+   "unit": "mm",
+   "tolerance": null,
+   "count": 1,
+   "points": [
+    [190.048, 40.01],
+    [549.867, 40.01]
+   ],
+   "view": null,
+   "read_by": {
+    "who": "reader",
+    "name": "pdf2sc scan reader 1"
+   },
+   "confidence": 0.75,
+   "doubtful": false,
+   "other_readings": [],
+   "corrected_from": null,
+   "confirmed": true
+  },
+  {
+   "id": "d3",
+   "key": "0000000000000003",
+   "kind": "diameter",
+   "about": null,
+   "name": "hole",
+   "text": "Ø20",
+   "words": "THRU",
+   "belongs_to": null,
+   "value": 20,
+   "unit": "mm",
+   "tolerance": null,
+   "count": 1,
+   "points": [
+    [469.874, 429.888],
+    [549.867, 349.894],
+    [629.861, 429.888]
+   ],
+   "view": null,
+   "read_by": {
+    "who": "reader",
+    "name": "pdf2sc scan reader 1"
+   },
+   "confidence": 0.75,
+   "doubtful": false,
+   "other_readings": [],
+   "corrected_from": null,
+   "confirmed": true
+  },
+  {
+   "id": "d4",
+   "key": "0000000000000004",
+   "kind": "length",
+   "about": null,
+   "name": "height between holes",
+   "text": "36",
+   "words": null,
+   "belongs_to": null,
+   "value": 36,
+   "unit": "mm",
+   "tolerance": null,
+   "count": 1,
+   "points": [
+    [954.99, 285.838],
+    [954.99, 573.834]
+   ],
+   "view": null,
+   "read_by": {
+    "who": "reader",
+    "name": "pdf2sc scan reader 1"
+   },
+   "confidence": 0.75,
+   "doubtful": false,
+   "other_readings": [],
+   "corrected_from": null,
+   "confirmed": true
+  },
+  {
+   "id": "d5",
+   "key": "0000000000000005",
+   "kind": "length",
+   "about": null,
+   "name": "total height",
+   "text": "60",
+   "words": null,
+   "belongs_to": null,
+   "value": 60,
+   "unit": "mm",
+   "tolerance": null,
+   "count": 1,
+   "points": [
+    [1024.98, 189.949],
+    [1024.98, 669.942]
+   ],
+   "view": null,
+   "read_by": {
+    "who": "reader",
+    "name": "pdf2sc scan reader 1"
+   },
+   "confidence": 0.75,
+   "doubtful": false,
+   "other_readings": [],
+   "corrected_from": null,
+   "confirmed": true
+  },
+  {
+   "id": "d6",
+   "key": "0000000000000006",
+   "kind": "length",
+   "about": null,
+   "name": "hole from the lower edge",
+   "text": "30",
+   "words": null,
+   "belongs_to": null,
+   "value": 30,
+   "unit": "mm",
+   "tolerance": null,
+   "count": 1,
+   "points": [
+    [110, 429.888],
+    [110, 669.942]
+   ],
+   "view": null,
+   "read_by": {
+    "who": "reader",
+    "name": "pdf2sc scan reader 1"
+   },
+   "confidence": 0.75,
+   "doubtful": false,
+   "other_readings": [],
+   "corrected_from": null,
+   "confirmed": true
+  },
+  {
+   "id": "d7",
+   "key": "0000000000000007",
+   "kind": "length",
+   "about": null,
+   "name": "hole from the lower edge",
+   "text": "12",
+   "words": null,
+   "belongs_to": null,
+   "value": 12,
+   "unit": "mm",
+   "tolerance": null,
+   "count": 1,
+   "points": [
+    [955.01, 573.834],
+    [955.01, 669.942]
+   ],
+   "view": null,
+   "read_by": {
+    "who": "reader",
+    "name": "pdf2sc scan reader 1"
+   },
+   "confidence": 0.75,
+   "doubtful": false,
+   "other_readings": [],
+   "corrected_from": null,
+   "confirmed": true
+  },
+  {
+   "id": "d8",
+   "key": "0000000000000008",
+   "kind": "length",
+   "about": null,
+   "name": "hole from the left edge",
+   "text": "12",
+   "words": null,
+   "belongs_to": null,
+   "value": 12,
+   "unit": "mm",
+   "tolerance": null,
+   "count": 1,
+   "points": [
+    [190.048, 714.98],
+    [285.837, 714.98]
+   ],
+   "view": null,
+   "read_by": {
+    "who": "reader",
+    "name": "pdf2sc scan reader 1"
+   },
+   "confidence": 0.75,
+   "doubtful": false,
+   "other_readings": [],
+   "corrected_from": null,
+   "confirmed": true
+  },
+  {
+   "id": "d9",
+   "key": "0000000000000009",
+   "kind": "length",
+   "about": null,
+   "name": "width between holes",
+   "text": "66",
+   "words": null,
+   "belongs_to": null,
+   "value": 66,
+   "unit": "mm",
+   "tolerance": null,
+   "count": 1,
+   "points": [
+    [285.837, 715],
+    [813.834, 715]
+   ],
+   "view": null,
+   "read_by": {
+    "who": "reader",
+    "name": "pdf2sc scan reader 1"
+   },
+   "confidence": 0.75,
+   "doubtful": false,
+   "other_readings": [],
+   "corrected_from": null,
+   "confirmed": true
+  },
+  {
+   "id": "d10",
+   "key": "000000000000000a",
+   "kind": "length",
+   "about": null,
+   "name": "total width",
+   "text": "90",
+   "words": null,
+   "belongs_to": null,
+   "value": 90,
+   "unit": "mm",
+   "tolerance": null,
+   "count": 1,
+   "points": [
+    [190.048, 785.01],
+    [910.048, 785.01]
+   ],
+   "view": null,
+   "read_by": {
+    "who": "reader",
+    "name": "pdf2sc scan reader 1"
+   },
+   "confidence": 0.75,
+   "doubtful": false,
+   "other_readings": [],
+   "corrected_from": null,
+   "confirmed": true
+  },
+  {
+   "id": "d11",
+   "key": "000000000000000b",
+   "kind": "length",
+   "about": null,
+   "name": "thickness",
+   "text": "10",
+   "words": null,
+   "belongs_to": null,
+   "value": 10,
+   "unit": "mm",
+   "tolerance": null,
+   "count": 1,
+   "points": [],
+   "view": null,
+   "read_by": {
+    "who": "person",
+    "name": null
+   },
+   "confidence": null,
+   "doubtful": false,
+   "other_readings": [],
+   "corrected_from": null,
+   "confirmed": true
+  }
+ ]
+}

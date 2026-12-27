@@ -240,7 +240,7 @@ fn every_field_has_to_be_there() {
         "/dimensions/0/read_by",
     ] {
         let fields = file.pointer(at).unwrap().as_object().unwrap();
-        for key in fields.keys().filter(|k| *k != "key") {
+        for key in fields.keys().filter(|k| *k != "key" && *k != "unit_from") {
             broken(PLATE, &format!("{at}/{key}"), None);
         }
     }
@@ -286,6 +286,21 @@ fn other_files_and_newer_versions_are_named() {
     assert!(refused(twice.as_bytes()).contains("duplicate field"));
     let huge = PLATE.replacen("\"value\": 120,", "\"value\": 1e999,", 1);
     assert!(refused(huge.as_bytes()).contains("out of range"));
+}
+
+#[test]
+fn the_file_with_the_picture_names_the_other_button() {
+    let small = format!(
+        "{{\n\"format\": \"pdf2sc-work\",\n\"version\": 1,\n\"work\": {PLATE},\n\"picture\": \"iVBO\"\n}}\n"
+    );
+    let large = small.replace("iVBO", &"iVBO".repeat(MAX_BYTES / 4));
+    let marked = format!("\u{feff}{small}");
+    for s in [small.as_str(), &large, &marked, &small[..60]] {
+        assert!(
+            refused(s.as_bytes()).contains("\"Save only the sizes\""),
+            "{s:.80}"
+        );
+    }
 }
 
 #[test]

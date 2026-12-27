@@ -10,8 +10,12 @@ mod component;
 pub mod build;
 pub mod comment;
 pub mod design;
+pub mod doubts;
 pub mod file;
 pub mod found;
+pub mod general;
+pub mod holds;
+pub mod iso;
 pub mod kept;
 pub mod manifest;
 pub mod measure;
@@ -22,6 +26,9 @@ pub mod part;
 pub mod row;
 pub mod rules;
 pub mod table;
+pub mod tolerated;
+pub mod unit;
+pub mod with_picture;
 
 /// The most entries of a file that the table takes. With it a run stays within SolidCraft's 256 calls
 /// (one for each parameter) and within the 64 KiB that a plugin may keep.

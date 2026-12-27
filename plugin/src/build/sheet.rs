@@ -3,6 +3,7 @@
 //! Provenance: original code, the same rules as tools/roundtrip/looks.py of this repository.
 
 use super::Given;
+use super::look_thread::{Threaded, threaded};
 use super::page::{Arc, Group, Line, P, Role, View, circle, dist, near};
 use crate::file::Kind;
 use serde::{Deserialize, Serialize};
@@ -100,14 +101,24 @@ pub enum Marked {
     Thick(usize, f64),
 }
 
+/// The view that is a section: what stands on the side of the eye, from `at` on along the axis, is cut away in it.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+pub struct Section {
+    pub view: usize,
+    pub axis: usize,
+    pub sign: f64,
+    /// In mm.
+    pub at: f64,
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Sheet {
     pub views: Vec<Shown>,
     pub sizes: Vec<Marked>,
     /// The side view of a turned part.
     pub side: Option<usize>,
-    /// The side view is a section through the middle.
-    pub cut: bool,
+    pub section: Option<Section>,
+    pub threads: Vec<Threaded>,
 }
 
 impl Marked {
@@ -124,7 +135,7 @@ impl Sheet {
         mut views: Vec<View>,
         sizes: &[Given],
         side: Option<usize>,
-        cut: bool,
+        section: Option<Section>,
         first: bool,
     ) -> Self {
         if let Some(i) = side {
@@ -156,9 +167,10 @@ impl Sheet {
         };
         Sheet {
             sizes: sizes.iter().filter_map(marked).collect(),
+            threads: threaded(&views, sizes),
             views: views.iter().map(|v| shown(groups, v)).collect(),
             side,
-            cut,
+            section,
         }
     }
 }

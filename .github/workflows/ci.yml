@@ -11,6 +11,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - run: python3 scripts/test_check.py
+      - run: python3 scripts/test_download.py
       - run: python3 scripts/check.py
   # The SolidCraft plugin (#7): built and tested without a window. Nothing is released.
   plugin:
@@ -63,7 +64,13 @@ jobs:
           python3 ../tools/roundtrip/roundtrip.py "$RUNNER_TEMP/own" --out "$RUNNER_TEMP/run" --reader "$RUNNER_TEMP/page" --pdfjs "$RUNNER_TEMP/pdfjs/pdf.min.mjs" --workers 4
           node ../tools/roundtrip/pagefile.mjs "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/files" "$RUNNER_TEMP"/run/*.pdf
           python3 ../tools/roundtrip/by_plugin.py target/pdf2sc "$RUNNER_TEMP/run" "$RUNNER_TEMP/files" --out "$RUNNER_TEMP/by-plugin.jsonl" --least 42
+      - name: Each size as precise as on the drawing, and its tolerance
+        run: python3 ../tools/roundtrip/test_precision.py "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/precision" target/pdf2sc
       - name: The test drawings through the page and the plugin
         run: |
           mkdir "$RUNNER_TEMP/drawings"
           python3 ../tools/roundtrip/test_drawings.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/drawings"
+      - name: A shop sheet from the page to the part, with its volume, box and holes
+        run: |
+          mkdir "$RUNNER_TEMP/sheet"
+          python3 ../tools/roundtrip/test_sheet.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/sheet"

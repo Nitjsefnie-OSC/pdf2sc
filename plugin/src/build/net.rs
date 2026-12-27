@@ -1,5 +1,6 @@
-//! Works out a flat outline from its sizes: corners that a level or upright edge joins share a place, each size ties two
-//! places together, and a slope ties them by its length and its angle. The page only says on which side a corner lies.
+//! Works out a flat outline and the middles of its holes from the sizes: corners that a level or upright edge joins share a
+//! place, each size ties two places together, and a slope ties them by its length and its angle. The page only says on
+//! which side a corner lies.
 //! Provenance: original code, the same rules as web/page/flat-solve.js of this repository; school geometry.
 
 use super::num::Num;
@@ -107,9 +108,11 @@ struct Edge {
     by: Known,
 }
 
-/// The corners of the outline, clockwise or not, and what is known about them.
+/// The corners of the outline, clockwise or not, then the middles of the holes, and what is known about them.
 pub struct Net {
     pub corners: Vec<P>,
+    /// How many of them are corners.
+    pub sides: usize,
     lays: Vec<Lay>,
     /// For x and y: the level of each corner, and where each level lies on the page.
     levels: [Vec<usize>; 2],
@@ -125,7 +128,7 @@ fn pair(a: usize, b: usize) -> (usize, usize) {
 }
 
 impl Net {
-    pub fn new(corners: Vec<P>) -> Self {
+    pub fn new(mut corners: Vec<P>, holes: &[P]) -> Self {
         let n = corners.len();
         let lays: Vec<Lay> = (0..n)
             .map(|i| {
@@ -137,6 +140,7 @@ impl Net {
                 }
             })
             .collect();
+        corners.extend(holes);
         let mut levels = [Vec::new(), Vec::new()];
         let mut at = [Vec::<f64>::new(), Vec::new()];
         for k in 0..2 {
@@ -158,6 +162,7 @@ impl Net {
             ways: lays.iter().map(way).collect(),
             slants: slopes.map(|i| (pair(i, (i + 1) % n), None)).collect(),
             corners,
+            sides: n,
             lays,
             levels,
             at,
@@ -192,7 +197,7 @@ impl Net {
 
     /// The edge that runs along from c to p: of those in one line the one nearest to p.
     fn edge_at(&self, c: P, p: P) -> Option<usize> {
-        let n = self.corners.len();
+        let n = self.sides;
         let mut best: Option<(f64, usize)> = None;
         for i in 0..n {
             let (a, b) = (self.corners[i], self.corners[(i + 1) % n]);
@@ -261,7 +266,7 @@ impl Net {
 
     /// The angle of a slope to the level, 0 to 90 degrees, when an angle of the drawing gives it.
     fn tilt(&self, a: usize, b: usize) -> Option<Known> {
-        let n = self.corners.len();
+        let n = self.sides;
         let side = (0..n).find(|i| pair(*i, (*i + 1) % n) == (a, b))?;
         let way = self.ways[side].as_ref()?;
         let halves = 180.0 * (way.num.value / 180.0).floor();
@@ -351,7 +356,7 @@ impl Net {
 
     /// How a tie measures in true corners, in mm or degrees.
     pub fn measured(&self, tie: &Tie, corners: &[P]) -> f64 {
-        let n = corners.len();
+        let n = self.sides;
         match *tie {
             Tie::Level(k, from, to) => {
                 let ends = [from, to].map(|l| corners[self.corner_on(k, l)][k]);
@@ -377,7 +382,7 @@ impl Net {
             Tie::Level(k, from, to) => self.way(k, from, to).map_or(0.0, |w| w.slack),
             Tie::Slant(a, b) => along(0, a, b) + along(1, a, b),
             Tie::Angle(i, k, _) => {
-                let n = self.corners.len();
+                let n = self.sides;
                 let of = |i: usize| match self.lays[i] {
                     Lay::Slope => {
                         let (a, b) = (i, (i + 1) % n);

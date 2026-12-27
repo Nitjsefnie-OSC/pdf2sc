@@ -16,7 +16,9 @@ import json
 import pathlib
 import sys
 import tarfile
-import urllib.request
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
+from download import download  # noqa: E402
 
 VERSION = "6.5.438"
 URL = f"https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-{VERSION}.tgz"
@@ -40,6 +42,9 @@ OCR = {
         "mbTumm6KQPUHyzTPQaF3ObXYnx0SqqfV2nabqFVQBwD6Kl7PhGSLSzOlfFTWy0P3BjghaSKA2W9GB19Jk+ZcTg==",
         {"4.0.0_best_int/eng.traineddata.gz": "eng.traineddata.gz"}),
 }
+# What is built into core.wasm besides Tesseract (naptha/tesseract.js-core at v7.0.0: third_party, and its compiler), each
+# with its notice in web/notices. web/tests/licences.mjs looks for them in the file.
+NOTICES = ("leptonica", "libpng", "libtiff", "zlib", "libjpeg", "libwebp", "giflib", "openlibm", "emscripten", "musl", "libcxx")
 DATA_FOLDERS = ("cmaps/", "standard_fonts/Foxit")
 DATA_FILES = ("wasm/jbig2.wasm", "wasm/openjpeg.wasm")
 LICENCES = (
@@ -58,8 +63,7 @@ def fetched(cache, url, name, expected):
     file = cache / name
     if not file.exists():
         cache.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(url, timeout=120) as answer:
-            data = answer.read(MAX_BYTES + 1)
+        data = download(url, MAX_BYTES)
         if checksum(data) != expected:
             sys.exit(f"{url}: not the file that this build expects (SHA-512)")
         file.write_bytes(data)
@@ -88,8 +92,14 @@ def letters(cache, out):
     (out / "tesseract-core.mjs").write_bytes(files.pop("tesseract-core.mjs"))
     licence = files.pop("LICENSE").decode()
     (out / "letters.bin").write_bytes(pack(files))
-    return (f"\n{'=' * 72}\nTesseract as WebAssembly (tesseract.js-core) and its English language data (tessdata_best), "
-            f"unchanged; both Apache-2.0\n{'=' * 72}\n{sums}\n{licence}")
+    text = (f"\n{'=' * 72}\nTesseract as WebAssembly (tesseract.js-core), Apache-2.0, and its English language data, both unchanged.\n"
+            "The data is the package @tesseract.js-data/eng, whose package.json says MIT. It is an integer version of the data in\n"
+            "https://github.com/tesseract-ocr/tessdata_best, which is under the Apache-2.0 licence, the same text as below.\n"
+            f"{'=' * 72}\n{sums}\n{licence}")
+    folder = pathlib.Path(__file__).parent / "notices"
+    for name in NOTICES:
+        text += f"\n{'=' * 72}\nIn Tesseract as WebAssembly: {(folder / f'{name}.txt').read_text(encoding='utf-8')}"
+    return text
 
 
 def main():

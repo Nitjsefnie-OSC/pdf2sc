@@ -42,9 +42,7 @@ await test("the whole work with a mouse", {}, async (h) => {
   await press(plate(0, 40));
   await press(plate(120, 40));
   await type("distance", "120");
-  await run(`${h.id("scale-form")}.requestSubmit()`);
-  assert.match(await text("scale-error"), /First choose millimeters or inches/);
-  await run(`document.querySelector('[name="unit"][value="mm"]').click()`);
+  assert.equal(await text("unit-why"), "From the drawing.");
   await run(`${h.id("scale-form")}.requestSubmit()`);
   await says("The scale is set.");
   assert.match(await text("scale-now"), /marked length is 120 mm/);
@@ -76,8 +74,8 @@ await test("the whole work with a mouse", {}, async (h) => {
   await add();
 
   await tool("angle");
-  await press(plate(60, 40));
   await press(plate(100, 40));
+  await press(plate(60, 40));
   await press(plate(60, 75));
   await type("value", "90°");
   assert.match(await text("measured"), /measure (89|90)(\.\d+)?°\. That fits/);
@@ -121,7 +119,7 @@ await test("the whole work with a mouse", {}, async (h) => {
   await add();
   let list = await rows();
   assert.equal(list.length, 9);
-  assert.match(list[0], /^1 90 mm \+0\.1 -0\.05 Length: hole distance$/);
+  assert.match(list[0], /^1 90 mm \+0\.1 -0\.05 Length: hole distance The part is built with 90 mm, as written\. That is not the middle of its limits 89\.95 mm and 90\.1 mm\.$/);
   assert.match(list[1], /^2 Ø30 mm Diameter$/);
   assert.match(list[5], /^6 60 mm Length ≠ ?Does not fit: measures (79|80)/);
   assert.match(list[6], /^7 \? Diameter ! ?No value$/);
@@ -134,7 +132,7 @@ await test("the whole work with a mouse", {}, async (h) => {
   const chosen = () => run(`document.querySelector('#list [aria-pressed="true"]')?.dataset.id ?? null`);
   await run(`document.querySelectorAll("#list .row")[5].click()`);
   await h.still();
-  const mark = await h.color(plate(0, 30));
+  const mark = await h.color(plate(0, 7)); // near an end: its middle is left free for the number
   assert.ok(mark[0] < 160 && mark[1] < 80, `the chosen mark is brown, or purple under a dash, not ${mark}`);
   await type("value", "80");
   await add();
@@ -142,11 +140,14 @@ await test("the whole work with a mouse", {}, async (h) => {
   await press(plate(60 + 15 * Math.cos(2.4), 40 + 15 * Math.sin(2.4)));
   assert.equal(await chosen(), "d2");
   await picture("4-marks");
+  await click("move");
   const release = await h.dragTo(round(60, 40, 15)[0], plate(60 + 15, 40));
   await picture("5-magnifier");
   await release();
   assert.match(await text("measured"), /That fits/);
-  await h.key("Escape"); // the point was moved: the page asks
+  await click("move"); // done; the point was moved, so the page asks
+  await run(`${h.id("view")}.focus()`);
+  await h.key("Escape");
   await click("ask-yes");
   await h.until(`${h.id("dimension")}.hidden`);
 

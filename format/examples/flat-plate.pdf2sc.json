@@ -14,9 +14,10 @@
   },
   "turn": 0,
   "unit": "mm",
+  "unit_from": "default",
   "scale": {
-   "from": [190.152, 74.999],
-   "to": [909.843, 74.999],
+   "from": [190.152, 75.01],
+   "to": [909.843, 75.01],
    "distance": 80,
    "text": "80"
   },
@@ -37,26 +38,27 @@
   {
    "id": "d1",
    "key": "0000000000000001",
-   "kind": "length",
+   "kind": "angle",
    "about": null,
-   "name": "width between corners",
-   "text": "12",
+   "name": "corner angle",
+   "text": "135°",
    "words": null,
    "belongs_to": null,
-   "value": 12,
-   "unit": "mm",
+   "value": 135,
+   "unit": "degree",
    "tolerance": null,
    "count": 1,
    "points": [
-    [190.152, 762],
-    [298.184, 762]
+    [693.845, 712.141],
+    [574.995, 712.141],
+    [777.888, 628.103]
    ],
    "view": null,
    "read_by": {
     "who": "reader",
-    "name": "pdf2sc outline reader 1"
+    "name": "pdf2sc scan reader 1"
    },
-   "confidence": 0.9,
+   "confidence": 0.44,
    "doubtful": false,
    "other_readings": [],
    "corrected_from": null,
@@ -65,62 +67,6 @@
   {
    "id": "d2",
    "key": "0000000000000002",
-   "kind": "length",
-   "about": null,
-   "name": "right edge",
-   "text": "14",
-   "words": null,
-   "belongs_to": null,
-   "value": 14,
-   "unit": "mm",
-   "tolerance": null,
-   "count": 1,
-   "points": [
-    [955, 190.15],
-    [955, 316.15]
-   ],
-   "view": null,
-   "read_by": {
-    "who": "reader",
-    "name": "pdf2sc outline reader 1"
-   },
-   "confidence": 0.9,
-   "doubtful": false,
-   "other_readings": [],
-   "corrected_from": null,
-   "confirmed": true
-  },
-  {
-   "id": "d3",
-   "key": "0000000000000003",
-   "kind": "length",
-   "about": null,
-   "name": "right edge",
-   "text": "20",
-   "words": null,
-   "belongs_to": null,
-   "value": 20,
-   "unit": "mm",
-   "tolerance": null,
-   "count": 1,
-   "points": [
-    [955.006, 316.15],
-    [955.006, 496.156]
-   ],
-   "view": null,
-   "read_by": {
-    "who": "reader",
-    "name": "pdf2sc outline reader 1"
-   },
-   "confidence": 0.9,
-   "doubtful": false,
-   "other_readings": [],
-   "corrected_from": null,
-   "confirmed": true
-  },
-  {
-   "id": "d4",
-   "key": "0000000000000004",
    "kind": "length",
    "about": null,
    "name": "slope",
@@ -132,23 +78,51 @@
    "tolerance": null,
    "count": 1,
    "points": [
-    [693.845, 712.141],
-    [909.843, 496.156]
+    [909.843, 496.156],
+    [693.845, 712.141]
    ],
    "view": null,
    "read_by": {
     "who": "reader",
-    "name": "pdf2sc outline reader 1"
+    "name": "pdf2sc scan reader 1"
    },
-   "confidence": 0.9,
+   "confidence": 0.44,
    "doubtful": false,
    "other_readings": [],
    "corrected_from": null,
    "confirmed": true
   },
   {
-   "id": "d5",
-   "key": "0000000000000005",
+   "id": "d3",
+   "key": "0000000000000003",
+   "kind": "length",
+   "about": null,
+   "name": "total width",
+   "text": "80",
+   "words": null,
+   "belongs_to": null,
+   "value": 80,
+   "unit": "mm",
+   "tolerance": null,
+   "count": 1,
+   "points": [
+    [190.152, 75.01],
+    [909.843, 75.01]
+   ],
+   "view": null,
+   "read_by": {
+    "who": "reader",
+    "name": "pdf2sc scan reader 1"
+   },
+   "confidence": 0.75,
+   "doubtful": false,
+   "other_readings": [],
+   "corrected_from": null,
+   "confirmed": true
+  },
+  {
+   "id": "d4",
+   "key": "0000000000000004",
    "kind": "length",
    "about": null,
    "name": "upper edge",
@@ -160,15 +134,43 @@
    "tolerance": null,
    "count": 1,
    "points": [
-    [190.152, 145],
-    [513.85, 145]
+    [190.152, 145.01],
+    [513.85, 145.01]
    ],
    "view": null,
    "read_by": {
     "who": "reader",
-    "name": "pdf2sc outline reader 1"
+    "name": "pdf2sc scan reader 1"
    },
-   "confidence": 0.9,
+   "confidence": 0.75,
+   "doubtful": false,
+   "other_readings": [],
+   "corrected_from": null,
+   "confirmed": true
+  },
+  {
+   "id": "d5",
+   "key": "0000000000000005",
+   "kind": "length",
+   "about": null,
+   "name": "right edge",
+   "text": "14",
+   "words": null,
+   "belongs_to": null,
+   "value": 14,
+   "unit": "mm",
+   "tolerance": null,
+   "count": 1,
+   "points": [
+    [954.98, 190.15],
+    [954.98, 316.15]
+   ],
+   "view": null,
+   "read_by": {
+    "who": "reader",
+    "name": "pdf2sc scan reader 1"
+   },
+   "confidence": 0.75,
    "doubtful": false,
    "other_readings": [],
    "corrected_from": null,
@@ -179,24 +181,24 @@
    "key": "0000000000000006",
    "kind": "length",
    "about": null,
-   "name": "lower edge",
-   "text": "44",
+   "name": "right edge",
+   "text": "20",
    "words": null,
    "belongs_to": null,
-   "value": 44,
+   "value": 20,
    "unit": "mm",
    "tolerance": null,
    "count": 1,
    "points": [
-    [298.184, 761.997],
-    [693.845, 761.997]
+    [955, 316.15],
+    [955, 496.156]
    ],
    "view": null,
    "read_by": {
     "who": "reader",
-    "name": "pdf2sc outline reader 1"
+    "name": "pdf2sc scan reader 1"
    },
-   "confidence": 0.9,
+   "confidence": 0.75,
    "doubtful": false,
    "other_readings": [],
    "corrected_from": null,
@@ -216,15 +218,15 @@
    "tolerance": null,
    "count": 1,
    "points": [
-    [65.002, 190.15],
-    [65.002, 712.141]
+    [64.99, 190.15],
+    [64.99, 712.141]
    ],
    "view": null,
    "read_by": {
     "who": "reader",
-    "name": "pdf2sc outline reader 1"
+    "name": "pdf2sc scan reader 1"
    },
-   "confidence": 0.9,
+   "confidence": 0.75,
    "doubtful": false,
    "other_readings": [],
    "corrected_from": null,
@@ -233,34 +235,6 @@
   {
    "id": "d8",
    "key": "0000000000000008",
-   "kind": "length",
-   "about": null,
-   "name": "total width",
-   "text": "80",
-   "words": null,
-   "belongs_to": null,
-   "value": 80,
-   "unit": "mm",
-   "tolerance": null,
-   "count": 1,
-   "points": [
-    [190.152, 74.999],
-    [909.843, 74.999]
-   ],
-   "view": null,
-   "read_by": {
-    "who": "reader",
-    "name": "pdf2sc outline reader 1"
-   },
-   "confidence": 0.9,
-   "doubtful": false,
-   "other_readings": [],
-   "corrected_from": null,
-   "confirmed": true
-  },
-  {
-   "id": "d9",
-   "key": "0000000000000009",
    "kind": "length",
    "about": null,
    "name": "height between corners",
@@ -272,15 +246,43 @@
    "tolerance": null,
    "count": 1,
    "points": [
-    [145, 631.131],
-    [145, 712.141]
+    [145.01, 631.131],
+    [145.01, 712.141]
    ],
    "view": null,
    "read_by": {
     "who": "reader",
-    "name": "pdf2sc outline reader 1"
+    "name": "pdf2sc scan reader 1"
    },
-   "confidence": 0.9,
+   "confidence": 0.75,
+   "doubtful": false,
+   "other_readings": [],
+   "corrected_from": null,
+   "confirmed": true
+  },
+  {
+   "id": "d9",
+   "key": "0000000000000009",
+   "kind": "length",
+   "about": null,
+   "name": "width between corners",
+   "text": "12",
+   "words": null,
+   "belongs_to": null,
+   "value": 12,
+   "unit": "mm",
+   "tolerance": null,
+   "count": 1,
+   "points": [
+    [190.152, 761.985],
+    [298.184, 761.985]
+   ],
+   "view": null,
+   "read_by": {
+    "who": "reader",
+    "name": "pdf2sc scan reader 1"
+   },
+   "confidence": 0.75,
    "doubtful": false,
    "other_readings": [],
    "corrected_from": null,
@@ -289,27 +291,26 @@
   {
    "id": "d10",
    "key": "000000000000000a",
-   "kind": "angle",
+   "kind": "length",
    "about": null,
-   "name": "corner angle",
-   "text": "135°",
+   "name": "lower edge",
+   "text": "44",
    "words": null,
    "belongs_to": null,
-   "value": 135,
-   "unit": "degree",
+   "value": 44,
+   "unit": "mm",
    "tolerance": null,
    "count": 1,
    "points": [
-    [693.845, 712.141],
-    [576.668, 712.141],
-    [776.705, 629.286]
+    [298.184, 762.01],
+    [693.845, 762.01]
    ],
    "view": null,
    "read_by": {
     "who": "reader",
-    "name": "pdf2sc outline reader 1"
+    "name": "pdf2sc scan reader 1"
    },
-   "confidence": 0.9,
+   "confidence": 0.75,
    "doubtful": false,
    "other_readings": [],
    "corrected_from": null,

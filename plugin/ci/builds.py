@@ -138,7 +138,7 @@ def refused(host):
     said("a place without a size", without("d8"))
     said("belongs to no hole", lambda _, d: d["d10"].update(belongs_to=None))
     said("a depth in another unit than the drawing", lambda _, d: d["d10"].update(text="x 9 IN DEEP"))
-    said("\"H7\" beside diameter_2 (Ø5.5 mm)", lambda _, d: d["d4"].update(words="THRU, H7"))
+    said("\"M6\" beside diameter_2 (Ø5.5 mm)", lambda _, d: d["d4"].update(words="THRU, M6"))
 
 
 def passed_over(host):
@@ -168,6 +168,101 @@ def not_like_the_drawing(host):
         assert r[0]["part"]["can_be_built"] is False, r[1]["status"]
     else:
         assert "Nothing was built" in error and "does not look like the drawing" in error, error
+
+
+def tapped(note, wide, scaled=True, count=1):
+    """The example with a thread at its small hole, which is drawn so wide in mm, with middle lines that go on as far past it."""
+    file = part(**({} if scaled else {"scale": None}))
+    d = file["dimensions"][3]
+    d.update(kind="note", about="thread", text=note, count=count, value=None, unit=None, words=None, points=d["points"][:1])
+    x, y, point = 719.717, 416.693, 362.84 / 64
+    more = (wide - 5.5) / 2 * point
+    for group in file["drawing"]["lines"]:
+        for arc in group["arcs"]:
+            if arc[:2] == [x, y]:
+                arc[2] += more
+        if group["dash"] == "dash":
+            for line in group["lines"]:
+                if line[0] == line[2] and abs(line[0] - x) < 20:
+                    line[0] = line[2] = line[0] + (more if line[0] > x else -more)
+        if group["dash"] == "chain":
+            for line in group["lines"]:
+                for k, middle in ((0, x), (1, y)):
+                    if abs(line[0] - x) < 25 and abs(line[1] - y) < 25:
+                        for i in (k, k + 2):
+                            if abs(line[i] - middle) > 20:
+                                line[i] += more if line[i] > middle else -more
+    return file
+
+
+def threads(host):
+    """A thread is drawn at its drill, its core or its outside, and the part has the drill. At a hole of another size it is no
+    thread of that hole, with a scale and without one."""
+    def volume(drill):
+        return WHOLE + PI * (2.75**2 - (drill / 2)**2) * 14
+
+    for wide in (5, 5.5, 6):
+        for scaled in (True, False):
+            r, error = host.run(opened(tapped("M6 THRU", wide, scaled)), BUILD, MEASURE)
+            assert error is None, (wide, scaled, error)
+            (one,) = r[2]["bodies"]
+            assert abs(one["volume_mm3"] - volume(5)) < 1e-4 * WHOLE, (wide, one)
+            assert "for 75 % of the thread" in r[0]["part"]["text"] and "Assumed: " in r[1]["status"], r[1]["status"]
+    for note, how in (("M14 THRU", "smaller"), ("M2 THRU", "larger")):
+        r, error = host.run(opened(tapped(note, 5.5)), BUILD, MEASURE)
+        assert error is None and "fits no group of equal holes" in r[0]["part"]["text"] and not r[2]["bodies"], (note, error, r)
+        _, error = host.run(opened(tapped(note, 5.5, scaled=False)), BUILD)
+        assert "Nothing was built" in error and f"is drawn {how} than that thread has it" in error, (note, error)
+    # The number of holes in the text counts, and another one beside it is a question.
+    for note, count, words in (("4X M6 THRU", 1, "4 times"), ("4X M6 THRU", 2, "4 in its text, 2 beside it"), ("M6 THRU, 0.5 DRILL", 1, "between the core and the outside")):
+        r, error = host.run(opened(tapped(note, 5.5, count=count)), BUILD, MEASURE)
+        text = r[0]["part"]["text"]
+        assert error is None and text.startswith("The part cannot be built: ") and words in text and not r[2]["bodies"], (note, error, text)
+    # Another drill in the design is the one of the person; when it does not fit the thread, that is said before and after.
+    file, change = tapped("M6 THRU", 5.5), ("parameters.change", {"name": "thread_m6x1_drill", "expression": "7 mm"})
+    r, error = host.run(opened(file), MAKE, change, opened(file), BUILD, MEASURE)
+    assert error is None, error
+    for text in (r[3]["part"]["text"], r[4]["status"], row(r[3], "d4")["remark"]):
+        assert "not between the core and the outside of the thread" in text, text
+    assert abs(r[5]["bodies"][0]["volume_mm3"] - volume(7)) < 1e-4 * WHOLE, r[5]
+
+
+def smaller(file, by):
+    """The same sheet, so much smaller on the paper; the example is 2:1."""
+    d = file["drawing"]
+    d["page"].update(width=d["page"]["width"] * by, height=d["page"]["height"] * by)
+    if d["scale"]:
+        d["scale"].update({end: [v * by for v in d["scale"][end]] for end in ("from", "to")})
+    for group in d["lines"]:
+        group["lines"] = [[v * by for v in line] for line in group["lines"]]
+        group["arcs"] = [[v * by for v in arc[:3]] + arc[3:] for arc in group["arcs"]]
+    for size in file["dimensions"]:
+        size["points"] = [[v * by for v in p] for p in size["points"]]
+    return file
+
+
+def small_sheets(host):
+    """How far a drawn hole may be from its size is a share of the hole, not a length on the paper, which is much at 1:5."""
+    for by in (0.5, 0.25, 0.1):
+        for scaled in (True, False):
+            for wide in (5, 5.5, 6):
+                r, error = host.run(opened(smaller(tapped("M6 THRU", wide, scaled), by)), BUILD, MEASURE)
+                assert error is None, (by, scaled, wide, error)
+                volume = WHOLE + PI * (2.75**2 - 2.5**2) * 14
+                assert abs(r[2]["bodies"][0]["volume_mm3"] - volume) < 1e-4 * WHOLE, (by, scaled, wide)
+            for wide, note in ((6.6, "M6"), (5.5, "M8"), (5.5, "M10"), (7, "M6"), (7, "M10"), (7, "M12")):
+                r, error = host.run(opened(smaller(tapped(f"{note} THRU", wide, scaled), by)), BUILD, MEASURE)
+                if scaled:
+                    assert error is None and "fits no group of equal holes" in r[0]["part"]["text"] and not r[2]["bodies"], (by, wide, note, error, r)
+                else:
+                    assert error and "Nothing was built" in error and "than that thread has it" in error, (by, wide, note, error)
+        # A diameter that nobody marked, at a hole of another size.
+        for scaled in (True, False):
+            for wide in (6, 7):
+                file = tapped("M6 THRU", wide, scaled)
+                file["dimensions"][3].update(kind="diameter", about=None, text="Ø5.5", value=5.5, unit="mm", words="THRU", points=[])
+                r, error = host.run(opened(smaller(file, by)), BUILD, MEASURE)
+                assert error is None and "without a place on the drawing" in r[0]["part"]["text"] and not r[2]["bodies"], (by, scaled, wide, error, r)
 
 
 def bushing(more=()):
@@ -226,7 +321,7 @@ def the_most_lines(host):
 
 def main(package, scratch, cli="solidcraft-cli"):
     host = Host(cli, pathlib.Path(package).resolve(), pathlib.Path(scratch).resolve())
-    for test in (beside_others, follows, in_inches, with_parameters_made_before, in_a_component, open_sizes, refused, passed_over, not_like_the_drawing, inner_groove, the_most_lines):
+    for test in (beside_others, follows, in_inches, with_parameters_made_before, in_a_component, open_sizes, refused, passed_over, not_like_the_drawing, threads, small_sheets, inner_groove, the_most_lines):
         test(host)
         print(f"{test.__name__}: ok", flush=True)
 

@@ -133,6 +133,9 @@ fn a_drawing_without_a_unit_is_not_taken_for_millimeters() {
     let mut file = in_inches(with_lines());
     file["drawing"]["unit"] = json!(null);
     file["drawing"]["scale"] = json!(null);
+    file["drawing"]
+        .as_object_mut()
+        .map(|d| d.remove("unit_from"));
     refused(&file, &["without a unit"]);
 }
 
@@ -164,7 +167,6 @@ fn thru_is_known_in_each_way_that_a_person_types_it() {
         "through",
         "Thru  All",
         "THROUGH ALL",
-        "THRU, for reference",
     ] {
         let text = told(&with(THROUGH, json!({"words": words})));
         assert_eq!(text, right, "{words}");
@@ -172,11 +174,30 @@ fn thru_is_known_in_each_way_that_a_person_types_it() {
 }
 
 #[test]
+fn a_hole_that_has_only_a_size_for_reference_is_made_with_it_and_that_is_told() {
+    for words in ["THRU, for reference", "thru ref."] {
+        let text = told(&with(THROUGH, json!({"words": words})));
+        assert!(text.starts_with("Will be built: "), "{words}: {text}");
+        assert!(
+            text.contains("hole_1_diameter (Ø5.5 mm), through"),
+            "{text}"
+        );
+        assert!(
+            text.contains("is for reference only, and it is taken"),
+            "{text}"
+        );
+    }
+    // Nobody has looked at it: then it is asked about, as each other size.
+    let doubt = json!({"words": "THRU, for reference", "confirmed": false});
+    refused(&with(THROUGH, doubt), &["nobody has confirmed"]);
+}
+
+#[test]
 fn a_word_that_is_in_the_way_is_named() {
     for (i, words, named) in [
-        (THROUGH, "THRU, H7", "\"H7\""),
-        (THROUGH, "H7 thru", "\"H7\""),
-        (HOLE, "H7", "\"H7\""),
+        (THROUGH, "THRU, h7", "\"h7\""),
+        (THROUGH, "M6 thru", "\"M6\""),
+        (HOLE, "H7 H8", "\"H7 H8\""),
         (THROUGH, "THRU <5> {2}", "\"(5) (2)\""),
     ] {
         let text = told(&with(i, json!({"words": words})));

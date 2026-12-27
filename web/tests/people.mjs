@@ -41,7 +41,8 @@ async function withFingers(h, name) {
   await h.tap(plate(0, 80));
   await h.type("value", "80");
   assert.match(await h.text("measured"), /That fits/);
-  // A finger moves a point, with the magnifier.
+  // A finger moves a point, with the magnifier, after the person has asked for it (#58).
+  await h.click("move");
   const from = await h.at(plate(0, 80));
   await h.touch("touchStart", [from]);
   for (let i = 1; i <= 5; i += 1) await h.touch("touchMove", [[from[0] + 2 * i, from[1] + 6 * i]]);
@@ -65,24 +66,8 @@ await test("a phone of 390 px", PHONE, (h) => withFingers(h, "phone"));
 await test("a tablet", { width: 820, height: 1180, scale: 2, mobile: true }, (h) => withFingers(h, "tablet"));
 
 await test("keys only", {}, async (h) => {
-  const { key, tabTo } = h;
+  const { key, tabTo, walk } = h;
   const focus = (id) => tabTo(`e.id === "${id}"`);
-  // Moves the cross to a point of the page with the arrow keys, in large and small steps.
-  const walk = async (point) => {
-    if (!h.cross) { // the first Enter shows the cross in the middle
-      await key("Enter");
-      h.cross = await h.run(`(() => { const c = ${h.id("view")}, b = c.getBoundingClientRect(); return [b.left + c.clientLeft + c.clientWidth / 2, b.top + c.clientTop + c.clientHeight / 2]; })()`);
-    }
-    const to = await h.at(point);
-    for (const [i, less, more] of [[0, "ArrowLeft", "ArrowRight"], [1, "ArrowUp", "ArrowDown"]]) {
-      const way = Math.round(to[i] - h.cross[i]);
-      for (let n = 0; n < Math.floor(Math.abs(way) / 10); n += 1) await key(way < 0 ? less : more);
-      for (let n = 0; n < Math.abs(way) % 10; n += 1) await key(way < 0 ? less : more, true);
-      h.cross[i] += way;
-    }
-    await key("Enter");
-    await h.still();
-  };
   const write = async (text) => {
     for (const c of text) await key(c);
   };

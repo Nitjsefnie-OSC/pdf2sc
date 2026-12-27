@@ -1,7 +1,7 @@
 // Makes a bad scan out of a clean picture of a drawing (#4): turned a little, on grey uneven paper with noise, blurred,
 // with a fold. The same input gives the same picture. For tests only. Original code.
 
-import { through } from "../page/scan-picture.js";
+import { greyOf, through } from "../page/scan-picture.js";
 
 // Mulberry32, a well known small generator in the public domain.
 function chance(seed) {
@@ -89,9 +89,19 @@ export const tilting = (w, h) => ([x, y]) => {
   return [w / 2 + (x - w / 2) * s, h / 2 + (y - h / 2) * s];
 };
 
-// Where a point of the clean sheet of w x h is on a scan of this kind.
+// The sheet laid down by so many quarters, clockwise.
+export function quartered({ w, h, g }, quarters) {
+  if (!quarters) return { w, h, g };
+  const out = new Uint8Array(g.length);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) out[x * h + h - 1 - y] = g[y * w + x];
+  return quartered({ w: h, h: w, g: out }, quarters - 1);
+}
+const QUARTERS = { "90": (w) => ([x, y]) => [w - y, x], "180": (w, h) => ([x, y]) => [w - x, h - y], "270": (w, h) => ([x, y]) => [y, h - x] };
+
+// Where a point of the clean sheet is on a scan of this kind, which is w x h.
 export const placeOn = ([, , , degrees], w, h) => {
   if (degrees === "tilt") return tilting(w, h);
+  if (QUARTERS[degrees]) return QUARTERS[degrees](w, h);
   const [a, b, c, d, e, f] = turning(w, h, degrees); // turned back: the inverse of a turn is its transpose
   return ([x, y]) => [a * (x - e) + b * (y - f), c * (x - e) + d * (y - f)];
 };
@@ -101,7 +111,19 @@ export function paled({ w, h, g }) {
   return { w, h, g: g.map((v) => (v > 90 ? 255 - (255 - v) * 0.7 : v)) };
 }
 
-// The kinds of scans that are tried: [name, dots per inch, (picture, dpi) -> picture, degrees or "tilt"].
+// The dark screen of a CAD program, as the page gets it: `inks` are the colors of its lines, one beside the other.
+const GROUND = [33, 40, 48];
+const COLORS = [[235, 235, 235], [130, 134, 138], [70, 120, 255], [255, 70, 60], [250, 220, 60], [60, 210, 220]];
+export function darkened({ w, h, g }, inks = COLORS, ground = GROUND) {
+  const rgba = new Uint8ClampedArray(4 * w * h).fill(255);
+  for (let i = 0; i < g.length; i += 1) {
+    const ink = inks[Math.floor((i % w) / 90) % inks.length];
+    for (let c = 0; c < 3; c += 1) rgba[4 * i + c] = ground[c] + ((255 - g[i]) / 255) * (ink[c] - ground[c]);
+  }
+  return greyOf(rgba, w, h);
+}
+
+// The kinds of scans that are tried: [name, dots per inch, (picture, dpi) -> picture, degrees clockwise or "tilt"].
 export const KINDS = [
   ["300 dpi, clean", 300, (p) => p, 0],
   ["150 dpi, clean", 150, (p) => p, 0],
@@ -112,4 +134,9 @@ export const KINDS = [
   ["150 dpi, turned, grey", 150, (p) => greyed(turned(p, 2)), 2],
   ["a screenshot: 110 dpi, thin lines pale", 110, (p) => paled(p), 0],
   ["a photo of 300 dpi, a little at an angle, grey", 300, (p) => greyed(blurred(tilted(p))), "tilt"],
+  ["200 dpi, lying on its right side (90 degrees)", 200, (p) => quartered(p, 1), "90"],
+  ["200 dpi, on its head (180 degrees)", 200, (p) => quartered(p, 2), "180"],
+  ["200 dpi, lying on its left side (270 degrees)", 200, (p) => quartered(p, 3), "270"],
+  ["a dark screen, 110 dpi, white on black", 110, (p) => darkened(p, [[255, 255, 255]], [0, 0, 0]), 0],
+  ["a dark screen, 110 dpi, grey and colored lines", 110, (p) => darkened(p), 0],
 ];

@@ -3,22 +3,42 @@
 //! Provenance: original code; the limits are SolidCraft's (docs/plugins.md, user-storage, v0.68.0).
 
 use crate::build::given::{Said, depth_of};
-use crate::build::plan::plan;
+use crate::build::plan::{Which, plan_with};
+use crate::build::thread_table::between;
+use crate::build::threads::Tap;
 use crate::comment::HASH;
 use crate::file::{About, Dimension, Drawing, File, Kind, Tolerance, Unit};
+use crate::general::Role;
+use crate::holds::{Whole, role, whole};
 use crate::measure::{misfit, tidy};
 use crate::part::Part;
-use crate::{number, short};
+use crate::{number, short, unit};
 use serde::{Deserialize, Serialize};
 
 pub const KEY: &str = "sizes";
 /// Of SolidCraft's 65,536 bytes; the rest is for the key and its quotes.
 const MAX_BYTES: usize = 64_000;
 /// A record of another form is of another version of the plugin, and is not read.
-const FORM: u32 = 3;
+const FORM: u32 = 5;
 
 fn no(b: &bool) -> bool {
     !*b
+}
+
+/// The thread of a hole whose size is its drill.
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Tapped {
+    #[serde(rename = "n")]
+    pub name: String,
+    /// The note on the drawing.
+    #[serde(rename = "t")]
+    pub note: String,
+    /// The drawing does not say the drill.
+    #[serde(rename = "a", default, skip_serializing_if = "no")]
+    pub assumed: bool,
+    /// Its core and its outside in mm.
+    #[serde(rename = "r")]
+    pub range: [f64; 2],
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -42,6 +62,8 @@ pub struct Size {
     /// It is the depth of a hole.
     #[serde(rename = "h", default, skip_serializing_if = "no")]
     pub deep: bool,
+    #[serde(rename = "e", default, skip_serializing_if = "Option::is_none")]
+    pub tap: Option<Tapped>,
     /// The parameter's name, from the table.
     #[serde(rename = "n", default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -56,6 +78,12 @@ pub struct Size {
     pub unit: Option<Unit>,
     #[serde(rename = "l", default, skip_serializing_if = "Option::is_none")]
     pub tolerance: Option<Tolerance>,
+    /// It is for reference, or a basic size: then it has no tolerance.
+    #[serde(rename = "q", default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<Role>,
+    /// What the general tolerance of the drawing is for it.
+    #[serde(rename = "g", default, skip_serializing_if = "Option::is_none")]
+    pub general: Option<Whole>,
     #[serde(rename = "c")]
     pub count: u32,
     #[serde(rename = "d", default, skip_serializing_if = "no")]
@@ -100,9 +128,9 @@ pub struct Kept {
     pub built: Option<String>,
 }
 
-/// What the file says about the whole drawing and what no row shows.
-fn about(d: &Drawing) -> String {
-    let mut out = Vec::new();
+/// What the file says about the whole drawing and what no row shows. `unit`: the line of unit.rs.
+fn about(d: &Drawing, unit: Option<String>) -> String {
+    let mut out = Vec::from_iter(unit);
     if d.page.of > 1.0 {
         out.push(format!(
             "This is page {} of {}: a file has the sizes of one page only.",
@@ -122,6 +150,7 @@ fn about(d: &Drawing) -> String {
             out.push(format!("{what}: {text}."));
         }
     }
+    out.extend(d.general_tolerance.as_ref().map(|g| g.line()));
     match (&d.scale, d.unit) {
         (Some(s), Some(unit)) => {
             let wrong = match number::size(&s.text, s.distance, Kind::Length, unit) {
@@ -167,7 +196,19 @@ impl Size {
         }
     }
 
-    fn new(mut d: Dimension, drawing: &Drawing) -> Self {
+    /// Whether nobody but a table says how large it is.
+    pub fn assumed(&self) -> bool {
+        self.tap.as_ref().is_some_and(|t| t.assumed)
+    }
+
+    /// Whether its thread can be cut into a hole of this size, in mm.
+    pub fn fits(&self, drill: f64) -> bool {
+        let range = self.tap.as_ref().map(|t| t.range);
+        range.is_none_or(|[core, outside]| between(core, outside, drill))
+    }
+
+    fn new(mut d: Dimension, drawing: &Drawing, tap: Option<&Tap>) -> Self {
+        let (role, general) = (role(&d), whole(&d, drawing));
         // "9 DEEP" at a hole is a size too, though the file has it as a note.
         let depth = drawing.unit.and_then(|u| depth_of(&d, u));
         let deep = depth.is_some();
@@ -175,6 +216,18 @@ impl Size {
             (d.kind, d.about, d.unit) = (Kind::Length, None, drawing.unit);
             (d.text, d.value) = (Some(text), Some(value));
         }
+        // So is a thread, at a hole that has no other size.
+        let tap = tap.map(|t| {
+            (d.kind, d.about, d.unit) = (Kind::Diameter, None, Some(t.unit));
+            d.value = Some(t.drill);
+            let note = d.text.replace(t.text.clone()).unwrap_or_default();
+            Tapped {
+                name: t.name.clone(),
+                note: short(&note, 80),
+                assumed: t.assumed,
+                range: [t.core, t.major],
+            }
+        });
         let sign = d.unit.map_or("", |u| u.sign());
         let others: Vec<String> = d
             .other_readings
@@ -197,12 +250,15 @@ impl Size {
                 .map(|w| short(w, 80))
                 .filter(|w| !w.is_empty()),
             deep,
+            tap,
             name: None,
             own: false,
             text: d.text.map(|t| short(&t, 80)),
             value: d.value,
             unit: d.unit,
             tolerance: d.tolerance,
+            role,
+            general,
             count: d.count as u32,
             doubtful: d.doubtful,
             confirmed: d.confirmed,
@@ -212,19 +268,42 @@ impl Size {
     }
 }
 
+/// How much room the name of a size and what its row says may take.
+const NAME: usize = 80;
+/// A plan that is shorter than this always has room.
+const SHORT: usize = 16_000;
+
+/// The plan of the part, and behind a long one those with fewer tolerances on dimensions.
+fn plans(file: &File) -> Vec<Part> {
+    let of = |which| match plan_with(file, which) {
+        Ok(plan) => Part::Can(Box::new(plan)),
+        Err(why) => Part::Cannot(why),
+    };
+    let mut out = vec![of(Which::All)];
+    if serde_json::to_string(&out[0]).is_ok_and(|t| t.len() > SHORT) {
+        out.extend([of(Which::Own), of(Which::None)]);
+    }
+    out
+}
+
 impl Kept {
     pub fn new(file: File, design: Option<String>) -> Self {
-        let part = match plan(&file) {
-            Ok(plan) => Part::Can(Box::new(plan)),
-            Err(why) => Part::Cannot(why),
-        };
+        let mut plans = plans(&file);
+        let unit = unit::line(&file);
         let dimensions: Vec<Size> = file
             .dimensions
             .into_iter()
-            .map(|d| Size::new(d, &file.drawing))
+            .enumerate()
+            .map(|(i, d)| {
+                let tap = match &plans[0] {
+                    Part::Can(plan) => plan.taps.iter().find(|t| t.0 == i),
+                    Part::Cannot(_) => None,
+                };
+                Size::new(d, &file.drawing, tap.map(|t| &t.1))
+            })
             .collect();
         let d = file.drawing;
-        let about = about(&d);
+        let about = about(&d, unit);
         let block = d.title_block;
         let title = block.part_name.as_ref().map(|t| short(t, 60));
         let drawing = [d.file_name, block.drawing_number, block.part_name]
@@ -233,7 +312,7 @@ impl Kept {
             .map(|n| short(&n, 80))
             .find(|n| !n.is_empty())
             .unwrap_or_default();
-        Kept {
+        let mut kept = Kept {
             form: FORM,
             design,
             hash: d.sha256.chars().take(HASH).collect(),
@@ -242,9 +321,18 @@ impl Kept {
             about,
             sizes: dimensions,
             title: title.filter(|t| !t.is_empty()),
-            part,
+            part: plans.remove(0),
             built: None,
+        };
+        // The names come later, and need some room too.
+        let room = MAX_BYTES.saturating_sub(NAME * kept.sizes.len());
+        for shorter in plans {
+            if serde_json::to_string(&kept).is_ok_and(|t| t.len() <= room) {
+                break;
+            }
+            kept.part = shorter;
         }
+        kept
     }
 
     /// The record as text, or why it cannot be kept.

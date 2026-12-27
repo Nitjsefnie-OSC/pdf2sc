@@ -3,7 +3,9 @@
 //! also when the person has renamed it. What a person writes before or behind it stays.
 //! Provenance: original code.
 
+use crate::build::given::is_reference;
 use crate::file::Tolerance;
+use crate::general::Role;
 use crate::kept::{Kept, Size};
 use std::ops::Range;
 
@@ -119,7 +121,12 @@ pub fn mark(size: &Size, kept: &Kept) -> String {
     if let Some(words) = &size.words {
         facts.push(format!("named \"{words}\""));
     }
-    facts.push(if size.placed {
+    if let Some(tap) = size.tap.as_ref().filter(|t| t.assumed) {
+        facts.push(format!("the usual drill for {}, assumed", tap.name));
+    }
+    facts.push(if let Some(tap) = &size.tap {
+        format!("on the drawing \"{}\"", tap.note)
+    } else if size.placed {
         format!("on the drawing \"{text}\"")
     } else {
         format!("without a place on the drawing, given as \"{text}\"")
@@ -127,6 +134,16 @@ pub fn mark(size: &Size, kept: &Kept) -> String {
     if let Some(t) = size.tolerance {
         facts.push(format!("tolerance {} {unit}", tolerance(t)));
     }
+    match size.role {
+        Some(Role::Basic) => facts.push("a basic size, without a tolerance".into()),
+        // Else the words beside it say so.
+        Some(Role::Reference) if !size.beside.as_deref().is_some_and(is_reference) => {
+            facts.push("only for reference, without a tolerance".into());
+        }
+        _ => {}
+    }
+    let general = size.general.as_ref().zip(size.unit);
+    facts.extend(general.and_then(|(g, unit)| g.text(unit)));
     if size.count > 1 {
         facts.push(format!("{} times", size.count));
     }

@@ -9,7 +9,7 @@ const here = (name) => new URL(name, import.meta.url);
 const schemas = {};
 for (const n of [1, 2]) schemas[n] = JSON.parse(await readFile(here(`pdf2sc-${n}.schema.json`), "utf8"));
 const names = (await readdir(here("examples/"))).sort();
-assert.equal(names.length, 5);
+assert.equal(names.length, 7);
 const examples = {};
 for (const name of names) {
   const bytes = await readFile(here(`examples/${name}`));
@@ -26,7 +26,22 @@ const broken = (file, change) => {
   change(copy, copy.dimensions, copy.drawing);
   return problems(copy, schemas);
 };
+const RULE = { for: "decimals", places: 2, upper: 0.1, lower: -0.1 };
+const GENERAL = { from: "drawing", text: ".XX ±.1", standard: null, rules: [RULE] };
+const general = (change) => (f, d, w) => { w.general_tolerance = { ...structuredClone(GENERAL), ...change }; };
 const cases = [
+  [plate, general({ from: "somebody" }), /^drawing\.general_tolerance\.from: must be one of/],
+  [plate, general({ text: "" }), /general_tolerance\.text: must not be empty/],
+  [plate, general({ rules: [] }), /needs either rules or a standard/],
+  [plate, general({ standard: "ISO 2768-m" }), /needs either rules or a standard/],
+  [plate, general({ rules: [RULE, { ...RULE, upper: 0.2 }] }), /rules\[1\]: is there twice/],
+  [plate, general({ rules: [{ ...RULE, upper: -1 }] }), /rules\[0\]: the lower limit is above/],
+  [plate, general({ rules: [{ ...RULE, for: "angle" }] }), /rules\[0\]\.places: is only for decimals/],
+  [plate, general({ rules: [{ ...RULE, places: 7 }] }), /places: must be 6 or less/],
+  [plate, general({ rules: Array(13).fill(RULE) }), /too many entries \(13, at most 12\)/],
+  [plate, (f, d, w) => { w.general_tolerance = null; }, /^drawing\.general_tolerance: must be object/],
+  [plate, (f, d) => { d[0].role = "other"; }, /^dimensions\[0\]\.role: must be one of/],
+  [plate, (f, d) => { d[3].role = "basic"; }, /^dimensions\[3\]\.role: is not for a note/],
   [plate, (f) => { f.version = 3; }, /^version: this is version 3 of the format, and only versions 1 and 2/],
   [plate, (f) => { f.format = "other"; }, /^format: must be "pdf2sc-dimensions"/],
   [plate, (f) => { delete f.drawing; }, /^drawing: is missing/],
@@ -37,6 +52,9 @@ const cases = [
   [plate, (f, d, w) => { w.page.width = 1e999; }, /^drawing\.page\.width: is too large a number/],
   [plate, (f, d, w) => { w.turn = -180; }, /^drawing\.turn: must be more than -180/],
   [plate, (f, d, w) => { w.unit = null; }, /^drawing\.unit: is needed: a scale without a unit is a guess/],
+  [plate, (f, d, w) => { w.unit_from = "somebody"; }, /^drawing\.unit_from: must be one of/],
+  [plate, (f, d, w) => { w.unit_from = null; }, /^drawing\.unit_from: must be one of/],
+  [plate, (f, d, w) => { w.unit = null; }, /^drawing\.unit_from: needs a unit/],
   [plate, (f, d, w) => { w.scale.to = w.scale.from; }, /two points are the same/],
   [plate, (f, d, w) => { w.views[0].lines_up_with[0].view = "v9"; }, /there is no view "v9"/],
   [plate, (f, d, w) => { w.views[1].id = "v1"; }, /"v1" is used twice/],
@@ -84,6 +102,9 @@ for (const kind of ["lines", "arcs"]) {
 }
 for (const [change, message] of [
   [(f, d, w) => { delete w.lines; }, /^drawing\.lines: is missing/],
+  [(f, d, w) => { w.unit_from = "somebody"; }, /^drawing\.unit_from: must be one of/],
+  [(f, d, w) => { w.unit_from = null; }, /^drawing\.unit_from: must be one of/],
+  [(f, d, w) => { w.unit = null; }, /^drawing\.unit_from: needs a unit/],
   [(f, d, w) => { w.projection = "second"; }, /^drawing\.projection: must be one of/],
   [(f, d, w) => { w.lines[0].dash = "dots"; }, /^drawing\.lines\[0\]\.dash: must be one of/],
   [(f, d, w) => { w.lines[0].lines[0].pop(); }, /^drawing\.lines\[0\]\.lines\[0\]: needs 4 entries, and has 3/],
@@ -112,6 +133,24 @@ assert.deepEqual(read(new TextEncoder().encode(write(trap)), schemas).file, trap
 
 // A file from before the key was added has none, and is right.
 assert.deepEqual(broken(plate, (f, d) => { for (const x of d) delete x.key; }), []);
+
+// One from before #30 does not say who chose the unit.
+for (const file of [plate, lined]) assert.deepEqual(broken(file, (f, d, w) => { delete w.unit_from; }), []);
+assert.deepEqual([plate, pin].map((file) => newest(file).drawing.unit_from), ["person", undefined], "version 2 says what version 1 said");
+
+// The general tolerance and the role are optional in both versions (#56), and version 2 says what version 1 said.
+for (const file of [plate, lined]) {
+  assert.deepEqual(broken(file, general({})), []);
+  assert.deepEqual(broken(file, general({ from: "assumed", text: "ISO 2768-m", standard: "ISO 2768-m", rules: [] })), []);
+  assert.deepEqual(broken(file, (f, d) => { [d[0].role, d[1].role] = ["basic", "reference"]; }), []);
+}
+{
+  const old = structuredClone(plate);
+  old.drawing.general_tolerance = GENERAL;
+  old.dimensions[0].role = "basic";
+  const { drawing, dimensions } = newest(old);
+  assert.deepEqual([drawing.general_tolerance, dimensions[0].role], [GENERAL, "basic"]);
+}
 
 // Hostile files: an answer, short and soon.
 const bytes = (s) => new TextEncoder().encode(s);

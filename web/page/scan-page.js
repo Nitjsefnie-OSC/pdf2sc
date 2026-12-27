@@ -1,46 +1,121 @@
 // What the page says and shows about a scan that it has read (#6): the piece of the picture beside each number, that each
-// one needs a look, what the page cannot do, and the scale as a question. It confirms nothing. Original code.
+// one needs a look, what the page cannot do, which way is up when the sheet does not prove it, and the scale as a
+// question. It confirms nothing. Original code.
 
 import * as engine from "./engine.js";
-import { app, say } from "./work.js";
+import { tidyTurn, turnedSize, viewMatrix } from "./geometry.js";
+import { otherScale } from "./scan-kept.js";
+import { WORDS } from "./unit.js";
+import { $, app, say } from "./work.js";
 
-export const SCAN_READER = "pdf2sc scan reader";
-export const fromScan = (d) => d.read_by.who === "reader" && Boolean(d.read_by.name?.startsWith(SCAN_READER));
+// How many quarters the sheet is turned for the reader (scan.js), from the turn of the page on the screen.
+export const quarterOf = (turn) => ((Math.round(-turn / 90) % 4) + 4) % 4;
+
+// Reads once, with a button that stops it.
+let stopped = false;
+async function readOnce(quarter) {
+  stopped = false;
+  $("reading-now").hidden = false;
+  try {
+    return await engine.readScan(quarter);
+  } catch (e) {
+    return { state: stopped ? "stopped" : "failed", why: stopped ? "" : e.message, sizes: [], others: [], tell: [] };
+  } finally {
+    $("reading-now").hidden = true;
+  }
+}
+
+// Something else is opened now: no question and no button of the scan before it stays.
+export function leaveScan() {
+  $("reading-now").hidden = true;
+  if ($("way").open) $("way").close("");
+}
+
+// Shows the sheet as it would be read, and lets the person turn it: the turn, or null for marking by hand.
+async function askWay({ width, height }, guess) {
+  let turn = guess;
+  let last = 0;
+  const show = async () => {
+    last += 1;
+    const mine = last;
+    const [w, h] = turnedSize(width, height, turn);
+    const zoom = Math.min(720 / w, 480 / h);
+    const size = [Math.max(1, Math.round(w * zoom)), Math.max(1, Math.round(h * zoom))];
+    const bitmap = await engine.openDetail(viewMatrix(turn, zoom, [width / 2, height / 2], [size[0] / 2, size[1] / 2]), ...size).catch(() => null);
+    if (bitmap && mine === last) {
+      [$("way-picture").width, $("way-picture").height] = size;
+      $("way-picture").getContext("2d").drawImage(bitmap, 0, 0);
+      $("way-picture").dataset.turn = turn;
+    }
+    bitmap?.close();
+  };
+  await show();
+  const box = $("way");
+  box.returnValue = "";
+  box.showModal();
+  for (const [id, by] of [["way-left", -90], ["way-right", 90]]) $(id).onclick = () => {
+    turn = tidyTurn(turn + by);
+    show();
+  };
+  return new Promise((done) => {
+    $("way-yes").onclick = () => box.close("yes");
+    $("way-no").onclick = () => box.close("");
+    box.onclose = () => done(box.returnValue === "yes" ? turn : null);
+  });
+}
 
 // Reads the page as a picture when it holds no text of its own. It never stops the person: without it all works by hand.
-export async function orScan(result, going = () => true) {
+// `page`: its size; `turn`: how the person has turned it, null when nobody has. No size is shown before it is known
+// which way is up. `going`: false when something else was opened meanwhile.
+export async function orScan(result, page, turn = null, going = () => true) {
   if (!["scan", "picture", "no text"].includes(result.state) && !result.picture) return result;
-  if (going()) say("This is a scan or a picture. The page reads it now, on your computer. That can take a minute.");
-  const read = await engine.readScan().catch((e) => ({ state: "failed", why: e.message, sizes: [], others: [], tell: [] }));
-  if (read.state === "read" && read.sizes.length) return read;
-  return { ...result, state: "read", sizes: [], others: read.others, tell: [], unit: null, turn: 0, scale: { state: "none" }, scan: true, flat: read.flat ?? null, none: read.state, why: read.why };
+  if (!going()) return result;
+  say("This is a scan or a picture. The page reads it now, on your computer. That can take a minute.");
+  let read = await readOnce(turn === null ? null : quarterOf(turn));
+  if (read.state === "way" && going()) {
+    const answer = await askWay(page, read.turn);
+    if (answer !== null && going()) read = await readOnce(quarterOf(answer));
+  }
+  const tell = [...new Set([...(result.tell ?? []), ...read.tell])];
+  if (read.state === "read" && read.sizes.length) return { ...read, tell };
+  return { ...result, state: "read", sizes: [], others: [...result.others, ...read.others], tell, unit: null, turn: read.state === "way" ? 0 : read.turn ?? 0, scale: { state: "none" }, scan: true, none: read.state, why: read.why, flat: read.flat ?? null };
+}
+
+export function startScan() {
+  $("stop-reading").onclick = () => {
+    stopped = true;
+    engine.stop("You stopped the reading.");
+  };
 }
 
 const NONE = {
-  "no letters": "found no letters in it that it can read",
-  read: "found no size in it",
-  "too much": "found far more in it than a drawing of one part, so it was not read",
+  "no letters": "The page found no letters in it that it can read.",
+  read: "The page found no size in it.",
+  "too much": "The page found far more in it than a drawing of one part, so it was not read.",
+  "mostly ink": "More of it is ink than paper, so the page could not tell the lines from the paper and did not read it.",
+  way: "The page does not know which way is up, so it has read nothing. Turn it upright below, then the page reads it.",
+  stopped: "You stopped the reading.",
+  again: "You have turned it, so the page reads it again in a moment.",
 };
 const LIMIT = "What the page cannot do on a scan: read handwriting, letters under about 2 mm at 300 dpi, tolerance frames and surface signs, or straighten a photo that was not taken from straight above. In a small screenshot more numbers are missing or wrong. A letter that touches a line is often lost. So look over the whole drawing for sizes that are not in the list.";
 
-const WORDS = { mm: "millimeters", inch: "inches" };
-
 // The words over step 1 and its answers, as in proposals.js: [text, [[which, words]]].
 export function askScan({ result }, begin, paper) {
-  if (!result.sizes.length) return [`This is a scan or a picture. The page ${NONE[result.none] ?? "could not read it"}.${result.why ? ` ${result.why}` : ""} Mark the sizes by hand, as below.`, []];
+  if (!result.sizes.length) return [`This is a scan or a picture. ${NONE[result.none] ?? "The page could not read it."}${result.why ? ` ${result.why}` : ""} Mark the sizes by hand, as below.`, []];
   const { said, fit, of, state, perPoint } = result.scale;
-  const unit = result.scale.unit ?? result.unit;
+  const { unit } = app.work.drawing; // a press sets the scale in this one; why it is this one stands below (unit.js)
   const start = `${begin} A scan can be misread: compare each number with its piece of the picture.`;
+  const lines = ["lines", `Set the scale from the lengths, in ${WORDS[unit]}`];
+  if (otherScale(app.work.drawing, result)) return [`${start} The scale that is set is not the one that ${fit} of ${of} lengths of this scan say${paper}. It stays as it is until you change it. Which one is right?`, [lines]];
   if (app.work.drawing.scale) return [`${start} The scale is set.`, []];
   const title = said ? `The title block seems to say ${said.text}. ` : "";
-  const inUnit = unit ? ` The unit seems to be ${WORDS[unit]}.` : "";
-  const words = ["words", `Use ${said?.text}${unit ? `, in ${WORDS[unit]}` : ""}`];
+  const words = ["words", `Use ${said?.text}, in ${WORDS[unit]}`];
   if (perPoint && state !== "words") {
     const known = state === "differ" ? [words] : [];
-    return [`${start} ${title}${fit} of ${of} lengths agree with each other${state === "differ" ? `, but not with that${paper}` : paper}.${inUnit} Is that right?`, [["lines", `Set the scale from the lengths${unit ? `, in ${WORDS[unit]}` : ""}`], ...known]];
+    return [`${start} ${title}${fit} of ${of} lengths agree with each other${state === "differ" ? `, but not with that${paper}` : paper}. Is that right?`, [lines, ...known]];
   }
-  if (state === "words") return [`${start} ${title}No line could check it.${inUnit} Use it?`, [words]];
-  return [`${start} No scale was found: mark a known length below.${inUnit}`, []];
+  if (state === "words") return [`${start} ${title}No line could check it. Use it?`, [words]];
+  return [`${start} ${title}${title ? "That alone sets no scale here" : "No scale was found"}: mark a known length below.`, []];
 }
 
 export const limits = (result) => (result.scan && result.sizes.length ? [LIMIT] : []);
@@ -54,7 +129,7 @@ export function pieceOf(id, large = false) {
 export function canvasOf(piece, large = false) {
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [piece.w, piece.h];
-  canvas.className = large ? "piece large" : "piece";
+  canvas.className = large ? "piece near" : "piece";
   canvas.setAttribute("role", "img");
   canvas.setAttribute("aria-label", "The piece of the scan where this was read");
   const image = new ImageData(piece.w, piece.h);

@@ -3,21 +3,29 @@
 // place however the page is zoomed or turned. Original code; browser APIs only.
 
 import { apply, distance, invert, turnedSize, viewMatrix } from "./geometry.js";
-import { drawCross, drawMarks, drawPoints, drawSpot, pick } from "./paint.js";
+import { extent, gripsOf } from "./grips.js";
+import { drawCross, drawMarks, drawPoints, drawSpot, numbers, pick, showGrips } from "./paint.js";
 
 const REACH = 22; // pixels: half of a finger's 44
 const STEP = 10;
+const NEAR = 120; // pixels: a mark that is moved is at least so large
 
 export class Stage {
-  // `on`: tap(point), pick(id or null), move(index, point), cancel(), back(), detail(matrix, w, h).
+  // `on`: tap(point), pick(id or null), move(grip, point, points before), cancel(), back(), detail(matrix, w, h),
+  // point(where the next press would be on the screen, or null; the points that are set).
   constructor(canvas, on) {
-    Object.assign(this, { canvas, on, page: null, work: null, sharp: null, cursor: null, loupe: null });
-    Object.assign(this, { points: [], kind: null, tool: false, chosen: null, places: null, avoid: [], flat: null, spot: null, down: new Map(), drag: null });
+    Object.assign(this, { canvas, on, page: null, work: null, sharp: null, cursor: null, pointer: null, mouse: null, loupe: null });
+    Object.assign(this, { points: [], kind: null, tool: false, chosen: null, places: null, avoid: [], reading: null, spot: null, down: new Map(), drag: null });
+    Object.assign(this, { moving: false, grip: null }); // does the mark show its grips; the one that the keys move, or null
     this.context = canvas.getContext("2d");
     new ResizeObserver(() => this.resize()).observe(canvas);
     canvas.addEventListener("pointerdown", (e) => this.press(e));
     canvas.addEventListener("pointermove", (e) => this.slide(e));
     for (const end of ["pointerup", "pointercancel"]) canvas.addEventListener(end, (e) => this.release(e));
+    // After a tap the browser sends a click of its own to what is then under the finger. The drawing has done all that the
+    // tap is for, and the page may have moved: that click would press what has just appeared there, such as an offer.
+    canvas.addEventListener("touchend", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+    canvas.addEventListener("pointerleave", () => this.set({ pointer: null }));
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
       const lines = e.deltaMode ? 30 : 1;
@@ -31,7 +39,7 @@ export class Stage {
   show(page, work) {
     this.page?.bitmap.close();
     this.sharp?.bitmap.close(); // else it lies over the new page, when both are equally large
-    Object.assign(this, { page, work, sharp: null, cursor: null, points: [], tool: false, chosen: null, spot: null });
+    Object.assign(this, { page, work, sharp: null, cursor: null, pointer: null, points: [], tool: false, chosen: null, spot: null });
     this.resize();
     this.fit();
   }
@@ -102,6 +110,20 @@ export class Stage {
     return this.draw();
   }
 
+  // Goes near enough to a small mark to move it well.
+  closeUp() {
+    const { centre, long } = extent(this.points, this.kind);
+    if (!long || long * this.zoom >= NEAR) return this.reveal(this.points);
+    Object.assign(this, { centre, zoom: Math.min(this.whole * 60, NEAR / long) });
+    return this.draw();
+  }
+
+  grips() {
+    if (!this.moving || this.tool) return [];
+    const m = this.matrix();
+    return gripsOf(m, this.points, this.kind, [this.w, this.h], numbers(m, this.places, this.avoid), this.drag?.grips);
+  }
+
   draw() {
     if (!this.page || !this.w || this.waiting) return;
     this.waiting = requestAnimationFrame(() => {
@@ -136,14 +158,20 @@ export class Stage {
       c.drawImage(this.sharp.bitmap, 0, 0, this.w, this.h);
       c.restore();
     } else this.sharpen(m, key);
-    // A flat outline has its own list and its own marks (flat-page.js).
-    if (this.flat) this.labels = this.flat(c, m);
-    else this.labels = drawMarks(c, m, this.work, { chosen: this.chosen, room: [this.w, this.h], places: this.places, avoid: this.avoid });
+    // A chosen mark is drawn once, as it is now; the points of a new one have no mark in the work yet.
+    const now = this.chosen && !this.tool && this.points.length ? { kind: this.kind, points: this.points } : null;
+    const grips = this.grips();
+    if (this.flat) this.labels = this.flat(c, m); // the list of a flat outline draws its own sizes
+    else this.labels = drawMarks(c, m, this.work, { now, grips, chosen: this.chosen, room: [this.w, this.h], places: this.places, avoid: this.avoid, reading: this.reading });
     if (this.spot) drawSpot(c, m, this.spot);
-    drawPoints(c, m, this.points, this.kind);
+    const next = this.tool ? this.cursor ?? this.pointer : null;
+    if (!now) drawPoints(c, m, this.points, this.kind, next);
+    showGrips(c, grips, this.canvas.matches(":focus-visible") ? this.grip : null);
+    this.on.point(next && apply(m, next), this.points.map((p) => apply(m, p)));
     if (this.cursor) drawCross(c, apply(m, this.cursor));
     if (this.loupe) this.magnify(c);
-    this.canvas.dataset.matrix = key; // where the page is on the screen, for the tests
+    this.canvas.dataset.matrix = key; // where the page and the grips are on the screen, for the tests
+    this.canvas.dataset.grips = JSON.stringify(grips);
   }
 
   // When the picture has been still for a moment, the part that is seen is painted as sharp as the screen.
@@ -196,15 +224,35 @@ export class Stage {
     const at = this.where(e);
     this.down.set(e.pointerId, at);
     this.cursor = null;
+    this.follow(e, at);
     if (this.down.size === 1) {
       const m = this.matrix();
-      const near = this.points.map((p) => distance(apply(m, p), at));
+      // A grip, or the place itself that it moves. The finger keeps its distance from the place, which stays in sight.
+      const places = this.tool ? this.points.map((p) => ({ at: apply(m, p) })) : this.grips();
+      const near = places.map((p) => Math.min(distance(p.at, at), distance(p.grip ?? p.at, at)));
       const i = near.indexOf(Math.min(...near, REACH));
-      this.drag = { from: at, moved: false, point: i, near: near[i], on: this.toPage(at) };
-    } else if (this.drag) Object.assign(this.drag, { moved: true, point: -1 }); // two fingers never set a point
+      const grips = i < 0 || this.tool ? null : places;
+      const off = i < 0 ? null : [at[0] - places[i].at[0], at[1] - places[i].at[1]];
+      this.drag = { from: at, moved: false, point: i, near: near[i], on: this.toPage(at), off, grips, points: this.points };
+    } else if (this.drag) Object.assign(this.drag, { moved: true, point: -1, grips: null }); // two fingers never set a point
+  }
+
+  // The place under the mouse. A finger has none: it only touches where it sets a point.
+  follow(e, at) {
+    this.pointer = e.pointerType === "touch" ? null : this.toPage(at);
   }
 
   slide(e) {
+    if (!this.page) return;
+    // The mouse takes over from the cross of the keys when it moves; a browser also reports one that lies still.
+    const mouse = e.pointerType === "touch" ? null : [e.clientX, e.clientY];
+    const moved = mouse && this.mouse && distance(mouse, this.mouse) > 0;
+    this.mouse = mouse;
+    if (this.tool) {
+      if (moved) this.cursor = null;
+      this.follow(e, this.where(e));
+      this.draw();
+    }
     if (!this.down.has(e.pointerId) || !this.drag) return;
     const before = [...this.down.values()];
     const at = this.where(e);
@@ -221,10 +269,11 @@ export class Stage {
     if (!this.drag.moved && distance(this.drag.from, at) < 6) return;
     this.drag.moved = true;
     if (this.drag.point >= 0) {
-      const p = this.toPage(at);
+      const { off, point, points } = this.drag;
+      const p = this.toPage([at[0] - off[0], at[1] - off[1]]);
       if (!this.onPage(p)) return;
       this.loupe = p;
-      this.on.move(this.drag.point, p);
+      this.on.move(point, p, points);
     } else this.hold(this.drag.on, at);
     this.draw();
   }
@@ -237,7 +286,10 @@ export class Stage {
     }
     const { moved, from, point, near } = this.drag;
     Object.assign(this, { drag: null, loupe: null });
+    const focus = document.activeElement;
     if (!moved && e.type === "pointerup" && (point < 0 || (this.tool && near > 8))) this.choose(from);
+    // Without the browser's click a tap would leave the keys in the field where the person has typed.
+    if (!moved && e.pointerType === "touch" && document.activeElement === focus) this.canvas.focus({ preventScroll: true });
     this.draw();
   }
 
@@ -250,16 +302,37 @@ export class Stage {
     if (!this.page || e.ctrlKey || e.metaKey || e.altKey) return;
     const step = e.shiftKey ? 1 : STEP;
     const way = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-    if (way) this.walk(way);
+    const act = e.key === "Enter" || e.key === " ";
+    if (this.grip !== null && this.moving && !this.tool && (way || act)) this.nudge(way);
+    else if (way) this.walk(way);
     else if (e.key === "+" || e.key === "=") this.zoomBy(1.25);
     else if (e.key === "-") this.zoomBy(0.8);
     else if (e.key === "0") this.fit();
     else if (e.key === "Escape") this.on.cancel();
     else if (e.key === "Backspace") this.on.back();
-    else if ((e.key === "Enter" || e.key === " ") && this.cursor) this.choose(apply(this.matrix(), this.cursor));
-    else if (e.key === "Enter" || e.key === " ") this.walk([0, 0]);
+    else if (act && this.cursor) this.choose(apply(this.matrix(), this.cursor));
+    else if (act) this.walk([0, 0]);
     else return;
     e.preventDefault();
+  }
+
+  // Moves the place of a grip by the keys, or without a way goes on to the next grip.
+  nudge(way) {
+    const grips = this.grips();
+    if (!way) return this.set({ grip: (this.grip + 1) % grips.length });
+    const { at } = grips[this.grip];
+    const to = [at[0] + way[0], at[1] + way[1]];
+    const p = this.toPage(to);
+    if (!this.onPage(p)) return undefined;
+    this.on.move(this.grip, p, this.points);
+    this.keep(p, to);
+    return this.draw();
+  }
+
+  // Moves the drawing when the point of the page at this place of the screen is too near to the edge.
+  keep(point, at) {
+    const inside = [Math.max(30, Math.min(this.w - 30, at[0])), Math.max(30, Math.min(this.h - 30, at[1]))];
+    if (distance(at, inside) > 0) this.hold(point, inside);
   }
 
   // Moves the cross; at the edge the drawing moves instead.
@@ -267,9 +340,7 @@ export class Stage {
     const now = this.cursor ? apply(this.matrix(), this.cursor) : [this.w / 2, this.h / 2];
     const next = this.toPage([now[0] + dx, now[1] + dy]);
     this.cursor = [Math.max(0, Math.min(this.page.width, next[0])), Math.max(0, Math.min(this.page.height, next[1]))];
-    const at = apply(this.matrix(), this.cursor);
-    const inside = [Math.max(30, Math.min(this.w - 30, at[0])), Math.max(30, Math.min(this.h - 30, at[1]))];
-    if (distance(at, inside) > 0) this.hold(this.cursor, inside);
+    this.keep(this.cursor, apply(this.matrix(), this.cursor));
     this.draw();
   }
 }

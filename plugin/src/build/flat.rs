@@ -1,16 +1,18 @@
-//! A flat part from one outline of straight edges and its thickness, which no view shows: the person has said it on the web
-//! page (#31). The corners follow from the sizes; the page's points only say which edge a size belongs to.
+//! A flat part from one outline of straight edges, its holes, and its thickness, which no view shows: the person has said it
+//! on the web page (#31). All places follow from the sizes; the page's points only say which edge a size belongs to.
 //! Provenance: original code; the file is that of web/page/flat-file.js of this repository, after docs/format.md.
 
-use super::given::Turn;
+use super::flat_holes::{Bore, bores, have_room, is_round};
+use super::given::Sizes;
 use super::net::{Known, Net, ONE, Tie};
 use super::num::Num;
-use super::page::{Group, Line, P, Role, View, bounds, dist};
+use super::page::{Arc, Group, Line, P, Role, View, bounds, dist, near};
 use super::places::AGREE;
 use super::sheet::{Marked, Sheet};
 use super::steps::{Cut, How, Script};
 use super::{Draft, Given, Res, corners::Side, stop};
-use crate::file::{About, Dimension, File, Kind};
+use crate::file::{Dimension, File, Kind};
+use serde_json::Value;
 
 /// What the web page calls the size that no view shows.
 const THICKNESS: &str = "thickness";
@@ -22,20 +24,20 @@ const SHOWN: f64 = 500.0;
 pub struct Flat {
     pub draft: Draft,
     pub sheet: Sheet,
-    pub sizes: Vec<Given>,
+    /// The sizes for reference that a place goes by.
+    pub assumed: Vec<String>,
     /// What the person should compare, because the picture shows something else.
     pub over: Vec<String>,
 }
 
-fn is_thickness(d: &Dimension) -> bool {
+pub fn is_thickness(d: &Dimension) -> bool {
     let name = d.name.as_deref().unwrap_or("").trim();
     d.kind == Kind::Length && d.points.is_empty() && name.eq_ignore_ascii_case(THICKNESS)
 }
 
 /// Whether the file is one of a flat part: it says how thick it is, and has the lines of one kind only.
 pub fn is_flat(file: &File, groups: &[Group]) -> bool {
-    file.dimensions.iter().filter(|d| is_thickness(d)).count() == 1
-        && matches!(groups, [one] if one.arcs.is_empty())
+    file.dimensions.iter().filter(|d| is_thickness(d)).count() == 1 && groups.len() == 1
 }
 
 /// The corners, when the lines are one closed way of straight edges.
@@ -60,49 +62,6 @@ fn slack(file: &File, angle: bool) -> f64 {
     let factor = file.drawing.unit.map_or(1.0, |u| u.factor());
     let (least, factor) = if angle { (0, 1.0) } else { (1, factor) };
     0.5 * factor * 10_f64.powi(-(most.max(least) as i32))
-}
-
-fn given(file: &File, turn: &Turn) -> Res<Vec<Given>> {
-    let Some(unit) = file.drawing.unit else {
-        return Err(stop("a drawing without a unit", ""));
-    };
-    let mut out = Vec::new();
-    for (size, d) in file.dimensions.iter().enumerate() {
-        let refuse = |rule: &str| Err(stop(rule, &format!("{{{size}}}")));
-        if d.kind == Kind::Note {
-            if d.about == Some(About::Depth) {
-                return refuse("a depth that belongs to no hole");
-            }
-            continue;
-        }
-        if matches!(d.kind, Kind::Diameter | Kind::Radius) {
-            return refuse("a round on a part with straight edges only");
-        }
-        let Some(value) = d.value else {
-            return refuse("a size without a number");
-        };
-        if !d.confirmed {
-            return refuse("a size that nobody has confirmed");
-        }
-        if d.points.is_empty() && !is_thickness(d) {
-            return refuse("a size without a place on the drawing");
-        }
-        if d.count > 1.0 {
-            return refuse("a size that stands for more than one place");
-        }
-        let angle = d.kind == Kind::Angle;
-        out.push(Given {
-            size,
-            kind: d.kind,
-            value: value * if angle { 1.0 } else { unit.factor() },
-            through: false,
-            other: d.words.as_ref().filter(|w| !w.trim().is_empty()).cloned(),
-            count: 1,
-            points: d.points.iter().map(|p| turn.at(*p)).collect(),
-            depth: None,
-        });
-    }
-    Ok(out)
 }
 
 /// Whether two edges that are no neighbors touch: such an outline is no part.
@@ -140,19 +99,36 @@ fn unlike(net: &Net, truth: &[P], per_mm: f64) -> Option<f64> {
     (worst > (0.008 * (x1 - x0).max(y1 - y0)).max(3.0)).then(|| worst / per_mm)
 }
 
-pub fn flat(file: &File, groups: &[Group], turn: &Turn, per_mm: Option<f64>) -> Res<Flat> {
-    let sizes = given(file, turn)?;
+/// `per_mm`: points of the page for a mm, by the scale of the file.
+pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> Res<Flat> {
     let Some(corners) = groups.first().and_then(corners_of) else {
         return Err(stop(
             "an outline that is not one closed line of straight edges",
             "",
         ));
     };
-    let mut net = Net::new(corners);
+    let arcs: &[Arc] = groups.first().map_or(&[], |g| &g.arcs);
+    if !arcs.iter().all(Arc::whole) {
+        return Err(stop("a round corner on a flat part", ""));
+    }
+    let bores = bores(arcs, &all.used)?;
+    let middles: Vec<P> = arcs.iter().map(|a| a.centre).collect();
+    let mut net = Net::new(corners, &middles);
     let mut ties: Vec<(Tie, Known)> = Vec::new();
     let mut named: Vec<usize> = Vec::new();
     let mut thick = None;
-    for s in &sizes {
+    // Those for reference last: a place goes by one of them only when nothing else gives it.
+    let for_reference = all.aside.iter().filter(|s| s.1).map(|s| &s.0);
+    for s in all.used.iter().chain(for_reference) {
+        if is_round(s) {
+            continue;
+        }
+        if s.count > 1 {
+            return Err(stop(
+                "a size that stands for more than one place",
+                &s.name(),
+            ));
+        }
         if s.points.is_empty() {
             thick = Some(s);
             continue;
@@ -167,21 +143,21 @@ pub fn flat(file: &File, groups: &[Group], turn: &Turn, per_mm: Option<f64>) -> 
             }
         }
         let slack = slack(file, s.kind == Kind::Angle);
-        ties.push((
-            tie,
-            Known {
-                num: s.num(),
-                slack,
-            },
-        ));
+        let num = s.num();
+        ties.push((tie, Known { num, slack }));
         named.push(s.size);
     }
     let thick = thick.ok_or_else(|| stop("a flat part without a thickness", ""))?;
     net.follow(&ties);
-    let places = net.places().map_err(|(corner, k)| {
+    let n = net.sides;
+    let places = net.places().map_err(|(place, k)| {
         let way = ["from left to right", "up and down"][k];
-        let about = format!("corner {} of {}, {way}", corner + 1, net.corners.len());
-        stop("a corner without a size", &about)
+        if place < n {
+            let about = format!("corner {} of {n}, {way}", place + 1);
+            return stop("a corner without a size", &about);
+        }
+        let about = format!("hole {} of {}, {way}", place - n + 1, arcs.len());
+        stop("a hole without a place", &about)
     })?;
     let truth: Vec<P> = places.iter().map(|p| [p[0].value, p[1].value]).collect();
     // Every size has to be true in the part, also those that the corners do not go by.
@@ -198,8 +174,24 @@ pub fn flat(file: &File, groups: &[Group], turn: &Turn, per_mm: Option<f64>) -> 
             return Err(stop("sizes that do not add up", &about));
         }
     }
-    if crossed(&truth) {
+    if crossed(&truth[..n]) {
         return Err(stop("sizes with which the edges would cross", ""));
+    }
+    let wide = |b: &Bore| {
+        b.circles
+            .iter()
+            .map(|c| (truth[n + c], b.radius()))
+            .collect()
+    };
+    let holes: Vec<(P, f64)> = bores
+        .iter()
+        .flat_map(|b: &Bore| -> Vec<_> { wide(b) })
+        .collect();
+    if !have_room(&truth[..n], &holes) {
+        return Err(stop(
+            "sizes with which a hole would run into an edge or into another hole",
+            "",
+        ));
     }
     let over = per_mm.and_then(|by| unlike(&net, &truth, by));
     let over = over.map(|by| {
@@ -207,15 +199,15 @@ pub fn flat(file: &File, groups: &[Group], turn: &Turn, per_mm: Option<f64>) -> 
         format!("the picture of the outline, which is up to {by} mm off from what the sizes say (is one of them wrong, or is it not drawn to scale?)")
     });
 
-    let mut script = Script::default();
-    let n = places.len();
+    let mut script = Script::new(&all.used);
     let side = |i: usize| Side::Line(places[i].clone(), places[(i + 1) % n].clone());
     let sides: Vec<Side> = (0..n).map(side).collect();
-    let up = Cut::Between([Num::zero(), thick.num()]);
+    let whole = [Num::zero(), thick.num()];
+    let up = Cut::Between(whole.clone());
     script.extrude(Role::Front, &sides, &up, How::New, "flat outline");
     let mut draft = Draft::new("flat plate");
     let far = |k: usize| {
-        let most = places
+        let most = places[..n]
             .iter()
             .max_by(|a, b| a[k].value.total_cmp(&b[k].value));
         most.map_or(String::new(), |p| p[k].text())
@@ -226,31 +218,98 @@ pub fn flat(file: &File, groups: &[Group], turn: &Turn, per_mm: Option<f64>) -> 
         far(1),
         thick.size
     ));
-    draft.steps = script.steps;
     draft.roles.insert(thick.size, THICKNESS.into());
+    for b in &bores {
+        let number = draft.next_hole();
+        let half = if b.given.kind == Kind::Radius {
+            1.0
+        } else {
+            0.5
+        };
+        let radius = b.given.num().times(half);
+        let circle = |c: &usize| Side::Circle(places[n + c].clone(), radius.clone());
+        let circles: Vec<Side> = b.circles.iter().map(circle).collect();
+        let through = Cut::Through(whole.clone());
+        let name = format!("hole {number}");
+        script.extrude(Role::Front, &circles, &through, How::Cut, &name);
+        let many = match circles.len() {
+            1 => String::new(),
+            many => format!(" ({many} times)"),
+        };
+        let size = b.given.name();
+        draft.will.push(format!("{name}{many}: {size}, through"));
+        let plain = format!("hole_{number}_{}", b.given.what());
+        draft.roles.entry(b.given.size).or_insert(plain);
+    }
+    draft.steps = script.steps;
+    draft.tolerated = script.tolerated.into_iter().collect();
+    let used = draft.sizes_in_steps();
+    let taken = all.aside.iter().filter(|s| used.contains(&s.0.size));
+    let assumed = taken.map(|s| {
+        let name = s.0.name();
+        format!(
+            "{name} is for reference only, and it is taken because no other size gives this place"
+        )
+    });
+    let assumed = assumed.collect();
     Ok(Flat {
         draft,
-        sheet: shown(&net, &truth, &ties, &named, thick),
+        sheet: shown(&net, &truth, (&ties, &named), thick, &bores),
         over: over.into_iter().collect(),
-        sizes,
+        assumed,
     })
 }
 
-/// What the built part is compared with: the outline as the sizes make it, and each size along the paper at its two ends.
-fn shown(net: &Net, truth: &[P], ties: &[(Tie, Known)], named: &[usize], thick: &Given) -> Sheet {
+/// What the built part is compared with: the outline and the holes as the sizes make them, and each size along the paper at
+/// its two ends.
+fn shown(
+    net: &Net,
+    truth: &[P],
+    (ties, named): (&[(Tie, Known)], &[usize]),
+    thick: &Given,
+    bores: &[Bore],
+) -> Sheet {
     let [x0, y0, x1, y1] = bounds(truth);
     let by = SHOWN / (x1 - x0).max(y1 - y0);
     let at: Vec<P> = truth.iter().map(|p| [p[0] * by, -p[1] * by]).collect();
-    let n = at.len();
-    let view = View::new((0..n).map(|i| (at[i], at[(i + 1) % n])).collect(), &[]);
+    let n = net.sides;
     let mut sizes = vec![Marked::Thick(thick.size, thick.value)];
+    let mut arcs = Vec::new();
+    for b in bores {
+        for c in &b.circles {
+            arcs.push(Arc {
+                centre: at[n + c],
+                radius: b.radius() * by,
+                from: 0.0,
+                sweep: std::f64::consts::TAU,
+                id: arcs.len(),
+            });
+        }
+        let (middle, wide) = (at[n + b.circles[0]], b.radius());
+        sizes.push(Marked::Round(b.given.size, wide, middle, wide * by));
+    }
+    let view = View::new((0..n).map(|i| (at[i], at[(i + 1) % n])).collect(), &arcs);
     for ((tie, _), size) in ties.iter().zip(named) {
         if let Tie::Level(k, from, to) = *tie {
             let ends = [from, to].map(|l| net.corner_on(k, l)).map(|c| at[c][k]);
             sizes.push(Marked::Length(*size, net.measured(tie, truth), k, ends));
         }
     }
-    let mut sheet = Sheet::new(&[], vec![view], &[], None, false, false);
+    let mut sheet = Sheet::new(&[], vec![view], &[], None, None, false);
     sheet.sizes = sizes;
     sheet
+}
+
+/// The size of the thickness, when the built part does not have it. `whole`: what SolidCraft measures of it.
+pub fn thick(sheet: &Sheet, whole: &Value) -> Result<(), String> {
+    let end = |k: &str| whole.get("bbox")?.get(k)?.get(2)?.as_f64();
+    for size in &sheet.sizes {
+        if let Marked::Thick(size, value) = size {
+            let is = end("max").zip(end("min")).map(|(a, b)| a - b);
+            if !is.is_some_and(|is| near(is, *value, AGREE)) {
+                return Err(format!("the part is not as thick as {{{size}}} says"));
+            }
+        }
+    }
+    Ok(())
 }

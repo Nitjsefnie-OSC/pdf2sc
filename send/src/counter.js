@@ -4,7 +4,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { network } from "./check.js";
-import { ALL_PER_DAY, BUCKET, BYTES_PER_DAY, DAY_MS, KEEP_DAYS, SENDER_DELETES, SENDER_PER_DAY, UNFINISHED_MS } from "./limits.js";
+import { ALL_PER_DAY, BUCKET, BYTES, BYTES_IN_RESERVE, DAY_MS, KEEP_DAYS, RESERVE, SENDER_MISSES, SENDER_PER_DAY, UNFINISHED_MS } from "./limits.js";
 
 const WAITING = 0;
 const COMING = 1;
@@ -18,7 +18,7 @@ export class Counter extends DurableObject {
       CREATE TABLE IF NOT EXISTS sent (code TEXT PRIMARY KEY, at INTEGER, drawing INTEGER, step INTEGER,
         drawing_is INTEGER, step_is INTEGER, whole INTEGER, gone INTEGER);
       CREATE TABLE IF NOT EXISTS days (day INTEGER PRIMARY KEY, salt BLOB, sendings INTEGER, bytes INTEGER);
-      CREATE TABLE IF NOT EXISTS senders (who TEXT PRIMARY KEY, sendings INTEGER, deletes INTEGER);`);
+      CREATE TABLE IF NOT EXISTS senders (who TEXT PRIMARY KEY, sendings INTEGER, bytes INTEGER, misses INTEGER);`);
   }
 
   one(query, ...values) {
@@ -42,16 +42,20 @@ export class Counter extends DurableObject {
     return Array.from(new Uint8Array(sum, 0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
   }
 
-  // "ok" and the room is taken, or why there is none: "sender", "day" or "full". After who() nothing waits, so no other
-  // call comes between the look and the count.
+  // "ok" and the room is taken, or why there is none: "sender", "large", "day" or "full". After who() nothing waits, so no
+  // other call comes between the look and the count.
   async reserve(code, ip, sizes, now) {
     const who = await this.who(ip, now);
     const day = this.today(now);
     const bytes = sizes.drawing + sizes.step;
-    if ((this.one("SELECT sendings FROM senders WHERE who = ?", who)?.sendings ?? 0) >= SENDER_PER_DAY) return "sender";
-    if (day.sendings >= ALL_PER_DAY || day.bytes + bytes > BYTES_PER_DAY) return "day";
-    if ((this.one("SELECT SUM(drawing + step) AS total FROM sent").total ?? 0) + bytes > BUCKET) return "full";
-    this.sql.exec("INSERT INTO senders VALUES (?, 1, 0) ON CONFLICT (who) DO UPDATE SET sendings = sendings + 1", who);
+    const total = (this.one("SELECT SUM(drawing + step) AS total FROM sent").total ?? 0) + bytes;
+    const most = total > BUCKET - RESERVE ? BYTES_IN_RESERVE : BYTES;
+    const sender = this.one("SELECT * FROM senders WHERE who = ?", who);
+    if (total > BUCKET) return "full";
+    if (bytes > most.sender) return "large";
+    if ((sender?.sendings ?? 0) >= SENDER_PER_DAY || (sender?.bytes ?? 0) + bytes > most.sender) return "sender";
+    if (day.sendings >= ALL_PER_DAY || day.bytes + bytes > most.all) return "day";
+    this.sql.exec("INSERT INTO senders VALUES (?, 1, ?, 0) ON CONFLICT (who) DO UPDATE SET sendings = sendings + 1, bytes = bytes + excluded.bytes", who, bytes);
     this.sql.exec("UPDATE days SET sendings = sendings + 1, bytes = bytes + ?", bytes);
     this.sql.exec("INSERT INTO sent VALUES (?, ?, ?, ?, ?, ?, 0, 0)", code, now, sizes.drawing, sizes.step, WAITING, sizes.step ? WAITING : HERE);
     return "ok";
@@ -93,16 +97,27 @@ export class Counter extends DurableObject {
   }
 
   // Marks a sending as gone. Its files are deleted next, then comes remove(). When that stops half way, old() names it
-  // again in the night. `ip` is null when the Worker itself deletes: that counts for no sender.
+  // again in the night. A right code is always accepted; only wrong ones are counted.
   async forget(code, ip, now) {
-    if (ip !== null) {
-      const who = await this.who(ip, now);
-      if ((this.one("SELECT deletes FROM senders WHERE who = ?", who)?.deletes ?? 0) >= SENDER_DELETES) return "sender";
-      this.sql.exec("INSERT INTO senders VALUES (?, 0, 1) ON CONFLICT (who) DO UPDATE SET deletes = deletes + 1", who);
+    const who = await this.who(ip, now);
+    const row = this.one("SELECT * FROM sent WHERE code = ?", code);
+    if (!row) {
+      if ((this.one("SELECT misses FROM senders WHERE who = ?", who)?.misses ?? 0) >= SENDER_MISSES) return "sender";
+      this.sql.exec("INSERT INTO senders VALUES (?, 0, 0, 1) ON CONFLICT (who) DO UPDATE SET misses = misses + 1", who);
+      return "unknown";
     }
-    if (!this.one("SELECT code FROM sent WHERE code = ?", code)) return "unknown";
+    if (!row.gone) this.giveBack(row, who, now);
     this.sql.exec("UPDATE sent SET gone = 1 WHERE code = ?", code);
     return "ok";
+  }
+
+  // What came today and goes again takes no room of today, so that a person whose connection broke can send once more.
+  // The number of sendings stays counted.
+  giveBack(row, who, now) {
+    if (Math.floor(row.at / DAY_MS) !== Math.floor(now / DAY_MS)) return;
+    const bytes = row.drawing + row.step;
+    this.sql.exec("UPDATE days SET bytes = MAX(0, bytes - ?)", bytes);
+    this.sql.exec("UPDATE senders SET bytes = MAX(0, bytes - ?) WHERE who = ?", bytes, who);
   }
 
   remove(codes) {

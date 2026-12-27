@@ -1,9 +1,13 @@
 """Tests of fetch.py that need no simulator: the signature, the names, and that `run` has no network. Original code."""
+import contextlib
 import datetime
+import io
+import json
 import os
 import pathlib
 import socket
 import sys
+import tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import fetch  # noqa: E402
@@ -38,6 +42,42 @@ def test_no_list():
         raise AssertionError(answer)
 
 
+def test_no_search():
+    # The search of a Mac reads no file below a folder whose name ends in .noindex. No file may lie elsewhere, also not
+    # while it comes.
+    code, drawing = "0123456789abcdefghjkmnpq", b"%PDF-1.7 made up"
+    record = {"format": 1, "code": code, "choice": "private", "delete_by": "2999-01-01", "files": {"drawing": len(drawing)}}
+    files = {"record.json": json.dumps(record).encode(), "drawing": drawing, "whole": b"yes"}
+    with tempfile.TemporaryDirectory() as t:
+        top, seen = pathlib.Path(t), []
+
+        def look():
+            for path in top.rglob("*"):
+                assert path.relative_to(top).parts[0].endswith(".noindex"), path
+                seen.append(path.name)
+
+        class Made:
+            def __init__(self, _):
+                pass
+
+            def list(self):
+                return {f"sent/{code}/{name}": len(data) for name, data in files.items()}
+
+            def get(self, path, *_):
+                look()
+                return files[path.rsplit("/", 1)[1]]
+
+        real = fetch.Bucket, fetch.private_folder
+        fetch.Bucket, fetch.private_folder = Made, pathlib.Path
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                fetch.fetch(t, {})
+        finally:
+            fetch.Bucket, fetch.private_folder = real
+        look()
+        assert "drawing.pdf" in seen and any(name.startswith(".coming-") for name in seen)
+
+
 def test_no_network():
     with socket.create_server(("127.0.0.1", 0)) as server:
         port = server.getsockname()[1]
@@ -52,6 +92,7 @@ if __name__ == "__main__":
     test_signature()
     test_names()
     test_no_list()
+    test_no_search()
     try:
         test_no_network()
     except fetch.Stop as e:

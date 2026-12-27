@@ -63,7 +63,10 @@ async function person(browser, engine, size, site) {
       return path;
     },
     // Else Playwright puts a style of its own into the page to hide the caret, and the page's policy refuses it in WebKit.
-    picture: (name) => page.screenshot({ caret: "initial", path: join(out, `${engine}-${size}-${name}.png`) }),
+    picture: async (name) => {
+      await page.waitForTimeout(1000); // until the drawing is sharp
+      await page.screenshot({ caret: "initial", path: join(out, `${engine}-${size}-${name}.png`) });
+    },
     // Nothing sticks out to the side, and there is a drawing, not an empty field.
     looks: async (where) => {
       const { wide, ink } = await page.evaluate(() => {

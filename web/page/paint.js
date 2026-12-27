@@ -2,8 +2,8 @@
 // open about it by a sign and a dashed line, not only by its color. Original code.
 
 import { apply, circle, distance, toSegment, turnedSize, viewMatrix } from "./geometry.js";
-import { flags, KINDS, POINTS } from "./judge.js";
-import { showTolerance, showValue } from "./values.js";
+import { doubt, KINDS, POINTS } from "./judge.js";
+import { showCount, showShort, showTolerance, showValue } from "./values.js";
 
 const COLORS = { fine: "#1f5fbf", open: "#b3261e", chosen: "#8a3d00", next: "#5b2ca0" };
 
@@ -24,7 +24,7 @@ function shape(d, m, free = false) {
     const up = ny > 0 || (ny === 0 && nx > 0) ? -1 : 1;
     const ticks = [a, b].map((q) => [[q[0] - 8 * nx, q[1] - 8 * ny], [q[0] + 8 * nx, q[1] + 8 * ny]]);
     if (free) return { lines: [stub(a, b), stub(b, a)], ticks, label: [b[0] + 40 * ny, b[1] - 40 * nx] };
-    return { lines: [[a, b]], ticks, label: [(a[0] + b[0]) / 2 + 18 * up * nx, (a[1] + b[1]) / 2 + 18 * up * ny] };
+    return { lines: [[a, b]], ticks, mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], away: Math.atan2(up * ny, up * nx), label: [(a[0] + b[0]) / 2 + 18 * up * nx, (a[1] + b[1]) / 2 + 18 * up * ny] };
   }
   if (d.kind === "note") return { lines: [], dots: p, label: [p[0][0], p[0][1] - 20] };
   if (d.kind === "angle") {
@@ -94,21 +94,23 @@ function dot(c, [x, y], r, color) {
   c.stroke();
 }
 
-// Finds a free place for a label near `label`, so that no number covers another one: {x, y, w, h}.
-function place(c, [x, y], text, size, taken, room) {
+// The nearest free place for a tag around the point (x, y): {x, y, w, h}, or null when all is taken by a number of the
+// drawing or another tag. It looks first in the direction `away`, from `least` pixels on. Without `room` nobody sees the
+// tag, and it stays where it is.
+const FAR = 170;
+const WAYS = Array.from({ length: 16 }, (_, i) => (((i % 2 ? i + 1 : -i) / 2) * Math.PI) / 8);
+function place(c, [x, y], text, size, taken, room, { least = 0, away = -Math.PI / 2 }) {
   const [w, h] = [Math.max(size * 1.5, c.measureText(text).width + 12), size * 1.5];
-  let box;
-  // Up and down first, then also to both sides.
-  for (const [k, side] of [0, -1, 1].flatMap((across) => [0, -1, 1, -2, 2, -3, 3, -4, 4].map((v) => [v, across]))) {
-    box = { x: x + side * (w + 6), y: y + k * (h + 3), w, h };
-    if (room) {
-      box.x = Math.max(w / 2 + 3, Math.min(room[0] - w / 2 - 3, box.x));
-      box.y = Math.max(h / 2 + 3, Math.min(room[1] - h / 2 - 3, box.y));
+  if (!room) return { x, y, w, h };
+  const near = taken.filter((t) => Math.abs(t.x - x) < (t.w + w) / 2 + FAR + 2 && Math.abs(t.y - y) < (t.h + h) / 2 + FAR + 2);
+  for (let far = least; far <= FAR; far += 7) {
+    for (const way of far ? WAYS : [0]) {
+      const [bx, by] = [x + far * Math.cos(away + way), y + far * Math.sin(away + way)];
+      if (bx < w / 2 + 3 || by < h / 2 + 3 || bx > room[0] - w / 2 - 3 || by > room[1] - h / 2 - 3) continue;
+      if (!near.some((t) => Math.abs(t.x - bx) < (t.w + w) / 2 + 2 && Math.abs(t.y - by) < (t.h + h) / 2 + 2)) return { x: bx, y: by, w, h };
     }
-    const { x: bx, y: by } = box;
-    if (!taken.some((t) => Math.abs(t.x - bx) < (t.w + w) / 2 + 2 && Math.abs(t.y - by) < (t.h + h) / 2 + 2)) break;
   }
-  return box;
+  return null;
 }
 
 function badge(c, { x, y, w, h }, text, color) {
@@ -138,15 +140,50 @@ function stroke(c, s, color, width, dashed) {
   }
 }
 
-// Draws all marks, then all numbers over them. `values` writes the values beside the numbers; `room` is
-// the size of the picture or the screen: a label of a mark that is seen there does not leave it. Returns
-// where the labels are: id -> {x, y, w, h}.
-export function drawMarks(c, m, work, { chosen = null, values = false, room = null, places = null, avoid = [] } = {}) {
+// Draws all marks, then their tags over them: the value as it stands on the drawing, and a sign only where the page is not
+// sure (#31). `values` writes them in full; `room` is the size of the picture or the screen: a tag of a mark that is seen
+// there does not leave it. Where no place is free there is no tag: the number of the drawing is worth more. Returns where the
+// tags are: id -> {x, y, w, h}.
+export function drawMarks(c, m, work, { chosen = null, values = false, room = null, places = null, avoid = [], reading = null } = {}) {
   const size = 15;
-  const all = work.dimensions.map((d, i) => ({ d, i, box: d.points.length ? null : places?.get(d.id) })).filter(({ d, box }) => d.points.length || box);
+  const all = work.dimensions.map((d) => ({ d, box: d.points.length ? null : places?.get(d.id) })).filter(({ d, box }) => d.points.length || box);
   all.sort((a, b) => (a.d.id === chosen) - (b.d.id === chosen)); // the chosen one on top
   // The numbers that were read stay free: a person has to see them to confirm them.
   const texts = [...(places?.values() ?? [])].map((o) => boxAt(o, m));
+  for (const mark of all) {
+    const { d } = mark;
+    const why = doubt(d, work.drawing, reading);
+    mark.sign = why?.sign ?? "";
+    mark.color = d.id === chosen ? COLORS.chosen : why ? COLORS.open : COLORS.fine;
+    mark.shape = mark.box ? around(mark.box, m, 3) : shape(d, m, d.id === chosen && !places?.has(d.id));
+    // What was read beside the number is written beside it here too: H7, TYP, for reference.
+    const beside = d.kind !== "note" && d.read_by?.who === "reader" && d.name ? ` (${d.name})` : "";
+    const full = `${showCount(d)} ${showValue(d)} ${showTolerance(d.tolerance)}`.trim() + beside;
+    const value = values || d.id === chosen ? full : showShort(d);
+    // Where the first one finds no room, the shorter one, and of a doubt at least its sign.
+    mark.texts = [value.length > 45 ? `${value.slice(0, 44)}...` : value, showShort(d)].map((t) => `${t} ${mark.sign}`.trim()).concat(why ? why.sign : []);
+  }
+  c.font = `600 ${size}px system-ui, sans-serif`;
+  const taken = [...texts, ...avoid.map((o) => boxAt(o, m))].map(({ x0, y0, x1, y1 }) => ({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 }));
+  // The circles stay in sight too, where there is room beside them.
+  const rounds = all.flatMap(({ shape: s }) => s.dots ?? []).map(([x, y]) => ({ x, y, w: 8, h: 8 }));
+  const labels = new Map();
+  // The chosen one and the doubts get their place first.
+  const first = ({ d, sign }) => (d.id === chosen ? 0 : sign ? 1 : 2);
+  for (const mark of [...all].sort((a, b) => first(a) - first(b))) {
+    const { d, box: corners, shape: s } = mark;
+    const seen = room && [s.label, ...(corners ?? d.points).map((p) => apply(m, p))].some(([x, y]) => x >= 0 && y >= 0 && x <= room[0] && y <= room[1]);
+    const at = seen ? (s.mid ?? s.label).map((v, i) => Math.max(20, Math.min(room[i] - 20, v))) : s.label;
+    for (const text of mark.texts) {
+      const from = s.mid ? { least: 18, away: s.away } : {};
+      const box = place(c, at, text, size, [...taken, ...rounds], seen ? room : null, from) ?? place(c, at, text, size, taken, room, from);
+      if (!box) continue;
+      labels.set(d.id, box);
+      taken.push(box);
+      mark.text = text;
+      break;
+    }
+  }
   c.save();
   for (const { p, x0, y0, x1, y1 } of texts) {
     if (room && (x1 < 0 || y1 < 0 || x0 > room[0] || y0 > room[1])) continue;
@@ -156,32 +193,24 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
     c.closePath();
     c.clip("evenodd");
   }
-  for (const mark of all) {
-    const { d, i } = mark;
-    const open = flags(d, work.drawing).filter((f) => f.flag !== "corrected");
-    mark.color = d.id === chosen ? COLORS.chosen : open.some((f) => f.flag !== "unconfirmed") ? COLORS.open : COLORS.fine;
-    mark.shape = mark.box ? around(mark.box, m, 3) : shape(d, m, d.id === chosen && !places?.has(d.id));
-    stroke(c, mark.shape, mark.color, d.id === chosen ? 4 : 2.5, open.length > 0);
-    for (const p of mark.shape.dots ?? []) dot(c, p, 4, mark.color);
-    const count = d.count > 1 ? `${d.count} x ` : "";
-    // What was read beside the number is written beside it here too: H7, TYP, for reference.
-    const beside = d.kind !== "note" && d.read_by?.who === "reader" && d.name ? ` (${d.name})` : "";
-    const value = values || d.id === chosen ? `: ${count}${showValue(d)} ${showTolerance(d.tolerance)}`.trimEnd() + beside : "";
-    mark.text = `${i + 1}${open.length ? ` ${open[0].sign}` : ""}${value.length > 45 ? `${value.slice(0, 44)}...` : value}`;
+  for (const { d, shape: s, color, sign } of all) {
+    const box = labels.get(d.id);
+    // A tag that stands away from its mark has a thin line to it.
+    if (box && distance([box.x, box.y], s.mid ?? s.label) > box.h * 1.7) {
+      c.beginPath();
+      c.moveTo(...s.label);
+      c.lineTo(box.x, box.y);
+      c.lineWidth = 1.5;
+      c.strokeStyle = color;
+      c.stroke();
+    }
+    stroke(c, s, color, d.id === chosen ? 4 : 2.5, Boolean(sign));
+    for (const p of s.dots ?? []) dot(c, p, 4, color);
   }
   c.restore();
-  c.font = `600 ${size}px system-ui, sans-serif`;
   c.textAlign = "center";
   c.textBaseline = "middle";
-  const labels = new Map();
-  const taken = [...texts, ...avoid.map((o) => boxAt(o, m))].map(({ x0, y0, x1, y1 }) => ({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 }));
-  for (const { d, box: corners, shape: s, text, color } of all) {
-    const seen = room && [s.label, ...(corners ?? d.points).map((p) => apply(m, p))].some(([x, y]) => x >= 0 && y >= 0 && x <= room[0] && y <= room[1]);
-    const box = place(c, s.label, text, size, taken, seen ? room : null);
-    labels.set(d.id, box);
-    taken.push(box);
-    badge(c, box, text, color);
-  }
+  for (const { d, text, color } of all) if (labels.has(d.id)) badge(c, labels.get(d.id), text, color);
   return labels;
 }
 
@@ -228,11 +257,14 @@ export function pick(work, m, at, reach, labels) {
 
 const LETTERS = "600 15px system-ui, sans-serif";
 
-// What has no place on the drawing, as lines of text that fit the width.
+// What the drawing itself does not say, as lines of text that fit the width: how many sizes nobody has confirmed, and what
+// has no place on it.
 function missing(c, work, places, width) {
+  const n = work.dimensions.filter((d) => !d.confirmed).length;
+  const said = n ? [`Not confirmed yet: ${n} of ${work.dimensions.length}`] : [];
   const out = work.dimensions.map((d, i) => ({ d, i })).filter(({ d }) => !d.points.length && !places?.has(d.id)).map(({ d, i }) => `${i + 1}: ${d.name ?? KINDS[d.kind]}, ${d.value === null ? "no value" : showValue(d)}`);
-  if (!out.length) return [];
-  const lines = ["Not marked on the drawing:"];
+  if (!out.length) return said;
+  const lines = [...said, "Not marked on the drawing:"];
   for (const word of out.join("; ").split(" ")) {
     if (c.measureText(`${lines.at(-1)} ${word}`).width > width) lines.push(word);
     else lines[lines.length - 1] += ` ${word}`;
@@ -241,7 +273,7 @@ function missing(c, work, places, width) {
 }
 
 // The whole drawing, upright, with all marks and their values, as a PNG file.
-export async function picture(bitmap, work, places = null, avoid = []) {
+export async function picture(bitmap, work, places = null, avoid = [], reading = null) {
   const { page, turn } = work.drawing;
   const [w, h] = turnedSize(page.width, page.height, turn);
   const zoom = Math.min(bitmap.width / page.width, 4000 / Math.max(w, h));
@@ -259,7 +291,7 @@ export async function picture(bitmap, work, places = null, avoid = []) {
   c.imageSmoothingQuality = "high";
   c.drawImage(bitmap, 0, 0, page.width, page.height);
   c.setTransform(k, 0, 0, k, 0, 0);
-  drawMarks(c, viewMatrix(turn, zoom / k, [page.width / 2, page.height / 2], [wide / 2 / k, high / 2 / k]), work, { values: true, room: [wide / k, high / k], places, avoid });
+  drawMarks(c, viewMatrix(turn, zoom / k, [page.width / 2, page.height / 2], [wide / 2 / k, high / 2 / k]), work, { values: true, room: [wide / k, high / k], places, avoid, reading });
   c.font = LETTERS;
   c.textAlign = "left";
   c.fillStyle = COLORS.open;

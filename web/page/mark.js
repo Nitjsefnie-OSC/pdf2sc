@@ -3,10 +3,10 @@
 // press of the person. Original code.
 
 import { around, distance } from "./geometry.js";
-import { compare, flags, isOpen } from "./judge.js";
+import { compare, doubt, flags, told } from "./judge.js";
 import { newOffers, showOffer } from "./offer.js";
 import { parseTolerance, parseValue, showCount, showTolerance, showValue } from "./values.js";
-import { hintsOf, parts, showConfirm, showOthers } from "./proposals.js";
+import { hintsOf, isRead, parts, showConfirm, showOthers } from "./proposals.js";
 import { $, app, ask, collect, forms, goToView, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
 
 const VIEWS = { front: "Front", top: "Top", bottom: "Bottom", left: "Left side", right: "Right side", back: "Back", section: "Section", detail: "Detail", other: "Another view" };
@@ -35,8 +35,8 @@ function row(d, i) {
   const button = element("button", "row", "");
   button.type = "button";
   button.dataset.id = d.id;
-  const found = flags(d, app.work.drawing);
-  button.classList.toggle("open", isOpen(found));
+  const found = told(d, app.work.drawing, app.reading);
+  button.classList.toggle("open", Boolean(doubt(d, app.work.drawing, app.reading)));
   button.setAttribute("aria-pressed", String(app.stage.chosen === d.id));
   const value = d.kind !== "note" && d.value === null ? "?" : `${showCount(d)} ${showValue(d)} ${showTolerance(d.tolerance)}`.trim();
   button.append(element("span", "n", String(i + 1)), element("span", "v", value));
@@ -274,6 +274,7 @@ async function startTool(button) {
   const { tool } = button.dataset;
   const on = button.getAttribute("aria-pressed") === "true";
   if (!(await mayLeave())) return undefined;
+  $("by-tool").open = true;
   choose(null);
   if (on) return say("Choose what you want to mark.");
   button.setAttribute("aria-pressed", "true");
@@ -318,17 +319,22 @@ function keep(d) {
   const open = flags(d, app.work.drawing).filter((f) => f.flag !== "corrected");
   say(`${old ? "Changed" : "Added"} ${number}: ${KINDS[d.kind]} ${showValue(d)}. ${open.length ? `${open[0].text}.` : "Choose the next one."}`);
   if (old && !old.confirmed) {
-    // One by one: the next proposal opens by itself, those that need a look first.
-    const rest = parts(list, app.work.drawing)?.flatMap(([, part]) => part.map(([x]) => x)).find((x) => !x.confirmed);
-    if (rest) {
-      const told = $("hint").textContent;
-      choose(rest.id);
-      say(`${told.replace(/Choose the next one\.$/, "")} Next: ${list.indexOf(rest) + 1}.`);
-      return $("add").focus({ preventScroll: true });
-    }
+    if (openNext($("hint").textContent.replace(/Choose the next one\.$/, ""), () => $("add"))) return undefined;
   }
   const next = old ? rowOf(d.id) : document.querySelector(`[data-tool="${d.points.length ? d.kind : "absent"}"]`);
   return next?.focus({ preventScroll: true });
+}
+
+// One by one: the next proposal opens by itself, those that need a look first. false: none is left. After "Confirm all" the
+// focus is on its row: a key that is still held down there must not confirm the one that is not sure.
+export function openNext(before, focus = (id) => rowOf(id)) {
+  const list = app.work.dimensions;
+  const rest = parts(list, app.work.drawing)?.flatMap(([, part]) => part.map(([x]) => x)).find((x) => !x.confirmed);
+  if (!rest) return false;
+  choose(rest.id);
+  say(`${before} Next: ${list.indexOf(rest) + 1}.`);
+  focus(rest.id).focus({ preventScroll: true });
+  return true;
 }
 
 function submit(blank) {
@@ -358,6 +364,9 @@ async function remove() {
 
 export function showStep2() {
   choose(null);
+  // The tools are closed when the page has read sizes: then only what it missed is marked by hand.
+  $("by-tool").open = !isRead();
+  $("title-2").textContent = `2. ${isRead() ? "Check the sizes" : "Mark the dimensions"}`;
   showOthers();
   for (const [key, value] of Object.entries(app.work.drawing.title_block)) $(key).value = value ?? "";
 }

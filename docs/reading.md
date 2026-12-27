@@ -93,7 +93,7 @@ The number of the sheet is no scale: `1/1` or `1/2` in the sheet's own cell, whi
 
 ## How sure it is
 
-The percentage is no measured chance. It begins high and gets lower for each doubt: not joined, does not fit its line, another line as near, a sign that cannot be read, other words beside it. The row and the form show the reasons, the form also other readings. "Confirm all that fit" takes only sizes with 80 % or more that fit their lines and have nothing else open.
+The percentage is no measured chance. It begins high and gets lower for each doubt: not joined, does not fit its line, another line as near, a sign that cannot be read, other words beside it. The row and the form show the reasons, the form also other readings. "Confirm all that fit" takes only sizes with 80 % or more that fit their lines, can be read in one way only, and have nothing else open. All others have a sign on the drawing and in the list. One function decides both: `doubt` in [judge.js](../web/page/judge.js).
 
 A size needs **a look of its own**, however sure it is, when something beside it can change what it means: a fit, a limit, `TYP`, a bolt circle, a tolerance that stood apart, any text near it that was not taken in full. Only `THRU`, counterbore and countersink do not ask for it. The words go into the name of the size, as far as they have room there and it is clear whose they are, so they are in the saved file.
 

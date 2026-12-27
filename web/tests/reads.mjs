@@ -59,8 +59,7 @@ await test("read, looked at and confirmed", {}, async (h) => {
   assert.deepEqual(await groups(h), ["Look at these first (2)", "Confirmed (7)"]);
   assert.equal(await hidden(h, "confirm-all"), true);
 
-  // One by one: the form says how sure the reader was and why it doubts; the next one opens by itself.
-  await row(h, 0);
+  // One by one: the form says how sure the reader was and why it doubts; the first one and each next one open by themselves.
   assert.match(await h.text("doubt-text"), /Read by pdf2sc text reader 1: (8|14)\. It is not sure \(39 %\)\. It fits the scale 2:1/);
   assert.equal(await h.text("add"), "Yes, this is right");
   await h.picture("3-doubt");

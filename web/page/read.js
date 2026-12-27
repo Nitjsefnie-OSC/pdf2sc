@@ -306,5 +306,5 @@ export function readPage(given, page) {
   sizes.sort((a, b) => worry(a) - worry(b) || a.at[1] - b.at[1] || a.at[0] - b.at[0]);
   // Not one line, although there are numbers for some: the person is told why nothing is joined (#40).
   const lost = pairs.length || open.length || leaders.length ? 0 : Math.max(words, kept.filter(alone).length);
-  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, sizes, others: [...bare, ...list2, ...commentsOf(content)], tell: told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0) };
+  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), tell: told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0) };
 }

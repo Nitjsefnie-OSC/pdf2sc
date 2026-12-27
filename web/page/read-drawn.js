@@ -15,11 +15,12 @@ const LOOKS = 1_000_000; // places that are compared, so that no page can make t
 // The boxes of the strokes and small shapes whose ends or corners meet: slanted letters that stand close are not one.
 function groups({ lines, arcs, fills }) {
   const small = [];
-  const put = (points, box = boxOf(points)) => {
-    if (small.length < MOST && box[2] - box[0] <= HIGH && box[3] - box[1] <= HIGH) small.push({ points, box });
+  const put = (points, box = boxOf(points), fitted = false) => {
+    if (small.length < MOST && box[2] - box[0] <= HIGH && box[3] - box[1] <= HIGH) small.push({ points, box, fitted });
   };
   for (const f of fills) if (f.length > 4) put(f);
-  for (const { centre: [x, y], radius: r, sweep, ends } of arcs) if (r <= HIGH) put(ends, sweep > 4 ? [x - r, y - r, x + r, y + r] : boxOf(ends));
+  // An arc is as large as all of it, not as its ends lie apart.
+  for (const { centre: [x, y], radius: r, from, sweep, ends } of arcs) if (r <= HIGH) put(ends, boxOf(Array.from({ length: 13 }, (_, i) => from + (sweep * i) / 12).map((a) => [x + r * Math.cos(a), y + r * Math.sin(a)])), true);
   for (const [a, b] of lines) if (distance(a, b) <= HIGH) put([a, b]);
   const parent = small.map((_, i) => i);
   const root = (i) => {
@@ -28,11 +29,14 @@ function groups({ lines, arcs, fills }) {
     return k;
   };
   const at = new Map();
-  small.forEach(({ points }, i) => {
+  small.forEach(({ points, fitted }, i) => {
     for (const [x, y] of points) {
-      const key = `${Math.round(5 * x)} ${Math.round(5 * y)}`;
-      if (at.has(key)) parent[root(i)] = root(at.get(key));
-      else at.set(key, i);
+      // An arc through many places ends a little beside the last one: it meets what ends about 0.2 points from there.
+      const [u, v] = fitted ? [Math.floor(5 * x), Math.floor(5 * y)] : [Math.round(5 * x), Math.round(5 * y)];
+      for (const key of fitted ? [`${u} ${v}`, `${u + 1} ${v}`, `${u} ${v + 1}`, `${u + 1} ${v + 1}`] : [`${u} ${v}`]) {
+        if (at.has(key)) parent[root(i)] = root(at.get(key));
+        else at.set(key, i);
+      }
     }
   });
   const out = new Map();

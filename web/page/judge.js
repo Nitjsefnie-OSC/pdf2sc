@@ -8,7 +8,7 @@ import { plain, saysValue, unitSign } from "./values.js";
 export const KINDS = { length: "Length", diameter: "Diameter", radius: "Radius", angle: "Angle", note: "Note" };
 export const POINTS = { length: 2, diameter: 3, radius: 3, angle: 3, note: 1 };
 const SHARE = 0.02; // of the value: what a print or a scan is stretched
-const HAND = 0.002; // of the page's longer side: how well a hand sets a point
+export const HAND = 0.002; // of the page's longer side: how well a hand sets a point
 // The text reader takes its points from the lines of a CAD program, which are exact (docs/decisions/6-read-cad-pdf.md).
 export const READER = "pdf2sc text reader";
 const DRAWN = { share: 0.01, points: 1.2 };

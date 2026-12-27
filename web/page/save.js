@@ -1,11 +1,13 @@
 // Step 3 (#2): what is still open, and the two files that the person can save. Original code.
 
+import { largest } from "./filled-in.js";
 import { flags, isOpen, scaleProblem } from "./judge.js";
 import { newKey } from "./mark.js";
 import { picture } from "./paint.js";
 import { leftOut } from "./proposals.js";
 import { savable } from "./savable.js";
 import schemas from "./schema.js";
+import { unitLine, why } from "./unit.js";
 import { showTolerance, showValue } from "./values.js";
 import { $, app, KINDS, say } from "./work.js";
 import { pack } from "./with-picture.js";
@@ -20,9 +22,6 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }
 
-// A number without a unit is a guess: such a work cannot be saved (docs/format.md).
-const unitProblem = () => (!app.work.drawing.unit && app.work.dimensions.some((d) => d.value !== null && d.unit === null) ? "First say in step 1 whether the drawing is in millimeters or inches." : null);
-
 // The texts that are in no dimension are not in the file: said once more before it is saved.
 const rest = () => {
   const n = leftOut().length;
@@ -35,9 +34,12 @@ export function showSave() {
   const { drawing, dimensions } = app.work;
   const open = dimensions.map((d, i) => ({ d, i, found: flags(d, drawing) })).filter(({ found }) => isOpen(found));
   const n = dimensions.length;
-  const wrong = scaleProblem(drawing) ?? unitProblem();
+  const wrong = scaleProblem(drawing);
   $("summary").textContent = !n ? "You have not marked any dimension yet."
     : `${n} ${n === 1 ? "dimension" : "dimensions"}, ${open.length ? `${open.length} still open:` : "none of them open."}${drawing.scale ? "" : " The scale is not set, so the numbers are not checked against the drawing."}${wrong ? ` ${wrong}` : ""}${rest()}`;
+  const { warning, check } = why(drawing, app.result);
+  $("unit-saved").textContent = unitLine(drawing, largest(app.work), warning);
+  $("unit-saved").classList.toggle("look", check);
   $("summary").classList.toggle("good", n > 0 && !open.length && Boolean(drawing.scale) && !wrong);
   $("open-list").replaceChildren(...open.map(({ d, i, found }) => {
     const li = document.createElement("li");
@@ -58,8 +60,6 @@ export function showSave() {
 
 // The work as {text, left} for a file (savable.js), or null when it cannot be saved: then the page has said why.
 function ready() {
-  const no = unitProblem();
-  if (no) return void say(`Not saved. ${no}`, true);
   for (const d of app.work.dimensions) d.key ??= newKey(); // from an older file, or from a program
   const { text, file, left, wrong } = savable(app.work, schemas);
   if (wrong) return void say(`Not saved, this is a mistake of the page: ${wrong}. Please report it.`, true);

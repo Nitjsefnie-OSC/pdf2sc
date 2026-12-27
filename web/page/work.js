@@ -3,6 +3,7 @@
 
 import { write } from "./check.js";
 import { circle, distance, onto } from "./geometry.js";
+import { endGuide, guide, guideSays } from "./guide.js";
 import { KINDS, POINTS } from "./judge.js";
 
 export const $ = (id) => document.getElementById(id);
@@ -15,7 +16,8 @@ export const app = {
   untouched: null, // a new work as the page made it, as long as it is in no file; else null
   step: 1,
   reading: null, // what the page read by itself (proposals.js)
-  task: null, // {kind, hints, need, full(points), moved(points), stopped(), stop}: what the points are for
+  result: null, // what stands on this page (read.js), also after the readings are put away: the unit and the scale need it
+  task: null, // {kind, hints, need, full(points), moved(points), stopped(), stop, from}: what the points are for; from: the pressed button
 };
 
 export function newWork({ sha256, kind, pages }, number, { width, height, unit }) {
@@ -29,7 +31,8 @@ export function newWork({ sha256, kind, pages }, number, { width, height, unit }
       kind,
       page: { number, of: pages, width: round(width), height: round(height), unit },
       turn: 0,
-      unit: null,
+      unit: "mm", // there is always one: firstUnit (unit.js) says which
+      unit_from: "default",
       scale: null,
       projection: null,
       lines: null,
@@ -59,6 +62,7 @@ export function say(message, bad = false) {
     $(id).textContent = message;
     $(id).classList.toggle("bad", bad);
   }
+  guideSays(message, bad);
 }
 
 // Asks before something is lost. Resolves to true or false; Escape is false.
@@ -86,11 +90,19 @@ export function collect(task, points = []) {
   $("view").classList.toggle("set", tool);
   showStop(tool);
   if (tool) hint();
+  else endGuide();
 }
 
 // The Cancel button beside the button that started the points.
 function showStop(on) {
   for (const b of document.querySelectorAll("[data-stop]")) b.hidden = !on || b.dataset.stop !== app.task.stop;
+}
+
+// Gives the drawing the keys. It is in sight wherever the page is, and the page does not move away from the button
+// that was pressed; only with large letters on a small screen it scrolls away, and has to be brought back (app.js).
+export function goToView() {
+  $("view").focus({ preventScroll: true });
+  if (document.documentElement.classList.contains("tight")) document.querySelector(".stage").scrollIntoView({ block: "start" });
 }
 
 export function stopTask() {
@@ -101,8 +113,13 @@ export function stopTask() {
 
 function hint() {
   const n = app.stage.points.length;
-  say(`${app.task.hints[n]} (${n + 1} of ${app.task.need})`);
+  const { kind, hints, need, stop, from } = app.task;
+  guide(kind, n, hints[n], from ?? document.querySelector(`[data-stop="${stop}"]`));
+  say(`${hints[n]} (${n + 1} of ${need})`);
 }
+
+// An angle is pressed side, corner, side; the file has its corner first (docs/format.md).
+const asInFile = (kind, points) => (kind === "angle" ? [points[1], points[0], points[2]] : points);
 
 export const onPoints = {
   tap(at) {
@@ -115,13 +132,17 @@ export const onPoints = {
     if (["diameter", "radius"].includes(task.kind) && points.length === 3 && !circle(...points)) {
       return say("These three places are nearly on a line. Press a third one farther round the circle.", true);
     }
-    stage.set({ points });
-    if (points.length < task.need) return hint();
-    stage.set({ tool: false });
+    if (points.length < task.need) {
+      stage.set({ points });
+      return hint();
+    }
+    const all = asInFile(task.kind, points);
+    stage.set({ points: all, tool: false });
+    endGuide();
     $("view").classList.remove("set");
     showStop(false);
     say("Drag a point to move it.");
-    return task.full(points);
+    return task.full(all);
   },
   move(i, at) {
     const points = app.stage.points.map((p, k) => (k === i ? onto(at, app.work.drawing.page) : p));
@@ -142,7 +163,7 @@ export const HINTS = {
   length: ["Press one end of the length.", "Press its other end."],
   diameter: ["Press a place on the circle.", "Press a second place on the circle.", "Press a third one. Far apart is best."],
   radius: ["Press one end of the curve.", "Press its middle.", "Press its other end."],
-  angle: ["Press the corner of the angle.", "Press a place on one side, far from the corner.", "Press a place on the other side."],
+  angle: ["Press one side of the angle, far from its corner.", "Press the corner.", "Press the other side."],
   note: ["Press where the note stands."],
 };
 export { KINDS };

@@ -144,26 +144,34 @@ await test("unit and scale of the old drawing", {}, async (h) => {
   assert.match(await h.text("reading-more"), /millimeters.*inches/);
   const inch = await save(h);
   none(inch, "inches");
-  assert.deepEqual([inch.drawing.unit, inch.drawing.projection], ["inch", null]);
+  assert.deepEqual([inch.drawing.unit, inch.drawing.unit_from, inch.drawing.projection], ["inch", "drawing", null]);
   assert.match(inch.drawing.scale.text, /4\.724|^\d/);
   assert.ok(Math.abs(inch.drawing.scale.distance / Math.hypot(inch.drawing.scale.to[0] - inch.drawing.scale.from[0], inch.drawing.scale.to[1] - inch.drawing.scale.from[1]) - 1 / 72) < 1e-4, "an inch is 72 points");
   await step(h, 2);
   assert.equal(await h.run(`${h.id("confirm-all")}.hidden`), true, "no number of A fits");
 
-  // A drawing that says neither, and a scan: the person is asked again, and nothing is taken from A.
-  for (const [name, bytes] of [["bare", BARE], ["scan", SCAN]]) {
-    await use(h, work, bytes);
-    assert.equal(await h.run(`document.querySelector('[name="unit"]:checked')`), null, `${name}: no unit is chosen`);
-    assert.match(await h.text("scale-now"), /not set yet/);
-    assert.match(await h.text("reading-more"), /unit.*scale/s);
-    await step(h, 3);
-    await h.click("save-work");
-    await h.says("Not saved. First say in step 1");
+  // The longest size is only on the old drawing: it fits, and the scale is still not measured on it.
+  await use(h, work, pdf({ sizes: SIZES.slice(1), words: ["SCALE 1:1", "DIMENSIONS IN MM"] }));
+  assert.equal((await save(h)).drawing.scale.text, "80");
+
+  // A drawing that names no unit, and a scan: one is filled in as for a new drawing, with its reason (#30), and nothing is
+  // taken from A, though a person had chosen inches there. The scale is that of the new lengths, or is asked.
+  const chosen = { ...work, drawing: { ...work.drawing, unit: "inch", unit_from: "person", scale: { ...work.drawing.scale, distance: 99, text: "99" } }, dimensions: work.dimensions.map((d) => ({ ...d, unit: d.unit && "inch" })) };
+  for (const [name, bytes, why, from, scale] of [["bare", BARE, "Not on the drawing, please check.", "default", "120"], ["scan", SCAN, "As last time. The page cannot read it here, please check.", "last_time", null]]) {
+    await use(h, chosen, bytes);
+    assert.equal(await h.run(`document.querySelector('[name="unit"]:checked').value`), "mm", name);
+    assert.equal(await h.text("unit-why"), why);
+    assert.match(await h.text("reading-more"), /Your work was in inches\. This drawing does not settle its unit: millimeters are filled in, please check that below\. Your numbers stay/);
+    assert.match(await h.text("scale-now"), scale ? /The scale is set: the marked length is 120 mm/ : /not set yet/);
+    if (!scale) assert.match(await h.text("reading-more"), /set the scale again/);
+    const filled = await save(h);
+    none(filled, name);
+    assert.deepEqual([filled.drawing.unit, filled.drawing.unit_from], ["mm", from], `${name}: nobody has chosen it for this drawing`);
     await step(h, 1);
     await h.run(`document.querySelector('[name="unit"][value="mm"]').click()`);
-    const file = await save(h);
-    none(file, name);
-    assert.deepEqual([file.drawing.unit, file.drawing.scale, file.drawing.projection, file.dimensions.length], ["mm", null, null, 5]);
+    const { drawing, dimensions } = await save(h);
+    assert.deepEqual([drawing.unit, drawing.unit_from, drawing.scale?.text ?? null, drawing.projection, dimensions.length], ["mm", "person", scale, null, 5]);
+    assert.ok(dimensions.every((d) => d.unit === "mm"));
   }
 
   // The same for pictures.

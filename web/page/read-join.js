@@ -5,7 +5,7 @@ import { angle, distance } from "./geometry.js";
 import { split } from "./read-limits.js";
 import { boxOf } from "./read-near.js";
 import { corners, middle } from "./read-texts.js";
-import { together } from "./read-words.js";
+import { mayCount, together } from "./read-words.js";
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 const minus = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -246,7 +246,8 @@ function shifted(done, taken, ways) {
 }
 
 // The second unit of a size, right above or below it: 25.40 over 1.000. Returns Map(run that is only the
-// second unit -> the item that it belongs to), and lets that item cover both.
+// second unit -> the item that it belongs to), and lets that item cover both. When the unit is not known, the number
+// without brackets is the size, and the two together say its unit.
 export function secondUnit(items, unit, near) {
   const second = new Map();
   const plain = items.filter((i) => i.reads.length === 1 && i.main.value && ["length", "diameter", "radius"].includes(i.main.kind));
@@ -262,11 +263,17 @@ export function secondUnit(items, unit, near) {
     const rough = !bracket && miss > 0.03 * inch.main.value;
     if (rough && !(unit === "mm" && inch.main.value < 1 && digits > coarse && digits > 1 && mm.main.kind === inch.main.kind && !split(near, ...(a.y > b.y ? [a, b] : [b, a])))) continue;
     if (mm.main.kind !== inch.main.kind && mm.main.signed && inch.main.signed) continue;
-    const [main, other] = unit === "mm" ? [mm, inch] : [inch, mm];
     if (!unit && !bracket) continue;
+    const own = unit ?? (/^\[/.test(b.text) ? "mm" : "inch");
+    const [main, other] = own === "mm" ? [mm, inch] : [inch, mm];
+    if (!unit) main.main.unit ??= own;
     second.set(other.r, main);
     const box = { x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), low: Math.min(a.low, b.low), high: Math.max(a.high, b.high) };
-    main.main.hints.push(`Beside it stands the same size in ${main === mm ? "inches" : "millimeters"}: ${[other.r.text, ...(other.r.limits ?? other.r.pair ?? [])].join(" ")}.`);
+    const said = main === mm ? "inches" : "millimeters";
+    if (mayCount(other.r.text)) {
+      main.main.hints.push(`Beside it stands ${other.r.text}. It can be a count, or the same size in ${said}.`);
+      Object.assign(main.main, { sure: main.main.sure * 0.75, look: true, words: together(main.main.words, other.r.text) });
+    } else main.main.hints.push(`Beside it stands the same size in ${said}: ${[other.r.text, ...(other.r.limits ?? other.r.pair ?? [])].join(" ")}.`);
     if (rough) {
       main.main.sure *= 0.8;
       main.main.look = true;

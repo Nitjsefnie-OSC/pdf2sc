@@ -209,11 +209,13 @@ await test("readings with keys only", {}, async (h) => {
   await open(h, drawing("11-no-scale"));
   await tabTo(`e.name === "unit"`);
   await key(" ");
-  await h.run("document.getElementById('title-1').focus()"); // back to the beginning of the step
-  await focus("use-lines");
+  await h.says("The drawing is in millimeters.");
+  await key("ArrowDown");
+  await h.says("The drawing is in inches.");
+  await key("ArrowUp");
+  await h.says("The drawing is in millimeters.");
+  await focus("to-2");
   await key("Enter");
-  await h.says("The scale is set.");
-  await key("Enter"); // the focus is on "Next"
   await focus("confirm-all");
   await key("Enter");
   assert.equal(await h.run("document.activeElement.id"), "ask-no", "Enter alone confirms nothing");

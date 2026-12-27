@@ -158,7 +158,7 @@ fn the_title_block_is_shown() {
     let about = open(&file, &[]).0.about;
     assert_eq!(
         about,
-        "Part: Cover plate (made up). Revision: C. Material: Steel."
+        "The drawing is in millimeters, chosen by a person. Largest size: 120 mm wide (4.72 in). Part: Cover plate (made up). Revision: C. Material: Steel."
     );
 }
 

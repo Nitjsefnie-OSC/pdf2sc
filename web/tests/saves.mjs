@@ -20,7 +20,7 @@ const { content } = await from("content.js");
 const { MAX_BYTES, problems, read: readFileOf, write } = await from("check.js");
 const { default: schemas } = await from("schema.js");
 const { savable } = await from("savable.js");
-const { setUnit, useFactor } = await from("proposals.js");
+const { useFactor } = await from("filled-in.js");
 const { newWork, onPoints } = await from("work.js");
 
 let [count, failed] = [0, 0];
@@ -206,9 +206,8 @@ for (const state of ["read", "failed"]) await check(`on another drawing, slightl
   assert.equal(now.dimensions[0].view, "v1");
   assert.ok(now.dimensions.some((d) => d.belongs_to), "the depth keeps its hole");
   if (state === "failed") {
-    assert.deepEqual([now.drawing.unit, now.drawing.scale, now.drawing.lines, now.drawing.projection], [null, null, null, null]);
+    assert.deepEqual([now.drawing.unit, now.drawing.unit_from, now.drawing.scale, now.drawing.lines, now.drawing.projection], ["mm", "default", null, null, null], "filled in, and said so (#30)");
     assert.ok(now.dimensions.every((d) => app.reading.looks.has(d.id) && !mayConfirm(d, now.drawing)));
-    setUnit(now, "mm"); // the person is asked, as for a new drawing
   } else assert.deepEqual([now.drawing.lines, now.drawing.projection], [line(5), "first"]);
   assert.deepEqual(problems(now, schemas), []);
 });

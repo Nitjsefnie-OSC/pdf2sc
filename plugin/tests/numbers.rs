@@ -133,6 +133,9 @@ fn a_drawing_without_a_unit_is_not_taken_for_millimeters() {
     let mut file = in_inches(with_lines());
     file["drawing"]["unit"] = json!(null);
     file["drawing"]["scale"] = json!(null);
+    file["drawing"]
+        .as_object_mut()
+        .map(|d| d.remove("unit_from"));
     refused(&file, &["without a unit"]);
 }
 

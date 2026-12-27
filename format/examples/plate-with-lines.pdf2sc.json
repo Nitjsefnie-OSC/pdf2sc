@@ -14,6 +14,7 @@
   },
   "turn": 0,
   "unit": "mm",
+  "unit_from": "drawing",
   "scale": {
    "from": [
     413.57,

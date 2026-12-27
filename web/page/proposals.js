@@ -1,24 +1,25 @@
-// What the page read by itself (#6): it goes into the list as proposals, the scale is set only when title block
-// and lines agree, and else the person is asked. Nothing is confirmed here without a press of the person.
+// What the page read by itself (#6): it goes into the list as proposals, and unit and scale are filled in and said (#30).
+// Only when title block and lines say two different scales the person is asked. Nothing is confirmed here without a press
+// of the person.
 // Original code.
 
 import { write } from "./check.js";
 import { beside, tidyDepths } from "./beside.js";
+import { asWords, giveScale, giveUnit, setUnit, useLines, useWords } from "./filled-in.js";
 import { distance } from "./geometry.js";
 import { agrees, flags, isOpen, perPage } from "./judge.js";
 import { ALONE, UNFIT } from "./read.js";
 import { HARMLESS, together } from "./read-words.js";
+import { WORDS } from "./unit.js";
 import { plain, showCount, showTolerance, showValue, unitSign } from "./values.js";
 import { $, app, ask, isChanged, say } from "./work.js";
 
 export const SURE = 0.8; // below this a proposal is not confirmed together with others
 const REFERENCE = "for reference";
-const WORDS = { mm: "millimeters", inch: "inches" };
-const LENGTHS = ["length", "diameter", "radius"];
 export const MOST = 2000; // dimensions in one file (docs/format.md)
 
 // What stands beside a number and is not in its value stays with it as its words: THRU, H7, "for reference, TYP".
-function wordsOf({ reference, words }) {
+export function wordsOf({ reference, words }) {
   const all = together(reference && REFERENCE, words);
   return all ? short(all) : null;
 }
@@ -31,19 +32,21 @@ export const short = (text) => ([...text].length > 200 ? `${[...text].slice(0, 1
 // are read here but not in a saved work, over, before, moved}, or null.
 // `fresh`: a new work. A saved one holds what the person kept, and gets nothing added. `moved`: a list, when the saved
 // work was made on another drawing (other-drawing.js); what the page says there about a size is then of this one.
-export function propose(work, result, fresh = true, moved = null) {
+// `other`: the drawing as it was on the page before.
+export function propose(work, result, fresh = true, moved = null, other = undefined) {
   const { drawing, dimensions } = work;
   const hints = new Map();
   const places = new Map();
-  const before = { turn: drawing.turn, unit: drawing.unit };
+  const before = { turn: drawing.turn };
   const looks = new Set();
   const differ = new Set();
   const absent = [];
   app.reading = { result, hints, places, looks, differ, absent, over: 0, before, moved };
+  app.result = result;
+  if (fresh) giveUnit(work, result, other);
   if (result.state !== "read") return;
   if (fresh) {
     drawing.turn = turnOf(result);
-    drawing.unit = result.unit;
     drawing.title_block.scale ??= result.scale.said ? short(result.scale.said.text) : null;
     drawing.projection = result.projection ?? null;
     drawing.lines = result.lines ?? null;
@@ -90,8 +93,9 @@ export function propose(work, result, fresh = true, moved = null) {
     places.set(d.id, s.box);
     if (s.look || other) looks.add(d.id);
   }
-  if (fresh) joinDepths(work, result);
-  if ((fresh || moved) && result.scale.state === "agree") useLines(work);
+  if (!fresh) return;
+  joinDepths(work, result);
+  giveScale(work, result);
 }
 
 export const turnOf = ({ turn }) => Math.round(turn * 100) / 100 || 0;
@@ -113,31 +117,6 @@ function unlike(d, s) {
 }
 
 const same = (d, s) => d.kind === s.kind && d.points.length === s.points.length && (d.points.length ? d.points.every((p, i) => distance(p, s.points[i]) < 0.1) : (d.corrected_from?.text ?? d.text) === s.text);
-
-export function setUnit(work, unit) {
-  work.drawing.unit = unit;
-  for (const d of work.dimensions) if (LENGTHS.includes(d.kind)) d.unit = unit;
-}
-
-// The scale from the lines: the longest length that fits the others becomes the known length.
-function useLines(work) {
-  const { differ, result: { scale: { perPoint } } } = app.reading;
-  const fit = work.dimensions.filter((d) => !differ.has(d.id) && d.kind === "length" && d.points.length === 2 && d.value && Math.abs(distance(...d.points) * perPoint / d.value - 1) < 0.01);
-  const long = fit.reduce((a, b) => (a && distance(...a.points) >= distance(...b.points) ? a : b), null);
-  if (long) work.drawing.scale = { from: long.points[0], to: long.points[1], distance: long.value, text: long.text };
-  else return useFactor(work, perPoint);
-  return true;
-}
-
-// The scale as a number: a level line of a round length on the page. False when that is more than a file may hold.
-export function useFactor(work, perPoint) {
-  const { width, height } = work.drawing.page;
-  const [from, to] = [[Math.round(width * 10) / 100, Math.round(height * 50) / 100], [Math.round(width * 90) / 100, Math.round(height * 50) / 100]];
-  const text = plain(distance(from, to) * perPoint, 5);
-  if (!(Number(text) > 0 && Number(text) <= 1e6)) return false;
-  work.drawing.scale = { from, to, distance: Number(text), text };
-  return true;
-}
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const PLAIN = {
@@ -185,11 +164,18 @@ function question({ result }) {
   const { drawing } = app.work;
   if (drawing.scale) {
     // The scale in the work can be the person's own, and another one than what was read.
-    const same = perPoint && (!unit || drawing.unit === unit) && Math.abs(perPage(drawing) / perPoint - 1) < 0.02;
+    const same = perPoint && Math.abs(perPage(drawing) / perPoint - 1) < 0.02;
     if (perPoint && !same) return [`${begin} The scale that is set is not the one that ${lines} of this drawing say${paper}. Look at it below.`, []];
-    return [`${begin} ${state === "agree" ? `The title block says ${said.text} and ${WORDS[unit]}, and ${lines} fit that: the scale is set.` : "The scale is set."}`, []];
+    const wrong = "If that is wrong, mark a known length below.";
+    const how = {
+      agree: () => `The title block says ${said.text} and ${WORDS[unit]}, and ${lines} fit that: the scale is set.`,
+      unit: () => `The title block says ${said.text}, and ${lines} fit that in ${WORDS[unit]}: the scale is set.`,
+      lines: () => `No scale was found in the title block, but ${lines} agree with each other${paper}: the scale is set to fit them. ${wrong}`,
+      words: () => (asWords(drawing) ? `The scale is set as the title block says: ${said.text}. No line could check it. ${wrong}` : "The scale is set."),
+    }[state];
+    return [`${begin} ${how?.() ?? "The scale is set."}`, []];
   }
-  if (state === "unit") return [`${begin} The title block says ${said.text}, but no unit was found. ${lines} fit when the drawing is in ${WORDS[unit]}. Is it?`, [["lines", `Yes, it is in ${WORDS[unit]}`]]];
+  if (state === "unit") return [`${begin} The title block says ${said.text}. ${lines} fit that only when the drawing is in ${WORDS[unit]}. Is it?`, [["lines", `Yes, it is in ${WORDS[unit]}`]]];
   if (state === "differ") return [`${begin} The title block says ${said.text}, but ${lines} say something else${paper}. Perhaps the page was printed larger or smaller. Which one is right?`, [["lines", "The lengths are right"], ["words", `The title block is right: ${said.text}`]]];
   if (state === "lines") return [`${begin} No scale was found in the title block. ${lines} agree with each other${paper}. Set the scale from them?`, [["lines", "Yes, from the lengths"]]];
   if (state === "words") return [`${begin} The title block says ${said.text}, but no line could check it. Use it?`, [["words", `Yes, use ${said.text}`]]];
@@ -220,12 +206,11 @@ export function showReading() {
 function use(which) {
   const { work, reading } = app;
   const { scale } = reading.result;
-  if (scale.state === "unit") setUnit(work, scale.unit);
-  const { unit } = work.drawing;
-  if (!unit) return "First choose millimeters or inches below.";
-  const { said } = scale;
-  const set = which === "lines" ? useLines(work) : useFactor(work, (((unit === "inch" ? 1 : 25.4) / 72) * said.to) / said.of);
-  return set ? null : "With this scale the part is too large or too small for this page. Mark a known length below.";
+  if (scale.state === "unit") {
+    setUnit(work, scale.unit);
+    work.drawing.unit_from = "person";
+  }
+  return (which === "lines" ? useLines(work) : useWords(work)) ? null : "With this scale the part is too large or too small for this page. Mark a known length below.";
 }
 
 // The list in three parts: what needs a look, what fits, what is confirmed. null: all was marked by hand, and is confirmed.
@@ -340,7 +325,7 @@ export function startProposals(on) {
       const wrong = use(which);
       if (wrong) {
         say(wrong, true);
-        return document.querySelector(app.work.drawing.unit ? "#set-scale" : 'input[name="unit"]').focus();
+        return $("set-scale").focus();
       }
       on.scale();
       say("The scale is set.");

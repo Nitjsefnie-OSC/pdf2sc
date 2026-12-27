@@ -42,6 +42,16 @@ impl Unit {
     }
 }
 
+/// Who said the unit of the drawing.
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum UnitFrom {
+    Person,
+    Drawing,
+    LastTime,
+    Default,
+}
+
 #[derive(Deserialize, Serialize, Clone, Copy, PartialEq, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Tolerance {
@@ -55,8 +65,8 @@ fn given<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<
 }
 
 /// A field that may be missing, but not null.
-fn maybe<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
-    String::deserialize(d).map(Some)
+fn maybe<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
 }
 
 /// A field that came with version 2: whether the file has it, and what it says. In version 1 it says nothing.
@@ -109,6 +119,9 @@ pub struct Drawing {
     pub turn: f64,
     #[serde(deserialize_with = "given")]
     pub unit: Option<Unit>,
+    /// None in a file from before it was added.
+    #[serde(default, deserialize_with = "maybe")]
+    pub unit_from: Option<UnitFrom>,
     #[serde(deserialize_with = "given")]
     pub scale: Option<Scale>,
     #[serde(default = "nothing")]

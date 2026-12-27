@@ -40,7 +40,7 @@ pub struct Plan {
     pub assumed: Vec<String>,
     /// The lines that are passed over, though they could be edges.
     pub over: Vec<String>,
-    /// The one closed shape around everything is the frame of the sheet.
+    /// The one closed shape in other lines is the frame of the sheet.
     pub framed: bool,
     pub steps: Vec<Step>,
     /// The sizes of the drawing that the builder went by.

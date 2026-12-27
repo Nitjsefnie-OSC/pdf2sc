@@ -20,8 +20,8 @@ pub struct Left {
     /// Closed shapes in other kinds of lines, in line with no view, and the largest of those that go around no view.
     pub shapes: usize,
     pub largest: Option<[f64; 4]>,
-    /// One of these shapes is the plain frame of the sheet and nothing else.
-    pub plain_frame: bool,
+    /// One of these shapes is the frame of the sheet, with what stands on it.
+    pub has_frame: bool,
     /// The lines in other kinds that close nothing.
     pub loose: Group,
 }
@@ -29,7 +29,7 @@ pub struct Left {
 impl Left {
     /// The only shape is the frame: that is said in its own words, because it is no part of anything that could be built.
     pub fn framed(&self) -> bool {
-        self.plain_frame && self.shapes == 1
+        self.has_frame && self.shapes == 1
     }
 
     pub fn count_shape(&mut self, b: [f64; 4], around_a_view: bool) {
@@ -120,7 +120,7 @@ fn frame(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Option<[f64; 4]> 
 
 /// What is not built, and the frame, which nobody has to look for in it.
 pub fn with_frame(not: String, framed: bool) -> String {
-    let frame = "The one shape around everything on the sheet is taken for its frame.";
+    let frame = "Taken for the sheet and not for the part: its frame, with what stands on it, such as a title block. If a view hangs on it, this is not the whole part.";
     match (framed, not.is_empty()) {
         (false, _) => not,
         (true, true) => frame.into(),

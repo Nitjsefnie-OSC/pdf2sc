@@ -164,17 +164,9 @@ pub fn no_other_view(
     };
     for groups in others {
         let mut found = find(&groups, "a view in another kind of line")?;
-        // With a table on it, or another frame in it, it is more than a frame.
-        if let [b] = found
-            .parts
-            .iter()
-            .filter(|b| !inside(b))
-            .collect::<Vec<_>>()[..]
-        {
-            left.plain_frame |= is_frame(b, (all_groups, sizes, views), page);
-        }
         for b in found.whole.into_iter().filter(|b| !inside(b)) {
             left.count_shape(b, around(&b));
+            left.has_frame |= is_frame(&b, (all_groups, sizes, views), page);
         }
         left.loose.lines.append(&mut found.loose.lines);
         left.loose.arcs.append(&mut found.loose.arcs);

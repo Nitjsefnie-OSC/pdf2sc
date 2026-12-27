@@ -125,27 +125,40 @@ fn a_closed_shape_in_line_with_nothing_is_named() {
 }
 
 #[test]
-fn a_plain_frame_is_named_as_what_it_is_and_nothing_else_is_taken_for_one() {
-    const FRAME: &str = "The one shape around everything on the sheet is taken for its frame.";
+fn a_frame_is_named_as_what_it_is_and_nothing_else_is_taken_for_one() {
+    const FRAME: &str =
+        "Taken for the sheet and not for the part: its frame, with what stands on it";
     // The page of the shaft is as large as that of the plate.
     let page = &shaft()["drawing"]["page"];
     let [wide, high] = ["width", "height"].map(|k| page[k].as_f64().unwrap());
     let edge = common::rectangle(20.0, 20.0, wide - 20.0, high - 20.0);
-    let text = told(&with(shaft(), 0.7, "none", &edge));
-    assert!(text.contains(FRAME), "{text}");
-    assert!(!text.contains("closed shape"), "{text}");
-    // A shape around the views that is not along the edges of the page, a table on the frame, a second frame, and
-    // another shape beside it: each stands in the list of what is not built.
-    let around = common::rectangle(190.0, 240.0, 520.0, 400.0);
     let table = [
         [wide - 220.0, high - 20.0, wide - 220.0, high - 90.0],
         [wide - 220.0, high - 90.0, wide - 20.0, high - 90.0],
     ];
+    // Alone, and with a title block on it. What hangs on it can be a view: that is said too.
+    for lines in [edge.clone(), [edge.clone(), table.to_vec()].concat()] {
+        let text = told(&with(shaft(), 0.7, "none", &lines));
+        for words in [FRAME, "If a view hangs on it, this is not the whole part"] {
+            assert!(text.contains(words), "{words}: {text}");
+        }
+        assert!(!text.contains("closed shape"), "{text}");
+    }
+    // In line with a view it stays a question.
+    let end = [
+        [600.0, 250.0, wide - 20.0, 250.0],
+        [600.0, 250.0, 600.0, 350.0],
+        [600.0, 350.0, wide - 20.0, 350.0],
+    ];
+    let hangs = [edge.clone(), end.to_vec()].concat();
+    asked(&with(shaft(), 0.7, "none", &hangs), OTHER);
+    // A shape around the views that is not along the edges of the page, a second frame, and another shape beside it:
+    // each stands in the list of what is not built.
+    let around = common::rectangle(190.0, 240.0, 520.0, 400.0);
     let inner = common::rectangle(34.0, 34.0, wide - 34.0, high - 34.0);
     let other = lines_of(&[[900.0, 100.0], [1000.0, 100.0], [900.0, 190.0]]);
     for lines in [
         around,
-        [edge.clone(), table.to_vec()].concat(),
         [edge.clone(), inner].concat(),
         [edge, other].concat(),
     ] {

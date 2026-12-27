@@ -23,7 +23,7 @@ INCH = 25.4
 def draw(cli, design, body, view, out, size=(1200, 900)):
     low, high = body["bbox"]["min"], body["bbox"]["max"]
     middle = [(a + b) / 2 for a, b in zip(low, high)]
-    far = 1.6 * size[1] / size[0] * max(b - a for a, b in zip(low, high)) / sum(w * w for w in VIEWS[view]) ** 0.5
+    far = 1.75 * size[1] / size[0] * max(b - a for a, b in zip(low, high)) / sum(w * w for w in VIEWS[view]) ** 0.5
     camera = {"target": middle, "eye": [m + far * w for m, w in zip(middle, VIEWS[view])], "up": [0, 1, 0]}
     done = subprocess.run([cli, "snapshot", str(design), "--out", str(out), "--width", str(size[0]), "--height", str(size[1]),
                            "--no-grid", "--no-axes", "--transparent", "--camera", json.dumps(camera)],

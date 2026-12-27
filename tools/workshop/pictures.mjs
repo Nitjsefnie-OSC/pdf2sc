@@ -81,7 +81,9 @@ if (c) {
   await page.render({ canvas: c, viewport }).promise;
   // The section stands beside the front view and would be cut in two: it is left out.
   const [x, y] = ${JSON.stringify(SECTION)};
-  c.getContext("2d").clearRect((x - left) * width * scale, (y - top) * height * scale, c.width, c.height);
+  const pen = c.getContext("2d");
+  pen.fillStyle = "#fff";
+  pen.fillRect((x - left) * width * scale, (y - top) * height * scale, c.width, c.height);
 }
 await Promise.all([...document.images].map((i) => i.decode()));
 document.title = document.querySelector("main").scrollHeight > ${H} ? "too long" : "done";
@@ -94,16 +96,21 @@ await writeFile(join(folder, "paint.mjs"), PAINT);
 const site = await serve(folder, []);
 const page = await open(chrome, folder);
 await page.send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+async function shot(name, body, file) {
+  const html = `<!doctype html><meta charset="utf-8"><title>wait</title><style>${STYLE}</style>${body}<script type="module" src="paint.mjs"></script>`;
+  await writeFile(join(folder, `${name}.html`), html);
+  await page.send("Page.navigate", { url: `${site.url}${name}.html` });
+  await page.until(`location.pathname.endsWith("/${name}.html") && !["wait", ""].includes(document.title)`, 15_000);
+  assert.equal(await page.run("document.title"), "done", name);
+  const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+  await writeFile(join(out, file), Buffer.from(data, "base64"));
+}
 try {
-  for (const [name, body] of Object.entries(CARDS)) {
-    const html = `<!doctype html><meta charset="utf-8"><title>wait</title><style>${STYLE}</style>${body}<script type="module" src="paint.mjs"></script>`;
-    await writeFile(join(folder, `${name}.html`), html);
-    await page.send("Page.navigate", { url: `${site.url}${name}.html` });
-    await page.until(`location.pathname.endsWith("/${name}.html") && !["wait", ""].includes(document.title)`, 15_000);
-    assert.equal(await page.run("document.title"), "done", name);
-    const { data } = await page.send("Page.captureScreenshot", { format: "png" });
-    await writeFile(join(out, `workshop-${name}.png`), Buffer.from(data, "base64"));
-  }
+  for (const [name, body] of Object.entries(CARDS)) await shot(name, body, `workshop-${name}.png`);
+  // All of them as small as on a card, 400 pixels wide, for the person who looks at them.
+  const names = ["cover", "page", "words", "part", "changed"];
+  const small = await Promise.all(names.map(async (n) => `<img style="width:400px;height:300px;float:left" src="data:image/png;base64,${(await readFile(join(out, `workshop-${n}.png`))).toString("base64")}">`));
+  await shot("at-400", `<main style="display:block">${small.join("")}</main>`, "at-400.png");
 } finally {
   site.close();
   await page.close();

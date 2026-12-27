@@ -10,6 +10,12 @@ The part of a version is also the text of its release. Before a version is tagge
 - What is on the drawing is used, named, or a question, also small views, closed shapes and lines beside the views.
 - Works out what a shop sheet says without a number: `2X` at one of two equal places, `CENTERED`, the middle of a round at the outer end, a small round in several pieces, and a sheet without hidden lines. It says so under "Assumed".
 - A word or a count that the drawing contradicts is a question, also when every place has its size.
+- Several parts on one sheet: the panel lists the views with their numbers, and you type those of one part into the new field **Which views**. What you did not choose is named.
+- A 3D picture of the part beside its views is left out, and the panel says so.
+- A hole without `THRU` or a depth goes through when another view shows both of its walls from face to face. It says so under "Assumed". Else it is still a question.
+- Uses a chamfer note such as `2 X 45°` for the edges that are drawn that large. Other notes are still not built.
+- Builds the bore of a turned part from dashed lines too, when an end view shows its circle.
+- Tells two diameters that are drawn almost alike apart by their extension lines.
 
 ## 0.1.0 - 2026-12-27
 
@@ -40,7 +46,7 @@ The part of a version is also the text of its release. Before a version is tagge
 
 - Shows the sizes of the file in a table, with what is doubtful or does not fit. Nothing in the design is changed yet.
 - Makes the sizes that you confirmed and ticked named parameters. Open a changed file later, and it finds them again and changes only what you tick.
-- Builds the part as one new body: plates, brackets, stepped blocks, blocks with ribs, and turned parts. With several parts on one sheet you choose the views of one. It says before what it will build and what it assumes, such as the drill of a thread. Then it measures the part and compares it with the drawing.
+- Builds the part as one new body: plates, brackets, stepped blocks, blocks with ribs, and turned parts. It says before what it will build and what it assumes, such as the drill of a thread. Then it measures the part and compares it with the drawing.
 - Puts the tolerances onto the dimensions in the sketches, where there are such dimensions.
 - One Undo takes all of it back.
 
@@ -55,6 +61,6 @@ The part of a version is also the text of its release. Before a version is tagge
 **What to know**
 
 - **Sizes from a scan need a look at each one.** The page can misread them. Compare every size with its piece of the picture before you confirm it.
-- Threads are not cut: the hole has the size of the drill. Other notes on the drawing are not built, except those about chamfers of 45°.
+- Threads are not cut: the hole has the size of the drill. Notes on the drawing are not built.
 - SolidCraft gives the plugin the right to read the whole folder that you choose, for that one run. The plugin opens only the file that you name. Or paste the text, then it can read no file.
 - Its texts are in English.

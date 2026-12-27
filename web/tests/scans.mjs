@@ -6,11 +6,10 @@
 
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { gunzipSync } from "node:zlib";
 import { begin } from "./hands.mjs";
+import { recognizer } from "./recognizer.mjs";
 import { add, count, HEAD, row, zero } from "./scan-count.mjs";
 import { KINDS, placeOn } from "./scan-worse.mjs";
 
@@ -22,18 +21,6 @@ const PUBLIC = { clevis: [0, 0], pivot: [4, 0] };
 
 const load = (name) => import(pathToFileURL(resolve(dir, name)).href);
 const { readScan } = await load("scan.js");
-const { startOcr } = await load("scan-ocr.js");
-
-async function recognizer() {
-  const all = await readFile(join(dir, "letters.bin"));
-  const n = all.readUInt32LE(0);
-  const files = Object.entries(JSON.parse(all.subarray(4, 4 + n))).map(([name, [at, long]]) => [name, all.subarray(4 + n + at, 4 + n + at + long)]);
-  const file = Object.fromEntries(files);
-  // The core is a plain script that also runs in Node.
-  const core = { exports: {} };
-  new Function("module", "exports", "require", "__dirname", "__filename", await readFile(join(dir, "tesseract-core.mjs"), "utf8"))(core, core.exports, createRequire(import.meta.url), dir, "core.js");
-  return startOcr(core.exports, file["core.wasm"], gunzipSync(file["eng.traineddata.gz"]));
-}
 
 // Has the page itself paint a file: {w, h, g}, at so many dots per inch, or as a picture is.
 async function painter() {
@@ -61,7 +48,7 @@ async function painter() {
   return { paint, end: () => h.end() };
 }
 
-const recognize = await recognizer();
+const recognize = await recognizer(dir);
 const { paint, end } = await painter();
 const lines = [];
 let slow = 0;

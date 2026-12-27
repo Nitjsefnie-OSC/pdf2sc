@@ -33,7 +33,8 @@ Measured on 2026-12-27, with the reader of `9b85842`:
 
 ## What this says
 
-- **Nothing is wrong without a mark**, on the clean copies and on the scans.
+- **No size is wrong without a mark**, on the clean copies and on the scans.
+- **Tolerance frames are not in this table, and five are wrong without a mark**, all on the clean copy of `31-arm-with-gdt`: four lose their Ⓜ, and one shows `⌴.002` for `.002` ([#147](https://github.com/mkinney/pdf2sc/issues/147)). They are shown to the person and not used for the part.
 - **The reader is weak on these sheets.** On the clean copies 52 of 127 sizes are right, on the scans 13 of 104, and 11 of those 13 are on one sheet.
 - **54 of the 56 wrong ones on the clean copies have one cause:** a tolerance with one side only, such as `.985-.010`. The page reads the number, does not take `-.010` as its tolerance, shows it as words beside the number and asks for a look. The other two are a thread (`NO. 2-56UNC-2B`) and a length that is read as a diameter (`3.050`).
 - On a scan the page marks every size, so "Right" is always 0 there.

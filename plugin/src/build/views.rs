@@ -7,6 +7,7 @@ use super::frame::{place, without_frame};
 use super::given::{Turn, groups};
 use super::heaps::{Heap, heaps, line_up, numbered};
 use super::page::{Arc, Group, Line, MOST, P, bounds, dist, near, outlines};
+use super::pictures::is_picture;
 use super::scale::on_part;
 use super::{Given, Res, Stop, stop};
 use crate::file::{About, Dimension, File, Kind};
@@ -83,6 +84,35 @@ fn listed(all: &[usize]) -> String {
     }
 }
 
+/// Which of these views line up. When none of them can be the front view of all the others they are not one part, and each two
+/// that line up are named.
+fn in_line(shapes: &[Heap], part: &[usize]) -> String {
+    let fits = |i: &usize, k: &usize| i == k || belong(&shapes[*i], &shapes[*k]);
+    let has_front = part.iter().any(|i| part.iter().all(|k| fits(i, k)));
+    let more = "views of two parts can line up too";
+    if part.len() == 2 {
+        format!("views {} line up", listed(part))
+    } else if has_front {
+        format!("views {} line up ({more})", listed(part))
+    } else {
+        let after = |n: usize| part[n + 1..].iter().map(move |k| [part[n], *k]);
+        let pairs = (0..part.len())
+            .flat_map(after)
+            .filter(|p| fits(&p[0], &p[1]));
+        let mut all: Vec<String> = pairs.map(|p| listed(&p)).collect();
+        let n = all.len();
+        if n > LISTED {
+            all.truncate(LISTED);
+            all.push(format!("and {} more pairs", n - LISTED));
+        }
+        format!(
+            "views {} are not those of one part, though these line up: {} ({more})",
+            listed(part),
+            all.join(", ")
+        )
+    }
+}
+
 /// How far apart two boxes are.
 fn gap(a: &[f64; 4], b: &[f64; 4]) -> f64 {
     let along = |k: usize| (a[k] - b[k + 2]).max(b[k] - a[k + 2]).max(0.0);
@@ -126,28 +156,6 @@ fn owners(s: &Given, shapes: &[Heap]) -> Vec<usize> {
     let least = all.iter().map(far).fold(f64::INFINITY, f64::min);
     all.retain(|i| far(i) <= 1.25 * least + 1.0);
     all
-}
-
-/// Whether the edges run as in a picture of a block: in two directions aslant that are not square to each other, three or
-/// more in each. A bar with six sides has only two in each, a section has only one direction.
-fn aslant(shape: &Heap) -> bool {
-    let mut ways: Vec<(P, usize)> = Vec::new();
-    for (a, b) in &shape.lines {
-        let long = dist(*a, *b);
-        let way = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
-        if long < 2.0 || way[0].abs() < 0.05 || way[1].abs() < 0.05 {
-            continue;
-        }
-        let same = |w: &P| (w[0] * way[1] - w[1] * way[0]).abs() < 0.01;
-        match ways.iter_mut().find(|w| same(&w.0)) {
-            Some(w) => w.1 += 1,
-            None => ways.push((way, 1)),
-        }
-    }
-    ways.retain(|w| w.1 >= 3);
-    let square = |a: &P, b: &P| (a[0] * b[0] + a[1] * b[1]).abs() < 0.05;
-    let pair = |i: usize| (0..i).any(|k| !square(&ways[i].0, &ways[k].0));
-    (0..ways.len()).any(pair)
 }
 
 /// The lines without those of the shapes that are left out, and without the middle lines and the like at them.
@@ -278,7 +286,7 @@ impl Chosen {
     fn no_pictures(&mut self, file: &File, sizes: &[Given]) {
         let alone = parts(&self.shapes).into_iter().filter(|p| p.len() == 1);
         let mut gone: Vec<usize> = alone.flatten().collect();
-        gone.retain(|i| aslant(&self.shapes[*i]));
+        gone.retain(|i| is_picture(&self.shapes[*i]));
         if gone.is_empty() || gone.len() == self.shapes.len() {
             return;
         }
@@ -303,7 +311,7 @@ impl Chosen {
         }
         let parts = parts(&self.shapes);
         let together = parts.iter().filter(|p| p.len() > 1);
-        all.extend(together.map(|p| format!("views {} line up", listed(p))));
+        all.extend(together.map(|p| in_line(&self.shapes, p)));
         format!("on the sheet are {n}: {}", all.join("; "))
     }
 

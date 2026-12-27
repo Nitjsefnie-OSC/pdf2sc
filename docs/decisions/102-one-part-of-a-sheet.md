@@ -4,7 +4,7 @@
 
 **Why.** Real shop sheets have more on them than the views of one part: a second part, a section of another one, a small 3D picture. And they leave out words that a machinist does not need, such as `THRU` at a hole whose walls are drawn from face to face. The builder refused such sheets as a whole.
 
-**The person chooses the part.** When the views do not line up as one part, the panel lists all of them with a number and the place on the sheet, and says which ones line up. The person opens the file again and types the numbers of one part into **Which views**. The plugin never chooses between two parts.
+**The person chooses the part.** When the views do not line up as one part, the panel lists all of them with a number and the place on the sheet, and says which ones line up. Views of two parts can line up too, as with two plates of one thickness: when none of them can be the front view of all the others, the panel says that they are not one part, and names each two that line up. The person opens the file again and types the numbers of one part into **Which views**. The plugin never chooses between two parts.
 - **What is not chosen is named,** with the sizes that go with it.
 - **A size that may belong to a chosen view or to another one** is a question. It belongs to the views that have its two ends or its round, and of these to the nearest.
 - **A size without a place** (a note that nobody marked) is left out when only some of the views are chosen, and that is said: nobody knows for which part it is.
@@ -14,7 +14,7 @@
 
 | On the sheet | What is taken | When it is a question |
 |---|---|---|
-| A picture of the part, seen aslant ([#103](https://github.com/mkinney/pdf2sc/issues/103)) | It is left out | A size stands at it, it lines up with a view, or it has fewer than three edges in each of two slanted directions that are not square to each other |
+| A picture of the part, seen aslant ([#103](https://github.com/mkinney/pdf2sc/issues/103)) | It is left out | A size stands at it, it lines up with a view, it has fewer than three edges in each of two slanted directions that are not square to each other, or no corner of a block that points to the eye: three edges that meet inside of the outline, two of them from there to the outline. So the end of a bar with six sides and a socket is a question |
 | A hole without `THRU` or a depth ([#128](https://github.com/mkinney/pdf2sc/issues/128)) | It goes through, when another view shows both of its walls, hidden or cut, from face to face | One of the two walls stands where another hole, a slot, a window, a step or a hidden edge can have drawn it, or the walls end inside |
 | A thread without `THRU` or a depth | The same rule. Before, it was always a question ([#62](62-tap-drill.md)) | As above |
 | `2 X 45°` beside slanted edges that are drawn that large ([#104](https://github.com/mkinney/pdf2sc/issues/104)) | Both legs of each of these edges | The count in the note, or 1 without one, is not the number of edges in the views. With `TYP` it counts for all |

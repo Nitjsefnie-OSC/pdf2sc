@@ -36,6 +36,7 @@ pub mod outer;
 pub mod over;
 pub mod own;
 pub mod page;
+pub mod pictures;
 pub mod places;
 pub mod plan;
 pub mod prism;

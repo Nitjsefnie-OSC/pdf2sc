@@ -202,3 +202,140 @@ fn what_may_be_a_view_is_no_picture() {
         assert!(told_for(&d.file(), &[1, 2]).starts_with("Will be built: "));
     }
 }
+
+/// A closed way through these places.
+fn around(points: &[[f64; 2]]) -> Vec<[f64; 4]> {
+    common::lines_of(points)
+}
+
+/// A regular one with six corners about (700, 500).
+fn six(r: f64) -> Vec<[f64; 2]> {
+    let at = |n: usize| (30.0 + 60.0 * n as f64).to_radians();
+    (0..6)
+        .map(|n| [700.0 + r * at(n).cos(), 500.0 + r * at(n).sin()])
+        .collect()
+}
+
+#[test]
+fn the_end_of_a_bar_with_six_sides_is_no_picture() {
+    let (out, inner) = (six(40.0), six(20.0));
+    let to = |from: &[[f64; 2]], to: &[[f64; 2]]| -> Vec<[f64; 4]> {
+        let line = |(p, q): (&[f64; 2], &[f64; 2])| [p[0], p[1], q[0], q[1]];
+        from.iter().zip(to).map(line).collect()
+    };
+    let socket = [around(&out), around(&inner)].concat();
+    // The inner one is the end of a chamfer, and a point in the middle.
+    let chamfer = [socket.clone(), to(&out, &inner)].concat();
+    let point = [around(&out), to(&out, &[[700.0, 500.0]; 6])].concat();
+    let nut = [
+        around(&out),
+        around(&inner),
+        around(&six(30.0)),
+        around(&six(10.0)),
+    ]
+    .concat();
+    for shape in [socket, chamfer, point, nut] {
+        let mut d = bar();
+        d.solid.extend(shape);
+        let text = told_for(&d.file(), &[]);
+        assert!(text.starts_with("The part cannot be built: "), "{text}");
+        assert!(text.contains("on the sheet are 3: "), "{text}");
+        let text = told_for(&d.file(), &[1, 2]);
+        assert!(text.starts_with("Will be built: "), "{text}");
+        assert!(text.contains("what you did not choose: view 3"), "{text}");
+    }
+}
+
+#[test]
+fn a_picture_of_a_block_with_a_step_is_one() {
+    // The same step as in the views, seen from above, from the left and in front: across is (90, 30), back (30, -15), up (0, -50).
+    let at = |x: f64, y: f64, z: f64| {
+        [
+            600.0 + 90.0 * x + 30.0 * z,
+            400.0 + 30.0 * x - 15.0 * z - 50.0 * y,
+        ]
+    };
+    let front = [
+        [0.0, 0.0],
+        [1.0, 0.0],
+        [1.0, 0.4],
+        [0.3, 0.4],
+        [0.3, 1.0],
+        [0.0, 1.0],
+    ];
+    let mut lines = around(&front.map(|[x, y]| at(x, y, 0.0)));
+    let edge = |a: [f64; 3], b: [f64; 3]| {
+        let (p, q) = (at(a[0], a[1], a[2]), at(b[0], b[1], b[2]));
+        [p[0], p[1], q[0], q[1]]
+    };
+    lines.extend([
+        edge([0.0, 1.0, 0.0], [0.0, 1.0, 1.0]),
+        edge([0.3, 1.0, 0.0], [0.3, 1.0, 1.0]),
+        edge([0.0, 1.0, 1.0], [0.3, 1.0, 1.0]),
+        edge([0.3, 0.4, 0.0], [0.3, 0.4, 1.0]),
+        edge([0.3, 0.4, 1.0], [0.3, 1.0, 1.0]),
+        edge([0.3, 0.4, 1.0], [1.0, 0.4, 1.0]),
+        edge([1.0, 0.4, 0.0], [1.0, 0.4, 1.0]),
+        edge([1.0, 0.0, 0.0], [1.0, 0.0, 1.0]),
+        edge([1.0, 0.0, 1.0], [1.0, 0.4, 1.0]),
+    ]);
+    let mut d = bar();
+    d.solid.extend(lines);
+    let text = told_for(&d.file(), &[]);
+    assert!(text.starts_with("Will be built: "), "{text}");
+    assert!(
+        text.contains("a picture of the part, seen aslant"),
+        "{text}"
+    );
+}
+
+#[test]
+fn views_of_two_parts_that_line_up_are_named_in_pairs() {
+    // Two bars of one width and one thickness, one below the other: each view lines up with two others.
+    let mut d = bar();
+    let below = bar();
+    let lower = |l: &[f64; 4]| [l[0], l[1] + 200.0, l[2], l[3] + 200.0];
+    d.solid.extend(below.solid.iter().map(lower));
+    for mut s in below.sizes {
+        s.points.iter_mut().for_each(|p| p[1] += 200.0);
+        d.sizes.push(s);
+    }
+    let file = d.file();
+    let pairs = "views 1, 2, 3 and 4 are not those of one part, though these line up: 1 and 2, 1 and 3, 2 and 4, 3 and 4 (views of two parts can line up too)";
+    for views in [&[][..], &[1, 2, 3, 4]] {
+        let text = told_for(&file, views);
+        assert!(text.starts_with("The part cannot be built: "), "{text}");
+        assert!(text.contains(pairs), "{text}");
+    }
+    for views in [[1, 3], [2, 4]] {
+        let text = told_for(&file, &views);
+        assert!(text.starts_with("Will be built: "), "{text}");
+        assert!(text.contains("with 5 of the sizes"), "{text}");
+    }
+}
+
+#[test]
+fn a_view_in_another_width_beside_the_chosen_part_is_still_a_question() {
+    // An end view of the bar, thinner than the other lines, with an edge from its corner to its side (#78).
+    let mut file = with_pin();
+    let end = [
+        [600.0, 150.0],
+        [630.0, 150.0],
+        [630.0, 240.0],
+        [660.0, 240.0],
+        [660.0, 270.0],
+        [600.0, 270.0],
+    ];
+    let mut lines = around(&end);
+    lines.push([630.0, 240.0, 600.0, 240.0]);
+    common::draw(&mut file, 0.7, "none", &lines, &[]);
+    let text = told_for(&file, &[1, 3]);
+    assert!(text.contains("a view in another kind of line"), "{text}");
+    // It is no matter of the pin, and it is named there.
+    let text = told_for(&file, &[2, 4]);
+    assert!(text.starts_with("Will be built: "), "{text}");
+    assert!(
+        text.contains("1 closed shape in another kind of line"),
+        "{text}"
+    );
+}

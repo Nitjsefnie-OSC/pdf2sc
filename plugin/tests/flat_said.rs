@@ -1,0 +1,117 @@
+//! What stands on the drawing of a flat part is used, named or a question too (#31, #78, #92): words and counts beside its
+//! sizes.
+//! Provenance: original code.
+
+mod common;
+
+use common::open;
+use pdf2sc_plugin::part;
+use serde_json::{Value, json};
+
+/// The plate with holes, 90 x 60 mm, after a change. Its holes are 66 mm apart along it and 36 mm up it, both evenly.
+fn holes(by: impl Fn(&mut Value)) -> String {
+    let file = include_str!("../../format/examples/flat-holes.pdf2sc.json");
+    let mut file: Value = serde_json::from_str(file).unwrap();
+    by(&mut file);
+    let (kept, rows) = open(&file, &[]);
+    part::lines(&kept, &rows).join("\n")
+}
+
+/// The first size with this text.
+fn size<'a>(file: &'a mut Value, text: &str) -> &'a mut Value {
+    let all = file["dimensions"].as_array_mut().unwrap();
+    all.iter_mut().find(|d| d["text"] == text).unwrap()
+}
+
+/// One more entry, made from the size with this text.
+fn more(file: &mut Value, text: &str, by: impl Fn(&mut Value)) {
+    let mut one = size(file, text).clone();
+    one["id"] = json!("d12");
+    one["key"] = json!("000000000000000c");
+    by(&mut one);
+    file["dimensions"].as_array_mut().unwrap().push(one);
+}
+
+fn built(text: &str) {
+    assert!(text.contains("Will be built: a flat plate"), "{text}");
+}
+
+fn asked(text: &str, words: &str) {
+    assert!(text.starts_with("The part cannot be built: "), "{text}");
+    assert!(text.contains(words), "{words}: {text}");
+}
+
+#[test]
+fn centered_where_it_is_so_is_named() {
+    for of in ["66", "36", "90"] {
+        let text = holes(|f| size(f, of)["words"] = json!("CENTERED"));
+        built(&text);
+        assert!(text.contains("\"CENTERED\" beside "), "{of}: {text}");
+    }
+}
+
+#[test]
+fn centered_that_the_sizes_contradict_is_a_question() {
+    for words in ["CENTERED", "centred as shown"] {
+        let text = holes(|f| size(f, "45")["words"] = json!(words));
+        asked(&text, "a size that is CENTERED");
+        assert!(text.contains("22.5 mm off the middle"), "{text}");
+    }
+    // The drawing still looks even; the numbers are not.
+    let text = holes(|f| {
+        let own = size(f, "66");
+        own["words"] = json!("CENTERED");
+        own["text"] = json!("64");
+        own["value"] = json!(64);
+    });
+    asked(&text, "1 mm off the middle");
+}
+
+#[test]
+fn centered_at_a_size_for_reference_is_no_exception() {
+    let beside =
+        |text: &str| holes(|f| more(f, text, |d| d["words"] = json!("for reference CENTERED")));
+    let text = beside("66");
+    built(&text);
+    assert!(text.contains("\"CENTERED\" beside "), "{text}");
+    asked(&beside("45"), "a size that is CENTERED");
+}
+
+#[test]
+fn what_stands_beside_a_size_for_reference_is_named() {
+    // Nobody has confirmed it, so nothing goes by it, and its count is not looked at.
+    let text = holes(|f| {
+        more(f, "66", |d| {
+            d["words"] = json!("for reference THRU SLOT");
+            d["count"] = json!(3);
+            d["confirmed"] = json!(false);
+        });
+    });
+    built(&text);
+    for words in ["is there 3 times", "\"SLOT\" beside", "\"THRU\" beside"] {
+        assert!(text.contains(words), "{words}: {text}");
+    }
+}
+
+#[test]
+fn thru_is_named_only_where_no_hole_goes_by_it() {
+    let radius = holes(|f| {
+        let hole = size(f, "Ø20");
+        hole["kind"] = json!("radius");
+        hole["text"] = json!("R10");
+        hole["value"] = json!(10);
+    });
+    built(&radius);
+    assert!(!radius.contains("\"THRU\""), "{radius}");
+    let length = holes(|f| size(f, "66")["words"] = json!("THRU"));
+    built(&length);
+    assert!(length.contains("\"THRU\" beside "), "{length}");
+}
+
+/// One view shows nothing of the back: that is said, as for every sheet without hidden lines.
+#[test]
+fn what_the_one_view_does_not_show_is_assumed_and_said() {
+    let text = holes(|_| {});
+    built(&text);
+    assert!(text.contains("shows no hidden lines"), "{text}");
+}

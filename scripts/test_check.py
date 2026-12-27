@@ -3,8 +3,8 @@ import check
 
 
 def test_rules():
-    text = {"a.md": "x\n" * 401, "b.md": "see /Users/someone/x", "c.md": "fine"}
-    got = check.problems(["a.md", "b.md", "c.md", "tests/new.pdf", "tests/old.pdf"], "| old.pdf | a plate |", text.get)
+    text = {"a.md": "x\n" * 401, "b.md": "see /Users/someone/x", "c.md": "fine", "send/package-lock.json": "x\n" * 401}
+    got = check.problems([*text, "tests/new.pdf", "tests/old.pdf"], "| old.pdf | a plate |", text.get)
     assert got == ["a.md: more than 400 lines", "b.md: a private path", "tests/new.pdf: no row in tests/README.md"]
 
 
@@ -14,7 +14,15 @@ def test_base64():
     assert check.problems(list(text), "| [a](../web/a.mjs) |", text.get) == []
 
 
+def test_svg():
+    long = "x\n" * 401 + "Ab+/" * 60
+    text = {"tests/a.svg": long, "tests/b.svg": long + " /Users/someone/x", "web/c.svg": "x\n" * 401}
+    got = check.problems(list(text), "| [b](b.svg) |", text.get)
+    assert got == ["tests/a.svg: no row in tests/README.md", "tests/b.svg: a private path", "web/c.svg: more than 400 lines"]
+
+
 if __name__ == "__main__":
     test_rules()
     test_base64()
+    test_svg()
     print("test_check: ok")

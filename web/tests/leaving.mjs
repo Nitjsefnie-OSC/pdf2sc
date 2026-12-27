@@ -11,7 +11,7 @@ const step = (h, n) => h.run(`document.querySelector('[data-step="${n}"]').click
 const tool = (h, t) => h.run(`document.querySelector('[data-tool="${t}"]').click()`);
 const row = (h, n) => h.run(`document.querySelectorAll("#list .row")[${n}].click()`);
 const add = (h) => h.run(`${h.id("dimension")}.requestSubmit()`);
-const example = (h) => join(h.dir, "example.pdf");
+const example = (h) => h.askew;
 
 // Does what would lose something: the page asks; "Go back" keeps all of it, also what stands in the field.
 async function keeps(h, what, leave, field, value) {

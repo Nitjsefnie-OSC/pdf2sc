@@ -1,0 +1,44 @@
+//! A sheet without any hidden line. Its maker left them out, so that none stands in a view says nothing. The built part may
+//! then have hidden lines, but each has to lie where another view shows an edge or the side of a round: so every place that
+//! the builder made has been seen somewhere. A sheet with hidden lines in one view has them all, and there this counts not.
+//! Provenance: original code; plane geometry.
+
+use super::explain::way;
+use super::look::{Built, NEAR};
+use super::page::{Line, near};
+use super::sheet::{Lines, Sheet};
+use super::sides::{place_on, runs};
+
+pub const ASSUMED: &str =
+    "the drawing shows no hidden lines, so what none of its views shows was taken as not there";
+
+pub fn none(l: &Lines) -> bool {
+    l.lines.is_empty() && l.arcs.is_empty()
+}
+
+/// Whether no view of the sheet has a hidden line.
+pub fn bare(sheet: &Sheet) -> bool {
+    sheet.views.iter().all(|v| none(&v.hidden))
+}
+
+/// Whether each hidden line of this view of the built part lies where another view has a line that is seen.
+pub fn shown_elsewhere(view: usize, built: &[Built]) -> bool {
+    let part = &built[view];
+    let shown = |line: &Line| {
+        let Some(k) = way(line.0, line.1) else {
+            return false;
+        };
+        let (axis, at) = place_on(&part.view, k, line.0[k]);
+        let others = built.iter().enumerate().filter(|(i, _)| *i != view);
+        others.into_iter().any(|(_, other)| {
+            let ways = runs(other.view.role);
+            (0..2).filter(|m| ways[*m].0 == axis).any(|m| {
+                let here = |on_page: f64| near(place_on(&other.view, m, on_page).1, at, NEAR);
+                let level = |l: &Line| near(l.0[m], l.1[m], 0.05) && here(l.0[m]);
+                let mut rounds = other.seen.arcs.iter().flat_map(|c| c.extremes());
+                other.seen.lines.iter().any(level) || rounds.any(|p| here(p[m]))
+            })
+        })
+    };
+    part.hidden.arcs.is_empty() && part.hidden.lines.iter().all(shown)
+}

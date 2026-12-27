@@ -38,18 +38,21 @@ function measured({ kind, points }, perPoint) {
   return c && c.radius * perPoint * (kind === "diameter" ? 2 : 1);
 }
 
-// Readings that are one digit or a point away from this number and would be as long as the line.
-function wouldFit(parts, kind, unit, fits) {
-  const { before, number, after } = parts;
+// Numbers that are one digit or a point away from this one.
+export function alike(number) {
   const out = [];
-  const tryIt = (n) => {
-    const { value } = parseValue(`${before}${n}${after}`, kind, unit ?? "inch");
-    if (value && fits(value)) out.push(n);
-  };
-  if (!/[./, ]/.test(number)) for (let i = 0; i < number.length; i += 1) tryIt(`${number.slice(0, i)}.${number.slice(i)}`);
-  if (/[.,]/.test(number)) tryIt(number.replace(/[.,]/, ""));
-  for (const i of digitsOf(number)) for (const d of ALIKE[number[i]]) tryIt(swap(number, i, d));
+  if (!/[./, ]/.test(number)) for (let i = 0; i < number.length; i += 1) out.push(`${number.slice(0, i)}.${number.slice(i)}`);
+  if (/[.,]/.test(number)) out.push(number.replace(/[.,]/, ""));
+  for (const i of digitsOf(number)) for (const d of ALIKE[number[i]]) out.push(swap(number, i, d));
   return out;
+}
+
+// Those of them that would be as long as the line.
+function wouldFit({ before, number, after }, kind, unit, fits) {
+  return alike(number).filter((n) => {
+    const { value } = parseValue(`${before}${n}${after}`, kind, unit ?? "inch");
+    return value && fits(value);
+  });
 }
 
 const plain = (v) => String(Number(v.toPrecision(4)));

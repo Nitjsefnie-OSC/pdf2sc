@@ -5,7 +5,10 @@ const wide = (p) => p.x1 - p.x0 + 1;
 const high = (p) => p.y1 - p.y0 + 1;
 
 // The height of the capital letters and digits, in pixels: the most common one among the pieces that can be letters.
-export function letterHeight(list) {
+export const letterHeight = (list) => heightsOf(list)[0] ?? 0;
+
+// All heights that many letters have, the most common one first: the notes of a sheet are often smaller than its sizes.
+export function heightsOf(list) {
   const seen = new Float64Array(400);
   for (const p of list) {
     const [w, h] = [wide(p), high(p)];
@@ -13,14 +16,19 @@ export function letterHeight(list) {
     if (long < 9 || long > 390 || short < 0.12 * long || p.n < 0.08 * w * h || p.n > 0.8 * w * h || short > 0.95 * long) continue;
     seen[long] += 1;
   }
-  let best = { at: 0, n: 0 };
+  const all = [];
   for (let v = 9; v < 390; v += 1) {
     const r = Math.max(1, Math.round(v * 0.06));
     let n = 0;
     for (let k = v - r; k <= v + r; k += 1) n += seen[k] ?? 0;
-    if (n > best.n) best = { at: v, n };
+    all.push({ at: v, n });
   }
-  return best.n >= 4 ? best.at : 0;
+  const out = [];
+  for (const { at, n } of all.sort((a, b) => b.n - a.n)) {
+    if (n < 4 || (out.length && n < 0.05 * all[0].n) || out.length === 4) break;
+    if (out.every((v) => Math.max(v, at) > 1.3 * Math.min(v, at))) out.push(at);
+  }
+  return out;
 }
 
 // What a piece can be, for letters of the height `cap`: "letter", "small" (a point, a sign, a bar) or null: a line.

@@ -7,7 +7,7 @@ import { roundLines, slipOf } from "./read-arcs.js";
 import { arrowsOf, circleAt, circlesOf, fansOf, leadersOf, onCircle, pairsOf } from "./read-lines.js";
 import { beside, general, heed, textOf } from "./read-beside.js";
 import { bareLines, freeOf } from "./read-bare.js";
-import { noCells, noPlaces, onlyLine } from "./read-none.js";
+import { inViews, noCells, noPlaces, onlyLine } from "./read-none.js";
 import { generalOf, toCompare } from "./read-general.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
 import { bracketed } from "./read-brackets.js";
@@ -15,8 +15,10 @@ import { inLists } from "./read-notes.js";
 import { callouts } from "./read-callouts.js";
 import { countCircles } from "./read-count.js";
 import { depthsAtLines } from "./read-depth.js";
+import { isDrawn } from "./read-drawn.js";
 import { ofSheet } from "./read-own.js";
-import { frames, sheetOf, wayOf } from "./read-sheet.js";
+import { frames } from "./read-frames.js";
+import { sheetOf, wayOf } from "./read-sheet.js";
 import { inOrder, onPage, shapesNear } from "./read-near.js";
 import { corners, middle, once, runsOf } from "./read-texts.js";
 import { isCount, pointed } from "./read-times.js";
@@ -153,7 +155,7 @@ function finish(item, got, { perPoint, views, circles, page, near, points: writt
   return { kind, about: null, text, value: main.value, tolerance: main.tolerance, count: main.count, others, hints, points, fits, sure: Math.round(sure * 100) / 100, reference: Boolean(main.reference), basic: r.frame?.cells === 1, words: main.words ?? null, look: look || Boolean(main.reference) };
 }
 
-const WHERE = { title: "in the title block", table: "in a table", zone: "at the edge of the sheet", letter: "alone in a circle", finish: "at a surface sign" };
+const WHERE = { title: "in the title block", table: "in a table", zone: "at the edge of the sheet", letter: "alone in a circle", flag: "in a hexagon", finish: "at a surface sign" };
 
 // A number of the title block or the edge that stands exactly at a free dimension line is a size after all. A line
 // between two sizes counts only when the number fits its length.
@@ -166,6 +168,11 @@ function atLines(others, unit, drawn, done, perPoint) {
   const found = assign(list.filter(({ item, place, score }) => score < 0.6 && (!place.pair || free.has(place.pair) || fits(item, place.pair))), null, done);
   for (const [item, got] of found) {
     const { main, why } = item;
+    // The roughness at a leader to a round is no diameter: it stays a surface sign.
+    if (why === "finish" && got.place.circle && !main.signed) {
+      found.delete(item);
+      continue;
+    }
     // Lines that touch each other look like a table. An arrow at both ends and the right length say that this is none.
     if (why === "table" && perPoint && got.place.pair && !off(main.value, got.place.pair.long, perPoint) && onlyLine(item, got, list)) continue;
     main.sure *= 0.8;
@@ -213,7 +220,7 @@ function missed(texts, seen) {
 
 const commentsOf = ({ comments = [] }) => comments.map(({ text, box }) => ({ why: "comment", text, box: box.map(round) }));
 
-// `content`: what content.js gives. Returns {state, turn, unit, units, by, marks, foreign, scale, general, covered, title, sizes, others}; read-general.js, read-title.js, read-unit.js and docs/reading.md say what each means.
+// `content`: what content.js gives. Returns {state, turn, unit, units, by, marks, foreign, scale, general, covered, drawn, title, sizes, others}; read-general.js, read-title.js, read-unit.js and docs/reading.md say what each means.
 export function readPage(given, page) {
   const content = inOrder(onPage(given, page));
   const none = (state) => ({ state, turn: 0, unit: null, scale: { state: "none" }, sizes: [], others: commentsOf(content), tell: told(content) });
@@ -283,6 +290,10 @@ export function readPage(given, page) {
     done.set(item, got);
     others.delete(item.r);
   }
+  for (const item of inViews(sheet, found.arrows, (r) => bracketed(r, readRun(r, unit)))) {
+    items.push({ ...item, sheet: sheet.scale ?? { of: 1, to: 1 } });
+    others.delete(item.r);
+  }
   depthsAtLines(items, unit, drawn, done, freeOf(pairs, done), lines?.perPoint ?? null);
   const scale = { ...weigh(sheet.scale, unit, lines), said: sheet.scale && { of: sheet.scale.of, to: sheet.scale.to, text: sheet.scale.text }, fit: lines?.fit ?? 0, of: lines?.of ?? 0 };
   const perPoint = lines?.perPoint ?? null;
@@ -335,5 +346,5 @@ export function readPage(given, page) {
   const said = generalOf(runs, others, units, sizes);
   const common = given.scan ? toCompare(said) : said;
   const lost = pairs.length || open.length || leaders.length ? 0 : Math.max(words, kept.filter(alone).length);
-  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, general: common, covered: content.pictures > 0.1, title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), tell: [...told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0, common), ...belongs.tell] };
+  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, general: common, covered: content.pictures > 0.1, drawn: !given.scan && isDrawn(content, sizes), title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), tell: [...told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0, common), ...belongs.tell] };
 }

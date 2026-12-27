@@ -40,9 +40,15 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml
+  # The page that saves the file for the plugin, with all of its tests in Chrome, Firefox and WebKit.
+  page:
+    needs: check
+    permissions:
+      contents: read
+    uses: ./.github/workflows/page-tests.yml
   # Runs no code of this repository. The tested file is taken as it is and not built again.
   draft:
-    needs: plugin
+    needs: [plugin, page]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: release

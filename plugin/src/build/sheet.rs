@@ -97,6 +97,8 @@ pub enum Marked {
     Length(usize, f64, usize, [f64; 2]),
     /// Which size, its radius in mm, and its middle and radius on the page.
     Round(usize, f64, P, f64),
+    /// Which size, and how thick the part is towards the eye, in mm: no view shows it.
+    Thick(usize, f64),
 }
 
 /// The view that is a section: what stands on the side of the eye, from `at` on along the axis, is cut away in it.
@@ -122,7 +124,7 @@ pub struct Sheet {
 impl Marked {
     pub fn size(&self) -> usize {
         match self {
-            Marked::Length(size, ..) | Marked::Round(size, ..) => *size,
+            Marked::Length(size, ..) | Marked::Round(size, ..) | Marked::Thick(size, _) => *size,
         }
     }
 }
@@ -130,22 +132,11 @@ impl Marked {
 impl Sheet {
     pub fn new(
         groups: &[Group],
-        mut views: Vec<View>,
+        views: Vec<View>,
         sizes: &[Given],
         side: Option<usize>,
         section: Option<Section>,
-        first: bool,
     ) -> Self {
-        if let Some(i) = side {
-            let middle = views[i].x0;
-            for (k, v) in views.iter_mut().enumerate() {
-                v.role = match (k == i, (v.x1 < middle) != first) {
-                    (true, _) => Role::Front,
-                    (_, true) => Role::Left,
-                    (_, false) => Role::Right,
-                };
-            }
-        }
         let marked = |s: &Given| match (s.kind, s.points.as_slice()) {
             (Kind::Length, &[p, q]) => {
                 let k = usize::from(!near(p[1], q[1], 0.3));

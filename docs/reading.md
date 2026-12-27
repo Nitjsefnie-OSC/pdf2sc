@@ -15,6 +15,8 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `4X Ø9`, `4 x 9` | the same size four times |
 | `±0.1`, `+0.1` over `-0.05`, `+0.021 0` | tolerance |
 | `.500 -.001` with `+.002` right above its end, or the size on the upper row | the tolerance, as when the size stands between the two rows. A `0` or `.000` in such a place is never a size of its own |
+| `1.21-.02`, `Ø.750+.001` | the size with one limit; the page takes 0 for the other one and says so. In inches, with as many digits in both numbers, it asks for no look because of that; else it does ([decision](decisions/141-one-sided-tolerances.md)). `1.01-1.03` is no such tolerance and stays in doubt |
+| `.01+.01 X 45°` | a chamfer with its tolerance: the size is .01. Its angle stays beside it as words, so it asks for a look |
 | `25.00` over `24.98` | the upper limit, and the lower one as its tolerance; the page says so, and that the part is built with the upper one |
 | `(40)`, `40 REF` | only for reference; never confirmed together with others |
 | `(40)` whose brackets are drawn as curves | the same: only for reference. They can be as high as the number or as both its limits. When only one of the two brackets is found, when they stand at the row of a limit only, or when both stand farther away than 0.8 letter heights (up to 2.8), the size asks for a look |
@@ -45,7 +47,9 @@ A round bracket that is drawn is known by its shape: a bow about as high as the 
 
 A size whose leader has no arrow, near a list of notes, stays a size and asks for a look.
 
-Numbers in the title block, tolerance frames, notes, tables, item circles, zone letters and scales are no sizes. They stand in a list of their own, "Not taken as sizes"; one press makes a size of them.
+Numbers in the title block, tolerance frames, notes, tables, item circles, zone letters and scales are no sizes. Neither are the number of a note in a hexagon, the roughness at the sign of a surface, and the two numbers of a scale that stand above each other behind the word SCALE (`web/page/read-signs.js`). They stand in a list of their own, "Not taken as sizes"; one press makes a size of them.
+
+**Tolerance frames** (`web/page/read-frames.js`, `web/page/symbols.js`) are shown there cell by cell, such as `⌖ | Ø0.1Ⓜ | A | B`. The first cell is one of the 14 symbols of ASME Y14.5 and ISO 1101, or a `?`: never another sign, and never left out. A symbol that is drawn as lines is laid over forms that we drew for each symbol; when it fits none of them well, or two of them nearly as well, it is a `?`. A letter in a circle behind a tolerance or a datum (Ⓜ, Ⓛ, Ⓕ and the others) is told from a datum; when something stands beside the text of a cell that the page cannot read, the cell gets a `?`. The page shows a frame and does not use it. `web/tests/symbols.mjs` tries each symbol as a letter and as lines.
 
 The same list also names what the page could not place: tolerances that belong to no size, dimension lines without a number, and comments, stamps and form fields of the PDF. Then it is open from the start.
 
@@ -87,6 +91,8 @@ A file can write a limit in pieces, and in any order: the digits before the sign
 **Arrows that make no place** (`web/page/read-none.js`). Two sizes in two views often stand on one line, and then the last arrow of the one points at the first arrow of the other. When both sizes are shorter than the space between them, that space is no size: they had room for their arrows inside, so it would have it too. The arrows at the middles of the sheet's frame, its centring marks, are none either. Such a space takes only a number that fits its length, and it makes no other number doubtful. When the space is not longer than both sizes, the page goes on asking.
 
 **Rows from one edge are no table.** Dimension lines that touch each other look like the rules of a table. A number in the gap of a line with an arrow at both ends is a size like any other. One that stands over such a line, or between two arrows from outside, is one when it fits the length and no other line is as near; else it asks.
+
+**A crowded view is no table.** Leaders and dimension lines that touch each other can look like the rules of a table all over a view. When six arrows or more stand in it, a number that says by its sign or its tolerance that it is a size, as `Ø.500` or `1.21-.02`, is in the list of sizes and asks for a look. A plain `12` or a date stays in the other list.
 
 **Holes named one below the other**, each with a leader of its own, are separate sizes and no callout of several rows.
 
@@ -159,7 +165,7 @@ The number of decimals is that of the drawing: `.500` stays `.500` in the list, 
 
 **A text is taken as a whole or not at all.** With one word in it that the page does not know, as in `HOLE TOLERANCE ±.002`, with two values for the same sizes, with a unit that is not the one of the sheet, or in the list of changes, nothing is filled in: the page shows the text and the reason, and you say what holds. The same goes for a table that is only half understood: `.XXX` without a value, a value whose name stands on its right, `.XX = .01` without a ±. `ALL DIMENSIONS ±0.1` and `ISO 2768-2-K` are asked, too.
 
-**Words that limit a tolerance** often stand in a line of their own: `OVER 100 MM` or `DRILLED HOLES` below `TOLERANCES ±0.5`, a second value such as `HOLES ±0.1`, a material. The page looks at the lines right around the value for them, up to the next note or field of the title block (`web/page/read-limited.js`). It does not work out which sizes are meant. Such a value is used for none, also not for those that it would cover, and the page shows it together with the words. A note that only looks like a limit is asked too. A whole line about the roughness of surfaces, as `SURFACES 63 RA UNLESS OTHERWISE NOTED`, limits no length.
+**Words that limit a tolerance** often stand in a line of their own: `SIZES 100 TO 200 MM`, `100 AND UP`, `OVER 100 MM` or `DRILLED HOLES` below `TOLERANCES ±0.5`, a second value such as `HOLES ±0.1`, a material. The page looks at the lines right around the value for them, up to the next note or field of the title block (`web/page/read-limited.js`). It does not work out which sizes are meant. Such a value is used for none, also not for those that it would cover, and the page shows it together with the words. A note that only looks like a limit is asked too. A whole line about the roughness of surfaces, as `SURFACES 63 RA UNLESS OTHERWISE NOTED`, limits no length.
 
 **A note and a title block that both give one**, as `TOLERANCES ARE ±.003 UNLESS OTHERWISE NOTED` and `THREE PLACE DECIMAL ±.003`, are compared for each number of decimals, for fractions and for angles (`web/page/read-agree.js`). When they say the same for all sizes on the sheet that need a general tolerance, it is taken, also when another row of the block says something else for sizes that the sheet does not have. For those no value is given: a size of that kind that you add later says that the drawing gives more than one. When they differ for one size on the sheet, the page takes none and asks.
 
@@ -209,14 +215,30 @@ The space in `1 3/8` is often lost. Then the page offers `1 3/8` first and `13/8
 
 When you turn a scan by a quarter or more, the page reads it again. What was read the other way up goes at once, also in a work that you have saved and opened again. The unit, the scale and what you have confirmed or marked stay as they are. Where the page now reads something else, it says so and asks: only you change it. While a form is open, it waits. A button stops the reading, and then you mark by hand.
 
+**A PDF whose letters are lines** (`web/page/read-drawn.js`). Some programs draw the numbers as strokes and write only a few words as text. When no size stands at a line and rows of drawn letters are found, the page reads the sheet as a picture, as a scan. Its real texts stay in the list, also when you turn it. A sheet with 60 texts or more is not looked at like this.
+
 What it cannot do:
 
 - handwriting and old hand lettering, and letters under about 2 mm at 300 dpi;
-- tolerance frames and surface signs;
+- surface signs, and tolerance frames that stand askew or on their side. In a level frame each cell that is not clear has a `?`. A row without a known symbol is no frame when its first cell reads as letters or a number, or when one of its sides is a dimension line with an arrow: it can be a chain of sizes or a table, and its numbers stay sizes;
+- a sheet whose small notes have far more letters than its sizes: then most sizes are missing;
 - straighten a photo that was not taken from straight above;
 - read a letter that touches a line. It says that something stands close to the number.
 
 Look over the whole drawing for sizes that are not in the list. How many it reads right, wrong and not at all: [the table](decisions/5-scans.md). `node web/tests/scans.mjs target/web-page target/smoke google-chrome 0 -v` measures the first row of it and lists what is not right.
+
+### A clean picture of one flat outline
+
+What the reader above has found is then looked at once more (`web/page/flat*.js`): is it one flat part that can be built?
+
+1. The thick dark lines are the outline. It has to be one closed way of straight edges. Whole circles inside of it are holes, also small ones that look like a letter.
+2. The ends of each dimension line say which edge, which two corners or which hole it measures. A number whose line was not found is tied to the edge that is as long.
+3. The corners and the middles of the holes are worked out from the sizes, never from the pixels. What follows from others is filled in, with the reason. What does not fit, is missing, or can be read in two ways is asked.
+4. Whatever is left over inside the outline (a line, a spot, a text) is asked about: it can be a step, a bend or a thread.
+
+A round corner, a slot, a ring in a ring, an open outline or a second one: then the page says so, and it goes on as with every other scan.
+
+What is asked, and what makes a part: [the decision](decisions/31-outline-to-part.md). `node web/tests/flat.mjs target/web-page` takes away, blurs and changes one size after the other of two plates of ours: the same part has to come out, or a question.
 
 ## What it does not read
 

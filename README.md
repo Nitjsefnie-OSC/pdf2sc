@@ -50,6 +50,19 @@ The [plugin for SolidCraft](docs/plugin.md) makes the sizes that you confirmed o
 
 It starts with plates, brackets and turned parts. Whole machines, free curves and hand sketches are not the goal.
 
+## Where it was tested
+
+By programs, without a window, on 2026-12-27 and again with each change:
+
+| | Tested with | How |
+|---|---|---|
+| Plugin | SolidCraft 0.75.0 on Linux (Ubuntu 26.04) | all tests |
+| Plugin | SolidCraft 0.75.0 on Windows (Server 2025) and macOS 26 (Apple silicon) | installed, used, removed; one part is built and is the same as on Linux |
+| Page | Chrome 159 | all tests |
+| Page | Firefox 162 and WebKit 27.2, the engine of Safari, on Linux, as large as a desktop and as a phone | a drawing is opened, read, confirmed, saved and opened again; one scan, as large as a desktop only |
+
+Not tested: the window of SolidCraft, Safari itself, a real phone, Windows 11, a Mac with an Intel processor.
+
 ## Is your PDF from a CAD program?
 
 Then its lines and texts are still in the file, and the page can read the sizes. If you only need the lines, you may not need this: the free plugin [PDF to DXF for SolidCraft](https://github.com/NorthwestNosmo/solidcraft-pdf-to-dxf) opens such a drawing as a sketch in true size. It is not ours, and pdf2sc does not repeat it.

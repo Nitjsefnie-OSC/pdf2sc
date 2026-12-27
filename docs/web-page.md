@@ -34,7 +34,15 @@ node web/tests/all.mjs target/web-page target/smoke   # all tests side by side, 
 node web/tests/people.mjs target/web-page target/smoke google-chrome "keys only"   # one of them
 ```
 
-The third argument is the Chrome to use. To see the page, serve it: `python3 -m http.server -d target/web-page`.
+The third argument is the Chrome to use. [Another test](../web/tests/browsers/way.mjs) goes the way of a person in Firefox and WebKit, the engine of Safari. It needs Playwright, in the version of its [package.json](../web/tests/browsers/package.json), which is no part of the page:
+
+```sh
+npm ci --ignore-scripts --prefix web/tests/browsers
+web/tests/browsers/node_modules/.bin/playwright install firefox webkit
+node web/tests/browsers/way.mjs target/web-page target/smoke firefox webkit
+```
+
+To see the page, serve it: `python3 -m http.server -d target/web-page`.
 
 | Folder | What |
 |---|---|
@@ -47,4 +55,4 @@ The third argument is the Chrome to use. To see the page, serve it: `python3 -m 
 | `web/vendor.py` | brings pdf.js, Tesseract and the font Arimo into the build |
 | `web/notices/` | the notices of the libraries inside Tesseract, for `licences.txt` |
 
-[Pages](../.github/workflows/pages.yml) builds and tests the page in each pull request. From `main`, labs.craftydevs.org takes the built page by itself, usually within an hour, and the old address on github.io leads there ([why](decisions/13-moved.md)). What was decided and why: [the page](decisions/2-web-page.md), [reading CAD PDFs](decisions/6-read-cad-pdf.md), [reading scans](decisions/5-scans.md), [pictures](decisions/29-picture-in-the-work.md), [what a camera wrote](decisions/36-camera-data.md).
+[Pages](../.github/workflows/pages.yml) builds and tests the page in each pull request, the tests on four computers side by side ([page-tests.yml](../.github/workflows/page-tests.yml)). From `main`, labs.craftydevs.org takes the built page by itself, usually within an hour, and the old address on github.io leads there ([why](decisions/13-moved.md)). What was decided and why: [the page](decisions/2-web-page.md), [reading CAD PDFs](decisions/6-read-cad-pdf.md), [reading scans](decisions/5-scans.md), [pictures](decisions/29-picture-in-the-work.md), [what a camera wrote](decisions/36-camera-data.md).

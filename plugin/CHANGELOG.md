@@ -20,7 +20,7 @@ The part of a version is also the text of its release. Before a version is tagge
 - Most real drawings: on private ones of other people, about half of the sizes are right without a question, and most do not become a part. Nobody else can check this.
 - Known fault: a thin three-cornered bar is built as a full square bar, without a word ([#78](https://github.com/mkinney/pdf2sc/issues/78)).
 - Building from a scan, handwriting, pockets, threads that do not go through, tolerance frames, several parts on one sheet.
-- The plugin was tested with SolidCraft's command line, not in its window: on Linux in CI, and on Windows and macOS with SolidCraft 0.74.0 in [a test run](https://github.com/mkinney/pdf2sc/actions/runs/52125004048): it installs there.
+- The plugin was tested with SolidCraft's command line, not in its window: all tests on Linux; on Windows and macOS it installs, and builds one part as on Linux.
 
 **How to help**
 

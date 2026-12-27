@@ -25,7 +25,7 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
 
 | Step | How it was checked |
 |---|---|
-| Install the file, put a newer one in the place of an older one, remove it | tried in CI, with the commands behind these buttons ([install.py](../plugin/ci/install.py)), in SolidCraft 0.75.0 on Linux; on Windows and macOS with 0.74.0, in [a test run](https://github.com/mkinney/pdf2sc/actions/runs/52125004048) of [#131](https://github.com/mkinney/pdf2sc/pull/131) |
+| Install the file, put a newer one in the place of an older one, remove it | tried in CI, with the commands behind these buttons ([install.py](../plugin/ci/install.py)), in SolidCraft 0.75.0 on Linux, Windows and macOS |
 | All buttons and windows named here | **not tried**; from SolidCraft's documentation for [0.74.0](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/docs/plugins.md#installing) ("Installing", "Updates", "Removing") and, for the tick at Remove, [its texts](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/assets/locales/en-GB.json) |
 | **Install from URL…** and **Update to** | **not tried**: they needed a release first |
 
@@ -126,5 +126,7 @@ python3 -I ci/builds.py target/pdf2sc <empty folder>
 ```
 
 Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [the release](decisions/7-release.md), [tolerances](decisions/57-tolerances.md). [test_precision.py](../tools/roundtrip/test_precision.py) follows made-up sheets from the text on the drawing to the measured part and the tolerances that SolidCraft has.
+
+CI packs the plugin once, on Linux, and tries this one file on Windows and macOS too: [systems.py](../plugin/ci/systems.py) builds a part from a sheet whose folder and name have spaces, `ä` and `日`, compares each number with the part of Linux, and opens the design that Linux saved. [solidcraft_cli.py](../plugin/ci/solidcraft_cli.py) gets `solidcraft-cli` 0.75.0 for these two.
 
 These tests run without a window. How the form and the table look, and the right to a folder for one run, were not tested in the window of SolidCraft yet.

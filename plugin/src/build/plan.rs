@@ -3,6 +3,8 @@
 //! Provenance: original code.
 
 use super::beyond::no_line_beyond;
+use super::chamfers::{Said, chamfers};
+use super::diameters::threads_inside;
 use super::follows::{COUNT, MIDDLE};
 use super::given::{Sizes, Turn, given};
 use super::look_hidden::{ASSUMED, bare};
@@ -47,6 +49,9 @@ pub struct Plan {
     /// The notes about a thread that became the size of a hole.
     #[serde(skip)]
     pub taps: Vec<(usize, Tap)>,
+    /// The notes about a chamfer that became a length.
+    #[serde(skip)]
+    pub chamfers: Vec<(usize, Said)>,
 }
 
 /// More slanted lines than this in a view of a plate or a block are the hatching of a section.
@@ -238,7 +243,9 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         }
     };
     let hatched = (0..views.len()).find(|i| hatching(groups, &views[*i]) >= HATCH);
-    let (draft, section) = match side {
+    let by = by.or_else(|| all.scale());
+    let edges = chamfers(file, &chosen.skip, &views, side, by)?;
+    let (mut draft, section) = match side {
         Some(i) => {
             turned_roles(&mut views, i, first);
             if let Some(s) = sizes.iter().find(|s| s.points.is_empty()) {
@@ -253,17 +260,24 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
                 sign: 1.0,
                 at: 0.0,
             });
-            let draft = turned(groups, &views[i], &sizes, views.len() == 1).map_err(hint)?;
+            threads_inside(&all.threads, &views, i, by, &mut sizes, &mut assumed)?;
+            let alone = views.len() == 1;
+            let draft = turned(groups, &views[i], &sizes, alone, &edges.edges).map_err(hint)?;
             (draft, section)
         }
         None => {
             let told;
             (sizes, told) = placed(&views, &all, by)?;
             assumed.extend(told);
-            let made = prism(&mut views, &sizes, first, hatched);
+            let made = prism(&mut views, &sizes, first, hatched, &edges.edges);
             made.map_err(hint)?
         }
     };
+    for s in &edges.sizes {
+        draft.roles.insert(s.size, "chamfer".into());
+    }
+    sizes.extend(edges.sizes);
+    assumed.extend(edges.told);
     // The lines of the sizes that were set aside are explained as well.
     let aside = all.aside.iter().map(|s| s.0.clone());
     let known: Vec<Given> = sizes.iter().cloned().chain(aside).collect();
@@ -292,6 +306,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         over,
         assumed,
         taps: taps.collect(),
+        chamfers: edges.said,
         sheet,
         kind: draft.kind.into(),
         will: draft.will,

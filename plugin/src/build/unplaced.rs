@@ -84,7 +84,7 @@ fn open_rounds(views: &[View], sizes: &[Given]) -> Vec<Open> {
 }
 
 /// Three points of a round, as a mark on the drawing has them.
-fn marks(middle: P, radius: f64) -> Vec<P> {
+pub fn marks(middle: P, radius: f64) -> Vec<P> {
     let at = |t: f64| [middle[0] + radius * t.cos(), middle[1] + radius * t.sin()];
     vec![at(0.3), at(2.4), at(4.5)]
 }
@@ -142,23 +142,28 @@ fn fitting(open: &[Open], want: &Wanted, scale: Option<f64>) -> Vec<usize> {
 }
 
 /// The hole of a note about a thread, before it has a place.
-fn tapped(note: &Note, tap: &Tap) -> Given {
+pub fn tapped(note: &Note, tap: &Tap) -> Given {
     Given {
-        size: note.size,
-        kind: Kind::Diameter,
         value: tap.value(),
-        through: true,
-        other: None,
+        through: tap.through,
         count: note.count,
-        points: Vec::new(),
-        depth: None,
         typical: tap.typical,
-        centered: None,
-        wider: false,
         tap: Some(tap.clone()),
-        own: None,
-        general: false,
+        ..Given::new(note.size, Kind::Diameter)
     }
+}
+
+/// What is said about a drill that the drawing does not name.
+pub fn drill_told(tap: &Tap, hole: &Given) -> Option<String> {
+    tap.assumed.then(|| {
+        format!(
+            "the drill of the thread {}, {}: the drawing does not say it, and {} {} is the usual one for 75 % of the thread, from two public tables",
+            tap.name,
+            hole.name(),
+            tap.text,
+            tap.unit.sign()
+        )
+    })
 }
 
 /// The question about a thread whose hole is drawn with a gap, or in pieces that do not go on from one to the next: no size on
@@ -278,15 +283,7 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
         if hole.count > note.count {
             told.push(by_typ(&hole.name(), hole.count as usize));
         }
-        if tap.assumed {
-            told.push(format!(
-                "the drill of the thread {}, {}: the drawing does not say it, and {} {} is the usual one for 75 % of the thread, from two public tables",
-                tap.name,
-                hole.name(),
-                tap.text,
-                tap.unit.sign()
-            ));
-        }
+        told.extend(drill_told(tap, &hole));
         out.push(hole);
     }
     Ok((out, told))
@@ -313,20 +310,10 @@ mod tests {
 
     fn hole(size: usize, value: f64, count: u32) -> Given {
         Given {
-            size,
-            kind: Kind::Diameter,
             value,
             through: true,
-            other: None,
             count,
-            points: Vec::new(),
-            depth: None,
-            typical: false,
-            centered: None,
-            wider: false,
-            tap: None,
-            own: None,
-            general: false,
+            ..Given::new(size, Kind::Diameter)
         }
     }
 

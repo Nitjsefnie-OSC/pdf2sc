@@ -1,0 +1,227 @@
+//! A note about a chamfer, `2 X 45°` (#104): it gives both lengths of the slanted edges that are drawn that large. How many it
+//! is for has to fit what the views show; another angle and other words stay a note.
+//! Provenance: original code; plane geometry.
+
+use super::counts::is_places;
+use super::num::Num;
+use super::page::{Line, View, near};
+use super::places::Solver;
+use super::{Given, Res, stop};
+use crate::file::{About, File, Kind};
+use crate::number::{LEAST, decimal_of};
+use std::collections::BTreeSet;
+
+pub const OTHER_COUNT: &str =
+    "a note about a chamfer that counts more or fewer edges than the views show";
+
+/// Points: how much longer or shorter than its size a leg may be drawn.
+const OFF: f64 = 0.3;
+/// Points: a shorter leg is too small to tell its two ends apart.
+const SMALL: f64 = 1.0;
+
+/// What the note says.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Said {
+    /// The length of a leg.
+    pub text: String,
+    pub value: f64,
+    pub count: Option<u32>,
+    pub typical: bool,
+}
+
+/// `4X`, `4 X`, `4 PLACES`, and CHAMFER, which says nothing new. None for anything else.
+fn count_in(text: &str) -> Option<(Option<u32>, bool)> {
+    let (mut count, mut typical) = (None, false);
+    let mut words = text.split_whitespace().peekable();
+    while let Some(word) = words.next() {
+        match word.trim_end_matches('.') {
+            "CHAMFER" | "CHAMFERS" | "CHAM" => continue,
+            "TYP" | "TYPICAL" => {
+                typical = true;
+                continue;
+            }
+            _ => {}
+        }
+        let digits = word.strip_suffix('X').unwrap_or(word);
+        let marked = digits != word || words.next_if(|w| *w == "X" || is_places(w)).is_some();
+        let n = digits
+            .parse()
+            .ok()
+            .filter(|n| marked && (1..100).contains(n))?;
+        if count.replace(n).is_some() {
+            return None;
+        }
+    }
+    Some((count, typical))
+}
+
+/// Reads the note; None when it is about something else or says more than this.
+pub fn said(text: &str) -> Option<Said> {
+    let text = text.to_uppercase().replace('×', "X").replace(',', ".");
+    let text = text.replace(" DEG", "°").replace("45 °", "45°");
+    let (before, after) = text.split_once("45°")?;
+    let leg = before.trim_end().strip_suffix('X')?.trim_end();
+    let start = leg.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
+    let (own, typical) = count_in(start)?;
+    let (more, also) = count_in(after)?;
+    let leg = &leg[start.len()..];
+    if own.is_some() && more.is_some() {
+        return None;
+    }
+    Some(Said {
+        text: leg.into(),
+        value: decimal_of(leg).filter(|v| *v >= LEAST)?,
+        count: own.or(more),
+        typical: typical || also,
+    })
+}
+
+/// A slanted edge that is one of the chamfer of this size.
+#[derive(Clone)]
+pub struct Edge {
+    pub view: usize,
+    pub line: Line,
+    pub leg: Num,
+}
+
+#[derive(Default)]
+pub struct Chamfers {
+    pub sizes: Vec<Given>,
+    pub said: Vec<(usize, Said)>,
+    pub edges: Vec<Edge>,
+    pub told: Vec<String>,
+}
+
+/// The edges at half a right angle, with the length of a leg in points. `side`: the side view of a turned part, whose lower
+/// half shows each edge once more.
+fn slanted(views: &[View], side: Option<usize>) -> Vec<(usize, Line, f64)> {
+    let mut out = Vec::new();
+    for (i, v) in views.iter().enumerate() {
+        let middle = (v.y0 + v.y1) / 2.0;
+        for (a, b) in &v.lines {
+            let legs = [0, 1].map(|k| (a[k] - b[k]).abs());
+            let half = side.is_none_or(|s| s == i && a[1].max(b[1]) < middle);
+            if half && legs[0] > SMALL && near(legs[0], legs[1], OFF) {
+                out.push((i, (*a, *b), (legs[0] + legs[1]) / 2.0));
+            }
+        }
+    }
+    out
+}
+
+/// What the notes about chamfers give. `scale`: how many mm of the part a point of the page is; it only says which edges are
+/// meant.
+pub fn chamfers(
+    file: &File,
+    skip: &BTreeSet<usize>,
+    views: &[View],
+    side: Option<usize>,
+    scale: Option<f64>,
+) -> Res<Chamfers> {
+    let mut out = Chamfers::default();
+    let (Some(scale), Some(unit)) = (scale, file.drawing.unit) else {
+        return Ok(out);
+    };
+    let slanted = slanted(views, side);
+    let mut taken: Vec<(usize, usize)> = Vec::new();
+    for (size, d) in file.dimensions.iter().enumerate() {
+        let about = matches!(d.about, None | Some(About::Other));
+        if d.kind != Kind::Note || !about || skip.contains(&size) {
+            continue;
+        }
+        let Some(note) = d.text.as_deref().and_then(said) else {
+            continue;
+        };
+        let leg = note.value * unit.factor();
+        let mine = |i: &usize| near(slanted[*i].2, leg / scale, OFF);
+        let mine: Vec<usize> = (0..slanted.len()).filter(mine).collect();
+        if mine.is_empty() {
+            continue; // It stays a note, and an edge without a size stays a question.
+        }
+        let name = format!("{{{size}}}");
+        if !d.confirmed {
+            return Err(stop("a size that nobody has confirmed", &name));
+        }
+        if let Some((_, other)) = taken.iter().find(|t| mine.contains(&t.0)) {
+            let both = format!("{{{other}}} and {name}");
+            return Err(stop("two notes about one chamfer", &both));
+        }
+        let field = d.count as u32;
+        let count = note.count.unwrap_or(field);
+        let clear = field == 1 || field == count;
+        if !clear || !(note.typical && count == 1) && count as usize != mine.len() {
+            let about = format!("{name}: {count}, and the views show {}", mine.len());
+            return Err(stop(OTHER_COUNT, &about));
+        }
+        if mine.len() > 1 {
+            out.told.push(format!(
+                "{name} counts for the {} slanted edges that are drawn this large",
+                mine.len()
+            ));
+        }
+        for i in mine {
+            taken.push((i, size));
+            out.edges.push(Edge {
+                view: slanted[i].0,
+                line: slanted[i].1,
+                leg: Num::size(size, leg),
+            });
+        }
+        out.sizes.push(Given {
+            value: leg,
+            ..Given::new(size, Kind::Length)
+        });
+        out.said.push((size, note));
+    }
+    Ok(out)
+}
+
+impl Edge {
+    /// Tells the solver how far the two ends are apart along these of the paper's ways.
+    pub fn step(&self, solver: &mut Solver, ways: &[usize]) {
+        let (a, b) = self.line;
+        for &k in ways {
+            let (axis, from) = solver.on(self.view, k, a[k]);
+            let (_, to) = solver.on(self.view, k, b[k]);
+            let sign = if to > from { 1.0 } else { -1.0 };
+            solver.step(axis, from, to, self.leg.times(sign));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_note_about_a_chamfer_says_how_long_and_how_many() {
+        for (text, leg, count, typical) in [
+            ("2 X 45°", "2", None, false),
+            (".030 X 45° TYP", ".030", None, true),
+            ("2X 0.5 x 45°", "0.5", Some(2), false),
+            ("2 X 1 X 45°", "1", Some(2), false),
+            ("1,5×45°", "1.5", None, false),
+            (".06 X 45° CHAMFER 4 PLACES", ".06", Some(4), false),
+            ("4 PLCS 1 X 45 DEG", "1", Some(4), false),
+        ] {
+            let got = said(text).unwrap();
+            assert_eq!(
+                (got.text.as_str(), got.count, got.typical),
+                (leg, count, typical),
+                "{text}"
+            );
+        }
+        for text in [
+            "2 X 30°",
+            "45°",
+            "X 45°",
+            "1 1/2 X 45°",
+            "2 X 45° BOTH ENDS",
+            "2X 1 X 45° 4 PLACES",
+            "M6 X 45°",
+            "BREAK EDGES 0.2 X 45° MAX",
+        ] {
+            assert_eq!(said(text), None, "{text}");
+        }
+    }
+}

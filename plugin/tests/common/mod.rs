@@ -36,6 +36,18 @@ pub fn open(file: &Value, design: &[Parameter]) -> (Kept, Vec<Row>) {
     (kept, rows)
 }
 
+/// What the panel says about the part.
+pub fn told(file: &Value) -> String {
+    let (kept, rows) = open(file, &[]);
+    pdf2sc_plugin::part::lines(&kept, &rows).join("\n")
+}
+
+/// The line that begins so.
+pub fn after<'a>(text: &'a str, start: &str) -> &'a str {
+    let line = text.lines().find_map(|l| l.strip_prefix(start));
+    line.unwrap_or_default()
+}
+
 /// The design after the ticked rows are made.
 pub fn make(kept: &mut Kept, design: &[Parameter]) -> Vec<Parameter> {
     let mut out = design.to_vec();

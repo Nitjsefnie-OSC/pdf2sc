@@ -6,7 +6,7 @@
 
 use super::look_hidden::{bare, none, shown_elsewhere};
 use super::look_middle::{on_middle, pitch};
-use super::look_thread::{as_built, in_place, reach};
+use super::look_thread::{as_built, in_place, reach, walls};
 use super::page::{Arc, Line, P, View, dist, near};
 use super::places::AGREE;
 use super::sheet::{Lines, Marked, Sheet};
@@ -291,12 +291,15 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
         if !part.seen.all_on(&[&seen]) {
             return wrong("lacks a line of the part");
         }
-        if !hidden.all_on(&[&part.hidden, &part.smooth_hidden]) {
+        // The wall of a thread that is seen may have its outside dashed.
+        let walls = walls(sheet, i, scale, &part.seen);
+        if !hidden.all_on(&[&part.hidden, &part.smooth_hidden, &walls]) {
             return wrong("has a hidden line on the drawing that the part does not have");
         }
         let cut = sheet.section.is_some_and(|s| s.view == i);
         let left_out = bare && (sheet.side.is_some() || shown_elsewhere(i, &built));
-        if !left_out && !cut && !part.hidden.all_on(&[&hidden]) {
+        // A hidden line behind one that is seen is not drawn.
+        if !left_out && !cut && !part.hidden.all_on(&[&hidden, &seen]) {
             return wrong(if none(&on.hidden) {
                 "shows no hidden lines, and the part has some there: without them the builder cannot check what it makes"
             } else {

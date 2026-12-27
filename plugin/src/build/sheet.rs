@@ -144,7 +144,7 @@ impl Sheet {
                 let (c, r) = circle(points)?;
                 Some(match kind {
                     // On a turned part it is as good at the side view, from one side of it to the other.
-                    Kind::Diameter if side.is_some() => {
+                    Kind::Diameter if side.is_some() && s.tap.is_none() => {
                         Marked::Length(s.size, s.value, 1, [c[1] - r, c[1] + r])
                     }
                     Kind::Diameter => Marked::Round(s.size, s.value * 0.5, c, r),

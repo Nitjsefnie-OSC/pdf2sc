@@ -90,8 +90,18 @@ fn a_refusal_names_the_size_and_what_to_do() {
             "a size without a number (length_1",
         ),
         (
-            |f| f["dimensions"][3]["words"] = json!(null),
-            "neither THRU nor has a depth (diameter_2 (Ø5.5 mm)). How deep is it?",
+            |f| {
+                f["dimensions"][3]["words"] = json!(null);
+                // Its hidden walls end inside of the plate: with whole ones the sheet shows that it goes through.
+                let all = f["drawing"]["lines"].as_array_mut().unwrap();
+                let hidden = all.iter_mut().find(|l| l["dash"] == "dash").unwrap();
+                for line in hidden["lines"].as_array_mut().unwrap() {
+                    if line[0].as_f64().unwrap() > 700.0 {
+                        line[3] = json!(130.0);
+                    }
+                }
+            },
+            "neither THRU nor has a depth (diameter_2 (Ø5.5 mm)). Does it go through, or how deep is it?",
         ),
         (
             |f| f["dimensions"][9]["belongs_to"] = json!(null),

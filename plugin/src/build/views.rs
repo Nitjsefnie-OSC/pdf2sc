@@ -2,6 +2,7 @@
 //! picture of the part, seen aslant, is left out by itself. What is left out is named, with its sizes.
 //! Provenance: original code; plane geometry.
 
+use super::chamfers::said;
 use super::frame::{place, without_frame};
 use super::given::{Turn, groups};
 use super::heaps::{Heap, heaps, line_up, numbered};
@@ -36,7 +37,10 @@ pub struct Chosen {
 
 /// Where the sizes and the notes about threads are marked, before it is asked whether they can be used.
 fn marks(file: &File, turn: &Turn) -> Vec<Given> {
-    let says = |d: &Dimension| d.kind != Kind::Note || d.about == Some(About::Thread);
+    let says = |d: &Dimension| {
+        let text = d.text.as_deref().unwrap_or_default();
+        d.kind != Kind::Note || d.about == Some(About::Thread) || said(text).is_some()
+    };
     let all = file.dimensions.iter().enumerate();
     let one = |(size, d): (usize, &Dimension)| Given {
         points: d.points.iter().map(|p| turn.at(*p)).collect(),

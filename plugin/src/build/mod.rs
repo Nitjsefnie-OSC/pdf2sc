@@ -6,9 +6,11 @@
 
 pub mod advice;
 pub mod beyond;
+pub mod chamfers;
 pub mod corners;
 pub mod counts;
 pub mod cut;
+pub mod diameters;
 pub mod ends;
 pub mod explain;
 pub mod floors;
@@ -41,6 +43,7 @@ pub mod tolerances;
 pub mod turned;
 pub mod unplaced;
 pub mod views;
+pub mod walls;
 pub mod windows;
 
 use crate::file::Kind;

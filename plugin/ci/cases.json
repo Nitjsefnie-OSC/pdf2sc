@@ -85,5 +85,20 @@
     "description": "Make parameters before a file is open says what to do and changes nothing.",
     "params": {},
     "expect": {"reply": {"result": {"done": false, "status": "Open a file first."}}, "model": {"body_count": 0}}
+  },
+  "build-no-file": {
+    "entry": "build",
+    "description": "Build the part before a file is open says what to do and builds nothing.",
+    "params": {},
+    "expect": {"reply": {"result": {"done": false, "status": "Open a file first."}}, "model": {"body_count": 0}}
+  },
+  "open-plate-with-lines": {
+    "entry": "open",
+    "description": "A file with the lines of its drawing says what will be built, and builds nothing yet.",
+    "params": {"text": {"$example": "plate-with-lines"}},
+    "expect": {
+      "reply": {"result": {"done": true, "part": {"can_be_built": true, "text": "Will be built: a plate of total_width (64 mm) x total_height (48 mm) x total_depth (14 mm) (left to right, up, front to back), from the outline of the front view; hole 1: hole_1_diameter (Ø5.5 mm), through; hole 2: hole_2_diameter (Ø22 mm), hole_2_depth (9 mm deep) deep. Press Build the part when this is what you want."}}},
+      "model": {"body_count": 0}
+    }
   }
 }

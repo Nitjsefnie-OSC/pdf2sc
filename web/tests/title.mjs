@@ -123,17 +123,18 @@ check("words for the decimals, fractions and angles", () => {
   assert.equal(general(got).state, "read", JSON.stringify(general(got)));
   assert.deepEqual(rules(got), { fraction: [1 / 64, -1 / 64], decimals2: [0.01, -0.01], decimals3: [0.005, -0.005], angle: [0.5, -0.5] });
 });
-for (const [name, words, standard, value] of [
+for (const [name, words, standard, value, above] of [
   ["one value in a note", "±0.2 IF NOT GIVEN", null, "±0.2"],
   ["a value with its words", "GENERAL TOLERANCES ±0.3", null, "±0.3"],
   ["two limits", "TOLERANCES UNLESS OTHERWISE STATED +0.2 -0.1", null, "+0.2 -0.1"],
+  ["a general note below another one", "GENERAL TOLERANCES ±0.3", null, "±0.3", "BREAK SHARP EDGES"],
   ["a German note", "ALLGEMEINTOLERANZEN ±0.1", null, "±0.1"],
   ["ISO 2768", "GENERAL TOLERANCES ISO 2768-mK", "ISO 2768-mK", "±0.3"],
   ["DIN ISO 2768 m", "ALLGEMEINTOLERANZEN DIN ISO 2768 - m", "ISO 2768-m", "±0.3"],
   ["ISO 13920", "GENERAL TOLERANCES ISO 13920-B", "ISO 13920-B", "±2"],
 ]) {
   check(name, () => {
-    const got = page("60", { notes: [[words, 480, 60]] });
+    const got = page("60", { notes: [[words, 480, 60], ...(above ? [[above, 480, 51]] : [])] });
     assert.equal(general(got).state, "read", JSON.stringify(general(got)));
     assert.equal(got.work.drawing.general_tolerance.standard, standard);
     assert.ok(at(got, "60").startsWith(`General tolerance ${value} mm, `), at(got, "60"));
@@ -167,6 +168,7 @@ const TRAPS = [
   ["a zero", [["GENERAL TOLERANCES ±0", 480, 60]], "doubt"],
   ["both units", [["TOLERANCES ±.01 INCH", 480, 60]], "doubt"],
   ["a table with another name", [["TOLERANCES", 510, 60], ["HOLES", 480, 70], ["±0.05", 512, 70]], "doubt"],
+  ["a line above that it can belong to", [["HOLE POSITIONS", 480, 60], ["TOLERANCE ±0.05", 480, 69]], "doubt"],
   ["words that go on below", [["TOLERANCE ±0.05", 480, 60], ["ON HOLES ONLY", 480, 69]], "doubt"],
   ["a date", [["TOLERANCES 12-05-2026", 480, 60]], "doubt"],
 ];

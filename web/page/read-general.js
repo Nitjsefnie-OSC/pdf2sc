@@ -187,13 +187,17 @@ const ON = /^\(?(?:ON|FOR|OF|AT|TO|FROM|ONLY|BETWEEN|EXCEPT|FÜR|AN|BEI|NUR|AUSS
 const goesOn = (r, runs) => runs.some((o) => o !== r && same(o, r) && o.x0 < r.x1 + 2 * r.size && o.x1 > r.x0 - 2 * r.size
   && r.y - o.y > -0.5 * r.size && r.y - o.y < 2.2 * r.size && ON.test(tidy(o.text)) && statement(o.text).unknown.length > 0);
 
+// TOLERANCE ±.002 below HOLE POSITIONS can belong to that line. Not when it says itself that it is general.
+const under = (r, s, runs) => !s.unless && !s.standard && !placed(s) && !/GENERAL|ALLGEMEIN|FREIMA/i.test(r.text)
+  && runs.some((o) => o !== r && same(o, r) && o.x0 < r.x1 && o.x1 > r.x0 && o.y - r.y > 0.7 * r.size && o.y - r.y < 2.6 * r.size && statement(o.text).unknown.length > 0);
+
 // These are never asked: their numbers belong to a frame, a surface, a scale or a size.
 const NEVER = new Set(["frame", "finish", "letter", "joined", "second", "strange", "scale"]);
 const placed = (s) => s.rules.some((x) => x.for === "decimals" && x.places !== null);
 const strong = (s) => Boolean(s.speaks || s.unless || s.standard || placed(s));
 
 // Sorts the texts: {used, weak, labels, frees}, and tells `doubt` which ones it cannot take.
-function sorted(list, runs, changed, doubt) {
+function sorted(list, runs, title, changed, doubt) {
   const out = { used: [], weak: [], labels: [], frees: [] };
   for (const { r, s } of list) {
     const says = s.rules.length > 0 || Boolean(s.standard);
@@ -202,6 +206,7 @@ function sorted(list, runs, changed, doubt) {
       // UNLESS OTHERWISE SPECIFIED, FINISH 125 says nothing about tolerances; HOLE TOLERANCE ±.002 does.
       if (s.standard || (s.speaks && /\d/.test(r.text)) || placed(s) || (s.unless && s.rules.length && s.unknown.length < 3)) doubt(r, "words");
     } else if ((says || s.free) && goesOn(r, runs)) doubt(r, "words");
+    else if (says && !title(r) && under(r, s, runs)) doubt(r, "alone");
     else if (says) out[strong(s) ? "used" : "weak"].push({ r, s });
     else if (s.free) out.frees.push({ r, s });
     else if (s.label) out.labels.push({ r, s });
@@ -217,7 +222,7 @@ export function generalOf(runs, others, units) {
   const doubt = (r, why) => doubts.push({ text: tidy(r.text).slice(0, 120), why });
   const list = runs.filter((r) => others.has(r) && !NEVER.has(others.get(r)) && (!r.frame || others.get(r) === "title") && r.text.length < LONG)
     .map((r) => ({ r, s: statement(r.text) }));
-  const { used, weak, labels, frees } = sorted(list, runs, list.some(({ s }) => strong(s)) ? changesOf(runs) : () => false, doubt);
+  const { used, weak, labels, frees } = sorted(list, runs, (r) => others.get(r) === "title", list.some(({ s }) => strong(s)) ? changesOf(runs) : () => false, doubt);
   for (const v of frees.slice(0, 200)) {
     const found = namesOf(v.r, labels.slice(0, 200), runs);
     const label = found[0]?.s.label;

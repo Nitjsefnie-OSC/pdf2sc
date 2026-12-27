@@ -139,6 +139,8 @@ mod tests {
             typical: false,
             wider: false,
             tap: None,
+            own: None,
+            general: false,
         };
         let arc = |x: f64, radius: f64, sweep: f64| Arc {
             centre: [x, 100.0],

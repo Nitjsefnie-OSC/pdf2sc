@@ -262,7 +262,7 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
         ));
     }
     let mut draft = Draft::new("turned part");
-    let mut script = Script::default();
+    let mut script = Script::new(sizes);
     let closed = |mut places: Vec<[Num; 2]>| {
         if let (Some(first), Some(last)) = (places.first().cloned(), places.last().cloned()) {
             places.insert(0, [first[0].clone(), Num::zero()]);
@@ -306,6 +306,7 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
             .push(format!("an {name}, {}", diameters(&places)));
         script.revolve(&polygon(places), How::Cut, &name);
     }
+    draft.tolerated = script.tolerated.into_iter().collect();
     draft.steps = script.steps;
     Ok(draft)
 }

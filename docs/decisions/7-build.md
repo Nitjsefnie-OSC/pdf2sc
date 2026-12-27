@@ -16,7 +16,7 @@
 - **Only confirmed sizes.** One size without confirmation, number or place stops the part, and has its name in the message. The scale of the paper is used to find what belongs together, never for a size.
 - **Projection.** When the drawing does not name it, both ways are planned. Only when they differ is it a question. The other projection would be another part.
 - **Lines of another width** inside of a view are taken for leaders and the like, as in the test builder. A drawing of another program could have edges among them, so they are counted and said before anything is built, and named again in the result. Not counted are only the lines of a size itself: its dimension line, an extension line that ends at its mark, its leader, and the arc that goes on from its round. To lie in line with a mark or an edge is not enough.
-- **Stricter than the test builder:** a depth that belongs to no hole, two depths for one hole, `THRU` with a depth, a radius on a turned part, an angle that is not for reference, a word beside a hole that the plugin does not know, a depth that counts other holes than its own. Each is a refusal.
+- **Stricter than the test builder:** a depth that belongs to no hole, two depths for one hole, `THRU` with a depth, a radius on a turned part, an angle that is not for reference, a word beside a hole that the plugin does not know (it knows `THRU`, `TYP`, a counterbore and the fit of the hole), a depth that counts other holes than its own. Each is a refusal.
 - **A number is taken only with its unit.** A depth in another unit than the drawing (`9 IN DEEP` on a sheet in mm) is refused and never converted, as any other size is: the note or the unit of the drawing can be the wrong one. So is a depth that can mean two (`1,250 DEEP`), and a drawing without a unit. Another unit among the words beside a size takes its tick away.
 - **Every place is a formula of the parameters**, such as `total_width - length_2`. So a changed parameter changes the part, also in SolidCraft's own table. When a size follows from others, the part does not go by it, and the panel says so before.
 
@@ -25,7 +25,7 @@
 - After building: one new body, all others as they were; each view is drawn again by SolidCraft and compared with the lines of the file; each size is looked for at the place of its mark. If anything differs, the run fails. SolidCraft takes back a run that fails, so the design is as it was.
 - One run is one step in the undo history: parameters, sketches and features go together.
 
-**Rights.** Twelve more commands, none of them in a command group: sketches, `solid.extrude`, `solid.revolve`, `solid.box`, `timeline.delete`, `inspect.measure`, `component.list` and `drawing.view.snapshot`. `timeline.delete` is used for one thing only: the cut that the plugin itself made for the look at a section.
+**Rights.** Twelve more commands (since #57 also `sketch.dimension` and `sketch.dimension_tolerance`), none of them in a command group: sketches, `solid.extrude`, `solid.revolve`, `solid.box`, `timeline.delete`, `inspect.measure`, `component.list` and `drawing.view.snapshot`. `timeline.delete` is used for one thing only: the cut that the plugin itself made for the look at a section.
 
 **Not possible in SolidCraft 0.68.0, and what we do.**
 - **No call for several commands at once.** A plugin has 256 calls for one click. Lines that follow each other are one call of `sketch.line`. If the sizes and the part together need more, the person presses Make parameters first. A part that needs more by itself is refused.
@@ -35,7 +35,7 @@
 - **No drawing over the scan.** A plugin can show no picture of the drawing. The comparison is by number, line by line.
 
 **Dropped.**
-- Sketches with constraints and dimensions of their own. Places as formulas are fixed by themselves, and nothing can jump when a size is changed.
+- Sketches with constraints and dimensions of their own. Places as formulas are fixed by themselves, and nothing can jump when a size is changed. Since #57 one place for each size with a tolerance is held by two dimensions ([why](57-tolerances.md)).
 - A part that is built although a line is left over, with a warning. A warning is read once, the part is used for years.
 - Asking for the missing sizes in the plugin. The web page has the drawing, the plugin does not.
 

@@ -3,15 +3,15 @@
 //! Provenance: original code.
 
 use super::frame::located;
-use super::given::{Turn, given, groups};
-use super::look_thread::{EITHER, threaded};
+use super::given::{Sizes, Turn, given, groups};
+use super::look_thread::threaded;
 use super::num::{named, plain, sizes_in};
 use super::over::passed_over;
 use super::page::{P, bounds, views_of};
 use super::prism::prism;
 use super::sheet::{Section, Sheet};
 use super::steps::Step;
-use super::threads::{COUNTS, NO_DEPTH, NOT_LISTED, RANGE, Tap, WORD};
+use super::threads::Tap;
 use super::turned::{hatching, turned, turned_view, without_marks};
 use super::unplaced::{only_for_reference, placed};
 use super::{Given, Res, Stop, stop};
@@ -34,6 +34,8 @@ pub struct Plan {
     pub steps: Vec<Step>,
     /// The sizes of the drawing that the builder went by.
     pub sizes: Vec<usize>,
+    /// Those whose tolerance goes onto a dimension of a sketch. All others have theirs in the comment only.
+    pub tolerated: Vec<usize>,
     pub sheet: Sheet,
     #[serde(skip)]
     pub roles: BTreeMap<usize, String>,
@@ -93,9 +95,6 @@ fn left_out(file: &File, sizes: &[Given], aside: &[(Given, bool)], steps: &[Step
         let what = "which the drawing has for reference only";
         out.push(format!("{}, {what}", all.join(", ")));
     }
-    if file.dimensions.iter().any(|d| d.tolerance.is_some()) {
-        out.push("the tolerances (the part gets the numbers themselves)".into());
-    }
     let used: BTreeSet<usize> = steps
         .iter()
         .flat_map(|s| sizes_in(&s.1.to_string()).collect::<Vec<_>>())
@@ -117,15 +116,89 @@ fn left_out(file: &File, sizes: &[Given], aside: &[(Given, bool)], steps: &[Step
     out
 }
 
+/// With more steps than this the part is built with fewer of the dimensions that only carry a tolerance: one click has
+/// room for only so many calls, and the part comes first.
+const MANY: usize = 200;
+
+/// Which tolerances go onto dimensions. Fewer make a shorter plan; the others stay in the comments.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Which {
+    All,
+    /// Not the general one.
+    Own,
+    None,
+}
+
 /// `first`: in first-angle projection.
-fn drawn(file: &File, first: bool) -> Res<Plan> {
+fn drawn(file: &File, first: bool, which: Which) -> Res<Plan> {
+    let plan = with(file, first, which)?;
+    if plan.steps.len() <= MANY || plan.tolerated.is_empty() {
+        return Ok(plan);
+    }
+    match which {
+        Which::All => drawn(file, first, Which::Own),
+        _ => with(file, first, Which::None),
+    }
+}
+
+fn with(file: &File, first: bool, which: Which) -> Res<Plan> {
     let d = &file.drawing;
     if d.lines.is_none() {
         return Err(stop("no lines of the drawing in the file", ""));
     }
     let turn = Turn::new(d.turn)?;
     let mut all = given(file, &turn)?;
-    let groups = groups(d, &turn);
+    for s in all
+        .used
+        .iter_mut()
+        .chain(all.aside.iter_mut().map(|a| &mut a.0))
+    {
+        if which == Which::None || (which == Which::Own && s.general) {
+            s.own = None;
+        }
+    }
+    match made(file, first, &turn, all.clone()) {
+        Err(why) if why.rule == "a place without a size" => {
+            // What stops the part with them says more, unless it is about the lengths again.
+            let again = ["place", "add up", "length"];
+            by_reference(file, first, &turn, &all).map_err(|other| {
+                let same = again.iter().any(|words| other.rule.contains(words));
+                if same { why } else { other }
+            })
+        }
+        out => out,
+    }
+}
+
+/// The part with the lengths for reference that no other size stands for.
+fn by_reference(file: &File, first: bool, turn: &Turn, all: &Sizes) -> Res<Plan> {
+    let with = |wanted: &dyn Fn(usize) -> bool| {
+        let is = |(s, usable): &(Given, bool)| {
+            *usable && s.kind == Kind::Length && s.points.len() == 2 && wanted(s.size)
+        };
+        let mut sizes = all.clone();
+        let (taken, aside): (Vec<_>, Vec<_>) = sizes.aside.into_iter().partition(is);
+        let names: Vec<String> = taken.iter().map(|s| s.0.name()).collect();
+        sizes.used.extend(taken.into_iter().map(|s| s.0));
+        sizes.aside = aside;
+        made(file, first, turn, sizes).map(|plan| (plan, names))
+    };
+    // With all of them it shows which ones a place goes by. The others stay aside.
+    let (plan, _) = with(&|_| true)?;
+    let texts: Vec<String> = plan.steps.iter().map(|s| s.1.to_string()).collect();
+    let needed: BTreeSet<usize> = texts.iter().flat_map(|t| sizes_in(t)).collect();
+    let (mut plan, names) = with(&|size| needed.contains(&size))?;
+    plan.assumed.extend(names.iter().map(|name| {
+        format!(
+            "{name} is for reference only, and it is taken because no other size gives this place"
+        )
+    }));
+    Ok(plan)
+}
+
+fn made(file: &File, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
+    let d = &file.drawing;
+    let groups = groups(d, turn);
     let corner: P = turn.at([d.page.width, d.page.height]);
     let page = bounds(&[[0.0, 0.0], corner]);
     let (views, left) = views_of(&groups, &all.used, page)?;
@@ -190,6 +263,7 @@ fn drawn(file: &File, first: bool) -> Res<Plan> {
         kind: draft.kind.into(),
         will: draft.will,
         roles: draft.roles,
+        tolerated: draft.tolerated,
         steps: draft.steps,
         sizes: sizes
             .iter()
@@ -201,9 +275,13 @@ fn drawn(file: &File, first: bool) -> Res<Plan> {
 
 /// The plan of the part, or why there is none.
 pub fn plan(file: &File) -> Res<Plan> {
-    let ways = || [false, true].map(|first| drawn(file, first));
+    plan_with(file, Which::All)
+}
+
+pub fn plan_with(file: &File, which: Which) -> Res<Plan> {
+    let ways = || [false, true].map(|first| drawn(file, first, which));
     let out = match *file.drawing.projection {
-        Some(p) => drawn(file, p == Projection::First),
+        Some(p) => drawn(file, p == Projection::First, which),
         // Only when the answer makes a difference has somebody to give it.
         None => match ways() {
             [Ok(one), Ok(other)] if one.same(&other) => Ok(one),
@@ -212,98 +290,6 @@ pub fn plan(file: &File) -> Res<Plan> {
         },
     };
     out.map_err(|why| on_part(why, &file.drawing))
-}
-
-/// What the person can do about it, by the rule.
-fn advice(rule: &str) -> &'static str {
-    match rule {
-        "no lines of the drawing in the file" => {
-            "Open your work on the web page again, let it write the lines of the drawing into the file (step 3), and save it. A scan or a photo has no such lines."
-        }
-        "the sheet does not name its projection" => {
-            "Say on the web page, in step 1, where the view from above stands. The other way round it is another part."
-        }
-        "a size that nobody has confirmed" => "Confirm it on the web page, or delete it there.",
-        "a size without a number" => "Add the number on the web page.",
-        "a size without a place on the drawing" => {
-            "The builder cannot know where it belongs. Mark it on the drawing, on the web page."
-        }
-        "only one view" => {
-            "How thick is it? Only a turned part can be built from one view; any other needs a second one with its size."
-        }
-        "views that do not line up with one front view" => {
-            "The builder takes one part on one sheet, without details in another scale."
-        }
-        NOT_LISTED => {
-            "The drawing does not say the drill, and the builder has none for this thread. Write it into the note on the web page, such as #4-40 THRU, .089 DRILL; a metric thread with its pitch, such as M6x1, and one over an inch as 1.25-7."
-        }
-        RANGE => {
-            "Look at the note on the drawing again, and correct the thread or the drill on the web page."
-        }
-        COUNTS => {
-            "How many holes have it? Correct the note, or how many times it is there, on the web page."
-        }
-        NO_DEPTH => {
-            "Does it go through? Then write THRU into the note on the web page. How deep the drill goes in a thread with a depth, the builder does not know."
-        }
-        WORD => {
-            "Take the word out of the note on the web page when it changes nothing about the shape."
-        }
-        "a thread that fits no group of equal holes" => {
-            "How many holes have it? Write it into the note on the web page, such as 4X, or mark one of the holes there as a diameter, with its drill."
-        }
-        EITHER => {
-            "Which hole has this thread? Mark the one without a size as a diameter on the web page: with the drill when it has the thread, else with its own size."
-        }
-        "a size that fits more than one group of equal rounds" => {
-            "Which ones are meant? Mark one of them as a diameter or a radius on the web page."
-        }
-        "a section that does not show in one way where it is cut" => {
-            "The builder takes a section along one plane, through the middle of the holes that it shows."
-        }
-        "a counterbore without the hole in it" => "Mark the smaller hole on the web page too.",
-        "an angle" => "The builder goes by lengths and rounds only.",
-        "a circle that is neither THRU nor has a depth" => {
-            "How deep is it? Say it on the web page: type THRU as what stands beside its number, or mark a note about its depth."
-        }
-        "a word beside a hole that the builder does not know" => {
-            "It knows only THRU there. When the word changes nothing about the shape, as a fit, take it out of what stands beside the number on the web page, and keep it as a note."
-        }
-        "a depth in another unit than the drawing" => {
-            "Change the note on the web page: the depth in the unit of the drawing."
-        }
-        "a depth that is no plain number" => {
-            "Write the note on the web page with one number and DEEP, such as 9 DEEP or 1.25 DEEP."
-        }
-        "a drawing without a unit" => {
-            "Say on the web page, in step 1, whether it is in millimeters or inches."
-        }
-        "a depth that belongs to no hole" => {
-            "Open the note on the web page and say which hole is so deep."
-        }
-        "a drawing that does not lie straight" => "Turn it by whole quarters on the web page.",
-        rule if rule.contains("without a size") => {
-            "Mark this size on the web page. When it is not on the drawing, somebody has to say it."
-        }
-        rule if rule.contains("add up") => "Look at these numbers on the drawing again.",
-        _ => "",
-    }
-}
-
-/// The reason in words. `name`: how a size is called.
-pub fn why(stop: &Stop, name: &dyn Fn(usize) -> String) -> String {
-    let about = if stop.about.is_empty() {
-        String::new()
-    } else {
-        format!(" ({})", named(&stop.about, name))
-    };
-    format!(
-        "The part cannot be built: {}{about}. {}",
-        stop.rule,
-        advice(&stop.rule)
-    )
-    .trim_end()
-    .into()
 }
 
 impl Plan {

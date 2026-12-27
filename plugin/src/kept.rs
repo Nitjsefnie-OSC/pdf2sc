@@ -3,11 +3,13 @@
 //! Provenance: original code; the limits are SolidCraft's (docs/plugins.md, user-storage, v0.68.0).
 
 use crate::build::given::{Said, depth_of};
-use crate::build::plan::plan;
+use crate::build::plan::{Which, plan_with};
 use crate::build::thread_table::between;
 use crate::build::threads::Tap;
 use crate::comment::HASH;
 use crate::file::{About, Dimension, Drawing, File, Kind, Tolerance, Unit};
+use crate::general::Role;
+use crate::holds::{Whole, role, whole};
 use crate::measure::{misfit, tidy};
 use crate::part::Part;
 use crate::{number, short, unit};
@@ -17,7 +19,7 @@ pub const KEY: &str = "sizes";
 /// Of SolidCraft's 65,536 bytes; the rest is for the key and its quotes.
 const MAX_BYTES: usize = 64_000;
 /// A record of another form is of another version of the plugin, and is not read.
-const FORM: u32 = 4;
+const FORM: u32 = 5;
 
 fn no(b: &bool) -> bool {
     !*b
@@ -76,6 +78,12 @@ pub struct Size {
     pub unit: Option<Unit>,
     #[serde(rename = "l", default, skip_serializing_if = "Option::is_none")]
     pub tolerance: Option<Tolerance>,
+    /// It is for reference, or a basic size: then it has no tolerance.
+    #[serde(rename = "q", default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<Role>,
+    /// What the general tolerance of the drawing is for it.
+    #[serde(rename = "g", default, skip_serializing_if = "Option::is_none")]
+    pub general: Option<Whole>,
     #[serde(rename = "c")]
     pub count: u32,
     #[serde(rename = "d", default, skip_serializing_if = "no")]
@@ -200,6 +208,7 @@ impl Size {
     }
 
     fn new(mut d: Dimension, drawing: &Drawing, tap: Option<&Tap>) -> Self {
+        let (role, general) = (role(&d), whole(&d, drawing));
         // "9 DEEP" at a hole is a size too, though the file has it as a note.
         let depth = drawing.unit.and_then(|u| depth_of(&d, u));
         let deep = depth.is_some();
@@ -248,6 +257,8 @@ impl Size {
             value: d.value,
             unit: d.unit,
             tolerance: d.tolerance,
+            role,
+            general,
             count: d.count as u32,
             doubtful: d.doubtful,
             confirmed: d.confirmed,
@@ -257,19 +268,34 @@ impl Size {
     }
 }
 
+/// How much room the name of a size and what its row says may take.
+const NAME: usize = 80;
+/// A plan that is shorter than this always has room.
+const SHORT: usize = 16_000;
+
+/// The plan of the part, and behind a long one those with fewer tolerances on dimensions.
+fn plans(file: &File) -> Vec<Part> {
+    let of = |which| match plan_with(file, which) {
+        Ok(plan) => Part::Can(Box::new(plan)),
+        Err(why) => Part::Cannot(why),
+    };
+    let mut out = vec![of(Which::All)];
+    if serde_json::to_string(&out[0]).is_ok_and(|t| t.len() > SHORT) {
+        out.extend([of(Which::Own), of(Which::None)]);
+    }
+    out
+}
+
 impl Kept {
     pub fn new(file: File, design: Option<String>) -> Self {
-        let part = match plan(&file) {
-            Ok(plan) => Part::Can(Box::new(plan)),
-            Err(why) => Part::Cannot(why),
-        };
+        let mut plans = plans(&file);
         let unit = unit::line(&file);
         let dimensions: Vec<Size> = file
             .dimensions
             .into_iter()
             .enumerate()
             .map(|(i, d)| {
-                let tap = match &part {
+                let tap = match &plans[0] {
                     Part::Can(plan) => plan.taps.iter().find(|t| t.0 == i),
                     Part::Cannot(_) => None,
                 };
@@ -286,7 +312,7 @@ impl Kept {
             .map(|n| short(&n, 80))
             .find(|n| !n.is_empty())
             .unwrap_or_default();
-        Kept {
+        let mut kept = Kept {
             form: FORM,
             design,
             hash: d.sha256.chars().take(HASH).collect(),
@@ -295,9 +321,18 @@ impl Kept {
             about,
             sizes: dimensions,
             title: title.filter(|t| !t.is_empty()),
-            part,
+            part: plans.remove(0),
             built: None,
+        };
+        // The names come later, and need some room too.
+        let room = MAX_BYTES.saturating_sub(NAME * kept.sizes.len());
+        for shorter in plans {
+            if serde_json::to_string(&kept).is_ok_and(|t| t.len() <= room) {
+                break;
+            }
+            kept.part = shorter;
         }
+        kept
     }
 
     /// The record as text, or why it cannot be kept.

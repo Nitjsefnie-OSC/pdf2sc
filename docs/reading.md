@@ -14,7 +14,7 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `45°`, `36° 52'` | angle |
 | `4X Ø9`, `4 x 9` | the same size four times |
 | `±0.1`, `+0.1` over `-0.05`, `+0.021 0` | tolerance |
-| `25.00` over `24.98` | the upper limit, and the lower one as its tolerance; the page says so |
+| `25.00` over `24.98` | the upper limit, and the lower one as its tolerance; the page says so, and that the part is built with the upper one |
 | `(40)`, `40 REF` | only for reference; never confirmed together with others |
 | `±0.1` or `4X` a little away from a number | the tolerance or the count of the only size near it, and the page says that it stood apart |
 | `Ø20 h7`, `60 MAX`, `60 TYP`, `Ø40 B.C.`, `4X Ø9 EQ SP`, `60 BSC`, `Ø20 THRU` | the size, with the words as they stand on the drawing |

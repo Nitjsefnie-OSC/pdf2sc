@@ -11,7 +11,7 @@ use crate::kept::{self, Kept};
 use crate::manifest::FOLDER;
 use crate::panel::{self, PANEL};
 use crate::part::Part;
-use crate::{table, with_picture};
+use crate::{table, tolerated, with_picture};
 use craft::plugin::types::{Datum, FieldFailure, PluginError, Value as Cell};
 use craft::plugin::ui::{
     self, ButtonSpec, Column, Declarations, DockZone, Layout, Node, PanelSpec, SelectionMode,
@@ -236,10 +236,15 @@ fn make() -> Result<Value, PluginError> {
         }
     };
     let failed = apply(&calls)?;
+    let old_parts = tolerated::old_parts(&calls, &design);
     let design = read_design()?;
     table::finish(&mut kept, &design);
     let rows = table::rows(&kept, &design);
-    show(&kept, &rows, &panel::made(&calls, &rows, &failed))
+    show(
+        &kept,
+        &rows,
+        &(panel::made(&calls, &rows, &failed) + old_parts),
+    )
 }
 
 /// Makes and changes parameters. Gives the features that SolidCraft could not build again with them.

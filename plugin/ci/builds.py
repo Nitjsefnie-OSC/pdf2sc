@@ -138,7 +138,7 @@ def refused(host):
     said("a place without a size", without("d8"))
     said("belongs to no hole", lambda _, d: d["d10"].update(belongs_to=None))
     said("a depth in another unit than the drawing", lambda _, d: d["d10"].update(text="x 9 IN DEEP"))
-    said("\"H7\" beside diameter_2 (Ø5.5 mm)", lambda _, d: d["d4"].update(words="THRU, H7"))
+    said("\"M6\" beside diameter_2 (Ø5.5 mm)", lambda _, d: d["d4"].update(words="THRU, M6"))
 
 
 def passed_over(host):

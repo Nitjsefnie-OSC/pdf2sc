@@ -67,7 +67,7 @@ pub fn prism(
         ));
     }
     let part = Prism { solver, loops };
-    let mut script = Script::default();
+    let mut script = Script::new(sizes);
     let mut stepped = false;
     // The front view first: it makes the body, and the others cut it down.
     let others = (0..views.len()).filter(|v| *v != front);
@@ -140,6 +140,7 @@ pub fn prism(
     }
     let threads = threaded(views, sizes);
     hidden_too(&part.solver, &part.loops, &floors, &open, &threads)?;
+    draft.tolerated = script.tolerated.into_iter().collect();
     draft.steps = script.steps;
     Ok((draft, section))
 }

@@ -24,7 +24,7 @@
 **Other things that are taken for granted, and said the same way.**
 - `TYP` at a round counts for the equal rounds of its view that have no size of their own.
 - A round without a place on the drawing goes to the only group of rounds that it fits. The scale of the paper says which one, never how large it is; on a sheet without a scale, the longest size gives it.
-- A size for reference is left out. Only a round without another size is made with it.
+- A size for reference is left out. Only a round without another size is made with it, or a place that no other size gives, and that is said.
 
 **What belongs to the sheet.** The frame, what touches it or lies outside of it, and lines that enclose nothing are no views, also when they are as wide as the outlines. They are counted and said. A frame is taken for one only when lines run along all four edges of the page and every mark of a size is inside. If a part is ever taken for a frame, its sizes have no lines, and it is refused.
 

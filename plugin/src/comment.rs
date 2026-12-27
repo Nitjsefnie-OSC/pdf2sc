@@ -3,7 +3,9 @@
 //! also when the person has renamed it. What a person writes before or behind it stays.
 //! Provenance: original code.
 
+use crate::build::given::is_reference;
 use crate::file::Tolerance;
+use crate::general::Role;
 use crate::kept::{Kept, Size};
 use std::ops::Range;
 
@@ -132,6 +134,16 @@ pub fn mark(size: &Size, kept: &Kept) -> String {
     if let Some(t) = size.tolerance {
         facts.push(format!("tolerance {} {unit}", tolerance(t)));
     }
+    match size.role {
+        Some(Role::Basic) => facts.push("a basic size, without a tolerance".into()),
+        // Else the words beside it say so.
+        Some(Role::Reference) if !size.beside.as_deref().is_some_and(is_reference) => {
+            facts.push("only for reference, without a tolerance".into());
+        }
+        _ => {}
+    }
+    let general = size.general.as_ref().zip(size.unit);
+    facts.extend(general.and_then(|(g, unit)| g.text(unit)));
     if size.count > 1 {
         facts.push(format!("{} times", size.count));
     }

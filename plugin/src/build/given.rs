@@ -3,11 +3,13 @@
 
 use super::counts::counts;
 use super::num::plain;
-use super::page::{Arc, Group, P};
+use super::own::{Own, fit};
+use super::page::{Arc, Group, P, dist};
 use super::threads::{COUNTS, Thread, thread};
 use super::{Depth, Given, Res, stop};
 use crate::file::{About, Dash, Dimension, Drawing, File, Kind, Unit};
 use crate::general::Role;
+use crate::holds::{Whole, its_fit, role, whole};
 use crate::measure::tidy;
 
 /// What a note about a depth says.
@@ -57,6 +59,42 @@ pub fn depth_of(d: &Dimension, unit: Unit) -> Option<Said> {
     deep(d.text.as_deref()?, unit)
 }
 
+/// What the page writes beside a size that the drawing has only for reference.
+const REFERENCE: &str = "for reference";
+
+/// Whether the words beside a size say that it is only for reference.
+pub fn is_reference(words: &str) -> bool {
+    let short = |w: &str| w.trim_matches(['(', ')', '.']).eq_ignore_ascii_case("ref");
+    words.contains(REFERENCE) || pieces(words).any(short)
+}
+
+/// The tolerance of the size, and whether it is the general one of the drawing. Its own numbers go before a fit: they
+/// are the ones that somebody measures by.
+fn own(d: &Dimension, drawing: &Drawing, factor: f64) -> (Option<Own>, bool) {
+    let own = match (role(d), d.tolerance) {
+        (Some(Role::Reference), _) => Some(Own::Reference),
+        (Some(Role::Basic), _) => Some(Own::Basic),
+        (None, Some(t)) => Own::new(t, factor),
+        (None, None) => its_fit(d.kind, d.words.as_deref().unwrap_or("")).map(Own::Fit),
+    };
+    match whole(d, drawing) {
+        Some(Whole::Gives { tolerance, .. }) if own.is_none() => {
+            (Own::new(tolerance, factor), true)
+        }
+        _ => (own, false),
+    }
+}
+
+/// The one fit among the words beside a hole.
+pub fn fit_beside(words: &str) -> Option<String> {
+    let mut all = pieces(words).filter_map(fit);
+    all.next().filter(|_| all.next().is_none())
+}
+
+pub fn pieces(words: &str) -> impl Iterator<Item = &str> {
+    words.split(|c: char| c.is_whitespace() || ",;".contains(c))
+}
+
 /// What stands beside a number.
 #[derive(Default)]
 struct Beside {
@@ -67,24 +105,15 @@ struct Beside {
     other: Option<String>,
 }
 
-/// The page writes this one itself, for a number in brackets or with REF. A person can say the same by its role.
-const REFERENCE: &str = "for reference";
-
-fn for_reference(d: &Dimension) -> bool {
-    let words = d.words.as_deref().unwrap_or("");
-    let mut all = words.split(|c: char| !c.is_alphanumeric());
-    matches!(d.role, Some(Role::Reference))
-        || words.contains(REFERENCE)
-        || all.any(|w| w.eq_ignore_ascii_case("REF"))
-}
-
 /// THRU, TYP and counterbore, in any way of writing them, and what else. Only at a round the last two say something.
-fn beside(words: &str, round: bool) -> Beside {
+fn beside(words: &str, kind: Kind) -> Beside {
+    let round = matches!(kind, Kind::Diameter | Kind::Radius);
     let (mut out, mut other) = (Beside::default(), Vec::new());
     let mut before = String::new();
     // Whether a size is for reference only is asked in its own place.
     let words = words.replace(REFERENCE, " ");
-    for word in words.split(|c: char| c.is_whitespace() || ",;".contains(c)) {
+    let its = its_fit(kind, &words);
+    for word in pieces(&words) {
         let upper = word.trim_end_matches('.').to_uppercase();
         match upper.as_str() {
             "" | "REF" => continue,
@@ -92,6 +121,10 @@ fn beside(words: &str, round: bool) -> Beside {
             "TYP" | "TYPICAL" if round => out.typical = true,
             "COUNTERBORE" | "CBORE" | "C'BORE" | "C-BORE" if round => out.wider = true,
             "ALL" | "HOLE" if matches!(before.as_str(), "THRU" | "THROUGH" | "ALL") => {}
+            // What the role of the size says already.
+            "BSC" | "BASIC" => {}
+            // A fit says how far the hole may be off, and changes nothing about its shape.
+            _ if its.as_deref() == Some(word) => {}
             _ => other.push(word),
         }
         before = upper;
@@ -161,6 +194,7 @@ pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
 }
 
 /// A note about a thread, before it is known whether it is one of a hole that the builder needs.
+#[derive(Clone)]
 pub struct Note {
     pub size: usize,
     pub count: u32,
@@ -195,13 +229,28 @@ fn note(size: usize, d: &Dimension, text: &str, unit: Unit) -> Note {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Sizes {
     /// What the builder may use: all of them are confirmed and have a number. Only a round may have no place.
     pub used: Vec<Given>,
     /// Those that the drawing has for reference only: they follow from the others. And whether they could be used.
     pub aside: Vec<(Given, bool)>,
     pub threads: Vec<Note>,
+}
+
+impl Sizes {
+    /// How many mm of the part a point of the page is, by the longest size, for a sheet that does not say its scale.
+    pub fn scale(&self) -> Option<f64> {
+        let long = |s: &Given| match (s.kind, s.points.as_slice()) {
+            (Kind::Length, &[p, q]) => Some((dist(p, q), s.value)),
+            _ => None,
+        };
+        let longest = self.used.iter().filter_map(long);
+        let longest = longest.max_by(|a, b| a.0.total_cmp(&b.0));
+        longest
+            .filter(|l| l.0 > 0.0)
+            .map(|(points, mm)| mm / points)
+    }
 }
 
 pub fn given(file: &File, turn: &Turn) -> Res<Sizes> {
@@ -254,7 +303,8 @@ pub fn given(file: &File, turn: &Turn) -> Res<Sizes> {
             typical,
             wider,
             other,
-        } = beside(d.words.as_deref().unwrap_or(""), round);
+        } = beside(d.words.as_deref().unwrap_or(""), d.kind);
+        let (own, general) = own(d, &file.drawing, factor);
         let mut one = Given {
             size,
             kind: d.kind,
@@ -267,13 +317,15 @@ pub fn given(file: &File, turn: &Turn) -> Res<Sizes> {
             typical,
             wider,
             tap: None,
+            own,
+            general,
         };
         let mut depths = (0..file.dimensions.len())
             .filter(|i| whose(&file.dimensions[*i]) == Some(size))
             .filter_map(|i| Some((i, depth_of(&file.dimensions[i], unit)?.value * factor)));
         one.depth = depths.next().map(|(size, value)| Depth { size, value });
         let two = depths.next().is_some();
-        if for_reference(d) {
+        if matches!(role(d), Some(Role::Reference)) {
             out.aside.push((one, d.confirmed && d.value.is_some()));
             continue;
         }

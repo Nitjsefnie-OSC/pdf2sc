@@ -195,9 +195,9 @@ fn a_hole_that_has_only_a_size_for_reference_is_made_with_it_and_that_is_told() 
 #[test]
 fn a_word_that_is_in_the_way_is_named() {
     for (i, words, named) in [
-        (THROUGH, "THRU, H7", "\"H7\""),
-        (THROUGH, "H7 thru", "\"H7\""),
-        (HOLE, "H7", "\"H7\""),
+        (THROUGH, "THRU, h7", "\"h7\""),
+        (THROUGH, "M6 thru", "\"M6\""),
+        (HOLE, "H7 H8", "\"H7 H8\""),
         (THROUGH, "THRU <5> {2}", "\"(5) (2)\""),
     ] {
         let text = told(&with(i, json!({"words": words})));

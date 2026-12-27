@@ -147,6 +147,36 @@ fn a_size_for_reference_is_skipped_and_named() {
 }
 
 #[test]
+fn a_length_for_reference_is_taken_only_where_no_other_size_gives_the_place() {
+    let mut file = plate();
+    file["dimensions"][8]["role"] = json!("reference");
+    // One more that nothing goes by, and it stays aside.
+    let mut more = file["dimensions"][0].clone();
+    (more["id"], more["key"]) = (json!("d11"), json!("00000000000000ff"));
+    more["words"] = json!("for reference");
+    file["dimensions"].as_array_mut().unwrap().push(more);
+    let text = told(&file);
+    assert!(
+        text.starts_with("Will be built")
+            && text.contains("total_width (64 mm) is for reference only, and it is taken because no other size gives this place")
+            && text.contains("(14 mm), which the drawing has for reference only"),
+        "{text}"
+    );
+    // What stops the part then is said, and not the place that has its size now.
+    let mut other = file.clone();
+    other["dimensions"][3]["words"] = json!("THRU, M6");
+    let text = told(&other);
+    assert!(
+        text.contains("a word beside a hole that the builder does not know"),
+        "{text}"
+    );
+    // Nobody has confirmed it: then it is no size to build with.
+    file["dimensions"][8]["confirmed"] = json!(false);
+    let text = told(&file);
+    assert!(text.contains("a place without a size"), "{text}");
+}
+
+#[test]
 fn a_round_without_a_place_finds_the_only_one_that_it_fits() {
     let mut file = plate();
     file["dimensions"][3]["points"] = json!([]);

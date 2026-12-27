@@ -169,21 +169,6 @@ fn fitting(open: &[Open], want: &Wanted, scale: Option<f64>) -> Vec<usize> {
     (0..open.len()).filter(|i| fits(&open[*i])).collect()
 }
 
-/// How many mm of the part a point of the page is, by the longest size, for a sheet that does not say its scale.
-fn by_length(sizes: &[Given]) -> Option<f64> {
-    let long = |s: &Given| match (s.kind, s.points.as_slice()) {
-        (Kind::Length, &[p, q]) => Some((dist(p, q), s.value)),
-        _ => None,
-    };
-    let longest = sizes
-        .iter()
-        .filter_map(long)
-        .max_by(|a, b| a.0.total_cmp(&b.0));
-    longest
-        .filter(|l| l.0 > 0.0)
-        .map(|(points, mm)| mm / points)
-}
-
 /// The hole of a note about a thread, before it has a place.
 fn tapped(note: &Note, tap: &Tap) -> Given {
     Given {
@@ -198,6 +183,8 @@ fn tapped(note: &Note, tap: &Tap) -> Given {
         typical: tap.typical,
         wider: false,
         tap: Some(tap.clone()),
+        own: None,
+        general: false,
     }
 }
 
@@ -234,7 +221,7 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
             typical: s.typical,
             radius: [1.0 - OFF, 1.0 + OFF].map(|share| share * by * s.value),
         };
-        let found = fitting(&open, &want, scale.or_else(|| by_length(&sizes.used)));
+        let found = fitting(&open, &want, scale.or_else(|| sizes.scale()));
         let none = "a size without a place on the drawing";
         let o = &open[take(s.size, s.name(), s.count as usize, &found, none)?];
         s.points = marks(o.middles[0], o.radius);
@@ -333,6 +320,8 @@ mod tests {
             typical: false,
             wider: false,
             tap: None,
+            own: None,
+            general: false,
         }
     }
 

@@ -129,7 +129,9 @@ const nothing = (state, tell = []) => ({ state, scan: true, turn: 0, unit: null,
 // `grey`: {w, h, g}; `page`: {width, height, unit} as it is shown; `recognize`: from scan-ocr.js. Returns what readPage
 // returns, and `scan: true`. `quarter`: how a person has turned it, 0 to 3. Without it the sheet has to prove which way is
 // up; when it does not, the state is "way", `turn` is only a guess, and no size is given.
-export function readScan(grey, page, recognize, quarter = null) {
+// `keep` gets what was found on the way there, for the outline of a flat part (flat.js): the straight picture and its map to
+// the first one, its lines, circles and arrows, and how high its letters are.
+export function readScan(grey, page, recognize, quarter = null, keep = () => {}) {
   const zoom = grey.w / page.width;
   const first = evened(grey);
   const ink = inkOf(first, inkBelow(first));
@@ -162,6 +164,8 @@ export function readScan(grey, page, recognize, quarter = null) {
     if (blank.includes(one.word)) blank.splice(blank.indexOf(one.word), 1);
   }
   unreadBeside(rows, blank, drawn.chains, drawn, cap);
+
+  keep({ grey, zoom, ...now, cap, ...drawn });
 
   const q = (EM * CAPITAL) / cap;
   const p = ([x, y]) => [x * q, y * q];

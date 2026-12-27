@@ -78,7 +78,7 @@ export async function orScan(result, page, turn = null, going = () => true) {
   }
   const tell = [...new Set([...(result.tell ?? []), ...read.tell])];
   if (read.state === "read" && read.sizes.length) return { ...read, tell };
-  return { ...result, state: "read", sizes: [], others: [...result.others, ...read.others], tell, unit: null, turn: read.state === "way" ? 0 : read.turn ?? 0, scale: { state: "none" }, scan: true, none: read.state, why: read.why };
+  return { ...result, state: "read", sizes: [], others: [...result.others, ...read.others], tell, unit: null, turn: read.state === "way" ? 0 : read.turn ?? 0, scale: { state: "none" }, scan: true, none: read.state, why: read.why, flat: read.flat ?? null };
 }
 
 export function startScan() {
@@ -123,7 +123,10 @@ export const limits = (result) => (result.scan && result.sizes.length ? [LIMIT] 
 // The piece of the scan where a size was read, or null. `large`: in the form.
 export function pieceOf(id, large = false) {
   const piece = app.reading?.pieces.get(id);
-  if (!piece) return null;
+  return piece ? canvasOf(piece, large) : null;
+}
+
+export function canvasOf(piece, large = false) {
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [piece.w, piece.h];
   canvas.className = large ? "piece near" : "piece";

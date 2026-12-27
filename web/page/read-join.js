@@ -63,7 +63,7 @@ function atLeader(r, path) {
 }
 
 // Lines of text right below each other are one callout: 3X Ø.089 over 4-40 UNC. Gives each run the run above it.
-function above(runs) {
+export function above(runs) {
   const up = new Map();
   const order = [...runs].sort((a, b) => b.y - a.y);
   for (const [i, low] of order.entries()) {

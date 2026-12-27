@@ -14,7 +14,7 @@ const SLIP = 0.6; // points, as for the ends of a length (read.js)
 const at = (a, t) => [a.centre[0] + a.radius * Math.cos(a.from + t * a.sweep), a.centre[1] + a.radius * Math.sin(a.from + t * a.sweep)];
 
 // {centre, radius, off: how far the farthest point is from it}, or null.
-function fit(points) {
+export function fit(points) {
   const n = points.length;
   const [mx, my] = [0, 1].map((i) => points.reduce((s, p) => s + p[i], 0) / n);
   let [uu, vv, uv, uz, vz] = [0, 0, 0, 0, 0];

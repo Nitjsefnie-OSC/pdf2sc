@@ -25,6 +25,7 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `5.00 [127.0]`, `5.00 (127.0)` | the size in the drawing's unit; the other one is told beside it |
 | `51 (2)`, `76 (3)` | the size, in doubt: a whole number in round brackets can be a count. It asks for a look and keeps `(2)` as its words |
 | `M20 x 1.5`, `2 x 45°`, a depth | a note |
+| `↧12` or `↧12 ±0.1` at a dimension line of its own, as in a section | the length of that line, with its limits; the page says that it was written as a depth. In the callout of a hole a depth stays its note |
 | `3/8-16 threads 5x`, `4X 1/4-20 UNC`, `1/4 NPT 2X` | a thread, as a note with its count. A count that is not clear, as in `4X 3/8-16 UNC 2 PLACES`, `2X 4X M6`, `3/8-16 THREADS, 5 REQD` or `3/8-16 threads five`, asks for a look |
 | `G 1/2-14 HOLES`, `M12-2 HOLES` | a thread, once: the number behind the dash can be its pitch or a count, so it asks for a look |
 | `TAPPED 10-32 UNF DRILL .159`, `1/4-20 UNC COUNTERBORE .5` | a thread. The drill or counterbore behind it is not read as a size, so it asks for a look |
@@ -75,9 +76,13 @@ Arrows (filled, open, slashes) make dimension lines, leaders to circles, and the
 
 The round line of an angle often comes in pieces. In a file whose places lie on a grid, as of 1/600 inch, each piece alone gives another circle; the page puts pieces together that go on end to end when all their points lie on one circle. The number may stand near an arrow or anywhere along the round line. An angle may be off by 0.6°. When the points of the round line themselves show that the places are rounded, it may be off by what 0.6 points are at its radius, as for the ends of a length: 1.3° at a radius of 27 points, 1.9° at 18. So on a small round line in such a file a number that is 2° wrong can pass without a mark; `web/tests/arcs.mjs` counts how often. From a radius of 18 points on, one that is 3° wrong did not pass there; at 14 up to 2 of 11 did.
 
+A round can be written in one path with the straight sides beside it, or as many single strokes that go on end to end. The page cuts such a run where a stroke is much longer than the others, and finds the round and its sides. Some files go from one place of a coarse grid to the next, level, upright or across, so that also a slope is a staircase: such a run of at least 12 steps of up to 0.35 points becomes the lines and rounds that all its places lie on, to about one step (`web/page/stairs.js`). A round of about 9 points on a grid can stay unfound; then its radius has no line, and says so.
+
 A size can stand on the row of one of its two limits. That row is then one text in the file, and the page cuts it before the limit when the other one stands right above or below. It does not when each of the two rows has a number of its own before its limit, or when three limits stand above each other: then the page asks.
 
 Two limits stay together also when the rows of other dimensions are close by: a line at which another number stands never splits them. Two limits stand equally far above and below their line, and on one drawing the numbers stand equally far over their lines: that tells limits from two sizes, and when the two signs do not agree, the page asks. When a number could be a limit of two sizes, the page takes the more likely one, and asks for a look at both.
+
+A file can write a limit in pieces, and in any order: the digits before the signs, or the size and the sign of its limit in one text. The page goes by where they stand (`web/tests/pieces.mjs`). One form is not read yet and asks for a look: the minus in the text of the size, with `.000` over `.004` behind it.
 
 **Arrows that make no place** (`web/page/read-none.js`). Two sizes in two views often stand on one line, and then the last arrow of the one points at the first arrow of the other. When both sizes are shorter than the space between them, that space is no size: they had room for their arrows inside, so it would have it too. The arrows at the middles of the sheet's frame, its centring marks, are none either. Such a space takes only a number that fits its length, and it makes no other number doubtful. When the space is not longer than both sizes, the page goes on asking.
 
@@ -87,10 +92,11 @@ Two limits stay together also when the rows of other dimensions are close by: a 
 
 ### A count before a length
 
-`2X 60` can be two times 60, or 2 by 60. The page asks, unless all of this is so: the number stands at a dimension line with two arrows and no other line is as near; 60 fits the length of that line by the scale of the sheet; 2 does not. And one of these two:
+`2X 60` can be two times 60, or 2 by 60. The page asks, unless all of this is so: the number stands at a dimension line with two arrows and no other line is as near; 60 fits the length of that line by the scale of the sheet; 2 does not. And one of these three:
 
 - The sheet writes its whole sizes with a point, as `4.00`, and none without: then a `2` is no size.
-- The sign stands at the count, `2X 60`, not between two numbers as in `2 X 60` or `2x60`, and between the two ends of the dimension no shape is drawn that is 60 long and 2 wide, with sharp, round or cut corners: no slot, pocket or rectangle, and none that is open at the edge of the part, as a notch, a step or a flange. For an open one a long side with one short side at its end is enough to ask, also when only half of the short one is there and the rest is a corner. Dimension lines and the lines that lead to them are no sides. The page knows a leading line by an arrow at it and an end that touches nothing.
+- The sheet writes its zeros: it has at least four sizes, all with the same number of digits behind the point, and one of them ends in a 0, as `3.450`, where the others are `1.125` or `0.875`. A 2 would be `2.000` there. A slot, pocket or rectangle of just these two sides still asks.
+- The sign stands at the count, `2X 60`, not between two numbers as in `2 X 60` or `2x60`, and between the two ends of the dimension no shape is drawn that is 60 long and 2 wide, with sharp, round or cut corners: no slot, pocket or rectangle, and none that is open at the edge of the part, as a notch, a step or a flange. For an open one a long side with one short side at its end is enough to ask, also when only half of the short one is there and the rest is a corner. Dimension lines and the lines that lead to them are no sides, nor are the marks in the middle of two holes above each other: a gap of more than 12 points is no side. A side that ends at a sharp corner does not go on. The page knows a leading line by an arrow at it and an end that touches nothing.
 
 What the page cannot see: a groove whose width is drawn in another view only. Then the length is right, and the count is as it is written.
 
@@ -153,7 +159,9 @@ The number of decimals is that of the drawing: `.500` stays `.500` in the list, 
 
 **A text is taken as a whole or not at all.** With one word in it that the page does not know, as in `HOLE TOLERANCE ±.002`, with two values for the same sizes, with a unit that is not the one of the sheet, or in the list of changes, nothing is filled in: the page shows the text and the reason, and you say what holds. The same goes for a table that is only half understood: `.XXX` without a value, a value whose name stands on its right, `.XX = .01` without a ±. `ALL DIMENSIONS ±0.1` and `ISO 2768-2-K` are asked, too.
 
-**Words that limit a tolerance** often stand in a line of their own: `OVER 100 MM` or `DRILLED HOLES` below `TOLERANCES ±0.5`, a second value such as `HOLES ±0.1`, a material. The page looks at the lines right around the value for them, up to the next note or field of the title block (`web/page/read-limited.js`). It does not work out which sizes are meant. Such a value is used for none, also not for those that it would cover, and the page shows it together with the words. A note that only looks like a limit is asked too.
+**Words that limit a tolerance** often stand in a line of their own: `OVER 100 MM` or `DRILLED HOLES` below `TOLERANCES ±0.5`, a second value such as `HOLES ±0.1`, a material. The page looks at the lines right around the value for them, up to the next note or field of the title block (`web/page/read-limited.js`). It does not work out which sizes are meant. Such a value is used for none, also not for those that it would cover, and the page shows it together with the words. A note that only looks like a limit is asked too. A whole line about the roughness of surfaces, as `SURFACES 63 RA UNLESS OTHERWISE NOTED`, limits no length.
+
+**A note and a title block that both give one**, as `TOLERANCES ARE ±.003 UNLESS OTHERWISE NOTED` and `THREE PLACE DECIMAL ±.003`, are compared for each number of decimals, for fractions and for angles (`web/page/read-agree.js`). When they say the same for all sizes on the sheet that need a general tolerance, it is taken, also when another row of the block says something else for sizes that the sheet does not have. For those no value is given: a size of that kind that you add later says that the drawing gives more than one. When they differ for one size on the sheet, the page takes none and asks.
 
 **When it is not clear**, each size without a tolerance of its own says so: "General tolerance: not clear which one the drawing gives here".
 

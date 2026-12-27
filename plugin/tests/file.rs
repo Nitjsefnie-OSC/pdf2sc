@@ -47,6 +47,16 @@ fn the_examples_are_taken() {
 }
 
 #[test]
+fn each_kind_of_drawing_is_taken() {
+    for kind in ["pdf", "png", "jpeg", "webp", "gif", "bmp", "avif", "heic"] {
+        let mut file: Value = serde_json::from_str(PLATE).unwrap();
+        file["drawing"]["kind"] = json!(kind);
+        assert!(read(file.to_string().as_bytes()).is_ok(), "{kind}");
+    }
+    assert!(broken(PLATE, "/drawing/kind", Some(json!("tiff"))).contains("unknown variant"));
+}
+
+#[test]
 fn broken_copies_are_refused_with_the_reason() {
     let d0 = |key: &str| format!("/dimensions/0/{key}");
     let cases = [

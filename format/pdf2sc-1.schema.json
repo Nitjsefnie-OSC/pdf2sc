@@ -12,7 +12,7 @@
       "properties": {
         "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the drawing's file: is this the same drawing?"},
         "file_name": {"type": ["string", "null"], "maxLength": 255, "description": "only when the person wants it in here"},
-        "kind": {"enum": ["pdf", "png", "jpeg"]},
+        "kind": {"enum": ["pdf", "png", "jpeg", "webp", "gif", "bmp", "avif", "heic"]},
         "page": {
           "type": "object",
           "properties": {

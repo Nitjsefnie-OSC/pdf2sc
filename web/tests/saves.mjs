@@ -191,9 +191,9 @@ await check("the button saves the sizes, says what is missing, and the work then
   const blobs = [];
   URL.createObjectURL = (blob) => { blobs.push(blob); return "blob:"; };
   startSave();
-  const press = async (w) => {
-    Object.assign(app, { work: w, saved: "", reading: null });
-    elements["save-work"].onclick();
+  const press = async (w, button = "save-work", file = {}) => {
+    Object.assign(app, { work: w, file, saved: "", reading: null });
+    elements[button].onclick();
     return { said: elements.status.textContent, file: readFileOf(new Uint8Array(await blobs.at(-1).arrayBuffer()), schemas).file };
   };
   const right = await press(work(line(3)));
@@ -208,6 +208,12 @@ await check("the button saves the sizes, says what is missing, and the work then
   assert.match(less.said, /Dimension 1 /);
   assert.equal(less.file.dimensions.length, w.dimensions.length - 1);
   assert.notEqual(app.saved, write(app.work), "the size that is not in the file is not lost without a question");
+  // The sizes of a picture (#29), without the picture.
+  w.drawing.kind = "webp";
+  const picture = await press(w, "save-sizes", { pasted: true });
+  assert.match(picture.said, /Dimension 1 /);
+  assert.equal(picture.file.dimensions.length, w.dimensions.length - 1);
+  assert.equal(app.saved, "", "the pasted picture is in no file yet");
 });
 
 if (failed) {

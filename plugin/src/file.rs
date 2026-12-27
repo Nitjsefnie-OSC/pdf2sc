@@ -150,6 +150,11 @@ pub enum DrawingKind {
     Pdf,
     Png,
     Jpeg,
+    Webp,
+    Gif,
+    Bmp,
+    Avif,
+    Heic,
 }
 
 #[derive(Deserialize)]

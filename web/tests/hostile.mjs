@@ -27,7 +27,7 @@ await test("broken and hostile files", {}, async (h) => {
   await refuse("large.pdf", large, "This file has 40 MB. The page opens up to 32 MB.");
   await h.picture("refused-40-mb");
   await refuse("empty.pdf", Buffer.alloc(0), "This file is empty.");
-  await refuse("text.pdf", Buffer.from("hello"), "This is not a PDF, PNG or JPEG file.");
+  await refuse("text.pdf", Buffer.from("hello"), "This is not a PDF, and no picture that the page knows.");
   await refuse("scan.tif", Buffer.from("II*\0abcdefgh", "latin1"), "This is a TIFF file.");
   await refuse("cut.pdf", example.subarray(0, 300), "This PDF is damaged");
   await refuse("noise.pdf", Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.from(Array.from({ length: 5000 }, (_, i) => (i * 7919) % 251))]), "This PDF is damaged");

@@ -32,6 +32,7 @@ const cases = [
   [plate, (f) => { delete f.drawing; }, /^drawing: is missing/],
   [plate, (f) => { f.picture = "data"; }, /^picture: is not part of this format/],
   [plate, (f, d, w) => { w.sha256 = "A".repeat(64); }, /^drawing\.sha256: has a form that is not allowed/],
+  [plate, (f, d, w) => { w.kind = "tiff"; }, /^drawing\.kind: must be one of "pdf", "png", "jpeg", "webp"/],
   [plate, (f, d, w) => { w.page.number = 2; }, /no page 2 of 1/],
   [plate, (f, d, w) => { w.page.width = 1e999; }, /^drawing\.page\.width: is too large a number/],
   [plate, (f, d, w) => { w.turn = -180; }, /^drawing\.turn: must be more than -180/],

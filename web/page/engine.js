@@ -4,6 +4,8 @@
 // policy can only add limits, and a worker from a blob: address has the policy of its page).
 // Original code.
 
+import { kindOf } from "./pictures.js";
+
 const MB = 1024 * 1024;
 export const LIMITS = {
   bytes: 32 * MB, // of a file
@@ -16,7 +18,7 @@ export const LIMITS = {
 };
 const SECONDS = { init: 60, start: 30, page: 30, detail: 20, read: 20 };
 // The modules that read a page, each after the ones that it imports.
-const READING = ["geometry.js", "values.js", "read-near.js", "read-limits.js", "read-texts.js", "read-words.js", "read-lines.js", "read-sheet.js", "read-join.js", "read-bare.js", "read-notes.js", "read-beside.js", "in-sight.js", "content.js", "linework.js", "read.js"];
+const READING = ["geometry.js", "values.js", "read-near.js", "read-limits.js", "read-texts.js", "read-words.js", "read-lines.js", "read-sheet.js", "read-join.js", "read-bare.js", "read-notes.js", "read-beside.js", "in-sight.js", "content.js", "linework.js", "read.js", "pictures.js"];
 
 let assets = null;
 let worker = null;
@@ -40,7 +42,7 @@ export async function load() {
   const plain = (name) => name.replace(/\?.*$/, "");
   // By the plain name and by the one with the version (web/stamp.py).
   READING.forEach((name, i) => { at[name] = at[plain(name)] = address(texts[i].replace(/(from ")\.\/([^"?]+)[^"]*(?=")/g, (_, from, other) => from + at[other])); });
-  assets = { own: address(own), scripts: { main: address(main), worker: address(reader), content: at["content.js"], lines: at["linework.js"], read: at["read.js"] }, engine };
+  assets = { own: address(own), scripts: { main: address(main), worker: address(reader), content: at["content.js"], lines: at["linework.js"], read: at["read.js"], pictures: at["pictures.js"] }, engine };
   return example;
 }
 
@@ -96,7 +98,7 @@ function begin() {
 
 export const running = () => worker !== null;
 
-// Opens a drawing in a fresh worker: {sha256, kind, pages}.
+// Opens a drawing in a fresh worker: {sha256, kind, pages, several}.
 export async function openDrawing(blob, kind) {
   await begin();
   const bytes = await blob.arrayBuffer();
@@ -115,18 +117,16 @@ export async function sniff(file) {
   if (!file.size) return { error: "This file is empty." };
   const b = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
   const text = new TextDecoder("latin1").decode(b);
-  if (/^(?:ï»¿)?\s*\{/.test(text)) return { kind: "work" };
+  if (/^(?:ï»¿)?\s*\{/.test(text)) return { kind: "work", holds: /^[^{]*\{\s*"format"\s*:\s*"pdf2sc-work"/.test(text) };
   if (file.size > LIMITS.bytes) {
     return { error: `This file has ${Math.ceil(file.size / MB)} MB. The page opens up to ${LIMITS.bytes / MB} MB. Save only the page with your drawing, or save it smaller, and try again.` };
   }
   if (text.includes("%PDF-")) return { kind: "pdf" };
-  if (starts(b, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return { kind: "png" };
-  if (starts(b, 0xff, 0xd8, 0xff)) return { kind: "jpeg" };
-  const other = (name) => ({ error: `This is a ${name} file. The page opens PDF, PNG and JPEG. Save your drawing as one of these and try again.` });
+  const kind = kindOf(b);
+  if (kind) return { kind };
+  const other = (name) => ({ error: `This is a ${name} file. The page opens PDF files and pictures. Save your drawing as PDF, PNG or JPEG and try again.` });
   if (starts(b, 0x49, 0x49, 0x2a, 0) || starts(b, 0x4d, 0x4d, 0, 0x2a)) return other("TIFF");
-  if (word(b, 4, "ftyp")) return other("HEIC, AVIF or video");
-  if (word(b, 8, "WEBP")) return other("WebP");
-  if (word(b, 0, "GIF8")) return other("GIF");
+  if (word(b, 4, "ftyp")) return other("video");
   if (word(b, 0, "AC10")) return other("DWG");
-  return { error: "This is not a PDF, PNG or JPEG file. Save your drawing as one of these and try again." };
+  return { error: "This is not a PDF, and no picture that the page knows. Save your drawing as PDF, PNG or JPEG and try again." };
 }

@@ -15,7 +15,7 @@ What stands on a drawing of one part, as a person or a program read it. The [pag
 - **`confirmed`** is true only when a person has seen the dimension and agrees. Nothing is built from one that is not confirmed or has no value.
 - **`corrected_from`** keeps the first reading when a person changed it. The value beside it wins.
 - **Which dimension.** An `id` holds only inside one file: after a dimension is deleted, and on another page, the page uses it again. The optional `key` is random, made once for each mark and never used again. A program that meets a dimension a second time goes by the `key`; without one, it asks the person.
-- **Which drawing.** `sha256` is the hash of the drawing's file. Its name is in the file only when the person wants it, and so are its lines. The drawing itself never is, and neither is the name of a person.
+- **Which drawing.** `sha256` is the hash of the drawing's file. Its name is in the file only when the person wants it, and so are its lines. The drawing itself never is, and neither is the name of a person. The page can save this file [together with a picture](#a-work-with-its-picture), in a wrapper.
 
 ## What the builder needs (new in version 2)
 
@@ -38,8 +38,21 @@ What stands on a drawing of one part, as a person or a program read it. The [pag
 
 Unknown fields are errors: a new field means a new version. A file of a newer version is refused with a message that says so.
 
+## A work with its picture
+
+The page saves the work of a picture as `<drawing>.pdf2sc-work.json`, a wrapper around both ([why](decisions/29-picture-in-the-work.md)):
+
+| Field | What |
+|---|---|
+| `format` | `"pdf2sc-work"`, always the first field |
+| `version` | `1` |
+| `work` | the whole file of dimensions, as above |
+| `picture` | the bytes of the picture's file in Base64, at most 32 MB before that. Their SHA-256 is `work.drawing.sha256`, and their kind is `work.drawing.kind` |
+
+A program that needs only the sizes takes the file of dimensions; the plugin does not read the wrapper. A wrapper whose picture is another one is refused.
+
 ## Changes
 
 - **Version 2**, 2026-12-26 (#7): `drawing.projection`, `drawing.lines`, and for each dimension `words` and `belongs_to`. All four are needed, also when they are `null`. When the page opens a file of version 1, it saves version 2 again; what version 1 did not say is `null`. A page or a plugin from before refuses version 2 with a message that names the version. Why so: [decision](decisions/7-build.md).
-
+- **In both versions**, 2026-12-26: `drawing.kind` can also be `webp`, `gif`, `bmp`, `avif` and `heic` (#29). All files from before stay right.
 - **In version 1**, 2026-12-26: `key` of a dimension, optional. All files from before stay right. A checker from before refuses a file with keys as damaged; the page and the plugin of this repository get it together. The page gives a key to each dimension that has none when the work is saved.

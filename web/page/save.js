@@ -8,6 +8,7 @@ import { savable } from "./savable.js";
 import schemas from "./schema.js";
 import { showTolerance, showValue } from "./values.js";
 import { $, app, KINDS, say } from "./work.js";
+import { pack } from "./with-picture.js";
 
 let taken = null; // the lines that a press has just taken out of a work
 
@@ -50,6 +51,56 @@ export function showSave() {
   $("keep-lines").disabled = !known;
   $("lines-note").textContent = known ? "The file holds the lines of your drawing: whoever gets it can see the part. The plugin for SolidCraft needs them to build it. Without them the file holds only the sizes and their places."
     : "This drawing has no lines that the page can write into the file (it is a picture, or holds too many, or some that are too far away or too wide), so the plugin for SolidCraft cannot build the part from it. It can still take over the sizes.";
+  const held = drawing.kind !== "pdf"; // a picture goes into the file, a PDF stays beside it
+  for (const id of ["together", "sizes"]) $(id).hidden = !held;
+  $("alone").hidden = held;
+}
+
+// The work as {text, left} for a file (savable.js), or null when it cannot be saved: then the page has said why.
+function ready() {
+  const no = unitProblem();
+  if (no) return void say(`Not saved. ${no}`, true);
+  for (const d of app.work.dimensions) d.key ??= newKey(); // from an older file, or from a program
+  const { text, file, left, wrong } = savable(app.work, schemas);
+  if (wrong) return void say(`Not saved, this is a mistake of the page: ${wrong}. Please report it.`, true);
+  // Lines that no file can hold are of no use on the page either. A size that is not in the file stays here, and the
+  // work then counts as not saved.
+  if (!file.drawing.lines) app.work.drawing.lines = null;
+  return { text, left };
+}
+
+const isSaved = (text) => Object.assign(app, { saved: text, untouched: null });
+
+// What the page says after a file was saved: `all` when everything is in it.
+function tell(left, all) {
+  if (!left.length) return say(all);
+  showSave();
+  return say(`Saved, but not all of it. ${left.join(" ")} This is a mistake of the page, please report it.`, true);
+}
+
+function saveSizes() {
+  const it = ready();
+  if (!it) return;
+  const { pasted } = app.file;
+  if (!pasted) isSaved(it.text); // a pasted picture may be in no file yet
+  download(new Blob([it.text], { type: "application/json" }), `${stem()}.pdf2sc.json`);
+  tell(it.left, app.work.drawing.kind === "pdf" ? "Your work is saved. Keep the file together with your drawing."
+    : `The sizes are saved, without the picture.${pasted ? " You pasted this picture: to go on later, save your work with the picture too." : ""}`);
+}
+
+async function saveWithPicture() {
+  const { file, work } = app;
+  const it = ready();
+  if (!it) return;
+  say("Saving...");
+  try {
+    download(await pack(it.text, file.blob), `${stem()}.pdf2sc-work.json`);
+    if (app.work !== work) return;
+    isSaved(it.text);
+    tell(it.left, "Your work is saved, with the picture in it. To go on later, drop this one file on the page.");
+  } catch (e) {
+    say(`Not saved. ${e.message} "Save only the sizes" does not need the picture.`, true);
+  }
 }
 
 export function startSave() {
@@ -62,21 +113,8 @@ export function startSave() {
     // A second press puts back what the drawing says, or else what the file held.
     drawing.lines = $("keep-lines").checked ? (app.reading?.result.lines ?? (taken?.work === app.work ? taken.lines : null)) : null;
   };
-  $("save-work").onclick = () => {
-    if (unitProblem()) return say(`Not saved. ${unitProblem()}`, true);
-    for (const d of app.work.dimensions) d.key ??= newKey(); // from an older file, or from a program
-    const { text, file, left, wrong } = savable(app.work, schemas);
-    if (wrong) return say(`Not saved, this is a mistake of the page: ${wrong}. Please report it.`, true);
-    // Lines that no file can hold are of no use on the page either. A size that is not in the file stays here, and
-    // the work then counts as not saved.
-    if (!file.drawing.lines) app.work.drawing.lines = null;
-    app.saved = text;
-    app.untouched = null;
-    download(new Blob([text], { type: "application/json" }), `${stem()}.pdf2sc.json`);
-    if (!left.length) return say("Your work is saved. Keep the file together with your drawing.");
-    showSave();
-    return say(`Saved, but not all of it. ${left.join(" ")} This is a mistake of the page, please report it.`, true);
-  };
+  $("save-work").onclick = () => (app.work.drawing.kind === "pdf" ? saveSizes() : saveWithPicture());
+  $("save-sizes").onclick = saveSizes;
   $("save-picture").onclick = async () => {
     say("Making the picture...");
     try {

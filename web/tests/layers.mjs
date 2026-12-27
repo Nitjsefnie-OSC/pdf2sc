@@ -79,7 +79,7 @@ const CASES = [
   ["a tolerance", "±0.1", "±.004", beside60, numbers(), exact],
   ["a tolerance, twice the same", "±0.1", "±0.1", beside60, numbers(), exact],
   ["a tolerance that begins alike", "±0.1", "±0.12", beside60, numbers(), exact],
-  ["a fit", "H7", "H8", beside20, numbers(), ({ work, offered }) => work.dimensions.some((d) => d.value === 20 && /H7/.test(d.name)) && !offered.includes("Ø20")],
+  ["a fit", "H7", "H8", beside20, numbers(), ({ work, offered }) => work.dimensions.some((d) => d.value === 20 && /H7/.test(d.words)) && !offered.includes("Ø20")],
   ["a note", "HEAT TREAT TO 50 HRC", "AUF 50 HRC VERGÜTEN", [500, 500], numbers(), ({ result }) => result.others.some((o) => o.text === "HEAT TREAT TO 50 HRC")],
 ];
 for (const [what, visible, hidden, [x, y], there, right] of CASES) {

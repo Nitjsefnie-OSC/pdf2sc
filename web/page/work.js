@@ -22,7 +22,7 @@ export function newWork({ sha256, kind, pages }, number, { width, height, unit }
   const round = (n) => Math.round(n * 1000) / 1000;
   return {
     format: "pdf2sc-dimensions",
-    version: 1,
+    version: 2,
     drawing: {
       sha256,
       file_name: null,
@@ -31,6 +31,8 @@ export function newWork({ sha256, kind, pages }, number, { width, height, unit }
       turn: 0,
       unit: null,
       scale: null,
+      projection: null,
+      lines: null,
       title_block: { part_name: null, drawing_number: null, revision: null, material: null, scale: null },
       views: [],
     },

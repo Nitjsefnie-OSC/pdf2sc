@@ -3,6 +3,7 @@
 // Original code.
 
 import { write } from "./check.js";
+import { beside, tidyDepths } from "./beside.js";
 import { distance } from "./geometry.js";
 import { agrees, flags, isOpen, perPage } from "./judge.js";
 import { ALONE, UNFIT } from "./read.js";
@@ -16,10 +17,10 @@ const WORDS = { mm: "millimeters", inch: "inches" };
 const LENGTHS = ["length", "diameter", "radius"];
 const MOST = 2000; // dimensions in one file (docs/format.md)
 
-// What stands beside a number and is not in its value stays with it as its name: THRU, H7, "for reference, TYP".
-function nameOf({ reference, words }) {
-  const name = together(reference && REFERENCE, words);
-  return name && [...name].length > 80 ? `${[...name].slice(0, 77).join("")}...` : name;
+// What stands beside a number and is not in its value stays with it as its words: THRU, H7, "for reference, TYP".
+function wordsOf({ reference, words }) {
+  const all = together(reference && REFERENCE, words);
+  return all && [...all].length > 200 ? `${[...all].slice(0, 197).join("")}...` : all || null;
 }
 
 // app.reading: {result, hints: Map(id -> [text]), places: Map(id -> four corners), looks: Set(id) of the sizes that
@@ -38,6 +39,8 @@ export function propose(work, result, fresh = true) {
     drawing.turn = Math.round(result.turn * 100) / 100 || 0;
     drawing.unit = result.unit;
     drawing.title_block.scale ??= result.scale.said?.text ?? null;
+    drawing.projection = result.projection ?? null;
+    drawing.lines = result.lines ?? null;
   }
   for (const s of result.sizes) {
     const old = dimensions.find((d) => d.read_by.who === "reader" && same(d, s) && !hints.has(d.id));
@@ -49,8 +52,10 @@ export function propose(work, result, fresh = true) {
       id: `d${dimensions.length + 1}`,
       kind: s.kind,
       about: s.about,
-      name: s.kind === "note" ? null : nameOf(s),
+      name: null,
       text: s.text,
+      words: s.kind === "note" ? null : wordsOf(s),
+      belongs_to: null,
       value: s.value,
       unit: s.kind === "note" ? null : s.kind === "angle" ? "degree" : drawing.unit,
       tolerance: s.value === null ? null : s.tolerance,
@@ -77,13 +82,23 @@ export function propose(work, result, fresh = true) {
     places.set(d.id, s.box);
     if (s.look || other) looks.add(d.id);
   }
+  if (fresh) joinDepths(work, result);
   if (fresh && result.scale.state === "agree") useLines(work);
+}
+
+// "Ø9 x 12 DEEP" is a hole and a note at one place: the depth belongs to that hole.
+function joinDepths({ dimensions }, { sizes }) {
+  sizes.forEach((s, i) => {
+    if (s.about !== "depth" || !dimensions[i]) return;
+    const holes = sizes.flatMap((h, k) => (["diameter", "radius"].includes(h.kind) && distance(h.at, s.at) < 0.01 && dimensions[k] ? [dimensions[k].id] : []));
+    if (holes.length === 1) [dimensions[i].belongs_to] = holes;
+  });
 }
 
 // What an open proposal of a saved work says and the drawing, read again now, does not; null when both say the same.
 function unlike(d, s) {
-  const now = { ...d, text: s.text, value: s.value, tolerance: s.value === null ? null : s.tolerance, count: s.count, name: d.kind === "note" ? d.name : nameOf(s) };
-  const [saved, read] = [d, now].map((x) => JSON.stringify([x.text, x.value, x.tolerance && [x.tolerance.upper, x.tolerance.lower], x.count, x.name]));
+  const now = { ...d, text: s.text, value: s.value, tolerance: s.value === null ? null : s.tolerance, count: s.count, name: null, words: d.kind === "note" ? null : wordsOf(s) };
+  const [saved, read] = [d, now].map((x) => JSON.stringify([x.text, x.value, x.tolerance && [x.tolerance.upper, x.tolerance.lower], x.count, beside(x)]));
   return saved === read ? null : `Your saved work says ${inFull(d)} here, but the page now reads ${inFull(now)} on the drawing. Which one is right?`;
 }
 
@@ -216,7 +231,7 @@ export function parts(dimensions, drawing) {
 
 // A proposal that fits its lines, is sure enough, and has nothing else open: no word beside it that can change what
 // it means, and no hint that asks for a look. What the page has not read again now is not offered either.
-export const mayConfirm = (d, drawing) => !d.confirmed && d.read_by.who === "reader" && d.confidence >= SURE && !d.doubtful && (!d.name || HARMLESS.test(d.name))
+export const mayConfirm = (d, drawing) => !d.confirmed && d.read_by.who === "reader" && d.confidence >= SURE && !d.doubtful && [d.words, d.name].every((w) => !w || HARMLESS.test(w))
   && Boolean(app.reading?.hints.has(d.id)) && !app.reading.looks.has(d.id) && agrees(d, drawing) === true
   && flags(d, drawing).every(({ flag }) => ["unconfirmed", "corrected"].includes(flag));
 
@@ -224,7 +239,7 @@ export const mayConfirm = (d, drawing) => !d.confirmed && d.read_by.who === "rea
 export const hintsOf = (d) => (d.read_by.who === "reader" && !d.confirmed ? (app.reading?.hints.get(d.id) ?? []).filter((h) => h !== ALONE && h !== UNFIT) : []);
 
 // A size with all that the list knows about it: 4 x Ø9 +0.1 0 (THRU).
-const inFull = (d) => [showCount(d), showValue(d).replace(unitSign(d.unit), ""), showTolerance(d.tolerance), d.name ? `(${d.name})` : ""].filter(Boolean).join(" ");
+const inFull = (d) => [showCount(d), showValue(d).replace(unitSign(d.unit), ""), showTolerance(d.tolerance), beside(d) ? `(${beside(d)})` : ""].filter(Boolean).join(" ");
 
 export function showConfirm() {
   const n = app.work.dimensions.filter((d) => mayConfirm(d, app.work.drawing)).length;
@@ -295,6 +310,7 @@ async function byHand(shown) {
   const n = work.dimensions.filter((d) => !d.confirmed && d.read_by.who === "reader").length;
   if (!untouched && !(await ask(`Take away the ${plural(n, "proposal")} that you have not confirmed? What you have confirmed or marked yourself stays, and so does the scale.`, "Take them away"))) return;
   work.dimensions = work.dimensions.filter((d) => d.confirmed || d.read_by.who !== "reader");
+  tidyDepths(work.dimensions);
   if (untouched) {
     Object.assign(work.drawing, { ...reading.before, scale: null });
     work.drawing.title_block.scale = null;

@@ -68,6 +68,7 @@ export function showScale(points = true) {
   showReading();
   $("turn").value = turn;
   for (const radio of units()) radio.checked = radio.value === unit;
+  $("projection").value = app.work.drawing.projection ?? "";
   $("set-scale").textContent = scale ? "Mark another known length" : "Mark a known length";
   const wrong = scaleProblem(app.work.drawing);
   $("scale-now").classList.toggle("good", Boolean(scale) && !wrong);
@@ -153,6 +154,7 @@ export function startScale() {
     collect(scaleTask());
     $("view").focus();
   };
+  $("projection").onchange = () => { app.work.drawing.projection = $("projection").value || null; };
   $("scale-form").onsubmit = setScale;
   for (const id of ["stop-straighten", "stop-scale", "scale-cancel"]) $(id).onclick = stopScale;
   for (const radio of units()) radio.onchange = () => changeUnit(radio);

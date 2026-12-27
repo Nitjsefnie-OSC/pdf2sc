@@ -12,14 +12,17 @@ rm -rf "$out"
 mkdir -p "$out"
 cp web/page/* format/check.js "$out/"
 {
-  echo "// format/pdf2sc-1.schema.json as a module. Made by web/build.sh."
-  printf 'export default '
+  echo "// The schemas of format/ as a module, by their version. Made by web/build.sh."
+  printf 'export default { 1: '
   cat format/pdf2sc-1.schema.json
+  printf ', 2: '
+  cat format/pdf2sc-2.schema.json
+  echo '};'
 } > "$out/schema.js"
 python3 -I web/vendor.py target/vendor "$out"
 python3 -I web/example.py "$out/example.pdf"
 python3 -I web/stamp.py "$out" "$commit"
-cp format/pdf2sc-1.schema.json "$out/"
+cp format/pdf2sc-1.schema.json format/pdf2sc-2.schema.json "$out/"
 if grep -rlaF -e "$HOME" "$out"; then
   echo "a path of this machine is in the files above" >&2
   exit 1

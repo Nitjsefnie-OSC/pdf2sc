@@ -1,13 +1,13 @@
 // The pdf2sc page (#2): opens a drawing and a saved work, and leads through the three steps. The drawing
 // stays in this tab: after loading, the page has no right to make a request (engine.js). Original code.
 
-import { MAX_BYTES, read, write } from "./check.js";
+import { MAX_BYTES, newest, read, write } from "./check.js";
 import * as engine from "./engine.js";
 import { choose, showStep2, startMark, startOther, stopMark } from "./mark.js";
 import { propose, setUnit, showReading, startProposals } from "./proposals.js";
 import { showSave, startSave } from "./save.js";
 import { showScale, startScale, stopScale } from "./scale.js";
-import schema from "./schema.js";
+import schemas from "./schema.js";
 import { Stage } from "./stage.js";
 import { $, app, ask, hasMarks, isChanged, isTyped, mayLeave, newWork, onPoints, say, stopTask } from "./work.js";
 
@@ -205,9 +205,9 @@ async function openFiles(list) {
   if (works.length > 1 || drawings.length > 1) return say("Please drop one drawing at a time.", true);
   let work = waiting;
   if (works.length) {
-    const { file, problems } = works[0].blob.size > MAX_BYTES ? { problems: ["the file: is too large"] } : read(new Uint8Array(await works[0].blob.arrayBuffer()), schema);
+    const { file, problems } = works[0].blob.size > MAX_BYTES ? { problems: ["the file: is too large"] } : read(new Uint8Array(await works[0].blob.arrayBuffer()), schemas);
     if (problems) return say(`${works[0].name} is no work of this page that can be opened:\n${problems.slice(0, 5).join("\n")}`, true);
-    work = file;
+    work = newest(file);
   }
   if (!(await mayReplace())) return undefined;
   if (drawings.length) return openDrawing(drawings[0], work);

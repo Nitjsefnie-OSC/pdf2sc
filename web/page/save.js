@@ -5,9 +5,11 @@ import { flags, isOpen, scaleProblem } from "./judge.js";
 import { newKey } from "./mark.js";
 import { picture } from "./paint.js";
 import { leftOut } from "./proposals.js";
-import schema from "./schema.js";
+import schemas from "./schema.js";
 import { showTolerance, showValue } from "./values.js";
 import { $, app, KINDS, say } from "./work.js";
+
+let taken = null; // the lines that a press has just taken out of a work
 
 function download(blob, name) {
   const a = document.createElement("a");
@@ -43,15 +45,26 @@ export function showSave() {
     return li;
   }));
   $("keep-name").checked = drawing.file_name !== null;
+  const known = app.reading?.result.lines ?? drawing.lines;
+  $("keep-lines").checked = drawing.lines !== null;
+  $("keep-lines").disabled = !known;
+  $("lines-note").textContent = known ? "The plugin for SolidCraft needs these lines to build the part. Who has the file can then see the shape of the part. Without them the file holds only the sizes and their places."
+    : "This drawing has no lines that the page can write into the file (it is a picture, or holds too many), so the plugin for SolidCraft cannot build the part from it. It can still take over the sizes.";
 }
 
 export function startSave() {
   $("keep-name").onchange = () => {
     app.work.drawing.file_name = $("keep-name").checked ? [...app.file.name].slice(0, 255).join("") : null;
   };
+  $("keep-lines").onchange = () => {
+    const { drawing } = app.work;
+    if (drawing.lines) taken = { work: app.work, lines: drawing.lines };
+    // A second press puts back what the drawing says, or else what the file held.
+    drawing.lines = $("keep-lines").checked ? (app.reading?.result.lines ?? (taken?.work === app.work ? taken.lines : null)) : null;
+  };
   $("save-work").onclick = () => {
     if (unitProblem()) return say(`Not saved. ${unitProblem()}`, true);
-    const wrong = problems(app.work, schema);
+    const wrong = problems(app.work, schemas);
     if (wrong.length) return say(`Not saved, this is a mistake of the page: ${wrong[0]}. Please report it.`, true);
     for (const d of app.work.dimensions) d.key ??= newKey(); // from an older file, or from a program
     app.saved = write(app.work);

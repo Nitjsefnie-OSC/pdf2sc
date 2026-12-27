@@ -6,7 +6,7 @@
 
 let limits;
 let pdfjs = null;
-let reader = null; // content.js and read.js
+let reader = null; // content.js, linework.js and read.js
 let data = null; // of pdf.js: name -> bytes
 let open = null; // {kind, bytes, doc, page, turning, picture, task}; page: the last one that was shown
 
@@ -70,7 +70,7 @@ async function init({ scripts, engine, limits: l }) {
   data = unpack(engine);
   await import(scripts.worker); // pdf.js then does its reading in this same worker
   pdfjs = await import(scripts.main);
-  reader = { ...(await import(scripts.content)), ...(await import(scripts.read)) };
+  reader = { ...(await import(scripts.content)), ...(await import(scripts.lines)), ...(await import(scripts.read)) };
 }
 
 async function openPdf() {
@@ -202,7 +202,12 @@ async function detail({ matrix, width, height }) {
 async function read() {
   if (!open.page) return { state: "picture", sizes: [], others: [], scale: { state: "none" }, unit: null, turn: 0, tell: [] };
   const { width, height } = open.page.getViewport({ scale: 1 });
-  return reader.readPage(await reader.content(open.page, pdfjs.OPS, await open.doc.getOptionalContentConfig()), { width, height });
+  const layers = await open.doc.getOptionalContentConfig();
+  const found = await reader.content(open.page, pdfjs.OPS, layers);
+  const result = reader.readPage(found, { width, height });
+  // For the plugin (#7). Without them the page still does all of its own work.
+  const lines = result.state === "read" ? await reader.linework(open.page, pdfjs.OPS, layers).catch(() => null) : null;
+  return { ...result, lines, projection: reader.projection(found.texts) };
 }
 
 const words = (e) => {

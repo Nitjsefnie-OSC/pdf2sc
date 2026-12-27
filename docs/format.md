@@ -1,10 +1,10 @@
-# The file of dimensions, version 1
+# The file of dimensions, version 2
 
-What stands on a drawing of one part, as a person or a program read it. The page (#2) saves it; readers (#5, #6) are meant to write it and the builder (#7) to take it. It is JSON in UTF-8, usually named `<drawing>.pdf2sc.json`.
+What stands on a drawing of one part, as a person or a program read it. The [page](web-page.md) saves it, and the [plugin](plugin.md) makes parameters and a part from it. It is JSON in UTF-8, usually named `<drawing>.pdf2sc.json`.
 
-- [The schema](../format/pdf2sc-1.schema.json) (JSON Schema 2020-12) describes each field.
+- [The schema](../format/pdf2sc-2.schema.json) (JSON Schema 2020-12) describes each field. Files of [version 1](../format/pdf2sc-1.schema.json) stay right, and the page and the plugin still open them.
 - [The checker](../format/check.js) holds the schema and the rules below: `node format/check.mjs <file>...`
-- Three made-up examples: [a plate](../format/examples/plate.pdf2sc.json) by a person, [a pin](../format/examples/pin-from-a-reader.pdf2sc.json) by a program and partly corrected, [a bracket](../format/examples/bracket-not-finished.pdf2sc.json) with sizes that are missing.
+- Four made-up examples: [a plate with a blind hole and its lines](../format/examples/plate-with-lines.pdf2sc.json), and from version 1 [a plate](../format/examples/plate.pdf2sc.json) by a person, [a pin](../format/examples/pin-from-a-reader.pdf2sc.json) by a program and partly corrected, [a bracket](../format/examples/bracket-not-finished.pdf2sc.json) with sizes that are missing.
 
 ## How to read it
 
@@ -15,20 +15,31 @@ What stands on a drawing of one part, as a person or a program read it. The page
 - **`confirmed`** is true only when a person has seen the dimension and agrees. Nothing is built from one that is not confirmed or has no value.
 - **`corrected_from`** keeps the first reading when a person changed it. The value beside it wins.
 - **Which dimension.** An `id` holds only inside one file: after a dimension is deleted, and on another page, the page uses it again. The optional `key` is random, made once for each mark and never used again. A program that meets a dimension a second time goes by the `key`; without one, it asks the person.
-- **Which drawing.** `sha256` is the hash of the drawing's file. Its name is in the file only when the person wants it. The drawing itself never is, and neither is the name of a person.
+- **Which drawing.** `sha256` is the hash of the drawing's file. Its name is in the file only when the person wants it, and so are its lines. The drawing itself never is, and neither is the name of a person.
+
+## What the builder needs (new in version 2)
+
+- **`drawing.lines`**: the lines and arcs of the page, apart by their kind: the width, and whether they are whole, dashed, or a chain of long and short dashes. The views of the part, its edges and its middle lines are in there, and also the frame and the arrows: the file does not say which is which, the builder finds it. Places are as for a mark: before `turn` is applied, in points. `null` when the drawing is a picture, holds more than 20 kinds or 8000 lines, or when the person does not want them in the file: **who has the lines sees the shape of the part.** Then nothing can be built from the file, but the sizes can still be taken.
+- **`drawing.projection`**: where the view from above stands. `third`: above the front view. `first`: below it. `null`: the drawing does not say it, and nobody has. The same views in the other projection are another part, so nothing is built from `null`.
+- **`words`** of a size: what stands beside its number and is not in its value, such as `THRU` or `H7`. In version 1 the page wrote them into `name`. Now `name` is only what a person called it.
+- **`belongs_to`** of a note about a depth: the `id` of the hole that is so deep. "Ø22 x 9 DEEP" is a diameter and a note.
+- **Which size belongs to which edge** is not a field: the `points` of a size stand on the lines of the drawing, and that says it.
 
 ## Rules between the fields
 
 - Number of `points`: length 2, diameter and radius 3 on the circle, angle 3 (the corner first), note 1; or none for a size that is missing on the drawing, or that a reader could join to no line. All are on the page, and no two are the same.
 - Lengths have the unit of the drawing, angles have `degree`. A scale needs a unit.
 - A note has `text` and `about`, and no value, unit or tolerance. Only a note has `about`.
+- `words` is null for a note. Only a note about a depth has `belongs_to`, and it names a diameter or a radius of the same file.
 - `tolerance.lower` is not above `tolerance.upper`; both are differences from the value.
 - Each `id` is used once, and so is each `key`; `view` and `lines_up_with` name views that exist.
 - A person has no `name` and no `confidence`; a reader has a name.
-- At most 2 MB, 2000 dimensions and 50 views; each text has its own limit in the schema.
+- At most 2 MB, 2000 dimensions, 50 views and 8000 lines; each text has its own limit in the schema.
 
 Unknown fields are errors: a new field means a new version. A file of a newer version is refused with a message that says so.
 
-## Changes within version 1
+## Changes
 
-- **2026-12-26: `key` of a dimension**, optional. All files from before stay right. A checker from before refuses a file with keys as damaged; the page and the plugin of this repository get it together. The page gives a key to each dimension that has none when the work is saved.
+- **Version 2**, 2026-12-26 (#7): `drawing.projection`, `drawing.lines`, and for each dimension `words` and `belongs_to`. All four are needed, also when they are `null`. When the page opens a file of version 1, it saves version 2 again; what version 1 did not say is `null`. A page or a plugin from before refuses version 2 with a message that names the version. Why so: [decision](decisions/7-build.md).
+
+- **In version 1**, 2026-12-26: `key` of a dimension, optional. All files from before stay right. A checker from before refuses a file with keys as damaged; the page and the plugin of this repository get it together. The page gives a key to each dimension that has none when the work is saved.

@@ -15,7 +15,7 @@ export const LIMITS = {
 };
 const SECONDS = { init: 60, start: 30, page: 30, detail: 20, read: 20 };
 // The modules that read a page, each after the ones that it imports.
-const READING = ["geometry.js", "values.js", "read-near.js", "read-limits.js", "read-texts.js", "read-words.js", "read-lines.js", "read-sheet.js", "read-join.js", "read-bare.js", "read-notes.js", "read-beside.js", "in-sight.js", "content.js", "read.js"];
+const READING = ["geometry.js", "values.js", "read-near.js", "read-limits.js", "read-texts.js", "read-words.js", "read-lines.js", "read-sheet.js", "read-join.js", "read-bare.js", "read-notes.js", "read-beside.js", "in-sight.js", "content.js", "linework.js", "read.js"];
 
 let assets = null;
 let worker = null;
@@ -39,7 +39,7 @@ export async function load() {
   const plain = (name) => name.replace(/\?.*$/, "");
   // By the plain name and by the one with the version (web/stamp.py).
   READING.forEach((name, i) => { at[name] = at[plain(name)] = address(texts[i].replace(/(from ")\.\/([^"?]+)[^"]*(?=")/g, (_, from, other) => from + at[other])); });
-  assets = { own: address(own), scripts: { main: address(main), worker: address(reader), content: at["content.js"], read: at["read.js"] }, engine };
+  assets = { own: address(own), scripts: { main: address(main), worker: address(reader), content: at["content.js"], lines: at["linework.js"], read: at["read.js"] }, engine };
   return example;
 }
 

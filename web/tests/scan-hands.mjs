@@ -60,25 +60,31 @@ export function pngOf({ w, h, g }) {
 
 const MM = 72 / 25.4;
 // A sheet with only these lengths on it, in millimeters, drawn `scale` times as large: `level` ones above each other, `upright` ones beside
-// each other, read from below. `words`: [x, y, size, text, turn], from the lower left corner in points; turn: UP, HEAD_DOWN. `drawn`: more PDF.
+// each other, read from below. [1.375, "13/8"] in place of a number: its length and what stands there. `gap`: the
+// numbers stand in a gap of their line; `bare`: no arrows. `words`: [x, y, size, text, turn], from the lower left corner in points; turn: UP, HEAD_DOWN. `drawn`: more PDF.
 export const UP = "0 1 -1 0"; // on its side, read from below
 export const HEAD_DOWN = "-1 0 0 -1";
-export function sheetOf({ level = [], upright = [], words = [], scale = 1, drawn = "" }) {
+export function sheetOf({ level = [], upright = [], words = [], scale = 1, gap = false, bare = false, drawn = "" }) {
   const out = ["0.8 w", drawn];
   const text = (x, y, size, t, turn = "1 0 0 1") => out.push(`BT /F1 ${size} Tf ${turn} ${x.toFixed(2)} ${y.toFixed(2)} Tm (${t}) Tj ET`);
   const line = (...p) => out.push(`${p.slice(0, 2).join(" ")} m ${p.slice(2).join(" ")} l S`);
-  const head = (x, y, [dx, dy]) => out.push(`${x} ${y} m ${x + 9 * dx - 1.6 * dy} ${y + 9 * dy + 1.6 * dx} l ${x + 9 * dx + 1.6 * dy} ${y + 9 * dy - 1.6 * dx} l f`);
-  level.forEach((v, i) => {
+  const said = (list) => list.map((v) => (Array.isArray(v) ? v : [v, String(v)]));
+  const head = (x, y, [dx, dy]) => !bare && out.push(`${x} ${y} m ${x + 9 * dx - 1.6 * dy} ${y + 9 * dy + 1.6 * dx} l ${x + 9 * dx + 1.6 * dy} ${y + 9 * dy - 1.6 * dx} l f`);
+  said(level).forEach(([v, t], i) => {
     const [x0, x1, y] = [60, 60 + v * scale * MM, 540 - 40 * i];
-    line(x0, y, x1, y);
+    const [middle, half] = [(x0 + x1) / 2, 3.9 * t.length + 8];
+    if (gap) for (const [a, b] of [[x0, middle - half], [middle + half, x1]]) line(a, y, b, y);
+    else line(x0, y, x1, y);
     for (const [x, way] of [[x0, 1], [x1, -1]]) [head(x, y, [way, 0]), line(x, y - 8, x, y + 4)];
-    text((x0 + x1) / 2 - 3.9 * String(v).length, y + 4, 14, v);
+    text(middle - 3.9 * t.length, y + (gap ? -5 : 4), 14, t);
   });
-  upright.forEach((v, i) => {
+  said(upright).forEach(([v, t], i) => {
     const [y0, y1, x] = [60, 60 + v * scale * MM, 580 + 40 * i];
-    line(x, y0, x, y1);
+    const [middle, half] = [(y0 + y1) / 2, 3.9 * t.length + 8];
+    if (gap) for (const [a, b] of [[y0, middle - half], [middle + half, y1]]) line(x, a, x, b);
+    else line(x, y0, x, y1);
     for (const [y, way] of [[y0, 1], [y1, -1]]) [head(x, y, [0, way]), line(x - 4, y, x + 8, y)];
-    text(x - 4, (y0 + y1) / 2 - 3.9 * String(v).length, 14, v, UP);
+    text(x + (gap ? 5 : -4), middle - 3.9 * t.length, 14, t, UP);
   });
   for (const word of words) text(...word);
   return pages(1, out.join("\n"), { box: "0 0 842 595", resources: "/Font << /F1 4 0 R >>", more: ["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"] });

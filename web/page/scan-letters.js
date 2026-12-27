@@ -136,6 +136,7 @@ const circledIn = (said) => (said.length === 1 && said[0].confidence >= 80 && ci
 const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 
 // {text, doubts: [{digit, others}], notes, sure, base, top}: `digit` counts the digits of the text from 0. null: no letters.
+// stroke: it is one stroke and not read as a digit, perhaps with no text at all: scan-fraction.js knows whether it is a 1.
 export function readRow(pic, id, word, cap, recognize, down = false) {
   const frame = frameOf(word, down);
   const cols = columnsOf(word, frame);
@@ -146,6 +147,8 @@ export function readRow(pic, id, word, cap, recognize, down = false) {
   const line = { base: median(tall.map((c) => c.v1)), top: median(tall.map((c) => c.v0)) };
   const own = Math.max(6, line.base - line.top + 1);
   const scale = SIZE / own;
+  const slim = cols.length === 1 && cols[0].parts.length === 1 && cols[0].u1 - cols[0].u0 < 0.36 * (cols[0].v1 - cols[0].v0);
+  const nothing = slim ? { text: "", doubts: [], notes: [], sure: 0, frame, line, own, down, stroke: true } : null;
   // What is known by its shape and only confuses the recognition is not shown to it.
   for (const c of cols) c.sign = c.inner ? circledIn(recognize(cut(pic, id, c.inner.map(({ p }) => p), frame, scale))) : signOf(c, pieceOf(pic, id, frame, c, c.parts), line);
   const shown = cols.filter((c) => !c.inner && !["Ø", "±", "°", '"'].includes(c.sign)).flatMap((c) => c.parts.map(({ p }) => p));
@@ -157,7 +160,7 @@ export function readRow(pic, id, word, cap, recognize, down = false) {
     // A tall piece that the row did not explain, or explained by two letters without room for them, is shown alone.
     if (!c.sign && (!c.said.length || (c.said.length > 1 && c.u1 - c.u0 < 0.85 * own)) && c.v1 - c.v0 > 0.5 * own) c.said = recognize(cut(pic, id, c.parts.map(({ p }) => p), frame, scale)).slice(0, 1).map((s) => ({ ...s, single: true }));
   }
-  if (!cols.some((c) => c.said.length)) return null;
+  if (!cols.some((c) => c.said.length)) return nothing;
   const list = [];
   cols.forEach((c, i) => {
     const gap = i ? c.u0 - cols[i - 1].u1 - 1 : 0;
@@ -203,6 +206,6 @@ export function readRow(pic, id, word, cap, recognize, down = false) {
   const said = symbols.filter((s) => s.text.trim());
   const sure = said.length ? said.reduce((a, s) => a + s.confidence, 0) / said.length / 100 : 0;
   // Junk: what looks like a letter in the corner of two dashes.
-  if (!text || (!/[\dA-Za-z]/.test(text))) return null;
-  return { text, doubts, notes, sure, frame, line, own, down };
+  if (!text || (!/[\dA-Za-z]/.test(text))) return nothing;
+  return { text, doubts, notes, sure, frame, line, own, down, stroke: slim && !/\d/.test(text) };
 }

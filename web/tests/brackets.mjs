@@ -70,6 +70,12 @@ for (const turn of [false, true]) for (const how of Object.keys(HOW)) {
     assert.deepEqual([s.reference, s.look], [false, true], `${what}: only one, ${JSON.stringify(one)}`);
     assert.ok(s.hints.some((h) => ASKS.test(h)), what);
   }
+  // Farther away they can belong to something else: the page asks. One alone there is not enough to ask.
+  for (const room of [9, 12, 18, 24]) {
+    const s = read(around(how, 16.7, { room }));
+    assert.deepEqual([s.reference, s.look, s.hints.some((h) => h.startsWith("Two brackets are drawn a little away"))], [false, true, true], `${what}: two brackets, ${room} away`);
+    assert.equal(read(around(how, 16.7, { room, right: false })).look, false, `${what}: one bracket, ${room} away`);
+  }
   // The way in which they are bent counts: )100( are no brackets.
   const wrong = read(both(HOW[how](138, 87, 98.5, 2.5, 1), HOW[how](160, 87, 98.5, 2.5, -1)));
   assert.equal(wrong.reference, false, `${what}: bent towards the number`);

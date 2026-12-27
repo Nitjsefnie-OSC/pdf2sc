@@ -7,6 +7,7 @@ import { boxOf } from "./read-near.js";
 
 const MOST = 200; // strokes near one number: a place with more holds no brackets that could be told apart
 const ONE = "On one side of this number a bracket is drawn, or a curve like one. With brackets it is only for reference.";
+const FAR = "Two brackets are drawn a little away from this number. When they belong to it, it is only for reference.";
 
 // What is drawn at this place as rows of points, in the axes of the run: {own: the line, arc or fill, points}.
 function strokesIn(near, r, box) {
@@ -105,7 +106,7 @@ export function setAside(runs, near) {
   for (const r of runs) if (/\d/.test(r.text)) for (const b of bowsIn(near, r, r.x0 - 2.8 * r.size, r.x1 + 2.8 * r.size)) for (const o of b.own) near.aside.add(o);
 }
 
-// Gives a run `ringed` when it stands between two brackets that are drawn, and `half` when only one is found.
+// Gives a run `ringed` when it stands between two brackets that are drawn, and `half`, the words for it, when only one is found or both stand a little away.
 export function ring(r, near) {
   if (!/\d/.test(r.text)) return;
   const em = r.size;
@@ -119,14 +120,21 @@ export function ring(r, near) {
   const inside = all.some((b) => b !== left && b !== right && (b.x0 + b.x1) / 2 > r.x0 && (b.x0 + b.x1) / 2 < r.x1);
   const pair = left && right && (at(left, r) || (r.row && at(left, r.row))) && Math.abs(left.y0 - right.y0) < 0.2 * em && Math.abs(left.y1 - right.y1) < 0.2 * em;
   if (pair && !inside) r.ringed = true;
-  else if (left || right || inside) r.half = true;
+  else if (left || right || inside) r.half = ONE;
+  else {
+    // Two of the same height that stand farther away, one on each side.
+    const wide = bowsIn(near, r, r.x0 - 2.8 * em, r.x1 + 2.8 * em).filter((b) => at(b, r));
+    const a = wide.filter((b) => b.x1 < r.x0).sort((b, c) => c.x1 - b.x1)[0];
+    const b = wide.filter((c) => c.x0 > r.x1).sort((c, d) => c.x0 - d.x0)[0];
+    if (a?.side === -1 && b?.side === 1 && Math.abs(a.y0 - b.y0) < 0.2 * em && Math.abs(a.y1 - b.y1) < 0.2 * em) r.half = FAR;
+  }
 }
 
 // What the brackets around a run say about its readings.
 export function bracketed(r, reads) {
   for (const read of (r.ringed || r.half) && reads ? reads : []) {
     if (r.ringed && read.kind !== "note") read.reference = true;
-    else Object.assign(read, { look: true, sure: read.sure * 0.8, hints: [...read.hints, r.ringed ? "In brackets: only for reference." : ONE] });
+    else Object.assign(read, { look: true, sure: read.sure * 0.8, hints: [...read.hints, r.ringed ? "In brackets: only for reference." : r.half] });
   }
   return reads;
 }

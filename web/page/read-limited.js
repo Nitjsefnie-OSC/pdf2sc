@@ -6,7 +6,10 @@ import { tidy } from "./read-words.js";
 const words = (list) => new RegExp(`(?<![A-ZÄÖÜß])(?:${list})(?![A-ZÄÖÜß])`, "i");
 const RANGE = words("OVER|UP TO|UNDER|ABOVE|BELOW|BEYOND|BETWEEN|EXCEEDS?|EXCEEDING|(?:LESS|MORE) THAN|(?:GREAT|LARG|SMALL|LONG|SHORT)ER|INCL(?:USIVE)?|ÜBER|UNTER|BIS|AB");
 const SIGNS = /[<>≤≥]|\d.*\b(?:MAX|MIN)\b/i;
-const SPAN = /^\(?(\d+(?:[.,]\d+)?) ?(?:-|TO|\.{2,3}) ?(\d+(?:[.,]\d+)?) ?(?:MM|IN(?:CH(?:ES)?)?\.?|")?\)?$/i; // 0-30
+const BOUND = String.raw`(\d+(?:[.,]\d+)?)`;
+const UNIT = String.raw`(?: ?(?:MM|IN(?:CH(?:ES)?)?\.?|"))?`;
+// A whole range line, optionally named. THRU needs both bounds: a hole marked just THRU is not a range.
+const SPAN = new RegExp(String.raw`^\(?(?:(?:SIZES?|DIMENSIONS?|LENGTHS?) )?${BOUND}(?: ?(?:-|TO|THRU|THROUGH|\.{2,3}) ?${BOUND}${UNIT}|${UNIT} AND (?:MORE|UP))\)?$`, "i");
 const PART = words("HOLES?|BORES?|SHAFTS?|SLOTS?|THREADS?|KEYWAYS?|CASTINGS?|FORGINGS?|WELD(?:S|ED|MENTS?)?|MACHINED|CAST|SURFACES?|ONLY|BOHRUNG(?:EN)?|WELLEN?"
   + "|STEEL|ALUMIN(?:I?UM)|BRASS|BRONZE|COPPER|TITANIUM|IRON|PLASTICS?|WOOD|SHEET METAL|STAHL|MESSING|KUNSTSTOFF");
 // Another field of the title block, or a surface: the lines of the tolerance end here.
@@ -22,7 +25,7 @@ const MOST = 150; // of the nearest texts: a page can hold thousands on one plac
 const number = (s) => Number(s.replace(",", "."));
 export function isRange(text) {
   const span = text.match(SPAN);
-  return RANGE.test(text) || SIGNS.test(text) || Boolean(span && number(span[1]) < number(span[2]));
+  return RANGE.test(text) || SIGNS.test(text) || Boolean(span && (span[2] === undefined || number(span[1]) < number(span[2])));
 }
 
 // `field`: another field begins; `first`: a note with its number begins.

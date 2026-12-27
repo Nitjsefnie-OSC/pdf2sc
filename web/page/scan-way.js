@@ -56,8 +56,9 @@ function proven([a, b], enough, times) {
 // are, those on their side read from below; 1: on their head. On an upright sheet numbers on their side are read from below.
 const PAIRS = [[0, 0], [0, 1], [1, 1], [1, 0]];
 
-// `got`: the rows of a sheet as it lies; `fitOf(rows)`: {fit, sizes}, how many of its lengths agree with each
-// other and how many sizes there are, when these rows are read so. Returns {quarter, proof}: proof is "words", "no size"
+// `got`: the rows of a sheet as it lies; `fitOf(rows)`: {fit, sizes, lined}, how many of its lengths agree with each
+// other, how many sizes there are, and how many digits of them stand at a line, level and on their side, when these rows
+// are read so. Returns {quarter, proof}: proof is "words", "no size"
 // (in no way round there is one, so nothing has to be asked) or null, then the quarter is a guess.
 export function wayUp({ pic, id, cap, words }, recognize, fitOf) {
   const count = (w) => w.items.filter((p) => p.role !== "small").length;
@@ -67,7 +68,7 @@ export function wayUp({ pic, id, cap, words }, recognize, fitOf) {
   const both = (w) => {
     if (!read.has(w)) read.set(w, [false, true].map((over) => {
       const row = readRow(pic, id, w, cap, recognize, over);
-      return row && { ...row, word: w };
+      return row?.text ? { ...row, word: w } : null;
     }));
     return read.get(w);
   };
@@ -98,7 +99,12 @@ export function wayUp({ pic, id, cap, words }, recognize, fitOf) {
   const most = said.map((s) => Math.max(...s));
   const i = most[0] >= most[1] ? 0 : 1;
   if (proven(said[i], ENOUGH.letters, 4) !== null && most[i] >= 4 * most[1 - i] && weight[i] >= weight[1 - i] && !(digits[1 - i] && digits[1 - i] >= digits[i])) {
-    return { quarter: [0, 1, 2, 3].find((quarter) => level(quarter) === i && PAIRS[quarter][i] === ways[i]), proof: "words", signs };
+    const quarter = [0, 1, 2, 3].find((q) => level(q) === i && PAIRS[q][i] === ways[i]);
+    // The number of a drawing or a date in a cell of its own is no size (#81): when there are numbers in the other direction
+    // too, only those that stand at a line count.
+    const numbers = digits[1 - i] ? [0, 1].flatMap((k) => groups[k].filter((w) => !worded(w) && figures.get(w).digits).map((w) => both(w)[PAIRS[quarter][k]]).filter(Boolean)) : [];
+    const { lined } = fitOf(numbers);
+    if (!lined[1 - i] || lined[1 - i] < lined[i]) return { quarter, proof: "words", signs };
   }
 
   // The guess: the way in which most numbers agree with their lines.

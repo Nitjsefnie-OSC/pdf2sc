@@ -315,6 +315,30 @@ fn views_of_two_parts_that_line_up_are_named_in_pairs() {
 }
 
 #[test]
+fn the_lines_of_a_size_that_was_not_chosen_belong_to_a_size() {
+    // The dimension line of the length of the pin, and its two extension lines.
+    let mut file = with_pin();
+    let lines = [
+        [200.0, 450.0, 320.0, 450.0],
+        [200.0, 421.0, 200.0, 456.0],
+        [320.0, 421.0, 320.0, 456.0],
+    ];
+    common::draw(&mut file, 0.5, "none", &lines, &[]);
+    for views in [[1, 3], [2, 4]] {
+        let text = told_for(&file, &views);
+        assert!(text.starts_with("Will be built: "), "{text}");
+        assert!(!text.contains("belong to no size"), "{text}");
+    }
+    // A line that is at no size is still counted.
+    common::draw(&mut file, 0.5, "none", &[[700.0, 500.0, 760.0, 530.0]], &[]);
+    let text = told_for(&file, &[1, 3]);
+    assert!(
+        text.contains("1 line in other kinds of lines beside the views"),
+        "{text}"
+    );
+}
+
+#[test]
 fn a_view_in_another_width_beside_the_chosen_part_is_still_a_question() {
     // An end view of the bar, thinner than the other lines, with an edge from its corner to its side (#78).
     let mut file = with_pin();

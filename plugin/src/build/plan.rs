@@ -231,7 +231,8 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let aside = said_aside(&views, &all.aside, side.is_some())?;
     let mut not = left_out(file, chosen, &sizes, aside, &draft.steps);
     not.extend(draft.not);
-    let beside = beside_the_views(&left.loose, &known, &views, &threads, page);
+    let marked: Vec<Given> = known.into_iter().chain(chosen.others.clone()).collect();
+    let beside = beside_the_views(&left.loose, &marked, &views, &threads, page);
     let framed = left.framed();
     let left = left.told(page).into_iter().chain(beside);
     not.extend(left.map(|text| on_part(&text, d)));

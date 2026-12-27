@@ -93,6 +93,54 @@ def plate(r, *more):
                  dashed=[[440, y + 60 + off, 470, y + 60 + off] for off in (-r, r)])
 
 
+def with_hole(*more, words=None, lines=(), arcs=(), walls=(201, 219)):
+    """The same plate with a hole of 6 mm, more sizes, edges and rounds in the front view, and these heights of dashed lines."""
+    file = plate(9, ring("diameter", 6, 190, 210, 9, words=words), *more)
+    solid, hidden = file["drawing"]["lines"]
+    solid["lines"] += lines
+    solid["arcs"] += arcs
+    hidden["lines"] = [[440, y, 470, y] for y in walls]
+    return file
+
+
+def beside_a_window(words=None):
+    """A window as high as the hole: the two dashed lines are those of the window as well."""
+    sizes = [across(50, 100, 250, 120), across(20, 250, 310, 120), down(17, 150, 201, 360), down(6, 201, 219, 360)]
+    return with_hole(*sizes, words=words, lines=box(250, 201, 310, 219))
+
+
+def between_two_holes(words=None):
+    """Two holes of 12 mm, one wall of each where the walls of the small one would be."""
+    big = [ring("diameter", 12, 250, 183, 18, words="THRU"), ring("diameter", 12, 310, 237, 18, words="THRU")]
+    places = [across(50, 100, 250, 120), across(70, 100, 310, 110), down(11, 150, 183, 360), down(29, 150, 237, 370)]
+    return with_hole(*big, *places, words=words, arcs=[[250, 183, 18, 0, FULL], [310, 237, 18, 0, FULL]], walls=(165, 201, 219, 255))
+
+
+def with_hexagons():
+    """Beside the bar the end of another one with six sides and a socket."""
+    sizes, solid = corner_bar()
+    for r in (40, 20):
+        spots = [(700 + r * math.cos(PI / 6 + n * PI / 3), 500 + r * math.sin(PI / 6 + n * PI / 3)) for n in range(6)]
+        solid += [[*spots[n - 1], *spots[n]] for n in range(6)]
+    return sheet(sizes, solid)
+
+
+def two_bars():
+    """One below the other, equally wide and thick, so that each view lines up with two others."""
+    sizes, solid = corner_bar()
+    lower = [{**s, "points": [[x, y + 200] for x, y in s["points"]]} for s in sizes]
+    return sheet(sizes + lower, solid + [[a, b + 200, c, d + 200] for a, b, c, d in solid])
+
+
+def end_in_another_width():
+    """The example with an end view of another part, 0.7 wide, and an edge from its corner to its side (#78)."""
+    file = copy.deepcopy(example("plate-with-lines"))
+    spots = [(840, 212.598), (880, 212.598), (880, 348.661), (919, 348.661), (919, 484.724), (840, 484.724)]
+    lines = [[*spots[n - 1], *spots[n]] for n in range(6)] + [[880, 348.661, 840, 348.661]]
+    file["drawing"]["lines"].append({"width": 0.7, "dash": "none", "lines": lines, "arcs": []})
+    return file
+
+
 def two_rounds():
     x, y, right, low, r = 100, 150, 340, 270, 15
     solid = [[x + r, y, right - r, y], [right, y + r, right, low], [right, low, x, low], [x, low, x, y + r], *box(440, y, 470, low), *box(x, 60, right, 90)]
@@ -153,6 +201,10 @@ CASES = {
     "beside a picture": (with_picture, "", BAR, (20, 40, 80), "a picture of the part, seen aslant"),
     "a thread that a view shows": (lambda: plate(3.75, note("M3", "thread", 200, 200)), "", 32000 - rod(2.5, 10), (10, 40, 80), "goes through: the drawing does not say it"),
     "a hole that a view shows": (lambda: plate(9, ring("diameter", 6, 190, 210, 9)), "", 32000 - rod(6, 10), (10, 40, 80), "goes through: the drawing does not say it"),
+    "a hole beside a window": (lambda: beside_a_window("THRU"), "", 32000 - rod(6, 10) - 20 * 6 * 10, (10, 40, 80), "window"),
+    "a hole between two others": (lambda: between_two_holes("THRU"), "", 32000 - rod(6, 10) - 2 * rod(12, 10), (10, 40, 80), "a plate of"),
+    "the bar beside hexagons": (with_hexagons, "1, 2", BAR, (20, 40, 80), "what you did not choose: view 3"),
+    "the lower of two bars": (two_bars, "2, 4", BAR, (20, 40, 80), "what you did not choose: view 1"),
     "two equal rounds": (two_rounds, "", 32000 - 2 * (25 - PI * 25 / 4) * 10, (10, 40, 80), "a plate of"),
     "two corners cut off": (cut_corners, "", 32000 - 2 * 12.5 * 10, (10, 40, 80), "counts for the 2 slanted edges"),
     "a pin with a chamfer": (pin, "", PIN, (30, 30, 40), "chamfer (2 mm)"),
@@ -199,6 +251,14 @@ def asked(host):
 
     said(two_parts(), "", "views 1 and 3 line up; views 2 and 4 line up")
     said(two_parts(), "1, 9", "a view that is not on the sheet")
+    for file in (beside_a_window(), between_two_holes()):
+        said(file, "", "something else at the same height can have drawn them")
+    said(with_hexagons(), "", "on the sheet are 3: ")
+    said(two_bars(), "", "these line up: 1 and 2, 1 and 3, 2 and 4, 3 and 4")
+    said(end_in_another_width(), "", "a view in another kind of line")
+    count = pin()
+    count["dimensions"][2]["text"] = "2X 45°"
+    said(count, "", "how long it is or how many there are")
     once = two_rounds()
     once["dimensions"][3]["count"] = 1
     said(once, "", "Do all of them have this size?")

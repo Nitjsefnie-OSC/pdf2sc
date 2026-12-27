@@ -28,6 +28,8 @@ pub struct Chosen {
     pub groups: Vec<Group>,
     /// The sizes that belong to what is left out.
     pub skip: BTreeSet<usize>,
+    /// The same with their marks: the lines at them belong to a size, though not to one of this part.
+    pub others: Vec<Given>,
     /// What is left out, in words.
     pub told: Vec<String>,
     /// The sheet may have several scales: only the sizes of the part say its own.
@@ -205,6 +207,7 @@ impl Chosen {
         let mut out = Chosen {
             groups,
             skip: BTreeSet::new(),
+            others: Vec::new(),
             told: Vec::new(),
             by_person: !file.picked.is_empty(),
             shapes,
@@ -264,6 +267,8 @@ impl Chosen {
         };
         let deep: Vec<usize> = (0..file.dimensions.len()).filter(whose).collect();
         self.skip.extend(deep);
+        let is_other = |s: &&Given| self.skip.contains(&s.size);
+        self.others = sizes.iter().filter(is_other).cloned().collect();
         if !gone.is_empty() {
             let views: Vec<String> = gone.iter().map(|i| self.at(*i)).collect();
             let its = if others.is_empty() {

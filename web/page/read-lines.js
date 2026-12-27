@@ -184,13 +184,16 @@ export function pairsOf({ arrows }, near, textsAt) {
       break;
     }
   }
+  // No other arrow stands inside of a narrow place: beyond one, a different size begins.
+  const free = (a, s) => !tips.in(boxOf([a.tip, [a.tip[0] + a.way[0] * s, a.tip[1] + a.way[1] * s]]).map((v, i) => v + (i < 2 ? -1 : 1)))
+    .some((b) => Math.abs(cross(a.way, minus(b.tip, a.tip))) < 0.7 && dot(minus(b.tip, a.tip), a.way) > 0.8 && dot(minus(b.tip, a.tip), a.way) < s - 0.8);
   // Each arrow has its own piece of line behind it, and something to touch at its tip.
   const tail = (x) => drawn(near, x.tip, [-x.way[0], -x.way[1]], -1, 400).filter(([u, v]) => u < x.long + 1.5 && v > x.long + 1).map(([, v]) => v)[0];
   const outside = (a, { b, s }) => {
     const [ta, tb] = [tail(a), tail(b)];
     if (!ta || !tb || ![a, b].every((x) => touched(near, x))) return null;
     const [low, high] = [reach(a.tip, [-a.way[0], -a.way[1]], ta), reach(b.tip, a.way, tb)];
-    return { p: a.tip, q: b.tip, way: a.way, long: s, inside: false, gap: null, from: -low.far, to: s + high.far, shut: [low.shut, high.shut], alone: [a, b].some((x) => !used.has(x)) };
+    return { p: a.tip, q: b.tip, way: a.way, long: s, inside: false, gap: null, from: -low.far, to: s + high.far, shut: [low.shut, high.shut], alone: free(a, s) && [a, b].some((x) => !used.has(x)) };
   };
   // Two narrow places side by side: a number between the inner arrows can belong to them, or to one of the narrow
   // places. Both ways are kept (`not`), and the scale decides. In a chain whose line is not broken, two sizes side by
@@ -202,7 +205,7 @@ export function pairsOf({ arrows }, near, textsAt) {
     for (const a of d.of) {
       const next = !a.slash && partners(a, 1, 1500).find(({ b }) => !b.slash);
       // Arrows that both have a line of their own stand between two separate sizes, unless that line goes on.
-      if (!next || (!on && used.has(next.b)) || same(a.tip, next.b.tip, !d.gap)) continue;
+      if (!next || !free(a, next.s) || (!on && used.has(next.b)) || same(a.tip, next.b.tip, !d.gap)) continue;
       let other = either.get(a);
       if (!other && !either.has(next.b)) other = outside(a, next);
       if (!other) continue;

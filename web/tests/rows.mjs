@@ -180,6 +180,13 @@ check("sizes in a row with gaps for their numbers have no other places between t
   assert.deepEqual(places(got), [["35", 0, 60, 130, true, false], ["40", 0, 130, 210, true, false], ["30", 0, 210, 270, true, false]]);
 });
 
+check("the arrows of two sizes on one height make no narrow place across a third arrow", () => {
+  // 40 has its arrows inside; far to the right 10 has them outside. Nothing is measured between the two.
+  const got = page(both(scaled, row([100, 180, 400, 420], [[100, -1], [180, 1], [400, 1], [420, -1]], [[108, 172], [382, 392], [428, 460]], [["40", 133], ["10", 440]])));
+  assert.deepEqual(places(got), [["40", 0, 100, 180, true, false], ["10", 0, 400, 420, true, false]]);
+  assert.deepEqual(lined(got), []);
+});
+
 check("a line that goes on almost straight from a narrow place still leads to its number", () => {
   const got = page(both(scaled, { ...row([100, 109], [[109, 1], [100, -1]], [], []), texts: [text("4.5", 230, 96)] }, { lines: [[[60, 100], [109, 100]], [[109, 100], [236, 100.55]]] }));
   assert.deepEqual(at(got)["4.5"], [100, 109]);

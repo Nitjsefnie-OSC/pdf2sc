@@ -1,0 +1,109 @@
+# Builds the web page (#2) once and tests this build, side by side: all tests in headless Chrome, in three parts, and the
+# way of a person in Firefox and WebKit (#130). Used by pages.yml, and by plugin-release.yml before a release.
+name: Page tests
+on:
+  workflow_call:
+permissions: {contents: read}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Build the page
+        env:
+          # In a pull request, its head commit, not GitHub's merge of it.
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: PDF2SC_COMMIT=$(printf %.12s "$COMMIT") sh web/build.sh target/web-page
+      - name: The examples of the format are right
+        run: node format/check.mjs format/examples/*.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built-page
+          path: target/web-page/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Pack the page for labs.craftydevs.org
+        run: |
+          mkdir -p target/labs-page
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C target/web-page -czf "target/labs-page/pdf2sc-page-$GITHUB_SHA.tar.gz" .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: labs-page
+          path: target/labs-page/*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+      - name: The page at the old address, and its test in headless Chrome
+        run: |
+          mkdir -p target/moved
+          cp web/moved/index.html target/moved/index.html
+          cp web/moved/index.html target/moved/404.html
+          cp format/pdf2sc-1.schema.json format/pdf2sc-2.schema.json target/moved/
+          node web/tests/moved.mjs target/moved
+      - name: Keep the page of the old address
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: target/moved
+  chrome:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: built-page
+          path: target/web-page
+      - name: Test the format, the numbers, and the page in headless Chrome
+        run: node web/tests/all.mjs target/web-page target/smoke google-chrome ${{ matrix.part }}/3
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: page-pictures-${{ matrix.part }}
+          path: target/smoke/**/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+  browsers:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: built-page
+          path: target/web-page
+      - name: Install Playwright as its lock file says, with its Firefox and WebKit
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit --prefix web/tests/browsers
+          web/tests/browsers/node_modules/.bin/playwright install --with-deps firefox webkit
+      - name: Open, read, confirm and save in Firefox and WebKit, as on a desktop and on a phone
+        run: node web/tests/browsers/way.mjs target/web-page target/smoke firefox webkit
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-pictures
+          path: target/smoke/**/*.png
+          if-no-files-found: ignore
+          retention-days: 14

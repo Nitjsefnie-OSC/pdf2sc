@@ -1,5 +1,7 @@
 // Runs all tests of the page side by side, each in a process and a browser of its own (#2).
-// Usage: node web/tests/all.mjs <built page> <folder for pictures> [chrome]. Original code, no packages.
+// Usage: node web/tests/all.mjs <built page> <folder for pictures> [chrome] [1/3]
+// With 1/3 it runs the first of three parts, so that three computers share the work; each test is in one of them.
+// Original code, no packages.
 
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
@@ -7,7 +9,9 @@ import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { KINDS } from "./scan-worse.mjs";
 
-const [dir, out, chrome = "google-chrome"] = process.argv.slice(2);
+const [dir, out, chrome = "google-chrome", share = "1/1"] = process.argv.slice(2);
+const [part, parts] = share.split("/").map(Number);
+if (!(part >= 1 && part <= parts)) throw new Error(`which part? ${share}`);
 const here = (name) => new URL(name, import.meta.url);
 const jobs = [[here("../../format/test.mjs")], [here("values.mjs"), dir], [here("offers.mjs"), dir], [here("title.mjs"), dir], [here("limited.mjs"), dir], [here("kept.mjs"), dir], [here("made-up.mjs"), dir], [here("layers.mjs"), dir], [here("entries.mjs"), dir], [here("rows.mjs"), dir], [here("named.mjs"), dir], [here("signs.mjs"), dir], [here("brackets.mjs"), dir], [here("level.mjs"), dir], [here("times.mjs"), dir], [here("sheets-own.mjs"), dir], [here("arcs.mjs"), dir], [here("tags.mjs"), dir], [here("heads.mjs"), dir], [here("holes.mjs"), dir], [here("flats.mjs"), dir], [here("no-place.mjs"), dir], [here("reading.mjs"), dir, join(out, "drawings")]];
 // The hostile files first: they take longest.
@@ -30,6 +34,9 @@ jobs.push([here("scan-keeps.mjs"), dir]);
 jobs.splice(12, 0, ...[...KINDS.keys(), "public"].map((kind) => [here("scans.mjs"), dir, out, chrome, String(kind)]), [here("scan-ways.mjs"), dir, out, chrome]);
 jobs.push([here("saves.mjs"), dir]);
 jobs.push([here("lost.mjs"), dir]);
+const total = jobs.length;
+jobs.splice(0, total, ...jobs.filter((_, i) => i % parts === part - 1));
+console.log(`part ${part} of ${parts}: ${jobs.length} of ${total} tests`);
 let failed = 0;
 const worker = async () => {
   for (let job = jobs.shift(); job; job = jobs.shift()) {

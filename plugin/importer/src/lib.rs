@@ -41,6 +41,13 @@ fn report(page: &Page, pages: usize, painted: bool) -> Value {
             "A font of this PDF could not be read. Compare the numbers with the PDF.",
         ));
     }
+    if page.unsure > 0 {
+        items.push(missing(
+            "unsure",
+            "Some lines may not be right",
+            "The PDF may hide them, or gives them no place on the sheet. Compare the lines with the picture.",
+        ));
+    }
     if !painted {
         items.push(missing(
             "picture",

@@ -62,6 +62,41 @@ fn the_report_is_one_short_line() {
     }
 }
 
+/// One page of 600 x 400 units with this content.
+fn made(page: &str, content: &str) -> Vec<u8> {
+    format!(
+        "%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n\
+         2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n\
+         3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 400] /Contents 4 0 R {page} >>\nendobj\n\
+         4 0 obj\n<< /Length {} >>\nstream\n{content}\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n",
+        content.len()
+    )
+    .into_bytes()
+}
+
+/// `UserUnit`: how many points of 1/72 inch one unit of the page is.
+#[test]
+fn the_sheet_has_the_size_of_the_paper() {
+    let opened = open(made("/UserUnit 10", "0 0 m 600 400 l S")).expect("opened");
+    let design: Value = serde_json::from_str(&opened.design).expect("JSON");
+    let width = design["canvases"][0]["width"].as_f64().expect("a width");
+    assert!((width - 6000.0 / 72.0 * 25.4).abs() < 0.01, "{width}");
+    let end = &design["features"][0]["sketch"]["points"][2]["pos"][0];
+    assert!(
+        (end.as_f64().expect("a place") - width).abs() < 0.01,
+        "{end}"
+    );
+}
+
+#[test]
+fn lines_that_may_be_wrong_are_said() {
+    let rule = "/Resources << /Properties << /Rule << /Type /OCMD >> >> >>";
+    let content = "0 0 m 60 40 l S /OC /Rule BDC 0 0 m 40 60 l S EMC";
+    let report = open(made(rule, content)).expect("opened").report;
+    assert_eq!(report["items"][0]["code"], "unsure");
+    assert_eq!(report["items"][1], Value::Null);
+}
+
 #[test]
 fn a_picture_is_refused() {
     let why = open(drawing("scans/pivot.png"))

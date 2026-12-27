@@ -1,12 +1,12 @@
 // Opens and paints the drawing, in a worker of its own (#2): a PDF with pdf.js (Mozilla, Apache-2.0,
 // its public API), a picture with the browser. A drawing is hostile input: when it takes too long,
 // the page ends this worker (engine.js) and stays alive. No scripts of a PDF run: the part of pdf.js
-// that could run them is not in the page. PNG and JPEG headers: W3C PNG specification, ITU-T T.81.
-// Original code.
+// that could run them is not in the page. Original code.
 
 let limits;
 let pdfjs = null;
 let reader = null; // content.js and read.js
+let pictures = null; // pictures.js
 let data = null; // of pdf.js: name -> bytes
 let open = null; // {kind, bytes, doc, page, turning, picture, task}; page: the last one that was shown
 
@@ -71,6 +71,7 @@ async function init({ scripts, engine, limits: l }) {
   await import(scripts.worker); // pdf.js then does its reading in this same worker
   pdfjs = await import(scripts.main);
   reader = { ...(await import(scripts.content)), ...(await import(scripts.read)) };
+  pictures = await import(scripts.pictures);
 }
 
 async function openPdf() {
@@ -92,38 +93,29 @@ async function openPdf() {
   }).promise;
 }
 
-function pngSize(b) {
-  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  if (b.length < 33 || v.getUint32(12) !== 0x49484452) throw new Plain("This PNG picture is damaged.");
-  return [v.getUint32(16), v.getUint32(20)];
-}
-
-function jpegSize(b) {
-  for (let i = 2; i + 9 < b.length;) {
-    if (b[i] !== 0xff) break;
-    const marker = b[i + 1];
-    if (marker === 0xff) { i += 1; continue; }
-    const sof = marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker);
-    if (sof) return [b[i + 7] * 256 + b[i + 8], b[i + 5] * 256 + b[i + 6]];
-    i += 2 + b[i + 2] * 256 + b[i + 3];
-  }
-  throw new Plain("This JPEG picture is damaged.");
-}
-
 // The largest picture of w x h that stays in memory for the whole page.
 const reduce = (w, h) => Math.min(1, limits.side / Math.max(w, h), Math.sqrt(limits.base / (w * h)));
 
+function fits(w, h) {
+  if (w * h <= limits.pixels) return;
+  throw new Plain(`This picture is too large: ${w} x ${h} pixels. The page opens up to ${Math.floor(limits.pixels / 1e6)} million pixels. Save it smaller and try again.`);
+}
+
 async function openPicture() {
-  const [w, h] = open.kind === "png" ? pngSize(open.bytes) : jpegSize(open.bytes);
-  if (!w || !h) throw new Plain("This picture is damaged: it has no size.");
-  if (w * h > limits.pixels) {
-    throw new Plain(`This picture is too large: ${w} x ${h} pixels. The page opens up to ${Math.floor(limits.pixels / 1e6)} million pixels. Save it smaller and try again.`);
-  }
+  const { kind, bytes } = open;
+  const name = pictures.NAMES[kind];
+  const [w, h] = pictures.sizeOf(kind, bytes) ?? [];
+  if (!w || !h) throw new Plain(`This ${name} picture is damaged.`);
+  fits(w, h);
   try {
-    open.picture = await createImageBitmap(new Blob([open.bytes], { type: `image/${open.kind}` }));
+    open.picture = await createImageBitmap(new Blob([bytes], { type: `image/${kind}` }));
   } catch {
+    if (["heic", "avif"].includes(kind)) {
+      throw new Plain(`Your browser cannot show this ${name} picture. Open it in a program that shows it and save or export it there as PNG or JPEG, or take a screenshot of it and paste that here.`);
+    }
     throw new Plain("This picture is damaged, or your browser cannot open it. Open it in a picture program, save it again as PNG and try that.");
   }
+  fits(open.picture.width, open.picture.height); // what the file said may not be true
 }
 
 const hex = (buffer) => [...new Uint8Array(buffer)].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -137,7 +129,7 @@ async function start({ bytes, kind }) {
   if (pages > limits.pages) {
     throw new Plain(`This PDF has ${pages} pages. The page opens up to ${limits.pages}. Save the page with your drawing as a PDF of its own and try that.`);
   }
-  return { sha256, kind, pages };
+  return { sha256, kind, pages, several: Boolean(open.picture) && pictures.several(kind, open.bytes) };
 }
 
 async function paint(c, matrix, sheet = open.page) {

@@ -89,7 +89,7 @@ await test("a scan that is turned by hand is read again", {}, async (h) => {
   assert.equal((await numbers(h)).filter((v) => v === 75).length, 1, "it is there once");
   assert.notDeepEqual(await numbers(h), [34, 43, 60, 75, 120], "on its head it reads something else");
   await step(h, 1);
-  assert.match(await h.text("scale-now"), /not set yet/, "the scale came from the reading before");
+  assert.match(await h.text("scale-now"), /The scale is set: the marked length is 120 mm/, "no reading changes a scale that is set");
   // And back.
   await h.click("turn-left");
   await h.click("turn-left");

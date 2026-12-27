@@ -60,7 +60,9 @@ export function pngOf({ w, h, g }) {
 
 const MM = 72 / 25.4;
 // A sheet with only these lengths on it, in millimeters, drawn `scale` times as large: `level` ones above each other, `upright` ones beside
-// each other, read from below. `words`: [x, y, size, text], from the lower left corner in points.
+// each other, read from below. `words`: [x, y, size, text, turn], from the lower left corner in points; turn: UP, HEAD_DOWN.
+export const UP = "0 1 -1 0"; // on its side, read from below
+export const HEAD_DOWN = "-1 0 0 -1";
 export function sheetOf({ level = [], upright = [], words = [], scale = 1 }) {
   const out = ["0.8 w"];
   const text = (x, y, size, t, turn = "1 0 0 1") => out.push(`BT /F1 ${size} Tf ${turn} ${x.toFixed(2)} ${y.toFixed(2)} Tm (${t}) Tj ET`);
@@ -76,8 +78,8 @@ export function sheetOf({ level = [], upright = [], words = [], scale = 1 }) {
     const [y0, y1, x] = [60, 60 + v * scale * MM, 580 + 40 * i];
     line(x, y0, x, y1);
     for (const [y, way] of [[y0, 1], [y1, -1]]) [head(x, y, [0, way]), line(x - 4, y, x + 8, y)];
-    text(x - 4, (y0 + y1) / 2 - 3.9 * String(v).length, 14, v, "0 1 -1 0");
+    text(x - 4, (y0 + y1) / 2 - 3.9 * String(v).length, 14, v, UP);
   });
-  for (const [x, y, size, t] of words) text(x, y, size, t);
+  for (const word of words) text(...word);
   return pages(1, out.join("\n"), { box: "0 0 842 595", resources: "/Font << /F1 4 0 R >>", more: ["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"] });
 }

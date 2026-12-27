@@ -1,10 +1,10 @@
-// Which way up a scan stands (#5, #6): a sheet with nothing on it but 6, 8, 9, 0 and 1 is read right in each of the four
-// ways it can lie, or the page asks; one that reads the same on its head is always asked. And pictures that are light on
+// Which way up a scan stands (#5, #6): only words prove it. A sheet of numbers alone is always asked, and so is a word on
+// its side beside more numbers that are level; then the sheet is read as the person says. And pictures that are light on
 // dark, or nearly all ink, are done soon. Usage: node web/tests/scan-ways.mjs <built page> <folder> [chrome].
 // Original code, no packages.
 
 import assert from "node:assert/strict";
-import { painter, readScan, recognizer, sheetOf } from "./scan-hands.mjs";
+import { painter, readScan, recognizer, sheetOf, UP } from "./scan-hands.mjs";
 import { darkened, quartered } from "./scan-worse.mjs";
 
 const recognize = await recognizer();
@@ -32,13 +32,10 @@ try {
     for (const turn of [0, 1, 2, 3]) check(`only 6, 8, 9, 0 and 1, ${dpi} dpi, turned by ${90 * turn}`, () => {
       const pic = quartered(clean, turn);
       const got = readScan(pic, page(pic, dpi), recognize);
-      if (got.state === "way") {
-        assert.deepEqual(got.sizes, []);
-        return "asks";
-      }
-      assert.equal(quarter(got), turn, `read ${values(got)}`);
-      assert.deepEqual(values(got), all);
-      return `right, by ${got.proof}`;
+      assert.equal(got.state, "way", `says ${values(got)}, by ${got.proof}`);
+      assert.deepEqual([got.sizes, got.others], [[], []]);
+      assert.equal(quarter(got), turn, "the question shows it upright, because its lengths agree so");
+      assert.deepEqual(values(readScan(pic, page(pic, dpi), recognize, turn)), all);
     });
   }
 
@@ -52,6 +49,24 @@ try {
     // The person says how it stands: then it is read so.
     assert.deepEqual(values(readScan(pic, page(pic, 200), recognize, turn)), [88, 609, 689, 808, 888, 906]);
   });
+
+  // The digits prove which way round the numbers of one direction stand, not which of the two directions is level: that
+  // is asked. So it is with a word on its side beside more numbers that are level.
+  for (const [name, what] of [
+    ["3, 4 and 7 on their side", { level: [128, 166, 58, 54], upright: [74, 63, 106] }],
+    ["3, 4 and 7 both ways", { level: [134, 73, 47], upright: [74, 43, 37] }],
+    ["numbers in one direction only", { level: [134, 73, 47, 143] }],
+    ["a word on its side", { level: [128, 166, 58, 54, 98], words: [[700, 200, 14, "DRILL THRU", UP]] }],
+  ]) {
+    const clean = await drawn("level", what, 150);
+    for (const turn of [0, 1, 2, 3]) check(`which direction is level, ${name}, turned by ${90 * turn}`, () => {
+      const pic = quartered(clean, turn);
+      const got = readScan(pic, page(pic, 150), recognize);
+      assert.equal(got.state, "way", `says ${values(got)}, turned by ${90 * quarter(got)}, by ${got.proof}`);
+      assert.deepEqual([got.sizes, got.others], [[], []]);
+      return `asks, and shows it ${quarter(got) === turn ? "upright" : "turned"}`;
+    });
+  }
 
   // Light on dark, as large as a screen: read in seconds, and right.
   const plate = await drawn("dark", { level: [120, 75, 43], words: [[600, 40, 12, "MATERIAL STEEL"], [600, 60, 12, "SCALE 1:1"]] }, 170);

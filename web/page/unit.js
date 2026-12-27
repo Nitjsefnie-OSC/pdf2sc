@@ -24,7 +24,7 @@ function lastTime() {
 }
 
 // The unit that a page says: by name, or because title block and lengths agree in this one only (read.js, weigh).
-const ownOf = (result) => result?.unit ?? (result?.scale.state === "unit" ? result.scale.unit : null);
+export const ownOf = (result) => result?.unit ?? (result?.scale.state === "unit" ? result.scale.unit : null);
 
 // {unit, unit_from} for a page (docs/format.md). `result`: what was read on it. `before`: the drawing as it was on
 // another page of the same file. What the person chose there counts here too, and what stood there is no guess. Without
@@ -77,7 +77,11 @@ export function why({ unit, unit_from: from }, result) {
   if (filled && !own) return { text: [from === "last_time" && "As last time.", result ? missing(result) : "Please check."].filter(Boolean).join(" "), warning: result?.foreign ? against(unit, result) : "", check: true };
   const warning = against(unit, result);
   let read = "From the drawing.";
-  if (own && own !== unit) read = "From the drawing, as it was read before.";
+  if (result?.scan && own !== unit) {
+    // Read from the scan before it was turned, or in a saved work. A new reading does not change it (scan-kept.js).
+    if (from === "drawing" && own) return { text: `As the page read it from the scan before, but now it reads ${WORDS[own]}. Which one is right?`, warning, check: true };
+    read = "As the page read it from the scan before, please check.";
+  } else if (own && own !== unit) read = "From the drawing, as it was read before.";
   else if (own && !result.unit) read = "From the drawing: only with it the lengths fit the scale.";
   else if (own) read = result.scan ? "As the page read it from the scan, please check." : fromDrawing(result);
   else if (result) read = "From the drawing, but not from this page.";

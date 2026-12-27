@@ -1,7 +1,8 @@
-// Which way up a scan stands (#5, #6). Each row of letters is read both ways round, and only a sign that a sheet on its
-// head cannot give counts: whole words of a drawing, digits that have only one way up (3, 4, 7), and numbers that agree
-// with their lines and with each other. How sure the text recognition is counts for nothing. Without a sign the person
-// is asked. Original code.
+// Which way up a scan stands (#5, #6). Each row of letters is read both ways round, and only whole words of a drawing
+// prove it, when most rows lie as they do. Digits with one way up (3, 4, 7) and numbers that agree with their lines say
+// which way round the rows of one direction stand, but not which of the two directions is level: they only choose what
+// the question shows first. How sure the text recognition is counts for nothing. Without a proof the person is asked.
+// Original code.
 
 import { digitsLike } from "./scan-digits.js";
 import { piecesIn, readRow } from "./scan-letters.js";
@@ -15,8 +16,8 @@ NAME NOTE NOTES NUMBER ONLY OTHERWISE OUTSIDE PART PIECE PITCH PLACES PLATE PROJ
 SCALE SECTION SHAFT SHARP SHEET SIDE SIZE SLOT SPACED SPECIFIED SPOTFACE STAINLESS STEEL SUPPORT SURFACE TAPER THICK THREAD THREADS
 THROUGH THRU TITLE TOLERANCE TOLERANCES TREATMENT TYPE TYPICAL UNLESS UNSPECIFIED VIEW WEIGHT WIDTH WITH`.split(/\s+/));
 const SAMPLE = 14; // rows of each direction that are searched for words
-const ALL = 160; // rows that are read when the numbers have to prove it
-const ENOUGH = { letters: 5, figures: 3, fit: 3 };
+const ALL = 160; // rows that are read when the numbers have to say it
+const ENOUGH = { letters: 5, figures: 3 };
 
 const LONG = [...WORDS].filter((w) => w.length > 4).sort((a, b) => b.length - a.length);
 
@@ -54,8 +55,8 @@ function proven([a, b], enough, times) {
 const PAIRS = [[0, 0], [0, 1], [1, 1], [1, 0]];
 
 // `got`: the rows of a sheet as it lies; `fitOf(rows)`: {fit, sizes}, how many of its lengths agree with each
-// other and how many sizes there are, when these rows are read so. Returns {quarter, proof}: proof is "words", "figures",
-// "fit", "no size" (in no way round there is one, so nothing has to be asked) or null, then the quarter is a guess.
+// other and how many sizes there are, when these rows are read so. Returns {quarter, proof}: proof is "words", "no size"
+// (in no way round there is one, so nothing has to be asked) or null, then the quarter is a guess.
 export function wayUp({ pic, id, cap, words }, recognize, fitOf) {
   const count = (w) => w.items.filter((p) => p.role !== "small").length;
   const groups = [false, true].map((up) => words.filter((w) => w.up === up && count(w) > 0).sort((a, b) => count(b) - count(a)));
@@ -84,20 +85,22 @@ export function wayUp({ pic, id, cap, words }, recognize, fitOf) {
     return n + (ways[i] === PAIRS[quarter][i] ? share : typeof ways[i] === "number" ? 0 : share / 2);
   }, 0));
   const order = [0, 1, 2, 3].sort((a, b) => good[b] - good[a] || a - b);
-  const clear = good[order[0]] > 1.1 * good[order[1]];
   const signs = { said, drawn, ways, good };
   if (ways.includes("both")) return { quarter: order[0], proof: null, signs };
-  if (ways.some((w) => typeof w === "number") && clear) return { quarter: order[0], proof: said.some((s) => Math.max(...s) >= ENOUGH.letters) ? "words" : "figures", signs };
+  // The words have to stand in one direction, and at least as many letters and digits lie that way as the other.
+  const most = said.map((s) => Math.max(...s));
+  const i = most[0] >= most[1] ? 0 : 1;
+  if (proven(said[i], ENOUGH.letters, 4) !== null && most[i] >= 4 * most[1 - i] && weight[i] >= weight[1 - i]) {
+    return { quarter: [0, 1, 2, 3].find((quarter) => level(quarter) === i && PAIRS[quarter][i] === ways[i]), proof: "words", signs };
+  }
 
-  // Only digits that look like digits on their head too: the numbers have to agree with their lines.
+  // The guess: the way in which most numbers agree with their lines.
   if (words.length <= ALL) {
     const tried = PAIRS.map((pair) => fitOf([0, 1].flatMap((i) => groups[i].map((w) => both(w)[pair[i]]).filter(Boolean))));
     const fit = tried.map((t) => t.fit);
     if (tried.every((t) => !t.sizes)) return { quarter: order[0], proof: "no size", signs };
     signs.fit = fit;
     const [best] = [0, 1, 2, 3].sort((a, b) => fit[b] - fit[a] || good[b] - good[a]);
-    const against = ways.some((w, i) => typeof w === "number" && level(best) === i && w !== PAIRS[best][i]);
-    if (!against && fit[best] >= ENOUGH.fit && fit[best] >= 3 * fit[(best + 2) % 4]) return { quarter: best, proof: "fit", signs };
     return { quarter: best, proof: null, signs };
   }
   return { quarter: order[0], proof: null, signs };

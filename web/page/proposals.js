@@ -7,9 +7,10 @@ import { distance } from "./geometry.js";
 import { agrees, flags, isOpen, perPage } from "./judge.js";
 import { ALONE, UNFIT } from "./read.js";
 import { HARMLESS, together } from "./read-words.js";
+import { keptAt, unlikeKept } from "./scan-kept.js";
 import { askScan, limits, quarterOf } from "./scan-page.js";
 import { firstUnit, overall, WORDS } from "./unit.js";
-import { plain, showCount, showTolerance, showValue, unitSign } from "./values.js";
+import { inFull, plain } from "./values.js";
 import { $, app, ask, isChanged, say } from "./work.js";
 
 export const SURE = 0.8; // below this a proposal is not confirmed together with others
@@ -27,7 +28,8 @@ export function nameOf({ reference, words }) {
 // need a look of their own, absent: sizes that are read here but not in a saved work, over, before}, or null.
 // pieces: Map(id -> the piece of a scan where it stands). `fresh`: a new work. A saved one holds what the person kept, and
 // gets nothing added. `other`: the drawing as it was on the page before. `kept`: the reading before this one, when a scan
-// was turned by hand and is read again (scan-again.js).
+// was turned by hand and is read again (scan-again.js): then unit, scale and all that is in the list stay, and differs has
+// what is read there now: Map(size -> question). unread: no reading of this work has given anything yet.
 export function propose(work, result, fresh = true, other = undefined, kept = null) {
   const { drawing, dimensions } = work;
   const hints = new Map();
@@ -36,12 +38,13 @@ export function propose(work, result, fresh = true, other = undefined, kept = nu
   const looks = new Set();
   const absent = [];
   const pieces = new Map();
-  const made = new Map(); // id -> the proposal as it was made
+  const differs = new Map();
+  const unread = Boolean(result.none) && (kept ? kept.unread : fresh);
   // quarter: which way up a scan was read; null: it was not.
-  app.reading = { result, hints, places, pieces, looks, absent, made, over: 0, before, quarter: result.scan && result.none !== "way" ? quarterOf(result.turn) : null };
+  app.reading = { result, hints, places, pieces, looks, absent, differs, unread, over: 0, before, quarter: result.scan && result.none !== "way" ? quarterOf(result.turn) : null };
+  app.said = kept ? app.said ?? app.result?.scale.said ?? null : null;
   app.result = result;
-  if (kept) giveUnit(work, result, drawing.unit_from === "person" ? drawing : undefined);
-  else if (fresh) giveUnit(work, result, other);
+  if (kept ? kept.unread && !dimensions.length && !drawing.scale : fresh) giveUnit(work, result, kept ? drawing : other);
   if (result.state !== "read") return;
   // What stays from the reading before keeps its place, and is not proposed a second time.
   const stays = kept ? dimensions.map((d) => ({ d, box: kept.places.get(d.id) })) : [];
@@ -55,7 +58,12 @@ export function propose(work, result, fresh = true, other = undefined, kept = nu
     if (!result.scan) drawing.title_block.scale ??= result.scale.said?.text ?? null; // from a scan only when the person takes it
   }
   for (const s of result.sizes) {
-    if (stays.some(({ d, box }) => (box ? within(s.at, box) : marked(d, s, drawing.page)))) continue;
+    const there = keptAt(stays, s, drawing.page);
+    if (there) {
+      const now = unlikeKept(there, s);
+      if (now) differs.set(there, now);
+      continue;
+    }
     const old = dimensions.find((d) => d.read_by.who === "reader" && same(d, s) && !hints.has(d.id));
     if (!old && !fresh) {
       if (!dimensions.some((d) => d.read_by.who === "person" && d.kind === s.kind && d.value === s.value)) absent.push({ why: "absent", text: [s.text, s.words].filter(Boolean).join(" "), box: s.box });
@@ -88,7 +96,6 @@ export function propose(work, result, fresh = true, other = undefined, kept = nu
       app.reading.first = true;
       dimensions.push(d);
       last += 1;
-      made.set(d.id, JSON.stringify(d));
     }
     const other = old && !old.confirmed ? unlike(old, s) : null;
     hints.set(d.id, other ? [other, ...s.hints] : s.hints);
@@ -110,13 +117,6 @@ function unlike(d, s) {
 }
 
 const same = (d, s) => d.kind === s.kind && d.points.length === s.points.length && (d.points.length ? d.points.every((p, i) => distance(p, s.points[i]) < 0.1) : (d.corrected_from?.text ?? d.text) === s.text);
-
-// Has the person marked this size already: the same number at the same place? Another one like it is still proposed.
-const centre = (points) => [0, 1].map((i) => points.reduce((n, p) => n + p[i], 0) / points.length);
-const marked = (d, s, page) => d.kind === s.kind && d.value === s.value && d.points.length > 0 && s.points.length > 0 && distance(centre(d.points), centre(s.points)) < 0.02 * Math.max(page.width, page.height);
-
-// Is the point inside the box around these corners?
-const within = ([x, y], box) => [[x, 0], [y, 1]].every(([v, i]) => v >= Math.min(...box.map((p) => p[i])) && v <= Math.max(...box.map((p) => p[i])));
 
 // The numbers stay, only their unit is another one. A scale that was worked out from the title block (1:2) is no number
 // of the drawing: it is worked out again.
@@ -146,8 +146,6 @@ function useLines(work) {
   else work.drawing.scale = factorScale(work.drawing, perPoint);
 }
 
-export const endsOf = ({ scale }) => scale && JSON.stringify([scale.from, scale.to]);
-
 // The scale as a number: a level line over most of the page. Its length stands nowhere on the drawing.
 const across = ({ page: { width, height } }) => [10, 90].map((part) => [Math.round(width * part) / 100, Math.round(height * 50) / 100]);
 function factorScale(drawing, perPoint) {
@@ -156,9 +154,10 @@ function factorScale(drawing, perPoint) {
   return { from, to, distance: Number(text), text };
 }
 
-// The scale that the title block says, in the unit of the drawing; null when it says none.
+// The scale that the title block says, in the unit of the drawing; null when it says none. app.said: what it said when the
+// scale was set, before a scan was read again.
 function wordsScale(drawing) {
-  const said = app.result?.scale.said;
+  const said = app.said ?? app.result?.scale.said;
   return said ? factorScale(drawing, (((drawing.unit === "inch" ? 1 : 25.4) / 72) * said.to) / said.of) : null;
 }
 
@@ -274,10 +273,10 @@ function use(which) {
     setUnit(work, scale.unit);
     work.drawing.unit_from = "person";
   }
+  app.said = scale.said ?? null;
   if (which === "lines") useLines(work);
   else work.drawing.scale = wordsScale(work.drawing);
   if (reading.result.scan && which === "words") work.drawing.title_block.scale ??= scale.said.text;
-  reading.scale = endsOf(work.drawing); // when it still has these ends, it came from the reading
 }
 
 // The list in three parts: what needs a look, what fits, what is confirmed. null: all was marked by hand.
@@ -286,7 +285,8 @@ export function parts(dimensions, drawing) {
   const [look, fit, done] = [[], [], []];
   dimensions.forEach((d, i) => {
     const open = isOpen(flags(d, drawing));
-    if (!open) done.push([d, i]);
+    if (app.reading?.differs.has(d)) look.push([d, i]);
+    else if (!open) done.push([d, i]);
     else if (mayConfirm(d, drawing) || (d.kind === "note" && !d.doubtful && !d.confirmed && !app.reading?.looks.has(d.id))) fit.push([d, i]);
     else look.push([d, i]);
   });
@@ -299,11 +299,9 @@ export const mayConfirm = (d, drawing) => !d.confirmed && d.read_by.who === "rea
   && Boolean(app.reading?.hints.has(d.id)) && !app.reading.looks.has(d.id) && agrees(d, drawing) === true
   && flags(d, drawing).every(({ flag }) => ["unconfirmed", "corrected"].includes(flag));
 
-// Why the page doubts a proposal, for its row; without what the row says already (judge.js).
-export const hintsOf = (d) => (d.read_by.who === "reader" && !d.confirmed ? (app.reading?.hints.get(d.id) ?? []).filter((h) => h !== ALONE && h !== UNFIT) : []);
-
-// A size with all that the list knows about it: 4 x Ø9 +0.1 0 (THRU).
-const inFull = (d) => [showCount(d), showValue(d).replace(unitSign(d.unit), ""), showTolerance(d.tolerance), d.name ? `(${d.name})` : ""].filter(Boolean).join(" ");
+// Why the page doubts a proposal, for its row; without what the row says already (judge.js). Of a size that stays: what is
+// read there now.
+export const hintsOf = (d) => (app.reading?.differs.has(d) ? [app.reading.differs.get(d)] : d.read_by.who === "reader" && !d.confirmed ? (app.reading?.hints.get(d.id) ?? []).filter((h) => h !== ALONE && h !== UNFIT) : []);
 
 export function showConfirm() {
   const n = app.work.dimensions.filter((d) => mayConfirm(d, app.work.drawing)).length;

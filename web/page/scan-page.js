@@ -4,6 +4,7 @@
 
 import * as engine from "./engine.js";
 import { tidyTurn, turnedSize, viewMatrix } from "./geometry.js";
+import { otherScale } from "./scan-kept.js";
 import { WORDS } from "./unit.js";
 import { $, app, say } from "./work.js";
 
@@ -107,12 +108,14 @@ export function askScan({ result }, begin, paper) {
   const { said, fit, of, state, perPoint } = result.scale;
   const { unit } = app.work.drawing; // a press sets the scale in this one; why it is this one stands below (unit.js)
   const start = `${begin} A scan can be misread: compare each number with its piece of the picture.`;
+  const lines = ["lines", `Set the scale from the lengths, in ${WORDS[unit]}`];
+  if (otherScale(app.work.drawing, result)) return [`${start} The scale that is set is not the one that ${fit} of ${of} lengths of this scan say${paper}. It stays as it is until you change it. Which one is right?`, [lines]];
   if (app.work.drawing.scale) return [`${start} The scale is set.`, []];
   const title = said ? `The title block seems to say ${said.text}. ` : "";
   const words = ["words", `Use ${said?.text}, in ${WORDS[unit]}`];
   if (perPoint && state !== "words") {
     const known = state === "differ" ? [words] : [];
-    return [`${start} ${title}${fit} of ${of} lengths agree with each other${state === "differ" ? `, but not with that${paper}` : paper}. Is that right?`, [["lines", `Set the scale from the lengths, in ${WORDS[unit]}`], ...known]];
+    return [`${start} ${title}${fit} of ${of} lengths agree with each other${state === "differ" ? `, but not with that${paper}` : paper}. Is that right?`, [lines, ...known]];
   }
   if (state === "words") return [`${start} ${title}No line could check it. Use it?`, [words]];
   return [`${start} ${title}${title ? "That alone sets no scale here" : "No scale was found"}: mark a known length below.`, []];

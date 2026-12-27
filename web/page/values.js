@@ -163,3 +163,6 @@ export function showValue(d) {
   if (/^[\d.,]+$/.test(text) && saysValue(d)) return `${before}${text}${unitSign(d.unit)}`;
   return `${d.text.trim()} (${plain(d.value)}${unitSign(d.unit)})`;
 }
+
+// A size with all that the list knows about it: 4 x Ø9 +0.1 0 (THRU).
+export const inFull = (d) => [showCount(d), showValue(d).replace(unitSign(d.unit), ""), showTolerance(d.tolerance), d.name ? `(${d.name})` : ""].filter(Boolean).join(" ");

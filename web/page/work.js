@@ -17,6 +17,7 @@ export const app = {
   step: 1,
   reading: null, // what the page read by itself (proposals.js)
   result: null, // what stands on this page (read.js), also after the readings are put away: the unit and the scale need it
+  said: null, // the scale of the title block that was in use before a scan was read again (proposals.js)
   task: null, // {kind, hints, need, full(points), moved(points), stopped(), stop, from}: what the points are for; from: the pressed button
 };
 

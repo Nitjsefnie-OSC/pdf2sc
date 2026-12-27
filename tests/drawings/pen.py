@@ -162,11 +162,11 @@ class Sheet:
             self.out.append(f"0.35 w [] 0 d {u1:.3f} {v1:.3f} m {x:.3f} {y:.3f} l {u2:.3f} {v2:.3f} l S")
 
     # The truth
-    def know(self, kind, value, x, y, points=None, tolerance=None, count=1, fits=True, reference=False, circle=None, told=None):
-        """`told`: what the reader has to tell besides the size, as it stands on the drawing."""
+    def know(self, kind, value, x, y, points=None, tolerance=None, count=1, fits=True, reference=False, circle=None, told=None, asks=None):
+        """`told`: what the reader has to tell besides the size, as it stands on the drawing; `asks`: does it have to ask for a look?"""
         self.sizes.append({"kind": kind, "value": value, "at": self.shown(x, y), "tolerance": tolerance, "count": count, "fits": fits, "reference": reference, "words": told,
                            "points": points and [self.shown(*p) for p in points],
-                           "circle": circle and [*self.shown(circle[0], circle[1]), round(circle[2] * self.printed, 2)]})
+                           "circle": circle and [*self.shown(circle[0], circle[1]), round(circle[2] * self.printed, 2)], **({} if asks is None else {"asks": asks})})
 
     def aside(self, words, right=None, up=0, size=None, told=None, **truth):
         """A text of its own beside the number that was drawn last, `right` points behind its end (0.8 of the letters)."""
@@ -182,9 +182,9 @@ class Sheet:
         self.sizes.append({"kind": "note", "about": about, "at": self.shown(x + self.wide(words, size) / 2, y + 3)})
 
     # Dimensions
-    def across(self, a, b, off, words, value, kind="length", stack=None, narrow=False, side=1, **truth):
+    def across(self, a, b, off, words, value, kind="length", stack=None, rows=(0.5, -0.42), narrow=False, side=1, **truth):
         """A dimension between two points of the part, its line `off` points away; the words beside or in it.
-        `stack`: two texts above each other behind the words. `narrow`: arrows from outside, words beyond."""
+        `stack`: two texts above each other behind the words, `rows`: how high they stand, in letters. `narrow`: arrows from outside, words beyond."""
         (x1, y1), (x2, y2) = self.at(*a), self.at(*b)
         long = math.hypot(x2 - x1, y2 - y1)
         c, s = (x2 - x1) / long, (y2 - y1) / long
@@ -227,7 +227,7 @@ class Sheet:
         co, si = math.cos(math.radians(turn)), math.sin(math.radians(turn))
         if stack:
             u = self.wide(words) + (1 if words else 0)
-            for t, v in zip(stack, (0.5 * em, -0.42 * em)):
+            for t, v in zip(stack, (v * em for v in rows)):
                 self.text(x + u * co - v * si, y + u * si + v * co, t, em * 0.8, turn)
         self.know(kind, value, x + width / 2 * co - 0.35 * em * si, y + width / 2 * si + 0.35 * em * co, [p, q], **truth)
 

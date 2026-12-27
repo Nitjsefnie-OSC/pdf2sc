@@ -93,7 +93,10 @@ function place(rows, x, y) {
       }
       if (Array.isArray(part)) {
         step = 25;
-        const both = part.map((t, i) => put(t, at, y + (i ? 5.5 : -5.5)));
+        // The size stands between the two rows, or on one of them (#61).
+        const [up, down] = /^[+-]/.test(part[0]) ? pick([[-5.5, 5.5], [0, 11], ...(row === rows[0] ? [[-11, 0]] : [])]) : [-5.5, 5.5];
+        const both = part.map((t, i) => put(t, at, y + (i ? down : up)));
+        if (!down) step = 14; // the next row follows the lowest one
         out.push(...both);
         at += Math.max(...both.map((t) => t.width)) + pick([1.5, 3, 5]);
         last = null;

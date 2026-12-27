@@ -361,6 +361,7 @@ DRAWINGS = {"01-plate": plate, "02-bracket": bracket, "03-shaft": shaft, "04-tol
             "15-shop-sheet": lambda: shop.draw(Sheet, title, (O, DEG, DOWN, CBORE))}
 # What the page must say about the scale: [state, unit].
 SCALES = {"07-printed-smaller": ["differ", "inch"], "11-no-scale": ["lines", None]}
+INCHES = {"02-bracket", "03-shaft", "10-two-units", "15-shop-sheet"}
 STYLES = {
     "filled arrows": {"arrows": "fill"}, "open arrows": {"arrows": "open"}, "slashes": {"arrows": "slash"}, "short and wide arrows": {"arrows": "wide"},
     "signs as letters": {"signs": "text"}, "signs as lines": {"signs": "drawn"}, "signs as short strokes": {"signs": "strokes"}, "signs as strokes, twice": {"signs": "twice"},
@@ -388,8 +389,7 @@ def write(out):
     for name, draw in DRAWINGS.items():
         s = draw()
         (out / f"{name}.pdf").write_bytes(s.pdf())
-        inch = name in ("02-bracket", "03-shaft", "10-two-units", "15-shop-sheet")
-        truth[name] = {"about": " ".join((draw.__doc__ or shop.draw.__doc__).split()), "scale": SCALES.get(name, ["differ" if s.printed != 1 else "agree", "inch" if inch else "mm"]), "sizes": s.sizes}
+        truth[name] = {"about": " ".join((draw.__doc__ or shop.draw.__doc__).split()), "scale": SCALES.get(name, ["differ" if s.printed != 1 else "agree", "inch" if name in INCHES else "mm"]), "sizes": s.sizes}
     # One line for each size, so that a person can compare it with the drawing.
     lines = lambda sizes: ",\n".join("   " + json.dumps(s, ensure_ascii=False) for s in sizes)
     parts = [f' "{name}": {{\n  "about": {json.dumps(t["about"])},\n  "scale": {json.dumps(t["scale"])},\n  "sizes": [\n{lines(t["sizes"])}\n  ]\n }}' for name, t in truth.items()]

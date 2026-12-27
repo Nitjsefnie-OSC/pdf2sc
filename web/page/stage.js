@@ -9,15 +9,20 @@ const REACH = 22; // pixels: half of a finger's 44
 const STEP = 10;
 
 export class Stage {
-  // `on`: tap(point), pick(id or null), move(index, point), cancel(), back(), detail(matrix, w, h).
+  // `on`: tap(point), pick(id or null), move(index, point), cancel(), back(), detail(matrix, w, h),
+  // point(where the next press would be on the screen, or null; the points that are set).
   constructor(canvas, on) {
-    Object.assign(this, { canvas, on, page: null, work: null, sharp: null, cursor: null, loupe: null });
+    Object.assign(this, { canvas, on, page: null, work: null, sharp: null, cursor: null, pointer: null, mouse: null, loupe: null });
     Object.assign(this, { points: [], kind: null, tool: false, chosen: null, places: null, avoid: [], spot: null, down: new Map(), drag: null });
     this.context = canvas.getContext("2d");
     new ResizeObserver(() => this.resize()).observe(canvas);
     canvas.addEventListener("pointerdown", (e) => this.press(e));
     canvas.addEventListener("pointermove", (e) => this.slide(e));
     for (const end of ["pointerup", "pointercancel"]) canvas.addEventListener(end, (e) => this.release(e));
+    // After a tap the browser sends a click of its own to what is then under the finger. The drawing has done all that the
+    // tap is for, and the page may have moved: that click would press what has just appeared there, such as an offer.
+    canvas.addEventListener("touchend", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+    canvas.addEventListener("pointerleave", () => this.set({ pointer: null }));
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
       const lines = e.deltaMode ? 30 : 1;
@@ -31,7 +36,7 @@ export class Stage {
   show(page, work) {
     this.page?.bitmap.close();
     this.sharp?.bitmap.close(); // else it lies over the new page, when both are equally large
-    Object.assign(this, { page, work, sharp: null, cursor: null, points: [], tool: false, chosen: null, spot: null });
+    Object.assign(this, { page, work, sharp: null, cursor: null, pointer: null, points: [], tool: false, chosen: null, spot: null });
     this.resize();
     this.fit();
   }
@@ -138,7 +143,9 @@ export class Stage {
     } else this.sharpen(m, key);
     this.labels = drawMarks(c, m, this.work, { chosen: this.chosen, room: [this.w, this.h], places: this.places, avoid: this.avoid });
     if (this.spot) drawSpot(c, m, this.spot);
-    drawPoints(c, m, this.points, this.kind);
+    const next = this.tool ? this.cursor ?? this.pointer : null;
+    drawPoints(c, m, this.points, this.kind, next);
+    this.on.point(next && apply(m, next), this.points.map((p) => apply(m, p)));
     if (this.cursor) drawCross(c, apply(m, this.cursor));
     if (this.loupe) this.magnify(c);
     this.canvas.dataset.matrix = key; // where the page is on the screen, for the tests
@@ -194,6 +201,7 @@ export class Stage {
     const at = this.where(e);
     this.down.set(e.pointerId, at);
     this.cursor = null;
+    this.follow(e, at);
     if (this.down.size === 1) {
       const m = this.matrix();
       const near = this.points.map((p) => distance(apply(m, p), at));
@@ -202,7 +210,22 @@ export class Stage {
     } else if (this.drag) Object.assign(this.drag, { moved: true, point: -1 }); // two fingers never set a point
   }
 
+  // The place under the mouse. A finger has none: it only touches where it sets a point.
+  follow(e, at) {
+    this.pointer = e.pointerType === "touch" ? null : this.toPage(at);
+  }
+
   slide(e) {
+    if (!this.page) return;
+    // The mouse takes over from the cross of the keys when it moves; a browser also reports one that lies still.
+    const mouse = e.pointerType === "touch" ? null : [e.clientX, e.clientY];
+    const moved = mouse && this.mouse && distance(mouse, this.mouse) > 0;
+    this.mouse = mouse;
+    if (this.tool) {
+      if (moved) this.cursor = null;
+      this.follow(e, this.where(e));
+      this.draw();
+    }
     if (!this.down.has(e.pointerId) || !this.drag) return;
     const before = [...this.down.values()];
     const at = this.where(e);
@@ -235,7 +258,10 @@ export class Stage {
     }
     const { moved, from, point, near } = this.drag;
     Object.assign(this, { drag: null, loupe: null });
+    const focus = document.activeElement;
     if (!moved && e.type === "pointerup" && (point < 0 || (this.tool && near > 8))) this.choose(from);
+    // Without the browser's click a tap would leave the keys in the field where the person has typed.
+    if (!moved && e.pointerType === "touch" && document.activeElement === focus) this.canvas.focus({ preventScroll: true });
     this.draw();
   }
 

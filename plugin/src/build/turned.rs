@@ -2,7 +2,7 @@
 //! hatched section shows cut out of it. Grooves are part of the outline.
 //! Provenance: original code, the same rules as tools/roundtrip/rebuild.py of this repository.
 
-use super::corners::Side;
+use super::corners::{Side, Spot};
 use super::num::Num;
 use super::page::{Group, Line, TOUCH, View, circle, dist, near};
 use super::places::Solver;
@@ -63,6 +63,21 @@ pub fn hatched(groups: &[Group], side: &View) -> bool {
     };
     let whole = groups.iter().filter(|g| !g.dash);
     whole.flat_map(|g| &g.lines).any(slanted)
+}
+
+/// The diameters of a profile in words, from left to right.
+fn diameters(profile: &[Spot]) -> String {
+    let mut wide: Vec<String> = Vec::new();
+    for [_, r] in profile.iter().filter(|p| p[1].value > 0.0) {
+        let text = r.times(2.0).text();
+        if wide.last() != Some(&text) {
+            wide.push(text);
+        }
+    }
+    match wide.as_slice() {
+        [one] => format!("with the diameter {one}"),
+        _ => format!("with the diameters {} from left to right", wide.join(", ")),
+    }
 }
 
 /// The diameters by their half width on the page.
@@ -262,17 +277,10 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
     if let Some(size) = span.only() {
         draft.roles.insert(size, "total_length".into());
     }
-    let mut wide: Vec<String> = Vec::new();
-    for [_, r] in outer.iter().filter(|p| p[1].value > 0.0) {
-        let text = r.times(2.0).text();
-        if wide.last() != Some(&text) {
-            wide.push(text);
-        }
-    }
     draft.will.push(format!(
-        "a turned part {} long, from the outline of the side view turned around its middle, with the diameters {} from left to right",
+        "a turned part {} long, from the outline of the side view turned around its middle, {}",
         span.text(),
-        wide.join(", ")
+        diameters(&outer)
     ));
     script.revolve(&closed(outer), How::New, "outline");
     let bores = bore.len();
@@ -284,9 +292,9 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
         };
         let through = bores == 1 && ends_open == [true, true];
         draft.will.push(if through {
-            format!("a {name} from end to end, as the section shows it")
+            format!("a {name} from end to end, {}", diameters(&places))
         } else {
-            format!("a {name}, as the section shows it")
+            format!("a {name}, {}", diameters(&places))
         });
         script.revolve(&closed(places), How::Cut, &name);
     }
@@ -294,7 +302,7 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
         let name = format!("inner groove {}", n + 1);
         draft
             .will
-            .push(format!("an {name}, as the section shows it"));
+            .push(format!("an {name}, {}", diameters(&places)));
         script.revolve(&polygon(places), How::Cut, &name);
     }
     draft.steps = script.steps;

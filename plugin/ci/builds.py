@@ -156,6 +156,48 @@ def not_like_the_drawing(host):
         assert "Nothing was built" in error and "does not look like the drawing" in error, error
 
 
+def bushing(more=()):
+    """A section and the end of a bushing: 38 long, Ø44, a bore of Ø20 and in it a groove of Ø27 from 14 to 20. 4 points for a mm."""
+    file = part()
+    one = file["dimensions"][0]
+    x = [100, 156, 180, 252]
+    edges = [[x[0], 212, x[3], 212], [x[0], 388, x[3], 388], [x[0], 212, x[0], 388], [x[3], 212, x[3], 388]]
+    for y in (260, 340):
+        edges += [[x[0], y, x[1], y], [x[2], y, x[3], y]]
+    edges += [[x[1], 246, x[2], 246], [x[1], 354, x[2], 354], [x[1], 246, x[1], 354], [x[2], 246, x[2], 354]]
+    hatch = [[x0, y0, x0 + 20, y0 + 20] for y0 in (218, 360) for x0 in (110, 130, 190, 210)]
+    file["drawing"].update(scale={"from": [100, 420], "to": [252, 420], "distance": 38, "text": "38"}, lines=[
+        {"width": 1.4, "dash": "none", "lines": edges, "arcs": [[500, 300, 88, 0, 2 * PI], [500, 300, 40, 0, 2 * PI], *more]},
+        {"width": 0.5, "dash": "none", "lines": hatch, "arcs": []}])
+
+    def size(kind, value, points):
+        n = len(file["dimensions"]) + 1
+        file["dimensions"].append(dict(one, id=f"d{n}", key=f"{n:016x}", kind=kind, value=value, text=f"{'Ø' if kind == 'diameter' else ''}{value}", points=points))
+
+    file["dimensions"] = []
+    size("length", 38, [[x[0], 420], [x[3], 420]])
+    size("length", 14, [[x[0], 440], [x[1], 440]])
+    size("length", 6, [[x[1], 440], [x[2], 440]])
+    size("diameter", 44, [[588, 300], [500, 388], [412, 300]])
+    size("diameter", 20, [[540, 300], [500, 340], [460, 300]])
+    size("diameter", 27, [[222, 300], [168, 354], [114, 300]])
+    return file
+
+
+def inner_groove(host):
+    """A bore with a groove, from a section. The cut for the look is gone again afterwards."""
+    file = bushing()
+    r, error = host.run(opened(file), BUILD, MEASURE, ("inspect.holes", {}), ("parameters.change", {"name": "diameter_3", "expression": "30 mm"}), MEASURE)
+    assert error is None, error
+    words = "a bore from end to end, with the diameters diameter_2 (Ø20 mm), diameter_3 (Ø27 mm), diameter_2 (Ø20 mm) from left to right"
+    assert words in r[0]["part"]["text"], r[0]["part"]
+    assert len(r[2]["bodies"]) == 1, r[1]["status"]
+    for reply, wide in ((r[2], 27), (r[5], 30)):
+        (one,) = reply["bodies"]
+        volume = PI / 4 * (44**2 * 38 - 20**2 * 32 - wide**2 * 6)
+        assert box(one) == [38, 44, 44] and abs(one["volume_mm3"] - volume) < 1e-3 * volume, (one, volume)
+
+
 def the_most_lines(host):
     """A drawing with nearly as many lines as a file may hold: the sizes are shown in any case."""
     for dash in ("none", "dash", "chain"):
@@ -170,7 +212,7 @@ def the_most_lines(host):
 
 def main(package, scratch, cli="solidcraft-cli"):
     host = Host(cli, pathlib.Path(package).resolve(), pathlib.Path(scratch).resolve())
-    for test in (beside_others, follows, in_inches, with_parameters_made_before, in_a_component, open_sizes, refused, not_like_the_drawing, the_most_lines):
+    for test in (beside_others, follows, in_inches, with_parameters_made_before, in_a_component, open_sizes, refused, not_like_the_drawing, inner_groove, the_most_lines):
         test(host)
         print(f"{test.__name__}: ok", flush=True)
 

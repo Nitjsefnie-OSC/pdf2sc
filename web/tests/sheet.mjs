@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 
 // By the address with the version that the modules use for each other (web/stamp.py): else `app` is there twice.
 const version = (await readFile(resolve(process.argv[2], "proposals.js"), "utf8")).match(/work\.js(\?[^"]*)?"/)[1] ?? "";
-const from = (name) => import(pathToFileURL(resolve(process.argv[2], name)).href + version);
+export const from = (name) => import(pathToFileURL(resolve(process.argv[2], name)).href + version);
 const { readPage } = await from("read.js");
 export const { leftOut, mayConfirm, propose } = await from("proposals.js");
 export const { app, newWork } = await from("work.js");

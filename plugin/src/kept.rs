@@ -107,6 +107,7 @@ fn about(d: &Drawing, unit: Option<String>) -> String {
             out.push(format!("{what}: {text}."));
         }
     }
+    out.extend(d.general_tolerance.as_ref().map(|g| g.line()));
     match (&d.scale, d.unit) {
         (Some(s), Some(unit)) => {
             let wrong = match number::size(&s.text, s.distance, Kind::Length, unit) {

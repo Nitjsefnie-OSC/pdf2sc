@@ -99,6 +99,29 @@ A size needs **a look of its own**, however sure it is, when something beside it
 
 When a saved work is opened again and an open proposal in it says something else than the drawing, the page shows both and asks for a look.
 
+## The title block
+
+Name, number, revision and material are filled in when a value stands at its label: in the same text (`MATERIAL: STEEL`), in the same cell, or in the cell beside it when another row of the block is made in the same way. English and German labels are known. A text without a label, such as a name in large letters, is only offered, and so are two different answers, the number of the *part*, and a text that holds a second field. The list of changes is no title block: its letters and dates are never taken. Each value says "From the drawing", and you can change it. An empty field stops nobody.
+
+## The general tolerance
+
+It is what holds for all sizes without a tolerance of their own. The page looks for it in the title block and in the notes:
+
+| On the drawing | What the page takes |
+|---|---|
+| `±0.2 IF NOT GIVEN`, `GENERAL TOLERANCES ±0.3` | one value for all lengths |
+| `.XX ±.01`, `.XXX ±.005`, `THREE PLACE DECIMAL ±.005` | a value for each number of decimals |
+| `FRACTIONS ±1/64`, `ANGLES ±1°`, `ANGULAR ±0° 30'` | for fractions, for angles |
+| `ISO 2768-mK`, `DIN ISO 2768 m`, `ISO 13920-B` | the name of the standard; for lengths in mm also its value ([source](decisions/56-general-tolerance.md)) |
+
+Below each size in step 2 stands what it gets and why: "General tolerance ±0.005 inch, from .XXX in the title block". A tolerance of its own always wins. None gets one: a basic size (in a box), a size for reference, one with a fit, `MAX` or `MIN`. When there is no value for a size, the page says that too. The size and its own tolerance stay as they are.
+
+The number of decimals is that of the drawing: `.500` stays `.500` in the list, in the file and in the plugin.
+
+**A text is taken as a whole or not at all.** With one word in it that the page does not know, as in `HOLE TOLERANCE ±.002`, with two values for the same sizes, with a unit that is not the one of the sheet, or in the list of changes, nothing is filled in: the page shows the text and the reason, and you say what holds. A number at a surface sign, in a tolerance frame or beside a size is never asked for this at all.
+
+When nothing is found, the page says so and assumes nothing. You can choose one with a press. It is then called ASSUMED at each size and in the file.
+
 ## How well it works
 
 [tests/drawings](../tests/drawings) has fourteen drawings of ours with every size written down, and a program counts: right, wrong, missed, invented. The same fourteen are drawn again in 19 other styles.
@@ -115,7 +138,7 @@ These drawings and the reader have the same author, so a good count here shows t
 
 - Scans, and PDFs whose letters are drawn as lines.
 - The meaning of tolerance frames, fits (`H7`), surface signs and welding signs. The page shows a fit, but not its limits.
-- General tolerances, as in a title block: step 1 shows them, but the page does not put them on the sizes.
+- The general tolerance of angles and radii when the drawing names only a standard: the page says that you look it up there.
 - Ordinate dimensions, and tables of holes.
 - Which view a size belongs to. A detail with a scale of its own is shown as not fitting, with a hint.
 - A depth or a thread as a size: they stay notes.

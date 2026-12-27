@@ -3,15 +3,17 @@
 // press of the person. Original code.
 
 import { around, distance } from "./geometry.js";
+import { generalAt, showGeneral, startGeneral } from "./general.js";
 import { compare, flags, isOpen } from "./judge.js";
 import { newOffers, showOffer } from "./offer.js";
 import { parseTolerance, parseValue, showCount, showTolerance, showValue } from "./values.js";
 import { hintsOf, parts, showConfirm, showOthers } from "./proposals.js";
+import { showTitle, startTitle } from "./title-block.js";
 import { $, app, ask, collect, forms, goToView, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
 
 const VIEWS = { front: "Front", top: "Top", bottom: "Bottom", left: "Left side", right: "Right side", back: "Back", section: "Section", detail: "Detail", other: "Another view" };
 const EXAMPLES = { length: "plate length", diameter: "bolt hole", radius: "corner of the plate", angle: "slope of the side" };
-const FIELDS = ["value", "note", "about", "name", "tolerance", "count", "in-view"];
+const FIELDS = ["value", "note", "about", "name", "tolerance", "count", "in-view", "role"];
 let draft = null; // {kind, points, old, first}: the dimension in the form; old is the one that is changed
 
 // What the form holds: when it is not what it was opened with (`first`), something would get lost.
@@ -41,6 +43,8 @@ function row(d, i) {
   const value = d.kind !== "note" && d.value === null ? "?" : `${showCount(d)} ${showValue(d)} ${showTolerance(d.tolerance)}`.trim();
   button.append(element("span", "n", String(i + 1)), element("span", "v", value));
   button.append(element("span", "k", d.name ? `${KINDS[d.kind]}: ${d.name}` : KINDS[d.kind]));
+  const common = generalAt(d, app.work.drawing);
+  if (common) button.append(element("span", "k general", common));
   for (const f of found) {
     const line = element("span", `flag ${f.flag}`, "");
     line.append(element("b", "", f.sign), f.text);
@@ -109,7 +113,7 @@ function read(blank = false) {
   if (error) return { error, field: "value" };
   const { tolerance, error: wrong } = parseTolerance($("tolerance").value, d.unit);
   if (wrong) return { error: wrong, field: "tolerance" };
-  return { d: { ...d, value, tolerance } };
+  return { d: { ...d, value, tolerance, ...($("role").value && { role: $("role").value }) } };
 }
 
 const nextId = (letter, list) => `${letter}${1 + Math.max(0, ...list.map(({ id }) => Number(id.match(/^[a-z](\d{1,9})$/)?.[1] ?? 0)))}`;
@@ -215,7 +219,7 @@ function openForm(kind, points, old = null) {
   const number = old ? app.work.dimensions.indexOf(old) + 1 : app.work.dimensions.length + 1;
   $("form-title").textContent = absent && !old ? "A size that is not on the drawing" : `${old ? "Change " : ""}${number}. ${KINDS[kind]}`;
   for (const id of ["about-field", "note-field"]) $(id).hidden = !note;
-  for (const id of ["name-field", "tolerance-field"]) $(id).hidden = note;
+  for (const id of ["name-field", "tolerance-field", "role-field"]) $(id).hidden = note;
   $("value-field").hidden = note;
   $("value-label").textContent = absent ? "Its value, if you know it" : "What does the drawing say?";
   $("value").placeholder = { length: "such as 120 or 3 7/16", diameter: "such as 9 or Ø9", radius: "such as 5 or R5", angle: "such as 45 or 45° 30'" }[kind] ?? "";
@@ -229,9 +233,10 @@ function openForm(kind, points, old = null) {
   $("name-example").textContent = `(${absent && !old ? "plate thickness" : EXAMPLES[kind]})`;
   $("tolerance").value = showTolerance(old?.tolerance);
   $("count").value = old?.count ?? 1;
+  $("role").value = old?.role ?? "";
   // The doubt of a program stands above; here only the person says it.
   $("doubtful").checked = Boolean(old?.doubtful && (old.confirmed || old.read_by.who === "person"));
-  $("more").open = Boolean(old && (old.tolerance || old.count > 1 || old.view));
+  $("more").open = Boolean(old && (old.tolerance || old.count > 1 || old.view || old.role));
   showViews(old?.view);
   $("add").textContent = !old ? "Add" : old.confirmed ? "Save the change" : "Yes, this is right";
   $("unreadable").hidden = note || Boolean(old && old.value === null);
@@ -309,7 +314,7 @@ function keep(d) {
   if (old) {
     const first = old.corrected_from ?? { text: old.text, value: old.value };
     // Also a change of only the tolerance or the count is a correction: text and value are then the same.
-    const beside = (x) => `${x.count} ${showTolerance(x.tolerance)}`;
+    const beside = (x) => `${x.count} ${showTolerance(x.tolerance)} ${x.role ?? ""}`;
     if (d.text !== first.text || d.value !== first.value || beside(d) !== beside(old) || (old.corrected_from?.text === old.text && old.corrected_from?.value === old.value)) d.corrected_from = first;
     list[list.indexOf(old)] = d;
   } else list.push(d);
@@ -359,7 +364,8 @@ async function remove() {
 export function showStep2() {
   choose(null);
   showOthers();
-  for (const [key, value] of Object.entries(app.work.drawing.title_block)) $(key).value = value ?? "";
+  showGeneral();
+  showTitle();
 }
 
 export async function stopMark() {
@@ -381,7 +387,9 @@ export function startMark() {
   $("place").onclick = markPlace;
   $("cancel").onclick = stopMark;
   $("stop-mark").onclick = stopMark;
-  for (const key of ["part_name", "drawing_number", "revision", "material", "scale"]) {
-    $(key).oninput = () => { app.work.drawing.title_block[key] = $(key).value.trim() || null; };
-  }
+  startTitle();
+  startGeneral(() => {
+    showList();
+    showGeneral();
+  });
 }

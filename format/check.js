@@ -62,6 +62,23 @@ function unique(list, at, tell) {
   return seen;
 }
 
+// The general tolerance: what it says is in its rules or behind the name of a standard, never in both.
+function common({ general_tolerance: g, unit }, tell) {
+  const at = "drawing.general_tolerance";
+  if (!g) return;
+  if (unit === null) tell(at, "needs a unit");
+  if (Boolean(g.rules.length) === (g.standard !== null)) tell(at, "needs either rules or a standard");
+  const seen = new Set();
+  g.rules.forEach((r, i) => {
+    const one = `${at}.rules[${i}]`;
+    if (r.lower > r.upper) tell(one, "the lower limit is above the upper one");
+    if (r.for !== "decimals" && r.places !== null) tell(`${one}.places`, "is only for decimals");
+    const key = `${r.for} ${r.places}`;
+    if (seen.has(key)) tell(one, "is there twice");
+    seen.add(key);
+  });
+}
+
 const same = (a, b) => a[0] === b[0] && a[1] === b[1];
 
 function onPage(points, page, at, tell) {
@@ -83,6 +100,7 @@ function dimension(d, at, file, views, tell) {
     if (d.about === null) tell(`${at}.about`, "is needed for a note");
     if (d.text === null) tell(`${at}.text`, "is needed for a note: what does it say?");
     for (const k of ["value", "unit", "tolerance"]) if (d[k] !== null) tell(`${at}.${k}`, "must be null for a note");
+    if (d.role) tell(`${at}.role`, "is not for a note");
   } else {
     if (d.about !== null) tell(`${at}.about`, "is only for a note");
     if (d.value === null) {
@@ -111,6 +129,7 @@ function rules(file, tell) {
     if (same(scale.from, scale.to)) tell("drawing.scale", "its two points are the same");
     onPage([scale.from, scale.to], page, "drawing.scale", tell);
   }
+  common(file.drawing, tell);
   const known = unique(views, "drawing.views", tell);
   views.forEach((v, i) => v.lines_up_with.forEach((l, k) => {
     const at = `drawing.views[${i}].lines_up_with[${k}].view`;

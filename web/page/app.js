@@ -11,6 +11,7 @@ import { showSave, startSave } from "./save.js";
 import { showScale, startScale, stopScale } from "./scale.js";
 import schema from "./schema.js";
 import { Stage } from "./stage.js";
+import { carryTitle } from "./title-block.js";
 import { $, app, ask, goToView, hasMarks, isChanged, isTyped, mayLeave, newWork, onPoints, say, stopTask } from "./work.js";
 import { unpack } from "./with-picture.js";
 
@@ -236,6 +237,7 @@ async function openFiles(list, pasted = false) {
 async function changePage() {
   const number = Number($("page").value);
   const old = app.work.drawing;
+  const was = app.result?.title;
   $("page").value = old.page.number;
   if (!(hasMarks() ? await ask("Your marks belong to this page. Go to another page and delete them?", "Delete them and go on") : await mayLeave())) return;
   job += 1;
@@ -250,8 +252,7 @@ async function changePage() {
     const work = newWork({ sha256: old.sha256, kind: old.kind, pages: old.page.of }, number, page);
     propose(work, result, true, old);
     const fresh = write(work); // what is kept from the page before is still not in a file
-    const { title_block: read } = work.drawing;
-    Object.assign(work.drawing, { title_block: { ...old.title_block, scale: read.scale ?? old.title_block.scale }, file_name: old.file_name });
+    Object.assign(work.drawing, { title_block: carryTitle(old.title_block, was, work.drawing.title_block), file_name: old.file_name });
     show(app.file, page, work, fresh, true);
   } catch (e) {
     if (mine === job) say(e.message, true);

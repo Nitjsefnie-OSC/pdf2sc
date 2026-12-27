@@ -4,10 +4,12 @@
 // Original code.
 
 import { write } from "./check.js";
+import { fillGeneral, unitChanged } from "./general.js";
 import { distance } from "./geometry.js";
 import { agrees, flags, isOpen, perPage } from "./judge.js";
 import { ALONE, UNFIT } from "./read.js";
 import { HARMLESS, together } from "./read-words.js";
+import { fillTitle } from "./title-block.js";
 import { firstUnit, overall, WORDS } from "./unit.js";
 import { plain, showCount, showTolerance, showValue, unitSign } from "./values.js";
 import { $, app, ask, isChanged, say } from "./work.js";
@@ -41,6 +43,8 @@ export function propose(work, result, fresh = true, other = undefined) {
   if (fresh) {
     drawing.turn = Math.round(result.turn * 100) / 100 || 0;
     drawing.title_block.scale ??= result.scale.said?.text ?? null;
+    fillTitle(work, result);
+    fillGeneral(work, result);
   }
   for (const s of result.sizes) {
     const old = dimensions.find((d) => d.read_by.who === "reader" && same(d, s) && !hints.has(d.id));
@@ -66,6 +70,7 @@ export function propose(work, result, fresh = true, other = undefined) {
       other_readings: s.others.slice(0, 5),
       corrected_from: null,
       confirmed: false,
+      ...(s.reference ? { role: "reference" } : s.basic && { role: "basic" }),
     };
     if (!old) {
       if (dimensions.length >= MOST) {
@@ -100,7 +105,9 @@ const same = (d, s) => d.kind === s.kind && d.points.length === s.points.length 
 export function setUnit(work, unit) {
   const { drawing } = work;
   const again = isWordsScale(drawing) && { from: drawing.scale.from, to: drawing.scale.to };
+  const changed = drawing.unit !== unit;
   drawing.unit = unit;
+  if (changed) unitChanged(work);
   if (again) drawing.scale = { ...wordsScale(drawing), ...again };
   for (const d of work.dimensions) if (LENGTHS.includes(d.kind)) d.unit = unit;
 }
@@ -347,7 +354,8 @@ async function byHand(shown) {
   work.dimensions = work.dimensions.filter((d) => d.confirmed || d.read_by.who !== "reader");
   if (untouched) {
     Object.assign(work.drawing, { ...reading.before, scale: null });
-    work.drawing.title_block.scale = null;
+    for (const key of Object.keys(work.drawing.title_block)) work.drawing.title_block[key] = null;
+    delete work.drawing.general_tolerance;
     app.saved = write(work);
     app.untouched = app.saved;
   }

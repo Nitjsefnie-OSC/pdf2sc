@@ -25,7 +25,22 @@ const broken = (file, change) => {
   change(copy, copy.dimensions, copy.drawing);
   return problems(copy, schema);
 };
+const RULE = { for: "decimals", places: 2, upper: 0.1, lower: -0.1 };
+const GENERAL = { from: "drawing", text: ".XX ±.1", standard: null, rules: [RULE] };
+const general = (change) => (f, d, w) => { w.general_tolerance = { ...structuredClone(GENERAL), ...change }; };
 const cases = [
+  [plate, general({ from: "somebody" }), /^drawing\.general_tolerance\.from: must be one of/],
+  [plate, general({ text: "" }), /general_tolerance\.text: must not be empty/],
+  [plate, general({ rules: [] }), /needs either rules or a standard/],
+  [plate, general({ standard: "ISO 2768-m" }), /needs either rules or a standard/],
+  [plate, general({ rules: [RULE, { ...RULE, upper: 0.2 }] }), /rules\[1\]: is there twice/],
+  [plate, general({ rules: [{ ...RULE, upper: -1 }] }), /rules\[0\]: the lower limit is above/],
+  [plate, general({ rules: [{ ...RULE, for: "angle" }] }), /rules\[0\]\.places: is only for decimals/],
+  [plate, general({ rules: [{ ...RULE, places: 7 }] }), /places: must be 6 or less/],
+  [plate, general({ rules: Array(13).fill(RULE) }), /too many entries \(13, at most 12\)/],
+  [plate, (f, d, w) => { w.general_tolerance = null; }, /^drawing\.general_tolerance: must be object/],
+  [plate, (f, d) => { d[0].role = "other"; }, /^dimensions\[0\]\.role: must be one of/],
+  [plate, (f, d) => { d[3].role = "basic"; }, /^dimensions\[3\]\.role: is not for a note/],
   [plate, (f) => { f.version = 2; }, /^version: this is version 2 of the format, and only version 1/],
   [plate, (f) => { f.format = "other"; }, /^format: must be "pdf2sc-dimensions"/],
   [plate, (f) => { delete f.drawing; }, /^drawing: is missing/],
@@ -81,6 +96,11 @@ assert.deepEqual(broken(plate, (f, d) => { for (const x of d) delete x.key; }), 
 
 // One from before #30 does not say who chose the unit.
 assert.deepEqual(broken(plate, (f, d, w) => { delete w.unit_from; }), []);
+
+// The general tolerance and the role are optional (#56).
+assert.deepEqual(broken(plate, general({})), []);
+assert.deepEqual(broken(plate, general({ from: "assumed", text: "ISO 2768-m", standard: "ISO 2768-m", rules: [] })), []);
+assert.deepEqual(broken(plate, (f, d) => { [d[0].role, d[1].role] = ["basic", "reference"]; }), []);
 
 // Hostile files: an answer, short and soon.
 const bytes = (s) => new TextEncoder().encode(s);

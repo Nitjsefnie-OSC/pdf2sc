@@ -150,7 +150,7 @@ await test("title block, saved work and Cancel", {}, async (h) => {
 
   // Only the title block is filled: no dimension, no scale.
   assert.equal(await closing(h), false);
-  await h.run(`{ const e = ${h.id("material")}; e.value = "STEEL"; e.dispatchEvent(new Event("input", { bubbles: true })); }`); // still in the field
+  await h.run(`{ const e = ${h.id("material")}; e.value = "BRASS"; e.dispatchEvent(new Event("input", { bubbles: true })); }`); // still in the field
   assert.equal(await closing(h), true, "closing the tab asks");
   await h.click("another");
   await h.until(`${h.id("ask")}.open`, 5000);
@@ -160,7 +160,7 @@ await test("title block, saved work and Cancel", {}, async (h) => {
   await h.click("ask-no");
   await h.click("to-3");
   const saved = await h.save();
-  assert.equal(saved.drawing.title_block.material, "STEEL");
+  assert.equal(saved.drawing.title_block.material, "BRASS");
   await h.click("another");
   assert.equal(await asked(h), false, "it is saved");
 
@@ -175,7 +175,7 @@ await test("title block, saved work and Cancel", {}, async (h) => {
   await h.choose(example(h));
   await h.says("The page has read this drawing");
   await step(h, 2);
-  assert.equal(await h.run(`${h.id("material")}.value`), "", "a new work");
+  assert.equal(await h.run(`${h.id("material")}.value`), "STEEL", "a new work has what stands on the drawing");
 
   // More files than one drawing and its work: said, and none is opened.
   await h.click("another");

@@ -1,6 +1,7 @@
 //! Reads a file of dimensions, version 1, and refuses everything else with a plain message.
 //! Provenance: original code after docs/format.md and format/pdf2sc-1.schema.json of this repository.
 
+use crate::general::General;
 use crate::{rules, short};
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -59,7 +60,7 @@ pub struct Tolerance {
 }
 
 /// A field that may be null but has to be there: serde alone takes a missing one for null.
-fn given<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
+pub fn given<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
     Option::deserialize(d)
 }
 
@@ -94,6 +95,9 @@ pub struct Drawing {
     /// None in a file from before it was added.
     #[serde(default, deserialize_with = "maybe")]
     pub unit_from: Option<UnitFrom>,
+    /// None when nobody said one, and in a file from before it was added.
+    #[serde(default, deserialize_with = "maybe")]
+    pub general_tolerance: Option<General>,
     #[serde(deserialize_with = "given")]
     pub scale: Option<Scale>,
     pub title_block: TitleBlock,
@@ -207,6 +211,14 @@ pub enum About {
     Other,
 }
 
+/// A size that gets no general tolerance.
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    Reference,
+    Basic,
+}
+
 #[derive(Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Who {
@@ -251,6 +263,9 @@ pub struct Dimension {
     pub unit: Option<Unit>,
     #[serde(deserialize_with = "given")]
     pub tolerance: Option<Tolerance>,
+    /// None for an ordinary size.
+    #[serde(default, deserialize_with = "maybe")]
+    pub role: Option<Role>,
     pub count: f64,
     pub points: Vec<[f64; 2]>,
     #[serde(deserialize_with = "given")]

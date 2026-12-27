@@ -132,6 +132,7 @@ fonts or images from another site. The script adds a second policy after loading
 <p><label for="count">How many times <small>(4 for "4 HOLES")</small></label>
 <input id="count" class="short" type="number" min="1" max="10000" step="1" value="1"></p>
 <p><label for="in-view">In which view</label> <select id="in-view"></select></p>
+<p id="role-field"><label for="role">What kind of size</label> <select id="role"><option value="">An ordinary one</option><option value="basic">An exact one, in a box</option><option value="reference">Only for reference</option></select></p>
 </details>
 <p class="buttons">
 <button id="add" type="submit" class="main">Add</button>
@@ -141,6 +142,22 @@ fonts or images from another site. The script adds a second policy after loading
 <button id="cancel" type="button">Cancel</button>
 </p>
 </form>
+<section id="general" class="result" aria-label="General tolerance">
+<p id="general-text"></p>
+<ul id="general-doubts" class="more" hidden></ul>
+<p class="buttons"><button id="general-use" type="button" hidden>Use what the drawing says</button></p>
+<details id="general-choose"><summary id="general-title"></summary>
+<p class="help">It holds for each size without a tolerance of its own. One of these is no fact of the drawing: it is shown and saved as assumed.</p>
+<div id="general-offers" class="texts"></div>
+<form id="general-form" novalidate>
+<p><label for="general-typed">Or type it as it stands there</label>
+<input id="general-typed" type="text" maxlength="200" autocomplete="off" spellcheck="false" placeholder="such as ±0.2 or ISO 2768-m" aria-describedby="general-error"></p>
+<p><label class="choice"><input id="general-stands" type="checkbox"> This stands on the drawing</label></p>
+<p id="general-error" class="error" role="alert"></p>
+<p class="buttons"><button type="submit">Use it</button> <button id="general-none" type="button">Use none</button></p>
+</form>
+</details>
+</section>
 <h3 id="list-title">Your dimensions</h3>
 <p id="list-empty" class="help">None yet. Choose what you want to mark, then press on the drawing.</p>
 <p id="left-out" hidden></p>
@@ -151,11 +168,12 @@ fonts or images from another site. The script adds a second policy after loading
 <div id="others-list"></div>
 <button id="take" type="button" hidden>This is a size: mark it</button>
 </details>
-<details id="title-block"><summary>What the title block says</summary>
-<p><label for="part_name">Name of the part</label> <input id="part_name" type="text" maxlength="200" autocomplete="off"></p>
-<p><label for="drawing_number">Number of the drawing</label> <input id="drawing_number" type="text" maxlength="200" autocomplete="off"></p>
-<p><label for="revision">Revision</label> <input id="revision" type="text" maxlength="200" autocomplete="off"></p>
-<p><label for="material">Material</label> <input id="material" type="text" maxlength="200" autocomplete="off"></p>
+<div id="title-open" class="result" role="group" aria-label="Missing or not sure in the title block" hidden></div>
+<details id="title-block"><summary id="title-summary">What the title block says</summary>
+<div id="part_name-field"><p><label for="part_name">Name of the part</label> <input id="part_name" type="text" maxlength="200" autocomplete="off" aria-describedby="part_name-from"> <span id="part_name-from" class="from"></span></p><div id="part_name-offers" class="texts" hidden></div></div>
+<div id="drawing_number-field"><p><label for="drawing_number">Number of the drawing</label> <input id="drawing_number" type="text" maxlength="200" autocomplete="off" aria-describedby="drawing_number-from"> <span id="drawing_number-from" class="from"></span></p><div id="drawing_number-offers" class="texts" hidden></div></div>
+<div id="revision-field"><p><label for="revision">Revision</label> <input id="revision" type="text" maxlength="200" autocomplete="off" aria-describedby="revision-from"> <span id="revision-from" class="from"></span></p><div id="revision-offers" class="texts" hidden></div></div>
+<div id="material-field"><p><label for="material">Material</label> <input id="material" type="text" maxlength="200" autocomplete="off" aria-describedby="material-from"> <span id="material-from" class="from"></span></p><div id="material-offers" class="texts" hidden></div></div>
 <p><label for="scale">Scale</label> <input id="scale" type="text" maxlength="200" autocomplete="off"></p>
 </details>
 <p class="buttons"><button id="to-3" type="button" class="main">Next: save</button></p>
@@ -166,6 +184,7 @@ fonts or images from another site. The script adds a second policy after loading
 <p id="summary" class="result"></p>
 <ul id="open-list"></ul>
 <p id="unit-saved" class="result"></p>
+<p id="general-saved" class="result"></p>
 <p class="buttons"><button id="save-work" type="button" class="main">Save my work</button></p>
 <p id="together" class="help" hidden>One file with your dimensions and the picture in it, without what a camera wrote into the picture, such as the place. To go on later, drop it on this page. Who has the file sees the picture: share it only if you may.</p>
 <div id="sizes" hidden>

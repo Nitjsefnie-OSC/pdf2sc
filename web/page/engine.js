@@ -16,9 +16,9 @@ export const LIMITS = {
   base: 12e6, // pixels of the page's own picture of a page
   side: 6000,
 };
-const SECONDS = { init: 60, start: 30, page: 30, detail: 20, read: 20 };
+const SECONDS = { init: 60, start: 30, page: 30, detail: 20, read: 20, scan: 120 };
 // The modules that read a page, each after the ones that it imports.
-const READING = ["geometry.js", "values.js", "read-near.js", "read-arcs.js", "read-brackets.js", "read-level.js", "read-limits.js", "read-texts.js", "read-words.js", "read-unit.js", "read-callouts.js", "read-count.js", "read-times.js", "read-lines.js", "read-sheet.js", "read-own.js", "read-join.js", "read-bare.js", "read-notes.js", "read-beside.js", "read-limited.js", "read-general.js", "read-title.js", "in-sight.js", "content.js", "linework.js", "read.js", "pictures.js"];
+const READING = ["geometry.js", "values.js", "read-near.js", "read-arcs.js", "read-brackets.js", "read-level.js", "read-limits.js", "read-texts.js", "read-words.js", "read-unit.js", "read-callouts.js", "read-count.js", "read-times.js", "read-lines.js", "read-sheet.js", "read-own.js", "read-join.js", "read-bare.js", "read-notes.js", "read-beside.js", "read-limited.js", "read-general.js", "read-title.js", "in-sight.js", "content.js", "linework.js", "read.js", "scan-picture.js", "scan-words.js", "scan-thin.js", "scan-lines.js", "scan-arrows.js", "scan-digits.js", "scan-letters.js", "scan-ocr.js", "scan-beside.js", "scan-crop.js", "scan-doubt.js", "scan-way.js", "scan.js", "pictures.js"];
 
 let assets = null;
 let worker = null;
@@ -32,8 +32,9 @@ export async function load() {
     if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
     return answer[read]();
   };
-  const [own, main, reader, engine, example] = await Promise.all([
+  const [own, main, reader, engine, example, core, letters] = await Promise.all([
     get("drawing-worker.js", "text"), get("pdf.min.mjs", "text"), get("pdf.worker.min.mjs", "text"), get("engine.bin", "arrayBuffer"), get("example.pdf", "blob"),
+    get("tesseract-core.mjs", "text"), get("letters.bin", "arrayBuffer"),
   ]);
   const address = (text) => URL.createObjectURL(new Blob([text], { type: "text/javascript" }));
   // A module from a blob: address cannot name its neighbors: their names become their addresses.
@@ -42,7 +43,9 @@ export async function load() {
   const plain = (name) => name.replace(/\?.*$/, "");
   // By the plain name and by the one with the version (web/stamp.py).
   READING.forEach((name, i) => { at[name] = at[plain(name)] = address(texts[i].replace(/(from ")\.\/([^"?]+)[^"]*(?=")/g, (_, from, other) => from + at[other])); });
-  assets = { own: address(own), scripts: { main: address(main), worker: address(reader), content: at["content.js"], lines: at["linework.js"], read: at["read.js"], pictures: at["pictures.js"] }, engine };
+  assets = { own: address(own), scripts: { main: address(main), worker: address(reader), content: at["content.js"], lines: at["linework.js"], read: at["read.js"], pictures: at["pictures.js"] }, engine,
+    // The core is a plain script. As a module it has to say what it gives.
+    scan: { scripts: { scan: at["scan.js"], ocr: at["scan-ocr.js"], picture: at["scan-picture.js"], core: address(`${core}\nexport default TesseractCore;`) }, letters } };
   return example;
 }
 
@@ -63,6 +66,7 @@ export function stop(reason = "Stopped.") {
 const LATE = {
   page: "This drawing takes too long to open, so the page stopped it. Save the page with your drawing as a PNG picture and try that.",
   read: "This page takes too long to read.",
+  scan: "It took too long, so the page stopped.",
 };
 
 function call(name, args, transfer = []) {
@@ -107,6 +111,8 @@ export async function openDrawing(blob, kind) {
 
 export const openPage = (number) => call("page", { number });
 export const readPage = () => call("read", {});
+// The same from the picture of the page (scan.js), with the text recognition. `quarter`: how a person has turned it.
+export const readScan = (quarter = null) => call("scan", { ...assets.scan, quarter });
 export const openDetail = (matrix, width, height) => call("detail", { matrix, width, height });
 
 const starts = (b, ...bytes) => bytes.every((x, i) => b[i] === x);

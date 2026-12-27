@@ -1,13 +1,16 @@
 // What stands beside a number in the form of step 2 (#7): its words (THRU, H7), and for a note about a depth the hole
 // that is so deep. Original code.
 
-import { showValue } from "./values.js";
+import { showCount, showTolerance, showValue, unitSign } from "./values.js";
 import { $, app } from "./work.js";
 
 export const FIELDS = ["words", "belongs"];
 
 // The name that the person gave and the words of the drawing, as one text; "" when there is neither.
 export const beside = (d) => [d.name, d.words].filter(Boolean).join(", ");
+
+// A size with all that the list knows about it: 4 x Ø9 +0.1 0 (THRU).
+export const inFull = (d) => [showCount(d), showValue(d).replace(unitSign(d.unit), ""), showTolerance(d.tolerance), beside(d) ? `(${beside(d)})` : ""].filter(Boolean).join(" ");
 
 const isRound = ({ kind }) => ["diameter", "radius"].includes(kind);
 

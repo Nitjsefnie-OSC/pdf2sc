@@ -12,6 +12,8 @@ import { moveMark } from "./move.js";
 import { onOther, QUESTION } from "./other-drawing.js";
 import { propose, showReading, startProposals } from "./proposals.js";
 import { showSave, startSave } from "./save.js";
+import { startAgain } from "./scan-again.js";
+import { leaveScan, orScan, startScan } from "./scan-page.js";
 import { showScale, startScale, stopScale } from "./scale.js";
 import schemas from "./schema.js";
 import { Stage } from "./stage.js";
@@ -100,7 +102,8 @@ async function attach(file, number) {
 }
 
 // What the open page says by itself. It never stops the person: without it all works by hand.
-const readNow = () => engine.readPage().catch(() => ({ state: "failed", sizes: [], others: [], scale: { state: "none" } }));
+// `turn`: how the person has turned it in a saved work; null: nobody has.
+const readNow = (mine, page, turn = null) => engine.readPage().catch(() => ({ state: "failed", sizes: [], others: [], scale: { state: "none" } })).then((r) => (mine === job ? orScan(r, page, turn, () => mine === job) : r));
 
 // Gives the drawing on the screen its worker back, after something took too long there.
 async function revive() {
@@ -128,15 +131,19 @@ async function detail(matrix, width, height) {
   }
 }
 
+// What the page read, for the drawing: which numbers stay free of tags, and what is in doubt.
+function onStage() {
+  const { reading } = app;
+  Object.assign(app.stage, { reading, places: reading?.places ?? null, avoid: reading ? [...reading.result.others.map((o) => o.box), ...(reading.result.joined ?? [])] : [] });
+}
+
 // `saved`: the work as it is in a file, or as it is when nothing is done yet (`untouched`). `given`: a saved work had no
 // unit and has got one, so the person sees that first.
 function show(file, page, work, saved, untouched, given = false) {
   busy(false);
   if (app.work) stopTask();
   Object.assign(app, { file, work, saved, untouched: untouched ? saved : null });
-  app.stage.places = app.reading?.places ?? null;
-  app.stage.avoid = app.reading ? [...app.reading.result.others.map((o) => o.box), ...(app.reading.result.joined ?? [])] : [];
-  app.stage.reading = app.reading;
+  onStage();
   late = 0;
   wait(null);
   screen(true);
@@ -168,6 +175,7 @@ async function join(work, info, page, { inside, sum }) {
 
 async function openDrawing(file, work) {
   job += 1;
+  leaveScan();
   const mine = job;
   const before = app.file && { file: app.file, number: app.work.drawing.page.number };
   $("example").disabled = true;
@@ -186,7 +194,7 @@ async function openDrawing(file, work) {
     }
     if (mine !== job) return;
     say(`Reading ${file.name}...`);
-    const result = await readNow();
+    const result = await readNow(mine, page, how === "same" ? work.drawing.turn : null);
     if (mine !== job) return;
     const given = how === "same" && !work.drawing.unit; // on another drawing onOther chooses it
     if (given) giveUnit(work, result);
@@ -255,7 +263,7 @@ async function changePage() {
   try {
     const page = await attach(app.file, number);
     if (mine !== job) return;
-    const result = await readNow();
+    const result = await readNow(mine, page);
     if (mine !== job) return;
     const work = newWork({ sha256: old.sha256, kind: old.kind, pages: old.page.of }, number, page);
     propose(work, result, true, null, old);
@@ -328,7 +336,24 @@ function start() {
   $("to-3").onclick = () => go(3);
   $("page").onchange = changePage;
   startGuide();
-  startScale();
+  startScan();
+  startScale(startAgain({
+    begin() {
+      job += 1;
+      busy(true);
+      return job;
+    },
+    going: (mine) => mine === job,
+    attach,
+    end(mine) {
+      if (mine !== job) return;
+      busy(false);
+      onStage();
+      if (app.step === 1) showScale();
+      if (app.step === 2) showStep2();
+      if (app.step === 3) showSave();
+    },
+  }));
   startMark();
   startSave();
   startProposals({

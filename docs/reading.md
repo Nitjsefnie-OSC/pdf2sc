@@ -1,6 +1,6 @@
-# How the page reads a CAD PDF
+# How the page reads a drawing
 
-A PDF from a CAD program holds its text with places and its lines as lines. The page takes both with pdf.js and joins them by geometry. There is no AI in it, nothing is learned, and nothing leaves the browser. A scan holds only a picture: the page says so, and you mark the sizes by hand.
+A PDF from a CAD program holds its text with places and its lines as lines. The page takes both with pdf.js and joins them by geometry. There is no AI in it, nothing is learned, and nothing leaves the browser. A scan holds only a picture: [another part of the page](#scans-photos-and-screenshots) finds its lines and letters first, and then the same rules join them.
 
 Everything that is read is a **proposal**. Only a person confirms.
 
@@ -177,9 +177,34 @@ node web/tests/reading.mjs target/web-page target/smoke/drawings -v
 
 These drawings and the reader have the same author, so a good count here shows that nothing got worse, not that each drawing of the world is read well.
 
+## Scans, photos and screenshots
+
+A page without text that a program can read is read as a picture, on your computer:
+
+1. The paper is made even and the sheet is turned straight. A picture that is light on dark, as many screens are, is made dark on light.
+2. The page looks for a proof of which way is up: whole words, in the direction in which most letters and digits stand, and more than half of the digits of the numbers. Numbers alone prove nothing, and how sure the text recognition is does not count. **Without a proof it shows the sheet and asks "Is this the right way up?"**, before it shows any size.
+3. What has the size of letters goes to the text recognition (Tesseract), row by row. Points, `Ø`, `±` and `°` are known by their shape. Each digit is compared a second time.
+4. The rest becomes lines, circles and arrow heads.
+5. The rules above join each number to its line.
+
+**A scan can be misread, so each size from it has a mark and needs a look of its own.** Its piece of the scan stands beside the number. A digit that can be another one is shown both ways, and so is a number that would fit its line better. The scale is asked; a unit that was read from a scan is filled in and marked "please check". "Confirm all that fit" never takes a size from a scan. A scale in the title block is said, and goes into your work only when you take it.
+
+**The title block and the general tolerance of a scan are never filled in.** What the page read there is offered, with one press each: compare it with the picture first. Until you take a general tolerance none is used, and each size without one of its own says so. What you took or typed stays when you turn the scan.
+
+When you turn a scan by a quarter or more, the page reads it again. What was read the other way up goes at once, also in a work that you have saved and opened again. The unit, the scale and what you have confirmed or marked stay as they are. Where the page now reads something else, it says so and asks: only you change it. While a form is open, it waits. A button stops the reading, and then you mark by hand.
+
+What it cannot do:
+
+- handwriting and old hand lettering, and letters under about 2 mm at 300 dpi;
+- tolerance frames and surface signs;
+- straighten a photo that was not taken from straight above;
+- read a letter that touches a line. It says that something stands close to the number.
+
+Look over the whole drawing for sizes that are not in the list. How many it reads right, wrong and not at all: [the table](decisions/5-scans.md). `node web/tests/scans.mjs target/web-page target/smoke google-chrome 0 -v` measures the first row of it and lists what is not right.
+
 ## What it does not read
 
-- Scans, and PDFs whose letters are drawn as lines.
+- Handwriting, and small or hand-made letters on a scan.
 - The meaning of tolerance frames, fits (`H7`), surface signs and welding signs. The page shows a fit, but not its limits.
 - The general tolerance of angles and radii when the drawing names only a standard: the page says that you look it up there.
 - Ordinate dimensions, and tables of holes.

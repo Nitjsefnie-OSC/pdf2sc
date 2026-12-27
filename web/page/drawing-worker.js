@@ -134,7 +134,7 @@ async function start({ bytes, kind }) {
   return { sha256, kind, pages, several: Boolean(open.picture) && pictures.several(kind, open.bytes) };
 }
 
-async function paint(c, matrix, sheet = open.page) {
+async function paint(c, matrix, sheet = open.page, keep = false) {
   // Painted here and now, not later by the browser for the whole page: only so can the page stop it.
   const context = c.getContext("2d", { alpha: false, willReadFrequently: true });
   context.fillStyle = "#fff";
@@ -150,7 +150,7 @@ async function paint(c, matrix, sheet = open.page) {
     await task.promise.finally(() => { if (open.task === task) open.task = null; });
   }
   context.getImageData(0, 0, 1, 1); // waits until all of it is painted
-  return c.transferToImageBitmap();
+  return keep ? null : c.transferToImageBitmap();
 }
 
 // A page that is refused does not become the open one: the page before it is still on the screen.
@@ -201,7 +201,28 @@ async function read() {
   const result = reader.readPage(found, { width, height });
   // For the plugin (#7). Without them the page still does all of its own work.
   const lines = result.state === "read" ? await reader.linework(open.page, pdfjs.OPS, layers).catch(() => null) : null;
-  return { ...result, lines, projection: reader.projection(found.texts) };
+  // A page of a book: text of its own around a drawing that is only a picture.
+  const picture = result.state === "read" && !result.sizes.length && found.pictures > 0.1;
+  return { ...result, lines, projection: reader.projection(found.texts), picture };
+}
+
+let recognize = null;
+// The same for a page that is only a picture (#5, #6): its picture in grey, read by scan.js.
+async function scan({ scripts, letters, quarter }) {
+  const { greyOf, MOST_PIXELS } = await import(scripts.picture);
+  const { readScan } = await import(scripts.scan);
+  if (!recognize) {
+    const files = unpack(letters);
+    const plain = new Blob([files.get("eng.traineddata.gz")]).stream().pipeThrough(new DecompressionStream("gzip"));
+    const language = new Uint8Array(await new Response(plain).arrayBuffer());
+    recognize = await (await import(scripts.ocr)).startOcr((await import(scripts.core)).default, files.get("core.wasm"), language);
+  }
+  const { width, height } = open.picture ?? open.page.getViewport({ scale: 1 });
+  const scale = Math.min(open.picture ? 1 : 300 / 72, Math.sqrt(MOST_PIXELS / (width * height)));
+  const c = canvas(width * scale, height * scale);
+  await paint(c, [scale, 0, 0, scale, 0, 0], open.page, true);
+  const { data: rgba } = c.getContext("2d").getImageData(0, 0, c.width, c.height);
+  return readScan(greyOf(rgba, c.width, c.height), { width, height, unit: open.picture ? "px" : "pt" }, recognize, quarter);
 }
 
 const words = (e) => {
@@ -213,7 +234,7 @@ const words = (e) => {
 
 self.onmessage = async ({ data: { id, call, args } }) => {
   try {
-    const result = await { init, start, page, detail, read }[call](args);
+    const result = await { init, start, page, detail, read, scan }[call](args);
     const bitmap = result instanceof ImageBitmap ? result : result?.bitmap;
     self.postMessage({ id, result }, bitmap ? [bitmap] : []);
   } catch (e) {

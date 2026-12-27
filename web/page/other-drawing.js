@@ -47,8 +47,8 @@ export function onOther(saved, info, page, result) {
   const old = saved.drawing;
   const work = structuredClone(saved);
   const { drawing } = newWork(info, old.page.number, page);
-  const read = result.state === "read";
-  const said = read ? result.scale.said : null;
+  const read = result.state === "read" && !result.none;
+  const said = read && !result.scan ? result.scale.said : null; // that of a scan only when the person takes it
   Object.assign(drawing, {
     turn: read ? turnOf(result) : 0,
     projection: result.projection ?? null,

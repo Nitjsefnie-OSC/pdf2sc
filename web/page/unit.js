@@ -24,7 +24,7 @@ function lastTime() {
 }
 
 // The unit that a page says: by name, or because title block and lengths agree in this one only (read.js, weigh).
-const ownOf = (result) => result?.unit ?? (result?.scale.state === "unit" ? result.scale.unit : null);
+export const ownOf = (result) => result?.unit ?? (result?.scale.state === "unit" ? result.scale.unit : null);
 
 // {unit, unit_from} for a page (docs/format.md). `result`: what was read on it. `before`: the drawing as it was on
 // another page of the same file. What the person chose there counts here too, and what stood there is no guess. Without
@@ -43,8 +43,8 @@ const strange = (foreign) => `The drawing says ${foreign}, which this page does 
 const sizesSay = (n, unit) => `${n === 1 ? "size says" : "sizes say"} ${WORDS[unit]}`;
 
 // Why the drawing itself does not give the unit.
-function missing({ state, units, foreign, marks }) {
-  if (state !== "read") return "The page cannot read it here, please check.";
+function missing({ state, none, units, foreign, marks }) {
+  if (state !== "read" || none) return "The page cannot read it here, please check.";
   if (units.length > 1) return "The drawing names both units, please check.";
   if (foreign) return strange(foreign);
   const unit = marks.mm ? "mm" : "inch";
@@ -77,12 +77,16 @@ export function why({ unit, unit_from: from }, result) {
   if (filled && !own) return { text: [from === "last_time" && "As last time.", result ? missing(result) : "Please check."].filter(Boolean).join(" "), warning: result?.foreign ? against(unit, result) : "", check: true };
   const warning = against(unit, result);
   let read = "From the drawing.";
-  if (own && own !== unit) read = "From the drawing, as it was read before.";
+  if (result?.scan && own !== unit) {
+    // Read from the scan before it was turned, or in a saved work. A new reading does not change it (scan-kept.js).
+    if (from === "drawing" && own) return { text: `As the page read it from the scan before, but now it reads ${WORDS[own]}. Which one is right?`, warning, check: true };
+    read = "As the page read it from the scan before, please check.";
+  } else if (own && own !== unit) read = "From the drawing, as it was read before.";
   else if (own && !result.unit) read = "From the drawing: only with it the lengths fit the scale.";
-  else if (own) read = fromDrawing(result);
+  else if (own) read = result.scan ? "As the page read it from the scan, please check." : fromDrawing(result);
   else if (result) read = "From the drawing, but not from this page.";
   const first = { person: "You chose it.", drawing: read, last_time: "As last time.", default: "Filled in." }[from] ?? "From your saved work.";
-  return { text: [first, filled && own === unit && "The drawing says so too.", warning].filter(Boolean).join(" "), warning, check: Boolean(warning) };
+  return { text: [first, filled && own === unit && "The drawing says so too.", warning].filter(Boolean).join(" "), warning, check: Boolean(warning) || (from === "drawing" && Boolean(result?.scan)) };
 }
 
 // The largest size that is known, in both units: "50 mm wide (1.97 in)"; "" when there is none. Numbers that

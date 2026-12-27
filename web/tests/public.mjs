@@ -41,7 +41,8 @@ async function readPdf(file, number) {
   return got.sizes;
 }
 
-// The reader of pictures, when the built page has one; else null, and each size of a picture is missed.
+// The reader of pictures, when the built page has one; else null, and each size of a picture is missed. When a sheet does
+// not prove which way is up, the page asks, and here the answer is: as it lies. All pictures of tests/public lie upright.
 async function pictureReader() {
   if (!existsSync(join(dir, "scan.js"))) return null;
   const [{ readScan }, { startOcr }] = [await load("scan.js"), await load("scan-ocr.js")];
@@ -52,7 +53,13 @@ async function pictureReader() {
   const core = { exports: {} };
   new Function("module", "exports", "require", "__dirname", "__filename", await readFile(join(dir, "tesseract-core.mjs"), "utf8"))(core, core.exports, createRequire(import.meta.url), dir, "core.js");
   const recognize = await startOcr(core.exports, file["core.wasm"], gunzipSync(file["eng.traineddata.gz"]));
-  return (pic, dpi) => readScan(pic, { width: (pic.w * 72) / dpi, height: (pic.h * 72) / dpi, unit: "pt" }, recognize).sizes;
+  return (pic, dpi) => {
+    const page = { width: (pic.w * 72) / dpi, height: (pic.h * 72) / dpi, unit: "pt" };
+    const got = readScan(pic, page, recognize);
+    if (got.state !== "way") return got.sizes;
+    assert.equal(got.sizes.length, 0, "no size before it is known which way is up");
+    return Object.assign(readScan(pic, page, recognize, 0).sizes, { asked: true });
+  };
 }
 
 // Has the page paint a file in headless Chrome, as {w, h, g}: a PDF at `dpi`, a picture as it is.
@@ -156,7 +163,7 @@ async function strangers(readPicture, paint) {
     const file = join(folder("public"), t.file);
     const picture = t.file.endsWith(".png");
     const got = picture ? readPicture?.(await paint(file), t.dpi) ?? [] : await readPdf(file, t.page);
-    rows.push([`${name}${picture ? " (picture)" : ""}`, count(name, t.sizes, got, picture ? inPoints(t.dpi) : straight, picture)]);
+    rows.push([`${name}${picture ? ` (picture${got.asked ? ", asked" : ""})` : ""}`, count(name, t.sizes, got, picture ? inPoints(t.dpi) : straight, picture)]);
   }
   return rows;
 }

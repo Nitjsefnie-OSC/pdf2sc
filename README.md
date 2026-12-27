@@ -27,6 +27,6 @@ Then its lines and texts are still in the file, and the page can read the sizes.
 
 ## Rules
 
-Built clean room: no code, files or output of other CAD programs, and only drawings that may be shared ([AGENTS.md](AGENTS.md)). Independent of Tangency Labs, the makers of SolidCraft. Licence: Apache-2.0.
+Built clean room: no code, files or output of other CAD programs, and only drawings that may be shared ([AGENTS.md](AGENTS.md)). Independent of Tangency Labs, the makers of SolidCraft. Licence: Apache-2.0. The test drawings that are not ours are not under it: [tests/README.md](tests/README.md) names the source and the licence of each.
 
 Ideas, or a drawing in the public domain that would make a good test? [Open an issue](https://github.com/mkinney/pdf2sc/issues). Please attach only drawings that you may share.

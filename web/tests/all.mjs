@@ -27,7 +27,7 @@ jobs.push([here("count.mjs"), dir]);
 jobs.push([here("licences.mjs"), dir]);
 jobs.push([here("scan-keeps.mjs"), dir]);
 // The scans, each kind by itself: these take long too, so they begin early.
-jobs.splice(12, 0, ...[...KINDS.keys(), "public"].map((kind) => [here("scans.mjs"), dir, out, chrome, String(kind)]), [here("scan-ways.mjs"), dir, out, chrome], [here("scan-fractions.mjs"), dir, out, chrome]);
+jobs.splice(12, 0, ...[...KINDS.keys(), "public"].map((kind) => [here("scans.mjs"), dir, out, chrome, String(kind)]), [here("scan-ways.mjs"), dir, out, chrome], [here("scan-fractions.mjs"), dir, out, chrome], ...["scans-1", "scans-2", "clean"].map((part) => [here("old-us.mjs"), dir, out, chrome, part]));
 jobs.push([here("saves.mjs"), dir]);
 jobs.push([here("lost.mjs"), dir]);
 jobs.push(...["pieces.mjs", "agree.mjs", "stairs.mjs"].map((name) => [here(name), dir]));

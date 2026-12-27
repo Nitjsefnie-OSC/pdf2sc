@@ -49,7 +49,7 @@ const byHand = async (h) => {
   await h.click("by-hand");
   await h.until(`${h.id("ask")}.open`);
   await h.click("ask-yes");
-  await h.says("Turn the drawing upright");
+  await h.says("Look at the unit and the scale."); // the scale stays, so nothing says to set it
 };
 const page = (words) => pages(1, `${LINE} BT /F1 8 Tf 350 40 Td (${words}) Tj ET`, FONT);
 
@@ -285,6 +285,7 @@ await test("the scale of the title block when the readings are put away", {}, as
   await press(h, "inch");
   assert.deepEqual([(await shown(h))[2], await whole()], ["", ["17", "inch"]]);
   // Also when an end of its line was moved, from 480 to 440 points: its number is still nobody's.
+  await h.click("change-scale");
   await (await h.dragTo([540, 200], [500, 200]))();
   assert.deepEqual([(await shown(h))[2], await whole()], ["", ["18", "inch"]]);
   await press(h, "mm");

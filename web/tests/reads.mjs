@@ -140,6 +140,7 @@ await test("the scale is asked", {}, async (h) => {
   await h.click("to-3");
   const { from, to } = (await h.save()).drawing.scale;
   await h.run(`document.querySelector('[data-step="1"]').click()`);
+  await h.click("change-scale");
   await (await h.dragTo(from, [from[0] + (to[0] - from[0]) / 4, from[1] + (to[1] - from[1]) / 4]))();
   await h.says("The scale has changed: you have moved an end of its length.");
   assert.notEqual(await h.text("scale-now"), now);

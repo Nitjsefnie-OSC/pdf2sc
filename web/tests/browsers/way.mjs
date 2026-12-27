@@ -125,6 +125,8 @@ async function sheet(h) {
   await h.picture("3-confirmed");
   await h.press("#to-3");
   assert.match(await h.text("summary"), new RegExp(`^${n} dimensions, none of them open\\.`));
+  // The rules of the plugin run in this engine too (#152).
+  await h.page.waitForFunction(() => document.getElementById("for-part").textContent.startsWith("The SolidCraft plugin can build this part."));
   await h.picture("4-save");
   const path = await h.save("#save-work", "drawing.pdf2sc.json");
   const saved = read(await readFile(path), schemas);

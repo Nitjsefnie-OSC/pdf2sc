@@ -1,6 +1,8 @@
 #!/bin/sh
 # Builds the static page (#2) into <out> (default: target/web-page). Needs Python 3; downloads pdf.js
 # once from the npm registry and checks it (web/vendor.py).
+# The rules of the plugin (#152) need Rust too, or a file that web/rules.sh made: PDF2SC_RULES=<file>. Without Rust the page
+# is built without them and says that it cannot know what the plugin builds; the tests in CI do not pass then.
 # Usage: web/build.sh [out-dir]   (run from anywhere)
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -21,6 +23,13 @@ cp web/page/* format/check.js "$out/"
 } > "$out/schema.js"
 python3 -I web/vendor.py target/vendor "$out"
 python3 -I web/example.py "$out/example.pdf"
+if [ -n "${PDF2SC_RULES:-}" ]; then
+  cp "$PDF2SC_RULES" "$out/rules.bin"
+elif command -v cargo > /dev/null; then
+  sh web/rules.sh "$out/rules.bin"
+else
+  echo "no Rust here: the page is built without the rules of the plugin" >&2
+fi
 python3 -I web/stamp.py "$out" "$commit"
 cp format/pdf2sc-1.schema.json format/pdf2sc-2.schema.json "$out/"
 if grep -rlaF -e "$HOME" "$out"; then

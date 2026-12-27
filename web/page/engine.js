@@ -5,6 +5,7 @@
 // Original code.
 
 import { kindOf } from "./pictures.js";
+import { bring } from "./rules.js";
 
 const MB = 1024 * 1024;
 export const LIMITS = {
@@ -32,6 +33,8 @@ export async function load() {
     if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
     return answer[read]();
   };
+  // Without the rules of the plugin the page works, and says that it cannot know what the plugin builds.
+  const rules = Promise.all([get("rules.bin", "arrayBuffer"), get("rules-worker.js", "text")]).catch(() => []);
   const [own, main, reader, engine, example, core, letters] = await Promise.all([
     get("drawing-worker.js", "text"), get("pdf.min.mjs", "text"), get("pdf.worker.min.mjs", "text"), get("engine.bin", "arrayBuffer"), get("example.pdf", "blob"),
     get("tesseract-core.mjs", "text"), get("letters.bin", "arrayBuffer"),
@@ -43,6 +46,8 @@ export async function load() {
   const plain = (name) => name.replace(/\?.*$/, "");
   // By the plain name and by the one with the version (web/stamp.py).
   READING.forEach((name, i) => { at[name] = at[plain(name)] = address(texts[i].replace(/(from ")\.\/([^"?]+)[^"]*(?=")/g, (_, from, other) => from + at[other])); });
+  const [bytes, asks] = await rules; // before the page gives up its right to make a request
+  bring(bytes, asks && address(asks));
   assets = { own: address(own), scripts: { main: address(main), worker: address(reader), content: at["content.js"], lines: at["linework.js"], read: at["read.js"], pictures: at["pictures.js"] }, engine,
     // The core is a plain script. As a module it has to say what it gives.
     scan: { scripts: { scan: at["scan.js"], flat: at["flat.js"], ocr: at["scan-ocr.js"], picture: at["scan-picture.js"], core: address(`${core}\nexport default TesseractCore;`) }, letters } };

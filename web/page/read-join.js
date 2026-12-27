@@ -5,7 +5,7 @@ import { angle, distance } from "./geometry.js";
 import { split } from "./read-limits.js";
 import { boxOf } from "./read-near.js";
 import { corners, middle } from "./read-texts.js";
-import { together } from "./read-words.js";
+import { mayCount, together } from "./read-words.js";
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 const minus = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -269,7 +269,11 @@ export function secondUnit(items, unit, near) {
     if (!unit) main.main.unit ??= own;
     second.set(other.r, main);
     const box = { x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), low: Math.min(a.low, b.low), high: Math.max(a.high, b.high) };
-    main.main.hints.push(`Beside it stands the same size in ${main === mm ? "inches" : "millimeters"}: ${[other.r.text, ...(other.r.limits ?? other.r.pair ?? [])].join(" ")}.`);
+    const said = main === mm ? "inches" : "millimeters";
+    if (mayCount(other.r.text)) {
+      main.main.hints.push(`Beside it stands ${other.r.text}. It can be a count, or the same size in ${said}.`);
+      Object.assign(main.main, { sure: main.main.sure * 0.75, look: true, words: together(main.main.words, other.r.text) });
+    } else main.main.hints.push(`Beside it stands the same size in ${said}: ${[other.r.text, ...(other.r.limits ?? other.r.pair ?? [])].join(" ")}.`);
     if (rough) {
       main.main.sure *= 0.8;
       main.main.look = true;

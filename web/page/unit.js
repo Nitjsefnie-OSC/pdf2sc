@@ -39,13 +39,14 @@ export function firstUnit(result, before = {}) {
   return last ? { unit: last, unit_from: "last_time" } : { unit: "mm", unit_from: "default" };
 }
 
+const strange = (foreign) => `The drawing says ${foreign}, which this page does not have. Please check.`;
 const sizesSay = (n, unit) => `${n === 1 ? "size says" : "sizes say"} ${WORDS[unit]}`;
 
 // Why the drawing itself does not give the unit.
 function missing({ state, units, foreign, marks }) {
   if (state !== "read") return "The page cannot read it here, please check.";
   if (units.length > 1) return "The drawing names both units, please check.";
-  if (foreign) return `The drawing says ${foreign}, which this page does not have. Please check.`;
+  if (foreign) return strange(foreign);
   const unit = marks.mm ? "mm" : "inch";
   const n = marks[unit];
   return n ? `Only ${n} of ${n + marks.none} sizes ${n === 1 ? "says" : "say"} ${WORDS[unit]}, please check.` : "Not on the drawing, please check.";
@@ -53,6 +54,8 @@ function missing({ state, units, foreign, marks }) {
 
 // What speaks against this unit on the drawing; "" when nothing does.
 function against(unit, result) {
+  // Neither of the two units is right then, so no choice takes this away.
+  if (result?.foreign) return strange(result.foreign);
   const own = ownOf(result);
   if (own && own !== unit) return result.unit ? `The drawing says ${WORDS[own]}, please check.` : `The lengths fit the scale only in ${WORDS[own]}, please check.`;
   const other = unit === "mm" ? "inch" : "mm";
@@ -60,17 +63,24 @@ function against(unit, result) {
   return n ? `But ${n} ${sizesSay(n, other)}, please check.` : "";
 }
 
+// The drawing names the unit only at its sizes: how many of them say it, when some say nothing.
+function fromDrawing({ unit, by, marks }) {
+  const all = marks.mm + marks.inch + marks.none;
+  return by === "sizes" && marks.none ? `From the drawing: ${marks[unit]} of ${all} sizes say ${WORDS[unit]}.` : "From the drawing.";
+}
+
 // Why it is this unit: {text, warning, check}. `check`: the person should look at it; `warning`: what speaks against it.
 // `result`: what was read on this page.
 export function why({ unit, unit_from: from }, result) {
   const own = ownOf(result);
   const filled = ["last_time", "default"].includes(from);
-  if (filled && !own) return { text: [from === "last_time" && "As last time.", result ? missing(result) : "Please check."].filter(Boolean).join(" "), warning: "", check: true };
+  if (filled && !own) return { text: [from === "last_time" && "As last time.", result ? missing(result) : "Please check."].filter(Boolean).join(" "), warning: result?.foreign ? against(unit, result) : "", check: true };
   const warning = against(unit, result);
   let read = "From the drawing.";
   if (own && own !== unit) read = "From the drawing, as it was read before.";
   else if (own && !result.unit) read = "From the drawing: only with it the lengths fit the scale.";
-  else if (!own && result) read = "From the drawing, but not from this page.";
+  else if (own) read = fromDrawing(result);
+  else if (result) read = "From the drawing, but not from this page.";
   const first = { person: "You chose it.", drawing: read, last_time: "As last time.", default: "Filled in." }[from] ?? "From your saved work.";
   return { text: [first, filled && own === unit && "The drawing says so too.", warning].filter(Boolean).join(" "), warning, check: Boolean(warning) };
 }

@@ -22,7 +22,7 @@ export function foreignOf(texts, items) {
   const at = items.map(({ r }) => tidy(r.text).toUpperCase());
   if (says(all, "CM|CENTIMET(?:ER|RE)S?") || at.some((t) => /^(?:Ø|R)? ?[\d.,]*\d ?CM$/.test(t))) return "centimeters";
   if (says(all, "METERS|METRES")) return "meters";
-  return says(all, "FEET|FT") || at.some((t) => FEET.test(t)) ? "feet" : null;
+  return says(all, "FEET|FT") || at.some((t) => FEET.test(t) || /^[\d.,/ -]*\d ?(?:FEET|FT\.?)$/.test(t)) ? "feet" : null;
 }
 
 // Words that say that the number before them measures the part, and words of a thread or a pipe, which has inches on a
@@ -43,12 +43,13 @@ export function marksOf(items) {
   return marks;
 }
 
-// Words and sizes together: {unit, units}. The sizes name a unit when more than half of them say it, and at least four
-// times as many as say the other one. `unit`: the one that the drawing names, or null; `units`: all that it names.
+// Words and sizes together: {unit, units, by}. The sizes name a unit when more than half of them say it, and at least four
+// times as many as say the other one. `unit`: the one that the drawing names, or null; `units`: all that it names; `by`:
+// "words" or "sizes", what the unit is taken from.
 export function named(words, marks) {
   const [most, other] = marks.mm > marks.inch ? ["mm", "inch"] : ["inch", "mm"];
   const sizes = marks[most] > marks.none + marks[other] && marks[most] >= 4 * marks[other] ? most : null;
   const unit = words.length === 1 ? (sizes && sizes !== words[0] ? null : words[0]) : sizes;
-  if (unit) return { unit, units: [unit] };
+  if (unit) return { unit, units: [unit], by: words.length === 1 ? "words" : "sizes" };
   return { unit, units: words.length || (marks.mm && marks.inch) ? ["mm", "inch"] : [] };
 }

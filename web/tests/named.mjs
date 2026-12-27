@@ -57,7 +57,9 @@ for (const [name, sizes, words, want] of [
   ["a diameter, a radius, a count and a tolerance", ['Ø2"', 'R3"', '4X Ø.5"', '2.00" ±.01"', '2.00 ±.01"'], [], ["inch", "drawing", DRAWN]],
   ["words that measure", ['2" LONG', '3/4" WIDE', 'Ø1/2" x 3/4" DEEP'], [], ["inch", "drawing", DRAWN]],
   ["feet and inches", ["2'-6\"", "5' 0\"", "3'-4 1/2\"", '8"'], [], ["inch", "drawing", DRAWN]],
-  ["most sizes", ['2"', '3"', '4"', "5"], [], ["inch", "drawing", DRAWN]],
+  ["most sizes", ['2"', '3"', '4"', "5"], [], ["inch", "drawing", "From the drawing: 3 of 4 sizes say inches."]],
+  ["fractions among whole numbers", ['Ø1/2"', 'Ø3/4"', 'Ø1"', "200", "120"], [], ["inch", "drawing", "From the drawing: 3 of 5 sizes say inches."]],
+  ["the words, and most sizes", ['2"', '3"', "4"], ["DIMENSIONS IN INCHES"], ["inch", "drawing", DRAWN]],
   ["both units, as many", ['2"', "50.8 mm"], [], ["mm", "default", BOTH]],
   ["both units, one above the other", [["50.8 mm", '2.00"'], ["76.2 mm", '3.00"']], [], ["mm", "default", BOTH]],
   ["one of the other unit among many", ['2"', '3"', '4"', '5"', "12 mm"], [], ["inch", "drawing", "From the drawing. But 1 size says millimeters, please check."]],
@@ -85,6 +87,7 @@ for (const [name, sizes, words, want] of [
   ["centimeters", ["20 cm", "12 cm"], [], ["mm", "default", strange("centimeters")]],
   ["centimeters in words", ["20", "12"], ["DIMENSIONS IN CM"], ["mm", "default", strange("centimeters")]],
   ["feet", ["6'", "8'"], [], ["mm", "default", strange("feet")]],
+  ["feet as FT", ["2 FT", "3 FT."], [], ["mm", "default", strange("feet")]],
   ["feet in words", ["6", "8"], ["ALL DIMENSIONS IN FEET"], ["mm", "default", strange("feet")]],
 ]) check(name, () => assert.deepEqual(filled(read(sizes, words)), want));
 
@@ -94,6 +97,24 @@ for (const [size, want] of [["25.4 [1.00]", 25.4], [["25.4", "[1.00]"], 25.4], [
 check("two limits in brackets are no second unit", () => {
   const [got] = read([".7500 (.745)"]).sizes;
   assert.ok(got.look && got.hints.some((h) => h.includes("Other words stand beside it")), got.hints.join());
+});
+// A whole number in round brackets can be a count: 51 (2) is not for sure 51 mm and 2 inches.
+for (const [size, value, words] of [["DIA 51 (2)", 51, "(2)"], ["76 (3)", 76, "(3)"], ["127 (5)", 127, "(5)"], ["2.00 (51)", 2, "(51)"], [["76", "(3)"], 76, "(3)"], [["(3)", "76"], 76, "(3)"]]) check(`a count in brackets: ${size}`, () => {
+  const got = read([size, "100"], [value === 2 ? "DIMENSIONS IN INCHES" : "DIMENSIONS IN MM"]).sizes.find((s) => s.value === value);
+  assert.ok(got?.look, "it asks for a look");
+  assert.ok(got.words?.includes(words), `its words are kept: ${got.words}`);
+  assert.ok(!got.hints.some((h) => h.startsWith("Beside it stands the same size")), got.hints.join());
+});
+for (const size of ["50.8 (2.00)", '51 (2")', "51 mm (2 in)", "51 [2]"]) check(`a second unit in brackets: ${size}`, () => {
+  const [got] = read([size], ["DIMENSIONS IN MM"]).sizes;
+  assert.ok(!got.look || got.points.length < 2, got.hints.join());
+  assert.ok(got.hints.some((h) => h.startsWith("Beside it stands the same size in another unit")), got.hints.join());
+});
+check("the first of two units is not the unit of the drawing", () => {
+  for (const size of ["2.00 (50.8)", "1.00 [25.4]"]) {
+    const got = read(["100", "120", "140", "160", size], ["DIMENSIONS IN MM"]).sizes.find((s) => s.text.includes(".00"));
+    assert.ok(got.look && got.hints.some((h) => h.includes("the first number is in inches, but the drawing is set to millimeters")), `${size}: ${got.hints.join()}`);
+  }
 });
 check("a size of the other unit is not taken as a number of this one", () => {
   const got = read(['2"', '3"', '4"', '5"', "12 mm"]).sizes.find((s) => s.text.startsWith("12"));
@@ -110,6 +131,18 @@ check("the reason holds also for a unit that was filled in before", () => {
   assert.equal(say("mm", "last_time", inch), "As last time. The drawing says inches, please check.");
   assert.equal(say("inch", "last_time", inch), "As last time. The drawing says so too.");
   assert.equal(say("inch", "drawing", read(["2", "3"])), "From the drawing, but not from this page.");
+});
+check("a unit that the page does not have is told also after the choice", () => {
+  for (const [sizes, words, unit] of [[["20 cm", "12 cm"], [], "centimeters"], [["20", "12"], ["DIMENSIONS IN CM"], "centimeters"], [["20", "12"], ["DIMENSIONS IN METERS"], "meters"], [["6'", "8'"], [], "feet"]]) {
+    const result = read(sizes, words);
+    for (const own of ["mm", "inch"]) {
+      assert.equal(say(own, "person", result), `You chose it. ${strange(unit)}`);
+      for (const from of ["person", "default", "last_time", "drawing", undefined]) {
+        const { warning, check: look } = why({ unit: own, unit_from: from }, result);
+        assert.deepEqual([warning, look], [strange(unit), true], `${own}, ${from}`);
+      }
+    }
+  }
 });
 check("the scale fits in only one unit", () => {
   const result = read(["2.00", "3.00", "4.00"], ["SCALE 1:1"], (i) => 72 * (i + 2));

@@ -20,6 +20,7 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `Ø20 h7`, `60 MAX`, `60 TYP`, `Ø40 B.C.`, `4X Ø9 EQ SP`, `60 BSC`, `Ø20 THRU` | the size, with the words as they stand on the drawing |
 | `10 x 60` | ten times 60, in doubt: it can also be 10 by 60 |
 | `5.00 [127.0]`, `5.00 (127.0)` | the size in the drawing's unit; the other one is told beside it |
+| `51 (2)`, `76 (3)` | the size, in doubt: a whole number in round brackets can be a count. It asks for a look and keeps `(2)` as its words |
 | `M20 x 1.5`, `2 x 45°`, a depth | a note |
 | `3/8-16 threads 5x`, `4X 1/4-20 UNC`, `1/4 NPT 2X` | a thread, as a note with its count. A count that is not clear, as in `4X 3/8-16 UNC 2 PLACES`, `2X 4X M6` or `3/8-16 THREADS, 5 REQD`, asks for a look |
 | `10-32 THREADS`, `20 - 25 THREADED` | a thread that can also be a range, so it asks for a look; with spaces around the line it is a length of 20, in doubt |
@@ -63,11 +64,11 @@ The page takes the unit that the drawing names. It can stand in three places:
 
 | On the drawing | What the page says |
 |---|---|
-| words and sizes say the same, or only one of them says something | From the drawing. |
-| the same, but a few sizes have the other unit | From the drawing. But 1 size says inches, please check. That size gets no value until you give it one |
+| words and sizes say the same, or only one of them says something | From the drawing. When only the sizes say it, and not all of them: From the drawing: 3 of 5 sizes say inches. |
+| the same, but a few sizes have the other unit | From the drawing. But 1 size says inches, please check. A size with the other unit behind it, as `12 mm` among inches, gets no value until you give it one. Of two numbers for one size, as `2.00 (50.8)` on a drawing in millimeters, the first one is taken as it stands, 2 mm, and asks for a look |
 | words and most sizes differ, or the sizes say both | The drawing names both units, please check. |
 | only a few sizes say one | Only 1 of 4 sizes says inches, please check. It does not decide: a pipe has inches on a drawing in millimeters too |
-| centimeters, meters or feet | The drawing says feet, which this page does not have. Please check. |
+| centimeters, meters or feet | The drawing says feet, which this page does not have. Please check. This stays after you choose a unit, also above the button that saves |
 
 A thread (`1/2"-13 UNC`), a pipe, the seconds of an angle and a word in quotation marks say nothing about the unit. Feet and inches name the unit, but the page does not read their number: you type it in inches.
 

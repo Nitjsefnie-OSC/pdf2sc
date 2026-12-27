@@ -224,6 +224,32 @@ await test("the unit stands at the sizes", {}, async (h) => {
   assert.deepEqual(await shown(h), ["mm", "From the drawing.", "Largest size: 76.2 mm wide (3 in)"]);
 });
 
+await test("the drawing is in centimeters", {}, async (h) => {
+  const warning = "The drawing says centimeters, which this page does not have. Please check.";
+  await open(h, await h.file("cm.pdf", pages(1, lengths(["20 cm", 200], ["12 cm", 120]), FONT)));
+  assert.deepEqual((await shown(h)).slice(0, 2), ["mm", warning]);
+  await step(h, 3);
+  assert.ok((await h.text("unit-saved")).startsWith(`The drawing is in millimeters, filled in: please check. ${warning}`), await h.text("unit-saved"));
+  for (const [unit, word] of [["mm", "millimeters"], ["inch", "inches"]]) {
+    await step(h, 1);
+    await press(h, unit);
+    assert.deepEqual((await shown(h)).slice(0, 2), [unit, `You chose it. ${warning}`]);
+    assert.ok(await h.run(`${h.id("unit-why")}.classList.contains("look")`));
+    await step(h, 3);
+    assert.ok((await h.text("unit-saved")).startsWith(`The drawing is in ${word}, chosen by you. ${warning}`), await h.text("unit-saved"));
+    assert.ok(await h.run(`${h.id("unit-saved")}.classList.contains("look")`));
+  }
+  await h.picture("centimeters");
+});
+
+await test("a count in round brackets", {}, async (h) => {
+  const words = " BT /F1 8 Tf 350 40 Td (DIMENSIONS IN MM) Tj ET";
+  await open(h, await h.file("counts.pdf", pages(1, lengths(["100", 200], ["DIA 51 \\(2\\)", 102], ["76 \\(3\\)", 152], ["127 \\(5\\)", 254]) + words, FONT)));
+  await step(h, 3);
+  const { dimensions } = await h.save();
+  assert.deepEqual(dimensions.map((d) => [d.value, d.name]).sort((a, b) => a[0] - b[0]), [[51, "(2)"], [76, "(3)"], [100, null], [127, "(5)"]]);
+});
+
 await test("the unit that alone fits the scale is left", {}, async (h) => {
   const words = " BT /F1 8 Tf 350 40 Td (SCALE 1:1) Tj ET";
   await open(h, await h.file("fits.pdf", pages(1, lengths(["2.00", 144], ["3.00", 216], ["4.00", 288]) + words, FONT)));

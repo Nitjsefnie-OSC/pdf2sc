@@ -19,6 +19,8 @@ for (const [name, notes, number = "76.2"] of [
   ["the range beside", [T("GENERAL TOLERANCES ±0.5", 60), T("OVER 100 MM", 60, 610)]],
   ["signs", [T("TOLERANCES ±0.5", 60), T("> 100", 69)]],
   ["a range of numbers", [T("TOLERANCES ±0.1", 60), T("0-30", 69)]],
+  ...["SIZES 100 TO 200 MM", "DIMENSIONS 100 - 200", "LENGTHS 100 TO 200", "100 THRU 200", "100 MM AND MORE", "100 AND UP"]
+    .map((range) => [range, [T("GENERAL TOLERANCES ±0.5", 60), T(range, 69)]]),
   ["in German", [T("ALLGEMEINTOLERANZEN ±0.5", 60), T("ÜBER 100 MM", 69)]],
   ["below a standard", [T("GENERAL TOLERANCES ISO 2768-m", 60), T("UP TO 50 MM", 69)]],
   ["below the name and its value", [T("TOLERANCES", 60), T("LINEAR", 70), T("±0.4", 70, 520), T("UP TO 50 MM", 79)]],
@@ -48,6 +50,8 @@ for (const [name, given] of [
   ["the second line of the next note", { notes: [T("1. GENERAL TOLERANCES ±0.5", 60), T("2. BREAK SHARP EDGES", 68), T("OVER THE WHOLE LENGTH", 76)] }],
   ["the note before", { notes: [T("OVER THE WHOLE LENGTH", 60), T("2. BREAK SHARP EDGES", 68), T("3. GENERAL TOLERANCES ±0.5", 76)] }],
   ["a note without a limit", { notes: [T("GENERAL TOLERANCES ±0.5", 60), T("BREAK SHARP EDGES", 69)] }],
+  ["a separate through dimension", { notes: [T("GENERAL TOLERANCES ±0.5", 60), T("100 THRU", 69, 180)] }],
+  ["a detail reference on the next line", { notes: [T("GENERAL TOLERANCES ±0.5", 60), T("SEE DETAIL 100", 69)] }],
   ["the material below its label", { notes: [T("GENERAL TOLERANCES ±0.5", 60), T("MATERIAL", 69), T("STEEL", 78)] }],
   ["the material in one text", { notes: [T("GENERAL TOLERANCES ±0.5", 60), T("MATERIAL: STEEL", 69)] }],
   ["the usual block", { rows: usual({ tolerances: ["GENERAL TOLERANCES ±0.5"], material: "CAST IRON" }) }],

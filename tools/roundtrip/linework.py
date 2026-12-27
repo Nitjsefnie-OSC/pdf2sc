@@ -18,7 +18,7 @@ class View:
         spots = [p for a, b in lines for p in (a, b)] + [p for c in arcs for p in arc_box(c)]
         self.x0, self.x1 = min(p[0] for p in spots), max(p[0] for p in spots)
         self.y0, self.y1 = min(p[1] for p in spots), max(p[1] for p in spots)
-        self.dashed, self.role = [], None
+        self.dashed, self.middles, self.role = [], [], None  # hidden lines, middle lines
 
     @property
     def size(self):
@@ -119,7 +119,8 @@ def views_of(got):
     for v in views:
         for group in got["drawn"]:
             if group["width"] < width:
-                v.dashed += [(a, b) for a, b, dash in group["lines"] if dash and all(v.x0 - 1 < p[0] < v.x1 + 1 and v.y0 - 1 < p[1] < v.y1 + 1 for p in (a, b))]
+                into = v.middles if group.get("chain") else v.dashed
+                into += [(a, b) for a, b, dash in group["lines"] if dash and all(v.x0 - 1 < p[0] < v.x1 + 1 and v.y0 - 1 < p[1] < v.y1 + 1 for p in (a, b))]
     if not views:
         raise NotBuilt("no views found")
     return views

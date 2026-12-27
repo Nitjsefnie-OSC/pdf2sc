@@ -1,5 +1,6 @@
-"""Is every line of the views accounted for by what was built (#8)? A line that nothing explains is a pocket, a rib or a
-step that the builder does not know, and it says so instead of leaving it away. Original code."""
+"""A first look at the lines of the views, before anything is built (#8): a line at a place that no outline and no round
+has is a pocket, a rib or a step that the builder does not know. This asks only where a line lies, and names the reason.
+Whether each line also runs as far as it should is asked of the built part, in looks.py. Original code."""
 
 import math
 
@@ -41,7 +42,7 @@ def on_rim(loop, rim, a, b):
 
 
 def hidden_too(solver, views, loops, floors, windows=()):
-    """The same for the dashed lines: each is the side or the middle of a round, a corner of an outline or the floor
+    """The same for the dashed lines: each is the side of a round, a corner of an outline or the floor
     of a hole, or a corner of a window. `windows`: (view, corners). `floors`: (axis, sign, place counted towards the eye, (low, high) of the part that way)."""
     for view in views:
         for a, b in view.dashed:
@@ -54,7 +55,7 @@ def hidden_too(solver, views, loops, floors, windows=()):
                 for j in (0, 1):
                     if RUNS[w.role][j][0] != axis:
                         continue
-                    here = [c["centre"][j] + s * c["radius"] for c in w.arcs for s in ((-1, 0, 1) if w is not view else (0,))]
+                    here = [c["centre"][j] + s * c["radius"] for c in w.arcs for s in (-1, 1) if w is not view]
                     if not isinstance(loops[id(w)], dict):
                         here += [p[j] for p, _, _ in loops[id(w)]]
                     here += [p[j] for v, corners in windows if v is w for p in corners]

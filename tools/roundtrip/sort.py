@@ -15,7 +15,7 @@ from collections import Counter
 from bodies import plain
 from cad import CadError, Late, found, limit, run
 from family import aside, family, short
-from journal import WORKERS, work
+from journal import WORKERS, checksum, programs, work
 
 MOST_FACES = 60
 SEEN = pathlib.Path(__file__).with_name("library.json")
@@ -82,9 +82,9 @@ def look(file):
 
 def sort(folder, out, workers=WORKERS):
     """{path below the folder: record}; the same shape in the same size counts only once as simple."""
-    folder = pathlib.Path(folder).resolve()
+    folder, out = pathlib.Path(folder).resolve(), refuse_repo(out)
     jobs = {str(f.relative_to(folder)): (str(f),) for f in files_of(folder)}
-    records = work(jobs, look, out / "sorted.jsonl", workers)
+    records = work(jobs, look, out / "sorted.jsonl", workers, checksum(programs("sort"), found()))
     seen = set()
     for key in sorted(records):
         r = records[key]
@@ -100,8 +100,11 @@ def sort(folder, out, workers=WORKERS):
 
 
 def aside_of(records):
-    """The parts set aside, among the simple ones. Those of library.json were measured before the rule stood."""
-    seen = {p["path"] for p in json.loads(SEEN.read_text(encoding="utf-8"))["parts"]}
+    """The parts set aside, among the simple ones. Those of library.json were measured before the rule stood, and so was
+    every file with the same shape in the same size."""
+    first = {p["path"] for p in json.loads(SEEN.read_text(encoding="utf-8"))["parts"]}
+    shapes = {tuple(records[k]["shape"]) for k in first if records.get(k, {}).get("shape")}
+    seen = first | {k for k, r in records.items() if r.get("shape") and tuple(r["shape"]) in shapes}
     return aside({k: r for k, r in records.items() if r["simple"]}, seen)
 
 
@@ -112,7 +115,7 @@ def main():
     ask.add_argument("--workers", type=int, default=WORKERS)
     args = ask.parse_args()
     print(found())
-    records = sort(args.folder, refuse_repo(args.out), args.workers)
+    records = sort(args.folder, args.out, args.workers)
     simple = [r for r in records.values() if r["simple"]]
     away = aside_of(records)
     print(f"{len(records)} files; {len(simple)} simple in {len({r['family'] for r in simple})} families")

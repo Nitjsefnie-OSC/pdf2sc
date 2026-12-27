@@ -10,7 +10,7 @@ from linework import NotBuilt, View, near, outer_loop, views_of, whole
 from places import RUNS, Solver, roles
 from score import circle
 from shape import VIEWS
-from windows import sides, windows_of
+from windows import crossings, goes_through, windows_of
 
 BODY = "Built"
 
@@ -69,6 +69,8 @@ def build(got):
         raise NotBuilt("the drawing was not read")
     if not any("third-angle" in t["text"].lower() for t in got["texts"]):
         raise NotBuilt("the sheet does not name its projection")
+    if got.get("more"):
+        raise NotBuilt("too many kinds of lines on one sheet")
     views = [without_marks(v) for v in views_of(got)]
     side = turned_view(views)
     if side:
@@ -85,7 +87,7 @@ def without_marks(v):
     beyond = lambda x, y: abs(y - c["centre"][1]) > c["radius"] - 0.5 and abs(x - c["centre"][0]) < c["radius"]
     if c and whole(c) and v.lines and all(beyond(*a) and beyond(*b) and beyond((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in v.lines):
         clean = View([], v.arcs)
-        clean.dashed = v.dashed
+        clean.dashed, clean.middles = v.dashed, v.middles
         return clean
     return v
 
@@ -219,7 +221,7 @@ def prism(got, views):
             if depth is not None:
                 floors.append((v, low))
         for w in windows:
-            goes_through(solver, views, loops, v, w)
+            goes_through(solver, views, loops, v, w, windows)
             low, high = reach(solver, views, v)
             script.combine(body, script.body(outline(solver, v, w.loop, rounds[id(v)]), low - 1, high + 1, v.role), "cut")
             holes.append((v, [p for p, _, _ in w.loop]))
@@ -240,25 +242,6 @@ def reach(solver, views, view):
                 ends = [solver.true(w, k, e)[1] for e in ((w.x0, w.x1) if k == 0 else (w.y0, w.y1))]
                 return sorted(sign * e for e in ends)
     raise NotBuilt("a direction that no view shows")
-
-
-def crossings(loop, k, value):
-    """Where a line across a view, at `value` along the paper's k, meets its outer loop: the other coordinates, sorted."""
-    if isinstance(loop, dict):
-        off = value - loop["centre"][k]
-        half = math.sqrt(max(0, loop["radius"] ** 2 - off * off))
-        return [loop["centre"][1 - k] - half, loop["centre"][1 - k] + half]
-    out = []
-    for i, (p, arc, forward) in enumerate(loop):
-        q = loop[(i + 1) % len(loop)][0]
-        steps = [p, q]
-        if arc:
-            first = arc["from"] if forward else arc["from"] + arc["sweep"]
-            steps = [(arc["centre"][0] + arc["radius"] * math.cos(first + s), arc["centre"][1] + arc["radius"] * math.sin(first + s)) for s in ((1 if forward else -1) * arc["sweep"] * n / 24 for n in range(25))]
-        for a, b in zip(steps, steps[1:]):
-            if (a[k] < value) != (b[k] < value):
-                out.append(a[1 - k] + (b[1 - k] - a[1 - k]) * (value - a[k]) / (b[k] - a[k]))
-    return sorted(out)
 
 
 def walls(solver, views, loops, view, p):
@@ -291,12 +274,3 @@ def bore(solver, views, loops, view, arc, words, depth):
         return low - 1, high + 1
     top = min(tops, default=high)
     return top - depth, high + 1
-
-
-def goes_through(solver, views, loops, view, window):
-    """A window counts as open on both sides only when another view shows its side as a hidden line from end to end."""
-    for p in sides(window):
-        for w, k, at, value in walls(solver, views, loops, view, p):
-            if len(at) == 2 and any(near(a[1 - k], value, 0.5) and near(b[1 - k], value, 0.5) and min(a[k], b[k]) < at[0] + 0.5 and max(a[k], b[k]) > at[1] - 0.5 for a, b in w.dashed + w.lines):
-                return
-    raise NotBuilt("a window that is not shown to go through")

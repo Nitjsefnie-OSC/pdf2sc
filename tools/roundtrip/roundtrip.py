@@ -18,7 +18,7 @@ import sys
 from bodies import compare, plain
 from cad import CadError, Late, found, left, limit, run
 from fixed import check, fixes
-from journal import WORKERS, work
+from journal import WORKERS, checksum, programs, work
 from linework import NotBuilt
 from looks import look_again
 from needs import Needs
@@ -67,7 +67,7 @@ def built(got, step, drawn):
     try:
         with limit():
             kind, commands, body = build(copy.deepcopy(got))
-            look_again(copy.deepcopy(got), kind, commands, body)
+            look_again(copy.deepcopy(got), kind, commands)
             out = compare(step, drawn["frame"], commands, body, drawn["sheet"]["slip"])
     except NotBuilt as why:
         return {"state": "not built", "why": str(why)}
@@ -145,9 +145,14 @@ def read_one(drawn, out, tools):
 def round_trip(jobs, out, tools, strict=True, label="read", workers=WORKERS):
     """jobs: {key: (file, body or None)}. Returns the records of all parts, drawn and read."""
     out.mkdir(parents=True, exist_ok=True)
-    drawn = work({k: (step, body, out, strict) for k, (step, body) in jobs.items()}, draw_one, out / "drawn.jsonl", workers)
+    # What draws has a sum of its own, so that a new builder or reader can take the same sheets.
+    drew = checksum([*programs("sheet", "needs"), __file__], found(), str(strict))
+    page = [f for f in sorted(pathlib.Path(tools["reader"]).rglob("*")) if f.suffix in (".js", ".mjs")]
+    engine = [f for f in sorted(pathlib.Path(tools["pdfjs"]).parent.glob("*.mjs"))]
+    seen_by = checksum([*programs("roundtrip"), pathlib.Path(__file__).with_name("read.mjs"), *page, *engine], drew)
+    drawn = work({k: (step, body, out, strict) for k, (step, body) in jobs.items()}, draw_one, out / "drawn.jsonl", workers, drew)
     ready = {k: r for k, r in drawn.items() if r["state"] == "drawn"}
-    seen = work({k: (r, out, tools) for k, r in ready.items()}, read_one, out / f"{label}.jsonl", workers)
+    seen = work({k: (r, out, tools) for k, r in ready.items()}, read_one, out / f"{label}.jsonl", workers, seen_by)
     return {k: {**r, **seen.get(k, {})} for k, r in drawn.items()}
 
 

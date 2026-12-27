@@ -50,7 +50,7 @@ def same(r):
 
 
 def share(a, b):
-    return f"{a} of {b} ({100 * a / b:.0f} %)" if b else "0 of 0"
+    return f"{a} of {b} ({100 * a / b:.1f} %)" if b else "0 of 0"
 
 
 def by_family(records, families):
@@ -65,7 +65,7 @@ def by_family(records, families):
     for name, test in (("every size read right", clean), ("the same part built from what was read", same)):
         counts = Counter("all" if all(map(test, g)) else "some" if any(map(test, g)) else "none" for g in drawn)
         out.append(f"| {name} | {counts['all']} | {counts['some']} | {counts['none']} |")
-    shares = [sum(r["read"]["right"] for r in g if r.get("read")) / max(1, sum(r["read"]["sizes"] for r in g if r.get("read"))) for g in drawn]
+    shares = [sum(r["read"]["right"] for r in g if r.get("read")) / max(1, sum(r["read"]["sizes"] if r.get("read") else len(r["sheet"]["sizes"]) for r in g)) for g in drawn]
     return [*out, "", f"Sizes read right, each family counted once: {100 * sum(shares) / max(1, len(shares)):.1f} %."]
 
 
@@ -76,10 +76,15 @@ def tables(records, families=None, causes_too=True):
     seen = [r for r in drawn if r.get("read")]
     states = Counter(r["state"] for r in every)
     total = {k: sum(r["read"][k] for r in seen) for k in ("sizes", *(k for k, _ in READ))}
+    # The sizes of a sheet that was not read are missed: a reader that gives up is not a better one.
+    unread = [r for r in drawn if not r.get("read")]
+    lost = sum(len(r["sheet"]["sizes"]) for r in unread)
+    total["sizes"] += lost
+    total["missed"] += lost
     out = [f"Parts: {len(every)}. With a full drawing: {len(drawn)}. Left out: {states['left out']}. Our program stopped: {states['our fault']}.", "",
            "| Sizes set | " + " | ".join(name for _, name in READ) + " | Drawings read without a fault |", "|---" * (len(READ) + 2) + "|",
-           f"| {total['sizes']} | " + " | ".join(str(total[k]) for k, _ in READ) + f" | {share(sum(map(clean, seen)), len(seen))} |", "",
-           f"Sizes read right and joined: {100 * total['right'] / max(1, total['sizes']):.1f} %.", "",
+           f"| {total['sizes']} | " + " | ".join(str(total[k]) for k, _ in READ) + f" | {share(sum(map(clean, seen)), len(drawn))} |", "",
+           f"Sizes read right and joined: {100 * total['right'] / max(1, total['sizes']):.1f} %. Sheets that were not read: {len(unread)}, their {lost} sizes count as missed.", "",
            "| Built from | Same part | Another part | Not compared | Not built | SolidCraft refused |", "|---|---|---|---|---|---|"]
     fixed = [r for r in seen if r.get("built")]
     for name, pick in (("what was read", lambda r: r["built"]), ("the sizes as they were set", lambda r: r.get("ideal") or r["built"])):

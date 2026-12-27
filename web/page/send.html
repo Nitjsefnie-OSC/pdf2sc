@@ -1,0 +1,85 @@
+<!doctype html>
+<!-- "Send a drawing". As it stands here nothing can be sent: no script, no button, no request. send/build.mjs makes the
+page of the receiving side from it, with a script and a policy that allow sending (docs/send-deploy.md). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="description" content="Send a shop drawing to test pdf2sc with, private or public.">
+<title>pdf2sc: send a drawing</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="send">
+<h1>pdf2sc <small>Send a drawing for testing</small></h1>
+
+<p id="closed" class="caution"><strong>Not open yet.</strong> Nothing can be sent from this page today. It shows what sending will look like.</p>
+<p>pdf2sc learns from real shop drawings. If one was read wrong, or you have one that would make a good test, you can send it here.</p>
+
+<form id="send" novalidate>
+<fieldset id="send-fields" disabled>
+<h2>1. The drawing</h2>
+<p><label for="drawing">Drawing <small>(PDF, PNG, JPG or TIFF, up to 25 MB)</small></label>
+<input id="drawing" type="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,application/pdf,image/png,image/jpeg,image/tiff"></p>
+<p><label for="step">STEP file of the same part <small>(optional, up to 25 MB)</small></label>
+<input id="step" type="file" accept=".step,.stp"></p>
+<p class="help">The names of your files are not sent.</p>
+<p><label for="note">What went wrong? <small>(optional)</small></label>
+<textarea id="note" rows="4" maxlength="2000" aria-describedby="only-us"></textarea></p>
+<p><label for="contact">How can we reach you? <small>(optional, empty is fine)</small></label>
+<input id="contact" type="text" maxlength="200" autocomplete="off" aria-describedby="only-us"></p>
+<p id="only-us" class="help">These two are only for the maintainer of pdf2sc. They are never published and never given to an AI, also when the drawing is public.</p>
+
+<h2>2. What may we do with it?</h2>
+<div role="radiogroup" aria-label="What may we do with it?">
+<label class="choice"><input type="radio" name="choice" value="private"> <span><strong>Private:</strong> only for testing pdf2sc. Never published, and never given to an outside AI service.</span></label>
+<label class="choice"><input type="radio" name="choice" value="public"> <span><strong>Public:</strong> I made it or may give it away, and everybody may use it (<a href="https://github.com/mkinney/pdf2sc/blob/main/docs/send.md" rel="noopener noreferrer">CC0</a>).</span></label>
+</div>
+<p><label class="choice"><input id="may-share" type="checkbox"> <span>I may share this drawing. It is not my employer's or a customer's secret, not export controlled and not a drawing of a weapon.</span></label></p>
+
+<h2>3. Before you send</h2>
+<ul>
+<li><strong>Who can see it:</strong> the maintainer of pdf2sc. A public drawing can be seen by everybody, and AI agents work with it, also those of cloud AI services. Each drawing is stored at Cloudflare.</li>
+<li><strong>How long:</strong> at most 12 months, then it is deleted. A public drawing that was published stays public.</li>
+<li><strong>Names:</strong> is it private? Then black out the names in the title block before you send it: persons, company, customer.</li>
+<li><strong>To delete it earlier:</strong> you get a code before the drawing goes up. Type it below, at any time.</li>
+<li><strong>When the sending breaks off:</strong> only what was sent to the end is kept. The rest is deleted in the next night.</li>
+<li><strong>Your internet address</strong> is not stored with the drawing. For the limit of drawings each day we keep a scrambled form of it, for about a day. Cloudflare sees the address, also for its check against robots.</li>
+</ul>
+<div id="robot"></div>
+<p id="send-place" class="buttons"></p>
+</fieldset>
+</form>
+<p id="send-status" class="result" role="status"></p>
+
+<section id="sent" aria-labelledby="sent-title" hidden>
+<h2 id="sent-title" tabindex="-1">Your code to delete it</h2>
+<p>This is your code. <strong>Write it down now:</strong> it is shown only once, and whoever has it can delete the drawing.</p>
+<p id="code" class="code"></p>
+<p class="buttons"><button id="copy" type="button">Copy the code</button> <button id="again" type="button">Send another drawing</button></p>
+</section>
+
+<section aria-labelledby="delete-title">
+<h2 id="delete-title">Delete a drawing that you sent</h2>
+<form id="delete" novalidate>
+<fieldset id="delete-fields" disabled>
+<p><label for="delete-code">Your code <small>(24 letters and digits)</small></label>
+<input id="delete-code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60"></p>
+<p id="delete-place" class="buttons"></p>
+</fieldset>
+</form>
+<p class="help">It is deleted from the storage at once, and from the maintainer's computer the next time new drawings are fetched. A public drawing that was published, or that an AI service has read, we cannot take back.</p>
+<p id="delete-status" class="result" role="status"></p>
+</section>
+
+<footer>
+<p><a href="https://github.com/mkinney/pdf2sc/blob/main/docs/send.md" rel="noopener noreferrer">What we promise</a>, and the <a href="https://github.com/mkinney/pdf2sc" rel="noopener noreferrer">source</a> (Apache-2.0).</p>
+<p>pdf2sc is an independent project. It is not affiliated with Tangency Labs, the makers of SolidCraft.</p>
+</footer>
+</main>
+</body>
+</html>

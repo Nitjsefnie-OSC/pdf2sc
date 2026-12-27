@@ -1,4 +1,6 @@
-# The round trip: how well the page reads, measured
+# The round trip: the first trial, with 100 parts
+
+**This page is the first trial (#18). What holds now, with all simple parts of the library: [results.md](results.md).** The faults of the reader that are named here are mended in #19.
 
 STEP file → drawing (PDF) → the page's reader → sizes → part → compared with the STEP file. The reader and the builder see **only the PDF**. The programs are in [tools/roundtrip](../tools/roundtrip/README.md).
 

@@ -1,0 +1,164 @@
+"""What a sheet says without a number of its own, built in SolidCraft (#74, #90 to #93): python3 test_follows.py <package folder>
+<scratch folder>
+
+The made-up shop sheet is changed: thread holes in pieces, 2X at one of two equal ribs, CENTERED, no height of the middle of a
+round, a depth only at its dimension line, a cut beside the middle of the hole, no hidden lines. It is the same part each
+time, so it has to have the volume of shop.py, its box and its holes. What is not shown anywhere builds nothing. Original
+code. The same changes without SolidCraft: plugin/tests/follows.rs."""
+
+import concurrent.futures
+import copy
+import math
+import pathlib
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path[:0] = [str(ROOT / "plugin/ci"), str(HERE)]
+from clicks import Host, example, opened  # noqa: E402
+from test_sheet import BUILD, HOLES, LISTED, MEASURE, has_its_holes, is_the_part, the_one  # noqa: E402
+
+
+def by(file, name):
+    return next(d for d in file["dimensions"] if d["id"] == name)
+
+
+def without(file, *names):
+    file["dimensions"] = [d for d in file["dimensions"] if d["id"] not in names]
+
+
+def edges(file):
+    return next(g for g in file["drawing"]["lines"] if g["width"] == 1 and g["dash"] == "none")
+
+
+def holes_in_pieces(file):
+    """Each small hole as three arcs and six strokes, whose places are rounded."""
+    group = edges(file)
+    small = [a for a in group["arcs"] if a[2] < 4]
+    assert len(small) == 4
+    group["arcs"] = [a for a in group["arcs"] if a[2] >= 4]
+    for x, y, r, *_ in small:
+        group["arcs"] += [[x, y, r, math.radians(a), math.pi / 2] for a in (0, 180, 270)]
+        ring = [(x + r * math.cos(t), y + r * math.sin(t)) for t in (math.radians(90 + 15 * k) for k in range(7))]
+        ring[1:-1] = [tuple(round(v / 0.12) * 0.12 for v in p) for p in ring[1:-1]]
+        group["lines"] += [[*p, *q] for p, q in zip(ring, ring[1:])]
+
+
+def one_count(file):
+    by(file, "d20")["count"] = 2
+    without(file, "d22")
+
+
+def centered(file):
+    by(file, "d21")["words"] = "CENTERED AS SHOWN"
+    without(file, "d19")
+
+
+def no_middle(file):
+    """The total height is no longer for reference, and the height of the middle of the rounds is gone."""
+    total = by(file, "d4")
+    total["words"] = None
+    total.pop("role", None)
+    without(file, "d17")
+
+
+def depth_at_its_line(file):
+    by(file, "d2")["words"] = None
+    deep = copy.deepcopy(by(file, "d20"))
+    deep.update(id="deep", key="00000000000000de", text=".25", value=0.25, words=None, count=1, points=[[930, 606], [930, 624]])
+    without(file, "d25")
+    file["dimensions"].append(deep)
+
+
+def cut_beside(file, off=6):
+    """The walls of the hole in the section, as a cut so many points beside its middle has them."""
+    moved = 0
+    for line in edges(file)["lines"]:
+        for i in (0, 2):
+            for r in (27, 14.616):
+                if abs(abs(line[i] - 798) - r) < 0.01 and line[i + 1] > 600:
+                    line[i] = 798 + math.copysign(math.sqrt(r * r - off * off), line[i] - 798)
+                    moved += 1
+    assert moved == 10, moved
+
+
+def no_hidden_lines(file):
+    file["drawing"]["lines"] = [g for g in file["drawing"]["lines"] if g["dash"] != "dash"]
+
+
+CHANGES = (holes_in_pieces, one_count, centered, no_middle, depth_at_its_line, cut_beside, no_hidden_lines)
+SAID = {one_count: "counts for 2 equal places", centered: "is CENTERED", no_middle: "lies one radius", no_hidden_lines: "the drawing shows no hidden lines"}
+
+
+def same_part(host, changes):
+    file = example("shop-sheet")
+    for change in changes:
+        change(file)
+    r, error = host.run(opened(file), BUILD, MEASURE, HOLES)
+    names = ", ".join(c.__name__ for c in changes)
+    assert error is None, (names, error)
+    said = r[1]["status"]
+    body = the_one(r[2], (names, said))
+    is_the_part(body, LISTED)
+    has_its_holes(r[3], body, LISTED)
+    for change in changes:
+        for text in (r[0]["part"]["text"], said):
+            assert SAID.get(change, "") in text, (names, text)
+    return names
+
+
+def nothing_built(host, name, change, words):
+    file = example(name)
+    change(file)
+    r, error = host.run(opened(file), BUILD, MEASURE)
+    said = error or r[1]["status"]
+    assert words in said and (error or not r[2]["bodies"]), (words, said)
+    return f"nothing is built: {words}"
+
+
+def a_floor_that_no_view_shows(file):
+    """One more hole, .5 wide and .2 deep, on a sheet without hidden lines."""
+    no_hidden_lines(file)
+    edges(file)["arcs"].append([406, 212, 18, 0, 2 * math.pi])
+
+    def add(name, like, **fields):
+        new = copy.deepcopy(by(file, like))
+        new.update(id=name, key=name * 4, **fields)
+        file["dimensions"].append(new)
+
+    add("aaa1", "d1", text="Ø.5", value=0.5, words=None, points=[[424, 212], [406, 230], [388, 212]])
+    add("aaa2", "d25", text="↧.2", belongs_to="aaa1", points=[[440, 212]])
+    add("aaa3", "d8", text="3.00", value=3, points=[[190, 160], [406, 160]])
+    add("aaa4", "d8", text=".5", value=0.5, points=[[570, 176], [570, 212]])
+
+
+def some_hidden_lines(file):
+    """Only the front view lacks them: then a hidden line that is missing there means something."""
+    for g in file["drawing"]["lines"]:
+        if g["dash"] == "dash":
+            g["lines"] = [[0, 0, 1, 0]] if not g["lines"] else [ln for ln in g["lines"] if abs(ln[0] - 343) > 0.01]
+
+
+JOBS = [lambda h, c=c: same_part(h, (c,)) for c in CHANGES]
+JOBS.append(lambda h: same_part(h, CHANGES))
+# No view shows how deep the blind hole is, neither the section, which is cut beside it, nor a hidden line.
+JOBS.append(lambda h: nothing_built(h, "shop-sheet", a_floor_that_no_view_shows, "shows no hidden lines"))
+JOBS.append(lambda h: nothing_built(h, "shop-sheet", some_hidden_lines, "lacks a hidden line of the part"))
+
+
+def main(package, scratch, workers=4):
+    package, scratch = (pathlib.Path(p).resolve() for p in (package, scratch))
+
+    def work(n):
+        folder = scratch / f"host-{n}"
+        folder.mkdir(parents=True)
+        host = Host("solidcraft-cli", package, folder)
+        return [job(host) for job in JOBS[n::workers]]
+
+    with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+        for said in pool.map(work, range(workers)):
+            print(*(f"{s}: ok" for s in said), sep="\n", flush=True)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

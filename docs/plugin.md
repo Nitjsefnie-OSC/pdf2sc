@@ -36,6 +36,11 @@ It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, a
   - **A thread without a drill** (`4X #4-40 UNC-2B THRU`) gets the usual tap drill, for 75 % of the thread, from [two public tables](decisions/62-tap-drill.md). Its parameter is named after the thread: `thread_4_40_drill`. For another drill write it into the note on the web page (`#4-40 THRU, .0935 DRILL`), or change the parameter, before or after you build. A drill in the note has to lie between the core and the outside of its thread, and a thread that is not in the table needs its drill in the note; else it is a question. `4X` in the note says how many holes it is for. The holes on the drawing have to be as large as the thread can be: at its drill, its core or its outside. If a hole with a size and one without can both have the thread, it asks which one. The thread itself is not cut: the hole has the size of the drill.
   - **`TYP`** counts for all equal rounds of its view that have no size of their own.
   - **A round without a mark on the drawing** goes to the round that it fits, if there is only one. If more fit, it is a question.
+  - **`2X` at one of two equal places** counts for the other one, when there are exactly as many as it says.
+  - **`CENTERED`** beside a length puts it evenly about the middle of its view.
+  - **The middle of a round at the outer end** lies one radius from that end.
+  - **A drawing without any hidden line** is built, and what none of its views shows is taken as not there.
+- **A depth can stand in the section only,** at its own dimension line. It is taken for the hole whose walls end there.
 - **A size for reference, in brackets or with `REF`, is skipped,** and the panel names it. Only a round that has no other size, or a place that no other size gives, is made with it, and that is said too.
 - **The frame of the sheet, its title block and centering marks are no views.** The panel says how many lines it left out.
 - **A view can be small.** What lines up with another view is a view, also when it is as small as an arrow. A closed shape that lines up with none is a question.
@@ -43,7 +48,7 @@ It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, a
 - **Nothing that is there is touched.** The part is one new body in the active component, named after its drawing.
 - **Then it is measured.** The plugin looks at the new part from the sides of the drawing, compares each line and each size with the file, and says the result. If something does not fit, nothing is built, and your design is as it was.
 
-It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, or with a word beside it that it does not know, a depth in another unit than the drawing, views from which the shape is not clear, **a side that no view shows**, a closed shape or a dashed line that it cannot place, a length, a depth or a diameter that nothing on the part goes by, a projection that nobody has named, angles that are needed, pockets, threads that do not go through, a plate with one view only, a drawing without hidden lines where the part has some. Notes are not built, and that is said too.
+It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, or with a word beside it that it does not know, a depth in another unit than the drawing, views from which the shape is not clear, **a side that no view shows**, a closed shape or a dashed line that it cannot place, a length, a depth or a diameter that nothing on the part goes by, a projection that nobody has named, angles that are needed, pockets, threads that do not go through, a plate with one view only, a drawing without hidden lines where the part has one at a place that no other view shows. Notes are not built, and that is said too.
 
 **"What does it look like from there?"** Two views with only straight sides fit a square bar, a three-cornered one and one with a round side. The plugin does not take the square one: also a plain plate in two views is refused. A third view, a step, or a hole that goes through answers it. There is no way to answer in the plugin or on the page yet: until then, draw the part with the parameters. [Why](decisions/78-nothing-left-out.md).
 
@@ -105,6 +110,6 @@ python3 -I ci/again.py target/pdf2sc <empty folder>
 python3 -I ci/builds.py target/pdf2sc <empty folder>
 ```
 
-Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [tolerances](decisions/57-tolerances.md). [test_precision.py](../tools/roundtrip/test_precision.py) follows made-up sheets from the text on the drawing to the measured part and the tolerances that SolidCraft has.
+Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [tolerances](decisions/57-tolerances.md), [what follows without a number](decisions/90-what-follows.md). [test_precision.py](../tools/roundtrip/test_precision.py) follows made-up sheets from the text on the drawing to the measured part and the tolerances that SolidCraft has.
 
 These tests run without a window. How the form and the table look, and the right to a folder for one run, were not tested in the window of SolidCraft yet.

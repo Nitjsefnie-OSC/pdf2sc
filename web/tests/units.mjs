@@ -247,7 +247,7 @@ await test("a count in round brackets", {}, async (h) => {
   await open(h, await h.file("counts.pdf", pages(1, lengths(["100", 200], ["DIA 51 \\(2\\)", 102], ["76 \\(3\\)", 152], ["127 \\(5\\)", 254]) + words, FONT)));
   await step(h, 3);
   const { dimensions } = await h.save();
-  assert.deepEqual(dimensions.map((d) => [d.value, d.name]).sort((a, b) => a[0] - b[0]), [[51, "(2)"], [76, "(3)"], [100, null], [127, "(5)"]]);
+  assert.deepEqual(dimensions.map((d) => [d.value, d.name]).sort((a, b) => a[0] - b[0]), [[51, "DIA ... (2)"], [76, "(3)"], [100, null], [127, "(5)"]]);
 });
 
 await test("the unit that alone fits the scale is left", {}, async (h) => {

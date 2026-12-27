@@ -9,6 +9,7 @@ import { arrowsOn, arrowsOnArcs, cornersOf, slashed } from "./scan-arrows.js";
 import { unreadBeside } from "./scan-beside.js";
 import { cropOf } from "./scan-crop.js";
 import { lookAt, titleAsked } from "./scan-doubt.js";
+import { inFractions, mixedRow, strokesIn } from "./scan-fraction.js";
 import { readRow, UNKNOWN } from "./scan-letters.js";
 import { linesOf } from "./scan-lines.js";
 import { evened, inkBelow, inkOf, pieces, skewOf, through } from "./scan-picture.js";
@@ -51,17 +52,19 @@ function rowsIn({ ink }) {
   return found.words.length > MOST.words ? null : { id, cap, ...found };
 }
 
-// What they say: `rows`, and `blank`, those that nothing could be read of.
+// What they say: `rows`, and `blank`, those that nothing could be read of. `strokes`: each can be a 1, or no letter at all.
 function lettersOf({ pic }, { id, cap, words }, recognize) {
-  const [rows, blank] = [[], []];
+  const [rows, blank, strokes] = [[], [], []];
   for (const word of words) {
     let row = readRow(pic, id, word, cap, recognize);
+    if (row?.stroke) strokes.push({ ...row, word });
+    if (!row?.text) row = null;
     // Letters on their side are read from below on most sheets, and from above on some.
     if (word.up && !(row?.sure > 0.985 && !/^[01689. ]+$/.test(row.text) && !row.doubts.length)) row = better(row, readRow(pic, id, word, cap, recognize, true));
-    if (row) rows.push({ ...row, word });
+    if (row?.text) rows.push(mixedRow({ ...row, word }));
     else if (word.items.length > 1 || word.items.some((p) => p.role === "letter")) blank.push(word);
   }
-  return { rows, blank };
+  return { rows, blank, strokes };
 }
 
 // Of the same row read from below and from above: the one that makes more sense. 96 can be 69 and 16 can be 91, so when
@@ -69,7 +72,10 @@ function lettersOf({ pic }, { id, cap, words }, recognize) {
 function better(a, b) {
   const worth = (r) => (r ? r.sure - 0.12 * r.doubts.length - (r.text.includes(UNKNOWN) ? 0.4 : 0) - 0.1 * r.notes.length : -1);
   const [good, other] = worth(b) > worth(a) + 0.03 ? [b, a] : [a, b];
-  if (good && other && good.text !== other.text && worth(good) - worth(other) < 0.1) good.notes.push(`Read from the other side it says ${other.text}`);
+  if (good && other?.text && good.text !== other.text && worth(good) - worth(other) < 0.1) {
+    good.notes.push(`Read from the other side it says ${other.text}`);
+    good.flipped = other.text;
+  }
   return good;
 }
 
@@ -109,9 +115,12 @@ function uprightOf(sheet, got, recognize) {
   const q = (EM * CAPITAL) / got.cap;
   return wayUp({ pic: sheet.pic, ...got }, recognize, (rows) => {
     drawn ??= drawnOn(sheet, got) ?? { lines: [], rounds: [], arrows: [] };
-    if (!rows.length) return { fit: 0, sizes: 0 };
+    if (!rows.length) return { fit: 0, sizes: 0, lined: [0, 0] };
     const { scale, sizes } = readPage(contentOf(rows, got.bars, drawn, q), { width: sheet.pic.w * q, height: sheet.pic.h * q });
-    return { fit: scale.fit ?? 0, sizes: sizes.length };
+    // The digits of the sizes that stand at a line: in the level rows, and in those on their side.
+    const lined = [0, 0];
+    for (const { text, points, box: [a, b] } of sizes) if (points.length && text) lined[Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]) ? 0 : 1] += text.match(/\d/g)?.length ?? 0;
+    return { fit: scale.fit ?? 0, sizes: sizes.length, lined };
   });
 }
 
@@ -142,11 +151,18 @@ export function readScan(grey, page, recognize, quarter = null, keep = () => {})
   const now = way.quarter === (quarter ?? 0) ? lying : straight(first, skew, way.quarter, k);
   const got = now === lying ? seenThere : rowsIn(now);
   if (!got) return nothing("too much");
-  const { rows, blank } = lettersOf(now, got, recognize);
+  const { rows, blank, strokes } = lettersOf(now, got, recognize);
   const { cap, bars } = got;
   if (!rows.length) return nothing("no letters");
   const drawn = drawnOn(now, got);
   if (!drawn) return nothing("too much");
+  const { ones, lost } = strokesIn(strokes, drawn, cap);
+  for (const one of ones) {
+    const i = rows.findIndex((r) => r.word === one.word); // when it was read as a letter
+    if (i < 0) rows.push(one);
+    else rows[i] = one;
+    if (blank.includes(one.word)) blank.splice(blank.indexOf(one.word), 1);
+  }
   unreadBeside(rows, blank, drawn.chains, drawn, cap);
 
   keep({ grey, zoom, ...now, cap, ...drawn });
@@ -182,7 +198,11 @@ export function readScan(grey, page, recognize, quarter = null, keep = () => {})
   const joined = read.joined.map((box) => box.map(back));
   const others = read.others.map((o) => ({ ...o, text: o.text.replaceAll(UNKNOWN, "?"), box: o.box.map(back) }));
   for (const w of blank) others.push({ why: "strange", text: "?", box: [[w.x0, w.y0], [w.x1, w.y0], [w.x1, w.y1], [w.x0, w.y1]].map(([x, y]) => back(p([x, y]))) });
-  return { ...read, reader: READER, scan: true, turn: turnOf(skew, way.quarter), proof: way.proof, scale: scaleOf(read, page, perPoint && perPoint / perUnit), sizes, others, joined, title: titleAsked(read.title), general: { ...read.general, doubts: read.general.doubts.map((d) => ({ ...d, text: d.text.replaceAll(UNKNOWN, "?") })) }, tell: [...(grey.dark ? [DARK] : []), ...(seen < SMALL ? [`The letters of this scan are only ${seen} pixels high. Many numbers will be missing or wrong. A scan with 300 dpi or more is better.`] : []), ...read.tell] };
+  for (const [a, b] of lost) {
+    const by = Math.abs(a[0] - b[0]) > Math.abs(a[1] - b[1]) ? [0, cap / 3] : [cap / 3, 0];
+    others.push({ why: "line", text: `a line of ${Math.round(distance(back(p(a)), back(p(b))))} points`, box: [[a, -1], [b, -1], [b, 1], [a, 1]].map(([c, s]) => back(p([c[0] + s * by[0], c[1] + s * by[1]]))) });
+  }
+  return { ...read, fractions: inFractions(read, sizes), reader: READER, scan: true, turn: turnOf(skew, way.quarter), proof: way.proof, scale: scaleOf(read, page, perPoint && perPoint / perUnit), sizes, others, joined, title: titleAsked(read.title), general: { ...read.general, doubts: read.general.doubts.map((d) => ({ ...d, text: d.text.replaceAll(UNKNOWN, "?") })) }, tell: [...(grey.dark ? [DARK] : []), ...(seen < SMALL ? [`The letters of this scan are only ${seen} pixels high. Many numbers will be missing or wrong. A scan with 300 dpi or more is better.`] : []), ...read.tell] };
 }
 
 const turnOf = (skew, quarter) => {

@@ -1,10 +1,11 @@
 // What a person has to know about a size that comes from a scan (#6): each one needs a look, a digit that can be another
-// one is shown both ways, and what the line measures is held against the number. Nothing here changes a number: it only
-// adds doubts and other readings. Original code.
+// one is shown both ways, and what the line measures is held against the number. Nothing here changes a number but
+// one: the line decides between 1 3/8 and 13/8 (scan-fraction.js). The rest adds doubts and other readings. Original code.
 
 import { angle, circle, distance } from "./geometry.js";
 import { ALONE, UNFIT } from "./read.js";
 import { parseValue } from "./values.js";
+import { decided, otherSide } from "./scan-fraction.js";
 import { UNKNOWN } from "./scan-letters.js";
 
 export const MOST_SURE = 0.75; // below the 80 percent of "Confirm all that fit" (judge.js), on purpose
@@ -71,6 +72,10 @@ export function lookAt(size, from, { perPoint, slip, unit }) {
   }
   const m = measured(s, perPoint);
   const near = (v) => (s.kind === "angle" ? Math.min(Math.abs(m - v), Math.abs(360 - m - v)) < 1.5 : Math.abs(m - v) <= Math.max(SHARE * v, slip * perPoint * (s.kind === "diameter" ? 2 : 1)));
+  const { mixed } = from.find((r) => r.mixed && numberIn(s.text)?.number === r.mixed[0]) ?? {};
+  const valueOf = (n) => parseValue(n, s.kind, unit ?? "inch").value;
+  const { number, clear } = mixed ? decided(mixed, valueOf, m) : {};
+  if (mixed) [s.text, s.value] = [s.text.replace(mixed[0], number), valueOf(number)];
   if (m !== null && s.value) {
     const fits = near(s.value);
     if (fits && s.fits === false) {
@@ -102,9 +107,13 @@ export function lookAt(size, from, { perPoint, slip, unit }) {
     }
   }
   if (from.some((r) => r.text.includes(UNKNOWN))) told.push("A letter or sign here cannot be read");
+  if (mixed && !clear) told.push(`These digits can say ${mixed.join(" or ")}`);
+  if (mixed) more.unshift(...mixed);
+  const turned = parts && from.length === 1 ? otherSide(from[0], s.kind, unit) : null;
+  if (turned) more.unshift(turned);
   if (told.length) say(`${[...new Set(told)].join(". ")}.`);
   if (m !== null && s.value && s.fits === false && parts) {
-    const fit = wouldFit(parts, s.kind, unit, near);
+    const fit = [...new Set([...(turned && near(valueOf(turned)) ? [turned] : []), ...wouldFit(parts, s.kind, unit, near)])];
     more.unshift(...fit);
     say(`Its line measures ${plain(m)}.${fit.length ? ` ${fit.slice(0, 3).join(" or ")} would fit.` : ""}`, 1);
   } else if (m === null && s.points.length && s.kind !== "angle") say("The scale is not known, so nothing checks this number.", 0.8);

@@ -50,16 +50,16 @@ function ramp(list, i, j) {
 const median = (list) => (list.length ? [...list].sort((a, b) => a - b)[list.length >> 1] : 0);
 
 // The part of a heap of thicknesses that only grows, or only falls: without the edge of a line that crosses there, and
-// without the rounded back of the arrow.
-function growing(list, [i, j], tall) {
+// without the rounded back of the arrow. `back`: so many times longer than its back an arrow is at least.
+function growing(list, [i, j], tall, back) {
   const at = (k) => Math.abs(list[k] ?? 0);
   if (at(i - 1) >= tall) while (i < j && at(i) > at(i + 1)) i += 1;
   if (at(j + 1) >= tall) while (j > i && at(j) > at(j - 1)) j -= 1;
   let top = i;
   for (let k = i; k <= j; k += 1) if (at(k) > at(top)) top = k;
   const [left, right] = [top - i, j - top];
-  if (left > 2.5 * right) return [i, top];
-  return right > 2.5 * left ? [top, j] : [i, j];
+  if (left > back * right) return [i, top];
+  return right > back * left ? [top, j] : [i, j];
 }
 
 // The arrows of one line: [{tip, way, long, wide}]; `way` points out of the arrow over its tip.
@@ -86,16 +86,20 @@ function onLine(ink, line, cap) {
     }
   }
   const found = [];
-  for (const heap of heaps) {
-    const [i, j] = growing(out, heap, tall);
+  // A small print makes the rounded back nearly half as long as the arrow (#83): that is tried when nothing else is found.
+  for (const heap of heaps) if (!grows(heap, 2.5)) grows(heap, 1.9);
+  function grows(heap, back) {
+    const before = found.length;
+    const [i, j] = growing(out, heap, tall, back);
     const n = j - i + 1;
-    if (n < 0.22 * cap || n > 3.2 * cap) continue;
+    if (n < 0.22 * cap || n > 3.2 * cap) return false;
     let most = 0;
     for (let k = i; k <= j; k += 1) most = Math.max(most, Math.abs(out[k]));
-    if (most < Math.max(plain + 2, 0.16 * cap) || most > 1.5 * cap) continue;
+    if (most < Math.max(plain + 2, 0.16 * cap) || most > 1.5 * cap) return false;
     // A straight line through the thicknesses: it must rise or fall, and lie near to them.
     const r = ramp(out, i, j);
     if (r && r.fit > 0.6 && Math.abs(r.slope) > 0.1 && Math.abs(r.slope) < 1.6) keep(r, r.slope > 0 ? j : i, most, r.slope > 0 ? i : j);
+    return found.length > before;
   }
   if (!found.length) open();
   // `r.zero`, where the thickness would be nothing, is the tip.

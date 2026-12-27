@@ -50,7 +50,7 @@ Real sheets of single parts, for all to use (#4). [public/SHA256SUMS](public/SHA
 
 [web/tests/public.mjs](../web/tests/public.mjs) prints for each drawing: right, right in doubt, wrong but marked, wrong without a mark, missed. Only a size that is wrong or not there **and** that the page would let pass without a look makes the test fail.
 
-**Not taken:** the pictures of *Blueprint Reading* (wtcs.pressbooks.pub/blueprintreading). The text of that book is CC BY 4.0, but its chapters say "All images by Mark Lorier and licensed under CC BY-NC 4.0 except where otherwise noted", and not for commercial use is not free for all.
+**Not taken:** the pictures of *Blueprint Reading* (wtcs.pressbooks.pub/blueprintreading). The text of that book is CC BY 4.0, but its chapters say that all images are "licensed under CC BY-NC 4.0 except where otherwise noted", and not for commercial use is not free for all.
 
 The [round trip](../tools/roundtrip/README.md) makes its drawings while it runs, too. Its parts of the [FreeCAD library](https://github.com/FreeCAD/FreeCAD-library) (CC-BY 3.0) are not here, and neither are their drawings: [sources.json](../tools/roundtrip/sources.json) names each of the 1417 with its authors and commit. [library.json](../tools/roundtrip/library.json) names the 100 of the first trial.
 

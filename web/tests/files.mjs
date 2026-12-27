@@ -3,7 +3,7 @@
 
 import { crc32, deflateSync } from "node:zlib";
 
-function chunk(type, data) {
+export function chunk(type, data) {
   const out = Buffer.alloc(data.length + 12);
   out.writeUInt32BE(data.length, 0);
   out.write(type, 4, "latin1");

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { read } from "../../format/check.js";
-import { png, scan } from "./files.mjs";
+import { chunk, pages, png, scan } from "./files.mjs";
 import { sleep, test } from "./hands.mjs";
 import { AVIF, bmp, box, frame, gif, webpHead } from "./made-pictures.mjs";
 
@@ -81,6 +81,23 @@ await test("each kind of picture", {}, async (h) => {
   await shown(h, "the first picture of a GIF");
   assert.equal(await h.run(`${h.id("first-only")}.checkVisibility()`), true, "more pictures are not left out in silence");
   await h.picture("gif-with-two-pictures");
+  // A moving PNG (#36), whose second picture is all white; and one whose first picture is not a part of the film.
+  const control = (n) => {
+    const b = Buffer.alloc(26);
+    [n, W, H].forEach((x, i) => b.writeUInt32BE(x, 4 * i));
+    b.writeUInt16BE(50, 20);
+    return chunk("fcTL", b);
+  };
+  const next = png(W, H, frame(W, H, () => 255)).subarray(41, -16);
+  const moving = (own) => Buffer.concat([bytes.png.subarray(0, 33), chunk("acTL", Buffer.from([0, 0, 0, own ? 2 : 1, 0, 0, 0, 0])), ...(own ? [control(0)] : []),
+    bytes.png.subarray(33, -12), control(own ? 1 : 0), chunk("fdAT", Buffer.concat([Buffer.from([0, 0, 0, own ? 2 : 1]), next])), bytes.png.subarray(-12)]);
+  for (const own of [true, false]) {
+    await h.load();
+    await h.choose(await h.file("moving.png", moving(own)));
+    if (own) await shown(h, "the first picture of a moving PNG");
+    else await h.says(CANNOT_READ);
+    assert.equal(await h.run(`${h.id("first-only")}.checkVisibility()`), true, `a moving PNG says that only one picture is used (${own})`);
+  }
 });
 
 await test("pictures that are refused", {}, async (h) => {
@@ -159,6 +176,24 @@ await test("paste and drop", {}, async (h) => {
   await clipboard(`return [new ClipboardItem({ "text/html": new Blob(["7"], { type: "text/html" }), "image/png": files[0] })];`);
   await press();
   await shown(h, "from the button");
+  // A kind that the page refuses stands first (#36).
+  await h.load();
+  await clipboard(`return [{ types: ["image/svg+xml", "image/png"], getType: async (type) => (type === "image/png" ? files[0] : new Blob(["<svg/>"], { type })) }];`);
+  await press();
+  await shown(h, "the PNG and not the SVG");
+});
+
+// A pasted PDF is a file on the computer: when its sizes are saved, nothing is lost (#36).
+await test("a pasted PDF", {}, async (h) => {
+  const leaves = () => h.run(`!dispatchEvent(new Event("beforeunload", { cancelable: true }))`);
+  await hand(h, "paste", [["plate.pdf", "application/pdf", pages(1, "20 20 200 120 re S")]]);
+  await h.until(`!${h.id("work")}.hidden`);
+  await h.run(`document.querySelector('[name="unit"][value="mm"]').click()`);
+  assert.equal(await leaves(), true);
+  await h.click("to-3");
+  await h.click("save-work");
+  await h.says("Your work is saved. Keep the file together with your drawing.");
+  assert.equal(await leaves(), false, "a pasted PDF counts as saved");
 });
 
 await test("the saved work holds the picture", {}, async (h) => {
@@ -208,6 +243,18 @@ await test("the saved work holds the picture", {}, async (h) => {
   await refuse((f) => { f.version = 2; }, "only version 1 of a work with its picture is known here");
   await refuse((f) => { f.more = 1; }, "more: is not part of this format");
   await refuse((f) => { f.work.dimensions[0].value = -1; }, "dimensions[0].value: must be more than 0");
+  // A number that is too large is not turned into "no value", and nesting without end is not met with silence (#36).
+  const text = async (name, t, message) => {
+    await h.load();
+    await h.choose(await h.file(name, t));
+    await h.says(message);
+  };
+  assert.ok(j(whole).includes('"value":60') && j(whole).includes('"confidence":null'));
+  await text("huge.json", j(whole).replace('"value":60', '"value":1e999'), "dimensions[0].value: is too large a number");
+  await text("sure.json", j(whole).replace('"confidence":null', '"confidence":1e999'), "dimensions[0].confidence: is too large a number");
+  const deep = "[".repeat(200_000) + "]".repeat(200_000);
+  await text("deep.json", `{"format":"pdf2sc-work","version":1,"work":${deep},"picture":""}`, "is no work of this page that can be opened");
+  await text("deeper.json", j({ ...whole, work: { ...whole.work, dimensions: 7 } }).replace('"dimensions":7', `"dimensions":${deep}`), "is no work of this page that can be opened");
   await h.load();
   await h.choose(await h.file("half.json", j(whole).slice(0, 900)));
   await h.says("is damaged, perhaps a part of it is missing");

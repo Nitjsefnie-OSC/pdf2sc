@@ -1,6 +1,7 @@
 // The ways a drawing comes to the page (#2, #29): chosen, dropped, or pasted with the keys or a button. The
 // clipboard is read only when the person pastes. Public source: W3C Clipboard API and events. Original code.
 
+import { NAMES } from "./pictures.js";
 import { $, say } from "./work.js";
 
 const NOTHING = "There is no picture in the clipboard. Take a screenshot or copy a picture, then paste again.";
@@ -12,10 +13,11 @@ const named = (blob) => (blob.name && !/^image\.\w+$/.test(blob.name) ? blob
 async function fromButton(open) {
   let picture = null;
   try {
-    for (const item of await navigator.clipboard.read()) {
-      const type = item.types.find((t) => t.startsWith("image/"));
-      if (type) picture ??= await item.getType(type);
-    }
+    // The same picture may lie there in several kinds: PNG first, then what the page opens, then the rest.
+    const rank = (type) => (type === "image/png" ? 0 : type.slice(6) in NAMES ? 1 : 2);
+    const all = (await navigator.clipboard.read()).flatMap((item) => item.types.filter((t) => t.startsWith("image/")).map((type) => ({ item, type })));
+    const [best] = all.sort((a, b) => rank(a.type) - rank(b.type));
+    if (best) picture = await best.item.getType(best.type);
   } catch {
     return say("The browser did not hand over what is in the clipboard. Press again and allow it, or save the picture and choose its file above.", true);
   }

@@ -1,4 +1,4 @@
-# pdf2sc: from an old shop drawing to a SolidCraft part
+# pdf2sc: from a shop drawing to a SolidCraft part
 
 **Alpha: an early version, to try out and to help with.** pdf2sc reads the sizes on a shop drawing, you check and correct them, and a plugin builds the part in [SolidCraft](https://solidcraft.io), with sizes that you can change.
 

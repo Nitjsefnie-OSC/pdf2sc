@@ -3,7 +3,9 @@
 //! Provenance: original code.
 
 use pdf2sc_plugin::build::plan::{plan, why};
-use pdf2sc_plugin::file;
+use pdf2sc_plugin::kept::Kept;
+use pdf2sc_plugin::part::Part;
+use pdf2sc_plugin::{file, table, tolerated};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
@@ -32,6 +34,12 @@ fn main() -> ExitCode {
                 println!("  {} calls, {steps} + {sheet} bytes", plan.steps.len());
             }
             Err(stop) => println!("  {}", why(&stop, &name)),
+        }
+        let mut kept = Kept::new(file, None);
+        table::start(&mut kept, &[]);
+        if let Part::Can(plan) = &kept.part {
+            let rows = table::rows(&kept, &[]);
+            println!("  {}", tolerated::before(&kept, plan, &rows));
         }
     }
     code

@@ -5,6 +5,7 @@
 use crate::design::Parameter;
 use crate::file::{About, Kind, Unit};
 use crate::found::{Found, copies, find, lost, twin};
+use crate::holds::Whole;
 use crate::kept::{Kept, Size};
 use crate::measure::tidy;
 use crate::{comment, number, short};
@@ -361,6 +362,14 @@ pub fn row(kept: &Kept, size: &Size, design: &[Parameter], gone: &[&Parameter]) 
                 ));
             }
         }
+    }
+    match (&size.general, size.unit) {
+        (Some(Whole::None(why)), _) => remarks.push(format!("No general tolerance: {why}.")),
+        (Some(general), Some(unit)) => {
+            let text = general.text(unit).unwrap_or_default();
+            remarks.push(format!("It has the {text}."));
+        }
+        _ => {}
     }
     if let Some(beside) = &size.beside {
         remarks.push(format!("Beside it stands \"{beside}\"."));

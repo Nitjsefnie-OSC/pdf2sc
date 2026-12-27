@@ -6,7 +6,7 @@ use crate::build::plan::{Plan, why};
 use crate::kept::Kept;
 use crate::measure::tidy;
 use crate::row::Row;
-use crate::{found, short};
+use crate::{found, short, tolerated};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -24,7 +24,7 @@ const BESIDES: usize = 32;
 const MOST_CALLS: usize = 256;
 
 /// How a size is called in a text for the person.
-fn called(rows: &[Row], i: usize) -> String {
+pub fn called(rows: &[Row], i: usize) -> String {
     match rows.get(i) {
         Some(r) if r.name.is_empty() => r.size.clone(),
         Some(r) => format!("{} ({})", r.name, r.size),
@@ -70,6 +70,7 @@ pub fn lines(kept: &Kept, rows: &[Row]) -> Vec<String> {
         Part::Can(plan) => plan,
     };
     let mut out: Vec<String> = plan.told(&name).into();
+    out.push(tolerated::before(kept, plan, rows));
     out.retain(|t| !t.is_empty());
     out.push(match (&kept.built, ready(plan, rows)) {
         (Some(body), _) => format!("It is built: \"{body}\"."),
@@ -187,5 +188,6 @@ pub fn result(
         let all = short(&left.join(", "), 200);
         out += &format!(" Compared only by the lines of the drawing: {all}.");
     }
+    out += &tolerated::after(kept, plan, rows);
     Some(out + " Change a parameter and the part follows. One Undo takes all of it back.")
 }

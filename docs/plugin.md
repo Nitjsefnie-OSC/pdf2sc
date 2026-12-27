@@ -35,7 +35,18 @@ It builds plates, brackets, stepped blocks and turned parts, and refuses what it
 - **Nothing that is there is touched.** The part is one new body in the active component, named after its drawing.
 - **Then it is measured.** The plugin looks at the new part from the sides of the drawing, compares each line and each size with the file, and says the result. If something does not fit, nothing is built, and your design is as it was.
 
-It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, or with another word beside it such as `H7`, a depth in another unit than the drawing, views from which the shape is not clear, a projection that nobody has named, angles, pockets and ribs, a plate with one view only, a drawing without hidden lines where the part has some. Tolerances, threads and notes are not built, and that is said too.
+It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, or with a word beside it that it does not know, a depth in another unit than the drawing, views from which the shape is not clear, a projection that nobody has named, angles, pockets and ribs, a plate with one view only, a drawing without hidden lines where the part has some. Threads and notes are not built, and that is said too.
+
+### Tolerances
+
+- **They go onto the dimensions in the sketches:** `±0.1`, `+0.2 -0.1`, and the fit of a hole such as `H7`. A size without one of its own gets the general tolerance of the drawing, and it is called so. One that you only assumed on the page is called ASSUMED everywhere.
+- **The part has each size as it is written,** never the middle of its limits. For `.625 / .622` the plugin says which one the part has.
+- **A size for reference** is marked as such in SolidCraft, and a **basic size** (in a box) as exact. Neither gets a tolerance.
+- **Not every size has a dimension in a sketch.** A thickness, a depth, a radius and the diameters of a turned part have none: their tolerance stands only in the comment of the parameter. The result says how many were set and how many are only notes.
+- **A part that is built already** keeps the tolerances that it got. If they are others now, build it again.
+- **SolidCraft's own drawings and STEP files do not show them** up to version 0.71.0 ([its issue](https://github.com/tangency-labs/solidcraft/issues/39134)). Write them there yourself before a shop gets the file.
+
+Why so, and what was tried: [decision](decisions/57-tolerances.md).
 
 **A line can be taken for something else.** The plugin goes by the lines that are as wide as those your sizes stand at. Others inside of a view are mostly leaders. It says how many there are, before it builds and in the result: look whether one of them is an edge.
 
@@ -46,8 +57,8 @@ How well it does: [the numbers](results.md#the-plugin).
 - **Ticked at the start:** a size that is confirmed, new in the design, and without an open question. All others are shown and not ticked, and the last column says why: it is doubtful, it does not fit its marks on the drawing, its text is no plain number (`1.5 THK`) or can mean two things (`1,250`). A size that is not confirmed, has no number, or whose text says another number than its value cannot be ticked: correct it on the web page.
 - **Names** come from what you typed on the page: "plate length" gives `plate_length`. Without a name, a size is called after what it is on the part, or `length_1`, `diameter_2`, `radius_1`, `angle_1` when the part cannot be built. When a name is not as you typed it, the last column shows your words. A new name does not tick a row.
 - **The size stays as it stood on the drawing:** `2.40 in`, `3 7/16 in`, `120 mm`, `45 deg`.
-- **The comment** of the parameter holds the rest: the text on the drawing, the tolerance, how many times, what was corrected or doubtful, what does not fit, and which drawing. SolidCraft shows it but does not calculate with the tolerance.
-- **The general tolerance** stands above the table, with who said it: from the drawing, typed by a person, or ASSUMED. It is written into no parameter.
+- **The comment** of the parameter holds the rest: the text on the drawing, the tolerance, how many times, what was corrected or doubtful, what does not fit, and which drawing.
+- **The general tolerance** stands above the table, with who said it: from the drawing, typed by a person, or ASSUMED. It changes no number. The last column says at each size what it gets from it, or why it gets none, and the comment has it too.
 - **Not in the table:** where the marks are, which view a size is in, and how sure a program was in percent. Look at them on the web page. A long text ends with `...`.
 
 ## The second time
@@ -84,6 +95,6 @@ python3 -I ci/again.py target/pdf2sc <empty folder>
 python3 -I ci/builds.py target/pdf2sc <empty folder>
 ```
 
-Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md).
+Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [tolerances](decisions/57-tolerances.md). [test_precision.py](../tools/roundtrip/test_precision.py) follows made-up sheets from the text on the drawing to the measured part and the tolerances that SolidCraft has.
 
 These tests run without a window. How the form and the table look, and the right to a folder for one run, were not tested in the window of SolidCraft yet.

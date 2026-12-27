@@ -31,6 +31,8 @@ for (const [name, trace, notice] of PARTS) {
 for (const notice of ["musl as a whole is licensed under the following standard MIT license", "OpenLibm code derives from the FreeBSD msun"]) assert.ok(text.includes(notice), notice);
 // The language data: what its package says, and what its source says.
 assert.match(text, /@tesseract\.js-data\/eng.*MIT.*tessdata_best.*Apache-2\.0/);
+// The rules of the plugin: what is built into them.
+assert.ok(/The rules of the SolidCraft plugin as WebAssembly.*- serde_json .*- zmij .*UNICODE LICENSE V3/.test(text), "licences.txt has the notices of the rules");
 assert.ok(!/both Apache-2\.0/.test(text));
 assert.ok(!/GNU (?:Lesser )?General Public License/i.test(text), "nothing under the GPL or LGPL");
 console.log("licences: ok");

@@ -15,13 +15,14 @@ if (!(part >= 1 && part <= parts)) throw new Error(`which part? ${share} is not 
 const here = (name) => new URL(name, import.meta.url);
 const jobs = [[here("../../format/test.mjs")], [here("values.mjs"), dir], [here("offers.mjs"), dir], [here("title.mjs"), dir], [here("limited.mjs"), dir], [here("kept.mjs"), dir], [here("made-up.mjs"), dir], [here("layers.mjs"), dir], [here("entries.mjs"), dir], [here("rows.mjs"), dir], [here("named.mjs"), dir], [here("signs.mjs"), dir], [here("symbols.mjs"), dir], [here("modules.mjs"), dir], [here("brackets.mjs"), dir], [here("level.mjs"), dir], [here("times.mjs"), dir], [here("sheets-own.mjs"), dir], [here("arcs.mjs"), dir], [here("tags.mjs"), dir], [here("heads.mjs"), dir], [here("holes.mjs"), dir], [here("flats.mjs"), dir], [here("no-place.mjs"), dir], [here("reading.mjs"), dir, join(out, "drawings")]];
 // The hostile files first: they take longest.
-for (const file of ["hostile.mjs", "smoke.mjs", "pictures.mjs", "camera.mjs", "people.mjs", "marks.mjs", "taps.mjs", "leaving.mjs", "revision.mjs", "reads.mjs", "calm.mjs", "grips.mjs", "looks.mjs", "units.mjs", "general.mjs", "fonts.mjs", "scan-ui.mjs", "scan-asks.mjs", "scan-title.mjs", "scan-again.mjs", "scan-inches.mjs", "flat-ui.mjs"]) {
+for (const file of ["hostile.mjs", "smoke.mjs", "pictures.mjs", "camera.mjs", "people.mjs", "marks.mjs", "taps.mjs", "leaving.mjs", "revision.mjs", "reads.mjs", "calm.mjs", "grips.mjs", "looks.mjs", "units.mjs", "general.mjs", "fonts.mjs", "scan-ui.mjs", "scan-asks.mjs", "scan-title.mjs", "scan-again.mjs", "scan-inches.mjs", "flat-ui.mjs", "said.mjs"]) {
   const names = [...(await readFile(here(file), "utf8")).matchAll(/^await test\("([^"]+)"/gm)].map((m) => m[1]).reverse();
   if (!names.length) throw new Error(`${file} has no test`);
   jobs.push(...names.map((name) => [here(file), dir, out, chrome, name]));
 }
 jobs.push([here("only-picture.mjs"), dir]);
 jobs.push([here("notes.mjs"), dir]);
+jobs.push([here("rules.mjs"), dir]);
 jobs.push([here("limits.mjs"), dir]);
 jobs.push([here("holds.mjs"), dir]);
 jobs.push(...["public", "made"].map((which) => [here("public.mjs"), dir, out, chrome, which]));

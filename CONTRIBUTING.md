@@ -4,7 +4,7 @@ Thank you. pdf2sc is an alpha, and help of every kind is welcome, not only code:
 
 ## From the clone to the first green test
 
-You need Git, Python 3 and Node 22 or later. The build downloads pdf.js, the text recognition and two fonts, and checks each file.
+You need Git, Python 3 and Node 22 or later. The build downloads pdf.js, the text recognition and two fonts, and checks each file. If you have Rust, it needs `rustup target add wasm32-unknown-unknown` once; without Rust the page only cannot say what the plugin builds.
 
 ```sh
 git clone https://github.com/mkinney/pdf2sc.git
@@ -30,7 +30,7 @@ cargo test
 | how a PDF is read | `web/page/read*.js`, [how it reads](docs/reading.md) | `node web/tests/<name>.mjs target/web-page`, after `sh web/build.sh` |
 | how a scan is read | `web/page/scan*.js` | `node web/tests/scans.mjs target/web-page target/smoke google-chrome 0 -v` (needs Chrome) |
 | the web page | `web/page/`, [the page](docs/web-page.md#build-and-test) | `node web/tests/all.mjs target/web-page target/smoke` (needs Chrome, takes long) |
-| what the plugin builds | `plugin/src/build/`, [the plugin](docs/plugin.md#build-and-test) | `cargo test` in `plugin/` |
+| what the plugin builds | `plugin/src/build/`, [the plugin](docs/plugin.md#build-and-test) | `cargo test --workspace` in `plugin/` |
 
 If Chrome has another name on your computer, give its path in the place of `google-chrome`. You do not have to run everything: each pull request runs all tests.
 

@@ -2,9 +2,11 @@
 // lines (Ø, °, ±, depth), two limits above each other, a fraction with its bar, a box around a number. What the
 // signs look like: common practice; their shapes were measured on drawings, not copied. Original code.
 
-import { distance } from "./geometry.js";
+import { circle, distance } from "./geometry.js";
 import { stack } from "./read-limits.js";
 import { boxOf, Near } from "./read-near.js";
+
+const MOST_STROKES = 200;
 
 // A run of letters has its own axes: x along the letters, y up. `corner(x, y)` is a point of the page.
 function run(item, i) {
@@ -17,6 +19,41 @@ function run(item, i) {
 export const corners = (r, more = 0) => [r.corner(r.x0 - more, r.low - more), r.corner(r.x1 + more, r.low - more), r.corner(r.x1 + more, r.high + more), r.corner(r.x0 - more, r.high + more)];
 export const middle = (r) => r.corner((r.x0 + r.x1) / 2, (r.low + r.high) / 2);
 
+// A round that a program drew as many separate strokes, whole or open where a slash crosses it: {c, r, own: its strokes},
+// or null. The circle goes through three of its corners; nearly all of the way around has to be drawn.
+function ringOf(strokes, em) {
+  const short = strokes.filter(([a, b]) => distance(a, b) < 0.32 * em);
+  if (short.length < 7) return null;
+  const parts = 36;
+  let best = null;
+  // From a few strokes that lie apart. More than these are not tried, so that no page can make this slow.
+  const some = short.filter((_, i) => i % Math.ceil(short.length / 12) === 0).map(([a]) => a);
+  for (const [i, p] of some.entries()) for (const [k, q] of some.entries()) for (const t of k > i ? some.slice(k + 1) : []) {
+    const c = circle(p, q, t);
+    if (!c || c.radius < 0.06 * em || c.radius > 0.7 * em) continue;
+    const on = (x) => Math.abs(distance(x, c.centre) - c.radius) < 0.06 * c.radius + 0.01 * em;
+    const own = short.filter(([a, b]) => on(a) && on(b));
+    if (own.length < 7 || (best && own.length <= best.own.length)) continue;
+    const drawn = new Set();
+    for (const [a, b] of own) {
+      const [from, to] = [a, b].map((x) => Math.atan2(x[1] - c.centre[1], x[0] - c.centre[0]));
+      const turn = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+      const steps = Math.max(1, Math.ceil((Math.abs(turn) * parts) / Math.PI));
+      for (let s = 0; s <= steps; s += 1) drawn.add(((Math.floor(((from + (turn * s) / steps) * parts) / (2 * Math.PI)) % parts) + parts) % parts);
+    }
+    // The strokes themselves have to be as long as the round, or it is one of dots.
+    const long = own.reduce((n, [a, b]) => n + distance(a, b), 0);
+    if (drawn.size >= 0.78 * parts && long > 0.75 * 2 * Math.PI * c.radius) best = { c: c.centre, r: c.radius, own: new Set(own) };
+  }
+  return best;
+}
+
+// Each line once: some programs write each stroke of a sign two times (#39).
+const single = (lines, em) => lines.filter(([a, b], i) => {
+  const slip = Math.min(0.03 * em, 0.3 * distance(a, b)); // the next stroke of a small round is no copy
+  return !lines.slice(0, i).some(([p, q]) => (distance(a, p) < slip && distance(b, q) < slip) || (distance(a, q) < slip && distance(b, p) < slip));
+});
+
 // What is drawn between u0 and u1 on the line of this run: a sign, "" for nothing, "?" for something unknown.
 function signIn(near, r, u0, u1) {
   const em = r.size;
@@ -25,16 +62,32 @@ function signIn(near, r, u0, u1) {
   const inside = (p) => p[0] >= u0 && p[0] <= u1 && p[1] >= low && p[1] <= high;
   const lines = [];
   const rounds = [];
+  const bows = []; // small pieces of a round, as straight strokes
   for (const { line, arc } of near.in(box)) {
     if (line) {
       const [a, b] = [r.local(line[0]), r.local(line[1])];
       if (inside(a) && inside(b)) lines.push([a, b]);
-    } else {
-      const c = r.local(arc.centre);
-      if (arc.radius < 0.7 * em && inside(c) && arc.sweep > 2.5) rounds.push({ c, r: arc.radius, sweep: arc.sweep });
+      continue;
     }
+    if (arc.radius >= 0.7 * em) continue;
+    const c = r.local(arc.centre);
+    if (arc.sweep > 2.5) {
+      if (inside(c)) rounds.push({ c, r: arc.radius, sweep: arc.sweep });
+      continue;
+    }
+    const n = Math.ceil(arc.sweep / 0.4);
+    const points = Array.from({ length: n + 1 }, (_, i) => arc.from + (arc.sweep * i) / n).map((t) => r.local([arc.centre[0] + arc.radius * Math.cos(t), arc.centre[1] + arc.radius * Math.sin(t)]));
+    if (points.every(inside)) for (let i = 0; i < n; i += 1) bows.push([points[i], points[i + 1]]);
   }
-  return name(lines, rounds, r.y, em);
+  // A drawing with hundreds of strokes at this place is no sign.
+  if (lines.length + bows.length > MOST_STROKES) return "?";
+  const once = single([...lines, ...bows], em);
+  const ring = ringOf(once, em);
+  if (ring) return name(once.filter((l) => !ring.own.has(l)), [...rounds, ring], r.y, em);
+  // Many short strokes that make no round are no proof of nothing. Level and upright ones can be a dashed line.
+  const crumbs = once.filter(([a, b]) => distance(a, b) <= 0.12 * em && Math.min(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) > 0.15 * distance(a, b));
+  if (crumbs.length >= 6 && !rounds.length) return "?";
+  return name(once.filter((l) => !bows.includes(l)), rounds, r.y, em);
 }
 
 function name(lines, rounds, base, em) {
@@ -51,7 +104,8 @@ function name(lines, rounds, base, em) {
   if (flat.length && steep.length && !slant.length) {
     const [s] = steep;
     const [low, high] = [Math.min(s.a[1], s.b[1]), Math.max(s.a[1], s.b[1])];
-    const across = flat.some((o) => o.mid[1] > low + 0.25 * s.l && o.mid[1] < high - 0.25 * s.l);
+    // The upright line stands in the middle of the level one: at its end it is the back of an arrow.
+    const across = flat.some((o) => Math.abs(o.mid[0] - s.mid[0]) < 0.15 * em && o.mid[1] > low + 0.25 * s.l && o.mid[1] < high - 0.25 * s.l);
     if (steep.length === 1 && across && flat.some((o) => o.mid[1] <= low + 0.1 * em)) return "±";
     if (steep.length === 1 && flat.length === 1 && Math.abs(flat[0].mid[1] - low) < 0.1 * em) return "⟂";
     if (steep.length === 2 && flat.length === 1 && flat[0].mid[1] < base + 0.4 * em) return "⌴";
@@ -62,8 +116,8 @@ function name(lines, rounds, base, em) {
     if (slant.every((o) => Math.abs(Math.min(o.a[1], o.b[1]) - foot) < 0.1 * em)) return "↧";
   }
   if (slant.length === 2 && !flat.length && !steep.length) {
-    const down = slant.map((o) => (o.a[1] < o.b[1] ? o.a : o.b));
-    if (distance(...down) < 0.12 * em) return "⌵";
+    const [down, up] = [slant.map((o) => (o.a[1] < o.b[1] ? o.a : o.b)), slant.map((o) => (o.a[1] < o.b[1] ? o.b : o.a))];
+    if (distance(...down) < 0.12 * em && distance(...up) > 0.3 * em) return "⌵";
   }
   // Only level or only upright: the end of a dimension line, or an edge.
   if (!slant.length && !(flat.length && steep.length)) return "";

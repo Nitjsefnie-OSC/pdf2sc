@@ -27,6 +27,8 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `1.25 THREAD LENGTH`, `5/16 TAP DRILL` | the size, in doubt: without a pitch it is no thread |
 | `1.` `2.` `3.` below each other, each with words behind it | a list of notes: no number in it is a size. What stands at a dimension line, a circle or a leader of its own stays a size, and the list ends there |
 
+A sign that is drawn as lines is known by its shape, also when its round comes as many short strokes, or when each stroke is drawn twice. When the page cannot tell what is drawn before a number, the size asks for a look.
+
 A size whose leader has no arrow, near a list of notes, stays a size and asks for a look.
 
 Numbers in the title block, tolerance frames, notes, tables, item circles, zone letters and scales are no sizes. They stand in a list of their own, "Not taken as sizes"; one press makes a size of them.
@@ -75,7 +77,7 @@ When a saved work is opened again and an open proposal in it says something else
 
 ## How well it works
 
-[tests/drawings](../tests/drawings) has fourteen drawings of ours with every size written down, and a program counts: right, wrong, missed, invented. The same fourteen are drawn again in 15 other styles.
+[tests/drawings](../tests/drawings) has fourteen drawings of ours with every size written down, and a program counts: right, wrong, missed, invented. The same fourteen are drawn again in 17 other styles.
 
 ```sh
 node web/tests/reading.mjs target/web-page target/smoke/drawings -v

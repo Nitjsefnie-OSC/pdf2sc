@@ -82,7 +82,7 @@ class Sheet:
     # Letters
     def wide(self, words, size=None):
         size = size or self.size
-        return sum(DRAWN[c] if c in DRAWN and (self.signs == "drawn" or c in "\u21a7\u2334\u2316\u27c2") else WIDTHS.get(c, 556 if c.isdigit() else 667) / 1000 for c in words) * size
+        return sum(DRAWN[c] if c in DRAWN and (self.signs != "text" or c in "\u21a7\u2334\u2316\u27c2") else WIDTHS.get(c, 556 if c.isdigit() else 667) / 1000 for c in words) * size
 
     def text(self, x, y, words, size=None, turn=0):
         """Words from (x, y) on, turned by `turn` degrees; signs as letters or as lines."""
@@ -91,7 +91,7 @@ class Sheet:
         cos, sin = math.cos(math.radians(turn)), math.sin(math.radians(turn))
         u, piece, start = 0, "", 0
         for c in words + "\0":
-            drawn = c in DRAWN and (self.signs == "drawn" or c in "\u21a7\u2334\u2316\u27c2")
+            drawn = c in DRAWN and (self.signs != "text" or c in "\u21a7\u2334\u2316\u27c2")
             if (drawn or c == "\0") and piece.strip():
                 lead = len(piece) - len(piece.lstrip())
                 v = start + lead * 0.278 * size
@@ -114,7 +114,13 @@ class Sheet:
                 self.out.append(f"0.5 w [] 0 d {x1:.3f} {y1:.3f} m {x2:.3f} {y2:.3f} l S")
 
         def ring(a, b, r):
-            self.arc(*on(a, b), r * size, width=0.5, force="lines")
+            if self.signs in ("strokes", "twice"):  # each short piece of the round is a path of its own
+                turn = [math.radians(9 * i) for i in range(41)]
+                for u, v in zip(turn, turn[1:]):
+                    stroke((a + r * math.cos(u), b + r * math.sin(u)), (a + r * math.cos(v), b + r * math.sin(v)))
+            else:
+                self.arc(*on(a, b), r * size, width=0.5, force="lines")
+        start = len(self.out)
         if c == "\u00d8":
             ring(0.5, 0.35, 0.31)
             stroke((0.3, -0.13), (0.7, 0.83))
@@ -137,6 +143,8 @@ class Sheet:
         elif c == "\u27c2":
             stroke((0.1, 0.0), (0.9, 0.0))
             stroke((0.5, 0.0), (0.5, 0.75))
+        if self.signs == "twice":  # some programs write each stroke of a sign two times
+            self.out += self.out[start:]
 
     def arrow(self, x, y, angle):
         """An arrow whose tip is at (x, y) and points along `angle`."""

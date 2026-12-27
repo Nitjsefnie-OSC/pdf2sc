@@ -2,6 +2,11 @@
 
 The part of a version is also the text of its release. Before a version is tagged, its date takes the place of "not released".
 
+## The next version - not released
+
+- Builds a flat part from a picture too: one outline of straight edges with round holes that go through, when the page has read the outline and you have looked at each size and typed the thickness. From any other scan or picture it still builds nothing.
+- A plate with one view only is still refused when it has no thickness.
+
 ## 0.1.0 - 2026-12-27
 
 **An alpha: an early version, to try out and to help with.** The [web page](https://labs.craftydevs.org/pdf2sc/) reads the sizes on a shop drawing, you check and correct them, and this plugin builds the part in SolidCraft, with sizes that you can change. It needs SolidCraft 0.75.0 or newer.

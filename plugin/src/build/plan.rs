@@ -2,8 +2,9 @@
 //! opened, so that the person reads it before anything is built.
 //! Provenance: original code.
 
+use super::flat::{Flat, flat, is_flat};
 use super::frame::located;
-use super::given::{Sizes, Turn, given, groups};
+use super::given::{Sizes, Turn, groups, sizes_of};
 use super::look_thread::threaded;
 use super::num::{named, plain, sizes_in};
 use super::over::passed_over;
@@ -147,7 +148,9 @@ fn with(file: &File, first: bool, which: Which) -> Res<Plan> {
         return Err(stop("no lines of the drawing in the file", ""));
     }
     let turn = Turn::new(d.turn)?;
-    let mut all = given(file, &turn)?;
+    let lines = groups(d, &turn);
+    let is_flat = is_flat(file, &lines);
+    let mut all = sizes_of(file, &turn, is_flat)?;
     for s in all
         .used
         .iter_mut()
@@ -156,6 +159,11 @@ fn with(file: &File, first: bool, which: Which) -> Res<Plan> {
         if which == Which::None || (which == Which::Own && s.general) {
             s.own = None;
         }
+    }
+    if is_flat {
+        let per_mm = scale(d).map(|by| 1.0 / by);
+        let made = flat(file, &lines, &all, per_mm)?;
+        return Ok(of_flat(file, made, &all));
     }
     match made(file, first, &turn, all.clone()) {
         Err(why) if why.rule == "a place without a size" => {
@@ -271,6 +279,33 @@ fn made(file: &File, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
             .flatten()
             .collect(),
     })
+}
+
+fn of_flat(file: &File, flat: Flat, all: &Sizes) -> Plan {
+    let Flat {
+        draft,
+        sheet,
+        assumed,
+        over,
+    } = flat;
+    let used = |s: &&(Given, bool)| draft.sizes_in_steps().contains(&s.0.size);
+    let (taken, aside): (Vec<_>, Vec<_>) = all.aside.iter().partition(used);
+    let taken = taken.into_iter().map(|s| s.0.clone());
+    let sizes: Vec<Given> = all.used.iter().cloned().chain(taken).collect();
+    let aside: Vec<(Given, bool)> = aside.into_iter().cloned().collect();
+    Plan {
+        not: left_out(file, &sizes, &aside, &draft.steps),
+        over,
+        assumed,
+        taps: Vec::new(),
+        sheet,
+        kind: draft.kind.into(),
+        will: draft.will,
+        roles: draft.roles,
+        tolerated: draft.tolerated,
+        steps: draft.steps,
+        sizes: sizes.iter().map(|s| s.size).collect(),
+    }
 }
 
 /// The plan of the part, or why there is none.

@@ -92,6 +92,19 @@ impl Num {
         }
     }
 
+    /// Times a number that stands in the formula as `what`: `* cos({3})`.
+    pub fn by(&self, what: &str, by: f64) -> Num {
+        Num {
+            value: self.value * by,
+            form: Form::Text(format!("{} {what}", self.atom())),
+        }
+    }
+
+    /// The formula of a sum of angles: what is plain in it are degrees, and no mm.
+    pub fn degrees(&self) -> String {
+        self.text().replace(" mm", " deg")
+    }
+
     /// The root of a sum of squares: each with its sign.
     pub fn root(squares: &[(f64, &Num)]) -> Num {
         let mut text = String::new();

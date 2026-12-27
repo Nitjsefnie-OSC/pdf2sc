@@ -1,6 +1,6 @@
 ## #30 - The unit is filled in, and one press changes it
 
-**Proposed** in the pull request that adds this file. It changes one sentence of [decision 2](2-web-page.md): "The unit has no default."
+**Decided** on 2026-12-26: the page chooses a unit itself instead of asking first. This changes one sentence of [decision 2](2-web-page.md): "The unit has no default."
 
 - **The first answer**, in this order: the unit that the drawing names; the unit that the person chose last time in this browser; millimeters. "Names" includes the unit at the sizes themselves (`2"`, `50.8 mm`, `25.4 [1.00]`) when most of them say it, and a title block and lengths that fit each other in one of the two units only: they say the same as the word would. When words and sizes differ, the drawing names both, and the page asks for a look. A single `1/2"` does not decide ([how it is read](../reading.md#the-unit)).
 - **It is no silent guess.** Under the unit stands why it is this one, in bold when nobody has said it for this drawing. Beside it stands the largest size in both units, "50 mm wide (1.97 in)": a unit that is 25.4 times wrong is seen there. The same stands above the button that saves, and in the plugin before anything is made.

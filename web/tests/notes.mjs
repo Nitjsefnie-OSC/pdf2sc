@@ -153,6 +153,17 @@ for (const [t, n, words] of UNCLEAR) check(`${t}: the count is asked about`, () 
   assert.ok(got.hints.some((h) => h.includes(words)), got.hints.join());
   assert.ok(got.sure < 0.9);
 });
+// The number behind a dash can be the pitch, when no pitch stands before it: it never becomes the count without a word.
+const PITCHES = [["G 1/2-14 HOLES", 14], ["G 1/4-19 PLACES", 19], ["G 1/2 -14 HOLES", 14], ["1/2 NPT-14 HOLES", 14], ["1/2 NPT - 14 HOLES", 14], ["3/4 NPT-14 HOLES", 14], ["1/2 BSP-14 PLACES", 14], ["1/2 PIPE THREAD-14 HOLES", 14], ["TAP G 1/2-14 HOLES", 14], ["M12-2 HOLES", 2], ["M10-1 HOLES", 1], ["M12-2 PLACES", 2]];
+for (const [t, n] of PITCHES) check(`${t}: ${n} can be the pitch, and is asked about`, () => {
+  const got = page([text(t, 40, 60)], add({})).sizes[0];
+  assert.deepEqual([got.kind, got.about, got.count, got.look], ["note", "thread", 1, true]);
+  assert.ok(got.hints.some((h) => h.startsWith(`How many times is not clear: ${n}.`) && h.includes("pitch")), got.hints.join());
+});
+for (const [t, n] of [["1/2-14 NPT-4 HOLES", 4], ["1/2 NPT 4 HOLES", 4], ["G 1/2 4 HOLES", 4], ["1/4-20 UNC-4 HOLES", 4], ["M12 x 1.75-2 HOLES", 2], ["M12-6H-2 HOLES", 2], ["M12-2X", 2], ["7BA-4 HOLES", 4]]) check(`${t}: the count is clear`, () => {
+  const got = page([text(t, 40, 60)], add({})).sizes[0];
+  assert.deepEqual([got.about, got.count, got.look], ["thread", n, false], got.hints.join());
+});
 const { parts, propose } = await import(pathToFileURL(resolve(process.argv[2], "proposals.js")).href);
 check("a thread with a count that is not clear stands under the texts to look at", () => {
   const [work, result] = [{ drawing: { title_block: {} }, dimensions: [] }, page([text("3/8-16 5x", 40, 60), text("4X 3/8-16 UNC 2 PLACES", 40, 160)], add({}))];
@@ -171,8 +182,8 @@ check("the count of a thread stands once in its row", () => {
   for (const t of ["3/8-16 threads 5x", "5X M6", "M6 5 PLACES"]) assert.equal(showCount({ kind: "note", count: 5, text: t }), "", t);
   assert.deepEqual([showCount({ kind: "note", count: 5, text: "15X M6" }), showCount({ kind: "note", count: 5, text: "M5" }), showCount({ kind: "length", count: 5, text: "5" }), showCount({ kind: "note", count: 1, text: "M6" })], ["5 x", "5 x", "5 x", ""]);
   // The size of a metric thread before its pitch is no count (#27).
-  for (const [count, t] of [[8, "M8 x 1.25"], [4, "M4 x 0.7"], [8, "6X M8 x 1.25"], [20, "TR 20 x 4"], [20, "TR20x4"], [8, "M 8 x 1.25"]]) assert.equal(showCount({ kind: "note", count, text: t }), `${count} x`, `${count} times ${t}`);
-  for (const [count, t] of [[6, "6X M8 x 1.25"], [8, "8X M8 x 1.25"], [5, "M6-5X"], [2, "1/4-20 UNC (2X)"]]) assert.equal(showCount({ kind: "note", count, text: t }), "", `${count} times ${t}`);
+  for (const [count, t] of [[8, "M8 x 1.25"], [4, "M4 x 0.7"], [8, "6X M8 x 1.25"], [20, "TR 20 x 4"], [20, "TR20x4"], [8, "M 8 x 1.25"], [4, "14 CLEARANCE HOLES FOR M6"], [4, "M4 CLEARANCE HOLES"]]) assert.equal(showCount({ kind: "note", count, text: t }), `${count} x`, `${count} times ${t}`);
+  for (const [count, t] of [[6, "6X M8 x 1.25"], [8, "8X M8 x 1.25"], [5, "M6-5X"], [2, "1/4-20 UNC (2X)"], [4, "4 CLEARANCE HOLES FOR M6"], [4, "4 Clearance holes M6"]]) assert.equal(showCount({ kind: "note", count, text: t }), "", `${count} times ${t}`);
 });
 for (const t of ["4 HOLES 3/8-16 UNC", "4 HOLES, M6", "4 PLCS 1/4-20 UNC-2B"]) check(`${t} is a thread four times`, () => assert.deepEqual(thread(t), ["thread", 4, t]));
 for (const [t] of THREADS) check(`${t} has nothing to ask`, () => assert.equal(page([text(t, 40, 60)]).sizes.find((s) => s.kind === "note").look, false));

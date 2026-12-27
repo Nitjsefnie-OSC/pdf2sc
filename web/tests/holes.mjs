@@ -113,7 +113,7 @@ for (const t of ["2X M6 CLEARANCE 4 PLACES", "CLEARANCE FOR M6 TYP", "M6 CLEARAN
 }
 assert.ok(!says(hole(["3 CLEARANCE 3/8-16 UNC"])).some(([, about]) => about === "other"), "a number before the word and the thread behind it are not put together");
 // A drill, a reamer or a bore behind a thread is a size that is not read: a person looks (#45).
-for (const t of ["7BA TAP DRILL 2.1", "TAPPED 10-32 UNF DRILL .159", "TAPPED 10-32 UNF DRILL .159 .50 DEEP", "TAPPED 1/4-20 UNC DRILL .201", "4X 1/4-20 UNC DRILL .201", "1/4-20 UNC-2B .201 DRILL", "5/16-18 UNC DRILL F", "1/4-20 UNC REAM .25"]) {
+for (const t of ["7BA TAP DRILL 2.1", "TAPPED 10-32 UNF DRILL .159", "TAPPED 10-32 UNF DRILL .159 .50 DEEP", "TAPPED 1/4-20 UNC DRILL .201", "4X 1/4-20 UNC DRILL .201", "1/4-20 UNC-2B .201 DRILL", "5/16-18 UNC DRILL F", "1/4-20 UNC REAM .25", "1/4-20 UNC C'BORE .5", "2X 1/4-20 UNC COUNTERBORE .5", "1/4-20 UNC CSK .5"]) {
   const [s] = found(hole([t]));
   assert.deepEqual([s.about, s.look], ["thread", true], t);
   assert.ok(s.hints.some((h) => h.startsWith("A length, a depth or a drill")), t);

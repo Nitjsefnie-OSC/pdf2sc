@@ -23,7 +23,8 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `51 (2)`, `76 (3)` | the size, in doubt: a whole number in round brackets can be a count. It asks for a look and keeps `(2)` as its words |
 | `M20 x 1.5`, `2 x 45°`, a depth | a note |
 | `3/8-16 threads 5x`, `4X 1/4-20 UNC`, `1/4 NPT 2X` | a thread, as a note with its count. A count that is not clear, as in `4X 3/8-16 UNC 2 PLACES`, `2X 4X M6`, `3/8-16 THREADS, 5 REQD` or `3/8-16 threads five`, asks for a look |
-| `TAPPED 10-32 UNF DRILL .159` | a thread. The drill behind it is not read as a size, so it asks for a look |
+| `G 1/2-14 HOLES`, `M12-2 HOLES` | a thread, once: the number behind the dash can be its pitch or a count, so it asks for a look |
+| `TAPPED 10-32 UNF DRILL .159`, `1/4-20 UNC COUNTERBORE .5` | a thread. The drill or counterbore behind it is not read as a size, so it asks for a look |
 | `10-32 THREADS`, `10 - 32 TAP`, `20 - 25 THREADED` | a thread that can also be a range, so it asks for a look; with spaces around the line only a usual pair is one, and `20 - 25` is a length of 20, in doubt |
 | `TAP 6-32`, `DRILL AND TAP M6`, `7BA`, `TAPPED` over `8-32 THRU` | a thread too. `6-32` alone can be a range, so it asks for a look |
 | `CLEARANCE 8-32`, `4X M6 CLEARANCE` | a note with its count: a hole that this screw goes through. Its size is not said, so it asks for a look |

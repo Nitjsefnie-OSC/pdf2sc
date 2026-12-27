@@ -42,7 +42,8 @@ function arcOf(points) {
 // places of a file can be rounded to 0.1, which makes a step up to 0.15 longer.
 function flatsOf(points) {
   const long = points.slice(1).map((p, i) => distance(points[i], p));
-  const most = 1.5 * [...long].sort((a, b) => a - b)[long.length >> 1] + 0.2;
+  const steps = long.filter((l) => l > 0).sort((a, b) => a - b); // a corner that is written twice makes a step of no length
+  const most = 1.5 * steps[steps.length >> 1] + 0.2;
   return long.flatMap((l, i) => (l > most ? [i] : []));
 }
 

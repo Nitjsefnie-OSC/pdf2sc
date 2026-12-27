@@ -64,6 +64,12 @@ for (const n of [12, 24, 40, 100, 300]) for (const digits of [4, 1]) {
   assert.deepEqual([got.arcs.length, got.lines.length], [1, 0], `a whole round of ${n} strokes, ${digits} digits`);
   assert.ok(Math.abs(sweep(got) - 2 * Math.PI) < 1e-6);
 }
+// A file can write each corner twice or more: steps of no length are no measure for the others.
+for (const times of [2, 3]) for (const flats of [[], [0]]) {
+  const each = corners(40, flats).flatMap((p) => Array(times).fill(p));
+  const got = await look(`${each.map((p, i) => `${p.join(" ")} ${i ? "l" : "m"}`).join(" ")} h S\n`);
+  assert.deepEqual([got.arcs.length, long(got)], [1, flats.length], `each corner ${times} times, ${flats.length} flats`);
+}
 
 // The .125 from the flat to where the round would be, with its arrows from outside, one of them right at the flat.
 const FLATTED = CX + 0.875 * R;

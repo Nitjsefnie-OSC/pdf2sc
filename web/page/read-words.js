@@ -37,11 +37,20 @@ const CUTS = String.raw`${CUT}(?: ?(?:AND|&|\+) ?${CUT})*`;
 const HOLE = new RegExp(String.raw`(?<![A-Z-])(?<!\bTAP )${CUTS}(?! ?(?:RODS?|BUSH|JIG|POINT|TIP|BITS?|SIZE|DEPTH|DEEP|LENGTH|STOP))`, "g");
 export const CUTTING = new RegExp(String.raw`^(?:${CUTS}|(?:DRILL(?:ED)? ?(?:AND|&|\+) ?)?(?:TAP(?:PED)?|THREAD(?:ED)?))[:,]?$`, "i");
 // Behind a thread each of these is a size of its own, but not in DRILL AND TAP.
-const TOOL = new RegExp(String.raw`\b${CUT}(?! ?(?:AND|&|\+|,)? ?TAP)`);
+const TOOL = new RegExp(String.raw`\b(?:${CUT}(?! ?(?:AND|&|\+|,)? ?TAP)|(?:COUNTER|C')(?:BORED?|SINK|SUNK)\b|CSK\b)`);
 const MEASURE = /\b(?:LENGTH|LG|LONG|DEPTH|DRILL)\b/;
 const WORDED = new RegExp(String.raw`^(?:(?:${PITCH}(?: ?-? ?[123][AB])?|M\d+(?:[.,]\d+)?(?: ?[X×] ?\d+(?:[.,]\d+)?)?)"? ?(?:PIPE )?|(?:${FRACTION}|\d*\.\d+)"? ?PIPE (?!.*${MEASURE.source}))${TAPPED}.{0,40}$`);
 const TIMES_BEFORE = /^(\d{1,3}) ?(?:[X×] ?|(?:HOLES?|PLACES?|PLCS?\.?)[ ,:-]{1,3})(?=[#MGT\d.])/;
 const COUNTS = /(?: |\(|-)(\d{1,3}) ?(?:[X×](?! ?[\d.])|(?:PLACES?|PLCS?|HOLES?)\b\.?)\)?/g;
+// A dash stands before a count, M6-5X, and also before a pitch: M8-1.25 is M8 x 1.25, and no pitch of a metric thread is
+// more than a quarter of its diameter: en.wikipedia.org/wiki/ISO_metric_screw_thread, "Designation" and "Preferred
+// sizes", read 2026-12-27. So behind a thread without its pitch, G 1/2-14 HOLES, the number can be either.
+const PITCHED = new RegExp(String.raw`\d"? ?[-X×] ?\d+(?![\d/\u2044])|^${ASSOCIATION}`);
+function mayBePitch(core, [found, n]) {
+  if (!(found.startsWith("-") || core.endsWith("-")) || PITCHED.test(core)) return false;
+  const metric = core.match(/^M(\d+(?:[.,]\d+)?)/);
+  return !metric || (!/[X×]/.test(found) && 4 * Number(n) <= Number(metric[1].replace(",", ".")));
+}
 const SPELLED = /\b(?:TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|ELEVEN|TWELVE)\b/;
 const DEPTH = new RegExp(String.raw` ?(?:↧ ?(?<a>${NUMBER})|[X×]? ?(?<b>${NUMBER}) ?(?:DEEP|DP\.?|DEPTH))(?<more> (?:MIN|MAX)\.?)?$`);
 const CHAMFER = new RegExp(String.raw`^(?:\d{1,3} ?[X×] ?)?(?:${NUMBER} ?[X×] ?${NUMBER} ?°|\d*[./,]\d+ ?[X×] ?${NUMBER})(?: .*)?$|CHAM`, "i");
@@ -340,8 +349,9 @@ function threads(upper) {
   const measured = ((WORDED.test(core) || SHORT.test(core)) && MEASURE.test(core)) || TOOL.test(core);
   const left = vague || measured ? [] : rest.replace(COUNTS, " ").replace(NAMED, "").replace(CLASS, "").match(LEFT) ?? [];
   all.push(...left, ...(rest.match(SPELLED) ?? []));
-  const clear = all.length === 1 && !left.length && Number(all[0]) > 0;
-  if (all.length && !clear) hints.push(`How many times is not clear: ${together(...all)}.`);
+  const pitch = behind.length > 0 && mayBePitch(core, behind[0]);
+  const clear = all.length === 1 && !left.length && Number(all[0]) > 0 && !pitch;
+  if (all.length && !clear) hints.push(`How many times is not clear: ${together(...all)}.${pitch ? ` ${behind[0][1]} can also be the pitch of this thread.` : ""}`);
   const last = behind.at(-1);
   const words = last ? rest.slice(last.index + last[0].length).replace(/^[ ,;.-]+|[ ,;]+$/g, "") : "";
   if (words && !HARMLESS.test(words)) hints.push(`Other words stand behind its count: ${words}`);

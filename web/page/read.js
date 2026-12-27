@@ -6,6 +6,7 @@ import { angle, distance, onto } from "./geometry.js";
 import { arrowsOf, circleAt, circlesOf, fansOf, leadersOf, onCircle, pairsOf } from "./read-lines.js";
 import { beside, general, heed, textOf } from "./read-beside.js";
 import { bareLines, freeOf } from "./read-bare.js";
+import { noCells, noPlaces, onlyLine } from "./read-none.js";
 import { generalOf, toCompare } from "./read-general.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
 import { inLists } from "./read-notes.js";
@@ -152,7 +153,10 @@ function atLines(others, unit, drawn, done, perPoint) {
   const free = new Set(freeOf(drawn.pairs, done));
   const fits = ({ main }, pair) => perPoint && main.value && Math.abs(pair.long * perPoint - main.value) < Math.max(0.02 * main.value, 1.5 * perPoint);
   const found = assign(list.filter(({ item, place, score }) => score < 0.6 && (!place.pair || free.has(place.pair) || fits(item, place.pair))), null, done);
-  for (const { main, why } of found.keys()) {
+  for (const [item, got] of found) {
+    const { main, why } = item;
+    // Lines that touch each other look like a table. An arrow at both ends and the right length say that this is none.
+    if (why === "table" && perPoint && got.place.pair && !off(main.value, got.place.pair.long, perPoint) && onlyLine(item, got, list)) continue;
     main.sure *= 0.8;
     main.look = true;
     main.hints.push(`It stands ${WHERE[why]}, where a number is seldom a size of the part.`);
@@ -210,6 +214,12 @@ export function readPage(given, page) {
   const way = wayOf(content.texts);
   const sheet = sheetOf({ runs, near, lines: content.lines, page, way });
   const { others } = sheet;
+  const found = arrowsOf(content, near);
+  const textsAt = (p) => runs.filter((r) => {
+    const [x, y] = r.local(p);
+    return x > r.x0 - r.size && x < r.x1 + r.size && y > r.low - 0.6 * r.size && y < r.high + 0.6 * r.size;
+  });
+  if ([...others.values()].includes("table")) noCells(pairsOf(found, near, textsAt).pairs, others);
   const sayings = runs.map((r) => r.text).filter((t) => !/^\[/.test(t));
   const take = (list, u) => {
     const all = list.filter((r) => !others.has(r)).map((r) => ({ r, reads: readRun(r, u), sheet: sheet.scale ?? { of: 1, to: 1 } }));
@@ -232,12 +242,8 @@ export function readPage(given, page) {
   for (const r of unread) others.set(r, strange(r.text) ? "strange" : "note");
   for (const r of second.keys()) others.set(r, mayCount(r.text) ? "joined" : "second");
   const circles = circlesOf(content.arcs);
-  const found = arrowsOf(content, near);
-  const textsAt = (p) => runs.filter((r) => {
-    const [x, y] = r.local(p);
-    return x > r.x0 - r.size && x < r.x1 + r.size && y > r.low - 0.6 * r.size && y < r.high + 0.6 * r.size;
-  });
   const { pairs, open, left } = pairsOf(found, near, textsAt);
+  noPlaces(pairs, open, sheet);
   for (const d of pairs) {
     const centre = [(d.p[0] + d.q[0]) / 2, (d.p[1] + d.q[1]) / 2];
     d.circle = circles.find((c) => c.sweep > 1 && Math.abs(c.radius - d.long / 2) < 0.4 && distance(c.centre, centre) < 0.4);

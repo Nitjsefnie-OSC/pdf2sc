@@ -65,6 +65,12 @@ Arrows (filled, open, slashes) make dimension lines, leaders to circles, and the
 
 Two limits stay together also when the rows of other dimensions are close by: a line at which another number stands never splits them. Two limits stand equally far above and below their line, and on one drawing the numbers stand equally far over their lines: that tells limits from two sizes, and when the two signs do not agree, the page asks. When a number could be a limit of two sizes, the page takes the more likely one, and asks for a look at both.
 
+**Arrows that make no place** (`web/page/read-none.js`). Two sizes in two views often stand on one line, and then the last arrow of the one points at the first arrow of the other. When both sizes are shorter than the space between them, that space is no size: they had room for their arrows inside, so it would have it too. The arrows at the middles of the sheet's frame, its centring marks, are none either. Such a space takes only a number that fits its length, and it makes no other number doubtful. When the space is not longer than both sizes, the page goes on asking.
+
+**Rows from one edge are no table.** Dimension lines that touch each other look like the rules of a table. A number in the gap of a line with an arrow at both ends is a size like any other. One that stands over such a line, or between two arrows from outside, is one when it fits the length and no other line is as near; else it asks.
+
+**Holes named one below the other**, each with a leader of its own, are separate sizes and no callout of several rows.
+
 ## The unit
 
 The page takes the unit that the drawing names. It can stand in three places:
@@ -148,7 +154,7 @@ On another page of the same PDF, what you chose or typed goes along. What the pa
 node web/tests/reading.mjs target/web-page target/smoke/drawings -v
 ```
 
-`web/tests/random.mjs` makes random pages: rows close together with and without limits, and chains whose numbers are right, changed, copied or missing. No wrong size may be without a mark there. With a second page it reads the same pages with both, for a table before and after a change.
+`web/tests/random.mjs` makes random pages: rows close together with and without limits, and chains, views side by side and rows that touch each other, whose numbers are right, changed, copied or missing. No wrong size may be without a mark there. With a second page it reads the same pages with both, for a table before and after a change.
 
 These drawings and the reader have the same author, so a good count here shows that nothing got worse, not that each drawing of the world is read well.
 

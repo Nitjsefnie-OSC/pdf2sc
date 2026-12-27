@@ -1,8 +1,9 @@
 // Step 3 (#2): what is still open, and the two files that the person can save. Original code.
 
+import { beside } from "./beside.js";
 import { largest } from "./filled-in.js";
 import { generalLine, notUsed } from "./general.js";
-import { flags, isOpen, scaleProblem } from "./judge.js";
+import { isOpen, scaleProblem, told } from "./judge.js";
 import { newKey } from "./mark.js";
 import { picture } from "./paint.js";
 import { leftOut } from "./proposals.js";
@@ -33,7 +34,7 @@ const stem = () => app.work.drawing.file_name?.replace(/\.[^.]*$/, "") || "drawi
 
 export function showSave() {
   const { drawing, dimensions } = app.work;
-  const open = dimensions.map((d, i) => ({ d, i, found: flags(d, drawing) })).filter(({ found }) => isOpen(found));
+  const open = dimensions.map((d, i) => ({ d, i, found: told(d, drawing, app.reading) })).filter(({ found }) => isOpen(found));
   const n = dimensions.length;
   const wrong = scaleProblem(drawing);
   $("summary").textContent = !n ? "You have not marked any dimension yet."
@@ -46,7 +47,7 @@ export function showSave() {
   $("summary").classList.toggle("good", n > 0 && !open.length && Boolean(drawing.scale) && !wrong);
   $("open-list").replaceChildren(...open.map(({ d, i, found }) => {
     const li = document.createElement("li");
-    const what = [d.value === null ? "" : `${showValue(d)} ${showTolerance(d.tolerance)}`.trim(), d.name].filter(Boolean).join(", ");
+    const what = [d.value === null ? "" : `${showValue(d)} ${showTolerance(d.tolerance)}`.trim(), beside(d)].filter(Boolean).join(", ");
     li.textContent = `${i + 1}. ${`${KINDS[d.kind]} ${what}`.trim()}: ${found.filter((f) => f.flag !== "corrected").map((f) => f.text).join(". ")}`;
     return li;
   }));
@@ -121,7 +122,7 @@ export function startSave() {
   $("save-picture").onclick = async () => {
     say("Making the picture...");
     try {
-      download(await picture(app.stage.page.bitmap, app.work, app.stage.places, app.stage.avoid), `${stem()}-marked.png`);
+      download(await picture(app.stage.page.bitmap, app.work, app.stage.places, app.stage.avoid, app.reading), `${stem()}-marked.png`);
       say("The picture is saved. It shows your drawing: share it only if you may.");
     } catch (e) {
       say(e.message, true);

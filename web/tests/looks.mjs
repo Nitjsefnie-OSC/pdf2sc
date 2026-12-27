@@ -222,8 +222,8 @@ await test("readings with keys only", {}, async (h) => {
   await key("Tab");
   await key("Enter");
   await h.says("4 sizes confirmed.");
-  await tabTo(`e.matches(".row") && /200 mm/.test(e.innerText)`);
-  await key("Enter");
+  // The one that is left is open. The focus is on its row, so that a second Enter does not confirm it unseen.
+  assert.equal(await h.run(`document.activeElement.matches(".row") && /200 mm/.test(document.activeElement.innerText)`), true);
   assert.match(await h.text("doubt-text"), /does not fit the length of its line/);
   await h.picture("keys-doubt");
   await focus("add");

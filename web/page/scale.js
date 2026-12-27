@@ -43,6 +43,7 @@ const scaleTask = () => ({
     $("scale-form").hidden = true;
   },
   stop: "scale",
+  grips: true,
 });
 
 // What is typed in step 1 and not kept yet: the known length, or a turn while its field has the focus.
@@ -153,9 +154,10 @@ export function startScale() {
     });
     goToView();
   };
-  $("undo-scale").onclick = () => {
+  $("undo-scale").onclick = async () => {
+    if (!(await mayLeave())) return;
     app.work.drawing.scale = before;
-    collect(null);
+    stopTask();
     showScale();
     say("The scale is as it was before.");
   };

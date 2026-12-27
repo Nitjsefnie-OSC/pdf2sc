@@ -115,6 +115,11 @@ await test("what is confirmed on one revision is not on the next", {}, async (h)
   assert.match(row("40 mm"), /Not confirmed.*another drawing/);
   assert.ok(rows.every((r) => /not confirmed/i.test(r)), rows.join("\n"));
   assert.equal(await h.text("confirm-all"), "Confirm all 2 that fit", "only what stands on B as in the work");
+  // The one line of the calm page says it too, with the size that is new on B, and that one is in sight.
+  assert.equal(await h.text("left"), "5 sizes in your list. Look at 3. The other 2 fit: confirm them with one press. Look at 1 place below the list, too.");
+  assert.equal(await h.text("title-2"), "2. Check the sizes");
+  assert.equal(await h.run(`${h.id("others")}.open`), true);
+  assert.match(row("40 mm"), /\?Not sure: you marked it, but nobody has confirmed it on this drawing/);
   await h.picture("list");
 
   const file = await save(h);

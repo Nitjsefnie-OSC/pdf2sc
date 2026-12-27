@@ -3,6 +3,7 @@
 
 import { write } from "./check.js";
 import { circle, distance, onto } from "./geometry.js";
+import { regrip } from "./grips.js";
 import { endGuide, guide, guideSays } from "./guide.js";
 import { KINDS, POINTS } from "./judge.js";
 
@@ -17,7 +18,7 @@ export const app = {
   step: 1,
   reading: null, // what the page read by itself (proposals.js)
   result: null, // what stands on this page (read.js), also after the readings are put away: the unit and the scale need it
-  task: null, // {kind, hints, need, full(points), moved(points), stopped(), stop, from}: what the points are for; from: the pressed button
+  task: null, // {kind, hints, need, full(points), moved(points), stopped(), stop, from, grips}: what the points are for; grips: they can be moved at once; from: the pressed button
 };
 
 export function newWork({ sha256, kind, pages }, number, { width, height, unit }) {
@@ -88,7 +89,7 @@ const tidy = (p) => p.map((n) => Math.round(n * 100) / 100);
 export function collect(task, points = []) {
   app.task = task;
   const tool = Boolean(task) && points.length < (task.need ?? 0);
-  app.stage.set({ tool, points: [...points], kind: task?.kind ?? null });
+  app.stage.set({ tool, points: [...points], kind: task?.kind ?? null, moving: Boolean(task?.grips), grip: null });
   $("view").classList.toggle("set", tool);
   showStop(tool);
   if (tool) hint();
@@ -143,11 +144,15 @@ export const onPoints = {
     endGuide();
     $("view").classList.remove("set");
     showStop(false);
-    say("Drag a point to move it.");
+    say(task.grips ? "Drag a square to move an end." : "Marked.");
     return task.full(all);
   },
-  move(i, at) {
-    const points = app.stage.points.map((p, k) => (k === i ? onto(at, app.work.drawing.page) : p));
+  // `from`: the points as they were when the drag began. All stay on the page of the work, and a circle stays a circle.
+  move(i, at, from = app.stage.points) {
+    const { page } = app.work.drawing;
+    const all = regrip(from, app.stage.kind, i, onto(at, page));
+    const points = all.map((p) => onto(p, page));
+    if (all.some((p, k) => distance(p, points[k]) > 0.02)) return;
     if (points.some((p, k) => points.slice(0, k).some((q) => distance(p, q) < 0.05))) return;
     if (["diameter", "radius"].includes(app.task?.kind) && points.length === 3 && !circle(...points)) return;
     app.stage.set({ points });

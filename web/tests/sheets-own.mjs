@@ -80,10 +80,22 @@ const lists = {
   "a dash": [["1 - GROUND", 600, 100]],
   "a colon": [["2: GROUND", 600, 100]],
   "brackets": [["(1) GROUND", 600, 100]],
+  "a point before a thread": [["1. M6 TAP", 600, 100], ["2. R5 ALL", 600, 115], ["3. 100% INSPECT", 600, 130]],
+  "a point before a number": [["1. 2 COATS PAINT", 600, 100], ["2. 0.2 MAX FLASH", 600, 115]],
+  "a point before one word with a number": [["3. 100% INSPECT", 600, 100]],
+  "a bracket before a number": [["2) 0.2 MAX", 600, 100]],
+  "a point and a thread far apart": [["2.", 560, 100], ["M6 TAP", 620, 100]],
+  "items": [["ITEM 1: GROUND", 600, 100], ["ITEM 2: PLATED", 600, 115]],
+  "an item without a sign": [["ITEM 2 GROUND", 600, 100]],
+  "an item and its words far apart": [["ITEM 2", 560, 100], ["GROUND", 640, 100]],
+  "an item that is named": [["SEE ITEM 3", 600, 100]],
+  "a word before the number": [["SURFACE 2: 0.2 MAX", 600, 100]],
+  "no point before a thread": [["1 M6 TAP", 600, 100]],
+  "no point before a number": [["1 100% INSPECT", 600, 100]],
   "words of another language": [["1 ÖLFREI", 600, 100]],
 };
 for (const [what, texts] of Object.entries(lists)) none(page(texts.map((t) => at(...t)), [here, two, three]), what);
 // Words and numbers that are no list of notes.
-for (const t of ["1/4-20 UNC", "1 OF 1", "1.5 THICK", "SHEET 1 OF 2", "SCALE 1:1", "2 HOLES"]) calm(page([at(t, 600, 100)], [here, two, three]), t, "1", "2", "3");
+for (const t of ["1/4-20 UNC", "1 OF 1", "1.5 THICK", "SHEET 1 OF 2", "SCALE 1:1", "2 HOLES", "ITEM 7", "1 1/2 DRILL", "1:1", "7. M6 TAP"]) calm(page([at(t, 600, 100)], [here, two, three]), t, "1", "2", "3");
 
 console.log("letters and numbers of the sheet: ok");

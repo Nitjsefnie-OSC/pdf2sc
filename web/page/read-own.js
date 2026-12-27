@@ -6,10 +6,14 @@ import { distance } from "./geometry.js";
 import { middle } from "./read-texts.js";
 
 const TITLE = /^(SECTION|VIEW|DETAIL) ([A-Z])(?: ?- ?([A-Z]))?$/;
-// A number in a circle can also point to a note of this number: "1. DEBURR", "#1 GROUND", "SEE NOTE 1". 1/4-20 UNC, 1 OF 2 and
-// 2 HOLES are none.
+// A number in a circle can also point to a note of this number: "1. DEBURR", "#1 GROUND", "ITEM 1", "SEE NOTE 1". 1/4-20 UNC,
+// 1 OF 2 and 2 HOLES are none. With a sign behind the number any text can follow: "1. M6 TAP", "2. 0.2 MAX FLASH".
 const NOTES = /\b(?:NOTES?|REMARKS?|LEGEND)\b/i;
+const NAMED = /\b(?:ITEMS?|POS|POSITION|BALLOON|FLAG|CALLOUT)\b[ .:#]*(\d+)(?![\d/]|[.,]\d)/giu;
+const SIGNED = /^(?:\p{L}+[ .]*)?[#(\[]*(\d+) ?[.):\]=]+ +\S/u;
 const NUMBERED = /^([#(\[]*)(\d+)(?![\d/]|[.,]\d)([^\p{L}\d]*)(?!OF\b|(?:MM|CM|IN|INCH|INCHES|DIA|THRU|REF|TYP|MAX|MIN)\.?$)\p{L}{2}/iu;
+// The same with a number or a short sign before its words, "1 M6 TAP", "1 100% INSPECT", but not 1 1/2 DRILL or 1 X 45° CHAMFER.
+const SHORT = /^1 (?!\d+\/\d|X\b|OF\b)[^ ]*[\d%][^ ]* .*\p{L}{2}/iu;
 const LABEL = /^([#(\[]*)(\d+)([.):\]=-]*)$/;
 const LIKE = 0.3; // points, between two circles
 
@@ -21,15 +25,16 @@ const inRow = (r, runs) => runs.some((o) => o !== r && o.along[0] * r.along[0] +
 // `numbers`: the texts in circles. In the title block a bare number can be that of the sheet: there a 2 has to stand below the 1.
 function listed(runs, others, numbers, most) {
   const plain = runs.filter((r) => !numbers.has(r));
-  const known = (n, signs) => Number(n) >= 1 && Number(n) <= most && (Number(n) === 1 || Boolean(signs.trim()));
+  const some = (n) => Number(n) >= 1 && Number(n) <= most;
+  const known = (n, signs) => some(n) && (Number(n) === 1 || Boolean(signs.trim()));
   const along = (a, b) => a.along[0] * b.along[0] + a.along[1] * b.along[1] > 0.999;
   const next = (r) => plain.filter((o) => o !== r && along(o, r) && Math.abs(o.y - r.y) < 0.3 * r.size && o.x0 > r.x1 - 0.3 * r.size).sort((a, b) => a.x0 - b.x0)[0];
   return plain.some((r) => {
-    if (NOTES.test(r.text)) return true;
+    if (NOTES.test(r.text) || SHORT.test(r.text) || some(r.text.match(SIGNED)?.[1]) || [...r.text.matchAll(NAMED)].some((m) => some(m[1]))) return true;
     const whole = r.text.match(NUMBERED);
     if (whole) return known(whole[2], whole[1] + whole[3]);
     const [, open, n, end] = r.text.match(LABEL) ?? [];
-    if (!n || !known(n, open + end) || !/^\P{L}*\p{L}{2}/u.test(next(r)?.text ?? "")) return false;
+    if (!n || !known(n, open + end) || !(open + end ? /\S/u : /^\P{L}*\p{L}{2}/u).test(next(r)?.text ?? "")) return false;
     return Boolean(open + end) || others.get(r) !== "title" || plain.some((o) => o.text === "2" && along(o, r) && o.y < r.y && Math.abs(o.x0 - r.x0) < 0.3 * r.size);
   });
 }

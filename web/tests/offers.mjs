@@ -36,6 +36,19 @@ for (const by of [[0, 0], [1, -1]]) {
 assert.equal(offerFor(line(...PLATE), A4, reading(read("length", "100", 100, PLATE, { reference: true }))).name, "for reference");
 // The edge of the part instead of its dimension line: the same ends, some way beside it.
 assert.equal(offerFor(line([100, 330], [400, 330]), A4, reading(full)).tolerance, "±0.1");
+// Then the page says that the line stands beside the marks. Far from them the ends can be those of another feature or of
+// another view: only the number is offered, with what stands beside it there.
+assert.doesNotMatch(words(line(...PLATE), reading(full)).note, /beside your marks/);
+assert.match(words(line([100, 330], [400, 330]), reading(full)).note, /line beside your marks, with the same ends/);
+const away = offerFor(line([100, 150], [400, 150]), A4, reading(full));
+assert.deepEqual([away.text, away.where, away.tolerance, away.count, away.name], ["100", "other", "", 1, null]);
+assert.match(offerWords(away, "length", "mm").note, /another line.*4 x ±0\.1 \(H7\).*[Oo]nly the number/);
+// Two sizes with the same ends that say different things: the page cannot know which one is meant. The same twice is one.
+const again = read("length", "100", 100, [[100, 100], [400, 100]]);
+for (const y of [130, 250, 370]) assert.equal(text(line([100, y], [400, y]), reading(full, again)), null, `two sizes, marked at ${y}`);
+assert.equal(text(line([100, 370], [400, 370]), reading(full, read("length", null, null, again.points))), null, "one of them could not be read");
+assert.equal(offerFor(line([100, 370], [400, 370]), A4, reading(full, { ...full, points: again.points })).tolerance, "±0.1");
+assert.equal(offerFor(line(...PLATE), A4, reading(full, again)).tolerance, "±0.1", "at the line itself its own number counts");
 // What stands beside the number of another line belongs to that line: it is told, and not taken.
 const there = offerFor(line([500, 100], [500, 400]), A4, reading(full));
 assert.deepEqual([there.text, there.tolerance, there.count, there.name], ["100", "", 1, null]);
@@ -94,7 +107,7 @@ console.warn = warn;
 pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(resolve(process.argv[2], "pdf.worker.min.mjs")).href;
 const [{ content }, { readPage }] = [await from("content.js"), await from("read.js")];
 const folder = new URL("../../tests/drawings/", import.meta.url);
-let [n, offers, beside] = [0, 0, 0];
+let [n, offers, beside, crowded] = [0, 0, 0, false];
 for (const name of (await readdir(folder)).filter((f) => f.endsWith(".pdf"))) {
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await readFile(new URL(name, folder))), verbosity: 0 }).promise;
   const page = await doc.getPage(1);
@@ -104,6 +117,15 @@ for (const name of (await readdir(folder)).filter((f) => f.endsWith(".pdf"))) {
   const perPoint = result.scale.perPoint ?? result.scale.perWords;
   if (!perPoint) continue;
   const drawing = { unit: result.unit ?? result.scale.unit ?? "mm", page: { width, height }, scale: { from: [0, 0], to: [500, 0], distance: 500 * perPoint } };
+  if (name === "12-crowded.pdf") {
+    // The width of the right view is 20.02 0 -0.02 at its top and 20 at its bottom.
+    assert.equal(offerFor(line([1220, 330], [1333, 330]), drawing, result), null, "two sizes with the same ends");
+    crowded = true;
+  }
+  if (name === "02-bracket.pdf") {
+    const far = offerFor(line([120, 464], [165, 464]), drawing, result); // 250 points from the line of 1.250 0 -0.005
+    assert.deepEqual([far.text, far.where, far.tolerance, far.there.tolerance], ["1.250", "other", "", "0 -0.005"]);
+  }
   for (const s of result.sizes.filter((x) => x.kind !== "note" && x.points.length)) {
     const d = { kind: s.kind, points: s.points.map((p, i) => sum(p, [[0.6, -0.5], [-0.5, 0.6], [0.4, 0.5]][i])) };
     const g = offerFor(d, drawing, result);
@@ -119,7 +141,7 @@ for (const name of (await readdir(folder)).filter((f) => f.endsWith(".pdf"))) {
     assert.ok(measure(d, drawing) > 0);
   }
 }
-assert.ok(n > 100 && offers > 0.9 * n && beside > 30, `${offers} offers for ${n} sizes, ${beside} with something beside`);
+assert.ok(crowded && n > 100 && offers > 0.9 * n && beside > 30, `${offers} offers for ${n} sizes, ${beside} with something beside`);
 
 // 5. After the arrow keys the line goes to the mouse again as soon as the mouse moves; a browser also reports a mouse
 // that has not moved, when something changes under it.

@@ -4,7 +4,7 @@
 
 import { around, distance } from "./geometry.js";
 import { compare, flags, isOpen } from "./judge.js";
-import { showOffer } from "./offer.js";
+import { newOffers, showOffer } from "./offer.js";
 import { parseTolerance, parseValue, showCount, showTolerance, showValue } from "./values.js";
 import { hintsOf, parts, showConfirm, showOthers } from "./proposals.js";
 import { $, app, ask, collect, forms, goToView, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
@@ -210,6 +210,7 @@ export async function startOther(text) {
 
 function openForm(kind, points, old = null) {
   draft = { kind, points, old };
+  newOffers();
   const note = kind === "note";
   const absent = !points.length;
   const number = old ? app.work.dimensions.indexOf(old) + 1 : app.work.dimensions.length + 1;

@@ -31,21 +31,30 @@ function picture(kind, now) {
 const GAP = 28; // pixels between the pointer and the tip
 let on = false;
 let docked = false; // the tip stands at the upper edge of the drawing, for fingers
+let finger = false; // what was used last
 
-// A browser does not say for sure whether there is a mouse: what is used counts.
+function dock(yes) {
+  docked = yes;
+  $("tip").classList.toggle("docked", yes);
+}
+
+// A browser does not say for sure whether there is a mouse: what is used counts. For a finger the drawing moves down to
+// make room for the tip, so that waits for the next words: nothing moves away under a finger that is pressing.
 export function startGuide() {
-  const dock = (yes) => {
-    docked = yes;
-    $("tip").classList.toggle("docked", yes);
-  };
-  dock(matchMedia("(hover: none)").matches);
-  addEventListener("pointermove", (e) => { if (docked && e.pointerType === "mouse") dock(false); });
-  addEventListener("pointerdown", (e) => { if (!docked && e.pointerType === "touch") dock(true); });
+  finger = matchMedia("(hover: none)").matches;
+  dock(finger);
+  addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    finger = false;
+    if (docked) dock(false);
+  });
+  addEventListener("pointerdown", (e) => { finger ||= e.pointerType === "touch"; });
 }
 
 let words = "";
 
 function show(text, bad) {
+  if (finger && !docked) dock(true);
   for (const id of ["guide-text", "tip-text"]) $(id).textContent = text;
   for (const id of ["guide", "tip"]) $(id).classList.toggle("bad", bad);
 }

@@ -19,6 +19,9 @@ export class Stage {
     canvas.addEventListener("pointerdown", (e) => this.press(e));
     canvas.addEventListener("pointermove", (e) => this.slide(e));
     for (const end of ["pointerup", "pointercancel"]) canvas.addEventListener(end, (e) => this.release(e));
+    // After a tap the browser sends a click of its own to what is then under the finger. The drawing has done all that the
+    // tap is for, and the page may have moved: that click would press what has just appeared there, such as an offer.
+    canvas.addEventListener("touchend", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
     canvas.addEventListener("pointerleave", () => this.set({ pointer: null }));
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
@@ -255,7 +258,10 @@ export class Stage {
     }
     const { moved, from, point, near } = this.drag;
     Object.assign(this, { drag: null, loupe: null });
+    const focus = document.activeElement;
     if (!moved && e.type === "pointerup" && (point < 0 || (this.tool && near > 8))) this.choose(from);
+    // Without the browser's click a tap would leave the keys in the field where the person has typed.
+    if (!moved && e.pointerType === "touch" && document.activeElement === focus) this.canvas.focus({ preventScroll: true });
     this.draw();
   }
 

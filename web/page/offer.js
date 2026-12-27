@@ -13,6 +13,7 @@ const NEAR = 0.4; // to a whole number of millimeters or degrees: 7.5 is near no
 const CLEAR = 0.2; // of a step between two fractions of an inch: 1 1/32 is no 1 and no 1 1/16
 const DEGREES = 2; // with short sides a hand is wrong by more, and then no angle is near
 const TURN = 5; // degrees between a side that was pressed and the one that was read
+const BESIDE = 0.1; // of the page's longer side: farther from its dimension line than this it is another feature or view
 
 const minus = (p, q) => [p[0] - q[0], p[1] - q[1]];
 const middle = (points) => [0, 1].map((i) => points.reduce((sum, p) => sum + p[i], 0) / points.length);
@@ -81,8 +82,8 @@ const NONE = { tolerance: "", count: 1, name: null, hints: [] };
 const allOf = (s) => ({ tolerance: showTolerance(s.tolerance), count: s.count ?? 1, name: nameOf(s), hints: (s.hints ?? []).filter((h) => h !== ALONE && h !== UNFIT) });
 
 // null, or {text, measured, fits, where, tolerance, count, name, hints, there}. where: "own" (it was read at this place),
-// "free" (it stands at no line), "other" (at another line: `there` is what stands beside it, and is not for this size)
-// or "round". `reading`: what the page read (read.js), or null.
+// "beside" (at a line close by with the same ends), "free" (it stands at no line), "other" (at another line: `there` is
+// what stands beside it, and is not for this size) or "round". `reading`: what the page read (read.js), or null.
 export function offerFor(d, drawing, reading) {
   const m = measure(d, drawing);
   if (!m) return null;
@@ -96,12 +97,21 @@ export function offerFor(d, drawing, reading) {
 
   // The number of this very place. When it does not fit, it is still the only one that is offered.
   const own = nearest(sizes, (s) => apart(d, s, reach));
-  const spans = own.length ? [] : sizes.filter((s) => besideLine(d, s, reach) < Infinity);
   const mine = own.filter((s) => s.kind === kind);
-  const right = own.length ? mine.filter(fits).sort((a, b) => away(a) - away(b)) : nearest(spans.filter(fits), (s) => besideLine(d, s, reach));
-  if (right.length) return offer(right[0], "own", allOf(right[0]));
+  const [right] = mine.filter(fits).sort((a, b) => away(a) - away(b));
+  if (right) return offer(right, "own", allOf(right));
   if (mine.length === 1 && mine[0].value !== undefined) return offer(mine[0], "own", { ...allOf(mine[0]), fits: false });
-  if (own.length || spans.length) return null;
+  if (own.length) return null;
+
+  // Sizes with the same ends. When they do not all say the same, the page cannot know which one is meant.
+  const spans = sizes.filter((s) => besideLine(d, s, reach) < Infinity);
+  if (spans.length) {
+    const says = (s) => JSON.stringify([s.value, showTolerance(s.tolerance), s.count, nameOf(s)]);
+    if (!spans.every((s) => fits(s) && says(s) === says(spans[0]))) return null;
+    const [near] = nearest(spans, (s) => besideLine(d, s, reach));
+    const close = besideLine(d, near, reach) <= BESIDE * Math.max(drawing.page.width, drawing.page.height);
+    return close ? offer(near, "beside", allOf(near)) : offer(near, "other", { there: allOf(near) });
+  }
 
   const off = margin({ kind, points, value: m }, drawing);
   const most = kind === "angle" ? Math.min(DEGREES, off) : off;
@@ -136,6 +146,7 @@ export function offerWords(found, kind, unit) {
   else if (kind === "angle" && Math.abs(found.value - found.measured) > Math.abs(360 - found.value - found.measured)) button = `${measured} measured, ${all} the long way round. Take ${said}?`;
   else if (measured === all) button = `${all} measured. Take it?`;
   const notes = found.hints.length ? [`The page read this number and says: ${found.hints.join(" ")}`] : [];
+  if (found.where === "beside") notes.push("This number was read at a line beside your marks, with the same ends. Look whether it is for this size.");
   if (found.where === "free") notes.push("This number was read on the drawing, but it stands at no line. Look whether it belongs here.");
   if (found.there) {
     const its = beside(found.there);
@@ -145,6 +156,24 @@ export function offerWords(found, kind, unit) {
 }
 
 let taken = ""; // the marks and the number of the offer that was pressed: its note stays while they do
+let given = {}; // what the last offer put into the fields beside the number
+
+// A form was opened: what stands in its fields is from no offer.
+export function newOffers() {
+  [taken, given] = ["", {}];
+}
+
+// Puts what stands beside the number into the fields. What the person has typed there stays; what an offer before this
+// one has put there goes, for it belongs to another number.
+function fill({ tolerance, count, name }) {
+  for (const [id, now, none] of [["tolerance", tolerance, ""], ["count", String(count), "1"], ["name", name ?? "", ""]]) {
+    const old = $(id).value.trim();
+    if (old !== none && old !== given[id]) continue;
+    $(id).value = now;
+    given[id] = now;
+  }
+  if (tolerance || count > 1) $("more").open = true;
+}
 
 // Shows the offer for the form's dimension while its field is empty, and then says whether there is one.
 export function showOffer(d) {
@@ -165,11 +194,7 @@ export function showOffer(d) {
   note.textContent = words.note;
   note.hidden = !words.note;
   button.onclick = () => {
-    // What the person has typed there already stays.
-    if (!$("tolerance").value.trim()) $("tolerance").value = found.tolerance;
-    if ($("count").value === "1") $("count").value = found.count;
-    if (!$("name").value.trim()) $("name").value = found.name ?? "";
-    if (found.tolerance || found.count > 1) $("more").open = true;
+    fill(found);
     $("value").value = found.text;
     taken = now();
     $("value").dispatchEvent(new Event("input"));

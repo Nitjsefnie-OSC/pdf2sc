@@ -284,3 +284,29 @@ await test("a number that was read is offered with its tolerance", {}, async (h)
   await h.says("Added");
   assert.ok((await h.rows()).some((r) => /100 mm ±0\.1 Length$/.test(r)), "the row has its tolerance");
 });
+
+// The offer that was taken belongs to the wrong line. The marks go to another line, and what the first offer put into the
+// fields goes; what the person typed there stays.
+await test("a second offer takes the place of the first", {}, async (h) => {
+  const fields = () => h.run(`["value", "tolerance", "count", "name"].map((id) => document.getElementById(id).value)`);
+  const [hundred, wide] = [[[172.5, 439], [456, 439]], [[130, 457], [498.5, 457]]];
+  await h.choose(new URL("../../tests/drawings/01-plate.pdf", import.meta.url).pathname);
+  await h.says("The page has read this drawing");
+  await h.run(`document.querySelector('[data-step="2"]').click()`);
+  for (const own of [false, true]) {
+    await tool(h, "length");
+    for (const p of hundred) await h.press(p);
+    await h.click("offer");
+    assert.deepEqual(await fields(), ["100", "±0.1", "1", ""]);
+    if (own) await h.type("tolerance", "±0.3");
+    await h.type("value", "");
+    for (const i of [1, 0]) await (await h.dragTo(hundred[i], wide[i]))();
+    assert.match(await h.text("offer"), /130 mm(\?| measured\. Take it\?)$/);
+    await h.click("offer");
+    assert.deepEqual(await fields(), ["130", own ? "±0.3" : "", "1", ""]);
+    await h.click("add");
+    await h.says("Added");
+  }
+  const mine = (await h.rows()).filter((r) => /130 mm/.test(r) && !/Read by/.test(r)).map((r) => r.replace(/^\d+ /, ""));
+  assert.deepEqual(mine, ["130 mm Length", "130 mm ±0.3 Length"]);
+});

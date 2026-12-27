@@ -121,7 +121,7 @@ def main(package, page, pdfjs, scratch):
     subprocess.run(["node", str(HERE / "pagefile.mjs"), page, pdfjs, str(scratch / "files"), str(drawing)], check=True, stdout=subprocess.DEVNULL)
     file = json.loads((scratch / "files/15-shop-sheet.pdf2sc.json").read_text(encoding="utf-8"))
     kept = json.loads((ROOT / "format/examples/shop-sheet.pdf2sc.json").read_text(encoding="utf-8"))
-    assert file == kept, "format/examples/shop-sheet.pdf2sc.json is not what the page writes for the sheet: write it again with pagefile.mjs"
+    assert file == kept, "format/examples/shop-sheet.pdf2sc.json has not what the page writes for the sheet: take it from pagefile.mjs, with one size in a line"
     (scratch / "host").mkdir()
     host = Host("solidcraft-cli", pathlib.Path(package).resolve(), scratch / "host")
     n = whole(host, file)

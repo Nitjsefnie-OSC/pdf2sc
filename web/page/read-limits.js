@@ -3,10 +3,10 @@
 // their places. Common practice of dimensioning; the distances were chosen on our own drawings. Original code.
 
 import { distance } from "./geometry.js";
+import { SIGNED } from "./read-level.js";
 import { boxOf, Near } from "./read-near.js";
 
 const NUMBER = String.raw`(?:\d+[.,]\d+|[.,]\d+|\d+)`;
-const SIGNED = new RegExp(`^[+-] ?${NUMBER}$|^0$|^[.,]0+$|^0[.,]0+$`);
 const PLAIN = new RegExp(`^(?:Ø ?)?${NUMBER}$`);
 const read = (s) => Number(s.replace(/^[^\d.,]+/, "").replace(",", "."));
 
@@ -37,7 +37,16 @@ export function stack(runs, near) {
       if (!bar && !both && !limits) continue;
       const [x0, x1] = [Math.min(up.x0, down.x0), Math.max(up.x1, down.x1)];
       // What has limits of its own takes no more: what stood behind them would be lost (#47).
-      let host = close(up).concat(close(down)).find((h) => h !== up && h !== down && !h.stack && h.y < up.y - 0.1 * em && h.y > down.y + 0.1 * em && x0 - h.x1 > -0.3 * em && x0 - h.x1 < 1.2 * em);
+      const before = [...new Set(close(up).concat(close(down)))].filter((h) => h !== up && h !== down && !h.stack && x0 - h.x1 > -0.3 * em && x0 - h.x1 < 1.2 * em);
+      let host = before.find((h) => h.y < up.y - 0.1 * em && h.y > down.y + 0.1 * em);
+      if (!host && both) {
+        // The size can also stand on the line of one of its limits (#61). With a number on both lines nobody knows whose they are.
+        const level = before.filter((h) => /\d/.test(h.text) && !SIGNED.test(h.text) && [up, down].some((o) => Math.abs(h.y - o.y) < 0.12 * em));
+        if (level.length === 1) {
+          [host] = level;
+          host.row = { low: host.y - 0.1 * host.size, high: host.y + 0.8 * host.size }; // of the number alone (read-join.js)
+        }
+      }
       if (host && bar && !/\d$/.test(host.text)) continue;
       // 60 and then 60.1 over 59.9 are two texts: one number is never written into another one.
       if (limits && !both && /[\d.,]$/.test(host?.text ?? "")) host = undefined;
@@ -49,7 +58,7 @@ export function stack(runs, near) {
         break;
       }
       const target = host ?? up;
-      target.from.push(...down.from, ...(host ? up.from : []));
+      target.from = [...new Set([...target.from, ...down.from, ...(host ? up.from : [])])];
       if (host) gone.add(up);
       if (bar) target.crossed = bar === "crossed";
       if (bar) target.text = host ? `${host.text} ${up.text}/${down.text}` : `${up.text}/${down.text}`;

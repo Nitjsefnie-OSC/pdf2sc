@@ -15,7 +15,7 @@ import { KINDS, placeOn } from "./scan-worse.mjs";
 const verbose = process.argv.includes("-v");
 const which = process.argv[5];
 // At least so many right, at most so many wrong without a doubt of their own: a little below what was measured.
-const KNOWN = [[109, 0], [107, 0], [107, 0], [105, 0], [100, 0], [96, 0], [99, 0], [98, 0], [84, 0], [107, 0], [107, 0], [107, 0], [95, 0], [91, 0]];
+const KNOWN = [[130, 0], [128, 0], [129, 0], [127, 0], [118, 0], [115, 0], [120, 0], [120, 0], [106, 0], [129, 0], [129, 0], [129, 0], [114, 0], [110, 0]];
 const PUBLIC = { clevis: [0, 0], pivot: [4, 0] };
 
 const recognize = await recognizer();

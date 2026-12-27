@@ -1,0 +1,99 @@
+//! Why a part is not built, in words, and what the person can do about it.
+//! Provenance: original code.
+
+use super::Stop;
+use super::look_thread::EITHER;
+use super::num::named;
+use super::threads::{COUNTS, NO_DEPTH, NOT_LISTED, RANGE, WORD};
+
+/// What the person can do about it, by the rule.
+fn advice(rule: &str) -> &'static str {
+    match rule {
+        "no lines of the drawing in the file" => {
+            "Open your work on the web page again, let it write the lines of the drawing into the file (step 3), and save it. A scan or a photo has no such lines."
+        }
+        "the sheet does not name its projection" => {
+            "Say on the web page, in step 1, where the view from above stands. The other way round it is another part."
+        }
+        "a size that nobody has confirmed" => "Confirm it on the web page, or delete it there.",
+        "a size without a number" => "Add the number on the web page.",
+        "a size without a place on the drawing" => {
+            "The builder cannot know where it belongs. Mark it on the drawing, on the web page."
+        }
+        "only one view" => {
+            "How thick is it? Only a turned part can be built from one view; any other needs a second one with its size."
+        }
+        "views that do not line up with one front view" => {
+            "The builder takes one part on one sheet, without details in another scale."
+        }
+        NOT_LISTED => {
+            "The drawing does not say the drill, and the builder has none for this thread. Write it into the note on the web page, such as #4-40 THRU, .089 DRILL; a metric thread with its pitch, such as M6x1, and one over an inch as 1.25-7."
+        }
+        RANGE => {
+            "Look at the note on the drawing again, and correct the thread or the drill on the web page."
+        }
+        COUNTS => {
+            "How many holes have it? Correct the note, or how many times it is there, on the web page."
+        }
+        NO_DEPTH => {
+            "Does it go through? Then write THRU into the note on the web page. How deep the drill goes in a thread with a depth, the builder does not know."
+        }
+        WORD => {
+            "Take the word out of the note on the web page when it changes nothing about the shape."
+        }
+        "a thread that fits no group of equal holes" => {
+            "How many holes have it? Write it into the note on the web page, such as 4X, or mark one of the holes there as a diameter, with its drill."
+        }
+        EITHER => {
+            "Which hole has this thread? Mark the one without a size as a diameter on the web page: with the drill when it has the thread, else with its own size."
+        }
+        "a size that fits more than one group of equal rounds" => {
+            "Which ones are meant? Mark one of them as a diameter or a radius on the web page."
+        }
+        "a section that does not show in one way where it is cut" => {
+            "The builder takes a section along one plane, through the middle of the holes that it shows."
+        }
+        "a counterbore without the hole in it" => "Mark the smaller hole on the web page too.",
+        "an angle" => "The builder goes by lengths and rounds only.",
+        "a circle that is neither THRU nor has a depth" => {
+            "How deep is it? Say it on the web page: type THRU as what stands beside its number, or mark a note about its depth."
+        }
+        "a word beside a hole that the builder does not know" => {
+            "It knows only THRU and one fit for a hole there, such as H7. When the word changes nothing about the shape, take it out of what stands beside the number on the web page, and keep it as a note."
+        }
+        "a depth in another unit than the drawing" => {
+            "Change the note on the web page: the depth in the unit of the drawing."
+        }
+        "a depth that is no plain number" => {
+            "Write the note on the web page with one number and DEEP, such as 9 DEEP or 1.25 DEEP."
+        }
+        "a drawing without a unit" => {
+            "Say on the web page, in step 1, whether it is in millimeters or inches."
+        }
+        "a depth that belongs to no hole" => {
+            "Open the note on the web page and say which hole is so deep."
+        }
+        "a drawing that does not lie straight" => "Turn it by whole quarters on the web page.",
+        rule if rule.contains("without a size") => {
+            "Mark this size on the web page. When it is not on the drawing, somebody has to say it."
+        }
+        rule if rule.contains("add up") => "Look at these numbers on the drawing again.",
+        _ => "",
+    }
+}
+
+/// The reason in words. `name`: how a size is called.
+pub fn why(stop: &Stop, name: &dyn Fn(usize) -> String) -> String {
+    let about = if stop.about.is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", named(&stop.about, name))
+    };
+    format!(
+        "The part cannot be built: {}{about}. {}",
+        stop.rule,
+        advice(&stop.rule)
+    )
+    .trim_end()
+    .into()
+}

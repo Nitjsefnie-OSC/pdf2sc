@@ -142,7 +142,7 @@ On another page of the same PDF, what you chose or typed goes along. What the pa
 
 ## How well it works
 
-[tests/drawings](../tests/drawings) has fourteen drawings of ours with every size written down, and a program counts: right, wrong, missed, invented. The same fourteen are drawn again in 19 other styles.
+[tests/drawings](../tests/drawings) has fifteen drawings of ours with every size written down, and a program counts: right, wrong, missed, invented. The same fifteen are drawn again in 19 other styles.
 
 ```sh
 node web/tests/reading.mjs target/web-page target/smoke/drawings -v

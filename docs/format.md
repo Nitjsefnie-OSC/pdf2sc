@@ -4,7 +4,7 @@ What stands on a drawing of one part, as a person or a program read it. The [pag
 
 - [The schema](../format/pdf2sc-2.schema.json) (JSON Schema 2020-12) describes each field. Files of [version 1](../format/pdf2sc-1.schema.json) stay right, and the page and the plugin still open them.
 - [The checker](../format/check.js) holds the schema and the rules below: `node format/check.mjs <file>...`
-- Four made-up examples: [a plate with a blind hole and its lines](../format/examples/plate-with-lines.pdf2sc.json), and from version 1 [a plate](../format/examples/plate.pdf2sc.json) by a person, [a pin](../format/examples/pin-from-a-reader.pdf2sc.json) by a program and partly corrected, [a bracket](../format/examples/bracket-not-finished.pdf2sc.json) with sizes that are missing.
+- Five made-up examples: [a plate with a blind hole and its lines](../format/examples/plate-with-lines.pdf2sc.json), [a whole shop sheet](../format/examples/shop-sheet.pdf2sc.json) as the page saves it, and from version 1 [a plate](../format/examples/plate.pdf2sc.json) by a person, [a pin](../format/examples/pin-from-a-reader.pdf2sc.json) by a program and partly corrected, [a bracket](../format/examples/bracket-not-finished.pdf2sc.json) with sizes that are missing.
 
 ## How to read it
 

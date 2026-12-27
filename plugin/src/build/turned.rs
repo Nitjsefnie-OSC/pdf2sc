@@ -52,8 +52,8 @@ pub fn turned_view(views: &[View]) -> Option<usize> {
     ends.all(|i| round(&views[i])).then_some(side)
 }
 
-/// Has the side view the slanted lines of a section?
-pub fn hatched(groups: &[Group], side: &View) -> bool {
+/// How many slanted lines of a section does this view have?
+pub fn hatching(groups: &[Group], side: &View) -> usize {
     let slanted = |(a, b): &Line| {
         near((a[0] - b[0]).abs(), (a[1] - b[1]).abs(), 0.1)
             && dist(*a, *b) > 0.7
@@ -62,7 +62,8 @@ pub fn hatched(groups: &[Group], side: &View) -> bool {
             && !side.lines.contains(&(*a, *b))
     };
     let whole = groups.iter().filter(|g| !g.dash);
-    whole.flat_map(|g| &g.lines).any(slanted)
+    let lines = whole.flat_map(|g| &g.lines);
+    lines.filter(|l| slanted(l)).count()
 }
 
 /// The diameters of a profile in words, from left to right.
@@ -192,7 +193,7 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
         }
     }
     stops.sort_by(f64::total_cmp);
-    let hatch = hatched(groups, side);
+    let hatch = hatching(groups, side) > 0;
     let mut outer: Vec<[Num; 2]> = Vec::new();
     let mut bore: Vec<Vec<[Num; 2]>> = Vec::new();
     let mut rings: Vec<Vec<[Num; 2]>> = Vec::new();

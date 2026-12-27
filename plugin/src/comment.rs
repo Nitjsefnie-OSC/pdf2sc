@@ -121,7 +121,12 @@ pub fn mark(size: &Size, kept: &Kept) -> String {
     if let Some(words) = &size.words {
         facts.push(format!("named \"{words}\""));
     }
-    facts.push(if size.placed {
+    if let Some(tap) = size.tap.as_ref().filter(|t| t.assumed) {
+        facts.push(format!("the usual drill for {}, assumed", tap.name));
+    }
+    facts.push(if let Some(tap) = &size.tap {
+        format!("on the drawing \"{}\"", tap.note)
+    } else if size.placed {
         format!("on the drawing \"{text}\"")
     } else {
         format!("without a place on the drawing, given as \"{text}\"")

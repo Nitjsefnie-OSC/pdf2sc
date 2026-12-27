@@ -3,7 +3,8 @@
 //! Provenance: original code.
 
 use crate::design::Parameter;
-use crate::file::{About, Kind, Unit};
+use crate::doubts::{doubts, refused};
+use crate::file::{Kind, Unit};
 use crate::found::{Found, copies, find, lost, twin};
 use crate::holds::Whole;
 use crate::kept::{Kept, Size};
@@ -37,6 +38,10 @@ pub struct Row {
     pub settled: bool,
     /// The design may have it already, exactly so, but no key proves it.
     pub unsure: bool,
+    /// It was assumed, and the person has another value in the design, which is the one to build with.
+    pub changed: bool,
+    /// And that one is not between the core and the outside of its thread.
+    pub unfit: bool,
     /// It is in the design and not in the file.
     pub gone: bool,
     /// Its name is not the one that the file gives it.
@@ -107,17 +112,6 @@ fn shown(size: &Size) -> String {
         .map_or(String::new(), |t| format!(" {}", comment::tolerance(t)));
     let deep = if size.deep { " deep" } else { "" };
     format!("{sign}{plain}{tolerance}{deep}")
-}
-
-fn note(about: Option<About>) -> String {
-    let about = match about {
-        Some(About::Thread) => " about a thread",
-        Some(About::Material) => " about the material",
-        Some(About::Depth) => " about a depth",
-        Some(About::Surface) => " about the surface",
-        _ => "",
-    };
-    format!("A note{about}, not a size.")
 }
 
 /// The change that makes `p` this size: none when it is so already, an error when it cannot be one.
@@ -197,6 +191,18 @@ fn offer(row: &mut Row, found: &Found, size: &Size, read: &number::Size, mark: &
             row.settled = true;
             "In the design already.".into()
         }
+        (Found::Ours(_), Ok(Some(c))) if c.value.is_some() && size.assumed() => {
+            (row.settled, row.changed) = (true, true);
+            row.unfit = !p.value.is_some_and(|v| size.fits(v));
+            let unfit = if row.unfit {
+                " It is not between the core and the outside of the thread: look at it again."
+            } else {
+                ""
+            };
+            format!(
+                "You have another drill in the design, and the part gets that one.{unfit} Tick it to go back to the usual one."
+            )
+        }
         (Found::Ours(_), Ok(Some(c))) if c.value.is_some() => {
             "Different in the design. Tick it to change it.".into()
         }
@@ -230,57 +236,6 @@ fn offer(row: &mut Row, found: &Found, size: &Size, read: &number::Size, mark: &
     row.call = change.ok().flatten();
     let lost = row.call.as_ref().map(|c| replaced(p, c, mark));
     told + &lost.unwrap_or_default()
-}
-
-/// Why a size cannot be taken at all.
-fn refused(size: &Size) -> Option<String> {
-    if size.kind == Kind::Note {
-        let open = if size.confirmed {
-            ""
-        } else {
-            " Nobody has confirmed it."
-        };
-        return Some(note(size.about) + open);
-    }
-    if size.value.is_none() || size.unit.is_none() || size.text.is_none() {
-        return Some("The number is missing. Add it on the web page.".into());
-    }
-    (!size.confirmed).then(|| "Nobody has confirmed it. Confirm it on the web page.".into())
-}
-
-/// What the person should know about the size itself. True when it needs a look before it is taken.
-fn doubts(size: &Size, out: &mut Vec<String>) -> bool {
-    let mut ask = false;
-    if size.doubtful {
-        out.push("Marked as doubtful: look at the drawing again.".into());
-        ask = true;
-    }
-    if let Some(measured) = &size.misfit {
-        out.push(format!(
-            "Does not fit its marks on the drawing: they measure {measured}."
-        ));
-        ask = true;
-    }
-    let beside = size.beside.as_deref().zip(size.unit);
-    if beside.is_some_and(|(words, unit)| number::other_unit(words, unit)) {
-        out.push(
-            "Beside it stands another unit than that of the number. Is the number right?".into(),
-        );
-        ask = true;
-    }
-    if !size.placed && size.kind != Kind::Note {
-        out.push("It has no place on the drawing.".into());
-    }
-    if let Some(others) = &size.others {
-        out.push(format!("It could also be read as {others}."));
-    }
-    if let Some(first) = &size.first {
-        out.push(format!("Corrected: {first}."));
-    }
-    if size.count > 1 {
-        out.push(format!("{} times on the part.", size.count));
-    }
-    ask
 }
 
 /// Whether the name says the words of the file: only case, and _ for a space, may differ.

@@ -98,17 +98,19 @@ fn pictures(sheet: &Sheet, body: &str, whole: &Value, place: &Place) -> Done<Vec
     let asked = look::questions(sheet, place);
     let mut out = Vec::new();
     for (i, question) in asked.iter().enumerate() {
-        if !(sheet.cut && sheet.side == Some(i)) {
+        let Some(section) = sheet.section.filter(|s| s.view == i) else {
             out.push(run(LOOK, question)?);
             continue;
-        }
+        };
         let ends = ["min", "max"].map(|k| whole.get("bbox").and_then(|b| b.get(k)));
         let all = ends.into_iter().flatten().filter_map(Value::as_array);
         let far = all.flatten().filter_map(Value::as_f64);
         let far = far.fold(0.0, |a: f64, b| a.max(b.abs())) + 10.0;
+        let mut corner = [-far; 3];
+        corner[section.axis.min(2)] = section.at - if section.sign > 0.0 { 0.0 } else { 2.0 * far };
         let cut = step(
             "solid.box",
-            &json!({"corner": [-far, -far, 0.0], "length": 2.0 * far, "width": 2.0 * far, "height": far,
+            &json!({"corner": corner, "length": 2.0 * far, "width": 2.0 * far, "height": 2.0 * far,
                     "operation": "cut", "targets": [body], "name": "Section, only for a look"}),
         )?;
         out.push(run(LOOK, question)?);
@@ -228,8 +230,9 @@ pub fn build() -> Done<Value> {
         return Err(failed("the part would not be one body of its own"));
     }
     let whole = measured(&body)?;
-    let shots = pictures(&plan.sheet, &body, &whole, &place)?;
-    look::unlike(&plan.sheet, &shots).map_err(|why| {
+    let sheet = part::sheet(&kept, plan, &design);
+    let shots = pictures(&sheet, &body, &whole, &place)?;
+    look::unlike(&sheet, &shots).map_err(|why| {
         let name = |i: usize| names.get(i).cloned().flatten().unwrap_or_default();
         failed(&format!(
             "what these sizes make does not look like the drawing. {}",

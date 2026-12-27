@@ -145,7 +145,7 @@ for (const name of (await readdir(styles)).sort()) {
   other = add(other, n);
 }
 console.log(row("**all**", other));
-assert.ok(own.drawings >= 14 && other.drawings >= 266, "all drawings are there");
+assert.ok(own.drawings >= 15 && other.drawings >= 285, "all drawings are there");
 assert.equal(own.right, own.sizes, "each size of our drawings is read right");
 for (const n of [own, other]) {
   assert.deepEqual([n.wrong, n.missed, n.invented, n.silent], [0, 0, 0, 0], "wrong, missed, invented, offered as fitting");

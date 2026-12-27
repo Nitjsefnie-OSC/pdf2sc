@@ -1,0 +1,245 @@
+//! What is as wide as the outlines and belongs to the sheet, not to the part (#62): its frame, what lies outside of it or
+//! touches it, such as the title block, and lines that enclose nothing, such as centering marks. It is counted and told.
+//! Provenance: original code; plane geometry.
+
+use super::page::{Arc, Group, Line, P, TOUCH, View, bounds, dist, near};
+use super::{Given, Stop, measured, stop};
+
+/// How far from the edge of the page the frame is, and how much of its side a line of it covers, as shares.
+const EDGE: f64 = 0.15;
+const LONG: f64 = 0.8;
+
+/// How many lines and arcs are taken for no part of a view.
+#[derive(Default, Debug, PartialEq, Clone, Copy)]
+pub struct Left {
+    pub frame: usize,
+    pub single: usize,
+    pub small: usize,
+}
+
+impl Left {
+    /// In words, one text for each kind.
+    pub fn told(&self) -> Vec<String> {
+        let line = |n: usize| format!("{n} {}", if n == 1 { "line" } else { "lines" });
+        let mut out = Vec::new();
+        if self.frame > 0 {
+            let what = "of the sheet (its frame, what lies outside of it or touches it)";
+            out.push(format!("{} {what}", line(self.frame)));
+        }
+        if self.single > 0 {
+            let what = "that enclose nothing, such as centering marks";
+            out.push(format!("{} {what}", line(self.single)));
+        }
+        if self.small > 0 {
+            let what = "in small marks beside the views";
+            out.push(format!("{} {what}", line(self.small)));
+        }
+        out
+    }
+}
+
+/// The frame as [left, top, right, bottom], when lines run along all four edges of the page and every mark of a size is
+/// inside of them: a part that fills its sheet has its sizes outside.
+fn frame(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Option<[f64; 4]> {
+    let mut out = [0.0; 4];
+    for (side, at) in out.iter_mut().enumerate() {
+        let k = side % 2;
+        let (low, high) = (page[k], page[k + 2]);
+        let whole = page[3 - k] - page[1 - k];
+        let inward = |v: f64| if side < 2 { v - low } else { high - v };
+        let mut lines: Vec<(f64, f64)> = groups
+            .iter()
+            .filter(|g| !g.dash)
+            .flat_map(|g| &g.lines)
+            .filter(|(a, b)| near(a[k], b[k], 0.05) && inward(a[k]) < EDGE * (high - low))
+            .map(|(a, b)| (inward(a[k]), dist(*a, *b)))
+            .collect();
+        lines.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // Of a double frame the inner one.
+        let mut runs = lines.chunk_by(|a, b| b.0 - a.0 < TOUCH);
+        let long = |run: &&[(f64, f64)]| run.iter().map(|l| l.1).sum::<f64>() > LONG * whole;
+        let in_from = runs.rfind(long)?.last()?.0;
+        *at = if side < 2 {
+            low + in_from
+        } else {
+            high - in_from
+        };
+    }
+    let inside = |p: &P| (0..2).all(|k| out[k] + 1.0 < p[k] && p[k] < out[k + 2] - 1.0);
+    sizes
+        .iter()
+        .flat_map(|s| &s.points)
+        .all(inside)
+        .then_some(out)
+}
+
+/// A line or an arc, as straight pieces.
+fn pieces(arc: &Arc) -> Vec<Line> {
+    let at = |n: u32| arc.at(arc.sweep * f64::from(n) / 16.0);
+    (0..16).map(|n| (at(n), at(n + 1))).collect()
+}
+
+fn from_line(p: P, (a, b): Line) -> f64 {
+    let way = [b[0] - a[0], b[1] - a[1]];
+    let square = (way[0] * way[0] + way[1] * way[1]).max(1e-12);
+    let t = ((p[0] - a[0]) * way[0] + (p[1] - a[1]) * way[1]) / square;
+    let t = t.clamp(0.0, 1.0);
+    dist(p, [a[0] + way[0] * t, a[1] + way[1] * t])
+}
+
+fn meet(one: Line, other: Line) -> bool {
+    let side = |p: P, (a, b): Line| (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    let apart = |l: Line, m: Line| side(l.0, m) * side(l.1, m) < 0.0;
+    let close = |l: Line, m: Line| from_line(l.0, m) < TOUCH || from_line(l.1, m) < TOUCH;
+    close(one, other) || close(other, one) || apart(one, other) && apart(other, one)
+}
+
+/// The outlines without what belongs to the frame of the sheet, and how much that is.
+pub fn without_frame(
+    outline: &Group,
+    groups: &[Group],
+    sizes: &[Given],
+    page: [f64; 4],
+) -> (Group, usize) {
+    let Some(frame) = frame(groups, sizes, page) else {
+        return (outline.clone(), 0);
+    };
+    let straight = outline.lines.iter().map(|l| vec![*l]);
+    let all: Vec<Vec<Line>> = straight.chain(outline.arcs.iter().map(pieces)).collect();
+    let boxes: Vec<[f64; 4]> = all
+        .iter()
+        .map(|lines| bounds(&lines.iter().flat_map(|l| [l.0, l.1]).collect::<Vec<P>>()))
+        .collect();
+    let outside = |b: &[f64; 4]| {
+        (0..2).any(|k| b[k] < frame[k] + TOUCH) || (2..4).any(|k| b[k] > frame[k] - TOUCH)
+    };
+    let mut gone: Vec<bool> = boxes.iter().map(outside).collect();
+    let mut next: Vec<usize> = (0..all.len()).filter(|i| gone[*i]).collect();
+    while let Some(i) = next.pop() {
+        let (a, mine) = (boxes[i], &all[i]);
+        for k in 0..all.len() {
+            let b = boxes[k];
+            if gone[k] || (0..2).any(|j| a[j] - TOUCH > b[j + 2] || b[j] - TOUCH > a[j + 2]) {
+                continue;
+            }
+            if mine.iter().any(|l| all[k].iter().any(|m| meet(*l, *m))) {
+                gone[k] = true;
+                next.push(k);
+            }
+        }
+    }
+    let n = outline.lines.len();
+    let stays = |i: usize| !gone[i];
+    let lines = (0..n).filter(|i| stays(*i)).map(|i| outline.lines[i]);
+    let arcs = (0..outline.arcs.len()).filter(|i| stays(n + i));
+    let left = Group {
+        lines: lines.collect(),
+        arcs: arcs.map(|i| outline.arcs[i]).collect(),
+        ..*outline
+    };
+    (left, gone.iter().filter(|g| **g).count())
+}
+
+/// Whether all lines go in one direction, so that they enclose nothing.
+pub fn encloses_nothing(lines: &[Line], arcs: &[Arc]) -> bool {
+    let way = |(a, b): &Line| {
+        let long = dist(*a, *b).max(1e-9);
+        [(b[0] - a[0]) / long, (b[1] - a[1]) / long]
+    };
+    let mut ways = lines.iter().filter(|(a, b)| dist(*a, *b) > 0.05).map(way);
+    let Some(first) = ways.next() else {
+        return arcs.is_empty();
+    };
+    arcs.is_empty() && ways.all(|w| (first[0] * w[1] - first[1] * w[0]).abs() < 0.01)
+}
+
+/// A refusal because of the views says where on the sheet they are.
+pub fn located(why: Stop, views: &[View], page: [f64; 4]) -> Stop {
+    if why.rule != "views that do not line up with one front view" {
+        return why;
+    }
+    let place = |v: &View| {
+        let third = |k: usize, low: f64, high: f64| {
+            let share = ((low + high) / 2.0 - page[k]) / (page[k + 2] - page[k]);
+            (share * 3.0).clamp(0.0, 2.0) as usize
+        };
+        let (x, y) = (third(0, v.x0, v.x1), third(1, v.y0, v.y1));
+        let at = match (["left", "", "right"][x], ["upper", "", "lower"][y]) {
+            ("", "") => "in the middle".into(),
+            ("", up) => format!("in the {up} middle"),
+            (side, "") => format!("at the {side}"),
+            (side, up) => format!("in the {up} {side}"),
+        };
+        let [wide, high] = v.size();
+        format!("{at}, {} wide and {} high", measured(wide), measured(high))
+    };
+    let mut sorted: Vec<&View> = views.iter().collect();
+    sorted.sort_by(|a, b| a.x0.total_cmp(&b.x0));
+    let mut all: Vec<String> = sorted.into_iter().take(8).map(place).collect();
+    if views.len() > 8 {
+        all.push(format!("and {} more", views.len() - 8));
+    }
+    stop(
+        &why.rule,
+        &format!("on the sheet are {}: {}", views.len(), all.join("; ")),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PAGE: [f64; 4] = [0.0, 0.0, 800.0, 600.0];
+
+    fn sheet(lines: &[[f64; 4]]) -> Group {
+        let line = |l: &[f64; 4]| ([l[0], l[1]], [l[2], l[3]]);
+        Group {
+            width: 1.4,
+            lines: lines.iter().map(line).collect(),
+            ..Group::default()
+        }
+    }
+
+    const FRAME: [[f64; 4]; 5] = [
+        // The upper side in two pieces, as a mark in its middle leaves it.
+        [20.0, 20.0, 400.0, 20.0],
+        [400.0, 20.0, 780.0, 20.0],
+        [780.0, 20.0, 780.0, 580.0],
+        [780.0, 580.0, 20.0, 580.0],
+        [20.0, 580.0, 20.0, 20.0],
+    ];
+
+    #[test]
+    fn a_frame_takes_with_it_what_touches_it_and_nothing_else() {
+        let more = [
+            [400.0, 5.0, 400.0, 40.0],    // a centering mark across it
+            [600.0, 580.0, 600.0, 500.0], // the title block, which stands on it
+            [600.0, 500.0, 780.0, 500.0], // and goes on from there
+            [690.0, 500.0, 690.0, 580.0], // a cell of it
+            [100.0, 5.0, 110.0, 5.0],     // outside of it
+            [100.0, 100.0, 300.0, 100.0], // the part
+            [610.0, 100.0, 610.0, 499.0], // near the title block, but not at it
+        ];
+        let all = sheet(&[&FRAME[..], &more[..]].concat());
+        let (left, gone) = without_frame(&all, std::slice::from_ref(&all), &[], PAGE);
+        assert_eq!(gone, 10);
+        assert_eq!(left.lines.len(), 2);
+    }
+
+    #[test]
+    fn a_page_without_a_whole_frame_loses_nothing() {
+        let all = sheet(&FRAME[1..]);
+        let (left, gone) = without_frame(&all, std::slice::from_ref(&all), &[], PAGE);
+        assert_eq!((left.lines.len(), gone), (4, 0));
+    }
+
+    #[test]
+    fn lines_in_one_direction_enclose_nothing() {
+        let one = ([400.0, 14.0], [400.0, 41.0]);
+        let beside = ([402.0, 41.0], [402.0, 10.0]);
+        let across = ([400.0, 41.0], [402.0, 41.0]);
+        assert!(encloses_nothing(&[one], &[]));
+        assert!(encloses_nothing(&[one, beside], &[]));
+        assert!(!encloses_nothing(&[one, beside, across], &[]));
+    }
+}

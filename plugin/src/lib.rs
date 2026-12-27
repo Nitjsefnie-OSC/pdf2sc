@@ -10,6 +10,7 @@ mod component;
 pub mod build;
 pub mod comment;
 pub mod design;
+pub mod doubts;
 pub mod file;
 pub mod found;
 pub mod general;

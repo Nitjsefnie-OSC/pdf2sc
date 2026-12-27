@@ -24,6 +24,7 @@ jobs.push([here("told.mjs"), dir]);
 jobs.push([here("licences.mjs"), dir]);
 // The scans, each kind by itself: these take long too, so they begin early.
 jobs.splice(12, 0, ...[...KINDS.keys(), "public"].map((kind) => [here("scans.mjs"), dir, out, chrome, String(kind)]), [here("scan-ways.mjs"), dir, out, chrome]);
+jobs.push([here("lost.mjs"), dir]);
 let failed = 0;
 const worker = async () => {
   for (let job = jobs.shift(); job; job = jobs.shift()) {

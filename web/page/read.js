@@ -280,7 +280,7 @@ export function readPage(given, page) {
     return false;
   });
   // Only now, with each size at its line, it is known which texts are left: none of them near a size is passed over.
-  beside(kept, kept.filter((item) => doubted(item.main, placeOf(item)?.place, perPoint)), others, near, unit, content.comments);
+  beside(kept, kept.filter((item) => doubted(item.main, placeOf(item)?.place, perPoint)), others, near, unit, { comments: content.comments, texts });
   mayHide(kept, second, texts);
   const sizes = [];
   for (const item of kept) {

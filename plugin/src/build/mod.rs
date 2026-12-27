@@ -15,6 +15,9 @@ pub mod counts;
 pub mod cut;
 pub mod ends;
 pub mod explain;
+pub mod flat;
+pub mod flat_holes;
+pub mod flat_plan;
 pub mod floors;
 pub mod follows;
 pub mod frame;
@@ -25,6 +28,7 @@ pub mod look_hidden;
 pub mod look_middle;
 pub mod look_thread;
 pub mod meets;
+pub mod net;
 pub mod num;
 pub mod outer;
 pub mod over;
@@ -49,7 +53,7 @@ pub mod windows;
 use crate::file::Kind;
 use num::Num;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Why the part is not built.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -165,6 +169,14 @@ impl Draft {
             tolerated: Vec::new(),
             holes: 0,
         }
+    }
+
+    /// The sizes that stand in a formula of the steps.
+    fn sizes_in_steps(&self) -> BTreeSet<usize> {
+        let texts = self.steps.iter().map(|s| s.1.to_string());
+        texts
+            .flat_map(|t| num::sizes_in(&t).collect::<Vec<_>>())
+            .collect()
     }
 
     fn next_hole(&mut self) -> usize {

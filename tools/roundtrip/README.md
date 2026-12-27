@@ -18,7 +18,7 @@ Other sources: `roundtrip.py <STEP files or folders>` takes any file, and `own_p
 
 A journal knows by which programs, reader and SolidCraft it was made. After a change of any of them it is refused: take a new `--out`, or for another reader or builder on the same sheets a new `--as NAME`.
 
-Tests: `test_roundtrip.py`, `test_whole.py`, `test_smooth.py`, `test_same.py`, `test_another.py`, `test_evidence.py`, `test_small_views.py`, and `test_precision.py`: from the text on a made-up sheet to the measured part and its tolerances.
+Tests: `test_roundtrip.py`, `test_whole.py`, `test_smooth.py`, `test_same.py`, `test_another.py`, `test_evidence.py`, `test_small_views.py`, `test_example.py`: the example of the web page, from the first press to the measured part, and `test_precision.py`: from the text on a made-up sheet to the measured part and its tolerances.
 
 ## The way of a part
 

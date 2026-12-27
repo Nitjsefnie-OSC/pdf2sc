@@ -202,7 +202,8 @@ async function read() {
   // For the plugin (#7). Without them the page still does all of its own work.
   const lines = result.state === "read" ? await reader.linework(open.page, pdfjs.OPS, layers).catch(() => null) : null;
   // A page of a book: text of its own around a drawing that is only a picture.
-  const picture = result.state === "read" && !result.sizes.length && found.pictures > 0.1;
+  // Or a few words are text, and the letters of the drawing are lines (#111).
+  const picture = result.state === "read" && ((!result.sizes.length && found.pictures > 0.1) || result.drawn);
   return { ...result, lines, projection: reader.projection(found.texts), picture };
 }
 
@@ -222,7 +223,16 @@ async function scan({ scripts, letters, quarter }) {
   const c = canvas(width * scale, height * scale);
   await paint(c, [scale, 0, 0, scale, 0, 0], open.page, true);
   const { data: rgba } = c.getContext("2d").getImageData(0, 0, c.width, c.height);
-  return readScan(greyOf(rgba, c.width, c.height), { width, height, unit: open.picture ? "px" : "pt" }, recognize, quarter);
+  let seen = null;
+  const result = readScan(greyOf(rgba, c.width, c.height), { width, height, unit: open.picture ? "px" : "pt" }, recognize, quarter, (found) => { seen = found; });
+  // Only a picture of its own can be a flat outline that is taken as a whole (#31); all of it stays by hand when that fails.
+  if (!open.picture || !seen) return result;
+  const { readFlat } = await import(scripts.flat);
+  try {
+    return { ...result, flat: readFlat(result, seen) };
+  } catch {
+    return { ...result, flat: { state: "none", why: "failed" } };
+  }
 }
 
 const words = (e) => {

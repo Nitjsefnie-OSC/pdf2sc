@@ -2,6 +2,7 @@
 //! Provenance: original code; the fields are those of docs/format.md.
 
 use super::counts::counts;
+use super::flat::is_thickness;
 use super::num::plain;
 use super::own::{Own, fit};
 use super::page::{Arc, Group, P, dist};
@@ -122,7 +123,7 @@ fn beside(words: &str, kind: Kind) -> Beside {
             "THRU" | "THROUGH" => out.through = true,
             "TYP" | "TYPICAL" if round => out.typical = true,
             "COUNTERBORE" | "CBORE" | "C'BORE" | "C-BORE" if round => out.wider = true,
-            "ALL" | "HOLE" if matches!(before.as_str(), "THRU" | "THROUGH" | "ALL") => {}
+            "ALL" | "HOLE" | "HOLES" if matches!(before.as_str(), "THRU" | "THROUGH" | "ALL") => {}
             // What the role of the size says already.
             "BSC" | "BASIC" => {}
             // A fit says how far the hole may be off, and changes nothing about its shape.
@@ -266,7 +267,8 @@ impl Sizes {
     }
 }
 
-pub fn given(file: &File, turn: &Turn) -> Res<Sizes> {
+/// `flat`: a part from one outline (flat.rs), which goes by angles too, and whose thickness has no place.
+pub fn sizes_of(file: &File, turn: &Turn, flat: bool) -> Res<Sizes> {
     let Some(unit) = file.drawing.unit else {
         return Err(stop("a drawing without a unit", ""));
     };
@@ -322,7 +324,7 @@ pub fn given(file: &File, turn: &Turn) -> Res<Sizes> {
         let mut one = Given {
             size,
             kind: d.kind,
-            value: d.value.unwrap_or(0.0) * factor,
+            value: d.value.unwrap_or(0.0) * if d.kind == Kind::Angle { 1.0 } else { factor },
             through,
             other,
             count: d.count as u32,
@@ -350,10 +352,10 @@ pub fn given(file: &File, turn: &Turn) -> Res<Sizes> {
         if !d.confirmed {
             return refuse("a size that nobody has confirmed");
         }
-        if d.points.is_empty() && !round {
+        if d.points.is_empty() && !round && !(flat && is_thickness(d)) {
             return refuse("a size without a place on the drawing");
         }
-        if d.kind == Kind::Angle {
+        if d.kind == Kind::Angle && !flat {
             return refuse("an angle");
         }
         if two {

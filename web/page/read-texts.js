@@ -2,8 +2,10 @@
 // lines (Ø, °, ±, depth), two limits above each other, a fraction with its bar, a box around a number. What the
 // signs look like: common practice; their shapes were measured on drawings, not copied. Original code.
 
-import { circle, distance } from "./geometry.js";
+import { distance } from "./geometry.js";
+import { frame, ringOf } from "./read-box.js";
 import { ring, setAside } from "./read-brackets.js";
+import { circles } from "./read-circled.js";
 import { cut, zeros } from "./read-level.js";
 import { stack } from "./read-limits.js";
 import { boxOf, Near } from "./read-near.js";
@@ -15,40 +17,11 @@ function run(item, i) {
   const [cos, sin] = item.along;
   const local = ([x, y]) => [x * cos + y * sin, x * sin - y * cos];
   const [x0, y] = local(item.at);
-  return { from: [i], text: item.text.trim(), along: item.along, size: item.height, x0, x1: x0 + item.width, y, local, signs: 0, corner: (u, v) => [u * cos + v * sin, u * sin - v * cos] };
+  return { from: [i], cell: item.cell, text: item.text.trim(), along: item.along, size: item.height, x0, x1: x0 + item.width, y, local, signs: 0, corner: (u, v) => [u * cos + v * sin, u * sin - v * cos] };
 }
 
 export const corners = (r, more = 0) => [r.corner(r.x0 - more, r.low - more), r.corner(r.x1 + more, r.low - more), r.corner(r.x1 + more, r.high + more), r.corner(r.x0 - more, r.high + more)];
 export const middle = (r) => r.corner((r.x0 + r.x1) / 2, (r.low + r.high) / 2);
-
-// A round that a program drew as many separate strokes, whole or open where a slash crosses it: {c, r, own: its strokes},
-// or null. The circle goes through three of its corners; nearly all of the way around has to be drawn.
-function ringOf(strokes, em) {
-  const short = strokes.filter(([a, b]) => distance(a, b) < 0.32 * em);
-  if (short.length < 7) return null;
-  const parts = 36;
-  let best = null;
-  // From a few strokes that lie apart. More than these are not tried, so that no page can make this slow.
-  const some = short.filter((_, i) => i % Math.ceil(short.length / 12) === 0).map(([a]) => a);
-  for (const [i, p] of some.entries()) for (const [k, q] of some.entries()) for (const t of k > i ? some.slice(k + 1) : []) {
-    const c = circle(p, q, t);
-    if (!c || c.radius < 0.06 * em || c.radius > 0.7 * em) continue;
-    const on = (x) => Math.abs(distance(x, c.centre) - c.radius) < 0.06 * c.radius + 0.01 * em;
-    const own = short.filter(([a, b]) => on(a) && on(b));
-    if (own.length < 7 || (best && own.length <= best.own.length)) continue;
-    const drawn = new Set();
-    for (const [a, b] of own) {
-      const [from, to] = [a, b].map((x) => Math.atan2(x[1] - c.centre[1], x[0] - c.centre[0]));
-      const turn = Math.atan2(Math.sin(to - from), Math.cos(to - from));
-      const steps = Math.max(1, Math.ceil((Math.abs(turn) * parts) / Math.PI));
-      for (let s = 0; s <= steps; s += 1) drawn.add(((Math.floor(((from + (turn * s) / steps) * parts) / (2 * Math.PI)) % parts) + parts) % parts);
-    }
-    // The strokes themselves have to be as long as the round, or it is one of dots.
-    const long = own.reduce((n, [a, b]) => n + distance(a, b), 0);
-    if (drawn.size >= 0.78 * parts && long > 0.75 * 2 * Math.PI * c.radius) best = { c: c.centre, r: c.radius, own: new Set(own) };
-  }
-  return best;
-}
 
 // Each line once: some programs write each stroke of a sign two times (#39).
 const single = (lines, em) => lines.filter(([a, b], i) => {
@@ -128,16 +101,17 @@ function name(lines, rounds, base, em) {
   return "?";
 }
 
-// Is there an upright line between two pieces, as in a tolerance frame or a table?
-function parted(near, r, u0, u1) {
+// Where upright lines stand between two places, as in a tolerance frame or a table.
+function posts(near, r, u0, u1) {
   const v = r.y + 0.35 * r.size;
   const box = boxOf([r.corner(u0, v), r.corner(u1, v)]);
-  return near.in(box).some(({ line }) => {
+  return near.in(box).filter(({ line }) => {
     if (!line) return false;
     const [a, b] = [r.local(line[0]), r.local(line[1])];
     return Math.abs(a[0] - b[0]) < 0.05 * r.size && Math.abs(a[1] - b[1]) > 1.1 * r.size && a[0] >= u0 - 0.1 && a[0] <= u1 + 0.1 && Math.min(a[1], b[1]) < v && Math.max(a[1], b[1]) > v;
-  });
+  }).map(({ line }) => r.local(line[0])[0]);
 }
+const parted = (...at) => posts(...at).length > 0;
 
 // pdf.js can give two cells of a frame as one text, "0.02 A": it is cut where the upright lines stand.
 function cells(near, r) {
@@ -158,6 +132,7 @@ const append = (r, sign, next, gap) => {
   r.text += next.text;
   r.x1 = next.x1;
   r.from.push(...next.from);
+  if (next.cell === false) r.cell = false;
   r.signs += (sign ? 1 : 0) + next.signs;
 };
 
@@ -177,29 +152,6 @@ function join(runs, near) {
     else out.push(r);
   }
   return out;
-}
-
-// The box that is drawn around a run: {cells, x0, x1, low, high}, or null. One cell: a basic size or a datum.
-function frame(near, r) {
-  const em = r.size;
-  const v = r.y + 0.35 * em;
-  const lines = near.in(boxOf([r.corner(r.x0 - 1.5 * em, r.y - 1.2 * em), r.corner(r.x1 + 1.5 * em, r.y + 2 * em)])).filter((s) => s.line).map(({ line }) => [r.local(line[0]), r.local(line[1])]);
-  const flat = lines.filter(([a, b]) => Math.abs(a[1] - b[1]) < 0.3 && Math.min(a[0], b[0]) < r.x0 + 0.1 * em && Math.max(a[0], b[0]) > r.x1 - 0.1 * em);
-  const above = flat.map(([a]) => a[1]).filter((y) => y > v + 0.3 * em && y < r.y + 1.9 * em).sort((a, b) => a - b)[0];
-  const below = flat.map(([a]) => a[1]).filter((y) => y < r.y + 0.05 * em && y > r.y - 1.1 * em).sort((a, b) => b - a)[0];
-  if (above === undefined || below === undefined) return null;
-  // The posts end at both lines. From the cell of this text to both sides, as far as both lines go on.
-  const wide = near.in(boxOf([r.corner(r.x0 - 12 * em, below), r.corner(r.x1 + 12 * em, above)])).filter((s) => s.line).map(({ line }) => [r.local(line[0]), r.local(line[1])]);
-  const steep = wide.filter(([a, b]) => Math.abs(a[0] - b[0]) < 0.3 && Math.abs(Math.min(a[1], b[1]) - below) < 0.6 && Math.abs(Math.max(a[1], b[1]) - above) < 0.6).map(([a]) => a[0]).sort((a, b) => a - b);
-  const all = steep.filter((x, i) => i === 0 || x - steep[i - 1] > 1);
-  const drawn = (y, u0, u1) => wide.some(([a, b]) => Math.abs(a[1] - y) < 0.3 && Math.abs(b[1] - y) < 0.3 && Math.min(a[0], b[0]) < u0 + 1 && Math.max(a[0], b[0]) > u1 - 1);
-  const joined = (u0, u1) => drawn(above, u0, u1) && drawn(below, u0, u1);
-  let [i, k] = [all.findLastIndex((x) => x < r.x0 + 0.3 * em), all.findIndex((x) => x > r.x1 - 0.3 * em)];
-  if (i < 0 || k < 0 || k <= i || !joined(all[i], all[k])) return null;
-  while (i > 0 && joined(all[i - 1], all[i])) i -= 1;
-  while (k < all.length - 1 && joined(all[k], all[k + 1])) k += 1;
-  const posts = all.slice(i, k + 1);
-  return { cells: posts.length - 1, posts, x0: posts[0], x1: posts.at(-1), low: below, high: above };
 }
 
 // The same text twice on one place is a bold letter of some programs: it is taken once.
@@ -224,6 +176,7 @@ export function runsOf(texts, near) {
   }
   const all = [];
   setAside([...ways.values()].flat(), near);
+  circles([...ways.values()].flat(), near);
   for (const group of ways.values()) {
     // Lines of text from top to bottom, each from its first letter on.
     group.sort((a, b) => b.y - a.y);
@@ -237,7 +190,8 @@ export function runsOf(texts, near) {
   }
   // A sign that is drawn before the first letter. One that is not known is no reason to be sure (`odd`).
   const first = (r) => {
-    const sign = () => signIn(near, r, r.x0 - 1.7 * r.size, r.x0 + 0.1 * r.size);
+    // What stands in the cell before this one is the symbol of a frame, no sign of this number (#111).
+    const sign = () => signIn(near, r, Math.max(r.x0 - 1.7 * r.size, ...posts(near, r, r.x0 - 1.7 * r.size, r.x0)), r.x0 + 0.1 * r.size);
     const put = (before) => {
       r.text = `${before}${r.text}`;
       r.x0 -= 1.2 * r.size;

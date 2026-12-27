@@ -5,9 +5,11 @@
 use super::aside::said_aside;
 use super::beside::beside_the_views;
 use super::beyond::no_line_beyond;
+use super::flat::is_flat;
+use super::flat_plan::flat_plan;
 use super::follows::{COUNT, MIDDLE, WHICH};
 use super::frame::located;
-use super::given::{Sizes, Turn, given, groups};
+use super::given::{Sizes, Turn, groups, sizes_of};
 use super::look_hidden::{ASSUMED, bare};
 use super::look_thread::threaded;
 use super::num::{named, plain, sizes_in};
@@ -107,7 +109,7 @@ fn each_depth_used(sizes: &[Given], steps: &[Step]) -> Res<()> {
 
 /// What stands in the file and is not built.
 /// `aside`: what is said about the sizes for reference (aside.rs).
-fn left_out(file: &File, sizes: &[Given], aside: Vec<String>, steps: &[Step]) -> Vec<String> {
+pub fn left_out(file: &File, sizes: &[Given], aside: Vec<String>, steps: &[Step]) -> Vec<String> {
     let mut out = Vec::new();
     for (i, d) in file.dimensions.iter().enumerate() {
         if sizes.iter().any(|s| s.size == i) {
@@ -180,7 +182,9 @@ fn with(file: &File, first: bool, which: Which) -> Res<Plan> {
         return Err(stop("no lines of the drawing in the file", ""));
     }
     let turn = Turn::new(d.turn)?;
-    let mut all = given(file, &turn)?;
+    let lines = groups(d, &turn);
+    let is_flat = is_flat(file, &lines);
+    let mut all = sizes_of(file, &turn, is_flat)?;
     for s in all
         .used
         .iter_mut()
@@ -189,6 +193,10 @@ fn with(file: &File, first: bool, which: Which) -> Res<Plan> {
         if which == Which::None || (which == Which::Own && s.general) {
             s.own = None;
         }
+    }
+    if is_flat {
+        let per_mm = scale(d).map(|by| 1.0 / by);
+        return flat_plan(file, &lines, &all, per_mm);
     }
     match made(file, first, &turn, all.clone()) {
         Err(why) if [NO_SIZE, COUNT, MIDDLE, WHICH].contains(&why.rule.as_str()) => {

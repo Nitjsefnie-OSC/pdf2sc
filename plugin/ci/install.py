@@ -68,7 +68,7 @@ def main(folder, scratch, cli="solidcraft-cli"):
     assert why is None and done["installed"] is True, why
     assert app.installed() == [("pdf2sc", version)], app.installed()
     # docs/plugin.md says that the window asks for no folder and no group of commands at installation.
-    asked = seen.get("permissions") or {}
+    asked = seen["permissions"]  # has to be in the reply: a field with another name would prove nothing
     assert not any(asked.values() if isinstance(asked, dict) else asked), asked
     for name in ("LICENSE", "THIRD-PARTY.txt"):
         assert (scratch / "plugins/pdf2sc" / name).is_file(), f"{name} is not installed"

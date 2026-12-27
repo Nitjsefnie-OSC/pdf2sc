@@ -14,6 +14,9 @@ use std::collections::BTreeSet;
 pub const OTHER_COUNT: &str =
     "a note about a chamfer that counts more or fewer edges than the views show";
 
+pub const LONG_OR_MANY: &str =
+    "a note about a chamfer that says how long it is or how many there are";
+
 /// Points: how much longer or shorter than its size a leg may be drawn.
 const OFF: f64 = 0.3;
 /// Points: a shorter leg is too small to tell its two ends apart.
@@ -27,6 +30,8 @@ pub struct Said {
     pub value: f64,
     pub count: Option<u32>,
     pub typical: bool,
+    /// `2X 45°`: the number can be the length, or how many edges have 45°.
+    pub either: bool,
 }
 
 /// `4X`, `4 X`, `4 PLACES`, and CHAMFER, which says nothing new. None for anything else.
@@ -60,7 +65,11 @@ pub fn said(text: &str) -> Option<Said> {
     let text = text.to_uppercase().replace('×', "X").replace(',', ".");
     let text = text.replace(" DEG", "°").replace("45 °", "45°");
     let (before, after) = text.split_once("45°")?;
-    let leg = before.trim_end().strip_suffix('X')?.trim_end();
+    let number = before.trim_end().strip_suffix('X')?;
+    // A count stands close to its X and away from what it counts. `2x45°` and `2 X 45°` are lengths.
+    let as_count =
+        before.ends_with(char::is_whitespace) && number.ends_with(|c: char| c.is_ascii_digit());
+    let leg = number.trim_end();
     let start = leg.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
     let (own, typical) = count_in(start)?;
     let (more, also) = count_in(after)?;
@@ -73,6 +82,7 @@ pub fn said(text: &str) -> Option<Said> {
         value: decimal_of(leg).filter(|v| *v >= LEAST)?,
         count: own.or(more),
         typical: typical || also,
+        either: as_count && own.or(more).is_none() && leg.chars().all(|c| c.is_ascii_digit()),
     })
 }
 
@@ -142,6 +152,9 @@ pub fn chamfers(
         if !d.confirmed {
             return Err(stop("a size that nobody has confirmed", &name));
         }
+        if note.either {
+            return Err(stop(LONG_OR_MANY, &name));
+        }
         if let Some((_, other)) = taken.iter().find(|t| mine.contains(&t.0)) {
             let both = format!("{{{other}}} and {name}");
             return Err(stop("two notes about one chamfer", &both));
@@ -153,12 +166,10 @@ pub fn chamfers(
             let about = format!("{name}: {count}, and the views show {}", mine.len());
             return Err(stop(OTHER_COUNT, &about));
         }
-        if mine.len() > 1 {
-            out.told.push(format!(
-                "{name} counts for the {} slanted edges that are drawn this large",
-                mine.len()
-            ));
-        }
+        out.told.push(match mine.len() {
+            1 => format!("{name} is both lengths of the one slanted edge that is drawn this large"),
+            n => format!("{name} counts for the {n} slanted edges that are drawn this large"),
+        });
         for i in mine {
             taken.push((i, size));
             out.edges.push(Edge {
@@ -210,6 +221,17 @@ mod tests {
                 (leg, count, typical),
                 "{text}"
             );
+        }
+        for (text, either) in [
+            ("2X 45°", true),
+            ("2X 45° TYP", true),
+            ("2 X 45°", false),
+            ("2X45°", false),
+            (".5X 45°", false),
+            ("2X 1X 45°", false),
+            ("2X 45° 4 PLACES", false),
+        ] {
+            assert_eq!(said(text).unwrap().either, either, "{text}");
         }
         for text in [
             "2 X 30°",

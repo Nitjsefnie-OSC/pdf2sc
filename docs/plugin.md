@@ -64,7 +64,7 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
   - **A round without a mark on the drawing** goes to the round that it fits, if there is only one. If more fit, it is a question.
   - **`2X` at one of two equal places** counts for the other one, when there are exactly as many as it says. If there are more or fewer, it is a question, also when each place has its size.
   - **A hole without `THRU` or a depth** goes through when another view shows both of its walls from face to face, and no other hole, slot or window can have drawn one of them. Else it is a question.
-  - **`2 X 45°`** gives both lengths of the slanted edges that are drawn that large. Their number has to fit the count in the note.
+  - **`2 X 45°`** gives both lengths of the slanted edges that are drawn that large. Their number has to fit the count in the note. `2X 45°` can also mean two edges, so it is a question.
   - **`CENTERED`** beside a length puts it evenly about the middle of its view. If it is not drawn there, it is a question, also when each place has its size.
   - **The middle of a round at the outer end** lies one radius from that end.
   - **A drawing without any hidden line** is built, and what none of its views shows is taken as not there.

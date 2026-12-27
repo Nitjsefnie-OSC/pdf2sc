@@ -2,7 +2,7 @@
 //! Provenance: original code.
 
 use super::Stop;
-use super::chamfers::OTHER_COUNT;
+use super::chamfers::{LONG_OR_MANY, OTHER_COUNT};
 use super::cut::NOT_ONE;
 use super::diameters::TOO_CLOSE;
 use super::follows::{COUNT, MIDDLE, WHICH};
@@ -114,6 +114,9 @@ fn advice(rule: &str) -> &'static str {
         "a counterbore without the hole in it" => "Mark the smaller hole on the web page too.",
         TOO_CLOSE => {
             "Both are drawn equally large, and their extension lines do not say which one is where. Look at the two numbers on the drawing again. When both are right, draw the part with the sizes as parameters."
+        }
+        LONG_OR_MANY => {
+            "Is the number the length of the chamfer, or how many there are? Write the note on the web page so that it can mean only one: 2 X 45° for a length of 2, or 2X 1 X 45° for two edges with a length of 1."
         }
         OTHER_COUNT => {
             "Which edges have it? Correct on the web page how many times it is there, or write TYP into the note when it counts for all that are drawn this large."

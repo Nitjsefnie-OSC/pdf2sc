@@ -62,6 +62,62 @@ fn a_note_about_a_chamfer_gives_both_of_its_lengths() {
     assert!(text.contains("without a size"), "{text}");
 }
 
+/// A plate of 80 x 40 x 10 mm with one corner cut off by 5 mm, in three views.
+fn cut_corner(note: &'static str) -> Drawing {
+    let mut d = cut_corners(note);
+    let (x, y, right, low) = (100.0, 150.0, 340.0, 270.0);
+    d.solid.splice(
+        0..6,
+        [
+            [x + 15.0, y, right, y],
+            [right, y, right, low],
+            [right, low, x, low],
+            [x, low, x, y + 15.0],
+            [x, y + 15.0, x + 15.0, y],
+        ],
+    );
+    d.solid
+        .retain(|l| *l != [right - 15.0, 60.0, right - 15.0, 90.0]);
+    d
+}
+
+#[test]
+fn a_note_that_is_used_for_one_edge_is_said_too() {
+    for d in [
+        cut_corner("5 X 45°"),
+        cut_corner("5x45°"),
+        pin(Some("2 X 45°")),
+    ] {
+        let text = told(&d.file());
+        assert!(text.starts_with("Will be built: "), "{text}");
+        let assumed = after(&text, "Assumed: ");
+        assert!(
+            assumed.contains("is both lengths of the one slanted edge that is drawn this large"),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_number_that_can_be_a_length_or_a_count_is_a_question() {
+    for d in [
+        cut_corner("5X 45°"),
+        cut_corners("5X 45° TYP"),
+        pin(Some("2X 45°")),
+    ] {
+        let text = told(&d.file());
+        assert!(text.starts_with("The part cannot be built: "), "{text}");
+        assert!(
+            text.contains("how long it is or how many there are"),
+            "{text}"
+        );
+        assert!(text.contains("2X 1 X 45° for two edges"), "{text}");
+    }
+    // Where no edge is drawn that large it stays a note, and the edge has no size.
+    let text = told(&pin(Some("3X 45°")).file());
+    assert!(text.contains("without a size"), "{text}");
+}
+
 #[test]
 fn a_note_that_does_not_fit_the_drawn_edge_gives_nothing() {
     for (note, words) in [

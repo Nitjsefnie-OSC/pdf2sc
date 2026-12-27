@@ -254,6 +254,44 @@ fn a_depth_at_its_own_dimension_line_is_the_one_of_its_hole() {
     asked(&file, &["neither THRU nor has a depth"]);
 }
 
+/// The two ribs at each side are one broad rib, and the section shows it behind the hole.
+fn one_broad_rib(file: &mut Value) {
+    let lines = edges(file)["lines"].as_array_mut().unwrap();
+    let is = |l: &Value, all: &[[f64; 4]]| {
+        let at = |i: usize| l[i].as_f64().unwrap();
+        let same = |a: &[f64; 4], o: [usize; 4]| (0..4).all(|i| (a[i] - at(o[i])).abs() < 0.02);
+        all.iter()
+            .any(|a| same(a, [0, 1, 2, 3]) || same(a, [2, 3, 0, 1]))
+    };
+    // In the view from above and in the section: what lies between the two ribs goes.
+    let mut gone = vec![[780.0, 516.0, 780.0, 606.0], [816.0, 606.0, 816.0, 516.0]];
+    for (a, b) in [(234.64, 298.0), (442.0, 505.36)] {
+        gone.extend([302.0, 266.0].map(|y| [a, y, b, y]));
+    }
+    let before = lines.len();
+    lines.retain(|l| !is(l, &gone));
+    assert_eq!(before - lines.len(), 6);
+    for x in [234.64, 298.0, 442.0, 505.36] {
+        lines.push(json!([x, 302.0, x, 266.0]));
+    }
+    lines.push(json!([780.0, 516.0, 816.0, 516.0]));
+    let ends = [[744.0, 670.0], [852.0, 670.0]];
+    size(file, "length", 1.5, &ends, None);
+    let all = file["dimensions"].as_array_mut().unwrap();
+    all.last_mut().unwrap()["unit"] = json!("inch");
+    without(file, &["d20", "d21", "d22"]);
+}
+
+#[test]
+fn the_depth_begins_at_the_face_and_not_at_a_rib_behind_the_hole() {
+    let mut file = shop();
+    one_broad_rib(&mut file);
+    built(&file, &["hole_3_depth (.25 in deep) deep"]);
+    let mut file = depth_in_section();
+    one_broad_rib(&mut file);
+    built(&file, &["hole_3_depth (.25 in) deep"]);
+}
+
 /// The section is cut so many points beside the middle of the hole: its walls stand closer together.
 fn cut_beside(file: &mut Value, off: f64) {
     let lines = edges(file)["lines"].as_array_mut().unwrap();

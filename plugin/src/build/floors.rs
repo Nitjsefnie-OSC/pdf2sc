@@ -5,7 +5,7 @@
 
 use super::num::Num;
 use super::outer::Loop;
-use super::page::{Line, near};
+use super::page::{Arc, Line, near};
 use super::places::{Round, Solver};
 use super::sides::{page_at, runs, toward};
 use super::windows::{covered, crossings};
@@ -22,6 +22,41 @@ fn places(lines: &[Line], k: usize) -> Vec<f64> {
     out.sort_by(f64::total_cmp);
     out.dedup_by(|a, b| near(*a, *b, 0.05));
     out
+}
+
+/// A place that a view shows: its number, along which of the paper's ways, and where.
+pub struct Face {
+    pub view: usize,
+    pub k: usize,
+    pub at: f64,
+}
+
+/// Where a hole begins: the lowest one of the faces that the views show there, since a rib beside it can stand higher. None
+/// when it goes through more than one wall; the inner one is none when no view shows a face.
+pub fn face_of(solver: &Solver, loops: &[Loop], view: usize, arc: &Arc) -> Option<Option<Face>> {
+    let role = solver.views[view].role;
+    let (deep, sign) = toward(role);
+    let up = |f: &Face| sign * solver.on(f.view, f.k, f.at).1;
+    let mut tops: Vec<Face> = Vec::new();
+    for (i, w) in solver.views.iter().enumerate().filter(|(i, _)| *i != view) {
+        for k in (0..2).filter(|k| runs(w.role)[1 - k].0 == deep) {
+            let mine = usize::from(runs(role)[0].0 != runs(w.role)[k].0);
+            let along = solver.on(view, mine, arc.centre[mine]).1;
+            let at = crossings(&loops[i], k, page_at(w, k, along));
+            if at.len() > 2 {
+                return None;
+            }
+            if at.len() == 2 {
+                let ends = at.into_iter().map(|at| Face {
+                    view: i,
+                    k: 1 - k,
+                    at,
+                });
+                tops.extend(ends.max_by(|a, b| up(a).total_cmp(&up(b))));
+            }
+        }
+    }
+    Some(tops.into_iter().min_by(|a, b| up(a).total_cmp(&up(b))))
 }
 
 /// The depth of the hole with this round in a view, from the view that is a section. None when the section does not cut it,
@@ -42,12 +77,11 @@ pub fn depth_in(
     let along = solver.on(view, j, round.arc.centre[j]).1;
     let middle = page_at(w, across, along);
     // The face where the hole begins, and the one behind it.
-    let faces = crossings(&loops[section], across, middle);
-    let &[a, b] = faces.as_slice() else {
-        return None;
-    };
-    let up = |at: f64| sign * solver.on(section, down, at).1;
-    let top = if up(a) > up(b) { a } else { b };
+    let face = face_of(solver, loops, view, &round.arc)??;
+    let top = page_at(w, down, solver.on(face.view, face.k, face.at).1);
+    let up = |at: &f64| sign * solver.on(section, down, *at).1;
+    let ends = crossings(&loops[section], across, middle);
+    let bottom = ends.into_iter().min_by(|a, b| up(a).total_cmp(&up(b)))?;
     let walls = places(&w.lines, across);
     let floor = |level: &f64| -> Option<f64> {
         let (low, high) = (top.min(*level), top.max(*level));
@@ -61,7 +95,7 @@ pub fn depth_in(
         });
         halves.max_by(f64::total_cmp)
     };
-    let inside = |y: &f64| a.min(b) + INSIDE < *y && *y < a.max(b) - INSIDE;
+    let inside = |y: &f64| up(&bottom) + INSIDE < up(y) && up(y) < up(&top) - INSIDE;
     let mut found: Vec<(f64, f64)> = Vec::new();
     for level in places(&w.lines, down).into_iter().filter(inside) {
         found.extend(floor(&level).map(|half| (level, half)));
@@ -83,8 +117,9 @@ pub fn depth_in(
     if solver.radii.iter().any(other) {
         return None;
     }
-    let place = |at: f64| solver.place(section, down, at).ok().map(|p| p.1);
-    let depth = place(top)?.sub(&place(level)?).times(sign);
+    let place = |view: usize, k: usize, at: f64| solver.place(view, k, at).ok().map(|p| p.1);
+    let face = place(face.view, face.k, face.at)?;
+    let depth = face.sub(&place(section, down, level)?).times(sign);
     (depth.value > super::places::AGREE).then_some(depth)
 }
 

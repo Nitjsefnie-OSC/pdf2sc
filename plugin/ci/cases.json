@@ -59,7 +59,7 @@
   "open-folder-not-granted": {
     "entry": "open",
     "description": "A script that names a folder does not get the right to read it: only a person gives it, in the form.",
-    "params": {"folder": "/", "file": "drawing.pdf2sc.json"},
+    "params": {"folder": {"$root": "/"}, "file": "drawing.pdf2sc.json"},
     "expect": {"error": "permission_denied"}
   },
   "open-click": {

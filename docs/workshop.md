@@ -4,13 +4,13 @@
 
 You have a shop drawing as a PDF and want the part in SolidCraft. A web page reads the sizes and you confirm them; this plugin then makes them named parameters and builds simple parts from them.
 
-![On the left the drawing of a ribbed base in two views with its sizes, on the right the part that the plugin built from it](workshop-cover.png)
+![On the left two of the three views of a drawing, a ribbed base with its sizes, on the right the part that the plugin built from it](workshop-cover.png)
 
 ## How it goes
 
-**1. The web page reads the drawing.** Open [the page](https://labs.craftydevs.org/pdf2sc/) in your browser and drop your PDF there. It marks each size that it read. You correct what is wrong and confirm what is right. The drawing stays on your computer: nothing is uploaded.
+**1. The web page reads the drawing.** Open [the page](https://labs.craftydevs.org/pdf2sc/) in your browser and drop your PDF there. It marks each size that it read, those in doubt in red. You correct what is wrong and confirm what is right. The drawing stays on your computer: nothing is uploaded.
 
-![The web page with the example drawing: the sizes that it read are marked on the drawing and stand in a list, none is confirmed yet](workshop-page.png)
+![The web page with the example drawing: the sizes that it read are marked on the drawing and stand in a list, none is confirmed yet, and five with a question mark need a look](workshop-page.png)
 
 **2. You save a file.** It holds the sizes that you confirmed and the lines of the drawing.
 

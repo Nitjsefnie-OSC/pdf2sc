@@ -94,7 +94,39 @@ for (const t of ["CLEARANCE 8-32", "Clearance hole for M6", "M6 CLEARANCE"]) {
   assert.deepEqual([s.kind, s.about, s.look], ["note", "other", true], t);
   assert.ok(s.hints.some((h) => h.includes("its size is not said")), t);
 }
-assert.equal(says(hole(["7BA TAP DRILL 2.1"]))[0][3], true, "a drill behind a thread is asked about");
+// What stands before such a word and behind it does not become one number (#45).
+for (const [t, one] of [["2 DRILL 3/8", 2.375], ["4 DRILL 1/2 THRU", 4.5], ["1 BORE 1/2", 1.5], ["2 DRILL AND REAM 3/8", 2.375], ["Ø3 DRILL 1/2", 3.5], ["2 DRILL 3/8 1.5 DEEP", 2.375], ["3 DRILL /8", 0.375]]) {
+  const got = hole([t]);
+  for (const s of found(got)) assert.ok(s.value !== one && (s.look || s.kind === "note"), `${t}: ${s.kind} ${s.value}`);
+  assert.ok(named(got, t.match(/DRILL|BORE/)[0]), `${t} is not lost`);
+  assert.ok(named(got, t.match(/\d?\/\d/)[0]), `${t}: its fraction is not lost`);
+}
+for (const [t, value, n] of [["DRILL 2 3/8", 2.375, 1], ["2 3/8 DRILL", 2.375, 1], ["2 HOLES DRILL 3/8", 0.375, 2], ["1/2 DRILL 3 PLACES", 0.5, 3], [".500 DRILL ±.001", 0.5, 1]]) assert.deepEqual(says(hole([t])), [["diameter", value, n, true]], t);
+// The count of a hole for a screw, from before and behind the word (#45). One that is not clear is said.
+for (const [t, n] of [["4X M6 CLEARANCE", 4], ["4 HOLES M6 CLEARANCE", 4], ["CLEARANCE FOR M6 4 PLACES", 4], ["M6 CLEARANCE 4X", 4], ["M6 CLEARANCE, 4 PLACES", 4], ["M6 CLEARANCE HOLES (4X)", 4], ["2X CLEARANCE FOR M6", 2], ["4 CLEARANCE HOLES FOR M6", 4], ["2X 8-32 CLEARANCE THRU", 2], ["M6 CLEARANCE", 1]]) {
+  assert.deepEqual(says(hole([t])), [["note", "other", n, true]], t);
+  assert.ok(found(hole([t]))[0].hints.every((h) => !/How many|range/.test(h)), t);
+}
+for (const t of ["2X M6 CLEARANCE 4 PLACES", "CLEARANCE FOR M6 TYP", "M6 CLEARANCE HOLES (4)"]) {
+  const [s] = found(hole([t]));
+  assert.ok(s.about === "other" && s.count === 1 && s.look && s.hints.some((h) => h.startsWith("How many times")), t);
+}
+assert.ok(!says(hole(["3 CLEARANCE 3/8-16 UNC"])).some(([, about]) => about === "other"), "a number before the word and the thread behind it are not put together");
+// A drill, a reamer or a bore behind a thread is a size that is not read: a person looks (#45).
+for (const t of ["7BA TAP DRILL 2.1", "TAPPED 10-32 UNF DRILL .159", "TAPPED 10-32 UNF DRILL .159 .50 DEEP", "TAPPED 1/4-20 UNC DRILL .201", "4X 1/4-20 UNC DRILL .201", "1/4-20 UNC-2B .201 DRILL", "5/16-18 UNC DRILL F", "1/4-20 UNC REAM .25"]) {
+  const [s] = found(hole([t]));
+  assert.deepEqual([s.about, s.look], ["thread", true], t);
+  assert.ok(s.hints.some((h) => h.startsWith("A length, a depth or a drill")), t);
+}
+for (const t of ["DRILL AND TAP 1/4-20 UNC", "1/4-20 UNC DRILL AND TAP", "1/4-20 UNC DRILL & TAP 2X", "TAPPED 1/4-20 UNC-2B .50 DEEP"]) assert.equal(says(hole([t]))[0][3], false, `${t} has nothing to ask`);
+// The word TAPPED over a pair that could be a range alone (#45); a word that is no tap changes nothing there.
+for (const rows of [["TAPPED", "8-32 THRU"], ["Tapped", "8-32"], ["TAP", "10-32 2X"], ["DRILL AND TAP", "6-32 THRU"]]) {
+  const got = hole(rows);
+  assert.deepEqual(says(got), [["note", "thread", /2X/.test(rows[1]) ? 2 : 1, false]], rows.join(" / "));
+  assert.equal(found(got)[0].text, rows.join(" "));
+  assert.ok(!got.others.some((o) => o.text === rows[0]), "the word is in the thread, and not left over");
+}
+for (const rows of [["DRILL", "8-32 THRU"], ["TAPPED", "3/8-16 UNC 2X 4 PLACES"]]) assert.ok(says(hole(rows))[0][3] && named(hole(rows), rows[0]), rows.join(" / "));
 // Very many such words do not make the page slow.
 for (const [a, b] of [["DRILL", ".250"], ["3/8", "-16"]]) {
   const many = Array.from({ length: 2900 }, (_, i) => [text(a, 6 * (i % 100), 5 + 13 * Math.floor(i / 100), 4), text(b, 6 * (i % 100) + 2, 9 + 13 * Math.floor(i / 100), 4)]).flat();

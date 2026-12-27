@@ -29,17 +29,20 @@ const SHORT = new RegExp(String.raw`^(?:${NUMBERED}|${ASSOCIATION})(?: (?:TAP|TH
 // What stands before a thread: TAP 1/4-20, DRILL AND TAP M6, TAPPED THRU 8-32.
 const LEAD = /^(?:DRILL(?:ED)? ?(?:AND|&|,|\+) ?)?(?:TAP(?:PED)?|THREAD(?:ED)?|THDS?|THRDS?)\b[ .:,-]*(?:THRU(?: ALL)?\b[ ,]*)?/;
 // A hole that a screw goes through: the thread is the one of the screw.
-const CLEARANCE = /^CLEARANCE(?: HOLES?)?(?: FOR)? (.+)$|^(.+?) CLEARANCE(?: HOLES?)?$/;
+const CLEARANCE = /^(?:(?<n>\d{1,3})(?: ?[X×]| (?:PLACES?|PLCS?)\.?| (?=CLEARANCE HOLES)),? ?)?CLEARANCE(?: HOLES?)?(?: FOR)? (?<a>.+)$|^(?<b>.+?) CLEARANCE(?: HOLES?)?(?:[ ,]+(?<behind>THRU(?: ALL)?|\(?\d{1,3} ?(?:[X×]|PLACES?\b|PLCS?\b\.?|HOLES?\b)\)?|\(\d{1,3}\)))?$/;
 // The number at one of these words is the diameter of a hole: "drill 6 holes of 6.8mm diameter" is how
 // en.wikipedia.org/wiki/Engineering_drawing_abbreviations_and_symbols says 6-⌀6.8. Not of a tool, a bar or a depth.
 const CUT = String.raw`(?:DRILL(?:ED)?|REAM(?:ED)?|BORED?)\b(?!-)`;
 const CUTS = String.raw`${CUT}(?: ?(?:AND|&|\+) ?${CUT})*`;
 const HOLE = new RegExp(String.raw`(?<![A-Z-])(?<!\bTAP )${CUTS}(?! ?(?:RODS?|BUSH|JIG|POINT|TIP|BITS?|SIZE|DEPTH|DEEP|LENGTH|STOP))`, "g");
 export const CUTTING = new RegExp(String.raw`^(?:${CUTS}|(?:DRILL(?:ED)? ?(?:AND|&|\+) ?)?(?:TAP(?:PED)?|THREAD(?:ED)?))[:,]?$`, "i");
+// Behind a thread each of these is a size of its own, but not in DRILL AND TAP.
+const TOOL = new RegExp(String.raw`\b${CUT}(?! ?(?:AND|&|\+|,)? ?TAP)`);
 const MEASURE = /\b(?:LENGTH|LG|LONG|DEPTH|DRILL)\b/;
 const WORDED = new RegExp(String.raw`^(?:(?:${PITCH}(?: ?-? ?[123][AB])?|M\d+(?:[.,]\d+)?(?: ?[X×] ?\d+(?:[.,]\d+)?)?)"? ?(?:PIPE )?|(?:${FRACTION}|\d*\.\d+)"? ?PIPE (?!.*${MEASURE.source}))${TAPPED}.{0,40}$`);
 const TIMES_BEFORE = /^(\d{1,3}) ?(?:[X×] ?|(?:HOLES?|PLACES?|PLCS?\.?)[ ,:-]{1,3})(?=[#MGT\d.])/;
-const COUNTS = /(?: |\()(\d{1,3}) ?(?:[X×](?! ?[\d.])|(?:PLACES?|PLCS?|HOLES?)\b\.?)\)?/g;
+const COUNTS = /(?: |\(|-)(\d{1,3}) ?(?:[X×](?! ?[\d.])|(?:PLACES?|PLCS?|HOLES?)\b\.?)\)?/g;
+const SPELLED = /\b(?:TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|ELEVEN|TWELVE)\b/;
 const DEPTH = new RegExp(String.raw` ?(?:↧ ?(?<a>${NUMBER})|[X×]? ?(?<b>${NUMBER}) ?(?:DEEP|DP\.?|DEPTH))(?<more> (?:MIN|MAX)\.?)?$`);
 const CHAMFER = new RegExp(String.raw`^(?:\d{1,3} ?[X×] ?)?(?:${NUMBER} ?[X×] ?${NUMBER} ?°|\d*[./,]\d+ ?[X×] ?${NUMBER})(?: .*)?$|CHAM`, "i");
 // A size among other words: DRILL .213, .256 TO PIN, .7500 (.745).
@@ -219,10 +222,11 @@ export function readRun(r, unit) {
 function parts(r, text, unit) {
   const upper = upperOf(text);
   const beside = (r.limits ?? r.pair ?? []).join(" ");
-  const passes = beside ? null : upper.match(CLEARANCE);
-  if (passes && threads(passes[1] ?? passes[2])) return [{ ...note("other", text, ["A hole for this screw to go through, by its words: its size is not said."])[0], sure: 0.8, look: true }];
+  const { n, a, b, behind } = (!beside && upper.match(CLEARANCE)?.groups) || {};
+  const screw = (a ?? b) ? threads([n && `${n}X`, a ?? b, behind].filter(Boolean).join(" ")) : null;
+  if (screw) return [{ ...note("other", text, ["A hole for this screw to go through, by its words: its size is not said.", ...screw.hints.filter((h) => h !== screw.range)])[0], count: screw.count, sure: 0.8, look: true }];
   const thread = beside ? null : threads(upper);
-  if (thread) return [{ ...note("thread", text, thread.hints)[0], count: thread.count, ...(thread.hints.length && { sure: 0.8, look: true }) }];
+  if (thread) return [{ ...note("thread", text, thread.hints)[0], count: thread.count, range: Boolean(thread.range), ...(thread.hints.length && { sure: 0.8, look: true }) }];
   if (CHAMFER.test(upper)) {
     const which = /^\d{1,3} ?[X×] ?[\d.,]+ ?°$/.test(upper) ? "It can be a chamfer, or an angle that is there several times." : /°|CHAM/.test(upper) ? null : "It can be a chamfer, or two sizes.";
     return note("other", together(text, beside), which ? [which] : []);
@@ -255,7 +259,10 @@ function cut(r, text, unit) {
   const upper = upperOf(text);
   const [word, more] = upper.matchAll(HOLE);
   if (!word || more) return null;
-  const rest = `${text.slice(0, word.index)} ${text.slice(word.index + word[0].length).replace(/^[ :,]+/, "")}`.replace(/\s+/g, " ").replace(/^[ :,-]+|[ :,-]+$/g, "");
+  const [left, right] = [text.slice(0, word.index).trim(), text.slice(word.index + word[0].length).replace(/^[ :,]+/, "")];
+  // 2 DRILL 3/8 is not 2 3/8 (#45).
+  if (/[/\u2044]$/.test(left) || (/\d[ -]*$/.test(left) && /^(?:\d+ ?)?[/\u2044]/.test(right))) return null;
+  const rest = `${left} ${right}`.replace(/\s+/g, " ").replace(/^[ :,-]+|[ :,-]+$/g, "");
   const [main] = (!MANY.test(upperOf(rest)) && size(r, rest, unit)) || [];
   if (!main || main.value === null || !["length", "diameter"].includes(main.kind)) return null;
   const said = text.slice(word.index, word.index + word[0].length);
@@ -274,31 +281,36 @@ const LEFT = /(?<![\d.,/\u2044-])\d{1,3}(?![\d/\u2044]|[.,]\d| ?(?:"|MM\b|DEEP|D
 // 20 - 25 THREADED can be a range, 10-32 THREAD a thread: only # or a fraction makes that clear.
 const RANGE = /^(\d+(?:\.\d+)?|\.\d+)( ?)- ?(\d+(?:\.\d+)?)(?= ?-? ?(?:THREAD|THD|THRD|TAP))/;
 
+const USUAL = new RegExp(`^${NUMBERED}`);
 const ALONE = new RegExp(String.raw`^(\d+)()-(\d+)(?<=^${NUMBERED})`);
 
-// A thread with its count, from 4X or 4 HOLES before it or 4X, 4 PLACES behind it: {count, hints}; null when the text is
-// no thread. What is not clear about the count is said, as for a size.
+// A thread with its count, from 4X or 4 HOLES before it or 4X, 4 PLACES behind it: {count, hints, range: the one of the
+// hints that it can also be a range, or null}; null when the text is no thread. What is not clear about the count is said,
+// as for a size.
 function threads(upper) {
   const before = upper.match(TIMES_BEFORE);
   const first = before ? upper.slice(before[0].length) : upper;
   const twice = before && first.match(TIMES_BEFORE); // 2X 4X M6
   const counted = twice ? first.slice(twice[0].length) : first;
   const lead = counted.match(LEAD)?.[0] ?? "";
-  const rest = counted.slice(lead.length);
+  const given = counted.slice(lead.length);
+  // 10 - 32 TAP: a usual pair is a thread also with spaces around its line (#27).
+  const close = given.replace(/^(\d{1,2}) ?- ?(?=\d{2}(?!\d|[.,/]))/, "$1-");
+  const rest = USUAL.test(close) && (lead || RANGE.test(given)) ? close : given;
   // Behind the word TAP a pair such as 6-32 can only be a thread, alone it can be a range.
   const range = rest.match(RANGE) ?? (lead ? null : rest.match(ALONE));
   if (range?.[2]) return null;
   const behind = [...rest.matchAll(COUNTS)];
-  const core = behind.length ? rest.slice(0, behind[0].index) : rest;
+  const core = behind.length ? rest.slice(0, behind[0].index).replace(/[ ,]+$/, "") : rest;
   if (![core, rest, upper, rest.replace(/[ ,]*(?:\(\d{1,3}\)|\d{1,3} REQ(?:UIRE)?D\.?)$/, "")].some((s) => THREAD.test(s) || BARE.test(s) || SHORT.test(s) || WORDED.test(s))) return null;
   const hints = [];
   const all = [before, twice, ...behind].filter(Boolean).map((m) => m[1]);
   // 2X .50 can be two times, or a depth behind it.
   const vague = rest.replace(/^TR ?\d+ ?[X×]/, "").match(/ \d{1,3} ?[X×] ?[\d.]+/);
   if (vague) all.push(vague[0].trim());
-  const measured = (WORDED.test(core) || SHORT.test(core)) && MEASURE.test(core);
+  const measured = ((WORDED.test(core) || SHORT.test(core)) && MEASURE.test(core)) || TOOL.test(core);
   const left = vague || measured ? [] : rest.replace(COUNTS, " ").replace(NAMED, "").replace(CLASS, "").match(LEFT) ?? [];
-  all.push(...left);
+  all.push(...left, ...(rest.match(SPELLED) ?? []));
   const clear = all.length === 1 && !left.length && Number(all[0]) > 0;
   if (all.length && !clear) hints.push(`How many times is not clear: ${together(...all)}.`);
   const last = behind.at(-1);
@@ -306,9 +318,10 @@ function threads(upper) {
   if (words && !HARMLESS.test(words)) hints.push(`Other words stand behind its count: ${words}`);
   const said = !all.length && rest.match(/\b(?:TYP|HOLES|PLACES|PLCS)\b/);
   if (said) hints.push(`How many times is not said: ${said[0]}.`);
-  if (range) hints.push(`It is read as a thread, but it can also be a range from ${range[1]} to ${range[3]}.`);
+  const doubt = range && `It is read as a thread, but it can also be a range from ${range[1]} to ${range[3]}.`;
+  if (doubt) hints.push(doubt);
   if (measured) hints.push("A length, a depth or a drill stands behind this thread. It is not read as a size.");
-  return { count: clear ? Number(all[0]) : 1, hints };
+  return { count: clear ? Number(all[0]) : 1, hints, range: doubt };
 }
 
 // The number counts only when it stands at a line of the drawing (read.js); else the text is a note.

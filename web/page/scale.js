@@ -11,8 +11,11 @@ import { $, app, collect, forms, goToView, HINTS, mayLeave, say, stopTask } from
 
 const units = () => [...document.querySelectorAll('input[name="unit"]')];
 
+let turned = () => {}; // app.js: a scan that is turned by hand is read again
+
 function turnTo(degrees) {
   app.work.drawing.turn = tidyTurn(degrees);
+  turned();
   app.stage.fit();
   showScale();
 }
@@ -128,7 +131,8 @@ function setScale(e) {
   return $("to-2").focus();
 }
 
-export function startScale() {
+export function startScale(onTurned) {
+  turned = onTurned;
   $("turn-left").onclick = () => turnTo(app.work.drawing.turn - 90);
   $("turn-right").onclick = () => turnTo(app.work.drawing.turn + 90);
   forms.push(typed);

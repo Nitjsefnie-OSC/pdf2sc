@@ -61,9 +61,10 @@ function factorScale(drawing, perPoint) {
   return Number(text) > 0 && Number(text) <= 1e6 ? { from, to, distance: Number(text), text } : null;
 }
 
-// The scale that the title block says, in the unit of the drawing; null when it says none.
+// The scale that the title block says, in the unit of the drawing; null when it says none. app.said: what it said when the
+// scale was set, before a scan was read again.
 function wordsScale(drawing) {
-  const said = app.result?.scale.said;
+  const said = app.said ?? app.result?.scale.said;
   return said ? factorScale(drawing, (((drawing.unit === "inch" ? 1 : 25.4) / 72) * said.to) / said.of) : null;
 }
 
@@ -86,9 +87,9 @@ export function largest({ drawing, dimensions }) {
 }
 
 // The scale that is filled in, for a new work or one that goes over to another drawing. Not when title block and lengths
-// say two different things: only the person knows which is right.
-export function giveScale(work, { state, sizes, scale }) {
-  if (state !== "read" || !sizes.length) return;
+// say two different things: only the person knows which is right. The scale of a scan is asked (scan-page.js).
+export function giveScale(work, { state, sizes, scale, scan }) {
+  if (state !== "read" || scan || !sizes.length) return;
   if (["agree", "unit", "lines"].includes(scale.state)) useLines(work);
   else if (scale.state === "words") useWords(work);
 }

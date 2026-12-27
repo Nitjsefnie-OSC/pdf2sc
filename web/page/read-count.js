@@ -3,18 +3,18 @@
 
 import { circle, distance } from "./geometry.js";
 
-const LIKE = 0.12; // points: a CAD program draws equal holes equally large
+const LIKE = 0.12; // points: a CAD program draws equal holes equally large; a scan does not (scan.js)
 const WHOLE = 6.2; // of the 6.28 of a full circle
 
-const like = (a, b) => a.dash === b.dash && Math.abs(a.radius - b.radius) < LIKE;
-
-// Gives each diameter at a circle `alike`: the middles of the other circles that belong to it.
-export function countCircles(sizes, circles) {
+// Gives each diameter at a circle `alike`: the middles of the other circles that belong to it. `near`: how far the radii of
+// equal holes can be apart.
+export function countCircles(sizes, circles, near = LIKE) {
+  const like = (a, b) => a.dash === b.dash && Math.abs(a.radius - b.radius) < near;
   const whole = circles.filter((c) => c.sweep > WHOLE);
   const groups = [];
   for (const s of sizes) {
     const at = s.kind === "diameter" && s.points.length === 3 && circle(...s.points);
-    const own = at && whole.find((c) => Math.abs(c.radius - at.radius) < LIKE && distance(c.centre, at.centre) < 0.5);
+    const own = at && whole.find((c) => Math.abs(c.radius - at.radius) < near && distance(c.centre, at.centre) < 0.5);
     if (!own) continue; // such as a shaft from its side
     const group = groups.find((g) => like(g[0].own, own));
     if (group) group.push({ s, own });

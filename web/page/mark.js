@@ -11,6 +11,8 @@ import { moveMark, placed, showMove } from "./move.js";
 import { newOffers, showOffer } from "./offer.js";
 import { parseTolerance, parseValue, showCount, showTolerance, showValue } from "./values.js";
 import { hintsOf, isRead, MOST, parts, showConfirm, showOthers } from "./proposals.js";
+import { showDoubt } from "./read-by.js";
+import { pieceOf } from "./scan-page.js";
 import { showTitle, startTitle } from "./title-block.js";
 import { nextId, showViews, viewOf } from "./views.js";
 import { $, app, ask, collect, forms, goToView, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
@@ -46,6 +48,8 @@ function row(d, i) {
   const value = d.kind !== "note" && d.value === null ? "?" : `${showCount(d)} ${showValue(d)} ${showTolerance(d.tolerance)}`.trim();
   button.append(element("span", "n", String(i + 1)), element("span", "v", value));
   button.append(element("span", "k", beside(d) ? `${KINDS[d.kind]}: ${beside(d)}` : KINDS[d.kind]));
+  const piece = pieceOf(d.id);
+  if (piece) button.append(piece);
   for (const words of below(d, app.work.drawing, hintsOf(d))) button.append(element("span", "k general", words));
   for (const f of found) {
     const line = element("span", `flag ${f.flag}`, "");
@@ -133,23 +137,6 @@ function live() {
   $("form-error").textContent = "";
 }
 
-// What a program has read, how sure it was, and what else it could be. A press on another reading takes it.
-function showDoubt(old, kind) {
-  const by = old?.read_by.who === "reader" && !old.confirmed;
-  $("doubt").hidden = !by;
-  if (!by) return;
-  const hints = app.reading?.hints.get(old.id) ?? [];
-  const sure = old.confidence >= 0.9 ? "quite sure" : old.confidence >= 0.6 ? "fairly sure" : "not sure";
-  $("doubt-text").textContent = [`Read by ${old.read_by.name}: ${old.text ?? "nothing that is a number"}. It is ${sure} (${Math.round(100 * old.confidence)} %).`, ...hints].join(" ");
-  $("doubt-others").hidden = !old.other_readings.length;
-  $("doubt-buttons").replaceChildren(...old.other_readings.map((text) => {
-    const b = element("button", "", text);
-    b.type = "button";
-    b.onclick = () => takeReading(text, kind);
-    return b;
-  }));
-}
-
 // Another reading can also be of another kind: R12 for Ø12, Ø.250 for .250. A number that the person has typed goes only after
 // a question, and what is typed in the other fields stays.
 async function takeReading(text, kind) {
@@ -217,7 +204,7 @@ function openForm(kind, points, old = null) {
   $("value").placeholder = { length: "such as 120 or 3 7/16", diameter: "such as 9 or Ø9", radius: "such as 5 or R5", angle: "such as 45 or 45° 30'" }[kind] ?? "";
   $("value").value = (!note && (old ? old.text : prefill)) || "";
   prefill = "";
-  showDoubt(old, kind);
+  showDoubt(old, (text) => takeReading(text, kind));
   $("place").hidden = !old || note || points.length > 0;
   showMove(!absent);
   $("note").value = (note && old?.text) || "";

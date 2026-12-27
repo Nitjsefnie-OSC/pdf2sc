@@ -136,8 +136,8 @@ export function offerFor(d, drawing, reading) {
 
 const beside = ({ tolerance, count, words }, number = "") => [count > 1 && `${count} x`, number, tolerance, words && `(${words})`].filter(Boolean).join(" ");
 
-// The words for an offer: {button, note}; the note is "" when there is nothing more to say.
-export function offerWords(found, kind, unit) {
+// The words for an offer: {button, note}; the note is "" when there is nothing more to say. `scan`: it was read from one.
+export function offerWords(found, kind, unit, scan = false) {
   const sign = unitSign(kind === "angle" ? "degree" : unit);
   const said = /^[\d.,/ ]+$/.test(found.text) ? `${found.text}${sign}` : found.text;
   const measured = `${plain(found.measured, 2)}${sign}`;
@@ -147,6 +147,7 @@ export function offerWords(found, kind, unit) {
   else if (kind === "angle" && Math.abs(found.value - found.measured) > Math.abs(360 - found.value - found.measured)) button = `${measured} measured, ${all} the long way round. Take ${said}?`;
   else if (measured === all) button = `${all} measured. Take it?`;
   const notes = found.hints.length ? [`The page read this number and says: ${found.hints.join(" ")}`] : [];
+  if (scan && found.where !== "round") notes.push("This number was read from a scan and can be wrong: compare it with the drawing.");
   if (found.where === "beside") notes.push("This number was read at a line beside your marks, with the same ends. Look whether it is for this size.");
   if (found.where === "free") notes.push("This number was read on the drawing, but it stands at no line. Look whether it belongs here.");
   if (found.there) {
@@ -190,7 +191,7 @@ export function showOffer(d) {
     note.hidden = !note.textContent;
     return false;
   }
-  const words = offerWords(found, d.kind, drawing.unit);
+  const words = offerWords(found, d.kind, drawing.unit, app.reading?.result.scan);
   button.textContent = words.button;
   note.textContent = words.note;
   note.hidden = !words.note;

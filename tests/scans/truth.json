@@ -1,0 +1,38 @@
+{
+"clevis": {"about": "Figure 3-25, a clevis: fractions with a bar, letters 1 mm high.", "dpi": 300, "sizes": [
+  {"says": "1/16 x 45°", "kind": "length", "value": 0.0625, "at": [732, 229], "tolerance": null, "count": 1},
+  {"says": "1/16 R", "kind": "radius", "value": 0.0625, "at": [999, 229], "tolerance": null, "count": 1},
+  {"says": ".3125 +.0005 -.0000 DIA", "kind": "diameter", "value": 0.3125, "at": [1288, 195], "tolerance": [0.0005, 0], "count": 1},
+  {"says": "7/8 DIA", "kind": "diameter", "value": 0.875, "at": [1412, 401], "tolerance": null, "count": 1},
+  {"says": "3/32", "kind": "length", "value": 0.09375, "at": [1194, 498], "tolerance": null, "count": 1},
+  {"says": "1 3/4", "kind": "length", "value": 1.75, "at": [1017, 544], "tolerance": null, "count": 1},
+  {"says": "1/2 DIA", "kind": "diameter", "value": 0.5, "at": [726, 591], "tolerance": null, "count": 1},
+  {"says": "7/8", "kind": "length", "value": 0.875, "at": [964, 608], "tolerance": null, "count": 1},
+  {"says": "15/32", "kind": "length", "value": 0.46875, "at": [1176, 607], "tolerance": null, "count": 1},
+  {"says": ".221 ±.003", "kind": "length", "value": 0.221, "at": [1494, 528], "tolerance": [0.003, -0.003], "count": 1},
+  {"says": "19/32", "kind": "length", "value": 0.59375, "at": [1523, 604], "tolerance": null, "count": 1},
+  {"says": "19/64", "kind": "length", "value": 0.296875, "at": [1338, 644], "tolerance": null, "count": 1},
+  {"says": ".665 ±.001 DIA", "kind": "diameter", "value": 0.665, "at": [876, 903], "tolerance": [0.001, -0.001], "count": 1},
+  {"says": "1/16 R", "kind": "radius", "value": 0.0625, "at": [1102, 948], "tolerance": null, "count": 1},
+  {"says": "13/32 R SPHERICAL", "kind": "radius", "value": 0.40625, "at": [1135, 997], "tolerance": null, "count": 1},
+  {"says": ".110 ±.001", "kind": "length", "value": 0.11, "at": [1417, 901], "tolerance": [0.001, -0.001], "count": 1}
+]},
+"pivot": {"about": "Figure 3-28, a base pivot: decimals, tolerance frames, letters 1.2 mm high. The scan is turned by 0.4 degrees.", "dpi": 300, "sizes": [
+  {"says": ".312 +.008 -.000 DIA 6 HOLES", "kind": "diameter", "value": 0.312, "at": [1317, 438], "tolerance": [0.008, 0], "count": 6},
+  {"says": "3.375 DIA BASIC", "kind": "diameter", "value": 3.375, "at": [1900, 860], "tolerance": null, "count": 1},
+  {"says": ".250", "kind": "length", "value": 0.25, "at": [795, 835], "tolerance": null, "count": 1},
+  {"says": ".25", "kind": "length", "value": 0.25, "at": [1003, 955], "tolerance": null, "count": 1},
+  {"says": ".375", "kind": "length", "value": 0.375, "at": [795, 1098], "tolerance": null, "count": 1},
+  {"says": "1.750 DIA", "kind": "diameter", "value": 1.75, "at": [600, 1095], "tolerance": null, "count": 1, "unclear": "tolerance"},
+  {"says": "1.43 DIA", "kind": "diameter", "value": 1.43, "at": [731, 1155], "tolerance": null, "count": 1},
+  {"says": ".750 DIA", "kind": "diameter", "value": 0.75, "at": [1157, 1100], "tolerance": null, "count": 1, "unclear": "tolerance"},
+  {"says": "1.250 DIA +.000 -.005", "kind": "diameter", "value": 1.25, "at": [1300, 1107], "tolerance": [0, -0.005], "count": 1},
+  {"says": ".625", "kind": "length", "value": 0.625, "at": [972, 1281], "tolerance": null, "count": 1},
+  {"says": "1.000", "kind": "length", "value": 1, "at": [990, 1342], "tolerance": null, "count": 1},
+  {"says": "1.625", "kind": "length", "value": 1.625, "at": [953, 1494], "tolerance": null, "count": 1},
+  {"says": ".12 R", "kind": "radius", "value": 0.12, "at": [978, 1423], "tolerance": null, "count": 1},
+  {"says": "2.25", "kind": "length", "value": 2.25, "at": [1657, 1400], "tolerance": null, "count": 1},
+  {"says": "4.00", "kind": "length", "value": 4, "at": [1660, 1486], "tolerance": null, "count": 1},
+  {"says": "1 9/16-16 UN-2A", "kind": "note", "value": null, "at": [1250, 742], "tolerance": null, "count": 1}
+]}
+}

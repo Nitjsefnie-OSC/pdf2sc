@@ -12,6 +12,8 @@ const SHARE = 0.02; // of the value: what a print or a scan is stretched
 export const HAND = 0.002; // of the page's longer side: how well a hand sets a point
 // The text reader takes its points from the lines of a CAD program, which are exact (docs/decisions/6-read-cad-pdf.md).
 export const READER = "pdf2sc text reader";
+const SCANNED = "pdf2sc scan reader"; // its sizes are not sure by any number
+export const fromScan = ({ read_by: by }) => by?.who === "reader" && Boolean(by.name?.startsWith(SCANNED));
 const SURE = 0.8; // below this a reading is in doubt
 const DRAWN = { share: 0.01, points: 1.2 };
 
@@ -58,7 +60,7 @@ export function flags(d, drawing) {
   if (!d.confirmed && d.kind !== "note" && !d.points.length && d.value !== null) out.push({ flag: "unjoined", sign: "!", text: "Not joined to a line of the drawing" });
   const read = d.read_by.who === "reader" && !d.confirmed && d.confidence !== null; // then its own number says how sure it is
   if (d.doubtful && !read) out.push({ flag: "doubtful", sign: "?", text: "Not sure" });
-  if (!d.confirmed) out.push({ flag: "unconfirmed", sign: "i", text: read ? `Read by a program, ${Math.round(100 * d.confidence)} % sure, not confirmed` : d.read_by.who === "person" ? "Not confirmed" : `Read by ${d.read_by.name ?? "a program"}, not confirmed` });
+  if (!d.confirmed && !fromScan(d)) out.push({ flag: "unconfirmed", sign: "i", text: read ? `Read by a program, ${Math.round(100 * d.confidence)} % sure, not confirmed` : d.read_by.who === "person" ? "Not confirmed" : `Read by ${d.read_by.name ?? "a program"}, not confirmed` });
   if (agrees(d, drawing) === false) {
     out.push({ flag: "differs", sign: "≠", text: `Does not fit: measures ${plain(measure(d, drawing), 2)}${unitSign(d.unit)}` });
   }
@@ -66,6 +68,8 @@ export function flags(d, drawing) {
   if (d.value !== null && !saysValue(d)) {
     out.push({ flag: "differs", sign: "≠", text: `Does not fit: the text says ${d.text}, the value is ${plain(d.value)}${unitSign(d.unit)}` });
   }
+  // One line for a scan: that it is one, and that this alone is a doubt. What does not fit stands before it.
+  if (!d.confirmed && fromScan(d)) out.push({ flag: "unsure", sign: "?", text: "Read from a scan, not confirmed: compare it with the picture" });
   if (d.corrected_from) {
     const { text, value } = d.corrected_from;
     out.push({ flag: "corrected", sign: "✎", text: text === d.text && value === d.value ? "Corrected: its tolerance, how many times, or what stands beside it" : `Corrected, was ${text ?? "without a value"}` });
@@ -86,6 +90,9 @@ export const isOpen = (list) => list.some(({ flag }) => flag !== "corrected");
 // when nobody has confirmed it yet: that is said in words. `reading`: what the page read (proposals.js).
 export function doubt(d, drawing, reading) {
   const own = flags(d, drawing).find(({ flag }) => !["unconfirmed", "corrected"].includes(flag));
+  if (own && own.flag !== "unsure") return own;
+  // A scan was read again, and something else stands there now: the person is asked, also about a confirmed one.
+  if (reading?.asks?.has(d)) return { flag: "unsure", sign: "?", text: "Not sure: the page now reads something else here" };
   if (own || d.confirmed) return own ?? null;
   const size = d.kind !== "note";
   const why = d.read_by.who === "person" ? "you marked it, but nobody has confirmed it on this drawing"
@@ -108,7 +115,8 @@ export function partners(d, reading) {
 // All that the list says about a dimension, the doubt first.
 export function told(d, drawing, reading) {
   const why = doubt(d, drawing, reading);
-  return [...(why?.flag === "unsure" ? [why] : []), ...flags(d, drawing)];
+  const all = flags(d, drawing);
+  return [...(why?.flag === "unsure" && !all.some(({ text }) => text === why.text) ? [why] : []), ...all];
 }
 
 // The sentence under the value field while the person types.

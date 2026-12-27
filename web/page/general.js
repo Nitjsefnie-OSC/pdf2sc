@@ -23,6 +23,7 @@ const WHY = {
   limited: "these words can limit it to some sizes",
   two: "the drawing also gives another value for the same sizes",
   unit: "it is not clear in which unit it is",
+  scan: "read from a scan, compare each digit with the picture",
 };
 const before = { sum: "", page: 0, general: null }; // what another page of this file says
 let gone = null; // {drawing, text}: what is said there of an assumed one that is not used any more
@@ -139,9 +140,10 @@ export function generalLine(drawing, result) {
   }
   if (result?.general?.state === "read") return `The drawing gives a general tolerance, and your work does not use it: ${result.general.text}.`;
   if (result?.general?.state === "doubt") return "The page is not sure about the general tolerance on the drawing. None is used.";
-  if (result?.state === "read") {
+  if (result?.state === "read" && !result.none) {
     const other = elsewhere(drawing, result);
     return [`The page found no general tolerance on ${other ? "this page" : "the drawing"}. None is assumed.`, other && `Page ${other.page} says: ${other.text}.`,
+      result.scan && "A scan can be misread: look there too.",
       result.covered && "A picture covers a part of the page, and what stands in it is not read: look there too."].filter(Boolean).join(" ");
   }
   return "The page cannot read here whether the drawing gives a general tolerance. None is used.";

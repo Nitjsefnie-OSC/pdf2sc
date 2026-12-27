@@ -6,13 +6,46 @@ import { distance } from "./geometry.js";
 import { middle } from "./read-texts.js";
 
 const TITLE = /^(SECTION|VIEW|DETAIL) ([A-Z])(?: ?- ?([A-Z]))?$/;
-// A number in a circle can also point to a note of this number: "1. DEBURR", "SEE NOTE 1".
-const NOTES = /\bNOTES?\b|^\(?1 ?[.):-]? ?[A-Z]{2}/i;
+// A number in a circle can also point to a note of this number: "1. DEBURR", "#1 GROUND", "SEE NOTE 1". 1/4-20 UNC, 1 OF 2 and
+// 2 HOLES are none.
+const NOTES = /\b(?:NOTES?|REMARKS?|LEGEND)\b/i;
+const NUMBERED = /^([#(\[]*)(\d+)(?![\d/]|[.,]\d)([^\p{L}\d]*)(?!OF\b|(?:MM|CM|IN|INCH|INCHES|DIA|THRU|REF|TYP|MAX|MIN)\.?$)\p{L}{2}/iu;
+const LABEL = /^([#(\[]*)(\d+)([.):\]=-]*)$/;
 const LIKE = 0.3; // points, between two circles
 
 // Does a text of the same letters stand in the same row right beside this one? Then it can be a part of that one.
 const inRow = (r, runs) => runs.some((o) => o !== r && o.along[0] * r.along[0] + o.along[1] * r.along[1] > 0.999 && Math.abs(o.y - r.y) < 0.3 * r.size && Math.abs(o.size - r.size) < 0.2 * r.size
   && Math.max(o.x0 - r.x1, r.x0 - o.x1) < 3 * r.size);
+
+// Does a text begin with one of the numbers 1 to `most`, as a note does, or stand such a number alone before words in its row?
+// `numbers`: the texts in circles. In the title block a bare number can be that of the sheet: there a 2 has to stand below the 1.
+function listed(runs, others, numbers, most) {
+  const plain = runs.filter((r) => !numbers.has(r));
+  const known = (n, signs) => Number(n) >= 1 && Number(n) <= most && (Number(n) === 1 || Boolean(signs.trim()));
+  const along = (a, b) => a.along[0] * b.along[0] + a.along[1] * b.along[1] > 0.999;
+  const next = (r) => plain.filter((o) => o !== r && along(o, r) && Math.abs(o.y - r.y) < 0.3 * r.size && o.x0 > r.x1 - 0.3 * r.size).sort((a, b) => a.x0 - b.x0)[0];
+  return plain.some((r) => {
+    if (NOTES.test(r.text)) return true;
+    const whole = r.text.match(NUMBERED);
+    if (whole) return known(whole[2], whole[1] + whole[3]);
+    const [, open, n, end] = r.text.match(LABEL) ?? [];
+    if (!n || !known(n, open + end) || !/^\P{L}*\p{L}{2}/u.test(next(r)?.text ?? "")) return false;
+    return Boolean(open + end) || others.get(r) !== "title" || plain.some((o) => o.text === "2" && along(o, r) && o.y < r.y && Math.abs(o.x0 - r.x0) < 0.3 * r.size);
+  });
+}
+
+// Do these two letters stand at the two ends of one straight line, drawn whole or only at its ends, as those of a cut do?
+function atCut(near, a, b) {
+  const [p, q] = [middle(a), middle(b)];
+  const away = 3 * a.size;
+  const linesAt = ([x, y], i) => near.in([x - away, y - away, x + away, y + away]).flatMap(({ line }) => (line && Math.abs(line[0][i] - line[1][i]) < 0.3 && Math.abs(line[0][i] - [x, y][i]) < away ? [line[0][i]] : []));
+  // i: 0 for a cut that runs upright, 1 for a level one.
+  return [0, 1].some((i) => {
+    if (Math.abs(p[i] - q[i]) > a.size || Math.abs(p[1 - i] - q[1 - i]) < away) return false;
+    const other = linesAt(q, i);
+    return linesAt(p, i).some((v) => other.some((w) => Math.abs(v - w) < LIKE));
+  });
+}
 
 const circleOf = (r, near) => {
   const [x, y] = middle(r);
@@ -31,13 +64,14 @@ export function ofSheet(runs, others, near) {
     if (what === "SECTION" ? a !== b : b) continue;
     const named = letters.filter((l) => l.text === a);
     if (named.length !== (what === "SECTION" ? 2 : 1) || titles.some((t) => t.r !== r && t.m[2] === a)) continue;
+    if (what === "SECTION" && !atCut(near, ...named)) continue;
     if ([r, ...named].some((l) => l.frame || l.odd || circleOf(l, near) || inRow(l, runs))) continue;
     for (const l of [r, ...named]) own.add(l);
   }
   const numbers = runs.filter((r) => others.get(r) === "letter" && /^\d+$/.test(r.text)).map((r) => ({ r, n: Number(r.text), circle: circleOf(r, near) }));
   const row = numbers.map(({ n }) => n).sort((a, b) => a - b);
   const whole = row.length >= 3 && row.every((n, i) => n === i + 1) && numbers.every(({ circle }) => circle && Math.abs(circle.radius - numbers[0].circle.radius) < LIKE);
-  if (!whole || runs.some((r) => NOTES.test(r.text))) return { own, tell: [] };
+  if (!whole || listed(runs, others, new Set(numbers.map(({ r }) => r)), row.length)) return { own, tell: [] };
   for (const { r } of numbers) own.add(r);
-  return { own, tell: [`The numbers 1 to ${row.length} stand in circles of one size, each once, as those of an inspection plan. They are no sizes, and change none.`] };
+  return { own, tell: [`The numbers 1 to ${row.length} stand in circles of one size, each once, and the page found no notes for them. It takes them as those of an inspection plan: no size asks because of them.`] };
 }

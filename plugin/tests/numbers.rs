@@ -167,7 +167,6 @@ fn thru_is_known_in_each_way_that_a_person_types_it() {
         "through",
         "Thru  All",
         "THROUGH ALL",
-        "THRU, for reference",
     ] {
         let text = told(&with(THROUGH, json!({"words": words})));
         assert_eq!(text, right, "{words}");
@@ -177,9 +176,9 @@ fn thru_is_known_in_each_way_that_a_person_types_it() {
 #[test]
 fn a_word_that_is_in_the_way_is_named() {
     for (i, words, named) in [
-        (THROUGH, "THRU, H7", "\"H7\""),
-        (THROUGH, "H7 thru", "\"H7\""),
-        (HOLE, "H7", "\"H7\""),
+        (THROUGH, "THRU, h7", "\"h7\""),
+        (THROUGH, "M6 thru", "\"M6\""),
+        (HOLE, "H7 H8", "\"H7 H8\""),
         (THROUGH, "THRU <5> {2}", "\"(5) (2)\""),
     ] {
         let text = told(&with(i, json!({"words": words})));

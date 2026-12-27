@@ -1,10 +1,10 @@
 //! The general tolerance of the file: what holds for each size without one of its own. It is checked and said above
-//! the table, with who said it; it changes no size and is written into no parameter.
+//! the table, with who said it; it changes no size. Which size gets what of it: holds.rs.
 //! Provenance: original code after docs/format.md, the same rules as format/check.js of this repository.
 
 use crate::file::given;
 use crate::short;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -35,7 +35,7 @@ pub struct Rule {
 }
 
 /// A size that gets no general tolerance.
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "lowercase")]
 pub enum Role {
     Reference,
@@ -106,7 +106,7 @@ impl General {
             From::Assumed => " ASSUMED, not on the drawing",
         };
         format!(
-            "General tolerance{from}: {}. It holds for sizes without one of their own, and is not in the parameters.",
+            "General tolerance{from}: {}. It holds for sizes without one of their own, and changes no number.",
             short(&self.text, 200)
         )
     }

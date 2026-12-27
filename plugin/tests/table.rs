@@ -262,7 +262,7 @@ fn the_record_comes_back_and_stays_small() {
     let mut back = Kept::load(&text).unwrap();
     assert_eq!(table::calls(&mut back, &[]).unwrap().len(), 200);
     assert!(Kept::load("{}").is_none());
-    assert!(Kept::load(&text.replacen("\"form\":3", "\"form\":4", 1)).is_none());
+    assert!(Kept::load(&text.replacen("\"form\":4", "\"form\":5", 1)).is_none());
     for (i, d) in file["dimensions"]
         .as_array_mut()
         .unwrap()

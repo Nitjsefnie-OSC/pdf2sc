@@ -46,16 +46,25 @@ fn it_says_who_said_it() {
 }
 
 #[test]
-fn it_changes_no_parameter() {
-    let plain: Vec<_> = made(&plate())
-        .into_iter()
-        .map(|p| (p.name.clone(), p.expression.clone(), p.comment().to_owned()))
-        .collect();
-    let toleranced: Vec<_> = made(&with(general(json!({}))))
-        .into_iter()
-        .map(|p| (p.name.clone(), p.expression.clone(), p.comment().to_owned()))
-        .collect();
-    assert_eq!(plain, toleranced);
+fn it_changes_no_number_and_is_named_in_the_comment() {
+    let numbers = |file: &Value| -> Vec<_> {
+        let all = made(file).into_iter();
+        all.map(|p| (p.name.clone(), p.expression.clone()))
+            .collect()
+    };
+    for (from, words) in [
+        ("drawing", "general tolerance ±0.1 mm of the drawing"),
+        (
+            "assumed",
+            "ASSUMED general tolerance ±0.1 mm, not on the drawing",
+        ),
+    ] {
+        let all = json!({"from": from, "rules": [rule(json!({"for": "all", "places": null}))]});
+        let file = with(general(all));
+        assert_eq!(numbers(&plate()), numbers(&file));
+        let comments: Vec<String> = made(&file).iter().map(|p| p.comment().into()).collect();
+        assert!(comments.iter().any(|c| c.contains(words)), "{comments:?}");
+    }
 }
 
 #[test]

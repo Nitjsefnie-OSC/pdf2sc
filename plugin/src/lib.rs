@@ -13,6 +13,8 @@ pub mod design;
 pub mod file;
 pub mod found;
 pub mod general;
+pub mod holds;
+pub mod iso;
 pub mod kept;
 pub mod manifest;
 pub mod measure;
@@ -23,6 +25,7 @@ pub mod part;
 pub mod row;
 pub mod rules;
 pub mod table;
+pub mod tolerated;
 pub mod unit;
 pub mod with_picture;
 

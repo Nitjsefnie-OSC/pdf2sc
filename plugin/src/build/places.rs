@@ -47,6 +47,11 @@ impl Axis {
         })
     }
 
+    /// The place of a mark. None also for a mark that came after the last `solve`, which `at` does not have yet.
+    fn place(&self, mark: usize) -> Option<&Num> {
+        self.at.get(mark)?.as_ref()
+    }
+
     /// All marks that the steps join to this one.
     fn joined(&self, start: usize) -> BTreeSet<usize> {
         let mut all = BTreeSet::from([start]);
@@ -233,17 +238,12 @@ impl<'a> Solver<'a> {
         let fits = |i: &usize| near(axis.marks[*i], value, 0.5);
         (0..axis.marks.len())
             .filter(fits)
-            .find_map(|i| axis.at[i].as_ref())
+            .find_map(|i| axis.place(i))
     }
 
-    /// The axis and the true place of a place on the page, when a size leads there.
-    pub fn place(&self, view: usize, k: usize, on_page: f64) -> Res<(usize, Num)> {
-        let (axis, value) = self.on(view, k, on_page);
-        if let Some(at) = self.known(axis, value) {
-            return Ok((axis, at.clone()));
-        }
+    /// The outermost point of a round whose middle has a place: how far along the axis the middle is, and from there to here.
+    fn outermost(&self, axis: usize, value: f64) -> Option<(f64, Num)> {
         for (v, round) in &self.radii {
-            // The outermost point of a round: its middle and one radius.
             let c = &round.arc;
             for (j, sign) in [(0, 1.0), (0, -1.0), (1, 1.0), (1, -1.0)] {
                 let angle = FRAC_PI_2 * (j as f64 + if sign > 0.0 { 0.0 } else { 2.0 });
@@ -255,10 +255,41 @@ impl<'a> Solver<'a> {
                 {
                     continue;
                 }
-                if let Some(middle) = self.known(axis, self.on(*v, j, c.centre[j]).1) {
-                    return Ok((axis, middle.add(&round.radius.times(sign * way))));
+                let middle = self.on(*v, j, c.centre[j]).1;
+                if self.known(axis, middle).is_some() {
+                    return Some((middle, round.radius.times(sign * way)));
                 }
             }
+        }
+        None
+    }
+
+    /// Joins the outermost point of a round to its middle, so that a step can begin there: `place` finds it, but no size
+    /// leads there.
+    pub fn join_round(&mut self, axis: usize, value: f64) {
+        if self.known(axis, value).is_none()
+            && let Some((middle, by)) = self.outermost(axis, value)
+        {
+            self.step(axis, middle, value, by);
+        }
+    }
+
+    /// How many places the sizes lead to.
+    pub fn reached(&self) -> usize {
+        let all = self.axes.iter().flat_map(|a| &a.at);
+        all.filter(|at| at.is_some()).count()
+    }
+
+    /// The axis and the true place of a place on the page, when a size leads there.
+    pub fn place(&self, view: usize, k: usize, on_page: f64) -> Res<(usize, Num)> {
+        let (axis, value) = self.on(view, k, on_page);
+        if let Some(at) = self.known(axis, value) {
+            return Ok((axis, at.clone()));
+        }
+        if let Some((middle, by)) = self.outermost(axis, value)
+            && let Some(at) = self.known(axis, middle)
+        {
+            return Ok((axis, at.add(&by)));
         }
         let here = |d: &&(usize, f64, Stop)| d.0 == axis && near(d.1, value, 0.5);
         if let Some((.., why)) = self.doubts.iter().find(here) {
@@ -277,7 +308,7 @@ impl<'a> Solver<'a> {
     /// Every length has to lead to a place that the part goes by, or say once more how far two of them are apart.
     pub fn all_reached(&self) -> Res<()> {
         for axis in &self.axes {
-            let lost = |s: &&Step| axis.at[s.from].is_none() || axis.at[s.to].is_none();
+            let lost = |s: &&Step| axis.place(s.from).is_none() || axis.place(s.to).is_none();
             if let Some(step) = axis.steps.iter().find(lost) {
                 let by = step.by.text();
                 let names = sizes_in(&by).map(|i| format!("{{{i}}}"));

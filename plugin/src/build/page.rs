@@ -10,6 +10,8 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 
 pub type P = [f64; 2];
 pub type Line = (P, P);
+/// [left, top, right, bottom]
+pub type Bounds = [f64; 4];
 
 /// Points: two places that are one.
 pub const TOUCH: f64 = 0.6;
@@ -253,7 +255,7 @@ pub fn views_of(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Res<(Vec<V
         .into_iter()
         .map(|h| View::new(h.lines, &h.arcs))
         .collect();
-    no_other_view(groups, &outline, &gone, &views, page)?;
+    no_other_view((groups, sizes), &outline, &gone, &views, page, &mut left)?;
     for view in &mut views {
         for group in groups.iter().filter(|g| g.dash && g.width < outline.width) {
             let inside = |l: &&Line| view.holds(&l.0) && view.holds(&l.1);

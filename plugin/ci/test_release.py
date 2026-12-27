@@ -142,13 +142,18 @@ def test_workflows(_):
     text = (WORKFLOWS / "plugin-release.yml").read_text(encoding="utf-8")
     assert re.search(r"^on:\n  workflow_dispatch:\npermissions: \{\}\n", text, flags=re.M)
     jobs = dict(re.findall(r"^  (\w+):\n((?:(?:    .*|  #.*)?\n)+)", text.split("\njobs:\n")[1], flags=re.M))
-    assert list(jobs) == ["check", "plugin", "draft"], list(jobs)
+    assert list(jobs) == ["check", "plugin", "page", "draft"], list(jobs)
     assert [name for name, job in jobs.items() if ": write" in job] == ["draft"]
     assert "\n    environment: release\n" in jobs["draft"] and "actions/checkout" not in jobs["draft"]
-    assert "    needs: check\n" in jobs["plugin"] and "    needs: plugin\n" in jobs["draft"]
+    assert all("    needs: check\n" in jobs[name] for name in ("plugin", "page")) and "    needs: [plugin, page]\n" in jobs["draft"]
+    # What ci.yml gives to the release has passed on Linux, Windows and macOS.
+    ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+    before, tested = ci.split("\n  tested:\n")
+    assert all(f"system: {name}-latest" in before for name in ("windows", "macos")) and "name: plugin-release\n" not in before
+    assert "    needs: [rules, pack, plugin, systems]\n" in tested and "name: plugin-release\n" in tested
     assert "--draft" in jobs["draft"] and "--verify-tag" in jobs["draft"]
     assert not re.search(r"secrets\.|gh release (edit|delete|upload)|git (tag|push)", text)
-    for file in ("plugin-release.yml", "ci.yml"):
+    for file in ("plugin-release.yml", "ci.yml", "page-tests.yml"):
         for used in re.findall(r"uses: (\S+)", (WORKFLOWS / file).read_text(encoding="utf-8")):
             assert used.startswith("./") or re.search(r"@[0-9a-f]{40}$", used), (file, used)
 

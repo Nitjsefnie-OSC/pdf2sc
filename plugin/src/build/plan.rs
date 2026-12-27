@@ -2,14 +2,19 @@
 //! opened, so that the person reads it before anything is built.
 //! Provenance: original code.
 
+use super::aside::said_aside;
+use super::beside::beside_the_views;
 use super::beyond::no_line_beyond;
 use super::chamfers::{Said, chamfers};
 use super::diameters::threads_inside;
-use super::follows::{COUNT, MIDDLE};
-use super::given::{Sizes, Turn, given};
+use super::flat::is_flat;
+use super::flat_plan::flat_plan;
+use super::follows::{COUNT, MIDDLE, WHICH};
+use super::frame::with_frame;
+use super::given::{Sizes, Turn, sizes_of};
 use super::look_hidden::{ASSUMED, bare};
 use super::look_thread::threaded;
-use super::num::{named, plain, sizes_in};
+use super::num::{named, sizes_in};
 use super::over::passed_over;
 use super::page::{P, bounds, views_of};
 use super::places::NO_SIZE;
@@ -21,10 +26,10 @@ use super::steps::Step;
 use super::threads::Tap;
 use super::turned::{hatching, turned, turned_roles, turned_view, without_marks};
 use super::unplaced::placed;
+use super::unused::{each_depth_used, left_out};
 use super::views::Chosen;
 use super::{Given, Res, Stop, stop};
-use crate::file::{About, File, Kind, Projection};
-use crate::short;
+use crate::file::{File, Kind, Projection};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -38,6 +43,8 @@ pub struct Plan {
     pub assumed: Vec<String>,
     /// The lines that are passed over, though they could be edges.
     pub over: Vec<String>,
+    /// The one closed shape in other lines is the frame of the sheet.
+    pub framed: bool,
     pub steps: Vec<Step>,
     /// The sizes of the drawing that the builder went by.
     pub sizes: Vec<usize>,
@@ -56,86 +63,6 @@ pub struct Plan {
 
 /// More slanted lines than this in a view of a plate or a block are the hatching of a section.
 const HATCH: usize = 4;
-
-/// The sizes that the steps go by.
-fn used_in(steps: &[Step]) -> BTreeSet<usize> {
-    let texts = steps.iter().map(|s| s.1.to_string());
-    texts
-        .flat_map(|t| sizes_in(&t).collect::<Vec<_>>())
-        .collect()
-}
-
-/// Every depth has to be that of a hole, or say it once more.
-fn each_depth_used(sizes: &[Given], steps: &[Step]) -> Res<()> {
-    let used = used_in(steps);
-    let deep = || sizes.iter().filter_map(|s| Some((s, s.depth.as_ref()?)));
-    let known = |s: &Given, value: f64| {
-        let same = |o: &Given| (o.kind, o.value) == (s.kind, s.value);
-        deep().any(|(o, d)| used.contains(&d.size) && d.value == value && same(o))
-    };
-    match deep().find(|(s, d)| !known(s, d.value)) {
-        None => Ok(()),
-        Some((s, d)) => {
-            let about = format!("{{{}}} at {}", d.size, s.name());
-            Err(stop("a depth that no hole of the part has", &about))
-        }
-    }
-}
-
-/// What stands in the file and is not built.
-fn left_out(
-    file: &File,
-    chosen: &Chosen,
-    sizes: &[Given],
-    aside: &[(Given, bool)],
-    steps: &[Step],
-) -> Vec<String> {
-    let mut out = chosen.told.clone();
-    for (i, d) in file.dimensions.iter().enumerate() {
-        if sizes.iter().any(|s| s.size == i) || chosen.skip.contains(&i) {
-            continue;
-        }
-        let text = plain(&short(d.text.as_deref().unwrap_or(""), 60));
-        if d.kind == Kind::Note && d.about != Some(About::Depth) {
-            out.push(format!("the note \"{text}\""));
-        }
-    }
-    // Only at a hole THRU says something that the builder goes by.
-    for s in sizes
-        .iter()
-        .filter(|s| s.through && s.kind != Kind::Diameter)
-    {
-        out.push(format!("\"THRU\" beside {}", s.name()));
-    }
-    for s in sizes {
-        if let Some(words) = &s.other {
-            out.push(format!("\"{}\" beside {}", short(words, 60), s.name()));
-        }
-    }
-    if !aside.is_empty() {
-        let all: Vec<String> = aside.iter().map(|s| s.0.name()).collect();
-        let what = "which the drawing has for reference only";
-        out.push(format!("{}, {what}", all.join(", ")));
-        let deep = aside.iter().filter(|s| s.0.depth.is_some());
-        out.extend(deep.map(|s| format!("a depth of {}", s.0.name())));
-    }
-    let used = used_in(steps);
-    let all = sizes
-        .iter()
-        .flat_map(|s| [Some(s.size), s.depth.as_ref().map(|d| d.size)]);
-    let idle: Vec<String> = all
-        .flatten()
-        .filter(|i| !used.contains(i))
-        .map(|i| format!("{{{i}}}"))
-        .collect();
-    if !idle.is_empty() {
-        out.push(format!(
-            "a change of {}: that follows from the other sizes, and the part does not go by it",
-            idle.join(", ")
-        ));
-    }
-    out
-}
 
 /// With more steps than this the part is built with fewer of the dimensions that only carry a tolerance: one click has
 /// room for only so many calls, and the part comes first.
@@ -163,8 +90,10 @@ fn drawn(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
 }
 
 fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
-    let turn = Turn::new(file.drawing.turn)?;
-    let mut all = given(file, &turn, &chosen.skip)?;
+    let d = &file.drawing;
+    let turn = Turn::new(d.turn)?;
+    let is_flat = is_flat(file, &chosen.groups);
+    let mut all = sizes_of(file, &turn, &chosen.skip, is_flat)?;
     for s in all
         .used
         .iter_mut()
@@ -174,8 +103,12 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
             s.own = None;
         }
     }
+    if is_flat {
+        let per_mm = scale(d).map(|by| 1.0 / by);
+        return flat_plan(file, chosen, &all, per_mm);
+    }
     match made(file, chosen, first, &turn, all.clone()) {
-        Err(why) if [NO_SIZE, COUNT, MIDDLE].contains(&why.rule.as_str()) => {
+        Err(why) if [NO_SIZE, COUNT, MIDDLE, WHICH].contains(&why.rule.as_str()) => {
             // What stops the part with them says more, unless it is about the lengths again.
             let again = ["place", "add up", "length"];
             by_reference(file, chosen, first, &turn, &all).map_err(|other| {
@@ -284,7 +217,9 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let threads = threaded(&views, &sizes);
     let cut = section.map(|s| s.view).or(hatched);
     no_line_beyond(groups, &views, page, cut.is_some())?;
-    each_depth_used(&sizes, &draft.steps)?;
+    if side.is_none() {
+        each_depth_used(&sizes, &draft.steps)?;
+    }
     let over = passed_over(groups, &known, &views, &threads, cut)?;
     assumed.extend(draft.assumed);
     if side.is_some() {
@@ -293,15 +228,20 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             s.other = s.other.take().or(s.centered.take());
         }
     }
-    let mut not = left_out(file, chosen, &sizes, &all.aside, &draft.steps);
-    not.extend(left.told());
+    let aside = said_aside(&views, &all.aside, side.is_some())?;
+    let mut not = left_out(file, chosen, &sizes, aside, &draft.steps);
+    not.extend(draft.not);
+    let beside = beside_the_views(&left.loose, &known, &views, &threads, page);
+    let framed = left.framed();
+    let left = left.told(page).into_iter().chain(beside);
+    not.extend(left.map(|text| on_part(&text, d)));
     let taps = sizes.iter().filter_map(|s| Some((s.size, s.tap.clone()?)));
     let sheet = Sheet::new(groups, views, &sizes, side, section);
-    // The first line says what the body is; a hole or a window has sides that some view would show as hidden.
-    if side.is_none() && draft.will.len() > 1 && bare(&sheet) {
+    if bare(&sheet) {
         assumed.push(ASSUMED.into());
     }
     Ok(Plan {
+        framed,
         not,
         over,
         assumed,
@@ -377,7 +317,7 @@ impl Plan {
         [
             format!("Will be built: {}.", list(&self.will)),
             assumed,
-            not,
+            with_frame(not, self.framed),
         ]
     }
 

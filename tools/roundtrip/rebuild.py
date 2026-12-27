@@ -3,12 +3,13 @@ gets only what read.mjs found in the PDF: the shape from the outlines, every siz
 Anything else ends with NotBuilt and its reason. Third-angle projection. Original code."""
 
 import math
+from itertools import groupby
 
 from corners import outline, spot
 from explain import explained, hidden_too
 from left_over import no_line_beyond, no_open_side, no_other_view
 from linework import NotBuilt, View, near, outer_loop, views_of, whole
-from places import RUNS, Solver, roles
+from places import RUNS, Solver, depth_of, roles
 from score import circle
 from shape import VIEWS
 from windows import crossings, goes_through, windows_of
@@ -174,8 +175,7 @@ def turned(got, side, ends):
     if {r for _, r in known} - shown:
         raise NotBuilt("a diameter that the side view does not show")
     solver.all_reached()
-    if solver.depths:
-        raise NotBuilt("a depth that no hole of the part has")
+    each_depth_is_a_bore(solver, hollows)
     open_ends = len(at_axis) == len(stops) - 1
     if any(s["words"] == "THRU" for s in solver.sizes) and not open_ends:
         raise NotBuilt("THRU at a turned part without a bore from end to end")
@@ -188,6 +188,30 @@ def turned(got, side, ends):
         name = script.sketch(polygon(points))
         script.steps.append(("solid.revolve", {"sketch": name, "profiles": "all", "axis": "X", "operation": "cut" if k else "new", **({} if k else {"body_name": BODY})}))
     return "turned part", script.steps, BODY
+
+
+def each_depth_is_a_bore(solver, hollows):
+    """A depth has to be how far a bore goes from an end of the part where it is open. The part goes by the lengths."""
+    side = solver.views[0]
+    left, right = (solver.true(side, 0, x)[1] for x in (side.x0, side.x1))
+    bore = [(h[1], h[2]) for h in hollows if h[0][1] == 0 and h[3][1] == 0]
+    seen = []  # the bore from each end, as far as it hangs together: [(place, diameter)]
+    for end, pieces in ((left, bore), (right, [(q, p) for p, q in reversed(bore)])):
+        path, at = [], end
+        for p, q in pieces:
+            if not near(p[0], at, 1e-6):
+                break
+            path, at = path + [(p[0], 2 * p[1]), (q[0], 2 * q[1])], q[0]
+        seen.append((end, path))
+
+    def fits(d, wide):
+        """From one of the ends, the first piece with this diameter."""
+        first = [(end, next((list(g) for same, g in groupby(path, key=lambda p: near(p[1], wide, 1e-6)) if same), None)) for end, path in seen]
+        return any(g and near(abs(g[-1][0] - end), depth_of(d), 1e-6) for end, g in first)
+
+    for d in solver.depths:
+        if not any(fits(d, s["value"]) for s in solver.sizes if s["kind"] == "diameter" and math.dist(s["at"], d["at"]) < 1):
+            raise NotBuilt("a depth that no hole of the part has")
 
 
 # --- plates and stepped blocks

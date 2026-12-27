@@ -5,6 +5,7 @@
 use super::chamfers::Edge;
 use super::corners::{Side, Spot};
 use super::diameters::Diameters;
+use super::follows::on_a_turned_part;
 use super::num::Num;
 use super::page::{Group, Line, Role, TOUCH, View, dist, near};
 use super::places::Solver;
@@ -123,6 +124,29 @@ fn polygon(places: Vec<[Num; 2]>) -> Vec<Side> {
         .collect()
 }
 
+/// Whether a bore with this diameter ends so far from an end of the part where it is open. The part goes by the lengths of
+/// the drawing, and a depth only says one of them once more. `ends`: where the part begins and ends.
+fn is_so_deep(bore: &[Vec<[Num; 2]>], ends: [f64; 2], wide: f64, depth: f64) -> bool {
+    let is = |p: &&[Num; 2]| (p[1].value * 2.0 - wide).abs() < 1e-6;
+    let near_depth = |end: f64, floor: Option<&[Num; 2]>| {
+        floor.is_some_and(|p| ((p[0].value - end).abs() - depth).abs() < 1e-6)
+    };
+    // The first piece with this diameter, as it is seen from that end.
+    bore.iter().any(|places| {
+        let opens =
+            |p: Option<&[Num; 2]>, end: f64| p.is_some_and(|p| (p[0].value - end).abs() < 1e-6);
+        let from_left = places.iter().skip_while(|p| !is(p)).take_while(is).last();
+        let from_right = places
+            .iter()
+            .rev()
+            .skip_while(|p| !is(p))
+            .take_while(is)
+            .last();
+        opens(places.first(), ends[0]) && near_depth(ends[0], from_left)
+            || opens(places.last(), ends[1]) && near_depth(ends[1], from_right)
+    })
+}
+
 /// `alone`: no view shows an end of it, so that dashed lines could be anything. `chamfers`: the edges that a note is for.
 pub fn turned(
     groups: &[Group],
@@ -136,6 +160,7 @@ pub fn turned(
     let mut solver = Solver::new(views, sizes)?;
     chamfers.iter().for_each(|c| c.step(&mut solver, &[0]));
     solver.solve()?;
+    let not = on_a_turned_part(&solver)?;
     let known = Diameters::new(groups, side, sizes, alone)?;
     // The true radius of a side at a true place: only its two ends have a size, a cone runs straight between.
     let along = |a: [f64; 2], b: [f64; 2], place: &Num| -> Res<Num> {
@@ -263,7 +288,19 @@ pub fn turned(
         let rule = "THRU at a turned part without a bore from end to end";
         return Err(stop(rule, &s.name()));
     }
+    let ends = [outer.first(), outer.last()].map(|p| p.map_or(0.0, |p| p[0].value));
+    for s in sizes {
+        if let Some(d) = s
+            .depth
+            .as_ref()
+            .filter(|d| !is_so_deep(&bore, ends, s.value, d.value))
+        {
+            let about = format!("{{{}}} at {}", d.size, s.name());
+            return Err(stop("a depth that no hole of the part has", &about));
+        }
+    }
     let mut draft = Draft::new("turned part");
+    draft.not = not;
     let mut script = Script::new(sizes);
     let closed = |mut places: Vec<[Num; 2]>| {
         if let (Some(first), Some(last)) = (places.first().cloned(), places.last().cloned()) {

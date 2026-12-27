@@ -5,7 +5,7 @@ use super::Stop;
 use super::chamfers::OTHER_COUNT;
 use super::cut::NOT_ONE;
 use super::diameters::TOO_CLOSE;
-use super::follows::{COUNT, MIDDLE};
+use super::follows::{COUNT, MIDDLE, WHICH};
 use super::look_thread::EITHER;
 use super::num::named;
 use super::round_sizes::ONE_OF_MORE;
@@ -50,6 +50,9 @@ fn advice(rule: &str) -> &'static str {
         "a view in another kind of line" => {
             "It stands in line with a view, but its lines are not of the kind that the sizes point at. The builder takes the lines of one kind for the edges of the part."
         }
+        "more lines close to each other than the builder can look through" => {
+            "Between them could be a view of the part. A large table or a picture made of lines can be the reason."
+        }
         "a view that touches the frame of the sheet" => {
             "What touches the frame is taken for a part of the sheet, and this stands in line with a view."
         }
@@ -63,7 +66,7 @@ fn advice(rule: &str) -> &'static str {
             "It says how far two places are apart, and no other size ties them to the rest of the part. Is a size missing? If it is only for reference, say so on the web page."
         }
         "a depth that no hole of the part has" => {
-            "The builder takes a depth only for a round hole that a view shows as a circle. Look on the web page at what the depth belongs to."
+            "The builder takes a depth only for a round hole that a view shows as a circle, and for a bore that ends so deep. Look on the web page at what the depth belongs to."
         }
         "a diameter off the middle of a turned part" => {
             "The part looks like a turned one, and this round is not around its middle: a hole across it is more than the builder knows."
@@ -95,8 +98,9 @@ fn advice(rule: &str) -> &'static str {
         COUNT => {
             "Which places have it? Correct how many times it is there, or mark the size at each of them on the web page."
         }
+        WHICH => "Which places have it? Mark the size at each of them on the web page.",
         MIDDLE => {
-            "The builder takes only the middle of the whole view, when the two sides lie evenly about it. Mark on the web page how far one side is from an edge."
+            "The builder takes only the middle of the whole view, when the two sides lie evenly about it. Look at the word on the drawing. When another middle is meant, take the word out of what stands beside the size on the web page, and mark there how far one side is from an edge."
         }
         EITHER => {
             "Which hole has this thread? Mark the one without a size as a diameter on the web page: with the drill when it has the thread, else with its own size."
@@ -118,6 +122,18 @@ fn advice(rule: &str) -> &'static str {
             "Do all of them have this size? If so, write on the web page how many times it is there. If not, mark the size of each one."
         }
         "an angle" => "The builder goes by lengths and rounds only.",
+        "a corner without a size" | "a hole without a place" => {
+            "Open the drawing on the web page again: the page asks for what is missing."
+        }
+        "a size that ends at no edge" => {
+            "The builder cannot know what it measures. Open the drawing on the web page again."
+        }
+        "a hole without a size of its own" | "a size for another number of holes" => {
+            "Which holes have which size? Open the drawing on the web page again: it asks for each hole."
+        }
+        "a hole that does not go through a flat part" => {
+            "One view does not show the bottom of a hole. Build the part without it, and cut the hole yourself."
+        }
         NO_DEPTH_AT_ALL => {
             "Does it go through, or how deep is it? Say it on the web page: type THRU as what stands beside its number, or behind the thread in its note, or mark a note about its depth."
         }

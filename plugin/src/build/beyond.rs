@@ -11,7 +11,7 @@ use super::{Res, stop};
 const INSIDE: f64 = 2.0;
 
 /// How much of a line lies inside of a view.
-fn inside((a, b): Line, v: &View) -> f64 {
+pub fn inside((a, b): Line, v: &View) -> f64 {
     let (mut from, mut to) = (0.0_f64, 1.0_f64);
     for (k, low, high) in [(0, v.x0, v.x1), (1, v.y0, v.y1)] {
         let way = b[k] - a[k];

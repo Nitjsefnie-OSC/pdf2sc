@@ -5,14 +5,21 @@
 //! docs/results.md.
 
 pub mod advice;
+pub mod aside;
+pub mod beside;
 pub mod beyond;
+pub mod bridges;
 pub mod chamfers;
+pub mod closed;
 pub mod corners;
 pub mod counts;
 pub mod cut;
 pub mod diameters;
 pub mod ends;
 pub mod explain;
+pub mod flat;
+pub mod flat_holes;
+pub mod flat_plan;
 pub mod floors;
 pub mod follows;
 pub mod frame;
@@ -22,6 +29,8 @@ pub mod look;
 pub mod look_hidden;
 pub mod look_middle;
 pub mod look_thread;
+pub mod meets;
+pub mod net;
 pub mod num;
 pub mod outer;
 pub mod over;
@@ -42,6 +51,7 @@ pub mod threads;
 pub mod tolerances;
 pub mod turned;
 pub mod unplaced;
+pub mod unused;
 pub mod views;
 pub mod walls;
 pub mod windows;
@@ -49,7 +59,7 @@ pub mod windows;
 use crate::file::Kind;
 use num::Num;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Why the part is not built.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -163,6 +173,8 @@ pub struct Draft {
     pub will: Vec<String>,
     /// What follows from the sheet though no number says it.
     pub assumed: Vec<String>,
+    /// What the sheet says and the builder does not use or cannot check.
+    pub not: Vec<String>,
     /// Plain names for the sizes, from what they are on the part.
     pub roles: BTreeMap<usize, String>,
     pub steps: Vec<steps::Step>,
@@ -177,11 +189,20 @@ impl Draft {
             kind,
             will: Vec::new(),
             assumed: Vec::new(),
+            not: Vec::new(),
             roles: BTreeMap::new(),
             steps: Vec::new(),
             tolerated: Vec::new(),
             holes: 0,
         }
+    }
+
+    /// The sizes that stand in a formula of the steps.
+    fn sizes_in_steps(&self) -> BTreeSet<usize> {
+        let texts = self.steps.iter().map(|s| s.1.to_string());
+        texts
+            .flat_map(|t| num::sizes_in(&t).collect::<Vec<_>>())
+            .collect()
     }
 
     fn next_hole(&mut self) -> usize {

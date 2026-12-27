@@ -25,7 +25,7 @@ fn from_line(p: P, (a, b): Line) -> (f64, f64) {
 
 /// Whether a line is drawn for this size: its dimension line, whole or in pieces, one of its extension lines, or its
 /// leader. That it only lies in line with a mark says nothing.
-fn drawn_for(s: &Given, line: Line) -> bool {
+pub fn drawn_for(s: &Given, line: Line) -> bool {
     if let (Kind::Angle, &[corner, p, q]) = (s.kind, s.points.as_slice()) {
         // Its two sides run from the corner to behind its round line.
         let on = |e: P| {
@@ -55,7 +55,7 @@ fn drawn_for(s: &Given, line: Line) -> bool {
 }
 
 /// Whether an arc goes on along the round that this size stands at, to its arrow; or is the round line of an angle.
-fn goes_on(s: &Given, c: &Arc) -> bool {
+pub fn goes_on(s: &Given, c: &Arc) -> bool {
     if let (Kind::Angle, &[corner, p, _]) = (s.kind, s.points.as_slice()) {
         return dist(corner, c.centre) < 1.0 && near(dist(corner, p), c.radius, 1.0);
     }
@@ -70,7 +70,7 @@ fn round_thread(t: &Threaded, c: &Arc) -> bool {
     dist(t.middle, c.centre) < 1.0 && t.drawn - 0.6 < c.radius && c.radius < t.outside + 0.6
 }
 
-fn leads_to_thread(t: &Threaded, (a, b): Line) -> bool {
+pub fn leads_to_thread(t: &Threaded, (a, b): Line) -> bool {
     let at =
         |p: P, q: P| dist(t.middle, p) < t.outside + 1.0 && dist(t.middle, q) > 3.0 * t.outside;
     at(a, b) || at(b, a)

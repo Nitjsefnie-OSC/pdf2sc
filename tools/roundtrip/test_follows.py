@@ -1,10 +1,10 @@
 """What a sheet says without a number of its own, built in SolidCraft (#74, #90 to #93): python3 test_follows.py <package folder>
 <scratch folder>
 
-The made-up shop sheet is changed: thread holes in pieces, 2X at one of two equal ribs, CENTERED, no height of the middle of a
+The made-up shop sheet is changed: thread holes in pieces, 2X at one of two equal ribs or feet, CENTERED, no height of the middle of a
 round, a depth only at its dimension line, a cut beside the middle of the hole, no hidden lines. It is the same part each
-time, so it has to have the volume of shop.py, its box and its holes. What is not shown anywhere builds nothing. Original
-code. The same changes without SolidCraft: plugin/tests/follows.rs."""
+time, so it has to have the volume of shop.py, its box and its holes. A block with three equal steps has one size for all of them. What is not shown anywhere builds nothing,
+and neither does a word or a count that the drawing contradicts. Original code. The same changes without SolidCraft: plugin/tests/follows.rs."""
 
 import concurrent.futures
 import copy
@@ -21,7 +21,7 @@ from test_sheet import BUILD, HOLES, LISTED, MEASURE, has_its_holes, is_the_part
 
 # The sizes of the sheet by where their dimension line begins: the page numbers them in the order in which it reads them, and
 # that can change.
-LENGTHS = {"total height": (594, 516), "middle height": (136, 534), "first gap": (690, 670), "rib": (744, 670), "slot": (780, 670), "other rib": (816, 670), "foot": (505.36, 670)}
+LENGTHS = {"total height": (594, 516), "middle height": (136, 534), "first gap": (690, 670), "rib": (744, 670), "slot": (780, 670), "other rib": (816, 670), "foot": (505.36, 670), "left foot": (190, 670)}
 OTHERS = {"wide end": ("text", "Ø.750"), "bore": ("text", "Ø.406"), "depth": ("about", "depth")}
 
 
@@ -63,6 +63,12 @@ def one_count(file):
     without(file, "other rib")
 
 
+def one_foot(file):
+    """The rib slopes beside the foot, so only one end of this size has a line across."""
+    by(file, "left foot")["count"] = 2
+    without(file, "foot")
+
+
 def centered(file):
     by(file, "slot")["words"] = "CENTERED AS SHOWN"
     without(file, "first gap")
@@ -100,8 +106,8 @@ def no_hidden_lines(file):
     file["drawing"]["lines"] = [g for g in file["drawing"]["lines"] if g["dash"] != "dash"]
 
 
-CHANGES = (holes_in_pieces, one_count, centered, no_middle, depth_at_its_line, cut_beside, no_hidden_lines)
-SAID = {one_count: "counts for 2 equal places", centered: "is CENTERED", no_middle: "lies one radius", no_hidden_lines: "the drawing shows no hidden lines"}
+CHANGES = (holes_in_pieces, one_count, one_foot, centered, no_middle, depth_at_its_line, cut_beside, no_hidden_lines)
+SAID = {one_count: "counts for 2 equal places of the view from the right", one_foot: "counts for 2 equal places of the front view", centered: "is CENTERED", no_middle: "lies one radius", no_hidden_lines: "the drawing shows no hidden lines"}
 
 
 def same_part(host, changes):
@@ -153,11 +159,50 @@ def some_hidden_lines(file):
             g["lines"] = [[0, 0, 1, 0]] if not g["lines"] else [ln for ln in g["lines"] if abs(ln[0] - 343) > 0.01]
 
 
+def rib_centered(file):
+    """All sizes are there, and the drawing contradicts the word."""
+    by(file, "rib")["words"] = "CENTERED"
+
+
+def five_ribs(file):
+    by(file, "rib")["count"] = 5
+
+
+def stairs(host):
+    """Three steps of 20 x 10 mm, 15 deep, 5 points for a mm: 3X 20 at the first one, and the total width. The second and the
+    third step share an end that has no size yet, which stopped the whole plugin."""
+    file = example("plate-with-lines")
+    like, lines = file["dimensions"][0], [[200, y, 500, y] for y in (200, 275, 500)]
+    lines += [[x, 200, x, 275] for x in (200, 300, 400, 500)] + [[500, 500, 500, 350]]
+    for i in range(3):
+        x, y = 200 + 100 * i, 450 - 50 * i
+        lines += [[x, y, x + 100, y], [x, y + 50, x, y]]
+    file["drawing"].update(lines=[{"width": 1.4, "dash": "none", "lines": lines, "arcs": []}], scale=None)
+    sizes = [(20, 3, [[200, 520], [300, 520]]), (60, 1, [[200, 540], [500, 540]]), (15, 1, [[520, 200], [520, 275]])]
+    sizes += [(10 * i, 1, [[500 + 20 * i, 500], [500 + 20 * i, 500 - 50 * i]]) for i in (1, 2, 3)]
+    file["dimensions"] = [
+        {**like, "id": f"d{n}", "key": f"{n:016x}", "kind": "length", "text": str(mm), "value": mm, "count": count, "words": None, "points": points}
+        for n, (mm, count, points) in enumerate(sizes, 1)
+    ]
+    r, error = host.run(opened(file), BUILD, MEASURE)
+    assert error is None, error
+    said = r[1]["status"]
+    body = the_one(r[2], said)
+    assert "counts for 3 equal places of the front view" in said, said
+    box = [b - a for a, b in zip(body["bbox"]["min"], body["bbox"]["max"])]
+    assert max(abs(a - b) for a, b in zip(box, (60, 30, 15))) < 1e-6, box
+    assert abs(body["volume_mm3"] - 20 * (10 + 20 + 30) * 15) < 1e-3, body
+    return "three equal steps with one size"
+
+
 JOBS = [lambda h, c=c: same_part(h, (c,)) for c in CHANGES]
 JOBS.append(lambda h: same_part(h, CHANGES))
+JOBS.append(stairs)
 # No view shows how deep the blind hole is, neither the section, which is cut beside it, nor a hidden line.
 JOBS.append(lambda h: nothing_built(h, "shop-sheet", a_floor_that_no_view_shows, "shows no hidden lines"))
 JOBS.append(lambda h: nothing_built(h, "shop-sheet", some_hidden_lines, "lacks a hidden line of the part"))
+JOBS.append(lambda h: nothing_built(h, "shop-sheet", rib_centered, "a size that is CENTERED"))
+JOBS.append(lambda h: nothing_built(h, "shop-sheet", five_ribs, "5 times, and 2 in the view from the right"))
 
 
 def main(package, scratch, workers=4):

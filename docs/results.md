@@ -78,6 +78,7 @@ Since #78 the plugin asks about a side that no view shows, and about everything 
 - **All 12 that are refused now have the same reason:** two views with nothing but straight sides, which would also fit a wedge. Among them are the two plain plates.
 - The 5 other parts were three-cornered bars that came out square: 1, 2 and 3 mm wide and 80 long, 6 wide and 300 long, 12 wide and 600 long.
 - The test builder gave the same verdict as the plugin on every one of these sheets, the test drawings aside, which only the plugin gets.
+- **The rule for views in other widths of line cost none of these sheets.** It was made wider after a review: an edge inside of such a view hid it. Measured again on the same 360 made-up sheets and the test drawings, with the same numbers. None of these sheets has such a view; that is tested with made-up lines only.
 - **The other tables on this page are from before #78.** The score of the library would have more refusals now. It was not measured again.
 
 ## The search for another part

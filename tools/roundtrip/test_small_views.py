@@ -186,6 +186,43 @@ class Lines(unittest.TestCase):
         self.assertEqual(asked(self.with_lines(0.5, end)), "a view in another kind of line")
         self.assertIsNone(asked(self.with_lines(0.5, lines_of([(500, 300), (560, 330), (500, 330)]))), "in line with nothing")
 
+    def test_an_edge_inside_of_such_a_view_does_not_hide_it(self):
+        high = 40 * SCALE / 2
+        low, top, step = 400 + high, 400 - high, 400 + high / 4
+        end = lines_of([(500, low), (500, top), (530, top), (530, step), (560, step), (560, low)])
+        rib = [((510, step), (510, top), False), ((510, top), (530, top), False), ((530, top), (530, step), False), *lines_of([(500, step), (560, step), (560, low), (500, low)])]
+        asks = "a view in another kind of line"
+        self.assertEqual(asked(self.with_lines(0.5, [*end, ((530, step), (500, step), False)])), asks, "an edge from its corner")
+        self.assertEqual(asked(self.with_lines(0.5, [*end, ((530, step), (515, step), False)])), asks, "an edge with a loose end")
+        self.assertEqual(asked(self.with_lines(0.5, rib)), asks, "a rib on the middle of a longer side")
+        two = self.with_lines(0.5, end[:3])
+        two["drawn"].append({"width": 0.7, "chain": False, "lines": end[3:], "arcs": []})
+        self.assertEqual(asked(two), asks, "in two widths")
+        self.assertIsNone(asked(self.with_lines(0.5, end[:5])), "not closed")
+
+    def test_a_size_with_outlined_arrows_is_no_view(self):
+        """A dimension line over the whole height of a view between two closed arrows, from tip to tip and from base to base."""
+        low, top = 400 + 40 * SCALE / 2, 400 - 40 * SCALE / 2
+        arrows = [*lines_of([(560, top), (558, top + 10), (562, top + 10)]), *lines_of([(560, low), (558, low - 10), (562, low - 10)])]
+        for a, b in ((top, low), (top + 10, low - 10)):
+            size = [*arrows, ((560, a), (560, b), False)]
+            self.assertIsNone(asked(self.with_lines(0.5, size)))
+        end = lines_of([(500, low), (500, top), (530, top), (530, 400), (545, 400), (545, low)])
+        self.assertEqual(asked(self.with_lines(0.5, [*size, *end, ((530, 400), (500, 400), False)])), "a view in another kind of line", "a view beside it")
+
+    def test_a_view_that_the_lines_of_its_size_touch_is_seen(self):
+        """Extension lines that begin at its corners and end at the dimension line, below, above and beside it."""
+        low, top = 400 + 40 * SCALE / 2, 400 - 40 * SCALE / 2
+        end = lines_of([(500, low), (500, top), (530, top), (530, 400), (545, 400), (545, low)])
+        size = lambda a, b, off: [(a, (a[0] + off[0], a[1] + off[1]), False), (b, (b[0] + off[0], b[1] + off[1]), False), ((a[0] + off[0], a[1] + off[1]), (b[0] + off[0], b[1] + off[1]), False)]
+        below, above, beside = size((500, low), (545, low), (0, 20)), size((500, top), (530, top), (0, -20)), size((545, 400), (545, low), (20, 0))
+        for more in (below, above, beside, [*below, *above, *beside]):
+            self.assertEqual(asked(self.with_lines(0.5, [*end, *more])), "a view in another kind of line")
+        self.assertIsNone(asked(self.with_lines(0.5, below)), "the size alone")
+        outer, inner = (lines_of([(d, d), (1190 - d, d), (1190 - d, 842 - d), (d, 842 - d)]) for d in (10, 24))
+        marks = [((10, y), (24, y), False) for y in (top, low)]
+        self.assertIsNone(asked(self.with_lines(0.5, [*outer, *inner, *marks])), "a frame with two marks in line with a view")
+
     def test_lines_that_go_on_beyond_a_view(self):
         top = 150 - 30 * SCALE / 2
         across = lambda x: [((x, top - 10), (x, top + 40), True)]
@@ -213,6 +250,28 @@ class Sizes(unittest.TestCase):
             build(self.shaft(notes=["x 9 DEEP"]))
         with self.assertRaisesRegex(NotBuilt, "THRU"):
             build(self.shaft(("diameter", 20, [(400, 300), (350, 350), (300, 300)], "THRU")))
+
+    def test_the_depth_of_a_bore_is_its_length(self):
+        """A section of 38 x 44 with a bore of 20 that is 14 deep, and one of 10 in its floor down to 30, from the left or the right."""
+        def bored(turned, text, wide):
+            x = lambda mm: 390 - 5 * mm if turned else 200 + 5 * mm
+            level = lambda a, b, r: [((x(a), 300 + 5 * r), (x(b), 300 + 5 * r), False), ((x(a), 300 - 5 * r), (x(b), 300 - 5 * r), False)]
+            across = lambda a, r: ((x(a), 300 - 5 * r), (x(a), 300 + 5 * r), False)
+            edges = [*level(0, 38, 22), *level(0, 14, 10), *level(14, 30, 5), across(0, 22), across(38, 22), across(14, 10), across(30, 5)]
+            size = lambda kind, value, points: {"kind": kind, "about": None, "value": value, "count": 1, "words": "", "points": points, "at": points[0]}
+            round_ = lambda mm: [(300 + 2.5 * mm, 300), (300, 300 + 2.5 * mm), (300 - 2.5 * mm, 300)]
+            page = self.shaft()
+            page["drawn"] = [{"width": 1.4, "lines": edges, "arcs": []}, {"width": 0.5, "lines": [((240, 205), (260, 225), False)], "arcs": []}]
+            page["read"]["sizes"] = [size("length", mm, [(x(0), 440), (x(mm), 440)]) for mm in (38, 14, 30)] + [size("diameter", mm, round_(mm)) for mm in (44, 20, 10)]
+            page["read"]["sizes"].append({"kind": "note", "about": "depth", "text": text, "value": None, "points": round_(wide)[:1], "at": round_(wide)[0]})
+            return build(page)[0]
+
+        for turned in (False, True):
+            for text, wide in (("x 14 DEEP", 20), ("x 30 DEEP", 10)):
+                self.assertEqual(bored(turned, text, wide), "turned part")
+            for text, wide in (("x 9 DEEP", 20), ("x 30 DEEP", 20), ("x 14 DEEP", 10), ("x 24 DEEP", 20), ("x 16 DEEP", 10), ("x 38 DEEP", 44)):
+                with self.subTest(text, wide=wide), self.assertRaisesRegex(NotBuilt, "a depth that no hole"):
+                    bored(turned, text, wide)
 
 
 if __name__ == "__main__":

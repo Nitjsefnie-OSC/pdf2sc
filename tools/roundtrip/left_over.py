@@ -1,10 +1,11 @@
 """What stands beside the views, and a side of the part that no view shows (#78): nothing that may change the part is left out
-without a word. The plugin has the same rules in heaps.rs, beyond.rs and ends.rs, where the reasons stand. Plane geometry of
-our own. Original code."""
+without a word. Which lines close a shape is in closed.py. The plugin has the same rules in heaps.rs, beyond.rs and ends.rs, where
+the reasons stand. Plane geometry of our own. Original code."""
 
 import math
 
-from linework import TOUCH, NotBuilt, arc_box, end_of, line_up, near, outlines, whole
+from closed import closed_shapes
+from linework import TOUCH, NotBuilt, arc_box, line_up, near, outlines
 from places import RUNS, place_on
 from shape import VIEWS
 from windows import covered, crossings
@@ -12,50 +13,16 @@ from windows import covered, crossings
 SAME, BESIDE, PIECE, INSIDE = 0.5, 0.25, 1.0, 2.0  # points
 
 
-def box_of(spots):
-    xs, ys = zip(*spots)
-    return min(xs), min(ys), max(xs), max(ys)
-
-
-def closed_shapes(lines, arcs):
-    """The boxes of the shapes that close by themselves, from end to end, and of whole circles."""
-    items = [((a, b), [a, b]) for a, b in lines if math.dist(a, b) > 0.05]
-    items += [((end_of(c, 0), end_of(c, c["sweep"])), arc_box(c)) for c in arcs if not whole(c)]
-    ends = sorted((tuple(p), i) for i, (both, _) in enumerate(items) for p in both)
-    group, met = list(range(len(items))), set()
-
-    def root(i):
-        while group[i] != i:
-            i = group[i]
-        return i
-
-    for n, (p, i) in enumerate(ends):
-        for m in range(n + 1, len(ends)):
-            q, k = ends[m]
-            if q[0] - p[0] > TOUCH:
-                break
-            if i != k and math.dist(p, q) < TOUCH:
-                met |= {n, m}
-                group[root(i)] = root(k)
-    loose = {root(i) for n, (_, i) in enumerate(ends) if n not in met}
-    spots = {}
-    for i, (_, all_) in enumerate(items):
-        spots.setdefault(root(i), []).extend(all_)
-    boxes = [box_of(s) for i, s in spots.items() if i not in loose] + [box_of(arc_box(c)) for c in arcs if whole(c)]
-    return [b for b in boxes if b[2] - b[0] > TOUCH and b[3] - b[1] > TOUCH]
-
-
 def no_other_view(got, views):
-    """A view that is drawn in another kind of line than the others is none for the builder: that is a question."""
+    """A view that is drawn in other kinds of line than the others is none for the builder: that is a question."""
     width = outlines(got)[0]
+    boxes = [(v.x0, v.y0, v.x1, v.y1) for v in views]
     holds = lambda v, b: v.x0 - 1 < b[0] and b[2] < v.x1 + 1 and v.y0 - 1 < b[1] and b[3] < v.y1 + 1
-    for group in got["drawn"]:
-        for dash in (False, True):
-            if group["width"] == width and not dash:
-                continue
-            shapes = closed_shapes([(a, b) for a, b, d in group["lines"] if d == dash], [c for c in group["arcs"] if c["dash"] == dash])
-            if any(line_up((v.x0, v.y0, v.x1, v.y1), b) for b in shapes if not any(holds(v, b) for v in views) for v in views):
-                raise NotBuilt("a view in another kind of line")
+    for chain, dash in ((False, False), (False, True), (True, True)):
+        groups = [g for g in got["drawn"] if bool(g.get("chain")) == chain and (dash or g["width"] != width)]
+        shapes = closed_shapes([(a, b) for g in groups for a, b, d in g["lines"] if d == dash], [c for g in groups for c in g["arcs"] if c["dash"] == dash], boxes)
+        if any(line_up((v.x0, v.y0, v.x1, v.y1), b) for b in shapes if not any(holds(v, b) for v in views) for v in views):
+            raise NotBuilt("a view in another kind of line")
 
 
 def inside(a, b, v):

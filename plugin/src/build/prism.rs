@@ -104,7 +104,7 @@ pub fn prism(
         "plate"
     };
     let mut draft = Draft::new(kind);
-    draft.assumed = follows;
+    (draft.assumed, draft.not) = follows;
     part.told(&mut draft, front, stepped)?;
     let (mut floors, mut open) = (Vec::new(), Vec::new());
     let mut in_section = Vec::new();

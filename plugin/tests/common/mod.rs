@@ -3,10 +3,12 @@
 #![allow(dead_code)] // each test program uses a part of it
 
 pub mod sheet;
+pub mod shop;
 
 use pdf2sc_plugin::design::Parameter;
 use pdf2sc_plugin::file::read;
 use pdf2sc_plugin::kept::Kept;
+use pdf2sc_plugin::part;
 use pdf2sc_plugin::table::{self, Row};
 use serde_json::{Value, json};
 
@@ -34,12 +36,6 @@ pub fn open(file: &Value, design: &[Parameter]) -> (Kept, Vec<Row>) {
     table::start(&mut kept, design);
     let rows = table::rows(&kept, design);
     (kept, rows)
-}
-
-/// What the panel says about the part.
-pub fn told(file: &Value) -> String {
-    let (kept, rows) = open(file, &[]);
-    pdf2sc_plugin::part::lines(&kept, &rows).join("\n")
 }
 
 /// The line that begins so.
@@ -132,4 +128,62 @@ pub fn depth(file: &mut Value, text: &str, of: usize) {
     note["text"] = json!(text);
     note["belongs_to"] = all[of]["id"].clone();
     all.push(note);
+}
+
+/// What the panel says about the part.
+pub fn told(file: &Value) -> String {
+    let (kept, rows) = open(file, &[]);
+    part::lines(&kept, &rows).join("\n")
+}
+
+pub fn built(file: &Value, words: &str) {
+    let text = told(file);
+    assert!(
+        text.starts_with("Will be built: ") && text.contains(words),
+        "{words}: {text}"
+    );
+}
+
+pub fn asked(file: &Value, words: &str) {
+    let text = told(file);
+    assert!(
+        text.starts_with("The part cannot be built: ") && text.contains(words),
+        "{words}: {text}"
+    );
+}
+
+pub fn lines_of(points: &[[f64; 2]]) -> Vec<[f64; 4]> {
+    let next = |i: usize| points[(i + 1) % points.len()];
+    let line = |(i, p): (usize, &[f64; 2])| [p[0], p[1], next(i)[0], next(i)[1]];
+    points.iter().enumerate().map(line).collect()
+}
+
+pub fn rectangle(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<[f64; 4]> {
+    lines_of(&[[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
+}
+
+/// A sheet without a line and without a size.
+pub fn sheet() -> Value {
+    let mut file = plate_with_lines();
+    file["drawing"]["lines"] = json!([]);
+    file["drawing"]["scale"] = json!(null);
+    file["dimensions"] = json!([]);
+    file
+}
+
+/// A shaft of Ø20 x 60 from its side, 5 points for a mm.
+pub fn shaft() -> Value {
+    let mut file = sheet();
+    let side = rectangle(200.0, 250.0, 500.0, 350.0);
+    draw(&mut file, 1.4, "none", &side, &[]);
+    size(
+        &mut file,
+        "length",
+        60.0,
+        &[[200.0, 380.0], [500.0, 380.0]],
+        None,
+    );
+    let round = [[400.0, 300.0], [350.0, 350.0], [300.0, 300.0]];
+    size(&mut file, "diameter", 20.0, &round, None);
+    file
 }

@@ -22,7 +22,7 @@ await test("the whole work with a mouse", {}, async (h) => {
   await picture("1-start");
   await h.example();
 
-  // Step 1. The example lies 1.2 degrees askew.
+  // Step 1. The drawing lies 1.2 degrees askew.
   await click("straighten");
   await press(plate(10, 0));
   await press(plate(110, 0));
@@ -198,7 +198,7 @@ await test("the whole work with a mouse", {}, async (h) => {
   const png = await h.downloaded("drawing-marked.png");
   assert.deepEqual([...png.subarray(1, 4)], [0x50, 0x4e, 0x47]);
 
-  const [work, drawing] = [join(h.out, "drawing.pdf2sc.json"), join(h.dir, "example.pdf")];
+  const [work, drawing] = [join(h.out, "drawing.pdf2sc.json"), h.askew];
   await h.load();
   await h.choose(work);
   await says("Now drop its drawing here too.");
@@ -208,8 +208,8 @@ await test("the whole work with a mouse", {}, async (h) => {
   await onMark([40, 65]);
   await click("to-3");
   await run(`${h.id("keep-name")}.click()`);
-  const named = await h.save("example.pdf2sc.json");
-  assert.equal(named.drawing.file_name, "example.pdf");
+  const named = await h.save("askew.pdf2sc.json");
+  assert.equal(named.drawing.file_name, "askew.pdf");
   named.drawing.file_name = null;
   assert.deepEqual(named, first, "saved, opened and saved again: the same");
 

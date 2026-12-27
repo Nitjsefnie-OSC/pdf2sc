@@ -12,13 +12,21 @@
 | A small closed shape that lines up with none | A question |
 | A small group with loose ends, such as an arrow or a letter; lines that enclose nothing | Counted and named |
 | A shape as wide as the page that is not the frame | A question |
-| A closed shape in another kind of line, in line with a view and outside of all | A question |
+| A closed shape in other kinds of lines, in line with a view and outside of all, also with edges inside of it, and when the lines of a size touch it | A question |
+| A closed shape in other kinds of lines, in line with no view, such as a table or the sign of the projection | Counted and named, with the place of the largest one |
+| The frame of the sheet in another kind of line, with what stands on it, such as a title block, when it is the only such shape. It runs along all four edges of the page, around every view and every mark of a size | Named as the frame in a sentence of its own, which says that a view hanging on it would be missing. In line with a view it is a question, as above |
+| Lines in other kinds beside the views that close nothing and belong to no size, such as a view whose outline has a gap | Counted and named, with the place of the largest group |
+| More lines close to each other than the plugin can look through | A question (plugin only) |
 | The same, when it hangs on the frame of the sheet | A question (plugin only, the test builder knows no frame) |
 | A dashed line that goes on beyond its view | A question |
 | A middle line that goes on beyond its view, where no round is | A question |
 | A length that no other size ties to the part | A question |
-| A depth that no hole has; a diameter off the middle of a turned part; `THRU` on a turned part without a bore from end to end | A question |
-| `THRU` beside something that is no diameter; the depth of a size for reference | Named |
+| A depth that no hole and no bore has; a diameter off the middle of a turned part; `THRU` on a turned part without a bore from end to end | A question |
+| `THRU` beside something that is no diameter; the depth of a size for reference, and the words beside it ([#90](90-what-follows.md)) | Named |
+
+**What a closed shape is.** Each line with a loose end is taken away, again and again. What is left closes a shape. An end is not loose when it lies anywhere on another line, because a program may draw the side of a base and the edge behind a rib as one line. So the lines of a size go, and an edge that ends inside of a view hides nothing. Then each stretch that only joins two shapes is taken away as well: the dimension line between two arrows that are drawn as closed triangles is no shape as wide as its view. The lines of a size that begin at the corners of a view close a larger shape together with it. So the builder also looks at what is closed within the height or the width of each view alone: the lines of the size leave that strip, and the view stays. What goes around a view is the frame of the sheet and is not looked at in this way: two of its marks can stand in line with a view by chance. The first form of this rule wanted every end to meet another end: one edge from a corner to the middle of a side was enough to lose the whole view.
+
+**A depth on a turned part** is right when the bore ends so far from the end where it is open. The part goes by the lengths, and the panel says that the depth changes nothing.
 
 **A side that no view shows is a question.** Two views with straight sides are the same for a square bar, a three-cornered one and one with a round side. The third side is known only when a line of the drawing would be another one for such a part:
 - a step, a slanted side or a round in one of the views, which has its edge in the other,
@@ -32,6 +40,9 @@ A blind hole says nothing about the face behind it. The part is looked at piece 
 - **A question has no answer in the page or the plugin yet.** Until then, the part needs a drawing with the view that is missing, or is drawn by hand with the parameters.
 - **One question too many is known:** a block with two blind holes from opposite sides. One of them is a dashed circle, and that is not counted as a wall.
 - Small marks with loose ends are counted in the panel. It does not say where they are.
+- **A view in another width that lines up with nothing is named, and the part is built.** Tables and symbols look the same, so a question would stop nearly every sheet with a title block.
+- **A view in another width whose outline has a gap is named, and the part is built.** From its lines alone it cannot be told from a leader or a symbol. Our own example sheets have six and seven such lines, for example in the sign of the projection.
+- **A side of such a view that is one line with an extension line goes away with it** when that line ends loosely behind the dimension line. The rest of the view is then lines that close nothing: they are named, and the part is built.
 - Leaders and edges that differ only in the width of the line are told apart as before: counted and said ([#7](7-build.md)).
 
 **Dropped.**

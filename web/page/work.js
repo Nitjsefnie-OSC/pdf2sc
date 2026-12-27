@@ -94,6 +94,10 @@ function showStop(on) {
   for (const b of document.querySelectorAll("[data-stop]")) b.hidden = !on || b.dataset.stop !== app.task.stop;
 }
 
+// Gives the drawing the keys. It is in sight wherever the page is, and the page does not move away from the button
+// that was pressed; only with large letters on a small screen it scrolls away, and has to be brought back (app.js).
+export const goToView = () => $("view").focus({ preventScroll: !document.documentElement.classList.contains("tight") });
+
 export function stopTask() {
   const { task } = app;
   collect(null);
@@ -103,9 +107,8 @@ export function stopTask() {
 function hint() {
   const n = app.stage.points.length;
   const { kind, hints, need, stop, from } = app.task;
-  const text = `${hints[n]} (${n + 1} of ${need})`;
-  guide(kind, n, text, from ?? document.querySelector(`[data-stop="${stop}"]`));
-  say(text);
+  guide(kind, n, hints[n], from ?? document.querySelector(`[data-stop="${stop}"]`));
+  say(`${hints[n]} (${n + 1} of ${need})`);
 }
 
 // An angle is pressed side, corner, side; the file has its corner first (docs/format.md).

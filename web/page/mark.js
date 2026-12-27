@@ -7,7 +7,7 @@ import { compare, flags, isOpen } from "./judge.js";
 import { showOffer } from "./offer.js";
 import { parseTolerance, parseValue, showCount, showTolerance, showValue } from "./values.js";
 import { hintsOf, parts, showConfirm, showOthers } from "./proposals.js";
-import { $, app, ask, collect, forms, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
+import { $, app, ask, collect, forms, goToView, HINTS, KINDS, mayLeave, needs, say, stopTask } from "./work.js";
 
 const VIEWS = { front: "Front", top: "Top", bottom: "Bottom", left: "Left side", right: "Right side", back: "Back", section: "Section", detail: "Detail", other: "Another view" };
 const EXAMPLES = { length: "plate length", diameter: "bolt hole", radius: "corner of the plate", angle: "slope of the side" };
@@ -197,7 +197,7 @@ function markPlace() {
       live();
     },
   });
-  $("view").focus();
+  goToView();
 }
 
 // A text that was not taken as a size: the person marks it, and its words stand in the field.
@@ -283,7 +283,7 @@ async function startTool(button) {
     return openForm("length", []);
   }
   collect(pointTask(tool, button));
-  return $("view").focus();
+  return goToView();
 }
 
 // Chooses a dimension (or none): its row and its place are shown, and the form has its values.
@@ -294,8 +294,7 @@ export function choose(id) {
   app.stage.set({ chosen: d?.id ?? null, spot: app.reading?.places.get(id) ?? null });
   showList();
   if (!d) return;
-  collect(pointTask(d.kind), d.points.length ? d.points : []);
-  if (!d.points.length) collect(null);
+  collect(d.points.length ? pointTask(d.kind) : null, d.points);
   openForm(d.kind, d.points, d);
   const place = app.reading?.places.get(id);
   app.stage.reveal(d.points.length ? d.points : place ?? []);

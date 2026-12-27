@@ -29,6 +29,19 @@ function picture(kind, now) {
 }
 
 let on = false;
+let docked = false; // the tip stands at the upper edge of the drawing, for fingers
+
+// A browser does not say for sure whether there is a mouse: what is used counts.
+export function startGuide() {
+  const dock = (yes) => {
+    docked = yes;
+    $("tip").classList.toggle("docked", yes);
+  };
+  dock(matchMedia("(hover: none)").matches);
+  addEventListener("pointermove", (e) => { if (docked && e.pointerType === "mouse") dock(false); });
+  addEventListener("pointerdown", (e) => { if (!docked && e.pointerType === "touch") dock(true); });
+}
+
 let words = "";
 
 function show(text, bad) {
@@ -39,7 +52,8 @@ function show(text, bad) {
 // Shows step `now` (0, 1, 2) of a kind. `button`: the one that was pressed.
 export function guide(kind, now, text, button) {
   const box = $("guide");
-  if (!on) {
+  const first = !on;
+  if (first) {
     // In the tools it stands in the row under its button (style.css), else under the line of its button.
     (button.closest(".tools") ? button : button.closest(".buttons")).after(box);
     on = true;
@@ -49,6 +63,7 @@ export function guide(kind, now, text, button) {
   show(text, false);
   $("one-back").hidden = now === 0;
   for (const id of ["guide", "tip"]) $(id).hidden = false;
+  if (first && !document.documentElement.classList.contains("tight")) box.scrollIntoView({ block: "nearest" });
 }
 
 export function endGuide() {
@@ -61,12 +76,11 @@ export function guideSays(text, bad) {
   if (on) show(bad ? text : words, bad);
 }
 
-// Beside the pointer or the cross at `at` on the drawing; null: it is not there. Fingers have no pointer: for them
-// the style puts the tip at the upper edge of the drawing.
+// Beside the pointer or the cross at `at` on the drawing; null: it is not there.
 export function pointAt(at) {
   const tip = $("tip");
   tip.classList.toggle("away", !at);
-  if (!at || tip.hidden) return;
+  if (!at || docked || tip.hidden) return;
   const view = $("view");
   const [w, h] = [tip.offsetWidth, tip.offsetHeight];
   const x = at[0] + 28 + w > view.clientWidth ? at[0] - 28 - w : at[0] + 28;

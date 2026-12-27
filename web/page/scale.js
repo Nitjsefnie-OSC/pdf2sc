@@ -5,7 +5,7 @@ import { distance, straighten, tidyTurn } from "./geometry.js";
 import { perPage, scaleProblem } from "./judge.js";
 import { parseValue, plain, showValue, unitSign } from "./values.js";
 import { showReading } from "./proposals.js";
-import { $, app, ask, collect, forms, HINTS, mayLeave, say, stopTask } from "./work.js";
+import { $, app, ask, collect, forms, goToView, HINTS, mayLeave, say, stopTask } from "./work.js";
 
 const units = () => [...document.querySelectorAll('input[name="unit"]')];
 
@@ -138,7 +138,7 @@ export function startScale() {
         say(`Straightened: the drawing is now turned by ${app.work.drawing.turn} degrees.`);
       },
     });
-    $("view").focus();
+    goToView();
   };
   $("undo-scale").onclick = () => {
     app.work.drawing.scale = before;
@@ -151,7 +151,7 @@ export function startScale() {
     stopTask();
     $("distance").value = "";
     collect(scaleTask());
-    $("view").focus();
+    goToView();
   };
   $("scale-form").onsubmit = setScale;
   for (const id of ["stop-straighten", "stop-scale", "scale-cancel"]) $(id).onclick = stopScale;

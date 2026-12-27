@@ -3,14 +3,14 @@
 
 import { MAX_BYTES, read, write } from "./check.js";
 import * as engine from "./engine.js";
-import { pointAt } from "./guide.js";
+import { pointAt, startGuide } from "./guide.js";
 import { choose, showStep2, startMark, startOther, stopMark } from "./mark.js";
 import { propose, setUnit, showReading, startProposals } from "./proposals.js";
 import { showSave, startSave } from "./save.js";
 import { showScale, startScale, stopScale } from "./scale.js";
 import schema from "./schema.js";
 import { Stage } from "./stage.js";
-import { $, app, ask, hasMarks, isChanged, isTyped, mayLeave, newWork, onPoints, say, stopTask } from "./work.js";
+import { $, app, ask, goToView, hasMarks, isChanged, isTyped, mayLeave, newWork, onPoints, say, stopTask } from "./work.js";
 
 let ready = false;
 let example = null;
@@ -295,7 +295,7 @@ function start() {
   });
   $("one-back").onclick = () => {
     onPoints.back();
-    $("view").focus({ preventScroll: true });
+    goToView();
   };
   // On a narrow page the drawing stays on top when 34 lines of letters have room there, and nothing
   // scrolls to a place under it. A media query does not know how large the letters are now.
@@ -318,6 +318,7 @@ function start() {
   $("to-2").onclick = () => go(2);
   $("to-3").onclick = () => go(3);
   $("page").onchange = changePage;
+  startGuide();
   startScale();
   startMark();
   startSave();

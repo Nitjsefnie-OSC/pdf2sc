@@ -4,16 +4,18 @@
 
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { fits, plate, test } from "./hands.mjs";
+import { fits, plate, sleep, test } from "./hands.mjs";
 
 const PHONE = { width: 390, height: 844, scale: 3, mobile: true };
 const tool = (h, t) => h.run(`document.querySelector('[data-tool="${t}"]').click()`);
 const box = (h, id) => h.run(`(({ left, top, right, bottom }) => ({ left, top, right, bottom }))(${h.id(id)}.getBoundingClientRect())`);
+// The hand is on the mouse: it has moved, over the buttons, before it comes to the drawing.
+const withMouse = (h) => h.mouse("mouseMoved", [1000, 60], { button: "none" });
 const shown = (h, id) => h.run(`${h.id(id)}.checkVisibility({ visibilityProperty: true })`);
 const lit = (h, id) => h.run(`[...document.querySelectorAll("#${id} .now text")].map((e) => e.textContent).join()`);
 const turned = ([x, y], degrees, r) => [x + r * Math.cos((degrees * Math.PI) / 180), y + r * Math.sin((degrees * Math.PI) / 180)];
 const CORNER = [60, 40];
-const [ONE, OTHER] = [turned(CORNER, 0, 45), turned(CORNER, 143.7, 45)];
+const [ONE, OTHER] = [turned(CORNER, 0, 55), turned(CORNER, 144, 55)];
 const between = (a, b, t) => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
 const along = (a, b) => Array.from({ length: 21 }, (_, i) => between(a, b, 0.3 + i * 0.02));
 
@@ -35,8 +37,8 @@ async function move(h, place) {
 // The step is said in both places, for the eyes and for a screen reader, with its press lit.
 const STEPS = ["Press one side of the angle, far from its corner.", "Press the corner.", "Press the other side."];
 async function step(h, n) {
-  const words = `${STEPS[n - 1]} (${n} of 3)`;
-  await h.until(`${h.id("hint")}.textContent === ${JSON.stringify(words)}`, 5000);
+  const words = STEPS[n - 1];
+  await h.until(`${h.id("hint")}.textContent === ${JSON.stringify(`${words} (${n} of 3)`)}`, 5000);
   for (const id of ["guide", "tip"]) {
     assert.equal(await h.text(`${id}-text`), words);
     assert.equal(await lit(h, id), String(n), `${id}: press ${n} is lit`);
@@ -45,10 +47,10 @@ async function step(h, n) {
   assert.equal(await shown(h, "guide"), true);
 }
 
-// All three points are set: 143.7 or so is offered as 144, and is in the field only after a press.
+// All three points are set: 144 is offered for what a hand can set, and is in the field only after a press.
 async function offer(h) {
   assert.deepEqual([await shown(h, "guide"), await shown(h, "tip")], [false, false], "nothing is left to press");
-  assert.match(await h.text("offer"), /^14[34](\.\d+)?° measured: 144°\?$/);
+  assert.match(await h.text("offer"), /^(14[34]\.\d+° measured: 144°\?|144° measured\. Take it\?)$/);
   assert.equal(await h.run(`${h.id("value")}.value`), "", "nothing is filled in by itself");
   assert.equal(await h.text("name-example"), "(slope of the side)");
 }
@@ -56,6 +58,7 @@ async function offer(h) {
 await test("an angle with a mouse", {}, async (h) => {
   await h.example();
   await h.run(`document.querySelector('[data-step="2"]').click()`);
+  await withMouse(h);
   await tool(h, "angle");
   await step(h, 1);
   // Under the button that was pressed.
@@ -128,6 +131,7 @@ await test("an angle with a mouse", {}, async (h) => {
 await test("each kind has its guide", {}, async (h) => {
   await h.example();
   await h.run(`document.querySelector('[name="unit"][value="mm"]').click()`);
+  await withMouse(h);
   await h.click("set-scale");
   assert.equal(await shown(h, "guide"), true);
   await h.picture("scale");
@@ -139,9 +143,9 @@ await test("each kind has its guide", {}, async (h) => {
   const round = [90, 210, 330].map((a) => turned([60, 40], a, 15));
   const curve = [5, 45, 85].map((a) => turned([112, 72], a, 8));
   const kinds = [
-    ["length", [[15, 65], [105, 65]], "(plate length)", /measured: 90 mm\?$/],
-    ["diameter", round, "(bolt hole)", /measured: 30 mm\?$/],
-    ["radius", curve, "(corner of the plate)", /measured: 8 mm\?$/],
+    ["length", [[15, 65], [105, 65]], "(plate length)", /measured: 90 mm\?$|^90 mm measured\. Take it\?$/],
+    ["diameter", round, "(bolt hole)", /measured: 30 mm\?$|^30 mm measured\. Take it\?$/],
+    ["radius", curve, "(corner of the plate)", /measured: 8 mm\?$|^8 mm measured\. Take it\?$/],
     ["note", [[-25, -50]], null, null],
   ];
   for (const [kind, places, example, offered] of kinds) {
@@ -174,7 +178,7 @@ await test("an angle with fingers", PHONE, async (h) => {
     // At the upper edge of the drawing, both in view.
     const [tip, view, guide] = [await box(h, "tip"), await box(h, "view"), await box(h, "guide")];
     assert.ok(tip.top >= 0 && tip.bottom <= view.top + 1 && view.top - tip.bottom < 16 && view.bottom <= 844, `the tip is at ${JSON.stringify([tip, view])}`);
-    assert.ok(guide.top >= view.bottom && guide.top < 844, `the guide begins at ${guide.top}`);
+    assert.ok(guide.top >= view.bottom && guide.bottom <= 844, `the guide is at ${JSON.stringify([guide, view])}`);
     await fits(h, `step ${i + 1}`);
     await h.picture(`phone-${i + 1}`);
     await h.tap(plate(...place));
@@ -190,11 +194,21 @@ await test("an angle with fingers", PHONE, async (h) => {
   await h.click("offer");
   await h.run(`${h.id("dimension")}.requestSubmit()`);
   assert.deepEqual(await h.rows(), ["1 144° Angle"]);
+  // With letters twice as large the drawing scrolls: it comes back into sight with what to press.
+  await h.run(`document.documentElement.style.fontSize = "200%"`);
+  await sleep(200);
+  await h.run(`document.querySelector('[data-tool="angle"]').scrollIntoView({ block: "center" })`);
+  await tool(h, "angle");
+  await h.still();
+  assert.ok((await box(h, "tip")).top >= 0 && (await box(h, "view")).top < 700, "large letters: the tip and the drawing are in sight");
+  await fits(h, "large letters");
+  await h.picture("phone-5-large");
 });
 
 await test("an angle with keys only", {}, async (h) => {
   await h.example();
   await h.run(`document.querySelector('[data-step="2"]').click()`);
+  await withMouse(h);
   await h.tabTo(`e.dataset.tool === "angle"`);
   await h.key("Enter");
   assert.equal(await h.run("document.activeElement.id"), "view");

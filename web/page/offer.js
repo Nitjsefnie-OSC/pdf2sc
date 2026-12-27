@@ -35,7 +35,8 @@ export function showOffer(d) {
   if (!found) return false;
   const sign = unitSign(d.kind === "angle" ? "degree" : drawing.unit);
   const said = /^[\d.,]+$/.test(found.text) ? `${found.text}${sign}` : found.text;
-  button.textContent = `${plain(found.measured, 2)}${sign} measured: ${said}?`;
+  const measured = `${plain(found.measured, 2)}${sign}`;
+  button.textContent = measured === said ? `${said} measured. Take it?` : `${measured} measured: ${said}?`;
   button.onclick = () => {
     $("value").value = found.text;
     $("value").dispatchEvent(new Event("input"));

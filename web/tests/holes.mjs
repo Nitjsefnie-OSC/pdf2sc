@@ -127,6 +127,28 @@ for (const rows of [["TAPPED", "8-32 THRU"], ["Tapped", "8-32"], ["TAP", "10-32 
   assert.ok(!got.others.some((o) => o.text === rows[0]), "the word is in the thread, and not left over");
 }
 for (const rows of [["DRILL", "8-32 THRU"], ["TAPPED", "3/8-16 UNC 2X 4 PLACES"]]) assert.ok(says(hole(rows))[0][3] && named(hole(rows), rows[0]), rows.join(" / "));
+assert.equal(says(hole(["7BA TAP DRILL 2.1"]))[0][3], true, "a drill behind a thread is asked about");
+// The unit at the sizes (#30), on sheets without words for it: a drilled hole says its unit as every size does, also in two
+// rows, and a thread in two pieces says none, so the unit is asked after the pieces are put together.
+{
+  const bare = both(level('4"', 40, 328, 350), level('2"', 400, 544, 350));
+  for (const rows of [['.500" DRILL'], ['DRILL .500"'], ["REAMED", '.500"']]) {
+    const got = hole(rows, bare);
+    assert.deepEqual([got.unit, got.by, got.marks], ["inch", "sizes", { mm: 0, inch: 3, none: 0 }], rows.join(" / "));
+    assert.deepEqual(says(got), [["diameter", 0.5, 1, true]], rows.join(" / "));
+  }
+  const threads = [0, 1, 2].flatMap((i) => [text("3/8", 100 + 100 * i, 199, 7), text("-16", 111.1 + 100 * i, 200)]);
+  const got = page(bare, { texts: threads });
+  assert.deepEqual([got.unit, got.marks], ["inch", { mm: 0, inch: 2, none: 0 }], "threads in two pieces");
+  assert.deepEqual(says(got), Array(3).fill(["note", "thread", 1, false]), "threads in two pieces");
+  // A hole of the other unit gets no value, and nothing of it is lost.
+  for (const rows of [["DRILL 12 mm"], ["DRILL", "12 mm"]]) {
+    const other = hole(rows, both(bare, level('1"', 40, 112, 300), level('1.5"', 400, 508, 300)));
+    assert.equal(other.unit, "inch");
+    assert.ok(other.sizes.every((s) => !/12/.test(s.text) || (s.value === null && s.look)), rows.join(" / "));
+    assert.ok(named(other, "12 mm") && named(other, "DRILL"), rows.join(" / "));
+  }
+}
 // Very many such words do not make the page slow.
 for (const [a, b] of [["DRILL", ".250"], ["3/8", "-16"]]) {
   const many = Array.from({ length: 2900 }, (_, i) => [text(a, 6 * (i % 100), 5 + 13 * Math.floor(i / 100), 4), text(b, 6 * (i % 100) + 2, 9 + 13 * Math.floor(i / 100), 4)]).flat();

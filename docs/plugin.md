@@ -8,7 +8,7 @@ It takes the file that the [web page](web-page.md) saved and makes the sizes tha
 
 1. In SolidCraft, open your design. On the **Model** tab, in the group **Plugins**, press **Sizes from a drawing**.
 2. Press **Browse** and choose the folder of the file, often Downloads. Type the name of the file. **Take the newest one:** when you save a second time, the browser gives the file another name, such as `drawing.pdf2sc (1).json`, and the old one stays beside it. Or open the file in a text editor, copy everything and paste it.
-3. Press **Show the sizes**. A table opens beside your design. Above it stands which file was opened, which page of the drawing it is, and what the title block says. Nothing in the design is changed yet.
+3. Press **Show the sizes**. A table opens beside your design. Above it stands which file was opened, the unit with the largest size in both units, such as "50 mm wide (1.97 in)", which page of the drawing it is, and what the title block says. **Is this size possible?** If not, the unit is wrong: change it on the web page and save again. It also says when nobody has chosen the unit. Nothing in the design is changed yet.
 4. Look at the last column, **Look at this**. Double-click a row to tick or untick it. To change a name, click the row and press **Rename**.
 5. Press **Make parameters**. One Undo takes all of it back.
 

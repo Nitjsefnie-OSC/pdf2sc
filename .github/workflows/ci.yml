@@ -49,3 +49,4 @@ jobs:
           PDFJS="$RUNNER_TEMP/pdfjs/pdf.min.mjs" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_whole.py
           PDFJS="$RUNNER_TEMP/pdfjs/pdf.min.mjs" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_smooth.py
           PDFJS="$RUNNER_TEMP/pdfjs/pdf.min.mjs" python3 ../tools/roundtrip/test_same.py
+      - run: python3 ../tools/roundtrip/test_another.py

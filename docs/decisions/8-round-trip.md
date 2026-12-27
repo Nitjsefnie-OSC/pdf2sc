@@ -9,6 +9,8 @@
 - **Private parts.** Only counts may leave the machine: no name, picture or size of a part. The program that chooses them refuses to write into the repository, and prints only counts.
 - **What counts as the same part.** The box within 0.002 mm, the same holes at the same places, and at most 0.001 % of the volume outside of the other body when both lie on each other. To each comes what the rounding of the numbers on this sheet can make: four times the largest rounding, along the length or over the whole surface. These limits are choices of ours. The first trial allowed 0.1 % of the volume, which would have passed a small notch in a large plate.
 - **Gaps.** A sheet of a library part has to fix the part, or the part is left out. A sheet of a private part gets the sizes that can be given, and says in the list what is missing; such a part is not built.
+- **What counts as the same part.** Volume within 0.1 %, box within 0.02 mm, the same holes, and at most 0.1 % of the volume outside of the other body when both lie on each other. The first three alone would pass a mirrored part. These limits are choices of ours; they leave room for sizes rounded to three decimals.
+- **What is not accepted.** A built part whose views do not have the lines of the sheet is not given out, also when all sizes fit. A part whose difference SolidCraft cannot measure is "not compared", never "the same".
 - **Languages.** Python without packages, and Node for the page's own reader, which is JavaScript. This is a measuring tool. It does not settle the language of a helper for people, which AGENTS.md leaves until after the trial.
 
 **Why.** Everybody can repeat the numbers of the own and the library parts. The private ones only check that the library is not too kind.

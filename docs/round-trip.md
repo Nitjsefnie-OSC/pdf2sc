@@ -75,6 +75,32 @@ As often as the tenth: the builder finds a round to which no size belongs (9).
 - **The private parts** cannot be checked by others. Only numbers of them stand here.
 - **The parts kept aside were scored twice.** The first time our own comparison rounded some numbers in another way than the sheet, and so counted right sizes as wrong ("wrong" 36 instead of 24, "wrong, yet offered" 10 instead of 0). Only the comparison was corrected, nothing was tuned; the parts built are the same: 16 and 29.
 
+## Another part without a word
+
+The tables above show no part that came out as another one. A later run over more parts of the library found some (3 of 262 in the fifth that is set aside, [#21](https://github.com/mkinney/pdf2sc/pull/21)). Nobody looked at which ones. Instead [random_parts.py](../tools/roundtrip/random_parts.py) made parts by chance, 17 kinds with equal and nearly equal sizes, and each was built from the sizes as they were set. It found three causes:
+
+1. **A hole that ends inside of another hole was "THRU" on the sheet.** Our drawing said something wrong, and the builder drilled on through the wall behind. Now the sheet does not say THRU, and the builder says "a circle that is neither THRU nor has a depth".
+2. **A step was left away when its line lies at the place of another step.** The builder looked only at where a line lies, not at how far it runs. Up to 26 % of the part was wrong. Now the built part is drawn again and compared with the sheet, line for line, seen and hidden. If they differ: "the built part does not look like the drawing".
+3. **SolidCraft could not measure the difference, and that counted as another part.** Now it is "not compared", in a column of its own.
+
+| Parts | Programs | Same | Another | Not compared | Not built | Left out | SolidCraft refused |
+|---|---|---|---|---|---|---|---|
+| 1998 by chance, made after the mending | before | 1086 | **3** | - | 801 | 107 | 1 |
+| | now | 1085 | **0** | 0 | 805 | 107 | 1 |
+| 243 for causes 1 and 3: 240 blocks with a hole that ends in a bore, and 3 parts found before | before | 0 | **41** | - | 124 | 78 | 0 |
+| | now | 0 | **0** | 1 | 164 | 78 | 0 |
+
+In the second group, 5 of the 78 stopped the old programs with an error: SolidCraft gives no direction for one of their flat faces. Now they are left out with that reason.
+
+The one good part that is refused now is a beam whose web ends 3 millionths of a millimetre above its flange, by a rounding in `random_parts.py`. The sheet has a line there.
+
+**What this does not say:**
+
+- Whether the 3 parts of the library have these causes. That needs a new score.
+- Turned parts are not drawn again. All 286 that were built by chance (round bars, rings, shafts) came out the same.
+- Two parts with the same lines in every view of the sheet cannot be told apart by this, nor by a person.
+- 4 of 10 parts by chance are not built. That is safe, but it is no success.
+
 ## How the parts were chosen
 
 **Library.** At one commit, 1038 STEP files are at most 200 kB and have no name of a part with fine detail (screws, gears, bearings and so on). 700 of them were tried in an order by chance, and 100 were taken. The others: 517 because 6 of their folder were in already, 29 more than one body, 29 other faces than flat ones and cylinders, 10 the same shape as another, 2 more than 60 faces, 1 not opened; the rest were not needed. The files are not in this repository: [library.json](../tools/roundtrip/library.json) names each with the account of its author and its commit, and `library.py fetch` gets them and checks their sums.

@@ -34,6 +34,7 @@ class Round:
         self.low = self.high = None
         self.hollow = None
         self.floors = []  # the ends where material closes a hole: "low", "high"
+        self.stops = False  # an open end lies inside of another hollow, and behind that stands material again
         self.nodes = {}  # axis: number of the place
 
     @property
@@ -46,7 +47,7 @@ class Round:
 
     @property
     def through(self):
-        return self.hollow and self.full and not self.floors
+        return self.hollow and self.full and not self.floors and not self.stops
 
 
 class Needs:
@@ -217,6 +218,33 @@ class Needs:
                     self.miss("a hollow that is closed on all sides")
                 if any(any(inside[(id(r), end)]) and end not in r.floors for end in ("low", "high")):
                     self.miss("a hole that ends partly in material")
+        self._stops(back)
+
+    def _stops(self, back):
+        """A hole that ends inside of another one does not go through the part, and the sheet must not say so. Asks for
+        material behind its open ends, in the middle between all places where something can begin or end."""
+        lows, highs = self.shape.box
+        asked = []
+        for r in self.rounds:
+            if not r.hollow or not r.full or r.floors:
+                continue
+            b, c = [a for a in range(3) if a != r.axis]
+            ends = {p[r.axis] for e in self.shape.edges.values() for p in (*e["ends"], e["mid"])}
+            ends |= {o.centre[r.axis] + s * o.radius for o in self.rounds if o.axis != r.axis for s in (-1, 1)}
+            levels = sorted({lows[r.axis], highs[r.axis], r.low, r.high} | ends)
+            for low, high in zip(levels, levels[1:]):
+                z = (low + high) / 2
+                if high - low < 2 * EPS or r.low < z < r.high:
+                    continue
+                for share, t in ((0, 0), *((0.9, k * math.pi / 4 + 0.1) for k in range(8))):
+                    q = [0.0, 0.0, 0.0]
+                    q[r.axis], q[b], q[c] = z, r.centre[b] + share * r.radius * math.cos(t), r.centre[c] + share * r.radius * math.sin(t)
+                    asked.append((r, back(q)))
+        for k in range(0, len(asked), 250):
+            some = asked[k:k + 250]
+            answers = run([("inspect.classify_points", {"body": self.shape.body, "points": [q for _, q in some]})], start=self.shape.path)[0]["results"]
+            for (r, _), a in zip(some, answers):
+                r.stops = r.stops or a["class"] == "inside"
 
     def _ties(self):
         """Where a round runs smoothly into a flat face, its middle lies one radius beside that face."""

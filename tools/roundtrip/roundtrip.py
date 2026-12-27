@@ -20,6 +20,7 @@ from cad import CadError, Late, found, left, limit, run
 from fixed import check, fixes
 from journal import WORKERS, work
 from linework import NotBuilt
+from looks import look_again
 from needs import Needs
 from plan import Plan
 from rebuild import build
@@ -66,6 +67,7 @@ def built(got, step, drawn):
     try:
         with limit():
             kind, commands, body = build(copy.deepcopy(got))
+            look_again(copy.deepcopy(got), kind, commands, body)
             out = compare(step, drawn["frame"], commands, body, drawn["sheet"]["slip"])
     except NotBuilt as why:
         return {"state": "not built", "why": str(why)}
@@ -73,7 +75,7 @@ def built(got, step, drawn):
         return {"state": "failed", "why": LATE}
     except (CadError, StopIteration) as why:
         return {"state": "failed", "why": plain(str(why))}
-    return {"state": "same" if out["same"] else "differs", "kind": kind, **out}
+    return {"state": {True: "same", False: "differs", None: "not compared"}[out["same"]], "kind": kind, **out}
 
 
 def name_of(step, body=None):

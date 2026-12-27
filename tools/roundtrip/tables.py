@@ -1,6 +1,5 @@
-"""The tables of the round trip (#8): what was drawn, read and built, for parts and for families, and the causes of what
-went wrong, apart by whose fault it was: the drawing, the reader or the builder. Only numbers and reasons, never a part.
-Original code."""
+"""The tables of the round trip (#8): what was drawn, read and built, and the causes of what went wrong, apart by whose
+fault it was: the drawing, the reader, the builder or the comparison. Only numbers and reasons, never a part. Original code."""
 
 from collections import Counter
 
@@ -28,6 +27,8 @@ def causes(records):
             made = r.get("ideal")
             if made and made["state"] == "not built":
                 out[("drawing" if made["why"] in OURS else "building", f"not built: {made['why']}")] += 1
+            elif made and made["state"] == "not compared":
+                out[("comparison", "built, but SolidCraft could not measure the difference")] += 1
             elif made and made["state"] in ("differs", "failed"):
                 out[("building", "built, but another part" if made["state"] == "differs" else f"SolidCraft refused a step: {made['why']}")] += 1
     return out
@@ -79,11 +80,11 @@ def tables(records, families=None, causes_too=True):
            "| Sizes set | " + " | ".join(name for _, name in READ) + " | Drawings read without a fault |", "|---" * (len(READ) + 2) + "|",
            f"| {total['sizes']} | " + " | ".join(str(total[k]) for k, _ in READ) + f" | {share(sum(map(clean, seen)), len(seen))} |", "",
            f"Sizes read right and joined: {100 * total['right'] / max(1, total['sizes']):.1f} %.", "",
-           "| Built from | Same part | Another part | Not built | SolidCraft refused |", "|---|---|---|---|---|"]
+           "| Built from | Same part | Another part | Not compared | Not built | SolidCraft refused |", "|---|---|---|---|---|---|"]
     fixed = [r for r in seen if r.get("built")]
     for name, pick in (("what was read", lambda r: r["built"]), ("the sizes as they were set", lambda r: r.get("ideal") or r["built"])):
         n = Counter(pick(r)["state"] for r in fixed)
-        out.append(f"| {name} | {n['same']} | {n['differs']} | {n['not built']} | {n['failed']} |")
+        out.append(f"| {name} | {n['same']} | {n['differs']} | {n['not compared']} | {n['not built']} | {n['failed']} |")
     kinds = Counter(r["built"]["kind"] for r in fixed if same(r))
     out += ["", "Same part, by kind: " + (", ".join(f"{k} {n}" for k, n in kinds.most_common()) or "none") + "."]
     if families:

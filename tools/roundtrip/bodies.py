@@ -35,9 +35,10 @@ def same_holes(mine, others, by):
 
 
 def compare(step, frame, commands, body, slip=0.0, mirrored=False):
-    """{same, volume, box, holes, apart: volume that only one of the two has, as a share of the part}. The part is built
-    in a design of its own: a cut there can never touch the body of the file. `slip`: by how many mm the numbers on the
-    sheet are rounded. Only that much, on every face, may the two be apart; without rounding nearly nothing."""
+    """{same: True, False or None when it could not be told, volume, box, holes, apart: volume that only one of the two
+    has, as a share of the part}. The part is built in a design of its own: a cut there can never touch the body of the
+    file. `slip`: by how many mm the numbers on the sheet are rounded. Only that much, on every face, may the two be
+    apart; without rounding nearly nothing."""
     with tempfile.TemporaryDirectory(prefix="roundtrip-") as folder:
         file = str(pathlib.Path(folder) / "built.step")
         turn = [("solid.mirror", {"bodies": [body], "plane": "YZ"})] if mirrored else []
@@ -70,7 +71,9 @@ def compare(step, frame, commands, body, slip=0.0, mirrored=False):
         "holes": same_holes(holes_of(done[-2], mine["name"]), holes_of(done[-2], other["name"]), by),
         "apart": None if None in pieces else sum(pieces) / volume,
     }
-    out["same"] = out["volume"] and out["box"] and out["holes"] and out["apart"] is not None and out["apart"] <= most
+    # SolidCraft can fail to measure what only one of them has. Then nobody knows: it is neither the same nor another part.
+    agree = out["volume"] and out["box"] and out["holes"]
+    out["same"] = None if agree and out["apart"] is None else agree and out["apart"] <= most
     return out
 
 

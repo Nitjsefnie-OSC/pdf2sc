@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<!-- The old address of pdf2sc, https://mkinney.github.io/pdf2sc/ (#13). It sends the browser to the page on
+     labs.craftydevs.org with the same file, ?query and #hash; without a script, to its start. pages.yml also
+     serves this file as 404.html, for each other old address. Original code. The policy names the hash of the
+     script: web/tests/moved.mjs tells the new one after a change. -->
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sN5X6olkdWDxcypQ0hluUGCKA9lRlXTTe7yE+7C1PYg='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>pdf2sc has moved</title>
+<link rel="canonical" href="https://labs.craftydevs.org/pdf2sc/">
+<script>location.replace("https://labs.craftydevs.org/pdf2sc/" + location.pathname.replace(/^\/[^/]*\/?/, "") + location.search + location.hash);</script>
+<noscript><meta http-equiv="refresh" content="0; url=https://labs.craftydevs.org/pdf2sc/"></noscript>
+</head>
+<body>
+<h1>pdf2sc has moved</h1>
+<p>It is now at <a href="https://labs.craftydevs.org/pdf2sc/">https://labs.craftydevs.org/pdf2sc/</a>.</p>
+</body>
+</html>

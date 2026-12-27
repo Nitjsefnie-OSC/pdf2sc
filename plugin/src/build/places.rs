@@ -47,6 +47,11 @@ impl Axis {
         })
     }
 
+    /// The place of a mark. None also for a mark that came after the last `solve`, which `at` does not have yet.
+    fn place(&self, mark: usize) -> Option<&Num> {
+        self.at.get(mark)?.as_ref()
+    }
+
     /// All marks that the steps join to this one.
     fn joined(&self, start: usize) -> BTreeSet<usize> {
         let mut all = BTreeSet::from([start]);
@@ -233,7 +238,7 @@ impl<'a> Solver<'a> {
         let fits = |i: &usize| near(axis.marks[*i], value, 0.5);
         (0..axis.marks.len())
             .filter(fits)
-            .find_map(|i| axis.at[i].as_ref())
+            .find_map(|i| axis.place(i))
     }
 
     /// The outermost point of a round whose middle has a place: how far along the axis the middle is, and from there to here.
@@ -303,7 +308,7 @@ impl<'a> Solver<'a> {
     /// Every length has to lead to a place that the part goes by, or say once more how far two of them are apart.
     pub fn all_reached(&self) -> Res<()> {
         for axis in &self.axes {
-            let lost = |s: &&Step| axis.at[s.from].is_none() || axis.at[s.to].is_none();
+            let lost = |s: &&Step| axis.place(s.from).is_none() || axis.place(s.to).is_none();
             if let Some(step) = axis.steps.iter().find(lost) {
                 let by = step.by.text();
                 let names = sizes_in(&by).map(|i| format!("{{{i}}}"));

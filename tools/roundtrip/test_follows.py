@@ -3,7 +3,7 @@
 
 The made-up shop sheet is changed: thread holes in pieces, 2X at one of two equal ribs or feet, CENTERED, no height of the middle of a
 round, a depth only at its dimension line, a cut beside the middle of the hole, no hidden lines. It is the same part each
-time, so it has to have the volume of shop.py, its box and its holes. What is not shown anywhere builds nothing,
+time, so it has to have the volume of shop.py, its box and its holes. A block with three equal steps has one size for all of them. What is not shown anywhere builds nothing,
 and neither does a word or a count that the drawing contradicts. Original code. The same changes without SolidCraft: plugin/tests/follows.rs."""
 
 import concurrent.futures
@@ -168,8 +168,36 @@ def five_ribs(file):
     by(file, "rib")["count"] = 5
 
 
+def stairs(host):
+    """Three steps of 20 x 10 mm, 15 deep, 5 points for a mm: 3X 20 at the first one, and the total width. The second and the
+    third step share an end that has no size yet, which stopped the whole plugin."""
+    file = example("plate-with-lines")
+    like, lines = file["dimensions"][0], [[200, y, 500, y] for y in (200, 275, 500)]
+    lines += [[x, 200, x, 275] for x in (200, 300, 400, 500)] + [[500, 500, 500, 350]]
+    for i in range(3):
+        x, y = 200 + 100 * i, 450 - 50 * i
+        lines += [[x, y, x + 100, y], [x, y + 50, x, y]]
+    file["drawing"].update(lines=[{"width": 1.4, "dash": "none", "lines": lines, "arcs": []}], scale=None)
+    sizes = [(20, 3, [[200, 520], [300, 520]]), (60, 1, [[200, 540], [500, 540]]), (15, 1, [[520, 200], [520, 275]])]
+    sizes += [(10 * i, 1, [[500 + 20 * i, 500], [500 + 20 * i, 500 - 50 * i]]) for i in (1, 2, 3)]
+    file["dimensions"] = [
+        {**like, "id": f"d{n}", "key": f"{n:016x}", "kind": "length", "text": str(mm), "value": mm, "count": count, "words": None, "points": points}
+        for n, (mm, count, points) in enumerate(sizes, 1)
+    ]
+    r, error = host.run(opened(file), BUILD, MEASURE)
+    assert error is None, error
+    said = r[1]["status"]
+    body = the_one(r[2], said)
+    assert "counts for 3 equal places of the front view" in said, said
+    box = [b - a for a, b in zip(body["bbox"]["min"], body["bbox"]["max"])]
+    assert max(abs(a - b) for a, b in zip(box, (60, 30, 15))) < 1e-6, box
+    assert abs(body["volume_mm3"] - 20 * (10 + 20 + 30) * 15) < 1e-3, body
+    return "three equal steps with one size"
+
+
 JOBS = [lambda h, c=c: same_part(h, (c,)) for c in CHANGES]
 JOBS.append(lambda h: same_part(h, CHANGES))
+JOBS.append(stairs)
 # No view shows how deep the blind hole is, neither the section, which is cut beside it, nor a hidden line.
 JOBS.append(lambda h: nothing_built(h, "shop-sheet", a_floor_that_no_view_shows, "shows no hidden lines"))
 JOBS.append(lambda h: nothing_built(h, "shop-sheet", some_hidden_lines, "lacks a hidden line of the part"))

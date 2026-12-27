@@ -27,13 +27,13 @@
 
 **What can still go wrong.** A sheet without hidden lines can leave out a thing that no view shows, and nobody can see that from the sheet. So the line under "Assumed" says it.
 
-**What the questions cost.** A sheet is refused when `2X` also counts a place in another view, or when `CENTERED` means the middle of something else than the whole view. The person then corrects the count or takes the word out on the web page. That is better than a wrong part without a word.
+**What the questions cost.** A sheet is refused when `2X` also counts a place in another view, or when `CENTERED` means the middle of something else than the whole view. The same when the count of equal steps stands at the tallest one: between its two walls it is drawn like a rib, and there is only one rib. The person then corrects the count or takes the word out on the web page. That is better than a wrong part without a word.
 
 **Dropped.**
 - To pass over a word or a count in silence when all sizes are there. The first form of these rules did: `CENTERED` at a rib beside the middle was in no list any more.
 - To take the depth of a hole from the distance on the paper. It would be a guess with the precision of the page.
 - To take a missing size when the part looks even. Many parts are nearly even.
 
-**Known gaps.** The [test builder](../../tools/roundtrip/README.md#rules-of-the-builder) does not have these rules: the drawings that it is measured with have a number and hidden lines for each of these. The tests of the rules are [follows.rs](../../plugin/tests/follows.rs), [contradicts.rs](../../plugin/tests/contradicts.rs), [rounds_end.rs](../../plugin/tests/rounds_end.rs) and, in SolidCraft, [test_follows.py](../../tools/roundtrip/test_follows.py), all on made-up sheets.
+**Known gaps.** The [test builder](../../tools/roundtrip/README.md#rules-of-the-builder) does not have these rules: the drawings that it is measured with have a number and hidden lines for each of these. The tests of the rules are [follows.rs](../../plugin/tests/follows.rs), [contradicts.rs](../../plugin/tests/contradicts.rs), [rounds_end.rs](../../plugin/tests/rounds_end.rs), [shared_ends.rs](../../plugin/tests/shared_ends.rs) and, in SolidCraft, [test_follows.py](../../tools/roundtrip/test_follows.py), all on made-up sheets.
 
 **Cost to change.** None for others: the file format is the same.

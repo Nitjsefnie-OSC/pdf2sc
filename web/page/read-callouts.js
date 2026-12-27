@@ -47,8 +47,9 @@ export function callouts(runs, others, near, unit) {
     if (close.length !== 1) continue;
     const [r] = close;
     const alone = readRun(r, unit)?.[0];
-    // What says by itself that it is something else is not changed, nor is 1. before the words of a list.
-    if ((alone && (alone.kind !== "length" || (alone.words && !HARMLESS.test(alone.words))) && !alone.loose) || /^\d+\.$/.test(r.text)) continue;
+    // What says by itself that it is something else is not changed, nor is 1. before the words of a list. A pair such as
+    // 8-32 can be a range alone, so there the word TAPPED says something (#45).
+    if ((alone && !alone.range && (alone.kind !== "length" || (alone.words && !HARMLESS.test(alone.words))) && !alone.loose) || /^\d+\.$/.test(r.text)) continue;
     const merged = beside(r, word, 1.5) ? put(r, word, " ") : put(word, r, " ");
     if (holds(readRun({ ...r, ...merged }, unit), (m) => m.kind === "diameter" || m.about === "thread")) join(r, word, merged);
   }

@@ -14,10 +14,10 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/page-tests.yml
-  # The check that a pull request needs, by this name. It is red when a test of the page failed or did not run: a skipped
-  # job would count as passed.
+  # The check that a pull request needs, by this name. It is red when a test of the page failed or did not run, also
+  # when somebody cancels the run: a skipped job would count as passed.
   build:
-    if: ${{ !cancelled() }}
+    if: ${{ always() }}
     needs: page
     runs-on: ubuntu-latest
     timeout-minutes: 5

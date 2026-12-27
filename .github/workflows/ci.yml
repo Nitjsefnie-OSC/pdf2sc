@@ -165,7 +165,7 @@ jobs:
   # Only a file that passed all of it, on all three systems. The first artifact is what plugin-release.yml takes. The second
   # is for a person who wants to try it: the .zip itself, not a .zip inside of another one.
   tested:
-    if: ${{ !cancelled() }} # a skipped job would count as passed
+    if: ${{ always() }} # also when the run is cancelled: a skipped job would count as passed
     needs: [rules, pack, plugin, systems]
     runs-on: ubuntu-latest
     timeout-minutes: 5

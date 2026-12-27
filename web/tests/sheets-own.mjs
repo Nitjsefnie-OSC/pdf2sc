@@ -49,6 +49,20 @@ asks(page([at("SEE VIEW C", 160, 281), at("C", 400, 150, 14)]), "other words wit
 // On the row of the number, in letters of its size, it can belong to the number.
 asks(page([at("C", 186, 297), at("VIEW C", ...far)]), "right behind the number");
 
+// The zones of the sheet (#64): A and B at the left edge, each again at the right one. The size stands beside the B at the left.
+{
+  const zones = (list, y = [430, 283]) => {
+    const c = sheet("60", [], L);
+    // The size near the edge: its dimension line runs down there.
+    c.texts = c.texts.filter((t) => t.text !== "70").concat(["A", "B"].flatMap((t, i) => [at(t, 6, y[i], 14), at(t, 824, y[i], 14)]).filter((_, i) => list.includes(i)), put("70", 24, 283));
+    return read(c);
+  };
+  const near = (got) => got.result.sizes.find((s) => s.value === 70).hints.some((h) => /stands B/.test(h));
+  assert.equal(near(zones([0, 1, 2, 3])), false, "the letters of the zones at both edges");
+  assert.equal(near(zones([0, 1, 2])), true, "a letter at one edge only");
+  assert.equal(near(zones([2, 3])), true, "a row that does not begin with A");
+}
+
 // 1, 2, 3 in circles of one size, one of them beside the size.
 const [here, two, three] = [["1", 180, 278], ["2", 400, 150], ["3", 440, 150]];
 {

@@ -148,6 +148,40 @@ sure(shape(sheet("10x 60", [], L), [[0, 0], [60, 0], [0, 12], [60, 12]], [X, 260
 // With a point in all lengths the sheet says it by its numbers, whatever is drawn.
 sure(shape(point("10x 60.0"), slots.square, [X, 260]), 10, "a sheet with a point in each length and a shape of 10 by 60");
 
+// All sizes with the same number of digits behind the point, and one that ends in a 0: the sheet writes its zeros, and a 2 is no
+// size of it (#95). A slot of just these two sides still asks, and so does a sheet that shows less.
+const zeros = (t, others) => {
+  const c = sheet(t, [], L);
+  c.texts = c.texts.map((o) => ({ ...o, text: new Map([["120", "120.25"], ["70", "70.25"]]).get(o.text) ?? o.text }));
+  for (const [i, o] of others.entries()) {
+    dimension(c, [560, 103 + 40 * i], [560 + 40 * K, 103 + 40 * i]);
+    c.texts.push(put(o, 600, 100 + 40 * i));
+  }
+  return c;
+};
+{
+  const step = (c) => leading(outline(c, [[0, 0], [120, 0], [120, 70], [60, 70], [60, 60, 3], [0, 60]], [X, FOOT]), 340);
+  const got = (c, value) => read(c).result.sizes.find((s) => s.value === value && s.count === 10);
+  assert.ok(by(got(step(zeros("10x 60.25", ["40.25", "40.15"])), 60.25)), "a step, and no size ends in a 0");
+  assert.ok(by(got(step(zeros("10x 60.20", ["40.25", "40.2"])), 60.2)), "a step, and not all have as many digits");
+  assert.ok(by(got(step(zeros("10x 60.20", ["40.25", "40"])), 60.2)), "a step, and one whole size");
+  assert.deepEqual(got(step(zeros("10x 60.20", ["40.25", "40.15"])), 60.2)?.look, false, "a step on a sheet that writes its zeros");
+  assert.ok(by(got(shape(zeros("10x 60.20", ["40.25", "40.15"]), slots.square, [X, 260]), 60.2)), "a slot of these two sides");
+}
+
+// The marks in the middle of two holes above each other, at both ends of the dimension, are no short sides (#95): nothing is
+// between them.
+{
+  const c = sheet("20X 60", [], L);
+  outline(c, [[-15, 0], [75, 0], [75, 52], [-15, 52]], [X, 320 + 52 * K]);
+  for (const x of [0, 60]) for (const y of [16, 36]) {
+    const [cx, cy] = [X + x * K, 320 + (52 - y) * K];
+    c.arcs.push({ centre: [cx, cy], radius: 4 * K, from: 0, sweep: 2 * Math.PI, ends: [[cx + 4 * K, cy], [cx + 4 * K, cy]], points: [], dash: false });
+    c.lines.push([[cx - 5.5 * K, cy], [cx + 5.5 * K, cy], false], [[cx, cy - 5.5 * K], [cx, cy + 5.5 * K], false]);
+  }
+  sure(leading(c, 320), 20, "holes with marks in their middles");
+}
+
 // Nothing shows it: no line, a leader to a hole, a line that the number does not fit or that the count fits too.
 {
   const c = sheet("50", [], L);

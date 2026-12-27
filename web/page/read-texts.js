@@ -66,7 +66,8 @@ function signIn(near, r, u0, u1) {
   for (const { line, arc } of near.in(box)) {
     if (line) {
       const [a, b] = [r.local(line[0]), r.local(line[1])];
-      if (inside(a) && inside(b)) lines.push([a, b]);
+      // The outline of an arrow head is no sign (#40).
+      if (inside(a) && inside(b) && !near.outlined(line)) lines.push([a, b]);
       continue;
     }
     if (arc.radius >= 0.7 * em) continue;

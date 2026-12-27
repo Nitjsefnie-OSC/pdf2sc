@@ -83,7 +83,7 @@ function clipped([a, b, ...more], box) {
 }
 
 // Lines and arcs by their place. Each: {line: [a, b]} or {arc}. `arrows`: the corners and the middles of the sides of
-// what can be a filled arrow, because a line can end at its back.
+// what can be a filled arrow, because a line can end at its back. `outlined(line)`: is it a side of a filled triangle?
 export function shapesNear({ lines, arcs, fills = [] }) {
   const near = new Near();
   near.arrows = new Near();
@@ -91,6 +91,12 @@ export function shapesNear({ lines, arcs, fills = [] }) {
     const q = f[(i + 1) % f.length];
     for (const at of [p, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]]) near.arrows.add(at, [...at, ...at]);
   }
+  const heads = new Near();
+  for (const f of fills) if (f.length === 3) for (const p of f) heads.add({ f, p }, [...p, ...p]);
+  near.outlined = (line) => {
+    const [at, to] = [line[0], line[1]].map((e) => heads.in([e[0] - 0.1, e[1] - 0.1, e[0] + 0.1, e[1] + 0.1]));
+    return at.some((a) => to.some((b) => a.f === b.f && a.p !== b.p));
+  };
   for (const line of lines) near.add({ line }, boxOf([line[0], line[1]]));
   for (const arc of arcs) {
     const { centre: [x, y], radius: r } = arc;

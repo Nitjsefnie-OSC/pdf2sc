@@ -154,9 +154,9 @@ class Sheet:
             b = a + math.radians(45)
             self.out.append(f"0.8 w [] 0 d {x - 4 * math.cos(b):.3f} {y - 4 * math.sin(b):.3f} m {x + 4 * math.cos(b):.3f} {y + 4 * math.sin(b):.3f} l S")
             return
-        spread, long = (0.16, 9) if self.arrows == "fill" else (0.26, 8)
+        spread, long = {"fill": (0.16, 9), "wide": (math.pi / 4, 3 * math.sqrt(2))}.get(self.arrows, (0.26, 8))
         (u1, v1), (u2, v2) = [(x - long * math.cos(a + s), y - long * math.sin(a + s)) for s in (spread, -spread)]
-        if self.arrows == "fill":
+        if self.arrows != "open":
             self.out.append(f"{x:.3f} {y:.3f} m {u1:.3f} {v1:.3f} l {u2:.3f} {v2:.3f} l h f")
         else:
             self.out.append(f"0.35 w [] 0 d {u1:.3f} {v1:.3f} m {x:.3f} {y:.3f} l {u2:.3f} {v2:.3f} l S")

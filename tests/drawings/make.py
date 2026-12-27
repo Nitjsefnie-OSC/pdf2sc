@@ -362,7 +362,7 @@ DRAWINGS = {"01-plate": plate, "02-bracket": bracket, "03-shaft": shaft, "04-tol
 # What the page must say about the scale: [state, unit].
 SCALES = {"07-printed-smaller": ["differ", "inch"], "11-no-scale": ["lines", None]}
 STYLES = {
-    "filled arrows": {"arrows": "fill"}, "open arrows": {"arrows": "open"}, "slashes": {"arrows": "slash"},
+    "filled arrows": {"arrows": "fill"}, "open arrows": {"arrows": "open"}, "slashes": {"arrows": "slash"}, "short and wide arrows": {"arrows": "wide"},
     "signs as letters": {"signs": "text"}, "signs as lines": {"signs": "drawn"}, "signs as short strokes": {"signs": "strokes"}, "signs as strokes, twice": {"signs": "twice"},
     "words beside the line": {"words": "above"}, "words in a gap": {"words": "gap"}, "words after a bend": {"words": "bend"},
     "circles as short lines": {"round_": "lines"}, "lines as boxes": {"lines": "box"}, "places with one digit": {"digits": 1}, "turned page": {"rotate": 90},

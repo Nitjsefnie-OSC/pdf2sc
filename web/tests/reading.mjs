@@ -10,7 +10,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const list = process.argv.includes("-v");
-// Of all sizes in 18 styles these are said to be not joined to a line; none is wrong.
+// Of all sizes in 19 styles these are said to be not joined to a line; none is wrong.
 const KNOWN = { alone: 6 };
 const [dir, out] = process.argv.slice(2).filter((a) => a !== "-v");
 const load = (name) => import(pathToFileURL(resolve(dir, name)).href);
@@ -145,7 +145,7 @@ for (const name of (await readdir(styles)).sort()) {
   other = add(other, n);
 }
 console.log(row("**all**", other));
-assert.ok(own.drawings >= 14 && other.drawings >= 252, "all drawings are there");
+assert.ok(own.drawings >= 14 && other.drawings >= 266, "all drawings are there");
 assert.equal(own.right, own.sizes, "each size of our drawings is read right");
 for (const n of [own, other]) {
   assert.deepEqual([n.wrong, n.missed, n.invented, n.silent], [0, 0, 0, 0], "wrong, missed, invented, offered as fitting");

@@ -30,6 +30,8 @@ cargo test
 | how a PDF is read | `web/page/read*.js`, [how it reads](docs/reading.md) | `node web/tests/<name>.mjs target/web-page`, after `sh web/build.sh` |
 | how a scan is read | `web/page/scan*.js` | `node web/tests/scans.mjs target/web-page target/smoke google-chrome 0 -v` (needs Chrome) |
 | the web page | `web/page/`, [the page](docs/web-page.md#build-and-test) | `node web/tests/all.mjs target/web-page target/smoke` (needs Chrome, takes long) |
+| how a PDF is read in Rust | `reader/`, [why there are two readers for now](docs/decisions/166-open-a-pdf.md) | `cargo test --workspace --all-features` |
+| how a PDF opens in SolidCraft | `plugin/importer/`, [the importer](docs/plugin.md#the-importer-a-pdf-opens-in-solidcraft) | the same |
 | what the plugin builds | `plugin/src/build/`, [the plugin](docs/plugin.md#build-and-test) | `cargo test` in `plugin/` |
 
 If Chrome has another name on your computer, give its path in the place of `google-chrome`. You do not have to run everything: each pull request runs all tests.

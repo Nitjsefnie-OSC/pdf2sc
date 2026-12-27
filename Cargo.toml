@@ -1,0 +1,18 @@
+# The reader and the importer (#166). `plugin/` is a package of its own, with its own lock file and its own release.
+[workspace]
+resolver = "3"
+members = ["reader", "plugin/importer"]
+exclude = ["plugin"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "Apache-2.0"
+repository = "https://github.com/mkinney/pdf2sc"
+publish = false
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

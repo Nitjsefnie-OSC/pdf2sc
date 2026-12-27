@@ -1,0 +1,22 @@
+[package]
+name = "pdf2sc-importer"
+description = "A SolidCraft plugin that opens a PDF drawing as a new design: the sheet as a picture, and its lines as a sketch"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# `cdylib` is the module that package.sh wraps as a WebAssembly component; `rlib` lets the tests use the same code.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# serde_json (MIT or Apache-2.0) writes the design, which is a JSON file.
+[dependencies]
+pdf2sc-reader = { path = "../../reader", features = ["picture"] }
+serde_json = "1"
+
+# wit-bindgen (Apache-2.0 or MIT) is what SolidCraft's plugin guide uses to speak its interface.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wit-bindgen = "0.64"

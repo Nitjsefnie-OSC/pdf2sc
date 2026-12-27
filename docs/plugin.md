@@ -141,4 +141,19 @@ Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_pl
 
 CI packs the plugin once, on Linux, and tries this one file on Windows and macOS too: [systems.py](../plugin/ci/systems.py) builds a part from a sheet whose folder and name have spaces, `ä` and `日`, compares each number with the part of Linux, and opens the design that Linux saved. [solidcraft_cli.py](../plugin/ci/solidcraft_cli.py) gets `solidcraft-cli` 0.75.0 for these two.
 
+### The importer: a PDF opens in SolidCraft
+
+**In no release yet, and not tried in SolidCraft's window.** `plugin/importer` is a second plugin, `pdf2sc-open`. A PDF from a CAD program becomes a new design with the sheet as a picture and its lines as a sketch, in millimeters of the paper. It builds no part yet ([#168](https://github.com/mkinney/pdf2sc/issues/168)). Of several pages it opens the first one and says so. A scan, a file with a password or a damaged one is refused in one sentence. From the root of the repository:
+
+```sh
+cargo test --workspace --all-features
+sh plugin/importer/package.sh target/pdf2sc-open
+solidcraft-cli plugin check target/pdf2sc-open
+solidcraft-cli plugin test target/pdf2sc-open --require-cases
+```
+
+[What was decided](decisions/166-open-a-pdf.md), also about its release.
+
+### Not tested
+
 These tests run without a window. How the form and the table look, and the right to a folder for one run, were not tested in the window of SolidCraft yet.

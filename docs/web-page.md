@@ -44,6 +44,7 @@ The third argument is the Chrome to use. To see the page, serve it: `python3 -m 
 | `tests/drawings/` | fifteen drawings with the truth about each size, and the script that draws them |
 | `tests/scans/` | two scans of a US Navy book, with the truth about each size |
 | `web/tests/` | the tests; the pictures in this folder are made up |
+| `web/page/send.html`, `send/` | "Send a drawing", not open yet ([what we promise](send.md), [how it goes live](send-deploy.md)) |
 | `web/vendor.py` | brings pdf.js, Tesseract and the font Arimo into the build |
 | `web/notices/` | the notices of the libraries inside Tesseract, for `licences.txt` |
 

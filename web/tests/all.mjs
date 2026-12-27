@@ -25,6 +25,7 @@ jobs.push([here("random.mjs"), dir]);
 jobs.push([here("told.mjs"), dir]);
 jobs.push([here("count.mjs"), dir]);
 jobs.push([here("licences.mjs"), dir]);
+jobs.push([here("send.mjs"), dir, out, chrome]);
 jobs.push([here("scan-keeps.mjs"), dir]);
 // The scans, each kind by itself: these take long too, so they begin early.
 jobs.splice(12, 0, ...[...KINDS.keys(), "public"].map((kind) => [here("scans.mjs"), dir, out, chrome, String(kind)]), [here("scan-ways.mjs"), dir, out, chrome]);

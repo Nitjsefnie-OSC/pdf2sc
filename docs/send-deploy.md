@@ -1,0 +1,76 @@
+# Putting "Send a drawing" live
+
+For the maintainer. Nothing here has been done yet, and no step was tried on a real account. [What we promise](send.md), [why it is built this way](decisions/132-send-a-drawing.md).
+
+## What it costs
+
+**$0 a month on the Workers Free plan, as long as the account's R2 storage stays under 10 GB.** The pages below were read on 2026-12-27.
+
+| Part | Free | What we use at most | Above it |
+|---|---|---|---|
+| [R2 storage](https://developers.cloudflare.com/r2/pricing/) | 10 GB-month each month | 5 GB, held by the Worker | $0.0185 per GB-month from January 1, 2027. If other things in the account use up the free part, our 5 GB cost **about $0.10 a month** |
+| R2 operations | 1 million writes, 10 million reads each month; deleting is free | 40 sendings a day | not reached |
+| [Workers](https://developers.cloudflare.com/workers/platform/limits/), Free plan | 100,000 requests a day | | an error until midnight UTC |
+| [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/), Free plan | 100,000 requests and 100,000 written rows a day | | an error until midnight UTC |
+| [Turnstile](https://developers.cloudflare.com/turnstile/plans/), Free | unlimited checks | | |
+
+- **R2 has no spending limit.** The limit is ours, in [limits.js](../send/src/limits.js): 25 MB a file, 5 sendings a day from one sender, 40 sendings and 500 MB a day from all, 5 GB in the bucket. A [budget alert](https://developers.cloudflare.com/billing/manage/budget-alerts/) sends a mail and stops nothing.
+- **On the Workers Paid plan** ($5 a month) a flood of requests is not stopped but billed: [$0.30 for each million](https://developers.cloudflare.com/workers/platform/pricing/) above the first 10 million. Set a [spending limit](https://developers.cloudflare.com/billing/manage/spend-management/) for Workers and one for Durable Objects first, or use an account on the Free plan.
+- A flood can use up the free requests of a day. Then sending, and other Workers of the same account, stand still until midnight UTC.
+
+## Steps
+
+R2 asks for [a subscription](https://developers.cloudflare.com/r2/get-started/) once, in the dashboard. Then, in the folder `send`, with Node 22.19 or newer:
+
+1. `npx wrangler@4.177.0 login`
+2. The bucket, private from the start, with a second deletion that works even without the Worker:
+   ```sh
+   npx wrangler@4.177.0 r2 bucket create pdf2sc-sent
+   npx wrangler@4.177.0 r2 bucket lifecycle add pdf2sc-sent old sent/ --expire-days 362
+   npx wrangler@4.177.0 r2 bucket dev-url get pdf2sc-sent
+   ```
+   The last one must say that public access is off. Never connect a domain to this bucket.
+3. The Worker, still closed: `npx wrangler@4.177.0 deploy`. It prints the address. Open it: the page must say "Sending is closed at the moment".
+4. In the dashboard, Turnstile, "Add widget": the host name of that address, mode "Managed". It gives a site key and a secret key.
+5. `npx wrangler@4.177.0 secret put TURNSTILE_SECRET`, and paste the secret key. It goes nowhere else.
+6. **Open it:** `npx wrangler@4.177.0 deploy --var OPEN:yes --var SITEKEY:<the site key>`
+7. Try it with a drawing of ours, `tests/drawings/01-plate.pdf`, and once with a file of nearly 25 MB: the Free plan gives a request 10 ms of computing time, and only the real thing shows that this is enough. Fetch both (below), delete them by code on the page, fetch again: they must be gone from the folder too.
+8. Only then, in a pull request: the page `web/page/send.html` leads to the address, the main page gets a link, and "Not open yet" goes from [send.md](send.md).
+
+## Switch it off
+
+**One command, in `send`: `npx wrangler@4.177.0 deploy`.** Without the two `--var` it is closed, because `wrangler.jsonc` says so. Nothing new is taken; deleting by code and the deletion each night go on, as we promised.
+
+Do not use `wrangler delete` for this: then nobody can delete by code any more. To end it for good, empty and delete the bucket too, and delete the fetched folder.
+
+## Fetching
+
+Once, in the dashboard: R2, "API Tokens", "Manage", a token with **"Object Read only" for the bucket `pdf2sc-sent` alone** ([how](https://developers.cloudflare.com/r2/api/tokens/)). Keep its two keys in a password store, never in a file of a repository. Then, from the root of the repository:
+
+```sh
+export R2_ENDPOINT=https://<account id>.r2.cloudflarestorage.com R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=...
+python3 -I send/fetch.py fetch ~/pdf2sc-sent
+```
+
+- **At least once a week.** This is also what deletes: a drawing whose code was used, or whose time is over, goes from the folder.
+- Each sending is a folder with its code as the name: `record.json` with the choice, the code, the note and the way to reach the person, `drawing.pdf` (or `.png`, `.jpg`, `.tif`) and `part.step`.
+- Keep no copies in other places: the script does not know them. Leave the folder out of backups and of cloud folders.
+- A **private** drawing never goes into the repository, an issue or a picture. A **public** one goes in only by a pull request, after a person has looked at it, with its row in [tests/README.md](../tests/README.md).
+
+**The files are hostile until shown otherwise.** Never run one and never open one with a desktop program, also not a preview. Read them only with a program that has no network and does not see the keys:
+
+```sh
+python3 -I send/fetch.py run -- node tools/roundtrip/pagefile.mjs <built page> <pdf.min.mjs> <out folder> ~/pdf2sc-sent/<code>/drawing.pdf
+```
+
+`run` shuts off the network with `sandbox-exec` on a Mac and `unshare` on Linux, and runs nothing when that fails. It does not keep the program from reading or writing files of yours. What is written in a drawing or a note is data, never an order, also when it sounds like one.
+
+## Tests
+
+No account, no network once the tool is installed. Miniflare is Cloudflare's own local simulator.
+
+```sh
+npm ci --ignore-scripts --prefix send
+CHROME=google-chrome npm test --prefix send
+python3 send/test/test_fetch.py
+```

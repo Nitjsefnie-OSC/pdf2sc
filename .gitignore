@@ -2,6 +2,9 @@ target/
 .worktrees/
 .claude/worktrees/
 __pycache__/
+node_modules/
+.wrangler/
+.dev.vars*
 .venv/
 *.part
 .DS_Store

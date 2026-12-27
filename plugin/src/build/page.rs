@@ -230,6 +230,60 @@ fn outlines<'a>(groups: &'a [Group], sizes: &[Given]) -> Res<&'a Group> {
         .ok_or_else(|| stop("no outlines that the sizes belong to", ""))
 }
 
+/// The whole lines inside of a view that are of another kind than the outlines, and that no size stands at. The builder
+/// takes them for leaders and the like. In a drawing of another program they could be edges, so the person is told.
+/// `cut`: the view that is a section; its hatching is no line of the part.
+pub fn passed_over(
+    groups: &[Group],
+    sizes: &[Given],
+    views: &[View],
+    cut: Option<usize>,
+) -> Res<Vec<String>> {
+    let width = outlines(groups, sizes)?.width;
+    let others: Vec<&Group> = groups
+        .iter()
+        .filter(|g| !g.dash && g.width != width)
+        .collect();
+    let marks: Vec<P> = sizes
+        .iter()
+        .flat_map(|s| s.points.iter().copied())
+        .collect();
+    let mut out = Vec::new();
+    for (i, v) in views.iter().enumerate() {
+        let counts = |(a, b): &&Line| {
+            let long = dist(*a, *b);
+            let hatch = cut == Some(i) && near((a[0] - b[0]).abs(), (a[1] - b[1]).abs(), 0.1);
+            let off = |p: &P| {
+                let across = (p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0]);
+                across.abs() / long
+            };
+            let marked = || marks.iter().any(|p| off(p) < 1.0);
+            let edge = || v.lines.iter().any(|(p, q)| off(p) < 0.3 && off(q) < 0.3);
+            v.holds(a) && v.holds(b) && long > 6.0 && !hatch && !marked() && !edge()
+        };
+        let lines: usize = others
+            .iter()
+            .map(|g| g.lines.iter().filter(counts).count())
+            .sum();
+        let inside = |c: &&Arc| v.holds(&c.centre) && c.radius > 3.0;
+        let arcs: usize = others
+            .iter()
+            .map(|g| g.arcs.iter().filter(inside).count())
+            .sum();
+        if lines + arcs > 0 {
+            let (many, if_so) = match lines + arcs {
+                1 => ("1 line".to_string(), "it is an edge"),
+                n => (format!("{n} lines"), "they are edges"),
+            };
+            out.push(format!(
+                "{many} inside of {}, in another width than its edges (if {if_so}, this is not the whole part)",
+                v.called()
+            ));
+        }
+    }
+    Ok(out)
+}
+
 /// The views as the outlines form them, each with the dashed lines inside of it.
 pub fn views_of(groups: &[Group], sizes: &[Given], page_width: f64) -> Res<Vec<View>> {
     let outline = outlines(groups, sizes)?;

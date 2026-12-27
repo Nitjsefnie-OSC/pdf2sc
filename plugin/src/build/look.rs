@@ -354,7 +354,11 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
             return wrong("has a hidden line on the drawing that the part does not have");
         }
         if !bare && !(sheet.cut && side) && !part.hidden.all_on(&[&on.hidden]) {
-            return wrong("lacks a hidden line of the part");
+            return wrong(if none(&on.hidden) {
+                "shows no hidden lines, and the part has some there: without them the builder cannot check what it makes"
+            } else {
+                "lacks a hidden line of the part"
+            });
         }
         let middles = &on.middles;
         if !middles

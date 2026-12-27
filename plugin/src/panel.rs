@@ -162,7 +162,10 @@ pub fn opened(rows: &[Row], kept: &Kept, file: Option<&str>) -> String {
         n => text += &format!(" {} in the design, but not in this file.", sizes(n)),
     }
     if ticked > 0 {
-        text += " Then press Make parameters, or Build the part, which makes them too.";
+        text += match kept.part {
+            Part::Can(_) => " Then press Make parameters, or Build the part, which makes them too.",
+            Part::Cannot(_) => " Then press Make parameters.",
+        };
     }
     text
 }

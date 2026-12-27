@@ -2,7 +2,8 @@
 //! gives a plugin 64 KiB for that, so only what the table needs is kept, with short keys.
 //! Provenance: original code; the limits are SolidCraft's (docs/plugins.md, user-storage, v0.68.0).
 
-use crate::build::plan::{depth_of, plan};
+use crate::build::given::depth_of;
+use crate::build::plan::plan;
 use crate::comment::HASH;
 use crate::file::{About, Dimension, Drawing, File, Kind, Tolerance, Unit};
 use crate::measure::{misfit, tidy};

@@ -2,14 +2,15 @@
 //! opened, so that the person reads it before anything is built.
 //! Provenance: original code.
 
+use super::given::{Turn, given, groups};
 use super::num::{named, sizes_in};
-use super::page::{Arc, Group, P, views_of};
+use super::page::{passed_over, views_of};
 use super::prism::prism;
 use super::sheet::Sheet;
 use super::steps::Step;
 use super::turned::{hatched, turned, turned_view, without_marks};
-use super::{Depth, Given, Res, Stop, stop};
-use crate::file::{About, Dash, Dimension, Drawing, File, Kind, Projection, Unit};
+use super::{Given, Res, Stop, stop};
+use crate::file::{About, Drawing, File, Kind, Projection, Unit};
 use crate::measure::tidy;
 use crate::short;
 use serde::{Deserialize, Serialize};
@@ -27,36 +28,6 @@ pub struct Plan {
     pub sheet: Sheet,
     #[serde(skip)]
     pub roles: BTreeMap<usize, String>,
-}
-
-/// The number of a note about a depth, as it stands there: `x 9 DEEP`, `↧ 9`, `DEPTH 9 mm`. None when it says
-/// more than one number or another word: then nobody knows what is meant.
-pub fn deep(text: &str) -> Option<String> {
-    let text = text.to_uppercase().replace(['↧', '⌴'], " DEEP ");
-    let mut number = None;
-    for word in text.split_whitespace() {
-        let bare = word.trim_end_matches(['.', ',', ';']);
-        if matches!(
-            bare,
-            "X" | "×" | "DEEP" | "DP" | "DEPTH" | "MM" | "IN" | "\""
-        ) {
-            continue;
-        }
-        let digits = bare.trim_end_matches("MM").trim_end_matches('"');
-        if number.is_some() || !crate::number::is_plain(digits) || digits.contains('/') {
-            return None;
-        }
-        number = Some(digits.to_string());
-    }
-    number
-}
-
-/// The depth that a note gives a hole, in the unit of the drawing.
-pub fn depth_of(d: &Dimension) -> Option<(String, f64)> {
-    d.belongs_to.as_ref()?;
-    let text = deep(d.text.as_deref()?)?;
-    let value = text.replace(',', ".").parse().ok()?;
-    (value >= crate::number::LEAST).then_some((text, value))
 }
 
 /// What the page measures as so many mm of the part, for one point of the page.
@@ -83,121 +54,6 @@ fn on_part(why: Stop, drawing: &Drawing) -> Stop {
         };
     }
     Stop { about: out, ..why }
-}
-
-/// Turns places of the page as the person turned the drawing.
-struct Turn {
-    cos: f64,
-    sin: f64,
-    by: f64,
-}
-
-impl Turn {
-    fn new(degrees: f64) -> Res<Self> {
-        let quarter = (degrees / 90.0).round() * 90.0;
-        if (degrees - quarter).abs() > 0.05 {
-            let about = format!("it is turned by {} degrees", tidy(degrees, 2));
-            return Err(stop("a drawing that does not lie straight", &about));
-        }
-        let by = quarter.to_radians();
-        let (sin, cos) = (by.sin().round(), by.cos().round());
-        Ok(Turn { cos, sin, by })
-    }
-
-    fn at(&self, p: P) -> P {
-        [
-            p[0] * self.cos - p[1] * self.sin,
-            p[0] * self.sin + p[1] * self.cos,
-        ]
-    }
-}
-
-fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
-    let lines = drawing.lines.iter().flatten();
-    lines
-        .map(|l| Group {
-            width: l.width,
-            dash: l.dash != Dash::None,
-            chain: l.dash == Dash::Chain,
-            lines: l
-                .lines
-                .iter()
-                .map(|&[x, y, u, v]| (turn.at([x, y]), turn.at([u, v])))
-                .collect(),
-            arcs: l
-                .arcs
-                .iter()
-                .enumerate()
-                .map(|(id, &[x, y, radius, from, sweep])| Arc {
-                    centre: turn.at([x, y]),
-                    radius,
-                    from: from + turn.by,
-                    sweep,
-                    id,
-                })
-                .collect(),
-        })
-        .collect()
-}
-
-/// The sizes that the builder may use: all of them are confirmed, have a number and a place.
-fn given(file: &File, turn: &Turn) -> Res<Vec<Given>> {
-    let factor = file.drawing.unit.unwrap_or(Unit::Mm).factor();
-    let mut out: Vec<Given> = Vec::new();
-    let whose = |d: &Dimension| {
-        let id = d.belongs_to.as_deref();
-        file.dimensions
-            .iter()
-            .position(|h| Some(h.id.as_str()) == id)
-    };
-    for (size, d) in file.dimensions.iter().enumerate() {
-        let name = format!("{{{size}}}");
-        let refuse = |rule: &str| Err(stop(rule, &name));
-        if d.kind == Kind::Note {
-            // A depth that can be read is a size; what cannot be read is one that nobody knows.
-            if d.about == Some(About::Depth) {
-                match (d.confirmed, depth_of(d)) {
-                    (false, _) => return refuse("a size that nobody has confirmed"),
-                    (_, None) if d.belongs_to.is_some() => {
-                        return refuse("a depth that is no plain number");
-                    }
-                    (_, None) => return refuse("a depth that belongs to no hole"),
-                    _ => {}
-                }
-            }
-            continue;
-        }
-        let Some(value) = d.value else {
-            return refuse("a size without a number");
-        };
-        if !d.confirmed {
-            return refuse("a size that nobody has confirmed");
-        }
-        if d.points.is_empty() {
-            return refuse("a size without a place on the drawing");
-        }
-        if d.kind == Kind::Angle {
-            return refuse("an angle");
-        }
-        let mut depths = (0..file.dimensions.len())
-            .filter(|i| whose(&file.dimensions[*i]) == Some(size))
-            .filter_map(|i| Some((i, depth_of(&file.dimensions[i])?.1 * factor)));
-        let depth = depths.next().map(|(size, value)| Depth { size, value });
-        if depths.next().is_some() {
-            return refuse("two depths for one hole");
-        }
-        let words = d.words.as_deref().map(str::trim);
-        out.push(Given {
-            size,
-            kind: d.kind,
-            value: value * factor,
-            words: words.filter(|w| !w.is_empty()).map(String::from),
-            count: d.count as u32,
-            points: d.points.iter().map(|p| turn.at(*p)).collect(),
-            depth,
-        });
-    }
-    Ok(out)
 }
 
 /// What stands in the file and is not built.
@@ -268,8 +124,9 @@ fn drawn(file: &File, first: bool) -> Res<Plan> {
         None => prism(&mut views, &sizes, first)?,
     };
     let cut = side.is_some_and(|i| hatched(&groups, &views[i]));
+    let over = passed_over(&groups, &sizes, &views, side.filter(|_| cut))?;
     Ok(Plan {
-        not: left_out(file, &sizes, &draft.steps),
+        not: [left_out(file, &sizes, &draft.steps), over].concat(),
         sheet: Sheet::new(&groups, views, &sizes, side, cut, first),
         kind: draft.kind.into(),
         will: draft.will,
@@ -375,7 +232,7 @@ impl Plan {
 
 #[cfg(test)]
 mod tests {
-    use super::deep;
+    use crate::build::given::deep;
 
     #[test]
     fn a_depth_is_one_plain_number_and_nothing_else() {

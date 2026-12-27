@@ -3,7 +3,7 @@
 **Alpha: an early version, to try out and to help with.** pdf2sc reads the sizes on a shop drawing, you check and correct them, and a plugin builds the part in [SolidCraft](https://solidcraft.io), with sizes that you can change.
 
 - **The web page:** [open it and drop a drawing](https://labs.craftydevs.org/pdf2sc/). Nothing is uploaded.
-- **The plugin for SolidCraft:** [how to get it](docs/plugin.md). It takes the file that the page saves.
+- **The plugin for SolidCraft:** [how to install it](docs/plugin.md#install-update-remove). It takes the file that the page saves, and needs SolidCraft 0.75.0 or newer.
 
 **A wrong part is possible: check each size and the finished part against the drawing before anybody cuts metal.**
 
@@ -16,7 +16,7 @@
 - **Correcting.** You can change every value, and [only sizes that you confirmed](docs/plugin.md#what-it-builds) go into a part.
 - **Named sizes in SolidCraft.** Each confirmed size can become a parameter such as `plate_length`.
 - **Building simple plates, brackets and turned parts** from a CAD PDF. [All 42 parts of our own test](docs/results.md#the-plugin) came out the same as the original.
-- **Building one flat part from a clean picture**, such as a screenshot: straight edges and round holes that go through. You look at each size and type the thickness ([how](docs/web-page.md#a-picture-of-a-flat-part)). It was tried only on pictures that our own tests paint.
+- **Building one flat part from a clean picture**, such as a screenshot: straight edges and round holes that go through. You look at each size and type the thickness ([how](docs/web-page.md#a-picture-of-a-flat-part)). It was tried only on pictures that our own tests paint. **The plugin 0.1.0 cannot do this yet:** it needs the version after it, which is not released.
 
 ## Does not work yet
 
@@ -40,7 +40,7 @@ When the plugin does not understand a drawing, it is meant to say why and build 
 
 ## More about the plugin
 
-The [plugin for SolidCraft](docs/plugin.md) makes the sizes that you confirmed on the page named parameters of your design, and builds simple plates, brackets, turned parts and flat parts from them. It says before what it will build, and refuses what it does not understand. It has no release yet: [how to try it](docs/plugin.md#install-update-remove).
+The [plugin for SolidCraft](docs/plugin.md) makes the sizes that you confirmed on the page named parameters of your design, and builds simple plates, brackets and turned parts from them, and after 0.1.0 also flat parts from a picture. It says before what it will build, and refuses what it does not understand. The first release is 0.1.0, an alpha. In SolidCraft open **Preferences > Plugins**, press **Install from URL…** and paste `mkinney/pdf2sc`: [all steps](docs/plugin.md#install-update-remove).
 
 ## What it should do
 
@@ -57,8 +57,8 @@ By programs, without a window, on 2026-12-27 and again with each change:
 
 | | Tested with | How |
 |---|---|---|
-| Plugin | SolidCraft 0.68.0 and 0.74.0 on Linux (Ubuntu 26.04) | all tests |
-| Plugin | SolidCraft 0.74.0 on Windows (Server 2025) and macOS 26 (Apple silicon) | installed, used, removed; one part is built and is the same as on Linux |
+| Plugin | SolidCraft 0.75.0 on Linux (Ubuntu 26.04) | all tests |
+| Plugin | SolidCraft 0.75.0 on Windows (Server 2025) and macOS 26 (Apple silicon) | installed, used, removed; one part is built and is the same as on Linux |
 | Page | Chrome 159 | all tests |
 | Page | Firefox 162 and WebKit 27.2, the engine of Safari, on Linux, as large as a desktop and as a phone | a drawing is opened, read, confirmed, saved and opened again; one scan, as large as a desktop only |
 

@@ -14,6 +14,20 @@ jobs:
       - run: python3 scripts/test_check.py
       - run: python3 scripts/test_download.py
       - run: python3 scripts/check.py
+  # "Send a drawing": the page, the Worker and the fetching side in Cloudflare's local simulator, no account.
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version: "22"}
+      - run: npm ci --ignore-scripts --prefix send
+      - run: npm test --prefix send
+      # Ubuntu keeps `unshare` from people who are not root; the maintainer's tool needs it to shut off the network.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: python3 send/test/test_fetch.py
   # The SolidCraft plugin (#7): built and tested without a window. The file that SolidCraft installs is packed
   # once, here. The jobs after this one run side by side on what it holds, on three systems, and none builds it again.
   # Nothing is released here.
@@ -45,10 +59,7 @@ jobs:
           python3 -I ci/release.py pack target/pdf2sc target/to-install
           python3 -I ci/release.py unpack target/to-install target/pdf2sc
       - name: The part that Windows and macOS have to get too, from the same SolidCraft
-        run: |
-          newer=$(find "$RUNNER_TEMP/tools/newer" -type f -name solidcraft-cli)
-          PATH="$(dirname "$newer"):$PATH"
-          python3 -I ci/systems.py write target/pdf2sc "$RUNNER_TEMP/systems" target/linux
+        run: python3 -I ci/systems.py write target/pdf2sc "$RUNNER_TEMP/systems" target/linux
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packed
@@ -117,15 +128,6 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/sheet"
           python3 ../tools/roundtrip/test_sheet.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/sheet"
-      - name: The same file in a newer SolidCraft, as people have it
-        run: |
-          newer=$(find "$RUNNER_TEMP/tools/newer" -type f -name solidcraft-cli)
-          PATH="$(dirname "$newer"):$PATH"
-          solidcraft-cli --version
-          python3 -I ci/install.py target/to-install "$RUNNER_TEMP/install-newer"
-          solidcraft-cli plugin test target/pdf2sc --require-cases
-          mkdir "$RUNNER_TEMP/sheet-newer"
-          python3 ../tools/roundtrip/test_sheet.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/sheet-newer"
   # The same file on the other systems that people have (#130), with solidcraft-cli from its official release.
   systems:
     needs: pack

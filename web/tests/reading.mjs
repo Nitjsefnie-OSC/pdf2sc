@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 
 const list = process.argv.includes("-v");
 // Of all sizes in 19 styles these are said to be not joined to a line; none is wrong.
-const KNOWN = { alone: 6 };
+const KNOWN = { alone: 6, doubts: 1 };
 const [dir, out] = process.argv.slice(2).filter((a) => a !== "-v");
 const load = (name) => import(pathToFileURL(resolve(dir, name)).href);
 const warn = console.warn;
@@ -60,12 +60,13 @@ function fault(t, g) {
   if (t.words && !["THRU", "counterbore"].includes(t.words) && !g.look) return "look";
   if (!g.points.length) return "not joined";
   if (!placed(t, g)) return "line";
-  return g.fits === t.fits ? "" : "fits";
+  if (g.fits !== t.fits) return "fits";
+  return t.asks === undefined || t.asks === Boolean(g.look) ? "" : t.asks ? "does not ask" : "asks without a reason";
 }
 
 // A wrong one that the page would offer with "Confirm all that fit" is the worst that can happen.
 const silent = (g) => g.kind === "note" || (g.points.length > 0 && g.fits === true && g.sure >= 0.8 && !g.look);
-const zero = () => ({ sizes: 0, right: 0, alone: 0, wrong: 0, missed: 0, invented: 0, silent: 0, scale: 0, drawings: 0 });
+const zero = () => ({ sizes: 0, right: 0, asks: 0, alone: 0, wrong: 0, missed: 0, invented: 0, silent: 0, scale: 0, drawings: 0 });
 
 function count(truth, got, name) {
   const n = zero();
@@ -89,7 +90,10 @@ function count(truth, got, name) {
     if (seen.has(t) || used.has(g)) continue;
     seen.add(t);
     used.add(g);
-    if (!bad) n.right += 1;
+    if (!bad) {
+      n.right += 1;
+      n.asks += g.look ? 1 : 0;
+    }
     else if (bad === "not joined") n.alone += 1;
     else {
       n.wrong += 1;
@@ -112,8 +116,8 @@ function count(truth, got, name) {
 }
 
 const add = (a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + b[k]]));
-const row = (name, n) => `| ${[name, n.sizes, n.right, n.alone, n.wrong, n.missed, n.invented, n.silent, `${n.scale} of ${n.drawings}`].join(" | ")} |`;
-const HEAD = `| | Sizes and notes | Right | Right, but said to be not joined | Wrong | Missed | Invented | Wrong or invented, yet offered as fitting | Scale right |\n${"|---".repeat(9)}|`;
+const row = (name, n) => `| ${[name, n.sizes, n.right, n.asks, n.alone, n.wrong, n.missed, n.invented, n.silent, `${n.scale} of ${n.drawings}`].join(" | ")} |`;
+const HEAD = `| | Sizes and notes | Right | of them ask for a look | Right, but said to be not joined | Wrong | Missed | Invented | Wrong or invented, yet offered as fitting | Scale right |\n${"|---".repeat(10)}|`;
 
 async function folder(path, each, label = "") {
   const truth = JSON.parse(await readFile(join(path, "truth.json"), "utf8"));
@@ -126,11 +130,11 @@ async function folder(path, each, label = "") {
   return all;
 }
 
-const drawings = new URL("../../tests/drawings/", import.meta.url).pathname;
-const [plain, styles] = [resolve(out, "plain"), resolve(out, "styles")];
-await mkdir(plain, { recursive: true });
-for (const args of [[plain], [styles, "--styles"]]) {
-  const made = spawnSync("python3", ["-I", join(drawings, "make.py"), ...args], { encoding: "utf8" });
+const [drawings, doubts] = ["drawings", "doubts"].map((name) => new URL(`../../tests/${name}/`, import.meta.url).pathname);
+const [plain, styles, asked, askedStyles] = ["plain", "styles", "doubts", "doubts in styles"].map((name) => resolve(out, name));
+for (const [script, folder, ...more] of [[drawings, plain], [drawings, styles, "--styles"], [doubts, asked], [doubts, askedStyles, "--styles"]]) {
+  await mkdir(folder, { recursive: true });
+  const made = spawnSync("python3", ["-I", join(script, "make.py"), folder, ...more], { encoding: "utf8" });
   assert.equal(made.status, 0, made.stderr);
 }
 for (const name of await readdir(plain)) assert.ok((await readFile(join(plain, name))).equals(await readFile(join(drawings, name))), `${name} in tests/drawings is not what make.py draws`);
@@ -138,17 +142,28 @@ for (const name of await readdir(plain)) assert.ok((await readFile(join(plain, n
 console.log(HEAD);
 const own = await folder(drawings, true);
 console.log(`${row("**all**", own)}\n\n${HEAD}`);
-let other = zero();
-for (const name of (await readdir(styles)).sort()) {
-  const n = await folder(join(styles, name), false, `${name} `);
-  console.log(row(name, n));
-  other = add(other, n);
+async function inStyles(path) {
+  let all = zero();
+  for (const name of (await readdir(path)).sort()) {
+    const n = await folder(join(path, name), false, `${name} `);
+    console.log(row(name, n));
+    all = add(all, n);
+  }
+  console.log(row("**all**", all));
+  return all;
 }
-console.log(row("**all**", other));
+const other = await inStyles(styles);
+// Sheets that show where the page has to ask and where the sheet itself answers (tests/doubts/make.py).
+console.log(`\n${HEAD}`);
+const doubt = await folder(asked, true);
+console.log(`${row("**all**", doubt)}\n\n${HEAD}`);
+const doubtStyles = await inStyles(askedStyles);
 assert.ok(own.drawings >= 14 && other.drawings >= 266, "all drawings are there");
 assert.equal(own.right, own.sizes, "each size of our drawings is read right");
-for (const n of [own, other]) {
+assert.equal(doubt.right, doubt.sizes, "each size of the sheets with doubts is read right, and asks only where it has to");
+for (const n of [own, other, doubt, doubtStyles]) {
   assert.deepEqual([n.wrong, n.missed, n.invented, n.silent], [0, 0, 0, 0], "wrong, missed, invented, offered as fitting");
   assert.equal(n.scale, n.drawings, "the scale");
 }
+assert.ok(doubtStyles.alone <= KNOWN.doubts, `${doubtStyles.alone} sizes of the sheets with doubts are not joined`);
 assert.ok(other.alone <= KNOWN.alone, `${other.alone} sizes are not joined, before it were ${KNOWN.alone}`);

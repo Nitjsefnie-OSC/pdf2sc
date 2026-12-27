@@ -7,6 +7,7 @@ import { arrowsOf, circleAt, circlesOf, fansOf, leadersOf, onCircle, pairsOf } f
 import { beside, general, heed, textOf } from "./read-beside.js";
 import { bareLines, freeOf } from "./read-bare.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
+import { bracketed } from "./read-brackets.js";
 import { inLists } from "./read-notes.js";
 import { callouts } from "./read-callouts.js";
 import { countCircles } from "./read-count.js";
@@ -144,7 +145,7 @@ const WHERE = { title: "in the title block", table: "in a table", zone: "at the 
 // A number of the title block or the edge that stands exactly at a free dimension line is a size after all. A line
 // between two sizes counts only when the number fits its length.
 function atLines(others, unit, drawn, done, perPoint) {
-  const hidden = [...others].filter(([, why]) => WHERE[why]).map(([r, why]) => ({ r, why, reads: readRun(r, unit) }))
+  const hidden = [...others].filter(([, why]) => WHERE[why]).map(([r, why]) => ({ r, why, reads: bracketed(r, readRun(r, unit)) }))
     .filter(({ reads }) => reads && reads[0].kind !== "note" && !reads[0].loose).map((i) => ({ ...i, main: i.reads[0] }));
   const { list } = candidates(hidden, hidden.map((i) => i.r), drawn);
   const free = new Set(freeOf(drawn.pairs, done));
@@ -208,7 +209,7 @@ export function readPage(given, page) {
   const { others } = sheet;
   const sayings = runs.map((r) => r.text).filter((t) => !/^\[/.test(t));
   const take = (list, u) => {
-    const all = list.filter((r) => !others.has(r)).map((r) => ({ r, reads: readRun(r, u), sheet: sheet.scale ?? { of: 1, to: 1 } }));
+    const all = list.filter((r) => !others.has(r)).map((r) => ({ r, reads: bracketed(r, readRun(r, u)), sheet: sheet.scale ?? { of: 1, to: 1 } }));
     const read = all.filter((i) => i.reads).map((i) => ({ ...i, main: i.reads[0] }));
     const two = secondUnit(read, u, near);
     return { items: read.filter((i) => !two.has(i.r)), second: two, none: all.filter((i) => !i.reads).map((i) => i.r) };

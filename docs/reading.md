@@ -16,6 +16,7 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `±0.1`, `+0.1` over `-0.05`, `+0.021 0` | tolerance |
 | `25.00` over `24.98` | the upper limit, and the lower one as its tolerance; the page says so |
 | `(40)`, `40 REF` | only for reference; never confirmed together with others |
+| `(40)` whose brackets are drawn as curves | the same: only for reference. When only one of the two brackets is found, the size asks for a look |
 | `±0.1` or `4X` a little away from a number | the tolerance or the count of the only size near it, and the page says that it stood apart |
 | `Ø20 h7`, `60 MAX`, `60 TYP`, `Ø40 B.C.`, `4X Ø9 EQ SP`, `60 BSC`, `Ø20 THRU` | the size, with the words as they stand on the drawing |
 | `10 x 60` | ten times 60, in doubt: it can also be 10 by 60 |
@@ -36,6 +37,8 @@ Everything that is read is a **proposal**. Only a person confirms.
 A sign that is drawn as lines is known by its shape, also when its round comes as many short strokes, or when each stroke is drawn twice. A round of short strokes with a flat, as the end of a D-shaped shaft, stays a round with a flat. When the page cannot tell what is drawn before a number, the size asks for a look.
 
 The pairs that are threads without UNC, UNF or UNEF, from 0-80 to 12-32, are those of the [Unified Thread Standard](https://en.wikipedia.org/wiki/Unified_Thread_Standard) (section Designation); BA threads go from [0BA to 22BA](https://en.wikipedia.org/wiki/British_Association_screw_threads). A whole number at the word DRILL can also be the number of a drill: on a sheet that is not in mm the page says so.
+
+A round bracket that is drawn is known by its shape: a bow about as high as the letters, bent away from the number, whose ends touch nothing. A round corner of the part goes on into its edges, so it is none.
 
 A size whose leader has no arrow, near a list of notes, stays a size and asks for a look.
 
@@ -106,6 +109,8 @@ When a saved work is opened again and an open proposal in it says something else
 ## How well it works
 
 [tests/drawings](../tests/drawings) has fourteen drawings of ours with every size written down, and a program counts: right, wrong, missed, invented. The same fourteen are drawn again in 19 other styles.
+
+[tests/doubts](../tests/doubts/make.py) draws more sheets while the test runs, in the same styles. Their truth also says which size has to ask for a look, and a size that asks without a reason counts as wrong there.
 
 ```sh
 node web/tests/reading.mjs target/web-page target/smoke/drawings -v

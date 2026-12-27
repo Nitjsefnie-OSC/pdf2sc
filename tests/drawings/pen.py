@@ -162,11 +162,11 @@ class Sheet:
             self.out.append(f"0.35 w [] 0 d {u1:.3f} {v1:.3f} m {x:.3f} {y:.3f} l {u2:.3f} {v2:.3f} l S")
 
     # The truth
-    def know(self, kind, value, x, y, points=None, tolerance=None, count=1, fits=True, reference=False, circle=None, told=None):
-        """`told`: what the reader has to tell besides the size, as it stands on the drawing."""
+    def know(self, kind, value, x, y, points=None, tolerance=None, count=1, fits=True, reference=False, circle=None, told=None, asks=None):
+        """`told`: what the reader has to tell besides the size, as it stands on the drawing; `asks`: does it have to ask for a look?"""
         self.sizes.append({"kind": kind, "value": value, "at": self.shown(x, y), "tolerance": tolerance, "count": count, "fits": fits, "reference": reference, "words": told,
                            "points": points and [self.shown(*p) for p in points],
-                           "circle": circle and [*self.shown(circle[0], circle[1]), round(circle[2] * self.printed, 2)]})
+                           "circle": circle and [*self.shown(circle[0], circle[1]), round(circle[2] * self.printed, 2)], **({} if asks is None else {"asks": asks})})
 
     def aside(self, words, right=None, up=0, size=None, told=None, **truth):
         """A text of its own beside the number that was drawn last, `right` points behind its end (0.8 of the letters)."""

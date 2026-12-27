@@ -289,6 +289,21 @@ fn other_files_and_newer_versions_are_named() {
 }
 
 #[test]
+fn the_file_with_the_picture_names_the_other_button() {
+    let small = format!(
+        "{{\n\"format\": \"pdf2sc-work\",\n\"version\": 1,\n\"work\": {PLATE},\n\"picture\": \"iVBO\"\n}}\n"
+    );
+    let large = small.replace("iVBO", &"iVBO".repeat(MAX_BYTES / 4));
+    let marked = format!("\u{feff}{small}");
+    for s in [small.as_str(), &large, &marked, &small[..60]] {
+        assert!(
+            refused(s.as_bytes()).contains("\"Save only the sizes\""),
+            "{s:.80}"
+        );
+    }
+}
+
+#[test]
 fn a_file_with_too_many_rows_says_what_to_do() {
     let mut file: Value = serde_json::from_str(PLATE).unwrap();
     let mut one = file["dimensions"][0].clone();

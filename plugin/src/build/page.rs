@@ -10,6 +10,8 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 
 pub type P = [f64; 2];
 pub type Line = (P, P);
+/// [left, top, right, bottom]
+pub type Bounds = [f64; 4];
 
 /// Points: two places that are one.
 pub const TOUCH: f64 = 0.6;

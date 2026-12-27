@@ -5,9 +5,7 @@
 
 use super::bridges::{bridges, join, root, stretches};
 use super::meets::{NOTHING, Piece, items, met, wider};
-use super::page::{Group, TOUCH};
-
-pub type Bounds = [f64; 4];
+use super::page::{Bounds, Group, TOUCH};
 
 #[derive(Default)]
 pub struct Closed {

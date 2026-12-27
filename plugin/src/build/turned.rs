@@ -3,6 +3,7 @@
 //! Provenance: original code, the same rules as tools/roundtrip/rebuild.py of this repository.
 
 use super::corners::{Side, Spot};
+use super::follows::on_a_turned_part;
 use super::num::Num;
 use super::page::{Group, Line, Role, TOUCH, View, circle, dist, near};
 use super::places::Solver;
@@ -171,6 +172,7 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
     let views = std::slice::from_ref(side);
     let mut solver = Solver::new(views, sizes)?;
     solver.solve()?;
+    let not = on_a_turned_part(&solver)?;
     let mut known = Known {
         all: Vec::new(),
         shown: RefCell::default(),
@@ -323,6 +325,7 @@ pub fn turned(groups: &[Group], side: &View, sizes: &[Given], alone: bool) -> Re
         }
     }
     let mut draft = Draft::new("turned part");
+    draft.not = not;
     let mut script = Script::new(sizes);
     let closed = |mut places: Vec<[Num; 2]>| {
         if let (Some(first), Some(last)) = (places.first().cloned(), places.last().cloned()) {

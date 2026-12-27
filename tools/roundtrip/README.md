@@ -32,7 +32,7 @@ Tests: `test_roundtrip.py`, `test_whole.py`, `test_smooth.py`, `test_same.py`, `
 | check | `fixed.py` | do the texts on the sheet alone fix the part? If not, it is left out |
 | read | `read.mjs` | the page's own reader on the PDF, and the lines by their kind: width, and whole, dashed or a chain |
 | score | `score.py` | sizes read against sizes set |
-| build | `linework.py`, `places.py`, `corners.py`, `windows.py`, `left_over.py`, `rebuild.py`, `explain.py` | plates, stepped blocks with holes and windows, and turned parts from the reading, or "not built" with the reason |
+| build | `linework.py`, `places.py`, `corners.py`, `windows.py`, `left_over.py`, `closed.py`, `rebuild.py`, `explain.py` | plates, stepped blocks with holes and windows, and turned parts from the reading, or "not built" with the reason |
 | look again | `looks.py` | draws the built part in the views of the sheet: a line that is left over or missing, or a size that is not there, ends with "not built" and is named |
 | compare | `bodies.py` | volume, box, the place of each hole, and both bodies laid on each other |
 | count | `tables.py` | for parts and for families, and the causes of what went wrong |
@@ -63,7 +63,7 @@ The plugin has the same rules, written again in Rust (`plugin/src/build`). A rul
 - A small group of lines that lines up with a view is a view. A small closed shape that lines up with none is "not built", and so is one in other kinds of lines that lines up with a view, whatever edges are inside of it, and a dashed or a middle line that goes on beyond its view without a reason.
 - A window goes through only when lines of its own say so. When they could belong to something else, it is "not built".
 - Every size comes from a number that was read. The scale of the paper is never used for a size.
-- Nothing is left away in silence. The plugin also names a closed shape in other kinds of lines that lines up with no view. A line, a dashed line, a round, a diameter, a length or a depth that it cannot explain ends with "not built". [Which, and why](../../docs/decisions/78-nothing-left-out.md).
+- Nothing is left away in silence. The plugin also names a closed shape in other kinds of lines that lines up with no view, and lines beside the views that close nothing. A line, a dashed line, a round, a diameter, a length or a depth that it cannot explain ends with "not built". [Which, and why](../../docs/decisions/78-nothing-left-out.md).
 - It takes the projection from the sheet, and builds nothing if the sheet does not name it.
 
 ## Limits

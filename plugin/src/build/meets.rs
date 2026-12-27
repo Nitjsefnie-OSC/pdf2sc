@@ -2,9 +2,8 @@
 //! Provenance: original code; plane geometry. A place is compared only with what is in its cell of the sheet.
 
 use super::bridges::Met;
-use super::closed::Bounds;
 use super::frame::from_line;
-use super::page::{Arc, Group, Line, P, TOUCH, bounds, dist, near};
+use super::page::{Arc, Bounds, Group, Line, P, TOUCH, bounds, dist, near};
 use std::collections::BTreeSet;
 use std::f64::consts::TAU;
 

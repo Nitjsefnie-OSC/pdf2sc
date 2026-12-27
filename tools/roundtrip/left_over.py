@@ -1,64 +1,16 @@
 """What stands beside the views, and a side of the part that no view shows (#78): nothing that may change the part is left out
-without a word. The plugin has the same rules in heaps.rs, closed.rs, beyond.rs and ends.rs, where the reasons stand. Plane
-geometry of our own. Original code."""
+without a word. Which lines close a shape is in closed.py. The plugin has the same rules in heaps.rs, beyond.rs and ends.rs, where
+the reasons stand. Plane geometry of our own. Original code."""
 
 import math
 
-from linework import TOUCH, NotBuilt, arc_box, end_of, line_up, near, off, outlines, whole
+from closed import closed_shapes
+from linework import TOUCH, NotBuilt, arc_box, line_up, near, outlines
 from places import RUNS, place_on
 from shape import VIEWS
 from windows import covered, crossings
 
 SAME, BESIDE, PIECE, INSIDE = 0.5, 0.25, 1.0, 2.0  # points
-
-
-def box_of(spots):
-    xs, ys = zip(*spots)
-    return min(xs), min(ys), max(xs), max(ys)
-
-
-def on_arc(p, c):
-    """Does a point lie on an arc, or at one of its ends?"""
-    turn = (math.atan2(p[1] - c["centre"][1], p[0] - c["centre"][0]) - c["from"]) % (2 * math.pi)
-    ends = [end_of(c, 0), end_of(c, c["sweep"])]
-    return near(math.dist(p, c["centre"]), c["radius"]) and turn < c["sweep"] or not whole(c) and any(math.dist(p, e) < TOUCH for e in ends)
-
-
-def closed_shapes(lines, arcs):
-    """The boxes of the shapes that close by themselves: what is left when each line with a loose end is taken away, again and
-    again. All that touches each other is one shape, and so is what goes on from end to end. The same as closed.rs."""
-    once = {tuple(sorted((tuple(round(v, 1) for v in a), tuple(round(v, 1) for v in b)))): (a, b) for a, b in lines if math.dist(a, b) > 0.05}
-    items = [((a, b), box_of((a, b)), lambda p, a=a, b=b: off(p, a, b) < TOUCH) for a, b in once.values()]
-    arcs = {tuple(round(v, 1) for v in (*c["centre"], c["radius"], c["from"] * c["radius"], c["sweep"] * c["radius"])): c for c in arcs}.values()
-    items += [(() if whole(c) else (end_of(c, 0), end_of(c, c["sweep"])), box_of(arc_box(c)), lambda p, c=c: on_arc(p, c)) for c in arcs]
-    met = []  # (item, which end, the item that it lies on, at an end of that too)
-    for i, (ends, *_) in enumerate(items):
-        for n, p in enumerate(ends):
-            for k, (others, b, holds, *_) in enumerate(items):
-                if k != i and b[0] - TOUCH < p[0] < b[2] + TOUCH and b[1] - TOUCH < p[1] < b[3] + TOUCH and holds(p):
-                    met.append((i, n, k, any(math.dist(p, q) < TOUCH for q in others)))
-    stays, grown = set(range(len(items))), True
-    while grown:
-        held = {(i, n) for i, n, k, _ in met if k in stays}
-        loose = {i for i in stays if any((i, n) not in held for n in range(len(items[i][0])))}
-        stays, grown = stays - loose, bool(loose)
-    out = []
-    for all_ in (True, False):
-        group = list(range(len(items)))
-
-        def root(i):
-            while group[i] != i:
-                i = group[i]
-            return i
-
-        for i, _, k, both in met:
-            if i in stays and k in stays and (all_ or both):
-                group[root(i)] = root(k)
-        spots = {}
-        for i in stays:
-            spots.setdefault(root(i), []).extend((items[i][1][:2], items[i][1][2:]))
-        out += [box_of(s) for s in spots.values()]
-    return [b for b in out if b[2] - b[0] > TOUCH and b[3] - b[1] > TOUCH]
 
 
 def no_other_view(got, views):

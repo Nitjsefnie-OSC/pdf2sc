@@ -5,6 +5,7 @@
 //! docs/results.md.
 
 pub mod advice;
+pub mod beside;
 pub mod beyond;
 pub mod bridges;
 pub mod closed;
@@ -141,6 +142,8 @@ pub struct Draft {
     pub will: Vec<String>,
     /// What follows from the sheet though no number says it.
     pub assumed: Vec<String>,
+    /// What the sheet says and the builder does not use or cannot check.
+    pub not: Vec<String>,
     /// Plain names for the sizes, from what they are on the part.
     pub roles: BTreeMap<usize, String>,
     pub steps: Vec<steps::Step>,
@@ -155,6 +158,7 @@ impl Draft {
             kind,
             will: Vec::new(),
             assumed: Vec::new(),
+            not: Vec::new(),
             roles: BTreeMap::new(),
             steps: Vec::new(),
             tolerated: Vec::new(),

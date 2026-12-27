@@ -2,9 +2,9 @@
 //! silence. What lines up with a view is one, however small it is; a closed shape that nobody can place is a question.
 //! Provenance: original code; plane geometry.
 
-use super::closed::{Bounds, closed_shapes};
+use super::closed::closed_shapes;
 use super::frame::{Left, SMALL, encloses_nothing, from_line, place};
-use super::page::{Arc, Group, Line, P, TOUCH, View, bounds, near};
+use super::page::{Arc, Bounds, Group, Line, P, TOUCH, View, bounds, near};
 use super::{Res, stop};
 
 /// A share of the page: as wide as the frame of the sheet.

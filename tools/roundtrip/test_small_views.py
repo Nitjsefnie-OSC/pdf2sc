@@ -200,6 +200,16 @@ class Lines(unittest.TestCase):
         self.assertEqual(asked(two), asks, "in two widths")
         self.assertIsNone(asked(self.with_lines(0.5, end[:5])), "not closed")
 
+    def test_a_size_with_outlined_arrows_is_no_view(self):
+        """A dimension line over the whole height of a view between two closed arrows, from tip to tip and from base to base."""
+        low, top = 400 + 40 * SCALE / 2, 400 - 40 * SCALE / 2
+        arrows = [*lines_of([(560, top), (558, top + 10), (562, top + 10)]), *lines_of([(560, low), (558, low - 10), (562, low - 10)])]
+        for a, b in ((top, low), (top + 10, low - 10)):
+            size = [*arrows, ((560, a), (560, b), False)]
+            self.assertIsNone(asked(self.with_lines(0.5, size)))
+        end = lines_of([(500, low), (500, top), (530, top), (530, 400), (545, 400), (545, low)])
+        self.assertEqual(asked(self.with_lines(0.5, [*size, *end, ((530, 400), (500, 400), False)])), "a view in another kind of line", "a view beside it")
+
     def test_lines_that_go_on_beyond_a_view(self):
         top = 150 - 30 * SCALE / 2
         across = lambda x: [((x, top - 10), (x, top + 40), True)]

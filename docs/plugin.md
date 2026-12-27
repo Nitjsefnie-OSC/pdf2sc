@@ -61,14 +61,14 @@ You need SolidCraft 0.68.0 or later on a computer; SolidCraft in the browser can
   - **A thread without a drill** (`4X #4-40 UNC-2B THRU`) gets the usual tap drill, for 75 % of the thread, from [two public tables](decisions/62-tap-drill.md). Its parameter is named after the thread: `thread_4_40_drill`. For another drill write it into the note on the web page (`#4-40 THRU, .0935 DRILL`), or change the parameter, before or after you build. A drill in the note has to lie between the core and the outside of its thread, and a thread that is not in the table needs its drill in the note; else it is a question. `4X` in the note says how many holes it is for. The holes on the drawing have to be as large as the thread can be: at its drill, its core or its outside. If a hole with a size and one without can both have the thread, it asks which one. The thread itself is not cut: the hole has the size of the drill.
   - **`TYP`** counts for all equal rounds of its view that have no size of their own.
   - **A round without a mark on the drawing** goes to the round that it fits, if there is only one. If more fit, it is a question.
-  - **`2X` at one of two equal places** counts for the other one, when there are exactly as many as it says.
-  - **`CENTERED`** beside a length puts it evenly about the middle of its view.
+  - **`2X` at one of two equal places** counts for the other one, when there are exactly as many as it says. If there are more or fewer, it is a question, also when each place has its size.
+  - **`CENTERED`** beside a length puts it evenly about the middle of its view. If it is not drawn there, it is a question, also when each place has its size.
   - **The middle of a round at the outer end** lies one radius from that end.
   - **A drawing without any hidden line** is built, and what none of its views shows is taken as not there.
 - **A depth can stand in the section only,** at its own dimension line. It is taken for the hole whose walls end there.
 - **A size for reference, in brackets or with `REF`, is skipped,** and the panel names it. Only a round that has no other size, or a place that no other size gives, is made with it, and that is said too.
 - **The frame of the sheet, its title block and centering marks are no views.** The panel says how many lines it left out.
-- **A view can be small.** What lines up with another view is a view, also when it is as small as an arrow. A closed shape that lines up with none is a question. When it is drawn in another width than the edges, as tables and symbols are, the panel only names it: look whether it is a view.
+- **A view can be small.** What lines up with another view is a view, also when it is as small as an arrow. A closed shape that lines up with none is a question. When it is drawn in another width than the edges, as tables and symbols are, the panel only names it: look whether it is a view. It also counts the lines beside the views that close nothing and belong to no size.
 - **Each place hangs on the parameters.** If the drawing gives a size twice, by itself and as a sum of others, the part goes by one of the two, and the panel says which one changes nothing.
 - **Nothing that is there is touched.** The part is one new body in the active component, named after its drawing.
 - **Then it is measured.** The plugin looks at the new part from the sides of the drawing, compares each line and each size with the file, and says the result. If something does not fit, nothing is built, and your design is as it was.

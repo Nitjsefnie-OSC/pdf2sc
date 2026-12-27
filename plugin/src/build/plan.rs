@@ -2,8 +2,9 @@
 //! opened, so that the person reads it before anything is built.
 //! Provenance: original code.
 
+use super::beside::beside_the_views;
 use super::beyond::no_line_beyond;
-use super::follows::{COUNT, MIDDLE};
+use super::follows::{COUNT, MIDDLE, WHICH};
 use super::frame::located;
 use super::given::{Sizes, Turn, given, groups};
 use super::look_hidden::{ASSUMED, bare};
@@ -194,7 +195,7 @@ fn with(file: &File, first: bool, which: Which) -> Res<Plan> {
         }
     }
     match made(file, first, &turn, all.clone()) {
-        Err(why) if [NO_SIZE, COUNT, MIDDLE].contains(&why.rule.as_str()) => {
+        Err(why) if [NO_SIZE, COUNT, MIDDLE, WHICH].contains(&why.rule.as_str()) => {
             // What stops the part with them says more, unless it is about the lengths again.
             let again = ["place", "add up", "length"];
             by_reference(file, first, &turn, &all).map_err(|other| {
@@ -301,11 +302,13 @@ fn made(file: &File, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
         }
     }
     let mut not = left_out(file, &sizes, &all.aside, &draft.steps);
-    not.extend(left.told(page).iter().map(|text| on_part(text, d)));
+    not.extend(draft.not);
+    let beside = beside_the_views(&left.loose, &known, &views, &threads, page);
+    let left = left.told(page).into_iter().chain(beside);
+    not.extend(left.map(|text| on_part(&text, d)));
     let taps = sizes.iter().filter_map(|s| Some((s.size, s.tap.clone()?)));
     let sheet = Sheet::new(&groups, views, &sizes, side, section);
-    // The first line says what the body is; a hole or a window has sides that some view would show as hidden.
-    if side.is_none() && draft.will.len() > 1 && bare(&sheet) {
+    if bare(&sheet) {
         assumed.push(ASSUMED.into());
     }
     Ok(Plan {

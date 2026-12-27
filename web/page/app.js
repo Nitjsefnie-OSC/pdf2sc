@@ -8,13 +8,14 @@ import { giveUnit } from "./filled-in.js";
 import { carryGeneral } from "./general.js";
 import { pointAt, startGuide } from "./guide.js";
 import { choose, openNext, showStep2, startMark, startOther, stopMark } from "./mark.js";
+import { showLegend } from "./legend.js";
 import { moveMark } from "./move.js";
 import { onOther, QUESTION } from "./other-drawing.js";
 import { propose, showReading, startProposals } from "./proposals.js";
 import { showSave, startSave } from "./save.js";
 import { startAgain } from "./scan-again.js";
 import { leaveScan, orScan, startScan } from "./scan-page.js";
-import { showScale, startScale, stopScale } from "./scale.js";
+import { MOVED, showScale, startScale, stopScale, words } from "./scale.js";
 import schemas from "./schema.js";
 import { Stage } from "./stage.js";
 import { carryTitle } from "./title-block.js";
@@ -28,11 +29,7 @@ let opened = null; // {file, info, number}: what the worker has open
 let job = 0; // counts what the person opens: an answer to an older one changes nothing
 
 const WHAT = {
-  1: "Turn the drawing upright, then set the scale.",
   look: "Press a size to look at it.",
-  read: "The page has read this drawing. Look at the unit and the scale, then at each size.",
-  moved: "Your saved work is on another drawing now, and none of its sizes is confirmed for it. Look first at what has changed, and at the unit and the scale.",
-  picture: "The page cannot read the numbers in a picture: you mark each size and type its number, and the page measures whether it fits the drawing.",
   2: "Choose what you want to mark.",
   3: "Save your work.",
 };
@@ -48,9 +45,8 @@ function step(n, focus = true) {
   }
   ({ 1: showScale, 2: showStep2, 3: showSave })[n]();
   const { dimensions } = app.work;
-  const proposals = dimensions.some((d) => d.read_by.who === "reader" && !d.confirmed);
   const look = n === 2 && dimensions.some((d) => !d.confirmed);
-  say(look ? WHAT.look : proposals && n === 1 ? (app.reading?.moved ? WHAT.moved : WHAT.read) : n === 1 && app.work.drawing.kind !== "pdf" ? WHAT.picture : WHAT[n]);
+  say(look ? WHAT.look : n === 1 ? words() : WHAT[n]);
   if (focus) {
     $(`title-${n}`).focus({ preventScroll: true });
     scrollTo(0, 0);
@@ -154,7 +150,7 @@ function show(file, page, work, saved, untouched, given = false) {
   $("page").replaceChildren(...Array.from({ length: of }, (_, i) => new Option(`${i + 1} of ${of}`, i + 1, false, i + 1 === number)));
   app.stage.show(page, work);
   step(work.dimensions.length && !app.reading?.first && !app.reading?.moved && !given ? 2 : 1);
-  if (app.reading?.moved) say(WHAT.moved);
+  if (app.reading?.moved) say(MOVED);
 }
 
 // A work and a drawing belong together when the drawing's hash is the same. Otherwise the person decides. Returns
@@ -309,6 +305,7 @@ function start() {
     },
     detail,
     point: pointAt,
+    signs: (now) => showLegend({ ...now, step: app.step }),
   });
   $("one-back").onclick = () => {
     onPoints.back();

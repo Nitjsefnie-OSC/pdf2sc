@@ -7,7 +7,7 @@ import { drawGrips } from "./grips.js";
 import { doubt, KINDS, partners, POINTS } from "./judge.js";
 import { showCount, showShort, showTolerance, showValue } from "./values.js";
 
-const COLORS = { fine: "#1f5fbf", open: "#b3261e", chosen: "#8a3d00", next: "#5b2ca0" };
+export const COLORS = { fine: "#1f5fbf", open: "#b3261e", chosen: "#8a3d00", next: "#5b2ca0" };
 
 const STUB = 34;
 
@@ -193,8 +193,9 @@ const amount = (d) => `${showCount(d)} ${showValue(d)} ${showTolerance(d.toleran
 // sure (#31). `values` writes them in full; `room` is the size of the picture or the screen: a tag of a mark that is seen
 // there does not leave it. Where no place is free there is no tag: the number of the drawing is worth more. Returns where the
 // tags are: id -> {x, y, w, h, full}; full: all that was to be written there is written and in sight. `now`: {kind, points} of
-// the chosen one while it is moved; `grips`: gripsOf (grips.js), no tag stands on them.
-export function drawMarks(c, m, work, { chosen = null, values = false, room = null, places = null, avoid = [], reading = null, now = null, grips = [] } = {}) {
+// the chosen one while it is moved; `grips`: gripsOf (grips.js), no tag stands on them; `seen`: a list that gets the color of
+// each mark, whether it is only a spot, and whether a person made it, for the legend (legend.js).
+export function drawMarks(c, m, work, { chosen = null, values = false, room = null, places = null, avoid = [], reading = null, now = null, grips = [], seen = [] } = {}) {
   const size = 15;
   const all = work.dimensions.map((d) => (now && d.id === chosen ? { ...d, ...now } : d)).map((d) => ({ d, box: d.points.length ? null : places?.get(d.id) })).filter(({ d, box }) => d.points.length || box);
   all.sort((a, b) => (a.d.id === chosen) - (b.d.id === chosen)); // the chosen one on top
@@ -206,6 +207,7 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
     mark.sign = why?.sign ?? "";
     mark.color = d.id === chosen ? COLORS.chosen : why ? COLORS.open : COLORS.fine;
     mark.shape = mark.box ? around(mark.box, m, 3) : shape(d, m, d.id === chosen && !places?.has(d.id));
+    seen.push({ color: mark.color, spot: Boolean(mark.shape.spot), hand: d.read_by?.who === "person" });
     // What was read beside the number is written beside it here too: H7, TYP, for reference.
     const more = d.kind !== "note" && d.read_by?.who === "reader" && beside(d) ? ` (${beside(d)})` : "";
     const full = amount(d) + more;

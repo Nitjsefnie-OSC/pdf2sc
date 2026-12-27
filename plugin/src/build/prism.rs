@@ -2,6 +2,7 @@
 //! goes and cut down by the next one, then the holes and windows.
 //! Provenance: original code, the same rules as tools/roundtrip/rebuild.py of this repository.
 
+use super::chamfers::Edge;
 use super::corners::{Side, outline, spot};
 use super::cut::cut;
 use super::ends::no_open_side;
@@ -16,6 +17,7 @@ use super::places::{Round, Solver};
 use super::sheet::Section;
 use super::sides::{roles, runs, toward};
 use super::steps::{Cut, How, Script};
+use super::walls::through;
 use super::windows::{goes_through, stands_up, windows_of};
 use super::{Depth, Draft, Given, Res, stop};
 use std::collections::BTreeSet;
@@ -40,6 +42,7 @@ pub fn prism(
     sizes: &[Given],
     first: bool,
     hatched: Option<usize>,
+    chamfers: &[Edge],
 ) -> Res<(Draft, Option<Section>)> {
     let front = roles(views, first)?;
     let views = &*views;
@@ -47,6 +50,7 @@ pub fn prism(
         return Err(stop("only one view", ""));
     }
     let mut solver = Solver::new(views, sizes)?;
+    chamfers.iter().for_each(|c| c.step(&mut solver, &[0, 1]));
     let rounds = (0..views.len())
         .map(|v| solver.round_sizes(v))
         .collect::<Res<Vec<_>>>()?;
@@ -121,7 +125,7 @@ pub fn prism(
             explained(&part.solver, &part.loops, v, &lines)?;
         }
         let inside = rounds[v].iter().filter(|r| !used.contains(&r.arc.id));
-        for hole in part.holes(v, inside, &mut floors)? {
+        for hole in part.holes(v, inside, &mut floors, &mut draft.assumed)? {
             part.drill(v, hole, &mut script, &mut draft);
         }
         for (n, w) in windows.iter().enumerate() {
@@ -219,6 +223,7 @@ impl Prism<'_> {
         view: usize,
         rounds: impl Iterator<Item = &'r Round>,
         floors: &mut Vec<Floor>,
+        assumed: &mut Vec<String>,
     ) -> Res<Vec<Hole>> {
         let mut out: Vec<Hole> = Vec::new();
         for round in rounds {
@@ -228,7 +233,7 @@ impl Prism<'_> {
                     self.solver.views[view].called(),
                 ));
             }
-            let cut = self.bore(view, round, floors)?;
+            let cut = self.bore(view, round, floors, assumed)?;
             let circle = Side::Circle(
                 spot(&self.solver, view, round.arc.centre)?,
                 round.radius.clone(),
@@ -286,12 +291,18 @@ impl Prism<'_> {
     }
 
     /// From where to where a hole goes.
-    fn bore(&self, view: usize, round: &Round, floors: &mut Vec<Floor>) -> Res<Cut> {
+    fn bore(
+        &self,
+        view: usize,
+        round: &Round,
+        floors: &mut Vec<Floor>,
+        assumed: &mut Vec<String>,
+    ) -> Res<Cut> {
         let (arc, given) = (&round.arc, &self.solver.sizes[round.given]);
-        let through = given.through;
+        let is_through = given.through;
         let said = given.depth.as_ref().map(Depth::num);
         let depth = said.or_else(|| {
-            let section = self.hatched.filter(|s| !through && *s != view)?;
+            let section = self.hatched.filter(|s| !is_through && *s != view)?;
             depth_of(&self.solver, &self.loops, section, view, round.given)
         });
         if let Some(other) = &given.other {
@@ -301,11 +312,11 @@ impl Prism<'_> {
                 &about,
             ));
         }
-        if !through && depth.is_none() {
-            return Err(stop(
-                "a circle that is neither THRU nor has a depth",
-                &given.name(),
-            ));
+        if !is_through && depth.is_none() {
+            let told = through(&self.solver, &self.loops, self.hatched, view, round)?;
+            if !assumed.contains(&told) {
+                assumed.push(told);
+            }
         }
         let inner = |c: &&Arc| {
             c.whole()
@@ -315,7 +326,7 @@ impl Prism<'_> {
         if given.wider && !self.solver.views[view].arcs.iter().any(|c| inner(&c)) {
             return Err(stop("a counterbore without the hole in it", &given.name()));
         }
-        if through && given.depth.is_some() {
+        if is_through && given.depth.is_some() {
             return Err(stop("a hole that is THRU and has a depth", &given.name()));
         }
         let face = face_of(&self.solver, &self.loops, view, arc)

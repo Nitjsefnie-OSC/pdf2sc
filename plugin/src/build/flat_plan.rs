@@ -10,9 +10,11 @@ use super::follows::MIDDLE;
 use super::given::Sizes;
 use super::look_hidden::{ASSUMED, bare};
 use super::net::{Known, Net, Tie};
-use super::page::{Group, P};
+use super::page::P;
 use super::places::AGREE;
-use super::plan::{Plan, left_out};
+use super::plan::Plan;
+use super::unused::left_out;
+use super::views::Chosen;
 use super::{Given, Res, stop};
 use crate::file::File;
 
@@ -38,13 +40,13 @@ pub fn in_the_middle(s: &Given, net: &Net, truth: &[P], (tie, known): &(Tie, Kno
 }
 
 /// `per_mm`: points of the page for a mm, by the scale of the file.
-pub fn flat_plan(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> Res<Plan> {
+pub fn flat_plan(file: &File, chosen: &Chosen, all: &Sizes, per_mm: Option<f64>) -> Res<Plan> {
     let Flat {
         draft,
         sheet,
         mut assumed,
         over,
-    } = flat(file, groups, all, per_mm)?;
+    } = flat(file, &chosen.groups, all, per_mm)?;
     let used = draft.sizes_in_steps();
     let (taken, aside): (Vec<_>, Vec<_>) = all.aside.iter().partition(|s| used.contains(&s.0.size));
     let taken = taken.into_iter().map(|s| s.0.clone());
@@ -57,7 +59,7 @@ pub fn flat_plan(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>
     let aside: Vec<&Given> = aside.into_iter().map(|s| &s.0).collect();
     let mut said: Vec<String> = for_reference(&aside).into_iter().collect();
     said.extend(aside.iter().flat_map(|s| said_of(s, false)));
-    let mut not = left_out(file, &sizes, said, &draft.steps);
+    let mut not = left_out(file, chosen, &sizes, said, &draft.steps);
     not.extend(draft.not);
     assumed.extend(draft.assumed);
     if bare(&sheet) {
@@ -69,6 +71,7 @@ pub fn flat_plan(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>
         over,
         assumed,
         taps: Vec::new(),
+        chamfers: Vec::new(),
         sheet,
         kind: draft.kind.into(),
         will: draft.will,

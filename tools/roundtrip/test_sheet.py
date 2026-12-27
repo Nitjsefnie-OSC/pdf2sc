@@ -16,7 +16,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings")]
 import shop  # noqa: E402
-from clicks import LIST, MAKE, Host, by_name, opened, row  # noqa: E402
+from clicks import LIST, MAKE, Host, by_name, opened, row, tick  # noqa: E402
 
 BUILD, MEASURE, HOLES = ("build", {}), ("inspect.measure", {}), ("inspect.holes", {})
 INCH = 25.4
@@ -112,21 +112,40 @@ def gaps(host, file):
     said("does not name its projection", lambda f: f["drawing"].update(projection=None))
     said("not in the table of tap drills", thread("4X #10-24 UNC-2B THRU"))
     said("not between the core and the outside of its thread", thread("4X #4-40 UNC-2B THRU, .0089 DRILL"))
-    said("not said to go through", thread("4X #4-40 UNC-2B"))
+    said("not said to go through", thread("4X #4-40 UNC-2B .25 DEEP"))
     said("a place without a size", lambda f: f.update(dimensions=[d for d in f["dimensions"] if d["text"] != ".62"]))
 
 
 def another_hole(host, file):
-    """The note of a larger thread at these holes, on a sheet without a scale: the look at the built part finds it."""
+    """The note of a larger thread at these holes is a question, also on a sheet without a scale: the longest size gives it. When
+    the scale in the file is wrong and the person ticks the sizes that do not fit it, the look at the built part finds it."""
     file = copy.deepcopy(file)
-    file["drawing"]["scale"] = None
+    scale, file["drawing"]["scale"] = file["drawing"]["scale"], None
     note = next(d for d in file["dimensions"] if d["about"] == "thread")
     r, error = host.run(opened(file), BUILD, MEASURE)
     assert error is None, error
     is_the_part(the_one(r[2], r[1]["status"]), LISTED)
     note.update(text="4X 1/4-20 UNC-2B THRU")
-    _, error = host.run(opened(file), BUILD)
+    r, error = host.run(opened(file), BUILD, MEASURE)
+    assert error is None, error
+    assert "a thread that fits no group of equal holes" in r[0]["part"]["text"] and not r[2]["bodies"], r[0]["part"]
+    file["drawing"]["scale"] = {**scale, "distance": scale["distance"] * 0.201 / LISTED}
+    r, error = host.run(opened(file))
+    assert error is None, error
+    ticks = [tick(line["id"]) for line in r[0]["rows"] if line["take"] == "no"]
+    r, error = host.run(opened(file), *ticks, BUILD)
+    assert error is not None, r[-1]["status"]
     assert "Nothing was built" in error and "is drawn smaller than that thread has it" in error, error
+
+
+def shown_through(host, file):
+    """The note does not say THRU, and another view shows the walls of these holes from face to face (#128)."""
+    file = copy.deepcopy(file)
+    next(d for d in file["dimensions"] if d["about"] == "thread").update(text="4X #4-40 UNC-2B")
+    r, error = host.run(opened(file), BUILD, MEASURE)
+    assert error is None, error
+    assert "goes through: the drawing does not say it" in r[0]["part"]["text"], r[0]["part"]
+    is_the_part(the_one(r[2], r[1]["status"]), LISTED)
 
 
 def typed_count(host, file):
@@ -150,7 +169,7 @@ def main(package, page, pdfjs, scratch):
     host = Host("solidcraft-cli", pathlib.Path(package).resolve(), scratch / "host")
     n = whole(host, file)
     print(f"the shop sheet: built, {shop.WIDE} x {shop.TOP + shop.ROUND} x {shop.DEEP} in, {shop.volume(LISTED):.6f} cubic inches, {n} holes at their places")
-    for test in (own_drill, without_a_place, another_hole, typed_count, gaps):
+    for test in (own_drill, without_a_place, another_hole, shown_through, typed_count, gaps):
         test(host, file)
         print(f"{test.__name__}: ok", flush=True)
 

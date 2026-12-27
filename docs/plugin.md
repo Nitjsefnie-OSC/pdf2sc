@@ -50,10 +50,10 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
 
 | | |
 |---|---|
-| Plates and brackets | the outline with round and cut corners, steps, slots and windows that go through, holes that go through or have a depth, counterbores, the holes of threads that go through |
+| Plates and brackets | the outline with round and cut corners, steps, slots and windows that go through, holes that go through or have a depth, counterbores, the holes of threads that go through, chamfers with a note such as `2 X 45°` |
 | Blocks with ribs | what the outlines of the views leave together: ribs that stand on a base, with sloping sides and rounded tops. The holes as in a plate |
 | Flat parts from a picture (after 0.1.0, not released yet: [build it](#build-and-test)) | one outline of straight edges, with round holes that go through, and the thickness that you typed on the page |
-| Turned parts | steps, chamfers and grooves outside; bores and grooves inside, when the drawing shows a section |
+| Turned parts | steps, chamfers and grooves outside; bores and grooves inside, when the drawing shows a section, or when dashed lines and the circle in an end view show them |
 
 - **Only from sizes that you confirmed.** It needs all of them: a size that is not ticked, or that has another value in your design, stops it, and it says which one.
 - **It needs the lines of the drawing.** They are in the file when the drawing is a PDF from a CAD program and you left the tick at step 5 of the page. From a picture they are in it only when the page has read [a flat outline](web-page.md#a-picture-of-a-flat-part), and you pressed "Get the part". From any other scan or picture it builds nothing yet.
@@ -63,18 +63,23 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
   - **`TYP`** counts for all equal rounds of its view that have no size of their own.
   - **A round without a mark on the drawing** goes to the round that it fits, if there is only one. If more fit, it is a question.
   - **`2X` at one of two equal places** counts for the other one, when there are exactly as many as it says. If there are more or fewer, it is a question, also when each place has its size.
+  - **A hole without `THRU` or a depth** goes through when another view shows both of its walls from face to face, and no other hole, slot or window can have drawn one of them. Else it is a question.
+  - **`2 X 45°`** gives both lengths of the slanted edges that are drawn that large. Their number has to fit the count in the note. `2X 45°` can also mean two edges, so it is a question.
   - **`CENTERED`** beside a length puts it evenly about the middle of its view. If it is not drawn there, it is a question, also when each place has its size.
   - **The middle of a round at the outer end** lies one radius from that end.
   - **A drawing without any hidden line** is built, and what none of its views shows is taken as not there.
 - **A depth can stand in the section only,** at its own dimension line. It is taken for the hole whose walls end there.
 - **A size for reference, in brackets or with `REF`, is skipped,** and the panel names it. Only a round that has no other size, or a place that no other size gives, is made with it, and that is said too.
+- **Several parts on one sheet:** the panel lists the views with their numbers and says which ones line up. Open the file again and type those of one part into **Which views**, such as `1, 3`. What you did not choose is named with its sizes. [How it is decided](decisions/102-one-part-of-a-sheet.md).
+- **A 3D picture of the part is left out** when no size stands at it, and the panel says so.
+- **One size at several equal rounds** needs a count or `TYP`. Without it the panel asks: type how many times on the web page.
 - **The frame of the sheet, its title block and centering marks are no views.** The panel says how many lines it left out.
 - **A view can be small.** What lines up with another view is a view, also when it is as small as an arrow. A closed shape that lines up with none is a question. When it is drawn in another width than the edges, as tables and symbols are, the panel only names it: look whether it is a view. It also counts the lines beside the views that close nothing and belong to no size.
 - **Each place hangs on the parameters.** If the drawing gives a size twice, by itself and as a sum of others, the part goes by one of the two, and the panel says which one changes nothing.
 - **Nothing that is there is touched.** The part is one new body in the active component, named after its drawing.
 - **Then it is measured.** The plugin looks at the new part from the sides of the drawing, compares each line and each size with the file, and says the result. If something does not fit, nothing is built, and your design is as it was.
 
-It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, or with a word beside it that it does not know, a depth in another unit than the drawing, views from which the shape is not clear, **a side that no view shows**, a closed shape or a dashed line that it cannot place, a length or a diameter that nothing on the part goes by, a depth that no hole and no bore has, a projection that nobody has named, angles that are needed, pockets, threads that do not go through, a plate with one view only and no thickness, a drawing without hidden lines where the part has one at a place that no other view shows. Notes are not built, and that is said too.
+It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, or with a word beside it that it does not know, a depth in another unit than the drawing, views from which the shape is not clear, **a side that no view shows**, a closed shape or a dashed line that it cannot place, a length or a diameter that nothing on the part goes by, a depth that no hole and no bore has, a projection that nobody has named, angles that are needed, pockets, threads that do not go through, a plate with one view only and no thickness, a drawing without hidden lines where the part has one at a place that no other view shows. Other notes are not built, and that is said too.
 
 **"What does it look like from there?"** Two views with only straight sides fit a square bar, a three-cornered one and one with a round side. The plugin does not take the square one: also a plain plate in two views is refused. A third view, a step, or a hole that goes through answers it. There is no way to answer in the plugin or on the page yet: until then, draw the part with the parameters. [Why](decisions/78-nothing-left-out.md).
 
@@ -137,7 +142,7 @@ python3 -I ci/builds.py target/pdf2sc <empty folder>
 python3 -I ci/flat.py target/pdf2sc <empty folder>
 ```
 
-Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. The [web page](web-page.md#can-it-be-built) uses the same rules before the save: `page/` is the plugin without its interface to SolidCraft, and `cargo test --workspace` tests it too. A new rule needs no change there; when its advice should have other words on the page, they go into `page/src/here.rs`. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [flat parts](decisions/31-outline-to-part.md), [the release](decisions/7-release.md), [tolerances](decisions/57-tolerances.md), [what follows without a number](decisions/90-what-follows.md). [test_precision.py](../tools/roundtrip/test_precision.py) follows made-up sheets from the text on the drawing to the measured part and the tolerances that SolidCraft has.
+Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. The [web page](web-page.md#can-it-be-built) uses the same rules before the save: `page/` is the plugin without its interface to SolidCraft, and `cargo test --workspace` tests it too. A new rule needs no change there; when its advice should have other words on the page, they go into `page/src/here.rs`. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [flat parts](decisions/31-outline-to-part.md), [the release](decisions/7-release.md), [tolerances](decisions/57-tolerances.md), [what follows without a number](decisions/90-what-follows.md), [one part of a sheet](decisions/102-one-part-of-a-sheet.md). [test_precision.py](../tools/roundtrip/test_precision.py) follows made-up sheets from the text on the drawing to the measured part and the tolerances that SolidCraft has.
 
 CI packs the plugin once, on Linux, and tries this one file on Windows and macOS too: [systems.py](../plugin/ci/systems.py) builds a part from a sheet whose folder and name have spaces, `ä` and `日`, compares each number with the part of Linux, and opens the design that Linux saved. [solidcraft_cli.py](../plugin/ci/solidcraft_cli.py) gets `solidcraft-cli` 0.75.0 for these two.
 

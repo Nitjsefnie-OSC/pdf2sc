@@ -40,7 +40,7 @@ The part of a version is also the text of its release. Before a version is tagge
 
 - Shows the sizes of the file in a table, with what is doubtful or does not fit. Nothing in the design is changed yet.
 - Makes the sizes that you confirmed and ticked named parameters. Open a changed file later, and it finds them again and changes only what you tick.
-- Builds the part as one new body: plates, brackets, stepped blocks, blocks with ribs, and turned parts. It says before what it will build and what it assumes, such as the drill of a thread. Then it measures the part and compares it with the drawing.
+- Builds the part as one new body: plates, brackets, stepped blocks, blocks with ribs, and turned parts. With several parts on one sheet you choose the views of one. It says before what it will build and what it assumes, such as the drill of a thread. Then it measures the part and compares it with the drawing.
 - Puts the tolerances onto the dimensions in the sketches, where there are such dimensions.
 - One Undo takes all of it back.
 
@@ -55,6 +55,6 @@ The part of a version is also the text of its release. Before a version is tagge
 **What to know**
 
 - **Sizes from a scan need a look at each one.** The page can misread them. Compare every size with its piece of the picture before you confirm it.
-- Threads are not cut: the hole has the size of the drill. Notes on the drawing are not built.
+- Threads are not cut: the hole has the size of the drill. Other notes on the drawing are not built, except those about chamfers of 45°.
 - SolidCraft gives the plugin the right to read the whole folder that you choose, for that one run. The plugin opens only the file that you name. Or paste the text, then it can read no file.
 - Its texts are in English.

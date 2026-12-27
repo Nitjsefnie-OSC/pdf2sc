@@ -24,6 +24,8 @@ pub struct Tap {
     /// The drawing does not say the drilled size.
     pub assumed: bool,
     pub typical: bool,
+    /// The note says THRU.
+    pub through: bool,
 }
 
 /// What a note about a thread is for the builder.
@@ -37,6 +39,7 @@ pub enum Thread {
 }
 
 pub const NOT_LISTED: &str = "a thread that is not in the table of tap drills";
+/// How deep the drill goes in a thread with a depth, nobody says.
 pub const NO_DEPTH: &str = "a thread that is not said to go through";
 pub const RANGE: &str = "a drill that is not between the core and the outside of its thread";
 pub const COUNTS: &str = "a thread with more than one number of holes";
@@ -172,7 +175,7 @@ pub fn thread(note: &str, unit: Unit) -> Thread {
         }
     }
     let about = |word: String| format!("\"{}\"", short(&word));
-    if deep || !through {
+    if deep {
         return Thread::Open(NO_DEPTH, about(note.into()));
     }
     if !other.is_empty() || own.len() > 1 || drilled != (own.len() == 1) {
@@ -209,6 +212,7 @@ pub fn thread(note: &str, unit: Unit) -> Thread {
         major,
         assumed: own.is_empty(),
         typical,
+        through,
     })
 }
 
@@ -269,6 +273,7 @@ mod tests {
         assert_eq!(hole("4X #4-40 UNC-2B THRU").role(), "thread_4_40_drill");
         assert_eq!(hole("1/4-20 THRU").role(), "thread_1_4_20_drill");
         assert!(hole("M10x1.5 THRU TYP").typical);
+        assert!(hole("M6 THRU").through && !hole("M6").through);
     }
 
     #[test]
@@ -297,7 +302,6 @@ mod tests {
             ("M20 THRU", NOT_LISTED),
             ("1-1/4-20 THRU", NOT_LISTED),
             ("1/4 NPT THRU", NOT_LISTED),
-            ("#4-40 UNC-2B", NO_DEPTH),
             ("#4-40 UNC-2B .50 DEEP", NO_DEPTH),
             ("M6 ↧ 12", NO_DEPTH),
             ("#4-40 THRU, .0089 DRILL", RANGE),

@@ -13,6 +13,7 @@ use crate::file::{About, Dash, Dimension, Drawing, File, Kind, Unit};
 use crate::general::Role;
 use crate::holds::{Whole, its_fit, role, whole};
 use crate::measure::tidy;
+use std::collections::BTreeSet;
 
 /// What a note about a depth says.
 #[derive(Debug, PartialEq)]
@@ -267,8 +268,9 @@ impl Sizes {
     }
 }
 
-/// `flat`: a part from one outline (flat.rs), which goes by angles too, and whose thickness has no place.
-pub fn sizes_of(file: &File, turn: &Turn, flat: bool) -> Res<Sizes> {
+/// `skip`: the sizes of what is not built (views.rs). `flat`: a part from one outline (flat.rs), which goes by angles too,
+/// and whose thickness has no place.
+pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) -> Res<Sizes> {
     let Some(unit) = file.drawing.unit else {
         return Err(stop("a drawing without a unit", ""));
     };
@@ -281,6 +283,9 @@ pub fn sizes_of(file: &File, turn: &Turn, flat: bool) -> Res<Sizes> {
             .position(|h| Some(h.id.as_str()) == id)
     };
     for (size, d) in file.dimensions.iter().enumerate() {
+        if skip.contains(&size) {
+            continue;
+        }
         let name = format!("{{{size}}}");
         let refuse = |rule: &str| Err(stop(rule, &name));
         if d.kind == Kind::Note {
@@ -322,20 +327,17 @@ pub fn sizes_of(file: &File, turn: &Turn, flat: bool) -> Res<Sizes> {
         } = beside(d.words.as_deref().unwrap_or(""), d.kind);
         let (own, general) = own(d, &file.drawing, factor);
         let mut one = Given {
-            size,
-            kind: d.kind,
             value: d.value.unwrap_or(0.0) * if d.kind == Kind::Angle { 1.0 } else { factor },
             through,
             other,
             count: d.count as u32,
             points: d.points.iter().map(|p| turn.at(*p)).collect(),
-            depth: None,
             typical,
             centered,
             wider,
-            tap: None,
             own,
             general,
+            ..Given::new(size, d.kind)
         };
         let mut depths = (0..file.dimensions.len())
             .filter(|i| whose(&file.dimensions[*i]) == Some(size))

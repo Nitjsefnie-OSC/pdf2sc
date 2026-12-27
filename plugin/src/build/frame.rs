@@ -3,11 +3,13 @@
 //! Provenance: original code; plane geometry.
 
 use super::page::{Arc, Group, Line, P, TOUCH, View, bounds, dist, near};
-use super::{Given, Stop, measured, stop};
+use super::{Given, measured};
 
 /// How far from the edge of the page the frame is, and how much of its side a line of it covers, as shares.
 const EDGE: f64 = 0.15;
 const LONG: f64 = 0.8;
+/// How wide a box is that is taken for the frame wherever it begins and ends, as a share of the page.
+const WIDE: f64 = 0.9;
 /// Points: marks of a section line and the like are smaller. So can a view be.
 pub const SMALL: f64 = 20.0;
 
@@ -83,9 +85,8 @@ impl Left {
     }
 }
 
-/// The frame as [left, top, right, bottom], when lines run along all four edges of the page and every mark of a size is
-/// inside of them: a part that fills its sheet has its sizes outside.
-fn frame(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Option<[f64; 4]> {
+/// The frame as [left, top, right, bottom], when lines run along all four edges of the page.
+fn at_the_edges(groups: &[Group], page: [f64; 4]) -> Option<[f64; 4]> {
     let mut out = [0.0; 4];
     for (side, at) in out.iter_mut().enumerate() {
         let k = side % 2;
@@ -110,12 +111,47 @@ fn frame(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Option<[f64; 4]> 
             high - in_from
         };
     }
-    let inside = |p: &P| (0..2).all(|k| out[k] + 1.0 < p[k] && p[k] < out[k + 2] - 1.0);
-    sizes
-        .iter()
-        .flat_map(|s| &s.points)
-        .all(inside)
-        .then_some(out)
+    Some(out)
+}
+
+/// A box that is as wide as the page and goes over half of its height or more: the frame of a sheet with room for something
+/// else above or below it.
+fn wide_box(groups: &[Group], page: [f64; 4]) -> Option<[f64; 4]> {
+    let whole = [page[2] - page[0], page[3] - page[1]];
+    let lines = || groups.iter().filter(|g| !g.dash).flat_map(|g| &g.lines);
+    let level = |k: usize| lines().filter(move |(a, b)| near(a[k], b[k], 0.05));
+    let across = level(1).map(|(a, b)| (a[1], a[0].min(b[0]), a[0].max(b[0])));
+    let across: Vec<_> = across.filter(|l| l.2 - l.1 > WIDE * whole[0]).collect();
+    let mut found: Vec<[f64; 4]> = Vec::new();
+    for (a, b) in level(0) {
+        let (x, y0, y1) = (a[0], a[1].min(b[1]), a[1].max(b[1]));
+        let ends = |y: f64| {
+            across
+                .iter()
+                .find(|l| near(l.0, y, TOUCH) && near(l.1, x, TOUCH))
+        };
+        if let (Some(up), Some(down)) = (ends(y0), ends(y1)) {
+            let right = |(a, b): &Line| {
+                let y = [a[1].min(b[1]), a[1].max(b[1])];
+                near(a[0], up.2, TOUCH) && near(y[0], y0, TOUCH) && near(y[1], y1, TOUCH)
+            };
+            if y1 - y0 > whole[1] / 2.0 && near(up.2, down.2, TOUCH) && level(0).any(right) {
+                found.push([x, y0, up.2, y1]);
+            }
+        }
+    }
+    found.into_iter().max_by(|a, b| a[0].total_cmp(&b[0]))
+}
+
+/// The frame of the sheet. Every mark of a size is inside of it: a part that fills its sheet has its sizes outside.
+fn frame(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Option<[f64; 4]> {
+    let marks = || sizes.iter().flat_map(|s| &s.points);
+    let holds =
+        |f: &[f64; 4]| marks().all(|p| (0..2).all(|k| f[k] + 1.0 < p[k] && p[k] < f[k + 2] - 1.0));
+    let wide = || wide_box(groups, page).filter(|_| marks().next().is_some());
+    at_the_edges(groups, page)
+        .filter(holds)
+        .or_else(|| wide().filter(holds))
 }
 
 /// What is not built, and the frame, which nobody has to look for in it.
@@ -232,24 +268,6 @@ pub fn place(b: [f64; 4], page: [f64; 4]) -> String {
     };
     let [wide, high] = [b[2] - b[0], b[3] - b[1]].map(measured);
     format!("{at}, {wide} wide and {high} high")
-}
-
-/// A refusal because of the views says where on the sheet they are.
-pub fn located(why: Stop, views: &[View], page: [f64; 4]) -> Stop {
-    if why.rule != "views that do not line up with one front view" {
-        return why;
-    }
-    let place = |v: &View| place([v.x0, v.y0, v.x1, v.y1], page);
-    let mut sorted: Vec<&View> = views.iter().collect();
-    sorted.sort_by(|a, b| a.x0.total_cmp(&b.x0));
-    let mut all: Vec<String> = sorted.into_iter().take(8).map(place).collect();
-    if views.len() > 8 {
-        all.push(format!("and {} more", views.len() - 8));
-    }
-    stop(
-        &why.rule,
-        &format!("on the sheet are {}: {}", views.len(), all.join("; ")),
-    )
 }
 
 #[cfg(test)]

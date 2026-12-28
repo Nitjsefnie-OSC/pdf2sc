@@ -1,0 +1,87 @@
+name: OSC step too small
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  library:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.target_ref }}
+          persist-credentials: false
+      - run: git rev-parse HEAD
+      - run: sh plugin/ci/install-tools.sh "$RUNNER_TEMP/tools"
+      - name: The folders of the simple parts
+        run: |
+          python3 - > "$RUNNER_TEMP/folders" <<'PY'
+          import json
+          print("\n".join(dict.fromkeys(p["folder"] for p in json.load(open("tools/roundtrip/sources.json"))["parts"])))
+          PY
+          wc -l "$RUNNER_TEMP/folders"
+          mkdir "$RUNNER_TEMP/library" && cd "$RUNNER_TEMP/library"
+          git init -q
+          git remote add origin https://github.com/FreeCAD/FreeCAD-library
+          git sparse-checkout set --cone --stdin < "$RUNNER_TEMP/folders"
+          git -c core.quotePath=false fetch -q --depth 1 --filter=blob:none origin 398e28462638aa1ce4d234d187b169a271d557bf
+          git checkout -q --detach FETCH_HEAD
+          du -sh .
+      - name: Which places no view can carry
+        run: |
+          cat > "$RUNNER_TEMP/probe.py" <<'PY'
+          import collections, json, os, pathlib, sys
+          from concurrent.futures import ProcessPoolExecutor
+          sys.path.insert(0, "tools/roundtrip")
+          import needs as N, plan as P
+          from cad import limit
+          from shape import LeftOut, load, EPS, SAME_VIEW
+          merged = []
+          old = N.Places.add
+          def add(self, value):
+              k = old(self, value)
+              if abs(self.at[k] - value) > EPS: merged.append(abs(self.at[k] - value))
+              return k
+          N.Places.add = add
+          class Seen(P.Plan):
+              def _length(self, axis, k):
+                  got = super()._length(axis, k)
+                  if not got: self.bad.append((axis, k))
+                  return got
+              bad = []
+          def one(path):
+              del merged[:]; Seen.bad = []
+              try:
+                  with limit():
+                      shape, spin = load(path, True)
+                      need = N.Needs(shape)
+                      first = None
+                      try: Seen(need, spin)
+                      except LeftOut as why: first = str(why)
+                  out = {"why": first, "merged": max(merged, default=0)}
+                  if Seen.bad:
+                      axis, k = Seen.bad[0]; at = need.places[axis].at
+                      out.update(spin=spin, axis=axis, value=at[k], near=sorted((abs(v - at[k]), v) for v in at if v != at[k])[:3], places=len(at),
+                          flat=[i for i in need.planes.get((axis, k), [])], ties=[(t[1], t[2], t[3].radius) for t in need.ties if t[0] == axis and k in t[1:3]],
+                          rounds=[(r.axis, r.centre, r.radius, r.sweep) for r in need.rounds if r.nodes.get(axis) == k])
+                  return out
+              except LeftOut as why: return {"why": str(why), "merged": max(merged, default=0)}
+              except Exception as why: return {"why": f"{type(why).__name__}", "merged": 0}
+          if __name__ == "__main__":
+              root = pathlib.Path(os.environ["RUNNER_TEMP"]) / "library"
+              names = [f"{p['folder']}/{f}" for p in json.load(open("tools/roundtrip/sources.json"))["parts"] for f in p["files"]]
+              with ProcessPoolExecutor(4) as pool: got = list(pool.map(one, [str(root / n) for n in names], chunksize=4))
+              print(len(names), "parts")
+              for why, n in collections.Counter(g["why"] for g in got).most_common(): print(f"{n:6} {why}")
+              for n, g in zip(names, got):
+                  if "value" in g or g["why"] == "a size that no view can carry": print("PART", n, json.dumps(g))
+              close = [(g["merged"], n) for n, g in zip(names, got) if g["merged"]]
+              print("merged places apart by more than EPS:", len(close))
+              for m in sorted(close, reverse=True)[:40]: print("MERGED", m)
+          PY
+          python3 "$RUNNER_TEMP/probe.py"

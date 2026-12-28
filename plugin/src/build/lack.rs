@@ -186,6 +186,16 @@ impl Sheet<'_> {
         self.unread.iter().flatten().any(is_there)
     }
 
+    /// Whether such a line runs this way between the ends of the view. Any place can follow from its number, not only its ends.
+    fn unread_along(&self, k: usize, ends: P) -> bool {
+        let [low, high] = [ends[0] - 2.0 * SAME, ends[1] + 2.0 * SAME];
+        let within = |l: &[P; 2]| {
+            let along = near(l[0][1 - k], l[1][1 - k], SAME) && !near(l[0][k], l[1][k], SAME);
+            along && l.iter().all(|p| low < p[k] && p[k] < high)
+        };
+        self.unread.iter().flatten().any(within)
+    }
+
     fn length(
         &self,
         v: &View,
@@ -197,7 +207,7 @@ impl Sheet<'_> {
         let ends = [[v.x0, v.x1], [v.y0, v.y1]][k];
         // When nothing has a place, the first thing that is missing is how long all of it is.
         let [from, at] = from.map_or(ends, |from| [from, at]);
-        if self.unread_at(k, at) {
+        if self.unread_along(k, ends) {
             return Err(UNREAD.into());
         }
         let mut points = [middle(v); 2];

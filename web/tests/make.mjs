@@ -53,8 +53,9 @@ async function way(h, file, answers, measures, finger = false) {
   return p;
 }
 
-const PLATE = [["How thick is the part?", "10"], ["Is this in the middle of its view: the hole Ø32 and the distance 50?", { press: "Yes" }]];
-const BRACKET = [["from the lower edge of the front view", ".5"], ["How do the views stand", { press: "third angle" }], ["from the left edge of the view from the right", "1"]];
+// What no text gives is measured from the lines, and named (#201).
+const PLATE = [["How thick is the part?", "10"]];
+const BRACKET = [["How do the views stand", { press: "third angle" }]];
 
 await test("a plate at 1440", WIDE, (h) => way(h, drawing("01-plate"), PLATE, "130 x 80 x 10 mm"));
 await test("a plate at 390", PHONE, (h) => way(h, drawing("01-plate"), PLATE, "130 x 80 x 10 mm", true));
@@ -105,7 +106,8 @@ await test("a shop sheet by the longer way", WIDE, async (h) => {
 
 await test("what else a person can answer", WIDE, async (h) => {
   const p = person(h, false);
-  await h.choose(drawing("01-plate"));
+  assert.equal(spawnSync("python3", ["-I", root("web/tests/no_scale.py"), h.out]).status, 0);
+  await h.choose(join(h.out, "no-scale-plate.pdf"));
   let now = await settled(h);
   await p.press("#make-value");
   await p.type("0");

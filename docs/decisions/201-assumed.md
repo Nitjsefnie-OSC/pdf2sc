@@ -18,7 +18,7 @@ Each of these makes it a question again:
 - **A size that does not fit its lines** in that view. It stands against all three: in a view that is stretched, or that has a piece broken out, what looks even or equal proves nothing either.
 - **Another size.** A size of the drawing always wins, also one for reference. A round with a size of its own keeps it.
 - **A count at the size:** `1X Ø6` is not for all of them.
-- **A dimension line at that place whose number could not be read.** The drawing gives the size there, and only the program does not know it.
+- **A dimension line whose number could not be read.** The drawing gives a size there, and only the program does not know it. One that leads to the middle of the view stops the first assumption. One that runs along the view stops all measuring that way, because the place can follow from it.
 - **A file of sizes without its drawing.** It does not say what else stands on the sheet, so nothing is assumed from it.
 
 ## When the scale is sure

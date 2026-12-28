@@ -303,9 +303,14 @@ fn a_dimension_line_there_whose_number_was_not_read_is_a_question() {
         file,
         "the number of a dimension line there could not be read",
     );
-    // One at another place is none.
+    // The place can follow from any other one that runs this way, such as the whole width.
     let mut file = seen(&one_missing().file());
-    file.unread = Some(vec![[[X, 130.0], [X + 200.0, 130.0]]]);
+    file.unread = Some(vec![[[X, 130.0], [X + 240.0, 130.0]]]);
+    says(file, "could not be read");
+    // One that runs the other way, or beside the view, says nothing about it.
+    let mut file = seen(&one_missing().file());
+    let beside = [[X + 340.0, 130.0], [X + 370.0, 130.0]];
+    file.unread = Some(vec![[[60.0, Y], [60.0, Y + 120.0]], beside]);
     assert_eq!(assume(&mut file, true).unwrap().len(), 1);
 }
 

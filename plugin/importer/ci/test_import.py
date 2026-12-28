@@ -1,10 +1,11 @@
 """Drawings that SolidCraft opens with the importer, as a drop on its window does (#168), without a window:
 python3 test_import.py <package folder> <empty folder> [solidcraft-cli]
 
-Each part has to have the volume of school arithmetic (sheets.py, tests/drawings/shop.py), the box, one body and no error; each
-of its sizes has to be a parameter that changes it; as many are marked "check this" as the report says. Each other drawing of
+Each part has to have the volume of school arithmetic (sheets.py, tests/drawings/shop.py), the box, one body and no error. Each
+parameter has to be a size that was drawn, and to change the part; as many are marked "check this" as the report says. Each other drawing of
 tests/ has to show its sheet, no part, and the reason in tests/samples.json. Original code."""
 
+import collections
 import json
 import pathlib
 import subprocess
@@ -13,15 +14,19 @@ import sys
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings"), str(HERE)]
+sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings"), str(ROOT / "tools/roundtrip"), str(HERE)]
 import shop  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
-from sheets import SHEETS  # noqa: E402
+from sheets import SHEETS, example  # noqa: E402
+from test_sheet import has_its_holes  # noqa: E402
 
-MEASURE = ("inspect.measure", {})
+MEASURE, HOLES = ("inspect.measure", {}), ("inspect.holes", {})
 MARK = "check this: "
 INCH = 25.4
 SHOP = "drawings/15-shop-sheet.pdf"
+# What stands in notes, in the unit of the sheet; the drill of the shop sheet is on no drawing and is the usual one.
+DRILL = 0.089
+IN_NOTES = {"block": [12], SHOP: [0.25, DRILL]}
 SHOP_BOX = [n * INCH for n in (shop.WIDE, shop.TOP + shop.ROUND, shop.DEEP)]
 
 
@@ -62,8 +67,22 @@ def near(a, b):
     return abs(a - b) <= 1e-6 * abs(b)
 
 
-def is_built(host, name, path, volume, box):
-    reply, (measured, listed) = host.open(path, MEASURE, LIST)
+def edges(host, path, body, *change):
+    """Where each edge is, and how long: a hole that moves changes neither the volume nor the box."""
+    _, replies = host.open(path, *change, ("model.edges", {"body": body}))
+    assert not any(r.get("errors") for r in replies), (path.name, change, replies[0])
+    return sorted([*e["mid"], e["length"]] for e in replies[-1]["edges"])
+
+
+def are_drawn(name, sizes, drawn, unit):
+    """Each parameter is one of the sizes that the script drew, and none stands there more often."""
+    left = collections.Counter(round(n * unit, 6) for n in drawn + IN_NOTES.get(name, []))
+    left.subtract(round(p["value"], 6) for p in sizes)
+    assert min(left.values()) >= 0, (name, +left, -left)
+
+
+def is_built(host, name, path, volume, box, drawn, unit=1):
+    reply, (measured, holes, listed) = host.open(path, MEASURE, HOLES, LIST)
     report = reply["loss_report"]
     assert not reply.get("errors"), (name, reply)
     assert report["summary"].startswith("The part is built, and nobody has checked it yet."), (name, report)
@@ -71,14 +90,22 @@ def is_built(host, name, path, volume, box):
     assert near(got, volume), (name, got, volume)
     assert all(near(a, b) for a, b in zip(its, sorted(box))), (name, its, box)
     sizes = listed["parameters"]
+    are_drawn(name, sizes, drawn, unit)
+    (body,) = measured["bodies"]
+    if name == SHOP:
+        has_its_holes(holes, body, DRILL)
+    if name == "plate":
+        low = body["bbox"]["min"]
+        places = sorted([*(round(h["center"][k] - low[k], 6) for k in (0, 1)), round(h["diameter"], 6)] for h in holes["holes"])
+        assert places == sorted([x, y, example.HOLE] for x, y in example.HOLES), places
+    before = edges(host, path, body["name"])
     marked = sum(p["comment"].startswith(MARK) for p in sizes)
     assert (f"{marked} of its {len(sizes)} sizes" in report["summary"]) == (marked > 0), (name, report, marked)
     for p in sizes:
         change = ("parameters.change", {"name": p["name"], "expression": f"({p['expression']}) * 1.004"})
-        _, (changed, after) = host.open(path, change, MEASURE)
-        assert not changed.get("errors"), (name, p["name"], changed)
-        now, other = volume_and_box(name, after)
-        assert not near(now, got) or not all(near(a, b) for a, b in zip(other, its)), f"{name}: {p['name']} changes nothing"
+        after = edges(host, path, body["name"], change)
+        moved = len(after) != len(before) or any(abs(a - b) > 1e-4 for x, y in zip(after, before) for a, b in zip(x, y))
+        assert moved, f"{name}: {p['name']} changes nothing"
     print(f"{name}: built, {got:.3f} mm3 as by school arithmetic, {len(sizes)} sizes that change it, {marked} to check", flush=True)
     return len(sizes)
 
@@ -100,6 +127,10 @@ def review_first(host, name, path, needed):
     print(f"{name}, review first: {len(sizes)} sizes and no part", flush=True)
 
 
+def values(sizes):
+    return [s["value"] for s in sizes if s.get("value")]
+
+
 def main(package, scratch, cli="solidcraft-cli"):
     scratch = pathlib.Path(scratch).resolve()
     host = Importer(cli, pathlib.Path(package).resolve(), scratch / "host")
@@ -107,7 +138,7 @@ def main(package, scratch, cli="solidcraft-cli"):
         sheet, volume, box = draw()
         path = scratch / f"{name}.pdf"
         path.write_bytes(sheet.pdf())
-        review_first(host, name, path, is_built(host, name, path, volume, box))
+        review_first(host, name, path, is_built(host, name, path, volume, box, values(sheet.sizes)))
     samples = json.loads((HERE.parent / "tests/samples.json").read_text(encoding="utf-8"))
     there = {p.relative_to(ROOT / "tests").as_posix() for p in (ROOT / "tests").rglob("*.pdf")}
     assert there == set(samples), there ^ set(samples)
@@ -115,7 +146,8 @@ def main(package, scratch, cli="solidcraft-cli"):
         if why is None:
             assert name == SHOP, f"{name}: its volume is not known here"
             path = ROOT / "tests" / name
-            review_first(host, name, path, is_built(host, name, path, shop.volume(0.089) * INCH**3, SHOP_BOX))
+            truth = json.loads((path.parent / "truth.json").read_text(encoding="utf-8"))[path.stem]
+            review_first(host, name, path, is_built(host, name, path, shop.volume(DRILL) * INCH**3, SHOP_BOX, values(truth["sizes"]), INCH))
         else:
             is_refused(host, name, why)
 

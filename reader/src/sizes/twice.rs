@@ -17,7 +17,7 @@ patterns! {
     ROUND = any_case(r"(?<=\d ?{OWN}) ?\( ?([\d.,]+) ?{OWN} ?\)$");
     MAY_COUNT = new(r"^ ?\( ?\d+ ?\)$");
     /// The first number with its unit, and the one in brackets. Not with a tolerance: nobody knows which unit that has.
-    TWICE = any_case(r#"(?<![\d.,/⁄'-] ?)(\d+[.,]\d+|[.,]\d+|\d+) ?(mm|inch|in\.?|") ?([\[(]) ?(\d+[.,]\d+|[.,]\d+|\d+) ?(mm|inch|in\.?|")? ?([\])])(?!.*[±+]|.*- ?[\d.,])"#);
+    TWICE = any_case(r#"(?<![\d.,/⁄'±+-] ?)(\d+[.,]\d+|[.,]\d+|\d+) ?(mm|inch|in\.?|") ?([\[(]) ?(\d+[.,]\d+|[.,]\d+|\d+) ?(mm|inch|in\.?|")? ?([\])])(?!.*[±+]|.*- ?[\d.,])"#);
     PLACES = new(r"[.,](\d+)");
 }
 

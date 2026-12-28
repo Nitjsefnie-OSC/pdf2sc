@@ -119,9 +119,12 @@ for (const [size, words, want, look] of [
   const [got] = read([size], [words]).sizes;
   assert.deepEqual([got.value, got.look], [want, look], got.hints.join());
 });
-check("a tolerance has the unit that nobody says: no number is taken", () => {
-  const got = read(["100", "120", "140", "160", "0.63in ±.01 [15.9mm]"], ["DIMENSIONS IN MM"]).sizes.find((s) => s.text.startsWith("0.63"));
-  assert.deepEqual([got.value, got.look], [null, true], got.hints.join());
+for (const [size, others, words] of [
+  ["0.63in ±.01 [15.9mm]", ["100", "120", "140", "160"], "DIMENSIONS IN MM"], ["0.63 ±.01in [15.9mm]", ["100", "120", "140", "160"], "DIMENSIONS IN MM"],
+  ["16 ±0.1mm [0.63in]", ["1.00", "1.20", "1.40", "1.60"], "DIMENSIONS IN INCHES"],
+]) check(`a size with a tolerance and two units gets no number: ${size}`, () => {
+  const got = read([...others, size], [words]).sizes.find((s) => !others.includes(s.text));
+  assert.deepEqual([got.value, got.look], [null, true], `${got.text}: ${got.hints.join()}`);
 });
 check("the first of two units is not the unit of the drawing", () => {
   for (const size of ["2.00 (50.8)", "1.00 [25.4]"]) {

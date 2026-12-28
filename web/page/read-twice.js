@@ -8,7 +8,7 @@ const ROUND = new RegExp(String.raw`(?<=\d ?${OWN}) ?\( ?([\d.,]+) ?${OWN} ?\)$`
 export const mayCount = (text) => /^ ?\( ?\d+ ?\)$/.test(text);
 
 // The first number with its unit, and the one in brackets. Not with a tolerance: nobody knows which unit that has.
-const TWICE = /(?<![\d.,/\u2044'-] ?)(\d+[.,]\d+|[.,]\d+|\d+) ?(mm|inch|in\.?|") ?([[(]) ?(\d+[.,]\d+|[.,]\d+|\d+) ?(mm|inch|in\.?|")? ?([\])])(?!.*[±+]|.*- ?[\d.,])/gi;
+const TWICE = /(?<![\d.,/\u2044'±+-] ?)(\d+[.,]\d+|[.,]\d+|\d+) ?(mm|inch|in\.?|") ?([[(]) ?(\d+[.,]\d+|[.,]\d+|\d+) ?(mm|inch|in\.?|")? ?([\])])(?!.*[±+]|.*- ?[\d.,])/gi;
 const unitOf = (s) => (/mm/i.test(s) ? "mm" : "inch");
 
 // The unit at a number wins over the one of the sheet (#125): of 0.63in [15.9mm] on a sheet in millimeters 15.9 is the size,

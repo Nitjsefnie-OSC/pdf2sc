@@ -11,7 +11,7 @@ use super::pattern::{Found, patterns};
 use super::reading::{About, Reading, Sort};
 use super::run::Run;
 use super::threads::{CUT, threads};
-use super::twice::{rounded, second, square};
+use super::twice::{in_unit, rounded, second, square};
 
 patterns! {
     DEPTH = new(r" ?(?:↧ ?(?<a>{NUMBER})|[X×]? ?(?<b>{NUMBER}) ?(?:DEEP|DP\.?|DEPTH))(?<more> (?:MIN|MAX)\.?)?$");
@@ -293,7 +293,12 @@ fn parts(r: &Run, text: &str, unit: Option<Unit>, head: &str) -> Vec<Reading> {
 /// The readings of a run: one, or a hole and its depth; nothing when it is no size.
 pub fn read_run(r: &Run, unit: Option<Unit>) -> Vec<Reading> {
     let whole = r.after.as_ref().map(|a| format!("{} {a}", r.text));
-    let both = tidy(whole.as_ref().unwrap_or(&r.text));
+    let said = tidy(whole.as_ref().unwrap_or(&r.text));
+    let both = if beside(r).is_empty() {
+        in_unit(&said, unit)
+    } else {
+        said
+    };
     if r.limits.is_none() && r.pair.is_none() && !r.lone && mark_of(&both).is_some() {
         return Vec::new();
     }

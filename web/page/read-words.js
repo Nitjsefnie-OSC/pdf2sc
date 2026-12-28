@@ -4,6 +4,7 @@
 // rules as those that a person types (values.js). Original code.
 
 import { ONE, oneSide } from "./read-one-side.js";
+import { inUnit, rounded, second, SQUARE } from "./read-twice.js";
 import { parseTolerance, parseValue } from "./values.js";
 
 const NUMBER = String.raw`(?:\d+[ -]\d+ ?[/\u2044] ?\d+|\d+ ?[/\u2044] ?\d+|\d+[.,]\d+(?:[.,]\d+)?|\d+\.?|[.,]\d+)`;
@@ -208,49 +209,13 @@ function size(r, whole, unit) {
   }];
 }
 
-// The same size in a second unit, in square brackets: .313[7.95]. Is it the same? Then the two numbers say the unit of the
-// first one, also when it is not written.
-function second(read, inside, unit) {
-  const [main] = read ?? [];
-  if (!main || main.kind === "note") return read;
-  const told = inside.map((s) => s.trim()).join(" ");
-  const n = Number(told.replace(/[^\d.,]/g, "").replace(",", "."));
-  const near = (a) => Math.abs(a - n) <= 0.01 * n;
-  if (inside.length === 1 && main.value && (near(main.value * 25.4) || near(main.value / 25.4))) {
-    main.unit ??= near(main.value * 25.4) ? "inch" : "mm";
-    main.hints.push(`Beside it stands the same size in another unit: ${told}.`);
-    if (unit && main.unit !== unit) {
-      const [own, set] = unit === "mm" ? ["inches", "millimeters"] : ["millimeters", "inches"];
-      main.hints.push(`So the first number is in ${own}, but the drawing is set to ${set}.`);
-      Object.assign(main, { sure: main.sure * 0.6, look: true });
-    }
-  }
-  else {
-    main.hints.push(`Beside it stands ${told}, which is not the same size in another unit.`);
-    Object.assign(main, { sure: main.sure * 0.6, look: true, words: together(main.words, told) });
-  }
-  return read;
-}
-
-const OWN = String.raw`(?:mm|inch|in\.?|")?`;
-const SQUARE = new RegExp(String.raw`(?<=\d ?${OWN}) ?\[ ?[\d.,]+ ?${OWN} ?\]`, "gi");
-// Round brackets say many things: they hold a second unit only when it is the same size, 2.00 (50.8). A whole number
-// without a unit can be a count, 51 (2): then the person has to look.
-const ROUND = new RegExp(String.raw`(?<=\d ?${OWN}) ?\( ?([\d.,]+) ?${OWN} ?\)$`, "i");
-export const mayCount = (text) => /^ ?\( ?\d+ ?\)$/.test(text);
-function rounded(r, both, unit) {
-  const found = both.match(ROUND);
-  const read = found && !mayCount(found[0]) && size(r, both.slice(0, found.index), unit);
-  const by = read && read[0].value && Number(found[1].replace(",", ".")) / read[0].value;
-  return by && [25.4, 1 / 25.4].some((n) => Math.abs(by / n - 1) <= 0.01) ? second(read, [found[0]], unit) : null;
-}
-
 // Some CAD fonts have the sign Ø at the place of the letter n, and then the file says n3.10 (#126).
 const LETTER = /^(\(?(?:\d{1,3} ?[Xx×] ?)?)n ?(?=[.,]?\d)/;
 
 // The readings of a run: one, or a hole and its depth; null when it is no size. `unit` can be null.
 export function readRun(r, unit) {
-  const both = tidy([r.text, r.after].filter(Boolean).join(" "));
+  const said = tidy([r.text, r.after].filter(Boolean).join(" "));
+  const both = r.limits || r.pair ? said : inUnit(said, unit);
   if (!r.limits && !r.pair && !r.lone && markOf(both)) return null;
   const own = tidy(r.text);
   // n6 near another number is a fit, also with its limits (loneLetters).
@@ -268,7 +233,7 @@ export function readRun(r, unit) {
   const text = without(both);
   if (!/\d/.test(text) || text.length > 80) return null;
   if (strange(text)) return /^[^A-Za-z]{2,20}$/.test(text) ? [{ ...NOTHING, hints: [`A letter of this text cannot be read: ${readable(text)}`] }] : null;
-  const read = (!inside && rounded(r, text, unit)) || parts(r, text, unit, without(tidy(r.text)));
+  const read = (!inside && rounded(text, (first) => size(r, first, unit), unit)) || parts(r, text, unit, without(tidy(r.text)));
   if (inside) return second(read, inside, unit);
   if (text !== both && read && read[0].kind !== "note") {
     read[0].hints.push("It stands in square brackets: often the size in another unit.");

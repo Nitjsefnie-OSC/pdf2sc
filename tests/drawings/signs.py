@@ -1,5 +1,6 @@
-"""Two sheets with the sign for a diameter as CAD programs also write it (#126): as a text or a drawn sign a little away from
-its number, and as the letter n, which some CAD fonts draw as the sign. Made up; no real part. Original code. Used by make.py.
+"""Three sheets as CAD programs also write them: the sign for a diameter a little away from its number, as a text or a drawn
+sign, or as the letter n, which some CAD fonts draw as the sign (#126); and each size in inches and in millimeters (#125).
+Made up; no real part. Original code. Used by make.py.
 """
 
 import pen
@@ -39,4 +40,19 @@ def letter(sheet, title):
         s.hole(x, y, value)
         s.leader(x, y, value / 2, angle, 30, words, value, drop=70, **more)
     s.frame(title("COVER PLATE", "1:1", "MILLIMETERS"))
+    return s
+
+
+def both(sheet, title):
+    """Each size in inches and, in brackets, in millimeters, on a sheet in millimeters that says no scale."""
+    s = sheet(842, 595, pen.MM, 1, words="gap").view(150, 220)
+    s.edge([(0, 0), (101.6, 0), (101.6, 63.5), (0, 63.5)], close=True)
+    s.across((0, 0), (101.6, 0), -50, "4.00in [101.6mm]", 101.6)
+    s.across((0, 0), (0, 63.5), 50, "2.50in (63.5mm)", 63.5)
+    for x, y, value, angle, words, more in ((30, 32, 22.2, 100, f"{O}0.87in [22.2mm]", {}), (75, 40, 15.9, 50, f"{O}0.63in [15.9mm] THRU", {"told": "THRU"})):
+        s.hole(x, y, value)
+        s.leader(x, y, value / 2, angle, 30, words, value, drop=70, **more)
+    for known, inch in zip(s.sizes, (4, 2.5, 0.87, 0.63)):
+        known["inch"] = inch  # a scan does not read the title block, and takes the unit of the first number
+    s.frame(title("COVER PLATE", "NONE", "MILLIMETERS"))
     return s

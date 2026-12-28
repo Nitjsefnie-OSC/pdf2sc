@@ -110,6 +110,19 @@ for (const size of ["50.8 (2.00)", '51 (2")', "51 mm (2 in)", "51 [2]"]) check(`
   assert.ok(!got.look || got.points.length < 2, got.hints.join());
   assert.ok(got.hints.some((h) => h.startsWith("Beside it stands the same size in another unit")), got.hints.join());
 });
+// The unit at a number wins over the one of the drawing, and the other number is a check (#125).
+for (const [size, words, want, look] of [
+  ["0.63in [15.9mm]", "DIMENSIONS IN MM", 15.9, false], ["0.63in (15.9 mm)", "DIMENSIONS IN MM", 15.9, false], ['.625" [15.88]', "DIMENSIONS IN MM", 15.88, false],
+  ["15.9mm [0.63in]", "DIMENSIONS IN INCHES", 0.63, false], ["0.63in [15.9mm]", "DIMENSIONS IN INCHES", 0.63, false],
+  ["0.630in [15.8mm]", "DIMENSIONS IN MM", 15.8, true], ["0.63in [51.9mm]", "DIMENSIONS IN MM", 51.9, true],
+]) check(`${size}, ${words}`, () => {
+  const [got] = read([size], [words]).sizes;
+  assert.deepEqual([got.value, got.look], [want, look], got.hints.join());
+});
+check("a tolerance has the unit that nobody says: no number is taken", () => {
+  const got = read(["100", "120", "140", "160", "0.63in ±.01 [15.9mm]"], ["DIMENSIONS IN MM"]).sizes.find((s) => s.text.startsWith("0.63"));
+  assert.deepEqual([got.value, got.look], [null, true], got.hints.join());
+});
 check("the first of two units is not the unit of the drawing", () => {
   for (const size of ["2.00 (50.8)", "1.00 [25.4]"]) {
     const got = read(["100", "120", "140", "160", size], ["DIMENSIONS IN MM"]).sizes.find((s) => s.text.includes(".00"));

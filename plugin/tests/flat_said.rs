@@ -50,12 +50,43 @@ fn centered_where_it_is_so_is_named() {
     }
 }
 
+/// The large hole is 45 mm from the left edge and 30 mm from the lower one: in the middle of the plate.
+#[test]
+fn centered_beside_the_length_from_an_edge_to_a_hole_in_the_middle_is_named() {
+    for of in ["45", "30"] {
+        let text = holes(|f| size(f, of)["words"] = json!("CENTERED"));
+        built(&text);
+        assert!(text.contains("\"CENTERED\" beside "), "{of}: {text}");
+    }
+}
+
+#[test]
+fn centered_beside_the_length_to_a_hole_that_is_not_in_the_middle_is_a_question() {
+    let text = holes(|f| {
+        let own = size(f, "45");
+        own["words"] = json!("CENTERED");
+        own["text"] = json!("44");
+        own["value"] = json!(44);
+    });
+    asked(&text, "23 mm off the middle, and its hole 1 mm");
+    // From one hole to another the word is about both, also when one of them is in the middle.
+    let text = holes(|f| {
+        more(f, "45", |d| {
+            d["points"] = json!([[285.837, 60.0], [549.867, 60.0]]);
+            d["text"] = json!("33");
+            d["value"] = json!(33);
+            d["words"] = json!("CENTERED");
+        });
+    });
+    asked(&text, "16.5 mm off the middle");
+}
+
 #[test]
 fn centered_that_the_sizes_contradict_is_a_question() {
     for words in ["CENTERED", "centred as shown"] {
-        let text = holes(|f| size(f, "45")["words"] = json!(words));
+        let text = holes(|f| size(f, "12")["words"] = json!(words));
         asked(&text, "a size that is CENTERED");
-        assert!(text.contains("22.5 mm off the middle"), "{text}");
+        assert!(text.contains("24 mm off the middle"), "{text}");
     }
     // The drawing still looks even; the numbers are not.
     let text = holes(|f| {
@@ -71,10 +102,12 @@ fn centered_that_the_sizes_contradict_is_a_question() {
 fn centered_at_a_size_for_reference_is_no_exception() {
     let beside =
         |text: &str| holes(|f| more(f, text, |d| d["words"] = json!("for reference CENTERED")));
-    let text = beside("66");
-    built(&text);
-    assert!(text.contains("\"CENTERED\" beside "), "{text}");
-    asked(&beside("45"), "a size that is CENTERED");
+    for of in ["66", "45"] {
+        let text = beside(of);
+        built(&text);
+        assert!(text.contains("\"CENTERED\" beside "), "{of}: {text}");
+    }
+    asked(&beside("12"), "a size that is CENTERED");
 }
 
 #[test]

@@ -4,6 +4,7 @@
 
 use crate::clip;
 use crate::comments::Comment;
+use crate::numbered::Numbered;
 use crate::shapes::{self, Arc, Found, Point, Run, distance};
 use crate::sight::{Letter, Rows, Sight, Text};
 use hayro_interpret::font::{Glyph, GlyphRun};
@@ -56,6 +57,7 @@ pub struct Page {
     pub font_missing: bool,
     pub(crate) too_much: bool,
     rows: Rows,
+    numbered: Numbered,
     clips: Vec<Rect>,
     /// How many lines and shapes nobody sees. They count for the limit too.
     hidden: usize,
@@ -139,6 +141,7 @@ impl Page {
         self.flush();
         let (texts, unseen) = std::mem::take(&mut self.rows).finish();
         self.texts = texts;
+        std::mem::take(&mut self.numbered).finish(&mut self.texts);
         self.unseen += unseen;
     }
 
@@ -303,7 +306,13 @@ impl<'a> Device<'a> for Page {
             let text = match glyph.as_unicode() {
                 Some(BfString::Char(c)) => c.to_string(),
                 Some(BfString::String(s)) => s,
-                None => "\u{fffd}".into(),
+                None => match &**glyph {
+                    Glyph::Outline(g) => {
+                        let font = g.identifier().font_key();
+                        self.numbered.add(font, g.glyph_id().to_u32()).to_string()
+                    }
+                    Glyph::Type3(_) => "\u{fffd}".into(),
+                },
             };
             let advance = match &**glyph {
                 Glyph::Outline(g) => g.advance_width(),

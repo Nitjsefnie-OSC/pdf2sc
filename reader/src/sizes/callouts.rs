@@ -6,7 +6,7 @@ use super::Unit;
 use super::areas::Why;
 use super::geometry::box_of;
 use super::ground::Ground;
-use super::levels::split;
+use super::levels::{levels_at, split};
 use super::near::Near;
 use super::pattern::patterns;
 use super::reading::{About, Reading, Sort};
@@ -21,6 +21,9 @@ patterns! {
     /// Words that change nothing about the size itself.
     HARMLESS = any_case(r"^(?:THRU(?: ALL)?|counterbore|countersink)$");
     IN_LIST = new(r"^\d+\.$");
+    /// It counts for all edges that are drawn like this one.
+    EACH = any_case(r"^\(?TYP(?:ICAL|\.)?\)?$");
+    CHAMFER = any_case(r"^(?:\d+ ?X ?)?[\d.,]+ ?[X×] ?45 ?°$");
 }
 
 /// Does `b` stand right behind `a`, at most so many letters away?
@@ -31,11 +34,21 @@ fn beside(a: &Run, b: &Run, most: f64) -> bool {
 
 /// Is `low` the next row of a text that begins with `up`?
 fn is_below(up: &Run, low: &Run, ground: &Ground) -> bool {
+    is_next(up, low) && !split(ground, up, low)
+}
+
+fn is_next(up: &Run, low: &Run) -> bool {
     let away = up.y - low.y;
     away > 0.8 * up.size
         && away < 1.7 * up.size
         && over(up, low) > 0.3 * (up.x1 - up.x0).min(low.x1 - low.x0)
-        && !split(ground, up, low)
+}
+
+/// Does a dimension line run between the letters of two rows? The last piece of a leader ends beside them.
+fn between(up: &Run, low: &Run, ground: &Ground) -> bool {
+    let lines = levels_at(ground, up).into_iter();
+    let mut lines = lines.filter(|l| l.from.max(up.x0) + 0.5 * up.size < l.to.min(up.x1));
+    lines.any(|l| l.y > low.y + 0.5 * low.size && l.y < up.y + 0.1 * up.size)
 }
 
 /// Two runs as one, with the words in the order in which a person reads them. What else the run has is that of `host`.
@@ -139,6 +152,32 @@ impl Callouts<'_> {
             m.sort == Sort::Diameter || m.sort == Sort::Note(About::Thread)
         });
     }
+
+    /// 2 X 45°, and (TYP) below or behind it. A number that is as near can be the one that is meant.
+    fn typical(&mut self, i: usize) {
+        if !self.is_free(i) || !EACH.is(&self.runs[i].text) {
+            return;
+        }
+        let word = &self.runs[i];
+        let mut close = self.around(i);
+        close.retain(|k| {
+            let r = &self.runs[*k];
+            let row = |up, low| is_next(up, low) && !between(up, low, self.ground);
+            let rows = row(r, word) || row(word, r);
+            r.has_digit() && (rows || beside(r, word, 1.5) || beside(word, r, 1.5))
+        });
+        let [host] = close[..] else { return };
+        let r = &self.runs[host];
+        if !CHAMFER.is(&r.text) || r.y < word.y - 0.25 * r.size || beside(word, r, 1.5) {
+            return;
+        }
+        let word = Run {
+            text: "TYP".into(),
+            ..word.clone()
+        };
+        let merged = put(r, r, &word, " ");
+        self.join(host, i, merged, |m| m.sort == Sort::Note(About::Other));
+    }
 }
 
 /// Does this word say nothing that changes a size? THRU does not; THRU THRU can belong to something else.
@@ -170,6 +209,9 @@ pub fn callouts(
     }
     for i in 0..all.runs.len() {
         all.word(i);
+    }
+    for i in 0..all.runs.len() {
+        all.typical(i);
     }
     let gone = all.gone;
     let mut left = gone.iter();

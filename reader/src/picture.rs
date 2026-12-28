@@ -1,8 +1,10 @@
 //! Paints one page as a PNG picture, so that a person sees the drawing behind its lines.
 //! Provenance: original code on the public interface of hayro (MIT or Apache-2.0).
 
-use crate::{Drawing, Refusal};
+use crate::upright::Turned;
+use crate::{Drawing, Refusal, Turn};
 use hayro::hayro_interpret::InterpreterSettings;
+use hayro::vello_cpu::Pixmap;
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{PixmapSettings, RenderCache, RenderSettings, render};
 
@@ -16,12 +18,52 @@ pub struct Picture {
     pub pixels: [u32; 2],
 }
 
+/// Each pixel is mixed from the four around its place before the turn. Outside of the sheet it is white.
+fn turned(old: &Pixmap, turn: Turn) -> Pixmap {
+    let [wide, high] = [old.width(), old.height()].map(usize::from);
+    let to = Turned::new(turn, [wide as f64, high as f64]);
+    let [width, height] = to.size().map(|n| n.round().max(1.0) as u16);
+    let bytes = old.data_as_u8_slice();
+    let at = |x: f64, y: f64, k: usize| {
+        let inside = x >= 0.0 && y >= 0.0 && x < wide as f64 && y < high as f64;
+        let place = || (y as usize * wide + x as usize) * 4 + k;
+        f64::from(if inside { bytes[place()] } else { u8::MAX })
+    };
+    let mut new = Pixmap::new(width, height);
+    let row = usize::from(width) * 4;
+    for (i, pixel) in new.data_as_u8_slice_mut().chunks_mut(4).enumerate() {
+        let i = i * 4;
+        let middle = [(i % row / 4) as f64 + 0.5, (i / row) as f64 + 0.5];
+        let [x, y] = to.back(middle).map(|n| n - 0.5);
+        // A quarter hits each pixel in its middle, but for the last digits.
+        let ([left, top], [u, v]) = ([x, y].map(|n| (n + 1e-6).floor()), [x, y]);
+        let [u, v] = [(u - left).max(0.0), (v - top).max(0.0)];
+        for (k, out) in pixel.iter_mut().enumerate() {
+            let above = at(left, top, k) * (1.0 - u) + at(left + 1.0, top, k) * u;
+            let below = at(left, top + 1.0, k) * (1.0 - u) + at(left + 1.0, top + 1.0, k) * u;
+            *out = (above * (1.0 - v) + below * v).round() as u8;
+        }
+    }
+    new
+}
+
 impl Drawing {
     /// Page `number` (from 0) as a picture; `None` when no PNG could be made of it.
     pub fn paint(&self, number: usize) -> Result<Option<Picture>, Refusal> {
+        self.paint_turned(number, None)
+    }
+
+    /// The same, turned as `Drawing::read_upright` says.
+    pub fn paint_turned(
+        &self,
+        number: usize,
+        turn: Option<Turn>,
+    ) -> Result<Option<Picture>, Refusal> {
         let page = self.page(number)?;
         let (width, height) = page.render_dimensions();
-        let scale = SCALE.min(MOST_PIXELS / width.max(height));
+        // Turned, it is there twice for a moment.
+        let most = MOST_PIXELS / if turn.is_some() { 2.0 } else { 1.0 };
+        let scale = SCALE.min(most / width.max(height));
         // A very long and narrow page would lose its shorter side.
         if width.min(height) * scale < 1.0 {
             return Ok(None);
@@ -38,7 +80,44 @@ impl Drawing {
             &RenderSettings::default(),
             &settings,
         );
+        let picture = match turn {
+            Some(turn) => turned(&picture, turn),
+            None => picture,
+        };
         let pixels = [u32::from(picture.width()), u32::from(picture.height())];
         Ok(picture.into_png().ok().map(|png| Picture { png, pixels }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The picture has to lie on the lines that `Page::turned` gives.
+    #[test]
+    fn a_dark_place_goes_where_the_lines_go() {
+        let mut old = Pixmap::new(40, 20);
+        old.data_as_u8_slice_mut().fill(u8::MAX);
+        let dark = (5 * 40 + 30) * 4;
+        old.data_as_u8_slice_mut()[dark..dark + 3].fill(0);
+        for (quarters, askew) in [(1, 0.0), (2, 0.0), (3, 0.0), (0, 0.03), (1, -0.02)] {
+            let turn = Turn { quarters, askew };
+            let to = Turned::new(turn, [40.0, 20.0]);
+            let new = turned(&old, turn);
+            let wide = f64::from(new.width());
+            let mut sum = [0.0; 3];
+            for (i, pixel) in new.data_as_u8_slice().chunks(4).enumerate() {
+                let weight = f64::from(u8::MAX - pixel[0]);
+                let place = [i as f64 % wide + 0.5, (i as f64 / wide).floor() + 0.5];
+                sum = [
+                    sum[0] + weight * place[0],
+                    sum[1] + weight * place[1],
+                    sum[2] + weight,
+                ];
+            }
+            let wanted = to.on([30.5, 5.5]);
+            let near = (0..2).all(|k| (sum[k] / sum[2] - wanted[k]).abs() < 0.3);
+            assert!(sum[2] > 200.0 && near, "{turn:?}: {sum:?}, {wanted:?}");
+        }
     }
 }

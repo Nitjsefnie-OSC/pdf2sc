@@ -6,7 +6,8 @@ use super::brackets::{Bracket, ring, set_aside};
 use super::geometry::{Area, box_of};
 use super::ground::Ground;
 use super::level::{cut, zeros};
-use super::sign::{AWAY, Sign, sign_in};
+use super::sign::{Sign, sign_in};
+use super::sign_beside::{Span, degree, first, has_round};
 use super::slanted::{slanted, stays_apart};
 use super::stack::stack;
 use super::words::{is_number, lone_letters, sign_before};
@@ -124,7 +125,7 @@ impl Run {
     }
 
     /// `away`: how much farther before the number the sign stands than usual, in heights of the letters.
-    fn put(&mut self, before: char, away: f64) {
+    pub fn put(&mut self, before: char, away: f64) {
         self.text.insert(0, before);
         self.x0 -= (1.2 + away) * self.size;
     }
@@ -177,7 +178,7 @@ fn run(ground: &Ground, i: usize) -> Run {
 }
 
 /// Where upright lines stand between two places, as in a tolerance frame or a table.
-fn posts(ground: &Ground, r: &Run, u0: f64, u1: f64) -> Vec<f64> {
+pub fn posts(ground: &Ground, r: &Run, u0: f64, u1: f64) -> Vec<f64> {
     let v = r.y + 0.35 * r.size;
     let lines = r.lines(ground, r.area(u0, u1, v, v)).into_iter();
     lines
@@ -243,6 +244,11 @@ fn join(row: Vec<Run>, ground: &Ground) -> Vec<Run> {
         } else {
             Sign::None
         };
+        // Ø6 and Ø8 side by side, each at a line of its own, are two sizes.
+        if sign == Sign::Known('Ø') && is_number(&last.text) && has_round(ground, last) {
+            out.push(r);
+            continue;
+        }
         // It belongs to the number behind it, also a little away from it (#126).
         if sign == Sign::None && gap >= 0.6 * em && !sign_before(&last.text, &r.text) {
             out.push(r);
@@ -268,81 +274,6 @@ fn join(row: Vec<Run>, ground: &Ground) -> Vec<Run> {
         last.from.extend(r.from);
     }
     out
-}
-
-/// Where a run stands, for the others on its line.
-struct Span {
-    along: Point,
-    y: f64,
-    x0: f64,
-    x1: f64,
-}
-
-/// A sign that is drawn before the first letter. One that is not known is no reason to be sure (`odd`).
-fn first(ground: &Ground, r: &mut Run, spans: &[Span]) {
-    let sign = |r: &Run, away: f64, x0: f64| {
-        // What stands in the cell before this one is no sign of this number (#111).
-        let from = x0 - (1.7 + away) * r.size;
-        let start = posts(ground, r, from, x0).into_iter().fold(from, f64::max);
-        sign_in(ground, r, start, x0 + 0.1 * r.size)
-    };
-    let number = r.text.starts_with('(') || is_number(&r.text);
-    let before = if number {
-        sign(r, 0.0, r.x0)
-    } else {
-        Sign::None
-    };
-    // A Ø can also stand a little away (#126), but not with another text between: then it is the sign of that one.
-    let alone = |away: f64| {
-        !spans.iter().any(|o| {
-            o.along[0] * r.along[0] + o.along[1] * r.along[1] > 0.999
-                && (o.y - r.y).abs() < r.size
-                && o.x1 > r.x0 - (1.7 + away) * r.size
-                && o.x0 < r.x0
-        })
-    };
-    let is_far = |away: &f64| alone(*away) && sign(r, *away, r.x0) == Sign::Known('Ø');
-    let far = match before {
-        Sign::Known('Ø') => Some(0.0),
-        Sign::None | Sign::Odd if number => AWAY.into_iter().find(is_far),
-        _ => None,
-    };
-    // Where that Ø begins, to a tenth of a letter: what stands before it is looked for from there on.
-    let edge = far.map(|away| {
-        let at = |k: u32| r.x0 - (1.7 + away - 0.1 * f64::from(k)) * r.size;
-        let whole = |k: &u32| sign_in(ground, r, at(*k), r.x0 + 0.1 * r.size) == Sign::Known('Ø');
-        at((1..=17).take_while(whole).last().unwrap_or(0)) - 0.1 * r.size
-    });
-    r.odd = far.is_none() && before == Sign::Odd;
-    match (far, before) {
-        (Some(away), _) => r.put('Ø', away),
-        (_, Sign::Known(c)) if matches!(c, '□' | '↧' | '⌵' | '⌴' | '±') => r.put(c, 0.0),
-        // It is known, but it is no sign that a size has.
-        (_, Sign::Known(_)) => r.odd = true,
-        _ => {}
-    }
-    // Before a Ø there can be one more: a counterbore, a countersink.
-    if r.text.starts_with('Ø')
-        && let Sign::Known(c @ ('⌵' | '⌴')) = sign(r, 0.0, edge.unwrap_or(r.x0))
-    {
-        r.put(c, 0.0);
-    }
-}
-
-fn degree(ground: &Ground, r: &mut Run) {
-    let is_degree = |u0, u1| sign_in(ground, r, u0, u1) == Sign::Known('°');
-    if r.text.ends_with(|c: char| c.is_ascii_digit()) {
-        if is_degree(r.x1 - 0.15 * r.size, r.x1 + 0.5 * r.size) {
-            r.text.push('°');
-            r.x1 += 0.35 * r.size;
-        }
-    } else if r.text.starts_with('(')
-        && r.text.ends_with(" )")
-        && is_degree(r.x1 - 0.95 * r.size, r.x1 - 0.2 * r.size)
-    {
-        r.text.truncate(r.text.len() - 2);
-        r.text.push_str("°)");
-    }
 }
 
 /// All runs of the page with their signs, frames and brackets.
@@ -374,13 +305,7 @@ pub fn runs_of(ground: &mut Ground) -> Vec<Run> {
             all.extend(join(row, ground));
         }
     }
-    let span = |r: &Run| Span {
-        along: r.along,
-        y: r.y,
-        x0: r.x0,
-        x1: r.x1,
-    };
-    let spans: Vec<Span> = all.iter().map(span).collect();
+    let spans: Vec<Span> = all.iter().map(Span::of).collect();
     for r in &mut all {
         first(ground, r, &spans);
         degree(ground, r);

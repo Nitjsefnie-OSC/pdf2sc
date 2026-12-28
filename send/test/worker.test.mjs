@@ -2,9 +2,11 @@
 // Usage: npm ci --ignore-scripts --prefix send && npm test --prefix send
 
 import assert from "node:assert/strict";
+import { request } from "node:http";
 import { afterEach, beforeEach, test } from "node:test";
+import { setTimeout } from "node:timers/promises";
 import { keysOf, network } from "../src/check.js";
-import { ALL_PER_DAY, BUCKET, BYTES, BYTES_IN_RESERVE, DAY_MS, KEEP_DAYS, MAX_FILE, RESERVE, SENDER_MISSES, SENDER_PER_DAY, UNFINISHED_MS } from "../src/limits.js";
+import { ALL_PER_DAY, BUCKET, BYTES, BYTES_IN_RESERVE, DAY_MS, KEEP_DAYS, MAX_FILE, MAX_REFUSED, RESERVE, SENDER_MISSES, SENDER_PER_DAY, UNFINISHED_MS } from "../src/limits.js";
 import { HTML, JPG, local, PDF, PNG, STEP, TIFF } from "./local.mjs";
 
 const WHOLE = ["drawing", "record.json", "whole"]; // what a sending without a note and a STEP file has
@@ -49,6 +51,34 @@ test("too large", async () => {
   assert.equal((await t.form({ note: "x".repeat(20_000) })).status, 413);
   assert.equal((await t.form({ note: "x".repeat(2001) })).status, 400);
   assert.deepEqual(await t.keys(), [`sent/${body.code}/record.json`]);
+});
+
+// A PUT that says one size and sends pieces: what the Worker answers, as soon as it does.
+function upload(code, says) {
+  const sent = request(new URL("/api/file/drawing", t.url), {
+    method: "PUT",
+    headers: { host: "localhost", origin: "http://localhost", "x-code": code, "content-length": says },
+  });
+  const answer = new Promise((done, failed) => sent.on("error", failed).on("response", (r) => done(r.resume().statusCode)));
+  return { answer, send: (length) => new Promise((done) => sent.write(new Uint8Array(length), done)), close: () => sent.destroy() };
+}
+
+test("a refused file gets its answer when all of it has come, not a broken connection", async () => {
+  const { body } = await t.form();
+  for (const [code, size, status] of [[body.code, MAX_FILE + 1, 413], [body.code, MAX_FILE, 400], ["0".repeat(24), MAX_FILE, 404]]) {
+    const { answer, send } = upload(code, size);
+    await send(size - 1);
+    assert.equal(await Promise.race([answer, setTimeout(300, "none yet")]), "none yet", `${status}`);
+    await send(1);
+    assert.equal(await answer, status);
+  }
+});
+
+test("of a file that never ends, no more is read than the limit", async () => {
+  const { answer, send, close } = upload("0".repeat(24), 100 * MAX_FILE);
+  await send(MAX_REFUSED);
+  assert.equal(await answer, 413);
+  close();
 });
 
 test("a file of the full size is taken", async () => {

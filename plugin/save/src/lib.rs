@@ -136,8 +136,9 @@ pub fn ready(mut file: File, mut doubts: BTreeMap<usize, Vec<String>>) -> Result
     })?;
     let name = |i: &usize| built.params.names.get(*i).cloned().flatten();
     let open: Vec<usize> = open.into_iter().filter(|i| name(i).is_some()).collect();
-    doubts.retain(|i, why| name(i).is_some() && !why.is_empty());
-    let plain = open.iter().filter(|i| !doubts.contains_key(i));
+    // With what the importer's part.rs asks by itself, such as the drill of a thread.
+    let check = built.params.asked.clone();
+    let plain = open.iter().filter(|i| !check.contains_key(i));
     let plain: BTreeSet<String> = plain.filter_map(name).collect();
     for p in &mut built.params.all {
         if p["name"].as_str().is_some_and(|n| plain.contains(n)) {
@@ -160,7 +161,7 @@ pub fn ready(mut file: File, mut doubts: BTreeMap<usize, Vec<String>>) -> Result
         built,
         sheet,
         open,
-        check: doubts,
+        check,
     })
 }
 

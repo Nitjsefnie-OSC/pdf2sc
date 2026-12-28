@@ -152,6 +152,21 @@ fn the_shop_sheet_needs_no_answer() {
     assert_eq!(can["state"], "can", "{can}");
     assert_eq!(can["measures"], "5 x 1.75 x 3 in");
     assert_eq!(can["open"], json!([]));
+    // The drawing does not say the drill of its thread: that is a point to check, also before anybody has looked (#206).
+    let all = file["dimensions"].as_array().unwrap();
+    let thread = all.iter().position(|d| d["about"] == "thread").unwrap();
+    let drill = |said: &Value| {
+        let mut all = said["check"].as_array().unwrap().iter();
+        let its = all.find(|c| c["size"] == thread);
+        its.is_some_and(|c| c["why"].to_string().contains("does not say the drill"))
+    };
+    assert!(drill(&can), "{can}");
+    let mut unseen = file.clone();
+    unseen["dimensions"][thread]["confirmed"] = json!(false);
+    assert!(drill(&said(&unseen)));
+    let its = design(&asked(&unseen), &[]);
+    assert_eq!(marked(&its, "check this: The drawing does not say"), 1);
+    assert_eq!(marked(&its, "not checked yet"), 0);
     // A size that nobody has looked at does not stop it, and says so.
     let of_part = |d: &Value| d["kind"] == "length" && d["reference"] != true;
     let all = file["dimensions"].as_array().unwrap();

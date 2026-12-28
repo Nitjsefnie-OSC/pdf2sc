@@ -206,7 +206,7 @@ def the_unit_is_chosen(host, truth):
     metric, thin = truth["mm-by-title"], truth["inch-by-fractions"]
     for name, unit, right, times, against in (
         ("one-sign", "Millimeters", metric, 1, False), ("one-sign", "Inches", metric, INCH, True),
-        ("both-named", "Millimeters", metric, 1, False), ("both-named", "Inches", metric, INCH, False),
+        ("both-named", "Millimeters", metric, 1, True), ("both-named", "Inches", metric, INCH, True),
         ("inch-numbers-mm-lines", "Inches", thin, 1, True), ("no-sign", "Inches", None, 1, False),
         ("forms-fractions", "Inches", thin, 1, False), ("forms-fractions", "Millimeters", thin, 1 / INCH, True),
     ):
@@ -215,6 +215,8 @@ def the_unit_is_chosen(host, truth):
         if right:
             is_plate(name, measured, right, times)
         assert len(measured["bodies"]) == 1 and ("You chose " in said) == against, (name, unit, said)
+        told = any("You chose " in i["message"] for i in reply["loss_report"]["items"])
+        assert told == (against or not name.startswith("forms-")), (name, unit, reply)
         print(f"unit/{name}, {unit}: {said}", flush=True)
 
 

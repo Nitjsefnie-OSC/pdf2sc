@@ -58,19 +58,29 @@ fn chosen(page: &Page, sizes: &Sizes, unit: Unit) -> Taken {
             let line = format!("You chose {yes}, but the drawing says {no}.");
             (Some(line.clone()), Some(line))
         }
-        None if sizes.units.len() < 2 && !signs.is_empty() => {
+        None if sizes.units.len() > 1 => {
+            let line = format!("You chose {yes}, but the drawing names {no} too.");
+            (Some(line.clone()), Some(line))
+        }
+        None if !signs.is_empty() => {
             let line = format!("You chose {yes}, but the sheet speaks for {no}");
             let whole = format!("{line}: {}.", signs.join("; "));
             (Some(format!("{line}.")), Some(whole))
         }
         _ => (None, None),
     };
+    let told = match &doubt {
+        Some(text) => Some(("The unit that you chose may be wrong", text.clone())),
+        None if sizes.unit.is_some() => None,
+        None => {
+            let text = format!("The drawing does not name its unit. You chose {yes}.");
+            Some(("The unit is the one that you chose", text))
+        }
+    };
     Taken {
         unit,
         from: "person",
-        told: doubt
-            .clone()
-            .map(|t| ("The unit that you chose may be wrong", t)),
+        told,
         doubt,
         against,
     }

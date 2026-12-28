@@ -23,7 +23,7 @@ A wrong unit makes a part 25.4 times too large or too small. So when a drawing d
 
 **The size of the paper is no sign.** A sheet of A4 or Letter says where it was printed, not in which unit it was drawn. It is used only as the true length of the lines, for the scale. A sheet that was printed smaller has no usual scale and gives no such sign.
 
-**The person's choice wins.** The importer has the option **Unit**: From the drawing (default), Inches, Millimeters. SolidCraft remembers options, so a choice can be left over from the drawing before. When the drawing names the other unit, or a sign speaks for it, the part is built in the chosen one, and the first line of the report and each size say what is against it. A drawing in centimeters, meters or feet stays refused.
+**The person's choice wins.** The importer has the option **Unit**: From the drawing (default), Inches, Millimeters. SolidCraft remembers options, so a choice can be left over from the drawing before. When the drawing names the other unit, alone or too, or a sign speaks for it, the part is built in the chosen one, and the first line of the report and each size say what is against it. When nothing is against it and the drawing names no unit, a point of the report says that the unit is only a choice. A drawing in centimeters, meters or feet stays refused.
 
 **Measured** on the sheets of this repository that name one unit, with that word taken away: of 32 sheets the signs say the right unit for 12 and leave 20 open, and of the 266 of `tests/drawings/make.py --styles` they say it for 51 and leave 215 open. None says the wrong one. Real sheets of strangers were not measured.
 

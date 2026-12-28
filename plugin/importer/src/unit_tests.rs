@@ -143,6 +143,17 @@ fn a_choice_against_the_drawing_stands_in_the_first_line() {
         line.contains("You chose inches, but the sheet speaks for mm. "),
         "{line}"
     );
+    let line = summary("both-named", Unit::Inch);
+    assert!(line.contains("but the drawing names mm too."), "{line}");
+    // Nothing on the sheet is against it, and still it is only a choice.
+    for (name, is_told) in [("no-sign", true), ("forms-fractions", false)] {
+        let read = read_in(name, Some(Unit::Inch)).unwrap_or_else(|w| panic!("{}", w.line));
+        let told = read
+            .about
+            .iter()
+            .any(|(_, t)| t.contains("You chose inches."));
+        assert_eq!(told, is_told, "{name}: {:?}", read.about);
+    }
     for (name, unit) in [("forms-fractions", Unit::Inch), ("mm-by-lines", Unit::Mm)] {
         let line = summary(name, unit);
         assert!(

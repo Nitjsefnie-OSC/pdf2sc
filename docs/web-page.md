@@ -93,7 +93,7 @@ To see the page, serve it: `python3 -m http.server -d target/web-page`.
 | `plugin/page/`, `web/rules.sh` | the plugin's rules for the page, and how they are built. CI compares what the page says with what the plugin says ([test_said.py](../tools/roundtrip/test_said.py)) |
 | `web/page/make.js`, `plugin/save/` | "Save for SolidCraft": the questions, and the file. CI opens each saved file in SolidCraft ([test_saved.py](../tools/roundtrip/test_saved.py)) |
 | `web/example.py` | draws the example. CI takes it from the page to the finished part ([test_example.py](../tools/roundtrip/test_example.py)) |
-| `tests/drawings/` | eighteen drawings with the truth about each size, and the script that draws them |
+| `tests/drawings/` | nineteen drawings with the truth about each size, and the script that draws them |
 | `tests/scans/` | two scans of a US Navy book, with the truth about each size |
 | `web/tests/` | the tests; the pictures in this folder are made up |
 | `web/page/send.html`, `send/` | "Send a drawing", not open yet ([what we promise](send.md), [how it goes live](send-deploy.md)) |

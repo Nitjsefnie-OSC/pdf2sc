@@ -7,6 +7,7 @@ import { boxOf, Near } from "./read-near.js";
 import { corners } from "./read-texts.js";
 
 const START = /^(\d{1,2})[.)](?: |$)/;
+const TITLE = /^(?:GENERAL )?NOTES?:?(?:[ ,(-]+UNLESS OTHERWISE\b.*)?$/i;
 const same = (a, b) => a.along[0] * b.along[0] + a.along[1] * b.along[1] > 0.999 && Math.abs(a.size - b.size) < 0.15 * a.size;
 const lettered = (r) => /[A-Z]{2}/i.test(r.text);
 
@@ -23,7 +24,7 @@ function headsOf(runs, next) {
   return heads;
 }
 
-// The runs of all lists. A list has a number 2 below a number 1 and so on, in one column, each with words behind it; or
+// The runs of all lists. A list has the numbers 1, 2 and so on in one column, down or up, each with words behind it; or
 // one number below the word NOTES. `own`: runs with a line of their own; `plain`: runs that read as a whole size.
 function lists(runs, own, plain) {
   const out = new Set();
@@ -33,8 +34,8 @@ function lists(runs, own, plain) {
   };
   const heads = headsOf(runs.filter((r) => !own.has(r)), next);
   const column = (a, b) => same(a.r, b.r) && Math.min(Math.abs(a.r.x0 - b.r.x0), Math.abs(a.words.x0 - b.words.x0)) < 0.8 * a.r.size;
-  const titled = ({ r }) => runs.some((o) => /^(?:GENERAL )?NOTES?:?$/i.test(o.text) && same(o, r) && o.y > r.y && o.y - r.y < 3.5 * r.size && Math.abs(o.x0 - r.x0) < 6 * r.size);
-  const numbered = heads.filter((h) => heads.some((o) => Math.abs(o.n - h.n) === 1 && (o.n - h.n) * (h.r.y - o.r.y) > 0 && Math.abs(h.r.y - o.r.y) < 16 * h.r.size && column(h, o)) || titled(h));
+  const titled = ({ r }) => runs.some((o) => TITLE.test(o.text) && same(o, r) && o.y > r.y && o.y - r.y < 3.5 * r.size && Math.abs(o.x0 - r.x0) < 6 * r.size);
+  const numbered = heads.filter((h) => heads.some((o) => Math.abs(o.n - h.n) === 1 && Math.abs(h.r.y - o.r.y) < 16 * h.r.size && column(h, o)) || titled(h));
   for (const { r, words, left } of numbered) {
     out.add(r);
     // The whole line, also when it is in pieces; then line by line down. A line that goes on below has words, or begins

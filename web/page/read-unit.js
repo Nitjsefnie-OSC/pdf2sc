@@ -6,10 +6,18 @@ import { tidy } from "./read-words.js";
 
 const says = (all, words) => new RegExp(String.raw`(?:DIM(?:ENSION)?S?\.?|UNITS?|LINEAR|SIZES)[^\n]{0,40}\b(?:${words})\b|^\(?(?:${words})\)?$|\b(?:ALL|IN) (?:${words})\b`, "m").test(all);
 
+// IN is a word of many notes too: it is a unit behind a name and a sign, UNITS: IN, or behind another IN.
+const IN = /(?:DIM(?:ENSION)?S?\.?|UNITS?|LINEAR|SIZES) ?[:=(] ?IN\.?\)?$|\bIN IN\b/m;
+// The second unit of a sheet that has both does not name it: INCHES [MM], or what is said of the sizes in brackets.
+const NAME = String.raw`(?:MM|MILLIMET(?:ER|RE)S?|INCH(?:ES)?|IN\.?)`;
+const SECOND = new RegExp(String.raw`(\b${NAME}(?: AND| OR)? ?)[\[(]${NAME}[\])]`, "g");
+const IN_BRACKETS = /\bIN (?:BRACKETS|PARENTHES[EI]S)\b|\bBRACKETED\b|\[ ?\]|\( ?\)/;
+const first = (text) => (IN_BRACKETS.test(text) ? text.split(/[,;]|\. |\b(?:AND|WITH)\b/).filter((part) => !IN_BRACKETS.test(part)).join(" ") : text.replace(SECOND, "$1"));
+
 // The units that the words of a drawing name: none, one, or both.
 export function unitsOf(texts) {
-  const all = texts.join("\n").toUpperCase();
-  const [mm, inch] = [says(all, "MM|MILLIMET(?:ER|RE)S?") || /\bMILLIMET(?:ER|RE)S\b/.test(all), says(all, "INCH(?:ES)?") || /\bINCHES\b/.test(all)];
+  const all = texts.map((t) => first(t.toUpperCase())).join("\n");
+  const [mm, inch] = [says(all, "MM|MILLIMET(?:ER|RE)S?") || /\bMILLIMET(?:ER|RE)S\b/.test(all), says(all, "INCH(?:ES)?") || /\bINCHES\b/.test(all) || IN.test(all)];
   return [mm && "mm", inch && "inch"].filter(Boolean);
 }
 

@@ -185,3 +185,24 @@ fn a_thickness_of_a_flat_part_for_reference_is_asked() {
         "{rows:#?}"
     );
 }
+
+/// The number is in the form, so nobody is sent to the web page for it. A foil is thin and still a part (#200).
+#[test]
+fn a_thickness_of_next_to_nothing_is_refused() {
+    let bytes = flat(|sizes| sizes.retain(|d| d["name"] != "thickness"));
+    for mm in [1e-9, 1e-6, 1e-4, 0.004] {
+        let (design, summary, rows) = open(&bytes, &json!({"thickness": mm}));
+        assert_eq!(design["features"], json!([]), "no part");
+        assert!(
+            summary.ends_with("open this file again and type its thickness."),
+            "{mm}: {summary}"
+        );
+        assert_eq!(
+            rows,
+            ["No part: the thickness that you typed is too small."],
+            "{mm}"
+        );
+    }
+    let foil = solid(&bytes, Some(0.01)).volume();
+    assert!((foil / (AREA * 0.01) - 1.0).abs() < 1e-4, "{foil}");
+}

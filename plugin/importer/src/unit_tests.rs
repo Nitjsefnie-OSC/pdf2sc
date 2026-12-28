@@ -105,6 +105,9 @@ fn the_person_can_choose_the_unit() {
     }
     let got = made("inch-numbers-mm-lines", Some(Unit::Inch)).expect("a part");
     is("inch-numbers-mm-lines", &got, thin, 1.0);
+    // Its thickness of 0.375 is written as 0.38.
+    let got = made("no-sign", Some(Unit::Inch)).expect("a part");
+    assert!((got.1[0] - 0.38 * 25.4).abs() < 1e-9, "{got:?}");
     // No choice makes a part of what is not read.
     for name in ["scan", "letters-as-lines", "sizes-by-letters"] {
         assert!(made(name, Some(Unit::Mm)).is_err(), "{name}");
@@ -112,9 +115,6 @@ fn the_person_can_choose_the_unit() {
 }
 
 fn summary(name: &str, unit: Unit) -> String {
-    let drawing = Drawing::open(sheet(name)).expect("a PDF");
-    let page = drawing.read(0).expect("a page");
-    drop(page);
     let built = part(read_in(name, Some(unit)).unwrap_or_else(|w| panic!("{}", w.line)));
     let mut host = StandIn::new(&built.unwrap_or_else(|w| panic!("{}", w.line)).solid);
     let want = Want {

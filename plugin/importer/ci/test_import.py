@@ -237,10 +237,10 @@ def main(package, scratch, cli="solidcraft-cli"):
     subprocess.run([sys.executable, "-I", str(ROOT / "tests/unit/make.py"), str(scratch / "unit")], check=True)
     for path in (scratch / "unit").iterdir():
         assert path.read_bytes() == (ROOT / "tests/unit" / path.name).read_bytes(), f"{path.name} is not what make.py draws"
-    truth = json.loads((ROOT / "tests/unit/truth.json").read_text(encoding="utf-8"))
+    plates = json.loads((ROOT / "tests/unit/truth.json").read_text(encoding="utf-8"))
     for name, why in samples.items():
         if why is None and name.startswith("unit/"):
-            unit_sheet(host, name, truth[pathlib.Path(name).stem])
+            unit_sheet(host, name, plates[pathlib.Path(name).stem])
         elif why is None:
             assert name == SHOP, f"{name}: its volume is not known here"
             path = ROOT / "tests" / name
@@ -248,7 +248,7 @@ def main(package, scratch, cli="solidcraft-cli"):
             review_first(host, name, path, is_built(host, name, path, shop.volume(DRILL) * INCH**3, SHOP_BOX, values(truth["sizes"]), INCH))
         else:
             is_refused(host, name, why)
-    the_unit_is_chosen(host, truth)
+    the_unit_is_chosen(host, plates)
     likely = module("tests/unit/make.py").SHEETS["mm-by-lines"][1]
     wrong_numbers(host, "mm-by-lines", lambda: (likely(),), scratch)
     says_what_is_not_used(host, scratch)

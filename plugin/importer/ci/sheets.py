@@ -1,0 +1,231 @@
+"""Sheets of made-up parts whose volume is known by school arithmetic, for the test of the importer (#168): what the drawings of
+tests/drawings do not have, a turned part, a chamfer, rounds, a hole that ends in the part. Drawn with tests/drawings/pen.py,
+in mm at 1:1, third angle. Original code. Usage: python3 -I sheets.py <folder>"""
+
+import importlib.util
+import math
+import pathlib
+import re
+import sys
+
+sys.dont_write_bytecode = True
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+
+
+def module(path):
+    spec = importlib.util.spec_from_file_location(pathlib.Path(path).stem, ROOT / path)
+    out = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(out)
+    return out
+
+
+pen, example = module("tests/drawings/pen.py"), module("web/example.py")
+DIA, DEEP = "\u00d8", "\u21a7"
+FRONT, SIDE, TOP = (150, 230), (560, 230), (150, 440)  # the lower left corners of the views, in points of the page
+
+
+def rod(d, long):
+    return math.pi / 4 * d**2 * long
+
+
+def cone(a, b, long):
+    """Between two diameters."""
+    return math.pi / 12 * long * (a * a + a * b + b * b)
+
+
+def sheet(title):
+    s = pen.Sheet(size=11)
+    s.frame([("TITLE", title), ("DIMENSIONS IN", "MILLIMETERS"), ("SCALE", "1:1"), ("PROJECTION", "THIRD ANGLE")], notes=("MADE UP. NO REAL PART.",))
+    return s
+
+
+def box(s, wide, high):
+    s.edge([(0, 0), (wide, 0), (wide, high), (0, high)], close=True)
+
+
+def dashed(s, *lines):
+    for a, b in lines:
+        s.edge([a, b], width=0.35, dash="4 2")
+
+
+def bar():
+    """An angle bar of 80 x 40 x 20, 10 thick."""
+    s = sheet("ANGLE BAR").view(*FRONT)
+    s.edge([(0, 0), (80, 0), (80, 10), (10, 10), (10, 40), (0, 40)], close=True)
+    s.across((0, 0), (80, 0), -34, "80", 80)
+    s.across((0, 0), (0, 40), 40, "40", 40)
+    s.across((80, 0), (80, 10), -34, "10", 10)
+    s.across((0, 40), (10, 40), 30, "10", 10)
+    s.view(*SIDE)
+    box(s, 20, 40)
+    s.edge([(0, 10), (20, 10)])
+    s.across((0, 0), (20, 0), -34, "20", 20)
+    return s, 20 * (80 * 10 + 30 * 10), (80, 40, 20)
+
+
+def block():
+    """A block with a step, and a hole that ends in it."""
+    s = sheet("STEPPED BLOCK").view(*FRONT)
+    s.edge([(0, 0), (90, 0), (90, 30), (50, 30), (50, 18), (0, 18)], close=True)
+    dashed(s, ((65, 30), (65, 18)), ((75, 30), (75, 18)), ((65, 18), (75, 18)))
+    s.across((0, 0), (90, 0), -34, "90", 90)
+    s.across((0, 18), (50, 18), 60, "50", 50)
+    s.across((0, 0), (0, 18), 34, "18", 18)
+    s.across((90, 0), (90, 30), -34, "30", 30)
+    s.view(*SIDE)
+    box(s, 40, 30)
+    s.across((0, 0), (40, 0), -34, "40", 40)
+    dashed(s, ((0, 18), (40, 18)), ((15, 30), (15, 18)), ((25, 30), (25, 18)), ((15, 18), (25, 18)))
+    s.view(*TOP)
+    box(s, 90, 40)
+    s.edge([(50, 0), (50, 40)])
+    s.hole(70, 20, 10)
+    s.leader(70, 20, 5, 40, 40, f"{DIA}10 {DEEP}12", 10, drop=60)
+    s.across((70, 40), (90, 40), 34, "20", 20)
+    s.across((0, 0), (0, 20), 34, "20", 20)
+    return s, 40 * (90 * 18 + 40 * 12) - rod(10, 12), (90, 40, 30)
+
+
+def pin():
+    """Two diameters, and a chamfer at the end."""
+    s = sheet("PIN").view(150, 260)
+    box(s, 40, 30)
+    s.edge([(40, 5), (88, 5), (90, 7), (90, 23), (88, 25), (40, 25)])
+    s.edge([(88, 5), (88, 25)])
+    s.line(*s.at(-4, 15), *s.at(94, 15), 0.25, "10 2 2 2")
+    s.across((0, 0), (40, 0), -34, "40", 40)
+    s.across((0, 0), (90, 0), -60, "90", 90)
+    s.across((0, 0), (0, 30), 34, f"{DIA}30", 30, kind="diameter")
+    s.across((90, 7), (90, 23), -60, f"{DIA}16", 16, kind="diameter")
+    s.across((90, 5), (90, 25), -100, f"{DIA}20", 20, kind="diameter")
+    s.across((88, 25), (90, 25), 34, "2", 2, narrow=True)
+    s.view(560, 260)
+    s.hole(15, 15, 30)
+    s.hole(15, 15, 20, centre=False)
+    s.hole(15, 15, 16, centre=False)
+    return s, rod(30, 40) + rod(20, 48) + cone(20, 16, 2), (90, 30, 30)
+
+
+def bush():
+    """A bore through a turned part, and a wider one from one end."""
+    s = sheet("BUSH").view(170, 250)
+    box(s, 50, 40)
+    dashed(s, ((0, 5), (15, 5)), ((0, 35), (15, 35)), ((15, 5), (15, 35)), ((15, 12), (50, 12)), ((15, 28), (50, 28)))
+    s.line(*s.at(-4, 20), *s.at(54, 20), 0.25, "10 2 2 2")
+    s.across((0, 0), (50, 0), -34, "50", 50)
+    s.across((0, 40), (15, 40), 34, "15", 15)
+    s.across((0, 0), (0, 40), 60, f"{DIA}40", 40, kind="diameter")
+    s.across((0, 5), (0, 35), 34, f"{DIA}30", 30, kind="diameter")
+    s.across((50, 12), (50, 28), -34, f"{DIA}16", 16, kind="diameter")
+    s.view(470, 250)
+    s.hole(20, 20, 40)
+    s.hole(20, 20, 16, centre=False)
+    s.arc(*s.at(20, 20), 15 * s.unit, width=0.35, dash="4 2")
+    return s, rod(40, 50) - rod(30, 15) - rod(16, 35), (50, 40, 40)
+
+
+def plate():
+    s = example.draw()
+    return s, example.volume(), (example.LONG, example.WIDE, example.THICK)
+
+
+def with_a_wrong_number(draw):
+    """The same sheet once for each number on it, which is too large there by a tenth or by one: (the number, the wrong one, PDF)."""
+    plain = re.compile(r"\(([^()0-9]*)(\d+)\) Tj")
+    for i, words in enumerate(draw()[0].out):
+        found = plain.search(words)
+        if found:
+            s, right = draw()[0], int(found[2])
+            wrong = right + max(1, right // 10)
+            s.out[i] = words.replace(found[0], f"({found[1]}{wrong}) Tj")
+            yield right, wrong, s.pdf()
+
+
+def without_a_number(s):
+    """A dimension line of 170 points above the plate."""
+    x, y = 200, 520
+    s.line(x, y, x + 170, y, 0.25)
+    for u, way in ((x, 180), (x + 170, 0)):
+        s.arrow(u, y, way)
+        s.line(u, y - 20, u, y + 4, 0.25)
+
+
+def in_the_block(old, new):
+    def change(s):
+        (i,) = [i for i, o in enumerate(s.out) if f"({old}) Tj" in o]
+        s.out[i] = s.out[i].replace(f"({old})", f"({new})")
+    return change
+
+
+def alone(change):
+    """On the plate without its own note: nothing else there is a point of the report."""
+    def changes(s):
+        (i,) = [i for i, o in enumerate(s.out) if "(EXAMPLE, DRAWN BY A SCRIPT" in o]
+        del s.out[i]
+        change(s)
+    return changes
+
+
+def rows(*more):
+    """More rows of the title block, on top of it: the block begins at the lower right corner of the frame."""
+    def change(s):
+        x, right, low = s.width - 274, s.width - 24, 24 + 17 * 6
+        top = low + 17 * len(more)
+        for u in (x, x + 125):
+            s.line(u, low, u, top, 0.5)
+        for i, (label, said) in enumerate(more):
+            y = top - 17 * i
+            s.line(x, y, right, y, 0.5)
+            s.text(x + 4, y - 12, label, 8)
+            s.text(x + 129, y - 12, said, 8)
+    return change
+
+
+def lines_inside(s):
+    """Two lines in the front view, thinner than its edges."""
+    for y in (270, 280):
+        s.line(260, y, 300, y, 0.5)
+
+
+# The plate with one thing more that no size has: its change, and the code and words of the report that have to say it.
+NOT_USED = [
+    (lambda s: s.text(480, 300, "BREAK ALL EDGES 1 X 45\u00b0"), "notes", "BREAK ALL EDGES 1 X 45\u00b0"),
+    (lambda s: s.text(40, 80, "GENERAL TOLERANCE \u00b10.1", 8), "general", "the sheet says more than one thing"),
+    (in_the_block("\u00b10.2", "\u00b10.1 EXCEPT HOLES"), "general", "no value was found for it"),
+    (in_the_block("\u00b10.2", "SEE NOTE 3"), "general", "no value was found for it"),
+    (lambda s: s.text(480, 520, "\u00b10.05"), "tolerances", "\u00b10.05"),
+    (without_a_number, "no_number", "about 60.0 mm"),
+    (lambda s: s.out.append("q BT 3 Tr /F1 10 Tf 1 0 0 1 40 100 Tm (\u00d820 THRU) Tj ET Q"), "unseen", "(1)"),
+    (in_the_block("1:1", "1:2"), "drawing", "1:2"),
+    (alone(rows(("REV", "A"), ("FINISH", "ALL CHAMFERS 1 X 45\u00b0"))), "title_block", "ALL CHAMFERS 1 X 45\u00b0"),
+    (alone(rows(("FINISH", "ALL CHAMFERS 1 X 45\u00b0"))), "title_block", "ALL CHAMFERS 1 X 45\u00b0"),
+    (alone(rows(("REV", "B"), ("FINISH", "BREAK ALL EDGES 0.5"))), "title_block", "BREAK ALL EDGES 0.5"),
+    (alone(lambda s: (in_the_block("\u00b10.2", "\u00b10.15")(s), s.text(480, 520, "\u00b10.1"))), "tolerances", "\"\u00b10.1\""),
+    (alone(lambda s: s.text(480, 520, "2 X 45\u00b0")), "left", "2 X 45\u00b0"),
+    (alone(lines_inside), "left", "this is not the whole part"),
+]
+
+
+def with_nothing_more():
+    """The title block has more, and all of it is read or says nothing about the shape: no point in the report."""
+    s = example.draw()
+    alone(rows(("REV", "A"), ("DRAWING NO", "4711-02"), ("DATE", "2026-12-24"), ("SHEET", "1 OF 1")))(s)
+    return s.pdf()
+
+
+def with_more():
+    """(the code, the words, whether "Review first" says it too, PDF). Only the plan of a part looks at the lines in a view."""
+    for change, code, words in NOT_USED:
+        s = example.draw()
+        change(s)
+        yield code, words, "whole part" not in words, s.pdf()
+
+
+SHEETS = {f.__name__: f for f in (plate, bar, block, pin, bush)}
+
+
+if __name__ == "__main__":
+    out = pathlib.Path(sys.argv[1])
+    out.mkdir(parents=True, exist_ok=True)
+    for name, draw in SHEETS.items():
+        (out / f"{name}.pdf").write_bytes(draw()[0].pdf())

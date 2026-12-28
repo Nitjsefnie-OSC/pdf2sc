@@ -1,0 +1,229 @@
+//! A drawing all the way to the design, with a stand-in for SolidCraft that says what the part has, or something else.
+//! What SolidCraft itself makes of it is in ci/test_import.py. Original code.
+
+use crate::compare::Host;
+use crate::edges::Skin;
+use crate::part::{Built, part};
+use crate::sizes::{Read, Source, read};
+use crate::solid::Solid;
+use crate::{Opened, Want, open};
+use pdf2sc_plugin::file;
+use pdf2sc_reader::Drawing;
+use serde_json::{Value, json};
+
+const SHEET: &str = "../../tests/drawings/15-shop-sheet.pdf";
+/// Cubic inches and mm: `volume(0.089)` and the box of tests/drawings/shop.py.
+const VOLUME: f64 = 8.938_070;
+const BOX: [f64; 3] = [127.0, 44.45, 76.2];
+
+pub fn sheet() -> Vec<u8> {
+    std::fs::read(format!("{}/{SHEET}", env!("CARGO_MANIFEST_DIR"))).expect("the drawing")
+}
+
+fn built() -> Built {
+    built_from(sheet())
+}
+
+pub fn built_from(bytes: Vec<u8>) -> Built {
+    let drawing = Drawing::open(bytes).expect("a PDF");
+    let page = drawing.read(0).expect("a page");
+    let source = Source {
+        name: "x.pdf",
+        sha256: &"a".repeat(64),
+        pages: 1,
+    };
+    let sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
+    part(read(&page, &sizes, &source).expect("read")).expect("a part")
+}
+
+/// It answers as SolidCraft does, about this part. `change` makes another part of it.
+pub struct StandIn {
+    measured: Value,
+    edges: Value,
+    staged: usize,
+}
+
+impl StandIn {
+    pub fn new(solid: &Solid) -> Self {
+        let skin = Skin::new(solid);
+        let ends = skin.ends().expect("a box");
+        let pieces = skin.edges().expect("edges");
+        let edges: Vec<Value> = pieces
+            .iter()
+            .map(|p| json!({"mid": p.path.at((p.from + p.to) / 2.0), "length": p.long()}))
+            .collect();
+        StandIn {
+            measured: json!({"bodies": [{
+                "volume_mm3": solid.volume(), "bbox": {"min": ends[0], "max": ends[1]},
+            }]}),
+            edges: json!({"edges": edges}),
+            staged: 0,
+        }
+    }
+}
+
+impl Host for StandIn {
+    fn stage(&mut self, _: &str) -> Result<(), String> {
+        self.staged += 1;
+        Ok(())
+    }
+
+    fn run(&mut self, command: &str, _: &Value) -> Result<Value, String> {
+        match command {
+            "inspect.measure" => Ok(self.measured.clone()),
+            "model.edges" => Ok(self.edges.clone()),
+            other => Err(format!("an importer may not run {other}")),
+        }
+    }
+}
+
+fn opened(want: Want, host: &mut dyn Host) -> (Value, Value) {
+    let Opened { design, report } = open(sheet(), "x.pdf", want, host).expect("opened");
+    (serde_json::from_str(&design).expect("JSON"), report)
+}
+
+fn marked(design: &Value) -> usize {
+    let params = design["params"].as_array().expect("parameters");
+    let comments = params.iter().filter_map(|p| p["comment"].as_str());
+    comments.filter(|c| c.starts_with("check this: ")).count()
+}
+
+#[test]
+fn one_drop_gives_the_sheet_and_the_part() {
+    let built = built();
+    let inches = built.solid.volume() / 25.4_f64.powi(3);
+    assert!((inches / VOLUME - 1.0).abs() < 1e-3, "{inches}");
+    let ends = Skin::new(&built.solid).ends().expect("a box");
+    for k in 0..3 {
+        assert!((ends[1][k] - ends[0][k] - BOX[k]).abs() < 1e-6, "{ends:?}");
+    }
+
+    let mut host = StandIn::new(&built.solid);
+    let (design, report) = opened(Want::Model, &mut host);
+    assert_eq!(host.staged, 1, "SolidCraft was asked");
+    let features = design["features"].as_array().expect("features");
+    assert_eq!(features[0]["name"], "Lines of the drawing");
+    assert_eq!(features[2]["operation"], "new_body");
+    assert_eq!(design["canvases"][0]["name"], "Drawing");
+    // The sheet lies beside the part, not in it.
+    let canvas = &design["canvases"][0];
+    let number = |v: &Value| v.as_f64().expect("a number");
+    let right = number(&canvas["center"][0]) + number(&canvas["width"]) / 2.0;
+    assert!(right < ends[0][0], "{right}");
+
+    // Ids once each, and each solid from the sketch before it.
+    let ids: Vec<u64> = features.iter().filter_map(|f| f["id"].as_u64()).collect();
+    let mut once = ids.clone();
+    once.sort_unstable();
+    once.dedup();
+    assert_eq!(once.len(), features.len());
+    assert!(design["next_id"].as_u64() > ids.iter().max().copied());
+    for solid in features.iter().filter(|f| f["sketch"].is_u64()) {
+        let its = features.iter().find(|f| f["id"] == solid["sketch"]);
+        assert_eq!(its.expect("its sketch")["type"], "sketch");
+    }
+
+    // The doubtful sizes are marked, and the line has their number.
+    let doubtful = marked(&design);
+    assert!(doubtful > 0);
+    let summary = report["summary"].as_str().expect("a line");
+    assert!(summary.starts_with("The part is built, and nobody has checked it yet. "));
+    let count = format!("{doubtful} of its ");
+    assert!(
+        summary.contains(&count) && summary.contains("\"check this\""),
+        "{summary}"
+    );
+    let drill = |p: &&Value| p["expr"] == ".0890 in";
+    let drill = design["params"]
+        .as_array()
+        .expect("some")
+        .iter()
+        .find(drill);
+    let comment = &drill.expect("the drill")["comment"];
+    assert!(comment.as_str().expect("words").starts_with("check this: "));
+}
+
+/// What SolidCraft makes of the design is another part: only the sheet is shown, and one line says why.
+#[test]
+fn another_part_is_not_kept() {
+    let solid = built().solid;
+    type Change = fn(&mut StandIn);
+    let changes: [(&str, Change); 5] = [
+        ("volume", |h| {
+            let v = &mut h.measured["bodies"][0]["volume_mm3"];
+            *v = json!(v.as_f64().expect("a number") * 1.05);
+        }),
+        ("box", |h| {
+            h.measured["bodies"][0]["bbox"]["max"][0] = json!(200.0)
+        }),
+        ("not one body", |h| {
+            let one = h.measured["bodies"][0].clone();
+            h.measured["bodies"].as_array_mut().expect("some").push(one);
+        }),
+        ("an edge at another place", |h| {
+            h.edges["edges"][3]["mid"] = json!([1.0, 2.0, 3.0])
+        }),
+        ("longer or shorter", |h| {
+            h.edges["edges"].as_array_mut().expect("some").truncate(9)
+        }),
+    ];
+    for (what, change) in changes {
+        let mut host = StandIn::new(&solid);
+        change(&mut host);
+        let (design, report) = opened(Want::Model, &mut host);
+        assert_eq!(design["features"].as_array().map(Vec::len), Some(1));
+        assert_eq!(design["params"], json!([]));
+        assert!(!design["canvases"][0].is_null(), "the sheet is shown");
+        let summary = report["summary"].as_str().expect("a line");
+        assert!(summary.starts_with("The drawing is open. No part is built: "));
+        let items = report["items"].to_string();
+        assert!(items.contains(what), "{what}: {items}");
+    }
+}
+
+#[test]
+fn review_first_shows_the_sizes_and_no_part() {
+    let mut host = StandIn::new(&built().solid);
+    let (design, report) = opened(Want::Review, &mut host);
+    assert_eq!(host.staged, 0, "nothing was built");
+    assert_eq!(design["features"].as_array().map(Vec::len), Some(1));
+    let sizes = design["params"].as_array().map_or(0, Vec::len);
+    assert!(sizes > 15, "{sizes}");
+    let summary = report["summary"].as_str().expect("a line");
+    let line =
+        format!("The drawing is open, and its {sizes} sizes are in Parameters. No part is built");
+    assert!(summary.starts_with(&line), "{summary}");
+    assert!(marked(&design) > 0);
+}
+
+/// The options come as SolidCraft writes them, by the schema of the manifest.
+#[test]
+fn the_choice_is_that_of_the_manifest() {
+    let manifest: Value = serde_json::from_str(include_str!("../plugin.json")).expect("JSON");
+    let then = &manifest["runtime"]["entries"][0]["input_schema"]["properties"]["then"];
+    let read = |v: &Value| Want::new(&json!({"then": v}).to_string());
+    assert_eq!(read(&then["default"]), Want::Model);
+    let all = then["enum"].as_array().expect("choices");
+    let all: Vec<Want> = all.iter().map(read).collect();
+    assert_eq!(all, [Want::Model, Want::Review]);
+    assert_eq!(Want::new(""), Want::Model);
+}
+
+/// A file of dimensions that a person has saved, with the volume in mm³ by school arithmetic.
+#[test]
+fn a_plate_has_its_volume() {
+    let text = include_str!("../../../format/examples/plate-with-lines.pdf2sc.json");
+    let read = Read {
+        file: file::read(text.as_bytes()).expect("a file"),
+        doubts: Default::default(),
+        unused: Vec::new(),
+        about: Vec::new(),
+    };
+    let built = part(read).map_err(|w| w.line).expect("a part");
+    let round = |d: f64, long: f64| std::f64::consts::FRAC_PI_4 * d * d * long;
+    let right = 64.0 * 48.0 * 14.0 - round(5.5, 14.0) - round(22.0, 9.0);
+    let volume = built.solid.volume();
+    assert!((volume / right - 1.0).abs() < 1e-3, "{volume}, not {right}");
+    let ends = Skin::new(&built.solid).ends().expect("a box");
+    assert_eq!(ends, [[0.0; 3], [64.0, 48.0, 14.0]]);
+}

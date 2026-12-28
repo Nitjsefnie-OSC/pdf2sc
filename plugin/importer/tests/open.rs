@@ -1,8 +1,27 @@
-//! The design and the report that SolidCraft gets, without SolidCraft. Original code.
+//! The sheet in the design, and the report, for drawings that give no part. A part is in src/tests.rs. Original code.
 
-use pdf2sc_importer::open;
+use pdf2sc_importer::compare::Host;
+use pdf2sc_importer::{Opened, Want};
 use pdf2sc_reader::Refusal;
 use serde_json::Value;
+use std::collections::BTreeMap;
+
+/// Here SolidCraft builds nothing: what would be a part stops there, and the sheet has to be shown all the same.
+struct Nobody;
+
+impl Host for Nobody {
+    fn stage(&mut self, _: &str) -> Result<(), String> {
+        Err("nobody is here".into())
+    }
+
+    fn run(&mut self, _: &str, _: &Value) -> Result<Value, String> {
+        Err("nobody is here".into())
+    }
+}
+
+fn open(bytes: Vec<u8>) -> Result<Opened, Refusal> {
+    pdf2sc_importer::open(bytes, "x.pdf", Want::Model, &mut Nobody)
+}
 
 fn drawing(name: &str) -> Vec<u8> {
     let path = format!("{}/../../tests/{name}", env!("CARGO_MANIFEST_DIR"));
@@ -49,16 +68,24 @@ fn nothing_but_the_sheet_is_in_the_design() {
     assert_eq!(design["features"].as_array().map(Vec::len), Some(1));
 }
 
-/// SolidCraft shows the report in a box after each import: one short line, in calm words.
+/// SolidCraft shows the report in a box after each import: one line says why there is no part. `null` in samples.json: the
+/// drawing gives one, once SolidCraft has built it.
 #[test]
-fn the_report_is_one_short_line() {
-    for name in ["drawings/01-plate.pdf", "drawings/15-shop-sheet.pdf"] {
-        let report = open(drawing(name)).expect("opened").report;
-        assert_eq!(
-            report["summary"],
-            "The drawing is open. No part is built yet."
+fn each_drawing_says_why_there_is_no_part() {
+    let samples = include_str!("samples.json");
+    let samples: BTreeMap<String, Option<String>> = serde_json::from_str(samples).expect("JSON");
+    for (name, why) in samples {
+        let opened = open(drawing(&name)).expect("opened");
+        let why = why.unwrap_or_else(|| "SolidCraft makes something else from its sizes".into());
+        let summary = opened.report["summary"].as_str().expect("a line");
+        let line = format!(" is open. No part is built: {why}.");
+        assert!(summary.ends_with(&line), "{name}: {summary}");
+        let design: Value = serde_json::from_str(&opened.design).expect("JSON");
+        assert!(
+            design["canvases"][0].is_object(),
+            "{name}: the sheet is shown"
         );
-        assert_eq!(report["items"], serde_json::json!([]));
+        assert_eq!(design["params"], serde_json::json!([]), "{name}");
     }
 }
 
@@ -94,7 +121,8 @@ fn lines_that_may_be_wrong_are_said() {
     let content = "0 0 m 60 40 l S /OC /Rule BDC 0 0 m 40 60 l S EMC";
     let report = open(made(rule, content)).expect("opened").report;
     assert_eq!(report["items"][0]["code"], "unsure");
-    assert_eq!(report["items"][1], Value::Null);
+    let items = report["items"].as_array().expect("items");
+    assert_eq!(items.iter().filter(|i| i["code"] == "unsure").count(), 1);
 }
 
 #[test]

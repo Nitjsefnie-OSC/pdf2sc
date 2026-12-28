@@ -2,9 +2,9 @@
   "id": "pdf2sc-open",
   "name": "pdf2sc drawings",
   "version": "0.1.0",
-  "description": "Opens a PDF drawing as a new design: the sheet as a picture, and its lines as a sketch. It reads only the file that you open, and builds no part yet.",
+  "description": "Opens a PDF drawing as a new design: the sheet, and beside it the part that its sizes make. A doubtful size says \"check this\" in Parameters. It reads only the file that you open.",
   "min_host_version": "0.75.0",
-  "capabilities": ["formats@0.2"],
+  "capabilities": ["formats@0.2", "evaluate@0.2"],
   "runtime": {
     "module": "pdf2sc-open.wasm",
     "commands": [],
@@ -15,7 +15,19 @@
         "extensions": ["pdf"],
         "label": "PDF drawing",
         "title": "Open a PDF drawing",
-        "description": "Makes a new design with the sheet and its lines."
+        "description": "Makes a new design with the sheet and the part.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "then": {
+              "type": "string",
+              "title": "What to do with the sizes",
+              "description": "Create the model: the part is built at once, and each doubtful size says \"check this\" in Parameters. Review first: the sizes are in Parameters, and no part is built.",
+              "enum": ["Create the model", "Review first"],
+              "default": "Create the model"
+            }
+          }
+        }
       }
     ],
     "limits": {"fuel": 50000000000, "memory_mib": 128, "deadline_ms": 30000}

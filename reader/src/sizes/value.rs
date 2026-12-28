@@ -52,7 +52,8 @@ pub fn plain(text: &str) -> Option<f64> {
     text.replace(',', ".").parse().ok()
 }
 
-fn decimal(s: &str) -> Result<f64, String> {
+/// Of a decimal number that can mean only one.
+pub fn decimal(s: &str) -> Result<f64, String> {
     // 0,125 can only be a decimal comma.
     if THOUSANDS.is(s) && !s.starts_with("0,") {
         return Err(format!(

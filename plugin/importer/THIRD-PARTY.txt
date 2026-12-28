@@ -136,6 +136,9 @@ Crates
   Copyright (c) Radzivon Bartoshyk. All rights reserved.
 - rustc-hash 2.1.5 (Apache-2.0 OR MIT)
   https://github.com/rust-lang/rustc-hash
+- serde 1.0.230 (MIT OR Apache-2.0)
+  https://github.com/serde-rs/serde
+  Its files name no holder.
 - serde_core 1.0.230 (MIT OR Apache-2.0)
   https://github.com/serde-rs/serde
   Its files name no holder.

@@ -1,6 +1,6 @@
 [package]
 name = "pdf2sc-importer"
-description = "A SolidCraft plugin that opens a PDF drawing as a new design: the sheet as a picture, and its lines as a sketch"
+description = "A SolidCraft plugin that opens a PDF drawing as a new design: the sheet, and the part that its sizes make"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,8 +12,10 @@ publish.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+# The plugin without its glue to SolidCraft: how a part follows from the sizes of a drawing stands there, and only there.
 # serde_json (MIT or Apache-2.0) writes the design, which is a JSON file.
 [dependencies]
+pdf2sc-plugin = { path = "..", default-features = false }
 pdf2sc-reader = { path = "../../reader", features = ["picture"] }
 serde_json = "1"
 

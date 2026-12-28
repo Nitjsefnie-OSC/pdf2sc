@@ -8,14 +8,17 @@ use super::pattern::patterns;
 use super::phrases::places;
 
 const NAME: &str = r"(?:MM|MILLIMET(?:ER|RE)S?|INCH(?:ES)?|IN\.?)";
+const FIRST: &str = r"(?:MM|MILLIMET(?:ER|RE)S?|INCH(?:ES)?|(?<=(?:DIM(?:ENSION)?S?\.?|UNITS?|LINEAR|SIZES) ?[:=(] ?|\bIN )IN\.?)";
 
 patterns! {
-    /// IN is a word of many notes too: it is a unit behind a name and a sign, UNITS: IN, or behind another IN.
-    IN = new(r"(?:DIM(?:ENSION)?S?\.?|UNITS?|LINEAR|SIZES) ?[:=(] ?IN\.?\)?$|\bIN IN\b");
+    /// IN is a word of many notes too: it is a unit behind a name and a sign, UNITS: IN, or behind another IN, but not in
+    /// 2 IN IN DEPTH.
+    IN = new(r"(?:DIM(?:ENSION)?S?\.?|UNITS?|LINEAR|SIZES) ?[:=(] ?IN\.?\)?$|(?<!\d ?)\bIN IN\b");
     /// The second unit of a sheet that has both does not name it: INCHES [MM], or what is said of the sizes in brackets.
-    SECOND = new(r"(\b{NAME}(?: AND| OR)? ?)[\[(]{NAME}[\])]");
+    SECOND = new(r"(\b{FIRST}\)?(?: AND| OR)? ?)[\[(]{NAME}[\])]");
     IN_BRACKETS = new(r"\bIN (?:BRACKETS|PARENTHES[EI]S)\b|\bBRACKETED\b|\[ ?\]|\( ?\)");
-    PART = new(r"[,;]|\. |\b(?:AND|WITH)\b");
+    /// Where another saying begins, also behind a dash or in brackets of its own.
+    PART = new(r"[,;]|\. | [-—] |\b(?:AND|WITH|UNLESS|EXCEPT)\b|\((?=[A-Z]+ )|(?<= [A-Z]{{1,20}})\)");
 }
 
 const MM: [&str; 5] = [
@@ -76,12 +79,14 @@ fn has(texts: &[String], words: &[&str]) -> bool {
 }
 
 fn first(text: &str) -> String {
-    if !IN_BRACKETS.is(text) {
-        return SECOND.replaced(text, |f| f.group(1).unwrap_or_default());
+    let mut out = text.to_string();
+    if IN_BRACKETS.is(text) {
+        let parts = PART.replaced(text, |_| "\n".into());
+        let parts = parts.split('\n').filter(|part| !IN_BRACKETS.is(part));
+        out = parts.collect::<Vec<_>>().join(" ");
     }
-    let parts = PART.replaced(text, |_| "\n".into());
-    let parts = parts.split('\n').filter(|part| !IN_BRACKETS.is(part));
-    parts.collect::<Vec<_>>().join(" ")
+    let out = SECOND.replaced(&out, |f| f.group(1).unwrap_or_default());
+    out.trim().to_string()
 }
 
 /// The units that the words of a drawing name: none, one, or both. `texts`: in capital letters.

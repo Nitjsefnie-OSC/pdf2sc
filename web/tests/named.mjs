@@ -70,10 +70,15 @@ for (const [name, sizes, words, want] of [
   ["the words alone, as before", ["2", "3"], ["DIMENSIONS IN INCHES"], ["inch", "drawing", DRAWN]],
   ["no unit", ["200", "120"], [], ["mm", "default", NOT]],
   // IN is a word of many notes: it is the unit only behind UNITS: and the like, or behind another IN (#135).
-  ...["UNITS: IN", "UNITS = IN.", "DIMENSIONS (IN)", "DIM: IN.", "DIMENSIONS IN IN.", "ALL DIMENSIONS ARE IN IN. UNLESS NOTED"].map((words) => [words, ["2.00", "3.00"], [words], ["inch", "drawing", DRAWN]]),
-  ...["DIMENSIONS IN", "UNITS IN", "ALL DIMENSIONS SHOWN IN VIEW A", "PRESS IN", "SEE DIMENSIONS: IN VIEW A"].map((words) => [words, ["2.00", "3.00"], [words], ["mm", "default", NOT]]),
+  ...["UNITS: IN", "UNITS = IN.", "DIMENSIONS (IN)", "DIM: IN.", "DIMENSIONS IN IN.", "ALL DIMENSIONS ARE IN IN. UNLESS NOTED", "UNITS:  IN"].map((words) => [words, ["2.00", "3.00"], [words], ["inch", "drawing", DRAWN]]),
+  ...["DIMENSIONS IN", "UNITS IN", "ALL DIMENSIONS SHOWN IN VIEW A", "PRESS IN", "SEE DIMENSIONS: IN VIEW A", "BORE AS SHOWN, 2 IN IN DEPTH"].map((words) => [words, ["2.00", "3.00"], [words], ["mm", "default", NOT]]),
   // The second unit of a sheet that has both, in brackets or named as the one in brackets.
   ...["DIMENSIONS ARE IN INCHES [MM]", "DIMENSIONS ARE IN INCHES (MILLIMETERS)", "DIMENSIONS ARE IN INCHES, DIMENSIONS IN BRACKETS ARE IN MILLIMETERS", "DIMENSIONS ARE IN INCHES AND [MILLIMETERS]", "DIMENSIONS ARE IN INCHES WITH MILLIMETERS IN BRACKETS"].map((words) => [words, ["2.00", "3.00"], [words], ["inch", "drawing", DRAWN]]),
+  // A unit in brackets behind the word IN is the only one, and IN behind UNITS: is the first one.
+  ...["DIMENSIONS ARE IN (INCHES)", "UNITS: IN (INCHES)", "UNITS: IN [MM]", "DIMENSIONS (INCHES) [MM]"].map((words) => [words, ["2.00", "3.00"], [words], ["inch", "drawing", DRAWN]]),
+  ["ALL DIMENSIONS IN [MM]", ["50.8", "76.2"], ["ALL DIMENSIONS IN [MM]"], ["mm", "drawing", DRAWN]],
+  // What the same text says about brackets does not take the unit away.
+  ...["DIMENSIONS ARE IN INCHES UNLESS SHOWN IN BRACKETS", "DIMENSIONS ARE IN INCHES - DIMENSIONS IN PARENTHESES ARE FOR REFERENCE", "DIMENSIONS ARE IN INCHES (DIMENSIONS IN BRACKETS ARE MILLIMETERS)", "(DIMENSIONS IN BRACKETS ARE MILLIMETERS) DIMENSIONS ARE IN INCHES"].map((words) => [words, ["2.00", "3.00"], [words], ["inch", "drawing", DRAWN]]),
   ["the other way round", ["50.8", "76.2"], ["DIMENSIONS IN MM [INCH]"], ["mm", "drawing", DRAWN]],
   ["the second unit in a note of its own", ["2.00", "3.00"], ["DIMENSIONS ARE IN INCHES", "DIMENSIONS IN [ ] ARE MILLIMETERS"], ["inch", "drawing", DRAWN]],
   ["only the second unit", ["2.00", "3.00"], ["DIMENSIONS IN BRACKETS ARE MILLIMETERS"], ["mm", "default", NOT]],

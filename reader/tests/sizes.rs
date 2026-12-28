@@ -204,13 +204,25 @@ fn a_unit_is_named_in_these_words() {
         "DIMENSIONS IN IN.",
         "DIMENSIONS ARE IN INCHES [MM]",
         "DIMENSIONS ARE IN INCHES, DIMENSIONS IN BRACKETS ARE IN MILLIMETERS",
+        "UNITS:  IN",
+        "DIMENSIONS ARE IN \\(INCHES\\)",
+        "UNITS: IN \\(INCHES\\)",
+        "UNITS: IN [MM]",
+        "DIMENSIONS \\(INCHES\\) [MM]",
+        "DIMENSIONS ARE IN INCHES UNLESS SHOWN IN BRACKETS",
+        "DIMENSIONS ARE IN INCHES - DIMENSIONS IN PARENTHESES ARE FOR REFERENCE",
+        "DIMENSIONS ARE IN INCHES \\(DIMENSIONS IN BRACKETS ARE MILLIMETERS\\)",
+        "\\(DIMENSIONS IN BRACKETS ARE MILLIMETERS\\) DIMENSIONS ARE IN INCHES",
     ] {
         assert_eq!(named(words), Some(Unit::Inch), "{words}");
     }
-    assert_eq!(named("DIMENSIONS IN MM [INCH]"), Some(Unit::Mm));
+    for words in ["DIMENSIONS IN MM [INCH]", "ALL DIMENSIONS IN [MM]"] {
+        assert_eq!(named(words), Some(Unit::Mm), "{words}");
+    }
     for words in [
         "ALL DIMENSIONS SHOWN IN VIEW A",
         "DIMENSIONS IN BRACKETS ARE MILLIMETERS",
+        "BORE AS SHOWN, 2 IN IN DEPTH",
     ] {
         assert_eq!(named(words), None, "{words}");
     }

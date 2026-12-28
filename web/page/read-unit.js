@@ -6,13 +6,17 @@ import { tidy } from "./read-words.js";
 
 const says = (all, words) => new RegExp(String.raw`(?:DIM(?:ENSION)?S?\.?|UNITS?|LINEAR|SIZES)[^\n]{0,40}\b(?:${words})\b|^\(?(?:${words})\)?$|\b(?:ALL|IN) (?:${words})\b`, "m").test(all);
 
-// IN is a word of many notes too: it is a unit behind a name and a sign, UNITS: IN, or behind another IN.
-const IN = /(?:DIM(?:ENSION)?S?\.?|UNITS?|LINEAR|SIZES) ?[:=(] ?IN\.?\)?$|\bIN IN\b/m;
+// IN is a word of many notes too: it is a unit behind a name and a sign, UNITS: IN, or behind another IN, but not in 2 IN IN
+// DEPTH.
+const IN = /(?:DIM(?:ENSION)?S?\.?|UNITS?|LINEAR|SIZES) ?[:=(] ?IN\.?\)?$|(?<!\d ?)\bIN IN\b/m;
 // The second unit of a sheet that has both does not name it: INCHES [MM], or what is said of the sizes in brackets.
 const NAME = String.raw`(?:MM|MILLIMET(?:ER|RE)S?|INCH(?:ES)?|IN\.?)`;
-const SECOND = new RegExp(String.raw`(\b${NAME}(?: AND| OR)? ?)[\[(]${NAME}[\])]`, "g");
+const FIRST = String.raw`(?:MM|MILLIMET(?:ER|RE)S?|INCH(?:ES)?|(?<=(?:DIM(?:ENSION)?S?\.?|UNITS?|LINEAR|SIZES) ?[:=(] ?|\bIN )IN\.?)`;
+const SECOND = new RegExp(String.raw`(\b${FIRST}\)?(?: AND| OR)? ?)[\[(]${NAME}[\])]`, "g");
 const IN_BRACKETS = /\bIN (?:BRACKETS|PARENTHES[EI]S)\b|\bBRACKETED\b|\[ ?\]|\( ?\)/;
-const first = (text) => (IN_BRACKETS.test(text) ? text.split(/[,;]|\. |\b(?:AND|WITH)\b/).filter((part) => !IN_BRACKETS.test(part)).join(" ") : text.replace(SECOND, "$1"));
+// Where another saying begins, also behind a dash or in brackets of its own.
+const PART = /[,;]|\. | [-\u2014] |\b(?:AND|WITH|UNLESS|EXCEPT)\b|\((?=[A-Z]+ )|(?<= [A-Z]{1,20})\)/;
+const first = (text) => (IN_BRACKETS.test(text) ? text.split(PART).filter((part) => !IN_BRACKETS.test(part)).join(" ") : text).replace(SECOND, "$1").trim();
 
 // The units that the words of a drawing name: none, one, or both.
 export function unitsOf(texts) {

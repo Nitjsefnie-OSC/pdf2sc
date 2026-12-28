@@ -169,8 +169,14 @@ def five_ribs(file):
 
 
 def stairs(host):
-    """Three steps of 20 x 10 mm, 15 deep, 5 points for a mm: 3X 20 at the first one, and the total width. The second and the
-    third step share an end that has no size yet, which stopped the whole plugin."""
+    """Three steps of 20 x 10 mm, 15 deep, 5 points for a mm: 3X 20 at the first one or at the tallest, and the total width. The
+    second and the third step share an end that has no size yet, which stopped the whole plugin."""
+    for at, what in ((200, "places"), (400, "straight sides of the outline")):
+        three_steps(host, at, what)
+    return "three equal steps with one size"
+
+
+def three_steps(host, at, what):
     file = example("plate-with-lines")
     like, lines = file["dimensions"][0], [[200, y, 500, y] for y in (200, 275, 500)]
     lines += [[x, 200, x, 275] for x in (200, 300, 400, 500)] + [[500, 500, 500, 350]]
@@ -178,7 +184,7 @@ def stairs(host):
         x, y = 200 + 100 * i, 450 - 50 * i
         lines += [[x, y, x + 100, y], [x, y + 50, x, y]]
     file["drawing"].update(lines=[{"width": 1.4, "dash": "none", "lines": lines, "arcs": []}], scale=None)
-    sizes = [(20, 3, [[200, 520], [300, 520]]), (60, 1, [[200, 540], [500, 540]]), (15, 1, [[520, 200], [520, 275]])]
+    sizes = [(20, 3, [[at, 520], [at + 100, 520]]), (60, 1, [[200, 540], [500, 540]]), (15, 1, [[520, 200], [520, 275]])]
     sizes += [(10 * i, 1, [[500 + 20 * i, 500], [500 + 20 * i, 500 - 50 * i]]) for i in (1, 2, 3)]
     file["dimensions"] = [
         {**like, "id": f"d{n}", "key": f"{n:016x}", "kind": "length", "text": str(mm), "value": mm, "count": count, "words": None, "points": points}
@@ -188,11 +194,10 @@ def stairs(host):
     assert error is None, error
     said = r[1]["status"]
     body = the_one(r[2], said)
-    assert "counts for 3 equal places of the front view" in said, said
+    assert f"counts for 3 equal {what} of the front view" in said, said
     box = [b - a for a, b in zip(body["bbox"]["min"], body["bbox"]["max"])]
     assert max(abs(a - b) for a, b in zip(box, (60, 15, 30))) < 1e-6, box
     assert abs(body["volume_mm3"] - 20 * (10 + 20 + 30) * 15) < 1e-3, body
-    return "three equal steps with one size"
 
 
 JOBS = [lambda h, c=c: same_part(h, (c,)) for c in CHANGES]

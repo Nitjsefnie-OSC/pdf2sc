@@ -5,12 +5,12 @@
 //! a count, that is a question too, also where nothing lacks a size; what cannot be checked is told.
 //! Provenance: original code; plane geometry. The lines of the page only say which places are meant, never how far apart.
 
+use super::equal::equal;
 use super::num::Num;
 use super::outer::Loop;
 use super::page::{P, View, near};
 use super::places::Solver;
 use super::sides::runs;
-use super::windows::crossings;
 use super::{Given, Res, Stop, stop};
 use crate::file::Kind;
 use std::collections::BTreeMap;
@@ -19,15 +19,17 @@ pub const COUNT: &str = "a size that counts more or fewer equal places than the 
 /// The words of a place without a size stand in it, because that is what it is.
 pub const WHICH: &str =
     "a place without a size, and a count that does not show which places it is for";
+pub const EITHER: &str =
+    "a count that fits the equal ribs or gaps, and also the equal straight sides of the outline";
 pub const MIDDLE: &str =
     "a size that is CENTERED, and the drawing does not show about which middle";
 
 /// Points: two lengths on the page that are equal, also when the places of the file are rounded.
-const EQUAL: f64 = 0.3;
+pub const EQUAL: f64 = 0.3;
 /// Points: how far the middle of something centered may be from that of its view.
 const EVEN: f64 = 0.2;
 /// Points: just beside a line.
-const BESIDE: f64 = 0.5;
+pub const BESIDE: f64 = 0.5;
 /// mm: what the numbers of a sheet are rounded.
 const SLIP: f64 = 0.03;
 
@@ -53,6 +55,12 @@ pub fn long(solver: &Solver, given: &Given) -> Option<Long> {
 /// From where to where a view goes along the paper's k.
 fn reach(v: &View, k: usize) -> [f64; 2] {
     [[v.x0, v.x1], [v.y0, v.y1]][k]
+}
+
+/// The question about a count when the view shows `n` equal places.
+pub fn miscounted(s: &Given, v: &View, n: usize) -> Stop {
+    let about = format!("{}: {} times, and {n} in {}", s.name(), s.count, v.called());
+    stop(COUNT, &about)
 }
 
 /// Leaves the reason at each of these places that has no size.
@@ -203,68 +211,6 @@ fn in_the_middle(
     Ok(())
 }
 
-/// The straight lines of a view across the paper's k: where each stands, and from where to where it runs.
-fn sides(v: &View, k: usize) -> Vec<(f64, [f64; 2])> {
-    let level = |l: &&(P, P)| near(l.0[k], l.1[k], 0.05);
-    let run = |(a, b): &(P, P)| {
-        let [p, q] = [a[1 - k], b[1 - k]];
-        (a[k], [p.min(q), p.max(q)])
-    };
-    v.lines.iter().filter(level).map(run).collect()
-}
-
-/// Whether there is the part between two places of a view and none beside them (Some(true)), or a gap with the part on both
-/// sides (Some(false)). None for anything else, such as the lines that lie inside of an outline: these can be anything.
-fn solid(of: &Loop, sides: &[(f64, [f64; 2])], k: usize, [a, b]: [f64; 2]) -> Option<bool> {
-    let at = |e: f64| sides.iter().filter(move |s| near(s.0, e, EQUAL));
-    let shared = at(a).flat_map(|s| at(b).map(move |t| [s.1[0].max(t.1[0]), s.1[1].min(t.1[1])]));
-    let [low, high] = shared.max_by(|s, t| (s[1] - s[0]).total_cmp(&(t[1] - t[0])))?;
-    if high - low < BESIDE {
-        return None;
-    }
-    let all = crossings(of, 1 - k, (low + high) / 2.0);
-    let inside = |v: f64| all.iter().filter(|c| **c < v).count() % 2 == 1;
-    let clear = !all.iter().any(|c| a + BESIDE < *c && *c < b - BESIDE);
-    let within = inside((a + b) / 2.0);
-    let beside = [inside(a - BESIDE), inside(b + BESIDE)];
-    (clear && beside == [!within; 2]).then_some(within)
-}
-
-/// The straight sides of an outline that run along the paper's k, each from its low end to its high one.
-fn level(of: &Loop, k: usize) -> Vec<[f64; 2]> {
-    let all = of.corners();
-    let side = |i: usize| {
-        let (c, p, q) = (&all[i], all[i].at, all[(i + 1) % all.len()].at);
-        let along = c.arc.is_none() && near(p[1 - k], q[1 - k], 0.05);
-        along.then(|| [p[k].min(q[k]), p[k].max(q[k])])
-    };
-    (0..all.len()).filter_map(side).collect()
-}
-
-/// The places of a view that are drawn like the one between these two ends, with that one: a rib or a gap between two lines
-/// across, or else a straight side of the outline, such as a foot beside a rib that slopes. None when it is neither, as from
-/// one hole to another: then nothing says what else is so far apart.
-pub fn alike(v: &View, of: &Loop, k: usize, ends: [f64; 2]) -> Option<Vec<[f64; 2]>> {
-    let sides = sides(v, k);
-    let far = ends[1] - ends[0];
-    let Some(kind) = solid(of, &sides, k, ends) else {
-        let mut all = level(of, k);
-        all.retain(|e| near(e[1] - e[0], far, EQUAL));
-        let mine = |e: &[f64; 2]| near(e[0], ends[0], EQUAL) && near(e[1], ends[1], EQUAL);
-        return all.iter().any(mine).then_some(all);
-    };
-    let mut places: Vec<f64> = sides.iter().map(|s| s.0).collect();
-    places.sort_by(f64::total_cmp);
-    places.dedup_by(|a, b| near(*a, *b, EQUAL));
-    let mut out = Vec::new();
-    for (i, a) in places.iter().enumerate() {
-        let others = places[i..].iter().filter(|b| near(**b - a, far, EQUAL));
-        let like = |b: &&f64| solid(of, &sides, k, [*a, **b]) == Some(kind);
-        out.extend(others.filter(like).map(|b| [*a, *b]));
-    }
-    Some(out)
-}
-
 /// Comes back with the counts that say nothing to the builder.
 fn counted(solver: &mut Solver, loops: &[Loop], told: &mut Vec<String>) -> Res<Vec<String>> {
     let sizes = solver.sizes;
@@ -276,7 +222,7 @@ fn counted(solver: &mut Solver, loops: &[Loop], told: &mut Vec<String>) -> Res<V
             continue;
         };
         let v = &solver.views[view];
-        let Some(equal) = alike(v, &loops[view], k, ends) else {
+        let Some(equal) = equal(v, &loops[view], (k, ends), s.count as usize) else {
             let here: &mut Vec<String> = which.entry((view, k)).or_default();
             here.push(format!("{} {} times", s.name(), s.count));
             unclear.push(format!(
@@ -287,19 +233,10 @@ fn counted(solver: &mut Solver, loops: &[Loop], told: &mut Vec<String>) -> Res<V
             ));
             continue;
         };
-        if equal.len() != s.count as usize {
-            let about = format!(
-                "{}: {} times, and {} in {}",
-                s.name(),
-                s.count,
-                equal.len(),
-                v.called()
-            );
-            return Err(stop(COUNT, &about));
-        }
+        let equal = equal.map_err(|n| miscounted(s, v, n))?;
         // With one end known the other one follows; with none it stays without a size.
         let mut open = Vec::new();
-        for e in equal {
+        for e in equal.places {
             match e.map(|at| solver.place(view, k, at)) {
                 [Ok((_, a)), Ok((_, b))] => {
                     // It has its size already, which must not be another one.
@@ -315,10 +252,15 @@ fn counted(solver: &mut Solver, loops: &[Loop], told: &mut Vec<String>) -> Res<V
         if open.is_empty() {
             continue;
         }
+        if equal.either {
+            let about = format!("{} {} times in {}", s.name(), s.count, v.called());
+            return Err(stop(EITHER, &about));
+        }
         let text = format!(
-            "{} counts for {} equal places of {}, because {}X stands beside it",
+            "{} counts for {} equal {} of {}, because {}X stands beside it",
             s.name(),
             s.count,
+            equal.what,
             v.called(),
             s.count
         );

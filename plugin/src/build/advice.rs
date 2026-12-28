@@ -7,7 +7,7 @@ use super::chamfers::{LONG_OR_MANY, OTHER_COUNT};
 use super::cut::NOT_ONE;
 use super::diameters::TOO_CLOSE;
 use super::floors::{DEEPER, TOO_DEEP};
-use super::follows::{COUNT, MIDDLE, WHICH};
+use super::follows::{COUNT, EITHER as EITHER_PLACES, MIDDLE, WHICH};
 use super::given::ANGLE;
 use super::look_thread::EITHER;
 use super::num::named;
@@ -106,7 +106,9 @@ pub fn advice(rule: &str) -> &'static str {
         COUNT => {
             "Which places have it? Correct how many times it is there, or mark the size at each of them on the web page."
         }
-        WHICH => "Which places have it? Mark the size at each of them on the web page.",
+        EITHER_PLACES | WHICH => {
+            "Which places have it? Mark the size at each of them on the web page."
+        }
         MIDDLE => {
             "The builder takes only the middle of the whole view, when the two sides lie evenly about it. Look at the word on the drawing. When another middle is meant, take the word out of what stands beside the size on the web page, and mark there how far one side is from an edge."
         }

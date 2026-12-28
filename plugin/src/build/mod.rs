@@ -19,6 +19,7 @@ pub mod cut;
 pub mod deep;
 pub mod diameters;
 pub mod ends;
+pub mod equal;
 pub mod explain;
 pub mod flat;
 pub mod flat_holes;

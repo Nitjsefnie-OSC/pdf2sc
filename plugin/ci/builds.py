@@ -320,6 +320,15 @@ def inner_groove(host):
         (one,) = reply["bodies"]
         volume = PI / 4 * (44**2 * 38 - 20**2 * 32 - wide**2 * 6)
         assert box(one) == [38, 44, 44] and abs(one["volume_mm3"] - volume) < 1e-3 * volume, (one, volume)
+    # On a small sheet a groove can be drawn in another size than its number: the number counts, and it is said (#82).
+    file = bushing()
+    file["dimensions"][5].update(value=26, text="Ø26")
+    r, error = host.run(opened(smaller(file, 0.2)), LIST, BUILD, MEASURE)
+    assert error is None, error
+    assert "is drawn 27 mm wide" in r[0]["part"]["text"] and "is drawn 27 mm wide" in r[2]["status"], r
+    assert "looks like the drawing" not in r[2]["status"], r[2]["status"]
+    volume = PI / 4 * (44**2 * 38 - 20**2 * 32 - 26**2 * 6)
+    assert abs(r[3]["bodies"][0]["volume_mm3"] - volume) < 1e-3 * volume, r[3]
 
 
 def the_most_lines(host):

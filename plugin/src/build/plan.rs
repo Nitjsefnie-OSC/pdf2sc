@@ -259,10 +259,12 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let framed = left.framed();
     let left = left.told(page).into_iter().chain(beside);
     not.extend(left.map(|text| on_part(&text, d)));
-    let otherwise = by.map_or_else(Vec::new, |by| drawn_otherwise(&views, &sizes, by));
+    let otherwise = by.map_or_else(Vec::new, |by| {
+        drawn_otherwise(&views, &draft.drawn, &sizes, by)
+    });
     let unit = d.unit.unwrap_or(Unit::Mm);
     assumed.extend(otherwise.iter().map(|(size, wide)| {
-        let wide = tidy(wide / unit.factor(), 2);
+        let wide = tidy(wide / unit.factor(), if unit == Unit::Inch { 4 } else { 2 });
         format!(
             "{{{size}}} is drawn {wide} {} wide, and its number counts",
             unit.sign()

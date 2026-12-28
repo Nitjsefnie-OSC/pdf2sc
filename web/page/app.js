@@ -221,7 +221,7 @@ async function openFiles(list, pasted = false) {
     const { work: held, file, problems } = await unpack(works[0].blob);
     if (problems) return say(`${works[0].name} is no work of this page that can be opened:\n${problems.slice(0, 5).join("\n")}`, true);
     work = held;
-    if (!drawings.length) drawings.push(file);
+    if (!drawings.length) drawings.push({ ...file, stem: works[0].name.replace(/( ?\(\d+\))?(\.pdf2sc-work)?( ?\(\d+\))?\.json$/, "") });
   } else if (works.length) {
     const { file, problems } = works[0].blob.size > MAX_BYTES ? { problems: ["the file: is too large"] } : read(new Uint8Array(await works[0].blob.arrayBuffer()), schemas);
     if (problems) return say(`${works[0].name} is no work of this page that can be opened:\n${problems.slice(0, 5).join("\n")}`, true);

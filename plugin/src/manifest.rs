@@ -57,7 +57,7 @@ pub fn manifest(version: &str) -> Value {
             },
             "file": {
                 "type": "string", "title": "Name of the file",
-                "description": "Such as drawing.pdf2sc.json. Look in the folder for the newest one: when you save a second time, the browser adds a number to the name, such as drawing.pdf2sc (1).json."
+                "description": "It is called after your drawing, such as plate.pdf2sc.json. Look in the folder for the newest one: when you save a second time, the browser adds a number to the name, such as plate.pdf2sc (1).json."
             },
             "text": {
                 "type": "string", "title": "Or paste its text",

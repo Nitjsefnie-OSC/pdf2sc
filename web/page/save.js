@@ -46,7 +46,9 @@ function wayBack(d, i) {
   return b;
 }
 
-const stem = () => app.work.drawing.file_name?.replace(/\.[^.]*$/, "") || "drawing";
+// A saved file is called after its drawing (#188), also when the name is not written into it: `stem` is that of a work with
+// the picture in it, which was called so before.
+const stem = () => app.file.stem || app.file.name.replace(/\.[^.]*$/, "") || "drawing";
 
 export function showSave() {
   const { drawing, dimensions } = app.work;

@@ -119,7 +119,7 @@ await test("keys only", {}, async (h) => {
   await key("Enter");
   await focus("save-work");
   await key("Enter");
-  const file = JSON.parse(await h.downloaded("drawing.pdf2sc.json"));
+  const file = JSON.parse(await h.downloaded(h.as()));
   assert.equal(file.dimensions[0].doubtful, true);
   assert.equal(file.dimensions[0].value, 7);
 });

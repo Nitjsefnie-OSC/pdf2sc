@@ -56,7 +56,7 @@ async function way(h, hand) {
   await h.until(`${h.id("for-part")}.textContent === "The SolidCraft plugin can build this part."`);
   await look("3-save");
   await press("save-work");
-  const work = JSON.parse(await h.downloaded("drawing.pdf2sc.json"));
+  const work = JSON.parse(await h.downloaded("the example.pdf2sc.json"));
   assert.equal(work.dimensions.length, n);
   assert.ok(work.dimensions.every((d) => d.confirmed));
 }

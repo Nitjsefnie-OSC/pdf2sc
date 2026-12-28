@@ -91,7 +91,7 @@ await test("no general tolerance on the drawing: a choice, saved as assumed", {}
 
   // Opened again: it is still called assumed, and nothing is added.
   await h.click("another");
-  await h.choose(drawing, join(h.out, "drawing.pdf2sc.json"));
+  await h.choose(drawing, join(h.out, h.as()));
   await h.until(`!${h.id("work")}.hidden`);
   await step(h, 2);
   assert.match(await h.text("general-text"), /ASSUMED/);

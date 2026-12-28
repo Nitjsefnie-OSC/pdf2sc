@@ -166,7 +166,7 @@ await test("title block, saved work and Cancel", {}, async (h) => {
   assert.equal(await asked(h), false, "it is saved");
 
   // A saved work that waits for its drawing can be put away.
-  const work = join(h.out, "drawing.pdf2sc.json");
+  const work = join(h.out, h.as());
   await h.choose(work);
   await h.says("Now drop its drawing here too.");
   await h.picture("waiting");

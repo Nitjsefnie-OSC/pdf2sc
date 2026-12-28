@@ -155,6 +155,51 @@ fn centered(solver: &mut Solver, told: &mut Vec<String>) -> Res<()> {
         step(solver, view, k, [whole[0], ends[0]], &beside);
         solver.solve()?;
     }
+    for (view, round) in solver.radii.clone() {
+        let s = &sizes[round.given];
+        if s.centered.is_some() && round.arc.whole() {
+            in_the_middle(solver, told, view, s, round.arc.centre)?;
+        }
+    }
+    Ok(())
+}
+
+/// A hole that is CENTERED: its middle is that of its view, from left to right and up and down.
+fn in_the_middle(
+    solver: &mut Solver,
+    told: &mut Vec<String>,
+    view: usize,
+    s: &Given,
+    centre: P,
+) -> Res<()> {
+    for (k, at) in centre.into_iter().enumerate() {
+        let v = &solver.views[view];
+        let whole = reach(v, k);
+        even(v, s, k, [at; 2])?;
+        let place = |at: f64| solver.place(view, k, at).map(|p| p.1);
+        let (Ok(low), Ok(high)) = (place(whole[0]), place(whole[1])) else {
+            let why = off_middle(v, s);
+            doubt(solver, view, k, [at; 2], &why);
+            continue;
+        };
+        let half = high.sub(&low).times(0.5);
+        if let Ok(is) = place(at) {
+            let off = is.sub(&low).sub(&half);
+            if off.value.abs() > SLIP {
+                return Err(super::places::apart(&off));
+            }
+            continue;
+        }
+        let text = format!(
+            "{} is CENTERED: its middle is that of {}",
+            s.name(),
+            v.called()
+        );
+        tell(told, text);
+        let half = half.times(runs(v.role)[k].1);
+        step(solver, view, k, [whole[0], at], &half);
+        solver.solve()?;
+    }
     Ok(())
 }
 

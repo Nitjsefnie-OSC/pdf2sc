@@ -12,7 +12,7 @@ use pdf2sc_plugin::build::advice::advice;
 use pdf2sc_plugin::build::num::{named, sizes_in};
 use pdf2sc_plugin::build::plan::{Plan, Which, plan_with};
 use pdf2sc_plugin::build::{Stop, flat, look};
-use pdf2sc_plugin::file::Kind;
+use pdf2sc_plugin::file::{File, Kind};
 use pdf2sc_plugin::kept::Kept;
 use pdf2sc_plugin::part::Part as Its;
 use pdf2sc_plugin::part::body_name;
@@ -81,6 +81,13 @@ fn refused(stop: &Stop, rows: &[Row]) -> Why {
         },
         more: advice(&stop.rule).into(),
     }
+}
+
+/// Why the builder makes nothing from this file, with the sizes as the drawing has them.
+pub fn refusal(file: File, stop: &Stop) -> Why {
+    let mut kept = Kept::new(file, None);
+    table::start(&mut kept, &[]);
+    refused(stop, &table::rows(&kept, &[]))
 }
 
 /// `wanted`: the numbers of the sizes that become parameters; `None` for all that can.

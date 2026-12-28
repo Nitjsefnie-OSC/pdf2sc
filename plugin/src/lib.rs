@@ -7,6 +7,7 @@ mod assemble;
 #[cfg(all(target_arch = "wasm32", feature = "solidcraft"))]
 mod component;
 
+pub mod answers;
 pub mod build;
 pub mod comment;
 pub mod design;
@@ -19,6 +20,7 @@ pub mod holds;
 pub mod iso;
 pub mod kept;
 pub mod manifest;
+pub mod mark;
 pub mod measure;
 pub mod names;
 pub mod number;

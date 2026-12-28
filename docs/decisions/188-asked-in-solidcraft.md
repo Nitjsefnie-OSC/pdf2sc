@@ -1,0 +1,70 @@
+# 188: What the drawing does not say is asked in SolidCraft
+
+**Status:** proposed in the pull request that adds this file. It is about points 2 and 4 of [#188](https://github.com/mkinney/pdf2sc/issues/188) and the first point of [#148](https://github.com/mkinney/pdf2sc/issues/148).
+
+## What SolidCraft 0.75.0 lets a plugin do
+
+From its [plugins.md](https://github.com/tangency-labs/solidcraft/blob/v0.75.0/docs/plugins.md):
+
+| Wanted | Possible? |
+|---|---|
+| one plugin with the importer and the panel | **no:** "A runtime's entries are all commands, all importers or all exporters". A panel belongs to commands |
+| an importer that comes back to a design that it opened, and builds there | **no.** It writes one new design and is done |
+| an importer that asks before it opens a file, also after a drop or **File > Open** | **yes:** `"file_first": true` shows its form for the file that was chosen |
+| a length in that form, in any unit | **yes:** `"unit": "mm"`. The person can type `3/8 in`, and the plugin gets mm |
+| a form that asks only for what is missing on this drawing | **not with this reader.** What the form may read of a file is its first 64 KiB, for 0.5 seconds. The sizes of a sheet need the whole file |
+| two importers in one plugin | **yes** |
+
+## What was chosen
+
+**One plugin, `pdf2sc`, and it is the importer.** Open the PDF, type the thickness, press **Open file**.
+
+1. The form has **Thickness**, **In the middle** and **What to do with the sizes**. When the drawing says everything, the person presses **Open file** at once.
+2. Without an answer that the part needs there is no part. The first line of the report says which one, and to open the PDF again. All that is missing is named at once.
+3. When an answer would not help, the report gives the real reason, so nobody types a thickness for nothing.
+4. A thickness that the drawing itself has is not replaced by the typed one. The report says that the typed one was not used.
+5. The file that the web page saved opens with the same plugin, through a second entry in the **Plugins** menu. It has the same two questions, and the field **Views of the part**.
+
+**In the middle** is there because the test plate needs it. Nothing on [that sheet](../../tests/drawings/01-plate.pdf) says that its large hole and its rows of holes are in the middle, and [90](90-what-follows.md) forbids to take that from the look of it. It is off until the person ticks it.
+
+**A hole on a sheet with one view goes through** when nothing beside its size says how deep it is, because one view cannot show a depth. It is not taken for sure: the size is marked "check this", and the report asks "does it go through?".
+
+## The part comes alone
+
+As [the issue asks](https://github.com/mkinney/pdf2sc/issues/188#issuecomment-8142565239), a finished part is shown alone, and the original drawing is in the design, hidden. It is one picture, so [one eye](https://github.com/mkinney/pdf2sc/issues/188#issuecomment-8142528017) in the browser shows it, under **Canvases**.
+
+- **The lines of the sheet are left out when there is a part.** They would be a sketch, and SolidCraft lists sketches in another folder, with an eye of their own. When no picture can be made, the lines are there in its place, also hidden.
+- Without a part the sheet and its lines are shown, because then the person draws with them.
+- The picture has [a line above the sheet](https://github.com/mkinney/pdf2sc/issues/188#issuecomment-8142473969) that says that it is the original and does not follow the part. It covers nothing of the drawing. Its words, color and place stand only in `plugin/src/mark.rs`, so that the web page ([#189](https://github.com/mkinney/pdf2sc/issues/189)) can use the same.
+
+## What a person loses against the plugin with the panel
+
+- the table in which single sizes are ticked or renamed before the build. Sizes are changed in **Parameters** afterwards;
+- building into a design that is open, and new sizes for parameters that are there. An import is always a new design;
+- tolerances as dimensions of a sketch. They stand in the comments of the parameters;
+- the comparison of pictures of the part with the drawing. The importer has [two other looks](168-pdf-to-part.md#how-the-part-is-looked-at).
+
+The source of the plugin with the panel stays for now: its tests and the web page use the same rules.
+
+## The id, and who has what installed
+
+The id stays `pdf2sc-open`, and only the name that people see becomes `pdf2sc`.
+
+| Installed today | What happens |
+|---|---|
+| `pdf2sc-open` from CI | the new file takes its place |
+| `pdf2sc` 0.1.0, the release | SolidCraft offers no update, because the id is another one. It keeps working, and opens no PDF. The person removes it by hand |
+| both | the first is replaced, the second stays until it is removed. **Never two that open a PDF** |
+
+With the id `pdf2sc` it would be the other way round: 0.1.0 gets its update, and who has `pdf2sc-open` from CI has two that open a PDF until one is removed.
+
+## Open, for the owner
+
+1. **The id and the release.** [166](166-open-a-pdf.md#open-how-it-is-released) leaves to the owner how the importer is released. With one plugin its second way is possible: the importer becomes the plugin of this repository. Nothing about releases is changed here, and the release job still packs the plugin with the panel.
+2. **The hole on a sheet with one view.** No decision about it was found. The other choice is no part until somebody says that the hole goes through.
+
+## Dropped
+
+- **Two plugins, where the importer leaves the sizes and the panel builds.** The person would need both, and one more step.
+- **The panel plugin reads the PDF.** It could ask and build in an open design. But **File > Open** and a drop go to importers only, and a command gets a file only after a right to a folder.
+- **A thickness that is assumed,** and a question afterwards. That is a silent guess in the size that matters most.

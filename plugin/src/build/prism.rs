@@ -27,6 +27,8 @@ struct Prism<'a> {
     loops: Vec<Loop>,
     /// The number of the view that is a section.
     hatched: Option<usize>,
+    /// How thick the part is towards the eye, when it has one view only.
+    thick: Option<&'a Given>,
 }
 
 /// A hole or some equal ones, all from one side.
@@ -36,17 +38,19 @@ struct Hole {
     circles: Vec<Side>,
 }
 
-/// `hatched`: the number of the view that is a section.
-pub fn prism(
-    views: &mut [View],
-    sizes: &[Given],
+/// `hatched`: the number of the view that is a section. `thick`: what the person said about a part with one view.
+pub fn prism<'a>(
+    views: &'a mut [View],
+    sizes: &'a [Given],
     first: bool,
     hatched: Option<usize>,
     chamfers: &[Edge],
+    thick: Option<&'a Given>,
 ) -> Res<(Draft, Option<Section>)> {
     let front = roles(views, first)?;
     let views = &*views;
-    if views.len() < 2 {
+    // A section alone says that something is cut there, and no view shows what.
+    if views.len() < 2 && (thick.is_none() || hatched.is_some()) {
         return Err(stop("only one view", ""));
     }
     let mut solver = Solver::new(views, sizes)?;
@@ -76,11 +80,14 @@ pub fn prism(
             "",
         ));
     }
-    no_open_side(&solver, &loops)?;
+    if thick.is_none() {
+        no_open_side(&solver, &loops)?;
+    }
     let part = Prism {
         solver,
         loops,
         hatched,
+        thick,
     };
     let mut script = Script::new(sizes);
     let mut stepped = false;
@@ -167,6 +174,9 @@ impl Prism<'_> {
     fn reach(&self, view: usize) -> Res<[Num; 2]> {
         let views = self.solver.views;
         let axis = toward(views[view].role).0;
+        if let Some(thick) = self.thick {
+            return Ok([Num::zero(), thick.num()]);
+        }
         for (i, w) in views.iter().enumerate() {
             for k in 0..2 {
                 if runs(w.role)[k].0 != axis {
@@ -312,7 +322,13 @@ impl Prism<'_> {
             ));
         }
         if !is_through && depth.is_none() {
-            let told = through(&self.solver, &self.loops, self.hatched, view, round)?;
+            let told = match self.thick {
+                Some(_) => format!(
+                    "the hole {} goes through: nothing beside its size says so, and its one view shows no depth",
+                    given.name()
+                ),
+                None => through(&self.solver, &self.loops, self.hatched, view, round)?,
+            };
             if !assumed.contains(&told) {
                 assumed.push(told);
             }

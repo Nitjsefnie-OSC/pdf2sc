@@ -7,6 +7,7 @@ mod common;
 
 use common::sheet::{Drawing, across, box_of, down, round};
 use common::{after, open, set, told};
+use pdf2sc_plugin::build::sheet::Marked;
 use serde_json::json;
 use std::f64::consts::TAU;
 
@@ -58,6 +59,13 @@ fn a_note_about_a_chamfer_gives_both_of_its_lengths() {
     // It is a parameter like every other size.
     let (_, rows) = open(&file, &[]);
     assert!(rows.iter().any(|r| r.name == "chamfer" && r.size == "2 mm"));
+    // Its length has no place on the page, but it is not the thickness of the part.
+    let read = pdf2sc_plugin::file::read(file.to_string().as_bytes())
+        .ok()
+        .unwrap();
+    let plan = pdf2sc_plugin::build::plan::plan(&read).unwrap();
+    let thick = |m: &Marked| matches!(m, Marked::Thick(..));
+    assert!(!plan.sheet.sizes.iter().any(thick));
     let text = told(&pin(None).file());
     assert!(text.contains("without a size"), "{text}");
 }

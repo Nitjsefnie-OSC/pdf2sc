@@ -5,7 +5,7 @@
 use crate::part::{Built, Params, Why};
 use crate::rows::{assumed, behind, fresh, is_thickness, large, left, of_topic, split, unread};
 use crate::sizes::Read;
-use crate::words::plain;
+use crate::words::{Next, plain};
 use pdf2sc_plugin::short;
 use pdf2sc_reader::Page;
 use pdf2sc_reader::sizes::{Aside, Topic};
@@ -54,6 +54,18 @@ pub struct Report {
     points: Vec<Point>,
     /// What stands on the sheet and is in no size.
     pub asides: Vec<Aside>,
+    from: From,
+}
+
+/// What was opened, and so where the person finds the drawing.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum From {
+    /// The sheet is a picture in the design.
+    Picture,
+    /// No picture of it could be made: its lines are a sketch.
+    Lines,
+    /// A file of sizes: the drawing is not in it.
+    File,
 }
 
 /// What was not sure when the sizes were read.
@@ -82,6 +94,7 @@ impl Report {
             summary: String::new(),
             points: Vec::new(),
             asides: Vec::new(),
+            from: if painted { From::Picture } else { From::Lines },
         };
         if page.font_missing {
             out.add(
@@ -108,6 +121,17 @@ impl Report {
             );
         }
         out
+    }
+
+    /// Of a file that the web page saved (saved.rs).
+    pub fn of_a_file() -> Self {
+        Report {
+            page: String::new(),
+            summary: String::new(),
+            points: Vec::new(),
+            asides: Vec::new(),
+            from: From::File,
+        }
     }
 
     fn add(&mut self, severity: &'static str, code: &'static str, text: &str, behind: &str) {
@@ -199,11 +223,23 @@ impl Report {
                 self.add(LOOK, "assumed", &row, &format!("{}.", large(text)));
             }
         }
+        // The finished part comes alone, so the line says where the drawing is.
+        let (how, drawing) = match self.from {
+            From::Picture => (
+                "The part is built, but nobody has checked it yet.",
+                "the drawing, which is hidden: press its eye under Canvases",
+            ),
+            From::Lines => (
+                "The part is built, but nobody has checked it yet.",
+                "the drawing, which is hidden: press its eye under Sketches",
+            ),
+            From::File => ("The part is built from the saved sizes.", "your drawing"),
+        };
         self.next(
-            "The part is built, but nobody has checked it yet.",
+            how,
             &built.params,
-            "compare it with the sheet beside it",
-            "check the points below against the sheet beside it",
+            &format!("compare it with {drawing}"),
+            &format!("check the points below against {drawing}"),
         );
     }
 
@@ -222,10 +258,12 @@ impl Report {
             &format!("No part: {reason}."),
             &more.join(" "),
         );
-        // A list of all views is no row.
+        // A list of all views is no row, but for a file: its form asks for their numbers.
+        let of_a_file = self.from == From::File;
         let about = why.about.split("; on the sheet are ").next();
-        let about = about.unwrap_or_default().trim_end_matches('.');
-        if !about.is_empty() && !about.contains("on the sheet are ") {
+        let about = about.filter(|_| !of_a_file).unwrap_or(&why.about);
+        let about = about.trim_end_matches('.');
+        if !about.is_empty() && (of_a_file || !about.contains("on the sheet are ")) {
             self.add(LOOK, "about", &format!("Look here: {about}"), "");
         }
         // A size that was found and cannot be used can be the very one that the part needs.
@@ -244,7 +282,22 @@ impl Report {
                 NoNumber | Unseen | Hidden | Comments | Scales | Pictures
             )
         });
-        self.summary = format!("{}There is no part yet. Next: {}", self.page, next.said());
+        self.summary = if of_a_file {
+            let next = match next {
+                Next::Yourself => "draw the part yourself with them.".into(),
+                Next::There(what) if what.contains("which views to use") => {
+                    "open this file again, and type which views to use.".into()
+                }
+                // The page reads the drawing again, not the file.
+                next => next
+                    .said()
+                    .replace("open this PDF again", "open this file again")
+                    .replace("open this PDF on", "open your drawing on"),
+            };
+            format!("There is no part yet, but its sizes are in Parameters. Next: {next}")
+        } else {
+            format!("{}There is no part yet. Next: {}", self.page, next.said())
+        };
     }
 
     /// So many points that the rest fits, the last ones first.

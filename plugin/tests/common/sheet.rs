@@ -120,3 +120,21 @@ impl Drawing {
         file
     }
 }
+
+/// A plate of 100 x 60 with a hole of 10, 4 points for a mm, and no other view: nothing says how thick it is, nor where the
+/// hole is. `x`: its middle on the page, 300 for the middle of the plate.
+pub fn one_view(x: f64) -> Value {
+    let mut file = super::sheet();
+    let outline = super::rectangle(100.0, 100.0, 500.0, 340.0);
+    let hole = [x, 220.0, 20.0, 0.0, 360.0];
+    draw(&mut file, 1.4, "none", &outline, &[hole]);
+    let middle = [[x - 26.0, 220.0, x + 26.0, 220.0]];
+    draw(&mut file, 0.5, "chain", &middle, &[]);
+    let wide = [[100.0, 380.0], [500.0, 380.0]];
+    size(&mut file, "length", 100.0, &wide, None);
+    let high = [[60.0, 100.0], [60.0, 340.0]];
+    size(&mut file, "length", 60.0, &high, None);
+    let round = [[x + 20.0, 220.0], [x, 240.0], [x - 20.0, 220.0]];
+    size(&mut file, "diameter", 10.0, &round, None);
+    file
+}

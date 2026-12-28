@@ -1,7 +1,10 @@
 //! The importer of pdf2sc (#166, #168): a PDF drawing that is opened in SolidCraft, or dropped on its window, becomes a new
-//! design with the sheet as a picture, its lines as a sketch, and beside it the part that its sizes make.
+//! design with the part that its sizes make, and the sheet as a hidden picture; or without a part, the sheet with its lines.
 //! Provenance: original code; the interface is SolidCraft's (wit/plugin.wit).
 
+mod answers;
+#[cfg(test)]
+mod answers_tests;
 mod ask;
 pub mod compare;
 #[cfg(target_arch = "wasm32")]
@@ -10,6 +13,7 @@ mod design;
 mod edges;
 mod features;
 mod formula;
+mod mark;
 mod meet;
 mod model;
 mod part;
@@ -18,6 +22,7 @@ mod report;
 mod rows;
 #[cfg(test)]
 mod said_tests;
+pub mod saved;
 mod sha256;
 mod sheet;
 mod shot;
@@ -28,6 +33,7 @@ mod surfaces;
 mod tests;
 mod words;
 
+use answers::{Answers, answered};
 use compare::{Host, compare};
 use design::{FIRST, More, design};
 use features::written;
@@ -35,11 +41,17 @@ use part::{Built, Why};
 use pdf2sc_reader::{Drawing, Refusal};
 use report::Report;
 use serde_json::Value;
-use sizes::{Source, read};
+use sizes::{Read, Source, read};
 
-/// What the person wants from a drawing: an option of the importer, which SolidCraft remembers.
+/// What the person wants from a drawing: the fields of the form that SolidCraft shows before it opens one.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Want {
+    pub then: Then,
+    pub answers: Answers,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Want {
+pub enum Then {
     #[default]
     Model,
     /// The sizes first, and no part.
@@ -53,9 +65,12 @@ impl Want {
     /// `options`: what SolidCraft hands over, by the schema in plugin.json.
     pub fn new(options: &str) -> Self {
         let options: Value = serde_json::from_str(options).unwrap_or_default();
-        match options.get("then").and_then(Value::as_str) {
-            Some(REVIEW) => Self::Review,
-            _ => Self::Model,
+        Self {
+            then: match options.get("then").and_then(Value::as_str) {
+                Some(REVIEW) => Then::Review,
+                _ => Then::Model,
+            },
+            answers: Answers::new(&options),
         }
     }
 }
@@ -66,12 +81,13 @@ pub struct Opened {
     pub report: Value,
 }
 
-/// The part in the design, once SolidCraft has built it as the drawing's sizes say.
-fn with_part(
-    built: &Built,
+/// The part from these sizes, once SolidCraft has built it as they say. `whole`: the design with it, for that look.
+fn built(
+    read: Read,
     whole: &dyn Fn(&More) -> String,
     host: &mut dyn Host,
-) -> Result<More, Why> {
+) -> Result<(More, Built), Why> {
+    let built = part::part(read)?;
     let made = written(&built.features, &built.params.names, &built.body, FIRST);
     let params = [built.params.all.as_slice(), &made.params].concat();
     let more = More {
@@ -84,7 +100,7 @@ fn with_part(
         more: format!("What it made was not kept: {why}."),
         ..Why::new("SolidCraft makes something else from its sizes")
     })?;
-    Ok(more)
+    Ok((more, built))
 }
 
 /// `name`: that of the file.
@@ -110,10 +126,10 @@ pub fn open(
     }
     let read = sizes.and_then(|sizes| read(&page, &sizes, &source));
     let mut more = More::default();
-    let whole = |more: &More, picture| design(&page, picture, more).to_string();
-    match (read, want) {
+    let whole = |more: &More, picture| design(Some(&page), picture, more).to_string();
+    match (read, want.then) {
         (Err(why), _) => report.no_part(&Why::new(why), None),
-        (Ok(read), Want::Review) => {
+        (Ok(read), Then::Review) => {
             let said = report::Said::new(&read);
             match part::review(read) {
                 Ok((params, not)) => {
@@ -123,23 +139,27 @@ pub fn open(
                 Err(why) => report.no_part(&why, Some(&said)),
             }
         }
-        (Ok(read), Want::Model) => {
-            let said = report::Said::new(&read);
-            let made = part::part(read).and_then(|built| {
-                let more = with_part(&built, &|more| whole(more, None), host)?;
-                Ok((more, built))
+        (Ok(read), Then::Model) => {
+            let before = report::Said::new(&read);
+            let read = answered(read, want.answers, &report.asides);
+            let made = read.and_then(|read| {
+                let said = report::Said::new(&read);
+                built(read, &|more| whole(more, None), host).map(|made| (said, made))
             });
             match made {
-                Ok((with, built)) => {
+                Ok((said, (with, built))) => {
                     report.part(&said, &built);
                     more = with;
                 }
-                Err(why) => report.no_part(&why, Some(&said)),
+                Err(why) => report.no_part(&why, Some(&before)),
             }
         }
     }
+    let marked = picture
+        .as_ref()
+        .and_then(|p| mark::marked(p, more.body.is_some()));
     Ok(Opened {
-        design: whole(&more, picture.as_ref()),
+        design: whole(&more, marked.as_ref().or(picture.as_ref())),
         report: report.json(),
     })
 }

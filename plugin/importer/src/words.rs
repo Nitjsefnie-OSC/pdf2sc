@@ -2,7 +2,7 @@
 //! the one thing to do next. A test looks through the builder's source for a reason that is missing here.
 //! Provenance: original code; the reasons are those of `plugin/src/build` and of this importer.
 
-/// The web page, where a person can correct what was read. The file that it saves is for the plugin pdf2sc.
+/// The web page, where a person can correct what was read. The file that it saves opens here too (saved.rs).
 pub const PAGE: &str = "https://labs.craftydevs.org/pdf2sc/";
 
 /// What the person does next.
@@ -21,7 +21,7 @@ impl Next {
     pub fn said(self) -> String {
         match self {
             There(what) => format!("open this PDF on {PAGE} and {what}."),
-            Yourself => "open this PDF again from the Plugins menu with \"Review first\": you get its sizes, and draw the part yourself.".into(),
+            Yourself => "open this PDF again with \"Review first\": you get its sizes, and draw the part yourself.".into(),
             Other(what) => format!("{what}."),
         }
     }
@@ -30,7 +30,7 @@ impl Next {
     pub fn more(self) -> &'static str {
         match self {
             There(_) => {
-                "The web page saves a file. The plugin pdf2sc in SolidCraft builds the part from it."
+                "The web page saves a file. Open it here: Plugins menu, \"Open sizes from the web page\"."
             }
             _ => "",
         }

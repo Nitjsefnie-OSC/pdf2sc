@@ -9,6 +9,7 @@ tests/ has to show its sheet, no part, and the reason in tests/samples.json. Ori
 
 import collections
 import json
+import math
 import pathlib
 import subprocess
 import sys
@@ -154,7 +155,7 @@ def wrong_numbers(host, name, draw, scratch):
 
 def says_what_is_not_used(host, scratch):
     """What stands on the sheet and is in no size: the report says it, with the part and without."""
-    ways = (("Create the model", 1, "compare it with the sheet beside it."), ("Review first", 0, "check each size against the sheet."))
+    ways = (("Create the model", 1, "compare it with the drawing, which is hidden: press its eye under Canvases."), ("Review first", 0, "check each size against the sheet."))
     path = scratch / "nothing-more.pdf"
     path.write_bytes(with_nothing_more())
     for then, bodies, next_step in ways:
@@ -220,6 +221,39 @@ def in_each_style(host, scratch):
     print(f"the shop sheet in {len(sheets)} styles: built {built} times, each time with its volume and box", flush=True)
 
 
+def typed_answers(host):
+    """A plate that is drawn from one side: what the person types into the form makes the part (#148, #188), and it follows."""
+    path = ROOT / "tests/drawings/01-plate.pdf"
+    face = 130 * 80 - math.pi / 4 * (32**2 + 4 * 9**2)
+    for thick in (10, 9.525):
+        typed = {"thickness": thick, "middle": True}
+        reply, (measured, listed) = host.open(path, MEASURE, LIST, **typed)
+        report = reply["loss_report"]
+        got, box = volume_and_box("typed", measured)
+        assert near(got, thick * face), (got, thick * face)
+        assert all(near(a, b) for a, b in zip(sorted(box), sorted((130, 80, thick)))), box
+        assert report["summary"].startswith("The part is built, but nobody has checked it yet."), report
+        assert any("does it go through?" in i["title"] for i in report["items"]), report
+        (size,) = [p for p in listed["parameters"] if p["name"] == "thickness"]
+        assert near(size["value"], thick), size
+        _, (_, changed) = host.open(path, ("parameters.change", {"name": "thickness", "expression": "12 mm"}), MEASURE, **typed)
+        assert near(volume_and_box("changed", changed)[0], 12 * face), changed
+    for options, words in (({}, "type its thickness, and tick"), ({"thickness": 10}, 'tick "In the middle"'), ({"middle": True}, "type its thickness")):
+        reply, (measured,) = host.open(path, MEASURE, **options)
+        assert not measured["bodies"] and words in reply["loss_report"]["summary"], (options, reply)
+    print(f"the plate from one side: {10 * face:.3f} mm3 with 10 typed, and asked about when it is not", flush=True)
+
+
+def saved_sizes(host):
+    """The old way: a file that the web page saved. Its volume as in src/tests.rs."""
+    right = 64 * 48 * 14 - math.pi / 4 * (5.5**2 * 14 + 22**2 * 9)
+    reply, (measured,) = host.open(ROOT / "format/examples/plate-with-lines.pdf2sc.json", MEASURE)
+    got, box = volume_and_box("saved", measured)
+    assert near(got, right) and all(near(a, b) for a, b in zip(box, (64, 14, 48))), (got, right, box)
+    assert reply["loss_report"]["summary"].startswith("The part is built from the saved sizes."), reply
+    print(f"the sizes that the web page saved: built, {got:.3f} mm3 as by school arithmetic", flush=True)
+
+
 def values(sizes):
     return [s["value"] for s in sizes if s.get("value")]
 
@@ -244,6 +278,8 @@ def main(package, scratch, cli="solidcraft-cli"):
             review_first(host, name, path, is_built(host, name, path, shop.volume(DRILL) * INCH**3, SHOP_BOX, values(truth["sizes"]), INCH))
         else:
             is_refused(host, name, why)
+    typed_answers(host)
+    saved_sizes(host)
     says_what_is_not_used(host, scratch)
     asks_on_a_full_sheet(host, scratch)
     names_what_it_cannot_read(host, scratch)

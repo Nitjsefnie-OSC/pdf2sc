@@ -1,0 +1,154 @@
+//! What a person says about a drawing that does not say it itself: how thick the part is, and that what is drawn in the middle is
+//! meant to be there. Which of the two is missing, and what the answer changes in the file of dimensions (#148, #188).
+//! Provenance: original code. Whether a part can be built, only build/ says; the search for what stands in the middle is that of
+//! the web page's question about it (#189).
+
+use crate::build::Stop;
+use crate::build::flat::{THICKNESS, is_thickness};
+use crate::build::places::NO_SIZE;
+use crate::build::plan::{Which, plan_with};
+use crate::fields::{New, nothing};
+use crate::file::{Dimension, File, Kind, ReadBy, Unit, Who};
+use crate::measure::tidy;
+
+pub const ONE_VIEW: &str = "only one view";
+/// The word on a drawing for it (docs/decisions/90-what-follows.md).
+const MIDDLE: &str = "CENTERED";
+/// More sizes than this are not tried for what stands in the middle.
+const TRIED: usize = 24;
+
+/// What a person has to say before there is a part.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Missing {
+    pub thickness: bool,
+    /// The sizes that have to stand in the middle of their view, by their numbers in the file: as few as do.
+    pub middle: Vec<usize>,
+}
+
+fn stops(file: &File) -> Option<Stop> {
+    plan_with(file, Which::None).err()
+}
+
+/// How thick the part is, as a size that no view shows. `mm`: what the person typed.
+pub fn thick(file: &mut File, mm: f64) {
+    let unit = file.drawing.unit.unwrap_or(Unit::Mm);
+    let text = tidy(mm / unit.factor(), 6);
+    let n = file.dimensions.len() + 1;
+    file.dimensions.push(Dimension {
+        id: format!("d{n}"),
+        key: Some(format!("{n:016x}")),
+        kind: Kind::Length,
+        about: None,
+        name: Some(THICKNESS.into()),
+        value: text.parse().ok(),
+        text: Some(text),
+        words: nothing(),
+        belongs_to: nothing(),
+        unit: Some(unit),
+        tolerance: None,
+        role: None,
+        count: 1.0,
+        points: Vec::new(),
+        view: None,
+        read_by: ReadBy {
+            who: Who::Person,
+            name: None,
+        },
+        confidence: None,
+        doubtful: false,
+        other_readings: Vec::new(),
+        corrected_from: None,
+        confirmed: true,
+    });
+}
+
+/// These sizes stand in the middle of their view.
+pub fn centered(file: &mut File, sizes: &[usize]) {
+    for i in sizes {
+        let d = &mut file.dimensions[*i];
+        let before = d.words.as_deref().filter(|w| !w.is_empty());
+        let words = before.map_or_else(|| MIDDLE.into(), |w| format!("{w}, {MIDDLE}"));
+        d.words = New::says(words);
+    }
+}
+
+/// The sizes with which there is a part once somebody says that they stand in the middle. None when that does not help. The
+/// builder itself refuses the word where the drawing shows something else.
+fn in_the_middle(file: &mut File) -> Option<Vec<usize>> {
+    let can = |d: &Dimension| {
+        let kind = d.kind == Kind::Length || d.kind == Kind::Diameter && d.count <= 1.0;
+        let said = d.words.as_deref().unwrap_or("").contains(MIDDLE);
+        kind && !said && !d.points.is_empty() && d.role.is_none()
+    };
+    let all = file.dimensions.iter().enumerate();
+    let all: Vec<usize> = all.filter(|(_, d)| can(d)).map(|(i, _)| i).collect();
+    if all.len() > TRIED {
+        return None;
+    }
+    let mut with = |sizes: &[usize]| {
+        let before: Vec<New<String>> = sizes
+            .iter()
+            .map(|i| std::mem::replace(&mut file.dimensions[*i].words, nothing()))
+            .collect();
+        for (i, words) in sizes.iter().zip(&before) {
+            file.dimensions[*i].words = words.clone();
+        }
+        centered(file, sizes);
+        let stop = stops(file);
+        for (i, words) in sizes.iter().zip(before) {
+            file.dimensions[*i].words = words;
+        }
+        stop.map(|s| s.rule)
+    };
+    let mut taken = Vec::new();
+    for i in all {
+        taken.push(i);
+        // As long as only a place is missing, the word is no contradiction.
+        if with(&taken).is_some_and(|rule| rule != NO_SIZE) {
+            taken.pop();
+        }
+    }
+    if with(&taken).is_some() {
+        return None;
+    }
+    for i in taken.clone() {
+        let fewer: Vec<usize> = taken.iter().copied().filter(|t| *t != i).collect();
+        if with(&fewer).is_none() {
+            taken = fewer;
+        }
+    }
+    Some(taken)
+}
+
+/// What is missing when an answer of the person is all that is: nothing when there is a part. Else why there is none, also when
+/// an answer alone would not help.
+pub fn missing(file: &mut File) -> Result<Missing, Stop> {
+    let Some(stop) = stops(file) else {
+        return Ok(Missing::default());
+    };
+    let thickness = stop.rule == ONE_VIEW && !file.dimensions.iter().any(is_thickness);
+    if thickness {
+        // Only to see what else is missing: as thick as its largest size, so that every depth fits into it.
+        let factor = file.drawing.unit.map_or(1.0, |u| u.factor());
+        let lengths = file.dimensions.iter().filter(|d| d.kind != Kind::Angle);
+        let largest = lengths.filter_map(|d| d.value).fold(1.0, f64::max);
+        thick(file, largest * factor);
+    }
+    let middle = rest(file);
+    if thickness {
+        file.dimensions.pop();
+    }
+    Ok(Missing {
+        thickness,
+        middle: middle?,
+    })
+}
+
+/// What has to stand in the middle, or why that is not the reason.
+fn rest(file: &mut File) -> Result<Vec<usize>, Stop> {
+    match stops(file) {
+        None => Ok(Vec::new()),
+        Some(stop) if stop.rule == NO_SIZE => in_the_middle(file).ok_or(stop),
+        Some(stop) => Err(stop),
+    }
+}

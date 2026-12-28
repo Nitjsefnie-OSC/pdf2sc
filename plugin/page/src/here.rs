@@ -23,7 +23,7 @@ pub const HERE: &[(&str, &str)] = &[
     ),
     (
         "only one view",
-        "How thick is it? The plugin needs a second view with that size. From one view it builds only turned parts.",
+        "How thick is it? Press \"A size is not there\", type it, and name it \"thickness\". A turned part needs no thickness.",
     ),
     (
         "a drawing that does not lie straight",

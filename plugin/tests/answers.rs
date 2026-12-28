@@ -1,0 +1,81 @@
+//! What a person says about a sheet that does not say it: the thickness, and what stands in the middle (#148, #188).
+//! Provenance: original code.
+
+mod common;
+
+use common::sheet::one_view;
+use common::{built, plate_with_lines, set, size};
+use pdf2sc_plugin::answers::{Missing, centered, missing, thick};
+use pdf2sc_plugin::build::plan::plan;
+use pdf2sc_plugin::file::{File, Unit, read};
+use pdf2sc_plugin::mark::{strip, words};
+use serde_json::{Value, json};
+
+fn opened(file: &Value) -> File {
+    read(file.to_string().as_bytes()).ok().unwrap()
+}
+
+#[test]
+fn a_plate_with_its_hole_in_the_middle_lacks_two_answers() {
+    let mut file = opened(&one_view(300.0));
+    let both = Missing {
+        thickness: true,
+        middle: vec![2],
+    };
+    assert_eq!(missing(&mut file).unwrap(), both);
+    assert_eq!(file.dimensions.len(), 3, "the question changes nothing");
+    thick(&mut file, 8.0);
+    let one = missing(&mut file).unwrap();
+    assert_eq!((one.thickness, one.middle.as_slice()), (false, &[2][..]));
+    centered(&mut file, &one.middle);
+    assert_eq!(missing(&mut file).unwrap(), Missing::default());
+    assert!(plan(&file).is_ok());
+}
+
+/// The answer would not help: then the real reason is said, and nobody types a thickness for nothing.
+#[test]
+fn a_hole_beside_the_middle_is_the_reason() {
+    let mut file = opened(&one_view(200.0));
+    let why = missing(&mut file).unwrap_err();
+    assert_eq!(why.rule, "a place without a size");
+    assert_eq!(file.dimensions.len(), 3);
+}
+
+#[test]
+fn nothing_is_missing_when_the_views_show_it() {
+    let mut file = opened(&plate_with_lines());
+    assert_eq!(missing(&mut file).unwrap(), Missing::default());
+}
+
+#[test]
+fn a_typed_thickness_has_the_unit_of_the_drawing() {
+    let mut file = opened(&one_view(300.0));
+    file.drawing.unit = Some(Unit::Inch);
+    thick(&mut file, 9.525);
+    let d = file.dimensions.last().unwrap();
+    assert_eq!((d.value, d.text.as_deref()), (Some(0.375), Some("0.375")));
+}
+
+/// The page gives "plate thickness" as its example for a size that is not there. Another name can mean a piece of the part.
+#[test]
+fn a_thickness_is_known_by_its_name() {
+    let named = |name: &str| {
+        let mut file = one_view(300.0);
+        let n = size(&mut file, "length", 3.0, &[], None);
+        set(&mut file["dimensions"][n], json!({"name": name}));
+        file["dimensions"][2]["words"] = json!("CENTERED");
+        file
+    };
+    for name in ["thickness", "Plate thickness", "thickness of the plate"] {
+        built(&named(name), "a plate of");
+    }
+    common::asked(&named("web thickness"), "without a place");
+}
+
+/// Above the sheet, so outside of the drawing's frame, and high enough for its letters.
+#[test]
+fn the_mark_stands_above_the_sheet() {
+    let s = strip(297.0);
+    assert!(s.letters > 4.0 && s.high > s.from[1] + s.letters, "{s:?}");
+    assert!(words(true).starts_with(words(false)));
+}

@@ -20,7 +20,7 @@ impl Host for Nobody {
 }
 
 fn open(bytes: Vec<u8>) -> Result<Opened, Refusal> {
-    pdf2sc_importer::open(bytes, "x.pdf", Want::Model, &mut Nobody)
+    pdf2sc_importer::open(bytes, "x.pdf", Want::default(), &mut Nobody)
 }
 
 fn drawing(name: &str) -> Vec<u8> {

@@ -3,6 +3,7 @@
 export const DAY_MS = 24 * 3600 * 1000;
 
 export const MAX_FILE = 25 * 1024 * 1024; // each file
+export const MAX_REFUSED = 2 * MAX_FILE; // read and thrown away of a file that is refused, so that its sender gets the answer
 export const MAX_FORM = 16 * 1024; // the form without the files, in bytes
 export const MAX_NOTE = 2000; // characters
 export const MAX_CONTACT = 200;

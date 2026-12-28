@@ -139,7 +139,7 @@ const append = (r, sign, next, gap) => {
 };
 
 // A sign for a diameter that is a text of its own belongs to the number behind it, also a little away from it (#126).
-const signs = (r, next) => /(?:^|[ (X×])Ø$/i.test(tidy(r.text)) && /^[\d.,]/.test(next.text);
+const signs = (r, next) => /(?:^|[ (X×])Ø$/i.test(tidy(r.text)) && /^[\d.,]/.test(tidy(next.text));
 
 // The pieces on one line in one direction become one run.
 function join(runs, near) {
@@ -215,8 +215,9 @@ export function runsOf(texts, near) {
     };
     // A Ø can also stand a little away (#126), but not with another text between: then it is the sign of that one.
     const alone = (away) => !all.some((o) => o !== r && o.along[0] * r.along[0] + o.along[1] * r.along[1] > 0.999 && Math.abs(o.y - r.y) < r.size && o.x1 > r.x0 - (1.7 + away) * r.size && o.x0 < r.x0);
-    const before = /^[\d.,(]/.test(r.text) ? sign() : "";
-    const far = before === "Ø" ? 0 : /^[\d.,(]/.test(r.text) && ["", "?"].includes(before) ? AWAY.find((away) => alone(away) && sign(away) === "Ø") : undefined;
+    const number = /^[\d.,(]/.test(tidy(r.text)); // also ½ (#197)
+    const before = number ? sign() : "";
+    const far = before === "Ø" ? 0 : number && ["", "?"].includes(before) ? AWAY.find((away) => alone(away) && sign(away) === "Ø") : undefined;
     // Where that Ø begins, to a tenth of a letter: what stands before it is looked for from there on.
     let edge;
     if (far !== undefined) {

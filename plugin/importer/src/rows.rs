@@ -2,6 +2,7 @@
 //! Provenance: original code; the texts are those of `reader/` and of `plugin/src/build`.
 
 use crate::part::Params;
+use crate::thick::is_thickness;
 use pdf2sc_plugin::build::frame::of_the_sheet;
 use pdf2sc_reader::sizes::{Aside, Topic};
 use std::collections::HashSet;
@@ -114,12 +115,6 @@ pub fn of_topic(aside: &Aside) -> Vec<String> {
         Topic::Scales => String::new(),
     };
     aside.each.iter().map(row).collect()
-}
-
-/// Does it say how thick the part is (8 THK)?
-pub fn is_thickness(text: &str) -> bool {
-    let text = text.to_uppercase();
-    text.contains(|c: char| c.is_ascii_digit()) && (text.contains("THK") || text.contains("THICK"))
 }
 
 /// Texts that are in no size, and can be the one that a part lacks: a number with a letter in the place of a digit (5.0O0), or how

@@ -1,12 +1,12 @@
 # Why there is no part: the reason of the builder (plugin/src/build) or of the importer | how the person reads it | what to do next.
 # `there`: on the web page. `yourself`: draw it, with the sizes of "Review first". See words.rs. Original text.
-only one view | the drawing does not say how thick it is | other: open this PDF again and type its thickness
-only one view, and places that are only drawn in the middle | the drawing does not say how thick it is | other: open this PDF again, type its thickness, and tick "In the middle"
+only one view | how thick it is was not found | other: open this PDF again and type its thickness
+only one view, and places that are only drawn in the middle | how thick it is was not found | other: open this PDF again, type its thickness, and tick "In the middle"
 places that are only drawn in the middle | no size says that something is in the middle | other: open this PDF again and tick "In the middle", if it is meant to be there
 a thickness below zero | the thickness that you typed is below 0 | other: open this PDF again and type its thickness, above 0
 a thickness of next to nothing | the thickness that you typed is too small | other: open this PDF again and type its thickness
 a thickness beyond any size | the thickness that you typed is too large | other: open this PDF again and type its thickness
-a flat part without a thickness | the drawing does not say how thick it is | yourself
+a flat part without a thickness | how thick it is was not found | yourself
 two outlines, and no third view that says what belongs together | two views are not enough to know its shape | yourself
 no views found | no view of a part was found | yourself
 no lines of the drawing in the file | the PDF has no lines that can be used | yourself

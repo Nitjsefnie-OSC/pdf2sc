@@ -71,3 +71,77 @@ fn a_long_list_ends() {
     let rows: String = (1..12).map(row).collect();
     says(&rows, Topic::Notes, &["SEE NOTE 11", "more"]);
 }
+
+/// The title block at the bottom right, a row for each pair of a label and its text, and more on the sheet.
+fn block(rows: &[(&str, &str)], more: &str) -> Vec<(Topic, String)> {
+    let top = 20 + 15 * rows.len();
+    let mut out = format!("340 20 m 340 {top} l S 440 20 m 440 {top} l S 580 20 m 580 {top} l S\n");
+    for (i, (label, said)) in rows.iter().enumerate() {
+        let y = 20.0 + 15.0 * i as f64;
+        out += &format!("340 {y} m 580 {y} l S\n");
+        out += &(text(label, 344.0, y + 4.0) + &text(said, 444.0, y + 4.0));
+    }
+    asides(&(out + &format!("340 {top} m 580 {top} l S\n") + more))
+}
+
+/// The usual rows, whose texts are all in a field or in the scale.
+const ROWS: [(&str, &str); 5] = [
+    ("TITLE", "PLATE"),
+    ("DRAWING NO", "1"),
+    ("REV", "A"),
+    ("MATERIAL", "STEEL"),
+    ("SHEET", "1 OF 2"),
+];
+
+#[test]
+fn a_field_hides_no_other_text_of_the_title_block() {
+    assert_eq!(block(&ROWS, ""), []);
+    for (at, said) in [
+        (2, "ALL CHAMFERS 1 X 45\\260"),
+        (2, "BREAK ALL EDGES 0.5"),
+        (2, "THICKNESS 12 AFTER GRINDING"),
+        (2, "CHAMFER 1 X 45\\260 ALL ROUND"),
+        (3, "STEEL SHEET 12 THICK"),
+        // The same letters as the number of the drawing, and still not it.
+        (2, "1"),
+        (2, "1-1/16"),
+    ] {
+        let mut rows = ROWS.to_vec();
+        rows.push(("FINISH", said));
+        let named = said.replace("\\260", "°");
+        let is_said = |all: &[(Topic, String)]| {
+            let own = all.iter().find(|a| a.0 == Topic::TitleBlock);
+            own.is_some_and(|a| a.1.contains(&format!("\"{named}\"")))
+        };
+        let all = block(&rows, "");
+        assert!(is_said(&all), "{named}: {all:?}");
+        // Without the field too.
+        rows.remove(at);
+        let all = block(&rows, "");
+        assert!(is_said(&all), "{named}, without {:?}: {all:?}", ROWS[at]);
+    }
+    let mut rows = ROWS;
+    rows[3].1 = "STEEL, 12 THICK";
+    let all = block(&rows, "");
+    assert!(all.iter().any(|a| a.1.contains("12 THICK")), "{all:?}");
+}
+
+#[test]
+fn a_loose_tolerance_that_begins_the_general_one_is_said() {
+    for (general, loose) in [
+        ("0.15", "0.1"),
+        ("0.25", "0.2"),
+        ("0.2", "0.1"),
+        ("0.2", "0.2"),
+    ] {
+        let rows = [
+            ("TITLE", "PLATE"),
+            ("TOLERANCES", &*format!("\\261{general}")),
+        ];
+        assert_eq!(block(&rows, ""), [], "{general}");
+        let all = block(&rows, &text(&format!("\\261{loose}"), 300.0, 200.0));
+        let own = all.iter().find(|a| a.0 == Topic::Tolerances);
+        let own = own.unwrap_or_else(|| panic!("{general}, {loose}: {all:?}"));
+        assert!(own.1.contains(&format!("\"±{loose}\"")), "{}", own.1);
+    }
+}

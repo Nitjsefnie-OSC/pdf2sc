@@ -5,6 +5,7 @@
 use super::areas::Why;
 use super::letters::tidy;
 use super::pattern::patterns;
+use super::said::scale_of;
 use super::unsaid::shown;
 use super::{Left, Sizes, Unit};
 use crate::Page;
@@ -16,6 +17,9 @@ const MOST: usize = 6;
 patterns! {
     /// The head of a list says nothing itself.
     HEAD = any_case(r"^NOTES? ?:?$");
+    /// 2026-12-24 and SHEET 1 OF 2 say nothing about the shape. 1-1/16 and 2-10-32 can, so a date needs its whole year.
+    OF_SHEET = any_case(r"^\d{{4}}[-./]\d{{1,2}}[-./]\d{{1,2}}$|^\d{{1,2}}[-./]\d{{1,2}}[-./]\d{{4}}$|^(?:(?:SHEET|PAGE|BLATT):? ?)?\d{{1,3}} (?:OF|VON) \d{{1,3}}$");
+    SCALE = any_case(r"\d+(?:\.\d+)? ?[:/] ?\d+(?:\.\d+)?|\b(?:FULL|HALF) (?:SIZE|SCALE)\b");
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,29 +120,28 @@ fn no_number(sizes: &Sizes) -> Option<String> {
     Some(format!("{begin}{long}. Look which size is missing."))
 }
 
-/// Is it in what was read, or asked, as the general tolerance?
-fn is_general(sizes: &Sizes, text: &str) -> bool {
-    let (g, text) = (&sizes.general, tidy(text));
-    let asked = g.questions.iter().map(|q| &q.text).chain(&g.angles);
-    (g.sure() && g.text.contains(&text)) || asked.into_iter().any(|t| t.contains(&text))
-}
-
-/// A caption or a name says nothing about the shape. What has a number, or is a whole sentence, can.
+/// A caption or a name says nothing about the shape. What has a number, or is a whole sentence, can. That the letters of a field
+/// or of the scale are somewhere in it does not make it one of them.
 fn is_loose_in_title(sizes: &Sizes, text: &str) -> bool {
-    let text = tidy(text);
-    let t = &sizes.title;
-    let mut fields = [&t.part_name, &t.drawing_number, &t.revision, &t.material]
-        .into_iter()
-        .flat_map(|f| f.text.iter().chain(&f.others).chain(&f.says))
-        .chain(&sizes.scale.said)
-        .chain(&sizes.scale.unsure);
-    let says = text.contains(|c: char| c.is_ascii_digit()) || text.split(' ').count() > 2;
-    says && !fields.any(|f| tidy(f).contains(&text) || text.contains(&tidy(f)))
+    let mut text = tidy(text);
+    if OF_SHEET.is(&text) {
+        return false;
+    }
+    let scale = &sizes.scale;
+    let said = scale_of(&text).map(|s| s.text);
+    let is_said = |s: String| scale.said.iter().chain(&scale.unsure).any(|o| *o == s);
+    if said.is_some_and(is_said)
+        && let Some(m) = SCALE.find(&text)
+    {
+        // What stands beside the scale is looked at alone.
+        text = format!("{} {}", m.before(), m.after());
+    }
+    text.contains(|c: char| c.is_ascii_digit()) || text.split_whitespace().count() > 2
 }
 
 fn left(sizes: &Sizes) -> [Option<Aside>; 4] {
     let of = |is: &dyn Fn(&Left) -> bool| -> Vec<&Left> {
-        let free = |l: &&Left| is(l) && !is_general(sizes, &l.text);
+        let free = |l: &&Left| is(l) && !l.used;
         sizes.left.iter().filter(free).collect()
     };
     let letters = |t: &str| t.chars().count();

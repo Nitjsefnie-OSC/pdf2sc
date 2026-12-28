@@ -174,6 +174,9 @@ pub struct Left {
     pub text: String,
     pub why: Why,
     pub corners: [Point; 4],
+    /// This very text was taken, or is asked, as the general tolerance or as a field of the title block. Another text with the
+    /// same letters is not.
+    pub used: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]

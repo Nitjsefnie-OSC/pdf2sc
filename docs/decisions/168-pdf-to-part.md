@@ -11,7 +11,9 @@
 | a size with a doubt | the likelier value is used. Its parameter begins with "check this:" and the reason, and the report says how many there are |
 | a size that can be read in more than one way | the reading that fits the length of its line within 1 %. Without one, the size is not used |
 | a size that is not used (an angle, one without a line, one that cannot be read) | it is named in the report. When a place of the part needs it, there is no part |
-| what stands on the sheet and is in no size: an open general tolerance with its reason, tolerances that belong to no size for sure, a dimension line without a number, texts that nobody sees, notes, signs | the part is built without it. The report names each of them, also after "Review first", and its first line sends the person there |
+| what stands on the sheet and is in no size: an open general tolerance with its reason, tolerances that belong to no size for sure, a dimension line without a number, texts that nobody sees, notes, signs | the part is built without it. The report names each of them, also after "Review first" |
+| a text of the title block | it is named, unless this very text was taken as a field, the scale or the general tolerance, or it can say nothing about the shape: one or two words without a number, a date with its whole year, the number of the sheet such as 1 OF 2 |
+| a report with any point, also a mild one such as a picture on the page | its first line sends the person there |
 | the drill of a thread, when the note does not say it | the usual one, as in [62](62-tap-drill.md), and "check this:" |
 | the unit is not named | the one that fits the scale and the lines. The report says so. When none does, there is no part |
 | the shape, the unit or a needed size is not found | no part. The sheet is shown, and one line says why |

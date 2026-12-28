@@ -38,11 +38,22 @@ pub fn short(text: &str) -> String {
     text.chars().take(SHOWN).collect()
 }
 
+/// Does `short` leave all of it?
+pub fn is_whole(text: &str) -> bool {
+    text.chars().count() <= SHOWN
+}
+
 /// A text that is used, with the name of its value when that is a text of its own.
 pub struct Used {
     pub id: usize,
     pub name: Option<usize>,
     pub s: Statement,
+}
+
+impl Used {
+    pub fn ids(&self) -> Vec<usize> {
+        [Some(self.id), self.name].into_iter().flatten().collect()
+    }
 }
 
 pub struct Finder<'a> {
@@ -71,10 +82,12 @@ impl<'a> Finder<'a> {
     }
 
     pub fn ask(&mut self, id: usize, why: Open) {
+        let text = tidy(&self.runs[id].text);
         self.questions.push(Question {
-            text: short(&tidy(&self.runs[id].text)),
+            text: short(&text),
             why,
             says: None,
+            from: Vec::from_iter(is_whole(&text).then_some(id)),
         });
     }
 
@@ -193,6 +206,12 @@ impl<'a> Finder<'a> {
         out.join("; ").chars().take(LONG).collect()
     }
 
+    /// The texts in `words`, which `words_of` made of them, when a person gets to see all of it.
+    pub fn whole(&self, all: &[&Used], words: &str) -> Vec<usize> {
+        let all = all.iter().filter(|_| is_whole(words));
+        all.flat_map(|u| u.ids()).collect()
+    }
+
     /// The sides of a sheet that contradicts itself, to choose one: each with all texts that agree with it.
     pub fn sides(&self, sure: &[&Used], is_limited: bool) -> Vec<Question> {
         let list = &sure[..sure.len().min(24)];
@@ -212,8 +231,10 @@ impl<'a> Finder<'a> {
         let question = |side: Vec<usize>| {
             let all = (0..list.len()).filter(|i| side.contains(i) || common.contains(i));
             let all: Vec<&Used> = all.map(|i| list[i]).collect();
+            let text = self.words_of(&all);
             Question {
-                text: self.words_of(&all),
+                from: self.whole(&all, &text),
+                text,
                 why: Open::Two,
                 says: together(all.iter().map(|u| &u.s)).filter(|_| !is_limited),
             }

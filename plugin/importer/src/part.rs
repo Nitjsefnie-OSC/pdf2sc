@@ -58,6 +58,9 @@ pub struct Built {
     pub not: Vec<String>,
 }
 
+/// Much advice of the released plugin sends a person to the web page. Whoever dropped a PDF here may never have seen it.
+const PAGE: &str = "The web page is https://labs.craftydevs.org/pdf2sc/: drop the same drawing there. It writes a file for the plugin pdf2sc, which builds the part.";
+
 /// What stands on the drawing, in the place of `{3}` in a text about size 3.
 fn told(text: &str, rows: &[Row]) -> String {
     let size = |i: usize| rows.get(i).map_or(String::new(), |r| r.size.clone());
@@ -73,7 +76,13 @@ fn refused(stop: &Stop, rows: &[Row]) -> Why {
     } else {
         format!("It is about this: {about}.")
     };
-    let more = [about.as_str(), advice.unwrap_or_default()];
+    let advice = advice.unwrap_or_default();
+    let page = if advice.contains("web page") {
+        PAGE
+    } else {
+        ""
+    };
+    let more = [about.as_str(), advice, page];
     Why {
         line: stop.rule.clone(),
         more: more.join(" ").trim().into(),

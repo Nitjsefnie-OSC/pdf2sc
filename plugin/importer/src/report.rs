@@ -72,7 +72,7 @@ fn shown(topic: Topic) -> [&'static str; 3] {
         Topic::Scales => ["degraded", "scales", "More than one scale"],
         Topic::Notes => ["degraded", "notes", "Notes that are not used"],
         Topic::Marks => ["degraded", "marks", "Signs that are not read"],
-        Topic::TitleBlock => ["info", "title_block", "In the title block"],
+        Topic::TitleBlock => ["degraded", "title_block", "In the title block"],
         Topic::Pictures => ["info", "pictures", "Pictures on the page"],
         Topic::Plan => ["info", "plan", "Numbers in circles"],
     }
@@ -132,9 +132,9 @@ impl Report {
         }
     }
 
-    /// The first line alone must not sound as if all were well.
+    /// The first line alone must not sound as if all were well. Each point counts, however mild: it can be what is missing.
     fn point_to_items(&mut self) {
-        if self.items.iter().any(|i| i["severity"] == "degraded") {
+        if !self.items.is_empty() {
             self.summary += " Look at the points of this report too.";
         }
     }
@@ -167,7 +167,7 @@ impl Report {
         );
         if !not.is_empty() {
             let text = format!("On the drawing, and not in Parameters: {}.", not.join("; "));
-            self.add("info", "left", "No parameter", &text);
+            self.add("degraded", "left", "No parameter", &text);
         }
         self.point_to_items();
     }
@@ -189,7 +189,7 @@ impl Report {
         }
         if !not.is_empty() {
             let text = format!("On the drawing, and not in the part: {}.", not.join("; "));
-            self.add("info", "left", "Not built", &text);
+            self.add("degraded", "left", "Not built", &text);
         }
         self.point_to_items();
     }

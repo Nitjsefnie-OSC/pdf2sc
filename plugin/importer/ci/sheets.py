@@ -157,6 +157,36 @@ def in_the_block(old, new):
     return change
 
 
+def alone(change):
+    """On the plate without its own note: nothing else there is a point of the report."""
+    def changes(s):
+        (i,) = [i for i, o in enumerate(s.out) if "(EXAMPLE, DRAWN BY A SCRIPT" in o]
+        del s.out[i]
+        change(s)
+    return changes
+
+
+def rows(*more):
+    """More rows of the title block, on top of it: the block begins at the lower right corner of the frame."""
+    def change(s):
+        x, right, low = s.width - 274, s.width - 24, 24 + 17 * 6
+        top = low + 17 * len(more)
+        for u in (x, x + 125):
+            s.line(u, low, u, top, 0.5)
+        for i, (label, said) in enumerate(more):
+            y = top - 17 * i
+            s.line(x, y, right, y, 0.5)
+            s.text(x + 4, y - 12, label, 8)
+            s.text(x + 129, y - 12, said, 8)
+    return change
+
+
+def lines_inside(s):
+    """Two lines in the front view, thinner than its edges."""
+    for y in (270, 280):
+        s.line(260, y, 300, y, 0.5)
+
+
 # The plate with one thing more that no size has: its change, and the code and words of the report that have to say it.
 NOT_USED = [
     (lambda s: s.text(480, 300, "BREAK ALL EDGES 1 X 45\u00b0"), "notes", "BREAK ALL EDGES 1 X 45\u00b0"),
@@ -167,15 +197,28 @@ NOT_USED = [
     (without_a_number, "no_number", "about 60.0 mm"),
     (lambda s: s.out.append("q BT 3 Tr /F1 10 Tf 1 0 0 1 40 100 Tm (\u00d820 THRU) Tj ET Q"), "unseen", "(1)"),
     (in_the_block("1:1", "1:2"), "drawing", "1:2"),
+    (alone(rows(("REV", "A"), ("FINISH", "ALL CHAMFERS 1 X 45\u00b0"))), "title_block", "ALL CHAMFERS 1 X 45\u00b0"),
+    (alone(rows(("FINISH", "ALL CHAMFERS 1 X 45\u00b0"))), "title_block", "ALL CHAMFERS 1 X 45\u00b0"),
+    (alone(rows(("REV", "B"), ("FINISH", "BREAK ALL EDGES 0.5"))), "title_block", "BREAK ALL EDGES 0.5"),
+    (alone(lambda s: (in_the_block("\u00b10.2", "\u00b10.15")(s), s.text(480, 520, "\u00b10.1"))), "tolerances", "\"\u00b10.1\""),
+    (alone(lambda s: s.text(480, 520, "2 X 45\u00b0")), "left", "2 X 45\u00b0"),
+    (alone(lines_inside), "left", "this is not the whole part"),
 ]
 
 
+def with_nothing_more():
+    """The title block has more, and all of it is read or says nothing about the shape: no point in the report."""
+    s = example.draw()
+    alone(rows(("REV", "A"), ("DRAWING NO", "4711-02"), ("DATE", "2026-12-24"), ("SHEET", "1 OF 1")))(s)
+    return s.pdf()
+
+
 def with_more():
-    """(the code, the words, PDF)"""
+    """(the code, the words, whether "Review first" says it too, PDF). Only the plan of a part looks at the lines in a view."""
     for change, code, words in NOT_USED:
         s = example.draw()
         change(s)
-        yield code, words, s.pdf()
+        yield code, words, "whole part" not in words, s.pdf()
 
 
 SHEETS = {f.__name__: f for f in (plate, bar, block, pin, bush)}

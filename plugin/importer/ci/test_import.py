@@ -18,7 +18,7 @@ ROOT = HERE.parents[2]
 sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings"), str(ROOT / "tools/roundtrip"), str(HERE)]
 import shop  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
-from sheets import SHEETS, example, with_a_wrong_number, with_more  # noqa: E402
+from sheets import SHEETS, example, with_a_wrong_number, with_more, with_nothing_more  # noqa: E402
 from test_sheet import has_its_holes  # noqa: E402
 
 MEASURE, HOLES = ("inspect.measure", {}), ("inspect.holes", {})
@@ -143,10 +143,18 @@ def wrong_numbers(host, name, draw, scratch):
 
 def says_what_is_not_used(host, scratch):
     """What stands on the sheet and is in no size: the report says it, with the part and without."""
-    for i, (code, words, data) in enumerate(with_more()):
+    ways = (("Create the model", 1), ("Review first", 0))
+    path = scratch / "nothing-more.pdf"
+    path.write_bytes(with_nothing_more())
+    for then, bodies in ways:
+        reply, (measured,) = host.open(path, MEASURE, then=then)
+        report = reply["loss_report"]
+        assert len(measured["bodies"]) == bodies and not report["items"], (then, report)
+        assert report["summary"].endswith("No size of it is marked as doubtful."), (then, report)
+    for i, (code, words, in_review, data) in enumerate(with_more()):
         path = scratch / f"more-{i}.pdf"
         path.write_bytes(data)
-        for then, bodies in (("Create the model", 1), ("Review first", 0)):
+        for then, bodies in ways if in_review else ways[:1]:
             reply, (measured,) = host.open(path, MEASURE, then=then)
             report = reply["loss_report"]
             assert len(measured["bodies"]) == bodies, (path.name, then, report)

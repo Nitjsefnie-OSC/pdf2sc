@@ -193,6 +193,7 @@ fn missed(runs: &[Run], others: &[Option<Why>], items: &[Item], ground: &Ground)
                 text: t.text.clone(),
                 why: Why::Note,
                 corners: [[x, y], [x + h, y], [x + h, y - h], [x, y - h]].map(round),
+                used: false,
             }
         })
         .collect()
@@ -324,12 +325,17 @@ pub fn read(page: &Page) -> Result<Sizes, Refusal> {
     order(&mut sizes);
     let general = general_of(&runs, &sheet.others, &units, &sizes, &notes);
     let title = title_of(&runs, &sheet, &ground);
-    let left = runs.iter().zip(&sheet.others).filter_map(|(r, why)| {
+    let used: HashSet<usize> = general.from.iter().chain(&title.from).copied().collect();
+    let left = runs.iter().zip(&sheet.others).enumerate();
+    let left = left.filter_map(|(i, (r, why))| {
         let why = why.filter(|w| *w != Why::Joined)?;
+        let text = text_of(r);
         Some(Left {
-            text: text_of(r),
             why,
             corners: r.corners(0.0).map(round),
+            // What stands above or behind it was not looked at there.
+            used: used.contains(&i) && text == r.text,
+            text,
         })
     });
     let mut left: Vec<Left> = left.collect();

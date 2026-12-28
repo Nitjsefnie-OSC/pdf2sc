@@ -17,7 +17,7 @@
 
 The report always says that nobody has checked the part yet.
 
-**Never a wrong part without a word** is not the same as never a wrong part: a number that is read wrong, fits its line and has no doubt is built. The sheet lies beside the part for that reason.
+**Never a wrong part without a word** is not the same as never a wrong part: a number that is read wrong, fits its line and has no doubt is built. The sheet lies beside the part for that reason. A number that does not fit its line is found by the look at the drawing, and then there is no part: tried with one wrong number at each of 32 places on five sheets.
 
 ## The rules are those of the released plugin
 

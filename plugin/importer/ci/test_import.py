@@ -2,7 +2,8 @@
 python3 test_import.py <package folder> <empty folder> [solidcraft-cli]
 
 Each part has to have the volume of school arithmetic (sheets.py, tests/drawings/shop.py), the box, one body and no error. Each
-parameter has to be a size that was drawn, and to change the part; as many are marked "check this" as the report says. Each other drawing of
+parameter has to be a size that was drawn, and to change the part; as many are marked "check this" as the report says. With one
+wrong number on the sheet there is no part. Each other drawing of
 tests/ has to show its sheet, no part, and the reason in tests/samples.json. Original code."""
 
 import collections
@@ -17,7 +18,7 @@ ROOT = HERE.parents[2]
 sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings"), str(ROOT / "tools/roundtrip"), str(HERE)]
 import shop  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
-from sheets import SHEETS, example  # noqa: E402
+from sheets import SHEETS, example, with_a_wrong_number  # noqa: E402
 from test_sheet import has_its_holes  # noqa: E402
 
 MEASURE, HOLES = ("inspect.measure", {}), ("inspect.holes", {})
@@ -127,6 +128,36 @@ def review_first(host, name, path, needed):
     print(f"{name}, review first: {len(sizes)} sizes and no part", flush=True)
 
 
+def wrong_numbers(host, name, draw, scratch):
+    """One number of the sheet is wrong, each in its turn: never a part."""
+    count = 0
+    for right, wrong, data in with_a_wrong_number(draw):
+        path = scratch / f"{name}-{count}-{wrong}-for-{right}.pdf"
+        path.write_bytes(data)
+        reply, (measured,) = host.open(path, MEASURE)
+        assert not measured["bodies"] and "No part is built: " in reply["loss_report"]["summary"], (path.name, reply)
+        count += 1
+    assert count > 4, (name, count)
+    print(f"{name}: no part with a wrong number at any of {count} places", flush=True)
+
+
+def in_each_style(host, scratch):
+    """The shop sheet as other programs would write it: the right part, or none."""
+    (scratch / "styles").mkdir()
+    subprocess.run([sys.executable, "-I", str(ROOT / "tests/drawings/make.py"), str(scratch / "styles"), "--styles"], check=True, stdout=subprocess.DEVNULL)
+    sheets = sorted((scratch / "styles").rglob(pathlib.Path(SHOP).name))
+    built = 0
+    for path in sheets:
+        style = path.parent.name
+        _, (measured,) = host.open(path, MEASURE)
+        if measured["bodies"]:
+            got, box = volume_and_box(style, measured)
+            assert near(got, shop.volume(DRILL) * INCH**3) and all(near(a, b) for a, b in zip(box, sorted(SHOP_BOX))), (style, got, box)
+            built += 1
+    assert built >= 17, (built, len(sheets))
+    print(f"the shop sheet in {len(sheets)} styles: built {built} times, each time with its volume and box", flush=True)
+
+
 def values(sizes):
     return [s["value"] for s in sizes if s.get("value")]
 
@@ -139,6 +170,7 @@ def main(package, scratch, cli="solidcraft-cli"):
         path = scratch / f"{name}.pdf"
         path.write_bytes(sheet.pdf())
         review_first(host, name, path, is_built(host, name, path, volume, box, values(sheet.sizes)))
+        wrong_numbers(host, name, draw, scratch)
     samples = json.loads((HERE.parent / "tests/samples.json").read_text(encoding="utf-8"))
     there = {p.relative_to(ROOT / "tests").as_posix() for p in (ROOT / "tests").rglob("*.pdf")}
     assert there == set(samples), there ^ set(samples)
@@ -150,6 +182,8 @@ def main(package, scratch, cli="solidcraft-cli"):
             review_first(host, name, path, is_built(host, name, path, shop.volume(DRILL) * INCH**3, SHOP_BOX, values(truth["sizes"]), INCH))
         else:
             is_refused(host, name, why)
+
+    in_each_style(host, scratch)
 
 
 if __name__ == "__main__":

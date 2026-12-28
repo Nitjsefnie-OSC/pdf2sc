@@ -5,6 +5,7 @@ in mm at 1:1, third angle. Original code. Usage: python3 -I sheets.py <folder>""
 import importlib.util
 import math
 import pathlib
+import re
 import sys
 
 sys.dont_write_bytecode = True
@@ -126,6 +127,18 @@ def bush():
 def plate():
     s = example.draw()
     return s, example.volume(), (example.LONG, example.WIDE, example.THICK)
+
+
+def with_a_wrong_number(draw):
+    """The same sheet once for each number on it, which is too large there by a tenth or by one: (the number, the wrong one, PDF)."""
+    plain = re.compile(r"\(([^()0-9]*)(\d+)\) Tj")
+    for i, words in enumerate(draw()[0].out):
+        found = plain.search(words)
+        if found:
+            s, right = draw()[0], int(found[2])
+            wrong = right + max(1, right // 10)
+            s.out[i] = words.replace(found[0], f"({found[1]}{wrong}) Tj")
+            yield right, wrong, s.pdf()
 
 
 SHEETS = {f.__name__: f for f in (plate, bar, block, pin, bush)}

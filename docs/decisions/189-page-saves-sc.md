@@ -14,6 +14,7 @@ The same as when SolidCraft opens the PDF itself ([168](168-pdf-to-part.md#what-
 | a size with a doubt (`judge.js`) | its parameter begins with "check this:" and the reason. The page lists it, and a press opens it |
 | a hole without a word about its depth, on a part with one view | it goes through, the page says so, and its size is marked "check this:". One view cannot show more, and with two views it stays a question |
 | the drill of a thread, when the note does not say it | the usual one, as in [62](62-tap-drill.md). The page lists it, and its size is marked "check this:" |
+| a chamfer from a note such as `0.5 X 0.5`, which can be two sizes | it is used, and its size is marked "check this:" |
 | what stands on the drawing and is not in the part: a note, a tolerance at no size, a line without a number, a scale that does not fit | a list above the button, open, also beside each question but the first one, for a missing unit. Names, dates and captions are left away, as in the importer |
 | what the page did not find and took as usual | a list on the page, closed at first |
 

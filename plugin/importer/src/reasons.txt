@@ -40,15 +40,15 @@ something inside of a window | something is drawn inside an opening | yourself
 a round inside of a view that is no hole and no slot | a round shape in it is neither a hole nor a slot | yourself
 a round corner on a flat part | it is a flat part with a round corner | yourself
 # Sizes.
-a place without a size | one size is missing on the drawing | there: add the missing size
+a place without a size | one size was not found on the drawing | there: add the missing size
 a place without a size, and a count that does not show which places it is for | it is not clear which places one size is for | there: mark each place that has the size
-a diameter without a size | one diameter is missing on the drawing | there: add the missing size
-a circle without a size | one circle has no size | there: add the missing size
-a round without a size | one round corner has no size | there: add the missing size
-a corner without a size | one corner has no size | there: add the missing size
-a hole without a place | it does not say where one hole is | there: add the missing size
-a hole without a size of its own | one hole has no size | there: add the missing size
-no diameters, so it is no turned part | it has no diameter, so it is no turned part | yourself
+a diameter without a size | one diameter was not found on the drawing | there: add the missing size
+a circle without a size | the size of one circle was not found | there: add the missing size
+a round without a size | the size of one round corner was not found | there: add the missing size
+a corner without a size | the size of one corner was not found | there: add the missing size
+a hole without a place | the place of one hole was not found | there: add the missing size
+a hole without a size of its own | the size of one hole was not found | there: add the missing size
+no diameters, so it is no turned part | no diameter was found, so it is no turned part | yourself
 a size without a number | the number of one size cannot be read | there: type the number that is named below
 a size that nobody has confirmed | one size is not confirmed | there: confirm the size that is named below
 a size without a place on the drawing | it is not clear where one size belongs | there: mark the place of this size
@@ -76,11 +76,11 @@ a size that fits more than one group of equal rounds | it is not clear which rou
 a size that stands for more than one place | one size is for more than one place | there: mark each place that has the size
 a size that is CENTERED, and the drawing does not show about which middle | it is not clear about which middle CENTERED is | there: mark how far one side is from an edge
 # Holes and their depth.
-a circle that is neither THRU nor has a depth | it does not say how deep one hole is | there: say how deep the hole is, or THRU
+a circle that is neither THRU nor has a depth | the depth of one hole was not found | there: say how deep the hole is, or THRU
 a hole that does not go through a flat part | one hole does not go through, and no view shows it | yourself
 a hole that is THRU and has a depth | one hole is THRU and has a depth too | there: delete the one of the two that is wrong
 a hole through one wall or through more | it is not clear through how many walls a hole goes | yourself
-a counterbore without the hole in it | the hole inside a counterbore has no size | there: mark the hole in the counterbore
+a counterbore without the hole in it | the size of the hole in a counterbore was not found | there: mark the hole in the counterbore
 THRU at a turned part without a bore from end to end | it says THRU, but no hole goes from end to end | there: check the size that is named below
 a word beside a hole that the builder does not know | a word beside a hole is not understood | there: check the word beside the hole
 a depth that no hole of the part has | no hole was found for one depth | there: say which hole the depth is for
@@ -90,10 +90,10 @@ a depth that is no plain number | one depth cannot be read as a number | there: 
 two depths for one hole | one hole has two depths | there: delete the one of the two that is wrong
 a depth and a hole that differ in how many times | a depth and its hole have different counts | there: say how many places have the size that is named below
 # Threads and chamfers.
-a thread that is not in the table of tap drills | it does not say the drill of one thread | there: write the drill into the note of the thread
+a thread that is not in the table of tap drills | the drill of one thread was not found | there: write the drill into the note of the thread
 a drill that is not between the core and the outside of its thread | one drill does not fit its thread | there: check the note of the thread
 a thread with more than one number of holes | it is not clear how many holes have one thread | there: say how many places have the size that is named below
-a thread that is not said to go through | it does not say if one thread goes through | there: write THRU into the note of the thread, if it goes through
+a thread that is not said to go through | it was not found if one thread goes through | there: write THRU into the note of the thread, if it goes through
 a word at a thread that the builder does not know | a word in the note of a thread is not understood | there: check the note of the thread
 a thread that fits no group of equal holes | it is not clear which holes have one thread | there: say how many places have the size that is named below
 a thread that fits a hole with its size and another one that has none | it is not clear which hole has one thread | there: mark the hole without a size

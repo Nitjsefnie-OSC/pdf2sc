@@ -112,7 +112,7 @@ pub fn open(
     let mut more = More::default();
     let whole = |more: &More, picture| design(&page, picture, more).to_string();
     match (read, want) {
-        (Err(why), _) => report.no_part(&Why::new(why)),
+        (Err(why), _) => report.no_part(&Why::new(why), None),
         (Ok(read), Want::Review) => {
             let said = report::Said::new(&read);
             match part::review(read) {
@@ -120,7 +120,7 @@ pub fn open(
                     report.review(&said, &params, &not);
                     more.params = params.all;
                 }
-                Err(why) => report.no_part(&why),
+                Err(why) => report.no_part(&why, Some(&said)),
             }
         }
         (Ok(read), Want::Model) => {
@@ -134,7 +134,7 @@ pub fn open(
                     report.part(&said, &built);
                     more = with;
                 }
-                Err(why) => report.no_part(&why),
+                Err(why) => report.no_part(&why, Some(&said)),
             }
         }
     }

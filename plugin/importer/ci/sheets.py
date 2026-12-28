@@ -221,6 +221,24 @@ def with_more():
         yield code, words, "front view" not in words, s.pdf()
 
 
+def overfull():
+    """The plate with two doubtful sizes and more notes than the report has rows. How many notes, and the PDF."""
+    s, count = example.draw(), 245
+    alone(in_the_block("100", "100 OR 101"))(s)
+    in_the_block("60", "60 OR 61")(s)
+    for i in range(count):
+        s.text(30 + 45 * (i % 11), 28 + 5 * (i // 11), f"PAINT {chr(65 + i // 26)}{chr(65 + i % 26)}X", 4)
+    return count, s.pdf()
+
+
+def with_an_unclear_size():
+    """A size that the part needs stands on the plate, and cannot be read for sure: (what stands there, PDF)."""
+    for right, words in (("8", "8?"), ("8", "8.O"), ("100", "1OO")):
+        s = example.draw()
+        in_the_block(right, words)(s)
+        yield words, s.pdf()
+
+
 SHEETS = {f.__name__: f for f in (plate, bar, block, pin, bush)}
 
 

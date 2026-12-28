@@ -19,7 +19,7 @@ ROOT = HERE.parents[2]
 sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings"), str(ROOT / "tools/roundtrip"), str(HERE)]
 import shop  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
-from sheets import SHEETS, example, with_a_wrong_number, with_more, with_nothing_more  # noqa: E402
+from sheets import SHEETS, example, overfull, with_a_wrong_number, with_an_unclear_size, with_more, with_nothing_more  # noqa: E402
 from test_sheet import has_its_holes  # noqa: E402
 
 MEASURE, HOLES = ("inspect.measure", {}), ("inspect.holes", {})
@@ -87,6 +87,11 @@ def are_drawn(name, sizes, drawn, unit):
     assert min(left.values()) >= 0, (name, +left, -left)
 
 
+def asked(report):
+    """The parameters that the report has a question about."""
+    return {i["message"].split(".")[0].removeprefix("In Parameters it is ") for i in report["items"] if i["code"] == "check"}
+
+
 def is_built(host, name, path, volume, box, drawn, unit=1):
     reply, (measured, holes, listed) = host.open(path, MEASURE, HOLES, LIST)
     report = reply["loss_report"]
@@ -106,8 +111,7 @@ def is_built(host, name, path, volume, box, drawn, unit=1):
         assert places == sorted([x, y, example.HOLE] for x, y in example.HOLES), places
     before = edges(host, path, body["name"])
     marked = {p["name"] for p in sizes if p["comment"].startswith(MARK)}
-    asked = {i["message"].split(".")[0].removeprefix("In Parameters it is ") for i in report["items"] if i["code"] == "check"}
-    assert marked == asked, (name, report, marked)
+    assert marked == asked(report), (name, report, marked)
     for p in sizes:
         change = ("parameters.change", {"name": p["name"], "expression": f"({p['expression']}) * 1.004"})
         after = edges(host, path, body["name"], change)
@@ -131,7 +135,7 @@ def review_first(host, name, path, needed):
     reply, (measured, listed) = host.open(path, MEASURE, LIST, then="Review first")
     sizes, said = listed["parameters"], reply["loss_report"]["summary"]
     assert not measured["bodies"] and len(sizes) >= needed, (name, sizes)
-    assert f"with {len(sizes)} sizes in Parameters and no part. Next: check " in said, (name, said)
+    assert f"with {len(sizes)} sizes in Parameters and no part." in said and " Next: check " in said, (name, said)
     print(f"{name}, review first: {len(sizes)} sizes and no part", flush=True)
 
 
@@ -168,6 +172,35 @@ def says_what_is_not_used(host, scratch):
             assert any(i["code"] == code and words in i["title"] for i in report["items"]), (path.name, then, report)
             assert "Next: check the points below " in report["summary"], (path.name, then, report)
         print(f"the plate with more on it, {code}: said", flush=True)
+
+
+def asks_on_a_full_sheet(host, scratch):
+    """More notes than the report has rows: each doubtful size is asked about all the same, and the first line has their number."""
+    count, data = overfull()
+    path = scratch / "overfull.pdf"
+    path.write_bytes(data)
+    for then, bodies in (("Create the model", 1), ("Review first", 0)):
+        reply, (measured, listed) = host.open(path, MEASURE, LIST, then=then)
+        report, sizes = reply["loss_report"], listed["parameters"]
+        marked = {p["name"] for p in sizes if p["comment"].startswith(MARK)}
+        assert len(measured["bodies"]) == bodies and len(marked) == 2, (then, report["summary"], marked)
+        assert marked == asked(report), (then, marked, asked(report))
+        assert f" 2 of its {len(sizes)} sizes are doubtful: " in report["summary"], (then, report["summary"])
+        named = sum("PAINT " in i["title"] for i in report["items"])
+        assert any(i["title"].startswith(f"{count - named} more points") for i in report["items"]), (then, named)
+    print(f"the plate with {count} notes: both doubtful sizes are asked about", flush=True)
+
+
+def names_what_it_cannot_read(host, scratch):
+    """No part for want of a size that stands on the sheet: it is named, and not called missing."""
+    for i, (words, data) in enumerate(with_an_unclear_size()):
+        path = scratch / f"unclear-{i}.pdf"
+        path.write_bytes(data)
+        reply, (measured,) = host.open(path, MEASURE)
+        rows = [i["title"] for i in reply["loss_report"]["items"]]
+        assert not measured["bodies"] and rows[0] == "No part: one size was not found on the drawing.", (words, rows)
+        assert f'The size "{words}": it cannot be read for sure' in rows, (words, rows)
+        print(f'the plate with "{words}": no part, and the size is named', flush=True)
 
 
 def in_each_style(host, scratch):
@@ -212,6 +245,8 @@ def main(package, scratch, cli="solidcraft-cli"):
         else:
             is_refused(host, name, why)
     says_what_is_not_used(host, scratch)
+    asks_on_a_full_sheet(host, scratch)
+    names_what_it_cannot_read(host, scratch)
     in_each_style(host, scratch)
 
 

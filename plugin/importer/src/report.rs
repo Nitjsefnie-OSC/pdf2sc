@@ -3,32 +3,55 @@
 //! Provenance: original code; the fields are those of SolidCraft's report for importers (docs/plugins.md, v0.75.0).
 
 use crate::part::{Built, Params, Why};
-use crate::rows::{assumed, behind, large, left, of_topic, split};
+use crate::rows::{assumed, behind, fresh, is_thickness, large, left, of_topic, split, unread};
 use crate::sizes::Read;
 use crate::words::plain;
 use pdf2sc_plugin::short;
 use pdf2sc_reader::Page;
 use pdf2sc_reader::sizes::{Aside, Topic};
 use serde_json::{Value, json};
+use std::collections::HashSet;
 
 /// Letters that a row shows for sure. SolidCraft 0.75.0 cuts a longer one off with "...": its own test
-/// `import_report_shows_whole_type_labels_and_notes` holds a row of 68 in its smallest window.
+/// `import_report_shows_whole_type_labels_and_notes` holds a row of 68 in a window of 1280 x 720. A smaller one can cut it off.
 pub const ROW: usize = 68;
-/// Rows. A sheet with more is no simple part, or it is meant to do harm.
+/// Rows. A sheet with more is no simple part, or it is meant to do harm. A question about a size is never cut off.
 const MOST: usize = 200;
 /// Letters of the text behind a row.
 const LONG: usize = 900;
+
+/// How reasons.txt says it. It is not true of a sheet with a note such as 8 THK.
+const NO_THICKNESS: &str = "the drawing does not say how thick it is";
 
 /// Something that is not in the part: SolidCraft puts "Left out" before it, and shows these first.
 const LEFT: &str = "dropped";
 /// Something to look at: "Note".
 const LOOK: &str = "info";
 
+/// One message, which can take more than one row.
+struct Point {
+    severity: &'static str,
+    code: &'static str,
+    text: String,
+    behind: String,
+}
+
+impl Point {
+    /// Which points are cut off first when there are too many: texts of the sheet, then others. None: never.
+    fn cut(&self) -> Option<u8> {
+        match self.code {
+            "notes" | "marks" | "title_block" | "hidden" => Some(0),
+            "check" | "part" | "about" => None,
+            _ => Some(1),
+        }
+    }
+}
+
 pub struct Report {
     /// Which page it is, when the file has more.
     page: String,
     summary: String,
-    items: Vec<Value>,
+    points: Vec<Point>,
     /// What stands on the sheet and is in no size.
     pub asides: Vec<Aside>,
 }
@@ -57,7 +80,7 @@ impl Report {
                 String::new()
             },
             summary: String::new(),
-            items: Vec::new(),
+            points: Vec::new(),
             asides: Vec::new(),
         };
         if page.font_missing {
@@ -87,16 +110,15 @@ impl Report {
         out
     }
 
-    /// One message, in more than one row when it is too long for one: nothing of it is cut off.
-    fn add(&mut self, severity: &str, code: &str, row: &str, behind: &str) {
+    fn add(&mut self, severity: &'static str, code: &'static str, text: &str, behind: &str) {
         // SolidCraft opens no design whose report has an empty message.
-        let behind = if behind.is_empty() { row } else { behind };
-        for (i, title) in split(&short(row, LONG), ROW).into_iter().enumerate() {
-            let message = if i == 0 { behind } else { "It goes on." };
-            self.items.push(json!({
-                "severity": severity, "code": code, "title": title, "subject": "", "message": short(message, LONG),
-            }));
-        }
+        let behind = if behind.is_empty() { text } else { behind };
+        self.points.push(Point {
+            severity,
+            code,
+            text: short(text, LONG),
+            behind: short(behind, LONG),
+        });
     }
 
     fn aside(&mut self, wanted: fn(Topic) -> bool) {
@@ -113,22 +135,23 @@ impl Report {
         }
     }
 
-    fn said(&mut self, said: &Said) {
+    fn unused(&mut self, said: &Said) {
         for [size, why] in &said.unused {
             let row = format!("The size \"{size}\": {why}");
             self.add(LEFT, "unused", &row, "Nothing was made from it.");
         }
-        self.aside(|_| true);
-        for [row, more] in &said.about {
-            self.add(LOOK, "drawing", row, more);
-        }
     }
 
-    /// Each doubtful size with its value and what is asked about it.
-    fn checks(&mut self, params: &Params) {
+    /// Also each doubtful size with its value and what is asked about it: these are the first that begin with "Note".
+    fn said(&mut self, said: &Said, params: &Params) {
+        self.unused(said);
         for [row, more] in &params.checks {
             self.add(LOOK, "check", row, more);
         }
+        for [row, more] in &said.about {
+            self.add(LOOK, "drawing", row, more);
+        }
+        self.aside(|_| true);
     }
 
     fn left(&mut self, not: &[String]) {
@@ -139,23 +162,30 @@ impl Report {
         }
     }
 
-    /// `all`: what to do when there is no point below; `some`: when there is one.
-    fn next(&mut self, how: &str, all: &str, some: &str) {
-        let next = if self.items.is_empty() { all } else { some };
-        self.summary = format!("{}{how} Next: {next}.", self.page);
+    /// `all`: what to do when there is no point below; `some`: when there is one. SolidCraft shows all that is left out before the
+    /// questions, so the first line has their number.
+    fn next(&mut self, how: &str, params: &Params, all: &str, some: &str) {
+        let next = if self.points.is_empty() { all } else { some };
+        let sizes = params.all.len();
+        let doubt = match params.doubtful {
+            0 => String::new(),
+            1 => format!(" 1 of its {sizes} sizes is doubtful: look for \"Check\" below."),
+            n => format!(" {n} of its {sizes} sizes are doubtful: look for \"Check\" below."),
+        };
+        self.summary = format!("{}{how}{doubt} Next: {next}.", self.page);
     }
 
     /// The person wants to see the sizes first.
     pub fn review(&mut self, said: &Said, params: &Params, not: &[String]) {
         self.left(not);
-        self.said(said);
-        self.checks(params);
+        self.said(said, params);
         let how = match params.all.len() {
             1 => "The sheet is open, with 1 size in Parameters and no part.".to_string(),
             n => format!("The sheet is open, with {n} sizes in Parameters and no part."),
         };
         self.next(
             &how,
+            params,
             "check each size against the sheet",
             "check the points below against the sheet",
         );
@@ -163,8 +193,7 @@ impl Report {
 
     pub fn part(&mut self, said: &Said, built: &Built) {
         self.left(&built.not);
-        self.said(said);
-        self.checks(&built.params);
+        self.said(said, &built.params);
         for text in &built.assumed {
             if let Some(row) = assumed(text, &built.params) {
                 self.add(LOOK, "assumed", &row, &format!("{}.", large(text)));
@@ -172,22 +201,40 @@ impl Report {
         }
         self.next(
             "The part is built, but nobody has checked it yet.",
+            &built.params,
             "compare it with the sheet beside it",
             "check the points below against the sheet beside it",
         );
     }
 
-    /// The sheet is there, and no part: why, and what to do.
-    pub fn no_part(&mut self, why: &Why) {
-        let (said, next) = plain(&why.rule);
+    /// The sheet is there, and no part: why, and what to do. `said`: when the sizes were read.
+    pub fn no_part(&mut self, why: &Why, said: Option<&Said>) {
+        let (mut reason, next) = plain(&why.rule);
+        let unread = unread(&self.asides);
+        if reason == NO_THICKNESS && unread.iter().any(|t| is_thickness(t)) {
+            reason = "the text that says how thick it is was not used".into();
+        }
         let more = [why.about.as_str(), &why.more, next.more()].map(str::trim);
         let more: Vec<&str> = more.into_iter().filter(|m| !m.is_empty()).collect();
-        self.add(LEFT, "part", &format!("No part: {said}."), &more.join(" "));
+        self.add(
+            LEFT,
+            "part",
+            &format!("No part: {reason}."),
+            &more.join(" "),
+        );
         // A list of all views is no row.
         let about = why.about.split("; on the sheet are ").next();
         let about = about.unwrap_or_default().trim_end_matches('.');
         if !about.is_empty() && !about.contains("on the sheet are ") {
             self.add(LOOK, "about", &format!("Look here: {about}"), "");
+        }
+        // A size that was found and cannot be used can be the very one that the part needs.
+        if let Some(said) = said {
+            self.unused(said);
+        }
+        for text in &unread {
+            let row = format!("The text \"{text}\": is it a size? It was not read as one");
+            self.add(LEFT, "unread", &row, "The part may need it.");
         }
         // These can be the reason. The others are about a part that is there.
         self.aside(|topic| {
@@ -200,13 +247,44 @@ impl Report {
         self.summary = format!("{}There is no part yet. Next: {}", self.page, next.said());
     }
 
-    pub fn json(mut self) -> Value {
-        if self.items.len() > MOST {
-            let more = self.items.len() - MOST;
-            self.items.truncate(MOST);
-            let row = format!("{more} more points: this sheet has too many to list");
-            self.add(LEFT, "more", &row, "Look at the drawing itself.");
+    /// So many points that the rest fits, the last ones first.
+    fn cut(&mut self) {
+        let long = |p: &Point| split(&p.text, ROW).len();
+        let mut rows: usize = self.points.iter().map(long).sum();
+        let before = self.points.len();
+        for turn in [0, 1] {
+            for i in (0..self.points.len()).rev() {
+                if rows <= MOST {
+                    break;
+                }
+                if self.points[i].cut() == Some(turn) {
+                    rows -= long(&self.points.remove(i));
+                }
+            }
         }
-        json!({"summary": self.summary, "items": self.items})
+        let row = match before - self.points.len() {
+            0 => return,
+            1 => "1 more point: this sheet has too many to list".to_string(),
+            n => format!("{n} more points: this sheet has too many to list"),
+        };
+        self.add(LEFT, "more", &row, "Look at the drawing itself.");
+    }
+
+    pub fn json(mut self) -> Value {
+        self.cut();
+        let mut items = Vec::new();
+        let mut there = HashSet::new();
+        for p in &self.points {
+            for (i, title) in fresh(&p.text, ROW, p.severity, &mut there)
+                .into_iter()
+                .enumerate()
+            {
+                let message = if i == 0 { &p.behind } else { "It goes on." };
+                items.push(json!({
+                    "severity": p.severity, "code": p.code, "title": title, "subject": "", "message": message,
+                }));
+            }
+        }
+        json!({"summary": self.summary, "items": items})
     }
 }

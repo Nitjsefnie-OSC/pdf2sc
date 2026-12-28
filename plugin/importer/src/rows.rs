@@ -4,6 +4,7 @@
 use crate::part::Params;
 use pdf2sc_plugin::build::frame::of_the_sheet;
 use pdf2sc_reader::sizes::{Aside, Topic};
+use std::collections::HashSet;
 
 /// In rows of at most so many letters, between words where that is possible. A row that goes on ends with "...".
 pub fn split(text: &str, most: usize) -> Vec<String> {
@@ -20,6 +21,25 @@ pub fn split(text: &str, most: usize) -> Vec<String> {
     }
     out.push(rest.into_iter().collect());
     out
+}
+
+/// The same, cut at another place when a row of it is there already: SolidCraft makes one row with a number of two that are equal,
+/// and the ends of two long notes would stand there without their beginnings.
+pub fn fresh(
+    text: &str,
+    most: usize,
+    severity: &'static str,
+    there: &mut HashSet<(&'static str, String)>,
+) -> Vec<String> {
+    let mut rows = split(text, most);
+    if rows.len() > 1 {
+        let is_new =
+            |rows: &Vec<String>| rows.iter().all(|r| !there.contains(&(severity, r.clone())));
+        let mut other = (most / 2..=most).rev().map(|most| split(text, most));
+        rows = other.find(is_new).unwrap_or(rows);
+    }
+    there.extend(rows.iter().map(|r| (severity, r.clone())));
+    rows
 }
 
 /// With a large letter at its beginning.
@@ -96,6 +116,45 @@ pub fn of_topic(aside: &Aside) -> Vec<String> {
     aside.each.iter().map(row).collect()
 }
 
+/// Does it say how thick the part is (8 THK)?
+pub fn is_thickness(text: &str) -> bool {
+    let text = text.to_uppercase();
+    text.contains(|c: char| c.is_ascii_digit()) && (text.contains("THK") || text.contains("THICK"))
+}
+
+/// Texts that are in no size, and can be the one that a part lacks: a number with a letter in the place of a digit (5.0O0), or how
+/// thick it is. The number of a note (2.), a date and a plain number of a table are none.
+pub fn unread(asides: &[Aside]) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in asides {
+        let is_note = a.topic == Topic::Notes;
+        if !is_note && a.topic != Topic::Marks {
+            continue;
+        }
+        let texts = a.each.iter().map(|e| &e[0]);
+        let texts = texts.filter(|t| is_thickness(t) || is_like_a_number(t, is_note));
+        out.extend(texts.cloned());
+    }
+    out
+}
+
+/// `plain`: also one without a wrong letter.
+fn is_like_a_number(text: &str, plain: bool) -> bool {
+    const WRONG: &str = "OQILSBZ?";
+    let text = text.trim().to_uppercase();
+    let number = text.trim_end_matches(['.', ')']);
+    let is_listed = number.len() < text.len() && number.chars().all(|c| c.is_ascii_digit());
+    let is_date = text.matches('/').count() > 1;
+    let is_known = |c: char| {
+        c.is_ascii_digit() || WRONG.contains(c) || "R\u{d8}.,/+-\u{b1}\u{b0}\"' ()".contains(c)
+    };
+    text.contains(|c: char| c.is_ascii_digit())
+        && text.chars().all(is_known)
+        && !is_listed
+        && !is_date
+        && (plain || text.contains(|c| WRONG.contains(c)))
+}
+
 /// What the builder did not use. None for the frame of the sheet and small marks: they are never a part of the shape.
 pub fn left(text: &str) -> Option<String> {
     if of_the_sheet(text) {
@@ -166,6 +225,63 @@ mod tests {
             assert_eq!(bare(&rows.concat()), bare(text));
         }
         assert_eq!(split(long, 68).len(), 2);
+    }
+
+    #[test]
+    fn a_number_that_was_not_read_as_a_size_is_found() {
+        let of = |topic, text: &str| {
+            unread(&[Aside {
+                topic,
+                text: String::new(),
+                each: vec![[text.into(), String::new()]],
+            }])
+        };
+        for text in [
+            "5.0O0",
+            "1O",
+            "8?",
+            "\u{d8}1O",
+            "3 I/2",
+            "8 THK",
+            ".25 THICK",
+        ] {
+            assert_eq!(of(Topic::Notes, text), [text]);
+            assert_eq!(of(Topic::Marks, text), [text]);
+        }
+        assert_eq!(of(Topic::Notes, "12"), ["12"]);
+        assert!(of(Topic::Marks, "12").is_empty(), "a table has many");
+        for text in [
+            "2.",
+            "10.",
+            "3)",
+            "2/28/2013",
+            "DOD-STD-00100D(AR)",
+            "BREAK SHARP EDGES 0.5 MAX",
+            "SOS",
+            "THICK COAT",
+        ] {
+            assert!(of(Topic::Notes, text).is_empty(), "{text}");
+        }
+    }
+
+    #[test]
+    fn two_long_texts_that_begin_alike_share_no_row() {
+        let begin = "ALL SURFACES OF THIS PART ARE TO BE CLEANED AND PAINTED BY THE SHOP IN";
+        let mut there = HashSet::new();
+        let mut all = Vec::new();
+        for end in ["RED", "BLUE", "A COLOR THAT THE CUSTOMER SAYS"] {
+            let text = format!("{begin} {end}");
+            let rows = fresh(&text, 68, "dropped", &mut there);
+            assert!(rows.iter().all(|r| r.chars().count() <= 68), "{rows:?}");
+            let bare = |t: &str| t.replace(['\u{2026}', ' '], "");
+            assert_eq!(bare(&rows.concat()), bare(&text));
+            all.extend(rows);
+        }
+        let once: HashSet<&String> = all.iter().collect();
+        assert_eq!(once.len(), all.len(), "{all:#?}");
+        // One that is there twice as a whole is counted by SolidCraft, and that is right.
+        assert_eq!(fresh("short", 68, "dropped", &mut there), ["short"]);
+        assert_eq!(fresh("short", 68, "dropped", &mut there), ["short"]);
     }
 
     /// The texts are those that the builder makes (over.rs, beside.rs, frame.rs).

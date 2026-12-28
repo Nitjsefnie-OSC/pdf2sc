@@ -132,6 +132,103 @@ fn a_text_that_nobody_sees_is_said() {
     is_said(&more, "unseen", &["1 text that nobody can see"]);
 }
 
+/// More notes than the report has rows: notes are cut off and counted, and never a question about a size.
+#[test]
+fn a_full_report_has_each_question() {
+    let note = |i: usize| {
+        let (x, y) = (890 + 50 * (i % 6), 200 + 12 * (i / 6));
+        let name = |n: usize| char::from(b'A' + u8::try_from(n).expect("a letter"));
+        let words = format!("PAINT {}{}", name(i / 26), name(i % 26));
+        format!("\nBT /F1 5 Tf 1 0 0 1 {x} {y} Tm ({words}) Tj ET")
+    };
+    let notes: String = (0..245).map(note).collect();
+    let checks = |items: &[[String; 2]]| -> Vec<String> {
+        let all = items.iter().filter(|i| i[0] == "check");
+        all.map(|i| i[1].clone()).collect()
+    };
+    for ((_, few), (summary, items)) in reports("").into_iter().zip(reports(&notes)) {
+        assert!(checks(&few).len() > 3);
+        assert_eq!(checks(&few), checks(&items));
+        assert!(
+            summary.contains("sizes are doubtful: look for"),
+            "{summary}"
+        );
+        assert!(items.len() <= 201, "{}", items.len());
+        let named = items.iter().filter(|i| i[1].contains("PAINT ")).count();
+        let more = items.iter().find(|i| i[0] == "more").expect("a row");
+        assert_eq!(
+            more[1],
+            format!(
+                "{} more points: this sheet has too many to list",
+                245 - named
+            )
+        );
+        let first = items.iter().filter(|i| i[0] == "unused").count();
+        assert_eq!(first, few.iter().filter(|i| i[0] == "unused").count());
+    }
+}
+
+/// The 5.000 is there with an O in the place of a zero: it is not missing on the drawing, and it is named.
+#[test]
+fn a_size_that_cannot_be_read_is_named_when_there_is_no_part() {
+    let mut bytes = sheet();
+    let find = |what: &[u8]| bytes.windows(what.len()).position(|w| w == what);
+    let at = find(b"(5.000) Tj").expect("the size");
+    bytes[at + 4] = b'O';
+    let mut host = StandIn::new(&built_from(sheet()).solid);
+    let report = open(bytes, "x.pdf", Want::Model, &mut host)
+        .expect("opened")
+        .report;
+    let items = report["items"].as_array().expect("items");
+    let rows: Vec<&str> = items.iter().filter_map(|i| i["title"].as_str()).collect();
+    assert!(rows[0].starts_with("No part: "), "{rows:#?}");
+    assert!(!rows[0].contains("missing"), "{rows:#?}");
+    assert!(
+        rows.contains(&"The text \"5.0O0\": is it a size? It was not read as one"),
+        "{rows:#?}"
+    );
+}
+
+/// The plate has one view. When a note says how thick it is, the report does not say that the drawing lacks it.
+#[test]
+fn a_thickness_in_a_note_is_named() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/drawings/01-plate.pdf"
+    );
+    let bytes = std::fs::read(path).expect("the drawing");
+    let old = b"2. ALL HOLES THROUGH";
+    let at = bytes
+        .windows(old.len())
+        .position(|w| w == old)
+        .expect("a note");
+    let mut thick = bytes.clone();
+    thick[at..at + old.len()].copy_from_slice(b"8 THK               ");
+    let mut host = StandIn::new(&built_from(sheet()).solid);
+    let mut rows = |bytes| -> Vec<String> {
+        let report = open(bytes, "x.pdf", Want::Model, &mut host)
+            .expect("opened")
+            .report;
+        let items = report["items"].as_array().expect("items").iter();
+        items
+            .filter_map(|i| i["title"].as_str().map(String::from))
+            .collect()
+    };
+    assert_eq!(
+        rows(bytes)[0],
+        "No part: the drawing does not say how thick it is."
+    );
+    let said = rows(thick);
+    assert_eq!(
+        said[0],
+        "No part: the text that says how thick it is was not used."
+    );
+    assert_eq!(
+        said[1],
+        "The text \"8 THK\": is it a size? It was not read as one"
+    );
+}
+
 /// Nothing is said of a sheet that does not have it.
 #[test]
 fn only_what_is_there_is_said() {

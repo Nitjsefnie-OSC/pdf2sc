@@ -49,6 +49,8 @@ pub struct Params {
     values: Vec<f64>,
     /// Those that are marked "check this": the row of the report for each question, and all of it.
     pub checks: Vec<[String; 2]>,
+    /// How many are marked so: one size can have more than one question.
+    pub doubtful: usize,
 }
 
 pub struct Built {
@@ -94,6 +96,7 @@ fn params(
         // A size that is no parameter has no value: a formula that needs one is found out.
         values: vec![f64::NAN; rows.len()],
         checks: Vec::new(),
+        doubtful: 0,
     };
     for (i, row) in rows.iter().enumerate() {
         if wanted.is_some_and(|w| !w.contains(&i)) {
@@ -126,6 +129,7 @@ fn params(
         let comment = if why.is_empty() {
             mark.to_string()
         } else {
+            out.doubtful += 1;
             let whole: Vec<&str> = why.iter().map(|q| q.whole.as_str()).collect();
             let whole = whole.join(" ");
             let name = call.args["name"].as_str().unwrap_or_default();

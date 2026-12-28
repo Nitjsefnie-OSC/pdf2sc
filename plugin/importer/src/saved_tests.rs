@@ -156,3 +156,32 @@ fn a_hole_of_a_flat_sheet_goes_through_and_is_asked() {
     let marked: Vec<&str> = comments.filter(|c| c.starts_with("check this: ")).collect();
     assert!(marked.len() == 1 && marked[0].contains("Ø20"), "{marked:?}");
 }
+
+/// As on every other sheet, a thickness that is only for reference does not count on a flat one: it is asked, and what is typed
+/// makes the part (#200).
+#[test]
+fn a_thickness_of_a_flat_part_for_reference_is_asked() {
+    let bytes = flat(|sizes| {
+        let thick = sizes.iter_mut().find(|d| d["name"] == "thickness");
+        thick.expect("the thickness")["role"] = json!("reference");
+    });
+    let (design, summary, _) = open(&bytes, &json!({}));
+    assert_eq!(design["features"], json!([]), "no part");
+    assert!(
+        summary.ends_with("open this file again and type its thickness."),
+        "{summary}"
+    );
+    let solid = solid(&bytes, Some(7.0));
+    let volume = solid.volume();
+    assert!((volume / (AREA * 7.0) - 1.0).abs() < 1e-4, "{volume}");
+    let typed = json!({"thickness": 7}).to_string();
+    let out = saved::open(&bytes, &typed, &mut StandIn::new(&solid)).expect("opened");
+    let (_, summary, rows) = said(&out.design, &out.report);
+    assert!(summary.starts_with("The part is built"), "{summary}");
+    let row = "Thickness 7 mm: you typed it, no size says it";
+    assert!(rows.iter().any(|r| r == row), "{rows:#?}");
+    assert!(
+        !rows.iter().any(|r| r.contains("was not used")),
+        "{rows:#?}"
+    );
+}

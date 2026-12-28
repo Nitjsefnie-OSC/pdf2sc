@@ -15,6 +15,8 @@ use super::sides::toward;
 use super::steps::{Cut, How, Script};
 use super::{Draft, Given, Res, corners::Side, stop};
 use crate::file::{Dimension, File, Kind};
+use crate::general;
+use crate::holds::role;
 use serde_json::Value;
 
 /// What the web page calls the size that no view shows. A person who adds it by hand gets "plate thickness" as the example there.
@@ -46,9 +48,16 @@ pub fn is_thickness(d: &Dimension) -> bool {
     d.kind == Kind::Length && d.points.is_empty() && is_named
 }
 
+/// Whether this size says how thick the part is. One that is only for reference does not count
+/// (docs/decisions/188-asked-in-solidcraft.md).
+pub fn says_thickness(d: &Dimension) -> bool {
+    is_thickness(d) && !matches!(role(d), Some(general::Role::Reference))
+}
+
 /// Whether the file is one of a flat part: it says how thick it is, and has the lines of one kind only.
 pub fn is_flat(file: &File, groups: &[Group]) -> bool {
-    file.dimensions.iter().filter(|d| is_thickness(d)).count() == 1 && groups.len() == 1
+    let thick = file.dimensions.iter().filter(|d| says_thickness(d));
+    thick.count() == 1 && groups.len() == 1
 }
 
 /// The corners, when the lines are one closed way of straight edges.
@@ -128,8 +137,9 @@ pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> 
     let mut ties: Vec<(Tie, Known)> = Vec::new();
     let mut named: Vec<usize> = Vec::new();
     let mut thick = None;
-    // Those for reference last: a place goes by one of them only when nothing else gives it.
+    // Those for reference last: a place goes by one of them only when nothing else gives it, and the thickness never does.
     let for_reference = all.aside.iter().filter(|s| s.1).map(|s| &s.0);
+    let for_reference = for_reference.filter(|s| !s.points.is_empty());
     for s in all.used.iter().chain(for_reference) {
         if is_round(s) {
             continue;

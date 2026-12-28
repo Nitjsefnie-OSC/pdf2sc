@@ -43,12 +43,9 @@ fn not_said(file: &File) -> [String; 2] {
 
 impl Without {
     pub fn new(read: Read) -> Self {
-        let mut sketches = Sketches::new(&read.file);
         // Such a question is only about the unit.
         let unit_doubt = read.doubts.values().flatten().any(|q| q.of_all);
-        if let Some(sketches) = sketches.as_mut().filter(|_| unit_doubt) {
-            sketches.doubt();
-        }
+        let sketches = Sketches::new(&read.file, unit_doubt);
         // Without a size nothing is as large as the unit says.
         let has_sizes = read.file.dimensions.iter().any(|d| d.value.is_some());
         let unit = read.unit.clone();

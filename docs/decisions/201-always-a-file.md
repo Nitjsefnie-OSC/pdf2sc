@@ -19,7 +19,7 @@ Most drawings of strangers give no part. Until now the importer then showed the 
 1. **The sizes say it:** two or more agree with their lines, and they are more than half. Then a view is sure when most of its own sizes agree too, or when it has none and lines up with a view that is sure.
 2. **Else** the known length of the file, then the scale in the title block, then the paper at 1:1. No view is sure then.
 
-**No view is sure while the unit is not known,** also when it is only likely by its signs or was filled in as last time: in a wrong unit the sizes agree with each other just as well, and all is 25.4 times too large or too small. The report has a row about the unit then. A unit that a person chose against the drawing counts as not known here.
+**No view is sure while the unit is not known,** also when it is only likely by its signs or was filled in as last time: in a wrong unit the sizes agree with each other just as well, and all is 25.4 times too large or too small. The report has a row about the unit then. A unit that a person chose against the drawing counts as not known here, in the importer and on the page: the drawing names the other one, both, or one that is not read, such as centimeters. That is so too when the choice was made on another page of the same PDF.
 
 A size speaks for the scale of a view only when its ends are at places of that view. Any other size near it can only speak against it.
 

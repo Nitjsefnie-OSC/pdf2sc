@@ -10,7 +10,7 @@ use pdf2sc_plugin::sketches::{Sketches, title};
 use serde_json::{Value, json};
 
 fn sketches(file: &Value) -> Option<Sketches> {
-    Sketches::new(&read(file.to_string().as_bytes()).ok().unwrap())
+    Sketches::new(&read(file.to_string().as_bytes()).ok().unwrap(), false)
 }
 
 /// The name of each sketch, and how wide and high its lines are.
@@ -132,6 +132,18 @@ fn no_view_is_sure_while_nobody_has_said_the_unit() {
     is(&views(&file)[0], false, [100.0, 60.0]);
 }
 
+/// Who chose the unit does not count then: the drawing says something else.
+#[test]
+fn no_view_is_sure_when_the_drawing_speaks_against_the_unit() {
+    let mut file = block().file();
+    for from in ["person", "drawing"] {
+        file["drawing"]["unit_from"] = json!(from);
+        let file = read(file.to_string().as_bytes()).ok().unwrap();
+        let unsure = |against| Sketches::new(&file, against).unwrap().unsure();
+        assert_eq!([unsure(false), unsure(true)], [0, 2], "{from}");
+    }
+}
+
 /// The importer hands over all lines of a page. Without a limit these would be compared with each other for minutes.
 #[test]
 fn a_view_full_of_dashed_lines_is_no_sketch_and_ends_soon() {
@@ -150,7 +162,7 @@ fn a_view_full_of_dashed_lines_is_no_sketch_and_ends_soon() {
         };
         let dashed = kind(0.7, Dash::Dash, (0..n).map(at).collect());
         file.drawing.lines = New::says(vec![kind(1.4, Dash::None, block().solid), dashed]);
-        Sketches::new(&file).unwrap()
+        Sketches::new(&file, false).unwrap()
     };
     assert_eq!(with(3000).count(), 2);
     let left = with(60_000).features(5);

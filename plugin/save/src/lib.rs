@@ -149,11 +149,13 @@ fn unchecked(params: &mut part::Params, open: &[usize]) {
     }
 }
 
-/// For a file whose sizes make no part. None when it has neither a view nor a size.
-pub fn without(mut file: File, mut doubts: Doubts) -> Option<Without> {
+/// For a file whose sizes make no part. None when it has neither a view nor a size. `against`: something on the drawing speaks
+/// against its unit.
+pub fn without(mut file: File, mut doubts: Doubts, against: bool) -> Option<Without> {
     let open: Vec<usize> = confirmed(&mut file).into_iter().collect();
     doubts.retain(|_, why| !why.is_empty());
-    let (sketches, sheet) = (Sketches::new(&file), design::Paper::new(&file));
+    let sketches = Sketches::new(&file, against);
+    let sheet = design::Paper::new(&file);
     let title = title(file.drawing.file_name.as_deref());
     let mut params = part::review(read(file, &doubts)).ok().map(|r| r.0);
     if let Some(params) = &mut params {

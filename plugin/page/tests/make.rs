@@ -165,6 +165,27 @@ fn no_part(file: &Value) {
     assert!(sizes > 0 && !features.is_empty());
 }
 
+/// The person has chosen the unit, and the drawing says another one: the page hands that over, for the file does not have it.
+#[test]
+fn a_unit_against_the_drawing_makes_no_sketch_sure() {
+    let mut file = answered();
+    set(
+        &mut file["dimensions"][2],
+        json!({"value": 17, "text": "Ø17"}),
+    );
+    file["drawing"]["unit_from"] = json!("person");
+    for (against, unsure, start) in [
+        (false, 0, "View 1 (no part)"),
+        (true, 1, "check this: size of view 1 (no part)"),
+    ] {
+        let asked = json!({"file": file, "against_unit": against}).to_string();
+        let said = look(asked.as_bytes());
+        assert_eq!(said["instead"]["unsure"], unsure, "{said}");
+        let design = design(asked.as_bytes(), &[]);
+        assert_eq!(design["features"][0]["name"], start);
+    }
+}
+
 #[test]
 fn the_shop_sheet_needs_no_answer() {
     let mut file = shop();

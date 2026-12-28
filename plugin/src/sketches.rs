@@ -107,8 +107,9 @@ fn outline<'a>(groups: &'a [Group], sizes: &[Given]) -> Option<&'a Group> {
 }
 
 impl Sketches {
-    /// None when the file has no lines that make a view.
-    pub fn new(file: &File) -> Option<Self> {
+    /// None when the file has no lines that make a view. `against`: something on the drawing speaks against the unit of the file,
+    /// or it is only a guess. Then no view is sure, whoever chose the unit. The file does not say it, so who calls has to.
+    pub fn new(file: &File, against: bool) -> Option<Self> {
         let d = &file.drawing;
         let turn = Turn::new(d.turn).ok()?;
         let groups = groups(d, &turn);
@@ -136,7 +137,7 @@ impl Sketches {
             }
         }
         // In a wrong unit the sizes agree with each other just as well.
-        let known = known.is_some() && is_known(file);
+        let known = known.is_some() && is_known(file) && !against;
         let own = |i: usize| known && votes[i].0 > 0 && 2 * votes[i].0 > votes[i].1;
         let sure = |i: usize| {
             let beside = |k: usize| own(k) && line_up(&shapes[k].bounds, &shapes[i].bounds);
@@ -164,11 +165,6 @@ impl Sketches {
             .filter(|v| v.many() <= MOST)
             .collect();
         (!views.is_empty()).then_some(Sketches { views, by, page })
-    }
-
-    /// For a drawing that speaks against its unit, or does not name it: then no view is sure.
-    pub fn doubt(&mut self) {
-        self.views.iter_mut().for_each(|v| v.sure = false);
     }
 
     pub fn count(&self) -> usize {

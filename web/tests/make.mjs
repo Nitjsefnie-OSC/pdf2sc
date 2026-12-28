@@ -4,8 +4,9 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readdir, writeFile } from "node:fs/promises";
+import { readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { pdf } from "./files.mjs";
 import { fits, test } from "./hands.mjs";
 import { drawing, person, PHONE, root, settled, visible, WIDE } from "./part.mjs";
 
@@ -173,6 +174,79 @@ await test("an unknown unit is the first question", WIDE, async (h) => {
   assert.match(await settled(h, now), /^How thick is the part\?/);
   assert.equal(await h.text("make-label"), "Thickness in millimeters");
   assert.match(await h.run(`${h.id("make-unused")}.innerText`), /"3 SIDES"/);
+});
+
+// Two views that are not in line, so they make no part, with a page for each of `words`. All sizes agree with their lines, in
+// each unit.
+function twoViews(...words) {
+  const across = (x, y, long) => `BT /F1 10 Tf ${x + long / 2 - 8} ${y + 3} Td (${long}) Tj ET 0.5 w ${x} ${y} m ${x + long} ${y} l S ${x} ${y} m ${x + 9} ${y + 1.5} l ${x + 9} ${y - 1.5} l f ${x + long} ${y} m ${x + long - 9} ${y + 1.5} l ${x + long - 9} ${y - 1.5} l f`;
+  const up = (x, y, long) => `BT /F1 10 Tf 0 1 -1 0 ${x - 3} ${y + long / 2 - 8} Tm (${long}) Tj ET 0.5 w ${x} ${y} m ${x} ${y + long} l S ${x} ${y} m ${x + 1.5} ${y + 9} l ${x - 1.5} ${y + 9} l f ${x} ${y + long} m ${x + 1.5} ${y + long - 9} l ${x - 1.5} ${y + long - 9} l f`;
+  const view = (x, y, wide, high) => `1.4 w ${x} ${y} ${wide} ${high} re S ${across(x, y - 30, wide)} ${up(x - 30, y, high)}`;
+  const content = (say) => Buffer.from(`${view(80, 80, 200, 100)} ${view(400, 250, 120, 80)} BT /F1 8 Tf 350 30 Td (${say}) Tj ET`);
+  const page = (i) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 400] /Contents ${5 + 2 * i} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`;
+  return pdf([
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Kids [${words.map((_, i) => `${4 + 2 * i} 0 R`).join(" ")}] /Count ${words.length} >>`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ...words.flatMap((say, i) => [page(i), ["", content(say)]]),
+  ]);
+}
+const pressUnit = (h, unit) => h.run(`document.querySelector('[name="unit"][value="${unit}"]').click()`);
+// The page says how sure the two sketches are, and the saved file says the same in their names.
+async function sketches(h, sure) {
+  const marked = " The scale of the sketches is not sure: they are marked \"check this:\".";
+  await h.until(`${h.id("make-instead")}.textContent.startsWith("You can save the 2 views as sketches") && ${h.id("make-instead")}.textContent.endsWith(${JSON.stringify(marked)}) === ${!sure}`);
+  const name = `NOT A FINISHED PART ${h.stem}.sc`;
+  await rm(join(h.out, name), { force: true });
+  await h.click("make-save");
+  const saved = (await h.downloaded(name)).toString("latin1");
+  const names = [1, 2].map((n) => (sure ? `"View ${n} (no part)"` : `"check this: size of view ${n} (no part)"`));
+  assert.deepEqual(names.map((n) => saved.includes(n)), [true, true]);
+  assert.equal(saved.includes('"check this: size of view'), !sure);
+}
+
+await test("sketches in a unit that the drawing does not have", WIDE, async (h) => {
+  await h.choose(await h.file("cm.pdf", twoViews("DIMENSIONS IN CENTIMETERS")));
+  const now = await settled(h);
+  assert.match(now, /^Are the sizes in millimeters or in inches\?/);
+  await h.run(`document.querySelector("#make-choices button").click()`);
+  assert.match(await settled(h, now), /^No part can be made/);
+  await sketches(h, false);
+  await h.picture("centimeters");
+});
+
+async function otherUnit(h, own, other, words) {
+  await h.choose(await h.file("sheet.pdf", twoViews(`DIMENSIONS IN ${words}`)));
+  await settled(h);
+  await sketches(h, true);
+  await pressUnit(h, other);
+  await sketches(h, false);
+  await pressUnit(h, own);
+  await sketches(h, true);
+}
+await test("sketches of a sheet in mm with inches chosen", WIDE, (h) => otherUnit(h, "mm", "inch", "MILLIMETERS"));
+await test("sketches of a sheet in inches with mm chosen", WIDE, (h) => otherUnit(h, "inch", "mm", "INCHES"));
+
+await test("sketches in the unit of another page", WIDE, async (h) => {
+  await h.choose(await h.file("pages.pdf", twoViews("DIMENSIONS IN MILLIMETERS", "DIMENSIONS IN INCHES")));
+  await settled(h);
+  await pressUnit(h, "mm"); // the person says what the first page says too
+  await sketches(h, true);
+  await h.run(`{ const e = ${h.id("page")}; e.value = "2"; e.dispatchEvent(new Event("change")); }`);
+  await h.until(`${h.id("ask")}.open || ${h.id("page")}.value === "2"`);
+  if (await h.run(`${h.id("ask")}.open`)) await h.click("ask-yes");
+  await h.until(`${h.id("page")}.value === "2" && !${h.id("view")}.inert`);
+  await sketches(h, false);
+  await pressUnit(h, "inch");
+  await sketches(h, true);
+});
+
+await test("sketches of a sheet that names both units", WIDE, async (h) => {
+  await h.choose(await h.file("both.pdf", twoViews("DIMENSIONS IN MM   TOLERANCES IN INCHES")));
+  const now = await settled(h);
+  await h.run(`document.querySelector("#make-choices button").click()`);
+  await settled(h, now);
+  await sketches(h, false);
 });
 
 // The unit is changed in step 1 after the thickness was typed: the part stays as thick as the person said (#206).

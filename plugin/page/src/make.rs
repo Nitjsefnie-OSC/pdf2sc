@@ -30,6 +30,9 @@ struct Asked {
     /// The person has said that what is drawn in the middle is not meant to be there.
     #[serde(default)]
     not_in_the_middle: bool,
+    /// Something on the drawing speaks against the unit of the file, also when the person chose it (web/page/unit.js).
+    #[serde(default)]
+    against_unit: bool,
 }
 
 fn cannot(rule: &str, about: String, advice: String, sizes: &[usize]) -> Value {
@@ -178,7 +181,7 @@ fn instead(bytes: &[u8], said: &Value) -> Option<Without> {
     }
     let asked: Asked = serde_json::from_slice(bytes).ok()?;
     let file = file::read(asked.file.to_string().as_bytes()).ok()?;
-    without(file, asked.doubts)
+    without(file, asked.doubts, asked.against_unit)
 }
 
 /// `state` is one of:

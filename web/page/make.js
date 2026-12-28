@@ -12,7 +12,7 @@ import { showScale } from "./scale.js";
 import { download, openSize, stem } from "./save.js";
 import schemas from "./schema.js";
 import { drawingOf } from "./sheet-picture.js";
-import { remember, WORDS } from "./unit.js";
+import { isAgainst, remember, WORDS } from "./unit.js";
 import { ofThickness, unused } from "./unused.js";
 import { parseValue, plain, showShort, unitSign } from "./values.js";
 import { nextId } from "./views.js";
@@ -45,7 +45,7 @@ function question() {
     const why = doubt(before.has(id) ? { ...d, words: before.get(id) } : d, work.drawing, reading);
     if (why && d.kind !== "note") doubts[i] = [`${why.text}.`];
   });
-  return JSON.stringify({ file, doubts, not_in_the_middle: notInTheMiddle });
+  return JSON.stringify({ file, doubts, not_in_the_middle: notInTheMiddle, against_unit: isAgainst(work.drawing, app.result) });
 }
 
 function button(text, press) {

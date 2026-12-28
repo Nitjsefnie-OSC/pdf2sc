@@ -41,6 +41,13 @@
               "description": "Create the model: the part is built at once, and each doubtful size says \"check this\" in Parameters. Review first: the sizes are in Parameters, and no part is built.",
               "enum": ["Create the model", "Review first"],
               "default": "Create the model"
+            },
+            "unit": {
+              "type": "string",
+              "title": "Unit",
+              "description": "From the drawing: what the drawing says, or what its numbers, tolerances, threads and scale show. Choose inches or millimeters when a drawing does not say it.",
+              "enum": ["From the drawing", "Inches", "Millimeters"],
+              "default": "From the drawing"
             }
           }
         }

@@ -33,7 +33,9 @@ fn built(typed: Answers) -> Built {
         pages: 1,
     };
     let sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
-    let read = read(&page, &sizes, &source).expect("read");
+    let read = read(&page, &sizes, &source, None)
+        .map_err(|w| w.rule)
+        .expect("read");
     let read = answered(read, typed, &[]).map_err(|w| w.rule);
     part(read.expect("enough")).expect("a part")
 }
@@ -113,6 +115,7 @@ fn a_saved_file_gives_the_part_without_a_sheet() {
         file: sizes,
         doubts: Default::default(),
         unused: Vec::new(),
+        unit: None,
         about: Vec::new(),
     };
     let built = part(read).map_err(|w| w.rule).expect("a part");

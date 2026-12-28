@@ -141,8 +141,9 @@ fn params(
             let whole = whole.join(" ");
             let name = call.args["name"].as_str().unwrap_or_default();
             // That the name of a section stands near it is asked only when nothing else is.
-            let only_mild = why.iter().all(|q| q.mild);
-            for q in why.iter().filter(|q| only_mild || !q.mild) {
+            let own = || why.iter().filter(|q| !q.of_all);
+            let only_mild = own().all(|q| q.mild);
+            for q in own().filter(|q| only_mild || !q.mild) {
                 out.checks.push([
                     format!("Check {}: {}", row.size, q.short),
                     format!("In Parameters it is {name}. {whole}"),

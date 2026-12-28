@@ -4,7 +4,8 @@ python3 test_import.py <package folder> <empty folder> [solidcraft-cli]
 Each part has to have the volume of school arithmetic (sheets.py, tests/drawings/shop.py), the box, one body and no error, and to
 stand as its front view does: wide along X, high along Z (#153). Each row of a report is short enough to be read whole (#188). Each
 parameter has to be a size that was drawn, and to change the part; those that are marked "check this" are the ones that the report names. With one
-wrong number on the sheet there is no part. What no size has is said in the report. Each other drawing of
+wrong number on the sheet there is no part. What no size has is said in the report. A sheet that does not name its unit gives the
+right part or none, and the choice of a unit goes before what the sheet says (tests/unit). Each other drawing of
 tests/ has to show its sheet, no part, and the reason in tests/samples.json. Original code."""
 
 import collections
@@ -21,7 +22,7 @@ ROOT = HERE.parents[2]
 sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings"), str(ROOT / "tools/roundtrip"), str(HERE)]
 import shop  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
-from sheets import SHEETS, example, overfull, with_a_wrong_number, with_an_unclear_size, with_more, with_nothing_more  # noqa: E402
+from sheets import SHEETS, example, module, overfull, with_a_wrong_number, with_an_unclear_size, with_more, with_nothing_more  # noqa: E402
 from test_sheet import has_its_holes  # noqa: E402
 
 MEASURE, HOLES = ("inspect.measure", {}), ("inspect.holes", {})
@@ -270,6 +271,55 @@ def saved_sizes(host):
     print(f"the sizes that the web page saved: built, {got:.3f} mm3 as by school arithmetic", flush=True)
 
 
+def unit_sheet(host, name, right):
+    """A sheet of tests/unit that gives a part: in the right unit, and each number says so when the drawing does not name it."""
+    reply, (measured, listed) = host.open(ROOT / "tests" / name, MEASURE, LIST)
+    assert reply["loss_report"]["summary"].startswith("The part is built, but nobody has checked it yet."), (name, reply)
+    is_plate(name, measured, right, 1)
+    left = collections.Counter(round(n, 6) for n in right["sizes_mm"])
+    left.subtract(round(p["value"], 6) for p in listed["parameters"])
+    assert min(left.values()) >= 0, (name, +left, -left)
+    likely = "/forms-" not in name
+    for p in listed["parameters"]:
+        assert ("does not name its unit" in p["comment"] and p["comment"].startswith(MARK)) == likely, (name, p)
+    rows = [i["title"] for i in reply["loss_report"]["items"] if i["code"] == "unit"]
+    assert len(rows) == likely and all(r.startswith("Check the unit: ") for r in rows), (name, rows)
+    print(f"{name}: built with its volume and box, the unit {'likely' if likely else 'named'}", flush=True)
+
+
+def is_plate(name, measured, right, times):
+    got, box = volume_and_box(name, measured)
+    assert near(got, right["volume_mm3"] * times**3), (name, got, right)
+    assert all(near(a, b * times) for a, b in zip(sorted(box), sorted(right["box_mm"]))), (name, box, right)
+
+
+def the_unit_is_chosen(host, truth):
+    """What gives no part by itself gives the one of the chosen unit. A choice against the drawing is in the first line."""
+    metric, thin = truth["mm-by-title"], truth["inch-by-fractions"]
+    for name, unit, right, times, against in (
+        ("one-sign", "Millimeters", metric, 1, False), ("one-sign", "Inches", metric, INCH, True),
+        ("both-named", "Millimeters", metric, 1, True), ("both-named", "Inches", metric, INCH, True),
+        ("inch-numbers-mm-lines", "Inches", thin, 1, True), ("no-sign", "Inches", None, 1, False),
+        ("forms-fractions", "Inches", thin, 1, False), ("forms-fractions", "Millimeters", thin, 1 / INCH, True),
+        ("mm-by-title-alone", "Inches", metric, INCH, True),
+        ("inch-by-title-alone", "Millimeters", truth["inch-by-title-alone"], 1 / INCH, True),
+    ):
+        reply, (measured,) = host.open(ROOT / "tests/unit" / f"{name}.pdf", MEASURE, unit=unit)
+        said = reply["loss_report"]["summary"]
+        if right:
+            is_plate(name, measured, right, times)
+        assert len(measured["bodies"]) == 1 and ("You chose " in said) == against, (name, unit, said)
+        told = any("You chose " in i["message"] for i in reply["loss_report"]["items"])
+        assert told == (against or not name.startswith("forms-")), (name, unit, reply)
+        print(f"unit/{name}, {unit}: {said}", flush=True)
+    # The choice can be why there is no part.
+    for name, unit in ((SHOP, "Millimeters"), ("unit/inch-one-size-in-mm.pdf", "Inches")):
+        reply, (measured,) = host.open(ROOT / "tests" / name, MEASURE, unit=unit)
+        said = reply["loss_report"]["summary"]
+        assert not measured["bodies"] and said.startswith("There is no part yet. You chose "), (name, unit, reply)
+        print(f"{name}, {unit}: {said}", flush=True)
+
+
 def values(sizes):
     return [s["value"] for s in sizes if s.get("value")]
 
@@ -286,8 +336,14 @@ def main(package, scratch, cli="solidcraft-cli"):
     samples = json.loads((HERE.parent / "tests/samples.json").read_text(encoding="utf-8"))
     there = {p.relative_to(ROOT / "tests").as_posix() for p in (ROOT / "tests").rglob("*.pdf")}
     assert there == set(samples), there ^ set(samples)
+    subprocess.run([sys.executable, "-I", str(ROOT / "tests/unit/make.py"), str(scratch / "unit")], check=True)
+    for path in (scratch / "unit").iterdir():
+        assert path.read_bytes() == (ROOT / "tests/unit" / path.name).read_bytes(), f"{path.name} is not what make.py draws"
+    plates = json.loads((ROOT / "tests/unit/truth.json").read_text(encoding="utf-8"))
     for name, why in samples.items():
-        if why is None:
+        if why is None and name.startswith("unit/"):
+            unit_sheet(host, name, plates[pathlib.Path(name).stem])
+        elif why is None:
             assert name == SHOP, f"{name}: its volume is not known here"
             path = ROOT / "tests" / name
             truth = json.loads((path.parent / "truth.json").read_text(encoding="utf-8"))[path.stem]
@@ -296,6 +352,9 @@ def main(package, scratch, cli="solidcraft-cli"):
             is_refused(host, name, why)
     typed_answers(host, scratch)
     saved_sizes(host)
+    the_unit_is_chosen(host, plates)
+    likely = module("tests/unit/make.py").SHEETS["mm-by-lines"][1]
+    wrong_numbers(host, "mm-by-lines", lambda: (likely(),), scratch)
     says_what_is_not_used(host, scratch)
     asks_on_a_full_sheet(host, scratch)
     names_what_it_cannot_read(host, scratch)

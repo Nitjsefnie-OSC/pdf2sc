@@ -34,12 +34,13 @@ pub fn built_from(bytes: Vec<u8>) -> Built {
         pages: 1,
     };
     let sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
-    part(read(&page, &sizes, &source).expect("read")).expect("a part")
+    part(read(&page, &sizes, &source, None).expect("read")).expect("a part")
 }
 
 /// What the form has when nothing is typed.
 pub const MODEL: Want = Want {
     then: Then::Model,
+    unit: None,
     answers: Answers {
         thickness: None,
         middle: false,
@@ -268,6 +269,7 @@ fn a_plate_has_its_volume() {
         file: file::read(text.as_bytes()).expect("a file"),
         doubts: Default::default(),
         unused: Vec::new(),
+        unit: None,
         about: Vec::new(),
     };
     let built = part(read).map_err(|w| w.rule).expect("a part");

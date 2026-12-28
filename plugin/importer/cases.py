@@ -73,6 +73,9 @@ def main(out):
     case("saved-sizes", opened(1), entry="saved", file="saved/plate.json")
     (out / "saved/other.json").write_text('{"a": 1}\n', encoding="utf-8")
     case("another-json", {"error": "unsupported"}, entry="saved", file="saved/other.json")
+    for name, unit, bodies in (("unit-open", None, 0), ("unit-chosen", "Millimeters", 1)):
+        shutil.copyfile(TESTS / "unit/one-sign.pdf", out / f"{name}.pdf")
+        case(name, opened(bodies), **({"params": {"unit": unit}} if unit else {}))
     (out / "three-pages.pdf").write_bytes(pdf(LINE, count=3))
     case("three-pages", opened(0, summary=f"This is page 1 of 3. There is no part yet. Next: {PAGE}mark its sizes by hand."))
     for name, (data, words) in REFUSED.items():

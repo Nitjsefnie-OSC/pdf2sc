@@ -10,7 +10,7 @@ These rules also stand in a Rust library ([what it finds](decisions/167-sizes-in
 
 | On the drawing | Read as |
 |---|---|
-| `120`, `12,5`, `.375`, `3 7/16`, a fraction with its bar | length |
+| `120`, `12,5`, `.375`, `3 7/16`, a fraction with its bar or as one letter (`1½`) | length |
 | `Ø9`, `9 DIA`, a drawn Ø | diameter |
 | `R5` | radius |
 | `45°`, `36° 52'` | angle |

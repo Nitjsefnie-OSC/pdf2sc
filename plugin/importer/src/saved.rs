@@ -39,6 +39,7 @@ fn read(bytes: &[u8], options: &Value) -> Result<Read, String> {
         file,
         doubts,
         unused: Vec::new(),
+        unit: None,
         about: Vec::new(),
     })
 }

@@ -5,6 +5,7 @@
 use crate::part::{Built, Params, Why};
 use crate::rows::{assumed, behind, fresh, is_thickness, large, left, of_topic, split, unread};
 use crate::sizes::Read;
+use crate::unit::Against;
 use crate::words::{Next, plain};
 use pdf2sc_plugin::short;
 use pdf2sc_reader::Page;
@@ -19,6 +20,8 @@ pub const ROW: usize = 68;
 const MOST: usize = 200;
 /// Letters of the text behind a row.
 const LONG: usize = 900;
+/// Letters of the first line. With more of them SolidCraft 0.75.0 does not open the drawing at all.
+const LINE: usize = 240;
 
 /// How reasons.txt says it. It is not true of a sheet with a note such as 8 THK.
 const NO_THICKNESS: &str = "the drawing does not say how thick it is";
@@ -41,7 +44,7 @@ impl Point {
     fn cut(&self) -> Option<u8> {
         match self.code {
             "notes" | "marks" | "title_block" | "hidden" => Some(0),
-            "check" | "part" | "about" => None,
+            "check" | "part" | "about" | "unit" => None,
             _ => Some(1),
         }
     }
@@ -55,6 +58,8 @@ pub struct Report {
     /// What stands on the sheet and is in no size.
     pub asides: Vec<Aside>,
     from: From,
+    /// The unit that the person chose is not the one of the drawing.
+    pub against: Option<Against>,
 }
 
 /// What was opened, and so where the person finds the drawing.
@@ -70,6 +75,8 @@ enum From {
 
 /// What was not sure when the sizes were read.
 pub struct Said {
+    /// One row for all sizes.
+    unit: Option<[String; 2]>,
     about: Vec<[String; 2]>,
     unused: Vec<[String; 2]>,
 }
@@ -77,6 +84,7 @@ pub struct Said {
 impl Said {
     pub fn new(read: &Read) -> Self {
         Said {
+            unit: read.unit.clone(),
             about: read.about.clone(),
             unused: read.unused.clone(),
         }
@@ -95,6 +103,7 @@ impl Report {
             points: Vec::new(),
             asides: Vec::new(),
             from: if painted { From::Picture } else { From::Lines },
+            against: None,
         };
         if page.font_missing {
             out.add(
@@ -131,6 +140,7 @@ impl Report {
             points: Vec::new(),
             asides: Vec::new(),
             from: From::File,
+            against: None,
         }
     }
 
@@ -169,6 +179,9 @@ impl Report {
     /// Also each doubtful size with its value and what is asked about it: these are the first that begin with "Note".
     fn said(&mut self, said: &Said, params: &Params) {
         self.unused(said);
+        if let Some([row, more]) = &said.unit {
+            self.add(LOOK, "unit", row, more);
+        }
         for [row, more] in &params.checks {
             self.add(LOOK, "check", row, more);
         }
@@ -191,10 +204,15 @@ impl Report {
     fn next(&mut self, how: &str, params: &Params, all: &str, some: &str) {
         let next = if self.points.is_empty() { all } else { some };
         let sizes = params.all.len();
-        let doubt = match params.doubtful {
-            0 => String::new(),
-            1 => format!(" 1 of its {sizes} sizes is doubtful: look for \"Check\" below."),
-            n => format!(" {n} of its {sizes} sizes are doubtful: look for \"Check\" below."),
+        // A unit from the last drawing can still be chosen, so this stands in the first line. All sizes are doubtful then, and
+        // there is no room to say both.
+        let doubt = match (self.against.take(), params.doubtful) {
+            (Some(against), _) => format!(" {} Check each size.", against.line),
+            (None, 0) => String::new(),
+            (None, 1) => format!(" 1 of its {sizes} sizes is doubtful: look for \"Check\" below."),
+            (None, n) => {
+                format!(" {n} of its {sizes} sizes are doubtful: look for \"Check\" below.")
+            }
         };
         self.summary = format!("{}{how}{doubt} Next: {next}.", self.page);
     }
@@ -250,7 +268,12 @@ impl Report {
         if reason == NO_THICKNESS && unread.iter().any(|t| is_thickness(t)) {
             reason = "the text that says how thick it is was not used".into();
         }
-        let more = [why.about.as_str(), &why.more, next.more()].map(str::trim);
+        // In a wrong unit a good sheet can give no part, and the reason alone would send the person to the wrong place.
+        let against = self.against.take();
+        let if_right = against.as_ref().map_or(String::new(), |_| {
+            format!("If the unit is right: {}", next.said())
+        });
+        let more = [why.about.as_str(), &why.more, &if_right, next.more()].map(str::trim);
         let more: Vec<&str> = more.into_iter().filter(|m| !m.is_empty()).collect();
         self.add(
             LEFT,
@@ -258,6 +281,16 @@ impl Report {
             &format!("No part: {reason}."),
             &more.join(" "),
         );
+        let (mut line, mut next) = (String::new(), next);
+        if let Some(against) = against {
+            line = format!(" {}", against.line);
+            next = Next::Other("open this PDF again and check its Unit");
+            let more = format!(
+                "{} If you did not mean to choose it, open the drawing again with the Unit \"From the drawing\".",
+                against.whole
+            );
+            self.add(LOOK, "unit", &against.row(), &more);
+        }
         // A list of all views is no row, but for a file: its form asks for their numbers.
         let of_a_file = self.from == From::File;
         let about = why.about.split("; on the sheet are ").next();
@@ -296,7 +329,11 @@ impl Report {
             };
             format!("There is no part yet, but its sizes are in Parameters. Next: {next}")
         } else {
-            format!("{}There is no part yet. Next: {}", self.page, next.said())
+            format!(
+                "{}There is no part yet.{line} Next: {}",
+                self.page,
+                next.said()
+            )
         };
     }
 
@@ -338,6 +375,6 @@ impl Report {
                 }));
             }
         }
-        json!({"summary": self.summary, "items": items})
+        json!({"summary": short(&self.summary, LINE), "items": items})
     }
 }

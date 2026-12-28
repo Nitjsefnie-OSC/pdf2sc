@@ -1,6 +1,6 @@
 # The round trip in detail: the rounds before, the causes, private parts
 
-**What holds now stands in [results.md](results.md).** This page keeps the earlier runs. All of its numbers are those of the programs of `07c9fac` and, unless a row says otherwise, of the reader of `2650b57`; only the [second pass over the private parts](#private-parts-second-pass) is newer. That reader is an early state of [#22](https://github.com/mkinney/pdf2sc/pull/22) that never was on the page.
+**What holds now stands in [results.md](results.md).** This page keeps the earlier runs. All of its numbers are those of the programs of `07c9fac` and, unless a row says otherwise, of the reader of `2650b57`; only the [second pass over the private parts](#private-parts-second-pass) and the count for [#99](https://github.com/mkinney/pdf2sc/issues/99) are newer. That reader is an early state of [#22](https://github.com/mkinney/pdf2sc/pull/22) that never was on the page.
 
 STEP file → drawing (PDF) → the page's reader → sizes → part → compared with the STEP file. The reader and the builder see **only the PDF**. How it works and how to repeat it: [tools/roundtrip](../tools/roundtrip/README.md). The rules: [decision file](decisions/8-round-trip.md). The first trial, with 100 parts: [round-trip.md](round-trip.md).
 
@@ -55,7 +55,7 @@ Simple: one closed body of flat faces and cylinders, at most 60 faces, each shap
 
 Of the simple ones, 1146 were worked on (93 families, some of them in both groups) and 271 set aside: 233 are known shapes in other sizes, 38 are 20 whole families that nobody has worked on.
 
-A simple part still gets no drawing when its sheet would not fix it. In the last round that was 31 of 1146: a detail too small for the paper (7), a face slanted in two directions (7), 4 each for a size that no view can carry, too many sizes for one side of a view, and a rounding that ends aslant at both ends, and 5 for three rarer reasons.
+A simple part still gets no drawing when its sheet would not fix it. In the last round that was 31 of 1146: a detail too small for the paper (7), a face slanted in two directions (7), 4 each for a size that no view can carry, too many sizes for one side of a view, and a rounding that ends aslant at both ends, and 5 for three rarer reasons. With the programs of `3a19801`, a size that no view can carry stops 4 of all 1417 ([#99](https://github.com/mkinney/pdf2sc/issues/99)). In 2 of them two places lie less than 0.002 mm apart, and each view draws them as one line: a step of 0.001 mm on a memory card, and the middles of a retaining ring. They are now left out as "a step or an offset too small to be seen". The other 2 are pipe tees with nothing else within 5 mm of the place that has no size.
 
 ## The rounds
 

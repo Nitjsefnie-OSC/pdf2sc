@@ -207,7 +207,7 @@ fn a_word_wins_over_a_symbol() {
 #[test]
 fn what_belongs_to_a_view_makes_it_no_symbol() {
     type Change = fn(&mut Page);
-    let all: [(&str, Change); 10] = [
+    let all: [(&str, Change); 11] = [
         ("a wall goes on", |p| {
             path(p, &[[236.0, 208.0], [260.0, 208.0]]);
         }),
@@ -227,6 +227,9 @@ fn what_belongs_to_a_view_makes_it_no_symbol() {
         ("a round in line", |p| {
             circle(p, [320.0, 200.0], 20.0, "none");
         }),
+        ("a round close by", |p| {
+            circle(p, [215.0, 218.0], 3.0, "none");
+        }),
         ("a hole inside", |p| {
             circle(p, [200.0, 200.0], 2.0, "none");
         }),
@@ -239,6 +242,8 @@ fn what_belongs_to_a_view_makes_it_no_symbol() {
         change(&mut page);
         assert_eq!(symbol(&page), None, "{what}");
     }
+    // As steep as a countersink, with nothing around it.
+    assert_eq!(symbol(&page(&[(0, [16.0, 22.0])])), None);
     // Too large for a symbol.
     let mut large = page(&[THIRD]);
     for (arc, _) in &mut large.arcs {

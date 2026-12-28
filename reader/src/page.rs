@@ -132,16 +132,6 @@ impl Page {
         crate::sizes::asides(self, sizes)
     }
 
-    /// Which way its views stand, `third` or `first`, when it says so.
-    pub fn projection(&self) -> Option<&'static str> {
-        crate::sizes::projection(self)
-    }
-
-    /// Is a drawn symbol all that says it, and no word?
-    pub fn projection_is_drawn(&self) -> bool {
-        crate::sizes::is_drawn(self)
-    }
-
     pub(crate) fn finish(&mut self) {
         self.flush();
         let (texts, unseen) = std::mem::take(&mut self.rows).finish();

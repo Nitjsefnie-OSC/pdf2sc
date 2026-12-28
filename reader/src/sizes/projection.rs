@@ -19,18 +19,20 @@ fn named(page: &Page) -> [bool; 2] {
     })
 }
 
-/// `third` or `first`, when the texts of the page name one of them and not both. A word wins over a drawn symbol, which only
-/// counts when no word names either.
-pub fn projection(page: &Page) -> Option<&'static str> {
-    match named(page) {
-        [true, false] => Some("third"),
-        [false, true] => Some("first"),
-        [true, true] => None,
-        [false, false] => symbol(page),
+impl Page {
+    /// Which way its views stand, `third` or `first`, when its texts name one of them and not both. A word wins over a drawn
+    /// symbol, which only counts when no word names either.
+    pub fn projection(&self) -> Option<&'static str> {
+        match named(self) {
+            [true, false] => Some("third"),
+            [false, true] => Some("first"),
+            [true, true] => None,
+            [false, false] => symbol(self),
+        }
     }
-}
 
-/// Is the symbol all that says it?
-pub fn is_drawn(page: &Page) -> bool {
-    named(page) == [false, false] && symbol(page).is_some()
+    /// Is a drawn symbol all that says it, and no word?
+    pub fn projection_is_drawn(&self) -> bool {
+        named(self) == [false, false] && symbol(self).is_some()
+    }
 }

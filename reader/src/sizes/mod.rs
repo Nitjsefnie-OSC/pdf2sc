@@ -92,7 +92,6 @@ pub use unit_signs::{Says, UnitSigns};
 pub use value::Tolerance;
 
 pub(crate) use asides::asides;
-pub(crate) use projection::{is_drawn, projection};
 pub(crate) use read::read;
 
 use crate::shapes::Point;

@@ -43,6 +43,8 @@
  "unit/inch-by-tolerance.pdf": null,
  "unit/inch-numbers-mm-lines.pdf": "its signs for mm and for inches do not agree",
  "unit/inch-one-size-in-mm.pdf": "it does not say if it is in mm or in inches",
+ "unit/inch-one-text-twice.pdf": "it does not say if it is in mm or in inches",
+ "unit/inch-weak-sign.pdf": "it does not say if it is in mm or in inches",
  "unit/letters-as-lines.pdf": "its numbers are drawn as lines, and only text is read here",
  "unit/letters-as-shapes.pdf": "its numbers are drawn as lines, and only text is read here",
  "unit/mm-by-lines.pdf": null,

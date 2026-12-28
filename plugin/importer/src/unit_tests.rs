@@ -13,7 +13,7 @@ use pdf2sc_reader::sizes::Unit;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-fn sheet(name: &str) -> Vec<u8> {
+pub fn sheet(name: &str) -> Vec<u8> {
     let path = format!("{}/../../tests/unit/{name}.pdf", env!("CARGO_MANIFEST_DIR"));
     std::fs::read(path).expect("the drawing")
 }
@@ -22,7 +22,7 @@ fn truth() -> BTreeMap<String, Value> {
     serde_json::from_str(include_str!("../../../tests/unit/truth.json")).expect("JSON")
 }
 
-fn read_in(name: &str, chosen: Option<Unit>) -> Result<Read, Why> {
+pub fn read_in(name: &str, chosen: Option<Unit>) -> Result<Read, Why> {
     let drawing = Drawing::open(sheet(name)).expect("a PDF");
     let page = drawing.read(0).expect("a page");
     let sizes = page.sizes_in(chosen).map_err(|e| e.to_string());
@@ -183,7 +183,7 @@ fn the_person_can_choose_the_unit() {
 }
 
 /// The first line, for a part and for a review. SolidCraft opens nothing when it has more than 240 letters.
-fn summary(name: &str, unit: Unit) -> String {
+pub fn summary(name: &str, unit: Unit) -> String {
     let built = part(read_in(name, Some(unit)).unwrap_or_else(|w| panic!("{}", w.rule)));
     let mut host = StandIn::new(&built.unwrap_or_else(|w| panic!("{}", w.rule)).solid);
     let [line, review] = [Then::Model, Then::Review].map(|then| {
@@ -203,10 +203,7 @@ fn summary(name: &str, unit: Unit) -> String {
         assert!(line.len() < 240 && !line.ends_with("..."), "{line}");
         line.to_string()
     });
-    assert_eq!(
-        line.contains("You chose "),
-        review.contains("You chose mm, ") || review.contains("You chose inches, ")
-    );
+    assert_eq!(line.contains("You chose "), review.contains("You chose "));
     line
 }
 

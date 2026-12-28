@@ -29,6 +29,6 @@ jobs:
           ref: ${{ matrix.ref }}
           persist-credentials: false
       - run: git rev-parse HEAD
-      - run: cargo test --locked --lib --test tolerances --test holds --test table --no-fail-fast
+      - run: cargo test --locked --lib --test tolerances --test holds --test table --test bores --no-fail-fast
       - if: ${{ !cancelled() }}
         run: cargo clippy --locked --all-targets -- -D warnings

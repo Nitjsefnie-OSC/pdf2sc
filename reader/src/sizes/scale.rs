@@ -2,9 +2,9 @@
 //! Provenance: port of `lengthsSay`, `off` and `weigh` in `web/page/read.js`, of this repository.
 
 use super::Unit;
-use super::areas::Said;
 use super::assign::Done;
 use super::join::{Drawn, Item};
+use super::said::Said;
 
 /// Of a length: a CAD program draws exactly.
 const TIGHT: f64 = 0.006;
@@ -27,11 +27,11 @@ pub struct Lines {
 pub fn lengths_say(items: &[Item], done: &Done, drawn: &Drawn) -> Option<Lines> {
     let all: Vec<(f64, f64)> = done
         .iter()
-        .filter(|(i, _)| !items[**i].main.reference)
+        .filter(|(i, got)| !items[**i].main.reference && got.place.turn.is_none())
         .filter_map(|(i, got)| {
             let main = &items[*i].main;
             let long = drawn.length_of(main.sort, &got.place);
-            Some((main.value? / long, long))
+            Some((main.value.filter(|v| *v > 0.0)? / long, long))
         })
         .collect();
     let mut best: Option<(usize, f64, f64)> = None;

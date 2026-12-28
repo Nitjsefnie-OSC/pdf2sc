@@ -269,7 +269,19 @@ def one_side_mm():
     return s
 
 
-make.DRAWINGS = {"brackets": brackets, "rows": rows, "rows-inch": rows_inch, "times": times, "times-open": times_open, "times-inch": times_inch, "views": views, "one-side": one_side, "one-side-mm": one_side_mm}
+def not_read():
+    """Two general tolerances that agree for one decimal and not for three, and a text at a line that is no size: how many decimals
+    are meant there, nobody knows. So the general tolerance stays open."""
+    s = Sheet().view(130, 230)
+    s.edge([(0, 0), (120, 0), (120, 80), (0, 80)], close=True)
+    s.across((0, 0), (120, 0), -60, "120.0", 120, asks=False)
+    s.across((0, 0), (0, 80), 46, "80.0", 80, asks=False)
+    s.across((0, 80), (50, 80), 30, "A 50.0mm", None, fits=None, told="A 50.0mm", asks=True)
+    s.frame(title("PLATE WITH A LETTER", "1:1", "MM", [("TOLERANCES", f"{PM}0.2")]), notes=(f".XXX {PM}0.010",))
+    return s
+
+
+make.DRAWINGS = {"brackets": brackets, "rows": rows, "rows-inch": rows_inch, "times": times, "times-open": times_open, "times-inch": times_inch, "views": views, "one-side": one_side, "one-side-mm": one_side_mm, "not-read": not_read}
 make.SCALES, make.INCHES = {}, {"rows-inch", "times-inch", "one-side"}
 
 if __name__ == "__main__":

@@ -27,6 +27,7 @@ pub struct Round {
     pub sweep: f64,
     pub dash: bool,
     pub ends: [Point; 2],
+    pub off: f64,
 }
 
 impl Round {
@@ -148,6 +149,7 @@ impl Ground {
                     sweep: a.sweep,
                     dash: pen.dash != "none",
                     ends: [a.centre; 2],
+                    off: a.off,
                 };
                 round.ends = [round.at(a.from), round.at(a.from + a.sweep)];
                 round

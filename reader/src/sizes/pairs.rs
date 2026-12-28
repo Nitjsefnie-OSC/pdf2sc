@@ -24,6 +24,8 @@ pub struct Pair {
     pub to: f64,
     pub shut: [bool; 2],
     pub of: [usize; 2],
+    /// A narrow place that is no other way to see other arrows: without a number it is told (bare.rs).
+    pub alone: bool,
     /// It only looks like a place for a number (none.rs).
     pub none: bool,
     /// The circle that has this line as its diameter.
@@ -60,13 +62,21 @@ pub fn drawn(ground: &Ground, p: Point, way: Point, from: f64, to: f64) -> Vec<[
     merged
 }
 
+/// A line with an arrow at both ends and a gap in which no text stands. `gap`: from where to where it goes, measured from p.
+pub struct Open {
+    pub p: Point,
+    pub way: Point,
+    pub long: f64,
+    pub gap: [f64; 2],
+    pub of: [usize; 2],
+}
+
 struct Finder<'a> {
     ground: &'a Ground,
     arrows: &'a Arrows,
     runs: &'a [Run],
     pairs: Vec<Pair>,
-    /// The two arrows of lines with a gap in which no text stands.
-    open: Vec<([usize; 2], f64)>,
+    open: Vec<Open>,
     used: HashSet<usize>,
 }
 
@@ -145,17 +155,27 @@ impl Finder<'_> {
             let mut at: f64 = 0.0;
             for [x, y] in parts.iter().copied().chain([[s, s]]) {
                 if x - at > a.long.max(b.long) + 1.0 {
-                    gaps.push((at + x) / 2.0);
+                    gaps.push([at, x]);
                 }
                 at = at.max(y);
             }
             if parts.is_empty() || gaps.len() > 1 {
                 continue;
             }
-            let gap = gaps.first().map(|g| along(a.tip, way, *g));
+            let hole = gaps.first().copied();
+            let gap = hole.map(|[x, y]| along(a.tip, way, (x + y) / 2.0));
             let texts = gap.map_or(Vec::new(), |g| self.texts_at(g));
-            if gap.is_some() && texts.is_empty() {
-                self.open.push(([i, k], s));
+            if let Some(gap) = hole.filter(|_| texts.is_empty()) {
+                let is_known = |o: &Open| o.of.contains(&i) || o.of.contains(&k);
+                if !self.open.iter().any(is_known) {
+                    self.open.push(Open {
+                        p: a.tip,
+                        way,
+                        long: s,
+                        gap,
+                        of: [i, k],
+                    });
+                }
                 continue;
             }
             // The line can go on beyond its arrows, to a number that stands outside. In a place that is shorter than its
@@ -183,6 +203,7 @@ impl Finder<'_> {
                 to: s + to,
                 shut: [before, after],
                 of: [i, k],
+                alone: false,
                 none: false,
                 circle: None,
                 not: Vec::new(),
@@ -231,6 +252,7 @@ impl Finder<'_> {
             to: s + to,
             shut: [before, after],
             of: [i, k],
+            alone: self.is_free(i, s) && !(self.used.contains(&i) && self.used.contains(&k)),
             none: false,
             circle: None,
             not: Vec::new(),
@@ -276,6 +298,7 @@ impl Finder<'_> {
                             from: 0.0,
                             to: next.1,
                             shut: [true, true],
+                            alone: false,
                             beside: beside.collect(),
                             ..between
                         });
@@ -308,8 +331,7 @@ impl Finder<'_> {
 
 pub struct Found {
     pub pairs: Vec<Pair>,
-    /// The two arrows of lines with a gap and no text in it, and how long these are.
-    pub open: Vec<([usize; 2], f64)>,
+    pub open: Vec<Open>,
     /// The arrows that stand in no pair.
     pub left: Vec<usize>,
 }

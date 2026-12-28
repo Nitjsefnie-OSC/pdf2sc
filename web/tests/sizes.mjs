@@ -1,7 +1,9 @@
-// The Rust library (reader/src/sizes, #167) finds the plain sizes that the page's own reader (read.js) finds, on the first
-// page of each PDF: their kind, their value, their line, and whether something is doubtful. What differs stands with its reason
-// in reader/tests/differences.json. A difference that is not in it fails, and so does one that is in it and is gone.
-// One thing no list can allow: the library never calls a size sure that the page doubts or does not have. Original code, no packages.
+// The Rust library (reader/src/sizes, #167) finds the sizes, threads and depths that the page's own reader (read.js) finds, on the
+// first page of each PDF: their kind, their value, their tolerance, their count, their line, and what is doubtful. What differs
+// stands with its reason in reader/tests/differences.json. A difference that is not in it fails, and so does one that is in it
+// and is gone. One thing no list can allow: the library never calls a size sure that the page doubts, does not have, or reads as
+// another one, and it never refuses a page on which the page's reader finds sizes. The same holds for a note without a doubt.
+// Original code, no packages.
 // Usage: node web/tests/sizes.mjs <built page> <example program "sizes" of reader/> [--list <differences.json> [--write]] <file.pdf or folder>...
 // Without a list only that last rule counts, for the many drawings that a script makes.
 
@@ -12,6 +14,7 @@ import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { lost } from "./doubts-of.mjs";
+import { compareSheets } from "./sheet-of.mjs";
 
 const args = process.argv.slice(2);
 const write = args.includes("--write");
@@ -48,11 +51,10 @@ function byRust(list) {
 }
 
 const away = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
-const PLAIN = ["length", "diameter", "radius"];
 const HARMLESS = /^(?:THRU(?: ALL)?|counterbore|countersink)$/i;
-// A plain size that the page has no question about. One with a tolerance or a count is none: the library does not read these yet.
-const isSure = (s) => s.points.length > 0 && s.fits === true && s.sure >= 0.8 && !s.others.length && !s.look && !s.reference
-  && !s.tolerance && s.count === 1 && (!s.words || HARMLESS.test(s.words));
+// A size that the page has no question about.
+const isSure = (s) => s.points.length > 0 && s.fits === true && s.value !== null && !s.others.length && !s.look && !s.reference
+  && (s.words ?? "").split(", ").filter(Boolean).every((w) => HARMLESS.test(w));
 
 // Are both at the same line or circle? The points on a circle can be other ones.
 function sameLine(a, b) {
@@ -62,48 +64,104 @@ function sameLine(a, b) {
   return Math.min(Math.max(away(p, r), away(q, s)), Math.max(away(p, s), away(q, r))) < 0.5;
 }
 
-// What is not the same for one size, as words; a doubt of the library is named by its code.
-function unlike(page, rust) {
+const near = (a, b) => a === b || (a !== null && b !== null && Math.abs(a - b) < 1e-9 * Math.max(1, Math.abs(a)));
+const limits = (t) => (t ? `${t[0]} ${t[1]}` : "none");
+
+// What the library reads as another size than the page.
+function other(page, rust) {
   const out = [];
-  const say = (what, a, b) => { if (a !== b) out.push(`${what} ${a}, not ${b}`); };
+  const say = (what, a, b, same = a === b) => { if (!same) out.push(`${what} ${a}, not ${b}`); };
   say("kind", rust.kind, page.kind);
-  say("value", rust.value, page.value);
+  say("value", rust.value, page.value, near(rust.value, page.value));
   say("reference", rust.reference, Boolean(page.reference));
   say("basic", rust.basic, page.basic);
   say("count", rust.count, page.count);
   say("fits", rust.fits, page.fits);
+  const [a, b] = [rust.tolerance, page.tolerance && [page.tolerance.upper, page.tolerance.lower]];
+  say("tolerance", limits(a), limits(b), Boolean(a) === Boolean(b) && (!a || a.every((n, i) => near(n, b[i]))));
   if (!sameLine(page, rust)) out.push(rust.points.length ? (page.points.length ? "another line" : "a line, the page has none") : "no line, the page has one");
-  if (isSure(page) && !rust.sure) out.push(`asks: ${[...new Set(rust.doubts.map(([code]) => code))].join(", ") || "reference"}`);
-  out.push(...lost(page.hints, rust.doubts.map(([code]) => code)));
+  return out;
+}
+
+const codesOf = (t) => t.doubts.map(([code]) => code);
+
+// What is not the same for one size, as words; a doubt of the library is named by its code.
+function unlike(page, rust) {
+  const out = other(page, rust);
+  const [a, b] = [[...rust.others].sort().join(" "), [...page.others].sort().join(" ")];
+  if (a !== b) out.push(`others ${a || "none"}, not ${b || "none"}`);
+  if ((page.alike ?? []).length !== rust.alike.length) out.push(`alike ${rust.alike.length}, not ${(page.alike ?? []).length}`);
+  if (isSure(page) && !rust.sure) out.push(`asks: ${[...new Set(codesOf(rust))].join(", ") || "reference"}`);
+  out.push(...lost(page.hints, codesOf(rust), rust.told));
   return out;
 }
 
 const name = (s) => `${s.kind} ${s.text ?? "?"} at ${s.at.map(Math.round).join(",")}`;
 
+// The nearest pairs first, and of two at one place the one that is `like` it.
+function pairsOf(ours, theirs, like) {
+  const left = new Set(theirs);
+  const seen = new Map();
+  const all = ours.flatMap((s) => theirs.map((t) => ({ s, t, d: away(s.at, t.at) + (like(s, t) ? 0 : 4) })));
+  for (const { s, t } of all.filter(({ d }) => d < 14).sort((x, y) => x.d - y.d)) if (!seen.has(s) && left.delete(t)) seen.set(s, t);
+  return { seen, left };
+}
+
+// Threads, depths and chamfers.
+function compareNotes(page, rust, add, never) {
+  const { seen, left } = pairsOf(page, rust, (s, t) => s.about === t.about && s.text === t.text);
+  for (const s of page) {
+    const t = seen.get(s);
+    const own = `${s.about} ${s.text} at ${s.at.map(Math.round).join(",")}`;
+    if (!t) {
+      add(own, "only the page has it");
+      continue;
+    }
+    const differs = [];
+    if (t.about !== s.about || t.text !== s.text) differs.push(`${t.about} ${t.text}`);
+    if (t.count !== s.count) differs.push(`count ${t.count}, not ${s.count}`);
+    for (const what of differs) {
+      add(own, what);
+      if (!t.doubts.length) never.push(`${own}: ${what}`);
+    }
+    if (!s.look && !s.hints.length && t.doubts.length) add(own, `asks: ${[...new Set(codesOf(t))].join(", ")}`);
+    for (const what of lost(s.hints, codesOf(t))) add(own, what);
+    if (s.look && !t.doubts.length) never.push(`${own}: ${s.hints.join(" ")}`);
+  }
+  for (const t of left) {
+    const own = `${t.about} ${t.text} at ${t.at.map(Math.round).join(",")}`;
+    add(own, "only the library has it");
+    if (!t.doubts.length) never.push(`${own}: the page does not have it`);
+  }
+}
+
 // All differences on one page: {size, what}, and those that are never allowed.
 function compare(page, rust) {
   const [out, never] = [[], []];
   const add = (size, what) => out.push({ size, what });
-  if (rust.refused) return { out: page.sizes.length ? [{ size: "the page", what: `refused: ${rust.refused}` }] : [], never, both: 0 };
+  if (rust.refused) {
+    if (page.sizes.length) never.push(`it refuses the page: ${rust.refused}`);
+    return { out, never, both: 0 };
+  }
   for (const [what, a, b] of [["unit", rust.unit, page.unit], ["scale", rust.scale, page.scale.state], ["foreign", rust.foreign, page.foreign ?? null]]) if (a !== b) add("the sheet", `${what} ${a}, not ${b}`);
   const [p, r] = [page.scale.perPoint, rust.perPoint];
   if (Boolean(p) !== Boolean(r) || (p && Math.abs(p / r - 1) > 0.002)) add("the sheet", `perPoint ${r}, not ${p}`);
-  const left = new Set(rust.sizes);
-  const plain = page.sizes.filter((s) => PLAIN.includes(s.kind));
-  // The nearest pairs first, and of two at one place the one with the same value.
-  const pairs = plain.flatMap((s) => rust.sizes.map((t) => ({ s, t, d: away(s.at, t.at) + (s.value === t.value ? 0 : 4) }))).filter(({ d }) => d < 14).sort((x, y) => x.d - y.d);
-  const seen = new Map();
-  for (const { s, t } of pairs) if (!seen.has(s) && left.delete(t)) seen.set(s, t);
+  const plain = page.sizes.filter((s) => s.kind !== "note");
+  const { seen, left } = pairsOf(plain, rust.sizes, (s, t) => near(s.value, t.value));
   for (const s of plain) {
     const t = seen.get(s);
     if (!t) add(name(s), "only the page has it");
     else for (const what of unlike(s, t)) add(name(s), what);
-    if (t?.sure && !isSure(s)) never.push(`${name(s)}: ${s.hints.join(" ") || `count ${s.count}, words ${s.words}, tolerance ${Boolean(s.tolerance)}`}`);
+    if (!t?.sure) continue;
+    if (!isSure(s)) never.push(`${name(s)}: ${s.hints.join(" ") || `words ${s.words}`}`);
+    for (const what of other(s, t)) never.push(`${name(s)}: ${what}`);
   }
   for (const t of left) {
     add(name(t), "only the library has it");
     if (t.sure) never.push(`${name(t)}: the page does not have it`);
   }
+  compareNotes(page.sizes.filter((s) => s.kind === "note"), rust.notes, add, never);
+  if (page.state === "read") compareSheets(page, rust, add, never);
   return { out, never, both: seen.size, sure: plain.filter(isSure).length, own: rust.sizes.filter((t) => t.sure).length };
 }
 
@@ -127,7 +185,7 @@ for (const [i, file] of files.entries()) {
   sum.sure += sure;
   sum.own += own;
   sum.differences += out.length;
-  for (const text of never) fail(`${file}: the library is sure, the page is not: ${text}`);
+  for (const text of never) fail(`${file}: the library must not say this: ${text}`);
   if (!listFile) continue;
   const old = new Map((known.files[placeOf(file)] ?? []).map((d) => [key(d), d]));
   const list = out.map((d) => ({ ...d, why: old.get(key(d))?.why ?? "?" }));

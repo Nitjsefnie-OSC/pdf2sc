@@ -1,6 +1,8 @@
 //! Small PDF files that the tests make themselves, not compressed. Original code.
 #![allow(dead_code)] // each test file uses a part of it
 
+pub mod drawn;
+
 use pdf2sc_reader::{Drawing, Page, Refusal};
 
 /// Objects 1 to 3 are the catalog, the pages and the content of page 1.

@@ -1,94 +1,162 @@
 //! The second unit of a size, right above or below it: 25.40 over 1.000.
-//! Provenance: port of `secondUnit` in `web/page/read-join.js`, of this repository. Two numbers that are the same only when the
-//! inches are rounded stay two sizes here, and both are asked about.
+//! Provenance: port of `secondUnit` and `sameTolerance` in `web/page/read-join.js`, of this repository.
 
 use super::Unit;
-use super::doubt::{Doubt, Later};
+use super::doubt::Doubt;
+use super::geometry::round;
+use super::ground::Ground;
 use super::join::Item;
-use super::run::over;
+use super::levels::split;
+use super::pattern::{Found, patterns};
+use super::run::{Run, over};
+use super::twice::may_count;
 
-fn digits(item: &Item) -> i32 {
-    let part = item.main.text.split_once(['.', ',']);
-    part.map_or(0, |(_, p)| p.chars().count() as i32)
+patterns! {
+    PART = new(r"[.,](\d+)");
 }
 
-/// A whole number in brackets can be a count.
-fn may_count(text: &str) -> bool {
-    let inner = text
-        .trim()
-        .strip_prefix('(')
-        .and_then(|t| t.strip_suffix(')'));
-    inner.is_some_and(|t| !t.trim().is_empty() && t.trim().bytes().all(|c| c.is_ascii_digit()))
+/// How many digits the text of a size has behind its point.
+fn digits(item: &Item) -> i32 {
+    let part = item.main.text.split(['.', ',']).nth(1);
+    part.map_or(0, |p| p.chars().count() as i32)
+}
+
+/// The most digits that a number of this run has behind its point.
+fn finest(r: &Run) -> i32 {
+    let limits = r.limits.as_ref().or(r.pair.as_ref());
+    let texts = limits.into_iter().flatten().chain([&r.text]);
+    let long = |f: Found| f.group(1).map_or(0, |p| p.chars().count() as i32);
+    texts.flat_map(|t| PART.all(t)).map(long).max().unwrap_or(0)
+}
+
+/// Do the tolerances of both units say the same? Each number is rounded by itself: at most by the last digit that its text has,
+/// and never by a third.
+fn is_same_tolerance(mm: &Item, inch: &Item) -> bool {
+    let (Some(a), Some(b)) = (mm.main.tolerance, inch.main.tolerance) else {
+        return true;
+    };
+    let last = |i: &Item| 10_f64.powi(-finest(&i.run));
+    let slip = 0.6 * (25.4 * last(inch) + last(mm));
+    [(a.upper, b.upper), (a.lower, b.lower)]
+        .into_iter()
+        .all(|(a, b)| {
+            let b = 25.4 * b;
+            (a - b).abs() <= slip.min(0.34 * a.abs().max(b.abs()) + 1e-9)
+        })
 }
 
 fn can_be_one(i: &Item) -> bool {
-    i.main.is_size() && i.main.value.is_some() && !i.main.has(Later::Depth)
+    i.more.is_empty() && i.main.is_plain() && i.main.value.is_some_and(|v| v != 0.0)
 }
 
-/// Takes the runs out of `items` that are only the second unit of another one, and gives their numbers. The size that stays
-/// covers both.
-pub fn second_units(items: &mut Vec<Item>, unit: Option<Unit>) -> Vec<usize> {
+/// Are these the same size, `a` in millimeters and `b` in inches? Then whether only its rounded inches say so.
+fn is_same(a: &Item, b: &Item, unit: Option<Unit>, ground: &Ground) -> Option<bool> {
+    let (mm, inch) = (a.main.value?, b.main.value?);
+    let (r, q) = (&a.run, &b.run);
+    if (r.y - q.y).abs() > 2.0 * r.size || !r.same_way(q) || over(r, q) < 0.0 {
+        return None;
+    }
+    // Square brackets say that it is a second unit: then only the last digit is rounded, .8 [.03].
+    let bracket = [r, q].iter().any(|x| x.text.contains(['[', ']']));
+    let miss = (mm / 25.4 - inch).abs();
+    if miss > 0.6 * 10_f64.powi(-digits(b)) || (unit.is_none() && !bracket) {
+        return None;
+    }
+    let same_sort = a.main.sort == b.main.sort;
+    if !same_sort && a.main.signed && b.main.signed {
+        return None;
+    }
+    // A small size over its rounded inches, 0.8 over .03, is asked about; not when a dimension line goes between them.
+    let rough = !bracket && miss > 0.03 * inch;
+    let (up, down) = if r.y > q.y { (r, q) } else { (q, r) };
+    let may =
+        unit == Some(Unit::Mm) && inch < 1.0 && digits(b) > digits(a) && digits(b) > 1 && same_sort;
+    (!rough || (may && !split(ground, up, down))).then_some(rough)
+}
+
+/// The size that stays covers both, and says what only the other one says.
+fn cover(main: &mut Item, second: &Item, is_mm: bool, rough: bool) {
+    let text = &second.run.text;
+    let r = &second.run;
+    let limits = r.limits.as_ref().or(r.pair.as_ref());
+    let all: Vec<&str> = [text]
+        .into_iter()
+        .chain(limits.into_iter().flatten())
+        .map(String::as_str)
+        .collect();
+    let read = &mut main.main;
+    if may_count(text) {
+        read.doubt(Doubt::MaybeCount(text.clone()));
+        read.word(text.clone());
+    } else {
+        let said = if is_mm { "inches" } else { "millimeters" };
+        read.told.push(format!(
+            "Beside it stands the same size in {said}: {}.",
+            all.join(" ")
+        ));
+    }
+    if rough {
+        read.doubt(Doubt::Rough(text.clone()));
+    }
+    let own = &second.main;
+    let words = !own.words.is_empty() && own.words != main.main.words;
+    let (mm, inch) = if is_mm {
+        (&*main, second)
+    } else {
+        (second, &*main)
+    };
+    if !is_same_tolerance(mm, inch)
+        || (own.tolerance.is_some() && main.main.tolerance.is_none())
+        || own.count != main.main.count
+        || words
+    {
+        main.main.doubt(Doubt::OtherSays(all.join(" ")));
+        main.main.word(text.clone());
+    }
+    main.own = Some(main.run.corners(0.0).map(round));
+    let r = &mut main.run;
+    (r.x0, r.x1) = (r.x0.min(second.run.x0), r.x1.max(second.run.x1));
+    (r.low, r.high) = (r.low.min(second.run.low), r.high.max(second.run.high));
+    r.row = None;
+    r.from.extend(&second.run.from);
+}
+
+/// Takes the runs out of `items` that are only the second unit of another one, and gives their numbers, each with whether it
+/// can also be a count.
+pub fn second_units(
+    items: &mut Vec<Item>,
+    unit: Option<Unit>,
+    ground: &Ground,
+) -> Vec<(usize, bool)> {
     let mut gone = vec![false; items.len()];
     for i in 0..items.len() {
         for k in 0..items.len() {
             if i == k || gone[i] || gone[k] || !can_be_one(&items[i]) || !can_be_one(&items[k]) {
                 continue;
             }
-            // `i` in millimeters and `k` in inches.
-            let (a, b) = (&items[i], &items[k]);
-            let (Some(mm), Some(inch)) = (a.main.value, b.main.value) else {
+            let Some(rough) = is_same(&items[i], &items[k], unit, ground) else {
                 continue;
             };
-            if (a.run.y - b.run.y).abs() > 2.0 * a.run.size
-                || !a.run.same_way(&b.run)
-                || over(&a.run, &b.run) < 0.0
-            {
-                continue;
-            }
-            // Square brackets say that it is a second unit: then only the last digit is rounded, .8 [.03].
-            let bracket = [a, b].iter().any(|x| x.run.text.contains(['[', ']']));
-            let miss = (mm / 25.4 - inch).abs();
-            let kinds = a.main.sort != b.main.sort && a.main.signed && b.main.signed;
-            if miss > 0.6 * 10_f64.powi(-digits(b)) || kinds || (unit.is_none() && !bracket) {
-                continue;
-            }
-            if !bracket && miss > 0.03 * inch {
-                if a.main.sort == b.main.sort && inch < 1.0 && digits(b) > 1 {
-                    let (one, two) = (a.run.text.clone(), b.run.text.clone());
-                    items[i].main.doubt(Doubt::Rough(two));
-                    items[k].main.doubt(Doubt::Rough(one));
-                }
-                continue;
-            }
-            let own = unit.unwrap_or(if b.run.text.starts_with('[') {
+            // Without a unit the number without brackets is the size, and the two together say its unit.
+            let bare = if items[k].run.text.starts_with('[') {
                 Unit::Mm
             } else {
                 Unit::Inch
-            });
-            let (main, other) = if own == Unit::Mm { (i, k) } else { (k, i) };
+            };
+            let own = unit.unwrap_or(bare);
+            let is_mm = own == Unit::Mm;
+            let (main, other) = if is_mm { (i, k) } else { (k, i) };
             gone[other] = true;
             let second = items[other].clone();
             let main = &mut items[main];
             if unit.is_none() {
                 main.main.unit.get_or_insert(own);
             }
-            let r = &mut main.run;
-            (r.x0, r.x1) = (r.x0.min(second.run.x0), r.x1.max(second.run.x1));
-            (r.low, r.high) = (r.low.min(second.run.low), r.high.max(second.run.high));
-            r.row = None;
-            r.from.extend(&second.run.from);
-            if may_count(&second.run.text) {
-                main.main.doubt(Doubt::NotYet(Later::Count));
-            }
-            // What only the other one says is not lost with it.
-            let more = |d: &Doubt| *d != Doubt::SquareBrackets && !main.main.doubts.contains(d);
-            if second.main.doubts.iter().any(more) {
-                main.main.doubt(Doubt::OtherSays(second.run.text));
-            }
+            cover(main, &second, is_mm, rough);
         }
     }
     let ids = items.iter().zip(&gone).filter(|(_, g)| **g);
-    let ids = ids.map(|(i, _)| i.id).collect();
+    let ids = ids.map(|(i, _)| (i.id, may_count(&i.run.text))).collect();
     let mut left = gone.into_iter();
     items.retain(|_| !left.next().unwrap_or(false));
     ids

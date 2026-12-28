@@ -9,6 +9,10 @@ use hayro_interpret::kurbo::{Point as KPoint, Rect};
 /// Less than this part of a letter in its clip path: nobody sees it. Less than the second one: not for sure.
 const NONE: f64 = 0.05;
 const ENOUGH: f64 = 0.6;
+/// Texts of one row whose sizes differ more than this are not put together by the page either (`web/page/read-texts.js`).
+const SMALL: f64 = 0.7;
+/// Digits of one number differ less than this.
+const NUMBER: f64 = 0.85;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Text {
@@ -20,6 +24,44 @@ pub struct Text {
     pub height: f64,
     /// A part of it is hidden, or nobody can say for sure whether it is seen: never a size without a look.
     pub unsure: bool,
+    /// When its letters are not all of one size: the pieces of one size each. Else it is empty.
+    pub parts: Vec<Part>,
+}
+
+impl Text {
+    /// Can it be two texts that only look like one? Letters of two sizes touch in it (4 with a small 5 can mean 4.5), or some are
+    /// much smaller than others.
+    pub fn is_mixed(&self) -> bool {
+        let is_number = |c: char| c.is_ascii_digit() || matches!(c, '.' | ',' | '/');
+        self.parts.windows(2).any(|p| {
+            let [a, b] = [p[0].height, p[1].height];
+            let ends = p[0].text.chars().last().zip(p[1].text.chars().next());
+            let touch = |(a, b): (char, char)| {
+                (is_number(a) && is_number(b)) || (a.is_alphabetic() && b.is_alphabetic())
+            };
+            a.min(b) < SMALL * a.max(b) || ends.is_some_and(touch)
+        })
+    }
+}
+
+/// Letters of one size in a text, with where they begin and end along it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Part {
+    pub text: String,
+    pub from: f64,
+    pub to: f64,
+    pub height: f64,
+}
+
+impl Part {
+    fn of(letter: &Letter, place: f64) -> Self {
+        Self {
+            text: letter.text.clone(),
+            from: place,
+            to: place + letter.width,
+            height: letter.height,
+        }
+    }
 }
 
 /// One letter with its place, as the page draws it.
@@ -75,6 +117,7 @@ struct Row {
     to: f64,
     end: f64,
     hidden: bool,
+    parts: Vec<Part>,
 }
 
 #[derive(Default)]
@@ -96,7 +139,7 @@ impl Rows {
 
     /// Where a row ends, as pdf.js 5 does it, whose texts the rules of the page were made for: only the places count, not
     /// the spaces. A gap of more than a tenth of an em is a space, and one of more than 0.6, or a step back, or up or down by
-    /// more than a quarter of the height, begins another text. Another size does not.
+    /// more than a quarter of the height, begins another text. Another size does not: the text then knows its parts.
     pub fn add(&mut self, letter: Letter, sight: Sight) {
         self.letters += 1;
         if letter.text.chars().all(char::is_whitespace) {
@@ -113,17 +156,37 @@ impl Rows {
             let gap = (place - row.end) / letter.em;
             let step = (sy * way[0] - sx * way[1]).abs();
             let same = way[0] * letter.along[0] + way[1] * letter.along[1] > 0.9999;
+            let high = row.parts.last().map_or(row.seen.height, |p| p.height);
+            let other = (letter.height / high - 1.0).abs() > 0.02;
             if same && step <= 0.25 * row.seen.height && (-0.2..=0.6).contains(&gap) {
                 row.end = place + letter.width;
                 row.last = letter.at;
                 row.hidden |= hidden;
                 let text = &mut row.seen.text;
-                if !text.is_empty() && !text.ends_with(' ') && (hidden || space || gap > 0.102) {
+                // 40 with a small 2X right behind it is no 402.
+                let small = letter.height.min(high) < NUMBER * letter.height.max(high);
+                let digit = |c: Option<char>| c.is_some_and(|c| c.is_ascii_digit());
+                let parted =
+                    small && digit(text.chars().last()) && digit(letter.text.chars().next());
+                if !text.is_empty()
+                    && !text.ends_with(' ')
+                    && (hidden || space || parted || gap > 0.102)
+                {
                     text.push(' ');
                 }
                 if !hidden {
                     if text.is_empty() {
                         row.from = place;
+                    }
+                    match row.parts.last_mut().filter(|_| !other) {
+                        Some(part) => {
+                            if text.ends_with(' ') {
+                                part.text.push(' ');
+                            }
+                            part.text.push_str(&letter.text);
+                            part.to = row.end;
+                        }
+                        None => row.parts.push(Part::of(&letter, place)),
                     }
                     text.push_str(&letter.text);
                     row.to = row.end;
@@ -139,7 +202,12 @@ impl Rows {
             to: letter.width,
             end: letter.width,
             hidden,
+            parts: (!hidden)
+                .then(|| Part::of(&letter, 0.0))
+                .into_iter()
+                .collect(),
             seen: Text {
+                parts: Vec::new(),
                 text: if hidden { String::new() } else { letter.text },
                 at: letter.at,
                 along: letter.along,
@@ -156,7 +224,19 @@ impl Rows {
         let mut unseen = 0;
         for row in self.rows {
             unseen += usize::from(row.hidden);
-            let Row { seen, from, to, .. } = row;
+            let Row {
+                seen,
+                from,
+                to,
+                mut parts,
+                ..
+            } = row;
+            if parts.len() < 2 {
+                parts.clear();
+            }
+            for part in &mut parts {
+                (part.from, part.to) = (part.from - from, part.to - from);
+            }
             let text = seen.text.trim_end().to_string();
             if text.trim().is_empty() {
                 continue;
@@ -166,6 +246,7 @@ impl Rows {
                 at: [0, 1].map(|k| row.start[k] + seen.along[k] * from),
                 width: to - from,
                 unsure: seen.unsure || row.hidden,
+                parts,
                 ..seen
             };
             // The same text twice at one place, as some programs draw bold letters: a person sees one.

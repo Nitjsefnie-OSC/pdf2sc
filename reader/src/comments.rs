@@ -30,18 +30,21 @@ fn text_of(bytes: &[u8]) -> String {
     }
 }
 
-/// `start`: from the places of the file to those of the page. Links have nothing to say.
-pub fn comments_of(page: &Dict<'_>, start: Affine) -> Vec<Comment> {
+/// `start`: from the places of the file to those of the page. Links have nothing to say. Also how many comments are left out: those
+/// after the first ones, and those whose place cannot be read.
+pub fn comments_of(page: &Dict<'_>, start: Affine) -> (Vec<Comment>, usize) {
     let Some(all) = page.get::<Array<'_>>(ANNOTS) else {
-        return Vec::new();
+        return (Vec::new(), 0);
+    };
+    let says = |a: &Dict<'_>| {
+        let kind = a.get::<Name<'_>>(SUBTYPE);
+        let kind = kind.as_ref().map_or("", |k| k.as_str());
+        let flags = a.get::<i32>(b"F").unwrap_or(0);
+        !["Link", "Popup"].contains(&kind) && flags & HIDDEN == 0
     };
     let read = |a: Dict<'_>| {
         let kind = a.get::<Name<'_>>(SUBTYPE);
         let kind = kind.as_ref().map_or("", |k| k.as_str());
-        let flags = a.get::<i32>(b"F").unwrap_or(0);
-        if ["Link", "Popup"].contains(&kind) || flags & HIDDEN != 0 {
-            return None;
-        }
         let r = a.get::<Rect>(RECT)?;
         let corners = [(r.x0, r.y0), (r.x1, r.y0), (r.x1, r.y1), (r.x0, r.y1)].map(|(x, y)| {
             let p = start * At::new(x, y);
@@ -59,5 +62,12 @@ pub fn comments_of(page: &Dict<'_>, start: Affine) -> Vec<Comment> {
             .all(|v| v.is_finite())
             .then_some(Comment { text, corners })
     };
-    all.iter::<Dict<'_>>().take(MOST).filter_map(read).collect()
+    let (mut out, mut left) = (Vec::new(), 0);
+    for a in all.iter::<Dict<'_>>().filter(says) {
+        match read(a).filter(|_| out.len() < MOST) {
+            Some(comment) => out.push(comment),
+            None => left += 1,
+        }
+    }
+    (out, left)
 }

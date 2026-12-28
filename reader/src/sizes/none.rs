@@ -31,14 +31,17 @@ pub fn no_places(found: &mut Found, sheet: &Sheet) {
     for d in found.pairs.iter().filter(|d| d.inside) {
         inner.extend(d.of.map(|a| (a, d.long)));
     }
-    for (of, long) in &found.open {
-        inner.extend(of.map(|a| (a, *long)));
+    for o in &found.open {
+        inner.extend(o.of.map(|a| (a, o.long)));
     }
     for d in found.pairs.iter_mut().filter(|d| !d.inside) {
-        d.none = match d.of.map(|a| inner.get(&a)) {
-            [Some(a), Some(b)] => a.max(*b) < d.long,
-            _ => centring(d, sheet),
+        let between = match d.of.map(|a| inner.get(&a)) {
+            [Some(a), Some(b)] => Some(a.max(*b)),
+            _ => None,
         };
+        d.none = between.map_or_else(|| centring(d, sheet), |long| long < d.long);
+        // A place between two sizes that is not longer may be one, but it is not told as a line without a number.
+        d.alone &= between.is_none() && !d.none;
     }
 }
 

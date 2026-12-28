@@ -3,13 +3,27 @@
 
 use super::areas::{Sheet, Why};
 use super::assign::{Done, Got, assign, key};
-use super::doubt::{Doubt, Later};
+use super::doubt::Doubt;
 use super::ground::Ground;
 use super::join::{Drawn, Item, candidates};
+use super::pairs::Pair;
+use super::read::item;
 use super::run::Run;
 use super::scale::is_off;
-use super::{Unit, because, item, none};
+use super::{Unit, none};
 use crate::shapes::Point;
+use std::collections::HashSet;
+
+/// Pairs of arrows that have no number yet, and are not only another way to see arrows that have one.
+pub fn free_of(pairs: &[Pair], done: &Done) -> HashSet<usize> {
+    let used: HashSet<usize> = done.values().filter_map(|g| g.place.pair).collect();
+    let is_free = |p: &usize| {
+        let d = &pairs[*p];
+        let mut all = d.not.iter().chain(&d.beside).chain([p]);
+        !all.any(|o| used.contains(o))
+    };
+    (0..pairs.len()).filter(is_free).collect()
+}
 
 /// A number of the title block or the edge that stands exactly at a free dimension line is a size after all. A line between two
 /// sizes counts only when the number fits its length.
@@ -26,7 +40,13 @@ pub fn at_lines(
         sheet.others[*i].is_some_and(|w| {
             !matches!(
                 w,
-                Why::Frame | Why::Scale | Why::Note | Why::Strange | Why::Second
+                Why::Frame
+                    | Why::Scale
+                    | Why::Note
+                    | Why::Strange
+                    | Why::Second
+                    | Why::Joined
+                    | Why::Tolerance
             )
         })
     };
@@ -34,12 +54,7 @@ pub fn at_lines(
         .filter(hidden)
         .filter_map(|i| item(runs, i, unit));
     let own: Vec<Item> = own.filter(|i| i.main.is_size() && !i.main.loose).collect();
-    let used: Vec<usize> = done.values().filter_map(|g| g.place.pair).collect();
-    let free = |p: usize| {
-        let d = &drawn.pairs[p];
-        let mut all = d.not.iter().chain(&d.beside).chain([&p]);
-        !all.any(|o| used.contains(o))
-    };
+    let free = free_of(&drawn.pairs, done);
     let list = candidates(&own, Some(&[]), drawn, ground).list;
     let near: Vec<_> = list
         .iter()
@@ -50,7 +65,7 @@ pub fn at_lines(
                     (drawn.pairs[p].long * s - v).abs() < (0.02 * v).max(1.5 * s)
                 })
             };
-            c.score < 0.6 && c.place.pair.is_none_or(|p| free(p) || fits(p))
+            c.score < 0.6 && c.place.pair.is_none_or(|p| free.contains(&p) || fits(p))
         })
         .copied()
         .collect();
@@ -75,7 +90,7 @@ pub fn at_lines(
             && exact
             && none::only_line(i, &got.place, got.score, &near, &drawn.pairs);
         if !clear {
-            item.main.doubt(Doubt::Where(because(why)));
+            item.main.doubt(Doubt::Where(why.said()));
         }
         out.push((item, got));
     }
@@ -92,7 +107,7 @@ pub fn in_views(runs: &[Run], sheet: &Sheet, unit: Option<Unit>, drawn: &Drawn) 
             continue;
         };
         let main = &mut item.main;
-        let says = main.signed || main.has(Later::Tolerance);
+        let says = main.signed || main.tolerance.is_some();
         if main.is_size() && !main.loose && main.value.is_some() && says {
             main.doubt(Doubt::Where("among many lines, as in a table"));
             out.push(item);

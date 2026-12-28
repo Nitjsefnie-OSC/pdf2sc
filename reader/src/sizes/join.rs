@@ -1,13 +1,15 @@
 //! Which dimension line or circle stands next to which number, by their places alone.
 //! Provenance: port of `atPair`, `atLeader`, `above`, `apart` and `candidates` in `web/page/read-join.js`, of this repository.
 
+use super::angles::{self, Fan, Turn};
 use super::arrows::{Arrows, far_end};
+use super::doubt::Doubt;
 use super::geometry::{along, around, box_of, cross, dot, holds, minus};
 use super::ground::Ground;
 use super::leaders::Circle;
-use super::pairs::Pair;
+use super::pairs::{Open, Pair};
+use super::reading::{Reading, Sort};
 use super::run::{Run, over};
-use super::words::{Reading, Sort};
 use crate::shapes::{Point, distance};
 use std::collections::HashSet;
 
@@ -17,6 +19,31 @@ pub struct Item {
     pub id: usize,
     pub run: Run,
     pub main: Reading,
+    /// What else its text says: the depth of a hole.
+    pub more: Vec<Reading>,
+    /// Around its own text, when it covers a second one.
+    pub own: Option<[Point; 4]>,
+}
+
+impl Item {
+    pub fn of(id: usize, run: Run, mut reads: Vec<Reading>) -> Option<Self> {
+        let more = reads.split_off(reads.len().min(1));
+        let main = reads.pop()?;
+        Some(Self {
+            id,
+            run,
+            main,
+            more,
+            own: None,
+        })
+    }
+
+    /// For a hole with its depth, both: it is not known which of them a text beside it means.
+    pub fn heed(&mut self, doubt: &Doubt) {
+        for read in std::iter::once(&mut self.main).chain(&mut self.more) {
+            read.doubt(doubt.clone());
+        }
+    }
 }
 
 pub struct Leader {
@@ -29,8 +56,10 @@ pub struct Leader {
 pub struct Drawn {
     pub arrows: Arrows,
     pub pairs: Vec<Pair>,
+    pub open: Vec<Open>,
     pub leaders: Vec<Leader>,
     pub circles: Vec<Circle>,
+    pub fans: Vec<Fan>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -38,6 +67,7 @@ pub struct Place {
     pub pair: Option<usize>,
     pub circle: Option<usize>,
     pub leader: Option<usize>,
+    pub turn: Option<Turn>,
 }
 
 impl Drawn {
@@ -166,7 +196,7 @@ fn at_leader(r: &Run, path: &[Point]) -> Option<f64> {
 }
 
 /// Lines of text right below each other are one callout: 3X Ø.089 over 4-40 UNC. Gives each run the run above it.
-fn above(runs: &[&Run]) -> Vec<Option<usize>> {
+pub fn above(runs: &[&Run]) -> Vec<Option<usize>> {
     let mut up = vec![None; runs.len()];
     let mut order: Vec<usize> = (0..runs.len()).collect();
     order.sort_by(|a, b| runs[*b].y.total_cmp(&runs[*a].y));
@@ -249,8 +279,7 @@ pub fn candidates(
     let mut sized = vec![Vec::new(); runs.len()];
     for (i, t) in tops.iter().enumerate() {
         rows[*t].push(runs[i]);
-        let is_size = |s: Sort| !matches!(s, Sort::Other(l) if l != super::doubt::Later::Angle);
-        if items.get(i).is_some_and(|item| is_size(item.main.sort)) {
+        if items.get(i).is_some_and(|item| item.main.is_size()) {
             sized[*t].push(i);
         }
     }
@@ -263,6 +292,32 @@ pub fn candidates(
     let mut list = Vec::new();
     for (i, item) in items.iter().enumerate().filter(|(_, i)| i.main.is_size()) {
         let r = &item.run;
+        let late = if item.main.loose && item.main.value.is_none() {
+            0.8
+        } else {
+            0.0
+        };
+        let mut add = |place, score: Option<f64>| {
+            list.extend(score.map(|s| Candidate {
+                item: i,
+                place,
+                score: s + late,
+            }));
+        };
+        let nowhere = Place {
+            pair: None,
+            circle: None,
+            leader: None,
+            turn: None,
+        };
+        if item.main.sort == Sort::Angle {
+            let turns = angles::places(i, r, item.main.value, &drawn.fans, &drawn.arrows);
+            for (turn, score) in turns {
+                let turn = Some(turn);
+                add(Place { turn, ..nowhere }, Some(score));
+            }
+            continue;
+        }
         let block = &rows[tops[i]];
         // When its limits hang to one side of it (`row`), the number by itself says more than all of it.
         let mut parts = vec![(r.clone(), 0.0)];
@@ -280,18 +335,6 @@ pub fn candidates(
             }
             parts.push((whole, 0.2));
         }
-        let late = if item.main.loose && item.main.value.is_none() {
-            0.8
-        } else {
-            0.0
-        };
-        let mut add = |place, score: Option<f64>| {
-            list.extend(score.map(|s| Candidate {
-                item: i,
-                place,
-                score: s + late,
-            }));
-        };
         let pairs = drawn.pairs.iter().enumerate();
         for (k, d) in pairs.filter(|_| item.main.sort != Sort::Radius) {
             let all = parts.iter();
@@ -300,7 +343,7 @@ pub fn candidates(
             let place = Place {
                 pair: Some(k),
                 circle: d.circle,
-                leader: None,
+                ..nowhere
             };
             add(place, scores.min_by(f64::total_cmp));
         }
@@ -310,9 +353,9 @@ pub fn candidates(
         for (k, l) in drawn.leaders.iter().enumerate() {
             let scores = block.iter().filter_map(|b| at_leader(b, &l.path));
             let place = Place {
-                pair: None,
                 circle: Some(l.circle),
                 leader: Some(k),
+                ..nowhere
             };
             let more = if item.main.signed { 0.0 } else { 1.0 };
             add(place, scores.min_by(f64::total_cmp).map(|s| s + more));

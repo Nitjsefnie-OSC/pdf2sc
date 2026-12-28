@@ -20,10 +20,12 @@ pub struct Circle {
     pub arcs: Vec<usize>,
 }
 
-pub fn circles_of(ground: &Ground) -> Vec<Circle> {
+/// `not`: arcs that are left out.
+pub fn circles_of(ground: &Ground, not: &HashSet<usize>) -> Vec<Circle> {
     let mut near = Near::new(&ground.work);
     let mut out: Vec<Circle> = Vec::new();
-    for (i, a) in ground.arcs.iter().enumerate() {
+    let arcs = ground.arcs.iter().enumerate();
+    for (i, a) in arcs.filter(|(i, _)| !not.contains(i)) {
         let here = near.within(around(a.centre, 0.4)).into_iter();
         let same = here
             .into_iter()

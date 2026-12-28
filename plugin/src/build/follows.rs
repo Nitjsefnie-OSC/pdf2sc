@@ -369,9 +369,9 @@ fn at_the_end(solver: &mut Solver, told: &mut Vec<String>) -> Res<()> {
                 continue;
             }
             let text = format!(
-                "the middle of the round in {} lies one radius, {{{}}}, from the outer end of the part that it touches",
+                "the middle of the round in {} lies one radius, {}, from the outer end of the part that it touches",
                 v.called(),
-                solver.sizes[round.given].size
+                round.radius.text()
             );
             tell(told, text);
             let way = if middle > outer { 1.0 } else { -1.0 };

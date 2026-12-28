@@ -57,9 +57,12 @@ pub fn prism<'a>(
     }
     let mut solver = Solver::new(views, sizes)?;
     chamfers.iter().for_each(|c| c.step(&mut solver, &[0, 1]));
-    let rounds = (0..views.len())
-        .map(|v| solver.round_sizes(v))
-        .collect::<Res<Vec<_>>>()?;
+    let (mut rounds, mut open) = (Vec::new(), Vec::new());
+    for v in 0..views.len() {
+        let (sized, others) = solver.round_sizes(v)?;
+        rounds.push(sized);
+        open.extend(others.into_iter().map(|arc| (v, arc)));
+    }
     solver.all_used()?;
     for (v, all) in rounds.iter().enumerate() {
         for round in all.iter().filter(|r| !r.arc.whole()) {
@@ -67,6 +70,7 @@ pub fn prism<'a>(
         }
     }
     solver.solve()?;
+    let bent = solver.bent(open, &mut rounds)?;
     let loops = views.iter().map(outer_loop).collect::<Res<Vec<_>>>()?;
     let follows = follow(&mut solver, &loops)?;
     // Two posts seen from two sides look like four: only a view of the third direction says which places
@@ -114,6 +118,7 @@ pub fn prism<'a>(
     };
     let mut draft = Draft::new(kind);
     (draft.assumed, draft.not) = follows;
+    draft.assumed.extend(bent);
     part.told(&mut draft, front, stepped)?;
     let (mut floors, mut open) = (Vec::new(), Vec::new());
     let mut in_section = Vec::new();

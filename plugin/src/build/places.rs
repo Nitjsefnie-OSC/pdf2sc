@@ -200,11 +200,10 @@ impl<'a> Solver<'a> {
         fits.min_by(|a, b| away(&self.views[*a]).total_cmp(&away(&self.views[*b])))
     }
 
-    /// A round that runs smoothly into a straight side: its middle lies one radius beside it.
-    pub fn touch(&mut self, view: usize, round: &Round) {
-        let views = self.views;
-        let c = &round.arc;
-        for (a, b) in &views[view].lines {
+    /// The straight sides of a view that an arc runs into smoothly: along which way of the paper, and where.
+    pub fn sides_at(&self, view: usize, c: &Arc) -> Vec<(usize, f64)> {
+        let mut out = Vec::new();
+        for (a, b) in &self.views[view].lines {
             for k in 0..2 {
                 if !near(a[k], b[k], 0.05) || !near((a[k] - c.centre[k]).abs(), c.radius, 0.3) {
                     continue;
@@ -214,12 +213,20 @@ impl<'a> Solver<'a> {
                     .iter()
                     .any(|e| dist(*e, *a) < 0.8 || dist(*e, *b) < 0.8)
                 {
-                    let (axis, side) = self.on(view, k, a[k]);
-                    let (_, middle) = self.on(view, k, c.centre[k]);
-                    let sign = if middle > side { 1.0 } else { -1.0 };
-                    self.step(axis, side, middle, round.radius.times(sign));
+                    out.push((k, a[k]));
                 }
             }
+        }
+        out
+    }
+
+    /// A round that runs smoothly into a straight side: its middle lies one radius beside it.
+    pub fn touch(&mut self, view: usize, round: &Round) {
+        for (k, side) in self.sides_at(view, &round.arc) {
+            let (axis, side) = self.on(view, k, side);
+            let (_, middle) = self.on(view, k, round.arc.centre[k]);
+            let sign = if middle > side { 1.0 } else { -1.0 };
+            self.step(axis, side, middle, round.radius.times(sign));
         }
     }
 
@@ -243,6 +250,19 @@ impl<'a> Solver<'a> {
         (0..axis.marks.len())
             .filter(fits)
             .find_map(|i| axis.place(i))
+    }
+
+    /// Whether sizes say how far these two places of an axis are apart.
+    pub fn joined(&self, axis: usize, a: f64, b: f64) -> bool {
+        let axis = &self.axes[axis];
+        let marks = |value: f64| {
+            let fits = move |i: &usize| near(axis.marks[*i], value, 0.5);
+            (0..axis.marks.len()).filter(fits)
+        };
+        marks(a).any(|i| {
+            let all = axis.joined(i);
+            marks(b).any(|k| all.contains(&k))
+        })
     }
 
     /// The outermost point of a round whose middle has a place: how far along the axis the middle is, and from there to here.

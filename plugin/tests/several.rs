@@ -167,6 +167,10 @@ fn a_picture_of_the_part_is_left_out_and_named() {
         text.contains("a picture of the part, seen aslant"),
         "{text}"
     );
+    // A steel beside it is no size, though `C45` can be a chamfer too.
+    d.notes.push(("C45", "material", [580.0, 440.0]));
+    let text = told_for(&d.file(), &[]);
+    assert!(text.starts_with("Will be built: "), "{text}");
 }
 
 #[test]

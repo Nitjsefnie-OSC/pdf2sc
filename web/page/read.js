@@ -122,9 +122,13 @@ function finish(item, got, { perPoint, views, circles, page, near, points: writt
     else if (got.pushed) doubt(0.8, "Another number stands at this line too, and has no line now. Look which one of them belongs to it.");
     if (kind === "length" && place.circle) {
       const bare = text;
-      [kind, text] = ["diameter", `Ø${bare}`];
-      if (!place.pair) others.push(`R${bare}`);
-      doubt(place.pair ? 0.9 : 0.5, "The line leads to a circle, but no Ø or R stands before the number.");
+      kind = "diameter";
+      // A text that was not read has no number that a sign could stand before (#206).
+      if (bare !== null) {
+        text = `Ø${bare}`;
+        if (!place.pair) others.push(`R${bare}`);
+        doubt(place.pair ? 0.9 : 0.5, "The line leads to a circle, but no Ø or R stands before the number.");
+      }
     }
     if (place.fan && main.value) {
       const best = sides(place.fan, main.value);

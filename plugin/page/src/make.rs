@@ -7,7 +7,7 @@ use pdf2sc_plugin::answers::{MIDDLE, ONE_VIEW, has_thickness, missing};
 use pdf2sc_plugin::build::Stop;
 use pdf2sc_plugin::build::flat::is_thickness;
 use pdf2sc_plugin::build::floors::TOO_DEEP;
-use pdf2sc_plugin::build::given::Turn;
+use pdf2sc_plugin::build::given::{ANGLE, Turn};
 use pdf2sc_plugin::build::num::{named, sizes_in};
 use pdf2sc_plugin::build::places::NO_SIZE;
 use pdf2sc_plugin::build::plan::{Which, plan_with};
@@ -49,9 +49,10 @@ fn opened(file: &Value) -> Result<File, Value> {
     Ok(file)
 }
 
-/// The number of a size as the drawing has it.
+/// The number of a size as the drawing has it, or the words there when no number was read in them.
 fn called(file: &File, i: usize) -> String {
-    let text = file.dimensions.get(i).and_then(|d| d.text.as_deref());
+    let d = file.dimensions.get(i);
+    let text = d.and_then(|d| d.text.as_deref().or(d.words.as_deref()));
     text.map_or_else(|| format!("size {}", i + 1), |t| short(t, 40))
 }
 
@@ -87,8 +88,10 @@ fn stopped(asked: &Asked, file: &File, why: &Stop) -> Value {
         let all: Vec<String> = all.iter().map(|i| called(file, *i)).collect();
         all.join(", ")
     };
+    // A flat part can go by angles, and without a thickness it is not known as one.
+    let flat = || opened(&asked.file).is_ok_and(|mut f| missing(&mut f).is_ok_and(|m| m.thickness));
     match why.rule.as_str() {
-        ONE_VIEW if !has_thickness(file) => {
+        rule if rule == ONE_VIEW && !has_thickness(file) || rule == ANGLE && flat() => {
             let text = "How thick is the part? The page found one view, and no size for this.";
             return ask("thickness", text, &[], &json!([]));
         }

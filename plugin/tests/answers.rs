@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::sheet::one_view;
+use common::sheet::{Drawing, across, box_of, down, one_view};
 use common::{built, plate_with_lines, set, size};
 use pdf2sc_plugin::answers::{Missing, centered, missing, thick};
 use pdf2sc_plugin::build::plan::plan;
@@ -142,4 +142,32 @@ fn a_typed_thickness_takes_no_number_that_is_there() {
     assert_eq!(ids, ["d1", "d2", "d4", "d5"]);
     let keys: std::collections::BTreeSet<_> = file.dimensions.iter().map(|d| &d.key).collect();
     assert_eq!(keys.len(), 4);
+}
+
+/// 80 x 40 and 10 x 40 side by side in one kind of line: no flat part, and both outlines are plain rectangles. What stops the
+/// builder is the angle, and no answer helps (#200).
+#[test]
+fn an_angle_on_two_outlines_is_the_reason() {
+    let sheet = |angle: bool| {
+        let mut d = Drawing::new();
+        d.solid.extend(box_of(100.0, 150.0, 340.0, 270.0));
+        d.solid.extend(box_of(440.0, 150.0, 470.0, 270.0));
+        d.sizes.extend([
+            across(80.0, 100.0, 340.0, 300.0),
+            down(40.0, 150.0, 270.0, 60.0),
+            across(10.0, 440.0, 470.0, 300.0),
+        ]);
+        let mut file = d.file();
+        if angle {
+            let corner = [[100.0, 150.0], [140.0, 150.0], [100.0, 190.0]];
+            let n = size(&mut file, "angle", 90.0, &corner, None);
+            set(&mut file["dimensions"][n], json!({"unit": "degree"}));
+        }
+        file
+    };
+    let mut file = opened(&sheet(true));
+    assert_eq!(missing(&mut file).unwrap_err().rule, "an angle");
+    assert_eq!(file.dimensions.len(), 4, "the question changes nothing");
+    let without = missing(&mut opened(&sheet(false)));
+    assert!(without.is_err_and(|why| !why.rule.contains("straight edges")));
 }

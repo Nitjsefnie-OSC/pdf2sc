@@ -18,8 +18,8 @@ const GONE = "From your saved work. The page does not find it on this drawing: i
 const UNREAD = "It was read on another drawing. Is it on this one too, and at this place?";
 const BY_HAND = "You marked it on another drawing. Is it on this one too, and at this place?";
 
-// What has changed, one sentence for each: nothing is taken away in silence.
-function changes(old, now, read) {
+// What has changed, one sentence for each: nothing is taken away in silence. `kept`: of a typed thickness (setUnit).
+function changes(old, now, read, kept) {
   const out = [];
   if (old.projection !== now.projection) {
     const before = old.projection ? `In your work the view from above stood ${ABOVE[old.projection]}.` : "Your work did not say where the view from above stands.";
@@ -27,7 +27,7 @@ function changes(old, now, read) {
   }
   if (old.unit && (old.unit !== now.unit || now.unit_from !== "drawing")) {
     const unit = WORDS[now.unit];
-    const rest = old.unit === now.unit ? "" : ` Your numbers stay as they are, and now count as ${unit}.`;
+    const rest = old.unit === now.unit ? "" : ` Your numbers stay as they are, and now count as ${unit}.${kept}`;
     out.push(now.unit_from === "drawing" ? `Your work was in ${WORDS[old.unit]}, and this drawing is in ${unit}.${rest}`
       : `Your work was in ${WORDS[old.unit]}. This drawing does not settle its unit: ${unit} are filled in, please check that below.${rest}`);
   }
@@ -59,7 +59,7 @@ export function onOther(saved, info, page, result) {
   });
   work.drawing = drawing;
   if (read) fillTitle(work, result);
-  giveUnit(work, result); // with its reason, as for a new drawing: what the old one said does not count
+  const kept = giveUnit(work, result); // with its reason, as for a new drawing: what the old one said does not count
   if (read) fillGeneral(work, result);
   for (const d of work.dimensions) {
     d.confirmed = false;
@@ -81,6 +81,6 @@ export function onOther(saved, info, page, result) {
   const n = work.dimensions.length;
   if (n) moved.push(`This is another drawing than the one that your work was made on. None of the ${n} sizes and notes in your list is confirmed for it: look at each of them in step 2.`);
   if (read && gone) moved.push(`${gone} of them ${gone === 1 ? "is" : "are"} not found on this drawing.${2 * gone > n ? " When most of them have moved, it is quicker to open this drawing without your saved work." : ""}`);
-  moved.push(...changes(old, drawing, result));
+  moved.push(...changes(old, drawing, result, kept));
   return work;
 }

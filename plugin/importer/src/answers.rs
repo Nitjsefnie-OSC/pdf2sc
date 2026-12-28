@@ -9,6 +9,7 @@ use crate::sizes::Read;
 use pdf2sc_plugin::answers::{ONE_VIEW, centered, has_thickness, missing, thick};
 use pdf2sc_plugin::build::floors::{AS_DEEP, DEEPER, NOT_SHOWN, TOO_DEEP};
 use pdf2sc_plugin::build::num::sizes_in;
+use pdf2sc_plugin::build::places::AGREE;
 use pdf2sc_plugin::build::plan::{Which, plan_with};
 use pdf2sc_plugin::file::{File, Kind, Unit};
 use pdf2sc_plugin::measure::tidy;
@@ -19,6 +20,7 @@ use serde_json::Value;
 /// The reasons of the importer itself (reasons.txt).
 const MIDDLE: &str = "places that are only drawn in the middle";
 const BELOW: &str = "a thickness below zero";
+const NOTHING: &str = "a thickness of next to nothing";
 const BEYOND: &str = "a thickness beyond any size";
 /// No size of a file is larger, in the unit of the drawing (plugin/src/rules.rs).
 const LARGEST: f64 = 1e6;
@@ -132,6 +134,10 @@ pub fn answered(
     if let Some(mm) = typed.thickness {
         if lacks.thickness && mm < 0.0 {
             return (rows, Err(Why::new(BELOW)));
+        }
+        // To the builder two places that are so close are one, so nothing could be compared with the drawing.
+        if lacks.thickness && mm <= AGREE {
+            return (rows, Err(Why::new(NOTHING)));
         }
         if lacks.thickness && mm / read.file.drawing.unit.unwrap_or(Unit::Mm).factor() > LARGEST {
             return (rows, Err(Why::new(BEYOND)));

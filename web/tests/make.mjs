@@ -167,6 +167,23 @@ await test("an unknown unit is the first question", WIDE, async (h) => {
   assert.match(await h.run(`${h.id("make-unused")}.innerText`), /"3 SIDES"/);
 });
 
+// The unit is changed in step 1 after the thickness was typed: the part stays as thick as the person said (#206).
+await test("a typed thickness and then another unit", WIDE, async (h) => {
+  await h.choose(drawing("01-plate"));
+  const now = await settled(h);
+  const p = person(h, false);
+  await p.press("#make-value");
+  await p.type("10");
+  await h.key("Enter");
+  await settled(h, now);
+  await h.run(`document.querySelector('[data-step="1"]').click()`);
+  await h.run(`document.querySelector('[name="unit"][value="inch"]').click()`);
+  await h.says("The drawing is in inches. Your numbers are the same as before. The thickness that you typed is as thick as before: 0.3937008 inch.");
+  await h.picture("unit-after-thickness");
+  await h.run(`document.querySelector('[name="unit"][value="mm"]').click()`);
+  await h.says("The thickness that you typed is as thick as before: 10 mm.");
+});
+
 await test("a picture has the steps by hand", WIDE, async (h) => {
   await h.choose(root("tests/public/v-jaw.png"));
   await h.until(`!${h.id("work")}.hidden && !${h.id("view")}.inert`);

@@ -129,3 +129,80 @@ fn a_thickness_beyond_any_size_is_refused() {
         ["No part: the thickness that you typed is too large."]
     );
 }
+
+/// All lines of one kind, and no word about the depth of one hole: it goes through, is marked, and is asked (#200).
+#[test]
+fn a_hole_of_a_flat_sheet_goes_through_and_is_asked() {
+    let text = include_str!("../../../format/examples/flat-holes.pdf2sc.json");
+    let mut file: Value = serde_json::from_str(text).expect("JSON");
+    file["drawing"]["kind"] = json!("pdf");
+    file["drawing"]["page"]["unit"] = json!("pt");
+    let sizes = file["dimensions"].as_array_mut().expect("sizes");
+    let hole = sizes.iter_mut().find(|d| d["text"] == "Ø20");
+    hole.expect("the hole")["words"] = json!(null);
+    let bytes = file.to_string().into_bytes();
+    let solid = solid(&bytes, None);
+    let holes = std::f64::consts::FRAC_PI_4 * (4.0 * 81.0 + 400.0);
+    let right = 10.0 * (90.0 * 60.0 - holes);
+    let volume = solid.volume();
+    assert!((volume / right - 1.0).abs() < 1e-3, "{volume}, not {right}");
+    let out = saved::open(&bytes, "{}", &mut StandIn::new(&solid)).expect("opened");
+    let (design, summary, rows) = said(&out.design, &out.report);
+    assert!(summary.starts_with("The part is built"), "{summary}");
+    let asks = rows.iter().filter(|r| r.contains("does it go through?"));
+    assert_eq!(asks.count(), 1, "{rows:#?}");
+    let params = design["params"].as_array().expect("parameters");
+    let comments = params.iter().filter_map(|p| p["comment"].as_str());
+    let marked: Vec<&str> = comments.filter(|c| c.starts_with("check this: ")).collect();
+    assert!(marked.len() == 1 && marked[0].contains("Ø20"), "{marked:?}");
+}
+
+/// As on every other sheet, a thickness that is only for reference does not count on a flat one: it is asked, and what is typed
+/// makes the part (#200).
+#[test]
+fn a_thickness_of_a_flat_part_for_reference_is_asked() {
+    let bytes = flat(|sizes| {
+        let thick = sizes.iter_mut().find(|d| d["name"] == "thickness");
+        thick.expect("the thickness")["role"] = json!("reference");
+    });
+    let (design, summary, _) = open(&bytes, &json!({}));
+    assert_eq!(design["features"], json!([]), "no part");
+    assert!(
+        summary.ends_with("open this file again and type its thickness."),
+        "{summary}"
+    );
+    let solid = solid(&bytes, Some(7.0));
+    let volume = solid.volume();
+    assert!((volume / (AREA * 7.0) - 1.0).abs() < 1e-4, "{volume}");
+    let typed = json!({"thickness": 7}).to_string();
+    let out = saved::open(&bytes, &typed, &mut StandIn::new(&solid)).expect("opened");
+    let (_, summary, rows) = said(&out.design, &out.report);
+    assert!(summary.starts_with("The part is built"), "{summary}");
+    let row = "Thickness 7 mm: you typed it, no size says it";
+    assert!(rows.iter().any(|r| r == row), "{rows:#?}");
+    assert!(
+        !rows.iter().any(|r| r.contains("was not used")),
+        "{rows:#?}"
+    );
+}
+
+/// The number is in the form, so nobody is sent to the web page for it. A foil is thin and still a part (#200).
+#[test]
+fn a_thickness_of_next_to_nothing_is_refused() {
+    let bytes = flat(|sizes| sizes.retain(|d| d["name"] != "thickness"));
+    for mm in [1e-9, 1e-6, 1e-4, 0.004] {
+        let (design, summary, rows) = open(&bytes, &json!({"thickness": mm}));
+        assert_eq!(design["features"], json!([]), "no part");
+        assert!(
+            summary.ends_with("open this file again and type its thickness."),
+            "{mm}: {summary}"
+        );
+        assert_eq!(
+            rows,
+            ["No part: the thickness that you typed is too small."],
+            "{mm}"
+        );
+    }
+    let foil = solid(&bytes, Some(0.01)).volume();
+    assert!((foil / (AREA * 0.01) - 1.0).abs() < 1e-4, "{foil}");
+}

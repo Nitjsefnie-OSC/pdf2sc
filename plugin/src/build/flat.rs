@@ -4,6 +4,7 @@
 
 use super::flat_holes::{Bore, bores, have_room, is_round};
 use super::flat_plan::in_the_middle;
+use super::floors::taken_through;
 use super::given::Sizes;
 use super::net::{Known, Net, ONE, Tie};
 use super::num::Num;
@@ -14,6 +15,8 @@ use super::sides::toward;
 use super::steps::{Cut, How, Script};
 use super::{Draft, Given, Res, corners::Side, stop};
 use crate::file::{Dimension, File, Kind};
+use crate::general;
+use crate::holds::role;
 use serde_json::Value;
 
 /// What the web page calls the size that no view shows. A person who adds it by hand gets "plate thickness" as the example there.
@@ -25,6 +28,8 @@ const ALSO: [&str; 4] = [
     "thickness of the plate",
     "thickness of the part",
 ];
+/// Such lines are no flat part, however thick somebody says that it is (answers.rs).
+pub const NOT_ONE_OUTLINE: &str = "an outline that is not one closed line of straight edges";
 /// More corners than the web page reads.
 const MOST: usize = 60;
 /// How long the longer side of the part is in the record that the built one is compared with, in points of a page.
@@ -33,7 +38,7 @@ const SHOWN: f64 = 500.0;
 pub struct Flat {
     pub draft: Draft,
     pub sheet: Sheet,
-    /// The sizes for reference that a place goes by.
+    /// The sizes for reference that a place goes by, and the holes that nobody says to go through.
     pub assumed: Vec<String>,
     /// What the person should compare, because the picture shows something else.
     pub over: Vec<String>,
@@ -45,9 +50,16 @@ pub fn is_thickness(d: &Dimension) -> bool {
     d.kind == Kind::Length && d.points.is_empty() && is_named
 }
 
+/// Whether this size says how thick the part is. One that is only for reference does not count
+/// (docs/decisions/188-asked-in-solidcraft.md).
+pub fn says_thickness(d: &Dimension) -> bool {
+    is_thickness(d) && !matches!(role(d), Some(general::Role::Reference))
+}
+
 /// Whether the file is one of a flat part: it says how thick it is, and has the lines of one kind only.
 pub fn is_flat(file: &File, groups: &[Group]) -> bool {
-    file.dimensions.iter().filter(|d| is_thickness(d)).count() == 1 && groups.len() == 1
+    let thick = file.dimensions.iter().filter(|d| says_thickness(d));
+    thick.count() == 1 && groups.len() == 1
 }
 
 /// The corners, when the lines are one closed way of straight edges.
@@ -112,23 +124,21 @@ fn unlike(net: &Net, truth: &[P], per_mm: f64) -> Option<f64> {
 /// `per_mm`: points of the page for a mm, by the scale of the file.
 pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> Res<Flat> {
     let Some(corners) = groups.first().and_then(corners_of) else {
-        return Err(stop(
-            "an outline that is not one closed line of straight edges",
-            "",
-        ));
+        return Err(stop(NOT_ONE_OUTLINE, ""));
     };
     let arcs: &[Arc] = groups.first().map_or(&[], |g| &g.arcs);
     if !arcs.iter().all(Arc::whole) {
         return Err(stop("a round corner on a flat part", ""));
     }
-    let bores = bores(arcs, &all.used)?;
+    let bores = bores(arcs, &all.used, file.drawing.is_picture())?;
     let middles: Vec<P> = arcs.iter().map(|a| a.centre).collect();
     let mut net = Net::new(corners, &middles);
     let mut ties: Vec<(Tie, Known)> = Vec::new();
     let mut named: Vec<usize> = Vec::new();
     let mut thick = None;
-    // Those for reference last: a place goes by one of them only when nothing else gives it.
+    // Those for reference last: a place goes by one of them only when nothing else gives it, and the thickness never does.
     let for_reference = all.aside.iter().filter(|s| s.1).map(|s| &s.0);
+    let for_reference = for_reference.filter(|s| !s.points.is_empty());
     for s in all.used.iter().chain(for_reference) {
         if is_round(s) {
             continue;
@@ -266,7 +276,8 @@ pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> 
             "{name} is for reference only, and it is taken because no other size gives this place"
         )
     });
-    let assumed = assumed.collect();
+    let open = bores.iter().map(|b| &b.given).filter(|s| !s.through);
+    let assumed = assumed.chain(open.map(taken_through)).collect();
     Ok(Flat {
         draft,
         sheet: shown(&net, &truth, (&ties, &named), thick, &bores),

@@ -13,6 +13,7 @@ import math
 import pathlib
 import subprocess
 import sys
+import zipfile
 
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
@@ -31,6 +32,7 @@ SHOP = "drawings/15-shop-sheet.pdf"
 DRILL = 0.089
 IN_NOTES = {"block": [12], SHOP: [0.25, DRILL]}
 SHOP_BOX = [n * INCH for n in (shop.WIDE, shop.DEEP, shop.TOP + shop.ROUND)]
+ORIGINAL = "Original drawing (does not change)"  # plugin/src/mark.rs
 ROW = 68  # letters that SolidCraft's report shows for sure (src/report.rs)
 
 
@@ -221,7 +223,15 @@ def in_each_style(host, scratch):
     print(f"the shop sheet in {len(sheets)} styles: built {built} times, each time with its volume and box", flush=True)
 
 
-def typed_answers(host):
+def pictures(design):
+    """Those of a saved design, each with the sum of its bytes (SolidCraft's docs/design-container.md, v0.75.0)."""
+    with zipfile.ZipFile(design) as parts:
+        found = json.loads(parts.read("document.json"))["canvases"]
+        assert all(c["image_blob"] in parts.namelist() for c in found), design.name
+    return found
+
+
+def typed_answers(host, scratch):
     """A plate that is drawn from one side: what the person types into the form makes the part (#148, #188), and it follows."""
     path = ROOT / "tests/drawings/01-plate.pdf"
     face = 130 * 80 - math.pi / 4 * (32**2 + 4 * 9**2)
@@ -236,8 +246,14 @@ def typed_answers(host):
         assert any("does it go through?" in i["title"] for i in report["items"]), report
         (size,) = [p for p in listed["parameters"] if p["name"] == "thickness"]
         assert near(size["value"], thick), size
-        _, (_, changed) = host.open(path, ("parameters.change", {"name": "thickness", "expression": "12 mm"}), MEASURE, **typed)
+        # The part follows a size that is changed. The original with its mark is the same picture as before, and still hidden.
+        saved = [scratch / f"plate-{thick}-{when}.sc" for when in ("before", "after")]
+        before, after = (("file.save", {"path": str(p)}) for p in saved)
+        change = ("parameters.change", {"name": "thickness", "expression": "12 mm"})
+        _, (*_, changed) = host.open(path, before, change, after, MEASURE, **typed)
         assert near(volume_and_box("changed", changed)[0], 12 * face), changed
+        first, second = map(pictures, saved)
+        assert first == second and [(c["name"], c["visible"]) for c in second] == [(ORIGINAL, False)], [c["name"] for c in second]
     for options, words in (({}, "type its thickness, and tick"), ({"thickness": 10}, 'tick "In the middle"'), ({"middle": True}, "type its thickness")):
         reply, (measured,) = host.open(path, MEASURE, **options)
         assert not measured["bodies"] and words in reply["loss_report"]["summary"], (options, reply)
@@ -278,7 +294,7 @@ def main(package, scratch, cli="solidcraft-cli"):
             review_first(host, name, path, is_built(host, name, path, shop.volume(DRILL) * INCH**3, SHOP_BOX, values(truth["sizes"]), INCH))
         else:
             is_refused(host, name, why)
-    typed_answers(host)
+    typed_answers(host, scratch)
     saved_sizes(host)
     says_what_is_not_used(host, scratch)
     asks_on_a_full_sheet(host, scratch)

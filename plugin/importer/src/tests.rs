@@ -228,6 +228,17 @@ fn review_first_shows_the_sizes_and_no_part() {
     assert!(summary.starts_with(&line), "{summary}");
 }
 
+/// SolidCraft takes no plugin with a longer one (docs/plugins.md, v0.75.0).
+#[test]
+fn the_descriptions_are_short_enough() {
+    let manifest: Value = serde_json::from_str(include_str!("../plugin.json")).expect("JSON");
+    let entries = manifest["runtime"]["entries"].as_array().expect("entries");
+    for one in entries.iter().chain([&manifest]) {
+        let text = one["description"].as_str().expect("a description");
+        assert!(text.chars().count() <= 240, "{text}");
+    }
+}
+
 /// The options come as SolidCraft writes them, by the schema of the manifest.
 #[test]
 fn the_choice_is_that_of_the_manifest() {

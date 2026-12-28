@@ -10,20 +10,20 @@ use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 const ALIKE: &str = "rounds that the file draws almost alike";
 
-/// A plate of 80 x 40 x 10, `by` points for a mm, with four round corners. `drawn`: their radii on the page; `more`: the
-/// sizes beside those of the plate.
-fn plate(by: f64, drawn: [f64; 4], more: &[Said]) -> Value {
-    let (x0, y0, x1, y1, r) = (X, Y, X + 80.0 * by, Y + 40.0 * by, 5.0 * by);
+/// A plate of 80 x 40 x 10, `by` points for a mm, with four round corners. `mm`: their radii on the part, `drawn`: those
+/// on the page; `more`: the sizes beside those of the plate.
+fn plate(by: f64, mm: [f64; 4], drawn: [f64; 4], more: &[Said]) -> Value {
+    let (x0, y0, x1, y1, r) = (X, Y, X + 80.0 * by, Y + 40.0 * by, mm.map(|r| r * by));
     let mut solid = vec![
-        [x0 + r, y0, x1 - r, y0],
-        [x1, y0 + r, x1, y1 - r],
-        [x1 - r, y1, x0 + r, y1],
-        [x0, y1 - r, x0, y0 + r],
+        [x0 + r[2], y0, x1 - r[3], y0],
+        [x1, y0 + r[3], x1, y1 - r[0]],
+        [x1 - r[0], y1, x0 + r[1], y1],
+        [x0, y1 - r[1], x0, y0 + r[2]],
     ];
     let side = [440.0, 440.0 + 10.0 * by];
     solid.extend(box_of(side[0], y0, side[1], y1));
     let arcs = drawn.iter().enumerate().map(|(i, r)| {
-        let c = middle(by, i);
+        let c = middle(by, mm[i], i);
         [c[0], c[1], *r, i as f64 * FRAC_PI_2, FRAC_PI_2]
     });
     let mut sizes = vec![
@@ -45,10 +45,14 @@ fn plate(by: f64, drawn: [f64; 4], more: &[Said]) -> Value {
 const X: f64 = 100.0;
 const Y: f64 = 150.0;
 
-/// The middle of a corner, in the order of the arcs.
-fn middle(by: f64, corner: usize) -> [f64; 2] {
-    let x = if matches!(corner, 0 | 3) { 75.0 } else { 5.0 };
-    let y = if corner < 2 { 35.0 } else { 5.0 };
+/// The middle of a corner of this radius, in the order of the arcs.
+fn middle(by: f64, mm: f64, corner: usize) -> [f64; 2] {
+    let x = if matches!(corner, 0 | 3) {
+        80.0 - mm
+    } else {
+        mm
+    };
+    let y = if corner < 2 { 40.0 - mm } else { mm };
     [X + x * by, Y + y * by]
 }
 
@@ -56,12 +60,12 @@ fn middle(by: f64, corner: usize) -> [f64; 2] {
 fn radius_at(by: f64, mm: f64, corner: usize) -> Said {
     let from = corner as f64 * FRAC_PI_2;
     let at = [0.3, 0.8, 1.4].map(|a| from + a);
-    round("radius", mm, middle(by, corner), by * mm, at)
+    round("radius", mm, middle(by, mm, corner), by * mm, at)
 }
 
-/// Three points for a mm.
+/// Four corners of R5, three points for a mm.
 fn corners(drawn: [f64; 4], more: &[Said]) -> Value {
-    plate(3.0, drawn, more)
+    plate(3.0, [5.0; 4], drawn, more)
 }
 
 fn radius(mm: f64, corner: usize) -> Said {
@@ -93,21 +97,12 @@ fn two_radii_are_never_taken_for_one() {
     // R5 and R5.2 are 0.6 points apart here.
     let other = [15.0, 15.6, 15.0, 15.0];
     for size in [radius(5.0, 0).words("TYP"), radius(5.0, 0).times(4)] {
-        asked(&corners(other, &[size]), "round");
+        asked(&plate(3.0, [5.0, 5.2, 5.0, 5.0], other, &[size]), "round");
     }
     // Each is like the next one, but the last is R5.2.
     let steps = [15.0, 15.2, 15.4, 15.6];
     for size in [radius(5.0, 0).words("TYP"), radius(5.0, 0).times(4)] {
-        asked(&corners(steps, &[size]), "round");
-    }
-    // One point for a mm: R5 and R5.2 are 0.2 points apart.
-    let typ = radius_at(1.0, 5.0, 0).words("TYP");
-    built(
-        &plate(1.0, [5.0; 4], std::slice::from_ref(&typ)),
-        "a plate of",
-    );
-    for size in [typ, radius_at(1.0, 5.0, 0).times(4)] {
-        asked(&plate(1.0, [5.0, 5.2, 5.0, 5.0], &[size]), "round");
+        asked(&plate(3.0, [5.0, 5.0, 5.0, 5.2], steps, &[size]), "round");
     }
     // Nearer to each other, but the second one has its own size.
     let near = [15.0, 15.15, 15.0, 15.0];
@@ -116,6 +111,21 @@ fn two_radii_are_never_taken_for_one() {
     assert!(text.starts_with("The part cannot be built: "), "{text}");
     let text = told(&corners(near, &[radius(5.0, 0).words("TYP"), own]));
     assert!(!text.contains(ALIKE), "{text}");
+}
+
+/// One point for a mm: R5 and R5.2 are 0.2 points apart.
+#[test]
+fn two_radii_stay_two_on_a_small_sheet() {
+    let typ = radius_at(1.0, 5.0, 0).words("TYP");
+    let same = [5.0; 4];
+    built(
+        &plate(1.0, same, same, std::slice::from_ref(&typ)),
+        "a plate of",
+    );
+    let other = [5.0, 5.2, 5.0, 5.0];
+    for size in [typ, radius_at(1.0, 5.0, 0).times(4)] {
+        asked(&plate(1.0, other, other, &[size]), "round");
+    }
 }
 
 #[test]

@@ -13,8 +13,8 @@ use std::f64::consts::{FRAC_PI_3, PI};
 /// Points: how far the ends of two equal rounds may differ in width.
 const ENDS: f64 = 0.3;
 
-/// How far the widest and the narrowest of all equal rounds may differ, as a share of the widest: less than R5 and R5.2, on a
-/// sheet of any scale.
+/// How far the widest and the narrowest of all equal rounds may differ, as a share of the widest: less than R5 and R5.2. Rounds
+/// less than `EQUAL` apart on the paper are one before this is asked.
 const SPREAD: f64 = 0.03;
 
 /// The less of its circle a round shows, the more its radius is off for the same slip of its ends. A whole circle has a good

@@ -4,10 +4,11 @@
 // Apache-2.0). No packages: Node 22 or newer.
 
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, readlink, rename, rm, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -42,18 +43,49 @@ export async function serve(dir, log) {
   return { url: `http://127.0.0.1:${server.address().port}/pdf2sc/`, close: () => server.close() };
 }
 
+const PROFILE = "pdf2sc-smoke-";
+
+// Whether a Chrome uses this profile: on Linux and macOS its mark is a link that ends in its process number.
+async function used(profile) {
+  const pid = Number((await readlink(join(profile, "SingletonLock")).catch(() => "")).split("-").at(-1));
+  if (!(pid > 0)) return false;
+  try {
+    return process.kill(pid, 0);
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+
+// Deletes the profiles that stayed when a computer or a whole session was stopped: older than an hour, and not in use.
+async function clear() {
+  for (const name of await readdir(tmpdir())) {
+    if (!name.startsWith(PROFILE)) continue;
+    const profile = join(tmpdir(), name);
+    try {
+      if (Date.now() - (await stat(profile)).mtimeMs < 3_600_000 || (await used(profile))) continue;
+      await rename(profile, `${profile}-old`); // Windows refuses this while a program has a file in it open.
+      await rm(`${profile}-old`, { recursive: true, force: true });
+    } catch {
+      // Another test was faster, or it belongs to another user.
+    }
+  }
+}
+let cleared;
+
 async function start(chrome, downloads) {
-  const profile = await mkdtemp(join(tmpdir(), "pdf2sc-smoke-"));
+  await (cleared ??= clear());
+  const profile = await mkdtemp(join(tmpdir(), PROFILE));
   const flags = ["--headless", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run",
     "--no-default-browser-check", "--disable-dev-shm-usage", "--window-size=1280,900", "about:blank"];
-  const child = spawn(chrome, flags, { stdio: "ignore" });
-  const gone = new Promise((done) => child.once("exit", done));
+  const keeper = spawn(process.execPath, [fileURLToPath(new URL("chrome-keeper.mjs", import.meta.url)), profile, chrome, ...flags],
+    { stdio: ["pipe", "ignore", "inherit"], detached: true, windowsHide: true });
+  const gone = new Promise((done) => keeper.once("exit", done));
+  keeper.stdin.on("error", () => {}); // The keeper has ended already.
   const close = async () => {
-    child.kill("SIGKILL");
+    keeper.stdin.end();
     await gone;
-    await rm(profile, { recursive: true, force: true, maxRetries: 5 }).catch(() => {});
   };
-  for (let i = 0; i < 200 && child.exitCode === null; i += 1) {
+  for (let i = 0; i < 200 && keeper.exitCode === null; i += 1) {
     const text = await readFile(join(profile, "DevToolsActivePort"), "utf8").catch(() => "");
     const port = Number.parseInt(text, 10);
     if (port > 0) return { port, close, downloads };

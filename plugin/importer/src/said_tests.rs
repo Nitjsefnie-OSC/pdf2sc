@@ -1,9 +1,9 @@
 //! What stands on the sheet and is not in the part is in the report, with the part and with "Review first": the shop sheet with
 //! one text or line more. With SolidCraft itself: ci/test_import.py. Original code.
 
-use crate::open;
 use crate::report::ROW;
 use crate::tests::{MODEL, REVIEW, StandIn, built_from, sheet};
+use crate::{Want, open};
 use serde_json::Value;
 
 /// The shop sheet with more on it. Its content is the last object of the file, and not compressed.
@@ -189,41 +189,76 @@ fn a_size_that_cannot_be_read_is_named_when_there_is_no_part() {
     );
 }
 
-/// The plate has one view. When a note says how thick it is, the report does not say that the drawing lacks it.
-#[test]
-fn a_thickness_in_a_note_is_named() {
+/// The rows about the test plate, which has one view, with another text in the place of one of its own.
+fn plate(old: &str, new: &str, want: Want) -> Vec<String> {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../tests/drawings/01-plate.pdf"
     );
-    let bytes = std::fs::read(path).expect("the drawing");
-    let old = b"2. ALL HOLES THROUGH";
+    let mut bytes = std::fs::read(path).expect("the drawing");
     let at = bytes
         .windows(old.len())
-        .position(|w| w == old)
-        .expect("a note");
-    let mut thick = bytes.clone();
-    thick[at..at + old.len()].copy_from_slice(b"8 THK               ");
+        .position(|w| w == old.as_bytes())
+        .expect("the text");
+    let new = format!("{new:<long$}", long = old.len());
+    bytes[at..at + old.len()].copy_from_slice(new.as_bytes());
     let mut host = StandIn::new(&built_from(sheet()).solid);
-    let mut rows = |bytes| -> Vec<String> {
-        let report = open(bytes, "x.pdf", MODEL, &mut host)
-            .expect("opened")
-            .report;
-        let items = report["items"].as_array().expect("items").iter();
-        items
-            .filter_map(|i| i["title"].as_str().map(String::from))
-            .collect()
-    };
-    assert_eq!(
-        rows(bytes)[0],
-        "No part: the drawing does not say how thick it is."
-    );
-    let said = rows(thick);
-    assert_eq!(
-        said[0],
-        "No part: the text that says how thick it is was not used."
-    );
-    let row = "The text \"8 THK\": is it a size? It was not read as one";
+    let report = open(bytes, "x.pdf", want, &mut host)
+        .expect("opened")
+        .report;
+    let items = report["items"].as_array().expect("items").iter();
+    items
+        .filter_map(|i| i["title"].as_str().map(String::from))
+        .collect()
+}
+
+/// The report never says that the drawing lacks its thickness: it names the texts that say it, or can say it (#196).
+#[test]
+fn a_text_that_can_be_the_thickness_is_named() {
+    const NOTE: &str = "2. ALL HOLES THROUGH";
+    const EDGES: &str = "1. BREAK SHARP EDGES 0.5 MAX";
+    const NOT_FOUND: &str = "No part: how thick it is was not found.";
+    const NOT_USED: &str = "No part: the text that says how thick it is was not used.";
+    let asks = "does it say how thick the part is?";
+    let said = plate(NOTE, NOTE, MODEL);
+    assert_eq!(said[0], NOT_FOUND);
+    assert!(!said.iter().any(|r| r.contains("text \"")), "{said:#?}");
+    for (old, new, first, row) in [
+        (
+            NOTE,
+            "8 THK",
+            NOT_USED,
+            "is it a size? It was not read as one",
+        ),
+        (
+            NOTE,
+            "DICKE 8",
+            NOT_USED,
+            "is it a size? It was not read as one",
+        ),
+        (NOTE, "T=8", NOT_FOUND, asks),
+        (NOTE, "t = 8", NOT_FOUND, asks),
+        (NOTE, "PLATE 8 MM", NOT_FOUND, asks),
+        (EDGES, "MATERIAL: 8 MM STEEL PLATE", NOT_FOUND, asks),
+        // Beside MATERIAL in the title block.
+        ("S235", "PL 8", NOT_FOUND, asks),
+    ] {
+        let said = plate(old, new, MODEL);
+        assert_eq!(said[0], first, "{new}");
+        let rows: Vec<&String> = said.iter().filter(|r| r.contains(new)).collect();
+        // A long one goes on in the next row.
+        let begin = format!("The text \"{new}\": {}", &row[..10]);
+        assert!(rows.len() == 1 && rows[0].starts_with(&begin), "{said:#?}");
+    }
+}
+
+/// So does the check of the thickness that the person typed.
+#[test]
+fn a_typed_thickness_is_compared_with_what_the_sheet_can_say() {
+    let mut want = MODEL;
+    (want.answers.thickness, want.answers.middle) = (Some(10.0), true);
+    let said = plate("S235", "PL 8", want);
+    let row = "Check the thickness: you typed 10 mm, the sheet says \"PL 8\"";
     assert!(said.iter().any(|r| r == row), "{said:#?}");
 }
 

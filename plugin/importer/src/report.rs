@@ -18,12 +18,15 @@ pub struct Report {
     items: Vec<Value>,
     /// What stands on the sheet and is in no size.
     pub asides: Vec<Aside>,
+    /// The unit that the person chose is not the one of the drawing.
+    against: Option<String>,
 }
 
 /// What was not sure when the sizes were read.
 pub struct Said {
     about: Vec<(&'static str, String)>,
     unused: Vec<String>,
+    against: Option<String>,
 }
 
 impl Said {
@@ -31,6 +34,7 @@ impl Said {
         Said {
             about: read.about.clone(),
             unused: read.unused.clone(),
+            against: read.against.clone(),
         }
     }
 }
@@ -89,6 +93,7 @@ impl Report {
             summary: String::new(),
             items: Vec::new(),
             asides: Vec::new(),
+            against: None,
         };
         if page.font_missing {
             out.add(
@@ -132,6 +137,13 @@ impl Report {
         }
     }
 
+    /// A unit from the last drawing can still be chosen, so this stands in the first line.
+    fn warn(&mut self) {
+        if let Some(text) = self.against.take() {
+            self.summary += &format!(" {text}");
+        }
+    }
+
     /// The first line alone must not sound as if all were well. Each point counts, however mild: it can be what is missing.
     fn point_to_items(&mut self) {
         if !self.items.is_empty() {
@@ -155,6 +167,7 @@ impl Report {
 
     /// The person wants to see the sizes first.
     pub fn about(&mut self, read: &Read) {
+        self.against.clone_from(&read.against);
         self.said(&Said::new(read));
     }
 
@@ -165,6 +178,7 @@ impl Report {
             self.what,
             doubtful(params)
         );
+        self.warn();
         if !not.is_empty() {
             let text = format!("On the drawing, and not in Parameters: {}.", not.join("; "));
             self.add("degraded", "left", "No parameter", &text);
@@ -182,6 +196,8 @@ impl Report {
             "The part{page} is built, and nobody has checked it yet. {}",
             doubtful(params)
         );
+        self.against.clone_from(&said.against);
+        self.warn();
         self.said(said);
         if !assumed.is_empty() {
             let text = format!("{}.", first_large(&assumed.join("; ")));

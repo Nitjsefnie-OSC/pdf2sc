@@ -5,6 +5,7 @@
 
 mod clip;
 mod comments;
+mod enlarge;
 mod page;
 #[cfg(feature = "picture")]
 pub mod picture;

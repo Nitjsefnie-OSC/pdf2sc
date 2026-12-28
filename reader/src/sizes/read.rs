@@ -215,7 +215,8 @@ fn order(sizes: &mut [Size]) {
     });
 }
 
-pub fn read(page: &Page) -> Result<Sizes, Refusal> {
+/// `chosen`: the unit that a person chose. The numbers are read in it, whatever the drawing names.
+pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
     let budget = Budget::begin();
     let mut ground = Ground::new(page);
     let mut runs = runs_of(&mut ground);
@@ -231,7 +232,7 @@ pub fn read(page: &Page) -> Result<Sizes, Refusal> {
         marks,
         foreign,
     } = named(&runs, &sheet.others, &ground);
-    let unit = by.map(|n| n.0);
+    let unit = chosen.or(by.map(|n| n.0));
     callouts(&mut runs, &mut sheet.others, &ground, unit);
     let drawn = drawn_of(&ground, arrows, &runs, &sheet);
     // The texts of the sheet come first, then those without a size, then loose numbers: in a crowd, the first ones find room in
@@ -344,7 +345,7 @@ pub fn read(page: &Page) -> Result<Sizes, Refusal> {
         return Err(Refusal::Crowded);
     }
     Ok(Sizes {
-        unit,
+        unit: by.map(|n| n.0),
         by: by.map(|n| n.1),
         units,
         marks,

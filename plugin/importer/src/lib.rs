@@ -11,6 +11,7 @@ mod features;
 mod formula;
 mod meet;
 mod model;
+mod nothing;
 mod part;
 mod path;
 mod report;
@@ -24,35 +25,56 @@ mod solid;
 mod surfaces;
 #[cfg(test)]
 mod tests;
+mod unit;
+#[cfg(test)]
+mod unit_tests;
 
 use compare::{Host, compare};
 use design::{FIRST, More, design};
 use features::written;
 use part::{Built, Params, Why};
+use pdf2sc_reader::sizes::Unit;
 use pdf2sc_reader::{Drawing, Refusal};
 use report::Report;
 use serde_json::Value;
 use sizes::{Source, read};
 
-/// What the person wants from a drawing: an option of the importer, which SolidCraft remembers.
+/// What the person wants from a drawing: the options of the importer, which SolidCraft remembers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Want {
+pub struct Want {
+    pub then: Then,
+    /// None: from the drawing.
+    pub unit: Option<Unit>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Then {
     #[default]
     Model,
     /// The sizes first, and no part.
     Review,
 }
 
-/// The words of plugin.json for it.
+/// The words of plugin.json for them.
 const REVIEW: &str = "Review first";
+const INCHES: &str = "Inches";
+const MILLIMETERS: &str = "Millimeters";
 
 impl Want {
     /// `options`: what SolidCraft hands over, by the schema in plugin.json.
     pub fn new(options: &str) -> Self {
         let options: Value = serde_json::from_str(options).unwrap_or_default();
-        match options.get("then").and_then(Value::as_str) {
-            Some(REVIEW) => Self::Review,
-            _ => Self::Model,
+        let word = |name: &str| options.get(name).and_then(Value::as_str);
+        Self {
+            then: match word("then") {
+                Some(REVIEW) => Then::Review,
+                _ => Then::Model,
+            },
+            unit: match word("unit") {
+                Some(INCHES) => Some(Unit::Inch),
+                Some(MILLIMETERS) => Some(Unit::Mm),
+                _ => None,
+            },
         }
     }
 }
@@ -101,16 +123,18 @@ pub fn open(
         sha256: &sha256,
         pages: drawing.pages(),
     };
-    let sizes = page.sizes().map_err(|why| why.to_string());
+    let sizes = page
+        .sizes_in(want.unit)
+        .map_err(|why| Why::new(why.to_string()));
     if let Ok(sizes) = &sizes {
         report.asides = page.asides(sizes);
     }
-    let read = sizes.and_then(|sizes| read(&page, &sizes, &source));
+    let read = sizes.and_then(|sizes| read(&page, &sizes, &source, want.unit));
     let mut more = More::default();
     let whole = |more: &More, picture| design(&page, picture, more).to_string();
-    match (read, want) {
-        (Err(why), _) => report.no_part(&Why::new(why)),
-        (Ok(read), Want::Review) => {
+    match (read, want.then) {
+        (Err(why), _) => report.no_part(&why),
+        (Ok(read), Then::Review) => {
             report.about(&read);
             match part::review(read) {
                 Ok((params, not)) => {
@@ -120,7 +144,7 @@ pub fn open(
                 Err(why) => report.no_part(&why),
             }
         }
-        (Ok(read), Want::Model) => {
+        (Ok(read), Then::Model) => {
             let said = report::Said::new(&read);
             let made = part::part(read).and_then(|built| {
                 let (assumed, not) = (built.assumed.clone(), built.not.clone());

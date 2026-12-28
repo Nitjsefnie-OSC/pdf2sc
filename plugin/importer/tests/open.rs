@@ -20,7 +20,7 @@ impl Host for Nobody {
 }
 
 fn open(bytes: Vec<u8>) -> Result<Opened, Refusal> {
-    pdf2sc_importer::open(bytes, "x.pdf", Want::Model, &mut Nobody)
+    pdf2sc_importer::open(bytes, "x.pdf", Want::default(), &mut Nobody)
 }
 
 fn drawing(name: &str) -> Vec<u8> {
@@ -74,19 +74,28 @@ fn nothing_but_the_sheet_is_in_the_design() {
 fn each_drawing_says_why_there_is_no_part() {
     let samples = include_str!("samples.json");
     let samples: BTreeMap<String, Option<String>> = serde_json::from_str(samples).expect("JSON");
-    for (name, why) in samples {
-        let opened = open(drawing(&name)).expect("opened");
-        let why = why.unwrap_or_else(|| "SolidCraft makes something else from its sizes".into());
-        let summary = opened.report["summary"].as_str().expect("a line");
-        let line = format!(" is open. No part is built: {why}.");
-        assert!(summary.ends_with(&line), "{name}: {summary}");
-        let design: Value = serde_json::from_str(&opened.design).expect("JSON");
-        assert!(
-            design["canvases"][0].is_object(),
-            "{name}: the sheet is shown"
-        );
-        assert_eq!(design["params"], serde_json::json!([]), "{name}");
-    }
+    let samples: Vec<_> = samples.into_iter().collect();
+    // A few at a time: each of them is painted.
+    std::thread::scope(|all| {
+        for some in samples.chunks(samples.len().div_ceil(4)) {
+            all.spawn(|| some.iter().for_each(says_why));
+        }
+    });
+}
+
+fn says_why((name, why): &(String, Option<String>)) {
+    let opened = open(drawing(name)).expect("opened");
+    let built = "SolidCraft makes something else from its sizes";
+    let why = why.as_deref().unwrap_or(built);
+    let summary = opened.report["summary"].as_str().expect("a line");
+    let line = format!(" is open. No part is built: {why}.");
+    assert!(summary.ends_with(&line), "{name}: {summary}");
+    let design: Value = serde_json::from_str(&opened.design).expect("JSON");
+    assert!(
+        design["canvases"][0].is_object(),
+        "{name}: the sheet is shown"
+    );
+    assert_eq!(design["params"], serde_json::json!([]), "{name}");
 }
 
 /// One page of 600 x 400 units with this content.

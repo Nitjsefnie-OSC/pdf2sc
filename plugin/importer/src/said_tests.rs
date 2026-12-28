@@ -1,8 +1,8 @@
 //! What stands on the sheet and is not in the part is in the report, with the part and with "Review first": the shop sheet with
 //! one text or line more. With SolidCraft itself: ci/test_import.py. Original code.
 
-use crate::tests::{StandIn, built_from, sheet};
-use crate::{Want, open};
+use crate::tests::{StandIn, built_from, sheet, want};
+use crate::{Then, open};
 use serde_json::Value;
 
 /// The shop sheet with more on it. Its content is the last object of the file, and not compressed.
@@ -48,9 +48,9 @@ fn text(words: &str, row: u32) -> String {
 /// What the report says, as [code, message], with the part and without one.
 fn reports(more: &str) -> [(String, Vec<[String; 2]>); 2] {
     let bytes = with(more);
-    [Want::Model, Want::Review].map(|want| {
+    [Then::Model, Then::Review].map(|then| {
         let mut host = StandIn::new(&built_from(bytes.clone()).solid);
-        let report = open(bytes.clone(), "x.pdf", want, &mut host)
+        let report = open(bytes.clone(), "x.pdf", want(then), &mut host)
             .expect("opened")
             .report;
         let word = |v: &Value| v.as_str().expect("words").to_string();
@@ -60,7 +60,7 @@ fn reports(more: &str) -> [(String, Vec<[String; 2]>); 2] {
             .map(|i| [word(&i["code"]), word(&i["message"])]);
         let summary = word(&report["summary"]);
         let is_built = summary.starts_with("The part is built");
-        assert_eq!(is_built, want == Want::Model, "{summary}");
+        assert_eq!(is_built, then == Then::Model, "{summary}");
         (summary, items.collect())
     })
 }
@@ -141,7 +141,7 @@ fn only_what_is_there_is_said() {
 fn a_note_that_is_no_parameter_is_said_in_the_review() {
     let mut host = StandIn::new(&built_from(sheet()).solid);
     let bytes = with(&text("2 X 45°", 0));
-    let report = open(bytes, "x.pdf", Want::Review, &mut host)
+    let report = open(bytes, "x.pdf", want(Then::Review), &mut host)
         .expect("opened")
         .report;
     let items = report["items"].as_array().expect("items");

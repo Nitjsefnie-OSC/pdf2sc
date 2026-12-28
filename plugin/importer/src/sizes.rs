@@ -3,7 +3,10 @@
 //! Provenance: port of `propose` in `web/page/proposals.js`, of this repository. What a size is, and which reading of it is the
 //! likelier one, stands in `reader/`.
 
+use crate::nothing;
+use crate::part::Why;
 use crate::sheet::{far, general, known, lines, title};
+use crate::unit;
 use pdf2sc_plugin::file::{self, File};
 use pdf2sc_plugin::{MAX_ROWS, short};
 use pdf2sc_reader::Page;
@@ -29,6 +32,8 @@ pub struct Read {
     pub unused: Vec<String>,
     /// What is not sure about the whole drawing: a title, and what it is.
     pub about: Vec<(&'static str, String)>,
+    /// The person chose a unit, and the drawing says the other one: for the first line of the report.
+    pub against: Option<String>,
 }
 
 fn words(size: &Size) -> Option<String> {
@@ -43,12 +48,18 @@ struct List {
     doubts: BTreeMap<usize, Vec<String>>,
     unused: Vec<String>,
     unit: &'static str,
+    /// Why the unit is not sure. Each number then says so.
+    unit_doubt: Option<String>,
     page: [f64; 2],
 }
 
 impl List {
-    fn add(&mut self, kind: &str, more: &Value, doubts: Vec<String>) {
+    fn add(&mut self, kind: &str, more: &Value, mut doubts: Vec<String>) {
         let n = self.all.len();
+        // A thread has its own unit in its name.
+        if kind != "note" || more["about"] == "depth" {
+            doubts.extend(self.unit_doubt.clone());
+        }
         let mut one = json!({
             "id": format!("d{}", n + 1), "key": format!("{:016x}", n + 1), "kind": kind, "about": null, "name": null,
             "text": null, "words": null, "belongs_to": null, "value": null, "unit": null, "tolerance": null, "count": 1,
@@ -139,32 +150,19 @@ impl List {
     }
 }
 
-/// The unit, and what to say about it when the drawing does not name it.
-fn unit(sizes: &Sizes) -> Result<(Unit, Option<String>), String> {
-    if let Some(unit) = sizes.foreign {
-        return Err(format!("it is in {unit}, and only mm and inches are read"));
+/// The sizes of the page as a file, or in one line what of the whole drawing is missing. `chosen`: the unit that the person
+/// chose; `sizes` are read in it.
+pub fn read(
+    page: &Page,
+    sizes: &Sizes,
+    source: &Source,
+    chosen: Option<Unit>,
+) -> Result<Read, Why> {
+    if let Some(why) = page.no_sizes(sizes) {
+        return Err(nothing::why(&why));
     }
-    match (sizes.unit, sizes.scale.unit) {
-        (Some(unit), _) => Ok((unit, None)),
-        (None, Some(unit)) => Ok((
-            unit,
-            Some(format!(
-                "The drawing does not name its unit. It was taken as {unit}: only that fits its scale and its lines."
-            )),
-        )),
-        _ if sizes.units.len() > 1 => Err("it names more than one unit".into()),
-        _ => Err("it does not say whether it is in mm or in inches".into()),
-    }
-}
-
-/// The sizes of the page as a file, or in one line what of the whole drawing is missing.
-pub fn read(page: &Page, sizes: &Sizes, source: &Source) -> Result<Read, String> {
-    if sizes.sizes.is_empty() {
-        return Err("no size was found on it".into());
-    }
-    let (unit, told) = unit(sizes)?;
-    let from = if told.is_none() { "drawing" } else { "default" };
-    let mut about = Vec::from_iter(told.map(|t| ("Taken without the drawing saying it", t)));
+    let taken = unit::taken(page, sizes, chosen)?;
+    let mut about = Vec::from_iter(taken.told);
     let scale = &sizes.scale;
     if scale.state == State::Differ {
         let text = format!(
@@ -178,7 +176,8 @@ pub fn read(page: &Page, sizes: &Sizes, source: &Source) -> Result<Read, String>
         all: Vec::new(),
         doubts: BTreeMap::new(),
         unused: Vec::new(),
-        unit: match unit {
+        unit_doubt: taken.doubt,
+        unit: match taken.unit {
             Unit::Mm => "mm",
             Unit::Inch => "inch",
         },
@@ -199,7 +198,7 @@ pub fn read(page: &Page, sizes: &Sizes, source: &Source) -> Result<Read, String>
     let known = per_point.map(|p| known(&list.all, p, page));
     let name = Some(short(source.name, 200)).filter(|n| !n.is_empty());
     let mut drawing = json!({
-        "sha256": source.sha256, "file_name": name, "kind": "pdf", "turn": 0, "unit": list.unit, "unit_from": from,
+        "sha256": source.sha256, "file_name": name, "kind": "pdf", "turn": 0, "unit": list.unit, "unit_from": taken.from,
         "page": {"number": 1, "of": source.pages.clamp(1, 10_000), "width": page.width, "height": page.height, "unit": "pt"},
         "scale": known, "projection": page.projection(), "lines": lines(page),
         "title_block": title(&sizes.title, scale.said.as_ref()), "views": [],
@@ -218,12 +217,13 @@ pub fn read(page: &Page, sizes: &Sizes, source: &Source) -> Result<Read, String>
         } else {
             "its sizes contradict each other"
         };
-        String::from(why)
+        Why::new(why)
     })?;
     Ok(Read {
         file,
         doubts: list.doubts,
         unused: list.unused,
         about,
+        against: taken.against,
     })
 }

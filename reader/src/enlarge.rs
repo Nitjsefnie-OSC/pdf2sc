@@ -1,0 +1,40 @@
+//! A page whose unit is not a point: `UserUnit` says how many points one unit is.
+//! Provenance: original code.
+
+use crate::Page;
+use crate::shapes::Point;
+
+impl Page {
+    /// Makes all of it larger: `UserUnit` says how many points one unit of the page is.
+    pub(crate) fn enlarge(&mut self, by: f64) {
+        let on = |p: &mut Point| *p = p.map(|n| n * by);
+        self.width *= by;
+        self.height *= by;
+        for text in &mut self.texts {
+            on(&mut text.at);
+            text.width *= by;
+            text.height *= by;
+            for part in &mut text.parts {
+                part.from *= by;
+                part.to *= by;
+                part.height *= by;
+            }
+        }
+        for comment in &mut self.comments {
+            comment.corners.iter_mut().for_each(on);
+        }
+        for (line, pen) in &mut self.lines {
+            line.iter_mut().for_each(on);
+            if let Some(pen) = pen {
+                pen.width *= by;
+            }
+        }
+        for (arc, pen) in &mut self.arcs {
+            on(&mut arc.centre);
+            arc.radius *= by;
+            pen.width *= by;
+        }
+        self.fills.iter_mut().flatten().for_each(on);
+        self.blots.iter_mut().flatten().for_each(|n| *n *= by);
+    }
+}

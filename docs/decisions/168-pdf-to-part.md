@@ -15,7 +15,7 @@
 | a text of the title block | it is named, unless this very text was taken as a field, the scale or the general tolerance, or it can say nothing about the shape: one or two words without a number, a date with its whole year, the number of the sheet such as 1 OF 2 |
 | a report with any point, also a mild one such as a picture on the page | its first line sends the person there |
 | the drill of a thread, when the note does not say it | the usual one, as in [62](62-tap-drill.md), and "check this:" |
-| the unit is not named | the one that fits the scale and the lines. The report says so. When none does, there is no part |
+| the unit is not named | the likely one, by [the signs of the sheet](187-unit-from-the-sheet.md), and "check this:" at each size. When the signs disagree or are too few, there is no part |
 | the shape, the unit or a needed size is not found | no part. The sheet is shown, and one line says why |
 
 The report always says that nobody has checked the part yet.

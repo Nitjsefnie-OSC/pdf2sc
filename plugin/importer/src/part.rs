@@ -59,7 +59,7 @@ pub struct Built {
 }
 
 /// Much advice of the released plugin sends a person to the web page. Whoever dropped a PDF here may never have seen it.
-const PAGE: &str = "The web page is https://labs.craftydevs.org/pdf2sc/: drop the same drawing there. It writes a file for the plugin pdf2sc, which builds the part.";
+pub const PAGE: &str = "The web page is https://labs.craftydevs.org/pdf2sc/: drop the same drawing there. It writes a file for the plugin pdf2sc, which builds the part.";
 
 /// What stands on the drawing, in the place of `{3}` in a text about size 3.
 fn told(text: &str, rows: &[Row]) -> String {

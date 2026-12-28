@@ -113,9 +113,12 @@ fn a_count_at_one_rib_holds_for_the_equal_one() {
     asked(&file, &["a place without a size"]);
     by(&mut file, "rib")["count"] = json!(2);
     built(&file, &["length_", "(.50 in) counts for 2 equal places"]);
-    // It says three, and there are two.
+    // With the gap between them there are three such sides.
     by(&mut file, "rib")["count"] = json!(3);
-    asked(&file, &["more or fewer equal places", "3 times, and 2 in"]);
+    built(&file, &["(.50 in) counts for 3 equal straight sides"]);
+    // It says four.
+    by(&mut file, "rib")["count"] = json!(4);
+    asked(&file, &["more or fewer equal places", "4 times, and 2 in"]);
     // The gap between them has no size either: that one is no rib.
     by(&mut file, "rib")["count"] = json!(2);
     without(&mut file, &["slot"]);

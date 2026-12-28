@@ -1,0 +1,65 @@
+name: OSC the library before and after
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        required: true
+        type: string
+      base_ref:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  library:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: after, ref: "${{ inputs.target_ref }}"}
+          - {name: before, ref: "${{ inputs.base_ref }}"}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - run: git rev-parse HEAD
+      - run: sh plugin/ci/install-tools.sh "$RUNNER_TEMP/tools"
+      - name: The folders of the simple parts
+        run: |
+          python3 - > "$RUNNER_TEMP/folders" <<'PY'
+          import json
+          print("\n".join(dict.fromkeys(p["folder"] for p in json.load(open("tools/roundtrip/sources.json"))["parts"])))
+          PY
+          mkdir "$RUNNER_TEMP/library" && cd "$RUNNER_TEMP/library"
+          git init -q
+          git remote add origin https://github.com/FreeCAD/FreeCAD-library
+          git sparse-checkout set --cone --stdin < "$RUNNER_TEMP/folders"
+          git fetch -q --depth 1 --filter=blob:none origin 398e28462638aa1ce4d234d187b169a271d557bf
+          git checkout -q --detach FETCH_HEAD
+      - name: Each part as a sheet
+        run: |
+          mkdir "$RUNNER_TEMP/out"
+          cat > "$RUNNER_TEMP/sheets.py" <<'PY'
+          import collections, json, os, pathlib, sys
+          from concurrent.futures import ProcessPoolExecutor
+          sys.path.insert(0, "tools/roundtrip")
+          from roundtrip import draw_one
+          t = pathlib.Path(os.environ["RUNNER_TEMP"])
+          def one(name):
+              try: r = draw_one(str(t / "library" / name), None, t / "out", True)
+              except Exception as why: return [name, "our fault", type(why).__name__]
+              return [name, r["state"], r.get("why") or sorted(s["text"] for s in r["sheet"]["sizes"])]
+          if __name__ == "__main__":
+              names = [f"{p['folder']}/{f}" for p in json.load(open("tools/roundtrip/sources.json"))["parts"] for f in p["files"]]
+              with ProcessPoolExecutor(4) as pool: got = list(pool.map(one, names, chunksize=2))
+              print(len(got), "parts", dict(collections.Counter(g[1] for g in got)))
+              for why, n in collections.Counter(g[2] for g in got if g[1] == "left out").most_common(): print(f"{n:6} {why}")
+              (t / "sheets.jsonl").write_text("".join(json.dumps(g) + "\n" for g in got))
+          PY
+          python3 "$RUNNER_TEMP/sheets.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: {name: "sheets-${{ matrix.name }}", path: "${{ runner.temp }}/sheets.jsonl"}

@@ -175,4 +175,48 @@ check("what lies a little outside of the page stays", () => {
   assert.ok(got.sizes.some((s) => s.text === "100.0"));
   assert.ok(!got.tell.some((t) => t.includes("far outside")));
 });
+// A fraction in small digits with a slanted line (#49), as the script of the issue writes it: its whole number, the number
+// above, the one below, what stands behind it, and more lines.
+const INCHES = [{ texts: [text("DIMENSIONS IN INCHES", 40, 390, 10)] }, level(50, 250, 330, ["4.00", 130, 327]), level(300, 400, 330, ["2.00", 340, 327])]; // 0.02 for a point
+function small(x, y, whole, up, low, behind = "", more = []) {
+  const at = x + 5.2 * whole.length;
+  const under = at + 1.5 + 3.4 * up.length;
+  const texts = [[whole, x, y, 10], [up, at, y - 3.7, 6], [low, under, y + 0.2, 6], [behind, under + 3.1 * low.length + (behind.length > 1 ? 2.8 : 0), y + 0.2, 10]].filter(([t]) => t);
+  return { texts: texts.map((t) => text(...t)), lines: [[[under - 3, y + 0.5], [under + 1.5, y - 8.5]], ...more.map((l) => l.map(([u, v]) => [at + u, y + v]))] };
+}
+const inches = (...parts) => page(...INCHES, ...parts).sizes.filter((s) => !["4.00", "2.00"].includes(s.text));
+const round = (d) => ({ lines: [[[200 + 25 * d, 200], [307, 200]]], fills: [arrow([200 + 25 * d, 200], -1)], arcs: [{ centre: [200, 200], radius: 25 * d, from: 0, sweep: 2 * Math.PI, ends: [[200 + 25 * d, 200], [200 + 25 * d, 200]], dash: false }] });
+check("a thread with a fraction in small digits is one note", () => {
+  const thread = small(310, 203.5, "1", "1", "4", "- 7 UNC 2B");
+  // Some programs write the lower number and the words behind it as one text.
+  const joined = { ...thread, texts: [...thread.texts.slice(0, 2), { ...thread.texts[2], text: "4 - 7 UNC 2B", width: 54 }] };
+  for (const callout of [thread, joined]) assert.deepEqual(inches(round(1.25), callout).map((s) => [s.kind, s.about, s.text]), [["note", "thread", "1 1/4 - 7 UNC 2B"]]);
+});
+for (const [whole, up, low, behind, value] of [["2", "1", "2", "", 2.5], ["2", "1", "2", '"', 2.5], ["", "3", "4", "", 0.75], ["1", "11", "16", '"', 1.6875]]) {
+  check(`a length ${whole} ${up}/${low}${behind} in small digits`, () => {
+    const got = inches(level(100, 100 + 50 * value, 150), small(103, 147, whole, up, low, behind));
+    assert.deepEqual(got.map((s) => [s.kind, s.value, s.fits, s.look]), [["length", value, true, false]]);
+  });
+}
+check("a diameter with a fraction in small digits", () => {
+  const got = inches(round(1.5), small(310, 203.5, "\u00d81", "1", "2"));
+  assert.deepEqual(got.map((s) => [s.kind, s.value, s.fits, s.look]), [["diameter", 1.5, true, false]]);
+});
+check("another line through such a fraction: it asks", () => {
+  const [got, ...more] = inches(level(100, 225, 150), small(103, 147, "2", "1", "2", "", [[[-2, -8], [8, 1]]]));
+  assert.deepEqual([got.look, more], [true, []]);
+});
+check("what is not clearly such a fraction is none, or asks", () => {
+  const none = (name, ...parts) => {
+    const got = inches(...parts);
+    assert.ok(got.length && got.every((s) => s.look || !s.points.length) && !got.some((s) => /[/]/.test(s.text)), `${name}: ${JSON.stringify(got.map((s) => [s.text, s.look]))}`);
+  };
+  const long = level(100, 225, 150);
+  none("behind 1.5", long, small(103, 147, "1.5", "1", "2"));
+  none("no line", long, { texts: small(103, 147, "2", "1", "2").texts });
+  none("4/1", long, small(103, 147, "2", "4", "1"));
+  const flat = small(103, 147, "2", "1", "2");
+  none("a line that lies", long, { ...flat, lines: [[[104, 144], [118, 143]]] });
+  none("a line that leans to the left", long, { ...flat, lines: flat.lines.map(([[a, b], [c, d]]) => [[c, b], [a, d]]) });
+});
 console.log(`limits on crowded pages, and what lies far outside of the page: ${count} checks ok`);

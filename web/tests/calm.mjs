@@ -102,7 +102,7 @@ await test("a confirmed size without a place", {}, async (h) => {
   assert.match(await h.text("summary"), /^7 dimensions, none of them open\./);
   assert.equal(await h.run(`${h.id("open-list")}.children.length`), 0);
   // Three sizes more without a place: a length, a radius, and one that is only for reference.
-  const work = await h.save("drawing.pdf2sc.json");
+  const work = await h.save();
   const more = [["length", "12", 12, null], ["radius", "R7", 7, null], ["length", "33", 33, "REF"]];
   work.dimensions.push(...more.map(([kind, text, value, words], i) => ({ ...work.dimensions[0], id: `more-${i}`, key: undefined, kind, text, value, words, count: 1, tolerance: null, points: [], confirmed: true, doubtful: false, corrected_from: null })));
   await h.click("another");
@@ -136,9 +136,9 @@ await test("the marked picture says what is not confirmed", {}, async (h) => {
   await h.click("to-3");
   // The words stand below the drawing, so the picture is higher with them.
   const high = async () => {
-    await rm(join(h.out, "drawing-marked.png"), { force: true });
+    await rm(join(h.out, h.as("-marked.png")), { force: true });
     await h.click("save-picture");
-    return (await h.downloaded("drawing-marked.png")).readUInt32BE(20);
+    return (await h.downloaded(h.as("-marked.png"))).readUInt32BE(20);
   };
   const before = await high();
   await h.run(`document.querySelector('[data-step="2"]').click()`);

@@ -7,6 +7,7 @@
 - **`confirmed` is a field of its own**, apart from `doubtful` and `confidence`. A program can be sure and wrong; only a person confirms.
 - **The text beside the value.** A value without the text that it was read from is refused.
 - **The hash is always in the file, because the page finds the right drawing again by it; the file name only when the person wants it.** The page says so beside the button that saves. The hash does not show what is on the drawing. But who already has the same drawing can recognize it by the hash.
+- **The saved file itself is called after the drawing** ([#188](https://github.com/mkinney/pdf2sc/issues/188)): `plate.pdf` gives `plate.pdf2sc.json`. When each file was called `drawing`, nobody could tell two of them apart. So the name can be seen by whoever gets the file, also when it is not written into it. The page says so there, and a file can be given another name. A name of more than 120 bytes is cut: with one that is too long for the system the browser saves nothing.
 - **No names of people** in it.
 
 **Why.** Reading and building are separate steps, so that a mistake in one can be told from a mistake in the other, and a person stands between them.

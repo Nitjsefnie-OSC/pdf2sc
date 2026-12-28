@@ -10,6 +10,7 @@ use super::num::Num;
 use super::page::{Arc, Group, Line, P, Role, View, bounds, dist, near};
 use super::places::AGREE;
 use super::sheet::{Marked, Sheet};
+use super::sides::toward;
 use super::steps::{Cut, How, Script};
 use super::{Draft, Given, Res, corners::Side, stop};
 use crate::file::{Dimension, File, Kind};
@@ -308,7 +309,8 @@ fn shown(
 
 /// The size of the thickness, when the built part does not have it. `whole`: what SolidCraft measures of it.
 pub fn thick(sheet: &Sheet, whole: &Value) -> Result<(), String> {
-    let end = |k: &str| whole.get("bbox")?.get(k)?.get(2)?.as_f64();
+    let (deep, _) = toward(Role::Front);
+    let end = |k: &str| whole.get("bbox")?.get(k)?.get(deep)?.as_f64();
     for size in &sheet.sizes {
         if let Marked::Thick(size, value) = size {
             let is = end("max").zip(end("min")).map(|(a, b)| a - b);

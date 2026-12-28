@@ -128,7 +128,7 @@ async function sheet(h) {
   // The rules of the plugin run in this engine too (#152).
   await h.page.waitForFunction(() => document.getElementById("for-part").textContent.startsWith("The SolidCraft plugin can build this part."));
   await h.picture("4-save");
-  const path = await h.save("#save-work", "drawing.pdf2sc.json");
+  const path = await h.save("#save-work", "15-shop-sheet.pdf2sc.json");
   const saved = read(await readFile(path), schemas);
   assert.equal(saved.problems, undefined);
   const work = await json(path);
@@ -156,7 +156,7 @@ async function scan(h) {
   assert.equal(await h.page.locator("#doubt-piece canvas").isVisible(), true, "the number stands beside its piece of the picture");
   await h.press("#add");
   await h.press('[data-step="3"]');
-  const path = await h.save("#save-sizes", "drawing.pdf2sc.json");
+  const path = await h.save("#save-sizes", "v-jaw.pdf2sc.json");
   const { dimensions } = await json(path);
   assert.equal(dimensions.length, rows.length);
   const right = sizes.filter((t) => dimensions.some((d) => d.value !== null && Math.abs(d.value - t.value) < 1e-6)).length;

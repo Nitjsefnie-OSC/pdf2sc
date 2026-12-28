@@ -214,7 +214,7 @@ await test("other readings, other texts and a place", {}, async (h) => {
   await h.click("unreadable");
   await h.click("to-3");
   await h.click("save-picture");
-  const png = await h.downloaded("drawing-marked.png");
+  const png = await h.downloaded(h.as("-marked.png"));
   assert.ok(png.readUInt32BE(20) / png.readUInt32BE(16) > 400 / 600 + 0.02, "there is a strip under the drawing");
 });
 

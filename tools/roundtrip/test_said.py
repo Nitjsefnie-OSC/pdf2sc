@@ -30,7 +30,8 @@ def from_page(page, scratch, chrome):
     def go(name):
         subprocess.run(["node", str(ROOT / "web/tests/said.mjs"), page, str(scratch), chrome, name], check=True)
         folder = scratch / name.replace(" ", "-")
-        read = [json.loads((folder / f).read_text(encoding="utf-8")) for f in ("drawing.pdf2sc.json", "said.json")]
+        (saved,) = folder.glob("*.pdf2sc.json")  # it is called after the drawing
+        read = [json.loads(f.read_text(encoding="utf-8")) for f in (saved, folder / "said.json")]
         return name, (read[0], read[1]["text"])
 
     with concurrent.futures.ThreadPoolExecutor(3) as pool:

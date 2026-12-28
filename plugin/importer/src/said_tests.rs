@@ -1,6 +1,7 @@
 //! What stands on the sheet and is not in the part is in the report, with the part and with "Review first": the shop sheet with
 //! one text or line more. With SolidCraft itself: ci/test_import.py. Original code.
 
+use crate::report::ROW;
 use crate::tests::{StandIn, built_from, sheet};
 use crate::{Want, open};
 use serde_json::Value;
@@ -45,7 +46,7 @@ fn text(words: &str, row: u32) -> String {
     )
 }
 
-/// What the report says, as [code, message], with the part and without one.
+/// What the report says, as [code, row], with the part and without one.
 fn reports(more: &str) -> [(String, Vec<[String; 2]>); 2] {
     let bytes = with(more);
     [Want::Model, Want::Review].map(|want| {
@@ -55,9 +56,7 @@ fn reports(more: &str) -> [(String, Vec<[String; 2]>); 2] {
             .report;
         let word = |v: &Value| v.as_str().expect("words").to_string();
         let items = report["items"].as_array().expect("items");
-        let items = items
-            .iter()
-            .map(|i| [word(&i["code"]), word(&i["message"])]);
+        let items = items.iter().map(|i| [word(&i["code"]), word(&i["title"])]);
         let summary = word(&report["summary"]);
         let is_built = summary.starts_with("The part is built");
         assert_eq!(is_built, want == Want::Model, "{summary}");
@@ -68,11 +67,14 @@ fn reports(more: &str) -> [(String, Vec<[String; 2]>); 2] {
 /// Both reports say this under this code, and their first line sends the person there.
 fn is_said(more: &str, code: &str, words: &[&str]) {
     for (summary, items) in reports(more) {
-        assert!(summary.ends_with("Look at the points of this report too."));
-        let one = items.iter().find(|i| i[0] == code);
-        let one = one.unwrap_or_else(|| panic!("no {code}: {items:#?}"));
+        assert!(summary.contains("Next: check the points below"));
+        assert!(items.iter().all(|i| i[1].chars().count() <= ROW));
+        let rows = items.iter().filter(|i| i[0] == code);
+        let rows: Vec<&str> = rows.map(|i| i[1].as_str()).collect();
+        let all = rows.join(" ").replace(" \u{2026} \u{2026}", "");
+        assert!(!rows.is_empty(), "no {code}: {items:#?}");
         for w in words {
-            assert!(one[1].contains(w), "{w}: {}", one[1]);
+            assert!(all.contains(w), "{w}: {all}");
         }
     }
 }
@@ -86,7 +88,7 @@ fn a_note_that_is_not_built_is_said() {
 #[test]
 fn an_open_general_tolerance_is_said_with_its_reason() {
     let two = text("GENERAL TOLERANCE ±.01", 0) + &text("GENERAL TOLERANCE ±.02", 2);
-    is_said(&two, "general", &["±.01", "the sheet says more than one"]);
+    is_said(&two, "general", &["±.01", "the sheet has several"]);
     let except = "UNLESS OTHERWISE SPECIFIED TOLERANCES ±.01 EXCEPT HOLES";
     is_said(&text(except, 0), "general", &["EXCEPT HOLES"]);
     is_said(
@@ -98,7 +100,11 @@ fn an_open_general_tolerance_is_said_with_its_reason() {
 
 #[test]
 fn a_loose_tolerance_is_said() {
-    is_said(&text("±.005", 0), "tolerances", &["±.005", "No size has"]);
+    is_said(
+        &text("±.005", 0),
+        "tolerances",
+        &["±.005", "which size is it for?"],
+    );
 }
 
 #[test]
@@ -116,14 +122,111 @@ fn a_dimension_line_without_a_number_is_said() {
     is_said(
         &line,
         "no_number",
-        &["1 dimension line has", "about 2.00 inch"],
+        &["A size may be missing: a line of 2.00 inch has no number"],
     );
 }
 
 #[test]
 fn a_text_that_nobody_sees_is_said() {
     let more = format!("\nq 3 Tr{} Q", text("Ø.20 THRU", 0));
-    is_said(&more, "unseen", &["(1)", "invisible"]);
+    is_said(&more, "unseen", &["1 text that nobody can see"]);
+}
+
+/// More notes than the report has rows: notes are cut off and counted, and never a question about a size.
+#[test]
+fn a_full_report_has_each_question() {
+    let note = |i: usize| {
+        let (x, y) = (890 + 50 * (i % 6), 200 + 12 * (i / 6));
+        let name = |n: usize| char::from(b'A' + u8::try_from(n).expect("a letter"));
+        let words = format!("PAINT {}{}", name(i / 26), name(i % 26));
+        format!("\nBT /F1 5 Tf 1 0 0 1 {x} {y} Tm ({words}) Tj ET")
+    };
+    let notes: String = (0..245).map(note).collect();
+    let checks = |items: &[[String; 2]]| -> Vec<String> {
+        let all = items.iter().filter(|i| i[0] == "check");
+        all.map(|i| i[1].clone()).collect()
+    };
+    for ((_, few), (summary, items)) in reports("").into_iter().zip(reports(&notes)) {
+        assert!(checks(&few).len() > 3);
+        assert_eq!(checks(&few), checks(&items));
+        assert!(
+            summary.contains("sizes are doubtful: look for"),
+            "{summary}"
+        );
+        assert!(items.len() <= 201, "{}", items.len());
+        let named = items.iter().filter(|i| i[1].contains("PAINT ")).count();
+        let more = items.iter().find(|i| i[0] == "more").expect("a row");
+        assert_eq!(
+            more[1],
+            format!(
+                "{} more points: this sheet has too many to list",
+                245 - named
+            )
+        );
+        let first = items.iter().filter(|i| i[0] == "unused").count();
+        assert_eq!(first, few.iter().filter(|i| i[0] == "unused").count());
+    }
+}
+
+/// The 5.000 is there with an O in the place of a zero: it is not missing on the drawing, and it is named.
+#[test]
+fn a_size_that_cannot_be_read_is_named_when_there_is_no_part() {
+    let mut bytes = sheet();
+    let find = |what: &[u8]| bytes.windows(what.len()).position(|w| w == what);
+    let at = find(b"(5.000) Tj").expect("the size");
+    bytes[at + 4] = b'O';
+    let mut host = StandIn::new(&built_from(sheet()).solid);
+    let report = open(bytes, "x.pdf", Want::Model, &mut host)
+        .expect("opened")
+        .report;
+    let items = report["items"].as_array().expect("items");
+    let rows: Vec<&str> = items.iter().filter_map(|i| i["title"].as_str()).collect();
+    assert!(rows[0].starts_with("No part: "), "{rows:#?}");
+    assert!(!rows[0].contains("missing"), "{rows:#?}");
+    assert!(
+        rows.contains(&"The text \"5.0O0\": is it a size? It was not read as one"),
+        "{rows:#?}"
+    );
+}
+
+/// The plate has one view. When a note says how thick it is, the report does not say that the drawing lacks it.
+#[test]
+fn a_thickness_in_a_note_is_named() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/drawings/01-plate.pdf"
+    );
+    let bytes = std::fs::read(path).expect("the drawing");
+    let old = b"2. ALL HOLES THROUGH";
+    let at = bytes
+        .windows(old.len())
+        .position(|w| w == old)
+        .expect("a note");
+    let mut thick = bytes.clone();
+    thick[at..at + old.len()].copy_from_slice(b"8 THK               ");
+    let mut host = StandIn::new(&built_from(sheet()).solid);
+    let mut rows = |bytes| -> Vec<String> {
+        let report = open(bytes, "x.pdf", Want::Model, &mut host)
+            .expect("opened")
+            .report;
+        let items = report["items"].as_array().expect("items").iter();
+        items
+            .filter_map(|i| i["title"].as_str().map(String::from))
+            .collect()
+    };
+    assert_eq!(
+        rows(bytes)[0],
+        "No part: the drawing does not say how thick it is."
+    );
+    let said = rows(thick);
+    assert_eq!(
+        said[0],
+        "No part: the text that says how thick it is was not used."
+    );
+    assert_eq!(
+        said[1],
+        "The text \"8 THK\": is it a size? It was not read as one"
+    );
 }
 
 /// Nothing is said of a sheet that does not have it.
@@ -147,6 +250,26 @@ fn a_note_that_is_no_parameter_is_said_in_the_review() {
     let items = report["items"].as_array().expect("items");
     let left = items.iter().find(|i| i["code"] == "left");
     let left = left.unwrap_or_else(|| panic!("{report:#}"));
-    let message = left["message"].as_str().expect("words");
-    assert!(message.contains("the note \"2 X 45°\""), "{message}");
+    assert_eq!(left["title"], "The note \"2 X 45°\"");
+}
+
+/// What is never a part of the shape has no row. What can be has one: the angle of 70° stands on the sheet, and lines that belong
+/// to nothing.
+#[test]
+fn only_what_can_matter_has_a_row() {
+    let [(_, items), _] = reports("");
+    let rows: Vec<&str> = items.iter().map(|i| i[1].as_str()).collect();
+    for idle in ["\"SECTION A-A\"", "SCRIPT", "of the sheet", "small marks"] {
+        let named = rows
+            .iter()
+            .any(|r| !r.starts_with("Check ") && r.contains(idle));
+        assert!(!named, "{idle}: {rows:#?}");
+    }
+    let says = |row: &str| assert!(rows.iter().any(|r| r.starts_with(row)), "{row}: {rows:#?}");
+    says("The size \"70°\": ");
+    says("7 lines beside the views: ");
+    says("1 line inside of the front view: ");
+    says("1.750 in, which the drawing has for reference only");
+    says("Check R.25 in: how many places have it? (TYP)");
+    says("Assumed: R.25 in counts for 2 equal rounds");
 }

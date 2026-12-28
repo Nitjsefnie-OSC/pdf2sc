@@ -15,7 +15,7 @@ const step = (h, n) => h.run(`document.querySelector('[data-step="${n}"]').click
 const turn = (h) => h.run(`Number(${h.id("turn")}.value)`);
 const seen = (h) => h.run(`${h.id("work")}.hidden ? [] : [...document.querySelectorAll("#list .row .v")].map((e) => e.textContent.trim())`);
 const numbers = async (h) => (await seen(h)).map((t) => Number.parseFloat(t)).sort((a, b) => a - b);
-const saved = async (h, name = "drawing.pdf2sc.json") => {
+const saved = async (h, name = h.as()) => {
   await step(h, 3);
   await sleep(100);
   await h.click("save-sizes");

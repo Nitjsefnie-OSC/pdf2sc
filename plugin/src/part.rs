@@ -207,14 +207,28 @@ pub fn result(
     let left = plan.sizes.iter().filter(|i| !compared.contains(i));
     let left: Vec<String> = left.map(|i| called(rows, *i)).collect();
     out += &format!(
-        " Measured afterwards: {} compared by number and right, and each view looks like the drawing",
-        sizes(compared.len())
+        " Measured afterwards: {} compared by number and right, {}",
+        sizes(compared.len()),
+        if plan.otherwise.is_empty() {
+            "and each view looks like the drawing".into()
+        } else {
+            let all: Vec<String> = plan.otherwise.iter().map(|i| called(rows, *i)).collect();
+            format!(
+                "but the drawing shows {} in another size: look whether the number was read right",
+                all.join(", ")
+            )
+        }
     );
     out += &if plan.over.is_empty() {
         ".".into()
     } else {
         let over = plan.over.join("; ");
-        format!(", but for what was passed over: {over}. Look at them on the drawing.")
+        let but = if plan.otherwise.is_empty() {
+            ", but for what was"
+        } else {
+            ". Also"
+        };
+        format!("{but} passed over: {over}. Look at them on the drawing.")
     };
     if !plan.assumed.is_empty() {
         out += &format!(" {}", plan.told(&|i| called(rows, i))[1]);

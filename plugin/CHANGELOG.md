@@ -20,6 +20,7 @@ The part of a version is also the text of its release. Before a version is tagge
 - Uses a chamfer note such as `2 X 45°`, `C2` or `2 X 2` for the edges that are drawn that large. Other notes are still not built.
 - Builds the bore of a turned part from dashed lines too, when an end view shows its circle.
 - Tells two diameters that are drawn almost alike apart by their extension lines.
+- Says when a diameter that you marked is drawn in another size than its number, and how wide it is drawn. On a small sheet, such as 1:5, the result said before that each view looks like the drawing.
 
 ## 0.1.0 - 2026-12-27
 

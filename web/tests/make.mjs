@@ -171,7 +171,9 @@ await test("an unknown unit is the first question", WIDE, async (h) => {
 await test("a typed thickness and then another unit", WIDE, async (h) => {
   await h.choose(drawing("01-plate"));
   const now = await settled(h);
-  await h.type("make-value", "10");
+  const p = person(h, false);
+  await p.press("#make-value");
+  await p.type("10");
   await h.key("Enter");
   await settled(h, now);
   await h.run(`document.querySelector('[data-step="1"]').click()`);

@@ -231,5 +231,25 @@
    {"kind": "length", "value": 0.5, "at": [834.0, 663.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[816.0, 670.0], [852.0, 670.0]], "circle": null},
    {"kind": "length", "value": 3, "at": [798.0, 689.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[690.0, 696.0], [906.0, 696.0]], "circle": null}
   ]
+ },
+ "16-sign-apart": {
+  "about": "The sign for a diameter stands a little away from its number, as a text of its own.",
+  "scale": ["agree", "mm"],
+  "sizes": [
+   {"kind": "length", "value": 100, "at": [291.73, 425.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[150.0, 425.0], [433.46, 425.0]], "circle": null},
+   {"kind": "length", "value": 70, "at": [100.0, 275.79], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[100.0, 375.0], [100.0, 176.57]], "circle": null},
+   {"kind": "diameter", "value": 24, "at": [263.43, 173.35], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": null, "circle": [235.04, 275.79, 34.02]},
+   {"kind": "diameter", "value": 16, "at": [486.9, 176.45], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": "THRU", "points": null, "circle": [362.6, 247.44, 22.68]}
+  ]
+ },
+ "17-letter-for-sign": {
+  "about": "The letter n where the sheet shows the sign for a diameter: some CAD fonts have the sign at its place.",
+  "scale": ["agree", "mm"],
+  "sizes": [
+   {"kind": "length", "value": 100, "at": [291.73, 425.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[150.0, 425.0], [433.46, 425.0]], "circle": null},
+   {"kind": "length", "value": 70, "at": [100.0, 275.79], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[100.0, 375.0], [100.0, 176.57]], "circle": null},
+   {"kind": "diameter", "value": 24, "at": [258.87, 173.35], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": null, "circle": [235.04, 275.79, 34.02]},
+   {"kind": "diameter", "value": 16.5, "at": [483.97, 175.9], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": "THRU", "points": null, "circle": [362.6, 247.44, 23.39]}
+  ]
  }
 }

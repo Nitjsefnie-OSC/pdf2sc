@@ -245,10 +245,22 @@ function rounded(r, both, unit) {
   return by && [25.4, 1 / 25.4].some((n) => Math.abs(by / n - 1) <= 0.01) ? second(read, [found[0]], unit) : null;
 }
 
+// Some CAD fonts have the sign Ø at the place of the letter n, and then the file says n3.10 (#126).
+const LETTER = /^(\(?(?:\d{1,3} ?[Xx×] ?)?)n ?(?=[.,]?\d)/;
+
 // The readings of a run: one, or a hole and its depth; null when it is no size. `unit` can be null.
 export function readRun(r, unit) {
   const both = tidy([r.text, r.after].filter(Boolean).join(" "));
   if (!r.limits && !r.pair && markOf(both)) return null;
+  const own = tidy(r.text);
+  if (LETTER.test(own)) {
+    const read = readRun({ ...r, text: own.replace(LETTER, "$1Ø") }, unit);
+    if (read?.[0].kind === "diameter") {
+      read[0].letter = true; // read.js: its circle can tell
+      read[0].hints.push(`The file has the letter n before this number: ${own}. Some fonts have the sign Ø there, so it is read as a diameter.`);
+    }
+    return read;
+  }
   const inside = both.match(SQUARE);
   const without = (s) => (inside ? inside.reduce((t, x) => t.replace(x, ""), s) : s.replace(/^\[ ?([^[\]]*?) ?\]$/, "$1"));
   const text = without(both);
@@ -383,14 +395,4 @@ function among(r, text, unit) {
   if (!read) return null;
   const words = [at.before, at.words].filter(Boolean).map((a) => text.slice(...a).trim()).join(" ... ");
   return [{ ...read[0], sure: read[0].sure * 0.75, hints: [...read[0].hints, `Other words stand beside it: ${words}`], loose: true, look: true, words: together(read[0].words, words) }];
-}
-
-// A scale in words: {of, to, text}: `of` on the paper for `to` of the part. null: none, or not to scale.
-export function scaleOf(text) {
-  if (/\b(?:FULL SIZE|FULL SCALE)\b/i.test(text)) return { of: 1, to: 1, text: text.trim() };
-  if (/\bHALF (?:SIZE|SCALE)\b/i.test(text)) return { of: 1, to: 2, text: text.trim() };
-  const m = text.match(/^(?:.*\bSCALE\b ?[:=]? ?|\(?)(\d+(?:\.\d+)?) ?[:/] ?(\d+(?:\.\d+)?)\)?(?=$|[ ,;])/i);
-  if (!m || !(Number(m[1]) > 0) || !(Number(m[2]) > 0)) return null;
-  // 1/2 can be a scale, and also the first of two sheets (read-sheet.js).
-  return { of: Number(m[1]), to: Number(m[2]), text: `${m[1]}:${m[2]}`, slash: /^\(?\d+(?:\.\d+)? ?\//.test(text) };
 }

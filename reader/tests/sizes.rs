@@ -41,6 +41,31 @@ fn a_diameter_and_a_radius_stand_at_their_round() {
     assert!(hole.sure(), "{:?}", hole.doubts);
 }
 
+/// The sign and its number are two texts with a letter height between them (#126).
+#[test]
+fn a_sign_a_little_away_belongs_to_its_number() {
+    let sign = leader("\\330", 100.0, 200.0, 3.0);
+    let all = read(&(sign.clone() + &text("3", 164.0, 196.5)));
+    let hole = one(&all, "Ø3");
+    assert_eq!((hole.kind, hole.fits), (Kind::Diameter, Some(true)));
+    assert!(hole.sure(), "{:?}", hole.doubts);
+    // Three letter heights away it is no sign of this number.
+    let all = read(&(sign + &text("3", 184.0, 196.5)));
+    assert!(!all.sizes.iter().any(|s| s.kind == Kind::Diameter));
+}
+
+#[test]
+fn the_letter_n_is_a_sign_only_where_a_circle_shows_it() {
+    let all = read(&(leader("n3", 100.0, 200.0, 3.0) + &text("n7", 300.0, 200.0)));
+    let hole = one(&all, "Ø3");
+    assert_eq!((hole.kind, hole.fits), (Kind::Diameter, Some(true)));
+    assert!(hole.sure() && hole.told.len() == 1, "{hole:?}");
+    let alone = one(&all, "Ø7");
+    assert_eq!(alone.kind, Kind::Diameter);
+    assert!(alone.doubts.contains(&Doubt::LetterN) && !alone.sure());
+    others_are_sure(&all);
+}
+
 #[test]
 fn a_number_that_does_not_fit_its_line_asks() {
     let all = read(&length("70", 60.0, 200.0, 100.0));

@@ -8,7 +8,11 @@ use super::ground::Ground;
 use super::level::{cut, zeros};
 use super::sign::{Sign, sign_in};
 use super::stack::stack;
+use super::words::{lone_letters, sign_before};
 use crate::shapes::Point;
+
+/// How much farther from its number a drawn Ø is looked for, in heights of the letters.
+const AWAY: [f64; 3] = [0.5, 1.0, 1.5];
 
 /// One of the texts that a run was put together from.
 #[derive(Clone, Debug)]
@@ -119,9 +123,10 @@ impl Run {
         self.text.chars().any(|c| c.is_ascii_digit())
     }
 
-    fn put(&mut self, before: char) {
+    /// `away`: how much farther before the number the sign stands than usual, in heights of the letters.
+    fn put(&mut self, before: char, away: f64) {
         self.text.insert(0, before);
-        self.x0 -= 1.2 * self.size;
+        self.x0 -= (1.2 + away) * self.size;
     }
 }
 
@@ -236,7 +241,8 @@ fn join(row: Vec<Run>, ground: &Ground) -> Vec<Run> {
         } else {
             Sign::None
         };
-        if sign == Sign::None && gap >= 0.6 * em {
+        // It belongs to the number behind it, also a little away from it (#126).
+        if sign == Sign::None && gap >= 0.6 * em && !sign_before(&last.text, &r.text) {
             out.push(r);
             continue;
         }
@@ -261,34 +267,56 @@ fn join(row: Vec<Run>, ground: &Ground) -> Vec<Run> {
     out
 }
 
+/// Where a run stands, for the others on its line.
+struct Span {
+    along: Point,
+    y: f64,
+    x0: f64,
+    x1: f64,
+}
+
 /// A sign that is drawn before the first letter. One that is not known is no reason to be sure (`odd`).
-fn first(ground: &Ground, r: &mut Run) {
-    let sign = |r: &Run| {
+fn first(ground: &Ground, r: &mut Run, spans: &[Span]) {
+    let sign = |r: &Run, away: f64| {
         // What stands in the cell before this one is no sign of this number (#111).
-        let from = r.x0 - 1.7 * r.size;
+        let from = r.x0 - (1.7 + away) * r.size;
         let start = posts(ground, r, from, r.x0)
             .into_iter()
             .fold(from, f64::max);
         sign_in(ground, r, start, r.x0 + 0.1 * r.size)
     };
     let begins = |c: char| c.is_ascii_digit() || matches!(c, '.' | ',' | '(');
-    let before = if r.text.starts_with(begins) {
-        sign(r)
-    } else {
-        Sign::None
+    let number = r.text.starts_with(begins);
+    let before = if number { sign(r, 0.0) } else { Sign::None };
+    // A Ø can also stand a little away (#126), but not with another text between: then it is the sign of that one.
+    let alone = |away: f64| {
+        !spans.iter().any(|o| {
+            o.along[0] * r.along[0] + o.along[1] * r.along[1] > 0.999
+                && (o.y - r.y).abs() < r.size
+                && o.x1 > r.x0 - (1.7 + away) * r.size
+                && o.x0 < r.x0
+        })
     };
+    if number && matches!(before, Sign::None | Sign::Odd) {
+        let far = |away: &f64| alone(*away) && sign(r, *away) == Sign::Known('Ø');
+        if let Some(away) = AWAY.into_iter().find(far) {
+            r.put('Ø', away);
+            r.odd = false;
+            return;
+        }
+    }
     r.odd = before == Sign::Odd;
     match before {
-        Sign::Known(c) if matches!(c, 'Ø' | '□' | '↧' | '⌵' | '⌴' | '±') => r.put(c),
+        Sign::Known(c) if matches!(c, 'Ø' | '□' | '↧' | '⌵' | '⌴' | '±') => r.put(c, 0.0),
         // It is known, but it is no sign that a size has.
         Sign::Known(_) => r.odd = true,
         _ => {}
     }
     // Before a Ø there can be one more: a counterbore, a countersink.
     if r.text.starts_with('Ø')
-        && let Sign::Known(c @ ('⌵' | '⌴')) = sign(r)
+        && let Sign::Known(c @ ('⌵' | '⌴')) = sign(r, 0.0)
     {
-        r.put(c);
+        r.put(c, 0.0);
     }
 }
 
@@ -337,16 +365,24 @@ pub fn runs_of(ground: &mut Ground) -> Vec<Run> {
             all.extend(join(row, ground));
         }
     }
+    let span = |r: &Run| Span {
+        along: r.along,
+        y: r.y,
+        x0: r.x0,
+        x1: r.x1,
+    };
+    let spans: Vec<Span> = all.iter().map(span).collect();
     for r in &mut all {
-        first(ground, r);
+        first(ground, r, &spans);
         degree(ground, r);
     }
     let mut out = stack(cut(all, ground), ground);
     zeros(&mut out);
+    lone_letters(&mut out);
     for r in &mut out {
         // One sign before two limits stands at the middle of both.
         if r.pair.is_some() && !r.text.starts_with('Ø') {
-            first(ground, r);
+            first(ground, r, &spans);
         }
         r.frame = frame(ground, r);
         r.bracket = ring(r, ground);

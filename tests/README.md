@@ -24,13 +24,15 @@ Each drawing in this repository has a row here. No row, no drawing.
 | [drawings/13-apart.pdf](drawings/13-apart.pdf) | tolerances, counts and words that stand a little away from their number | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
 | [drawings/14-words.pdf](drawings/14-words.pdf) | words behind a number: fits, limits, bolt circle, basic, typical | made up, drawn by [drawings/make.py](drawings/make.py); no real part | Apache-2.0, as this repository |
 | [drawings/15-shop-sheet.pdf](drawings/15-shop-sheet.pdf) | a whole shop sheet: a base with four ribs, a slot between them, a counterbore and four threads, in three views with a section, a frame with centering marks, a title block, sizes for reference | made up, drawn by [drawings/shop.py](drawings/shop.py); no real part | Apache-2.0, as this repository |
+| [drawings/16-sign-apart.pdf](drawings/16-sign-apart.pdf) | the sign Ø a little away from its number, as a text of its own | made up, drawn by [drawings/signs.py](drawings/signs.py); no real part | Apache-2.0, as this repository |
+| [drawings/17-letter-for-sign.pdf](drawings/17-letter-for-sign.pdf) | the letter n where the sheet shows the sign Ø, as some CAD fonts have it | made up, drawn by [drawings/signs.py](drawings/signs.py); no real part | Apache-2.0, as this repository |
 | [../format/examples/shop-sheet.pdf2sc.json](../format/examples/shop-sheet.pdf2sc.json) | no drawing, but the lines and sizes of that sheet | read from it by our own page | Apache-2.0, as this repository |
 | [scans/clevis.png](scans/clevis.png) | a real scan: a clevis in two views, fractions with a bar, letters about 1 mm high | *Blueprint Reading and Sketching*, US Navy, NAVEDTRA 12014, May 1994, figure 3-25, page 3-9 (page 41 of [the PDF](https://archive.org/download/MManuals/UsNavyBlueprintReadingSketching1994.pdf)), painted at 300 dpi and cut out | work of the US government, in the public domain; the book says "Approved for public release; distribution is unlimited" |
 | [scans/pivot.png](scans/pivot.png) | a real scan: a base pivot, decimals, limits, tolerance frames, turned by 0.4 degrees | the same book, figure 3-28, page 3-11 (page 43 of the PDF), painted at 300 dpi and cut out | the same |
 
 [scans/truth.json](scans/truth.json) says what stands on the two scans and where, read by eye from enlarged pictures. `unclear`: that part of the size cannot be read by a person either.
 
-[drawings/truth.json](drawings/truth.json) says for each of the fifteen what stands on it and where: kind, value, tolerance, count, and the line or circle it belongs to. The script writes it while it draws. [web/tests/reading.mjs](../web/tests/reading.mjs) counts what the page reads right, wrong, not at all and too much, and checks that the files are what the script draws.
+[drawings/truth.json](drawings/truth.json) says for each of the seventeen what stands on it and where: kind, value, tolerance, count, and the line or circle it belongs to. The script writes it while it draws. [web/tests/reading.mjs](../web/tests/reading.mjs) counts what the page reads right, wrong, not at all and too much, and checks that the files are what the script draws.
 
 ## Drawings that are not ours
 

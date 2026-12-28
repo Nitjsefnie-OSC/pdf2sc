@@ -45,7 +45,7 @@ function question() {
     const why = doubt(before.has(id) ? { ...d, words: before.get(id) } : d, work.drawing, reading);
     if (why && d.kind !== "note") doubts[i] = [`${why.text}.`];
   });
-  return JSON.stringify({ file, doubts, not_in_the_middle: notInTheMiddle, against_unit: isAgainst(work.drawing, app.result) });
+  return JSON.stringify({ file, doubts, not_in_the_middle: notInTheMiddle, against_unit: isAgainst(work.drawing, app.result), texts: (app.result?.others ?? []).map((o) => o.text) });
 }
 
 function button(text, press) {

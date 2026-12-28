@@ -8,6 +8,7 @@ use common::sheet::{one_view, pin, ring};
 use common::{set, sheet, size};
 use pdf2sc_page::make::{look, save};
 use pdf2sc_plugin::build::floors::TOO_DEEP;
+use pdf2sc_plugin::build::unseen::ONLY_END;
 use serde_json::{Value, json};
 
 fn asked(file: &Value) -> Vec<u8> {
@@ -187,6 +188,35 @@ fn a_unit_against_the_drawing_makes_no_sketch_sure() {
     }
 }
 
+/// The first parameter of each file names the unit, with a part and without, and says so when nobody has said it (#201).
+#[test]
+fn the_file_names_its_unit() {
+    let mut none = answered();
+    let wrong = json!({"value": 17, "text": "Ø17"});
+    set(&mut none["dimensions"][2], wrong);
+    for (mut file, word) in [(shop(), "inches"), (answered(), "mm"), (none, "mm")] {
+        for (from, against, start) in [
+            ("drawing", false, "The drawing names this unit."),
+            ("person", false, "A person chose this unit."),
+            (
+                "person",
+                true,
+                "check this: something on the drawing speaks",
+            ),
+            ("default", false, "check this: nobody has said the unit."),
+        ] {
+            file["drawing"]["unit_from"] = json!(from);
+            let asked = json!({"file": file, "against_unit": against}).to_string();
+            let design = design(asked.as_bytes(), &[]);
+            let its = &design["text_params"][0];
+            assert_eq!(its["text"], word);
+            let note = its["comment"].as_str().unwrap();
+            assert!(note.starts_with(start), "{note}");
+            assert_eq!(design["favorites"], json!(["drawing_unit"]));
+        }
+    }
+}
+
 #[test]
 fn the_shop_sheet_needs_no_answer() {
     let mut file = shop();
@@ -279,17 +309,44 @@ fn what_is_no_question_of_the_page_ends_with_a_reason() {
 }
 
 #[test]
-fn a_ring_whose_side_view_shows_no_bore_is_one_question_and_then_a_part() {
-    let mut file = ring(None).file();
-    let asks = said(&file);
-    is(&asks, "ask", "through");
-    let which = asks["sizes"][0].as_u64().unwrap() as usize;
-    assert_eq!(file["dimensions"][which]["value"], 40.0);
-    file["dimensions"][which]["words"] = asks["choices"][0]["words"].clone();
+fn a_ring_whose_side_view_shows_no_bore_is_a_part_with_a_size_to_check() {
+    let file = ring(None).file();
     let part = said(&file);
     assert_eq!(part["state"], "can", "{part}");
+    assert_eq!(part["check"].as_array().unwrap().len(), 1, "{part}");
+    let which = part["check"][0]["size"].as_u64().unwrap() as usize;
+    assert_eq!(file["dimensions"][which]["value"], 40.0);
+    let why = part["check"][0]["why"].as_str().unwrap();
+    assert!(why.contains(ONLY_END), "{why}");
     let design = design(&asked(&file), &[]);
     assert_eq!(design["params"].as_array().unwrap().len(), 3);
+    assert_eq!(marked(&design, "check this: "), 1);
+}
+
+/// What the page has read and put into no size can be the depth of the bore: it asks, and says why (#201).
+#[test]
+fn a_depth_that_stands_in_no_size_makes_the_bore_a_question() {
+    let mut file = ring(None).file();
+    let look_at = |file: &Value| {
+        let texts = ["BREAK EDGES", "BORE DEPTH .50"];
+        look(json!({"file": file, "texts": texts}).to_string().as_bytes())
+    };
+    // One that stands close to a size is only in the doubt about it.
+    let doubt = |text: &str| json!({"0": [format!("\"{text}\" stands near it.")]});
+    for (text, state) in [("TIEFE 5", "ask"), ("SEE NOTE 2", "can")] {
+        let near = json!({"file": file, "doubts": doubt(text)}).to_string();
+        assert_eq!(look(near.as_bytes())["state"], state, "{text}");
+    }
+    let asks = look_at(&file);
+    is(&asks, "ask", "through");
+    let text = asks["text"].as_str().unwrap();
+    let but = " But on the drawing stands \"BORE DEPTH .50\".";
+    assert!(text.starts_with("Does the hole ") && text.ends_with(but));
+    let which = asks["sizes"][0].as_u64().unwrap() as usize;
+    file["dimensions"][which]["words"] = asks["choices"][0]["words"].clone();
+    let part = look_at(&file);
+    assert_eq!(part["state"], "can", "{part}");
+    assert!(part["check"].as_array().unwrap().is_empty(), "{part}");
 }
 
 /// Without a center line the flat builder makes the part, and the page has nothing to ask about its hole either (#200).

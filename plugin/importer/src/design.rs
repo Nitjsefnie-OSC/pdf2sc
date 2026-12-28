@@ -6,6 +6,7 @@ use crate::kept::Kept;
 use crate::without::Without;
 use pdf2sc_plugin::mark::NAME;
 use pdf2sc_plugin::sketches::{Sketches, title};
+use pdf2sc_plugin::unit_named::Named;
 use pdf2sc_reader::Page;
 use pdf2sc_reader::picture::Picture;
 use serde_json::{Value, json};
@@ -77,6 +78,7 @@ const APART: f64 = 20.0;
 #[derive(Default)]
 pub struct More {
     pub params: Vec<Value>,
+    pub unit: Named,
     pub features: Vec<Value>,
     pub body: Option<String>,
     /// Where the part begins from the left, in mm. The sheet lies left of it.
@@ -92,6 +94,7 @@ impl More {
     pub fn without(&mut self, there: Without, name: Option<&str>) -> Kept {
         self.title = title(name);
         self.params = there.params;
+        self.unit = there.unit;
         self.sketches = there.sketches;
         there.kept
     }
@@ -140,6 +143,7 @@ pub fn design(page: Option<&Page>, picture: Option<&Picture>, more: &More) -> Va
         "format": FORMAT, "name": more.title, "units": "mm", "params": more.params,
         "next_id": FIRST + added as u64, "features": features, "canvases": canvases,
     });
+    more.unit.put(&mut out);
     if let Some(body) = &more.body {
         out["reserved_body_names"] = json!([body]);
     }

@@ -18,6 +18,7 @@ sys.dont_write_bytecode = True
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "plugin/importer/ci"), str(ROOT / "tests/drawings"), str(ROOT / "tools/roundtrip")]
 import shop  # noqa: E402
+from only_end import ring  # noqa: E402
 from sheets import SHEETS, example  # noqa: E402
 from test_sheet import has_its_holes  # noqa: E402
 
@@ -37,6 +38,7 @@ BRACKET = ((2 * (6 * 1 + 1.25 * 3.5) - 2 * rod(0.375, 2) - rod(0.75, 1.25)) * IN
 SHOP = (shop.volume(0.089) * INCH**3, tuple(n * INCH for n in (shop.WIDE, shop.TOP + shop.ROUND, shop.DEEP)))
 WAYS = {f"{name} at {wide}": known for name, known in (("a plate", PLATE), ("a bracket", BRACKET), ("a shop sheet", SHOP)) for wide in (1440, 390)}
 WAYS |= {f"the made {'angle bar' if name == 'bar' else name}": draw()[1:] for name, draw in SHEETS.items()}
+WAYS |= {f"the made {name}": (ring()[1], (8, 60, 60)) for name in ("ring", "ring-noted")}
 
 
 class Cli:
@@ -104,7 +106,8 @@ def is_right(cli, name, path, volume, box):
     if name.startswith("a plate"):
         assert places == sorted([*([x, y, 9] for x in (15, 115) for y in (15, 65)), [65, 40, 32]]), places
     assert has_its_drawing(path, name) == FORMAT
-    sizes = listed["parameters"]
+    first, *sizes = listed["parameters"]
+    assert first["name"] == "drawing_unit" and first["text"] in ("mm", "inches"), (name, first)
     # Nobody has looked at a size that was read, so each says so.
     unmarked = [p["name"] for p in sizes if not p["comment"].startswith(MARKS)]
     # A size to check says that first, also when nobody has looked at it (#206).

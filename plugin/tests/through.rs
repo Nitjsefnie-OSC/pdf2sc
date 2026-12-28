@@ -6,6 +6,7 @@ mod common;
 
 use common::sheet::{Drawing, across, box_of, down, round};
 use common::{after, told};
+use pdf2sc_plugin::build::unseen::ONLY_END;
 
 const X: f64 = 100.0;
 const Y: f64 = 150.0;
@@ -77,10 +78,8 @@ fn so_does_a_plain_hole() {
 }
 
 #[test]
-fn walls_that_end_inside_and_no_walls_are_a_question() {
-    let mut none = three_views(0.0, 1.0);
-    none.dashed.clear();
-    for d in [three_views(0.4, 1.0), three_views(0.0, 0.6), none] {
+fn walls_that_end_inside_are_a_question() {
+    for d in [three_views(0.4, 1.0), three_views(0.0, 0.6)] {
         let text = told(&thread(d, "M3").file());
         assert!(text.starts_with("The part cannot be built: "), "{text}");
         assert!(text.contains("neither THRU nor has a depth"), "{text}");
@@ -100,8 +99,8 @@ fn walls_that_end_inside_and_no_walls_are_a_question() {
 }
 
 #[test]
-fn walls_that_may_be_those_of_another_hole_say_nothing() {
-    // Two holes of one height and one diameter: the walls of the one hide those of the other.
+fn walls_that_may_be_those_of_another_hole_do_not_show_that_it_goes_through() {
+    // Two holes of one height and one diameter: the walls of the one hide those of the other. A floor would still be seen.
     let mut d = plate(9.0, 0.0, 1.0);
     let far = [X + 180.0, Y + 60.0];
     d.arcs
@@ -112,7 +111,11 @@ fn walls_that_may_be_those_of_another_hole_say_nothing() {
         .push(round("diameter", 6.0, far, 9.0, ALL).words("THRU"));
     d.sizes.push(across(60.0, X, X + 180.0, 120.0));
     let text = told(&d.file());
-    assert!(text.starts_with("The part cannot be built: "), "{text}");
+    assert!(
+        !text.contains("shows its walls from face to face"),
+        "{text}"
+    );
+    assert!(text.contains(ONLY_END), "{text}");
 }
 
 #[test]

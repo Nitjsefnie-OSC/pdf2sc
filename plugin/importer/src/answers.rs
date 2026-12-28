@@ -11,6 +11,7 @@ use pdf2sc_plugin::build::floors::{AS_DEEP, DEEPER, NOT_SHOWN, TOO_DEEP};
 use pdf2sc_plugin::build::num::sizes_in;
 use pdf2sc_plugin::build::places::AGREE;
 use pdf2sc_plugin::build::plan::{Which, plan_with};
+use pdf2sc_plugin::build::unseen::ONLY_END;
 use pdf2sc_plugin::file::{File, Kind, Unit};
 use pdf2sc_plugin::measure::tidy;
 use pdf2sc_plugin::short;
@@ -92,7 +93,7 @@ fn called(file: &File, sizes: &[usize]) -> String {
 }
 
 /// One view cannot show how deep a hole is. The part has it through, and the person is asked. So also when its depth is just
-/// the thickness: a drawing hardly says a depth then.
+/// the thickness: a drawing hardly says a depth then. And when only the view of its end shows it (#201).
 fn through(read: &mut Read) {
     let Ok(plan) = plan_with(&read.file, Which::None) else {
         return;
@@ -100,6 +101,8 @@ fn through(read: &mut Read) {
     for text in &plan.assumed {
         let whole = if text.ends_with(NOT_SHOWN) {
             "Nothing beside its size says how deep it is, and one view cannot show it."
+        } else if text.ends_with(ONLY_END) {
+            "Nothing beside its size says how deep it is, and only the view of its end shows it for sure."
         } else if text.ends_with(AS_DEEP) {
             "Its depth is the thickness of the part. Compare both with the drawing."
         } else {

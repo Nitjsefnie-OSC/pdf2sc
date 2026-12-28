@@ -1,17 +1,18 @@
-//! Whose walls does another view show (#128)? A hole goes through only by walls that nothing else at the same height can have
-//! drawn: no other hole, slot, window, step or hidden edge. All drawings are made up.
+//! Whose walls does another view show (#128)? They are those of a hole only when nothing else at the same height can have drawn
+//! them: no other hole, slot, window, step or hidden edge. Else only the view of its end shows the hole, and it goes through
+//! when nothing speaks against it (#201). All drawings are made up.
 //! Provenance: original code.
 
 mod common;
 
 use common::sheet::{Drawing, across, box_of, down, round};
-use common::{asked, built, draw, told};
+use common::{asked, built, draw};
+use pdf2sc_plugin::build::unseen::ONLY_END;
 use std::f64::consts::{PI, TAU};
 
 const X: f64 = 100.0;
 const Y: f64 = 150.0;
 const ALL: [f64; 3] = [0.3, 2.4, 4.5];
-const OTHERS: &str = "something else at the same height can have drawn them";
 
 /// A plate of 80 x 40 x 10 mm, 3 points for a mm, with a hole of 6 mm at (160, 210) that no word says to go through. `walls`:
 /// the heights of the dashed lines in the view from the right, from face to face.
@@ -64,8 +65,7 @@ fn a_window_as_high_as_the_hole_has_the_same_walls() {
         down(17.0, Y, 201.0, 360.0),
         down(6.0, 201.0, 219.0, 360.0),
     ]);
-    asked(&d.file(), "neither THRU nor has a depth");
-    asked(&d.file(), OTHERS);
+    built(&d.file(), ONLY_END);
     // With the word it is built.
     d.sizes[5].words = Some("THRU");
     built(&d.file(), "window");
@@ -84,7 +84,7 @@ fn a_slot_as_high_as_the_hole_has_the_same_walls() {
         round("radius", 3.0, [250.0, 210.0], 9.0, [2.0, 3.0, 4.0]),
         round("radius", 3.0, [310.0, 210.0], 9.0, [5.2, 6.0, 7.0]),
     ]);
-    asked(&d.file(), OTHERS);
+    built(&d.file(), ONLY_END);
     d.sizes[5].words = Some("THRU");
     built(&d.file(), "slot");
 }
@@ -100,13 +100,13 @@ fn one_wall_of_each_of_two_other_holes_is_no_hole() {
         down(11.0, Y, 183.0, 360.0),
         down(29.0, Y, 237.0, 370.0),
     ]);
-    asked(&d.file(), OTHERS);
+    built(&d.file(), ONLY_END);
     // Also when only one of its walls can be that of another hole.
     let mut one = plate(&[165.0, 201.0, 219.0]);
     hole(&mut one, 12.0, [250.0, 183.0], Some("THRU"));
     one.sizes.push(across(50.0, X, 250.0, 120.0));
     one.sizes.push(down(11.0, Y, 183.0, 360.0));
-    asked(&one.file(), OTHERS);
+    built(&one.file(), ONLY_END);
     // A view from above has the walls of all three beside each other.
     one.solid.extend(box_of(X, 60.0, X + 240.0, 90.0));
     let upright = [151.0, 169.0, 232.0, 268.0];
@@ -132,7 +132,7 @@ fn a_step_of_the_outline_has_a_wall_there_too() {
     d.sizes[4] = down(20.0, 210.0, Y + 120.0, 80.0);
     d.sizes.push(down(23.0, 201.0, Y + 120.0, 70.0));
     d.sizes.push(across(10.0, X, 130.0, 120.0));
-    asked(&d.file(), OTHERS);
+    built(&d.file(), ONLY_END);
 }
 
 #[test]
@@ -153,7 +153,7 @@ fn the_two_walls_of_another_thread_are_not_those_of_this_one() {
     let round = |x: f64| [[x + 7.5, 210.0], [x, 217.5], [x - 7.5, 210.0]];
     common::size(&mut file, "diameter", 5.0, &round(280.0), Some("THRU"));
     common::size(&mut file, "diameter", 5.0, &round(160.0), None);
-    asked(&file, OTHERS);
+    asked(&file, "dashed lines that no round and no outline explains");
 }
 
 #[test]
@@ -167,7 +167,8 @@ fn a_hole_from_behind_can_have_drawn_the_rest_of_the_walls() {
         &[],
         &[[280.0, 210.0, 9.0, 0.0, TAU]],
     );
-    let text = told(&file);
-    assert!(text.starts_with("The part cannot be built: "), "{text}");
-    asked(&file, OTHERS);
+    asked(
+        &file,
+        "a hidden circle can have drawn its lines in the view from the right",
+    );
 }

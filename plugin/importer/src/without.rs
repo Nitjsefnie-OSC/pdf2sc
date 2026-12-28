@@ -11,6 +11,7 @@ use crate::unit::{self, Choice, Taken, word};
 use pdf2sc_plugin::file::{self, File, Kind};
 use pdf2sc_plugin::sketches::Sketches;
 use pdf2sc_plugin::unit::is_known;
+use pdf2sc_plugin::unit_named::Named;
 use pdf2sc_reader::Page;
 use pdf2sc_reader::sizes::{Sizes, State, Unit};
 use serde_json::Value;
@@ -18,6 +19,7 @@ use serde_json::Value;
 #[derive(Default)]
 pub struct Without {
     pub params: Vec<Value>,
+    pub unit: Named,
     pub sketches: Option<Sketches>,
     pub kept: Kept,
 }
@@ -59,6 +61,7 @@ impl Without {
                 ..Kept::default()
             },
             sketches,
+            unit: read.unit_named(),
             ..Without::default()
         };
         let kinds: Vec<Kind> = read.file.dimensions.iter().map(|d| d.kind).collect();
@@ -122,7 +125,13 @@ pub fn without(page: &Page, sizes: &Sizes, source: &Source, choice: Option<&Choi
     if read.file.drawing.lines.is_none() {
         read.file.drawing.lines = all_lines(page);
     }
-    Without::new(read)
+    let foreign = sizes.foreign.map(|unit| {
+        let why = format!("the drawing is in {unit}, and only mm and inches are read.");
+        Named::new(&read.file, Some(&why))
+    });
+    let mut out = Without::new(read);
+    out.unit = foreign.unwrap_or(out.unit);
+    out
 }
 
 fn guess(unit: Unit) -> Taken {

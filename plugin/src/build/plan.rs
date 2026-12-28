@@ -28,6 +28,7 @@ use super::steps::Step;
 use super::threads::Tap;
 use super::turned::{hatching, turned, turned_roles, turned_view, without_marks};
 use super::unplaced::placed;
+use super::unseen::no_word_against;
 use super::unused::{each_depth_used, left_out};
 use super::views::Chosen;
 use super::which_end::{Ends, the_one_that_fits};
@@ -222,6 +223,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             made.map_err(hint)?
         }
     };
+    no_word_against(file, &chosen.skip, &draft.assumed)?;
     for s in &edges.sizes {
         draft.roles.insert(s.size, "chamfer".into());
     }

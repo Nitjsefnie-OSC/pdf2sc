@@ -87,6 +87,7 @@ a hole that is deeper than the part is thick | one hole is deeper than the part 
 a hole that is deeper than the views show the part | one hole is deeper than the part is thick | there: correct the depth of the hole or the size of the part
 a hole that is THRU and has a depth | one hole is THRU and has a depth too | there: delete the one of the two that is wrong
 a hole through one wall or through more | it is not clear through how many walls a hole goes | yourself
+a counterbore without its depth | the depth of a counterbore was not found | there: say how deep the wide end of the hole is
 a counterbore without the hole in it | the size of the hole in a counterbore was not found | there: mark the hole in the counterbore
 THRU at a turned part without a bore from end to end | it says THRU, but no hole goes from end to end | there: check the size that is named below
 a word beside a hole that the builder does not know | a word beside a hole is not understood | there: check the word beside the hole

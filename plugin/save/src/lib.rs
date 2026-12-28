@@ -76,12 +76,14 @@ use pdf2sc_plugin::build::sides::READ;
 use pdf2sc_plugin::file::{File, Unit};
 use pdf2sc_plugin::measure::tidy;
 use pdf2sc_plugin::sketches::{Sketches, title};
+use pdf2sc_plugin::unit_named::Named;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A part that looks like its drawing, and can be saved.
 pub struct Ready {
     built: part::Built,
+    unit: Named,
     sheet: design::Paper,
     /// Its box: from left to right, up, and from front to back, with the unit of the drawing.
     pub measures: String,
@@ -112,6 +114,7 @@ pub struct Without {
     title: String,
     sketches: Option<Sketches>,
     params: Vec<Value>,
+    unit: Named,
     sheet: design::Paper,
     /// How many of each, and at how many views the scale is not sure.
     pub views: usize,
@@ -120,6 +123,12 @@ pub struct Without {
 }
 
 type Doubts = BTreeMap<usize, Vec<String>>;
+
+/// For the parameter that names the unit. What speaks against it the page shows beside the drawing (web/page/unit.js).
+fn unit_named(file: &File, against: bool) -> Named {
+    let doubt = "something on the drawing speaks against this unit.";
+    Named::new(file, against.then_some(doubt))
+}
 
 /// Takes all sizes as they stand, and says which of them nobody has confirmed.
 fn confirmed(file: &mut File) -> BTreeSet<usize> {
@@ -158,6 +167,7 @@ pub fn without(mut file: File, mut doubts: Doubts, against: bool) -> Option<With
     let sketches = Sketches::new(&file, against);
     let sheet = design::Paper::new(&file);
     let title = title(file.drawing.file_name.as_deref());
+    let unit = unit_named(&file, against);
     let mut params = part::review(read(file, &doubts)).ok().map(|r| r.0);
     if let Some(params) = &mut params {
         unchecked(params, &open);
@@ -170,14 +180,15 @@ pub fn without(mut file: File, mut doubts: Doubts, against: bool) -> Option<With
         title,
         sketches,
         params,
+        unit,
         sheet,
     };
     (out.views + out.sizes > 0).then_some(out)
 }
 
 /// The part of this file, when its sizes make one that looks like the drawing. A size that nobody has confirmed does not stop
-/// it, and says so in the design. `doubts`: why the page is not sure about a size, by its number.
-pub fn ready(mut file: File, mut doubts: Doubts) -> Result<Ready, Why> {
+/// it, and says so in the design. `doubts`: why the page is not sure about a size, by its number. `against`: as above.
+pub fn ready(mut file: File, mut doubts: Doubts, against: bool) -> Result<Ready, Why> {
     let open = confirmed(&mut file);
     if let Ok(plan) = plan_with(&file, Which::None) {
         let text = |i: usize| file.dimensions[i].text.clone().unwrap_or_default();
@@ -192,7 +203,7 @@ pub fn ready(mut file: File, mut doubts: Doubts) -> Result<Ready, Why> {
         }
     }
     let sheet = design::Paper::new(&file);
-    let unit = file.drawing.unit;
+    let (unit, named_unit) = (file.drawing.unit, unit_named(&file, against));
     let mut built = part::part(read(file, &doubts)).map_err(|why| Why {
         rule: why.rule,
         about: why.about,
@@ -216,6 +227,7 @@ pub fn ready(mut file: File, mut doubts: Doubts) -> Result<Ready, Why> {
         assumed: built.assumed.clone(),
         not,
         built,
+        unit: named_unit,
         sheet,
         open,
         check,
@@ -226,7 +238,7 @@ impl Ready {
     /// The SolidCraft file. `picture`: the drawing as a PNG file; what it has more in height than the page stands above it.
     pub fn save(&self, picture: Option<&[u8]>) -> Result<Vec<u8>, String> {
         let picture = picture.map(png::Picture::new).transpose()?;
-        let design = design::design(&self.built, &self.sheet, picture.as_ref());
+        let design = design::design(&self.built, &self.unit, &self.sheet, picture.as_ref());
         packed(&design, picture)
     }
 }
@@ -240,6 +252,7 @@ impl Without {
             &self.title,
             sketches,
             &self.params,
+            &self.unit,
             &self.sheet,
             picture.as_ref(),
         );

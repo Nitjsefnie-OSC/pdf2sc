@@ -108,11 +108,13 @@ fn built(
     whole: &dyn Fn(&More) -> String,
     host: &mut dyn Host,
 ) -> Result<(More, Built), Why> {
+    let unit = read.unit_named();
     let built = part::part(read)?;
     let made = written(&built.features, &built.params.names, &built.body, FIRST);
     let params = [built.params.all.as_slice(), &made.params].concat();
     let more = More {
         params,
+        unit,
         features: made.features,
         body: Some(built.body.clone()),
         from: Some(built.solid.ends[0][0]),
@@ -167,6 +169,7 @@ pub fn open(
         (Err(why), _) => report.no_part(&why, None, more.without(without(), Some(name))),
         (Ok(read), Then::Review) => {
             let said = report::Said::new(&read);
+            more.unit = read.unit_named();
             match part::review(read) {
                 Ok((params, not)) => {
                     report.review(&said, &params, &not);

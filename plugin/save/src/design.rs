@@ -8,6 +8,7 @@ use crate::png::Picture;
 use pdf2sc_plugin::file::{File, PageUnit};
 use pdf2sc_plugin::mark::NAME;
 use pdf2sc_plugin::sketches::Sketches;
+use pdf2sc_plugin::unit_named::Named;
 use serde_json::{Value, json};
 
 /// The design format of SolidCraft 0.75.0. A newer one opens it too; an older one says that it needs an update.
@@ -46,7 +47,7 @@ impl Paper {
     }
 }
 
-pub fn design(built: &Built, paper: &Paper, picture: Option<&Picture>) -> Value {
+pub fn design(built: &Built, unit: &Named, paper: &Paper, picture: Option<&Picture>) -> Value {
     let made = written(&built.features, &built.params.names, &built.body, FIRST);
     let params = [built.params.all.as_slice(), &made.params].concat();
     // Left of the part, so that it covers nothing when somebody shows it. A finished part comes alone.
@@ -54,6 +55,7 @@ pub fn design(built: &Built, paper: &Paper, picture: Option<&Picture>) -> Value 
     let canvas = picture.map(|p| canvas(p, left, paper.wide, false));
     let mut out = whole("", &params, &made.features, canvas);
     out["reserved_body_names"] = json!([built.body]);
+    unit.put(&mut out);
     out
 }
 
@@ -62,13 +64,16 @@ pub fn without_part(
     title: &str,
     sketches: Option<&Sketches>,
     params: &[Value],
+    unit: &Named,
     paper: &Paper,
     picture: Option<&Picture>,
 ) -> Value {
     let wide = paper.wide / paper.unit * sketches.map_or(paper.unit, |s| s.by);
     let features = sketches.map_or(Vec::new(), |s| s.features(FIRST));
     let canvas = picture.map(|p| canvas(p, 0.0, wide, true));
-    whole(title, params, &features, canvas)
+    let mut out = whole(title, params, &features, canvas);
+    unit.put(&mut out);
+    out
 }
 
 fn canvas(p: &Picture, left: f64, wide: f64, seen: bool) -> Value {

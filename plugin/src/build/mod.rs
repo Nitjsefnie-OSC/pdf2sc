@@ -47,6 +47,7 @@ pub mod round_sizes;
 pub mod scale;
 pub mod sheet;
 pub mod sides;
+pub mod speaks;
 pub mod steps;
 pub mod strokes;
 pub mod thread_table;

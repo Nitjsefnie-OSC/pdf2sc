@@ -9,7 +9,7 @@ https://labs.craftydevs.org/pdf2sc/ opens an old shop drawing in your browser. A
    **What the page did not use from the drawing stands above the button**: a note such as `THK 12` or `ALL HOLES 5 DEEP`, a tolerance at no size, a line without a number, a scale that does not fit. Look whether the part needs it.
 3. **Press "Save for SolidCraft"**, and open the file in SolidCraft with **File > Open**. It needs SolidCraft 0.75.0 or newer, and no plugin.
 
-The sizes are parameters with names: change one in SolidCraft, and the part follows. **Nobody has checked the sizes until you do.** A size that you have not confirmed says "not checked yet" in SolidCraft, and one that the page is not sure about says "check this:" and why. The page lists those under the button. Press one, or a number on the drawing, to look at it or to change it. Compare the part with the drawing before anybody cuts metal.
+The sizes are parameters with names: change one in SolidCraft, and the part follows. The first one, `drawing_unit`, only names the unit, and its note says "check this:" when nobody has said it. **Nobody has checked the sizes until you do.** A size that you have not confirmed says "not checked yet" in SolidCraft, and one that the page is not sure about says "check this:" and why. The page lists those under the button. Press one, or a number on the drawing, to look at it or to change it. Compare the part with the drawing before anybody cuts metal.
 
 The page cannot open a `.sc` again. When you have checked or changed sizes in the steps, save your work too, to go on later: the page says so after the save, and asks before that work is lost.
 

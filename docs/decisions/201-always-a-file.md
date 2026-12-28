@@ -34,9 +34,38 @@ A view that is not sure is called "check this: size of view 3". That is so for a
 
 - **Which end a view shows,** on a sheet that does not name its projection. The solid is the same either way, as far as the side view shows it: on a sheet without hidden lines, a recess in one end that is as wide as a step is not seen, and the result then only says "Assumed: nothing is hidden". When both ways give the same steps, and the circles of each end view are exactly those that are seen from that end, the part is built and nothing is asked (`plugin/src/build/which_end.rs`). When the circles fit no end, it stays a question.
 - **A diameter beside the end view,** with a straight dimension line above, below or beside it, counts for the circle that is as wide there.
-- **A bore that only the end view shows,** on a sheet without any hidden line: its depth is nowhere, so it is a question, as [189](189-page-saves-sc.md) has it for two views. With `THRU` it is a bore from end to end (`plugin/src/build/unseen.rs`). On the page that is one press; the importer gives the sketches and the sizes, and says what is missing.
+- **A bore that only the end view shows,** on a sheet without any hidden line, goes through: the next part.
 
-**Open, for the maintainer:** may such a bore go through and be marked "check this:", as with one view? Until somebody decides it, it is asked.
+## A hole that only the view of its end shows
+
+**Decided by the owner on 2026-12-28** ([the record](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8157722411)): a bore or a hole that only the view of its end shows, without a depth, goes all the way through, also on a drawing with two or more views. It is marked "check this:" with its reason. Before, [189](189-page-saves-sc.md) kept it a question with two views.
+
+The mark stands at the size of the hole in the design, in the report of the importer, and in the list of the page. The rule is in one place for all of them, `plugin/src/build/unseen.rs`. It also counts for a hole whose walls another view may show, when something else at the same height can have drawn them: if the hole ended inside, its floor would be drawn there.
+
+**What speaks against it.** Then it is a question on the page, with the reason, and no part in the importer:
+
+| On the drawing | Such as |
+|---|---|
+| a word about a depth that no hole has, read as a size or not | `BORE DEPTH .50`, `BLIND`, `C'BORE`, `↧`, `12 TIEF` |
+| a hidden line that ends inside the part there, or one wall that does not go from face to face | a floor, the tip of a drill |
+| a section that shows a floor, or that shows no bore | |
+| hidden lines on the sheet, and none of them for this hole in a view from the side | |
+| a hidden circle at the same height | two blind holes from both faces draw the same lines as one that goes through |
+| an outline from the side with a step as wide as the circle | a round boss looks the same from its end |
+| a view of the other face without the circle | |
+| a counterbore whose step has no depth: the word, or another circle about the same middle | "Does it go through?" is the wrong question then, so the page says that the depth of the wide end is missing |
+
+`THRU` beside the size, typed by a person or read on the sheet, wins over all words elsewhere on it.
+
+**What it cannot see:** a text that is drawn as lines. And the `.json` file of the page has only sizes and notes: a text that the page left out of them is known on the page, and not when that file is opened in SolidCraft.
+
+## The parameter that names the unit
+
+[Asked for by the owner on 2026-12-28](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8156376751): each design that the importer or the page writes, a finished part too, has a parameter `drawing_unit` at the top of the list, with the text `mm` or `inches`. Its note says who said the unit: the drawing or a person. When nobody did, or something on the drawing speaks against it, the note begins with "check this:" and has the reason (`plugin/src/unit_named.rs`).
+
+- It is a text parameter of SolidCraft. SolidCraft lists texts behind the numbers, so it has the star of a favorite, which puts it first.
+- It only names the unit. To write another word there changes no size, and the note says that.
+- One parameter that resizes the whole design is not made yet. It is the second point of the same comment.
 
 ## What is left out
 

@@ -9,6 +9,7 @@ use crate::part::Why;
 use crate::sheet::{far, general, known, lines, title};
 use crate::unit::{self, Choice, Taken};
 use pdf2sc_plugin::file::{self, File};
+use pdf2sc_plugin::unit_named::Named;
 use pdf2sc_plugin::{MAX_ROWS, short};
 use pdf2sc_reader::Page;
 use pdf2sc_reader::sizes::{About, Doubt, Kind, Note, Size, Sizes, State, Unit};
@@ -35,6 +36,14 @@ pub struct Read {
     pub unit: Option<[String; 2]>,
     /// What else is not sure about the whole drawing: the row of the report, and what stands behind it.
     pub about: Vec<[String; 2]>,
+}
+
+impl Read {
+    /// For the parameter that names the unit. A question about all sizes is one about the unit.
+    pub fn unit_named(&self) -> Named {
+        let doubt = self.doubts.values().flatten().find(|q| q.of_all);
+        Named::new(&self.file, doubt.map(|q| q.whole.as_str()))
+    }
 }
 
 fn words(size: &Size) -> Option<String> {
@@ -231,7 +240,7 @@ pub fn read_in(
         "format": "pdf2sc-dimensions", "version": 2, "drawing": drawing, "dimensions": list.all,
     });
     // The words of a refusal there are for a person who has such a file.
-    let file = file::read(file.to_string().as_bytes()).map_err(|_| {
+    let mut file = file::read(file.to_string().as_bytes()).map_err(|_| {
         let many = list.all.len() > MAX_ROWS;
         let why = if many {
             "it has more sizes than a part can be built from"
@@ -240,6 +249,8 @@ pub fn read_in(
         };
         Why::new(why)
     })?;
+    let left = sizes.left.iter().filter(|l| !l.used);
+    file.texts = left.map(|l| l.text.clone()).collect();
     Ok(Read {
         file,
         doubts: list.doubts,

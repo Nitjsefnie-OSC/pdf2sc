@@ -203,6 +203,8 @@ CASES = {
     "a hole that a view shows": (lambda: plate(9, ring("diameter", 6, 190, 210, 9)), "", 32000 - rod(6, 10), (10, 40, 80), "goes through: the drawing does not say it"),
     "a hole beside a window": (lambda: beside_a_window("THRU"), "", 32000 - rod(6, 10) - 20 * 6 * 10, (10, 40, 80), "window"),
     "a hole between two others": (lambda: between_two_holes("THRU"), "", 32000 - rod(6, 10) - 2 * rod(12, 10), (10, 40, 80), "a plate of"),
+    "a hole beside a window, without THRU": (beside_a_window, "", 32000 - rod(6, 10) - 20 * 6 * 10, (10, 40, 80), "only the view of its end shows it"),
+    "a hole between two others, without THRU": (between_two_holes, "", 32000 - rod(6, 10) - 2 * rod(12, 10), (10, 40, 80), "only the view of its end shows it"),
     "the bar beside hexagons": (with_hexagons, "1, 2", BAR, (20, 40, 80), "what you did not choose: view 3"),
     "the lower of two bars": (two_bars, "2, 4", BAR, (20, 40, 80), "what you did not choose: view 1"),
     "two equal rounds": (two_rounds, "", 32000 - 2 * (25 - PI * 25 / 4) * 10, (10, 40, 80), "a plate of"),
@@ -251,8 +253,6 @@ def asked(host):
 
     said(two_parts(), "", "views 1 and 3 line up; views 2 and 4 line up")
     said(two_parts(), "1, 9", "a view that is not on the sheet")
-    for file in (beside_a_window(), between_two_holes()):
-        said(file, "", "something else at the same height can have drawn them")
     said(with_hexagons(), "", "on the sheet are 3: ")
     said(two_bars(), "", "these line up: 1 and 2, 1 and 3, 2 and 4, 3 and 4")
     said(end_in_another_width(), "", "a view in another kind of line")

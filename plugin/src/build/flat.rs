@@ -28,6 +28,8 @@ const ALSO: [&str; 4] = [
     "thickness of the plate",
     "thickness of the part",
 ];
+/// Such lines are no flat part, however thick somebody says that it is (answers.rs).
+pub const NOT_ONE_OUTLINE: &str = "an outline that is not one closed line of straight edges";
 /// More corners than the web page reads.
 const MOST: usize = 60;
 /// How long the longer side of the part is in the record that the built one is compared with, in points of a page.
@@ -122,10 +124,7 @@ fn unlike(net: &Net, truth: &[P], per_mm: f64) -> Option<f64> {
 /// `per_mm`: points of the page for a mm, by the scale of the file.
 pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> Res<Flat> {
     let Some(corners) = groups.first().and_then(corners_of) else {
-        return Err(stop(
-            "an outline that is not one closed line of straight edges",
-            "",
-        ));
+        return Err(stop(NOT_ONE_OUTLINE, ""));
     };
     let arcs: &[Arc] = groups.first().map_or(&[], |g| &g.arcs);
     if !arcs.iter().all(Arc::whole) {

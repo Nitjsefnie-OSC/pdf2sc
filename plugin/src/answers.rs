@@ -5,7 +5,7 @@
 
 use crate::build::Stop;
 use crate::build::deep::depth_of;
-use crate::build::flat::{THICKNESS, says_thickness};
+use crate::build::flat::{NOT_ONE_OUTLINE, THICKNESS, says_thickness};
 use crate::build::given::ANGLE;
 use crate::build::places::NO_SIZE;
 use crate::build::plan::{Which, plan_with};
@@ -155,9 +155,14 @@ pub fn missing(file: &mut File) -> Result<Missing, Stop> {
     if thickness {
         file.dimensions.pop();
     }
+    // Only the thickness that was tried made a flat part of these lines. They are none, and the angle is the reason.
+    let real = |why: Stop| {
+        let tried = stop.rule == ANGLE && why.rule == NOT_ONE_OUTLINE;
+        if tried { stop } else { why }
+    };
     Ok(Missing {
         thickness,
-        middle: middle?,
+        middle: middle.map_err(real)?,
     })
 }
 

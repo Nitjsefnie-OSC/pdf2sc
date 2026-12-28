@@ -220,3 +220,18 @@ fn a_hole_of_a_flat_sheet_is_a_size_to_check_and_no_question() {
     let design = design(&asked(&file), &[]);
     assert_eq!(marked(&design, "check this: "), 1);
 }
+
+/// Its outline goes by an angle. A thickness that is only for reference does not count, so the page asks for it (#200).
+#[test]
+fn a_flat_part_with_an_angle_is_asked_for_its_thickness() {
+    let text = include_str!("../../../format/examples/flat-plate.pdf2sc.json");
+    let mut file: Value = serde_json::from_str(text).unwrap();
+    assert_eq!(said(&file)["state"], "can");
+    let sizes = file["dimensions"].as_array_mut().unwrap();
+    let own = sizes.iter_mut().find(|d| d["name"] == "thickness");
+    own.unwrap()["role"] = json!("reference");
+    is(&said(&file), "ask", "thickness");
+    thick(&mut file);
+    let can = said(&file);
+    assert_eq!(can["measures"], "80 x 58 x 8 mm", "{can}");
+}

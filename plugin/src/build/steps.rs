@@ -203,9 +203,20 @@ impl Script {
         self.feature("solid.extrude", &mut args, how, name);
     }
 
-    /// Turns sides, given along the axis and away from it, once around the axis X.
+    /// Turns sides, given along the axis and away from it, once around the axis X. They are drawn in the plane of the front
+    /// view, above the axis.
     pub fn revolve(&mut self, sides: &[Side], how: How, name: &str) {
-        self.sketch("XY", &Num::zero(), sides, name);
+        let (plane, [_, (_, up)]) = plane(toward(Role::Front).0);
+        let turn = |p: &Spot| [p[0].clone(), p[1].times(up)];
+        let sides: Vec<Side> = sides
+            .iter()
+            .map(|s| match s {
+                Side::Line(p, q) => Side::Line(turn(p), turn(q)),
+                Side::Arc(c, p, q, way) => Side::Arc(turn(c), turn(p), turn(q), *way != (up < 0.0)),
+                Side::Circle(c, r) => Side::Circle(turn(c), r.clone()),
+            })
+            .collect();
+        self.sketch(plane, &Num::zero(), &sides, name);
         self.feature("solid.revolve", &mut json!({"axis": "X"}), how, name);
     }
 

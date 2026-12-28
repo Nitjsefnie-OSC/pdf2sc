@@ -29,7 +29,7 @@ def saved(page, scratch, chrome):
 
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         list(pool.map(go, ("with a mouse", "on a phone", "with keys only")))
-    files = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(scratch.glob("*/drawing.pdf2sc.json"))]
+    files = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(scratch.glob("*/the example.pdf2sc.json"))]
     assert len(files) == 3, f"{len(files)} files"
     plain = [{**f, "dimensions": [{k: v for k, v in d.items() if k != "key"} for d in f["dimensions"]]} for f in files]
     assert plain[0] == plain[1] == plain[2], "the same file, however a person goes through the page"

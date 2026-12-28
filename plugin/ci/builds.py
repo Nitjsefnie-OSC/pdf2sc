@@ -31,7 +31,9 @@ def bodies(reply):
 
 
 def box(body):
-    return [round(b - a, 6) for a, b in zip(body["bbox"]["min"], body["bbox"]["max"])]
+    """From left to right, up, and from front to back, as the front view shows it: up is Z (#153)."""
+    wide, deep, high = (round(b - a, 6) for a, b in zip(body["bbox"]["min"], body["bbox"]["max"]))
+    return [wide, high, deep]
 
 
 def beside_others(host):
@@ -46,7 +48,7 @@ def beside_others(host):
     assert set(new) == {name, f"{name} 2"}, set(new)
     assert (new[name]["bbox"], new[name]["volume_mm3"]) == (old["bbox"], old["volume_mm3"]), "another body was changed"
     built = new[f"{name} 2"]
-    assert sorted(box(built)) == [14, 48, 64] and abs(built["volume_mm3"] - WHOLE) < 1e-4 * WHOLE, built
+    assert box(built) == [64, 48, 14] and abs(built["volume_mm3"] - WHOLE) < 1e-4 * WHOLE, built
     said = r[4]["status"]
     assert "Built from the drawing own-plate.pdf" in said and "one body of 64 x 48 x 14 mm" in said, said
     assert "Compared only by the lines of the drawing: hole_2_depth" in said, said

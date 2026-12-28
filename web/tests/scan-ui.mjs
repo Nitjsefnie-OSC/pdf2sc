@@ -59,7 +59,7 @@ await test("a scan is read and compared", {}, async (h) => {
   await h.click("to-3");
   if (await h.run(`${h.id("ask")}.open`)) await h.click("ask-yes");
   await h.click("save-sizes"); // the small file; the one with the picture is tested in pictures.mjs
-  const saved = JSON.parse(await h.downloaded("drawing.pdf2sc.json"));
+  const saved = JSON.parse(await h.downloaded(h.as()));
   assert.equal(saved.dimensions.filter((d) => d.confirmed).length, 1);
   assert.ok(saved.dimensions.every((d) => d.read_by.name === "pdf2sc scan reader 1" && d.confidence < 0.8), JSON.stringify(saved.dimensions[0]));
 

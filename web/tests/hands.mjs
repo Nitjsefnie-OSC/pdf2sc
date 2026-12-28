@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { open, serve, sleep } from "./chrome.mjs";
 
@@ -56,7 +56,12 @@ export async function begin(name, { width = 1280, height = 900, scale = 1, mobil
     const { data } = await send("Page.captureScreenshot", { format: "png" });
     await writeFile(join(out, `${name}.png`), Buffer.from(data, "base64"));
   };
+  // What the page calls a saved file: after the drawing that was opened last, or after the work that holds one.
+  h.stem = "the example"; // the one behind the button of the page
+  h.as = (end = ".pdf2sc.json") => `${h.stem}${end}`;
   h.choose = async (...paths) => {
+    const from = paths.find((p) => !p.endsWith(".json")) ?? paths.find((p) => p.endsWith("-work.json"));
+    if (from) h.stem = basename(from).replace(/(\.pdf2sc-work\.json|\.[^.]*)$/, "");
     const { root } = await send("DOM.getDocument");
     const { nodeId } = await send("DOM.querySelector", { nodeId: root.nodeId, selector: "#file" });
     await send("DOM.setFileInputFiles", { nodeId, files: paths });
@@ -144,7 +149,7 @@ export async function begin(name, { width = 1280, height = 900, scale = 1, mobil
   };
   h.rows = () => run(`[...document.querySelectorAll("#list .row")].map((b) => b.innerText.replace(/\\s+/g, " ").trim())`);
   h.wide = () => run("document.documentElement.scrollWidth - document.documentElement.clientWidth");
-  h.save = async (name = "drawing.pdf2sc.json") => {
+  h.save = async (name = h.as()) => {
     await rm(join(out, name), { force: true }); // the browser writes over an older one
     await h.click("save-work");
     return JSON.parse(await h.downloaded(name));

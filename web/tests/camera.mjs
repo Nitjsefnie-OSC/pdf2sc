@@ -53,7 +53,7 @@ async function keeps(h, kind, name, photo, dark) {
   const first = await colors();
   if (dark) assert.equal(first, dark, name);
   await h.click("to-3");
-  const whole = await h.save("drawing.pdf2sc-work.json");
+  const whole = await h.save(h.as(".pdf2sc-work.json"));
   await h.says("Your work is saved, with the picture in it.");
   const kept = Buffer.from(whole.picture, "base64");
   assert.ok(!kept.includes("PLACE") && !kept.includes("GPS"), `${name}: the place is in the saved work`);
@@ -63,11 +63,11 @@ async function keeps(h, kind, name, photo, dark) {
   assert.equal(whole.picture_sha256, sha(kept));
 
   await h.load();
-  await h.choose(join(h.out, "drawing.pdf2sc-work.json"));
+  await h.choose(join(h.out, h.as(".pdf2sc-work.json")));
   await h.says(OPEN);
   assert.equal(await colors(), first, `${name}: opened again`);
   await h.click("to-3");
-  assert.deepEqual(await h.save("drawing.pdf2sc-work.json"), whole, "saved again, it is the same");
+  assert.deepEqual(await h.save(h.as(".pdf2sc-work.json")), whole, "saved again, it is the same");
   return whole;
 }
 
@@ -80,16 +80,16 @@ await test("a JPEG that holds a place", {}, async (h) => {
 
   // The sizes alone go with the person's own photo, without a question.
   await h.click("save-sizes");
-  await h.downloaded("drawing.pdf2sc.json");
+  await h.downloaded(h.as());
   await h.load();
-  await h.choose(join(h.out, "drawing.pdf2sc.json"), join(h.out, "three.jpg"));
+  await h.choose(join(h.out, h.as()), join(h.out, "three.jpg"));
   await h.says(OPEN);
 
   const open = async (change, message) => {
     const copy = structuredClone(whole);
     change(copy);
     await h.load();
-    await h.choose(await h.file("changed.json", j(copy)));
+    await h.choose(await h.file("changed.pdf2sc-work (1).json", j(copy)));
     await h.says(message);
   };
   await open((f) => { f.picture_sha256 = "0".repeat(64); }, "the picture in it is not the one that its marks were made on");
@@ -100,7 +100,8 @@ await test("a JPEG that holds a place", {}, async (h) => {
     delete f.picture_sha256;
   }, OPEN);
   await h.click("to-3");
-  assert.deepEqual(await h.save("drawing.pdf2sc-work.json"), whole);
+  // The browser has put a number into the name of the file. The name of the drawing is what stood before it.
+  assert.deepEqual(await h.save("changed.pdf2sc-work.json"), whole);
 });
 
 await test("other photos that hold a place", {}, async (h) => {

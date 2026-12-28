@@ -127,7 +127,7 @@ await test("an angle with a mouse", {}, async (h) => {
     assert.ok(Math.hypot(p[0] - x, p[1] - y) < 2, `point ${i} is at ${p}`);
   }
   await h.load();
-  await h.choose(join(h.out, "drawing.pdf2sc.json"), h.askew);
+  await h.choose(join(h.out, h.as()), h.askew);
   await h.says("Choose what you want to mark.");
   assert.deepEqual(await h.rows(), ["1 144° Angle"], "it still fits");
 });

@@ -226,6 +226,7 @@ await check("the button saves the sizes, says what is missing, and the work then
   URL.createObjectURL = (blob) => { blobs.push(blob); return "blob:"; };
   startSave();
   const press = async (w, button = "save-work", file = {}) => {
+    file.name ??= "plate.pdf";
     Object.assign(app, { work: w, file, saved: "", reading: null });
     elements[button].onclick();
     return { said: elements.status.textContent, file: readFileOf(new Uint8Array(await blobs.at(-1).arrayBuffer()), schemas).file };

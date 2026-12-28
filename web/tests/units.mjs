@@ -22,9 +22,9 @@ const step = (h, n) => h.run(`document.querySelector('[data-step="${n}"]').click
 const press = (h, unit) => h.run(`document.querySelector('[name="unit"][value="${unit}"]').click()`);
 // The work of a picture without the picture in it.
 const sizes = async (h) => {
-  await rm(join(h.out, "drawing.pdf2sc.json"), { force: true });
+  await rm(join(h.out, h.as()), { force: true });
   await h.click("save-sizes");
-  return JSON.parse(await h.downloaded("drawing.pdf2sc.json"));
+  return JSON.parse(await h.downloaded(h.as()));
 };
 const asked = (h) => h.run(`${h.id("ask")}.open`);
 // [the unit that is chosen, why, the largest size]

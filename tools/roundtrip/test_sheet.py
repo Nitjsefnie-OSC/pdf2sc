@@ -31,19 +31,20 @@ def the_one(reply, said):
 
 def is_the_part(body, drill, wide=shop.WIDE):
     box = [(b - a) / INCH for a, b in zip(body["bbox"]["min"], body["bbox"]["max"])]
-    assert max(abs(a - b) for a, b in zip(box, (wide, shop.TOP + shop.ROUND, shop.DEEP))) < 1e-6, box
+    # It stands as the front view shows it: up is Z (#153).
+    assert max(abs(a - b) for a, b in zip(box, (wide, shop.DEEP, shop.TOP + shop.ROUND))) < 1e-6, box
     volume, right = body["volume_mm3"] / INCH**3, shop.volume(drill)
     assert abs(volume - right) < 1e-6 * right, (volume, right)
 
 
 def has_its_holes(reply, body, drill):
     """Each hole by its diameter and the place of its axis on the base, from the left end and from the front."""
-    low, high = body["bbox"]["min"], body["bbox"]["max"]
+    low = body["bbox"]["min"]
     found = []
     for h in reply["holes"]:
-        assert abs(abs(h["axis"][1]) - 1) < 1e-9, h
-        # The view from above has the front of the part at its lower edge, and the front is at the greater z.
-        found.append((round(h["diameter"] / INCH, 5), round((h["center"][0] - low[0]) / INCH, 5), round((high[2] - h["center"][2]) / INCH, 5)))
+        assert abs(abs(h["axis"][2]) - 1) < 1e-9, h
+        # The view from above has the front of the part at its lower edge, and the front is at the smaller y.
+        found.append((round(h["diameter"] / INCH, 5), *(round((h["center"][k] - low[k]) / INCH, 5) for k in (0, 1))))
     middle = shop.WIDE / 2, shop.DEEP / 2
     right = [(drill, x, y) for x, y in shop.THREADS] + [(shop.BORE, *middle)]
     for one in right:

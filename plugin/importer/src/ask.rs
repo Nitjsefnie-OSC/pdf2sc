@@ -1,0 +1,123 @@
+//! What is not sure about a size, as one short question for the row of the report. The whole sentence stands behind it.
+//! Provenance: original code; the doubts are those of `reader/`.
+
+use pdf2sc_plugin::short;
+use pdf2sc_reader::sizes::{Doubt, Taken, Word};
+
+/// Letters of a text of the drawing in a question. All of it stands in the whole sentence.
+const TEXT: usize = 24;
+
+#[derive(Clone, Debug)]
+pub struct Question {
+    /// Behind the size and a colon.
+    pub short: String,
+    pub whole: String,
+    /// Only the name of a section or a view stands near the size.
+    pub mild: bool,
+}
+
+impl Question {
+    pub fn new(question: impl Into<String>, whole: impl Into<String>) -> Self {
+        Question {
+            short: question.into(),
+            whole: whole.into(),
+            mild: false,
+        }
+    }
+}
+
+impl From<&Doubt> for Question {
+    fn from(doubt: &Doubt) -> Self {
+        let name = |t: &str| {
+            ["SECTION ", "VIEW ", "DETAIL "]
+                .iter()
+                .any(|n| t.starts_with(n))
+        };
+        Question {
+            mild: matches!(doubt, Doubt::Near(t) if name(t)),
+            ..Question::new(ask(doubt), doubt.to_string())
+        }
+    }
+}
+
+fn word(word: Word) -> &'static str {
+    match word {
+        Word::Typical => "how many places have it? (TYP)",
+        Word::AtMost => "which size is to be made? (MAX)",
+        Word::AtLeast => "which size is to be made? (MIN)",
+        Word::Basic => "it is an exact size: where is its tolerance?",
+        Word::Spaced => "\"equally spaced\": where are the others?",
+        Word::BoltCircle => "is it the circle through the holes?",
+        Word::Square => "is it a square, as wide both ways?",
+        Word::Ball => "is it a ball?",
+    }
+}
+
+fn ask(doubt: &Doubt) -> String {
+    let t = |text: &str| short(text, TEXT);
+    let plain = match doubt {
+        Doubt::NoValue(_) => "its number is not clear",
+        Doubt::OneLimit(_) => "is 0 its other limit?",
+        Doubt::Strange => "a letter of it cannot be read",
+        Doubt::OddSign => "what sign stands before it?",
+        Doubt::CrossedBar => "is it a fraction?",
+        Doubt::TwoSigns | Doubt::NoSign => "is it a diameter or a radius?",
+        Doubt::DrillNumber => "is it a size, a drill number or a count?",
+        Doubt::MaybeLimits(_) => "are the numbers beside it its limits?",
+        Doubt::TwoSides(_) => "which number beside it is its other limit?",
+        Doubt::Chamfer(_) => "it is a chamfer, and its angle is not read",
+        Doubt::MaybeChamfer(_) => "is it a chamfer?",
+        Doubt::Count(_) => "how many places have it?",
+        Doubt::MaybePitch(..) => "is one number at it a count or a pitch?",
+        Doubt::Measured => "the thread has a length or drill behind it",
+        Doubt::Clearance => "how large is the hole for this screw?",
+        Doubt::Bracket => "is it only for reference?",
+        Doubt::SquareBrackets => "is it the same size in another unit?",
+        Doubt::NotJoined => "which line does it belong to?",
+        Doubt::DoesNotFit => "it does not fit the length of its line",
+        Doubt::UnsureLines => "does the drawing show its line?",
+        Doubt::FontMissing => "is a sign missing before it?",
+        Doubt::AsNear | Doubt::OnlyFits => "which of two lines does it belong to?",
+        Doubt::Pushed => "another number stands at its line too",
+        Doubt::OtherCircle => "which of two circles does it mean?",
+        Doubt::Crowd => "which texts around it belong to it?",
+        Doubt::Frame => "the tolerance frame at it is not read",
+        Doubt::MoreComments => "a comment in the PDF may change it",
+        Doubt::Hidden(_) => "does the drawing show it?",
+        Doubt::TwoHeights(_) => "is it one text or two?",
+        Doubt::MoreTolerances(_) => "which tolerance does it have?",
+        Doubt::Word(w) => word(*w),
+        _ => "",
+    };
+    if !plain.is_empty() {
+        return plain.into();
+    }
+    match doubt {
+        Doubt::OtherUnit(u) => format!("is it in {u}?"),
+        Doubt::Unread(s) | Doubt::BehindCount(s) | Doubt::Left(s) => {
+            format!("what does \"{}\" mean?", t(s))
+        }
+        Doubt::Among(s) => format!("does \"{}\" change it?", t(s)),
+        Doubt::Fit(s) => format!("the limits of its fit {} are not read", t(s)),
+        Doubt::ByWord(s) => format!("is it a diameter, by \"{}\"?", t(s)),
+        Doubt::Tolerance(s) => format!("its tolerance \"{}\" is not read", t(s)),
+        Doubt::TwoLimits(a, b) => format!("{} was taken, not {}", t(a), t(b)),
+        Doubt::HoleOrDepth(s) => format!("is \"{}\" for the hole or its depth?", t(s)),
+        Doubt::TimesOrBy(n, s) => format!("is it {n} times {0}, or {n} by {0}?", t(s)),
+        Doubt::Range(a, b) => format!("is it a thread, or from {} to {}?", t(a), t(b)),
+        Doubt::NotTheSame(s) => format!("\"{}\" beside it is another size", t(s)),
+        Doubt::Rough(s) => format!("is \"{}\" the same size?", t(s)),
+        Doubt::OtherSays(s) => format!("the other unit says \"{}\"", t(s)),
+        Doubt::MaybeCount(s) => format!("is \"{}\" how often it is there?", t(s)),
+        Doubt::Circles { said, found } => format!("{said} places, but {found} circles are drawn"),
+        Doubt::Where(place) => format!("is it a size? It stands {place}"),
+        Doubt::Near(s) => format!("does \"{}\" belong to it?", t(s)),
+        Doubt::NearBoth(s) => format!("does \"{}\" belong to it?", t(s)),
+        Doubt::Taken(s, Taken::Tolerance) => format!("is \"{}\" its tolerance?", t(s)),
+        Doubt::Taken(s, Taken::Count) => format!("does \"{}\" count it?", t(s)),
+        Doubt::TimesToo(_, n) => format!("is it there {n} times?"),
+        Doubt::MoreTexts(n) => format!("do {n} more texts near it belong to it?"),
+        Doubt::Comment(s) => format!("does the comment \"{}\" change it?", t(s)),
+        _ => "look at it".into(),
+    }
+}

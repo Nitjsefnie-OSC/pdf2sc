@@ -7,6 +7,7 @@ use super::geometry::{Area, box_of};
 use super::ground::Ground;
 use super::level::{cut, zeros};
 use super::sign::{AWAY, Sign, sign_in};
+use super::slanted::slanted;
 use super::stack::stack;
 use super::words::{is_number, lone_letters, sign_before};
 use crate::shapes::Point;
@@ -356,7 +357,8 @@ pub fn runs_of(ground: &mut Ground) -> Vec<Run> {
     let aside = set_aside(ways.iter().flat_map(|(_, list)| list), ground);
     ground.aside = aside;
     let mut all = Vec::new();
-    for (_, mut group) in ways {
+    for (_, way) in ways {
+        let mut group = slanted(way, ground);
         // Lines of text from top to bottom, each from its first letter on.
         group.sort_by(|a, b| b.y.total_cmp(&a.y));
         let mut rows: Vec<Vec<Run>> = Vec::new();

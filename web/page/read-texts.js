@@ -9,6 +9,7 @@ import { circles } from "./read-circled.js";
 import { cut, zeros } from "./read-level.js";
 import { stack } from "./read-limits.js";
 import { boxOf, Near } from "./read-near.js";
+import { slanted } from "./read-slanted.js";
 import { tidy } from "./read-words.js";
 
 const MOST_STROKES = 200;
@@ -190,7 +191,8 @@ export function runsOf(texts, near) {
   const all = [];
   setAside([...ways.values()].flat(), near);
   circles([...ways.values()].flat(), near);
-  for (const group of ways.values()) {
+  for (const way of ways.values()) {
+    const group = slanted(way, near);
     // Lines of text from top to bottom, each from its first letter on.
     group.sort((a, b) => b.y - a.y);
     let line = [];

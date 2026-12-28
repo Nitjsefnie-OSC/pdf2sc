@@ -57,6 +57,7 @@ mod said;
 mod scale;
 mod second;
 mod sign;
+mod slanted;
 mod stack;
 mod statement;
 mod stepped;

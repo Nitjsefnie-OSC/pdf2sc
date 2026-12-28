@@ -94,7 +94,10 @@ fn a_note_that_is_used_for_one_edge_is_said_too() {
     for d in [
         cut_corner("5 X 45°"),
         cut_corner("5x45°"),
+        cut_corner("C5"),
+        cut_corner("5 X 5"),
         pin(Some("2 X 45°")),
+        pin(Some("C 2")),
     ] {
         let text = told(&d.file());
         assert!(text.starts_with("Will be built: "), "{text}");
@@ -111,6 +114,7 @@ fn a_number_that_can_be_a_length_or_a_count_is_a_question() {
     for d in [
         cut_corner("5X 45°"),
         cut_corners("5X 45° TYP"),
+        cut_corner("5X 5"),
         pin(Some("2X 45°")),
     ] {
         let text = told(&d.file());
@@ -133,6 +137,9 @@ fn a_note_that_does_not_fit_the_drawn_edge_gives_nothing() {
         ("2 X 30°", "without a size"),
         ("2X 2 X 45°", "counts more or fewer edges"),
         ("2 X 45° MAX", "without a size"),
+        ("C3", "without a size"),
+        ("2 X 3", "without a size"),
+        ("2X C2", "counts more or fewer edges"),
     ] {
         let text = told(&pin(Some(note)).file());
         assert!(
@@ -176,7 +183,7 @@ fn cut_corners(note: &'static str) -> Drawing {
 
 #[test]
 fn one_note_counts_for_equal_corners_only_when_it_says_so() {
-    for note in ["5 X 45° TYP", "2X 5 X 45°"] {
+    for note in ["5 X 45° TYP", "2X 5 X 45°", "C5 TYP", "2X 5 X 5"] {
         let text = told(&cut_corners(note).file());
         assert!(text.starts_with("Will be built: "), "{note}: {text}");
         let assumed = after(&text, "Assumed: ");

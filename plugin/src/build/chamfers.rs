@@ -214,6 +214,14 @@ mod tests {
             ("1,5×45°", "1.5", None, false),
             (".06 X 45° CHAMFER 4 PLACES", ".06", Some(4), false),
             ("4 PLCS 1 X 45 DEG", "1", Some(4), false),
+            ("C2", "2", None, false),
+            ("c 0,5 typ", "0.5", None, true),
+            ("4X C1.5", "1.5", Some(4), false),
+            ("CHAM C2 4 PLACES", "2", Some(4), false),
+            ("2 X 2", "2", None, false),
+            (".06×.060 TYP", ".06", None, true),
+            ("2X 1 x 1", "1", Some(2), false),
+            ("2 X 2 X 2", "2", Some(2), false),
         ] {
             let got = said(text).unwrap();
             assert_eq!(
@@ -230,6 +238,10 @@ mod tests {
             (".5X 45°", false),
             ("2X 1X 45°", false),
             ("2X 45° 4 PLACES", false),
+            ("2X 2", true),
+            ("2 X 2", false),
+            ("2X2", false),
+            ("C2", false),
         ] {
             assert_eq!(said(text).unwrap().either, either, "{text}");
         }
@@ -242,6 +254,15 @@ mod tests {
             "2X 1 X 45° 4 PLACES",
             "M6 X 45°",
             "BREAK EDGES 0.2 X 45° MAX",
+            "C",
+            "C2 STEEL",
+            "SEC C2",
+            "4X 2X C2",
+            "2 X 3",
+            "2 X 2 DEEP",
+            "2 X 2°",
+            "M2 X 2",
+            "1/2 X 2",
         ] {
             assert_eq!(said(text), None, "{text}");
         }

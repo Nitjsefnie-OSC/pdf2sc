@@ -6,7 +6,7 @@ use super::Unit;
 use super::brackets::Bracket;
 use super::doubt::Doubt;
 use super::letters::{readable, strange, tidy, upper};
-use super::measure::{BEHIND, NUMBER, SIGN, UNIT, limits_form, size};
+use super::measure::{BEHIND, NUMBER, SIGN, UNIT, ZERO, limits_form, size};
 use super::pattern::{Found, patterns};
 use super::reading::{About, Reading, Sort};
 use super::run::Run;
@@ -47,15 +47,21 @@ patterns! {
     LETTER = new(r"^(\(?(?:\d{{1,3}} ?[Xx×] ?)?)n ?(?=[.,]?\d)");
     BEGINS_LETTER = new(r"^\(?n\d");
     MAYBE_FIT = new(r"^\(?n");
-    LIMITS_BEHIND = new(r" ?[+±].*$");
+    /// The limits of a fit n, also in brackets: both are more than 0, since its lower one is 5 D^0.34 or more. Source: ISO
+    /// 286-1:1988, formulae for the fundamental deviations. So n20 ±0.1 and n20 +0.1 0 are no fits (#197).
+    FIT_LIMITS = new(r" ?[(\[]? ?\+(?!.*(?:[-±]|{ZERO})).*$");
     /// A sign for a diameter that is a text of its own, or stands at the end of one: 4X Ø.
     ENDS_ROUND = new(r"(?:^|[ (Xx×])Ø$");
 }
 
+/// Does the text begin with a number, also one that is only a fraction in one letter (#197)?
+pub fn is_number(text: &str) -> bool {
+    tidy(text).starts_with(|c: char| c.is_ascii_digit() || matches!(c, '.' | ','))
+}
+
 /// Is the text the sign for a diameter, and the next one its number?
 pub fn sign_before(text: &str, next: &str) -> bool {
-    next.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '.' | ','))
-        && ENDS_ROUND.is(&tidy(text))
+    is_number(next) && ENDS_ROUND.is(&tidy(text))
 }
 
 /// n9 can be a fit beside its size. With no number near it (`lone`), `read_run` takes it for a Ø9 whose sign is the letter n in
@@ -304,7 +310,11 @@ pub fn read_run(r: &Run, unit: Option<Unit>) -> Vec<Reading> {
     }
     let said = tidy(&r.text);
     // n6 near another number is a fit, also with its limits (`lone_letters`).
-    let fit = || !r.lone && MAYBE_FIT.is(&said) && mark_of(&LIMITS_BEHIND.without(&said)).is_some();
+    let fit = || {
+        let limits = r.limits.as_ref().map_or(String::new(), |l| l.join(" "));
+        let all = tidy(&format!("{said} {limits}"));
+        !r.lone && MAYBE_FIT.is(&said) && mark_of(&FIT_LIMITS.without(&all)).is_some()
+    };
     if LETTER.is(&said) && !fit() {
         let sign = |f: &Found| f.group(1).unwrap_or_default() + "Ø";
         let own = Run {

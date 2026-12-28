@@ -211,6 +211,9 @@ function size(r, whole, unit) {
 
 // Some CAD fonts have the sign Ø at the place of the letter n, and then the file says n3.10 (#126).
 const LETTER = /^(\(?(?:\d{1,3} ?[Xx×] ?)?)n ?(?=[.,]?\d)/;
+// The limits of a fit n, also in brackets: both are more than 0, since its lower one is 5 D^0.34 or more. Source: ISO
+// 286-1:1988, formulae for the fundamental deviations. So n20 ±0.1 and n20 +0.1 0 are no fits (#197).
+const FIT_LIMITS = new RegExp(String.raw` ?[(\[]? ?\+(?!.*(?:[-±]|${ZERO})).*$`);
 
 // The readings of a run: one, or a hole and its depth; null when it is no size. `unit` can be null.
 export function readRun(r, unit) {
@@ -219,7 +222,7 @@ export function readRun(r, unit) {
   if (!r.limits && !r.pair && !r.lone && markOf(both)) return null;
   const own = tidy(r.text);
   // n6 near another number is a fit, also with its limits (loneLetters).
-  const fit = !r.lone && /^\(?n/.test(own) && markOf(own.replace(/ ?[+±].*$/, ""));
+  const fit = !r.lone && /^\(?n/.test(own) && markOf(tidy([own, ...(r.limits ?? [])].join(" ")).replace(FIT_LIMITS, ""));
   if (!fit && LETTER.test(own)) {
     const read = readRun({ ...r, text: own.replace(LETTER, "$1Ø") }, unit);
     if (read?.[0].kind === "diameter") {

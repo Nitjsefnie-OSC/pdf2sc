@@ -102,6 +102,46 @@ fn a_fit_with_its_limits_is_no_diameter() {
     assert!(one(&alone, "Ø7").told[0].contains("before this number: n7."));
 }
 
+/// Limits in brackets are limits of the fit too. Both limits of a fit n are more than 0: with others the n is a Ø (#197).
+#[test]
+fn the_letter_n_is_no_fit_with_a_limit_of_zero_or_less() {
+    let beside =
+        |t: &str| read(&(length("30", 50.0, 180.0, 300.0) + &text(&format!("n{t}"), 215.0, 183.0)));
+    for fit in [
+        "6 +0.028/+0.015",
+        "6 \\(+0.028/+0.015\\)",
+        "6 TYP \\(+0.028 +0.015\\)",
+    ] {
+        let all = beside(fit);
+        let round = all.sizes.iter().any(|s| s.kind == Kind::Diameter);
+        assert!(!round, "n{fit}: {all:#?}");
+    }
+    for (more, upper, lower) in [
+        ("20 \\2610.1", 0.1, -0.1),
+        ("20 +0.1/-0.2", 0.1, -0.2),
+        ("20 +0.1 0", 0.1, 0.0),
+    ] {
+        let all = beside(more);
+        let hole = one(&all, "Ø20");
+        let limits = hole.tolerance.map(|t| (t.upper, t.lower));
+        assert_eq!(limits, Some((upper, lower)), "n{more}: {hole:?}");
+        assert!(hole.doubts.contains(&Doubt::LetterN) && !hole.sure());
+    }
+}
+
+/// ½ is a number as 1/2 is, behind a sign that is a text and behind a drawn one (#197).
+#[test]
+fn a_fraction_in_one_letter_has_its_sign() {
+    let slash = "169 195.2 m 173 204.8 l S\n";
+    let drawn = arm(100.0, 200.0, 12.0) + &round(171.0, 200.0, 3.1) + slash;
+    let sign = leader("\\330", 100.0, 200.0, 3.0);
+    for (sign, at) in [(sign, 164.0), (drawn, 185.0)] {
+        let all = read(&(sign + &text("\\275", at, 196.5)));
+        assert_eq!(one(&all, "Ø1/2").kind, Kind::Diameter);
+        others_are_sure(&all);
+    }
+}
+
 /// The unit at a number wins over the one of the sheet, and the other number is a check (#125).
 #[test]
 fn of_two_units_the_one_of_the_sheet_is_taken() {

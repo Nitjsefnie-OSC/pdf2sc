@@ -68,6 +68,7 @@ mod sizes {
     }
 }
 
+use pdf2sc_plugin::build::chamfers::TWO_SIZES;
 use pdf2sc_plugin::build::frame::of_the_sheet;
 use pdf2sc_plugin::build::num::{named, sizes_in};
 use pdf2sc_plugin::build::plan::{Which, plan_with};
@@ -120,6 +121,9 @@ pub fn ready(mut file: File, mut doubts: BTreeMap<usize, Vec<String>>) -> Result
                 let all = doubts.entry(i).or_default();
                 all.push(format!("Taken so: {}.", named(told, text)));
             }
+        }
+        for (i, _) in plan.chamfers.iter().filter(|(_, note)| note.pair) {
+            doubts.entry(*i).or_default().push(TWO_SIZES.into());
         }
     }
     let sheet = design::Paper::new(&file);

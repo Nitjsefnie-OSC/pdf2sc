@@ -15,7 +15,7 @@ The part of a version is also the text of its release. Before a version is tagge
 - Several parts on one sheet: the panel lists the views with their numbers, and you type those of one part into the new field **Which views**. What you did not choose is named.
 - A 3D picture of the part beside its views is left out, and the panel says so.
 - A hole without `THRU` or a depth goes through when another view shows both of its walls from face to face. It says so under "Assumed". Else it is still a question.
-- Uses a chamfer note such as `2 X 45°` for the edges that are drawn that large. Other notes are still not built.
+- Uses a chamfer note such as `2 X 45°`, `C2` or `2 X 2` for the edges that are drawn that large. Other notes are still not built.
 - Builds the bore of a turned part from dashed lines too, when an end view shows its circle.
 - Tells two diameters that are drawn almost alike apart by their extension lines.
 

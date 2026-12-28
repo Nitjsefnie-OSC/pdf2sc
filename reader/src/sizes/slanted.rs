@@ -1,5 +1,5 @@
 //! A fraction as many CAD programs set it (#49): two numbers in small letters, the first one raised, with a slanted line between
-//! them, and often its whole number in full size right before it.
+//! them, and often its whole number right before it, in full size or as large as they are.
 //! Provenance: port of `web/page/read-slanted.js`, of this repository.
 
 use super::geometry::{Area, grown};
@@ -112,7 +112,7 @@ fn fraction_of(
         let h = &runs[**k];
         let gap = (up.x0 - h.x1) / h.size;
         **k != down
-            && h.size > 1.2 * em
+            && h.size > 0.95 * em
             && (h.y - runs[down].y).abs() < 0.15 * h.size
             && gap > -0.2
             && gap < 0.6
@@ -126,6 +126,13 @@ fn fraction_of(
         host: before.first().copied(),
         crossed,
     })
+}
+
+/// A number before such a fraction that is not taken as its whole part stays by itself: 1 and 1/4 are never 11/4.
+pub fn stays_apart(last: &Run, r: &Run) -> bool {
+    let is_digit = |c: char| c.is_ascii_digit();
+    let behind = r.text.trim_start_matches(is_digit);
+    r.from.len() > 1 && behind.starts_with('/') && last.text.ends_with(is_digit)
 }
 
 /// The runs of one direction, with each such fraction as one run on the line of its whole number.

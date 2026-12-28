@@ -1,5 +1,5 @@
 // A fraction as many CAD programs set it (#49): two numbers in small letters, the first one raised, with a slanted line between
-// them, and often its whole number in full size right before it. Common practice of lettering; the distances were chosen on our
+// them, and often its whole number right before it, in full size or as large as they are. Common practice of lettering; the distances were chosen on our
 // own drawings. Original code.
 
 import { boxOf, Near } from "./read-near.js";
@@ -45,6 +45,9 @@ function slashOf(near, up, down) {
   return all.some((o) => !found.includes(o) && through(o)) ? "crossed" : "clear";
 }
 
+// A number before such a fraction that is not taken as its whole part stays by itself: 1 and 1/4 are never 11/4.
+export const staysApart = (last, r) => r.from.length > 1 && /^\d+\//.test(r.text) && /\d$/.test(last.text);
+
 // The runs of one direction, with each such fraction as one run on the line of its whole number.
 export function slanted(runs, near) {
   const raised = runs.filter((r) => WHOLE.test(r.text));
@@ -64,7 +67,7 @@ export function slanted(runs, near) {
     });
     if (low.length !== 1) continue;
     const [{ r: down, slash }] = low;
-    const before = around(up).filter((h) => h !== down && h.size > 1.2 * em && Math.abs(h.y - down.y) < 0.15 * h.size && up.x0 - h.x1 > -0.2 * h.size && up.x0 - h.x1 < 0.6 * h.size && /\d$/.test(h.text));
+    const before = around(up).filter((h) => h !== down && h.size > 0.95 * em && Math.abs(h.y - down.y) < 0.15 * h.size && up.x0 - h.x1 > -0.2 * h.size && up.x0 - h.x1 < 0.6 * h.size && /\d$/.test(h.text));
     // 1.5 and 1/2 are no whole number: nobody knows what such a fraction belongs to.
     if (before.length > 1 || before.some((h) => !ENDS_WHOLE.test(h.text))) continue;
     const [host] = before;

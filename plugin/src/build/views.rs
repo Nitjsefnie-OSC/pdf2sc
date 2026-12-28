@@ -274,7 +274,11 @@ impl Chosen {
             let its = if others.is_empty() {
                 String::new()
             } else {
-                format!(", with {} of the sizes ({})", others.len(), names(&others))
+                format!(
+                    ", with {} of the sizes ({}), which become parameters all the same when they are ticked",
+                    others.len(),
+                    names(&others)
+                )
             };
             let text = format!("what you did not choose: {}{its}", views.join(", "));
             self.told.push(on_part(&text, &file.drawing));

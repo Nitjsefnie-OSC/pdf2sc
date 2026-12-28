@@ -6,7 +6,7 @@ It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, a
 
 **The first release is 0.1.0, an alpha: a wrong part is possible.** Check each size and the finished part against the drawing before anybody cuts metal. What works and what does not: [changes](../plugin/CHANGELOG.md).
 
-**This page is about the newest state of `main`.** 0.1.0 does not have these yet: the question about a side that no view shows, small views and closed shapes that are not left out in silence, `2X`, `CENTERED`, the middle of a round at the outer end, a depth that stands in the section only, and drawings without hidden lines.
+**This page is about the newest state of `main`.** 0.1.0 does not have these yet: the question about a side that no view shows, small views and closed shapes that are not left out in silence, `2X`, `CENTERED`, the middle of a round at the outer end, a depth that stands in the section only, drawings without hidden lines, the field **Which views** for several parts on one sheet, a 3D picture that is left out, a hole without `THRU` or a depth that goes through, chamfer notes such as `2 X 45°`, and a bore that only dashed lines show.
 
 ## Install, update, remove
 
@@ -70,7 +70,7 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
   - **A drawing without any hidden line** is built, and what none of its views shows is taken as not there.
 - **A depth can stand in the section only,** at its own dimension line. It is taken for the hole whose walls end there.
 - **A size for reference, in brackets or with `REF`, is skipped,** and the panel names it. Only a round that has no other size, or a place that no other size gives, is made with it, and that is said too.
-- **Several parts on one sheet:** the panel lists the views with their numbers and says which ones line up. Open the file again and type those of one part into **Which views**, such as `1, 3`. What you did not choose is named with its sizes. [How it is decided](decisions/102-one-part-of-a-sheet.md).
+- **Several parts on one sheet (after 0.1.0, not released yet):** the panel lists the views with their numbers and says which ones line up. Open the file again and type those of one part into **Which views**, such as `1, 3`. What you did not choose is named with its sizes. [How it is decided](decisions/102-one-part-of-a-sheet.md).
 - **A 3D picture of the part is left out** when no size stands at it, and the panel says so.
 - **One size at several equal rounds** needs a count or `TYP`. Without it the panel asks: type how many times on the web page.
 - **The frame of the sheet, its title block and centering marks are no views.** The panel says how many lines it left out.

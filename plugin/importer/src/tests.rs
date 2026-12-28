@@ -12,9 +12,9 @@ use pdf2sc_reader::Drawing;
 use serde_json::{Value, json};
 
 const SHEET: &str = "../../tests/drawings/15-shop-sheet.pdf";
-/// Cubic inches and mm: `volume(0.089)` and the box of tests/drawings/shop.py.
+/// Cubic inches and mm: `volume(0.089)` and the box of tests/drawings/shop.py: wide, deep and high, as the front view stands.
 const VOLUME: f64 = 8.938_070;
-const BOX: [f64; 3] = [127.0, 44.45, 76.2];
+const BOX: [f64; 3] = [127.0, 76.2, 44.45];
 
 pub fn sheet() -> Vec<u8> {
     std::fs::read(format!("{}/{SHEET}", env!("CARGO_MANIFEST_DIR"))).expect("the drawing")
@@ -128,16 +128,23 @@ fn one_drop_gives_the_sheet_and_the_part() {
         assert_eq!(its.expect("its sketch")["type"], "sketch");
     }
 
-    // The doubtful sizes are marked, and the line has their number.
+    // Each doubtful size is marked, and the report has a row with its question.
     let doubtful = marked(&design);
     assert!(doubtful > 0);
     let summary = report["summary"].as_str().expect("a line");
-    assert!(summary.starts_with("The part is built, and nobody has checked it yet. "));
-    let count = format!("{doubtful} of its ");
-    assert!(
-        summary.contains(&count) && summary.contains("\"check this\""),
-        "{summary}"
+    // The design has parameters for its own use too: they are no sizes of the drawing.
+    let sizes = built.params.all.len();
+    let line = format!(
+        "The part is built, but nobody has checked it yet. {doubtful} of its {sizes} sizes are doubtful: look for \"Check\" below. Next: check "
     );
+    assert!(summary.starts_with(&line), "{summary}");
+    let rows = report["items"].as_array().expect("rows").iter();
+    let rows = rows.filter(|i| i["code"] == "check");
+    let mut asked: Vec<&str> = rows
+        .filter_map(|i| i["message"].as_str()?.split(". ").next())
+        .collect();
+    asked.dedup();
+    assert_eq!(asked.len(), doubtful, "{asked:?}");
     let drill = |p: &&Value| p["expr"] == ".0890 in";
     let drill = design["params"]
         .as_array()
@@ -180,7 +187,11 @@ fn another_part_is_not_kept() {
         assert_eq!(design["params"], json!([]));
         assert!(!design["canvases"][0].is_null(), "the sheet is shown");
         let summary = report["summary"].as_str().expect("a line");
-        assert!(summary.starts_with("The drawing is open. No part is built: "));
+        assert!(summary.starts_with("There is no part yet. Next: "));
+        assert_eq!(
+            report["items"][0]["title"],
+            "No part: SolidCraft made another shape than the drawing shows."
+        );
         let items = report["items"].to_string();
         assert!(items.contains(what), "{what}: {items}");
     }
@@ -195,10 +206,12 @@ fn review_first_shows_the_sizes_and_no_part() {
     let sizes = design["params"].as_array().map_or(0, Vec::len);
     assert!(sizes > 15, "{sizes}");
     let summary = report["summary"].as_str().expect("a line");
-    let line =
-        format!("The drawing is open, and its {sizes} sizes are in Parameters. No part is built");
+    let doubtful = marked(&design);
+    assert!(doubtful > 1);
+    let line = format!(
+        "The sheet is open, with {sizes} sizes in Parameters and no part. {doubtful} of its {sizes} sizes are doubtful: look for \"Check\" below. Next: check "
+    );
     assert!(summary.starts_with(&line), "{summary}");
-    assert!(marked(&design) > 0);
 }
 
 /// The options come as SolidCraft writes them, by the schema of the manifest.
@@ -222,13 +235,14 @@ fn a_plate_has_its_volume() {
         file: file::read(text.as_bytes()).expect("a file"),
         doubts: Default::default(),
         unused: Vec::new(),
+        unit: None,
         about: Vec::new(),
     };
-    let built = part(read).map_err(|w| w.line).expect("a part");
+    let built = part(read).map_err(|w| w.rule).expect("a part");
     let round = |d: f64, long: f64| std::f64::consts::FRAC_PI_4 * d * d * long;
     let right = 64.0 * 48.0 * 14.0 - round(5.5, 14.0) - round(22.0, 9.0);
     let volume = built.solid.volume();
     assert!((volume / right - 1.0).abs() < 1e-3, "{volume}, not {right}");
     let ends = Skin::new(&built.solid).ends().expect("a box");
-    assert_eq!(ends, [[0.0; 3], [64.0, 48.0, 14.0]]);
+    assert_eq!(ends, [[0.0; 3], [64.0, 14.0, 48.0]]);
 }

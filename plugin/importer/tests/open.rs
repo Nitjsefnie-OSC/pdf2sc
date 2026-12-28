@@ -68,8 +68,8 @@ fn nothing_but_the_sheet_is_in_the_design() {
     assert_eq!(design["features"].as_array().map(Vec::len), Some(1));
 }
 
-/// SolidCraft shows the report in a box after each import: one line says why there is no part. `null` in samples.json: the
-/// drawing gives one, once SolidCraft has built it.
+/// SolidCraft shows the report in a box after each import: the first row says why there is no part, and the line above it what to
+/// do. `null` in samples.json: the drawing gives one, once SolidCraft has built it.
 #[test]
 fn each_drawing_says_why_there_is_no_part() {
     let samples = include_str!("samples.json");
@@ -85,11 +85,23 @@ fn each_drawing_says_why_there_is_no_part() {
 
 fn says_why((name, why): &(String, Option<String>)) {
     let opened = open(drawing(name)).expect("opened");
-    let built = "SolidCraft makes something else from its sizes";
+    let built = "SolidCraft made another shape than the drawing shows";
     let why = why.as_deref().unwrap_or(built);
     let summary = opened.report["summary"].as_str().expect("a line");
-    let line = format!(" is open. No part is built: {why}.");
-    assert!(summary.ends_with(&line), "{name}: {summary}");
+    assert!(
+        summary.contains("There is no part yet. Next: open this PDF "),
+        "{name}: {summary}"
+    );
+    // With more letters SolidCraft opens nothing.
+    assert!(summary.chars().count() <= 240, "{name}: {summary}");
+    let rows = opened.report["items"].as_array().expect("rows");
+    assert_eq!(rows[0]["title"], format!("No part: {why}."), "{name}");
+    for row in rows {
+        // What SolidCraft shows whole, and what it takes at all.
+        let long = |key: &str| row[key].as_str().map_or(0, |t| t.chars().count());
+        assert!((1..=68).contains(&long("title")), "{name}: {row}");
+        assert!((1..=1024).contains(&long("message")), "{name}: {row}");
+    }
     let design: Value = serde_json::from_str(&opened.design).expect("JSON");
     assert!(
         design["canvases"][0].is_object(),

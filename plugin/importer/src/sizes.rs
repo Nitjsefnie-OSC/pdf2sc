@@ -3,6 +3,7 @@
 //! Provenance: port of `propose` in `web/page/proposals.js`, of this repository. What a size is, and which reading of it is the
 //! likelier one, stands in `reader/`.
 
+use crate::ask::Question;
 use crate::nothing;
 use crate::part::Why;
 use crate::sheet::{far, general, known, lines, title};
@@ -10,7 +11,7 @@ use crate::unit::{self, Choice};
 use pdf2sc_plugin::file::{self, File};
 use pdf2sc_plugin::{MAX_ROWS, short};
 use pdf2sc_reader::Page;
-use pdf2sc_reader::sizes::{About, Kind, Note, Size, Sizes, State, Unit};
+use pdf2sc_reader::sizes::{About, Doubt, Kind, Note, Size, Sizes, State, Unit};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -27,11 +28,13 @@ pub struct Source<'a> {
 pub struct Read {
     pub file: File,
     /// Why a size is not sure, by its number in the file.
-    pub doubts: BTreeMap<usize, Vec<String>>,
-    /// The sizes that no part can go by, in words.
-    pub unused: Vec<String>,
-    /// What is not sure about the whole drawing: a title, and what it is.
-    pub about: Vec<(&'static str, String)>,
+    pub doubts: BTreeMap<usize, Vec<Question>>,
+    /// The sizes that no part can go by, and why.
+    pub unused: Vec<[String; 2]>,
+    /// What to say about the unit: the row of the report, and what stands behind it.
+    pub unit: Option<[String; 2]>,
+    /// What else is not sure about the whole drawing: the row of the report, and what stands behind it.
+    pub about: Vec<[String; 2]>,
 }
 
 fn words(size: &Size) -> Option<String> {
@@ -43,16 +46,16 @@ fn words(size: &Size) -> Option<String> {
 
 struct List {
     all: Vec<Value>,
-    doubts: BTreeMap<usize, Vec<String>>,
-    unused: Vec<String>,
+    doubts: BTreeMap<usize, Vec<Question>>,
+    unused: Vec<[String; 2]>,
     unit: &'static str,
     /// Why the unit is not sure. Each number then says so.
-    unit_doubt: Option<String>,
+    unit_doubt: Option<Question>,
     page: [f64; 2],
 }
 
 impl List {
-    fn add(&mut self, kind: &str, more: &Value, mut doubts: Vec<String>) {
+    fn add(&mut self, kind: &str, more: &Value, mut doubts: Vec<Question>) {
         let n = self.all.len();
         // A thread has its own unit in its name.
         if kind != "note" || more["about"] == "depth" {
@@ -81,8 +84,7 @@ impl List {
 
     /// The part is built without a size that cannot be used, when no place of it needs one. It is always said.
     fn unusable(&mut self, size: &Size, why: &str) {
-        let text = short(&size.text, 80);
-        self.unused.push(format!("\"{text}\", {why}"));
+        self.unused.push([short(&size.text, 80), why.into()]);
     }
 
     fn size(&mut self, size: &Size, per_point: Option<f64>) {
@@ -91,25 +93,28 @@ impl List {
             Kind::Length => "length",
             Kind::Diameter => "diameter",
             Kind::Radius => "radius",
-            Kind::Angle => return self.unusable(size, "an angle"),
+            Kind::Angle => return self.unusable(size, "angles are not used"),
         };
         let Some((read, value)) = size.likelier(per_point) else {
-            return self.unusable(size, "which cannot be read for sure");
+            return self.unusable(size, "it cannot be read for sure");
         };
         if !placed && size.kind == Kind::Length {
-            return self.unusable(size, "whose line was not found");
+            return self.unusable(size, "its line was not found");
         }
-        let mut doubts: Vec<String> = size.doubts.iter().map(ToString::to_string).collect();
+        let mut doubts: Vec<Question> = size.doubts.iter().map(Question::from).collect();
         if size.value.is_none() {
-            doubts.insert(0, format!("{read} was taken because it fits its line."));
+            let whole = format!("{read} was taken because it fits its line.");
+            doubts.insert(0, Question::new(format!("is it {read}?"), whole));
         } else if size.fits == Some(false) && doubts.is_empty() {
-            doubts.push("The number does not fit the length of its line.".into());
+            doubts.push(Question::from(&Doubt::DoesNotFit));
         }
         let others: Vec<String> = size.others.iter().map(|o| short(o, 80)).collect();
         let others: Vec<&String> = others.iter().filter(|o| !o.is_empty()).take(5).collect();
         if !others.is_empty() {
             let all: Vec<&str> = others.iter().map(|o| o.as_str()).collect();
-            doubts.push(format!("It can also be read as {}.", all.join(" or ")));
+            let all = all.join(" or ");
+            let whole = format!("It can also be read as {all}.");
+            doubts.push(Question::new(format!("or is it {all}?"), whole));
         }
         let tolerance = size
             .tolerance
@@ -143,7 +148,7 @@ impl List {
         let more = json!({
             "about": about, "text": short(&note.text, 500), "belongs_to": whose, "count": note.count, "points": points,
         });
-        let doubts = note.doubts.iter().map(ToString::to_string).collect();
+        let doubts = note.doubts.iter().map(Question::from).collect();
         self.add("note", &more, doubts);
     }
 }
@@ -160,23 +165,23 @@ pub fn read(
         return Err(nothing::why(&why));
     }
     let taken = unit::taken(page, sizes, choice)?;
-    let mut about = Vec::from_iter(taken.told);
+    let mut about = Vec::new();
     let scale = &sizes.scale;
     // When it fits the lines in the other unit, the unit is what is wrong, and that is said.
     let plain = choice.map_or(scale, |c| &c.plain.scale);
     if [scale, plain].iter().all(|s| s.state == State::Differ) {
-        let text = format!(
-            "The scale {} in the title block is not the one of the lines. The part has the numbers of the sizes.",
-            scale.said.as_deref().unwrap_or_default()
-        );
-        about.push(("The scale of the title block was not used", text));
+        let said = scale.said.as_deref().unwrap_or_default();
+        about.push([
+            format!("The scale {said} does not fit the lines: the sizes were used"),
+            "The scale in the title block is another one than that of the lines.".into(),
+        ]);
     }
     let per_point = scale.per_point.or(scale.per_words).filter(|p| *p > 0.0);
     let mut list = List {
         all: Vec::new(),
         doubts: BTreeMap::new(),
         unused: Vec::new(),
-        unit_doubt: taken.doubt,
+        unit_doubt: taken.doubt.map(Question::of_all),
         unit: match taken.unit {
             Unit::Mm => "mm",
             Unit::Inch => "inch",
@@ -223,6 +228,7 @@ pub fn read(
         file,
         doubts: list.doubts,
         unused: list.unused,
+        unit: taken.told,
         about,
     })
 }

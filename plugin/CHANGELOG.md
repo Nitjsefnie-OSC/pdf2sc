@@ -5,6 +5,7 @@ The part of a version is also the text of its release. Before a version is tagge
 ## The next version - not released
 
 - Builds a flat part from a picture too: one outline of straight edges with round holes that go through, when the page has read the outline and you have looked at each size and typed the thickness. From any other scan or picture it still builds nothing.
+- The part stands as the front view shows it: up on the drawing is up (Z) in the design ([#153](https://github.com/mkinney/pdf2sc/issues/153)). Before, it lay on its back. A part that is in your design already stays as it is. A file that the panel still holds from the version before has to be opened again before you build from it.
 - A plate with one view only is still refused when it has no thickness.
 - Repaired: a thin three-cornered bar was built as a full square bar, without a word ([#78](https://github.com/mkinney/pdf2sc/issues/78)). A side that no view shows is a question now, so a plain plate in two views is refused too: it needs a third view, a step or a hole that goes through.
 - What is on the drawing is used, named, or a question, also small views, closed shapes and lines beside the views.

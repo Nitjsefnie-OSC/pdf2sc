@@ -1,24 +1,60 @@
-//! What SolidCraft shows in a box after each import: one line about the part, and more only when something is missing or was
-//! taken without the drawing saying it.
+//! What SolidCraft shows in a box after each import (#188): the first line says how it stands and the one thing to do next, and
+//! each row below is a whole message, short enough to be read there. What can never matter for the part has no row (rows.rs).
 //! Provenance: original code; the fields are those of SolidCraft's report for importers (docs/plugins.md, v0.75.0).
 
-use crate::part::{Params, Why};
+use crate::part::{Built, Params, Why};
+use crate::rows::{assumed, behind, fresh, is_thickness, large, left, of_topic, split, unread};
 use crate::sizes::Read;
-use crate::unit::{Against, WRONG};
+use crate::unit::Against;
+use crate::words::{Next, plain};
 use pdf2sc_plugin::short;
 use pdf2sc_reader::Page;
 use pdf2sc_reader::sizes::{Aside, Topic};
 use serde_json::{Value, json};
+use std::collections::HashSet;
 
-/// Letters of one message. The rest of a long list stands on the drawing.
+/// Letters that a row shows for sure. SolidCraft 0.75.0 cuts a longer one off with "...": its own test
+/// `import_report_shows_whole_type_labels_and_notes` holds a row of 68 in a window of 1280 x 720. A smaller one can cut it off.
+pub const ROW: usize = 68;
+/// Rows. A sheet with more is no simple part, or it is meant to do harm. A question about a size is never cut off.
+const MOST: usize = 200;
+/// Letters of the text behind a row.
 const LONG: usize = 900;
 /// Letters of the first line. With more of them SolidCraft 0.75.0 does not open the drawing at all.
 const LINE: usize = 240;
 
+/// How reasons.txt says it. It is not true of a sheet with a note such as 8 THK.
+const NO_THICKNESS: &str = "the drawing does not say how thick it is";
+
+/// Something that is not in the part: SolidCraft puts "Left out" before it, and shows these first.
+const LEFT: &str = "dropped";
+/// Something to look at: "Note".
+const LOOK: &str = "info";
+
+/// One message, which can take more than one row.
+struct Point {
+    severity: &'static str,
+    code: &'static str,
+    text: String,
+    behind: String,
+}
+
+impl Point {
+    /// Which points are cut off first when there are too many: texts of the sheet, then others. None: never.
+    fn cut(&self) -> Option<u8> {
+        match self.code {
+            "notes" | "marks" | "title_block" | "hidden" => Some(0),
+            "check" | "part" | "about" | "unit" => None,
+            _ => Some(1),
+        }
+    }
+}
+
 pub struct Report {
-    what: String,
+    /// Which page it is, when the file has more.
+    page: String,
     summary: String,
-    items: Vec<Value>,
+    points: Vec<Point>,
     /// What stands on the sheet and is in no size.
     pub asides: Vec<Aside>,
     /// The unit that the person chose is not the one of the drawing.
@@ -27,200 +63,211 @@ pub struct Report {
 
 /// What was not sure when the sizes were read.
 pub struct Said {
-    about: Vec<(&'static str, String)>,
-    unused: Vec<String>,
+    /// One row for all sizes.
+    unit: Option<[String; 2]>,
+    about: Vec<[String; 2]>,
+    unused: Vec<[String; 2]>,
 }
 
 impl Said {
     pub fn new(read: &Read) -> Self {
         Said {
+            unit: read.unit.clone(),
             about: read.about.clone(),
             unused: read.unused.clone(),
         }
     }
 }
 
-fn first_large(text: &str) -> String {
-    let mut all = text.chars();
-    all.next()
-        .map_or(String::new(), |c| c.to_uppercase().chain(all).collect())
-}
-
-/// `2 of its 14 sizes are doubtful: ...`
-fn doubtful(params: &Params) -> String {
-    let marked = "in Parameters: look for \"check this\"";
-    match (params.doubtful, params.all.len()) {
-        (0, _) => "No size of it is marked as doubtful.".into(),
-        (1, all) => format!("1 of its {all} sizes is doubtful, and marked {marked}."),
-        (n, all) => format!("{n} of its {all} sizes are doubtful, and marked {marked}."),
-    }
-}
-
-/// `the 1 size is`, `the 14 sizes are`
-fn sizes_are(n: usize) -> String {
-    if n == 1 {
-        "1 size is".into()
-    } else {
-        format!("{n} sizes are")
-    }
-}
-
-/// How SolidCraft shows it: its severity, its code and its title.
-fn shown(topic: Topic) -> [&'static str; 3] {
-    match topic {
-        Topic::General => ["degraded", "general", "The general tolerance is not used"],
-        Topic::Tolerances => ["degraded", "tolerances", "Tolerances that no size has"],
-        Topic::NoNumber => ["degraded", "no_number", "A size may be missing"],
-        Topic::Unseen => ["degraded", "unseen", "Texts that nobody sees"],
-        Topic::Hidden => ["degraded", "hidden", "Texts that may be hidden"],
-        Topic::Comments => ["degraded", "comments", "Comments in the file"],
-        Topic::Scales => ["degraded", "scales", "More than one scale"],
-        Topic::Notes => ["degraded", "notes", "Notes that are not used"],
-        Topic::Marks => ["degraded", "marks", "Signs that are not read"],
-        Topic::TitleBlock => ["degraded", "title_block", "In the title block"],
-        Topic::Pictures => ["info", "pictures", "Pictures on the page"],
-        Topic::Plan => ["info", "plan", "Numbers in circles"],
-    }
-}
-
 impl Report {
     pub fn new(page: &Page, pages: usize, painted: bool) -> Self {
         let mut out = Report {
-            what: if pages > 1 {
-                format!("Page 1 of {pages}")
+            page: if pages > 1 {
+                format!("This is page 1 of {pages}. ")
             } else {
-                "The drawing".into()
+                String::new()
             },
             summary: String::new(),
-            items: Vec::new(),
+            points: Vec::new(),
             asides: Vec::new(),
             against: None,
         };
         if page.font_missing {
             out.add(
-                "degraded",
+                LOOK,
                 "font",
-                "Some texts may be missing",
-                "A font of this PDF could not be read. Compare the numbers with the PDF.",
+                "Some signs may be missing: compare the numbers with the PDF",
+                "A font of this PDF could not be read.",
             );
         }
         if page.unsure > 0 {
             out.add(
-                "degraded",
+                LOOK,
                 "unsure",
-                "Some lines may not be right",
-                "The PDF may hide them, or gives them no place on the sheet. Compare the lines with the picture.",
+                "Some lines may not be on the drawing: compare with the picture",
+                "The PDF may hide them, or gives them no place on the sheet.",
             );
         }
         if !painted {
             out.add(
-                "degraded",
+                LEFT,
                 "picture",
-                "The picture of the sheet is missing",
-                "Only its lines are here.",
+                "The picture of the sheet: only its lines are here",
+                "",
             );
         }
         out
     }
 
-    fn add(&mut self, severity: &str, code: &str, title: &str, message: &str) {
-        self.items.push(json!({
-            "severity": severity, "code": code, "title": title, "subject": "", "message": short(message, LONG),
-        }));
+    fn add(&mut self, severity: &'static str, code: &'static str, text: &str, behind: &str) {
+        // SolidCraft opens no design whose report has an empty message.
+        let behind = if behind.is_empty() { text } else { behind };
+        self.points.push(Point {
+            severity,
+            code,
+            text: short(text, LONG),
+            behind: short(behind, LONG),
+        });
     }
 
     fn aside(&mut self, wanted: fn(Topic) -> bool) {
         for a in std::mem::take(&mut self.asides) {
-            if wanted(a.topic) {
-                let [severity, code, title] = shown(a.topic);
-                self.add(severity, code, title, &a.text);
+            if !wanted(a.topic) {
+                continue;
+            }
+            let look = matches!(a.topic, Topic::Hidden | Topic::Scales | Topic::Plan);
+            let severity = if look { LOOK } else { LEFT };
+            let (code, more) = behind(a.topic);
+            for row in of_topic(&a) {
+                self.add(severity, code, &row, more);
             }
         }
     }
 
-    /// A unit from the last drawing can still be chosen, so this stands in the first line. All sizes are doubtful then, and there
-    /// is no room to say both.
-    fn doubt(&mut self, params: &Params) -> String {
-        let against = self.against.take();
-        against.map_or_else(
-            || doubtful(params),
-            |a| format!("{} Check each size.", a.line),
-        )
-    }
-
-    /// The first line alone must not sound as if all were well. Each point counts, however mild: it can be what is missing.
-    fn point_to_items(&mut self) {
-        if !self.items.is_empty() {
-            self.summary += " Look at the points of this report too.";
+    fn unused(&mut self, said: &Said) {
+        for [size, why] in &said.unused {
+            let row = format!("The size \"{size}\": {why}");
+            self.add(LEFT, "unused", &row, "Nothing was made from it.");
         }
     }
 
-    fn said(&mut self, said: &Said) {
+    /// Also each doubtful size with its value and what is asked about it: these are the first that begin with "Note".
+    fn said(&mut self, said: &Said, params: &Params) {
+        self.unused(said);
+        if let Some([row, more]) = &said.unit {
+            self.add(LOOK, "unit", row, more);
+        }
+        for [row, more] in &params.checks {
+            self.add(LOOK, "check", row, more);
+        }
+        for [row, more] in &said.about {
+            self.add(LOOK, "drawing", row, more);
+        }
         self.aside(|_| true);
-        for (title, text) in &said.about {
-            self.add("degraded", "drawing", title, text);
+    }
+
+    fn left(&mut self, not: &[String]) {
+        for text in not {
+            if let Some(row) = left(text) {
+                self.add(LEFT, "left", &row, &format!("{}.", large(text)));
+            }
         }
-        if !said.unused.is_empty() {
-            let text = format!(
-                "They stand on the drawing, and nothing was made from them: {}.",
-                said.unused.join("; ")
-            );
-            self.add("degraded", "unused", "Sizes that are not used", &text);
-        }
+    }
+
+    /// `all`: what to do when there is no point below; `some`: when there is one. SolidCraft shows all that is left out before the
+    /// questions, so the first line has their number.
+    fn next(&mut self, how: &str, params: &Params, all: &str, some: &str) {
+        let next = if self.points.is_empty() { all } else { some };
+        let sizes = params.all.len();
+        // A unit from the last drawing can still be chosen, so this stands in the first line. All sizes are doubtful then, and
+        // there is no room to say both.
+        let doubt = match (self.against.take(), params.doubtful) {
+            (Some(against), _) => format!(" {} Check each size.", against.line),
+            (None, 0) => String::new(),
+            (None, 1) => format!(" 1 of its {sizes} sizes is doubtful: look for \"Check\" below."),
+            (None, n) => {
+                format!(" {n} of its {sizes} sizes are doubtful: look for \"Check\" below.")
+            }
+        };
+        self.summary = format!("{}{how}{doubt} Next: {next}.", self.page);
     }
 
     /// The person wants to see the sizes first.
-    pub fn about(&mut self, read: &Read) {
-        self.said(&Said::new(read));
-    }
-
-    pub fn review(&mut self, params: &Params, not: &[String]) {
-        let all = sizes_are(params.all.len());
-        let doubt = self.doubt(params);
-        self.summary = format!(
-            "{} is open, and its {all} in Parameters. No part is built: you chose to review first. {doubt}",
-            self.what,
-        );
-        if !not.is_empty() {
-            let text = format!("On the drawing, and not in Parameters: {}.", not.join("; "));
-            self.add("degraded", "left", "No parameter", &text);
-        }
-        self.point_to_items();
-    }
-
-    pub fn part(&mut self, params: &Params, said: &Said, assumed: &[String], not: &[String]) {
-        let page = if self.what.starts_with("Page") {
-            format!(" of {}", self.what.to_lowercase())
-        } else {
-            String::new()
+    pub fn review(&mut self, said: &Said, params: &Params, not: &[String]) {
+        self.left(not);
+        self.said(said, params);
+        let how = match params.all.len() {
+            1 => "The sheet is open, with 1 size in Parameters and no part.".to_string(),
+            n => format!("The sheet is open, with {n} sizes in Parameters and no part."),
         };
-        let doubt = self.doubt(params);
-        self.summary = format!("The part{page} is built, and nobody has checked it yet. {doubt}");
-        self.said(said);
-        if !assumed.is_empty() {
-            let text = format!("{}.", first_large(&assumed.join("; ")));
-            self.add("degraded", "assumed", "Taken as it usually is", &text);
-        }
-        if !not.is_empty() {
-            let text = format!("On the drawing, and not in the part: {}.", not.join("; "));
-            self.add("degraded", "left", "Not built", &text);
-        }
-        self.point_to_items();
+        self.next(
+            &how,
+            params,
+            "check each size against the sheet",
+            "check the points below against the sheet",
+        );
     }
 
-    /// The sheet is there, and no part. One line says why; the box shows more behind it.
-    pub fn no_part(&mut self, why: &Why) {
-        self.items
-            .retain(|i| i["code"] != "unused" && i["title"] != WRONG);
-        // In a wrong unit a good sheet can give no part, and the reason then sends the person to the wrong place.
-        let mut against = String::new();
-        if let Some(a) = self.against.take() {
-            against = format!(" {}", a.line);
-            let text = format!(
+    pub fn part(&mut self, said: &Said, built: &Built) {
+        self.left(&built.not);
+        self.said(said, &built.params);
+        for text in &built.assumed {
+            if let Some(row) = assumed(text, &built.params) {
+                self.add(LOOK, "assumed", &row, &format!("{}.", large(text)));
+            }
+        }
+        self.next(
+            "The part is built, but nobody has checked it yet.",
+            &built.params,
+            "compare it with the sheet beside it",
+            "check the points below against the sheet beside it",
+        );
+    }
+
+    /// The sheet is there, and no part: why, and what to do. `said`: when the sizes were read.
+    pub fn no_part(&mut self, why: &Why, said: Option<&Said>) {
+        let (mut reason, next) = plain(&why.rule);
+        let unread = unread(&self.asides);
+        if reason == NO_THICKNESS && unread.iter().any(|t| is_thickness(t)) {
+            reason = "the text that says how thick it is was not used".into();
+        }
+        // In a wrong unit a good sheet can give no part, and the reason alone would send the person to the wrong place.
+        let against = self.against.take();
+        let if_right = against.as_ref().map_or(String::new(), |_| {
+            format!("If the unit is right: {}", next.said())
+        });
+        let more = [why.about.as_str(), &why.more, &if_right, next.more()].map(str::trim);
+        let more: Vec<&str> = more.into_iter().filter(|m| !m.is_empty()).collect();
+        self.add(
+            LEFT,
+            "part",
+            &format!("No part: {reason}."),
+            &more.join(" "),
+        );
+        let (mut line, mut next) = (String::new(), next);
+        if let Some(against) = against {
+            line = format!(" {}", against.line);
+            next =
+                Next::Other("open this PDF again from the Plugins menu and check the Unit there");
+            let more = format!(
                 "{} If you did not mean to choose it, open the drawing again with the Unit \"From the drawing\".",
-                a.whole
+                against.whole
             );
-            self.add("degraded", "drawing", WRONG, &text);
+            self.add(LOOK, "unit", &against.row(), &more);
+        }
+        // A list of all views is no row.
+        let about = why.about.split("; on the sheet are ").next();
+        let about = about.unwrap_or_default().trim_end_matches('.');
+        if !about.is_empty() && !about.contains("on the sheet are ") {
+            self.add(LOOK, "about", &format!("Look here: {about}"), "");
+        }
+        // A size that was found and cannot be used can be the very one that the part needs.
+        if let Some(said) = said {
+            self.unused(said);
+        }
+        for text in &unread {
+            let row = format!("The text \"{text}\": is it a size? It was not read as one");
+            self.add(LEFT, "unread", &row, "The part may need it.");
         }
         // These can be the reason. The others are about a part that is there.
         self.aside(|topic| {
@@ -231,15 +278,50 @@ impl Report {
             )
         });
         self.summary = format!(
-            "{} is open.{against} No part is built: {}.",
-            self.what, why.line
+            "{}There is no part yet.{line} Next: {}",
+            self.page,
+            next.said()
         );
-        if !why.more.is_empty() {
-            self.add("dropped", "part", "Why there is no part", &why.more);
-        }
     }
 
-    pub fn json(self) -> Value {
-        json!({"summary": short(&self.summary, LINE), "items": self.items})
+    /// So many points that the rest fits, the last ones first.
+    fn cut(&mut self) {
+        let long = |p: &Point| split(&p.text, ROW).len();
+        let mut rows: usize = self.points.iter().map(long).sum();
+        let before = self.points.len();
+        for turn in [0, 1] {
+            for i in (0..self.points.len()).rev() {
+                if rows <= MOST {
+                    break;
+                }
+                if self.points[i].cut() == Some(turn) {
+                    rows -= long(&self.points.remove(i));
+                }
+            }
+        }
+        let row = match before - self.points.len() {
+            0 => return,
+            1 => "1 more point: this sheet has too many to list".to_string(),
+            n => format!("{n} more points: this sheet has too many to list"),
+        };
+        self.add(LEFT, "more", &row, "Look at the drawing itself.");
+    }
+
+    pub fn json(mut self) -> Value {
+        self.cut();
+        let mut items = Vec::new();
+        let mut there = HashSet::new();
+        for p in &self.points {
+            for (i, title) in fresh(&p.text, ROW, p.severity, &mut there)
+                .into_iter()
+                .enumerate()
+            {
+                let message = if i == 0 { &p.behind } else { "It goes on." };
+                items.push(json!({
+                    "severity": p.severity, "code": p.code, "title": title, "subject": "", "message": message,
+                }));
+            }
+        }
+        json!({"summary": short(&self.summary, LINE), "items": items})
     }
 }

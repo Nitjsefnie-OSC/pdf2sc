@@ -3,9 +3,10 @@
 
 use crate::edges::Skin;
 use crate::part::{Why, part};
+use crate::report::ROW;
 use crate::sizes::{Read, Source, read};
 use crate::tests::StandIn;
-use crate::unit::{Choice, WRONG};
+use crate::unit::Choice;
 use crate::{Then, Want, open};
 use pdf2sc_reader::Drawing;
 use pdf2sc_reader::sizes::Unit;
@@ -36,7 +37,7 @@ fn read_in(name: &str, chosen: Option<Unit>) -> Result<Read, Why> {
 
 /// The volume and the box in mm, the box from the smallest side on.
 fn made(name: &str, chosen: Option<Unit>) -> Result<(f64, [f64; 3]), String> {
-    let built = part(read_in(name, chosen).map_err(|w| w.line)?).map_err(|w| w.line)?;
+    let built = part(read_in(name, chosen).map_err(|w| w.rule)?).map_err(|w| w.rule)?;
     let ends = Skin::new(&built.solid).ends().expect("a box");
     let mut sides = [0, 1, 2].map(|k| ends[1][k] - ends[0][k]);
     sides.sort_by(f64::total_cmp);
@@ -79,11 +80,11 @@ fn a_likely_unit_is_to_be_checked_at_each_size() {
         if right.is_null() {
             continue;
         }
-        let read = read_in(&name, None).unwrap_or_else(|w| panic!("{name}: {}", w.line));
+        let read = read_in(&name, None).unwrap_or_else(|w| panic!("{name}: {}", w.rule));
         let said = |n: usize| {
             let all = read.doubts.get(&n).into_iter().flatten();
             all.into_iter()
-                .any(|d| d.contains("does not name its unit"))
+                .any(|d| d.of_all && d.whole.contains("does not name its unit"))
         };
         let sizes = read.file.dimensions.iter().enumerate();
         let sizes = sizes.filter(|(_, d)| d.value.is_some());
@@ -91,6 +92,16 @@ fn a_likely_unit_is_to_be_checked_at_each_size() {
         assert!(sizes.len() > 6, "{name}");
         let likely = !name.starts_with("forms-");
         assert!(sizes.iter().all(|s| *s == likely), "{name}: {sizes:?}");
+        // The report asks it in one row. The rows of the sizes are for what is asked about one of them.
+        let row = read.unit.as_ref().map_or("", |u| u[0].as_str());
+        assert_eq!(row.starts_with("Check the unit: "), likely, "{name}: {row}");
+        assert!(row.chars().count() <= ROW, "{row}");
+        let params = part(read).unwrap_or_else(|w| panic!("{}", w.rule)).params;
+        if likely {
+            assert_eq!(params.doubtful, params.all.len(), "{name}");
+        }
+        let empty = params.checks.iter().any(|c| c[0].ends_with(": "));
+        assert!(!empty, "{name}: {:?}", params.checks);
     }
 }
 
@@ -118,8 +129,8 @@ fn the_person_can_choose_the_unit() {
 
 /// The first line, for a part and for a review. SolidCraft opens nothing when it has more than 240 letters.
 fn summary(name: &str, unit: Unit) -> String {
-    let built = part(read_in(name, Some(unit)).unwrap_or_else(|w| panic!("{}", w.line)));
-    let mut host = StandIn::new(&built.unwrap_or_else(|w| panic!("{}", w.line)).solid);
+    let built = part(read_in(name, Some(unit)).unwrap_or_else(|w| panic!("{}", w.rule)));
+    let mut host = StandIn::new(&built.unwrap_or_else(|w| panic!("{}", w.rule)).solid);
     let [line, review] = [Then::Model, Then::Review].map(|then| {
         let unit = Some(unit);
         let opened = open(sheet(name), "x.pdf", Want { then, unit }, &mut host).expect("opened");
@@ -149,12 +160,12 @@ fn a_choice_against_the_drawing_stands_in_the_first_line() {
     assert!(line.contains("but the drawing names mm too."), "{line}");
     // Nothing on the sheet is against it, and still it is only a choice.
     for (name, is_told) in [("no-sign", true), ("forms-fractions", false)] {
-        let read = read_in(name, Some(Unit::Inch)).unwrap_or_else(|w| panic!("{}", w.line));
+        let read = read_in(name, Some(Unit::Inch)).unwrap_or_else(|w| panic!("{}", w.rule));
         let told = read
-            .about
+            .unit
             .iter()
-            .any(|(_, t)| t.contains("You chose inches."));
-        assert_eq!(told, is_told, "{name}: {:?}", read.about);
+            .any(|[row, more]| more.contains("You chose inches.") && row.chars().count() <= ROW);
+        assert_eq!(told, is_told, "{name}: {:?}", read.unit);
     }
     for (name, unit) in [("forms-fractions", Unit::Inch), ("mm-by-lines", Unit::Mm)] {
         let line = summary(name, unit);
@@ -195,14 +206,17 @@ fn a_choice_against_the_title_block_alone_is_told_at_each_size() {
             line.contains(&format!("{said}. Check each size.")),
             "{line}"
         );
-        let read = read_in(name, Some(wrong)).unwrap_or_else(|w| panic!("{}", w.line));
+        let read = read_in(name, Some(wrong)).unwrap_or_else(|w| panic!("{}", w.rule));
         let sizes = read.file.dimensions.iter().enumerate();
         for (n, _) in sizes.filter(|(_, d)| d.value.is_some()) {
             let told = read.doubts.get(&n).into_iter().flatten();
-            assert!(told.into_iter().any(|d| d.starts_with(said)), "{name}: {n}");
+            let is_told = told.into_iter().any(|d| d.whole.starts_with(said));
+            assert!(is_told, "{name}: {n}");
         }
-        let about: Vec<&str> = read.about.iter().map(|a| a.0).collect();
-        assert_eq!(about, [WRONG], "{name}");
+        let row = read.unit.expect("a row")[0].replace("you", "You");
+        assert_eq!(row, format!("Check the unit: {said}"), "{name}");
+        assert!(row.chars().count() <= ROW, "{row}");
+        assert!(read.about.is_empty(), "{name}: {:?}", read.about);
     }
 }
 
@@ -222,19 +236,25 @@ fn a_choice_against_the_drawing_is_told_without_a_part_too() {
         ),
     ] {
         for then in [Then::Model, Then::Review] {
-            let built = part(read_in("mm-by-lines", None).unwrap_or_else(|w| panic!("{}", w.line)));
-            let mut host = StandIn::new(&built.unwrap_or_else(|w| panic!("{}", w.line)).solid);
+            let built = part(read_in("mm-by-lines", None).unwrap_or_else(|w| panic!("{}", w.rule)));
+            let mut host = StandIn::new(&built.unwrap_or_else(|w| panic!("{}", w.rule)).solid);
             let unit = Some(wrong);
             let opened = open(sheet(name), "x.pdf", Want { then, unit }, &mut host);
             let report = opened.expect("opened").report;
             let line = report["summary"].as_str().expect("a line");
             assert!(line.contains(said), "{name}: {line}");
             let items = report["items"].as_array().expect("items");
-            let told = items.iter().filter(|i| i["title"] == WRONG).count();
-            assert_eq!(told, 1, "{name}: {items:#?}");
+            let told = items.iter().filter(|i| i["code"] == "unit");
+            let told: Vec<_> = told.filter_map(|i| i["title"].as_str()).collect();
+            assert_eq!(told.len(), 1, "{name}: {items:#?}");
+            assert!(told[0].starts_with("Check the unit: you chose "));
             if then == Then::Model {
-                let start = format!("The drawing is open. {said} No part is built: ");
+                let start = format!(
+                    "There is no part yet. {said} Next: open this PDF again from the Plugins menu "
+                );
                 assert!(line.starts_with(&start), "{line}");
+                let first = items[0]["title"].as_str().expect("a row");
+                assert!(first.starts_with("No part: "), "{first}");
             }
         }
     }

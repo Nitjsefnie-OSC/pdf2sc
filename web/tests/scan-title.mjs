@@ -19,7 +19,7 @@ const saved = async (h) => {
   await step(h, 3);
   await sleep(100);
   await h.click("save-sizes");
-  return JSON.parse(await h.downloaded("drawing.pdf2sc.json"));
+  return JSON.parse(await h.downloaded(h.as()));
 };
 const FIELDS = ["part_name", "drawing_number", "revision", "material"];
 

@@ -6,19 +6,14 @@ use crate::part::Why;
 use pdf2sc_reader::sizes::{Says, Sizes, Unit, UnitSigns};
 use pdf2sc_reader::{Page, Refusal};
 
-/// How the choice is found: a drop does not ask for it.
-const CHOOSE: &str = "Open it from the Plugins menu and choose the Unit there";
-/// The title of a point in the report.
-pub const WRONG: &str = "The unit that you chose may be wrong";
-
 pub struct Taken {
     pub unit: Unit,
     /// Who said it, in the words of docs/format.md.
     pub from: &'static str,
     /// Why each number of the part has to be checked.
     pub doubt: Option<String>,
-    /// For the report: a title, and the reason.
-    pub told: Option<(&'static str, String)>,
+    /// The row of the report for all sizes, and the reason behind it.
+    pub told: Option<[String; 2]>,
 }
 
 /// The unit that the person chose. It can be left over from the drawing before.
@@ -38,6 +33,14 @@ pub struct Against {
     pub whole: String,
 }
 
+impl Against {
+    /// The row of the report.
+    pub fn row(&self) -> String {
+        let said = self.line.trim_end_matches('.');
+        format!("Check the unit: {}", said.replacen("You", "you", 1))
+    }
+}
+
 fn word(unit: Unit) -> &'static str {
     match unit {
         Unit::Mm => "mm",
@@ -52,14 +55,15 @@ fn other(unit: Unit) -> Unit {
     }
 }
 
-fn refused(line: &str, signs: Option<&UnitSigns>) -> Why {
+/// What to do next stands in reasons.txt.
+fn refused(rule: &str, signs: Option<&UnitSigns>) -> Why {
     let all = [Unit::Mm, Unit::Inch].into_iter().filter_map(|unit| {
         let list = signs?.of(unit);
         (!list.is_empty()).then(|| format!("For {}: {}.", word(unit), list.join("; ")))
     });
     Why {
-        line: format!("{line}. {CHOOSE}"),
-        more: all.collect::<Vec<_>>().join(" "),
+        about: all.collect::<Vec<_>>().join(" "),
+        ..Why::new(rule)
     }
 }
 
@@ -105,13 +109,15 @@ impl Choice {
     /// The person has the last word. When the drawing says something else, each number tells it.
     fn taken(&self) -> Taken {
         let doubt = self.against.as_ref().map(|a| a.whole.clone());
-        let told = match &doubt {
-            Some(text) => Some((WRONG, text.clone())),
+        let told = match &self.against {
+            Some(against) => Some([against.row(), against.whole.clone()]),
             None if self.plain.unit.is_some() => None,
             None => {
                 let yes = word(self.unit);
-                let text = format!("The drawing does not name its unit. You chose {yes}.");
-                Some(("The unit is the one that you chose", text))
+                Some([
+                    format!("Check the unit: you chose {yes}, and the drawing names none"),
+                    format!("The drawing does not name its unit. You chose {yes}."),
+                ])
             }
         };
         Taken {
@@ -155,15 +161,16 @@ pub fn taken(page: &Page, sizes: &Sizes, choice: Option<&Choice>) -> Result<Take
             return Err(refused(line, Some(&signs)));
         }
     };
+    let its = word(unit);
     let text = format!(
-        "The drawing does not name its unit. It was taken as {}: {}.",
-        word(unit),
+        "The drawing does not name its unit. It was taken as {its}: {}.",
         signs.of(unit).join("; ")
     );
+    let row = format!("Check the unit: the drawing does not name it. It was taken as {its}");
     Ok(Taken {
         unit,
         from: "default",
         doubt: Some(text.clone()),
-        told: Some(("Taken without the drawing saying it", text)),
+        told: Some([row, text]),
     })
 }

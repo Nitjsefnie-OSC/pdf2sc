@@ -2,6 +2,7 @@
 //! Provenance: original code.
 
 use super::Stop;
+use super::bent::OTHER_ROUND;
 use super::chamfers::{LONG_OR_MANY, OTHER_COUNT};
 use super::cut::NOT_ONE;
 use super::diameters::TOO_CLOSE;
@@ -116,6 +117,9 @@ pub fn advice(rule: &str) -> &'static str {
         }
         NOT_ONE => {
             "The builder takes a section along one plane, straight through the holes that it shows."
+        }
+        OTHER_ROUND => {
+            "It is drawn around the middle of the round inside of it, so the wall and that round give its radius. Look at these sizes on the drawing again, or mark the outer round with its own size on the web page."
         }
         ONLY_DASHED => {
             "Such a hole begins on the other side, and the builder takes a hole only from the side where it is open. Draw the part with the sizes as parameters."

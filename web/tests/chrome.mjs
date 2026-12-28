@@ -45,7 +45,7 @@ export async function serve(dir, log) {
 async function start(chrome, downloads) {
   const profile = await mkdtemp(join(tmpdir(), "pdf2sc-smoke-"));
   const flags = ["--headless", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run",
-    "--no-default-browser-check", "--disable-dev-shm-usage", "--window-size=1280,900", "about:blank"];
+    "--no-default-browser-check", "--password-store=basic", "--disable-dev-shm-usage", "--window-size=1280,900", "about:blank"];
   const child = spawn(chrome, flags, { stdio: "ignore" });
   const gone = new Promise((done) => child.once("exit", done));
   const close = async () => {

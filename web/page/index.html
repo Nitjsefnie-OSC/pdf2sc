@@ -105,10 +105,10 @@ fonts or images from another site. The script adds a second policy after loading
 </section>
 <section id="make" aria-labelledby="make-title" hidden>
 <h2 id="make-title" tabindex="-1">Your part for SolidCraft</h2>
-<p id="make-said" class="result" aria-live="polite"></p>
+<p id="make-said" class="result" tabindex="-1" aria-live="polite"></p>
 <p id="make-advice"></p>
 <div id="make-ask" class="asked" role="group" aria-labelledby="make-question" hidden>
-<p id="make-question"></p>
+<p id="make-question" tabindex="-1"></p>
 <div id="make-choices" class="buttons"></div>
 <form id="make-form" novalidate>
 <p><label for="make-value" id="make-label"></label>
@@ -117,9 +117,15 @@ fonts or images from another site. The script adds a second policy after loading
 <p class="buttons"><button type="submit" class="main">Take it</button></p>
 </form>
 </div>
+<div id="make-unused" class="caution" hidden>
+<p>The page did not use this from the drawing. Look whether the part needs it:</p>
+<ul id="make-unused-list" class="more"></ul>
+<details id="make-unused-more"><summary id="make-unused-count"></summary><ul id="make-unused-rest" class="more"></ul></details>
+</div>
 <p class="buttons"><button id="make-save" type="button" class="main" hidden>Save for SolidCraft</button> <button id="make-to-size" type="button" hidden>Look at this size</button></p>
 <div id="make-done" class="result good" role="status" hidden>
 <p><b id="make-name"></b> is saved, usually in your Downloads folder. In SolidCraft press File, then Open, and choose it. The drawing is in it too, hidden: whoever gets the file can see it.</p>
+<p id="make-keep">This page cannot open that file again. To go on here later with what you checked or changed, save your work too: it is the last step below.</p>
 </div>
 <div id="make-part">
 <p id="make-open" class="help">The sizes are as the page read them, and nobody has checked them yet. Compare them with the drawing before anybody makes the part.</p>
@@ -128,7 +134,7 @@ fonts or images from another site. The script adds a second policy after loading
 <ul id="make-sizes" class="flat-said"></ul>
 <p id="make-more" class="help"></p>
 </div>
-<details id="make-took"><summary>What the drawing does not say</summary><ul id="make-assumed" class="more"></ul></details>
+<details id="make-took"><summary>What the page did not find on the drawing, and took as usual</summary><ul id="make-assumed" class="more"></ul></details>
 </div>
 </section>
 <details id="all-steps" open><summary>Check or change the sizes, or save your work</summary>

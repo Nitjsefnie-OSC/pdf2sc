@@ -117,7 +117,7 @@ fn how_far(file: &File, why: &Stop) -> Option<Value> {
     let long = (gap.to[0] - gap.from[0]).hypot(gap.to[1] - gap.from[1]);
     let paper = on_part(&format!("<{long:.2}>"), &file.drawing);
     let text = format!(
-        "How far is the marked place from {}? The drawing does not say it. The lines of the drawing make it {paper}.",
+        "How far is the marked place from {}? The page found no size for it. The lines of the drawing make it {paper}.",
         gap.end
     );
     let mut out = ask("place", &text, &[], &json!([]));
@@ -134,11 +134,11 @@ fn stopped(asked: &Asked, file: &File, why: &Stop) -> Value {
     };
     match why.rule.as_str() {
         "only one view" if !file.dimensions.iter().any(is_thickness) => {
-            let text = "How thick is the part? The drawing has one view and does not say it.";
+            let text = "How thick is the part? The page found one view, and no size for this.";
             return ask("thickness", text, &[], &json!([]));
         }
         "the sheet does not name its projection" => {
-            let text = "How do the views stand on this drawing? It does not say it, and the other way makes another part.";
+            let text = "How do the views stand on this drawing? The page did not find it there, and the other way makes another part.";
             let choices = json!([
                 {"say": "From the right stands at the right, from above stands above (third angle, usual in the US)", "projection": "third"},
                 {"say": "From the right stands at the left, from above stands below (first angle, usual in Europe)", "projection": "first"},
@@ -147,7 +147,7 @@ fn stopped(asked: &Asked, file: &File, why: &Stop) -> Value {
         }
         NO_DEPTH_AT_ALL if !sizes.is_empty() => {
             let text = format!(
-                "Does the hole {} go through? The drawing does not say it.",
+                "Does the hole {} go through? The page found no size or word that says it.",
                 names(&sizes)
             );
             return ask(

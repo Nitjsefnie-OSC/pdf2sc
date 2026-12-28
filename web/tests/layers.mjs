@@ -58,7 +58,8 @@ async function look(body, form = "") {
   return { result, work, offered: offered.map((d) => d.text), hints, texts: got.texts };
 }
 // All that a person gets to see, but for the sentence about invisible texts.
-const all = ({ result, offered, texts }) => ({ ...result, tell: result.tell.filter((t) => !/invisible, very small/.test(t)), offered, texts });
+const others = (told) => told.filter((t) => !/invisible, very small/.test(t));
+const all = ({ result, offered, texts }) => ({ ...result, tell: others(result.tell), lost: others(result.lost), offered, texts });
 
 let failed = 0;
 let count = 0;

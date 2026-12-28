@@ -13,11 +13,16 @@ The same as when SolidCraft opens the PDF itself ([168](168-pdf-to-part.md#what-
 | a size that nobody has confirmed | its parameter begins with "not checked yet", and the page says it beside the button |
 | a size with a doubt (`judge.js`) | its parameter begins with "check this:" and the reason. The page lists it, and a press opens it |
 | a hole without a word about its depth, on a part with one view | it goes through, the page says so, and its size is marked "check this:". One view cannot show more, and with two views it stays a question |
-| what the drawing does not say, and what is not in the part | a list on the page, closed at first |
+| what stands on the drawing and is not in the part: a note, a tolerance at no size, a line without a number, a scale that does not fit | a list above the button, open, also beside a question. Names, dates and captions are left away, as in the importer |
+| what the page did not find and took as usual | a list on the page, closed at first |
 
 **What is asked, one question at a time:** the unit, when nothing on the drawing names it; the thickness of a part with one view; how the views stand, when it makes a difference; whether a hole goes through; a place that no size gives, with a line on the drawing from where to where, and what its lines measure.
 
+The page never says that the drawing does not say something: it can only say that it did not find it. When a text speaks of a thickness, the question repeats it, and the person types the number.
+
 **What is drawn in the middle** is asked too, with one press. [90](90-what-follows.md) says that to look centered is nothing, and that stays: only the "yes" of the person puts the word `CENTERED` beside the size.
+
+What is typed in a form and not kept yet is not passed over: the page asks before it takes an answer or saves. After an answer the focus is on the next question or on the line that says what the part is, never on a button, so that a key which is held down answers nothing.
 
 The person's answers are ordinary sizes and words of the work. They stand in the list, can be changed there, and are in the `.json` file as well.
 
@@ -40,6 +45,12 @@ So a mistake of SolidCraft on one certain part would show only when the person o
 
 It is a picture in the design, named `Original drawing (does not change)`, **hidden from the start**, and above its frame stands that it does not follow the part. That is the maintainer's decision for both ways ([a finished part comes alone](https://github.com/mkinney/pdf2sc/issues/188#issuecomment-8142565239), [the words on the sheet](https://github.com/mkinney/pdf2sc/issues/188#issuecomment-8142473969)). Whoever gets the file can see the drawing. The page says so after the save, and the name of the drawing's file is in it.
 
+A sheet whose picture is larger than the 16 MB that SolidCraft takes, such as one with a photo behind it, gets a picture with fewer pixels.
+
+## What counts as saved
+
+The page cannot open a `.sc` again. The answers to its questions are in the part, so after the save the page can be closed without a word. What the person confirmed or changed in the steps is more than that: it counts as saved only with the `.json` file. The page says so, and asks before it is lost.
+
 ## The format
 
 The page writes the format of SolidCraft 0.75.0, `solidcraft/104`: a ZIP with `container.json`, `document.json` and the picture. SolidCraft raises the number with its releases and rewrites older designs when it opens them. The steps from 99 to 104 are about things that we do not write (lofts, sheet metal, split faces and the like). So a newer SolidCraft should open our file, and an older one says that it needs an update.
@@ -49,6 +60,8 @@ The page writes the format of SolidCraft 0.75.0, `solidcraft/104`: a ZIP with `c
 Only the names and the meaning of the fields come from SolidCraft's source (Apache-2.0). No code of it is in here. The ZIP is written without compression by a few lines of our own: PNG is compressed already, and the rest is a few kilobytes.
 
 ## Left out
+
+- The rule which texts are shown beside the button is in JavaScript (`web/page/unused.js`), because it looks at what the page's own reader found. It is the one of `reader/src/sizes/asides.rs` and goes with that reader ([#167](https://github.com/mkinney/pdf2sc/issues/167)).
 
 - A picture of a flat part has its own list, and still saves the `.json` file for the plugin. Scans have no lines, so no part comes from them.
 - A diameter that no size gives, and the views of one part out of several, are not asked yet: the page says why there is no part.

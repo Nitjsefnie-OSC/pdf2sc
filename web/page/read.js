@@ -191,14 +191,20 @@ function mayHide(kept, second, texts) {
   }
 }
 
-// What a person should know about the page and does not see in the list.
-function told(content, others = new Map(), table = 0, unsure = [], bare = 0, alone = 0, common = null) {
+const most = (list) => `${list.slice(0, 4).join("; ")}${list.length > 4 ? `; and ${list.length - 4} more` : ""}`;
+// What a person should know about the page and does not see in the list: about the tolerances for many sizes,
+function toldOfAll(others, common) {
   const out = [];
-  const most = (list) => `${list.slice(0, 4).join("; ")}${list.length > 4 ? `; and ${list.length - 4} more` : ""}`;
-  const isRead = common?.state === "read";
+  const isRead = common.state === "read";
   const all = general(others).filter((t) => !isRead || !common.text.includes(tidy(t)));
   if (isRead) out.push(`The general tolerance of the drawing is read: ${common.text}. It holds for the sizes that have none of their own: step 2 says it at each.`);
   if (all.length) out.push(`These tolerances stand on the sheet for many sizes, and are written into none of them: ${most(all)}.`);
+  return out;
+}
+
+// and what the page did not read, or is not sure about.
+function told(content, table = 0, unsure = [], bare = 0, alone = 0) {
+  const out = [];
   if (bare) out.push(`${bare} ${bare === 1 ? "line with two arrows has" : "lines with two arrows have"} no number that the page could read. Below the list in step 2 you can see where.`);
   if (unsure.length > 1) out.push(`The sheet names more than one scale: ${most(unsure)}.`);
   if (alone) out.push(`The page found no dimension line on this sheet, so none of its ${alone} numbers is joined to one. If the drawing has such lines, their arrows have a form that the page does not know, and you mark the sizes by hand.`);
@@ -220,7 +226,7 @@ function missed(texts, seen) {
 
 const commentsOf = ({ comments = [] }) => comments.map(({ text, box }) => ({ why: "comment", text, box: box.map(round) }));
 
-// `content`: what content.js gives. Returns {state, turn, unit, units, by, marks, foreign, scale, general, covered, drawn, title, sizes, others}; read-general.js, read-title.js, read-unit.js and docs/reading.md say what each means.
+// `content`: what content.js gives. Returns {state, turn, unit, units, by, marks, foreign, scale, general, covered, drawn, title, sizes, others, lost, plan}; read-general.js, read-title.js, read-unit.js and docs/reading.md say what each means.
 export function readPage(given, page) {
   const content = inOrder(onPage(given, page));
   const none = (state) => ({ state, turn: 0, unit: null, scale: { state: "none" }, sizes: [], others: commentsOf(content), tell: told(content) });
@@ -346,5 +352,6 @@ export function readPage(given, page) {
   const said = generalOf(runs, others, units, sizes);
   const common = given.scan ? toCompare(said) : said;
   const lost = pairs.length || open.length || leaders.length ? 0 : Math.max(words, kept.filter(alone).length);
-  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, general: common, covered: content.pictures > 0.1, drawn: !given.scan && isDrawn(content, sizes), title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), tell: [...told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0, common), ...belongs.tell] };
+  const notRead = told(content, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0);
+  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, general: common, covered: content.pictures > 0.1, drawn: !given.scan && isDrawn(content, sizes), title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), lost: notRead, plan: belongs.plan, tell: [...toldOfAll(others, common), ...notRead, ...belongs.tell] };
 }

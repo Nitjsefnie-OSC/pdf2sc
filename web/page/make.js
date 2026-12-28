@@ -8,22 +8,27 @@ import { agrees, doubt } from "./judge.js";
 import { newKey, showStep2 } from "./mark.js";
 import { lookAt, makeFile } from "./rules.js";
 import { savable } from "./savable.js";
+import { showScale } from "./scale.js";
 import { download, openSize } from "./save.js";
 import schemas from "./schema.js";
 import { drawingOf } from "./sheet-picture.js";
 import { remember, WORDS } from "./unit.js";
-import { parseValue, showShort } from "./values.js";
+import { ofThickness, unused } from "./unused.js";
+import { parseValue, plain, showShort, unitSign } from "./values.js";
 import { nextId } from "./views.js";
-import { $, app, say } from "./work.js";
+import { $, app, ask, forms, mayLeave, say, stays, stopTask } from "./work.js";
 
-const MOST = 6; // buttons of sizes to check that are shown at once
+const MOST = 6; // sizes to check, or texts that are not used, that are shown at once
 const FIELDS = { unit: "under Check the sizes", times: (before) => `Type only the number behind ${before}.`, limits: "These are two limits. Type one number.", tolerance: "Type only the number, without a tolerance." };
 let turn = 0; // an answer to an older question changes nothing
 let asked = ""; // the work as it was asked about last
 let now = null; // {state, ...}: the newest answer
-let own = { work: null, before: new Map(), notInTheMiddle: false }; // what the person has said here: id -> the words that stood beside the size before
+// What the person has said here. before: id -> the words that stood beside the size before; kept: the work as it was opened or
+// saved last, with no more in it than the answers that were given here since.
+let own = { work: null };
 
-const mine = () => (own.work === app.work ? own : (own = { work: app.work, before: new Map(), notInTheMiddle: false }));
+const mine = () => (own.work === app.work ? own : (own = { work: app.work, before: new Map(), notInTheMiddle: false, kept: app.saved }));
+const isKept = () => [app.saved, mine().kept].includes(write(app.work));
 const lines = () => app.work?.drawing.lines ?? app.reading?.result.lines ?? null;
 const isGuess = ({ unit_from: from }) => ["last_time", "default"].includes(from);
 
@@ -60,17 +65,38 @@ function toSize(i) {
   openSize(sizeOf(i).id);
 }
 
-// The person has answered: the work has changed, and the rules look at it again.
-function said() {
+// What is typed in the steps and not kept yet would not be in the part. true: there is nothing, or the person lets it go.
+async function closeForms() {
+  const open = forms.some((typed) => typed());
+  if (!(await mayLeave())) return false;
+  if (open) {
+    stopTask();
+    ({ 1: showScale, 2: showStep2 })[app.step]?.();
+  }
+  return true;
+}
+
+// The person has answered: the work changes, and the rules look at it again.
+function answer(change) {
+  const kept = isKept();
+  change();
+  if (kept) mine().kept = write(app.work);
   if (app.step === 2) showStep2();
   $("make-value").value = "";
   look(true);
 }
 
 const NONE = { about: null, words: null, belongs_to: null, tolerance: null, count: 1, view: null, read_by: { who: "person", name: null }, confidence: null, doubtful: false, other_readings: [], corrected_from: null, confirmed: true };
-function typed(e) {
+// Nothing on the drawing can check a thickness. One like this is a slip of the hand, or another unit.
+function isStrange(value) {
+  const most = Math.max(...app.work.dimensions.filter((d) => ["length", "diameter"].includes(d.kind)).map((d) => d.value ?? 0));
+  return most > 0 && (value > 10 * most || value < most / 1000) ? `The largest size on the drawing is ${plain(most)}${unitSign(app.work.drawing.unit)}` : "";
+}
+
+async function typed(e) {
   e.preventDefault();
-  const { drawing, dimensions } = app.work;
+  const { work } = app;
+  const { drawing, dimensions } = work;
   const text = $("make-value").value.trim();
   const { value, error } = parseValue(text, "length", drawing.unit, FIELDS);
   const thick = now.what === "thickness";
@@ -79,30 +105,36 @@ function typed(e) {
   const wrong = error ?? (agrees(d, drawing) === false ? `The lines of the drawing say something else than ${text}. Check your number.` : "");
   $("make-error").textContent = wrong;
   if (wrong) return $("make-value").focus();
-  dimensions.push(d);
-  return said();
+  const strange = thick && isStrange(value);
+  if (strange && !(await ask(`${strange}. Is the part really ${text}${/[a-z"]$/i.test(text) ? "" : unitSign(drawing.unit)} thick?`, "Yes, it is"))) return undefined;
+  if (!(await closeForms()) || app.work !== work) return undefined;
+  return answer(() => dimensions.push(d));
 }
 
-function choose({ words, projection, unit }) {
+async function choose({ words, projection, unit }) {
   const { work } = app;
-  if (unit) {
-    setUnit(work, unit);
-    work.drawing.unit_from = "person";
-    remember(unit);
-  }
-  if (projection) work.drawing.projection = projection;
-  if (words) {
-    for (const d of now.sizes.map(sizeOf)) {
+  const sizes = now.sizes.map(sizeOf);
+  if (!(await closeForms()) || app.work !== work) return;
+  answer(() => {
+    if (unit) {
+      setUnit(work, unit);
+      work.drawing.unit_from = "person";
+      remember(unit);
+    }
+    if (projection) work.drawing.projection = projection;
+    if (!words) return;
+    for (const d of sizes) {
       if (!mine().before.has(d.id)) mine().before.set(d.id, d.words);
       d.corrected_from ??= { text: d.text, value: d.value };
       d.words = [d.words, words].filter(Boolean).join(", ");
     }
-  }
-  said();
+  });
 }
 
-function no() {
-  if (now.what !== "middle") return toSize(now.sizes[0]);
+async function no() {
+  const { what, sizes } = now;
+  if (!(await closeForms())) return undefined;
+  if (what !== "middle") return toSize(sizes[0]);
   mine().notInTheMiddle = true;
   return look(true);
 }
@@ -110,7 +142,8 @@ function no() {
 function showQuestion() {
   const { what, text, choices, points } = now;
   const field = !choices.length;
-  $("make-question").textContent = text;
+  const there = what === "thickness" ? ofThickness(app.result).map((t) => `"${t}"`).join("; ") : "";
+  $("make-question").textContent = there ? `${text} On the drawing stands: ${there}.` : text;
   $("make-form").hidden = !field;
   $("make-label").textContent = `${what === "thickness" ? "Thickness" : "Distance"} in ${WORDS[app.work.drawing.unit]}`;
   $("make-error").textContent = "";
@@ -127,8 +160,18 @@ const list = (id, all) => $(id).replaceChildren(...all.map((x) => {
   return li;
 }));
 
+// What stands on the drawing and is not in the part, as long as there is one or can be one.
+function showUnused() {
+  const all = now.state === "open" ? [] : [...(now.not ?? []).map((text) => `Not in the part: ${text}`), ...unused(app.result)];
+  $("make-unused").hidden = !all.length;
+  list("make-unused-list", all.slice(0, MOST));
+  $("make-unused-more").hidden = all.length <= MOST;
+  $("make-unused-count").textContent = `And ${all.length - MOST} more`;
+  list("make-unused-rest", all.slice(MOST));
+}
+
 function showPart() {
-  const { check, open, assumed, not } = now;
+  const { check, open, assumed } = now;
   const first = check.slice(0, MOST);
   $("make-look").hidden = !check.length;
   $("make-look-text").textContent = `${check.length === 1 ? "One size is" : `${check.length} sizes are`} not sure. Compare ${check.length === 1 ? "it" : "them"} with the drawing, now or in SolidCraft, where ${check.length === 1 ? "it is" : "they are"} marked "check this":`;
@@ -141,8 +184,8 @@ function showPart() {
   $("make-more").hidden = check.length <= MOST;
   $("make-more").textContent = `And ${check.length - MOST} more, in the list below.`;
   $("make-open").hidden = !open.length;
-  $("make-took").hidden = !(assumed.length + not.length);
-  list("make-assumed", [...assumed, ...not.map((text) => `Not in the part: ${text}`)]);
+  $("make-took").hidden = !assumed.length;
+  list("make-assumed", assumed);
 }
 
 function show() {
@@ -163,14 +206,16 @@ function show() {
   $("make-save").disabled = state !== "can";
   $("make-to-size").hidden = !(state === "cannot" && now.sizes.length);
   $("make-done").hidden = true;
+  showUnused();
   if (state === "ask") showQuestion();
   if (state === "can") showPart();
 }
 
-const UNIT = { state: "ask", what: "unit", text: "Are the sizes in millimeters or in inches? The drawing does not say it.", sizes: [], choices: [{ say: "Millimeters", unit: "mm" }, { say: "Inches", unit: "inch" }] };
+const UNIT = { state: "ask", what: "unit", text: "Are the sizes in millimeters or in inches? The page did not find it on the drawing.", sizes: [], choices: [{ say: "Millimeters", unit: "mm" }, { say: "Inches", unit: "inch" }] };
 
 // Asks the rules again when the work is another one than before. `answered`: the person has just answered here, and the next
-// question or the button gets the focus.
+// question gets the focus, or the line that says what the part is. Never a button: a key that is still held down would press it
+// before anybody has read what it says.
 async function look(answered = false) {
   if ($("make").hidden) return;
   const { work } = app;
@@ -188,14 +233,17 @@ async function look(answered = false) {
   show();
   if (["cannot", "open"].includes(now.state)) openSteps();
   if (!answered) return;
-  const next = now.state === "can" ? $("make-save") : now.state !== "ask" ? $("make-title") : now.choices.length ? $("make-choices").firstChild : $("make-value");
-  next.focus({ preventScroll: true });
+  $(now.state !== "ask" ? "make-said" : now.choices.length ? "make-question" : "make-value").focus({ preventScroll: true });
 }
 
 const stem = () => app.file.name.replace(/\.[^.]*$/, "") || "drawing";
 
 async function save() {
   const { work, stage: { page } } = app;
+  if (!(await closeForms()) || app.work !== work) return undefined;
+  // Right after a change the page has not looked at it yet.
+  if (write(work) !== asked) await look();
+  if (app.work !== work || now?.state !== "can") return undefined;
   const text = question();
   $("make-save").disabled = true;
   $("make-said").textContent = "Making the part...";
@@ -209,9 +257,12 @@ async function save() {
     }
     const name = `${stem()}.sc`;
     download(new Blob([answer.bytes], { type: "application/octet-stream" }), name);
-    Object.assign(app, { saved: write(work), untouched: null });
+    // The page cannot open this file again. What the person checked or corrected in the steps is not saved with it.
+    const kept = isKept();
+    Object.assign(app, { saved: kept ? write(work) : app.saved, untouched: null });
     show();
     $("make-done").hidden = false;
+    $("make-keep").hidden = kept;
     $("make-name").textContent = name;
     return say("Saved. Open the file in SolidCraft.");
   } catch (e) {
@@ -224,12 +275,13 @@ async function save() {
 export function startPart(fresh) {
   const has = Boolean(lines());
   $("make").hidden = !has;
+  $("make-value").value = "";
   $("all-steps").open = !has || !fresh;
   now = null;
   if (!has) return;
   $("make-said").textContent = "Looking at the drawing...";
   $("make-said").className = "result";
-  for (const id of ["make-ask", "make-part", "make-done", "make-save", "make-to-size"]) $(id).hidden = true;
+  for (const id of ["make-ask", "make-part", "make-done", "make-save", "make-to-size", "make-unused"]) $(id).hidden = true;
   $("make-advice").textContent = "";
   look();
 }
@@ -238,6 +290,7 @@ export const isClosed = () => !$("make").hidden && !$("all-steps").open;
 export const isBelow = () => !$("make").hidden && $("all-steps").open;
 
 export function startMake() {
+  stays.push(() => ($("make-form").checkVisibility() ? $("make-value").value.trim() : ""));
   $("make-form").onsubmit = typed;
   $("make-save").onclick = save;
   $("make-to-size").onclick = () => toSize(now.sizes[0]);

@@ -4,13 +4,21 @@
 import { turnedSize, viewMatrix } from "./geometry.js";
 
 const LONG = 3000; // pixels of its longer side: letters of 2 mm on an A3 sheet stay easy to read
+const MOST = 16 * 1024 * 1024; // bytes of a picture that SolidCraft takes (plugin/save/src/png.rs)
 const MARK = "ORIGINAL DRAWING. It does not change when you edit the part. Current sizes: Parameters.";
 const COLOR = "#b3261e";
 
-// The PNG file, in bytes.
-export async function drawingOf(bitmap, { page, turn }) {
+// The PNG file, in bytes. A sheet with a photo behind it can be too large as PNG: then it gets fewer pixels.
+export async function drawingOf(bitmap, drawing) {
+  for (let long = LONG; ; long *= 0.7) {
+    const png = await pngOf(bitmap, drawing, long);
+    if (png.length <= MOST) return png;
+  }
+}
+
+async function pngOf(bitmap, { page, turn }, long) {
   const [w, h] = turnedSize(page.width, page.height, turn);
-  const zoom = Math.min(bitmap.width / page.width, LONG / Math.max(w, h));
+  const zoom = Math.min(bitmap.width / page.width, long / Math.max(w, h));
   const canvas = document.createElement("canvas");
   const c = canvas.getContext("2d");
   const wide = Math.max(1, Math.round(w * zoom));

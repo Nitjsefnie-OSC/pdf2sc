@@ -28,6 +28,7 @@ pub mod panel;
 pub mod part;
 pub mod row;
 pub mod rules;
+pub mod sketches;
 pub mod table;
 pub mod tolerated;
 pub mod unit;

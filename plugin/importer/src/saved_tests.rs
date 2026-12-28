@@ -68,7 +68,7 @@ fn a_flat_part_is_as_thick_as_typed() {
 fn a_typed_thickness_beside_the_one_of_the_file_is_said() {
     let bytes = deep_file("12 DEEP", Some(10.0));
     let (design, summary, rows) = open(&bytes, &json!({"thickness": 15}));
-    assert_eq!(design["features"], json!([]), "no part");
+    assert!(crate::tests::only_views(&design) > 0, "no part");
     let next = "correct the depth of the hole or the size of the part.";
     assert!(summary.ends_with(next), "{summary}");
     assert_eq!(
@@ -123,7 +123,7 @@ fn only_sizes_that_are_there_are_promised() {
 fn a_thickness_beyond_any_size_is_refused() {
     let bytes = flat(|sizes| sizes.retain(|d| d["name"] != "thickness"));
     let (design, _, rows) = open(&bytes, &json!({"thickness": 1e300}));
-    assert_eq!(design["features"], json!([]), "no part");
+    assert!(crate::tests::only_views(&design) > 0, "no part");
     assert_eq!(
         rows,
         ["No part: the thickness that you typed is too large."]

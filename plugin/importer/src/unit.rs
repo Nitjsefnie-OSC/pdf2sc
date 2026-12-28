@@ -41,7 +41,7 @@ impl Against {
     }
 }
 
-fn word(unit: Unit) -> &'static str {
+pub fn word(unit: Unit) -> &'static str {
     match unit {
         Unit::Mm => "mm",
         Unit::Inch => "inches",

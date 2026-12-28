@@ -268,10 +268,9 @@ fn a_choice_against_the_drawing_is_told_without_a_part_too() {
             assert_eq!(told.len(), 1, "{name}: {items:#?}");
             assert!(told[0].starts_with("Check the unit: you chose "));
             if then == Then::Model {
-                let start = format!(
-                    "There is no part yet. {said} Next: open this PDF again and check its Unit."
-                );
-                assert!(line.starts_with(&start), "{line}");
+                let end = format!("{said} Next: open this PDF again and check its Unit.");
+                assert!(line.starts_with("There is no part yet, only sketches of "));
+                assert!(line.ends_with(&end), "{line}");
                 let first = items[0]["title"].as_str().expect("a row");
                 assert!(first.starts_with("No part: "), "{first}");
             }

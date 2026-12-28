@@ -3,6 +3,7 @@
 //! Provenance: port of `linework` in `web/page/linework.js`, and of `useLines` and `factorScale` in
 //! `web/page/filled-in.js`, of this repository.
 
+use pdf2sc_plugin::file::{LineKind, New};
 use pdf2sc_plugin::short;
 use pdf2sc_reader::Page;
 use pdf2sc_reader::sizes::{For, Rule, Sizes, Title};
@@ -47,8 +48,7 @@ fn kind<'a>(all: &'a mut Vec<Kind>, width: f64, dash: &'static str) -> &'a mut K
     &mut all[i]
 }
 
-/// The lines by their kind, the widest first; none when a file cannot hold them all: some alone would be another drawing.
-pub fn lines(page: &Page) -> Value {
+fn kinds(page: &Page) -> Vec<Kind> {
     let mut all = Vec::new();
     for ([a, b], pen) in &page.lines {
         // A line without a pen was drawn as a thin filled box.
@@ -62,13 +62,28 @@ pub fn lines(page: &Page) -> Value {
         let arc = json!([x, y, r, from, sweep]);
         kind(&mut all, pen.width, pen.dash).arcs.push(arc);
     }
-    if all.len() > MOST_KINDS || page.lines.len() + page.arcs.len() > MOST_LINES {
-        return Value::Null;
-    }
     all.sort_by(|a, b| b.width.total_cmp(&a.width));
+    all
+}
+
+fn written(all: &[Kind]) -> Value {
     all.iter()
         .map(|k| json!({"width": k.width, "dash": k.dash, "lines": k.lines, "arcs": k.arcs}))
         .collect()
+}
+
+/// The lines by their kind, the widest first; none when a file cannot hold them all: some alone would be another drawing.
+pub fn lines(page: &Page) -> Value {
+    let all = kinds(page);
+    if all.len() > MOST_KINDS || page.lines.len() + page.arcs.len() > MOST_LINES {
+        return Value::Null;
+    }
+    written(&all)
+}
+
+/// All of them, also when they are more than a file can hold.
+pub fn all_lines(page: &Page) -> New<Vec<LineKind>> {
+    serde_json::from_value(written(&kinds(page))).map_or_else(|_| New::default(), New::says)
 }
 
 /// Only when it holds without a question.

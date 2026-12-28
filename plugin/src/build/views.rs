@@ -39,7 +39,7 @@ pub struct Chosen {
 }
 
 /// Where the sizes and the notes about threads are marked, before it is asked whether they can be used.
-fn marks(file: &File, turn: &Turn) -> Vec<Given> {
+pub fn marks(file: &File, turn: &Turn) -> Vec<Given> {
     let says = |d: &Dimension| {
         let text = d.text.as_deref().unwrap_or_default();
         d.kind != Kind::Note || d.about == Some(About::Thread) || said(text).is_some()
@@ -143,7 +143,7 @@ fn at_places(s: &Given, shape: &Heap) -> bool {
 }
 
 /// The shapes that a size may belong to: those that have its places, or else all, and of them the nearest.
-fn owners(s: &Given, shapes: &[Heap]) -> Vec<usize> {
+pub fn owners(s: &Given, shapes: &[Heap]) -> Vec<usize> {
     if s.points.is_empty() {
         return Vec::new();
     }

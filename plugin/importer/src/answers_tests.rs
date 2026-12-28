@@ -98,7 +98,9 @@ fn a_missing_answer_is_named_with_what_to_do() {
         assert!(summary.contains(next), "{want:?}: {summary}");
         assert!(rows[0].starts_with("No part: "), "{rows:#?}");
         assert_eq!(design["canvases"][0]["visible"], true);
-        assert_eq!(design["params"], json!([]));
+        assert_eq!(crate::tests::only_views(&design), 1);
+        let sizes = design["params"].as_array().map_or(0, Vec::len);
+        assert!(summary.contains(&format!("only sketches of 1 view and {sizes} sizes.")));
     }
 }
 
@@ -209,7 +211,7 @@ fn deep(depth: &str, thickness: f64) -> (Value, String, Vec<String>, f64) {
 #[test]
 fn a_hole_deeper_than_the_typed_thickness_is_refused_with_both_numbers() {
     let (design, summary, rows, _) = deep("12 DEEP", 10.0);
-    assert_eq!(design["features"], json!([]), "no part");
+    assert!(crate::tests::only_views(&design) > 0, "no part");
     assert!(summary.contains("check the thickness"), "{summary}");
     assert_eq!(
         rows[0],

@@ -149,10 +149,18 @@ await test("a size that does not fit makes no part", WIDE, async (h) => {
   };
   await change(20, 25);
   await h.until(`${h.id("make-said")}.textContent.startsWith("No part can be made")`);
-  assert.equal(await visible(h, "make-save"), false);
+  // The same button saves what is there, and the name of the file says that it is no part (#201).
+  assert.match(await h.text("make-instead"), /^You can save the 2 views as sketches in true size and the \d+ sizes, .* It is no finished part/);
+  await fits(h, "does-not-fit");
+  await h.click("make-save");
+  const saved = await h.downloaded("NOT A FINISHED PART bar.sc");
+  assert.equal(saved.subarray(0, 2).toString(), "PK");
+  await h.until(`${h.id("make-done")}.checkVisibility()`);
+  assert.equal(await visible(h, "make-hidden"), false);
   await h.picture("does-not-fit");
   await change(25, 20);
   await h.until(`${h.id("make-said")}.textContent === "The part: 80 x 40 x 20 mm"`);
+  assert.equal(await h.text("make-instead"), "");
 });
 
 await test("an unknown unit is the first question", WIDE, async (h) => {

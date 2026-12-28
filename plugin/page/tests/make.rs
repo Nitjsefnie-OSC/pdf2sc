@@ -123,7 +123,7 @@ fn a_thickness_that_the_depth_of_a_hole_contradicts_makes_no_part() {
     assert_eq!(cannot["sizes"], json!([3, 2, 4]));
     let advice = cannot["advice"].as_str().unwrap();
     assert!(!advice.is_empty() && !advice.contains("web page"));
-    assert!(!save(&asked(&file), &[]).starts_with(b"PK"));
+    no_part(&file);
     // Just as deep: it goes through, and that is a point to check.
     set(&mut file["dimensions"][4], json!({"text": "8 DEEP"}));
     let can = said(&file);
@@ -142,7 +142,27 @@ fn a_size_that_does_not_fit_makes_no_part() {
     set(&mut file["dimensions"][2], wrong);
     let said = said(&file);
     assert_eq!(said["state"], "cannot", "{said}");
-    assert!(!save(&asked(&file), &[]).starts_with(b"PK"));
+    no_part(&file);
+    // Under the views lies the drawing, as large as they are: 4 points for a mm.
+    let design = design(&asked(&file), &picture());
+    let canvas = &design["canvases"][0];
+    assert_eq!(canvas["visible"], true);
+    let wide = file["drawing"]["page"]["width"].as_f64().unwrap() / 4.0;
+    assert!((canvas["width"].as_f64().unwrap() / wide - 1.0).abs() < 1e-9);
+}
+
+/// What is saved instead of a part has its views and sizes, says that it is none, and has as much as the page promises (#201).
+fn no_part(file: &Value) {
+    let instead = said(file)["instead"].clone();
+    let design = design(&asked(file), &[]);
+    let name = design["name"].as_str().unwrap();
+    assert!(name.starts_with("NOT A FINISHED PART"), "{name}");
+    let features = design["features"].as_array().unwrap();
+    assert!(features.iter().all(|f| f["type"] == "sketch"));
+    assert_eq!(instead["views"], json!(features.len()));
+    let sizes = design["params"].as_array().unwrap().len();
+    assert_eq!(instead["sizes"], json!(sizes));
+    assert!(sizes > 0 && !features.is_empty());
 }
 
 #[test]

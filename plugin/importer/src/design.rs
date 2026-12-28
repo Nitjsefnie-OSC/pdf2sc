@@ -1,8 +1,11 @@
-//! The new design: the part in its true size, with a picture of the page that is hidden; or without a part the picture and the
-//! drawing's lines as one sketch of construction lines, both on the plane XY and at the size of the paper, in mm.
+//! The new design: the part in its true size, with a picture of the page that is hidden; or without a part the picture, and on it
+//! the views as sketches in true size. When no view is found, the drawing's lines as one sketch at the size of the paper, in mm.
 //! Provenance: original code; the fields are those of SolidCraft's design format (docs/plugins.md, crates/doc, v0.75.0).
 
+use crate::kept::Kept;
+use crate::without::Without;
 use pdf2sc_plugin::mark::NAME;
+use pdf2sc_plugin::sketches::{Sketches, title};
 use pdf2sc_reader::Page;
 use pdf2sc_reader::picture::Picture;
 use serde_json::{Value, json};
@@ -31,14 +34,14 @@ fn base64(bytes: &[u8]) -> String {
 }
 
 /// Construction lines: they are no profile, so nobody makes a solid of them by accident.
-fn sketch(page: &Page, left: f64) -> Value {
+fn sketch(page: &Page, left: f64, mm: f64) -> Value {
     let mut points = vec![json!({"id": "origin", "pos": [0.0, 0.0], "fixed": true})];
     let mut curves = Vec::new();
     // The page has y down, the sketch y up.
     let mut point = |x: f64, y: f64| {
         let id = format!("p{}", points.len());
         points
-            .push(json!({"id": id, "pos": [x * MM + left, (page.height - y) * MM], "fixed": true}));
+            .push(json!({"id": id, "pos": [x * mm + left, (page.height - y) * mm], "fixed": true}));
         points.len() - 1
     };
     for (i, ([a, b], _)) in page.lines.iter().enumerate() {
@@ -50,7 +53,7 @@ fn sketch(page: &Page, left: f64) -> Value {
         let [x, y] = arc.centre;
         let c = point(x, y);
         if arc.sweep > TAU - 0.01 {
-            let (id, r) = (format!("c{}", i + 1), arc.radius * MM);
+            let (id, r) = (format!("c{}", i + 1), arc.radius * mm);
             curves.push(json!({"id": id, "type": "circle", "c": c, "r": r, "construction": true}));
         } else {
             // With y up the arc runs the other way round.
@@ -78,11 +81,25 @@ pub struct More {
     pub body: Option<String>,
     /// Where the part begins from the left, in mm. The sheet lies left of it.
     pub from: Option<f64>,
+    /// The views, when there is no part.
+    pub sketches: Option<Sketches>,
+    /// The name of the design. Without one it is called after the file.
+    pub title: String,
+}
+
+impl More {
+    /// There is no part: what is there instead. `name`: that of the drawing.
+    pub fn without(&mut self, there: Without, name: Option<&str>) -> Kept {
+        self.title = title(name);
+        self.params = there.params;
+        self.sketches = there.sketches;
+        there.kept
+    }
 }
 
 /// The picture, with the paper as wide as it is. What it has more in height than the page stands above it (mark.rs).
-fn canvas(p: &Picture, page: &Page, left: f64, seen: bool) -> Value {
-    let width = page.width * MM;
+fn canvas(p: &Picture, page: &Page, left: f64, mm: f64, seen: bool) -> Value {
+    let width = page.width * mm;
     let high = width * f64::from(p.pixels[1]) / f64::from(p.pixels[0]);
     json!({
         "id": 2, "name": NAME, "format": "png", "data": base64(&p.png), "pixels": p.pixels,
@@ -91,32 +108,37 @@ fn canvas(p: &Picture, page: &Page, left: f64, seen: bool) -> Value {
     })
 }
 
-/// Without a name of its own the design is called after the file. `page`: none when the sizes come from a saved file.
+/// `page`: none when the sizes come from a saved file.
 ///
 /// A finished part comes alone (#188): then the original is one picture, hidden, so that one eye in the browser shows it. Its
-/// lines would be a second one in another folder. Without a part the sheet is all there is, and it is shown with its lines.
+/// lines would be a second one in another folder. Without a part the sheet is shown, and its views as sketches at the same places;
+/// all its lines are a sketch too, which is hidden as long as there are views.
 pub fn design(page: Option<&Page>, picture: Option<&Picture>, more: &More) -> Value {
     let alone = more.body.is_some();
+    let views = more.sketches.as_ref();
+    let mm = views.map_or(MM, |s| s.by);
+    let its = views.map_or(Vec::new(), |s| s.features(FIRST));
     let mut features = Vec::new();
     let mut canvases = Vec::new();
     let mut hidden = Vec::new();
     if let Some(page) = page {
         let left = more.from.map_or(0.0, |x| x - APART - page.width * MM);
-        canvases.extend(picture.map(|p| canvas(p, page, left, !alone)));
+        canvases.extend(picture.map(|p| canvas(p, page, left, mm, !alone)));
         if !alone || picture.is_none() {
             let plane = json!({"type": "origin", "name": "XY"});
             features.push(json!({
-                "id": 1, "name": NAME, "type": "sketch", "plane": plane, "sketch": sketch(page, left),
+                "id": 1, "name": NAME, "type": "sketch", "plane": plane, "sketch": sketch(page, left, mm),
             }));
-            if alone {
+            if alone || views.is_some() {
                 hidden.push(1);
             }
         }
     }
-    features.extend(more.features.iter().cloned());
+    let added = more.features.len() + its.len();
+    features.extend(more.features.iter().cloned().chain(its));
     let mut out = json!({
-        "format": FORMAT, "name": "", "units": "mm", "params": more.params,
-        "next_id": FIRST + more.features.len() as u64, "features": features, "canvases": canvases,
+        "format": FORMAT, "name": more.title, "units": "mm", "params": more.params,
+        "next_id": FIRST + added as u64, "features": features, "canvases": canvases,
     });
     if let Some(body) = &more.body {
         out["reserved_body_names"] = json!([body]);

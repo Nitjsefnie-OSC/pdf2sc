@@ -78,6 +78,17 @@ impl Heap {
 
     /// Whether each end meets something else, as in the outline of a view. An arrow or a letter has loose ends.
     fn closed(&self) -> bool {
+        self.loose() == 0
+    }
+
+    /// Whether something in it goes around: a whole circle, or three lines or more that meet others at both ends. The lines of
+    /// a size do not, also when they are as wide as an outline.
+    pub fn goes_around(&self) -> bool {
+        self.arcs.iter().any(Arc::whole) || self.many() >= self.loose() + 3
+    }
+
+    /// How many lines and arcs have an end that meets nothing.
+    fn loose(&self) -> usize {
         let straight = self.lines.iter().map(|l| (vec![*l], [l.0, l.1]));
         let round = self.arcs.iter().filter(|c| !c.whole());
         let all: Vec<(Vec<Line>, [P; 2])> = straight
@@ -88,7 +99,8 @@ impl Heap {
             let mut pieces = others.flat_map(|(_, other)| &other.0);
             pieces.any(|l| from_line(p, *l) < TOUCH)
         };
-        (0..all.len()).all(|i| all[i].1.iter().all(|p| met(i, *p)))
+        let ends = |i: &usize| all[*i].1.iter().all(|p| met(*i, *p));
+        (0..all.len()).filter(|i| !ends(i)).count()
     }
 }
 

@@ -38,7 +38,7 @@ It uses the modules of the importer that make parameters, sketches and features 
 
 The plugin compares pictures of the finished part with the drawing, and the importer asks SolidCraft to build it. A web page has neither. What takes their place:
 
-1. **The plan against the drawing**, on each save, as in the importer ([168](168-pdf-to-part.md#how-the-part-is-looked-at)): which edges each view would show, compared with the lines of the sheet. When that fails there is no file.
+1. **The plan against the drawing**, on each save, as in the importer ([168](168-pdf-to-part.md#how-the-part-is-looked-at)): which edges each view would show, compared with the lines of the sheet. When that fails there is no part, and the file has [only its views and sizes](201-always-a-file.md).
 2. **SolidCraft against the plan**, only in CI: [test_saved.py](../../tools/roundtrip/test_saved.py) opens the files that a browser saved, and compares volume, box and holes with school arithmetic. It changes each size, and saves the design again.
 
 So a mistake of SolidCraft on one certain part would show only when the person opens it.

@@ -38,6 +38,7 @@ mod tests;
 mod unit;
 #[cfg(test)]
 mod unit_tests;
+mod without;
 mod words;
 
 use answers::{Answers, answered};
@@ -51,6 +52,7 @@ use report::Report;
 use serde_json::Value;
 use sizes::{Read, Source, read};
 use unit::Choice;
+use without::Without;
 
 /// What the person wants from a drawing: the fields of the form that SolidCraft shows before it opens one.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -114,6 +116,7 @@ fn built(
         features: made.features,
         body: Some(built.body.clone()),
         from: Some(built.solid.ends[0][0]),
+        ..More::default()
     };
     compare(host, &whole(&more), &built.body, &built.solid).map_err(|why| Why {
         more: format!("What it made was not kept: {why}."),
@@ -150,11 +153,18 @@ pub fn open(
     if let Ok(Some(choice)) = &choice {
         report.against.clone_from(&choice.against);
     }
-    let read = sizes.and_then(|sizes| read(&page, &sizes, &source, choice?.as_ref()));
+    let read = match (&sizes, &choice) {
+        (Ok(sizes), Ok(choice)) => read(&page, sizes, &source, choice.as_ref()),
+        (Err(why), _) | (_, Err(why)) => Err(why.clone()),
+    };
+    let without = || match (&sizes, &choice) {
+        (Ok(sizes), Ok(choice)) => without::without(&page, sizes, &source, choice.as_ref()),
+        _ => Without::default(),
+    };
     let mut more = More::default();
     let whole = |more: &More, picture| design(Some(&page), picture, more).to_string();
     match (read, want.then) {
-        (Err(why), _) => report.no_part(&why, None),
+        (Err(why), _) => report.no_part(&why, None, more.without(without(), Some(name))),
         (Ok(read), Then::Review) => {
             let said = report::Said::new(&read);
             match part::review(read) {
@@ -162,7 +172,9 @@ pub fn open(
                     report.review(&said, &params, &not);
                     more.params = params.all;
                 }
-                Err(why) => report.no_part(&why, Some(&said)),
+                Err(why) => {
+                    report.no_part(&why, Some(&said), more.without(without(), Some(name)));
+                }
             }
         }
         (Ok(read), Then::Model) => {
@@ -178,7 +190,9 @@ pub fn open(
                     report.part(&said, &built);
                     more = with;
                 }
-                Err(why) => report.no_part(&why, Some(&before)),
+                Err(why) => {
+                    report.no_part(&why, Some(&before), more.without(without(), Some(name)));
+                }
             }
         }
     }

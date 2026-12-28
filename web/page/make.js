@@ -190,6 +190,12 @@ function showPart() {
   list("make-assumed", assumed);
 }
 
+// There is something to save: the part, or its views and sizes when there is none (#201).
+const isThere = () => now?.state === "can" || Boolean(now?.instead);
+const NO_PART = "NOT A FINISHED PART";
+const many = (n, one) => (n ? [`${n === 1 ? `the ${one}` : `the ${n} ${one}s`}`] : []);
+const ofInstead = ({ views, unsure, sizes }) => `You can save ${[...many(views, "view").map((v) => `${v} as ${views === 1 ? "a sketch" : "sketches"} in true size`), ...many(sizes, "size")].join(" and ")}, to draw the part in SolidCraft. It is no finished part, and its name says so.${unsure ? ` The scale of ${unsure === views ? "the sketches" : `${unsure} of the sketches`} is not sure: ${unsure === 1 ? "it is" : "they are"} marked "check this:".` : ""}`;
+
 function show() {
   const { state } = now;
   const text = {
@@ -204,8 +210,9 @@ function show() {
   $("make-advice").textContent = state === "cannot" ? now.advice.replace(/^./, (c) => c.toUpperCase()) : "";
   $("make-ask").hidden = state !== "ask";
   $("make-part").hidden = state !== "can";
-  $("make-save").hidden = !["can", "ask"].includes(state);
-  $("make-save").disabled = state !== "can";
+  $("make-save").hidden = !(isThere() || state === "ask");
+  $("make-save").disabled = !isThere();
+  $("make-instead").textContent = now.instead ? ofInstead(now.instead) : "";
   $("make-to-size").hidden = !(state === "cannot" && now.sizes.length);
   $("make-done").hidden = true;
   showUnused();
@@ -243,10 +250,11 @@ async function save() {
   if (!(await closeForms()) || app.work !== work) return undefined;
   // Right after a change the page has not looked at it yet.
   if (write(work) !== asked) await look();
-  if (app.work !== work || now?.state !== "can") return undefined;
+  if (app.work !== work || !isThere()) return undefined;
+  const { instead } = now;
   const text = question();
   $("make-save").disabled = true;
-  $("make-said").textContent = "Making the part...";
+  $("make-said").textContent = instead ? "Making the file..." : "Making the part...";
   try {
     const picture = await drawingOf(page.bitmap, work.drawing, now.mark);
     const answer = await makeFile(text, picture);
@@ -255,7 +263,7 @@ async function save() {
       now = answer ?? { state: "unknown" };
       return show();
     }
-    const name = `${stem()}.sc`;
+    const name = `${instead ? `${NO_PART} ` : ""}${stem()}.sc`;
     download(new Blob([answer.bytes], { type: "application/octet-stream" }), name);
     // The page cannot open this file again. What the person checked or corrected in the steps is not saved with it.
     const kept = isKept();
@@ -263,6 +271,7 @@ async function save() {
     show();
     $("make-done").hidden = false;
     $("make-keep").hidden = kept;
+    $("make-hidden").hidden = Boolean(instead);
     $("make-name").textContent = name;
     return say("Saved. Open the file in SolidCraft.");
   } catch (e) {
@@ -282,7 +291,7 @@ export function startPart(fresh) {
   $("make-said").textContent = "Looking at the drawing...";
   $("make-said").className = "result";
   for (const id of ["make-ask", "make-part", "make-done", "make-save", "make-to-size", "make-unused"]) $(id).hidden = true;
-  $("make-advice").textContent = "";
+  for (const id of ["make-advice", "make-instead"]) $(id).textContent = "";
   look();
 }
 

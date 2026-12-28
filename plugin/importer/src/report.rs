@@ -63,8 +63,6 @@ pub struct Report {
     pub against: Option<Against>,
     /// The rows about the thickness that the person typed.
     pub typed: Vec<[String; 2]>,
-    /// Of a file of sizes that gives no part.
-    pub kept: Kept,
 }
 
 /// What was opened, and so where the person finds the drawing.
@@ -110,7 +108,6 @@ impl Report {
             from: if painted { From::Picture } else { From::Lines },
             against: None,
             typed: Vec::new(),
-            kept: Kept::default(),
         };
         if page.font_missing {
             out.add(
@@ -149,7 +146,6 @@ impl Report {
             from: From::File,
             against: None,
             typed: Vec::new(),
-            kept: Kept::default(),
         }
     }
 
@@ -277,8 +273,8 @@ impl Report {
         );
     }
 
-    /// The sheet is there, and no part: why, and what to do. `said`: when the sizes were read.
-    pub fn no_part(&mut self, why: &Why, said: Option<&Said>) {
+    /// The sheet is there, and no part: why, and what to do. `said`: when the sizes were read. `kept`: what is there instead.
+    pub fn no_part(&mut self, why: &Why, said: Option<&Said>, kept: Kept) {
         let (mut reason, next) = plain(&why.rule);
         let unread = unread(&self.asides);
         if reason == NO_THICKNESS && unread.iter().any(|t| is_thickness(t)) {
@@ -316,9 +312,12 @@ impl Report {
             self.add(LOOK, "about", &format!("Look here: {about}"), "");
         }
         self.typed();
-        let line_of_a_file = self.kept.line(next);
-        let not = std::mem::take(&mut self.kept.not);
-        self.left(&not);
+        for (code, row, more) in kept.rows() {
+            self.add(LOOK, code, &row, more);
+        }
+        if of_a_file {
+            self.left(&kept.not);
+        }
         // A size that was found and cannot be used can be the very one that the part needs.
         if let Some(said) = said {
             self.unused(said);
@@ -336,12 +335,13 @@ impl Report {
             )
         });
         self.summary = if of_a_file {
-            line_of_a_file
+            kept.line(next)
         } else {
             format!(
-                "{}There is no part yet.{line} Next: {}",
+                "{}{}{line} Next: {}",
                 self.page,
-                next.said()
+                kept.how(),
+                kept.next(next)
             )
         };
     }

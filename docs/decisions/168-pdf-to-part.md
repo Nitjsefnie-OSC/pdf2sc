@@ -17,7 +17,7 @@
 | a report with any point, also a mild one such as a picture on the page | its first line sends the person there |
 | the drill of a thread, when the note does not say it | the usual one, as in [62](62-tap-drill.md), and "check this:" |
 | the unit is not named | the likely one, by [the signs of the sheet](187-unit-from-the-sheet.md), and "check this:" at each size. The report asks it in one row for all sizes. When the signs disagree or are too few, there is no part |
-| the shape, the unit or a needed size is not found | no part. The sheet is shown, and the first row says why |
+| the shape, the unit or a needed size is not found | no part. The sheet is shown with [its views as sketches and its sizes](201-always-a-file.md), and the first row says why |
 
 The report always says that nobody has checked the part yet.
 
@@ -45,7 +45,7 @@ The released plugin compares pictures of the built part with the drawing. `evalu
 1. **The plan against the drawing.** The importer works out from its own plan which edges and outlines each view would show, and which of them are hidden. The rules of the released plugin (`look.rs`, `flat.rs`) compare them with the lines of the sheet.
 2. **SolidCraft against the plan.** SolidCraft builds the design aside. It has to be one body with the same box, each edge at a place where the plan has one, the same length of all edges, and about the same volume.
 
-If one of the two fails, there is no part, only the sheet and the reason. A shape whose edges are neither lines nor circles, such as two rounds that run across each other, cannot be worked out and is refused.
+If one of the two fails, there is no part, only the sheet, [its views and sizes](201-always-a-file.md) and the reason. A shape whose edges are neither lines nor circles, such as two rounds that run across each other, cannot be worked out and is refused.
 
 ## Where "Review first" is
 

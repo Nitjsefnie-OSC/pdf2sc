@@ -49,8 +49,8 @@ pub struct Params {
     values: Vec<f64>,
     /// Those that are marked "check this": the row of the report for each question, and all of it.
     pub checks: Vec<[String; 2]>,
-    /// How many are marked so: one size can have more than one question.
-    pub doubtful: usize,
+    /// All that is asked about each size that is marked so, by its number in the file. The drill of a thread is among them.
+    pub asked: BTreeMap<usize, Vec<String>>,
 }
 
 pub struct Built {
@@ -103,7 +103,7 @@ fn params(
         // A size that is no parameter has no value: a formula that needs one is found out.
         values: vec![f64::NAN; rows.len()],
         checks: Vec::new(),
-        doubtful: 0,
+        asked: BTreeMap::new(),
     };
     for (i, row) in rows.iter().enumerate() {
         if wanted.is_some_and(|w| !w.contains(&i)) {
@@ -136,9 +136,9 @@ fn params(
         let comment = if why.is_empty() {
             mark.to_string()
         } else {
-            out.doubtful += 1;
-            let whole: Vec<&str> = why.iter().map(|q| q.whole.as_str()).collect();
-            let whole = whole.join(" ");
+            let all: Vec<String> = why.iter().map(|q| q.whole.clone()).collect();
+            let whole = all.join(" ");
+            out.asked.insert(i, all);
             let name = call.args["name"].as_str().unwrap_or_default();
             // That the name of a section stands near it is asked only when nothing else is.
             let own = || why.iter().filter(|q| !q.of_all);

@@ -1,6 +1,6 @@
 # 189: The page saves a SolidCraft file
 
-**Status:** proposed in the pull request that adds this file, for [#189](https://github.com/mkinney/pdf2sc/issues/189). **Decided by the maintainer on 2026-12-28:** a hole without a word about its depth, on a part with one view, goes through and is marked "check this:". ([#207](https://github.com/mkinney/pdf2sc/pull/207)) Not done yet: a flat drawing with all lines of one kind (no center line) still gives no part in the importer, and the page asks whether the hole goes through ([#200](https://github.com/mkinney/pdf2sc/issues/200), point 4).
+**Status:** proposed in the pull request that adds this file, for [#189](https://github.com/mkinney/pdf2sc/issues/189). **Decided by the maintainer on 2026-12-28:** a hole without a word about its depth, on a part with one view, goes through and is marked "check this:". ([#207](https://github.com/mkinney/pdf2sc/pull/207))
 
 The person drops a PDF, answers what is missing, presses **Save for SolidCraft** and opens the file. No plugin is needed.
 
@@ -13,6 +13,7 @@ The same as when SolidCraft opens the PDF itself ([168](168-pdf-to-part.md#what-
 | a size that nobody has confirmed | its parameter begins with "not checked yet", and the page says it beside the button |
 | a size with a doubt (`judge.js`) | its parameter begins with "check this:" and the reason. The page lists it, and a press opens it |
 | a hole without a word about its depth, on a part with one view | it goes through, the page says so, and its size is marked "check this:". One view cannot show more, and with two views it stays a question |
+| the drill of a thread, when the note does not say it | the usual one, as in [62](62-tap-drill.md). The page lists it, and its size is marked "check this:" |
 | what stands on the drawing and is not in the part: a note, a tolerance at no size, a line without a number, a scale that does not fit | a list above the button, open, also beside each question but the first one, for a missing unit. Names, dates and captions are left away, as in the importer |
 | what the page did not find and took as usual | a list on the page, closed at first |
 

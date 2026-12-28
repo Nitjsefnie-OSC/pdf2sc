@@ -137,8 +137,8 @@ fn read(file: File, doubts: &Doubts) -> sizes::Read {
 }
 
 /// Says at each size that nobody has confirmed, and that is not sure either way, that it is not checked.
-fn unchecked(params: &mut part::Params, open: &[usize], doubts: &Doubts) {
-    let plain = open.iter().filter(|i| !doubts.contains_key(i));
+fn unchecked(params: &mut part::Params, open: &[usize]) {
+    let plain = open.iter().filter(|i| !params.asked.contains_key(i));
     let plain = plain.filter_map(|i| params.names.get(*i).cloned().flatten());
     let plain: BTreeSet<String> = plain.collect();
     for p in &mut params.all {
@@ -157,7 +157,7 @@ pub fn without(mut file: File, mut doubts: Doubts) -> Option<Without> {
     let title = title(file.drawing.file_name.as_deref());
     let mut params = part::review(read(file, &doubts)).ok().map(|r| r.0);
     if let Some(params) = &mut params {
-        unchecked(params, &open, &doubts);
+        unchecked(params, &open);
     }
     let params = params.map_or(Vec::new(), |p| p.all);
     let out = Without {
@@ -194,8 +194,9 @@ pub fn ready(mut file: File, mut doubts: Doubts) -> Result<Ready, Why> {
     })?;
     let name = |i: &usize| built.params.names.get(*i).cloned().flatten();
     let open: Vec<usize> = open.into_iter().filter(|i| name(i).is_some()).collect();
-    doubts.retain(|i, why| name(i).is_some() && !why.is_empty());
-    unchecked(&mut built.params, &open, &doubts);
+    // With what the importer's part.rs asks by itself, such as the drill of a thread.
+    let check = built.params.asked.clone();
+    unchecked(&mut built.params, &open);
     let [low, high] = built.solid.ends;
     let (by, sign, digits) = match unit {
         Some(Unit::Inch) => (25.4, "in", 4),
@@ -211,7 +212,7 @@ pub fn ready(mut file: File, mut doubts: Doubts) -> Result<Ready, Why> {
         built,
         sheet,
         open,
-        check: doubts,
+        check,
     })
 }
 

@@ -178,6 +178,27 @@ check("an assumed one is called so, and goes with its unit", () => {
   setUnit(got.work, "inch");
   assert.equal(got.work.drawing.general_tolerance, undefined);
 });
+check("a typed thickness is as thick as before in another unit, and the page says so (#206)", () => {
+  const { work } = page("60", { rows: usual() });
+  const typed10 = { ...structuredClone(work.dimensions[0]), id: "thick", name: "thickness", text: "10", value: 10, unit: "mm", tolerance: { upper: 0.1, lower: 0 }, points: [], read_by: { who: "person", name: null } };
+  const thick = structuredClone(typed10);
+  const drawn = () => work.dimensions.filter((d) => d !== thick).map((d) => [d.text, d.value]);
+  const before = drawn();
+  work.dimensions.push(thick);
+  assert.equal(setUnit(work, "inch"), " The thickness that you typed is as thick as before: 0.3937008 inch.");
+  assert.deepEqual([thick.text, thick.value, thick.unit, thick.tolerance], ["0.3937008", 0.3937008, "inch", { upper: 0.003937008, lower: 0 }]);
+  assert.deepEqual(drawn(), before, "the numbers of the drawing stay");
+  assert.equal(setUnit(work, "inch"), "", "the same unit again changes nothing");
+  assert.equal(setUnit(work, "mm"), " The thickness that you typed is as thick as before: 10 mm.");
+  assert.deepEqual(thick, typed10, "the way back gives what was typed");
+  // One that the page read on the drawing is a number of the drawing, and one without a unit says no other length.
+  for (const change of [{ read_by: { who: "reader", name: "x" } }, { unit: null }]) {
+    Object.assign(thick, structuredClone(typed10), change);
+    assert.equal(setUnit(work, "inch"), "");
+    assert.deepEqual([thick.value, thick.unit], [10, "inch"]);
+    setUnit(work, "mm");
+  }
+});
 check("a read one that names its unit goes with it, another one stays", () => {
   for (const [words, stays] of [["TOLERANCES ±0.2 mm", false], ["TOLERANCES ±0.2", true]]) {
     const got = page("60", { notes: [[words, 480, 60]] });

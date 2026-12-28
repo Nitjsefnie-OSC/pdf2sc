@@ -218,7 +218,7 @@ impl Report {
         let sizes = params.all.len();
         // A unit from the last drawing can still be chosen, so this stands in the first line. All sizes are doubtful then, and
         // there is no room to say both.
-        let doubt = match (self.against.take(), params.doubtful) {
+        let doubt = match (self.against.take(), params.asked.len()) {
             (Some(against), _) => format!(" {} Check each size.", against.line),
             (None, 0) => String::new(),
             (None, 1) => format!(" 1 of its {sizes} sizes is doubtful: look for \"Check\" below."),

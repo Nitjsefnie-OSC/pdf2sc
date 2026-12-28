@@ -174,11 +174,14 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
         }
         if kind == Kind::Length && place.circle.is_some() {
             kind = Kind::Diameter;
-            if place.pair.is_none() {
-                main.others.push(format!("R{}", main.text));
+            // A text that was not read has no number that a sign could stand before (#206).
+            if !main.is_unread() {
+                if place.pair.is_none() {
+                    main.others.push(format!("R{}", main.text));
+                }
+                main.text.insert(0, 'Ø');
+                main.doubt(Doubt::NoSign);
             }
-            main.text.insert(0, 'Ø');
-            main.doubt(Doubt::NoSign);
         }
         fits = whole.fits(&mut main, &mut place);
         points = points_of(kind, &place, whole.drawn, whole.ground);

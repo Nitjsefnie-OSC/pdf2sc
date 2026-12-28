@@ -295,3 +295,30 @@ fn a_hole_that_the_drawing_leaves_open_is_refused_with_its_reason() {
         assert!(text.contains(words), "{words}: {text}");
     }
 }
+
+/// All lines of a PDF are of one kind: a hole without a word about its depth goes through, and that is said (#200, #207). One
+/// with such a word stays what it is, and in a picture it is still a question (#31, above).
+#[test]
+fn a_hole_of_a_pdf_without_a_word_about_its_depth_goes_through() {
+    let of_a_pdf = |words: Value| {
+        bored(|f| {
+            f["drawing"]["kind"] = json!("pdf");
+            f["drawing"]["page"]["unit"] = json!("pt");
+            size(f, "Ø20")["words"] = words.clone();
+        })
+    };
+    let told = "goes through: nothing beside its size says so, and its one view shows no depth";
+    let text = of_a_pdf(json!(null));
+    assert!(text.starts_with("Will be built: "), "{text}");
+    assert_eq!(text.matches(told).count(), 1, "{text}");
+    let text = of_a_pdf(json!("THRU"));
+    assert!(text.starts_with("Will be built: "), "{text}");
+    assert!(!text.contains(told), "{text}");
+    for words in ["BLIND", "COUNTERBORE", "NOT THRU"] {
+        let text = of_a_pdf(json!(words));
+        assert!(
+            text.starts_with("The part cannot be built: "),
+            "{words}: {text}"
+        );
+    }
+}

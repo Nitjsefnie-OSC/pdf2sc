@@ -5,14 +5,12 @@
 
 use crate::build::Stop;
 use crate::build::deep::depth_of;
-use crate::build::flat::{THICKNESS, is_thickness};
+use crate::build::flat::{NOT_ONE_OUTLINE, THICKNESS, says_thickness};
 use crate::build::given::ANGLE;
 use crate::build::places::NO_SIZE;
 use crate::build::plan::{Which, plan_with};
 use crate::fields::{New, nothing};
 use crate::file::{Dimension, File, Kind, ReadBy, Unit, Who};
-use crate::general::Role;
-use crate::holds::role;
 use crate::measure::tidy;
 
 pub const ONE_VIEW: &str = "only one view";
@@ -33,10 +31,9 @@ fn stops(file: &File) -> Option<Stop> {
     plan_with(file, Which::None).err()
 }
 
-/// Whether a size says how thick the part is. One that is only for reference does not count.
+/// Whether a size says how thick the part is.
 pub fn has_thickness(file: &File) -> bool {
-    let counts = |d: &Dimension| is_thickness(d) && !matches!(role(d), Some(Role::Reference));
-    file.dimensions.iter().any(counts)
+    file.dimensions.iter().any(says_thickness)
 }
 
 /// How thick the part is, as a size that no view shows. `mm`: what the person typed.
@@ -158,9 +155,14 @@ pub fn missing(file: &mut File) -> Result<Missing, Stop> {
     if thickness {
         file.dimensions.pop();
     }
+    // Only the thickness that was tried made a flat part of these lines. They are none, and the angle is the reason.
+    let real = |why: Stop| {
+        let tried = stop.rule == ANGLE && why.rule == NOT_ONE_OUTLINE;
+        if tried { stop } else { why }
+    };
     Ok(Missing {
         thickness,
-        middle: middle?,
+        middle: middle.map_err(real)?,
     })
 }
 

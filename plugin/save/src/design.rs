@@ -35,7 +35,7 @@ impl Paper {
         } else {
             (page.width, page.height)
         };
-        let mm = match page._unit {
+        let mm = match page.unit {
             PageUnit::Pt => 25.4 / 72.0,
             PageUnit::Px => LONG / wide.max(high),
         };

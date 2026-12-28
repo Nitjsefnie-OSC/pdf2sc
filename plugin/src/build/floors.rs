@@ -144,6 +144,12 @@ pub fn depth_of(
 /// How a text of `assumed` ends when a hole goes through and the person should say whether it does.
 pub const NOT_SHOWN: &str = "its one view shows no depth";
 pub const AS_DEEP: &str = "it is as deep as the part is thick there";
+/// What is taken for a hole of a part with one view when nothing beside its size says how deep it is (#207).
+pub fn taken_through(given: &Given) -> String {
+    let hole = given.name();
+    format!("the hole {hole} goes through: nothing beside its size says so, and {NOT_SHOWN}")
+}
+
 /// The depth of a hole and the thickness that the person typed do not go together: one of the two is wrong.
 pub const TOO_DEEP: &str = "a hole that is deeper than the part is thick";
 /// The same with a thickness that the views show.

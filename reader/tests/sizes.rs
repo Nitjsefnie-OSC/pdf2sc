@@ -328,3 +328,14 @@ fn a_page_that_takes_too_long_is_refused() {
     let page = with(&(two() + &lines)).read().unwrap();
     assert_eq!(page.sizes().unwrap_err(), Refusal::Crowded);
 }
+
+/// No sign is put before a text at a hole that was not read (#206).
+#[test]
+fn what_cannot_be_read_at_a_hole_stays_as_it_stands() {
+    for said in ["\\33012 C'BORE X 15 DEEP", "M12 X 1.75 X 20 DEEP"] {
+        let all = read(&leader(said, 100.0, 200.0, 12.0));
+        let hole = one(&all, &said.replace("\\330", "Ø"));
+        assert_eq!((hole.kind, hole.value), (Kind::Diameter, None));
+        assert!(hole.others.is_empty() && !hole.sure(), "{hole:?}");
+    }
+}

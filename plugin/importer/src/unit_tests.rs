@@ -98,7 +98,7 @@ fn a_likely_unit_is_to_be_checked_at_each_size() {
         assert!(row.chars().count() <= ROW, "{row}");
         let params = part(read).unwrap_or_else(|w| panic!("{}", w.rule)).params;
         if likely {
-            assert_eq!(params.doubtful, params.all.len(), "{name}");
+            assert_eq!(params.asked.len(), params.all.len(), "{name}");
         }
         let empty = params.checks.iter().any(|c| c[0].ends_with(": "));
         assert!(!empty, "{name}: {:?}", params.checks);

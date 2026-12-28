@@ -172,6 +172,21 @@ fn the_shop_sheet_needs_no_answer() {
     assert_eq!(can["state"], "can", "{can}");
     assert_eq!(can["measures"], "5 x 1.75 x 3 in");
     assert_eq!(can["open"], json!([]));
+    // The drawing does not say the drill of its thread: that is a point to check, also before anybody has looked (#206).
+    let all = file["dimensions"].as_array().unwrap();
+    let thread = all.iter().position(|d| d["about"] == "thread").unwrap();
+    let drill = |said: &Value| {
+        let mut all = said["check"].as_array().unwrap().iter();
+        let its = all.find(|c| c["size"] == thread);
+        its.is_some_and(|c| c["why"].to_string().contains("does not say the drill"))
+    };
+    assert!(drill(&can), "{can}");
+    let mut unseen = file.clone();
+    unseen["dimensions"][thread]["confirmed"] = json!(false);
+    assert!(drill(&said(&unseen)));
+    let its = design(&asked(&unseen), &[]);
+    assert_eq!(marked(&its, "check this: The drawing does not say"), 1);
+    assert_eq!(marked(&its, "not checked yet"), 0);
     // A size that nobody has looked at does not stop it, and says so.
     let of_part = |d: &Value| d["kind"] == "length" && d["reference"] != true;
     let all = file["dimensions"].as_array().unwrap();
@@ -234,4 +249,49 @@ fn a_ring_whose_side_view_shows_no_bore_is_one_question_and_then_a_part() {
     assert_eq!(part["state"], "can", "{part}");
     let design = design(&asked(&file), &[]);
     assert_eq!(design["params"].as_array().unwrap().len(), 3);
+}
+
+/// Without a center line the flat builder makes the part, and the page has nothing to ask about its hole either (#200).
+#[test]
+fn a_hole_of_a_flat_sheet_is_a_size_to_check_and_no_question() {
+    let text = include_str!("../../../format/examples/flat-holes.pdf2sc.json");
+    let mut file: Value = serde_json::from_str(text).unwrap();
+    let sizes = file["dimensions"].as_array().unwrap();
+    let n = sizes.iter().position(|d| d["text"] == "Ø20").unwrap();
+    file["dimensions"][n]["words"] = json!(null);
+    is(&said(&file), "ask", "through"); // a picture
+    file["drawing"]["kind"] = json!("pdf");
+    file["drawing"]["page"]["unit"] = json!("pt");
+    let can = said(&file);
+    assert_eq!(can["state"], "can", "{can}");
+    assert_eq!(can["check"].as_array().unwrap().len(), 1, "{can}");
+    assert_eq!(can["check"][0]["size"], n);
+    let design = design(&asked(&file), &[]);
+    assert_eq!(marked(&design, "check this: "), 1);
+}
+
+/// Its outline goes by an angle. A thickness that is only for reference does not count, so the page asks for it (#200).
+#[test]
+fn a_flat_part_with_an_angle_is_asked_for_its_thickness() {
+    let text = include_str!("../../../format/examples/flat-plate.pdf2sc.json");
+    let mut file: Value = serde_json::from_str(text).unwrap();
+    assert_eq!(said(&file)["state"], "can");
+    let sizes = file["dimensions"].as_array_mut().unwrap();
+    let own = sizes.iter_mut().find(|d| d["name"] == "thickness");
+    own.unwrap()["role"] = json!("reference");
+    is(&said(&file), "ask", "thickness");
+    thick(&mut file);
+    let can = said(&file);
+    assert_eq!(can["measures"], "80 x 58 x 8 mm", "{can}");
+}
+
+/// The page could not read a number in what stands at a hole: the reason quotes it as the drawing has it (#206).
+#[test]
+fn a_size_without_a_number_is_named_by_its_words() {
+    let mut file = answered();
+    let its = json!({"text": null, "value": null, "words": "Ø12 C'BORE X 15 DEEP"});
+    set(&mut file["dimensions"][2], its);
+    let cannot = said(&file);
+    is(&cannot, "cannot", "a size without a number");
+    assert_eq!(cannot["about"], "Ø12 C'BORE X 15 DEEP");
 }

@@ -70,7 +70,7 @@ impl Without {
             let gone = params.names.iter().zip(&kinds).filter(|(n, _)| n.is_none());
             let not = gone.zip(not).filter(|((_, kind), _)| **kind != Kind::Note);
             out.kept.there = params.all.len();
-            out.kept.doubtful = params.doubtful;
+            out.kept.doubtful = params.asked.len();
             out.kept.not = not.map(|(_, text)| text).collect();
             out.params = params.all;
         }

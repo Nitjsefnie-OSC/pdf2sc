@@ -117,7 +117,8 @@ async function choose({ words, projection, unit }) {
   if (!(await closeForms()) || app.work !== work) return;
   answer(() => {
     if (unit) {
-      setUnit(work, unit);
+      const kept = setUnit(work, unit);
+      if (kept) say(kept.trim());
       work.drawing.unit_from = "person";
       remember(unit);
     }

@@ -41,6 +41,13 @@ assert.deepEqual(says(hole([".500 DRILL .75 DEEP"])).sort(), [["diameter", 0.5, 
 // Without a line the word tells it all the same.
 assert.deepEqual(says(page(SHEET, { texts: [text("DRILL .250", 100, 200)] })), [["diameter", 0.25, 1, true]], "a drill without a line");
 
+// What the page cannot read at a hole has no number, and is shown as it stands there: never as Ønull (#206).
+for (const t of ["Ø12 C'BORE X 15 DEEP", "M12 X 1.75 X 20 DEEP"]) {
+  const [s] = found(hole([t]));
+  assert.deepEqual([s.kind, s.text, s.value, s.words, s.look], ["diameter", null, null, t, true], t);
+  assert.ok(!JSON.stringify(s).includes("null\""), `${t}: ${JSON.stringify(s)}`);
+}
+
 // The same words in a row of their own above the number, or beside it.
 for (const rows of [["Reamed", ".500 THRU"], ["DRILL", ".500"], ["DRILL & REAM", ".500 ±.001"]]) {
   const got = hole(rows);

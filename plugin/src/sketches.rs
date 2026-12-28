@@ -8,7 +8,7 @@ use crate::build::page::{Arc, Group, Line, P, bounds, circle, dist, outlines};
 use crate::build::pictures::is_picture;
 use crate::build::views::{at_places, marks, owners};
 use crate::build::{Given, frame::without_frame, scale::scale};
-use crate::file::{Drawing, File, Kind, PageUnit};
+use crate::file::{Drawing, File, Kind};
 use crate::short;
 use crate::unit::is_known;
 use serde_json::{Value, json};
@@ -94,9 +94,8 @@ fn by_title(drawing: &Drawing) -> Option<f64> {
     let (paper, part) = said.split_once([':', '/'])?;
     let number = |t: &str| t.trim().replace(',', ".").parse::<f64>().ok();
     let (paper, part) = (number(paper)?, number(part)?);
-    let is_paper = matches!(drawing.page._unit, PageUnit::Pt);
     let by = POINT * part / paper;
-    (is_paper && paper > 0.0 && (1e-4..1e4).contains(&by)).then_some(by)
+    (!drawing.is_picture() && paper > 0.0 && (1e-4..1e4).contains(&by)).then_some(by)
 }
 
 /// The kind of line of the outlines; when no size points at one, the widest.

@@ -259,19 +259,18 @@ export function showReading() {
   }
 }
 
-// Sets the scale as the person chose. Returns what is in the way, or null.
+// Sets the scale as the person chose. Returns {wrong: what is in the way} or {said}.
 function use(which) {
   const { work, reading } = app;
   const { scale } = reading.result;
   // For a scan the button names the unit that is chosen, and changes nothing about it.
-  if (scale.state === "unit" && !reading.result.scan) {
-    setUnit(work, scale.unit);
-    work.drawing.unit_from = "person";
-  }
+  const its = scale.state === "unit" && !reading.result.scan;
+  const kept = its ? setUnit(work, scale.unit) : "";
+  if (its) work.drawing.unit_from = "person";
   app.said = scale.said ?? null;
   const done = which === "lines" ? useLines(work) : useWords(work);
   if (done && reading.result.scan && which === "words") work.drawing.title_block.scale ??= short(scale.said.text);
-  return done ? null : "With this scale the part is too large or too small for this page. Mark a known length below.";
+  return done ? { said: `The scale is set.${kept}` } : { wrong: `With this scale the part is too large or too small for this page. Mark a known length below.${kept}` };
 }
 
 // The list in three parts: what needs a look, what fits, what is confirmed. null: all was marked by hand, and is confirmed.
@@ -383,13 +382,13 @@ async function byHand(shown) {
 export function startProposals(on) {
   for (const which of ["lines", "words"]) {
     $(`use-${which}`).onclick = () => {
-      const wrong = use(which);
+      const { wrong, said } = use(which);
       if (wrong) {
         say(wrong, true);
         return $("set-scale").focus();
       }
       on.scale();
-      say("The scale is set.");
+      say(said);
       return $("to-2").focus();
     };
   }

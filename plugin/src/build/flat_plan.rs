@@ -18,24 +18,37 @@ use super::views::Chosen;
 use super::{Given, Res, stop};
 use crate::file::File;
 
-/// CENTERED beside a length has to be true in the part: its two ends lie evenly about the middle of the outline, as far as
-/// the rounding of the sizes lets anybody say. `truth`: the corners and the holes, by the sizes.
+/// CENTERED beside a length has to be true in the part, as far as the rounding of the sizes lets anybody say: its two ends
+/// lie evenly about the middle of the outline, or it goes from an edge to a hole, and that hole is in the middle. `truth`:
+/// the corners and the holes, by the sizes.
 pub fn in_the_middle(s: &Given, net: &Net, truth: &[P], (tie, known): &(Tie, Known)) -> Res<()> {
     let (Some(word), &Tie::Level(k, from, to)) = (&s.centered, tie) else {
         return Ok(());
     };
-    let ends = [from, to].map(|level| truth[net.corner_on(k, level)][k]);
+    let on = [from, to].map(|level| net.corner_on(k, level));
+    let ends = on.map(|i| truth[i][k]);
     let along = || truth[..net.sides].iter().map(|p| p[k]);
     let whole = along().fold(f64::INFINITY, f64::min) + along().fold(f64::NEG_INFINITY, f64::max);
-    let off = (ends[0] + ends[1] - whole).abs() / 2.0;
-    if off <= known.slack + net.slack(tie) + AGREE {
+    let off = |a: f64, b: f64| (a + b - whole).abs() / 2.0;
+    let length = off(ends[0], ends[1]);
+    // Where an edge stands too, or from one hole to another, nobody can say that the word is about the hole.
+    let hole = match on.map(|i| i >= net.sides) {
+        [true, false] => Some(off(ends[0], ends[0])),
+        [false, true] => Some(off(ends[1], ends[1])),
+        _ => None,
+    };
+    if hole.map_or(length, |h| h.min(length)) <= known.slack + net.slack(tie) + AGREE {
         return Ok(());
     }
-    let off = crate::measure::tidy(off, 3);
-    let about = format!(
-        "\"{word}\" beside {}, which is {off} mm off the middle",
-        s.name()
+    let mm = |off: f64| crate::measure::tidy(off, 3);
+    let mut about = format!(
+        "\"{word}\" beside {}, which is {} mm off the middle",
+        s.name(),
+        mm(length)
     );
+    if let Some(hole) = hole {
+        about += &format!(", and its hole {} mm", mm(hole));
+    }
     Err(stop(MIDDLE, &about))
 }
 

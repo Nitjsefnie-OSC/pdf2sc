@@ -3,7 +3,7 @@
 // Workers, R2 and Turnstile. The limits: limits.js. What we promise: docs/send.md.
 
 import { fits, keysOf, kindOf, newCode, readCode, readForm, Refused, ROLES } from "./check.js";
-import { DAY_MS, KEEP_DAYS, MAX_FILE, MAX_FORM } from "./limits.js";
+import { DAY_MS, KEEP_DAYS, MAX_FILE, MAX_FORM, MAX_REFUSED } from "./limits.js";
 
 export { Counter } from "./counter.js";
 
@@ -83,7 +83,22 @@ const NOT_BEGUN = {
   unknown: [404, "This sending is not known."],
   twice: [409, "This file came already."],
   size: [400, "The file has another size than the form said."],
+  large: [413, "A file is larger than 25 MB."],
 };
+
+// Reads what is still to come of a refused file and keeps nothing of it. The server closes the connection when the answer
+// goes out before that, and then the sender sees now and then a broken connection in place of the answer. In large
+// pieces, because the Free plan gives a request 10 ms of computing time.
+async function readRest(body) {
+  if (!body) return;
+  const reader = body.getReader({ mode: "byob" });
+  let piece = new Uint8Array(1024 * 1024);
+  for (let read = 0; read < MAX_REFUSED; read += piece.length) {
+    const { value, done } = await reader.readAtLeast(piece.buffer.byteLength, new Uint8Array(piece.buffer));
+    if (done) return;
+    piece = value;
+  }
+}
 
 async function takeFile(request, env, ip, role) {
   mustBeOpen(env); // before the counter is asked
@@ -93,9 +108,11 @@ async function takeFile(request, env, ip, role) {
   if (!code) throw new Refused(...NOT_BEGUN.unknown);
   if (!/^\d{1,12}$/.test(said)) throw new Refused(411, "The size of the file is missing.");
   const size = Number(said);
-  if (size > MAX_FILE) throw new Refused(413, "A file is larger than 25 MB.");
-  const state = await counter(env).begin(code, role, size);
-  if (state !== "ok") throw new Refused(...NOT_BEGUN[state]);
+  const state = size > MAX_FILE ? "large" : await counter(env).begin(code, role, size);
+  if (state !== "ok") {
+    await readRest(request.body);
+    throw new Refused(...NOT_BEGUN[state]);
+  }
   const key = `sent/${code}/${role}`;
   let here = false;
   try {

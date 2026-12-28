@@ -74,6 +74,7 @@ pub fn thick(file: &mut File, mm: f64) {
         other_readings: Vec::new(),
         corrected_from: None,
         confirmed: true,
+        in_the_middle: false,
     });
 }
 
@@ -93,7 +94,7 @@ fn in_the_middle(file: &mut File) -> Option<Vec<usize>> {
     let can = |d: &Dimension| {
         let kind = d.kind == Kind::Length || d.kind == Kind::Diameter && d.count <= 1.0;
         let said = d.words.as_deref().unwrap_or("").contains(MIDDLE);
-        kind && !said && !d.points.is_empty() && d.role.is_none()
+        kind && !said && !d.in_the_middle && !d.points.is_empty() && d.role.is_none()
     };
     let all = file.dimensions.iter().enumerate();
     let all: Vec<usize> = all.filter(|(_, d)| can(d)).map(|(i, _)| i).collect();

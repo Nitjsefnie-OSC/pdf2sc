@@ -12,6 +12,7 @@ use pdf2sc_plugin::build::given::{ANGLE, Turn};
 use pdf2sc_plugin::build::num::{named, sizes_in};
 use pdf2sc_plugin::build::places::NO_SIZE;
 use pdf2sc_plugin::build::scale::on_part;
+use pdf2sc_plugin::build::true_scale::no_scale_in_two;
 use pdf2sc_plugin::build::walls::NO_DEPTH_AT_ALL;
 use pdf2sc_plugin::file::{self, File, Kind, Refused};
 use pdf2sc_plugin::mark;
@@ -19,7 +20,7 @@ use pdf2sc_plugin::short;
 use pdf2sc_save::{Ready, Without, ready, without};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// What the page hands over: the file of dimensions, and why it is not sure about a size, by its number from 0.
 #[derive(Deserialize)]
@@ -36,9 +37,28 @@ struct Asked {
     /// What else stands on the drawing and is in no size. What stands close to a size is in its words.
     #[serde(default)]
     texts: Vec<String>,
+    /// The four corners of each of them.
+    #[serde(default)]
+    boxes: Vec<Vec<[f64; 2]>>,
     /// The ends of the dimension lines without a number. None when the page has not read the drawing itself.
     #[serde(default)]
     unread: Option<Vec<[[f64; 2]; 2]>>,
+    /// The sizes beside which the drawing says how often they are there, also once, by their numbers from 0.
+    #[serde(default)]
+    counted: BTreeSet<usize>,
+}
+
+impl Asked {
+    /// What the page has read on the drawing and what is in no file.
+    fn seen(&self, file: &mut File) {
+        file.texts.clone_from(&self.texts);
+        file.unread.clone_from(&self.unread);
+        file.counted.clone_from(&self.counted);
+        let boxes = self.boxes.iter().map(Vec::as_slice);
+        let texts = self.texts.iter().map(String::as_str).zip(boxes);
+        file.texts
+            .extend(no_scale_in_two(&texts.collect::<Vec<_>>()));
+    }
 }
 
 fn cannot(rule: &str, about: String, advice: String, sizes: &[usize]) -> Value {
@@ -173,8 +193,7 @@ fn made(bytes: &[u8]) -> Result<Ready, Value> {
     };
     let asked: Asked = serde_json::from_slice(bytes).map_err(nothing)?;
     let mut file = opened(&asked.file)?;
-    file.texts.clone_from(&asked.texts);
-    file.unread.clone_from(&asked.unread);
+    asked.seen(&mut file);
     let middle = !asked.not_in_the_middle;
     if file.dimensions.is_empty() {
         return Err(json!({"state": "open"}));
@@ -184,7 +203,7 @@ fn made(bytes: &[u8]) -> Result<Ready, Value> {
     }
     let as_it_is = file::read(asked.file.to_string().as_bytes());
     let mut as_it_is = as_it_is.map_err(|_| json!({"state": "open"}))?;
-    (as_it_is.texts, as_it_is.unread) = (asked.texts, asked.unread);
+    asked.seen(&mut as_it_is);
     ready(as_it_is, asked.doubts, asked.against_unit, middle)
         .map_err(|why| cannot(&why.rule, why.about, why.more, &[]))
 }

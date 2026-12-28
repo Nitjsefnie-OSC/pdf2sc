@@ -59,7 +59,7 @@ pub mod strokes;
 pub mod thread_table;
 pub mod threads;
 pub mod tolerances;
-mod true_scale;
+pub mod true_scale;
 pub mod turned;
 pub mod unplaced;
 pub mod unseen;

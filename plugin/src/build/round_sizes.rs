@@ -78,6 +78,7 @@ impl Solver<'_> {
                     view,
                     size: s.size,
                     many: all.iter().filter(its).count(),
+                    radius: a.radius,
                 };
                 return Err(Stop {
                     open: Some(open.into()),

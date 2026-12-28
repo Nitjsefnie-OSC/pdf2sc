@@ -1,0 +1,41 @@
+//! The sizes that stand on a drawing and that no part can go by. They still say that the drawing has a size there (#201).
+//! Provenance: original code. The rules are docs/decisions/201-assumed.md.
+
+use crate::build::flat::is_thickness;
+use crate::build::given::Turn;
+use crate::file::{Dimension, File, Kind};
+
+#[derive(Clone, Debug)]
+pub struct Unusable {
+    pub kind: Kind,
+    pub text: String,
+    /// In mm. None when the number can be another one.
+    pub value: Option<f64>,
+    /// None when no line was found.
+    pub points: Vec<[f64; 2]>,
+}
+
+/// The sizes that the importer left out, and those in the file without a number or a line: some of these stop no part, such as one
+/// for reference.
+pub fn unusable(file: &File, turn: &Turn) -> Vec<Unusable> {
+    let bare = |d: &&Dimension| {
+        let lost = d.value.is_none() || d.kind == Kind::Length && d.points.is_empty();
+        d.kind != Kind::Note && lost && !is_thickness(d)
+    };
+    let by = |d: &Dimension| d.unit.or(file.drawing.unit).map(|u| u.factor());
+    let own = file.dimensions.iter().filter(bare).map(|d| Unusable {
+        kind: d.kind,
+        text: d.text.clone().unwrap_or_default(),
+        value: d
+            .value
+            .filter(|_| d.other_readings.is_empty())
+            .and_then(|v| Some(v * by(d)?)),
+        points: d.points.clone(),
+    });
+    let all = own.chain(file.unusable.iter().cloned());
+    all.map(|u| Unusable {
+        points: u.points.iter().map(|p| turn.at(*p)).collect(),
+        ..u
+    })
+    .collect()
+}

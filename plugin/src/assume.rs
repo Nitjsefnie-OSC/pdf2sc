@@ -6,11 +6,11 @@
 use crate::build::Stop;
 use crate::build::lack::Lack;
 use crate::build::plan::{Which, plan_with};
-use crate::fields::New;
 use crate::file::File;
 
-/// The word at a hole that is drawn in the middle, and no text says it.
-pub const AS_DRAWN: &str = "CENTERED AS DRAWN";
+/// What stands for the word CENTERED at a hole that was put into the middle without one. No word of a drawing becomes this: those
+/// that the builder takes for CENTERED are in capital letters (given.rs).
+pub const AS_DRAWN: &str = "drawn in the middle";
 
 /// So many things are taken for one part, and no more: nobody would check them all.
 const MOST: usize = 40;
@@ -18,7 +18,7 @@ const MOST: usize = 40;
 /// What was in the file before.
 enum Before {
     Count(f64),
-    Words(New<String>),
+    Elsewhere,
 }
 
 /// One thing that the drawing does not say.
@@ -35,14 +35,12 @@ fn take(file: &mut File, lack: Lack) -> Option<Taken> {
     Some(match lack {
         Lack::Not(_) => return None,
         Lack::Middle(size) => {
-            let words = &mut file.dimensions[size].words;
-            let said = words.as_deref().filter(|w| !w.is_empty());
-            let now = said.map_or_else(|| AS_DRAWN.into(), |w| format!("{w}, {AS_DRAWN}"));
+            file.dimensions[size].in_the_middle = true;
             Taken {
                 size,
                 ask: "is it in the middle?".into(),
                 whole: "No text says where this hole is. It is drawn in the middle of its view, and was put there.".into(),
-                before: Before::Words(std::mem::replace(words, New::says(now))),
+                before: Before::Elsewhere,
             }
         }
         Lack::Equal(size, many) => Taken {
@@ -88,7 +86,7 @@ pub fn undo(file: &mut File, taken: Vec<Taken>) {
     for t in taken.into_iter().rev() {
         match t.before {
             Before::Count(count) => file.dimensions[t.size].count = count,
-            Before::Words(words) => file.dimensions[t.size].words = words,
+            Before::Elsewhere => file.dimensions[t.size].in_the_middle = false,
         }
     }
 }

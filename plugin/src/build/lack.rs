@@ -5,18 +5,21 @@
 
 use super::counts::counts;
 use super::given::{Sizes, Turn};
-use super::page::{P, View, near};
-use super::true_scale::{is_against, not_in_scale};
-use super::unplaced::own;
+use super::page::{Arc, P, View, circle, dist, near};
+use super::true_scale::{is_against, is_no_scale, mm_per_point, not_in_scale};
+use super::unplaced::{EQUAL, own};
 use super::{Given, Stop};
 use crate::assume::AS_DRAWN;
 use crate::file::{File, Kind};
 use crate::short;
+use crate::unusable::{Unusable, unusable};
 
 /// Points: how far the middle of a hole may be from that of its view, as for the word CENTERED.
 const EVEN: f64 = 0.2;
 /// Points: two places that are one.
 const SAME: f64 = 0.5;
+/// Points: how far a mark or the end of a line may be from the round that it is about, as in unplaced.rs.
+const MARKED: f64 = 1.0;
 
 /// What has no size, in the view with this number.
 #[derive(Clone, Debug, PartialEq)]
@@ -28,6 +31,8 @@ pub enum Open {
         view: usize,
         size: usize,
         many: usize,
+        /// On the paper.
+        radius: f64,
     },
 }
 
@@ -46,6 +51,8 @@ struct Sheet<'a> {
     sizes: Vec<&'a Given>,
     /// The dimension lines without a number that could be read.
     unread: Option<Vec<[P; 2]>>,
+    /// The sizes that no part can go by.
+    unusable: Vec<Unusable>,
     file: &'a File,
 }
 
@@ -75,6 +82,7 @@ pub fn with_lack(
             let turned = all.iter().map(|l| l.map(|p| turn.at(p)));
             turned.collect()
         }),
+        unusable: unusable(file, turn),
         file,
     };
     stop.lack = match sheet.lack(&open) {
@@ -98,8 +106,9 @@ impl Sheet<'_> {
         let sizes = self.file.dimensions.iter();
         let texts = sizes.flat_map(|d| d.text.iter().chain(d.words.iter()));
         let scale = &self.file.drawing.title_block.scale;
-        let mut all = texts.chain(&self.file.texts).chain(scale);
-        all.find(|t| is_against(t))
+        let mut all = texts.chain(&self.file.texts);
+        let field = || scale.as_ref().filter(|t| is_no_scale(t));
+        all.find(|t| is_against(t)).or_else(field)
     }
 
     /// None when it is another place than that of a hole in the middle.
@@ -127,15 +136,24 @@ impl Sheet<'_> {
             Lack::Equal(size, _) if self.counted(size) => {
                 Err(format!("beside {{{size}}} stands how often it is there"))
             }
-            Lack::Middle(_) if self.unread_in_the_middle(v) => {
+            _ if self.unread_there(open, v) => {
                 Err("the number of a dimension line there could not be read".into())
             }
-            found => Ok(Some(found)),
+            found => match self.can_be_about(open, v) {
+                Some(u) => Err(format!(
+                    "the size \"{}\" can be about this, and it could not be used",
+                    short(&u.text, 40)
+                )),
+                None => Ok(Some(found)),
+            },
         }
     }
 
-    /// Whether its own words say for how many a size is.
+    /// Whether the drawing says for how many a size is, also when that is for one.
     fn counted(&self, size: usize) -> bool {
+        if self.file.counted.contains(&size) {
+            return true;
+        }
         let d = &self.file.dimensions[size];
         let mut said = d.text.iter().chain(d.words.iter());
         said.any(|t| !counts(t).is_empty())
@@ -152,16 +170,61 @@ impl Sheet<'_> {
         self.sizes.iter().find(is).map(|s| s.size)
     }
 
-    /// Whether a dimension line without a number that could be read ends at the middle of this view: the drawing says there where
-    /// the hole is.
-    fn unread_in_the_middle(&self, v: &View) -> bool {
-        let middle = middle(v);
-        let there = |l: &[P; 2], k: usize| {
-            let along = near(l[0][1 - k], l[1][1 - k], SAME);
-            along && l.iter().any(|p| near(p[k], middle[k], 2.0 * SAME))
+    /// A size that was seen and could not be used, when it can be the missing one. A number that is larger than the whole view is
+    /// neither a place nor a round in it.
+    fn can_be_about(&self, open: &Open, v: &View) -> Option<&Unusable> {
+        let whole = mm_per_point(v, &self.sizes).map(|by| by * dist([v.x0, v.y0], [v.x1, v.y1]));
+        let too_large = |u: &Unusable| {
+            let larger = u.value.zip(whole).is_some_and(|(mm, all)| mm > all);
+            u.points.is_empty() && larger
         };
-        let mut all = self.unread.iter().flatten();
-        all.any(|l| there(l, 0) || there(l, 1))
+        let mut all = self.unusable.iter();
+        all.find(|u| !too_large(u) && can_be_about(u, open, v))
+    }
+
+    /// Whether a dimension line without a number that could be read is about this.
+    fn unread_there(&self, open: &Open, v: &View) -> bool {
+        self.unread.iter().flatten().any(|l| is_about(l, open, v))
+    }
+}
+
+/// The middles of the rounds of this view that are as large.
+fn rounds(v: &View, radius: f64) -> impl Iterator<Item = P> {
+    let like = move |a: &&Arc| near(a.radius, radius, EQUAL);
+    v.arcs.iter().filter(like).map(|a| a.centre)
+}
+
+/// Whether the drawing gives with this dimension line what is missing: where the hole is, when it ends at the middle of the view, or
+/// how large a round is, when it goes from one side of it to the other.
+fn is_about(l: &[P; 2], open: &Open, v: &View) -> bool {
+    let level = |k: usize| near(l[0][1 - k], l[1][1 - k], SAME);
+    match *open {
+        Open::Place { .. } => {
+            let there = |k: usize| l.iter().any(|p| near(p[k], middle(v)[k], 2.0 * SAME));
+            (0..2).any(|k| level(k) && there(k))
+        }
+        Open::Rounds { radius, .. } => rounds(v, radius).any(|c| {
+            let side = |k: usize, at: f64| l.iter().any(|p| near(p[k], at, MARKED));
+            let beside = |k: usize| level(k) && side(k, c[k] - radius) && side(k, c[k] + radius);
+            let through = [0, 1].map(|k| (l[0][k] + l[1][k]) / 2.0);
+            let across = near(dist(l[0], l[1]), 2.0 * radius, MARKED) && dist(through, c) < MARKED;
+            across || (0..2).any(beside)
+        }),
+    }
+}
+
+/// The same for a size that was seen. One without a line can stand for any place or round of its kind; a number without the sign
+/// of a diameter for both. An angle says neither.
+fn can_be_about(u: &Unusable, open: &Open, v: &View) -> bool {
+    match (u.points.as_slice(), open) {
+        _ if u.kind == Kind::Angle => false,
+        ([], Open::Place { .. }) => u.kind == Kind::Length,
+        ([], Open::Rounds { .. }) => true,
+        (&[p, q], _) => is_about(&[p, q], open, v),
+        (points, Open::Rounds { radius, .. }) => circle(points).is_some_and(|(c, r)| {
+            near(r, *radius, MARKED) && rounds(v, *radius).any(|o| dist(o, c) < MARKED)
+        }),
+        _ => false,
     }
 }
 

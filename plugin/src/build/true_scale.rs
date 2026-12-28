@@ -3,7 +3,7 @@
 //! Provenance: original code; plane geometry. The limit is explained in docs/decisions/201-assumed.md.
 
 use super::Given;
-use super::page::{View, near};
+use super::page::{P, View, dist, near};
 use super::unplaced::{is_round, own};
 use crate::file::Kind;
 
@@ -65,10 +65,20 @@ fn compared<'a>(v: &View, given: &'a Given) -> Option<Compared<'a>> {
     })
 }
 
+fn longest<'a, 'b>(all: &'b [Compared<'a>]) -> Option<&'b Compared<'a>> {
+    all.iter().max_by(|a, b| a.points.total_cmp(&b.points))
+}
+
+/// How large a point of this view is on the part, by its longest size.
+pub fn mm_per_point(v: &View, sizes: &[&Given]) -> Option<f64> {
+    let all: Vec<Compared> = sizes.iter().filter_map(|s| compared(v, s)).collect();
+    longest(&all).map(|c| c.mm / c.points)
+}
+
 /// What disagrees in this view, in words for behind "because". `sizes`: all that the drawing gives, also those for reference.
 pub fn not_in_scale(v: &View, sizes: &[&Given]) -> Option<String> {
     let all: Vec<Compared> = sizes.iter().filter_map(|s| compared(v, s)).collect();
-    let first = all.iter().max_by(|a, b| a.points.total_cmp(&b.points))?;
+    let first = longest(&all)?;
     let by = first.mm / first.points;
     let differs = |c: &&Compared| {
         let slip = LIMIT * (1.0 + c.points / first.points);
@@ -84,17 +94,9 @@ pub fn not_in_scale(v: &View, sizes: &[&Given]) -> Option<String> {
 }
 
 /// What a sheet says when nobody may measure on it, in capital letters and in the languages of the sheets that were seen.
-const NOT_TO_SCALE: [&str; 19] = [
-    "NOT TO SCALE",
-    "NOT SCALE",
-    "NOT BE SCALED",
-    "N'T SCALE",
-    "NOT DRAWN TO SCALE",
-    "OUT OF SCALE",
-    "NOT MEASURE",
+const NOT_TO_SCALE: [&str; 11] = [
     "NO SCALE",
-    "SCALE NONE",
-    "SCALE: NONE",
+    "OUT OF SCALE",
     "NICHT MASSST",
     "UNMASSST",
     "OHNE MASSSTAB",
@@ -105,16 +107,107 @@ const NOT_TO_SCALE: [&str; 19] = [
     "\u{4e0d}\u{53ef}\u{6309}",         // may not be ... by
     "\u{4e0d}\u{6309}\u{6bd4}\u{4f8b}", // not by the scale
 ];
+/// So many words can stand between NOT and what is not to be done: NOT TO BE SCALED, NOT DRAWN TO SCALE.
+const BETWEEN: usize = 3;
+const DONE: [&str; 5] = ["SCALE", "SCALED", "SCALING", "MEASURE", "MEASURED"];
+const LABEL: [&str; 2] = ["SCALE", "MASSSTAB"];
+const NONE: [&str; 4] = ["NONE", "N/A", "OHNE", "KEINER"];
+
+/// In capital letters, with one blank between its words and without the signs around them.
+fn plain(text: &str) -> String {
+    let text = text.replace('\u{2019}', "'").to_uppercase();
+    let is_word = |c: char| c.is_alphanumeric() || "'./".contains(c);
+    let words = text.split(|c| !is_word(c)).map(|w| w.trim_matches('.'));
+    words
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn is_not(word: &str) -> bool {
+    matches!(word, "NOT" | "CANNOT" | "NEVER") || word.ends_with("N'T")
+}
 
 /// Whether this text says that the drawing is not to scale, or that nobody shall measure on it.
 pub fn is_against(text: &str) -> bool {
-    let text = text.replace('\u{2019}', "'").to_uppercase();
-    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let short = |w: &str| w.replace('.', "") == "NTS";
+    let text = plain(text);
+    let words: Vec<&str> = text.split(' ').collect();
+    let forbids = |(i, w): (usize, &&str)| {
+        let mut then = words[i + 1..].iter().take(BETWEEN + 1);
+        is_not(w) && then.any(|w| DONE.contains(w))
+    };
     NOT_TO_SCALE.iter().any(|t| text.contains(t))
-        || text
-            .split(|c: char| c.is_whitespace() || "(),;:".contains(c))
-            .any(short)
+        || words.iter().any(|w| w.replace('.', "") == "NTS")
+        || words.iter().enumerate().any(forbids)
+        || words
+            .windows(2)
+            .any(|w| LABEL.contains(&w[0]) && NONE.contains(&w[1]))
+}
+
+/// The same for the value of the field "scale" of a title block: NONE alone says it there.
+pub fn is_no_scale(value: &str) -> bool {
+    is_against(value) || is_against(&format!("{} {value}", LABEL[0]))
+}
+
+/// How far the nearest corner of a text is behind and below this one, and how far its middle is above the line of this one, all in
+/// heights of its letters. None when it is nowhere or no text with four corners.
+fn beside(label: &[P], other: &[P]) -> Option<[f64; 3]> {
+    let (&[a, b, _, d], &[p, _, r, _]) = (label, other) else {
+        return None;
+    };
+    let (long, high) = (dist(a, b), dist(a, d));
+    if long < SMALL || high < SMALL {
+        return None;
+    }
+    let on = |p: P, to: P, by: f64| {
+        let way = [(to[0] - a[0]) / by, (to[1] - a[1]) / by];
+        (p[0] - a[0]) * way[0] + (p[1] - a[1]) * way[1]
+    };
+    let ends = other.iter().map(|p| on(*p, b, long));
+    let first = ends.fold(f64::INFINITY, f64::min);
+    let top = other.iter().map(|p| on(*p, d, high));
+    let top = top.fold(f64::NEG_INFINITY, f64::max);
+    let middle = (on(p, d, high) + on(r, d, high)) / 2.0 - high / 2.0;
+    Some([(first - long) / high, -top / high, middle / high])
+}
+
+/// Points: no letter is smaller.
+const SMALL: f64 = 0.1;
+/// Letters: how far the value stands from its label at most, behind it in a row or below it in a cell.
+const BEHIND: f64 = 25.0;
+const BELOW: f64 = 4.0;
+
+/// What two texts say only together: the label SCALE of a title block, and NONE right behind it or below it. Also a note in two rows,
+/// DO NOT over SCALE DRAWING. `texts`: each with its four corners, the lower left one first and then on along its line.
+pub fn no_scale_in_two(texts: &[(&str, &[P])]) -> Vec<String> {
+    let mut out = Vec::new();
+    for (i, (label, at)) in texts.iter().enumerate() {
+        let said = plain(label);
+        let last: Vec<&str> = said.rsplit(' ').take(BETWEEN).collect();
+        let is_open = LABEL.contains(&said.as_str()) || last.iter().any(|w| is_not(w));
+        if !is_open || is_against(label) {
+            continue;
+        }
+        let others = texts.iter().enumerate().filter(|(k, _)| *k != i);
+        let others: Vec<(&str, [f64; 3])> = others
+            .filter_map(|(_, (text, on))| Some((*text, beside(at, on)?)))
+            .collect();
+        let behind = others
+            .iter()
+            .filter(|(_, [right, _, up])| up.abs() < 0.5 && (-0.5..BEHIND).contains(right));
+        let below = others
+            .iter()
+            .filter(|(_, [right, down, _])| *right < BELOW && (-0.3..BELOW).contains(down));
+        let next = behind.min_by(|a, b| a.1[0].total_cmp(&b.1[0]));
+        let under = below.min_by(|a, b| {
+            let far = |at: &[f64; 3]| at[0].max(0.0) + at[1].max(0.0);
+            far(&a.1).total_cmp(&far(&b.1))
+        });
+        let both = next.into_iter().chain(under);
+        let both = both.map(|(text, _)| format!("{} {}", label.trim(), text.trim()));
+        out.extend(both.filter(|t| is_against(t)));
+    }
+    out
 }
 
 #[cfg(test)]
@@ -175,11 +268,69 @@ mod tests {
             "SCALE: NTS",
             "Scale:  none",
             "nicht ma\u{df}st\u{e4}blich",
+            "DRAWING NOT TO BE SCALED",
+            "NOT DRAWN TO SCALE",
+            "NOT-TO-SCALE",
+            "DO NOT MEASURE",
+            "SCALE - NONE",
+            "SCALE N/A",
         ] {
             assert!(is_against(text), "{text}");
         }
-        for text in ["SCALE 1:2", "1:1", "VENTS", "FULL SCALE", "PARTS", "THRU"] {
+        for text in [
+            "SCALE 1:2",
+            "1:1",
+            "VENTS",
+            "FULL SCALE",
+            "PARTS",
+            "THRU",
+            "NONE",
+            "FINISH: NONE",
+        ] {
             assert!(!is_against(text), "{text}");
         }
+        assert!(is_no_scale("NONE") && is_no_scale("nts") && !is_no_scale("1:2"));
+    }
+
+    /// A text of letters 8 points high whose line begins here; the page counts down.
+    fn at(x: f64, y: f64, wide: f64) -> [P; 4] {
+        [[x, y], [x + wide, y], [x + wide, y - 8.0], [x, y - 8.0]]
+    }
+
+    #[test]
+    fn a_label_and_its_value_say_it_together() {
+        let label = at(100.0, 200.0, 24.0);
+        let said = |all: &[(&str, [P; 4])]| {
+            let all: Vec<(&str, &[P])> = all.iter().map(|(t, on)| (*t, &on[..])).collect();
+            no_scale_in_two(&all)
+        };
+        for value in [at(225.0, 200.0, 20.0), at(110.0, 212.0, 20.0)] {
+            assert_eq!(said(&[("SCALE:", label), ("NONE", value)]), ["SCALE: NONE"]);
+            // Upright on the page, as on a sheet that lies on its side.
+            let up = |on: [P; 4]| on.map(|[x, y]| [y, -x]);
+            assert_eq!(said(&[("NONE", up(value)), ("SCALE", up(label))]).len(), 1);
+        }
+        let below = at(100.0, 212.0, 60.0);
+        assert_eq!(
+            said(&[("DO NOT", label), ("SCALE DRAWING", below)]).len(),
+            1
+        );
+        // The value of another label: its own one is nearer, or it stands in another row or far away.
+        let finish = [
+            ("FINISH", at(160.0, 200.0, 24.0)),
+            ("NONE", at(160.0, 212.0, 20.0)),
+        ];
+        let [head, none] = finish;
+        assert!(
+            said(&[
+                ("SCALE", label),
+                ("1:2", at(100.0, 212.0, 12.0)),
+                head,
+                none
+            ])
+            .is_empty()
+        );
+        assert!(said(&[("SCALE", label), ("1:2", at(150.0, 200.0, 12.0)), none]).is_empty());
+        assert!(said(&[("SCALE", label), ("NONE", at(100.0, 300.0, 20.0))]).is_empty());
     }
 }

@@ -45,11 +45,40 @@ fn what_speaks_against_it_reaches_the_rule() {
     let line = json!([[100.0, 130.0], [220.0, 130.0]]);
     for more in [
         json!({"texts": ["DO NOT SCALE"]}),
+        json!({"texts": ["SCALE", "NONE"], "boxes": [
+            [[500.0, 400.0], [530.0, 400.0], [530.0, 392.0], [500.0, 392.0]],
+            [[540.0, 400.0], [565.0, 400.0], [565.0, 392.0], [540.0, 392.0]],
+        ]}),
         json!({"unread": [line]}),
         json!({"unread": null}),
     ] {
         asks_for("middle", &said(&file, more));
     }
+}
+
+#[test]
+fn a_count_of_one_reaches_the_rule() {
+    let mut d = Drawing::new();
+    d.solid.extend(box_of(100.0, 150.0, 340.0, 270.0));
+    d.solid.extend(box_of(440.0, 150.0, 470.0, 270.0));
+    for x in [160.0, 280.0] {
+        d.arcs.push([x, 210.0, 9.0, 0.0, TAU]);
+    }
+    d.dashed
+        .extend([201.0, 219.0].map(|y| [440.0, y, 470.0, y]));
+    d.sizes.extend([
+        across(80.0, 100.0, 340.0, 300.0),
+        down(40.0, 150.0, 270.0, 60.0),
+        across(10.0, 440.0, 470.0, 300.0),
+        round("diameter", 6.0, [160.0, 210.0], 9.0, [0.3, 2.4, 4.5]),
+        across(20.0, 100.0, 160.0, 130.0),
+        across(60.0, 100.0, 280.0, 120.0),
+        down(20.0, 150.0, 210.0, 370.0),
+    ]);
+    let file = d.file();
+    assert_eq!(said(&file, json!({}))["state"], "can");
+    let once = said(&file, json!({"counted": [3]}));
+    assert_ne!(once["state"], "can", "{once}");
 }
 
 #[test]

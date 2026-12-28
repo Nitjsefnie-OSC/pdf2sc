@@ -9,6 +9,7 @@ use crate::{Opened, Want, open, saved};
 use pdf2sc_plugin::answers::centered;
 use pdf2sc_plugin::mark::NAME;
 use pdf2sc_reader::Drawing;
+use pdf2sc_reader::sizes::{Doubt, Kind, Sizes};
 use serde_json::{Value, json};
 use std::f64::consts::FRAC_PI_4;
 
@@ -29,8 +30,8 @@ fn volume(thick: f64) -> f64 {
     thick * (130.0 * 80.0 - FRAC_PI_4 * (32.0 * 32.0 + 4.0 * 9.0 * 9.0))
 }
 
-/// The sheet as it is read. `bare`: one more dimension line whose number was not read.
-fn as_read(bare: Option<[[f64; 2]; 2]>) -> Read {
+/// The sheet as it is read, after this change to what the reader found.
+fn as_read_with(change: impl FnOnce(&mut Sizes)) -> Read {
     let drawing = Drawing::open(plate()).expect("a PDF");
     let page = drawing.read(0).expect("a page");
     let source = Source {
@@ -39,9 +40,13 @@ fn as_read(bare: Option<[[f64; 2]; 2]>) -> Read {
         pages: 1,
     };
     let mut sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
-    sizes.bare.extend(bare);
+    change(&mut sizes);
     let read = read(&page, &sizes, &source, None).map_err(|w| w.rule);
     read.expect("read")
+}
+
+fn as_read() -> Read {
+    as_read_with(|_| ())
 }
 
 fn built_from(read: Read, typed: Answers) -> Built {
@@ -50,7 +55,7 @@ fn built_from(read: Read, typed: Answers) -> Built {
 }
 
 fn built(typed: Answers) -> Built {
-    built_from(as_read(None), typed)
+    built_from(as_read(), typed)
 }
 
 fn opened(want: Want, host: &mut StandIn) -> (Value, String, Vec<String>) {
@@ -265,7 +270,7 @@ fn what_is_drawn_in_the_middle_is_put_there_and_marked() {
         middle: false,
     };
     let rows_said = || {
-        let mut read = as_read(None);
+        let mut read = as_read();
         let mut all = read.file.dimensions.iter();
         let rows = all.position(|d| d.text.as_deref() == Some("50"));
         centered(&mut read.file, &[rows.expect("how far apart they are")]);
@@ -297,10 +302,38 @@ fn what_is_drawn_in_the_middle_is_put_there_and_marked() {
         assert!(why.about.contains("meant to be in the middle?"));
     }
     let line = [[1.0, 1.0], [9.0, 1.0]];
-    assert!(
-        as_read(Some(line))
-            .file
-            .unread
-            .is_some_and(|all| all.contains(&line))
-    );
+    let read = as_read_with(|s| s.bare.push(line));
+    assert!(read.file.unread.is_some_and(|all| all.contains(&line)));
+}
+
+/// A size that no part can go by is named, and it reaches the rule too; also that the sheet counts a size, though it is there once.
+#[test]
+fn what_was_seen_and_not_used_reaches_the_rule() {
+    assert!(as_read().file.unusable.is_empty());
+    let lost = |near: &'static str, value: Option<f64>| {
+        let read = as_read_with(|s| {
+            let mut one = s.sizes.iter().find(|s| s.kind == Kind::Length).cloned();
+            let one = one.as_mut().expect("a length");
+            (one.text, one.value) = ("500".into(), value);
+            one.doubts = vec![Doubt::NotJoined, Doubt::Near(near.into())];
+            one.others.clear();
+            one.points.clear();
+            s.sizes.push(one.clone());
+        });
+        let last = read.file.unusable.last().expect("one");
+        assert_eq!((last.text.as_str(), last.points.len()), ("500", 0));
+        last.value
+    };
+    // Its number is sure when only a word stands beside it, and not when that can be a piece of it or its unit.
+    assert_eq!(lost("DATE", Some(500.0)), Some(500.0));
+    for near in ["5", ".", "MM", "PAGE 2"] {
+        assert_eq!(lost(near, Some(500.0)), None, "{near}");
+    }
+    assert_eq!(lost("DATE", None), None);
+
+    let counted = |yes: bool| {
+        let read = as_read_with(|s| s.sizes.iter_mut().for_each(|s| s.counted = yes));
+        !read.file.counted.is_empty()
+    };
+    assert!(counted(true) && !counted(false));
 }

@@ -82,6 +82,12 @@ fn a_count_is_read_and_never_a_part_of_the_size() {
         assert_eq!((size.value, size.count), (Some(40.0), 2), "{said}");
     }
     assert!(one(&forty("2X 40"), "40").sure());
+    // Also once: then it is said, and else nobody has said it.
+    for (said, counted) in [("1X 40", true), ("40", false)] {
+        let all = forty(said);
+        let size = one(&all, "40");
+        assert_eq!((size.count, size.counted), (1, counted), "{said}");
+    }
     // Ten times 40, or 10 by 40: a slot.
     let all = forty("10 x 40");
     assert!(!all.sizes.iter().any(|s| s.text == "40" && s.sure()));

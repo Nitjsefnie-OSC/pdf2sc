@@ -6,12 +6,13 @@ use crate::answers::{Answers, answered};
 use crate::ask::Question;
 use crate::compare::Host;
 use crate::design::{More, design};
+use crate::kept::Kept;
 use crate::part::review;
 use crate::report::{Report, Said};
 use crate::sizes::Read;
 use crate::{Opened, built};
 use pdf2sc_plugin::build::views;
-use pdf2sc_plugin::file::{self, Refused};
+use pdf2sc_plugin::file::{self, Kind, Refused};
 use serde_json::Value;
 
 /// One more than such a file may have: no more of it is read, and it is refused.
@@ -52,7 +53,8 @@ pub fn open(bytes: &[u8], options: &str, host: &mut dyn Host) -> Result<Opened, 
     let sizes = read(bytes, &options)?;
     let said = Said::new(&sizes);
     let whole = |more: &More| design(None, None, more).to_string();
-    let made = answered(sizes, Answers::new(&options), &[]);
+    let (typed, made) = answered(sizes, Answers::new(&options), &[]);
+    report.typed = typed;
     let made = made.and_then(|sizes| {
         let said = Said::new(&sizes);
         built(sizes, &whole, host).map(|made| (said, made))
@@ -64,7 +66,18 @@ pub fn open(bytes: &[u8], options: &str, host: &mut dyn Host) -> Result<Opened, 
         }
         Err(why) => {
             // The person confirmed these sizes, and can draw with them.
-            if let Ok((params, _)) = review(read(bytes, &options)?) {
+            let again = read(bytes, &options)?;
+            let kinds: Vec<Kind> = again.file.dimensions.iter().map(|d| d.kind).collect();
+            if let Ok((params, not)) = review(again) {
+                // Those that are not there, each with its reason. A note is no size.
+                let without = params.names.iter().zip(&kinds).filter(|(n, _)| n.is_none());
+                let not = without
+                    .zip(not)
+                    .filter(|((_, kind), _)| **kind != Kind::Note);
+                report.kept = Kept {
+                    there: params.all.len(),
+                    not: not.map(|(_, text)| text).collect(),
+                };
                 more.params = params.all;
             }
             report.no_part(&why, Some(&said));

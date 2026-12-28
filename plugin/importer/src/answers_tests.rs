@@ -8,7 +8,7 @@ use crate::tests::{MODEL, StandIn};
 use crate::{Opened, Want, open, saved};
 use pdf2sc_plugin::mark::NAME;
 use pdf2sc_reader::Drawing;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::f64::consts::FRAC_PI_4;
 
 /// The made-up sheets of the builder's tests.
@@ -40,7 +40,7 @@ fn built(typed: Answers) -> Built {
     let read = read(&page, &sizes, &source, None)
         .map_err(|w| w.rule)
         .expect("read");
-    let read = answered(read, typed, &[]).map_err(|w| w.rule);
+    let read = answered(read, typed, &[]).1.map_err(|w| w.rule);
     part(read.expect("enough")).expect("a part")
 }
 
@@ -49,7 +49,7 @@ fn opened(want: Want, host: &mut StandIn) -> (Value, String, Vec<String>) {
     said(&design, &report)
 }
 
-fn said(design: &str, report: &Value) -> (Value, String, Vec<String>) {
+pub fn said(design: &str, report: &Value) -> (Value, String, Vec<String>) {
     let summary = report["summary"].as_str().expect("a line").to_string();
     let rows = report["items"].as_array().expect("rows").iter();
     let rows = rows.filter_map(|i| i["title"].as_str().map(String::from));
@@ -98,7 +98,7 @@ fn a_missing_answer_is_named_with_what_to_do() {
         assert!(summary.contains(next), "{want:?}: {summary}");
         assert!(rows[0].starts_with("No part: "), "{rows:#?}");
         assert_eq!(design["canvases"][0]["visible"], true);
-        assert_eq!(design["params"], serde_json::json!([]));
+        assert_eq!(design["params"], json!([]));
     }
 }
 
@@ -133,7 +133,7 @@ fn a_saved_file_gives_the_part_without_a_sheet() {
         summary.starts_with("The part is built from the saved sizes."),
         "{summary}"
     );
-    assert_eq!(design["canvases"], serde_json::json!([]));
+    assert_eq!(design["canvases"], json!([]));
     assert_eq!(design["features"][1]["operation"], "new_body");
 }
 
@@ -163,8 +163,8 @@ fn a_saved_file_without_a_part_keeps_its_sizes() {
     assert!(rows[0].starts_with("No part: "), "{rows:#?}");
 }
 
-/// The plate of the builder's tests, 100 x 60 with a hole of 10 that has this depth, and the typed thickness. Also its volume.
-fn deep(depth: &str, thickness: f64) -> (Value, String, Vec<String>, f64) {
+/// The plate of the builder's tests, 100 x 60 with a hole of 10 that has this depth. `own`: a thickness among its sizes.
+pub fn deep_file(depth: &str, own: Option<f64>) -> Vec<u8> {
     let mut sheet = common::sheet::one_view(200.0);
     let places = [
         (25.0, [[100.0, 60.0], [200.0, 60.0]]),
@@ -174,7 +174,16 @@ fn deep(depth: &str, thickness: f64) -> (Value, String, Vec<String>, f64) {
         common::size(&mut sheet, "length", value, &points, None);
     }
     common::depth(&mut sheet, depth, 2);
-    let bytes = sheet.to_string().into_bytes();
+    if let Some(mm) = own {
+        let n = common::size(&mut sheet, "length", mm, &[], None);
+        common::set(&mut sheet["dimensions"][n], json!({"name": "thickness"}));
+    }
+    sheet.to_string().into_bytes()
+}
+
+/// That plate with the typed thickness. Also its volume.
+fn deep(depth: &str, thickness: f64) -> (Value, String, Vec<String>, f64) {
+    let bytes = deep_file(depth, None);
     let read = crate::sizes::Read {
         file: pdf2sc_plugin::file::read(&bytes).expect("a file"),
         doubts: Default::default(),
@@ -186,11 +195,11 @@ fn deep(depth: &str, thickness: f64) -> (Value, String, Vec<String>, f64) {
         thickness: Some(thickness),
         middle: false,
     };
-    let solid = match answered(read, answers, &[]).and_then(part) {
+    let solid = match answered(read, answers, &[]).1.and_then(part) {
         Ok(made) => made.solid,
         Err(_) => built(typed(Some(THICK), true).answers).solid,
     };
-    let options = serde_json::json!({"thickness": thickness}).to_string();
+    let options = json!({"thickness": thickness}).to_string();
     let out = saved::open(&bytes, &options, &mut StandIn::new(&solid)).expect("opened");
     let (design, summary, rows) = said(&out.design, &out.report);
     (design, summary, rows, solid.volume())
@@ -200,7 +209,7 @@ fn deep(depth: &str, thickness: f64) -> (Value, String, Vec<String>, f64) {
 #[test]
 fn a_hole_deeper_than_the_typed_thickness_is_refused_with_both_numbers() {
     let (design, summary, rows, _) = deep("12 DEEP", 10.0);
-    assert_eq!(design["features"], serde_json::json!([]), "no part");
+    assert_eq!(design["features"], json!([]), "no part");
     assert!(summary.contains("check the thickness"), "{summary}");
     assert_eq!(
         rows[0],

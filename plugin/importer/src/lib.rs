@@ -13,6 +13,7 @@ mod design;
 mod edges;
 mod features;
 mod formula;
+mod kept;
 mod mark;
 mod meet;
 mod model;
@@ -24,6 +25,8 @@ mod rows;
 #[cfg(test)]
 mod said_tests;
 pub mod saved;
+#[cfg(test)]
+mod saved_tests;
 mod sha256;
 mod sheet;
 mod shot;
@@ -164,7 +167,8 @@ pub fn open(
         }
         (Ok(read), Then::Model) => {
             let before = report::Said::new(&read);
-            let read = answered(read, want.answers, &report.asides);
+            let (typed, read) = answered(read, want.answers, &report.asides);
+            report.typed = typed;
             let made = read.and_then(|read| {
                 let said = report::Said::new(&read);
                 built(read, &|more| whole(more, None), host).map(|made| (said, made))

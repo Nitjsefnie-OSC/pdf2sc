@@ -80,6 +80,45 @@ fn the_mark_stands_above_the_sheet() {
     assert!(words(true).starts_with(words(false)));
 }
 
+/// Its outline goes by angles, and the builder knows it as a flat part only when there is a thickness (#195).
+#[test]
+fn a_flat_part_with_an_angle_lacks_its_thickness() {
+    let text = include_str!("../../format/examples/flat-plate.pdf2sc.json");
+    let mut sheet: Value = serde_json::from_str(text).unwrap();
+    let sizes = sheet["dimensions"].as_array_mut().unwrap();
+    sizes.retain(|d| d["name"] != "thickness");
+    let mut file = opened(&sheet);
+    let only = Missing {
+        thickness: true,
+        middle: Vec::new(),
+    };
+    assert_eq!(missing(&mut file).unwrap(), only);
+    thick(&mut file, 7.0);
+    assert!(plan(&file).is_ok());
+
+    // With another view the angle is the reason, and a thickness would not help.
+    let mut sheet = plate_with_lines();
+    let corner = [[200.0, 418.0], [240.0, 418.0], [230.0, 440.0]];
+    let angle = size(&mut sheet, "angle", 30.0, &corner, None);
+    set(&mut sheet["dimensions"][angle], json!({"unit": "degree"}));
+    assert_eq!(missing(&mut opened(&sheet)).unwrap_err().rule, "an angle");
+}
+
+/// The builder does not use it, so the person is asked, and what is typed counts.
+#[test]
+fn a_thickness_for_reference_is_none() {
+    let mut sheet = one_view(300.0);
+    let n = size(&mut sheet, "length", 3.0, &[], None);
+    let its = json!({"name": "thickness", "role": "reference"});
+    set(&mut sheet["dimensions"][n], its);
+    let mut file = opened(&sheet);
+    let lacks = missing(&mut file).unwrap();
+    assert!(lacks.thickness && lacks.middle == [2]);
+    thick(&mut file, 8.0);
+    centered(&mut file, &lacks.middle);
+    assert_eq!(missing(&mut file).unwrap(), Missing::default());
+}
+
 /// A depth can be the largest number of the sheet, and nobody has typed a thickness that it could contradict.
 #[test]
 fn a_deep_hole_does_not_hide_that_the_thickness_is_missing() {

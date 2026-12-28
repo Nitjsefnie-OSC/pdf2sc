@@ -6,10 +6,13 @@
 use crate::build::Stop;
 use crate::build::deep::depth_of;
 use crate::build::flat::{THICKNESS, is_thickness};
+use crate::build::given::ANGLE;
 use crate::build::places::NO_SIZE;
 use crate::build::plan::{Which, plan_with};
 use crate::fields::{New, nothing};
 use crate::file::{Dimension, File, Kind, ReadBy, Unit, Who};
+use crate::general::Role;
+use crate::holds::role;
 use crate::measure::tidy;
 
 pub const ONE_VIEW: &str = "only one view";
@@ -28,6 +31,12 @@ pub struct Missing {
 
 fn stops(file: &File) -> Option<Stop> {
     plan_with(file, Which::None).err()
+}
+
+/// Whether a size says how thick the part is. One that is only for reference does not count.
+pub fn has_thickness(file: &File) -> bool {
+    let counts = |d: &Dimension| is_thickness(d) && !matches!(role(d), Some(Role::Reference));
+    file.dimensions.iter().any(counts)
 }
 
 /// How thick the part is, as a size that no view shows. `mm`: what the person typed.
@@ -134,7 +143,8 @@ pub fn missing(file: &mut File) -> Result<Missing, Stop> {
     let Some(stop) = stops(file) else {
         return Ok(Missing::default());
     };
-    let thickness = stop.rule == ONE_VIEW && !file.dimensions.iter().any(is_thickness);
+    // The outline of a flat part can go by angles. Without a thickness it is not known as one, and its angle is what is refused.
+    let thickness = [ONE_VIEW, ANGLE].contains(&stop.rule.as_str()) && !has_thickness(file);
     if thickness {
         // Only to see what else is missing: as thick as its largest size or depth, so that every depth fits into it.
         let unit = file.drawing.unit.unwrap_or(Unit::Mm);

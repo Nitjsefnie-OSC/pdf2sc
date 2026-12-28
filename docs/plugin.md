@@ -162,11 +162,11 @@ CI packs the plugin once, on Linux, and tries this one file on Windows and macOS
 - **The unit:** when the drawing does not name it, its numbers, tolerances, threads and scale can show it. Two of these signs or more, and none against them, are needed; then each size says "check this:" and why. Else there is no part. **Unit** in the form settles it: From the drawing, Inches or Millimeters. Your choice goes before the drawing. When the drawing says the other unit, the first line of the report tells you. [How it is decided](decisions/187-unit-from-the-sheet.md).
 - **When no size is found,** the report says which of three it is: a scan or a photo, letters that are drawn as lines, or texts that were not understood as sizes. It also says what you can do.
 - **Review first** in the form gives the sheet with its lines and all sizes, and no part.
-- **The file that the web page saved** opens with it too: **Plugins** menu, **Open sizes from the web page**. It has no picture of the sheet.
+- **The file that the web page saved** opens with it too: **Plugins** menu, **Open sizes from the web page**. It has no picture of the sheet. When there is no part, the report says how many of its sizes are in **Parameters**, and why each other one is not. A thickness that the file has counts, and not the one in the form: correct it on the web page.
 - With **Remember these options** SolidCraft fills in what you typed the last time. Look at the thickness and the unit then: they were those of another drawing.
 - Tolerances stand in the comments of the parameters.
 
-It builds what the other plugin builds, and most drawings are still refused: of the PDFs in `tests/` it builds the [shop sheet](../tests/drawings/15-shop-sheet.pdf) and nine made-up plates, and with a typed thickness the [plate](../tests/drawings/01-plate.pdf). [samples.json](../plugin/importer/tests/samples.json) has the reason for each other one. Of several pages it opens the first one and says so. A scan, a file with a password or a damaged one is refused in one sentence. From the root of the repository:
+It builds what the other plugin builds, and most drawings are still refused: of the PDFs in `tests/` it builds the [shop sheet](../tests/drawings/15-shop-sheet.pdf) and eleven made-up plates, and with a typed thickness the [plate](../tests/drawings/01-plate.pdf). [samples.json](../plugin/importer/tests/samples.json) has the reason for each other one. Of several pages it opens the first one and says so. A scan, a file with a password or a damaged one is refused in one sentence. From the root of the repository:
 
 ```sh
 cargo test --workspace --all-features

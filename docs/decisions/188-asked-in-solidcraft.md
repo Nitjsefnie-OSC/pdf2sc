@@ -22,8 +22,8 @@ From its [plugins.md](https://github.com/tangency-labs/solidcraft/blob/v0.75.0/d
 1. The form has **Thickness**, **In the middle**, **What to do with the sizes** and the **Unit** of [187](187-unit-from-the-sheet.md). When the drawing says everything, the person presses **Open file** at once.
 2. Without an answer that the part needs there is no part. The first line of the report says which one, and to open the PDF again. All that is missing is named at once.
 3. When an answer would not help, the report gives the real reason, so nobody types a thickness for nothing.
-4. A thickness that the drawing itself has is not replaced by the typed one. The report says that the typed one was not used. A typed one that is used has a row of its own, because it can be left over from another drawing.
-5. The file that the web page saved opens with the same plugin, through a second entry in the **Plugins** menu. It has the same two questions, and the field **Views of the part**.
+4. A thickness that the drawing itself or the saved file has is not replaced by the typed one. The report says that the typed one was not used, also when there is no part. One that is only for reference does not count, so it is asked. A typed one that is used has a row of its own, because it can be left over from another drawing.
+5. The file that the web page saved opens with the same plugin, through a second entry in the **Plugins** menu. It has the same two questions, and the field **Views of the part**. A flat part whose outline goes by angles is asked for its thickness too.
 
 **In the middle** is there because the test plate needs it. Nothing on [that sheet](../../tests/drawings/01-plate.pdf) says that its large hole and its rows of holes are in the middle, and [90](90-what-follows.md) forbids to take that from the look of it. It is off until the person ticks it.
 

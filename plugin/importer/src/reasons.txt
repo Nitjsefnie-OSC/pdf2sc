@@ -4,6 +4,7 @@ only one view | the drawing does not say how thick it is | other: open this PDF 
 only one view, and places that are only drawn in the middle | the drawing does not say how thick it is | other: open this PDF again, type its thickness, and tick "In the middle"
 places that are only drawn in the middle | no size says that something is in the middle | other: open this PDF again and tick "In the middle", if it is meant to be there
 a thickness below zero | the thickness that you typed is below 0 | other: open this PDF again and type its thickness, above 0
+a thickness beyond any size | the thickness that you typed is too large | other: open this PDF again and type its thickness
 a flat part without a thickness | the drawing does not say how thick it is | yourself
 two outlines, and no third view that says what belongs together | two views are not enough to know its shape | yourself
 no views found | no view of a part was found | yourself

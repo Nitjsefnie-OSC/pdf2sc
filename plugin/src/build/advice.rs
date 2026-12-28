@@ -7,6 +7,7 @@ use super::cut::NOT_ONE;
 use super::diameters::TOO_CLOSE;
 use super::floors::{DEEPER, TOO_DEEP};
 use super::follows::{COUNT, MIDDLE, WHICH};
+use super::given::ANGLE;
 use super::look_thread::EITHER;
 use super::num::named;
 use super::round_sizes::ONE_OF_MORE;
@@ -129,7 +130,7 @@ pub fn advice(rule: &str) -> &'static str {
         ONE_OF_MORE => {
             "Do all of them have this size? If so, write on the web page how many times it is there. If not, mark the size of each one."
         }
-        "an angle" => "The builder goes by lengths and rounds only.",
+        ANGLE => "The builder goes by lengths and rounds only.",
         "a corner without a size" | "a hole without a place" => {
             "Open the drawing on the web page again: the page asks for what is missing."
         }

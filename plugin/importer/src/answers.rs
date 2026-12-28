@@ -6,8 +6,8 @@ use crate::ask::Question;
 use crate::part::{Why, refusal};
 use crate::rows::is_thickness;
 use crate::sizes::Read;
-use pdf2sc_plugin::answers::{ONE_VIEW, centered, missing, thick};
-use pdf2sc_plugin::build::floors::{AS_DEEP, NOT_SHOWN};
+use pdf2sc_plugin::answers::{ONE_VIEW, centered, has_thickness, missing, thick};
+use pdf2sc_plugin::build::floors::{AS_DEEP, DEEPER, NOT_SHOWN, TOO_DEEP};
 use pdf2sc_plugin::build::num::sizes_in;
 use pdf2sc_plugin::build::plan::{Which, plan_with};
 use pdf2sc_plugin::file::{File, Kind, Unit};
@@ -19,6 +19,9 @@ use serde_json::Value;
 /// The reasons of the importer itself (reasons.txt).
 const MIDDLE: &str = "places that are only drawn in the middle";
 const BELOW: &str = "a thickness below zero";
+const BEYOND: &str = "a thickness beyond any size";
+/// No size of a file is larger, in the unit of the drawing (plugin/src/rules.rs).
+const LARGEST: f64 = 1e6;
 const BOTH: &str = "only one view, and places that are only drawn in the middle";
 /// Letters of a text of the sheet in a row.
 const TEXT: usize = 24;
@@ -44,10 +47,32 @@ impl Answers {
     }
 }
 
-/// `10 mm`, or `0.375 in` on a sheet in inches.
+/// `10 mm`, or `0.375 in` on a sheet in inches. One that no part has is written short: `1.000e300 mm`.
 fn long(mm: f64, file: &File) -> String {
     let unit = file.drawing.unit.unwrap_or(Unit::Mm);
-    format!("{} {}", tidy(mm / unit.factor(), 4), unit.sign())
+    let long = mm / unit.factor();
+    let number = if (1e-3..1e6).contains(&long.abs()) {
+        tidy(long, 4)
+    } else {
+        format!("{long:.3e}")
+    };
+    format!("{number} {}", unit.sign())
+}
+
+/// The row for a typed thickness that changes nothing. `enough`: the sizes give a part without it.
+fn not_used(mm: f64, file: &File, enough: bool) -> [String; 2] {
+    let why = if has_thickness(file) {
+        "The sizes have a thickness already, and that one counts. When it is wrong, correct it on the web page."
+    } else if enough {
+        "The part does not need it: the drawing shows its shape without it. Compare the two."
+    } else {
+        "There is another reason why there is no part."
+    };
+    let its = long(mm, file);
+    [
+        format!("The thickness that you typed, {its}, was not used"),
+        why.into(),
+    ]
 }
 
 fn called(file: &File, sizes: &[usize]) -> String {
@@ -86,44 +111,50 @@ fn through(read: &mut Read) {
 }
 
 /// Puts the answers to the sizes, or says which one is missing. `asides`: what stands on the sheet and is in no size.
-pub fn answered(mut read: Read, typed: Answers, asides: &[Aside]) -> Result<Read, Why> {
+/// First the rows of the report about the thickness that was typed: it has them with a part and without.
+pub fn answered(
+    mut read: Read,
+    typed: Answers,
+    asides: &[Aside],
+) -> (Vec<[String; 2]>, Result<Read, Why>) {
+    let mut rows = Vec::new();
     let mut lacks = match missing(&mut read.file) {
         Ok(lacks) => lacks,
-        Err(stop) => return Err(refusal(read.file, &stop)),
+        Err(mut stop) => {
+            rows.extend(typed.thickness.map(|mm| not_used(mm, &read.file, false)));
+            // Nothing that was typed is in the sizes yet: the thickness is one of them, and the form cannot change it.
+            if stop.rule == TOO_DEEP {
+                stop.rule = DEEPER.into();
+            }
+            return (rows, Err(refusal(read.file, &stop)));
+        }
     };
     if let Some(mm) = typed.thickness {
         if lacks.thickness && mm < 0.0 {
-            return Err(Why::new(BELOW));
+            return (rows, Err(Why::new(BELOW)));
+        }
+        if lacks.thickness && mm / read.file.drawing.unit.unwrap_or(Unit::Mm).factor() > LARGEST {
+            return (rows, Err(Why::new(BEYOND)));
         }
         if lacks.thickness {
             thick(&mut read.file, mm);
             lacks.thickness = false;
+            let its = long(mm, &read.file);
             // It can be left over from another drawing, and the sheet is hidden: so the report always has it.
-            read.about.push([
-                format!(
-                    "Thickness {}: you typed it, no size says it",
-                    long(mm, &read.file)
-                ),
-                "The part is as thick as you typed. Compare it with the drawing.".into(),
+            rows.push([
+                format!("Thickness {its}: you typed it, no size says it"),
+                "The part gets what you typed. Compare it with the drawing.".into(),
             ]);
             let notes = asides.iter().flat_map(|a| a.each.iter().map(|e| &e[0]));
             for text in notes.filter(|t| is_thickness(t)).take(NOTES) {
-                let row = format!(
-                    "Check the thickness: you typed {}, the sheet says \"{}\"",
-                    long(mm, &read.file),
-                    short(text, TEXT)
-                );
-                read.about
-                    .push([row, "The part has what you typed.".into()]);
+                let text = short(text, TEXT);
+                rows.push([
+                    format!("Check the thickness: you typed {its}, the sheet says \"{text}\""),
+                    "The part gets what you typed.".into(),
+                ]);
             }
         } else {
-            read.about.push([
-                format!(
-                    "The thickness that you typed, {}, was not used",
-                    long(mm, &read.file)
-                ),
-                "The part does not need it: the drawing shows its shape without it. Compare the two.".into(),
-            ]);
+            rows.push(not_used(mm, &read.file, true));
         }
     }
     if typed.middle && !lacks.thickness {
@@ -132,7 +163,7 @@ pub fn answered(mut read: Read, typed: Answers, asides: &[Aside]) -> Result<Read
     let rule = match (lacks.thickness, lacks.middle.is_empty()) {
         (false, true) => {
             through(&mut read);
-            return Ok(read);
+            return (rows, Ok(read));
         }
         (true, true) => ONE_VIEW,
         (true, false) => BOTH,
@@ -142,8 +173,9 @@ pub fn answered(mut read: Read, typed: Answers, asides: &[Aside]) -> Result<Read
         [] => String::new(),
         all => format!("{}: meant to be in the middle?", called(&read.file, all)),
     };
-    Err(Why {
+    let why = Why {
         about,
         ..Why::new(rule)
-    })
+    };
+    (rows, Err(why))
 }

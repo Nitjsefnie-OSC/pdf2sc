@@ -2,6 +2,7 @@
 //! each row below is a whole message, short enough to be read there. What can never matter for the part has no row (rows.rs).
 //! Provenance: original code; the fields are those of SolidCraft's report for importers (docs/plugins.md, v0.75.0).
 
+use crate::kept::Kept;
 use crate::part::{Built, Params, Why};
 use crate::rows::{assumed, behind, fresh, is_thickness, large, left, of_topic, split, unread};
 use crate::sizes::Read;
@@ -60,6 +61,10 @@ pub struct Report {
     from: From,
     /// The unit that the person chose is not the one of the drawing.
     pub against: Option<Against>,
+    /// The rows about the thickness that the person typed.
+    pub typed: Vec<[String; 2]>,
+    /// Of a file of sizes that gives no part.
+    pub kept: Kept,
 }
 
 /// What was opened, and so where the person finds the drawing.
@@ -104,6 +109,8 @@ impl Report {
             asides: Vec::new(),
             from: if painted { From::Picture } else { From::Lines },
             against: None,
+            typed: Vec::new(),
+            kept: Kept::default(),
         };
         if page.font_missing {
             out.add(
@@ -141,6 +148,8 @@ impl Report {
             asides: Vec::new(),
             from: From::File,
             against: None,
+            typed: Vec::new(),
+            kept: Kept::default(),
         }
     }
 
@@ -169,6 +178,12 @@ impl Report {
         }
     }
 
+    fn typed(&mut self) {
+        for [row, more] in std::mem::take(&mut self.typed) {
+            self.add(LOOK, "drawing", &row, &more);
+        }
+    }
+
     fn unused(&mut self, said: &Said) {
         for [size, why] in &said.unused {
             let row = format!("The size \"{size}\": {why}");
@@ -188,6 +203,7 @@ impl Report {
         for [row, more] in &said.about {
             self.add(LOOK, "drawing", row, more);
         }
+        self.typed();
         self.aside(|_| true);
     }
 
@@ -299,6 +315,10 @@ impl Report {
         if !about.is_empty() && (of_a_file || !about.contains("on the sheet are ")) {
             self.add(LOOK, "about", &format!("Look here: {about}"), "");
         }
+        self.typed();
+        let line_of_a_file = self.kept.line(next);
+        let not = std::mem::take(&mut self.kept.not);
+        self.left(&not);
         // A size that was found and cannot be used can be the very one that the part needs.
         if let Some(said) = said {
             self.unused(said);
@@ -316,18 +336,7 @@ impl Report {
             )
         });
         self.summary = if of_a_file {
-            let next = match next {
-                Next::Yourself => "draw the part yourself with them.".into(),
-                Next::There(what) if what.contains("which views to use") => {
-                    "open this file again, and type which views to use.".into()
-                }
-                // The page reads the drawing again, not the file.
-                next => next
-                    .said()
-                    .replace("open this PDF again", "open this file again")
-                    .replace("open this PDF on", "open your drawing on"),
-            };
-            format!("There is no part yet, but its sizes are in Parameters. Next: {next}")
+            line_of_a_file
         } else {
             format!(
                 "{}There is no part yet.{line} Next: {}",

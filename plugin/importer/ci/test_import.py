@@ -20,6 +20,7 @@ sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings"), str(ROOT / "tools/roundtrip"), str(HERE)]
+import flat  # noqa: E402
 import shop  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
 from sheets import SHEETS, example, module, one_view, overfull, with_a_wrong_number, with_an_unclear_size, with_more, with_nothing_more  # noqa: E402
@@ -289,6 +290,20 @@ def saved_sizes(host):
     print(f"the sizes that the web page saved: built, {got:.3f} mm3 as by school arithmetic", flush=True)
 
 
+def saved_flat_plate(host, scratch):
+    """A flat plate whose saved file has no thickness: it is asked, and the typed one makes the part."""
+    path = scratch / "flat-without-thickness.json"
+    path.write_text(json.dumps(flat.without("10")), encoding="utf-8")
+    right, box = flat.by_hand(thickness=7)
+    reply, (measured,) = host.open(path, MEASURE, thickness=7)
+    got, its = volume_and_box(path.name, measured)
+    assert near(got, right) and all(near(a, b) for a, b in zip(sorted(its), sorted(box))), (got, right, its, box)
+    assert any(i["title"] == "Thickness 7 mm: you typed it, no size says it" for i in reply["loss_report"]["items"]), reply
+    reply, (measured,) = host.open(path, MEASURE)
+    assert not measured["bodies"] and "type its thickness" in reply["loss_report"]["summary"], reply
+    print(f"a saved flat plate without its thickness: {got:.3f} mm3 with 7 typed, and asked about when it is not", flush=True)
+
+
 def unit_sheet(host, name, right):
     """A sheet of tests/unit that gives a part: in the right unit, and each number says so when the drawing does not name it."""
     reply, (measured, listed) = host.open(ROOT / "tests" / name, MEASURE, LIST)
@@ -371,6 +386,7 @@ def main(package, scratch, cli="solidcraft-cli"):
     typed_answers(host, scratch)
     depth_and_thickness(host, scratch)
     saved_sizes(host)
+    saved_flat_plate(host, scratch)
     the_unit_is_chosen(host, plates)
     likely = module("tests/unit/make.py").SHEETS["mm-by-lines"][1]
     wrong_numbers(host, "mm-by-lines", lambda: (likely(),), scratch)

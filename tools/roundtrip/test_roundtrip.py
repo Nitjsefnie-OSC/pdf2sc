@@ -23,7 +23,7 @@ from places import Solver, roles
 from plan import Plan, digits
 from rebuild import without_marks
 from score import score
-from shape import LeftOut, load
+from shape import SAME_VIEW, LeftOut, load
 from sheet import draw
 from tables import causes
 from windows import windows_of
@@ -191,17 +191,26 @@ class WithSolidCraft(unittest.TestCase):
         with self.assertRaisesRegex(LeftOut, "free, ball or ring"):
             load(ball)
 
-    def stepped(self, wide, step):
-        """The texts on the sheet of a block with a step in its side."""
-        shape, spin = load(self.part("step", [own_parts.box(0, 0, 0, 30, wide + step, 10), own_parts.box(30, 0, 0, 30, wide, 10, "join")]))
+    def stepped(self, wide, step, low=False, swap=False):
+        """The texts on the sheet of a block with a step in its side, the lower one or the upper one. `swap`: as if the file had
+        the two faces of the step the other way round."""
+        shape, spin = load(self.part("step", [own_parts.box(0, -step if low else 0, 0, 30, wide + step, 10), own_parts.box(30, 0, 0, 30, wide, 10, "join")]))
+        needs = Needs(shape)
+        for axis, at in enumerate(places.at for places in needs.places) if swap else ():
+            for i, j in [(i, j) for j in range(len(at)) for i in range(j) if abs(at[i] - at[j]) < SAME_VIEW]:
+                at[i], at[j] = at[j], at[i]
+                needs.planes[(axis, i)], needs.planes[(axis, j)] = needs.planes[(axis, j)], needs.planes[(axis, i)]
         here = pathlib.Path(self.folder.name)
-        return {s["text"] for s in draw(Plan(Needs(shape), spin), "step", here / "a.sc", here / "a.pdf")["sizes"]}
+        return {s["text"] for s in draw(Plan(needs, spin), "step", here / "a.sc", here / "a.pdf")["sizes"]}
 
     def test_a_step_that_no_view_shows(self):
         """It is never drawn as a plain block without a word, also when the step comes out a little less than 0.001 (#99)."""
         for wide, step in ((17, 0.001), (40, 0.001), (64.1, 0.001), (40, 0.0019)):
             with self.subTest(wide=wide, step=step), self.assertRaisesRegex(LeftOut, "too small to be seen"):
                 self.stepped(wide, step)
+        for low, swap in ((False, True), (True, False), (True, True)):
+            with self.subTest(low=low, swap=swap), self.assertRaisesRegex(LeftOut, "too small to be seen"):
+                self.stepped(40, 0.001, low, swap)
         self.assertTrue({"40", "40.003"} <= self.stepped(40, 0.003))
 
 

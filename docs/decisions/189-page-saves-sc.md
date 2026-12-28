@@ -1,6 +1,6 @@
 # 189: The page saves a SolidCraft file
 
-**Status:** proposed in the pull request that adds this file, for [#189](https://github.com/mkinney/pdf2sc/issues/189).
+**Status:** proposed in the pull request that adds this file, for [#189](https://github.com/mkinney/pdf2sc/issues/189). **Decided by the maintainer on 2026-12-28:** a hole without a word about its depth, on a part with one view, goes through and is marked "check this:".
 
 The person drops a PDF, answers what is missing, presses **Save for SolidCraft** and opens the file. No plugin is needed.
 

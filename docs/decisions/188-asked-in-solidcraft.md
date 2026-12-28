@@ -1,6 +1,6 @@
 # 188: What the drawing does not say is asked in SolidCraft
 
-**Status:** proposed in the pull request that adds this file. It is about points 2 and 4 of [#188](https://github.com/mkinney/pdf2sc/issues/188) and the first point of [#148](https://github.com/mkinney/pdf2sc/issues/148).
+**Status:** the rest is proposed in the pull request that adds this file; the hole on a sheet with one view is decided. It is about points 2 and 4 of [#188](https://github.com/mkinney/pdf2sc/issues/188) and the first point of [#148](https://github.com/mkinney/pdf2sc/issues/148).
 
 ## What SolidCraft 0.75.0 lets a plugin do
 
@@ -71,7 +71,7 @@ With the id `pdf2sc` it would be the other way round: 0.1.0 gets its update, and
 ## Open, for the owner
 
 1. **The id and the release.** [166](166-open-a-pdf.md#open-how-it-is-released) leaves to the owner how the importer is released. With one plugin its second way is possible: the importer becomes the plugin of this repository. Nothing about releases is changed here, and the release job still packs the plugin with the panel.
-2. **The hole on a sheet with one view.** No decision about it was found. The other choice is no part until somebody says that the hole goes through.
+2. **The hole on a sheet with one view.** **Decided by the maintainer on 2026-12-28:** a hole without a word about its depth, on a part with one view, goes through and is marked "check this:". The other choice was no part until somebody says that the hole goes through.
 
 ## Dropped
 

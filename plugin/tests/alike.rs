@@ -1,0 +1,205 @@
+//! Round corners in a file that rounds its places: their radii are drawn a little apart (#106).
+//! Provenance: original code.
+
+mod common;
+
+use common::sheet::{Drawing, Said, across, box_of, down, round};
+use common::{asked, built, told};
+use serde_json::{Value, json};
+use std::f64::consts::{FRAC_PI_2, PI, TAU};
+
+const ALIKE: &str = "rounds that the file draws almost alike";
+
+/// A plate of 80 x 40 x 10, `by` points for a mm, with four round corners. `mm`: their radii on the part, `drawn`: those
+/// on the page; `more`: the sizes beside those of the plate.
+fn plate(by: f64, mm: [f64; 4], drawn: [f64; 4], more: &[Said]) -> Value {
+    let (x0, y0, x1, y1, r) = (X, Y, X + 80.0 * by, Y + 40.0 * by, mm.map(|r| r * by));
+    let mut solid = vec![
+        [x0 + r[2], y0, x1 - r[3], y0],
+        [x1, y0 + r[3], x1, y1 - r[0]],
+        [x1 - r[0], y1, x0 + r[1], y1],
+        [x0, y1 - r[1], x0, y0 + r[2]],
+    ];
+    let side = [440.0, 440.0 + 10.0 * by];
+    solid.extend(box_of(side[0], y0, side[1], y1));
+    let arcs = drawn.iter().enumerate().map(|(i, r)| {
+        let c = middle(by, mm[i], i);
+        [c[0], c[1], *r, i as f64 * FRAC_PI_2, FRAC_PI_2]
+    });
+    let mut sizes = vec![
+        across(80.0, x0, x1, 300.0),
+        down(40.0, y0, y1, 80.0),
+        across(10.0, side[0], side[1], 300.0),
+    ];
+    sizes.extend(more.iter().cloned());
+    Drawing {
+        solid,
+        arcs: arcs.collect(),
+        sizes,
+        ..Drawing::new()
+    }
+    .file()
+}
+
+/// The lower left corner of the plate on the page.
+const X: f64 = 100.0;
+const Y: f64 = 150.0;
+
+/// The middle of a corner of this radius, in the order of the arcs.
+fn middle(by: f64, mm: f64, corner: usize) -> [f64; 2] {
+    let x = if matches!(corner, 0 | 3) {
+        80.0 - mm
+    } else {
+        mm
+    };
+    let y = if corner < 2 { 40.0 - mm } else { mm };
+    [X + x * by, Y + y * by]
+}
+
+/// A radius at a corner.
+fn radius_at(by: f64, mm: f64, corner: usize) -> Said {
+    let from = corner as f64 * FRAC_PI_2;
+    let at = [0.3, 0.8, 1.4].map(|a| from + a);
+    round("radius", mm, middle(by, mm, corner), by * mm, at)
+}
+
+/// Four corners of R5, three points for a mm.
+fn corners(drawn: [f64; 4], more: &[Said]) -> Value {
+    plate(3.0, [5.0; 4], drawn, more)
+}
+
+fn radius(mm: f64, corner: usize) -> Said {
+    radius_at(3.0, mm, corner)
+}
+
+#[test]
+fn corners_that_are_drawn_a_little_apart_are_equal_by_typ_or_a_count() {
+    let typ = radius(5.0, 0).words("TYP");
+    let exact = corners([15.0; 4], std::slice::from_ref(&typ));
+    built(&exact, "a plate of");
+    assert!(!told(&exact).contains(ALIKE));
+    // Places on a grid of 0.12 points give a quarter of a circle such radii.
+    let rough = [15.0, 14.8, 15.15, 15.0];
+    for size in [typ.clone(), radius(5.0, 0).times(4), typ.times(4)] {
+        built(&corners(rough, &[size]), &format!("holds for 4 {ALIKE}"));
+    }
+}
+
+#[test]
+fn without_a_word_or_with_another_count_they_are_a_question() {
+    let rough = [15.0, 14.8, 15.15, 15.0];
+    asked(&corners(rough, &[radius(5.0, 0)]), "round");
+    asked(&corners(rough, &[radius(5.0, 0).times(3)]), "round");
+}
+
+#[test]
+fn two_radii_are_never_taken_for_one() {
+    // R5 and R5.2 are 0.6 points apart here.
+    let other = [15.0, 15.6, 15.0, 15.0];
+    for size in [radius(5.0, 0).words("TYP"), radius(5.0, 0).times(4)] {
+        asked(&plate(3.0, [5.0, 5.2, 5.0, 5.0], other, &[size]), "round");
+    }
+    // Each is like the next one, but the last is R5.2.
+    let steps = [15.0, 15.2, 15.4, 15.6];
+    for size in [radius(5.0, 0).words("TYP"), radius(5.0, 0).times(4)] {
+        asked(&plate(3.0, [5.0, 5.0, 5.0, 5.2], steps, &[size]), "round");
+    }
+    // Nearer to each other, but the second one has its own size.
+    let near = [15.0, 15.15, 15.0, 15.0];
+    let own = radius(5.05, 1);
+    let text = told(&corners(near, &[radius(5.0, 0).times(4), own.clone()]));
+    assert!(text.starts_with("The part cannot be built: "), "{text}");
+    let text = told(&corners(near, &[radius(5.0, 0).words("TYP"), own]));
+    assert!(!text.contains(ALIKE), "{text}");
+}
+
+/// One point for a mm: R5 and R5.2 are 0.2 points apart.
+#[test]
+fn two_radii_stay_two_on_a_small_sheet() {
+    let typ = radius_at(1.0, 5.0, 0).words("TYP");
+    let same = [5.0; 4];
+    built(
+        &plate(1.0, same, same, std::slice::from_ref(&typ)),
+        "a plate of",
+    );
+    let other = [5.0, 5.2, 5.0, 5.0];
+    for size in [typ, radius_at(1.0, 5.0, 0).times(4)] {
+        asked(&plate(1.0, other, other, &[size]), "round");
+    }
+}
+
+#[test]
+fn a_radius_for_reference_that_says_another_one_makes_it_a_question() {
+    let file = |mm: f64| {
+        let beside = Said {
+            value: mm,
+            ..radius(5.05, 1)
+        };
+        let sizes = [radius(5.0, 0).words("TYP"), beside];
+        let mut file = corners([15.0, 15.15, 15.0, 15.0], &sizes);
+        file["dimensions"][4]["role"] = json!("reference");
+        file
+    };
+    built(&file(5.0), &format!("holds for 4 {ALIKE}"));
+    asked(&file(5.2), "round");
+}
+
+/// It can be the one of a corner that is drawn a little apart.
+#[test]
+fn a_radius_without_a_place_makes_it_a_question() {
+    let nowhere = Said {
+        points: Vec::new(),
+        ..radius(5.0, 0)
+    };
+    let sizes = [radius(5.0, 0).words("TYP"), nowhere];
+    let file = corners([15.0, 14.8, 15.15, 15.0], &sizes);
+    asked(
+        &file,
+        "a size that fits more than one group of equal rounds",
+    );
+}
+
+/// The same slip of the ends changes the radius of a half circle less than that of a quarter.
+#[test]
+fn half_circles_have_to_be_nearer_to_each_other_than_quarters() {
+    let ends = |right: f64, left: f64| {
+        let mut file = Drawing::new();
+        file.solid = vec![[160.0, 150.0, 280.0, 150.0], [160.0, 270.0, 280.0, 270.0]];
+        file.solid.extend(box_of(440.0, 150.0, 470.0, 270.0));
+        file.arcs = vec![
+            [280.0, 210.0, right, -FRAC_PI_2, PI],
+            [160.0, 210.0, left, FRAC_PI_2, PI],
+        ];
+        // The length goes from middle to middle: a round end has no straight edge for a mark.
+        file.sizes = vec![
+            across(40.0, 160.0, 280.0, 300.0),
+            down(40.0, 150.0, 270.0, 80.0),
+            across(10.0, 440.0, 470.0, 300.0),
+            round("radius", 20.0, [280.0, 210.0], 60.0, [-1.0, 0.3, 1.0]).words("TYP"),
+        ];
+        file.file()
+    };
+    built(&ends(60.0, 60.14), &format!("holds for 2 {ALIKE}"));
+    asked(&ends(60.0, 60.18), "round");
+}
+
+/// A whole circle has a good radius in any file, so nothing is taken for equal there.
+#[test]
+fn holes_that_are_drawn_apart_stay_apart() {
+    let mut file = Drawing::new();
+    file.solid = box_of(100.0, 150.0, 340.0, 270.0).to_vec();
+    file.solid.extend(box_of(440.0, 150.0, 470.0, 270.0));
+    file.arcs = vec![[160.0, 210.0, 9.0, 0.0, TAU], [280.0, 210.0, 9.2, 0.0, TAU]];
+    file.sizes = vec![
+        across(80.0, 100.0, 340.0, 300.0),
+        down(40.0, 150.0, 270.0, 80.0),
+        across(10.0, 440.0, 470.0, 300.0),
+        across(20.0, 100.0, 160.0, 320.0),
+        across(20.0, 280.0, 340.0, 320.0),
+        down(20.0, 210.0, 270.0, 60.0),
+        round("diameter", 6.0, [160.0, 210.0], 9.0, [0.3, 0.8, 1.4])
+            .words("THRU")
+            .times(2),
+    ];
+    asked(&file.file(), "a circle without a size");
+}

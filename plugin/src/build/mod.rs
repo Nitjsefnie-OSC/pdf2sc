@@ -5,6 +5,7 @@
 //! docs/results.md.
 
 pub mod advice;
+pub mod alike;
 pub mod aside;
 pub mod beside;
 pub mod beyond;

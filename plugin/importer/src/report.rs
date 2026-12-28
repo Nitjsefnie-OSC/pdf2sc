@@ -2,6 +2,7 @@
 //! each row below is a whole message, short enough to be read there. What can never matter for the part has no row (rows.rs).
 //! Provenance: original code; the fields are those of SolidCraft's report for importers (docs/plugins.md, v0.75.0).
 
+use crate::kept::Kept;
 use crate::part::{Built, Params, Why};
 use crate::rows::{assumed, behind, fresh, is_thickness, large, left, of_topic, split, unread};
 use crate::sizes::Read;
@@ -44,7 +45,7 @@ impl Point {
     fn cut(&self) -> Option<u8> {
         match self.code {
             "notes" | "marks" | "title_block" | "hidden" => Some(0),
-            "check" | "part" | "about" | "unit" => None,
+            "check" | "part" | "about" | "unit" | "drawing" => None,
             _ => Some(1),
         }
     }
@@ -57,8 +58,24 @@ pub struct Report {
     points: Vec<Point>,
     /// What stands on the sheet and is in no size.
     pub asides: Vec<Aside>,
+    from: From,
     /// The unit that the person chose is not the one of the drawing.
     pub against: Option<Against>,
+    /// The rows about the thickness that the person typed.
+    pub typed: Vec<[String; 2]>,
+    /// Of a file of sizes that gives no part.
+    pub kept: Kept,
+}
+
+/// What was opened, and so where the person finds the drawing.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum From {
+    /// The sheet is a picture in the design.
+    Picture,
+    /// No picture of it could be made: its lines are a sketch.
+    Lines,
+    /// A file of sizes: the drawing is not in it.
+    File,
 }
 
 /// What was not sure when the sizes were read.
@@ -90,7 +107,10 @@ impl Report {
             summary: String::new(),
             points: Vec::new(),
             asides: Vec::new(),
+            from: if painted { From::Picture } else { From::Lines },
             against: None,
+            typed: Vec::new(),
+            kept: Kept::default(),
         };
         if page.font_missing {
             out.add(
@@ -119,6 +139,20 @@ impl Report {
         out
     }
 
+    /// Of a file that the web page saved (saved.rs).
+    pub fn of_a_file() -> Self {
+        Report {
+            page: String::new(),
+            summary: String::new(),
+            points: Vec::new(),
+            asides: Vec::new(),
+            from: From::File,
+            against: None,
+            typed: Vec::new(),
+            kept: Kept::default(),
+        }
+    }
+
     fn add(&mut self, severity: &'static str, code: &'static str, text: &str, behind: &str) {
         // SolidCraft opens no design whose report has an empty message.
         let behind = if behind.is_empty() { text } else { behind };
@@ -144,6 +178,12 @@ impl Report {
         }
     }
 
+    fn typed(&mut self) {
+        for [row, more] in std::mem::take(&mut self.typed) {
+            self.add(LOOK, "drawing", &row, &more);
+        }
+    }
+
     fn unused(&mut self, said: &Said) {
         for [size, why] in &said.unused {
             let row = format!("The size \"{size}\": {why}");
@@ -163,6 +203,7 @@ impl Report {
         for [row, more] in &said.about {
             self.add(LOOK, "drawing", row, more);
         }
+        self.typed();
         self.aside(|_| true);
     }
 
@@ -216,11 +257,23 @@ impl Report {
                 self.add(LOOK, "assumed", &row, &format!("{}.", large(text)));
             }
         }
+        // The finished part comes alone, so the line says where the drawing is.
+        let (how, drawing) = match self.from {
+            From::Picture => (
+                "The part is built, but nobody has checked it yet.",
+                "the drawing, which is hidden: press its eye under Canvases",
+            ),
+            From::Lines => (
+                "The part is built, but nobody has checked it yet.",
+                "the drawing, which is hidden: press its eye under Sketches",
+            ),
+            From::File => ("The part is built from the saved sizes.", "your drawing"),
+        };
         self.next(
-            "The part is built, but nobody has checked it yet.",
+            how,
             &built.params,
-            "compare it with the sheet beside it",
-            "check the points below against the sheet beside it",
+            &format!("compare it with {drawing}"),
+            &format!("check the points below against {drawing}"),
         );
     }
 
@@ -247,20 +300,25 @@ impl Report {
         let (mut line, mut next) = (String::new(), next);
         if let Some(against) = against {
             line = format!(" {}", against.line);
-            next =
-                Next::Other("open this PDF again from the Plugins menu and check the Unit there");
+            next = Next::Other("open this PDF again and check its Unit");
             let more = format!(
                 "{} If you did not mean to choose it, open the drawing again with the Unit \"From the drawing\".",
                 against.whole
             );
             self.add(LOOK, "unit", &against.row(), &more);
         }
-        // A list of all views is no row.
+        // A list of all views is no row, but for a file: its form asks for their numbers.
+        let of_a_file = self.from == From::File;
         let about = why.about.split("; on the sheet are ").next();
-        let about = about.unwrap_or_default().trim_end_matches('.');
-        if !about.is_empty() && !about.contains("on the sheet are ") {
+        let about = about.filter(|_| !of_a_file).unwrap_or(&why.about);
+        let about = about.trim_end_matches('.');
+        if !about.is_empty() && (of_a_file || !about.contains("on the sheet are ")) {
             self.add(LOOK, "about", &format!("Look here: {about}"), "");
         }
+        self.typed();
+        let line_of_a_file = self.kept.line(next);
+        let not = std::mem::take(&mut self.kept.not);
+        self.left(&not);
         // A size that was found and cannot be used can be the very one that the part needs.
         if let Some(said) = said {
             self.unused(said);
@@ -277,11 +335,15 @@ impl Report {
                 NoNumber | Unseen | Hidden | Comments | Scales | Pictures
             )
         });
-        self.summary = format!(
-            "{}There is no part yet.{line} Next: {}",
-            self.page,
-            next.said()
-        );
+        self.summary = if of_a_file {
+            line_of_a_file
+        } else {
+            format!(
+                "{}There is no part yet.{line} Next: {}",
+                self.page,
+                next.said()
+            )
+        };
     }
 
     /// So many points that the rest fits, the last ones first.

@@ -3,7 +3,7 @@
 //! Provenance: original code; the limits are SolidCraft's (docs/plugins.md, user-storage, v0.68.0).
 
 use crate::build::chamfers;
-use crate::build::given::{Said, depth_of};
+use crate::build::deep::{Said, depth_of};
 use crate::build::plan::{Which, plan_with};
 use crate::build::thread_table::between;
 use crate::build::threads::Tap;

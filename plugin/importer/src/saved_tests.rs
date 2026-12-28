@@ -1,0 +1,131 @@
+//! A file that the web page saved, and what the report says about its sizes and about a typed thickness (#195).
+//! With SolidCraft itself: ci/test_import.py. Original code.
+
+use crate::answers::{Answers, answered};
+use crate::answers_tests::{deep_file, said};
+use crate::part::part;
+use crate::saved;
+use crate::sizes::Read;
+use crate::solid::Solid;
+use crate::tests::StandIn;
+use pdf2sc_plugin::file;
+use serde_json::{Value, json};
+
+const FLAT: &str = include_str!("../../../format/examples/flat-plate.pdf2sc.json");
+/// The area of that plate by school arithmetic: plugin/ci/flat.py, 36820 mm3 with a thickness of 10.
+const AREA: f64 = 3682.0;
+
+fn flat(change: fn(&mut Vec<Value>)) -> Vec<u8> {
+    let mut file: Value = serde_json::from_str(FLAT).expect("JSON");
+    change(file["dimensions"].as_array_mut().expect("sizes"));
+    file.to_string().into_bytes()
+}
+
+fn solid(bytes: &[u8], thickness: Option<f64>) -> Solid {
+    let read = Read {
+        file: file::read(bytes).expect("a file"),
+        doubts: Default::default(),
+        unused: Vec::new(),
+        unit: None,
+        about: Vec::new(),
+    };
+    let typed = Answers {
+        thickness,
+        middle: false,
+    };
+    let read = answered(read, typed, &[]).1.map_err(|w| w.rule);
+    let part = part(read.expect("enough")).map_err(|w| w.rule);
+    part.expect("a part").solid
+}
+
+fn open(bytes: &[u8], options: &Value) -> (Value, String, Vec<String>) {
+    let mut host = StandIn::new(&solid(FLAT.as_bytes(), None));
+    let out = saved::open(bytes, &options.to_string(), &mut host).expect("opened");
+    said(&out.design, &out.report)
+}
+
+#[test]
+fn a_flat_part_is_as_thick_as_typed() {
+    let bytes = flat(|sizes| sizes.retain(|d| d["name"] != "thickness"));
+    let solid = solid(&bytes, Some(7.0));
+    let volume = solid.volume();
+    assert!((volume / (AREA * 7.0) - 1.0).abs() < 1e-4, "{volume}");
+    let typed = json!({"thickness": 7}).to_string();
+    let out = saved::open(&bytes, &typed, &mut StandIn::new(&solid)).expect("opened");
+    let (_, summary, rows) = said(&out.design, &out.report);
+    assert!(summary.starts_with("The part is built"), "{summary}");
+    let row = "Thickness 7 mm: you typed it, no size says it";
+    assert!(rows.iter().any(|r| r == row), "{rows:#?}");
+    let (_, summary, _) = open(&bytes, &json!({}));
+    assert!(
+        summary.ends_with("open this file again and type its thickness."),
+        "{summary}"
+    );
+}
+
+/// The thickness of the file counts. The form cannot change it, so nobody is sent back to the form.
+#[test]
+fn a_typed_thickness_beside_the_one_of_the_file_is_said() {
+    let bytes = deep_file("12 DEEP", Some(10.0));
+    let (design, summary, rows) = open(&bytes, &json!({"thickness": 15}));
+    assert_eq!(design["features"], json!([]), "no part");
+    let next = "correct the depth of the hole or the size of the part.";
+    assert!(summary.ends_with(next), "{summary}");
+    assert_eq!(
+        rows[0],
+        "No part: one hole is deeper than the part is thick."
+    );
+    let row = "The thickness that you typed, 15 mm, was not used";
+    assert!(rows.iter().any(|r| r == row), "{rows:#?}");
+}
+
+#[test]
+fn only_sizes_that_are_there_are_promised() {
+    let sizes = |bytes: &[u8]| {
+        let (design, summary, rows) = open(bytes, &json!({}));
+        let there = design["params"].as_array().map_or(0, Vec::len);
+        (there, summary, rows)
+    };
+    let none = flat(|sizes| {
+        for d in sizes {
+            d["confirmed"] = json!(false);
+        }
+    });
+    let (there, summary, _) = sizes(&none);
+    assert_eq!(there, 0);
+    let line = "There is no part yet, and none of its sizes could go into Parameters. Next: ";
+    assert!(summary.starts_with(line), "{summary}");
+
+    let (there, summary, _) = sizes(&flat(Vec::clear));
+    assert_eq!(there, 0);
+    let line = "There is no part yet, and the file has no sizes. Next: ";
+    assert!(summary.starts_with(line), "{summary}");
+
+    let some = flat(|sizes| {
+        for d in &mut sizes[..3] {
+            d["confirmed"] = json!(false);
+        }
+    });
+    let (there, summary, rows) = sizes(&some);
+    assert_eq!(there, 8);
+    let line = "There is no part yet, and only 8 of its 11 sizes are in Parameters. Next: ";
+    assert!(summary.starts_with(line), "{summary}");
+    for size in ["135", "33.94", "80 mm"] {
+        assert!(
+            rows.iter().any(|r| r.starts_with(size)),
+            "{size}: {rows:#?}"
+        );
+    }
+}
+
+/// One sentence, and no row of zeros.
+#[test]
+fn a_thickness_beyond_any_size_is_refused() {
+    let bytes = flat(|sizes| sizes.retain(|d| d["name"] != "thickness"));
+    let (design, _, rows) = open(&bytes, &json!({"thickness": 1e300}));
+    assert_eq!(design["features"], json!([]), "no part");
+    assert_eq!(
+        rows,
+        ["No part: the thickness that you typed is too large."]
+    );
+}

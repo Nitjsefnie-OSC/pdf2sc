@@ -30,7 +30,7 @@ The report always says that nobody has checked the part yet.
 - **SolidCraft puts a word before each row, by its severity.** `dropped` is "Left out": what is not in the part. `info` is "Note": a size to check, or what was assumed. `degraded` is "Changed" and is not used, because nothing was changed.
 - **The reasons for no part stand in one table,** [reasons.txt](../../plugin/importer/src/reasons.txt): the reason of the builder, the same in plain words, and the next step. A test looks through the builder's source, so that no reason lacks its words. The released plugin still says its own words.
 
-**Never a wrong part without a word** is not the same as never a wrong part: a number that is read wrong, fits its line and has no doubt is built. The sheet lies beside the part for that reason. A number that does not fit its line is found by the look at the drawing, and then there is no part: tried with one wrong number at each of 32 places on five sheets.
+**Never a wrong part without a word** is not the same as never a wrong part: a number that is read wrong, fits its line and has no doubt is built. The sheet is in the design for that reason, [hidden](188-asked-in-solidcraft.md#the-part-comes-alone). A number that does not fit its line is found by the look at the drawing, and then there is no part: tried with one wrong number at each of 32 places on five sheets.
 
 ## The rules are those of the released plugin
 
@@ -49,7 +49,7 @@ If one of the two fails, there is no part, only the sheet and the reason. A shap
 
 ## Where "Review first" is
 
-It is an option of the importer, **Create the model** (default) or **Review first**. The second gives the sheet and all sizes as parameters, and no part. SolidCraft shows the options when the importer is started from the **Plugins** menu. A drop or **File > Open** starts at once with the default, until a person ticks **Remember these options** there; from then on SolidCraft asks each time, with the last choice filled in ([plugins.md of 0.75.0](https://github.com/tangency-labs/solidcraft/blob/v0.75.0/docs/plugins.md), "Importers"). An importer cannot change that.
+It is an option of the importer, **Create the model** (default) or **Review first**. The second gives the sheet and all sizes as parameters, and no part. It is in the form that SolidCraft shows each time, also after a drop or **File > Open** ([188](188-asked-in-solidcraft.md)).
 
 A design from "Review first" does not turn into a part by itself: the person opens the drawing again with **Create the model**. An importer cannot come back to a design.
 

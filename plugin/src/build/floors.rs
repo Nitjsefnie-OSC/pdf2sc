@@ -6,9 +6,10 @@
 use super::num::Num;
 use super::outer::Loop;
 use super::page::{Arc, Line, near};
-use super::places::{Round, Solver};
+use super::places::{AGREE, Round, Solver};
 use super::sides::{page_at, runs, toward};
 use super::windows::{covered, crossings};
+use super::{Given, Res, stop};
 
 /// Points: a wall and the side of its circle; two places that are one.
 const NEAR: f64 = 0.3;
@@ -120,7 +121,7 @@ pub fn depth_in(
     let place = |view: usize, k: usize, at: f64| solver.place(view, k, at).ok().map(|p| p.1);
     let face = place(face.view, face.k, face.at)?;
     let depth = face.sub(&place(section, down, level)?).times(sign);
-    (depth.value > super::places::AGREE).then_some(depth)
+    (depth.value > AGREE).then_some(depth)
 }
 
 /// The same for all equal rounds of a view: one of them is cut, and the size of all says that they are equal.
@@ -138,4 +139,26 @@ pub fn depth_of(
     let mut all = equal.filter_map(|(_, r)| depth_in(solver, loops, section, view, r));
     let first = all.next()?;
     all.all(|d| d == first).then_some(first)
+}
+
+/// How a text of `assumed` ends when a hole goes through and the person should say whether it does.
+pub const NOT_SHOWN: &str = "its one view shows no depth";
+pub const AS_DEEP: &str = "it is as deep as the part is thick there";
+/// The depth of a hole and the thickness that the person typed do not go together: one of the two is wrong.
+pub const TOO_DEEP: &str = "a hole that is deeper than the part is thick";
+/// The same with a thickness that the views show.
+pub const DEEPER: &str = "a hole that is deeper than the views show the part";
+
+/// Whether a hole that is so deep fits into the part, which has so much room below its face. The lines need not show it, so
+/// nothing else would find out that one of the two numbers is wrong. Just as deep: what the person should be asked.
+pub fn fits(given: &Given, [depth, room]: [&Num; 2], typed: bool) -> Res<Option<String>> {
+    let (hole, deep) = (given.name(), depth.text());
+    let more = depth.value - room.value;
+    if more > AGREE {
+        let rule = if typed { TOO_DEEP } else { DEEPER };
+        let both = format!("{hole}: {deep}, the part is {} thick", room.text());
+        return Err(stop(rule, &both));
+    }
+    let told = || format!("the hole {hole} goes through: with {deep} {AS_DEEP}");
+    Ok((more >= -AGREE).then(told))
 }

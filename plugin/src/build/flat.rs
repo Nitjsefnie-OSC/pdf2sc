@@ -16,8 +16,15 @@ use super::{Draft, Given, Res, corners::Side, stop};
 use crate::file::{Dimension, File, Kind};
 use serde_json::Value;
 
-/// What the web page calls the size that no view shows.
-const THICKNESS: &str = "thickness";
+/// What the web page calls the size that no view shows. A person who adds it by hand gets "plate thickness" as the example there.
+/// Another name, such as "web thickness", can mean only a piece of the part.
+pub const THICKNESS: &str = "thickness";
+const ALSO: [&str; 4] = [
+    "plate thickness",
+    "part thickness",
+    "thickness of the plate",
+    "thickness of the part",
+];
 /// More corners than the web page reads.
 const MOST: usize = 60;
 /// How long the longer side of the part is in the record that the built one is compared with, in points of a page.
@@ -33,8 +40,9 @@ pub struct Flat {
 }
 
 pub fn is_thickness(d: &Dimension) -> bool {
-    let name = d.name.as_deref().unwrap_or("").trim();
-    d.kind == Kind::Length && d.points.is_empty() && name.eq_ignore_ascii_case(THICKNESS)
+    let name = d.name.as_deref().unwrap_or("").trim().to_lowercase();
+    let is_named = name == THICKNESS || ALSO.contains(&name.as_str());
+    d.kind == Kind::Length && d.points.is_empty() && is_named
 }
 
 /// Whether the file is one of a flat part: it says how thick it is, and has the lines of one kind only.

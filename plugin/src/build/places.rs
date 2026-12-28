@@ -5,7 +5,7 @@
 use super::num::{Num, sizes_in};
 use super::page::{Arc, P, View, dist, near};
 use super::sides::{place_on, runs};
-use super::{Given, Res, Stop, measured, stop};
+use super::{Gap, Given, Res, Stop, measured, stop};
 use crate::file::Kind;
 use std::collections::BTreeSet;
 use std::f64::consts::{FRAC_PI_2, TAU};
@@ -68,11 +68,15 @@ impl Axis {
         }
     }
 
-    /// Places are counted from the lowest one of those that belong together.
+    /// Places are counted from the lowest one of those that belong together: those with the lowest end of the part, which
+    /// always needs a place, or else the most.
     fn solve(&mut self) -> Res<()> {
         self.at = vec![None; self.marks.len()];
         let heaps = (0..self.marks.len()).map(|i| self.joined(i));
-        let Some(mine) = heaps.max_by_key(BTreeSet::len) else {
+        let ends = |heap: &BTreeSet<usize>| {
+            heap.len() > 1 && heap.iter().any(|m| near(self.marks[*m], 0.0, 0.5))
+        };
+        let Some(mine) = heaps.max_by_key(|heap| (ends(heap), heap.len())) else {
             return Ok(());
         };
         let low = mine
@@ -299,10 +303,35 @@ impl<'a> Solver<'a> {
         let from = if k == 0 { v.x0 } else { v.y0 };
         let side = ["its left end", "its upper end"][k];
         let away = measured((on_page - from).abs());
-        Err(stop(
-            NO_SIZE,
-            &format!("{}, {away} from {side}", v.called()),
-        ))
+        let about = format!("{}, {away} from {side}", v.called());
+        Err(Stop {
+            gap: self.gap(view, k, on_page),
+            ..stop(NO_SIZE, &about)
+        })
+    }
+
+    /// The length that would give this place: from the nearer end of its view that has a place.
+    fn gap(&self, view: usize, k: usize, on_page: f64) -> Option<Gap> {
+        let v = &self.views[view];
+        let ends = [
+            [(v.x0, "left"), (v.x1, "right")],
+            [(v.y0, "upper"), (v.y1, "lower")],
+        ][k];
+        let known = |end: &(f64, &str)| {
+            let (axis, value) = self.on(view, k, end.0);
+            !near(end.0, on_page, 0.5) && self.known(axis, value).is_some()
+        };
+        let away = |end: &(f64, &str)| (end.0 - on_page).abs();
+        let known = ends.into_iter().filter(known);
+        let (end, name) = known.min_by(|a, b| away(a).total_cmp(&away(b)))?;
+        // Drawn through the round that has no place, or else through the middle of the view.
+        let round = v.arcs.iter().find(|c| near(c.centre[k], on_page, 0.5));
+        let middle = [(v.x0 + v.x1) / 2.0, (v.y0 + v.y1) / 2.0];
+        let mut from = round.map_or(middle, |c| c.centre);
+        let mut to = from;
+        (from[k], to[k]) = (end, on_page);
+        let end = format!("the {name} edge of {}", v.called());
+        Some(Gap { from, to, end })
     }
 
     /// Every length has to lead to a place that the part goes by, or say once more how far two of them are apart.

@@ -14,10 +14,19 @@ pub fn maybe<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Opt
 }
 
 /// A field that came with version 2: whether the file has it, and what it says. In version 1 it says nothing.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct New<T> {
     pub is_there: bool,
     says: Option<T>,
+}
+
+impl<T> New<T> {
+    pub fn says(what: T) -> Self {
+        New {
+            is_there: true,
+            says: Some(what),
+        }
+    }
 }
 
 impl<T> std::ops::Deref for New<T> {

@@ -11,11 +11,12 @@ HERE = pathlib.Path(__file__).resolve().parent
 TESTS = HERE.parents[1] / "tests"
 PAGE = "open this PDF on https://labs.craftydevs.org/pdf2sc/ and "
 DRAWINGS = {  # the file, and what to do next, in the first line of the report
-    "plate": ("drawings/01-plate.pdf", "open this PDF again from the Plugins menu with \"Review first\": you get its sizes, and draw the part yourself."),
+    "plate": ("drawings/01-plate.pdf", "open this PDF again, type its thickness, and tick \"In the middle\"."),
     "crowded": ("drawings/12-crowded.pdf", PAGE + "correct the size that is wrong."),
-    "old-gear": ("old-us-sheets/49-spur-gear/clean.pdf", PAGE + "save its sizes: the plugin pdf2sc then asks which views to use."),
+    "old-gear": ("old-us-sheets/49-spur-gear/clean.pdf", PAGE + "save its sizes. Then open that file here, and type which views to use."),
 }
 SHOP = "drawings/15-shop-sheet.pdf"
+SAVED = HERE.parents[1] / "format/examples/plate-with-lines.pdf2sc.json"
 
 
 def pdf(content, count=1, trailer=b""):
@@ -63,6 +64,15 @@ def main(out):
     case("shop-sheet", opened(1))
     shutil.copyfile(TESTS / SHOP, out / "review-first.pdf")
     case("review-first", opened(0), params={"then": "Review first"})
+    # What the drawing does not say is typed into the form (#188).
+    shutil.copyfile(TESTS / DRAWINGS["plate"][0], out / "typed.pdf")
+    case("typed", opened(1), params={"thickness": 10, "middle": True})
+    # `plugin test` takes each tests/*.json as a case, so a file to open lies in a folder of its own.
+    (out / "saved").mkdir(exist_ok=True)
+    shutil.copyfile(SAVED, out / "saved/plate.json")
+    case("saved-sizes", opened(1), entry="saved", file="saved/plate.json")
+    (out / "saved/other.json").write_text('{"a": 1}\n', encoding="utf-8")
+    case("another-json", {"error": "unsupported"}, entry="saved", file="saved/other.json")
     for name, unit, bodies in (("unit-open", None, 0), ("unit-chosen", "Millimeters", 1)):
         shutil.copyfile(TESTS / "unit/one-sign.pdf", out / f"{name}.pdf")
         case(name, opened(bodies), **({"params": {"unit": unit}} if unit else {}))

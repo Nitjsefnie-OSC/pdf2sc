@@ -5,6 +5,7 @@ wit_bindgen::generate!({ path: "wit", world: "pdf2sc-importer" });
 
 use crate::Want;
 use crate::compare::Host;
+use crate::saved;
 use craft::plugin::types::PluginError;
 use craft::plugin::{design, evaluate, source};
 use exports::craft::plugin::importer::Guest;
@@ -45,24 +46,37 @@ impl Host for Aside {
 
 impl Guest for Importer {
     fn import_file(
-        _entry: String,
+        entry: String,
         file: source::FileInfo,
         options: String,
     ) -> Result<String, PluginError> {
-        if file.size > MOST_BYTES {
+        // The two entries of plugin.json: a drawing, or the sizes that the web page saved.
+        let is_saved = entry == "saved";
+        if file.size > MOST_BYTES && !is_saved {
             return Err(refused(Refusal::TooLarge));
         }
+        // A saved file that is too large is refused by its reader, which has the words for it.
+        let size = file.size.min(if is_saved {
+            saved::MOST_BYTES
+        } else {
+            MOST_BYTES
+        });
         let mut bytes = Vec::new();
-        while (bytes.len() as u64) < file.size {
+        while (bytes.len() as u64) < size {
             // An empty path is the file itself. No other one is ever asked for.
-            let part = source::read("", bytes.len() as u64, PART)?;
+            let left = size - bytes.len() as u64;
+            let part = source::read("", bytes.len() as u64, left.min(u64::from(PART)) as u32)?;
             if part.is_empty() {
                 break;
             }
             bytes.extend(part);
         }
-        let want = Want::new(&options);
-        let opened = crate::open(bytes, &file.name, want, &mut Aside).map_err(refused)?;
+        let opened = if is_saved {
+            saved::open(&bytes, &options, &mut Aside).map_err(PluginError::Unsupported)?
+        } else {
+            let want = Want::new(&options);
+            crate::open(bytes, &file.name, want, &mut Aside).map_err(refused)?
+        };
         evaluate::reset();
         for part in opened.design.as_bytes().chunks(PART as usize) {
             design::write(part)?;

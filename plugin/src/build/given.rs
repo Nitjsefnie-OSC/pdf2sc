@@ -2,6 +2,7 @@
 //! Provenance: original code; the fields are those of docs/format.md.
 
 use super::counts::counts;
+use super::deep::depth_of;
 use super::flat::is_thickness;
 use super::num::plain;
 use super::own::{Own, fit};
@@ -14,53 +15,6 @@ use crate::general::Role;
 use crate::holds::{Whole, its_fit, role, whole};
 use crate::measure::tidy;
 use std::collections::BTreeSet;
-
-/// What a note about a depth says.
-#[derive(Debug, PartialEq)]
-pub struct Said {
-    /// The number, with its unit when the note names one.
-    pub text: String,
-    pub value: f64,
-    /// It is in another unit than the drawing: nobody but the person can say how deep the hole is.
-    pub other_unit: bool,
-}
-
-/// `x 9 DEEP`, `↧ 9`, `DEPTH 9 mm`, in a drawing with this unit. None when the note says more than one number or another
-/// word, or when its number can mean two: then nobody knows what is meant.
-pub fn deep(text: &str, unit: Unit) -> Option<Said> {
-    let text = text
-        .to_uppercase()
-        .replace('↧', " DEEP ")
-        .replace(['\u{201d}', '\u{2033}'], "\"");
-    let (mut number, mut its) = (None, None);
-    for word in text.split_whitespace() {
-        let bare = word.trim_end_matches(['.', ',', ';']);
-        if matches!(bare, "" | "X" | "×" | "DEEP" | "DP" | "DEPTH") {
-            continue;
-        }
-        let digits = bare.trim_end_matches(|c: char| c.is_alphabetic() || c == '"');
-        if !digits.is_empty() && number.replace(digits.to_string()).is_some() {
-            return None;
-        }
-        let named = &bare[digits.len()..];
-        if !named.is_empty() && its.replace(crate::number::unit_of(named)?.ok()?).is_some() {
-            return None;
-        }
-    }
-    let number = number?;
-    let value = crate::number::decimal_of(&number).filter(|v| *v >= crate::number::LEAST)?;
-    Some(Said {
-        text: its.map_or(number.clone(), |u| format!("{number} {}", u.sign())),
-        value,
-        other_unit: its.is_some_and(|u| u != unit),
-    })
-}
-
-/// The depth that a note gives a hole.
-pub fn depth_of(d: &Dimension, unit: Unit) -> Option<Said> {
-    d.belongs_to.as_ref()?;
-    deep(d.text.as_deref()?, unit)
-}
 
 /// What the page writes beside a size that the drawing has only for reference.
 const REFERENCE: &str = "for reference";
@@ -139,7 +93,7 @@ fn beside(words: &str, kind: Kind) -> Beside {
         said.as_str(),
         "CENTERED" | "CENTRED" | "CENTERED AS SHOWN" | "CENTRED AS SHOWN"
     );
-    if kind == Kind::Length && centered {
+    if matches!(kind, Kind::Length | Kind::Diameter) && centered {
         out.centered = Some(words);
     } else {
         out.other = (!other.is_empty()).then_some(words);
@@ -170,6 +124,14 @@ impl Turn {
         [
             p[0] * self.cos - p[1] * self.sin,
             p[0] * self.sin + p[1] * self.cos,
+        ]
+    }
+
+    /// The place of the page in the file, for one of the page as it is turned.
+    pub fn back(&self, p: P) -> P {
+        [
+            p[0] * self.cos + p[1] * self.sin,
+            p[1] * self.cos - p[0] * self.sin,
         ]
     }
 }
@@ -251,6 +213,8 @@ pub struct Sizes {
     /// Those that the drawing has for reference only: they follow from the others. And whether they could be used.
     pub aside: Vec<(Given, bool)>,
     pub threads: Vec<Note>,
+    /// How thick the part is, when no view shows it and the person has said it.
+    pub thick: Option<Given>,
 }
 
 impl Sizes {
@@ -267,6 +231,9 @@ impl Sizes {
             .map(|(points, mm)| mm / points)
     }
 }
+
+/// Only a flat part goes by angles, and without a thickness nothing says that it is one (answers.rs).
+pub const ANGLE: &str = "an angle";
 
 /// `skip`: the sizes of what is not built (views.rs). `flat`: a part from one outline (flat.rs), which goes by angles too,
 /// and whose thickness has no place.
@@ -329,11 +296,16 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
         let mut one = Given {
             value: d.value.unwrap_or(0.0) * if d.kind == Kind::Angle { 1.0 } else { factor },
             through,
-            other,
             count: d.count as u32,
             points: d.points.iter().map(|p| turn.at(*p)).collect(),
             typical,
-            centered,
+            // On a flat part (flat.rs) and at more than one hole nobody knows what the word is about.
+            other: other.or_else(|| {
+                centered
+                    .clone()
+                    .filter(|_| round && (flat || d.count > 1.0))
+            }),
+            centered: centered.filter(|_| !round || !flat && d.count <= 1.0),
             wider,
             own,
             general,
@@ -354,11 +326,15 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
         if !d.confirmed {
             return refuse("a size that nobody has confirmed");
         }
+        if !flat && is_thickness(d) && out.thick.is_none() {
+            out.thick = Some(one);
+            continue;
+        }
         if d.points.is_empty() && !round && !(flat && is_thickness(d)) {
             return refuse("a size without a place on the drawing");
         }
         if d.kind == Kind::Angle && !flat {
-            return refuse("an angle");
+            return refuse(ANGLE);
         }
         if two {
             return refuse("two depths for one hole");
@@ -366,26 +342,4 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
         out.used.push(one);
     }
     Ok(out)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_depth_is_one_plain_number_and_nothing_else() {
-        for (text, number) in [
-            ("x 9 DEEP", Some("9")),
-            ("↧ 12.5", Some("12.5")),
-            ("DEPTH 9 mm", Some("9 mm")),
-            ("X .50 DP.", Some(".50")),
-            ("9 MIN DEEP", None),
-            ("9 DEEP 12 DRILL", None),
-            ("DEEP", None),
-            ("1/2 DEEP", None),
-        ] {
-            let said = deep(text, Unit::Mm).map(|s| s.text);
-            assert_eq!(said.as_deref(), number, "{text}");
-        }
-    }
 }

@@ -1,6 +1,10 @@
 # Why there is no part: the reason of the builder (plugin/src/build) or of the importer | how the person reads it | what to do next.
 # `there`: on the web page. `yourself`: draw it, with the sizes of "Review first". See words.rs. Original text.
-only one view | the drawing does not say how thick it is | yourself
+only one view | the drawing does not say how thick it is | other: open this PDF again and type its thickness
+only one view, and places that are only drawn in the middle | the drawing does not say how thick it is | other: open this PDF again, type its thickness, and tick "In the middle"
+places that are only drawn in the middle | no size says that something is in the middle | other: open this PDF again and tick "In the middle", if it is meant to be there
+a thickness below zero | the thickness that you typed is below 0 | other: open this PDF again and type its thickness, above 0
+a thickness beyond any size | the thickness that you typed is too large | other: open this PDF again and type its thickness
 a flat part without a thickness | the drawing does not say how thick it is | yourself
 two outlines, and no third view that says what belongs together | two views are not enough to know its shape | yourself
 no views found | no view of a part was found | yourself
@@ -9,10 +13,10 @@ no outlines that the sizes belong to | no outline was found that the sizes belon
 more lines than a simple part has | it has more lines than a simple part | yourself
 more lines close to each other than the builder can look through | it has too many lines close to each other | yourself
 # Which views are the part.
-views that do not line up with one front view | its views do not line up with each other | there: save its sizes: the plugin pdf2sc then asks which views to use
-two views on the same side | two of its views show the same side | there: save its sizes: the plugin pdf2sc then asks which views to use
-a small shape that lines up with no view | it is not clear if a small shape is a view of the part | there: save its sizes: the plugin pdf2sc then asks which views to use
-a view that is not on the sheet | a view that was chosen is not on the sheet | there: save its sizes: the plugin pdf2sc then asks which views to use
+views that do not line up with one front view | its views do not line up with each other | there: save its sizes. Then open that file here, and type which views to use
+two views on the same side | two of its views show the same side | there: save its sizes. Then open that file here, and type which views to use
+a small shape that lines up with no view | it is not clear if a small shape is a view of the part | there: save its sizes. Then open that file here, and type which views to use
+a view that is not on the sheet | a view that was chosen is not on the sheet | there: save its sizes. Then open that file here, and type which views to use
 a size that may belong to a view of the part or to another one | it is not clear which view one size belongs to | there: mark the size at its own view
 a shape as wide as the page | it is not clear if a wide shape is a view or the frame | yourself
 a view in another kind of line | one view is drawn in another kind of line | yourself
@@ -78,6 +82,8 @@ a size that is CENTERED, and the drawing does not show about which middle | it i
 # Holes and their depth.
 a circle that is neither THRU nor has a depth | the depth of one hole was not found | there: say how deep the hole is, or THRU
 a hole that does not go through a flat part | one hole does not go through, and no view shows it | yourself
+a hole that is deeper than the part is thick | one hole is deeper than the part is thick | other: open this PDF again and check the thickness: one of the two numbers is wrong
+a hole that is deeper than the views show the part | one hole is deeper than the part is thick | there: correct the depth of the hole or the size of the part
 a hole that is THRU and has a depth | one hole is THRU and has a depth too | there: delete the one of the two that is wrong
 a hole through one wall or through more | it is not clear through how many walls a hole goes | yourself
 a counterbore without the hole in it | the size of the hole in a counterbore was not found | there: mark the hole in the counterbore
@@ -103,9 +109,9 @@ a note about a chamfer that counts more or fewer edges than the views show | a c
 two notes about one chamfer | two notes are about one chamfer | there: delete the one of the two that is wrong
 # The whole drawing.
 a drawing without a unit | it does not say if it is in mm or in inches | there: choose mm or inches
-it does not say whether it is in mm or in inches | it does not say if it is in mm or in inches | other: open this PDF again from the Plugins menu and choose its Unit there
-its signs for mm and for inches do not agree | its signs for mm and for inches do not agree | other: open this PDF again from the Plugins menu and choose its Unit there
-it names more than one unit | it names both mm and inches | other: open this PDF again from the Plugins menu and choose its Unit there
+it does not say whether it is in mm or in inches | it does not say if it is in mm or in inches | other: open this PDF again and choose its Unit
+its signs for mm and for inches do not agree | its signs for mm and for inches do not agree | other: open this PDF again and choose its Unit
+it names more than one unit | it names both mm and inches | other: open this PDF again and choose its Unit
 no size was found on it | no size was found on the drawing | there: mark its sizes by hand
 it is a scan or a photo, and only text is read here | it is a scan or a photo, and only text is read here | there: check each size
 its numbers are drawn as lines, and only text is read here | its numbers are drawn as lines, and only text is read here | there: check each size

@@ -2,6 +2,7 @@
 //! Provenance: original code.
 
 use super::Stop;
+use super::bent::OTHER_ROUND;
 use super::chamfers::{LONG_OR_MANY, OTHER_COUNT};
 use super::cut::NOT_ONE;
 use super::diameters::TOO_CLOSE;
@@ -12,7 +13,7 @@ use super::look_thread::EITHER;
 use super::num::named;
 use super::round_sizes::{ONE_OF_MORE, ONLY_DASHED};
 use super::threads::{COUNTS, NO_DEPTH, NOT_LISTED, RANGE, WORD};
-use super::unplaced::PIECES;
+use super::unplaced::{PIECES, WHICH_ROUND};
 use super::views::{EITHER as EITHER_VIEW, NO_LINE_UP, NOT_THERE, SMALL_SHAPE};
 use super::walls::NO_DEPTH_AT_ALL;
 
@@ -111,11 +112,14 @@ pub fn advice(rule: &str) -> &'static str {
         EITHER => {
             "Which hole has this thread? Mark the one without a size as a diameter on the web page: with the drill when it has the thread, else with its own size."
         }
-        "a size that fits more than one group of equal rounds" => {
+        WHICH_ROUND => {
             "Which ones are meant? Mark one of them as a diameter or a radius on the web page."
         }
         NOT_ONE => {
             "The builder takes a section along one plane, straight through the holes that it shows."
+        }
+        OTHER_ROUND => {
+            "It is drawn around the middle of the round inside of it, so the wall and that round give its radius. Look at these sizes on the drawing again, or mark the outer round with its own size on the web page."
         }
         ONLY_DASHED => {
             "Such a hole begins on the other side, and the builder takes a hole only from the side where it is open. Draw the part with the sizes as parameters."

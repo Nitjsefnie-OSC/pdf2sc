@@ -7,6 +7,7 @@
 pub mod advice;
 pub mod alike;
 pub mod aside;
+pub mod bent;
 pub mod beside;
 pub mod beyond;
 pub mod bridges;

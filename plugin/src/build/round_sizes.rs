@@ -1,9 +1,10 @@
 //! Which size each circle and arc of the views has: its own, or that of an equal one with a count.
 //! Provenance: original code, the same rules as tools/roundtrip/places.py of this repository.
 
-use super::page::{Arc, P, circle, dist, near};
+use super::bent::{inside, unsized_round};
+use super::page::{Arc, P, dist, near};
 use super::places::{Round, Solver};
-use super::unplaced::EQUAL;
+use super::unplaced::{EQUAL, own};
 use super::{Given, Res, measured, stop};
 use crate::file::Kind;
 
@@ -12,8 +13,8 @@ pub const ONE_OF_MORE: &str = "a size at one of several equal rounds";
 pub const ONLY_DASHED: &str = "a diameter or radius of a round that only dashed lines show";
 
 impl Solver<'_> {
-    /// The size of each circle and arc of a view.
-    pub fn round_sizes(&mut self, view: usize) -> Res<Vec<Round>> {
+    /// The size of each circle and arc of a view, and the arcs without one that go around one with a size (bent.rs).
+    pub fn round_sizes(&mut self, view: usize) -> Res<(Vec<Round>, Vec<Arc>)> {
         let views = self.views;
         let v = &views[view];
         let mut given: Vec<(usize, usize)> = Vec::new(); // (arc, size)
@@ -21,11 +22,7 @@ impl Solver<'_> {
             if !matches!(s.kind, Kind::Diameter | Kind::Radius) {
                 continue;
             }
-            let Some((centre, r)) = circle(&s.points) else {
-                continue;
-            };
-            let fits = |a: &&Arc| dist(a.centre, centre) < 1.0 && near(a.radius, r, 1.0);
-            if let Some(arc) = v.arcs.iter().find(fits) {
+            if let Some(arc) = own(v, s) {
                 self.used.insert(i);
                 given.push((arc.id, i));
             }
@@ -39,11 +36,7 @@ impl Solver<'_> {
                 && a.other == b.other
                 && deep(a) == deep(b)
         };
-        let at = |a: &Arc| {
-            let what = if a.whole() { "diameter" } else { "radius" };
-            let by = if a.whole() { 2.0 } else { 1.0 };
-            format!("{}, {} in {what}", v.called(), measured(a.radius * by))
-        };
+        let mut open: Vec<Arc> = Vec::new();
         let mut out: Vec<Round> = Vec::new();
         let mut found: Vec<(usize, Vec<P>)> = Vec::new();
         for a in &v.arcs {
@@ -52,12 +45,12 @@ impl Solver<'_> {
             let own: Vec<(usize, usize)> = fits.iter().filter(|g| g.0 == a.id).copied().collect();
             let same = if own.is_empty() { fits } else { own };
             let Some(&(arc, size)) = same.first() else {
-                let rule = if a.whole() {
-                    "a circle without a size"
-                } else {
-                    "a round without a size"
-                };
-                return Err(stop(rule, &at(a)));
+                if a.whole() {
+                    let at = format!("{}, {} in diameter", v.called(), measured(a.radius * 2.0));
+                    return Err(stop("a circle without a size", &at));
+                }
+                open.push(*a);
+                continue;
             };
             if let Some(other) = same.iter().find(|g| !like(g.1, size)) {
                 let both = [self.sizes[size].name(), self.sizes[other.1].name()].join(" and ");
@@ -93,6 +86,9 @@ impl Solver<'_> {
             self.radii.push((view, round.clone()));
             out.push(round);
         }
+        if let Some(alone) = open.iter().find(|a| inside(a, &out).is_none()) {
+            return Err(unsized_round(v, alone));
+        }
         for (size, spots) in found {
             let all = given.iter().filter(|g| like(g.1, size));
             let said: u32 = all.map(|g| self.sizes[g.1].count).sum();
@@ -109,7 +105,7 @@ impl Solver<'_> {
                 ));
             }
         }
-        Ok(out)
+        Ok((out, open))
     }
 
     /// Every diameter and radius has to belong to a round that is seen.

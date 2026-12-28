@@ -5,6 +5,7 @@ use crate::edges::Skin;
 use crate::part::{Why, part};
 use crate::sizes::{Read, Source, read};
 use crate::tests::StandIn;
+use crate::unit::{Choice, WRONG};
 use crate::{Then, Want, open};
 use pdf2sc_reader::Drawing;
 use pdf2sc_reader::sizes::Unit;
@@ -29,7 +30,8 @@ fn read_in(name: &str, chosen: Option<Unit>) -> Result<Read, Why> {
         sha256: &"a".repeat(64),
         pages: 1,
     };
-    read(&page, &sizes.expect("its sizes"), &source, chosen)
+    let choice = chosen.map(|unit| Choice::new(&page, unit).expect("its sizes"));
+    read(&page, &sizes.expect("its sizes"), &source, choice.as_ref())
 }
 
 /// The volume and the box in mm, the box from the smallest side on.
@@ -160,6 +162,81 @@ fn a_choice_against_the_drawing_stands_in_the_first_line() {
             line.starts_with("The part is built") && !line.contains("You chose"),
             "{line}"
         );
+    }
+}
+
+/// The scale of the title block fits the lines in the other unit only. In the chosen one it fits nothing, and that is no fault of
+/// the title block.
+#[test]
+fn a_choice_against_the_title_block_alone_is_told_at_each_size() {
+    let all = truth();
+    for (name, wrong, times, said) in [
+        (
+            "mm-by-title-alone",
+            Unit::Inch,
+            25.4,
+            "You chose inches, but the sheet speaks for mm",
+        ),
+        (
+            "inch-by-title-alone",
+            Unit::Mm,
+            1.0 / 25.4,
+            "You chose mm, but the sheet speaks for inches",
+        ),
+    ] {
+        is(
+            name,
+            &made(name, Some(wrong)).expect(name),
+            &all[name],
+            times,
+        );
+        let line = summary(name, wrong);
+        assert!(
+            line.contains(&format!("{said}. Check each size.")),
+            "{line}"
+        );
+        let read = read_in(name, Some(wrong)).unwrap_or_else(|w| panic!("{}", w.line));
+        let sizes = read.file.dimensions.iter().enumerate();
+        for (n, _) in sizes.filter(|(_, d)| d.value.is_some()) {
+            let told = read.doubts.get(&n).into_iter().flatten();
+            assert!(told.into_iter().any(|d| d.starts_with(said)), "{name}: {n}");
+        }
+        let about: Vec<&str> = read.about.iter().map(|a| a.0).collect();
+        assert_eq!(about, [WRONG], "{name}");
+    }
+}
+
+/// In a wrong unit a good sheet can give no part. The reason alone would send the person to the wrong place.
+#[test]
+fn a_choice_against_the_drawing_is_told_without_a_part_too() {
+    for (name, wrong, said) in [
+        (
+            "../drawings/15-shop-sheet",
+            Unit::Mm,
+            "You chose mm, but the drawing says inches.",
+        ),
+        (
+            "inch-one-size-in-mm",
+            Unit::Inch,
+            "You chose inches, but the sheet speaks for mm.",
+        ),
+    ] {
+        for then in [Then::Model, Then::Review] {
+            let built = part(read_in("mm-by-lines", None).unwrap_or_else(|w| panic!("{}", w.line)));
+            let mut host = StandIn::new(&built.unwrap_or_else(|w| panic!("{}", w.line)).solid);
+            let unit = Some(wrong);
+            let opened = open(sheet(name), "x.pdf", Want { then, unit }, &mut host);
+            let report = opened.expect("opened").report;
+            let line = report["summary"].as_str().expect("a line");
+            assert!(line.contains(said), "{name}: {line}");
+            let items = report["items"].as_array().expect("items");
+            let told = items.iter().filter(|i| i["title"] == WRONG).count();
+            assert_eq!(told, 1, "{name}: {items:#?}");
+            if then == Then::Model {
+                let start = format!("The drawing is open. {said} No part is built: ");
+                assert!(line.starts_with(&start), "{line}");
+            }
+        }
     }
 }
 

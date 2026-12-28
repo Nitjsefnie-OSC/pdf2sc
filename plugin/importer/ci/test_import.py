@@ -209,6 +209,8 @@ def the_unit_is_chosen(host, truth):
         ("both-named", "Millimeters", metric, 1, True), ("both-named", "Inches", metric, INCH, True),
         ("inch-numbers-mm-lines", "Inches", thin, 1, True), ("no-sign", "Inches", None, 1, False),
         ("forms-fractions", "Inches", thin, 1, False), ("forms-fractions", "Millimeters", thin, 1 / INCH, True),
+        ("mm-by-title-alone", "Inches", metric, INCH, True),
+        ("inch-by-title-alone", "Millimeters", truth["inch-by-title-alone"], 1 / INCH, True),
     ):
         reply, (measured,) = host.open(ROOT / "tests/unit" / f"{name}.pdf", MEASURE, unit=unit)
         said = reply["loss_report"]["summary"]
@@ -218,6 +220,12 @@ def the_unit_is_chosen(host, truth):
         told = any("You chose " in i["message"] for i in reply["loss_report"]["items"])
         assert told == (against or not name.startswith("forms-")), (name, unit, reply)
         print(f"unit/{name}, {unit}: {said}", flush=True)
+    # The choice can be why there is no part.
+    for name, unit in ((SHOP, "Millimeters"), ("unit/inch-one-size-in-mm.pdf", "Inches")):
+        reply, (measured,) = host.open(ROOT / "tests" / name, MEASURE, unit=unit)
+        said = reply["loss_report"]["summary"]
+        assert not measured["bodies"] and "You chose " in said and "No part is built: " in said, (name, unit, reply)
+        print(f"{name}, {unit}: {said}", flush=True)
 
 
 def values(sizes):

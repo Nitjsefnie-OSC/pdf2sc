@@ -3,11 +3,13 @@
 //! Provenance: original code; the rules are in docs/decisions/187-unit-from-the-sheet.md. What the signs are stands in `reader/`.
 
 use crate::part::Why;
-use pdf2sc_reader::Page;
 use pdf2sc_reader::sizes::{Says, Sizes, Unit, UnitSigns};
+use pdf2sc_reader::{Page, Refusal};
 
 /// How the choice is found: a drop does not ask for it.
 const CHOOSE: &str = "Open it from the Plugins menu and choose the Unit there";
+/// The title of a point in the report.
+pub const WRONG: &str = "The unit that you chose may be wrong";
 
 pub struct Taken {
     pub unit: Unit,
@@ -17,8 +19,23 @@ pub struct Taken {
     pub doubt: Option<String>,
     /// For the report: a title, and the reason.
     pub told: Option<(&'static str, String)>,
-    /// For its first line.
-    pub against: Option<String>,
+}
+
+/// The unit that the person chose. It can be left over from the drawing before.
+pub struct Choice {
+    pub unit: Unit,
+    /// The sheet as it is read without the choice, which would hide what is against it.
+    pub plain: Sizes,
+    pub against: Option<Against>,
+}
+
+/// What the drawing says against the choice.
+#[derive(Clone)]
+pub struct Against {
+    /// For the first line of the report.
+    pub line: String,
+    /// The same with the signs.
+    pub whole: String,
 }
 
 fn word(unit: Unit) -> &'static str {
@@ -46,54 +63,74 @@ fn refused(line: &str, signs: Option<&UnitSigns>) -> Why {
     }
 }
 
-/// The person has the last word. When the drawing says something else, it is told at each number and in the first line: the choice
-/// can be left over from the drawing before.
-fn chosen(page: &Page, sizes: &Sizes, unit: Unit) -> Taken {
+fn against(page: &Page, plain: &Sizes, unit: Unit) -> Option<Against> {
+    // Centimeters are refused in any case.
+    if plain.unit == Some(unit) || plain.foreign.is_some() {
+        return None;
+    }
     let (yes, no) = (word(unit), word(other(unit)));
-    let signs = page.unit_signs(sizes);
-    let signs = signs.of(other(unit));
-    // The short one is for the first line.
-    let (against, doubt) = match sizes.unit {
-        Some(named) if named != unit => {
-            let line = format!("You chose {yes}, but the drawing says {no}.");
-            (Some(line.clone()), Some(line))
-        }
-        None if sizes.units.len() > 1 => {
-            let line = format!("You chose {yes}, but the drawing names {no} too.");
-            (Some(line.clone()), Some(line))
-        }
-        None if !signs.is_empty() => {
-            let line = format!("You chose {yes}, but the sheet speaks for {no}");
-            let whole = format!("{line}: {}.", signs.join("; "));
-            (Some(format!("{line}.")), Some(whole))
-        }
-        _ => (None, None),
+    let signs = page.unit_signs(plain);
+    let signs = signs.strong(other(unit));
+    let says = if plain.unit.is_some() {
+        format!("the drawing says {no}")
+    } else if plain.units.len() > 1 {
+        format!("the drawing names {no} too")
+    } else if signs.is_empty() {
+        return None;
+    } else {
+        format!("the sheet speaks for {no}")
     };
-    let told = match &doubt {
-        Some(text) => Some(("The unit that you chose may be wrong", text.clone())),
-        None if sizes.unit.is_some() => None,
-        None => {
-            let text = format!("The drawing does not name its unit. You chose {yes}.");
-            Some(("The unit is the one that you chose", text))
-        }
+    let line = format!("You chose {yes}, but {says}");
+    let whole = if plain.unit.is_some() || signs.is_empty() {
+        format!("{line}.")
+    } else {
+        format!("{line}: {}.", signs.join("; "))
     };
-    Taken {
-        unit,
-        from: "person",
-        told,
-        doubt,
-        against,
+    Some(Against {
+        line: format!("{line}."),
+        whole,
+    })
+}
+
+impl Choice {
+    pub fn new(page: &Page, unit: Unit) -> Result<Self, Refusal> {
+        let plain = page.sizes()?;
+        Ok(Choice {
+            unit,
+            against: against(page, &plain, unit),
+            plain,
+        })
+    }
+
+    /// The person has the last word. When the drawing says something else, each number tells it.
+    fn taken(&self) -> Taken {
+        let doubt = self.against.as_ref().map(|a| a.whole.clone());
+        let told = match &doubt {
+            Some(text) => Some((WRONG, text.clone())),
+            None if self.plain.unit.is_some() => None,
+            None => {
+                let yes = word(self.unit);
+                let text = format!("The drawing does not name its unit. You chose {yes}.");
+                Some(("The unit is the one that you chose", text))
+            }
+        };
+        Taken {
+            unit: self.unit,
+            from: "person",
+            told,
+            doubt,
+        }
     }
 }
 
-pub fn taken(page: &Page, sizes: &Sizes, choice: Option<Unit>) -> Result<Taken, Why> {
+pub fn taken(page: &Page, sizes: &Sizes, choice: Option<&Choice>) -> Result<Taken, Why> {
     if let Some(unit) = sizes.foreign {
         return Err(Why::new(format!(
             "it is in {unit}, and only mm and inches are read"
         )));
     }
-    if let Some(unit) = choice {
-        return Ok(chosen(page, sizes, unit));
+    if let Some(choice) = choice {
+        return Ok(choice.taken());
     }
     if let Some(unit) = sizes.unit {
         return Ok(Taken {
@@ -101,7 +138,6 @@ pub fn taken(page: &Page, sizes: &Sizes, choice: Option<Unit>) -> Result<Taken, 
             from: "drawing",
             doubt: None,
             told: None,
-            against: None,
         });
     }
     if sizes.units.len() > 1 {
@@ -129,6 +165,5 @@ pub fn taken(page: &Page, sizes: &Sizes, choice: Option<Unit>) -> Result<Taken, 
         from: "default",
         doubt: Some(text.clone()),
         told: Some(("Taken without the drawing saying it", text)),
-        against: None,
     })
 }

@@ -6,7 +6,7 @@
 use crate::nothing;
 use crate::part::Why;
 use crate::sheet::{far, general, known, lines, title};
-use crate::unit;
+use crate::unit::{self, Choice};
 use pdf2sc_plugin::file::{self, File};
 use pdf2sc_plugin::{MAX_ROWS, short};
 use pdf2sc_reader::Page;
@@ -32,8 +32,6 @@ pub struct Read {
     pub unused: Vec<String>,
     /// What is not sure about the whole drawing: a title, and what it is.
     pub about: Vec<(&'static str, String)>,
-    /// The person chose a unit, and the drawing says the other one: for the first line of the report.
-    pub against: Option<String>,
 }
 
 fn words(size: &Size) -> Option<String> {
@@ -150,21 +148,23 @@ impl List {
     }
 }
 
-/// The sizes of the page as a file, or in one line what of the whole drawing is missing. `chosen`: the unit that the person
+/// The sizes of the page as a file, or in one line what of the whole drawing is missing. `choice`: the unit that the person
 /// chose; `sizes` are read in it.
 pub fn read(
     page: &Page,
     sizes: &Sizes,
     source: &Source,
-    chosen: Option<Unit>,
+    choice: Option<&Choice>,
 ) -> Result<Read, Why> {
     if let Some(why) = page.no_sizes(sizes) {
         return Err(nothing::why(&why));
     }
-    let taken = unit::taken(page, sizes, chosen)?;
+    let taken = unit::taken(page, sizes, choice)?;
     let mut about = Vec::from_iter(taken.told);
     let scale = &sizes.scale;
-    if scale.state == State::Differ {
+    // When it fits the lines in the other unit, the unit is what is wrong, and that is said.
+    let plain = choice.map_or(scale, |c| &c.plain.scale);
+    if [scale, plain].iter().all(|s| s.state == State::Differ) {
         let text = format!(
             "The scale {} in the title block is not the one of the lines. The part has the numbers of the sizes.",
             scale.said.as_deref().unwrap_or_default()
@@ -224,6 +224,5 @@ pub fn read(
         doubts: list.doubts,
         unused: list.unused,
         about,
-        against: taken.against,
     })
 }

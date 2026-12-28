@@ -4,6 +4,7 @@
 
 use crate::part::{Params, Why};
 use crate::sizes::Read;
+use crate::unit::{Against, WRONG};
 use pdf2sc_plugin::short;
 use pdf2sc_reader::Page;
 use pdf2sc_reader::sizes::{Aside, Topic};
@@ -21,14 +22,13 @@ pub struct Report {
     /// What stands on the sheet and is in no size.
     pub asides: Vec<Aside>,
     /// The unit that the person chose is not the one of the drawing.
-    against: Option<String>,
+    pub against: Option<Against>,
 }
 
 /// What was not sure when the sizes were read.
 pub struct Said {
     about: Vec<(&'static str, String)>,
     unused: Vec<String>,
-    against: Option<String>,
 }
 
 impl Said {
@@ -36,7 +36,6 @@ impl Said {
         Said {
             about: read.about.clone(),
             unused: read.unused.clone(),
-            against: read.against.clone(),
         }
     }
 }
@@ -145,7 +144,7 @@ impl Report {
         let against = self.against.take();
         against.map_or_else(
             || doubtful(params),
-            |text| format!("{text} Check each size."),
+            |a| format!("{} Check each size.", a.line),
         )
     }
 
@@ -172,7 +171,6 @@ impl Report {
 
     /// The person wants to see the sizes first.
     pub fn about(&mut self, read: &Read) {
-        self.against.clone_from(&read.against);
         self.said(&Said::new(read));
     }
 
@@ -196,7 +194,6 @@ impl Report {
         } else {
             String::new()
         };
-        self.against.clone_from(&said.against);
         let doubt = self.doubt(params);
         self.summary = format!("The part{page} is built, and nobody has checked it yet. {doubt}");
         self.said(said);
@@ -213,7 +210,18 @@ impl Report {
 
     /// The sheet is there, and no part. One line says why; the box shows more behind it.
     pub fn no_part(&mut self, why: &Why) {
-        self.items.retain(|i| i["code"] != "unused");
+        self.items
+            .retain(|i| i["code"] != "unused" && i["title"] != WRONG);
+        // In a wrong unit a good sheet can give no part, and the reason then sends the person to the wrong place.
+        let mut against = String::new();
+        if let Some(a) = self.against.take() {
+            against = format!(" {}", a.line);
+            let text = format!(
+                "{} If you did not mean to choose it, open the drawing again with the Unit \"From the drawing\".",
+                a.whole
+            );
+            self.add("degraded", "drawing", WRONG, &text);
+        }
         // These can be the reason. The others are about a part that is there.
         self.aside(|topic| {
             use Topic::{Comments, Hidden, NoNumber, Pictures, Scales, Unseen};
@@ -222,7 +230,10 @@ impl Report {
                 NoNumber | Unseen | Hidden | Comments | Scales | Pictures
             )
         });
-        self.summary = format!("{} is open. No part is built: {}.", self.what, why.line);
+        self.summary = format!(
+            "{} is open.{against} No part is built: {}.",
+            self.what, why.line
+        );
         if !why.more.is_empty() {
             self.add("dropped", "part", "Why there is no part", &why.more);
         }

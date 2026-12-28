@@ -25,6 +25,8 @@ const SHOWN: usize = 3;
 patterns! {
     /// .250, 1.375 and 3/8.
     AS_INCH = new(r"^(?:\.\d+|\d+\.\d{{3,4}}|(?:\d+[ -])?\d+[/⁄](?:2|4|8|16|32|64))$");
+    /// 1.375 is not among these: a program can write mm with three decimals too. Beside two of these it counts.
+    INCH_ONLY = new(r"^(?:\.\d+|(?:\d+[ -])?\d+[/⁄](?:2|4|8|16|32|64))$");
     COMMA = new(r"^\d+,\d{{1,2}}$");
     /// 12 and 130. Inches are seldom so large and without a part.
     WHOLE = new(r"^\d{{2,}}$");
@@ -41,23 +43,39 @@ patterns! {
     INCH_DRILL = new(r"(?:^|[ (])(?:(?:#|NO\.? ?)\d{{1,2}}|(?:LETTER|LTR\.?) [A-Z]) DRILL\b");
 }
 
-/// What speaks for one unit and what for the other, each as the end of a sentence.
+/// What speaks for one unit.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct Side {
+    /// Each as the end of a sentence.
+    signs: Vec<String>,
+    /// How many kinds of signs that is. A weak sign is none, and a text that is a sign already is not another one.
+    kinds: usize,
+}
+
+/// What speaks for one unit and what for the other.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UnitSigns {
-    pub mm: Vec<String>,
-    pub inch: Vec<String>,
+    mm: Side,
+    inch: Side,
     /// The scale of the title block and the lines fit each other in one unit only.
-    pub by_title: bool,
+    by_title: bool,
 }
 
 /// All signs together.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Says {
-    /// Two signs or more, or the scale of the title block, and none against them.
+    /// Two kinds of signs or more, or the scale of the title block, and nothing against them.
     Likely(Unit),
     /// They say different things.
     Differ,
     TooFew,
+}
+
+fn word(unit: Unit) -> &'static str {
+    match unit {
+        Unit::Mm => "mm",
+        Unit::Inch => "inches",
+    }
 }
 
 /// `(".250", "1.375")`
@@ -71,63 +89,116 @@ fn shown(all: &[String]) -> String {
     format!("({})", out.join(", "))
 }
 
+fn found(texts: &[String], is: &Pattern) -> Vec<String> {
+    texts.iter().filter(|t| is.is(t)).cloned().collect()
+}
+
+/// Is one of these texts no sign yet? `used`: texts that are one. `numbers`: sizes that are one by how they are written.
+fn is_new(texts: &[String], used: &[String], numbers: &[String]) -> bool {
+    let has_number = |t: &str| {
+        let mut words = t.split_whitespace().map(|w| SIGN.without(w));
+        words.any(|w| numbers.contains(&w))
+    };
+    texts.iter().any(|t| !used.contains(t) && !has_number(t))
+}
+
 impl UnitSigns {
-    fn add(&mut self, unit: Unit, text: String) {
-        match unit {
-            Unit::Mm => self.mm.push(text),
-            Unit::Inch => self.inch.push(text),
-        }
+    /// `is_kind`: it counts as a kind of its own.
+    fn add(&mut self, unit: Unit, text: String, is_kind: bool) {
+        let side = match unit {
+            Unit::Mm => &mut self.mm,
+            Unit::Inch => &mut self.inch,
+        };
+        side.signs.push(text);
+        side.kinds += usize::from(is_kind);
     }
 
-    pub fn says(&self) -> Says {
-        match (self.mm.len(), self.inch.len()) {
-            (1.., 1..) => Says::Differ,
-            (n, 0) if n > 1 || (n == 1 && self.by_title) => Says::Likely(Unit::Mm),
-            (0, n) if n > 1 || (n == 1 && self.by_title) => Says::Likely(Unit::Inch),
-            _ => Says::TooFew,
-        }
-    }
-
-    pub fn of(&self, unit: Unit) -> &[String] {
+    fn side(&self, unit: Unit) -> &Side {
         match unit {
             Unit::Mm => &self.mm,
             Unit::Inch => &self.inch,
         }
     }
 
-    /// 4.00 says nothing, so a quarter of the sizes is enough for inches; for mm more than half. Of both, four times as many
-    /// as are written in the other way. A sheet that has both ways, and neither of them so often, speaks for both.
-    fn numbers(&mut self, sizes: &Sizes) {
-        let plain = sizes.sizes.iter().filter(|s| s.kind != Kind::Angle);
-        let plain = plain.filter(|s| s.value.is_some());
-        let texts: Vec<String> = plain.map(|s| SIGN.without(&tidy(&s.text))).collect();
-        let like = |p: &Pattern| -> Vec<String> {
-            let all = texts.iter().filter(|t| p.is(t));
-            all.cloned().collect()
-        };
-        let (inch, comma, whole) = (like(&AS_INCH), like(&COMMA), like(&WHOLE));
-        let mm = comma.len() + whole.len();
-        let (as_inch, as_mm) = (
-            inch.len() > 1 && 4 * inch.len() >= texts.len().max(16 * mm),
-            mm > 2 && 2 * mm > texts.len() && mm >= 4 * inch.len(),
-        );
-        let both = !inch.is_empty() && mm > 0 && !as_inch && !as_mm;
-        if as_inch || both {
-            let text = format!("numbers are written as inches are {}", shown(&inch));
-            self.add(Unit::Inch, text);
-        }
-        if as_mm || both {
-            let all = [comma, whole].concat();
-            let text = format!("numbers are written as mm are {}", shown(&all));
-            self.add(Unit::Mm, text);
+    pub fn says(&self) -> Says {
+        let is_enough = |s: &Side| s.kinds > 1 || (s.kinds == 1 && self.by_title);
+        match (self.mm.signs.is_empty(), self.inch.signs.is_empty()) {
+            (false, false) => Says::Differ,
+            (false, true) if is_enough(&self.mm) => Says::Likely(Unit::Mm),
+            (true, false) if is_enough(&self.inch) => Says::Likely(Unit::Inch),
+            _ => Says::TooFew,
         }
     }
 
-    /// `what`: the name of these texts. Each kind of sign counts once, however often it is there.
-    fn texts(&mut self, unit: Unit, what: &str, all: &[String], is: &Pattern) {
-        let found: Vec<String> = all.iter().filter(|t| is.is(t)).cloned().collect();
-        if !found.is_empty() {
-            self.add(unit, format!("{what} {}", shown(&found)));
+    pub fn of(&self, unit: Unit) -> &[String] {
+        &self.side(unit).signs
+    }
+
+    /// The same, but nothing when all of them are weak: a person who chose the other unit is not warned for these.
+    pub fn strong(&self, unit: Unit) -> &[String] {
+        match self.side(unit) {
+            side if side.kinds > 0 => &side.signs,
+            _ => &[],
+        }
+    }
+
+    /// 4.00 says nothing, so a quarter of the sizes is enough for inches; for mm more than half. Of both, four times as many
+    /// as are written in the other way. A sheet that has both ways, and neither of them so often, speaks for both.
+    /// Gives the sizes that are a sign for mm, and those for inches.
+    fn numbers(&mut self, sizes: &Sizes) -> [Vec<String>; 2] {
+        let plain = sizes.sizes.iter().filter(|s| s.kind != Kind::Angle);
+        let plain = plain.filter(|s| s.value.is_some());
+        let texts: Vec<String> = plain.map(|s| SIGN.without(&tidy(&s.text))).collect();
+        let inch = found(&texts, &AS_INCH);
+        let mm = [found(&texts, &COMMA), found(&texts, &WHOLE)].concat();
+        let are_inch = |n: usize| n > 1 && 4 * n >= texts.len().max(16 * mm.len());
+        let as_many = 4 * inch.len();
+        let are_mm = |n: usize| n > 2 && 2 * n > texts.len() && n >= as_many;
+        let (as_inch, as_mm) = (are_inch(inch.len()), are_mm(mm.len()));
+        let both = !inch.is_empty() && !mm.is_empty() && !as_inch && !as_mm;
+        // A size that names its unit is a sign by that.
+        let less = |n: usize| n.saturating_sub(sizes.marks.inch);
+        let only = less(found(&texts, &INCH_ONLY).len());
+        let is_strong = only > 1 && are_inch(less(inch.len()));
+        let bare = mm.len().saturating_sub(sizes.marks.mm);
+        let mut out = [Vec::new(), Vec::new()];
+        if as_inch || both {
+            let text = format!("numbers are written as inches are {}", shown(&inch));
+            self.add(Unit::Inch, text, is_strong || (both && only > 0));
+            out[1] = inch;
+        }
+        if as_mm || both {
+            let text = format!("numbers are written as mm are {}", shown(&mm));
+            self.add(Unit::Mm, text, are_mm(bare) || (both && bare > 0));
+            out[0] = mm;
+        }
+        out
+    }
+
+    /// Tolerances and the unit at a number are one kind together: `±.005 IN` is both, and so is `4.00" ±.005`.
+    fn limits(&mut self, unit: Unit, sizes: &Sizes, limits: &[String], numbers: &[String]) {
+        let name = word(unit);
+        let marks = match unit {
+            Unit::Mm => sizes.marks.mm,
+            Unit::Inch => sizes.marks.inch,
+        };
+        let is_general = sizes.general.unit == Some(unit);
+        let at_sizes = match marks {
+            1 => format!("1 size has {name} behind its number"),
+            n => format!("{n} sizes have {name} behind their number"),
+        };
+        let mut is_kind = marks > 0 || is_general || is_new(limits, &[], numbers);
+        for (is_there, text) in [
+            (
+                !limits.is_empty(),
+                format!("tolerances of {name} {}", shown(limits)),
+            ),
+            (marks > 0, at_sizes),
+            (is_general, format!("the general tolerance is in {name}")),
+        ] {
+            if is_there {
+                self.add(unit, text, std::mem::take(&mut is_kind));
+            }
         }
     }
 
@@ -136,10 +207,11 @@ impl UnitSigns {
         if let (State::Unit, Some(unit)) = (scale.state, scale.unit) {
             self.by_title = true;
             let said = scale.said.as_deref().unwrap_or_default();
-            self.add(
-                unit,
-                format!("only {unit} fits the scale {said} and the lengths of the lines"),
+            let text = format!(
+                "the scale {said} fits the lengths of the lines only in {}",
+                word(unit)
             );
+            self.add(unit, text, true);
             return;
         }
         // A sheet that was printed smaller has a scale that says nothing. The title block shows it, when it names one.
@@ -159,27 +231,26 @@ impl UnitSigns {
                 () => None,
             })
         };
-        match (usual(Unit::Mm), usual(Unit::Inch)) {
-            (Some(at), None) => self.add(Unit::Mm, drawn_at(&at, Unit::Mm)),
-            (None, Some(at)) => self.add(Unit::Inch, drawn_at(&at, Unit::Inch)),
-            _ => {}
-        }
+        let (unit, at) = match (usual(Unit::Mm), usual(Unit::Inch)) {
+            (Some(at), None) => (Unit::Mm, at),
+            (None, Some(at)) => (Unit::Inch, at),
+            _ => return,
+        };
+        let text = format!(
+            "the lines are drawn at a usual scale only in {} ({at})",
+            word(unit)
+        );
+        self.add(unit, text, true);
     }
 }
 
-fn drawn_at(scale: &str, unit: Unit) -> String {
-    format!("the lines are drawn at a usual scale only in {unit} ({scale})")
-}
-
 impl Page {
-    /// Only for a drawing that names no unit itself.
+    /// For a drawing that does not name one unit. `sizes`: as they are read when nobody has chosen a unit. A choice hides signs.
     pub fn unit_signs(&self, sizes: &Sizes) -> UnitSigns {
         let mut out = UnitSigns::default();
-        out.numbers(sizes);
+        let [as_mm, as_inch] = out.numbers(sizes);
         let texts = self.texts.iter().map(|t| upper(&tidy(&t.text)));
         let texts: Vec<String> = texts.collect();
-        out.texts(Unit::Inch, "tolerances of inches", &texts, &INCH_LIMIT);
-        out.texts(Unit::Mm, "tolerances of mm", &texts, &MM_LIMIT);
         // What can also be a range of numbers is no thread for sure.
         let threads = sizes.notes.iter().filter(|n| {
             n.about == About::Thread && !n.doubts.iter().any(|d| matches!(d, Doubt::Range(..)))
@@ -192,20 +263,16 @@ impl Page {
         };
         let mm = tools(&MM_THREAD, &[&MM_IN_NOTE]);
         let inch = tools(&INCH_THREAD, &[&INCH_IN_NOTE, &INCH_DRILL]);
-        for (unit, what, all) in [
-            (Unit::Mm, "threads of mm", mm),
-            (Unit::Inch, "threads or drills of inches", inch),
-        ] {
+        let mm = (Unit::Mm, "threads of mm", mm, &*MM_LIMIT, as_mm);
+        let what = "threads or drills of inches";
+        let inch = (Unit::Inch, what, inch, &*INCH_LIMIT, as_inch);
+        for (unit, what, all, limit, numbers) in [mm, inch] {
+            let limits = found(&texts, limit);
+            out.limits(unit, sizes, &limits, &numbers);
             if !all.is_empty() {
-                out.add(unit, format!("{what} {}", shown(&all)));
+                let is_kind = is_new(&all, &limits, &numbers);
+                out.add(unit, format!("{what} {}", shown(&all)), is_kind);
             }
-        }
-        let marks = [(sizes.marks.mm, Unit::Mm), (sizes.marks.inch, Unit::Inch)];
-        for (n, unit) in marks.into_iter().filter(|m| m.0 > 0) {
-            out.add(unit, format!("{unit} stands at a number ({n} times)"));
-        }
-        if let Some(unit) = sizes.general.unit {
-            out.add(unit, format!("the general tolerance is in {unit}"));
         }
         out.scale(sizes);
         out
@@ -218,7 +285,7 @@ mod tests {
     use super::{
         INCH_DRILL, INCH_IN_NOTE, INCH_LIMIT, INCH_THREAD, MM_IN_NOTE, MM_LIMIT, MM_THREAD,
     };
-    use super::{Says, Unit, UnitSigns};
+    use super::{Says, Unit, UnitSigns, is_new};
 
     fn are(p: &Pattern, yes: &[&str], no: &[&str]) {
         for t in yes {
@@ -269,19 +336,36 @@ mod tests {
 
     #[test]
     fn one_sign_is_too_few_and_two_sides_are_none() {
-        let signs = |mm: usize, inch: usize| UnitSigns {
-            mm: vec!["x".into(); mm],
-            inch: vec!["x".into(); inch],
-            by_title: false,
+        let signs = |mm: usize, inch: usize, weak: usize| {
+            let mut out = UnitSigns::default();
+            (0..mm).for_each(|_| out.add(Unit::Mm, "x".into(), true));
+            (0..inch).for_each(|_| out.add(Unit::Inch, "x".into(), true));
+            (0..weak).for_each(|_| out.add(Unit::Inch, "x".into(), false));
+            out
         };
-        assert_eq!(signs(0, 0).says(), Says::TooFew);
-        assert_eq!(signs(1, 0).says(), Says::TooFew);
-        assert_eq!(signs(0, 2).says(), Says::Likely(Unit::Inch));
-        assert_eq!(signs(4, 1).says(), Says::Differ);
+        assert_eq!(signs(0, 0, 0).says(), Says::TooFew);
+        assert_eq!(signs(1, 0, 0).says(), Says::TooFew);
+        assert_eq!(signs(0, 2, 0).says(), Says::Likely(Unit::Inch));
+        assert_eq!(signs(4, 1, 0).says(), Says::Differ);
         let by_title = UnitSigns {
             by_title: true,
-            ..signs(1, 0)
+            ..signs(1, 0, 0)
         };
         assert_eq!(by_title.says(), Says::Likely(Unit::Mm));
+        // A weak one makes no unit likely, and is still against the other one.
+        assert_eq!(signs(0, 1, 2).says(), Says::TooFew);
+        assert_eq!(signs(4, 0, 1).says(), Says::Differ);
+        assert!(signs(0, 0, 1).strong(Unit::Inch).is_empty());
+    }
+
+    #[test]
+    fn a_text_is_one_sign() {
+        let all = |t: &[&str]| t.iter().map(|t| t.to_string()).collect::<Vec<_>>();
+        let (at_size, numbers) = (all(&["2X Ø.250 ±.005"]), all(&[".250"]));
+        assert!(!is_new(&at_size, &[], &numbers), "its number is one");
+        assert!(!is_new(&at_size, &at_size, &[]), "it is one itself");
+        assert!(is_new(&at_size, &[], &all(&[".25"])));
+        let more = all(&["2X Ø.250 ±.005", ".XXX ±.005"]);
+        assert!(is_new(&more, &[], &numbers));
     }
 }

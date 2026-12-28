@@ -37,6 +37,8 @@ DECIMAL = {4: "4.000", 2.5: "2.500", 0.375: ".375", 0.25: ".250", 0.5: ".500", 3
 FRACTION = {4: "4", 2.5: "2\u00bd", 0.375: "3/8", 0.25: "\u00bc", 0.5: "\u00bd", 3: "3", 1.5: "1 1/2"}
 # Four digits after the point or none say something about the unit. Two do not.
 NEUTRAL = {4: "4.00", 2.5: "2.50", 0.375: "0.38", 0.25: "0.25", 0.5: "0.50", 3: "3.00", 1.5: "1.50"}
+HALF = Plate(INCH, 4, 2.5, 0.5, 0.25, 0.5)  # right with two digits too
+MM2, MM3 = ({n: f"{n:.{digits}f}" for n in (100, 60, 8, 7, 15, 70, 30)} for digits in (2, 3))
 
 
 def draw(part, words=None, on_paper=None, rows=(), notes=(), limits=False, **look):
@@ -142,7 +144,13 @@ SHEETS = {
     "mm-by-lines": (METRIC, lambda: draw(METRIC)),
     "mm-by-tolerance": (METRIC, lambda: draw(METRIC, rows=[("TOLERANCES", "ISO 2768-M")], **SMALLER)),
     "mm-by-title": (METRIC, lambda: draw(METRIC, rows=[("SCALE", "1:1")])),
+    # Nothing but the title block says the unit.
+    "mm-by-title-alone": (METRIC, lambda: draw(METRIC, MM2, rows=[("SCALE", "1:1")])),
+    "inch-by-title-alone": (HALF, lambda: draw(HALF, NEUTRAL, rows=[("SCALE", "1:1")])),
     # A wrong unit would make these 25.4 times too large or too small.
+    "mm-one-text-of-inches": (None, lambda: draw(METRIC, MM2, rows=[("TOLERANCES", f"{PM}.005 IN")], **SMALLER)),
+    "inch-one-size-in-mm": (None, lambda: draw(HALF, {**NEUTRAL, 4: f"101,6 mm {PM}0,1"}, **SMALLER)),
+    "mm-three-decimals-inch-thread": (None, lambda: draw(METRIC, MM3, notes=("THREADS OF THE MATING PART: 1/4-20 UNC",), **SMALLER)),
     "inch-numbers-mm-lines": (None, lambda: draw(THIN, DECIMAL, 20 * pen.MM)),
     "mm-numbers-inch-lines": (None, lambda: draw(LARGE, on_paper=pen.INCH / 25)),
     "mm-numbers-usual-inch-lines": (None, lambda: draw(LARGE, on_paper=pen.INCH / 20)),

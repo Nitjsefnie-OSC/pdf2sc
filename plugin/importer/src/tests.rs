@@ -223,7 +223,6 @@ fn a_plate_has_its_volume() {
         doubts: Default::default(),
         unused: Vec::new(),
         about: Vec::new(),
-        against: None,
     };
     let built = part(read).map_err(|w| w.line).expect("a part");
     let round = |d: f64, long: f64| std::f64::consts::FRAC_PI_4 * d * d * long;

@@ -38,6 +38,7 @@ use pdf2sc_reader::{Drawing, Refusal};
 use report::Report;
 use serde_json::Value;
 use sizes::{Source, read};
+use unit::Choice;
 
 /// What the person wants from a drawing: the options of the importer, which SolidCraft remembers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -129,7 +130,12 @@ pub fn open(
     if let Ok(sizes) = &sizes {
         report.asides = page.asides(sizes);
     }
-    let read = sizes.and_then(|sizes| read(&page, &sizes, &source, want.unit));
+    let choice = want.unit.map(|unit| Choice::new(&page, unit)).transpose();
+    let choice = choice.map_err(|why| Why::new(why.to_string()));
+    if let Ok(Some(choice)) = &choice {
+        report.against.clone_from(&choice.against);
+    }
+    let read = sizes.and_then(|sizes| read(&page, &sizes, &source, choice?.as_ref()));
     let mut more = More::default();
     let whole = |more: &More, picture| design(&page, picture, more).to_string();
     match (read, want.then) {

@@ -126,13 +126,13 @@ await test("a key that is held down answers one question", WIDE, async (h) => {
   await h.key("5");
   await hold(h);
   now = await settled(h, now);
-  assert.match(now, /^Does the hole Ø\.750 go through\?/);
+  assert.match(now, /^How do the views stand/);
   assert.equal(await h.run("document.activeElement.id"), "make-question");
   // The first choice is one Tab away, and a held key takes only this one.
   await h.key("Tab");
   await hold(h);
   now = await settled(h, now);
-  assert.match(now, /^How do the views stand/);
+  assert.match(now, /from the left edge of the view from the right/);
 });
 
 await test("a held key does not save", WIDE, async (h) => {

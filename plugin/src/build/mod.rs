@@ -48,6 +48,7 @@ pub mod round_sizes;
 pub mod scale;
 pub mod sheet;
 pub mod sides;
+pub mod speaks;
 pub mod steps;
 pub mod strokes;
 pub mod thread_table;
@@ -203,6 +204,8 @@ pub struct Draft {
     /// The edges that are seen from both ends of a turned part.
     ends: which_end::Ends,
     holes: usize,
+    /// The sizes that the holes of a plate or a block are drilled by.
+    drilled: BTreeSet<usize>,
 }
 
 impl Draft {
@@ -217,6 +220,7 @@ impl Draft {
             tolerated: Vec::new(),
             ends: Default::default(),
             holes: 0,
+            drilled: BTreeSet::new(),
         }
     }
 

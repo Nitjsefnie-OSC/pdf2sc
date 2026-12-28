@@ -9,6 +9,7 @@ use crate::part::Why;
 use crate::sheet::{far, general, known, lines, title};
 use crate::unit::{self, Choice, Taken};
 use pdf2sc_plugin::file::{self, File};
+use pdf2sc_plugin::unit_named::Named;
 use pdf2sc_plugin::{MAX_ROWS, short};
 use pdf2sc_reader::Page;
 use pdf2sc_reader::sizes::{About, Doubt, Kind, Note, Size, Sizes, State, Unit};
@@ -37,6 +38,14 @@ pub struct Read {
     pub about: Vec<[String; 2]>,
 }
 
+impl Read {
+    /// For the parameter that names the unit. A question about all sizes is one about the unit.
+    pub fn unit_named(&self) -> Named {
+        let doubt = self.doubts.values().flatten().find(|q| q.of_all);
+        Named::new(&self.file, doubt.map(|q| q.whole.as_str()))
+    }
+}
+
 fn words(size: &Size) -> Option<String> {
     let reference = size.reference.then(|| "for reference".to_string());
     let all = reference.into_iter().chain(size.words.iter().cloned());
@@ -48,6 +57,8 @@ struct List {
     all: Vec<Value>,
     doubts: BTreeMap<usize, Vec<Question>>,
     unused: Vec<[String; 2]>,
+    /// What stands at these.
+    lost: Vec<String>,
     unit: &'static str,
     /// Why the unit is not sure. Each number then says so.
     unit_doubt: Option<Question>,
@@ -85,6 +96,8 @@ impl List {
     /// The part is built without a size that cannot be used, when no place of it needs one. It is always said.
     fn unusable(&mut self, size: &Size, why: &str) {
         self.unused.push([short(&size.text, 80), why.into()]);
+        self.lost.push(size.text.clone());
+        self.lost.extend(size.words.iter().cloned());
     }
 
     fn size(&mut self, size: &Size, per_point: Option<f64>) {
@@ -197,6 +210,7 @@ pub fn read_in(
         all: Vec::new(),
         doubts: BTreeMap::new(),
         unused: Vec::new(),
+        lost: Vec::new(),
         unit_doubt: taken.doubt.map(Question::of_all),
         unit: match taken.unit {
             Unit::Mm => "mm",
@@ -231,7 +245,7 @@ pub fn read_in(
         "format": "pdf2sc-dimensions", "version": 2, "drawing": drawing, "dimensions": list.all,
     });
     // The words of a refusal there are for a person who has such a file.
-    let file = file::read(file.to_string().as_bytes()).map_err(|_| {
+    let mut file = file::read(file.to_string().as_bytes()).map_err(|_| {
         let many = list.all.len() > MAX_ROWS;
         let why = if many {
             "it has more sizes than a part can be built from"
@@ -240,6 +254,10 @@ pub fn read_in(
         };
         Why::new(why)
     })?;
+    // All that is in no size of the file, as the page hands it over too (web/page/make.js): a depth can stand in any of it.
+    let left = sizes.left.iter().map(|l| &l.text);
+    let comments = page.comments.iter().map(|c| &c.text);
+    file.texts = left.chain(comments).chain(&list.lost).cloned().collect();
     Ok(Read {
         file,
         doubts: list.doubts,

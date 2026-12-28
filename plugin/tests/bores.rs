@@ -322,15 +322,15 @@ fn a_frame_that_ends_far_from_the_edge_of_the_page_is_no_part() {
 }
 
 #[test]
-fn a_bore_that_only_the_end_shows_is_a_question_until_somebody_says_thru() {
-    let text = told(&ring(None).file());
-    assert!(text.starts_with("The part cannot be built: "), "{text}");
-    assert!(text.contains("neither THRU nor has a depth"), "{text}");
-    assert!(text.contains("Ø40 mm"), "{text}");
-    let text = told(&ring(Some("THRU")).file());
-    assert!(text.starts_with("Will be built: a turned part"), "{text}");
-    let bore = "a bore from end to end, with the diameter diameter_2 (Ø40 mm)";
-    assert!(text.contains(bore), "{text}");
+fn a_bore_that_only_the_end_shows_goes_through_and_says_so_when_nobody_did() {
+    for (words, said) in [(None, true), (Some("THRU"), false)] {
+        let text = told(&ring(words).file());
+        assert!(text.starts_with("Will be built: a turned part"), "{text}");
+        let bore = "a bore from end to end, with the diameter diameter_2 (Ø40 mm)";
+        assert!(text.contains(bore), "{text}");
+        let assumed = "the hole diameter_2 (Ø40 mm) goes through: nothing beside its size says so";
+        assert_eq!(text.contains(assumed), said, "{text}");
+    }
 }
 
 #[test]

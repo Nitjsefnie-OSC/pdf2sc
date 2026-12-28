@@ -72,6 +72,9 @@ pub struct File {
     /// The numbers of the views that the person chose in the plugin (views.rs); none: all. Never in a file.
     #[serde(skip)]
     pub picked: Vec<usize>,
+    /// What else stands on the sheet and is in no size, as the importer or the page has read it. Never in a file.
+    #[serde(skip)]
+    pub texts: Vec<String>,
 }
 
 #[derive(Deserialize)]

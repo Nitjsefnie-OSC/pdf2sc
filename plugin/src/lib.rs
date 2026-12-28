@@ -32,6 +32,7 @@ pub mod sketches;
 pub mod table;
 pub mod tolerated;
 pub mod unit;
+pub mod unit_named;
 pub mod with_picture;
 
 /// The most entries of a file that the table takes. With it a run stays within SolidCraft's 256 calls

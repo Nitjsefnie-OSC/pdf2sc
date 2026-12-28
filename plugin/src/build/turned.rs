@@ -288,7 +288,8 @@ pub fn turned(
     }
     let radii = outer.iter().map(|p| p[1].value);
     let narrowest = radii.fold(f64::INFINITY, f64::min);
-    let unseen = unseen_bore(all_views, at, &known, narrowest)?;
+    let unseen = unseen_bore(all_views, at, &known, narrowest, hatch)?;
+    let (unseen, taken) = unseen.unzip();
     known.all_shown(unseen)?;
     if let (Some(s), Some(first), Some(last)) = (unseen, outer.first(), outer.last()) {
         let wall = |p: &[Num; 2]| [p[0].clone(), s.num().times(0.5)];
@@ -314,6 +315,7 @@ pub fn turned(
     }
     let mut draft = Draft::new("turned part");
     draft.not = not;
+    draft.assumed.extend(taken.flatten());
     draft.ends = seen_from(&outer, &bore, ends_open);
     let mut script = Script::new(sizes);
     let closed = |mut places: Vec<[Num; 2]>| {

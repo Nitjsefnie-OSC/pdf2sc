@@ -2,7 +2,7 @@
 python3 test_import.py <package folder> <empty folder> [solidcraft-cli]
 
 Each part has to have the volume of school arithmetic (sheets.py, tests/drawings/shop.py), the box, one body and no error, and to
-stand as its front view does: wide along X, high along Z (#153). Each row of a report is short enough to be read whole (#188). Each
+stand as its front view does: wide along X, high along Z (#153). The first parameter names the unit (only_end.py). Each row of a report is short enough to be read whole (#188). Each
 parameter has to be a size that was drawn, and to change the part; those that are marked "check this" are the ones that the report names. With one
 wrong number on the sheet there is no part. What no size has is said in the report. A sheet that does not name its unit gives the
 right part or none, and the choice of a unit goes before what the sheet says (tests/unit). Each other drawing of
@@ -24,6 +24,7 @@ import flat  # noqa: E402
 import shop  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
 from no_part import is_refused  # noqa: E402
+from only_end import goes_through, without_unit  # noqa: E402
 from sheets import SHEETS, example, module, one_view, overfull, with_a_wrong_number, with_an_unclear_size, with_more, with_nothing_more  # noqa: E402
 from test_sheet import has_its_holes  # noqa: E402
 
@@ -106,7 +107,7 @@ def is_built(host, name, path, volume, box, drawn, unit=1):
     got, its = volume_and_box(name, measured)
     assert near(got, volume), (name, got, volume)
     assert all(near(a, b) for a, b in zip(its, box)), (name, its, box)
-    sizes = listed["parameters"]
+    sizes = without_unit(name, listed, "mm" if unit == 1 else "inches", True)
     are_drawn(name, sizes, drawn, unit)
     (body,) = measured["bodies"]
     if name == SHOP:
@@ -130,7 +131,7 @@ def is_built(host, name, path, volume, box, drawn, unit=1):
 def review_first(host, name, path, needed):
     """All sizes, and no part."""
     reply, (measured, listed) = host.open(path, MEASURE, LIST, then="Review first")
-    sizes, said = listed["parameters"], reply["loss_report"]["summary"]
+    sizes, said = without_unit(name, listed), reply["loss_report"]["summary"]
     assert not measured["bodies"] and len(sizes) >= needed, (name, sizes)
     assert f"with {len(sizes)} sizes in Parameters and no part." in said and " Next: check " in said, (name, said)
     print(f"{name}, review first: {len(sizes)} sizes and no part", flush=True)
@@ -178,7 +179,7 @@ def asks_on_a_full_sheet(host, scratch):
     path.write_bytes(data)
     for then, bodies in (("Create the model", 1), ("Review first", 0)):
         reply, (measured, listed) = host.open(path, MEASURE, LIST, then=then)
-        report, sizes = reply["loss_report"], listed["parameters"]
+        report, sizes = reply["loss_report"], without_unit(path.name, listed)
         marked = {p["name"] for p in sizes if p["comment"].startswith(MARK)}
         assert len(measured["bodies"]) == bodies and len(marked) == 2, (then, report["summary"], marked)
         assert marked == asked(report), (then, marked, asked(report))
@@ -301,11 +302,12 @@ def unit_sheet(host, name, right):
     reply, (measured, listed) = host.open(ROOT / "tests" / name, MEASURE, LIST)
     assert reply["loss_report"]["summary"].startswith("The part is built, but nobody has checked it yet."), (name, reply)
     is_plate(name, measured, right, 1)
-    left = collections.Counter(round(n, 6) for n in right["sizes_mm"])
-    left.subtract(round(p["value"], 6) for p in listed["parameters"])
-    assert min(left.values()) >= 0, (name, +left, -left)
     likely = "/forms-" not in name
-    for p in listed["parameters"]:
+    sizes = without_unit(name, listed, sure=not likely)
+    left = collections.Counter(round(n, 6) for n in right["sizes_mm"])
+    left.subtract(round(p["value"], 6) for p in sizes)
+    assert min(left.values()) >= 0, (name, +left, -left)
+    for p in sizes:
         assert ("does not name its unit" in p["comment"] and p["comment"].startswith(MARK)) == likely, (name, p)
     rows = [i["title"] for i in reply["loss_report"]["items"] if i["code"] == "unit"]
     assert len(rows) == likely and all(r.startswith("Check the unit: ") for r in rows), (name, rows)
@@ -376,6 +378,7 @@ def main(package, scratch, cli="solidcraft-cli"):
         else:
             is_refused(host, name, ROOT / "tests" / name, why, MEASURE, LIST)
     typed_answers(host, scratch)
+    goes_through(host, scratch, MEASURE, LIST)
     depth_and_thickness(host, scratch)
     saved_sizes(host)
     saved_flat_plate(host, scratch)

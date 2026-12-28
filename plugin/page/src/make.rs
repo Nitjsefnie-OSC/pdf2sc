@@ -33,6 +33,9 @@ struct Asked {
     /// Something on the drawing speaks against the unit of the file, also when the person chose it (web/page/unit.js).
     #[serde(default)]
     against_unit: bool,
+    /// What else stands on the drawing and is in no size. What stands close to a size is in its words.
+    #[serde(default)]
+    texts: Vec<String>,
 }
 
 fn cannot(rule: &str, about: String, advice: String, sizes: &[usize]) -> Value {
@@ -107,10 +110,14 @@ fn stopped(asked: &Asked, file: &File, why: &Stop) -> Value {
             return ask("projection", text, &[], &choices);
         }
         NO_DEPTH_AT_ALL if !sizes.is_empty() => {
-            let text = format!(
+            let mut text = format!(
                 "Does the hole {} go through? The page found no size or word that says it.",
                 names(&sizes)
             );
+            // What speaks against it (unseen.rs).
+            if let Some((_, against)) = why.about.split_once("; ") {
+                text += &format!(" But {against}.");
+            }
             return ask(
                 "through",
                 &text,
@@ -162,7 +169,8 @@ fn made(bytes: &[u8]) -> Result<Ready, Value> {
         )
     };
     let asked: Asked = serde_json::from_slice(bytes).map_err(nothing)?;
-    let file = opened(&asked.file)?;
+    let mut file = opened(&asked.file)?;
+    file.texts.clone_from(&asked.texts);
     if file.dimensions.is_empty() {
         return Err(json!({"state": "open"}));
     }
@@ -170,8 +178,10 @@ fn made(bytes: &[u8]) -> Result<Ready, Value> {
         return Err(stopped(&asked, &file, &why));
     }
     let as_it_is = file::read(asked.file.to_string().as_bytes());
+    // Its texts have been looked at above.
     let as_it_is = as_it_is.map_err(|_| json!({"state": "open"}))?;
-    ready(as_it_is, asked.doubts).map_err(|why| cannot(&why.rule, why.about, why.more, &[]))
+    ready(as_it_is, asked.doubts, asked.against_unit)
+        .map_err(|why| cannot(&why.rule, why.about, why.more, &[]))
 }
 
 /// What is there when there is no part, and no answer of the person would make one.

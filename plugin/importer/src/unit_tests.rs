@@ -105,6 +105,61 @@ fn a_likely_unit_is_to_be_checked_at_each_size() {
     }
 }
 
+/// The design names it before all sizes, with a part and without: one that nobody said is to be checked (#201).
+#[test]
+fn the_design_names_its_unit() {
+    for (name, chosen, word, start) in [
+        (
+            "forms-fractions",
+            None,
+            "inches",
+            "The drawing names this unit.",
+        ),
+        (
+            "mm-by-title",
+            None,
+            "mm",
+            "check this: The drawing does not name its unit.",
+        ),
+        (
+            "one-sign",
+            Some(Unit::Mm),
+            "mm",
+            "A person chose this unit.",
+        ),
+        (
+            "one-sign",
+            Some(Unit::Inch),
+            "inches",
+            "check this: You chose inches, but ",
+        ),
+        // Without a part: its signs do not agree.
+        (
+            "both-named",
+            None,
+            "",
+            "check this: The drawing does not say for sure",
+        ),
+    ] {
+        for then in [Then::Model, Then::Review] {
+            let want = Want {
+                then,
+                unit: chosen,
+                ..Want::default()
+            };
+            let solid = part(read_in("forms-fractions", None).expect("read"));
+            let mut host = StandIn::new(&solid.expect("a part").solid);
+            let opened = open(sheet(name), "x.pdf", want, &mut host).expect("opened");
+            let design: Value = serde_json::from_str(&opened.design).expect("JSON");
+            let its = &design["text_params"][0];
+            let note = its["comment"].as_str().expect("a note");
+            assert!(note.starts_with(start), "{name}: {note}");
+            assert!(word.is_empty() || its["text"] == word, "{name}: {its}");
+            assert_eq!(design["favorites"], json!([its["name"]]), "{name}");
+        }
+    }
+}
+
 /// The person's word goes, also where the drawing says nothing or too much. The same numbers in the other unit are another part.
 #[test]
 fn the_person_can_choose_the_unit() {

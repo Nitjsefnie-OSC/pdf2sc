@@ -12,11 +12,12 @@ use super::follows::follow;
 use super::look_thread::threaded;
 use super::num::Num;
 use super::outer::{Loop, outer_loop};
-use super::page::{Arc, P, View};
+use super::page::{Arc, Group, P, View};
 use super::places::{Round, Solver};
 use super::sheet::Section;
 use super::sides::{READ, roles, runs, toward};
 use super::steps::{Cut, How, Script};
+use super::unseen::not_cut;
 use super::walls::through;
 use super::windows::{goes_through, stands_up, windows_of};
 use super::{Depth, Draft, Given, Res, stop};
@@ -38,9 +39,10 @@ struct Hole {
     circles: Vec<Side>,
 }
 
-/// `hatched`: the number of the view that is a section. `thick`: what the person said about a part with one view.
+/// `groups`: all lines of the page. `hatched`: the number of the view that is a section. `thick`: what the person said about a
+/// part with one view.
 pub fn prism<'a>(
-    views: &'a mut [View],
+    (views, groups): (&'a mut [View], &[Group]),
     sizes: &'a [Given],
     first: bool,
     hatched: Option<usize>,
@@ -165,6 +167,7 @@ pub fn prism<'a>(
         in_section.extend(lines);
         explained(&part.solver, &part.loops, v, &in_section)?;
         section = at;
+        not_cut(&part.solver, groups, (v, at), &draft.assumed)?;
     }
     let threads = threaded(views, sizes);
     hidden_too(&part.solver, &part.loops, &floors, &open, &threads)?;
@@ -269,6 +272,7 @@ impl Prism<'_> {
         let role = self.solver.views[view].role;
         let given = &self.solver.sizes[hole.given];
         let n = draft.next_hole();
+        draft.drilled.insert(given.size);
         let mut what = match hole.circles.len() {
             1 => format!("hole {n}"),
             many => format!("hole {n} ({many} times)"),

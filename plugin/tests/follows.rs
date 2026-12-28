@@ -187,7 +187,7 @@ fn depth_in_section() -> Value {
     let mut file = shop();
     without(&mut file, &["depth"]);
     by(&mut file, "wide end")["words"] = json!(null);
-    asked(&file, &["neither THRU nor has a depth"]);
+    asked(&file, &["a counterbore without its depth"]);
     size(
         &mut file,
         "length",
@@ -228,7 +228,7 @@ fn a_depth_at_its_own_dimension_line_is_the_one_of_its_hole() {
     for new in all.iter_mut().rev().take(2) {
         new["unit"] = json!("inch");
     }
-    asked(&file, &["neither THRU nor has a depth"]);
+    asked(&file, &["a counterbore without its depth"]);
 }
 
 /// The two ribs at each side are one broad rib, and the section shows it behind the hole.

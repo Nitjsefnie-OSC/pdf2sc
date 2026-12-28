@@ -64,8 +64,8 @@ def bar():
     return s, 20 * (80 * 10 + 30 * 10), (80, 20, 40)
 
 
-def block():
-    """A block with a step, and a hole that ends in it."""
+def block(deep=f" {DEEP}12"):
+    """A block with a step, and a hole that ends in it. `deep`: what stands behind its diameter."""
     s = sheet("STEPPED BLOCK").view(*FRONT)
     s.edge([(0, 0), (90, 0), (90, 30), (50, 30), (50, 18), (0, 18)], close=True)
     dashed(s, ((65, 30), (65, 18)), ((75, 30), (75, 18)), ((65, 18), (75, 18)))
@@ -81,7 +81,7 @@ def block():
     box(s, 90, 40)
     s.edge([(50, 0), (50, 40)])
     s.hole(70, 20, 10)
-    s.leader(70, 20, 5, 40, 40, f"{DIA}10 {DEEP}12", 10, drop=60)
+    s.leader(70, 20, 5, 40, 40, f"{DIA}10{deep}", 10, drop=60)
     s.across((70, 40), (90, 40), 34, "20", 20)
     s.across((0, 0), (0, 20), 34, "20", 20)
     return s, 40 * (90 * 18 + 40 * 12) - rod(10, 12), (90, 40, 30)

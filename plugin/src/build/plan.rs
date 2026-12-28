@@ -28,6 +28,7 @@ use super::steps::Step;
 use super::threads::Tap;
 use super::turned::{hatching, turned, turned_roles, turned_view, without_marks};
 use super::unplaced::placed;
+use super::unseen::no_word_against;
 use super::unused::{each_depth_used, left_out};
 use super::views::Chosen;
 use super::which_end::{Ends, the_one_that_fits};
@@ -218,10 +219,12 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             (sizes, told) = placed(&views, &all, by)?;
             assumed.extend(told);
             let thick = all.thick.as_ref();
-            let made = prism(&mut views, &sizes, first, hatched, &edges.edges, thick);
+            let views = (views.as_mut_slice(), groups);
+            let made = prism(views, &sizes, first, hatched, &edges.edges, thick);
             made.map_err(hint)?
         }
     };
+    no_word_against(file, &chosen.skip, &draft)?;
     for s in &edges.sizes {
         draft.roles.insert(s.size, "chamfer".into());
     }

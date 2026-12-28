@@ -1,6 +1,6 @@
 # 189: The page saves a SolidCraft file
 
-**Status:** proposed in the pull request that adds this file, for [#189](https://github.com/mkinney/pdf2sc/issues/189). **Decided by the maintainer on 2026-12-28:** a hole without a word about its depth, on a part with one view, goes through and is marked "check this:". ([#207](https://github.com/mkinney/pdf2sc/pull/207))
+**Status:** proposed in the pull request that adds this file, for [#189](https://github.com/mkinney/pdf2sc/issues/189). **Decided by the maintainer on 2026-12-28:** a hole without a word about its depth, on a part with one view, goes through and is marked "check this:". ([#207](https://github.com/mkinney/pdf2sc/pull/207)) On the same day the owner decided it for two and more views too ([#201](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8157722411)).
 
 The person drops a PDF, answers what is missing, presses **Save for SolidCraft** and opens the file. No plugin is needed.
 
@@ -12,13 +12,14 @@ The same as when SolidCraft opens the PDF itself ([168](168-pdf-to-part.md#what-
 |---|---|
 | a size that nobody has confirmed | its parameter begins with "not checked yet", and the page says it beside the button |
 | a size with a doubt (`judge.js`) | its parameter begins with "check this:" and the reason. The page lists it, and a press opens it |
-| a hole without a word about its depth, on a part with one view | it goes through, the page says so, and its size is marked "check this:". One view cannot show more, and with two views it stays a question |
+| a hole without a word about its depth, on a part with one view | it goes through, the page says so, and its size is marked "check this:". One view cannot show more |
+| the same on a part with more views, when only the view of its end shows it for sure | the same, unless something speaks against it. Then it is a question or no part: [the rule](201-always-a-file.md#a-hole-that-only-the-view-of-its-end-shows) |
 | the drill of a thread, when the note does not say it | the usual one, as in [62](62-tap-drill.md). The page lists it, and its size is marked "check this:" |
 | a chamfer from a note such as `0.5 X 0.5`, which can be two sizes | it is used, and its size is marked "check this:" |
 | what stands on the drawing and is not in the part: a note, a tolerance at no size, a line without a number, a scale that does not fit | a list above the button, open, also beside each question but the first one, for a missing unit. Names, dates and captions are left away, as in the importer |
 | what the page did not find and took as usual | a list on the page, closed at first |
 
-**What is asked, one question at a time:** the unit, when nothing on the drawing names it; the thickness of a part with one view; how the views stand, when it makes a difference; whether a hole goes through; a place that no size gives, with a line on the drawing from where to where, and what its lines measure.
+**What is asked, one question at a time:** the unit, when nothing on the drawing names it; the thickness of a part with one view; how the views stand, when it makes a difference; whether a hole goes through, when something on the drawing speaks against it; a place that no size gives, with a line on the drawing from where to where, and what its lines measure.
 
 The page never says that the drawing does not say something: it can only say that it did not find it. When a text speaks of a thickness, the question repeats it, and the person types the number. It repeats the material too when that has a number in it, such as `12 PLATE`.
 

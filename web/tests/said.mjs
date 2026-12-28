@@ -3,12 +3,19 @@
 // the same. Usage: node web/tests/said.mjs <built page> <folder> [chrome] [test]. Original code, no packages.
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fits, test } from "./hands.mjs";
 
 const drawing = (path) => fileURLToPath(new URL(`../../tests/${path}.pdf`, import.meta.url));
+// A block whose hidden lines show the floor of a hole, and no word says how deep it is (plugin/importer/ci/only_end.py).
+function noDepth(h) {
+  const made = spawnSync("python3", ["-I", fileURLToPath(new URL("../../plugin/importer/ci/only_end.py", import.meta.url)), h.out], { encoding: "utf8" });
+  assert.equal(made.status, 0, made.stderr);
+  return join(h.out, "block-no-depth.pdf");
+}
 const shown = (h, id) => h.run(`${h.id(id)}.checkVisibility()`);
 
 async function open(h, path) {
@@ -73,12 +80,12 @@ const CAN = "The SolidCraft plugin can build this part.";
 
 await test("said of a plate with one view", {}, (h) => five(h, drawing("drawings/01-plate"), new RegExp(`^${NOT_YET}only one view\\. `), `${CANNOT}only one view. How thick is it?`));
 await test("said of a bracket that lacks a size", {}, (h) => five(h, drawing("drawings/02-bracket"), new RegExp(`^${NOT_YET}a place without a size `), `${CANNOT}a place without a size (the front view, about 4 in from its upper end). Mark this size.`));
-await test("said of a hole without a depth", {}, (h) => five(h, drawing("made/clean"), /^When you have looked at them, the page says here/, `${CANNOT}a circle that is neither THRU nor has a depth (size 1: Ø11 mm). How deep is it?`));
+await test("said of a hole without a depth", {}, (h) => five(h, noDepth(h), /^When you have looked at them, the page says here/, `${CANNOT}a circle that is neither THRU nor has a depth (size `));
 await test("said of a drawing that lies askew", {}, (h) => five(h, h.askew, new RegExp(`^${NOT_YET}a drawing that does not lie straight `), `${CANNOT}a drawing that does not lie straight (it is turned by -1.2 degrees). `));
 await test("said of a shop sheet", {}, (h) => five(h, drawing("drawings/15-shop-sheet"), /^If they are right as they stand, the SolidCraft plugin can build this part\./, CAN));
 
 await test("said on a phone", { width: 390, height: 844, scale: 2, mobile: true }, async (h) => {
-  await open(h, drawing("made/clean"));
+  await open(h, noDepth(h));
   await confirm(h);
   assert.ok((await said(h)).startsWith(CANNOT));
   await fits(h, "step 3 with an answer");
@@ -94,7 +101,7 @@ await test("said on a phone", { width: 390, height: 844, scale: 2, mobile: true 
 });
 
 await test("said with keys only", {}, async (h) => {
-  await open(h, drawing("made/clean"));
+  await open(h, noDepth(h));
   await confirm(h);
   assert.ok((await said(h)).startsWith(CANNOT));
   // The tick for the lines changes the answer at once, and back.

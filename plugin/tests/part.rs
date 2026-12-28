@@ -101,7 +101,7 @@ fn a_refusal_names_the_size_and_what_to_do() {
                     }
                 }
             },
-            "neither THRU nor has a depth (diameter_2 (Ø5.5 mm)). Does it go through, or how deep is it?",
+            "neither THRU nor has a depth (diameter_2 (Ø5.5 mm); a line in the view from above ends inside the part there). Does it go through, or how deep is it?",
         ),
         (
             |f| f["dimensions"][9]["belongs_to"] = json!(null),

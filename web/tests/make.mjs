@@ -54,7 +54,7 @@ async function way(h, file, answers, measures, finger = false) {
 }
 
 const PLATE = [["How thick is the part?", "10"], ["Is this in the middle of its view: the hole Ø32 and the distance 50?", { press: "Yes" }]];
-const BRACKET = [["from the lower edge of the front view", ".5"], ["Does the hole Ø.750 go through?", { press: "Yes" }], ["How do the views stand", { press: "third angle" }], ["from the left edge of the view from the right", "1"]];
+const BRACKET = [["from the lower edge of the front view", ".5"], ["How do the views stand", { press: "third angle" }], ["from the left edge of the view from the right", "1"]];
 
 await test("a plate at 1440", WIDE, (h) => way(h, drawing("01-plate"), PLATE, "130 x 80 x 10 mm"));
 await test("a plate at 390", PHONE, (h) => way(h, drawing("01-plate"), PLATE, "130 x 80 x 10 mm", true));
@@ -63,18 +63,23 @@ await test("a bracket at 390", PHONE, (h) => way(h, drawing("02-bracket"), BRACK
 await test("a shop sheet at 1440", WIDE, (h) => way(h, drawing("15-shop-sheet"), [], "5 x 1.75 x 3 in"));
 await test("a shop sheet at 390", PHONE, (h) => way(h, drawing("15-shop-sheet"), [], "5 x 1.75 x 3 in", true));
 
-// Sheets that need no answer (plugin/importer/ci/sheets.py).
-async function made(h, name, measures) {
-  const done = spawnSync("python3", ["-I", root("plugin/importer/ci/sheets.py"), h.out], { encoding: "utf8" });
+// Sheets that need no answer (plugin/importer/ci/sheets.py), and a ring that needs one when a note speaks of a depth.
+async function made(h, name, measures, answers = [], by = "sheets") {
+  const done = spawnSync("python3", ["-I", root(`plugin/importer/ci/${by}.py`), h.out], { encoding: "utf8" });
   assert.equal(done.status, 0, done.stderr);
-  const { presses } = await way(h, join(h.out, `${name}.pdf`), [], measures);
-  assert.equal(presses, 1, "drop, look, save");
+  const { presses } = await way(h, join(h.out, `${name}.pdf`), answers, measures);
+  assert.equal(presses, 1 + answers.length, "drop, look, save");
 }
 await test("the made plate", WIDE, (h) => made(h, "plate", "100 x 60 x 8 mm"));
 await test("the made angle bar", WIDE, (h) => made(h, "bar", "80 x 40 x 20 mm"));
 await test("the made block", WIDE, (h) => made(h, "block", "90 x 30 x 40 mm"));
 await test("the made pin", WIDE, (h) => made(h, "pin", "90 x 30 x 30 mm"));
 await test("the made bush", WIDE, (h) => made(h, "bush", "50 x 40 x 40 mm"));
+await test("the made ring", WIDE, (h) => made(h, "ring", "8 x 60 x 60 mm", [], "only_end"));
+// The note stands by itself, at the size of the outside, in a comment of the file, and in the title block.
+for (const [name, says] of [["ring-noted", "BORE DEPTH 5"], ["ring-outside", "BLIND"], ["ring-comment", "12 DEEP"], ["ring-title", "BLIND RING"]]) {
+  await test(`the made ${name}`, WIDE, (h) => made(h, name, "8 x 60 x 60 mm", [[`go through? The page found no size or word that says it. But on the drawing stands "${says}".`, { press: "Yes" }]], "only_end"));
+}
 
 // The way before there was a button for the part: the same sheet, up to the file for the plugin.
 await test("a shop sheet by the longer way", WIDE, async (h) => {

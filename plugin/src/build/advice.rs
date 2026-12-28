@@ -14,6 +14,7 @@ use super::num::named;
 use super::round_sizes::{ONE_OF_MORE, ONLY_DASHED};
 use super::threads::{COUNTS, NO_DEPTH, NOT_LISTED, RANGE, WORD};
 use super::unplaced::{PIECES, WHICH_ROUND};
+use super::unseen::NO_STEP;
 use super::views::{EITHER as EITHER_VIEW, NO_LINE_UP, NOT_THERE, SMALL_SHAPE};
 use super::walls::NO_DEPTH_AT_ALL;
 
@@ -149,6 +150,9 @@ pub fn advice(rule: &str) -> &'static str {
         }
         "a hole that does not go through a flat part" => {
             "One view does not show the bottom of a hole. Build the part without it, and cut the hole yourself."
+        }
+        NO_STEP => {
+            "The drawing shows a step in this hole. How deep is its wide end? Mark a note about its depth on the web page, such as 6 DEEP."
         }
         NO_DEPTH_AT_ALL => {
             "Does it go through, or how deep is it? Say it on the web page: type THRU as what stands beside its number, or behind the thread in its note, or mark a note about its depth."

@@ -7,6 +7,8 @@ mod png;
 mod zip;
 
 // The importer's own modules, unchanged. They stand in its folder until both share a crate (docs/decisions/189-page-saves-sc.md).
+#[path = "../../importer/src/cutters.rs"]
+mod cutters;
 #[path = "../../importer/src/edges.rs"]
 mod edges;
 #[path = "../../importer/src/features.rs"]

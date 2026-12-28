@@ -4,6 +4,7 @@
 //! Provenance: original code, the same rules as tools/roundtrip of this repository; what each means is in
 //! docs/results.md.
 
+mod across;
 pub mod advice;
 pub mod alike;
 pub mod aside;
@@ -33,6 +34,8 @@ pub mod look_hidden;
 pub mod look_middle;
 pub mod look_thread;
 pub mod meets;
+mod mouth_cuts;
+mod mouths;
 pub mod net;
 pub mod num;
 pub mod outer;

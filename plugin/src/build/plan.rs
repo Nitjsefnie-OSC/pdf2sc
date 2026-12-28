@@ -2,6 +2,7 @@
 //! opened, so that the person reads it before anything is built.
 //! Provenance: original code.
 
+use super::across::across;
 use super::alike::level;
 use super::aside::said_aside;
 use super::beside::beside_the_views;
@@ -15,6 +16,7 @@ use super::frame::with_frame;
 use super::given::{Sizes, Turn, sizes_of};
 use super::look_hidden::{ASSUMED, bare};
 use super::look_thread::threaded;
+use super::mouths::restored;
 use super::num::{named, sizes_in};
 use super::over::passed_over;
 use super::page::{P, Role, bounds, views_of};
@@ -192,7 +194,8 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     };
     let hatched = (0..views.len()).find(|i| hatching(groups, &views[*i]) >= HATCH);
     let by = by.or_else(|| all.scale());
-    let edges = chamfers(file, &chosen.skip, &views, side, by)?;
+    let drawn = views.clone();
+    let edges = chamfers(file, &chosen.skip, &mut views, side, by)?;
     let (mut draft, section) = match side {
         Some(i) => {
             turned_roles(&mut views, i, first);
@@ -215,13 +218,15 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         }
         None => {
             assumed.extend(level(&mut views, &all));
+            across(&views, groups, &mut all.used);
             let told;
             (sizes, told) = placed(&views, &all, by)?;
             assumed.extend(told);
             let thick = all.thick.as_ref();
-            let views = (views.as_mut_slice(), groups);
-            let made = prism(views, &sizes, first, hatched, &edges.edges, thick);
-            made.map_err(hint)?
+            let on_page = (views.as_mut_slice(), groups);
+            let made = prism(on_page, &sizes, first, hatched, &edges, thick).map_err(hint)?;
+            restored(&mut views, &drawn, &edges.rims);
+            made
         }
     };
     no_word_against(file, &chosen.skip, &draft)?;

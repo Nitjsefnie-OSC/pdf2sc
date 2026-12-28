@@ -6,6 +6,7 @@
 use crate::formula::Formula;
 use crate::model::{Curve, Extent, Feature, How, Spot};
 use pdf2sc_plugin::build::num::{named, sizes_in};
+use pdf2sc_plugin::build::steps::HALF_RIGHT;
 use serde_json::{Value, json};
 
 /// mm: two ends that are one corner.
@@ -166,12 +167,16 @@ impl Writer<'_> {
                 distance,
                 negative,
                 back,
+                narrower,
             } => {
                 let way = if *negative { "negative" } else { "positive" };
                 solid["type"] = json!("extrude");
                 solid["extent"] = extent(self.formula(distance), way);
                 if let Some(back) = back {
                     solid["extent"]["distance2"] = json!(self.formula(back));
+                }
+                if *narrower {
+                    solid["extent"]["taper"] = json!(HALF_RIGHT);
                 }
             }
         }

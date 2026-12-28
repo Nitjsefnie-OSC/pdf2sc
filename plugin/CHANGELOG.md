@@ -18,6 +18,7 @@ The part of a version is also the text of its release. Before a version is tagge
 - A hole without `THRU` or a depth goes through when another view shows both of its walls from face to face. It says so under "Assumed".
 - So does a hole that only the view of its end shows, also in a turned part ([#201](https://github.com/mkinney/pdf2sc/issues/201)). It is still a question when something speaks against it: a depth in a note, a hidden line that ends inside, a section with a floor, a counterbore without its depth.
 - Uses a chamfer note such as `2 X 45°`, `C2` or `2 X 2` for the edges that are drawn that large. Other notes are still not built.
+- Cuts the chamfer around the mouth of a hole, when a section shows its two slanted edges and the view of the hole the second circle ([#201](https://github.com/mkinney/pdf2sc/issues/201)). A diameter that is measured beside its circle belongs to it, and a hole in a counterbore goes through when the section shows the walls of both from face to face.
 - Builds the bore of a turned part from dashed lines too, when an end view shows its circle.
 - Tells two diameters that are drawn almost alike apart by their extension lines.
 

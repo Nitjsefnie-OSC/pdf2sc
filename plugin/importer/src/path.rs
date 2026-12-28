@@ -94,6 +94,27 @@ impl Path {
         }
     }
 
+    /// The turns of a circle at which this changes, looked for step by step: for what is no square root.
+    pub fn changes(&self, is: &dyn Fn(P3) -> bool) -> Vec<f64> {
+        const N: usize = 720;
+        let at = |i: usize| i as f64 * TAU / N as f64;
+        let is = |t: f64| is(self.at(t));
+        let through = (0..N).filter(|i| is(at(*i)) != is(at(i + 1)));
+        let exact = through.map(|i| {
+            let (mut low, mut high) = (at(i), at(i + 1));
+            for _ in 0..50 {
+                let middle = (low + high) / 2.0;
+                if is(middle) == is(low) {
+                    low = middle;
+                } else {
+                    high = middle;
+                }
+            }
+            low
+        });
+        exact.collect()
+    }
+
     /// mm for a step of 1 in t.
     pub fn speed(&self) -> f64 {
         match self {

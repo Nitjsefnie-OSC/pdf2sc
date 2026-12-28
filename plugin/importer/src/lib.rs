@@ -9,6 +9,7 @@ mod ask;
 pub mod compare;
 #[cfg(target_arch = "wasm32")]
 mod component;
+mod cutters;
 mod design;
 mod edges;
 mod features;
@@ -17,6 +18,8 @@ mod kept;
 mod mark;
 mod meet;
 mod model;
+#[cfg(test)]
+mod mouth_tests;
 mod nothing;
 mod part;
 mod path;
@@ -136,8 +139,8 @@ pub fn open(
 ) -> Result<Opened, Refusal> {
     let sha256 = sha256::sha256(&bytes);
     let drawing = Drawing::open(bytes)?;
-    let page = drawing.read(0)?;
-    let picture = drawing.paint(0)?;
+    let (page, turn) = drawing.read_upright(0)?;
+    let picture = drawing.paint_turned(0, turn)?;
     let mut report = Report::new(&page, drawing.pages(), picture.is_some());
     let source = Source {
         name,

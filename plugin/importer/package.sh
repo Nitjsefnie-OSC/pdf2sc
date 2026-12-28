@@ -19,8 +19,8 @@ out=$(cd "$out" && pwd)
 cd "$root"
 # Rust writes the paths of the sources into the file: here without the folders of the person who builds. \037 is what
 # Cargo takes between two flags, so a folder may have a space in its name.
-flags=$(printf -- '--remap-path-prefix=%s=/crates\037--remap-path-prefix=%s=/pdf2sc' \
-  "${CARGO_HOME:-$HOME/.cargo}/registry/src" "$root")
+flags=$(printf -- '--remap-path-prefix=%s=/crates\037--remap-path-prefix=%s=/pdf2sc\037--remap-path-prefix=%s=/rust' \
+  "${CARGO_HOME:-$HOME/.cargo}/registry/src" "$root" "$(rustc --print sysroot)")
 CARGO_ENCODED_RUSTFLAGS=$flags cargo build --locked --package pdf2sc-importer --lib --release --target wasm32-unknown-unknown
 rm -rf "$out/plugin.json" "$out/pdf2sc-open.wasm" "$out/tests" "$out/LICENSE" "$out/THIRD-PARTY.txt"
 cp LICENSE "$here/THIRD-PARTY.txt" "$here/plugin.json" "$out/"

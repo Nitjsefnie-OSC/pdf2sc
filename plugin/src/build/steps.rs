@@ -15,6 +15,8 @@ use std::collections::BTreeSet;
 
 pub const SKETCH: &str = "@sketch";
 pub const BODY: &str = "@body";
+/// The taper of a cut whose sides lean inwards by half a right angle.
+pub const HALF_RIGHT: &str = "-45 deg";
 
 /// How far a cut goes, on the axis that its view looks along.
 #[derive(Clone, PartialEq, Debug)]
@@ -28,6 +30,12 @@ pub enum Cut {
         depth: Num,
         sign: f64,
         end: Num,
+    },
+    /// From the face `top` so deep, and narrower by as much on each side: the chamfer around the mouth of a hole.
+    Mouth {
+        top: Num,
+        leg: Num,
+        sign: f64,
     },
 }
 
@@ -197,6 +205,13 @@ impl Script {
                     args["distance2"] = json!(end.sub(top).times(*sign).text());
                 }
                 (top, args)
+            }
+            Cut::Mouth { top, leg, sign } => {
+                let away = if *sign > 0.0 { "negative" } else { "positive" };
+                (
+                    top,
+                    json!({"distance": leg.text(), "direction": away, "taper": HALF_RIGHT}),
+                )
             }
         };
         self.sketch(plane, offset, &sides, name);

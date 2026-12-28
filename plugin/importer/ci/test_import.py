@@ -1,7 +1,7 @@
 """Drawings that SolidCraft opens with the importer, as a drop on its window does (#168), without a window:
 python3 test_import.py <package folder> <empty folder> [solidcraft-cli]
 
-Each part has to have the volume of school arithmetic (sheets.py, tests/drawings/shop.py), the box, one body and no error, and to
+Each part has to have the volume of school arithmetic (sheets.py, seats.py, tests/drawings/shop.py), the box, one body and no error, and to
 stand as its front view does: wide along X, high along Z (#153). The first parameter names the unit (only_end.py). Each row of a report is short enough to be read whole (#188). Each
 parameter has to be a size that was drawn, and to change the part; those that are marked "check this" are the ones that the report names. With one
 wrong number on the sheet there is no part. What no size has is said in the report. A sheet that does not name its unit gives the
@@ -25,6 +25,7 @@ import shop  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
 from no_part import is_refused  # noqa: E402
 from only_end import goes_through, without_unit  # noqa: E402
+from seats import SEATS  # noqa: E402
 from sheets import SHEETS, example, module, one_view, overfull, with_a_wrong_number, with_an_unclear_size, with_more, with_nothing_more  # noqa: E402
 from test_sheet import has_its_holes  # noqa: E402
 
@@ -354,7 +355,7 @@ def values(sizes):
 def main(package, scratch, cli="solidcraft-cli"):
     scratch = pathlib.Path(scratch).resolve()
     host = Importer(cli, pathlib.Path(package).resolve(), scratch / "host")
-    for name, draw in SHEETS.items():
+    for name, draw in (SHEETS | SEATS).items():
         sheet, volume, box = draw()
         path = scratch / f"{name}.pdf"
         path.write_bytes(sheet.pdf())

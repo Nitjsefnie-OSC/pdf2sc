@@ -24,11 +24,9 @@ pub fn bare(sheet: &Sheet) -> bool {
 /// Whether each hidden line of this view of the built part lies where another view has a line that is seen.
 pub fn shown_elsewhere(view: usize, built: &[Built]) -> bool {
     let part = &built[view];
-    let shown = |line: &Line| {
-        let Some(k) = way(line.0, line.1) else {
-            return false;
-        };
-        let (axis, at) = place_on(&part.view, k, line.0[k]);
+    // Whether another view has a line or the side of a round at this place along the paper's k.
+    let seen = |k: usize, on_page: f64| {
+        let (axis, at) = place_on(&part.view, k, on_page);
         let others = built.iter().enumerate().filter(|(i, _)| *i != view);
         others.into_iter().any(|(_, other)| {
             let ways = runs(other.view.role);
@@ -39,6 +37,13 @@ pub fn shown_elsewhere(view: usize, built: &[Built]) -> bool {
                 other.seen.lines.iter().any(level) || rounds.any(|p| here(p[m]))
             })
         })
+    };
+    let shown = |line: &Line| match way(line.0, line.1) {
+        Some(k) => seen(k, line.0[k]),
+        // Aslant, as at the chamfer around a hole: both of its ends are at places that are seen.
+        None => [line.0, line.1]
+            .iter()
+            .all(|p| (0..2).all(|k| seen(k, p[k]))),
     };
     part.hidden.arcs.is_empty() && part.hidden.lines.iter().all(shown)
 }

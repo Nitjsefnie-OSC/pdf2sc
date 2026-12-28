@@ -2,17 +2,17 @@
 //! goes and cut down by the next one, then the holes and windows.
 //! Provenance: original code, the same rules as tools/roundtrip/rebuild.py of this repository.
 
-use super::chamfers::Edge;
+use super::chamfers::Chamfers;
 use super::corners::{Side, outline, spot};
 use super::cut::cut;
 use super::ends::no_open_side;
 use super::explain::{Floor, explained, hidden_too, shown};
-use super::floors::{depth_of, face_of, fits, taken_through};
+use super::floors::{depth_of, fits, taken_through};
 use super::follows::follow;
 use super::look_thread::threaded;
 use super::num::Num;
 use super::outer::{Loop, outer_loop};
-use super::page::{Arc, Group, P, View};
+use super::page::{Arc, Group, P, View, dist};
 use super::places::{Round, Solver};
 use super::sheet::Section;
 use super::sides::{READ, roles, runs, toward};
@@ -23,9 +23,9 @@ use super::windows::{goes_through, stands_up, windows_of};
 use super::{Depth, Draft, Given, Res, stop};
 use std::collections::BTreeSet;
 
-struct Prism<'a> {
-    solver: Solver<'a>,
-    loops: Vec<Loop>,
+pub struct Prism<'a> {
+    pub solver: Solver<'a>,
+    pub loops: Vec<Loop>,
     /// The number of the view that is a section.
     hatched: Option<usize>,
     /// How thick the part is towards the eye, when it has one view only.
@@ -46,7 +46,7 @@ pub fn prism<'a>(
     sizes: &'a [Given],
     first: bool,
     hatched: Option<usize>,
-    chamfers: &[Edge],
+    chamfers: &Chamfers,
     thick: Option<&'a Given>,
 ) -> Res<(Draft, Option<Section>)> {
     let front = roles(views, first)?;
@@ -56,7 +56,8 @@ pub fn prism<'a>(
         return Err(stop("only one view", ""));
     }
     let mut solver = Solver::new(views, sizes)?;
-    chamfers.iter().for_each(|c| c.step(&mut solver, &[0, 1]));
+    let edges = chamfers.edges.iter();
+    edges.for_each(|c| c.step(&mut solver, &[0, 1]));
     let (mut rounds, mut open) = (Vec::new(), Vec::new());
     for v in 0..views.len() {
         let (sized, others) = solver.round_sizes(v)?;
@@ -161,6 +162,7 @@ pub fn prism<'a>(
             ));
         }
     }
+    part.mouths(&chamfers.mouths, &rounds, &mut script, &mut draft)?;
     let mut section = None;
     if let Some(v) = hatched {
         let (lines, at) = cut(&part.solver, &part.loops, v, &floors)?;
@@ -179,7 +181,7 @@ pub fn prism<'a>(
 
 impl Prism<'_> {
     /// From where to where the part goes along the way that a view looks, on that axis.
-    fn reach(&self, view: usize) -> Res<[Num; 2]> {
+    pub fn reach(&self, view: usize) -> Res<[Num; 2]> {
         let views = self.solver.views;
         let axis = toward(views[view].role).0;
         if let Some(thick) = self.thick {
@@ -339,29 +341,20 @@ impl Prism<'_> {
                 assumed.push(told);
             }
         }
-        let inner = |c: &&Arc| {
-            c.whole()
-                && c.radius < arc.radius - 0.5
-                && super::page::dist(c.centre, arc.centre) < 1.0
-        };
+        let inner =
+            |c: &&Arc| c.whole() && c.radius < arc.radius - 0.5 && dist(c.centre, arc.centre) < 1.0;
         if given.wider && !self.solver.views[view].arcs.iter().any(|c| inner(&c)) {
             return Err(stop("a counterbore without the hole in it", &given.name()));
         }
         if is_through && given.depth.is_some() {
             return Err(stop("a hole that is THRU and has a depth", &given.name()));
         }
-        let face = face_of(&self.solver, &self.loops, view, arc)
-            .ok_or_else(|| stop("a hole through one wall or through more", &given.name()))?;
         let [low, high] = self.reach(view)?;
+        let [top, end] = self.face(view, round)?;
         let Some(depth) = depth else {
             return Ok(Cut::Through([low, high]));
         };
         let sign = toward(self.solver.views[view].role).1;
-        let end = if sign > 0.0 { &high } else { &low }.clone();
-        let top = match face {
-            Some(face) => self.solver.place(face.view, face.k, face.at)?.1,
-            None => end.clone(),
-        };
         let far = if sign > 0.0 { &low } else { &high };
         let room = top.sub(far).times(sign);
         assumed.extend(fits(given, [&depth, &room], self.thick.is_some())?);

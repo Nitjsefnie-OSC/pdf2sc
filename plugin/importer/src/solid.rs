@@ -2,7 +2,8 @@
 //! through it.
 //! Provenance: original code; plane geometry, and sets of places that are joined, kept and cut (constructive solid geometry).
 
-use crate::model::{Curve, Extent, Feature, How, Spot};
+use crate::cutters::shapes;
+use crate::model::{Feature, How};
 use std::f64::consts::TAU;
 
 pub type P3 = [f64; 3];
@@ -10,7 +11,7 @@ pub type P3 = [f64; 3];
 pub type Span = [f64; 2];
 
 /// Farther than any part is large, in mm.
-const FAR: f64 = 1e9;
+pub const FAR: f64 = 1e9;
 
 /// A side of a profile, in the two axes that its plane has, in the order x, y, z. An arc runs counter-clockwise.
 #[derive(Clone, Copy, Debug)]
@@ -74,6 +75,15 @@ pub enum Shape {
     },
     /// Around the axis X: the sides are given along it and away from it.
     Around(Vec<Side>),
+    /// The chamfer around the mouth of a hole: at a place p along `axis` its radius is `start` + `grow` * p, and `grow` is 1
+    /// or -1.
+    Mouth {
+        axis: usize,
+        centre: [f64; 2],
+        start: f64,
+        grow: f64,
+        reach: Span,
+    },
     /// All beyond `at` on the side of `sign`.
     Half { axis: usize, sign: f64, at: f64 },
 }
@@ -103,6 +113,17 @@ impl Shape {
                 p[*axis] > reach[0] && p[*axis] < reach[1] && beyond(sides, [p[a], p[b]])
             }
             Shape::Around(sides) => beyond(sides, [p[0], p[1].hypot(p[2])]),
+            Shape::Mouth {
+                axis,
+                centre,
+                start,
+                grow,
+                reach,
+            } => {
+                let [a, b] = others(*axis);
+                let far = (p[a] - centre[0]).hypot(p[b] - centre[1]);
+                p[*axis] > reach[0] && p[*axis] < reach[1] && far < start + grow * p[*axis]
+            }
             Shape::Half { axis, sign, at } => (p[*axis] - at) * sign > 0.0,
         }
     }
@@ -127,6 +148,33 @@ impl Shape {
                 let two = others(*axis);
                 let k = usize::from(two[1] == way);
                 pairs(&crossings(sides, k, p[two[1 - k]]))
+            }
+            Shape::Mouth {
+                axis,
+                centre,
+                start,
+                grow,
+                reach,
+            } => {
+                let [a, b] = others(*axis);
+                let off = [p[a] - centre[0], p[b] - centre[1]];
+                let span = if *axis == way {
+                    // As wide as the line is away from the middle.
+                    let at = (off[0].hypot(off[1]) - start) / grow;
+                    if *grow > 0.0 {
+                        [at.max(reach[0]), reach[1]]
+                    } else {
+                        [reach[0], at.min(reach[1])]
+                    }
+                } else if p[*axis] <= reach[0] || p[*axis] >= reach[1] {
+                    return Vec::new();
+                } else {
+                    let k = usize::from(b == way);
+                    let r = start + grow * p[*axis];
+                    let half = (r * r - off[1 - k] * off[1 - k]).max(0.0).sqrt();
+                    [centre[k] - half, centre[k] + half]
+                };
+                Vec::from_iter((span[1] > span[0]).then_some(span))
             }
             Shape::Around(sides) if way == 0 => pairs(&crossings(sides, 0, p[1].hypot(p[2]))),
             Shape::Around(sides) => {
@@ -178,70 +226,6 @@ pub struct Solid {
     pub ends: [P3; 2],
 }
 
-fn sides(feature: &Feature) -> Option<Vec<Side>> {
-    // On the plane XZ the second direction of a sketch is that of -z.
-    let flip = if feature.axis == 1 { -1.0 } else { 1.0 };
-    let at = |s: &Spot| [s[0].value, s[1].value * flip];
-    let turn = |c: [f64; 2], p: [f64; 2]| (p[1] - c[1]).atan2(p[0] - c[0]);
-    let side = |c: &Curve| {
-        Some(match c {
-            Curve::Line(p, q) => Side::Line(at(p), at(q)),
-            Curve::Circle { centre, diameter } => Side::Arc {
-                centre: at(centre),
-                radius: Some(diameter.value / 2.0).filter(|r| *r > 0.0)?,
-                from: 0.0,
-                sweep: TAU,
-            },
-            Curve::Arc {
-                centre,
-                from,
-                to,
-                clockwise,
-            } => {
-                let (c, p, q) = (at(centre), at(from), at(to));
-                let (p, q) = if *clockwise == (flip > 0.0) {
-                    (q, p)
-                } else {
-                    (p, q)
-                };
-                let (from, radius) = (turn(c, p), (p[0] - c[0]).hypot(p[1] - c[1]));
-                let even = (radius - (q[0] - c[0]).hypot(q[1] - c[1])).abs() < 1e-6;
-                let sweep = (turn(c, q) - from).rem_euclid(TAU);
-                (even && radius > 0.0).then_some(Side::Arc {
-                    centre: c,
-                    radius,
-                    from,
-                    sweep,
-                })?
-            }
-        })
-    };
-    feature.curves.iter().map(side).collect()
-}
-
-fn shape(feature: &Feature) -> Option<Shape> {
-    let sides = sides(feature)?;
-    let at = feature.offset.as_ref().map_or(0.0, |o| o.value);
-    let reach = match &feature.extent {
-        Extent::Around => return (feature.axis != 0).then_some(Shape::Around(sides)),
-        Extent::Through => [at, FAR],
-        Extent::Far {
-            distance,
-            negative,
-            back,
-        } => {
-            let back = back.as_ref().map_or(0.0, |b| b.value);
-            if *negative {
-                [at - distance.value, at + back]
-            } else {
-                [at - back, at + distance.value]
-            }
-        }
-    };
-    let axis = feature.axis;
-    (reach[1] > reach[0]).then_some(Shape::Long { axis, sides, reach })
-}
-
 /// The least and the greatest place of some sides.
 fn ends(sides: &[Side]) -> [[f64; 2]; 2] {
     let mut out = [[f64::INFINITY; 2], [f64::NEG_INFINITY; 2]];
@@ -267,9 +251,8 @@ fn ends(sides: &[Side]) -> [[f64; 2]; 2] {
 impl Solid {
     /// None when a feature is not one that this module knows.
     pub fn new(features: &[Feature]) -> Option<Self> {
-        let shapes: Option<Vec<(Shape, How)>> =
-            features.iter().map(|f| Some((shape(f)?, f.how))).collect();
-        let shapes = shapes?;
+        let shapes: Option<Vec<_>> = features.iter().map(shapes).collect();
+        let shapes = shapes?.concat();
         let box_ = match &shapes.first()?.0 {
             Shape::Long { axis, sides, reach } => {
                 let ([low, high], [a, b]) = (ends(sides), others(*axis));
@@ -285,7 +268,7 @@ impl Solid {
                 let r = high[1];
                 [[low[0], -r, -r], [high[0], r, r]]
             }
-            Shape::Half { .. } => return None,
+            Shape::Mouth { .. } | Shape::Half { .. } => return None,
         };
         Some(Solid { shapes, ends: box_ })
     }

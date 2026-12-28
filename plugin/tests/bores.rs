@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::sheet::{Drawing, across, box_of, down, round};
+use common::sheet::{Drawing, across, box_of, down, pin, round};
 use common::{after, open, set, told};
 use pdf2sc_plugin::build::sheet::Marked;
 use serde_json::json;
@@ -25,26 +25,6 @@ fn diameter(d: &mut Drawing, value: f64, r: f64, x: f64, to: f64) {
     let way = (to - x).signum();
     d.thin
         .extend([M - r, M + r].map(|y| [x - 6.0 * way, y, to - 3.0 * way, y]));
-}
-
-/// A pin of 30 x 40 mm with a chamfer of 2 mm at its right end, 3 points for a mm.
-fn pin(note: Option<&'static str>) -> Drawing {
-    let mut d = Drawing::new();
-    d.solid.extend([
-        [100.0, M - 45.0, 214.0, M - 45.0],
-        [214.0, M - 45.0, 220.0, M - 39.0],
-        [220.0, M - 39.0, 220.0, M + 39.0],
-        [220.0, M + 39.0, 214.0, M + 45.0],
-        [214.0, M + 45.0, 100.0, M + 45.0],
-        [100.0, M + 45.0, 100.0, M - 45.0],
-        [214.0, M - 45.0, 214.0, M + 45.0],
-    ]);
-    circles(&mut d, &[45.0, 39.0]);
-    d.sizes.push(across(40.0, 100.0, 220.0, 300.0));
-    d.sizes.push(round("diameter", 30.0, [90.0, M], 45.0, ALL));
-    let at = [217.0, M - 42.0];
-    d.notes.extend(note.map(|text| (text, "other", at)));
-    d
 }
 
 #[test]
@@ -140,6 +120,7 @@ fn a_note_that_does_not_fit_the_drawn_edge_gives_nothing() {
         ("C3", "without a size"),
         ("2 X 3", "without a size"),
         ("2X C2", "counts more or fewer edges"),
+        ("2X 2 X 2", "without a size"),
     ] {
         let text = told(&pin(Some(note)).file());
         assert!(
@@ -153,6 +134,31 @@ fn a_note_that_does_not_fit_the_drawn_edge_gives_nothing() {
     set(&mut file["dimensions"][last], json!({"confirmed": false}));
     let text = told(&file);
     assert!(text.contains("nobody has confirmed"), "{text}");
+}
+
+/// `2 X 2` can be an undercut or a pocket. The part is built without it when it does not fit, or when the edge has its size already.
+#[test]
+fn a_note_with_two_equal_numbers_about_something_else_stays_a_note() {
+    let undercut = ("2 X 2", "other", [150.0, M - 45.0]);
+    let mut after_it = pin(Some("2 X 45°"));
+    after_it.notes.push(undercut);
+    let mut before_it = pin(None);
+    before_it.notes.push(undercut);
+    before_it.notes.extend(pin(Some("2 X 45°")).notes);
+    let mut pockets = pin(Some("4X 2 X 2"));
+    pockets.sizes.push(across(2.0, 214.0, 220.0, 320.0));
+    pockets
+        .sizes
+        .push(round("diameter", 26.0, [440.0, M], 39.0, ALL));
+    for (d, note) in [
+        (after_it, "\"2 X 2\""),
+        (before_it, "\"2 X 2\""),
+        (pockets, "\"4X 2 X 2\""),
+    ] {
+        let text = told(&d.file());
+        assert!(text.starts_with("Will be built: "), "{text}");
+        assert!(after(&text, "Not built: ").contains(note), "{text}");
+    }
 }
 
 /// A plate of 80 x 40 x 10 mm with two corners cut off by 5 mm, in three views.

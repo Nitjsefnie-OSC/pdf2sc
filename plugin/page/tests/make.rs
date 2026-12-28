@@ -4,7 +4,8 @@
 #[path = "../../tests/common/mod.rs"]
 mod common;
 
-use common::{set, sheet, sheet::one_view, size};
+use common::sheet::{one_view, pin};
+use common::{set, sheet, size};
 use pdf2sc_page::make::{look, save};
 use pdf2sc_plugin::build::floors::TOO_DEEP;
 use serde_json::{Value, json};
@@ -186,6 +187,25 @@ fn a_doubt_of_the_page_stands_at_the_size() {
     assert_eq!(check[0], json!({"size": 0, "why": why}));
     let start = format!("check this: {why}");
     assert_eq!(marked(&design(&asked, &[]), &start), 1);
+}
+
+/// `2 X 2` can be two sizes, and the builder takes it for a chamfer where one is drawn that large (#104).
+#[test]
+fn a_chamfer_that_can_be_two_sizes_is_a_size_to_check() {
+    for (note, n) in [
+        ("2 X 2", 1),
+        ("2 X 45°", 0),
+        ("C2", 0),
+        ("CHAMFER 2 X 2", 0),
+    ] {
+        let file = pin(Some(note)).file();
+        let can = said(&file);
+        assert_eq!(can["state"], "can", "{note}: {can}");
+        let why = "It can be a chamfer, or two sizes.";
+        assert_eq!(can["check"].to_string().matches(why).count(), n, "{can}");
+        let start = format!("check this: {why}");
+        assert_eq!(marked(&design(&asked(&file), &[]), &start), n, "{note}");
+    }
 }
 
 /// Two pixels; only the header is read here.

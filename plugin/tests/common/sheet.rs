@@ -121,6 +121,29 @@ impl Drawing {
     }
 }
 
+/// A pin of 30 x 40 mm with a chamfer of 2 mm at its right end, 3 points for a mm.
+pub fn pin(note: Option<&'static str>) -> Drawing {
+    let m = 210.0;
+    let mut d = Drawing::new();
+    d.solid.extend([
+        [100.0, m - 45.0, 214.0, m - 45.0],
+        [214.0, m - 45.0, 220.0, m - 39.0],
+        [220.0, m - 39.0, 220.0, m + 39.0],
+        [220.0, m + 39.0, 214.0, m + 45.0],
+        [214.0, m + 45.0, 100.0, m + 45.0],
+        [100.0, m + 45.0, 100.0, m - 45.0],
+        [214.0, m - 45.0, 214.0, m + 45.0],
+    ]);
+    d.arcs
+        .extend([45.0, 39.0].map(|r| [440.0, m, r, 0.0, std::f64::consts::TAU]));
+    d.sizes.push(across(40.0, 100.0, 220.0, 300.0));
+    d.sizes
+        .push(round("diameter", 30.0, [90.0, m], 45.0, [0.3, 2.4, 4.5]));
+    let at = [217.0, m - 42.0];
+    d.notes.extend(note.map(|text| (text, "other", at)));
+    d
+}
+
 /// A plate of 100 x 60 with a hole of 10, 4 points for a mm, and no other view: nothing says how thick it is, nor where the
 /// hole is. `x`: its middle on the page, 300 for the middle of the plate.
 pub fn one_view(x: f64) -> Value {

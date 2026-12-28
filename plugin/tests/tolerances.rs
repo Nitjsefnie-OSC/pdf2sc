@@ -4,8 +4,10 @@
 
 mod common;
 
-use common::{made, open, set};
+use common::sheet::pin;
+use common::{made, open, set, told};
 use pdf2sc_plugin::build::plan::Plan;
+use pdf2sc_plugin::holds::Whole;
 use pdf2sc_plugin::part::{self, Part};
 use pdf2sc_plugin::table;
 use pdf2sc_plugin::tolerated::old_parts;
@@ -272,6 +274,105 @@ fn a_size_that_the_general_tolerance_does_not_cover_is_named() {
             "{text}"
         );
     });
+}
+
+/// What the comments of the parameters say, one line for each.
+fn comments(file: &Value) -> Vec<String> {
+    made(file).iter().map(|p| p.comment().into()).collect()
+}
+
+const DEPTH: usize = 9; // the note "x 9 DEEP" at the Ø22
+
+#[test]
+fn the_depth_of_a_hole_gets_the_general_tolerance_too() {
+    let general = "general tolerance ±0.3 mm of the drawing";
+    let depth = |file: &Value| {
+        let all = comments(file);
+        let mine = all
+            .iter()
+            .find(|c| c.contains("9 DEEP") || c.contains("\"9"));
+        mine.cloned().unwrap_or_else(|| panic!("{all:?}"))
+    };
+    let file = with_general("drawing", &[]);
+    assert!(depth(&file).contains(general), "{}", depth(&file));
+    plan_of(&file, |plan, text| {
+        assert!(!plan.tolerated.contains(&DEPTH));
+        let (_, notes) = text
+            .split_once("no dimension of a sketch carries it: ")
+            .unwrap();
+        assert!(notes.contains(&format!("(9 mm deep) {general}")), "{text}");
+    });
+    // Its number is not in the unit of the drawing, so no limit fits it.
+    let inches = with_general("drawing", &[(DEPTH, json!({"text": "x 9 inch DEEP"}))]);
+    let (kept, _) = open(&inches, &[]);
+    assert!(matches!(kept.sizes[DEPTH].general, Some(Whole::None(_))));
+}
+
+#[test]
+fn a_chamfer_gets_the_general_tolerance_of_the_drawing_but_not_the_table_of_iso_2768() {
+    let all = json!([{"for": "all", "places": null, "upper": 0.3, "lower": -0.3}]);
+    for (standard, rules, words) in [
+        (
+            json!(null),
+            all,
+            "chamfer (2 mm) general tolerance ±0.3 mm of the drawing",
+        ),
+        (
+            json!("ISO 2768-m"),
+            json!([]),
+            "chamfer (2 mm): ISO 2768-m has a table of its own for chamfers: look it up there",
+        ),
+    ] {
+        let mut file = pin(Some("2 X 45°")).file();
+        file["drawing"]["general_tolerance"] =
+            json!({"from": "drawing", "text": "as drawn", "standard": standard, "rules": rules});
+        let text = told(&file);
+        assert!(text.contains(words), "{words}: {text}");
+    }
+}
+
+#[test]
+fn a_role_and_a_tolerance_do_not_contradict_each_other_in_the_comment() {
+    for (role, what) in [
+        ("basic", "a basic size"),
+        ("reference", "only for reference"),
+    ] {
+        let mut fields = tolerance(0.1, -0.1);
+        fields["role"] = json!(role);
+        let all = comments(&with(&[(WIDTH, fields)])).join("\n");
+        let words = format!("{what}: its tolerance ±0.1 mm does not count");
+        assert!(all.contains(&words), "{all}");
+        assert!(!all.contains("without a tolerance"), "{all}");
+    }
+}
+
+#[test]
+fn bsc_in_small_letters_is_a_basic_size() {
+    for words in ["BSC", "bsc", "Basic", "bsc."] {
+        let mut fields = tolerance(0.1, -0.1);
+        fields["words"] = json!(words);
+        plan_of(&with(&[(WIDTH, fields)]), |plan, text| {
+            let all = steps(plan);
+            let step = all.iter().find(|a| a["size"] == WIDTH).unwrap();
+            let got = (&step["role"], &step["tolerance"]);
+            assert_eq!(got, (&json!("exact"), &Value::Null), "{words}: {text}");
+        });
+    }
+}
+
+#[test]
+fn a_tolerance_left_off_for_a_shorter_plan_is_said_to_be_so() {
+    let (mut kept, rows) = open(&with_general("drawing", &[]), &[]);
+    let Part::Can(plan) = &mut kept.part else {
+        panic!("no part")
+    };
+    assert!(plan.left_off.is_empty());
+    plan.tolerated.retain(|i| *i != WIDTH);
+    plan.left_off.push(WIDTH);
+    let text = part::lines(&kept, &rows).join("\n");
+    let words =
+        "because with it on a dimension too the plan would be too long: total_width (64 mm)";
+    assert!(text.contains(words), "{text}");
 }
 
 #[test]

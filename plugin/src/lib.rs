@@ -8,6 +8,7 @@ mod assemble;
 mod component;
 
 pub mod answers;
+pub mod assume;
 pub mod build;
 pub mod comment;
 pub mod design;

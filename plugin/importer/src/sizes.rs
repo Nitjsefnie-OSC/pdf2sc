@@ -59,6 +59,8 @@ struct List {
     unused: Vec<[String; 2]>,
     /// What stands at these.
     lost: Vec<String>,
+    /// The ends of their dimension lines.
+    unread: Vec<[[f64; 2]; 2]>,
     unit: &'static str,
     /// Why the unit is not sure. Each number then says so.
     unit_doubt: Option<Question>,
@@ -98,6 +100,7 @@ impl List {
         self.unused.push([short(&size.text, 80), why.into()]);
         self.lost.push(size.text.clone());
         self.lost.extend(size.words.iter().cloned());
+        self.unread.extend(<[_; 2]>::try_from(size.points.clone()));
     }
 
     fn size(&mut self, size: &Size, per_point: Option<f64>) {
@@ -217,6 +220,7 @@ pub fn read_in(
         doubts: BTreeMap::new(),
         unused: Vec::new(),
         lost: Vec::new(),
+        unread: sizes.bare.clone(),
         unit_doubt: taken.doubt.map(Question::of_all),
         unit: match taken.unit {
             Unit::Mm => "mm",
@@ -264,6 +268,7 @@ pub fn read_in(
     let left = sizes.left.iter().map(|l| &l.text);
     let comments = page.comments.iter().map(|c| &c.text);
     file.texts = left.chain(comments).chain(&list.lost).cloned().collect();
+    file.unread = Some(list.unread);
     Ok(Read {
         file,
         doubts: list.doubts,

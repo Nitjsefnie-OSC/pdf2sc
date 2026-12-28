@@ -2,6 +2,7 @@
 //! gives a plugin 64 KiB for that, so only what the table needs is kept, with short keys.
 //! Provenance: original code; the limits are SolidCraft's (docs/plugins.md, user-storage, v0.68.0).
 
+use crate::assume::AS_DRAWN;
 use crate::build::chamfers;
 use crate::build::deep::{Said, depth_of};
 use crate::build::plan::{Which, plan_with};
@@ -258,6 +259,7 @@ impl Size {
             beside: d
                 .words
                 .as_ref()
+                .map(|w| w.trim_end_matches(AS_DRAWN).trim_end_matches(", "))
                 .map(|w| short(w, 80))
                 .filter(|w| !w.is_empty()),
             deep,

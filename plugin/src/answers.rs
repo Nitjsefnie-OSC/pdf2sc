@@ -3,6 +3,7 @@
 //! Provenance: original code. Whether a part can be built, only build/ says; the search for what stands in the middle is that of
 //! the web page's question about it (#189).
 
+use crate::assume::{take_all, undo};
 use crate::build::Stop;
 use crate::build::deep::depth_of;
 use crate::build::flat::{NOT_ONE_OUTLINE, THICKNESS, says_thickness};
@@ -137,12 +138,20 @@ fn in_the_middle(file: &mut File) -> Option<Vec<usize>> {
 /// What is missing when an answer of the person is all that is: nothing when there is a part. Else why there is none, also when
 /// an answer alone would not help.
 pub fn missing(file: &mut File) -> Result<Missing, Stop> {
-    let Some(stop) = stops(file) else {
+    let (taken, stop) = take_all(file, true);
+    let Some(stop) = stop else {
+        undo(file, taken);
         return Ok(Missing::default());
     };
     // The outline of a flat part can go by angles. Without a thickness it is not known as one, and its angle is what is refused.
     let thickness = [ONE_VIEW, ANGLE].contains(&stop.rule.as_str()) && !has_thickness(file);
-    if thickness {
+    if !thickness {
+        let middle = rest(file, Some(stop));
+        undo(file, taken);
+        return middle.map(|middle| Missing { thickness, middle });
+    }
+    undo(file, taken);
+    {
         // Only to see what else is missing: as thick as its largest size or depth, so that every depth fits into it.
         let unit = file.drawing.unit.unwrap_or(Unit::Mm);
         let factor = unit.factor();
@@ -151,10 +160,10 @@ pub fn missing(file: &mut File) -> Result<Missing, Stop> {
         let largest = lengths.filter_map(long).fold(1.0, f64::max);
         thick(file, largest * factor);
     }
-    let middle = rest(file);
-    if thickness {
-        file.dimensions.pop();
-    }
+    let (taken, then) = take_all(file, true);
+    let middle = rest(file, then);
+    undo(file, taken);
+    file.dimensions.pop();
     // Only the thickness that was tried made a flat part of these lines. They are none, and the angle is the reason.
     let real = |why: Stop| {
         let tried = stop.rule == ANGLE && why.rule == NOT_ONE_OUTLINE;
@@ -167,8 +176,8 @@ pub fn missing(file: &mut File) -> Result<Missing, Stop> {
 }
 
 /// What has to stand in the middle, or why that is not the reason.
-fn rest(file: &mut File) -> Result<Vec<usize>, Stop> {
-    match stops(file) {
+fn rest(file: &mut File, stop: Option<Stop>) -> Result<Vec<usize>, Stop> {
+    match stop {
         None => Ok(Vec::new()),
         Some(stop) if stop.rule == NO_SIZE => in_the_middle(file).ok_or(stop),
         Some(stop) => Err(stop),

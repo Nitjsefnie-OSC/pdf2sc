@@ -4,13 +4,13 @@
 
 use crate::here::here;
 use pdf2sc_plugin::answers::{MIDDLE, ONE_VIEW, has_thickness, missing};
+use pdf2sc_plugin::assume::assume;
 use pdf2sc_plugin::build::Stop;
 use pdf2sc_plugin::build::flat::is_thickness;
 use pdf2sc_plugin::build::floors::TOO_DEEP;
 use pdf2sc_plugin::build::given::{ANGLE, Turn};
 use pdf2sc_plugin::build::num::{named, sizes_in};
 use pdf2sc_plugin::build::places::NO_SIZE;
-use pdf2sc_plugin::build::plan::{Which, plan_with};
 use pdf2sc_plugin::build::scale::on_part;
 use pdf2sc_plugin::build::walls::NO_DEPTH_AT_ALL;
 use pdf2sc_plugin::file::{self, File, Kind, Refused};
@@ -36,6 +36,9 @@ struct Asked {
     /// What else stands on the drawing and is in no size. What stands close to a size is in its words.
     #[serde(default)]
     texts: Vec<String>,
+    /// The ends of the dimension lines without a number. None when the page has not read the drawing itself.
+    #[serde(default)]
+    unread: Option<Vec<[[f64; 2]; 2]>>,
 }
 
 fn cannot(rule: &str, about: String, advice: String, sizes: &[usize]) -> Value {
@@ -171,16 +174,18 @@ fn made(bytes: &[u8]) -> Result<Ready, Value> {
     let asked: Asked = serde_json::from_slice(bytes).map_err(nothing)?;
     let mut file = opened(&asked.file)?;
     file.texts.clone_from(&asked.texts);
+    file.unread.clone_from(&asked.unread);
+    let middle = !asked.not_in_the_middle;
     if file.dimensions.is_empty() {
         return Err(json!({"state": "open"}));
     }
-    if let Err(why) = plan_with(&file, Which::None) {
+    if let Err(why) = assume(&mut file, middle) {
         return Err(stopped(&asked, &file, &why));
     }
     let as_it_is = file::read(asked.file.to_string().as_bytes());
-    // Its texts have been looked at above.
-    let as_it_is = as_it_is.map_err(|_| json!({"state": "open"}))?;
-    ready(as_it_is, asked.doubts, asked.against_unit)
+    let mut as_it_is = as_it_is.map_err(|_| json!({"state": "open"}))?;
+    (as_it_is.texts, as_it_is.unread) = (asked.texts, asked.unread);
+    ready(as_it_is, asked.doubts, asked.against_unit, middle)
         .map_err(|why| cannot(&why.rule, why.about, why.more, &[]))
 }
 

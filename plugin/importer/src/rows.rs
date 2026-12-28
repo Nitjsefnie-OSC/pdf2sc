@@ -192,6 +192,10 @@ pub fn assumed(text: &str, params: &Params) -> Option<String> {
             return None;
         }
     }
+    // The hole itself asks whether it is in the middle.
+    if text.ends_with(", and no text says where it is") {
+        return None;
+    }
     let typical = " of its view, because TYP stands beside it";
     let row = if let Some(size) = text.strip_suffix(typical) {
         format!("{size} (TYP)")

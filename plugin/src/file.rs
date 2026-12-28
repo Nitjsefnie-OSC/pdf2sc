@@ -75,6 +75,10 @@ pub struct File {
     /// What else stands on the sheet and is in no size, as the importer or the page has read it. Never in a file.
     #[serde(skip)]
     pub texts: Vec<String>,
+    /// The ends of the dimension lines whose number nobody could read. None when the sheet itself is not there, as with a file
+    /// that was saved: then nobody knows what speaks against its lines. Never in a file.
+    #[serde(skip)]
+    pub unread: Option<Vec<[[f64; 2]; 2]>>,
 }
 
 #[derive(Deserialize)]

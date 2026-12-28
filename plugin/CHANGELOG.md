@@ -23,6 +23,7 @@ The part of a version is also the text of its release. Before a version is tagge
 - Tells two diameters that are drawn almost alike apart by their extension lines.
 - Says when a diameter that you marked is drawn in another size than its number, and how wide it is drawn. On a small sheet, such as 1:5, the result said before that each view looks like the drawing.
 - Takes a count such as `5X` also over ribs and gaps together, and `3X` also at the tallest of three equal steps, when it fits all straight sides of the outline that are as long. It says so under "Assumed".
+- A PDF that is opened in SolidCraft, and the page when it saves a design, put a hole that is drawn in the middle of its view there, and take the size at one of several equal rounds for all of them ([#201](https://github.com/mkinney/pdf2sc/issues/201)). Each is marked "check this:" with its reason. It stays a question when the sheet is not to scale or a size does not fit its lines.
 
 ## 0.1.0 - 2026-12-27
 

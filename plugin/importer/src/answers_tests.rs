@@ -3,9 +3,10 @@
 
 use crate::answers::{Answers, answered};
 use crate::part::{Built, part};
-use crate::sizes::{Source, read};
+use crate::sizes::{Read, Source, read};
 use crate::tests::{MODEL, StandIn};
 use crate::{Opened, Want, open, saved};
+use pdf2sc_plugin::answers::centered;
 use pdf2sc_plugin::mark::NAME;
 use pdf2sc_reader::Drawing;
 use serde_json::{Value, json};
@@ -28,7 +29,8 @@ fn volume(thick: f64) -> f64 {
     thick * (130.0 * 80.0 - FRAC_PI_4 * (32.0 * 32.0 + 4.0 * 9.0 * 9.0))
 }
 
-fn built(typed: Answers) -> Built {
+/// The sheet as it is read. `bare`: one more dimension line whose number was not read.
+fn as_read(bare: Option<[[f64; 2]; 2]>) -> Read {
     let drawing = Drawing::open(plate()).expect("a PDF");
     let page = drawing.read(0).expect("a page");
     let source = Source {
@@ -36,12 +38,19 @@ fn built(typed: Answers) -> Built {
         sha256: &"a".repeat(64),
         pages: 1,
     };
-    let sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
-    let read = read(&page, &sizes, &source, None)
-        .map_err(|w| w.rule)
-        .expect("read");
+    let mut sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
+    sizes.bare.extend(bare);
+    let read = read(&page, &sizes, &source, None).map_err(|w| w.rule);
+    read.expect("read")
+}
+
+fn built_from(read: Read, typed: Answers) -> Built {
     let read = answered(read, typed, &[]).1.map_err(|w| w.rule);
     part(read.expect("enough")).expect("a part")
+}
+
+fn built(typed: Answers) -> Built {
+    built_from(as_read(None), typed)
 }
 
 fn opened(want: Want, host: &mut StandIn) -> (Value, String, Vec<String>) {
@@ -245,4 +254,53 @@ fn a_thickness_below_zero_is_said() {
         "{summary}"
     );
     assert_eq!(rows[0], "No part: the thickness that you typed is below 0.");
+}
+
+/// The hole of 32 is drawn in the middle, and no text says so. Nobody has to tick it (#201). The rows of the small holes are
+/// put there by a word.
+#[test]
+fn what_is_drawn_in_the_middle_is_put_there_and_marked() {
+    let typed = Answers {
+        thickness: Some(THICK),
+        middle: false,
+    };
+    let rows_said = || {
+        let mut read = as_read(None);
+        let mut all = read.file.dimensions.iter();
+        let rows = all.position(|d| d.text.as_deref() == Some("50"));
+        centered(&mut read.file, &[rows.expect("how far apart they are")]);
+        read
+    };
+    let built = built_from(rows_said(), typed);
+    assert!((built.solid.volume() / volume(THICK) - 1.0).abs() < 1e-3);
+    let all = built.params.all.iter();
+    let marks = all.filter_map(|p| p["comment"].as_str());
+    let is =
+        |c: &&str| c.starts_with("check this:") && c.contains("drawn in the middle of its view");
+    assert_eq!(marks.filter(is).count(), 1);
+    let mut rows = built.params.checks.iter();
+    assert!(rows.any(|c| c[0].ends_with("is it in the middle?")));
+    // What else stands on the sheet reaches the rule: then it is the question that it was.
+    let rules = [
+        (typed.thickness, "places that are only drawn in the middle"),
+        (
+            None,
+            "only one view, and places that are only drawn in the middle",
+        ),
+    ];
+    for (thickness, rule) in rules {
+        let mut read = rows_said();
+        read.file.texts.push("DO NOT SCALE".into());
+        let typed = Answers { thickness, ..typed };
+        let why = answered(read, typed, &[]).1.err().expect("a question");
+        assert_eq!(why.rule, rule);
+        assert!(why.about.contains("meant to be in the middle?"));
+    }
+    let line = [[1.0, 1.0], [9.0, 1.0]];
+    assert!(
+        as_read(Some(line))
+            .file
+            .unread
+            .is_some_and(|all| all.contains(&line))
+    );
 }

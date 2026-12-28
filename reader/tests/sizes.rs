@@ -102,6 +102,20 @@ fn a_fit_with_its_limits_is_no_diameter() {
     assert!(one(&alone, "Ø7").told[0].contains("before this number: n7."));
 }
 
+/// The unit at a number wins over the one of the sheet, and the other number is a check (#125).
+#[test]
+fn of_two_units_the_one_of_the_sheet_is_taken() {
+    let all = read(&length("1.57in [40mm]", 60.0, 200.0, 80.0));
+    let size = one(&all, "40 mm");
+    assert_eq!((size.value, size.fits), (Some(40.0), Some(true)));
+    assert!(size.sure() && size.told.len() == 1, "{size:?}");
+    let all = read(&length("1.77in [40mm]", 60.0, 200.0, 80.0));
+    let other = one(&all, "40 mm");
+    let not_same = Doubt::NotTheSame("[1.77in]".into());
+    assert!(other.doubts.contains(&not_same) && !other.sure());
+    others_are_sure(&all);
+}
+
 #[test]
 fn a_number_that_does_not_fit_its_line_asks() {
     let all = read(&length("70", 60.0, 200.0, 100.0));

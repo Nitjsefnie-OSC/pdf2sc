@@ -55,7 +55,8 @@ function measure(name, sizes, pic, dpi, at, near, upright = 0) {
   assert.equal(((Math.round(-got.turn / 90) % 4) + 4) % 4, upright, `${name}: read upright`);
   assert.ok(got.sizes.every((s) => s.crop?.w > 0), `${name}: a piece of the picture for each size`);
   if (clear) rings(name, got.sizes, pic, dpi);
-  const n = count(sizes, got, at, near, (s) => lines.push(`  ${name}: ${s}`));
+  // Where each size stands in both units, the scan says which of them it took.
+  const n = count(got.unit === "inch" ? sizes.map((t) => ({ ...t, value: t.inch ?? t.value })) : sizes, got, at, near, (s) => lines.push(`  ${name}: ${s}`));
   assert.equal(n.silent, 0, `${name}: a size without a mark`);
   return n;
 }

@@ -65,8 +65,8 @@ patterns! {
 }
 
 /// The unit that stands at a number, by its letters.
-fn unit_of(own: &str) -> Option<Unit> {
-    let mm = own.contains("MM");
+pub fn unit_of(own: &str) -> Option<Unit> {
+    let mm = upper(own).contains("MM");
     (!own.is_empty()).then_some(if mm { Unit::Mm } else { Unit::Inch })
 }
 

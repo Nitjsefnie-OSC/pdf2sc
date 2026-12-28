@@ -2,25 +2,24 @@
 //! drawing contradicts is a question there too, and what is not looked at is named (#78, #91, #92).
 //! Provenance: original code.
 
-use super::follows::{COUNT, Long, alike, even, long};
+use super::equal::equal;
+use super::follows::{Long, even, long, miscounted};
 use super::outer::outer_loop;
 use super::page::View;
 use super::places::Solver;
-use super::{Given, Res, stop};
+use super::{Given, Res};
 use crate::short;
 
 /// A count of a length at places that the view shows has to be right. True when it was looked at.
 fn counted(views: &[View], s: &Given, l: &Long) -> Res<bool> {
     let v = &views[l.view];
-    let equal = outer_loop(v).ok().and_then(|of| alike(v, &of, l.k, l.ends));
-    let Some(n) = equal.map(|all| all.len()) else {
-        return Ok(false);
-    };
-    if n == s.count as usize {
-        return Ok(true);
+    let of = outer_loop(v).ok();
+    let equal = of.and_then(|of| equal(v, &of, (l.k, l.ends), s.count as usize));
+    match equal {
+        None => Ok(false),
+        Some(Ok(_)) => Ok(true),
+        Some(Err(n)) => Err(miscounted(s, v, n)),
     }
-    let about = format!("{}: {} times, and {n} in {}", s.name(), s.count, v.called());
-    Err(stop(COUNT, &about))
 }
 
 /// That these are for reference only, in one line, or None when there are none.

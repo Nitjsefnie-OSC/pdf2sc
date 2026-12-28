@@ -7,7 +7,7 @@
 | On the sheet | What is taken | When it is a question |
 |---|---|---|
 | A small round in several paths ([#90](https://github.com/mkinney/pdf2sc/issues/90)) | One whole circle: the pieces go on from end to end and lie on one circle | A piece is missing. If a thread note points there, the question names the thread |
-| `2X` at one of two equal places ([#91](https://github.com/mkinney/pdf2sc/issues/91)): two ribs or gaps, or two straight sides of the outline, such as the feet beside ribs that slope, or the flat places beside a round | The other one has the same length | Not exactly as many equal places as the count says, or one of them has another size. Also when no place lacks a size |
+| `2X` at one of two equal places ([#91](https://github.com/mkinney/pdf2sc/issues/91)): two ribs or gaps, or two straight sides of the outline, such as the feet beside ribs that slope, or the flat places beside a round | The other one has the same length. When the count does not fit the ribs or the gaps, but exactly all straight sides of the outline that are as long, it stands for these ([#157](https://github.com/mkinney/pdf2sc/issues/157)): `5X` over three ribs and two gaps, or `3X` at the tallest of three steps. "Assumed" says so | Not exactly as many equal places as the count says, or one of them has another size. Also when no place lacks a size. And when the count fits both the ribs or gaps and other straight sides, and one of these places lacks a size |
 | `CENTERED` beside a length ([#92](https://github.com/mkinney/pdf2sc/issues/92)) | Both of its sides lie evenly about the middle of the view | They are not drawn so, or other sizes give another place. Also when no place lacks a size, and on a turned part |
 | A round that touches the outer end ([#93](https://github.com/mkinney/pdf2sc/issues/93)) | Its middle lies one radius from that end | A straight piece at the same height, or no size for the end |
 | Two rounds about one middle, the inner one with a size ([#108](https://github.com/mkinney/pdf2sc/issues/108)) | The outer radius is how far that middle lies from the outer side: the wall and the inner radius. A wall there that has no size is the rest of that radius | Another middle, no size for the wall, or a round that is drawn larger or smaller. Also when the marks of the inner size do not lie exactly on its round and can mean the outer one |
@@ -29,7 +29,7 @@
 
 **What can still go wrong.** A sheet without hidden lines can leave out a thing that no view shows, and nobody can see that from the sheet. So the line under "Assumed" says it.
 
-**What the questions cost.** A sheet is refused when `2X` also counts a place in another view, or when `CENTERED` means the middle of something else than the whole view. The same when the count of equal steps stands at the tallest one: between its two walls it is drawn like a rib, and there is only one rib. The person then corrects the count or takes the word out on the web page. That is better than a wrong part without a word.
+**What the questions cost.** A sheet is refused when `2X` also counts a place in another view, or when `CENTERED` means the middle of something else than the whole view. The person then corrects the count or takes the word out on the web page. That is better than a wrong part without a word.
 
 **Dropped.**
 - To pass over a word or a count in silence when all sizes are there. The first form of these rules did: `CENTERED` at a rib beside the middle was in no list any more.

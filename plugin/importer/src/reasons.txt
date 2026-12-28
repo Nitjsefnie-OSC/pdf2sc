@@ -47,6 +47,7 @@ a round corner on a flat part | it is a flat part with a round corner | yourself
 # Sizes.
 a place without a size | one size was not found on the drawing | there: add the missing size
 a place without a size, and a count that does not show which places it is for | it is not clear which places one size is for | there: mark each place that has the size
+a count that fits the equal ribs or gaps, and also the equal straight sides of the outline | it is not clear which places one size is for | there: mark each place that has the size
 a diameter without a size | one diameter was not found on the drawing | there: add the missing size
 a circle without a size | the size of one circle was not found | there: add the missing size
 a round without a size | the size of one round corner was not found | there: add the missing size

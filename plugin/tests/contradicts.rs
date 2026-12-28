@@ -78,7 +78,8 @@ fn centered_on_a_turned_part_is_named_or_a_question() {
 
 #[test]
 fn a_count_that_the_view_does_not_have_is_a_question_with_all_sizes_too() {
-    for (count, right) in [(2, true), (3, false), (5, false)] {
+    // Two ribs, and three sides with the gap between them.
+    for (count, right) in [(2, true), (3, true), (4, false), (5, false)] {
         let mut file = shop();
         by(&mut file, "rib")["count"] = json!(count);
         if right {

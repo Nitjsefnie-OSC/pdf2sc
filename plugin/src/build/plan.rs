@@ -16,12 +16,13 @@ use super::look_hidden::{ASSUMED, bare};
 use super::look_thread::threaded;
 use super::num::{named, sizes_in};
 use super::over::passed_over;
-use super::page::{P, bounds, views_of};
+use super::page::{P, Role, bounds, views_of};
 use super::places::NO_SIZE;
 use super::prism::prism;
 use super::reference::only_for_reference;
 use super::scale::{on_part, scale};
 use super::sheet::{Marked, Section, Sheet};
+use super::sides::toward;
 use super::steps::Step;
 use super::threads::Tap;
 use super::turned::{hatching, turned, turned_roles, turned_view, without_marks};
@@ -195,10 +196,11 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             if let Some(s) = sizes.iter().find(|s| s.kind == Kind::Radius) {
                 return Err(stop("a radius on a turned part", &s.name()));
             }
+            let (axis, sign) = toward(Role::Front);
             let section = (hatching(groups, &views[i]) > 0).then_some(Section {
                 view: i,
-                axis: 2,
-                sign: 1.0,
+                axis,
+                sign,
                 at: 0.0,
             });
             threads_inside(&all.threads, &views, i, by, &mut sizes, &mut assumed)?;

@@ -94,8 +94,9 @@ def is_right(cli, name, path, volume, box):
     its = sorted(b - a for a, b in zip(body["bbox"]["min"], body["bbox"]["max"]))
     assert near(body["volume_mm3"], volume), (name, body["volume_mm3"], volume)
     assert all(near(a, b) for a, b in zip(its, sorted(box))), (name, its, box)
+    # The part stands as the front view shows it: up is Z (#153).
     low = body["bbox"]["min"]
-    places = sorted([*(round(h["center"][k] - low[k], 6) for k in (0, 1)), round(h["diameter"], 6)] for h in holes["holes"])
+    places = sorted([*(round(h["center"][k] - low[k], 6) for k in (0, 2)), round(h["diameter"], 6)] for h in holes["holes"])
     if name.startswith("a shop sheet"):
         has_its_holes(holes, body, 0.089)
     if name == "the made plate":

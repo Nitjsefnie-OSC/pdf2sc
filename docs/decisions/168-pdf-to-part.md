@@ -8,17 +8,27 @@
 
 | What | What happens |
 |---|---|
-| a size with a doubt | the likelier value is used. Its parameter begins with "check this:" and the reason, and the report says how many there are |
+| a size with a doubt | the likelier value is used. Its parameter begins with "check this:" and the reason, and the report has a row with its value and the question. Its first line says how many sizes are doubtful |
 | a size that can be read in more than one way | the reading that fits the length of its line within 1 %. Without one, the size is not used |
-| a size that is not used (an angle, one without a line, one that cannot be read) | it is named in the report. When a place of the part needs it, there is no part |
+| a size that is not used (an angle, one without a line, one that cannot be read) | it is named in the report, also when there is no part. When a place of the part needs it, there is none |
 | what stands on the sheet and is in no size: an open general tolerance with its reason, tolerances that belong to no size for sure, a dimension line without a number, texts that nobody sees, notes, signs | the part is built without it. The report names each of them, also after "Review first" |
 | a text of the title block | it is named, unless this very text was taken as a field, the scale or the general tolerance, or it can say nothing about the shape: one or two words without a number, a date with its whole year, the number of the sheet such as 1 OF 2 |
+| the name of a section or a view (`SECTION A-A`), who drew or checked the sheet, the heads of the list of changes, the frame of the sheet, small marks such as the ends of a section line | they are named nowhere ([#188](https://github.com/mkinney/pdf2sc/issues/188)): none of them can be a part of the shape. With a number or another word beside it, a text is named. A name counts as that of a person only with its first letter (`J. DOE`) or with the year in which the sheet was drawn: `CHECKED BY GO GAUGE` is named |
 | a report with any point, also a mild one such as a picture on the page | its first line sends the person there |
 | the drill of a thread, when the note does not say it | the usual one, as in [62](62-tap-drill.md), and "check this:" |
 | the unit is not named | the one that fits the scale and the lines. The report says so. When none does, there is no part |
-| the shape, the unit or a needed size is not found | no part. The sheet is shown, and one line says why |
+| the shape, the unit or a needed size is not found | no part. The sheet is shown, and the first row says why |
 
 The report always says that nobody has checked the part yet.
+
+## How the report is written
+
+- **The first line says how it stands and one next step.** Never two.
+- **Each row is the whole message,** for a person in a shop who sees it for the first time. SolidCraft shows a row in one line and cuts the rest off. Its own test `import_report_shows_whole_type_labels_and_notes` (0.75.0) holds a row of 68 letters in a window of 1280 x 720, so no row has more. A smaller window can cut a row off; **Copy report** has all of it. A longer text goes on in the next row. Of a text of the sheet with more than 120 letters the row has the beginning and "...".
+- **At most about 200 rows.** On a sheet with more, notes and other texts are cut off first, and a row says how many. A question about a size is never cut off.
+- **What was not found is not called missing.** The number can stand on the drawing and not be readable. Then the report without a part names it too, also when it was read as a note, such as `5.0O0` or `8 THK`.
+- **SolidCraft puts a word before each row, by its severity.** `dropped` is "Left out": what is not in the part. `info` is "Note": a size to check, or what was assumed. `degraded` is "Changed" and is not used, because nothing was changed.
+- **The reasons for no part stand in one table,** [reasons.txt](../../plugin/importer/src/reasons.txt): the reason of the builder, the same in plain words, and the next step. A test looks through the builder's source, so that no reason lacks its words. The released plugin still says its own words.
 
 **Never a wrong part without a word** is not the same as never a wrong part: a number that is read wrong, fits its line and has no doubt is built. The sheet lies beside the part for that reason. A number that does not fit its line is found by the look at the drawing, and then there is no part: tried with one wrong number at each of 32 places on five sheets.
 

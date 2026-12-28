@@ -9,7 +9,7 @@ import { newKey, showStep2 } from "./mark.js";
 import { lookAt, makeFile } from "./rules.js";
 import { savable } from "./savable.js";
 import { showScale } from "./scale.js";
-import { download, openSize } from "./save.js";
+import { download, openSize, stem } from "./save.js";
 import schemas from "./schema.js";
 import { drawingOf } from "./sheet-picture.js";
 import { remember, WORDS } from "./unit.js";
@@ -235,8 +235,6 @@ async function look(answered = false) {
   if (!answered) return;
   $(now.state !== "ask" ? "make-said" : now.choices.length ? "make-question" : "make-value").focus({ preventScroll: true });
 }
-
-const stem = () => app.file.name.replace(/\.[^.]*$/, "") || "drawing";
 
 async function save() {
   const { work, stage: { page } } = app;

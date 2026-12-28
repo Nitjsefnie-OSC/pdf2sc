@@ -36,7 +36,7 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
 ## How it goes
 
 1. In SolidCraft, open your design. On the **Model** tab, in the group **Plugins**, press **Sizes from a drawing**.
-2. Press **Browse** and choose the folder of the file, often Downloads. Type the name of the file. **Take the newest one:** when you save a second time, the browser gives the file another name, such as `drawing.pdf2sc (1).json`, and the old one stays beside it. Or open the file in a text editor, copy everything and paste it.
+2. Press **Browse** and choose the folder of the file, often Downloads. Type the name of the file: it is called after your drawing, such as `plate.pdf2sc.json`. **Take the newest one:** when you save a second time, the browser gives the file another name, such as `plate.pdf2sc (1).json`, and the old one stays beside it. Or open the file in a text editor, copy everything and paste it.
 3. Press **Show the sizes**. A table opens beside your design. Above it stands which file was opened, the unit with the largest size in both units, such as "50 mm wide (1.97 in)", which page of the drawing it is, and what the title block says. **Is this size possible?** If not, the unit is wrong: change it on the web page and save again. It also says when nobody has chosen the unit. Nothing in the design is changed yet.
 4. Look at the last column, **Look at this**. Double-click a row to tick or untick it. To change a name, click the row and press **Rename**.
 5. Read the lines above the table: **what will be built and what not**, with the names and sizes, or why nothing can be built.
@@ -80,6 +80,7 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
 - **A view can be small.** What lines up with another view is a view, also when it is as small as an arrow. A closed shape that lines up with none is a question. When it is drawn in another width than the edges, as tables and symbols are, the panel only names it: look whether it is a view. It also counts the lines beside the views that close nothing and belong to no size.
 - **Each place hangs on the parameters.** If the drawing gives a size twice, by itself and as a sum of others, the part goes by one of the two, and the panel says which one changes nothing.
 - **Nothing that is there is touched.** The part is one new body in the active component, named after its drawing.
+- **It stands as the front view shows it (after 0.1.0, not released yet):** what is up on the drawing is up (Z) in the design. Version 0.1.0 lays it on its back.
 - **Then it is measured.** The plugin looks at the new part from the sides of the drawing, compares each line and each size with the file, and says the result. If something does not fit, nothing is built, and your design is as it was.
 
 It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth, or with a word beside it that it does not know, a depth in another unit than the drawing, views from which the shape is not clear, **a side that no view shows**, a closed shape or a dashed line that it cannot place, a length or a diameter that nothing on the part goes by, a depth that no hole and no bore has, a projection that nobody has named, angles that are needed, pockets, threads that do not go through, a plate with one view only and no thickness, a drawing without hidden lines where the part has one at a place that no other view shows. Other notes are not built, and that is said too.
@@ -153,9 +154,10 @@ CI packs the plugin once, on Linux, and tries this one file on Windows and macOS
 
 **In no release yet, and not tried in SolidCraft's window.** `plugin/importer` is a second plugin, `pdf2sc-open`. A PDF from a CAD program that you open or drop on the window becomes a new design, never a part of an open one: the sheet as a picture with its lines as a sketch, in millimeters of the paper, and beside it **the part**, in its true size, with its sizes as parameters.
 
-- **Nobody has checked the part then, and the report says so.** A doubtful size has its likelier value, and its comment in **Parameters** begins with "check this:" and the reason. The report says how many there are. Compare the part with the sheet before anybody cuts metal.
-- **What stands on the sheet and is not used is in the report too:** a note such as BREAK ALL EDGES, a general tolerance that is not clear, a loose tolerance, a dimension line without a number.
-- When the shape, the unit or a needed size cannot be found, or the part would not look like the drawing, there is no part. The sheet is shown, and one line says why.
+- **Nobody has checked the part then, and the report says so.** A doubtful size has its likelier value, and its comment in **Parameters** begins with "check this:" and the reason. The report has a row for each, with its value and what to check. Compare the part with the sheet before anybody cuts metal.
+- **What stands on the sheet and is not used is in the report too:** a note such as BREAK ALL EDGES, a general tolerance that is not clear, a loose tolerance, a dimension line without a number. Each row is one short message. What can never matter for the part is not in it: the name of a section, who drew the sheet, its frame.
+- **The part stands as the front view shows it.** The sheet lies flat to the left of it.
+- When the shape, the unit or a needed size cannot be found, or the part would not look like the drawing, there is no part. The sheet is shown, and the report says why and what to do next.
 - **Review first:** start it from the **Plugins** menu and choose **Review first** to get the sheet and all sizes, and no part. With **Remember these options** SolidCraft asks at each drop too, with your last choice filled in.
 - Tolerances stand in the comments of the parameters.
 

@@ -181,7 +181,7 @@ await test("the whole work with a mouse", {}, async (h) => {
   assert.equal(await run(`${h.id("open-list")}.children.length`), 3);
   await picture("8-save");
   const first = await h.save();
-  const checked = read(await readFile(join(h.out, "drawing.pdf2sc.json")), schemas);
+  const checked = read(await readFile(join(h.out, h.as())), schemas);
   assert.equal(checked.problems, undefined);
   assert.equal(first.drawing.file_name, null, "no file name unless the person wants it");
   assert.deepEqual(first.dimensions[5].corrected_from, { text: "60", value: 60 });
@@ -195,10 +195,10 @@ await test("the whole work with a mouse", {}, async (h) => {
     near(p[1], y, 1.5);
   });
   await click("save-picture");
-  const png = await h.downloaded("drawing-marked.png");
+  const png = await h.downloaded(h.as("-marked.png"));
   assert.deepEqual([...png.subarray(1, 4)], [0x50, 0x4e, 0x47]);
 
-  const [work, drawing] = [join(h.out, "drawing.pdf2sc.json"), h.askew];
+  const [work, drawing] = [join(h.out, h.as()), h.askew];
   await h.load();
   await h.choose(work);
   await says("Now drop its drawing here too.");

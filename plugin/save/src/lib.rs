@@ -32,20 +32,43 @@ mod solid;
 #[path = "../../importer/src/surfaces.rs"]
 mod surfaces;
 
+/// What is not sure about a size, as the importer's `part.rs` takes it. There the reader asks, here the page has its sentence.
+mod ask {
+    #[derive(Clone, Debug)]
+    pub struct Question {
+        pub short: String,
+        pub whole: String,
+        pub mild: bool,
+    }
+
+    impl Question {
+        pub fn new(question: impl Into<String>, whole: impl Into<String>) -> Self {
+            Question {
+                short: question.into(),
+                whole: whole.into(),
+                mild: false,
+            }
+        }
+    }
+}
+
 /// What the importer's `part.rs` starts from. There it comes from the reader, here from the file of the page.
 mod sizes {
+    use crate::ask::Question;
     use pdf2sc_plugin::file::File;
     use std::collections::BTreeMap;
 
     pub struct Read {
         pub file: File,
         /// Why a size is not sure, by its number in the file.
-        pub doubts: BTreeMap<usize, Vec<String>>,
+        pub doubts: BTreeMap<usize, Vec<Question>>,
     }
 }
 
+use pdf2sc_plugin::build::frame::of_the_sheet;
 use pdf2sc_plugin::build::num::{named, sizes_in};
 use pdf2sc_plugin::build::plan::{Which, plan_with};
+use pdf2sc_plugin::build::sides::READ;
 use pdf2sc_plugin::file::{File, Unit};
 use pdf2sc_plugin::measure::tidy;
 use serde_json::json;
@@ -59,7 +82,7 @@ pub struct Ready {
     pub measures: String,
     /// What the drawing does not say and was taken as it usually is.
     pub assumed: Vec<String>,
-    /// What stands on the drawing and is not in the part.
+    /// What stands on the drawing and is not in the part, without the frame of the sheet.
     pub not: Vec<String>,
     /// The sizes of the part that nobody has confirmed, by their numbers in the file.
     pub open: Vec<usize>,
@@ -70,7 +93,9 @@ pub struct Ready {
 /// Why there is no part.
 #[derive(Debug)]
 pub struct Why {
-    pub line: String,
+    pub rule: String,
+    /// Which size or place it is about.
+    pub about: String,
     pub more: String,
 }
 
@@ -96,12 +121,14 @@ pub fn ready(mut file: File, mut doubts: BTreeMap<usize, Vec<String>>) -> Result
     }
     let sheet = design::Paper::new(&file);
     let unit = file.drawing.unit;
+    let asked = |why: &Vec<String>| why.iter().map(|w| ask::Question::new("", w)).collect();
     let read = sizes::Read {
         file,
-        doubts: doubts.clone(),
+        doubts: doubts.iter().map(|(i, why)| (*i, asked(why))).collect(),
     };
     let mut built = part::part(read).map_err(|why| Why {
-        line: why.line,
+        rule: why.rule,
+        about: why.about,
         more: why.more,
     })?;
     let name = |i: &usize| built.params.names.get(*i).cloned().flatten();
@@ -120,11 +147,13 @@ pub fn ready(mut file: File, mut doubts: BTreeMap<usize, Vec<String>>) -> Result
         Some(Unit::Inch) => (25.4, "in", 4),
         _ => (1.0, "mm", 3),
     };
-    let long = [0, 1, 2].map(|k| tidy((high[k] - low[k]) / by, digits).to_string());
+    let long = READ.map(|k| tidy((high[k] - low[k]) / by, digits).to_string());
+    let not = built.not.iter().filter(|t| !of_the_sheet(t));
+    let not = not.cloned().collect();
     Ok(Ready {
         measures: format!("{} {sign}", long.join(" x ")),
         assumed: built.assumed.clone(),
-        not: built.not.clone(),
+        not,
         built,
         sheet,
         open,

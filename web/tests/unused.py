@@ -65,7 +65,8 @@ def on_noise(sheet, wide=3000, high=2120):
 
 
 # Where the page has other words than the importer.
-OURS = {"about 60.0 mm": "has no number", "the sheet says more than one thing": "another value for the same sizes"}
+OURS = {"a line of 60.0 mm has no number": "has no number", "the sheet has several": "another value for the same sizes",
+        "1 text that nobody can see": "(1)"}
 THICK = ["THK 12", "12 THICK", "PLATE THICKNESS 12"]
 HOLES = ["ALL HOLES 5 DEEP", "HOLES M6 TAPPED", "BREAK ALL EDGES 1 X 45\u00b0"]
 

@@ -190,7 +190,7 @@ def stairs(host):
     body = the_one(r[2], said)
     assert "counts for 3 equal places of the front view" in said, said
     box = [b - a for a, b in zip(body["bbox"]["min"], body["bbox"]["max"])]
-    assert max(abs(a - b) for a, b in zip(box, (60, 30, 15))) < 1e-6, box
+    assert max(abs(a - b) for a, b in zip(box, (60, 15, 30))) < 1e-6, box
     assert abs(body["volume_mm3"] - 20 * (10 + 20 + 30) * 15) < 1e-3, body
     return "three equal steps with one size"
 

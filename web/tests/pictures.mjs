@@ -154,7 +154,7 @@ await test("paste and drop", {}, async (h) => {
 
   // Dropped anywhere, also while another drawing is open. Saved first: else the browser asks before it leaves.
   await h.click("to-3");
-  await h.save("drawing.pdf2sc-work.json");
+  await h.save("pasted picture.pdf2sc-work.json");
   await h.load();
   await hand(h, "drop", [["plate.gif", "image/gif", bytes.gif]]);
   await shown(h, "dropped");
@@ -208,18 +208,18 @@ await test("the saved work holds the picture", {}, async (h) => {
   // Only the sizes: the file of dimensions as it always was. The pasted picture would be lost, so the work is not saved yet.
   await h.click("save-sizes");
   await h.says("The sizes are saved, without the picture. You pasted this picture");
-  const { file: sizes, problems } = read(await h.downloaded("drawing.pdf2sc.json"), schemas);
+  const { file: sizes, problems } = read(await h.downloaded("pasted picture.pdf2sc.json"), schemas);
   assert.equal(problems, undefined);
   assert.equal(await leaves(), true, "the page asks before the pasted picture is lost");
 
-  const whole = await h.save("drawing.pdf2sc-work.json");
+  const whole = await h.save("pasted picture.pdf2sc-work.json");
   await h.says("Your work is saved, with the picture in it.");
   assert.equal(await leaves(), false);
   assert.deepEqual(whole.work, sizes);
   assert.deepEqual(Buffer.from(whole.picture, "base64"), bytes.png, "the picture is in the file, byte by byte");
 
   // One file opens it again, and saves the same again.
-  const path = join(h.out, "drawing.pdf2sc-work.json");
+  const path = join(h.out, "pasted picture.pdf2sc-work.json");
   await h.load();
   await h.choose(path);
   await h.says("Choose what you want to mark.");
@@ -227,7 +227,7 @@ await test("the saved work holds the picture", {}, async (h) => {
   await sleep(500);
   assert.ok((await h.color([20, 40])).every((c) => c < 110), "the picture is there");
   await h.click("to-3");
-  assert.deepEqual(await h.save("drawing.pdf2sc-work.json"), whole);
+  assert.deepEqual(await h.save("pasted picture.pdf2sc-work.json"), whole);
 
   // One from before version 2 of the format (#7) opens too, and is saved in version 2.
   const before = structuredClone(whole);
@@ -238,7 +238,7 @@ await test("the saved work holds the picture", {}, async (h) => {
   await h.choose(await h.file("before.json", j(before)));
   await h.says("Choose what you want to mark.");
   await h.click("to-3");
-  assert.deepEqual(await h.save("drawing.pdf2sc-work.json"), whole);
+  assert.deepEqual(await h.save("before.pdf2sc-work.json"), whole);
 
   // A damaged one, one with another picture, and one of a later version are refused.
   const refuse = async (change, message) => {

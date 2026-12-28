@@ -209,7 +209,7 @@ fn made(bytes: &[u8]) -> Result<Ready, Value> {
     }
     let as_it_is = file::read(asked.file.to_string().as_bytes());
     let as_it_is = as_it_is.map_err(|_| json!({"state": "open"}))?;
-    ready(as_it_is, asked.doubts).map_err(|why| cannot(&why.line, String::new(), why.more, &[]))
+    ready(as_it_is, asked.doubts).map_err(|why| cannot(&why.rule, why.about, why.more, &[]))
 }
 
 /// `state` is one of:

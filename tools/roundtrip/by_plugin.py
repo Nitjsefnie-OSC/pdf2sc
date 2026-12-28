@@ -42,6 +42,13 @@ def build(host, text, out):
                             and abs(after[0]["volume_mm3"] - body["volume_mm3"]) > 1e-6 * body["volume_mm3"], "changed": most["name"]}
 
 
+def standing(frame):
+    """The frame of the sheet has y up on the paper and z towards the eye. The part of the plugin stands: up is Z, and the eye
+    looks along Y (#153). That is a quarter turn about X, so a mirrored part still never fits."""
+    right, up, near = frame
+    return [right, [-n for n in near], up]
+
+
 def one(host, drawn, text, scratch):
     number = drawn["number"]
     out = scratch / f"{number}.step"
@@ -49,7 +56,7 @@ def one(host, drawn, text, scratch):
     if done is None:
         return {"number": number, "state": "not built", "said": plain(said)}
     try:
-        found = against(drawn["step"], drawn["frame"], str(out), drawn["sheet"]["slip"])
+        found = against(drawn["step"], standing(drawn["frame"]), str(out), drawn["sheet"]["slip"])
     except Late:
         return {"number": number, "state": "late"}
     except CadError as why:

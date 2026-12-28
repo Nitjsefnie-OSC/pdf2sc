@@ -223,7 +223,7 @@ fn shape(feature: &Feature) -> Option<Shape> {
     let sides = sides(feature)?;
     let at = feature.offset.as_ref().map_or(0.0, |o| o.value);
     let reach = match &feature.extent {
-        Extent::Around => return (feature.axis == 2).then_some(Shape::Around(sides)),
+        Extent::Around => return (feature.axis != 0).then_some(Shape::Around(sides)),
         Extent::Through => [at, FAR],
         Extent::Far {
             distance,

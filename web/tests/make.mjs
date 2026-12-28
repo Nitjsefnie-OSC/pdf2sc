@@ -132,7 +132,7 @@ await test("a shop sheet by the longer way", WIDE, async (h) => {
   await p.press("#to-3");
   await h.until(`!/^(Looking|$)/.test(${h.id("for-part")}.textContent)`);
   await p.press("#save-work");
-  await h.downloaded("drawing.pdf2sc.json");
+  await h.downloaded(h.as());
   console.log(`the shop sheet by the longer way: ${p.presses} presses on the page, and then the plugin`);
 });
 

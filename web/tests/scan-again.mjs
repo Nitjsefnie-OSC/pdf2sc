@@ -11,7 +11,6 @@ import { HEAD_DOWN, paintIn, pngOf, sheetOf } from "./scan-hands.mjs";
 const PLATE = { level: [120, 75, 43], upright: [60, 34], words: [[600, 380, 14, "MATERIAL STEEL"]] };
 const INCHES = { ...PLATE, words: [[600, 410, 14, "ALL DIMENSIONS IN INCHES"], ...PLATE.words] };
 const ALL = [34, 43, 60, 75, 120];
-const FILE = "drawing.pdf2sc.json";
 
 const scan = async (h, name, what) => h.file(name, pngOf(await paintIn(h, sheetOf(what), "pdf", 200)));
 const ready = (h) => h.until(`!${h.id("work")}.hidden && !${h.id("view")}.inert`, 130_000);
@@ -23,11 +22,11 @@ const numbers = async (h) => {
   return texts.map((t) => Number.parseFloat(t)).sort((a, b) => a - b);
 };
 const saved = async (h) => {
-  await rm(join(h.out, FILE), { force: true });
+  await rm(join(h.out, h.as()), { force: true });
   await step(h, 3);
   await sleep(100);
   await h.click("save-sizes");
-  return JSON.parse(await h.downloaded(FILE));
+  return JSON.parse(await h.downloaded(h.as()));
 };
 const confirm = async (h, value) => {
   await step(h, 2);
@@ -102,7 +101,7 @@ await test("a saved work of a scan is read again when it is turned", {}, async (
   const before = await saved(h);
   assert.equal(before.dimensions.filter((d) => !d.confirmed).length, 5);
   await h.load();
-  await h.choose(path, join(h.out, FILE));
+  await h.choose(path, join(h.out, h.as()));
   await ready(h);
   assert.deepEqual(await numbers(h), ALL);
   await half(h);

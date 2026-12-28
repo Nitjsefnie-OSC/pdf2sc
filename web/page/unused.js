@@ -1,5 +1,5 @@
 // What stands on the sheet and is in no size, for beside the button of the part (#189): who gets a part without a word about it
-// thinks that the drawing says no more. Captions, names and zones are left away. The same rule as in reader/src/sizes/asides.rs,
+// thinks that the drawing says no more. Captions, names and zones are left away. The same rule as in asides.rs and idle.rs of reader/src/sizes,
 // for what the page's own reader finds; it goes when that library reads for the page (#167). Original code.
 
 import { WHY } from "./general.js";
@@ -11,7 +11,8 @@ const YEAR = String.raw`(?:[A-Z.]+ ){1,4}(?:19|20)\d\d`;
 // They say nothing about the shape. What has another word or number stays: better one text too many than a lost one.
 const IDLE = [
   /^(?:SECTION|VIEW|DETAIL|SCHNITT|ANSICHT|EINZELHEIT) [A-Z]{1,2}(?: ?- ?[A-Z]{1,2})?$/i,
-  new RegExp(String.raw`^(?:DRAWN|DRN|CHECKED|CHKD|APPROVED|DESIGNED) BY:?(?: (?:${NAME}|${YEAR}))?$`, "i"),
+  new RegExp(String.raw`^(?:DRAWN|DRN|CHECKED|CHKD|APPROVED|DESIGNED) BY:?(?: ${NAME})?$`, "i"),
+  new RegExp(String.raw`^(?:DRAWN|DRN|DESIGNED) BY:? ${YEAR}$`, "i"),
   /^(?:NOTES? ?:?|REVISIONS?|REVISION HISTORY|REV\.?|DESCRIPTION|DATE|APPROVED|[A-Z][.)])$/i,
   /^(?:ALL )?DIMENSIONS?(?: ARE)? IN (?:MM|MILLIMET(?:ER|RE)S?|INCH(?:ES)?)\.?$/i,
 ];

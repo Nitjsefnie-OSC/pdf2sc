@@ -6,6 +6,7 @@ mod agree;
 mod angles;
 mod areas;
 mod arrows;
+mod asides;
 mod assign;
 mod bare;
 mod beside;
@@ -28,6 +29,7 @@ mod leaders;
 mod letters;
 mod level;
 mod levels;
+mod likelier;
 mod limited;
 mod limits;
 mod marks;
@@ -42,6 +44,7 @@ mod pairs;
 mod pattern;
 mod phrases;
 mod places;
+mod projection;
 mod read;
 mod reading;
 mod rows;
@@ -66,6 +69,8 @@ mod value;
 mod words;
 
 pub use agree::Common;
+pub use areas::Why;
+pub use asides::{Aside, Topic};
 pub use doubt::{Doubt, Taken, Word};
 pub use general::{General, Open, Question};
 pub use reading::About;
@@ -75,6 +80,8 @@ pub use title::{Field, Title};
 pub use unit::{By, Marks};
 pub use value::Tolerance;
 
+pub(crate) use asides::asides;
+pub(crate) use projection::projection;
 pub(crate) use read::read;
 
 use crate::shapes::Point;
@@ -165,7 +172,7 @@ pub struct Note {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Left {
     pub text: String,
-    pub why: &'static str,
+    pub why: Why,
     pub corners: [Point; 4],
 }
 

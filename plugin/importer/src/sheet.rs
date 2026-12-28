@@ -1,6 +1,6 @@
 //! What the file of dimensions says about the whole drawing: its lines by their kind, which way its views stand, its general
 //! tolerance, its title block and its scale.
-//! Provenance: port of `linework` and `projection` in `web/page/linework.js`, and of `useLines` and `factorScale` in
+//! Provenance: port of `linework` in `web/page/linework.js`, and of `useLines` and `factorScale` in
 //! `web/page/filled-in.js`, of this repository.
 
 use pdf2sc_plugin::short;
@@ -69,26 +69,6 @@ pub fn lines(page: &Page) -> Value {
     all.iter()
         .map(|k| json!({"width": k.width, "dash": k.dash, "lines": k.lines, "arcs": k.arcs}))
         .collect()
-}
-
-/// `third` or `first`, when the texts of the page name one of them and not both.
-pub fn projection(page: &Page) -> Option<&'static str> {
-    let named = |which: &str| {
-        page.texts.iter().any(|t| {
-            let text = t.text.to_lowercase();
-            let words: Vec<&str> = text
-                .split(|c: char| !c.is_alphanumeric())
-                .filter(|w| !w.is_empty())
-                .collect();
-            let joined = format!("{which}angle");
-            words.windows(2).any(|w| w == [which, "angle"]) || words.contains(&joined.as_str())
-        })
-    };
-    match (named("third"), named("first")) {
-        (true, false) => Some("third"),
-        (false, true) => Some("first"),
-        _ => None,
-    }
 }
 
 /// Only when it holds without a question.

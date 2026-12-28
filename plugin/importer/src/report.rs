@@ -6,6 +6,7 @@ use crate::part::{Params, Why};
 use crate::sizes::Read;
 use pdf2sc_plugin::short;
 use pdf2sc_reader::Page;
+use pdf2sc_reader::sizes::{Aside, Topic};
 use serde_json::{Value, json};
 
 /// Letters of one message. The rest of a long list stands on the drawing.
@@ -15,11 +16,13 @@ pub struct Report {
     what: String,
     summary: String,
     items: Vec<Value>,
+    /// What stands on the sheet and is in no size.
+    pub asides: Vec<Aside>,
 }
 
 /// What was not sure when the sizes were read.
 pub struct Said {
-    about: Vec<String>,
+    about: Vec<(&'static str, String)>,
     unused: Vec<String>,
 }
 
@@ -48,6 +51,33 @@ fn doubtful(params: &Params) -> String {
     }
 }
 
+/// `the 1 size is`, `the 14 sizes are`
+fn sizes_are(n: usize) -> String {
+    if n == 1 {
+        "1 size is".into()
+    } else {
+        format!("{n} sizes are")
+    }
+}
+
+/// How SolidCraft shows it: its severity, its code and its title.
+fn shown(topic: Topic) -> [&'static str; 3] {
+    match topic {
+        Topic::General => ["degraded", "general", "The general tolerance is not used"],
+        Topic::Tolerances => ["degraded", "tolerances", "Tolerances that no size has"],
+        Topic::NoNumber => ["degraded", "no_number", "A size may be missing"],
+        Topic::Unseen => ["degraded", "unseen", "Texts that nobody sees"],
+        Topic::Hidden => ["degraded", "hidden", "Texts that may be hidden"],
+        Topic::Comments => ["degraded", "comments", "Comments in the file"],
+        Topic::Scales => ["degraded", "scales", "More than one scale"],
+        Topic::Notes => ["degraded", "notes", "Notes that are not used"],
+        Topic::Marks => ["degraded", "marks", "Signs that are not read"],
+        Topic::TitleBlock => ["info", "title_block", "In the title block"],
+        Topic::Pictures => ["info", "pictures", "Pictures on the page"],
+        Topic::Plan => ["info", "plan", "Numbers in circles"],
+    }
+}
+
 impl Report {
     pub fn new(page: &Page, pages: usize, painted: bool) -> Self {
         let mut out = Report {
@@ -58,6 +88,7 @@ impl Report {
             },
             summary: String::new(),
             items: Vec::new(),
+            asides: Vec::new(),
         };
         if page.font_missing {
             out.add(
@@ -92,14 +123,26 @@ impl Report {
         }));
     }
 
+    fn aside(&mut self, wanted: fn(Topic) -> bool) {
+        for a in std::mem::take(&mut self.asides) {
+            if wanted(a.topic) {
+                let [severity, code, title] = shown(a.topic);
+                self.add(severity, code, title, &a.text);
+            }
+        }
+    }
+
+    /// The first line alone must not sound as if all were well.
+    fn point_to_items(&mut self) {
+        if self.items.iter().any(|i| i["severity"] == "degraded") {
+            self.summary += " Look at the points of this report too.";
+        }
+    }
+
     fn said(&mut self, said: &Said) {
-        for text in &said.about {
-            self.add(
-                "degraded",
-                "drawing",
-                "Taken without the drawing saying it",
-                text,
-            );
+        self.aside(|_| true);
+        for (title, text) in &said.about {
+            self.add("degraded", "drawing", title, text);
         }
         if !said.unused.is_empty() {
             let text = format!(
@@ -115,13 +158,18 @@ impl Report {
         self.said(&Said::new(read));
     }
 
-    pub fn review(&mut self, params: &Params) {
-        let all = params.all.len();
+    pub fn review(&mut self, params: &Params, not: &[String]) {
+        let all = sizes_are(params.all.len());
         self.summary = format!(
-            "{} is open, and its {all} sizes are in Parameters. No part is built: you chose to review first. {}",
+            "{} is open, and its {all} in Parameters. No part is built: you chose to review first. {}",
             self.what,
             doubtful(params)
         );
+        if !not.is_empty() {
+            let text = format!("On the drawing, and not in Parameters: {}.", not.join("; "));
+            self.add("info", "left", "No parameter", &text);
+        }
+        self.point_to_items();
     }
 
     pub fn part(&mut self, params: &Params, said: &Said, assumed: &[String], not: &[String]) {
@@ -143,11 +191,20 @@ impl Report {
             let text = format!("On the drawing, and not in the part: {}.", not.join("; "));
             self.add("info", "left", "Not built", &text);
         }
+        self.point_to_items();
     }
 
     /// The sheet is there, and no part. One line says why; the box shows more behind it.
     pub fn no_part(&mut self, why: &Why) {
         self.items.retain(|i| i["code"] != "unused");
+        // These can be the reason. The others are about a part that is there.
+        self.aside(|topic| {
+            use Topic::{Comments, Hidden, NoNumber, Pictures, Scales, Unseen};
+            matches!(
+                topic,
+                NoNumber | Unseen | Hidden | Comments | Scales | Pictures
+            )
+        });
         self.summary = format!("{} is open. No part is built: {}.", self.what, why.line);
         if !why.more.is_empty() {
             self.add("dropped", "part", "Why there is no part", &why.more);

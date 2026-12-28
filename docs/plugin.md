@@ -151,6 +151,7 @@ CI packs the plugin once, on Linux, and tries this one file on Windows and macOS
 **In no release yet, and not tried in SolidCraft's window.** `plugin/importer` is a second plugin, `pdf2sc-open`. A PDF from a CAD program that you open or drop on the window becomes a new design, never a part of an open one: the sheet as a picture with its lines as a sketch, in millimeters of the paper, and beside it **the part**, in its true size, with its sizes as parameters.
 
 - **Nobody has checked the part then, and the report says so.** A doubtful size has its likelier value, and its comment in **Parameters** begins with "check this:" and the reason. The report says how many there are. Compare the part with the sheet before anybody cuts metal.
+- **What stands on the sheet and is not used is in the report too:** a note such as BREAK ALL EDGES, a general tolerance that is not clear, a loose tolerance, a dimension line without a number.
 - When the shape, the unit or a needed size cannot be found, or the part would not look like the drawing, there is no part. The sheet is shown, and one line says why.
 - **Review first:** start it from the **Plugins** menu and choose **Review first** to get the sheet and all sizes, and no part. With **Remember these options** SolidCraft asks at each drop too, with your last choice filled in.
 - Tolerances stand in the comments of the parameters.

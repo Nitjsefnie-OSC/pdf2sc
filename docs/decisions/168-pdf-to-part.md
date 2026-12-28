@@ -11,6 +11,7 @@
 | a size with a doubt | the likelier value is used. Its parameter begins with "check this:" and the reason, and the report says how many there are |
 | a size that can be read in more than one way | the reading that fits the length of its line within 1 %. Without one, the size is not used |
 | a size that is not used (an angle, one without a line, one that cannot be read) | it is named in the report. When a place of the part needs it, there is no part |
+| what stands on the sheet and is in no size: an open general tolerance with its reason, tolerances that belong to no size for sure, a dimension line without a number, texts that nobody sees, notes, signs | the part is built without it. The report names each of them, also after "Review first", and its first line sends the person there |
 | the drill of a thread, when the note does not say it | the usual one, as in [62](62-tap-drill.md), and "check this:" |
 | the unit is not named | the one that fits the scale and the lines. The report says so. When none does, there is no part |
 | the shape, the unit or a needed size is not found | no part. The sheet is shown, and one line says why |
@@ -22,6 +23,8 @@ The report always says that nobody has checked the part yet.
 ## The rules are those of the released plugin
 
 What to build is decided in `plugin/src/build`, and only there. The importer takes that crate without its glue to SolidCraft (`default-features = false`), so no rule stands in two places. Its plan becomes sketches and features with formulas of the parameters, so the part follows when one is changed. The importer brings one more crate along, serde, which the released plugin has too.
+
+What judges a size or the sheet stands in `reader/`: which reading of a number is the likelier one, which way the views stand, and what is in no size. The importer only writes this as a file of dimensions (`sizes.rs`, `sheet.rs`), as the page does in `proposals.js`, `linework.js` and `filled-in.js`. So until the page uses the Rust reader, the way that the views stand, the kinds of lines and the known length stand in both languages. That JavaScript goes with "The web page uses the same Rust reader" in [#163](https://github.com/mkinney/pdf2sc/issues/163).
 
 ## How the part is looked at
 

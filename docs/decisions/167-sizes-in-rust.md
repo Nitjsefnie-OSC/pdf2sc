@@ -23,7 +23,7 @@ Some doubts are about the whole file, and then no size of the page is sure: the 
 Two things are less than on the page:
 
 - A tolerance frame makes a size ask, as on the page, but the library does not put its signs and cells into words.
-- The page's sentences about a whole sheet ("3 lines with two arrows have no number ...") are not there. What they are made from is, so the plugin or the page can write them.
+- The page's sentences about a whole sheet ("3 lines with two arrows have no number ...") have other words. `Page::asides()` has them since [168](168-pdf-to-part.md): an open general tolerance, loose tolerances, dimension lines without a number, texts that nobody sees, notes and signs. How much of the page a picture covers is not known there, only that there is one.
 
 ## The comparison
 

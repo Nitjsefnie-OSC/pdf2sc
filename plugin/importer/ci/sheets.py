@@ -141,6 +141,43 @@ def with_a_wrong_number(draw):
             yield right, wrong, s.pdf()
 
 
+def without_a_number(s):
+    """A dimension line of 170 points above the plate."""
+    x, y = 200, 520
+    s.line(x, y, x + 170, y, 0.25)
+    for u, way in ((x, 180), (x + 170, 0)):
+        s.arrow(u, y, way)
+        s.line(u, y - 20, u, y + 4, 0.25)
+
+
+def in_the_block(old, new):
+    def change(s):
+        (i,) = [i for i, o in enumerate(s.out) if f"({old}) Tj" in o]
+        s.out[i] = s.out[i].replace(f"({old})", f"({new})")
+    return change
+
+
+# The plate with one thing more that no size has: its change, and the code and words of the report that have to say it.
+NOT_USED = [
+    (lambda s: s.text(480, 300, "BREAK ALL EDGES 1 X 45\u00b0"), "notes", "BREAK ALL EDGES 1 X 45\u00b0"),
+    (lambda s: s.text(40, 80, "GENERAL TOLERANCE \u00b10.1", 8), "general", "the sheet says more than one thing"),
+    (in_the_block("\u00b10.2", "\u00b10.1 EXCEPT HOLES"), "general", "no value was found for it"),
+    (in_the_block("\u00b10.2", "SEE NOTE 3"), "general", "no value was found for it"),
+    (lambda s: s.text(480, 520, "\u00b10.05"), "tolerances", "\u00b10.05"),
+    (without_a_number, "no_number", "about 60.0 mm"),
+    (lambda s: s.out.append("q BT 3 Tr /F1 10 Tf 1 0 0 1 40 100 Tm (\u00d820 THRU) Tj ET Q"), "unseen", "(1)"),
+    (in_the_block("1:1", "1:2"), "drawing", "1:2"),
+]
+
+
+def with_more():
+    """(the code, the words, PDF)"""
+    for change, code, words in NOT_USED:
+        s = example.draw()
+        change(s)
+        yield code, words, s.pdf()
+
+
 SHEETS = {f.__name__: f for f in (plate, bar, block, pin, bush)}
 
 

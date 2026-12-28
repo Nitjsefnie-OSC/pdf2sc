@@ -1,10 +1,11 @@
 //! What was read from the page as a file of dimensions (docs/format.md), which is what the builder starts from. A size that
 //! is not sure keeps its likelier value, and why it is not sure; what cannot be used is named.
-//! Provenance: port of `propose` in `web/page/proposals.js`, of this repository.
+//! Provenance: port of `propose` in `web/page/proposals.js`, of this repository. What a size is, and which reading of it is the
+//! likelier one, stands in `reader/`.
 
-use crate::sheet::{far, general, known, lines, projection, title};
+use crate::sheet::{far, general, known, lines, title};
 use pdf2sc_plugin::file::{self, File};
-use pdf2sc_plugin::{MAX_ROWS, number, short};
+use pdf2sc_plugin::{MAX_ROWS, short};
 use pdf2sc_reader::Page;
 use pdf2sc_reader::sizes::{About, Kind, Note, Size, Sizes, State, Unit};
 use serde_json::{Value, json};
@@ -26,47 +27,8 @@ pub struct Read {
     pub doubts: BTreeMap<usize, Vec<String>>,
     /// The sizes that no part can go by, in words.
     pub unused: Vec<String>,
-    /// What is not sure about the whole drawing.
-    pub about: Vec<String>,
-}
-
-/// How long the line of a size is on the part, by the scale: what its number should be.
-fn measured(size: &Size, per_point: f64) -> Option<f64> {
-    let long = match (size.kind, size.points.as_slice()) {
-        (Kind::Length, &[a, b]) => far([a, b]),
-        (Kind::Diameter | Kind::Radius, &[a, b, c]) => {
-            // The circle through three points: the product of the sides by four times the area.
-            let area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-            let r = far([a, b]) * far([b, c]) * far([c, a]) / (2.0 * area.abs());
-            if size.kind == Kind::Radius {
-                r
-            } else {
-                2.0 * r
-            }
-        }
-        _ => return None,
-    };
-    Some(long * per_point).filter(|l| l.is_finite() && *l > 0.0)
-}
-
-/// The text and the value of a size: of one that can be read in more ways, the way that fits its line.
-fn likelier(size: &Size, per_point: Option<f64>) -> Option<(String, f64)> {
-    if let Some(value) = size.value {
-        return Some((size.text.clone(), value));
-    }
-    let long = measured(size, per_point?)?;
-    let sign = match size.kind {
-        Kind::Diameter => "Ø",
-        Kind::Radius => "R",
-        _ => "",
-    };
-    let bare = |t: &String| t.trim_start_matches(['Ø', '⌀', 'R', ' ']).to_string();
-    let all = size.others.iter().map(bare);
-    let read = all.filter_map(|t| Some((number::decimal_of(&t)?, t)));
-    read.map(|(value, t)| ((value - long).abs() / long, value, t))
-        .filter(|(off, ..)| *off < 0.01)
-        .min_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, value, t)| (format!("{sign}{t}"), value))
+    /// What is not sure about the whole drawing: a title, and what it is.
+    pub about: Vec<(&'static str, String)>,
 }
 
 fn words(size: &Size) -> Option<String> {
@@ -122,7 +84,7 @@ impl List {
             Kind::Radius => "radius",
             Kind::Angle => return self.unusable(size, "an angle"),
         };
-        let Some((read, value)) = likelier(size, per_point) else {
+        let Some((read, value)) = size.likelier(per_point) else {
             return self.unusable(size, "which cannot be read for sure");
         };
         if !placed && size.kind == Kind::Length {
@@ -202,13 +164,14 @@ pub fn read(page: &Page, sizes: &Sizes, source: &Source) -> Result<Read, String>
     }
     let (unit, told) = unit(sizes)?;
     let from = if told.is_none() { "drawing" } else { "default" };
-    let mut about = Vec::from_iter(told);
+    let mut about = Vec::from_iter(told.map(|t| ("Taken without the drawing saying it", t)));
     let scale = &sizes.scale;
     if scale.state == State::Differ {
-        about.push(format!(
+        let text = format!(
             "The scale {} in the title block is not the one of the lines. The part has the numbers of the sizes.",
             scale.said.as_deref().unwrap_or_default()
-        ));
+        );
+        about.push(("The scale of the title block was not used", text));
     }
     let per_point = scale.per_point.or(scale.per_words).filter(|p| *p > 0.0);
     let mut list = List {
@@ -238,7 +201,7 @@ pub fn read(page: &Page, sizes: &Sizes, source: &Source) -> Result<Read, String>
     let mut drawing = json!({
         "sha256": source.sha256, "file_name": name, "kind": "pdf", "turn": 0, "unit": list.unit, "unit_from": from,
         "page": {"number": 1, "of": source.pages.clamp(1, 10_000), "width": page.width, "height": page.height, "unit": "pt"},
-        "scale": known, "projection": projection(page), "lines": lines(page),
+        "scale": known, "projection": page.projection(), "lines": lines(page),
         "title_block": title(&sizes.title, scale.said.as_ref()), "views": [],
     });
     if let Some(general) = general(sizes) {

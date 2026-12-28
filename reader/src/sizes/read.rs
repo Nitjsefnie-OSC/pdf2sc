@@ -191,7 +191,7 @@ fn missed(runs: &[Run], others: &[Option<Why>], items: &[Item], ground: &Ground)
             let ([x, y], h) = (t.at, t.height);
             Left {
                 text: t.text.clone(),
-                why: Why::Note.said(),
+                why: Why::Note,
                 corners: [[x, y], [x + h, y], [x + h, y - h], [x, y - h]].map(round),
             }
         })
@@ -328,7 +328,7 @@ pub fn read(page: &Page) -> Result<Sizes, Refusal> {
         let why = why.filter(|w| *w != Why::Joined)?;
         Some(Left {
             text: text_of(r),
-            why: why.said(),
+            why,
             corners: r.corners(0.0).map(round),
         })
     });

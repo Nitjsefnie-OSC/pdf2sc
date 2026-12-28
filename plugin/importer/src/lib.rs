@@ -14,6 +14,8 @@ mod model;
 mod part;
 mod path;
 mod report;
+#[cfg(test)]
+mod said_tests;
 mod sha256;
 mod sheet;
 mod shot;
@@ -100,6 +102,9 @@ pub fn open(
         pages: drawing.pages(),
     };
     let sizes = page.sizes().map_err(|why| why.to_string());
+    if let Ok(sizes) = &sizes {
+        report.asides = page.asides(sizes);
+    }
     let read = sizes.and_then(|sizes| read(&page, &sizes, &source));
     let mut more = More::default();
     let whole = |more: &More, picture| design(&page, picture, more).to_string();
@@ -108,8 +113,8 @@ pub fn open(
         (Ok(read), Want::Review) => {
             report.about(&read);
             match part::review(read) {
-                Ok(params) => {
-                    report.review(&params);
+                Ok((params, not)) => {
+                    report.review(&params, &not);
                     more.params = params.all;
                 }
                 Err(why) => report.no_part(&why),

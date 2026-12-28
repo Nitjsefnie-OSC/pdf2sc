@@ -3,7 +3,7 @@ python3 test_import.py <package folder> <empty folder> [solidcraft-cli]
 
 Each part has to have the volume of school arithmetic (sheets.py, tests/drawings/shop.py), the box, one body and no error. Each
 parameter has to be a size that was drawn, and to change the part; as many are marked "check this" as the report says. With one
-wrong number on the sheet there is no part. Each other drawing of
+wrong number on the sheet there is no part. What no size has is said in the report. Each other drawing of
 tests/ has to show its sheet, no part, and the reason in tests/samples.json. Original code."""
 
 import collections
@@ -18,7 +18,7 @@ ROOT = HERE.parents[2]
 sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings"), str(ROOT / "tools/roundtrip"), str(HERE)]
 import shop  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
-from sheets import SHEETS, example, with_a_wrong_number  # noqa: E402
+from sheets import SHEETS, example, with_a_wrong_number, with_more  # noqa: E402
 from test_sheet import has_its_holes  # noqa: E402
 
 MEASURE, HOLES = ("inspect.measure", {}), ("inspect.holes", {})
@@ -141,6 +141,20 @@ def wrong_numbers(host, name, draw, scratch):
     print(f"{name}: no part with a wrong number at any of {count} places", flush=True)
 
 
+def says_what_is_not_used(host, scratch):
+    """What stands on the sheet and is in no size: the report says it, with the part and without."""
+    for i, (code, words, data) in enumerate(with_more()):
+        path = scratch / f"more-{i}.pdf"
+        path.write_bytes(data)
+        for then, bodies in (("Create the model", 1), ("Review first", 0)):
+            reply, (measured,) = host.open(path, MEASURE, then=then)
+            report = reply["loss_report"]
+            assert len(measured["bodies"]) == bodies, (path.name, then, report)
+            assert any(i["code"] == code and words in i["message"] for i in report["items"]), (path.name, then, report)
+            assert report["summary"].endswith("Look at the points of this report too."), (path.name, then, report)
+        print(f"the plate with more on it, {code}: said", flush=True)
+
+
 def in_each_style(host, scratch):
     """The shop sheet as other programs would write it: the right part, or none."""
     (scratch / "styles").mkdir()
@@ -182,7 +196,7 @@ def main(package, scratch, cli="solidcraft-cli"):
             review_first(host, name, path, is_built(host, name, path, shop.volume(DRILL) * INCH**3, SHOP_BOX, values(truth["sizes"]), INCH))
         else:
             is_refused(host, name, why)
-
+    says_what_is_not_used(host, scratch)
     in_each_style(host, scratch)
 
 

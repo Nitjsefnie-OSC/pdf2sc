@@ -11,6 +11,7 @@ use pdf2sc_plugin::build::advice::advice;
 use pdf2sc_plugin::build::num::{named, sizes_in};
 use pdf2sc_plugin::build::plan::{Plan, Which, plan_with};
 use pdf2sc_plugin::build::{Stop, flat, look};
+use pdf2sc_plugin::file::Kind;
 use pdf2sc_plugin::kept::Kept;
 use pdf2sc_plugin::part::Part as Its;
 use pdf2sc_plugin::part::body_name;
@@ -134,10 +135,19 @@ fn params(
 }
 
 /// All sizes as parameters, for a person who wants to see them before there is a part.
-pub fn review(read: Read) -> Result<Params, Why> {
+/// Also what stands on the drawing and is none of them.
+pub fn review(read: Read) -> Result<(Params, Vec<String>), Why> {
     let mut kept = Kept::new(read.file, None);
     table::start(&mut kept, &[]);
-    params(&kept, &table::rows(&kept, &[]), &read.doubts, None)
+    let rows = table::rows(&kept, &[]);
+    let params = params(&kept, &rows, &read.doubts, None)?;
+    let without = (0..rows.len()).filter(|i| params.names[*i].is_none());
+    let not = without.map(|i| match kept.sizes[i].kind {
+        Kind::Note => format!("the note \"{}\"", rows[i].size),
+        _ => format!("{} ({})", rows[i].size, rows[i].remark),
+    });
+    let not = not.collect();
+    Ok((params, not))
 }
 
 /// The part with its parameters, or why there is none.

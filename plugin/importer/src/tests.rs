@@ -16,12 +16,16 @@ const SHEET: &str = "../../tests/drawings/15-shop-sheet.pdf";
 const VOLUME: f64 = 8.938_070;
 const BOX: [f64; 3] = [127.0, 44.45, 76.2];
 
-fn sheet() -> Vec<u8> {
+pub fn sheet() -> Vec<u8> {
     std::fs::read(format!("{}/{SHEET}", env!("CARGO_MANIFEST_DIR"))).expect("the drawing")
 }
 
 fn built() -> Built {
-    let drawing = Drawing::open(sheet()).expect("a PDF");
+    built_from(sheet())
+}
+
+pub fn built_from(bytes: Vec<u8>) -> Built {
+    let drawing = Drawing::open(bytes).expect("a PDF");
     let page = drawing.read(0).expect("a page");
     let source = Source {
         name: "x.pdf",
@@ -33,14 +37,14 @@ fn built() -> Built {
 }
 
 /// It answers as SolidCraft does, about this part. `change` makes another part of it.
-struct StandIn {
+pub struct StandIn {
     measured: Value,
     edges: Value,
     staged: usize,
 }
 
 impl StandIn {
-    fn new(solid: &Solid) -> Self {
+    pub fn new(solid: &Solid) -> Self {
         let skin = Skin::new(solid);
         let ends = skin.ends().expect("a box");
         let pieces = skin.edges().expect("edges");

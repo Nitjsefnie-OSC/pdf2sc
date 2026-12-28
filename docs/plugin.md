@@ -54,7 +54,7 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
 |---|---|
 | Plates and brackets | the outline with round and cut corners, steps, slots and windows that go through, holes that go through or have a depth, counterbores, the holes of threads that go through, chamfers with a note such as `2 X 45°` |
 | Blocks with ribs | what the outlines of the views leave together: ribs that stand on a base, with sloping sides and rounded tops. The holes as in a plate |
-| Plates with one view (after 0.1.0, not released yet) | the same as above, when you type the thickness on the page. A hole without a word about its depth goes through, and that is said under "Assumed" |
+| Plates with one view (after 0.1.0, not released yet) | the same as above, when you type the thickness on the page. A hole without a word about its depth goes through, and that is said under "Assumed", also when all lines of the sheet are of one kind |
 | Flat parts from a picture (after 0.1.0, not released yet: [build it](#build-and-test)) | one outline of straight edges, with round holes that go through, and the thickness that you typed on the page |
 | Turned parts | steps, chamfers and grooves outside; bores and grooves inside, when the drawing shows a section, or when dashed lines and the circle in an end view show them |
 

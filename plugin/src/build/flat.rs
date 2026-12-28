@@ -4,6 +4,7 @@
 
 use super::flat_holes::{Bore, bores, have_room, is_round};
 use super::flat_plan::in_the_middle;
+use super::floors::taken_through;
 use super::given::Sizes;
 use super::net::{Known, Net, ONE, Tie};
 use super::num::Num;
@@ -33,7 +34,7 @@ const SHOWN: f64 = 500.0;
 pub struct Flat {
     pub draft: Draft,
     pub sheet: Sheet,
-    /// The sizes for reference that a place goes by.
+    /// The sizes for reference that a place goes by, and the holes that nobody says to go through.
     pub assumed: Vec<String>,
     /// What the person should compare, because the picture shows something else.
     pub over: Vec<String>,
@@ -121,7 +122,7 @@ pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> 
     if !arcs.iter().all(Arc::whole) {
         return Err(stop("a round corner on a flat part", ""));
     }
-    let bores = bores(arcs, &all.used)?;
+    let bores = bores(arcs, &all.used, file.drawing.is_picture())?;
     let middles: Vec<P> = arcs.iter().map(|a| a.centre).collect();
     let mut net = Net::new(corners, &middles);
     let mut ties: Vec<(Tie, Known)> = Vec::new();
@@ -266,7 +267,8 @@ pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> 
             "{name} is for reference only, and it is taken because no other size gives this place"
         )
     });
-    let assumed = assumed.collect();
+    let open = bores.iter().map(|b| &b.given).filter(|s| !s.through);
+    let assumed = assumed.chain(open.map(taken_through)).collect();
     Ok(Flat {
         draft,
         sheet: shown(&net, &truth, (&ties, &named), thick, &bores),

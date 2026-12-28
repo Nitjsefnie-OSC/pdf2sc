@@ -4,6 +4,7 @@
 
 use super::net::ONE;
 use super::page::{Arc, P, circle, dist};
+use super::walls::NO_DEPTH_AT_ALL;
 use super::{Given, Res, measured, stop};
 use crate::file::Kind;
 
@@ -32,8 +33,9 @@ pub fn is_round(s: &Given) -> bool {
     matches!(s.kind, Kind::Diameter | Kind::Radius)
 }
 
-/// Only what goes through: one view does not show the bottom of a hole.
-fn through(s: &Given) -> Res<()> {
+/// Only what goes through: one view does not show the bottom of a hole. Without a word about its depth it is taken as one that
+/// does, and flat.rs says so (#207). `asks`: the drawing is a picture, and there it is a question (#31).
+fn through(s: &Given, asks: bool) -> Res<()> {
     if let Some(other) = &s.other {
         let about = format!("\"{other}\" beside {}", s.name());
         return Err(stop(
@@ -47,21 +49,18 @@ fn through(s: &Given) -> Res<()> {
             &s.name(),
         ));
     }
-    if !s.through {
-        return Err(stop(
-            "a circle that is neither THRU nor has a depth",
-            &s.name(),
-        ));
+    if asks && !s.through {
+        return Err(stop(NO_DEPTH_AT_ALL, &s.name()));
     }
     Ok(())
 }
 
 /// Each circle with its size. A size stands at one circle, and `4x` means equal ones beside it: exactly so many.
-pub fn bores(arcs: &[Arc], sizes: &[Given]) -> Res<Vec<Bore>> {
+pub fn bores(arcs: &[Arc], sizes: &[Given], asks: bool) -> Res<Vec<Bore>> {
     let mut out: Vec<Bore> = Vec::new();
     let mut free: Vec<bool> = vec![true; arcs.len()];
     for s in sizes.iter().filter(|s| is_round(s)) {
-        through(s)?;
+        through(s, asks)?;
         let (centre, radius) = circle(&s.points)
             .ok_or_else(|| stop("a size without a place on the drawing", &s.name()))?;
         let at = |a: &Arc| dist(a.centre, centre) < OFF && (a.radius - radius).abs() < OFF;

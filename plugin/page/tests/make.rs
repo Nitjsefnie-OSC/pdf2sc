@@ -201,3 +201,22 @@ fn what_is_no_question_of_the_page_ends_with_a_reason() {
     assert_eq!(look(b"no file")["state"], "cannot");
     assert_eq!(said(&sheet())["state"], "open");
 }
+
+/// Without a center line the flat builder makes the part, and the page has nothing to ask about its hole either (#200).
+#[test]
+fn a_hole_of_a_flat_sheet_is_a_size_to_check_and_no_question() {
+    let text = include_str!("../../../format/examples/flat-holes.pdf2sc.json");
+    let mut file: Value = serde_json::from_str(text).unwrap();
+    let sizes = file["dimensions"].as_array().unwrap();
+    let n = sizes.iter().position(|d| d["text"] == "Ø20").unwrap();
+    file["dimensions"][n]["words"] = json!(null);
+    is(&said(&file), "ask", "through"); // a picture
+    file["drawing"]["kind"] = json!("pdf");
+    file["drawing"]["page"]["unit"] = json!("pt");
+    let can = said(&file);
+    assert_eq!(can["state"], "can", "{can}");
+    assert_eq!(can["check"].as_array().unwrap().len(), 1, "{can}");
+    assert_eq!(can["check"][0]["size"], n);
+    let design = design(&asked(&file), &[]);
+    assert_eq!(marked(&design, "check this: "), 1);
+}

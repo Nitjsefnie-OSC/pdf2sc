@@ -101,6 +101,13 @@ pub struct Drawing {
     pub views: Vec<View>,
 }
 
+impl Drawing {
+    /// A photo or a screenshot, and no page of a PDF.
+    pub fn is_picture(&self) -> bool {
+        self.page.unit == PageUnit::Px
+    }
+}
+
 /// Where the view from above stands: above the front view, or below it.
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "lowercase")]
@@ -140,7 +147,7 @@ pub enum DrawingKind {
     Heic,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum PageUnit {
     Pt,
@@ -154,8 +161,7 @@ pub struct Page {
     pub of: f64,
     pub width: f64,
     pub height: f64,
-    #[serde(rename = "unit")]
-    pub _unit: PageUnit,
+    pub unit: PageUnit,
 }
 
 #[derive(Deserialize)]

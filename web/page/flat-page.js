@@ -376,7 +376,8 @@ export function startFlat(byHand) {
   };
   $("flat-thick").onkeydown = (e) => { if (e.key === "Enter") allRight(); };
   for (const radio of document.querySelectorAll('[name="flat-unit"]')) radio.onchange = () => {
-    setUnit(app.work, radio.value);
+    const kept = setUnit(app.work, radio.value);
+    if (kept) say(kept.trim());
     app.work.drawing.unit_from = "person";
     remember(radio.value);
     it.state = { ...it.state, unit: radio.value };

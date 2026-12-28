@@ -167,12 +167,12 @@ function showUnit() {
 // Also a press on the unit that is filled in already: then the person has chosen it.
 function chooseUnit({ value: unit }) {
   const changed = app.work.drawing.unit !== unit;
-  setUnit(app.work, unit);
+  const kept = setUnit(app.work, unit);
   app.work.drawing.unit_from = "person";
   remember(unit);
   $("scale-error").textContent = "";
   showScale();
-  say(`The drawing is in ${WORDS[unit]}.${changed ? " Your numbers are the same as before." : ""}`);
+  say(`The drawing is in ${WORDS[unit]}.${changed ? " Your numbers are the same as before." : ""}${kept}`);
 }
 
 function setScale(e) {

@@ -6,7 +6,7 @@
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { availableParallelism } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { KINDS } from "./scan-worse.mjs";
 
 const [dir, out, chrome = "google-chrome", share = "1/1"] = process.argv.slice(2);
@@ -43,18 +43,28 @@ const total = jobs.length;
 jobs.splice(0, total, ...jobs.filter((_, i) => i % parts === part - 1));
 console.log(`part ${part} of ${parts}: ${jobs.length} of ${total} tests`);
 let failed = 0;
+const times = [];
+const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
 const worker = async () => {
   for (let job = jobs.shift(); job; job = jobs.shift()) {
     const [file, ...args] = job;
+    // What it is called: its file, and what it runs of it.
+    const name = [basename(file.pathname), ...args.slice(1).filter((arg) => arg !== chrome && !arg.startsWith(out))].join(" ");
+    const began = performance.now();
     const child = spawn(process.execPath, [file.pathname, ...args], { stdio: ["ignore", "pipe", "pipe"] });
     let text = "";
     for (const stream of [child.stdout, child.stderr]) stream.on("data", (d) => { text += d; });
     const code = await new Promise((done) => child.once("close", done));
-    process.stdout.write(code === 0 ? text : `FAILED: ${args.at(-1) ?? file.pathname}\n${text}`);
+    const ms = performance.now() - began;
+    times.push({ name, ms });
+    // The time right after each test, not only at the end: a run that is stopped at its limit shows it too (#149).
+    process.stdout.write(`${code === 0 ? "" : `FAILED: ${name}\n`}${text}time: ${seconds(ms)} ${name}\n`);
     if (code !== 0) failed += 1;
   }
 };
 await Promise.all(Array.from({ length: Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2))) }, worker));
+console.log(`the tests that took longest, of ${seconds(performance.now())} in all:`);
+for (const { name, ms } of times.sort((a, b) => b.ms - a.ms).slice(0, 10)) console.log(`${seconds(ms).padStart(9)} ${name}`);
 if (failed) {
   console.error(`${failed} failed`);
   process.exit(1);

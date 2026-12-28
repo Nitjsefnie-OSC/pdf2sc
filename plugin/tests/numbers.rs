@@ -261,7 +261,7 @@ fn a_dimension_inside_of_a_view_is_not_told_as_an_edge() {
 
 #[test]
 fn the_result_names_the_lines_that_were_passed_over() {
-    let body = json!({"bbox": {"min": [0, 0, 0], "max": [64, 48, 14]}, "volume_mm3": 40000.0});
+    let body = json!({"bbox": {"min": [0, 0, 0], "max": [64, 14, 48]}, "volume_mm3": 40000.0});
     let result = |file: &Value| {
         let (kept, rows) = open(file, &[]);
         let Part::Can(plan) = &kept.part else {
@@ -271,6 +271,8 @@ fn the_result_names_the_lines_that_were_passed_over() {
     };
     let text = result(&with_lines());
     assert!(text.contains("each view looks like the drawing."), "{text}");
+    // From left to right, up, from front to back: up is Z.
+    assert!(text.contains("one body of 64 x 48 x 14 mm"), "{text}");
     let thin = json!([[555.307, 420, 555.307, 470], [719.717, 420, 719.717, 470]]);
     let text = result(&with_thin(thin, json!([])));
     assert!(

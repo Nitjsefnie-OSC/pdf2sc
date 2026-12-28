@@ -15,7 +15,7 @@ use super::outer::{Loop, outer_loop};
 use super::page::{Arc, P, View};
 use super::places::{Round, Solver};
 use super::sheet::Section;
-use super::sides::{roles, runs, toward};
+use super::sides::{READ, roles, runs, toward};
 use super::steps::{Cut, How, Script};
 use super::walls::through;
 use super::windows::{goes_through, stands_up, windows_of};
@@ -185,22 +185,21 @@ impl Prism<'_> {
     fn told(&self, draft: &mut Draft, front: usize, stepped: bool) -> Res<()> {
         let views = self.solver.views;
         let mut spans = Vec::new();
-        for (axis, name) in ["total_width", "total_height", "total_depth"]
-            .iter()
-            .enumerate()
-        {
+        let names = ["total_width", "total_height", "total_depth"];
+        for (axis, name) in READ.into_iter().zip(names) {
             let ends = match views.iter().position(|v| toward(v.role).0 == axis) {
                 Some(v) => self.reach(v)?,
                 None => {
                     let v = &views[front];
-                    let ends = [[v.x0, v.x1], [v.y1, v.y0]][axis.min(1)];
-                    let [a, b] = ends.map(|e| self.solver.place(front, axis.min(1), e));
+                    let k = usize::from(runs(v.role)[0].0 != axis);
+                    let ends = [[v.x0, v.x1], [v.y1, v.y0]][k];
+                    let [a, b] = ends.map(|e| self.solver.place(front, k, e));
                     [a?.1, b?.1]
                 }
             };
             let span = ends[1].sub(&ends[0]);
             if let Some(size) = span.only() {
-                draft.roles.entry(size).or_insert_with(|| (*name).into());
+                draft.roles.entry(size).or_insert_with(|| name.into());
             }
             spans.push(span.text());
         }

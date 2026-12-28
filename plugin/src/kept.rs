@@ -19,8 +19,8 @@ use serde::{Deserialize, Serialize};
 pub const KEY: &str = "sizes";
 /// Of SolidCraft's 65,536 bytes; the rest is for the key and its quotes.
 const MAX_BYTES: usize = 64_000;
-/// A record of another form is of another version of the plugin, and is not read.
-const FORM: u32 = 5;
+/// A record of another form is of another version of the plugin, and is not read. 6: the part stands up (#153).
+const FORM: u32 = 6;
 
 fn no(b: &bool) -> bool {
     !*b

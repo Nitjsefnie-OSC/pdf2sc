@@ -4,10 +4,9 @@
 use super::symbol::symbol;
 use crate::Page;
 
-/// `third` or `first`, when the texts of the page name one of them and not both, or its symbol shows one. When the two do not
-/// agree, nobody knows.
-pub fn projection(page: &Page) -> Option<&'static str> {
-    let named = |which: &str| {
+/// Do the texts of the page name the third angle, and the first?
+fn named(page: &Page) -> [bool; 2] {
+    ["third", "first"].map(|which| {
         page.texts.iter().any(|t| {
             let text = t.text.to_lowercase();
             let words: Vec<&str> = text
@@ -17,12 +16,21 @@ pub fn projection(page: &Page) -> Option<&'static str> {
             let joined = format!("{which}angle");
             words.windows(2).any(|w| w == [which, "angle"]) || words.contains(&joined.as_str())
         })
-    };
-    let said = match (named("third"), named("first")) {
-        (true, false) => "third",
-        (false, true) => "first",
-        (true, true) => return None,
-        (false, false) => return symbol(page),
-    };
-    symbol(page).is_none_or(|s| s == said).then_some(said)
+    })
+}
+
+/// `third` or `first`, when the texts of the page name one of them and not both. A word wins over a drawn symbol, which only
+/// counts when no word names either.
+pub fn projection(page: &Page) -> Option<&'static str> {
+    match named(page) {
+        [true, false] => Some("third"),
+        [false, true] => Some("first"),
+        [true, true] => None,
+        [false, false] => symbol(page),
+    }
+}
+
+/// Is the symbol all that says it?
+pub fn is_drawn(page: &Page) -> bool {
+    named(page) == [false, false] && symbol(page).is_some()
 }

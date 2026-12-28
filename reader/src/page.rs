@@ -4,7 +4,7 @@
 
 use crate::clip;
 use crate::comments::Comment;
-use crate::numbered::Numbered;
+use crate::numbered::{Numbered, of_file};
 use crate::shapes::{self, Arc, Found, Point, Run, distance};
 use crate::sight::{Letter, Rows, Sight, Text};
 use hayro_interpret::font::{Glyph, GlyphRun};
@@ -135,6 +135,11 @@ impl Page {
     /// Which way its views stand, `third` or `first`, when it says so.
     pub fn projection(&self) -> Option<&'static str> {
         crate::sizes::projection(self)
+    }
+
+    /// Is a drawn symbol all that says it, and no word?
+    pub fn projection_is_drawn(&self) -> bool {
+        crate::sizes::is_drawn(self)
     }
 
     pub(crate) fn finish(&mut self) {
@@ -304,8 +309,8 @@ impl<'a> Device<'a> for Page {
         };
         for glyph in run.glyphs() {
             let text = match glyph.as_unicode() {
-                Some(BfString::Char(c)) => c.to_string(),
-                Some(BfString::String(s)) => s,
+                Some(BfString::Char(c)) => of_file(c).to_string(),
+                Some(BfString::String(s)) => s.chars().map(of_file).collect(),
                 None => match &**glyph {
                     Glyph::Outline(g) => {
                         let font = g.identifier().font_key();

@@ -7,7 +7,7 @@
 use crate::sight::Text;
 use std::collections::BTreeSet;
 
-/// Until the whole page is read, a letter stands for its font and the number of its shape. No text of a file has these.
+/// Until the whole page is read, a letter stands for its font and the number of its shape. `of_file` keeps these free.
 const FIRST: u32 = 0xf_0000;
 const SHAPES: u32 = 0x200;
 const FONTS: usize = 64;
@@ -44,6 +44,11 @@ fn letter(shape: u32) -> char {
 fn split(c: char) -> Option<(usize, u32)> {
     let n = u32::from(c).checked_sub(FIRST)?;
     Some(((n / SHAPES) as usize, n % SHAPES)).filter(|n| n.0 < FONTS)
+}
+
+/// A letter that the file itself gives. One that would stand for a shape here has no meaning outside of its own font.
+pub fn of_file(c: char) -> char {
+    if split(c).is_some() { UNKNOWN } else { c }
 }
 
 impl Numbered {
@@ -139,6 +144,13 @@ mod tests {
         assert!(unknown(&["SCALE", "42.70"], 0));
         assert!(unknown(&["SCALE", "SCALE", "42.70"], 0));
         assert!(unknown(&["SCALE", "SECTION", "42.70"], 1));
+    }
+
+    #[test]
+    fn a_letter_of_the_file_is_never_one_of_these() {
+        let mut font = Numbered::default();
+        assert_eq!(of_file(font.add(7, 36)), UNKNOWN);
+        assert_eq!(['A', 'Ø', '\u{e000}'].map(of_file), ['A', 'Ø', '\u{e000}']);
     }
 
     #[test]

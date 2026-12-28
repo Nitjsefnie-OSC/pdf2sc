@@ -65,6 +65,7 @@ mod stepped;
 mod steps;
 mod strip;
 mod symbol;
+mod symbol_alone;
 mod threads;
 mod times;
 mod title;
@@ -91,7 +92,7 @@ pub use unit_signs::{Says, UnitSigns};
 pub use value::Tolerance;
 
 pub(crate) use asides::asides;
-pub(crate) use projection::projection;
+pub(crate) use projection::{is_drawn, projection};
 pub(crate) use read::read;
 
 use crate::shapes::Point;

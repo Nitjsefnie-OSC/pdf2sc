@@ -1,7 +1,8 @@
 """For test_import.py (#201): a block with a seat for a screw, whose section shows a chamfer around the mouth of the hole. Both
 diameters are measured beside their circles, no line is hidden and no word says that the hole goes through. Once upright, and
 once as a sheet that was scanned into the file on its side and a little askew, with the symbol for the third angle in place
-of its words. Original code. By itself it writes both: python3 -I seats.py <folder>."""
+of its words. The third one has a wider chamfer, and its face is drawn in pieces: its circles and its section have the lines of
+the symbol for the first angle, but the sheet says THIRD ANGLE. Original code. By itself it writes both: python3 -I seats.py <folder>."""
 
 import math
 import pathlib
@@ -26,35 +27,40 @@ def symbol(s, x, y):
         s.line(*a, *b, 0.5)
 
 
-def views(s):
+def views(s, seat=SEAT, leg=LEG, pieces=False):
     s.view(*FRONT)
-    low, half, wide = HIGH - DOWN, BORE / 2, SEAT / 2
-    box(s, WIDE, HIGH)
+    low, half, wide = HIGH - DOWN, BORE / 2, seat / 2
+    if pieces:
+        left, right = X - wide - leg, X + wide + leg
+        s.edge([(left, HIGH), (0, HIGH), (0, 0), (WIDE, 0), (WIDE, HIGH), (right, HIGH)])
+        s.edge([(left, HIGH), (right, HIGH)])
+    else:
+        box(s, WIDE, HIGH)
     for side in (-1, 1):
         s.edge([(X + side * half, 0), (X + side * half, low)])
-        s.edge([(X + side * wide, low), (X + side * wide, HIGH - LEG), (X + side * (wide + LEG), HIGH)])
+        s.edge([(X + side * wide, low), (X + side * wide, HIGH - leg), (X + side * (wide + leg), HIGH)])
     s.edge([(X - wide, low), (X + wide, low)])
-    s.edge([(X - wide, HIGH - LEG), (X + wide, HIGH - LEG)])
-    shop.hatch(s, [(0, 0, X - wide, HIGH - LEG), (X - wide, 0, X - half, low)])
-    shop.hatch(s, [(X + half, 0, X + wide, low), (X + wide, 0, WIDE, HIGH - LEG)])
+    s.edge([(X - wide, HIGH - leg), (X + wide, HIGH - leg)])
+    shop.hatch(s, [(0, 0, X - wide, HIGH - leg), (X - wide, 0, X - half, low)])
+    shop.hatch(s, [(X + half, 0, X + wide, low), (X + wide, 0, WIDE, HIGH - leg)])
     s.across((0, 0), (WIDE, 0), -34, f"{WIDE}", WIDE)
     s.across((0, 0), (0, HIGH), 34, f"{HIGH}", HIGH)
     s.across((WIDE, low), (WIDE, HIGH), -34, f"{DOWN}", DOWN, narrow=True)
-    s.leader(X + wide + LEG / 2, HIGH - LEG / 2, 0, 60, 40, f"{LEG} X 45\u00b0", LEG, kind="length", drop=30)
+    s.leader(X + wide + leg / 2, HIGH - leg / 2, 0, 60, 40, f"{leg} X 45\u00b0", leg, kind="length", drop=30)
     s.view(*SIDE)
     box(s, DEEP, HIGH)
     s.view(*TOP)
     box(s, WIDE, DEEP)
     s.hole(X, Y, BORE)
-    s.hole(X, Y, SEAT, centre=False)
-    s.hole(X, Y, SEAT + 2 * LEG, centre=False)
+    s.hole(X, Y, seat, centre=False)
+    s.hole(X, Y, seat + 2 * leg, centre=False)
     s.across((X - half, Y), (X + half, Y), -80, f"{DIA}{BORE}", BORE, kind="diameter")
-    s.across((X - wide, Y), (X + wide, Y), -100, f"{DIA}{SEAT}", SEAT, kind="diameter")
+    s.across((X - wide, Y), (X + wide, Y), -100, f"{DIA}{seat}", seat, kind="diameter")
     s.across((0, DEEP), (X, DEEP), 12, f"{X}", X)
     s.across((0, 0), (0, Y), 34, f"{Y}", Y)
     s.across((WIDE, 0), (WIDE, DEEP), -34, f"{DEEP}", DEEP)
-    ring = cone(SEAT, SEAT + 2 * LEG, LEG) - rod(SEAT, LEG)
-    return s, WIDE * DEEP * HIGH - rod(BORE, HIGH - DOWN) - rod(SEAT, DOWN) - ring, (WIDE, DEEP, HIGH)
+    ring = cone(seat, seat + 2 * leg, leg) - rod(seat, leg)
+    return s, WIDE * DEEP * HIGH - rod(BORE, HIGH - DOWN) - rod(seat, DOWN) - ring, (WIDE, DEEP, HIGH)
 
 
 def seat(*last):
@@ -68,6 +74,10 @@ def upright():
     return views(seat(("PROJECTION", "THIRD ANGLE")))
 
 
+def like_a_symbol():
+    return views(seat(("PROJECTION", "THIRD ANGLE")), seat=14, leg=3, pieces=True)
+
+
 def lying():
     s = seat()
     symbol(s, 500, 50)
@@ -79,7 +89,7 @@ def lying():
     return s, *truth
 
 
-SEATS = {"seat": upright, "seat-lying-askew": lying}
+SEATS = {"seat": upright, "seat-lying-askew": lying, "seat-like-a-symbol": like_a_symbol}
 
 if __name__ == "__main__":
     out = pathlib.Path(sys.argv[1])

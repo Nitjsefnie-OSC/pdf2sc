@@ -4,8 +4,8 @@
 
 use crate::ask::Question;
 use crate::part::{Why, refusal};
-use crate::rows::is_thickness;
 use crate::sizes::Read;
+use crate::thick::{in_material, speaks_of_it};
 use pdf2sc_plugin::answers::{ONE_VIEW, centered, has_thickness, missing, thick};
 use pdf2sc_plugin::build::floors::{AS_DEEP, DEEPER, NOT_SHOWN, TOO_DEEP};
 use pdf2sc_plugin::build::num::sizes_in;
@@ -155,8 +155,10 @@ pub fn answered(
                 "The part gets what you typed. Compare it with the drawing.".into(),
             ]);
             let notes = asides.iter().flat_map(|a| a.each.iter().map(|e| &e[0]));
-            for text in notes.filter(|t| is_thickness(t)).take(NOTES) {
-                let text = short(text, TEXT);
+            let notes = notes.filter(|t| speaks_of_it(t)).cloned();
+            let material = in_material(read.file.drawing.title_block.material.as_ref(), asides);
+            for text in notes.chain(material).take(NOTES) {
+                let text = short(&text, TEXT);
                 rows.push([
                     format!("Check the thickness: you typed {its}, the sheet says \"{text}\""),
                     "The part gets what you typed.".into(),

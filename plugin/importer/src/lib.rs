@@ -38,6 +38,7 @@ mod solid;
 mod surfaces;
 #[cfg(test)]
 mod tests;
+mod thick;
 mod unit;
 #[cfg(test)]
 mod unit_tests;

@@ -4,8 +4,9 @@
 
 use crate::kept::Kept;
 use crate::part::{Built, Params, Why};
-use crate::rows::{assumed, behind, fresh, is_thickness, large, left, of_topic, split, unread};
+use crate::rows::{assumed, behind, fresh, large, left, of_topic, split, unread};
 use crate::sizes::Read;
+use crate::thick;
 use crate::unit::Against;
 use crate::words::{Next, plain};
 use pdf2sc_plugin::short;
@@ -23,9 +24,6 @@ const MOST: usize = 200;
 const LONG: usize = 900;
 /// Letters of the first line. With more of them SolidCraft 0.75.0 does not open the drawing at all.
 const LINE: usize = 240;
-
-/// How reasons.txt says it. It is not true of a sheet with a note such as 8 THK.
-const NO_THICKNESS: &str = "the drawing does not say how thick it is";
 
 /// Something that is not in the part: SolidCraft puts "Left out" before it, and shows these first.
 const LEFT: &str = "dropped";
@@ -82,6 +80,7 @@ pub struct Said {
     unit: Option<[String; 2]>,
     about: Vec<[String; 2]>,
     unused: Vec<[String; 2]>,
+    material: Option<String>,
 }
 
 impl Said {
@@ -90,6 +89,7 @@ impl Said {
             unit: read.unit.clone(),
             about: read.about.clone(),
             unused: read.unused.clone(),
+            material: read.file.drawing.title_block.material.clone(),
         }
     }
 }
@@ -277,9 +277,8 @@ impl Report {
     pub fn no_part(&mut self, why: &Why, said: Option<&Said>, mut kept: Kept) {
         let (mut reason, next) = plain(&why.rule);
         let unread = unread(&self.asides);
-        if reason == NO_THICKNESS && unread.iter().any(|t| is_thickness(t)) {
-            reason = "the text that says how thick it is was not used".into();
-        }
+        let material = said.and_then(|s| s.material.as_ref());
+        let thick = thick::named(&mut reason, &self.asides, material);
         // In a wrong unit a good sheet can give no part, and the reason alone would send the person to the wrong place.
         let against = self.against.take();
         let if_right = against.as_ref().map_or(String::new(), |_| {
@@ -326,6 +325,10 @@ impl Report {
         for text in &unread {
             let row = format!("The text \"{text}\": is it a size? It was not read as one");
             self.add(LEFT, "unread", &row, "The part may need it.");
+        }
+        for text in thick.iter().filter(|t| !unread.contains(t)) {
+            let row = format!("The text \"{text}\": does it say how thick the part is?");
+            self.add(LEFT, "unread", &row, "If it does, type that number.");
         }
         // These can be the reason. The others are about a part that is there.
         self.aside(|topic| {

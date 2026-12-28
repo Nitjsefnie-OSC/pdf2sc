@@ -6,7 +6,7 @@ stand as its front view does: wide along X, high along Z (#153). Each row of a r
 parameter has to be a size that was drawn, and to change the part; those that are marked "check this" are the ones that the report names. With one
 wrong number on the sheet there is no part. What no size has is said in the report. A sheet that does not name its unit gives the
 right part or none, and the choice of a unit goes before what the sheet says (tests/unit). Each other drawing of
-tests/ has to show its sheet, no part, and the reason in tests/samples.json. Original code."""
+tests/ has to show its views and sizes, no part, and the reason in tests/samples.json (no_part.py). Original code."""
 
 import collections
 import json
@@ -23,6 +23,7 @@ sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings"), str(ROOT 
 import flat  # noqa: E402
 import shop  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
+from no_part import is_refused  # noqa: E402
 from sheets import SHEETS, example, module, one_view, overfull, with_a_wrong_number, with_an_unclear_size, with_more, with_nothing_more  # noqa: E402
 from test_sheet import has_its_holes  # noqa: E402
 
@@ -124,15 +125,6 @@ def is_built(host, name, path, volume, box, drawn, unit=1):
         assert moved, f"{name}: {p['name']} changes nothing"
     print(f"{name}: built, {got:.3f} mm3 as by school arithmetic, {len(sizes)} sizes that change it, {len(marked)} to check", flush=True)
     return len(sizes)
-
-
-def is_refused(host, name, why):
-    reply, (measured, listed) = host.open(ROOT / "tests" / name, MEASURE, LIST)
-    report = reply["loss_report"]
-    said = report["items"][0]["title"]
-    assert said == f"No part: {why}." and "There is no part yet. Next: open this PDF " in report["summary"], (name, report)
-    assert not measured["bodies"] and not listed["parameters"], name
-    print(f"{name}: {said}", flush=True)
 
 
 def review_first(host, name, path, needed):
@@ -349,7 +341,7 @@ def the_unit_is_chosen(host, truth):
     for name, unit in ((SHOP, "Millimeters"), ("unit/inch-one-size-in-mm.pdf", "Inches")):
         reply, (measured,) = host.open(ROOT / "tests" / name, MEASURE, unit=unit)
         said = reply["loss_report"]["summary"]
-        assert not measured["bodies"] and said.startswith("There is no part yet. You chose "), (name, unit, reply)
+        assert not measured["bodies"] and said.startswith("There is no part yet") and " You chose " in said, (name, unit, reply)
         print(f"{name}, {unit}: {said}", flush=True)
 
 
@@ -382,7 +374,7 @@ def main(package, scratch, cli="solidcraft-cli"):
             truth = json.loads((path.parent / "truth.json").read_text(encoding="utf-8"))[path.stem]
             review_first(host, name, path, is_built(host, name, path, shop.volume(DRILL) * INCH**3, SHOP_BOX, values(truth["sizes"]), INCH))
         else:
-            is_refused(host, name, why)
+            is_refused(host, name, ROOT / "tests" / name, why, MEASURE, LIST)
     typed_answers(host, scratch)
     depth_and_thickness(host, scratch)
     saved_sizes(host)

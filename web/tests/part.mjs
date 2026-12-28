@@ -35,7 +35,8 @@ export function person(h, finger) {
 }
 
 export const visible = (h, id) => h.run(`${h.id(id)}.checkVisibility()`);
-export const state = (h) => h.run(`${h.id("make-save")}.checkVisibility() ? (${h.id("make-save")}.disabled ? ${h.id("make-question")}.textContent : "can") : ${h.id("make-said")}.textContent`);
+// "can" only for a part: without one the same button saves its views and sizes (#201).
+export const state = (h) => h.run(`${h.id("make-save")}.checkVisibility() && !${h.id("make-instead")}.textContent ? (${h.id("make-save")}.disabled ? ${h.id("make-question")}.textContent : "can") : ${h.id("make-said")}.textContent`);
 export async function settled(h, before = null) {
   await h.until(`!/^(Looking|Making)/.test(${h.id("make-said")}.textContent) && !${h.id("work")}.hidden && !${h.id("view")}.inert`);
   if (before !== null) await h.until(`${h.id("make-ask")}.hidden || ${h.id("make-question")}.textContent !== ${JSON.stringify(before)}`);

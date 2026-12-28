@@ -75,6 +75,13 @@ impl StandIn {
             staged: 0,
         }
     }
+
+    /// From now on it makes a part with two bodies, which is never the one of the drawing.
+    pub fn is_another(&mut self) {
+        let one = self.measured["bodies"][0].clone();
+        let bodies = self.measured["bodies"].as_array_mut();
+        bodies.expect("bodies").push(one);
+    }
 }
 
 impl Host for StandIn {
@@ -168,7 +175,22 @@ fn one_drop_gives_the_part_alone_and_the_sheet_hidden() {
     assert!(comment.as_str().expect("words").starts_with("check this: "));
 }
 
-/// What SolidCraft makes of the design is another part: only the sheet is shown, and one line says why.
+/// How many views are there as sketches. Nothing else is, but all lines of the sheet, hidden, and the name says that it is no part.
+pub fn only_views(design: &Value) -> usize {
+    let name = design["name"].as_str().expect("a name");
+    assert!(name.starts_with("NOT A FINISHED PART"), "{name}");
+    let features = design["features"].as_array().expect("features");
+    assert!(features.iter().all(|f| f["type"] == "sketch"));
+    let views = features.iter().filter(|f| f["name"] != NAME);
+    let ids: Vec<&Value> = features.iter().map(|f| &f["id"]).collect();
+    assert!(
+        ids.iter()
+            .all(|id| id.as_u64() < design["next_id"].as_u64())
+    );
+    views.count()
+}
+
+/// What SolidCraft makes of the design is another part: only its views and sizes are there, and one line says why.
 #[test]
 fn another_part_is_not_kept() {
     let solid = built().solid;
@@ -196,13 +218,13 @@ fn another_part_is_not_kept() {
         let mut host = StandIn::new(&solid);
         change(&mut host);
         let (design, report) = opened(MODEL, &mut host);
-        assert_eq!(design["features"].as_array().map(Vec::len), Some(1));
-        assert_eq!(design["params"], json!([]));
+        assert_eq!(only_views(&design), 3);
+        assert!(design["params"].as_array().is_some_and(|p| p.len() > 15));
         assert_eq!(design["canvases"][0]["visible"], true, "the sheet is shown");
         assert_eq!(design["features"][0]["name"], NAME);
-        assert!(design["visibility"].is_null(), "and its lines");
+        assert_eq!(design["visibility"]["hidden_sketches"], json!([1]));
         let summary = report["summary"].as_str().expect("a line");
-        assert!(summary.starts_with("There is no part yet. Next: "));
+        assert!(summary.starts_with("There is no part yet, only sketches of 3 views and "));
         assert_eq!(
             report["items"][0]["title"],
             "No part: SolidCraft made another shape than the drawing shows."

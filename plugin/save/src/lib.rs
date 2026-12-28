@@ -1,4 +1,4 @@
-//! The part that the sizes of a drawing make, as a SolidCraft file (#189). How the part follows from the sizes, and the look at
+//! The part that the sizes of a drawing make, as a SolidCraft file (#189), or without a part its views and sizes (#201). How the part follows from the sizes, and the look at
 //! it before anything is written, are those of the plugin and of the importer: their code is used here, not repeated.
 //! Provenance: original code; the file is that of SolidCraft v0.75.0 (design.rs, zip.rs).
 
@@ -17,7 +17,7 @@ mod formula;
 mod meet;
 #[path = "../../importer/src/model.rs"]
 mod model;
-#[allow(dead_code)] // `review` is a way of the importer only
+#[allow(dead_code)] // `refusal` is a way of the importer only
 #[path = "../../importer/src/part.rs"]
 mod part;
 #[path = "../../importer/src/path.rs"]
@@ -75,7 +75,8 @@ use pdf2sc_plugin::build::plan::{Which, plan_with};
 use pdf2sc_plugin::build::sides::READ;
 use pdf2sc_plugin::file::{File, Unit};
 use pdf2sc_plugin::measure::tidy;
-use serde_json::json;
+use pdf2sc_plugin::sketches::{Sketches, title};
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A part that looks like its drawing, and can be saved.
@@ -106,14 +107,78 @@ pub struct Why {
 /// What the builder took by itself about one hole. Who opens the design later sees it at the size.
 const HOLE: &str = "the hole {";
 
-/// The part of this file, when its sizes make one that looks like the drawing. A size that nobody has confirmed does not stop
-/// it, and says so in the design. `doubts`: why the page is not sure about a size, by its number.
-pub fn ready(mut file: File, mut doubts: BTreeMap<usize, Vec<String>>) -> Result<Ready, Why> {
+/// What a drawing has that gives no part: its views as sketches and its sizes as parameters.
+pub struct Without {
+    title: String,
+    sketches: Option<Sketches>,
+    params: Vec<Value>,
+    sheet: design::Paper,
+    /// How many of each, and at how many views the scale is not sure.
+    pub views: usize,
+    pub sizes: usize,
+    pub unsure: usize,
+}
+
+type Doubts = BTreeMap<usize, Vec<String>>;
+
+/// Takes all sizes as they stand, and says which of them nobody has confirmed.
+fn confirmed(file: &mut File) -> BTreeSet<usize> {
     let all = file.dimensions.iter().enumerate();
-    let open: BTreeSet<usize> = all.filter(|(_, d)| !d.confirmed).map(|(i, _)| i).collect();
+    let open = all.filter(|(_, d)| !d.confirmed).map(|(i, _)| i).collect();
     for d in &mut file.dimensions {
         d.confirmed = true;
     }
+    open
+}
+
+fn read(file: File, doubts: &Doubts) -> sizes::Read {
+    let asked = |why: &Vec<String>| why.iter().map(|w| ask::Question::new("", w)).collect();
+    let doubts = doubts.iter().map(|(i, why)| (*i, asked(why))).collect();
+    sizes::Read { file, doubts }
+}
+
+/// Says at each size that nobody has confirmed, and that is not sure either way, that it is not checked.
+fn unchecked(params: &mut part::Params, open: &[usize]) {
+    let plain = open.iter().filter(|i| !params.asked.contains_key(i));
+    let plain = plain.filter_map(|i| params.names.get(*i).cloned().flatten());
+    let plain: BTreeSet<String> = plain.collect();
+    for p in &mut params.all {
+        if p["name"].as_str().is_some_and(|n| plain.contains(n)) {
+            let mark = p["comment"].as_str().unwrap_or_default();
+            p["comment"] = json!(format!("not checked yet {mark}"));
+        }
+    }
+}
+
+/// For a file whose sizes make no part. None when it has neither a view nor a size. `against`: something on the drawing speaks
+/// against its unit.
+pub fn without(mut file: File, mut doubts: Doubts, against: bool) -> Option<Without> {
+    let open: Vec<usize> = confirmed(&mut file).into_iter().collect();
+    doubts.retain(|_, why| !why.is_empty());
+    let sketches = Sketches::new(&file, against);
+    let sheet = design::Paper::new(&file);
+    let title = title(file.drawing.file_name.as_deref());
+    let mut params = part::review(read(file, &doubts)).ok().map(|r| r.0);
+    if let Some(params) = &mut params {
+        unchecked(params, &open);
+    }
+    let params = params.map_or(Vec::new(), |p| p.all);
+    let out = Without {
+        views: sketches.as_ref().map_or(0, Sketches::count),
+        unsure: sketches.as_ref().map_or(0, Sketches::unsure),
+        sizes: params.len(),
+        title,
+        sketches,
+        params,
+        sheet,
+    };
+    (out.views + out.sizes > 0).then_some(out)
+}
+
+/// The part of this file, when its sizes make one that looks like the drawing. A size that nobody has confirmed does not stop
+/// it, and says so in the design. `doubts`: why the page is not sure about a size, by its number.
+pub fn ready(mut file: File, mut doubts: Doubts) -> Result<Ready, Why> {
+    let open = confirmed(&mut file);
     if let Ok(plan) = plan_with(&file, Which::None) {
         let text = |i: usize| file.dimensions[i].text.clone().unwrap_or_default();
         for told in plan.assumed.iter().filter(|t| t.starts_with(HOLE)) {
@@ -128,12 +193,7 @@ pub fn ready(mut file: File, mut doubts: BTreeMap<usize, Vec<String>>) -> Result
     }
     let sheet = design::Paper::new(&file);
     let unit = file.drawing.unit;
-    let asked = |why: &Vec<String>| why.iter().map(|w| ask::Question::new("", w)).collect();
-    let read = sizes::Read {
-        file,
-        doubts: doubts.iter().map(|(i, why)| (*i, asked(why))).collect(),
-    };
-    let mut built = part::part(read).map_err(|why| Why {
+    let mut built = part::part(read(file, &doubts)).map_err(|why| Why {
         rule: why.rule,
         about: why.about,
         more: why.more,
@@ -142,14 +202,7 @@ pub fn ready(mut file: File, mut doubts: BTreeMap<usize, Vec<String>>) -> Result
     let open: Vec<usize> = open.into_iter().filter(|i| name(i).is_some()).collect();
     // With what the importer's part.rs asks by itself, such as the drill of a thread.
     let check = built.params.asked.clone();
-    let plain = open.iter().filter(|i| !check.contains_key(i));
-    let plain: BTreeSet<String> = plain.filter_map(name).collect();
-    for p in &mut built.params.all {
-        if p["name"].as_str().is_some_and(|n| plain.contains(n)) {
-            let mark = p["comment"].as_str().unwrap_or_default();
-            p["comment"] = json!(format!("not checked yet {mark}"));
-        }
-    }
+    unchecked(&mut built.params, &open);
     let [low, high] = built.solid.ends;
     let (by, sign, digits) = match unit {
         Some(Unit::Inch) => (25.4, "in", 4),
@@ -173,19 +226,39 @@ impl Ready {
     /// The SolidCraft file. `picture`: the drawing as a PNG file; what it has more in height than the page stands above it.
     pub fn save(&self, picture: Option<&[u8]>) -> Result<Vec<u8>, String> {
         let picture = picture.map(png::Picture::new).transpose()?;
-        let design = design::design(&self.built, &self.sheet, picture.as_ref()).to_string();
-        let container = json!({
-            "format": "solidcraft-container/1",
-            "generator": {"name": "pdf2sc", "version": env!("CARGO_PKG_VERSION")},
-        });
-        let mut files = vec![
-            (
-                "container.json".to_string(),
-                container.to_string().into_bytes(),
-            ),
-            ("document.json".to_string(), design.into_bytes()),
-        ];
-        files.extend(picture.map(|p| (p.name, p.png.to_vec())));
-        zip::zip(&files)
+        let design = design::design(&self.built, &self.sheet, picture.as_ref());
+        packed(&design, picture)
     }
+}
+
+impl Without {
+    /// The same for the views and the sizes.
+    pub fn save(&self, picture: Option<&[u8]>) -> Result<Vec<u8>, String> {
+        let picture = picture.map(png::Picture::new).transpose()?;
+        let sketches = self.sketches.as_ref();
+        let design = design::without_part(
+            &self.title,
+            sketches,
+            &self.params,
+            &self.sheet,
+            picture.as_ref(),
+        );
+        packed(&design, picture)
+    }
+}
+
+fn packed(design: &Value, picture: Option<png::Picture>) -> Result<Vec<u8>, String> {
+    let container = json!({
+        "format": "solidcraft-container/1",
+        "generator": {"name": "pdf2sc", "version": env!("CARGO_PKG_VERSION")},
+    });
+    let mut files = vec![
+        (
+            "container.json".to_string(),
+            container.to_string().into_bytes(),
+        ),
+        ("document.json".to_string(), design.to_string().into_bytes()),
+    ];
+    files.extend(picture.map(|p| (p.name, p.png.to_vec())));
+    zip::zip(&files)
 }

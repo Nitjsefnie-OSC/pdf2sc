@@ -30,6 +30,7 @@ use super::turned::{hatching, turned, turned_roles, turned_view, without_marks};
 use super::unplaced::placed;
 use super::unused::{each_depth_used, left_out};
 use super::views::Chosen;
+use super::which_end::{Ends, the_one_that_fits};
 use super::{Given, Res, Stop, stop};
 use crate::file::{File, Kind, Projection};
 use serde::{Deserialize, Serialize};
@@ -61,6 +62,9 @@ pub struct Plan {
     /// The notes about a chamfer that became a length.
     #[serde(skip)]
     pub chamfers: Vec<(usize, Said)>,
+    /// The edges that are seen from both ends of a turned part.
+    #[serde(skip)]
+    pub ends: Ends,
 }
 
 /// More slanted lines than this in a view of a plate or a block are the hatching of a section.
@@ -205,8 +209,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
                 at: 0.0,
             });
             threads_inside(&all.threads, &views, i, by, &mut sizes, &mut assumed)?;
-            let alone = views.len() == 1;
-            let draft = turned(groups, &views[i], &sizes, alone, &edges.edges).map_err(hint)?;
+            let draft = turned(groups, &views, i, &sizes, &edges.edges).map_err(hint)?;
             (draft, section)
         }
         None => {
@@ -264,6 +267,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         assumed,
         taps: taps.collect(),
         chamfers: edges.said,
+        ends: draft.ends,
         sheet,
         kind: draft.kind.into(),
         will: draft.will,
@@ -296,6 +300,7 @@ pub fn plan_with(file: &File, which: Which) -> Res<Plan> {
 }
 
 fn of_chosen(file: &File, chosen: &Chosen, which: Which) -> Res<Plan> {
+    let not_named = || stop("the sheet does not name its projection", "");
     let ways = || [false, true].map(|first| drawn(file, chosen, first, which));
     match *file.drawing.projection {
         Some(p) => drawn(file, chosen, p == Projection::First, which),
@@ -303,7 +308,8 @@ fn of_chosen(file: &File, chosen: &Chosen, which: Which) -> Res<Plan> {
         None => match ways() {
             [Ok(one), Ok(other)] if one.same(&other) => Ok(one),
             [Err(one), Err(other)] if one == other => Err(one),
-            _ => Err(stop("the sheet does not name its projection", "")),
+            [Ok(one), Ok(other)] => the_one_that_fits([one, other]).ok_or_else(not_named),
+            _ => Err(not_named()),
         },
     }
 }

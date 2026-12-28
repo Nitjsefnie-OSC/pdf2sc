@@ -16,7 +16,7 @@ use pdf2sc_plugin::build::walls::NO_DEPTH_AT_ALL;
 use pdf2sc_plugin::file::{self, File, Kind, Refused};
 use pdf2sc_plugin::mark;
 use pdf2sc_plugin::short;
-use pdf2sc_save::{Ready, ready};
+use pdf2sc_save::{Ready, Without, ready, without};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -30,6 +30,9 @@ struct Asked {
     /// The person has said that what is drawn in the middle is not meant to be there.
     #[serde(default)]
     not_in_the_middle: bool,
+    /// Something on the drawing speaks against the unit of the file, also when the person chose it (web/page/unit.js).
+    #[serde(default)]
+    against_unit: bool,
 }
 
 fn cannot(rule: &str, about: String, advice: String, sizes: &[usize]) -> Value {
@@ -171,11 +174,24 @@ fn made(bytes: &[u8]) -> Result<Ready, Value> {
     ready(as_it_is, asked.doubts).map_err(|why| cannot(&why.rule, why.about, why.more, &[]))
 }
 
+/// What is there when there is no part, and no answer of the person would make one.
+fn instead(bytes: &[u8], said: &Value) -> Option<Without> {
+    if !["cannot", "open"].contains(&said["state"].as_str()?) {
+        return None;
+    }
+    let asked: Asked = serde_json::from_slice(bytes).ok()?;
+    let file = file::read(asked.file.to_string().as_bytes()).ok()?;
+    without(file, asked.doubts, asked.against_unit)
+}
+
 /// `state` is one of:
 /// - `can`: `measures` is the box of the part, `check` has the doubtful sizes, `open` those that nobody has confirmed.
 /// - `ask`: one answer is missing (`ask`).
 /// - `cannot`: `rule` says why, `about` where, `advice` what to do. `sizes`: which ones, from 0.
 /// - `open`: there is no size yet.
+///
+/// With the last two, `instead` says what can be saved all the same: how many `views` as sketches, how many of them with a scale
+/// that is not sure, and how many `sizes`.
 pub fn look(bytes: &[u8]) -> Value {
     match made(bytes) {
         Ok(r) => json!({
@@ -183,18 +199,26 @@ pub fn look(bytes: &[u8]) -> Value {
             "measures": r.measures, "assumed": r.assumed, "not": r.not, "open": r.open,
             "check": r.check.iter().map(|(i, why)| json!({"size": i, "why": why.join(" ")})).collect::<Vec<_>>(),
         }),
-        Err(said) => said,
+        Err(mut said) => {
+            if let Some(w) = instead(bytes, &said) {
+                said["instead"] = json!({"views": w.views, "unsure": w.unsure, "sizes": w.sizes});
+                said["mark"] = json!({"words": mark::words(false), "color": mark::COLOR});
+            }
+            said
+        }
     }
 }
 
 /// The SolidCraft file, or what `look` says when there is none. `picture`: the drawing as PNG; empty: without it.
 pub fn save(bytes: &[u8], picture: &[u8]) -> Vec<u8> {
-    let part = match made(bytes) {
-        Ok(part) => part,
-        Err(said) => return said.to_string().into_bytes(),
-    };
     let picture = Some(picture).filter(|p| !p.is_empty());
-    let file = part.save(picture);
+    let file = match made(bytes) {
+        Ok(part) => part.save(picture),
+        Err(said) => match instead(bytes, &said) {
+            Some(without) => without.save(picture),
+            None => return said.to_string().into_bytes(),
+        },
+    };
     file.unwrap_or_else(|why| {
         cannot(&why, String::new(), String::new(), &[])
             .to_string()

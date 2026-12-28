@@ -4,7 +4,7 @@
 #[path = "../../tests/common/mod.rs"]
 mod common;
 
-use common::sheet::{one_view, pin};
+use common::sheet::{one_view, pin, ring};
 use common::{set, sheet, size};
 use pdf2sc_page::make::{look, save};
 use pdf2sc_plugin::build::floors::TOO_DEEP;
@@ -124,7 +124,7 @@ fn a_thickness_that_the_depth_of_a_hole_contradicts_makes_no_part() {
     assert_eq!(cannot["sizes"], json!([3, 2, 4]));
     let advice = cannot["advice"].as_str().unwrap();
     assert!(!advice.is_empty() && !advice.contains("web page"));
-    assert!(!save(&asked(&file), &[]).starts_with(b"PK"));
+    no_part(&file);
     // Just as deep: it goes through, and that is a point to check.
     set(&mut file["dimensions"][4], json!({"text": "8 DEEP"}));
     let can = said(&file);
@@ -143,7 +143,48 @@ fn a_size_that_does_not_fit_makes_no_part() {
     set(&mut file["dimensions"][2], wrong);
     let said = said(&file);
     assert_eq!(said["state"], "cannot", "{said}");
-    assert!(!save(&asked(&file), &[]).starts_with(b"PK"));
+    no_part(&file);
+    // Under the views lies the drawing, as large as they are: 4 points for a mm.
+    let design = design(&asked(&file), &picture());
+    let canvas = &design["canvases"][0];
+    assert_eq!(canvas["visible"], true);
+    let wide = file["drawing"]["page"]["width"].as_f64().unwrap() / 4.0;
+    assert!((canvas["width"].as_f64().unwrap() / wide - 1.0).abs() < 1e-9);
+}
+
+/// What is saved instead of a part has its views and sizes, says that it is none, and has as much as the page promises (#201).
+fn no_part(file: &Value) {
+    let instead = said(file)["instead"].clone();
+    let design = design(&asked(file), &[]);
+    let name = design["name"].as_str().unwrap();
+    assert!(name.starts_with("NOT A FINISHED PART"), "{name}");
+    let features = design["features"].as_array().unwrap();
+    assert!(features.iter().all(|f| f["type"] == "sketch"));
+    assert_eq!(instead["views"], json!(features.len()));
+    let sizes = design["params"].as_array().unwrap().len();
+    assert_eq!(instead["sizes"], json!(sizes));
+    assert!(sizes > 0 && !features.is_empty());
+}
+
+/// The person has chosen the unit, and the drawing says another one: the page hands that over, for the file does not have it.
+#[test]
+fn a_unit_against_the_drawing_makes_no_sketch_sure() {
+    let mut file = answered();
+    set(
+        &mut file["dimensions"][2],
+        json!({"value": 17, "text": "Ø17"}),
+    );
+    file["drawing"]["unit_from"] = json!("person");
+    for (against, unsure, start) in [
+        (false, 0, "View 1 (no part)"),
+        (true, 1, "check this: size of view 1 (no part)"),
+    ] {
+        let asked = json!({"file": file, "against_unit": against}).to_string();
+        let said = look(asked.as_bytes());
+        assert_eq!(said["instead"]["unsure"], unsure, "{said}");
+        let design = design(asked.as_bytes(), &[]);
+        assert_eq!(design["features"][0]["name"], start);
+    }
 }
 
 #[test]
@@ -235,6 +276,20 @@ fn the_drawing_is_in_the_design_and_hidden() {
 fn what_is_no_question_of_the_page_ends_with_a_reason() {
     assert_eq!(look(b"no file")["state"], "cannot");
     assert_eq!(said(&sheet())["state"], "open");
+}
+
+#[test]
+fn a_ring_whose_side_view_shows_no_bore_is_one_question_and_then_a_part() {
+    let mut file = ring(None).file();
+    let asks = said(&file);
+    is(&asks, "ask", "through");
+    let which = asks["sizes"][0].as_u64().unwrap() as usize;
+    assert_eq!(file["dimensions"][which]["value"], 40.0);
+    file["dimensions"][which]["words"] = asks["choices"][0]["words"].clone();
+    let part = said(&file);
+    assert_eq!(part["state"], "can", "{part}");
+    let design = design(&asked(&file), &[]);
+    assert_eq!(design["params"].as_array().unwrap().len(), 3);
 }
 
 /// Without a center line the flat builder makes the part, and the page has nothing to ask about its hole either (#200).

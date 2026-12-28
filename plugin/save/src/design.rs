@@ -1,4 +1,5 @@
-//! The design: the part from its parameters, and the drawing that it was made from, hidden.
+//! The design: the part from its parameters, and the drawing that it was made from, hidden. Or without a part the drawing with its
+//! views as sketches (#201).
 //! Provenance: original code; the fields are those of SolidCraft's design format (crates/doc, v0.75.0), as in the importer.
 
 use crate::features::written;
@@ -6,6 +7,7 @@ use crate::part::Built;
 use crate::png::Picture;
 use pdf2sc_plugin::file::{File, PageUnit};
 use pdf2sc_plugin::mark::NAME;
+use pdf2sc_plugin::sketches::Sketches;
 use serde_json::{Value, json};
 
 /// The design format of SolidCraft 0.75.0. A newer one opens it too; an older one says that it needs an update.
@@ -20,6 +22,8 @@ const LONG: f64 = 297.0;
 /// How wide the drawing is on paper, in mm, as the person has turned it.
 pub struct Paper {
     wide: f64,
+    /// mm for one unit of the page.
+    unit: f64,
 }
 
 impl Paper {
@@ -35,7 +39,10 @@ impl Paper {
             PageUnit::Pt => 25.4 / 72.0,
             PageUnit::Px => LONG / wide.max(high),
         };
-        Paper { wide: wide * mm }
+        Paper {
+            wide: wide * mm,
+            unit: mm,
+        }
     }
 }
 
@@ -44,17 +51,39 @@ pub fn design(built: &Built, paper: &Paper, picture: Option<&Picture>) -> Value 
     let params = [built.params.all.as_slice(), &made.params].concat();
     // Left of the part, so that it covers nothing when somebody shows it. A finished part comes alone.
     let left = built.solid.ends[0][0] - APART - paper.wide;
-    let canvas = |p: &Picture| {
-        let high = paper.wide * f64::from(p.pixels[1]) / f64::from(p.pixels[0]);
-        json!({
-            "id": 1, "name": NAME, "format": "png", "data": "", "image_blob": p.name, "pixels": p.pixels,
-            "plane": {"type": "origin", "name": "XY"}, "center": [left + paper.wide / 2.0, high / 2.0],
-            "width": paper.wide, "opacity": 1.0, "visible": false, "locked": true,
-        })
-    };
-    let canvases: Vec<Value> = picture.into_iter().map(canvas).collect();
+    let canvas = picture.map(|p| canvas(p, left, paper.wide, false));
+    let mut out = whole("", &params, &made.features, canvas);
+    out["reserved_body_names"] = json!([built.body]);
+    out
+}
+
+/// `title`: it says that this is no part. The drawing lies under the sketches of its views, as large as they are.
+pub fn without_part(
+    title: &str,
+    sketches: Option<&Sketches>,
+    params: &[Value],
+    paper: &Paper,
+    picture: Option<&Picture>,
+) -> Value {
+    let wide = paper.wide / paper.unit * sketches.map_or(paper.unit, |s| s.by);
+    let features = sketches.map_or(Vec::new(), |s| s.features(FIRST));
+    let canvas = picture.map(|p| canvas(p, 0.0, wide, true));
+    whole(title, params, &features, canvas)
+}
+
+fn canvas(p: &Picture, left: f64, wide: f64, seen: bool) -> Value {
+    let high = wide * f64::from(p.pixels[1]) / f64::from(p.pixels[0]);
     json!({
-        "format": FORMAT, "name": "", "units": "mm", "params": params, "next_id": FIRST + made.features.len() as u64,
-        "features": made.features, "canvases": canvases, "reserved_body_names": [built.body],
+        "id": 1, "name": NAME, "format": "png", "data": "", "image_blob": p.name, "pixels": p.pixels,
+        "plane": {"type": "origin", "name": "XY"}, "center": [left + wide / 2.0, high / 2.0],
+        "width": wide, "opacity": 1.0, "visible": seen, "locked": true,
+    })
+}
+
+fn whole(name: &str, params: &[Value], features: &[Value], canvas: Option<Value>) -> Value {
+    let canvases: Vec<Value> = canvas.into_iter().collect();
+    json!({
+        "format": FORMAT, "name": name, "units": "mm", "params": params, "next_id": FIRST + features.len() as u64,
+        "features": features, "canvases": canvases,
     })
 }

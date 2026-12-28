@@ -58,14 +58,18 @@ fn the_lines_and_the_picture_of_a_shop_sheet() {
     assert!((pixels - width / 25.4 * 144.0).abs() <= 1.0);
 }
 
-/// Which file it was stays out of the design's own data: its name is what SolidCraft calls the design.
+/// The name says that it is no part, and the sheet's lines are hidden under its one view (#201).
 #[test]
-fn nothing_but_the_sheet_is_in_the_design() {
+fn without_a_part_the_view_and_the_sizes_are_there() {
     let opened = open(drawing("drawings/01-plate.pdf")).expect("opened");
     let design: Value = serde_json::from_str(&opened.design).expect("JSON");
-    assert_eq!(design["name"], "");
-    assert_eq!(design["params"], serde_json::json!([]), "no size is used");
-    assert_eq!(design["features"].as_array().map(Vec::len), Some(1));
+    let name = design["name"].as_str().expect("a name");
+    assert!(name.starts_with("NOT A FINISHED PART"), "{name}");
+    assert_eq!(design["params"].as_array().map(Vec::len), Some(7));
+    assert_eq!(design["features"].as_array().map(Vec::len), Some(2));
+    assert_eq!(design["features"][1]["name"], "View 1 (no part)");
+    let hidden = &design["visibility"]["hidden_sketches"];
+    assert_eq!(hidden, &serde_json::json!([1]));
 }
 
 /// SolidCraft shows the report in a box after each import: the first row says why there is no part, and the line above it what to
@@ -89,7 +93,7 @@ fn says_why((name, why): &(String, Option<String>)) {
     let why = why.as_deref().unwrap_or(built);
     let summary = opened.report["summary"].as_str().expect("a line");
     assert!(
-        summary.contains("There is no part yet. Next: open this PDF "),
+        summary.contains("There is no part yet") && summary.contains(" Next: "),
         "{name}: {summary}"
     );
     // With more letters SolidCraft opens nothing.
@@ -107,7 +111,10 @@ fn says_why((name, why): &(String, Option<String>)) {
         design["canvases"][0].is_object(),
         "{name}: the sheet is shown"
     );
-    assert_eq!(design["params"], serde_json::json!([]), "{name}");
+    // The first line promises what is there.
+    let sizes = design["params"].as_array().map_or(0, Vec::len);
+    let said = summary.contains(&format!("{sizes} size"));
+    assert_eq!(said, sizes > 0, "{name}: {summary}");
 }
 
 /// One page of 600 x 400 units with this content.

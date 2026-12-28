@@ -68,7 +68,7 @@ fn a_flat_part_is_as_thick_as_typed() {
 fn a_typed_thickness_beside_the_one_of_the_file_is_said() {
     let bytes = deep_file("12 DEEP", Some(10.0));
     let (design, summary, rows) = open(&bytes, &json!({"thickness": 15}));
-    assert_eq!(design["features"], json!([]), "no part");
+    assert!(crate::tests::only_views(&design) > 0, "no part");
     let next = "correct the depth of the hole or the size of the part.";
     assert!(summary.ends_with(next), "{summary}");
     assert_eq!(
@@ -123,11 +123,59 @@ fn only_sizes_that_are_there_are_promised() {
 fn a_thickness_beyond_any_size_is_refused() {
     let bytes = flat(|sizes| sizes.retain(|d| d["name"] != "thickness"));
     let (design, _, rows) = open(&bytes, &json!({"thickness": 1e300}));
-    assert_eq!(design["features"], json!([]), "no part");
-    assert_eq!(
-        rows,
-        ["No part: the thickness that you typed is too large."]
-    );
+    assert!(crate::tests::only_views(&design) > 0, "no part");
+    let first = "No part: the thickness that you typed is too large.";
+    // In this file the unit is only filled in.
+    let unit = "Check the unit: mm was filled in, and nobody has chosen it";
+    let scale = "Check the sketches: their scale is not sure";
+    assert_eq!(rows, [first, unit, scale]);
+}
+
+/// The page fills in the unit of the drawing before. Only when a person chose it, or the drawing says it, a sketch is sure.
+#[test]
+fn a_unit_that_was_only_filled_in_is_said_and_marks_the_sketches() {
+    for (from, unit, row) in [
+        (
+            "last_time",
+            "mm",
+            "mm was filled in, and nobody has chosen it",
+        ),
+        (
+            "last_time",
+            "inch",
+            "inches was filled in, and nobody has chosen it",
+        ),
+        ("", "mm", "the file does not say who chose mm"),
+        ("person", "mm", ""),
+    ] {
+        let mut file: Value = serde_json::from_str(FLAT).expect("JSON");
+        let drawing = file["drawing"].as_object_mut().expect("a drawing");
+        drawing.insert("unit".into(), json!(unit));
+        drawing.insert("unit_from".into(), json!(from));
+        if from.is_empty() {
+            drawing.remove("unit_from");
+        }
+        let sizes = file["dimensions"].as_array_mut().expect("sizes");
+        sizes.retain(|d| d["name"] != "thickness");
+        for d in sizes.iter_mut().filter(|d| d["unit"] == "mm") {
+            d["unit"] = json!(unit);
+        }
+        let (design, _, rows) = open(file.to_string().as_bytes(), &json!({}));
+        let about = rows
+            .iter()
+            .filter_map(|r| r.strip_prefix("Check the unit: "));
+        let sure = row.is_empty();
+        let right = if sure { vec![] } else { vec![row] };
+        assert_eq!(about.collect::<Vec<_>>(), right, "{rows:#?}");
+        let features = design["features"].as_array().expect("features");
+        let names: Vec<&str> = features.iter().filter_map(|f| f["name"].as_str()).collect();
+        assert!(!names.is_empty());
+        let marked = |n: &&str| n.starts_with("check this: ");
+        assert_eq!(
+            names.iter().filter(|n| !marked(n)).count(),
+            if sure { names.len() } else { 0 }
+        );
+    }
 }
 
 /// All lines of one kind, and no word about the depth of one hole: it goes through, is marked, and is asked (#200).
@@ -166,7 +214,7 @@ fn a_thickness_of_a_flat_part_for_reference_is_asked() {
         thick.expect("the thickness")["role"] = json!("reference");
     });
     let (design, summary, _) = open(&bytes, &json!({}));
-    assert_eq!(design["features"], json!([]), "no part");
+    assert_eq!(crate::tests::only_views(&design), 1, "no part");
     assert!(
         summary.ends_with("open this file again and type its thickness."),
         "{summary}"
@@ -192,14 +240,18 @@ fn a_thickness_of_next_to_nothing_is_refused() {
     let bytes = flat(|sizes| sizes.retain(|d| d["name"] != "thickness"));
     for mm in [1e-9, 1e-6, 1e-4, 0.004] {
         let (design, summary, rows) = open(&bytes, &json!({"thickness": mm}));
-        assert_eq!(design["features"], json!([]), "no part");
+        assert_eq!(crate::tests::only_views(&design), 1, "no part");
         assert!(
             summary.ends_with("open this file again and type its thickness."),
             "{mm}: {summary}"
         );
         assert_eq!(
             rows,
-            ["No part: the thickness that you typed is too small."],
+            [
+                "No part: the thickness that you typed is too small.",
+                "Check the unit: mm was filled in, and nobody has chosen it",
+                "Check the sketches: their scale is not sure",
+            ],
             "{mm}"
         );
     }

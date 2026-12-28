@@ -137,6 +137,9 @@ impl Sheet {
         side: Option<usize>,
         section: Option<Section>,
     ) -> Self {
+        // Above or below the view of an end stands a diameter that is measured across the page (unseen.rs).
+        let middle = side.and_then(|i| views.get(i)).map(|v| (v.y0 + v.y1) / 2.0);
+        let level = |y: f64| middle.filter(|m| !near(*m, y, 1.0)).unwrap_or(y);
         let marked = |s: &Given| match (s.kind, s.points.as_slice()) {
             (Kind::Length, &[p, q]) => {
                 let k = usize::from(!near(p[1], q[1], 0.3));
@@ -147,7 +150,8 @@ impl Sheet {
                 Some(match kind {
                     // On a turned part it is as good at the side view, from one side of it to the other.
                     Kind::Diameter if side.is_some() && s.tap.is_none() => {
-                        Marked::Length(s.size, s.value, 1, [c[1] - r, c[1] + r])
+                        let y = level(c[1]);
+                        Marked::Length(s.size, s.value, 1, [y - r, y + r])
                     }
                     Kind::Diameter => Marked::Round(s.size, s.value * 0.5, c, r),
                     _ => Marked::Round(s.size, s.value, c, r),

@@ -39,7 +39,7 @@ pub struct Chosen {
 }
 
 /// Where the sizes and the notes about threads are marked, before it is asked whether they can be used.
-fn marks(file: &File, turn: &Turn) -> Vec<Given> {
+pub fn marks(file: &File, turn: &Turn) -> Vec<Given> {
     let says =
         |d: &Dimension| d.kind != Kind::Note || d.about == Some(About::Thread) || note(d).is_some();
     let all = file.dimensions.iter().enumerate();
@@ -120,7 +120,7 @@ fn gap(a: &[f64; 4], b: &[f64; 4]) -> f64 {
 }
 
 /// Whether the marks of a size are at places of this shape: a length at two of its ends, a round at its arc.
-fn at_places(s: &Given, shape: &Heap) -> bool {
+pub fn at_places(s: &Given, shape: &Heap) -> bool {
     match s.points.as_slice() {
         &[p, q] => {
             let k = usize::from(!near(p[1], q[1], 0.05));
@@ -141,7 +141,7 @@ fn at_places(s: &Given, shape: &Heap) -> bool {
 }
 
 /// The shapes that a size may belong to: those that have its places, or else all, and of them the nearest.
-fn owners(s: &Given, shapes: &[Heap]) -> Vec<usize> {
+pub fn owners(s: &Given, shapes: &[Heap]) -> Vec<usize> {
     if s.points.is_empty() {
         return Vec::new();
     }

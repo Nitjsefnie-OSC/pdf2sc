@@ -7,7 +7,7 @@ use crate::ask::Question;
 use crate::nothing;
 use crate::part::Why;
 use crate::sheet::{far, general, known, lines, title};
-use crate::unit::{self, Choice};
+use crate::unit::{self, Choice, Taken};
 use pdf2sc_plugin::file::{self, File};
 use pdf2sc_plugin::{MAX_ROWS, short};
 use pdf2sc_reader::Page;
@@ -164,7 +164,23 @@ pub fn read(
     if let Some(why) = page.no_sizes(sizes) {
         return Err(nothing::why(&why));
     }
-    let taken = unit::taken(page, sizes, choice)?;
+    read_in(
+        page,
+        sizes,
+        source,
+        choice,
+        unit::taken(page, sizes, choice)?,
+    )
+}
+
+/// The same in this unit, also when there are no sizes.
+pub fn read_in(
+    page: &Page,
+    sizes: &Sizes,
+    source: &Source,
+    choice: Option<&Choice>,
+    taken: Taken,
+) -> Result<Read, Why> {
     let mut about = Vec::new();
     let scale = &sizes.scale;
     // When it fits the lines in the other unit, the unit is what is wrong, and that is said.

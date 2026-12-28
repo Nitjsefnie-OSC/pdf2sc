@@ -54,9 +54,11 @@ pub mod threads;
 pub mod tolerances;
 pub mod turned;
 pub mod unplaced;
+pub mod unseen;
 pub mod unused;
 pub mod views;
 pub mod walls;
+pub mod which_end;
 pub mod windows;
 
 use crate::file::Kind;
@@ -197,6 +199,8 @@ pub struct Draft {
     pub steps: Vec<steps::Step>,
     /// The sizes whose tolerance goes onto a dimension of a sketch.
     pub tolerated: Vec<usize>,
+    /// The edges that are seen from both ends of a turned part.
+    ends: which_end::Ends,
     holes: usize,
 }
 
@@ -210,6 +214,7 @@ impl Draft {
             roles: BTreeMap::new(),
             steps: Vec::new(),
             tolerated: Vec::new(),
+            ends: Default::default(),
             holes: 0,
         }
     }

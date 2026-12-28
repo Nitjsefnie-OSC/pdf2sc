@@ -260,7 +260,7 @@ jobs:
   tested:
     # Also when the run is cancelled: a skipped job would count as passed. Not for a change of text: it packs nothing.
     if: ${{ always() && needs.changes.outputs.text_only != 'true' }}
-    needs: [changes, rules, pack, plugin, systems]
+    needs: [changes, rules, pack, plugin, open, systems]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -268,7 +268,7 @@ jobs:
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          if [ "$RESULTS" != "success success success success success" ]; then
+          if [ "$RESULTS" != "success success success success success success" ]; then
             echo "::error::not all passed: $RESULTS"
             exit 1
           fi

@@ -67,7 +67,7 @@ await test("a thickness that a hole contradicts", PHONE, async (h) => {
       break;
     }
     assert.match(then, /^No part can be made from this drawing yet: a hole that is deeper than the part is thick \(Ø12: X 30 DEEP, the part is 10 thick\)\.$/);
-    assert.equal(await visible(h, "make-save"), false);
+    assert.match(await h.text("make-instead"), /It is no finished part, and its name says so\./);
     // The button leads to the number that was typed, and a right one makes the part.
     await h.click("make-to-size");
     assert.equal(await h.run(`${h.id("value")}.value`), "10");

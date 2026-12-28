@@ -22,7 +22,7 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Why there is no part. words.rs says the reason in plain words.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Why {
     pub rule: String,
     /// Which size or place it is about.

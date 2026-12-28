@@ -66,6 +66,9 @@ function against(unit, result) {
   return n ? `But ${n} ${sizesSay(n, other)}, please check.` : "";
 }
 
+// For the sketches (plugin/src/sketches.rs): does the drawing speak against its unit? As in the importer, also when it names both.
+export const isAgainst = ({ unit }, result) => Boolean(against(unit, result)) || result?.units?.length > 1;
+
 // The drawing names the unit only at its sizes: how many of them say it, when some say nothing.
 function fromDrawing({ unit, by, marks }) {
   const all = marks.mm + marks.inch + marks.none;

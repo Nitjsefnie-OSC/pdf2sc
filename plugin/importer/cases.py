@@ -10,10 +10,11 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 TESTS = HERE.parents[1] / "tests"
 PAGE = "open this PDF on https://labs.craftydevs.org/pdf2sc/ and "
-DRAWINGS = {  # the file, and what to do next, in the first line of the report
-    "plate": ("drawings/01-plate.pdf", "open this PDF again, type its thickness, and tick \"In the middle\"."),
-    "crowded": ("drawings/12-crowded.pdf", PAGE + "correct the size that is wrong."),
-    "old-gear": ("old-us-sheets/49-spur-gear/clean.pdf", PAGE + "save its sizes. Then open that file here, and type which views to use."),
+DRAWINGS = {  # the file, what there is without a part, and what to do next, in the first line of the report
+    "plate": ("drawings/01-plate.pdf", "1 view and 7 sizes", "open this PDF again, type its thickness, and tick \"In the middle\"."),
+    "crowded": ("drawings/12-crowded.pdf", "2 views and 19 sizes", PAGE + "correct the size that is wrong."),
+    "old-gear": ("old-us-sheets/49-spur-gear/clean.pdf", "5 views and 21 sizes",
+                 PAGE + "save its sizes. Then open that file here, and type which views to use."),
 }
 SHOP = "drawings/15-shop-sheet.pdf"
 SAVED = HERE.parents[1] / "format/examples/plate-with-lines.pdf2sc.json"
@@ -56,9 +57,9 @@ def main(out):
     def opened(bodies, **report):
         return {"reply": dict({"bodies": bodies}, **({"loss_report": report} if report else {}))}
 
-    for name, (file, next_step) in DRAWINGS.items():
+    for name, (file, there, next_step) in DRAWINGS.items():
         shutil.copyfile(TESTS / file, out / f"{name}.pdf")
-        case(name, opened(0, summary=f"There is no part yet. Next: {next_step}"))
+        case(name, opened(0, summary=f"There is no part yet, only sketches of {there}. Next: {next_step}"))
     # The volume and the sizes of each part: ci/test_import.py.
     shutil.copyfile(TESTS / SHOP, out / "shop-sheet.pdf")
     case("shop-sheet", opened(1))

@@ -177,7 +177,7 @@ pub fn hole(
             let crosses = low < at + walls[0] / 2.0 && high > at - walls[0] / 2.0;
             !level && crosses && (inside(l.0[1 - k]) || inside(l.1[1 - k]))
         };
-        let whole = both_walls(&lines, &loops[i], (k, at), walls, &|_| true);
+        let whole = both_walls(&lines, &loops[i], (k, at), walls, &[], &|_| true);
         let has_wall = lines
             .iter()
             .any(|l| near(l.0[k], l.1[k], 0.05) && is_wall(l.0[k]));

@@ -6,6 +6,7 @@
 mod clip;
 mod comments;
 mod enlarge;
+mod numbered;
 mod page;
 #[cfg(feature = "picture")]
 pub mod picture;
@@ -13,11 +14,13 @@ pub mod shapes;
 mod sight;
 pub mod sizes;
 mod unpack;
+mod upright;
 mod work;
 
 pub use comments::Comment;
 pub use page::{Page, Pen};
 pub use sight::{Part, Text};
+pub use upright::Turn;
 
 use hayro_interpret::hayro_syntax::object::dict::keys::{OCMD, TYPE, USER_UNIT, VE};
 use hayro_interpret::hayro_syntax::object::{Dict, Name, Object};
@@ -161,6 +164,17 @@ impl Drawing {
             });
         }
         Ok(out)
+    }
+
+    /// The same, turned upright when it lies on its side or a little askew, and how it was turned. Views only line up on a
+    /// sheet that stands upright, and a sentence is only read from left to right.
+    pub fn read_upright(&self, number: usize) -> Result<(Page, Option<Turn>), Refusal> {
+        let mut page = self.read(number)?;
+        let turn = page.turn();
+        if let Some(turn) = turn {
+            page.turned(turn);
+        }
+        Ok((page, turn))
     }
 
     /// Does a layer of this file go by an expression (`VE`)? hayro 0.10 does not look at it, so

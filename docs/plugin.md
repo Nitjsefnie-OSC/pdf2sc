@@ -8,7 +8,7 @@ It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, a
 
 **The first release is 0.1.0, an alpha: a wrong part is possible.** Check each size and the finished part against the drawing before anybody cuts metal. What works and what does not: [changes](../plugin/CHANGELOG.md).
 
-**This page is about the newest state of `main`.** 0.1.0 does not have these yet: the question about a side that no view shows, small views and closed shapes that are not left out in silence, `2X`, `CENTERED`, the middle of a round at the outer end, a depth that stands in the section only, drawings without hidden lines, the field **Which views** for several parts on one sheet, a 3D picture that is left out, a hole without `THRU` or a depth that goes through, chamfer notes such as `2 X 45°`, and a bore that only dashed lines show.
+**This page is about the newest state of `main`.** 0.1.0 does not have these yet: the question about a side that no view shows, small views and closed shapes that are not left out in silence, `2X`, `CENTERED`, the middle of a round at the outer end, a depth that stands in the section only, drawings without hidden lines, the field **Which views** for several parts on one sheet, a 3D picture that is left out, a hole without `THRU` or a depth that goes through, chamfer notes such as `2 X 45°`, a chamfer around the mouth of a hole, and a bore that only dashed lines show.
 
 ## Install, update, remove
 
@@ -52,7 +52,7 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
 
 | | |
 |---|---|
-| Plates and brackets | the outline with round and cut corners, steps, slots and windows that go through, holes that go through or have a depth, counterbores, the holes of threads that go through, chamfers with a note such as `2 X 45°` or `C2` |
+| Plates and brackets | the outline with round and cut corners, steps, slots and windows that go through, holes that go through or have a depth, counterbores, the holes of threads that go through, chamfers with a note such as `2 X 45°` or `C2`, also around the mouth of a hole when a section and the view of the hole both show it |
 | Blocks with ribs | what the outlines of the views leave together: ribs that stand on a base, with sloping sides and rounded tops. The holes as in a plate |
 | Plates with one view (after 0.1.0, not released yet) | the same as above, when you type the thickness on the page. A hole without a word about its depth goes through, and that is said under "Assumed", also when all lines of the sheet are of one kind |
 | Flat parts from a picture (after 0.1.0, not released yet: [build it](#build-and-test)) | one outline of straight edges, with round holes that go through, and the thickness that you typed on the page |
@@ -166,6 +166,7 @@ CI packs the plugin once, on Linux, and tries this one file on Windows and macOS
 - **The part stands as the front view shows it, and is shown alone.** The drawing lies flat to the left of it and is hidden: press the eye of **Original drawing (does not change)** under **Canvases**. It does not follow the part when you change a size.
 - When the shape, the unit or a needed size cannot be found, or the part would not look like the drawing, there is no part. The report says why and what to do next, and you get [each view as a sketch in true size, and the sizes](decisions/201-always-a-file.md). The name of the design begins with NOT A FINISHED PART.
 - **The unit:** when the drawing does not name it, its numbers, tolerances, threads and scale can show it. Two of these signs or more, and none against them, are needed; then each size says "check this:" and why. Else there is no part. **Unit** in the form settles it: From the drawing, Inches or Millimeters. Your choice goes before the drawing. When the drawing says the other unit, the first line of the report tells you. [How it is decided](decisions/187-unit-from-the-sheet.md).
+- **A sheet that lies on its side or a little askew** is turned upright, with its picture, when nearly all of its letters and long lines say so. [What else is taken from a sheet](decisions/201-more-sheets-read.md).
 - **When no size is found,** the report says which of three it is: a scan or a photo, letters that are drawn as lines, or texts that were not understood as sizes. It also says what you can do.
 - **Review first** in the form gives the sheet with its lines and all sizes, and no part.
 - **The file that the web page saved** opens with it too: **Plugins** menu, **Open sizes from the web page**. It has no picture of the sheet. When there is no part, the report says how many of its sizes are in **Parameters**, and why each other one is not. A thickness that the file has counts, and not the one in the form: correct it on the web page.

@@ -16,8 +16,13 @@ pub enum Surface {
         centre: [f64; 2],
         radius: f64,
     },
-    /// Around the axis X: at x its radius is `start` + `grow` * x.
-    Cone { start: f64, grow: f64 },
+    /// Around such a line: at a place `p` along it its radius is `start` + `grow` * p.
+    Cone {
+        axis: usize,
+        centre: [f64; 2],
+        start: f64,
+        grow: f64,
+    },
 }
 
 impl Surface {
@@ -33,7 +38,16 @@ impl Surface {
                 let [a, b] = others(axis);
                 ((p[a] - centre[0]).hypot(p[b] - centre[1]) - radius).abs()
             }
-            Surface::Cone { start, grow } => (p[1].hypot(p[2]) - start - grow * p[0]).abs(),
+            Surface::Cone {
+                axis,
+                centre,
+                start,
+                grow,
+            } => {
+                let [a, b] = others(axis);
+                let far = (p[a] - centre[0]).hypot(p[b] - centre[1]);
+                (far - start - grow * p[axis]).abs()
+            }
         }
     }
 
@@ -49,7 +63,13 @@ impl Surface {
                 let [a, b] = others(axis);
                 one(at_axis([p[a] - centre[0], p[b] - centre[1]], axis, 0.0))
             }
-            Surface::Cone { grow, .. } => one([-grow * p[1].hypot(p[2]), p[1], p[2]]),
+            Surface::Cone {
+                axis, centre, grow, ..
+            } => {
+                let [a, b] = others(axis);
+                let out = [p[a] - centre[0], p[b] - centre[1]];
+                one(at_axis(out, axis, -grow * out[0].hypot(out[1])))
+            }
         }
     }
 
@@ -79,12 +99,22 @@ impl Surface {
                     u * u + v * v - radius * radius,
                 )
             }
-            (Surface::Cone { start, grow }, Path::Line { from, way }) => {
-                let r = start + grow * from[0];
+            (
+                Surface::Cone {
+                    axis,
+                    centre,
+                    start,
+                    grow,
+                },
+                Path::Line { from, way },
+            ) => {
+                let [a, b] = others(axis);
+                let (u, v) = (from[a] - centre[0], from[b] - centre[1]);
+                let (r, more) = (start + grow * from[axis], grow * way[axis]);
                 roots(
-                    way[1] * way[1] + way[2] * way[2] - grow * grow * way[0] * way[0],
-                    from[1] * way[1] + from[2] * way[2] - r * grow * way[0],
-                    from[1] * from[1] + from[2] * from[2] - r * r,
+                    way[a] * way[a] + way[b] * way[b] - more * more,
+                    u * way[a] + v * way[b] - r * more,
+                    u * u + v * v - r * r,
                 )
             }
             (
@@ -133,8 +163,37 @@ impl Surface {
                     .flat_map(|s| turns(radius * way[0], radius * way[1], to(s)))
                     .collect()
             }
-            // Both are around the axis X.
-            (Surface::Cone { .. }, Path::Circle { .. }) => Vec::new(),
+            (
+                Surface::Cone {
+                    axis: its,
+                    centre: middle,
+                    start,
+                    grow,
+                },
+                Path::Circle { axis, centre, .. },
+            ) if its == axis => {
+                // There the cone is as wide as this round.
+                let round = Surface::Round {
+                    axis,
+                    centre: middle,
+                    radius: (start + grow * centre[axis]).abs(),
+                };
+                round.on(path)
+            }
+            (
+                Surface::Cone {
+                    axis,
+                    centre,
+                    start,
+                    grow,
+                },
+                Path::Circle { .. },
+            ) => {
+                let [a, b] = others(axis);
+                path.changes(&|p| {
+                    (p[a] - centre[0]).hypot(p[b] - centre[1]) > start + grow * p[axis]
+                })
+            }
         }
     }
 
@@ -156,8 +215,22 @@ impl Surface {
                     radius: s,
                 },
             ) => a == b && (r - s).abs() < SAME && (p[0] - q[0]).hypot(p[1] - q[1]) < SAME,
-            (Surface::Cone { start: a, grow: b }, Surface::Cone { start: c, grow: d }) => {
-                (a - c).abs() < SAME && (b - d).abs() < 1e-9
+            (
+                Surface::Cone {
+                    axis: a,
+                    centre: p,
+                    start: r,
+                    grow: g,
+                },
+                Surface::Cone {
+                    axis: b,
+                    centre: q,
+                    start: s,
+                    grow: h,
+                },
+            ) => {
+                let even = (r - s).abs() < SAME && (g - h).abs() < 1e-9;
+                even && a == b && (p[0] - q[0]).hypot(p[1] - q[1]) < SAME
             }
             _ => false,
         }
@@ -221,11 +294,28 @@ pub fn surfaces(solid: &Solid) -> Vec<Surface> {
                     } else {
                         let grow = (q[1] - p[1]) / (q[0] - p[0]);
                         add(Surface::Cone {
+                            axis: 0,
+                            centre: [0.0, 0.0],
                             start: p[1] - grow * p[0],
                             grow,
                         });
                     }
                 }
+            }
+            Shape::Mouth {
+                axis,
+                centre,
+                start,
+                grow,
+                reach,
+            } => {
+                reach.iter().for_each(|at| add(flat(*axis, *at)));
+                add(Surface::Cone {
+                    axis: *axis,
+                    centre: *centre,
+                    start: *start,
+                    grow: *grow,
+                });
             }
         }
     }
@@ -248,10 +338,10 @@ pub fn outline(surface: &Surface, way: usize) -> Vec<Path> {
             };
             vec![line(-1.0), line(1.0)]
         }
-        Surface::Cone { .. } if way != 0 => {
+        Surface::Cone { axis, centre, .. } if way != axis => {
             let through = Surface::Plane {
                 normal: unit(way),
-                at: 0.0,
+                at: at_axis(centre, axis, 0.0)[way],
             };
             meet(&through, surface).unwrap_or_default()
         }
@@ -278,12 +368,12 @@ pub fn rulings(surface: &Surface) -> Vec<Path> {
                 }
             })
             .collect(),
-        Surface::Cone { .. } => (0..N)
+        Surface::Cone { axis, centre, .. } => (0..N)
             .flat_map(|i| {
                 let (sin, cos) = (turn(i) * PI / TAU).sin_cos();
                 let through = Surface::Plane {
-                    normal: [0.0, cos, sin],
-                    at: 0.0,
+                    normal: at_axis([cos, sin], axis, 0.0),
+                    at: cos * centre[0] + sin * centre[1],
                 };
                 meet(&through, surface).unwrap_or_default()
             })

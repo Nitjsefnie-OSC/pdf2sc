@@ -3,7 +3,7 @@
 //! Provenance: original code; the steps are those of `plugin/src/build/steps.rs` of this repository.
 
 use crate::formula::Formula;
-use pdf2sc_plugin::build::steps::{BODY, Step};
+use pdf2sc_plugin::build::steps::{BODY, HALF_RIGHT, Step};
 use serde_json::Value;
 
 /// A place in a sketch.
@@ -33,6 +33,8 @@ pub enum Extent {
         distance: Formula,
         negative: bool,
         back: Option<Formula>,
+        /// Its sides lean inwards by half a right angle.
+        narrower: bool,
     },
     /// Once around the axis X.
     Around,
@@ -107,7 +109,14 @@ impl Reader<'_> {
             return Some(Extent::Through);
         }
         let back = args.get("distance2");
+        // Any other taper is not known here, and one for two ways would have to say for which.
+        let narrower = match args.get("taper") {
+            None => false,
+            Some(by) if by == HALF_RIGHT && back.is_none() => true,
+            Some(_) => return None,
+        };
         Some(Extent::Far {
+            narrower,
             distance: self.formula(args.get("distance"))?,
             negative: args.get("direction").is_some_and(|d| d == "negative"),
             back: match back {

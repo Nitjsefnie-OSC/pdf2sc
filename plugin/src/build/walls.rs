@@ -1,10 +1,10 @@
 //! Whether a hole goes through when no word beside it says so (#128): another view shows its two walls, hidden or cut, all the
-//! way from face to face. A wall that something else at the same height may have drawn says nothing: then only the view of its
-//! end shows the hole (unseen.rs).
+//! way from face to face, or as far as the floor of a counterbore around it. A wall that something else at the same height may
+//! have drawn says nothing: then only the view of its end shows the hole (unseen.rs).
 //! Provenance: original code; plane geometry.
 
 use super::outer::Loop;
-use super::page::{Arc, Line, near};
+use super::page::{Arc, Line, dist, near};
 use super::places::{Round, Solver};
 use super::sides::{page_at, runs, toward};
 use super::unseen::hole;
@@ -77,14 +77,33 @@ fn others(solver: &Solver, view: usize, round: &Round, axis: usize) -> Vec<[f64;
 }
 
 /// Whether these lines run along both walls of a hole, at `middle` along the paper's k, wherever there is the part. `walls`: the
-/// least and the greatest distance of a wall from the middle. `counts`: whether a line at this place says anything.
+/// least and the greatest distance of a wall from the middle. `wider`: the radii of larger holes about the same middle.
+/// `counts`: whether a line at this place says anything.
 pub fn both_walls(
     lines: &[Line],
     of: &Loop,
     (k, middle): (usize, f64),
     walls: [f64; 2],
+    wider: &[f64],
     counts: &dyn Fn(f64) -> bool,
 ) -> bool {
+    // From one face to the floor of a larger hole, and the wall of that one from there to the other face.
+    let in_two = |at: f64, sign: f64, e: &[f64]| {
+        let is = |wide: f64, floor: f64| {
+            let (low, high) = (at.min(wide), at.max(wide));
+            let up = |a: f64, b: f64| {
+                covered(lines, k, a, e[0], floor) && covered(lines, k, b, floor, e[1])
+            };
+            covered(lines, 1 - k, floor, low, high) && (up(at, wide) || up(wide, at))
+        };
+        let floors = lines.iter().filter(|l| near(l.0[1 - k], l.1[1 - k], 0.05));
+        let floors: Vec<f64> = floors.map(|l| l.0[1 - k]).collect();
+        let inside = |f: &&f64| e[0] + NEAR < **f && **f < e[1] - NEAR;
+        wider.iter().any(|r| {
+            let wide = middle + sign * r;
+            counts(wide) && floors.iter().filter(inside).any(|f| is(wide, *f))
+        })
+    };
     let along = |sign: f64| {
         let level = lines.iter().filter(|l| near(l.0[k], l.1[k], 0.05));
         level
@@ -96,7 +115,8 @@ pub fn both_walls(
             .any(|at| {
                 let ends = crossings(of, k, at);
                 let whole = !ends.is_empty() && ends.len().is_multiple_of(2);
-                whole && ends.chunks(2).all(|e| covered(lines, k, at, e[0], e[1]))
+                let through = |e: &[f64]| covered(lines, k, at, e[0], e[1]) || in_two(at, sign, e);
+                whole && ends.chunks(2).all(through)
             })
     };
     along(1.0) && along(-1.0)
@@ -128,11 +148,17 @@ fn goes_on(
         let along = solver.on(view, j, round.arc.centre[j]).1;
         let at = (k, page_at(w, k, along));
         let others = others(solver, view, round, axis);
+        let around = |c: &&Arc| {
+            let one = dist(c.centre, round.arc.centre) < NEAR;
+            c.whole() && one && c.radius > round.arc.radius + ALIKE
+        };
+        let wider = solver.views[view].arcs.iter().filter(around);
+        let wider: Vec<f64> = wider.map(|c| c.radius).collect();
         let own = |at: f64| {
             let along = solver.on(i, k, at).1;
             !others.iter().any(|o| o[0] < along && along < o[1])
         };
-        if both_walls(&lines, &loops[i], at, walls, &own) {
+        if both_walls(&lines, &loops[i], at, walls, &wider, &own) {
             return Some(w.called());
         }
     }

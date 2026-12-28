@@ -205,6 +205,12 @@ pub fn read_in(
             "The scale in the title block is another one than that of the lines.".into(),
         ]);
     }
+    if let Some(which) = page.projection().filter(|_| page.projection_is_drawn()) {
+        about.push([
+            format!("Assumed: {which}-angle projection, from the symbol on the sheet"),
+            "No word on the sheet names it. If the symbol is wrong, the part is mirrored.".into(),
+        ]);
+    }
     let per_point = scale.per_point.or(scale.per_words).filter(|p| *p > 0.0);
     let mut list = List {
         all: Vec::new(),

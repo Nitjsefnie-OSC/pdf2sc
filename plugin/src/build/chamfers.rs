@@ -3,6 +3,7 @@
 //! Provenance: original code; plane geometry.
 
 use super::counts::is_places;
+use super::mouths::{Mouth, Rims, Slant, plain, rims};
 use super::num::Num;
 use super::page::{Line, View, near};
 use super::places::Solver;
@@ -146,12 +147,15 @@ pub struct Chamfers {
     pub sizes: Vec<Given>,
     pub said: Vec<(usize, Said)>,
     pub edges: Vec<Edge>,
+    /// Those around the mouth of a hole. The views are without them now.
+    pub rims: Vec<Rims>,
+    pub mouths: Vec<Mouth>,
     pub told: Vec<String>,
 }
 
 /// The edges at half a right angle, with the length of a leg in points. `side`: the side view of a turned part, whose lower
 /// half shows each edge once more.
-fn slanted(views: &[View], side: Option<usize>) -> Vec<(usize, Line, f64)> {
+fn slanted(views: &[View], side: Option<usize>) -> Vec<Slant> {
     let mut out = Vec::new();
     for (i, v) in views.iter().enumerate() {
         let middle = (v.y0 + v.y1) / 2.0;
@@ -171,7 +175,7 @@ fn slanted(views: &[View], side: Option<usize>) -> Vec<(usize, Line, f64)> {
 pub fn chamfers(
     file: &File,
     skip: &BTreeSet<usize>,
-    views: &[View],
+    views: &mut [View],
     side: Option<usize>,
     scale: Option<f64>,
 ) -> Res<Chamfers> {
@@ -180,6 +184,10 @@ pub fn chamfers(
         return Ok(out);
     };
     let slanted = slanted(views, side);
+    let around = match side {
+        Some(_) => Vec::new(),
+        None => rims(views, &slanted),
+    };
     let mut taken: Vec<(usize, usize)> = Vec::new();
     let all = file.dimensions.iter().enumerate();
     let all = all.filter(|(size, _)| !skip.contains(size));
@@ -195,11 +203,19 @@ pub fn chamfers(
         if mine.is_empty() {
             continue; // It stays a note, and an edge without a size stays a question.
         }
+        // Two slanted edges of a section are one around the mouth of a hole, and the view of the holes says how many.
+        let (round, mine): (Vec<usize>, Vec<usize>) =
+            (mine.into_iter()).partition(|i| around.iter().any(|r| r.has(*i)));
+        let own = around.iter().filter(|r| round.iter().any(|i| r.has(*i)));
+        let own: Vec<Rims> = own.cloned().collect();
+        let holes: usize = own.iter().map(|r| r.centres.len()).sum();
+        let many = mine.len() + holes;
         let field = d.count as u32;
         let count = note.count.unwrap_or(field);
         let clear = field == 1 || field == count;
-        let fits = clear && (note.typical && count == 1 || count as usize == mine.len());
-        let other = taken.iter().find(|t| mine.contains(&t.0));
+        let fits = clear && (note.typical && count == 1 || count as usize == many);
+        let is = |i: &usize| mine.contains(i) || round.contains(i);
+        let other = taken.iter().find(|t| is(&t.0));
         if note.pair && (other.is_some() || !fits && !note.either) {
             continue;
         }
@@ -215,27 +231,46 @@ pub fn chamfers(
             return Err(stop("two notes about one chamfer", &both));
         }
         if !fits {
-            let about = format!("{name}: {count}, and the views show {}", mine.len());
+            let about = format!("{name}: {count}, and the views show {many}");
             return Err(stop(OTHER_COUNT, &about));
         }
-        out.told.push(match mine.len() {
-            1 => format!("{name} is both lengths of the one slanted edge that is drawn this large"),
-            n => format!("{name} counts for the {n} slanted edges that are drawn this large"),
-        });
+        match mine.len() {
+            0 => {}
+            1 => out.told.push(format!(
+                "{name} is both lengths of the one slanted edge that is drawn this large"
+            )),
+            n => out.told.push(format!(
+                "{name} counts for the {n} slanted edges that are drawn this large"
+            )),
+        }
+        if holes > 0 {
+            let what = match holes {
+                1 => "the mouth of the one hole".to_string(),
+                n => format!("the mouths of the {n} holes"),
+            };
+            out.told.push(format!(
+                "{name} is both lengths of the chamfer around {what} that is drawn with one this large"
+            ));
+        }
+        let leg = Num::size(size, leg);
+        out.mouths.extend(own.iter().flat_map(|r| r.mouths(&leg)));
+        out.rims.extend(own);
+        taken.extend(round.into_iter().map(|i| (i, size)));
         for i in mine {
             taken.push((i, size));
             out.edges.push(Edge {
                 view: slanted[i].0,
                 line: slanted[i].1,
-                leg: Num::size(size, leg),
+                leg: leg.clone(),
             });
         }
         out.sizes.push(Given {
-            value: leg,
+            value: leg.value,
             ..Given::new(size, Kind::Length)
         });
         out.said.push((size, note));
     }
+    plain(views, &out.rims, &slanted);
     Ok(out)
 }
 

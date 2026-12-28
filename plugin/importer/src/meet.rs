@@ -62,20 +62,30 @@ pub fn meet(one: &Surface, other: &Surface) -> Option<Vec<Path>> {
                 vec![line(-1.0), line(1.0)]
             }
         }
-        (Surface::Plane { normal, at }, Surface::Cone { start, grow }) => {
-            if normal[1].hypot(normal[2]) < 1e-9 {
-                let x = at / normal[0];
-                return Some(around(x, start + grow * x));
+        (
+            Surface::Plane { normal, at },
+            Surface::Cone {
+                axis,
+                centre,
+                start,
+                grow,
+            },
+        ) => {
+            let [a, b] = others(axis);
+            if normal[a].hypot(normal[b]) < 1e-9 {
+                let p = at / normal[axis];
+                return Some(around(axis, centre, p, start + grow * p));
             }
-            if normal[0].abs() > 1e-9 || at.abs() > SAME {
+            let middle = at_axis(centre, axis, 0.0);
+            if normal[axis].abs() > 1e-9 || (at - dot(normal, middle)).abs() > SAME {
                 return None;
             }
             let side = |s: f64| {
                 let long = (1.0 + grow * grow).sqrt();
-                let out = [0.0, -s * normal[2], s * normal[1]];
-                let way = go(unit(0), out, grow).map(|n| n / long);
+                let out = at_axis([-s * normal[b], s * normal[a]], axis, 0.0);
+                let way = go(unit(axis), out, grow).map(|n| n / long);
                 Path::Line {
-                    from: go([0.0; 3], out, start),
+                    from: go(middle, out, start),
                     way,
                 }
             };
@@ -119,29 +129,54 @@ pub fn meet(one: &Surface, other: &Surface) -> Option<Vec<Path>> {
                 centre,
                 radius,
             },
-            Surface::Cone { start, grow },
+            Surface::Cone {
+                axis: its,
+                centre: middle,
+                start,
+                grow,
+            },
         ) => {
-            if axis != 0 || centre[0].hypot(centre[1]) > SAME {
+            if axis != its || !one_line(centre, middle) {
                 return None;
             }
-            around((radius - start) / grow, radius)
+            around(axis, centre, (radius - start) / grow, radius)
         }
-        (Surface::Cone { start: a, grow: b }, Surface::Cone { start: c, grow: d }) => {
+        (
+            Surface::Cone {
+                axis,
+                centre,
+                start: a,
+                grow: b,
+            },
+            Surface::Cone {
+                axis: its,
+                centre: middle,
+                start: c,
+                grow: d,
+            },
+        ) => {
+            if axis != its || !one_line(centre, middle) {
+                return None;
+            }
             if (b - d).abs() < 1e-9 {
                 return Some(Vec::new());
             }
-            let x = (c - a) / (b - d);
-            around(x, a + b * x)
+            let p = (c - a) / (b - d);
+            around(axis, centre, p, a + b * p)
         }
         _ => return meet(other, one),
     })
 }
 
-/// A circle around the axis X.
-fn around(x: f64, radius: f64) -> Vec<Path> {
+fn one_line(p: [f64; 2], q: [f64; 2]) -> bool {
+    (p[0] - q[0]).hypot(p[1] - q[1]) < SAME
+}
+
+/// A circle around a line along an axis, at the place `p` on it.
+fn around(axis: usize, centre: [f64; 2], p: f64, radius: f64) -> Vec<Path> {
     let circle = Path::Circle {
-        axis: 0,
-        centre: [x, 0.0, 0.0],
+        axis,
+        centre: at_axis(centre, axis, p),
         radius,
     };
     Vec::from_iter((radius > SAME).then_some(circle))

@@ -6,7 +6,7 @@
 use super::diameters::Diameters;
 use super::num::sizes_in;
 use super::outer::Loop;
-use super::page::{Arc, Group, Line, P, TOUCH, View, dist, near};
+use super::page::{Arc, Group, Line, P, TOUCH, View, circle, dist, near};
 use super::places::{Round, Solver};
 use super::sheet::Section;
 use super::sides::{page_at, runs, toward};
@@ -53,6 +53,13 @@ fn has_circle(v: &View, r: f64) -> bool {
 pub fn beside_an_end(views: &[View], side: usize, middle: P, r: f64) -> bool {
     let level = |c: &Arc| (0..2).any(|k| near(c.centre[k], middle[k], 1.0));
     ends(views, side).any(|v| has_circle(v, r) && v.arcs.iter().any(level))
+}
+
+/// Half of how wide such a bore is drawn in the view of an end.
+pub fn drawn_there(views: &[View], side: usize, bore: &Given) -> Option<f64> {
+    let (_, r) = circle(&bore.points)?;
+    let all = ends(views, side).flat_map(|v| &v.arcs).map(|c| c.radius);
+    all.min_by(|a, b| (a - r).abs().total_cmp(&(b - r).abs()))
 }
 
 /// The bore that each end view shows and the side view does not, on a sheet without any hidden line, and what was taken for it.

@@ -201,6 +201,8 @@ pub struct Draft {
     pub steps: Vec<steps::Step>,
     /// The sizes whose tolerance goes onto a dimension of a sketch.
     pub tolerated: Vec<usize>,
+    /// The edges of a turned part that go by a diameter: which size, and half of how wide they are drawn.
+    pub drawn: Vec<(usize, f64)>,
     /// The edges that are seen from both ends of a turned part.
     ends: which_end::Ends,
     holes: usize,
@@ -218,6 +220,7 @@ impl Draft {
             roles: BTreeMap::new(),
             steps: Vec::new(),
             tolerated: Vec::new(),
+            drawn: Vec::new(),
             ends: Default::default(),
             holes: 0,
             drilled: BTreeSet::new(),

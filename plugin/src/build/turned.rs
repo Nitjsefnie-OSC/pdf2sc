@@ -10,7 +10,7 @@ use super::num::Num;
 use super::page::{Group, Line, Role, TOUCH, View, dist, near};
 use super::places::Solver;
 use super::steps::{How, Script};
-use super::unseen::unseen_bore;
+use super::unseen::{drawn_there, unseen_bore};
 use super::which_end::seen_from;
 use super::{Draft, Given, Res, stop};
 
@@ -316,6 +316,9 @@ pub fn turned(
     let mut draft = Draft::new("turned part");
     draft.not = not;
     draft.assumed.extend(taken.flatten());
+    draft.drawn = known.drawn();
+    let at_end = unseen.and_then(|s| Some((s.size, drawn_there(all_views, at, s)?)));
+    draft.drawn.extend(at_end);
     draft.ends = seen_from(&outer, &bore, ends_open);
     let mut script = Script::new(sizes);
     let closed = |mut places: Vec<[Num; 2]>| {

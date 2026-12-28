@@ -21,7 +21,7 @@ use super::page::{P, Role, bounds, views_of};
 use super::places::NO_SIZE;
 use super::prism::prism;
 use super::reference::only_for_reference;
-use super::scale::{on_part, scale};
+use super::scale::{drawn_otherwise, on_part, scale};
 use super::sheet::{Marked, Section, Sheet};
 use super::sides::toward;
 use super::steps::Step;
@@ -33,7 +33,8 @@ use super::unused::{each_depth_used, left_out};
 use super::views::Chosen;
 use super::which_end::{Ends, the_one_that_fits};
 use super::{Given, Res, Stop, stop};
-use crate::file::{File, Kind, Projection};
+use crate::file::{File, Kind, Projection, Unit};
+use crate::measure::tidy;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -47,6 +48,8 @@ pub struct Plan {
     pub assumed: Vec<String>,
     /// The lines that are passed over, though they could be edges.
     pub over: Vec<String>,
+    /// The diameters that are drawn in another size than their number says.
+    pub otherwise: Vec<usize>,
     /// The one closed shape in other lines is the frame of the sheet.
     pub framed: bool,
     pub steps: Vec<Step>,
@@ -256,6 +259,17 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let framed = left.framed();
     let left = left.told(page).into_iter().chain(beside);
     not.extend(left.map(|text| on_part(&text, d)));
+    let otherwise = by.map_or_else(Vec::new, |by| {
+        drawn_otherwise(&views, &draft.drawn, &sizes, by)
+    });
+    let unit = d.unit.unwrap_or(Unit::Mm);
+    assumed.extend(otherwise.iter().map(|(size, wide)| {
+        let wide = tidy(wide / unit.factor(), if unit == Unit::Inch { 4 } else { 2 });
+        format!(
+            "{{{size}}} is drawn {wide} {} wide, and its number counts",
+            unit.sign()
+        )
+    }));
     let taps = sizes.iter().filter_map(|s| Some((s.size, s.tap.clone()?)));
     let mut sheet = Sheet::new(groups, views, &sizes, side, section);
     let thick = all.thick.iter().map(|s| Marked::Thick(s.size, s.value));
@@ -267,6 +281,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         framed,
         not,
         over,
+        otherwise: otherwise.into_iter().map(|o| o.0).collect(),
         assumed,
         taps: taps.collect(),
         chamfers: edges.said,

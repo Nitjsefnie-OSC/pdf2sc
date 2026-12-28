@@ -13,7 +13,6 @@ use super::unseen::beside_an_end;
 use super::{Given, Res, measured, stop};
 use crate::file::Kind;
 use std::cell::RefCell;
-use std::collections::BTreeSet;
 
 pub const TOO_CLOSE: &str = "two diameters too close to tell apart";
 
@@ -33,7 +32,8 @@ pub struct Known<'a> {
 
 pub struct Diameters<'a> {
     pub all: Vec<Known<'a>>,
-    shown: RefCell<BTreeSet<usize>>,
+    /// The edges of the side view that go by one of them: which one, and half of how wide they are drawn.
+    shown: RefCell<Vec<(usize, f64)>>,
 }
 
 /// Where the extension lines of a diameter end: thin lines at both heights of its mark, away from its dimension line.
@@ -135,7 +135,7 @@ impl<'a> Diameters<'a> {
                 _ => return Err(too_close(&self.all[best], &self.all[second])),
             }
         }
-        self.shown.borrow_mut().insert(found);
+        self.shown.borrow_mut().push((found, on_page));
         Ok(self.all[found].given.num().times(0.5))
     }
 
@@ -145,11 +145,18 @@ impl<'a> Diameters<'a> {
         by.abs() > EQUAL && (by > 0.0) == (self.all[a].given.value > self.all[b].given.value)
     }
 
+    /// Half of how wide each edge of the side view is drawn, with the size that it goes by.
+    pub fn drawn(&self) -> Vec<(usize, f64)> {
+        let shown = self.shown.borrow();
+        let size = |(i, on_page): &(usize, f64)| (self.all[*i].given.size, *on_page);
+        shown.iter().map(size).collect()
+    }
+
     /// The diameters that the side view does not show. Two sizes of one diameter show each other.
     pub fn not_shown(&self) -> Vec<&Known<'a>> {
         let shown = self.shown.borrow();
         let seen = |k: &&Known| {
-            let mut all = shown.iter().map(|i| self.all[*i].given.value);
+            let mut all = shown.iter().map(|s| self.all[s.0].given.value);
             all.any(|value| value == k.given.value)
         };
         self.all.iter().filter(|k| !seen(k)).collect()

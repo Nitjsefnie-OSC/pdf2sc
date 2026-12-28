@@ -13,6 +13,8 @@ pub struct Arc {
     pub radius: f64,
     pub from: f64,
     pub sweep: f64,
+    /// How far its farthest point is from this circle.
+    pub off: f64,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -84,6 +86,7 @@ fn arc_of(points: &[Point]) -> Option<Arc> {
         radius,
         from: (first[1] - centre[1]).atan2(first[0] - centre[0]),
         sweep: f64::abs(sweep).min(TAU),
+        off: farthest,
     })
 }
 

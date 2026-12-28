@@ -1,57 +1,24 @@
 //! Texts above each other: a fraction with its bar, and the two limits beside a size.
-//! Provenance: port of `stack` and `barOf` in `web/page/read-limits.js` and of `zeros` in `web/page/read-level.js`, of this
-//! repository. Not ported yet: which two numbers are the two limits of one size (#167); such numbers are told as a doubt.
+//! Provenance: port of `stack` and `barOf` in `web/page/read-limits.js`, of this repository.
 
 use super::geometry::{Area, around, box_of, grown};
 use super::ground::Ground;
+use super::level::is_signed;
+use super::levels::{crosses, sorted};
+use super::limits::{WIDEST, is_plain, limits_of};
 use super::near::Near;
+use super::pattern::{Pattern, patterns};
 use super::run::{Run, over};
-use super::scan::Scan;
 use crate::shapes::Point;
 
-/// A limit with its sign, or a 0 alone.
-pub fn is_signed(text: &str) -> bool {
-    let mut s = Scan::new(text);
-    if s.any("+-").is_some() {
-        s.space();
-        return s.plain_number().is_some() && s.at_end();
-    }
-    is_nil(text)
-}
-
-fn is_nil(text: &str) -> bool {
-    let rest = text.strip_prefix('0').unwrap_or(text);
-    let zeros = rest.strip_prefix(['.', ',']).unwrap_or("");
-    text == "0" || (!zeros.is_empty() && zeros.chars().all(|c| c == '0'))
-}
-
-/// Only a number, perhaps with its Ø.
-fn is_plain(text: &str) -> bool {
-    let mut s = Scan::new(text);
-    if s.any("Ø").is_some() {
-        s.space();
-    }
-    s.plain_number().is_some() && s.at_end()
+patterns! {
+    WHOLE = new(r"^\d+$");
+    ENDS_NUMBER = new(r"[\d.,]$");
+    ENDS_DIGIT = new(r"\d$");
 }
 
 fn whole_number(text: &str) -> Option<u64> {
-    let digits = !text.is_empty() && text.chars().all(|c| c.is_ascii_digit());
-    digits.then(|| text.parse().ok()).flatten()
-}
-
-fn sorted([a, b]: [Point; 2]) -> [Point; 2] {
-    if b[0] < a[0] { [b, a] } else { [a, b] }
-}
-
-/// Does the line p-q touch or cross the level line a-b?
-fn crosses([p, q]: [Point; 2], [a, b]: [Point; 2]) -> bool {
-    let (low, high) = if p[1] < q[1] { (p, q) } else { (q, p) };
-    if high[1] - low[1] < 0.5 || low[1] > a[1] + 0.8 || high[1] < a[1] - 0.8 {
-        return false;
-    }
-    let part = ((a[1] - low[1]) / (high[1] - low[1])).clamp(0.0, 1.0);
-    let x = low[0] + (high[0] - low[0]) * part;
-    x > a[0] - 0.8 && x < b[0] + 0.8
+    WHOLE.is(text).then(|| text.parse().ok()).flatten()
 }
 
 /// Does another level line go on from an end of this one? Then it is no bar.
@@ -66,6 +33,17 @@ fn goes_on(ground: &Ground, r: &Run, bar: usize, [a, b]: [Point; 2]) -> bool {
                 && ((l[0][0] - end[0]).abs() < 0.8 || (l[1][0] - end[0]).abs() < 0.8)
         })
     })
+}
+
+/// What two texts above each other are.
+enum What {
+    Fraction {
+        crossed: bool,
+    },
+    /// Limits with their signs.
+    Signed,
+    /// The two limits of one size.
+    Pair,
 }
 
 enum Bar {
@@ -136,7 +114,7 @@ impl Runs {
     /// The others around a run, in its direction.
     fn close(&self, i: usize) -> Vec<usize> {
         let r = &self.all[i];
-        let around = self.places.within(grown(place(r), 2.2 * r.size));
+        let around = self.places.within(grown(place(r), WIDEST * r.size));
         around
             .into_iter()
             .filter(|k| *k != i && !self.gone[*k] && self.all[*k].same_way(r))
@@ -175,12 +153,15 @@ impl Runs {
     }
 
     /// Puts two texts above each other together: a fraction, or the limits of a size.
-    fn put(&mut self, up: usize, down: usize, bar: &Bar) -> bool {
-        let is_bar = !matches!(bar, Bar::None);
-        let host = self.host(up, down, !is_bar);
-        let ends_in_digit = |r: &Run| r.text.ends_with(|c: char| c.is_ascii_digit());
-        if is_bar && host.is_some_and(|h| !ends_in_digit(&self.all[h])) {
-            return false;
+    fn put(&mut self, up: usize, down: usize, what: &What) -> bool {
+        let is_signed = matches!(what, What::Signed);
+        let mut host = self.host(up, down, is_signed);
+        let ends = |h: usize, p: &Pattern| p.is(&self.all[h].text);
+        match what {
+            What::Fraction { .. } if host.is_some_and(|h| !ends(h, &ENDS_DIGIT)) => return false,
+            // 60 and then 60.1 over 59.9 are two texts: one number is never written into another one.
+            What::Pair if host.is_some_and(|h| ends(h, &ENDS_NUMBER)) => host = None,
+            _ => {}
         }
         let (a, b) = (self.all[up].clone(), self.all[down].clone());
         let em = a.size;
@@ -189,29 +170,33 @@ impl Runs {
         let target = host.unwrap_or(up);
         self.gone[up] |= host.is_some();
         let r = &mut self.all[target];
+        r.from.extend(b.from);
         if host.is_some() {
             r.from.extend(a.from);
         }
-        r.from.extend(b.from);
-        if is_bar {
-            r.crossed = matches!(bar, Bar::Crossed);
-            let fraction = format!("{}/{}", a.text, b.text);
-            r.text = match host {
-                Some(_) => format!("{} {fraction}", r.text),
-                None => fraction,
-            };
-        } else if host.is_some() {
-            r.limits = Some([a.text, b.text]);
-        } else {
+        let before = host.map(|_| r.text.clone());
+        match (what, before) {
+            (What::Fraction { crossed }, before) => {
+                r.crossed = *crossed;
+                let before = before.map_or(String::new(), |t| t + " ");
+                r.text = format!("{before}{}/{}", a.text, b.text);
+            }
+            (What::Signed, Some(_)) => r.limits = Some([a.text, b.text]),
             // The number that they belong to stands farther away.
-            r.text = format!("{} {}", a.text, b.text);
+            (What::Signed, None) => r.text = format!("{} {}", a.text, b.text),
+            (What::Pair, before) => {
+                r.text = before.unwrap_or_default() + &a.text;
+                let number = a.text.trim_start_matches(['Ø', ' ']);
+                r.pair = Some([number.into(), b.text]);
+                r.vague = a.vague;
+            }
         }
         if host.is_none() {
             (r.x0, r.y) = (x0, (a.y + b.y) / 2.0);
         }
         (r.x1, r.low, r.high) = (x1, b.y - 0.1 * em, a.y + 0.8 * em);
         r.stacked = true;
-        if is_bar || host.is_some() {
+        if !is_signed || host.is_some() {
             self.behind(target, em);
         }
         true
@@ -228,16 +213,18 @@ impl Runs {
             self.gone[n] = true;
             let more = self.all[n].clone();
             let r = &mut self.all[target];
-            r.text = format!("{} {}", r.text, more.text);
+            r.after = Some(more.text);
             r.x1 = more.x1;
             r.from.extend(more.from);
         }
     }
 }
 
-pub fn stack(all: Vec<Run>, ground: &Ground) -> Vec<Run> {
+pub fn stack(mut all: Vec<Run>, ground: &Ground) -> Vec<Run> {
+    let limits = limits_of(&all, ground);
     let mut places = Near::new(&ground.work);
-    for (i, r) in all.iter().enumerate() {
+    for (i, (r, vague)) in all.iter_mut().zip(limits.vague).enumerate() {
+        r.vague = vague;
         places.add(i, place(r));
     }
     let gone = vec![false; all.len()];
@@ -256,75 +243,34 @@ pub fn stack(all: Vec<Run>, ground: &Ground) -> Vec<Run> {
             let (a, b) = (&runs.all[up], &runs.all[down]);
             let (em, away) = (a.size, a.y - b.y);
             let least = (a.x1 - a.x0).min(b.x1 - b.x0);
-            if !(0.6 * em..=2.2 * em).contains(&away)
+            let is_pair = limits.pairs.get(&up) == Some(&down);
+            if away < 0.6 * em
+                || (away > 2.0 * em && !is_pair)
                 || over(a, b) < 0.5 * least
                 || (a.size - b.size).abs() > 0.2 * em
                 || b.stacked
             {
                 continue;
             }
-            let both =
-                signed && is_signed(&b.text) && [a, b].iter().any(|r| r.text.contains(['+', '-']));
+            let has_sign = [a, b].iter().any(|r| r.text.contains(['+', '-']));
             let bar = match (whole_number(&a.text), whole_number(&b.text)) {
                 (Some(top), Some(bottom)) if top < bottom && away < 1.7 * em => {
                     bar_of(ground, a, b)
                 }
                 _ => Bar::None,
             };
-            let is_bar = !matches!(bar, Bar::None);
-            if (is_bar || (both && away <= 2.0 * em)) && runs.put(up, down, &bar) {
+            let what = match bar {
+                Bar::Clear => What::Fraction { crossed: false },
+                Bar::Crossed => What::Fraction { crossed: true },
+                Bar::None if signed && is_signed(&b.text) && has_sign => What::Signed,
+                Bar::None if is_pair => What::Pair,
+                Bar::None => continue,
+            };
+            if runs.put(up, down, &what) {
                 break;
-            }
-            if !is_bar && !both && alike(&runs.all[up], &runs.all[down]) {
-                let texts = [up, down].map(|i| runs.all[i].text.clone());
-                let [first, second] = texts;
-                runs.all[up].twin.get_or_insert(second);
-                runs.all[down].twin.get_or_insert(first);
             }
         }
     }
     let kept = runs.all.into_iter().zip(runs.gone);
-    let mut out: Vec<Run> = kept.filter(|(_, gone)| !gone).map(|(r, _)| r).collect();
-    zeros(&mut out);
-    out
-}
-
-/// Could these two be the upper and the lower limit of one size, by their texts?
-fn alike(up: &Run, down: &Run) -> bool {
-    let value = |r: &Run| {
-        let number = r.text.trim_start_matches(['Ø', ' ']).replace(',', ".");
-        number.contains('.').then(|| number.parse::<f64>().ok())?
-    };
-    let pair = value(up).zip(value(down));
-    pair.is_some_and(|(a, b)| (a - b).abs() < 0.1 * a)
-}
-
-/// A 0 right above or below a limit is a limit too and never a size.
-fn zeros(runs: &mut [Run]) {
-    let has_limit = |r: &Run| {
-        let mut before = None;
-        let signed = r.text.chars().filter(|c| *c != ' ').any(|c| {
-            let after = matches!(before, Some('+' | '-'));
-            before = Some(c);
-            after && (c.is_ascii_digit() || matches!(c, '.' | ','))
-        });
-        r.limits.is_some() || signed
-    };
-    let nil: Vec<usize> = (0..runs.len())
-        .filter(|i| is_nil(&runs[*i].text) && !runs[*i].stacked)
-        .filter(|i| {
-            let r = &runs[*i];
-            runs.iter().any(|o| {
-                let away = (o.y - r.y).abs();
-                away > 0.5 * r.size
-                    && away < 2.2 * r.size
-                    && over(o, r) > 0.0
-                    && o.same_way(r)
-                    && has_limit(o)
-            })
-        })
-        .collect();
-    for i in nil {
-        runs[i].nil = true;
-    }
+    kept.filter(|(_, gone)| !gone).map(|(r, _)| r).collect()
 }

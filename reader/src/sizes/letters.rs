@@ -1,5 +1,11 @@
 //! The letters of a text made one kind: signs that different programs write in different ways.
-//! Provenance: port of `tidy` and `strange` in `web/page/read-words.js`, of this repository.
+//! Provenance: port of `tidy`, `strange` and `readable` in `web/page/read-words.js`, of this repository.
+
+use super::pattern::patterns;
+
+patterns! {
+    BOTH_WAYS = new(r"\+ ?/ ?- ?");
+}
 
 /// The different letters for one sign become one, and spaces single.
 pub fn tidy(text: &str) -> String {
@@ -13,21 +19,22 @@ pub fn tidy(text: &str) -> String {
     };
     let words: Vec<&str> = text.split_whitespace().collect();
     let mut out: String = words.join(" ").chars().map(one).collect();
-    let signs = [
-        ("''", "\""),
-        ("+ / - ", "±"),
-        ("+ / -", "±"),
-        ("+/- ", "±"),
-        ("+/-", "±"),
-        ("%%c", "Ø"),
-        ("%%C", "Ø"),
-        ("%%d", "°"),
-        ("%%D", "°"),
-        ("%%p", "±"),
-        ("%%P", "±"),
-    ];
-    for (from, to) in signs {
-        out = out.replace(from, to);
+    out = out.replace("''", "\"");
+    if out.contains('+') {
+        out = BOTH_WAYS.replaced(&out, |_| "±".into());
+    }
+    if out.contains("%%") {
+        let signs = [
+            ("%%c", "Ø"),
+            ("%%C", "Ø"),
+            ("%%d", "°"),
+            ("%%D", "°"),
+            ("%%p", "±"),
+            ("%%P", "±"),
+        ];
+        for (from, to) in signs {
+            out = out.replace(from, to);
+        }
     }
     out.trim().to_string()
 }
@@ -44,9 +51,16 @@ pub fn upper(text: &str) -> String {
     text.chars().map(one).collect()
 }
 
+fn is_strange(c: char) -> bool {
+    matches!(c, '\u{e000}'..='\u{f8ff}' | '\u{fffd}' | '\0'..='\u{8}' | '\u{e}'..='\u{1f}')
+}
+
 /// A letter that no person can read here.
 pub fn strange(text: &str) -> bool {
-    text.chars().any(
-        |c| matches!(c, '\u{e000}'..='\u{f8ff}' | '\u{fffd}' | '\0'..='\u{8}' | '\u{e}'..='\u{1f}'),
-    )
+    text.chars().any(is_strange)
+}
+
+pub fn readable(text: &str) -> String {
+    let one = |c: char| if is_strange(c) { '?' } else { c };
+    text.chars().map(one).collect()
 }

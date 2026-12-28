@@ -2,15 +2,22 @@
 //! scales and marks of the surface. Their numbers are no sizes; each is kept with the reason.
 //! Provenance: port of `web/page/read-sheet.js`, of this repository.
 
-use super::geometry::{Area, box_of, grown, holds};
-use super::grids::{grids, rim_of};
+use super::blocks::{Parts, parts};
+use super::geometry::{Area, holds};
 use super::ground::Ground;
 use super::letters::upper;
 use super::marks::{at_check, at_surface, in_circle, in_hexagon, stacked_scale};
-use super::phrases::{has_phrase, is_title};
+use super::pattern::patterns;
 use super::run::Run;
-use super::scan::Scan;
+use super::said::{Said, scale_of};
 use crate::shapes::Point;
+
+patterns! {
+    /// NOTES: and "1. DEBURR ALL EDGES", but not 4 HOLES.
+    NOTE = any_case(r"^(?:NOTES?:?|\d{{1,2}}[.)] )");
+    WORD = any_case(r"[A-Z]{{3}}");
+    COUNTED = any_case(r"HOLES|PLACES|PLCS");
+}
 
 /// Why a text is no size.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -27,16 +34,30 @@ pub enum Why {
     Strange,
     /// The same size in another unit: it went into the size beside it.
     Second,
+    /// A size beside it has taken it.
+    Joined,
+    /// A tolerance that stands at no size, or as near to two.
+    Tolerance,
 }
 
-/// A scale in words: `of` on the paper for `to` of the part.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Said {
-    pub of: f64,
-    pub to: f64,
-    pub text: String,
-    /// 1/2 can be a scale, and also the first of two sheets.
-    slash: bool,
+impl Why {
+    pub fn said(self) -> &'static str {
+        match self {
+            Self::Title => "in the title block",
+            Self::Table => "in a table",
+            Self::Zone => "at the edge of the sheet",
+            Self::Frame => "in a tolerance frame",
+            Self::Scale => "a scale",
+            Self::Letter => "alone in a circle",
+            Self::Flag => "in a hexagon",
+            Self::Finish => "at a surface sign",
+            Self::Note => "a note",
+            Self::Strange => "a letter of it cannot be read",
+            Self::Second => "the same size in another unit",
+            Self::Joined => "taken by a size beside it",
+            Self::Tolerance => "a tolerance that belongs to no size for sure",
+        }
+    }
 }
 
 pub struct Sheet {
@@ -45,12 +66,14 @@ pub struct Sheet {
     pub tables: Vec<Area>,
     pub rim: Option<Area>,
     pub scale: Option<Said>,
+    /// Those that stand beside a single view.
+    pub views: Vec<Said>,
     /// Scales that do not agree: none of them is taken.
     pub unsure: Vec<String>,
     turn: [f64; 2],
 }
 
-fn turned([cos, sin]: [f64; 2], [x, y]: Point) -> Point {
+pub fn turned([cos, sin]: [f64; 2], [x, y]: Point) -> Point {
     [x * cos - y * sin, x * sin + y * cos]
 }
 
@@ -78,164 +101,6 @@ pub fn way_of(ground: &Ground) -> f64 {
     best.map_or(0.0, |b| b.2 / b.1)
 }
 
-pub fn scale_of(text: &str) -> Option<Said> {
-    let up = upper(text);
-    let said = |to| Said {
-        of: 1.0,
-        to,
-        text: text.trim().into(),
-        slash: false,
-    };
-    if ["FULL SIZE", "FULL SCALE"]
-        .iter()
-        .any(|w| has_phrase(&up, w))
-    {
-        return Some(said(1.0));
-    }
-    if ["HALF SIZE", "HALF SCALE"]
-        .iter()
-        .any(|w| has_phrase(&up, w))
-    {
-        return Some(said(2.0));
-    }
-    let number = |s: &mut Scan| {
-        let whole = s.digits()?;
-        let part = s.maybe(|s| s.any(".").and_then(|_| s.digits()));
-        Some(part.map_or(whole.clone(), |p| format!("{whole}.{p}")))
-    };
-    let read = |rest: &str| {
-        let mut s = Scan::new(rest);
-        s.space();
-        let _ = s.any(":=");
-        s.space();
-        let _ = s.any("(");
-        let of = number(&mut s)?;
-        s.space();
-        let slash = s.any(":/")? == '/';
-        s.space();
-        let to = number(&mut s)?;
-        let _ = s.any(")");
-        let ends = s.peek().is_none_or(|c| " ,;".contains(c));
-        let (n, m): (f64, f64) = (of.parse().ok()?, to.parse().ok()?);
-        (ends && n > 0.0 && m > 0.0).then(|| Said {
-            of: n,
-            to: m,
-            text: format!("{of}:{to}"),
-            slash,
-        })
-    };
-    let words = up.rmatch_indices("SCALE").map(|(i, w)| &up[i + w.len()..]);
-    let named = words.filter_map(read).next();
-    named
-        .map(|s| Said { slash: false, ..s })
-        .or_else(|| read(&up).filter(|_| up.starts_with(|c: char| c.is_ascii_digit() || c == '(')))
-}
-
-struct Parts {
-    title: Vec<Area>,
-    flats: Vec<Area>,
-    tables: Vec<Area>,
-    rim: Option<Area>,
-    all: Area,
-    size: [f64; 2],
-}
-
-impl Parts {
-    /// A block with steps: what has no line of the block above it stands in the free corner beside it.
-    fn in_title(&self, at: Point) -> bool {
-        self.title.iter().any(|b| holds(*b, at, 1.0))
-            && (self.flats.is_empty()
-                || self
-                    .flats
-                    .iter()
-                    .any(|f| f[0] - 1.0 < at[0] && f[2] + 1.0 > at[0] && f[1] < at[1] + 1.0))
-    }
-
-    fn at_edge(&self, at: Point) -> bool {
-        match self.rim {
-            Some(rim) => !holds(rim, at, -0.2),
-            None => !holds(self.all, at, -0.035 * self.size[0].min(self.size[1])),
-        }
-    }
-}
-
-fn joined(list: &[Area]) -> Area {
-    let ends = |b: &Area| [[b[0], b[1]], [b[2], b[3]]];
-    box_of(&list.iter().flat_map(ends).collect::<Vec<_>>())
-}
-
-fn parts(runs: &[Run], ground: &Ground, turn: [f64; 2]) -> Parts {
-    let up = |p: Point| turned(turn, p);
-    let (w, h) = (ground.width, ground.height);
-    let all = box_of(&[[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]].map(up));
-    let size = [all[2] - all[0], all[3] - all[1]];
-    let words: Vec<(&Run, Point, bool)> = runs
-        .iter()
-        .map(|r| (r, up(r.middle()), is_title(&r.text)))
-        .collect();
-    let lines: Vec<[Point; 2]> = ground.lines.iter().map(|l| l.ends.map(up)).collect();
-    let rim = rim_of(&lines, all, size);
-    // The pieces of the sheet's frame touch the title block, and would make one group of both.
-    let rimmed = |[a, b]: &[Point; 2]| {
-        [0, 1].into_iter().any(|i| {
-            let edge = 0.06 * size[i];
-            (a[i] - b[i]).abs() < 0.4 && (a[i] < all[i] + edge || a[i] > all[i + 2] - edge)
-        })
-    };
-    let free: Vec<[Point; 2]> = lines.into_iter().filter(|l| !rimmed(l)).collect();
-    let (mut title, mut tables, mut flats) = (Vec::new(), Vec::new(), Vec::new());
-    for g in grids(&free, size) {
-        let b = g.area;
-        if (b[2] - b[0]) * (b[3] - b[1]) > 0.45 * size[0] * size[1] {
-            continue;
-        }
-        let inside: Vec<_> = words.iter().filter(|x| holds(b, x.1, 1.0)).collect();
-        if inside.iter().filter(|x| x.2).count() >= 2 {
-            title.push(b);
-            flats.extend(g.flats);
-        } else if g.rows >= 4 && g.posts >= 3 && inside.len() >= 6 {
-            tables.push(b);
-        }
-    }
-    // What lies between a title block and the sheet's frame belongs to it.
-    for b in &mut title {
-        for i in 0..4 {
-            if let Some(rim) = rim.filter(|rim| (b[i] - rim[i]).abs() < 0.07 * size[i % 2]) {
-                b[i] = if i < 2 {
-                    b[i].min(rim[i])
-                } else {
-                    b[i].max(rim[i])
-                };
-            }
-        }
-    }
-    // A title block can be made of pieces that do not touch.
-    let is_low = |b: &&Area| b[3] > all[1] + 0.72 * size[1];
-    let low: Vec<Area> = title.iter().filter(is_low).copied().collect();
-    if low.len() > 1 {
-        title.push(joined(&low));
-    }
-    if title.is_empty() {
-        // No lines around it: the words themselves, when enough of them stand together in a lower corner.
-        let near = words
-            .iter()
-            .filter(|x| x.2 && x.1[1] > all[1] + 0.7 * size[1]);
-        let near: Vec<&Run> = near.map(|x| x.0).collect();
-        if near.len() >= 3 {
-            let corners: Vec<Point> = near.iter().flat_map(|r| r.corners(0.0).map(up)).collect();
-            title.push(grown(box_of(&corners), 6.0));
-        }
-    }
-    Parts {
-        title,
-        flats,
-        tables,
-        rim,
-        all,
-        size,
-    }
-}
-
 /// Is the frame around this run surely one of a tolerance: no words in the first cell, and a number in the second one?
 fn is_tolerance(r: &Run, runs: &[Run]) -> bool {
     let Some(f) = r.frame.as_ref().filter(|f| f.cells() > 1) else {
@@ -258,24 +123,6 @@ fn is_label(text: &str) -> bool {
     let inner = text.trim_start_matches('(').trim_end_matches(')');
     let inner = inner.trim_start_matches('-').trim_end_matches('-');
     (1..=2).contains(&inner.len()) && inner.bytes().all(|c| c.is_ascii_uppercase())
-}
-
-/// NOTES: and "1. DEBURR ALL EDGES", but not 4 HOLES.
-fn is_note(up: &str) -> bool {
-    let mut s = Scan::new(up);
-    let numbered =
-        s.digits().is_some_and(|n| n.len() < 3) && s.any(".)").is_some() && s.any(" ").is_some();
-    let mut letters = 0;
-    let word = up.chars().any(|c| {
-        letters = if c.is_ascii_uppercase() {
-            letters + 1
-        } else {
-            0
-        };
-        letters == 3
-    });
-    let counted = ["HOLES", "PLACES", "PLCS"].iter().any(|w| up.contains(w));
-    (numbered || up.starts_with("NOTE")) && word && !counted
 }
 
 fn why(
@@ -314,7 +161,7 @@ fn why(
         Why::Flag
     } else if r.text.len() <= 4 && digits(".") && (at_check(ground, r) || at_surface(ground, r)) {
         Why::Finish
-    } else if is_note(&upper(&r.text)) || r.size < 1.0 {
+    } else if (NOTE.is(&r.text) && WORD.is(&r.text) && !COUNTED.is(&r.text)) || r.size < 1.0 {
         Why::Note
     } else {
         return None;
@@ -346,6 +193,7 @@ pub fn sheet_of(ground: &Ground, runs: &[Run]) -> Sheet {
         tables: parts.tables,
         rim: parts.rim,
         scale: None,
+        views: Vec::new(),
         unsure: Vec::new(),
         turn,
     };
@@ -371,6 +219,10 @@ pub fn sheet_of(ground: &Ground, runs: &[Run]) -> Sheet {
     let scale = one(&in_block)
         .or_else(|| one(&block))
         .or_else(|| one(&named).filter(|_| block.is_empty()));
+    let views = found
+        .iter()
+        .filter(|f| f.3 && !f.2 && Some(&f.0) != scale.as_ref());
+    let views = views.map(|f| f.0.clone()).collect();
     let asked = [in_block, block, named].into_iter().find(|l| !l.is_empty());
     let mut unsure: Vec<String> = Vec::new();
     for s in asked.filter(|_| scale.is_none()).unwrap_or_default() {
@@ -380,6 +232,7 @@ pub fn sheet_of(ground: &Ground, runs: &[Run]) -> Sheet {
     }
     Sheet {
         scale,
+        views,
         unsure,
         ..sheet
     }

@@ -1,20 +1,24 @@
 //! Gives each size its place. When two places are as good, the one that fits the scale wins, once it is known.
 //! Provenance: port of `assign` and `shifted` in `web/page/read-join.js`, of this repository.
 
+use super::angles::FanId;
 use super::join::{Candidate, Drawn, Item, Place};
+use crate::shapes::distance;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-/// What only one size can have: an arrow with its line, or a dimension line.
+/// What only one size can have: an arrow with its line, a dimension line, or the round line of an angle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Key {
     Arrow(usize),
     Pair(usize),
+    Fan(FanId),
 }
 
 pub fn key(drawn: &Drawn, place: &Place) -> Key {
-    match (place.leader, place.pair) {
-        (Some(l), _) => Key::Arrow(drawn.leaders[l].arrow),
-        (None, p) => Key::Pair(p.unwrap_or(usize::MAX)),
+    match (place.turn, place.leader, place.pair) {
+        (Some(t), _, _) => Key::Fan(t.id),
+        (_, Some(l), _) => Key::Arrow(drawn.leaders[l].arrow),
+        (_, None, p) => Key::Pair(p.unwrap_or(usize::MAX)),
     }
 }
 
@@ -50,7 +54,8 @@ pub fn assign(
 ) -> Done {
     let misfit = |c: &Candidate| {
         let main = &items[c.item].main;
-        per_point.zip(main.value).is_some_and(|(scale, value)| {
+        let scale = per_point.filter(|_| c.place.turn.is_none());
+        scale.zip(main.value).is_some_and(|(scale, value)| {
             let long = drawn.length_of(main.sort, &c.place) * scale;
             (long - value).abs() > (0.02 * value).max(1.5 * scale)
         })
@@ -89,7 +94,11 @@ pub fn assign(
         let is_taken = taken.contains_key(&k);
         match done.get_mut(item) {
             Some(mine) if !is_taken => {
-                mine.next.get_or_insert(c.score);
+                // The same two ends found in two ways are no second place.
+                let both = c.place.turn.zip(mine.place.turn);
+                if both.is_none_or(|(a, b)| distance(a.centre, b.centre) > 3.0) {
+                    mine.next.get_or_insert(c.score);
+                }
             }
             Some(_) => {}
             None if is_taken => lost.push((*item, *c)),

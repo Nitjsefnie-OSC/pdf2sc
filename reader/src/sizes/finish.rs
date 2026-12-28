@@ -2,14 +2,17 @@
 //! Provenance: port of `finish`, `pointsOf` and `doubted` in `web/page/read.js` and of `web/page/read-count.js`, of this
 //! repository.
 
+use super::angles::sides;
+use super::areas::Sheet;
 use super::assign::Got;
 use super::doubt::Doubt;
 use super::geometry::{middle, round};
 use super::ground::Ground;
 use super::join::{Drawn, Item, Place};
 use super::leaders::{Circle, on_circle};
+use super::reading::{Reading, Sort};
 use super::scale::is_off;
-use super::words::{Reading, Sort};
+use super::times::Counts;
 use super::{Kind, Size};
 use crate::shapes::{Point, distance};
 
@@ -28,9 +31,11 @@ pub fn is_stray(
     let (Some(place), Some(value)) = (place, main.value) else {
         return true;
     };
-    main.loose
+    value == 0.0
+        || main.loose
         || (main.sort == Sort::Length && place.circle.is_some())
-        || per_point.is_some_and(|s| is_off(value, drawn.length_of(main.sort, place), s))
+        || (place.turn.is_none()
+            && per_point.is_some_and(|s| is_off(value, drawn.length_of(main.sort, place), s)))
 }
 
 /// The circle of a round size at its place. A shaft from its side: the one that has the dimension line as its diameter.
@@ -55,9 +60,11 @@ fn circle_of(place: &Place, drawn: &Drawn) -> Option<(Circle, Point)> {
     Some((own, d.p))
 }
 
-/// The two ends of a length, or three points on a circle; none when they are not all on this page.
+/// The two ends of a length, three points on a circle, or the corner of an angle with a point on each side; none when they are not all on this page.
 fn points_of(kind: Kind, place: &Place, drawn: &Drawn, ground: &Ground) -> Vec<Point> {
-    let points = if kind == Kind::Length {
+    let points = if let Some(turn) = place.turn {
+        vec![turn.centre, turn.tips[0], turn.tips[1]]
+    } else if kind == Kind::Length {
         let pair = place.pair.map(|p| &drawn.pairs[p]);
         pair.map_or(Vec::new(), |d| vec![d.p, d.q])
     } else {
@@ -87,21 +94,74 @@ fn other_circle(main: &Reading, place: &Place, drawn: &Drawn, scale: f64) -> Opt
     })
 }
 
-pub fn finish(
-    item: &Item,
-    got: Option<&Got>,
-    drawn: &Drawn,
-    ground: &Ground,
-    per_point: Option<f64>,
-) -> (Size, Option<(Point, f64)>) {
+/// What the page as a whole says about its sizes.
+pub struct Whole<'a> {
+    pub drawn: &'a Drawn,
+    pub ground: &'a Ground,
+    pub sheet: &'a Sheet,
+    pub per_point: Option<f64>,
+    pub counts: Counts<'a>,
+}
+
+impl Whole<'_> {
+    /// A single view with a scale of its own, which this size fits.
+    fn view(&self, value: f64, long: f64) -> Option<String> {
+        let per_point = self.per_point?;
+        let own = self.sheet.scale.as_ref().map_or(1.0, |s| s.of / s.to);
+        let mut views = self.sheet.views.iter();
+        let view = views.find(|v| !is_off(value, long, per_point * own * v.to / v.of))?;
+        Some(format!(
+            "It fits the scale {}, which stands beside one view.",
+            view.text
+        ))
+    }
+
+    /// Whether the size fits its place, which can become another one here.
+    fn fits(&self, main: &mut Reading, place: &mut Place) -> Option<bool> {
+        let value = main.value?;
+        if let Some(turn) = &mut place.turn {
+            let (tips, fits) = sides(&self.drawn.fans, turn, value);
+            turn.tips = tips;
+            return Some(fits);
+        }
+        let scale = self.per_point?;
+        let long = self.drawn.length_of(main.sort, place);
+        if !is_off(value, long, scale) {
+            return Some(true);
+        }
+        if let Some(same) = other_circle(main, place, self.drawn, scale) {
+            place.circle = Some(same);
+            main.doubt(Doubt::OtherCircle);
+            return Some(true);
+        }
+        main.told.extend(self.view(value, long));
+        Some(false)
+    }
+
+    /// Whether the number before an X is a count, or the other side of a slot.
+    fn times(&self, main: &mut Reading, got: Option<&Got>) {
+        let Some(either) = main.either.clone() else {
+            return;
+        };
+        let clear = got.filter(|g| g.next.is_none() && !g.moved && !g.pushed);
+        if !clear.is_some_and(|g| self.counts.is_count(main, &g.place)) {
+            main.doubt(Doubt::TimesOrBy(either.n, either.number));
+            main.others.push(either.n.to_string());
+        }
+    }
+}
+
+/// The size of an item, and the circle that it stands at.
+pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(Point, f64)>) {
     let Item { run: r, main, .. } = item;
+    let mut main = main.clone();
     let mut kind = match main.sort {
         Sort::Radius => Kind::Radius,
         Sort::Diameter => Kind::Diameter,
+        Sort::Angle => Kind::Angle,
         _ => Kind::Length,
     };
-    let mut main = main.clone();
-    let mut text = main.text.clone();
+    whole.times(&mut main, got);
     let (mut points, mut fits, mut round_at) = (Vec::new(), None, None);
     if let Some(got) = got {
         let mut place = got.place;
@@ -114,21 +174,16 @@ pub fn finish(
         }
         if kind == Kind::Length && place.circle.is_some() {
             kind = Kind::Diameter;
-            text = format!("Ø{text}");
+            if place.pair.is_none() {
+                main.others.push(format!("R{}", main.text));
+            }
+            main.text.insert(0, 'Ø');
             main.doubt(Doubt::NoSign);
         }
-        if let (Some(scale), Some(value)) = (per_point, main.value) {
-            let mut fit = !is_off(value, drawn.length_of(main.sort, &place), scale);
-            if !fit && let Some(same) = other_circle(&main, &place, drawn, scale) {
-                place.circle = Some(same);
-                fit = true;
-                main.doubt(Doubt::OtherCircle);
-            }
-            fits = Some(fit);
-        }
-        points = points_of(kind, &place, drawn, ground);
+        fits = whole.fits(&mut main, &mut place);
+        points = points_of(kind, &place, whole.drawn, whole.ground);
         if kind == Kind::Diameter && !points.is_empty() {
-            round_at = circle_of(&place, drawn).map(|(c, _)| (c.centre, c.radius));
+            round_at = circle_of(&place, whole.drawn).map(|(c, _)| (c.centre, c.radius));
         }
     }
     if points.is_empty() {
@@ -142,17 +197,25 @@ pub fn finish(
     if r.crossed {
         main.doubt(Doubt::CrossedBar);
     }
+    if !r.vague.is_empty() {
+        main.doubt(Doubt::MaybeLimits(r.vague.clone()));
+    }
     let size = Size {
         kind,
-        text,
+        text: main.text,
         value: main.value,
+        tolerance: main.tolerance,
         count: main.count,
+        others: main.others,
+        words: main.words,
         points,
         fits,
         reference: main.reference,
         basic: r.frame.as_ref().is_some_and(|f| f.cells() == 1),
         doubts: main.doubts,
-        corners: r.corners(0.0).map(round),
+        told: main.told,
+        alike: Vec::new(),
+        corners: item.own.unwrap_or_else(|| r.corners(0.0).map(round)),
         at: round(r.middle()),
     };
     (size, round_at)
@@ -180,16 +243,23 @@ pub fn count_circles(sizes: &mut [Size], at: &[Option<(Point, f64)>], circles: &
     for g in groups {
         let found = whole.iter().filter(|c| like(c, whole[g[0].1])).count();
         // Two texts at one circle speak of the same holes.
-        let said = |own: usize| {
+        let count_at = |own: usize| {
             let all = g.iter().filter(|x| x.1 == own);
             all.map(|x| sizes[x.0].count as usize).max().unwrap_or(0)
         };
         let mut owns: Vec<usize> = g.iter().map(|x| x.1).collect();
         owns.sort_unstable();
         owns.dedup();
-        let said = owns.into_iter().map(said).sum();
-        if said != found {
-            for (i, _) in &g {
+        let said = owns.iter().map(|own| count_at(*own)).sum();
+        let free = whole.iter().enumerate();
+        let free = free.filter(|(k, c)| like(c, whole[g[0].1]) && !owns.contains(k));
+        let free: Vec<Point> = free.map(|(_, c)| round(c.centre)).collect();
+        for (i, _) in &g {
+            // With several callouts of one size it is only known which circles belong to which when the numbers say so.
+            if owns.len() == 1 || free.len() + 1 == sizes[*i].count as usize {
+                sizes[*i].alike.clone_from(&free);
+            }
+            if said != found {
                 sizes[*i].doubts.push(Doubt::Circles { said, found });
             }
         }

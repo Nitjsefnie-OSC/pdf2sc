@@ -1,13 +1,36 @@
 //! Puts the texts of a page together as a person sees them: pieces on one line, and the signs that are drawn beside them.
-//! Provenance: port of `runsOf`, `join`, `cells` and `posts` in `web/page/read-texts.js`, of this repository.
+//! Provenance: port of `runsOf`, `join`, `append`, `cells` and `posts` in `web/page/read-texts.js`, of this repository.
 
 use super::boxes::{Frame, frame};
 use super::brackets::{Bracket, ring, set_aside};
 use super::geometry::{Area, box_of};
 use super::ground::Ground;
+use super::level::{cut, zeros};
 use super::sign::{Sign, sign_in};
 use super::stack::stack;
 use crate::shapes::Point;
+
+/// One of the texts that a run was put together from.
+#[derive(Clone, Debug)]
+pub struct Piece {
+    pub text: String,
+    pub x0: f64,
+    pub x1: f64,
+    pub size: f64,
+    pub from: Vec<usize>,
+}
+
+impl Piece {
+    pub fn of(r: &Run) -> Self {
+        Self {
+            text: r.text.clone(),
+            x0: r.x0,
+            x1: r.x1,
+            size: r.size,
+            from: r.from.clone(),
+        }
+    }
+}
 
 /// A row of letters with its own axes: x along the letters, y up.
 #[derive(Clone, Debug)]
@@ -32,8 +55,16 @@ pub struct Run {
     pub stacked: bool,
     /// A line runs through the bar of its fraction.
     pub crossed: bool,
-    /// Another number close above or below, which can be the second limit of the same size.
-    pub twin: Option<String>,
+    /// The two limits of one size, the upper one first.
+    pub pair: Option<[String; 2]>,
+    /// What stands behind its limits.
+    pub after: Option<String>,
+    /// Other numbers close to it, which can be limits of the same size.
+    pub vague: Vec<String>,
+    /// Empty: it is one text.
+    pub pieces: Vec<Piece>,
+    /// The row that it was cut from.
+    pub whole: Option<String>,
     /// A 0 at a limit: never a size.
     pub nil: bool,
 }
@@ -118,11 +149,23 @@ fn run(ground: &Ground, i: usize) -> Run {
         row: None,
         stacked: false,
         crossed: false,
-        twin: None,
+        pair: None,
+        after: None,
+        vague: Vec::new(),
+        pieces: Vec::new(),
+        whole: None,
         nil: false,
     };
     let [x0, y] = out.local(t.at);
     (out.x0, out.x1, out.y) = (x0, x0 + t.width, y);
+    let pieces = t.parts.iter().map(|p| Piece {
+        text: p.text.trim().to_string(),
+        x0: x0 + p.from,
+        x1: x0 + p.to,
+        size: p.height,
+        from: vec![i],
+    });
+    out.pieces = pieces.collect();
     (out.low, out.high) = (y - 0.1 * t.height, y + 0.8 * t.height);
     out
 }
@@ -164,6 +207,7 @@ fn cells(ground: &Ground, r: Run) -> Vec<Run> {
         text,
         x0: if i > 0 { at[i - 1] + e } else { r.x0 },
         x1: if i < last { at[i] - e } else { r.x1 },
+        pieces: Vec::new(),
         ..r.clone()
     })
     .collect()
@@ -196,6 +240,13 @@ fn join(row: Vec<Run>, ground: &Ground) -> Vec<Run> {
             out.push(r);
             continue;
         }
+        if last.pieces.is_empty() {
+            last.pieces.push(Piece::of(last));
+        }
+        if r.pieces.is_empty() {
+            last.pieces.push(Piece::of(&r));
+        }
+        last.pieces.extend(r.pieces.iter().cloned());
         match sign {
             Sign::None if gap > 0.13 * last.size => last.text.push(' '),
             Sign::None => {}
@@ -290,8 +341,13 @@ pub fn runs_of(ground: &mut Ground) -> Vec<Run> {
         first(ground, r);
         degree(ground, r);
     }
-    let mut out = stack(all, ground);
+    let mut out = stack(cut(all, ground), ground);
+    zeros(&mut out);
     for r in &mut out {
+        // One sign before two limits stands at the middle of both.
+        if r.pair.is_some() && !r.text.starts_with('Ø') {
+            first(ground, r);
+        }
         r.frame = frame(ground, r);
         r.bracket = ring(r, ground);
     }

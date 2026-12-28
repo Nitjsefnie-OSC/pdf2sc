@@ -44,6 +44,8 @@ pub struct Page {
     pub images: usize,
     /// Comments, stamps and form fields that lie on the page. Their own texts are in none of the others.
     pub comments: Vec<Comment>,
+    /// How many more there are, that are too many or have no place that can be read.
+    pub comments_left: usize,
     /// How many of the lines, arcs and filled shapes may be hidden, or have no place: nobody can say for sure.
     pub unsure: usize,
     /// A font could not be read: texts can be missing.
@@ -106,7 +108,7 @@ impl Page {
         }
     }
 
-    /// The plain sizes of the page, its unit and its scale, each with what is doubtful about it.
+    /// The sizes of the page, its unit, its scale and its title block, each with what is doubtful about it.
     pub fn sizes(&self) -> Result<crate::sizes::Sizes, crate::Refusal> {
         crate::sizes::read(self)
     }
@@ -127,6 +129,11 @@ impl Page {
             on(&mut text.at);
             text.width *= by;
             text.height *= by;
+            for part in &mut text.parts {
+                part.from *= by;
+                part.to *= by;
+                part.height *= by;
+            }
         }
         for comment in &mut self.comments {
             comment.corners.iter_mut().for_each(on);

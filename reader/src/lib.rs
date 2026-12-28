@@ -1,5 +1,5 @@
 //! Reads one page of a PDF drawing: its texts with their places, its lines, arcs and filled shapes, in points of the
-//! page as it is shown, y down, as `web/page/content.js` gives them. `sizes` finds the plain sizes in these
+//! page as it is shown, y down, as `web/page/content.js` gives them. `sizes` finds the sizes in these
 //! (#167). This library knows nothing of SolidCraft, so that the web page and a command line tool can use it.
 //! Provenance: original code on the public interface of hayro-interpret (MIT or Apache-2.0).
 
@@ -16,7 +16,7 @@ mod work;
 
 pub use comments::Comment;
 pub use page::{Page, Pen};
-pub use sight::Text;
+pub use sight::{Part, Text};
 
 use hayro_interpret::hayro_syntax::object::dict::keys::{OCMD, TYPE, USER_UNIT, VE};
 use hayro_interpret::hayro_syntax::object::{Dict, Name, Object};
@@ -145,7 +145,7 @@ impl Drawing {
         let mut context = Context::new(start, area, &cache, self.pdf.xref(), settings);
         interpret_page(page, &mut context, &mut out);
         out.finish();
-        out.comments = comments::comments_of(page.raw(), start);
+        (out.comments, out.comments_left) = comments::comments_of(page.raw(), start);
         // Not before: the rules for lines and letters are for the units that the page was drawn in.
         out.enlarge(unit(page).map_or(1.0, f64::from));
         out.font_missing = font_missing.load(Ordering::Relaxed);

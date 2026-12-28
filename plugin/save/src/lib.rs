@@ -39,6 +39,8 @@ mod ask {
         pub short: String,
         pub whole: String,
         pub mild: bool,
+        /// About all sizes at once. The page asks for the unit itself, so none is.
+        pub of_all: bool,
     }
 
     impl Question {
@@ -47,6 +49,7 @@ mod ask {
                 short: question.into(),
                 whole: whole.into(),
                 mild: false,
+                of_all: false,
             }
         }
     }

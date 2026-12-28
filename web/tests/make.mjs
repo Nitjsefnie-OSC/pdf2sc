@@ -256,6 +256,10 @@ await test("a thickness that a hole contradicts", PHONE, async (h) => {
   await python(h, "web/tests/unused.py");
   for (const deep of [30, 10]) {
     await h.choose(join(h.out, `deep-${deep}.pdf`));
+    if (deep === 10) { // the thickness of the first one is not saved
+      await h.until(`${h.id("ask")}.open`);
+      await h.click("ask-yes");
+    }
     await h.until(`${h.id("view")}.inert`);
     const now = await settled(h);
     assert.match(now, /^How thick is the part\?/);

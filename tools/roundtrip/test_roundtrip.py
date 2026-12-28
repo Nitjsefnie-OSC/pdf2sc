@@ -191,6 +191,19 @@ class WithSolidCraft(unittest.TestCase):
         with self.assertRaisesRegex(LeftOut, "free, ball or ring"):
             load(ball)
 
+    def stepped(self, wide, step):
+        """The texts on the sheet of a block with a step in its side."""
+        shape, spin = load(self.part("step", [own_parts.box(0, 0, 0, 30, wide + step, 10), own_parts.box(30, 0, 0, 30, wide, 10, "join")]))
+        here = pathlib.Path(self.folder.name)
+        return {s["text"] for s in draw(Plan(Needs(shape), spin), "step", here / "a.sc", here / "a.pdf")["sizes"]}
+
+    def test_a_step_that_no_view_shows(self):
+        """It is never drawn as a plain block without a word, also when the step comes out a little less than 0.001 (#99)."""
+        for wide, step in ((17, 0.001), (40, 0.001), (64.1, 0.001), (40, 0.0019)):
+            with self.subTest(wide=wide, step=step), self.assertRaisesRegex(LeftOut, "too small to be seen"):
+                self.stepped(wide, step)
+        self.assertTrue({"40", "40.003"} <= self.stepped(40, 0.003))
+
 
 if __name__ == "__main__":
     unittest.main()

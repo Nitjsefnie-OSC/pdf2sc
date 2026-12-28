@@ -331,11 +331,11 @@ fn a_depth_that_stands_in_no_size_makes_the_bore_a_question() {
         let texts = ["BREAK EDGES", "BORE DEPTH .50"];
         look(json!({"file": file, "texts": texts}).to_string().as_bytes())
     };
-    // One that stands close to a size is only in the doubt about it.
-    let doubt = |text: &str| json!({"0": [format!("\"{text}\" stands near it.")]});
+    // One that stands close to a size is in its words: here the outside of the ring.
     for (text, state) in [("TIEFE 5", "ask"), ("SEE NOTE 2", "can")] {
-        let near = json!({"file": file, "doubts": doubt(text)}).to_string();
-        assert_eq!(look(near.as_bytes())["state"], state, "{text}");
+        let mut near = file.clone();
+        near["dimensions"][1]["words"] = json!(text);
+        assert_eq!(said(&near)["state"], state, "{text}");
     }
     let asks = look_at(&file);
     is(&asks, "ask", "through");

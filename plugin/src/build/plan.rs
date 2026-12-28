@@ -219,11 +219,12 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             (sizes, told) = placed(&views, &all, by)?;
             assumed.extend(told);
             let thick = all.thick.as_ref();
-            let made = prism(&mut views, &sizes, first, hatched, &edges.edges, thick);
+            let views = (views.as_mut_slice(), groups);
+            let made = prism(views, &sizes, first, hatched, &edges.edges, thick);
             made.map_err(hint)?
         }
     };
-    no_word_against(file, &chosen.skip, &draft.assumed)?;
+    no_word_against(file, &chosen.skip, &draft)?;
     for s in &edges.sizes {
         draft.roles.insert(s.size, "chamfer".into());
     }

@@ -102,6 +102,36 @@ fn a_depth_in_a_note_that_nobody_can_place_is_a_question() {
     built(&file, ONLY_END);
 }
 
+/// The reader puts a text to the size that is nearest, and that need not be the hole.
+#[test]
+fn a_depth_that_went_to_another_size_is_a_question() {
+    // The width and the outside of a ring, and its bore, dimensioned a second time.
+    for at in 0..3 {
+        let mut d = ring(None);
+        d.sizes.push(d.sizes[2].clone());
+        assert!(told(&d.file()).contains(ONLY_END));
+        d.sizes[at].words = Some("BORE DEPTH 5");
+        against(&d, "on the drawing stands \"BORE DEPTH 5\"");
+    }
+    // The round of a corner of the plate.
+    let (right, low) = (X + 240.0, Y + 120.0);
+    let mut d = plate();
+    d.solid[1] = [right, Y, right, low - 15.0];
+    d.solid[2] = [right - 15.0, low, X, low];
+    d.arcs
+        .push([right - 15.0, low - 15.0, 15.0, 0.0, TAU / 4.0]);
+    let corner = [right - 15.0, low - 15.0];
+    d.sizes
+        .push(round("radius", 5.0, corner, 15.0, [0.2, 0.7, 1.2]));
+    built(&d.file(), ONLY_END);
+    d.sizes[6].words = Some("5 DEEP");
+    let text = told(&d.file());
+    assert!(text.starts_with("The part cannot be built: "), "{text}");
+    // Not every THRU says that it goes through.
+    let text = told(&ring(Some("NOT THRU")).file());
+    assert!(text.contains("stands \"NOT THRU\""), "{text}");
+}
+
 #[test]
 fn a_hidden_line_that_ends_inside_is_a_question() {
     let floor = [455.0, 201.0, 455.0, 219.0];
@@ -134,17 +164,73 @@ fn hidden_lines_of_other_holes_only_are_a_question() {
     against(&d, "has hidden lines, and the view from ");
 }
 
-/// The view from the right is cut, and its hole is so deep: 440 is its back.
-fn section(to: f64) -> Drawing {
+/// The view from the right is cut, and shows no wall.
+fn hatched() -> Drawing {
     let mut d = plate();
-    d.solid.extend([201.0, 219.0].map(|y| [to, y, 470.0, y]));
-    if to > 440.0 {
-        d.solid.push([to, 201.0, to, 219.0]);
-    }
     let hatch = [160.0, 172.0, 184.0, 228.0, 240.0, 252.0];
     d.thin
         .extend(hatch.map(|y| [445.0, y + 10.0, 465.0, y - 10.0]));
     d
+}
+
+/// The same with the walls of the hole, which is so deep: 440 is its back.
+fn section(to: f64) -> Drawing {
+    let mut d = hatched();
+    d.solid.extend([201.0, 219.0].map(|y| [to, y, 470.0, y]));
+    if to > 440.0 {
+        d.solid.push([to, 201.0, to, 219.0]);
+    }
+    d
+}
+
+const NOT_CUT: &str = "the view from the right is cut through it and shows no wall of it";
+
+#[test]
+fn a_section_through_the_hole_that_shows_no_wall_is_a_question() {
+    // Nothing says where it is cut.
+    built(&hatched().file(), ONLY_END);
+    // The line of the cut goes through the hole, or beside it; and a middle line says nothing about a cut.
+    let cut_at = |x: f64, arrows: bool| {
+        let mut d = hatched();
+        d.chain.push([x, 125.0, x, 295.0]);
+        if arrows {
+            d.thin.extend([125.0, 295.0].map(|y| [x, y, x - 16.0, y]));
+        }
+        d
+    };
+    for x in [MIDDLE[0], MIDDLE[0] + 6.0] {
+        against(&cut_at(x, true), NOT_CUT);
+    }
+    built(&cut_at(X + 120.0, true).file(), ONLY_END);
+    built(&cut_at(MIDDLE[0], false).file(), ONLY_END);
+    // Half a radius beside the middle its walls stand closer together than it is wide. One of them is not enough.
+    let mut d = cut_at(MIDDLE[0] + 4.5, true);
+    let walls = [-7.8, 7.8].map(|off| [440.0, MIDDLE[1] + off, 470.0, MIDDLE[1] + off]);
+    d.solid.push(walls[0]);
+    assert!(told(&d.file()).starts_with("The part cannot be built: "));
+    d.solid.push(walls[1]);
+    built(&d.file(), ONLY_END);
+}
+
+#[test]
+fn the_walls_of_another_hole_say_where_the_section_is_cut() {
+    // The other hole stands above ours, or above and beside it.
+    for (x, mm) in [(MIDDLE[0], 30.0), (280.0, 60.0)] {
+        let mut d = hatched();
+        d.arcs.push([x, 246.0, 9.0, 0.0, TAU]);
+        let other = round("diameter", 6.0, [x, 246.0], 9.0, ALL);
+        d.sizes
+            .extend([other.words("THRU"), down(32.0, Y, 246.0, 70.0)]);
+        if mm != 30.0 {
+            d.sizes.push(across(mm, X, x, 120.0));
+        }
+        d.solid.extend([237.0, 255.0].map(|y| [440.0, y, 470.0, y]));
+        if mm == 30.0 {
+            against(&d, NOT_CUT);
+        } else {
+            built(&d.file(), ONLY_END);
+        }
+    }
 }
 
 #[test]

@@ -57,6 +57,8 @@ struct List {
     all: Vec<Value>,
     doubts: BTreeMap<usize, Vec<Question>>,
     unused: Vec<[String; 2]>,
+    /// What stands at these.
+    lost: Vec<String>,
     unit: &'static str,
     /// Why the unit is not sure. Each number then says so.
     unit_doubt: Option<Question>,
@@ -94,6 +96,8 @@ impl List {
     /// The part is built without a size that cannot be used, when no place of it needs one. It is always said.
     fn unusable(&mut self, size: &Size, why: &str) {
         self.unused.push([short(&size.text, 80), why.into()]);
+        self.lost.push(size.text.clone());
+        self.lost.extend(size.words.iter().cloned());
     }
 
     fn size(&mut self, size: &Size, per_point: Option<f64>) {
@@ -206,6 +210,7 @@ pub fn read_in(
         all: Vec::new(),
         doubts: BTreeMap::new(),
         unused: Vec::new(),
+        lost: Vec::new(),
         unit_doubt: taken.doubt.map(Question::of_all),
         unit: match taken.unit {
             Unit::Mm => "mm",
@@ -249,8 +254,10 @@ pub fn read_in(
         };
         Why::new(why)
     })?;
-    let left = sizes.left.iter().filter(|l| !l.used);
-    file.texts = left.map(|l| l.text.clone()).collect();
+    // All that is in no size of the file, as the page hands it over too (web/page/make.js): a depth can stand in any of it.
+    let left = sizes.left.iter().map(|l| &l.text);
+    let comments = page.comments.iter().map(|c| &c.text);
+    file.texts = left.chain(comments).chain(&list.lost).cloned().collect();
     Ok(Read {
         file,
         doubts: list.doubts,

@@ -75,7 +75,7 @@ fn beside(words: &str, kind: Kind) -> Beside {
         let upper = word.trim_end_matches('.').to_uppercase();
         match upper.as_str() {
             "" | "REF" => continue,
-            "THRU" | "THROUGH" => out.through = true,
+            "THRU" | "THROUGH" if before != "NOT" => out.through = true,
             "TYP" | "TYPICAL" if round => out.typical = true,
             "COUNTERBORE" | "CBORE" | "C'BORE" | "C-BORE" if round => out.wider = true,
             "ALL" | "HOLE" | "HOLES" if matches!(before.as_str(), "THRU" | "THROUGH" | "ALL") => {}

@@ -6,13 +6,14 @@
 use super::diameters::Diameters;
 use super::num::sizes_in;
 use super::outer::Loop;
-use super::page::{Arc, Line, P, TOUCH, View, near};
+use super::page::{Arc, Group, Line, P, TOUCH, View, dist, near};
 use super::places::{Round, Solver};
+use super::sheet::Section;
 use super::sides::{page_at, runs, toward};
 use super::speaks::speaks_of_a_depth;
 use super::walls::{NEAR, NO_DEPTH_AT_ALL, both_walls, reach};
 use super::windows::crossings;
-use super::{Given, Res, Stop, stop};
+use super::{Draft, Given, Res, Stop, stop};
 use crate::file::{File, Kind};
 use crate::short;
 use std::collections::BTreeSet;
@@ -23,6 +24,8 @@ pub const ONLY_END: &str = "only the view of its end shows it for sure";
 pub const NO_STEP: &str = "a counterbore without its depth";
 /// Points: a floor is so far from both faces.
 const INSIDE: f64 = 1.0;
+/// Of its radius: a cut that is so near to the middle of a hole goes through it for sure.
+const SURELY: f64 = 0.95;
 
 fn taken(given: &Given) -> String {
     let hole = given.name();
@@ -201,17 +204,86 @@ pub fn hole(
     Ok(taken(given))
 }
 
-/// Whether a text of the sheet speaks of a depth that no hole has: it can be the one of a hole that was taken as one that goes
-/// through. `skip`: the sizes of what is not built.
-pub fn no_word_against(file: &File, skip: &BTreeSet<usize>, assumed: &[String]) -> Res<()> {
-    let taken = assumed.iter().filter(|t| t.ends_with(ONLY_END));
+/// Where a line of the sheet says that a view is cut: it goes on beyond the view at both ends, and at each end stands an edge or an
+/// arrow to the same side. A middle line has none. `k`: the paper's way across the cut.
+fn cutting_lines(groups: &[Group], v: &View, k: usize) -> Vec<f64> {
+    let side = |end: P| {
+        let solid = groups.iter().filter(|g| !g.dash).flat_map(|g| &g.lines);
+        let mut ways = solid.flat_map(|(a, b)| [(a, b), (b, a)]);
+        let is = |(a, b): &(&P, &P)| {
+            let across = near(a[1 - k], b[1 - k], 0.05) && (b[k] - a[k]).abs() > INSIDE;
+            across && dist(**a, end) < TOUCH
+        };
+        ways.find(is).map(|(a, b)| b[k] > a[k])
+    };
+    let [low, high] = [[v.y0, v.y1], [v.x0, v.x1]][k];
+    let is = |(a, b): &&Line| {
+        let ends = [a[1 - k].min(b[1 - k]), a[1 - k].max(b[1 - k])];
+        let beyond = ends[0] < low - INSIDE && high + INSIDE < ends[1];
+        near(a[k], b[k], 0.05) && beyond && side(*a).is_some_and(|s| side(*b) == Some(s))
+    };
+    let dashed = groups.iter().filter(|g| g.dash).flat_map(|g| &g.lines);
+    dashed.filter(is).map(|l| l.0[k]).collect()
+}
+
+/// A section that goes through a hole shows two walls of it. When it shows none of a hole that was taken as one that goes through,
+/// that is a question. `cut`: the view that is a section, and where it is cut, when the walls of other holes say so; a line of
+/// the sheet can say it too. When nothing does, the section can lie beside the hole.
+pub fn not_cut(
+    solver: &Solver,
+    groups: &[Group],
+    (view, cut): (usize, Option<Section>),
+    assumed: &[String],
+) -> Res<()> {
+    let w = &solver.views[view];
+    for (n, round) in &solver.radii {
+        let (given, v) = (&solver.sizes[round.given], &solver.views[*n]);
+        if !round.arc.whole() || !assumed.contains(&taken(given)) {
+            continue;
+        }
+        let look = toward(w.role).0;
+        let Some(k) = (0..2).find(|k| runs(v.role)[*k].0 == look) else {
+            continue;
+        };
+        let (centre, r) = (round.arc.centre, round.arc.radius);
+        let mut through = cutting_lines(groups, v, k)
+            .iter()
+            .any(|at| near(*at, centre[k], SURELY * r));
+        if let Some(s) = cut {
+            let its = solver.place(*n, k, centre[k])?.1.value;
+            through |= near(its, s.at, SURELY * given.value / 2.0);
+        }
+        let (axis, along) = solver.on(*n, 1 - k, centre[1 - k]);
+        let Some(j) = (0..2).find(|j| through && runs(w.role)[*j].0 == axis) else {
+            continue;
+        };
+        let middle = page_at(w, j, along);
+        let walls = w.lines.iter().filter(|l| near(l.0[j], l.1[j], 0.05));
+        let off: Vec<f64> = walls.map(|l| l.0[j] - middle).collect();
+        // Beside the middle of the hole its walls stand closer together than it is wide.
+        let most = reach(r, Some(given))[1] + NEAR;
+        let wall = |a: &f64| INSIDE < *a && *a < most && off.iter().any(|b| near(*a, -b, NEAR));
+        if !off.iter().any(wall) {
+            let why = format!("{} is cut through it and shows no wall of it", w.called());
+            return Err(question(given, &why));
+        }
+    }
+    Ok(())
+}
+
+/// Whether a text of the sheet speaks of a depth that no hole has, wherever the reader has put it: it can be the one of a hole that
+/// was taken as one that goes through. Only what stands at another hole is about that one. `skip`: the sizes of what is not built.
+pub fn no_word_against(file: &File, skip: &BTreeSet<usize>, draft: &Draft) -> Res<()> {
+    let taken = draft.assumed.iter().filter(|t| t.ends_with(ONLY_END));
     for hole in taken.filter_map(|t| sizes_in(t).next()) {
         let sizes = file.dimensions.iter().enumerate();
-        let sizes = sizes.filter(|(i, d)| match d.kind {
-            Kind::Note => d.belongs_to.is_none(),
-            // What stands at another hole is about that one.
-            Kind::Diameter | Kind::Radius => *i == hole,
-            Kind::Length | Kind::Angle => true,
+        let sizes = sizes.filter(|(i, d)| {
+            let at = match (d.belongs_to.as_deref(), d.kind) {
+                (Some(id), _) => file.dimensions.iter().position(|h| h.id == id),
+                (None, Kind::Note) => None,
+                (None, _) => Some(*i),
+            };
+            at.is_none_or(|at| at == hole || !draft.drilled.contains(&at))
         });
         let sizes = sizes.filter(|(i, _)| !skip.contains(i));
         let texts = sizes.flat_map(|(_, d)| [&d.text, &d.words]).flatten();

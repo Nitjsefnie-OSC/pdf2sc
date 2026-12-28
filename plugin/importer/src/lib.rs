@@ -6,6 +6,8 @@ mod answers;
 #[cfg(test)]
 mod answers_tests;
 mod ask;
+#[cfg(test)]
+mod boss_tests;
 pub mod compare;
 #[cfg(target_arch = "wasm32")]
 mod component;

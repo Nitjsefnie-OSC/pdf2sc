@@ -5,7 +5,7 @@
 use super::num::Num;
 use super::page::{Arc, View, dist, near};
 use super::places::{Round, Solver};
-use super::unplaced::{OFF, ROUNDED};
+use super::unplaced::{OFF, ONE_PLACE, ROUNDED, WHICH_ROUND, can_mean};
 use super::{Res, Stop, measured, stop};
 use crate::measure::tidy;
 use std::f64::consts::TAU;
@@ -14,8 +14,6 @@ pub const OTHER_ROUND: &str = "a round that is not drawn as large as the wall ma
 
 /// Radians: two rounds that turn by the same angles.
 const SAME: f64 = 0.1;
-/// Points: how far apart two middles that are one may lie, each of them rounded along x and y.
-const ONE_MIDDLE: f64 = 3.0 * ROUNDED;
 
 fn about(v: &View, arc: &Arc) -> String {
     format!("{}, {} in radius", v.called(), measured(arc.radius))
@@ -31,7 +29,7 @@ pub fn inside<'r>(arc: &Arc, rounds: &'r [Round]) -> Option<&'r Round> {
         let by = (r.arc.from - arc.from).rem_euclid(TAU);
         !r.arc.whole()
             && r.arc.radius < arc.radius
-            && dist(r.arc.centre, arc.centre) < ONE_MIDDLE
+            && dist(r.arc.centre, arc.centre) < ONE_PLACE
             && by.min(TAU - by) < SAME
             && near(r.arc.sweep, arc.sweep, SAME)
     };
@@ -78,6 +76,16 @@ impl Solver<'_> {
             };
             let (view, arc) = open.remove(i);
             let v = &views[view];
+            let size = &self.sizes[inner.given];
+            if can_mean(v, size, &arc) {
+                let both = format!(
+                    "{} and {}",
+                    measured(inner.arc.radius),
+                    measured(arc.radius)
+                );
+                let why = format!("{}, in {}, {both} in radius", size.name(), v.called());
+                return Err(stop(WHICH_ROUND, &why));
+            }
             let by = radius.value / inner.radius.value;
             let slip = OFF * arc.radius + ROUNDED * (1.0 + by);
             if !near(inner.arc.radius * by, arc.radius, slip) {
@@ -85,7 +93,7 @@ impl Solver<'_> {
                 let why = format!("{}, and {made}", about(v, &arc));
                 return Err(stop(OTHER_ROUND, &why));
             }
-            let (name, called) = (self.sizes[inner.given].name(), v.called());
+            let (name, called) = (size.name(), v.called());
             let mut lines = vec![format!(
                 "the outer round in {called} has the middle of the round {name}, so its radius is {}",
                 radius.text()

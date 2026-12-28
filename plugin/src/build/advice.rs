@@ -13,7 +13,7 @@ use super::look_thread::EITHER;
 use super::num::named;
 use super::round_sizes::{ONE_OF_MORE, ONLY_DASHED};
 use super::threads::{COUNTS, NO_DEPTH, NOT_LISTED, RANGE, WORD};
-use super::unplaced::PIECES;
+use super::unplaced::{PIECES, WHICH_ROUND};
 use super::views::{EITHER as EITHER_VIEW, NO_LINE_UP, NOT_THERE, SMALL_SHAPE};
 use super::walls::NO_DEPTH_AT_ALL;
 
@@ -112,7 +112,7 @@ pub fn advice(rule: &str) -> &'static str {
         EITHER => {
             "Which hole has this thread? Mark the one without a size as a diameter on the web page: with the drill when it has the thread, else with its own size."
         }
-        "a size that fits more than one group of equal rounds" => {
+        WHICH_ROUND => {
             "Which ones are meant? Mark one of them as a diameter or a radius on the web page."
         }
         NOT_ONE => {

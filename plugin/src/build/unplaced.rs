@@ -12,6 +12,8 @@ use crate::file::Kind;
 
 pub const PIECES: &str = "a thread whose hole is not drawn as a whole circle";
 
+pub const WHICH_ROUND: &str = "a size that fits more than one group of equal rounds";
+
 /// Points: equal rounds of a view.
 pub const EQUAL: f64 = 0.12;
 
@@ -20,6 +22,11 @@ pub const EQUAL: f64 = 0.12;
 pub const OFF: f64 = 0.02;
 /// Points: what the numbers of the lines are rounded.
 pub const ROUNDED: f64 = 0.02;
+/// Points: how far apart two places that are one may lie, each of them rounded along x and y.
+pub const ONE_PLACE: f64 = 3.0 * ROUNDED;
+
+/// Points: how far the middle, and the radius, of the circle through three marks may be from those of their round.
+const MARKED: f64 = 1.0;
 
 /// Equal rounds of one view without a size.
 struct Open {
@@ -33,10 +40,23 @@ struct Open {
 /// The arc of a view that a size stands at: the nearest one to its marks, because the two rounds of a thin wall are both near.
 pub fn own<'a>(view: &'a View, s: &Given) -> Option<&'a Arc> {
     let (centre, r) = circle(&s.points)?;
-    let fits = |a: &&Arc| dist(a.centre, centre) < 1.0 && near(a.radius, r, 1.0);
+    let fits = |a: &&Arc| dist(a.centre, centre) < MARKED && near(a.radius, r, MARKED);
     let off = |a: &Arc| dist(a.centre, centre) + (a.radius - r).abs();
     let all = view.arcs.iter().filter(fits);
     all.min_by(|a, b| off(a).total_cmp(&off(b)))
+}
+
+/// Whether the marks of a size do not lie exactly on the round that it stands at, and can be those of this one too.
+pub fn can_mean(view: &View, s: &Given, other: &Arc) -> bool {
+    let off = |a: &Arc| {
+        let each = s
+            .points
+            .iter()
+            .map(|p| (dist(*p, a.centre) - a.radius).abs());
+        each.fold(0.0, f64::max)
+    };
+    // As far as `own` takes a mark, by the middle and by the radius.
+    off(other) < 2.0 * MARKED && own(view, s).is_some_and(|its| off(its) > ONE_PLACE)
 }
 
 pub fn is_round(s: &Given) -> bool {
@@ -206,19 +226,17 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
     typical(views, &mut out, &mut told);
     let open = open_rounds(views, &out);
     let mut taken: Vec<(usize, usize)> = Vec::new();
-    let mut take = |size: usize, name: String, many: usize, found: &[usize], none: &str| {
-        let more = "a size that fits more than one group of equal rounds";
-        match found {
-            [one] => match taken.iter().find(|t| t.0 == *one) {
-                Some((_, other)) => Err(stop(more, &format!("{{{other}}} and {name}"))),
-                None => {
-                    taken.push((*one, size));
-                    Ok(*one)
-                }
-            },
-            [] => Err(stop(none, &format!("{name}, {}", times(many)))),
-            _ => Err(stop(more, &format!("{name}, {}", times(many)))),
-        }
+    let mut take = |size: usize, name: String, many: usize, found: &[usize], none: &str| match found
+    {
+        [one] => match taken.iter().find(|t| t.0 == *one) {
+            Some((_, other)) => Err(stop(WHICH_ROUND, &format!("{{{other}}} and {name}"))),
+            None => {
+                taken.push((*one, size));
+                Ok(*one)
+            }
+        },
+        [] => Err(stop(none, &format!("{name}, {}", times(many)))),
+        _ => Err(stop(WHICH_ROUND, &format!("{name}, {}", times(many)))),
     };
     for s in out
         .iter_mut()

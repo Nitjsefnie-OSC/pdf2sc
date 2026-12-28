@@ -21,6 +21,9 @@ check("the usual block is filled in", () => {
   assert.equal(work.drawing.general_tolerance, undefined, "none is assumed");
   assert.match(generalLine(work.drawing, result), /^The page found no general tolerance on the drawing\. None is assumed\.$/);
 });
+check("a number that begins with n stays as it is (#126)", () => {
+  assert.equal(page("60", { rows: usual({ number: "n1042-7" }) }).work.drawing.title_block.drawing_number, "n1042-7");
+});
 check("label and value in one text, no lines", () => {
   const notes = [["TITLE: HINGE BRACKET", 500, 460], ["DRAWING NO: 77-120", 500, 472], ["REV: 2", 500, 484], ["MATERIAL: BRASS", 500, 496], ["SCALE 1:1", 500, 508]];
   assert.deepEqual(page("60", { notes }).work.drawing.title_block, { part_name: "HINGE BRACKET", drawing_number: "77-120", revision: "2", material: "BRASS", scale: "1:1" });

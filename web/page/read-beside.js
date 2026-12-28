@@ -172,7 +172,7 @@ export function beside(items, stray, others, near, unit, { comments = [], texts:
   }
   for (const o of [...texts, ...stray.map((item) => ({ own: item, ...round(item.r) }))]) {
     const text = textOf(o.r);
-    const mark = o.own ? null : markOf(text);
+    const mark = o.own || o.r.lone ? null : markOf(text);
     const free = o.why === "note";
     const close = sizes.filter((s) => s.item !== o.own).map((s) => ({ ...s, away: apart(o, s) })).filter(({ away }) => away <= 1).sort((a, b) => a.away - b.away);
     const [first, next] = close;

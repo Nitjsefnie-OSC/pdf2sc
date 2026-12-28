@@ -30,7 +30,8 @@ patterns! {
     COMMA = new(r"^\d+,\d{{1,2}}$");
     /// 12 and 130. Inches are seldom so large and without a part.
     WHOLE = new(r"^\d{{2,}}$");
-    SIGN = new(r"^(?:[SØR] ?)+");
+    /// N: some fonts have the sign Ø at the letter n (words.rs), and here the texts are in capital letters.
+    SIGN = new(r"^(?:[SØRN] ?)+");
     /// ±.005, +.010 and ±1/64. Of ±.5 nobody can tell, and ±.25° is an angle.
     INCH_LIMIT = new(r"(?:^|[ (/X])(?:± ?(?:\.\d{{2,5}}|1/(?:16|32|64|128))|[+-] ?\.\d{{2,5}})(?![\d°]| ?(?:°|DEG|MM))");
     MM_LIMIT = new(r"ISO ?(?:2768|13920)(?!\d)|± ?\d+,\d+(?! ?(?:°|DEG|IN))");
@@ -365,6 +366,8 @@ mod tests {
         assert!(!is_new(&at_size, &[], &numbers), "its number is one");
         assert!(!is_new(&at_size, &at_size, &[]), "it is one itself");
         assert!(is_new(&at_size, &[], &all(&[".25"])));
+        let by_letter = all(&["4X N.250 ±.005 THRU"]);
+        assert!(!is_new(&by_letter, &[], &numbers), "the letter n for Ø");
         let more = all(&["2X Ø.250 ±.005", ".XXX ±.005"]);
         assert!(is_new(&more, &[], &numbers));
     }

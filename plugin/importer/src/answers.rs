@@ -7,6 +7,7 @@ use crate::part::{Why, refusal};
 use crate::rows::is_thickness;
 use crate::sizes::Read;
 use pdf2sc_plugin::answers::{ONE_VIEW, centered, missing, thick};
+use pdf2sc_plugin::build::floors::{AS_DEEP, NOT_SHOWN};
 use pdf2sc_plugin::build::num::sizes_in;
 use pdf2sc_plugin::build::plan::{Which, plan_with};
 use pdf2sc_plugin::file::{File, Kind, Unit};
@@ -17,13 +18,17 @@ use serde_json::Value;
 
 /// The reasons of the importer itself (reasons.txt).
 const MIDDLE: &str = "places that are only drawn in the middle";
+const BELOW: &str = "a thickness below zero";
 const BOTH: &str = "only one view, and places that are only drawn in the middle";
 /// Letters of a text of the sheet in a row.
 const TEXT: usize = 24;
+/// Notes about the thickness that have a row of their own. All of them stand among the notes in the report too.
+const NOTES: usize = 5;
 
 /// The answers, as the form has them. SolidCraft gives a length in mm, whatever unit the person typed.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Answers {
+    /// None also for 0, which an empty field may give. One below zero is refused when the part needs it.
     pub thickness: Option<f64>,
     /// What is drawn in the middle is meant to be there.
     pub middle: bool,
@@ -33,7 +38,7 @@ impl Answers {
     pub fn new(options: &Value) -> Self {
         let thickness = options.get("thickness").and_then(Value::as_f64);
         Answers {
-            thickness: thickness.filter(|mm| mm.is_finite() && *mm > 0.0),
+            thickness: thickness.filter(|mm| mm.is_finite() && *mm != 0.0),
             middle: options.get("middle").and_then(Value::as_bool) == Some(true),
         }
     }
@@ -59,15 +64,21 @@ fn called(file: &File, sizes: &[usize]) -> String {
     all.join(" and ")
 }
 
-/// One view cannot show how deep a hole is. The part has it through, and the person is asked.
+/// One view cannot show how deep a hole is. The part has it through, and the person is asked. So also when its depth is just
+/// the thickness: a drawing hardly says a depth then.
 fn through(read: &mut Read) {
     let Ok(plan) = plan_with(&read.file, Which::None) else {
         return;
     };
-    let told = plan.assumed.iter();
-    for text in told.filter(|t| t.ends_with("its one view shows no depth")) {
+    for text in &plan.assumed {
+        let whole = if text.ends_with(NOT_SHOWN) {
+            "Nothing beside its size says how deep it is, and one view cannot show it."
+        } else if text.ends_with(AS_DEEP) {
+            "Its depth is the thickness of the part. Compare both with the drawing."
+        } else {
+            continue;
+        };
         if let Some(i) = sizes_in(text).next() {
-            let whole = "Nothing beside its size says how deep it is, and one view cannot show it.";
             let ask = Question::new("does it go through?", whole);
             read.doubts.entry(i).or_default().push(ask);
         }
@@ -81,11 +92,22 @@ pub fn answered(mut read: Read, typed: Answers, asides: &[Aside]) -> Result<Read
         Err(stop) => return Err(refusal(read.file, &stop)),
     };
     if let Some(mm) = typed.thickness {
+        if lacks.thickness && mm < 0.0 {
+            return Err(Why::new(BELOW));
+        }
         if lacks.thickness {
             thick(&mut read.file, mm);
             lacks.thickness = false;
+            // It can be left over from another drawing, and the sheet is hidden: so the report always has it.
+            read.about.push([
+                format!(
+                    "Thickness {}: you typed it, no size says it",
+                    long(mm, &read.file)
+                ),
+                "The part is as thick as you typed. Compare it with the drawing.".into(),
+            ]);
             let notes = asides.iter().flat_map(|a| a.each.iter().map(|e| &e[0]));
-            for text in notes.filter(|t| is_thickness(t)) {
+            for text in notes.filter(|t| is_thickness(t)).take(NOTES) {
                 let row = format!(
                     "Check the thickness: you typed {}, the sheet says \"{}\"",
                     long(mm, &read.file),
@@ -100,7 +122,7 @@ pub fn answered(mut read: Read, typed: Answers, asides: &[Aside]) -> Result<Read
                     "The thickness that you typed, {}, was not used",
                     long(mm, &read.file)
                 ),
-                "The drawing itself says how thick the part is. Compare the two.".into(),
+                "The part does not need it: the drawing shows its shape without it. Compare the two.".into(),
             ]);
         }
     }

@@ -7,7 +7,7 @@ use super::corners::{Side, outline, spot};
 use super::cut::cut;
 use super::ends::no_open_side;
 use super::explain::{Floor, explained, hidden_too, shown};
-use super::floors::{depth_of, face_of};
+use super::floors::{NOT_SHOWN, depth_of, face_of, fits};
 use super::follows::follow;
 use super::look_thread::threaded;
 use super::num::Num;
@@ -324,7 +324,7 @@ impl Prism<'_> {
         if !is_through && depth.is_none() {
             let told = match self.thick {
                 Some(_) => format!(
-                    "the hole {} goes through: nothing beside its size says so, and its one view shows no depth",
+                    "the hole {} goes through: nothing beside its size says so, and {NOT_SHOWN}",
                     given.name()
                 ),
                 None => through(&self.solver, &self.loops, self.hatched, view, round)?,
@@ -356,6 +356,9 @@ impl Prism<'_> {
             Some(face) => self.solver.place(face.view, face.k, face.at)?.1,
             None => end.clone(),
         };
+        let far = if sign > 0.0 { &low } else { &high };
+        let room = top.sub(far).times(sign);
+        assumed.extend(fits(given, [&depth, &room], self.thick.is_some())?);
         let floor = top.sub(&depth.times(sign));
         floors.push(Floor {
             view,

@@ -11,6 +11,10 @@ use pdf2sc_reader::Drawing;
 use serde_json::Value;
 use std::f64::consts::FRAC_PI_4;
 
+/// The made-up sheets of the builder's tests.
+#[path = "../../tests/common/mod.rs"]
+mod common;
+
 const THICK: f64 = 10.0;
 const FILE: &[u8] = include_bytes!("../../../format/examples/plate-with-lines.pdf2sc.json");
 
@@ -76,6 +80,9 @@ fn both_answers_give_the_plate() {
     // One view cannot show how deep a hole is: nobody said it, so it is asked.
     let asks = |r: &&String| r.contains("does it go through?");
     assert!(rows.iter().any(|r| asks(&r)), "{rows:#?}");
+    // The number can be left over from another drawing, and the sheet is hidden.
+    let row = "Thickness 10 mm: you typed it, no size says it";
+    assert!(rows.iter().any(|r| r == row), "{rows:#?}");
 }
 
 #[test]
@@ -154,4 +161,77 @@ fn a_saved_file_without_a_part_keeps_its_sizes() {
     let list = |r: &String| r.contains("on the sheet are ");
     assert!(rows.iter().any(list), "{rows:#?}");
     assert!(rows[0].starts_with("No part: "), "{rows:#?}");
+}
+
+/// The plate of the builder's tests, 100 x 60 with a hole of 10 that has this depth, and the typed thickness. Also its volume.
+fn deep(depth: &str, thickness: f64) -> (Value, String, Vec<String>, f64) {
+    let mut sheet = common::sheet::one_view(200.0);
+    let places = [
+        (25.0, [[100.0, 60.0], [200.0, 60.0]]),
+        (30.0, [[540.0, 100.0], [540.0, 220.0]]),
+    ];
+    for (value, points) in places {
+        common::size(&mut sheet, "length", value, &points, None);
+    }
+    common::depth(&mut sheet, depth, 2);
+    let bytes = sheet.to_string().into_bytes();
+    let read = crate::sizes::Read {
+        file: pdf2sc_plugin::file::read(&bytes).expect("a file"),
+        doubts: Default::default(),
+        unused: Vec::new(),
+        unit: None,
+        about: Vec::new(),
+    };
+    let answers = Answers {
+        thickness: Some(thickness),
+        middle: false,
+    };
+    let solid = match answered(read, answers, &[]).and_then(part) {
+        Ok(made) => made.solid,
+        Err(_) => built(typed(Some(THICK), true).answers).solid,
+    };
+    let options = serde_json::json!({"thickness": thickness}).to_string();
+    let out = saved::open(&bytes, &options, &mut StandIn::new(&solid)).expect("opened");
+    let (design, summary, rows) = said(&out.design, &out.report);
+    (design, summary, rows, solid.volume())
+}
+
+/// The sheet and the typed number contradict each other: no part, and both are named.
+#[test]
+fn a_hole_deeper_than_the_typed_thickness_is_refused_with_both_numbers() {
+    let (design, summary, rows, _) = deep("12 DEEP", 10.0);
+    assert_eq!(design["features"], serde_json::json!([]), "no part");
+    assert!(summary.contains("check the thickness"), "{summary}");
+    assert_eq!(
+        rows[0],
+        "No part: one hole is deeper than the part is thick."
+    );
+    let both = |r: &String| {
+        r.starts_with("Look here: ") && r.contains("12 mm deep") && r.contains("10 mm thick")
+    };
+    assert!(rows.iter().any(both), "{rows:#?}");
+}
+
+/// As deep as the part is thick: it goes through, and the person is asked. Less deep: it has a floor, and nothing is asked.
+#[test]
+fn a_hole_as_deep_as_the_typed_thickness_is_a_question() {
+    for (depth, long, is_asked) in [("10 DEEP", 10.0, true), ("9 DEEP", 9.0, false)] {
+        let (_, summary, rows, volume) = deep(depth, 10.0);
+        assert!(summary.starts_with("The part is built"), "{summary}");
+        let asks = rows.iter().any(|r| r.contains("does it go through?"));
+        assert_eq!(asks, is_asked, "{rows:#?}");
+        let right = 100.0 * 60.0 * 10.0 - FRAC_PI_4 * 100.0 * long;
+        assert!((volume / right - 1.0).abs() < 1e-4, "{volume}, not {right}");
+    }
+}
+
+#[test]
+fn a_thickness_below_zero_is_said() {
+    let mut host = StandIn::new(&built(typed(Some(THICK), true).answers).solid);
+    let (_, summary, rows) = opened(typed(Some(-8.0), true), &mut host);
+    assert!(
+        summary.ends_with("type its thickness, above 0."),
+        "{summary}"
+    );
+    assert_eq!(rows[0], "No part: the thickness that you typed is below 0.");
 }

@@ -153,7 +153,7 @@ CI packs the plugin once, on Linux, and tries this one file on Windows and macOS
 
 1. Open the PDF. SolidCraft shows a form.
 2. When the drawing does not say how thick a plate is, type its **Thickness**, such as `10 mm` or `3/8 in`. When a hole is meant to be in the middle and no size says so, tick **In the middle**. Else change nothing.
-3. Press **Open file**. When an answer is missing, there is no part, and the first line of the report says which one.
+3. Press **Open file**. When an answer is missing, or the thickness does not fit the depth of a hole, there is no part, and the first line of the report says so.
 
 - **Nobody has checked the part then, and the report says so.** A doubtful size has its likelier value, and its comment in **Parameters** begins with "check this:" and the reason. The report has a row for each, with its value and what to check. Compare the part with the sheet before anybody cuts metal.
 - **What stands on the sheet and is not used is in the report too:** a note such as BREAK ALL EDGES, a general tolerance that is not clear, a loose tolerance, a dimension line without a number. Each row is one short message. What can never matter for the part is not in it: the name of a section, who drew the sheet, its frame.

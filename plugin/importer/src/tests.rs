@@ -255,7 +255,10 @@ fn the_choice_is_that_of_the_manifest() {
     assert!(fields["thickness"].is_object() && fields["middle"].is_object());
     let typed = Want::new(r#"{"thickness": 9.525, "middle": true}"#).answers;
     assert_eq!((typed.thickness, typed.middle), (Some(9.525), true));
-    for bad in ["0", "-3", "\"8\"", "null"] {
+    // One below zero is kept, so that it is said. SolidCraft may write a field that is left empty as 0.
+    let below = Want::new(r#"{"thickness": -3}"#).answers;
+    assert_eq!(below.thickness, Some(-3.0));
+    for bad in ["0", "\"8\"", "null"] {
         let typed = Want::new(&format!(r#"{{"thickness": {bad}}}"#)).answers;
         assert_eq!(typed.thickness, None, "{bad}");
     }

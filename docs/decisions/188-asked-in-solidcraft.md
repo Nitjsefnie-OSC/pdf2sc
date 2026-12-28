@@ -19,15 +19,25 @@ From its [plugins.md](https://github.com/tangency-labs/solidcraft/blob/v0.75.0/d
 
 **One plugin, `pdf2sc`, and it is the importer.** Open the PDF, type the thickness, press **Open file**.
 
-1. The form has **Thickness**, **In the middle** and **What to do with the sizes**. When the drawing says everything, the person presses **Open file** at once.
+1. The form has **Thickness**, **In the middle**, **What to do with the sizes** and the **Unit** of [187](187-unit-from-the-sheet.md). When the drawing says everything, the person presses **Open file** at once.
 2. Without an answer that the part needs there is no part. The first line of the report says which one, and to open the PDF again. All that is missing is named at once.
 3. When an answer would not help, the report gives the real reason, so nobody types a thickness for nothing.
-4. A thickness that the drawing itself has is not replaced by the typed one. The report says that the typed one was not used.
+4. A thickness that the drawing itself has is not replaced by the typed one. The report says that the typed one was not used. A typed one that is used has a row of its own, because it can be left over from another drawing.
 5. The file that the web page saved opens with the same plugin, through a second entry in the **Plugins** menu. It has the same two questions, and the field **Views of the part**.
 
 **In the middle** is there because the test plate needs it. Nothing on [that sheet](../../tests/drawings/01-plate.pdf) says that its large hole and its rows of holes are in the middle, and [90](90-what-follows.md) forbids to take that from the look of it. It is off until the person ticks it.
 
 **A hole on a sheet with one view goes through** when nothing beside its size says how deep it is, because one view cannot show a depth. It is not taken for sure: the size is marked "check this", and the report asks "does it go through?".
+
+**The depth of a hole has to fit into the thickness.** No view shows it, so the two numbers are compared:
+
+| Depth of the hole | What happens |
+|---|---|
+| more than the thickness | no part. The report names both numbers, because one of them is wrong |
+| the same | the hole goes through, and the report asks "does it go through?": a drawing hardly says a depth then |
+| less | a hole with a floor |
+
+The same is asked of a sheet with more views. Before, a hole that was too deep was built as one that goes through, without a word, when no dashed line showed its floor.
 
 ## The part comes alone
 

@@ -79,3 +79,28 @@ fn the_mark_stands_above_the_sheet() {
     assert!(s.letters > 4.0 && s.high > s.from[1] + s.letters, "{s:?}");
     assert!(words(true).starts_with(words(false)));
 }
+
+/// A depth can be the largest number of the sheet, and nobody has typed a thickness that it could contradict.
+#[test]
+fn a_deep_hole_does_not_hide_that_the_thickness_is_missing() {
+    let mut sheet = one_view(300.0);
+    common::depth(&mut sheet, "150 DEEP", 2);
+    let missing = missing(&mut opened(&sheet)).unwrap();
+    assert!(missing.thickness && missing.middle == [2]);
+}
+
+/// The person deleted a size on the web page: the next free number is not the number of the sizes.
+#[test]
+fn a_typed_thickness_takes_no_number_that_is_there() {
+    let mut sheet = one_view(300.0);
+    for (i, n) in [1, 2, 4].into_iter().enumerate() {
+        let its = json!({"id": format!("d{n}"), "key": format!("{n:016x}")});
+        set(&mut sheet["dimensions"][i], its);
+    }
+    let mut file = opened(&sheet);
+    thick(&mut file, 8.0);
+    let ids: Vec<&str> = file.dimensions.iter().map(|d| d.id.as_str()).collect();
+    assert_eq!(ids, ["d1", "d2", "d4", "d5"]);
+    let keys: std::collections::BTreeSet<_> = file.dimensions.iter().map(|d| &d.key).collect();
+    assert_eq!(keys.len(), 4);
+}

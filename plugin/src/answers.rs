@@ -4,6 +4,7 @@
 //! the web page's question about it (#189).
 
 use crate::build::Stop;
+use crate::build::deep::depth_of;
 use crate::build::flat::{THICKNESS, is_thickness};
 use crate::build::places::NO_SIZE;
 use crate::build::plan::{Which, plan_with};
@@ -33,7 +34,14 @@ fn stops(file: &File) -> Option<Stop> {
 pub fn thick(file: &mut File, mm: f64) {
     let unit = file.drawing.unit.unwrap_or(Unit::Mm);
     let text = tidy(mm / unit.factor(), 6);
+    let taken = |n: &usize| {
+        let (id, key) = (format!("d{n}"), format!("{n:016x}"));
+        let mut all = file.dimensions.iter();
+        all.any(|d| d.id == id || d.key.as_ref() == Some(&key))
+    };
+    // A file from which the person deleted a size has gaps in its numbers.
     let n = file.dimensions.len() + 1;
+    let n = (n..).find(|n| !taken(n)).unwrap_or(n);
     file.dimensions.push(Dimension {
         id: format!("d{n}"),
         key: Some(format!("{n:016x}")),
@@ -128,10 +136,12 @@ pub fn missing(file: &mut File) -> Result<Missing, Stop> {
     };
     let thickness = stop.rule == ONE_VIEW && !file.dimensions.iter().any(is_thickness);
     if thickness {
-        // Only to see what else is missing: as thick as its largest size, so that every depth fits into it.
-        let factor = file.drawing.unit.map_or(1.0, |u| u.factor());
+        // Only to see what else is missing: as thick as its largest size or depth, so that every depth fits into it.
+        let unit = file.drawing.unit.unwrap_or(Unit::Mm);
+        let factor = unit.factor();
         let lengths = file.dimensions.iter().filter(|d| d.kind != Kind::Angle);
-        let largest = lengths.filter_map(|d| d.value).fold(1.0, f64::max);
+        let long = |d: &Dimension| d.value.or_else(|| Some(depth_of(d, unit)?.value));
+        let largest = lengths.filter_map(long).fold(1.0, f64::max);
         thick(file, largest * factor);
     }
     let middle = rest(file);

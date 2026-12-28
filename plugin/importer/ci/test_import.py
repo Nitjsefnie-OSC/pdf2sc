@@ -22,7 +22,7 @@ ROOT = HERE.parents[2]
 sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings"), str(ROOT / "tools/roundtrip"), str(HERE)]
 import shop  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
-from sheets import SHEETS, example, module, overfull, with_a_wrong_number, with_an_unclear_size, with_more, with_nothing_more  # noqa: E402
+from sheets import SHEETS, example, module, one_view, overfull, with_a_wrong_number, with_an_unclear_size, with_more, with_nothing_more  # noqa: E402
 from test_sheet import has_its_holes  # noqa: E402
 
 MEASURE, HOLES = ("inspect.measure", {}), ("inspect.holes", {})
@@ -245,6 +245,7 @@ def typed_answers(host, scratch):
         assert all(near(a, b) for a, b in zip(sorted(box), sorted((130, 80, thick)))), box
         assert report["summary"].startswith("The part is built, but nobody has checked it yet."), report
         assert any("does it go through?" in i["title"] for i in report["items"]), report
+        assert any(i["title"] == f"Thickness {thick} mm: you typed it, no size says it" for i in report["items"]), report
         (size,) = [p for p in listed["parameters"] if p["name"] == "thickness"]
         assert near(size["value"], thick), size
         # The part follows a size that is changed. The original with its mark is the same picture as before, and still hidden.
@@ -259,6 +260,23 @@ def typed_answers(host, scratch):
         reply, (measured,) = host.open(path, MEASURE, **options)
         assert not measured["bodies"] and words in reply["loss_report"]["summary"], (options, reply)
     print(f"the plate from one side: {10 * face:.3f} mm3 with 10 typed, and asked about when it is not", flush=True)
+
+
+def depth_and_thickness(host, scratch):
+    """A plate from one side whose hole has a depth: with one that is too large for the typed thickness there is no part."""
+    for deep in (9, 10, 12):
+        path = scratch / f"deep-{deep}.json"
+        path.write_text(json.dumps(one_view(deep)), encoding="utf-8")
+        reply, (measured,) = host.open(path, MEASURE, thickness=10)
+        rows = [i["title"] for i in reply["loss_report"]["items"]]
+        if deep > 10:
+            assert not measured["bodies"] and rows[0] == "No part: one hole is deeper than the part is thick.", rows
+            assert any("12 mm deep" in r and "10 mm thick" in r for r in rows), rows
+            continue
+        got, right = volume_and_box(path.name, measured)[0], 100 * 60 * 10 - math.pi / 4 * 10**2 * deep
+        assert near(got, right), (deep, got, right)
+        assert any("does it go through?" in r for r in rows) == (deep == 10), (deep, rows)
+    print("the plate from one side with 10 typed: a hole 9 deep has a floor, 10 deep is asked about, 12 deep gives no part", flush=True)
 
 
 def saved_sizes(host):
@@ -351,6 +369,7 @@ def main(package, scratch, cli="solidcraft-cli"):
         else:
             is_refused(host, name, why)
     typed_answers(host, scratch)
+    depth_and_thickness(host, scratch)
     saved_sizes(host)
     the_unit_is_chosen(host, plates)
     likely = module("tests/unit/make.py").SHEETS["mm-by-lines"][1]

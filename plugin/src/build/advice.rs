@@ -5,6 +5,7 @@ use super::Stop;
 use super::chamfers::{LONG_OR_MANY, OTHER_COUNT};
 use super::cut::NOT_ONE;
 use super::diameters::TOO_CLOSE;
+use super::floors::{DEEPER, TOO_DEEP};
 use super::follows::{COUNT, MIDDLE, WHICH};
 use super::look_thread::EITHER;
 use super::num::named;
@@ -27,6 +28,10 @@ pub fn advice(rule: &str) -> &'static str {
         "a size without a number" => "Add the number on the web page.",
         "a size without a place on the drawing" => {
             "The builder cannot know where it belongs. Mark it on the drawing, on the web page."
+        }
+        DEEPER => "Compare both numbers with the drawing: one of them is wrong.",
+        TOO_DEEP => {
+            "Compare both numbers with the drawing: one of them is wrong. The thickness can also be that of another drawing."
         }
         "only one view" => {
             "How thick is it? Drop the drawing on the web page again and type it there. A turned part needs no thickness."

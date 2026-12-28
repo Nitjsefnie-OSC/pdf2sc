@@ -29,10 +29,10 @@ Two things are less than on the page:
 
 `web/tests/sizes.mjs` runs the page's own reader and the library over each PDF under `tests/` and the page's example. It compares kind, value, tolerance, count, line, doubts, notes, unit, scale, general tolerance, title block, inspection plan and lines without a number.
 
-- **The library never calls a size sure that the page doubts, does not have or reads as another one**, and never refuses a page on which the page finds sizes. The same holds for a note, the general tolerance and a field of the title block. No list can allow it. CI also asks this of 465 sheets that `tests/drawings/make.py` and `tests/doubts/make.py` draw.
+- **The library never calls a size sure that the page doubts, does not have or reads as another one**, and never refuses a page on which the page finds sizes. The same holds for a note without a doubt, the general tolerance and a field of the title block. No list can allow it. CI also asks this of 485 sheets that `tests/drawings/make.py` and `tests/doubts/make.py` draw.
 - Each other difference stands in [`reader/tests/differences.json`](../../reader/tests/differences.json) with its reason. A new one fails, and so does one that is gone but still on the list.
 
-On the 30 files there are 306 sizes in both, 163 of them sure in both, and 5 differences for 2 reasons. On the 465 sheets there are 41 more, which CI does not list:
+On the 30 files there are 306 sizes in both, 163 of them sure in both, and 5 differences for 2 reasons. On the 485 sheets there are 41 more, which CI does not list:
 
 - 37 times the page also asks about a second circle with the same middle, and the library does not: the reason "circle" of the list. The size has another doubt in both.
 - 4 times on one sheet with large letters: three sizes ask only in the library, and it does not find the inspection plan. There the number 120 and the circled number 1 behind it touch, so the library's reader takes them for one text.
@@ -43,7 +43,9 @@ On the 30 files there are 306 sizes in both, 163 of them sure in both, and 5 dif
 
 ## A page without end
 
-The library counts what it looks at. After 60 million looks it stops, and the page has no sizes: "so many lines or texts lie on one place of the page that its sizes cannot be found". The largest test drawing needs 165,000. It is a count and no time, so that the same file has the same end on each computer. The patterns that a text is compared with are read by code of our own that never tries a letter again and again, so a long text cannot stop it either.
+The library counts what it looks at. After 60 million looks it stops, and the page has no sizes: "the page has so many lines on one place, or so much text, that its sizes cannot be found". The largest test drawing needs 165,000. It is a count and no time, so that the same file has the same end on each computer.
+
+A long text can stop it no more than many lines can. The patterns that a text is compared with are read by code of our own. Its steps are counted too, and after 200 million of them the page has no sizes, with the same sentence. The largest test drawing needs 1 million. For most patterns the steps grow only as fast as the text does. A few rules go through a whole row again for each limit in it: there the count is what ends it.
 
 ## What remains
 

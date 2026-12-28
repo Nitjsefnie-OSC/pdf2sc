@@ -50,7 +50,8 @@ function placed(t, g) {
 function fault(t, g) {
   if (t.kind === "note") return g.kind === "note" && g.about === t.about ? "" : "kind";
   if (g.kind !== t.kind) return "kind";
-  if (Math.abs((g.value ?? Infinity) - t.value) > 1e-6) return "value";
+  // null: a text that nobody can read as a number.
+  if (t.value === null ? g.value !== null : Math.abs((g.value ?? Infinity) - t.value) > 1e-6) return "value";
   const [upper, lower] = t.tolerance ?? [0, 0];
   if (Math.abs((g.tolerance?.upper ?? 0) - upper) > 1e-6 || Math.abs((g.tolerance?.lower ?? 0) - lower) > 1e-6) return "tolerance";
   if (g.count !== t.count) return "count";

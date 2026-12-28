@@ -8,6 +8,7 @@ use super::arrows::{Arrows, arrows_of};
 use super::assign::{Done, assign};
 use super::bare::bare_lines;
 use super::beside::{Texts, beside};
+use super::budget::Budget;
 use super::callouts::{callouts, is_harmless};
 use super::depth::depths_at_lines;
 use super::doubt::Doubt;
@@ -214,6 +215,7 @@ fn order(sizes: &mut [Size]) {
 }
 
 pub fn read(page: &Page) -> Result<Sizes, Refusal> {
+    let budget = Budget::begin();
     let mut ground = Ground::new(page);
     let mut runs = runs_of(&mut ground);
     let ground = ground;
@@ -332,7 +334,7 @@ pub fn read(page: &Page) -> Result<Sizes, Refusal> {
     });
     let mut left: Vec<Left> = left.collect();
     left.extend(missed(&runs, &sheet.others, &items, &ground));
-    if ground.work.is_too_much() {
+    if ground.work.is_too_much() || budget.is_spent() {
         return Err(Refusal::Crowded);
     }
     Ok(Sizes {

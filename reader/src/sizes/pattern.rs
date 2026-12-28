@@ -1,10 +1,14 @@
 //! Patterns for the texts of a drawing, in the notation that the page's rules have too, so that the two can be compared line by
-//! line. No text can make one slow: each step of a pattern is tried once at each letter.
+//! line. Each step of a pattern is tried once at each letter, also over all places of one text; only what stands before or behind a
+//! place is looked at anew there. All of it is counted (`budget.rs`), so no text can make a page slow.
 //! Provenance: original code; the way is the textbook one of Thompson and Pike (a program of small steps, and a list of those
 //! that were tried). The notation is a part of ECMA-262, "Patterns".
 
+use super::budget::{is_spent, spend};
 use super::notation::{Set, parse};
 use super::steps::{Look, Maker, Step};
+use super::tried::Tried;
+use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 const NONE: usize = usize::MAX;
@@ -71,32 +75,6 @@ impl Found {
     }
 }
 
-/// Which steps were tried at which letter.
-struct Tried {
-    rows: Vec<Vec<u64>>,
-    wide: usize,
-}
-
-impl Tried {
-    fn new(steps: usize, letters: usize) -> Self {
-        Self {
-            rows: vec![Vec::new(); letters + 1],
-            wide: steps / 64 + 1,
-        }
-    }
-
-    fn is_new(&mut self, step: usize, at: usize) -> bool {
-        let row = &mut self.rows[at];
-        if row.is_empty() {
-            row.resize(self.wide, 0);
-        }
-        let bit = 1 << (step % 64);
-        let is_new = row[step / 64] & bit == 0;
-        row[step / 64] |= bit;
-        is_new
-    }
-}
-
 enum Job {
     Try(usize, usize),
     Restore(usize, usize),
@@ -157,6 +135,7 @@ impl Pattern {
         spots: &mut [usize],
     ) -> Option<usize> {
         let mut jobs = vec![Job::Try(0, from)];
+        let mut count = 1;
         while let Some(job) = jobs.pop() {
             let (mut step, mut at) = match job {
                 Job::Try(step, at) => (step, at),
@@ -166,6 +145,7 @@ impl Pattern {
                 }
             };
             while tried.is_new(step, at) {
+                count += 1;
                 let next = text.get(at);
                 let goes = match &steps[step] {
                     Step::Letter(c) => {
@@ -202,7 +182,10 @@ impl Pattern {
                         }
                         true
                     }
-                    Step::Done if end.is_none_or(|e| e == at) => return Some(at),
+                    Step::Done if end.is_none_or(|e| e == at) => {
+                        spend(count);
+                        return Some(at);
+                    }
                     Step::Done => false,
                 };
                 if !goes {
@@ -211,29 +194,44 @@ impl Pattern {
                 step += 1;
             }
         }
+        spend(count);
         None
     }
 
     fn looks(&self, look: &Look, text: &[char], at: usize) -> bool {
-        let mut tried = Tried::new(look.steps.len(), text.len());
+        let first = match look.ahead {
+            true => at,
+            false => at.saturating_sub(look.long),
+        };
+        let mut tried = Tried::new(look.steps.len(), first);
         let mut is = |from, end| {
-            self.run(&look.steps, text, from, end, &mut tried, &mut [])
-                .is_some()
+            !is_spent()
+                && self
+                    .run(&look.steps, text, from, end, &mut tried, &mut [])
+                    .is_some()
         };
         let found = if look.ahead {
             is(at, None)
         } else {
-            let least = at.saturating_sub(look.long);
-            (least..=at).rev().any(|from| is(from, Some(at)))
+            (first..=at).rev().any(|from| is(from, Some(at)))
         };
         found != look.not
     }
 
-    fn from(&self, text: &Arc<[char]>, starts: impl Iterator<Item = usize>) -> Option<Found> {
-        let mut tried = Tried::new(self.steps.len(), text.len());
+    /// The first place that begins at one of these letters. Nothing more is found when the patterns took too many steps: then the
+    /// page has no result.
+    fn from(
+        &self,
+        text: &Arc<[char]>,
+        starts: RangeInclusive<usize>,
+        tried: &mut Tried,
+    ) -> Option<Found> {
         for start in starts {
+            if is_spent() {
+                break;
+            }
             let mut spots = vec![NONE; 2 * self.groups];
-            if let Some(end) = self.run(&self.steps, text, start, None, &mut tried, &mut spots) {
+            if let Some(end) = self.run(&self.steps, text, start, None, tried, &mut spots) {
                 (spots[0], spots[1]) = (start, end);
                 let (text, names) = (text.clone(), self.names.clone());
                 return Some(Found { text, spots, names });
@@ -245,8 +243,8 @@ impl Pattern {
     /// The first place where it is.
     pub fn find(&self, text: &str) -> Option<Found> {
         let text: Arc<[char]> = text.chars().collect();
-        let long = text.len();
-        self.from(&text, 0..=long)
+        spend(text.len());
+        self.from(&text, 0..=text.len(), &mut Tried::new(self.steps.len(), 0))
     }
 
     pub fn is(&self, text: &str) -> bool {
@@ -255,17 +253,20 @@ impl Pattern {
 
     /// Does it begin at this letter?
     pub fn at(&self, text: &Arc<[char]>, at: usize) -> Option<Found> {
-        self.from(text, at..=at)
+        self.from(text, at..=at, &mut Tried::new(self.steps.len(), at))
     }
 
     /// All places, one behind the other.
     pub fn all(&self, text: &str) -> Vec<Found> {
         let text: Arc<[char]> = text.chars().collect();
+        spend(text.len());
+        let mut tried = Tried::new(self.steps.len(), 0);
         let (mut out, mut at) = (Vec::new(), 0);
         while at <= text.len() {
-            let Some(found) = self.from(&text, at..=text.len()) else {
+            let Some(found) = self.from(&text, at..=text.len(), &mut tried) else {
                 break;
             };
+            tried.forget(found.end());
             at = found.end() + usize::from(found.end() == found.start());
             out.push(found);
         }
@@ -302,7 +303,7 @@ pub(crate) use patterns;
 
 #[cfg(test)]
 mod tests {
-    use super::Pattern;
+    use super::{Found, Pattern};
 
     fn found(pattern: &str, text: &str) -> Option<String> {
         Pattern::new(pattern).find(text).map(|f| f.all())
@@ -326,6 +327,7 @@ mod tests {
             ("x{0,2}$", "xxx", Some("xx")),
             (r"(?<=\d ?)M", "5 M", Some("M")),
             ("(?:a?)*b", "aaac", None),
+            (r"(?<!a)a(?!a)", "aa a", Some("a")),
         ];
         for (pattern, text, want) in cases {
             assert_eq!(found(pattern, text).as_deref(), want, "{pattern} in {text}");
@@ -341,6 +343,10 @@ mod tests {
         assert_eq!((f.span_of("of"), f.after()), (Some((5, 8)), String::new()));
         assert!(p.find("7").unwrap().named("of").is_none());
         assert_eq!(Pattern::new(r"\d").all("a1b22").len(), 3);
+        // What one place tried behind its end is there for the next one.
+        let all = Pattern::new("ab|a|b*c").all("aababbc");
+        let all: Vec<String> = all.iter().map(Found::all).collect();
+        assert_eq!(all, ["a", "ab", "ab", "bc"]);
         assert_eq!(
             Pattern::new(r" {2,}").replaced("a  b", |_| " ".into()),
             "a b"
@@ -352,5 +358,7 @@ mod tests {
     fn no_text_makes_it_slow() {
         let text = "a".repeat(20_000);
         assert!(!Pattern::new("^(?:a*)*b").is(&text));
+        // It looks before and behind each letter, and finds each.
+        assert_eq!(Pattern::new("(?<!b)a(?!b)").all(&text).len(), 20_000);
     }
 }

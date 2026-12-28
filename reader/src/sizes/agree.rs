@@ -2,6 +2,7 @@
 //! kind of size by itself, by the digits behind its point.
 //! Provenance: port of `web/page/read-agree.js` and of `merged` and `together` in `web/page/read-general.js`, of this repository.
 
+use super::doubt::Doubt;
 use super::pattern::patterns;
 use super::reading::About;
 use super::statement::{For, Rule, Statement};
@@ -97,11 +98,14 @@ fn speaks_of(of: For, sort: Sort) -> bool {
 }
 
 /// The kinds of the sizes that a general tolerance is for; none when one of them is not clear. One with a tolerance of its own, a
-/// basic size and one for reference need none. A depth is written as a note.
+/// basic size and one for reference need none. A depth is written as a note. A text that was not read is not clear, also when a
+/// number stands in it.
 fn sorts_of(sizes: &[Size], notes: &[Note]) -> Option<Vec<Sort>> {
+    let is_unread = |d: &Doubt| matches!(d, Doubt::Unread(_) | Doubt::Strange);
     let need = |s: &&Size| s.tolerance.is_none() && !s.reference && !s.basic;
     let own = sizes.iter().filter(need).map(|s| match s.kind {
         Kind::Angle => Some(Sort::Angle),
+        _ if s.doubts.iter().any(is_unread) => None,
         _ => sort_of(&s.text),
     });
     let depths = notes.iter().filter(|n| n.about == About::Depth);

@@ -2,7 +2,8 @@
 // first page of each PDF: their kind, their value, their tolerance, their count, their line, and what is doubtful. What differs
 // stands with its reason in reader/tests/differences.json. A difference that is not in it fails, and so does one that is in it
 // and is gone. One thing no list can allow: the library never calls a size sure that the page doubts, does not have, or reads as
-// another one, and it never refuses a page on which the page's reader finds sizes. Original code, no packages.
+// another one, and it never refuses a page on which the page's reader finds sizes. The same holds for a note without a doubt.
+// Original code, no packages.
 // Usage: node web/tests/sizes.mjs <built page> <example program "sizes" of reader/> [--list <differences.json> [--write]] <file.pdf or folder>...
 // Without a list only that last rule counts, for the many drawings that a script makes.
 
@@ -116,13 +117,22 @@ function compareNotes(page, rust, add, never) {
       add(own, "only the page has it");
       continue;
     }
-    if (t.about !== s.about || t.text !== s.text) add(own, `${t.about} ${t.text}`);
-    if (t.count !== s.count) add(own, `count ${t.count}, not ${s.count}`);
+    const differs = [];
+    if (t.about !== s.about || t.text !== s.text) differs.push(`${t.about} ${t.text}`);
+    if (t.count !== s.count) differs.push(`count ${t.count}, not ${s.count}`);
+    for (const what of differs) {
+      add(own, what);
+      if (!t.doubts.length) never.push(`${own}: ${what}`);
+    }
     if (!s.look && !s.hints.length && t.doubts.length) add(own, `asks: ${[...new Set(codesOf(t))].join(", ")}`);
     for (const what of lost(s.hints, codesOf(t))) add(own, what);
     if (s.look && !t.doubts.length) never.push(`${own}: ${s.hints.join(" ")}`);
   }
-  for (const t of left) add(`${t.about} ${t.text} at ${t.at.map(Math.round).join(",")}`, "only the library has it");
+  for (const t of left) {
+    const own = `${t.about} ${t.text} at ${t.at.map(Math.round).join(",")}`;
+    add(own, "only the library has it");
+    if (!t.doubts.length) never.push(`${own}: the page does not have it`);
+  }
 }
 
 // All differences on one page: {size, what}, and those that are never allowed.

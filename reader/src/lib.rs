@@ -67,7 +67,7 @@ impl fmt::Display for Refusal {
                 "the page is a scan or a photo. Only a PDF that a CAD program saved can be opened so far"
             }
             Self::Empty => "there are no lines on the page",
-            Self::Crowded => "so many lines or texts lie on one place of the page that its sizes cannot be found",
+            Self::Crowded => "the page has so many lines on one place, or so much text, that its sizes cannot be found",
         })
     }
 }

@@ -65,6 +65,17 @@ fn a_general_tolerance_with_a_question_is_never_sure() {
     assert!(!none.sure() && none.questions.is_empty() && none.rules.is_empty());
 }
 
+/// The two agree for 100 and 50, and not for a size with three decimals. The text that is not read could be one.
+#[test]
+fn a_text_that_is_not_read_leaves_the_general_tolerance_open() {
+    let said = text("TOLERANCES: \\2610.2", 300.0, 100.0) + &text(".XXX \\261.010", 300.0, 30.0);
+    let known = read(&said).general;
+    assert!(known.sure() && known.in_part, "{known:?}");
+    let all = read(&(said + &length("A 40.0mm", 60.0, 200.0, 80.0)));
+    assert!(all.sizes.iter().any(|s| s.value.is_none()), "{all:#?}");
+    assert!(!all.general.sure(), "{:?}", all.general);
+}
+
 fn title(rows: &[(&str, f64, f64)]) -> Sizes {
     let all = read(
         &rows

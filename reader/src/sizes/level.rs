@@ -3,6 +3,7 @@
 //! Provenance: port of `web/page/read-level.js`, of this repository. The widths of the letters are Helvetica's, which every
 //! PDF program knows.
 
+use super::budget::{is_spent, spend};
 use super::geometry::{Area, grown};
 use super::ground::Ground;
 use super::near::Near;
@@ -20,19 +21,24 @@ patterns! {
     ZERO = new(r"^{NIL}$");
     /// What has a number at its end can have limits behind it.
     SIZE = any_case(r#"\d ?(?:["°]|MM|IN\.?)?$"#);
-    AMOUNT = new(r"[\d.,]+");
     BETWEEN = new(r"^[ /]*$");
     LIMIT = new(r"[+-] ?[\d.,]");
 }
+
+/// As many letters as `SIZE` can take.
+const LAST: usize = 5;
 
 /// A limit with its sign, or a 0 alone.
 pub fn is_signed(text: &str) -> bool {
     SIGNED.is(text)
 }
 
+/// The last number.
 fn amount(s: &str) -> f64 {
-    let last = AMOUNT.all(s).last().map(Found::all);
-    last.and_then(|n| plain(&n)).unwrap_or(f64::NAN)
+    let is = |c: char| c.is_ascii_digit() || matches!(c, '.' | ',');
+    let number = s.trim_end_matches(|c| !is(c));
+    let before = number.trim_end_matches(is);
+    plain(&number[before.len()..]).unwrap_or(f64::NAN)
 }
 
 /// 60-32 is a range, and 60 -40 no tolerance: a limit has a blank or a point, and is much smaller than its size.
@@ -72,6 +78,7 @@ struct Spot {
 /// in a later one.
 fn place_of(r: &Run, from: usize, to: usize) -> Option<Spot> {
     let text: Vec<char> = r.text.chars().collect();
+    spend(text.len());
     let whole = [Piece::of(r)];
     let pieces = if r.pieces.is_empty() {
         &whole[..]
@@ -136,6 +143,8 @@ fn end_of(r: &Run, before: &str, limit: &Spot) -> f64 {
 
 struct Rows<'a> {
     runs: &'a [Run],
+    /// Is it a limit alone? In a crowd each text is asked for by all others.
+    signed: Vec<bool>,
     places: Near<usize>,
 }
 
@@ -157,7 +166,7 @@ impl Rows<'_> {
                 && SIZE.is(&o.text)
                 && gap > -0.3 * l.size
                 && gap < 1.2 * l.size;
-            let pair = is_signed(&o.text) && is_beside(o, l.x0, l.x1, l.size, l.y);
+            let pair = self.signed[k] && is_beside(o, l.x0, l.x1, l.size, l.y);
             k != r && (before || pair)
         })
     }
@@ -184,30 +193,42 @@ impl Rows<'_> {
         let mut limits = PART.all(&r.text);
         limits.retain(|m| match m.start() {
             0 => m.end() < text.len(),
-            at => SIZE.is(part(0, at).trim()),
+            at => {
+                // Its last letters say it, and a row can be long.
+                let last = text[..at].iter().rposition(|c| !c.is_whitespace());
+                last.is_some_and(|l| SIZE.is(&part((l + 1).saturating_sub(LAST), l + 1)))
+            }
         });
+        if limits.is_empty() {
+            return None;
+        }
+        let mut close = self.around(i, 2.0 * r.size);
+        close.retain(|q| self.signed[*q]);
+        if close.is_empty() {
+            return None;
+        }
         // Two limits in one row are a whole tolerance.
-        let pairs = |m: &Found, o: &Found| {
-            let (a, b) = (o.end().min(m.end()), o.start().max(m.start()));
-            o.start() != m.start() && a <= b && BETWEEN.is(&part(a, b))
-        };
-        for m in &limits {
-            if limits.iter().any(|o| pairs(m, o)) || !is_likely(&part(0, m.start()), &m.all()) {
+        // Only neighbours can be one: nothing but blanks and a slash stands between them.
+        let pairs = |two: &[Found]| BETWEEN.is(&part(two[0].end(), two[1].start()));
+        let next: Vec<bool> = limits.windows(2).map(pairs).collect();
+        for (k, m) in limits.iter().enumerate() {
+            let is_pair = next.get(k) == Some(&true) || (k > 0 && next[k - 1]);
+            // Each of them goes through the whole row.
+            spend(text.len());
+            if is_spent() {
+                return None;
+            }
+            if is_pair || !is_likely(&part(0, m.start()), &m.all()) {
                 continue;
             }
             let Some(spot) = place_of(r, m.start(), m.end()) else {
                 continue;
             };
-            let near: Vec<usize> = self
-                .around(i, 2.0 * r.size)
-                .into_iter()
-                .filter(|q| {
-                    let l = &self.runs[*q];
-                    is_signed(&l.text)
-                        && is_beside(l, spot.x0, spot.x1, spot.size, r.y)
-                        && !self.is_elsewhere(*q, i)
-                })
-                .collect();
+            let is_near = |q: &usize| {
+                is_beside(&self.runs[*q], spot.x0, spot.x1, spot.size, r.y)
+                    && !self.is_elsewhere(*q, i)
+            };
+            let near: Vec<usize> = close.iter().copied().filter(is_near).collect();
             let [q] = near[..] else { continue };
             let other = &self.runs[q];
             let has_sign = format!("{}{}", m.all(), other.text).contains(['+', '-']);
@@ -286,6 +307,7 @@ pub fn cut(runs: Vec<Run>, ground: &Ground) -> Vec<Run> {
     }
     let rows = Rows {
         runs: &runs,
+        signed: runs.iter().map(|r| is_signed(&r.text)).collect(),
         places,
     };
     let each = (0..runs.len()).map(|i| rows.parts(i));

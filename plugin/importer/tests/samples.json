@@ -14,6 +14,8 @@
  "drawings/13-apart.pdf": "only one view",
  "drawings/14-words.pdf": "views that do not line up with one front view",
  "drawings/15-shop-sheet.pdf": null,
+ "drawings/16-sign-apart.pdf": "only one view",
+ "drawings/17-letter-for-sign.pdf": "only one view",
  "made/clean.pdf": "a circle that is neither THRU nor has a depth",
  "made/missing.pdf": "a circle that is neither THRU nor has a depth",
  "made/not-adding-up.pdf": "sizes that do not add up",

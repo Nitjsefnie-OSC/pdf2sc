@@ -12,8 +12,8 @@ use crate::file::Kind;
 
 pub const PIECES: &str = "a thread whose hole is not drawn as a whole circle";
 
-/// Points: equal rounds of a view, as in places.rs.
-const EQUAL: f64 = 0.12;
+/// Points: equal rounds of a view.
+pub const EQUAL: f64 = 0.12;
 
 /// How much smaller or larger than it is a round may be drawn, as a share of it: as in measure.rs for a size with its marks.
 /// Never a length on the paper, because that is much on the part when the sheet is small.

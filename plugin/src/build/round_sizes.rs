@@ -3,6 +3,7 @@
 
 use super::page::{Arc, P, circle, dist, near};
 use super::places::{Round, Solver};
+use super::unplaced::EQUAL;
 use super::{Given, Res, measured, stop};
 use crate::file::Kind;
 
@@ -45,7 +46,7 @@ impl Solver<'_> {
         let mut out: Vec<Round> = Vec::new();
         let mut found: Vec<(usize, Vec<P>)> = Vec::new();
         for a in &v.arcs {
-            let fits = |g: &&(usize, usize)| near(v.arcs[g.0].radius, a.radius, 0.12);
+            let fits = |g: &&(usize, usize)| near(v.arcs[g.0].radius, a.radius, EQUAL);
             let fits: Vec<(usize, usize)> = given.iter().filter(fits).copied().collect();
             let own: Vec<(usize, usize)> = fits.iter().filter(|g| g.0 == a.id).copied().collect();
             let same = if own.is_empty() { fits } else { own };
@@ -66,7 +67,7 @@ impl Solver<'_> {
             if arc != a.id && s.count < 2 && dist(v.arcs[arc].centre, a.centre) > 0.3 {
                 let mut all: Vec<P> = Vec::new();
                 for c in &v.arcs {
-                    let equal = c.whole() == a.whole() && near(c.radius, a.radius, 0.12);
+                    let equal = c.whole() == a.whole() && near(c.radius, a.radius, EQUAL);
                     if equal && all.iter().all(|p| dist(*p, c.centre) > 0.3) {
                         all.push(c.centre);
                     }

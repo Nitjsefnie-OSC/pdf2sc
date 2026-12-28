@@ -75,12 +75,16 @@ export function ask(question, yes) {
   if (box.open) return Promise.resolve(false); // one question at a time
   $("ask-text").textContent = question;
   $("ask-yes").textContent = yes;
-  box.returnValue = "";
   box.showModal();
   return new Promise((done) => {
-    $("ask-yes").onclick = () => box.close("yes");
-    $("ask-no").onclick = () => box.close("");
-    box.onclose = () => done(box.returnValue === "yes");
+    const end = (answer) => {
+      box.close();
+      done(answer);
+    };
+    $("ask-yes").onclick = () => end(true);
+    $("ask-no").onclick = () => end(false);
+    // The browser tells it a moment later. Then the next question can be open already, and this is no answer to it.
+    box.onclose = () => box.open || done(false);
   });
 }
 

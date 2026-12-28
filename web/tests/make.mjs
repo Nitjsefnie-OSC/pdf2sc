@@ -198,10 +198,12 @@ await test("an unknown unit is the first question", WIDE, async (h) => {
   await h.choose(drawing("11-no-scale"));
   const now = await settled(h);
   assert.match(now, /^Are the sizes in millimeters or in inches\?/);
+  assert.equal(await visible(h, "make-unused"), false, "the unit comes first");
   await h.picture("unit");
   await h.run(`document.querySelector("#make-choices button").click()`);
   assert.match(await settled(h, now), /^How thick is the part\?/);
   assert.equal(await h.text("make-label"), "Thickness in millimeters");
+  assert.match(await h.run(`${h.id("make-unused")}.innerText`), /"3 SIDES"/);
 });
 
 await test("a picture has the steps by hand", WIDE, async (h) => {
@@ -259,6 +261,10 @@ await test("a change that is typed and not kept", WIDE, async (h) => {
   assert.equal(await h.run(`${h.id("value")}.value`), "85");
   assert.deepEqual(await files(h), []);
   await h.click("make-save");
+  await h.until(`${h.id("ask")}.open`);
+  // No, and Save again at once: the browser says a moment later that the first window is closed. That is no answer to the second.
+  await h.run(`${h.id("ask-no")}.click(); ${h.id("make-save")}.click()`);
+  await sleep(300);
   await h.until(`${h.id("ask")}.open`);
   await h.click("ask-yes");
   await h.downloaded("bar.sc");

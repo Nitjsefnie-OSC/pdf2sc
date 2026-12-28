@@ -13,7 +13,7 @@ The same as when SolidCraft opens the PDF itself ([168](168-pdf-to-part.md#what-
 | a size that nobody has confirmed | its parameter begins with "not checked yet", and the page says it beside the button |
 | a size with a doubt (`judge.js`) | its parameter begins with "check this:" and the reason. The page lists it, and a press opens it |
 | a hole without a word about its depth, on a part with one view | it goes through, the page says so, and its size is marked "check this:". One view cannot show more, and with two views it stays a question |
-| what stands on the drawing and is not in the part: a note, a tolerance at no size, a line without a number, a scale that does not fit | a list above the button, open, also beside a question. Names, dates and captions are left away, as in the importer |
+| what stands on the drawing and is not in the part: a note, a tolerance at no size, a line without a number, a scale that does not fit | a list above the button, open, also beside each question but the first one, for a missing unit. Names, dates and captions are left away, as in the importer |
 | what the page did not find and took as usual | a list on the page, closed at first |
 
 **What is asked, one question at a time:** the unit, when nothing on the drawing names it; the thickness of a part with one view; how the views stand, when it makes a difference; whether a hole goes through; a place that no size gives, with a line on the drawing from where to where, and what its lines measure.

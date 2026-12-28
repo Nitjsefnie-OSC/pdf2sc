@@ -160,9 +160,10 @@ const list = (id, all) => $(id).replaceChildren(...all.map((x) => {
   return li;
 }));
 
-// What stands on the drawing and is not in the part, as long as there is one or can be one.
+// What stands on the drawing and is not in the part, as long as there is one or can be one. Not beside the question for the unit:
+// it comes first, no part can be saved before its answer, and the unit in step 1 has to stay in sight.
 function showUnused() {
-  const all = now.state === "open" ? [] : [...(now.not ?? []).map((text) => `Not in the part: ${text}`), ...unused(app.result)];
+  const all = now.state === "open" || now === UNIT ? [] : [...(now.not ?? []).map((text) => `Not in the part: ${text}`), ...unused(app.result)];
   $("make-unused").hidden = !all.length;
   list("make-unused-list", all.slice(0, MOST));
   $("make-unused-more").hidden = all.length <= MOST;

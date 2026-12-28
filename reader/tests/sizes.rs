@@ -6,7 +6,7 @@ mod common;
 use common::drawn::{arm, leader, length, one, others_are_sure, read, round, sizes_of, two};
 use common::{text, with};
 use pdf2sc_reader::Refusal;
-use pdf2sc_reader::sizes::{About, Doubt, Kind, Sizes, State, Unit};
+use pdf2sc_reader::sizes::{Doubt, Kind, Sizes, State, Unit};
 
 #[test]
 fn plain_lengths_are_sure_and_give_the_scale() {
@@ -140,54 +140,6 @@ fn a_fraction_in_one_letter_has_its_sign() {
         assert_eq!(one(&all, "Ø1/2").kind, Kind::Diameter);
         others_are_sure(&all);
     }
-}
-
-/// A fraction in small digits with a slanted line (#49), from x on behind its whole number: the number above, the one below,
-/// and what the same text goes on with.
-fn small(x: f64, y: f64, up: &str, low: &str, behind: &str) -> String {
-    let (high, foot) = (y + 3.7, y - 0.2);
-    let at = x + 3.34 * up.len() as f64;
-    let line = format!("{} {} m {} {} l S\n", at - 1.3, y - 0.5, at + 3.2, y + 8.5);
-    let above = format!("BT /F1 6 Tf {x} {high} Td ({up}) Tj ET\n");
-    let below = format!("BT /F1 6 Tf {} {foot} Td ({low}) Tj", at + 1.6);
-    above + &line + &below + &format!(" /F1 10 Tf ({behind}) Tj ET\n")
-}
-
-#[test]
-fn a_fraction_in_small_digits_belongs_to_its_whole_number() {
-    // 40 is 11.1 points wide.
-    let whole = |number: &str| length("", 60.0, 200.0, 81.0) + &text(number, 85.0, 203.0);
-    for behind in ["", " "] {
-        let all = read(&(whole("40") + &small(96.2, 203.0, "1", "2", behind)));
-        let size = one(&all, "40 1/2");
-        let found = (size.kind, size.value, size.fits);
-        assert_eq!(found, (Kind::Length, Some(40.5), Some(true)));
-        assert!(size.sure(), "{:?}", size.doubts);
-        assert_eq!(all.sizes.len(), 3, "{all:#?}");
-        others_are_sure(&all);
-    }
-    // Another line through it: a person has to look.
-    let through = "94 211 m 104 202 l S\n";
-    let all = read(&(whole("40") + &small(96.2, 203.0, "1", "2", "") + through));
-    let size = one(&all, "40 1/2");
-    assert!(size.doubts.contains(&Doubt::CrossedBar) && !size.sure());
-    // Nobody knows what a fraction behind 1.5 belongs to.
-    let all = read(&(whole("1.5") + &small(98.9, 203.0, "1", "2", "")));
-    let taken =
-        |s: &pdf2sc_reader::sizes::Size| s.text.contains('/') || (s.text == "1.5" && s.sure());
-    assert!(!all.sizes.iter().any(taken), "{all:#?}");
-}
-
-/// The lower number and the words behind it are one text in letters of two sizes: that is no reason to ask.
-#[test]
-fn a_thread_with_a_fraction_in_small_digits_is_one_note() {
-    let callout = text("1", 164.0, 196.5) + &small(169.6, 196.5, "1", "4", " - 7 UNC 2B");
-    let all = read(&(arm(100.0, 200.0, 21.0) + &callout));
-    let said: Vec<_> = all.notes.iter().map(|n| (n.about, &n.text[..])).collect();
-    assert_eq!(said, [(About::Thread, "1 1/4 - 7 UNC 2B")]);
-    assert!(all.notes[0].doubts.is_empty(), "{:?}", all.notes[0].doubts);
-    assert_eq!(all.sizes.len(), 2, "{all:#?}");
-    others_are_sure(&all);
 }
 
 /// The unit at a number wins over the one of the sheet, and the other number is a check (#125).

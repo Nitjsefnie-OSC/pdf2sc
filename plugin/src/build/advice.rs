@@ -5,7 +5,9 @@ use super::Stop;
 use super::chamfers::{LONG_OR_MANY, OTHER_COUNT};
 use super::cut::NOT_ONE;
 use super::diameters::TOO_CLOSE;
+use super::floors::{DEEPER, TOO_DEEP};
 use super::follows::{COUNT, MIDDLE, WHICH};
+use super::given::ANGLE;
 use super::look_thread::EITHER;
 use super::num::named;
 use super::round_sizes::{ONE_OF_MORE, ONLY_DASHED};
@@ -27,6 +29,10 @@ pub fn advice(rule: &str) -> &'static str {
         "a size without a number" => "Add the number on the web page.",
         "a size without a place on the drawing" => {
             "The builder cannot know where it belongs. Mark it on the drawing, on the web page."
+        }
+        DEEPER => "Compare both numbers with the drawing: one of them is wrong.",
+        TOO_DEEP => {
+            "Compare both numbers with the drawing: one of them is wrong. The thickness can also be that of another drawing."
         }
         "only one view" => {
             "How thick is it? Drop the drawing on the web page again and type it there. A turned part needs no thickness."
@@ -127,7 +133,7 @@ pub fn advice(rule: &str) -> &'static str {
         ONE_OF_MORE => {
             "Do all of them have this size? If so, write on the web page how many times it is there. If not, mark the size of each one."
         }
-        "an angle" => "The builder goes by lengths and rounds only.",
+        ANGLE => "The builder goes by lengths and rounds only.",
         "a corner without a size" | "a hole without a place" => {
             "Open the drawing on the web page again: the page asks for what is missing."
         }

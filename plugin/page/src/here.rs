@@ -3,6 +3,7 @@
 //! Provenance: original code.
 
 use pdf2sc_plugin::build::advice::advice;
+use pdf2sc_plugin::build::floors::TOO_DEEP;
 use pdf2sc_plugin::build::threads::COUNTS;
 use pdf2sc_plugin::build::views::{NO_LINE_UP, SMALL_SHAPE};
 
@@ -15,6 +16,10 @@ pub const HERE: &[(&str, &str)] = &[
     (
         "the sheet does not name its projection",
         "Say in step 1 where the view from above stands. The other way round it is another part.",
+    ),
+    (
+        TOO_DEEP,
+        "Compare both numbers with the drawing: one of them is wrong.",
     ),
     ("a size without a number", "Add the number in step 2."),
     (

@@ -5,18 +5,16 @@ import { turnedSize, viewMatrix } from "./geometry.js";
 
 const LONG = 3000; // pixels of its longer side: letters of 2 mm on an A3 sheet stay easy to read
 const MOST = 16 * 1024 * 1024; // bytes of a picture that SolidCraft takes (plugin/save/src/png.rs)
-const MARK = "ORIGINAL DRAWING. It does not change when you edit the part. Current sizes: Parameters.";
-const COLOR = "#b3261e";
 
-// The PNG file, in bytes. A sheet with a photo behind it can be too large as PNG: then it gets fewer pixels.
-export async function drawingOf(bitmap, drawing) {
+// The PNG file, in bytes. `mark`: the words of that line and their color, from plugin/src/mark.rs. A sheet with a photo behind it can be too large as PNG: then it gets fewer pixels.
+export async function drawingOf(bitmap, drawing, mark) {
   for (let long = LONG; ; long *= 0.7) {
-    const png = await pngOf(bitmap, drawing, long);
+    const png = await pngOf(bitmap, drawing, long, mark);
     if (png.length <= MOST) return png;
   }
 }
 
-async function pngOf(bitmap, { page, turn }, long) {
+async function pngOf(bitmap, { page, turn }, long, { words, color }) {
   const [w, h] = turnedSize(page.width, page.height, turn);
   const zoom = Math.min(bitmap.width / page.width, long / Math.max(w, h));
   const canvas = document.createElement("canvas");
@@ -24,7 +22,7 @@ async function pngOf(bitmap, { page, turn }, long) {
   const wide = Math.max(1, Math.round(w * zoom));
   // The line is as wide as the sheet, but on a wide one not higher than a fortieth of it.
   c.font = "600 100px system-ui, sans-serif";
-  const letters = Math.min((wide * 96) / c.measureText(MARK).width, wide / 40);
+  const letters = Math.min((wide * 96) / c.measureText(words).width, wide / 40);
   const strip = Math.ceil(letters * 1.8);
   const high = Math.max(1, Math.round(h * zoom));
   [canvas.width, canvas.height] = [wide, high + strip];
@@ -36,10 +34,10 @@ async function pngOf(bitmap, { page, turn }, long) {
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.fillStyle = "#fff";
   c.fillRect(0, 0, wide, strip);
-  c.fillStyle = COLOR;
+  c.fillStyle = `rgb(${color})`;
   c.font = `600 ${letters}px system-ui, sans-serif`;
   c.textBaseline = "middle";
-  c.fillText(MARK, wide * 0.02, strip / 2);
+  c.fillText(words, wide * 0.02, strip / 2);
   const blob = await new Promise((done) => canvas.toBlob(done, "image/png"));
   if (!blob) throw new Error("Your browser cannot make a picture of this drawing.");
   return new Uint8Array(await blob.arrayBuffer());

@@ -1,6 +1,6 @@
 # 166: A PDF opens in SolidCraft
 
-**Status:** proposed in the pull request that adds this file.
+**Status:** proposed in the pull request that adds this file. [188](188-asked-in-solidcraft.md) proposes that the importer becomes the one plugin.
 
 ## Where it stands
 

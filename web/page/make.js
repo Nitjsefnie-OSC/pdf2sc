@@ -248,7 +248,7 @@ async function save() {
   $("make-save").disabled = true;
   $("make-said").textContent = "Making the part...";
   try {
-    const picture = await drawingOf(page.bitmap, work.drawing);
+    const picture = await drawingOf(page.bitmap, work.drawing, now.mark);
     const answer = await makeFile(text, picture);
     if (app.work !== work) return undefined;
     if (answer?.state !== "saved") {

@@ -358,7 +358,7 @@ pub fn typed(text: &str) -> Result<Vec<usize>, String> {
     let number = |p: &str| p.parse::<usize>().ok().filter(|n| (1..1000).contains(n));
     let all: Option<Vec<usize>> = pieces.map(number).collect();
     all.ok_or_else(|| {
-        "Type only the numbers of the views, such as 1, 3. The panel says them when it cannot know which views belong together.".into()
+        "Type only the numbers of the views, such as 1, 3. You are told them when it is not clear which views belong together.".into()
     })
 }
 

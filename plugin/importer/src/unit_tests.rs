@@ -5,7 +5,7 @@ use crate::edges::Skin;
 use crate::part::{Why, part};
 use crate::report::ROW;
 use crate::sizes::{Read, Source, read};
-use crate::tests::StandIn;
+use crate::tests::{MODEL, StandIn};
 use crate::unit::Choice;
 use crate::{Then, Want, open};
 use pdf2sc_reader::Drawing;
@@ -133,7 +133,17 @@ fn summary(name: &str, unit: Unit) -> String {
     let mut host = StandIn::new(&built.unwrap_or_else(|w| panic!("{}", w.rule)).solid);
     let [line, review] = [Then::Model, Then::Review].map(|then| {
         let unit = Some(unit);
-        let opened = open(sheet(name), "x.pdf", Want { then, unit }, &mut host).expect("opened");
+        let opened = open(
+            sheet(name),
+            "x.pdf",
+            Want {
+                then,
+                unit,
+                ..MODEL
+            },
+            &mut host,
+        )
+        .expect("opened");
         let line = opened.report["summary"].as_str().expect("a line");
         assert!(line.len() < 240 && !line.ends_with("..."), "{line}");
         line.to_string()
@@ -239,7 +249,16 @@ fn a_choice_against_the_drawing_is_told_without_a_part_too() {
             let built = part(read_in("mm-by-lines", None).unwrap_or_else(|w| panic!("{}", w.rule)));
             let mut host = StandIn::new(&built.unwrap_or_else(|w| panic!("{}", w.rule)).solid);
             let unit = Some(wrong);
-            let opened = open(sheet(name), "x.pdf", Want { then, unit }, &mut host);
+            let opened = open(
+                sheet(name),
+                "x.pdf",
+                Want {
+                    then,
+                    unit,
+                    ..MODEL
+                },
+                &mut host,
+            );
             let report = opened.expect("opened").report;
             let line = report["summary"].as_str().expect("a line");
             assert!(line.contains(said), "{name}: {line}");
@@ -250,7 +269,7 @@ fn a_choice_against_the_drawing_is_told_without_a_part_too() {
             assert!(told[0].starts_with("Check the unit: you chose "));
             if then == Then::Model {
                 let start = format!(
-                    "There is no part yet. {said} Next: open this PDF again from the Plugins menu "
+                    "There is no part yet. {said} Next: open this PDF again and check its Unit."
                 );
                 assert!(line.starts_with(&start), "{line}");
                 let first = items[0]["title"].as_str().expect("a row");

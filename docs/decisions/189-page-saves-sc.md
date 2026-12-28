@@ -20,7 +20,7 @@ The same as when SolidCraft opens the PDF itself ([168](168-pdf-to-part.md#what-
 
 The page never says that the drawing does not say something: it can only say that it did not find it. When a text speaks of a thickness, the question repeats it, and the person types the number. It repeats the material too when that has a number in it, such as `12 PLATE`.
 
-A hole on the drawing that is as deep as the typed thickness, or deeper, makes no part: the page names both numbers, and opens the thickness first.
+A hole that is deeper than the typed thickness makes no part: the page names both numbers, and opens the thickness first. One that is just as deep goes through, and is a size to check. This is the rule of [188](188-asked-in-solidcraft.md).
 
 **What is drawn in the middle** is asked too, with one press. [90](90-what-follows.md) says that to look centered is nothing, and that stays: only the "yes" of the person puts the word `CENTERED` beside the size.
 

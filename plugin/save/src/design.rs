@@ -5,12 +5,11 @@ use crate::features::written;
 use crate::part::Built;
 use crate::png::Picture;
 use pdf2sc_plugin::file::{File, PageUnit};
+use pdf2sc_plugin::mark::NAME;
 use serde_json::{Value, json};
 
 /// The design format of SolidCraft 0.75.0. A newer one opens it too; an older one says that it needs an update.
 const FORMAT: &str = "solidcraft/104";
-/// The drawing does not follow the part, and its name says it.
-const NAME: &str = "Original drawing (does not change)";
 /// The canvas has the id 1.
 const FIRST: u64 = 2;
 /// mm between the sheet and the part.

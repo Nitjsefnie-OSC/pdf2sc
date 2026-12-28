@@ -1,4 +1,4 @@
-"""Sheets with a text or a line that is in no size, for unused.mjs and make.mjs (#189): the 14 of the importer
+"""Sheets with a text or a line that is in no size, for unused.mjs and passed-over.mjs (#189): the 14 of the importer
 (plugin/importer/ci/sheets.py), and a plate with one view whose thickness stands only in a text. All made up. Original code.
 And the made angle bar with a picture behind it that is too large as PNG. Usage: python3 -I web/tests/unused.py <folder>; it also
 writes unused.json: the name of each sheet and the words to be shown."""

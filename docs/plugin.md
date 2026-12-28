@@ -152,18 +152,24 @@ CI packs the plugin once, on Linux, and tries this one file on Windows and macOS
 
 ### The importer: a PDF opens in SolidCraft
 
-**In no release yet, and not tried in SolidCraft's window.** `plugin/importer` is a second plugin, `pdf2sc-open`. A PDF from a CAD program that you open or drop on the window becomes a new design, never a part of an open one: the sheet as a picture with its lines as a sketch, in millimeters of the paper, and beside it **the part**, in its true size, with its sizes as parameters.
+**In no release yet, and not tried in SolidCraft's window.** `plugin/importer` is to become the one plugin of pdf2sc: its name is `pdf2sc`, its id `pdf2sc-open`. A PDF from a CAD program that you open or drop on the window becomes a new design, never a part of an open one, with **the part** in its true size and its sizes as parameters.
+
+1. Open the PDF. SolidCraft shows a form.
+2. When the drawing does not say how thick a plate is, type its **Thickness**, such as `10 mm` or `3/8 in`. When a hole is meant to be in the middle and no size says so, tick **In the middle**. Else change nothing.
+3. Press **Open file**. When an answer is missing, or the thickness does not fit the depth of a hole, there is no part, and the first line of the report says so.
 
 - **Nobody has checked the part then, and the report says so.** A doubtful size has its likelier value, and its comment in **Parameters** begins with "check this:" and the reason. The report has a row for each, with its value and what to check. Compare the part with the sheet before anybody cuts metal.
 - **What stands on the sheet and is not used is in the report too:** a note such as BREAK ALL EDGES, a general tolerance that is not clear, a loose tolerance, a dimension line without a number. Each row is one short message. What can never matter for the part is not in it: the name of a section, who drew the sheet, its frame.
-- **The part stands as the front view shows it.** The sheet lies flat to the left of it.
+- **The part stands as the front view shows it, and is shown alone.** The drawing lies flat to the left of it and is hidden: press the eye of **Original drawing (does not change)** under **Canvases**. It does not follow the part when you change a size.
 - When the shape, the unit or a needed size cannot be found, or the part would not look like the drawing, there is no part. The sheet is shown, and the report says why and what to do next.
-- **The unit:** when the drawing does not name it, its numbers, tolerances, threads and scale can show it. Two of these signs or more, and none against them, are needed; then each size says "check this:" and why. Else there is no part. **Unit** in the **Plugins** menu settles it: From the drawing, Inches or Millimeters. Your choice goes before the drawing. When the drawing says the other unit, the first line of the report tells you. [How it is decided](decisions/187-unit-from-the-sheet.md).
+- **The unit:** when the drawing does not name it, its numbers, tolerances, threads and scale can show it. Two of these signs or more, and none against them, are needed; then each size says "check this:" and why. Else there is no part. **Unit** in the form settles it: From the drawing, Inches or Millimeters. Your choice goes before the drawing. When the drawing says the other unit, the first line of the report tells you. [How it is decided](decisions/187-unit-from-the-sheet.md).
 - **When no size is found,** the report says which of three it is: a scan or a photo, letters that are drawn as lines, or texts that were not understood as sizes. It also says what you can do.
-- **Review first:** start it from the **Plugins** menu and choose **Review first** to get the sheet and all sizes, and no part. With **Remember these options** SolidCraft asks at each drop too, with your last choice filled in.
+- **Review first** in the form gives the sheet with its lines and all sizes, and no part.
+- **The file that the web page saved** opens with it too: **Plugins** menu, **Open sizes from the web page**. It has no picture of the sheet. When there is no part, the report says how many of its sizes are in **Parameters**, and why each other one is not. A thickness that the file has counts, and not the one in the form: correct it on the web page.
+- With **Remember these options** SolidCraft fills in what you typed the last time. Look at the thickness and the unit then: they were those of another drawing.
 - Tolerances stand in the comments of the parameters.
 
-It builds what the other plugin builds, and most drawings are still refused: of the PDFs in `tests/` it builds the [shop sheet](../tests/drawings/15-shop-sheet.pdf) and nine made-up plates. [samples.json](../plugin/importer/tests/samples.json) has the reason for each other one. Of several pages it opens the first one and says so. A scan, a file with a password or a damaged one is refused in one sentence. From the root of the repository:
+It builds what the other plugin builds, and most drawings are still refused: of the PDFs in `tests/` it builds the [shop sheet](../tests/drawings/15-shop-sheet.pdf) and eleven made-up plates, and with a typed thickness the [plate](../tests/drawings/01-plate.pdf). [samples.json](../plugin/importer/tests/samples.json) has the reason for each other one. Of several pages it opens the first one and says so. A scan, a file with a password or a damaged one is refused in one sentence. From the root of the repository:
 
 ```sh
 cargo test --workspace --all-features
@@ -175,7 +181,7 @@ python3 plugin/importer/ci/test_import.py target/pdf2sc-open <empty folder>
 
 The last one opens each PDF of `tests/` and five made-up sheets in SolidCraft, and compares the volume, the box and each size of a part with the known ones. It also puts one wrong number at each place of the made-up sheets: none of them may give a part. And it chooses the unit of sheets that do not say it, the right one and the wrong one.
 
-What was decided: [how a PDF is read](decisions/166-open-a-pdf.md), also about the release, and [how it becomes a part](decisions/168-pdf-to-part.md).
+What was decided: [how a PDF is read](decisions/166-open-a-pdf.md), also about the release, [how it becomes a part](decisions/168-pdf-to-part.md), and [what is asked in SolidCraft](decisions/188-asked-in-solidcraft.md).
 
 ### Not tested
 

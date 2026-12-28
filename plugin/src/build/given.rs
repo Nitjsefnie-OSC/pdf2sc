@@ -232,6 +232,9 @@ impl Sizes {
     }
 }
 
+/// Only a flat part goes by angles, and without a thickness nothing says that it is one (answers.rs).
+pub const ANGLE: &str = "an angle";
+
 /// `skip`: the sizes of what is not built (views.rs). `flat`: a part from one outline (flat.rs), which goes by angles too,
 /// and whose thickness has no place.
 pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) -> Res<Sizes> {
@@ -331,7 +334,7 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
             return refuse("a size without a place on the drawing");
         }
         if d.kind == Kind::Angle && !flat {
-            return refuse("an angle");
+            return refuse(ANGLE);
         }
         if two {
             return refuse("two depths for one hole");

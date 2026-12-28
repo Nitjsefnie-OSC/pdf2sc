@@ -1,13 +1,14 @@
 //! A drawing all the way to the design, with a stand-in for SolidCraft that says what the part has, or something else.
 //! What SolidCraft itself makes of it is in ci/test_import.py. Original code.
 
+use crate::answers::Answers;
 use crate::compare::Host;
 use crate::edges::Skin;
 use crate::part::{Built, part};
 use crate::sizes::{Read, Source, read};
 use crate::solid::Solid;
 use crate::{Opened, Then, Want, open};
-use pdf2sc_plugin::file;
+use pdf2sc_plugin::{file, mark::NAME};
 use pdf2sc_reader::Drawing;
 use serde_json::{Value, json};
 
@@ -35,6 +36,20 @@ pub fn built_from(bytes: Vec<u8>) -> Built {
     let sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
     part(read(&page, &sizes, &source, None).expect("read")).expect("a part")
 }
+
+/// What the form has when nothing is typed.
+pub const MODEL: Want = Want {
+    then: Then::Model,
+    unit: None,
+    answers: Answers {
+        thickness: None,
+        middle: false,
+    },
+};
+pub const REVIEW: Want = Want {
+    then: Then::Review,
+    ..MODEL
+};
 
 /// It answers as SolidCraft does, about this part. `change` makes another part of it.
 pub struct StandIn {
@@ -77,13 +92,8 @@ impl Host for StandIn {
     }
 }
 
-/// The unit from the drawing.
-pub fn want(then: Then) -> Want {
-    Want { then, unit: None }
-}
-
-fn opened(then: Then, host: &mut dyn Host) -> (Value, Value) {
-    let Opened { design, report } = open(sheet(), "x.pdf", want(then), host).expect("opened");
+fn opened(want: Want, host: &mut dyn Host) -> (Value, Value) {
+    let Opened { design, report } = open(sheet(), "x.pdf", want, host).expect("opened");
     (serde_json::from_str(&design).expect("JSON"), report)
 }
 
@@ -94,7 +104,7 @@ fn marked(design: &Value) -> usize {
 }
 
 #[test]
-fn one_drop_gives_the_sheet_and_the_part() {
+fn one_drop_gives_the_part_alone_and_the_sheet_hidden() {
     let built = built();
     let inches = built.solid.volume() / 25.4_f64.powi(3);
     assert!((inches / VOLUME - 1.0).abs() < 1e-3, "{inches}");
@@ -104,13 +114,16 @@ fn one_drop_gives_the_sheet_and_the_part() {
     }
 
     let mut host = StandIn::new(&built.solid);
-    let (design, report) = opened(Then::Model, &mut host);
+    let (design, report) = opened(MODEL, &mut host);
     assert_eq!(host.staged, 1, "SolidCraft was asked");
     let features = design["features"].as_array().expect("features");
-    assert_eq!(features[0]["name"], "Lines of the drawing");
-    assert_eq!(features[2]["operation"], "new_body");
-    assert_eq!(design["canvases"][0]["name"], "Drawing");
-    // The sheet lies beside the part, not in it.
+    assert_eq!(features[1]["operation"], "new_body");
+    // The original is one picture, hidden from the start, and says what it is (#188).
+    assert_eq!(design["canvases"].as_array().map(Vec::len), Some(1));
+    assert_eq!(design["canvases"][0]["name"], NAME);
+    assert_eq!(design["canvases"][0]["visible"], false);
+    assert!(features.iter().all(|f| f["name"] != NAME), "no lines of it");
+    // It lies beside the part, not in it.
     let canvas = &design["canvases"][0];
     let number = |v: &Value| v.as_f64().expect("a number");
     let right = number(&canvas["center"][0]) + number(&canvas["width"]) / 2.0;
@@ -135,9 +148,9 @@ fn one_drop_gives_the_sheet_and_the_part() {
     // The design has parameters for its own use too: they are no sizes of the drawing.
     let sizes = built.params.all.len();
     let line = format!(
-        "The part is built, but nobody has checked it yet. {doubtful} of its {sizes} sizes are doubtful: look for \"Check\" below. Next: check "
+        "The part is built, but nobody has checked it yet. {doubtful} of its {sizes} sizes are doubtful: look for \"Check\" below. Next: check the points below against the drawing, which is hidden: press its eye under Canvases."
     );
-    assert!(summary.starts_with(&line), "{summary}");
+    assert_eq!(summary, line);
     let rows = report["items"].as_array().expect("rows").iter();
     let rows = rows.filter(|i| i["code"] == "check");
     let mut asked: Vec<&str> = rows
@@ -182,10 +195,12 @@ fn another_part_is_not_kept() {
     for (what, change) in changes {
         let mut host = StandIn::new(&solid);
         change(&mut host);
-        let (design, report) = opened(Then::Model, &mut host);
+        let (design, report) = opened(MODEL, &mut host);
         assert_eq!(design["features"].as_array().map(Vec::len), Some(1));
         assert_eq!(design["params"], json!([]));
-        assert!(!design["canvases"][0].is_null(), "the sheet is shown");
+        assert_eq!(design["canvases"][0]["visible"], true, "the sheet is shown");
+        assert_eq!(design["features"][0]["name"], NAME);
+        assert!(design["visibility"].is_null(), "and its lines");
         let summary = report["summary"].as_str().expect("a line");
         assert!(summary.starts_with("There is no part yet. Next: "));
         assert_eq!(
@@ -200,7 +215,7 @@ fn another_part_is_not_kept() {
 #[test]
 fn review_first_shows_the_sizes_and_no_part() {
     let mut host = StandIn::new(&built().solid);
-    let (design, report) = opened(Then::Review, &mut host);
+    let (design, report) = opened(REVIEW, &mut host);
     assert_eq!(host.staged, 0, "nothing was built");
     assert_eq!(design["features"].as_array().map(Vec::len), Some(1));
     let sizes = design["params"].as_array().map_or(0, Vec::len);
@@ -214,17 +229,39 @@ fn review_first_shows_the_sizes_and_no_part() {
     assert!(summary.starts_with(&line), "{summary}");
 }
 
+/// SolidCraft takes no plugin with a longer one (docs/plugins.md, v0.75.0).
+#[test]
+fn the_descriptions_are_short_enough() {
+    let manifest: Value = serde_json::from_str(include_str!("../plugin.json")).expect("JSON");
+    let entries = manifest["runtime"]["entries"].as_array().expect("entries");
+    for one in entries.iter().chain([&manifest]) {
+        let text = one["description"].as_str().expect("a description");
+        assert!(text.chars().count() <= 240, "{text}");
+    }
+}
+
 /// The options come as SolidCraft writes them, by the schema of the manifest.
 #[test]
 fn the_choice_is_that_of_the_manifest() {
     let manifest: Value = serde_json::from_str(include_str!("../plugin.json")).expect("JSON");
-    let then = &manifest["runtime"]["entries"][0]["input_schema"]["properties"]["then"];
-    let read = |v: &Value| Want::new(&json!({"then": v}).to_string()).then;
-    assert_eq!(read(&then["default"]), Then::Model);
+    let fields = &manifest["runtime"]["entries"][0]["input_schema"]["properties"];
+    let then = &fields["then"];
+    let read = |v: &Value| Want::new(&json!({"then": v}).to_string());
+    assert_eq!(read(&then["default"]), MODEL);
     let all = then["enum"].as_array().expect("choices");
-    let all: Vec<Then> = all.iter().map(read).collect();
-    assert_eq!(all, [Then::Model, Then::Review]);
-    assert_eq!(Want::new(""), want(Then::Model));
+    let all: Vec<Want> = all.iter().map(read).collect();
+    assert_eq!(all, [MODEL, REVIEW]);
+    assert_eq!(Want::new(""), MODEL);
+    assert!(fields["thickness"].is_object() && fields["middle"].is_object());
+    let typed = Want::new(r#"{"thickness": 9.525, "middle": true}"#).answers;
+    assert_eq!((typed.thickness, typed.middle), (Some(9.525), true));
+    // One below zero is kept, so that it is said. SolidCraft may write a field that is left empty as 0.
+    let below = Want::new(r#"{"thickness": -3}"#).answers;
+    assert_eq!(below.thickness, Some(-3.0));
+    for bad in ["0", "\"8\"", "null"] {
+        let typed = Want::new(&format!(r#"{{"thickness": {bad}}}"#)).answers;
+        assert_eq!(typed.thickness, None, "{bad}");
+    }
 }
 
 /// A file of dimensions that a person has saved, with the volume in mm³ by school arithmetic.

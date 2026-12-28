@@ -3,6 +3,7 @@ tests/drawings do not have, a turned part, a chamfer, rounds, a hole that ends i
 in mm at 1:1, third angle. Each gives its sheet, its volume and its box: wide, deep and high as its front view stands. Original code. Usage: python3 -I sheets.py <folder>"""
 
 import importlib.util
+import json
 import math
 import pathlib
 import re
@@ -240,6 +241,29 @@ def with_an_unclear_size():
 
 
 SHEETS = {f.__name__: f for f in (plate, bar, block, pin, bush)}
+
+
+def one_view(deep):
+    """A file as the web page saves it: 100 x 60, 4 points for a mm, with a hole of 10 that is so deep, and no other view.
+    The same sheet as `one_view` in plugin/tests/common/sheet.rs."""
+    file = json.loads((ROOT / "format/examples/plate-with-lines.pdf2sc.json").read_text(encoding="utf-8"))
+    length, note = file["dimensions"][0], file["dimensions"][9]
+    corners = [[100, 100], [500, 100], [500, 340], [100, 340]]
+    outline = [[*a, *b] for a, b in zip(corners, corners[1:] + corners[:1])]
+    file["drawing"]["lines"] = [
+        {"width": 1.4, "dash": "none", "lines": outline, "arcs": [[200, 220, 20, 0, 360]]},
+        {"width": 0.5, "dash": "chain", "lines": [[174, 220, 226, 220]], "arcs": []},
+    ]
+    file["drawing"]["scale"] = None
+    sizes = [
+        ("length", 100, [[100, 380], [500, 380]]), ("length", 60, [[60, 100], [60, 340]]),
+        ("diameter", 10, [[220, 220], [200, 240], [180, 220]]),
+        ("length", 25, [[100, 60], [200, 60]]), ("length", 30, [[540, 100], [540, 220]]),
+    ]
+    all_of_them = [{**length, "kind": k, "value": v, "text": ("Ø" if k == "diameter" else "") + str(v), "points": p, "words": None} for k, v, p in sizes]
+    all_of_them.append({**note, "text": f"{deep} DEEP", "belongs_to": "d3"})
+    file["dimensions"] = [{**d, "id": f"d{n}", "key": f"{n:016x}"} for n, d in enumerate(all_of_them, 1)]
+    return file
 
 
 if __name__ == "__main__":

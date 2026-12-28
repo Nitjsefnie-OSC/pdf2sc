@@ -1,5 +1,5 @@
 // What stands on a sheet and is in no size is said beside the button of the part (#189, unused.js): on the sheets of unused.py
-// each text is there, and on our sample drawings nothing that says nothing. make.mjs looks at the page itself.
+// each text is there, and on our sample drawings nothing that says nothing. passed-over.mjs looks at the page itself.
 // Usage: node web/tests/unused.mjs <built page> <folder> [-v]. Original code, no packages.
 
 import assert from "node:assert/strict";
@@ -33,7 +33,7 @@ assert.equal(made.status, 0, made.stderr);
 const known = JSON.parse(await readFile(join(out, "unused.json"), "utf8"));
 for (const [name, words] of Object.entries(known)) {
   const { all, thick } = await said(join(out, `${name}.pdf`));
-  // Two of the sheets have a chamfer and lines that only the builder misses: make.mjs.
+  // Two of the sheets have a chamfer and lines that only the builder misses: passed-over.mjs.
   if (!words) assert.deepEqual(all, [], name);
   else if (!name.endsWith("-left")) assert.ok(all.some((t) => t.includes(words)), `${name}: ${words} is not in ${JSON.stringify(all)}`);
   assert.equal(thick.length, name.startsWith("thick-") && words ? 1 : 0, `${name}: ${thick}`);

@@ -7,13 +7,13 @@ use super::corners::{Side, outline, spot};
 use super::cut::cut;
 use super::ends::no_open_side;
 use super::explain::{Floor, explained, hidden_too, shown};
-use super::floors::{depth_of, face_of};
+use super::floors::{NOT_SHOWN, depth_of, face_of, fits};
 use super::follows::follow;
 use super::look_thread::threaded;
 use super::num::Num;
 use super::outer::{Loop, outer_loop};
 use super::page::{Arc, P, View};
-use super::places::{AGREE, Round, Solver};
+use super::places::{Round, Solver};
 use super::sheet::Section;
 use super::sides::{READ, roles, runs, toward};
 use super::steps::{Cut, How, Script};
@@ -324,7 +324,7 @@ impl Prism<'_> {
         if !is_through && depth.is_none() {
             let told = match self.thick {
                 Some(_) => format!(
-                    "the hole {} goes through: nothing beside its size says so, and its one view shows no depth",
+                    "the hole {} goes through: nothing beside its size says so, and {NOT_SHOWN}",
                     given.name()
                 ),
                 None => through(&self.solver, &self.loops, self.hatched, view, round)?,
@@ -351,26 +351,15 @@ impl Prism<'_> {
             return Ok(Cut::Through([low, high]));
         };
         let sign = toward(self.solver.views[view].role).1;
-        let (end, far) = if sign > 0.0 {
-            (high.clone(), &low)
-        } else {
-            (low.clone(), &high)
-        };
+        let end = if sign > 0.0 { &high } else { &low }.clone();
         let top = match face {
             Some(face) => self.solver.place(face.view, face.k, face.at)?.1,
             None => end.clone(),
         };
+        let far = if sign > 0.0 { &low } else { &high };
+        let room = top.sub(far).times(sign);
+        assumed.extend(fits(given, [&depth, &room], self.thick.is_some())?);
         let floor = top.sub(&depth.times(sign));
-        if sign * (floor.value - far.value) < AGREE {
-            // The sheet has both numbers: one of them is wrong, or the hole goes through.
-            let about = format!(
-                "thickness {}, but the hole {} says {}: a hole that ends in the part is less deep than the part is thick",
-                high.sub(&low).text(),
-                given.name(),
-                depth.text()
-            );
-            return Err(stop("sizes that do not add up", &about));
-        }
         floors.push(Floor {
             view,
             share: (floor.value - low.value) / (high.value - low.value),

@@ -3,7 +3,8 @@
 
 mod common;
 
-use common::{asked, built, depth, draw, set, sheet::one_view, size};
+use common::sheet::{Drawing, across, box_of, down, one_view, round};
+use common::{asked, built, depth, draw, set, size};
 use serde_json::{Value, json};
 
 fn thick(file: &mut Value, value: f64) {
@@ -45,62 +46,20 @@ fn a_hole_with_a_depth_keeps_it() {
     built(&file, "deep");
 }
 
-/// The drawing has the depth and the person has typed the thickness: when they do not go together, no part is made.
-#[test]
-fn a_hole_deeper_than_the_plate_is_refused_with_both_numbers() {
-    for text in ["30 DEEP", "8 DEEP"] {
-        let mut file = one_view(200.0);
-        placed(&mut file);
-        depth(&mut file, text, 2);
-        asked(&file, "only one view");
-        thick(&mut file, 8.0);
-        let read = pdf2sc_plugin::file::read(file.to_string().as_bytes());
-        let why = pdf2sc_plugin::build::plan::plan(&read.ok().unwrap());
-        let why = why.err().unwrap();
-        assert_eq!(why.rule, "sizes that do not add up", "{text}");
-        let both = "thickness {6}, but the hole {2} says {5}: ";
-        assert!(why.about.starts_with(both), "{}", why.about);
-        // A thicker plate has room for it.
-        file["dimensions"][6]["value"] = json!(31.0);
-        built(&file, "deep");
-    }
-}
-
-/// Two views that show no hidden line do not say it either.
-#[test]
-fn a_hole_deeper_than_a_plate_with_two_views_is_refused() {
-    let mut file = common::plate_with_lines();
-    let all = file["dimensions"].as_array().unwrap();
-    let n = all.iter().position(|d| d["about"] == "depth").unwrap();
-    file["dimensions"][n]["text"] = json!("500 DEEP");
-    asked(&file, "less deep than the part is thick");
-}
-
 /// A dashed circle is a hole from behind. The plate is no turned part because of it.
 #[test]
 fn a_dashed_circle_in_the_only_view_is_called_so() {
     for y in [220.0, 180.0] {
-        let mut file = common::sheet();
-        let outline = common::rectangle(100.0, 100.0, 500.0, 340.0);
-        draw(&mut file, 1.4, "none", &outline, &[]);
-        draw(&mut file, 0.7, "dash", &[], &[[200.0, y, 20.0, 0.0, 360.0]]);
-        size(
-            &mut file,
-            "length",
-            100.0,
-            &[[100.0, 380.0], [500.0, 380.0]],
-            None,
-        );
-        size(
-            &mut file,
-            "length",
-            60.0,
-            &[[60.0, 100.0], [60.0, 340.0]],
-            None,
-        );
-        let round = [[220.0, y], [200.0, y + 20.0], [180.0, y]];
-        size(&mut file, "diameter", 10.0, &round, None);
-        asked(&file, "a round that only dashed lines show");
+        let mut d = Drawing::new();
+        d.solid.extend(box_of(100.0, 100.0, 500.0, 340.0));
+        d.dashed_arcs
+            .push([200.0, y, 20.0, 0.0, std::f64::consts::TAU]);
+        d.sizes.extend([
+            across(100.0, 100.0, 500.0, 380.0),
+            down(60.0, 100.0, 340.0, 60.0),
+            round("diameter", 10.0, [200.0, y], 20.0, [0.3, 2.4, 4.5]),
+        ]);
+        asked(&d.file(), "a round that only dashed lines show");
     }
 }
 
@@ -151,4 +110,61 @@ fn the_missing_length_goes_from_an_end_of_the_view() {
     let gap = why.gap.unwrap();
     assert_eq!(gap.end, "the right edge of the front view");
     assert_eq!((gap.from, gap.to), ([500.0, 220.0], [380.0, 220.0]));
+}
+
+/// The thickness is typed, so only the depth of a hole can say that it is wrong, or the other way round.
+#[test]
+fn a_hole_deeper_than_the_typed_thickness_is_no_part() {
+    let with = |deep: &str| {
+        let mut file = one_view(200.0);
+        placed(&mut file);
+        thick(&mut file, 10.0);
+        depth(&mut file, deep, 2);
+        file
+    };
+    for deep in ["12 DEEP", "10.1 DEEP", "300 DEEP"] {
+        asked(&with(deep), "a hole that is deeper than the part is thick");
+        let text = common::told(&with(deep));
+        let number = deep.replace(" DEEP", " mm deep");
+        assert!(text.contains(&number) && text.contains("10 mm"), "{text}");
+    }
+    let goes = "it is as deep as the part is thick there";
+    built(&with("10 DEEP"), goes);
+    let text = common::told(&with("9.9 DEEP"));
+    assert!(text.starts_with("Will be built: "), "{text}");
+    assert!(!text.contains(goes), "{text}");
+}
+
+/// Three views of a plate of 80 x 40 x 10 with a hole, and no dashed line that shows its floor.
+#[test]
+fn a_hole_deeper_than_the_views_show_is_no_part() {
+    let with = |deep: &'static str| {
+        let mut d = Drawing::new();
+        d.solid.extend(box_of(100.0, 150.0, 340.0, 270.0));
+        d.solid.extend(box_of(440.0, 150.0, 470.0, 270.0));
+        d.solid.extend(box_of(100.0, 60.0, 340.0, 90.0));
+        d.arcs
+            .push([160.0, 210.0, 15.0, 0.0, std::f64::consts::TAU]);
+        d.sizes.extend([
+            across(80.0, 100.0, 340.0, 300.0),
+            down(40.0, 150.0, 270.0, 60.0),
+            across(10.0, 440.0, 470.0, 300.0),
+            across(20.0, 100.0, 160.0, 285.0),
+            down(20.0, 150.0, 210.0, 80.0),
+            round("diameter", 10.0, [160.0, 210.0], 15.0, [0.3, 2.4, 4.5]),
+        ]);
+        let mut file = d.file();
+        depth(&mut file, deep, 5);
+        file
+    };
+    let goes = "it is as deep as the part is thick there";
+    let text = common::told(&with("9 DEEP"));
+    assert!(text.starts_with("Will be built: "), "{text}");
+    assert!(!text.contains(goes), "{text}");
+    built(&with("10 DEEP"), goes);
+    asked(
+        &with("12 DEEP"),
+        "a hole that is deeper than the views show the part",
+    );
+    asked(&with("12 DEEP"), "(12 mm deep), the part is ");
 }

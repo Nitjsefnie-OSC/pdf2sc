@@ -6,6 +6,7 @@ mod common;
 
 use common::{set, sheet, sheet::one_view, size};
 use pdf2sc_page::make::{look, save};
+use pdf2sc_plugin::build::floors::TOO_DEEP;
 use serde_json::{Value, json};
 
 fn asked(file: &Value) -> Vec<u8> {
@@ -115,14 +116,23 @@ fn a_thickness_that_the_depth_of_a_hole_contradicts_makes_no_part() {
     let mut file = answered();
     common::depth(&mut file, "30 DEEP", 2);
     let cannot = said(&file);
-    is(&cannot, "cannot", "sizes that do not add up");
+    is(&cannot, "cannot", TOO_DEEP);
     let about = cannot["about"].as_str().unwrap();
-    let both = "thickness 8, but the hole Ø10 says 30 DEEP: ";
+    let both = "Ø10: 30 DEEP, the part is 8 thick";
     assert!(about.starts_with(both), "{about}");
     assert_eq!(cannot["sizes"], json!([3, 2, 4]));
     let advice = cannot["advice"].as_str().unwrap();
     assert!(!advice.is_empty() && !advice.contains("web page"));
     assert!(!save(&asked(&file), &[]).starts_with(b"PK"));
+    // Just as deep: it goes through, and that is a point to check.
+    set(&mut file["dimensions"][4], json!({"text": "8 DEEP"}));
+    let can = said(&file);
+    assert_eq!(can["check"][0]["size"], 2, "{can}");
+    let why = can["check"][0]["why"].as_str().unwrap();
+    assert!(
+        why.contains("with 8 DEEP it is as deep as the part"),
+        "{why}"
+    );
 }
 
 #[test]

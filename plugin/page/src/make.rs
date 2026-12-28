@@ -3,8 +3,10 @@
 //! Provenance: original code. Whether a part can be built, and what is missing, only the plugin's rules say.
 
 use crate::here::here;
+use pdf2sc_plugin::answers::{MIDDLE, ONE_VIEW, has_thickness, missing};
 use pdf2sc_plugin::build::Stop;
 use pdf2sc_plugin::build::flat::is_thickness;
+use pdf2sc_plugin::build::floors::TOO_DEEP;
 use pdf2sc_plugin::build::given::Turn;
 use pdf2sc_plugin::build::num::{named, sizes_in};
 use pdf2sc_plugin::build::places::NO_SIZE;
@@ -12,11 +14,12 @@ use pdf2sc_plugin::build::plan::{Which, plan_with};
 use pdf2sc_plugin::build::scale::on_part;
 use pdf2sc_plugin::build::walls::NO_DEPTH_AT_ALL;
 use pdf2sc_plugin::file::{self, File, Kind, Refused};
+use pdf2sc_plugin::mark;
 use pdf2sc_plugin::short;
 use pdf2sc_save::{Ready, ready};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// What the page hands over: the file of dimensions, and why it is not sure about a size, by its number from 0.
 #[derive(Deserialize)]
@@ -28,10 +31,6 @@ struct Asked {
     #[serde(default)]
     not_in_the_middle: bool,
 }
-
-const MIDDLE: &str = "CENTERED";
-/// More sizes than this are not tried for the question whether they stand in the middle.
-const TRIED: usize = 24;
 
 fn cannot(rule: &str, about: String, advice: String, sizes: &[usize]) -> Value {
     json!({"state": "cannot", "rule": rule, "about": about, "advice": advice, "sizes": sizes})
@@ -54,54 +53,6 @@ fn opened(file: &Value) -> Result<File, Value> {
 fn called(file: &File, i: usize) -> String {
     let text = file.dimensions.get(i).and_then(|d| d.text.as_deref());
     text.map_or_else(|| format!("size {}", i + 1), |t| short(t, 40))
-}
-
-/// The file with a word more beside these sizes.
-fn with(file: &Value, sizes: &BTreeSet<usize>, word: &str) -> Value {
-    let mut out = file.clone();
-    for i in sizes {
-        let d = &mut out["dimensions"][*i];
-        let words = d["words"].as_str().filter(|w| !w.is_empty());
-        d["words"] = json!(words.map_or_else(|| word.to_string(), |w| format!("{w}, {word}")));
-    }
-    out
-}
-
-/// The sizes with which there is a part once the person says that they stand in the middle: as few as do. None when that does
-/// not help. The builder itself refuses the word where the drawing shows something else.
-fn in_the_middle(asked: &Value, file: &File) -> Option<BTreeSet<usize>> {
-    let all = file.dimensions.iter().enumerate();
-    let can = all.filter(|(_, d)| {
-        let kind = d.kind == Kind::Length || d.kind == Kind::Diameter && d.count <= 1.0;
-        let said = d.words.as_deref().unwrap_or("").contains(MIDDLE);
-        kind && !said && !d.points.is_empty() && d.role.is_none()
-    });
-    let can: Vec<usize> = can.map(|(i, _)| i).collect();
-    if can.len() > TRIED {
-        return None;
-    }
-    let stops = |sizes: &BTreeSet<usize>| {
-        let file = opened(&with(asked, sizes, MIDDLE)).ok()?;
-        Some(plan_with(&file, Which::None).err().map(|s| s.rule))
-    };
-    let mut taken = BTreeSet::new();
-    for i in can {
-        taken.insert(i);
-        // As long as only a place is missing the word is no contradiction.
-        if !matches!(stops(&taken), Some(None)) && stops(&taken)? != Some(NO_SIZE.into()) {
-            taken.remove(&i);
-        }
-    }
-    if stops(&taken)?.is_some() {
-        return None;
-    }
-    for i in taken.clone() {
-        taken.remove(&i);
-        if stops(&taken)?.is_some() {
-            taken.insert(i);
-        }
-    }
-    Some(taken)
 }
 
 /// One question: `choices` say what the answer adds to the words of `sizes`, or to the drawing.
@@ -127,13 +78,17 @@ fn how_far(file: &File, why: &Stop) -> Option<Value> {
 
 /// The question that this reason comes to, or the reason.
 fn stopped(asked: &Asked, file: &File, why: &Stop) -> Value {
-    let sizes: Vec<usize> = sizes_in(&why.about).collect();
+    let mut sizes: Vec<usize> = sizes_in(&why.about).collect();
+    if why.rule == TOO_DEEP {
+        // The number that the person has typed is the first one to look at.
+        sizes.sort_by_key(|i| !file.dimensions.get(*i).is_some_and(is_thickness));
+    }
     let names = |all: &[usize]| {
         let all: Vec<String> = all.iter().map(|i| called(file, *i)).collect();
         all.join(", ")
     };
     match why.rule.as_str() {
-        "only one view" if !file.dimensions.iter().any(is_thickness) => {
+        ONE_VIEW if !has_thickness(file) => {
             let text = "How thick is the part? The page found one view, and no size for this.";
             return ask("thickness", text, &[], &json!([]));
         }
@@ -159,9 +114,10 @@ fn stopped(asked: &Asked, file: &File, why: &Stop) -> Value {
         }
         NO_SIZE => {
             if !asked.not_in_the_middle
-                && let Some(middle) = in_the_middle(&asked.file, file)
+                && let Ok(mut again) = opened(&asked.file)
+                && let Ok(middle) = missing(&mut again).map(|m| m.middle)
+                && !middle.is_empty()
             {
-                let middle: Vec<usize> = middle.into_iter().collect();
                 let part = |i: &usize| {
                     let round = file.dimensions.get(*i).map(|d| d.kind) == Some(Kind::Diameter);
                     let what = if round { "the hole" } else { "the distance" };
@@ -220,7 +176,8 @@ fn made(bytes: &[u8]) -> Result<Ready, Value> {
 pub fn look(bytes: &[u8]) -> Value {
     match made(bytes) {
         Ok(r) => json!({
-            "state": "can", "measures": r.measures, "assumed": r.assumed, "not": r.not, "open": r.open,
+            "state": "can", "mark": {"words": mark::words(true), "color": mark::COLOR},
+            "measures": r.measures, "assumed": r.assumed, "not": r.not, "open": r.open,
             "check": r.check.iter().map(|(i, why)| json!({"size": i, "why": why.join(" ")})).collect::<Vec<_>>(),
         }),
         Err(said) => said,

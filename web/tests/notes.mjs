@@ -47,6 +47,18 @@ check("one note below its title", () => {
   const got = page([text("NOTES:", 40, 44), text("1.", 40, 60), text("DEBURR .010", 62, 60)]);
   assert.deepEqual(sizes(got), ["80"]);
 });
+check("a list that is numbered from below", () => {
+  for (const title of [[], [text("NOTES:", 40, 44)]]) {
+    const got = page([...title, ...[["3.", "PAINT"], ["2.", "HEAT TREAT TO 50 HRC"], ["1.", "10 PLACES"]].flatMap(([n, words], i) => [text(n, 40, 60 + 16 * i), text(words, 62, 60 + 16 * i)])]);
+    assert.deepEqual(sizes(got), ["80"]);
+    for (const t of ["1.", "2.", "3.", "10 PLACES"]) assert.equal(why(got, t), "note", t);
+  }
+});
+check("one note below a longer title", () => {
+  for (const title of ["NOTES: UNLESS OTHERWISE SPECIFIED", "GENERAL NOTES (UNLESS OTHERWISE NOTED)", "NOTES, UNLESS OTHERWISE SPECIFIED:"]) {
+    assert.deepEqual(sizes(page([text(title, 40, 44), text("1.", 40, 60), text("DEBURR .010", 62, 60)])), ["80"], title);
+  }
+});
 check("a size of 1. or 2. at its line stays a size", () => {
   assert.deepEqual(sizes(page([], size("2."))), ["2."]);
   assert.deepEqual(sizes(page([text("1.", 40, 60), text("2.", 40, 76)], size("2."))).filter((t) => t === "2.").length >= 1, true);
@@ -176,6 +188,23 @@ check("a range with spaces before THREADED is no thread, and is asked about", ()
 });
 for (const t of ["M8 x 1.25 THRU", "1/4-20 UNC-2B .50 DEEP", "M8 x 1.25 - 6H", "TR 20 x 4", "G 1/4"]) check(`${t}: no count is left over`, () => {
   assert.ok(!page([text(t, 40, 60)], add({})).sizes[0].hints.some((h) => h.startsWith("How many")));
+});
+// A list of parts without a line around it (#135). Its rows: the words of each column, at x 40, 90 and 170.
+const PARTS = [["ITEM", "PART NO", "NAME"], ["1", "4471-02", "PLATE"], ["2", "91251", "SCREW"], ["3", "10.250", "PIN"]];
+const partsAt = (rows, y = 60) => rows.flatMap((row, i) => row.map((t, k) => t && text(t, [40, 90, 170][k], y + 16 * i)).filter(Boolean));
+check("the numbers in a list of parts without lines", () => {
+  for (const rows of [PARTS, [...PARTS.slice(1).reverse(), PARTS[0]], [["QTY", "P/N", "DESCRIPTION"], ...PARTS.slice(1)], [["POS.", "TEILE-NR.", "BENENNUNG"], ...PARTS.slice(1)], [PARTS[0], ["1", "91251", ""], ["2", "10.250", ""]]]) {
+    const got = page(partsAt(rows));
+    assert.deepEqual(sizes(got), ["80"], rows[0].join());
+    for (const t of rows.flat().filter(Boolean)) assert.equal(why(got, t), "table", t);
+  }
+});
+check("a size at its line below a list of parts stays one, and so does one that stands apart", () => {
+  assert.deepEqual(joined(page(partsAt(PARTS), add(size("80"), row("12.5", 40, 140, 124, 80)))), ["12.5", "80"]);
+  assert.ok(sizes(page([...partsAt(PARTS), text("12.5", 90, 170)])).includes("12.5"));
+});
+check("words that are no head of a list of parts take no size", () => {
+  for (const head of [["PART", "SEE", "NAME"], ["ITEM", "", ""], ["", "PART NO", ""], ["", "MATERIAL", "NAME"]]) assert.ok(sizes(page(partsAt([head, ...PARTS.slice(1)]))).includes("91251"), head.join());
 });
 const { showCount } = await import(pathToFileURL(resolve(process.argv[2], "values.js")).href);
 check("the count of a thread stands once in its row", () => {

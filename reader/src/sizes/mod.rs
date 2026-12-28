@@ -44,6 +44,7 @@ mod notes;
 mod one_side;
 mod own;
 mod pairs;
+mod parts;
 mod pattern;
 mod phrases;
 mod places;

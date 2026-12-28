@@ -232,6 +232,11 @@ jobs:
       run: |
         mkdir "$RUNNER_TEMP/said"
         python3 ../tools/roundtrip/test_said.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/said"
+    - name: The SolidCraft files that the page saves, opened, changed and saved again
+        (#189)
+      run: |
+        mkdir "$RUNNER_TEMP/saved"
+        python3 ../tools/roundtrip/test_saved.py "$RUNNER_TEMP/page" "$RUNNER_TEMP/saved"
   open:
     if: 'true'
     runs-on: ubuntu-latest

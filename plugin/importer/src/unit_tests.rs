@@ -114,15 +114,22 @@ fn the_person_can_choose_the_unit() {
     }
 }
 
+/// The first line, for a part and for a review. SolidCraft opens nothing when it has more than 240 letters.
 fn summary(name: &str, unit: Unit) -> String {
     let built = part(read_in(name, Some(unit)).unwrap_or_else(|w| panic!("{}", w.line)));
     let mut host = StandIn::new(&built.unwrap_or_else(|w| panic!("{}", w.line)).solid);
-    let want = Want {
-        then: Then::Model,
-        unit: Some(unit),
-    };
-    let opened = open(sheet(name), "x.pdf", want, &mut host).expect("opened");
-    opened.report["summary"].as_str().expect("a line").into()
+    let [line, review] = [Then::Model, Then::Review].map(|then| {
+        let unit = Some(unit);
+        let opened = open(sheet(name), "x.pdf", Want { then, unit }, &mut host).expect("opened");
+        let line = opened.report["summary"].as_str().expect("a line");
+        assert!(line.len() < 240 && !line.ends_with("..."), "{line}");
+        line.to_string()
+    });
+    assert_eq!(
+        line.contains("You chose "),
+        review.contains("You chose mm, ") || review.contains("You chose inches, ")
+    );
+    line
 }
 
 /// SolidCraft remembers the choice, so it can be left over from the drawing before.
@@ -133,7 +140,7 @@ fn a_choice_against_the_drawing_stands_in_the_first_line() {
     assert!(line.contains(said), "{line}");
     let line = summary("mm-by-lines", Unit::Inch);
     assert!(
-        line.contains("You chose inches, but this speaks for mm: "),
+        line.contains("You chose inches, but the sheet speaks for mm. "),
         "{line}"
     );
     for (name, unit) in [("forms-fractions", Unit::Inch), ("mm-by-lines", Unit::Mm)] {

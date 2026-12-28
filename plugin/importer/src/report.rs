@@ -11,6 +11,8 @@ use serde_json::{Value, json};
 
 /// Letters of one message. The rest of a long list stands on the drawing.
 const LONG: usize = 900;
+/// Letters of the first line. With more of them SolidCraft 0.75.0 does not open the drawing at all.
+const LINE: usize = 240;
 
 pub struct Report {
     what: String,
@@ -137,11 +139,14 @@ impl Report {
         }
     }
 
-    /// A unit from the last drawing can still be chosen, so this stands in the first line.
-    fn warn(&mut self) {
-        if let Some(text) = self.against.take() {
-            self.summary += &format!(" {text}");
-        }
+    /// A unit from the last drawing can still be chosen, so this stands in the first line. All sizes are doubtful then, and there
+    /// is no room to say both.
+    fn doubt(&mut self, params: &Params) -> String {
+        let against = self.against.take();
+        against.map_or_else(
+            || doubtful(params),
+            |text| format!("{text} Check each size."),
+        )
     }
 
     /// The first line alone must not sound as if all were well. Each point counts, however mild: it can be what is missing.
@@ -173,12 +178,11 @@ impl Report {
 
     pub fn review(&mut self, params: &Params, not: &[String]) {
         let all = sizes_are(params.all.len());
+        let doubt = self.doubt(params);
         self.summary = format!(
-            "{} is open, and its {all} in Parameters. No part is built: you chose to review first. {}",
+            "{} is open, and its {all} in Parameters. No part is built: you chose to review first. {doubt}",
             self.what,
-            doubtful(params)
         );
-        self.warn();
         if !not.is_empty() {
             let text = format!("On the drawing, and not in Parameters: {}.", not.join("; "));
             self.add("degraded", "left", "No parameter", &text);
@@ -192,12 +196,9 @@ impl Report {
         } else {
             String::new()
         };
-        self.summary = format!(
-            "The part{page} is built, and nobody has checked it yet. {}",
-            doubtful(params)
-        );
         self.against.clone_from(&said.against);
-        self.warn();
+        let doubt = self.doubt(params);
+        self.summary = format!("The part{page} is built, and nobody has checked it yet. {doubt}");
         self.said(said);
         if !assumed.is_empty() {
             let text = format!("{}.", first_large(&assumed.join("; ")));
@@ -228,6 +229,6 @@ impl Report {
     }
 
     pub fn json(self) -> Value {
-        json!({"summary": self.summary, "items": self.items})
+        json!({"summary": short(&self.summary, LINE), "items": self.items})
     }
 }

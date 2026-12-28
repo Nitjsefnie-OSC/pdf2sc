@@ -49,26 +49,30 @@ fn refused(line: &str, signs: Option<&UnitSigns>) -> Why {
 /// The person has the last word. When the drawing says something else, it is told at each number and in the first line: the choice
 /// can be left over from the drawing before.
 fn chosen(page: &Page, sizes: &Sizes, unit: Unit) -> Taken {
-    let against = match sizes.unit {
-        Some(named) if named != unit => Some(format!("the drawing says {}", word(named))),
-        Some(_) => None,
-        None if sizes.units.len() > 1 => None,
-        None => {
-            let signs = page.unit_signs(sizes);
-            let list = signs.of(other(unit));
-            (!list.is_empty())
-                .then(|| format!("this speaks for {}: {}", word(other(unit)), list.join("; ")))
+    let (yes, no) = (word(unit), word(other(unit)));
+    let signs = page.unit_signs(sizes);
+    let signs = signs.of(other(unit));
+    // The short one is for the first line.
+    let (against, doubt) = match sizes.unit {
+        Some(named) if named != unit => {
+            let line = format!("You chose {yes}, but the drawing says {no}.");
+            (Some(line.clone()), Some(line))
         }
+        None if sizes.units.len() < 2 && !signs.is_empty() => {
+            let line = format!("You chose {yes}, but the sheet speaks for {no}");
+            let whole = format!("{line}: {}.", signs.join("; "));
+            (Some(format!("{line}.")), Some(whole))
+        }
+        _ => (None, None),
     };
-    let text = against.map(|a| format!("You chose {}, but {a}.", word(unit)));
     Taken {
         unit,
         from: "person",
-        doubt: text.clone(),
-        told: text
+        told: doubt
             .clone()
             .map(|t| ("The unit that you chose may be wrong", t)),
-        against: text,
+        doubt,
+        against,
     }
 }
 

@@ -12,7 +12,7 @@ These rules also stand in a Rust library ([what it finds](decisions/167-sizes-in
 |---|---|
 | `120`, `12,5`, `.375`, `3 7/16`, a fraction with its bar | length |
 | `Ø9`, `9 DIA`, a drawn Ø | diameter; the Ø can stand up to two letter heights before its number, with nothing between |
-| `n9`, as a file says it whose font has the sign Ø at the letter n | diameter, and the page says why. When it does not fit a circle, it asks for a look. A whole number so with another number near it, `30 n6`, is a fit |
+| `n9`, as a file says it whose font has the sign Ø at the letter n | diameter, and the page says why. When it does not fit a circle, it asks for a look. A whole number so with another number near it, `30 n6`, is a fit, also with its limits |
 | `R5` | radius |
 | `45°`, `36° 52'` | angle |
 | `4X Ø9`, `4 x 9` | the same size four times |

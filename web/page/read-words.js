@@ -251,9 +251,11 @@ const LETTER = /^(\(?(?:\d{1,3} ?[Xx×] ?)?)n ?(?=[.,]?\d)/;
 // The readings of a run: one, or a hole and its depth; null when it is no size. `unit` can be null.
 export function readRun(r, unit) {
   const both = tidy([r.text, r.after].filter(Boolean).join(" "));
-  if (!r.limits && !r.pair && markOf(both)) return null;
+  if (!r.limits && !r.pair && !r.lone && markOf(both)) return null;
   const own = tidy(r.text);
-  if (LETTER.test(own)) {
+  // n6 near another number is a fit, also with its limits (loneLetters).
+  const fit = !r.lone && /^\(?n/.test(own) && markOf(own.replace(/ ?[+±].*$/, ""));
+  if (!fit && LETTER.test(own)) {
     const read = readRun({ ...r, text: own.replace(LETTER, "$1Ø") }, unit);
     if (read?.[0].kind === "diameter") {
       read[0].letter = true; // read.js: its circle can tell

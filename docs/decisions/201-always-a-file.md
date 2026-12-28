@@ -10,7 +10,7 @@ Most drawings of strangers give no part. Until now the importer then showed the 
 | the sizes | parameters, as with "Review first" |
 | the drawing | the picture, as large as the sketches, visible under them. In the importer all its lines are a hidden sketch too |
 
-**It is no finished part, and says so** in the name of the design ("NOT A FINISHED PART, only sketches and sizes"), in the name of each sketch, in the first line of the report, and on the page also in the name of the file. There is never a body in it.
+**It is no finished part, and says so** in the name of the design ("NOT A FINISHED PART, only sketches and sizes"), in the name of each sketch, in the first line of the report, and on the page also in the name of the file. There is never a body in it. SolidCraft calls a design after its file once it is saved; the sketches keep "(no part)" in their names.
 
 ## How large the sketches are
 

@@ -62,6 +62,8 @@ pub struct Title {
     pub drawing_number: Field,
     pub revision: Field,
     pub material: Field,
+    /// The texts of the block that the values were taken from, by their number on the page.
+    pub(super) from: Vec<usize>,
 }
 
 const NAMES: usize = 0;
@@ -89,6 +91,12 @@ fn label_of(text: &str) -> Option<Label> {
         let m = p.find(text)?;
         Some(Label { field, is_sure, m })
     })
+}
+
+/// Can a value speak about the shape too? One of one or two words does not, such as 6061-T6 ALUMINUM.
+fn says_more(text: &str) -> bool {
+    let digit = text.contains(|c: char| c.is_ascii_digit());
+    text.contains(['°', 'Ø']) || (digit && text.split(' ').count() > 2)
 }
 
 fn is_label(text: &str) -> bool {
@@ -215,6 +223,8 @@ fn around(one: usize, block: &[Text], grid: &Grid) -> Vec<(usize, bool)> {
 struct Values {
     found: [Vec<(String, bool)>; 4],
     says: [Option<String>; 4],
+    /// Each text of the block that gave a value, with its field.
+    of: Vec<(usize, usize, String)>,
 }
 
 impl Values {
@@ -288,11 +298,14 @@ pub fn title_of(runs: &[Run], sheet: &Sheet, ground: &Ground) -> Title {
         };
         if let Some((text, is_sure)) = behind(&label) {
             values.add(label.field, &text, is_sure && label.is_sure);
+            values.of.push((one.id, label.field, text));
             continue;
         }
         for (o, is_sure) in around(i, &block, &grid) {
             if !changes.has(runs, block[o].id) {
                 values.add(label.field, &block[o].text, is_sure && label.is_sure);
+                let text = block[o].text.clone();
+                values.of.push((block[o].id, label.field, text));
                 taken.push(o);
             }
         }
@@ -345,10 +358,23 @@ pub fn title_of(runs: &[Run], sheet: &Sheet, ground: &Ground) -> Title {
         larger.then(a.at[1].total_cmp(&b.at[1]))
     });
     let bare = bare.into_iter().map(|o| o.text.clone()).collect();
-    Title {
+    let mut out = Title {
         part_name: values.field(NAMES, bare),
         drawing_number: values.field(NUMBERS, Vec::new()),
         revision: values.field(REVISIONS, Vec::new()),
         material: values.field(MATERIALS, Vec::new()),
-    }
+        from: Vec::new(),
+    };
+    let fields = [
+        &out.part_name,
+        &out.drawing_number,
+        &out.revision,
+        &out.material,
+    ];
+    let is_taken = |(_, field, text): &&(usize, usize, String)| {
+        // A value can also be a whole sentence: STEEL, 12 THICK. That one is still told.
+        fields[*field].text.as_ref() == Some(text) && !says_more(text)
+    };
+    out.from = values.of.iter().filter(is_taken).map(|o| o.0).collect();
+    out
 }

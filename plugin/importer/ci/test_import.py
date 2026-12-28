@@ -1,0 +1,212 @@
+"""Drawings that SolidCraft opens with the importer, as a drop on its window does (#168), without a window:
+python3 test_import.py <package folder> <empty folder> [solidcraft-cli]
+
+Each part has to have the volume of school arithmetic (sheets.py, tests/drawings/shop.py), the box, one body and no error. Each
+parameter has to be a size that was drawn, and to change the part; as many are marked "check this" as the report says. With one
+wrong number on the sheet there is no part. What no size has is said in the report. Each other drawing of
+tests/ has to show its sheet, no part, and the reason in tests/samples.json. Original code."""
+
+import collections
+import json
+import pathlib
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings"), str(ROOT / "tools/roundtrip"), str(HERE)]
+import shop  # noqa: E402
+from clicks import LIST, Host  # noqa: E402
+from sheets import SHEETS, example, with_a_wrong_number, with_more, with_nothing_more  # noqa: E402
+from test_sheet import has_its_holes  # noqa: E402
+
+MEASURE, HOLES = ("inspect.measure", {}), ("inspect.holes", {})
+MARK = "check this: "
+INCH = 25.4
+SHOP = "drawings/15-shop-sheet.pdf"
+# What stands in notes, in the unit of the sheet; the drill of the shop sheet is on no drawing and is the usual one.
+DRILL = 0.089
+IN_NOTES = {"block": [12], SHOP: [0.25, DRILL]}
+SHOP_BOX = [n * INCH for n in (shop.WIDE, shop.TOP + shop.ROUND, shop.DEEP)]
+
+
+class Importer(Host):
+    """An installed copy of the importer, in a folder of its own."""
+
+    def __init__(self, cli, package, scratch):
+        self.cli, self.scratch, self.n = cli, scratch, 0
+        self.plugins = scratch / "plugins"
+        self.plugins.mkdir(parents=True)
+        plugin = scratch / "package" / package.name
+        plugin.mkdir(parents=True)
+        for name in ("pdf2sc-open.wasm", "plugin.json"):
+            (plugin / name).write_bytes((package / name).read_bytes())
+        zipped = scratch / "pdf2sc-open.zip"
+        subprocess.run([sys.executable, "-m", "zipfile", "-c", str(zipped), str(plugin)], check=True)
+        seen = self.exec("plugin.install", {"path": str(zipped), "dry_run": True})
+        done = self.exec("plugin.install", {"path": str(zipped), "approval": seen["approval"], "archive": seen["archive"], "approve": {}})
+        assert done["installed"] is True, done
+
+    def open(self, path, *steps, **options):
+        """(the reply of the import, those of the steps after it)"""
+        ask = {"path": str(path)}
+        if options:
+            ask["options"] = options
+        r, error = self.run(("file.import", ask), *steps)
+        assert error is None, (path.name, error)
+        return r[0], r[1:]
+
+
+def volume_and_box(name, measured):
+    assert len(measured["bodies"]) == 1, (name, measured)
+    (body,) = measured["bodies"]
+    return body["volume_mm3"], sorted(b - a for a, b in zip(body["bbox"]["min"], body["bbox"]["max"]))
+
+
+def near(a, b):
+    return abs(a - b) <= 1e-6 * abs(b)
+
+
+def edges(host, path, body, *change):
+    """Where each edge is, and how long: a hole that moves changes neither the volume nor the box."""
+    _, replies = host.open(path, *change, ("model.edges", {"body": body}))
+    assert not any(r.get("errors") for r in replies), (path.name, change, replies[0])
+    return sorted([*e["mid"], e["length"]] for e in replies[-1]["edges"])
+
+
+def are_drawn(name, sizes, drawn, unit):
+    """Each parameter is one of the sizes that the script drew, and none stands there more often."""
+    left = collections.Counter(round(n * unit, 6) for n in drawn + IN_NOTES.get(name, []))
+    left.subtract(round(p["value"], 6) for p in sizes)
+    assert min(left.values()) >= 0, (name, +left, -left)
+
+
+def is_built(host, name, path, volume, box, drawn, unit=1):
+    reply, (measured, holes, listed) = host.open(path, MEASURE, HOLES, LIST)
+    report = reply["loss_report"]
+    assert not reply.get("errors"), (name, reply)
+    assert report["summary"].startswith("The part is built, and nobody has checked it yet."), (name, report)
+    got, its = volume_and_box(name, measured)
+    assert near(got, volume), (name, got, volume)
+    assert all(near(a, b) for a, b in zip(its, sorted(box))), (name, its, box)
+    sizes = listed["parameters"]
+    are_drawn(name, sizes, drawn, unit)
+    (body,) = measured["bodies"]
+    if name == SHOP:
+        has_its_holes(holes, body, DRILL)
+    if name == "plate":
+        low = body["bbox"]["min"]
+        places = sorted([*(round(h["center"][k] - low[k], 6) for k in (0, 1)), round(h["diameter"], 6)] for h in holes["holes"])
+        assert places == sorted([x, y, example.HOLE] for x, y in example.HOLES), places
+    before = edges(host, path, body["name"])
+    marked = sum(p["comment"].startswith(MARK) for p in sizes)
+    assert (f"{marked} of its {len(sizes)} sizes" in report["summary"]) == (marked > 0), (name, report, marked)
+    for p in sizes:
+        change = ("parameters.change", {"name": p["name"], "expression": f"({p['expression']}) * 1.004"})
+        after = edges(host, path, body["name"], change)
+        moved = len(after) != len(before) or any(abs(a - b) > 1e-4 for x, y in zip(after, before) for a, b in zip(x, y))
+        assert moved, f"{name}: {p['name']} changes nothing"
+    print(f"{name}: built, {got:.3f} mm3 as by school arithmetic, {len(sizes)} sizes that change it, {marked} to check", flush=True)
+    return len(sizes)
+
+
+def is_refused(host, name, why):
+    reply, (measured, listed) = host.open(ROOT / "tests" / name, MEASURE, LIST)
+    said = reply["loss_report"]["summary"]
+    assert said.endswith(f" is open. No part is built: {why}."), (name, said)
+    assert not measured["bodies"] and not listed["parameters"], name
+    print(f"{name}: {said}", flush=True)
+
+
+def review_first(host, name, path, needed):
+    """All sizes, and no part."""
+    reply, (measured, listed) = host.open(path, MEASURE, LIST, then="Review first")
+    sizes, said = listed["parameters"], reply["loss_report"]["summary"]
+    assert not measured["bodies"] and len(sizes) >= needed, (name, sizes)
+    assert f"its {len(sizes)} sizes are in Parameters" in said, (name, said)
+    print(f"{name}, review first: {len(sizes)} sizes and no part", flush=True)
+
+
+def wrong_numbers(host, name, draw, scratch):
+    """One number of the sheet is wrong, each in its turn: never a part."""
+    count = 0
+    for right, wrong, data in with_a_wrong_number(draw):
+        path = scratch / f"{name}-{count}-{wrong}-for-{right}.pdf"
+        path.write_bytes(data)
+        reply, (measured,) = host.open(path, MEASURE)
+        assert not measured["bodies"] and "No part is built: " in reply["loss_report"]["summary"], (path.name, reply)
+        count += 1
+    assert count > 4, (name, count)
+    print(f"{name}: no part with a wrong number at any of {count} places", flush=True)
+
+
+def says_what_is_not_used(host, scratch):
+    """What stands on the sheet and is in no size: the report says it, with the part and without."""
+    ways = (("Create the model", 1), ("Review first", 0))
+    path = scratch / "nothing-more.pdf"
+    path.write_bytes(with_nothing_more())
+    for then, bodies in ways:
+        reply, (measured,) = host.open(path, MEASURE, then=then)
+        report = reply["loss_report"]
+        assert len(measured["bodies"]) == bodies and not report["items"], (then, report)
+        assert report["summary"].endswith("No size of it is marked as doubtful."), (then, report)
+    for i, (code, words, in_review, data) in enumerate(with_more()):
+        path = scratch / f"more-{i}.pdf"
+        path.write_bytes(data)
+        for then, bodies in ways if in_review else ways[:1]:
+            reply, (measured,) = host.open(path, MEASURE, then=then)
+            report = reply["loss_report"]
+            assert len(measured["bodies"]) == bodies, (path.name, then, report)
+            assert any(i["code"] == code and words in i["message"] for i in report["items"]), (path.name, then, report)
+            assert report["summary"].endswith("Look at the points of this report too."), (path.name, then, report)
+        print(f"the plate with more on it, {code}: said", flush=True)
+
+
+def in_each_style(host, scratch):
+    """The shop sheet as other programs would write it: the right part, or none."""
+    (scratch / "styles").mkdir()
+    subprocess.run([sys.executable, "-I", str(ROOT / "tests/drawings/make.py"), str(scratch / "styles"), "--styles"], check=True, stdout=subprocess.DEVNULL)
+    sheets = sorted((scratch / "styles").rglob(pathlib.Path(SHOP).name))
+    built = 0
+    for path in sheets:
+        style = path.parent.name
+        _, (measured,) = host.open(path, MEASURE)
+        if measured["bodies"]:
+            got, box = volume_and_box(style, measured)
+            assert near(got, shop.volume(DRILL) * INCH**3) and all(near(a, b) for a, b in zip(box, sorted(SHOP_BOX))), (style, got, box)
+            built += 1
+    assert built >= 17, (built, len(sheets))
+    print(f"the shop sheet in {len(sheets)} styles: built {built} times, each time with its volume and box", flush=True)
+
+
+def values(sizes):
+    return [s["value"] for s in sizes if s.get("value")]
+
+
+def main(package, scratch, cli="solidcraft-cli"):
+    scratch = pathlib.Path(scratch).resolve()
+    host = Importer(cli, pathlib.Path(package).resolve(), scratch / "host")
+    for name, draw in SHEETS.items():
+        sheet, volume, box = draw()
+        path = scratch / f"{name}.pdf"
+        path.write_bytes(sheet.pdf())
+        review_first(host, name, path, is_built(host, name, path, volume, box, values(sheet.sizes)))
+        wrong_numbers(host, name, draw, scratch)
+    samples = json.loads((HERE.parent / "tests/samples.json").read_text(encoding="utf-8"))
+    there = {p.relative_to(ROOT / "tests").as_posix() for p in (ROOT / "tests").rglob("*.pdf")}
+    assert there == set(samples), there ^ set(samples)
+    for name, why in samples.items():
+        if why is None:
+            assert name == SHOP, f"{name}: its volume is not known here"
+            path = ROOT / "tests" / name
+            truth = json.loads((path.parent / "truth.json").read_text(encoding="utf-8"))[path.stem]
+            review_first(host, name, path, is_built(host, name, path, shop.volume(DRILL) * INCH**3, SHOP_BOX, values(truth["sizes"]), INCH))
+        else:
+            is_refused(host, name, why)
+    says_what_is_not_used(host, scratch)
+    in_each_style(host, scratch)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

@@ -188,6 +188,8 @@ jobs:
       - run: solidcraft-cli plugin check target/pdf2sc-open
       - name: SolidCraft opens drawings with it, and says why it does not open others
         run: solidcraft-cli plugin test target/pdf2sc-open --require-cases
+      - name: The part of each drawing has the volume and the sizes that are known, or there is none and a reason
+        run: python3 plugin/importer/ci/test_import.py target/pdf2sc-open "$RUNNER_TEMP/import"
       - name: The same texts, lines and sizes as the page's own reader
         run: |
           sh web/build.sh "$RUNNER_TEMP/page"

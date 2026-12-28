@@ -113,6 +113,16 @@ impl Page {
         crate::sizes::read(self)
     }
 
+    /// What stands on the sheet and is in none of its `sizes`, in sentences for the person.
+    pub fn asides(&self, sizes: &crate::sizes::Sizes) -> Vec<crate::sizes::Aside> {
+        crate::sizes::asides(self, sizes)
+    }
+
+    /// Which way its views stand, `third` or `first`, when it says so.
+    pub fn projection(&self) -> Option<&'static str> {
+        crate::sizes::projection(self)
+    }
+
     pub(crate) fn finish(&mut self) {
         self.flush();
         let (texts, unseen) = std::mem::take(&mut self.rows).finish();

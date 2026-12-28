@@ -1,0 +1,73 @@
+//! SolidCraft builds the new design once before it is handed over, and says what came out: one body, with the box and the edges
+//! that the drawing's sizes make. Else there is no part, and only the sheet is shown.
+//! Provenance: original code against SolidCraft's interface for importers (wit/plugin.wit) and the replies of its commands
+//! `inspect.measure` and `model.edges` (v0.75.0).
+
+use crate::edges::{Skin, Spot};
+use crate::solid::{P3, Solid};
+use serde_json::{Value, json};
+
+/// SolidCraft, as an importer may use it.
+pub trait Host {
+    /// Builds a design aside, instead of the one from before.
+    fn stage(&mut self, design: &str) -> Result<(), String>;
+    /// Asks something about it.
+    fn run(&mut self, command: &str, args: &Value) -> Result<Value, String>;
+}
+
+/// mm: SolidCraft gives places as numbers with rounding of its own.
+const PLACE: f64 = 1e-3;
+/// A share of the length of all edges, and of the volume, which is only counted roughly here.
+const LENGTH: f64 = 1e-4;
+const VOLUME: f64 = 0.01;
+
+fn place(v: &Value) -> Option<P3> {
+    let n = |k: usize| v.get(k)?.as_f64();
+    Some([n(0)?, n(1)?, n(2)?])
+}
+
+/// What SolidCraft makes of it is the part, or what is wrong with it.
+pub fn compare(host: &mut dyn Host, design: &str, body: &str, solid: &Solid) -> Result<(), String> {
+    host.stage(design)?;
+    let reply = host.run("inspect.measure", &json!({}))?;
+    let bodies = reply.get("bodies").and_then(Value::as_array);
+    let [one] = bodies.map(Vec::as_slice).unwrap_or_default() else {
+        return Err("it is not one body".into());
+    };
+    let volume = one.get("volume_mm3").and_then(Value::as_f64);
+    let mine = solid.volume();
+    if !volume.is_some_and(|v| (v - mine).abs() < VOLUME * mine) {
+        return Err("its volume is another one".into());
+    }
+    let skin = Skin::new(solid);
+    let ends = skin.ends().ok_or("its box is not known")?;
+    let is = |k: usize, name: &str| {
+        let its = one.get("bbox").and_then(|b| place(b.get(name)?));
+        its.is_some_and(|p| (0..3).all(|i| (p[i] - ends[k][i]).abs() < PLACE))
+    };
+    if !is(0, "min") || !is(1, "max") {
+        return Err("its box is another one".into());
+    }
+    let reply = host.run("model.edges", &json!({"body": body}))?;
+    let edges = reply.get("edges").and_then(Value::as_array);
+    let mut long = 0.0;
+    for edge in edges.ok_or("its edges are not known")? {
+        let middle = edge.get("mid").and_then(place);
+        let length = edge.get("length").and_then(Value::as_f64);
+        let (Some(middle), Some(length)) = (middle, length) else {
+            return Err("its edges are not known".into());
+        };
+        match skin.spot(middle) {
+            Spot::Edge => long += length,
+            // Where a round begins or closes. That is no corner of the part.
+            Spot::Smooth => {}
+            Spot::Off => return Err("it has an edge at another place".into()),
+        }
+    }
+    let mine = skin.edges().ok_or("its edges are not known")?;
+    let mine: f64 = mine.iter().filter(|p| !p.smooth).map(|p| p.long()).sum();
+    if (long - mine).abs() > LENGTH * mine {
+        return Err("its edges are longer or shorter".into());
+    }
+    Ok(())
+}

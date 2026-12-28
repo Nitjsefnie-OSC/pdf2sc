@@ -3,7 +3,7 @@
 
 use super::agree::{Common, agreed, is_nothing, together};
 use super::areas::Why;
-use super::gather::{Finder, LONE_X, NAMED, Said, TABLE, Used, is_strong, short};
+use super::gather::{Finder, LONE_X, NAMED, Said, TABLE, Used, is_strong, is_whole, short};
 use super::letters::tidy;
 use super::limited::Around;
 use super::rows::Changes;
@@ -57,6 +57,8 @@ pub struct Question {
     pub why: Open,
     /// What this side of a sheet that contradicts itself says.
     pub says: Option<Common>,
+    /// The texts that stand in it whole, by their number on the page.
+    pub(super) from: Vec<usize>,
 }
 
 /// What a drawing says about the sizes that have no tolerance of their own. It is only read for sure when it has no questions, and
@@ -74,6 +76,8 @@ pub struct General {
     /// Texts about angles that are not clear, while the rest is.
     pub angles: Vec<String>,
     pub questions: Vec<Question>,
+    /// The texts that it was read from, or that it asks about, by their number on the page.
+    pub(super) from: Vec<usize>,
 }
 
 impl General {
@@ -96,6 +100,10 @@ fn is_never(why: Why) -> bool {
             | Why::Strange
             | Why::Scale
     )
+}
+
+fn asked(questions: &[Question]) -> Vec<usize> {
+    questions.iter().flat_map(|q| q.from.clone()).collect()
 }
 
 /// `others`: why a text is no size, so that no size at a line of its own is ever asked here. `units`: those that the drawing names.
@@ -170,7 +178,9 @@ pub fn general_of(
         }
     }
     let angles = finder.angles.iter().take(3);
+    let whole = |i: &&usize| is_whole(&tidy(&runs[**i].text));
     let mut out = General {
+        from: angles.clone().filter(whole).copied().collect(),
         angles: angles.map(|i| short(&tidy(&runs[*i].text))).collect(),
         ..General::default()
     };
@@ -191,6 +201,7 @@ pub fn general_of(
         }
         out.questions = finder.questions;
         out.questions.truncate(ASKED);
+        out.from.extend(asked(&out.questions));
         return out;
     }
     // A value that other words can limit is not taken for all sizes, and no press takes it for them.
@@ -247,14 +258,18 @@ pub fn general_of(
             text: short(&out.text),
             why: Open::Unit,
             says: None,
+            from: finder.whole(&sure, &out.text),
         });
     }
     questions.extend(limits.iter().map(|(by, u)| {
         let (one, other) = (finder.words_of(&[u]), tidy(&runs[*by].text));
+        let mut from = finder.whole(&[*u], &one);
+        from.extend(is_whole(&other).then_some(*by));
         Question {
             text: format!("{}, and beside it {}", short(&one), short(&other)),
             why: Open::Limited,
             says: None,
+            from,
         }
     }));
     match clear {
@@ -263,6 +278,10 @@ pub fn general_of(
     }
     questions.append(&mut finder.questions);
     questions.truncate(ASKED);
+    out.from.extend(asked(&questions));
     out.questions = questions;
+    if out.sure() {
+        out.from.extend(sure.iter().flat_map(|u| u.ids()));
+    }
     out
 }

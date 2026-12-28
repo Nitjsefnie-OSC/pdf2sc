@@ -148,16 +148,27 @@ CI packs the plugin once, on Linux, and tries this one file on Windows and macOS
 
 ### The importer: a PDF opens in SolidCraft
 
-**In no release yet, and not tried in SolidCraft's window.** `plugin/importer` is a second plugin, `pdf2sc-open`. A PDF from a CAD program becomes a new design with the sheet as a picture and its lines as a sketch, in millimeters of the paper. It builds no part yet ([#168](https://github.com/mkinney/pdf2sc/issues/168)). Of several pages it opens the first one and says so. A scan, a file with a password or a damaged one is refused in one sentence. From the root of the repository:
+**In no release yet, and not tried in SolidCraft's window.** `plugin/importer` is a second plugin, `pdf2sc-open`. A PDF from a CAD program that you open or drop on the window becomes a new design, never a part of an open one: the sheet as a picture with its lines as a sketch, in millimeters of the paper, and beside it **the part**, in its true size, with its sizes as parameters.
+
+- **Nobody has checked the part then, and the report says so.** A doubtful size has its likelier value, and its comment in **Parameters** begins with "check this:" and the reason. The report says how many there are. Compare the part with the sheet before anybody cuts metal.
+- **What stands on the sheet and is not used is in the report too:** a note such as BREAK ALL EDGES, a general tolerance that is not clear, a loose tolerance, a dimension line without a number.
+- When the shape, the unit or a needed size cannot be found, or the part would not look like the drawing, there is no part. The sheet is shown, and one line says why.
+- **Review first:** start it from the **Plugins** menu and choose **Review first** to get the sheet and all sizes, and no part. With **Remember these options** SolidCraft asks at each drop too, with your last choice filled in.
+- Tolerances stand in the comments of the parameters.
+
+It builds what the other plugin builds, and most drawings are still refused: of the PDFs in `tests/` it builds one, the [shop sheet](../tests/drawings/15-shop-sheet.pdf). [samples.json](../plugin/importer/tests/samples.json) has the reason for each other one. Of several pages it opens the first one and says so. A scan, a file with a password or a damaged one is refused in one sentence. From the root of the repository:
 
 ```sh
 cargo test --workspace --all-features
 sh plugin/importer/package.sh target/pdf2sc-open
 solidcraft-cli plugin check target/pdf2sc-open
 solidcraft-cli plugin test target/pdf2sc-open --require-cases
+python3 plugin/importer/ci/test_import.py target/pdf2sc-open <empty folder>
 ```
 
-[What was decided](decisions/166-open-a-pdf.md), also about its release.
+The last one opens each PDF of `tests/` and five made-up sheets in SolidCraft, and compares the volume, the box and each size of a part with the known ones. It also puts one wrong number at each place of the made-up sheets: none of them may give a part.
+
+What was decided: [how a PDF is read](decisions/166-open-a-pdf.md), also about the release, and [how it becomes a part](decisions/168-pdf-to-part.md).
 
 ### Not tested
 

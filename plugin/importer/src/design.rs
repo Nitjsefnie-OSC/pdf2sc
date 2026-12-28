@@ -1,5 +1,5 @@
 //! The new design: the drawing's lines as one sketch of construction lines, and a picture of the page behind them, both on
-//! the plane XY and at the size of the paper, in mm: the scale of the drawing is not known here (#167).
+//! the plane XY and at the size of the paper, in mm; and the part in its true size, when there is one.
 //! Provenance: original code; the fields are those of SolidCraft's design format (docs/plugins.md, crates/doc, v0.75.0).
 
 use pdf2sc_reader::Page;
@@ -30,13 +30,14 @@ fn base64(bytes: &[u8]) -> String {
 }
 
 /// Construction lines: they are no profile, so nobody makes a solid of them by accident.
-fn sketch(page: &Page) -> Value {
+fn sketch(page: &Page, left: f64) -> Value {
     let mut points = vec![json!({"id": "origin", "pos": [0.0, 0.0], "fixed": true})];
     let mut curves = Vec::new();
     // The page has y down, the sketch y up.
     let mut point = |x: f64, y: f64| {
         let id = format!("p{}", points.len());
-        points.push(json!({"id": id, "pos": [x * MM, (page.height - y) * MM], "fixed": true}));
+        points
+            .push(json!({"id": id, "pos": [x * MM + left, (page.height - y) * MM], "fixed": true}));
         points.len() - 1
     };
     for (i, ([a, b], _)) in page.lines.iter().enumerate() {
@@ -63,26 +64,47 @@ fn sketch(page: &Page) -> Value {
     json!({"points": points, "curves": curves, "constraints": []})
 }
 
+/// The ids of the sheet are 1 and 2.
+pub const FIRST: u64 = 3;
+/// mm between the sheet and the part.
+const APART: f64 = 20.0;
+
+/// What stands in the design besides the sheet.
+#[derive(Default)]
+pub struct More {
+    pub params: Vec<Value>,
+    pub features: Vec<Value>,
+    pub body: Option<String>,
+    /// Where the part begins from the left, in mm. The sheet lies left of it.
+    pub from: Option<f64>,
+}
+
 /// Without a name of its own the design is called after the file.
-pub fn design(page: &Page, picture: Option<&Picture>) -> Value {
+pub fn design(page: &Page, picture: Option<&Picture>, more: &More) -> Value {
     let plane = json!({"type": "origin", "name": "XY"});
     let (width, height) = (page.width * MM, page.height * MM);
+    let left = more.from.map_or(0.0, |x| x - APART - width);
     let canvases: Vec<Value> = picture
         .iter()
         .map(|p| {
             json!({
                 "id": 2, "name": "Drawing", "format": "png", "data": base64(&p.png), "pixels": p.pixels, "plane": plane,
-                "center": [width / 2.0, height / 2.0], "width": width, "opacity": 1.0, "locked": true,
+                "center": [left + width / 2.0, height / 2.0], "width": width, "opacity": 1.0, "locked": true,
             })
         })
         .collect();
-    json!({
-        "format": FORMAT, "name": "", "units": "mm", "params": [], "next_id": 3,
-        "features": [
-            {"id": 1, "name": "Lines of the drawing", "type": "sketch", "plane": plane, "sketch": sketch(page)},
-        ],
-        "canvases": canvases,
-    })
+    let mut features = vec![json!({
+        "id": 1, "name": "Lines of the drawing", "type": "sketch", "plane": plane, "sketch": sketch(page, left),
+    })];
+    features.extend(more.features.iter().cloned());
+    let mut out = json!({
+        "format": FORMAT, "name": "", "units": "mm", "params": more.params,
+        "next_id": FIRST + more.features.len() as u64, "features": features, "canvases": canvases,
+    });
+    if let Some(body) = &more.body {
+        out["reserved_body_names"] = json!([body]);
+    }
+    out
 }
 
 #[cfg(test)]

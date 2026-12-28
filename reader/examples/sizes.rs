@@ -104,7 +104,7 @@ fn as_json(got: &Sizes) -> Value {
             "part_name": field(&got.title.part_name), "drawing_number": field(&got.title.drawing_number),
             "revision": field(&got.title.revision), "material": field(&got.title.material),
         },
-        "left": left.map(|l| json!([l.text, l.why])).collect::<Vec<_>>(),
+        "left": left.map(|l| json!([l.text, l.why.said()])).collect::<Vec<_>>(),
     })
 }
 

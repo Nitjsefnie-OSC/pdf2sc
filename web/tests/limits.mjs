@@ -175,4 +175,74 @@ check("what lies a little outside of the page stays", () => {
   assert.ok(got.sizes.some((s) => s.text === "100.0"));
   assert.ok(!got.tell.some((t) => t.includes("far outside")));
 });
+// A fraction in small digits with a slanted line (#49), as the script of the issue writes it: its whole number, the number
+// above, the one below, what stands behind it, and more lines. `em`: how large its digits are; `gap`: behind the whole number.
+const INCHES = [{ texts: [text("DIMENSIONS IN INCHES", 40, 390, 10)] }, level(50, 250, 330, ["4.00", 130, 327]), level(300, 400, 330, ["2.00", 340, 327])]; // 0.02 for a point
+function small(x, y, whole, up, low, behind = "", more = [], em = 6, gap = 0) {
+  const at = x + 5.2 * whole.length + gap;
+  const under = at + 1.5 + (3.4 / 6) * em * up.length;
+  const texts = [[whole, x, y, 10], [up, at, y - 3.7, em], [low, under, y + 0.2, em], [behind, under + (3.1 / 6) * em * low.length + (behind.length > 1 ? 2.8 : 0), y + 0.2, 10]].filter(([t]) => t);
+  return { texts: texts.map((t) => text(...t)), lines: [[[under - 3, y + 0.5], [under + 1.5, y - 8.5]], ...more.map((l) => l.map(([u, v]) => [at + u, y + v]))] };
+}
+const inches = (...parts) => page(...INCHES, ...parts).sizes.filter((s) => !["4.00", "2.00"].includes(s.text));
+const round = (d) => ({ lines: [[[200 + 25 * d, 200], [307, 200]]], fills: [arrow([200 + 25 * d, 200], -1)], arcs: [{ centre: [200, 200], radius: 25 * d, from: 0, sweep: 2 * Math.PI, ends: [[200 + 25 * d, 200], [200 + 25 * d, 200]], dash: false }] });
+check("a thread with a fraction in small digits is one note", () => {
+  const thread = small(310, 203.5, "1", "1", "4", "- 7 UNC 2B");
+  // Some programs write the lower number and the words behind it as one text.
+  const joined = { ...thread, texts: [...thread.texts.slice(0, 2), { ...thread.texts[2], text: "4 - 7 UNC 2B", width: 54 }] };
+  for (const callout of [thread, joined]) assert.deepEqual(inches(round(1.25), callout).map((s) => [s.kind, s.about, s.text]), [["note", "thread", "1 1/4 - 7 UNC 2B"]]);
+});
+for (const [whole, up, low, behind, value] of [["2", "1", "2", "", 2.5], ["2", "1", "2", '"', 2.5], ["", "3", "4", "", 0.75], ["1", "11", "16", '"', 1.6875]]) {
+  check(`a length ${whole} ${up}/${low}${behind} in small digits`, () => {
+    const got = inches(level(100, 100 + 50 * value, 150), small(103, 147, whole, up, low, behind));
+    assert.deepEqual(got.map((s) => [s.kind, s.value, s.fits, s.look]), [["length", value, true, false]]);
+  });
+}
+check("a diameter with a fraction in small digits", () => {
+  const got = inches(round(1.5), small(310, 203.5, "\u00d81", "1", "2"));
+  assert.deepEqual(got.map((s) => [s.kind, s.value, s.fits, s.look]), [["diameter", 1.5, true, false]]);
+});
+check("another line through such a fraction: it asks", () => {
+  const [got, ...more] = inches(level(100, 225, 150), small(103, 147, "2", "1", "2", "", [[[-2, -8], [8, 1]]]));
+  assert.deepEqual([got.look, more], [true, []]);
+});
+// The digits can be nearly as large as the whole number, or as large (#49).
+for (const em of [8.5, 10]) check(`a fraction in digits of ${em} points behind a number of 10`, () => {
+  const thread = inches(round(1.25), small(310, 203.5, "1", "1", "4", "- 7 UNC 2B", [], em));
+  assert.deepEqual(thread.map((s) => [s.about, s.text, s.look]), [["thread", "1 1/4 - 7 UNC 2B", false]]);
+  const length = inches(level(100, 225, 150), small(103, 147, "2", "1", "2", "", [], em));
+  assert.deepEqual(length.map((s) => [s.kind, s.value, s.fits, s.look]), [["length", 2.5, true, false]]);
+});
+// Whatever stands between them, 1 and 1/4 are never 11/4, and nothing is sure that has lost its 1.
+for (const em of [6, 8.5, 10]) for (const gap of [-4, -3, -2, 5, 6, 7, 8]) check(`a number ${gap} points before a fraction in digits of ${em}`, () => {
+  const thread = inches(round(1.25), small(310, 203.5, "1", "1", "4", "- 7 UNC 2B", [], em, gap));
+  const length = inches(level(100, 225, 150), small(103, 147, "2", "1", "2", "", [], em, gap));
+  const wrong = [...thread, ...length].filter((s) => /\d\d\//.test(s.text) || (!s.look && s.points.length && !["1 1/4 - 7 UNC 2B", "2 1/2"].includes(s.text)));
+  assert.deepEqual(wrong.map((s) => [s.text, s.look]), []);
+});
+check("a line through the fraction of a thread: it asks too", () => {
+  const through = (parts) => inches(round(1.25), parts).map((s) => [s.about, s.text, s.look, s.hints.some((h) => h.includes("through the bar of this fraction"))]);
+  const asked = [["thread", "1 1/4 - 7 UNC 2B", true, true]];
+  assert.deepEqual(through(small(310, 203.5, "1", "1", "4", "- 7 UNC 2B", [[[-2, -8], [8, 1]]])), asked);
+  // The same with a level bar.
+  const texts = [text("1", 310, 203.5, 10), text("1", 317, 199, 6), text("4", 317, 207, 6), text("- 7 UNC 2B", 324, 203.5, 10)];
+  const bar = [[316, 200.5], [321.5, 200.5]];
+  assert.deepEqual(through({ texts, lines: [bar] }), [["thread", "1 1/4 - 7 UNC 2B", false, false]]);
+  assert.deepEqual(through({ texts, lines: [bar, [[318.5, 190], [318.5, 212]]] }), asked);
+  // A sign or a count before it changes nothing.
+  assert.deepEqual(through(small(310, 203.5, "2X ", "3", "4", "- 10 UNC", [[[-2, -8], [8, 1]]])).map(([about, , ...rest]) => [about, ...rest]), [["thread", true, true]]);
+});
+check("what is not clearly such a fraction is none, or asks", () => {
+  const none = (name, ...parts) => {
+    const got = inches(...parts);
+    assert.ok(got.length && got.every((s) => s.look || !s.points.length) && !got.some((s) => /[/]/.test(s.text)), `${name}: ${JSON.stringify(got.map((s) => [s.text, s.look]))}`);
+  };
+  const long = level(100, 225, 150);
+  none("behind 1.5", long, small(103, 147, "1.5", "1", "2"));
+  none("no line", long, { texts: small(103, 147, "2", "1", "2").texts });
+  none("4/1", long, small(103, 147, "2", "4", "1"));
+  const flat = small(103, 147, "2", "1", "2");
+  none("a line that lies", long, { ...flat, lines: [[[104, 144], [118, 143]]] });
+  none("a line that leans to the left", long, { ...flat, lines: flat.lines.map(([[a, b], [c, d]]) => [[c, b], [a, d]]) });
+});
 console.log(`limits on crowded pages, and what lies far outside of the page: ${count} checks ok`);

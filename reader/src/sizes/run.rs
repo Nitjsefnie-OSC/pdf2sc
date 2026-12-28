@@ -7,6 +7,7 @@ use super::geometry::{Area, box_of};
 use super::ground::Ground;
 use super::level::{cut, zeros};
 use super::sign::{AWAY, Sign, sign_in};
+use super::slanted::{slanted, stays_apart};
 use super::stack::stack;
 use super::words::{is_number, lone_letters, sign_before};
 use crate::shapes::Point;
@@ -231,6 +232,7 @@ fn join(row: Vec<Run>, ground: &Ground) -> Vec<Run> {
         let apart = (r.y - last.y).abs() > 0.12 * em
             || r.size.min(last.size) < 0.7 * em
             || !(-0.4 * em..=2.2 * em).contains(&gap)
+            || stays_apart(last, &r)
             || !posts(ground, last, last.x1, r.x0).is_empty();
         if apart {
             out.push(r);
@@ -262,6 +264,7 @@ fn join(row: Vec<Run>, ground: &Ground) -> Vec<Run> {
         }
         last.text.push_str(&r.text);
         last.x1 = r.x1;
+        last.crossed |= r.crossed;
         last.from.extend(r.from);
     }
     out
@@ -353,10 +356,10 @@ pub fn runs_of(ground: &mut Ground) -> Vec<Run> {
             None => ways.push((way, own)),
         }
     }
-    let aside = set_aside(ways.iter().flat_map(|(_, list)| list), ground);
-    ground.aside = aside;
+    ground.aside = set_aside(ways.iter().flat_map(|(_, list)| list), ground);
     let mut all = Vec::new();
-    for (_, mut group) in ways {
+    for (_, way) in ways {
+        let mut group = slanted(way, ground);
         // Lines of text from top to bottom, each from its first letter on.
         group.sort_by(|a, b| b.y.total_cmp(&a.y));
         let mut rows: Vec<Vec<Run>> = Vec::new();

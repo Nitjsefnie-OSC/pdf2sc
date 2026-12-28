@@ -166,6 +166,57 @@ fn on_a_thin_wall_a_size_goes_to_the_round_it_stands_at() {
     }
 }
 
+/// The three marks of a radius on the quarter round about this middle, each this many points too far out.
+fn by_hand(value: f64, middle: [f64; 2], r: f64, off: [f64; 3]) -> Said {
+    let mut said = round("radius", value, middle, r, [FRAC_PI_2, 0.75 * PI, PI]);
+    for (p, off) in said.points.iter_mut().zip(off) {
+        for k in 0..2 {
+            p[k] += off * (p[k] - middle[k]) / r;
+        }
+    }
+    said
+}
+
+#[test]
+fn marks_that_can_mean_either_round_of_a_wall_are_a_question() {
+    // The size is that of the outer round. In both cases the circle through its marks is nearer to the inner one.
+    let cases = [
+        (0.709, 5.0, [0.0, 0.2, 0.0]),
+        (1.9, 10.0, [-0.7, -0.5, -0.7]),
+    ];
+    for (by, inner, off) in cases {
+        let thin = Strip {
+            by,
+            long: 40.0,
+            wall: 1.0,
+            inner,
+            outer: inner + 1.0,
+            said: [Some(1.0); 2],
+        };
+        let mut d = thin.bare();
+        let outer = thin.outer;
+        d.sizes.push(by_hand(outer, thin.middle(), by * outer, off));
+        for file in both_orders(d) {
+            asked(&file, "fits more than one group of equal rounds");
+        }
+    }
+    // On a thick wall such marks can mean only one of the two.
+    let thick = Strip {
+        by: 3.0,
+        long: 40.0,
+        wall: 4.0,
+        inner: 5.0,
+        outer: 9.0,
+        said: [Some(4.0); 2],
+    };
+    let mut d = thick.bare();
+    d.sizes
+        .push(by_hand(5.0, thick.middle(), 15.0, [0.0, 0.2, 0.0]));
+    for file in both_orders(d) {
+        built(&file, TOLD);
+    }
+}
+
 #[test]
 fn how_far_a_round_may_be_off_goes_by_its_size() {
     // 1:20, where a mm is 0.14 points.

@@ -1,0 +1,179 @@
+//! Which texts of a sheet say how thick the part is, or can say it (#196). None of them is ever taken for the size: the report
+//! names them, so that the person who types the thickness finds it. One text too many costs a look.
+//! Provenance: original code.
+
+use pdf2sc_reader::sizes::{Aside, Topic};
+
+/// How reasons.txt says it. It stays true when a text says it in a way that is not known here.
+const NOT_FOUND: &str = "how thick it is was not found";
+/// Words that say it beside a number. DICKE is also the end of WANDDICKE and BLECHDICKE.
+const SAYS: [&str; 3] = ["THK", "THICK", "DICKE"];
+/// Words for a plate: the number behind one is mostly how thick it is (PL 8).
+const PLATE: [&str; 3] = ["PLATE", "PL", "BLECH"];
+/// These have other numbers too (SHEET 1 OF 2), so only one with a unit counts.
+const STUFF: [&str; 3] = ["MATERIAL", "SHEET", "STOCK"];
+const UNITS: [&str; 5] = ["MM", "IN", "INCH", "INCHES", "\""];
+
+fn has_digit(text: &str) -> bool {
+    text.contains(|c: char| c.is_ascii_digit())
+}
+
+/// Does it say how thick the part is (8 THK)?
+pub fn is_thickness(text: &str) -> bool {
+    let text = text.to_uppercase();
+    has_digit(&text) && SAYS.iter().any(|w| text.contains(w))
+}
+
+/// Its words, numbers and signs, without the blanks. A number can touch its word: 8MM.
+fn pieces(text: &str) -> Vec<String> {
+    let sort = |c: char| match c {
+        '0'..='9' | '.' | ',' | '/' => 0,
+        c if c.is_alphabetic() => 1,
+        _ => 2,
+    };
+    let mut out: Vec<String> = Vec::new();
+    let mut before = None;
+    for c in text.chars() {
+        let now = (!c.is_whitespace()).then(|| sort(c));
+        match out.last_mut() {
+            Some(last) if now.is_some() && now == before => last.push(c),
+            _ if now.is_some() => out.push(c.into()),
+            _ => {}
+        }
+        before = now;
+    }
+    out
+}
+
+/// Can it say that: T=8, PL 8, 8 MM STEEL PLATE?
+fn can_be_thickness(text: &str) -> bool {
+    let all = pieces(&text.to_uppercase());
+    let all: Vec<&str> = all.iter().map(String::as_str).collect();
+    // PLATE 4711 is the number of a drawing.
+    let is_size = |t: &str| has_digit(t) && t.chars().take_while(char::is_ascii_digit).count() < 4;
+    let is_plate = |w: &&str| PLATE.contains(w);
+    let with_unit = |w: &[&str]| is_size(w[0]) && UNITS.contains(&w[1]);
+    all.windows(3)
+        .any(|w| w[0] == "T" && w[1] == "=" && is_size(w[2]))
+        || all.windows(2).any(|w| is_plate(&w[0]) && is_size(w[1]))
+        || all.iter().any(|w| is_plate(w) || STUFF.contains(w)) && all.windows(2).any(with_unit)
+}
+
+/// One of the two.
+pub fn speaks_of_it(text: &str) -> bool {
+    is_thickness(text) || can_be_thickness(text)
+}
+
+/// The value of the field MATERIAL, when it speaks of it. Such a value is in no aside, but for a long one.
+pub fn in_material(material: Option<&String>, asides: &[Aside]) -> Option<String> {
+    let text = material.filter(|m| speaks_of_it(&format!("MATERIAL: {m}")))?;
+    let mut others = asides.iter().flat_map(|a| a.each.iter().map(|e| &e[0]));
+    let is_there = others.any(|o| o.contains(text.as_str()));
+    (!is_there).then(|| text.clone())
+}
+
+/// When the thickness is what the part lacks: the texts of the sheet that speak of it. The reason then says so, when one of them
+/// is sure to.
+pub fn named(reason: &mut String, asides: &[Aside], material: Option<&String>) -> Vec<String> {
+    if reason != NOT_FOUND {
+        return Vec::new();
+    }
+    let texts = asides
+        .iter()
+        .filter(|a| matches!(a.topic, Topic::Notes | Topic::Marks | Topic::TitleBlock));
+    let texts = texts.flat_map(|a| a.each.iter().map(|e| &e[0]));
+    let texts = texts.filter(|t| speaks_of_it(t)).cloned();
+    let texts: Vec<String> = texts.chain(in_material(material, asides)).collect();
+    if texts.iter().any(|t| is_thickness(t)) {
+        *reason = "the text that says how thick it is was not used".into();
+    }
+    texts
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_thickness_is_heard_in_many_ways_of_writing_it() {
+        for text in [
+            "8 THK",
+            ".25 THICK",
+            "THICKNESS: 8",
+            "DICKE 8",
+            "Wanddicke 3 mm",
+        ] {
+            assert!(is_thickness(text), "{text}");
+        }
+        for text in [
+            "T=8",
+            "t = 8",
+            "2. T = .25",
+            "PLATE 8 MM",
+            "PL 8",
+            "PL 3/8",
+            "Blech 2,5",
+            "8MM STEEL PLATE",
+            "MATERIAL: 8 MM STEEL PLATE",
+            "MATERIAL: 1/4\" STEEL",
+            "SHEET STEEL, 3 MM",
+        ] {
+            assert!(can_be_thickness(text), "{text}");
+            assert!(!is_thickness(text), "{text}: it is not sure");
+        }
+        for text in [
+            "THICK COAT",
+            "1. BREAK SHARP EDGES 0.5 MAX",
+            "BREAK SHARP EDGES 0.5 MM",
+            "2. ALL HOLES THROUGH",
+            "SHEET 1 OF 2",
+            "BASE PLATE",
+            "PLATE 4711",
+            "MATERIAL 1.4301",
+            "6061-T6",
+            "PLATING .0002",
+            "ISO 2768-m",
+            "",
+        ] {
+            assert!(!speaks_of_it(text), "{text}");
+        }
+    }
+
+    #[test]
+    fn the_material_is_named_once_and_only_with_a_thickness() {
+        let of = |material: &str, note: &str| {
+            let asides = [Aside {
+                topic: Topic::Notes,
+                text: String::new(),
+                each: vec![[note.into(), String::new()]],
+            }];
+            in_material(Some(&material.to_string()), &asides)
+        };
+        for text in ["PL 8", "STEEL 8 MM", "8 THK"] {
+            assert_eq!(of(text, "").as_deref(), Some(text));
+        }
+        for text in ["S235", "1.4301", "6061-T6 ALUMINUM", "AISI 304"] {
+            assert_eq!(of(text, ""), None, "{text}");
+        }
+        assert_eq!(of("8 MM STEEL PLATE", "MATERIAL: 8 MM STEEL PLATE"), None);
+    }
+
+    #[test]
+    fn only_a_part_that_lacks_its_thickness_has_them() {
+        let asides = [Aside {
+            topic: Topic::TitleBlock,
+            text: String::new(),
+            each: vec![["PL 8".into(), String::new()]],
+        }];
+        let steel = Some("STEEL 6 MM".to_string());
+        let mut reason = NOT_FOUND.to_string();
+        let said = named(&mut reason, &asides, steel.as_ref());
+        assert_eq!(said, ["PL 8", "STEEL 6 MM"]);
+        assert_eq!(reason, NOT_FOUND);
+        let mut other = "no view of a part was found".to_string();
+        assert!(named(&mut other, &asides, steel.as_ref()).is_empty());
+        let rows = include_str!("reasons.txt").lines();
+        let rows = rows.filter(|r| r.contains(&format!("| {NOT_FOUND} |")));
+        assert_eq!(rows.count(), 3, "the rows of reasons.txt");
+    }
+}

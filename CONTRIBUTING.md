@@ -25,7 +25,7 @@ cargo test
 
 ## Where things are
 
-The reader moves from JavaScript to Rust ([why](docs/decisions/163-rust-first.md)). A fix in `web/page/read*.js` is still welcome: add a drawing with its right sizes as the test, because the Rust version must pass it too.
+The reader moves from JavaScript to Rust ([why](docs/decisions/163-rust-first.md)). A fix in `web/page/read*.js` is still welcome: add a drawing with its right sizes as the test, because the Rust version must pass it too. CI compares the two: when your fix makes a new difference, change the rule in `reader/src/sizes/` too, or [put the difference on the list](docs/decisions/167-sizes-in-rust.md#the-comparison).
 
 | You want to change | Look in | Test it with |
 |---|---|---|
@@ -33,7 +33,8 @@ The reader moves from JavaScript to Rust ([why](docs/decisions/163-rust-first.md
 | how a scan is read | `web/page/scan*.js` | `node web/tests/scans.mjs target/web-page target/smoke google-chrome 0 -v` (needs Chrome) |
 | the web page | `web/page/`, [the page](docs/web-page.md#build-and-test) | `node web/tests/all.mjs target/web-page target/smoke` (needs Chrome, takes long) |
 | how a PDF is read in Rust | `reader/`, [why there are two readers for now](docs/decisions/166-open-a-pdf.md) | `cargo test --workspace --all-features` |
-| how a PDF opens in SolidCraft | `plugin/importer/`, [the importer](docs/plugin.md#the-importer-a-pdf-opens-in-solidcraft) | the same |
+| which sizes the Rust reader finds | `reader/src/sizes/`, [what it finds so far](docs/decisions/167-sizes-in-rust.md) | the same, and `node web/tests/sizes.mjs` (how: at its top) |
+| how a PDF opens in SolidCraft | `plugin/importer/`, [the importer](docs/plugin.md#the-importer-a-pdf-opens-in-solidcraft) | `cargo test --workspace --all-features` |
 | what the plugin builds | `plugin/src/build/`, [the plugin](docs/plugin.md#build-and-test) | `cargo test --workspace` in `plugin/` |
 
 If Chrome has another name on your computer, give its path in the place of `google-chrome`. You do not have to run everything: each pull request runs all tests. One that changes only text that no program reads, such as this file, gets a check of the repository rules and no more ([the list](scripts/text_only.py)).

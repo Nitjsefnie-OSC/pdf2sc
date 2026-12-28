@@ -2,6 +2,7 @@
 //! Provenance: original code on the public interface of hayro-interpret (MIT or Apache-2.0); the rules are those of `shapes`
 //! in `web/page/content.js`.
 
+use crate::comments::Comment;
 use crate::shapes::{self, Arc, Found, Point, Run, distance};
 use crate::sight::{Letter, Rows, Sight, Text};
 use hayro_interpret::font::{Glyph, GlyphRun};
@@ -38,6 +39,8 @@ pub struct Page {
     /// How many texts nobody sees, or not all of them, and how many pictures there are.
     pub unseen: usize,
     pub images: usize,
+    /// Comments, stamps and form fields that lie on the page. Their own texts are in none of the others.
+    pub comments: Vec<Comment>,
     /// A font could not be read: texts can be missing.
     pub font_missing: bool,
     pub(crate) too_much: bool,
@@ -88,6 +91,11 @@ impl Page {
             layers: vec![doubtful],
             ..Self::default()
         }
+    }
+
+    /// The plain sizes of the page, its unit and its scale, each with what is doubtful about it.
+    pub fn sizes(&self) -> Result<crate::sizes::Sizes, crate::Refusal> {
+        crate::sizes::read(self)
     }
 
     pub(crate) fn finish(&mut self) {

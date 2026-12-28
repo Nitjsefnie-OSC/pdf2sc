@@ -32,7 +32,7 @@ pub fn distance(p: Point, q: Point) -> f64 {
     (q[0] - p[0]).hypot(q[1] - p[1])
 }
 
-fn circle(a: Point, b: Point, c: Point) -> Option<(Point, f64)> {
+pub(crate) fn circle(a: Point, b: Point, c: Point) -> Option<(Point, f64)> {
     let (bx, by, cx, cy) = (b[0] - a[0], b[1] - a[1], c[0] - a[0], c[1] - a[1]);
     let cross = 2.0 * (bx * cy - by * cx);
     let longest = distance(a, b).max(distance(b, c)).max(distance(a, c));

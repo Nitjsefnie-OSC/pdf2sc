@@ -4,6 +4,8 @@ A PDF from a CAD program holds its text with places and its lines as lines. The 
 
 Everything that is read is a **proposal**. Only a person confirms.
 
+These rules move to Rust, one part after the other ([what is there](decisions/167-sizes-in-rust.md)). The page still uses its JavaScript.
+
 ## What it looks for
 
 | On the drawing | Read as |

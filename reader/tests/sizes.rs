@@ -181,6 +181,59 @@ fn a_text_that_is_seen_in_part_is_never_sure() {
     assert!(!all.sizes.iter().any(|s| s.text == "40" && s.sure()));
 }
 
+/// The unit in words, also as IN, and of two units the one that does not stand in brackets (#135).
+#[test]
+fn a_unit_is_named_in_these_words() {
+    let named = |words: &str| {
+        let content = length("100", 60.0, 340.0, 200.0) + &text(words, 60.0, 60.0);
+        sizes_of(&with(&content)).unit
+    };
+    for words in [
+        "UNITS: IN",
+        "DIMENSIONS \\(IN\\)",
+        "DIMENSIONS IN IN.",
+        "DIMENSIONS ARE IN INCHES [MM]",
+        "DIMENSIONS ARE IN INCHES, DIMENSIONS IN BRACKETS ARE IN MILLIMETERS",
+    ] {
+        assert_eq!(named(words), Some(Unit::Inch), "{words}");
+    }
+    assert_eq!(named("DIMENSIONS IN MM [INCH]"), Some(Unit::Mm));
+    for words in [
+        "ALL DIMENSIONS SHOWN IN VIEW A",
+        "DIMENSIONS IN BRACKETS ARE MILLIMETERS",
+    ] {
+        assert_eq!(named(words), None, "{words}");
+    }
+}
+
+/// Numbers in rows of cells, or before the words of a list that is numbered from below (#135).
+#[test]
+fn numbers_of_notes_and_parts_are_no_sizes() {
+    let rows = |x: f64, rows: &[[&str; 2]]| -> String {
+        let row = |(i, [a, b]): (usize, &[&str; 2])| {
+            let y = 200.0 - 16.0 * i as f64;
+            text(a, 60.0, y) + &text(b, x, y)
+        };
+        rows.iter().enumerate().map(row).collect()
+    };
+    let notes = rows(82.0, &[["2.", "PAINT"], ["1.", "10 PLACES"]]);
+    let one_note =
+        text("NOTES: UNLESS OTHERWISE SPECIFIED", 60.0, 216.0) + &text("1.", 60.0, 200.0);
+    let one_note = one_note + &text("DEBURR .010", 82.0, 200.0);
+    let parts = rows(
+        130.0,
+        &[["QTY", "PART NO"], ["1", "91251"], ["2", "10.250"]],
+    );
+    for more in [notes, one_note, parts] {
+        let all = read(&more);
+        assert_eq!(all.sizes.len(), 2, "{:#?}", all.sizes);
+        others_are_sure(&all);
+    }
+    // Without such a head they may be sizes.
+    let all = read(&rows(130.0, &[["PART", "SEE"], ["1", "91251"]]));
+    assert!(all.sizes.iter().any(|s| s.text == "91251"));
+}
+
 #[test]
 fn two_units_are_a_question() {
     let all = read(&text("DIMENSIONS IN INCHES", 300.0, 60.0));

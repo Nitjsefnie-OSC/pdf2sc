@@ -7,9 +7,14 @@ use super::assign::assign;
 use super::geometry::{around, box_of, holds};
 use super::ground::Ground;
 use super::join::{Drawn, Item, candidates};
+use super::pattern::patterns;
 use super::run::Run;
 use crate::shapes::{Point, distance};
 use std::collections::HashSet;
+
+patterns! {
+    TITLE = any_case(r"^(?:GENERAL )?NOTES?:?(?:[ ,(-]+UNLESS OTHERWISE\b.*)?$");
+}
 
 /// "12. " or "3) " at the front: the number, and how many letters that is.
 fn start(text: &str) -> Option<(u32, usize)> {
@@ -97,17 +102,15 @@ impl Lists<'_> {
     fn titled(&self, h: &Head) -> bool {
         let r = &self.runs[h.r];
         self.runs.iter().any(|o| {
-            let up = o.text.to_uppercase();
-            let word = up.strip_prefix("GENERAL ").unwrap_or(&up);
-            ["NOTE", "NOTES", "NOTE:", "NOTES:"].contains(&word)
-                && same(o, r)
+            same(o, r)
                 && o.y > r.y
                 && o.y - r.y < 3.5 * r.size
                 && (o.x0 - r.x0).abs() < 6.0 * r.size
+                && TITLE.is(&o.text)
         })
     }
 
-    /// A list has a number 2 below a number 1 and so on, in one column.
+    /// A list has the numbers 1, 2 and so on in one column, down or up.
     fn numbered(&self, h: &Head, heads: &[Head]) -> bool {
         let r = &self.runs[h.r];
         heads.iter().any(|o| {
@@ -115,7 +118,6 @@ impl Lists<'_> {
             let x = |i: usize| self.runs[i].x0;
             let apart = (r.x0 - q.x0).abs().min((x(h.words) - x(o.words)).abs());
             (o.n - h.n).abs() == 1
-                && (o.n - h.n) as f64 * (r.y - q.y) > 0.0
                 && (r.y - q.y).abs() < 16.0 * r.size
                 && same(r, q)
                 && apart < 0.8 * r.size

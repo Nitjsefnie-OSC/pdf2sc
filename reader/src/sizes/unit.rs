@@ -4,7 +4,19 @@
 use super::Unit;
 use super::join::Item;
 use super::letters::{tidy, upper};
+use super::pattern::patterns;
 use super::phrases::places;
+
+const NAME: &str = r"(?:MM|MILLIMET(?:ER|RE)S?|INCH(?:ES)?|IN\.?)";
+
+patterns! {
+    /// IN is a word of many notes too: it is a unit behind a name and a sign, UNITS: IN, or behind another IN.
+    IN = new(r"(?:DIM(?:ENSION)?S?\.?|UNITS?|LINEAR|SIZES) ?[:=(] ?IN\.?\)?$|\bIN IN\b");
+    /// The second unit of a sheet that has both does not name it: INCHES [MM], or what is said of the sizes in brackets.
+    SECOND = new(r"(\b{NAME}(?: AND| OR)? ?)[\[(]{NAME}[\])]");
+    IN_BRACKETS = new(r"\bIN (?:BRACKETS|PARENTHES[EI]S)\b|\bBRACKETED\b|\[ ?\]|\( ?\)");
+    PART = new(r"[,;]|\. |\b(?:AND|WITH)\b");
+}
 
 const MM: [&str; 5] = [
     "MM",
@@ -63,10 +75,20 @@ fn has(texts: &[String], words: &[&str]) -> bool {
     texts.iter().any(one)
 }
 
+fn first(text: &str) -> String {
+    if !IN_BRACKETS.is(text) {
+        return SECOND.replaced(text, |f| f.group(1).unwrap_or_default());
+    }
+    let parts = PART.replaced(text, |_| "\n".into());
+    let parts = parts.split('\n').filter(|part| !IN_BRACKETS.is(part));
+    parts.collect::<Vec<_>>().join(" ")
+}
+
 /// The units that the words of a drawing name: none, one, or both. `texts`: in capital letters.
 pub fn units_of(texts: &[String]) -> Vec<Unit> {
-    let mm = says(texts, &MM) || has(texts, &["MILLIMETERS", "MILLIMETRES"]);
-    let inch = says(texts, &INCH) || has(texts, &["INCHES"]);
+    let texts: Vec<String> = texts.iter().map(|t| first(t)).collect();
+    let mm = says(&texts, &MM) || has(&texts, &["MILLIMETERS", "MILLIMETRES"]);
+    let inch = says(&texts, &INCH) || has(&texts, &["INCHES"]) || texts.iter().any(|t| IN.is(t));
     let both = [(mm, Unit::Mm), (inch, Unit::Inch)];
     both.into_iter().filter(|b| b.0).map(|b| b.1).collect()
 }

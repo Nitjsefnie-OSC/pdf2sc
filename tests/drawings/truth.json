@@ -261,5 +261,14 @@
    {"kind": "diameter", "value": 22.2, "at": [291.28, 184.37], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": null, "circle": [235.04, 284.29, 31.46], "inch": 0.87},
    {"kind": "diameter", "value": 15.9, "at": [511.21, 190.73], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": "THRU", "points": null, "circle": [362.6, 261.61, 22.54], "inch": 0.63}
   ]
+ },
+ "19-parts-list": {
+  "about": "The unit only in a note, UNITS: IN, notes numbered from below, and a list of parts without lines around it.",
+  "scale": ["lines", "inch"],
+  "sizes": [
+   {"kind": "length", "value": 4, "at": [238.0, 332.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[130.0, 332.0], [346.0, 332.0]], "circle": null},
+   {"kind": "length", "value": 2.5, "at": [80.0, 214.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[80.0, 282.0], [80.0, 147.0]], "circle": null},
+   {"kind": "diameter", "value": 0.75, "at": [352.24, 119.02], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": "THRU", "points": null, "circle": [238.0, 214.5, 20.25]}
+  ]
  }
 }

@@ -5,6 +5,7 @@
 import { distance } from "./geometry.js";
 import { isTolerance } from "./read-frames.js";
 import { boxOf } from "./read-near.js";
+import { inParts } from "./read-parts.js";
 import { atSurface, inHexagon, stackedScale } from "./read-signs.js";
 import { corners, middle } from "./read-texts.js";
 import { scaleOf } from "./read-unit.js";
@@ -123,6 +124,7 @@ export function sheetOf({ runs, near, lines, page, way }) {
   const others = new Map();
   const found = [];
   const scales = new Set(stackedScale(near, runs));
+  const listed = inParts(runs);
   for (const r of runs) {
     const at = up(middle(r));
     const em = r.size;
@@ -133,6 +135,7 @@ export function sheetOf({ runs, near, lines, page, way }) {
     if (inTitle) others.set(r, "title");
     // Callouts with leaders can look like a table together: a row that is clearly a tolerance frame stays one (#111).
     else if (tables.some((b) => inBox(at, b))) others.set(r, isTolerance(near, r, runs) ? "frame" : "table");
+    else if (listed.has(r)) others.set(r, "table");
     else if (edge) others.set(r, "zone");
     else if (r.frame?.cells > 1) others.set(r, "frame");
     else if (scales.has(r) || (scale && /SCALE|SIZE/i.test(r.text))) others.set(r, "scale");

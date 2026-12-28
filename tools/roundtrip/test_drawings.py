@@ -35,6 +35,7 @@ SAID = {
     "16-sign-apart": "only one view. How thick is it?",
     "17-letter-for-sign": "only one view. How thick is it?",
     "18-both-units": "only one view. How thick is it?",
+    "19-parts-list": "only one view. How thick is it?",
 }
 
 

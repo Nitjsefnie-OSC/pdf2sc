@@ -1,5 +1,6 @@
-"""Three sheets as CAD programs also write them: the sign for a diameter a little away from its number, as a text or a drawn
-sign, or as the letter n, which some CAD fonts draw as the sign (#126); and each size in inches and in millimeters (#125).
+"""Four sheets as CAD programs also write them: the sign for a diameter a little away from its number, as a text or a drawn
+sign, or as the letter n, which some CAD fonts draw as the sign (#126); each size in inches and in millimeters (#125); and
+numbers of notes and parts that are no sizes (#135).
 Made up; no real part. Original code. Used by make.py.
 """
 
@@ -55,4 +56,24 @@ def both(sheet, title):
     for known, inch in zip(s.sizes, (4, 2.5, 0.87, 0.63)):
         known["inch"] = inch  # a scan does not read the title block, and takes the unit of the first number
     s.frame(title("COVER PLATE", "NONE", "MILLIMETERS"))
+    return s
+
+
+def listed(sheet, title):
+    """The unit only in a note, UNITS: IN, notes numbered from below, and a list of parts without lines around it."""
+    s = sheet(792, 612, pen.INCH, 0.75, words="gap").view(130, 330)
+    s.edge([(0, 0), (4, 0), (4, 2.5), (0, 2.5)], close=True)
+    s.across((0, 0), (4, 0), -50, "4.00", 4)
+    s.across((0, 0), (0, 2.5), 50, "2.50", 2.5)
+    s.hole(2, 1.25, 0.75)
+    s.leader(2, 1.25, 0.375, 60, 30, f"{O}.75 THRU", 0.75, drop=90, told="THRU")
+    row = 1.5 * s.size
+    s.text(40, 150, "NOTES: UNLESS OTHERWISE SPECIFIED")
+    for i, (number, words) in enumerate((("3.", "MACHINE FROM .75 PLATE"), ("2.", "BREAK SHARP EDGES .010 MAX"), ("1.", "UNITS: IN"))):
+        s.text(40, 150 - (i + 1) * row, number)
+        s.text(40 + 2.2 * s.size, 150 - (i + 1) * row, words)
+    for i, cells in enumerate((("ITEM", "PART NO", "NAME"), ("1", "4471-02", "PLATE"), ("2", "91251", "SCREW"), ("3", "10.250", "PIN"))):
+        for x, words in zip((520, 575, 660), cells):
+            s.text(x, 540 - i * row, words)
+    s.frame([("TITLE", "ADAPTER"), ("SCALE", "NONE"), ("DRAWN", "BY A SCRIPT 2026"), ("SHEET 1 OF 1", "REV 3")])
     return s

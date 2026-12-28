@@ -41,7 +41,7 @@ These rules also stand in a Rust library ([what it finds](decisions/167-sizes-in
 | `.375 DRILL`, `REAMED .375 THRU`, `BORE .875`, `REAMED` over `.375` | a diameter, because of the word. It always asks for a look. Not for a rod, a depth or a count, as in `DRILL ROD` or `DRILL 4 HOLES`. What stands before and behind the word is never one number: `2 DRILL 3/8` is not 2 3/8 |
 | `0.8` over `.03` on a drawing in mm | 0.8, with its rounded inches; it asks for a look |
 | `1.25 THREAD LENGTH`, `5/16 TAP DRILL` | the size, in doubt: without a pitch it is no thread |
-| `1.` `2.` `3.` below each other, each with words behind it | a list of notes: no number in it is a size. What stands at a dimension line, a circle or a leader of its own stays a size, and the list ends there |
+| `1.` `2.` `3.` below or above each other, each with words behind it | a list of notes: no number in it is a size. What stands at a dimension line, a circle or a leader of its own stays a size, and the list ends there |
 
 A sign that is drawn as lines is known by its shape, also when its round comes as many short strokes, or when each stroke is drawn twice. A round of short strokes with a flat, as the end of a D-shaped shaft, stays a round with a flat. When the page cannot tell what is drawn before a number, the size asks for a look.
 
@@ -96,6 +96,8 @@ A file can write a limit in pieces, and in any order: the digits before the sign
 
 **Rows from one edge are no table.** Dimension lines that touch each other look like the rules of a table. A number in the gap of a line with an arrow at both ends is a size like any other. One that stands over such a line, or between two arrows from outside, is one when it fits the length and no other line is as near; else it asks.
 
+**A list of parts without lines** (`web/page/read-parts.js`). Two heads such as `ITEM`, `QTY` or `PART NO` and `NAME` on one line, with rows of two cells or more right below or above them, are a table too: `91251` in it is no size.
+
 **A crowded view is no table.** Leaders and dimension lines that touch each other can look like the rules of a table all over a view. When six arrows or more stand in it, a number that says by its sign or its tolerance that it is a size, as `Ø.500` or `1.21-.02`, is in the list of sizes and asks for a look. A plain `12` or a date stays in the other list.
 
 **Holes named one below the other**, each with a leader of its own, are separate sizes and no callout of several rows.
@@ -114,7 +116,7 @@ What the page cannot see: a groove whose width is drawn in another view only. Th
 
 The page takes the unit that the drawing names. It can stand in three places:
 
-- in words: `DIMENSIONS IN INCHES`, `ALL DIMENSIONS IN MM`;
+- in words: `DIMENSIONS IN INCHES`, `ALL DIMENSIONS IN MM`, `UNITS: IN`. Of two units the one in brackets, as in `INCHES [MM]`, and one that is said of the sizes in brackets are not the unit of the drawing;
 - at the sizes: `2"`, `1/2"`, `2'-6"`, `50.8 mm`. More than half of the sizes must say it, and at least four times as many as say the other unit;
 - in two numbers for one size, as `25.4 [1.00]`: the first one is the size, and only in millimeters both are the same.
 
@@ -189,7 +191,7 @@ On another page of the same PDF, what you chose or typed goes along. What the pa
 
 ## How well it works
 
-[tests/drawings](../tests/drawings) has eighteen drawings of ours with every size written down, and a program counts: right, wrong, missed, invented. The same eighteen are drawn again in 19 other styles.
+[tests/drawings](../tests/drawings) has nineteen drawings of ours with every size written down, and a program counts: right, wrong, missed, invented. The same nineteen are drawn again in 19 other styles.
 
 [tests/doubts](../tests/doubts/make.py) draws more sheets while the test runs, in the same styles. Their truth also says which size has to ask for a look, and a size that asks without a reason counts as wrong there.
 

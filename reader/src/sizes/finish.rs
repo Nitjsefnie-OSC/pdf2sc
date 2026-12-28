@@ -186,6 +186,10 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
             round_at = circle_of(&place, whole.drawn).map(|(c, _)| (c.centre, c.radius));
         }
     }
+    let at_circle = got.is_some_and(|g| g.place.circle.is_some());
+    if main.letter && !(at_circle && fits == Some(true)) {
+        main.doubt(Doubt::LetterN);
+    }
     if points.is_empty() {
         main.doubt(Doubt::NotJoined);
     } else if fits == Some(false) {

@@ -103,9 +103,13 @@ a note about a chamfer that counts more or fewer edges than the views show | a c
 two notes about one chamfer | two notes are about one chamfer | there: delete the one of the two that is wrong
 # The whole drawing.
 a drawing without a unit | it does not say if it is in mm or in inches | there: choose mm or inches
-it does not say whether it is in mm or in inches | it does not say if it is in mm or in inches | there: choose mm or inches
-it names more than one unit | it names both mm and inches | there: choose mm or inches
+it does not say whether it is in mm or in inches | it does not say if it is in mm or in inches | other: open this PDF again from the Plugins menu and choose its Unit there
+its signs for mm and for inches do not agree | its signs for mm and for inches do not agree | other: open this PDF again from the Plugins menu and choose its Unit there
+it names more than one unit | it names both mm and inches | other: open this PDF again from the Plugins menu and choose its Unit there
 no size was found on it | no size was found on the drawing | there: mark its sizes by hand
+it is a scan or a photo, and only text is read here | it is a scan or a photo, and only text is read here | there: check each size
+its numbers are drawn as lines, and only text is read here | its numbers are drawn as lines, and only text is read here | there: check each size
+it has text, but none of it was understood as a size | it has text, but none of it was understood as a size | there: mark its sizes by hand
 it has more sizes than a part can be built from | it has too many sizes | other: open a drawing with fewer sizes, of one part
 its sizes contradict each other | some of its sizes contradict each other | there: check each size
 # The importer looks at what it made.

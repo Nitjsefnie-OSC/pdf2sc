@@ -145,6 +145,7 @@ function finish(item, got, { perPoint, views, circles, page, near, points: writt
     points = pointsOf(kind, place, page).map(round);
     if (points.length && points.some((p, i) => points.slice(0, i).some((q) => distance(p, q) < 0.05))) points = [];
   }
+  if (main.letter && !(got?.place.circle && fits)) doubt(0.8, "No circle shows that the letter n is the sign Ø here. Look whether that is meant.");
   if (!points.length) doubt(0.5, ALONE);
   else if (fits === false) doubt(0.4, UNFIT);
   if (r.odd && !r.frame) doubt(0.7, "Something is drawn before this number that the page cannot read.");

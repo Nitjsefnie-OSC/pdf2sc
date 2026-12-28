@@ -13,7 +13,7 @@ sys.dont_write_bytecode = True
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import pen, shop  # noqa: E401, E402
+import pen, shop, signs  # noqa: E401, E402
 
 MM, INCH = pen.MM, pen.INCH
 STYLE = {}  # what all sheets of this run have instead of their own look
@@ -358,7 +358,7 @@ def worded():
 
 DRAWINGS = {"01-plate": plate, "02-bracket": bracket, "03-shaft": shaft, "04-tolerances": tolerances, "05-angles": angles, "06-turned": turned,
             "07-printed-smaller": printed, "08-details": details, "09-lying": lying, "10-two-units": two_units, "11-no-scale": no_scale, "12-crowded": crowded, "13-apart": apart, "14-words": worded,
-            "15-shop-sheet": lambda: shop.draw(Sheet, title, (O, DEG, DOWN, CBORE))}
+            "15-shop-sheet": lambda: shop.draw(Sheet, title, (O, DEG, DOWN, CBORE)), "16-sign-apart": lambda: signs.apart(Sheet, title), "17-letter-for-sign": lambda: signs.letter(Sheet, title)}
 # What the page must say about the scale: [state, unit].
 SCALES = {"07-printed-smaller": ["differ", "inch"], "11-no-scale": ["lines", None]}
 INCHES = {"02-bracket", "03-shaft", "10-two-units", "15-shop-sheet"}
@@ -389,7 +389,7 @@ def write(out):
     for name, draw in DRAWINGS.items():
         s = draw()
         (out / f"{name}.pdf").write_bytes(s.pdf())
-        truth[name] = {"about": " ".join((draw.__doc__ or shop.draw.__doc__).split()), "scale": SCALES.get(name, ["differ" if s.printed != 1 else "agree", "inch" if name in INCHES else "mm"]), "sizes": s.sizes}
+        truth[name] = {"about": " ".join((draw.__doc__ or getattr(signs, {"16": "apart", "17": "letter"}.get(name[:2], ""), shop.draw).__doc__).split()), "scale": SCALES.get(name, ["differ" if s.printed != 1 else "agree", "inch" if name in INCHES else "mm"]), "sizes": s.sizes}
     # One line for each size, so that a person can compare it with the drawing.
     lines = lambda sizes: ",\n".join("   " + json.dumps(s, ensure_ascii=False) for s in sizes)
     parts = [f' "{name}": {{\n  "about": {json.dumps(t["about"])},\n  "scale": {json.dumps(t["scale"])},\n  "sizes": [\n{lines(t["sizes"])}\n  ]\n }}' for name, t in truth.items()]

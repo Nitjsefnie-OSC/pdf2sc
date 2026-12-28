@@ -3,10 +3,10 @@
 
 mod common;
 
-use common::drawn::{leader, length, one, others_are_sure, read, sizes_of, two};
+use common::drawn::{arm, leader, length, one, others_are_sure, read, round, sizes_of, two};
 use common::{text, with};
 use pdf2sc_reader::Refusal;
-use pdf2sc_reader::sizes::{Doubt, Kind, State, Unit};
+use pdf2sc_reader::sizes::{Doubt, Kind, Sizes, State, Unit};
 
 #[test]
 fn plain_lengths_are_sure_and_give_the_scale() {
@@ -39,6 +39,67 @@ fn a_diameter_and_a_radius_stand_at_their_round() {
     let hole = one(&all, "Ø3");
     assert_eq!((hole.kind, hole.fits), (Kind::Diameter, Some(true)));
     assert!(hole.sure(), "{:?}", hole.doubts);
+}
+
+/// The sign and its number are two texts with a letter height between them (#126).
+#[test]
+fn a_sign_a_little_away_belongs_to_its_number() {
+    let sign = leader("\\330", 100.0, 200.0, 3.0);
+    let all = read(&(sign.clone() + &text("3", 164.0, 196.5)));
+    let hole = one(&all, "Ø3");
+    assert_eq!((hole.kind, hole.fits), (Kind::Diameter, Some(true)));
+    assert!(hole.sure(), "{:?}", hole.doubts);
+    // Three letter heights away it is no sign of this number.
+    let all = read(&(sign + &text("3", 184.0, 196.5)));
+    assert!(!all.sizes.iter().any(|s| s.kind == Kind::Diameter));
+}
+
+#[test]
+fn the_letter_n_is_a_sign_only_where_a_circle_shows_it() {
+    let all = read(&(leader("n3", 100.0, 200.0, 3.0) + &text("n7", 300.0, 200.0)));
+    let hole = one(&all, "Ø3");
+    assert_eq!((hole.kind, hole.fits), (Kind::Diameter, Some(true)));
+    assert!(hole.sure() && hole.told.len() == 1, "{hole:?}");
+    let alone = one(&all, "Ø7");
+    assert_eq!(alone.kind, Kind::Diameter);
+    assert!(alone.doubts.contains(&Doubt::LetterN) && !alone.sure());
+    others_are_sure(&all);
+}
+
+/// A counterbore is drawn before a drawn Ø that stands apart from its number.
+#[test]
+fn a_counterbore_before_a_sign_apart_is_said() {
+    for (at, away) in [(185.0, 14.0), (180.0, 9.0), (178.0, 7.0)] {
+        let x = at - away;
+        let bore = "155 201 m 155 196.5 l S 155 196.5 m 161 196.5 l S 161 196.5 m 161 201 l S\n";
+        let slash = format!("{} 195.2 m {} 204.8 l S\n", x - 2.0, x + 2.0);
+        let sign = round(x, 200.0, 3.1) + &slash;
+        let all = read(&(arm(100.0, 200.0, 12.0) + bore + &sign + &text("12", at, 196.5)));
+        let hole = one(&all, "Ø12");
+        assert_eq!((hole.kind, hole.fits), (Kind::Diameter, Some(true)));
+        assert!(
+            hole.told.iter().any(|t| t == "Of a counterbore."),
+            "{hole:?}"
+        );
+    }
+}
+
+/// The letter n in a fit that carries its limits, and in a text that is no size at all.
+#[test]
+fn a_fit_with_its_limits_is_no_diameter() {
+    let limits = text("+0.028", 95.0, 189.0) + &text("+0.015", 95.0, 178.0);
+    let fit = |f: &str| length("30", 50.0, 180.0, 60.0) + &text(f, 80.0, 183.5) + &limits;
+    let (n, k) = (read(&fit("n6")), read(&fit("k6")));
+    assert!(!n.sizes.iter().any(|s| s.kind == Kind::Diameter), "{n:#?}");
+    let kinds = |all: &Sizes| {
+        all.sizes
+            .iter()
+            .map(|s| (s.kind, s.value))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(kinds(&n), kinds(&k));
+    let alone = read(&text("n7", 300.0, 200.0));
+    assert!(one(&alone, "Ø7").told[0].contains("before this number: n7."));
 }
 
 #[test]

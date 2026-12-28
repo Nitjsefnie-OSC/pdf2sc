@@ -6,7 +6,7 @@ use crate::edges::Skin;
 use crate::part::{Built, part};
 use crate::sizes::{Read, Source, read};
 use crate::solid::Solid;
-use crate::{Opened, Want, open};
+use crate::{Opened, Then, Want, open};
 use pdf2sc_plugin::file;
 use pdf2sc_reader::Drawing;
 use serde_json::{Value, json};
@@ -33,7 +33,7 @@ pub fn built_from(bytes: Vec<u8>) -> Built {
         pages: 1,
     };
     let sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
-    part(read(&page, &sizes, &source).expect("read")).expect("a part")
+    part(read(&page, &sizes, &source, None).expect("read")).expect("a part")
 }
 
 /// It answers as SolidCraft does, about this part. `change` makes another part of it.
@@ -77,8 +77,13 @@ impl Host for StandIn {
     }
 }
 
-fn opened(want: Want, host: &mut dyn Host) -> (Value, Value) {
-    let Opened { design, report } = open(sheet(), "x.pdf", want, host).expect("opened");
+/// The unit from the drawing.
+pub fn want(then: Then) -> Want {
+    Want { then, unit: None }
+}
+
+fn opened(then: Then, host: &mut dyn Host) -> (Value, Value) {
+    let Opened { design, report } = open(sheet(), "x.pdf", want(then), host).expect("opened");
     (serde_json::from_str(&design).expect("JSON"), report)
 }
 
@@ -99,7 +104,7 @@ fn one_drop_gives_the_sheet_and_the_part() {
     }
 
     let mut host = StandIn::new(&built.solid);
-    let (design, report) = opened(Want::Model, &mut host);
+    let (design, report) = opened(Then::Model, &mut host);
     assert_eq!(host.staged, 1, "SolidCraft was asked");
     let features = design["features"].as_array().expect("features");
     assert_eq!(features[0]["name"], "Lines of the drawing");
@@ -177,7 +182,7 @@ fn another_part_is_not_kept() {
     for (what, change) in changes {
         let mut host = StandIn::new(&solid);
         change(&mut host);
-        let (design, report) = opened(Want::Model, &mut host);
+        let (design, report) = opened(Then::Model, &mut host);
         assert_eq!(design["features"].as_array().map(Vec::len), Some(1));
         assert_eq!(design["params"], json!([]));
         assert!(!design["canvases"][0].is_null(), "the sheet is shown");
@@ -195,7 +200,7 @@ fn another_part_is_not_kept() {
 #[test]
 fn review_first_shows_the_sizes_and_no_part() {
     let mut host = StandIn::new(&built().solid);
-    let (design, report) = opened(Want::Review, &mut host);
+    let (design, report) = opened(Then::Review, &mut host);
     assert_eq!(host.staged, 0, "nothing was built");
     assert_eq!(design["features"].as_array().map(Vec::len), Some(1));
     let sizes = design["params"].as_array().map_or(0, Vec::len);
@@ -214,12 +219,12 @@ fn review_first_shows_the_sizes_and_no_part() {
 fn the_choice_is_that_of_the_manifest() {
     let manifest: Value = serde_json::from_str(include_str!("../plugin.json")).expect("JSON");
     let then = &manifest["runtime"]["entries"][0]["input_schema"]["properties"]["then"];
-    let read = |v: &Value| Want::new(&json!({"then": v}).to_string());
-    assert_eq!(read(&then["default"]), Want::Model);
+    let read = |v: &Value| Want::new(&json!({"then": v}).to_string()).then;
+    assert_eq!(read(&then["default"]), Then::Model);
     let all = then["enum"].as_array().expect("choices");
-    let all: Vec<Want> = all.iter().map(read).collect();
-    assert_eq!(all, [Want::Model, Want::Review]);
-    assert_eq!(Want::new(""), Want::Model);
+    let all: Vec<Then> = all.iter().map(read).collect();
+    assert_eq!(all, [Then::Model, Then::Review]);
+    assert_eq!(Want::new(""), want(Then::Model));
 }
 
 /// A file of dimensions that a person has saved, with the volume in mm³ by school arithmetic.
@@ -230,6 +235,7 @@ fn a_plate_has_its_volume() {
         file: file::read(text.as_bytes()).expect("a file"),
         doubts: Default::default(),
         unused: Vec::new(),
+        unit: None,
         about: Vec::new(),
     };
     let built = part(read).map_err(|w| w.rule).expect("a part");

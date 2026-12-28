@@ -43,6 +43,37 @@ patterns! {
     ENDS_NUMBER = new(r"\d[ -]*$");
     BEGINS_FRACTION = new(r"^(?:\d+ ?)?[/⁄]");
     FIRST_DIGIT = new(r"[\d.,]");
+    /// Some CAD fonts have the sign Ø at the place of the letter n, and then the file says n3.10 (#126).
+    LETTER = new(r"^(\(?(?:\d{{1,3}} ?[Xx×] ?)?)n ?(?=[.,]?\d)");
+    BEGINS_LETTER = new(r"^\(?n\d");
+    MAYBE_FIT = new(r"^\(?n");
+    LIMITS_BEHIND = new(r" ?[+±].*$");
+    /// A sign for a diameter that is a text of its own, or stands at the end of one: 4X Ø.
+    ENDS_ROUND = new(r"(?:^|[ (Xx×])Ø$");
+}
+
+/// Is the text the sign for a diameter, and the next one its number?
+pub fn sign_before(text: &str, next: &str) -> bool {
+    next.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '.' | ','))
+        && ENDS_ROUND.is(&tidy(text))
+}
+
+/// n9 can be a fit beside its size. With no number near it (`lone`), `read_run` takes it for a Ø9 whose sign is the letter n in
+/// the file (#126).
+pub fn lone_letters(runs: &mut [Run]) {
+    let beside = |r: &Run, o: &Run| {
+        o.has_digit()
+            && o.along[0] * r.along[0] + o.along[1] * r.along[1] > 0.999
+            && (o.x0 - r.x1).max(r.x0 - o.x1) < 2.0 * r.size
+            && (o.y - r.y).abs() < 2.5 * r.size
+    };
+    for i in 0..runs.len() {
+        let r = &runs[i];
+        let mut others = runs[..i].iter().chain(&runs[i + 1..]);
+        if BEGINS_LETTER.is(&r.text) && !others.any(|o| beside(r, o)) {
+            runs[i].lone = true;
+        }
+    }
 }
 
 /// What a text of its own says about the size beside it.
@@ -263,8 +294,24 @@ fn parts(r: &Run, text: &str, unit: Option<Unit>, head: &str) -> Vec<Reading> {
 pub fn read_run(r: &Run, unit: Option<Unit>) -> Vec<Reading> {
     let whole = r.after.as_ref().map(|a| format!("{} {a}", r.text));
     let both = tidy(whole.as_ref().unwrap_or(&r.text));
-    if r.limits.is_none() && r.pair.is_none() && mark_of(&both).is_some() {
+    if r.limits.is_none() && r.pair.is_none() && !r.lone && mark_of(&both).is_some() {
         return Vec::new();
+    }
+    let said = tidy(&r.text);
+    // n6 near another number is a fit, also with its limits (`lone_letters`).
+    let fit = || !r.lone && MAYBE_FIT.is(&said) && mark_of(&LIMITS_BEHIND.without(&said)).is_some();
+    if LETTER.is(&said) && !fit() {
+        let sign = |f: &Found| f.group(1).unwrap_or_default() + "Ø";
+        let own = Run {
+            text: LETTER.replaced(&said, sign),
+            ..r.clone()
+        };
+        let mut reads = read_run(&own, unit);
+        if let Some(main) = reads.first_mut().filter(|m| m.sort == Sort::Diameter) {
+            main.letter = true;
+            main.told.push(format!("The file has the letter n before this number: {said}. Some fonts have the sign Ø there, so it is read as a diameter."));
+        }
+        return reads;
     }
     let (left, inside) = square(&both);
     let first = |f: &Found| f.group(1).unwrap_or_default();

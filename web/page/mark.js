@@ -141,7 +141,7 @@ function live() {
 // a question, and what is typed in the other fields stays.
 async function takeReading(text, kind) {
   const typed = $("value").value.trim();
-  const read = [draft.old.text ?? "", text, ...draft.old.other_readings];
+  const read = [draft.old?.text ?? "", text, ...(draft.old?.other_readings ?? [])];
   if (typed && !read.includes(typed) && !(await ask(`Take ${text} instead of what you have typed (${typed})?`, `Take ${text}`))) return undefined;
   const other = /^[Ø⌀]/.test(text) ? "diameter" : /^R/.test(text) ? "radius" : kind;
   const { points, old } = draft;
@@ -325,7 +325,13 @@ export function openNext(before, focus = (id) => rowOf(id)) {
   return true;
 }
 
-function submit(blank) {
+async function submit(blank) {
+  // Who types Ø12 at a length says that it is a diameter (#126).
+  const said = $("value").value.trim();
+  if (!blank && draft.kind === "length" && /^[Ø⌀]\s*[\d.,]/.test(said)) {
+    await takeReading(said, draft.kind);
+    if (draft?.kind !== "diameter") return undefined;
+  }
   const { d, error, field } = read(blank);
   if (d) return keep(d);
   $("form-error").textContent = error;

@@ -2,8 +2,8 @@
 //! one text or line more. With SolidCraft itself: ci/test_import.py. Original code.
 
 use crate::report::ROW;
-use crate::tests::{StandIn, built_from, sheet};
-use crate::{Want, open};
+use crate::tests::{StandIn, built_from, sheet, want};
+use crate::{Then, open};
 use serde_json::Value;
 
 /// The shop sheet with more on it. Its content is the last object of the file, and not compressed.
@@ -49,9 +49,9 @@ fn text(words: &str, row: u32) -> String {
 /// What the report says, as [code, row], with the part and without one.
 fn reports(more: &str) -> [(String, Vec<[String; 2]>); 2] {
     let bytes = with(more);
-    [Want::Model, Want::Review].map(|want| {
+    [Then::Model, Then::Review].map(|then| {
         let mut host = StandIn::new(&built_from(bytes.clone()).solid);
-        let report = open(bytes.clone(), "x.pdf", want, &mut host)
+        let report = open(bytes.clone(), "x.pdf", want(then), &mut host)
             .expect("opened")
             .report;
         let word = |v: &Value| v.as_str().expect("words").to_string();
@@ -59,7 +59,7 @@ fn reports(more: &str) -> [(String, Vec<[String; 2]>); 2] {
         let items = items.iter().map(|i| [word(&i["code"]), word(&i["title"])]);
         let summary = word(&report["summary"]);
         let is_built = summary.starts_with("The part is built");
-        assert_eq!(is_built, want == Want::Model, "{summary}");
+        assert_eq!(is_built, then == Then::Model, "{summary}");
         (summary, items.collect())
     })
 }
@@ -176,7 +176,7 @@ fn a_size_that_cannot_be_read_is_named_when_there_is_no_part() {
     let at = find(b"(5.000) Tj").expect("the size");
     bytes[at + 4] = b'O';
     let mut host = StandIn::new(&built_from(sheet()).solid);
-    let report = open(bytes, "x.pdf", Want::Model, &mut host)
+    let report = open(bytes, "x.pdf", want(Then::Model), &mut host)
         .expect("opened")
         .report;
     let items = report["items"].as_array().expect("items");
@@ -206,7 +206,7 @@ fn a_thickness_in_a_note_is_named() {
     thick[at..at + old.len()].copy_from_slice(b"8 THK               ");
     let mut host = StandIn::new(&built_from(sheet()).solid);
     let mut rows = |bytes| -> Vec<String> {
-        let report = open(bytes, "x.pdf", Want::Model, &mut host)
+        let report = open(bytes, "x.pdf", want(Then::Model), &mut host)
             .expect("opened")
             .report;
         let items = report["items"].as_array().expect("items").iter();
@@ -244,7 +244,7 @@ fn only_what_is_there_is_said() {
 fn a_note_that_is_no_parameter_is_said_in_the_review() {
     let mut host = StandIn::new(&built_from(sheet()).solid);
     let bytes = with(&text("2 X 45°", 0));
-    let report = open(bytes, "x.pdf", Want::Review, &mut host)
+    let report = open(bytes, "x.pdf", want(Then::Review), &mut host)
         .expect("opened")
         .report;
     let items = report["items"].as_array().expect("items");

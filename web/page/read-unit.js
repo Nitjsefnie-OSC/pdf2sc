@@ -53,3 +53,13 @@ export function named(words, marks) {
   if (unit) return { unit, units: [unit], by: words.length === 1 ? "words" : "sizes" };
   return { unit, units: words.length || (marks.mm && marks.inch) ? ["mm", "inch"] : [] };
 }
+
+// A scale in words: {of, to, text}: `of` on the paper for `to` of the part. null: none, or not to scale.
+export function scaleOf(text) {
+  if (/\b(?:FULL SIZE|FULL SCALE)\b/i.test(text)) return { of: 1, to: 1, text: text.trim() };
+  if (/\bHALF (?:SIZE|SCALE)\b/i.test(text)) return { of: 1, to: 2, text: text.trim() };
+  const m = text.match(/^(?:.*\bSCALE\b ?[:=]? ?|\(?)(\d+(?:\.\d+)?) ?[:/] ?(\d+(?:\.\d+)?)\)?(?=$|[ ,;])/i);
+  if (!m || !(Number(m[1]) > 0) || !(Number(m[2]) > 0)) return null;
+  // 1/2 can be a scale, and also the first of two sheets (read-sheet.js).
+  return { of: Number(m[1]), to: Number(m[2]), text: `${m[1]}:${m[2]}`, slash: /^\(?\d+(?:\.\d+)? ?\//.test(text) };
+}

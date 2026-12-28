@@ -1,0 +1,48 @@
+# 187: The unit that a sheet shows, and why no size was found
+
+**Status:** proposed in the pull request that adds this file, for [#187](https://github.com/mkinney/pdf2sc/issues/187). It is about the importer, which builds a part before a person has looked. The web page keeps its own rules ([30](30-unit.md)).
+
+## The unit
+
+A wrong unit makes a part 25.4 times too large or too small. So when a drawing does not name its unit, the importer collects signs:
+
+| Sign | For inches | For mm |
+|---|---|---|
+| how the numbers are written | `.250`, `1.375`, `3/8`: two or more, a quarter of the sizes or more, and four times as many as of the other kind | `12`, `130`, `12,5`: three or more, more than half of the sizes, and four times as many as of the other kind |
+| tolerances | `±.005`, `+.010`, `±1/64` | `ISO 2768`, `±0,1` |
+| threads and drills | `1/4-20`, `#10-32 UNF`, `#7 DRILL` | `M6`, `M6X1` |
+| the unit at a few sizes, not at most of them | `2"` | `5 mm` |
+| the unit of the general tolerance | inches | mm |
+| the scale | the lines fit the scale of the title block, or without one a usual scale, in inches only | the same in mm only |
+
+- **Two kinds of signs or more, and none for the other unit:** the unit is taken. Each size of the part begins with "check this:" and the signs. The report asks it in one row for all sizes, "Check the unit: ...", which is never cut off.
+- **The scale of the title block is enough alone,** as before: it says the same as the word would. But when another sign is against it, there is no part. Before, that sign was not looked at.
+- **Signs for both units, or too few:** no part. The first row says so, the next ones list the signs, and the first line sends the person to the option **Unit**.
+- One kind of sign counts once, however often it is there. Numbers written in both ways speak for both units.
+- **One text is one sign.** The three rows about tolerances and the unit at a size are one kind together, because `±.005 IN` and `4.00" ±.005` are both at once. A size, a tolerance or a thread in a text that is a sign already does not count again.
+- **`1.375` is only a weak sign.** The issue names it for inches, but a program can write mm with three decimals too, as `7.000`. It counts for inches only beside two sizes such as `.250` or `3/8`. Alone it is still against mm: then there is no part.
+- `4.00` says nothing, and neither does `±0.1`.
+
+**The size of the paper is no sign.** A sheet of A4 or Letter says where it was printed, not in which unit it was drawn. It is used only as the true length of the lines, for the scale. A sheet that was printed smaller has no usual scale and gives no such sign.
+
+**The person's choice wins.** The importer has the option **Unit**: From the drawing (default), Inches, Millimeters. SolidCraft remembers options, so a choice can be left over from the drawing before. When the drawing names the other unit, alone or too, or a sign speaks for it, the part is built in the chosen one, and the first line of the report and each size say what is against it. For this the sheet is read once more without the choice, because the choice hides signs: in the wrong unit the scale of the title block fits nothing. When there is no part, the first line says it too, because the wrong unit can be the reason. A weak sign alone is not told. When nothing is against it and the drawing names no unit, a point of the report says that the unit is only a choice. A drawing in centimeters, meters or feet stays refused.
+
+**Measured** on the sheets of this repository that name one unit, with that word taken away: of 32 sheets the signs say the right unit for 10 and leave 22 open, and of the 266 of `tests/drawings/make.py --styles` they say it for 35 and leave 231 open. None says the wrong one. Real sheets of strangers were not measured.
+
+**Still possible:** a sheet whose signs all agree and are all wrong, such as an old drawing in mm with numbers like `.250` and a tolerance of `±.005`. It says "check this:" at each size.
+
+## Why no size was found
+
+"No size was found on it" did not say what to do. Now the first row says which one it is, in this order:
+
+1. **A scan or a photo:** one picture covers more than half of the page, also with a frame drawn around it.
+2. **The letters are drawn as lines** or filled shapes. The rule is the one of the page (`web/page/read-drawn.js`), now in Rust too; the JavaScript goes with the page's change to the Rust reader ([#163](https://github.com/mkinney/pdf2sc/issues/163)).
+3. **There is text, and none of it was understood.** The report shows some of the texts with a number.
+
+A page without any text keeps the old words.
+
+## Dropped
+
+- **One sign is enough.** Whole numbers alone stand on sheets in inches too.
+- **Asking the person at the import.** An importer has no question after its options.
+- **A unit by vote,** three signs against one: the one can be the right one.

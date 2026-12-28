@@ -59,13 +59,13 @@ const CHAMFER = new RegExp(String.raw`^(?:\d{1,3} ?[X×] ?)?(?:${NUMBER} ?[X×] 
 const AMONG = new RegExp(String.raw`^(?<before>[A-Z][A-Z .]{1,24} )?(?<size>(?:\d{1,3} ?[X×] ?)?${SIGN}? ?${NUMBER}(?: ?${TOLERANCE})?(?: ?(?:°|"|(?:MM|INCH|IN)(?![A-Z]))(?!\d))?)(?<words>[ ,;(+/±*-].{0,50})?$`, "d");
 // What can stand beside a size as a text of its own: a tolerance, a count, a word such as TYP or a fit.
 const APART = new RegExp(String.raw`^\(?(${TOLERANCE}|[+-] ?(?=[\d ]*[.,/])${NUMBER}|\+ ?\d+)( ?(?:°|${UNIT}))?\)?$`);
-// How many, and no size: 4 HOLES EQ SP.
-const MANY = /^\(?\d{1,3} ?(?:HOLES?|PLACES?|PLCS?)(?![A-Z])\D*$/;
+const MANY = /^\(?\d{1,3} ?(?:HOLES?|PLACES?|PLCS?)(?![A-Z])\D*$/; // How many, and no size: 4 HOLES EQ SP.
 const TIMES = /^\(?(\d{1,3}) ?(?:[X×]|PLACES?|PLCS?\.?|HOLES?)\)?$/;
 // R10 alone is a radius and M6 a thread, no fit.
 const WORD = new RegExp(String.raw`^(?!S?R ?\d|M\d)\(?(?:(?:${BEHIND})(?![A-Z])[ ,]*)+\)?$`);
 
-export const tidy = (s) => s.replace(/\s+/g, " ").replace(/[\u2018\u2019\u2032]/g, "'").replace(/[\u201c\u201d\u2033]|''/g, '"').replace(/[\u2300\u2205\u00f8\u03a6\u03c6\u0278]/g, "Ø").replace(/[\u2010-\u2013\u2212]/g, "-").replace(/\u00ba/g, "°").replace(/\+ ?\/ ?- ?/g, "±")
+const FRACTIONS = { "¼": "1/4", "½": "1/2", "¾": "3/4", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8" }; // One letter for a fraction of an inch: 1½ is 1 1/2.
+export const tidy = (s) => s.replace(/\s+/g, " ").replace(/(?<=\d) ?(?=[¼½¾⅛-⅞])/g, " ").replace(/[¼½¾⅛-⅞]/g, (c) => FRACTIONS[c]).replace(/[\u2018\u2019\u2032]/g, "'").replace(/[\u201c\u201d\u2033]|''/g, '"').replace(/[\u2300\u2205\u00f8\u03a6\u03c6\u0278]/g, "Ø").replace(/[\u2010-\u2013\u2212]/g, "-").replace(/\u00ba/g, "°").replace(/\+ ?\/ ?- ?/g, "±")
   .replace(/%%c/gi, "Ø").replace(/%%d/gi, "°").replace(/%%p/gi, "±").trim();
 // Letter by letter, so that each one keeps its place.
 const upperOf = (s) => [...s].map((c) => (c.toUpperCase().length === c.length ? c.toUpperCase() : c)).join("");
@@ -245,10 +245,24 @@ function rounded(r, both, unit) {
   return by && [25.4, 1 / 25.4].some((n) => Math.abs(by / n - 1) <= 0.01) ? second(read, [found[0]], unit) : null;
 }
 
+// Some CAD fonts have the sign Ø at the place of the letter n, and then the file says n3.10 (#126).
+const LETTER = /^(\(?(?:\d{1,3} ?[Xx×] ?)?)n ?(?=[.,]?\d)/;
+
 // The readings of a run: one, or a hole and its depth; null when it is no size. `unit` can be null.
 export function readRun(r, unit) {
   const both = tidy([r.text, r.after].filter(Boolean).join(" "));
-  if (!r.limits && !r.pair && markOf(both)) return null;
+  if (!r.limits && !r.pair && !r.lone && markOf(both)) return null;
+  const own = tidy(r.text);
+  // n6 near another number is a fit, also with its limits (loneLetters).
+  const fit = !r.lone && /^\(?n/.test(own) && markOf(own.replace(/ ?[+±].*$/, ""));
+  if (!fit && LETTER.test(own)) {
+    const read = readRun({ ...r, text: own.replace(LETTER, "$1Ø") }, unit);
+    if (read?.[0].kind === "diameter") {
+      read[0].letter = true; // read.js: its circle can tell
+      read[0].hints.push(`The file has the letter n before this number: ${own}. Some fonts have the sign Ø there, so it is read as a diameter.`);
+    }
+    return read;
+  }
   const inside = both.match(SQUARE);
   const without = (s) => (inside ? inside.reduce((t, x) => t.replace(x, ""), s) : s.replace(/^\[ ?([^[\]]*?) ?\]$/, "$1"));
   const text = without(both);
@@ -383,14 +397,4 @@ function among(r, text, unit) {
   if (!read) return null;
   const words = [at.before, at.words].filter(Boolean).map((a) => text.slice(...a).trim()).join(" ... ");
   return [{ ...read[0], sure: read[0].sure * 0.75, hints: [...read[0].hints, `Other words stand beside it: ${words}`], loose: true, look: true, words: together(read[0].words, words) }];
-}
-
-// A scale in words: {of, to, text}: `of` on the paper for `to` of the part. null: none, or not to scale.
-export function scaleOf(text) {
-  if (/\b(?:FULL SIZE|FULL SCALE)\b/i.test(text)) return { of: 1, to: 1, text: text.trim() };
-  if (/\bHALF (?:SIZE|SCALE)\b/i.test(text)) return { of: 1, to: 2, text: text.trim() };
-  const m = text.match(/^(?:.*\bSCALE\b ?[:=]? ?|\(?)(\d+(?:\.\d+)?) ?[:/] ?(\d+(?:\.\d+)?)\)?(?=$|[ ,;])/i);
-  if (!m || !(Number(m[1]) > 0) || !(Number(m[2]) > 0)) return null;
-  // 1/2 can be a scale, and also the first of two sheets (read-sheet.js).
-  return { of: Number(m[1]), to: Number(m[2]), text: `${m[1]}:${m[2]}`, slash: /^\(?\d+(?:\.\d+)? ?\//.test(text) };
 }

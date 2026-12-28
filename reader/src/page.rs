@@ -39,9 +39,13 @@ pub struct Page {
     pub lines: Vec<([Point; 2], Option<Pen>)>,
     pub arcs: Vec<(Arc, Pen)>,
     pub fills: Vec<Vec<Point>>,
+    /// The boxes of small filled shapes with too many corners to be kept: a letter that is drawn is one.
+    pub blots: Vec<[f64; 4]>,
     /// How many texts nobody sees, or not all of them, and how many pictures there are.
     pub unseen: usize,
     pub images: usize,
+    /// How much of the page the largest picture covers, from 0 to 1.
+    pub pictured: f64,
     /// Comments, stamps and form fields that lie on the page. Their own texts are in none of the others.
     pub comments: Vec<Comment>,
     /// How many more there are, that are too many or have no place that can be read.
@@ -110,7 +114,15 @@ impl Page {
 
     /// The sizes of the page, its unit, its scale and its title block, each with what is doubtful about it.
     pub fn sizes(&self) -> Result<crate::sizes::Sizes, crate::Refusal> {
-        crate::sizes::read(self)
+        crate::sizes::read(self, None)
+    }
+
+    /// The same when a person has chosen the unit.
+    pub fn sizes_in(
+        &self,
+        unit: Option<crate::sizes::Unit>,
+    ) -> Result<crate::sizes::Sizes, crate::Refusal> {
+        crate::sizes::read(self, unit)
     }
 
     /// What stands on the sheet and is in none of its `sizes`, in sentences for the person.
@@ -128,38 +140,6 @@ impl Page {
         let (texts, unseen) = std::mem::take(&mut self.rows).finish();
         self.texts = texts;
         self.unseen += unseen;
-    }
-
-    /// Makes all of it larger: `UserUnit` says how many points one unit of the page is.
-    pub(crate) fn enlarge(&mut self, by: f64) {
-        let on = |p: &mut Point| *p = p.map(|n| n * by);
-        self.width *= by;
-        self.height *= by;
-        for text in &mut self.texts {
-            on(&mut text.at);
-            text.width *= by;
-            text.height *= by;
-            for part in &mut text.parts {
-                part.from *= by;
-                part.to *= by;
-                part.height *= by;
-            }
-        }
-        for comment in &mut self.comments {
-            comment.corners.iter_mut().for_each(on);
-        }
-        for (line, pen) in &mut self.lines {
-            line.iter_mut().for_each(on);
-            if let Some(pen) = pen {
-                pen.width *= by;
-            }
-        }
-        for (arc, pen) in &mut self.arcs {
-            on(&mut arc.centre);
-            arc.radius *= by;
-            pen.width *= by;
-        }
-        self.fills.iter_mut().flatten().for_each(on);
     }
 
     fn stroked(&mut self, run: &Run, pen: &Pen) {
@@ -256,7 +236,11 @@ impl Page {
 
     fn fill(&mut self, run: &Run, clip: Rect) {
         let mut thin = Vec::new();
+        let before = self.fills.len();
         shapes::filled(run, &mut thin, &mut self.fills);
+        if thin.is_empty() && self.fills.len() == before {
+            self.blots.extend(shapes::small(run));
+        }
         for [a, b] in thin {
             let line = Run {
                 points: vec![a, b],
@@ -348,8 +332,14 @@ impl<'a> Device<'a> for Page {
         self.too_much = self.is_too_much();
     }
 
-    fn draw_image(&mut self, _: Image<'a, '_>, _: ImageDrawProps<'a>) {
+    fn draw_image(&mut self, image: Image<'a, '_>, props: ImageDrawProps<'a>) {
         self.images += 1;
+        let whole = Rect::new(0.0, 0.0, image.width().into(), image.height().into());
+        let seen = props.transform.transform_rect_bbox(whole);
+        let share = seen.intersect(self.clip()).area() / (self.width * self.height);
+        if !self.groups.contains(&Sight::Hidden) {
+            self.pictured = self.pictured.max(share);
+        }
     }
 
     fn push_clip_path(&mut self, clip: &ClipPath) {

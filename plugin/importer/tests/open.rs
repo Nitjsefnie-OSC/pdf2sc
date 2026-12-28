@@ -20,7 +20,7 @@ impl Host for Nobody {
 }
 
 fn open(bytes: Vec<u8>) -> Result<Opened, Refusal> {
-    pdf2sc_importer::open(bytes, "x.pdf", Want::Model, &mut Nobody)
+    pdf2sc_importer::open(bytes, "x.pdf", Want::default(), &mut Nobody)
 }
 
 fn drawing(name: &str) -> Vec<u8> {
@@ -74,30 +74,40 @@ fn nothing_but_the_sheet_is_in_the_design() {
 fn each_drawing_says_why_there_is_no_part() {
     let samples = include_str!("samples.json");
     let samples: BTreeMap<String, Option<String>> = serde_json::from_str(samples).expect("JSON");
-    for (name, why) in samples {
-        let opened = open(drawing(&name)).expect("opened");
-        let why =
-            why.unwrap_or_else(|| "SolidCraft made another shape than the drawing shows".into());
-        let summary = opened.report["summary"].as_str().expect("a line");
-        assert!(
-            summary.contains("There is no part yet. Next: open this PDF "),
-            "{name}: {summary}"
-        );
-        let rows = opened.report["items"].as_array().expect("rows");
-        assert_eq!(rows[0]["title"], format!("No part: {why}."), "{name}");
-        for row in rows {
-            // What SolidCraft shows whole, and what it takes at all.
-            let long = |key: &str| row[key].as_str().map_or(0, |t| t.chars().count());
-            assert!((1..=68).contains(&long("title")), "{name}: {row}");
-            assert!((1..=1024).contains(&long("message")), "{name}: {row}");
+    let samples: Vec<_> = samples.into_iter().collect();
+    // A few at a time: each of them is painted.
+    std::thread::scope(|all| {
+        for some in samples.chunks(samples.len().div_ceil(4)) {
+            all.spawn(|| some.iter().for_each(says_why));
         }
-        let design: Value = serde_json::from_str(&opened.design).expect("JSON");
-        assert!(
-            design["canvases"][0].is_object(),
-            "{name}: the sheet is shown"
-        );
-        assert_eq!(design["params"], serde_json::json!([]), "{name}");
+    });
+}
+
+fn says_why((name, why): &(String, Option<String>)) {
+    let opened = open(drawing(name)).expect("opened");
+    let built = "SolidCraft made another shape than the drawing shows";
+    let why = why.as_deref().unwrap_or(built);
+    let summary = opened.report["summary"].as_str().expect("a line");
+    assert!(
+        summary.contains("There is no part yet. Next: open this PDF "),
+        "{name}: {summary}"
+    );
+    // With more letters SolidCraft opens nothing.
+    assert!(summary.chars().count() <= 240, "{name}: {summary}");
+    let rows = opened.report["items"].as_array().expect("rows");
+    assert_eq!(rows[0]["title"], format!("No part: {why}."), "{name}");
+    for row in rows {
+        // What SolidCraft shows whole, and what it takes at all.
+        let long = |key: &str| row[key].as_str().map_or(0, |t| t.chars().count());
+        assert!((1..=68).contains(&long("title")), "{name}: {row}");
+        assert!((1..=1024).contains(&long("message")), "{name}: {row}");
     }
+    let design: Value = serde_json::from_str(&opened.design).expect("JSON");
+    assert!(
+        design["canvases"][0].is_object(),
+        "{name}: the sheet is shown"
+    );
+    assert_eq!(design["params"], serde_json::json!([]), "{name}");
 }
 
 /// One page of 600 x 400 units with this content.

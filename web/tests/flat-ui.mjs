@@ -252,6 +252,55 @@ async function handAndBack(h) {
 await test("a size corrected by hand goes into the list", {}, handAndBack);
 await test("the same way back on a phone", { width: 390, height: 844, mobile: true }, handAndBack);
 
+await test("the thickness is typed first, and then the unit is changed (#215)", {}, async (h) => {
+  const unit = (to) => h.run(`document.querySelector('[name="flat-unit"][value="${to}"]').click()`);
+  const field = () => h.run(`${h.id("flat-thick")}.value`);
+  await open(h, PLATE);
+  await look(h);
+  await h.type("flat-thick", "10");
+  await unit("inch");
+  assert.equal(await field(), "0.3937008");
+  assert.equal(await h.text("status"), "The thickness that you typed is as thick as before: 0.3937008 inch.");
+  assert.equal(await h.text("flat-lacks"), "The part will be 80 x 58 x 0.3937 inch.");
+  await h.picture("1-inch");
+  await unit("mm");
+  assert.equal(await field(), "10", "the way back gives what was typed");
+  // Typed again it is another one, and what is no number stays as it stands there.
+  await unit("inch");
+  await h.type("flat-thick", "1/2");
+  await unit("mm");
+  assert.equal(await field(), "12.7");
+  for (const text of ["", "abc"]) {
+    await h.type("flat-thick", text);
+    await unit("inch");
+    assert.equal(await field(), text);
+    await unit("mm");
+  }
+  // The unit is changed in the steps by hand: the list says it when the person comes back.
+  await h.type("flat-thick", "10");
+  await h.click("flat-hand");
+  if (await h.run(`${h.id("ask")}.open`)) await h.click("ask-yes");
+  await sleep(100);
+  await h.run(`document.querySelector('[name="unit"][value="inch"]').click()`);
+  await toList(h);
+  assert.equal(await field(), "0.3937008");
+  assert.match(await h.text("status"), /The thickness that you typed is as thick as before: 0\.3937008 inch\.$/);
+  await h.click("flat-ok");
+  const thick = (await saved(h)).dimensions.find((d) => d.name === "thickness");
+  assert.deepEqual([thick.value, thick.unit], [0.3937008, "inch"]);
+});
+
+await test("a thickness that stands on the drawing keeps its number in another unit (#215)", {}, async (h) => {
+  // A dimension beside the part, which fits no edge.
+  await open(h, { ...PLATE, holes: [{ at: [90, 30], d: 0 }, { at: [100, 30], d: 0 }], sizes: [...PLATE.sizes, { x: [8, 9], off: 50, say: "8" }] });
+  assert.match(await asked(h), /^Here stands "8", and the page cannot tell what it measures\./);
+  await pressed(h, "It is the thickness");
+  assert.equal(await h.run(`${h.id("flat-thick")}.value`), "8");
+  await h.run(`document.querySelector('[name="flat-unit"][value="inch"]').click()`);
+  assert.equal(await h.run(`${h.id("flat-thick")}.value`), "8");
+  assert.doesNotMatch(await h.text("status"), /as thick as before/);
+});
+
 await test("a tolerance stays when the number is corrected", {}, async (h) => {
   await open(h, other((s, i) => (i === 0 ? { ...s, say: "36±0.1" } : s)));
   await look(h);

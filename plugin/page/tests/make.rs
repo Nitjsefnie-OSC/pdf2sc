@@ -230,7 +230,11 @@ fn the_shop_sheet_needs_no_answer() {
     let drill = |said: &Value| {
         let mut all = said["check"].as_array().unwrap().iter();
         let its = all.find(|c| c["size"] == thread);
-        its.is_some_and(|c| c["why"].to_string().contains("does not say the drill"))
+        its.is_some_and(|c| {
+            c["why"]
+                .to_string()
+                .contains(".0890 in is the usual one for #4-40")
+        })
     };
     assert!(drill(&can), "{can}");
     let mut unseen = file.clone();

@@ -1,6 +1,6 @@
 [package]
 name = "pdf2sc-reader"
-description = "Reads the texts, lines and arcs of a PDF drawing, for the importer, and later for the web page and a command line tool"
+description = "Reads the texts, lines, arcs and plain sizes of a PDF drawing, for the importer, and later for the web page and a command line tool"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,7 +15,7 @@ hayro-interpret = "0.10"
 # flate2 (MIT or Apache-2.0) measures packed data before hayro unpacks it. hayro's own pictures bring it along already.
 flate2 = "1"
 
-# serde_json (MIT or Apache-2.0) prints what was found, for web/tests/readers.mjs.
+# serde_json (MIT or Apache-2.0) prints what was found, for web/tests/readers.mjs and sizes.mjs.
 [dev-dependencies]
 serde_json = "1"
 

@@ -1,0 +1,39 @@
+{
+  "reasons": {
+    "limits": "The library does not know yet which two numbers are the two limits of one size (a later part of #167). It gives both, each with the doubt that the other one can be its limit. A Ø that is drawn between the two rows is not joined to them either.",
+    "depth": "The library sees that a depth stands behind the hole, but does not read it yet (a later part of #167), so it asks.",
+    "count apart": "The number of times is a text of its own beside the size. The library names it as a text near the size, but does not take it as the count yet (a later part of #167).",
+    "circle": "The page gives the place at this circle to the size above first and takes it back later, and from then on it asks about the circle. The library looks at the arrow itself, which stands at this circle. The size has another doubt in both."
+  },
+  "files": {
+    "drawings/02-bracket.pdf": [
+      {"size":"length 1.245 at 143,219","what":"only the library has it","why":"limits"}
+    ],
+    "drawings/06-turned.pdf": [
+      {"size":"diameter Ø25.00 at 106,265","what":"kind length, not diameter","why":"limits"},
+      {"size":"diameter Ø25.00 at 106,265","what":"another line","why":"limits"},
+      {"size":"diameter Ø8 at 709,185","what":"asks: NotYet(Depth)","why":"depth"},
+      {"size":"length 24.98 at 111,270","what":"only the library has it","why":"limits"}
+    ],
+    "drawings/10-two-units.pdf": [
+      {"size":"diameter Ø.750 at 173,178","what":"does not say OtherCircle","why":"circle"}
+    ],
+    "drawings/12-crowded.pdf": [
+      {"size":"length 20.00 at 1277,120","what":"only the library has it","why":"limits"}
+    ],
+    "drawings/13-apart.pdf": [
+      {"size":"diameter Ø9 at 562,158","what":"count 1, not 4","why":"count apart"}
+    ],
+    "drawings/15-shop-sheet.pdf": [
+      {"size":"diameter Ø.750 at 628,284","what":"does not say OtherCircle","why":"circle"}
+    ],
+    "old-us-sheets/21-chassis-front-panel/clean.pdf": [
+      {"size":"radius R.125 at 117,669","what":"count 1, not 4","why":"count apart"},
+      {"size":"diameter Ø.201 at 70,402","what":"count 1, not 8","why":"count apart"}
+    ],
+    "old-us-sheets/31-arm-with-gdt/clean.pdf": [
+      {"size":"radius R.07 at 265,121","what":"count 1, not 6","why":"count apart"},
+      {"size":"diameter Ø.75 at 312,129","what":"count 1, not 2","why":"count apart"}
+    ]
+  }
+}

@@ -3,6 +3,7 @@
 //! in `web/page/content.js`.
 
 use crate::clip;
+use crate::comments::Comment;
 use crate::shapes::{self, Arc, Found, Point, Run, distance};
 use crate::sight::{Letter, Rows, Sight, Text};
 use hayro_interpret::font::{Glyph, GlyphRun};
@@ -41,6 +42,8 @@ pub struct Page {
     /// How many texts nobody sees, or not all of them, and how many pictures there are.
     pub unseen: usize,
     pub images: usize,
+    /// Comments, stamps and form fields that lie on the page. Their own texts are in none of the others.
+    pub comments: Vec<Comment>,
     /// How many of the lines, arcs and filled shapes may be hidden, or have no place: nobody can say for sure.
     pub unsure: usize,
     /// A font could not be read: texts can be missing.
@@ -103,6 +106,11 @@ impl Page {
         }
     }
 
+    /// The plain sizes of the page, its unit and its scale, each with what is doubtful about it.
+    pub fn sizes(&self) -> Result<crate::sizes::Sizes, crate::Refusal> {
+        crate::sizes::read(self)
+    }
+
     pub(crate) fn finish(&mut self) {
         self.flush();
         let (texts, unseen) = std::mem::take(&mut self.rows).finish();
@@ -119,6 +127,9 @@ impl Page {
             on(&mut text.at);
             text.width *= by;
             text.height *= by;
+        }
+        for comment in &mut self.comments {
+            comment.corners.iter_mut().for_each(on);
         }
         for (line, pen) in &mut self.lines {
             line.iter_mut().for_each(on);

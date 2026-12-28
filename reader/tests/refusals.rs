@@ -90,6 +90,7 @@ fn each_refusal_is_a_plain_sentence() {
         Refusal::TooLong,
         Refusal::Picture,
         Refusal::Empty,
+        Refusal::Crowded,
     ] {
         let text = why.to_string();
         assert!(

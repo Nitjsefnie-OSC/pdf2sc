@@ -191,8 +191,17 @@ jobs:
       - name: The same texts, lines and sizes as the page's own reader
         run: |
           sh web/build.sh "$RUNNER_TEMP/page"
-          cargo build --locked --release --package pdf2sc-reader --example read
+          cargo build --locked --release --package pdf2sc-reader --example read --example sizes
           node web/tests/readers.mjs "$RUNNER_TEMP/page" target/release/examples/read tests "$RUNNER_TEMP/page/example.pdf"
+      # The rules in Rust against those of the page (#167): each difference is on the list with its reason.
+      - name: The sizes that the Rust library finds, and what it doubts
+        run: |
+          node web/tests/sizes.mjs "$RUNNER_TEMP/page" target/release/examples/sizes --list reader/tests/differences.json tests "$RUNNER_TEMP/page/example.pdf"
+          mkdir -p "$RUNNER_TEMP/styles" "$RUNNER_TEMP/doubts" "$RUNNER_TEMP/doubt-styles"
+          python3 -I tests/drawings/make.py "$RUNNER_TEMP/styles" --styles
+          python3 -I tests/doubts/make.py "$RUNNER_TEMP/doubts"
+          python3 -I tests/doubts/make.py "$RUNNER_TEMP/doubt-styles" --styles
+          node web/tests/sizes.mjs "$RUNNER_TEMP/page" target/release/examples/sizes "$RUNNER_TEMP/styles" "$RUNNER_TEMP/doubts" "$RUNNER_TEMP/doubt-styles"
       # For a person who wants to try it in the window.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

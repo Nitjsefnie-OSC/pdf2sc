@@ -1,17 +1,20 @@
 //! Reads one page of a PDF drawing: its texts with their places, its lines, arcs and filled shapes, in points of the
-//! page as it is shown, y down, as `web/page/content.js` gives them. The rules that find the sizes in these belong here too
-//! (#167): this library knows nothing of SolidCraft, so that the web page and a command line tool can use it.
+//! page as it is shown, y down, as `web/page/content.js` gives them. `sizes` finds the plain sizes in these
+//! (#167). This library knows nothing of SolidCraft, so that the web page and a command line tool can use it.
 //! Provenance: original code on the public interface of hayro-interpret (MIT or Apache-2.0).
 
 mod clip;
+mod comments;
 mod page;
 #[cfg(feature = "picture")]
 pub mod picture;
 pub mod shapes;
 mod sight;
+pub mod sizes;
 mod unpack;
 mod work;
 
+pub use comments::Comment;
 pub use page::{Page, Pen};
 pub use sight::Text;
 
@@ -44,6 +47,8 @@ pub enum Refusal {
     TooLong,
     Picture,
     Empty,
+    /// The lines and texts are there, but no size is looked for.
+    Crowded,
 }
 
 impl fmt::Display for Refusal {
@@ -62,6 +67,7 @@ impl fmt::Display for Refusal {
                 "the page is a scan or a photo. Only a PDF that a CAD program saved can be opened so far"
             }
             Self::Empty => "there are no lines on the page",
+            Self::Crowded => "so many lines or texts lie on one place of the page that its sizes cannot be found",
         })
     }
 }
@@ -139,6 +145,7 @@ impl Drawing {
         let mut context = Context::new(start, area, &cache, self.pdf.xref(), settings);
         interpret_page(page, &mut context, &mut out);
         out.finish();
+        out.comments = comments::comments_of(page.raw(), start);
         // Not before: the rules for lines and letters are for the units that the page was drawn in.
         out.enlarge(unit(page).map_or(1.0, f64::from));
         out.font_missing = font_missing.load(Ordering::Relaxed);

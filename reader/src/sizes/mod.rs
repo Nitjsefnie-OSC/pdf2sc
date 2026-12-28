@@ -229,9 +229,9 @@ pub(crate) fn read(page: &Page) -> Result<Sizes, Refusal> {
     let unit = named.map(|n| n.0);
     let mut items = take(&runs, &sheet, unit);
     let taken: Vec<usize> = items.iter().map(|i| i.id).collect();
-    for i in 0..runs.len() {
+    for (i, r) in runs.iter().enumerate() {
         if sheet.others[i].is_none() && !taken.contains(&i) {
-            let odd = strange(&runs[i].text);
+            let odd = strange(&r.text);
             sheet.others[i] = Some(if odd { Why::Strange } else { Why::Note });
         }
     }

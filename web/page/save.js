@@ -47,8 +47,19 @@ function wayBack(d, i) {
 }
 
 // A saved file is called after its drawing (#188), also when the name is not written into it: `stem` is that of a work with
-// the picture in it, which was called so before.
-const stem = () => app.file.stem || app.file.name.replace(/\.[^.]*$/, "") || "drawing";
+// the picture in it, which was called so before. A system takes names of up to 255 bytes, and the browser needs some of them
+// for itself: with a longer name it saves nothing, and does not tell the page.
+const LONGEST = 120;
+function stem() {
+  const name = app.file.stem || app.file.name.replace(/\.[^.]*$/, "");
+  let [out, bytes] = ["", 0];
+  for (const letter of name) {
+    bytes += new TextEncoder().encode(letter).length;
+    if (bytes > LONGEST) break;
+    out += letter;
+  }
+  return out.trim() || "drawing";
+}
 
 export function showSave() {
   const { drawing, dimensions } = app.work;

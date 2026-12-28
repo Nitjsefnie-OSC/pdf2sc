@@ -210,7 +210,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             (draft, section)
         }
         None => {
-            assumed.extend(level(&mut views, &all.used));
+            assumed.extend(level(&mut views, &all));
             let told;
             (sizes, told) = placed(&views, &all, by)?;
             assumed.extend(told);

@@ -4,6 +4,7 @@
 //! Provenance: original code.
 
 use super::Given;
+use super::given::Sizes;
 use super::page::{Arc, P, View, dist, near};
 use super::unplaced::{equal, is_round, own};
 use crate::file::Kind;
@@ -11,6 +12,10 @@ use std::f64::consts::{FRAC_PI_3, PI};
 
 /// Points: how far the ends of two equal rounds may differ in width.
 const ENDS: f64 = 0.3;
+
+/// How far the widest and the narrowest of all equal rounds may differ, as a share of the widest: less than R5 and R5.2, on a
+/// sheet of any scale.
+const SPREAD: f64 = 0.03;
 
 /// The less of its circle a round shows, the more its radius is off for the same slip of its ends. A whole circle has a good
 /// radius in any file.
@@ -36,6 +41,18 @@ fn group(view: &View, first: &Arc) -> Vec<Arc> {
     out
 }
 
+fn one_radius(rounds: &[Arc]) -> bool {
+    let all = || rounds.iter().map(|a| a.radius);
+    let widest = all().fold(0.0, f64::max);
+    near(widest, all().fold(widest, f64::min), SPREAD * widest)
+}
+
+/// What a size at a round says about its radius.
+fn radius(s: &Given) -> f64 {
+    let by = if s.kind == Kind::Diameter { 0.5 } else { 1.0 };
+    by * s.value
+}
+
 fn middles(rounds: &[Arc]) -> usize {
     let mut out: Vec<P> = Vec::new();
     for a in rounds {
@@ -47,9 +64,9 @@ fn middles(rounds: &[Arc]) -> usize {
 }
 
 /// Gives the rounds that a size counts for the radius of the one that it stands at. Returns what is told about that.
-pub fn level(views: &mut [View], sizes: &[Given]) -> Vec<String> {
+pub fn level(views: &mut [View], sizes: &Sizes) -> Vec<String> {
     let mut told = Vec::new();
-    for s in sizes {
+    for s in &sizes.used {
         if !is_round(s) || !(s.typical || s.count > 1) {
             continue;
         }
@@ -66,8 +83,12 @@ pub fn level(views: &mut [View], sizes: &[Given]) -> Vec<String> {
             let its = own(view, o).is_some_and(|arc| all.iter().any(|a| a.id == arc.id));
             its || o.points.is_empty() && o.kind == Kind::Radius
         };
-        let clear = !sizes.iter().any(|o| o.size != s.size && other(o));
-        if !many || !clear || s.count > 1 && s.count as usize != n {
+        // One for reference may say the same radius.
+        let differs = |o: &Given| !near(radius(o), radius(s), 1e-6);
+        let mut aside = sizes.aside.iter().map(|a| &a.0);
+        let clear = !sizes.used.iter().any(|o| o.size != s.size && other(o))
+            && !aside.any(|o| differs(o) && other(o));
+        if !many || !clear || !one_radius(&all) || s.count > 1 && s.count as usize != n {
             continue;
         }
         for arc in &mut view.arcs {

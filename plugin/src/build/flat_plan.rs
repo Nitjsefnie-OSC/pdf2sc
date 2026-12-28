@@ -92,6 +92,7 @@ pub fn flat_plan(file: &File, chosen: &Chosen, all: &Sizes, per_mm: Option<f64>)
         will: draft.will,
         roles: draft.roles,
         tolerated: draft.tolerated,
+        left_off: Vec::new(),
         steps: draft.steps,
         sizes: sizes.iter().map(|s| s.size).collect(),
     })

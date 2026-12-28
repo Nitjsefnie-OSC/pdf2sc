@@ -51,19 +51,24 @@ fn names(kept: &Kept, rows: &[Row], all: &[usize]) -> String {
     short(&all.join(", "), 1200)
 }
 
-/// The sizes of the part that the general tolerance says nothing for, each with the reason.
+/// The sizes of the part that the general tolerance says nothing for, those with one reason together.
 fn without(kept: &Kept, plan: &Plan, rows: &[Row]) -> String {
-    let mine = plan.sizes.iter().filter_map(|i| {
-        let size = kept.sizes.get(*i).filter(|s| !has_any(s))?;
-        match &size.general {
-            Some(Whole::None(why)) => Some(format!("{}: {why}", called(rows, *i))),
-            _ => None,
+    let mut whys: Vec<(&str, Vec<String>)> = Vec::new();
+    for i in &plan.sizes {
+        let size = kept.sizes.get(*i).filter(|s| !has_any(s));
+        let Some(Whole::None(why)) = size.and_then(|s| s.general.as_ref()) else {
+            continue;
+        };
+        match whys.iter_mut().find(|(other, _)| *other == why.as_str()) {
+            Some((_, names)) => names.push(called(rows, *i)),
+            None => whys.push((why, vec![called(rows, *i)])),
         }
-    });
-    let mine: Vec<String> = mine.collect();
-    if mine.is_empty() {
+    }
+    if whys.is_empty() {
         return String::new();
     }
+    let one = |(why, names): &(&str, Vec<String>)| format!("{}: {why}", names.join(", "));
+    let mine: Vec<String> = whys.iter().map(one).collect();
     format!(" Without any tolerance: {}.", short(&mine.join("; "), 500))
 }
 
@@ -124,11 +129,21 @@ pub fn before(kept: &Kept, plan: &Plan, rows: &[Row]) -> String {
             names(kept, rows, &set)
         );
     }
-    if !notes.is_empty() {
-        out += &format!(
-            " Only in the comment of the parameter, because no dimension of a sketch carries it: {}.",
-            names(kept, rows, &notes)
-        );
+    let (left_off, notes): (Vec<usize>, Vec<usize>) =
+        notes.iter().partition(|i| plan.left_off.contains(i));
+    for (all, why) in [
+        (notes, "no dimension of a sketch carries it"),
+        (
+            left_off,
+            "with it on a dimension too the plan would be too long",
+        ),
+    ] {
+        if !all.is_empty() {
+            out += &format!(
+                " Only in the comment of the parameter, because {why}: {}.",
+                names(kept, rows, &all)
+            );
+        }
     }
     out += &without(kept, plan, rows);
     if out.is_empty() {

@@ -60,6 +60,9 @@ pub struct Plan {
     pub sizes: Vec<usize>,
     /// Those whose tolerance goes onto a dimension of a sketch. All others have theirs in the comment only.
     pub tolerated: Vec<usize>,
+    /// Those whose tolerance would go there too, and does not, so that the plan is shorter.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_off: Vec<usize>,
     pub sheet: Sheet,
     #[serde(skip)]
     pub roles: BTreeMap<usize, String>,
@@ -96,10 +99,12 @@ fn drawn(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
     if plan.steps.len() <= MANY || plan.tolerated.is_empty() {
         return Ok(plan);
     }
-    match which {
+    let mut shorter = match which {
         Which::All => drawn(file, chosen, first, Which::Own),
         _ => with(file, chosen, first, Which::None),
-    }
+    }?;
+    shorter.leaves_off(&plan);
+    Ok(shorter)
 }
 
 fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
@@ -299,6 +304,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         will: draft.will,
         roles: draft.roles,
         tolerated: draft.tolerated,
+        left_off: Vec::new(),
         steps: draft.steps,
         sizes: sizes
             .iter()
@@ -341,6 +347,12 @@ fn of_chosen(file: &File, chosen: &Chosen, which: Which) -> Res<Plan> {
 }
 
 impl Plan {
+    /// Remembers which tolerances of the `full` plan are not on the dimensions of this one.
+    pub fn leaves_off(&mut self, full: &Plan) {
+        let all = full.tolerated.iter().chain(&full.left_off).copied();
+        self.left_off = all.filter(|i| !self.tolerated.contains(i)).collect();
+    }
+
     fn same(&self, other: &Plan) -> bool {
         let text = |p: &Plan| serde_json::to_string(p).ok();
         text(self).is_some() && text(self) == text(other)

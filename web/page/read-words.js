@@ -65,7 +65,9 @@ const TIMES = /^\(?(\d{1,3}) ?(?:[X×]|PLACES?|PLCS?\.?|HOLES?)\)?$/;
 // R10 alone is a radius and M6 a thread, no fit.
 const WORD = new RegExp(String.raw`^(?!S?R ?\d|M\d)\(?(?:(?:${BEHIND})(?![A-Z])[ ,]*)+\)?$`);
 
-export const tidy = (s) => s.replace(/\s+/g, " ").replace(/[\u2018\u2019\u2032]/g, "'").replace(/[\u201c\u201d\u2033]|''/g, '"').replace(/[\u2300\u2205\u00f8\u03a6\u03c6\u0278]/g, "Ø").replace(/[\u2010-\u2013\u2212]/g, "-").replace(/\u00ba/g, "°").replace(/\+ ?\/ ?- ?/g, "±")
+// One letter for a fraction of an inch: 1½ is 1 1/2.
+const FRACTIONS = { "¼": "1/4", "½": "1/2", "¾": "3/4", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8" };
+export const tidy = (s) => s.replace(/\s+/g, " ").replace(/(?<=\d) ?(?=[¼½¾⅛-⅞])/g, " ").replace(/[¼½¾⅛-⅞]/g, (c) => FRACTIONS[c]).replace(/[\u2018\u2019\u2032]/g, "'").replace(/[\u201c\u201d\u2033]|''/g, '"').replace(/[\u2300\u2205\u00f8\u03a6\u03c6\u0278]/g, "Ø").replace(/[\u2010-\u2013\u2212]/g, "-").replace(/\u00ba/g, "°").replace(/\+ ?\/ ?- ?/g, "±")
   .replace(/%%c/gi, "Ø").replace(/%%d/gi, "°").replace(/%%p/gi, "±").trim();
 // Letter by letter, so that each one keeps its place.
 const upperOf = (s) => [...s].map((c) => (c.toUpperCase().length === c.length ? c.toUpperCase() : c)).join("");

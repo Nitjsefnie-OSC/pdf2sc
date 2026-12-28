@@ -5,6 +5,21 @@ use super::pattern::patterns;
 
 patterns! {
     BOTH_WAYS = new(r"\+ ?/ ?- ?");
+    /// One letter for a fraction of an inch: 1½ is 1 1/2.
+    ONE_LETTER = new(r"(?<=\d) ?[¼½¾⅛⅜⅝⅞]|[¼½¾⅛⅜⅝⅞]");
+}
+
+fn fraction(c: char) -> Option<&'static str> {
+    Some(match c {
+        '¼' => "1/4",
+        '½' => "1/2",
+        '¾' => "3/4",
+        '⅛' => "1/8",
+        '⅜' => "3/8",
+        '⅝' => "5/8",
+        '⅞' => "7/8",
+        _ => return None,
+    })
 }
 
 /// The different letters for one sign become one, and spaces single.
@@ -20,6 +35,17 @@ pub fn tidy(text: &str) -> String {
     let words: Vec<&str> = text.split_whitespace().collect();
     let mut out: String = words.join(" ").chars().map(one).collect();
     out = out.replace("''", "\"");
+    if out.contains(|c| fraction(c).is_some()) {
+        out = ONE_LETTER.replaced(&out, |f| {
+            let apart = if f.start() > 0 && f.before().ends_with(|c: char| c.is_ascii_digit()) {
+                " "
+            } else {
+                ""
+            };
+            let own = f.all().chars().last().and_then(fraction);
+            format!("{apart}{}", own.unwrap_or_default())
+        });
+    }
     if out.contains('+') {
         out = BOTH_WAYS.replaced(&out, |_| "±".into());
     }
@@ -63,4 +89,21 @@ pub fn strange(text: &str) -> bool {
 pub fn readable(text: &str) -> String {
     let one = |c: char| if is_strange(c) { '?' } else { c };
     text.chars().map(one).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tidy;
+
+    #[test]
+    fn a_fraction_in_one_letter_is_never_a_part_of_the_number_before_it() {
+        for (written, read) in [
+            ("½", "1/2"),
+            ("2½", "2 1/2"),
+            ("2 ¾", "2 3/4"),
+            ("Ø⅜", "Ø3/8"),
+        ] {
+            assert_eq!(tidy(written), read);
+        }
+    }
 }

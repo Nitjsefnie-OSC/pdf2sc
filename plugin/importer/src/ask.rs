@@ -14,6 +14,8 @@ pub struct Question {
     pub whole: String,
     /// Only the name of a section or a view stands near the size.
     pub mild: bool,
+    /// It is about all sizes, as the unit is: the report asks it once, and not again at each of them.
+    pub of_all: bool,
 }
 
 impl Question {
@@ -22,6 +24,15 @@ impl Question {
             short: question.into(),
             whole: whole.into(),
             mild: false,
+            of_all: false,
+        }
+    }
+
+    /// Its row in the report is written elsewhere (unit.rs).
+    pub fn of_all(whole: impl Into<String>) -> Self {
+        Question {
+            of_all: true,
+            ..Question::new("", whole)
         }
     }
 }

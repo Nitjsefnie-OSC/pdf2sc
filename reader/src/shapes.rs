@@ -278,3 +278,16 @@ pub fn filled(run: &Run, lines: &mut Vec<[Point; 2]>, fills: &mut Vec<Vec<Point>
         fills.push(corners);
     }
 }
+
+/// The box of a shape that is no larger than a letter, 30 points.
+pub fn small(run: &Run) -> Option<[f64; 4]> {
+    let ends = |k: usize| {
+        let all = run.points.iter().map(move |p| p[k]);
+        (
+            all.clone().fold(f64::INFINITY, f64::min),
+            all.fold(f64::NEG_INFINITY, f64::max),
+        )
+    };
+    let ((x0, x1), (y0, y1)) = (ends(0), ends(1));
+    (x1 - x0 <= 30.0 && y1 - y0 <= 30.0 && run.points.len() > 4).then_some([x0, y0, x1, y1])
+}

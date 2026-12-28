@@ -152,7 +152,9 @@ class Plan:
                 continue
             length = self._length(axis, k)
             if not length:
-                self.miss("a size that no view can carry")
+                # Each view draws both as one line, and needs.py counts them as two places.
+                close = any(i != k and abs(v - at[k]) < SAME_VIEW for i, v in enumerate(at))
+                self.miss("a step or an offset too small to be seen" if close else "a size that no view can carry")
                 continue
             self.lengths.append(length)
             known.add(k)

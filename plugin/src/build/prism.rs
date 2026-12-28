@@ -59,7 +59,7 @@ pub fn prism<'a>(
     for v in 0..views.len() {
         let (sized, others) = solver.round_sizes(v)?;
         rounds.push(sized);
-        open.push(others);
+        open.extend(others.into_iter().map(|arc| (v, arc)));
     }
     solver.all_used()?;
     for (v, all) in rounds.iter().enumerate() {
@@ -68,10 +68,7 @@ pub fn prism<'a>(
         }
     }
     solver.solve()?;
-    let mut bent = Vec::new();
-    for (v, all) in rounds.iter_mut().enumerate() {
-        bent.extend(solver.bent(v, &open[v], all)?);
-    }
+    let bent = solver.bent(open, &mut rounds)?;
     let loops = views.iter().map(outer_loop).collect::<Res<Vec<_>>>()?;
     let follows = follow(&mut solver, &loops)?;
     // Two posts seen from two sides look like four: only a view of the third direction says which places

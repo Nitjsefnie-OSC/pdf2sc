@@ -5,6 +5,7 @@
 use super::num::Num;
 use super::page::{Arc, View, dist, near};
 use super::places::{Round, Solver};
+use super::unplaced::{OFF, ROUNDED};
 use super::{Res, Stop, measured, stop};
 use crate::measure::tidy;
 use std::f64::consts::TAU;
@@ -13,9 +14,8 @@ pub const OTHER_ROUND: &str = "a round that is not drawn as large as the wall ma
 
 /// Radians: two rounds that turn by the same angles.
 const SAME: f64 = 0.1;
-/// Points, and of its radius: how far the drawn round may be off.
-const SLIP: f64 = 0.3;
-const SHARE: f64 = 0.02;
+/// Points: how far apart two middles that are one may lie, each of them rounded along x and y.
+const ONE_MIDDLE: f64 = 3.0 * ROUNDED;
 
 fn about(v: &View, arc: &Arc) -> String {
     format!("{}, {} in radius", v.called(), measured(arc.radius))
@@ -31,7 +31,7 @@ pub fn inside<'r>(arc: &Arc, rounds: &'r [Round]) -> Option<&'r Round> {
         let by = (r.arc.from - arc.from).rem_euclid(TAU);
         !r.arc.whole()
             && r.arc.radius < arc.radius
-            && dist(r.arc.centre, arc.centre) < SLIP
+            && dist(r.arc.centre, arc.centre) < ONE_MIDDLE
             && by.min(TAU - by) < SAME
             && near(r.arc.sweep, arc.sweep, SAME)
     };
@@ -50,39 +50,62 @@ impl Solver<'_> {
         })
     }
 
-    /// Gives each of these arcs of a view its radius. Returns what is told about that.
-    pub fn bent(&mut self, view: usize, open: &[Arc], rounds: &mut Vec<Round>) -> Res<Vec<String>> {
+    /// Whether a straight side that an arc runs into is that of a wall without a size: no sizes lead from it to the middle.
+    fn open_wall(&self, view: usize, arc: &Arc) -> bool {
+        self.sides_at(view, arc).into_iter().any(|(k, side)| {
+            let (axis, side) = self.on(view, k, side);
+            let (_, middle) = self.on(view, k, arc.centre[k]);
+            !self.joined(axis, side, middle)
+        })
+    }
+
+    /// Gives each of these arcs, with the number of its view, its radius. One can need the place that another one leads to, so
+    /// it is a question only when none of those that are left can be worked out. Returns what is told about that.
+    pub fn bent(
+        &mut self,
+        mut open: Vec<(usize, Arc)>,
+        rounds: &mut [Vec<Round>],
+    ) -> Res<Vec<String>> {
         let views = self.views;
-        let v = &views[view];
         let mut told = Vec::new();
-        for arc in open {
-            let inner = inside(arc, rounds).cloned();
-            let (Some(inner), Some(radius)) = (inner, self.beside_its_side(view, arc)) else {
-                return Err(unsized_round(v, arc));
+        while let Some(&(first, alone)) = open.first() {
+            let found = open.iter().enumerate().find_map(|(i, (view, arc))| {
+                let inner = inside(arc, &rounds[*view])?.clone();
+                Some((i, inner, self.beside_its_side(*view, arc)?))
+            });
+            let Some((i, inner, radius)) = found else {
+                return Err(unsized_round(&views[first], &alone));
             };
-            let drawn = inner.arc.radius * radius.value / inner.radius.value;
-            if !near(drawn, arc.radius, SLIP.max(SHARE * arc.radius)) {
+            let (view, arc) = open.remove(i);
+            let v = &views[view];
+            let by = radius.value / inner.radius.value;
+            let slip = OFF * arc.radius + ROUNDED * (1.0 + by);
+            if !near(inner.arc.radius * by, arc.radius, slip) {
                 let made = format!("{} is {} mm", radius.text(), tidy(radius.value, 3));
-                let why = format!("{}, and {made}", about(v, arc));
+                let why = format!("{}, and {made}", about(v, &arc));
                 return Err(stop(OTHER_ROUND, &why));
             }
-            let name = self.sizes[inner.given].name();
-            let text = format!(
-                "the outer round in {} has the middle of the round {name}, so its radius is {}",
-                v.called(),
+            let (name, called) = (self.sizes[inner.given].name(), v.called());
+            let mut lines = vec![format!(
+                "the outer round in {called} has the middle of the round {name}, so its radius is {}",
                 radius.text()
-            );
-            if !told.contains(&text) {
-                told.push(text);
+            )];
+            if self.open_wall(view, &arc) {
+                lines.push(format!(
+                    "in {called}, each wall without a size beside the round {name} is {} thick, because the outer round there has the same middle",
+                    radius.sub(&inner.radius).text()
+                ));
             }
+            lines.retain(|line| !told.contains(line));
+            told.extend(lines);
             let round = Round {
-                arc: *arc,
+                arc,
                 radius,
                 given: inner.given,
             };
             self.touch(view, &round);
             self.radii.push((view, round.clone()));
-            rounds.push(round);
+            rounds[view].push(round);
             self.solve()?;
         }
         Ok(told)

@@ -2,9 +2,9 @@
 //! Provenance: original code, the same rules as tools/roundtrip/places.py of this repository.
 
 use super::bent::{inside, unsized_round};
-use super::page::{Arc, P, circle, dist, near};
+use super::page::{Arc, P, dist, near};
 use super::places::{Round, Solver};
-use super::unplaced::EQUAL;
+use super::unplaced::{EQUAL, own};
 use super::{Given, Res, measured, stop};
 use crate::file::Kind;
 
@@ -22,11 +22,7 @@ impl Solver<'_> {
             if !matches!(s.kind, Kind::Diameter | Kind::Radius) {
                 continue;
             }
-            let Some((centre, r)) = circle(&s.points) else {
-                continue;
-            };
-            let fits = |a: &&Arc| dist(a.centre, centre) < 1.0 && near(a.radius, r, 1.0);
-            if let Some(arc) = v.arcs.iter().find(fits) {
+            if let Some(arc) = own(v, s) {
                 self.used.insert(i);
                 given.push((arc.id, i));
             }

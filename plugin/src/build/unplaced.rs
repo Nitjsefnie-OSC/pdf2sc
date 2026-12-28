@@ -30,11 +30,13 @@ struct Open {
     middles: Vec<P>,
 }
 
-/// The arc of a view that a size stands at.
+/// The arc of a view that a size stands at: the nearest one to its marks, because the two rounds of a thin wall are both near.
 pub fn own<'a>(view: &'a View, s: &Given) -> Option<&'a Arc> {
     let (centre, r) = circle(&s.points)?;
     let fits = |a: &&Arc| dist(a.centre, centre) < 1.0 && near(a.radius, r, 1.0);
-    view.arcs.iter().find(fits)
+    let off = |a: &Arc| dist(a.centre, centre) + (a.radius - r).abs();
+    let all = view.arcs.iter().filter(fits);
+    all.min_by(|a, b| off(a).total_cmp(&off(b)))
 }
 
 pub fn is_round(s: &Given) -> bool {

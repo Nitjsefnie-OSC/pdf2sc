@@ -163,7 +163,7 @@ class Solver:
             if s["kind"] not in ("diameter", "radius"):
                 continue
             c = circle(*s["points"]) if len(s["points"]) == 3 else None
-            mine = c and next((a for a in view.arcs if math.dist(a["centre"], c[:2]) < 1 and near(a["radius"], c[2], 1)), None)
+            mine = c and min((a for a in view.arcs if math.dist(a["centre"], c[:2]) < 1 and near(a["radius"], c[2], 1)), key=lambda a: math.dist(a["centre"], c[:2]) + abs(a["radius"] - c[2]), default=None)  # the two rounds of a thin wall are both near
             if mine:
                 self.used.append(id(s))
                 deep = [d for d in self.depths if math.dist(d["at"], s["at"]) < 1]

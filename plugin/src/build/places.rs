@@ -252,6 +252,19 @@ impl<'a> Solver<'a> {
             .find_map(|i| axis.place(i))
     }
 
+    /// Whether sizes say how far these two places of an axis are apart.
+    pub fn joined(&self, axis: usize, a: f64, b: f64) -> bool {
+        let axis = &self.axes[axis];
+        let marks = |value: f64| {
+            let fits = move |i: &usize| near(axis.marks[*i], value, 0.5);
+            (0..axis.marks.len()).filter(fits)
+        };
+        marks(a).any(|i| {
+            let all = axis.joined(i);
+            marks(b).any(|k| all.contains(&k))
+        })
+    }
+
     /// The outermost point of a round whose middle has a place: how far along the axis the middle is, and from there to here.
     fn outermost(&self, axis: usize, value: f64) -> Option<(f64, Num)> {
         for (v, round) in &self.radii {

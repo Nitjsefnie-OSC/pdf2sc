@@ -1,9 +1,9 @@
 //! One size that is written in two units: .313[7.95] or 2.00 (50.8).
-//! Provenance: port of `second`, `rounded` and their patterns in `web/page/read-words.js`, of this repository.
+//! Provenance: port of `second`, `rounded` and their patterns in `web/page/read-twice.js`, of this repository.
 
 use super::Unit;
 use super::doubt::Doubt;
-use super::measure::size;
+use super::measure::{size, unit_of};
 use super::pattern::{Found, patterns};
 use super::reading::Reading;
 use super::run::Run;
@@ -16,6 +16,43 @@ patterns! {
     /// Round brackets say many things: they hold a second unit only when it is the same size, 2.00 (50.8).
     ROUND = any_case(r"(?<=\d ?{OWN}) ?\( ?([\d.,]+) ?{OWN} ?\)$");
     MAY_COUNT = new(r"^ ?\( ?\d+ ?\)$");
+    /// The first number with its unit, and the one in brackets. Not with a tolerance: nobody knows which unit that has.
+    TWICE = any_case(r#"(?<![\d.,/⁄'±+-] ?)(\d+[.,]\d+|[.,]\d+|\d+) ?(mm|inch|in\.?|") ?([\[(]) ?(\d+[.,]\d+|[.,]\d+|\d+) ?(mm|inch|in\.?|")? ?([\])])(?!.*[±+]|.*- ?[\d.,])"#);
+    PLACES = new(r"[.,](\d+)");
+}
+
+/// The unit at a number wins over the one of the sheet (#125): of 0.63in [15.9mm] on a sheet in millimeters 15.9 is the size,
+/// and the other one is told beside it.
+pub fn in_unit(text: &str, unit: Option<Unit>) -> String {
+    let Some(unit) = unit else {
+        return text.to_string();
+    };
+    TWICE.replaced(text, |f| {
+        let part = |i| f.group(i).unwrap_or_default();
+        let (first, own, open, other, its, close) =
+            (part(1), part(2), part(3), part(4), part(5), part(6));
+        let is_other = match unit_of(&its) {
+            Some(its) => its == unit,
+            None => !may_count(&format!("{open}{other}{close}")),
+        };
+        if unit_of(&own) == Some(unit) || !is_other {
+            return f.all();
+        }
+        let set = match unit {
+            Unit::Mm => "mm",
+            Unit::Inch => "in",
+        };
+        format!("{other} {set} {open}{first}{own}{close}")
+    })
+}
+
+/// The last place of a number, by which it is rounded: 0.01 for 0.63. A fraction is exact.
+fn last(text: &str) -> f64 {
+    let places = PLACES.find(text).and_then(|f| f.group(1));
+    match text.contains(['/', '⁄']) {
+        true => 0.0,
+        false => 10_f64.powi(-places.map_or(0, |p| p.chars().count() as i32)),
+    }
 }
 
 /// A whole number without a unit can be a count, 51 (2).
@@ -29,16 +66,20 @@ pub fn square(text: &str) -> (String, Vec<String>) {
     (SQUARE.without(text), inside)
 }
 
-/// Is it the same size? Then the two numbers say the unit of the first one, also when it is not written.
+/// Is it the same size, but for the last places of both? Then the two numbers say the unit of the first one, also when it is
+/// not written.
 pub fn second(read: &mut Reading, inside: &[String], unit: Option<Unit>) {
     let told: Vec<&str> = inside.iter().map(|s| s.trim()).collect();
     let told = told.join(" ");
     let digits = |c: &char| c.is_ascii_digit() || matches!(c, '.' | ',');
     let n = plain(&told.chars().filter(digits).collect::<String>());
-    let near = |a: f64| n.is_some_and(|n| (a - n).abs() <= 0.01 * n);
-    let same = read.value.filter(|_| inside.len() == 1).and_then(|v| {
-        let inch = near(v * 25.4).then_some(Unit::Inch);
-        inch.or(near(v / 25.4).then_some(Unit::Mm))
+    let same = |mm: f64, inch: f64, a: &str, b: &str| {
+        (mm - 25.4 * inch).abs() <= (0.01 * mm).min(0.6 * (last(a) + 25.4 * last(b)))
+    };
+    let value = read.value.filter(|_| inside.len() == 1);
+    let same = value.zip(n).and_then(|(v, n)| {
+        let inch = same(n, v, &told, &read.text).then_some(Unit::Inch);
+        inch.or(same(v, n, &read.text, &told).then_some(Unit::Mm))
     });
     let Some(same) = same else {
         read.word(told.clone());

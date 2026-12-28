@@ -28,6 +28,7 @@ These rules also stand in a Rust library ([what it finds](decisions/167-sizes-in
 | `10 x 60` | ten times 60, in doubt: it can also be 10 by 60 |
 | `2X 60` at its dimension line | two times 60, without a doubt when the sheet shows it, see [below](#a-count-before-a-length) |
 | `5.00 [127.0]`, `5.00 (127.0)` | the size in the drawing's unit; the other one is told beside it |
+| `0.63in [15.9mm]`, `0.63in (15.9mm)` | the number in the drawing's unit, 15.9 on a drawing in millimeters; the other one is told beside it. When the two are not the same size, each rounded to its last digit, or are more than 1 % apart, it asks for a look |
 | `51 (2)`, `76 (3)` | the size, in doubt: a whole number in round brackets can be a count. It asks for a look and keeps `(2)` as its words |
 | `M20 x 1.5`, `2 x 45°`, a depth | a note |
 | `↧12` or `↧12 ±0.1` at a dimension line of its own, as in a section | the length of that line, with its limits; the page says that it was written as a depth. In the callout of a hole a depth stays its note |
@@ -120,7 +121,7 @@ The page takes the unit that the drawing names. It can stand in three places:
 | On the drawing | What the page says |
 |---|---|
 | words and sizes say the same, or only one of them says something | From the drawing. When only the sizes say it, and not all of them: From the drawing: 3 of 5 sizes say inches. |
-| the same, but a few sizes have the other unit | From the drawing. But 1 size says inches, please check. A size with the other unit behind it, as `12 mm` among inches, gets no value until you give it one. Of two numbers for one size, as `2.00 (50.8)` on a drawing in millimeters, the first one is taken as it stands, 2 mm, and asks for a look |
+| the same, but a few sizes have the other unit | From the drawing. But 1 size says inches, please check. A size with the other unit behind it, as `12 mm` among inches, gets no value until you give it one. Of two numbers for one size that say their unit, as `2.00in (50.8mm)`, the one in the unit of the drawing is taken; when the first one is a fraction of the other unit, as `5/8in [15.9mm]`, the size gets no value until you give it one. Without a unit, as `2.00 (50.8)` on a drawing in millimeters, the first one is taken as it stands, 2 mm, and asks for a look |
 | words and most sizes differ, or the sizes say both | The drawing names both units, please check. |
 | only a few sizes say one | Only 1 of 4 sizes says inches, please check. It does not decide: a pipe has inches on a drawing in millimeters too |
 | centimeters, meters or feet | The drawing says feet, which this page does not have. Please check. This stays after you choose a unit, also above the button that saves |
@@ -188,7 +189,7 @@ On another page of the same PDF, what you chose or typed goes along. What the pa
 
 ## How well it works
 
-[tests/drawings](../tests/drawings) has seventeen drawings of ours with every size written down, and a program counts: right, wrong, missed, invented. The same seventeen are drawn again in 19 other styles.
+[tests/drawings](../tests/drawings) has eighteen drawings of ours with every size written down, and a program counts: right, wrong, missed, invented. The same eighteen are drawn again in 19 other styles.
 
 [tests/doubts](../tests/doubts/make.py) draws more sheets while the test runs, in the same styles. Their truth also says which size has to ask for a look, and a size that asks without a reason counts as wrong there.
 

@@ -34,6 +34,7 @@ SAID = {
     "14-words": "views that do not line up with one front view",
     "16-sign-apart": "only one view. How thick is it?",
     "17-letter-for-sign": "only one view. How thick is it?",
+    "18-both-units": "only one view. How thick is it?",
 }
 
 

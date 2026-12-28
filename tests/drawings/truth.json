@@ -251,5 +251,15 @@
    {"kind": "diameter", "value": 24, "at": [258.87, 173.35], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": null, "circle": [235.04, 275.79, 34.02]},
    {"kind": "diameter", "value": 16.5, "at": [483.97, 175.9], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": "THRU", "points": null, "circle": [362.6, 247.44, 23.39]}
   ]
+ },
+ "18-both-units": {
+  "about": "Each size in inches and, in brackets, in millimeters, on a sheet in millimeters that says no scale.",
+  "scale": ["lines", "mm"],
+  "sizes": [
+   {"kind": "length", "value": 101.6, "at": [294.0, 425.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[150.0, 425.0], [438.0, 425.0]], "circle": null, "inch": 4},
+   {"kind": "length", "value": 63.5, "at": [100.0, 285.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[100.0, 375.0], [100.0, 195.0]], "circle": null, "inch": 2.5},
+   {"kind": "diameter", "value": 22.2, "at": [291.28, 184.37], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": null, "circle": [235.04, 284.29, 31.46], "inch": 0.87},
+   {"kind": "diameter", "value": 15.9, "at": [511.21, 190.73], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": "THRU", "points": null, "circle": [362.6, 261.61, 22.54], "inch": 0.63}
+  ]
  }
 }

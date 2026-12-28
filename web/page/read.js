@@ -24,7 +24,8 @@ import { corners, middle, once, runsOf } from "./read-texts.js";
 import { isCount, pointed } from "./read-times.js";
 import { titleOf } from "./read-title.js";
 import { foreignOf, marksOf, named, unitsOf } from "./read-unit.js";
-import { mayCount, readRun, strange, tidy } from "./read-words.js";
+import { mayCount } from "./read-twice.js";
+import { readRun, strange, tidy } from "./read-words.js";
 
 const READER = "pdf2sc text reader 1";
 const TIGHT = 0.006; // of a length: a CAD program draws exactly

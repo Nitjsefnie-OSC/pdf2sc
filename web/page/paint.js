@@ -282,16 +282,18 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
 // The points that a person is setting now, a small cross at each, and the mark that they make. `next`: where the pointer is
 // while a point is still to come; a line runs there from the last one.
 export function drawPoints(c, m, points, kind, next = null) {
+  if (kind === "asked") return stroke(c, shape({ kind: "length", points }, m), COLORS.next, 5, false); // the length that is missing (make.js)
   const p = points.map((q) => apply(m, q));
   if (kind && p.length === POINTS[kind]) {
     const s = shape({ kind, points }, m, true);
     stroke(c, s, COLORS.next, 2, kind !== "length");
     if (s.spot) diamond(c, s.spot, COLORS.next);
-    return;
+    return undefined;
   }
   const way = [...(kind === "angle" ? p : p.slice(-1)), ...(next ? [apply(m, next)] : [])];
   stroke(c, { lines: way.slice(1).map((q, i) => [way[i], q]) }, COLORS.next, 2.5, true);
   stroke(c, { lines: p.flatMap(([x, y]) => [[[x - 6, y - 6], [x + 6, y + 6]], [[x - 6, y + 6], [x + 6, y - 6]]]) }, COLORS.next, 2, false);
+  return undefined;
 }
 
 export const showGrips = (c, grips, active) => drawGrips(c, grips, COLORS.next, active);

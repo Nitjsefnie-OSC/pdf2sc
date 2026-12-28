@@ -8,6 +8,7 @@ use crate::file::Kind;
 
 /// Nobody says whether the size is for all of them: that is asked and never taken (#127).
 pub const ONE_OF_MORE: &str = "a size at one of several equal rounds";
+pub const ONLY_DASHED: &str = "a diameter or radius of a round that only dashed lines show";
 
 impl Solver<'_> {
     /// The size of each circle and arc of a view.
@@ -116,10 +117,7 @@ impl Solver<'_> {
         let left = |(i, s): &(usize, &Given)| round(s) && !self.used.contains(i);
         match self.sizes.iter().enumerate().find(left) {
             None => Ok(()),
-            Some((_, s)) => Err(stop(
-                "a diameter or radius of a round that only dashed lines show",
-                &s.name(),
-            )),
+            Some((_, s)) => Err(stop(ONLY_DASHED, &s.name())),
         }
     }
 }

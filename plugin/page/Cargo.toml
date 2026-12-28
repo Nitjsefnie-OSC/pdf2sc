@@ -12,7 +12,9 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
-# The plugin itself, without its glue to SolidCraft: there is no second set of rules. serde_json is the plugin's own.
+# The plugin itself, without its glue to SolidCraft: there is no second set of rules. serde and serde_json are the plugin's own.
 [dependencies]
 pdf2sc-plugin = { path = "..", default-features = false }
+pdf2sc-save = { path = "../save" }
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

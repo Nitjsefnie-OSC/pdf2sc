@@ -104,7 +104,12 @@ async function sheet(h) {
   await h.start();
   await h.picture("1-start");
   await h.open(SHEET);
-  await h.says("The page has read this drawing");
+  // The part first (#189): this engine too makes the file, with the picture of the drawing in it.
+  await h.page.waitForFunction(() => document.getElementById("make-said").textContent === "The part: 5 x 1.75 x 3 in");
+  await h.picture("1-part");
+  const part = await readFile(await h.save("#make-save", "15-shop-sheet.sc"));
+  assert.ok(part.subarray(0, 2).toString() === "PK" && part.includes("Original drawing (does not change)") && part.includes("IHDR"));
+  await h.press("#all-steps > summary");
   assert.match(await h.text("reading-text"), /sizes and notes read from the text of this PDF\. None is confirmed/);
   await h.looks("step 1");
   await h.press("#to-2");

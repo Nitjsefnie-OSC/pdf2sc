@@ -46,6 +46,23 @@ fn a_hole_with_a_depth_keeps_it() {
     built(&file, "deep");
 }
 
+/// A dashed circle is a hole from behind. The plate is no turned part because of it.
+#[test]
+fn a_dashed_circle_in_the_only_view_is_called_so() {
+    for y in [220.0, 180.0] {
+        let mut d = Drawing::new();
+        d.solid.extend(box_of(100.0, 100.0, 500.0, 340.0));
+        d.dashed_arcs
+            .push([200.0, y, 20.0, 0.0, std::f64::consts::TAU]);
+        d.sizes.extend([
+            across(100.0, 100.0, 500.0, 380.0),
+            down(60.0, 100.0, 340.0, 60.0),
+            round("diameter", 10.0, [200.0, y], 20.0, [0.3, 2.4, 4.5]),
+        ]);
+        asked(&d.file(), "a round that only dashed lines show");
+    }
+}
+
 #[test]
 fn what_is_drawn_in_the_middle_is_a_question_until_somebody_says_it() {
     let mut file = one_view(300.0);

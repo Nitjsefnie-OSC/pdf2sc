@@ -1,0 +1,58 @@
+// What stands on a sheet and is in no size is said beside the button of the part (#189, unused.js): on the sheets of unused.py
+// each text is there, and on our sample drawings nothing that says nothing. passed-over.mjs looks at the page itself.
+// Usage: node web/tests/unused.mjs <built page> <folder> [-v]. Original code, no packages.
+
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readdir, readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const [dir, out, list] = process.argv.slice(2);
+const load = (name) => import(pathToFileURL(resolve(dir, name)).href);
+const warn = console.warn;
+console.warn = () => {}; // pdf.js misses the canvas of a browser, which reading does not need
+const pdfjs = await load("pdf.min.mjs");
+console.warn = warn;
+pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(resolve(dir, "pdf.worker.min.mjs")).href;
+const [{ content }, { readPage }, { ofThickness, unused }] = [await load("content.js"), await load("read.js"), await load("unused.js")];
+
+async function said(file) {
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await readFile(file)), verbosity: 0 }).promise;
+  const page = await doc.getPage(1);
+  const { width, height } = page.getViewport({ scale: 1 });
+  const result = readPage(await content(page, pdfjs.OPS, await doc.getOptionalContentConfig()), { width, height });
+  await doc.loadingTask.destroy();
+  if (list) console.log(file.split("/").at(-1), JSON.stringify([unused(result), ofThickness(result)]));
+  return { all: unused(result), thick: Object.values(ofThickness(result)).flat() };
+}
+
+const here = (name) => fileURLToPath(new URL(name, import.meta.url));
+const made = spawnSync("python3", ["-I", here("unused.py"), out], { encoding: "utf8" });
+assert.equal(made.status, 0, made.stderr);
+const known = JSON.parse(await readFile(join(out, "unused.json"), "utf8"));
+for (const [name, words] of Object.entries(known)) {
+  const { all, thick } = await said(join(out, `${name}.pdf`));
+  // Two of the sheets have a chamfer and lines that only the builder misses: passed-over.mjs.
+  if (!words) assert.deepEqual(all, [], name);
+  else if (!name.endsWith("-left")) assert.ok(all.some((t) => t.includes(words)), `${name}: ${words} is not in ${JSON.stringify(all)}`);
+  assert.equal(thick.length, name.startsWith("thick-") && words ? 1 : 0, `${name}: ${thick}`);
+}
+for (const [i, words] of JSON.parse(await readFile(join(out, "materials.json"), "utf8")).entries()) {
+  const { thick } = await said(join(out, `material-${i + 1}.pdf`));
+  assert.ok(thick.length === 1 && thick[0].endsWith(words), `${words}: ${JSON.stringify(thick)}`);
+}
+
+const OWN = {
+  "01-plate": ['"1. BREAK SHARP EDGES 0.5 MAX"', '"2. ALL HOLES THROUGH"'],
+  "02-bracket": [],
+  "15-shop-sheet": [],
+};
+const drawings = here("../../tests/drawings/");
+for (const file of (await readdir(drawings)).filter((n) => n.endsWith(".pdf")).sort()) {
+  const { all } = await said(join(drawings, file));
+  const right = OWN[file.replace(".pdf", "")];
+  if (right) assert.deepEqual(all, right, file);
+  for (const idle of ["SECTION A-A", "BY A SCRIPT", "SHEET 1 OF 1", "REV 3", "DIMENSIONS IN", '"NOTES:"']) assert.ok(!all.some((t) => t.includes(idle)), `${file}: ${idle}`);
+}
+console.log(`What stands on the sheet and is in no size: said on ${Object.values(known).filter(Boolean).length} sheets, and nothing on those that have nothing.`);

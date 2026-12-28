@@ -10,7 +10,7 @@ use super::follows::{COUNT, MIDDLE, WHICH};
 use super::given::ANGLE;
 use super::look_thread::EITHER;
 use super::num::named;
-use super::round_sizes::ONE_OF_MORE;
+use super::round_sizes::{ONE_OF_MORE, ONLY_DASHED};
 use super::threads::{COUNTS, NO_DEPTH, NOT_LISTED, RANGE, WORD};
 use super::unplaced::PIECES;
 use super::views::{EITHER as EITHER_VIEW, NO_LINE_UP, NOT_THERE, SMALL_SHAPE};
@@ -116,6 +116,9 @@ pub fn advice(rule: &str) -> &'static str {
         }
         NOT_ONE => {
             "The builder takes a section along one plane, straight through the holes that it shows."
+        }
+        ONLY_DASHED => {
+            "Such a hole begins on the other side, and the builder takes a hole only from the side where it is open. Draw the part with the sizes as parameters."
         }
         "a counterbore without the hole in it" => "Mark the smaller hole on the web page too.",
         TOO_CLOSE => {

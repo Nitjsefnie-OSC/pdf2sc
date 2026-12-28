@@ -1,0 +1,203 @@
+//! What the page asks before it saves a SolidCraft file, and the file (#189).
+//! Provenance: original code.
+
+#[path = "../../tests/common/mod.rs"]
+mod common;
+
+use common::{set, sheet, sheet::one_view, size};
+use pdf2sc_page::make::{look, save};
+use pdf2sc_plugin::build::floors::TOO_DEEP;
+use serde_json::{Value, json};
+
+fn asked(file: &Value) -> Vec<u8> {
+    json!({"file": file}).to_string().into_bytes()
+}
+
+fn said(file: &Value) -> Value {
+    look(&asked(file))
+}
+
+fn thick(file: &mut Value) {
+    let n = size(file, "length", 8.0, &[], None);
+    set(&mut file["dimensions"][n], json!({"name": "thickness"}));
+}
+
+/// The plate with its hole in the middle, and all that the page asks answered.
+fn answered() -> Value {
+    let mut file = one_view(300.0);
+    thick(&mut file);
+    file["dimensions"][2]["words"] = json!("CENTERED");
+    file
+}
+
+fn shop() -> Value {
+    let text = include_str!("../../../format/examples/shop-sheet.pdf2sc.json");
+    serde_json::from_str(text).unwrap()
+}
+
+fn is(said: &Value, state: &str, what: &str) {
+    assert_eq!(said["state"], state, "{said}");
+    let key = if state == "ask" { "what" } else { "rule" };
+    assert_eq!(said[key], what, "{said}");
+}
+
+/// The files in a ZIP that is not compressed, by their local headers.
+fn parts(zip: &[u8]) -> Vec<(String, Vec<u8>)> {
+    let two = |at: usize| usize::from(u16::from_le_bytes([zip[at], zip[at + 1]]));
+    let mut at = 0;
+    let mut out = Vec::new();
+    while zip[at..].starts_with(b"PK\x03\x04") {
+        let long = two(at + 18) + (two(at + 20) << 16);
+        let name = at + 30..at + 30 + two(at + 26);
+        let data = name.end + two(at + 28);
+        let text = String::from_utf8(zip[name].to_vec()).unwrap();
+        out.push((text, zip[data..data + long].to_vec()));
+        at = data + long;
+    }
+    out
+}
+
+fn design(asked: &[u8], picture: &[u8]) -> Value {
+    let parts = parts(&save(asked, picture));
+    let named = parts.iter().find(|p| p.0 == "document.json");
+    serde_json::from_slice(&named.unwrap().1).unwrap()
+}
+
+/// How many parameters have a comment that begins so.
+fn marked(design: &Value, start: &str) -> usize {
+    let all = design["params"].as_array().unwrap().iter();
+    let comments = all.filter_map(|p| p["comment"].as_str());
+    comments.filter(|c| c.starts_with(start)).count()
+}
+
+#[test]
+fn a_plate_with_one_view_asks_for_its_thickness_and_then_for_the_middle() {
+    let mut file = one_view(300.0);
+    is(&said(&file), "ask", "thickness");
+    // Without the answer nothing is saved.
+    let out: Value = serde_json::from_slice(&save(&asked(&file), &[])).unwrap();
+    is(&out, "ask", "thickness");
+    thick(&mut file);
+    let middle = said(&file);
+    is(&middle, "ask", "middle");
+    assert_eq!(middle["sizes"], json!([2]));
+    assert_eq!(middle["choices"][0]["words"], "CENTERED");
+    // Who says no has to say where it is.
+    let no = json!({"file": file, "not_in_the_middle": true}).to_string();
+    is(&look(no.as_bytes()), "ask", "place");
+    let can = said(&answered());
+    assert_eq!(can["state"], "can", "{can}");
+    assert_eq!(can["measures"], "100 x 60 x 8 mm");
+    assert_eq!(can["check"][0]["size"], 2);
+}
+
+#[test]
+fn a_place_that_is_missing_is_asked_with_its_two_ends() {
+    let mut file = one_view(200.0);
+    thick(&mut file);
+    let place = said(&file);
+    is(&place, "ask", "place");
+    assert_eq!(place["points"], json!([[100.0, 220.0], [200.0, 220.0]]));
+    let text = place["text"].as_str().unwrap();
+    assert!(
+        text.contains("from the left edge of the front view"),
+        "{text}"
+    );
+    // On a turned page they are where the file has them, and the end is that of the part as it lies now.
+    file["drawing"]["turn"] = json!(90);
+    let turned = said(&file);
+    is(&turned, "ask", "place");
+    assert_eq!(turned["points"][1], json!([200.0, 220.0]), "{turned}");
+}
+
+/// The page names both numbers, and the thickness that was typed is the size to look at first.
+#[test]
+fn a_thickness_that_the_depth_of_a_hole_contradicts_makes_no_part() {
+    let mut file = answered();
+    common::depth(&mut file, "30 DEEP", 2);
+    let cannot = said(&file);
+    is(&cannot, "cannot", TOO_DEEP);
+    let about = cannot["about"].as_str().unwrap();
+    let both = "Ø10: 30 DEEP, the part is 8 thick";
+    assert!(about.starts_with(both), "{about}");
+    assert_eq!(cannot["sizes"], json!([3, 2, 4]));
+    let advice = cannot["advice"].as_str().unwrap();
+    assert!(!advice.is_empty() && !advice.contains("web page"));
+    assert!(!save(&asked(&file), &[]).starts_with(b"PK"));
+    // Just as deep: it goes through, and that is a point to check.
+    set(&mut file["dimensions"][4], json!({"text": "8 DEEP"}));
+    let can = said(&file);
+    assert_eq!(can["check"][0]["size"], 2, "{can}");
+    let why = can["check"][0]["why"].as_str().unwrap();
+    assert!(
+        why.contains("with 8 DEEP it is as deep as the part"),
+        "{why}"
+    );
+}
+
+#[test]
+fn a_size_that_does_not_fit_makes_no_part() {
+    let mut file = answered();
+    let wrong = json!({"value": 17, "text": "Ø17"});
+    set(&mut file["dimensions"][2], wrong);
+    let said = said(&file);
+    assert_eq!(said["state"], "cannot", "{said}");
+    assert!(!save(&asked(&file), &[]).starts_with(b"PK"));
+}
+
+#[test]
+fn the_shop_sheet_needs_no_answer() {
+    let mut file = shop();
+    let can = said(&file);
+    assert_eq!(can["state"], "can", "{can}");
+    assert_eq!(can["measures"], "5 x 1.75 x 3 in");
+    assert_eq!(can["open"], json!([]));
+    // A size that nobody has looked at does not stop it, and says so.
+    let of_part = |d: &Value| d["kind"] == "length" && d["reference"] != true;
+    let all = file["dimensions"].as_array().unwrap();
+    let n = all.iter().rposition(of_part).unwrap();
+    file["dimensions"][n]["confirmed"] = json!(false);
+    assert_eq!(said(&file)["open"], json!([n]));
+    let design = design(&asked(&file), &[]);
+    assert_eq!(marked(&design, "not checked yet"), 1);
+}
+
+#[test]
+fn a_doubt_of_the_page_stands_at_the_size() {
+    let why = "It can be read in two ways.";
+    let asked = json!({"file": answered(), "doubts": {"0": [why]}});
+    let asked = asked.to_string().into_bytes();
+    let check = look(&asked)["check"].clone();
+    assert_eq!(check[0], json!({"size": 0, "why": why}));
+    let start = format!("check this: {why}");
+    assert_eq!(marked(&design(&asked, &[]), &start), 1);
+}
+
+/// Two pixels; only the header is read here.
+fn picture() -> Vec<u8> {
+    let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\x02\0\0\0\x01\x08\x02\0\0\0".to_vec();
+    png.extend([0; 40]);
+    png
+}
+
+#[test]
+fn the_drawing_is_in_the_design_and_hidden() {
+    let (file, png) = (asked(&shop()), picture());
+    let design = design(&file, &png);
+    assert_eq!(design["format"], "solidcraft/104");
+    let canvas = &design["canvases"][0];
+    assert_eq!(canvas["visible"], false);
+    assert_eq!(canvas["name"], "Original drawing (does not change)");
+    let all = parts(&save(&file, &png));
+    let blob = all.iter().find(|p| canvas["image_blob"] == p.0.as_str());
+    assert_eq!(blob.unwrap().1, png);
+    // What is no picture is not written into a design.
+    let out: Value = serde_json::from_slice(&save(&file, b"no picture")).unwrap();
+    assert_eq!(out["state"], "cannot");
+}
+
+#[test]
+fn what_is_no_question_of_the_page_ends_with_a_reason() {
+    assert_eq!(look(b"no file")["state"], "cannot");
+    assert_eq!(said(&sheet())["state"], "open");
+}

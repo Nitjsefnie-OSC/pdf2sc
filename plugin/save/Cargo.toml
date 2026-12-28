@@ -1,0 +1,14 @@
+[package]
+name = "pdf2sc-save"
+description = "Writes the part that the sizes of a drawing make as a SolidCraft file (.sc)"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "Apache-2.0"
+repository = "https://github.com/mkinney/pdf2sc"
+publish = false
+
+# The plugin itself, without its glue to SolidCraft: there is no second set of rules. serde_json is the plugin's own.
+[dependencies]
+pdf2sc-plugin = { path = "..", default-features = false }
+serde_json = { version = "1", features = ["float_roundtrip"] }

@@ -15,7 +15,7 @@ const OFFERS = {
   mm: [["ISO 2768-m", "machined, medium"], ["ISO 2768-f", "machined, fine"], ["ISO 2768-c", "machined, coarse"], ["ISO 13920-B", "welded"]],
   inch: [[".XX ±.01 .XXX ±.005", "machined"]],
 };
-const WHY = {
+export const WHY = {
   changes: "it stands in the list of changes",
   words: "it holds words that the page does not know",
   alone: "it is not clear what it belongs to",

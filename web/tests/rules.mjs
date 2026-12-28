@@ -61,6 +61,20 @@ for (const text of ["", "{", "[".repeat(1e6), "\u0000", changed((f) => { f.dimen
 assert.equal((await ask(sheet)).state, "can");
 assert.match(inWords(null).text, /cannot say now.*You can save all the same/);
 
+// The part as a file (#189): what is missing is a question, and the file is one that begins like a ZIP.
+const make = (call, text, picture = null) => new Promise((done) => {
+  heard.push(done);
+  self.onmessage({ data: { call, text, picture } });
+});
+const png = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 2, 0, 0, 0, 1, ...new Uint8Array(40)]);
+const question = `{"file":${sheet}}`;
+assert.equal(JSON.parse(await make("look", question)).state, "can");
+const file = Buffer.from(await make("save", question, png));
+assert.equal(file.toString("latin1", 0, 2), "PK");
+assert.ok(file.includes(Buffer.from(png)), "the picture is in it, byte for byte");
+assert.equal(JSON.parse(await make("save", '{"file":{}}')).state, "cannot");
+assert.equal(JSON.parse(await make("look", changed((f) => { f.drawing.projection = null; }).replace(/^/, '{"file":').concat("}"))).what, "projection");
+
 // The page's side of it: only the newest question waits, and an answer that never comes, or a rule that breaks, is "not known".
 const { askRules, bring } = await from("rules.js");
 assert.equal(await askRules(sheet), null, "nothing was loaded");

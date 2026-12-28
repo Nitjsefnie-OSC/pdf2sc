@@ -76,7 +76,7 @@ async function start(chrome, downloads) {
   await (cleared ??= clear());
   const profile = await mkdtemp(join(tmpdir(), PROFILE));
   const flags = ["--headless", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run",
-    "--no-default-browser-check", "--disable-dev-shm-usage", "--window-size=1280,900", "about:blank"];
+    "--no-default-browser-check", "--password-store=basic", "--disable-dev-shm-usage", "--window-size=1280,900", "about:blank"];
   const keeper = spawn(process.execPath, [fileURLToPath(new URL("chrome-keeper.mjs", import.meta.url)), profile, chrome, ...flags],
     { stdio: ["pipe", "ignore", "inherit"], detached: true, windowsHide: true });
   const gone = new Promise((done) => keeper.once("exit", done));

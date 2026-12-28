@@ -11,7 +11,7 @@ publish = false
 # `cdylib` is the module that package.sh wraps as a WebAssembly component; `rlib` lets the tests and
 # the program that writes the manifest use the same code.
 [workspace]
-members = ["page"]
+members = ["page", "save"]
 exclude = ["importer"] # it belongs to the workspace of the folder above (#166)
 
 # The glue to SolidCraft. The web page uses the same rules without it (page/).

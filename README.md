@@ -1,9 +1,9 @@
 # pdf2sc: from a shop drawing to a SolidCraft part
 
-**Alpha: an early version, to try out and to help with.** pdf2sc reads the sizes on a shop drawing, you check and correct them, and a plugin builds the part in [SolidCraft](https://solidcraft.io), with sizes that you can change.
+**Alpha: an early version, to try out and to help with.** pdf2sc reads the sizes on a shop drawing, asks for what is missing, and makes a part for [SolidCraft](https://solidcraft.io), with sizes that you can check and change.
 
-- **The web page:** [open it and drop a drawing](https://labs.craftydevs.org/pdf2sc/). Nothing is uploaded.
-- **The plugin for SolidCraft:** [how to install it](docs/plugin.md#install-update-remove). It takes the file that the page saves, and needs SolidCraft 0.75.0 or newer.
+- **The web page:** [open it and drop a drawing](https://labs.craftydevs.org/pdf2sc/). Nothing is uploaded. From a PDF of a CAD program it saves [a SolidCraft file](docs/web-page.md#a-pdf-from-the-drawing-to-the-part) with the part; that needs SolidCraft 0.75.0 or newer, and no plugin.
+- **The plugin for SolidCraft**, to build into a design that you have already: [how to install it](docs/plugin.md#install-update-remove). It takes the file that the page saves, and needs SolidCraft 0.75.0 or newer.
 
 **A wrong part is possible: check each size and the finished part against the drawing before anybody cuts metal.**
 
@@ -13,7 +13,7 @@
 
 - **Reading a clean PDF from a CAD program.** On drawings that our own program made of simple parts, [1484 of 1488 sizes](docs/results.md#the-score) were right. They all have one style.
 - **Reading a clean printed scan, with your eyes on it.** On clean scans that we made of our own drawings, [about nine of ten sizes](docs/decisions/5-scans.md) were right, and each wrong one was marked. You confirm every size of a scan one by one.
-- **Correcting.** You can change every value, and [only sizes that you confirmed](docs/plugin.md#what-it-builds) go into a part.
+- **Correcting.** You can change every value. The plugin builds [only with sizes that you confirmed](docs/plugin.md#what-it-builds). The SolidCraft file of the web page takes the others too, and each of them says there that [nobody has checked it](docs/web-page.md#a-pdf-from-the-drawing-to-the-part).
 - **Named sizes in SolidCraft.** Each confirmed size can become a parameter such as `plate_length`.
 - **Building simple plates, brackets and turned parts** from a CAD PDF. With the plugin 0.1.0 all 42 parts of our own test came out the same as the original. With the version after it, which is not released, it is [40 of the 42](docs/results.md#what-the-questions-cost): the other two, plain plates in two views, are a question.
 - **Building one flat part from a clean picture**, such as a screenshot: straight edges and round holes that go through. You look at each size and type the thickness ([how](docs/web-page.md#a-picture-of-a-flat-part)). It was tried only on pictures that our own tests paint. **The plugin 0.1.0 cannot do this yet:** it needs the version after it, which is not released.

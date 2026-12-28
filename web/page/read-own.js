@@ -72,7 +72,8 @@ function zones(runs, others) {
   }));
 }
 
-// `others`: the texts that are no size, with their reason (read-sheet.js). Returns {own: Set of runs, tell}.
+// `others`: the texts that are no size, with their reason (read-sheet.js). Returns {own: Set of runs, plan: the last number of an
+// inspection plan, or 0, tell}.
 export function ofSheet(runs, others, near) {
   const own = new Set(zones(runs, others));
   const letters = runs.filter((r) => others.get(r) === "letter" && /^[A-Z]$/.test(r.text));
@@ -90,7 +91,7 @@ export function ofSheet(runs, others, near) {
   const numbers = runs.filter((r) => others.get(r) === "letter" && /^\d+$/.test(r.text)).map((r) => ({ r, n: Number(r.text), circle: circleOf(r, near) }));
   const row = numbers.map(({ n }) => n).sort((a, b) => a - b);
   const whole = row.length >= 3 && row.every((n, i) => n === i + 1) && numbers.every(({ circle }) => circle && Math.abs(circle.radius - numbers[0].circle.radius) < LIKE);
-  if (!whole || listed(runs, others, new Set(numbers.map(({ r }) => r)), row.length)) return { own, tell: [] };
+  if (!whole || listed(runs, others, new Set(numbers.map(({ r }) => r)), row.length)) return { own, plan: 0, tell: [] };
   for (const { r } of numbers) own.add(r);
-  return { own, tell: [`The numbers 1 to ${row.length} stand in circles of one size, each once, and the page found no notes for them. It takes them as those of an inspection plan: no size asks because of them.`] };
+  return { own, plan: row.length, tell: [`The numbers 1 to ${row.length} stand in circles of one size, each once, and the page found no notes for them. It takes them as those of an inspection plan: no size asks because of them.`] };
 }

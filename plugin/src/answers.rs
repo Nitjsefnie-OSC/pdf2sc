@@ -17,7 +17,7 @@ use crate::measure::tidy;
 
 pub const ONE_VIEW: &str = "only one view";
 /// The word on a drawing for it (docs/decisions/90-what-follows.md).
-const MIDDLE: &str = "CENTERED";
+pub const MIDDLE: &str = "CENTERED";
 /// More sizes than this are not tried for what stands in the middle.
 const TRIED: usize = 24;
 

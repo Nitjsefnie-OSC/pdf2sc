@@ -35,6 +35,7 @@ The reader moves from JavaScript to Rust ([why](docs/decisions/163-rust-first.md
 | how a PDF is read in Rust | `reader/`, [why there are two readers for now](docs/decisions/166-open-a-pdf.md) | `cargo test --workspace --all-features` |
 | which sizes the Rust reader finds | `reader/src/sizes/`, [what it finds](docs/decisions/167-sizes-in-rust.md) | the same, and `node web/tests/sizes.mjs` (how: at its top) |
 | how a PDF opens in SolidCraft | `plugin/importer/`, [the importer](docs/plugin.md#the-importer-a-pdf-opens-in-solidcraft) | `cargo test --workspace --all-features` |
+| what "Save for SolidCraft" asks and writes | `plugin/page/src/make.rs`, `plugin/save/`, `web/page/make.js`, [why](docs/decisions/189-page-saves-sc.md) | `cargo test --workspace` in `plugin/` |
 | what the plugin builds | `plugin/src/build/`, [the plugin](docs/plugin.md#build-and-test) | `cargo test --workspace` in `plugin/` |
 
 If Chrome has another name on your computer, give its path in the place of `google-chrome`. You do not have to run everything: each pull request runs all tests. One that changes only text that no program reads, such as this file, gets a check of the repository rules and no more ([the list](scripts/text_only.py)).

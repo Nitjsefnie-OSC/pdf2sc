@@ -10,6 +10,7 @@ import { pointAt, startGuide } from "./guide.js";
 import { choose, openNext, showStep2, startMark, startOther, stopMark } from "./mark.js";
 import { showLegend } from "./legend.js";
 import { moveMark } from "./move.js";
+import { isBelow, isClosed, openSteps, startMake, startPart } from "./make.js";
 import { onOther } from "./other-drawing.js";
 import { join } from "./joined.js";
 import { startLayout } from "./layout.js";
@@ -46,8 +47,10 @@ function step(n, focus = true) {
   ({ 1: showScale, 2: showStep2, 3: showLast })[n]();
   sayStep(n);
   if (focus) {
-    $(`title-${n}`).focus({ preventScroll: true });
-    scrollTo(0, 0);
+    $(isClosed() ? "make-title" : `title-${n}`).focus({ preventScroll: true });
+    // The part stands above the steps (make.js): who goes to a step sees the step.
+    if (isBelow()) $(`title-${n}`).scrollIntoView({ block: "start" });
+    else scrollTo(0, 0);
   }
 }
 
@@ -153,9 +156,12 @@ function show(file, page, work, saved, untouched, given = false) {
   $("pages").hidden = of < 2;
   $("page").replaceChildren(...Array.from({ length: of }, (_, i) => new Option(`${i + 1} of ${of}`, i + 1, false, i + 1 === number)));
   app.stage.show(page, work);
-  // A flat outline has its own list; every other drawing goes through the steps by hand.
+  // A flat outline has its own list; every other drawing is a part to save, with the steps by hand below it.
+  startPart(untouched && !given && !app.reading?.moved);
   if (untouched && result?.flat?.state === "outline") return showFlat(result.flat);
   step(work.dimensions.length && !app.reading?.first && !app.reading?.moved && !given ? 2 : 1);
+  scrollTo(0, 0);
+  if (isClosed()) say("Press a number to change it.");
   return sayMoved();
 }
 
@@ -346,6 +352,7 @@ function start() {
     if (await mayLeave()) step(1);
   });
   startForPart();
+  startMake();
   showWay("open");
   startOpening();
   addEventListener("beforeunload", (e) => {
@@ -361,6 +368,7 @@ async function choosePlace(id) {
     if (app.step === 2) choose(null);
     return;
   }
+  openSteps();
   if (app.step !== 2) step(2, false);
   choose(id);
 }

@@ -1,6 +1,23 @@
 # The web page
 
-https://labs.craftydevs.org/pdf2sc/ opens an old shop drawing in your browser. A PDF from a CAD program is read by the page itself, and you confirm each size ([how it reads](reading.md)). On a scan, a photo or a screenshot it finds printed sizes too, but it can misread them: compare each one with its piece of the picture, and mark what is missing. The page measures whether the numbers fit the drawing. Nothing is uploaded. Your browser keeps only the unit that you chose last.
+https://labs.craftydevs.org/pdf2sc/ opens an old shop drawing in your browser. A PDF from a CAD program is read by the page itself ([how it reads](reading.md)), and the page saves the part as a SolidCraft file. On a scan, a photo or a screenshot it finds printed sizes too, but it can misread them: compare each one with its piece of the picture, and mark what is missing. The page measures whether the numbers fit the drawing. Nothing is uploaded. Your browser keeps only the unit that you chose last.
+
+## A PDF: from the drawing to the part
+
+1. **Drop the PDF.** The page reads it and says how large the part will be.
+2. **Answer what is missing.** The page asks one thing at a time, and only what it cannot know: how thick a part with one view is, whether something is meant to stand in the middle, how far a hole is from an edge when no size says it. Many drawings need no answer. A number that the lines contradict is not taken, and a very strange thickness is asked once more.
+   **What the page did not use from the drawing stands above the button**: a note such as `THK 12` or `ALL HOLES 5 DEEP`, a tolerance at no size, a line without a number, a scale that does not fit. Look whether the part needs it.
+3. **Press "Save for SolidCraft"**, and open the file in SolidCraft with **File > Open**. It needs SolidCraft 0.75.0 or newer, and no plugin.
+
+The sizes are parameters with names: change one in SolidCraft, and the part follows. **Nobody has checked the sizes until you do.** A size that you have not confirmed says "not checked yet" in SolidCraft, and one that the page is not sure about says "check this:" and why. The page lists those under the button. Press one, or a number on the drawing, to look at it or to change it. Compare the part with the drawing before anybody cuts metal.
+
+The page cannot open a `.sc` again. When you have checked or changed sizes in the steps, save your work too, to go on later: the page says so after the save, and asks before that work is lost.
+
+When the sizes make no part, or one that does not look like the drawing, there is no file, and the page says why. The drawing is in the file too, hidden, with the name of its file: **whoever gets the file can see the drawing.**
+
+"Check or change the sizes, or save your work" opens [the steps](#the-steps) below the button. The small `.json` file there is for going on later, and for the [plugin](plugin.md), which builds the part into a design that you have already.
+
+What is taken without your look, and why: [the decision](decisions/189-page-saves-sc.md).
 
 ## A picture of a flat part
 
@@ -14,7 +31,7 @@ You can go to "Mark by hand" and back. A size that you confirm or correct there 
 
 To change a saved flat part, open the picture and the file together and press the size in step 2. The list of the page would start again from the picture, without your saved answers, so the page asks before it goes there.
 
-With a round corner, a slot, a gap in the outline or several views the page cannot do this yet. Then, and for a PDF, it goes as below. "Mark by hand" leads there too, and before you save, step 3 says what is still missing for a part.
+With a round corner, a slot, a gap in the outline or several views the page cannot do this yet. Then it goes as below. "Mark by hand" leads there too, and before you save, step 3 says what is still missing for a part.
 
 ## The steps
 
@@ -27,7 +44,7 @@ With a round corner, a slot, a gap in the outline or several views the page cann
 
 **A new revision of the drawing.** Drop it together with the work of the old one. The page asks first, and takes over only your list of sizes: none of them is confirmed until you have looked at it on the new drawing. Projection, title block, general tolerance and lines are those of the new drawing, or are asked again. Unit and scale are chosen from the new drawing as for one that you open for the first time, and the page says why. The page says what has changed, which sizes it does not find any more, which say something else now, and which are new. The page of the new drawing must have the same size.
 
-Nothing that you have typed is lost without a question: not when you go to another step, row or tool, confirm all that fit, take another reading, put the readings away or the scale back, press Cancel, open something else or close the tab. A general tolerance that you typed and did not use stays in its field, also on another page of the file, and step 3 says so.
+Nothing that you have typed is lost without a question: not when you save the part, answer a question of the page, go to another step, row or tool, confirm all that fit, take another reading, put the readings away or the scale back, press Cancel, open something else or close the tab. A general tolerance that you typed and did not use stays in its field, also on another page of the file, and step 3 says so.
 
 | | Mouse | Fingers | Keys, when the drawing has the focus |
 |---|---|---|---|
@@ -74,6 +91,7 @@ To see the page, serve it: `python3 -m http.server -d target/web-page`.
 | `format/` | the format of the saved work: schema, checker, examples |
 | `web/page/` | the page: plain HTML, CSS and JavaScript modules |
 | `plugin/page/`, `web/rules.sh` | the plugin's rules for the page, and how they are built. CI compares what the page says with what the plugin says ([test_said.py](../tools/roundtrip/test_said.py)) |
+| `web/page/make.js`, `plugin/save/` | "Save for SolidCraft": the questions, and the file. CI opens each saved file in SolidCraft ([test_saved.py](../tools/roundtrip/test_saved.py)) |
 | `web/example.py` | draws the example. CI takes it from the page to the finished part ([test_example.py](../tools/roundtrip/test_example.py)) |
 | `tests/drawings/` | eighteen drawings with the truth about each size, and the script that draws them |
 | `tests/scans/` | two scans of a US Navy book, with the truth about each size |

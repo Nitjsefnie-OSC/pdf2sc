@@ -12,7 +12,7 @@
 - the name, the number, the revision and the material from the title block
 - the numbers of an inspection plan, the dimension lines without a number, and all texts that are no size, with the reason
 
-Nothing uses it yet but the tests: the importer opens a drawing as before, and the page and the released plugin are not changed.
+The importer builds its part from them ([168](168-pdf-to-part.md)). The page and the released plugin are not changed.
 
 ## What it does not read, it says
 

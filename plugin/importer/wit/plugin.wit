@@ -30,6 +30,13 @@ interface design {
     use types.{plugin-error};
     write: func(bytes: list<u8>) -> result<_, plugin-error>;
 }
+// Builds a design apart from every open one, for a look at what comes out.
+interface evaluate {
+    use types.{json, plugin-error};
+    stage: func(bytes: list<u8>) -> result<_, plugin-error>;
+    run: func(command: string, args: json) -> result<json, plugin-error>;
+    reset: func();
+}
 interface importer {
     use types.{json, plugin-error};
     use source.{file-info};
@@ -39,5 +46,6 @@ interface importer {
 world pdf2sc-importer {
     import source;
     import design;
+    import evaluate;
     export importer;
 }

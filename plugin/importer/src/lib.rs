@@ -1,13 +1,59 @@
-//! The importer of pdf2sc (#166): a PDF drawing that is opened in SolidCraft, or dropped on its window, becomes a new design
-//! with the sheet as a picture and its lines as a sketch. No size is used and no part is built yet (#168).
+//! The importer of pdf2sc (#166, #168): a PDF drawing that is opened in SolidCraft, or dropped on its window, becomes a new
+//! design with the sheet as a picture, its lines as a sketch, and beside it the part that its sizes make.
 //! Provenance: original code; the interface is SolidCraft's (wit/plugin.wit).
 
+pub mod compare;
 #[cfg(target_arch = "wasm32")]
 mod component;
 mod design;
+mod edges;
+mod features;
+mod formula;
+mod meet;
+mod model;
+mod part;
+mod path;
+mod report;
+mod sha256;
+mod sheet;
+mod shot;
+mod sizes;
+mod solid;
+mod surfaces;
+#[cfg(test)]
+mod tests;
 
-use pdf2sc_reader::{Drawing, Page, Refusal};
-use serde_json::{Value, json};
+use compare::{Host, compare};
+use design::{FIRST, More, design};
+use features::written;
+use part::{Built, Params, Why};
+use pdf2sc_reader::{Drawing, Refusal};
+use report::Report;
+use serde_json::Value;
+use sizes::{Source, read};
+
+/// What the person wants from a drawing: an option of the importer, which SolidCraft remembers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Want {
+    #[default]
+    Model,
+    /// The sizes first, and no part.
+    Review,
+}
+
+/// The words of plugin.json for it.
+const REVIEW: &str = "Review first";
+
+impl Want {
+    /// `options`: what SolidCraft hands over, by the schema in plugin.json.
+    pub fn new(options: &str) -> Self {
+        let options: Value = serde_json::from_str(options).unwrap_or_default();
+        match options.get("then").and_then(Value::as_str) {
+            Some(REVIEW) => Self::Review,
+            _ => Self::Model,
+        }
+    }
+}
 
 /// The new design, as SolidCraft's own file, and the report that SolidCraft shows after it is open.
 pub struct Opened {
@@ -15,45 +61,78 @@ pub struct Opened {
     pub report: Value,
 }
 
-pub fn open(bytes: Vec<u8>) -> Result<Opened, Refusal> {
+/// The part in the design, once SolidCraft has built it as the drawing's sizes say.
+fn with_part(
+    built: Built,
+    whole: &dyn Fn(&More) -> String,
+    host: &mut dyn Host,
+) -> Result<(More, Params), Why> {
+    let made = written(&built.features, &built.params.names, &built.body, FIRST);
+    let params = [built.params.all.as_slice(), &made.params].concat();
+    let more = More {
+        params,
+        features: made.features,
+        body: Some(built.body.clone()),
+        from: Some(built.solid.ends[0][0]),
+    };
+    compare(host, &whole(&more), &built.body, &built.solid).map_err(|why| Why {
+        line: "SolidCraft makes something else from its sizes".into(),
+        more: format!("What it made was not kept: {why}."),
+    })?;
+    Ok((more, built.params))
+}
+
+/// `name`: that of the file.
+pub fn open(
+    bytes: Vec<u8>,
+    name: &str,
+    want: Want,
+    host: &mut dyn Host,
+) -> Result<Opened, Refusal> {
+    let sha256 = sha256::sha256(&bytes);
     let drawing = Drawing::open(bytes)?;
     let page = drawing.read(0)?;
     let picture = drawing.paint(0)?;
-    Ok(Opened {
-        design: design::design(&page, picture.as_ref()).to_string(),
-        report: report(&page, drawing.pages(), picture.is_some()),
-    })
-}
-
-/// SolidCraft opens a box with it after each import: one short line, and more only when something is missing.
-fn report(page: &Page, pages: usize, painted: bool) -> Value {
-    let what = if pages > 1 {
-        format!("Page 1 of {pages}")
-    } else {
-        "The drawing".into()
+    let mut report = Report::new(&page, drawing.pages(), picture.is_some());
+    let source = Source {
+        name,
+        sha256: &sha256,
+        pages: drawing.pages(),
     };
-    let missing = |code: &str, title: &str, message: &str| json!({"severity": "degraded", "code": code, "title": title, "subject": "", "message": message});
-    let mut items = Vec::new();
-    if page.font_missing {
-        items.push(missing(
-            "font",
-            "Some texts may be missing",
-            "A font of this PDF could not be read. Compare the numbers with the PDF.",
-        ));
+    let sizes = page.sizes().map_err(|why| why.to_string());
+    let read = sizes.and_then(|sizes| read(&page, &sizes, &source));
+    let mut more = More::default();
+    let whole = |more: &More, picture| design(&page, picture, more).to_string();
+    match (read, want) {
+        (Err(why), _) => report.no_part(&Why::new(why)),
+        (Ok(read), Want::Review) => {
+            report.about(&read);
+            match part::review(read) {
+                Ok(params) => {
+                    report.review(&params);
+                    more.params = params.all;
+                }
+                Err(why) => report.no_part(&why),
+            }
+        }
+        (Ok(read), Want::Model) => {
+            let said = report::Said::new(&read);
+            let made = part::part(read).and_then(|built| {
+                let (assumed, not) = (built.assumed.clone(), built.not.clone());
+                let (more, params) = with_part(built, &|more| whole(more, None), host)?;
+                Ok((more, params, assumed, not))
+            });
+            match made {
+                Ok((with, params, assumed, not)) => {
+                    report.part(&params, &said, &assumed, &not);
+                    more = with;
+                }
+                Err(why) => report.no_part(&why),
+            }
+        }
     }
-    if page.unsure > 0 {
-        items.push(missing(
-            "unsure",
-            "Some lines may not be right",
-            "The PDF may hide them, or gives them no place on the sheet. Compare the lines with the picture.",
-        ));
-    }
-    if !painted {
-        items.push(missing(
-            "picture",
-            "The picture of the sheet is missing",
-            "Only its lines are here.",
-        ));
-    }
-    json!({"summary": format!("{what} is open. No part is built yet."), "items": items})
+    Ok(Opened {
+        design: whole(&more, picture.as_ref()),
+        report: report.json(),
+    })
 }

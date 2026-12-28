@@ -7,10 +7,10 @@ import pathlib
 import shutil
 import sys
 
-TESTS = pathlib.Path(__file__).resolve().parents[2] / "tests"
-OPEN = "The drawing is open. No part is built yet."
-DRAWINGS = {"plate": "drawings/01-plate.pdf", "crowded": "drawings/12-crowded.pdf", "shop-sheet": "drawings/15-shop-sheet.pdf",
-            "old-gear": "old-us-sheets/49-spur-gear/clean.pdf"}
+HERE = pathlib.Path(__file__).resolve().parent
+TESTS = HERE.parents[1] / "tests"
+DRAWINGS = {"plate": "drawings/01-plate.pdf", "crowded": "drawings/12-crowded.pdf", "old-gear": "old-us-sheets/49-spur-gear/clean.pdf"}
+SHOP = "drawings/15-shop-sheet.pdf"
 
 
 def pdf(content, count=1, trailer=b""):
@@ -42,19 +42,25 @@ REFUSED = {  # what the sentence has in it
 def main(out):
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
+    why = json.loads((HERE / "tests/samples.json").read_text(encoding="utf-8"))
 
-    def case(name, expect):
-        text = json.dumps({"entry": "drawing", "file": f"{name}.pdf", "expect": expect}, indent=1)
+    def case(name, expect, **more):
+        text = json.dumps({"entry": "drawing", "file": f"{name}.pdf", **more, "expect": expect}, indent=1)
         (out / f"{name}.json").write_text(text + "\n", encoding="utf-8")
 
-    def opened(summary):
-        return {"reply": {"bodies": 0, "loss_report": {"summary": summary, "items": []}}}
+    def opened(bodies, **report):
+        return {"reply": dict({"bodies": bodies}, **({"loss_report": report} if report else {}))}
 
     for name, file in DRAWINGS.items():
         shutil.copyfile(TESTS / file, out / f"{name}.pdf")
-        case(name, opened(OPEN))
+        case(name, opened(0, summary=f"The drawing is open. No part is built: {why[file]}."))
+    # The volume and the sizes of each part: ci/test_import.py.
+    shutil.copyfile(TESTS / SHOP, out / "shop-sheet.pdf")
+    case("shop-sheet", opened(1))
+    shutil.copyfile(TESTS / SHOP, out / "review-first.pdf")
+    case("review-first", opened(0), params={"then": "Review first"})
     (out / "three-pages.pdf").write_bytes(pdf(LINE, count=3))
-    case("three-pages", opened("Page 1 of 3 is open. No part is built yet."))
+    case("three-pages", opened(0, summary="Page 1 of 3 is open. No part is built: no size was found on it.", items=[]))
     for name, (data, words) in REFUSED.items():
         (out / f"{name}.pdf").write_bytes(data)
         case(name, {"error": "unsupported", "message": words})

@@ -1,5 +1,5 @@
-//! A note about a chamfer, `2 X 45°` (#104): it gives both lengths of the slanted edges that are drawn that large. How many it
-//! is for has to fit what the views show; another angle and other words stay a note.
+//! A note about a chamfer, `2 X 45°`, `C2` or `2 X 2` (#104): it gives both lengths of the slanted edges that are drawn that
+//! large. How many it is for has to fit what the views show; another angle and other words stay a note.
 //! Provenance: original code; plane geometry.
 
 use super::counts::is_places;
@@ -7,7 +7,7 @@ use super::num::Num;
 use super::page::{Line, View, near};
 use super::places::Solver;
 use super::{Given, Res, stop};
-use crate::file::{About, File, Kind};
+use crate::file::{About, Dimension, File, Kind};
 use crate::number::{LEAST, decimal_of};
 use std::collections::BTreeSet;
 
@@ -60,10 +60,49 @@ fn count_in(text: &str) -> Option<(Option<u32>, bool)> {
     Some((count, typical))
 }
 
+/// `C2`, `C 2` and `2 X 2` as `2 X 45°`. Any other text stays as it is.
+fn with_angle(text: String) -> String {
+    if text.contains("45°") {
+        return text;
+    }
+    let is_digit = |c: char| c.is_ascii_digit() || c == '.';
+    // The number that a text begins with, and what follows, when that is apart from it.
+    let number = |t: &str| {
+        let (n, more) = t.split_at(t.find(|c| !is_digit(c)).unwrap_or(t.len()));
+        let apart = more.is_empty() || more.starts_with(char::is_whitespace);
+        apart.then(|| (n.to_string(), more.to_string()))
+    };
+    let after_c = |(i, _): (usize, &str)| {
+        let before = &text[..i];
+        let (n, more) = number(text[i + 1..].trim_start())?;
+        let starts = before.is_empty() || before.ends_with(char::is_whitespace);
+        (starts && decimal_of(&n).is_some()).then(|| format!("{before}{n} X 45°{more}"))
+    };
+    let twice = || {
+        let (before, after) = text.rsplit_once('X')?;
+        let (second, more) = number(after.trim_start())?;
+        let first = before.trim_end();
+        let first = &first[first.trim_end_matches(is_digit).len()..];
+        let leg = decimal_of(first)?;
+        let blank = &after[..after.len() - after.trim_start().len()];
+        (decimal_of(&second) == Some(leg)).then(|| format!("{before}X{blank}45°{more}"))
+    };
+    let short = text.match_indices('C').find_map(after_c);
+    short.or_else(twice).unwrap_or(text)
+}
+
+/// What a note of the file says about a chamfer, when it is about one.
+pub fn note(d: &Dimension) -> Option<Said> {
+    let about = matches!(d.about, None | Some(About::Other));
+    let text = d.text.as_deref().filter(|_| about && d.kind == Kind::Note);
+    text.and_then(said)
+}
+
 /// Reads the note; None when it is about something else or says more than this.
-pub fn said(text: &str) -> Option<Said> {
+fn said(text: &str) -> Option<Said> {
     let text = text.to_uppercase().replace('×', "X").replace(',', ".");
     let text = text.replace(" DEG", "°").replace("45 °", "45°");
+    let text = with_angle(text);
     let (before, after) = text.split_once("45°")?;
     let number = before.trim_end().strip_suffix('X')?;
     // A count stands close to its X and away from what it counts. `2x45°` and `2 X 45°` are lengths.
@@ -135,11 +174,7 @@ pub fn chamfers(
     let slanted = slanted(views, side);
     let mut taken: Vec<(usize, usize)> = Vec::new();
     for (size, d) in file.dimensions.iter().enumerate() {
-        let about = matches!(d.about, None | Some(About::Other));
-        if d.kind != Kind::Note || !about || skip.contains(&size) {
-            continue;
-        }
-        let Some(note) = d.text.as_deref().and_then(said) else {
+        let Some(note) = note(d).filter(|_| !skip.contains(&size)) else {
             continue;
         };
         let leg = note.value * unit.factor();

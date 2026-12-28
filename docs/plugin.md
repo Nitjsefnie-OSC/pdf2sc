@@ -52,7 +52,7 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
 
 | | |
 |---|---|
-| Plates and brackets | the outline with round and cut corners, steps, slots and windows that go through, holes that go through or have a depth, counterbores, the holes of threads that go through, chamfers with a note such as `2 X 45°` |
+| Plates and brackets | the outline with round and cut corners, steps, slots and windows that go through, holes that go through or have a depth, counterbores, the holes of threads that go through, chamfers with a note such as `2 X 45°` or `C2` |
 | Blocks with ribs | what the outlines of the views leave together: ribs that stand on a base, with sloping sides and rounded tops. The holes as in a plate |
 | Plates with one view (after 0.1.0, not released yet) | the same as above, when you type the thickness on the page. A hole without a word about its depth goes through, and that is said under "Assumed", also when all lines of the sheet are of one kind |
 | Flat parts from a picture (after 0.1.0, not released yet: [build it](#build-and-test)) | one outline of straight edges, with round holes that go through, and the thickness that you typed on the page |
@@ -68,7 +68,7 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
   - **A round without a mark on the drawing** goes to the round that it fits, if there is only one. If more fit, it is a question.
   - **`2X` at one of two equal places** counts for the other one, when there are exactly as many as it says. If there are more or fewer, it is a question, also when each place has its size.
   - **A hole without `THRU` or a depth** goes through when another view shows both of its walls from face to face, and no other hole, slot or window can have drawn one of them. Else it is a question.
-  - **`2 X 45°`** gives both lengths of the slanted edges that are drawn that large. Their number has to fit the count in the note. `2X 45°` can also mean two edges, so it is a question.
+  - **`2 X 45°`**, also written `C2` or `2 X 2`, gives both lengths of the slanted edges that are drawn that large. Their number has to fit the count in the note. `2X 45°` and `2X 2` can also mean two edges, so they are a question.
   - **`CENTERED`** beside a length puts it evenly about the middle of its view. If it is not drawn there, it is a question, also when each place has its size.
   - **The middle of a round at the outer end** lies one radius from that end.
   - **A drawing without any hidden line** is built, and what none of its views shows is taken as not there.

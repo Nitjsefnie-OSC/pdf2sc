@@ -274,7 +274,7 @@ impl Report {
     }
 
     /// The sheet is there, and no part: why, and what to do. `said`: when the sizes were read. `kept`: what is there instead.
-    pub fn no_part(&mut self, why: &Why, said: Option<&Said>, kept: Kept) {
+    pub fn no_part(&mut self, why: &Why, said: Option<&Said>, mut kept: Kept) {
         let (mut reason, next) = plain(&why.rule);
         let unread = unread(&self.asides);
         if reason == NO_THICKNESS && unread.iter().any(|t| is_thickness(t)) {
@@ -302,6 +302,7 @@ impl Report {
                 against.whole
             );
             self.add(LOOK, "unit", &against.row(), &more);
+            kept.unit = None;
         }
         // A list of all views is no row, but for a file: its form asks for their numbers.
         let of_a_file = self.from == From::File;

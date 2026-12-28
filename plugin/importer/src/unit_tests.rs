@@ -5,7 +5,7 @@ use crate::edges::Skin;
 use crate::part::{Why, part};
 use crate::report::ROW;
 use crate::sizes::{Read, Source, read};
-use crate::tests::{MODEL, StandIn};
+use crate::tests::{MODEL, StandIn, only_views};
 use crate::unit::Choice;
 use crate::{Then, Want, open};
 use pdf2sc_reader::Drawing;
@@ -275,6 +275,45 @@ fn a_choice_against_the_drawing_is_told_without_a_part_too() {
                 assert!(first.starts_with("No part: "), "{first}");
             }
         }
+    }
+}
+
+/// Without a part each sketch says that its size is to be checked, and the report asks for the unit in one row: when nothing says
+/// the unit, when it is only likely by its signs, and when the person's choice is not what the drawing says.
+#[test]
+fn no_sketch_is_sure_while_the_unit_is_not_known() {
+    let (inch, mm) = (Some(Unit::Inch), Some(Unit::Mm));
+    let filled = "Check the unit: mm was taken for these sizes and sketches";
+    let likely = "Check the unit: the drawing does not name it. It was taken as mm";
+    let other = "Check the unit: you chose mm, but the drawing says inches";
+    let chosen = "Check the unit: you chose inches, and the drawing names none";
+    for (name, unit, row, sure) in [
+        ("no-sign", None, Some(filled), false),
+        ("mm-by-lines", None, Some(likely), false),
+        ("forms-fractions", mm, Some(other), false),
+        ("no-sign", inch, Some(chosen), true),
+        ("forms-fractions", None, None, true),
+    ] {
+        // SolidCraft makes another part than the sizes say, so there is none.
+        let built = part(read_in("mm-by-title", None).unwrap_or_else(|w| panic!("{}", w.rule)));
+        let solid = built.unwrap_or_else(|w| panic!("{}", w.rule)).solid;
+        let mut host = StandIn::new(&solid);
+        host.is_another();
+        let opened = open(sheet(name), "x.pdf", Want { unit, ..MODEL }, &mut host).expect("opened");
+        let design: Value = serde_json::from_str(&opened.design).expect("JSON");
+        assert_eq!(only_views(&design), 2, "{name}");
+        let features = design["features"].as_array().expect("features");
+        let views = features.iter().filter_map(|f| f["name"].as_str());
+        for view in views.filter(|n| n.ends_with("(no part)")) {
+            assert_eq!(!view.starts_with("check this: "), sure, "{name}: {view}");
+        }
+        let items = opened.report["items"].as_array().expect("items");
+        let rows = items.iter().filter(|i| i["code"] == "unit");
+        let rows: Vec<&str> = rows.filter_map(|i| i["title"].as_str()).collect();
+        assert_eq!(rows, row.into_iter().collect::<Vec<_>>(), "{name}");
+        assert!(rows.iter().all(|r| r.chars().count() <= ROW));
+        let scale = "Check the sketches: their scale is not sure";
+        assert_eq!(items.iter().any(|i| i["title"] == scale), !sure, "{name}");
     }
 }
 

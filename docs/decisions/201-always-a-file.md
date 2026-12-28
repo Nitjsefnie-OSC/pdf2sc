@@ -19,16 +19,20 @@ Most drawings of strangers give no part. Until now the importer then showed the 
 1. **The sizes say it:** two or more agree with their lines, and they are more than half. Then a view is sure when most of its own sizes agree too, or when it has none and lines up with a view that is sure.
 2. **Else** the known length of the file, then the scale in the title block, then the paper at 1:1. No view is sure then.
 
+**No view is sure while the unit is not known,** also when it is only likely by its signs or was filled in as last time: in a wrong unit the sizes agree with each other just as well, and all is 25.4 times too large or too small. The report has a row about the unit then. A unit that a person chose against the drawing counts as not known here.
+
+A size speaks for the scale of a view only when its ends are at places of that view. Any other size near it can only speak against it.
+
 A view that is not sure is called "check this: size of view 3". That is so for a detail in another scale and for a picture seen aslant.
 
 ## What is taken here, and never for a part
 
 - **The unit,** when the drawing does not name one for sure. A part [stops there](187-unit-from-the-sheet.md). For the sketches the one is taken that fits the scale of the title block, or that has more signs. Each size says "check this:", and the report has a row that names the unit. A drawing in cm, m or feet gets its sketches by the scale of the title block, and no sizes.
-- **More lines than a file of sizes can hold.** The importer has them all, and sketches need no such limit. A view of more than 4000 lines is no sketch.
+- **More lines than a file of sizes can hold.** The importer has them all, and sketches need no such limit. A view of more than 4000 lines, with its dashed ones, is no sketch.
 
 ## Turned parts as strangers draw them
 
-- **Which end a view shows,** on a sheet that does not name its projection. The solid is the same either way. When both ways give the same steps, and the circles of each end view are exactly those that are seen from that end, the part is built and nothing is asked (`plugin/src/build/which_end.rs`). When the circles fit no end, it stays a question.
+- **Which end a view shows,** on a sheet that does not name its projection. The solid is the same either way, as far as the side view shows it: on a sheet without hidden lines, a recess in one end that is as wide as a step is not seen, and the result then only says "Assumed: nothing is hidden". When both ways give the same steps, and the circles of each end view are exactly those that are seen from that end, the part is built and nothing is asked (`plugin/src/build/which_end.rs`). When the circles fit no end, it stays a question.
 - **A diameter beside the end view,** with a straight dimension line above, below or beside it, counts for the circle that is as wide there.
 - **A bore that only the end view shows,** on a sheet without any hidden line: its depth is nowhere, so it is a question, as [189](189-page-saves-sc.md) has it for two views. With `THRU` it is a bore from end to end (`plugin/src/build/unseen.rs`). On the page that is one press; the importer gives the sketches and the sizes, and says what is missing.
 

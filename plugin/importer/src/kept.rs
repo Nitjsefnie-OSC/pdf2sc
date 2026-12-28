@@ -15,8 +15,10 @@ pub struct Kept {
     /// How many views are sketches, and at how many of them the scale is not sure.
     pub views: usize,
     pub unsure: usize,
-    /// The unit that was taken, though the drawing does not say it for sure.
-    pub guessed: Option<&'static str>,
+    /// When the unit is not known: the row about it, and what stands behind it.
+    pub unit: Option<[String; 2]>,
+    /// Each size says "check this:" because of the unit, so their number says nothing more.
+    pub unit_doubt: bool,
 }
 
 fn many(n: usize, one: &str) -> String {
@@ -75,16 +77,11 @@ impl Kept {
     }
 
     /// The rows about what is there: each with its code and what stands behind it.
-    pub fn rows(&self) -> Vec<(&'static str, String, &'static str)> {
+    pub fn rows<'a>(&'a self) -> Vec<(&'static str, String, &'a str)> {
         let mut out = Vec::new();
-        let mut add = |code, row, more| out.push((code, row, more));
-        if let Some(unit) = self.guessed {
-            let more = "If it is wrong, open the drawing again and choose its Unit. Each size says so in Parameters.";
-            add(
-                "unit",
-                format!("Check the unit: {unit} was taken for these sizes and sketches"),
-                more,
-            );
+        let mut add = |code, row, more: &'a str| out.push((code, row, more));
+        if let Some([row, more]) = &self.unit {
+            add("unit", row.clone(), more);
         }
         let more = "Compare one length of each with the drawing before you use it.";
         match (self.unsure, self.views) {
@@ -100,7 +97,7 @@ impl Kept {
                 more,
             ),
         }
-        if self.doubtful > 0 && self.guessed.is_none() {
+        if self.doubtful > 0 && !self.unit_doubt {
             let row = format!(
                 "{} of {} say \"check this\" in Parameters",
                 self.doubtful,

@@ -8,8 +8,9 @@ use crate::part::review;
 use crate::sheet::all_lines;
 use crate::sizes::{Read, Source, read_in};
 use crate::unit::{self, Choice, Taken, word};
-use pdf2sc_plugin::file::Kind;
+use pdf2sc_plugin::file::{self, File, Kind};
 use pdf2sc_plugin::sketches::Sketches;
+use pdf2sc_plugin::unit::is_known;
 use pdf2sc_reader::Page;
 use pdf2sc_reader::sizes::{Sizes, State, Unit};
 use serde_json::Value;
@@ -21,13 +22,43 @@ pub struct Without {
     pub kept: Kept,
 }
 
+/// The row about the unit of a file in which nobody has said it, and what stands behind it.
+fn not_said(file: &File) -> [String; 2] {
+    let its = match file.drawing.unit {
+        Some(file::Unit::Mm) => Some("mm"),
+        Some(file::Unit::Inch) => Some("inches"),
+        _ => None,
+    };
+    let row = match (its, file.drawing.unit_from) {
+        (None, _) => "Check the unit: the file does not name it".into(),
+        // A file from before the field.
+        (Some(its), None) => format!("Check the unit: the file does not say who chose {its}"),
+        (Some(its), _) => {
+            format!("Check the unit: {its} was filled in, and nobody has chosen it")
+        }
+    };
+    let more = "If it is wrong, choose the unit on the web page and save the file again.";
+    [row, more.into()]
+}
+
 impl Without {
     pub fn new(read: Read) -> Self {
-        let sketches = Sketches::new(&read.file);
+        let mut sketches = Sketches::new(&read.file);
+        // Such a question is only about the unit.
+        let unit_doubt = read.doubts.values().flatten().any(|q| q.of_all);
+        if let Some(sketches) = sketches.as_mut().filter(|_| unit_doubt) {
+            sketches.doubt();
+        }
+        // Without a size nothing is as large as the unit says.
+        let has_sizes = read.file.dimensions.iter().any(|d| d.value.is_some());
+        let unit = read.unit.clone();
+        let unit = unit.or_else(|| (!is_known(&read.file)).then(|| not_said(&read.file)));
         let mut out = Without {
             kept: Kept {
                 views: sketches.as_ref().map_or(0, Sketches::count),
                 unsure: sketches.as_ref().map_or(0, Sketches::unsure),
+                unit: unit.filter(|_| has_sizes),
+                unit_doubt,
                 ..Kept::default()
             },
             sketches,
@@ -65,13 +96,11 @@ fn likely(page: &Page, sizes: &Sizes) -> Unit {
 
 /// `sizes`: as they were read for the part.
 pub fn without(page: &Page, sizes: &Sizes, source: &Source, choice: Option<&Choice>) -> Without {
-    let mut guessed = None;
     let read = match unit::taken(page, sizes, choice) {
         Ok(taken) => read_in(page, sizes, source, choice, taken),
         Err(why) if sizes.foreign.is_some() => Err(why),
         Err(_) => {
             let unit = likely(page, sizes);
-            guessed = Some(word(unit));
             let its = page.sizes_in(Some(unit));
             read_in(
                 page,
@@ -84,7 +113,6 @@ pub fn without(page: &Page, sizes: &Sizes, source: &Source, choice: Option<&Choi
     };
     // Without its sizes a sheet still has its views.
     let read = read.or_else(|_| {
-        guessed = None;
         let mut bare = sizes.clone();
         bare.sizes.clear();
         bare.notes.clear();
@@ -97,18 +125,18 @@ pub fn without(page: &Page, sizes: &Sizes, source: &Source, choice: Option<&Choi
     if read.file.drawing.lines.is_none() {
         read.file.drawing.lines = all_lines(page);
     }
-    let mut out = Without::new(read);
-    out.kept.guessed = guessed.filter(|_| out.kept.there > 0);
-    out
+    Without::new(read)
 }
 
 fn guess(unit: Unit) -> Taken {
     let its = word(unit);
     let text = format!("The drawing does not say for sure in which unit it is. {its} was taken.");
+    let row = format!("Check the unit: {its} was taken for these sizes and sketches");
+    let more = "If it is wrong, open the drawing again and choose its Unit. Each size says so in Parameters.";
     Taken {
         unit,
         from: "default",
         doubt: Some(text),
-        told: None,
+        told: Some([row, more.into()]),
     }
 }

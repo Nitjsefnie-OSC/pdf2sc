@@ -122,7 +122,7 @@ fn gap(a: &[f64; 4], b: &[f64; 4]) -> f64 {
 }
 
 /// Whether the marks of a size are at places of this shape: a length at two of its ends, a round at its arc.
-fn at_places(s: &Given, shape: &Heap) -> bool {
+pub fn at_places(s: &Given, shape: &Heap) -> bool {
     match s.points.as_slice() {
         &[p, q] => {
             let k = usize::from(!near(p[1], q[1], 0.05));

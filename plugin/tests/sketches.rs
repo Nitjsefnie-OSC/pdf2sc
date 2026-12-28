@@ -5,7 +5,7 @@ mod common;
 
 use common::sheet::{Drawing, across, box_of, down, one_view};
 use common::{draw, set};
-use pdf2sc_plugin::file::read;
+use pdf2sc_plugin::file::{Dash, LineKind, New, read};
 use pdf2sc_plugin::sketches::{Sketches, title};
 use serde_json::{Value, json};
 
@@ -89,6 +89,73 @@ fn a_view_in_another_scale_is_marked() {
     let all = views(&sheet.file());
     is(&all[0], true, [100.0, 60.0]);
     is(&all[2], false, [40.0, 20.0]);
+}
+
+/// The size of a hidden edge of the front view stands nearer to the detail, and at no place of it. It says nothing about its scale.
+#[test]
+fn a_size_of_another_view_does_not_make_a_detail_sure() {
+    let mut sheet = block();
+    sheet.solid.extend(box_of(560.0, 400.0, 720.0, 480.0));
+    sheet.sizes.push(across(10.0, 440.0, 480.0, 450.0));
+    let all = views(&sheet.file());
+    is(&all[0], true, [100.0, 60.0]);
+    is(&all[2], false, [40.0, 20.0]);
+    // One that is at its places does.
+    sheet.sizes.push(across(40.0, 560.0, 720.0, 500.0));
+    is(&views(&sheet.file())[2], true, [40.0, 20.0]);
+    // And one beside a view speaks against it, wherever its ends are.
+    let mut sheet = block();
+    sheet.sizes.push(down(10.0, 200.0, 220.0, 660.0));
+    is(&views(&sheet.file())[1], false, [20.0, 60.0]);
+}
+
+/// The sizes agree with their lines in a wrong unit too.
+#[test]
+fn no_view_is_sure_while_nobody_has_said_the_unit() {
+    let mut file = block().file();
+    for (from, sure) in [
+        ("person", true),
+        ("drawing", true),
+        ("default", false),
+        ("last_time", false),
+    ] {
+        file["drawing"]["unit_from"] = json!(from);
+        let all = views(&file);
+        is(&all[0], sure, [100.0, 60.0]);
+        is(&all[1], sure, [20.0, 60.0]);
+        let unsure = sketches(&file).unwrap().unsure();
+        assert_eq!(unsure, if sure { 0 } else { 2 }, "{from}");
+    }
+    // A file from before the field.
+    let drawing = file["drawing"].as_object_mut().unwrap();
+    drawing.remove("unit_from");
+    is(&views(&file)[0], false, [100.0, 60.0]);
+}
+
+/// The importer hands over all lines of a page. Without a limit these would be compared with each other for minutes.
+#[test]
+fn a_view_full_of_dashed_lines_is_no_sketch_and_ends_soon() {
+    let with = |n: u32| {
+        let text = block().file().to_string();
+        let mut file = read(text.as_bytes()).ok().unwrap();
+        let at = |i: u32| {
+            let (x, y) = (f64::from(i % 300), f64::from(i / 300));
+            [110.0 + 1.2 * x, 110.0 + y, 110.7 + 1.2 * x, 110.0 + y]
+        };
+        let kind = |width, dash, lines| LineKind {
+            width,
+            dash,
+            lines,
+            arcs: Vec::new(),
+        };
+        let dashed = kind(0.7, Dash::Dash, (0..n).map(at).collect());
+        file.drawing.lines = New::says(vec![kind(1.4, Dash::None, block().solid), dashed]);
+        Sketches::new(&file).unwrap()
+    };
+    assert_eq!(with(3000).count(), 2);
+    let left = with(60_000).features(5);
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0]["name"], "View 2 (no part)");
 }
 
 #[test]

@@ -6,16 +6,17 @@ use crate::build::given::{Turn, groups};
 use crate::build::heaps::{Heap, heaps, line_up, numbered};
 use crate::build::page::{Arc, Group, Line, P, bounds, circle, dist, outlines};
 use crate::build::pictures::is_picture;
-use crate::build::views::{marks, owners};
+use crate::build::views::{at_places, marks, owners};
 use crate::build::{Given, frame::without_frame, scale::scale};
 use crate::file::{Drawing, File, Kind, PageUnit};
 use crate::short;
+use crate::unit::is_known;
 use serde_json::{Value, json};
 
 /// The first words of a design without a part.
 pub const NO_PART: &str = "NOT A FINISHED PART";
 const CHECK: &str = "check this: ";
-/// More lines than this in the outlines are a picture or an engraving.
+/// More lines than this in the outlines, or in one view with its dashed ones, are a picture or an engraving.
 const MOST: usize = 4000;
 /// Points of the page: ends that are one corner. Files round their places, and an outline with gaps encloses nothing.
 const CORNER: f64 = 0.1;
@@ -32,6 +33,13 @@ struct Drawn {
     /// Dashed: they are no outline.
     hidden: (Vec<Line>, Vec<Arc>),
     sure: bool,
+}
+
+impl Drawn {
+    fn many(&self) -> usize {
+        let (lines, arcs) = &self.hidden;
+        self.shape.lines.len() + self.shape.arcs.len() + lines.len() + arcs.len()
+    }
 }
 
 /// The views of a drawing, to be written as sketches.
@@ -116,16 +124,21 @@ impl Sketches {
         let known = by_sizes(&all);
         let by = known.or_else(|| scale(d)).or_else(|| by_title(d));
         let by = by.filter(|by| by.is_finite() && *by > 0.0).unwrap_or(POINT);
-        // A view can have a scale of its own: only its sizes show that it has not, or those of a view in line with it.
+        // A view can have a scale of its own: only its sizes show that it has not, or those of a view in line with it. A size
+        // whose ends are at no place of the view can be one of another view: it speaks against the scale, never for it.
         let mut votes = vec![(0, 0); shapes.len()];
         for one in &all {
             let its = sizes.iter().find(|s| s.size == one.0);
             if let Some(&[i]) = its.map(|s| owners(s, &shapes)).as_deref() {
-                votes[i].0 += usize::from(fits(by, one));
-                votes[i].1 += 1;
+                let fits = fits(by, one);
+                let its = its.is_some_and(|s| at_places(s, &shapes[i]));
+                votes[i].0 += usize::from(fits && its);
+                votes[i].1 += usize::from(!fits || its);
             }
         }
-        let own = |i: usize| known.is_some() && votes[i].0 > 0 && 2 * votes[i].0 > votes[i].1;
+        // In a wrong unit the sizes agree with each other just as well.
+        let known = known.is_some() && is_known(file);
+        let own = |i: usize| known && votes[i].0 > 0 && 2 * votes[i].0 > votes[i].1;
         let sure = |i: usize| {
             let beside = |k: usize| own(k) && line_up(&shapes[k].bounds, &shapes[i].bounds);
             own(i) || votes[i].1 == 0 && (0..shapes.len()).any(beside)
@@ -149,8 +162,14 @@ impl Sketches {
                 shape,
                 sure,
             })
+            .filter(|v| v.many() <= MOST)
             .collect();
         (!views.is_empty()).then_some(Sketches { views, by, page })
+    }
+
+    /// For a drawing that speaks against its unit, or does not name it: then no view is sure.
+    pub fn doubt(&mut self) {
+        self.views.iter_mut().for_each(|v| v.sure = false);
     }
 
     pub fn count(&self) -> usize {

@@ -75,6 +75,13 @@ impl StandIn {
             staged: 0,
         }
     }
+
+    /// From now on it makes a part with two bodies, which is never the one of the drawing.
+    pub fn is_another(&mut self) {
+        let one = self.measured["bodies"][0].clone();
+        let bodies = self.measured["bodies"].as_array_mut();
+        bodies.expect("bodies").push(one);
+    }
 }
 
 impl Host for StandIn {

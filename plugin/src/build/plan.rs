@@ -2,6 +2,7 @@
 //! opened, so that the person reads it before anything is built.
 //! Provenance: original code.
 
+use super::alike::level;
 use super::aside::said_aside;
 use super::beside::beside_the_views;
 use super::beyond::no_line_beyond;
@@ -212,6 +213,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             (draft, section)
         }
         None => {
+            assumed.extend(level(&mut views, &all));
             let told;
             (sizes, told) = placed(&views, &all, by)?;
             assumed.extend(told);

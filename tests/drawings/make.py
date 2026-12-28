@@ -358,9 +358,9 @@ def worded():
 
 DRAWINGS = {"01-plate": plate, "02-bracket": bracket, "03-shaft": shaft, "04-tolerances": tolerances, "05-angles": angles, "06-turned": turned,
             "07-printed-smaller": printed, "08-details": details, "09-lying": lying, "10-two-units": two_units, "11-no-scale": no_scale, "12-crowded": crowded, "13-apart": apart, "14-words": worded,
-            "15-shop-sheet": lambda: shop.draw(Sheet, title, (O, DEG, DOWN, CBORE)), "16-sign-apart": lambda: signs.apart(Sheet, title), "17-letter-for-sign": lambda: signs.letter(Sheet, title), "18-both-units": lambda: signs.both(Sheet, title)}
+            "15-shop-sheet": lambda: shop.draw(Sheet, title, (O, DEG, DOWN, CBORE)), "16-sign-apart": lambda: signs.apart(Sheet, title), "17-letter-for-sign": lambda: signs.letter(Sheet, title), "18-both-units": lambda: signs.both(Sheet, title), "19-parts-list": lambda: signs.listed(Sheet, title)}
 # What the page must say about the scale: [state, unit].
-SCALES = {"07-printed-smaller": ["differ", "inch"], "11-no-scale": ["lines", None], "18-both-units": ["lines", "mm"]}
+SCALES = {"07-printed-smaller": ["differ", "inch"], "11-no-scale": ["lines", None], "18-both-units": ["lines", "mm"], "19-parts-list": ["lines", "inch"]}
 INCHES = {"02-bracket", "03-shaft", "10-two-units", "15-shop-sheet"}
 STYLES = {
     "filled arrows": {"arrows": "fill"}, "open arrows": {"arrows": "open"}, "slashes": {"arrows": "slash"}, "short and wide arrows": {"arrows": "wide"},
@@ -389,7 +389,7 @@ def write(out):
     for name, draw in DRAWINGS.items():
         s = draw()
         (out / f"{name}.pdf").write_bytes(s.pdf())
-        truth[name] = {"about": " ".join((draw.__doc__ or getattr(signs, {"16": "apart", "17": "letter", "18": "both"}.get(name[:2], ""), shop.draw).__doc__).split()), "scale": SCALES.get(name, ["differ" if s.printed != 1 else "agree", "inch" if name in INCHES else "mm"]), "sizes": s.sizes}
+        truth[name] = {"about": " ".join((draw.__doc__ or getattr(signs, {"16": "apart", "17": "letter", "18": "both", "19": "listed"}.get(name[:2], ""), shop.draw).__doc__).split()), "scale": SCALES.get(name, ["differ" if s.printed != 1 else "agree", "inch" if name in INCHES else "mm"]), "sizes": s.sizes}
     # One line for each size, so that a person can compare it with the drawing.
     lines = lambda sizes: ",\n".join("   " + json.dumps(s, ensure_ascii=False) for s in sizes)
     parts = [f' "{name}": {{\n  "about": {json.dumps(t["about"])},\n  "scale": {json.dumps(t["scale"])},\n  "sizes": [\n{lines(t["sizes"])}\n  ]\n }}' for name, t in truth.items()]

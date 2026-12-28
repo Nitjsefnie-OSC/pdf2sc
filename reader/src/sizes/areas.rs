@@ -7,6 +7,7 @@ use super::geometry::{Area, holds};
 use super::ground::Ground;
 use super::letters::upper;
 use super::marks::{at_check, at_surface, in_circle, in_hexagon, stacked_scale};
+use super::parts::in_parts;
 use super::pattern::patterns;
 use super::run::Run;
 use super::said::{Said, scale_of};
@@ -131,7 +132,7 @@ fn why(
     i: usize,
     parts: &Parts,
     at: Point,
-    scale: bool,
+    [scale, listed]: [bool; 2],
 ) -> Option<Why> {
     let r = &runs[i];
     let digits = |more: &str| {
@@ -149,6 +150,8 @@ fn why(
         } else {
             Why::Table
         }
+    } else if listed {
+        Why::Table
     } else if parts.at_edge(at) {
         Why::Zone
     } else if r.frame.as_ref().is_some_and(|f| f.cells() > 1) {
@@ -173,6 +176,7 @@ pub fn sheet_of(ground: &Ground, runs: &[Run]) -> Sheet {
     let turn = [way.cos(), way.sin()];
     let parts = parts(runs, ground, turn);
     let stacked = stacked_scale(ground, runs);
+    let listed = in_parts(runs);
     let mut found: Vec<(Said, Point, bool, bool)> = Vec::new();
     let mut others = Vec::new();
     for (i, r) in runs.iter().enumerate() {
@@ -186,7 +190,14 @@ pub fn sheet_of(ground: &Ground, runs: &[Run]) -> Sheet {
             said.filter(|_| in_title || label)
                 .map(|s| (s, at, in_title, label)),
         );
-        others.push(why(ground, runs, i, &parts, at, is_scale));
+        others.push(why(
+            ground,
+            runs,
+            i,
+            &parts,
+            at,
+            [is_scale, listed.contains(&i)],
+        ));
     }
     let sheet = Sheet {
         others,

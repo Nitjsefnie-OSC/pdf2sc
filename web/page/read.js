@@ -246,7 +246,7 @@ export function readPage(given, page) {
     return x > r.x0 - r.size && x < r.x1 + r.size && y > r.low - 0.6 * r.size && y < r.high + 0.6 * r.size;
   });
   if ([...others.values()].includes("table")) noCells(pairsOf(found, near, textsAt).pairs, others);
-  const sayings = runs.map((r) => r.text).filter((t) => !/^\[/.test(t));
+  const sayings = runs.map((r) => r.text).filter((t) => !/^\[/.test(t)).map(tidy);
   const take = (list, u) => {
     const all = list.filter((r) => !others.has(r)).map((r) => ({ r, reads: bracketed(r, readRun(r, u)), sheet: sheet.scale ?? { of: 1, to: 1 } }));
     const read = all.filter((i) => i.reads && !i.r.nil).map((i) => ({ ...i, main: i.reads[0] }));

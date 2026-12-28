@@ -64,6 +64,7 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
 - **What it assumes is said, and you can change it.** Before you build and again in the result stands a line that begins with "Assumed":
   - **A thread without a drill** (`4X #4-40 UNC-2B THRU`) gets the usual tap drill, for 75 % of the thread, from [two public tables](decisions/62-tap-drill.md). Its parameter is named after the thread: `thread_4_40_drill`. For another drill write it into the note on the web page (`#4-40 THRU, .0935 DRILL`), or change the parameter, before or after you build. A drill in the note has to lie between the core and the outside of its thread, and a thread that is not in the table needs its drill in the note; else it is a question. `4X` in the note says how many holes it is for. The holes on the drawing have to be as large as the thread can be: at its drill, its core or its outside. If a hole with a size and one without can both have the thread, it asks which one. The thread itself is not cut: the hole has the size of the drill.
   - **`TYP`** counts for all equal rounds of its view that have no size of their own.
+  - **Rounds that are drawn almost alike** count as equal when `TYP` or a count at one of them says so, because some files round their places. A count has to be exactly the number of such rounds, none of them may have another size, also not one for reference, and the largest and the smallest may differ by no more than 3 %. So this rule never takes R5 and R5.2 for one. Rounds less than 0.12 points apart on the paper always count as equal: on a sheet of 1:5 that is also R5 and R5.2.
   - **A round without a mark on the drawing** goes to the round that it fits, if there is only one. If more fit, it is a question.
   - **`2X` at one of two equal places** counts for the other one, when there are exactly as many as it says. If there are more or fewer, it is a question, also when each place has its size.
   - **A hole without `THRU` or a depth** goes through when another view shows both of its walls from face to face, and no other hole, slot or window can have drawn one of them. Else it is a question.
@@ -152,11 +153,11 @@ CI packs the plugin once, on Linux, and tries this one file on Windows and macOS
 
 ### The importer: a PDF opens in SolidCraft
 
-**In no release yet, and not tried in SolidCraft's window.** `plugin/importer` is to become the one plugin of pdf2sc: its name is `pdf2sc`, its id `pdf2sc-open`. A PDF from a CAD program that you open or drop on the window becomes a new design, never a part of an open one, with **the part** in its true size and its sizes as parameters.
+**In no release yet.** `plugin/importer` is to become the one plugin of pdf2sc: its name is `pdf2sc`, its id `pdf2sc-open`. A PDF from a CAD program that you open or drop on the window becomes a new design, never a part of an open one, with **the part** in its true size and its sizes as parameters.
 
 1. Open the PDF. SolidCraft shows a form.
 2. When the drawing does not say how thick a plate is, type its **Thickness**, such as `10 mm` or `3/8 in`. When a hole is meant to be in the middle and no size says so, tick **In the middle**. Else change nothing.
-3. Press **Open file**. When an answer is missing, or the thickness does not fit the depth of a hole, there is no part, and the first line of the report says so.
+3. Press **Open**. When an answer is missing, or the thickness does not fit the depth of a hole, there is no part, and the first line of the report says so.
 
 - **Nobody has checked the part then, and the report says so.** A doubtful size has its likelier value, and its comment in **Parameters** begins with "check this:" and the reason. The report has a row for each, with its value and what to check. Compare the part with the sheet before anybody cuts metal.
 - **What stands on the sheet and is not used is in the report too:** a note such as BREAK ALL EDGES, a general tolerance that is not clear, a loose tolerance, a dimension line without a number. Each row is one short message. What can never matter for the part is not in it: the name of a section, who drew the sheet, its frame.
@@ -185,4 +186,10 @@ What was decided: [how a PDF is read](decisions/166-open-a-pdf.md), also about t
 
 ### Not tested
 
-These tests run without a window. How the form and the table look, and the right to a folder for one run, were not tested in the window of SolidCraft yet.
+These tests run without a window. On 2026-12-28 the importer was tried by hand in the window of SolidCraft 0.75.0 on Windows, with no other plugin installed: **File > Open** with the [plate](../tests/drawings/01-plate.pdf) and the bracket, and the [shop sheet](../tests/drawings/15-shop-sheet.pdf) dropped on the window. The form came each time. The shop sheet became its part without an answer; the plate did after its thickness was typed and **In the middle** was ticked; the bracket has no size for one place, and the report says where to look. What confused is in [#211](https://github.com/mkinney/pdf2sc/issues/211).
+
+![The report after the plate was opened](window-report.png)
+
+![The shop sheet, dropped on the window](window-shop-sheet.png)
+
+Not tried in a window: macOS and Linux, other plugins installed beside it, a file saved by the web page, and the right to a folder for one run.

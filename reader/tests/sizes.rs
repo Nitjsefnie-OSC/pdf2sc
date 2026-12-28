@@ -102,6 +102,46 @@ fn a_fit_with_its_limits_is_no_diameter() {
     assert!(one(&alone, "Ø7").told[0].contains("before this number: n7."));
 }
 
+/// Limits in brackets are limits of the fit too. Both limits of a fit n are more than 0: with others the n is a Ø (#197).
+#[test]
+fn the_letter_n_is_no_fit_with_a_limit_of_zero_or_less() {
+    let beside =
+        |t: &str| read(&(length("30", 50.0, 180.0, 300.0) + &text(&format!("n{t}"), 215.0, 183.0)));
+    for fit in [
+        "6 +0.028/+0.015",
+        "6 \\(+0.028/+0.015\\)",
+        "6 TYP \\(+0.028 +0.015\\)",
+    ] {
+        let all = beside(fit);
+        let round = all.sizes.iter().any(|s| s.kind == Kind::Diameter);
+        assert!(!round, "n{fit}: {all:#?}");
+    }
+    for (more, upper, lower) in [
+        ("20 \\2610.1", 0.1, -0.1),
+        ("20 +0.1/-0.2", 0.1, -0.2),
+        ("20 +0.1 0", 0.1, 0.0),
+    ] {
+        let all = beside(more);
+        let hole = one(&all, "Ø20");
+        let limits = hole.tolerance.map(|t| (t.upper, t.lower));
+        assert_eq!(limits, Some((upper, lower)), "n{more}: {hole:?}");
+        assert!(hole.doubts.contains(&Doubt::LetterN) && !hole.sure());
+    }
+}
+
+/// ½ is a number as 1/2 is, behind a sign that is a text and behind a drawn one (#197).
+#[test]
+fn a_fraction_in_one_letter_has_its_sign() {
+    let slash = "169 195.2 m 173 204.8 l S\n";
+    let drawn = arm(100.0, 200.0, 12.0) + &round(171.0, 200.0, 3.1) + slash;
+    let sign = leader("\\330", 100.0, 200.0, 3.0);
+    for (sign, at) in [(sign, 164.0), (drawn, 185.0)] {
+        let all = read(&(sign + &text("\\275", at, 196.5)));
+        assert_eq!(one(&all, "Ø1/2").kind, Kind::Diameter);
+        others_are_sure(&all);
+    }
+}
+
 /// The unit at a number wins over the one of the sheet, and the other number is a check (#125).
 #[test]
 fn of_two_units_the_one_of_the_sheet_is_taken() {
@@ -189,6 +229,71 @@ fn a_text_that_is_seen_in_part_is_never_sure() {
     let (lines, letters) = number.split_at(number.find("BT").unwrap());
     let all = read(&format!("{lines}q 0 0 101 400 re W n {letters}Q\n"));
     assert!(!all.sizes.iter().any(|s| s.text == "40" && s.sure()));
+}
+
+/// The unit in words, also as IN, and of two units the one that does not stand in brackets (#135).
+#[test]
+fn a_unit_is_named_in_these_words() {
+    let named = |words: &str| {
+        let content = length("100", 60.0, 340.0, 200.0) + &text(words, 60.0, 60.0);
+        sizes_of(&with(&content)).unit
+    };
+    for words in [
+        "UNITS: IN",
+        "DIMENSIONS \\(IN\\)",
+        "DIMENSIONS IN IN.",
+        "DIMENSIONS ARE IN INCHES [MM]",
+        "DIMENSIONS ARE IN INCHES, DIMENSIONS IN BRACKETS ARE IN MILLIMETERS",
+        "UNITS:  IN",
+        "DIMENSIONS ARE IN \\(INCHES\\)",
+        "UNITS: IN \\(INCHES\\)",
+        "UNITS: IN [MM]",
+        "DIMENSIONS \\(INCHES\\) [MM]",
+        "DIMENSIONS ARE IN INCHES UNLESS SHOWN IN BRACKETS",
+        "DIMENSIONS ARE IN INCHES - DIMENSIONS IN PARENTHESES ARE FOR REFERENCE",
+        "DIMENSIONS ARE IN INCHES \\(DIMENSIONS IN BRACKETS ARE MILLIMETERS\\)",
+        "\\(DIMENSIONS IN BRACKETS ARE MILLIMETERS\\) DIMENSIONS ARE IN INCHES",
+    ] {
+        assert_eq!(named(words), Some(Unit::Inch), "{words}");
+    }
+    for words in ["DIMENSIONS IN MM [INCH]", "ALL DIMENSIONS IN [MM]"] {
+        assert_eq!(named(words), Some(Unit::Mm), "{words}");
+    }
+    for words in [
+        "ALL DIMENSIONS SHOWN IN VIEW A",
+        "DIMENSIONS IN BRACKETS ARE MILLIMETERS",
+        "BORE AS SHOWN, 2 IN IN DEPTH",
+    ] {
+        assert_eq!(named(words), None, "{words}");
+    }
+}
+
+/// Numbers in rows of cells, or before the words of a list that is numbered from below (#135).
+#[test]
+fn numbers_of_notes_and_parts_are_no_sizes() {
+    let rows = |x: f64, rows: &[[&str; 2]]| -> String {
+        let row = |(i, [a, b]): (usize, &[&str; 2])| {
+            let y = 200.0 - 16.0 * i as f64;
+            text(a, 60.0, y) + &text(b, x, y)
+        };
+        rows.iter().enumerate().map(row).collect()
+    };
+    let notes = rows(82.0, &[["2.", "PAINT"], ["1.", "10 PLACES"]]);
+    let one_note =
+        text("NOTES: UNLESS OTHERWISE SPECIFIED", 60.0, 216.0) + &text("1.", 60.0, 200.0);
+    let one_note = one_note + &text("DEBURR .010", 82.0, 200.0);
+    let parts = rows(
+        130.0,
+        &[["QTY", "PART NO"], ["1", "91251"], ["2", "10.250"]],
+    );
+    for more in [notes, one_note, parts] {
+        let all = read(&more);
+        assert_eq!(all.sizes.len(), 2, "{:#?}", all.sizes);
+        others_are_sure(&all);
+    }
+    // Without such a head they may be sizes.
+    let all = read(&rows(130.0, &[["PART", "SEE"], ["1", "91251"]]));
+    assert!(all.sizes.iter().any(|s| s.text == "91251"));
 }
 
 #[test]

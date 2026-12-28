@@ -8,7 +8,7 @@ use super::ground::Ground;
 use super::level::{cut, zeros};
 use super::sign::{AWAY, Sign, sign_in};
 use super::stack::stack;
-use super::words::{lone_letters, sign_before};
+use super::words::{is_number, lone_letters, sign_before};
 use crate::shapes::Point;
 
 /// One of the texts that a run was put together from.
@@ -283,9 +283,7 @@ fn first(ground: &Ground, r: &mut Run, spans: &[Span]) {
         let start = posts(ground, r, from, x0).into_iter().fold(from, f64::max);
         sign_in(ground, r, start, x0 + 0.1 * r.size)
     };
-    let number = r
-        .text
-        .starts_with(|c: char| c.is_ascii_digit() || matches!(c, '.' | ',' | '('));
+    let number = r.text.starts_with('(') || is_number(&r.text);
     let before = if number {
         sign(r, 0.0, r.x0)
     } else {

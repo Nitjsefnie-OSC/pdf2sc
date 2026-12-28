@@ -2,7 +2,7 @@
 //! Provenance: original code.
 
 use pdf2sc_page::answer::answer;
-use pdf2sc_page::here::{HERE, here};
+use pdf2sc_page::here::{HERE, WHICH_VIEWS_SINCE, here, which_views};
 use pdf2sc_plugin::build::views::{NO_LINE_UP, SMALL_SHAPE};
 use pdf2sc_plugin::file::read;
 use pdf2sc_plugin::{part, table};
@@ -132,16 +132,37 @@ fn what_is_no_file_for_the_plugin_is_said_too() {
     assert_eq!(asked(&file), json!({"state": "open", "open": 0}));
 }
 
-/// The views of one part are chosen in SolidCraft (#102). The page has no such field, so it says where the field is.
+/// The views of one part are chosen in SolidCraft (#102), and the page must not send anybody to a field that no released
+/// plugin has.
 #[test]
-fn which_views_are_meant_is_said_in_solidcraft() {
+fn the_field_for_the_views_is_named_only_when_a_release_has_it() {
     for rule in [NO_LINE_UP, SMALL_SHAPE, "two views on the same side"] {
         let words = here(rule);
         assert!(
-            words.contains("when you open it in SolidCraft, type") && !words.contains("again"),
+            words.ends_with(&which_views(WHICH_VIEWS_SINCE)),
             "{rule}: {words}"
         );
     }
+    let now = which_views(None);
+    assert!(now.contains("is not released yet") && !now.contains("Which views"));
+    let later = which_views(Some("7.8.9"));
+    assert!(later.contains("type the numbers of the views of the part into \"Which views\""));
+    assert!(later.contains("needs the plugin 7.8.9 or newer"));
+}
+
+/// The oldest version in the change log that names the field is the one that the page names, once it has a date.
+#[test]
+fn the_version_with_that_field_is_the_one_of_the_change_log() {
+    let log = include_str!("../../CHANGELOG.md").replace('\r', "");
+    let versions: Vec<&str> = log.split("\n## ").skip(1).collect();
+    let names_it = |v: &&&str| v.contains("**Which views**");
+    let first = versions.iter().rfind(names_it).unwrap();
+    let (version, date) = first.lines().next().unwrap().split_once(" - ").unwrap();
+    let released = (date != "not released").then_some(version);
+    assert_eq!(
+        WHICH_VIEWS_SINCE, released,
+        "set WHICH_VIEWS_SINCE in page/src/here.rs"
+    );
 }
 
 /// Every rule of the plugin that has advice: none of it sends the person to where they are already, and each rule that

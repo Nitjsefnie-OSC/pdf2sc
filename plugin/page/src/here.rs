@@ -57,16 +57,28 @@ pub const HERE: &[(&str, &str)] = &[
         "a size for another number of holes",
         "Which holes have which size? Say in step 2 how many times each size is there.",
     ),
-    (NO_LINE_UP, WHICH_VIEWS),
-    ("two views on the same side", WHICH_VIEWS),
+    (NO_LINE_UP, ONE_PART),
+    (SAME_SIDE, ONE_PART),
     (
         SMALL_SHAPE,
-        "Is it a view of the part, or a mark of the sheet? A view has to stand in line with another one. When it is only a mark, save the file, and when you open it in SolidCraft, type the numbers of the other views into \"Which views\".",
+        "Is it a view of the part, or a mark of the sheet? A view has to stand in line with another one.",
     ),
 ];
 
-/// The views are chosen in the plugin, not on the page (#102).
-const WHICH_VIEWS: &str = "Which views belong to the part? Save the file, and when you open it in SolidCraft, type their numbers into \"Which views\", such as 1, 3. The plugin takes one part at a time, without pictures and without details in another scale.";
+const SAME_SIDE: &str = "two views on the same side";
+const ONE_PART: &str = "Which views belong to the part? The plugin takes one part at a time, without pictures and without details in another scale.";
+
+/// The first released plugin that has the field "Which views" (#102), such as `Some("0.2.0")`; `None` while no release has
+/// it. The page is public with each merge and the plugin is not. A test compares this with the plugin's CHANGELOG.md.
+pub const WHICH_VIEWS_SINCE: Option<&str> = None;
+
+/// How the views of one part are chosen: in the plugin, not on the page. `since`: see `WHICH_VIEWS_SINCE`.
+pub fn which_views(since: Option<&str>) -> String {
+    match since {
+        None => "You cannot choose the views in the plugin that is released now. The next version has a field for it, and is not released yet.".into(),
+        Some(version) => format!("Save the file, and when you open it in SolidCraft, type the numbers of the views of the part into \"Which views\", such as 1, 3. This needs the plugin {version} or newer."),
+    }
+}
 
 /// A text of the plugin without the way to the page.
 pub fn on_the_page(text: &str) -> String {
@@ -75,6 +87,9 @@ pub fn on_the_page(text: &str) -> String {
 
 pub fn here(rule: &str) -> String {
     match HERE.iter().find(|(r, _)| *r == rule) {
+        Some((_, words)) if [NO_LINE_UP, SAME_SIDE, SMALL_SHAPE].contains(&rule) => {
+            format!("{words} {}", which_views(WHICH_VIEWS_SINCE))
+        }
         Some((_, words)) => (*words).into(),
         None => on_the_page(advice(rule)),
     }

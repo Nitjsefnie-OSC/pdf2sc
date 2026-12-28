@@ -18,7 +18,9 @@ The same as when SolidCraft opens the PDF itself ([168](168-pdf-to-part.md#what-
 
 **What is asked, one question at a time:** the unit, when nothing on the drawing names it; the thickness of a part with one view; how the views stand, when it makes a difference; whether a hole goes through; a place that no size gives, with a line on the drawing from where to where, and what its lines measure.
 
-The page never says that the drawing does not say something: it can only say that it did not find it. When a text speaks of a thickness, the question repeats it, and the person types the number.
+The page never says that the drawing does not say something: it can only say that it did not find it. When a text speaks of a thickness, the question repeats it, and the person types the number. It repeats the material too when that has a number in it, such as `12 PLATE`.
+
+A hole on the drawing that is as deep as the typed thickness, or deeper, makes no part: the page names both numbers, and opens the thickness first.
 
 **What is drawn in the middle** is asked too, with one press. [90](90-what-follows.md) says that to look centered is nothing, and that stays: only the "yes" of the person puts the word `CENTERED` beside the size.
 

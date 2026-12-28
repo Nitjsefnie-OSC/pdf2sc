@@ -13,7 +13,7 @@ use super::look_thread::threaded;
 use super::num::Num;
 use super::outer::{Loop, outer_loop};
 use super::page::{Arc, P, View};
-use super::places::{Round, Solver};
+use super::places::{AGREE, Round, Solver};
 use super::sheet::Section;
 use super::sides::{READ, roles, runs, toward};
 use super::steps::{Cut, How, Script};
@@ -351,12 +351,26 @@ impl Prism<'_> {
             return Ok(Cut::Through([low, high]));
         };
         let sign = toward(self.solver.views[view].role).1;
-        let end = if sign > 0.0 { &high } else { &low }.clone();
+        let (end, far) = if sign > 0.0 {
+            (high.clone(), &low)
+        } else {
+            (low.clone(), &high)
+        };
         let top = match face {
             Some(face) => self.solver.place(face.view, face.k, face.at)?.1,
             None => end.clone(),
         };
         let floor = top.sub(&depth.times(sign));
+        if sign * (floor.value - far.value) < AGREE {
+            // The sheet has both numbers: one of them is wrong, or the hole goes through.
+            let about = format!(
+                "thickness {}, but the hole {} says {}: a hole that ends in the part is less deep than the part is thick",
+                high.sub(&low).text(),
+                given.name(),
+                depth.text()
+            );
+            return Err(stop("sizes that do not add up", &about));
+        }
         floors.push(Floor {
             view,
             share: (floor.value - low.value) / (high.value - low.value),

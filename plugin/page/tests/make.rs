@@ -109,6 +109,22 @@ fn a_place_that_is_missing_is_asked_with_its_two_ends() {
     assert_eq!(turned["points"][1], json!([200.0, 220.0]), "{turned}");
 }
 
+/// The page names both numbers, and the thickness that was typed is the size to look at first.
+#[test]
+fn a_thickness_that_the_depth_of_a_hole_contradicts_makes_no_part() {
+    let mut file = answered();
+    common::depth(&mut file, "30 DEEP", 2);
+    let cannot = said(&file);
+    is(&cannot, "cannot", "sizes that do not add up");
+    let about = cannot["about"].as_str().unwrap();
+    let both = "thickness 8, but the hole Ø10 says 30 DEEP: ";
+    assert!(about.starts_with(both), "{about}");
+    assert_eq!(cannot["sizes"], json!([3, 2, 4]));
+    let advice = cannot["advice"].as_str().unwrap();
+    assert!(!advice.is_empty() && !advice.contains("web page"));
+    assert!(!save(&asked(&file), &[]).starts_with(b"PK"));
+}
+
 #[test]
 fn a_size_that_does_not_fit_makes_no_part() {
     let mut file = answered();

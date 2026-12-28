@@ -244,6 +244,33 @@ await test("a text that no size has stands beside the button", PHONE, async (h) 
     } else assert.equal(now, "can", name);
     if (["thick-1", "holes-1"].includes(name)) await h.picture(name);
   }
+  for (const [i, words] of JSON.parse(await readFile(join(h.out, "materials.json"), "utf8")).entries()) {
+    await h.choose(join(h.out, `material-${i + 1}.pdf`));
+    await h.until(`${h.id("view")}.inert`);
+    assert.match(await settled(h), new RegExp(`(?:The material on the drawing|On the drawing stands): "[^"]*${words}"\\.$`));
+  }
+  await fits(h, "the last one");
+});
+
+await test("a thickness that a hole contradicts", PHONE, async (h) => {
+  await python(h, "web/tests/unused.py");
+  for (const deep of [30, 10]) {
+    await h.choose(join(h.out, `deep-${deep}.pdf`));
+    await h.until(`${h.id("view")}.inert`);
+    const now = await settled(h);
+    assert.match(now, /^How thick is the part\?/);
+    await h.type("make-value", "10");
+    await h.run(`${h.id("make-form")}.requestSubmit()`);
+    assert.match(await settled(h, now), new RegExp(`^No part can be made from this drawing yet: sizes that do not add up \\(thickness 10, but the hole Ø12 says .*${deep}.*: `));
+    assert.equal(await visible(h, "make-save"), false);
+    await h.picture(`deep-${deep}`);
+  }
+  // The button leads to the number that was typed, and a right one makes the part.
+  await h.click("make-to-size");
+  assert.equal(await h.run(`${h.id("value")}.value`), "10");
+  await h.type("value", "40");
+  await h.click("add");
+  await h.until(`${h.id("make-said")}.textContent === "The part: 100 x 60 x 40 mm"`);
   await fits(h, "the last one");
 });
 

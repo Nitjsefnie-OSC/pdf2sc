@@ -5,7 +5,8 @@
 use super::given::Note;
 use super::look_thread::shown_as;
 use super::num::Num;
-use super::page::{Group, TOUCH, View, circle, dist, near};
+use super::page::{Arc, Group, TOUCH, View, circle, dist, near};
+use super::round_sizes::ONLY_DASHED;
 use super::threads::Thread;
 use super::unplaced::{drill_told, marks, tapped};
 use super::{Given, Res, measured, stop};
@@ -58,6 +59,17 @@ fn ends(groups: &[Group], view: &View, [x, y]: [f64; 2], r: f64) -> Vec<f64> {
 impl<'a> Diameters<'a> {
     pub fn new(groups: &[Group], side: &View, sizes: &'a [Given], alone: bool) -> Res<Self> {
         let middle = (side.y0 + side.y1) / 2.0;
+        // A plate with a hole from behind has no round edge either, and it is no turned part.
+        let dashed = |s: &&Given| {
+            let round = circle(&s.points).filter(|_| alone && s.kind == Kind::Diameter);
+            round.is_some_and(|(c, r)| {
+                let at = |a: &Arc| dist(a.centre, c) < TOUCH && near(a.radius, r, TOUCH);
+                side.dashed_arcs.iter().any(|a| a.whole() && at(a))
+            })
+        };
+        if let Some(s) = sizes.iter().find(dashed) {
+            return Err(stop(ONLY_DASHED, &s.name()));
+        }
         let mut all: Vec<Known> = Vec::new();
         for given in sizes.iter().filter(|s| s.kind == Kind::Diameter) {
             let Some((c, on_page)) = circle(&given.points).filter(|(c, _)| near(c[1], middle, 1.0))

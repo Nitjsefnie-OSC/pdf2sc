@@ -24,7 +24,7 @@ def module(path):
 pen, sheets, example = module("tests/drawings/pen.py"), module("plugin/importer/ci/sheets.py"), module("web/example.py")
 
 
-def one_view(text=None, material="STEEL"):
+def one_view(text=None, material="STEEL", beside="THRU"):
     """A plate of 100 x 60 with a hole, and no size that says how thick it is."""
     s = pen.Sheet(size=12).view(200, 260)
     s.edge([(0, 0), (100, 0), (100, 60), (0, 60)], close=True)
@@ -33,7 +33,7 @@ def one_view(text=None, material="STEEL"):
     s.across((0, 0), (0, 60), 64, "60", 60)
     s.across((0, 0), (30, 0), -34, "30", 30)
     s.across((0, 0), (0, 20), 34, "20", 20)
-    s.leader(30, 20, 6, 45, 60, "\u00d812 THRU", 12, told="THRU")
+    s.leader(30, 20, 6, 45, 60, f"\u00d812 {beside}", 12, told=beside)
     s.frame([("TITLE", "PLATE"), ("MATERIAL", material), ("DIMENSIONS IN", "MILLIMETERS"), ("SCALE", "1:1")])
     if text:
         s.text(560, 420, text)
@@ -68,6 +68,7 @@ def on_noise(sheet, wide=3000, high=2120):
 OURS = {"a line of 60.0 mm has no number": "has no number", "the sheet has several": "another value for the same sizes",
         "1 text that nobody can see": "(1)"}
 THICK = ["THK 12", "12 THICK", "PLATE THICKNESS 12"]
+MATERIALS = ["12 PLATE", "PL 12", "STEEL 12", "AL 6061 .5 THK"]  # only the question for the thickness repeats a short one
 HOLES = ["ALL HOLES 5 DEEP", "HOLES M6 TAPPED", "BREAK ALL EDGES 1 X 45\u00b0"]
 
 
@@ -88,6 +89,11 @@ def main(out):
         put(f"holes-{i + 1}", text, with_text(text))
     put("thick-nowhere", None, one_view())
     put("nothing-more", None, sheets.with_nothing_more())
+    for i, text in enumerate(MATERIALS):
+        (out / f"material-{i + 1}.pdf").write_bytes(one_view(material=text))
+    (out / "materials.json").write_text(json.dumps(MATERIALS))
+    for deep in (10, 30):
+        (out / f"deep-{deep}.pdf").write_bytes(one_view(beside=f"X {deep} DEEP"))
     (out / "noise.pdf").write_bytes(on_noise(sheets.bar()[0]))
     (out / "unused.json").write_text(json.dumps(known))
 

@@ -45,6 +45,65 @@ fn a_hole_with_a_depth_keeps_it() {
     built(&file, "deep");
 }
 
+/// The drawing has the depth and the person has typed the thickness: when they do not go together, no part is made.
+#[test]
+fn a_hole_deeper_than_the_plate_is_refused_with_both_numbers() {
+    for text in ["30 DEEP", "8 DEEP"] {
+        let mut file = one_view(200.0);
+        placed(&mut file);
+        depth(&mut file, text, 2);
+        asked(&file, "only one view");
+        thick(&mut file, 8.0);
+        let read = pdf2sc_plugin::file::read(file.to_string().as_bytes());
+        let why = pdf2sc_plugin::build::plan::plan(&read.ok().unwrap());
+        let why = why.err().unwrap();
+        assert_eq!(why.rule, "sizes that do not add up", "{text}");
+        let both = "thickness {6}, but the hole {2} says {5}: ";
+        assert!(why.about.starts_with(both), "{}", why.about);
+        // A thicker plate has room for it.
+        file["dimensions"][6]["value"] = json!(31.0);
+        built(&file, "deep");
+    }
+}
+
+/// Two views that show no hidden line do not say it either.
+#[test]
+fn a_hole_deeper_than_a_plate_with_two_views_is_refused() {
+    let mut file = common::plate_with_lines();
+    let all = file["dimensions"].as_array().unwrap();
+    let n = all.iter().position(|d| d["about"] == "depth").unwrap();
+    file["dimensions"][n]["text"] = json!("500 DEEP");
+    asked(&file, "less deep than the part is thick");
+}
+
+/// A dashed circle is a hole from behind. The plate is no turned part because of it.
+#[test]
+fn a_dashed_circle_in_the_only_view_is_called_so() {
+    for y in [220.0, 180.0] {
+        let mut file = common::sheet();
+        let outline = common::rectangle(100.0, 100.0, 500.0, 340.0);
+        draw(&mut file, 1.4, "none", &outline, &[]);
+        draw(&mut file, 0.7, "dash", &[], &[[200.0, y, 20.0, 0.0, 360.0]]);
+        size(
+            &mut file,
+            "length",
+            100.0,
+            &[[100.0, 380.0], [500.0, 380.0]],
+            None,
+        );
+        size(
+            &mut file,
+            "length",
+            60.0,
+            &[[60.0, 100.0], [60.0, 340.0]],
+            None,
+        );
+        let round = [[220.0, y], [200.0, y + 20.0], [180.0, y]];
+        size(&mut file, "diameter", 10.0, &round, None);
+        asked(&file, "a round that only dashed lines show");
+    }
+}
+
 #[test]
 fn what_is_drawn_in_the_middle_is_a_question_until_somebody_says_it() {
     let mut file = one_view(300.0);

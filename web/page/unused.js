@@ -63,5 +63,11 @@ export function unused(result) {
   ])];
 }
 
-// The texts that speak of a thickness: THK 12, 12 THICK, T = 12.
-export const ofThickness = (result) => [...new Set((result?.others ?? []).map(({ text }) => tidy(text).trim()).filter((t) => /\d/.test(t) && /THICK|THK|(?:^|[^A-Z])T ?= ?\d/i.test(t)).map(shown))];
+// For beside the question how thick the part is. `texts` speak of it: THK 12, 12 THICK, T = 12. `material`: each one with a number,
+// since 12 PLATE says it too, and an S235 too much does no harm there.
+export function ofThickness(result) {
+  const texts = (result?.others ?? []).map(({ text }) => tidy(text).trim()).filter((t) => /\d/.test(t) && /THICK|THK|(?:^|[^A-Z])T ?= ?\d/i.test(t));
+  const { text, others = [] } = result?.title?.material ?? {};
+  const material = [text, ...others].filter((m) => m && /\d/.test(m) && !texts.some((t) => t.includes(m)));
+  return { texts: [...new Set(texts.map(shown))], material: [...new Set(material.map(shown))] };
+}

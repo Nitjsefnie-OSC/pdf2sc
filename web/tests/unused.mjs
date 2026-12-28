@@ -24,7 +24,7 @@ async function said(file) {
   const result = readPage(await content(page, pdfjs.OPS, await doc.getOptionalContentConfig()), { width, height });
   await doc.loadingTask.destroy();
   if (list) console.log(file.split("/").at(-1), JSON.stringify([unused(result), ofThickness(result)]));
-  return { all: unused(result), thick: ofThickness(result) };
+  return { all: unused(result), thick: Object.values(ofThickness(result)).flat() };
 }
 
 const here = (name) => fileURLToPath(new URL(name, import.meta.url));
@@ -37,6 +37,10 @@ for (const [name, words] of Object.entries(known)) {
   if (!words) assert.deepEqual(all, [], name);
   else if (!name.endsWith("-left")) assert.ok(all.some((t) => t.includes(words)), `${name}: ${words} is not in ${JSON.stringify(all)}`);
   assert.equal(thick.length, name.startsWith("thick-") && words ? 1 : 0, `${name}: ${thick}`);
+}
+for (const [i, words] of JSON.parse(await readFile(join(out, "materials.json"), "utf8")).entries()) {
+  const { thick } = await said(join(out, `material-${i + 1}.pdf`));
+  assert.ok(thick.length === 1 && thick[0].endsWith(words), `${words}: ${JSON.stringify(thick)}`);
 }
 
 const OWN = {

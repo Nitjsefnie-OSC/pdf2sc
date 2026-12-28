@@ -142,8 +142,9 @@ async function no() {
 function showQuestion() {
   const { what, text, choices, points } = now;
   const field = !choices.length;
-  const there = what === "thickness" ? ofThickness(app.result).map((t) => `"${t}"`).join("; ") : "";
-  $("make-question").textContent = there ? `${text} On the drawing stands: ${there}.` : text;
+  const { texts, material } = what === "thickness" ? ofThickness(app.result) : { texts: [], material: [] };
+  const quoted = (say, all) => (all.length ? ` ${say}: ${all.map((t) => `"${t}"`).join("; ")}.` : "");
+  $("make-question").textContent = `${text}${quoted("On the drawing stands", texts)}${quoted("The material on the drawing", material)}`;
   $("make-form").hidden = !field;
   $("make-label").textContent = `${what === "thickness" ? "Thickness" : "Distance"} in ${WORDS[app.work.drawing.unit]}`;
   $("make-error").textContent = "";

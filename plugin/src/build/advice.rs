@@ -2,12 +2,17 @@
 //! Provenance: original code.
 
 use super::Stop;
+use super::chamfers::{LONG_OR_MANY, OTHER_COUNT};
 use super::cut::NOT_ONE;
+use super::diameters::TOO_CLOSE;
 use super::follows::{COUNT, MIDDLE, WHICH};
 use super::look_thread::EITHER;
 use super::num::named;
+use super::round_sizes::ONE_OF_MORE;
 use super::threads::{COUNTS, NO_DEPTH, NOT_LISTED, RANGE, WORD};
 use super::unplaced::PIECES;
+use super::views::{EITHER as EITHER_VIEW, NO_LINE_UP, NOT_THERE, SMALL_SHAPE};
+use super::walls::NO_DEPTH_AT_ALL;
 
 /// What the person can do about it, by the rule.
 pub fn advice(rule: &str) -> &'static str {
@@ -26,14 +31,18 @@ pub fn advice(rule: &str) -> &'static str {
         "only one view" => {
             "How thick is it? Only a turned part can be built from one view; any other needs a second one with its size."
         }
-        "views that do not line up with one front view" => {
-            "The builder takes one part on one sheet, without details in another scale."
+        NO_LINE_UP | "two views on the same side" => {
+            "Which views belong to the part? Open the file again and type their numbers into \"Which views\", such as 1, 3. The builder takes one part at a time, without pictures and without details in another scale."
         }
         "a side that no view shows" => {
             "What does it look like from there? The views show only straight sides, and a bar with three corners or with a round side looks the same in them as a square one. The builder needs a drawing with this view."
         }
-        "a small shape that lines up with no view" => {
-            "Is it a view of the part, or a mark of the sheet? A view has to stand in line with another one. When it is only a mark, the builder cannot be told so yet: draw the part with the sizes as parameters."
+        SMALL_SHAPE => {
+            "Is it a view of the part, or a mark of the sheet? A view has to stand in line with another one. When it is only a mark, open the file again and type the numbers of the other views into \"Which views\"."
+        }
+        NOT_THERE => "Open the file again and type only numbers of this list into \"Which views\".",
+        EITHER_VIEW => {
+            "It stands about as near to the one as to the other, and the builder does not guess. Mark it on the web page closer to its own view, or delete it there when it is not for this part."
         }
         "a shape as wide as the page" => {
             "Is it a view of the part, or does it belong to the sheet? The builder cannot tell."
@@ -75,7 +84,7 @@ pub fn advice(rule: &str) -> &'static str {
             "How many holes have it? Correct the note, or how many times it is there, on the web page."
         }
         NO_DEPTH => {
-            "Does it go through? Then write THRU into the note on the web page. How deep the drill goes in a thread with a depth, the builder does not know."
+            "How deep the drill goes in a thread with a depth, the builder does not know. When the thread goes through, write THRU into the note on the web page in place of the depth."
         }
         WORD => {
             "Take the word out of the note on the web page when it changes nothing about the shape."
@@ -103,6 +112,18 @@ pub fn advice(rule: &str) -> &'static str {
             "The builder takes a section along one plane, straight through the holes that it shows."
         }
         "a counterbore without the hole in it" => "Mark the smaller hole on the web page too.",
+        TOO_CLOSE => {
+            "Both are drawn equally large, and their extension lines do not say which one is where. Look at the two numbers on the drawing again. When both are right, draw the part with the sizes as parameters."
+        }
+        LONG_OR_MANY => {
+            "Is the number the length of the chamfer, or how many there are? Write the note on the web page so that it can mean only one: 2 X 45° for a length of 2, or 2X 1 X 45° for two edges with a length of 1."
+        }
+        OTHER_COUNT => {
+            "Which edges have it? Correct on the web page how many times it is there, or write TYP into the note when it counts for all that are drawn this large."
+        }
+        ONE_OF_MORE => {
+            "Do all of them have this size? If so, write on the web page how many times it is there. If not, mark the size of each one."
+        }
         "an angle" => "The builder goes by lengths and rounds only.",
         "a corner without a size" | "a hole without a place" => {
             "Open the drawing on the web page again: the page asks for what is missing."
@@ -116,8 +137,8 @@ pub fn advice(rule: &str) -> &'static str {
         "a hole that does not go through a flat part" => {
             "One view does not show the bottom of a hole. Build the part without it, and cut the hole yourself."
         }
-        "a circle that is neither THRU nor has a depth" => {
-            "How deep is it? Say it on the web page: type THRU as what stands beside its number, or mark a note about its depth."
+        NO_DEPTH_AT_ALL => {
+            "Does it go through, or how deep is it? Say it on the web page: type THRU as what stands beside its number, or behind the thread in its note, or mark a note about its depth."
         }
         "a word beside a hole that the builder does not know" => {
             "It knows only THRU and one fit for a hole there, such as H7. When the word changes nothing about the shape, take it out of what stands beside the number on the web page, and keep it as a note."

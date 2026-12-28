@@ -109,6 +109,26 @@ pub fn reach(sheet: &Sheet, view: usize, middle: P, scale: f64) -> f64 {
     all.map(|t| t.radius[1] * scale).fold(0.0, f64::max)
 }
 
+/// The drilled holes of threads that a view of the built part shows from above.
+pub fn walls(sheet: &Sheet, view: usize, scale: f64, seen: &Lines) -> Lines {
+    let radius = |t: &Threaded| {
+        sheet.sizes.iter().find_map(|m| match m {
+            Marked::Round(size, r, ..) if *size == t.size => Some(r * scale),
+            _ => None,
+        })
+    };
+    let here = |t: &&Threaded| t.view == view;
+    let mut arcs = Vec::new();
+    for t in sheet.threads.iter().filter(here) {
+        let is = |c: &&super::page::Arc| {
+            dist(c.centre, t.middle) < 1.0 && radius(t).is_some_and(|r| near(c.radius, r, 0.1))
+        };
+        arcs.extend(seen.arcs.iter().filter(is));
+    }
+    let lines = Vec::new();
+    Lines { lines, arcs }
+}
+
 impl Hole<'_> {
     /// Whether a wall so far from the middle is one of this thread.
     fn has(&self, off: f64) -> bool {

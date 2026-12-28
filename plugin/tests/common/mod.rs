@@ -2,6 +2,7 @@
 //! Provenance: original code.
 #![allow(dead_code)] // each test program uses a part of it
 
+pub mod sheet;
 pub mod shop;
 
 use pdf2sc_plugin::design::Parameter;
@@ -35,6 +36,12 @@ pub fn open(file: &Value, design: &[Parameter]) -> (Kept, Vec<Row>) {
     table::start(&mut kept, design);
     let rows = table::rows(&kept, design);
     (kept, rows)
+}
+
+/// The line that begins so.
+pub fn after<'a>(text: &'a str, start: &str) -> &'a str {
+    let line = text.lines().find_map(|l| l.strip_prefix(start));
+    line.unwrap_or_default()
 }
 
 /// The design after the ticked rows are made.
@@ -123,6 +130,7 @@ pub fn depth(file: &mut Value, text: &str, of: usize) {
     all.push(note);
 }
 
+/// What the panel says about the part.
 pub fn told(file: &Value) -> String {
     let (kept, rows) = open(file, &[]);
     part::lines(&kept, &rows).join("\n")

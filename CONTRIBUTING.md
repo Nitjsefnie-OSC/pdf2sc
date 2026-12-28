@@ -25,7 +25,7 @@ cargo test
 
 ## Where things are
 
-The reader moves from JavaScript to Rust ([why](docs/decisions/163-rust-first.md)). A fix in `web/page/read*.js` is still welcome: add a drawing with its right sizes as the test, because the Rust version must pass it too. CI compares the two: when your fix makes a new difference, change the rule in `reader/src/sizes/` too, or [put the difference on the list](docs/decisions/167-sizes-in-rust.md#the-comparison).
+The reader moves from JavaScript to Rust ([why](docs/decisions/163-rust-first.md)). A fix in `web/page/read*.js` is still welcome: add a drawing with its right sizes as the test, because the Rust version must pass it too. Draw it in [tests/drawings/make.py](tests/drawings/make.py), which also writes the right sizes to `truth.json`, and run `python3 -I tests/drawings/make.py` and then `node web/tests/reading.mjs target/web-page target/drawings`. CI compares the two: when your fix makes a new difference, change the rule in `reader/src/sizes/` too, or [put the difference on the list](docs/decisions/167-sizes-in-rust.md#the-comparison). A whole new kind of thing to read (say, weld symbols) waits for Rust: ask in the issue first.
 
 | You want to change | Look in | Test it with |
 |---|---|---|

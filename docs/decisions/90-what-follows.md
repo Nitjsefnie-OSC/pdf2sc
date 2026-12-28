@@ -37,4 +37,6 @@
 
 **Known gaps.** The [test builder](../../tools/roundtrip/README.md#rules-of-the-builder) does not have these rules: the drawings that it is measured with have a number and hidden lines for each of these. The tests of the rules are [follows.rs](../../plugin/tests/follows.rs), [contradicts.rs](../../plugin/tests/contradicts.rs), [rounds_end.rs](../../plugin/tests/rounds_end.rs), [shared_ends.rs](../../plugin/tests/shared_ends.rs) and, in SolidCraft, [test_follows.py](../../tools/roundtrip/test_follows.py), all on made-up sheets.
 
+**Added later:** what follows from hidden walls, chamfer notes and extension lines is in [#102](102-one-part-of-a-sheet.md).
+
 **Cost to change.** None for others: the file format is the same.

@@ -2,6 +2,7 @@
 //! gives a plugin 64 KiB for that, so only what the table needs is kept, with short keys.
 //! Provenance: original code; the limits are SolidCraft's (docs/plugins.md, user-storage, v0.68.0).
 
+use crate::build::chamfers;
 use crate::build::given::{Said, depth_of};
 use crate::build::plan::{Which, plan_with};
 use crate::build::thread_table::between;
@@ -207,7 +208,12 @@ impl Size {
         range.is_none_or(|[core, outside]| between(core, outside, drill))
     }
 
-    fn new(mut d: Dimension, drawing: &Drawing, tap: Option<&Tap>) -> Self {
+    fn new(
+        mut d: Dimension,
+        drawing: &Drawing,
+        tap: Option<&Tap>,
+        chamfer: Option<&chamfers::Said>,
+    ) -> Self {
         let (role, general) = (role(&d), whole(&d, drawing));
         // "9 DEEP" at a hole is a size too, though the file has it as a note.
         let depth = drawing.unit.and_then(|u| depth_of(&d, u));
@@ -215,6 +221,11 @@ impl Size {
         if let Some(Said { text, value, .. }) = depth {
             (d.kind, d.about, d.unit) = (Kind::Length, None, drawing.unit);
             (d.text, d.value) = (Some(text), Some(value));
+        }
+        // So is a chamfer whose edges the views show.
+        if let Some(said) = chamfer {
+            (d.kind, d.about, d.unit) = (Kind::Length, None, drawing.unit);
+            (d.text, d.value) = (Some(said.text.clone()), Some(said.value));
         }
         // So is a thread, at a hole that has no other size.
         let tap = tap.map(|t| {
@@ -295,11 +306,13 @@ impl Kept {
             .into_iter()
             .enumerate()
             .map(|(i, d)| {
-                let tap = match &plans[0] {
-                    Part::Can(plan) => plan.taps.iter().find(|t| t.0 == i),
+                let plan = match &plans[0] {
+                    Part::Can(plan) => Some(plan),
                     Part::Cannot(_) => None,
                 };
-                Size::new(d, &file.drawing, tap.map(|t| &t.1))
+                let tap = plan.and_then(|p| p.taps.iter().find(|t| t.0 == i));
+                let chamfer = plan.and_then(|p| p.chamfers.iter().find(|c| c.0 == i));
+                Size::new(d, &file.drawing, tap.map(|t| &t.1), chamfer.map(|c| &c.1))
             })
             .collect();
         let d = file.drawing;

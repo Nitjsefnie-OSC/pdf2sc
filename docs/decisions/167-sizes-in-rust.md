@@ -10,7 +10,7 @@
 
 Tolerances, limits, counts, depths, threads, chamfers, angles and words such as `TYP` or `DRILL` come later. The library sees that they are there. A size that has one of them keeps its number and gets a doubt: "Its tolerance is not read yet." So a later part can only take doubts away, and what uses the library today is not told that a size is complete when it is not.
 
-A size is `sure()` only when it has no doubt at all, a value, a line or circle, and a length that fits the scale. A person confirms it all the same.
+A size is `sure()` only when it has no doubt at all, a value, a line or circle, and a length that fits the scale. When the file may hide some lines of the page (a soft mask, a layer that goes by an expression), nobody knows which, so no size on that page is sure. A person confirms each size all the same.
 
 ## The comparison
 

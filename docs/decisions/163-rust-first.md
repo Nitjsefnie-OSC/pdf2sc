@@ -8,7 +8,7 @@
 
 - A person wants to open a drawing in SolidCraft and get the part, without a web page in between ([#163](https://github.com/mkinney/pdf2sc/issues/163)). A SolidCraft plugin is WebAssembly and cannot run the page's JavaScript.
 - Two readers in two languages would drift apart, and then the same drawing gives two answers.
-- A trial showed that it can be done: a PDF reader in Rust (hayro, MIT or Apache-2.0) found nearly the same lines and texts as the page, and with them the page's own rules gave the same sizes on 304 test PDFs (the 19 under `tests/` and 285 made by `make.py --styles`). SolidCraft 0.75.0 opened two PDFs through it. The rules themselves are not in Rust yet, and the trial did not port the check for hidden text, which must come before a release (#166).
+- A trial showed that it can be done: a PDF reader in Rust (hayro, MIT or Apache-2.0) found nearly the same lines and texts as the page, and with them the page's own rules gave the same sizes on 304 test PDFs (the 19 in `tests/drawings`, `tests/made` and `tests/public`, and 285 made by `make.py --styles`). The ten in `tests/old-us-sheets` are not among these 304; `web/tests/readers.mjs` compares them too, in CI, since the reader is in the repository (#166). SolidCraft 0.75.0 opened two PDFs through it. The rules themselves are not in Rust yet, and the trial did not port the check for hidden text, which must come before a release (#166).
 
 **Order:** the PDF reader and the importer ([#166](https://github.com/mkinney/pdf2sc/issues/166)), then the rules for the sizes ([#167](https://github.com/mkinney/pdf2sc/issues/167)), in several pull requests. Each compares the Rust answer with the page's on all test drawings.
 

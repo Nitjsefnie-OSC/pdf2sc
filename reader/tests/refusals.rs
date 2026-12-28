@@ -87,6 +87,7 @@ fn each_refusal_is_a_plain_sentence() {
         Refusal::NoPage,
         Refusal::PageSize,
         Refusal::TooMuch,
+        Refusal::TooLong,
         Refusal::Picture,
         Refusal::Empty,
         Refusal::Crowded,

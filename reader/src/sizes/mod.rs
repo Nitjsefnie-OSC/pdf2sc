@@ -299,7 +299,10 @@ pub(crate) fn read(page: &Page) -> Result<Sizes, Refusal> {
             });
             continue;
         }
-        let (size, round_at) = finish(item, got.as_ref(), &drawn, &ground, per_point);
+        let (mut size, round_at) = finish(item, got.as_ref(), &drawn, &ground, per_point);
+        if page.unsure > 0 && !size.points.is_empty() {
+            size.doubts.push(Doubt::UnsureLines);
+        }
         sizes.push(size);
         at.push(round_at);
     }

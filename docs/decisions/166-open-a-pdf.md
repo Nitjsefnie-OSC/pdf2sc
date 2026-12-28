@@ -15,9 +15,21 @@ Both are in one Cargo workspace. `plugin/`, the plugin that is released, keeps i
 
 ## What a person does not see is not read
 
-The rule is that of `web/page/in-sight.js`: a text on a layer that is off, without paint, clipped away or beside the page is left out, and a text that is drawn twice is read once. When only a part of a text can be seen, or a layer goes by an expression, the text is marked `unsure`, and #167 must not call its size sure.
+The rule is that of `web/page/in-sight.js`: a text on a layer that is off, without paint, clipped away or beside the page is left out, and a text that is drawn twice is read once. When only a part of a text can be seen, a layer goes by an expression, or a soft mask lies over the text, it is marked `unsure`, and #167 must not call its size sure.
 
-**Not covered:** white text on white paper, and text under a filled shape. The page does not see these either.
+Lines, arcs and filled shapes go by the same rule. A line that is seen in part ends where it is cut. The reader counts those that may be hidden, and those that end at no place on any sheet; the importer then says that some lines may not be right.
+
+**Not covered:** white text and lines on white paper, and what lies under a filled shape. The page does not see these either. A clip path that is no rectangle counts as the box around it. A layer that is switched off for viewing only by its usage (`/AS`, `/ViewState /OFF`) is read as one that is on, here, in the picture and on the page.
+
+## The size of the sheet
+
+It is that of the paper: `UserUnit` counts. A page whose `UserUnit` is no number above zero is refused.
+
+## What takes too long is refused before it is read
+
+hayro reads and unpacks to the end and cannot be stopped. So `reader/src/unpack.rs` measures each packed part first, without keeping it, and `reader/src/work.rs` goes through the page and only counts. The limits: 256 MB for one part, 64 MB for all that the page draws, with a form counted each time that it is drawn, and 10,000 forms, masks, patterns and parts of the page. All test drawings stay within them. Not all that the painting of the picture costs is counted yet.
+
+flate2 (MIT or Apache-2.0) is named as a dependency for the measuring. hayro's own pictures needed it already, so the plugin gets no new crate.
 
 Until the page uses this library, the rule stands in two places. `web/tests/readers.mjs` compares the two on the test drawings in CI, and #167 is where the JavaScript goes.
 

@@ -151,6 +151,8 @@ jobs:
           python3 ../tools/roundtrip/test_sheet.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/sheet"
       - name: What a sheet says without a number of its own
         run: python3 ../tools/roundtrip/test_follows.py target/pdf2sc "$RUNNER_TEMP/follows"
+      - name: Made-up shop sheets of the usual kind, from the file of the page to the part, with volume and box
+        run: python3 ../tools/roundtrip/test_parts.py target/pdf2sc "$RUNNER_TEMP/parts"
       # What a new person does first (#151): in headless Chrome the page's own example is opened, confirmed and saved.
       - name: The page's own example, from the page to the part
         run: |
@@ -195,6 +197,7 @@ jobs:
       - name: The sizes that the Rust library finds, and what it doubts
         run: |
           node web/tests/sizes.mjs "$RUNNER_TEMP/page" target/release/examples/sizes --list reader/tests/differences.json tests "$RUNNER_TEMP/page/example.pdf"
+          mkdir -p "$RUNNER_TEMP/styles" "$RUNNER_TEMP/doubts" "$RUNNER_TEMP/doubt-styles"
           python3 -I tests/drawings/make.py "$RUNNER_TEMP/styles" --styles
           python3 -I tests/doubts/make.py "$RUNNER_TEMP/doubts"
           python3 -I tests/doubts/make.py "$RUNNER_TEMP/doubt-styles" --styles

@@ -166,9 +166,7 @@ fn a_text_near_a_size_is_told() {
 #[test]
 fn a_comment_of_the_file_at_a_size_is_told() {
     let mut sheet = with(&two());
-    // The page has only these entries, so the comment goes in behind them.
-    sheet.resources =
-        "/Properties << /On 5 0 R /Off 6 0 R >> >> /Annots [7 0 R] /PieceInfo << /None null";
+    sheet.page = "/Annots [7 0 R]";
     let at = "/Rect [140 335 180 355]";
     sheet.more.push(format!(
         "<< /Type /Annot /Subtype /FreeText {at} /Contents (is 99 now) >>"
@@ -177,6 +175,22 @@ fn a_comment_of_the_file_at_a_size_is_told() {
     let told = Doubt::Comment("is 99 now".into());
     assert!(one(&all, "100").doubts.contains(&told), "{all:#?}");
     assert!(one(&all, "50").sure());
+}
+
+/// A soft mask can hide each line that is drawn under it.
+#[test]
+fn a_size_at_lines_that_may_be_hidden_is_never_sure() {
+    let mut sheet = with(&two());
+    sheet.content = format!("/Mask gs\n{}", sheet.content);
+    sheet.resources = "/Properties << /On 5 0 R /Off 6 0 R >> /ExtGState << /Mask << /SMask << /S /Alpha /G 7 0 R >> >> >>";
+    let form = "/Type /XObject /Subtype /Form /BBox [0 0 600 400] /Group << /S /Transparency >>";
+    sheet.more.push(common::stream(form, "0 0 600 400 re f"));
+    assert!(sheet.read().unwrap().unsure > 0);
+    let all = sizes_of(&sheet);
+    assert_eq!(all.sizes.len(), 2);
+    for size in &all.sizes {
+        assert!(size.doubts.contains(&Doubt::UnsureLines) && !size.sure());
+    }
 }
 
 /// The clip cuts the last digit away: 40 can be a part of 405.

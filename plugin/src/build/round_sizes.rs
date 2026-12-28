@@ -6,6 +6,9 @@ use super::places::{Round, Solver};
 use super::{Given, Res, measured, stop};
 use crate::file::Kind;
 
+/// Nobody says whether the size is for all of them: that is asked and never taken (#127).
+pub const ONE_OF_MORE: &str = "a size at one of several equal rounds";
+
 impl Solver<'_> {
     /// The size of each circle and arc of a view.
     pub fn round_sizes(&mut self, view: usize) -> Res<Vec<Round>> {
@@ -61,7 +64,15 @@ impl Solver<'_> {
             let s = &self.sizes[size];
             // Two arcs of one circle share its size.
             if arc != a.id && s.count < 2 && dist(v.arcs[arc].centre, a.centre) > 0.3 {
-                return Err(stop("a round without a size", &at(a)));
+                let mut all: Vec<P> = Vec::new();
+                for c in &v.arcs {
+                    let equal = c.whole() == a.whole() && near(c.radius, a.radius, 0.12);
+                    if equal && all.iter().all(|p| dist(*p, c.centre) > 0.3) {
+                        all.push(c.centre);
+                    }
+                }
+                let many = format!("{} equal rounds in {}", all.len(), v.called());
+                return Err(stop(ONE_OF_MORE, &format!("{}, {many}", s.name())));
             }
             let i = found.iter().position(|f| like(f.0, size));
             let i = i.unwrap_or_else(|| {

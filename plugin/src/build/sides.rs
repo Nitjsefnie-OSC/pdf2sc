@@ -2,6 +2,7 @@
 //! Provenance: original code, the same rules as tools/roundtrip/places.py and shape.py of this repository.
 
 use super::page::{Role, View, near};
+use super::views::NO_LINE_UP;
 use super::{Res, stop};
 use std::collections::BTreeSet;
 
@@ -67,7 +68,7 @@ pub fn roles(views: &mut [View], first: bool) -> Res<usize> {
         }
         (2, [_, ..]) => usize::from(views[1].x0 <= views[0].x0),
         (_, [one]) => *one,
-        _ => return Err(stop("views that do not line up with one front view", "")),
+        _ => return Err(stop(NO_LINE_UP, "")),
     };
     let v = views[front].clone();
     for w in views.iter_mut() {

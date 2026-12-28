@@ -40,6 +40,8 @@ pub enum Doubt {
     OtherSays(String),
     NotJoined,
     DoesNotFit,
+    /// Some lines of the page may be hidden, and nobody knows which.
+    UnsureLines,
     AsNear,
     OnlyFits,
     Pushed,
@@ -117,6 +119,9 @@ impl fmt::Display for Doubt {
             }
             Self::NotJoined => "Not joined to a line of the drawing.",
             Self::DoesNotFit => "The number does not fit the length of its line.",
+            Self::UnsureLines => {
+                "The file may hide some lines of this page. Look whether the drawing shows the line of this size."
+            }
             Self::AsNear => "Another dimension line is as near to this number.",
             Self::OnlyFits => {
                 "The number fits this line, but it also stands at another one, which it does not fit."

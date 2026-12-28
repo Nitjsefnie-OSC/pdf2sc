@@ -4,6 +4,7 @@
 
 use pdf2sc_plugin::build::advice::advice;
 use pdf2sc_plugin::build::threads::COUNTS;
+use pdf2sc_plugin::build::views::{NO_LINE_UP, SMALL_SHAPE};
 
 /// The rule as the plugin names it, and what to do in the steps of the page.
 pub const HERE: &[(&str, &str)] = &[
@@ -56,7 +57,16 @@ pub const HERE: &[(&str, &str)] = &[
         "a size for another number of holes",
         "Which holes have which size? Say in step 2 how many times each size is there.",
     ),
+    (NO_LINE_UP, WHICH_VIEWS),
+    ("two views on the same side", WHICH_VIEWS),
+    (
+        SMALL_SHAPE,
+        "Is it a view of the part, or a mark of the sheet? A view has to stand in line with another one. When it is only a mark, save the file, and when you open it in SolidCraft, type the numbers of the other views into \"Which views\".",
+    ),
 ];
+
+/// The views are chosen in the plugin, not on the page (#102).
+const WHICH_VIEWS: &str = "Which views belong to the part? Save the file, and when you open it in SolidCraft, type their numbers into \"Which views\", such as 1, 3. The plugin takes one part at a time, without pictures and without details in another scale.";
 
 /// A text of the plugin without the way to the page.
 pub fn on_the_page(text: &str) -> String {

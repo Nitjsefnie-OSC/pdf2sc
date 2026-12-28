@@ -32,6 +32,8 @@ SAID = {
     "12-crowded": "sizes that do not add up",
     "13-apart": "only one view. How thick is it?",
     "14-words": "views that do not line up with one front view",
+    "16-sign-apart": "only one view. How thick is it?",
+    "17-letter-for-sign": "only one view. How thick is it?",
 }
 
 
@@ -52,7 +54,7 @@ def shaft(file):
 def main(package, page, pdfjs, scratch):
     scratch = pathlib.Path(scratch).resolve()
     drawings = sorted((HERE.parents[1] / "tests/drawings").glob("*.pdf"))
-    assert [d.stem for d in drawings] == [*sorted(SAID), "15-shop-sheet"]
+    assert [d.stem for d in drawings] == sorted([*SAID, "15-shop-sheet"])
     subprocess.run(["node", str(HERE / "pagefile.mjs"), page, pdfjs, str(scratch / "files"), *map(str, drawings)], check=True, stdout=subprocess.DEVNULL)
     (scratch / "host").mkdir()
     host = Host("solidcraft-cli", pathlib.Path(package).resolve(), scratch / "host")

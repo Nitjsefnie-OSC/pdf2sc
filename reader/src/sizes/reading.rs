@@ -60,6 +60,8 @@ pub struct Reading {
     pub either: Option<Either>,
     /// A thread that can also be a range.
     pub range: bool,
+    /// Its sign Ø is the letter n in the file.
+    pub letter: bool,
 }
 
 impl Reading {
@@ -82,6 +84,7 @@ impl Reading {
             loose: false,
             either: None,
             range: false,
+            letter: false,
         }
     }
 

@@ -40,11 +40,13 @@ pub fn round(x: f64, y: f64, r: f64) -> String {
 
 /// A leader from the right side of a round, along its middle line, with a text behind its end.
 pub fn leader(said: &str, x: f64, y: f64, r: f64) -> String {
+    arm(x, y, r) + &text(said, x + r + 43.0, y - 3.5)
+}
+
+/// The same without its text.
+pub fn arm(x: f64, y: f64, r: f64) -> String {
     let (tip, end) = (x + r, x + r + 40.0);
-    round(x, y, r)
-        + &format!("{tip} {y} m {end} {y} l S\n")
-        + &head(tip, y, -1.0)
-        + &text(said, end + 3.0, y - 3.5)
+    round(x, y, r) + &format!("{tip} {y} m {end} {y} l S\n") + &head(tip, y, -1.0)
 }
 
 /// Two lengths that say a scale of 0.5 for each point, and the unit.

@@ -10,6 +10,8 @@ use super::num::Num;
 use super::page::{Group, Line, Role, TOUCH, View, dist, near};
 use super::places::Solver;
 use super::steps::{How, Script};
+use super::unseen::unseen_bore;
+use super::which_end::seen_from;
 use super::{Draft, Given, Res, stop};
 
 /// An end view without the marks of a section line, which stand outside of its circle but may touch it, and how many these are.
@@ -148,21 +150,23 @@ fn is_so_deep(bore: &[Vec<[Num; 2]>], ends: [f64; 2], wide: f64, depth: f64) -> 
     })
 }
 
-/// `alone`: no view shows an end of it, so that dashed lines could be anything. `chamfers`: the edges that a note is for.
+/// `at`: which of the views is the one from the side. Alone, without a view of an end, its dashed lines could be anything.
+/// `chamfers`: the edges that a note is for.
 pub fn turned(
     groups: &[Group],
-    side: &View,
+    all_views: &[View],
+    at: usize,
     sizes: &[Given],
-    alone: bool,
     chamfers: &[Edge],
 ) -> Res<Draft> {
+    let (side, alone) = (&all_views[at], all_views.len() == 1);
     let middle = (side.y0 + side.y1) / 2.0;
     let views = std::slice::from_ref(side);
     let mut solver = Solver::new(views, sizes)?;
     chamfers.iter().for_each(|c| c.step(&mut solver, &[0]));
     solver.solve()?;
     let not = on_a_turned_part(&solver)?;
-    let known = Diameters::new(groups, side, sizes, alone)?;
+    let known = Diameters::new(groups, all_views, at, sizes)?;
     // The true radius of a side at a true place: only its two ends have a size, a cone runs straight between.
     let along = |a: [f64; 2], b: [f64; 2], place: &Num| -> Res<Num> {
         let level = near(a[1], b[1], TOUCH);
@@ -282,7 +286,15 @@ pub fn turned(
         }
         ends_open[1] = open;
     }
-    known.all_shown()?;
+    let radii = outer.iter().map(|p| p[1].value);
+    let narrowest = radii.fold(f64::INFINITY, f64::min);
+    let unseen = unseen_bore(all_views, at, &known, narrowest)?;
+    known.all_shown(unseen)?;
+    if let (Some(s), Some(first), Some(last)) = (unseen, outer.first(), outer.last()) {
+        let wall = |p: &[Num; 2]| [p[0].clone(), s.num().times(0.5)];
+        bore.push(vec![wall(first), wall(last)]);
+        ends_open = [true, true];
+    }
     solver.all_reached()?;
     let through = bore.len() == 1 && ends_open == [true, true];
     if let Some(s) = sizes.iter().find(|s| s.through && !through) {
@@ -302,6 +314,7 @@ pub fn turned(
     }
     let mut draft = Draft::new("turned part");
     draft.not = not;
+    draft.ends = seen_from(&outer, &bore, ends_open);
     let mut script = Script::new(sizes);
     let closed = |mut places: Vec<[Num; 2]>| {
         if let (Some(first), Some(last)) = (places.first().cloned(), places.last().cloned()) {

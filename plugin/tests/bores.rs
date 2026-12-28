@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::sheet::{Drawing, across, box_of, down, round};
+use common::sheet::{Drawing, across, box_of, down, ring, round};
 use common::{after, open, set, told};
 use pdf2sc_plugin::build::sheet::Marked;
 use serde_json::json;
@@ -306,4 +306,72 @@ fn a_frame_that_ends_far_from_the_edge_of_the_page_is_no_part() {
     d.sizes.push(across(383.0, 20.0, 1170.0, 700.0));
     let text = told(&d.file());
     assert!(text.contains("a shape as wide as the page"), "{text}");
+}
+
+#[test]
+fn a_bore_that_only_the_end_shows_is_a_question_until_somebody_says_thru() {
+    let text = told(&ring(None).file());
+    assert!(text.starts_with("The part cannot be built: "), "{text}");
+    assert!(text.contains("neither THRU nor has a depth"), "{text}");
+    assert!(text.contains("Ø40 mm"), "{text}");
+    let text = told(&ring(Some("THRU")).file());
+    assert!(text.starts_with("Will be built: a turned part"), "{text}");
+    let bore = "a bore from end to end, with the diameter diameter_2 (Ø40 mm)";
+    assert!(text.contains(bore), "{text}");
+}
+
+#[test]
+fn a_diameter_beside_no_circle_of_its_size_or_with_other_lines_is_no_bore() {
+    // Hidden lines somewhere: then they would show the bore too.
+    let mut d = ring(Some("THRU"));
+    d.dashed.push([100.0, M - 20.0, 124.0, M - 20.0]);
+    let text = told(&d.file());
+    assert!(text.starts_with("The part cannot be built: "), "{text}");
+    // The end view has no circle that is as wide.
+    let mut d = ring(Some("THRU"));
+    d.arcs[1][2] = 50.0;
+    let text = told(&d.file());
+    assert!(text.starts_with("The part cannot be built: "), "{text}");
+    // Its mark is neither above nor beside the end view.
+    let mut d = ring(Some("THRU"));
+    d.sizes[1] = round("diameter", 60.0, [600.0, M - 110.0], 90.0, ALL);
+    let text = told(&d.file());
+    assert!(text.contains("off the middle of a turned part"), "{text}");
+}
+
+/// A pin of 60 and 40 mm, 16 mm long, with a blind bore in its wide end: no one has said the projection. `radii`: the circles
+/// of the view at its right.
+fn no_projection(radii: &[f64]) -> String {
+    let mut d = Drawing::new();
+    d.solid.extend(box_of(100.0, M - 90.0, 124.0, M + 90.0));
+    d.solid.extend(box_of(124.0, M - 60.0, 148.0, M + 60.0));
+    d.dashed.extend([
+        [100.0, M - 30.0, 112.0, M - 30.0],
+        [112.0, M - 30.0, 112.0, M + 30.0],
+        [112.0, M + 30.0, 100.0, M + 30.0],
+    ]);
+    circles(&mut d, radii);
+    d.sizes.push(across(16.0, 100.0, 148.0, 330.0));
+    d.sizes.push(across(8.0, 100.0, 124.0, 320.0));
+    d.sizes.push(across(4.0, 100.0, 112.0, 310.0));
+    diameter(&mut d, 60.0, 90.0, 260.0, 124.0);
+    diameter(&mut d, 20.0, 30.0, 80.0, 100.0);
+    diameter(&mut d, 40.0, 60.0, 170.0, 148.0);
+    let mut file = d.file();
+    file["drawing"]["projection"] = json!(null);
+    told(&file)
+}
+
+#[test]
+fn the_end_view_of_a_turned_part_says_which_end_it_shows() {
+    // From the right the step is seen, from the left the bore.
+    for radii in [[90.0, 60.0], [90.0, 30.0]] {
+        let text = no_projection(&radii);
+        assert!(text.starts_with("Will be built: a turned part"), "{text}");
+    }
+    // This is what no end shows.
+    let text = no_projection(&[90.0, 60.0, 30.0]);
+    assert!(text.contains("does not name its projection"), "{text}");
+    let text = no_projection(&[90.0]);
+    assert!(text.contains("does not name its projection"), "{text}");
 }

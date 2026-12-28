@@ -138,3 +138,22 @@ pub fn one_view(x: f64) -> Value {
     size(&mut file, "diameter", 10.0, &round, None);
     file
 }
+
+/// A ring of 60 x 8 mm with a bore of 40 mm, 3 points for a mm. The sheet has no hidden lines, and both diameters have their
+/// dimension lines beside the view of the end: one above it, one at its right. `words`: what stands beside the bore.
+pub fn ring(words: Option<&'static str>) -> Drawing {
+    let (middle, at) = ([440.0, 210.0], [0.3, 2.4, 4.5]);
+    let mut d = Drawing::new();
+    d.solid.extend(box_of(100.0, 120.0, 124.0, 300.0));
+    let whole = std::f64::consts::TAU;
+    d.arcs
+        .extend([90.0, 60.0].map(|r| [middle[0], middle[1], r, 0.0, whole]));
+    d.sizes.push(across(8.0, 100.0, 124.0, 330.0));
+    d.sizes
+        .push(round("diameter", 60.0, [middle[0], 100.0], 90.0, at));
+    d.sizes.push(Said {
+        words,
+        ..round("diameter", 40.0, [560.0, middle[1]], 60.0, at)
+    });
+    d
+}

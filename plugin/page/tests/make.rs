@@ -4,7 +4,7 @@
 #[path = "../../tests/common/mod.rs"]
 mod common;
 
-use common::{set, sheet, sheet::one_view, size};
+use common::{set, sheet, sheet::one_view, sheet::ring, size};
 use pdf2sc_page::make::{look, save};
 use pdf2sc_plugin::build::floors::TOO_DEEP;
 use serde_json::{Value, json};
@@ -220,4 +220,18 @@ fn the_drawing_is_in_the_design_and_hidden() {
 fn what_is_no_question_of_the_page_ends_with_a_reason() {
     assert_eq!(look(b"no file")["state"], "cannot");
     assert_eq!(said(&sheet())["state"], "open");
+}
+
+#[test]
+fn a_ring_whose_side_view_shows_no_bore_is_one_question_and_then_a_part() {
+    let mut file = ring(None).file();
+    let asks = said(&file);
+    is(&asks, "ask", "through");
+    let which = asks["sizes"][0].as_u64().unwrap() as usize;
+    assert_eq!(file["dimensions"][which]["value"], 40.0);
+    file["dimensions"][which]["words"] = asks["choices"][0]["words"].clone();
+    let part = said(&file);
+    assert_eq!(part["state"], "can", "{part}");
+    let design = design(&asked(&file), &[]);
+    assert_eq!(design["params"].as_array().unwrap().len(), 3);
 }

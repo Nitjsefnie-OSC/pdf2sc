@@ -72,6 +72,7 @@ pub fn flat_plan(file: &File, chosen: &Chosen, all: &Sizes, per_mm: Option<f64>)
         assumed,
         taps: Vec::new(),
         chamfers: Vec::new(),
+        ends: Default::default(),
         sheet,
         kind: draft.kind.into(),
         will: draft.will,

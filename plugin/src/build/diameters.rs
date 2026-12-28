@@ -5,10 +5,11 @@
 use super::given::Note;
 use super::look_thread::shown_as;
 use super::num::Num;
-use super::page::{Arc, Group, TOUCH, View, circle, dist, near};
+use super::page::{Arc, Group, P, TOUCH, View, circle, dist, near};
 use super::round_sizes::ONLY_DASHED;
 use super::threads::Thread;
 use super::unplaced::{drill_told, marks, tapped};
+use super::unseen::beside_an_end;
 use super::{Given, Res, measured, stop};
 use crate::file::Kind;
 use std::cell::RefCell;
@@ -57,7 +58,9 @@ fn ends(groups: &[Group], view: &View, [x, y]: [f64; 2], r: f64) -> Vec<f64> {
 }
 
 impl<'a> Diameters<'a> {
-    pub fn new(groups: &[Group], side: &View, sizes: &'a [Given], alone: bool) -> Res<Self> {
+    /// `at`: which of the views is the one from the side.
+    pub fn new(groups: &[Group], views: &[View], at: usize, sizes: &'a [Given]) -> Res<Self> {
+        let (side, alone) = (&views[at], views.len() == 1);
         let middle = (side.y0 + side.y1) / 2.0;
         // A plate with a hole from behind has no round edge either, and it is no turned part.
         let dashed = |s: &&Given| {
@@ -72,8 +75,9 @@ impl<'a> Diameters<'a> {
         }
         let mut all: Vec<Known> = Vec::new();
         for given in sizes.iter().filter(|s| s.kind == Kind::Diameter) {
-            let Some((c, on_page)) = circle(&given.points).filter(|(c, _)| near(c[1], middle, 1.0))
-            else {
+            let its =
+                |(c, r): &(P, f64)| near(c[1], middle, 1.0) || beside_an_end(views, at, *c, *r);
+            let Some((c, on_page)) = circle(&given.points).filter(its) else {
                 let rule = "a diameter off the middle of a turned part";
                 return Err(stop(rule, &given.name()));
             };
@@ -141,14 +145,20 @@ impl<'a> Diameters<'a> {
         by.abs() > EQUAL && (by > 0.0) == (self.all[a].given.value > self.all[b].given.value)
     }
 
-    /// Every diameter has to be shown by the side view. Two sizes of one diameter show each other.
-    pub fn all_shown(&self) -> Res<()> {
+    /// The diameters that the side view does not show. Two sizes of one diameter show each other.
+    pub fn not_shown(&self) -> Vec<&Known<'a>> {
         let shown = self.shown.borrow();
-        let seen = |k: &Known| {
+        let seen = |k: &&Known| {
             let mut all = shown.iter().map(|i| self.all[*i].given.value);
             all.any(|value| value == k.given.value)
         };
-        match self.all.iter().find(|k| !seen(k)) {
+        self.all.iter().filter(|k| !seen(k)).collect()
+    }
+
+    /// Every diameter has to be shown by the side view, but for the bore that only the ends show.
+    pub fn all_shown(&self, but: Option<&Given>) -> Res<()> {
+        let is = |k: &&Known| but.is_some_and(|b| b.value == k.given.value);
+        match self.not_shown().into_iter().find(|k| !is(k)) {
             None => Ok(()),
             Some(k) => Err(stop(
                 "a diameter that the side view does not show",

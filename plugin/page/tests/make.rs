@@ -81,6 +81,9 @@ fn a_plate_with_one_view_asks_for_its_thickness_and_then_for_the_middle() {
     is(&middle, "ask", "middle");
     assert_eq!(middle["sizes"], json!([2]));
     assert_eq!(middle["choices"][0]["words"], "CENTERED");
+    // Who says no has to say where it is.
+    let no = json!({"file": file, "not_in_the_middle": true}).to_string();
+    is(&look(no.as_bytes()), "ask", "place");
     let can = said(&answered());
     assert_eq!(can["state"], "can", "{can}");
     assert_eq!(can["measures"], "100 x 60 x 8 mm");

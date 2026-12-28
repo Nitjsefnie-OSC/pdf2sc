@@ -1,6 +1,20 @@
 # The web page
 
-https://labs.craftydevs.org/pdf2sc/ opens an old shop drawing in your browser. A PDF from a CAD program is read by the page itself, and you confirm each size ([how it reads](reading.md)). On a scan, a photo or a screenshot it finds printed sizes too, but it can misread them: compare each one with its piece of the picture, and mark what is missing. The page measures whether the numbers fit the drawing. Nothing is uploaded. Your browser keeps only the unit that you chose last.
+https://labs.craftydevs.org/pdf2sc/ opens an old shop drawing in your browser. A PDF from a CAD program is read by the page itself ([how it reads](reading.md)), and the page saves the part as a SolidCraft file. On a scan, a photo or a screenshot it finds printed sizes too, but it can misread them: compare each one with its piece of the picture, and mark what is missing. The page measures whether the numbers fit the drawing. Nothing is uploaded. Your browser keeps only the unit that you chose last.
+
+## A PDF: from the drawing to the part
+
+1. **Drop the PDF.** The page reads it and says how large the part will be.
+2. **Answer what is missing.** The page asks one thing at a time, and only what it cannot know: how thick a part with one view is, whether something is meant to stand in the middle, how far a hole is from an edge when no size says it. Many drawings need no answer.
+3. **Press "Save for SolidCraft"**, and open the file in SolidCraft with **File > Open**. It needs SolidCraft 0.75.0 or newer, and no plugin.
+
+The sizes are parameters with names: change one in SolidCraft, and the part follows. **Nobody has checked the sizes until you do.** A size that you have not confirmed says "not checked yet" in SolidCraft, and one that the page is not sure about says "check this:" and why. The page lists those under the button. Press one, or a number on the drawing, to look at it or to change it. Compare the part with the drawing before anybody cuts metal.
+
+When the sizes make no part, or one that does not look like the drawing, there is no file, and the page says why. The drawing is in the file too, hidden, with the name of its file: **whoever gets the file can see the drawing.**
+
+"Check or change the sizes, or save your work" opens [the steps](#the-steps) below the button. The small `.json` file there is for going on later, and for the [plugin](plugin.md), which builds the part into a design that you have already.
+
+What is taken without your look, and why: [the decision](decisions/189-page-saves-sc.md).
 
 ## A picture of a flat part
 
@@ -14,7 +28,7 @@ You can go to "Mark by hand" and back. A size that you confirm or correct there 
 
 To change a saved flat part, open the picture and the file together and press the size in step 2. The list of the page would start again from the picture, without your saved answers, so the page asks before it goes there.
 
-With a round corner, a slot, a gap in the outline or several views the page cannot do this yet. Then, and for a PDF, it goes as below. "Mark by hand" leads there too, and before you save, step 3 says what is still missing for a part.
+With a round corner, a slot, a gap in the outline or several views the page cannot do this yet. Then it goes as below. "Mark by hand" leads there too, and before you save, step 3 says what is still missing for a part.
 
 ## The steps
 
@@ -74,6 +88,7 @@ To see the page, serve it: `python3 -m http.server -d target/web-page`.
 | `format/` | the format of the saved work: schema, checker, examples |
 | `web/page/` | the page: plain HTML, CSS and JavaScript modules |
 | `plugin/page/`, `web/rules.sh` | the plugin's rules for the page, and how they are built. CI compares what the page says with what the plugin says ([test_said.py](../tools/roundtrip/test_said.py)) |
+| `web/page/make.js`, `plugin/save/` | "Save for SolidCraft": the questions, and the file. CI opens each saved file in SolidCraft ([test_saved.py](../tools/roundtrip/test_saved.py)) |
 | `web/example.py` | draws the example. CI takes it from the page to the finished part ([test_example.py](../tools/roundtrip/test_example.py)) |
 | `tests/drawings/` | fifteen drawings with the truth about each size, and the script that draws them |
 | `tests/scans/` | two scans of a US Navy book, with the truth about each size |

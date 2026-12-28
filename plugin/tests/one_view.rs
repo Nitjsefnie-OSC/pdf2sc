@@ -32,7 +32,7 @@ fn one_view_and_a_thickness_make_a_plate() {
     built(&file, "a plate of");
     built(
         &file,
-        "goes through: the drawing does not say it, and its one view shows no depth",
+        "goes through: nothing beside its size says so, and its one view shows no depth",
     );
 }
 

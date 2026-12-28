@@ -19,7 +19,7 @@ export function plate(x, y) {
   return [421 + px * Math.cos(a) - py * Math.sin(a), 595 - (297.5 + px * Math.sin(a) + py * Math.cos(a))];
 }
 
-export async function begin(name, { width = 1280, height = 900, scale = 1, mobile = false } = {}) {
+export async function begin(name, { width = 1280, height = 900, scale = 1, mobile = false, closed = false } = {}) {
   const [dir, out] = [resolve(process.argv[2]), resolve(process.argv[3], name.replace(/\W+/g, "-"))];
   await mkdir(out, { recursive: true });
   const askew = join(out, "askew.pdf");
@@ -169,6 +169,12 @@ export async function begin(name, { width = 1280, height = 900, scale = 1, mobil
   await send("Page.addScriptToEvaluateOnNewDocument", {
     source: "window.blocked = []; document.addEventListener('securitypolicyviolation', (e) => window.blocked.push(e.violatedDirective + ' ' + e.blockedURI));",
   });
+  // The steps by hand are closed at first (make.js). Most tests are about them, and find them open.
+  if (!closed) {
+    await send("Page.addScriptToEvaluateOnNewDocument", {
+      source: "document.addEventListener('DOMContentLoaded', () => Object.defineProperty(document.getElementById('all-steps') ?? {}, 'open', { get: () => true, set() {} }));",
+    });
+  }
   await h.size(width, height, scale, mobile);
   h.load = async () => {
     await send("Page.navigate", { url: site.url });

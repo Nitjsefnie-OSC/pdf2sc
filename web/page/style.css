@@ -240,3 +240,11 @@ button.small { font-size: 1rem; color: var(--soft); }
 .send .choice { align-items: flex-start; padding: 0.4rem 0; }
 .send input[type="file"] { padding: 0.5rem; }
 .code { margin: 0.5rem 0; padding: 0.75rem; font: 700 1.5rem/1.4 ui-monospace, monospace; border: 3px solid var(--accent); border-radius: 8px; user-select: all; }
+/* Save for SolidCraft (make.js). A flat outline has its own list instead. */
+.panel:has(#flat-check:not([hidden]), #flat-part:not([hidden])) :is(#make, #all-steps) { display: none; }
+#make { margin-bottom: 1rem; }
+#make-save { font-size: 1.375rem; }
+#make-choices button { text-align: left; }
+#make-sizes p { flex: 1 1 100%; margin: 0; }
+#make-advice:empty { display: none; }
+#all-steps { border-top: 1px solid var(--line); }

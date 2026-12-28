@@ -32,17 +32,12 @@ fonts or images from another site. The script adds a second policy after loading
 <p class="try">No drawing at hand? <button id="example" type="button" disabled>Try an example drawing</button></p>
 <p id="status" role="status">Loading...</p>
 <p class="buttons"><button id="without" type="button" hidden>Start without my saved work</button></p>
-<p class="today"><strong>A PDF from a CAD program: the page reads its sizes by itself, and you confirm each one. On a scan, a photo or a screenshot it finds printed sizes too, but it can misread them: it shows each number beside its piece of the picture, and you compare. It cannot read handwriting; you mark what it did not find.</strong></p>
+<p class="today"><strong>A PDF from a CAD program: the page reads its sizes, asks for what is missing, and saves the part for SolidCraft. On a scan, a photo or a screenshot it finds printed sizes too, but it can misread them: it shows each number beside its piece of the picture, and you compare. It cannot read handwriting; you mark what it did not find.</strong></p>
 <p class="privacy"><strong>Your drawing stays on your computer.</strong> Nothing is uploaded, and there are no cookies and no tracking. Your browser keeps only the unit that you chose last.</p>
 <p class="help">Have you saved your work here before? Drop that file (.json) here too, together with its drawing. A work that was saved with its picture needs no second file.</p>
 </section>
 
 <section id="work" aria-label="Your drawing" hidden>
-<nav id="by-hand-steps" aria-label="Steps"><ol class="steps">
-<li><button type="button" data-step="1"><b>1</b> <span>Straighten and scale</span></button></li>
-<li><button type="button" data-step="2"><b>2</b> <span>Check the sizes</span></button></li>
-<li><button type="button" data-step="3"><b>3</b> <span>Save</span></button></li>
-</ol></nav>
 <div class="bench">
 <div class="stage">
 <p id="hint" role="status"></p>
@@ -108,6 +103,40 @@ fonts or images from another site. The script adds a second policy after loading
 <p class="help">The plugin 0.1.0 cannot build a part from a picture yet. The version after it can, and is not released: <a href="https://github.com/mkinney/pdf2sc/blob/main/docs/plugin.md#build-and-test" rel="noopener noreferrer">how to build it</a>. This page cannot make the part by itself.</p>
 <p class="buttons"><button id="flat-again" type="button">Save the file once more</button> <button id="flat-return" type="button">Back to the list</button></p>
 </section>
+<section id="make" aria-labelledby="make-title" hidden>
+<h2 id="make-title" tabindex="-1">Your part for SolidCraft</h2>
+<p id="make-said" class="result" aria-live="polite"></p>
+<p id="make-advice"></p>
+<div id="make-ask" class="asked" role="group" aria-labelledby="make-question" hidden>
+<p id="make-question"></p>
+<div id="make-choices" class="buttons"></div>
+<form id="make-form" novalidate>
+<p><label for="make-value" id="make-label"></label>
+<input id="make-value" class="short" type="text" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="make-question make-error"></p>
+<p id="make-error" class="error" role="alert"></p>
+<p class="buttons"><button type="submit" class="main">Take it</button></p>
+</form>
+</div>
+<p class="buttons"><button id="make-save" type="button" class="main" hidden>Save for SolidCraft</button> <button id="make-to-size" type="button" hidden>Look at this size</button></p>
+<div id="make-done" class="result good" role="status" hidden>
+<p><b id="make-name"></b> is saved, mostly in Downloads. In SolidCraft press File, then Open, and choose it. The drawing is in it too, hidden: whoever gets the file can see it.</p>
+</div>
+<div id="make-part">
+<p id="make-open" class="help">The sizes are as the page read them, and nobody has checked them yet. Compare them with the drawing before you make the part.</p>
+<div id="make-look">
+<p id="make-look-text"></p>
+<ul id="make-sizes" class="flat-said"></ul>
+<p id="make-more" class="help"></p>
+</div>
+<details id="make-took"><summary>What the drawing does not say</summary><ul id="make-assumed" class="more"></ul></details>
+</div>
+</section>
+<details id="all-steps" open><summary>Check or change the sizes, or save your work</summary>
+<nav id="by-hand-steps" aria-label="Steps"><ol class="steps">
+<li><button type="button" data-step="1"><b>1</b> <span>Straighten and scale</span></button></li>
+<li><button type="button" data-step="2"><b>2</b> <span>Check the sizes</span></button></li>
+<li><button type="button" data-step="3"><b>3</b> <span>Save</span></button></li>
+</ol></nav>
 <section id="step-1" aria-labelledby="title-1">
 <h2 id="title-1" tabindex="-1">1. Straighten and set the scale</h2>
 <p id="incomplete" class="caution" hidden><strong>A part of this PDF is damaged or too large, and is not shown.</strong> Compare what you see with the original.</p>
@@ -267,6 +296,7 @@ fonts or images from another site. The script adds a second policy after loading
 <p class="buttons"><button id="save-picture" type="button">Save a picture of the marked drawing</button></p>
 <p class="help">What is it good for? The <a href="https://github.com/mkinney/pdf2sc/blob/main/docs/plugin.md" rel="noopener noreferrer">plugin for SolidCraft</a> reads this file: it makes a parameter of each size, and builds plates, brackets and turned parts from them. And it is a clean list of sizes that was checked against the drawing.</p>
 </section>
+</details>
 <p class="buttons other"><button id="another" type="button">Open another drawing</button></p>
 </div>
 </div>

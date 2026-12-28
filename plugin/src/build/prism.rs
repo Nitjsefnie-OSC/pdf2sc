@@ -325,7 +325,7 @@ impl Prism<'_> {
         if !is_through && depth.is_none() {
             let told = match self.thick {
                 Some(_) => format!(
-                    "the hole {} goes through: the drawing does not say it, and its one view shows no depth",
+                    "the hole {} goes through: nothing beside its size says so, and its one view shows no depth",
                     given.name()
                 ),
                 None => through(&self.solver, &self.loops, self.hatched, view, round)?,

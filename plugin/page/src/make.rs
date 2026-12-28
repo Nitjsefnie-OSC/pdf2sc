@@ -24,6 +24,9 @@ struct Asked {
     file: Value,
     #[serde(default)]
     doubts: BTreeMap<usize, Vec<String>>,
+    /// The person has said that what is drawn in the middle is not meant to be there.
+    #[serde(default)]
+    not_in_the_middle: bool,
 }
 
 const MIDDLE: &str = "CENTERED";
@@ -123,7 +126,7 @@ fn how_far(file: &File, why: &Stop) -> Option<Value> {
 }
 
 /// The question that this reason comes to, or the reason.
-fn stopped(asked: &Value, file: &File, why: &Stop) -> Value {
+fn stopped(asked: &Asked, file: &File, why: &Stop) -> Value {
     let sizes: Vec<usize> = sizes_in(&why.about).collect();
     let names = |all: &[usize]| {
         let all: Vec<String> = all.iter().map(|i| called(file, *i)).collect();
@@ -155,7 +158,9 @@ fn stopped(asked: &Value, file: &File, why: &Stop) -> Value {
             );
         }
         NO_SIZE => {
-            if let Some(middle) = in_the_middle(asked, file) {
+            if !asked.not_in_the_middle
+                && let Some(middle) = in_the_middle(&asked.file, file)
+            {
                 let middle: Vec<usize> = middle.into_iter().collect();
                 let text = format!(
                     "Is this in the middle of the part: {}? It is drawn there, but no size says it.",
@@ -194,7 +199,7 @@ fn made(bytes: &[u8]) -> Result<Ready, Value> {
         return Err(json!({"state": "open"}));
     }
     if let Err(why) = plan_with(&file, Which::None) {
-        return Err(stopped(&asked.file, &file, &why));
+        return Err(stopped(&asked, &file, &why));
     }
     let as_it_is = file::read(asked.file.to_string().as_bytes());
     let as_it_is = as_it_is.map_err(|_| json!({"state": "open"}))?;

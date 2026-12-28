@@ -24,7 +24,7 @@ Each of these makes it a question again:
 
 ## When a size does not fit its lines
 
-Each size of a view, also one for reference, is compared with the lines that it stands at; a diameter or a radius with its round. The longest one that can be read in one way only is the measure for the others. A number that was read with doubt can speak against the scale, and is no measure for it. The scale of another view, or the one in the title block, proves nothing here: a detail often has a scale of its own. In a view without a size to compare, nothing speaks against what is drawn in the middle.
+Each size of a view, also one for reference, is compared with the lines that it stands at; a diameter or a radius with its round. The longest one is the measure for the others, and one that disagrees is enough, also one that was read with doubt. The scale of another view, or the one in the title block, proves nothing here: a detail often has a scale of its own. In a view without a size to compare, nothing speaks against what is drawn in the middle.
 
 **The limit is 0.2 points of the paper** (0.07 mm), and in proportion more for a length beside the longest one. It was chosen from 141 comparisons of a size with its lines on real drawings: 120 were within 0.12 points, one was at 0.25, one at 0.7, and 19 were off by more than 15. So 0.2 lies in the gap between how exactly CAD programs draw and what is not drawn to scale. A limit in per cent would let a long size be off by more than a small step is long.
 

@@ -169,6 +169,7 @@ fn what_was_taken_before_the_question_is_not_kept() {
     let (all, _) = pdf2sc_plugin::assume::take_all(&mut file, true);
     assert_eq!((all.len(), file.dimensions[3].count), (1, 2.0));
     pdf2sc_plugin::assume::undo(&mut file, all);
+    assert_eq!(file.dimensions[3].count, 1.0);
     assert_eq!(question(file).rule, "a place without a size");
 }
 

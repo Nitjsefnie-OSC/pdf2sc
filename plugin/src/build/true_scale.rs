@@ -68,9 +68,7 @@ fn compared<'a>(v: &View, given: &'a Given) -> Option<Compared<'a>> {
 /// What disagrees in this view, in words for behind "because". `sizes`: all that the drawing gives, also those for reference.
 pub fn not_in_scale(v: &View, sizes: &[&Given]) -> Option<String> {
     let all: Vec<Compared> = sizes.iter().filter_map(|s| compared(v, s)).collect();
-    // A number with a second reading may have been read by the length of its line: the others are not judged by it.
-    let witnesses = all.iter().filter(|c| c.given.one_reading);
-    let first = witnesses.max_by(|a, b| a.points.total_cmp(&b.points))?;
+    let first = all.iter().max_by(|a, b| a.points.total_cmp(&b.points))?;
     let by = first.mm / first.points;
     let differs = |c: &&Compared| {
         let slip = LIMIT * (1.0 + c.points / first.points);
@@ -164,15 +162,6 @@ mod tests {
         assert!(!is_wrong(&[wide(200.0), part(80.4)]));
         assert!(is_wrong(&[wide(200.0), part(80.7)]));
         assert!(!is_wrong(&[]) && !is_wrong(&[wide(200.0)]));
-    }
-
-    #[test]
-    fn a_number_with_two_readings_is_no_measure_for_the_others() {
-        let mut other = wide(150.0);
-        other.one_reading = false;
-        assert!(!is_wrong(&[other.clone()]));
-        // But when it does not fit, that counts.
-        assert!(is_wrong(&[other, part(80.0)]));
     }
 
     #[test]

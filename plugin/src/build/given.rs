@@ -310,7 +310,6 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
             wider,
             own,
             general,
-            one_reading: d.other_readings.is_empty(),
             ..Given::new(size, d.kind)
         };
         let mut depths = (0..file.dimensions.len())

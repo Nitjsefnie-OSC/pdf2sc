@@ -154,7 +154,6 @@ function finish(item, got, { perPoint, views, circles, page, near, points: writt
   if (!points.length) doubt(0.5, ALONE);
   else if (fits === false) doubt(0.4, UNFIT);
   if (r.odd && !r.frame) doubt(0.7, "Something is drawn before this number that the page cannot read.");
-  if (r.crossed) doubt(0.8, "A line of the drawing runs through the bar of this fraction. Look whether it is a fraction.");
   if (r.vague) doubt(0.8, `Close to it stand${r.vague.length > 1 ? "" : "s"} ${r.vague.slice(0, 6).join(" and ")}${r.vague.length > 6 ? ` and ${r.vague.length - 6} more` : ""}. The page does not know for sure which of these numbers are the two limits of one size.`);
   if (r.frame?.cells === 1) hints.push("Basic size (in a box): the exact one, its tolerance stands in a frame.");
   if (main.reference) hints.push("In brackets or marked REF: only for reference.");
@@ -186,6 +185,11 @@ function atLines(others, unit, drawn, done, perPoint) {
     main.hints.push(`It stands ${WHERE[why]}, where a number is seldom a size of the part.`);
   }
   return found;
+}
+
+// A line through a fraction makes all that its text says doubtful, a thread too.
+function crossed(kept) {
+  for (const item of kept) if (item.r.crossed) heed(item, "A line of the drawing runs through the bar of this fraction. Look whether it is a fraction.", 0.8);
 }
 
 // A text that may be a hidden one makes the size that it is in doubtful, also as its second unit.
@@ -329,6 +333,7 @@ export function readPage(given, page) {
   // Only now, with each size at its line, it is known which texts are left: none of them near a size is passed over.
   const belongs = ofSheet(runs, others, near);
   beside(kept, kept.filter((item) => doubted(item.main, placeOf(item)?.place, perPoint)), others, near, unit, { comments: content.comments, texts, own: belongs.own });
+  crossed(kept);
   mayHide(kept, second, texts);
   const allPointed = pointed(kept.map((item) => item.main));
   const sizes = [];

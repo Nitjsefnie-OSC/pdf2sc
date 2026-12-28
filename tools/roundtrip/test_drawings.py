@@ -36,6 +36,7 @@ SAID = {
     "17-letter-for-sign": "only one view. How thick is it?",
     "18-both-units": "only one view. How thick is it?",
     "19-parts-list": "only one view. How thick is it?",
+    "20-small-fractions": "a thread that is not in the table of tap drills",
 }
 
 

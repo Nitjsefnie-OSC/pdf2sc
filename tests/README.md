@@ -30,13 +30,14 @@ Each drawing in this repository has a row here. No row, no drawing.
 | [drawings/17-letter-for-sign.pdf](drawings/17-letter-for-sign.pdf) | the letter n where the sheet shows the sign Ø, as some CAD fonts have it | made up, drawn by [drawings/signs.py](drawings/signs.py); no real part | Apache-2.0, as this repository |
 | [drawings/18-both-units.pdf](drawings/18-both-units.pdf) | each size in inches and, in brackets, in millimeters, on a sheet in millimeters without a scale | made up, drawn by [drawings/signs.py](drawings/signs.py); no real part | Apache-2.0, as this repository |
 | [drawings/19-parts-list.pdf](drawings/19-parts-list.pdf) | the unit only in a note, notes numbered from below, and a list of parts without lines, with part numbers that look like sizes | made up, drawn by [drawings/signs.py](drawings/signs.py); no real part | Apache-2.0, as this repository |
+| [drawings/20-small-fractions.pdf](drawings/20-small-fractions.pdf) | a length, a diameter and a thread with a fraction in small digits and a slanted line | made up, drawn by [drawings/signs.py](drawings/signs.py); no real part | Apache-2.0, as this repository |
 | [../format/examples/shop-sheet.pdf2sc.json](../format/examples/shop-sheet.pdf2sc.json) | no drawing, but the lines and sizes of that sheet | read from it by our own page | Apache-2.0, as this repository |
 | [scans/clevis.png](scans/clevis.png) | a real scan: a clevis in two views, fractions with a bar, letters about 1 mm high | *Blueprint Reading and Sketching*, US Navy, NAVEDTRA 12014, May 1994, figure 3-25, page 3-9 (page 41 of [the PDF](https://archive.org/download/MManuals/UsNavyBlueprintReadingSketching1994.pdf)), painted at 300 dpi and cut out | work of the US government, in the public domain; the book says "Approved for public release; distribution is unlimited" |
 | [scans/pivot.png](scans/pivot.png) | a real scan: a base pivot, decimals, limits, tolerance frames, turned by 0.4 degrees | the same book, figure 3-28, page 3-11 (page 43 of the PDF), painted at 300 dpi and cut out | the same |
 
 [scans/truth.json](scans/truth.json) says what stands on the two scans and where, read by eye from enlarged pictures. `unclear`: that part of the size cannot be read by a person either.
 
-[drawings/truth.json](drawings/truth.json) says for each of the nineteen what stands on it and where: kind, value, tolerance, count, and the line or circle it belongs to. The script writes it while it draws. [web/tests/reading.mjs](../web/tests/reading.mjs) counts what the page reads right, wrong, not at all and too much, and checks that the files are what the script draws.
+[drawings/truth.json](drawings/truth.json) says for each of the twenty what stands on it and where: kind, value, tolerance, count, and the line or circle it belongs to. The script writes it while it draws. [web/tests/reading.mjs](../web/tests/reading.mjs) counts what the page reads right, wrong, not at all and too much, and checks that the files are what the script draws.
 
 ## Drawings that are not ours
 

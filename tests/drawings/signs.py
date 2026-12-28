@@ -1,6 +1,6 @@
-"""Four sheets as CAD programs also write them: the sign for a diameter a little away from its number, as a text or a drawn
-sign, or as the letter n, which some CAD fonts draw as the sign (#126); each size in inches and in millimeters (#125); and
-numbers of notes and parts that are no sizes (#135).
+"""Five sheets as CAD programs also write them: the sign for a diameter a little away from its number, as a text or a drawn
+sign, or as the letter n, which some CAD fonts draw as the sign (#126); each size in inches and in millimeters (#125);
+numbers of notes and parts that are no sizes (#135); and fractions in small digits with a slanted line (#49).
 Made up; no real part. Original code. Used by make.py.
 """
 
@@ -76,4 +76,19 @@ def listed(sheet, title):
         for x, words in zip((520, 575, 660), cells):
             s.text(x, 540 - i * row, words)
     s.frame([("TITLE", "ADAPTER"), ("SCALE", "NONE"), ("DRAWN", "BY A SCRIPT 2026"), ("SHEET 1 OF 1", "REV 3")])
+    return s
+
+
+def small(sheet, title):
+    """A length, a diameter and a thread with a fraction in small digits and a slanted line."""
+    s = sheet(842, 595, pen.INCH, 1, words="gap").view(150, 220)
+    s.edge([(0, 0), (4, 0), (4, 2.5), (0, 2.5)], close=True)
+    s.across((0, 0), (4, 0), -50, "4.00", 4)
+    s.across((0, 0), (0, 2.5), 50, "2 1\u20442", 2.5)
+    s.hole(0.95, 1.25, 1.25)
+    s.leader(0.95, 1.25, 0.625, 100, 30, "1 1\u20444 - 7 UNC 2B", 0, drop=90)
+    s.sizes[-1] = {"kind": "note", "about": "thread", "at": s.sizes[-1]["at"]}
+    s.hole(2.9, 1.25, 1.5)
+    s.leader(2.9, 1.25, 0.75, 50, 30, f"{O}1 1\u20442", 1.5, drop=70)
+    s.frame(title("COVER PLATE", "1:1", "INCHES"))
     return s

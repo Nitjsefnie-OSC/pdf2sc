@@ -201,9 +201,6 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
     if r.odd && r.frame.is_none() {
         main.doubt(Doubt::OddSign);
     }
-    if r.crossed {
-        main.doubt(Doubt::CrossedBar);
-    }
     if !r.vague.is_empty() {
         main.doubt(Doubt::MaybeLimits(r.vague.clone()));
     }

@@ -270,5 +270,15 @@
    {"kind": "length", "value": 2.5, "at": [80.0, 214.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[80.0, 282.0], [80.0, 147.0]], "circle": null},
    {"kind": "diameter", "value": 0.75, "at": [352.24, 119.02], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": "THRU", "points": null, "circle": [238.0, 214.5, 20.25]}
   ]
+ },
+ "20-small-fractions": {
+  "about": "A length, a diameter and a thread with a fraction in small digits and a slanted line.",
+  "scale": ["agree", "inch"],
+  "sizes": [
+   {"kind": "length", "value": 4, "at": [294.0, 425.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[150.0, 425.0], [438.0, 425.0]], "circle": null},
+   {"kind": "length", "value": 2.5, "at": [100.0, 285.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[100.0, 375.0], [100.0, 195.0]], "circle": null},
+   {"kind": "note", "about": "thread", "at": [261.82, 152.05]},
+   {"kind": "diameter", "value": 1.5, "at": [482.31, 190.01], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": null, "circle": [358.8, 285.0, 54.0]}
+  ]
  }
 }

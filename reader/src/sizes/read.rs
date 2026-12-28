@@ -283,6 +283,11 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         own: &own,
     };
     beside(&mut items, &stray, &mut sheet.others, &texts);
+    // A line through a fraction makes all that its text says doubtful, a thread too.
+    for item in items.iter_mut().filter(|i| i.run.crossed) {
+        let reads = std::iter::once(&mut item.main).chain(&mut item.more);
+        reads.for_each(|read| read.doubt(Doubt::CrossedBar));
+    }
     let counts = Counts::new(
         &ground,
         &drawn.pairs,

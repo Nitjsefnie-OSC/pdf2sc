@@ -13,6 +13,7 @@ WIDTHS = {" ": 278, ".": 278, ",": 278, "/": 278, ":": 278, "-": 333, "(": 333, 
           '"': 355, "+": 584, "\u00b1": 584, "\u00b0": 400, "\u00d8": 778, "#": 556, "I": 278, "J": 500, "M": 833, "W": 944, "T": 611,
           "F": 611, "L": 556, "Z": 611, "C": 722, "D": 722, "H": 722, "N": 722, "R": 722, "U": 722, "G": 778, "O": 778, "Q": 778}
 DRAWN = {"\u00d8": 1.0, "\u00b1": 0.8, "\u00b0": 0.4, "\u21a7": 0.95, "\u2334": 0.95, "\u2316": 1.1, "\u27c2": 1.0}
+SMALL = re.compile(" ?([0-9]+)\u2044([0-9]+)")  # 2 1\u20442: a fraction in small digits with a slanted line, right behind its whole number (#49)
 
 
 class Sheet:
@@ -83,13 +84,28 @@ class Sheet:
     # Letters
     def wide(self, words, size=None):
         size = size or self.size
+        if found := SMALL.search(words):
+            return sum(self.wide(w, size) for w in (words[:found.start()], words[found.end():])) + self.wide(found[1] + found[2], 0.6 * size) + 0.16 * size
         return sum(DRAWN[c] if c in DRAWN and (self.signs != "text" or c in "\u21a7\u2334\u2316\u27c2") else WIDTHS.get(c, 556 if c.isdigit() else 667) / 1000 for c in words) * size
 
     def text(self, x, y, words, size=None, turn=0):
         """Words from (x, y) on, turned by `turn` degrees; signs as letters or as lines."""
         size = size or self.size
-        self.last = (x, y, turn, self.wide(words, size))
         cos, sin = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        if found := SMALL.search(words):
+            on = lambda u, v: (x + u * cos - v * sin, y + u * sin + v * cos)
+            before, behind = words[:found.start()], words[found.end():]
+            little = round(0.6 * size, 2)
+            u = self.wide(before, size) + self.wide(found[1], little)
+            self.text(*on(0, 0), before, size, turn)
+            self.text(*on(u - self.wide(found[1], little), 0.37 * size), found[1], little, turn)
+            (x1, y1), (x2, y2) = on(u - 0.13 * size, -0.05 * size), on(u + 0.32 * size, 0.85 * size)
+            self.out.append(f"0.5 w [] 0 d {x1:.3f} {y1:.3f} m {x2:.3f} {y2:.3f} l S")
+            self.text(*on(u + 0.16 * size, -0.02 * size), found[2], little, turn)
+            self.text(*on(u + 0.16 * size + self.wide(found[2], little), 0), behind, size, turn)
+        self.last = (x, y, turn, self.wide(words, size))
+        if found:
+            return
         u, piece, start = 0, "", 0
         for c in words + "\0":
             drawn = c in DRAWN and (self.signs != "text" or c in "\u21a7\u2334\u2316\u27c2")

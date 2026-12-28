@@ -9,6 +9,7 @@ import { circles } from "./read-circled.js";
 import { cut, zeros } from "./read-level.js";
 import { stack } from "./read-limits.js";
 import { boxOf, Near } from "./read-near.js";
+import { slanted, staysApart } from "./read-slanted.js";
 import { tidy } from "./read-words.js";
 
 const MOST_STROKES = 200;
@@ -135,6 +136,7 @@ const append = (r, sign, next, gap) => {
   r.x1 = next.x1;
   r.from.push(...next.from);
   if (next.cell === false) r.cell = false;
+  if (next.crossed) r.crossed = true;
   r.signs += (sign ? 1 : 0) + next.signs;
 };
 
@@ -148,7 +150,7 @@ function join(runs, near) {
     const last = out.at(-1);
     const gap = last ? r.x0 - last.x1 : Infinity;
     const em = Math.max(r.size, last?.size ?? 0);
-    if (!last || Math.abs(r.y - last.y) > 0.12 * em || Math.min(r.size, last.size) < 0.7 * em || gap < -0.4 * em || gap > 2.2 * em || parted(near, last, last.x1, r.x0)) {
+    if (!last || Math.abs(r.y - last.y) > 0.12 * em || Math.min(r.size, last.size) < 0.7 * em || gap < -0.4 * em || gap > 2.2 * em || staysApart(last, r) || parted(near, last, last.x1, r.x0)) {
       out.push(r);
       continue;
     }
@@ -190,7 +192,8 @@ export function runsOf(texts, near) {
   const all = [];
   setAside([...ways.values()].flat(), near);
   circles([...ways.values()].flat(), near);
-  for (const group of ways.values()) {
+  for (const way of ways.values()) {
+    const group = slanted(way, near);
     // Lines of text from top to bottom, each from its first letter on.
     group.sort((a, b) => b.y - a.y);
     let line = [];

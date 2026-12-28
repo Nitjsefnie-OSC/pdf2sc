@@ -1,0 +1,42 @@
+name: OSC step too small, tests
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        required: true
+        type: string
+      red_ref:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  step:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: with the change, ref: "${{ inputs.target_ref }}"}
+          - {name: only the test, ref: "${{ inputs.red_ref }}"}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - run: git rev-parse HEAD
+      - run: sh plugin/ci/install-tools.sh "$RUNNER_TEMP/tools"
+      - name: The model sliver-faces
+        run: |
+          curl -fsSL --max-time 60 -o "$RUNNER_TEMP/sliver-faces.step" https://raw.githubusercontent.com/tangency-labs/models/11eb06a0c2949cb9c6cfb747f027540801faed62/step/sliver-faces/sliver-faces.step
+          echo "366d369d959049f085c1d7954a7c4cee7b7c077df73f36d4177a4b04ed3777a3  $RUNNER_TEMP/sliver-faces.step" | sha256sum -c -
+          python3 - <<'PY'
+          import os, pathlib, sys
+          sys.path.insert(0, "tools/roundtrip")
+          from roundtrip import draw_one
+          t = pathlib.Path(os.environ["RUNNER_TEMP"])
+          print(draw_one(t / "sliver-faces.step", None, t, True))
+          PY
+      - run: python3 tools/roundtrip/test_roundtrip.py

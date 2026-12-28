@@ -1,6 +1,7 @@
 //! What stands on the sheet and is not in the part is in the report, with the part and with "Review first": the shop sheet with
 //! one text or line more. With SolidCraft itself: ci/test_import.py. Original code.
 
+use crate::report::ROW;
 use crate::tests::{StandIn, built_from, sheet};
 use crate::{Want, open};
 use serde_json::Value;
@@ -45,7 +46,7 @@ fn text(words: &str, row: u32) -> String {
     )
 }
 
-/// What the report says, as [code, message], with the part and without one.
+/// What the report says, as [code, row], with the part and without one.
 fn reports(more: &str) -> [(String, Vec<[String; 2]>); 2] {
     let bytes = with(more);
     [Want::Model, Want::Review].map(|want| {
@@ -55,9 +56,7 @@ fn reports(more: &str) -> [(String, Vec<[String; 2]>); 2] {
             .report;
         let word = |v: &Value| v.as_str().expect("words").to_string();
         let items = report["items"].as_array().expect("items");
-        let items = items
-            .iter()
-            .map(|i| [word(&i["code"]), word(&i["message"])]);
+        let items = items.iter().map(|i| [word(&i["code"]), word(&i["title"])]);
         let summary = word(&report["summary"]);
         let is_built = summary.starts_with("The part is built");
         assert_eq!(is_built, want == Want::Model, "{summary}");
@@ -68,11 +67,14 @@ fn reports(more: &str) -> [(String, Vec<[String; 2]>); 2] {
 /// Both reports say this under this code, and their first line sends the person there.
 fn is_said(more: &str, code: &str, words: &[&str]) {
     for (summary, items) in reports(more) {
-        assert!(summary.ends_with("Look at the points of this report too."));
-        let one = items.iter().find(|i| i[0] == code);
-        let one = one.unwrap_or_else(|| panic!("no {code}: {items:#?}"));
+        assert!(summary.contains("Next: check the points below"));
+        assert!(items.iter().all(|i| i[1].chars().count() <= ROW));
+        let rows = items.iter().filter(|i| i[0] == code);
+        let rows: Vec<&str> = rows.map(|i| i[1].as_str()).collect();
+        let all = rows.join(" ").replace(" \u{2026} \u{2026}", "");
+        assert!(!rows.is_empty(), "no {code}: {items:#?}");
         for w in words {
-            assert!(one[1].contains(w), "{w}: {}", one[1]);
+            assert!(all.contains(w), "{w}: {all}");
         }
     }
 }
@@ -86,7 +88,7 @@ fn a_note_that_is_not_built_is_said() {
 #[test]
 fn an_open_general_tolerance_is_said_with_its_reason() {
     let two = text("GENERAL TOLERANCE ±.01", 0) + &text("GENERAL TOLERANCE ±.02", 2);
-    is_said(&two, "general", &["±.01", "the sheet says more than one"]);
+    is_said(&two, "general", &["±.01", "the sheet has several"]);
     let except = "UNLESS OTHERWISE SPECIFIED TOLERANCES ±.01 EXCEPT HOLES";
     is_said(&text(except, 0), "general", &["EXCEPT HOLES"]);
     is_said(
@@ -98,7 +100,11 @@ fn an_open_general_tolerance_is_said_with_its_reason() {
 
 #[test]
 fn a_loose_tolerance_is_said() {
-    is_said(&text("±.005", 0), "tolerances", &["±.005", "No size has"]);
+    is_said(
+        &text("±.005", 0),
+        "tolerances",
+        &["±.005", "which size is it for?"],
+    );
 }
 
 #[test]
@@ -116,14 +122,14 @@ fn a_dimension_line_without_a_number_is_said() {
     is_said(
         &line,
         "no_number",
-        &["1 dimension line has", "about 2.00 inch"],
+        &["A size may be missing: a line of 2.00 inch has no number"],
     );
 }
 
 #[test]
 fn a_text_that_nobody_sees_is_said() {
     let more = format!("\nq 3 Tr{} Q", text("Ø.20 THRU", 0));
-    is_said(&more, "unseen", &["(1)", "invisible"]);
+    is_said(&more, "unseen", &["1 text that nobody can see"]);
 }
 
 /// Nothing is said of a sheet that does not have it.
@@ -147,6 +153,26 @@ fn a_note_that_is_no_parameter_is_said_in_the_review() {
     let items = report["items"].as_array().expect("items");
     let left = items.iter().find(|i| i["code"] == "left");
     let left = left.unwrap_or_else(|| panic!("{report:#}"));
-    let message = left["message"].as_str().expect("words");
-    assert!(message.contains("the note \"2 X 45°\""), "{message}");
+    assert_eq!(left["title"], "The note \"2 X 45°\"");
+}
+
+/// What is never a part of the shape has no row. What can be has one: the angle of 70° stands on the sheet, and lines that belong
+/// to nothing.
+#[test]
+fn only_what_can_matter_has_a_row() {
+    let [(_, items), _] = reports("");
+    let rows: Vec<&str> = items.iter().map(|i| i[1].as_str()).collect();
+    for idle in ["\"SECTION A-A\"", "SCRIPT", "of the sheet", "small marks"] {
+        let named = rows
+            .iter()
+            .any(|r| !r.starts_with("Check ") && r.contains(idle));
+        assert!(!named, "{idle}: {rows:#?}");
+    }
+    let says = |row: &str| assert!(rows.iter().any(|r| r.starts_with(row)), "{row}: {rows:#?}");
+    says("The size \"70°\": ");
+    says("7 lines beside the views: ");
+    says("1 line inside of the front view: ");
+    says("1.750 in, which the drawing has for reference only");
+    says("Check R.25 in: how many places have it? (TYP)");
+    says("Assumed: R.25 in counts for 2 equal rounds");
 }

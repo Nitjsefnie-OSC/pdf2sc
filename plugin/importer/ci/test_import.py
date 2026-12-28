@@ -1,8 +1,9 @@
 """Drawings that SolidCraft opens with the importer, as a drop on its window does (#168), without a window:
 python3 test_import.py <package folder> <empty folder> [solidcraft-cli]
 
-Each part has to have the volume of school arithmetic (sheets.py, tests/drawings/shop.py), the box, one body and no error. Each
-parameter has to be a size that was drawn, and to change the part; as many are marked "check this" as the report says. With one
+Each part has to have the volume of school arithmetic (sheets.py, tests/drawings/shop.py), the box, one body and no error, and to
+stand as its front view does: wide along X, high along Z (#153). Each row of a report is short enough to be read whole (#188). Each
+parameter has to be a size that was drawn, and to change the part; those that are marked "check this" are the ones that the report names. With one
 wrong number on the sheet there is no part. What no size has is said in the report. Each other drawing of
 tests/ has to show its sheet, no part, and the reason in tests/samples.json. Original code."""
 
@@ -28,7 +29,8 @@ SHOP = "drawings/15-shop-sheet.pdf"
 # What stands in notes, in the unit of the sheet; the drill of the shop sheet is on no drawing and is the usual one.
 DRILL = 0.089
 IN_NOTES = {"block": [12], SHOP: [0.25, DRILL]}
-SHOP_BOX = [n * INCH for n in (shop.WIDE, shop.TOP + shop.ROUND, shop.DEEP)]
+SHOP_BOX = [n * INCH for n in (shop.WIDE, shop.DEEP, shop.TOP + shop.ROUND)]
+ROW = 68  # letters that SolidCraft's report shows for sure (src/report.rs)
 
 
 class Importer(Host):
@@ -55,13 +57,16 @@ class Importer(Host):
             ask["options"] = options
         r, error = self.run(("file.import", ask), *steps)
         assert error is None, (path.name, error)
+        rows = r[0]["loss_report"]["items"]
+        assert all(0 < len(i["title"]) <= ROW and i["severity"] in ("dropped", "info") for i in rows), (path.name, rows)
         return r[0], r[1:]
 
 
 def volume_and_box(name, measured):
+    """Its volume, and how wide, deep and high it stands."""
     assert len(measured["bodies"]) == 1, (name, measured)
     (body,) = measured["bodies"]
-    return body["volume_mm3"], sorted(b - a for a, b in zip(body["bbox"]["min"], body["bbox"]["max"]))
+    return body["volume_mm3"], [b - a for a, b in zip(body["bbox"]["min"], body["bbox"]["max"])]
 
 
 def near(a, b):
@@ -86,10 +91,10 @@ def is_built(host, name, path, volume, box, drawn, unit=1):
     reply, (measured, holes, listed) = host.open(path, MEASURE, HOLES, LIST)
     report = reply["loss_report"]
     assert not reply.get("errors"), (name, reply)
-    assert report["summary"].startswith("The part is built, and nobody has checked it yet."), (name, report)
+    assert report["summary"].startswith("The part is built, but nobody has checked it yet."), (name, report)
     got, its = volume_and_box(name, measured)
     assert near(got, volume), (name, got, volume)
-    assert all(near(a, b) for a, b in zip(its, sorted(box))), (name, its, box)
+    assert all(near(a, b) for a, b in zip(its, box)), (name, its, box)
     sizes = listed["parameters"]
     are_drawn(name, sizes, drawn, unit)
     (body,) = measured["bodies"]
@@ -97,24 +102,26 @@ def is_built(host, name, path, volume, box, drawn, unit=1):
         has_its_holes(holes, body, DRILL)
     if name == "plate":
         low = body["bbox"]["min"]
-        places = sorted([*(round(h["center"][k] - low[k], 6) for k in (0, 1)), round(h["diameter"], 6)] for h in holes["holes"])
+        places = sorted([*(round(h["center"][k] - low[k], 6) for k in (0, 2)), round(h["diameter"], 6)] for h in holes["holes"])
         assert places == sorted([x, y, example.HOLE] for x, y in example.HOLES), places
     before = edges(host, path, body["name"])
-    marked = sum(p["comment"].startswith(MARK) for p in sizes)
-    assert (f"{marked} of its {len(sizes)} sizes" in report["summary"]) == (marked > 0), (name, report, marked)
+    marked = {p["name"] for p in sizes if p["comment"].startswith(MARK)}
+    asked = {i["message"].split(".")[0].removeprefix("In Parameters it is ") for i in report["items"] if i["code"] == "check"}
+    assert marked == asked, (name, report, marked)
     for p in sizes:
         change = ("parameters.change", {"name": p["name"], "expression": f"({p['expression']}) * 1.004"})
         after = edges(host, path, body["name"], change)
         moved = len(after) != len(before) or any(abs(a - b) > 1e-4 for x, y in zip(after, before) for a, b in zip(x, y))
         assert moved, f"{name}: {p['name']} changes nothing"
-    print(f"{name}: built, {got:.3f} mm3 as by school arithmetic, {len(sizes)} sizes that change it, {marked} to check", flush=True)
+    print(f"{name}: built, {got:.3f} mm3 as by school arithmetic, {len(sizes)} sizes that change it, {len(marked)} to check", flush=True)
     return len(sizes)
 
 
 def is_refused(host, name, why):
     reply, (measured, listed) = host.open(ROOT / "tests" / name, MEASURE, LIST)
-    said = reply["loss_report"]["summary"]
-    assert said.endswith(f" is open. No part is built: {why}."), (name, said)
+    report = reply["loss_report"]
+    said = report["items"][0]["title"]
+    assert said == f"No part: {why}." and "There is no part yet. Next: open this PDF " in report["summary"], (name, report)
     assert not measured["bodies"] and not listed["parameters"], name
     print(f"{name}: {said}", flush=True)
 
@@ -124,7 +131,7 @@ def review_first(host, name, path, needed):
     reply, (measured, listed) = host.open(path, MEASURE, LIST, then="Review first")
     sizes, said = listed["parameters"], reply["loss_report"]["summary"]
     assert not measured["bodies"] and len(sizes) >= needed, (name, sizes)
-    assert f"its {len(sizes)} sizes are in Parameters" in said, (name, said)
+    assert f"with {len(sizes)} sizes in Parameters and no part. Next: check " in said, (name, said)
     print(f"{name}, review first: {len(sizes)} sizes and no part", flush=True)
 
 
@@ -135,7 +142,7 @@ def wrong_numbers(host, name, draw, scratch):
         path = scratch / f"{name}-{count}-{wrong}-for-{right}.pdf"
         path.write_bytes(data)
         reply, (measured,) = host.open(path, MEASURE)
-        assert not measured["bodies"] and "No part is built: " in reply["loss_report"]["summary"], (path.name, reply)
+        assert not measured["bodies"] and reply["loss_report"]["items"][0]["title"].startswith("No part: "), (path.name, reply)
         count += 1
     assert count > 4, (name, count)
     print(f"{name}: no part with a wrong number at any of {count} places", flush=True)
@@ -143,23 +150,23 @@ def wrong_numbers(host, name, draw, scratch):
 
 def says_what_is_not_used(host, scratch):
     """What stands on the sheet and is in no size: the report says it, with the part and without."""
-    ways = (("Create the model", 1), ("Review first", 0))
+    ways = (("Create the model", 1, "compare it with the sheet beside it."), ("Review first", 0, "check each size against the sheet."))
     path = scratch / "nothing-more.pdf"
     path.write_bytes(with_nothing_more())
-    for then, bodies in ways:
+    for then, bodies, next_step in ways:
         reply, (measured,) = host.open(path, MEASURE, then=then)
         report = reply["loss_report"]
         assert len(measured["bodies"]) == bodies and not report["items"], (then, report)
-        assert report["summary"].endswith("No size of it is marked as doubtful."), (then, report)
+        assert report["summary"].endswith(f"Next: {next_step}"), (then, report)
     for i, (code, words, in_review, data) in enumerate(with_more()):
         path = scratch / f"more-{i}.pdf"
         path.write_bytes(data)
-        for then, bodies in ways if in_review else ways[:1]:
+        for then, bodies, _ in ways if in_review else ways[:1]:
             reply, (measured,) = host.open(path, MEASURE, then=then)
             report = reply["loss_report"]
             assert len(measured["bodies"]) == bodies, (path.name, then, report)
-            assert any(i["code"] == code and words in i["message"] for i in report["items"]), (path.name, then, report)
-            assert report["summary"].endswith("Look at the points of this report too."), (path.name, then, report)
+            assert any(i["code"] == code and words in i["title"] for i in report["items"]), (path.name, then, report)
+            assert "Next: check the points below " in report["summary"], (path.name, then, report)
         print(f"the plate with more on it, {code}: said", flush=True)
 
 
@@ -174,7 +181,7 @@ def in_each_style(host, scratch):
         _, (measured,) = host.open(path, MEASURE)
         if measured["bodies"]:
             got, box = volume_and_box(style, measured)
-            assert near(got, shop.volume(DRILL) * INCH**3) and all(near(a, b) for a, b in zip(box, sorted(SHOP_BOX))), (style, got, box)
+            assert near(got, shop.volume(DRILL) * INCH**3) and all(near(a, b) for a, b in zip(box, SHOP_BOX)), (style, got, box)
             built += 1
     assert built >= 17, (built, len(sheets))
     print(f"the shop sheet in {len(sheets)} styles: built {built} times, each time with its volume and box", flush=True)

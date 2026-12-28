@@ -2,6 +2,7 @@
 //! design with the sheet as a picture, its lines as a sketch, and beside it the part that its sizes make.
 //! Provenance: original code; the interface is SolidCraft's (wit/plugin.wit).
 
+mod ask;
 pub mod compare;
 #[cfg(target_arch = "wasm32")]
 mod component;
@@ -14,6 +15,7 @@ mod model;
 mod part;
 mod path;
 mod report;
+mod rows;
 #[cfg(test)]
 mod said_tests;
 mod sha256;
@@ -24,11 +26,12 @@ mod solid;
 mod surfaces;
 #[cfg(test)]
 mod tests;
+mod words;
 
 use compare::{Host, compare};
 use design::{FIRST, More, design};
 use features::written;
-use part::{Built, Params, Why};
+use part::{Built, Why};
 use pdf2sc_reader::{Drawing, Refusal};
 use report::Report;
 use serde_json::Value;
@@ -65,10 +68,10 @@ pub struct Opened {
 
 /// The part in the design, once SolidCraft has built it as the drawing's sizes say.
 fn with_part(
-    built: Built,
+    built: &Built,
     whole: &dyn Fn(&More) -> String,
     host: &mut dyn Host,
-) -> Result<(More, Params), Why> {
+) -> Result<More, Why> {
     let made = written(&built.features, &built.params.names, &built.body, FIRST);
     let params = [built.params.all.as_slice(), &made.params].concat();
     let more = More {
@@ -78,10 +81,10 @@ fn with_part(
         from: Some(built.solid.ends[0][0]),
     };
     compare(host, &whole(&more), &built.body, &built.solid).map_err(|why| Why {
-        line: "SolidCraft makes something else from its sizes".into(),
         more: format!("What it made was not kept: {why}."),
+        ..Why::new("SolidCraft makes something else from its sizes")
     })?;
-    Ok((more, built.params))
+    Ok(more)
 }
 
 /// `name`: that of the file.
@@ -111,10 +114,10 @@ pub fn open(
     match (read, want) {
         (Err(why), _) => report.no_part(&Why::new(why)),
         (Ok(read), Want::Review) => {
-            report.about(&read);
+            let said = report::Said::new(&read);
             match part::review(read) {
                 Ok((params, not)) => {
-                    report.review(&params, &not);
+                    report.review(&said, &params, &not);
                     more.params = params.all;
                 }
                 Err(why) => report.no_part(&why),
@@ -123,13 +126,12 @@ pub fn open(
         (Ok(read), Want::Model) => {
             let said = report::Said::new(&read);
             let made = part::part(read).and_then(|built| {
-                let (assumed, not) = (built.assumed.clone(), built.not.clone());
-                let (more, params) = with_part(built, &|more| whole(more, None), host)?;
-                Ok((more, params, assumed, not))
+                let more = with_part(&built, &|more| whole(more, None), host)?;
+                Ok((more, built))
             });
             match made {
-                Ok((with, params, assumed, not)) => {
-                    report.part(&params, &said, &assumed, &not);
+                Ok((with, built)) => {
+                    report.part(&said, &built);
                     more = with;
                 }
                 Err(why) => report.no_part(&why),

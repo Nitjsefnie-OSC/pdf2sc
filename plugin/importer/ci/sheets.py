@@ -1,6 +1,6 @@
 """Sheets of made-up parts whose volume is known by school arithmetic, for the test of the importer (#168): what the drawings of
 tests/drawings do not have, a turned part, a chamfer, rounds, a hole that ends in the part. Drawn with tests/drawings/pen.py,
-in mm at 1:1, third angle. Original code. Usage: python3 -I sheets.py <folder>"""
+in mm at 1:1, third angle. Each gives its sheet, its volume and its box: wide, deep and high as its front view stands. Original code. Usage: python3 -I sheets.py <folder>"""
 
 import importlib.util
 import math
@@ -60,7 +60,7 @@ def bar():
     box(s, 20, 40)
     s.edge([(0, 10), (20, 10)])
     s.across((0, 0), (20, 0), -34, "20", 20)
-    return s, 20 * (80 * 10 + 30 * 10), (80, 40, 20)
+    return s, 20 * (80 * 10 + 30 * 10), (80, 20, 40)
 
 
 def block():
@@ -126,7 +126,7 @@ def bush():
 
 def plate():
     s = example.draw()
-    return s, example.volume(), (example.LONG, example.WIDE, example.THICK)
+    return s, example.volume(), (example.LONG, example.THICK, example.WIDE)
 
 
 def with_a_wrong_number(draw):
@@ -190,19 +190,19 @@ def lines_inside(s):
 # The plate with one thing more that no size has: its change, and the code and words of the report that have to say it.
 NOT_USED = [
     (lambda s: s.text(480, 300, "BREAK ALL EDGES 1 X 45\u00b0"), "notes", "BREAK ALL EDGES 1 X 45\u00b0"),
-    (lambda s: s.text(40, 80, "GENERAL TOLERANCE \u00b10.1", 8), "general", "the sheet says more than one thing"),
+    (lambda s: s.text(40, 80, "GENERAL TOLERANCE \u00b10.1", 8), "general", "the sheet has several"),
     (in_the_block("\u00b10.2", "\u00b10.1 EXCEPT HOLES"), "general", "no value was found for it"),
     (in_the_block("\u00b10.2", "SEE NOTE 3"), "general", "no value was found for it"),
     (lambda s: s.text(480, 520, "\u00b10.05"), "tolerances", "\u00b10.05"),
-    (without_a_number, "no_number", "about 60.0 mm"),
-    (lambda s: s.out.append("q BT 3 Tr /F1 10 Tf 1 0 0 1 40 100 Tm (\u00d820 THRU) Tj ET Q"), "unseen", "(1)"),
+    (without_a_number, "no_number", "a line of 60.0 mm has no number"),
+    (lambda s: s.out.append("q BT 3 Tr /F1 10 Tf 1 0 0 1 40 100 Tm (\u00d820 THRU) Tj ET Q"), "unseen", "1 text that nobody can see"),
     (in_the_block("1:1", "1:2"), "drawing", "1:2"),
     (alone(rows(("REV", "A"), ("FINISH", "ALL CHAMFERS 1 X 45\u00b0"))), "title_block", "ALL CHAMFERS 1 X 45\u00b0"),
     (alone(rows(("FINISH", "ALL CHAMFERS 1 X 45\u00b0"))), "title_block", "ALL CHAMFERS 1 X 45\u00b0"),
     (alone(rows(("REV", "B"), ("FINISH", "BREAK ALL EDGES 0.5"))), "title_block", "BREAK ALL EDGES 0.5"),
     (alone(lambda s: (in_the_block("\u00b10.2", "\u00b10.15")(s), s.text(480, 520, "\u00b10.1"))), "tolerances", "\"\u00b10.1\""),
     (alone(lambda s: s.text(480, 520, "2 X 45\u00b0")), "left", "2 X 45\u00b0"),
-    (alone(lines_inside), "left", "this is not the whole part"),
+    (alone(lines_inside), "left", "2 lines inside of the front view"),
 ]
 
 
@@ -218,7 +218,7 @@ def with_more():
     for change, code, words in NOT_USED:
         s = example.draw()
         change(s)
-        yield code, words, "whole part" not in words, s.pdf()
+        yield code, words, "front view" not in words, s.pdf()
 
 
 SHEETS = {f.__name__: f for f in (plate, bar, block, pin, bush)}

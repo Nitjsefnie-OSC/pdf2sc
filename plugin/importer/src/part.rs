@@ -2,6 +2,7 @@
 //! before anything is written. What does not look like the drawing is no part.
 //! Provenance: original code; the rules of the builder and of the look are those of `plugin/` of this repository.
 
+use crate::ask::Question;
 use crate::edges::Skin;
 use crate::model::{Feature, features};
 use crate::shot::shots;
@@ -20,17 +21,20 @@ use pdf2sc_plugin::{short, table};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Why there is no part: one line, and what is behind it when there is more to say.
+/// Why there is no part. words.rs says the reason in plain words.
 #[derive(Debug)]
 pub struct Why {
-    pub line: String,
+    pub rule: String,
+    /// Which size or place it is about.
+    pub about: String,
     pub more: String,
 }
 
 impl Why {
-    pub fn new(line: impl Into<String>) -> Self {
+    pub fn new(rule: impl Into<String>) -> Self {
         Why {
-            line: line.into(),
+            rule: rule.into(),
+            about: String::new(),
             more: String::new(),
         }
     }
@@ -43,8 +47,8 @@ pub struct Params {
     pub names: Vec<Option<String>>,
     /// In mm or degrees.
     values: Vec<f64>,
-    /// How many of them are marked "check this".
-    pub doubtful: usize,
+    /// Those that are marked "check this": the row of the report for each question, and all of it.
+    pub checks: Vec<[String; 2]>,
 }
 
 pub struct Built {
@@ -58,9 +62,6 @@ pub struct Built {
     pub not: Vec<String>,
 }
 
-/// Much advice of the released plugin sends a person to the web page. Whoever dropped a PDF here may never have seen it.
-const PAGE: &str = "The web page is https://labs.craftydevs.org/pdf2sc/: drop the same drawing there. It writes a file for the plugin pdf2sc, which builds the part.";
-
 /// What stands on the drawing, in the place of `{3}` in a text about size 3.
 fn told(text: &str, rows: &[Row]) -> String {
     let size = |i: usize| rows.get(i).map_or(String::new(), |r| r.size.clone());
@@ -68,24 +69,15 @@ fn told(text: &str, rows: &[Row]) -> String {
 }
 
 fn refused(stop: &Stop, rows: &[Row]) -> Why {
-    // Some advice is about a form of the other plugin, which nobody has open here.
-    let advice = Some(advice(&stop.rule)).filter(|a| !a.contains("file again"));
     let about = told(&stop.about, rows);
-    let about = if about.is_empty() {
-        about
-    } else {
-        format!("It is about this: {about}.")
-    };
-    let advice = advice.unwrap_or_default();
-    let page = if advice.contains("web page") {
-        PAGE
-    } else {
-        ""
-    };
-    let more = [about.as_str(), advice, page];
     Why {
-        line: stop.rule.clone(),
-        more: more.join(" ").trim().into(),
+        rule: stop.rule.clone(),
+        about: if about.is_empty() {
+            about
+        } else {
+            format!("{about}.")
+        },
+        more: advice(&stop.rule).into(),
     }
 }
 
@@ -93,7 +85,7 @@ fn refused(stop: &Stop, rows: &[Row]) -> Why {
 fn params(
     kept: &Kept,
     rows: &[Row],
-    doubts: &BTreeMap<usize, Vec<String>>,
+    doubts: &BTreeMap<usize, Vec<Question>>,
     wanted: Option<&BTreeSet<usize>>,
 ) -> Result<Params, Why> {
     let mut out = Params {
@@ -101,7 +93,7 @@ fn params(
         names: vec![None; rows.len()],
         // A size that is no parameter has no value: a formula that needs one is found out.
         values: vec![f64::NAN; rows.len()],
-        doubtful: 0,
+        checks: Vec::new(),
     };
     for (i, row) in rows.iter().enumerate() {
         if wanted.is_some_and(|w| !w.contains(&i)) {
@@ -113,17 +105,20 @@ fn params(
                 continue;
             }
             return Err(Why {
-                line: "a size that it needs cannot be used".into(),
-                more: format!("{}: {}", row.size, row.remark),
+                about: format!("{}: {}", row.size, row.remark),
+                ..Why::new("a size that it needs cannot be used")
             });
         };
-        let mut why: Vec<String> = doubts.get(&i).cloned().unwrap_or_default();
+        let mut why: Vec<Question> = doubts.get(&i).cloned().unwrap_or_default();
         if let Some(tap) = kept.sizes[i].tap.as_ref().filter(|t| t.assumed) {
             why.insert(
                 0,
-                format!(
-                    "The drawing does not say the drill. This is the usual one for {}.",
-                    tap.name
+                Question::new(
+                    format!("is it the right drill for {}?", tap.name),
+                    format!(
+                        "The drawing does not say the drill. This is the usual one for {}.",
+                        tap.name
+                    ),
                 ),
             );
         }
@@ -131,8 +126,18 @@ fn params(
         let comment = if why.is_empty() {
             mark.to_string()
         } else {
-            out.doubtful += 1;
-            format!("check this: {} {mark}", short(&why.join(" "), 600))
+            let whole: Vec<&str> = why.iter().map(|q| q.whole.as_str()).collect();
+            let whole = whole.join(" ");
+            let name = call.args["name"].as_str().unwrap_or_default();
+            // That the name of a section stands near it is asked only when nothing else is.
+            let only_mild = why.iter().all(|q| q.mild);
+            for q in why.iter().filter(|q| only_mild || !q.mild) {
+                out.checks.push([
+                    format!("Check {}: {}", row.size, q.short),
+                    format!("In Parameters it is {name}. {whole}"),
+                ]);
+            }
+            format!("check this: {} {mark}", short(&whole, 600))
         };
         out.all.push(json!({
             "name": call.args["name"], "expr": call.args["expression"], "unit": call.args["unit"], "comment": comment,
@@ -188,8 +193,8 @@ pub fn part(read: Read) -> Result<Built, Why> {
     let whole = json!({"bbox": {"min": ends[0], "max": ends[1]}});
     let looks = flat::thick(&plan.sheet, &whole).and_then(|()| look::unlike(&plan.sheet, &shots));
     looks.map_err(|why| Why {
-        line: "what its sizes make does not look like the drawing".into(),
-        more: format!("{}.", told(&why, &rows)),
+        about: format!("{}.", told(&why, &rows)),
+        ..Why::new("what its sizes make does not look like the drawing")
     })?;
     let all = |list: &[String]| list.iter().map(|t| told(t, &rows)).collect::<Vec<_>>();
     Ok(Built {

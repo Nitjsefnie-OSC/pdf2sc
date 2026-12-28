@@ -1,0 +1,116 @@
+# Why there is no part: the reason of the builder (plugin/src/build) or of the importer | how the person reads it | what to do next.
+# `there`: on the web page. `yourself`: draw it, with the sizes of "Review first". See words.rs. Original text.
+only one view | the drawing does not say how thick it is | yourself
+a flat part without a thickness | the drawing does not say how thick it is | yourself
+two outlines, and no third view that says what belongs together | two views are not enough to know its shape | yourself
+no views found | no view of a part was found | yourself
+no lines of the drawing in the file | the PDF has no lines that can be used | yourself
+no outlines that the sizes belong to | no outline was found that the sizes belong to | yourself
+more lines than a simple part has | it has more lines than a simple part | yourself
+more lines close to each other than the builder can look through | it has too many lines close to each other | yourself
+# Which views are the part.
+views that do not line up with one front view | its views do not line up with each other | there: save its sizes: the plugin pdf2sc then asks which views to use
+two views on the same side | two of its views show the same side | there: save its sizes: the plugin pdf2sc then asks which views to use
+a small shape that lines up with no view | it is not clear if a small shape is a view of the part | there: save its sizes: the plugin pdf2sc then asks which views to use
+a view that is not on the sheet | a view that was chosen is not on the sheet | there: save its sizes: the plugin pdf2sc then asks which views to use
+a size that may belong to a view of the part or to another one | it is not clear which view one size belongs to | there: mark the size at its own view
+a shape as wide as the page | it is not clear if a wide shape is a view or the frame | yourself
+a view in another kind of line | one view is drawn in another kind of line | yourself
+a view that touches the frame of the sheet | one view touches the frame of the sheet | yourself
+a side that no view shows | no view shows what one of its sides looks like | yourself
+a direction that no view shows | no view shows the part from one of its sides | yourself
+the sheet does not name its projection | it does not say if it is first or third angle projection | there: say where the view from above stands
+a drawing that does not lie straight | the drawing does not lie straight on the page | other: open a PDF on which the drawing lies straight
+# Lines that nothing explains.
+a view without a closed outline | the outline of one view has a gap | yourself
+an outline that is not the outermost one | the outer edge of one view was not found | yourself
+an outline that is not one closed line of straight edges | its outline is not made of straight edges only | yourself
+a turned part with a gap in its outline | the outline of the turned part has a gap | yourself
+a hollow without a hatched section | it looks hollow, but no section shows the inside | yourself
+a dashed line that goes on beyond its view | a dashed line goes on beyond its view | yourself
+a dashed line that goes aslant | it has a slanted dashed line | yourself
+dashed lines that no round and no outline explains | it is not clear what its dashed lines show | yourself
+a middle line where no round is | a center line stands where no hole was found | yourself
+a section that does not show in one way where it is cut | it is not clear where the section is cut | yourself
+lines inside a view that form no closed window | it is not clear what some lines inside a view show | yourself
+lines inside a view: a pocket, a rib or a step that no outline shows | no other view shows a pocket, rib or step in it | yourself
+a window that could be a pocket: its lines are also those of something else | it is not clear if an opening goes through | yourself
+a window that is not shown to go through | no view shows if an opening goes through | yourself
+something inside of a window | something is drawn inside an opening | yourself
+a round inside of a view that is no hole and no slot | a round shape in it is neither a hole nor a slot | yourself
+a round corner on a flat part | it is a flat part with a round corner | yourself
+# Sizes.
+a place without a size | one size is missing on the drawing | there: add the missing size
+a place without a size, and a count that does not show which places it is for | it is not clear which places one size is for | there: mark each place that has the size
+a diameter without a size | one diameter is missing on the drawing | there: add the missing size
+a circle without a size | one circle has no size | there: add the missing size
+a round without a size | one round corner has no size | there: add the missing size
+a corner without a size | one corner has no size | there: add the missing size
+a hole without a place | it does not say where one hole is | there: add the missing size
+a hole without a size of its own | one hole has no size | there: add the missing size
+no diameters, so it is no turned part | it has no diameter, so it is no turned part | yourself
+a size without a number | the number of one size cannot be read | there: type the number that is named below
+a size that nobody has confirmed | one size is not confirmed | there: confirm the size that is named below
+a size without a place on the drawing | it is not clear where one size belongs | there: mark the place of this size
+a size that no place of the part goes by | it is not clear what one size measures | there: check the size that is named below
+a size that ends at no edge | one size ends at no edge of the part | there: check the size that is named below
+a length that belongs to no view | one length stands at no view of the part | there: check the size that is named below
+a length that lies aslant | it has a slanted length | yourself
+an angle | one of its sizes is an angle | yourself
+a radius on a turned part | it is a turned part with a radius | yourself
+a diameter off the middle of a turned part | it is a turned part with a hole off its middle | yourself
+a diameter that the side view does not show | the side view does not show one of the diameters | there: check the size that is named below
+a diameter or radius of a round that only dashed lines show | one size is at a round that only dashed lines show | yourself
+two diameters too close to tell apart | two diameters are too alike to tell them apart | yourself
+sizes that do not add up | some of its sizes do not add up | there: correct the size that is wrong
+sizes with which the edges would cross | with these sizes its edges would cross | there: check each size
+sizes with which a hole would run into an edge or into another hole | with these sizes a hole would run into an edge or a hole | there: check each size
+two sizes for one hole | one hole has two sizes | there: delete the one of the two that is wrong
+two sizes for one round | one round has two sizes | there: delete the one of the two that is wrong
+# How many times.
+a size at one of several equal rounds | it is not clear if all equal rounds have one size | there: say how many places have the size that is named below
+a size for another number of holes | a size is for more or fewer holes than are drawn | there: say how many places have the size that is named below
+a size that counts more or fewer equal places than the view shows | a size is for more or fewer places than are drawn | there: say how many places have the size that is named below
+a round size that counts more or fewer rounds than the view shows | a size is for more or fewer rounds than are drawn | there: say how many places have the size that is named below
+a size that fits more than one group of equal rounds | it is not clear which rounds one size is for | there: mark one of the rounds
+a size that stands for more than one place | one size is for more than one place | there: mark each place that has the size
+a size that is CENTERED, and the drawing does not show about which middle | it is not clear about which middle CENTERED is | there: mark how far one side is from an edge
+# Holes and their depth.
+a circle that is neither THRU nor has a depth | it does not say how deep one hole is | there: say how deep the hole is, or THRU
+a hole that does not go through a flat part | one hole does not go through, and no view shows it | yourself
+a hole that is THRU and has a depth | one hole is THRU and has a depth too | there: delete the one of the two that is wrong
+a hole through one wall or through more | it is not clear through how many walls a hole goes | yourself
+a counterbore without the hole in it | the hole inside a counterbore has no size | there: mark the hole in the counterbore
+THRU at a turned part without a bore from end to end | it says THRU, but no hole goes from end to end | there: check the size that is named below
+a word beside a hole that the builder does not know | a word beside a hole is not understood | there: check the word beside the hole
+a depth that no hole of the part has | no hole was found for one depth | there: say which hole the depth is for
+a depth that belongs to no hole | it is not clear which hole one depth is for | there: say which hole the depth is for
+a depth in another unit than the drawing | one depth is in another unit than the drawing | there: write the depth in the unit of the drawing
+a depth that is no plain number | one depth cannot be read as a number | there: type the number that is named below
+two depths for one hole | one hole has two depths | there: delete the one of the two that is wrong
+a depth and a hole that differ in how many times | a depth and its hole have different counts | there: say how many places have the size that is named below
+# Threads and chamfers.
+a thread that is not in the table of tap drills | it does not say the drill of one thread | there: write the drill into the note of the thread
+a drill that is not between the core and the outside of its thread | one drill does not fit its thread | there: check the note of the thread
+a thread with more than one number of holes | it is not clear how many holes have one thread | there: say how many places have the size that is named below
+a thread that is not said to go through | it does not say if one thread goes through | there: write THRU into the note of the thread, if it goes through
+a word at a thread that the builder does not know | a word in the note of a thread is not understood | there: check the note of the thread
+a thread that fits no group of equal holes | it is not clear which holes have one thread | there: say how many places have the size that is named below
+a thread that fits a hole with its size and another one that has none | it is not clear which hole has one thread | there: mark the hole without a size
+a thread whose hole is not drawn as a whole circle | the hole of one thread is not drawn as a whole circle | yourself
+a note about a chamfer that says how long it is or how many there are | a chamfer note can mean a length or a count | there: write the note of the chamfer so that it means one thing
+a note about a chamfer that counts more or fewer edges than the views show | a chamfer is for more or fewer edges than are drawn | there: say how many places have the size that is named below
+two notes about one chamfer | two notes are about one chamfer | there: delete the one of the two that is wrong
+# The whole drawing.
+a drawing without a unit | it does not say if it is in mm or in inches | there: choose mm or inches
+it does not say whether it is in mm or in inches | it does not say if it is in mm or in inches | there: choose mm or inches
+it names more than one unit | it names both mm and inches | there: choose mm or inches
+no size was found on it | no size was found on the drawing | there: mark its sizes by hand
+it has more sizes than a part can be built from | it has too many sizes | other: open a drawing with fewer sizes, of one part
+its sizes contradict each other | some of its sizes contradict each other | there: check each size
+# The importer looks at what it made.
+a size that it needs cannot be used | one size that the part needs cannot be used | there: check the size that is named below
+# What the importer finds out about the part that it made.
+it has a shape that cannot be checked | its shape cannot be compared with the drawing | yourself
+what its sizes make does not look like the drawing | its sizes make another shape than the drawing shows | there: check each size
+SolidCraft makes something else from its sizes | SolidCraft made another shape than the drawing shows | yourself

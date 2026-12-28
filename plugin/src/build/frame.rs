@@ -5,6 +5,14 @@
 use super::page::{Arc, Group, Line, P, TOUCH, View, bounds, dist, near};
 use super::{Given, measured};
 
+const FRAME: &str = "of the sheet (its frame, what lies outside of it or touches it)";
+const MARKS: &str = "in small marks beside the views, such as the ends of a section line";
+
+/// Whether a text of what is not built is only about the frame of the sheet or its marks, which are never a part of the shape.
+pub fn of_the_sheet(text: &str) -> bool {
+    [FRAME, MARKS].iter().any(|what| text.ends_with(what))
+}
+
 /// How far from the edge of the page the frame is, and how much of its side a line of it covers, as shares.
 const EDGE: f64 = 0.15;
 const LONG: f64 = 0.8;
@@ -47,16 +55,14 @@ impl Left {
         let line = |n: usize| format!("{n} {}", if n == 1 { "line" } else { "lines" });
         let mut out = Vec::new();
         if self.frame > 0 {
-            let what = "of the sheet (its frame, what lies outside of it or touches it)";
-            out.push(format!("{} {what}", line(self.frame)));
+            out.push(format!("{} {FRAME}", line(self.frame)));
         }
         if self.single > 0 {
             let what = "that enclose nothing, such as centering marks";
             out.push(format!("{} {what}", line(self.single)));
         }
         if self.small > 0 {
-            let what = "in small marks beside the views, such as the ends of a section line";
-            out.push(format!("{} {what}", line(self.small)));
+            out.push(format!("{} {MARKS}", line(self.small)));
         }
         if self.shapes > 0 && !self.framed() {
             let (what, the) = match self.shapes {

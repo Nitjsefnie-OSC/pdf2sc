@@ -90,6 +90,6 @@ fn the_missing_length_goes_from_an_end_of_the_view() {
     let read = pdf2sc_plugin::file::read(text.as_bytes()).ok().unwrap();
     let why = pdf2sc_plugin::build::plan::plan(&read).err().unwrap();
     let gap = why.gap.unwrap();
-    assert_eq!(gap.end, "the right end of the front view");
+    assert_eq!(gap.end, "the right edge of the front view");
     assert_eq!((gap.from, gap.to), ([500.0, 220.0], [380.0, 220.0]));
 }

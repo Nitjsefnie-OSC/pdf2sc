@@ -20,7 +20,7 @@ function person(h, finger) {
   p.press = async (what) => {
     const e = `document.querySelector(${JSON.stringify(what)})`;
     await h.until(`${e}?.checkVisibility() && !${e}.disabled && !${e}.closest("[inert]")`);
-    await h.run(`${e}.scrollIntoView({ block: "nearest" })`);
+    await h.run(`${e}.scrollIntoView({ block: "center" })`);
     await h.still();
     const at = await h.run(`(({ left, top, width, height }) => [left + width / 2, top + height / 2])(${e}.getBoundingClientRect())`);
     assert.equal(await h.run(`${e}.contains(document.elementFromPoint(${at}))`), true, `${what} is covered`);
@@ -83,13 +83,16 @@ async function way(h, file, answers, measures, finger = false) {
   await look("3-saved");
   assert.equal(await h.text("make-name"), name);
   assert.equal(await h.run("(() => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; })()"), false, "the page can be closed");
+  // The drawing as it is in the file, for who looks at the pictures.
+  const png = saved.indexOf(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  await writeFile(join(h.out, "4-in-the-file.png"), saved.subarray(png, saved.indexOf("IEND", png) + 8));
   await writeFile(join(h.out, "way.json"), JSON.stringify({ name, measures, presses: p.presses, typed: p.typed }));
   console.log(`${name}: ${p.presses} presses and ${p.typed} numbers after the drawing is open`);
   return p;
 }
 
-const PLATE = [["How thick is the part?", "10"], ["Is this in the middle of the part: Ø32, 50?", { press: "Yes" }]];
-const BRACKET = [["from the lower end of the front view", ".5"], ["Does the hole Ø.750 go through?", { press: "Yes" }], ["How do the views stand", { press: "third angle" }], ["from the left end of the view from the right", "1"]];
+const PLATE = [["How thick is the part?", "10"], ["Is this in the middle of its view: the hole Ø32 and the distance 50?", { press: "Yes" }]];
+const BRACKET = [["from the lower edge of the front view", ".5"], ["Does the hole Ø.750 go through?", { press: "Yes" }], ["How do the views stand", { press: "third angle" }], ["from the left edge of the view from the right", "1"]];
 
 await test("a plate at 1440", WIDE, (h) => way(h, drawing("01-plate"), PLATE, "130 x 80 x 10 mm"));
 await test("a plate at 390", PHONE, (h) => way(h, drawing("01-plate"), PLATE, "130 x 80 x 10 mm", true));
@@ -127,6 +130,7 @@ await test("a shop sheet by the longer way", WIDE, async (h) => {
     await h.still();
   }
   await p.press("#to-3");
+  await h.until(`!/^(Looking|$)/.test(${h.id("for-part")}.textContent)`);
   await p.press("#save-work");
   await h.downloaded("drawing.pdf2sc.json");
   console.log(`the shop sheet by the longer way: ${p.presses} presses on the page, and then the plugin`);
@@ -146,21 +150,19 @@ await test("what else a person can answer", WIDE, async (h) => {
   await p.press("#make-choices button:last-child");
   now = await settled(h, now);
   assert.match(now, /^How far is the marked place from the/, "who says no is asked where it is");
-  // A number that does not fit the lines makes no part, and the page says so and opens the steps.
+  await h.picture("place");
+  // A number that the lines contradict is not taken; the right ones make the part.
   await p.press("#make-value");
   await p.type("23");
   await h.key("Enter");
-  for (let i = 0; i < 6; i += 1) {
-    now = await settled(h, now);
-    if (!now.startsWith("How far")) break;
-    await p.press("#make-value");
-    await p.type("23");
+  assert.equal(await h.text("make-error"), "The lines of the drawing say something else than 23. Check your number.");
+  for (const right of ["65", "40", "15"]) {
+    await h.type("make-value", right);
     await h.key("Enter");
+    now = await settled(h, now);
   }
-  assert.match(now, /^No part can be made from this drawing yet: /);
-  assert.equal(await visible(h, "make-save"), false);
-  assert.equal(await visible(h, "step-2") || await visible(h, "step-1"), true, "the steps are open now");
-  await h.picture("no-part");
+  assert.equal(now, "can");
+  assert.equal(await h.text("make-said"), "The part: 130 x 80 x 10 mm");
   assert.deepEqual((await readdir(h.out)).filter((n) => n.endsWith(".sc")), []);
 });
 

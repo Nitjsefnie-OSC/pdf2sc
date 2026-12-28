@@ -4,7 +4,7 @@
 
 import { write } from "./check.js";
 import { setUnit } from "./filled-in.js";
-import { doubt } from "./judge.js";
+import { agrees, doubt } from "./judge.js";
 import { newKey, showStep2 } from "./mark.js";
 import { lookAt, makeFile } from "./rules.js";
 import { savable } from "./savable.js";
@@ -73,10 +73,13 @@ function typed(e) {
   const { drawing, dimensions } = app.work;
   const text = $("make-value").value.trim();
   const { value, error } = parseValue(text, "length", drawing.unit, FIELDS);
-  $("make-error").textContent = error ?? "";
-  if (error) return $("make-value").focus();
   const thick = now.what === "thickness";
-  dimensions.push({ id: nextId("d", dimensions), key: newKey(), kind: "length", name: thick ? "thickness" : null, text, value, unit: drawing.unit, points: thick ? [] : now.points, ...structuredClone(NONE) });
+  const d = { id: nextId("d", dimensions), key: newKey(), kind: "length", name: thick ? "thickness" : null, text, value, unit: drawing.unit, points: thick ? [] : now.points, ...structuredClone(NONE) };
+  // The part would be refused with it anyway, and then nobody knows which number it was.
+  const wrong = error ?? (agrees(d, drawing) === false ? `The lines of the drawing say something else than ${text}. Check your number.` : "");
+  $("make-error").textContent = wrong;
+  if (wrong) return $("make-value").focus();
+  dimensions.push(d);
   return said();
 }
 
@@ -113,7 +116,7 @@ function showQuestion() {
   $("make-error").textContent = "";
   $("make-choices").replaceChildren(...choices.map((c) => button(c.say, () => choose(c))), ...(["middle", "through"].includes(what) ? [button("No", no)] : []));
   if (points) {
-    app.stage.set({ chosen: null, points, kind: "length", tool: false });
+    app.stage.set({ chosen: null, points, kind: "asked", tool: false });
     app.stage.reveal(points);
   }
 }
@@ -146,14 +149,14 @@ function show() {
   const { state } = now;
   const text = {
     can: () => `The part: ${now.measures}`,
-    ask: () => "One question before the part can be made",
+    ask: () => "", // the question itself stands there
     cannot: () => `No part can be made from this drawing yet: ${now.rule}${now.about ? ` (${now.about})` : ""}.`,
     open: () => "The page has found no size on this drawing. Mark the sizes below.",
     unknown: () => "The page cannot make the part now: a piece of it did not load. Reload the page.",
   }[state]();
   $("make-said").textContent = text;
-  $("make-said").className = `result ${{ can: "large good", ask: "look", cannot: "bad", unknown: "bad" }[state] ?? ""}`;
-  $("make-advice").textContent = state === "cannot" ? now.advice : "";
+  $("make-said").className = `result ${{ can: "large good", cannot: "bad", unknown: "bad" }[state] ?? ""}`;
+  $("make-advice").textContent = state === "cannot" ? now.advice.replace(/^./, (c) => c.toUpperCase()) : "";
   $("make-ask").hidden = state !== "ask";
   $("make-part").hidden = state !== "can";
   $("make-save").hidden = !["can", "ask"].includes(state);
@@ -232,6 +235,7 @@ export function startPart(fresh) {
 }
 
 export const isClosed = () => !$("make").hidden && !$("all-steps").open;
+export const isBelow = () => !$("make").hidden && $("all-steps").open;
 
 export function startMake() {
   $("make-form").onsubmit = typed;

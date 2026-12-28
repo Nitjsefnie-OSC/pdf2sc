@@ -162,9 +162,15 @@ fn stopped(asked: &Asked, file: &File, why: &Stop) -> Value {
                 && let Some(middle) = in_the_middle(&asked.file, file)
             {
                 let middle: Vec<usize> = middle.into_iter().collect();
+                let part = |i: &usize| {
+                    let round = file.dimensions.get(*i).map(|d| d.kind) == Some(Kind::Diameter);
+                    let what = if round { "the hole" } else { "the distance" };
+                    format!("{what} {}", called(file, *i))
+                };
+                let parts: Vec<String> = middle.iter().map(part).collect();
                 let text = format!(
-                    "Is this in the middle of the part: {}? It is drawn there, but no size says it.",
-                    names(&middle)
+                    "Is this in the middle of its view: {}? It is drawn so, but no size says it.",
+                    parts.join(" and ")
                 );
                 return ask(
                     "middle",

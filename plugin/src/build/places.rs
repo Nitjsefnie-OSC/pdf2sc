@@ -330,7 +330,7 @@ impl<'a> Solver<'a> {
         let mut from = round.map_or(middle, |c| c.centre);
         let mut to = from;
         (from[k], to[k]) = (end, on_page);
-        let end = format!("the {name} end of {}", v.called());
+        let end = format!("the {name} edge of {}", v.called());
         Some(Gap { from, to, end })
     }
 

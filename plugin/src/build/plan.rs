@@ -21,7 +21,7 @@ use super::places::NO_SIZE;
 use super::prism::prism;
 use super::reference::only_for_reference;
 use super::scale::{on_part, scale};
-use super::sheet::{Section, Sheet};
+use super::sheet::{Marked, Section, Sheet};
 use super::steps::Step;
 use super::threads::Tap;
 use super::turned::{hatching, turned, turned_roles, turned_view, without_marks};
@@ -247,7 +247,9 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let left = left.told(page).into_iter().chain(beside);
     not.extend(left.map(|text| on_part(&text, d)));
     let taps = sizes.iter().filter_map(|s| Some((s.size, s.tap.clone()?)));
-    let sheet = Sheet::new(groups, views, &sizes, side, section);
+    let mut sheet = Sheet::new(groups, views, &sizes, side, section);
+    let thick = all.thick.iter().map(|s| Marked::Thick(s.size, s.value));
+    sheet.sizes.extend(thick);
     if bare(&sheet) {
         assumed.push(ASSUMED.into());
     }

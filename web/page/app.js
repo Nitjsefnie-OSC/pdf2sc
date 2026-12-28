@@ -10,7 +10,7 @@ import { pointAt, startGuide } from "./guide.js";
 import { choose, openNext, showStep2, startMark, startOther, stopMark } from "./mark.js";
 import { showLegend } from "./legend.js";
 import { moveMark } from "./move.js";
-import { isClosed, openSteps, startMake, startPart } from "./make.js";
+import { isBelow, isClosed, openSteps, startMake, startPart } from "./make.js";
 import { onOther } from "./other-drawing.js";
 import { join } from "./joined.js";
 import { startLayout } from "./layout.js";
@@ -48,7 +48,9 @@ function step(n, focus = true) {
   sayStep(n);
   if (focus) {
     $(isClosed() ? "make-title" : `title-${n}`).focus({ preventScroll: true });
-    scrollTo(0, 0);
+    // The part stands above the steps (make.js): who goes to a step sees the step.
+    if (isBelow()) $(`title-${n}`).scrollIntoView({ block: "start" });
+    else scrollTo(0, 0);
   }
 }
 
@@ -158,7 +160,8 @@ function show(file, page, work, saved, untouched, given = false) {
   startPart(untouched && !given && !app.reading?.moved);
   if (untouched && result?.flat?.state === "outline") return showFlat(result.flat);
   step(work.dimensions.length && !app.reading?.first && !app.reading?.moved && !given ? 2 : 1);
-  if (isClosed()) say("Press a number on the drawing to look at it, or to change it.");
+  scrollTo(0, 0);
+  if (isClosed()) say("Press a number to change it.");
   return sayMoved();
 }
 

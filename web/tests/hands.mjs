@@ -10,7 +10,7 @@ import { open, serve, sleep } from "./chrome.mjs";
 
 export { sleep };
 const j = JSON.stringify;
-const KEYS = { Tab: 9, Enter: 13, Escape: 27, " ": 32, Backspace: 8, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+const KEYS = { ".": 190, Tab: 9, Enter: 13, Escape: 27, " ": 32, Backspace: 8, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
 
 // A place on the plate of askew.py, in millimeters from its lower left corner, as a point of the page.
 export function plate(x, y) {

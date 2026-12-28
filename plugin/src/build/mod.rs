@@ -81,7 +81,7 @@ pub struct Gap {
     /// Points of the page as it is turned.
     pub from: page::P,
     pub to: page::P,
-    /// Such as "the left end of the front view".
+    /// Such as "the left edge of the front view".
     pub end: String,
 }
 

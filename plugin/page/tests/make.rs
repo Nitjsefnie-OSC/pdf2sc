@@ -99,7 +99,7 @@ fn a_place_that_is_missing_is_asked_with_its_two_ends() {
     assert_eq!(place["points"], json!([[100.0, 220.0], [200.0, 220.0]]));
     let text = place["text"].as_str().unwrap();
     assert!(
-        text.contains("from the left end of the front view"),
+        text.contains("from the left edge of the front view"),
         "{text}"
     );
     // On a turned page they are where the file has them, and the end is that of the part as it lies now.

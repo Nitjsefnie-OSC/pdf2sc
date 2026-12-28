@@ -170,7 +170,7 @@ export class Stage {
     showGrips(c, grips, this.canvas.matches(":focus-visible") ? this.grip : null);
     this.on.point(next && apply(m, next), this.points.map((p) => apply(m, p)));
     if (this.cursor) drawCross(c, apply(m, this.cursor));
-    this.on.signs({ marks, grips: grips.length, points: now ? 0 : this.points.length, cross: Boolean(this.cursor), framed: Boolean(this.spot) });
+    this.on.signs({ marks, grips: grips.length, points: now ? 0 : this.points.length, asked: this.kind === "asked", cross: Boolean(this.cursor), framed: Boolean(this.spot) });
     if (this.loupe) this.magnify(c);
     this.canvas.dataset.matrix = key; // where the page and the grips are on the screen, for the tests
     this.canvas.dataset.grips = JSON.stringify(grips);

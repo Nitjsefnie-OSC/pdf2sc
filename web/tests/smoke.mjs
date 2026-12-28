@@ -16,7 +16,7 @@ const round = (x, y, r) => [20, 140, 260].map((a) => plate(x + r * Math.cos((a *
 
 await test("the whole work with a mouse", {}, async (h) => {
   const { run, click, type, press, says, text, rows, picture } = h;
-  assert.match(await run(`document.querySelector(".today").textContent`), /reads its sizes by itself, and you confirm each one/);
+  assert.match(await run(`document.querySelector(".today").textContent`), /reads its sizes by itself, asks for what is missing, and saves the part for SolidCraft\. You compare/);
   assert.equal(await run(`document.querySelector("h1").textContent`), "pdf2sc Mark and check the sizes on a shop drawing");
   assert.match(await text("version"), /^pdf2sc, commit [0-9a-f]{12}$/);
   await picture("1-start");

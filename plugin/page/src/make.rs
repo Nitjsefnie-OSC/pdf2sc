@@ -209,11 +209,19 @@ fn instead(bytes: &[u8], said: &Value) -> Option<Without> {
 /// that is not sure, and how many `sizes`.
 pub fn look(bytes: &[u8]) -> Value {
     match made(bytes) {
-        Ok(r) => json!({
-            "state": "can", "mark": {"words": mark::words(true), "color": mark::COLOR},
-            "measures": r.measures, "assumed": r.assumed, "not": r.not, "open": r.open,
-            "check": r.check.iter().map(|(i, why)| json!({"size": i, "why": why.join(" ")})).collect::<Vec<_>>(),
-        }),
+        Ok(r) => {
+            // The page has no size to show for what was measured, only what is to say about it.
+            let given = r.check.iter().filter(|(i, _)| **i < r.given);
+            let check: Vec<Value> = given
+                .map(|(i, why)| json!({"size": i, "why": why.join(" ")}))
+                .collect();
+            let assumed = [r.measured, r.assumed].concat();
+            json!({
+                "state": "can", "mark": {"words": mark::words(true), "color": mark::COLOR},
+                "measures": r.measures, "assumed": assumed, "not": r.not, "open": r.open,
+                "check": check,
+            })
+        }
         Err(mut said) => {
             if let Some(w) = instead(bytes, &said) {
                 said["instead"] = json!({"views": w.views, "unsure": w.unsure, "sizes": w.sizes});

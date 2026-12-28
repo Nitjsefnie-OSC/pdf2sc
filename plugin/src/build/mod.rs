@@ -160,6 +160,10 @@ pub struct Given {
     pub own: Option<own::Own>,
     /// The tolerance is the general one of the drawing.
     pub general: bool,
+    /// It was measured from the lines (assume.rs).
+    pub measured: bool,
+    /// Its text can be read in one way only.
+    pub one_reading: bool,
 }
 
 impl Given {
@@ -180,6 +184,8 @@ impl Given {
             tap: None,
             own: None,
             general: false,
+            measured: false,
+            one_reading: true,
         }
     }
 

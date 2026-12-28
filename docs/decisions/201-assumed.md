@@ -6,8 +6,7 @@
 |---|---|---|
 | The place of a hole | the middle of its view, when it is drawn there both ways | "is it in the middle?" |
 | The size of some of several equal rounds | the one size that stands at one of them | "is it for all 4 equal rounds?" |
-
-**The third assumption,** a length that is measured from the lines when their scale is sure, comes with a pull request of its own. Until then such a length is a question, as before.
+| Any other length, diameter or radius | what the lines measure, when their scale is sure | "measured from the left edge of the front view", with the number, its error, and the number that was taken |
 
 One rule, in Rust, for the importer and the page: [lack.rs](../../plugin/src/build/lack.rs) says what can be taken, [assume.rs](../../plugin/src/assume.rs) takes it. Nothing is taken as long as the drawing itself gives a part. When there is no part all the same, nothing of it stays, and the person reads the question with the reason why it was not taken.
 
@@ -16,24 +15,40 @@ One rule, in Rust, for the importer and the page: [lack.rs](../../plugin/src/bui
 Each of these makes it a question again:
 
 - **A text** anywhere on the sheet that says that it is not to scale, or that nobody shall measure on it: `NOT TO SCALE`, `DO NOT SCALE`, `N.T.S.`, `SCALE: NONE`, and the same in the other languages of the sheets that were seen.
-- **A size that does not fit its lines** in that view. In a view that is stretched, or that has a piece broken out, what looks even or equal proves nothing.
+- **A size that does not fit its lines** in that view. It stands against all three: in a view that is stretched, or that has a piece broken out, what looks even or equal proves nothing either.
 - **Another size.** A size of the drawing always wins, also one for reference. A round with a size of its own keeps it.
 - **A count at the size:** `1X Ø6` is not for all of them.
-- **A dimension line to the middle of the view whose number could not be read.** The drawing gives the size there, and only the program does not know it.
+- **A dimension line at that place whose number could not be read.** The drawing gives the size there, and only the program does not know it.
 - **A file of sizes without its drawing.** It does not say what else stands on the sheet, so nothing is assumed from it.
 
-## When a size does not fit its lines
+## When the scale is sure
 
-Each size of a view, also one for reference, is compared with the lines that it stands at; a diameter or a radius with its round. The longest one is the measure for the others, and one that disagrees is enough, also one that was read with doubt. The scale of another view, or the one in the title block, proves nothing here: a detail often has a scale of its own. In a view without a size to compare, nothing speaks against what is drawn in the middle.
+Each size of a view, also one for reference, is compared with the lines that it stands at, along the way that it runs; a round counts for both ways. The scale of a view is sure along one way when
 
-**The limit is 0.2 points of the paper** (0.07 mm), and in proportion more for a length beside the longest one. It was chosen from 141 comparisons of a size with its lines on real drawings: 120 were within 0.12 points, one was at 0.25, one at 0.7, and 19 were off by more than 15. So 0.2 lies in the gap between how exactly CAD programs draw and what is not drawn to scale. A limit in per cent would let a long size be off by more than a small step is long.
+- two different sizes of this view or more agree with each other, and one of them runs that way;
+- no size of the view disagrees, whichever way it runs;
+- the sizes that prove it have one reading only. A number that was read with doubt can speak against the scale, not for it.
+
+The scale of another view, or the one in the title block, proves nothing here: a detail often has a scale of its own.
+
+**The limit is 0.2 points of the paper** (0.07 mm), and in proportion more for a length beyond the longest size that proves the scale. It was chosen from 141 comparisons of a size with its lines on real drawings: 120 were within 0.12 points, one was at 0.25, one at 0.7, and 19 were off by more than 15. So 0.2 lies in the gap between how exactly CAD programs draw and what is not drawn to scale. A limit in per cent would let a long size be off by more than a small step is long.
+
+## The number that is taken
+
+- What was measured can be off by the same 0.2 points, in mm of the part. When that is more than 0.25 mm, nothing is measured: one whole mm could not be told from the next.
+- A neat number is taken when it lies within that error: a whole or half mm; in inches a fraction down to 1/64, or a tenth or a half tenth. The step has to be four times the error or more, or almost every length would be near a neat number. When a fraction and a decimal are both possible, neither is taken.
+- Else the number has only the places that the lines can tell.
+- The mark says both: "The lines measure 30.05 ± 0.09 mm, and 30 mm was taken."
+- A length is measured from the nearer end of the view that has a place, so that errors do not add up. At most 40 things are taken for one part: nobody checks more.
 
 ## Not assumed
 
 - **Flat parts from a picture, and outlines that go by angles** ([31](31-outline-to-part.md)): there a person answers each question on the page.
 - **The panel for a part in an open design:** it goes by the file of sizes.
-- **More than one hole about the middle,** such as a row or a circle of holes: the importer and the page ask for these as before.
+- **Diameters that a turned part shows only from its side.**
 
-**What can go wrong.** A hole that is meant to be a little beside the middle, by less than 0.2 points of the paper, is put into it. A break in a view that no size spans looks like a shorter part, with another middle. That is why each is marked, and the finished part is compared with all lines of the drawing as before.
+**What can go wrong.** A break in a view that no size spans, drawn without a break line, looks like a shorter part. A drawing with a wrong size and lines that fit another one is measured as it is drawn. That is why each number is marked, and the finished part is compared with all lines of the drawing as before.
+
+**Dropped.** To measure with the scale of the title block when a view has no size: views and details often differ from it. To give a measured number as it is, without a neat one: 29.97 is no size that anybody meant.
 
 **Cost to change.** Small. No file format changes; the numbers above stand as constants with a name.

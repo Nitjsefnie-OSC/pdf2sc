@@ -1,13 +1,13 @@
-//! What can be taken where a size is missing (#201), or what speaks against it: a hole that is drawn in the middle is there, and
-//! equal rounds of which one has a size all have it.
+//! What can be taken where a size is missing (#201), or what speaks against it: a hole that is drawn in the middle is there, equal
+//! rounds of which one has a size all have it, and any other length is measured from the lines when their scale is sure.
 //! Nothing is built here: `assume.rs` puts it into the sizes, where each one says "check this:".
 //! Provenance: original code; plane geometry. The rules are docs/decisions/201-assumed.md.
 
 use super::counts::counts;
 use super::given::{Sizes, Turn};
-use super::page::{P, View, near};
-use super::true_scale::{is_against, not_in_scale};
-use super::unplaced::own;
+use super::page::{Arc, P, View, dist, near};
+use super::true_scale::{LIMIT, Scale, is_against, scale_of};
+use super::unplaced::{equal, is_round, marks, own};
 use super::{Given, Stop};
 use crate::assume::AS_DRAWN;
 use crate::file::{File, Kind};
@@ -17,12 +17,25 @@ use crate::short;
 const EVEN: f64 = 0.2;
 /// Points: two places that are one.
 const SAME: f64 = 0.5;
+/// mm: a length that can be off by more is not measured. A whole mm could not be told from the next one.
+const COARSE: f64 = 0.25;
+
+const UNREAD: &str = "the number of a dimension line there could not be read";
 
 /// What has no size, in the view with this number.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Open {
-    /// A place along the paper's k.
-    Place { view: usize, k: usize, at: f64 },
+    /// A place along the paper's k. `from`: the nearer end of the view that has a place, or else what is nearest and has one.
+    Place {
+        view: usize,
+        k: usize,
+        at: f64,
+        from: Option<f64>,
+    },
+    Round {
+        view: usize,
+        arc: Arc,
+    },
     /// So many equal rounds, and the size that stands at one of them.
     Rounds {
         view: usize,
@@ -36,8 +49,22 @@ pub enum Open {
 pub enum Lack {
     Middle(usize),
     Equal(usize, usize),
+    Lines(Lines),
     /// Nothing, and why.
     Not(String),
+}
+
+/// A length, a diameter or a radius as the lines show it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Lines {
+    pub kind: Kind,
+    /// Its marks on the page of the file.
+    pub points: Vec<P>,
+    /// How often it is there.
+    pub many: usize,
+    pub mm: f64,
+    /// By how much that can be off.
+    pub off: f64,
 }
 
 struct Sheet<'a> {
@@ -77,10 +104,11 @@ pub fn with_lack(
         }),
         file,
     };
-    stop.lack = match sheet.lack(&open) {
-        Ok(lack) => lack.map(Box::new),
-        Err(why) => Some(Lack::Not(why).into()),
-    };
+    let mut lack = sheet.lack(&open).unwrap_or_else(Lack::Not);
+    if let Lack::Lines(l) = &mut lack {
+        l.points.iter_mut().for_each(|p| *p = turn.back(*p));
+    }
+    stop.lack = Some(lack.into());
     stop
 }
 
@@ -102,43 +130,40 @@ impl Sheet<'_> {
         all.find(|t| is_against(t))
     }
 
-    /// None when it is another place than that of a hole in the middle.
-    fn lack(&self, open: &Open) -> Result<Option<Lack>, String> {
-        let (Open::Place { view, .. } | Open::Rounds { view, .. }) = open;
-        let v = &self.views[*view];
-        let found = match *open {
-            Open::Rounds { size, many, .. } => Lack::Equal(size, many),
-            Open::Place { k, at, .. } => match self.in_the_middle(v, k, at) {
-                Some(size) => Lack::Middle(size),
-                None => return Ok(None),
-            },
-        };
+    fn lack(&self, open: &Open) -> Result<Lack, String> {
         if self.unread.is_none() {
             return Err("the file of sizes does not say what else stands on the drawing".into());
         }
         if let Some(text) = self.against() {
             return Err(format!("on the drawing stands \"{}\"", short(text, 40)));
         }
+        let (Open::Place { view, .. } | Open::Round { view, .. } | Open::Rounds { view, .. }) =
+            open;
+        let v = &self.views[*view];
+        let scale = scale_of(v, &self.sizes);
         // What looks even or equal there proves nothing.
-        if let Some(why) = not_in_scale(v, &self.sizes) {
+        if let Scale::Wrong(why) = scale {
             return Err(why);
         }
-        match found {
-            Lack::Equal(size, _) if self.counted(size) => {
-                Err(format!("beside {{{size}}} stands how often it is there"))
-            }
-            Lack::Middle(_) if self.unread_in_the_middle(v) => {
-                Err("the number of a dimension line there could not be read".into())
-            }
-            found => Ok(Some(found)),
+        match *open {
+            Open::Rounds { size, many, .. } => self.equal(size, many),
+            Open::Round { ref arc, .. } => self.round(v, arc, &scale),
+            Open::Place { k, at, from, .. } => match self.in_the_middle(v, k, at) {
+                Some(_) if (0..2).any(|j| self.unread_at(j, middle(v)[j])) => Err(UNREAD.into()),
+                Some(size) => Ok(Lack::Middle(size)),
+                None => self.length(v, k, at, from, &scale),
+            },
         }
     }
 
-    /// Whether its own words say for how many a size is.
-    fn counted(&self, size: usize) -> bool {
+    /// The size counts for all of them, unless its own words say for how many.
+    fn equal(&self, size: usize, many: usize) -> Result<Lack, String> {
         let d = &self.file.dimensions[size];
         let mut said = d.text.iter().chain(d.words.iter());
-        said.any(|t| !counts(t).is_empty())
+        if said.any(|t| !counts(t).is_empty()) {
+            return Err(format!("beside {{{size}}} stands how often it is there"));
+        }
+        Ok(Lack::Equal(size, many))
     }
 
     /// The hole that is drawn in the middle of its view, both ways, when the missing place is its own.
@@ -152,16 +177,64 @@ impl Sheet<'_> {
         self.sizes.iter().find(is).map(|s| s.size)
     }
 
-    /// Whether a dimension line without a number that could be read ends at the middle of this view: the drawing says there where
-    /// the hole is.
-    fn unread_in_the_middle(&self, v: &View) -> bool {
-        let middle = middle(v);
-        let there = |l: &[P; 2], k: usize| {
+    /// Whether a dimension line without a number that could be read ends at this place: the drawing gives the size there.
+    fn unread_at(&self, k: usize, at: f64) -> bool {
+        let is_there = |l: &[P; 2]| {
             let along = near(l[0][1 - k], l[1][1 - k], SAME);
-            along && l.iter().any(|p| near(p[k], middle[k], 2.0 * SAME))
+            along && l.iter().any(|p| near(p[k], at, 2.0 * SAME))
         };
-        let mut all = self.unread.iter().flatten();
-        all.any(|l| there(l, 0) || there(l, 1))
+        self.unread.iter().flatten().any(is_there)
+    }
+
+    fn length(
+        &self,
+        v: &View,
+        k: usize,
+        at: f64,
+        from: Option<f64>,
+        scale: &Scale,
+    ) -> Result<Lack, String> {
+        let ends = [[v.x0, v.x1], [v.y0, v.y1]][k];
+        // When nothing has a place, the first thing that is missing is how long all of it is.
+        let [from, at] = from.map_or(ends, |from| [from, at]);
+        if self.unread_at(k, at) {
+            return Err(UNREAD.into());
+        }
+        let mut points = [middle(v); 2];
+        (points[0][k], points[1][k]) = (from, at);
+        let [mm, off] = measured(v, Some(k), (at - from).abs(), scale)?;
+        Ok(Lack::Lines(Lines {
+            kind: Kind::Length,
+            points: points.to_vec(),
+            many: 1,
+            mm,
+            off,
+        }))
+    }
+
+    /// A round without a size, with all that are equal to it and have none either.
+    fn round(&self, v: &View, arc: &Arc, scale: &Scale) -> Result<Lack, String> {
+        let rounds = self.sizes.iter().filter(|s| is_round(s));
+        let given: Vec<&Arc> = rounds.filter_map(|s| own(v, s)).collect();
+        let free = |a: &Arc| {
+            !given.iter().any(|g| {
+                let same = dist(g.centre, a.centre) < 0.3 && near(g.radius, a.radius, LIMIT);
+                g.id == a.id || same
+            })
+        };
+        let (kind, by) = if arc.whole() {
+            (Kind::Diameter, 2.0)
+        } else {
+            (Kind::Radius, 1.0)
+        };
+        let [mm, off] = measured(v, None, arc.radius * by, scale)?;
+        Ok(Lack::Lines(Lines {
+            kind,
+            points: marks(arc.centre, arc.radius),
+            many: equal(v, arc, free).len().max(1),
+            mm,
+            off,
+        }))
     }
 }
 
@@ -176,4 +249,17 @@ pub fn told_middle(s: &Given, v: &View) -> String {
         return format!("{name} is drawn in the middle of {view}, and no text says where it is");
     }
     format!("{name} is CENTERED: its middle is that of {view}")
+}
+
+fn measured(v: &View, k: Option<usize>, points: f64, scale: &Scale) -> Result<[f64; 2], String> {
+    let sure = match scale {
+        Scale::Sure(s) if s.runs(k) => s,
+        Scale::Sure(_) => return Err(format!("no size of {} runs this way", v.called())),
+        Scale::Unknown(why) | Scale::Wrong(why) => return Err(why.clone()),
+    };
+    let [mm, off] = sure.measure(points);
+    if off > COARSE {
+        return Err("the drawing is too small to measure on it".into());
+    }
+    Ok([mm, off])
 }

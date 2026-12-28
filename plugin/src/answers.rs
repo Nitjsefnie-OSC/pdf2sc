@@ -3,7 +3,7 @@
 //! Provenance: original code. Whether a part can be built, only build/ says; the search for what stands in the middle is that of
 //! the web page's question about it (#189).
 
-use crate::assume::{take_all, undo};
+use crate::assume::{is_measured, take_all, undo};
 use crate::build::Stop;
 use crate::build::deep::depth_of;
 use crate::build::flat::{NOT_ONE_OUTLINE, THICKNESS, says_thickness};
@@ -41,6 +41,12 @@ pub fn has_thickness(file: &File) -> bool {
 pub fn thick(file: &mut File, mm: f64) {
     let unit = file.drawing.unit.unwrap_or(Unit::Mm);
     let text = tidy(mm / unit.factor(), 6);
+    add(file, Kind::Length, &text.to_string()).name = Some(THICKNESS.into());
+}
+
+/// A new size with this number, in the unit of the drawing, that is confirmed and has no place yet.
+pub fn add<'a>(file: &'a mut File, kind: Kind, text: &str) -> &'a mut Dimension {
+    let unit = file.drawing.unit.unwrap_or(Unit::Mm);
     let taken = |n: &usize| {
         let (id, key) = (format!("d{n}"), format!("{n:016x}"));
         let mut all = file.dimensions.iter();
@@ -49,14 +55,14 @@ pub fn thick(file: &mut File, mm: f64) {
     // A file from which the person deleted a size has gaps in its numbers.
     let n = file.dimensions.len() + 1;
     let n = (n..).find(|n| !taken(n)).unwrap_or(n);
-    file.dimensions.push(Dimension {
+    let new = Dimension {
         id: format!("d{n}"),
         key: Some(format!("{n:016x}")),
-        kind: Kind::Length,
+        kind,
         about: None,
-        name: Some(THICKNESS.into()),
+        name: None,
         value: text.parse().ok(),
-        text: Some(text),
+        text: Some(text.into()),
         words: nothing(),
         belongs_to: nothing(),
         unit: Some(unit),
@@ -74,7 +80,10 @@ pub fn thick(file: &mut File, mm: f64) {
         other_readings: Vec::new(),
         corrected_from: None,
         confirmed: true,
-    });
+    };
+    let last = file.dimensions.len();
+    file.dimensions.push(new);
+    &mut file.dimensions[last]
 }
 
 /// These sizes stand in the middle of their view.
@@ -93,7 +102,7 @@ fn in_the_middle(file: &mut File) -> Option<Vec<usize>> {
     let can = |d: &Dimension| {
         let kind = d.kind == Kind::Length || d.kind == Kind::Diameter && d.count <= 1.0;
         let said = d.words.as_deref().unwrap_or("").contains(MIDDLE);
-        kind && !said && !d.points.is_empty() && d.role.is_none()
+        kind && !said && !d.points.is_empty() && d.role.is_none() && !is_measured(d)
     };
     let all = file.dimensions.iter().enumerate();
     let all: Vec<usize> = all.filter(|(_, d)| can(d)).map(|(i, _)| i).collect();

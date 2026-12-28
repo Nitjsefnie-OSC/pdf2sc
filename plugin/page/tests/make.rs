@@ -250,3 +250,14 @@ fn a_flat_part_with_an_angle_is_asked_for_its_thickness() {
     let can = said(&file);
     assert_eq!(can["measures"], "80 x 58 x 8 mm", "{can}");
 }
+
+/// The page could not read a number in what stands at a hole: the reason quotes it as the drawing has it (#206).
+#[test]
+fn a_size_without_a_number_is_named_by_its_words() {
+    let mut file = answered();
+    let its = json!({"text": null, "value": null, "words": "Ø12 C'BORE X 15 DEEP"});
+    set(&mut file["dimensions"][2], its);
+    let cannot = said(&file);
+    is(&cannot, "cannot", "a size without a number");
+    assert_eq!(cannot["about"], "Ø12 C'BORE X 15 DEEP");
+}

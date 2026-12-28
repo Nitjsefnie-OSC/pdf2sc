@@ -49,9 +49,10 @@ fn opened(file: &Value) -> Result<File, Value> {
     Ok(file)
 }
 
-/// The number of a size as the drawing has it.
+/// The number of a size as the drawing has it, or the words there when no number was read in them.
 fn called(file: &File, i: usize) -> String {
-    let text = file.dimensions.get(i).and_then(|d| d.text.as_deref());
+    let d = file.dimensions.get(i);
+    let text = d.and_then(|d| d.text.as_deref().or(d.words.as_deref()));
     text.map_or_else(|| format!("size {}", i + 1), |t| short(t, 40))
 }
 

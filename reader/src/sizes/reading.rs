@@ -97,6 +97,12 @@ impl Reading {
         }
     }
 
+    /// Whether it is such a text.
+    pub fn is_unread(&self) -> bool {
+        let unread = |d: &Doubt| matches!(d, Doubt::Unread(_) | Doubt::Strange);
+        self.doubts.iter().any(unread)
+    }
+
     pub fn is_size(&self) -> bool {
         !matches!(self.sort, Sort::Note(_))
     }

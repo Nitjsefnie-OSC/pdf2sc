@@ -66,4 +66,23 @@ for (const times of [1, 2]) {
   const got = page({ texts: [text("45", 300, 200)], lines: Array(times).fill(ring(312.6, 193.5, 1.1, 40)).flat() });
   assert.deepEqual(got.sizes.map((s) => [s.kind, s.value]), [["angle", 45]], `a ° of strokes, drawn ${times} times`);
 }
+
+// A counterbore or a countersink before a Ø that stands apart from its number is found as before one that stands near (#126).
+const bore = (x) => [[[x - 3, Y - 1], [x - 3, Y + 3.5]], [[x - 3, Y + 3.5], [x + 3, Y + 3.5]], [[x + 3, Y + 3.5], [x + 3, Y - 1]]];
+const vee = (x) => sink.map((l) => l.map(([u, v]) => [u - X + x, v]));
+for (const [what, drawn] of [["counterbore", bore], ["countersink", vee]]) for (const away of [0, 6, 9, 12, 14, 16]) for (const gap of [2, 3.5, 5]) {
+  const x = X - away;
+  const [kind, , words, fits] = read([...ring(x, Y, 3.1, 24), slash(x, Y), ...drawn(x - 3.1 - gap - 3)]);
+  assert.deepEqual([kind, words, fits], ["diameter", what, true], `a ${what}, ${gap} before a Ø that stands ${away} farther away`);
+}
+
+// The letter n for a Ø is only where it can be no fit (#126), and no text is changed by it.
+const plain = [level("60", 300, 420, 100, 350), level("80", 50, 210, 160, 120)];
+const beside = (fit) => page(...plain, level("30", 50, 110, 220, 60), { texts: [text(fit, 80, 216), text("+0.028", 95, 211), text("+0.015", 95, 222)] });
+const shown = (got, fit) => JSON.stringify(got.sizes.map((s) => [s.kind, s.value, s.tolerance, s.look, s.text, s.hints])).replaceAll(fit, "FIT");
+assert.ok(!beside("n6").sizes.some((s) => s.kind === "diameter"), "n6 with its limits beside 30 is a fit");
+assert.equal(shown(beside("n6"), "n6"), shown(beside("k6"), "k6"), "n6 with its limits is taken as k6 is");
+const alone = page(...plain, { texts: [text("n7", 300, 300)] }).sizes.find((s) => s.value === 7);
+assert.deepEqual([alone.kind, alone.look], ["diameter", true]);
+assert.ok(alone.hints.some((h) => h.includes("before this number: n7.")), alone.hints.join(" "));
 console.log("The signs that are drawn as strokes: all as they should be.");

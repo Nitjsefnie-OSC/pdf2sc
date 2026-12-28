@@ -9,6 +9,9 @@ use crate::shapes::{Point, distance};
 
 const MOST_STROKES: usize = 200;
 
+/// How much farther from its number a drawn Ø is looked for, in heights of the letters.
+pub const AWAY: [f64; 3] = [0.5, 1.0, 1.5];
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Sign {
     None,

@@ -94,6 +94,8 @@ pub enum Doubt {
     OnlyFits,
     Pushed,
     NoSign,
+    /// The letter n is read as Ø, and no circle shows that it is.
+    LetterN,
     OtherCircle,
     /// Another number of circles is drawn than the callouts of this size say.
     Circles {
@@ -177,6 +179,9 @@ impl Doubt {
             }
             Self::Pushed => "Another number stands at this line too, and has no line now.",
             Self::NoSign => "The line leads to a circle, but no Ø or R stands before the number.",
+            Self::LetterN => {
+                "No circle shows that the letter n is the sign Ø here. Look whether that is meant."
+            }
             Self::OtherCircle => "The arrow stands at another circle with the same middle.",
             Self::Crowd => "So many texts stand around it that nobody can tell which belong to it.",
             Self::Frame => "A tolerance frame stands at it, and is not read.",

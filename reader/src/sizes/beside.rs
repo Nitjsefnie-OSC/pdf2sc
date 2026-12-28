@@ -245,7 +245,7 @@ pub fn beside(items: &mut [Item], stray: &[bool], others: &mut [Option<Why>], te
             continue;
         }
         let text = text_of(o.r);
-        let mark = mark_of(&text).filter(|_| n < free);
+        let mark = mark_of(&text).filter(|_| n < free && !o.r.lone);
         let run = of.get(n).copied();
         let is_free = run.is_some_and(|i| others[i] == Some(Why::Note));
         let Near2 { close, clear } = near_of(o, &own, &places, largest);

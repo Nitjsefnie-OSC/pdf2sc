@@ -7,7 +7,7 @@ import { isTolerance } from "./read-frames.js";
 import { boxOf } from "./read-near.js";
 import { atSurface, inHexagon, stackedScale } from "./read-signs.js";
 import { corners, middle } from "./read-texts.js";
-import { scaleOf } from "./read-words.js";
+import { scaleOf } from "./read-unit.js";
 
 const TITLE = /\b(?:TITLE|DWG|DRAWING (?:NO|NUMBER)|SCALE|SHEET|REV(?:ISION)?|MATERIAL|DRAWN|CHECKED|APPROVED|DATE|FINISH|SIZE|TOLERANCES?|UNLESS OTHERWISE|PART (?:NO|NUMBER|NAME)|NAME|WEIGHT|PROJECTION|DESIGNED|DIMENSIONS (?:ARE )?IN|QTY|COMPANY|SCHOOL|WERKSTOFF|BENENNUNG|BEZEICHNUNG|MA(?:SS|ß)STAB|BLATT|ZEICHNUNGSN\w+)\b/i;
 

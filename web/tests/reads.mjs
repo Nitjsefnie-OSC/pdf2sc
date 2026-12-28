@@ -239,6 +239,21 @@ await test("another reading keeps what was typed", {}, async (h) => {
   assert.deepEqual(await form(), ["R20", beside, true], "only the number is another one");
 });
 
+// A sign that the page did not read: who types it at a length makes the size a diameter (#126).
+await test("a typed sign makes a length a diameter", {}, async (h) => {
+  await open(h, await h.file("loose.pdf", pages(1, LOOSE, FONT)));
+  await h.run(`document.querySelector('[name="unit"][value="mm"]').click()`);
+  await h.run(`document.querySelector('[data-step="2"]').click()`);
+  await row(h, (await h.rows()).findIndex((r) => /33 mm/.test(r)));
+  assert.match(await h.text("form-title"), /Length/);
+  await h.type("name", "hub");
+  await h.type("value", "Ø33");
+  await add(h);
+  const rows = await h.rows();
+  assert.equal(rows.length, 2, rows.join("\n"));
+  assert.ok(rows.some((r) => /Ø33 mm.*Diameter/s.test(r) && /hub/.test(r)), rows.join("\n"));
+});
+
 await test("a drawing without text", {}, async (h) => {
   const by = async (name, bytes, says, others = true) => {
     await open(h, await h.file(name, bytes));

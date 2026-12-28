@@ -5,7 +5,8 @@
 import { changesOf, DATE, statement } from "./read-general.js";
 import { boxOf } from "./read-near.js";
 import { middle } from "./read-texts.js";
-import { scaleOf, strange, tidy } from "./read-words.js";
+import { scaleOf } from "./read-unit.js";
+import { strange, tidy } from "./read-words.js";
 
 const NO = String.raw`(?:(?:NO|NR|NUMBER|NUMMER)\b\.?|#)`;
 // [field, its label, may it be filled in]. NAME alone is also the head of a list of people, and the number of a part need

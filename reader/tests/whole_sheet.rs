@@ -108,6 +108,14 @@ fn a_title_block_gives_what_stands_at_its_labels() {
         ]
     );
     assert_eq!(all.sizes.len(), 2, "no number of it is a size: {all:#?}");
+    // The letter n is no sign there, and the number stays as it is (#126).
+    let all = title(&[
+        ("PART NAME: BEARING PLATE", 330.0, 60.0),
+        ("DRAWING NO:", 330.0, 45.0),
+        ("n1042-7", 420.0, 45.0),
+        ("MATERIAL: 6061-T6", 330.0, 30.0),
+    ]);
+    assert_eq!(all.title.drawing_number.text.as_deref(), Some("n1042-7"));
 }
 
 #[test]

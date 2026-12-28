@@ -29,7 +29,7 @@ pub fn advice(rule: &str) -> &'static str {
             "The builder cannot know where it belongs. Mark it on the drawing, on the web page."
         }
         "only one view" => {
-            "How thick is it? Only a turned part can be built from one view; any other needs a second one with its size."
+            "How thick is it? Drop the drawing on the web page again and type it there. A turned part needs no thickness."
         }
         NO_LINE_UP | "two views on the same side" => {
             "Which views belong to the part? Open the file again and type their numbers into \"Which views\", such as 1, 3. The builder takes one part at a time, without pictures and without details in another scale."

@@ -14,6 +14,7 @@ pub mod closed;
 pub mod corners;
 pub mod counts;
 pub mod cut;
+pub mod deep;
 pub mod diameters;
 pub mod ends;
 pub mod explain;
@@ -63,12 +64,25 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Why the part is not built.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Stop {
     /// The rule, in the words of tools/roundtrip where that has it too.
     pub rule: String,
     /// Which size or place: `{3}` stands for size 3, `<12.5>` for so many points on the page.
     pub about: String,
+    /// The one length that is missing here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gap: Option<Gap>,
+}
+
+/// From an end of a view that has its place to a place that has none.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Gap {
+    /// Points of the page as it is turned.
+    pub from: page::P,
+    pub to: page::P,
+    /// Such as "the left end of the front view".
+    pub end: String,
 }
 
 pub type Res<T> = Result<T, Stop>;
@@ -77,6 +91,7 @@ pub fn stop(rule: &str, about: &str) -> Stop {
     Stop {
         rule: rule.into(),
         about: about.into(),
+        gap: None,
     }
 }
 

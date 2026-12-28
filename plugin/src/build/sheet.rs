@@ -142,6 +142,8 @@ impl Sheet {
                 let k = usize::from(!near(p[1], q[1], 0.3));
                 Some(Marked::Length(s.size, s.value, k, [p[k], q[k]]))
             }
+            // Without a place on the page only the thickness of a part from one view comes this far.
+            (Kind::Length, []) => Some(Marked::Thick(s.size, s.value)),
             (kind, points) => {
                 let (c, r) = circle(points)?;
                 Some(match kind {

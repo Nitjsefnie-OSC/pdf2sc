@@ -160,6 +160,14 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let (mut views, marks): (Vec<_>, Vec<_>) = views.into_iter().map(without_marks).unzip();
     left.small += marks.iter().sum::<usize>();
     let side = turned_view(&views);
+    // Only a part from one view needs the thickness said: elsewhere a view shows it, and it belongs to a place there.
+    if let Some(s) = all
+        .thick
+        .as_ref()
+        .filter(|_| views.len() != 1 || side.is_some())
+    {
+        return Err(stop("a size without a place on the drawing", &s.name()));
+    }
     let mut assumed = only_for_reference(&mut all, side.is_some())?;
     let mut sizes = all.used.clone();
     // What is for reference only is not used, but it may be what the person looks for.
@@ -202,7 +210,8 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             let told;
             (sizes, told) = placed(&views, &all, by)?;
             assumed.extend(told);
-            let made = prism(&mut views, &sizes, first, hatched, &edges.edges);
+            let thick = all.thick.as_ref();
+            let made = prism(&mut views, &sizes, first, hatched, &edges.edges, thick);
             made.map_err(hint)?
         }
     };
@@ -210,6 +219,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         draft.roles.insert(s.size, "chamfer".into());
     }
     sizes.extend(edges.sizes);
+    sizes.extend(all.thick.clone());
     assumed.extend(edges.told);
     // The lines of the sizes that were set aside are explained as well.
     let aside = all.aside.iter().map(|s| s.0.clone());

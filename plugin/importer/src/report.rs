@@ -7,6 +7,7 @@ use crate::kept::{self, Kept};
 use crate::part::{Params, Why};
 use crate::points::{ABOUT, LEFT, LOOK, Points, ROW};
 use crate::rows::{assumed, behind, left, of_topic, unread};
+use crate::several;
 use crate::sizes::{OUT_OF_LINE, Read};
 use crate::texts::only_texts;
 use crate::thick;
@@ -321,8 +322,11 @@ impl Report {
             &more.join(" "),
         );
         let (mut line, mut next) = (String::new(), next);
+        if why.rule == several::SEVERAL {
+            line = several::LINE.into();
+        }
         if let Some(against) = against {
-            line = format!(" {}", against.line);
+            line += &format!(" {}", against.line);
             if can_be_why {
                 next = Next::Other("open this PDF again and check its Unit");
             }

@@ -16,6 +16,8 @@ pub struct Question {
     pub mild: bool,
     /// It is about all sizes, as the unit is: the report asks it once, and not again at each of them.
     pub of_all: bool,
+    /// It is about the unit.
+    pub of_unit: bool,
 }
 
 impl Question {
@@ -25,14 +27,22 @@ impl Question {
             whole: whole.into(),
             mild: false,
             of_all: false,
+            of_unit: false,
         }
     }
 
-    /// Its row in the report is written elsewhere (unit.rs).
+    /// Its row in the report is written elsewhere (unit.rs, guesses.rs).
     pub fn of_all(whole: impl Into<String>) -> Self {
         Question {
             of_all: true,
             ..Question::new("", whole)
+        }
+    }
+
+    pub fn of_unit(whole: impl Into<String>) -> Self {
+        Question {
+            of_unit: true,
+            ..Question::of_all(whole)
         }
     }
 }

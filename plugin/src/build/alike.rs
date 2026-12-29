@@ -304,4 +304,37 @@ mod tests {
         assert!(one(61.2, 0.8) && one(61.8, 0.6) && one(63.0, 0.5));
         assert!(!one(63.0, 0.8));
     }
+
+    #[test]
+    fn a_size_elsewhere_that_counts_for_more_can_be_the_one_of_the_other_arc() {
+        let arc = |id: usize, x: f64, toward: f64| Arc {
+            centre: [x, 0.0],
+            radius: 60.0,
+            from: toward * PI - 0.5,
+            sweep: 1.0,
+            id,
+            other: None,
+        };
+        let at = |id: usize, count: u32, arc: Arc| Given {
+            value: 20.0,
+            count,
+            points: [0.2, 0.5, 0.8].map(|by| arc.at(by * arc.sweep)).to_vec(),
+            ..Given::new(id, Kind::Radius)
+        };
+        // Both ends of a key whose lower middle is a little off, and a third round far away.
+        let arcs = [arc(0, 0.0, 1.5), arc(1, 0.02, 0.5), arc(2, 400.0, 0.5)];
+        let joined = |count: u32| {
+            let box_of = ([-60.0, -60.0], [460.0, 60.0]);
+            let mut view = View::new(vec![box_of], &arcs);
+            let used = vec![at(0, 1, arcs[0]), at(1, count, arcs[2])];
+            let sizes = Sizes {
+                used,
+                ..Sizes::default()
+            };
+            of_one_circle(&mut view, &sizes);
+            view.arcs[0].centre == view.arcs[1].centre
+        };
+        assert!(joined(1));
+        assert!(!joined(2));
+    }
 }

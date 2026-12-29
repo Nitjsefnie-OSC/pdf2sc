@@ -184,12 +184,36 @@ fn a_frame_in_another_color_costs_no_part() {
     assert_eq!(reports[0], reports[1]);
 }
 
-/// A plate with its upper right corner cut out, in black. A length across the cut is marked at the wall itself, and the edge of a
-/// step goes on from there, in red as the sizes are.
-#[test]
-fn an_edge_in_the_color_of_the_sizes_is_named() {
+/// The rows about lines that are no edges by their color alone.
+fn rows_by_color(bytes: Vec<u8>, volume: f64) -> Vec<String> {
+    let its = built(bytes.clone()).unwrap_or_else(|why| panic!("{why}"));
+    let is = its.solid.volume();
+    assert!((is / volume - 1.0).abs() < 1e-3, "{is}");
+    let mut host = StandIn::new(&its.solid);
+    let report = open(bytes, "x.pdf", MODEL, &mut host)
+        .expect("opened")
+        .report;
+    let items = report["items"].as_array().expect("rows").iter();
+    let its = items.filter(|i| i.to_string().contains("color"));
+    let titles = its.map(|i| {
+        assert_eq!(i["code"], "assumed");
+        i["title"].as_str().unwrap_or_default().to_string()
+    });
+    titles.collect()
+}
+
+const ONE_LINE: &str = "Assumed: 1 line in the front view is no edge by color";
+
+/// A plate with its upper right corner cut out, in black, and lines in red as the sizes are. `step`: where the upright length of
+/// the lower step is marked.
+fn with_a_step(step: f64, more: &str) -> Vec<u8> {
     let plate = "100 150 m 300 150 l 300 200 l 200 200 l 200 250 l 100 250 l h S 380 150 20 100 re S 380 200 m 400 200 l S\n";
     let leads = Leads::Closed;
+    let from = if step < 300.0 {
+        [[step, 150.0], [200.0, 200.0]]
+    } else {
+        [[300.0, 150.0], [300.0, 200.0]]
+    };
     let mut sizes = thickness(leads);
     for (number, ends, from) in [
         (
@@ -202,11 +226,7 @@ fn an_edge_in_the_color_of_the_sizes_is_named() {
             [[60.0, 150.0], [60.0, 250.0]],
             [[100.0, 150.0], [100.0, 250.0]],
         ),
-        (
-            "25",
-            [[340.0, 150.0], [340.0, 200.0]],
-            [[300.0, 150.0], [300.0, 200.0]],
-        ),
+        ("25", [[step, 150.0], [step, 200.0]], from),
         (
             "50",
             [[200.0, 225.0], [300.0, 225.0]],
@@ -215,23 +235,75 @@ fn an_edge_in_the_color_of_the_sizes_is_named() {
     ] {
         sizes += &size(number, ends, from, leads);
     }
-    let of = |edge: &str| {
-        let red = "0.6 0 0 RG 0.6 0 0 rg";
-        bytes(&format!("{FRAME}{plate}{red} {sizes}{edge}"))
+    let red = "0.6 0 0 RG 0.6 0 0 rg";
+    bytes(&format!("{FRAME}{plate}{red} {sizes}{more}"))
+}
+
+/// A length across the cut is marked at the wall itself, and the edge of a step goes on from there, with a gap at its end.
+#[test]
+fn an_edge_in_the_color_of_the_sizes_is_named() {
+    let rows = |more: &str| rows_by_color(with_a_step(340.0, more), 37_500.0);
+    assert!(rows("").is_empty());
+    assert_eq!(rows("197 225 m 100 225 l S\n"), [ONE_LINE]);
+}
+
+/// The edge of a step from the inner corner to the wall, with the mark of a length right beside that wall: an extension line looks
+/// the same, but for the edges that it meets at both ends.
+#[test]
+fn a_line_from_edge_to_edge_in_the_color_of_the_sizes_is_named_also_at_a_mark() {
+    let rows = |more: &str| rows_by_color(with_a_step(105.0, more), 37_500.0);
+    assert!(rows("").is_empty());
+    assert_eq!(rows("200 200 m 100 200 l S\n"), [ONE_LINE]);
+}
+
+/// The dimension lines of a length and of a hole run from edge to edge inside of the view, between their own marks.
+#[test]
+fn a_dimension_line_inside_of_a_view_is_not_named() {
+    let leads = Leads::Closed;
+    let of = |more: &str| {
+        let mut sizes = thickness(leads);
+        for (number, ends, from) in [
+            (
+                "100",
+                [[100.0, 120.0], [300.0, 120.0]],
+                [[100.0, 150.0], [300.0, 150.0]],
+            ),
+            (
+                "50",
+                [[280.0, 150.0], [280.0, 250.0]],
+                [[280.0, 150.0], [280.0, 250.0]],
+            ),
+            (
+                "50",
+                [[100.0, 290.0], [200.0, 290.0]],
+                [[100.0, 250.0], [200.0, 225.0]],
+            ),
+            (
+                "25",
+                [[60.0, 150.0], [60.0, 200.0]],
+                [[100.0, 150.0], [175.0, 200.0]],
+            ),
+        ] {
+            sizes += &size(number, ends, from, leads);
+        }
+        let s = 0.5_f64.sqrt();
+        let [low, high] = [200.0 - 20.0 * s, 200.0 + 20.0 * s];
+        // The upright 50 in one piece.
+        sizes += "280 150 m 280 250 l S\n";
+        // Through the hole, and on to the number.
+        sizes +=
+            &format!("{low} {low} m {high} {high} l S {high} {high} m 270 270 l 280 270 l S\n");
+        sizes += &(head([high, high], [s, s]) + &head([low, low], [-s, -s]));
+        sizes += &sheet::text("\\33020 THRU", 283.0, 266.5);
+        let hole = round(200.0, 200.0, 20.0);
+        bytes(&format!(
+            "{FRAME}{PLATE}{hole}0.6 0 0 RG 0.6 0 0 rg {sizes}{more}"
+        ))
     };
-    let named = |edge: &str| {
-        let its = built(of(edge)).unwrap_or_else(|why| panic!("{edge}: {why}"));
-        let volume = its.solid.volume();
-        assert!((volume / 37_500.0 - 1.0).abs() < 1e-3, "{edge}: {volume}");
-        let mut host = StandIn::new(&its.solid);
-        let opened = open(of(edge), "x.pdf", MODEL, &mut host).expect("opened");
-        opened
-            .report
-            .to_string()
-            .contains("inside of the front view")
-    };
-    assert!(!named(""));
-    assert!(named("197 225 m 100 225 l S\n"));
+    assert!(rows_by_color(of(""), VOLUME).is_empty());
+    let two = "250 150 m 250 250 l S 270 150 m 270 250 l S\n";
+    let said = "Assumed: 2 lines in the front view are no edges by color";
+    assert_eq!(rows_by_color(of(two), VOLUME), [said]);
 }
 
 /// The plate once more, shaded and seen from above and from the side, with its edges as lines over the picture.

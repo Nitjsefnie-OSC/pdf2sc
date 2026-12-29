@@ -7,6 +7,8 @@ mod common;
 
 use common::shop::{by, edges, shop, without};
 use common::{draw, open, size, told};
+use pdf2sc_plugin::build::all_through::HAS_FLOOR;
+use pdf2sc_plugin::build::plan::{Plan, plan};
 use pdf2sc_plugin::part::Part;
 use serde_json::{Value, json};
 use std::f64::consts::TAU;
@@ -232,6 +234,23 @@ fn a_depth_at_its_own_dimension_line_is_the_one_of_its_hole() {
         new["unit"] = json!("inch");
     }
     asked(&file, &["a counterbore without its depth"]);
+}
+
+/// The section shows a floor, and the note says that there is none (#211). The part is the same, and the person is asked.
+#[test]
+fn a_floor_in_the_section_against_all_holes_through_is_said() {
+    let made = |texts: &[&str]| {
+        let file = depth_in_section().to_string();
+        let mut file = pdf2sc_plugin::file::read(file.as_bytes()).ok().unwrap();
+        file.texts = texts.iter().map(|t| t.to_string()).collect();
+        file.unread = Some(Vec::new());
+        plan(&file).map_err(|why| why.rule).unwrap()
+    };
+    let against = |p: &Plan| p.assumed.iter().filter(|t| t.contains(HAS_FLOOR)).count();
+    let steps = |p: &Plan| serde_json::to_string(&p.steps).unwrap();
+    let (with, without) = (made(&["ALL HOLES THROUGH"]), made(&[]));
+    assert_eq!((against(&with), against(&without)), (1, 0));
+    assert_eq!(steps(&with), steps(&without));
 }
 
 /// The two ribs at each side are one broad rib, and the section shows it behind the hole.

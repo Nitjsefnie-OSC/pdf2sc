@@ -178,7 +178,7 @@ fn a_unit_against_the_drawing_makes_no_sketch_sure() {
     file["drawing"]["unit_from"] = json!("person");
     for (against, unsure, start) in [
         (false, 0, "View 1 (no part)"),
-        (true, 1, "check this: size of view 1 (no part)"),
+        (true, 1, "?? check this: size of view 1 (no part)"),
     ] {
         let asked = json!({"file": file, "against_unit": against}).to_string();
         let said = look(asked.as_bytes());
@@ -201,9 +201,9 @@ fn the_file_names_its_unit() {
             (
                 "person",
                 true,
-                "check this: something on the drawing speaks",
+                "?? check this: something on the drawing speaks",
             ),
-            ("default", false, "check this: nobody has said the unit."),
+            ("default", false, "?? check this: nobody has said the unit."),
         ] {
             file["drawing"]["unit_from"] = json!(from);
             let asked = json!({"file": file, "against_unit": against}).to_string();
@@ -241,7 +241,7 @@ fn the_shop_sheet_needs_no_answer() {
     unseen["dimensions"][thread]["confirmed"] = json!(false);
     assert!(drill(&said(&unseen)));
     let its = design(&asked(&unseen), &[]);
-    assert_eq!(marked(&its, "check this: The drawing does not say"), 1);
+    assert_eq!(marked(&its, "?? check this: The drawing does not say"), 1);
     assert_eq!(marked(&its, "not checked yet"), 0);
     // A size that nobody has looked at does not stop it, and says so.
     let of_part = |d: &Value| d["kind"] == "length" && d["reference"] != true;
@@ -260,7 +260,7 @@ fn a_doubt_of_the_page_stands_at_the_size() {
     let asked = asked.to_string().into_bytes();
     let check = look(&asked)["check"].clone();
     assert_eq!(check[0], json!({"size": 0, "why": why}));
-    let start = format!("check this: {why}");
+    let start = format!("?? check this: {why}");
     assert_eq!(marked(&design(&asked, &[]), &start), 1);
 }
 
@@ -278,7 +278,7 @@ fn a_chamfer_that_can_be_two_sizes_is_a_size_to_check() {
         assert_eq!(can["state"], "can", "{note}: {can}");
         let why = "It can be a chamfer, or two sizes.";
         assert_eq!(can["check"].to_string().matches(why).count(), n, "{can}");
-        let start = format!("check this: {why}");
+        let start = format!("?? check this: {why}");
         assert_eq!(marked(&design(&asked(&file), &[]), &start), n, "{note}");
     }
 }
@@ -324,7 +324,7 @@ fn a_ring_whose_side_view_shows_no_bore_is_a_part_with_a_size_to_check() {
     assert!(why.contains(ONLY_END), "{why}");
     let design = design(&asked(&file), &[]);
     assert_eq!(design["params"].as_array().unwrap().len(), 3);
-    assert_eq!(marked(&design, "check this: "), 1);
+    assert_eq!(marked(&design, "?? check this: "), 1);
 }
 
 /// What the page has read and put into no size can be the depth of the bore: it asks, and says why (#201).
@@ -369,7 +369,7 @@ fn a_hole_of_a_flat_sheet_is_a_size_to_check_and_no_question() {
     assert_eq!(can["check"].as_array().unwrap().len(), 1, "{can}");
     assert_eq!(can["check"][0]["size"], n);
     let design = design(&asked(&file), &[]);
-    assert_eq!(marked(&design, "check this: "), 1);
+    assert_eq!(marked(&design, "?? check this: "), 1);
 }
 
 /// Its outline goes by an angle. A thickness that is only for reference does not count, so the page asks for it (#200).

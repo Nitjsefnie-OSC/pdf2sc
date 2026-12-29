@@ -66,7 +66,7 @@ fn the_report_says_which_unit_was_taken_and_the_largest_difference() {
             assert!(rows[0][1].contains(more), "{rows:?}");
             assert!(row.chars().count() <= ROW);
             let note = design["text_params"][0]["comment"].as_str();
-            let start = "check this: The sheet gives sizes in both units";
+            let start = "?? check this: The sheet gives sizes in both units";
             assert!(note.is_some_and(|n| n.starts_with(start)), "{note:?}");
         }
     }

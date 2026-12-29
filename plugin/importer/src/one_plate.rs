@@ -6,6 +6,7 @@ use crate::answers::{Answers, long};
 use crate::ask::Question;
 use crate::part::{Why, refusal};
 use crate::sizes::Read;
+use crate::thoughts::large;
 use crate::words::plain;
 use pdf2sc_plugin::answers::{has_thickness, missing, thick};
 use pdf2sc_plugin::assume::{take_all, undo};
@@ -15,8 +16,13 @@ use pdf2sc_plugin::file::File;
 use pdf2sc_plugin::first::{First, Open, first, largest};
 use pdf2sc_plugin::plate::{Plate, is_plate, plate_of};
 
-/// The reason of the importer itself (reasons.txt).
+/// The reasons of the importer itself (reasons.txt). What to do with the thickness is another thing in each of them.
 const PLATE: &str = "views that make no part, and one of them could be a flat plate";
+const AND_THICK: &str =
+    "views that make no part, and one of them could be a flat plate that says how thick it is";
+const AND_OTHER: &str = "views that make no part, and one of them could be a flat plate with another thickness than the typed one";
+const AND_TWO: &str =
+    "views that make no part, and one of them could be a flat plate with more than one thickness";
 
 /// What the views of the plate's edge say of its thickness, in mm.
 #[derive(Default)]
@@ -62,23 +68,44 @@ impl Edge {
     }
 }
 
-/// The question instead of this reason, when a yes would make a part. The reason itself stands below it.
-fn asks(read: Read, stop: &Stop, plate: &Plate) -> Why {
+/// Whether this reason already says what to do with the thickness that stands at the edge of the plate. Then no other row does.
+pub fn says_thickness(why: &Why) -> bool {
+    [AND_THICK, AND_OTHER, AND_TWO].contains(&why.rule.as_str())
+}
+
+/// The question instead of this reason, when a yes would make a part. The reason itself stands below it. Each sheet has one word
+/// about the thickness, in the first lines and in the row: leave it empty, or type it. `typed`: the thickness in the form.
+fn asks(read: Read, stop: &Stop, plate: &Plate, typed: Option<f64>) -> Why {
     let says = listed(&plate.beside, &read.file);
-    let edge = match plate.beside.len() {
-        _ if has_thickness(&read.file) => String::new(),
-        0 => String::new(),
-        1 => format!(
-            " The edge of the plate says {says}: it is made so thick when you type nothing."
-        ),
-        _ => format!(" The edge of the plate says {says}: type the right one."),
+    let other =
+        typed.filter(|mm| *mm > AGREE && plate.beside.iter().all(|v| (v - mm).abs() > AGREE));
+    let (rule, edge) = match plate.beside.len() {
+        _ if has_thickness(&read.file) => (AND_THICK, String::new()),
+        0 => (PLATE, " No size says how thick it is: type it.".into()),
+        1 if let Some(mm) = other => {
+            let its = long(mm, &read.file);
+            let edge = format!(" The edge of the plate says {says}, and you typed {its}.");
+            let what = format!("Thickness: leave it empty for {says}, or type {its} again.");
+            (AND_OTHER, format!("{edge} {what}"))
+        }
+        1 => {
+            let edge = " The edge of the plate says";
+            (
+                AND_THICK,
+                format!("{edge} {says}: leave the thickness empty."),
+            )
+        }
+        _ => {
+            let edge = " The edge of the plate says";
+            (AND_TWO, format!("{edge} {says}: type the right one."))
+        }
     };
     let why = refusal(read.file, stop);
-    let about = [plain(&why.rule).0, why.about].map(|t| t.trim_end_matches('.').to_string());
+    let about = [plain(&why.rule).0, why.about].map(|t| large(t.trim_end_matches('.')));
     let about: Vec<String> = about.into_iter().filter(|t| !t.is_empty()).collect();
     Why {
-        about: format!("{}.{edge}", about.join(": ")),
-        ..Why::new(PLATE)
+        about: format!("{}.{edge}", about.join(". ")),
+        ..Why::new(rule)
     }
 }
 
@@ -152,12 +179,12 @@ pub fn one_plate(mut read: Read, typed: Answers) -> Result<Put, Why> {
             } else {
                 "The part does not need it: the views show its shape. Compare the two."
             };
-            let is = "\"One flat plate\" is ticked, and was not used";
+            let is = "\"One flat plate, cut right through\" is ticked, and was not used";
             row = Some([is.into(), why.into()]);
         }
     } else if let Err(stop) = &lacks {
         match proposed(&mut read.file, typed) {
-            Some(First::Plate(plate)) => return Err(asks(read, stop, &plate)),
+            Some(First::Plate(plate)) => return Err(asks(read, stop, &plate, typed.thickness)),
             its => no_lines = matches!(its, Some(First::Nothing)),
         }
     }

@@ -1,6 +1,7 @@
 //! What stands in the file and the steps do not go by: it is named, and a depth that no hole has is a question (#78).
 //! Provenance: original code.
 
+use super::all_through::{doubt, says_all_through};
 use super::flat::says_thickness;
 use super::num::{plain, sizes_in};
 use super::steps::Step;
@@ -36,21 +37,28 @@ pub fn each_depth_used(sizes: &[Given], steps: &[Step]) -> Res<()> {
 }
 
 /// What stands in the file and is not built.
-/// `aside`: what is said about the sizes for reference (aside.rs).
+/// `aside`: what is said about the sizes for reference (aside.rs). `taken`: what was taken for the holes.
 pub fn left_out(
     file: &File,
     chosen: &Chosen,
     sizes: &[Given],
     aside: Vec<String>,
     steps: &[Step],
+    taken: &[String],
 ) -> Vec<String> {
     let mut out = chosen.told.clone();
+    // The text why ALL HOLES THROUGH does not count is named here, and nowhere else.
+    let doubt = doubt(file, taken);
+    let named = doubt.as_ref().and_then(|d| d.at);
+    out.extend(doubt.map(|d| d.row));
     for (i, d) in file.dimensions.iter().enumerate() {
-        if sizes.iter().any(|s| s.size == i) || chosen.skip.contains(&i) {
+        if sizes.iter().any(|s| s.size == i) || chosen.skip.contains(&i) || named == Some(i) {
             continue;
         }
         let text = plain(&short(d.text.as_deref().unwrap_or(""), 60));
-        if d.kind == Kind::Note && d.about != Some(About::Depth) {
+        // The holes go by it.
+        let is_used = says_all_through(&text) && sizes.iter().any(|s| s.noted);
+        if d.kind == Kind::Note && d.about != Some(About::Depth) && !is_used {
             out.push(format!("the note \"{text}\""));
         }
     }
@@ -62,7 +70,7 @@ pub fn left_out(
     {
         out.push(format!("\"THRU\" beside {}", s.name()));
     }
-    for s in sizes {
+    for s in sizes.iter().filter(|s| named != Some(s.size)) {
         if let Some(words) = &s.other {
             out.push(format!("\"{}\" beside {}", short(words, 60), s.name()));
         }

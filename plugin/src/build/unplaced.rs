@@ -255,6 +255,7 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
             return Err(stop("a size that nobody has confirmed", &name));
         }
         let mut hole = tapped(note, tap);
+        hole.noted = sizes.noted;
         let want = Wanted {
             whole: true,
             count: note.count,

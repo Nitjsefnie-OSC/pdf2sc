@@ -8,6 +8,7 @@ mod about;
 mod across;
 pub mod advice;
 pub mod alike;
+pub mod all_through;
 pub mod aside;
 pub mod behind;
 pub mod bent;
@@ -33,6 +34,7 @@ pub mod floors;
 pub mod follows;
 pub mod frame;
 pub mod given;
+pub mod harmless;
 pub mod heaps;
 pub mod lack;
 pub mod look;
@@ -151,6 +153,9 @@ pub struct Given {
     pub value: f64,
     /// THRU stands beside it.
     pub through: bool,
+    /// A note of the sheet says it of all holes, nothing on the sheet could speak against it, and this one has no depth of its own
+    /// (all_through.rs).
+    pub noted: bool,
     /// The other words beside it, as a text may show them.
     pub other: Option<String>,
     pub count: u32,
@@ -183,6 +188,7 @@ impl Given {
             kind,
             value: 0.0,
             through: false,
+            noted: false,
             other: None,
             count: 1,
             points: Vec::new(),
@@ -200,6 +206,11 @@ impl Given {
 
     pub fn num(&self) -> Num {
         Num::size(self.size, self.value)
+    }
+
+    /// Whether the sheet says that this hole goes through.
+    fn is_through(&self) -> bool {
+        self.through || self.noted
     }
 
     fn name(&self) -> String {
@@ -222,6 +233,8 @@ pub struct Draft {
     pub will: Vec<String>,
     /// What follows from the sheet though no number says it.
     pub assumed: Vec<String>,
+    /// The same about a hole that the note ALL HOLES THROUGH answers for: nobody is asked, and what speaks against it is looked for.
+    noted: Vec<String>,
     /// What the sheet says and the builder does not use or cannot check.
     pub not: Vec<String>,
     /// Plain names for the sizes, from what they are on the part.
@@ -246,6 +259,7 @@ impl Draft {
             kind,
             will: Vec::new(),
             assumed: Vec::new(),
+            noted: Vec::new(),
             not: Vec::new(),
             roles: BTreeMap::new(),
             steps: Vec::new(),
@@ -256,6 +270,23 @@ impl Draft {
             bosses: 0,
             drilled: BTreeSet::new(),
         }
+    }
+
+    /// A hole goes through, though nothing beside its size says so. `noted`: the note ALL HOLES THROUGH answers for it.
+    fn takes(&mut self, noted: bool, told: String) {
+        let all = if noted {
+            &mut self.noted
+        } else {
+            &mut self.assumed
+        };
+        if !all.contains(&told) {
+            all.push(told);
+        }
+    }
+
+    /// What was taken for the holes, asked about or not: unseen.rs looks for what speaks against each of them.
+    fn taken(&self) -> Vec<String> {
+        [self.assumed.as_slice(), &self.noted].concat()
     }
 
     /// The sizes that stand in a formula of the steps.

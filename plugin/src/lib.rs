@@ -45,6 +45,10 @@ pub mod with_picture;
 /// (one for each parameter) and within the 64 KiB that a plugin may keep.
 pub const MAX_ROWS: usize = 200;
 
+/// How the note of a size begins that a person has to look at, and the name of a sketch whose scale is not sure. In SolidCraft's
+/// list of parameters only some four letters of a note are in sight, so its signs come first; its Filter finds the word.
+pub const CHECK: &str = "?? check this: ";
+
 /// Characters that nobody sees, but that can hide a letter or turn the text behind them around.
 fn is_hidden(c: char) -> bool {
     matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}'

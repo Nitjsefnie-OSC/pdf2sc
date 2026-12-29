@@ -42,8 +42,9 @@ fn told(why: Stop) -> Stop {
     if !of_edges.contains(&why.rule.as_str()) {
         return why;
     }
+    // Two thoughts, and the report of the importer has a row for each.
     let equal =
-        "all lines of this sheet are equally wide, so a line of a size can be taken for an edge";
+        "all lines of this sheet are equally wide; a line of a size can be taken for an edge";
     let about = if why.about.is_empty() {
         equal.into()
     } else {

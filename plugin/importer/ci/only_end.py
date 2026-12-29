@@ -14,7 +14,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from sheets import DIA, block, box, rod, sheet  # noqa: E402
 
 UNIT = "drawing_unit"
-CHECK = "check this: "
+CHECK = "?? check this: "
 
 
 def ring(note=None, beside=None, bore=f"{DIA}40"):

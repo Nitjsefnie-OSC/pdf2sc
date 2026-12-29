@@ -25,7 +25,7 @@ from test_sheet import has_its_holes  # noqa: E402
 INCH = 25.4
 FORMAT = 104  # plugin/save/src/design.rs
 NAME = "Original drawing (does not change)"
-MARKS = ("check this: ", "not checked yet ")
+MARKS = ("?? check this: ", "not checked yet ")
 
 
 def rod(d, long):
@@ -111,7 +111,7 @@ def is_right(cli, name, path, volume, box):
     # Nobody has looked at a size that was read, so each says so.
     unmarked = [p["name"] for p in sizes if not p["comment"].startswith(MARKS)]
     # A size to check says that first, also when nobody has looked at it (#206).
-    assert not any(p["comment"].startswith("not checked yet check this") for p in sizes), (name, sizes)
+    assert not any(p["comment"].startswith("not checked yet ??") for p in sizes), (name, sizes)
     before = edges(cli, path, body["name"])
     for p in sizes:
         change = ("parameters.change", {"name": p["name"], "expression": f"({p['expression']}) * 1.004"})

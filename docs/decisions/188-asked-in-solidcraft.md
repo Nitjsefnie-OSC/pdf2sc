@@ -17,9 +17,9 @@ From its [plugins.md](https://github.com/tangency-labs/solidcraft/blob/v0.75.0/d
 
 ## What was chosen
 
-**One plugin, `pdf2sc`, and it is the importer.** Open the PDF, type the thickness, press **Open file**.
+**One plugin, `pdf2sc`, and it is the importer.** Open the PDF, type the thickness, press **Open**.
 
-1. The form has **Thickness**, **In the middle**, **What to do with the sizes** and the **Unit** of [187](187-unit-from-the-sheet.md). When the drawing says everything, the person presses **Open file** at once.
+1. The form has a thickness, a tick for holes that are meant to be in the middle, **What to do with the sizes** and the **Unit** of [187](187-unit-from-the-sheet.md), and since then the [ticks that a report tells about](201-asked.md). When the drawing says everything, the person presses **Open** at once. [What the fields are called, and in which order](#the-form).
 2. Without an answer that the part needs there is no part. The first line of the report says which one, and to open the PDF again. All that is missing is named at once.
 3. When an answer would not help, the report gives the real reason, so nobody types a thickness for nothing.
 4. A thickness that the drawing itself or the saved file has is not replaced by the typed one. The report says that the typed one was not used, also when there is no part. One that is only for reference does not count, so it is asked. A typed one that is used has a row of its own, because it can be left over from another drawing.
@@ -38,6 +38,26 @@ From its [plugins.md](https://github.com/tangency-labs/solidcraft/blob/v0.75.0/d
 | less | a hole with a floor |
 
 The same is asked of a sheet with more views. Before, a hole that was too deep was built as one that goes through, without a word, when no dashed line showed its floor.
+
+## The form
+
+**Proposed** in the pull request that adds this part, for [#211](https://github.com/mkinney/pdf2sc/issues/211).
+
+SolidCraft 0.76.0 can show fields in the order in which a plugin declares them (`"x-solidcraft-field-order": "declared"`), but not in a form for a chosen file: there it sorts them by their internal names. So the names are chosen to sort right, and the order is declared too, for the day when SolidCraft keeps it:
+
+| Internal name | What a person reads |
+|---|---|
+| | **Leave these as they are, unless a report tells you** |
+| `how_thick` | Thickness, if the drawing lacks it |
+| `is_flat_plate` | One flat plate, cut right through |
+| `measure` | Measure what is missing |
+| `middle` | Holes without a place: in the middle |
+| `odd_line` | Build it though one line does not fit |
+| | **For each drawing** |
+| `then` | What to do with the sizes |
+| `unit` | Unit |
+
+A new field needs a name that sorts to its place; a test in `plugin/importer/src/form_tests.rs` says so. Three names are new: `how_thick` was `thickness`, `is_flat_plate` was `plate`, `odd_line` was `despite`. A script that opens a drawing by `solidcraft-cli` with an old name is refused by SolidCraft, which names the field. What **Remember these options** kept under an old name is dropped by SolidCraft itself, before the plugin is asked. That is never a wrong part: the thickness or the tick is missing then, there is no part, and the report says what to type or tick.
 
 ## The part comes alone
 

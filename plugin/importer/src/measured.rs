@@ -1,11 +1,13 @@
 //! "Measure what is missing" in the form that SolidCraft shows before it opens the drawing (#201): without the tick the report has all
-//! missing sizes in one list, with what the lines say; with it they are in the part, each with "check this:".
+//! missing sizes in one list, with what the lines say; with it they are in the part, each with "?? check this:".
 //! Provenance: original code; what is measured, `plugin/src/measured.rs` says.
 
 use crate::answers::{Answers, long};
 use crate::ask::Question;
 use crate::part::Why;
+use crate::points::ROW;
 use crate::sizes::Read;
+use crate::thoughts::listed;
 use pdf2sc_plugin::answers::{ONE_VIEW, has_thickness, missing, thick};
 use pdf2sc_plugin::assume::Taken;
 use pdf2sc_plugin::build::Stop;
@@ -49,20 +51,38 @@ fn called(file: &File, i: usize) -> String {
     format!("{sign}{}", long(d.value.unwrap_or(0.0) * factor, file))
 }
 
-/// Each size once: a person looks up 25 equal ones as one.
-pub fn listed(all: impl Iterator<Item = String>) -> String {
-    let mut out: Vec<(String, usize)> = Vec::new();
-    for size in all {
-        match out.iter_mut().find(|(s, _)| *s == size) {
-            Some((_, n)) => *n += 1,
-            None => out.push((size, 1)),
-        }
+/// What the lines make of the missing sizes, a sentence for each kind: all of them when they fit into a row, else how many there are
+/// and from where to where they go. The list of all stands behind the rows then.
+fn shown(file: &File, new: &[Taken]) -> Vec<String> {
+    let kinds = [
+        (Kind::Length, "length", "lengths"),
+        (Kind::Diameter, "diameter", "diameters"),
+        (Kind::Radius, "radius", "radii"),
+    ];
+    let mut out = Vec::new();
+    for (kind, one, many) in kinds {
+        let its = |t: &&Taken| file.dimensions[t.size].kind == kind;
+        let its: Vec<usize> = new.iter().filter(its).map(|t| t.size).collect();
+        let value = |i: &usize| file.dimensions[*i].value.unwrap_or(0.0);
+        let least = its.iter().min_by(|a, b| value(a).total_cmp(&value(b)));
+        let most = its.iter().max_by(|a, b| value(a).total_cmp(&value(b)));
+        let (Some(least), Some(most)) = (least, most) else {
+            continue;
+        };
+        let all = listed(its.iter().map(|i| called(file, *i)));
+        let named = format!("The lines show the {one} {all}.");
+        let row = format!("The lines show the {many} {all}.");
+        out.push(match its.len() {
+            1 => named,
+            _ if row.chars().count() <= ROW => row,
+            n => format!(
+                "The lines show {n} {many}, from {} to {}.",
+                called(file, *least),
+                called(file, *most)
+            ),
+        });
     }
-    let one = |(size, n): (String, usize)| match n {
-        1 => size,
-        n => format!("{size} ({n} times)"),
-    };
-    out.into_iter().map(one).collect::<Vec<_>>().join(", ")
+    out
 }
 
 /// Puts the measured sizes to the others, or asks for the tick. The row is for a tick that changes nothing. `no_lines`: it is known
@@ -88,10 +108,12 @@ pub fn measured(
     };
     if !typed.measure {
         let all = listed(new.iter().map(|t| called(&read.file, t.size)));
+        let shown = shown(&read.file, &new).join(" ");
         let about = match new.len() {
-            1 => format!("1 size was not found. The lines make it {all}."),
-            many => format!("{many} sizes were not found. The lines make them {all}."),
+            1 => format!("1 size was not found. {shown}"),
+            many => format!("{many} sizes were not found. {shown}"),
         };
+        let more = format!("What the lines show, one by one: {all}.");
         // All that is missing is said at once.
         let is_typed = typed.thickness.is_some_and(|mm| mm > 0.0);
         let about = if is_open && !is_typed {
@@ -101,6 +123,7 @@ pub fn measured(
         };
         return Err(Why {
             about,
+            more,
             ..Why::new(LINES)
         });
     }

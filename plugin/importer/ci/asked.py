@@ -84,9 +84,9 @@ def line():
 
 # The tick, the question of the report without it, the volume with it, and what the report says then.
 SHEETS = {
-    "plate": (plate, "plate", "unless it is one flat plate", THICK * (LONG * HIGH - WINDOW[2] * WINDOW[3]) - rod(8, THICK), "What the other views show"),
-    "many": (many, "measure", "but its lines show them", THICK * LONG * HIGH - len(HOLES) * rod(4, THICK), " mm: measured from the "),
-    "line": (line, "despite", "one line does not fit the others", (80 * 10 + 30 * 10) * 20, "one line does not fit it. Is it right?"),
+    "plate": (plate, "is_flat_plate", "it could be a flat plate", THICK * (LONG * HIGH - WINDOW[2] * WINDOW[3]) - rod(8, THICK), "View 3 at the right, about 10 mm wide"),
+    "many": (many, "measure", "but its lines show them", THICK * LONG * HIGH - len(HOLES) * rod(4, THICK), " sizes: measured from the "),
+    "line": (line, "odd_line", "one line does not fit the others", (80 * 10 + 30 * 10) * 20, "one line does not fit it. Is it right?"),
 }
 
 
@@ -95,18 +95,23 @@ def asks(host, scratch, measure):
         path = scratch / f"asked-{name}.pdf"
         path.write_bytes(draw().pdf())
         reply, (measured,) = host.open(path, measure)
-        first = reply["loss_report"]["items"][0]["title"]
+        report = reply["loss_report"]
+        first = report["items"][0]["title"]
         assert not measured["bodies"] and first.startswith("No part: ") and question in first, (name, reply)
+        # Here the edge says how thick the plate is: the first lines and the rows say to leave it empty, and nothing says to type it.
+        said = " ".join([report["summary"], *(i["title"] for i in report["items"])])
+        assert ("leave the thickness empty" in said) == (name == "plate") and "type its thickness" not in said, (name, said)
+        assert len(report["items"]) < 8, (name, said)
         reply, (measured,) = host.open(path, measure, **{tick: True})
         rows = [i["title"] for i in reply["loss_report"]["items"]]
         assert len(measured["bodies"]) == 1, (name, rows)
         assert math.isclose(measured["bodies"][0]["volume_mm3"], volume, rel_tol=1e-6), (name, measured, volume)
         assert any(says in r for r in rows), (name, rows)
         # The tick can be left over from another drawing, so the line comes before all else.
-        assert name != "line" or rows[0].startswith("One line does not fit the others: "), rows
+        assert name != "line" or rows[0].startswith("One line does not fit the others: ") and rows[1].startswith("View "), rows
         print(f"asked, {name}: no part without the answer, and {volume:.3f} mm3 with it", flush=True)
     # What was typed counts, and the report has both numbers.
-    reply, (measured,) = host.open(scratch / "asked-plate.pdf", measure, plate=True, thickness=8)
+    reply, (measured,) = host.open(scratch / "asked-plate.pdf", measure, is_flat_plate=True, how_thick=8)
     rows = [i["title"] for i in reply["loss_report"]["items"]]
     volume = SHEETS["plate"][3] * 8 / THICK
     assert math.isclose(measured["bodies"][0]["volume_mm3"], volume, rel_tol=1e-6), (measured, volume)

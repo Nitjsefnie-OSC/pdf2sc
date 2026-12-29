@@ -16,6 +16,9 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 pub const AGREE: f64 = 0.004;
 
 pub const NO_SIZE: &str = "a place without a size";
+/// So little apart, in mm, two ways to one place can be from rounded numbers or a tolerance, and no size has to be wrong.
+const ROUNDED: f64 = 0.05;
+pub const NEARLY: &str = "sizes that add up only nearly, as after rounding";
 
 /// A circle or an arc of a view with its size.
 #[derive(Clone)]
@@ -112,10 +115,12 @@ pub fn apart(off: &Num) -> Stop {
     let all: BTreeSet<usize> = sizes_in(&off.text()).collect();
     let named: Vec<String> = all.iter().map(|i| format!("{{{i}}}")).collect();
     let by = crate::measure::tidy(off.value.abs(), 3);
-    stop(
-        "sizes that do not add up",
-        &format!("{} differ by {by} mm", named.join(", ")),
-    )
+    let rule = if off.value.abs() <= ROUNDED {
+        NEARLY
+    } else {
+        "sizes that do not add up"
+    };
+    stop(rule, &format!("{} differ by {by} mm", named.join(", ")))
 }
 
 pub struct Solver<'a> {

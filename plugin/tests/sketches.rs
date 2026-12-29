@@ -33,7 +33,7 @@ fn views(file: &Value) -> Vec<(String, [f64; 2])> {
 }
 
 fn is(view: &(String, [f64; 2]), sure: bool, size: [f64; 2]) {
-    assert_eq!(!view.0.starts_with("check this: "), sure, "{view:?}");
+    assert_eq!(!view.0.starts_with("?? check this: "), sure, "{view:?}");
     assert!(view.0.ends_with("(no part)"), "{view:?}");
     let same = (0..2).all(|k| (view.1[k] - size[k]).abs() < 1e-3);
     assert!(same, "{view:?}, not {size:?}");

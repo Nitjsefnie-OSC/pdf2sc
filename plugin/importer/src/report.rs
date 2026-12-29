@@ -5,10 +5,11 @@
 use crate::doubts;
 use crate::kept::Kept;
 use crate::part::{Built, Params, Why};
-use crate::points::{ABOUT, LEFT, LOOK, Points};
-use crate::rows::{assumed, behind, large, left, of_topic, unread};
+use crate::points::{ABOUT, LEFT, LOOK, Points, ROW};
+use crate::rows::{assumed, behind, left, of_topic, unread};
 use crate::sizes::Read;
 use crate::thick;
+use crate::thoughts::{asked, behind_words, large, thoughts};
 use crate::unit::Against;
 use crate::words::{Next, plain};
 use pdf2sc_plugin::short;
@@ -115,11 +116,15 @@ impl Report {
     }
 
     fn aside(&mut self, wanted: fn(Topic) -> bool) {
-        for a in std::mem::take(&mut self.asides) {
-            if !wanted(a.topic) {
-                continue;
-            }
-            let look = matches!(a.topic, Topic::Hidden | Topic::Scales | Topic::Plan);
+        let (all, others) = std::mem::take(&mut self.asides)
+            .into_iter()
+            .partition(|a| wanted(a.topic));
+        self.asides = others;
+        let all: Vec<Aside> = all;
+        for a in all {
+            // A note is a loss only when it is about the shape, and only a person can say that. So it stands behind the questions.
+            use Topic::{Hidden, Notes, Plan, Scales, TitleBlock};
+            let look = matches!(a.topic, Hidden | Scales | Plan | Notes | TitleBlock);
             let severity = if look { LOOK } else { LEFT };
             let (code, more) = behind(a.topic);
             for row in of_topic(&a) {
@@ -134,32 +139,40 @@ impl Report {
         }
     }
 
-    fn unused(&mut self, said: &Said) {
-        for [size, why] in &said.unused {
+    /// `named`: the text that has a row of its own already.
+    fn unused(&mut self, said: &Said, named: Option<&str>) {
+        let all = said.unused.iter().filter(|u| named != Some(&u[0]));
+        for [size, why] in all {
             let row = format!("The size \"{size}\": {why}");
             self.add(LEFT, "unused", &row, "Nothing was made from it.");
         }
     }
 
-    /// Also each doubtful size with its value and what is asked about it: these are the first that begin with "Note".
-    fn said(&mut self, said: &Said, params: &Params) {
-        self.unused(said);
+    /// Also each doubtful size with its value and what is asked about it. What the person typed comes before them: it can be left over
+    /// from another drawing. The notes of the sheet come last (`notes`).
+    fn said(&mut self, said: &Said, params: &Params, named: Option<&str>) {
+        self.unused(said, named);
+        self.typed();
         if let Some([row, more]) = &said.unit {
             self.add(LOOK, "unit", row, more);
         }
-        for [row, more] in &params.checks {
-            self.add(LOOK, "check", row, more);
+        if !params.asked.is_empty() {
+            let more = "The comment of each doubtful size begins with \"??\" and has the reason. In the list of parameters it can be cut off.";
+            let row = "To find the doubtful sizes: Parameters, and type check in the Filter";
+            self.add(LOOK, "find", row, more);
+        }
+        for [row, more] in asked(&params.checks, ROW) {
+            self.add(LOOK, "check", &row, &more);
         }
         for [row, more] in &said.about {
             self.add(LOOK, "drawing", row, more);
         }
-        self.typed();
-        self.aside(|_| true);
+        self.aside(|topic| !matches!(topic, Topic::Notes | Topic::TitleBlock));
     }
 
     fn left(&mut self, not: &[String]) {
         for text in not {
-            if let Some(row) = left(text) {
+            for row in left(text) {
                 self.add(LEFT, "left", &row, &format!("{}.", large(text)));
             }
         }
@@ -186,7 +199,8 @@ impl Report {
     /// The person wants to see the sizes first.
     pub fn review(&mut self, said: &Said, params: &Params, not: &[String]) {
         self.left(not);
-        self.said(said, params);
+        self.said(said, params, None);
+        self.aside(|_| true);
         let how = match params.all.len() {
             1 => "The sheet is open, with 1 size in Parameters and no part.".to_string(),
             n => format!("The sheet is open, with {n} sizes in Parameters and no part."),
@@ -201,17 +215,38 @@ impl Report {
 
     pub fn part(&mut self, said: &Said, built: &Built) {
         self.left(&built.not);
-        self.said(said, &built.params);
+        self.said(said, &built.params, built.noted.as_deref());
         // SolidCraft can fill the tick in from the last drawing, so this is what to read before all else.
         if let Some(odd) = &built.odd {
-            let more = "The part is built all the same, because \"Build it all the same\" is ticked. That tick can be left over from another drawing: look at this line first.";
-            let row = format!("One line does not fit the others: {odd}");
-            self.points.first(LEFT, "odd", &row, more);
+            let more = "The part is built all the same, because \"Build it though one line does not fit\" is ticked. That tick can be left over from another drawing: look at this line first.";
+            let mut them = Points::default();
+            them.add(
+                LEFT,
+                "odd",
+                "One line does not fit the others: look at it first",
+                more,
+            );
+            for row in thoughts(odd, ROW) {
+                them.add(LEFT, "odd", &row, more);
+            }
+            self.points.first(them);
         }
         for text in &built.assumed {
             if let Some(row) = assumed(text, &built.params) {
                 self.add(LOOK, "assumed", &row, &format!("{}.", large(text)));
             }
+        }
+        if let Some(note) = &built.noted {
+            for a in self.asides.iter_mut().filter(|a| a.topic != Topic::Hidden) {
+                a.each.retain(|e| e[0] != *note);
+            }
+        }
+        self.aside(|_| true);
+        let is_picture = self.from == From::Picture;
+        if is_picture && !self.points.is_empty() {
+            let row = "To see the drawing: press its eye, choose the view Top, and zoom out";
+            let more = "The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at \"Original drawing (does not change)\".";
+            self.add(LOOK, "drawing", row, more);
         }
         // The finished part comes alone, so the line says where the drawing is.
         let (how, drawing) = match self.from {
@@ -225,10 +260,15 @@ impl Report {
             ),
             From::File => ("The part is built from the saved sizes.", "your drawing"),
         };
+        let seen = if is_picture {
+            ", choose the view Top and zoom out"
+        } else {
+            ""
+        };
         self.next(
             how,
             &built.params,
-            &format!("compare it with {drawing}"),
+            &format!("compare it with {drawing}{seen}"),
             &format!("check the points below against {drawing}"),
         );
     }
@@ -270,9 +310,10 @@ impl Report {
         let of_a_file = self.from == From::File;
         let about = why.about.split("; on the sheet are ").next();
         let about = about.filter(|_| !of_a_file).unwrap_or(&why.about);
-        let about = about.trim_end_matches('.');
-        if !about.is_empty() && (of_a_file || !about.contains("on the sheet are ")) {
-            self.add(LOOK, ABOUT, &format!("Look here: {about}"), "");
+        if of_a_file || !about.contains("on the sheet are ") {
+            for row in behind_words("Look here: ", about, ROW) {
+                self.add(LOOK, ABOUT, &row, "");
+            }
         }
         self.typed();
         for (code, row, more) in kept.rows() {
@@ -283,7 +324,7 @@ impl Report {
         }
         // A size that was found and cannot be used can be the very one that the part needs.
         if let Some(said) = said {
-            self.unused(said);
+            self.unused(said, None);
         }
         for text in &unread {
             let row = format!("The text \"{text}\": is it a size? It was not read as one");

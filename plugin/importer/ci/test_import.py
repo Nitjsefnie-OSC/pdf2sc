@@ -143,7 +143,7 @@ def wrong_numbers(host, name, draw, scratch):
 
 def says_what_is_not_used(host, scratch):
     """What stands on the sheet and is in no size: the report says it, with the part and without."""
-    ways = (("Create the model", 1, "compare it with the drawing, which is hidden: press its eye under Canvases."), ("Review first", 0, "check each size against the sheet."))
+    ways = (("Create the model", 1, "compare it with the drawing, which is hidden: press its eye under Canvases, choose the view Top and zoom out."), ("Review first", 0, "check each size against the sheet."))
     path = scratch / "nothing-more.pdf"
     path.write_bytes(with_nothing_more())
     for then, bodies, next_step in ways:
@@ -222,14 +222,15 @@ def typed_answers(host, scratch):
     path = ROOT / "tests/drawings/01-plate.pdf"
     face = 130 * 80 - math.pi / 4 * (32**2 + 4 * 9**2)
     for thick in (10, 9.525):
-        typed = {"thickness": thick, "middle": True}
+        typed = {"how_thick": thick, "middle": True}
         reply, (measured, listed) = host.open(path, MEASURE, LIST, **typed)
         report = reply["loss_report"]
         got, box = volume_and_box("typed", measured)
         assert near(got, thick * face), (got, thick * face)
         assert all(near(a, b) for a, b in zip(sorted(box), sorted((130, 80, thick)))), box
         assert report["summary"].startswith("The part is built, but nobody has checked it yet."), report
-        assert any("does it go through?" in i["title"] for i in report["items"]), report
+        # The sheet says ALL HOLES THROUGH, so nobody is asked.
+        assert not any("go through?" in i["title"] or "ALL HOLES" in i["title"] for i in report["items"]), report
         assert any(i["title"] == f"Thickness {thick} mm: you typed it, no size says it" for i in report["items"]), report
         (size,) = [p for p in listed["parameters"] if p["name"] == "thickness"]
         assert near(size["value"], thick), size
@@ -252,7 +253,7 @@ def depth_and_thickness(host, scratch):
     for deep in (9, 10, 12):
         path = scratch / f"deep-{deep}.json"
         path.write_text(json.dumps(one_view(deep)), encoding="utf-8")
-        reply, (measured,) = host.open(path, MEASURE, thickness=10)
+        reply, (measured,) = host.open(path, MEASURE, how_thick=10)
         rows = [i["title"] for i in reply["loss_report"]["items"]]
         if deep > 10:
             assert not measured["bodies"] and rows[0] == "No part: one hole is deeper than the part is thick.", rows
@@ -279,7 +280,7 @@ def saved_flat_plate(host, scratch):
     path = scratch / "flat-without-thickness.json"
     path.write_text(json.dumps(flat.without("10")), encoding="utf-8")
     right, box = flat.by_hand(thickness=7)
-    reply, (measured,) = host.open(path, MEASURE, thickness=7)
+    reply, (measured,) = host.open(path, MEASURE, how_thick=7)
     got, its = volume_and_box(path.name, measured)
     assert near(got, right) and all(near(a, b) for a, b in zip(sorted(its), sorted(box))), (got, right, its, box)
     assert any(i["title"] == "Thickness 7 mm: you typed it, no size says it" for i in reply["loss_report"]["items"]), reply

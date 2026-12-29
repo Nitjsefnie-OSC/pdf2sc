@@ -46,8 +46,8 @@ fn text(words: &str, row: u32) -> String {
     )
 }
 
-/// What the report says, as [code, row], with the part and without one.
-fn reports(more: &str) -> [(String, Vec<[String; 2]>); 2] {
+/// What the report says, as [code, row, what stands behind it], with the part and without one.
+fn reports(more: &str) -> [(String, Vec<[String; 3]>); 2] {
     let bytes = with(more);
     [MODEL, REVIEW].map(|want| {
         let mut host = StandIn::new(&built_from(bytes.clone()).solid);
@@ -56,7 +56,8 @@ fn reports(more: &str) -> [(String, Vec<[String; 2]>); 2] {
             .report;
         let word = |v: &Value| v.as_str().expect("words").to_string();
         let items = report["items"].as_array().expect("items");
-        let items = items.iter().map(|i| [word(&i["code"]), word(&i["title"])]);
+        let word_of = |i: &Value| ["code", "title", "message"].map(|k| word(&i[k]));
+        let items = items.iter().map(word_of);
         let summary = word(&report["summary"]);
         let is_built = summary.starts_with("The part is built");
         assert_eq!(is_built, want == MODEL, "{summary}");
@@ -70,8 +71,9 @@ fn is_said(more: &str, code: &str, words: &[&str]) {
         assert!(summary.contains("Next: check the points below"));
         assert!(items.iter().all(|i| i[1].chars().count() <= ROW));
         let rows = items.iter().filter(|i| i[0] == code);
-        let rows: Vec<&str> = rows.map(|i| i[1].as_str()).collect();
-        let all = rows.join(" ").replace(" \u{2026} \u{2026}", "");
+        // A long text is whole behind its row.
+        let rows: Vec<String> = rows.map(|i| i[1..].join(" ")).collect();
+        let all = rows.join(" ");
         assert!(!rows.is_empty(), "no {code}: {items:#?}");
         for w in words {
             assert!(all.contains(w), "{w}: {all}");
@@ -142,7 +144,7 @@ fn a_full_report_has_each_question() {
         format!("\nBT /F1 5 Tf 1 0 0 1 {x} {y} Tm ({words}) Tj ET")
     };
     let notes: String = (0..245).map(note).collect();
-    let checks = |items: &[[String; 2]]| -> Vec<String> {
+    let checks = |items: &[[String; 3]]| -> Vec<String> {
         let all = items.iter().filter(|i| i[0] == "check");
         all.map(|i| i[1].clone()).collect()
     };
@@ -247,7 +249,6 @@ fn a_text_that_can_be_the_thickness_is_named() {
         let said = plate(old, new, MODEL);
         assert_eq!(said[0], first, "{new}");
         let rows: Vec<&String> = said.iter().filter(|r| r.contains(new)).collect();
-        // A long one goes on in the next row.
         let begin = format!("The text \"{new}\": {}", &row[..10]);
         assert!(rows.len() == 1 && rows[0].starts_with(&begin), "{said:#?}");
     }
@@ -288,6 +289,39 @@ fn a_note_that_is_no_parameter_is_said_in_the_review() {
     let left = items.iter().find(|i| i["code"] == "left");
     let left = left.unwrap_or_else(|| panic!("{report:#}"));
     assert_eq!(left["title"], "The note \"2 X 45°\"");
+}
+
+/// A note of the sheet is only a loss when it is about the shape. The questions come first (#211).
+#[test]
+fn a_note_stands_behind_the_questions() {
+    let bytes = with(&text("PAINT IT GRAY", 0));
+    let mut host = StandIn::new(&built_from(sheet()).solid);
+    let report = open(bytes, "x.pdf", MODEL, &mut host)
+        .expect("opened")
+        .report;
+    let items = report["items"].as_array().expect("items");
+    let at = |is: &dyn Fn(&Value) -> bool| items.iter().rposition(is).expect("a row");
+    let row = "Not in the part: the note \"PAINT IT GRAY\"";
+    let note = at(&|i| i["title"] == row);
+    assert_eq!(items[note]["severity"], "info");
+    assert!(note > at(&|i| i["code"] == "check"), "{items:#?}");
+    assert!(note > at(&|i| i["severity"] == "dropped"), "{items:#?}");
+}
+
+/// All about one thing is one row, whatever the sheet has: nothing goes on in the next one (#211).
+#[test]
+fn no_row_goes_on_in_the_next_one() {
+    let long = "ALL SURFACES OF THIS PART ARE TO BE CLEANED AND PAINTED GRAY BY THE SHOP";
+    for (_, items) in reports(&text(long, 0)) {
+        assert!(
+            items.iter().all(|i| !i[1].starts_with('\u{2026}')),
+            "{items:#?}"
+        );
+        let its = items
+            .iter()
+            .filter(|i| i[0] != "check" && i[2].contains(long));
+        assert_eq!(its.count(), 1, "{items:#?}");
+    }
 }
 
 /// What is never a part of the shape has no row. What can be has one: the angle of 70° stands on the sheet, and lines that belong

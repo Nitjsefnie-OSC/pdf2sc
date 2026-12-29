@@ -2,6 +2,7 @@
 //! hatched section shows cut out of it. Grooves are part of the outline.
 //! Provenance: original code, the same rules as tools/roundtrip/rebuild.py of this repository.
 
+use super::all_through::floor_against;
 use super::chamfers::Edge;
 use super::corners::{Side, Spot};
 use super::diameters::Diameters;
@@ -316,7 +317,17 @@ pub fn turned(
     }
     let mut draft = Draft::new("turned part");
     draft.not = not;
-    draft.assumed.extend(taken.flatten());
+    if let (Some(s), Some(told)) = (unseen, taken.flatten()) {
+        draft.takes(s.noted, told);
+    }
+    // A bore without a depth beside its size, whose floor is drawn.
+    let wall = |s: &Given| {
+        let half = s.num().times(0.5);
+        bore.iter().flatten().any(|p| p[1] == half)
+    };
+    for s in sizes.iter().filter(|s| s.noted && !through && wall(s)) {
+        draft.takes(false, floor_against(s, "the view from the side"));
+    }
     draft.drawn = known.drawn();
     let at_end = unseen.and_then(|s| Some((s.size, drawn_there(all_views, at, s)?, true)));
     draft.drawn.extend(at_end);

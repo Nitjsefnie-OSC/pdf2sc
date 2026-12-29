@@ -1,5 +1,5 @@
 //! Puts what can be taken for a missing size into the file of dimensions, one after the other, until there is a part (#201). The
-//! importer and the page both do it here. Each thing that was taken comes back with the sentence that marks it "check this:".
+//! importer and the page both do it here. Each thing that was taken comes back with the sentence that marks it "?? check this:".
 //! When there is no part all the same, nothing stays in the file, and the person reads the question.
 //! Provenance: original code. What can be taken, and what speaks against it, only build/lack.rs says.
 

@@ -72,6 +72,11 @@ impl Heap {
         self.arcs.iter().any(around)
     }
 
+    /// Whether it is larger than the marks of a sheet, so that it is a view wherever it stands.
+    pub fn is_large(&self) -> bool {
+        self.size() > SMALL
+    }
+
     fn many(&self) -> usize {
         self.lines.len() + self.arcs.len()
     }
@@ -129,8 +134,7 @@ pub fn views_among(all: Vec<Heap>, page: Bounds, left: &mut Left) -> Res<Vec<Hea
     if let Some(h) = shapes.iter().find(|h| wide(h, page)) {
         return Err(stop("a shape as wide as the page", &place(h.bounds, page)));
     }
-    let (mut views, small): (Vec<Heap>, Vec<Heap>) =
-        shapes.into_iter().partition(|h| h.size() > SMALL);
+    let (mut views, small): (Vec<Heap>, Vec<Heap>) = shapes.into_iter().partition(Heap::is_large);
     let large: Vec<Bounds> = views.iter().map(|h| h.bounds).collect();
     for h in small {
         // Where all is small there is no large view to line up with, and each closed shape is a view.

@@ -37,7 +37,6 @@ use super::views::{Chosen, NO_PROJECTION};
 use super::which_end::{Ends, the_one_that_fits};
 use super::{Given, Res, Stop, stop};
 use crate::file::{File, Kind, Projection, Unit};
-use crate::measure::tidy;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -286,13 +285,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         drawn_otherwise(&views, &draft.drawn, &sizes, by)
     });
     let unit = d.unit.unwrap_or(Unit::Mm);
-    assumed.extend(otherwise.iter().map(|(size, wide)| {
-        let wide = tidy(wide / unit.factor(), if unit == Unit::Inch { 4 } else { 2 });
-        format!(
-            "{{{size}}} is drawn {wide} {} wide, and its number counts",
-            unit.sign()
-        )
-    }));
+    assumed.extend(otherwise.iter().map(|o| o.told(unit)));
     let taps = sizes.iter().filter_map(|s| Some((s.size, s.tap.clone()?)));
     let mut sheet = Sheet::new(groups, views, &sizes, side, section);
     let thick = all.thick.iter().map(|s| Marked::Thick(s.size, s.value));
@@ -305,7 +298,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         framed,
         not,
         over,
-        otherwise: otherwise.into_iter().map(|o| o.0).collect(),
+        otherwise: otherwise.into_iter().map(|o| o.size).collect(),
         assumed,
         taps: taps.collect(),
         chamfers: edges.said,

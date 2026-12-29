@@ -26,6 +26,9 @@ pub struct Closed {
     pub parts: Vec<Bounds>,
     /// The lines that close nothing.
     pub loose: Group,
+    /// The lines, each as it is drawn, of which a piece closes a shape, and all others.
+    pub edges: Group,
+    pub others: Group,
     /// What the shapes are made of, and how many places there are where lines meet.
     stretches: Vec<Part>,
     places: usize,
@@ -74,6 +77,13 @@ fn boxes(all: &[(usize, Bounds)], mut of: Vec<usize>) -> Vec<Bounds> {
     out
 }
 
+fn add(to: &mut Group, piece: Piece) {
+    match piece {
+        Piece::Line(l) => to.lines.push(l),
+        Piece::Arc(c) => to.arcs.push(c),
+    }
+}
+
 /// The shapes that the lines of these groups close together, or None when there are too many lines close to each other.
 pub fn closed_shapes(groups: &[&Group]) -> Option<Closed> {
     let items = items(groups);
@@ -107,12 +117,9 @@ pub fn closed_shapes(groups: &[&Group]) -> Option<Closed> {
     let (all, mut place) = stretches(&open, &stays, &met);
     let bridge = bridges(&all, place.len());
     let mut loose = Group::default();
-    let mut add = |piece: Piece| match piece {
-        Piece::Line(l) => loose.lines.push(l),
-        Piece::Arc(c) => loose.arcs.push(c),
-    };
     let gone = items.iter().zip(&stays).filter(|(_, stays)| !**stays);
-    gone.for_each(|(item, _)| add(item.part([0.0, 1.0])));
+    let mut closes: Vec<bool> = open.iter().map(|open| !open).collect();
+    gone.for_each(|(item, _)| add(&mut loose, item.part([0.0, 1.0])));
     // What stays, with its place for `whole` and with its own number for `parts`.
     let (mut kept, mut parts, mut own) = (Vec::new(), Vec::new(), Vec::new());
     let mut of: Vec<usize> = (0..all.len() + items.len()).collect();
@@ -121,9 +128,10 @@ pub fn closed_shapes(groups: &[&Group]) -> Option<Closed> {
     for (n, s) in all.iter().enumerate() {
         let piece = items[s.item].part(s.reach);
         if bridge[n] {
-            add(piece);
+            add(&mut loose, piece);
             continue;
         }
+        closes[s.item] = true;
         kept.push((s.places[0], piece.bounds()));
         own.push(*s);
         parts.push((n, piece.bounds()));
@@ -153,6 +161,11 @@ pub fn closed_shapes(groups: &[&Group]) -> Option<Closed> {
             }
         }
     }
+    let (mut edges, mut others) = (Group::default(), Group::default());
+    for (item, closes) in items.iter().zip(closes) {
+        let to = if closes { &mut edges } else { &mut others };
+        add(to, item.part([0.0, 1.0]));
+    }
     let places = place.len();
     let mut shape = vec![NOTHING; places];
     for (at, b) in &kept {
@@ -169,6 +182,8 @@ pub fn closed_shapes(groups: &[&Group]) -> Option<Closed> {
         whole: boxes(&kept, place),
         parts: boxes(&parts, of),
         loose,
+        edges,
+        others,
         stretches,
         places,
     })

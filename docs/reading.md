@@ -214,7 +214,7 @@ A page without text that a program can read is read as a picture, on your comput
 4. The rest becomes lines, circles and arrow heads.
 5. The rules above join each number to its line.
 
-**A scan can be misread, so each size from it has a mark and needs a look of its own.** Its piece of the scan stands beside the number. A digit that can be another one is shown both ways, and so is a number that would fit its line better. The scale is asked; a unit that was read from a scan is filled in and marked "please check". A scan that names no unit and whose sizes are mostly fractions, as `7/8` and `2 1/8`, is taken as inches, and the page says why; one press changes it. "Confirm all that fit" never takes a size from a scan. A scale in the title block is said, and goes into your work only when you take it.
+**A scan can be misread, so each size from it has a mark and needs a look of its own.** Its piece of the scan stands beside the number. A digit that can be another one is shown both ways, and so is a number that would fit its line better. The scale is asked; a unit that was read from a scan is filled in and marked "please check". A scan that names no unit and whose sizes are mostly fractions, as `7/8` and `2 1/8`, is taken as inches, and the page says why; one press changes it. When the page finds no unit on a scan, it says that it found none, not that there is none: look into the title block. "Confirm all that fit" never takes a size from a scan. A scale in the title block is said, and goes into your work only when you take it.
 
 The space in `1 3/8` is often lost. Then the page offers `1 3/8` first and `13/8` as the other reading, and when the scale is known, the length of the line decides. A single stroke in the gap between two arrows is read as `1`, and the row says so. When the page finds such a stroke in the gap of a line without arrows, it lists the line as one without a number.
 
@@ -223,6 +223,10 @@ The space in `1 3/8` is often lost. Then the page offers `1 3/8` first and `13/8
 When you turn a scan by a quarter or more, the page reads it again. What was read the other way up goes at once, also in a work that you have saved and opened again. The unit, the scale and what you have confirmed or marked stay as they are. Where the page now reads something else, it says so and asks: only you change it. While a form is open, it waits. A button stops the reading, and then you mark by hand.
 
 **A PDF whose letters are lines** (`web/page/read-drawn.js`). Some programs draw the numbers as strokes and write only a few words as text. When no size stands at a line and rows of drawn letters are found, the page reads the sheet as a picture, as a scan. Its real texts stay in the list, also when you turn it. A sheet with 60 texts or more is not looked at like this.
+
+**A drawing that is a picture among real words**, as on a page of a book, is read as a scan too. The picture covers more than a tenth of the page, no size stands at a line, and the page has no dimension line of its own. The number of the page is then no size. When a size of the sheet stands at a line as text, the page keeps to the text and says that it did not read the picture. It also does when a line runs close to a size, less than the height of its letters away, and something is drawn at an end of that line: then the arrows have a form that the page does not know. A rule over the number of a page has nothing at its ends.
+
+Where the file has a text, its words win over what the picture is read as, and they stand in one list only. A size that the picture shows at a line keeps that line and takes the number of the file; when the two differ, it says what was read. Where the picture was read as another kind, as `Ø32` can be read as `232`, the size of the file stands in the list, not joined to a line. A comment on the PDF is no text of the drawing and takes nothing away.
 
 What it cannot do:
 

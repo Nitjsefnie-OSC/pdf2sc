@@ -34,8 +34,9 @@ pub fn steps(r: &Run, up: &str, unit: Option<Unit>) -> Option<Reading> {
     let own = read.value? * f64::from(n);
     if (own - sum).abs() <= 1e-6 * sum {
         read.either = None;
-        read.told
-            .push(format!("These {n} make {all}{sign} together."));
+        read.told.push(format!(
+            "{n} of them = {all}{sign}: equal steps with their sum."
+        ));
     } else {
         read.doubt(Doubt::Odd(Odd::Sum(format!("{all}{sign}"))));
     }

@@ -7,9 +7,3 @@ unmarked | inch | 5/16-18 UNC-2B LEFT HAND ¦ 1/2-13 UNC L.H. ¦ #6-32 UNC-2B L.
 unmarked | inch | 1/4-20 UNC-2B LEFT HAND ¦ #4-40 UNC L.H. ¦ #10-24 UNC-2B L.H. ¦ 5/8-11 UNC LH ¦ 3/4-10 UNC-2B LH ¦ 3/4-10 UNC-2B LEFT HAND
 unmarked | inch | 5/16-18 UNC-2B L.H. ¦ 1/2-13 UNC LH ¦ 5/16-18 UNC LEFT HAND ¦ 1/4-20 UNC LH ¦ 1/4-20 UNC-LH ¦ 3/8-16 UNC-2A-LH
 unmarked | mm | M16 LH ¦ M4 LH ¦ M10 LH ¦ M6 LH ¦ M12 LH
-
-== Equal angles with their sum are a chamfer
-why: 6X 20° (=120°) is six turns of 20 degrees. It is taken as a chamfer of 6 by 20°: only the bare 6X 20° asks.
-repair: words.rs (chamfer): SOME_ANGLES takes a sum behind it, (=120°) or = 120°, and reads an angle with its count.
-marked | mm | 6X 20° (=120°)
-marked | inch | 3X 40° = 120°

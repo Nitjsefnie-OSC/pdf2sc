@@ -125,12 +125,6 @@ repair: threads.rs: the class takes a second one with a stroke and a letter; lea
 asked | mm | M10 x 1.25 - 6H - L ¦ M12-6g-S ¦ M10-6H/6g ¦ M14 x 1.5 - 6H/6g ¦ M20 X L5 - P2.5 ¦ M20 x Ph5 P2.5
 marked | mm | Tr 40 x 14 (P7) LH
 
-== Equal steps with their sum
-why: 5X 16 (=80) is five steps and what they make together. The sum confirms the count: no doubt is needed when it is right.
-repair: measure.rs: times takes = and a number behind it, in brackets or not, and compares them.
-marked | mm | 5X 16 (=80) ¦ 4 x 18 = 72
-marked | inch | 4X .75 (=3.00)
-
 == A length along a curve
 why: ⌒ in front of a number says that it is measured along the arc. No value is given, and of 4 x ⌒55 the count becomes the size.
 repair: measure.rs: SIGN takes ⌒ and gives a doubt: the length is not straight.

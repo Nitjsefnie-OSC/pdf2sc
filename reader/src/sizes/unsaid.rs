@@ -13,7 +13,8 @@ use super::value;
 const SHOWN: usize = 120;
 
 patterns! {
-    PIECE = new(r"\d*[.,]?\d+|\p{{L}}+|[^\s\p{{L}}\d.,;:()\[\]+±\-/⁄×]");
+    /// The X of 3XR5 is a sign of its own.
+    PIECE = new(r"\d*[.,]?\d+|(?<=\d)X(?=S?[RØ])|(?<=\d )X(?=S?[RØ])|\p{{L}}+|[^\s\p{{L}}\d.,;:()\[\]+±\-/⁄×]");
     /// Said by its kind, or in words.
     KNOWN = new(r"^[XØ⌴⌵□]$");
     /// What its kind, its count and its unit say without the words: Ø for DIA, 4 x for 4 HOLES.

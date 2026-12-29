@@ -28,7 +28,8 @@ pub struct Guesses {
     pub steps: usize,
     /// All views beside that of the plate show only its edge.
     pub edges_only: bool,
-    /// Something about the whole sheet was assumed, and has its row: by which symbol the views stand, or which of two units counts.
+    /// Something about the whole sheet was assumed, and has its row: by which symbol the views stand, which of two units counts, or
+    /// that a view a little out of line belongs to the others.
     pub of_the_sheet: bool,
     /// A text of the sheet asks for a hole or another shape that is not in the part (texts.rs).
     pub lacks: bool,

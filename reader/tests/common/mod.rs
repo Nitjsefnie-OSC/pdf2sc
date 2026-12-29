@@ -2,6 +2,7 @@
 #![allow(dead_code)] // each test file uses a part of it
 
 pub mod drawn;
+pub mod holes;
 
 use pdf2sc_reader::{Drawing, Page, Refusal};
 

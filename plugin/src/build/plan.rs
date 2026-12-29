@@ -260,7 +260,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let known: Vec<Given> = sizes.iter().cloned().chain(aside).collect();
     let threads = threaded(&views, &sizes);
     let cut = section.map(|s| s.view).or(hatched);
-    let mut over = no_line_beyond(groups, &views, page, cut.is_some())?;
+    let mut over = no_line_beyond(groups, &views, &sizes, page, cut.is_some())?;
     if side.is_none() {
         each_depth_used(&sizes, &draft.steps)?;
     }

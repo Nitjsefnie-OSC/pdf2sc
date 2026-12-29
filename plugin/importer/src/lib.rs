@@ -23,6 +23,9 @@ mod features;
 #[cfg(test)]
 mod form_tests;
 mod formula;
+mod holes;
+#[cfg(test)]
+mod holes_tests;
 mod kept;
 mod mark;
 mod measured;

@@ -80,6 +80,7 @@ sizes with which a hole would run into an edge or into another hole | with these
 two sizes for one hole | one hole has two sizes | there: delete the one of the two that is wrong
 two sizes for one round | one round has two sizes | there: delete the one of the two that is wrong
 sizes that no text gives, and the lines of the drawing show them | some sizes were not found, but its lines show them | other: open this PDF again and tick "Measure what is missing": you get them from the lines, each marked "check this"
+a row of the table of holes that fits no circle | a row of the hole table fits no circle of the drawing | there: mark the hole that is named below
 # How many times.
 a size at one of several equal rounds | it is not clear if all equal rounds have one size | there: say how many places have the size that is named below
 a size for another number of holes | a size is for more or fewer holes than are drawn | there: say how many places have the size that is named below

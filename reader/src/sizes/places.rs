@@ -25,6 +25,9 @@ pub fn free_of(pairs: &[Pair], done: &Done) -> HashSet<usize> {
     (0..pairs.len()).filter(is_free).collect()
 }
 
+/// The score of a number beside its line, with less than its own height between them.
+const BESIDE: f64 = 1.2;
+
 /// A number of the title block or the edge that stands exactly at a free dimension line is a size after all. A line between two
 /// sizes counts only when the number fits its length.
 pub fn at_lines(
@@ -65,7 +68,12 @@ pub fn at_lines(
                     (drawn.pairs[p].long * s - v).abs() < (0.02 * v).max(1.5 * s)
                 })
             };
-            c.score < 0.6 && c.place.pair.is_none_or(|p| free.contains(&p) || fits(p))
+            // Beside a free line of exactly its length it may stand as far away as any other number does.
+            let exact = |p: usize| {
+                free.contains(&p) && value.is_some_and(|(s, v)| !is_off(v, drawn.pairs[p].long, s))
+            };
+            let near = c.score < 0.6 || c.score < BESIDE && c.place.pair.is_some_and(exact);
+            near && c.place.pair.is_none_or(|p| free.contains(&p) || fits(p))
         })
         .copied()
         .collect();

@@ -220,10 +220,15 @@ fn order(sizes: &mut [Size]) {
     });
 }
 
-/// `chosen`: the unit that a person chose. The numbers are read in it, whatever the drawing names.
-pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
+/// `chosen`: the unit that a person chose. The numbers are read in it, whatever the drawing names. `known`: the texts of the page
+/// that something else has read.
+pub fn read_page(
+    page: &Page,
+    chosen: Option<Unit>,
+    known: &HashSet<usize>,
+) -> Result<Sizes, Refusal> {
     let budget = Budget::begin();
-    let mut ground = Ground::new(page);
+    let mut ground = Ground::without(page, known);
     let mut runs = runs_of(&mut ground);
     let ground = ground;
     let mut sheet = sheet_of(&ground, &runs);
@@ -376,5 +381,6 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         title,
         bare: bare.into_iter().map(|l| l.map(round)).collect(),
         unseen: page.unseen + ground.far,
+        holes: None,
     })
 }

@@ -26,6 +26,7 @@ mod general;
 mod geometry;
 mod grids;
 mod ground;
+mod hole_table;
 mod idle;
 mod join;
 mod leaders;
@@ -85,6 +86,7 @@ pub use areas::Why;
 pub use asides::{Aside, Topic};
 pub use doubt::{Doubt, Taken, Word};
 pub use general::{General, Open, Question};
+pub use hole_table::Holes;
 pub use no_sizes::NoSizes;
 pub use reading::About;
 pub use scale::{Scale, State};
@@ -95,7 +97,7 @@ pub use unit_signs::{Says, UnitSigns};
 pub use value::Tolerance;
 
 pub(crate) use asides::asides;
-pub(crate) use read::read;
+pub(crate) use hole_table::read;
 
 use crate::shapes::Point;
 use std::fmt;
@@ -230,4 +232,6 @@ pub struct Sizes {
     pub bare: Vec<[Point; 2]>,
     /// How many texts nobody sees, or that stand far outside of the page.
     pub unseen: usize,
+    /// The table that some of the sizes are from.
+    pub holes: Option<Holes>,
 }

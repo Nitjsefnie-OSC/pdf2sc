@@ -4,6 +4,7 @@
 //! likelier one, stands in `reader/`.
 
 use crate::ask::Question;
+use crate::holes;
 use crate::nothing;
 use crate::part::Why;
 use crate::sheet::{far, general, known, lines, title};
@@ -236,7 +237,7 @@ pub fn read_in(
     choice: Option<&Choice>,
     taken: Taken,
 ) -> Result<Read, Why> {
-    let mut about = Vec::new();
+    let mut about = holes::about(sizes)?;
     let scale = &sizes.scale;
     // When it fits the lines in the other unit, the unit is what is wrong, and that is said.
     let plain = choice.map_or(scale, |c| &c.plain.scale);
@@ -285,7 +286,7 @@ pub fn read_in(
     let mut drawing = json!({
         "sha256": source.sha256, "file_name": name, "kind": "pdf", "turn": 0, "unit": list.unit, "unit_from": taken.from,
         "page": {"number": 1, "of": source.pages.clamp(1, 10_000), "width": page.width, "height": page.height, "unit": "pt"},
-        "scale": known, "projection": page.projection(), "lines": lines(page),
+        "scale": known, "projection": page.projection(), "lines": lines(page, sizes.holes.as_ref()),
         "title_block": title(&sizes.title, scale.said.as_ref()), "views": [],
     });
     if let Some(general) = general(sizes) {

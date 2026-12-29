@@ -2,14 +2,19 @@
 
 - Two faults give a wrong part and nothing at the part says "check this": a drawing of more than one sheet, of which only the first is read, and a flat pattern that says FOLD or ROLL, which is built as a flat plate.
 - The first builds the part without what sheet 2 shows (two holes in the rear face). The second builds the blank, not the bracket.
-- 64 made-up sheets were run through the importer of `main` (`af587eb`) with solidcraft-cli 0.76.0: 6 are wrong without a mark (2 faults), 5 are wrong with a mark, 34 are a question, 19 are right (16 of them with a mark). [result-all.txt](result-all.txt) has each report.
+- 64 made-up sheets were run through the importer of `main` (`af587eb`) with solidcraft-cli 0.76.0: 6 are wrong without a mark (2 faults), 5 are wrong with a mark, 34 are a question, 19 are right (16 of them with a mark). The reports of that run are in the history of this folder (`result-all.txt`).
 - All else holds: turned parts with flats, keyways, cross holes, half sections, knurls, grooves, tapers and threads; hole callouts with two numbers; fractions with a level bar; a plan in first angle; ISO habits; hole patterns, hole tables and families; a gauge.
 - Nothing was repaired. One build job was used. The runner of the first hunt did not read the name of the part, where `CHECK: ` is a mark too: this one does (see "The runner").
 
+**After the repair** (branch `issue-301-pages-and-folds`, [the decision](../../docs/decisions/301-pages-and-folds.md)): the same 64 sheets give 0 wrong
+parts without a mark, 7 wrong with a mark, 34 questions, 20 marked and 3 right. The six sheets of the two faults have `CHECK: ` before their name now, and
+no part changed its shape. [known.json](known.json) is empty. Each report: [a](result-a.txt), [b](result-b.txt), [c](result-c.txt). What follows is about
+the run before the repair.
+
 How to run it again, from the root of the repository: `sh plugin/importer/package.sh target/pdf2sc-open`, `sh plugin/ci/install-tools.sh target/tools`,
-then `sh target/hunt2/run.sh all` (or with names of cases, or `@a`, `@b`, `@c`). Each sheet is `<case>.pdf` beside this file, with the part that it
+then `sh target/hunt2/run.sh a @a`, and the same with b and c (or with names of cases). Each sheet is `<case>.pdf` beside this file, with the part that it
 means in `<case>.truth.json`. The run is red for a wrong part without a mark, unless [known.json](known.json) has it with its reason: the six
-sheets of the two faults are there. All parts are made up; none is a real part.
+sheets of the two faults were there until they were repaired. All parts are made up; none is a real part.
 
 "Mark" means a size whose comment begins with "?? check this:", or `CHECK: ` before the name of the part. A row of the report that
 only lists a text is no mark, and is said where it was there.

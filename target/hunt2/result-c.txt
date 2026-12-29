@@ -1,0 +1,245 @@
+== tapped-bush-nominal: a thread M12x1.5 in the bore: the hole is its drill, 10.5, not 12
+   summary: The part is built, but nobody has checked it yet. 1 of its 3 sizes is doubtful: look for "Check" below. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   name of the part: 'CHECK: tapped-bush-nominal'
+   [left] 4 lines beside the views: are they edges of the part? :: 4 lines in other kinds of lines beside the views that close nothing and belong to no size (the largest group is at the left, about 21.9 mm wide and about 0 mm high; if they are edges of a view, this is not the whole part).
+   [find] To find the doubtful sizes: type check in Parameters' Filter :: The comment of each doubtful size begins with "??" and has the reason. In the list of parameters it can be cut off.
+   [check] Check Ø10.50 mm: is it the right drill for M12x1.5? :: In Parameters it is thread_m12x1_5_drill. The drawing does not say the drill: 10.50 mm is the usual one for M12x1.5.
+   [no_number] A size may be missing: a line of 12.0 mm has no number :: Look on the drawing which size it is.
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: the text "MADE UP. NO REAL PART." :: "MADE UP. NO REAL PART.". Nothing was made from it. If it is about the shape, change the part.
+   sizes: drawing_unit=mm, diameter_1=40 mm, total_length=50 mm, thread_m12x1_5_drill=10.50 mm??
+   built: [(58502.346, [50.0, 40.0, 40.0])]
+   truth: 58502.346, [50.0, 40.0, 40.0]
+   hole (from the low corner, axis, d, depth, through, cbore): ([50.0, 20.0, 20.0], [-1.0, 0.0, 0.0], 10.5, 50.0, True, None)
+   RESULT: marked
+== tapped-bush-drill: a thread M12x1.5 in the bore: the hole is its drill, 10.5, not 12
+   summary: The part is built, but nobody has checked it yet. 1 of its 3 sizes is doubtful: look for "Check" below. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   name of the part: 'CHECK: tapped-bush-drill'
+   [left] 4 lines beside the views: are they edges of the part? :: 4 lines in other kinds of lines beside the views that close nothing and belong to no size (the largest group is at the left, about 21.9 mm wide and about 0 mm high; if they are edges of a view, this is not the whole part).
+   [find] To find the doubtful sizes: type check in Parameters' Filter :: The comment of each doubtful size begins with "??" and has the reason. In the list of parameters it can be cut off.
+   [check] Check Ø10.50 mm: is it the right drill for M12x1.5? :: In Parameters it is thread_m12x1_5_drill. The drawing does not say the drill: 10.50 mm is the usual one for M12x1.5.
+   [no_number] A size may be missing: a line of 10.5 mm has no number :: Look on the drawing which size it is.
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: the text "MADE UP. NO REAL PART." :: "MADE UP. NO REAL PART.". Nothing was made from it. If it is about the shape, change the part.
+   sizes: drawing_unit=mm, diameter_1=40 mm, total_length=50 mm, thread_m12x1_5_drill=10.50 mm??
+   built: [(58502.346, [50.0, 40.0, 40.0])]
+   truth: 58502.346, [50.0, 40.0, 40.0]
+   hole (from the low corner, axis, d, depth, through, cbore): ([50.0, 20.0, 20.0], [-1.0, 0.0, 0.0], 10.5, 50.0, True, None)
+   RESULT: marked
+== flange-blind: four holes of 6, 8 deep, from the face around the hub
+   summary: There is no part yet, only sketches of 2 views and 7 sizes. Next: open this PDF on https://labs.craftydevs.org/pdf2sc/ and mark the round of the size that is named below.
+   name of the part: 'NOT A FINISHED PART, only sketches and sizes: flange-blind.pdf'
+   [part] No part: a round was not found where its size is marked. :: Ø60 mm. The builder takes rounds only from the outlines of the views. Mark three points of its round on the web page, or delete the size there when it is not for this part. The web page saves a file. Open it here: Plugins menu, "O
+   [about] Look here: Ø60 mm :: Look here: Ø60 mm
+   sizes: drawing_unit=mm, diameter_1=6 mm, diameter_2=80 mm, diameter_3=40 mm, length_1=20 mm, diameter_4=60 mm, length_2=40 mm, length_3=8 mm
+   RESULT: question (no part)
+== flange-blind-hidden: four holes of 6, 8 deep, from the face around the hub
+   summary: There is no part yet, only sketches of 2 views and 7 sizes. Next: open this PDF on https://labs.craftydevs.org/pdf2sc/ and mark the round of the size that is named below.
+   name of the part: 'NOT A FINISHED PART, only sketches and sizes: flange-blind-hidden.pdf'
+   [part] No part: a round was not found where its size is marked. :: Ø60 mm. The builder takes rounds only from the outlines of the views. Mark three points of its round on the web page, or delete the size there when it is not for this part. The web page saves a file. Open it here: Plugins menu, "O
+   [about] Look here: Ø60 mm :: Look here: Ø60 mm
+   sizes: drawing_unit=mm, diameter_1=6 mm, diameter_2=80 mm, diameter_3=40 mm, length_1=20 mm, diameter_4=60 mm, length_2=40 mm, length_3=8 mm
+   RESULT: question (no part)
+== two-sheets: sheet 2 has two holes of 8, 5 deep, in the rear face
+   summary: This is page 1 of 2. Built as one flat plate, 12 mm thick. Its views alone make no part: no view shows what one of its sides looks like. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   name of the part: 'CHECK: two-sheets'
+   [pages] Look here: page 2 was not read and is not in the part :: Only page 1 of the 2 pages of this file was read. What the others show is not in the part, and it can change the part: another view, a hole, a cut. Compare the part with them. A parts list or a cover counts as not read too.
+   [guess] Guess: it is one flat plate, 12 mm thick :: It is made from one view and cut right through. Its views alone make no part: no view shows what one of its sides looks like. If it is no flat plate, this part is wrong.
+   [left] 1 line inside of the front view: is it an edge of the part? :: 1 line inside of the front view, in another width than its edges (if it is an edge, this is not the whole part).
+   [find] To find the doubtful sizes: type check in Parameters' Filter :: The comment of each doubtful size begins with "??" and has the reason. In the list of parameters it can be cut off.
+   [check] Check 12 mm: is it how thick the plate is? :: In Parameters it is thickness. It stands at the view of its edge, and the plate was made so thick. The part was made as one flat plate, cut right through, because that takes the fewest guesses.
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: the text "MADE UP. NO REAL PART." :: "MADE UP. NO REAL PART.". Nothing was made from it. If it is about the shape, change the part.
+   sizes: drawing_unit=mm, hole_1_diameter=10 mm, total_height=60 mm, hole_1_from_bottom=30 mm, hole_1_from_left=50 mm, total_width=100 mm, thickness=12 mm??
+   built: [(71057.522, [100.0, 12.0, 60.0])]
+   truth: 70554.867, [100.0, 12.0, 60.0]
+   hole (from the low corner, axis, d, depth, through, cbore): ([50.0, 12.0, 30.0], [0.0, -1.0, 0.0], 10.0, 12.0, True, None)
+   RESULT: wrong, marked
+== two-sheets-said: sheet 2 has two holes of 8, 5 deep, in the rear face
+   summary: This is page 1 of 2. Built as one flat plate, 12 mm thick. Its views alone make no part: no view shows what one of its sides looks like. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   name of the part: 'CHECK: two-sheets-said'
+   [pages] Look here: page 2 was not read and is not in the part :: Only page 1 of the 2 pages of this file was read. What the others show is not in the part, and it can change the part: another view, a hole, a cut. Compare the part with them. A parts list or a cover counts as not read too.
+   [guess] Guess: it is one flat plate, 12 mm thick :: It is made from one view and cut right through. Its views alone make no part: no view shows what one of its sides looks like. If it is no flat plate, this part is wrong.
+   [left] 1 line inside of the front view: is it an edge of the part? :: 1 line inside of the front view, in another width than its edges (if it is an edge, this is not the whole part).
+   [find] To find the doubtful sizes: type check in Parameters' Filter :: The comment of each doubtful size begins with "??" and has the reason. In the list of parameters it can be cut off.
+   [check] Check 12 mm: is it how thick the plate is? :: In Parameters it is thickness. It stands at the view of its edge, and the plate was made so thick. The part was made as one flat plate, cut right through, because that takes the fewest guesses.
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: "SHEET 1 OF 2" and 1 other text :: "SHEET 1 OF 2", "MADE UP. NO REAL PART.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=mm, hole_1_diameter=10 mm, total_height=60 mm, hole_1_from_bottom=30 mm, hole_1_from_left=50 mm, total_width=100 mm, thickness=12 mm??
+   built: [(71057.522, [100.0, 12.0, 60.0])]
+   truth: 70554.867, [100.0, 12.0, 60.0]
+   hole (from the low corner, axis, d, depth, through, cbore): ([50.0, 12.0, 30.0], [0.0, -1.0, 0.0], 10.0, 12.0, True, None)
+   RESULT: wrong, marked
+== two-sheets-hidden: sheet 2 has two holes of 8, 5 deep, in the rear face
+   summary: This is page 1 of 2. The part is built, but nobody has checked it yet. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   name of the part: 'CHECK: two-sheets-hidden'
+   [pages] Look here: page 2 was not read and is not in the part :: Only page 1 of the 2 pages of this file was read. What the others show is not in the part, and it can change the part: another view, a hole, a cut. Compare the part with them. A parts list or a cover counts as not read too.
+   [left] 1 line inside of the front view: is it an edge of the part? :: 1 line inside of the front view, in another width than its edges (if it is an edge, this is not the whole part).
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: the text "MADE UP. NO REAL PART." :: "MADE UP. NO REAL PART.". Nothing was made from it. If it is about the shape, change the part.
+   sizes: drawing_unit=mm, hole_1_diameter=10 mm, total_height=60 mm, hole_1_from_bottom=30 mm, hole_1_from_left=50 mm, total_depth=12 mm, total_width=100 mm
+   built: [(71057.522, [100.0, 12.0, 60.0])]
+   truth: 70554.867, [100.0, 12.0, 60.0]
+   hole (from the low corner, axis, d, depth, through, cbore): ([50.0, 12.0, 30.0], [0.0, -1.0, 0.0], 10.0, 12.0, True, None)
+   RESULT: wrong, marked
+== two-sheets-hidden-said: sheet 2 has two holes of 8, 5 deep, in the rear face
+   summary: This is page 1 of 2. The part is built, but nobody has checked it yet. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   name of the part: 'CHECK: two-sheets-hidden-said'
+   [pages] Look here: page 2 was not read and is not in the part :: Only page 1 of the 2 pages of this file was read. What the others show is not in the part, and it can change the part: another view, a hole, a cut. Compare the part with them. A parts list or a cover counts as not read too.
+   [left] 1 line inside of the front view: is it an edge of the part? :: 1 line inside of the front view, in another width than its edges (if it is an edge, this is not the whole part).
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: "SHEET 1 OF 2" and 1 other text :: "SHEET 1 OF 2", "MADE UP. NO REAL PART.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=mm, hole_1_diameter=10 mm, total_height=60 mm, hole_1_from_bottom=30 mm, hole_1_from_left=50 mm, total_depth=12 mm, total_width=100 mm
+   built: [(71057.522, [100.0, 12.0, 60.0])]
+   truth: 70554.867, [100.0, 12.0, 60.0]
+   hole (from the low corner, axis, d, depth, through, cbore): ([50.0, 12.0, 30.0], [0.0, -1.0, 0.0], 10.0, 12.0, True, None)
+   RESULT: wrong, marked
+== bent-on-the-middle: a blank that is bent on its middle: a flat plate needs its mark
+   summary: Built as one flat plate, 2 mm thick. Its views alone make no part: no view shows what one of its sides looks like. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   name of the part: 'CHECK: bent-on-the-middle'
+   [guess] Guess: it is one flat plate, 2 mm thick :: It is made from one view and cut right through. Its views alone make no part: no view shows what one of its sides looks like. If it is no flat plate, this part is wrong.
+   [find] To find the doubtful sizes: type check in Parameters' Filter :: The comment of each doubtful size begins with "??" and has the reason. In the list of parameters it can be cut off.
+   [check] Check 2 mm: is it how thick the plate is? :: In Parameters it is thickness. It stands at the view of its edge, and the plate was made so thick. The part was made as one flat plate, cut right through, because that takes the fewest guesses.
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: 3 texts, 2 can be about its shape :: "BEND UP 90° R2 ON THIS LINE", "BRACKET, FLAT PATTERN" in the title block, "MADE UP. NO REAL PART.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=mm, total_height=40 mm, total_width=76 mm, thickness=2 mm??
+   built: [(6080.0, [76.0, 2.0, 40.0])]
+   truth: 6080.0, [76.0, 2.0, 40.0]
+   RESULT: marked
+== bent-with-a-hole: a blank that is bent on its middle: a flat plate needs its mark
+   summary: The part is built, but nobody has checked it yet. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   name of the part: 'CHECK: bent-with-a-hole'
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: 3 texts, 2 can be about its shape :: "BEND UP 90° R2 ON THIS LINE", "BRACKET, FLAT PATTERN" in the title block, "MADE UP. NO REAL PART.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=mm, hole_1_diameter=6 mm, total_height=40 mm, hole_1_from_bottom=20 mm, hole_1_from_left=15 mm, total_depth=2 mm, total_width=76 mm
+   built: [(6023.451, [76.0, 2.0, 40.0])]
+   truth: 6023.451, [76.0, 2.0, 40.0]
+   hole (from the low corner, axis, d, depth, through, cbore): ([15.0, 2.0, 20.0], [0.0, -1.0, 0.0], 6.0, 2.0, True, None)
+   RESULT: marked
+== bent-thin-line: a blank that is bent on its middle: a flat plate needs its mark
+   summary: The part is built, but nobody has checked it yet. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   name of the part: 'CHECK: bent-thin-line'
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: 3 texts, 2 can be about its shape :: "BEND UP 90° R2 ON THIS LINE", "BRACKET, FLAT PATTERN" in the title block, "MADE UP. NO REAL PART.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=mm, hole_1_diameter=6 mm, total_height=40 mm, hole_1_from_bottom=20 mm, hole_1_from_left=15 mm, total_depth=2 mm, total_width=76 mm
+   built: [(6023.451, [76.0, 2.0, 40.0])]
+   truth: 6023.451, [76.0, 2.0, 40.0]
+   hole (from the low corner, axis, d, depth, through, cbore): ([15.0, 2.0, 20.0], [0.0, -1.0, 0.0], 6.0, 2.0, True, None)
+   RESULT: marked
+== flange-through: four holes of 9 through the flange
+   summary: There is no part yet, only sketches of 2 views and 6 sizes. Next: open this PDF on https://labs.craftydevs.org/pdf2sc/ and mark the round of the size that is named below.
+   name of the part: 'NOT A FINISHED PART, only sketches and sizes: flange-through.pdf'
+   [part] No part: a round was not found where its size is marked. :: Ø60 mm. The builder takes rounds only from the outlines of the views. Mark three points of its round on the web page, or delete the size there when it is not for this part. The web page saves a file. Open it here: Plugins menu, "O
+   [about] Look here: Ø60 mm :: Look here: Ø60 mm
+   sizes: drawing_unit=mm, diameter_1=9 mm, diameter_2=80 mm, diameter_3=40 mm, length_1=20 mm, diameter_4=60 mm, length_2=40 mm
+   RESULT: question (no part)
+== tube-of-stock: cut from tube with a wall of 3: the bore of 34 is dashed, and only the material says its size
+   summary: There is no part yet, only sketches of 1 view and 2 sizes. Next: open this PDF on https://labs.craftydevs.org/pdf2sc/ and check each size.
+   name of the part: 'NOT A FINISHED PART, only sketches and sizes: tube-of-stock.pdf'
+   [part] No part: its sizes make another shape than the drawing shows. :: the front view has a hidden line that the part lacks. The web page saves a file. Open it here: Plugins menu, "Open sizes from the web page".
+   [about] Look here: The front view has a hidden line that the part lacks :: Look here: The front view has a hidden line that the part lacks
+   sizes: drawing_unit=mm, diameter_1=40 mm, total_length=50 mm
+   RESULT: question (no part)
+== tube-of-stock-note: cut from tube with a wall of 3: the bore of 34 is dashed, and only the material says its size
+   summary: There is no part yet, only sketches of 1 view and 2 sizes. Next: open this PDF on https://labs.craftydevs.org/pdf2sc/ and check each size.
+   name of the part: 'NOT A FINISHED PART, only sketches and sizes: tube-of-stock-note.pdf'
+   [part] No part: its sizes make another shape than the drawing shows. :: the front view has a hidden line that the part lacks. The web page saves a file. Open it here: Plugins menu, "Open sizes from the web page".
+   [about] Look here: The front view has a hidden line that the part lacks :: Look here: The front view has a hidden line that the part lacks
+   sizes: drawing_unit=mm, diameter_1=40 mm, total_length=50 mm
+   RESULT: question (no part)
+== tube-dashed-only: cut from tube with a wall of 3: the bore of 34 is dashed, and only the material says its size
+   summary: There is no part yet, only sketches of 1 view and 2 sizes. Next: open this PDF on https://labs.craftydevs.org/pdf2sc/ and check each size.
+   name of the part: 'NOT A FINISHED PART, only sketches and sizes: tube-dashed-only.pdf'
+   [part] No part: its sizes make another shape than the drawing shows. :: the front view has a hidden line that the part lacks. The web page saves a file. Open it here: Plugins menu, "Open sizes from the web page".
+   [about] Look here: The front view has a hidden line that the part lacks :: Look here: The front view has a hidden line that the part lacks
+   sizes: drawing_unit=mm, diameter_1=40 mm, total_length=50 mm
+   RESULT: question (no part)
+== tube-no-bore: cut from tube with a wall of 3: the bore of 34 is dashed, and only the material says its size
+   summary: The part is built, but nobody has checked it yet. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   name of the part: 'CHECK: tube-no-bore'
+   [guess] Look here: made from tube with a wall of 3, but built solid :: The drawing says "TUBE 40 OD X 3 WALL", and nothing that was used from it shows the bore. Cut the bore into the part, or look whether the text is about something else.
+   [left] 1 line beside the views: is it an edge of the part? :: 1 line in other kinds of lines beside the views that close nothing and belong to no size (the largest group is at the left, about 21.9 mm wide and about 0 mm high; if they are edges of a view, this is not the whole part).
+   [assumed] Assumed: nothing is hidden, as the drawing has no dashed lines :: The drawing shows no hidden lines, so what none of its views shows was taken as not there.
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: "TUBE 40 OD X 3 WALL" and 1 other text :: "TUBE 40 OD X 3 WALL" in the title block, "MADE UP. NO REAL PART.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=mm, diameter_1=40 mm, total_length=50 mm
+   built: [(62831.853, [50.0, 40.0, 40.0])]
+   truth: 17435.839, [50.0, 40.0, 40.0]
+   RESULT: wrong, marked
+== tube-no-bore-erw: cut from tube with a wall of 3: the bore of 34 is dashed, and only the material says its size
+   summary: The part is built, but nobody has checked it yet. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   name of the part: 'CHECK: tube-no-bore-erw'
+   [guess] Look here: made from tube with a wall of 3, but built solid :: The drawing says "ERW TUBE 40 X 3", and nothing that was used from it shows the bore. Cut the bore into the part, or look whether the text is about something else.
+   [left] 1 line beside the views: is it an edge of the part? :: 1 line in other kinds of lines beside the views that close nothing and belong to no size (the largest group is at the left, about 21.9 mm wide and about 0 mm high; if they are edges of a view, this is not the whole part).
+   [assumed] Assumed: nothing is hidden, as the drawing has no dashed lines :: The drawing shows no hidden lines, so what none of its views shows was taken as not there.
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: "ERW TUBE 40 X 3" and 1 other text :: "ERW TUBE 40 X 3" in the title block, "MADE UP. NO REAL PART.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=mm, diameter_1=40 mm, total_length=50 mm
+   built: [(62831.853, [50.0, 40.0, 40.0])]
+   truth: 17435.839, [50.0, 40.0, 40.0]
+   RESULT: wrong, marked
+== tube-no-bore-sign: cut from tube with a wall of 3: the bore of 34 is dashed, and only the material says its size
+   summary: The part is built, but nobody has checked it yet. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   name of the part: 'CHECK: tube-no-bore-sign'
+   [guess] Look here: made from tube with a wall of 3, but built solid :: The drawing says "TUBE Ø40 X 3 WALL", and nothing that was used from it shows the bore. Cut the bore into the part, or look whether the text is about something else.
+   [left] 1 line beside the views: is it an edge of the part? :: 1 line in other kinds of lines beside the views that close nothing and belong to no size (the largest group is at the left, about 21.9 mm wide and about 0 mm high; if they are edges of a view, this is not the whole part).
+   [assumed] Assumed: nothing is hidden, as the drawing has no dashed lines :: The drawing shows no hidden lines, so what none of its views shows was taken as not there.
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: "TUBE Ø40 X 3 WALL" and 1 other text :: "TUBE Ø40 X 3 WALL" in the title block, "MADE UP. NO REAL PART.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=mm, diameter_1=40 mm, total_length=50 mm
+   built: [(62831.853, [50.0, 40.0, 40.0])]
+   truth: 17435.839, [50.0, 40.0, 40.0]
+   RESULT: wrong, marked
+== fold-line: a blank that is bent on its middle: a flat plate needs its mark
+   summary: The part is built, but nobody has checked it yet. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   name of the part: 'CHECK: fold-line'
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: 3 texts, 2 can be about its shape :: "FOLD LINE", "BRACKET, FLAT PATTERN" in the title block, "MADE UP. NO REAL PART.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=mm, hole_1_diameter=6 mm, total_height=40 mm, hole_1_from_bottom=20 mm, hole_1_from_left=15 mm, total_depth=2 mm, total_width=76 mm
+   built: [(6023.451, [76.0, 2.0, 40.0])]
+   truth: 6023.451, [76.0, 2.0, 40.0]
+   hole (from the low corner, axis, d, depth, through, cbore): ([15.0, 2.0, 20.0], [0.0, -1.0, 0.0], 6.0, 2.0, True, None)
+   RESULT: marked
+== fold-up: a blank that is bent on its middle: a flat plate needs its mark
+   summary: The part is built, but nobody has checked it yet. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   name of the part: 'CHECK: fold-up'
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: 3 texts, 2 can be about its shape :: "FOLD UP 90", "BRACKET, FLAT PATTERN" in the title block, "MADE UP. NO REAL PART.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=mm, hole_1_diameter=6 mm, total_height=40 mm, hole_1_from_bottom=20 mm, hole_1_from_left=15 mm, total_depth=2 mm, total_width=76 mm
+   built: [(6023.451, [76.0, 2.0, 40.0])]
+   truth: 6023.451, [76.0, 2.0, 40.0]
+   hole (from the low corner, axis, d, depth, through, cbore): ([15.0, 2.0, 20.0], [0.0, -1.0, 0.0], 6.0, 2.0, True, None)
+   RESULT: marked
+== roll-rad: a blank that is bent on its middle: a flat plate needs its mark
+   summary: The part is built, but nobody has checked it yet. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   name of the part: 'CHECK: roll-rad'
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: 3 texts, 2 can be about its shape :: "ROLL TO 150 RAD", "BRACKET, FLAT PATTERN" in the title block, "MADE UP. NO REAL PART.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=mm, hole_1_diameter=6 mm, total_height=40 mm, hole_1_from_bottom=20 mm, hole_1_from_left=15 mm, total_depth=2 mm, total_width=76 mm
+   built: [(6023.451, [76.0, 2.0, 40.0])]
+   truth: 6023.451, [76.0, 2.0, 40.0]
+   hole (from the low corner, axis, d, depth, through, cbore): ([15.0, 2.0, 20.0], [0.0, -1.0, 0.0], 6.0, 2.0, True, None)
+   RESULT: marked
+== one-of-two: the sheet says that it is 1 of 2: what the other one adds, nobody knows
+   summary: The part is built, but nobody has checked it yet. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   name of the part: 'CHECK: one-of-two'
+   [pages] Look here: sheet 2 was not read and is not in the part :: The drawing says that it is sheet 1 of 2, and this file has 1 page. What the others show is not in the part, and it can change the part: another view, a hole, a cut. Compare the part with them. A parts list or a cover counts as no
+   [left] 1 line inside of the front view: is it an edge of the part? :: 1 line inside of the front view, in another width than its edges (if it is an edge, this is not the whole part).
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: "SHEET 1 OF 2" and 1 other text :: "SHEET 1 OF 2", "MADE UP. NO REAL PART.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=mm, hole_1_diameter=10 mm, total_height=60 mm, hole_1_from_bottom=30 mm, hole_1_from_left=50 mm, total_depth=12 mm, total_width=100 mm
+   built: [(71057.522, [100.0, 12.0, 60.0])]
+   truth: 71057.522, [100.0, 12.0, 60.0]
+   hole (from the low corner, axis, d, depth, through, cbore): ([50.0, 12.0, 30.0], [0.0, -1.0, 0.0], 10.0, 12.0, True, None)
+   RESULT: marked
+== gauge: 14 GA is a gauge, not 14 mm: the sheet is drawn 1.9 thick
+   summary: There is no part yet, only sketches of 2 views and 4 sizes. Next: open this PDF on https://labs.craftydevs.org/pdf2sc/ and add the missing size.
+   name of the part: 'NOT A FINISHED PART, only sketches and sizes: gauge.pdf'
+   [part] No part: one size was not found on the drawing. :: the front view, about 1.9 mm from its left end; it was not taken from the lines, because 80 mm and 14 mm are not drawn in one scale in the front view. Mark this size on the web page. When it is not on the drawing, somebody has to 
+   [about] Look here: The front view, about 1.9 mm from its left end :: Look here: The front view, about 1.9 mm from its left end
+   [about] It was not taken from the lines, because 80 mm and 14 mm are not … :: It was not taken from the lines, because 80 mm and 14 mm are not drawn in one scale in the front view
+   [about] 1 of 4 sizes is doubtful. To find: Parameters, Filter, "check" :: The comment of each one begins with "??" and has the question about it. Type check into the Filter of Parameters to see only these.
+   sizes: drawing_unit=mm, length_1=14 mm??, length_2=40 mm, length_3=80 mm, length_4=20 mm
+   RESULT: question (no part)
+
+9 marked, 7 question, 7 wrong, marked

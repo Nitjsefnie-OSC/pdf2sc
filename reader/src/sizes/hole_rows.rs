@@ -4,12 +4,13 @@
 
 use super::arrows::arrows_of;
 use super::doubt::Doubt;
+use super::finish::doubt_file;
 use super::geometry::{box_of, holds, round};
 use super::ground::Ground;
 use super::hole_table::{Holes, Row, Table, number, table_of, whole};
 use super::leaders::{circle_at, circles_of, leaders_of};
 use super::letters::tidy;
-use super::read::{doubt_file, read_page};
+use super::read::read_page;
 use super::{Kind, Size, Sizes, Unit};
 use crate::shapes::{Arc, Point, distance};
 use crate::{Page, Refusal, Text};

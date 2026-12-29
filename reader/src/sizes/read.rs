@@ -12,7 +12,7 @@ use super::budget::Budget;
 use super::callouts::{callouts, is_harmless};
 use super::depth::depths_at_lines;
 use super::doubt::Doubt;
-use super::finish::{Whole, count_circles, finish, is_stray};
+use super::finish::{Whole, count_circles, doubt_file, finish, is_stray};
 use super::general::general_of;
 use super::geometry::{middle, round};
 use super::ground::Ground;
@@ -204,20 +204,6 @@ fn missed(runs: &[Run], others: &[Option<Why>], items: &[Item], ground: &Ground)
             }
         })
         .collect()
-}
-
-/// What is doubtful about the whole file is so about each size of it.
-pub fn doubt_file(page: &Page, size: &mut Size) {
-    let all = [
-        (
-            page.unsure > 0 && !size.points.is_empty(),
-            Doubt::UnsureLines,
-        ),
-        (page.comments_left > 0, Doubt::MoreComments),
-        (page.font_missing, Doubt::FontMissing),
-    ];
-    let its = all.into_iter().filter(|d| d.0).map(|d| d.1);
-    size.doubts.extend(its);
 }
 
 /// What does not fit or has no line stands first, then what needs a look; each from top to bottom.

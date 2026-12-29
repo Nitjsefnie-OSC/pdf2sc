@@ -2,7 +2,7 @@
 //! it can be taken for all of them, as the size of one of several equal rounds is.
 //! Provenance: original code. The rules are docs/decisions/201-assumed.md.
 
-use super::chamfers::said;
+use super::chamfer_note::said;
 use super::lack::{Lack, Sheet};
 use super::sure_scale::Scale;
 use crate::file::Kind;

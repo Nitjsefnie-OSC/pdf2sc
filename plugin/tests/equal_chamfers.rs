@@ -152,3 +152,62 @@ fn a_text_about_the_same_angle_that_nobody_understood_speaks_against_it() {
     file.texts.push("4 X 45°".into());
     assert_eq!(assume(&mut file, true).unwrap().len(), 1);
 }
+
+/// The shelf with a second note, whatever that one says.
+fn two_notes(cut: [f64; 4], second: &'static str) -> Value {
+    let mut d = shelf(cut, "4 X 45°");
+    d.notes.push((second, "other", [340.0, 300.0]));
+    d.file()
+}
+
+#[test]
+fn two_notes_with_one_size_are_for_both_edges() {
+    // The other two corners are drawn larger, and have a size of their own.
+    let mut json = two_notes([4.0, 7.0, 4.0, 7.0], "4 X 45° CHAMFER");
+    common::size(&mut json, "note", 0.0, &[[350.0, 150.0]], None);
+    let more = json!({"text": "2X 7 X 45°", "about": "other", "value": null, "unit": null, "tolerance": null});
+    common::set(&mut json["dimensions"][5], more);
+    let plan = plan_with(&seen(&json), Which::None).unwrap();
+    let has = |words: &str| plan.assumed.iter().any(|t| t.contains(words));
+    assert!(
+        has("{3} counts for the 2 slanted edges"),
+        "{:?}",
+        plan.assumed
+    );
+    assert!(has("{4} says the same as {3}"), "{:?}", plan.assumed);
+    // A change of the second one changes nothing, and that is said.
+    assert!(
+        plan.not.iter().any(|t| t.contains("a change of {4}")),
+        "{:?}",
+        plan.not
+    );
+}
+
+#[test]
+fn two_notes_with_one_size_for_more_edges_are_a_guess() {
+    let mut file = seen(&two_notes([4.0; 4], "4 X 45°"));
+    let why = plan_with(&file, Which::None).err().expect("a question");
+    assert!(
+        why.about.contains("{3}: 2, and the views show 4"),
+        "{}",
+        why.about
+    );
+    let all = assume(&mut file, true).unwrap();
+    assert_eq!((all.len(), all[0].size), (1, 3));
+}
+
+#[test]
+fn a_second_note_that_counts_or_was_counted_is_a_question() {
+    let why = question(seen(&two_notes([4.0; 4], "2X 4 X 45°")));
+    assert!(why.contains("two notes about one chamfer"), "{why}");
+    let mut json = two_notes([4.0; 4], "4 X 45°");
+    json["dimensions"][3]["count"] = json!(4);
+    json["dimensions"][4]["count"] = json!(2);
+    let why = question(seen(&json));
+    assert!(why.contains("two notes about one chamfer"), "{why}");
+    // Two notes, and the person says that the first is for three.
+    let mut json = two_notes([4.0, 7.0, 4.0, 7.0], "4 X 45°");
+    json["dimensions"][3]["count"] = json!(3);
+    let why = question(seen(&json));
+    assert!(why.contains("{3}: 3, and the views show 2"), "{why}");
+}

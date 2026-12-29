@@ -157,7 +157,7 @@ def main():
     ask.add_argument("--damage", choices=tuple(damage.DAMAGES))
     ask.add_argument("--tool", default=str(HERE.parent / "target/release/examples/ties"))
     ask.add_argument("--out", default=str(ROOT / "target/ties"))
-    ask.add_argument("--show", help="print each size with one of these states, with commas")
+    ask.add_argument("--show", help="print each size with one of these states, with ; between them")
     said = ask.parse_args()
     out = pathlib.Path(said.out).resolve() / ("charts" if said.charts else "sheets")
     out.mkdir(parents=True, exist_ok=True)
@@ -168,7 +168,7 @@ def main():
     printed(sheets, said.damage)
     for sheet in sheets:
         for s in sheet["sizes"]:
-            if said.show and s["state"] in said.show.split(",") or s["state"] == "WRONG":
+            if said.show and s["state"] in said.show.split(";") or s["state"] == "WRONG":
                 print(f"{s['state']}: {sheet['name']} size {s['size']} \"{s['text']}\" {','.join(s['doubts']) or '-'}")
     name = f"{'charts' if said.charts else 'sheets'}{'-' + said.damage if said.damage else ''}.json"
     (out.parent / name).write_text(json.dumps(sheets), encoding="utf-8")

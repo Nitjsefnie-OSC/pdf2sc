@@ -41,7 +41,7 @@ pub fn leaders(drawn: &Drawn, all: &[Marked], used: &[bool], views: &[View]) -> 
     let mut out: Vec<Place> = Vec::new();
     let mut lead = 0;
     for (m, _) in all.iter().zip(used).filter(|(_, u)| !**u) {
-        let (Some(_), Some(shaft)) = (m.end.points, m.shaft) else {
+        let Some(shaft) = m.shaft else {
             continue;
         };
         let tip = m.end.at;
@@ -65,7 +65,7 @@ pub fn leaders(drawn: &Drawn, all: &[Marked], used: &[bool], views: &[View]) -> 
         match touched {
             Some(first) => {
                 let mut radii: Vec<f64> = Vec::new();
-                for r in drawn.rounds.iter().filter(|r| r.pen != Pen::Chain) {
+                for r in &drawn.rounds {
                     let is_new = radii.iter().all(|o| (o - r.radius).abs() > NEAR);
                     if distance(r.middle, first.middle) <= NEAR && r.radius > 0.5 && is_new {
                         radii.push(r.radius);

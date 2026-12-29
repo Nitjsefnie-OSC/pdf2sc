@@ -116,6 +116,19 @@ pub fn marked(drawn: &Drawn, ends: &[End]) -> Vec<Marked> {
                     && (behind(l.from) || behind(l.to))
             })
         });
+        // A slash or a dot at which a thin line ends can be the end of a leader.
+        let ends_here = |i: &usize| {
+            let l = &drawn.lines[*i];
+            l.pen == Pen::Thin
+                && (distance(l.from, end.at) <= NEAR || distance(l.to, end.at) <= NEAR)
+        };
+        let shaft = shaft.or_else(|| {
+            lines
+                .iter()
+                .copied()
+                .find(ends_here)
+                .filter(|_| end.points.is_none())
+        });
         if end.points.is_none() || shaft.is_some() {
             out.push(Marked {
                 end: *end,
@@ -127,21 +140,26 @@ pub fn marked(drawn: &Drawn, ends: &[End]) -> Vec<Marked> {
     out
 }
 
-/// Does this mark lie on a line of the direction `u`? An arrow points along it; a slash or a dot has a thin line that way.
-fn is_along(drawn: &Drawn, m: &Marked, u: Point) -> bool {
+/// Does this mark lie on one straight line with the place `other`, in the direction `u`? An arrow points along that line;
+/// a slash or a dot has a thin line that way. The other place may be no more than a point beside it.
+fn is_along(drawn: &Drawn, m: &Marked, u: Point, other: Point) -> bool {
+    let on = |w: Point| {
+        cross(w, u).abs() < ALONG && cross(minus(other, m.end.at), w).abs() <= 1.5 * NEAR
+    };
     match m.end.points {
-        Some(way) => cross(way, u).abs() < ALONG,
+        Some(way) => on(way),
         None => m.lines.iter().any(|i| {
             let l = &drawn.lines[*i];
-            l.pen == Pen::Thin && way_of(l).is_some_and(|w| cross(w, u).abs() < ALONG)
+            l.pen == Pen::Thin && way_of(l).is_some_and(on)
         }),
     }
 }
 
-/// How much of the way from `a` to `b` thin lines of that direction cover, from 0 to 1.
-fn covered(drawn: &Drawn, a: Point, b: Point) -> f64 {
+/// Is there a thin line between two slashes or dots? Most of the way is covered, or a piece of line begins at each of them
+/// and the words stand in the gap.
+fn is_joined(drawn: &Drawn, a: Point, b: Point) -> bool {
     let (Some(u), far) = (unit(minus(b, a)), distance(a, b)) else {
-        return 0.0;
+        return false;
     };
     let mut pieces: Vec<(f64, f64)> = Vec::new();
     for l in drawn.lines.iter().filter(|l| l.pen == Pen::Thin) {
@@ -156,11 +174,16 @@ fn covered(drawn: &Drawn, a: Point, b: Point) -> f64 {
     }
     pieces.sort_by(|x, y| x.0.total_cmp(&y.0));
     let (mut sum, mut upto) = (0.0, 0.0_f64);
-    for (s, t) in pieces {
+    for (s, t) in &pieces {
         sum += (t - s.max(upto)).max(0.0);
-        upto = upto.max(t);
+        upto = upto.max(*t);
     }
-    sum / far
+    let short = (0.3 * far).min(1.0);
+    let begins = pieces.iter().any(|(s, t)| *s <= NEAR && *t >= short);
+    let ends = pieces
+        .iter()
+        .any(|(s, t)| *t >= far - NEAR && *s <= far - short);
+    sum >= 0.6 * far || (begins && ends)
 }
 
 /// What is meant at a tip: the far end of the extension line through it, or the tip itself.
@@ -195,7 +218,7 @@ fn pair(drawn: &Drawn, all: &[Marked], i: usize, j: usize, views: &[View]) -> Op
     let (a, b) = (&all[i], &all[j]);
     let far = distance(a.end.at, b.end.at);
     let u = unit(minus(b.end.at, a.end.at)).filter(|_| far >= SHORTEST)?;
-    if !is_along(drawn, a, u) || !is_along(drawn, b, u) {
+    if !is_along(drawn, a, u, b.end.at) || !is_along(drawn, b, u, a.end.at) {
         return None;
     }
     // +1: it points to the other one. 0: it points nowhere.
@@ -207,14 +230,13 @@ fn pair(drawn: &Drawn, all: &[Marked], i: usize, j: usize, views: &[View]) -> Op
     let way = match (to(a, u), to(b, [-u[0], -u[1]])) {
         (-1, -1) | (-1, 0) | (0, -1) => Way::Inside,
         (1, 1) | (1, 0) | (0, 1) => Way::Outside,
-        // Slashes and dots have their line between them, all of it but the room of the words.
-        (0, 0) if covered(drawn, a.end.at, b.end.at) >= 0.6 => Way::Inside,
+        (0, 0) if is_joined(drawn, a.end.at, b.end.at) => Way::Inside,
         _ => return None,
     };
     let between = |m: &Marked| {
         let t = dot(minus(m.end.at, a.end.at), u);
         let off = cross(minus(m.end.at, a.end.at), u).abs();
-        t > 1.0 && t < far - 1.0 && off <= NEAR && is_along(drawn, m, u)
+        t > 1.0 && t < far - 1.0 && off <= NEAR && is_along(drawn, m, u, a.end.at)
     };
     if all.iter().any(between) {
         return None;
@@ -256,11 +278,11 @@ pub fn between(drawn: &Drawn, all: &[Marked], views: &[View]) -> Vec<Place> {
     out
 }
 
-/// The marks that are an end of one of these places.
+/// The marks that are an end of one of these places. An arrow that comes from outside is one too: its tail is no leader.
 pub fn used(all: &[Marked], places: &[Place]) -> Vec<bool> {
     let is_tip = |m: &Marked| {
         let at = |p: &Place| p.tips.iter().any(|t| distance(*t, m.end.at) <= 0.05);
-        places.iter().any(|p| p.way == Way::Inside && at(p))
+        places.iter().any(at)
     };
     all.iter().map(is_tip).collect()
 }

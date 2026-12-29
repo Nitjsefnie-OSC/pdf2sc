@@ -9,7 +9,7 @@ use super::assign::{Done, assign, key};
 use super::bare::bare_lines;
 use super::beside::{Texts, beside};
 use super::budget::Budget;
-use super::callouts::{callouts, is_harmless};
+use super::callouts::callouts;
 use super::depth::depths_at_lines;
 use super::doubt::Doubt;
 use super::finish::{Whole, count_circles, finish, is_stray};
@@ -27,6 +27,7 @@ use super::reading::{Reading, Sort};
 use super::run::{Run, runs_of};
 use super::scale::{Lines, lengths_say, weigh};
 use super::second::second_units;
+use super::synonyms::says_no_more;
 use super::times::Counts;
 use super::title::title_of;
 use super::unsaid::text_of;
@@ -344,7 +345,7 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         if page.font_missing {
             size.doubts.push(Doubt::FontMissing);
         }
-        let odd = |w: &&String| !is_harmless(w);
+        let odd = |w: &&String| !says_no_more(w);
         if size.doubts.is_empty()
             && let Some(word) = size.words.iter().find(odd)
         {

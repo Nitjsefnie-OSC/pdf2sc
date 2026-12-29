@@ -79,6 +79,7 @@ mod strip;
 mod sums;
 mod symbol;
 mod symbol_alone;
+mod synonyms;
 mod threads;
 mod times;
 mod title;

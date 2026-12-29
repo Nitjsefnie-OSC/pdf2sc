@@ -135,8 +135,8 @@ fn part(text: &str, from: usize, to: usize) -> String {
     text.chars().take(to).skip(from).collect()
 }
 
-/// A size with one word such as DRILL or REAM in it, and nothing else that is not known: the diameter of a hole. It is the word
-/// that says so and no sign, so a person looks.
+/// A size with one word such as DRILL or REAM in it, and nothing else that is not known: the diameter of a hole. A person looks when
+/// the number can be another one.
 fn cut(r: &Run, text: &str, unit: Option<Unit>) -> Option<Reading> {
     let found = HOLE.all(&upper(text));
     let [word] = &found[..] else { return None };
@@ -153,9 +153,10 @@ fn cut(r: &Run, text: &str, unit: Option<Unit>) -> Option<Reading> {
     let of_hole = matches!(main.sort, Sort::Length | Sort::Diameter);
     main.value.filter(|_| of_hole)?;
     let said = part(text, word.start(), word.end());
-    main.doubt(Doubt::ByWord(said.clone()));
     if main.sort == Sort::Length {
+        // 7 DRILL can also be the number of a drill, or how many.
         if WHOLE.is(&main.text) && unit != Some(Unit::Mm) {
+            main.doubt(Doubt::ByWord(said.clone()));
             main.doubt(Doubt::DrillNumber);
         }
         main.text.insert(0, 'Ø');

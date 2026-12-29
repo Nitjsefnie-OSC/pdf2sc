@@ -43,11 +43,6 @@ why: The numbers depend on its class, and the text names none (decision 56). It 
 repair: statement.rs (standard): without a letter it goes to the questions of the general tolerance.
 unmarked | mm | ISO 2768
 
-== A number alone that is a name or a count
-why: 1.4301 is a stainless steel. (4) is a count more often than a size for reference.
-repair: no_sizes.rs: the numbers of steels (1. and four digits) get a doubt; measure.rs: a whole number in brackets, alone, gets MaybeCount as in twice.rs.
-unmarked | mm | 1.4301 ¦ (4) ¦ (12)
-
 == Words behind an inch thread are not looked at
 why: TOE is a thread at one end of a rod, TBE and BOTH ENDS at both, MIN THD the least length. Behind UNC the pattern takes any words, and no doubt says so.
 repair: threads.rs: the tail of THREAD behind UN, NC and NPT gets the list of words that a metric thread has; what is left over is a doubt.

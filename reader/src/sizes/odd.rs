@@ -9,11 +9,16 @@ use super::reading::{Reading, Sort};
 use super::value::PARTS;
 use std::fmt;
 
+/// More holes than this are seldom counted by a number in brackets alone.
+const MANY: u32 = 24;
+
 patterns! {
     /// 005 is .005 whose point is lost, and -000 is -.000.
     NO_POINT = new(r"(?<![\d.,/⁄])0\d+(?![\d.,/⁄])");
     FRACTION = new(r"^(?<top>\d+) ?[/⁄] ?(?<bottom>\d+)$");
     BOTTOM = new(r"[/⁄] ?(\d+)$");
+    STEEL = new(r"^1\.\d{{4}}$");
+    ALONE = new(r"^\( ?(\d{{1,2}}) ?\)$");
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -105,6 +110,13 @@ fn with_blank(number: &str) -> Option<String> {
 
 /// `whole`: the text with its brackets. `number`: only its number. `limits`: how its tolerance is written.
 pub fn look(read: &mut Reading, whole: &str, number: &str, limits: &str, unit: Option<Unit>) {
+    if STEEL.is(whole) && unit != Some(Unit::Inch) {
+        read.doubt(Doubt::Odd(Odd::Steel));
+    }
+    let count = ALONE.find(whole).and_then(|m| m.group(1)?.parse().ok());
+    if count.is_some_and(|n: u32| n > 0 && n <= MANY) {
+        read.doubt(Doubt::Odd(Odd::CountOrSize));
+    }
     if let Some(other) = with_blank(number) {
         read.doubt(Doubt::Odd(Odd::Blank(other.clone())));
         read.others.push(other);

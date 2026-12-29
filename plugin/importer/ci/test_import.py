@@ -24,6 +24,7 @@ import flat  # noqa: E402
 import shop  # noqa: E402
 from asked import asks  # noqa: E402
 from assumed import assumes  # noqa: E402
+from bevel import has_its_bevel  # noqa: E402
 from both_units import both_units  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
 from no_part import a_little_off, is_refused  # noqa: E402
@@ -323,6 +324,7 @@ def main(package, scratch, cli="solidcraft-cli"):
     goes_through(host, scratch, MEASURE, LIST)
     assumes(host, scratch, MEASURE)
     asks(host, scratch, MEASURE)
+    has_its_bevel(host, scratch, MEASURE)
     both_units(host, scratch, MEASURE)
     depth_and_thickness(host, scratch)
     saved_sizes(host)

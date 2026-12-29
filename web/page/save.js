@@ -40,6 +40,15 @@ const rest = () => {
 const placeless = (d) => !isThickness(d) && d.confirmed && !d.points.length && d.value !== null && ["length", "diameter", "radius"].includes(d.kind) && !isReference(d);
 const lost = ({ kind }) => `It has no place on the drawing, so the part cannot be built from it${kind === "length" ? "" : `, unless a single ${kind === "radius" ? "round" : "circle"} there fits it`}`;
 
+// The rules have looked at the sizes (for-part.js): when the part lacks something, that all are confirmed is not good news (#148).
+export function lacksFor(part) {
+  const all = $("summary");
+  all.dataset.said ??= all.textContent;
+  all.dataset.good ??= all.classList.contains("good");
+  all.textContent = `${all.dataset.said}${part ? " But the part lacks something: read the line below." : ""}`;
+  all.classList.toggle("good", all.dataset.good === "true" && !part);
+}
+
 function wayBack(d, i) {
   const b = document.createElement("button");
   Object.assign(b, { type: "button", textContent: `Mark the place of ${i + 1}`, onclick: () => toSize(d.id) });
@@ -63,6 +72,7 @@ export function stem() {
 
 export function showSave() {
   const { drawing, dimensions } = app.work;
+  for (const old of ["said", "good"]) delete $("summary").dataset[old];
   const all = dimensions.map((d, i) => ({ d, i, found: told(d, drawing, app.reading), none: placeless(d) }));
   const open = all.filter(({ found }) => isOpen(found));
   const away = all.filter(({ none }) => none).length;

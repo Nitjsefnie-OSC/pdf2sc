@@ -7,7 +7,6 @@ use super::page::{Line, P, dist, near};
 use super::plan::Plan;
 use super::sheet::Shown;
 use super::sides::{place_on, runs, toward};
-use super::which_end::the_one_that_fits;
 
 /// Points: how far apart two places of one edge may be drawn in two views.
 const SAME: f64 = 0.3;
@@ -91,17 +90,9 @@ fn fits(plan: &Plan) -> Option<usize> {
     Some(looked)
 }
 
-/// The one of two plans, for third-angle and for first-angle projection, that the views themselves show.
-pub fn the_one_of_the_sheet(both: [Plan; 2]) -> Option<Plan> {
-    if both[0].sheet.side.is_some() {
-        the_one_that_fits(both)
-    } else {
-        the_one_that_is_seen(both)
-    }
-}
-
-/// The one whose full lines are all seen. None when both fit or neither does.
-fn the_one_that_is_seen([third, first]: [Plan; 2]) -> Option<Plan> {
+/// The one of two plans, for third-angle and for first-angle projection, whose full lines are all seen. None when both fit or
+/// neither does.
+pub fn the_one_that_is_seen([third, first]: [Plan; 2]) -> Option<Plan> {
     let is_turned = |p: &Plan| p.sheet.side.is_some();
     // Where a section cuts something away, more is seen than stands before it.
     let is_cut = |p: &Plan| p.sheet.section.is_some();

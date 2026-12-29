@@ -66,7 +66,8 @@ pub fn flat_plan(file: &File, chosen: &Chosen, all: &Sizes, per_mm: Option<f64>)
         mut assumed,
         over,
     } = flat(file, &chosen.groups, all, per_mm)?;
-    no_word_against(file, &chosen.skip, &draft.taken(), &draft.drilled)?;
+    let bored = draft.taken();
+    no_word_against(file, &chosen.skip, &bored, &draft.drilled)?;
     let used = draft.sizes_in_steps();
     let (taken, aside): (Vec<_>, Vec<_>) = all.aside.iter().partition(|s| used.contains(&s.0.size));
     let taken = taken.into_iter().map(|s| s.0.clone());
@@ -79,7 +80,7 @@ pub fn flat_plan(file: &File, chosen: &Chosen, all: &Sizes, per_mm: Option<f64>)
     let aside: Vec<&Given> = aside.into_iter().map(|s| &s.0).collect();
     let mut said: Vec<String> = for_reference(&aside).into_iter().collect();
     said.extend(aside.iter().flat_map(|s| said_of(s, false)));
-    let mut not = left_out(file, chosen, &sizes, said, &draft.steps);
+    let mut not = left_out(file, chosen, &sizes, said, &draft.steps, &bored);
     not.extend(draft.not);
     assumed.extend(draft.assumed);
     if bare(&sheet) && file.plate.is_none() {

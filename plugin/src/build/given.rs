@@ -1,7 +1,7 @@
 //! What the planner starts from: the lines of the page by their kind, and the sizes that a part may be built from.
 //! Provenance: original code; the fields are those of docs/format.md.
 
-use super::all_through::{is_meant, note as all_through};
+use super::all_through::{Note as AllThrough, is_meant, note as all_through};
 use super::counts::counts;
 use super::deep::depth_of;
 use super::flat::is_thickness;
@@ -108,6 +108,14 @@ fn beside(words: &str, kind: Kind) -> Beside {
         out.other = (!other.is_empty()).then_some(words);
     }
     out
+}
+
+/// What stands beside a size and is not known. MAX and MIN are about the size alone.
+pub fn unknown_beside(words: &str, kind: Kind) -> Option<String> {
+    let known = |w: &str| ["MAX", "MIN"].contains(&w.trim_end_matches('.'));
+    beside(words, kind)
+        .other
+        .filter(|o| !known(&o.to_uppercase()))
 }
 
 /// Turns places of the page as the person turned the drawing.
@@ -255,7 +263,7 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
     };
     let factor = unit.factor();
     let mut out = Sizes {
-        noted: all_through(file).is_some(),
+        noted: matches!(all_through(file), AllThrough::Counts(_)),
         ..Sizes::default()
     };
     let whose = |d: &Dimension| {

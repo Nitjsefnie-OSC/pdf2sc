@@ -95,7 +95,7 @@ pub struct Ready {
     pub assumed: Vec<String>,
     /// What stands on the drawing and is not in the part, without the frame of the sheet.
     pub not: Vec<String>,
-    /// The note ALL HOLES THROUGH, when a hole goes through by it.
+    /// The note ALL HOLES THROUGH, when a hole goes through by it; or the text why it does not count, which `not` names.
     pub noted: Option<String>,
     /// The sizes of the part that nobody has confirmed, by their numbers in the file.
     pub open: Vec<usize>,

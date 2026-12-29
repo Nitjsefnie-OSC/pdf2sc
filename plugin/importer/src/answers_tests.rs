@@ -112,6 +112,34 @@ fn both_answers_give_the_plate() {
     assert!(rows.iter().any(|r| r == row), "{rows:#?}");
 }
 
+/// One text of the sheet that nobody understands: the holes are asked about, and that text has one row (#211).
+#[test]
+fn a_text_that_can_speak_against_all_holes_through_is_named_once() {
+    const EDGES: &str = "1. BREAK SHARP EDGES 0.5 MAX";
+    let want = typed(Some(THICK), true);
+    let its = built(want.answers);
+    for text in [EDGES, "WITH THE EXCEPTION OF 9", "QUERWAND ZU", "45\u{b0}"] {
+        let mut bytes = plate();
+        let old = |w: &[u8]| w == EDGES.as_bytes();
+        let at = bytes.windows(EDGES.len()).position(old).expect("the text");
+        // As the PDF writes it: each sign is one byte.
+        let new: Vec<u8> = text.chars().map(|c| c as u8).collect();
+        let long = at + EDGES.len();
+        bytes[at..long].fill(b' ');
+        bytes[at..at + new.len()].copy_from_slice(&new);
+        let mut host = StandIn::new(&its.solid);
+        let Opened { design, report } = open(bytes, "x.pdf", want, &mut host).expect("opened");
+        let (_, summary, rows) = said(&design, &report);
+        assert!(summary.starts_with("The part is built"), "{rows:#?}");
+        let asks = rows.iter().any(|r| r.contains("go through?"));
+        assert_eq!(asks, text != EDGES, "{rows:#?}");
+        let named: Vec<&String> = rows.iter().filter(|r| r.contains(text)).collect();
+        assert_eq!(named.len(), 1, "{rows:#?}");
+        let end = "\", which can speak against ALL HOLES THROUGH";
+        assert_eq!(named[0].ends_with(end), asks, "{rows:#?}");
+    }
+}
+
 #[test]
 fn a_missing_answer_is_named_with_what_to_do() {
     let mut host = StandIn::new(&built(typed(Some(THICK), true).answers).solid);

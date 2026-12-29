@@ -10,6 +10,7 @@ use crate::sizes::Read;
 use crate::thick::in_order;
 use pdf2sc_plugin::answers::{ONE_VIEW, centered, has_thickness, missing, thick};
 use pdf2sc_plugin::assume::assume;
+use pdf2sc_plugin::build::all_through::HAS_FLOOR;
 use pdf2sc_plugin::build::floors::{AS_DEEP, DEEPER, NOT_SHOWN, TOO_DEEP};
 use pdf2sc_plugin::build::look_odd::Yes;
 use pdf2sc_plugin::build::num::sizes_in;
@@ -146,6 +147,8 @@ fn through(read: &mut Read) {
             "Nothing beside its size says how deep it is, and only the view of its end shows it for sure."
         } else if text.ends_with(AS_DEEP) {
             "Its depth is the thickness of the part. Compare both with the drawing."
+        } else if text.contains(HAS_FLOOR) {
+            "The drawing shows its floor, and the note ALL HOLES THROUGH says that it goes through."
         } else {
             continue;
         };

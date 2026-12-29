@@ -139,8 +139,10 @@ impl Report {
         }
     }
 
-    fn unused(&mut self, said: &Said) {
-        for [size, why] in &said.unused {
+    /// `named`: the text that has a row of its own already.
+    fn unused(&mut self, said: &Said, named: Option<&str>) {
+        let all = said.unused.iter().filter(|u| named != Some(&u[0]));
+        for [size, why] in all {
             let row = format!("The size \"{size}\": {why}");
             self.add(LEFT, "unused", &row, "Nothing was made from it.");
         }
@@ -148,8 +150,8 @@ impl Report {
 
     /// Also each doubtful size with its value and what is asked about it. What the person typed comes before them: it can be left over
     /// from another drawing. The notes of the sheet come last (`notes`).
-    fn said(&mut self, said: &Said, params: &Params) {
-        self.unused(said);
+    fn said(&mut self, said: &Said, params: &Params, named: Option<&str>) {
+        self.unused(said, named);
         self.typed();
         if let Some([row, more]) = &said.unit {
             self.add(LOOK, "unit", row, more);
@@ -197,7 +199,7 @@ impl Report {
     /// The person wants to see the sizes first.
     pub fn review(&mut self, said: &Said, params: &Params, not: &[String]) {
         self.left(not);
-        self.said(said, params);
+        self.said(said, params, None);
         self.aside(|_| true);
         let how = match params.all.len() {
             1 => "The sheet is open, with 1 size in Parameters and no part.".to_string(),
@@ -213,7 +215,7 @@ impl Report {
 
     pub fn part(&mut self, said: &Said, built: &Built) {
         self.left(&built.not);
-        self.said(said, &built.params);
+        self.said(said, &built.params, built.noted.as_deref());
         // SolidCraft can fill the tick in from the last drawing, so this is what to read before all else.
         if let Some(odd) = &built.odd {
             let more = "The part is built all the same, because \"Build it though one line does not fit\" is ticked. That tick can be left over from another drawing: look at this line first.";
@@ -235,7 +237,7 @@ impl Report {
             }
         }
         if let Some(note) = &built.noted {
-            for a in self.asides.iter_mut().filter(|a| a.topic == Topic::Notes) {
+            for a in self.asides.iter_mut().filter(|a| a.topic != Topic::Hidden) {
                 a.each.retain(|e| e[0] != *note);
             }
         }
@@ -322,7 +324,7 @@ impl Report {
         }
         // A size that was found and cannot be used can be the very one that the part needs.
         if let Some(said) = said {
-            self.unused(said);
+            self.unused(said, None);
         }
         for text in &unread {
             let row = format!("The text \"{text}\": is it a size? It was not read as one");

@@ -67,7 +67,7 @@ function counts({ why, text }, result) {
 
 const shown = (text) => readable(text.length > LONG ? `${text.slice(0, LONG)}...` : text);
 
-// `result`: what the page read (read.js). `noted`: the note that the part went by, as the rules say it. Returns the sentences for
+// `result`: what the page read (read.js). `noted`: the note that the part went by, or a text that the rules name already. Returns the sentences for
 // the person, each once.
 export function unused(result, noted = null) {
   if (result?.state !== "read") return [];

@@ -5,6 +5,7 @@ mod common;
 
 use common::sheet::{Drawing, across, box_of, down, one_view, pin, ring, round};
 use common::{depth, draw, set, size};
+use pdf2sc_plugin::build::all_through::HAS_FLOOR;
 use pdf2sc_plugin::build::floors::NOT_SHOWN;
 use pdf2sc_plugin::build::plan::{Plan, plan};
 use pdf2sc_plugin::build::unseen::{NO_STEP, ONLY_END};
@@ -43,6 +44,8 @@ fn made(file: &Value, texts: &[&str]) -> Result<Plan, String> {
     let read = pdf2sc_plugin::file::read(file.to_string().as_bytes());
     let mut read = read.ok().unwrap();
     read.texts.extend(texts.iter().map(|t| t.to_string()));
+    // The sheet itself was read, and no dimension line lacks its number.
+    read.unread = Some(Vec::new());
     plan(&read).map_err(|why| why.rule)
 }
 
@@ -136,6 +139,37 @@ fn on_a_turned_part_it_is_about_the_bore() {
     let will = |texts: &[&str]| made(&pin, texts).map(|p| p.will);
     assert_eq!(will(&[NOTE]), will(&[]));
     assert!(will(&[NOTE]).is_ok());
+}
+
+/// A bush of 40 x 30 mm with a bore of 20 mm. Dashed lines show that it is 10 mm deep: the part has it so, and that is asked.
+#[test]
+fn the_floor_of_a_turned_part_against_the_note_is_said() {
+    let (middle, at) = ([440.0, 210.0], [0.3, 2.4, 4.5]);
+    let mut d = Drawing::new();
+    d.solid.extend(box_of(100.0, 150.0, 190.0, 270.0));
+    let wide = [60.0, 30.0].map(|r| [middle[0], middle[1], r, 0.0, TAU]);
+    d.arcs.extend(wide);
+    d.dashed.extend([
+        [100.0, 180.0, 130.0, 180.0],
+        [130.0, 180.0, 130.0, 240.0],
+        [130.0, 240.0, 100.0, 240.0],
+    ]);
+    d.sizes.extend([
+        across(30.0, 100.0, 190.0, 300.0),
+        across(10.0, 100.0, 130.0, 130.0),
+        round("diameter", 40.0, middle, 60.0, at),
+        round("diameter", 20.0, middle, 30.0, at),
+    ]);
+    let (with, without) = (made(&d.file(), &[NOTE]), made(&d.file(), &[]));
+    let (with, without) = (with.unwrap(), without.unwrap());
+    let floor = |p: &Plan| p.assumed.iter().filter(|t| t.contains(HAS_FLOOR)).count();
+    assert_eq!(
+        (floor(&with), floor(&without)),
+        (1, 0),
+        "{:?}",
+        with.assumed
+    );
+    assert_eq!(with.will, without.will);
 }
 
 /// The rule of the question with the note on the sheet. Without the note there is one too: it takes no question away.
@@ -232,4 +266,100 @@ fn two_circles_about_one_middle_are_still_a_question() {
     size(&mut one, "diameter", 16.0, &wide, None);
     let asks = |texts: &[&str]| asked(&made(&one, texts).unwrap());
     assert_eq!([asks(&[]), asks(&[NOTE])], [2, 2]);
+}
+
+/// How often the list of what is not used names this.
+fn named(plan: &Plan, text: &str) -> usize {
+    plan.not.iter().filter(|t| t.contains(text)).count()
+}
+
+/// The holes go through as without the note, each keeps its mark, and the text that is the reason is named once.
+fn is_open(file: &Value, texts: &[&str], reason: &str) {
+    let (with, without) = (made(file, texts).unwrap(), made(file, &[]).unwrap());
+    assert_eq!(with.assumed, without.assumed, "{texts:?}");
+    assert!(asked(&with) > 0, "{texts:?}");
+    let steps = |p: &Plan| serde_json::to_string(&p.steps).unwrap();
+    assert_eq!(steps(&with), steps(&without), "{texts:?}");
+    assert_eq!(named(&with, reason), 1, "{texts:?}: {:?}", with.not);
+    assert_eq!(named(&with, "against ALL HOLES THROUGH"), 1, "{texts:?}");
+}
+
+/// No list has all words that take a hole out. The last three are in none of ours.
+#[test]
+fn a_text_that_is_not_understood_leaves_the_question() {
+    let file = plate().file();
+    for more in [
+        "WITH THE EXCEPTION OF \u{d8}8",
+        "3. \u{d8}8 HOLE EXCEPTED",
+        "ONE WALL ONLY",
+        "\u{d8}8 MERELY SPOTTED",
+        "LID FACE",
+        "QUERWAND BLEIBT ZU",
+    ] {
+        is_open(&file, &[NOTE, more], more);
+        is_open(&file, &["1. DEBURR", more, NOTE], more);
+        // The same as a note of the file.
+        let mut d = plate();
+        d.notes.push((more, "other", [400.0, 60.0]));
+        is_open(&d.file(), &[NOTE], more);
+    }
+    // Beside a size.
+    let mut d = plate();
+    d.sizes[0].words = Some("LID FACE");
+    is_open(&d.file(), &[NOTE], "LID FACE");
+}
+
+#[test]
+fn a_note_that_says_more_is_none() {
+    let file = plate().file();
+    for note in ["2. ALL HOLES THRU ONE WALL", "ALL HOLES THRU LID FACE"] {
+        let plan = made(&file, &[note]).unwrap();
+        assert_eq!((asked(&plan), named(&plan, note)), (2, 1), "{note}");
+    }
+}
+
+#[test]
+fn the_usual_notes_of_a_sheet_ask_nothing() {
+    let mut file = plate().file();
+    let title = json!({"part_name": "COVER", "drawing_number": "4471-02", "revision": "C", "material": "6061-T6", "scale": "1:1"});
+    file["drawing"]["title_block"] = title;
+    let usual = [
+        "NOTES:",
+        "1. BREAK SHARP EDGES 0.5 MAX",
+        NOTE,
+        "3. DEBURR",
+        "4. FINISH ALL OVER",
+        "UNLESS OTHERWISE SPECIFIED DIMENSIONS ARE IN MM",
+        "TOLERANCES \u{b1}0.3",
+        "TITLE",
+        "COVER",
+        "4471-02",
+        "REV C",
+        "MATERIAL",
+        "6061-T6",
+        "SCALE",
+        "1:1",
+        "DO NOT SCALE DRAWING",
+        "THIRD ANGLE",
+        "DRAWN",
+        "BY J. DOE",
+        "SHEET 1 OF 1",
+        "A",
+        "4",
+    ];
+    let plan = made(&file, &usual).unwrap();
+    assert_eq!(asked(&plan), 0, "{:?}", plan.assumed);
+    assert_eq!(named(&plan, "ALL HOLES"), 0, "{:?}", plan.not);
+}
+
+/// A saved file has only what the page has put into it.
+#[test]
+fn without_the_other_texts_of_the_sheet_it_is_asked() {
+    let file = plate().file();
+    let mut read = pdf2sc_plugin::file::read(file.to_string().as_bytes())
+        .ok()
+        .unwrap();
+    read.texts.push(NOTE.into());
+    let plan = plan(&read).ok().unwrap();
+    assert_eq!((asked(&plan), named(&plan, NOTE)), (2, 1), "{:?}", plan.not);
 }

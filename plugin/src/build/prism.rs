@@ -2,6 +2,7 @@
 //! goes and cut down by the next one, then the holes and windows.
 //! Provenance: original code, the same rules as tools/roundtrip/rebuild.py of this repository.
 
+use super::all_through::floor_against;
 use super::chamfers::Chamfers;
 use super::corners::{Side, outline, spot};
 use super::cut::cut;
@@ -353,6 +354,9 @@ impl Prism<'_> {
             let section = self.hatched.filter(|s| !is_through && *s != view)?;
             depth_of(&self.solver, &self.loops, section, view, round.given)
         });
+        if given.noted && depth.is_some() {
+            draft.takes(false, floor_against(given, "the section"));
+        }
         self.known_words(given)?;
         let is_cut = self.thick.is_some_and(|t| t.through);
         if !is_through && !is_cut && depth.is_none() {

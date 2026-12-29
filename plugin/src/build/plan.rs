@@ -246,7 +246,8 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             made
         }
     };
-    no_word_against(file, &chosen.skip, &draft.taken(), &draft.drilled)?;
+    let taken = draft.taken();
+    no_word_against(file, &chosen.skip, &taken, &draft.drilled)?;
     for s in &edges.sizes {
         draft.roles.insert(s.size, "chamfer".into());
     }
@@ -274,7 +275,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         }
     }
     let aside = said_aside(&views, &all.aside, side.is_some())?;
-    let mut not = left_out(file, chosen, &sizes, aside, &draft.steps);
+    let mut not = left_out(file, chosen, &sizes, aside, &draft.steps, &taken);
     not.extend(draft.not);
     let marked: Vec<Given> = known.into_iter().chain(chosen.others.clone()).collect();
     let beside = beside_the_views(&left.loose, &marked, &views, &threads, page);

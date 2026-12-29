@@ -9,7 +9,7 @@ use crate::shot::shots;
 use crate::sizes::Read;
 use crate::solid::Solid;
 use pdf2sc_plugin::build::advice::advice;
-use pdf2sc_plugin::build::all_through;
+use pdf2sc_plugin::build::all_through::{Note, note};
 use pdf2sc_plugin::build::look_odd::{Odd, agree};
 use pdf2sc_plugin::build::num::{named, sizes_in};
 use pdf2sc_plugin::build::page::Line;
@@ -94,7 +94,7 @@ pub struct Built {
     pub not: Vec<String>,
     /// The line that does not fit, when the part is built all the same.
     pub odd: Option<String>,
-    /// The note ALL HOLES THROUGH, when a hole of the part goes through by it.
+    /// The note ALL HOLES THROUGH, when a hole of the part goes through by it; or the text why it does not count, which `not` names.
     pub noted: Option<String>,
 }
 
@@ -224,8 +224,11 @@ pub fn part(read: Read) -> Result<Built, Why> {
     let ways = [", through", " from end to end"];
     let is_through = |w: &String| ways.iter().any(|way| w.contains(way));
     let through = |plan: &Plan| plan.will.iter().any(is_through);
-    let noted = all_through::note(&read.file).map(String::from);
-    let noted = noted.filter(|_| plan.as_ref().is_ok_and(through));
+    let noted = match (note(&read.file), &plan) {
+        (Note::Counts(text), Ok(plan)) if through(plan) => Some(text.to_string()),
+        (Note::Open(doubt), Ok(plan)) if plan.not.contains(&doubt.row) => Some(doubt.text),
+        _ => None,
+    };
     let views = plan
         .as_ref()
         .ok()

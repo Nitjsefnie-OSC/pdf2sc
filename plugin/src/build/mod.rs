@@ -34,6 +34,7 @@ pub mod floors;
 pub mod follows;
 pub mod frame;
 pub mod given;
+pub mod harmless;
 pub mod heaps;
 pub mod lack;
 pub mod look;
@@ -152,7 +153,8 @@ pub struct Given {
     pub value: f64,
     /// THRU stands beside it.
     pub through: bool,
-    /// A note of the sheet says it of all holes, and this one has no depth of its own (all_through.rs).
+    /// A note of the sheet says it of all holes, nothing on the sheet could speak against it, and this one has no depth of its own
+    /// (all_through.rs).
     pub noted: bool,
     /// The other words beside it, as a text may show them.
     pub other: Option<String>,

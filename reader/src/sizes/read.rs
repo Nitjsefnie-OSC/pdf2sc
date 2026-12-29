@@ -206,6 +206,20 @@ fn missed(runs: &[Run], others: &[Option<Why>], items: &[Item], ground: &Ground)
         .collect()
 }
 
+/// What is doubtful about the whole file is so about each size of it.
+pub fn doubt_file(page: &Page, size: &mut Size) {
+    let all = [
+        (
+            page.unsure > 0 && !size.points.is_empty(),
+            Doubt::UnsureLines,
+        ),
+        (page.comments_left > 0, Doubt::MoreComments),
+        (page.font_missing, Doubt::FontMissing),
+    ];
+    let its = all.into_iter().filter(|d| d.0).map(|d| d.1);
+    size.doubts.extend(its);
+}
+
 /// What does not fit or has no line stands first, then what needs a look; each from top to bottom.
 fn order(sizes: &mut [Size]) {
     let worry = |s: &Size| match s.fits {
@@ -332,15 +346,7 @@ pub fn read_page(
             continue;
         }
         let (mut size, round_at) = finish(item, got.as_ref(), &whole);
-        if page.unsure > 0 && !size.points.is_empty() {
-            size.doubts.push(Doubt::UnsureLines);
-        }
-        if page.comments_left > 0 {
-            size.doubts.push(Doubt::MoreComments);
-        }
-        if page.font_missing {
-            size.doubts.push(Doubt::FontMissing);
-        }
+        doubt_file(page, &mut size);
         let odd = |w: &&String| !is_harmless(w);
         if size.doubts.is_empty()
             && let Some(word) = size.words.iter().find(odd)

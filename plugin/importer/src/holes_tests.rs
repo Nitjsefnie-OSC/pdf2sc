@@ -3,7 +3,9 @@
 
 use crate::answers::{Answers, answered};
 use crate::answers_tests::said;
-use crate::both_tests::common::holes::{HEADS, ROWS, Row, sheet};
+use crate::both_tests::common::drawn::{arm, round};
+use crate::both_tests::common::holes::{HEADS, ORIGIN, ROWS, origin, plate, sheet, table};
+use crate::both_tests::common::{Sheet, text, with};
 use crate::holes::OFF;
 use crate::part::{Built, part};
 use crate::sizes::{Source, read};
@@ -20,8 +22,8 @@ const ANSWERS: Answers = Answers {
 };
 
 /// The part, or why there is none.
-fn built(rows: &[Row]) -> Result<Built, String> {
-    let drawing = Drawing::open(sheet(HEADS, rows).bytes()).expect("a PDF");
+fn built(sheet: &Sheet) -> Result<Built, String> {
+    let drawing = Drawing::open(sheet.bytes()).expect("a PDF");
     let page = drawing.read(0).expect("a page");
     let source = Source {
         name: "x.pdf",
@@ -35,23 +37,26 @@ fn built(rows: &[Row]) -> Result<Built, String> {
 }
 
 /// The first line of the report and its rows.
-fn reported(rows: &[Row], mut host: StandIn) -> (String, Vec<String>) {
+fn reported(sheet: &Sheet, mut host: StandIn) -> (String, Vec<String>) {
     let want = Want {
         answers: ANSWERS,
         ..MODEL
     };
-    let bytes = sheet(HEADS, rows).bytes();
-    let Opened { design, report } = open(bytes, "x.pdf", want, &mut host).expect("opened");
+    let Opened { design, report } = open(sheet.bytes(), "x.pdf", want, &mut host).expect("opened");
     let (_, summary, rows) = said(&design, &report);
     (summary, rows)
 }
 
+fn is_right(volume: f64) -> bool {
+    (volume / 5.0 / FACE - 1.0).abs() < 1e-3
+}
+
 #[test]
 fn a_table_of_holes_makes_the_part_and_the_mark_of_its_origin_is_no_hole() {
-    let part = built(&ROWS).expect("a part");
+    let part = built(&sheet(HEADS, &ROWS)).expect("a part");
     let volume = part.solid.volume();
-    assert!((volume / 5.0 / FACE - 1.0).abs() < 1e-3, "{volume}");
-    let (summary, rows) = reported(&ROWS, StandIn::new(&part.solid));
+    assert!(is_right(volume), "{volume}");
+    let (summary, rows) = reported(&sheet(HEADS, &ROWS), StandIn::new(&part.solid));
     assert!(summary.starts_with("The part is built"), "{summary}");
     let mark = "Assumed: the small circle at \"REF (0,0)\" is no hole";
     assert!(rows.iter().any(|r| r == mark), "{rows:#?}");
@@ -61,11 +66,48 @@ fn a_table_of_holes_makes_the_part_and_the_mark_of_its_origin_is_no_hole() {
 fn a_row_that_fits_no_circle_makes_no_part_and_is_named() {
     let mut wrong = ROWS;
     wrong[1][1] = "58";
-    assert_eq!(built(&wrong).err().as_deref(), Some(OFF));
-    let (summary, rows) = reported(&wrong, StandIn::default());
+    assert_eq!(built(&sheet(HEADS, &wrong)).err().as_deref(), Some(OFF));
+    let (summary, rows) = reported(&sheet(HEADS, &wrong), StandIn::default());
     assert!(summary.starts_with("There is no part yet"), "{summary}");
     let mut all = include_str!("reasons.txt").lines();
     let why = all.find(|r| r.starts_with(OFF)).expect("a reason");
     let why = why.split(" | ").nth(1).expect("in words");
     assert!(rows[0].contains(why), "{rows:#?}");
+}
+
+/// The sheet with its table, and more on it.
+fn sheet_with(mark: &str, more: &str) -> Sheet {
+    with(&(plate() + mark + &table(HEADS, &ROWS) + more))
+}
+
+#[test]
+fn a_table_that_says_the_callouts_once_more_takes_no_part_away() {
+    let callout = |y: f64, r: f64, said: &str| {
+        arm(320.0, y, r).replace(&round(320.0, y, r), "") + &text(said, 373.0, y - 3.5)
+    };
+    let both = |ten: &str| callout(210.0, 10.0, ten) + &callout(110.0, 8.0, "2X \\3308 THRU");
+    let part = built(&sheet_with(&origin(), &both("2X \\33010 THRU"))).expect("a part");
+    let volume = part.solid.volume();
+    assert!(is_right(volume), "{volume}");
+    // Another diameter than in the table, and another count, are questions.
+    for ten in ["2X \\33010.2 THRU", "3X \\33010 THRU"] {
+        assert!(built(&sheet_with(&origin(), &both(ten))).is_err(), "{ten}");
+    }
+}
+
+#[test]
+fn a_hole_at_the_origin_without_a_size_is_a_question() {
+    let [x, y] = ORIGIN;
+    let hole = format!("1.2 w {}0.5 w ", round(x, y, 9.0)) + &text("REF \\(0,0\\)", 210.0, 163.0);
+    let why = built(&sheet_with(&hole, "")).err().expect("no part");
+    assert!(why.starts_with("a circle without a size"), "{why}");
+}
+
+#[test]
+fn a_word_in_a_row_marks_its_hole() {
+    let sheet = sheet_with(&origin(), &text("CABLE", 560.0, 264.0));
+    let part = built(&sheet).expect("a part");
+    let (_, rows) = reported(&sheet, StandIn::new(&part.solid));
+    let asks = |r: &&String| r.contains("what does \"CABLE\" mean?");
+    assert_eq!(rows.iter().filter(asks).count(), 1, "{rows:#?}");
 }

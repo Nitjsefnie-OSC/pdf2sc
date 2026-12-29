@@ -26,6 +26,8 @@ mod general;
 mod geometry;
 mod grids;
 mod ground;
+mod hole_cells;
+mod hole_rows;
 mod hole_table;
 mod idle;
 mod join;
@@ -97,7 +99,7 @@ pub use unit_signs::{Says, UnitSigns};
 pub use value::Tolerance;
 
 pub(crate) use asides::asides;
-pub(crate) use hole_table::read;
+pub(crate) use hole_rows::read;
 
 use crate::shapes::Point;
 use std::fmt;

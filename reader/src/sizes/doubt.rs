@@ -110,6 +110,8 @@ pub enum Doubt {
     Taken(String, Taken),
     /// Words in its own text that no part of the size says.
     Left(String),
+    /// What else stands in its row of a table of holes.
+    Row(String),
     /// A note at it is there more often than the size.
     TimesToo(String, u32),
     MoreTexts(usize),
@@ -300,6 +302,10 @@ impl fmt::Display for Doubt {
                 "{t} stands a little away from the number, and is taken as its number of times."
             ),
             Self::Left(t) => write!(f, "In its text also stands {t}, and that is not read."),
+            Self::Row(t) => write!(
+                f,
+                "In its row of the table of holes also stands {t}, and that is not read."
+            ),
             Self::TimesToo(t, n) => {
                 write!(f, "{t} stands near it. Is this size there {n} times too?")
             }

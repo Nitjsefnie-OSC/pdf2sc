@@ -23,16 +23,18 @@ function changeOf(old, d) {
 // Whether the person has said anything about it.
 export const isTouched = (d) => d.confirmed || Boolean(d.corrected_from) || d.read_by.who === "person";
 
+// Where the number stands that this size was read from. A mark of the person has no such place, also when it got the id of one.
+const placeOf = (places, d) => (d.read_by.who === "reader" && places.has(d.id) ? String(boxOf(places.get(d.id))) : null);
+
 // Which size each one was: Map(size -> the old one). A drawing that was turned and read again gives its sizes other ids (#150), so
 // the place of the number says it. Without a place the id says it, but only within one reading or for a mark of the person. An id can
 // also be used again for another mark, so both have to come from the same reader or person.
 function pairsOf(before, now, was, is) {
   const [pairs, free] = [new Map(), new Set(before)];
   const by = ({ read_by: { who, name } }) => String([who, name]);
-  const at = (places, d) => (d.read_by.who === "reader" && places.has(d.id) ? String(boxOf(places.get(d.id))) : null);
   for (const d of now) {
-    const place = at(is, d);
-    const isIt = (old) => (place ? at(was, old) === place : old.id === d.id && (was === is || d.read_by.who === "person"));
+    const place = placeOf(is, d);
+    const isIt = (old) => (place ? placeOf(was, old) === place : old.id === d.id && (was === is || d.read_by.who === "person"));
     const there = [...free].filter((old) => by(old) === by(d) && isIt(old));
     const old = there.find((o) => o.kind === d.kind) ?? there.find((o) => o.id === d.id);
     if (old) pairs.set(d, old);
@@ -58,8 +60,8 @@ export function takeOver(state, before, now, was, is) {
     const more = restOf(old) !== restOf(d, holeOf(d)) || (d.doubtful && !old.doubtful);
     if (same && !more && (old.confirmed || !d.confirmed)) continue;
     const words = changeOf(old, d);
-    const place = was.get(old.id);
-    const size = place && state.sizes.find((s) => s.kind === d.kind && String(s.box) === String(boxOf(place)));
+    const place = placeOf(was, old);
+    const size = place && state.sizes.find((s) => s.kind === d.kind && String(s.box) === place);
     if (more || d.value === null || !size) {
       // A note that was only looked at changes no size; the list asks about such texts by itself.
       if (d.kind !== "note" || !same || more) left.push(words);

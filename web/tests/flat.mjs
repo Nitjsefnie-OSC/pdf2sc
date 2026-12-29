@@ -318,6 +318,10 @@ const groups = {
     const [last, instead] = [hand.at(-1), { ...mark, id: hand.at(-1).id }];
     const deleted = takeOver(state, hand, [...hand.slice(0, -1), instead], places, places);
     assert.deepEqual([deleted.state, deleted.taken, deleted.left.map((words) => words.split(":")[0])], [state, [], ["added", "deleted"]], last.id);
+    // A mark of the person that has the id of a size that was read, then and now: the change is that of the mark, not of the size.
+    const own = { ...mark, id: hand[nine].id, kind: "length", text: "12", value: 12 };
+    const mine = takeOver(fresh, [own], [{ ...own, text: "10", value: 10 }], places, places);
+    assert.deepEqual([mine.state, mine.taken, mine.again, mine.left], [fresh, [], [], ["Length 12, now 10"]]);
     const extra = { ...hand[nine], id: "d99", text: "5", value: 5, confirmed: true };
     for (const [now, want] of [
       [[...hand, extra], ["added: Length 5"]],
@@ -332,7 +336,7 @@ const groups = {
       assert.deepEqual([got.left, got.taken], [want, []]);
       assert.equal(got.state, state, "the list is as it was");
     }
-    return "29 ways back";
+    return "30 ways back";
   },
   // What this reader is not made for is left to the list by hand, and nothing breaks it.
   others: () => {

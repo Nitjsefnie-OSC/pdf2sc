@@ -12,7 +12,7 @@
 **When a circle in another width is a hole**
 
 - Its line is 0.6 to 1.7 times as wide as the outline. Thin lines are about half as wide: they stay lines of the sheet.
-- It lies in the material of a view that has a length, and no edge of the view ends in it.
+- It lies in the material of a view, and no edge of the view ends in it.
 - No other circle has its middle in it or on it. So the round of a thread, a countersink, the line through the middles of some holes, and a circle around a detail are not taken.
 - No line leads to it, or a diameter or a radius stands at it. A number in a circle has a leader.
 

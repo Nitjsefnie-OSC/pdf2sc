@@ -4,28 +4,25 @@
 
 use super::Given;
 use super::frame::without_frame;
-use super::heaps::{Heap, heaps};
+use super::heaps::heaps;
 use super::outer::{Loop, outer_loop};
 use super::page::{Arc, Bounds, Group, MOST, P, TOUCH, View, dist, outlines};
 use super::unplaced::{is_round, own};
-use super::views::at_places;
 use super::windows::crossings;
-use crate::file::Kind;
 
 /// Of the width of the outline. The thin lines of a sheet are about half as wide as its outlines.
 const LEAST: f64 = 0.6;
 
-/// A view of the part, which a length of the sheet stands at.
+/// A view with a closed outline.
 struct Around {
     view: View,
     of: Loop,
 }
 
-fn views(outline: &Group, sizes: &[Given]) -> Vec<Around> {
-    let mut all = heaps(outline);
-    let has_length = |s: &Given, h: &Heap| s.kind == Kind::Length && at_places(s, h);
-    all.retain(|h| sizes.iter().any(|s| has_length(s, h)));
-    let views = all.into_iter().map(|h| View::new(h.lines, &h.arcs));
+fn views(outline: &Group) -> Vec<Around> {
+    let views = heaps(outline)
+        .into_iter()
+        .map(|h| View::new(h.lines, &h.arcs));
     let around = |view: View| {
         let of = outer_loop(&view).ok()?;
         Some(Around { view, of })
@@ -68,7 +65,7 @@ pub fn with_holes(groups: &mut [Group], sizes: &[Given], page: Bounds) {
     if !groups.iter().any(|g| could(g) && whole(g)) {
         return;
     }
-    let views = views(&without_frame(outline, groups, sizes, page).0, sizes);
+    let views = views(&without_frame(outline, groups, sizes, page).0);
     let all: Vec<Arc> = groups.iter().flat_map(|g| &g.arcs).copied().collect();
     // The round of a thread, a countersink or a symbol has another circle about its middle; the line through the middles of
     // some holes has these on it, and a circle around a detail has them in it.

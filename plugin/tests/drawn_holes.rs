@@ -60,6 +60,10 @@ fn circles_in_a_somewhat_thinner_line_are_holes() {
         let file = with(&plate(), width, &holes);
         built(&file, "hole 1 (4 times)");
         assert!(!told(&file).contains(OTHER), "{}", told(&file));
+        // The leader of a size is no reason to leave its hole out.
+        let mut led = file.clone();
+        draw(&mut led, 0.5, "none", &[[180.0, 160.0, 250.0, 200.0]], &[]);
+        built(&led, "hole 1 (4 times)");
         // One more without a size is asked for, not left out.
         let more = [&holes[..], &[circle([300.0, 220.0], 12.0)]].concat();
         asked(&with(&plate(), width, &more), "a circle without a size");
@@ -77,6 +81,12 @@ fn other_circles_in_that_line_are_only_named() {
     }
     // Thin, as the lines of the sizes are.
     built(&with(&d, 0.5, &[circle([300.0, 220.0], 12.0)]), OTHER);
+    // Around a detail, here the corner of a pocket: the pocket is the question, and not the circle.
+    let mut pocket = d.clone();
+    pocket.solid.extend(box_of(250.0, 180.0, 350.0, 260.0));
+    let text = told(&with(&pocket, 1.0, &[circle([250.0, 180.0], 12.0)]));
+    assert!(text.starts_with("The part cannot be built: "), "{text}");
+    assert!(!text.contains("a circle without a size"), "{text}");
     // The number of a piece in its circle, with a leader.
     let mut file = with(&d, 1.0, &[circle([300.0, 220.0], 12.0)]);
     let leader = [[312.0, 220.0, 380.0, 220.0]];
@@ -146,6 +156,7 @@ fn the_two_axes_of_a_sheet_are_passed_over_and_named() {
         vec![level],
         vec![upright],
         vec![level, [260.0, 80.0, 260.0, 240.0]],
+        vec![level, upright, [350.0, 80.0, 350.0, 240.0]],
     ] {
         d.chain = chain;
         asked(&thick(&d), "a middle line where no round is");

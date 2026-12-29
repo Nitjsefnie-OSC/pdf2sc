@@ -31,7 +31,7 @@ from clicks import LIST, Host  # noqa: E402
 from no_part import a_little_off, is_refused  # noqa: E402
 from only_end import goes_through, without_unit  # noqa: E402
 from seats import SEATS  # noqa: E402
-from several import as_drawn, one_part  # noqa: E402
+from several import as_drawn, full_sheet, one_part  # noqa: E402
 from sheets import SHEETS, example, module, one_view, overfull, with_a_wrong_number, with_an_unclear_size, with_more, with_nothing_more  # noqa: E402
 from test_sheet import has_its_holes  # noqa: E402
 from units import INCH, MARK, MEASURE, SHOP, near, the_unit_is_chosen, unit_sheet, volume_and_box  # noqa: E402
@@ -342,6 +342,8 @@ def main(package, scratch, cli="solidcraft-cli"):
             unit_sheet(host, name, plates[pathlib.Path(name).stem])
         elif why is None and name.startswith("assembly/"):
             one_part(host, name)
+        elif why is None and name.startswith("full/"):
+            full_sheet(host, name)
         elif name == PIN:
             the_step_pin(host)
         elif why is None:

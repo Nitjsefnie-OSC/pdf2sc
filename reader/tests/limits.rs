@@ -57,6 +57,45 @@ fn a_form_that_draws_itself_comes_to_an_end() {
     assert_eq!(form("/Next Do /Next Do"), Err(Refusal::TooMuch));
 }
 
+/// What lies on the page is painted, so its forms count like those of the page.
+#[test]
+fn comments_that_draw_too_much() {
+    let read = |comment: &'static str| {
+        let mut sheet = nested(9, 10, "");
+        sheet.content = "10 10 m 200 10 l S".into();
+        sheet.page = comment;
+        sheet.read().map(|page| page.lines.len())
+    };
+    let looks = [
+        "/Annots [<< /Subtype /Stamp /Rect [0 0 9 9] /AP << /N 7 0 R >> >>]",
+        "/Annots [<< /Subtype /Widget /Rect [0 0 9 9] /AS /On /AP << /N << /On 7 0 R >> >> >>]",
+        "/Annots [<< /Subtype /Widget /Rect [0 0 9 9] /AP << /N << /Off 7 0 R >> >> >>]",
+    ];
+    for look in looks {
+        assert_eq!(read(look), Err(Refusal::TooMuch), "{look}");
+    }
+    // One that is hidden is not painted.
+    let hidden = "/Annots [<< /Subtype /Stamp /F 2 /Rect [0 0 9 9] /AP << /N 7 0 R >> >>]";
+    assert_eq!(read(hidden), Ok(1));
+}
+
+/// Letters that nobody sees need their place in memory too.
+#[test]
+fn letters_with_a_clear_fill_count_too() {
+    let read = |state: &str, times: usize| {
+        let row = format!("({}) Tj ", "A".repeat(1000));
+        let sheet = Sheet {
+            resources: "/ExtGState << /Fill << /ca 0 >> >>",
+            ..with(&format!("{state} BT /F1 1 Tf {} ET", row.repeat(times)))
+        };
+        sheet.read().map(|page| page.unseen)
+    };
+    assert_eq!(read("/Fill gs", 10), Ok(1));
+    for state in ["", "/Fill gs"] {
+        assert_eq!(read(state, 101), Err(Refusal::TooMuch), "{state}");
+    }
+}
+
 #[test]
 fn masks_and_patterns_count_too() {
     let read = |resources: &'static str, entries: &str, content: &str| {

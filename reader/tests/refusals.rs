@@ -2,8 +2,10 @@
 
 mod common;
 
-use common::{Sheet, text, with};
+use common::{Sheet, stream, text, with};
+use flate2::{Compression, write::DeflateEncoder};
 use pdf2sc_reader::{Drawing, MOST_BYTES, Refusal};
+use std::io::Write;
 
 fn refused(bytes: Vec<u8>) -> Refusal {
     match Drawing::open(bytes).and_then(|d| d.read(0)) {
@@ -88,6 +90,7 @@ fn each_refusal_is_a_plain_sentence() {
         Refusal::PageSize,
         Refusal::TooMuch,
         Refusal::TooLong,
+        Refusal::Unclear,
         Refusal::Picture,
         Refusal::Empty,
         Refusal::Crowded,
@@ -98,6 +101,64 @@ fn each_refusal_is_a_plain_sentence() {
             "{text}"
         );
     }
+}
+
+/// hayro leaves out all that comes behind a path that it cannot read (#180). A page that only ends in a strange way is whole.
+#[test]
+fn a_page_that_is_damaged_in_the_middle() {
+    let damaged = |content: &str| {
+        let page = with(content).read().expect("a drawing");
+        (page.damaged, page.texts.len())
+    };
+    let word = text("R12", 100.0, 200.0);
+    for bad in ["5 m 9 9 l S", "1e1 5 m 9 9 l S", "5 m 5 m 5 m", "(9 9 l"] {
+        assert_eq!(damaged(&format!("{bad} {word}")), (true, 0), "{bad}");
+    }
+    for good in ["", "5 5 m 9 9 l S", "5 w 1 J unknown", "% words", "7 8"] {
+        assert_eq!(damaged(&format!("{word} {good}")), (false, 1), "{good}");
+    }
+}
+
+/// hayro gives what it could unpack up to the damage, as if that were all.
+#[test]
+fn a_page_whose_packed_content_is_damaged() {
+    let mut out = DeflateEncoder::new(Vec::new(), Compression::best());
+    out.write_all(b"10 10 m 200 10 l S\n").expect("packed");
+    out.flush().expect("packed");
+    let half = out.get_ref().clone();
+    out.write_all(b"10 50 m 200 50 l S\n").expect("packed");
+    let all = out.finish().expect("packed");
+    // A block of a kind that does not exist.
+    let broken = [&half[..], &[0xff]].concat();
+    let page = |data: &[u8]| {
+        let digits: String = data.iter().map(|b| format!("{b:02x}")).collect();
+        let sheet = Sheet {
+            content: digits + ">",
+            content_entries: "/Filter [/ASCIIHexDecode /FlateDecode]",
+            ..Sheet::default()
+        };
+        let page = sheet.read().expect("a drawing");
+        (page.damaged, page.lines.len())
+    };
+    assert_eq!(page(&all), (false, 2));
+    assert_eq!(page(&half), (true, 1), "cut off");
+    assert_eq!(page(&broken), (true, 1), "broken");
+}
+
+#[test]
+fn a_piece_that_cannot_be_unpacked() {
+    let damaged = |digits: &str| {
+        let mut sheet = with("/Form Do");
+        sheet.resources = "/XObject << /Form 7 0 R >>";
+        let entries = "/Type /XObject /Subtype /Form /BBox [0 0 600 400] /Filter /ASCIIHexDecode";
+        sheet.more.push(stream(entries, digits));
+        let form = sheet.read().expect("a drawing").damaged;
+        sheet.content = "10 10 m 200 10 l S".into();
+        sheet.page = "/Contents [3 0 R 7 0 R]";
+        (form, sheet.read().expect("a drawing").damaged)
+    };
+    assert_eq!(damaged("20>"), (false, false));
+    assert_eq!(damaged("no digits>"), (true, true));
 }
 
 /// Files with bytes that were changed, left out or cut off: read or refused, but never a crash. Not compressed, so that

@@ -153,6 +153,18 @@ fn lines_that_may_be_wrong_are_said() {
     assert_eq!(items.iter().filter(|i| i["code"] == "unsure").count(), 1);
 }
 
+/// hayro stops where it cannot read how a path goes on, and says nothing. The text behind it is not in the picture either.
+#[test]
+fn a_page_that_is_damaged_is_said() {
+    let rows = |content: &str| {
+        let report = open(made("", content)).expect("opened").report;
+        let items = report["items"].as_array().expect("items").clone();
+        items.iter().filter(|i| i["code"] == "damaged").count()
+    };
+    assert_eq!(rows("0 0 m 60 40 l S 5 m 9 9 l S 0 0 m 40 60 l S"), 1);
+    assert_eq!(rows("0 0 m 60 40 l S 5 5 m 9 9 l S 0 0 m 40 60 l S"), 0);
+}
+
 #[test]
 fn a_picture_is_refused() {
     let why = open(drawing("scans/pivot.png"))

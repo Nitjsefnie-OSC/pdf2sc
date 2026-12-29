@@ -314,6 +314,28 @@ fn a_hole_of_a_pdf_without_a_word_about_its_depth_goes_through() {
     let text = of_a_pdf(json!("THRU"));
     assert!(text.starts_with("Will be built: "), "{text}");
     assert!(!text.contains(told), "{text}");
+    // A note that nobody can place speaks against it.
+    let text = bored(|f| {
+        f["drawing"]["kind"] = json!("pdf");
+        f["drawing"]["page"]["unit"] = json!("pt");
+        size(f, "Ø20")["words"] = json!(null);
+        let mut note = size(f, "Ø20").clone();
+        for (field, value) in [
+            ("id", json!("d12")),
+            ("key", json!("000000000000000c")),
+            ("kind", json!("note")),
+            ("about", json!("other")),
+            ("name", json!(null)),
+            ("text", json!("BORE DEPTH 5")),
+            ("value", json!(null)),
+            ("unit", json!(null)),
+            ("points", json!([[620, 330]])),
+        ] {
+            note[field] = value;
+        }
+        sizes(f).push(note);
+    });
+    assert!(text.contains("stands \"BORE DEPTH 5\""), "{text}");
     for words in ["BLIND", "COUNTERBORE", "NOT THRU"] {
         let text = of_a_pdf(json!(words));
         assert!(

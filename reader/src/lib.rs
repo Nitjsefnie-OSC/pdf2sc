@@ -7,6 +7,7 @@ mod clip;
 mod comments;
 mod enlarge;
 mod numbered;
+mod packed;
 mod page;
 #[cfg(feature = "picture")]
 pub mod picture;
@@ -49,6 +50,8 @@ pub enum Refusal {
     PageSize,
     TooMuch,
     TooLong,
+    /// Nobody can say before how long a part of it becomes.
+    Unclear,
     Picture,
     Empty,
     /// The lines and texts are there, but no size is looked for.
@@ -66,7 +69,12 @@ impl fmt::Display for Refusal {
             Self::NoPage => "it has no page",
             Self::PageSize => "its page has no size that can be used",
             Self::TooMuch => "the page has more lines or texts than a drawing of one part",
-            Self::TooLong => "a part of it is longer than 256 MB when it is unpacked",
+            Self::TooLong => {
+                "a part of it is longer than 256 MB when it is unpacked, or its parts together take too long"
+            }
+            Self::Unclear => {
+                "it does not say plainly how a part of it is packed. Save it again with another program, and open that"
+            }
             Self::Picture => {
                 "the page is a scan or a photo. Only a PDF that a CAD program saved can be opened so far"
             }
@@ -77,6 +85,15 @@ impl fmt::Display for Refusal {
 }
 
 impl std::error::Error for Refusal {}
+
+impl From<unpack::Unmeasured> for Refusal {
+    fn from(why: unpack::Unmeasured) -> Self {
+        match why {
+            unpack::Unmeasured::TooLong => Self::TooLong,
+            unpack::Unmeasured::Unclear => Self::Unclear,
+        }
+    }
+}
 
 /// How many points of 1/72 inch one unit of the page is; `None` when what the page says is no such number.
 fn unit(page: &PdfPage<'_>) -> Option<f32> {
@@ -97,14 +114,16 @@ impl Drawing {
         if bytes.len() as u64 > MOST_BYTES {
             return Err(Refusal::TooLarge);
         }
-        unpack::check(&bytes).map_err(|_| Refusal::TooLong)?;
+        packed::check(&bytes)?;
         let pdf = Pdf::new(bytes).map_err(|why| match why {
             LoadPdfError::Decryption(_) => Refusal::Password,
             LoadPdfError::Invalid => Refusal::NoPdf,
         })?;
+        let mut work = unpack::MOST_WORK;
         for object in pdf.objects() {
             if let Object::Stream(part) = object {
-                unpack::length(&part, unpack::MOST_UNPACKED).map_err(|_| Refusal::TooLong)?;
+                let found = packed::measure(&part, unpack::MOST_UNPACKED)?;
+                work = work.checked_sub(found.work).ok_or(Refusal::TooLong)?;
             }
         }
         Ok(Self { pdf })
@@ -114,7 +133,8 @@ impl Drawing {
         self.pdf.pages().len()
     }
 
-    fn page(&self, number: usize) -> Result<&PdfPage<'_>, Refusal> {
+    /// Also whether it is damaged, so that a part of it is missing.
+    fn page(&self, number: usize) -> Result<(&PdfPage<'_>, bool), Refusal> {
         let page = self.pdf.pages().get(number).ok_or(Refusal::NoPage)?;
         let (width, height) = page.render_dimensions();
         let unit = unit(page).ok_or(Refusal::PageSize)?;
@@ -122,13 +142,13 @@ impl Drawing {
         if !fits(width) || !fits(height) {
             return Err(Refusal::PageSize);
         }
-        work::check(page).map_err(|_| Refusal::TooMuch)?;
-        Ok(page)
+        let damaged = work::check(page).map_err(|_| Refusal::TooMuch)?;
+        Ok((page, damaged))
     }
 
     /// All that a person sees on page `number` (from 0), or why it is no drawing that can be read.
     pub fn read(&self, number: usize) -> Result<Page, Refusal> {
-        let page = self.page(number)?;
+        let (page, damaged) = self.page(number)?;
         let (width, height) = page.render_dimensions();
         let (width, height) = (f64::from(width), f64::from(height));
         let font_missing = Arc::new(AtomicBool::new(false));
@@ -153,6 +173,7 @@ impl Drawing {
         // Not before: the rules for lines and letters are for the units that the page was drawn in.
         out.enlarge(unit(page).map_or(1.0, f64::from));
         out.font_missing = font_missing.load(Ordering::Relaxed);
+        out.damaged = damaged;
         if out.too_much {
             return Err(Refusal::TooMuch);
         }

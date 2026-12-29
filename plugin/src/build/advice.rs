@@ -110,7 +110,7 @@ pub fn advice(rule: &str) -> &'static str {
             "Which places have it? Mark the size at each of them on the web page."
         }
         MIDDLE => {
-            "The builder takes only the middle of the whole view, when the two sides lie evenly about it. Look at the word on the drawing. When another middle is meant, take the word out of what stands beside the size on the web page, and mark there how far one side is from an edge."
+            "The builder takes only the middle of the whole view, when the two sides lie evenly about it; on a flat part also a hole there, when the length goes to it from an edge. Look at the word on the drawing. When another middle is meant, take the word out of what stands beside the size on the web page, and mark there how far one side is from an edge."
         }
         EITHER => {
             "Which hole has this thread? Mark the one without a size as a diameter on the web page: with the drill when it has the thread, else with its own size."

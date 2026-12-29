@@ -55,6 +55,8 @@ pub struct Page {
     pub unsure: usize,
     /// A font could not be read: texts can be missing.
     pub font_missing: bool,
+    /// The page is damaged at one place, and what is drawn behind it is missing, here and in the picture.
+    pub damaged: bool,
     pub(crate) too_much: bool,
     rows: Rows,
     numbered: Numbered,
@@ -66,8 +68,8 @@ pub struct Page {
     /// Of each marked content: does it stand on a layer whose rule hayro may not know?
     layers: Vec<bool>,
     row: Option<(Run, Pen)>,
-    /// Where the first letter of the last text that was filled stands: its outline follows as a second text.
-    filled: Option<(Affine, usize)>,
+    /// Where the first letter of the last text that was filled stands, and how it is seen: its outline follows as a second text.
+    filled: Option<(Affine, usize, Sight)>,
 }
 
 fn pen(props: &StrokeProps, transform: Affine) -> Pen {
@@ -88,12 +90,6 @@ fn pen(props: &StrokeProps, transform: Affine) -> Pen {
             _ => "chain",
         },
     }
-}
-
-/// About how many lines a run counts for: a curve has eight steps.
-fn lines_of(run: &Run) -> usize {
-    let bent = run.bent.iter().filter(|b| **b).count();
-    run.bent.len() - bent + bent.div_ceil(8)
 }
 
 /// Nobody sees what is painted with a color that lets all through.
@@ -214,9 +210,9 @@ impl Page {
             if let Some(pen) = pen {
                 // A line on the edge is seen with half of its width.
                 let half = pen.width / 2.0 + 0.01;
-                let mut left = lines_of(&run);
+                let mut left = run.lines();
                 for piece in clip::seen(&run, clip.inflate(half, half)) {
-                    left = left.saturating_sub(lines_of(&piece));
+                    left = left.saturating_sub(piece.lines());
                     self.stroke(piece, pen.clone());
                     drawn = true;
                 }
@@ -280,23 +276,30 @@ impl<'a> Device<'a> for Page {
         if self.too_much {
             return;
         }
-        // Letters with a fill and an outline come twice, one after the other.
-        let first = run
-            .glyphs()
-            .first()
-            .map(|g| (props.transform * g.transform(), run.glyphs().len()));
-        let outline = matches!(mode, DrawMode::Stroke(_)) && self.filled.take() == first;
-        self.filled = match mode {
-            DrawMode::Fill(_) => first,
-            _ => None,
-        };
-        if outline {
-            return;
-        }
         let whole = match mode {
             DrawMode::Invisible => Sight::Hidden,
             _ => self.sight(&props),
         };
+        // Letters with a fill and an outline come twice, one after the other. The fill can be the one that nobody sees.
+        let first = run.glyphs().first().map(|g| {
+            let at = props.transform * g.transform();
+            (at, run.glyphs().len(), whole)
+        });
+        let before = self.filled.take();
+        if matches!(mode, DrawMode::Stroke(_))
+            && let Some((at, letters, fill)) = before
+            && first.is_some_and(|f| (f.0, f.1) == (at, letters))
+        {
+            if fill <= whole {
+                return;
+            }
+            self.rows.forget();
+        }
+        self.rows.release();
+        let is_fill = matches!(mode, DrawMode::Fill(_));
+        if is_fill {
+            self.filled = first;
+        }
         for glyph in run.glyphs() {
             let text = match glyph.as_unicode() {
                 Some(BfString::Char(c)) => of_file(c).to_string(),
@@ -331,7 +334,11 @@ impl<'a> Device<'a> for Page {
                 continue;
             }
             let sight = whole.max(letter.through(self.clip()));
-            self.rows.add(letter, sight);
+            if is_fill && whole == Sight::Hidden {
+                self.rows.hold(letter);
+            } else {
+                self.rows.add(letter, sight);
+            }
         }
         self.too_much = self.is_too_much();
     }

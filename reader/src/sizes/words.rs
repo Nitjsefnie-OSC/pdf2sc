@@ -9,6 +9,7 @@ use super::dates::is_date;
 use super::doubt::{Doubt, Word};
 use super::letters::{readable, strange, tidy, upper};
 use super::measure::{BEHIND, NUMBER, SIGN, UNIT, ZERO, limits_form, size};
+use super::odd::Odd;
 use super::pattern::{Found, patterns};
 use super::reading::{About, Reading, Sort};
 use super::run::Run;
@@ -34,6 +35,8 @@ patterns! {
     BORE_SIGN = new(r"[⌴⌵] ?");
     IN_SQUARE = new(r"^\[ ?([^\[\]]*?) ?\]$");
     NO_LETTERS = new(r"^[^A-Za-z]{{2,20}}$");
+    /// m6 is the fit of a shaft, or a thread.
+    SMALL = new(r"^m\d{{1,2}}$");
     LAST_X = new(r" ?[Xx×]$");
     BLANKS = new(r"\s+");
     LEAD_SIGN = new(r"^([+-]) ");
@@ -273,6 +276,9 @@ fn parts(r: &Run, text: &str, unit: Option<Unit>, head: &str) -> Vec<Reading> {
             read.count = thread.count;
             read.range = thread.range.is_some();
             read.doubts = thread.doubts;
+            if SMALL.is(text) {
+                read.doubt(Doubt::Odd(Odd::SmallLetter));
+            }
             return vec![read];
         }
     }

@@ -8,11 +8,6 @@ unmarked | inch | 1/4-20 UNC-2B LEFT HAND ¦ #4-40 UNC L.H. ¦ #10-24 UNC-2B L.H
 unmarked | inch | 5/16-18 UNC-2B L.H. ¦ 1/2-13 UNC LH ¦ 5/16-18 UNC LEFT HAND ¦ 1/4-20 UNC LH ¦ 1/4-20 UNC-LH ¦ 3/8-16 UNC-2A-LH
 unmarked | mm | M16 LH ¦ M4 LH ¦ M10 LH ¦ M6 LH ¦ M12 LH
 
-== m6 is a fit or a thread
-why: The small letter is the fit of a shaft, the large one a thread. The reader makes all letters large before it looks.
-repair: words.rs (parts): a doubt when the drawing has a small m and no pitch.
-unmarked | mm | m6
-
 == ISO 2768 without its class says nothing
 why: The numbers depend on its class, and the text names none (decision 56). It is taken as a full statement.
 repair: statement.rs (standard): without a letter it goes to the questions of the general tolerance.

@@ -60,6 +60,15 @@ A whole number has no decimals and counts as exact, as before: 3 x 33 is not 100
 
 The part goes by the total, and the part of the chain that was rounded most follows from the others. This stands under "Assumed", and the total has a mark. Two sizes for one place that differ, however little, stay a question.
 
+## Marks a little off
+
+[Decided](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8198681222): marks that are 0.1 points off do not stop a right sheet.
+
+- A length whose two marks were not level to 0.05 points was taken as one that runs up the page, so nothing lay at its ends ("no outlines that the sizes belong to"). Now it runs across when the marks are level to 0.3 points and farther apart across than up, as the places of the part had it already (`way_of` in `page.rs`).
+- Three marks on a short arc give a circle that is far off when they are a little off. When this circle fits no round, the size belongs to the only arc that carries all three marks. When two arcs do, it stays a question.
+
+How far the marks of real PDFs are off is not counted; 0.1 points is the number of the decision.
+
 ## What it finds
 
 `plugin/importer/src/sane` changes one thing at a time on 33 made-up sheets (17, and 16 of them again at a quarter of the scale), the same cases each time: 1568 wrong ones and 923 right ones. It goes from the sizes and lines on, without a PDF, so what the reader itself doubts is not counted.
@@ -84,10 +93,14 @@ Each cell is before / after. "Named": no part or a mark, and the wrong size is a
 |---|---|---|---|---|
 | sizes rounded to 1, 2 or 3 decimals | 468 | 14 / 2 | 10 / 22 | 444 / 444 |
 | a tolerance at each size | 99 | 0 / 0 | 0 / 0 | 99 / 99 |
-| marks up to 0.1 points off | 264 | 28 / 28 | 0 / 0 | 236 / 236 |
+| marks up to 0.1 points off | 264 | 28 / 0 | 0 / 0 | 236 / 264 |
 | one hole not to scale, and the sheet says so | 92 | 68 / 0 | 0 / 0 | 24 / 92 |
 
 One hole of each sheet called `NTS` beside its size, 46 cases: a part each time, with a mark at that size and at no other. With one of the other sizes wrong as well, 799 cases: 771 named, 9 found, 18 harmless, 1 without a mark at the wrong size. That one is a pin with three sizes. When one of them is not to scale and another is wrong, nothing is left that could contradict it.
+
+The 1568 wrong ones once more, with all marks up to 0.1 points off as well: 1287 named, 4 found, 28 harmless, 1 without a mark, which is the same one as with exact marks. Of the 248 with a size missing, none is without a mark.
+
+False alarms, which are the right sheets that are stopped: 98 before the three decisions, 2 now. Both are plates with holes, drawn at 9 points for a mm with sizes to one decimal: the lines are more exact than the sizes.
 
 ## What it cannot find
 
@@ -99,5 +112,4 @@ One hole of each sheet called `NTS` beside its size, 46 cases: a part each time,
 
 ## Open for the owner
 
-1. **Marks that are 0.1 points off** stop 28 of 264 right sheets, 26 of them round parts ("no outlines that the sizes belong to"). This was so before. How exact the marks of real PDFs are has to be counted first.
-2. **A chain of whole numbers.** Read to the letter, one of the last digit for each member is 1 mm for a whole number, so 3 x 33 = 100 would be a rounded chain. It is still refused. Shall it stay so?
+1. **A chain of whole numbers.** Read to the letter, one of the last digit for each member is 1 mm for a whole number, so 3 x 33 = 100 would be a rounded chain. It is still refused. Shall it stay so?

@@ -5,7 +5,7 @@
 
 use super::lack::Open;
 use super::num::{Num, sizes_in};
-use super::page::{Arc, P, View, dist, near};
+use super::page::{Arc, P, View, dist, near, way_of};
 use super::sides::{place_on, runs};
 use super::{Gap, Given, Res, Stop, measured, stop};
 use crate::file::Kind;
@@ -160,7 +160,7 @@ impl<'a> Solver<'a> {
             if solver.aslant(s)? {
                 continue;
             }
-            let k = usize::from(!near(p[1], q[1], 0.3));
+            let k = way_of(p, q);
             let view = solver
                 .view_of(p, q, k)
                 .ok_or_else(|| stop("a length that belongs to no view", &s.name()))?;

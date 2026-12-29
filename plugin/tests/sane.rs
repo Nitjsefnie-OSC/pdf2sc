@@ -137,3 +137,16 @@ fn what_no_rounding_explains_is_still_a_question() {
         assert!(why.rule.starts_with("sizes that"), "{}", why.rule);
     }
 }
+
+/// Marks of a length that are not quite level are still those of a length across (#301).
+#[test]
+fn marks_a_little_off_do_not_hide_the_outlines() {
+    let mut drawing = steps([20.0, 30.0, 50.0], 100.0);
+    for size in drawing["dimensions"].as_array_mut().unwrap() {
+        for (k, by) in [(0, 0.09), (1, -0.1)] {
+            let at = size["points"][1][k].as_f64().unwrap();
+            size["points"][1][k] = json!(at + by);
+        }
+    }
+    assert!(plan(&file(drawing)).is_ok());
+}

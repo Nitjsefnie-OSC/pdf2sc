@@ -5,6 +5,7 @@
 mod blame;
 mod declared;
 mod faults;
+mod marks_off;
 mod right;
 mod sheets;
 
@@ -183,8 +184,6 @@ fn a_right_sheet_is_not_stopped() {
         let most = match kind {
             // 0.05 mm at 9 points for a mm: the lines are more exact than the sizes.
             ("rounded", _, "Stopped") => 2,
-            // Open: docs/decisions/301-sanity.md.
-            ("marks a little off", _, "Stopped") => 15,
             // A chain that adds up only nearly.
             ("rounded", _, "Asked") => 11,
             (_, _, "Quiet") => usize::MAX,

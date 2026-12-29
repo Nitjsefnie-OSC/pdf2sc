@@ -8,7 +8,7 @@ use super::frame::{place, without_frame};
 use super::given::{Turn, groups};
 use super::heaps::{Heap, heaps, line_up, numbered};
 use super::one_width;
-use super::page::{Arc, Group, Line, MOST, P, bounds, dist, near, outlines};
+use super::page::{Arc, Group, Line, MOST, P, bounds, dist, near, outlines, way_of};
 use super::scale::on_part;
 use super::{Given, Res, Stop, stop};
 use crate::file::{About, Dimension, File, Kind};
@@ -127,7 +127,7 @@ pub(super) fn gap(a: &[f64; 4], b: &[f64; 4]) -> f64 {
 pub fn at_places(s: &Given, shape: &Heap) -> bool {
     match s.points.as_slice() {
         &[p, q] => {
-            let k = usize::from(!near(p[1], q[1], 0.05));
+            let k = way_of(p, q);
             let mut spots: Vec<P> = shape.lines.iter().flat_map(|l| [l.0, l.1]).collect();
             for c in &shape.arcs {
                 spots.push(c.centre);

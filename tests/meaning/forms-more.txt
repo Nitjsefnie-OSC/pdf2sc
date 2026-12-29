@@ -106,8 +106,8 @@ R{o} | both | size | rad {o} | asked | a letter for a digit
 {FINISH;SURFACE FINISH;FINISH:} {32;63;125;250} | inch | none | - | ignored | how smooth
 {HRC;RC;Rc;ROCKWELL C} {58-62;45-50;60;32;55 - 60} | both | none | - | ignored | wiki-rockwell
 {58-62;45-50;60;32}{ ;}{HRC;HRB;RC} | both | none | - | ignored | wiki-rockwell
-{WEIGHT;WT.;WEIGHT:} {s} {LBS;LB;KG;} | both | none | - | ignored | a weight
-{s} {LBS;LB;LBS.;KG;kg;OZ} | both | none | - | ignored | a weight
+{WEIGHT;WT.;WEIGHT:} {W} {LBS;LB;KG;} | both | none | - | ignored | a weight
+{W} {LBS;LB;LBS.;KG;kg;OZ} | both | none | - | ignored | a weight
 {QTY;QTY:;QTY.;QUANTITY} {n} | both | none | - | ignored | how many parts to make
 {n} {REQD;REQ'D;REQUIRED;OFF} | both | none | - | ignored | how many parts to make
 {ITEM;NOTE;SEE NOTE;STEP;OP;ZONE} {n} | both | none | - | ignored | a number of something else

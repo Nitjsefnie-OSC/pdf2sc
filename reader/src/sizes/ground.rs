@@ -14,9 +14,19 @@ pub enum Shape {
     Arc(usize),
 }
 
+/// How a straight line is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ink {
+    Full,
+    Dash,
+    /// Long and short pieces, as of a centre line.
+    Chain,
+}
+
 pub struct Line {
     pub ends: [Point; 2],
     pub dash: bool,
+    pub ink: Ink,
 }
 
 #[derive(Clone)]
@@ -127,8 +137,13 @@ impl Ground {
                 } else {
                     [b, a]
                 };
-                let dash = pen.as_ref().is_some_and(|p| p.dash != "none");
-                Some(Line { ends, dash })
+                let ink = match pen.as_ref().map(|p| p.dash) {
+                    None | Some("none") => Ink::Full,
+                    Some("chain") => Ink::Chain,
+                    Some(_) => Ink::Dash,
+                };
+                let dash = ink != Ink::Full;
+                Some(Line { ends, dash, ink })
             })
             .collect();
         lines.sort_by(|k, l| order(&k.ends.concat(), &l.ends.concat()).then(k.dash.cmp(&l.dash)));

@@ -24,6 +24,7 @@ use super::own::of_sheet;
 use super::pairs::pairs_of;
 use super::places::{Placed, at_lines, in_views, place};
 use super::reading::{Reading, Sort};
+use super::round_or_flat::{Around, round_or_flat};
 use super::run::{Run, runs_of};
 use super::scale::{Lines, lengths_say, weigh};
 use super::second::second_units;
@@ -351,6 +352,8 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         sizes.push(size);
         at.push(round_at);
     }
+    let around = Around::new(&ground, &drawn, &runs, &notes);
+    round_or_flat(&mut sizes, &items, &got, &around);
     count_circles(&mut sizes, &at, &drawn.circles);
     order(&mut sizes);
     let general = general_of(&runs, &sheet.others, &units, &sizes, &notes);

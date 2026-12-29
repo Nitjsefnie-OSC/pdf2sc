@@ -94,6 +94,8 @@ pub enum Doubt {
     OnlyFits,
     Pushed,
     NoSign,
+    /// No sign stands before a number across a view, and the part can be round there (#301).
+    LengthOrDiameter,
     /// The letter n is read as Ø, and no circle shows that it is.
     LetterN,
     /// The file does not name this sign: only its shape tells it, and nothing on the sheet confirms it.
@@ -181,6 +183,9 @@ impl Doubt {
             }
             Self::Pushed => "Another number stands at this line too, and has no line now.",
             Self::NoSign => "The line leads to a circle, but no Ø or R stands before the number.",
+            Self::LengthOrDiameter => {
+                "No Ø stands before this number, but the part can be round here. Look whether it is a length or a diameter."
+            }
             Self::LetterN => {
                 "No circle shows that the letter n is the sign Ø here. Look whether that is meant."
             }

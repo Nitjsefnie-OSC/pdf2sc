@@ -61,7 +61,7 @@ fn circle_of(place: &Place, drawn: &Drawn) -> Option<(Circle, Point)> {
 }
 
 /// The two ends of a length, three points on a circle, or the corner of an angle with a point on each side; none when they are not all on this page.
-fn points_of(kind: Kind, place: &Place, drawn: &Drawn, ground: &Ground) -> Vec<Point> {
+pub fn points_of(kind: Kind, place: &Place, drawn: &Drawn, ground: &Ground) -> Vec<Point> {
     let points = if let Some(turn) = place.turn {
         vec![turn.centre, turn.tips[0], turn.tips[1]]
     } else if kind == Kind::Length {

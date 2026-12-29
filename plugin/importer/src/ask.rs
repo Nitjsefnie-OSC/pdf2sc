@@ -73,6 +73,7 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::OddSign => "what sign stands before it?",
         Doubt::CrossedBar => "is it a fraction?",
         Doubt::TwoSigns | Doubt::NoSign => "is it a diameter or a radius?",
+        Doubt::LengthOrDiameter => "is it a length or a diameter?",
         Doubt::DrillNumber => "is it a size, a drill number or a count?",
         Doubt::MaybeLimits(_) => "are the numbers beside it its limits?",
         Doubt::TwoSides(_) => "which number beside it is its other limit?",

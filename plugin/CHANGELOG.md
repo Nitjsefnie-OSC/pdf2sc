@@ -33,6 +33,7 @@ The part of a version is also the text of its release. Before a version is tagge
 - The mark of a doubtful size is now "?? check this:", so it is seen in the narrow column of the parameters. The Filter `check` finds it as before.
 - The form of a PDF has its fields in an order that belongs together, with names that say when to use them. If you ticked **Remember these options** before, the thickness, the flat plate and the line that does not fit are not filled in the first time: SolidCraft forgets them, because their internal names are new.
 - The report says one thing in each row, with the rest under **Details**; many sizes with the same question are one row with their count. For a flat plate it says whether to type the thickness or to leave it empty. A line that does not fit is named by its view as in the browser, and sizes that differ only by rounding are no longer called wrong.
+- A length without a typed name is called after what it measures on the part, such as `hole_2_from_left` or `depth_at_front`, and no longer `length_7` ([#154](https://github.com/mkinney/pdf2sc/issues/154)). Parameters that are in your design already keep their names.
 
 ## 0.1.0 - 2026-12-27
 

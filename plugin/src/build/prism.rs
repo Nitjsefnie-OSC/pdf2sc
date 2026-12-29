@@ -184,6 +184,7 @@ pub fn prism<'a>(
     hidden_too(&part.solver, &part.loops, &floors, &open, &threads)?;
     part.solver.all_reached()?;
     draft.tolerated = script.tolerated.into_iter().collect();
+    part.solver.name_lengths(&mut draft, false);
     draft.steps = script.steps;
     Ok((draft, section))
 }

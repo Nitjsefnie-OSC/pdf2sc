@@ -3,6 +3,7 @@
 //! (#167). This library knows nothing of SolidCraft, so that the web page and a command line tool can use it.
 //! Provenance: original code on the public interface of hayro-interpret (MIT or Apache-2.0).
 
+mod by_color;
 mod clip;
 mod comments;
 mod enlarge;
@@ -12,6 +13,7 @@ mod opaque;
 mod own_letters;
 mod packed;
 mod page;
+mod page_sizes;
 mod pen;
 #[cfg(feature = "picture")]
 pub mod picture;

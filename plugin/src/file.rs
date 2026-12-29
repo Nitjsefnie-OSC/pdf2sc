@@ -3,7 +3,7 @@
 
 pub use crate::fields::{New, given};
 use crate::fields::{maybe, nothing};
-pub use crate::title_and_views::{Along, LinesUp, TitleBlock, View, ViewKind};
+pub use crate::file_views::{Along, LinesUp, View, ViewKind};
 use crate::unusable::Unusable;
 use crate::whole_sheet::Assumed;
 use crate::with_picture::{WITH_PICTURE, has_picture, too_large};
@@ -96,6 +96,9 @@ pub struct File {
     /// The sizes that were seen on the sheet and left out, because no number or no line was found. Never in a file.
     #[serde(skip)]
     pub unusable: Vec<Unusable>,
+    /// All whole lines are equally wide on the sheet, and the importer has made some thinner for their color alone. Never in a file.
+    #[serde(skip)]
+    pub by_color: bool,
 }
 
 #[derive(Clone, Deserialize)]
@@ -198,6 +201,21 @@ pub struct Scale {
     pub to: [f64; 2],
     pub distance: f64,
     pub text: String,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TitleBlock {
+    #[serde(deserialize_with = "given")]
+    pub part_name: Option<String>,
+    #[serde(deserialize_with = "given")]
+    pub drawing_number: Option<String>,
+    #[serde(deserialize_with = "given")]
+    pub revision: Option<String>,
+    #[serde(deserialize_with = "given")]
+    pub material: Option<String>,
+    #[serde(deserialize_with = "given")]
+    pub scale: Option<String>,
 }
 
 #[derive(Deserialize, Serialize, Clone, Copy, PartialEq, Eq, Debug)]

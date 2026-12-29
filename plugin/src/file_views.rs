@@ -1,23 +1,8 @@
-//! The fields of the title block and of the views in a file of dimensions.
-//! Provenance: original code after docs/format.md of this repository.
+//! The views in a file of dimensions, as a person has named them.
+//! Provenance: original code after docs/format.md and the schemas in format/ of this repository.
 
-use crate::file::given;
+use crate::fields::given;
 use serde::Deserialize;
-
-#[derive(Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct TitleBlock {
-    #[serde(deserialize_with = "given")]
-    pub part_name: Option<String>,
-    #[serde(deserialize_with = "given")]
-    pub drawing_number: Option<String>,
-    #[serde(deserialize_with = "given")]
-    pub revision: Option<String>,
-    #[serde(deserialize_with = "given")]
-    pub material: Option<String>,
-    #[serde(deserialize_with = "given")]
-    pub scale: Option<String>,
-}
 
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "lowercase")]

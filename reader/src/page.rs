@@ -34,6 +34,8 @@ pub struct Page {
     /// One without a pen was drawn as a thin filled box.
     pub lines: Vec<([Point; 2], Option<Pen>)>,
     pub arcs: Vec<(Arc, Pen)>,
+    /// Only their color says which lines are thinner than the edges (by_color.rs).
+    pub by_color: bool,
     pub fills: Vec<Vec<Point>>,
     /// The boxes of small filled shapes with too many corners to be kept: a letter that is drawn is one.
     pub blots: Vec<[f64; 4]>,
@@ -90,24 +92,6 @@ impl Page {
             layers: vec![doubtful],
             ..Self::default()
         }
-    }
-
-    /// The sizes of the page, its unit, its scale and its title block, each with what is doubtful about it.
-    pub fn sizes(&self) -> Result<crate::sizes::Sizes, crate::Refusal> {
-        crate::sizes::read(self, None)
-    }
-
-    /// The same when a person has chosen the unit.
-    pub fn sizes_in(
-        &self,
-        unit: Option<crate::sizes::Unit>,
-    ) -> Result<crate::sizes::Sizes, crate::Refusal> {
-        crate::sizes::read(self, unit)
-    }
-
-    /// What stands on the sheet and is in none of its `sizes`, in sentences for the person.
-    pub fn asides(&self, sizes: &crate::sizes::Sizes) -> Vec<crate::sizes::Aside> {
-        crate::sizes::asides(self, sizes)
     }
 
     pub(crate) fn finish(&mut self) {
@@ -255,7 +239,7 @@ impl<'a> Device<'a> for Page {
             self.draw(
                 run,
                 fill,
-                stroke.map(|s| Pen::of(s, props.transform)),
+                stroke.map(|s| Pen::of(s, props.transform, &props.paint)),
                 sight,
             );
         }

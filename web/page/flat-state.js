@@ -229,8 +229,8 @@ export function inOneLine(state, pairs, same) {
   return { ...state, sames: [...state.sames, ...pairs.map(({ axis, a, b }, i) => ({ id: `l${by}-${i + 1}`, axis, a, b, same, by }))] };
 }
 export const notInOneLine = (state, by) => ({ ...state, odd: false, sames: state.sames.filter((s) => s.by !== by) });
-// Takes back what the person said about a size.
-export function forget(state, id) {
+// Takes back what the person said about a size. `more`: what stays of it, for a number that is asked again.
+export function forget(state, id, more = {}) {
   if (id.startsWith("n")) return drop(state, id);
-  return change(state, id, { ...state.sizes.find((s) => s.id === id).was, person: false, seen: false, changed: false, value: null, text: null, first: null });
+  return change(state, id, { ...state.sizes.find((s) => s.id === id).was, person: false, seen: false, changed: false, value: null, text: null, first: null, ...more });
 }

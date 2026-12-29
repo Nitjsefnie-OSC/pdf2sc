@@ -4,57 +4,9 @@
 
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { png } from "./files.mjs";
+import { asked, byHand, canGet, entered, focus, look, open, other, pngOf, pressed, row, rows, saved, texts, toList, way } from "./flat-hands.mjs";
 import { HOLES, paint, PLATE } from "./flat-paint.mjs";
 import { fits, sleep, test } from "./hands.mjs";
-
-const pngOf = ({ w, h, g }) => {
-  const rows = Buffer.alloc((w + 1) * h);
-  for (let y = 0; y < h; y += 1) rows.set(g.subarray(y * w, (y + 1) * w), y * (w + 1) + 1);
-  return png(w, h, rows);
-};
-const other = (by) => ({ ...PLATE, sizes: PLATE.sizes.map(by).filter(Boolean) });
-// A picture with numbers only does not prove which way is up, so the page asks (decision 5); words such as THRU prove it.
-const open = async (h, part, asks = true) => {
-  await h.choose(await h.file("part.png", pngOf(paint(part).pic)));
-  if (asks) {
-    await h.until(`${h.id("way")}.open`, 130_000);
-    await h.click("way-yes");
-  }
-  await h.until(`!${h.id("work")}.hidden && !${h.id("view")}.inert && !${h.id("way")}.open`, 130_000);
-  assert.equal(await h.run(`${h.id("flat-check")}.hidden`), false, "the step Check is there");
-};
-const rows = (h) => h.run(`[...document.querySelectorAll("#flat-list button")].map((b) => [...b.children].map((s) => s.textContent).join(" | "))`);
-const way = (h) => h.run(`document.querySelector("#path-steps [aria-current]").textContent`);
-const pressed = (h, words) => h.run(`[...document.querySelectorAll("#flat-choices button")].find((b) => b.textContent === ${JSON.stringify(words)}).click()`);
-const asked = async (h) => ((await h.run(`${h.id("flat-ask")}.hidden`)) ? null : h.text("flat-question"));
-const entered = async (h, text) => {
-  await h.type("flat-value", text);
-  await h.run(`${h.id("flat-form")}.requestSubmit()`);
-};
-const row = (h, text) => h.run(`[...document.querySelectorAll("#flat-list button")].find((b) => b.textContent.startsWith(${JSON.stringify(text)})).click()`);
-const focus = (h) => h.run("document.activeElement.id");
-const canGet = (h) => h.run(`${h.id("flat-ok")}.checkVisibility()`);
-// Looks at the sizes one by one, as long as nothing else is asked: how many there were.
-const look = async (h) => {
-  let n = 0;
-  while (/Compare each digit with the picture\./.test((await asked(h)) ?? "")) {
-    assert.equal(await h.run(`document.querySelectorAll("#flat-piece canvas").length`), 1, "the piece of the picture stands beside it");
-    assert.equal(await canGet(h), false, "one button for the next step");
-    await pressed(h, "Yes, this is right");
-    assert.match(await focus(h), /^flat-(question|sum)$/, "the keys go on at what is new");
-    n += 1;
-    assert.ok(n < 40);
-  }
-  return n;
-};
-// The file that the browser has just saved.
-const saved = async (h) => {
-  const name = await h.text("flat-name");
-  assert.match(name, /^part-[0-9a-z]{5}\.pdf2sc\.json$/);
-  return JSON.parse(await h.downloaded(name));
-};
-const texts = ({ dimensions }) => dimensions.map((d) => d.text).sort();
 
 async function whole(h) {
   assert.match(await way(h), /Open/);
@@ -97,7 +49,7 @@ async function whole(h) {
   assert.ok(file.dimensions.every((d) => d.confirmed));
   assert.deepEqual([file.drawing.unit, file.drawing.kind, file.drawing.file_name, file.drawing.lines[0].lines.length], ["mm", "png", null, 8]);
   assert.match(await way(h), /Get the part/);
-  assert.match(await h.text("flat-part"), /SolidCraft.*Sizes from a drawing.*Build the part/s);
+  assert.match(await h.text("flat-part"), /The plugin 0\.1\.0 cannot.*SolidCraft makes.*Sizes from a drawing.*Build the part/s);
   await h.picture("3-part");
   await fits(h, "the step Get the part");
 
@@ -187,29 +139,13 @@ await test("a flat part by hand", {}, async (h) => {
   assert.match(await way(h), /Open/);
 });
 
-// In step 2 of the way by hand: opens the row with this value, types into one field, and confirms it.
-const byHand = async (h, value, field, text) => {
-  await h.click("to-2");
-  await h.run(`[...document.querySelectorAll("#list .row")].find((b) => b.querySelector(".v").textContent === ${JSON.stringify(value)}).click()`);
-  await h.until(`!${h.id("dimension")}.hidden`);
-  await h.type(field, text);
-  await h.click("add");
-  await sleep(100);
-};
-const toList = async (h) => {
-  await h.click("to-3");
-  await sleep(100);
-  await h.click("to-list");
-  await sleep(100);
-};
 async function handAndBack(h) {
   await open(h, PLATE);
   await look(h);
   await h.type("flat-thick", "10");
   await h.click("flat-hand");
-  await h.until(`${h.id("ask")}.open`);
-  await h.click("ask-yes");
   await sleep(100);
+  assert.equal(await h.run(`${h.id("ask")}.open`), false, "the answers stay in the list, so nothing is asked (#150)");
   // The list says 9 and the person has agreed; corrected by hand, it is 8 in the list and in the file.
   await byHand(h, "9 mm", "value", "8");
   await toList(h);
@@ -368,7 +304,7 @@ await test("a flat part with a number that is typed and not taken", {}, async (h
   await h.until(`!${h.id("work")}.hidden && !${h.id("view")}.inert`, 130_000);
   await h.click("to-3");
   await h.until(`${h.id("for-part")}.textContent.startsWith("The SolidCraft plugin can build this part. ")`);
-  assert.match(await h.text("for-part"), /To change a size, press it in step 2\./);
+  assert.match(await h.text("for-part"), / The plugin 0\.1\.0 cannot build a part from a picture yet.*To change a size, press it in step 2\./);
   assert.doesNotMatch(await h.text("step-3"), /no place on the drawing|Mark the place/);
   await h.picture("2-again");
   if (!(await h.run(`${h.id("to-list")}.hidden`))) {

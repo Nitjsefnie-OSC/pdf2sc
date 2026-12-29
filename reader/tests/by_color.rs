@@ -73,13 +73,28 @@ fn a_color_that_says_nothing_changes_nothing() {
     assert_eq!(widths(&all, RED), [1.0]);
 }
 
-/// The part and its sizes in black: the other color is that of the frame, or also of middle lines that are in line with some marks.
+/// Middle lines that are drawn whole in the color of the sizes stand at marks too, but they are no edges.
+#[test]
+fn middle_lines_in_the_color_of_the_sizes_are_no_edges() {
+    let cross = |x: u32| format!("{x} 190 m {x} 181 l S {x} 190 m {x} 199 l S\n");
+    let red = "0.6 0 0 RG\n";
+    let all = sheet(&format!("{red}{}{}{}", cross(60), cross(260), cross(340)));
+    assert_eq!(widths(&all, RED), [0.5]);
+    assert_eq!(widths(&all, BLACK), [1.0]);
+}
+
+/// The part and its sizes in black: the other color is that of the frame, or also of middle lines or a table in line with some marks.
 #[test]
 fn another_color_that_is_not_that_of_the_edges_changes_nothing() {
     let sizes = two() + &length("80", 60.0, 100.0, 160.0);
     let frame = "0 0 1 RG 10 10 580 380 re S\n";
     let middles = "60 240 m 60 300 l S 260 240 m 260 300 l S 340 240 m 340 300 l S\n";
-    for blue in [frame.to_string(), format!("{frame}{middles}")] {
+    let table = "60 240 200 30 re S\n";
+    for blue in [
+        frame.to_string(),
+        format!("{frame}{middles}"),
+        format!("{frame}{table}"),
+    ] {
         let all = with(&format!("{sizes}{VIEWS}{blue}"));
         assert_eq!(widths(&all, BLACK), [1.0], "{blue}");
         assert_eq!(widths(&all, BLUE), [1.0], "{blue}");

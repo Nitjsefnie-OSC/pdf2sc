@@ -17,6 +17,8 @@ const EDGES: usize = 3;
 /// Points: how far a mark is from the line that it stands at, and how far an extension line goes on behind it.
 const AT: f64 = 0.3;
 const GOES_ON: f64 = 10.0;
+/// More lines at the marks than this are no drawing of a simple part, and nobody looks through them.
+const MOST: usize = 2000;
 /// Points: how far a dimension line lies beside the marks of its size, and how far it goes on behind them.
 const BESIDE: f64 = 0.6;
 const BEHIND: f64 = 30.0;
@@ -111,23 +113,52 @@ impl Page {
         (*most >= ENOUGH && others * OTHERS <= *most).then_some(*color)
     }
 
+    /// Does each end of this line meet another one of its color that goes elsewhere? So do edges. The end of a middle line, or of an
+    /// extension line at the view, meets none.
+    fn is_joined(&self, line: [Point; 2], color: Color) -> bool {
+        let [a, b] = line;
+        let long = distance(a, b);
+        let off =
+            |e: Point| ((b[0] - a[0]) * (e[1] - a[1]) - (b[1] - a[1]) * (e[0] - a[0])).abs() / long;
+        let is_its = |pen: &Pen| pen.dash == "none" && pen.color == Some(color);
+        line.iter().all(|end| {
+            let mut lines = self.lines.iter();
+            let mut arcs = self.arcs.iter();
+            lines.any(|([p, q], pen)| {
+                let on = distance(*p, *end) + distance(*q, *end) < distance(*p, *q) + AT;
+                on && pen.as_ref().is_some_and(is_its) && off(*p).max(off(*q)) > BESIDE
+            }) || arcs.any(|(arc, pen)| {
+                (distance(arc.centre, *end) - arc.radius).abs() < BESIDE && is_its(pen)
+            })
+        })
+    }
+
     /// Do the sizes lead to edges in other colors, and hardly ever to one in this color? A frame, a logo or the middle lines can
     /// have a color of their own on a sheet that draws the part and its sizes in one.
     fn has_edges_beside(&self, color: Color, sizes: &Sizes) -> bool {
         let marks = marks(sizes);
-        let (mut own, mut others) = (0, 0);
-        for mark in &marks {
-            let edges = self.lines.iter().filter_map(|(line, pen)| {
-                let pen = pen.as_ref().filter(|p| p.dash == "none")?;
-                let its = pen.color.filter(|c| !is_pale(*c))?;
-                let is_edge = mark.is_in_line(*line) && !marks.iter().any(|m| m.is_led_to(*line));
-                is_edge.then_some(its == color)
-            });
-            let edges: BTreeSet<bool> = edges.collect();
-            own += usize::from(edges.contains(&true));
-            others += usize::from(edges.contains(&false));
+        let at_marks = self.lines.iter().filter_map(|(line, pen)| {
+            let pen = pen.as_ref().filter(|p| p.dash == "none")?;
+            let its = pen.color.filter(|c| !is_pale(*c))?;
+            let is_there = marks.iter().any(|m| m.is_in_line(*line));
+            is_there.then_some((*line, its))
+        });
+        let mut edges: Vec<([Point; 2], Color)> = at_marks.take(MOST + 1).collect();
+        if edges.len() > MOST {
+            return false;
         }
-        others >= EDGES && own * OTHERS <= others
+        edges.retain(|(line, its)| {
+            !marks.iter().any(|m| m.is_led_to(*line)) && self.is_joined(*line, *its)
+        });
+        let many = |own: bool| {
+            let is_at = |m: &&Mark| {
+                let mut edges = edges.iter().filter(|e| (e.1 == color) == own);
+                edges.any(|e| m.is_in_line(e.0))
+            };
+            marks.iter().filter(is_at).count()
+        };
+        let others = many(false);
+        others >= EDGES && many(true) * OTHERS <= others
     }
 
     /// Makes the lines of the sizes thinner than the edges when only the color tells them apart, and the dashed lines too.

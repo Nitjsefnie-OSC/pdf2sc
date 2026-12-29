@@ -4,6 +4,7 @@
 use super::all_through::{Note as AllThrough, is_meant, note as all_through};
 use super::angles::Angles;
 use super::counts::counts;
+use super::dashes::put_together;
 use super::deep::depth_of;
 use super::flat::{is_thickness, slack};
 use super::num::plain;
@@ -186,7 +187,9 @@ pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
             });
         }
     }
+    // A dash that is drawn twice touches its double, and no gap would be found.
     out.iter_mut().for_each(once);
+    put_together(&mut out);
     out.iter_mut().for_each(whole_rounds);
     out
 }

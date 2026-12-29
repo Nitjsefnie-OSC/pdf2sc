@@ -99,14 +99,6 @@ asked | inch | #21 DRILL THRU ¦ #25 DRILL ¦ #43 DRILL THRU ¦ #30 DRILL ¦ #43
 asked | inch | F (.257) DRILL ¦ I (.272) DRILL ¦ U (.368) DRILL ¦ Q (.332) DRILL ¦ #7 DRILL ¦ #7 (.201) DRILL ¦ DRILL #30 ¦ #21 DRILL ↧.50
 asked | inch | 2X #36 DRILL
 
-== A drill or a reamer with THROUGH, a dash or a count
-why: cut reads DRILL and REAM, and the rest of the text is then no size.
-repair: words.rs (cut): the dash before a count goes, and THROUGH as above.
-marked | inch | .406 REAM THROUGH ¦ 1/4 DRILL THROUGH ¦ 0.332 REAM THROUGH ¦ 13/64 REAM THROUGH ¦ 9/32 DRILL THROUGH ¦ DRILL .406 THROUGH
-marked | inch | REAM .250 THROUGH ¦ DRILL 1/4 THROUGH ¦ REAM .266 THROUGH ¦ DRILL 9/32 THROUGH ¦ REAM .406 THROUGH
-marked | mm | 6.6 DRILL THROUGH ¦ 3.3 REAM THROUGH ¦ 4,2 DRILL THROUGH ¦ 4,2 REAM THROUGH ¦ 5.5 REAM THROUGH ¦ REAM 4.5 THROUGH ¦ DRILL 4.5 THROUGH
-marked | mm | REAM 6.6 THROUGH ¦ DRILL 6.0 THROUGH
-
 == The radius at the floor of a counterbore
 why: ⌴ Ø.72 ↧ .30 R.04 is usual in one row. The R behind the depth hides the depth.
 repair: words.rs: DEPTH takes a radius behind the depth, and it becomes a size of its own.

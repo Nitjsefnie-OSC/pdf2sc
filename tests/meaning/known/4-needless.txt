@@ -1,13 +1,5 @@
 # The reader has the right value, but it marks or asks where a machinist does not. Some of these marks can be wanted: then the answer in the table has to change, and a person decides that.
 
-== DRILL, REAM and BORE as the sign of a diameter
-why: The words can mean nothing else, but each such hole gets the mark that a word says it is a diameter.
-repair: words.rs (cut): no doubt when the number is a decimal or a fraction. For a whole number it stays.
-marked | inch | 9/32 REAM THRU ¦ .406 DRILL THRU ¦ 1/4 REAM THRU ¦ 9/32 DRILL THRU ¦ .266 REAM THRU ¦ REAM .201 THRU ¦ DRILL .250 THRU
-marked | inch | REAM .250 THRU ¦ DRILL .406 THRU ¦ REAM 13/64 THRU ¦ DRILL 1/4 THRU ¦ 1/4 DRILL THRU
-marked | mm | 4.5 REAM THRU ¦ 4,2 DRILL THRU ¦ 8.4 REAM THRU ¦ 8.4 DRILL THRU ¦ 3.3 REAM THRU ¦ 6.0 DRILL THRU ¦ DRILL 3.3 THRU ¦ REAM 4.5 THRU
-marked | mm | DRILL 6.6 THRU ¦ REAM 6.0 THRU
-
 == Ten times or ten by
 why: 3X .500 without a second size. The mark comes at each such row because nothing is drawn here: only a drawing can show that it is a count and no slot of 3 by .500.
 repair: none in the reader. The check against the drawing in finish.rs (times) and times.rs stays: without it 2X 10 at a slot of 2 by 10 is a count without a mark (reader/tests/counts.rs). A person decides whether the table should want the mark.

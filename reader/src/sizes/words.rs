@@ -156,12 +156,18 @@ fn cut(r: &Run, text: &str, unit: Option<Unit>) -> Option<Reading> {
     let of_hole = matches!(main.sort, Sort::Length | Sort::Diameter);
     main.value.filter(|_| of_hole)?;
     let said = part(text, word.start(), word.end());
-    if main.sort == Sort::Length {
+    // DRILL says more than THRU does: the hole is round, and nothing is open.
+    let thru = Doubt::ByWord("THRU".into());
+    let by_thru = main.doubts.contains(&thru);
+    main.doubts.retain(|d| *d != thru);
+    if main.sort == Sort::Length || by_thru {
         // 7 DRILL can also be the number of a drill, or how many.
         if WHOLE.is(&main.text) && unit != Some(Unit::Mm) {
             main.doubt(Doubt::ByWord(said.clone()));
             main.doubt(Doubt::DrillNumber);
         }
+    }
+    if main.sort == Sort::Length {
         main.text.insert(0, 'Ø');
     }
     main.sort = Sort::Diameter;

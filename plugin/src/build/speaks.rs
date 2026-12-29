@@ -10,16 +10,21 @@ const BEGIN: [&str; 10] = [
 /// These say it only beside a number, or alone: a DEEP GROOVE BEARING is no depth.
 const BESIDE: [&str; 3] = ["DEEP", "DP", "TIEF"];
 
-/// Whether it says of a hole that it does not go through: `NOT THRU`, `DO NOT DRILL .50 THRU`. A comma or a full stop ends what
-/// NOT is about, but not the point of a number. `beside`: these are the words beside a size. The reader puts a comma between two
-/// texts there, so that no comma ends it.
+/// Whether it says of a hole that it does not go through: `NOT THRU`, `DO NOT DRILL .50 THRU`. In a note a comma or a full stop
+/// ends what NOT is about, but not the point of a number. `beside`: these are the words beside a size. The reader joins them from
+/// several texts, in its own order and with signs of its own between them, so NOT and THRU anywhere in them say it.
 pub fn says_not_through(text: &str, beside: bool) -> bool {
-    let all: Vec<char> = text.to_uppercase().chars().collect();
+    let upper = text.to_uppercase();
+    if beside {
+        let has = |word: &str| upper.split(|c: char| !c.is_alphabetic()).any(|w| w == word);
+        return has("NOT") && (has("THRU") || has("THROUGH"));
+    }
+    let all: Vec<char> = upper.chars().collect();
     let digit = |i: Option<usize>| i.and_then(|i| all.get(i)).is_some_and(char::is_ascii_digit);
     let ends = |i: usize| match all[i] {
         ';' | '\n' => true,
         '.' => !digit(i.checked_sub(1)) && !digit(Some(i + 1)),
-        ',' => !beside && !digit(Some(i + 1)),
+        ',' => !digit(Some(i + 1)),
         _ => false,
     };
     let (mut word, mut not) = (String::new(), false);

@@ -169,8 +169,18 @@ fn an_edge_with_a_gap_is_named_also_when_a_size_is_marked_at_its_end() {
         [300.0, 184.0, 300.0, 340.0],
         // It goes on a little beyond the plate.
         [300.0, 180.0, 300.0, 342.0],
+        // It goes on in line with the length that is marked at its end, and with a gap there.
+        [300.0, 180.0, 104.0, 180.0],
+        [295.0, 180.0, 100.0, 180.0],
     ] {
         built(&plate_with(&outline, &sizes, &[edge]), NAMED);
+    }
+    // The same behind a mark of an upright length.
+    let mut upright = sizes.clone();
+    upright[3] = down(20.0, 100.0, 180.0, 300.0);
+    built(&plate_with(&outline, &upright, &[]), "");
+    for edge in [[300.0, 180.0, 300.0, 336.0], [300.0, 185.0, 300.0, 340.0]] {
+        built(&plate_with(&outline, &upright, &[edge]), NAMED);
     }
 }
 

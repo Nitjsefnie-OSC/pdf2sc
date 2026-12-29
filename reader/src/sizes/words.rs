@@ -69,6 +69,7 @@ pub fn sign_before(text: &str, next: &str) -> bool {
 pub fn lone_letters(runs: &mut [Run]) {
     let beside = |r: &Run, o: &Run| {
         o.has_digit()
+            && !BEGINS_LETTER.is(&o.text)
             && o.along[0] * r.along[0] + o.along[1] * r.along[1] > 0.999
             && (o.x0 - r.x1).max(r.x0 - o.x1) < 2.0 * r.size
             && (o.y - r.y).abs() < 2.5 * r.size

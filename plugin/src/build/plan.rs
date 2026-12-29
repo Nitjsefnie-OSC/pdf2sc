@@ -5,6 +5,7 @@
 use super::across::across;
 use super::alike::level;
 use super::aside::said_aside;
+use super::axis_holes::{either, side_of, turned_with_holes};
 use super::beside::beside_the_views;
 use super::beyond::no_line_beyond;
 use super::chamfers::{Said, chamfers};
@@ -29,7 +30,7 @@ use super::sheet::{Marked, Section, Sheet};
 use super::sides::toward;
 use super::steps::Step;
 use super::threads::Tap;
-use super::turned::{hatching, turned, turned_roles, turned_view, without_marks};
+use super::turned::{hatching, turned_roles, without_marks};
 use super::unplaced::placed;
 use super::unseen::no_word_against;
 use super::unused::{each_depth_used, left_out};
@@ -121,7 +122,7 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
         let per_mm = scale(d).map(|by| 1.0 / by);
         return flat_plan(file, chosen, &all, per_mm);
     }
-    match made(file, chosen, first, &turn, all.clone()) {
+    match either(&all, |all| made(file, chosen, first, &turn, all)) {
         // Without any size for reference it would be the same again, and a list of missing sizes asks many times.
         Err(why) if all.aside.is_empty() => Err(why),
         Err(why) if [NO_SIZE, COUNT, EITHER, MIDDLE, WHICH].contains(&why.rule.as_str()) => {
@@ -181,7 +182,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let (mut views, marks): (Vec<_>, Vec<_>) = views.into_iter().map(without_marks).unzip();
     left.small += marks.iter().sum::<usize>();
     // What the person calls a flat plate is no turned part, though one without holes looks like it.
-    let side = turned_view(&views).filter(|_| file.plate.is_none());
+    let side = side_of(&views, all.beside_axis)?.filter(|_| file.plate.is_none());
     // Only a part from one view needs the thickness said: elsewhere a view shows it, and it belongs to a place there.
     if let Some(s) = all
         .thick
@@ -228,7 +229,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
                 at: 0.0,
             });
             threads_inside(&all.threads, &views, i, by, &mut sizes, &mut assumed)?;
-            let draft = turned(groups, &views, i, &sizes, &edges.edges);
+            let draft = turned_with_holes(groups, &views, i, &sizes, &edges.edges);
             let lacks = |why| with_lack(hint(why), file, turn, &views, &all, side);
             (draft.map_err(lacks)?, section)
         }

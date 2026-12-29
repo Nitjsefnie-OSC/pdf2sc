@@ -30,7 +30,7 @@ struct Left {
     calls: usize,
     /// What the filters read and give on the way, which can be much more than what is drawn.
     work: usize,
-    /// Something that is drawn is damaged, and hayro leaves out all that comes behind the damage.
+    /// Something that is drawn is damaged or missing, and hayro leaves it out, or all that comes behind the damage.
     damaged: bool,
 }
 
@@ -42,13 +42,16 @@ pub fn check(page: &Page<'_>) -> Result<bool, Unmeasured> {
         work: MOST_WORK,
         damaged: false,
     };
-    // Before `page_stream`, which unpacks them all.
+    // Before `page_stream`, which unpacks them all, and leaves out a piece that is not in the file.
     if let Some(one) = page.raw().get::<Stream<'_>>(CONTENTS) {
         left.take(&one)?;
     } else if let Some(several) = page.raw().get::<Array<'_>>(CONTENTS) {
+        let mut found = 0;
         for one in several.filter_iter::<Stream<'_>>() {
             left.take(&one)?;
+            found += 1;
         }
+        left.damaged |= found < several.raw_iter().count();
     }
     let resources = page.resources();
     left.walk(page.page_stream().unwrap_or_default(), resources, 0)?;
@@ -102,13 +105,14 @@ impl Left {
         while let Some(op) = ops.next() {
             match op {
                 TypedInstruction::Fallback(name) => ended = **name == *END.trim_ascii(),
-                TypedInstruction::XObject(name) => {
-                    if let Some(form) = resources.get_x_object(name.0)
-                        && form.dict().get::<Name<'_>>(SUBTYPE).as_deref() == Some(FORM)
-                    {
-                        self.form(&form, resources, deep)?;
+                TypedInstruction::XObject(name) => match resources.get_x_object(name.0) {
+                    Some(form) => {
+                        if form.dict().get::<Name<'_>>(SUBTYPE).as_deref() == Some(FORM) {
+                            self.form(&form, resources, deep)?;
+                        }
                     }
-                }
+                    None => self.damaged = true,
+                },
                 TypedInstruction::SetGraphicsState(name) => {
                     let mask = resources
                         .get_ext_g_state(name.0)

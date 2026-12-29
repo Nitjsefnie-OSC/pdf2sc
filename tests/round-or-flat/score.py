@@ -47,13 +47,16 @@ def untidy(folder, seeds, unsigned):
         drawn.View.words = lambda self, one: drawn.number(self.value(one), self.part.unit, self.look)
 
     truth = {}
-    for part in make.PARTS:
-        for style in make.STYLES:
-            for seed in range(seeds):
+    pairs = [(part, style) for part in make.PARTS for style in make.STYLES if make.fits(part, style)]
+    for part, style in pairs:
+        for seed in range(seeds):
+            # The program reads lines, and no pictures.
+            if not make.looks(style, make.Luck(make.sheet_name(part, style, seed)))["picture"]:
                 path = make.write(folder, part, style, seed)
                 labels = json.loads(path.with_suffix(".labels.json").read_text(encoding="utf-8"))["sizes"]
                 middle = lambda b: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]
-                truth[path.stem] = [{**{k: one[k] for k in ("kind", "text", "value")}, "at": middle(one["box"])} for one in labels if one["kind"] != "depth"]
+                truth[path.stem] = [{**{k: one[k] for k in ("kind", "text", "value")}, "at": middle(one["box"])} for one in labels
+                                    if one["kind"] in ("length", "diameter") and one["value"] is not None]
     return truth
 
 

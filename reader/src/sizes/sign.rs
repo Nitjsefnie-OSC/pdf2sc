@@ -190,7 +190,9 @@ fn name(lines: &[Stroke], rounds: &[Ring], base: f64, em: f64) -> Sign {
             }
         };
         let ((d0, u0), (d1, u1)) = (ends(p), ends(q));
-        if distance(d0, d1) < 0.12 * em && distance(u0, u1) > 0.3 * em {
+        // With one side much longer it is the mark of a surface (#301).
+        let is_even = p.long.min(q.long) > 0.65 * p.long.max(q.long);
+        if distance(d0, d1) < 0.12 * em && distance(u0, u1) > 0.3 * em && is_even {
             return Sign::Known('⌵');
         }
     }
@@ -220,7 +222,15 @@ fn upright(flat: &[&Bar], steep: &[&Bar], slant: &[&Bar], base: f64, em: f64) ->
             (flat.len() == 1 && (flat[0].middle[1] - low).abs() < 0.1 * em).then_some('⟂')
         }
         ([one], 2, []) => (one.middle[1] < base + 0.4 * em).then_some('⌴'),
-        ([_, _], 2, []) => Some('□'),
+        // The strokes of a # go on over each other (#301).
+        ([p, q], 2, []) => {
+            let wide = (s.middle[0] - steep[1].middle[0]).abs();
+            let high = (p.middle[1] - q.middle[1]).abs();
+            let is_side = |b: &&&Bar, long: f64| (b.long - long).abs() < 0.2 * em;
+            let is_closed =
+                flat.iter().all(|b| is_side(&b, wide)) && steep.iter().all(|b| is_side(&b, high));
+            is_closed.then_some('□')
+        }
         ([top], 1, [p, q]) => {
             let down = [p, q].iter().all(|o| (o.foot() - low).abs() < 0.1 * em);
             (top.middle[1] > s.middle[1] && s.long > 0.45 * em && down).then_some('↧')

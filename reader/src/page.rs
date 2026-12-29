@@ -6,6 +6,7 @@ use crate::clip;
 use crate::comments::Comment;
 use crate::numbered::{Numbered, of_file};
 use crate::opaque::Opaque;
+use crate::own_letters::OwnLetters;
 use crate::pen::Pen;
 use crate::shapes::{self, Arc, Found, Point, Run, distance};
 use crate::sight::{Letter, Rows, Sight, Text};
@@ -56,6 +57,7 @@ pub struct Page {
     pub(crate) too_much: bool,
     rows: Rows,
     numbered: Numbered,
+    own_letters: OwnLetters,
     clips: Vec<Rect>,
     /// How many lines and shapes nobody sees. They count for the limit too.
     hidden: usize,
@@ -289,7 +291,9 @@ impl<'a> Device<'a> for Page {
                 None => match &**glyph {
                     Glyph::Outline(g) => {
                         let font = g.identifier().font_key();
-                        self.numbered.add(font, g.glyph_id().to_u32()).to_string()
+                        let own = self.own_letters.letter(g);
+                        own.unwrap_or_else(|| self.numbered.add(font, g.glyph_id().to_u32()))
+                            .to_string()
                     }
                     Glyph::Type3(_) => "\u{fffd}".into(),
                 },

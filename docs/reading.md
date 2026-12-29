@@ -74,6 +74,8 @@ At the end the page goes through all texts of the drawing once more: each one is
 
 ## Hidden texts
 
+A PDF can also write its texts without saying which letter a shape is. The Rust library then knows Ø, ⌴, ⌵ and ↧ by the shape that the font paints, and other letters by the font's own table; what neither says stays a `�` ([when](decisions/188-letters-of-the-font.md)).
+
 A PDF can hold texts that nobody sees: on a layer that is off, as for the other unit or another language, or invisible ones. They are not read, and neither is a text outside of its clip path. For a clip path the page takes the box around it, so a text in a corner that a round path cuts away is still read. A text of which only a part is inside is doubtful. When a text is drawn in pieces, each piece is measured against its own clip path, so a text whose letters each have one is read. A text in a font without widths is never left out for its clip path. A visible text at the same place stays: the page finds each letter again in the order in which the file draws it, not by its place.
 
 In a few files that is not certain, for example when an equal text stands outside of the page, or when a part of one text is hidden. Then the text stays, step 1 names it, and its size is doubtful and needs a look of its own. `web/tests/layers.mjs` tries this.

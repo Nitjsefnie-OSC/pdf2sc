@@ -276,6 +276,13 @@ await test("the thickness is typed first, and then the unit is changed (#215)", 
     assert.equal(await field(), text);
     await unit("mm");
   }
+  for (const [text, from, mm] of [["10", "mm", "10"], ["10", "inch", "254"], ["254", "inch", "6451.6"]]) { // the same text in another unit
+    await h.type("flat-thick", "");
+    await unit(from);
+    await h.type("flat-thick", text);
+    for (const to of ["inch", "mm"]) await unit(to);
+    assert.equal(await field(), mm);
+  }
   // The unit is changed in the steps by hand: the list says it when the person comes back.
   await h.type("flat-thick", "10");
   await h.click("flat-hand");

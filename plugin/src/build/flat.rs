@@ -26,7 +26,7 @@ pub const THICKNESS: &str = "thickness";
 /// Another name, such as "web thickness", can mean only a piece of the part.
 static NAMES: LazyLock<Vec<String>> = LazyLock::new(|| {
     let names = include_str!("../../../format/thickness-names.json");
-    serde_json::from_str(names).expect("its names")
+    serde_json::from_str(names).unwrap_or_default()
 });
 /// Such lines are no flat part, however thick somebody says that it is (answers.rs).
 pub const NOT_ONE_OUTLINE: &str = "an outline that is not one closed line of straight edges";

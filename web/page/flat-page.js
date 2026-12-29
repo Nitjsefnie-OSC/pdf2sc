@@ -52,7 +52,7 @@ function toUnit(unit) {
   const [old, text, { value }] = [it.state.unit, $("flat-thick").value.trim(), thick()];
   it.state = { ...it.state, unit };
   if (unit === old || !value || it.drawn) return "";
-  if (it.typed?.text !== text) it.typed = { kind: "length", text, value, unit: old, tolerance: null };
+  if (it.typed?.text !== text || it.typed.unit !== old) it.typed = { kind: "length", text, value, unit: old, tolerance: null };
   const told = inUnit(it.typed, unit);
   $("flat-thick").value = it.typed.text;
   return told;

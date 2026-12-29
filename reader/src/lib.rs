@@ -54,6 +54,8 @@ pub enum Refusal {
     Password,
     NoPage,
     PageSize,
+    /// One that is drawn beside the lines.
+    PictureOnPage,
     TooMuch,
     TooLong,
     /// Nobody can say before how long a part of it becomes.
@@ -76,6 +78,9 @@ impl fmt::Display for Refusal {
             }
             Self::NoPage => "it has no page",
             Self::PageSize => "its page has no size that can be used",
+            Self::PictureOnPage => {
+                "a picture on the page has too many pixels. Save the PDF again with a smaller one, and open that"
+            }
             Self::TooMuch => "the page has more lines or texts than a drawing of one part",
             Self::TooLong => {
                 "a part of it is too long when it is unpacked, or its parts together take too long"
@@ -152,8 +157,18 @@ impl Drawing {
         self.pdf.pages().len()
     }
 
-    /// Also whether it is damaged, so that a part of it is missing.
-    fn page(&self, number: usize) -> Result<(&PdfPage<'_>, bool), Refusal> {
+    /// A page that can be painted.
+    #[cfg(feature = "picture")]
+    fn page(&self, number: usize) -> Result<(&PdfPage<'_>, work::Found), Refusal> {
+        let (page, found) = self.checked(number)?;
+        if found.large_picture {
+            return Err(Refusal::PictureOnPage);
+        }
+        Ok((page, found))
+    }
+
+    /// Also what is wrong with it.
+    fn checked(&self, number: usize) -> Result<(&PdfPage<'_>, work::Found), Refusal> {
         let page = self.pdf.pages().get(number).ok_or(Refusal::NoPage)?;
         let (width, height) = page.render_dimensions();
         let unit = unit(page).ok_or(Refusal::PageSize)?;
@@ -161,13 +176,14 @@ impl Drawing {
         if !fits(width) || !fits(height) {
             return Err(Refusal::PageSize);
         }
-        let damaged = work::check(page).map_err(|_| Refusal::TooMuch)?;
-        Ok((page, damaged || self.damaged))
+        let mut found = work::check(page).map_err(|_| Refusal::TooMuch)?;
+        found.damaged |= self.damaged;
+        Ok((page, found))
     }
 
     /// All that a person sees on page `number` (from 0), or why it is no drawing that can be read.
     pub fn read(&self, number: usize) -> Result<Page, Refusal> {
-        let (page, damaged) = self.page(number)?;
+        let (page, found) = self.checked(number)?;
         let (width, height) = page.render_dimensions();
         let (width, height) = (f64::from(width), f64::from(height));
         let font_missing = Arc::new(AtomicBool::new(false));
@@ -200,7 +216,7 @@ impl Drawing {
         // Not before: the rules for lines and letters are for the units that the page was drawn in.
         out.enlarge(unit(page).map_or(1.0, f64::from));
         out.font_missing = font_missing.load(Ordering::Relaxed);
-        out.damaged = damaged;
+        out.damaged = found.damaged;
         if out.too_much {
             return Err(Refusal::TooMuch);
         }
@@ -210,6 +226,10 @@ impl Drawing {
             } else {
                 Refusal::Empty
             });
+        }
+        // Not before: of a page that is only a scan, that is what has to be said.
+        if found.large_picture {
+            return Err(Refusal::PictureOnPage);
         }
         Ok(out)
     }

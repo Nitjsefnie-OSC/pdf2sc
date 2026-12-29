@@ -169,7 +169,7 @@ fn stopped(asked: &Asked, file: &mut File, why: &Stop) -> Value {
                 return asks;
             }
         }
-        First::Reason => {}
+        First::Reason | First::Nothing => {}
     }
     let names = |all: &[usize]| {
         let all: Vec<String> = all.iter().map(|i| called(file, *i)).collect();

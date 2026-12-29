@@ -15,6 +15,8 @@ mod boss_tests;
 #[cfg(test)]
 mod both_tests;
 #[cfg(test)]
+mod by_shape_tests;
+#[cfg(test)]
 mod choice_tests;
 pub mod compare;
 #[cfg(target_arch = "wasm32")]

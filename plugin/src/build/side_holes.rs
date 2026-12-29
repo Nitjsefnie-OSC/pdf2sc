@@ -308,11 +308,11 @@ fn find(views: &[View], groups: &[Group], sizes: &Sizes, scale: Option<f64>) -> 
             [] if side_only => return Err(stop(SIDE_ONLY, &name)),
             [] => continue,
         };
-        // A note that points at a circle too, or at nothing, can be the one of a hole that has its size.
+        // A note that points at a circle or its walls too, or at nothing, can be the one of a hole that has its size.
         let to_circle = leads_to_circle(&ctx, &note.points);
         let sure = !pointed.is_empty() && !shown && !to_circle;
         let sized = with_size(&sizes.used, note, tap).filter(|_| !sure);
-        if pointed.is_empty() && to_circle && sized.is_none() {
+        if pointed.is_empty() && (to_circle || shown) && sized.is_none() {
             continue;
         }
         if !note.confirmed {

@@ -242,6 +242,21 @@ fn a_note_that_can_be_the_one_of_a_hole_with_its_size_is_a_question() {
 }
 
 #[test]
+fn a_note_at_the_walls_of_a_circle_does_not_drill_a_side_hole() {
+    // Ø5 counts for two circles and the note for one, so it is not the one of their size. It is none of the side hole either.
+    let mut d = beside_a_sized_hole();
+    d.arcs.push([140.0, 180.0, 7.5, 0.0, TAU]);
+    d.sizes.push(across(13.3333, 100.0, 140.0, 100.0));
+    let size = d.sizes.iter().position(|s| s.kind == "diameter").unwrap();
+    d.sizes[size] = d.sizes[size].clone().times(2);
+    d.notes.push(("M6 THRU", "thread", [470.0, 180.0]));
+    asked(
+        &d.file(),
+        "dashed lines that no round and no outline explains",
+    );
+}
+
+#[test]
 fn what_only_its_size_gives_to_a_side_hole_is_said() {
     let words = "belongs to the only hole without a size that it fits, seen only from the side";
     let said = |d: &Drawing| after(&told(&d.file()), "Assumed: ").to_string();

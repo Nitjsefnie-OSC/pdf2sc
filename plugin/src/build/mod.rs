@@ -9,6 +9,7 @@ mod across;
 pub mod advice;
 pub mod alike;
 pub mod all_through;
+pub mod angles;
 pub mod aside;
 pub mod behind;
 pub mod bent;

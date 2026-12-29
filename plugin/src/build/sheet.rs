@@ -146,6 +146,8 @@ impl Sheet {
                 let k = usize::from(!near(p[1], q[1], 0.3));
                 Some(Marked::Length(s.size, s.value, k, [p[k], q[k]]))
             }
+            // Nothing in the built part is measured by it, and its marks lie on no round.
+            (Kind::Angle, _) => None,
             (kind, points) => {
                 let (c, r) = circle(points)?;
                 Some(match kind {

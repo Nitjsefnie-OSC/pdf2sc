@@ -141,7 +141,9 @@ pub fn advice(rule: &str) -> &'static str {
         ONE_OF_MORE => {
             "Do all of them have this size? If so, write on the web page how many times it is there. If not, mark the size of each one."
         }
-        ANGLE => "The builder goes by lengths and rounds only.",
+        ANGLE => {
+            "The builder goes by lengths and rounds, and compares an angle with them when they give both of its sides. When the shape is clear without it, say on the web page that it is only for reference."
+        }
         "a corner without a size" | "a hole without a place" => {
             "Open the drawing on the web page again: the page asks for what is missing."
         }

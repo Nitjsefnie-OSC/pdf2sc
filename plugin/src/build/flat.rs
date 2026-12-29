@@ -73,7 +73,7 @@ fn corners_of(group: &Group) -> Option<Vec<P>> {
 }
 
 /// Half of the last decimal that the drawing uses, in mm or degrees.
-fn slack(file: &File, angle: bool) -> f64 {
+pub fn slack(file: &File, angle: bool) -> f64 {
     let decimals = |d: &Dimension| {
         let text = d.text.as_deref().unwrap_or("");
         let after = text.split_once('.').map_or("", |(_, after)| after);

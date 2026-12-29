@@ -40,16 +40,17 @@ pub struct Hole {
     pub circles: Vec<Side>,
 }
 
-/// `groups`: all lines of the page. `hatched`: the number of the view that is a section. `thick`: what the person said about a
-/// part with one view.
+/// `groups`: all lines of the page. `hatched`: the number of the view that is a section. `all`: with the angles, and with how
+/// thick the person said that a part with one view is.
 pub fn prism<'a>(
     (views, groups): (&'a mut [View], &[Group]),
     sizes: &'a [Given],
     first: bool,
     hatched: Option<usize>,
     chamfers: &Chamfers,
-    thick: Option<&'a Given>,
+    all: &'a super::given::Sizes,
 ) -> Res<(Draft, Option<Section>)> {
+    let thick = all.thick.as_ref();
     let front = roles(views, first)?;
     let views = &*views;
     // A section alone says that something is cut there, and no view shows what.
@@ -183,6 +184,7 @@ pub fn prism<'a>(
     let threads = threaded(views, sizes);
     hidden_too(&part.solver, &part.loops, &floors, &open, &threads)?;
     part.solver.all_reached()?;
+    draft.not.extend(super::angles::agree(&part.solver, all)?);
     draft.tolerated = script.tolerated.into_iter().collect();
     draft.steps = script.steps;
     Ok((draft, section))

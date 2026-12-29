@@ -4,6 +4,7 @@
 
 use super::across::across;
 use super::alike::level;
+use super::angles;
 use super::aside::said_aside;
 use super::beside::beside_the_views;
 use super::beyond::no_line_beyond;
@@ -13,7 +14,7 @@ use super::flat::is_flat;
 use super::flat_plan::flat_plan;
 use super::follows::{COUNT, EITHER, MIDDLE, WHICH};
 use super::frame::with_frame;
-use super::given::{Sizes, Turn, sizes_of};
+use super::given::{ANGLE, NO_PLACE, Sizes, Turn, sizes_of};
 use super::lack::with_lack;
 use super::look_hidden::{ASSUMED, bare};
 use super::look_thread::threaded;
@@ -188,7 +189,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         .as_ref()
         .filter(|_| views.len() != 1 || side.is_some())
     {
-        return Err(stop("a size without a place on the drawing", &s.name()));
+        return Err(stop(NO_PLACE, &s.name()));
     }
     let mut assumed = only_for_reference(&mut all, side.is_some())?;
     let mut sizes = all.used.clone();
@@ -202,7 +203,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
                 about: format!("{}; {} is only for reference", why.about, s.name()),
                 ..why
             },
-            _ => why,
+            _ => angles::beside(why, &all.angles),
         }
     };
     // A plate that is cut right through has slanted edges, and no section.
@@ -214,6 +215,9 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let (mut draft, section) = match side {
         Some(i) => {
             turned_roles(&mut views, i, first);
+            if let Some(s) = all.angles.first() {
+                return Err(stop(ANGLE, &s.name()));
+            }
             if let Some(s) = sizes.iter().find(|s| s.points.is_empty()) {
                 return Err(stop("a size without a place on the drawing", &s.name()));
             }
@@ -238,9 +242,8 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             let told;
             (sizes, told) = placed(&views, &all, by)?;
             assumed.extend(told);
-            let thick = all.thick.as_ref();
             let on_page = (views.as_mut_slice(), groups);
-            let made = prism(on_page, &sizes, first, hatched, &edges, thick);
+            let made = prism(on_page, &sizes, first, hatched, &edges, &all);
             let made = made.map_err(|why| with_lack(hint(why), file, turn, &views, &all, None))?;
             restored(&mut views, &drawn, &edges.rims);
             made
@@ -252,7 +255,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         draft.roles.insert(s.size, "chamfer".into());
     }
     sizes.extend(edges.sizes);
-    sizes.extend(all.thick.clone());
+    sizes.extend(all.thick.iter().chain(&all.angles).cloned());
     assumed.extend(edges.told);
     // The lines of the sizes that were set aside are explained as well.
     let aside = all.aside.iter().map(|s| s.0.clone());

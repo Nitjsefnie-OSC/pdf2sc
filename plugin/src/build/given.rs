@@ -4,7 +4,7 @@
 use super::all_through::{Note as AllThrough, is_meant, note as all_through};
 use super::counts::counts;
 use super::deep::depth_of;
-use super::flat::is_thickness;
+use super::flat::{is_thickness, slack};
 use super::num::plain;
 use super::own::{Own, fit};
 use super::page::{Arc, Group, P, dist};
@@ -233,6 +233,10 @@ pub struct Sizes {
     pub threads: Vec<Note>,
     /// How thick the part is, when no view shows it and the person has said it.
     pub thick: Option<Given>,
+    /// No place goes by them: they are compared with the other sizes (angles.rs). A flat part has its angles among those used.
+    pub angles: Vec<Given>,
+    /// How far the rounding of the drawing can move a length, in mm, and an angle, in degrees.
+    pub rounding: [f64; 2],
     /// The sheet says ALL HOLES THROUGH.
     pub noted: bool,
 }
@@ -252,8 +256,10 @@ impl Sizes {
     }
 }
 
-/// Only a flat part goes by angles, and without a thickness nothing says that it is one (answers.rs).
+/// Only a flat part goes by angles, and without a thickness nothing says that it is one (answers.rs). On any other part an
+/// angle has to follow from the other sizes.
 pub const ANGLE: &str = "an angle";
+pub const NO_PLACE: &str = "a size without a place on the drawing";
 
 /// `skip`: the sizes of what is not built (views.rs). `flat`: a part from one outline (flat.rs), which goes by angles too,
 /// and whose thickness has no place.
@@ -264,6 +270,7 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
     let factor = unit.factor();
     let mut out = Sizes {
         noted: matches!(all_through(file), AllThrough::Counts(_)),
+        rounding: [false, true].map(|angle| slack(file, angle)),
         ..Sizes::default()
     };
     let whose = |d: &Dimension| {
@@ -360,13 +367,14 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
             continue;
         }
         if d.points.is_empty() && !round && !(flat && is_thickness(d)) {
-            return refuse("a size without a place on the drawing");
-        }
-        if d.kind == Kind::Angle && !flat {
-            return refuse(ANGLE);
+            return refuse(NO_PLACE);
         }
         if two {
             return refuse("two depths for one hole");
+        }
+        if d.kind == Kind::Angle && !flat {
+            out.angles.push(one);
+            continue;
         }
         out.used.push(one);
     }

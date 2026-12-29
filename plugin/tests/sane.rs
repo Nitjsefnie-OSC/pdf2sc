@@ -1,0 +1,114 @@
+//! Which size is probably the wrong one, and a chain that adds up only as after rounding (#301). Hundreds of wrong sizes by rule are
+//! in importer/src/sane. Provenance: original code.
+
+mod common;
+
+use common::sheet::{Drawing, across, box_of, down};
+use pdf2sc_plugin::build::plan::plan;
+use pdf2sc_plugin::build::sane::{odd, why};
+use pdf2sc_plugin::file::{File, read};
+use serde_json::{Value, json};
+
+const LAST: usize = 2;
+const TOTAL: usize = 3;
+const DEEP: usize = 5;
+
+/// Three steps with a total, seen from the front and from above, 3 points for a mm.
+fn steps(wide: [f64; 3], total: f64) -> Value {
+    let (x, y, high) = (100.0, 450.0, [12.0, 26.0, 45.0]);
+    let by = 300.0 / total;
+    let mut d = Drawing::new();
+    d.solid.extend(box_of(x, 200.0, x + 300.0, 248.0));
+    let mut outline = vec![[x, y]];
+    let mut from = x;
+    for (i, mm) in wide.into_iter().enumerate() {
+        let to = if i == 2 { x + 300.0 } else { from + by * mm };
+        let up = y - by * high[i];
+        outline.extend([[from, up], [to, up]]);
+        d.sizes.push(across(mm, from, to, 480.0));
+        if i > 0 {
+            d.solid.push([from, 200.0, from, 248.0]);
+        }
+        from = to;
+    }
+    outline.push([from, y]);
+    for (i, a) in outline.iter().enumerate() {
+        let b = outline[(i + 1) % outline.len()];
+        d.solid.push([a[0], a[1], b[0], b[1]]);
+    }
+    d.sizes.push(across(total, x, x + 300.0, 500.0));
+    d.sizes.push(down(high[0], y - by * high[0], y, 440.0));
+    d.sizes.push(down(48.0 / by, 200.0, 248.0, 440.0));
+    for (i, side) in [(1, 460.0), (2, 480.0)] {
+        d.sizes.push(down(high[i], y - by * high[i], y, side));
+    }
+    d.file()
+}
+
+fn file(mut from: Value) -> File {
+    for size in from["dimensions"].as_array_mut().unwrap() {
+        size["confirmed"] = json!(true);
+    }
+    let Ok(file) = read(from.to_string().as_bytes()) else {
+        panic!("the file is refused")
+    };
+    file
+}
+
+fn with(i: usize, value: f64) -> Value {
+    let mut out = steps([20.0, 30.0, 50.0], 100.0);
+    out["dimensions"][i]["value"] = json!(value);
+    out["dimensions"][i]["text"] = json!(value.to_string());
+    out
+}
+
+#[test]
+fn the_size_that_does_not_fit_is_named_with_what_its_line_says() {
+    assert_eq!(why(&file(steps([20.0, 30.0, 50.0], 100.0))), "");
+    let chain = why(&file(with(LAST, 80.0)));
+    let says = "{2} does not fit: its line and the chain of the others say 50 mm";
+    assert_eq!(chain, says);
+    let point = why(&file(with(DEEP, 160.0)));
+    assert!(point.starts_with("{5} does not fit: by the scale of the others its line says 16 mm"));
+    assert!(
+        point.contains("the decimal point may be missing"),
+        "{point}"
+    );
+    let unit = why(&file(with(DEEP, 0.63)));
+    assert!(unit.contains("in another unit"), "{unit}");
+}
+
+#[test]
+fn a_sheet_that_is_not_to_scale_blames_nobody() {
+    let mut drawing = with(LAST, 80.0);
+    drawing["drawing"]["title_block"]["scale"] = json!("NOT TO SCALE");
+    assert!(odd(&file(drawing)).is_empty());
+}
+
+#[test]
+fn two_sizes_with_a_scale_of_their_own_are_a_detail() {
+    let mut drawing = with(DEEP, 16.0 / 4.0);
+    drawing["dimensions"][4]["value"] = json!(12.0 / 4.0);
+    drawing["dimensions"][4]["text"] = json!("3");
+    assert!(odd(&file(drawing)).is_empty());
+}
+
+#[test]
+fn a_rounded_chain_gives_a_part_that_goes_by_its_total() {
+    let made = plan(&file(steps([33.33, 33.33, 33.33], 100.0))).expect("a part");
+    let [(total, text)] = &made.rounded[..] else {
+        panic!("{:?}", made.rounded)
+    };
+    assert_eq!(*total, TOTAL);
+    assert!(text.contains("differ by 0.01 mm, as after rounding: the part goes by {3}"));
+    assert!(made.assumed.contains(text));
+}
+
+#[test]
+fn what_no_rounding_explains_is_still_a_question() {
+    // Whole numbers are exact, and 0.2 mm is more than the last digits can hide.
+    for wide in [[33.0, 33.0, 33.0], [33.4, 33.4, 33.4]] {
+        let why = plan(&file(steps(wide, 100.0))).err().expect("no part");
+        assert!(why.rule.starts_with("sizes that"), "{}", why.rule);
+    }
+}

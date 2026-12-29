@@ -121,12 +121,13 @@ fn params(
         };
         let mut why: Vec<Question> = doubts.get(&i).cloned().unwrap_or_default();
         if let Some(tap) = kept.sizes[i].tap.as_ref().filter(|t| t.assumed) {
+            let drill = call.args["expression"].as_str().unwrap_or_default();
             why.insert(
                 0,
                 Question::new(
                     format!("is it the right drill for {}?", tap.name),
                     format!(
-                        "The drawing does not say the drill. This is the usual one for {}.",
+                        "The drawing does not say the drill: {drill} is the usual one for {}.",
                         tap.name
                     ),
                 ),

@@ -89,11 +89,6 @@ function pointsOf({ shape, perUnit }, row, at, page) {
   return out.every(([x, y]) => x >= 0 && y >= 0 && x <= page.width && y <= page.height) ? out : null;
 }
 
-// Whether a work is the file of a flat part, by the rule of the plugin (`is_flat` in plugin/src/build/flat.rs). Its thickness has
-// no place on the drawing, and needs none.
-export const isThickness = (d) => d.kind === "length" && !d.points.length && d.name?.trim().toLowerCase() === "thickness";
-export const isFlatFile = ({ drawing, dimensions }) => drawing.lines?.length === 1 && dimensions.filter(isThickness).length === 1;
-
 // What stands beside a hole in the file. That it goes through, the drawing or the person has said.
 const besideHole = (size) => (isThrough(size) ? size.words : [size.words, "THRU"].filter(Boolean).join(", "));
 

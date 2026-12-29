@@ -300,6 +300,11 @@ mod tests {
             says(inside),
             "1 line inside of the front view: is it an edge of the part?"
         );
+        let one_width = "2 lines inside of the front view, apart from its closed outlines (if they are edges, this is not the whole part)";
+        assert_eq!(
+            says(one_width),
+            "2 lines inside of the front view: are they edges of the part?"
+        );
         let shape = "1 closed shape in another kind of line, in line with no view, such as the frame of the sheet (if one is a view of the part, this is not the whole part)";
         assert_eq!(
             says(shape),

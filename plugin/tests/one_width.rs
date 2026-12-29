@@ -3,11 +3,11 @@
 
 mod common;
 
-use common::sheet::{Drawing, L, across, box_of, down, ring, round};
+use common::sheet::{Drawing, L, Said, across, box_of, down, ring, round};
 use common::shop::shop;
-use common::{after, asked, built, draw, plate_with_lines, set, size, told};
+use common::{after, asked, built, draw, lines_of, plate_with_lines, set, size, told};
 use serde_json::{Value, json};
-use std::f64::consts::{FRAC_PI_2, TAU};
+use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
 
 fn in_one_width(mut file: Value, width: f64) -> Value {
     for group in file["drawing"]["lines"].as_array_mut().unwrap() {
@@ -106,6 +106,113 @@ fn a_line_that_may_be_an_edge_is_named() {
         &file,
         "apart from its closed outlines (if it is an edge, this is not the whole part)",
     );
+}
+
+/// A plate of 100 x 60 with this outline, a hole, one view and these lines more, all in one width. Its thickness is typed.
+/// `sizes`: also those that say where the hole is.
+fn plate_with(outline: &[[f64; 2]], sizes: &[Said], lines: &[L]) -> Value {
+    let mut d = Drawing::new();
+    d.solid.extend(lines_of(outline));
+    d.sizes.extend([
+        across(100.0, 100.0, 500.0, 380.0),
+        down(60.0, 100.0, 340.0, 60.0),
+    ]);
+    d.arcs.push([200.0, 220.0, 20.0, 0.0, TAU]);
+    let at = [FRAC_PI_4, 2.4, 4.5];
+    d.sizes
+        .push(round("diameter", 10.0, [200.0, 220.0], 20.0, at));
+    d.sizes.extend_from_slice(sizes);
+    d.thin.extend([
+        [100.0, 344.0, 100.0, 386.0],
+        [500.0, 344.0, 500.0, 386.0],
+        [100.0, 380.0, 500.0, 380.0],
+        [96.0, 100.0, 54.0, 100.0],
+        [96.0, 340.0, 54.0, 340.0],
+        [60.0, 100.0, 60.0, 340.0],
+    ]);
+    d.thin.extend(lines);
+    let mut file = d.file();
+    let n = size(&mut file, "length", 8.0, &[], None);
+    set(&mut file["dimensions"][n], json!({"name": "thickness"}));
+    in_one_width(file, 0.0)
+}
+
+const NAMED: &str = "1 line inside of the front view, apart from its closed outlines (if it is an edge, this is not the whole part)";
+const PLAIN: [[f64; 2]; 4] = [
+    [100.0, 100.0],
+    [500.0, 100.0],
+    [500.0, 340.0],
+    [100.0, 340.0],
+];
+
+/// The edge of a step begins at the inner corner of the outline, and the person has marked a length at that corner. A mark
+/// at an edge needs no extension line.
+#[test]
+fn an_edge_with_a_gap_is_named_also_when_a_size_is_marked_at_its_end() {
+    let outline = [
+        [100.0, 100.0],
+        [300.0, 100.0],
+        [300.0, 180.0],
+        [500.0, 180.0],
+        [500.0, 340.0],
+        [100.0, 340.0],
+    ];
+    let sizes = [
+        across(25.0, 100.0, 200.0, 70.0),
+        down(30.0, 100.0, 220.0, 570.0),
+        across(50.0, 300.0, 500.0, 180.0),
+        down(40.0, 180.0, 340.0, 540.0),
+    ];
+    built(&plate_with(&outline, &sizes, &[]), "");
+    for edge in [
+        [300.0, 180.0, 300.0, 336.0],
+        [300.0, 184.0, 300.0, 340.0],
+        // It goes on a little beyond the plate.
+        [300.0, 180.0, 300.0, 342.0],
+    ] {
+        built(&plate_with(&outline, &sizes, &[edge]), NAMED);
+    }
+}
+
+#[test]
+fn an_edge_that_goes_a_little_beyond_the_outline_is_named() {
+    let sizes = [
+        across(25.0, 100.0, 200.0, 70.0),
+        down(30.0, 100.0, 220.0, 540.0),
+    ];
+    built(&plate_with(&PLAIN, &sizes, &[]), "");
+    for edge in [
+        [300.0, 100.0, 300.0, 342.0],
+        [300.0, 97.0, 300.0, 340.0],
+        [300.0, 97.0, 300.0, 349.0],
+        [98.0, 300.0, 502.0, 300.0],
+        [150.0, 98.0, 502.0, 300.0],
+    ] {
+        built(&plate_with(&PLAIN, &sizes, &[edge]), NAMED);
+    }
+}
+
+/// The lines of a size stay without a word also inside of the view: the extension line of a mark that is at no edge, its
+/// dimension line in one piece or two, and a leader that points at the middle of its round. So does what is beside the view.
+#[test]
+fn the_lines_of_a_size_inside_of_a_view_are_not_named() {
+    let sizes = [
+        across(25.0, 100.0, 200.0, 280.0),
+        down(30.0, 100.0, 220.0, 300.0),
+    ];
+    let lines: [L; 7] = [
+        [200.0, 244.0, 200.0, 286.0],
+        [100.0, 280.0, 140.0, 280.0],
+        [160.0, 280.0, 200.0, 280.0],
+        [224.0, 220.0, 306.0, 220.0],
+        [300.0, 100.0, 300.0, 220.0],
+        [214.142, 234.142, 250.0, 270.0],
+        // A line of another size, along the side of the plate.
+        [504.0, 110.0, 504.0, 330.0],
+    ];
+    let text = told(&plate_with(&PLAIN, &sizes, &lines));
+    assert!(text.starts_with("Will be built: "), "{text}");
+    assert!(!text.contains("inside of the front view"), "{text}");
 }
 
 /// The extension lines end at the dimension line: the four of them go around something, as a view does.

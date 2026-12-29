@@ -697,5 +697,100 @@
    truth: 24842920.367, [1250.0, 20.0, 1000.0]
    hole (from the low corner, axis, d, depth, through, cbore): ([625.0, 20.0, 500.0], [0.0, -1.0, 0.0], 100.0, 20.0, True, None)
    RESULT: marked
+== inch-plain: inches, and no word names the unit
+   summary: The part is built, but nobody has checked it yet. 6 of its 6 sizes are doubtful: look for "Check" below. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   [left] 1 line inside of the front view: is it an edge of the part? :: 1 line inside of the front view, in another width than its edges (if it is an edge, this is not the whole part).
+   [unit] Check the unit: the drawing does not name it. It was taken as inches :: The drawing does not name its unit. It was taken as inches: numbers are written as inches are (".500", "2.500", "1.250"); the scale 1:1 fits the lengths of the lines only in inches.
+   [find] To find the doubtful sizes: type check in Parameters' Filter :: The comment of each doubtful size begins with "??" and has the reason. In the list of parameters it can be cut off.
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: the text "MADE UP. NO REAL PART." :: "MADE UP. NO REAL PART.". Nothing was made from it. If it is about the shape, change the part.
+   sizes: drawing_unit=inches??, hole_1_diameter=.500 in??, total_height=2.500 in??, hole_1_from_bottom=1.250 in??, hole_1_from_left=2.250 in??, total_depth=.250 in??, total_width=4.500 in??
+   built: [(45284.219, [114.3, 6.35, 63.5])]
+   truth: 45284.219, [114.3, 6.35, 63.5]
+   hole (from the low corner, axis, d, depth, through, cbore): ([57.15, 6.35, 31.75], [0.0, -1.0, 0.0], 12.7, 6.35, True, None)
+   RESULT: marked
+== inch-plating-mm: inches; a note gives the plating in millimeters
+   summary: The part is built, but nobody has checked it yet. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   [left] 1 line inside of the front view: is it an edge of the part? :: 1 line inside of the front view, in another width than its edges (if it is an edge, this is not the whole part).
+   [drawing] The scale 1:1 does not fit the lines: the sizes were used :: The scale in the title block is another one than that of the lines.
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: 2 texts, 1 can be about its shape :: "2. PLATING THICKNESS 0.005 MILLIMETERS MINIMUM.", "MADE UP. NO REAL PART.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=mm, hole_1_diameter=.500 mm, total_height=2.500 mm, hole_1_from_bottom=1.250 mm, hole_1_from_left=2.250 mm, total_depth=.250 mm, total_width=4.500 mm
+   built: [(2.763, [4.5, 0.25, 2.5])]
+   truth: 45284.219, [114.3, 6.35, 63.5]
+   hole (from the low corner, axis, d, depth, through, cbore): ([2.25, 0.25, 1.25], [0.0, -1.0, 0.0], 0.5, 0.25, True, None)
+   RESULT: wrong
+   KNOWN as wrong: A sheet in inches that names no unit, with the note PLATING THICKNESS 0.005 MILLIMETERS MINIMUM. The word names mm for the whole sheet: built 4.5 x 2.5 x 0.25 mm, 25.4 times too small, without a mark (reader/src/sizes/unit.rs:121). Without the note the same sheet is built in inches and marked
+== inch-screw-mm: inches; a note names a screw in mm
+   summary: The part is built, but nobody has checked it yet. 6 of its 6 sizes are doubtful: look for "Check" below. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   [left] 1 line inside of the front view: is it an edge of the part? :: 1 line inside of the front view, in another width than its edges (if it is an edge, this is not the whole part).
+   [unit] Check the unit: the drawing does not name it. It was taken as inches :: The drawing does not name its unit. It was taken as inches: numbers are written as inches are (".500", "2.500", "1.250"); the scale 1:1 fits the lengths of the lines only in inches.
+   [find] To find the doubtful sizes: type check in Parameters' Filter :: The comment of each doubtful size begins with "??" and has the reason. In the list of parameters it can be cut off.
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: "2. FOR SCREWS OF 6 MM." and 1 other text :: "2. FOR SCREWS OF 6 MM.", "MADE UP. NO REAL PART.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=inches??, hole_1_diameter=.500 in??, total_height=2.500 in??, hole_1_from_bottom=1.250 in??, hole_1_from_left=2.250 in??, total_depth=.250 in??, total_width=4.500 in??
+   built: [(45284.219, [114.3, 6.35, 63.5])]
+   truth: 45284.219, [114.3, 6.35, 63.5]
+   hole (from the low corner, axis, d, depth, through, cbore): ([57.15, 6.35, 31.75], [0.0, -1.0, 0.0], 12.7, 6.35, True, None)
+   RESULT: marked
+== inch-film-mm: inches; a note gives a film in mm
+   summary: The part is built, but nobody has checked it yet. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   [left] 1 line inside of the front view: is it an edge of the part? :: 1 line inside of the front view, in another width than its edges (if it is an edge, this is not the whole part).
+   [drawing] The scale 1:1 does not fit the lines: the sizes were used :: The scale in the title block is another one than that of the lines.
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: 2 texts, 1 with a number: look at it :: "2. FILM THICKNESS IN MM: 0.02 TO 0.05.", "MADE UP. NO REAL PART.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=mm, hole_1_diameter=.500 mm, total_height=2.500 mm, hole_1_from_bottom=1.250 mm, hole_1_from_left=2.250 mm, total_depth=.250 mm, total_width=4.500 mm
+   built: [(2.763, [4.5, 0.25, 2.5])]
+   truth: 45284.219, [114.3, 6.35, 63.5]
+   hole (from the low corner, axis, d, depth, through, cbore): ([2.25, 0.25, 1.25], [0.0, -1.0, 0.0], 0.5, 0.25, True, None)
+   RESULT: wrong
+   KNOWN as wrong: The same with the note FILM THICKNESS IN MM: IN before the word is enough (reader/src/sizes/unit.rs:87)
+== mm-microinches: mm; a note gives the finish in microinches
+   summary: The part is built, but nobody has checked it yet. 5 of its 5 sizes are doubtful: look for "Check" below. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   [unit] Check the unit: the drawing does not name it. It was taken as mm :: The drawing does not name its unit. It was taken as mm: numbers are written as mm are ("10", "40", "80"); the scale 1:1 fits the lengths of the lines only in mm.
+   [find] To find the doubtful sizes: type check in Parameters' Filter :: The comment of each doubtful size begins with "??" and has the reason. In the list of parameters it can be cut off.
+   [assumed] Assumed: nothing is hidden, as the drawing has no dashed lines :: The drawing shows no hidden lines, so what none of its views shows was taken as not there.
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: 2 texts, 1 with a number: look at it :: "2. SURFACE FINISH 125 MICROINCHES.", "MADE UP. NO REAL PART.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=mm??, width_at_left=10 mm??, total_height=40 mm??, height_at_bottom=10 mm??, total_width=80 mm??, total_depth=20 mm??
+   built: [(22000.0, [80.0, 20.0, 40.0])]
+   truth: 22000.0, [80.0, 20.0, 40.0]
+   RESULT: marked
+== mm-torque: mm; a note gives a torque in pound-inches
+   summary: The part is built, but nobody has checked it yet. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   [drawing] The scale 1:1 does not fit the lines: the sizes were used :: The scale in the title block is another one than that of the lines.
+   [assumed] Assumed: nothing is hidden, as the drawing has no dashed lines :: The drawing shows no hidden lines, so what none of its views shows was taken as not there.
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: 2 texts, 1 with a number: look at it :: "2. TIGHTEN SCREWS TO 25 POUND-INCHES.", "MADE UP. NO REAL PART.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=inches, width_at_left=10 in, total_height=40 in, height_at_bottom=10 in, total_width=80 in, total_depth=20 in
+   built: [(360515408.0, [2032.0, 508.0, 1016.0])]
+   truth: 22000.0, [80.0, 20.0, 40.0]
+   RESULT: wrong
+   KNOWN as wrong: A sheet in mm that names no unit, with the note TIGHTEN SCREWS TO 25 POUND-INCHES. The word names inches for the whole sheet: built 80 inches long, 25.4 times too large, without a mark (reader/src/sizes/unit.rs:122)
+== mm-pipe: mm; a note says that pipe sizes are in inches
+   summary: The part is built, but nobody has checked it yet. Next: check the points below against the drawing, which is hidden: press its eye under Canvases.
+   [drawing] The scale 1:1 does not fit the lines: the sizes were used :: The scale in the title block is another one than that of the lines.
+   [assumed] Assumed: nothing is hidden, as the drawing has no dashed lines :: The drawing shows no hidden lines, so what none of its views shows was taken as not there.
+   [drawing] To see the drawing: press its eye, then Top, and zoom out :: The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at "Original drawing (does not change)".
+   [notes] Not in the part: 2 texts, such as "MADE UP. NO REAL PART." :: "MADE UP. NO REAL PART.", "2. PIPE SIZES IN INCHES.". Nothing was made from them. If one is about the shape, change the part.
+   sizes: drawing_unit=inches, width_at_left=10 in, total_height=40 in, height_at_bottom=10 in, total_width=80 in, total_depth=20 in
+   built: [(360515408.0, [2032.0, 508.0, 1016.0])]
+   truth: 22000.0, [80.0, 20.0, 40.0]
+   RESULT: wrong
+   KNOWN as wrong: The same with the note PIPE SIZES IN INCHES
+== bush-leader: the bush has a bore of 16 right through
+   summary: There is no part yet, only sketches of 1 view and 3 sizes. Next: open this PDF on https://labs.craftydevs.org/pdf2sc/ and mark the place of this size.
+   [part] No part: it is not clear where one size belongs. :: Ø16 mm. The builder cannot know where it belongs. Mark it on the drawing, on the web page. The web page saves a file. Open it here: Plugins menu, "Open sizes from the web page".
+   [about] Look here: Ø16 mm :: Look here: Ø16 mm
+   [about] 1 of 3 sizes is doubtful. To find: Parameters, Filter, "check" :: The comment of each one begins with "??" and has the question about it. Type check into the Filter of Parameters to see only these.
+   sizes: drawing_unit=mm, diameter_1=16 mm??, diameter_2=40 mm, length_1=50 mm
+   RESULT: question (no part)
+== drilled-pin: the pin has a hole of 6 in its end, 12 deep
+   summary: There is no part yet, only sketches of 1 view and 8 sizes. Next: open this PDF on https://labs.craftydevs.org/pdf2sc/ and mark the place of this size.
+   [part] No part: it is not clear where one size belongs. :: Ø6 mm. The builder cannot know where it belongs. Mark it on the drawing, on the web page. The web page saves a file. Open it here: Plugins menu, "Open sizes from the web page".
+   [about] Look here: Ø6 mm :: Look here: Ø6 mm
+   [about] 2 of 8 sizes are doubtful. To find: Parameters, Filter, "check" :: The comment of each one begins with "??" and has the question about it. Type check into the Filter of Parameters to see only these.
+   sizes: drawing_unit=mm, diameter_1=6 mm??, diameter_2=20 mm??, length_1=2 mm, diameter_3=30 mm, diameter_4=16 mm, length_2=40 mm, length_3=90 mm, length_4=12 mm
+   RESULT: question (no part)
 
-15 marked, 26 question, 11 right, 8 wrong, 5 wrong, marked
+18 marked, 28 question, 11 right, 12 wrong, 5 wrong, marked

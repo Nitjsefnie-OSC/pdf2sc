@@ -1,7 +1,7 @@
 """The hunt for a wrong part without a mark (#301): made-up sheets that an honest draftsman could draw, each with the part that it
 means, through the importer. All parts are made up; none is a real part.
 python3 -I target/hunt/hunt.py <package folder> <empty folder> <solidcraft-cli> [case ...]
-Writes each sheet beside this file, and prints what SolidCraft built against the truth. A case is a name, or @1 to @4 for a batch.
+Writes each sheet beside this file, and prints what SolidCraft built against the truth. A case is a name, or @1 to @5 for a batch.
 A wrong part without a mark is red, unless known.json has it with its reason; a known one that does better is red too.
 Original code; draws with tests/drawings/pen.py.
 """
@@ -18,9 +18,10 @@ import cases  # noqa: E402
 import cases2  # noqa: E402
 import cases3  # noqa: E402
 import cases4  # noqa: E402
+import cases5  # noqa: E402
 from test_import import HOLES, LIST, MARK, MEASURE, Importer  # noqa: E402
 
-BATCHES = {"@1": cases.CASES, "@2": cases2.CASES, "@3": cases3.CASES, "@4": cases4.CASES}
+BATCHES = {"@1": cases.CASES, "@2": cases2.CASES, "@3": cases3.CASES, "@4": cases4.CASES, "@5": cases5.CASES}
 STATES = {(True, True): "marked", (True, False): "right", (False, True): "wrong, marked", (False, False): "wrong"}
 
 

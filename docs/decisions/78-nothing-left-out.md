@@ -21,6 +21,7 @@
 | A dashed line that goes on beyond its view | A question |
 | A middle line that goes on beyond its view, where no round is | A question. The plugin passes over and names [the two axes of a sheet](201-drawn-holes.md); the test builder still asks |
 | A length that no other size ties to the part | A question |
+| An edge that is drawn and would not be in the part, because its two ends or two places of the outline fall together: a slightly slanted side, a small step, a small chamfer | A question (plugin only) |
 | A depth that no hole and no bore has; a diameter off the middle of a turned part; `THRU` on a turned part without a bore from end to end | A question |
 | `THRU` beside something that is no diameter; the depth of a size for reference, and the words beside it ([#90](90-what-follows.md)) | Named |
 
@@ -34,9 +35,12 @@
 
 A blind hole says nothing about the face behind it. The part is looked at piece by piece along the side that is not shown, so a hole in one step of a block says nothing about the other steps.
 
+**An edge that is too small.** The plugin takes ends within 0.6 points as one corner, and places within 0.5 points as one place, because lines do not always meet exactly. A side that is slanted by less than that came out straight, and the part fuller than it is drawn: 1.33 times the volume for a small bar. Now what is drawn 0.15 points apart or more is not taken as one without a question. That is 0.05 mm on the paper, less than a line is wide; the files of our own test sheets are off by up to 0.12 points from rounding. None of 189 made-up parts of the round trip changed.
+
 **What it costs.** A plain plate in two views is refused now, although most people would take it for a plate. That is the price: the same two views fit a wedge. The numbers are in [results.md](../results.md#what-the-questions-cost).
 
 **Known gaps.**
+- **A slant of less than 0.15 points on the paper is still built straight.** On a shaft drawn at 1:1 that is 0.05 mm. The largest difference found is 0.8 % of the volume, on a shaft drawn at 0.6 points for a mm. Nobody can see such a slant on the sheet.
 - **A question has no answer in the page or the plugin yet.** Until then, the part needs a drawing with the view that is missing, or is drawn by hand with the parameters.
 - **One question too many is known:** a block with two blind holes from opposite sides. One of them is a dashed circle, and that is not counted as a wall.
 - Small marks with loose ends are counted in the panel. It does not say where they are.

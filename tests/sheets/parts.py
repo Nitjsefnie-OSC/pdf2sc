@@ -97,6 +97,7 @@ class Part:
     cuts: tuple = ()  # each lies in the part, and they share no room
     sizes: tuple = ()
     about: str = field(default="")
+    section: tuple = ()  # (the view that a section takes the place of, where it is cut: y for the front view, x for the side view)
 
     def box(self):
         lows, highs = zip(*(a.box() for a in self.adds))
@@ -119,7 +120,7 @@ def washer():
     ring, hole = Rod(1, (17, 17), 34, 0, 4), Rod(1, (17, 17), 13, 0, 4)
     return Part("WASHER", "mm", "STEEL", ("front", "side"), (ring,), (hole,), (
         Round("front", ring, "right"), Round("front", hole, "left", through=True),
-        Long("side", (0, 0, 0), (0, 4, 0), "below")), "a flat ring")
+        Long("side", (0, 0, 0), (0, 4, 0), "below")), "a flat ring", ("side", 17))
 
 
 def bushing():
@@ -129,7 +130,7 @@ def bushing():
         Long("front", (0, 0, 0), (0.25, 0, 0), "below"), Long("front", (0, 0, 0), (2, 0, r - 0.625), "below", 1),
         Long("front", (0, 0, 0), (0, 0, 2 * r), "left", round=True),
         Long("front", (2, 0, r - 0.625), (2, 0, r + 0.625), "right", round=True),
-        Round("side", bore, "right", through=True)), "a tube with a collar")
+        Round("side", bore, "right", through=True)), "a tube with a collar", ("front", r))
 
 
 def pin():
@@ -152,7 +153,7 @@ def plate():
         Long("front", (0, 0, 0), (0, 0, 2.75), "left", 1), Long("front", (0, 0, 0), (1.75, 0, 1.25), "left"),
         Long("side", (0, 0, 0), (0, 0.375, 0), "below"),
         Round("front", small[3], "right", count=4, through=True), Round("front", large, "left", through=True)),
-                "a plate with four holes and a larger one")
+                "a plate with four holes and a larger one", ("side", 1.75))
 
 
 def bracket():
@@ -167,7 +168,7 @@ def bracket():
         Long("above", (0, 0, 0), (44, 12, 0), "below"), Long("above", (60, 0, 0), (44, 12, 0), "right"),
         Long("above", (44, 12, 0), (44, 28, 0), "right"),
         Round("side", wall, "right", through=True), Round("above", foot[1], "right", count=2, through=True)),
-                "an angle with a hole beside the middle of its wall")
+                "an angle with a hole beside the middle of its wall", ("front", 28))
 
 
 def block():
@@ -177,7 +178,7 @@ def block():
         Long("front", (0, 0, 0), (3, 0, 0), "below"), Long("front", (0, 0, 0), (0, 0, 1.25), "left"),
         Long("side", (0, 0, 0), (0, 2, 0), "below"), Long("above", (0, 0, 0), (1, 0.75, 0), "left"),
         Long("above", (0, 0, 0), (1, 0.75, 0), "below"), Round("above", hole, "right", through=True, wide=wide)),
-                "a block with a counterbored hole beside its middle")
+                "a block with a counterbored hole beside its middle", ("front", 0.75))
 
 
 PARTS = {"washer": washer, "bushing": bushing, "pin": pin, "plate": plate, "bracket": bracket, "block": block}

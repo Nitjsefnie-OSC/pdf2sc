@@ -100,7 +100,7 @@ def table(results, parts, styles):
     """Part by style, and the counts, as Markdown."""
     rows = [f"| | {' | '.join(styles)} |", "|---" * (len(styles) + 1) + "|"]
     for part in parts:
-        rows.append(f"| {part} | " + " | ".join(results.get(f"{part}/{style}", ("",))[0] for style in styles) + " |")
+        rows.append(f"| {part} | " + " | ".join(results.get(f"{part}/{style}", ("–",))[0] for style in styles) + " |")
     count = {s: sum(now == s for now, _ in results.values()) for s in STATES}
     said = f"{count['right']} right, {count['marked']} marked, {count['question']} question, {count['wrong, marked'] + count['wrong']} wrong"
     return "\n".join(rows), f"{said} ({count['wrong']} of them without a mark), of {len(results)} sheets"

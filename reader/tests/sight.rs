@@ -231,3 +231,23 @@ fn where_one_text_ends_and_the_next_one_begins() {
         "stretched"
     );
 }
+
+/// The fill comes first, then the outline as a second text (#180).
+#[test]
+fn a_text_with_a_clear_fill_and_an_outline() {
+    let states = "/ExtGState << /Fill << /ca 0 >> /Line << /CA 0 >> /Both << /ca 0 /CA 0 >> >>";
+    let read = |state: &str| {
+        let sheet = Sheet {
+            resources: states,
+            ..with(&format!("{state} 2 Tr\n{}", text("R12", 100.0, 200.0)))
+        };
+        let page = sheet.read().expect("a drawing");
+        let found: Vec<String> = texts(&page).iter().map(|t| t.0.to_string()).collect();
+        (found, page.unseen)
+    };
+    let seen = vec!["R12".to_string()];
+    assert_eq!(read("").0, seen);
+    assert_eq!(read("/Fill gs").0, seen);
+    assert_eq!(read("/Line gs").0, seen);
+    assert_eq!(read("/Both gs"), (Vec::new(), 1));
+}

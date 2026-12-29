@@ -57,6 +57,28 @@ fn a_form_that_draws_itself_comes_to_an_end() {
     assert_eq!(form("/Next Do /Next Do"), Err(Refusal::TooMuch));
 }
 
+/// What lies on the page is painted, so its forms count like those of the page.
+#[test]
+fn comments_that_draw_too_much() {
+    let read = |comment: &'static str| {
+        let mut sheet = nested(9, 10, "");
+        sheet.content = "10 10 m 200 10 l S".into();
+        sheet.page = comment;
+        sheet.read().map(|page| page.lines.len())
+    };
+    let looks = [
+        "/Annots [<< /Subtype /Stamp /Rect [0 0 9 9] /AP << /N 7 0 R >> >>]",
+        "/Annots [<< /Subtype /Widget /Rect [0 0 9 9] /AS /On /AP << /N << /On 7 0 R >> >> >>]",
+        "/Annots [<< /Subtype /Widget /Rect [0 0 9 9] /AP << /N << /Off 7 0 R >> >> >>]",
+    ];
+    for look in looks {
+        assert_eq!(read(look), Err(Refusal::TooMuch), "{look}");
+    }
+    // One that is hidden is not painted.
+    let hidden = "/Annots [<< /Subtype /Stamp /F 2 /Rect [0 0 9 9] /AP << /N 7 0 R >> >>]";
+    assert_eq!(read(hidden), Ok(1));
+}
+
 #[test]
 fn masks_and_patterns_count_too() {
     let read = |resources: &'static str, entries: &str, content: &str| {

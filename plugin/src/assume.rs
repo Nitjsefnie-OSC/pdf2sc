@@ -112,8 +112,8 @@ fn take_one(file: &mut File, lack: Lack, from: Option<&str>) -> Option<Taken> {
 }
 
 /// The reason, and why nothing was taken there. `first`: where the first size was measured, which is the question when what was
-/// measured is of no use, because nobody can look it up on the drawing.
-fn told(given: usize, first: Option<Stop>, last: Stop) -> Stop {
+/// measured is of no use, because nobody can look it up on the drawing. `most`: so many could be taken.
+fn told(given: usize, most: usize, first: Option<Stop>, last: Stop) -> Stop {
     let of_measured = sizes_in(&last.about).any(|i| i >= given);
     let (mut stop, why) = match (first, last.lack.as_deref().cloned()) {
         (Some(first), _) if of_measured => {
@@ -122,7 +122,7 @@ fn told(given: usize, first: Option<Stop>, last: Stop) -> Stop {
         (_, Some(Lack::Not(why))) => (last, why),
         // Only the person says yes to it (measured.rs).
         (_, Some(Lack::Round(..))) => return last,
-        (Some(first), Some(_)) => (first, format!("more than {MOST} sizes are missing")),
+        (Some(first), Some(_)) => (first, format!("more than {most} sizes are missing")),
         _ => return last,
     };
     stop.about += &format!("; it was not taken from the lines, because {why}");
@@ -170,7 +170,7 @@ fn take(file: &mut File, middle: bool, all: bool) -> (Vec<Taken>, Option<Stop>) 
                 }
                 taken.push(one);
             }
-            None => return (taken, Some(told(given, first, stop))),
+            None => return (taken, Some(told(given, most, first, stop))),
         }
     }
 }
@@ -204,10 +204,10 @@ mod tests {
     fn a_question_never_names_a_size_that_nobody_finds_on_the_drawing() {
         let first = || Some(stop("first", "{1}"));
         // The file has five sizes, and the one with the number 5 was measured.
-        let of_measured = told(5, first(), stop("last", "{1}, {5} differ"));
+        let of_measured = told(5, MOST, first(), stop("last", "{1}, {5} differ"));
         assert_eq!(of_measured.rule, "first");
         assert!(of_measured.about.contains("does not fit together"));
-        let of_given = told(5, first(), stop("last", "{1}, {4} differ"));
+        let of_given = told(5, MOST, first(), stop("last", "{1}, {4} differ"));
         assert_eq!(of_given, stop("last", "{1}, {4} differ"));
     }
 }

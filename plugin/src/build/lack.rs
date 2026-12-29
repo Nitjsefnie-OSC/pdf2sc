@@ -3,21 +3,22 @@
 //! Nothing is built here: `assume.rs` puts it into the sizes, where each one says "check this:".
 //! Provenance: original code; plane geometry. The rules are docs/decisions/201-assumed.md.
 
-use super::about::{About, Run, SAME, can_be_about, ends, is_about, middle};
+use super::about::{About, Run, SAME, at_round, can_be_about, ends, is_about, middle};
 use super::alike::in_two_widths;
 use super::counts::counts;
 use super::given::{Sizes, Turn};
-use super::page::{P, View, dist, near};
+use super::page::{Arc, P, View, circle, dist, near};
 use super::places::Solver;
 use super::sides::{page_at, place_on, runs};
 use super::sure_scale::{Scale, scale_of};
 use super::true_scale::{is_against, is_no_scale, mm_per_point};
 use super::unplaced::own;
 use super::{Given, Stop};
-use crate::assume::{AS_DRAWN, is_measured};
+use crate::assume::AS_DRAWN;
 use crate::file::{File, Kind};
 use crate::short;
 use crate::unusable::{Unusable, unusable};
+use std::f64::consts::PI;
 
 /// Points: how far the middle of a hole may be from that of its view, as for the word CENTERED.
 const EVEN: f64 = 0.2;
@@ -42,8 +43,8 @@ pub enum Open {
         /// On the paper.
         radius: f64,
     },
-    /// A round without a size: its middle, its radius, where it begins and how far it goes.
-    Bare([f64; 5]),
+    /// A round without a size. Its middle can lie in another view than the one that it belongs to.
+    Bare { view: usize, arc: Arc },
 }
 
 /// What can be taken there. The sizes have their numbers in the file.
@@ -167,20 +168,17 @@ impl Sheet<'_> {
         {
             return Err("one of these rounds is drawn in another width of line".into());
         }
+        if matches!(open, Open::Bare { arc, .. } if arc.other.is_some()) {
+            return Err("it is drawn in another width of line, so it can be only a mark".into());
+        }
         if self.unread.is_none() {
             return Err("the file of sizes does not say what else stands on the drawing".into());
         }
         if let Some(text) = self.against() {
             return Err(format!("on the drawing stands \"{}\"", short(text, 40)));
         }
-        let v = match open {
-            Open::Place { view, .. } | Open::Rounds { view, .. } => &self.views[*view],
-            Open::Bare([x, y, ..]) => {
-                let mut all = self.views.iter();
-                let its = all.find(|v| v.holds(&[*x, *y]));
-                its.ok_or("it belongs to no view")?
-            }
-        };
+        let (Open::Place { view, .. } | Open::Rounds { view, .. } | Open::Bare { view, .. }) = open;
+        let v = &self.views[*view];
         let scale = scale_of(v, &self.sizes);
         // What looks even or equal there proves nothing.
         if let Scale::Wrong(why) = scale {
@@ -194,7 +192,7 @@ impl Sheet<'_> {
             Open::Rounds {
                 size, many, radius, ..
             } => (About::Rounds(radius), Ok(Lack::Equal(size, many))),
-            Open::Bare(a) => (About::Rounds(a[2]), round(v, a, &scale)),
+            Open::Bare { arc, .. } => (About::Rounds(arc.radius), round(v, &arc, &scale)),
             Open::Place { k, at, from, .. } => match self.in_the_middle(v, k, at) {
                 Some(size) => (About::Middle, Ok(Lack::Middle(size))),
                 None => {
@@ -207,10 +205,7 @@ impl Sheet<'_> {
         if self.unread.iter().flatten().any(|l| is_about(l, &about, v)) {
             return Err("the number of a dimension line there could not be read".into());
         }
-        // The lines say it for each of the rounds of a measured size, whatever number stands elsewhere.
-        let by_lines =
-            matches!(*open, Open::Rounds { size, .. } if is_measured(&self.file.dimensions[size]));
-        if let Some(u) = self.can_be_about(&about, v).filter(|_| !by_lines) {
+        if let Some(u) = self.can_be_about(&about, v) {
             return Err(format!(
                 "the size \"{}\" can be about this, and it could not be used",
                 short(&u.text, 40)
@@ -240,12 +235,12 @@ impl Sheet<'_> {
         same.map(run).collect()
     }
 
-    /// A length for reference that can say what is missing, one that ends there before any other. Those that fit the other sizes are
-    /// used before anything is taken (plan.rs), so this one did not.
+    /// A size for reference that can say what is missing, a length that ends there before any other. Those that fit the other sizes
+    /// are used before anything is taken (plan.rs, reference.rs), so this one did not.
     fn reference(&self, about: &About, v: &View) -> Option<&Given> {
         let is = |s: &&&Given| match s.points[..] {
             [p, q] => s.kind == Kind::Length && is_about(&[p, q], about, v),
-            _ => false,
+            _ => matches!(about, About::Rounds(r) if at_round(circle(&s.points), v, *r)),
         };
         let elsewhere = |s: &&Given| match about {
             About::Along(all) => !all.iter().any(|r| {
@@ -320,19 +315,17 @@ fn length(v: &View, k: usize, part: Option<P>, scale: &Scale) -> Result<Lack, St
 }
 
 /// How large a round is, with three marks spread over it. A size of the view proves the scale both ways.
-fn round(v: &View, [x, y, r, from, sweep]: [f64; 5], scale: &Scale) -> Result<Lack, String> {
-    let whole = sweep > std::f64::consts::TAU - 0.02;
-    let (kind, long) = if whole {
-        (Kind::Diameter, 2.0 * r)
+fn round(v: &View, arc: &Arc, scale: &Scale) -> Result<Lack, String> {
+    let (kind, long) = if arc.whole() {
+        (Kind::Diameter, 2.0 * arc.radius)
     } else {
-        (Kind::Radius, r)
+        (Kind::Radius, arc.radius)
     };
     let k = usize::from(matches!(scale, Scale::Sure(s) if !s.runs(0)));
-    let [mm, off] = measured(v, k, long, scale)?;
-    let mark = |share: f64| {
-        let angle = from + sweep * share;
-        [x + r * angle.cos(), y + r * angle.sin()]
-    };
+    // The less of its circle an arc shows, the more its radius is off for the same slip of its ends, as in alike.rs.
+    let shown = (arc.sweep.min(PI) / 2.0).sin();
+    let [mm, off] = measured(v, k, long, scale).and_then(|[mm, off]| fine([mm, off / shown]))?;
+    let mark = |share: f64| arc.at(arc.sweep * share);
     let lines = Lines {
         points: [0.1, 0.45, 0.8].map(mark).to_vec(),
         mm,
@@ -357,7 +350,10 @@ fn measured(v: &View, k: usize, points: f64, scale: &Scale) -> Result<[f64; 2], 
         Scale::Sure(_) => return Err(format!("no size of {} runs this way", v.called())),
         Scale::Unknown(why) | Scale::Wrong(why) => return Err(why.clone()),
     };
-    let [mm, off] = sure.measure(k, points);
+    fine(sure.measure(k, points))
+}
+
+fn fine([mm, off]: [f64; 2]) -> Result<[f64; 2], String> {
     if off > COARSE {
         return Err("the drawing is too small to measure on it".into());
     }

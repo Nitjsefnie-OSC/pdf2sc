@@ -42,6 +42,7 @@ The scale of another view, or the one in the title block, proves nothing here: a
 - Else the number has only the places that the lines can tell.
 - It gets no general tolerance: that one is for the sizes of the drawing.
 - The mark says both: "The lines measure 30.05 ± 0.09 mm, and 30 mm was taken."
+- Where a round with a size meets a slanted edge with a bend, only one place of that corner is measured, and the other one follows from the round: two neat numbers would lie beside it. When both are measured for another reason, the round goes before one of them, as long as they differ by no more than 0.2 mm. More, or two sizes of the drawing that do not lie on the round, stay a question ([round_ends.rs](../../plugin/tests/round_ends.rs)).
 - A length is measured from the nearer end of the view that has a place, so that errors do not add up. At most 40 things are taken for one part by itself: nobody checks more. For more the person is [asked, with one list](201-asked.md).
 
 ## Not assumed
@@ -52,7 +53,7 @@ The scale of another view, or the one in the title block, proves nothing here: a
 - **Rounds that their view shows only dashed** (#110): what speaks against it is looked for at the full lines.
 - **That a row or a circle of holes is even about the middle.** Their places are measured like any other length, or asked for as before.
 
-**What can go wrong.** A hole that is meant to be a little beside the middle, by less than 0.2 points of the paper, is put into it. A break in a view that no size spans, drawn without a break line, looks like a shorter part. A drawing with a wrong size and lines that fit another one is measured as it is drawn. That is why each number is marked, and the finished part is compared with all lines of the drawing as before.
+**What can go wrong.** A hole that is meant to be a little beside the middle, by less than 0.2 points of the paper, is put into it. A break in a view that no size spans, drawn without a break line, looks like a shorter part. A drawing with a wrong size and lines that fit another one is measured as it is drawn. That is why each number is marked, and the finished part is compared with all lines of the drawing as before. SolidCraft's picture leaves out an edge where two faces meet with only a slight bend. A line of the drawing there counts as one of the part when another view of the built part shows the bend, and the part has a corner at both ends of the line ([look_bend.rs](../../plugin/src/build/look_bend.rs)). It is not asked then whether that edge is seen or hidden.
 
 **Dropped.** To measure with the scale of the title block when a view has no size: views and details often differ from it. To give a measured number as it is, without a neat one: 29.97 is no size that anybody meant.
 

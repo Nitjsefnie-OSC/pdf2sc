@@ -1,15 +1,17 @@
-//! Whether a shape on the sheet is sure to be a picture of a block, seen aslant (#103). What only looks a little like one, such
-//! as the end of a bar with six sides and a socket in it, is a view until the person says something else.
+//! Whether a shape on the sheet is sure to be a picture of a part, seen aslant (#103): of a block here, of a round part in ovals.rs
+//! (#201). What only looks a little like one, such as the end of a bar with six sides and a socket in it, is a view until the person
+//! says something else.
 //! Provenance: original code; plane geometry.
 
 use super::frame::from_line;
 use super::heaps::Heap;
 use super::outer::{Loop, outer_loop};
+use super::ovals::seen_aslant;
 use super::page::{Arc, Line, P, TOUCH, View, dist};
 
-/// The edges run aslant, and the corner of the block that is nearest to the eye is there.
+/// The edges run aslant, and the corner of the block that is nearest to the eye is there. Or its circles are ellipses.
 pub fn is_picture(shape: &Heap) -> bool {
-    aslant(shape) && front_corner(shape)
+    aslant(shape) && front_corner(shape) || seen_aslant(shape)
 }
 
 fn way(a: P, b: P) -> P {

@@ -10,7 +10,7 @@ const SAYS = [
   [/^On the same line stands another place that is just as long/, ["Twin"]],
   [/^The line leads to a circle, but no Ø or R/, ["NoSign"]],
   [/^No circle shows that the letter n/, ["LetterN"]],
-  [/^The arrow stands at another circle/, ["OtherCircle"]],
+  [/^Two circles lie one inside the other here/, ["OtherCircle"]],
   [/^Not joined to a line/, ["NotJoined"]],
   [/^The number does not fit the length/, ["DoesNotFit"]],
   [/^Something is drawn before this number/, ["OddSign"]],

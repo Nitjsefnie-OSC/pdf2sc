@@ -6,6 +6,7 @@
 use super::about::{About, Run, SAME, at_round, can_be_about, ends, is_about, middle};
 use super::alike::in_two_widths;
 use super::counts::counts;
+use super::diameters::from_edge_to_edge;
 use super::given::{Sizes, Turn};
 use super::page::{Arc, P, View, circle, dist, near};
 use super::places::Solver;
@@ -43,6 +44,12 @@ pub enum Open {
         /// On the paper.
         radius: f64,
     },
+    /// A length at 45 degrees between two holes (diagonal.rs).
+    Aslant {
+        view: usize,
+        size: usize,
+        ends: [P; 2],
+    },
     /// A round without a size. Its middle can lie in another view than the one that it belongs to.
     Bare { view: usize, arc: Arc },
 }
@@ -51,6 +58,7 @@ pub enum Open {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Lack {
     Middle(usize),
+    Diagonal(usize),
     Equal(usize, usize),
     Lines(Lines),
     /// A diameter or a radius. Only the person says yes to it (measured.rs).
@@ -77,6 +85,8 @@ struct Sheet<'a> {
     sizes: Vec<&'a Given>,
     /// Those of them that are only for reference and that the builder did not use.
     aside: Vec<&'a Given>,
+    /// The view of a turned part from its side.
+    side: Option<usize>,
     /// The dimension lines without a number that could be read.
     unread: Option<Vec<[P; 2]>>,
     /// The sizes that no part can go by.
@@ -107,6 +117,7 @@ pub fn with_lack(
             .chain(all.aside.iter().map(|a| &a.0))
             .collect(),
         aside: all.aside.iter().map(|a| &a.0).collect(),
+        side: turned,
         unread: file.unread.as_ref().map(|all| {
             let turned = all.iter().map(|l| l.map(|p| turn.at(p)));
             turned.collect()
@@ -177,9 +188,12 @@ impl Sheet<'_> {
         if let Some(text) = self.against() {
             return Err(format!("on the drawing stands \"{}\"", short(text, 40)));
         }
-        let (Open::Place { view, .. } | Open::Rounds { view, .. } | Open::Bare { view, .. }) = open;
+        let (Open::Place { view, .. }
+        | Open::Rounds { view, .. }
+        | Open::Aslant { view, .. }
+        | Open::Bare { view, .. }) = open;
         let v = &self.views[*view];
-        let scale = scale_of(v, &self.sizes);
+        let scale = self.scale(*view);
         // What looks even or equal there proves nothing.
         if let Scale::Wrong(why) = scale {
             return Err(why);
@@ -192,7 +206,16 @@ impl Sheet<'_> {
             Open::Rounds {
                 size, many, radius, ..
             } => (About::Rounds(radius), Ok(Lack::Equal(size, many))),
-            Open::Bare { arc, .. } => (About::Rounds(arc.radius), round(v, &arc, &scale)),
+            Open::Aslant { size, ends, .. } => {
+                // A size that is not known and says where one of the two holes is can show that it is no square.
+                let runs = ends.iter().flat_map(|p| [(0, p[0]), (1, p[1])]);
+                let runs = runs.flat_map(|(k, at)| self.shown(v, k, at)).collect();
+                (About::Along(runs), Ok(Lack::Diagonal(size)))
+            }
+            Open::Bare { arc, .. } => (
+                About::Rounds(arc.radius),
+                round(v, &arc, &scale, self.side == Some(*view)),
+            ),
             Open::Place { k, at, from, .. } => match self.in_the_middle(v, k, at) {
                 Some(size) => (About::Middle, Ok(Lack::Middle(size))),
                 None => {
@@ -218,6 +241,16 @@ impl Sheet<'_> {
             ));
         }
         found
+    }
+
+    /// The scale of a view. In the view of a turned part from its side the diameters run from edge to edge, up and down only.
+    fn scale(&self, view: usize) -> Scale {
+        let side = self.side.filter(|side| *side == view);
+        let across = side.map_or_else(Vec::new, |at| {
+            from_edge_to_edge(self.views, at, &self.sizes)
+        });
+        let sizes: Vec<&Given> = self.sizes.iter().copied().chain(&across).collect();
+        scale_of(&self.views[view], &sizes)
     }
 
     /// The axis of this place in each view that shows it: depth runs up and down in one view, and from left to right in another.
@@ -314,14 +347,15 @@ fn length(v: &View, k: usize, part: Option<P>, scale: &Scale) -> Result<Lack, St
     }))
 }
 
-/// How large a round is, with three marks spread over it. A size of the view proves the scale both ways.
-fn round(v: &View, arc: &Arc, scale: &Scale) -> Result<Lack, String> {
+/// How large a round is, with three marks spread over it. A size of the view proves the scale both ways. Not so in the view of a
+/// turned part from its `side`, which has no circle: a round is measured up and down there.
+fn round(v: &View, arc: &Arc, scale: &Scale, side: bool) -> Result<Lack, String> {
     let (kind, long) = if arc.whole() {
         (Kind::Diameter, 2.0 * arc.radius)
     } else {
         (Kind::Radius, arc.radius)
     };
-    let k = usize::from(matches!(scale, Scale::Sure(s) if !s.runs(0)));
+    let k = usize::from(side || matches!(scale, Scale::Sure(s) if !s.runs(0)));
     // The less of its circle an arc shows, the more its radius is off for the same slip of its ends, as in alike.rs.
     let shown = (arc.sweep.min(PI) / 2.0).sin();
     let [mm, off] = measured(v, k, long, scale).and_then(|[mm, off]| fine([mm, off / shown]))?;

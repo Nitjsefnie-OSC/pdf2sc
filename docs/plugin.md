@@ -31,7 +31,8 @@ It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, a
 |---|---|
 | Install the file, put a newer one in the place of an older one, remove it | tried in CI, with the commands behind these buttons ([install.py](../plugin/ci/install.py)), in SolidCraft 0.76.0 on Linux, Windows and macOS |
 | All buttons and windows named here | **not tried**; from SolidCraft's documentation for [0.74.0](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/docs/plugins.md#installing) ("Installing", "Updates", "Removing") and, for the tick at Remove, [its texts](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/assets/locales/en-GB.json) |
-| **Install from URL…** and **Update to** | **not tried**: they needed a release first |
+| **Install from URL…** | the command behind it was tried with the release 0.1.0 on 2026-12-27, and gives the same program as the `.zip` ([#154](https://github.com/mkinney/pdf2sc/issues/154)). The button itself was **not tried** |
+| **Update to** | **not tried**: it needs a second release |
 
 ## How it goes
 
@@ -56,7 +57,7 @@ It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, a
 | Blocks with ribs | what the outlines of the views leave together: ribs that stand on a base, with sloping sides and rounded tops. The holes as in a plate |
 | Plates with one view (after 0.1.0, not released yet) | the same as above, when you type the thickness on the page. A hole without a word about its depth goes through, and that is said under "Assumed", also when all lines of the sheet are of one kind |
 | Flat parts from a picture (after 0.1.0, not released yet: [build it](#build-and-test)) | one outline of straight edges, with round holes that go through, and the thickness that you typed on the page |
-| Turned parts | steps, chamfers and grooves outside; bores and grooves inside, when the drawing shows a section, or when dashed lines and the circle in an end view show them |
+| Turned parts | steps, chamfers and grooves outside; bores and grooves inside, when the drawing shows a section, or when dashed lines and the circle in an end view show them. A hole beside the axis that the drawing calls `THRU` and gives a place for ([the rule](decisions/201-axis-holes.md)) |
 
 - **Only from sizes that you confirmed.** It needs all of them: a size that is not ticked, or that has another value in your design, stops it, and it says which one.
 - **It needs the lines of the drawing.** They are in the file when the drawing is a PDF from a CAD program and you left the tick at step 5 of the page. From a picture they are in it only when the page has read [a flat outline](web-page.md#a-picture-of-a-flat-part), and you pressed "Get the part". From any other scan or picture it builds nothing yet.
@@ -85,6 +86,7 @@ It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, a
 - **The frame of the sheet, its title block and centering marks are no views.** The panel says how many lines it left out.
 - **A hole can be drawn in a somewhat thinner line than the outline (after 0.1.0, not released yet).** It needs a size like every other one. A thin circle is only named. [When it is a hole](decisions/201-drawn-holes.md).
 - **A sheet can draw everything in one width of line (after 0.1.0, not released yet).** Then the edges are the lines that close a shape, and what ends at nothing belongs to the sizes. [What is taken and what is asked](decisions/109-one-width.md).
+- **A hidden line can be many short lines in the file (after 0.1.0, not released yet).** They are put together when a thinner pen draws nothing else. [When that is so](decisions/201-dashes.md).
 - **A view can be small.** What lines up with another view is a view, also when it is as small as an arrow. A closed shape that lines up with none is a question. When it is drawn in another width than the edges, as tables and symbols are, the panel only names it: look whether it is a view. It also counts the lines beside the views that close nothing and belong to no size.
 - **Each place hangs on the parameters.** If the drawing gives a size twice, by itself and as a sum of others, the part goes by one of the two, and the panel says which one changes nothing.
 - **Nothing that is there is touched.** The part is one new body in the active component, named after its drawing.
@@ -113,7 +115,7 @@ How well it does: [the numbers](results.md#the-plugin).
 ## What it takes
 
 - **Ticked at the start:** a size that is confirmed, new in the design, and without an open question. All others are shown and not ticked, and the last column says why: it is doubtful, it does not fit its marks on the drawing, its text is no plain number (`1.5 THK`) or can mean two things (`1,250`). A size that is not confirmed, has no number, or whose text says another number than its value cannot be ticked: correct it on the web page.
-- **Names** come from what you typed on the page: "plate length" gives `plate_length`. Without a name, a size is called after what it is on the part, or `length_1`, `diameter_2`, `radius_1`, `angle_1` when the part cannot be built. When a name is not as you typed it, the last column shows your words. A new name does not tick a row.
+- **Names** come from what you typed on the page: "plate length" gives `plate_length`. Without a name, a size is called after what it is on the part: `total_width`, `hole_2_from_left`, `depth_at_front`. A length between two edges inside has only its direction, such as `width_inside`, and `_2` tells equal names apart. It is `length_1`, `diameter_2`, `radius_1`, `angle_1` when the part cannot be built or does not go by that size. When a name is not as you typed it, the last column shows your words. A new name does not tick a row.
 - **The size stays as it stood on the drawing:** `2.40 in`, `3 7/16 in`, `120 mm`, `45 deg`.
 - **The comment** of the parameter holds the rest: the text on the drawing, the tolerance, how many times, what was corrected or doubtful, what does not fit, and which drawing.
 - **The general tolerance** stands above the table, with who said it: from the drawing, typed by a person, or ASSUMED. It changes no number. The last column says at each size what it gets from it, or why it gets none, and the comment has it too.

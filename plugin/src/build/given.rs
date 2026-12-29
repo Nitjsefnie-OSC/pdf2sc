@@ -10,6 +10,7 @@ use super::own::{Own, fit};
 use super::page::{Arc, Group, P, dist};
 use super::speaks::says_not_through;
 use super::strokes::whole_rounds;
+use super::thread_depth::UNCLEAR;
 use super::threads::{COUNTS, Thread, thread};
 use super::{Depth, Given, Res, stop};
 use crate::assume::{AS_DRAWN, is_measured};
@@ -197,10 +198,12 @@ pub struct Note {
     pub counted: bool,
     pub confirmed: bool,
     pub thread: Thread,
+    /// The one that the text of the note gives the hole.
+    pub depth: Option<Depth>,
 }
 
 /// `4X` in the text counts where the file has the note once, as when the text was typed. Other numbers are a question.
-fn note(size: usize, d: &Dimension, text: &str, unit: Unit) -> Note {
+fn note(size: usize, d: &Dimension, text: &str, unit: Unit, depth: Option<Depth>) -> Note {
     let field = d.count as u32;
     let said = counts(text);
     let count = match said.as_slice() {
@@ -215,12 +218,20 @@ fn note(size: usize, d: &Dimension, text: &str, unit: Unit) -> Note {
         let about = format!("{} in its text, {field} beside it", said.join(" and "));
         Thread::Open(COUNTS, about)
     };
+    // The file had no room for one more size.
+    let thread = match thread {
+        Thread::Hole(tap) | Thread::NoDrill(tap) if tap.deep.is_some() && depth.is_none() => {
+            Thread::Open(UNCLEAR, format!("\"{}\"", tap.name))
+        }
+        thread => thread,
+    };
     Note {
         size,
         count: count.unwrap_or(field),
         counted: count.is_some_and(|n| n != field),
         confirmed: d.confirmed,
         thread,
+        depth,
     }
 }
 
@@ -272,8 +283,17 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
             .iter()
             .position(|h| Some(h.id.as_str()) == id)
     };
+    let depths = |size: usize| {
+        let all = file.dimensions.iter().enumerate();
+        let its = all.filter(move |(_, d)| whose(d) == Some(size));
+        its.filter_map(move |(size, d)| {
+            let value = depth_of(d, unit)?.value * factor;
+            Some(Depth { size, value })
+        })
+    };
     for (size, d) in file.dimensions.iter().enumerate() {
-        if skip.contains(&size) {
+        // The depth of a thread counts only where its note does.
+        if skip.contains(&size) || d.of_thread {
             continue;
         }
         let name = format!("{{{size}}}");
@@ -303,7 +323,8 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
                 }
             }
             if let (Some(About::Thread), Some(text)) = (d.about, d.text.as_deref()) {
-                out.threads.push(note(size, d, text, unit));
+                let depth = depths(size).next();
+                out.threads.push(note(size, d, text, unit, depth));
             }
             continue;
         }
@@ -337,10 +358,8 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
             one_reading: d.other_readings.is_empty(),
             ..Given::new(size, d.kind)
         };
-        let mut depths = (0..file.dimensions.len())
-            .filter(|i| whose(&file.dimensions[*i]) == Some(size))
-            .filter_map(|i| Some((i, depth_of(&file.dimensions[i], unit)?.value * factor)));
-        one.depth = depths.next().map(|(size, value)| Depth { size, value });
+        let mut depths = depths(size);
+        one.depth = depths.next();
         let two = depths.next().is_some();
         one.noted = out.noted && is_meant(&one);
         if matches!(role(d), Some(Role::Reference)) {

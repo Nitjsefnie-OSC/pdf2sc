@@ -19,7 +19,7 @@ use super::sheet::Section;
 use super::sides::{READ, roles, runs, toward};
 use super::steps::{Cut, How, Script};
 use super::unseen::{has_step, not_cut};
-use super::walls::through;
+use super::walls::{as_deep_as_drawn, through};
 use super::windows::{goes_through, stands_up, windows_of};
 use super::{Depth, Draft, Given, Res, stop};
 use std::collections::BTreeSet;
@@ -383,6 +383,8 @@ impl Prism<'_> {
         draft
             .assumed
             .extend(fits(given, [&depth, &room], self.thick.is_some())?);
+        let deep = [depth.value, room.value];
+        as_deep_as_drawn(&self.solver, &self.loops, self.hatched, (view, round), deep)?;
         let floor = top.sub(&depth.times(sign));
         floors.push(Floor {
             view,

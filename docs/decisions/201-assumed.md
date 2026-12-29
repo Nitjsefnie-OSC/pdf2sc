@@ -49,7 +49,7 @@ The scale of another view, or the one in the title block, proves nothing here: a
 
 - **Flat parts from a picture, and outlines that go by angles** ([31](31-outline-to-part.md)): there a person answers each question on the page.
 - **The panel for a part in an open design:** it goes by the file of sizes.
-- **A diameter or a radius,** also one that a turned part shows only from its side. It [may be measured](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8171675093) by the same rule, when the scale is sure, and marked "check this:". A diameter from the side is measured from the edge above the axis to the one below. Nothing does that by itself: a round without a size is taken only after [a yes to the list of all of them](201-asked.md). So is the hole of [a thread that no table has](62-tap-drill.md#a-thread-that-no-table-has).
+- **A diameter or a radius,** also one that a turned part shows only from its side. It [may be measured](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8171675093) by the same rule, when the scale is sure, and marked "check this:". A diameter from the side is measured from the edge above the axis to the one below, and the given diameters are compared with their edges there, as sizes that run up and down. Nothing does that by itself: a round without a size is taken only after [a yes to the list of all of them](201-asked.md). So is the hole of [a thread that no table has](62-tap-drill.md#a-thread-that-no-table-has).
 - **Rounds that their view shows only dashed** (#110): what speaks against it is looked for at the full lines.
 - **That a row or a circle of holes is even about the middle.** Their places are measured like any other length, or asked for as before.
 

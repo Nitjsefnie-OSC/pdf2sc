@@ -2,6 +2,7 @@
 //! extension lines end (#107); when these do not say it, it is a question. And the thread of a bore, from its note.
 //! Provenance: original code; plane geometry.
 
+use super::axis_holes::is_at_a_hole;
 use super::given::Note;
 use super::lack::Open;
 use super::look_thread::shown_as;
@@ -62,6 +63,23 @@ fn ends(groups: &[Group], view: &View, [x, y]: [f64; 2], r: f64) -> Vec<f64> {
     let (up, down) = (far(y - r), far(y + r));
     let both = |e: &f64| down.iter().any(|d| near(*d, *e, 2.0 * GAP));
     up.into_iter().filter(both).collect()
+}
+
+/// The diameters of a turned part as lengths from edge to edge in the view from its side, wherever their dimension lines stand.
+/// That view has no circle that proves its scale up and down, so these sizes have to.
+pub fn from_edge_to_edge(views: &[View], at: usize, sizes: &[&Given]) -> Vec<Given> {
+    let side = &views[at];
+    let [x, y] = [(side.x0 + side.x1) / 2.0, (side.y0 + side.y1) / 2.0];
+    let across = |s: &&Given| {
+        let (c, r) = circle(&s.points).filter(|_| s.kind == Kind::Diameter)?;
+        let its = near(c[1], y, 1.0) || beside_an_end(views, at, c, r);
+        (its && !is_at_a_hole(views, s)).then(|| Given {
+            kind: Kind::Length,
+            points: vec![[x, y - r], [x, y + r]],
+            ..(*s).clone()
+        })
+    };
+    sizes.iter().filter_map(across).collect()
 }
 
 impl<'a> Diameters<'a> {

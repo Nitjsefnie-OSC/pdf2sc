@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::sheet::{Drawing, across, down, round};
+use common::sheet::{Drawing, across, box_of, down, round};
 use common::{asked, built};
 use pdf2sc_plugin::assume::assume;
 use pdf2sc_plugin::build::plan::{Which, plan_with};
@@ -127,6 +127,72 @@ fn a_hole_that_cuts_the_shaft_is_a_question() {
     asked(&sized(([440.0, M - 48.0], 9.0)).file(), "");
 }
 
+const WALLS: &str = "a hole through one wall or through more";
+
+/// The same hole in a spool: two flanges of 60 x 8 mm on a neck of 30 mm, 36 mm long. Only one end has a view, and there is no
+/// hidden line but the walls of the hole in the flanges that begin at `walls`.
+fn spool(walls: &[f64]) -> Drawing {
+    let mut d = Drawing::new();
+    d.solid.extend(box_of(100.0, M - 90.0, 124.0, M + 90.0));
+    d.solid.extend(box_of(184.0, M - 90.0, 208.0, M + 90.0));
+    d.solid
+        .extend([M - 45.0, M + 45.0].map(|y| [124.0, y, 184.0, y]));
+    let ([x, y], r) = HOLE;
+    d.arcs.push([440.0, M, 90.0, 0.0, TAU]);
+    d.arcs.push([x, y, r, 0.0, TAU]);
+    for from in walls {
+        d.dashed
+            .extend([y - r, y + r].map(|y| [*from, y, from + 24.0, y]));
+    }
+    d.sizes.extend([
+        across(36.0, 100.0, 208.0, 330.0),
+        across(8.0, 100.0, 124.0, 315.0),
+        across(8.0, 184.0, 208.0, 315.0),
+        round("diameter", 60.0, [90.0, M], 90.0, ALL),
+        round("diameter", 30.0, [150.0, M], 45.0, ALL),
+        round("diameter", 6.0, [x, y], r, ALL).words("THRU"),
+        down(22.0, y, M, 560.0),
+    ]);
+    d
+}
+
+#[test]
+fn a_hole_that_can_go_through_one_flange_or_two_is_a_question() {
+    asked(&spool(&[]).file(), WALLS);
+    // Its walls are drawn in one of them: it does not go through the other one.
+    asked(&spool(&[100.0]).file(), WALLS);
+    asked(&spool(&[184.0]).file(), WALLS);
+    built(
+        &spool(&[100.0, 184.0]).file(),
+        "a hole diameter_3 (Ø6 mm) through",
+    );
+}
+
+#[test]
+fn a_hole_that_runs_through_a_hollow_is_a_question_until_its_walls_are_drawn() {
+    // 60 x 36 mm, with a bore of 20 mm that is 55 mm wide between its ends.
+    let hollow = |walls: &[f64]| {
+        let mut d = spool(walls);
+        d.solid = box_of(100.0, M - 90.0, 208.0, M + 90.0).to_vec();
+        d.arcs.push([440.0, M, 30.0, 0.0, TAU]);
+        for way in [1.0, -1.0] {
+            let wall = |from: f64, to: f64, r: f64| [from, M + way * r, to, M + way * r];
+            d.dashed.extend([
+                wall(100.0, 124.0, 30.0),
+                wall(124.0, 184.0, 82.5),
+                wall(184.0, 208.0, 30.0),
+            ]);
+            let step = |x: f64| [x, M + way * 30.0, x, M + way * 82.5];
+            d.dashed.extend([124.0, 184.0].map(step));
+        }
+        d.sizes[4] = round("diameter", 20.0, [440.0, M], 30.0, ALL);
+        d.sizes.push(round("diameter", 55.0, [150.0, M], 82.5, ALL));
+        d.file()
+    };
+    asked(&hollow(&[]), WALLS);
+    built(&hollow(&[100.0, 184.0]), "(Ø6 mm) through");
+}
+
 fn seen(d: &Drawing) -> File {
     let mut file = read(d.file().to_string().as_bytes()).ok().unwrap();
     file.unread = Some(Vec::new());
@@ -135,7 +201,10 @@ fn seen(d: &Drawing) -> File {
 
 /// What is measured on a drawing where a size is missing.
 fn measured(d: &Drawing) -> Result<Vec<(Kind, f64)>, String> {
-    let mut file = seen(d);
+    measured_in(seen(d))
+}
+
+fn measured_in(mut file: File) -> Result<Vec<(Kind, f64)>, String> {
     // Not without a yes.
     assert!(assume(&mut file, true).is_err());
     let all = measure(&mut file, true).map_err(|why| why.about)?;
@@ -163,4 +232,54 @@ fn a_diameter_that_only_the_side_shows_is_measured_from_edge_to_edge() {
     d.notes.push(("DO NOT SCALE", "other", [300.0, 420.0]));
     let why = measured(&d).unwrap_err();
     assert!(why.contains("DO NOT SCALE"), "{why}");
+}
+
+#[test]
+fn a_diameter_from_the_side_is_measured_only_when_the_other_ones_prove_the_scale_up_and_down() {
+    // The part without the size of its end, with its side view stretched one way or the other.
+    let drawn = |[wide, high]: [f64; 2]| {
+        let mut d = flange(&[]);
+        d.sizes.pop();
+        for [x, y, u, v] in &mut d.solid {
+            for x in [x, u] {
+                *x = 100.0 + (*x - 100.0) * wide;
+            }
+            for y in [y, v] {
+                *y = M + (*y - M) * high;
+            }
+        }
+        for a in &mut d.arcs {
+            a[2] *= high;
+        }
+        let length = |mm, from: f64, to: f64| {
+            let at = |x: f64| 100.0 + (x - 100.0) * wide;
+            across(mm, at(from), at(to), 330.0)
+        };
+        d.sizes = vec![
+            length(33.0, 100.0, 199.0),
+            length(8.0, 100.0, 124.0),
+            length(5.0, 184.0, 199.0),
+            round("diameter", 60.0, [250.0, M], 90.0 * high, ALL),
+            round("diameter", 30.0, [230.0, M], 45.0 * high, ALL),
+        ];
+        d
+    };
+    assert_eq!(measured(&drawn([1.0; 2])), Ok(vec![(Kind::Diameter, 20.0)]));
+    // By 2 in 100 the finished part would still look like the drawing.
+    for by in [[1.02, 1.0], [1.0, 1.3]] {
+        let why = measured(&drawn(by)).unwrap_err();
+        assert!(why.contains("are not drawn in one scale"), "{by:?}: {why}");
+    }
+    // Lengths alone prove nothing up and down: the diameters can be read in two ways.
+    let mut file = drawn([1.0; 2]).file();
+    for size in &mut file["dimensions"].as_array_mut().unwrap()[3..] {
+        size["other_readings"] = json!(["88"]);
+    }
+    let mut file = read(file.to_string().as_bytes()).ok().unwrap();
+    file.unread = Some(Vec::new());
+    let why = measured_in(file).unwrap_err();
+    assert!(
+        why.contains("no size of the front view runs this way"),
+        "{why}"
+    );
 }

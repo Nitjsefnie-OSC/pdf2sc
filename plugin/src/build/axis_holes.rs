@@ -1,10 +1,12 @@
 //! Holes beside the axis of a turned part (#201), such as one in its flange: the view of an end shows them as circles beside the
 //! middle. The part is turned without them, and then each is cut along the axis. Only a hole that the sheet calls THRU, whose place
-//! has its sizes, and that cuts no other edge; all else stays a question.
+//! has its sizes, that cuts no other edge, and whose walls are drawn when it can go through more than one flange; all else stays a
+//! question.
 //! Provenance: original code; plane geometry. The rule is docs/decisions/201-axis-holes.md.
 
 use super::chamfers::Edge;
 use super::corners::Side;
+use super::floors::HOW_MANY;
 use super::given::Sizes;
 use super::lack::Lack;
 use super::num::Num;
@@ -82,19 +84,20 @@ fn is_at(hole: &Arc, centre: P, radius: f64) -> bool {
 }
 
 /// The part as it was built before, or when there is none the one with holes beside its axis. The question is the one of the first
-/// way, unless the other one knows what can be measured.
+/// way, unless the other one knows what can be measured, or that a hole can go through one flange or through more.
 pub fn either(sizes: &Sizes, made: impl Fn(Sizes) -> Res<Plan>) -> Res<Plan> {
     let first = match made(sizes.clone()) {
         Err(why) => why,
         plan => return plan,
     };
     let can = |s: &Stop| !matches!(s.lack.as_deref(), None | Some(Lack::Not(_)));
+    let known = |s: &Stop| can(s) || s.rule == HOW_MANY;
     // What is taken without asking anybody goes before a round, which needs a yes.
     let by_itself = can(&first) && !matches!(first.lack.as_deref(), Some(Lack::Round(..)));
     let mut beside = sizes.clone();
     beside.beside_axis = true;
     match made(beside) {
-        Err(other) if can(&other) && !by_itself => Err(other),
+        Err(other) if known(&other) && !by_itself => Err(other),
         Err(_) => Err(first),
         plan => plan,
     }
@@ -106,6 +109,27 @@ struct Hole {
     given: Given,
     /// How far it is from the axis on the paper: to the right, and up.
     at: [Num; 2],
+    /// Its two walls in the view from the side, as far as they are drawn there.
+    walls: [Vec<Line>; 2],
+}
+
+impl Hole {
+    /// Whether nothing shows through how many walls of the part it goes: its line leaves the material and enters it again, as
+    /// between two flanges, and not each piece of the material has both walls of the hole drawn.
+    fn is_open(&self, along: &[([f64; 2], Vec<f64>)]) -> bool {
+        let off = self.at[0].value.hypot(self.at[1].value);
+        let is_solid = |edges: &[f64]| edges.iter().filter(|r| **r > off).count() % 2 == 1;
+        let solid = along.iter().filter(|(_, edges)| is_solid(edges));
+        let pieces: Vec<[f64; 2]> = solid.map(|p| p.0).collect();
+        let shown = |[low, high]: &[f64; 2]| {
+            self.walls.iter().all(|wall| {
+                let mut its = wall.iter().map(|(a, b)| [a[0].min(b[0]), a[0].max(b[0])]);
+                its.any(|w| w[0] < low + TOUCH && w[1] > high - TOUCH)
+            })
+        };
+        let is_gap = pieces.windows(2).any(|p| !near(p[0][1], p[1][0], TOUCH));
+        is_gap && !pieces.iter().all(shown)
+    }
 }
 
 /// How far a hole is from the axis along the paper's k: by its size, or nothing when it is drawn at the height of the axis. The
@@ -175,17 +199,17 @@ pub fn turned_with_holes(
         let axis = outside(&views[view]).map_or(arc.centre, |c| c.centre);
         let mut along = |k: usize| offset(k, &arc, axis, &mut rest);
         let place = [along(0)?, along(1)?];
-        let its_wall = |(a, b): &Line| {
-            let level = |y: f64| near(a[1], y, TOUCH) && near(b[1], y, TOUCH);
-            let y = middle + arc.centre[1] - axis[1];
-            level(y - arc.radius) || level(y + arc.radius)
-        };
-        clean[at].dashed.retain(|l| !its_wall(l));
+        let y = middle + arc.centre[1] - axis[1];
+        let walls = [y - arc.radius, y + arc.radius].map(|y| {
+            let its = |(a, b): &mut Line| near(a[1], y, TOUCH) && near(b[1], y, TOUCH);
+            clean[at].dashed.extract_if(.., its).collect()
+        });
         holes.push(Hole {
             view,
             arc,
             given: given.clone(),
             at: place,
+            walls,
         });
     }
     let mut script = Script::new(sizes);
@@ -210,6 +234,9 @@ pub fn turned_with_holes(
         ));
     }
     let mut draft = turned(groups, &clean, at, &rest, chamfers)?;
+    if let Some(h) = holes.iter().find(|h| h.is_open(&draft.along)) {
+        return Err(stop(HOW_MANY, &h.given.name()));
+    }
     draft.will.extend(told);
     draft.steps.extend(script.steps);
     draft.tolerated.extend(script.tolerated);

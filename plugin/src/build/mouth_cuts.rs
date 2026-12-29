@@ -3,7 +3,7 @@
 //! Provenance: original code.
 
 use super::corners::{Side, spot};
-use super::floors::face_of;
+use super::floors::{HOW_MANY, face_of};
 use super::mouths::Mouth;
 use super::num::Num;
 use super::page::{dist, near};
@@ -18,7 +18,7 @@ impl Prism<'_> {
     pub fn face(&self, view: usize, round: &Round) -> Res<[Num; 2]> {
         let name = || self.solver.sizes[round.given].name();
         let face = face_of(&self.solver, &self.loops, view, &round.arc)
-            .ok_or_else(|| stop("a hole through one wall or through more", &name()))?;
+            .ok_or_else(|| stop(HOW_MANY, &name()))?;
         let [low, high] = self.reach(view)?;
         let sign = toward(self.solver.views[view].role).1;
         let end = if sign > 0.0 { high } else { low };

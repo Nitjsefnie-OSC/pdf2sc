@@ -2,6 +2,7 @@
 
 python3 -I tests/sheets/make.py <part> <style> [--seed 0] [--out folder]    three files: .pdf, .truth.json, .labels.json
 python3 -I tests/sheets/make.py --list                                      the parts and the styles
+python3 -I tests/sheets/make.py --full 14 [--left-out 3]                    one sheet as full as a real one of a large part (full.py)
 
 truth.json is the part: its unit, volume, box, middle and holes in mm. labels.json is the sheet: each view with its box and from
 where it is seen, each size with its words, its value and what it measures, and all that is no view. README.md beside this file
@@ -17,6 +18,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from asides import beside  # noqa: E402
 from drawn import View  # noqa: E402
+from full import full  # noqa: E402
 from paper import Paper, apart, around, pen  # noqa: E402
 from parts import PARTS  # noqa: E402
 from styles import STYLES, Luck, looks  # noqa: E402
@@ -114,10 +116,13 @@ def in_lines(value, deep=2, pad=""):
 
 def write(out, part, style, seed=0):
     """The three files; gives the path of the PDF."""
-    s, truth = sheet(part, style, seed)
+    return save(out, f"{part}-{style}-{seed}", *sheet(part, style, seed))
+
+
+def save(out, name, s, truth):
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"{part}-{style}-{seed}.pdf"
+    path = out / f"{name}.pdf"
     path.write_bytes(s.pdf())
     for what, said in (("truth", truth), ("labels", s.labels)):
         path.with_suffix(f".{what}.json").write_text(in_lines(said) + "\n", encoding="utf-8")
@@ -130,11 +135,15 @@ def main():
     ask.add_argument("style", nargs="?", choices=STYLES)
     ask.add_argument("--seed", type=int, default=0, help="another number, another look of the same style")
     ask.add_argument("--out", default="target/sheets", help="the folder, by default target/sheets")
+    ask.add_argument("--full", type=int, metavar="RIBS", help="in place of a part and a style: a full sheet, with so many ribs")
+    ask.add_argument("--left-out", type=int, default=0, help="with --full: so many holes whose place has no size")
     ask.add_argument("--list", action="store_true", help="the parts and the styles")
     said = ask.parse_args()
     if said.list:
         for title, some in (("Parts", {n: p().about for n, p in PARTS.items()}), ("Styles", {n: s["about"] for n, s in STYLES.items()})):
             print(f"{title}:", *(f"  {n:10} {about}" for n, about in some.items()), sep="\n")
+    elif said.full:
+        print(save(said.out, f"full-{said.full}-{said.left_out}-{said.seed}", *full(said.full, said.left_out, said.seed)))
     elif said.part and said.style:
         print(write(said.out, said.part, said.style, said.seed))
     else:

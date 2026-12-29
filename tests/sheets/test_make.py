@@ -162,6 +162,16 @@ class Sheets(unittest.TestCase):
             a, b, c, d = one["box"]
             self.assertGreaterEqual(sum(a <= x <= c and b <= y <= d for x, y in inked), 2 * len(one["text"].replace(" ", "")), one)
 
+    def test_the_full_sheets(self):
+        """Those in the repository are what the command makes, and their labels are right."""
+        for ribs, left_out in ((14, 0), (6, 2)):
+            with self.subTest(ribs):
+                s, _ = make.full(ribs, left_out)
+                self.assertTrue((HERE.parent / "full" / f"full-{ribs}-{left_out}-0.pdf").read_bytes() == s.pdf(), "make it again")
+                labels = json.loads(make.in_lines(s.labels))
+                self.values(labels)
+                self.words(s, labels)
+
     def test_the_font(self):
         """Its tables have the sums that they say, and with its table of letters each letter leads to its shape."""
         for own_table in (True, False):

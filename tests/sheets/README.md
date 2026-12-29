@@ -6,9 +6,10 @@ One command makes one sheet ([#266](https://github.com/mkinney/pdf2sc/issues/266
 python3 -I tests/sheets/make.py --list                     # the parts and the styles
 python3 -I tests/sheets/make.py block marks                # block-marks-0.pdf and its two files, in target/sheets
 python3 -I tests/sheets/make.py block marks --seed 7       # the same part in another look of the same style
+python3 -I tests/sheets/make.py --full 14 --left-out 3     # one sheet as full as a real one: 14 ribs, 3 holes without a place
 ```
 
-It needs Python and nothing else. The same part, style and seed give the same bytes. The sheets are not kept in the repository: whoever needs one makes it.
+It needs Python and nothing else. The same part, style and seed give the same bytes. The sheets are not kept in the repository: whoever needs one makes it. Only two full ones are, in [../full](../full), for the test that counts how much work the importer has with them ([#288](https://github.com/mkinney/pdf2sc/issues/288)).
 
 **All of it is made up:** parts, sizes, names, numbers and layouts. Nothing is traced, copied or resized from a drawing. Do not make real parts from these sheets.
 
@@ -65,6 +66,7 @@ A mark counts wherever it stands. The test does not know if it is at the size th
 | [solid.py](solid.py) | how a part looks from a side: which edge is seen and which is hidden follows from the bodies |
 | [styles.py](styles.py) | the styles as data: `BASE` is what is usual, a style is what it changes of it. A pair is a range, a list is a choice, and the seed takes one |
 | [drawn.py](drawn.py), [title.py](title.py), [paper.py](paper.py) | a view with its sizes; the frame, title block and notes; the pen and the labels |
+| [full.py](full.py) | the full sheet: a base with as many ribs as you say, in place of a part and a style |
 | [letters.py](letters.py), [font.py](font.py) | letters of our own as strokes of a pen, plain or by hand; the TrueType font that is made of them |
 | [asides.py](asides.py) | what is no view: logos, stamps, symbols, pictures, aslant notes |
 | [test_make.py](test_make.py), [test_judge.py](test_judge.py) | check the truth against arithmetic by hand, the labels against the sheet, and the judge with wrong and mirrored parts. `SEEDS=40 python3 tests/sheets/test_make.py` tries more looks than the 6 of a pull request |

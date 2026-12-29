@@ -203,3 +203,80 @@ fn holes_that_are_drawn_apart_stay_apart() {
     ];
     asked(&file.file(), "a circle without a size");
 }
+
+/// A plate of 160 x 80 x 20 with two holes, in three views, `by` points for a mm. The left hole has its marks and is drawn as
+/// wide as its Ø5, the right one `wide` mm.
+fn two_holes(by: f64, wide: f64, size: impl Fn(Said) -> Said, more: &[Said]) -> Drawing {
+    let (x0, y0, x1, y1) = (X, Y, X + 160.0 * by, Y + 80.0 * by);
+    let [left, right] = [40.0, 120.0].map(|x| [X + x * by, Y + 40.0 * by]);
+    let side = [x1 + 60.0, x1 + 60.0 + 20.0 * by];
+    let mut d = Drawing::new();
+    d.solid = box_of(x0, y0, x1, y1).to_vec();
+    d.solid.extend(box_of(side[0], y0, side[1], y1));
+    d.solid.extend(box_of(x0, 90.0 - 20.0 * by, x1, 90.0));
+    d.arcs = [(left, 5.0), (right, wide)]
+        .map(|(c, wide)| [c[0], c[1], wide / 2.0 * by, 0.0, TAU])
+        .to_vec();
+    d.sizes = vec![
+        across(160.0, x0, x1, y1 + 30.0),
+        down(80.0, y0, y1, 80.0),
+        across(20.0, side[0], side[1], y1 + 30.0),
+        across(40.0, x0, left[0], y1 + 50.0),
+        across(40.0, right[0], x1, y1 + 50.0),
+        down(40.0, left[1], y1, 60.0),
+        size(round("diameter", 5.0, left, 2.5 * by, [0.3, 2.4, 4.5])),
+    ];
+    d.sizes.extend(more.iter().cloned());
+    d
+}
+
+/// Points for a mm on a sheet of 1:5.
+const FIFTH: f64 = 72.0 / 25.4 / 5.0;
+
+/// On a small sheet a hole of Ø5.4 is less than `EQUAL` from one of Ø5. It is built with the number, and that is said (#84).
+#[test]
+fn a_hole_that_is_drawn_in_another_size_than_the_one_that_counts_for_it_is_told() {
+    let typ = |s: Said| s.words("THRU TYP");
+    let two = |s: Said| s.words("THRU").times(2);
+    for size in [typ as fn(Said) -> Said, two] {
+        for (by, wide, said) in [
+            (3.0, 5.0, false),
+            (FIFTH, 5.0, false),
+            (FIFTH, 5.1, false),
+            (FIFTH, 5.3, true),
+            (FIFTH, 5.4, true),
+            (FIFTH, 4.6, true),
+        ] {
+            let mut file = two_holes(by, wide, size, &[]).file();
+            for scaled in [true, false] {
+                let words = format!(
+                    "one of the rounds of hole_1_diameter (Ø5 mm) is drawn {wide} mm wide, and its number counts"
+                );
+                built(&file, "hole 1 (2 times)");
+                let text = told(&file);
+                assert_eq!(text.contains(&words), said, "{by} {wide} {scaled}: {text}");
+                assert_eq!(
+                    text.contains("is drawn"),
+                    said,
+                    "{by} {wide} {scaled}: {text}"
+                );
+                file["drawing"]["scale"] = json!(null);
+            }
+        }
+    }
+}
+
+/// The other hole has a size of its own, so TYP is not for it.
+#[test]
+fn a_hole_with_its_own_size_is_not_compared_with_another_one() {
+    let own = round(
+        "diameter",
+        5.4,
+        [X + 120.0 * FIFTH, Y + 40.0 * FIFTH],
+        2.7 * FIFTH,
+        [0.3, 2.4, 4.5],
+    )
+    .words("THRU");
+    let text = told(&two_holes(FIFTH, 5.4, |s| s.words("THRU TYP"), &[own]).file());
+    assert!(!text.contains("is drawn"), "{text}");
+}

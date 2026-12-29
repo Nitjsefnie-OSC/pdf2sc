@@ -1,8 +1,8 @@
 # 301: The work is split into slices, and the code follows the split
 
-**Status: proposed** on the branch that adds this file. Nothing here is decided by the owner but what has a link.
+**Status: the split is decided, the rest is proposed** on the branch that adds this file. Nothing here is decided by the owner but what has a link.
 
-What is recorded: the plan with twelve slices was taken over, with depth as a slice of its own, doubts that are handed on and never dropped, a score for each slice alone, and new files only until the open pull requests are in ([comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8197724416)). After the first measurement the order changed: views and the projection first, then the outline, then the ties witness is joined ([comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8198406463)).
+What is recorded: the plan with twelve slices was taken over, with depth as a slice of its own, doubts that are handed on and never dropped, a score for each slice alone, and new files only until the open pull requests are in ([comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8197724416)). After the first measurement the order changed: views and the projection first, then the outline, then the ties witness is joined ([comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8198406463)). Then the owner decided that the work is split into the slices of the plan. Settled as details: the folders are `slices/NN-name/`; slice 5 says which projections the views fit, and slice 8 chooses; a pull request that must touch two slices says which and why, and its reviewer checks the reason ([comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8200642513)).
 
 This file proposes the rules that make the split hold in the code.
 
@@ -28,12 +28,12 @@ Each slice has one question, one input and one output, its own tests and its own
 
 A folder holds all of its slice: `src/` (a crate), `tests/`, `sheets/` with its test sheets and what is known to fail, and `changes/` with one file for each change. The types between the slices are in `sheet/`. The numbers stay as they are in #301, so depth is 10b and no other slice gets a new number.
 
-Until a slice has its folder, [slices/today.txt](../../slices/today.txt) says for each file of `reader/src/`, `reader/src/sizes/`, `plugin/src/build/` and `plugin/importer/src/` which slice it belongs to: 270 files, each in one line. The files that the plan does not name were sorted by their first line, by an agent, and two lines differ from the plan on purpose: `symbol.rs` and `symbol_alone.rs` read the sign of the projection and are in slice 5, not 2; `meets.rs` finds closed shapes and is in slice 5, not 11. Sixteen files are the one road through all slices (`read.rs`, `mod.rs`, `lib.rs`, `plan.rs` and their like) and belong to none.
+Until a slice has its folder, [slices/today.txt](../../slices/today.txt) says for each file of `reader/src/`, `reader/src/sizes/`, `plugin/src/build/` and `plugin/importer/src/`, and for some tests in `reader/tests/`, which slice it belongs to: 270 files, each in one line. The files that the plan does not name were sorted by their first line, by an agent, and two lines differ from the plan on purpose: `symbol.rs` and `symbol_alone.rs` read the sign of the projection and are in slice 5, not 2; `meets.rs` finds closed shapes and is in slice 5, not 11. Sixteen files are the one road through all slices (`read.rs`, `mod.rs`, `lib.rs`, `plan.rs` and their like) and belong to none.
 
 ## The rules
 
 1. **A seam is a type.** What one slice hands to the next is a type of the crate `sheet`. The made-up sheets write the same facts as truth in their labels, so the true answer of a slice can go in where its output would. A change of a seam type is a pull request of its own.
-2. **A doubt is data.** Each thing handed on is a `Claim`: the value taken, the other candidates, the margin to the second best, and its doubts, each with the slice that raised it. There is no percent: a claim is sure when nothing else fits or the next one is clearly worse, and nothing is open. A slice adds doubts and never drops one. Only Settle and Check close one, and write by what.
+2. **A doubt is data.** Each thing handed on is a `Claim`: the value taken, the other candidates, the margin to the second best, and its doubts, each with the slice that raised it. A narrow margin is one of the doubts, so a claim that is made from a narrow one is not sure either. There is no percent: a claim is sure when nothing else fits or the next one is clearly worse, and nothing is open. A slice adds doubts and never drops one. Only Settle and Check close one, and write by what.
 3. **One test for all.** `sheet::lost` gets what went into a slice, what came out and what was closed, and names each doubt that is in neither. Each slice calls it in its own tests. The fields of a claim are not public, so a doubt leaves a claim only by `close`, which writes it into the list, or by `into_parts`, where `lost` finds it.
 4. **Score alone.** A slice is scored with the true answer of all slices before it: right, right and marked, asked, wrong and marked, wrong without a mark. The last one is 0 in each slice, or CI is red.
 5. **Not back.** Slices 1 to 7 run once and hand on candidates. Settle tries the few readings of the whole sheet side by side. No slice calls an earlier one again: it would have no input that a test can hold still.
@@ -41,14 +41,14 @@ Until a slice has its folder, [slices/today.txt](../../slices/today.txt) says fo
 
 ## The CI rule: one pull request, one slice
 
-A pull request changes files of at most one slice. [scripts/one_slice.py](../../scripts/one_slice.py) says which slices a change touches, from `slices/today.txt` and later from the folder.
+A pull request changes files of one slice. One that must touch two says in its description which and why, and its reviewer checks the reason ([comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8200642513)). [scripts/one_slice.py](../../scripts/one_slice.py) says which slices a change touches, from `slices/today.txt` and later from the folder.
 
 - What is in no slice is free: documents, the workflows, the made-up sheets that all slices use, the web page, the send service.
 - The road is a class of its own: a change of `read.rs` or `plan.rs` is not made together with a change of a slice.
 - A list of modules (`mod.rs`, `lib.rs`) that only got a line `mod x;` does not count, as long as a new file needs one.
 - A change in `sheet/` may touch every slice, because who uses a type has to follow it. So it is alone, and seen by all.
 
-**Not switched on.** Tried on the branches that wait: those with new files only pass (`issue-301-signs`, `-ties`, `-outline`), and `issue-301-views` touches 8 slices, `-silent` 7, `-sanity` 5 and `issue-288-fast` 5. They were written before there were slices, and to cut them up now would cost more than it gives. The rule begins when they are in. Then one step in `ci.yml` runs the script for each pull request.
+**Not switched on.** Tried on the branches that wait: those with new files only pass (`issue-301-signs`, `-ties`, `-outline`), and `issue-301-views` touches 8 slices, `-silent` 7, `-sanity` 5 and `issue-288-fast` 5. They were written before there were slices, and to cut them up now would cost more than it gives. The rule begins when they are in. Then one step in `ci.yml` runs the script for each pull request. The script ends with 1 for two slices, so that step also has to let a pull request through that says which two and why.
 
 ## The lists that every pull request touches
 
@@ -82,9 +82,6 @@ A pull request changes files of at most one slice. [scripts/one_slice.py](../../
 ## For the owner
 
 - The numbers "done for a first usable release" in the thirteen issues are proposals.
-- Who may let a pull request through that touches two slices, and how: a label that only the owner sets is proposed. Without one the rule has no way around it.
-- The projection: slice 5 says which projections the views fit, slice 8 chooses. The comment above says "views and projection together"; if the choice belongs to slice 5 too, `Settled` loses a field.
-- Whether the folders are `slices/05-views/` or stand inside `reader/` and `plugin/`. The plugin has a lock file and a release of its own, so a crate that both use lies outside of both in this proposal.
 
 **Dropped.** One crate for each slice now: each move of a file collides with the open pull requests. A percent for how sure a claim is: two witnesses that agree are sure, two that differ are a mark. A doubt as a sentence: code would steer by its words, as the plan found it doing today in two places. A slice that may drop a doubt that it thinks is answered: only the two that see the whole sheet may, and they write by what.
 

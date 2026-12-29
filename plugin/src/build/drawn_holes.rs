@@ -6,12 +6,16 @@ use super::Given;
 use super::frame::{from_line, without_frame};
 use super::heaps::heaps;
 use super::outer::{Loop, outer_loop};
-use super::page::{Arc, Bounds, Group, Line, MOST, P, TOUCH, View, dist, outlines};
+use super::page::{Arc, Bounds, Group, Line, MOST, P, TOUCH, View, dist, near, outlines};
 use super::unplaced::{is_round, own};
 use super::windows::crossings;
+use std::f64::consts::TAU;
 
 /// Of the width of the outline. The thin lines of a sheet are about half as wide as its outlines.
 const LEAST: f64 = 0.6;
+/// The bar in the sign for a diameter goes so far across and so far up, of its length. The middle lines of a hole are level or
+/// upright.
+const ASLANT: f64 = 0.25;
 
 /// A view with a closed outline.
 struct Around {
@@ -47,13 +51,23 @@ impl Around {
     }
 }
 
-/// Whether the circle is the sign for a diameter, drawn in lines as some files have their texts: one line of its own kind goes right
-/// through its middle, and a little beyond it at both ends. The middle lines of a hole are two.
-fn is_sign(c: &Arc, its: &Group) -> bool {
+/// Whether the circle is the sign for a diameter, drawn in lines as some files have their texts: one line of its own kind goes aslant
+/// through its middle, and a little beyond it at both ends. Nothing else on the sheet goes through its middle: a middle line of a
+/// hole does, of any length, and so does the round through the middles of some holes.
+fn is_sign(c: &Arc, its: &Group, groups: &[Group]) -> bool {
+    let off = 0.1 * c.radius;
+    let through = |l: &&Line| from_line(c.centre, **l) < off;
     let beyond = |p: &P| (c.radius..2.0 * c.radius).contains(&dist(*p, c.centre));
-    let through =
-        |l: &&Line| beyond(&l.0) && beyond(&l.1) && from_line(c.centre, **l) < 0.1 * c.radius;
-    its.lines.iter().filter(through).count() == 1
+    let aslant = |(a, b): &Line| (0..2).all(|k| (a[k] - b[k]).abs() > ASLANT * dist(*a, *b));
+    let bar = |l: &&Line| through(l) && beyond(&l.0) && beyond(&l.1) && aslant(l);
+    let round = |o: &Arc| {
+        let way = [0, 1].map(|k| c.centre[k] - o.centre[k]);
+        let along = (way[1].atan2(way[0]) - o.from).rem_euclid(TAU);
+        near(way[0].hypot(way[1]), o.radius, off) && along <= o.sweep
+    };
+    its.lines.iter().any(|l| bar(&l))
+        && groups.iter().flat_map(|g| &g.lines).filter(through).count() == 1
+        && !groups.iter().flat_map(|g| &g.arcs).any(round)
 }
 
 /// Takes the circles that are holes from the other groups into the one of the outlines.
@@ -79,12 +93,17 @@ pub fn with_holes(groups: &mut [Group], sizes: &[Given], page: Bounds) {
     // The round of a thread, a countersink or a symbol has another circle about its middle; the line through the middles of
     // some holes has these on it, and a circle around a detail has them in it.
     let alone = |c: &Arc| {
-        let near = |o: &&Arc| dist(o.centre, c.centre) < c.radius + TOUCH;
-        all.iter().filter(near).count() == 1
+        let close = |o: &&Arc| dist(o.centre, c.centre) < c.radius + TOUCH;
+        all.iter().filter(close).count() == 1
     };
     let marked = |c: &Arc| {
         let one = View::new(Vec::new(), &[*c]);
         sizes.iter().any(|s| is_round(s) && own(&one, s).is_some())
+    };
+    // A size at one of some equal circles says that all of them are rounds.
+    let sized = |c: &Arc, g: &Group| {
+        let equal = |o: &&Arc| o.whole() && near(o.radius, c.radius, 0.1);
+        g.arcs.iter().filter(equal).any(marked)
     };
     // A number in a circle has a line that leads to it, and is no hole.
     let led = |c: &Arc| {
@@ -96,9 +115,8 @@ pub fn with_holes(groups: &mut [Group], sizes: &[Given], page: Bounds) {
         let inside = |v: &Around| v.has(c) && !v.has_edge_in(c);
         c.whole()
             && alone(c)
-            && !is_sign(c, g)
             && views.iter().any(inside)
-            && (marked(c) || !led(c))
+            && (marked(c) || !led(c) && (sized(c, g) || !is_sign(c, g, groups)))
     };
     let take: Vec<Vec<bool>> = groups
         .iter()

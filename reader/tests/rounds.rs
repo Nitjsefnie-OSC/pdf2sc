@@ -59,16 +59,22 @@ fn open_ring(at: [f64; 2], r: f64, sweep: f64, strokes: u32) -> String {
 }
 
 #[test]
-fn three_quarters_of_a_ring_on_a_coarse_grid_are_one_arc() {
-    for r in [3.54, 4.26, 5.66] {
+fn more_than_half_of_a_ring_on_a_coarse_grid_is_one_arc() {
+    let rings = [
+        (3.54, 0.75, 18),
+        (4.26, 0.75, 18),
+        (5.66, 0.75, 18),
+        (3.54, 0.6, 30),
+    ];
+    for (r, share, strokes) in rings {
         for i in 0..40 {
             let at = [200.0 + 0.017 * f64::from(i), 150.0 + 0.031 * f64::from(i)];
-            let page = read(&open_ring(at, r, 0.75 * TAU, 18));
-            let what = format!("{r} {i}");
+            let page = read(&open_ring(at, r, share * TAU, strokes));
+            let what = format!("{r} {share} {i}");
             assert_eq!((page.lines.len(), page.arcs.len()), (1, 1), "{what}");
             let arc = &page.arcs[0].0;
             assert!((arc.radius - r).abs() < 0.08, "{what}: {arc:?}");
-            assert!((arc.sweep - 0.75 * TAU).abs() < 0.1, "{what}: {arc:?}");
+            assert!((arc.sweep - share * TAU).abs() < 0.1, "{what}: {arc:?}");
         }
     }
 }

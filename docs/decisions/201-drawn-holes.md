@@ -15,7 +15,7 @@
 - It lies in the material of a view, and no edge of the view ends in it.
 - No other circle has its middle in it or on it. So the round of a thread, a countersink, the line through the middles of some holes, and a circle around a detail are not taken.
 - No line leads to it, or a diameter or a radius stands at it. A number in a circle has a leader.
-- It is not the sign for a diameter in a text that the file draws as lines: exactly one line in its own width goes through its middle and a little beyond it at both ends. The middle lines of a hole are two.
+- It is not the sign for a diameter in a text that the file draws as lines: one line in its own width goes aslant through its middle and a little beyond it at both ends, and no other line or round of the sheet, however long, goes through its middle. A level or an upright line is a middle line of a hole. A circle with a size at it, or at an equal one in its width, is never a sign.
 
 Such a hole needs a size like every other one. Without one there is no part, and the circle is named. Before, the part was built without the hole, and only a line in the report said so.
 

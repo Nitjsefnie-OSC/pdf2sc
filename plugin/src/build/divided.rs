@@ -4,6 +4,7 @@
 
 use super::page::{Line, P, TOUCH, View, dist, near};
 use super::sides::{page_at, place_on, runs, toward};
+use super::windows::covered;
 
 /// Points: two places that are one along an axis, as for a step that another view shows (explain.rs).
 const SAME: f64 = 0.5;
@@ -25,14 +26,32 @@ fn goes_on(v: &View, p: P, j: usize) -> bool {
     straight && !rounds.any(|c| c.ends().iter().any(|e| dist(*e, p) < TOUCH))
 }
 
+/// Whether the sheet would show a face at one side of such a line that leans back or is hollow. The views along the line show only
+/// its ends, and such a face can begin and end with nothing. The view from one side can have it behind the other half: it shows it
+/// when the sheet has hidden lines, and else the views from both sides do. `k`: the paper's way across the line.
+fn would_show(views: &[View], v: &View, k: usize) -> bool {
+    let across = runs(v.role)[k].0;
+    let from = |up: bool| {
+        let mut all = views.iter().map(|w| toward(w.role));
+        all.any(|(axis, sign)| axis == across && (sign > 0.0) == up)
+    };
+    let hidden = |w: &View| !w.dashed.is_empty() || !w.dashed_arcs.is_empty();
+    match (from(true), from(false)) {
+        (true, true) => true,
+        (false, false) => false,
+        _ => views.iter().any(hidden),
+    }
+}
+
 /// Whether the lines at this place of a view, across the paper's k, only divide a face: another view, which looks along them, shows it
 /// going on there. What lies deeper at the same place is hidden behind that face.
 fn divides(views: &[View], n: usize, k: usize, at: f64) -> bool {
     let v = &views[n];
     let level = |l: &&Line| near(l.0[k], l.1[k], 0.05) && near(l.0[k], at, 0.05);
-    let long: f64 = v.lines.iter().filter(level).map(|l| dist(l.0, l.1)).sum();
+    let its: Vec<Line> = v.lines.iter().filter(level).copied().collect();
+    let [low, high] = [[v.y0, v.y1], [v.x0, v.x1]][k];
     // A step over a part of the width would be drawn only as long as it is.
-    if !near(long, v.size()[1 - k], 2.0 * TOUCH) {
+    if !covered(&its, k, at, low, high) || !would_show(views, v, k) {
         return false;
     }
     let (axis, along) = place_on(v, k, at);

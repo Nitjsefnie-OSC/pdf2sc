@@ -4,23 +4,36 @@
 
 mod common;
 
-use common::sheet::{Drawing, across, box_of, down};
+use common::sheet::{Drawing, across, box_of, down, round};
 use common::{after, told};
+use std::f64::consts::TAU;
 
-const X: f64 = 100.0;
+const X: f64 = 200.0;
 const Y: f64 = 150.0;
 const RIGHT: f64 = X + 240.0;
+/// Where the views from the sides begin.
+const RIGHT_SIDE: f64 = RIGHT + 100.0;
+const LEFT_SIDE: f64 = X - 150.0;
 const LOW: f64 = Y + 120.0;
 /// Where the line is.
 const AT: f64 = X + 90.0;
 
-/// A block of 80 x 40 x 30 mm from the front, from the right and from above, 3 points for a mm. `line`: from the front; `near`: the
+/// A block of 80 x 40 x 30 mm from the front, from both sides and from above, 3 points for a mm. `line`: from the front; `near`: the
 /// edge at the front in the view from above.
 fn block(line: [f64; 4], near: &[[f64; 4]]) -> Drawing {
+    let mut d = seen_from(&[RIGHT_SIDE], line, near);
+    d.solid.extend(box_of(LEFT_SIDE, Y, LEFT_SIDE + 90.0, LOW));
+    d
+}
+
+/// The same with the views from these sides only.
+fn seen_from(sides: &[f64], line: [f64; 4], near: &[[f64; 4]]) -> Drawing {
     let mut d = Drawing::new();
     d.solid.extend(box_of(X, Y, RIGHT, LOW));
     d.solid.push(line);
-    d.solid.extend(box_of(440.0, Y, 530.0, LOW));
+    for x in sides {
+        d.solid.extend(box_of(*x, Y, x + 90.0, LOW));
+    }
     d.solid.extend([
         [X, 30.0, RIGHT, 30.0],
         [X, 30.0, X, 120.0],
@@ -29,8 +42,8 @@ fn block(line: [f64; 4], near: &[[f64; 4]]) -> Drawing {
     d.solid.extend(near);
     d.sizes.extend([
         across(80.0, X, RIGHT, 300.0),
-        down(40.0, Y, LOW, 60.0),
-        across(30.0, 440.0, 530.0, 300.0),
+        down(40.0, Y, LOW, X - 20.0),
+        down(30.0, 30.0, 120.0, X - 20.0),
         across(30.0, X, AT, 320.0),
     ]);
     d
@@ -65,7 +78,12 @@ fn a_line_that_is_or_can_be_an_edge_stays() {
         [AT, 120.0, AT + 9.0, 110.0],
         [AT + 9.0, 110.0, RIGHT, 110.0],
     ];
+    // Half of the height, drawn twice and not quite alike.
+    let half = [AT, Y, AT, Y + 60.0];
+    let mut twice = block(half, &IN_TWO);
+    twice.solid.push([AT, Y, AT, Y + 60.5]);
     for (n, d) in [
+        twice,
         block(WHOLE, &one),
         block(short, &IN_TWO),
         block(WHOLE, &step),
@@ -79,7 +97,56 @@ fn a_line_that_is_or_can_be_an_edge_stays() {
     }
     // The step is built as one.
     let mut d = block(WHOLE, &step);
-    d.sizes.push(down(5.0, 105.0, 120.0, 370.0));
+    d.sizes.push(down(5.0, 105.0, 120.0, RIGHT + 30.0));
     let text = told(&d.file());
     assert!(!text.contains(TOLD), "{text}");
+}
+
+/// The right half can lean back towards the bottom, from nothing at the top: the edge from above is straight all the same, and the
+/// left half hides it from the left. So it is with the left half and the view from the right.
+#[test]
+fn a_line_stays_when_a_face_that_leans_back_would_not_be_seen() {
+    for sides in [&[][..], &[LEFT_SIDE], &[RIGHT_SIDE]] {
+        let mut d = seen_from(sides, WHOLE, &IN_TWO);
+        let text = told(&d.file());
+        assert!(text.starts_with("The part cannot be built: "), "{text}");
+        assert!(!text.contains(TOLD), "{text}");
+        // A hidden line of such a face would stand in the view from the side, so there has to be one.
+        d.arcs.push([X + 150.0, Y + 60.0, 9.0, 0.0, TAU]);
+        let walls = [X + 141.0, X + 159.0].map(|x| [x, 30.0, x, 120.0]);
+        d.dashed.extend(walls);
+        for x in sides {
+            let walls = [Y + 51.0, Y + 69.0].map(|y| [*x, y, x + 90.0, y]);
+            d.dashed.extend(walls);
+        }
+        let hole = [X + 150.0, Y + 60.0];
+        d.sizes.extend([
+            round("diameter", 6.0, hole, 9.0, [0.3, 2.4, 4.5]),
+            across(50.0, X, hole[0], 290.0),
+            down(20.0, Y, hole[1], X - 40.0),
+        ]);
+        let text = told(&d.file());
+        assert_eq!(text.contains(TOLD), !sides.is_empty(), "{text}");
+        assert_eq!(
+            text.starts_with("Will be built: "),
+            !sides.is_empty(),
+            "{text}"
+        );
+    }
+}
+
+/// When the sheet shows that the right half leans back, no plain block is built.
+#[test]
+fn a_face_that_leans_back_in_the_view_from_the_side_is_no_flat_one() {
+    // From the right it is seen, and from the left it is a hidden line.
+    let mut seen = block(WHOLE, &IN_TWO);
+    seen.solid.push([RIGHT_SIDE, Y, RIGHT_SIDE + 24.0, LOW]);
+    let mut hidden = seen_from(&[LEFT_SIDE], WHOLE, &IN_TWO);
+    hidden
+        .dashed
+        .push([LEFT_SIDE + 90.0, Y, LEFT_SIDE + 66.0, LOW]);
+    for d in [seen, hidden] {
+        let text = told(&d.file());
+        assert!(text.starts_with("The part cannot be built: "), "{text}");
+    }
 }

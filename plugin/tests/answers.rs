@@ -150,10 +150,10 @@ fn a_typed_thickness_takes_no_number_that_is_there() {
     assert_eq!(keys.len(), 4);
 }
 
-/// 80 x 40 and 10 x 40 side by side in one kind of line: no flat part, and both outlines are plain rectangles. What stops the
-/// builder is the angle, and no answer helps (#200).
+/// 80 x 40 and 10 x 40 side by side in one kind of line: no flat part, and both outlines are plain rectangles. An angle that the
+/// outline shows changes nothing about what stops the builder (#148, #200).
 #[test]
-fn an_angle_on_two_outlines_is_the_reason() {
+fn a_right_angle_on_two_outlines_is_not_the_reason() {
     let sheet = |angle: bool| {
         let mut d = Drawing::new();
         d.solid.extend(box_of(100.0, 150.0, 340.0, 270.0));
@@ -172,8 +172,8 @@ fn an_angle_on_two_outlines_is_the_reason() {
         file
     };
     let mut file = opened(&sheet(true));
-    assert_eq!(missing(&mut file).unwrap_err().rule, "an angle");
+    let why = missing(&mut file).unwrap_err();
     assert_eq!(file.dimensions.len(), 4, "the question changes nothing");
-    let without = missing(&mut opened(&sheet(false)));
-    assert!(without.is_err_and(|why| !why.rule.contains("straight edges")));
+    assert_eq!(why, missing(&mut opened(&sheet(false))).unwrap_err());
+    assert!(!why.rule.contains("straight edges"));
 }

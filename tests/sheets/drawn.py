@@ -162,6 +162,13 @@ class View(Handwork):
             return wording.long(self.value(one), one.round, self.part.unit, self.look, self.luck(one, "words"))
         return (DIA if one.round else "") + (one.letter or number(self.value(one) if one.said is None else one.said, self.part.unit, self.look))
 
+    def along(self, one):
+        """Where a size begins and ends along its line, and how much of that is to spare: less than nothing, and the arrows come from outside."""
+        look, level = self.look, one.side in ("below", "above")
+        a, b = sorted(self.flat(p)[0 if level else 1] for p in (one.a, one.b))
+        takes = self.takes(one, self.words(one)) if level or not (look["words"] == "gap" and look["upright"]) else self.size_of(one)
+        return a, b, b - a - (2 * look["arrow"] if look["arrows"] != "slash" else 0) - (takes + 5)
+
     def long(self, one):
         """A dimension beside the view: two extension lines, a line with arrows, and the number."""
         s, look = self.s, self.look
@@ -174,7 +181,7 @@ class View(Handwork):
         most = 0 if level or not (look["words"] == "gap" and look["upright"]) else max(self.takes(o, self.words(o)) for o in self.asked if isinstance(o, Long) and o.side == one.side)
         at = edge + way * (max(look["first"], most / 2 + 8 + look["clear"]) + one.row * max(look["step"], most + 5))
         p, q = sorted((self.flat(one.a), self.flat(one.b)), key=lambda p: p[0 if level else 1])
-        a, b = (p[0], q[0]) if level else (p[1], q[1])
+        a, b, spare = self.along(one)
         value, words = self.value(one), self.words(one)
         for r in (p, q):
             u, v = self.start(r, one.side, way, level)
@@ -183,11 +190,10 @@ class View(Handwork):
         gap = look["words"] == "gap"
         lying = gap and (level or look["upright"])  # the words are level, else they run along the line
         takes = long if level or not lying else size
-        room = b - a - (2 * look["arrow"] if look["arrows"] != "slash" else 0)
         ahead = 0 if level else 90
-        if room >= takes + 5:
+        if spare >= 0:
             ends = (a, ahead + 180), (b, ahead)
-            m = (a + b) / 2 + self.slide(one, room - takes - 5)
+            m = (a + b) / 2 + self.slide(one, spare)
             if gap:
                 s.line(*turned(a, at), *turned(m - takes / 2 - 3, at), thin)
                 s.line(*turned(m + takes / 2 + 3, at), *turned(b, at), thin)
@@ -199,14 +205,17 @@ class View(Handwork):
             out = -1 if (a + b) / 2 < middle - 1 else 1
             tail = 2.2 * look["arrow"]
             here, there = (b, a) if out > 0 else (a, b)
-            s.line(*turned(there, at), *turned(there - out * tail, at), thin)
+            if self.has_arrow(one, there, -out):
+                ends = [e for e in ((a, ahead), (b, ahead + 180)) if e[0] == here]
+            else:
+                s.line(*turned(there, at), *turned(there - out * tail, at), thin)
             s.line(*turned(here, at), *turned(here + out * tail, at), thin)
             if not gap or look["arrows"] == "slash":
                 s.line(*turned(a, at), *turned(b, at), thin)
             m = here + out * (tail + 3 + takes / 2)
         for u, angle in ends:
             s.tip(*turned(u, at), angle)
-        off = 0 if gap or room < takes + 5 else CAP / 2 * size + 2.5 + self.lift(one, words)  # from the line to the middle of the words
+        off = 0 if gap or spare < 0 else CAP / 2 * size + 2.5 + self.lift(one, words)  # from the line to the middle of the words
         if lying or level:
             x, y = turned(m, at)
             x, y, turn = x - long / 2, y + off - CAP / 2 * size, 0

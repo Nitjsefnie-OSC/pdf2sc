@@ -11,6 +11,7 @@ import pathlib
 import re
 import sys
 import unittest
+import unittest.mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -54,6 +55,23 @@ def scanned(what):
 
 
 class ByHand(unittest.TestCase):
+    def test_no_line_runs_through_a_number(self):
+        """The bracket has two sizes in one row, and the arrows of the short one would come from outside, through the number of the other."""
+        plain, seen = make.Paper.line, []
+        with unittest.mock.patch.object(make.Paper, "line", lambda s, *a, **k: seen.append((s, a[:4])) or plain(s, *a, **k)):
+            for style in ("written", "inked", "crossed"):
+                for seed in range(6):
+                    seen.clear()
+                    s, _ = make.sheet("bracket", style, seed)
+                    lines = [(*s.shown(*a[:2]), *s.shown(*a[2:])) for by, a in seen if by is s]
+                    self.assertGreater(len(lines), 20)
+                    for one in s.labels["sizes"]:
+                        x1, y1, x2, y2 = one["box"]
+                        u, v = (x2 - x1) / 4, (y2 - y1) / 4
+                        for a, b, c, d in lines:
+                            on = [(a + (c - a) * t / 60, b + (d - b) * t / 60) for t in range(61)]
+                            self.assertFalse(any(x1 + u < x < x2 - u and y1 + v < y < y2 - v for x, y in on), (style, seed, one["text"]))
+
     def test_no_sign_is_like_the_next(self):
         for hand in range(12):
             for c in script.SHAPES:

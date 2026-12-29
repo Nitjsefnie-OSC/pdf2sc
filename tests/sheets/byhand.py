@@ -51,6 +51,11 @@ class Handwork:
         """How far from the middle of its line the words stand."""
         return self.luck(one, "slide").between(-0.3, 0.3) * min(room, 60) if self.look["by_hand"] else 0
 
+    def has_arrow(self, one, end, way):
+        """If the next size in the same row has its own arrow at this end already: nobody draws it twice, right through the next number."""
+        row = [o for o in self.asked if self.look["by_hand"] and o is not one and hasattr(o, "side") and (o.side, o.row) == (one.side, one.row)]
+        return any(spare >= 0 and abs((a if way > 0 else b) - end) < 0.01 for a, b, spare in map(self.along, row))
+
     def lift(self, one, words):
         """How much higher over its line: a fraction with a level line goes farther down."""
         if not self.look["by_hand"]:

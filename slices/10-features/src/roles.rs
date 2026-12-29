@@ -102,8 +102,15 @@ pub(crate) fn roles(drafts: &mut [Draft]) -> Vec<Role> {
                 )),
             ) => {
                 let mut thread = thread;
-                thread.nominal = thread.nominal.map(|n| n * unit);
-                thread.pitch = thread.pitch.map(|n| n * unit);
+                // A thread that is named M has its diameter and its pitch in mm, whatever the unit of the sheet is: a metric
+                // thread may stand on an inch sheet (rule 48 of docs/standards/RULES.md, branch issue-301-rules).
+                let own = if thread.name.starts_with('M') {
+                    1.0
+                } else {
+                    unit
+                };
+                thread.nominal = thread.nominal.map(|n| n * own);
+                thread.pitch = thread.pitch.map(|n| n * own);
                 thread.deep = thread.deep.map(|n| n * unit);
                 Role::Tapped(thread)
             }

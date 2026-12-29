@@ -174,3 +174,32 @@ fn numbers_that_are_no_numbers_end_without_a_panic() {
     let out = found(&key);
     assert!(!all(&out).is_empty());
 }
+
+#[test]
+fn numbers_that_point_nowhere_end_without_a_panic() {
+    for name in ["block", "bracket", "plate"] {
+        let mut key = given(name);
+        key["ties"][0]["reading"] = json!(999);
+        key["ties"][1]["span"] = json!(999);
+        key["spans"][2]["view"] = json!(99);
+        key["views"][0]["in_line"] = json!([99, 0, 1]);
+        key["readings"][3]["count"] = json!(4_000_000_000_u32);
+        key["settled"]["scales"] = json!([key["settled"]["scales"][0]]);
+        key["settled"]["doubts"]["scales"] = json!([[]]);
+        let _ = found(&key);
+        let mut key = given(name);
+        key["body"]["long"] = json!([-5.0, 0.0, null]);
+        key["views"][0]["area"] = json!([500.0, 500.0, 100.0, 100.0]);
+        key["spans"][0]["from"] = json!([-1e12, 1e12]);
+        let _ = found(&key);
+        // Each line twice, and a round of no size.
+        let mut key = given(name);
+        let lines = key["drawn"]["lines"].as_array().expect("lines").clone();
+        key["drawn"]["lines"]
+            .as_array_mut()
+            .expect("lines")
+            .extend(lines);
+        key["drawn"]["arcs"][0]["radius"] = json!(0.0);
+        let _ = found(&key);
+    }
+}

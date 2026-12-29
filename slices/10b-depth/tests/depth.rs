@@ -7,7 +7,7 @@ mod key;
 
 use key::Any;
 use pdf2sc_depth::{Depths, Doubt, depths};
-use pdf2sc_features::features;
+use pdf2sc_features::{Role, features};
 use pdf2sc_sheet::{Deep, lost, open};
 use serde_json::{Value, json};
 
@@ -138,4 +138,57 @@ fn nothing_to_read_gives_no_depth_and_no_panic() {
     let (out, gone) = found(&key);
     assert_eq!(gone, 0);
     assert!(out.depths.is_empty());
+}
+
+#[test]
+fn numbers_that_point_nowhere_end_without_a_panic() {
+    for name in ["block", "bracket", "plate"] {
+        let mut key = given(name);
+        key["ties"][0]["reading"] = json!(999);
+        key["ties"][1]["span"] = json!(999);
+        key["spans"][2]["view"] = json!(99);
+        key["views"][0]["in_line"] = json!([99, 0, 1]);
+        key["body"]["long"] = json!([1e300, 0.0, null]);
+        let (_, gone) = found(&key);
+        assert_eq!(gone, 0);
+    }
+}
+
+#[test]
+fn a_countersink_is_as_deep_as_its_angle_says() {
+    let mut key = without_dashes(given("block"));
+    key["readings"][6]["text"] = json!("⌵ Ø0.688 X 90°");
+    key["readings"][7]["sort"] = json!("nothing");
+    key["readings"][7]["text"] = json!("");
+    key["readings"][7]["value"] = Value::Null;
+    let (out, _) = found(&key);
+    // Half of what the cone is wider than the hole, at 45 degrees a side: (17.4752 - 10.3124) / 2.
+    let cone = out.depths[1].value();
+    assert!(matches!(cone.depth.deep, Some(Deep::To(d)) if (d - 3.5814).abs() < 1e-6));
+    assert!(cone.depth.by_words && !cone.depth.by_view);
+    key["readings"][6]["text"] = json!("⌵ Ø0.688");
+    let (out, _) = found(&key);
+    assert_eq!(out.depths[1].value().depth.deep, None);
+    assert!(has(&out, 1, &Doubt::ConeWithoutAngle));
+}
+
+#[test]
+fn a_thread_keeps_its_name_and_a_depth_that_the_view_does_not_show_is_open() {
+    let mut key = given("plate");
+    key["readings"][9]["text"] = json!("M24x3 - 6H ↧0.3");
+    key["readings"][9]["sort"] = json!("thread");
+    let owned = key::read(&key).expect("the key can be read");
+    let before = features(&owned.sheet());
+    let Role::Tapped(thread) = &before.features[4].value().role else {
+        panic!("no thread: {:?}", before.features[4].value().role);
+    };
+    // The sheet is in inches; a thread that is named M is in mm all the same.
+    assert_eq!(
+        (thread.name.as_str(), thread.nominal, thread.pitch),
+        ("M24", Some(24.0), Some(3.0))
+    );
+    // The words say 0.3 inches deep, and the side view shows walls from face to face.
+    let (out, _) = found(&key);
+    assert_eq!(out.depths[4].value().depth.deep, None);
+    assert!(!out.depths[4].is_sure());
 }

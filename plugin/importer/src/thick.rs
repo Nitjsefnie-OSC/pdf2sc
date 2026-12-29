@@ -156,6 +156,10 @@ mod tests {
             assert_eq!(of(text, ""), None, "{text}");
         }
         assert_eq!(of("8 MM STEEL PLATE", "MATERIAL: 8 MM STEEL PLATE"), None);
+        // Alone, the note does not speak of it: nobody else names it.
+        for text in ["1/4\" STEEL", "STEEL 12MM"] {
+            assert_eq!(of(text, text).as_deref(), Some(text));
+        }
     }
 
     #[test]

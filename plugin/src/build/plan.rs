@@ -179,6 +179,9 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         return Err(stop("a size without a place on the drawing", &s.name()));
     }
     let mut assumed = only_for_reference(&mut all, side.is_some())?;
+    if all.beside_axis {
+        assumed.extend(super::bolt_circle::ready(&views, groups, &mut all.used));
+    }
     let mut sizes = all.used.clone();
     // What is for reference only is not used, but it may be what the person looks for.
     let hint = |why: Stop| {

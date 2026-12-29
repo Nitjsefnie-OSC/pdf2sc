@@ -78,6 +78,7 @@ a length that belongs to no view | one length stands at no view of the part | th
 a length that lies aslant | it has a slanted length | yourself
 a radius on a turned part | it is a turned part with a radius | yourself
 a diameter off the middle of a turned part | it is a turned part with a hole off its middle | yourself
+holes around the axis that are not drawn evenly | no size says at which angles its holes stand | yourself
 a diameter that the side view does not show | the side view does not show one of the diameters | there: check the size that is named below
 a diameter or radius of a round that only dashed lines show | one size is at a round that only dashed lines show | yourself
 a diameter or radius that is marked at lines that are no arc | a round is drawn as straight lines | yourself

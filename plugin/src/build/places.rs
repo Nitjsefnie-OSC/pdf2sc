@@ -7,6 +7,7 @@ use super::lack::Open;
 use super::num::{Num, sizes_in};
 use super::page::{Arc, P, View, dist, near, way_of};
 use super::sides::{place_on, runs};
+use super::slots::ends_at;
 use super::{Gap, Given, Res, Stop, measured, stop};
 use crate::file::Kind;
 use std::collections::BTreeSet;
@@ -184,7 +185,7 @@ impl<'a> Solver<'a> {
         place_on(&self.views[view], k, value)
     }
 
-    /// The view that a length belongs to: both of its ends stand at a line or a middle of it.
+    /// The view that a length belongs to: both of its ends stand at a line or a middle of it, or else where a slot ends.
     pub fn view_of(&self, p: P, q: P, k: usize) -> Option<usize> {
         let has = |v: &View, value: f64| {
             let straight = |(a, b): &(P, P)| near(a[k], b[k], 0.05) && near(a[k], value, 0.4);
@@ -209,9 +210,13 @@ impl<'a> Solver<'a> {
             };
             (low - at).max(at - high).max(0.0)
         };
-        let fits = (0..self.views.len())
-            .filter(|&i| has(&self.views[i], p[k]) && has(&self.views[i], q[k]));
-        fits.min_by(|a, b| away(&self.views[*a]).total_cmp(&away(&self.views[*b])))
+        let nearest = |slots: bool| {
+            let there = |v: &View, at: f64| has(v, at) || slots && ends_at(v, k, at);
+            let fits = |i: &usize| [p, q].iter().all(|e| there(&self.views[*i], e[k]));
+            let fits = (0..self.views.len()).filter(fits);
+            fits.min_by(|a, b| away(&self.views[*a]).total_cmp(&away(&self.views[*b])))
+        };
+        nearest(false).or_else(|| nearest(true))
     }
 
     /// The straight sides of a view that an arc runs into smoothly: along which way of the paper, and where.

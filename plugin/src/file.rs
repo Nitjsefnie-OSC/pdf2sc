@@ -329,7 +329,7 @@ pub struct Dimension {
     pub confirmed: bool,
     #[serde(skip)] // Never in a file: drawn in the middle, and put there (assume.rs).
     pub in_the_middle: bool,
-    #[serde(skip)] // Nor this: the depth in the text of a note about a thread (thread_depth.rs).
+    #[serde(skip)] // Nor this: it is from the text of another one (bolt_circle.rs).
     pub of_thread: bool,
 }
 

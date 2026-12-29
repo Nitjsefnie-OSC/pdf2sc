@@ -18,7 +18,9 @@ pub mod bent;
 pub mod beside;
 pub mod beyond;
 pub mod bites;
+pub mod bolt_circle;
 pub mod bridges;
+pub mod broken;
 pub mod by_kind;
 pub mod chamfer_note;
 pub mod chamfers;
@@ -32,6 +34,7 @@ mod diagonal;
 pub mod diameters;
 pub mod drawn_holes;
 pub mod ends;
+pub mod enlarged;
 pub mod equal;
 pub mod equal_chamfers;
 pub mod explain;
@@ -90,6 +93,7 @@ mod side_drill;
 pub mod side_holes;
 mod side_walls;
 pub mod sides;
+pub mod slots;
 pub mod speaks;
 pub mod steps;
 pub mod strokes;
@@ -211,6 +215,8 @@ pub struct Given {
     pub measured: bool,
     /// Its text can be read in one way only.
     pub one_reading: bool,
+    /// It is the one of holes around the axis, or of the circle through their middles.
+    pub bolt: Option<bolt_circle::Bolt>,
 }
 
 impl Given {
@@ -235,6 +241,7 @@ impl Given {
             general: false,
             measured: false,
             one_reading: true,
+            bolt: None,
         }
     }
 

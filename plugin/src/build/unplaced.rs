@@ -4,6 +4,7 @@
 //! Provenance: original code. The scale of the paper only says which round is meant, never how large it is.
 
 use super::alike::{by_typ, can_be_for, in_two_widths, typical};
+use super::bolt_circle::Bolt;
 use super::given::{Note, Sizes};
 use super::look_thread::{EITHER, shown_as, with_size};
 use super::no_drill::{measured_drill, without_drill};
@@ -222,6 +223,10 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
         .iter_mut()
         .filter(|s| is_round(s) && s.points.is_empty())
     {
+        let none = "a size without a place on the drawing";
+        if s.bolt.is_some_and(Bolt::is_circle) {
+            return Err(stop(none, &s.name()));
+        }
         let by = if s.kind == Kind::Diameter { 0.5 } else { 1.0 };
         let want = Wanted {
             whole: s.kind == Kind::Diameter,
@@ -230,7 +235,6 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
             radius: [1.0 - OFF, 1.0 + OFF].map(|share| share * by * s.value),
         };
         let found = fitting(&open, &want, scale.or_else(|| sizes.scale()));
-        let none = "a size without a place on the drawing";
         let o = &open[take(s.size, s.name(), s.count as usize, &found, none)?];
         s.points = marks(o.middles[0], o.radius);
         s.count = o.middles.len() as u32;

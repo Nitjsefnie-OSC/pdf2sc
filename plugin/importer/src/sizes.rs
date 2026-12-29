@@ -11,6 +11,8 @@ use crate::part::Why;
 use crate::several;
 use crate::sheet::{far, general, known, lines, title};
 use crate::unit::{self, Choice, Taken};
+use pdf2sc_plugin::build::broken::close_up;
+use pdf2sc_plugin::build::enlarged::set_back;
 use pdf2sc_plugin::build::in_line::set_in_line;
 use pdf2sc_plugin::build::not_to_scale::{only_it, without_it};
 use pdf2sc_plugin::build::true_scale::no_scale_in_two;
@@ -278,6 +280,25 @@ pub fn out_of_line(moved: &[String]) -> [String; 2] {
     [OUT_OF_LINE.into(), format!("{}. {more}", moved.join(". "))]
 }
 
+/// Puts enlarged details back to their place, and the pieces that are not drawn into broken views. The rows about it. These are no
+/// guesses: the lines of the sheet show both.
+pub fn as_drawn(file: &mut File) -> Vec<[String; 2]> {
+    let row = |row: &str, all: Vec<String>, more: &str| {
+        (!all.is_empty()).then(|| [row.into(), format!("{}. {more}", all.join(". "))])
+    };
+    let details = row(
+        "The view in a circle was taken as an enlarged detail",
+        set_back(file),
+        "Its sizes were built at that place, and it is no view of its own.",
+    );
+    let broken = row(
+        "A view with a break in it was taken as one view",
+        close_up(file),
+        "The length of the part is from the sizes that run across the break.",
+    );
+    details.into_iter().chain(broken).collect()
+}
+
 /// The same in this unit, also when there are no sizes.
 pub fn read_in(
     page: &Page,
@@ -391,6 +412,7 @@ pub fn read_in(
     }
     (file.unusable, file.counted) = (list.unusable, list.counted);
     file.not_to_scale = list.not_to_scale;
+    about.extend(as_drawn(&mut file));
     let moved = set_in_line(&mut file);
     if !moved.is_empty() {
         about.push(out_of_line(&moved));

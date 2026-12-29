@@ -6,7 +6,7 @@
 
 use super::look_bend::slight;
 use super::look_hidden::{bare, none, shown_elsewhere};
-use super::look_middle::{on_middle, pitch};
+use super::look_middle::{on_middle, pitch, ring};
 use super::look_thread::{as_built, in_place, reach, walls};
 use super::page::{Arc, Line, P, View, dist, near};
 use super::places::AGREE;
@@ -328,6 +328,7 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
                     });
                 (size, any)
             }
+            Marked::Pitch(size, radius) => (size, built.iter().any(|b| ring(b, *radius))),
             // flat.rs has compared it.
             Marked::Thick(..) => continue,
         };

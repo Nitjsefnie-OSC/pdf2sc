@@ -8,6 +8,8 @@ python3 -I tests/sheets/make.py block marks                # block-marks-0.pdf a
 python3 -I tests/sheets/make.py block marks --seed 7       # the same part in another look of the same style
 ```
 
+To try one skill of the reader and not a whole part, there are [charts](../charts/README.md).
+
 It needs Python and nothing else. The same part, style and seed give the same bytes. The sheets are not kept in the repository: whoever needs one makes it.
 
 **All of it is made up:** parts, sizes, names, numbers and layouts. Nothing is traced, copied or resized from a drawing. Do not make real parts from these sheets.

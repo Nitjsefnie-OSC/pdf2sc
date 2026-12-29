@@ -4,6 +4,7 @@
 
 use super::Unit;
 use super::brackets::Bracket;
+use super::dates::is_date;
 use super::doubt::Doubt;
 use super::letters::{readable, strange, tidy, upper};
 use super::measure::{BEHIND, NUMBER, SIGN, UNIT, ZERO, limits_form, size};
@@ -301,6 +302,9 @@ fn parts(r: &Run, text: &str, unit: Option<Unit>, head: &str) -> Vec<Reading> {
 pub fn read_run(r: &Run, unit: Option<Unit>) -> Vec<Reading> {
     let whole = r.after.as_ref().map(|a| format!("{} {a}", r.text));
     let said = tidy(whole.as_ref().unwrap_or(&r.text));
+    if is_date(&said) {
+        return Vec::new();
+    }
     let both = if beside(r).is_empty() {
         in_unit(&said, unit)
     } else {

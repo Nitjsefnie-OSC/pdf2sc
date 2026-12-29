@@ -1,11 +1,5 @@
 # The worst: a wrong value, a wrong kind or a loss, and no mark says so. The most dangerous first.
 
-== A date is a length with two tolerances
-why: 12-29-2026 gives 12 with -29 and -2026: a kind that is wrong. Dates with points or with a slash ask, these do not.
-repair: asides.rs knows a date with its whole year (OF_SHEET), measure.rs asks it before SIZE; and a tolerance of two limits with the same sign needs a blank or a slash between its parts.
-unmarked | mm | 12-29-2026 ¦ 2026-12-29
-unmarked | inch | 3-14-42 ¦ 12-29-2026
-
 == A tolerance as large as its size, or larger
 why: .500 ±5 and .500 ±005 have lost a point. No part is made to them, and 0 as the lower limit is no size.
 repair: value.rs or measure.rs (read_tolerance): a mark when a limit is as large as the size, or when a limit is a whole number with zeros in front.
@@ -16,10 +10,8 @@ why: LH, L.H. and LEFT HAND change the part: a right hand thread does not fit it
 repair: threads.rs: a doubt of its own for LH, L.H., LEFT HAND, as EACH is one for TYP.
 unmarked | inch | 5/16-18 UNC-2B LEFT HAND ¦ 1/2-13 UNC L.H. ¦ #6-32 UNC-2B L.H. ¦ #4-40 UNC LH ¦ #10-24 UNC-2B LH ¦ 5/8-11 UNC LEFT HAND
 unmarked | inch | 1/4-20 UNC-2B LEFT HAND ¦ #4-40 UNC L.H. ¦ #10-24 UNC-2B L.H. ¦ 5/8-11 UNC LH ¦ 3/4-10 UNC-2B LH ¦ 3/4-10 UNC-2B LEFT HAND
-unmarked | inch | 5/16-18 UNC-2B L.H. ¦ 1/2-13 UNC LH ¦ 5/16-18 UNC LEFT HAND ¦ 1/4-20 UNC LH ¦ 1/4-20 UNC-LH
-unmarked | mm | M16 LH ¦ M4 LH ¦ M10 LH ¦ M6 LH
-unmarked | mm | M12 LH
-unmarked | inch | 3/8-16 UNC-2A-LH
+unmarked | inch | 5/16-18 UNC-2B L.H. ¦ 1/2-13 UNC LH ¦ 5/16-18 UNC LEFT HAND ¦ 1/4-20 UNC LH ¦ 1/4-20 UNC-LH ¦ 3/8-16 UNC-2A-LH
+unmarked | mm | M16 LH ¦ M4 LH ¦ M10 LH ¦ M6 LH ¦ M12 LH
 
 == A diameter through a part is a length
 why: .250 THRU can only be a hole: a length does not go through. The sign for the diameter is missing, and that needs a mark.
@@ -35,10 +27,10 @@ unmarked | inch | Ø.250 ↧.75 MIN
 why: TYP says that the chamfer is at more places, and nobody says at how many. .06 CHAM does not say its angle.
 repair: words.rs (chamfer): TYP gives Typical as it does at a size, also when it stands below (beside.rs); no angle gives a doubt.
 unmarked | inch | 1/16 X 45° TYP. ¦ 0.015 X 45° (TYP) ¦ 1/32 X 45° TYP ¦ .125 X 45° TYP. ¦ .03 X 45° (TYP) ¦ .03 X 45° TYP. ¦ 1/16 X 45° TYP
-unmarked | inch | 0.015 X 45° // below TYP ¦ .06 X 45° // below TYP ¦ .125 X 45° // below TYP ¦ .06 X 45° TYP ¦ .06 CHAM
-unmarked | mm | 0.8 X 45° TYP ¦ 2.5 X 45° (TYP) ¦ 1.5 X 45° TYP. ¦ 0,5 X 45° TYP ¦ 1.5 X 45° (TYP) ¦ 2.5 X 45° TYP. ¦ 2.5 X 45° TYP
-unmarked | mm | 0,5 X 45° TYP. ¦ 0.8 X 45° // below TYP ¦ 0.5 X 45° // below TYP
-unmarked | inch | .05 X 45° EACH END ¦ .05 X 45° BOTH ENDS
+unmarked | inch | 0.015 X 45° // below TYP ¦ .06 X 45° // below TYP ¦ .125 X 45° // below TYP ¦ .06 X 45° TYP ¦ .06 CHAM ¦ .05 X 45° EACH END
+unmarked | inch | .05 X 45° BOTH ENDS
+unmarked | mm | 0.8 X 45° TYP ¦ 2.5 X 45° (TYP) ¦ 1.5 X 45° TYP. ¦ 0,5 X 45° TYP ¦ 1.5 X 45° (TYP) ¦ 2.5 X 45° TYP. ¦ 2.5 X 45° TYP ¦ 0,5 X 45° TYP.
+unmarked | mm | 0.8 X 45° // below TYP ¦ 0.5 X 45° // below TYP
 
 == A tolerance on a size for reference
 why: A size for reference has no tolerance. One of the two is wrong, and both are taken.
@@ -50,8 +42,7 @@ unmarked | mm | 150 ±0.2 REF ¦ 100 ±0.2 REF ¦ 12,5 ±0,1 REF
 why: M6 X 12 is a screw of the length 12, M6x20 one of 20: threads.rs itself says that no pitch of a metric thread is more than a quarter of its size. 1/4-19 is no usual pair of the unified threads (wiki-uts).
 repair: threads.rs: may_be_pitch has the check for metric threads already, it is for a count only; and a table of the usual pairs for BARE.
 unmarked | inch | 1/4-19
-unmarked | mm | M6 X 12 ¦ M6x20
-unmarked | mm | M12 x 45 ¦ M10 x 22
+unmarked | mm | M6 X 12 ¦ M6x20 ¦ M12 x 45 ¦ M10 x 22
 
 == m6 is a fit or a thread
 why: The small letter is the fit of a shaft, the large one a thread. The reader makes all letters large before it looks.
@@ -71,8 +62,7 @@ unmarked | mm | ISO 2768
 == A number alone that is a name or a count
 why: 1.4301 is a stainless steel. (4) is a count more often than a size for reference.
 repair: no_sizes.rs: the numbers of steels (1. and four digits) get a doubt; measure.rs: a whole number in brackets, alone, gets MaybeCount as in twice.rs.
-unmarked | mm | 1.4301 ¦ (4)
-unmarked | mm | (12)
+unmarked | mm | 1.4301 ¦ (4) ¦ (12)
 
 == Words behind an inch thread are not looked at
 why: TOE is a thread at one end of a rod, TBE and BOTH ENDS at both, MIN THD the least length. Behind UNC the pattern takes any words, and no doubt says so.

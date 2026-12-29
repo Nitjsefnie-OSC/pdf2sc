@@ -49,6 +49,8 @@ patterns! {
     DEG = new(r"DEG\.?");
     SLASH = new(r" ?[/⁄] ?");
     MIXED = new(r"-(?=\d+/)");
+    /// 100-25-10 is no size with two limits: they need a sign each, or a blank between them.
+    CHAIN = new(r"^(?:-[\d.,]+-|\+[\d.,]+\+)[\d.,]+$");
     MAYBE_THOUSAND = new(r"^\d{{1,3}},\d{{3}}$");
     /// The parts of a tolerance: how it is written with single blanks.
     FIRST_SIGN = new(r"^([+-]) ?");
@@ -263,6 +265,9 @@ fn read_tolerance(
         return false;
     }
     let mut parsed = value::tolerance(&limits, None);
+    if CHAIN.is(&m.named("tolerance").unwrap_or_default()) {
+        parsed = None;
+    }
     if let Some(side) = side {
         parsed = side.tolerance;
         read.one_side = one.clone();

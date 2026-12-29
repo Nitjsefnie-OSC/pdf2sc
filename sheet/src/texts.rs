@@ -72,6 +72,9 @@ pub enum Sort {
     Thread,
     Depth,
     Chamfer,
+    /// A note about the shape that is none of these, or that the reader does not tell apart yet: today it has a chamfer and the
+    /// hole that a screw goes through as one sort.
+    Other,
     /// A tolerance for all sizes without one of their own.
     General,
     /// It says nothing about the shape.
@@ -95,7 +98,10 @@ pub struct Reading {
     /// The text of slice 3 that says it, by its number.
     pub run: usize,
     pub sort: Sort,
-    /// As it is written, in the unit of the sheet, whichever that is. None: the text gives no value, and a doubt says why.
+    /// The number with its sign, as it stands on the drawing.
+    pub text: String,
+    /// As it is written, in the unit of the sheet, whichever that is. None: the text gives no value, and a doubt says why; or
+    /// it is another reading of which only the text is kept.
     pub value: Option<f64>,
     /// Its own tolerance: how far above and how far below. A side road: it never stops a part.
     pub limits: Option<[f64; 2]>,

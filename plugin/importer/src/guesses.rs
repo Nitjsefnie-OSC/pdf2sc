@@ -16,6 +16,8 @@ const LINES: &str = "lines inside a view: a pocket, a rib or a step that no outl
 pub struct Guesses {
     /// One sign on the sheet says that it shows several parts, and it was built as one.
     pub several: Option<String>,
+    /// The unit, by nothing but the way in which the numbers are written (unit.rs). Its row stands with those of the unit.
+    pub unit: Option<&'static str>,
     /// It is one flat plate, and so thick: `10 mm`.
     pub plate: Option<String>,
     /// What speaks against the plate, as a sentence.
@@ -26,6 +28,8 @@ pub struct Guesses {
     pub middle: usize,
     /// Sizes that stand at one of several equal rounds, and are taken for all.
     pub equal: usize,
+    /// Notes about a chamfer that do not say for how many edges they are, and are taken for all that are drawn that large.
+    pub chamfers: usize,
     /// How many of the four steps were needed: the middle, the lines, the plate, one odd line.
     pub steps: usize,
     /// All views beside that of the plate show only its edge.
@@ -70,6 +74,8 @@ impl Guesses {
             out.push(format!("Built although one line does not fit: {line}."));
         }
         let more = [
+            self.unit
+                .map(|its| format!("its unit is not named: it is taken as {its}.")),
             many(
                 self.measured,
                 "size was missing: it is measured from the lines.",
@@ -85,13 +91,18 @@ impl Guesses {
                 "size is taken for all equal rounds.",
                 "sizes are taken for all equal rounds.",
             ),
+            many(
+                self.chamfers,
+                "note is taken for all chamfers that are drawn this large.",
+                "notes are taken for all chamfers that are drawn this large.",
+            ),
         ];
         let begins = out.is_empty();
         out.extend(more.into_iter().flatten());
         if let Some(first) = out.first_mut().filter(|_| begins) {
             *first = format!("Built, but {first}");
         }
-        out
+        out.iter().map(|t| large(t)).collect()
     }
 
     /// The beginning of the first line: what was taken, in plain words, in at most so many letters. None when nothing was.
@@ -137,6 +148,7 @@ impl Guesses {
         let measured = many(self.measured, "size", "sizes");
         let middle = many(self.middle, "place", "places");
         let equal = many(self.equal, "size", "sizes");
+        let chamfers = many(self.chamfers, "note", "notes");
         for (what, behind, more) in [
             (
                 measured,
@@ -152,6 +164,11 @@ impl Guesses {
                 equal,
                 "taken for all equal rounds",
                 "It stands at one of them only. Each one says \"check this\" in Parameters.",
+            ),
+            (
+                chamfers,
+                "taken for all chamfers drawn this large",
+                "It does not say for how many edges it is. Each one says \"check this\" in Parameters.",
             ),
         ] {
             if let Some(what) = what {

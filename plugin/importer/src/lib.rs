@@ -5,6 +5,8 @@
 mod answers;
 #[cfg(test)]
 mod answers_tests;
+#[cfg(test)]
+mod arcs_tests;
 mod ask;
 #[cfg(test)]
 mod bite_tests;
@@ -12,6 +14,8 @@ mod bite_tests;
 mod boss_tests;
 #[cfg(test)]
 mod both_tests;
+#[cfg(test)]
+mod by_shape_tests;
 #[cfg(test)]
 mod choice_tests;
 pub mod compare;
@@ -27,6 +31,8 @@ mod features;
 #[cfg(test)]
 mod form_tests;
 mod formula;
+#[cfg(test)]
+mod guessed_unit_tests;
 mod guesses;
 #[cfg(test)]
 mod in_line_tests;
@@ -182,7 +188,7 @@ fn in_each_unit(
     if several::is_why(why) {
         return true;
     }
-    let plain = read(page, &choice.plain, source, None);
+    let plain = read(page, &choice.plain, source, None, want.answers.doubt);
     let made = match want.then {
         Then::Review => plain.and_then(part::review).map(drop),
         Then::Model => plain
@@ -222,7 +228,7 @@ pub fn open(
         report.chose = choice.line();
     }
     let read = match (&sizes, &choice) {
-        (Ok(sizes), Ok(choice)) => read(&page, sizes, &source, choice.as_ref()),
+        (Ok(sizes), Ok(choice)) => read(&page, sizes, &source, choice.as_ref(), want.answers.doubt),
         (Err(why), _) | (_, Err(why)) => Err(why.clone()),
     };
     // This reason goes before all others: in the right unit there would be no part either. The sizes alone can still be seen.
@@ -234,7 +240,9 @@ pub fn open(
         None => read,
     };
     let without = || match (&sizes, &choice) {
-        (Ok(sizes), Ok(choice)) => without::without(&page, sizes, &source, choice.as_ref()),
+        (Ok(sizes), Ok(choice)) => {
+            without::without(&page, sizes, &source, choice.as_ref(), want.answers.doubt)
+        }
         _ => Without::default(),
     };
     let look_at_unit = |report: &mut Report, why: &Why| {

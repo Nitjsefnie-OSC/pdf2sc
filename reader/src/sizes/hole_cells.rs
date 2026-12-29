@@ -17,20 +17,20 @@ const MORE: [&str; 17] = [
     "GEWIND", "深", "螺", "攻", "沉", "盲",
 ];
 /// Heights of the letters: what is no farther from the table is a cell of it.
-const GAP: f64 = 4.0;
+pub const GAP: f64 = 4.0;
 /// So many texts beside a table, and so many steps from cell to cell, are looked at.
 const MOST: usize = 400;
 /// Letters of a cell that are read.
 const LONG: usize = 60;
 
 /// The texts in the rows that are not known. `rows`: one text of the head and of each row, from top to bottom; `span`: from where to
-/// where the known ones go. A cell is near the table, between its lines, or in a column with a text of another row. None: too many.
+/// where the known ones go; it comes back as wide as all of the table. A cell is near the table, between its lines, or in a column with a text of another row. None: too many.
 pub fn others<'a>(
     page: &'a Page,
     known: &HashSet<usize>,
     rows: &[&Text],
     mut span: Point,
-) -> Option<Vec<&'a Text>> {
+) -> Option<(Vec<&'a Text>, Point)> {
     let (first, last) = (rows.first()?, rows.last()?);
     let high = |y: f64, more: f64| {
         y > first.at[1] - more * first.height && y < last.at[1] + more * last.height
@@ -76,7 +76,7 @@ pub fn others<'a>(
         }
         found.extend(near);
         if span == before {
-            return Some(found);
+            return Some((found, span));
         }
     }
     None

@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::drawn::{arm, length, round, sizes_of};
+use common::drawn::{arm, length, round, sizes_of, strokes};
 use common::holes::{HEADS, ORIGIN, ROWS, Row, origin, plate, table};
 use common::{text, with};
 use pdf2sc_reader::sizes::{Doubt, Holes, Kind, Size, Sizes};
@@ -197,4 +197,19 @@ fn a_hole_at_the_origin_is_no_mark() {
     for said in ["\\3302", "M2", "PIN"] {
         assert_eq!(at(2.0, &up(said)), 0.0, "{said}");
     }
+}
+
+/// They can be a thread or a depth: only the hole of that row asks (#50).
+#[test]
+fn letters_drawn_as_lines_in_a_row_mark_its_hole() {
+    let asking = |more: &str| -> Vec<usize> {
+        let all = read(&ROWS, more);
+        assert!(all.holes.is_some() && all.drawn.len() == 1, "{all:#?}");
+        let is_marked = |s: &Size| s.doubts.contains(&Doubt::DrawnText);
+        let its = round_ones(&all).into_iter().enumerate();
+        its.filter(|(_, s)| is_marked(s)).map(|(i, _)| i).collect()
+    };
+    assert_eq!(asking(&strokes("205", 565.0, 248.0)), [1]);
+    // Far below the table it is a note.
+    assert!(asking(&strokes("205", 565.0, 120.0)).is_empty());
 }

@@ -33,6 +33,8 @@ pub struct Row {
     pub at: Point,
     /// What else stands in it.
     pub more: Vec<String>,
+    /// How high its letters are.
+    pub high: f64,
 }
 
 pub struct Table {
@@ -41,6 +43,8 @@ pub struct Table {
     pub texts: HashSet<usize>,
     /// The one at the origin.
     pub mark: usize,
+    /// From where to where its cells go.
+    pub wide: Point,
     pub holes: Holes,
 }
 
@@ -156,6 +160,7 @@ pub fn table_of(page: &Page) -> Option<Table> {
             said: [a, b, c].map(|t| tidy(&t.1.text)),
             at: a.1.at,
             more: Vec::new(),
+            high: a.1.height,
         });
         step = if rows.len() > 1 { far } else { step };
         last = first.at[1];
@@ -167,7 +172,8 @@ pub fn table_of(page: &Page) -> Option<Table> {
     let wide = columns.fold([f64::INFINITY, f64::NEG_INFINITY], |[a, b], t| {
         [a.min(t.at[0]), b.max(t.at[0] + t.width)]
     });
-    for t in others(page, &texts, &firsts, wide)? {
+    let (cells, wide) = others(page, &texts, &firsts, wide)?;
+    for t in cells {
         let own = tidy(&t.text);
         let off = |i: &usize| (names[*i].at[1] - t.at[1]).abs();
         let row = (0..names.len()).min_by(|a, b| off(a).total_cmp(&off(b)))?;
@@ -192,6 +198,7 @@ pub fn table_of(page: &Page) -> Option<Table> {
         rows,
         texts,
         mark,
+        wide,
         holes,
     })
 }

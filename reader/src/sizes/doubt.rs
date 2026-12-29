@@ -37,6 +37,8 @@ pub enum Doubt {
     /// A letter of it cannot be read.
     Strange,
     OddSign,
+    /// Letters that are drawn as lines stand at it.
+    DrawnText,
     CrossedBar,
     /// The signs of a diameter and of a radius.
     TwoSigns,
@@ -154,6 +156,9 @@ impl Doubt {
         Some(match self {
             Self::Strange => "A letter of this text cannot be read.",
             Self::OddSign => "Something is drawn before this number that cannot be read.",
+            Self::DrawnText => {
+                "Letters that are drawn as lines stand beside it, and they were not read. They can change this size."
+            }
             Self::CrossedBar => {
                 "A line of the drawing runs through the bar of this fraction. Look whether it is a fraction."
             }

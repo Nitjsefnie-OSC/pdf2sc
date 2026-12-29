@@ -12,6 +12,7 @@ use super::budget::Budget;
 use super::callouts::{callouts, is_harmless};
 use super::depth::depths_at_lines;
 use super::doubt::Doubt;
+use super::drawn_words::drawn_beside;
 use super::finish::{Whole, count_circles, doubt_file, finish, is_stray};
 use super::general::general_of;
 use super::geometry::{middle, round};
@@ -321,6 +322,7 @@ pub fn read_page(
         let reads = std::iter::once(&mut item.main).chain(&mut item.more);
         reads.for_each(|read| read.doubt(Doubt::CrossedBar));
     }
+    let strokes = drawn_beside(page, &mut items);
     let counts = Counts::new(
         &ground,
         &drawn.pairs,
@@ -389,6 +391,7 @@ pub fn read_page(
         general,
         title,
         bare: bare.into_iter().map(|l| l.map(round)).collect(),
+        drawn: strokes,
         unseen: page.unseen + ground.far,
         holes: None,
     })

@@ -4,9 +4,11 @@
 
 use super::arrows::arrows_of;
 use super::doubt::Doubt;
+use super::drawn_words::is_in_row;
 use super::finish::doubt_file;
-use super::geometry::{box_of, holds, round};
+use super::geometry::{Area, box_of, holds, round};
 use super::ground::Ground;
+use super::hole_cells::GAP;
 use super::hole_table::{Holes, Row, Table, number, table_of, whole};
 use super::leaders::{circle_at, circles_of, leaders_of};
 use super::letters::tidy;
@@ -102,8 +104,13 @@ impl Row {
         size
     }
 
-    fn doubts(&self) -> impl Iterator<Item = Doubt> {
-        self.more.iter().cloned().map(Doubt::Row)
+    /// What stands in it beside its numbers, and letters that are only drawn there.
+    fn doubts(&self, wide: Point, drawn: &[Area]) -> Vec<Doubt> {
+        let [x, y] = [wide, [self.at[1] - self.high, self.at[1]]];
+        let far = GAP * self.high;
+        let is_drawn = is_in_row(drawn, &[x[0] - far, y[0], x[1] + far, y[1]]);
+        let its = self.more.iter().cloned().map(Doubt::Row);
+        its.chain(is_drawn.then_some(Doubt::DrawnText)).collect()
     }
 }
 
@@ -182,8 +189,9 @@ impl Table {
                 self.holes.off.push(row);
                 continue;
             };
+            let doubts = row.doubts(self.wide, &all.drawn);
             if let Some(i) = sized {
-                all.sizes[i].doubts.extend(row.doubts());
+                all.sizes[i].doubts.extend(doubts);
             } else {
                 let on = |turn: f64| {
                     let (sin, cos) = (turn * std::f64::consts::TAU).sin_cos();
@@ -192,7 +200,7 @@ impl Table {
                 let said = format!("Ø{}", row.said[2].trim_start_matches('Ø').trim());
                 let marks = [0.1, 0.45, 0.8].map(on).to_vec();
                 let mut size = row.size(page, Kind::Diameter, &said, row.value[2], marks);
-                size.doubts.extend(row.doubts());
+                size.doubts.extend(doubts);
                 all.sizes.push(size);
             }
             for (k, name) in ["X", "Y"].into_iter().enumerate() {

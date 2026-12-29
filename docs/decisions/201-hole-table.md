@@ -22,6 +22,8 @@
 
 **A word that nobody knows**, as the use of a hole, does not stop the table, but it is never passed over: the diameter of that hole is marked "check this", with the word.
 
+**Letters in a row that are drawn as lines** cannot be read, and can be a thread or a depth. The diameter of that hole is marked "check this" too ([#50](https://github.com/mkinney/pdf2sc/issues/50)).
+
 **The names in the view** beside their circles are no sizes. A number can be one: it is taken for a name only when no line has it and each hole has exactly one such number.
 
 **A doubt about the whole file**, as a font that is missing, is one about each row too.

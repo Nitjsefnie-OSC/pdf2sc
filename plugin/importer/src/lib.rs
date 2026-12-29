@@ -24,6 +24,8 @@ mod component;
 mod cutters;
 mod design;
 mod doubts;
+#[cfg(test)]
+mod drawn_tests;
 mod edges;
 mod features;
 #[cfg(test)]

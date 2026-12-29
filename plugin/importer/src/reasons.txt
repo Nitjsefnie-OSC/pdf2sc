@@ -133,6 +133,8 @@ its signs for mm and for inches do not agree | its signs for mm and for inches d
 it names more than one unit | it names both mm and inches | other: open this PDF again and choose its Unit
 no size was found on it | no size was found on the drawing | there: mark its sizes by hand
 it is a scan or a photo, and only text is read here | it is a scan or a photo, and only text is read here | there: check each size
+its drawing is a picture, and only text is read here | its drawing is a picture, and only text is read here | there: check each size
+no number on it stands at a line of the drawing | no number on it stands at a line of the drawing | there: mark its sizes by hand
 its numbers are drawn as lines, and only text is read here | its numbers are drawn as lines, and only text is read here | there: check each size
 its numbers were read, but not what they measure | its numbers were read, but not what they measure | there: mark its sizes by hand
 it has text, but none of it was understood as a size | it has text, but none of it was understood as a size | there: mark its sizes by hand

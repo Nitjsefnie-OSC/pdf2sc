@@ -74,9 +74,10 @@ fn kind_of(kind: Kind) -> file::Kind {
     }
 }
 
-/// Whether a person has to look at it.
+/// Whether its own number or its place is not sure. What is drawn as lines beside it says nothing against either (#50).
 fn is_doubtful(size: &Size) -> bool {
-    !size.others.is_empty() || !size.doubts.is_empty() || size.fits == Some(false)
+    let own = size.doubts.iter().any(|d| *d != Doubt::DrawnText);
+    !size.others.is_empty() || own || size.fits == Some(false)
 }
 
 struct List {

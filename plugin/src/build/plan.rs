@@ -130,8 +130,13 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
             // What stops the part with them says more, unless it is about the lengths again.
             let again = ["place", "add up", "length"];
             by_reference(file, chosen, first, &turn, &all).map_err(|other| {
+                // A size for reference goes before one that is measured.
                 let same = again.iter().any(|words| other.rule.contains(words));
-                if same { why } else { other }
+                if same && other.rule != NO_SIZE {
+                    why
+                } else {
+                    other
+                }
             })
         }
         out => out,

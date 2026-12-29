@@ -96,6 +96,10 @@ pub struct Ready {
     pub not: Vec<String>,
     /// The sizes of the part that nobody has confirmed, by their numbers in the file.
     pub open: Vec<usize>,
+    /// What is to say about the sizes that no text of the drawing gives. Their numbers come behind those of the file.
+    pub measured: Vec<String>,
+    /// How many sizes the file has.
+    pub given: usize,
     /// Those that begin with "check this:", and why.
     pub check: BTreeMap<usize, Vec<String>>,
 }
@@ -199,9 +203,14 @@ pub fn ready(
     middle: bool,
 ) -> Result<Ready, Why> {
     let open = confirmed(&mut file);
+    let given = file.dimensions.len();
     // Without a part the reason stands below, where all of them do.
     let taken = assume(&mut file, middle).unwrap_or_default();
+    let mut measured = Vec::new();
     for t in taken {
+        if t.size >= given {
+            measured.push(t.whole.clone());
+        }
         doubts.entry(t.size).or_default().push(t.whole);
     }
     if let Ok(plan) = plan_with(&file, Which::None) {
@@ -244,6 +253,8 @@ pub fn ready(
         unit: named_unit,
         sheet,
         open,
+        measured,
+        given,
         check,
     })
 }

@@ -4,6 +4,7 @@
 use crate::build::flat::is_thickness;
 use crate::build::given::Turn;
 use crate::file::{Dimension, File, Kind};
+use crate::general::Role;
 
 #[derive(Clone, Debug)]
 pub struct Unusable {
@@ -19,7 +20,9 @@ pub struct Unusable {
 /// for reference.
 pub fn unusable(file: &File, turn: &Turn) -> Vec<Unusable> {
     let bare = |d: &&Dimension| {
-        let lost = d.value.is_none() || d.kind == Kind::Length && d.points.is_empty();
+        // The builder finds the place of a round without a line, but not of one for reference.
+        let no_place = d.kind == Kind::Length || d.role == Some(Role::Reference);
+        let lost = d.value.is_none() || no_place && d.points.is_empty();
         d.kind != Kind::Note && lost && !is_thickness(d)
     };
     let by = |d: &Dimension| d.unit.or(file.drawing.unit).map(|u| u.factor());

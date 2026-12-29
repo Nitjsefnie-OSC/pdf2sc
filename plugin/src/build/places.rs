@@ -1,5 +1,6 @@
 //! True places from the confirmed sizes: each line and middle of the views gets its place along x, y or z
-//! only from them, walking from one to the next. The scale of the paper is never used for a size.
+//! only from them, walking from one to the next. The scale of the paper is never used for a size here: what lines measure comes
+//! from assume.rs, as a size with a mark.
 //! Provenance: original code, the same rules as tools/roundtrip/places.py of this repository.
 
 use super::lack::Open;
@@ -331,16 +332,17 @@ impl<'a> Solver<'a> {
         let side = ["its left end", "its upper end"][k];
         let away = measured((on_page - from).abs());
         let about = format!("{}, {away} from {side}", v.called());
+        let gap = self.gap(view, k, on_page);
+        let end = gap.as_ref().map(|g| g.from[k]);
+        let open = Open::Place {
+            view,
+            k,
+            at: on_page,
+            from: end.or_else(|| self.beside(view, k, on_page)),
+        };
         Err(Stop {
-            gap: self.gap(view, k, on_page),
-            open: Some(
-                Open::Place {
-                    view,
-                    k,
-                    at: on_page,
-                }
-                .into(),
-            ),
+            open: Some(open.into()),
+            gap,
             ..stop(NO_SIZE, &about)
         })
     }

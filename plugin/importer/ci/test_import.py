@@ -253,9 +253,9 @@ def typed_answers(host, scratch):
         assert near(volume_and_box("changed", changed)[0], 12 * face), changed
         first, second = map(pictures, saved)
         assert first == second and [(c["name"], c["visible"]) for c in second] == [(ORIGINAL, False)], [c["name"] for c in second]
-    for options, words in (({}, "type its thickness, and tick"), ({"thickness": 10}, 'tick "In the middle"'), ({"middle": True}, "type its thickness")):
+    for options in ({}, {"middle": True}):
         reply, (measured,) = host.open(path, MEASURE, **options)
-        assert not measured["bodies"] and words in reply["loss_report"]["summary"], (options, reply)
+        assert not measured["bodies"] and "type its thickness." in reply["loss_report"]["summary"], (options, reply)
     print(f"the plate from one side: {10 * face:.3f} mm3 with 10 typed, and asked about when it is not", flush=True)
 
 

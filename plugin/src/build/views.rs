@@ -9,7 +9,7 @@ use super::given::{Turn, groups};
 use super::heaps::{Heap, heaps, line_up, numbered};
 use super::one_width;
 use super::page::{Arc, Group, Line, MOST, P, bounds, dist, near, outlines};
-use super::pictures::is_picture;
+use super::pictures::pictures;
 use super::scale::on_part;
 use super::{Given, Res, Stop, stop};
 use crate::file::{About, Dimension, File, Kind};
@@ -65,7 +65,7 @@ fn belong(a: &Heap, b: &Heap) -> bool {
 }
 
 /// The views that line up with each other, by their numbers from 0.
-fn parts(shapes: &[Heap]) -> Vec<Vec<usize>> {
+pub fn parts(shapes: &[Heap]) -> Vec<Vec<usize>> {
     let mut out: Vec<Vec<usize>> = Vec::new();
     for i in 0..shapes.len() {
         let mine = |part: &Vec<usize>| part.iter().any(|k| belong(&shapes[*k], &shapes[i]));
@@ -305,17 +305,11 @@ impl Chosen {
         }
     }
 
-    /// Leaves out what is sure to be a picture of the part: it stands alone, no size is at it, and its edges run aslant.
+    /// Leaves out what is sure to be a picture of the part (pictures.rs), and names it.
     fn no_pictures(&mut self, file: &File, sizes: &[Given]) {
-        let alone = parts(&self.shapes).into_iter().filter(|p| p.len() == 1);
-        let mut gone: Vec<usize> = alone.flatten().collect();
-        gone.retain(|i| is_picture(&self.shapes[*i]));
-        if gone.is_empty() || gone.len() == self.shapes.len() {
+        let gone = pictures(&self.shapes, sizes);
+        if gone.is_empty() {
             return;
-        }
-        for s in sizes.iter().filter(|s| s.kind != Kind::Note) {
-            let its = owners(s, &self.shapes);
-            gone.retain(|i| !its.contains(i));
         }
         for i in &gone {
             let at = place(self.shapes[*i].bounds, self.page);

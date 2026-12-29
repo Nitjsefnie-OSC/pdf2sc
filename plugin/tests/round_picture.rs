@@ -4,10 +4,13 @@
 
 mod common;
 
-use common::sheet::{Drawing, across, down, ring};
+use common::sheet::{Drawing, across, box_of, down, ring};
 use pdf2sc_plugin::file::read;
 use pdf2sc_plugin::kept::Kept;
+use pdf2sc_plugin::sketches::Sketches;
 use pdf2sc_plugin::{part, table};
+use serde_json::{Value, json};
+use std::f64::consts::FRAC_PI_2;
 
 const LEFT_OUT: &str = "a picture of the part, seen aslant";
 
@@ -78,4 +81,72 @@ fn an_oval_that_may_be_a_view_is_no_picture() {
     d.sizes.push(down(20.0, 450.0, 510.0, 230.0));
     let text = told(&d);
     assert!(text.starts_with("The part cannot be built: "), "{text}");
+}
+
+#[test]
+fn a_view_with_two_oval_windows_is_no_picture() {
+    // A flange that stands aslant on a plate, seen from the side: its two round holes are ellipses. No size is at it.
+    let mut d = with(&aslant()[1..]);
+    d.solid.extend(box_of(240.0, 440.0, 360.0, 520.0));
+    let text = told(&d);
+    assert!(text.starts_with("The part cannot be built: "), "{text}");
+    assert!(!text.contains(LEFT_OUT), "{text}");
+}
+
+fn sketches(file: &Value) -> usize {
+    let file = read(file.to_string().as_bytes()).ok().unwrap();
+    Sketches::new(&file, false).map_or(0, |s| s.count())
+}
+
+#[test]
+fn a_view_with_ellipses_keeps_its_sketch() {
+    // The ring has two views, and a picture beside them gives no sketch.
+    assert_eq!(sketches(&ring(None).file()), 2);
+    let mut d = with(&aslant());
+    assert_eq!(sketches(&d.file()), 2);
+    // A size belongs to it.
+    d.sizes.push(across(33.0, 250.0, 350.0, 540.0));
+    d.sizes.push(down(20.0, 450.0, 510.0, 230.0));
+    assert_eq!(sketches(&d.file()), 3);
+    // It is as wide as the end view, and stands below it.
+    let wide = [
+        ellipse(440.0, 420.0, 97.5, 58.5, 0.5),
+        ellipse(400.0, 398.0, 5.0, 3.0, 0.5),
+        ellipse(480.0, 442.0, 5.0, 3.0, 0.5),
+    ];
+    assert_eq!(sketches(&with(&wide).file()), 3);
+}
+
+#[test]
+fn the_only_view_keeps_its_sketch() {
+    // Beside it stand the lines of a size, as wide as the outline: they are no view.
+    let mut d = with(&aslant());
+    d.solid.drain(..4);
+    d.arcs.clear();
+    d.solid.extend([
+        [100.0, 150.0, 200.0, 150.0],
+        [100.0, 135.0, 100.0, 165.0],
+        [200.0, 135.0, 200.0, 165.0],
+    ]);
+    let mut file = d.file();
+    file["dimensions"] = json!([]);
+    assert_eq!(sketches(&file), 1);
+}
+
+#[test]
+fn a_scroll_is_looked_at_and_ends_soon() {
+    // 40 quarter arcs, each 1 point wider than the one before, around a hub. Without a limit this takes minutes.
+    let mut d = ring(None);
+    let mut c = [300.0, 480.0];
+    d.arcs.push([c[0], c[1], 6.0, 0.0, 4.0 * FRAC_PI_2]);
+    for i in 0..40 {
+        let from = f64::from(i) * FRAC_PI_2;
+        d.arcs
+            .push([c[0], c[1], 10.0 + f64::from(i), from, FRAC_PI_2]);
+        let end = from + FRAC_PI_2;
+        c = [c[0] - end.cos(), c[1] - end.sin()];
+    }
+    let text = told(&d);
+    assert!(text.starts_with("The part cannot be built: "), "{text}");
+    assert!(!text.contains(LEFT_OUT), "{text}");
 }

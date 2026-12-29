@@ -3,15 +3,44 @@
 //! says something else.
 //! Provenance: original code; plane geometry.
 
+use super::Given;
 use super::frame::from_line;
 use super::heaps::Heap;
 use super::outer::{Loop, outer_loop};
 use super::ovals::seen_aslant;
 use super::page::{Arc, Line, P, TOUCH, View, dist};
+use super::views::{owners, parts};
+use crate::file::Kind;
+
+/// The shapes, by their numbers from 0, that are sure to be pictures of the part: each stands alone, and no size is at it. When all
+/// shapes look like pictures, none is one. The builder and the sketches of a drawing without a part both go by it.
+pub fn pictures(shapes: &[Heap], sizes: &[Given]) -> Vec<usize> {
+    let alone = parts(shapes).into_iter().filter(|p| p.len() == 1);
+    let mut out: Vec<usize> = alone.flatten().collect();
+    out.retain(|i| is_picture(&shapes[*i]));
+    if out.is_empty() || out.len() == shapes.len() {
+        return Vec::new();
+    }
+    for s in sizes.iter().filter(|s| s.kind != Kind::Note) {
+        let its = owners(s, shapes);
+        out.retain(|i| !its.contains(i));
+    }
+    out
+}
 
 /// The edges run aslant, and the corner of the block that is nearest to the eye is there. Or its circles are ellipses.
-pub fn is_picture(shape: &Heap) -> bool {
-    aslant(shape) && front_corner(shape) || seen_aslant(shape)
+fn is_picture(shape: &Heap) -> bool {
+    aslant(shape) && front_corner(shape) || !has_square_edges(shape) && seen_aslant(shape)
+}
+
+/// Whether some edges run level and others upright, as in a view with two holes in a slanted face. In a picture of a round part at most
+/// one of the two ways is seen so. The steps of a curve are shorter, or a little aslant.
+fn has_square_edges(shape: &Heap) -> bool {
+    let runs = |k: usize| {
+        let long = |(a, b): &Line| (a[k] - b[k]).abs() < 0.02 && dist(*a, *b) > 10.0;
+        shape.lines.iter().any(long)
+    };
+    runs(0) && runs(1)
 }
 
 fn way(a: P, b: P) -> P {

@@ -90,6 +90,43 @@ fn a_corner_between_two_measured_places_lies_on_its_round() {
 }
 
 #[test]
+fn a_corner_is_measured_the_way_that_moves_it_least() {
+    // The round of 10 mm ends 1.4 mm below its middle. A slip along x would move that corner seven times as far along y, and x is
+    // measured before it, for a notch in the upper edge that ends just above it.
+    let at = |x: f64, y: f64| [X + 3.0 * x, Y + 3.0 * y];
+    let turn = 8.0_f64.to_radians();
+    let (x, y) = (38.0 + 10.0 * turn.cos(), 30.0 + 10.0 * turn.sin());
+    let mut d = tongue();
+    let corners = [
+        [38.0, 40.0],
+        [0.0, 40.0],
+        [0.0, 0.0],
+        [20.0, 0.0],
+        [20.0, 5.0],
+        [x, 5.0],
+        [x, 0.0],
+        [76.0, 0.0],
+        [x, y],
+    ];
+    let ends = corners.map(|[x, y]| at(x, y));
+    let step = |i: usize| [ends[i][0], ends[i][1], ends[i + 1][0], ends[i + 1][1]];
+    d.solid = (0..8).map(step).collect();
+    let [cx, cy] = at(38.0, 30.0);
+    d.arcs = vec![[cx, cy, 30.0, turn, 0.5 * PI - turn]];
+    d.solid.extend(box_of(SIDE, Y, SIDE + 24.0, Y + 120.0));
+    for high in [at(x, y)[1], at(x, 5.0)[1]] {
+        d.solid.push([SIDE, high, SIDE + 24.0, high]);
+    }
+    d.sizes[3] = round("radius", 10.0, [cx, cy], 30.0, [0.3, 0.8, 1.4]);
+    let all = values(taken(&d).ok().unwrap());
+    let low = 40.0 - y;
+    assert!(
+        all.iter().any(|v| (v - low).abs() < 0.1),
+        "{all:?}, not {low}"
+    );
+}
+
+#[test]
 fn given_places_that_are_not_on_the_round_stay_a_question() {
     // Both places of the right corner have a size, and 8 mm beside the middle is not on the round at this height.
     let mut d = tongue();

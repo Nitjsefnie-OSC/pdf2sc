@@ -2,7 +2,7 @@
 //! and every line of the one has to lie on a line of the other over its whole length: seen on seen, hidden
 //! on hidden, a middle line along its own round. And both ends of every size have to be there, that far
 //! apart. The page's points are used to compare, never for a size.
-//! Provenance: original code, the same rules as tools/roundtrip/looks.py of this repository; plane geometry.
+//! Provenance: original code; plane geometry. The rules of tools/roundtrip/looks.py, and more for a slight bend.
 
 use super::look_bend::slight;
 use super::look_hidden::{bare, none, shown_elsewhere};

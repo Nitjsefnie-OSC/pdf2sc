@@ -5,6 +5,7 @@
 
 use super::heaps::Heap;
 use super::page::{Arc, Line, P, bounds, dist};
+use std::collections::HashMap;
 use std::f64::consts::PI;
 
 /// Points: two ends of a curve's steps are one place.
@@ -13,12 +14,15 @@ const JOINT: f64 = 0.1;
 const BESIDE: (f64, f64) = (0.15, 0.005);
 /// A whole curve has at least so many steps: the reader makes eight of each piece.
 const STEPS: usize = 12;
+/// So many steps are looked at in one shape. A chain that does not close is begun again at each of its steps, so a long one, or a file
+/// made for it, would take minutes. A shape with more is no picture, and stays a question.
+const WORK: usize = 500_000;
 
 /// How flat it is, 1 for a circle, and the angle of its long way.
 type Oval = (f64, f64);
 
 pub fn seen_aslant(shape: &Heap) -> bool {
-    let all = ovals(shape);
+    let all = ovals(shape).unwrap_or_default();
     let alike = |a: &Oval, b: &Oval| {
         let turn = (a.1 - b.1).rem_euclid(PI);
         (a.0 - b.0).abs() < 0.08 && turn.min(PI - turn) < 0.1
@@ -26,52 +30,94 @@ pub fn seen_aslant(shape: &Heap) -> bool {
     (0..all.len()).any(|i| all[..i].iter().any(|b| alike(&all[i], b)))
 }
 
-/// The whole ellipses of a shape. Those with one middle count once: they can be the two edges of one oval ring.
-fn ovals(shape: &Heap) -> Vec<Oval> {
-    let mut steps: Vec<Line> = Vec::new();
-    let arcs = shape.arcs.iter().filter(|c| !c.whole());
-    for l in shape
-        .lines
-        .iter()
-        .copied()
-        .chain(arcs.flat_map(Arc::pieces))
-    {
-        let same = |k: &Line| {
-            dist(k.0, l.0) < JOINT && dist(k.1, l.1) < JOINT
-                || dist(k.0, l.1) < JOINT && dist(k.1, l.0) < JOINT
-        };
-        if dist(l.0, l.1) > 1e-6 && !steps.iter().any(same) {
-            steps.push(l);
-        }
+/// The steps of the curves and the lines of a shape, each once, and which of them have an end near a place.
+#[derive(Default)]
+struct Steps {
+    all: Vec<Line>,
+    cells: HashMap<[i64; 2], Vec<usize>>,
+    /// How many steps were looked at.
+    looked: usize,
+}
+
+impl Steps {
+    fn cell(p: P) -> [i64; 2] {
+        p.map(|v| (v / JOINT).floor() as i64)
     }
-    let mut used = vec![false; steps.len()];
+
+    /// The steps with an end in the cells around this place, the first ones first. None when it was too much work.
+    fn near(&mut self, p: P) -> Option<Vec<usize>> {
+        let [x, y] = Steps::cell(p);
+        let around = |v: i64| [v.saturating_sub(1), v, v.saturating_add(1)];
+        let cells = around(x).into_iter();
+        let cells = cells.flat_map(|x| around(y).map(|y| [x, y]));
+        let mut out: Vec<usize> = Vec::new();
+        self.looked += 1;
+        for all in cells.filter_map(|c| self.cells.get(&c)) {
+            self.looked += all.len();
+            if self.looked > WORK {
+                return None;
+            }
+            out.extend(all);
+        }
+        out.sort_unstable();
+        out.dedup();
+        Some(out)
+    }
+
+    fn new(shape: &Heap) -> Option<Self> {
+        let mut out = Steps::default();
+        let arcs = shape.arcs.iter().filter(|c| !c.whole());
+        let lines = shape.lines.iter().copied();
+        for l in lines.chain(arcs.flat_map(Arc::pieces)) {
+            let same = |k: &Line| {
+                dist(k.0, l.0) < JOINT && dist(k.1, l.1) < JOINT
+                    || dist(k.0, l.1) < JOINT && dist(k.1, l.0) < JOINT
+            };
+            if dist(l.0, l.1) <= 1e-6 || out.near(l.0)?.iter().any(|k| same(&out.all[*k])) {
+                continue;
+            }
+            for p in [l.0, l.1] {
+                let cell = out.cells.entry(Steps::cell(p)).or_default();
+                cell.push(out.all.len());
+            }
+            out.all.push(l);
+        }
+        Some(out)
+    }
+}
+
+/// The whole ellipses of a shape. Those with one middle count once: they can be the two edges of one oval ring. None when it is too
+/// much work to look for them.
+fn ovals(shape: &Heap) -> Option<Vec<Oval>> {
+    let mut steps = Steps::new(shape)?;
+    let mut used = vec![false; steps.all.len()];
     let mut found: Vec<(P, Oval)> = Vec::new();
-    for i in 0..steps.len() {
-        let Some(way) = around(&steps, &used, i) else {
+    for i in 0..used.len() {
+        if used[i] {
             continue;
-        };
-        way.iter().for_each(|(k, _)| used[*k] = true);
-        let points: Vec<P> = way.iter().map(|(_, p)| *p).collect();
-        if let Some((middle, oval)) = ellipse(&points)
+        }
+        let way = around(&mut steps, &mut used, i)?;
+        if !way.is_empty()
+            && let Some((middle, oval)) = ellipse(&way)
             && !found.iter().any(|(m, _)| dist(*m, middle) < 1.0)
         {
             found.push((middle, oval));
         }
     }
-    found.into_iter().map(|(_, oval)| oval).collect()
+    Some(found.into_iter().map(|(_, oval)| oval).collect())
 }
 
-/// From this step on, each time to the one that turns least and to the same side, until it is back: the steps, and where each begins.
-fn around(steps: &[Line], used: &[bool], first: usize) -> Option<Vec<(usize, P)>> {
-    if used[first] {
-        return None;
-    }
-    let (start, mut at) = steps[first];
+/// From this step on, each time to the one that turns least and to the same side, until it is back: where each step begins, and they
+/// are used then. Empty when it does not come back or has too few steps, and None when it was too much work.
+fn around(steps: &mut Steps, used: &mut [bool], first: usize) -> Option<Vec<P>> {
+    let (start, mut at) = steps.all[first];
     let mut way = [at[0] - start[0], at[1] - start[1]];
-    let (mut out, mut side) = (vec![(first, start)], 0.0);
+    let (mut taken, mut out, mut side) = (vec![first], vec![start], 0.0);
+    used[first] = true;
     while dist(at, start) > JOINT {
+        let near = steps.near(at)?;
         let on = |k: usize| {
-            let (a, b) = steps[k];
+            let (a, b) = steps.all[k];
             let far = match (dist(a, at) < JOINT, dist(b, at) < JOINT) {
                 (true, false) => b,
                 (false, true) => a,
@@ -82,17 +128,24 @@ fn around(steps: &[Line], used: &[bool], first: usize) -> Option<Vec<(usize, P)>
             let turn = cross.atan2(way[0] * next[0] + way[1] * next[1]);
             (turn.abs() < 1.2 && turn * side >= 0.0).then_some((k, far, next, turn))
         };
-        let free = (0..steps.len()).filter(|k| !used[*k] && !out.iter().any(|o| o.0 == *k));
-        let next = free
-            .filter_map(on)
-            .min_by(|a, b| a.3.abs().total_cmp(&b.3.abs()))?;
-        out.push((next.0, at));
+        let next = near.into_iter().filter(|k| !used[*k]).filter_map(on);
+        let Some(next) = next.min_by(|a, b| a.3.abs().total_cmp(&b.3.abs())) else {
+            out.clear();
+            break;
+        };
+        taken.push(next.0);
+        used[next.0] = true;
+        out.push(at);
         (at, way) = (next.1, next.2);
         if next.3.abs() > 0.01 {
             side = next.3;
         }
     }
-    (out.len() >= STEPS).then_some(out)
+    if out.len() < STEPS {
+        taken.into_iter().for_each(|k| used[k] = false);
+        out.clear();
+    }
+    Some(out)
 }
 
 /// The middle of the ellipse on which all these points lie, and its form. None for a circle, and for what is no ellipse.
@@ -173,6 +226,51 @@ mod tests {
             let off = (way - turn).rem_euclid(PI);
             assert!(off.min(PI - off) < 0.03, "{turn}: {way}");
         }
+    }
+
+    /// Quarter arcs, each 1 point wider than the one before, and two whole ellipses of one form.
+    fn spiral(quarters: usize) -> Heap {
+        let (mut c, mut arcs) = ([0.0, 0.0], Vec::new());
+        for id in 0..quarters {
+            let (from, radius) = (id as f64 * PI / 2.0, 10.0 + id as f64);
+            arcs.push(Arc {
+                centre: c,
+                radius,
+                from,
+                sweep: PI / 2.0,
+                id,
+                other: None,
+            });
+            let end = from + PI / 2.0;
+            c = [c[0] - end.cos(), c[1] - end.sin()];
+        }
+        let mut lines = Vec::new();
+        for x in [2000.0, 2100.0] {
+            let p = steps([x, 0.0], 20.0, 12.0, 0.4);
+            lines.extend((0..32).map(|i| (p[i], p[(i + 1) % 32])));
+        }
+        Heap {
+            bounds: [-1000.0, -1000.0, 3000.0, 1000.0],
+            lines,
+            arcs,
+        }
+    }
+
+    /// Without a limit the long one takes some hours.
+    #[test]
+    fn a_long_spiral_ends_soon() {
+        assert!(seen_aslant(&spiral(20)));
+        assert!(ovals(&spiral(375)).is_none() && !seen_aslant(&spiral(375)));
+    }
+
+    #[test]
+    fn many_lines_from_one_place_end_soon() {
+        let mut fan = spiral(0);
+        assert!(seen_aslant(&fan));
+        let to = |i: u32| (f64::from(i) * 0.004).sin_cos();
+        let far = (0..1500).map(|i| ([0.0, 0.0], [900.0 * to(i).0, 900.0 * to(i).1]));
+        fan.lines.extend(far);
+        assert!(ovals(&fan).is_none());
     }
 
     #[test]

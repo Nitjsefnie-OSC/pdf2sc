@@ -1,6 +1,6 @@
 //! The corners of an outline in true size: from the confirmed sizes, and where a round meets a line or
 //! another round from the round itself. In the paper's directions: to the right, and up.
-//! Provenance: original code, the same rules as tools/roundtrip/corners.py of this repository; plane geometry.
+//! Provenance: original code; plane geometry. The rules of tools/roundtrip/corners.py, and more for a round at a slanted edge.
 
 use super::num::{Num, sizes_in};
 use super::outer::{Corner, Loop};
@@ -137,7 +137,8 @@ impl Outline<'_> {
                 (true, false) => (1 - best, other, Some(side)),
                 (_, true) => (best, side, Some(other)),
             },
-            (Err(_), Ok(side)) => (1 - best, side, None),
+            // What was measured for something else would move the other place by more than its own slip.
+            (Err(_), Ok(side)) if !self.is_measured(&side) => (1 - best, side, None),
             (side, _) => (best, side?, None),
         };
         let (c, r) = self.round(&arc)?;

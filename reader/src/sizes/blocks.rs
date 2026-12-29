@@ -43,24 +43,50 @@ fn joined(list: &[Area]) -> Area {
     box_of(&list.iter().flat_map(ends).collect::<Vec<_>>())
 }
 
-pub fn parts(runs: &[Run], ground: &Ground, turn: [f64; 2], balloons: &Balloons) -> Parts {
+/// The tables among the groups that look like one. A group with circled numbers and the arrows of a dimension in it is a view:
+/// there the circles and their leaders are left out, and it is a table only where it still looks like one. A table has no
+/// arrows, and its circled numbers count like its other texts.
+fn no_views(
+    looks: Vec<Area>,
+    lines: &[[Point; 2]],
+    words: &[Point],
+    [circled, tips]: [&[Point]; 2],
+    size: [f64; 2],
+) -> Vec<Area> {
+    let inside = |b: Area, list: &[Point]| list.iter().filter(|p| holds(b, **p, 1.0)).count();
+    let (views, mut tables): (Vec<Area>, Vec<Area>) = looks
+        .into_iter()
+        .partition(|b| inside(*b, circled) > 0 && inside(*b, tips) >= 2);
+    if views.is_empty() {
+        return tables;
+    }
+    for g in grids(lines, size) {
+        let [x0, y0, x1, y1] = g.area;
+        let within = |v: &Area| holds(*v, [x0, y0], 1.0) && holds(*v, [x1, y1], 1.0);
+        if g.rows >= 4 && g.posts >= 3 && inside(g.area, words) >= 6 && views.iter().any(within) {
+            tables.push(g.area);
+        }
+    }
+    tables
+}
+
+/// `tips`: of the arrows of the page.
+pub fn parts(
+    runs: &[Run],
+    ground: &Ground,
+    turn: [f64; 2],
+    balloons: &Balloons,
+    tips: &[Point],
+) -> Parts {
     let up = |p: Point| turned(turn, p);
     let (w, h) = (ground.width, ground.height);
     let all = box_of(&[[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]].map(up));
     let size = [all[2] - all[0], all[3] - all[1]];
     let words: Vec<(&Run, Point, bool)> = runs
         .iter()
-        .enumerate()
-        .filter(|(i, _)| !balloons.runs.contains(i))
-        .map(|(_, r)| (r, up(r.middle()), is_title(&r.text)))
+        .map(|r| (r, up(r.middle()), is_title(&r.text)))
         .collect();
-    let lines: Vec<[Point; 2]> = ground
-        .lines
-        .iter()
-        .enumerate()
-        .filter(|(i, _)| !balloons.lines.contains(i))
-        .map(|(_, l)| l.ends.map(up))
-        .collect();
+    let lines: Vec<[Point; 2]> = ground.lines.iter().map(|l| l.ends.map(up)).collect();
     let rim = rim_of(&lines, all, size);
     // The pieces of the sheet's frame touch the title block, and would make one group of both.
     let rimmed = |[a, b]: &[Point; 2]| {
@@ -69,6 +95,9 @@ pub fn parts(runs: &[Run], ground: &Ground, turn: [f64; 2], balloons: &Balloons)
             (a[i] - b[i]).abs() < 0.4 && (a[i] < all[i] + edge || a[i] > all[i + 2] - edge)
         })
     };
+    let bare = lines.iter().enumerate();
+    let bare = bare.filter(|(i, l)| !rimmed(l) && !balloons.lines.contains(i));
+    let bare: Vec<[Point; 2]> = bare.map(|(_, l)| *l).collect();
     let free: Vec<[Point; 2]> = lines.into_iter().filter(|l| !rimmed(l)).collect();
     let (mut title, mut tables, mut flats) = (Vec::new(), Vec::new(), Vec::new());
     for g in grids(&free, size) {
@@ -84,6 +113,14 @@ pub fn parts(runs: &[Run], ground: &Ground, turn: [f64; 2], balloons: &Balloons)
             tables.push(b);
         }
     }
+    let of = |circled: bool| -> Vec<Point> {
+        let all = words.iter().enumerate();
+        all.filter(|(i, _)| balloons.runs.contains(i) == circled)
+            .map(|(_, x)| x.1)
+            .collect()
+    };
+    let tips: Vec<Point> = tips.iter().map(|p| up(*p)).collect();
+    let tables = no_views(tables, &bare, &of(false), [&of(true), &tips], size);
     // What lies between a title block and the sheet's frame belongs to it.
     for b in &mut title {
         for i in 0..4 {

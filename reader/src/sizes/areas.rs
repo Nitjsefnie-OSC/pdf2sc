@@ -178,11 +178,12 @@ fn why(
     })
 }
 
-pub fn sheet_of(ground: &Ground, runs: &[Run]) -> Sheet {
+/// `tips`: of the arrows of the page.
+pub fn sheet_of(ground: &Ground, runs: &[Run], tips: &[Point]) -> Sheet {
     let way = -way_of(ground).to_radians();
     let turn = [way.cos(), way.sin()];
     let balloons = balloons_of(ground, runs);
-    let parts = parts(runs, ground, turn, &balloons);
+    let parts = parts(runs, ground, turn, &balloons, tips);
     let stacked = stacked_scale(ground, runs);
     let listed = in_parts(runs);
     let zoned = zones(runs);

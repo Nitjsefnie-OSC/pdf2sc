@@ -163,6 +163,50 @@ fn a_real_table_with_circled_numbers_stays_a_table() {
     assert!(!all.sizes.iter().any(|sz| sz.text == "101"));
 }
 
+/// A list of screws with a rule around each cell: circled numbers, and what each of them is.
+fn small_list(heads: bool) -> String {
+    let rows = if heads { 4 } else { 3 };
+    let mut s = String::new();
+    for r in 0..=rows {
+        let y = 100.0 + 32.0 * f64::from(r);
+        s += &format!("60 {y} m 90 {y} l S 90 {y} m 170 {y} l S\n");
+    }
+    for c in [60.0, 90.0, 170.0] {
+        for r in 0..rows {
+            let y = 100.0 + 32.0 * f64::from(r);
+            s += &format!("{c} {y} m {c} {} l S\n", y + 32.0);
+        }
+    }
+    for (i, said) in ["\\3308", "M8", "M6"].into_iter().enumerate() {
+        let y = 116.0 + 32.0 * i as f64;
+        s += &balloon(75.0, y, 8.0, &(3 - i).to_string());
+        s += &text(said, 100.0, y - 3.5);
+    }
+    if heads {
+        s += &(text("NO", 66.0, 208.5) + &text("SCREW", 100.0, 208.5));
+    }
+    s
+}
+
+#[test]
+fn a_small_table_with_circled_numbers_stays_a_table() {
+    for heads in [false, true] {
+        let all = read(&small_list(heads));
+        others_are_sure(&all);
+        assert_eq!(all.plan, None, "{heads}");
+        assert_eq!(all.sizes.len(), 2, "{heads}: {:#?}", all.sizes);
+        assert!(all.notes.is_empty(), "{heads}: {:#?}", all.notes);
+        for name in ["M6", "M8", "Ø8", "1", "2", "3"] {
+            let mut of = all.left.iter().filter(|l| l.text == name);
+            assert!(
+                of.any(|l| l.why == Why::Table),
+                "{heads} {name}: {:#?}",
+                all.left
+            );
+        }
+    }
+}
+
 #[test]
 fn a_rotated_sheet_with_balloon_leaders_is_no_table() {
     let mut s = two();

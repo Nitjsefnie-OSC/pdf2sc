@@ -1,6 +1,7 @@
 //! The outer loop of a view: the usual walk along the outer face of a plane graph.
 //! Provenance: original code, the same rules as tools/roundtrip/linework.py of this repository.
 
+use super::in_pieces::whole_sides;
 use super::lost::no_short_edge;
 use super::page::{Arc, P, TOUCH, View, bounds, dist, near};
 use super::{Res, stop};
@@ -69,14 +70,15 @@ impl Pieces {
 }
 
 pub fn split(view: &View) -> Pieces {
-    let mut ends: Vec<P> = view.lines.iter().flat_map(|(a, b)| [*a, *b]).collect();
+    let lines = whole_sides(&view.lines);
+    let mut ends: Vec<P> = lines.iter().flat_map(|(a, b)| [*a, *b]).collect();
     let open = |c: &&Arc| !c.whole();
     ends.extend(view.arcs.iter().filter(open).flat_map(Arc::ends));
     let mut out = Pieces {
         corners: Vec::new(),
         all: BTreeSet::new(),
     };
-    for &(a, b) in &view.lines {
+    for &(a, b) in &lines {
         let long = dist(a, b);
         if long < 0.05 {
             continue;

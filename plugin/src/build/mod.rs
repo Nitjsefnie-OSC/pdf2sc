@@ -42,6 +42,7 @@ pub mod given;
 pub mod harmless;
 pub mod heaps;
 pub mod in_line;
+mod in_pieces;
 pub mod lack;
 mod lengths;
 pub mod letters;

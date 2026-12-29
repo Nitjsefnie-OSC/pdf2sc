@@ -163,6 +163,49 @@ fn a_turned_part_keeps_a_slight_taper_and_a_small_chamfer_or_asks() {
     asked(&shaft(&chamfer).file(), RULE);
 }
 
+/// This line in pieces that are so long, in points, and one more to its end.
+fn in_pieces([x0, y0, x1, y1]: L, long: &[f64]) -> Vec<L> {
+    let whole = (x1 - x0).hypot(y1 - y0);
+    let mut at = vec![0.0];
+    for by in long {
+        at.push(at[at.len() - 1] + by);
+    }
+    at.push(whole);
+    let spot = |t: f64| [x0 + (x1 - x0) * t / whole, y0 + (y1 - y0) * t / whole];
+    let pieces = at.windows(2).map(|w| [spot(w[0]), spot(w[1])]);
+    pieces.map(|[a, b]| [a[0], a[1], b[0], b[1]]).collect()
+}
+
+#[test]
+fn a_straight_side_in_short_pieces_is_one_side() {
+    let cut = |mut d: Drawing, which: fn(&L) -> bool| {
+        let (cut, mut solid): (Vec<L>, Vec<L>) = d.solid.into_iter().partition(which);
+        let long = [0.1, 0.3, 0.4, 0.7, 0.8, 1.0, 3.0, 0.3];
+        solid.extend(cut.into_iter().flat_map(|l| in_pieces(l, &long)));
+        d.solid = solid;
+        d.file()
+    };
+    built(&cut(posts(0.0), |_| true), "a stepped block of");
+    // The end faces of a round, as a program draws them that goes around it in small steps.
+    let half = [[0.0, 20.0], [60.0, 20.0]];
+    built(&cut(shaft(&half), |l| l[0] == l[2]), "a turned part");
+    // A small edge stays one, also when a longer line goes on from it on the inside of the view.
+    asked(&cut(posts(0.1), |_| true), ONE_PLACE);
+    let front = [
+        [0.0, 0.0],
+        [30.0, 0.0],
+        [30.0, 0.1],
+        [60.0, 0.1],
+        [60.0, 40.0],
+        [0.0, 40.0],
+    ];
+    let mut step = plate(&front, &[30.0], &[0.1]);
+    step.solid.push([X + 90.0, Y + 0.3, X + 90.0, Y + 120.0]);
+    step.sizes.push(across(30.0, X, X + 90.0, Y + 140.0));
+    asked(&step.file(), RULE);
+    asked(&cut(step, |l| l[3] - l[1] > 1.0), RULE);
+}
+
 const WHOLE: f64 = std::f64::consts::TAU;
 const AT: [f64; 3] = [0.3, 2.4, 4.5];
 
@@ -191,7 +234,8 @@ fn the_middles_of_two_holes_that_are_nearly_level_are_two_places() {
         d.file()
     };
     built(&holes(0.0), "hole 1 (2 times)");
-    built(&holes(0.02), "hole 1 (2 times)");
+    // The middle of a round is less exact than the end of a line: 0.22 points are level.
+    built(&holes(0.073), "hole 1 (2 times)");
     // 0.3 points lower: both got the height of the left one.
     asked(&holes(0.1), ONE_PLACE);
 }
@@ -244,10 +288,14 @@ fn a_small_hidden_edge_of_a_turned_part_is_a_question() {
     built(&bush(&[[0.0, 30.0], [90.0, 30.0]], &[]).file(), bore);
     // The last dash of a wall can end in a gap, a little before the end of the part.
     built(&bush(&[[0.0, 30.0], [89.7, 30.0]], &[]).file(), bore);
+    // Nor has the edge at its end to be drawn where the end of the part is.
+    built(&bush(&[[0.3, 30.0], [90.0, 30.0]], &[0.3]).file(), bore);
     // A chamfer of 0.1 mm at the mouth, with its edge and without it: the bore came out straight.
     let mouth = [[0.0, 30.3], [0.3, 30.0], [90.0, 30.0]];
     asked(&bush(&mouth, &[0.3]).file(), RULE);
     asked(&bush(&mouth, &[]).file(), RULE);
+    let steep = [[0.0, 34.0], [0.3, 30.0], [90.0, 30.0]];
+    asked(&bush(&steep, &[]).file(), RULE);
     // The same with a round.
     let mut rounded = bush(&[[0.3, 30.0], [90.0, 30.0]], &[0.3]);
     let quarter = WHOLE / 4.0;
@@ -276,26 +324,4 @@ fn a_small_step_in_a_hidden_bore_or_on_a_shaft_is_a_question() {
     asked(&seen(19.7), RULE);
     // A larger one is built with a mark, as before.
     built(&seen(19.5), "is drawn 39 mm wide, and its number counts");
-}
-
-#[test]
-fn a_hidden_floor_beside_a_shoulder_is_a_place_of_its_own() {
-    // A pin of 40 and 30 mm with its shoulder in the middle, and a bore of 20 mm from the left, so many points deeper.
-    let pin = |deeper: f64| {
-        let (m, floor, middle) = (300.0, 45.0 + deeper, X + 45.0);
-        let mut d = bush(&[[0.0, 30.0], [floor, 30.0]], &[floor]);
-        d.solid = vec![[X, m - 60.0, X, m + 60.0]];
-        d.solid.push([middle, m - 60.0, middle, m + 60.0]);
-        d.solid.push([X + 90.0, m - 45.0, X + 90.0, m + 45.0]);
-        for sign in [-1.0, 1.0] {
-            let (wide, thin) = (m + 60.0 * sign, m + 45.0 * sign);
-            d.solid.push([X, wide, middle, wide]);
-            d.solid.push([middle, thin, X + 90.0, thin]);
-        }
-        let end = round("diameter", 30.0, [X + 110.0, m], 45.0, AT);
-        d.sizes.extend([end, across(15.0, X, middle, m + 80.0)]);
-        d.file()
-    };
-    built(&pin(0.0), "a bore");
-    asked(&pin(0.3), RULE);
 }

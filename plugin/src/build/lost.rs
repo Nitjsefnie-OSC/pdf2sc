@@ -2,6 +2,7 @@
 //! an edge so short that it falls into one corner. The outline would come out fuller than it is drawn: that is a question.
 //! Provenance: original code; plane geometry.
 
+use super::in_pieces::whole_sides;
 use super::outer::{Corner, split};
 use super::page::{Line, P, TOUCH, View, dist, near};
 use super::places::Solver;
@@ -11,6 +12,8 @@ use super::{Res, Stop, stop};
 pub const TOO_SMALL: &str = "an edge that is drawn too small to be built";
 /// Points: 0.05 mm on the paper, much less than a line is wide. What differs by less is one place in a file that rounds.
 pub const SEEN: f64 = 0.15;
+/// Points: the same for the middle of a round, which follows from the places on it and is less exact than the end of a line.
+const MIDDLE: f64 = 0.25;
 
 /// Two corners, or a hole and what is beside it, that would get one place.
 pub const ONE_PLACE: &str = "two places that are drawn too close to tell apart";
@@ -37,7 +40,8 @@ pub fn apart(a: f64, b: f64) -> bool {
 pub fn no_short_edge(view: &View) -> Res<()> {
     let open = view.arcs.iter().filter(|c| !c.whole());
     let long = |c: &super::page::Arc| c.radius * c.sweep;
-    let lines = view.lines.iter().map(|l| (l.0, l.1, dist(l.0, l.1)));
+    let sides = whole_sides(&view.lines);
+    let lines = sides.iter().map(|l| (l.0, l.1, dist(l.0, l.1)));
     let rounds = open.map(|c| (c.ends()[0], c.ends()[1], long(c)));
     let mut short = lines
         .chain(rounds)
@@ -53,8 +57,14 @@ pub fn no_short_edge(view: &View) -> Res<()> {
     }
 }
 
-/// Places of a view that are apart on the paper do not share the place of one size, nor with one of the `others`.
-fn all_apart(solver: &Solver, (view, k): (usize, usize), places: &[P], others: &[P]) -> Res<()> {
+/// Places of a view that are so far apart on the paper do not share the place of one size, nor with one of the `others`.
+fn all_apart(
+    solver: &Solver,
+    (view, k): (usize, usize),
+    by: f64,
+    places: &[P],
+    others: &[P],
+) -> Res<()> {
     // The same mark of the solver gives both.
     let one = |axis: usize, places: [f64; 2]| {
         let known = places.map(|at| solver.known(axis, at));
@@ -63,7 +73,7 @@ fn all_apart(solver: &Solver, (view, k): (usize, usize), places: &[P], others: &
     for (i, a) in places.iter().enumerate() {
         let shares = |b: &P| {
             let [(axis, p), (_, q)] = [a, b].map(|c| solver.on(view, k, c[k]));
-            apart(p, q) && one(axis, [p, q])
+            !near(p, q, by) && one(axis, [p, q])
         };
         if places[i + 1..].iter().chain(others).any(shares) {
             return Err(at_place(ONE_PLACE, &solver.views[view], *a));
@@ -75,14 +85,15 @@ fn all_apart(solver: &Solver, (view, k): (usize, usize), places: &[P], others: &
 /// The corners of an outline.
 pub fn no_shared_place(solver: &Solver, view: usize, corners: &[Corner]) -> Res<()> {
     let places: Vec<P> = corners.iter().map(|c| c.at).collect();
-    (0..2).try_for_each(|k| all_apart(solver, (view, k), &places, &[]))
+    (0..2).try_for_each(|k| all_apart(solver, (view, k), SEEN, &places, &[]))
 }
 
 /// The middles of the rounds that one view shows, and those of its holes also beside the ends of its lines. A hole can be seen
 /// only from the side.
 pub fn no_shared_middle(solver: &Solver, side: &[SideHole]) -> Res<()> {
     for (view, v) in solver.views.iter().enumerate() {
-        let ends: Vec<P> = v.lines.iter().flat_map(|l| [l.0, l.1]).collect();
+        let sides = whole_sides(&v.lines);
+        let ends: Vec<P> = sides.iter().flat_map(|l| [l.0, l.1]).collect();
         let rounds = solver.radii.iter().filter(|r| r.0 == view);
         let (whole, open): (Vec<_>, Vec<_>) = rounds.map(|r| r.1.arc).partition(|c| c.whole());
         let [whole, open] =
@@ -95,52 +106,64 @@ pub fn no_shared_middle(solver: &Solver, side: &[SideHole]) -> Res<()> {
                 at[k] = w.middle;
                 holes.push(at);
             }
-            all_apart(solver, (view, k), &holes, &[&open[..], &ends[..]].concat())?;
-            all_apart(solver, (view, k), &open, &[])?;
+            all_apart(
+                solver,
+                (view, k),
+                MIDDLE,
+                &holes,
+                &[&open[..], &ends[..]].concat(),
+            )?;
+            all_apart(solver, (view, k), MIDDLE, &open, &[])?;
         }
     }
     Ok(())
 }
 
-/// Whether this end of a line lies on another one that goes another way.
+/// Whether this end of a line lies on another one that does not go along the same straight line.
 fn meets(p: P, own: &Line, all: &[&Line]) -> bool {
-    let way = |l: &Line| {
-        let long = dist(l.0, l.1).max(1e-9);
-        [(l.1[0] - l.0[0]) / long, (l.1[1] - l.0[1]) / long]
-    };
-    let u = way(own);
     all.iter().any(|l| {
-        let (v, from) = (way(l), [p[0] - l.0[0], p[1] - l.0[1]]);
-        let t = (from[0] * v[0] + from[1] * v[1]).clamp(0.0, dist(l.0, l.1));
-        let on = [l.0[0] + v[0] * t, l.0[1] + v[1] * t];
-        (u[0] * v[1] - u[1] * v[0]).abs() > 0.1 && dist(p, on) < SEEN
+        let long = dist(l.0, l.1).max(1e-9);
+        let way = [(l.1[0] - l.0[0]) / long, (l.1[1] - l.0[1]) / long];
+        let from = |q: P| [q[0] - l.0[0], q[1] - l.0[1]];
+        let off = |q: P| (from(q)[0] * way[1] - from(q)[1] * way[0]).abs();
+        let t = from(p)[0] * way[0] + from(p)[1] * way[1];
+        let on = [
+            l.0[0] + way[0] * t.clamp(0.0, long),
+            l.0[1] + way[1] * t.clamp(0.0, long),
+        ];
+        dist(p, on) < SEEN && off(own.0).max(off(own.1)) > 0.1
     })
 }
 
 /// The places along a turned part where something begins or ends, from left to right. Two edges that are apart are two places.
 pub fn stops(view: &View, dashed: &[Line]) -> Res<Vec<f64>> {
+    let sides = whole_sides(&view.lines);
     let mut hidden = dashed.to_vec();
     if !dashed.is_empty() {
-        // A small hidden round goes from place to place as a chamfer does.
-        let chords = view.dashed_arcs.iter().map(|c| c.ends().into());
-        hidden.extend(chords.filter(|l: &Line| dist(l.0, l.1) < TOUCH));
+        // A small round goes from place to place as a chamfer does.
+        let open = view.dashed_arcs.iter().filter(|c| !c.whole());
+        hidden.extend(open.map(|c| Line::from(c.ends())));
     }
-    let all: Vec<&Line> = view.lines.iter().chain(&hidden).collect();
-    // A dashed line can end in a gap, a little before the edge that it goes to. Where it meets an edge its end is a place, and
-    // an upright one is at its place wherever it ends.
-    let is_sure = |p: P, l: &Line| near(l.0[0], l.1[0], 0.05) || meets(p, l, &all);
-    let ends = hidden.iter().flat_map(|l| [(l.0, l), (l.1, l)]);
-    let (sure, loose): (Vec<_>, Vec<_>) = ends.partition(|(p, l)| is_sure(*p, l));
+    let all: Vec<&Line> = sides.iter().chain(&hidden).collect();
+    // The rest of a dash is as short, but it does not go from one line to another one.
+    let is_edge = |l: &&Line| {
+        let by = (l.0[0] - l.1[0]).abs();
+        (SEEN..TOUCH).contains(&by) && meets(l.0, l, &all) && meets(l.1, l, &all)
+    };
+    if let Some(l) = hidden.iter().find(is_edge) {
+        return Err(lost(view, l.0));
+    }
     let mut out: Vec<f64> = Vec::new();
-    let seen = view.lines.iter().flat_map(|l| [l.0, l.1]);
-    for p in seen.chain(sure.into_iter().map(|e| e.0)) {
+    let ends = |lines: &[Line]| -> Vec<P> { lines.iter().flat_map(|l| [l.0, l.1]).collect() };
+    for p in ends(&sides) {
         match out.iter().find(|s| near(**s, p[0], TOUCH)) {
             Some(s) if apart(*s, p[0]) => return Err(lost(view, p)),
             Some(_) => {}
             None => out.push(p[0]),
         }
     }
-    for (p, _) in loose {
+    // A dashed line can end in a gap, a little before the edge that it goes to.
+    for p in ends(dashed) {
         if !out.iter().any(|s| near(*s, p[0], TOUCH)) {
             out.push(p[0]);
         }

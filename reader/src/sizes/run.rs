@@ -7,7 +7,7 @@ use super::geometry::{Area, box_of};
 use super::ground::Ground;
 use super::level::{cut, zeros};
 use super::sign::{Sign, sign_in};
-use super::sign_beside::{Span, degree, first, has_round};
+use super::sign_beside::{Span, degree, first, has_round, minutes};
 use super::slanted::{slanted, stays_apart};
 use super::stack::stack;
 use super::words::{is_number, lone_letters, sign_before};
@@ -265,6 +265,7 @@ fn join(row: Vec<Run>, ground: &Ground) -> Vec<Run> {
             Sign::None if gap > 0.13 * last.size => last.text.push(' '),
             Sign::None => {}
             Sign::Known('°') => last.text.push('°'),
+            Sign::Limits => last.text.push_str("° ±"),
             Sign::Known(c) => last.text.extend([' ', c]),
             Sign::Odd => last.text.push_str(" ?"),
         }
@@ -281,7 +282,8 @@ pub fn runs_of(ground: &mut Ground) -> Vec<Run> {
     let mut ways: Vec<(i64, Vec<Run>)> = Vec::new();
     for (i, t) in ground.texts.iter().enumerate() {
         let way = t.along[1].atan2(t.along[0]).to_degrees().round() as i64;
-        let own = cells(ground, run(ground, i));
+        let mut own = cells(ground, run(ground, i));
+        own.iter_mut().for_each(|r| minutes(ground, r));
         match ways.iter_mut().find(|(w, _)| *w == way) {
             Some((_, list)) => list.extend(own),
             None => ways.push((way, own)),

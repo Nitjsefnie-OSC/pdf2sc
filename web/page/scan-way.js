@@ -113,7 +113,7 @@ export function wayUp({ pic, id, cap, words, line }, recognize, fitOf) {
   // are level and two sizes say the same in two units only so, and nothing speaks against it (docs/decisions/163-pictures.md).
   if (line && words.length <= ALL && weight[0] >= weight[1]) {
     const agree = groups[0].filter((w) => twoIn(both(w)[0]?.text ?? "")?.state === "agree").length;
-    const against = groups.some((g) => g.some((w) => ["agree", "near"].includes(twoIn(both(w)[1]?.text ?? "")?.state)));
+    const against = groups.some((g) => g.some((w) => twoIn(both(w)[1]?.text ?? "")?.state === "agree"));
     if (agree > 1 && !against) return { quarter: 0, proof: "units", signs };
   }
 

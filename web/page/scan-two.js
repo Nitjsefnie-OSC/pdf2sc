@@ -1,12 +1,12 @@
-// A size in two units on a clean picture, 40 [1.575in] (#163): the two numbers are held against each other. When they agree,
-// and no other first number would, the size is sure; when one cannot be read, the other one gives it; when they differ, both
-// are shown and the person looks. 1 inch is 25.4 mm (international yard and pound agreement, 1959). Original code.
+// A size in two units on a clean picture, 40 [1.575in] (#163): the two numbers are held against each other. When one
+// cannot be read, the other one gives it; when they differ, both are shown. That they agree takes no doubt away: a rough second
+// number agrees with a misread first one too. Only the length of the line can settle a size (`settled` in scan-doubt.js). 1 inch is 25.4 mm (international yard and pound agreement, 1959). Original code.
 
 import { frameOf, UNKNOWN } from "./scan-letters.js";
 
 const NUMBER = /^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/;
-// 40±0.1 and 8H7: a number that was read, and a tolerance or a fit behind it. A dash alone is a piece of a line.
-const MORE = new RegExp(String.raw`^(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:[±+A-Za-z]|[^\d.,${UNKNOWN}].*\d)`);
+// 40±0.1 and 8H7: a number, also with a digit that was not read, and a tolerance or a fit behind it. A dash alone is a piece of a line.
+const MORE = new RegExp(String.raw`^(?:[\d${UNKNOWN}]+(?:[.,][\d${UNKNOWN}]+)?|[.,][\d${UNKNOWN}]+)(?:[±+A-Za-z]|[^\d.,${UNKNOWN}].*\d)`);
 const BEFORE = String.raw`(?:\d+ ?[xX] ?)?(?:[ØR]|SR)? ?`;
 const digits = (t) => t.replace(/[Oo]/g, "0").replace(/[Iil|!]/g, "1");
 const decimals = (t) => t.split(/[.,]/)[1]?.length ?? 0;
@@ -32,9 +32,8 @@ const TAILS = [1, 2, 0].map((n) => new RegExp(String.raw`^\s*([\dOoIl|!i.,${UNKN
 // A line on the n of "in" takes it away and leaves a gap: only two numbers that agree prove such an end.
 const LOST = new RegExp(String.raw`^\s*([\dOoIl|!i.,]+?)\s*[1Iil|!'${UNKNOWN}]{1,2}\s[\])]$`);
 
-// {before, main, other, unit, state} of a row that says a size twice, or null when it does not. state: "agree", "near" (they
-// agree, but the second number is so rough that another first one would agree too), "main" (the first number was not read and
-// comes from the second), "other" (the second was not read), "differ".
+// {before, main, other, unit, state} of a row that says a size twice, or null when it does not. state: "agree", "main"
+// (the first number was not read and comes from the second), "other" (the second was not read), "differ".
 export function twoIn(text) {
   // Of the brackets one can be lost, and the first number as a whole.
   const bracket = text.search(/[[(]/);
@@ -45,8 +44,7 @@ export function twoIn(text) {
   const all = TAILS.map((tail) => text.slice(open + 1).match(tail)).filter(Boolean).map(([, second, sign]) => weighed(before.trim(), digits(first), digits(second), sign)).filter(Boolean);
   const lost = text.slice(open + 1).match(LOST);
   const torn = lost && weighed(before.trim(), digits(first), digits(lost[1]));
-  const said = (state) => [...all, torn].find((two) => two?.state === state);
-  return said("agree") ?? said("near") ?? all[0] ?? null;
+  return [...all, torn].find((two) => two?.state === "agree") ?? all[0] ?? null;
 }
 
 function weighed(before, main, other, sign) {
@@ -55,19 +53,9 @@ function weighed(before, main, other, sign) {
   const unit = sign ? (/mm/i.test(sign) ? "inch" : "mm") : a && b ? (a > b ? "mm" : "inch") : null;
   if (!unit || (a === null && b === null)) return null;
   const agree = a && b && (unit === "mm" ? same(a, b, decimals(other)) : same(b, a, decimals(main)));
-  return { before, main, other, unit, state: agree ? (isClose(a, b, unit) ? (alone(main, other, unit) ? "agree" : "near") : "other") : a === null ? "main" : b === null ? "other" : "differ" };
+  return { before, main, other, unit, state: agree ? (isClose(a, b, unit) ? "agree" : "other") : a === null ? "main" : b === null ? "other" : "differ" };
 }
 const isClose = (a, b, unit) => (unit === "mm" ? close(a, b) : close(b, a));
-
-// Does no other first number agree with the second one? What agrees is one stretch around it, so the two numbers next to it, one
-// more and one less in the last digit, speak for each number that a misread digit could make: beside [0.50in] 12.6 can be 12.8.
-function alone(main, other, unit) {
-  const [places, b] = [decimals(main), number(other)];
-  return [-1, 1].every((by) => {
-    const a = number(main) + by * 10 ** -places;
-    return a <= 0 || !(unit === "mm" ? same(a, b, decimals(other)) : same(b, a, places)) || !isClose(a, b, unit);
-  });
-}
 
 // What the second number says in the unit of the first one, as a text; null when it cannot be said.
 function fromOther({ other, unit }) {
@@ -105,7 +93,7 @@ export function together(rows, cap) {
 
 const countOf = (text) => text.replace(/\D/g, "").length;
 
-// Puts the rows right that say a size twice. Changes `text`, `doubts` and `notes` of a row, and tells in `two` how sure it is.
+// Puts the rows right that say a size twice. Changes `text`, `doubts` and `notes` of a row, and tells in `two` what was found.
 export function inTwoUnits(rows) {
   for (const r of rows) {
     const two = twoIn(r.text);
@@ -125,10 +113,9 @@ export function inTwoUnits(rows) {
     }
     // Two sizes that differ: the first one stands, the other one is offered beside it, and the person looks.
     r.text = `${front}${state === "main" ? said : main}${state === "differ" ? "" : ` [${other}${sign}]`}`;
-    // The second number settles the digits of the first one, and never how many times it counts. A rough one settles nothing.
-    r.doubts = r.doubts.filter(({ digit }) => digit < countOf(state === "near" ? `${front}${main}` : state === "agree" ? front : ""));
-    if (state === "near") r.notes = [...r.notes, `${other} ${sign === "in" ? "inches" : "millimeters"} beside it would also fit another number than ${main}`];
-    else r.notes = state === "agree" ? [] : [state === "main" ? `The first number cannot be read. ${said} comes from the ${other} ${sign === "in" ? "inches" : "millimeters"} beside it`
+    // What was not clear in the first number, and in how many times it counts, stays so. The digits of the second one are no size.
+    r.doubts = r.doubts.filter(({ digit }) => digit < countOf(state === "main" ? front : `${front}${main}`));
+    if (state !== "agree") r.notes = [...r.notes, state === "main" ? `The first number cannot be read. ${said} comes from the ${other} ${sign === "in" ? "inches" : "millimeters"} beside it`
       : `The two units do not say the same: ${other} ${sign === "in" ? "inches are" : "millimeters are"} ${said ?? "another size"}, not ${main}`];
   }
   return rows;

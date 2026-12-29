@@ -12,7 +12,7 @@ const SHARE = 0.02; // of the value: what a print or a scan is stretched
 export const HAND = 0.002; // of the page's longer side: how well a hand sets a point
 // The text reader takes its points from the lines of a CAD program, which are exact (docs/decisions/6-read-cad-pdf.md).
 export const READER = "pdf2sc text reader";
-const SCANNED = "pdf2sc scan reader"; // its sizes are sure only when two units agree (scan.js); all others stay below SURE
+const SCANNED = "pdf2sc scan reader"; // its sizes are sure only when their line settles them (scan.js); all others stay below SURE
 export const fromScan = ({ read_by: by }) => by?.who === "reader" && Boolean(by.name?.startsWith(SCANNED));
 // A size that no text gives, as the person let the page take it (make-ask.js). The name is that of plugin/src/assume.rs.
 export const MEASURED = "measured from the lines";

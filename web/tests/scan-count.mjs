@@ -19,7 +19,7 @@ export function wrongIn(t, g) {
 }
 
 // Could "Confirm all that fit" take it? Or is there no word that says to look? This must never happen, but for a size that
-// stands there in two units that agree, and that is right (docs/decisions/163-pictures.md).
+// stands there in two units, that its line settles, and that is right (docs/decisions/163-pictures.md).
 const unmarked = (g) => !g.look || !g.scan || g.sure >= 0.8;
 const isTwice = (g) => g.two?.state === "agree" && g.fits === true && !g.doubt;
 

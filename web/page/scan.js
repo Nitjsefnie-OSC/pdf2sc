@@ -1,6 +1,6 @@
 // Reads a sheet that is only a picture (#5, #6): turns it straight, finds its lines, circles, arrows and letters, and
 // gives them to the reader of CAD pages (read.js) as if a program had drawn them. So a number finds its line by the same
-// rules. Each size from here needs a look of its own (scan-doubt.js), but for one that stands there in two units that agree.
+// rules. Each size from here needs a look of its own (scan-doubt.js), but for one in two units that its line settles alone.
 // Original code.
 
 import { apply, distance } from "./geometry.js";
@@ -33,7 +33,7 @@ const SMALL = 13; // pixels: below this height most numbers are read wrong
 const ROUND = 1.5; // pixels: so far apart are the radii that are measured on equal holes
 const CAPITAL = 0.72; // height of a capital letter in a font of size 1
 const DIM = 0.3; // so sure is a digit that was read out of a letter, at most
-const TWICE = 0.95; // how sure a size is that is there twice; from any other scan it is at most MOST_SURE (scan-doubt.js)
+const TWICE = 0.95; // how sure a size in two units is that its line settles; from any other scan it is at most MOST_SURE (scan-doubt.js)
 const INKED = 0.4; // of the picture: with more ink than this it is no drawing, and to thin it would take minutes
 const DARK = "This picture is light on dark. To read it the page made it dark on light, and so are the pieces beside the numbers.";
 export const MOST = { pieces: 60_000, words: 1200, chains: 60_000 };
@@ -243,11 +243,11 @@ function readOnce(grey, clean, painted, page, recognize, quarter, keep) {
     return cropOf(grey, now.m, boxOf(s.box).map((v) => v / q), cap, !word.up ? "level" : down ? "down" : "up");
   };
   const sizes = read.sizes.map((s) => {
-    const done = lookAt(s, inside(s), { perPoint, slip: 1.6, unit: read.unit });
+    const { settled, ...done } = lookAt(s, inside(s), { perPoint, slip: 1.6, unit: read.unit });
     const two = inside(s).find((r) => r.two)?.two;
     if (two?.state === "differ" && two.said) done.others = [...new Set([two.said, ...done.others])].slice(0, 5);
-    // Two numbers that say the same, on a line that is as long: only such a size from a picture is sure.
-    if (two?.state === "agree" && done.fits && !done.doubt && now.clean) Object.assign(done, { look: false, sure: TWICE });
+    // That two units agree takes no doubt away. Only a line that no other number would fit does, at a scale that three lengths prove.
+    if (two?.state === "agree" && settled && !done.doubt && now.clean && agree(read)) Object.assign(done, { look: false, sure: TWICE });
     return { ...done, two, crop: pieceAt(s), points: s.points.map(back), box: s.box.map(back), at: back(s.at), alike: s.alike?.map(back) };
   });
   // Only a picture that a program made is exact enough for a part (docs/decisions/163-pictures.md).
@@ -255,7 +255,7 @@ function readOnce(grey, clean, painted, page, recognize, quarter, keep) {
   if (work) for (const s of sizes) s.points = work.at(s);
   // On a sheet that says each size in two units a single number that stands at no line is no size. On each other one a digit
   // alone at no line, that is not clear either, is a piece of a letter.
-  const inTwo = rows.filter(({ two }) => ["agree", "near"].includes(two?.state)).length > 2;
+  const inTwo = rows.filter(({ two }) => two?.state === "agree").length > 2;
   const stray = now.clean ? sizes.filter((s) => !s.points.length && !s.two && ((inTwo && s.kind === "length") || (/^\d°?$/.test(s.text ?? "") && s.sure < DIM))) : [];
   for (const s of stray) sizes.splice(sizes.indexOf(s), 1);
   const worry = (s) => (s.kind === "note" ? 3 : !s.points.length || s.fits === false || s.value === null ? 0 : s.doubt ? 1 : 2);

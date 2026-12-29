@@ -1,6 +1,6 @@
 ## #5, #6 - The page reads printed scans, and marks every size from them
 
-For a clean picture that a program painted, such as a screenshot, [#163](163-pictures.md) changes three of these: which way is up, the mark at a size that stands there in two units, and the scale.
+For a clean picture that a program painted, such as a screenshot, [#163](163-pictures.md) changes three of these: which way is up, the mark at a size in two units that its line settles, and the scale.
 
 **Decided.**
 - **Own code for lines, circles and arrow heads.** The page straightens the sheet, thins the ink and finds the rest in small modules (`web/page/scan*.js`). They give the reader of CAD PDFs the same plain data as a PDF does, so a number finds its line by the same rules ([reading.md](../reading.md)).

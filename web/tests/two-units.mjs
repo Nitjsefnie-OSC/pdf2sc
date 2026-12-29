@@ -1,5 +1,5 @@
-// A size that a picture says in two units (#163): when the two agree it is sure, when one is unreadable the other gives it, and
-// when they differ both are shown. By hand from 1 inch = 25.4 mm. Also: a corner, a half arrow and a round that a letter or a
+// A size that a picture says in two units (#163): that the two agree takes no doubt away, only the line settles a size; when one is
+// unreadable the other gives it, and when they differ both are shown. By hand from 1 inch = 25.4 mm. Also: a corner, a half arrow and a round that a letter or a
 // leader touches; a shaded view that is left out is told, and a scan is read as before. All made up. Usage: node web/tests/two-units.mjs <built page>. Original code, no packages.
 
 import assert from "node:assert/strict";
@@ -15,6 +15,7 @@ const load = (name) => import(pathToFileURL(resolve(process.argv[2], name)).href
 const { inTwoUnits, shortest, twoIn } = await load("scan-two.js");
 const { UNKNOWN } = await load("scan-letters.js");
 const { closed } = await load("scan-exact.js");
+const { lookAt } = await load("scan-doubt.js");
 const { LEFT_OUT, withoutShade } = await load("scan-shade.js");
 
 const stateOf = (text) => twoIn(text)?.state ?? null;
@@ -30,26 +31,31 @@ const check = (name, body) => {
   }
 };
 
-check("two units that agree, within what is shown", () => {
+// The rows of a sheet, and what a misread digit makes of them: the two units agree in each. By hand: 0.50 in is 12.57 to 12.83 mm,
+// 19 mm are 0.728 to 0.768 in. [what stands there, what was read, the other unit]
+const ROUGH = [["12.6", "12.8", "[0.50in]"], ["68", "69", "[2.7in]"], ["7.5", "7.6", "[0.30in]"], ["75", "76", "[3.0in]"], ["0.76", "0.75", "[19mm]"], ["1.36", "1.38", "[35mm]"]];
+
+check("two units that agree take no doubt away", () => {
   for (const text of ["40 [1.575in]", "Ø8 [0.315in]", "6 [.236in]", "2X Ø6 [0.236in]", "1.575 [40mm]", "40 (1.575in)", "14 [0.551in]"]) assert.equal(stateOf(text), "agree", text);
-  const [row] = inTwoUnits([{ text: "2x Ø6 [0.236in]", doubts: [{ digit: 0 }, { digit: 1 }, { digit: 3 }], notes: [] }]);
-  // How many times it counts, the inches do not say.
-  assert.deepEqual([row.text, row.doubts, row.notes], ["2X Ø6 [0.236in]", [{ digit: 0 }], []]);
+  const doubts = [{ digit: 0, others: ["3"] }, { digit: 1, others: ["8"] }];
+  for (const [right, wrong, other] of ROUGH) for (const first of [right, wrong]) {
+    const row = inTwoUnits([{ text: `${first} ${other}`, doubts: [...doubts, { digit: 5, others: [] }], notes: ["Read from the other side it says 6"] }])[0];
+    assert.deepEqual([row.text.split(" ")[0], row.doubts, row.notes[0]], [first, doubts, "Read from the other side it says 6"]);
+  }
+  // Nor from how many times it counts, also when they differ or when the first number was not read.
+  for (const text of ["2x Ø6 [0.236in]", "2x Ø9 [0.236in]", `2x Ø${UNKNOWN} [0.236in]`]) assert.deepEqual(rowOf(text).doubts, [{ digit: 0 }], text);
 });
 
-check("a rough second number proves nothing: another first one would agree too", () => {
-  // What stands on the sheet, and what a misread digit makes of it. By hand: 0.50 in is 12.57 to 12.83 mm and more, 2.7 in 66 to 70.
-  for (const text of ["12.6 [0.50in]", "12.8 [0.50in]", "68 [2.7in]", "69 [2.7in]", "12.65 [0.498in]"]) {
-    const [row] = inTwoUnits([{ text, doubts: [{ digit: 1, others: ["8"] }, { digit: 5, others: [] }], notes: [] }]);
-    assert.equal(row.two.state, "near", text);
-    assert.deepEqual([row.text, row.doubts], [text, [{ digit: 1, others: ["8"] }]], "the number and its doubt stay");
-    assert.match(row.notes.join(), /inches beside it would also fit another number than/);
-  }
-  assert.equal(stateOf("12.7 [0.500in]"), "agree");
+check("only a line that no number beside it would fit settles a size", () => {
+  // `long`: what the line measures, at a scale of 1 for a point.
+  const settled = (text, long, kind = "length") => lookAt({ kind, text, value: Number(text), points: [[0, 0], [long, 0]], hints: [], others: [], sure: 0.7 }, [{ text, doubts: [], notes: [] }], { perPoint: 1, slip: 0.2, unit: "mm" }).settled;
+  for (const [right, wrong] of ROUGH) for (const text of [right, wrong]) assert.equal(settled(text, Number(right)), false, `${text} on a line of ${right}`);
+  assert.deepEqual([settled("40", 40), settled("40", 40.3), settled("6", 6)], [true, true, true]);
+  assert.deepEqual([settled("46", 40), settled("100", 100), settled("40.0", 40)], [false, false, false]);
 });
 
 check("a first number with a tolerance or a fit stays as it is", () => {
-  for (const text of ["40±0.1 [1.575in]", "40±0.1 [1.6in]", "8H7 [0.315in]", "2X Ø8H7 [0.315in]", "40+0.1/-0.2 [1.575in]"]) {
+  for (const text of ["40±0.1 [1.575in]", "40±0.1 [1.6in]", "8H7 [0.315in]", "2X Ø8H7 [0.315in]", "40+0.1/-0.2 [1.575in]", `4${UNKNOWN}±0.1 [1.575in]`]) {
     const row = rowOf(text);
     assert.deepEqual([row.text, row.doubts, row.notes, row.two], [text, [{ digit: 0 }], [], undefined]);
   }
@@ -88,12 +94,32 @@ check("the shortest number that rounds to the other unit", () => {
 });
 
 // A picture of tests/shots, as files.mjs writes it: one block of rows without a filter.
-const bytes = readFileSync(new URL("../../tests/shots/shelf-bracket-100.png", import.meta.url));
-const [w, h] = [16, 20].map((at) => bytes.readUInt32BE(at));
-const rows = inflateSync(bytes.subarray(41, 41 + bytes.readUInt32BE(33)));
-const shot = { w, h, g: Uint8Array.from({ length: w * h }, (_, i) => rows[i + Math.floor(i / w) + 1]) };
+function picture(name) {
+  const bytes = readFileSync(new URL(`../../tests/shots/${name}.png`, import.meta.url));
+  const [w, h] = [16, 20].map((at) => bytes.readUInt32BE(at));
+  const rows = inflateSync(bytes.subarray(41, 41 + bytes.readUInt32BE(33)));
+  return { w, h, g: Uint8Array.from({ length: w * h }, (_, i) => rows[i + Math.floor(i / w) + 1]) };
+}
+const shot = picture("shelf-bracket-100");
 const recognize = await recognizer();
-const read = (pic, unit) => readScan(pic, { width: w, height: h, unit }, recognize, 0);
+const read = (pic, unit) => readScan(pic, { width: pic.w, height: pic.h, unit }, recognize, 0);
+
+check("a size of a picture has no mark only when its line settles it", () => {
+  const sizes = [shot, picture("drill-guide-100")].flatMap((pic) => read(pic, "px").sizes);
+  const bare = sizes.filter(({ look }) => !look);
+  assert.ok(bare.length > 5, `${bare.length} without a mark`);
+  // A line is taken to be as long as the number within 1.5 percent: so 6.5 could be 6.4, and 100 could be 101.
+  for (const { text, value, two } of bare) assert.ok(two?.state === "agree" && Number.isInteger(value) && value < 1 / 0.015, `${text} has no mark`);
+  assert.ok(sizes.some(({ text, two, look }) => /\.5/.test(text) && two?.state === "agree" && look), "a number with a decimal has one");
+});
+
+check("a line settles nothing at a scale that two lengths say", () => {
+  // Of the picture only the view from above stays, with two lengths and a hole: three lengths prove a scale, two do not.
+  const corner = { ...shot, g: shot.g.map((v, i) => (i % shot.w < 410 && i < 480 * shot.w ? v : 255)) };
+  const { state, sizes } = read(corner, "px");
+  assert.ok(state === "read" && sizes.some(({ two, fits }) => two?.state === "agree" && fits), JSON.stringify([state, sizes.map(({ text, two, fits, look }) => [text, two, fits, look])]));
+  assert.ok(sizes.every(({ look }) => look), "each has its mark");
+});
 
 check("a shaded view that is left out is told, beside the part too", () => {
   const { state, lost, tell } = read(shot, "px");

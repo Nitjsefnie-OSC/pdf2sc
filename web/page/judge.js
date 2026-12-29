@@ -14,6 +14,8 @@ export const HAND = 0.002; // of the page's longer side: how well a hand sets a 
 export const READER = "pdf2sc text reader";
 const SCANNED = "pdf2sc scan reader"; // its sizes are not sure by any number
 export const fromScan = ({ read_by: by }) => by?.who === "reader" && Boolean(by.name?.startsWith(SCANNED));
+// A size that no text gives, as the person let the page take it (make-ask.js). The name is that of plugin/src/assume.rs.
+export const MEASURED = "measured from the lines";
 const SURE = 0.8; // below this a reading is in doubt
 const DRAWN = { share: 0.01, points: 1.2 };
 
@@ -95,7 +97,8 @@ export function doubt(d, drawing, reading) {
   if (reading?.asks?.has(d)) return { flag: "unsure", sign: "?", text: "Not sure: the page now reads something else here" };
   if (own || d.confirmed) return own ?? null;
   const size = d.kind !== "note";
-  const why = d.read_by.who === "person" ? "you marked it, but nobody has confirmed it on this drawing"
+  const why = d.read_by.name === MEASURED ? "no text gives this size, it was measured from the lines"
+    : d.read_by.who === "person" ? "you marked it, but nobody has confirmed it on this drawing"
     : d.doubtful || !(d.confidence >= SURE) ? "it is hard to read, or something speaks against it"
     : d.other_readings.length ? "it can be read in more than one way"
     : size && [d.words, d.name].some((w) => w && !HARMLESS.test(w)) ? "what stands beside it can change what it means"

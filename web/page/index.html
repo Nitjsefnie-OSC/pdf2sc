@@ -109,14 +109,19 @@ fonts or images from another site. The script adds a second policy after loading
 <p id="make-advice"></p>
 <div id="make-ask" class="asked" role="group" aria-labelledby="make-question" hidden>
 <p id="make-question" tabindex="-1"></p>
-<div id="make-choices" class="buttons"></div>
+<div id="make-items" hidden>
+<ul id="make-items-list" class="more"></ul>
+<details id="make-items-more"><summary id="make-items-count"></summary><ul id="make-items-rest" class="more"></ul></details>
+</div>
 <form id="make-form" novalidate>
 <p><label for="make-value" id="make-label"></label>
 <input id="make-value" class="short" type="text" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="make-question make-error"></p>
 <p id="make-error" class="error" role="alert"></p>
-<p class="buttons"><button type="submit" class="main">Take it</button></p>
+<p class="buttons"><button id="make-take" type="submit" class="main">Take it</button></p>
 </form>
+<div id="make-choices" class="buttons"></div>
 </div>
+<p class="buttons"><button id="make-back" type="button" class="small" hidden>Back to the last question</button></p>
 <div id="make-unused" class="caution" hidden>
 <p>The page did not use this from the drawing. Look whether the part needs it:</p>
 <ul id="make-unused-list" class="more"></ul>

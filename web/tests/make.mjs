@@ -152,6 +152,10 @@ await test("what else a person can answer", WIDE, async (h) => {
     await h.type("make-value", right);
     await h.key("Enter");
     now = await settled(h, now);
+    if (right !== "65") continue;
+    // Not more than three questions in a row (asked.mjs).
+    await p.press("#make-choices button");
+    now = await settled(h, now);
   }
   assert.equal(now, "can");
   assert.equal(await h.text("make-said"), "The part: 130 x 80 x 10 mm");
@@ -225,7 +229,12 @@ const pressUnit = (h, unit) => h.run(`document.querySelector('[name="unit"][valu
 // The page says how sure the two sketches are, and the saved file says the same in their names.
 async function sketches(h, sure) {
   const marked = " The scale of the sketches is not sure: they are marked \"check this:\".";
-  await h.until(`${h.id("make-instead")}.textContent.startsWith("You can save the 2 views as sketches") && ${h.id("make-instead")}.textContent.endsWith(${JSON.stringify(marked)}) === ${!sure}`);
+  const said = `(${h.id("make-instead")}.textContent.startsWith("You can save the 2 views as sketches") && ${h.id("make-instead")}.textContent.endsWith(${JSON.stringify(marked)}) === ${!sure})`;
+  // One of the two could be a flat plate, so that is asked first. Here it is none.
+  const plate = `(!${h.id("make-ask")}.hidden && ${h.id("make-question")}.textContent.startsWith("Is this one flat plate"))`;
+  await h.until(`${said} || ${plate}`);
+  if (await h.run(plate)) await h.run(`document.querySelector("#make-choices button:last-child").click()`);
+  await h.until(said);
   const name = `NOT A FINISHED PART ${h.stem}.sc`;
   await rm(join(h.out, name), { force: true });
   await h.click("make-save");
@@ -240,8 +249,9 @@ await test("sketches in a unit that the drawing does not have", WIDE, async (h) 
   const now = await settled(h);
   assert.match(now, /^Are the sizes in millimeters or in inches\?/);
   await h.run(`document.querySelector("#make-choices button").click()`);
-  assert.match(await settled(h, now), /^No part can be made/);
+  assert.match(await settled(h, now), /^Is this one flat plate/);
   await sketches(h, false);
+  assert.match(await settled(h), /^No part can be made/);
   await h.picture("centimeters");
 });
 

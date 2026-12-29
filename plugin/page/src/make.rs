@@ -3,12 +3,16 @@
 //! Provenance: original code. Whether a part can be built, and what is missing, only the plugin's rules say.
 
 use crate::here::here;
+use crate::questions::{
+    Least, ask, can_be_measured, lengths, line, on_the_file, plate, thickness_is_enough,
+};
 use pdf2sc_plugin::answers::{MIDDLE, ONE_VIEW, has_thickness, missing};
 use pdf2sc_plugin::assume::assume;
 use pdf2sc_plugin::build::Stop;
 use pdf2sc_plugin::build::flat::is_thickness;
 use pdf2sc_plugin::build::floors::TOO_DEEP;
 use pdf2sc_plugin::build::given::{ANGLE, Turn};
+use pdf2sc_plugin::build::look_odd::Yes;
 use pdf2sc_plugin::build::num::{named, sizes_in};
 use pdf2sc_plugin::build::places::NO_SIZE;
 use pdf2sc_plugin::build::scale::on_part;
@@ -46,6 +50,18 @@ struct Asked {
     /// The sizes beside which the drawing says how often they are there, also once, by their numbers from 0.
     #[serde(default)]
     counted: BTreeSet<usize>,
+    /// What the person has said to the questions of questions.rs. `plate`: the middle of the view that is one flat plate, on the
+    /// page of the file; `despite`: the ends of the line that does not matter.
+    #[serde(default)]
+    plate: Option<[f64; 2]>,
+    #[serde(default)]
+    not_a_plate: bool,
+    #[serde(default)]
+    one_by_one: bool,
+    #[serde(default)]
+    despite: Option<[[f64; 2]; 2]>,
+    #[serde(default)]
+    not_despite: bool,
 }
 
 impl Asked {
@@ -54,6 +70,10 @@ impl Asked {
         file.texts.clone_from(&self.texts);
         file.unread.clone_from(&self.unread);
         file.counted.clone_from(&self.counted);
+        file.plate = self.plate;
+        let turn = Turn::new(file.drawing.turn).ok();
+        let line = self.despite.zip(turn);
+        file.despite = line.map(|([a, b], turn)| Yes::To((turn.at(a), turn.at(b))));
         let boxes = self.boxes.iter().map(Vec::as_slice);
         let texts = self.texts.iter().map(String::as_str).zip(boxes);
         file.texts
@@ -85,16 +105,9 @@ fn called(file: &File, i: usize) -> String {
     text.map_or_else(|| format!("size {}", i + 1), |t| short(t, 40))
 }
 
-/// One question: `choices` say what the answer adds to the words of `sizes`, or to the drawing.
-fn ask(what: &str, text: &str, sizes: &[usize], choices: &Value) -> Value {
-    json!({"state": "ask", "what": what, "text": text, "sizes": sizes, "choices": choices})
-}
-
 /// The question for the one length that is missing, with its two ends on the page of the file.
 fn how_far(file: &File, why: &Stop) -> Option<Value> {
     let gap = why.gap.as_ref()?;
-    let turn = Turn::new(file.drawing.turn).ok()?;
-    let round = |p: [f64; 2]| turn.back(p).map(|v| (v * 100.0).round() / 100.0);
     let long = (gap.to[0] - gap.from[0]).hypot(gap.to[1] - gap.from[1]);
     let paper = on_part(&format!("<{long:.2}>"), &file.drawing);
     let text = format!(
@@ -102,12 +115,40 @@ fn how_far(file: &File, why: &Stop) -> Option<Value> {
         gap.end
     );
     let mut out = ask("place", &text, &[], &json!([]));
-    out["points"] = json!([round(gap.from), round(gap.to)]);
+    out["points"] = json!(on_the_file(file, &[gap.from, gap.to]));
     Some(out)
 }
 
+/// The questions of questions.rs, when one of them helps. The one that a single answer settles comes first.
+fn more(asked: &Asked, file: &mut File, why: &Stop) -> Option<Value> {
+    let middle = !asked.not_in_the_middle;
+    let is_open = asked.plate.is_none() && !asked.not_a_plate;
+    if is_open && let Some(asks) = plate(file, middle, Least::Edges) {
+        return Some(asks);
+    }
+    // Who says that a hole is not in the middle, where it is drawn, does not go by the lines.
+    if !(asked.one_by_one || asked.not_in_the_middle)
+        && let Some(asks) = lengths(file, middle, why)
+    {
+        return Some(asks);
+    }
+    // One length after the other, and at the end no part: then the one answer that makes one comes first.
+    if is_open
+        && !can_be_measured(file, middle)
+        && let Some(asks) = plate(file, middle, Least::Part)
+    {
+        return Some(asks);
+    }
+    if why.rule == NO_SIZE
+        && let Some(asks) = how_far(file, why)
+    {
+        return Some(asks);
+    }
+    is_open.then(|| plate(file, middle, Least::Lines)).flatten()
+}
+
 /// The question that this reason comes to, or the reason.
-fn stopped(asked: &Asked, file: &File, why: &Stop) -> Value {
+fn stopped(asked: &Asked, file: &mut File, why: &Stop) -> Value {
     let mut sizes: Vec<usize> = sizes_in(&why.about).collect();
     if why.rule == TOO_DEEP {
         // The number that the person has typed is the first one to look at.
@@ -121,10 +162,23 @@ fn stopped(asked: &Asked, file: &File, why: &Stop) -> Value {
     let flat = || opened(&asked.file).is_ok_and(|mut f| missing(&mut f).is_ok_and(|m| m.thickness));
     match why.rule.as_str() {
         rule if rule == ONE_VIEW && !has_thickness(file) || rule == ANGLE && flat() => {
+            let middle = !asked.not_in_the_middle;
+            if !asked.not_a_plate
+                && !thickness_is_enough(file, middle)
+                && let Some(asks) = plate(file, middle, Least::Edges)
+            {
+                return asks;
+            }
             let text = "How thick is the part? The page found one view, and no size for this.";
             return ask("thickness", text, &[], &json!([]));
         }
         "the sheet does not name its projection" => {
+            if !asked.not_a_plate
+                && asked.plate.is_none()
+                && let Some(asks) = plate(file, !asked.not_in_the_middle, Least::Edges)
+            {
+                return asks;
+            }
             let text = "How do the views stand on this drawing? The page did not find it there, and the other way makes another part.";
             let choices = json!([
                 {"say": "From the right stands at the right, from above stands above (third angle, usual in the US)", "projection": "third"},
@@ -171,11 +225,11 @@ fn stopped(asked: &Asked, file: &File, why: &Stop) -> Value {
                     &json!([{"say": "Yes, in the middle", "words": MIDDLE}]),
                 );
             }
-            if let Some(asks) = how_far(file, why) {
-                return asks;
-            }
         }
         _ => {}
+    }
+    if let Some(asks) = more(asked, file, why) {
+        return asks;
     }
     let about = named(&why.about, |i| called(file, i));
     cannot(&why.rule, about, here(&why.rule), &sizes)
@@ -199,13 +253,16 @@ fn made(bytes: &[u8]) -> Result<Ready, Value> {
         return Err(json!({"state": "open"}));
     }
     if let Err(why) = assume(&mut file, middle) {
-        return Err(stopped(&asked, &file, &why));
+        return Err(stopped(&asked, &mut file, &why));
     }
     let as_it_is = file::read(asked.file.to_string().as_bytes());
     let mut as_it_is = as_it_is.map_err(|_| json!({"state": "open"}))?;
     asked.seen(&mut as_it_is);
-    ready(as_it_is, asked.doubts, asked.against_unit, middle)
-        .map_err(|why| cannot(&why.rule, why.about, why.more, &[]))
+    let no = asked.not_despite;
+    ready(as_it_is, asked.doubts, asked.against_unit, middle).map_err(|why| match why.odd {
+        Some(odd) if !no => line(&file, &why.about, odd),
+        _ => cannot(&why.rule, why.about, why.more, &[]),
+    })
 }
 
 /// What is there when there is no part, and no answer of the person would make one.

@@ -74,6 +74,8 @@ class Long:
     side: str
     row: int = 0
     round: bool = False  # a diameter that is seen from the side
+    said: float | None = None  # another number than it measures: a fault of the sheet
+    letter: str = ""  # it stands there and no number; a table has the numbers
 
 
 @dataclass(frozen=True)
@@ -87,6 +89,7 @@ class Round:
     wide: Rod | None = None  # its counterbore
     deep: bool = False  # it says how deep it goes
     note: str = ""  # a word behind it
+    letter: str = ""  # as above
 
 
 @dataclass(frozen=True)
@@ -101,6 +104,8 @@ class Part:
     about: str = field(default="")
     section: tuple = ()  # (the view that a section takes the place of, where it is cut: y for the front view, x for the side view)
     circles: tuple = ()  # rounds that are only drawn: the circle that holes stand on
+    table: tuple = ()  # rows of words that stand beside the views, the first one is the head
+    items: tuple = ()  # an assembly: a point on each of its parts, in the order of the table
 
     def box(self):
         lows, highs = zip(*(a.box() for a in self.adds))

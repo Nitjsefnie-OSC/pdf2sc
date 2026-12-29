@@ -15,6 +15,7 @@ A generator, [tests/sheets](../../tests/sheets/README.md), makes a test sheet fr
 - **Clean room.** Nothing is traced, copied or resized. A trouble of a private sheet is taken over in words only. No part, size, text, logo or layout comes from one.
 
 - **The judge compares the part, not the reading:** volume, box, middle of mass and each hole, in any of the 24 ways that a part can stand. The mirror image is a wrong part, because a misread projection makes just that.
+- **Some sheets must not give a part in silence:** a size is missing, two sizes do not agree, a table has the sizes of three parts, or it is an assembly. No part and a reason is right for them, and so is the part as drawn with a size that asks. The right part without a question counts as wrong, because it was a guess. For an assembly each part is wrong.
 - **What is not right yet stands in one list** with its reason, [known.json](../../tests/sheets/known.json). The test is red when a sheet gets worse and when it gets better, so the list is always today's state. A wrong part without a mark cannot be on it.
 
 ## What is usual on a sheet

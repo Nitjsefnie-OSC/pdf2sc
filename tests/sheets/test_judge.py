@@ -12,7 +12,7 @@ import unittest
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from judge import against, is_the_part, state, turns  # noqa: E402
-from make import PARTS  # noqa: E402
+from more_parts import PARTS  # noqa: E402
 
 
 def measured(truth, turn=lambda p: list(p)):
@@ -75,6 +75,17 @@ class Judge(unittest.TestCase):
         self.assertEqual([state(*bad, truth, []), state(*bad, truth, ["a"])], ["wrong", "wrong, marked"])
         self.assertEqual(state(*good, truth, [], errors=["a feature failed"]), "wrong")
         self.assertEqual(state({"bodies": []}, {"holes": []}, truth, []), "question")
+
+    def test_a_sheet_that_must_ask(self):
+        truth = PARTS["plate"]().truth() | {"must_ask": "a size is missing"}
+        good, bad = measured(truth), measured(truth | {"volume_mm3": 1})
+        self.assertEqual([state({"bodies": []}, {"holes": []}, truth, []), state(*good, truth, ["a"])], ["asked", "asked"])
+        self.assertEqual([state(*good, truth, []), state(*bad, truth, [])], ["wrong", "wrong"], "also the right part is a guess when nothing says so")
+        self.assertEqual(state(*bad, truth, ["a"]), "wrong, marked")
+        several = {"title": "X", "unit": "mm", "must_ask": "it shows several parts put together"}
+        self.assertEqual([state(*good, several, marks) for marks in ([], ["a"])], ["wrong", "wrong, marked"])
+        self.assertEqual([against(known, {"a/s": ("asked", "")}) for known in ({}, {"a/*": {"is": "question"}})], [[], []])
+        self.assertIn("take it out", against({"a/s": {"is": "wrong, marked"}}, {"a/s": ("asked", "")})[0])
 
     def test_a_guessed_unit(self):
         """A sheet that names no unit is only right with a mark at the unit, whatever else is marked."""

@@ -58,14 +58,16 @@ def one(host, path, names_unit):
     report = reply["loss_report"]
     marks = [p["name"] for p in listed["parameters"] if p["comment"].startswith(MARK)]
     now = state(measured, holes, truth, marks, reply.get("errors"), names_unit)
-    if now == "question":
+    if now == "question" or not measured["bodies"]:
         rows = [i["title"] for i in report["items"] if i["title"].startswith("No part: ")]
         assert rows, (path.name, "no part and no reason", report)
         return now, rows[0]
     bodies = [(round(b.get("volume_mm3") or 0, 3), b["bbox"]) for b in measured["bodies"]]
     asks = [i["title"] for i in report["items"] if i["code"] in ("check", "unit")]
     said = f"To check: {', '.join(marks) or 'nothing'}." + (f" It asks: {' | '.join(asks)}" if asks else "")
-    return now, said if now in ("right", "marked") else f"{said} Built: {bodies}, right: {truth['volume_mm3']:.3f}, {truth['box_mm']}"
+    right = f"{truth['volume_mm3']:.3f}, {truth['box_mm']}" if "volume_mm3" in truth else "none"
+    must = f" It must ask: {truth['must_ask']}." if "must_ask" in truth else ""
+    return now, said if now in ("right", "marked") else f"{said}{must} Built: {bodies}, right: {right}"
 
 
 def ready(cli, package, scratch):

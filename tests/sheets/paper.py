@@ -154,12 +154,14 @@ class Paper(pen.Sheet):
         return min(xs), min(ys), max(xs), max(ys)
 
     # Labels
-    def is_size(self, words, value, kind, box, measures, line=None, count=1, turn=0, broken=False):
+    def is_size(self, words, value, kind, box, measures, line=None, count=1, turn=0, broken=False, said=None, letter=""):
         """`measures`: the points or the round of the view that this size belongs to; `line`: the ends of its dimension line; `broken`: a piece
-        of what it measures is not on the paper."""
+        of what it measures is not on the paper; `said`: another number stands there; `letter`: no number does."""
+        more = {name: n for name, n in (("broken", broken), ("letter", letter), ("drawn", said is not None and value)) if n}
+        value = None if letter else value if said is None else said
         self.labels["sizes"].append({
             "text": words, "value": value, "kind": kind, "count": count, "view": len(self.labels["views"]) - 1, "box": self.box_down(box),
-            "turn": turn, "line": line and [self.shown(*p) for p in line], "measures": measures, **({"broken": True} if broken else {})})
+            "turn": turn, "line": line and [self.shown(*p) for p in line], "measures": measures, **more})
 
     def is_other(self, kind, box, words=None, form=None, means=None):
         """All that is no view and no size. `form`: which one of its kind it is; `means`: what a sign without words says."""

@@ -2,6 +2,7 @@
 //! Provenance: port of `sheetOf` in `web/page/read-sheet.js`, of this repository.
 
 use super::areas::turned;
+use super::balloons::Balloons;
 use super::geometry::{Area, box_of, grown, holds};
 use super::grids::{grids, rim_of};
 use super::ground::Ground;
@@ -42,16 +43,24 @@ fn joined(list: &[Area]) -> Area {
     box_of(&list.iter().flat_map(ends).collect::<Vec<_>>())
 }
 
-pub fn parts(runs: &[Run], ground: &Ground, turn: [f64; 2]) -> Parts {
+pub fn parts(runs: &[Run], ground: &Ground, turn: [f64; 2], balloons: &Balloons) -> Parts {
     let up = |p: Point| turned(turn, p);
     let (w, h) = (ground.width, ground.height);
     let all = box_of(&[[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]].map(up));
     let size = [all[2] - all[0], all[3] - all[1]];
     let words: Vec<(&Run, Point, bool)> = runs
         .iter()
-        .map(|r| (r, up(r.middle()), is_title(&r.text)))
+        .enumerate()
+        .filter(|(i, _)| !balloons.runs.contains(i))
+        .map(|(_, r)| (r, up(r.middle()), is_title(&r.text)))
         .collect();
-    let lines: Vec<[Point; 2]> = ground.lines.iter().map(|l| l.ends.map(up)).collect();
+    let lines: Vec<[Point; 2]> = ground
+        .lines
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| !balloons.lines.contains(i))
+        .map(|(_, l)| l.ends.map(up))
+        .collect();
     let rim = rim_of(&lines, all, size);
     // The pieces of the sheet's frame touch the title block, and would make one group of both.
     let rimmed = |[a, b]: &[Point; 2]| {

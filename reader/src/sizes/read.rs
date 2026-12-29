@@ -230,6 +230,8 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
     let arrows = arrows_of(&ground);
     let boxed = |why: &Option<Why>| matches!(why, Some(Why::Table | Why::Zone));
     if sheet.others.iter().any(boxed) {
+        let tips: Vec<_> = arrows.all.iter().map(|a| a.tip).collect();
+        none::keep_balloons(&mut sheet, &tips, &runs);
         none::no_cells(&pairs_of(&ground, &arrows, &runs).pairs, &mut sheet);
     }
     let Named {

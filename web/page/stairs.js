@@ -13,6 +13,8 @@ const FINE = 0.08; // points: places on a finer grid are as good as exact
 const SLIP = 0.01; // points: the file rounds its numbers too
 const EXACT = 0.01; // points, for level, upright and across
 const SMALL = 1.5; // points: a smaller round is not told from a corner
+const FEW = 5; // strokes: a circle goes through any three places, so fewer are not told from corners
+const CORNER = 0.6; // radians: strokes that turn by more, one with another, meet at corners, as in content.js
 
 const isStep = ([x, y], [u, v]) => {
   const [a, b] = [Math.abs(u - x), Math.abs(v - y)];
@@ -56,7 +58,7 @@ function rows(points, bent, like) {
 export function stairsIn(points, bent) {
   return rows(points, bent, (p, q) => distance(p, q) <= LONG).flatMap(([from, to]) => {
     const some = points.slice(from, to + 1);
-    const stairs = rows(some, bent.slice(from, to), isStep).map(([a, b]) => [from + a, from + b, Math.max(...partsOf(points.slice(from + a, from + b + 1)))]);
+    const stairs = rows(some, bent.slice(from, to), isStep).map(([a, b]) => [from + a, from + b, partsOf(points.slice(from + a, from + b + 1)).reduce((most, v) => Math.max(most, v), 0)]);
     if (stairs.length) return stairs;
     const grid = gridOf(some);
     const out = { lines: [], arcs: [] };
@@ -92,6 +94,12 @@ function roundOf(points, off) {
   return { centre: c.centre, radius: c.radius, off: c.off, from: at(first), sweep: Math.min(2 * Math.PI, Math.abs(turn)), ends: [first, last] };
 }
 
+// Is this a round of enough strokes, or only a circle through a few corners?
+function isRound(arc, points) {
+  const strokes = points.filter((p, i) => i && distance(points[i - 1], p) > SLIP).length;
+  return strokes >= FEW && arc.sweep <= CORNER * strokes;
+}
+
 // The most places from the first one on for which this holds, at least two: always twice as many, then the halves between.
 function longest(points, holds) {
   let [good, bad] = [2, Infinity];
@@ -125,7 +133,8 @@ export function smooth(points, grid, out) {
     const line = longest(rest, (some) => isLine(some, off));
     const most = longest(rest, (some) => isLine(some, off) || roundOf(some, off) !== null);
     // A line and the first steps of the round behind it also lie on a very large circle: then it is the line.
-    const arc = line < 0.7 * most ? roundOf(rest.slice(0, most), off) : null;
+    const round = line < 0.7 * most ? roundOf(rest.slice(0, most), off) : null;
+    const arc = round && isRound(round, rest.slice(0, most)) ? round : null;
     const to = from + (arc ? most : line) - 1;
     pieces.push({ from, to, arc });
     from = to;

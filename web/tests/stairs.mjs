@@ -100,5 +100,17 @@ const corners = Array.from({ length: 9 }, (_, i) => on(12, 45 * i));
 const sides = corners.slice(1).flatMap((o, i) => [1, 2, 3].map((k) => corners[i].map((v, j) => v + ((o[j] - v) * k) / 3)));
 await flat("a shape of eight sides on a grid", onGrid([corners[0], ...sides, [X + 12, Y - 70]], 0.12), 25);
 
+// Rows of small teeth: a circle goes through the three places of any corner, but a corner is no round. In mm and on the grid of
+// 1/300 inch, and teeth of five short sides. A corner of 30° is told by its few strokes, one of 45° by its turn.
+const teeth = (n, ...way) => Array.from({ length: n * way.length }).reduce((out, _, i) => {
+  const [[x, y], [u, v]] = [out.at(-1), way[i % way.length]];
+  return [...out, [x + u, y + v]];
+}, [[100, 100]]);
+const HALF = 36 / 25.4; // 0.5 mm
+await flat("teeth of 0.5 mm", teeth(6, [HALF, 0], [HALF, HALF], [HALF, 0], [HALF, -HALF]), 24);
+await flat("teeth on a grid", teeth(6, [2.4, 0], [1.68, 1.68], [2.4, 0], [1.68, -1.68]), 24);
+await flat("teeth with corners of 30°", teeth(6, [2.4, 0], [1.68, 0.96], [2.4, 0], [1.68, -0.96]), 24);
+await flat("teeth of five sides", teeth(6, [0, 1.44], [0.96, 0.96], [1.44, 0], [0.96, -0.96], [0, -1.44], [2.4, 0]), 36);
+
 assert.deepEqual(faults, []);
 console.log(`rounds in one path with their sides: ok, ${count} drawings`);

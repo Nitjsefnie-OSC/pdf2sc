@@ -22,7 +22,7 @@ pub fn why(why: &NoSizes) -> Why {
         ),
         NoSizes::NotJoined { texts } => (
             "its numbers were read, but not what they measure",
-            format!("Some of them: {}. No arrow was found at their lines. It may have a form that is not known here.", quoted(texts)),
+            format!("Some of them: {}. They could not be joined to the lines beside them. The arrows may have a form that is not known here.", quoted(texts)),
         ),
         NoSizes::NotUnderstood { texts, strange } => {
             let mut more = if texts.is_empty() {
@@ -61,8 +61,14 @@ mod tests {
         let others = [NoSizes::Picture, NoSizes::Drawn, NoSizes::Nothing];
         for one in named.iter().chain(&others) {
             let why = why(one);
-            // One without a row in reasons.txt would send the person to "Review first".
-            assert!(matches!(plain(&why.rule).1, Next::There(_)), "{one:?}");
+            // One without a row in reasons.txt says "check each size", and here there is none to check.
+            if !matches!(one, NoSizes::Picture | NoSizes::Drawn) {
+                let next = plain(&why.rule).1;
+                assert!(
+                    matches!(next, Next::There("mark its sizes by hand")),
+                    "{one:?}"
+                );
+            }
             let names = why.more.contains("\"42\"; \"R7\"");
             assert_eq!(names, named.contains(one), "{one:?}");
         }

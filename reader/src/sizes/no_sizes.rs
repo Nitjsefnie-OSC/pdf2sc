@@ -1,5 +1,5 @@
-//! Why no size was found on a sheet. It is a picture, its letters are drawn as lines, or its texts are not understood: a person has
-//! to do something else for each of them (#187).
+//! Why no size was found on a sheet. It is a picture, its letters are drawn as lines, its numbers were not joined to what they
+//! measure, or its texts are not understood: a person has to do something else for each of them (#187, #188).
 //! Provenance: original code; when the letters are looked for is the rule of `isDrawn` in `web/page/read-drawn.js`.
 
 use super::at_ends::numbers_at_lines;

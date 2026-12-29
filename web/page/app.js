@@ -19,7 +19,7 @@ import { startSave } from "./save.js";
 import { startAgain } from "./scan-again.js";
 import { leaveScan, orScan, startScan } from "./scan-page.js";
 import { showScale, startScale, stopScale } from "./scale.js";
-import { chooseFlat, isFlat, leaveFlat, showFlat, showWay, startFlat } from "./flat-page.js";
+import { chooseFlat, isAnswered, isFlat, leaveFlat, showFlat, showWay, startFlat } from "./flat-page.js";
 import { showLast, startForPart } from "./for-part.js";
 import schemas from "./schema.js";
 import { Stage } from "./stage.js";
@@ -247,7 +247,7 @@ async function changePage() {
   const old = app.work.drawing;
   const [before, was] = [app.work, app.result];
   $("page").value = old.page.number;
-  if (!(hasMarks() ? await ask("Your marks belong to this page. Go to another page and delete them?", "Delete them and go on") : await mayLeave())) return;
+  if (!(hasMarks() || isAnswered() ? await ask("Your marks belong to this page. Go to another page and delete them?", "Delete them and go on") : await mayLeave())) return;
   job += 1;
   const mine = job;
   busy(true);

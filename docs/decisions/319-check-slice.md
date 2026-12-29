@@ -10,7 +10,7 @@ The check is the last guard before a person gets a part. It gets the part as sli
 
 **2. What do the sizes fix?** Each number of the part (where a face is, how wide a round is, how deep a hole) is one unknown; what stands at the same place along an axis is the same unknown. Each size at its place is one equation between unknowns. Counting gives three answers: an unknown that no equation reaches is **not fixed**; an equation that follows from the others is **fixed twice**, a witness when it agrees and a question when it does not; and the part must **go by** each size, measured where the size stands. Then each size is moved a little and the part is made again from its formulas: its own measure must move as far, and no other. A size that moves nothing, or moves what another one measures, is tied wrongly, also when today's numbers happen to agree.
 
-A third, small one: **is each number as long as its line?** The sheet says how exact it is: most of its sizes fit their lines to some part of a point, and one that is much farther off than those is named with what its line says.
+A third, small one: **has each number a second witness?** The sheet says how exact it is: most of its sizes fit their lines to some part of a point, and one that is much farther off than those is named with what its line says. A line cannot show a wrong last digit, so the part must go by each size exactly, unless other sizes say the same thing in another way: then each of them may be rounded. A number that neither a line nor another size can speak for (a length of a broken view, a depth that no view shows) is marked.
 
 ## Why it is right
 
@@ -22,7 +22,7 @@ A third, small one: **is each number as long as its line?** The sheet says how e
 
 ## The verdict
 
-Fits, marked, or asked. **Asked** (no part): a seen line differs, sizes contradict, the part does not go by a size. **Marked** (the part, with a mark at the size or the place): something is not fixed by a size, a size does nothing or moves the wrong thing, a number does not fit its line, hidden lines could not be compared, the sheet is too coarse for a last digit. A doubt that comes in is closed only by a named reason ("its line is as long as the number says, and the other reading is not"); all others go on, and `sheet::lost` holds that none is gone.
+Fits, marked, or asked. **Asked** (no part): a seen line differs, sizes contradict, the part does not go by a size. **Marked** (the part, with a mark at the size or the place): something is not fixed by a size, a size does nothing or moves the wrong thing, a number does not fit its line, hidden lines could not be compared, the sheet is too coarse for a last digit, a number has no second witness. A doubt that comes in is closed only with a named reason, and only where other sizes say the same in another way, the part drawn from it shows the sheet and nothing is marked at it; all others go on, and `sheet::lost` holds that none is gone.
 
 ## Dropped
 
@@ -34,7 +34,7 @@ Fits, marked, or asked. **Asked** (no part): a seen line differs, sizes contradi
 
 ## What it cannot do
 
-- Views from the six sides only; no view from aslant. A section is compared by what is seen behind the cut and at it; a broken view and a detail are not compared, and that is said.
+- Views from the six sides only; no view from aslant. A section is compared by what is seen behind the cut and at it. A detail is laid, so that its sizes find their places, and not compared.
 - Two bodies that meet in a curve that is no line and no circle (a hole across a round bar): "this part has a shape that the check cannot draw", a mark.
 - Where a sheet has one width of line, a thin line cannot be told from an edge: then only "each edge of the part is drawn" is asked, and that is said.
 - A feature that is nowhere seen, hidden or sized is not found. A depth that only hidden lines show is not checked on a sheet that draws none; then it is marked unless a size fixes it.

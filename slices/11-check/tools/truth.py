@@ -127,13 +127,13 @@ def plan(part, tied, labels, Rod, Bar):
         first = numbers[0]
         if usable(first):
             form = size_of(first).times(2.0 if kinds[0] == "radius" else 1.0)
-            if rod in part.circles:
+            if rod in getattr(part, "circles", ()):
                 spread.append((rod, form))
             for body, *_ in rounds:
                 if body is rod or (one.count > 1 and abs(body.d - rod.d) < 1e-9 and body in part.cuts and rod in part.cuts):
                     known.wide[id(body)] = form
         rest = numbers[1:]
-        if one.deep and rest and usable(rest[0]):
+        if getattr(one, "deep", False) and rest and usable(rest[0]):
             known.edge(rod.axis, rod.a, rod.b, rest.pop(0))
         if one.wide and len(rest) == 2:
             if usable(rest[0]):

@@ -4,6 +4,7 @@
 use super::apart::{apart, are_two};
 use super::boxes::{Frame, frame};
 use super::brackets::{Bracket, ring, set_aside};
+use super::filled;
 use super::geometry::{Area, box_of};
 use super::ground::Ground;
 use super::level::{cut, zeros};
@@ -132,7 +133,8 @@ impl Run {
             let mut texts = self.from.iter().map(|t| &ground.texts[*t]);
             said.contains(*c) && texts.any(|t| t.by_shape.contains(c))
         };
-        ['Ø', '⌴', '⌵', '↧'].into_iter().filter(is_one).collect()
+        let all = ['Ø', '⌴', '⌵', '↧', 'R', '□'].into_iter();
+        all.filter(is_one).collect()
     }
 
     /// `away`: how much farther before the number the sign stands than usual, in heights of the letters.
@@ -323,10 +325,19 @@ pub fn runs_of(ground: &mut Ground) -> Vec<Run> {
         }
     }
     let spans: Vec<Span> = all.iter().map(Span::of).collect();
+    let mut painted: Vec<(usize, char)> = Vec::new();
     for r in &mut all {
         first(ground, r, &spans);
+        // Another text of the line between the sign and the number, or as near to the sign: it can be the sign of that one.
+        let is_taken = |r: &Run, from: f64| spans.iter().any(|o| o.is_between(r, from));
+        let signs = filled::before(ground, r, is_taken);
+        painted.extend(signs.into_iter().map(|c| (r.from[0], c)));
         degree(ground, r);
     }
+    for (text, sign) in painted {
+        ground.texts[text].by_shape.push(sign);
+    }
+    let ground = &*ground;
     let mut out = stack(cut(all, ground), ground);
     zeros(&mut out);
     lone_letters(&mut out);

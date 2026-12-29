@@ -39,6 +39,8 @@ pub enum Doubt {
     OddSign,
     /// Letters that are drawn as lines stand at it.
     DrawnText,
+    /// Something is drawn before or behind it, in the place of a sign, that no rule knows (guard.rs).
+    Beside,
     CrossedBar,
     /// The signs of a diameter and of a radius.
     TwoSigns,
@@ -160,6 +162,9 @@ impl Doubt {
             Self::OddSign => "Something is drawn before this number that cannot be read.",
             Self::DrawnText => {
                 "Letters that are drawn as lines stand beside it, and they were not read. They can change this size."
+            }
+            Self::Beside => {
+                "Something is drawn beside this number that cannot be read. Compare it with the drawing."
             }
             Self::CrossedBar => {
                 "A line of the drawing runs through the bar of this fraction. Look whether it is a fraction."

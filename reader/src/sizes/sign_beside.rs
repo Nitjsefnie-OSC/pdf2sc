@@ -36,6 +36,15 @@ impl Span {
             x1: r.x1,
         }
     }
+
+    /// Does it end behind this place, and begin before this run, on its line?
+    pub fn is_between(&self, r: &Run, from: f64) -> bool {
+        self.along[0] * r.along[0] + self.along[1] * r.along[1] > 0.999
+            && (self.y - r.y).abs() < r.size
+            && self.x1 > from - 0.1 * r.size
+            && self.x0 < r.x0
+            && self.x1 < r.x1
+    }
 }
 
 /// A sign that is drawn before the first letter. One that is not known is no reason to be sure (`odd`).

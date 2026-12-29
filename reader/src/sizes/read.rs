@@ -17,6 +17,7 @@ use super::finish::{Round, Whole, count_circles, doubt_file, finish, is_stray};
 use super::general::general_of;
 use super::geometry::{middle, round};
 use super::ground::Ground;
+use super::guard::{Unknown, unknown_beside};
 use super::join::{Candidate, Candidates, Drawn, Item, Leader, candidates};
 use super::leaders::{circle_at, circles_of, leaders_of};
 use super::letters::{strange, tidy, upper};
@@ -181,17 +182,19 @@ fn named(runs: &[Run], others: &[Option<Why>], ground: &Ground) -> Named {
 }
 
 /// Nothing in the drawing is compared with a note, so nothing confirms a sign in it that only its shape tells.
-fn note(read: &Reading, r: &Run, ground: &Ground) -> Option<Note> {
+fn note(read: &Reading, r: &Run, ground: &Ground, unknown: &Unknown) -> Option<Note> {
     let Sort::Note(about) = read.sort else {
         return None;
     };
     let signs = r.by_shape(&read.text, ground).into_iter();
+    let is_unknown = unknown.has(r);
     Some(Note {
         about,
         text: read.text.clone(),
         count: read.count,
         doubts: (read.doubts.iter().cloned())
             .chain(signs.map(Doubt::ByShape))
+            .chain(is_unknown.then_some(Doubt::Beside))
             .collect(),
         corners: r.corners(0.0).map(round),
         at: round(r.middle()),
@@ -226,6 +229,7 @@ pub fn read_page(
     let mut runs = runs_of(&mut ground);
     let ground = ground;
     let arrows = arrows_of(&ground);
+    let mut unknown = unknown_beside(&ground, &arrows, &runs);
     let tips: Vec<_> = arrows.all.iter().map(|a| a.tip).collect();
     let mut sheet = sheet_of(&ground, &runs, &tips);
     let boxed = |why: &Option<Why>| matches!(why, Some(Why::Table | Why::Zone));
@@ -267,6 +271,7 @@ pub fn read_page(
             Why::Second
         };
         sheet.others[s.id] = Some(why);
+        unknown.is_second(&runs[s.id]);
     }
     // The numbers of a list of notes, and those in it, are no sizes; what has a line of its own stays one.
     let listed = in_lists(&items, &runs, &ground, &drawn);
@@ -323,11 +328,12 @@ pub fn read_page(
         sheet: &sheet,
         per_point,
         counts,
+        unknown: &unknown,
     };
     let (mut sizes, mut at, mut notes) = (Vec::new(), Vec::new(), Vec::new());
     for (i, (item, got)) in items.iter().zip(&got).enumerate() {
         let reads = [&item.main].into_iter().chain(&item.more);
-        notes.extend(reads.filter_map(|read| note(read, &item.run, &ground)));
+        notes.extend(reads.filter_map(|read| note(read, &item.run, &ground, &unknown)));
         if !item.main.is_size() {
             continue;
         }

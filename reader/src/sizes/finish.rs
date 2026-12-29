@@ -8,6 +8,7 @@ use super::assign::Got;
 use super::doubt::Doubt;
 use super::geometry::{middle, round};
 use super::ground::Ground;
+use super::guard::Unknown;
 use super::join::{Drawn, Item, Place};
 use super::leaders::{Circle, on_circle};
 use super::reading::{Reading, Sort};
@@ -102,6 +103,8 @@ pub struct Whole<'a> {
     pub sheet: &'a Sheet,
     pub per_point: Option<f64>,
     pub counts: Counts<'a>,
+    /// The texts with something beside them that nobody knows.
+    pub unknown: &'a Unknown,
 }
 
 impl Whole<'_> {
@@ -217,6 +220,8 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
     }
     if r.odd && r.frame.is_none() {
         main.doubt(Doubt::OddSign);
+    } else if whole.unknown.has(r) {
+        main.doubt(Doubt::Beside);
     }
     if !r.vague.is_empty() {
         main.doubt(Doubt::MaybeLimits(r.vague.clone()));

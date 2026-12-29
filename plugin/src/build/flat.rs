@@ -277,7 +277,9 @@ pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> 
             "{name} is for reference only, and it is taken because no other size gives this place"
         )
     });
-    let open = bores.iter().map(|b| &b.given).filter(|s| !s.through);
+    // The person has said that all of one flat plate is cut right through.
+    let open = |s: &&Given| !s.through && file.plate.is_none();
+    let open = bores.iter().map(|b| &b.given).filter(open);
     let assumed = assumed.chain(open.map(taken_through)).collect();
     Ok(Flat {
         draft,

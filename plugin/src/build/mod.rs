@@ -52,6 +52,7 @@ pub mod page;
 pub mod pictures;
 pub mod places;
 pub mod plan;
+mod plate_side;
 pub mod prism;
 pub mod reference;
 pub mod round_sizes;

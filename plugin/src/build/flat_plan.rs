@@ -75,7 +75,7 @@ pub fn flat_plan(file: &File, chosen: &Chosen, all: &Sizes, per_mm: Option<f64>)
     let mut not = left_out(file, chosen, &sizes, said, &draft.steps);
     not.extend(draft.not);
     assumed.extend(draft.assumed);
-    if bare(&sheet) {
+    if bare(&sheet) && file.plate.is_none() {
         assumed.push(ASSUMED.into());
     }
     Ok(Plan {

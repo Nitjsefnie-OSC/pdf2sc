@@ -22,7 +22,6 @@ use hayro_interpret::{
 const MOST_TEXTS: usize = 6000;
 const MOST_LETTERS: usize = 100_000;
 const MOST_LINES: usize = 60_000;
-const MOST_PICTURES: usize = 200;
 /// Points: a line that ends farther away than this ends nowhere (as LONGEST in lib.rs, on both sides).
 const FARTHEST: f64 = 100_000.0;
 
@@ -40,7 +39,7 @@ pub struct Page {
     /// The boxes of what nobody looks into: pictures, and filled shapes with too many corners.
     pub opaque: Opaque,
     /// The boxes of the pictures alone.
-    pub pictures: Vec<[f64; 4]>,
+    pub picture_boxes: Opaque,
     /// How many of them have their edges drawn over them as lines, which were left out.
     pub drawn_over: usize,
     /// How many texts nobody sees, or not all of them, and how many pictures there are.
@@ -338,11 +337,9 @@ impl<'a> Device<'a> for Page {
         if !self.groups.contains(&Sight::Hidden) {
             let share = seen.area() / (self.width * self.height);
             self.pictured = self.pictured.max(share);
-            let area = [seen.x0, seen.y0, seen.x1, seen.y1];
-            self.opaque.add([area]);
-            if self.pictures.len() < MOST_PICTURES {
-                self.pictures.push(area);
-            }
+            let its = [seen.x0, seen.y0, seen.x1, seen.y1];
+            self.opaque.add([its]);
+            self.picture_boxes.add([its]);
         }
     }
 

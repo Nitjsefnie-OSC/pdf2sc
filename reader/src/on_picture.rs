@@ -152,7 +152,7 @@ impl Page {
             let [w, h] = size(b);
             w.min(h) > LARGE && w * h < MOST * wide * high
         };
-        let boxes: Vec<Area> = self.pictures.iter().filter(fits).copied().collect();
+        let boxes: Vec<Area> = self.picture_boxes.0.iter().filter(fits).copied().collect();
         if boxes.is_empty() {
             return;
         }

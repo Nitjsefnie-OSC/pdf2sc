@@ -74,6 +74,8 @@ a radius on a turned part | it is a turned part with a radius | yourself
 a diameter off the middle of a turned part | it is a turned part with a hole off its middle | yourself
 a diameter that the side view does not show | the side view does not show one of the diameters | there: check the size that is named below
 a diameter or radius of a round that only dashed lines show | one size is at a round that only dashed lines show | yourself
+a diameter or radius that is marked at lines that are no arc | a round is drawn as straight lines | yourself
+a diameter or radius that is marked where no outline is round | a round was not found where its size is marked | there: mark the round of the size that is named below
 two diameters too close to tell apart | two diameters are too alike to tell them apart | yourself
 sizes that do not add up | some of its sizes do not add up | there: correct the size that is wrong
 sizes that add up only nearly, as after rounding | some sizes differ a little, as after rounding | there: change one of the sizes below, so that they add up exactly. None has to be wrong

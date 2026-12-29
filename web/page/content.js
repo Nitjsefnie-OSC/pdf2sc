@@ -96,13 +96,13 @@ function split(points, bent, out) {
     cutAt(flatsOf(ring), ring, out);
     return;
   }
-  // Each staircase by itself, and what is drawn before, between and behind them.
+  // Each part on a coarse grid by itself, and what is drawn before, between and behind them.
   const stairs = stairsIn(points, bent);
   if (stairs.length) {
     let at = 0;
-    for (const [from, to] of [...stairs, [points.length - 1, points.length - 1]]) {
+    for (const [from, to, grid] of [...stairs, [points.length - 1, points.length - 1]]) {
       if (from > at) split(points.slice(at, from + 1), bent.slice(at, from), out);
-      if (to > from) smooth(points.slice(from, to + 1), out);
+      if (to > from) smooth(points.slice(from, to + 1), grid, out);
       at = to;
     }
     return;

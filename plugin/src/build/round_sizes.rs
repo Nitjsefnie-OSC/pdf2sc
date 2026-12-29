@@ -146,14 +146,4 @@ impl Solver<'_> {
         }
         Ok((out, open))
     }
-
-    /// Every diameter and radius has to belong to a round that is seen.
-    pub fn all_used(&self) -> Res<()> {
-        let round = |s: &Given| matches!(s.kind, Kind::Diameter | Kind::Radius);
-        let left = |(i, s): &(usize, &Given)| round(s) && !self.used.contains(i);
-        match self.sizes.iter().enumerate().find(left) {
-            None => Ok(()),
-            Some((_, s)) => Err(stop(ONLY_DASHED, &s.name())),
-        }
-    }
 }

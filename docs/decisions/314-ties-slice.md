@@ -44,6 +44,10 @@ After that two checks that need no scale: the numbers of a **row** add up to the
 - A view that is broken, or not to scale, has numbers that are longer than their lines: right place, with a mark.
 - The unit, the projection and the kinds of a sheet (inch, mm, both, mixed) are not chosen here; the scale is points of the page for one unit of the numbers, whichever that is.
 - Angles, half arrows on half views, sizes from a zero and letters with a table have no place yet: they are handed on without one, with a doubt.
+- A number that is lost where the slice sees no place is lost in silence: at a leader that ends at no round (the slice does not get the words that are no sizes, so it cannot tell it from a leader to a note), and where a size has no place yet. A dimension line and a round with an arrow that have no number are handed on.
+- A spot of dirt is taken for a dot only where a line ends or two lines cross; there it cannot be told from one.
 - It does not find arrows in a picture. It gets the lines and small shapes of the page (slice 1), the numbers (slices 2 to 4) and the views (slice 5).
+
+**How it is measured,** with the numbers before and after and with damaged input: [slices/07-ties/sheets/README.md](../../slices/07-ties/sheets/README.md).
 
 **Cost to change.** Small: new files, no user. The seam types of `sheet` are used as they are; what they lack is named in the text for the pull request.

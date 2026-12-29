@@ -4,6 +4,7 @@
 
 use super::Unit;
 use super::brackets::Bracket;
+use super::chamfers::{chamfer, is_chamfer};
 use super::dates::is_date;
 use super::doubt::{Doubt, Word};
 use super::letters::{readable, strange, tidy, upper};
@@ -16,8 +17,6 @@ use super::twice::{in_unit, rounded, second, square};
 
 patterns! {
     DEPTH = new(r" ?(?:↧ ?(?<a>{NUMBER})|[X×]? ?(?<b>{NUMBER}) ?(?:DEEP|DP\.?|DEPTH))(?<more> (?:MIN|MAX)\.?)?$");
-    CHAMFER = new(r"^(?:\d{{1,3}} ?[X×] ?)?(?:{NUMBER} ?[X×] ?{NUMBER} ?°|\d*[./,]\d+ ?[X×] ?{NUMBER})(?: .*)?$|CHAM");
-    SOME_ANGLES = new(r"^\d{{1,3}} ?[X×] ?[\d.,]+ ?°$");
     /// The number at one of these words is the diameter of a hole; not of a tool, a bar or a depth.
     HOLE = new(r"(?<![A-Z-])(?<!\bTAP ){CUT}(?: ?(?:AND|&|\+) ?{CUT})*(?! ?(?:RODS?|BUSH|JIG|POINT|TIP|BITS?|SIZE|DEPTH|DEEP|LENGTH|STOP))");
     /// A hole that a screw goes through: the thread is the one of the screw.
@@ -240,16 +239,6 @@ fn clearance(up: &str, text: &str) -> Option<Reading> {
     Some(read)
 }
 
-fn chamfer(up: &str, text: String) -> Reading {
-    let mut read = Reading::new(Sort::Note(About::Other), text);
-    if SOME_ANGLES.is(up) {
-        read.doubt(Doubt::MaybeChamfer("an angle that is there several times"));
-    } else if !up.contains('°') && !up.contains("CHAM") {
-        read.doubt(Doubt::MaybeChamfer("two sizes"));
-    }
-    read
-}
-
 /// The counterbore or countersink of a hole.
 fn bored(r: &Run, text: &str, unit: Option<Unit>, head: &str) -> Vec<Reading> {
     let behind = text.strip_prefix(head);
@@ -287,7 +276,7 @@ fn parts(r: &Run, text: &str, unit: Option<Unit>, head: &str) -> Vec<Reading> {
             return vec![read];
         }
     }
-    if CHAMFER.is(&up) {
+    if is_chamfer(&up) {
         return vec![chamfer(&up, together(text, &limits))];
     }
     if BORED.is(&up) {

@@ -17,6 +17,7 @@ mod boxes;
 mod brackets;
 mod budget;
 mod callouts;
+mod chamfers;
 mod dates;
 mod depth;
 mod doubt;

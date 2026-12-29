@@ -43,6 +43,8 @@ pub enum Odd {
     Ends(String),
     /// A chamfer without its angle.
     NoAngle,
+    /// CHAM 45°
+    NoLength,
     /// 6X 20° (=100°)
     Sum(String),
     /// M12 x 45, 1/4-19: no usual thread of this size has it.
@@ -84,6 +86,7 @@ impl fmt::Display for Odd {
             Self::Radians => f.write_str("It can be a radius, or an angle in radians."),
             Self::Ends(t) => write!(f, "It is there more than once: {t}."),
             Self::NoAngle => f.write_str("The angle of this chamfer is not said."),
+            Self::NoLength => f.write_str("How long this chamfer is, is not said."),
             Self::Sum(t) => write!(f, "{t} is not what these make together."),
             Self::Pitch(t) => write!(
                 f,

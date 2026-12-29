@@ -16,7 +16,7 @@ use super::finish::{Whole, count_circles, finish, is_stray};
 use super::general::general_of;
 use super::geometry::{middle, round};
 use super::ground::Ground;
-use super::guard::unknown_beside;
+use super::guard::{Unknown, unknown_beside};
 use super::join::{Candidate, Candidates, Drawn, Item, Leader, candidates};
 use super::leaders::{circle_at, circles_of, leaders_of};
 use super::letters::{strange, tidy, upper};
@@ -175,12 +175,12 @@ fn named(runs: &[Run], others: &[Option<Why>], ground: &Ground) -> Named {
 }
 
 /// Nothing in the drawing is compared with a note, so nothing confirms a sign in it that only its shape tells.
-fn note(read: &Reading, r: &Run, ground: &Ground, unknown: &HashSet<usize>) -> Option<Note> {
+fn note(read: &Reading, r: &Run, ground: &Ground, unknown: &Unknown) -> Option<Note> {
     let Sort::Note(about) = read.sort else {
         return None;
     };
     let signs = r.by_shape(&read.text, ground).into_iter();
-    let is_unknown = r.from.iter().any(|t| unknown.contains(t));
+    let is_unknown = unknown.has(r);
     Some(Note {
         about,
         text: read.text.clone(),
@@ -236,7 +236,7 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
     let mut runs = runs_of(&mut ground);
     let ground = ground;
     let arrows = arrows_of(&ground);
-    let unknown = unknown_beside(&ground, &arrows, &runs);
+    let mut unknown = unknown_beside(&ground, &arrows, &runs);
     let tips: Vec<_> = arrows.all.iter().map(|a| a.tip).collect();
     let mut sheet = sheet_of(&ground, &runs, &tips);
     let boxed = |why: &Option<Why>| matches!(why, Some(Why::Table | Why::Zone));
@@ -278,6 +278,7 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
             Why::Second
         };
         sheet.others[s.id] = Some(why);
+        unknown.is_second(&runs[s.id]);
     }
     // The numbers of a list of notes, and those in it, are no sizes; what has a line of its own stays one.
     let listed = in_lists(&items, &runs, &ground, &drawn);

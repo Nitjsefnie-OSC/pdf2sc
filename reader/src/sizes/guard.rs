@@ -8,10 +8,12 @@ use super::arrows::{Arrows, line_of, round_of};
 use super::bits::{Bit, bits_in, touch};
 use super::filled;
 use super::geometry::{Area, box_of, cross, minus, unit};
-use super::ground::Ground;
+use super::ground::{Ground, Shape};
 use super::near::Work;
+use super::own_line::{Tip, goes_on, is_arrow, is_broken, is_leader};
 use super::run::{Run, posts};
 use super::sign::{Sign, sign_in};
+use super::square;
 use crate::Text;
 use crate::shapes::{Point, distance};
 use std::collections::HashSet;
@@ -104,19 +106,6 @@ fn touching(bits: &[Bit], em: f64, work: &Work) -> Vec<Heap> {
     out
 }
 
-/// Is it an arrow, with a short piece of its line? `tips`: with the way that each points. The level line of a ↧ is more than that.
-fn is_arrow(heap: &Heap, bits: &[Bit], tips: &[(Point, Point)], em: f64) -> bool {
-    tips.iter().any(|(tip, way)| {
-        heap.bits.iter().all(|i| {
-            let bit = &bits[*i];
-            let at_tip = bit.points.iter().any(|p| distance(*p, *tip) < 0.08 * em);
-            let along = |w: &[Point]| cross(*way, unit(minus(w[1], w[0]))).abs() < 0.15;
-            (bit.filled && at_tip && bit.points.len() <= 5)
-                || (!bit.filled && (at_tip || bit.points.windows(2).all(along)))
-        })
-    })
-}
-
 /// Can it be a sign by its strokes? Those that all run one way are dashes, a line under a text or the bar of a fraction.
 fn is_drawn(heap: &Heap, bits: &[Bit], em: f64) -> bool {
     let of = || heap.bits.iter().map(|i| &bits[*i]);
@@ -141,22 +130,13 @@ fn is_prime(heap: &Heap, bits: &[Bit], r: &Run) -> bool {
         let a = bits[*i].area;
         !bits[*i].filled && a[2] - a[0] < 1.2 * (a[3] - a[1]).max(0.1 * em)
     };
-    let goes_on = |i: &usize| {
-        let p = &bits[*i].points;
-        let (a, b) = (p[0], p[p.len() - 1]);
-        let way = unit(minus(b, a));
-        bits.iter().enumerate().any(|(k, o)| {
-            let is_in_line = |p: &Point| cross(way, minus(*p, a)).abs() < 0.03 * em;
-            !heap.bits.contains(&k) && !o.filled && o.points.iter().all(is_in_line)
-        })
-    };
     (0.12..=0.5).contains(&((v1 - v0) / em))
         && u1 - u0 < 0.5 * em
         && u0 > r.x1 - SLIP * em
         && v0 > r.y + 0.25 * em
         && v1 > r.y + 0.55 * em
         && heap.bits.iter().all(is_steep)
-        && !heap.bits.iter().any(goes_on)
+        && !(heap.bits.iter()).any(|i| goes_on(*i, &heap.bits, bits, em))
 }
 
 /// The boxes of the texts around a run, in its axes, each with whether it is one of its own.
@@ -205,6 +185,8 @@ fn is_on(heap: &Heap, text: Area, em: f64) -> bool {
 struct Beside<'a> {
     ground: &'a Ground,
     r: &'a Run,
+    /// Where it begins and ends, with its square brackets.
+    edges: [f64; 2],
     bits: Vec<Bit>,
     texts: Vec<(Area, bool)>,
 }
@@ -248,10 +230,13 @@ impl Beside<'_> {
         let nearer = |(t, own): &(Area, bool)| {
             !own && on_line(t[1], t[3]) && gap(heap.area, *t).max(0.0) + 0.05 * em < away
         };
+        // The upright stroke of its own bracket is no wall between two cells.
+        let is_square = self.edges != [self.r.x0, self.r.x1];
+        let own = if is_square { 0.1 + 0.05 * em } else { 0.0 };
         let between = if heap.area[2] < edges[0] {
-            (heap.area[2], edges[0])
+            (heap.area[2], edges[0] - own)
         } else {
-            (edges[1], heap.area[0])
+            (edges[1] + own, heap.area[0])
         };
         away < AWAY * em
             && !self.texts.iter().any(nearer)
@@ -268,7 +253,7 @@ impl Beside<'_> {
             r.low - 3.0 * em,
             r.high + 3.0 * em,
         );
-        let tips: Vec<(Point, Point)> = (arrows.tips.within(here).into_iter())
+        let tips: Vec<Tip> = (arrows.tips.within(here).into_iter())
             .map(|i| &arrows.all[i])
             // A triangle without a line is no arrow for sure: it can be the sign of a slope.
             .filter(|a| line_of(self.ground, a).is_some() || round_of(self.ground, a).is_some())
@@ -283,15 +268,17 @@ impl Beside<'_> {
             is_small(h)
                 && (r.low - 0.1 * em..r.high + 0.15 * em).contains(&h.middle())
                 && !h.bits.iter().any(|i| self.bits[*i].long)
-                && !is_arrow(h, &self.bits, &tips, em)
+                && !is_arrow(&h.bits, &self.bits, &tips, em)
+                && !is_leader(&h.bits, &self.bits, &tips, r)
+                && !is_broken(&h.bits, &self.bits, &tips, r)
                 && !self.texts.iter().any(|(t, _)| is_on(h, *t, em))
         });
         let mut all = stacked(all);
         all.retain(is_small);
         // From the number to both sides: what stands behind a sign that is read stands at the number too.
-        let away = |h: &Heap| gap(h.area, [r.x0, 0.0, r.x1, 0.0]);
+        let mut edges = self.edges;
+        let away = |h: &Heap| gap(h.area, [edges[0], 0.0, edges[1], 0.0]);
         all.sort_by(|a, b| away(a).total_cmp(&away(b)));
-        let mut edges = [r.x0, r.x1];
         // A stroke alone is no sign, but it can be one side of a sign whose strokes do not quite meet.
         let mut alone: Vec<Heap> = Vec::new();
         for heap in all {
@@ -320,8 +307,30 @@ impl Beside<'_> {
     }
 }
 
-/// The texts of the page, by their number, that have something beside them that nobody knows.
-pub fn unknown_beside(ground: &Ground, arrows: &Arrows, runs: &[Run]) -> HashSet<usize> {
+/// The texts of the page, by their number, that ask.
+pub struct Unknown {
+    /// Something is beside them that nobody knows.
+    beside: HashSet<usize>,
+    /// They stand in square brackets that are drawn, and no size was found whose second unit they are.
+    in_square: HashSet<usize>,
+}
+
+impl Unknown {
+    pub fn has(&self, r: &Run) -> bool {
+        let is_in = |t: &usize| self.beside.contains(t) || self.in_square.contains(t);
+        r.from.iter().any(is_in)
+    }
+
+    /// This run is the second unit of a size: that is what its square brackets say. One with a sign says more than that, and the
+    /// sign can be missing at the first unit.
+    pub fn is_second(&mut self, r: &Run) {
+        if (r.text).starts_with(|c: char| c.is_ascii_digit() || matches!(c, '.' | ',')) {
+            r.from.iter().for_each(|t| _ = self.in_square.remove(t));
+        }
+    }
+}
+
+pub fn unknown_beside(ground: &Ground, arrows: &Arrows, runs: &[Run]) -> Unknown {
     let texts: Vec<(usize, Area)> = (ground.texts.iter().enumerate())
         .map(|(i, t)| {
             let end = [0, 1].map(|k| t.at[k] + t.along[k] * t.width);
@@ -332,8 +341,19 @@ pub fn unknown_beside(ground: &Ground, arrows: &Arrows, runs: &[Run]) -> HashSet
     for (i, (_, area)) in texts.iter().enumerate() {
         places.add(i, *area);
     }
-    let mut out = HashSet::new();
-    for r in runs.iter().filter(|r| r.has_digit() && r.frame.is_none()) {
+    let asked = || runs.iter().filter(|r| r.has_digit() && r.frame.is_none());
+    let squares: Vec<_> = asked().map(|r| square::around(ground, r)).collect();
+    let brackets: HashSet<Shape> = (squares.iter().flatten())
+        .flat_map(|s| s.own.iter().copied())
+        .collect();
+    let mut out = Unknown {
+        beside: HashSet::new(),
+        in_square: HashSet::new(),
+    };
+    for (r, square) in asked().zip(&squares) {
+        if square.is_some() {
+            out.in_square.extend(r.from.iter().copied());
+        }
         let em = r.size;
         let zone = r.area(
             r.x0 - 2.7 * em,
@@ -341,11 +361,13 @@ pub fn unknown_beside(ground: &Ground, arrows: &Arrows, runs: &[Run]) -> HashSet
             r.low - 0.6 * em,
             r.high + 0.6 * em,
         );
-        let Some(bits) = bits_in(ground, r, zone, WIDE.max(HIGH) * em) else {
+        let Some(mut bits) = bits_in(ground, r, zone, WIDE.max(HIGH) * em) else {
             // So much is drawn here that nobody can tell what belongs to the number.
-            out.extend(r.from.iter().copied());
+            out.beside.extend(r.from.iter().copied());
             continue;
         };
+        // A bracket of any number is no sign: the number in it asks, if need be.
+        bits.retain(|b| b.own.is_none_or(|s| !brackets.contains(&s)));
         if bits.iter().all(|b| b.long) {
             continue;
         }
@@ -356,11 +378,12 @@ pub fn unknown_beside(ground: &Ground, arrows: &Arrows, runs: &[Run]) -> HashSet
         let it = Beside {
             ground,
             r,
+            edges: square.as_ref().map_or([r.x0, r.x1], |s| s.edges),
             bits,
             texts: texts_at(ground, r, &near),
         };
         if it.is_unknown(arrows) {
-            out.extend(r.from.iter().copied());
+            out.beside.extend(r.from.iter().copied());
         }
     }
     out

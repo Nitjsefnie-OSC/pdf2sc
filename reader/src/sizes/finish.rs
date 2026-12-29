@@ -8,6 +8,7 @@ use super::assign::Got;
 use super::doubt::Doubt;
 use super::geometry::{middle, round};
 use super::ground::Ground;
+use super::guard::Unknown;
 use super::join::{Drawn, Item, Place};
 use super::leaders::{Circle, on_circle};
 use super::reading::{Reading, Sort};
@@ -15,7 +16,6 @@ use super::scale::is_off;
 use super::times::Counts;
 use super::{Kind, Size};
 use crate::shapes::{Point, distance};
-use std::collections::HashSet;
 
 /// Points: a CAD program draws equal holes equally large.
 const LIKE: f64 = 0.12;
@@ -103,7 +103,7 @@ pub struct Whole<'a> {
     pub per_point: Option<f64>,
     pub counts: Counts<'a>,
     /// The texts with something beside them that nobody knows.
-    pub unknown: &'a HashSet<usize>,
+    pub unknown: &'a Unknown,
 }
 
 impl Whole<'_> {
@@ -217,7 +217,7 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
     }
     if r.odd && r.frame.is_none() {
         main.doubt(Doubt::OddSign);
-    } else if r.from.iter().any(|t| whole.unknown.contains(t)) {
+    } else if whole.unknown.has(r) {
         main.doubt(Doubt::Beside);
     }
     if !r.vague.is_empty() {

@@ -108,19 +108,21 @@ fn a_font_that_is_not_in_the_file_shows_no_sign() {
     }
 }
 
-/// Each shape is an Ø of nearly 200 pieces. A hostile file can have thousands of them.
+/// Each shape is an Ø of nearly 200 pieces. A hostile file can have thousands of them. The table of a font that nobody could look at to
+/// the end is not taken either.
 #[test]
 fn after_some_work_no_shape_is_looked_at_any_more() {
-    let codes = (0..120).filter_map(|n| char::from_u32(0x100 + n));
+    let codes = (0..40).filter_map(|n| char::from_u32(0x100 + n));
     let all: Vec<(char, Shape)> = codes.map(|c| (c, round_of(93))).collect();
     let said: String = all.iter().map(|l| l.0).collect();
     let content = own(&said, &all, 20.0, 100.0).replace("10 Tf", "1 Tf");
-    let page = read(&content, &font(&all, Table::Symbols(0xf000)));
-    let said: String = page.texts.iter().map(|t| t.text.as_str()).collect();
-    assert!(
-        said.starts_with('Ø') && said.ends_with('\u{fffd}'),
-        "{said}"
-    );
+    for table in [Table::Symbols(0xf000), Table::Unicode] {
+        let page = read(&content, &font(&all, table));
+        let said: String = page.texts.iter().map(|t| t.text.as_str()).collect();
+        let rest = said.trim_start_matches('Ø');
+        assert!(said.starts_with('Ø') && !rest.is_empty(), "{said}");
+        assert!(rest.chars().all(|c| c == '\u{fffd}'), "{said}");
+    }
 }
 
 /// A font of symbols says nothing about a shape that is no known sign, and one without a table nothing at all.

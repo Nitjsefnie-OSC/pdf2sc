@@ -16,7 +16,7 @@ Everything else stays unknown: the text has a `�`, is in no size, and the repo
 
 **A font that is not in the PDF** shows no sign: another one is painted in its place, and the number of a shape means nothing there. A simple Type 1 font shows none either, because hayro does not hand it out.
 
-**The work has a limit.** After about as many looks at shapes as a few thousand usual letters need, no further sign is known on that page, and no table of a further font is used.
+**The work has a limit.** After the work that about a thousand different usual letters need, no further sign is known on that page, and no table of a further font is used.
 
 **A shape for a digit and for something else**, such as one for `0` and `O`, or for a point and a comma, stays unknown. A shape for a small and a large letter is the large one.
 

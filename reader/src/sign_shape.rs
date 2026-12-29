@@ -10,7 +10,7 @@ use std::f64::consts::{PI, TAU};
 const MOST_PIECES: usize = 200;
 /// How much work the shapes of one page may take: a piece that is compared with a point is one. A hostile file can have thousands
 /// of shapes that each look like a sign almost to the end.
-pub const MOST_WORK: usize = 40_000_000;
+pub const MOST_WORK: usize = 20_000_000;
 /// In how many places a row or a ray is looked at.
 const FINE: usize = 100;
 const RAYS: usize = 48;

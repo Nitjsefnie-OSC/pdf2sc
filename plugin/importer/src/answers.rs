@@ -11,6 +11,7 @@ use crate::thick::in_order;
 use pdf2sc_plugin::answers::{ONE_VIEW, centered, has_thickness, missing, thick};
 use pdf2sc_plugin::assume::assume;
 use pdf2sc_plugin::build::all_through::HAS_FLOOR;
+use pdf2sc_plugin::build::bites::AS_THE_EDGE;
 use pdf2sc_plugin::build::floors::{AS_DEEP, DEEPER, NOT_SHOWN, TOO_DEEP};
 use pdf2sc_plugin::build::look_odd::Yes;
 use pdf2sc_plugin::build::num::sizes_in;
@@ -123,10 +124,10 @@ fn again(mm: f64, file: &File) -> [String; 2] {
 fn called(file: &File, sizes: &[usize]) -> String {
     let one = |i: &usize| {
         let d = file.dimensions.get(*i)?;
-        let what = if d.kind == Kind::Diameter {
-            "The hole"
-        } else {
-            "The distance"
+        let what = match d.kind {
+            Kind::Diameter => "The hole",
+            Kind::Radius => "The round",
+            _ => "The distance",
         };
         let size = short(d.text.as_deref()?, TEXT);
         Some(format!("{what} {size}: is it meant to be in the middle?"))
@@ -151,6 +152,7 @@ fn through(read: &mut Read) {
             }
             continue;
         }
+        let mut ask = "does it go through?";
         let whole = if text.ends_with(NOT_SHOWN) {
             "Nothing beside its size says how deep it is, and one view cannot show it."
         } else if text.ends_with(ONLY_END) {
@@ -159,11 +161,14 @@ fn through(read: &mut Read) {
             "Its depth is the thickness of the part. Compare both with the drawing."
         } else if text.contains(HAS_FLOOR) {
             "The drawing shows its floor, and the note ALL HOLES THROUGH says that it goes through."
+        } else if text.ends_with(AS_THE_EDGE) {
+            ask = "is it as deep as its edge?";
+            "No text says how deep this round is. It was cut as deep as the edge that it lies in."
         } else {
             continue;
         };
         if let Some(i) = sizes_in(text).next() {
-            let ask = Question::new("does it go through?", whole);
+            let ask = Question::new(ask, whole);
             read.doubts.entry(i).or_default().push(ask);
         }
     }

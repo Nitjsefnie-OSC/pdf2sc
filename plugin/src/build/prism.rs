@@ -19,7 +19,7 @@ use super::sheet::Section;
 use super::sides::{READ, roles, runs, toward};
 use super::steps::{Cut, How, Script};
 use super::unseen::{has_step, not_cut};
-use super::walls::{as_deep_as_drawn, through};
+use super::walls::through;
 use super::windows::{goes_through, stands_up, windows_of};
 use super::{Depth, Draft, Given, Res, stop};
 use std::collections::BTreeSet;
@@ -127,14 +127,16 @@ pub fn prism<'a>(
     let faces = part.behind(&rounds, &mut floors, &mut script, &mut draft)?;
     let mut in_section = Vec::new();
     for v in 0..views.len() {
-        let mut windows = windows_of(&views[v], &part.loops[v])?;
+        let out = (&mut floors, &mut script, &mut draft);
+        let (plain, bitten) = part.bites(v, &rounds[v], out)?;
+        let mut windows = windows_of(&plain, &part.loops[v])?;
         // The plan of a rib is a closed loop as well, and the outlines have made it already.
         let step = |l: &_| shown(&part.solver, &part.loops, v, l);
         windows.retain(|w| {
             let plain = w.arcs.is_empty() && w.lines.iter().all(step);
             !(plain && stands_up(&part.solver, &part.loops, v, w))
         });
-        let mut used = part.loops[v].arcs();
+        let mut used = [part.loops[v].arcs(), bitten].concat();
         used.extend(windows.iter().flat_map(|w| w.arcs.iter().map(|a| a.id)));
         let mut lines: Vec<_> = windows.iter().flat_map(|w| w.lines.clone()).collect();
         // The edge of the face that a boss stands on goes on over the boss.
@@ -349,8 +351,7 @@ impl Prism<'_> {
     ) -> Res<Cut> {
         let given = &self.solver.sizes[round.given];
         let is_through = given.through;
-        let said = given.depth.as_ref().map(Depth::num);
-        let depth = said.or_else(|| {
+        let depth = given.depth.as_ref().map(Depth::num).or_else(|| {
             let section = self.hatched.filter(|s| !is_through && *s != view)?;
             depth_of(&self.solver, &self.loops, section, view, round.given)
         });
@@ -383,8 +384,7 @@ impl Prism<'_> {
         draft
             .assumed
             .extend(fits(given, [&depth, &room], self.thick.is_some())?);
-        let deep = [depth.value, room.value];
-        as_deep_as_drawn(&self.solver, &self.loops, self.hatched, (view, round), deep)?;
+        self.as_deep_as_drawn(view, round, [depth.value, room.value])?;
         let floor = top.sub(&depth.times(sign));
         floors.push(Floor {
             view,

@@ -3,6 +3,7 @@
 //! Also the diameters of a turned part that stand beside the view of its end.
 //! Provenance: original code; plane geometry. The rule is docs/decisions/201-always-a-file.md.
 
+use super::bites::{AS_THE_EDGE, OTHER_DEPTH};
 use super::diameters::Diameters;
 use super::floors::NOT_SHOWN;
 use super::num::sizes_in;
@@ -289,7 +290,7 @@ pub fn not_cut(
 }
 
 /// Whether a text of the sheet speaks of a depth that no hole has, wherever the reader has put it: it can be the one of a hole that
-/// was taken as one that goes through, also on a part with one view. Only what stands at another hole is about that one. `skip`:
+/// was taken as one that goes through, also on a part with one view, or that of a round in an edge (bites.rs). Only what stands at another hole is about that one. `skip`:
 /// the sizes of what is not built. `all`: what was taken for the holes, also for those that the note ALL HOLES THROUGH answers for.
 /// `drilled`: the sizes of the holes.
 pub fn no_word_against(
@@ -298,9 +299,16 @@ pub fn no_word_against(
     all: &[String],
     drilled: &BTreeSet<usize>,
 ) -> Res<()> {
-    let is_taken = |t: &&String| [ONLY_END, NOT_SHOWN].iter().any(|end| t.ends_with(end));
-    let taken = all.iter().filter(is_taken);
-    for hole in taken.filter_map(|t| sizes_in(t).next()) {
+    let ends = [
+        (ONLY_END, NO_DEPTH_AT_ALL),
+        (NOT_SHOWN, NO_DEPTH_AT_ALL),
+        (AS_THE_EDGE, OTHER_DEPTH),
+    ];
+    let taken = all.iter().filter_map(|t| {
+        let (_, rule) = ends.iter().find(|(end, _)| t.ends_with(end))?;
+        Some((sizes_in(t).next()?, *rule))
+    });
+    for (hole, rule) in taken {
         let sizes = file.dimensions.iter().enumerate();
         let sizes = sizes.filter(|(i, d)| {
             let at = match (d.belongs_to.as_deref(), d.kind) {
@@ -319,7 +327,7 @@ pub fn no_word_against(
             // In braces stands the number of a size.
             let text = short(text, 40).replace(['{', '}'], " ");
             let why = format!("on the drawing stands \"{text}\"");
-            return Err(stop(NO_DEPTH_AT_ALL, &format!("{{{hole}}}; {why}")));
+            return Err(stop(rule, &format!("{{{hole}}}; {why}")));
         }
     }
     Ok(())

@@ -12,6 +12,7 @@ use super::speaks::says_not_through;
 use super::strokes::whole_rounds;
 use super::thread_depth::UNCLEAR;
 use super::threads::{COUNTS, Thread, thread};
+use super::twice::once;
 use super::{Depth, Given, Res, stop};
 use crate::assume::{AS_DRAWN, is_measured};
 use crate::file::{About, Dash, Dimension, Drawing, File, Kind, Unit};
@@ -103,7 +104,7 @@ fn beside(words: &str, kind: Kind) -> Beside {
             | "CENTERED AS DRAWN"
             | "CENTRED AS DRAWN"
     );
-    if matches!(kind, Kind::Length | Kind::Diameter) && centered {
+    if matches!(kind, Kind::Length | Kind::Diameter | Kind::Radius) && centered {
         out.centered = Some(words);
     } else {
         out.other = (!other.is_empty()).then_some(words);
@@ -185,6 +186,7 @@ pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
             });
         }
     }
+    out.iter_mut().for_each(once);
     out.iter_mut().for_each(whole_rounds);
     out
 }

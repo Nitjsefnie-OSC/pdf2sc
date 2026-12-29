@@ -40,6 +40,8 @@ mod holes_tests;
 #[cfg(test)]
 mod in_line_tests;
 mod kept;
+#[cfg(test)]
+mod let_pass_tests;
 mod mark;
 mod measured;
 #[cfg(test)]

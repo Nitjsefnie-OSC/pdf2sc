@@ -90,6 +90,18 @@ fn each_diameter_is_compared_with_its_own_step() {
     says(&shaft(FIFTH, &[(41.0, 40.0), (42.0, 42.0)]).file(), words);
 }
 
+/// Its ends are drawn as their number says, and the step between them, which has no size of its own, is not.
+#[test]
+fn each_step_that_goes_by_a_diameter_is_compared() {
+    let mut d = shaft(FIFTH, &[(40.0, 40.0), (42.0, 42.0), (40.0, 40.0)]);
+    let wide: Vec<usize> = (0..d.sizes.len())
+        .filter(|i| d.sizes[*i].kind == "diameter")
+        .collect();
+    d.sizes.remove(wide[2]);
+    d.sizes.remove(wide[1]);
+    says(&d.file(), Some("(Ø40 mm) is drawn 42 mm wide"));
+}
+
 #[test]
 fn a_small_chamfer_does_not_make_its_diameter_another_one() {
     // 1 mm at 45°, whose lower edge is less than 0.6 points from the diameter.

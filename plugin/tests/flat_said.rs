@@ -81,6 +81,48 @@ fn centered_beside_the_length_to_a_hole_that_is_not_in_the_middle_is_a_question(
     asked(&text, "16.5 mm off the middle");
 }
 
+/// The right end of the upper edge lies 3 mm lower, from here on: a corner at this place.
+fn step(file: &mut Value, x: f64) {
+    let (left, right, up, low) = (190.048, 910.048, 189.949, 669.942);
+    let down = up + 24.0;
+    file["drawing"]["lines"][0]["lines"] = json!([
+        [left, up, x, up],
+        [x, up, x, down],
+        [x, down, right, down],
+        [right, down, right, low],
+        [right, low, left, low],
+        [left, low, left, up]
+    ]);
+    more(file, "12", |d| {
+        d["id"] = json!("d13");
+        d["key"] = json!("000000000000000d");
+        d["points"] = json!([[1060.0, up], [1060.0, down]]);
+        d["text"] = json!("3");
+        d["value"] = json!(3);
+    });
+}
+
+#[test]
+fn centered_where_an_edge_and_a_hole_lie_at_one_end_means_the_length() {
+    // An edge stands at the middle hole.
+    let text = holes(|f| {
+        step(f, 549.867);
+        size(f, "45")["words"] = json!("CENTERED");
+    });
+    asked(&text, "22.5 mm off the middle)");
+    // The length goes from one hole to another, and a corner is level with the first one.
+    let text = holes(|f| {
+        step(f, 813.834);
+        more(f, "45", |d| {
+            d["points"] = json!([[549.867, 60.0], [813.834, 60.0]]);
+            d["text"] = json!("33");
+            d["value"] = json!(33);
+            d["words"] = json!("CENTERED");
+        });
+    });
+    asked(&text, "16.5 mm off the middle)");
+}
+
 #[test]
 fn centered_that_the_sizes_contradict_is_a_question() {
     for words in ["CENTERED", "centred as shown"] {

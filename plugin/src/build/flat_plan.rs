@@ -9,10 +9,11 @@ use super::flat_holes::is_round;
 use super::follows::MIDDLE;
 use super::given::Sizes;
 use super::look_hidden::{ASSUMED, bare};
-use super::net::{Known, Net, Tie};
+use super::net::{Known, Net, ONE, Tie};
 use super::page::P;
 use super::places::AGREE;
 use super::plan::Plan;
+use super::unseen::no_word_against;
 use super::unused::left_out;
 use super::views::Chosen;
 use super::{Given, Res, stop};
@@ -31,10 +32,15 @@ pub fn in_the_middle(s: &Given, net: &Net, truth: &[P], (tie, known): &(Tie, Kno
     let whole = along().fold(f64::INFINITY, f64::min) + along().fold(f64::NEG_INFINITY, f64::max);
     let off = |a: f64, b: f64| (a + b - whole).abs() / 2.0;
     let length = off(ends[0], ends[1]);
-    // Where an edge stands too, or from one hole to another, nobody can say that the word is about the hole.
-    let hole = match on.map(|i| i >= net.sides) {
-        [true, false] => Some(off(ends[0], ends[0])),
-        [false, true] => Some(off(ends[1], ends[1])),
+    // From one hole to another, or where an edge and a hole lie at one end, nobody can say that the word is about the hole.
+    let (corners, holes) = net.corners.split_at(net.sides);
+    let lie_there = |i: usize| {
+        let is = |p: &P| (p[k] - net.corners[i][k]).abs() < ONE;
+        [corners.iter().any(is), holes.iter().any(is)]
+    };
+    let hole = match on.map(lie_there) {
+        [[false, true], [true, false]] => Some(off(ends[0], ends[0])),
+        [[true, false], [false, true]] => Some(off(ends[1], ends[1])),
         _ => None,
     };
     if hole.map_or(length, |h| h.min(length)) <= known.slack + net.slack(tie) + AGREE {
@@ -60,6 +66,7 @@ pub fn flat_plan(file: &File, chosen: &Chosen, all: &Sizes, per_mm: Option<f64>)
         mut assumed,
         over,
     } = flat(file, &chosen.groups, all, per_mm)?;
+    no_word_against(file, &chosen.skip, &assumed, &draft.drilled)?;
     let used = draft.sizes_in_steps();
     let (taken, aside): (Vec<_>, Vec<_>) = all.aside.iter().partition(|s| used.contains(&s.0.size));
     let taken = taken.into_iter().map(|s| s.0.clone());

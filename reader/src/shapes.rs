@@ -30,6 +30,14 @@ pub struct Run {
     pub bent: Vec<bool>,
 }
 
+impl Run {
+    /// About how many lines it counts for: a curve has eight steps.
+    pub fn lines(&self) -> usize {
+        let bent = self.bent.iter().filter(|b| **b).count();
+        self.bent.len() - bent + bent.div_ceil(8)
+    }
+}
+
 pub fn distance(p: Point, q: Point) -> f64 {
     (q[0] - p[0]).hypot(q[1] - p[1])
 }

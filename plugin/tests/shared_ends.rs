@@ -184,6 +184,14 @@ fn a_count_over_ribs_and_gaps_is_taken_when_it_fits_all_of_them() {
 }
 
 #[test]
+fn an_upper_and_a_lower_side_with_the_same_ends_are_one() {
+    let mut file = stairs(1, false);
+    heights(&mut file, 1);
+    file["dimensions"][0]["count"] = json!(2);
+    asked(&file, "2 times, and 1 in the front view");
+}
+
+#[test]
 fn a_count_that_fits_two_kinds_of_places_is_a_question() {
     // A rib with a flat top, a gap, and a rib with a roof: two ribs, and two straight sides.
     let roof = [
@@ -195,8 +203,18 @@ fn a_count_that_fits_two_kinds_of_places_is_a_question() {
     ];
     let mut outline = vec![[0.0, 0.0], [0.0, 30.0], [12.0, 30.0], [12.0, 10.0]];
     outline.extend(roof);
-    asked(
-        &twelve(block(&outline), 0, 2),
-        "a count that fits the equal ribs or gaps, and also",
+    let mut file = twelve(block(&outline), 0, 2);
+    asked(&file, "a count that fits the equal ribs or gaps, and also");
+    // The size for reference at the other rib gives its place, and then the count is not needed.
+    long(&mut file, 6.0, [320.0, 540.0], [350.0, 540.0]);
+    long(&mut file, 20.0, [740.0, 500.0], [740.0, 400.0]);
+    let (from, to) = ([320.0, 520.0], [380.0, 520.0]);
+    size(
+        &mut file,
+        "length",
+        12.0,
+        &[from, to],
+        Some("for reference"),
     );
+    built(&file, "is for reference only, and it is taken because");
 }

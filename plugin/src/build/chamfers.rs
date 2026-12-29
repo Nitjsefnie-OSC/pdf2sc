@@ -3,6 +3,7 @@
 //! Provenance: original code; plane geometry.
 
 use super::counts::is_places;
+use super::lack::Open;
 use super::mouths::{Mouth, Rims, Slant, plain, rims};
 use super::num::Num;
 use super::page::{Line, View, near};
@@ -112,7 +113,7 @@ pub fn note(d: &Dimension) -> Option<Said> {
 }
 
 /// Reads the note; None when it is about something else or says more than this.
-fn said(text: &str) -> Option<Said> {
+pub fn said(text: &str) -> Option<Said> {
     let text = text.to_uppercase().replace('×', "X").replace(',', ".");
     let text = text.replace(" DEG", "°").replace("45 °", "45°");
     let (text, twice) = with_angle(text);
@@ -238,7 +239,14 @@ pub fn chamfers(
         }
         if !fits {
             let about = format!("{name}: {count}, and the views show {many}");
-            return Err(stop(OTHER_COUNT, &about));
+            let mut why = stop(OTHER_COUNT, &about);
+            if note.count.is_none() && count == 1 && many > 1 {
+                let its = mine.iter().chain(&round).map(|i| slanted[*i].0);
+                let views: BTreeSet<usize> = its.collect();
+                let views = views.into_iter().collect();
+                why.open = Some(Box::new(Open::Chamfers { size, many, views }));
+            }
+            return Err(why);
         }
         match mine.len() {
             0 => {}

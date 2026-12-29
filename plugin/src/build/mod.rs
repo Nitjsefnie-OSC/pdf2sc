@@ -29,6 +29,7 @@ pub mod diameters;
 pub mod drawn_holes;
 pub mod ends;
 pub mod equal;
+pub mod equal_chamfers;
 pub mod explain;
 pub mod far_side;
 pub mod flat;

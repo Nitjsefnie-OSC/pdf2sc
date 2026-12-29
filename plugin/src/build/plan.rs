@@ -187,7 +187,8 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let hatched = (0..views.len()).find(is_section);
     let by = by.or_else(|| all.scale());
     let drawn = views.clone();
-    let edges = chamfers(file, &chosen.skip, &mut views, side, by)?;
+    let edges = chamfers(file, &chosen.skip, &mut views, side, by)
+        .map_err(|why| with_lack(why, file, turn, &views, &all, side))?;
     let (mut draft, section) = match side {
         Some(i) => {
             turned_roles(&mut views, i, first);

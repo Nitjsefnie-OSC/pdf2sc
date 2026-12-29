@@ -44,6 +44,12 @@ pub enum Open {
         /// On the paper.
         radius: f64,
     },
+    /// So many edges that are drawn as large as the one note about a chamfer says, in these views.
+    Chamfers {
+        size: usize,
+        many: usize,
+        views: Vec<usize>,
+    },
     /// A round without a size. Its middle can lie in another view than the one that it belongs to.
     Bare { view: usize, arc: Arc },
 }
@@ -53,6 +59,7 @@ pub enum Open {
 pub enum Lack {
     Middle(usize),
     Equal(usize, usize),
+    Chamfers(usize, usize),
     Lines(Lines),
     /// A diameter or a radius. Only the person says yes to it (measured.rs).
     Round(Kind, Lines),
@@ -72,7 +79,7 @@ pub struct Lines {
     pub way: String,
 }
 
-struct Sheet<'a> {
+pub struct Sheet<'a> {
     views: &'a [View],
     /// All sizes that the drawing gives.
     sizes: Vec<&'a Given>,
@@ -84,7 +91,7 @@ struct Sheet<'a> {
     unread: Option<Vec<[P; 2]>>,
     /// The sizes that no part can go by.
     unusable: Vec<Unusable>,
-    file: &'a File,
+    pub file: &'a File,
 }
 
 /// The same stop, with what can be taken there. `turned`: the number of the only view that the builder of turned parts knows.
@@ -181,7 +188,10 @@ impl Sheet<'_> {
         if let Some(text) = self.against() {
             return Err(format!("on the drawing stands \"{}\"", short(text, 40)));
         }
-        let (Open::Place { view, .. } | Open::Rounds { view, .. } | Open::Bare { view, .. }) = open;
+        let view = match open {
+            Open::Chamfers { size, many, views } => return self.all_chamfers(*size, *many, views),
+            Open::Place { view, .. } | Open::Rounds { view, .. } | Open::Bare { view, .. } => view,
+        };
         let v = &self.views[*view];
         let scale = self.scale(*view);
         // What looks even or equal there proves nothing.
@@ -200,6 +210,7 @@ impl Sheet<'_> {
                 About::Rounds(arc.radius),
                 round(v, &arc, &scale, self.side == Some(*view)),
             ),
+            Open::Chamfers { size, many, .. } => return Ok(Lack::Chamfers(size, many)),
             Open::Place { k, at, from, .. } => match self.in_the_middle(v, k, at) {
                 Some(size) => (About::Middle, Ok(Lack::Middle(size))),
                 None => {
@@ -228,7 +239,7 @@ impl Sheet<'_> {
     }
 
     /// The scale of a view. In the view of a turned part from its side the diameters run from edge to edge, up and down only.
-    fn scale(&self, view: usize) -> Scale {
+    pub fn scale(&self, view: usize) -> Scale {
         let side = self.side.filter(|side| *side == view);
         let across = side.map_or_else(Vec::new, |at| {
             from_edge_to_edge(self.views, at, &self.sizes)

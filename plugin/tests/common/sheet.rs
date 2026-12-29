@@ -302,3 +302,54 @@ pub fn round_corner() -> Drawing {
     d.arcs.push([566.0, 274.0, 24.0, 0.75 * turn, 0.25 * turn]);
     d
 }
+
+/// 100 x 50 x 60 mm, 3 points for a mm, with a slot from the right: a post at the left with a lip of 10 mm on top, which goes 40 mm
+/// to the right. A round of `r` is cut into the edge of the lip. The sheet has no hidden lines. `placed`: with the size from the
+/// front to its middle. The size of the round is the last one.
+pub fn clamp(r: f64, placed: bool) -> Drawing {
+    let (x0, top, front) = (100.0, 100.0, 400.0);
+    let corners = [
+        [0.0, 0.0],
+        [40.0, 0.0],
+        [40.0, 10.0],
+        [25.0, 10.0],
+        [25.0, 38.0],
+        [100.0, 38.0],
+        [100.0, 50.0],
+        [0.0, 50.0],
+        [0.0, 0.0],
+    ];
+    let at = corners.map(|[x, y]| [x0 + 3.0 * x, front + 3.0 * y]);
+    let mut d = Drawing::new();
+    let steps = at.windows(2);
+    d.solid
+        .extend(steps.map(|w| [w[0][0], w[0][1], w[1][0], w[1][1]]));
+    d.solid.extend(box_of(x0, top, x0 + 300.0, top + 180.0));
+    let (edge, middle, by) = (x0 + 120.0, top + 90.0, 3.0 * r);
+    d.solid.extend([
+        [edge, top, edge, middle - by],
+        [edge, middle + by, edge, top + 180.0],
+    ]);
+    let quarter = std::f64::consts::FRAC_PI_2;
+    d.arcs.push([edge, middle, by, quarter, 2.0 * quarter]);
+    if r > 15.0 {
+        let half = 3.0 * (r * r - 225.0).sqrt();
+        d.solid
+            .push([edge - 45.0, middle - half, edge - 45.0, middle + half]);
+    }
+    d.sizes.extend([
+        across(100.0, x0, x0 + 300.0, 580.0),
+        down(50.0, front, front + 150.0, 60.0),
+        across(40.0, x0, edge, 390.0),
+        across(25.0, x0, x0 + 75.0, 570.0),
+        down(10.0, front, front + 30.0, 420.0),
+        down(38.0, front, front + 114.0, 430.0),
+        down(60.0, top, top + 180.0, 60.0),
+    ]);
+    if placed {
+        d.sizes.push(down(30.0, middle, top + 180.0, 70.0));
+    }
+    d.sizes
+        .push(round("radius", r, [edge, middle], by, [2.2, 3.1, 4.0]));
+    d
+}

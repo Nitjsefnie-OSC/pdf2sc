@@ -15,6 +15,7 @@ The part of a version is also the text of its release. Before a version is tagge
 - A word or a count that the drawing contradicts is a question, also when every place has its size.
 - Several parts on one sheet: the panel lists the views with their numbers, and you type those of one part into the new field **Which views**. What you did not choose is named.
 - A 3D picture of the part beside its views is left out, and the panel says so. So is the picture of a round part, whose circles are ellipses there ([#201](https://github.com/mkinney/pdf2sc/issues/201)).
+- A PDF that is opened in SolidCraft, or a file from the page, is built too when a view stands a little out of line with the one beside it, as after somebody moved it by hand ([#188](https://github.com/mkinney/pdf2sc/issues/188)). The report says which view, and by how much.
 - A hole without `THRU` or a depth goes through when another view shows both of its walls from face to face. It says so under "Assumed".
 - So does a hole that only the view of its end shows, also in a turned part ([#201](https://github.com/mkinney/pdf2sc/issues/201)). It is still a question when something speaks against it: a depth in a note, a hidden line that ends inside, a section with a floor, a counterbore without its depth.
 - Uses a chamfer note such as `2 X 45°`, `C2` or `2 X 2` for the edges that are drawn that large. Other notes are still not built.

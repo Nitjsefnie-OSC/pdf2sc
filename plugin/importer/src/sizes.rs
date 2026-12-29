@@ -8,6 +8,7 @@ use crate::nothing;
 use crate::part::Why;
 use crate::sheet::{far, general, known, lines, title};
 use crate::unit::{self, Choice, Taken};
+use pdf2sc_plugin::build::in_line::set_in_line;
 use pdf2sc_plugin::build::true_scale::no_scale_in_two;
 use pdf2sc_plugin::file::{self, File, UnitFrom};
 use pdf2sc_plugin::unit_named::Named;
@@ -244,6 +245,15 @@ pub fn read(
     )
 }
 
+/// The row about views that were set in line.
+pub fn out_of_line(moved: &[String]) -> [String; 2] {
+    let more = "Look whether it shows the same part: if not, the part is wrong.";
+    [
+        "Assumed: a view a little out of line belongs to the others".into(),
+        format!("{}. {more}", moved.join(". ")),
+    ]
+}
+
 /// The same in this unit, also when there are no sizes.
 pub fn read_in(
     page: &Page,
@@ -329,6 +339,10 @@ pub fn read_in(
         .extend(no_scale_in_two(&places.collect::<Vec<_>>()));
     file.unread = Some(sizes.bare.clone());
     (file.unusable, file.counted) = (list.unusable, list.counted);
+    let moved = set_in_line(&mut file);
+    if !moved.is_empty() {
+        about.push(out_of_line(&moved));
+    }
     Ok(Read {
         file,
         doubts: list.doubts,

@@ -7,9 +7,10 @@ use crate::ask::Question;
 use crate::compare::Host;
 use crate::design::{More, design};
 use crate::report::{Report, Said};
-use crate::sizes::Read;
+use crate::sizes::{Read, out_of_line};
 use crate::without::Without;
 use crate::{Opened, built};
+use pdf2sc_plugin::build::in_line::set_in_line;
 use pdf2sc_plugin::build::views;
 use pdf2sc_plugin::file::{self, Refused};
 use serde_json::Value;
@@ -25,6 +26,7 @@ fn read(bytes: &[u8], options: &Value) -> Result<Read, String> {
     })?;
     let text = options.get("views").and_then(Value::as_str);
     file.picked = views::typed(text.unwrap_or_default())?;
+    let moved = set_in_line(&mut file);
     let doubtful = file
         .dimensions
         .iter()
@@ -40,7 +42,10 @@ fn read(bytes: &[u8], options: &Value) -> Result<Read, String> {
         doubts,
         unused: Vec::new(),
         unit: None,
-        about: Vec::new(),
+        about: (!moved.is_empty())
+            .then(|| out_of_line(&moved))
+            .into_iter()
+            .collect(),
     })
 }
 

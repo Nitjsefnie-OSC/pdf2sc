@@ -56,6 +56,9 @@ mod model;
 mod mouth_tests;
 #[cfg(test)]
 mod named_tests;
+mod not_to_scale;
+#[cfg(test)]
+mod not_to_scale_tests;
 mod nothing;
 #[cfg(test)]
 mod odd_tests;
@@ -69,6 +72,8 @@ mod report;
 mod rows;
 #[cfg(test)]
 mod said_tests;
+#[cfg(test)]
+mod sane;
 pub mod saved;
 #[cfg(test)]
 mod saved_tests;

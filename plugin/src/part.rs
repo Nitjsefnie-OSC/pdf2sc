@@ -216,7 +216,9 @@ pub fn result(
     out += &format!(
         " Measured afterwards: {} compared by number and right, {}",
         sizes(compared.len()),
-        if plan.otherwise.is_empty() {
+        if plan.sheet.no_witness {
+            "and no view with its lines, as the sheet is not to scale".into()
+        } else if plan.otherwise.is_empty() {
             "and each view looks like the drawing".into()
         } else {
             let all: Vec<String> = plan.otherwise.iter().map(|i| called(rows, *i)).collect();
@@ -242,7 +244,11 @@ pub fn result(
     }
     if !left.is_empty() {
         let all = short(&left.join(", "), 200);
-        out += &format!(" Compared only by the lines of the drawing: {all}.");
+        out += &if plan.sheet.no_witness {
+            format!(" Not compared: {all}.")
+        } else {
+            format!(" Compared only by the lines of the drawing: {all}.")
+        };
     }
     out += &tolerated::after(kept, plan, rows);
     Some(out + " Change a parameter and the part follows. One Undo takes all of it back.")

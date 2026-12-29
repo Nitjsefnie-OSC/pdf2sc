@@ -125,6 +125,7 @@ fn without_lines(file: &File) -> File {
         texts: file.texts.clone(),
         unread: file.unread.clone(),
         counted: file.counted.clone(),
+        not_to_scale: file.not_to_scale.clone(),
         unusable: file.unusable.clone(),
     }
 }

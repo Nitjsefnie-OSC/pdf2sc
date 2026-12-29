@@ -2,8 +2,8 @@
 //! change needs more, look first whether something is done twice, or whether each line is compared with each other one.
 //! Original code.
 
+use crate::not_to_scale::part;
 use crate::open;
-use crate::part::part;
 use crate::tests::{MODEL, StandIn, read_from};
 use pdf2sc_plugin::build::work::{Work, done};
 

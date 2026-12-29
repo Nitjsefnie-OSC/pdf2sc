@@ -65,6 +65,7 @@ mod mouths;
 pub mod net;
 mod no_drill;
 pub mod no_round;
+pub mod not_to_scale;
 pub mod num;
 mod one_plate;
 pub mod one_width;
@@ -81,6 +82,8 @@ pub mod prism;
 pub mod reference;
 pub mod round_sizes;
 pub mod rounded;
+mod rounding;
+pub mod sane;
 pub mod scale;
 pub mod sheet;
 mod side_drill;
@@ -179,6 +182,8 @@ pub struct Given {
     pub kind: Kind,
     /// In mm.
     pub value: f64,
+    /// It belongs to a chain that adds up only nearly: its number with its part of what lacks (rounding.rs).
+    pub shared: Option<Num>,
     /// THRU stands beside it.
     pub through: bool,
     /// A note of the sheet says it of all holes, nothing on the sheet could speak against it, and this one has no depth of its own
@@ -215,6 +220,7 @@ impl Given {
             size,
             kind,
             value: 0.0,
+            shared: None,
             through: false,
             noted: false,
             other: None,
@@ -233,7 +239,8 @@ impl Given {
     }
 
     pub fn num(&self) -> Num {
-        Num::size(self.size, self.value)
+        let own = || Num::size(self.size, self.value);
+        self.shared.clone().unwrap_or_else(own)
     }
 
     /// Whether the sheet says that this hole goes through.

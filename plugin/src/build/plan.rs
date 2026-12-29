@@ -20,6 +20,7 @@ use super::lack::with_lack;
 use super::look_hidden::{ASSUMED, bare};
 use super::lost::no_shared_width;
 use super::mouths::restored;
+use super::not_to_scale::by_sizes_alone;
 use super::num::{named, sizes_in};
 use super::over::{HATCH, hidden_in_face, passed_over};
 use super::page::{P, Role, bounds, views_of};
@@ -27,6 +28,7 @@ use super::places::NO_SIZE;
 use super::prism::prism;
 use super::reference::{by_reference, only_for_reference};
 use super::rounded::by_its_print;
+use super::rounding::with_rounding;
 use super::scale::{drawn_otherwise, on_part, scale};
 use super::sheet::{Marked, Section, Sheet};
 use super::side_drill::all_threads;
@@ -81,6 +83,9 @@ pub struct Plan {
     /// The edges that are seen from both ends of a turned part.
     #[serde(skip)]
     pub ends: Ends,
+    /// The sizes that differ from the sum of others as after rounding, and what is to say about each (rounding.rs).
+    #[serde(skip)]
+    pub rounded: Vec<(usize, String)>,
 }
 
 /// With more steps than this the part is built with fewer of the dimensions that only carry a tolerance: one click has
@@ -129,7 +134,7 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
         return flat_plan(file, chosen, &all, per_mm);
     }
     no_thickness(file, &chosen.groups, &all)?;
-    let made = |all| made(file, chosen, first, &turn, all);
+    let made = |all| with_rounding(file, all, |all| made(file, chosen, first, &turn, all));
     match either(&all, made) {
         // Without any size for reference it would be the same again, and a list of missing sizes asks many times.
         Err(why) if all.aside.is_empty() => Err(why),
@@ -309,6 +314,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         taps: taps.collect(),
         chamfers: edges.said,
         ends: draft.ends,
+        rounded: Vec::new(),
         sheet,
         kind: draft.kind.into(),
         will: draft.will,
@@ -340,6 +346,7 @@ fn new_plan(file: &File, which: Which) -> Res<Plan> {
     work::planned();
     let chosen = Turn::new(file.drawing.turn).and_then(|turn| Chosen::new(file, &turn));
     let out = chosen.and_then(|c| of_chosen(file, &c, which).map_err(|why| c.question(why)));
+    let out = out.map(|plan| by_sizes_alone(file, plan));
     out.map_err(|why| Stop {
         about: on_part(&why.about, &file.drawing),
         ..why

@@ -49,6 +49,7 @@ pub fn own<'a>(view: &'a View, s: &Given) -> Option<&'a Arc> {
     let off = |a: &Arc| dist(a.centre, centre) + (a.radius - r).abs();
     let all = view.arcs.iter().filter(fits);
     all.min_by(|a, b| off(a).total_cmp(&off(b)))
+        .or_else(|| view.only_arc(&s.points))
 }
 
 /// Whether the marks of a size do not lie exactly on the round that it stands at, and can be those of this one too.

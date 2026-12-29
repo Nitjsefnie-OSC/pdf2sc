@@ -5,7 +5,7 @@
 
 use super::lack::Open;
 use super::num::{Num, sizes_in};
-use super::page::{Arc, P, View, dist, near};
+use super::page::{Arc, P, View, dist, near, way_of};
 use super::sides::{place_on, runs};
 use super::{Gap, Given, Res, Stop, measured, stop};
 use crate::file::Kind;
@@ -18,6 +18,7 @@ pub const AGREE: f64 = 0.004;
 pub const NO_SIZE: &str = "a place without a size";
 /// So little apart, in mm, two ways to one place can be from rounded numbers or a tolerance, and no size has to be wrong.
 const ROUNDED: f64 = 0.05;
+pub const APART: &str = "sizes that do not add up";
 pub const NEARLY: &str = "sizes that add up only nearly, as after rounding";
 
 /// A circle or an arc of a view with its size.
@@ -118,7 +119,7 @@ pub fn apart(off: &Num) -> Stop {
     let rule = if off.value.abs() <= ROUNDED {
         NEARLY
     } else {
-        "sizes that do not add up"
+        APART
     };
     stop(rule, &format!("{} differ by {by} mm", named.join(", ")))
 }
@@ -159,7 +160,7 @@ impl<'a> Solver<'a> {
             if solver.aslant(s)? {
                 continue;
             }
-            let k = usize::from(!near(p[1], q[1], 0.3));
+            let k = way_of(p, q);
             let view = solver
                 .view_of(p, q, k)
                 .ok_or_else(|| stop("a length that belongs to no view", &s.name()))?;

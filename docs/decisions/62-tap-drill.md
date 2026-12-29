@@ -35,6 +35,20 @@
 
 **Proposed** in the pull request that adds this part ([#201](https://github.com/mkinney/pdf2sc/issues/201)). A note such as `M6 THRU` without a count, when no single hole fits it and exactly one group of equal holes does, is taken for all of them, as [a size at one of several equal rounds](201-assumed.md) is. It is marked "is it for all 4 equal rounds?". The scale has to be known. `1X` or any other count in the note is kept, and so is the question when the holes are drawn in two widths of line, or when a second group fits.
 
+### A hole that is seen only from the side
+
+**Proposed** in [#255](https://github.com/mkinney/pdf2sc/pull/255), for threads and for diameters ([#105](https://github.com/mkinney/pdf2sc/issues/105)).
+
+- **When two pairs of dashed lines are a round hole:** no view looks along the hole, two views show a pair, both pairs are equally wide and run from face to face, and that width fits the thread or the diameter. The drawing shows no circle, so without such a note or size it is a question.
+- **Which hole a note is for:** the one that it or its leader points at. When it points at none, the only one that fits, and "Assumed" says so. The same holds for a diameter without a place, and for `TYP` at several of them.
+- **It stays a question:**
+  - a hole with its size that fits the thread as well, unless the note points at the side hole and at no other,
+  - more than one way to put the pairs together, unless the count says which,
+  - a pair in one view only, walls that end inside of the part, and a thread with a depth,
+  - no size to its middle: it is measured only after the yes to [the list of missing sizes](201-asked.md).
+- **A note at dashed lines along which a view looks** is for the circle in that view, as before.
+- **After building** the two walls are compared with the drawing in both views, and each size to the middle of the hole with the middle of the built walls.
+
 **Other things that are taken for granted, and said the same way.**
 - `TYP` at a round counts for the equal rounds of its view that have no size of their own.
 - A round without a place on the drawing goes to the only group of rounds that it fits. The scale of the paper says which one, never how large it is; on a sheet without a scale, the longest size gives it.
@@ -46,6 +60,6 @@
 - To take the diameter from the paper. (Replaced for [threads that no table has](#a-thread-that-no-table-has).) A drawing shows a tapped hole at its drill, its core or its outside, and the paper is not true enough for any of them.
 - A rule in place of a table (the major diameter less the pitch). Both charts have numbers that differ from it, such as .0890 for #4-40, where it gives .0870.
 
-**Known gaps.** The drawn hole of a thread that no table has, in a turned part. Threads with a depth, pipe threads, threaded holes beside a view without a circle, and a depth that stands at a dimension line of its own.
+**Known gaps.** The drawn hole of a thread that no table has, in a turned part. Threads with a depth, pipe threads, and a depth that stands at a dimension line of its own.
 
 **Cost to change.** One row of a table for each thread.

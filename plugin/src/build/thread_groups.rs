@@ -17,7 +17,7 @@ pub const PIECES: &str = "a thread whose hole is not drawn as a whole circle";
 
 /// The question about a thread whose hole is drawn with a gap, or in pieces that do not go on from one to the next: no size on
 /// the sheet would help there.
-pub fn in_pieces(
+pub(super) fn in_pieces(
     views: &[View],
     open: &[Open],
     note: &Note,
@@ -47,7 +47,7 @@ pub fn in_pieces(
 
 /// The question about a note without a count when the only holes that it fits are several equal ones. It is the same as for a size at
 /// one of several equal rounds, so the thread can be taken for all of them, and marked (lack.rs).
-pub fn no_count(
+pub(super) fn no_count(
     views: &[View],
     open: &[Open],
     note: &Note,

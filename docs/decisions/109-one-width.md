@@ -23,12 +23,13 @@ After that the sheet is one with two widths, and all other rules stay as they ar
 
 | What | Taken when | Else |
 |---|---|---|
-| **The color of the sizes** | all whole lines have one width; three or more lengths stand at lines of this color, and at most a quarter as many at lines of another one; three or more lines have another color | the rules above |
+| **The color of the sizes** | all whole lines have one width; three or more lengths stand at lines of this color, and at most a quarter as many at lines of another one | the rules above |
+| **The color of the edges is another one** | three or more marks of these lengths are in line with an edge in another color that is not pale, across the length; at most a quarter as many with one in the color of the sizes. An edge is here a whole line that meets others of its color at both ends and does not end at a mark: middle lines and extension lines do not count | the rules above: the other color is that of a frame, a logo or middle lines, and the part has the color of its sizes |
 | **A line in that color, a dashed line, and one paler than 200 of 255** in red, green and blue | then it is thinner than the edges, as on a sheet with two widths | |
 
-The rows above are then not needed: a line of a size that closes a shape is no edge either. A real edge in the color of the sizes is not lost without a word: it is a thin line inside of its view, and named. The file that the web page saves has no colors, so there the rules above stay.
+The rows above are then not needed: a line of a size that closes a shape is no edge either. A real edge in the color of the sizes is not lost without a word: it is a thin line inside of its view, and named by the two stricter rules above, but for the cases under "What can go wrong". Middle lines that are drawn whole in a third color stay as wide as the edges, and that ends in a question. The file that the web page saves has no colors, so there the rules above stay.
 
-**A frame with gaps, or with a corner cut out for its title block,** has lines on all four sides within 3 % of the edge of the page, on each side at least 30 % of its length, and all marks of the sizes inside. A view that is so large has its sizes outside.
+**A frame with gaps, or with a corner cut out for its title block,** on every sheet, also one with two widths, has lines on all four sides within 3 % of the edge of the page, on each side at least 30 % of its length, and all marks of the sizes inside. A view that is so large has its sizes outside.
 
 **What can go wrong.**
 - An edge with a gap at its end closes nothing. It is named as a line inside of its view, unless it lies just as a line of a marked size does: between the two marks of a length, behind one of them that is at no edge, along a side of an angle, or from a round toward its middle. Then nobody can tell the two apart, and it is not named. An outline with a gap is no outline, and there is no part.

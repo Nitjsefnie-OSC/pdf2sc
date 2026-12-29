@@ -339,6 +339,7 @@ pub fn read_in(
             list.doubts.insert(i, its);
         }
     }
+    file.by_color = page.by_color;
     (file.unusable, file.counted) = (list.unusable, list.counted);
     Ok(Read {
         file,

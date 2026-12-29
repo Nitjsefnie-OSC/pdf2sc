@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { scan } from "./files.mjs";
 import { fits, sleep, test } from "./hands.mjs";
 
@@ -129,6 +129,39 @@ await test("a confirmed size without a place", {}, async (h) => {
   await h.click("to-3");
   assert.match(await h.text("summary"), / 1 confirmed size has no place on the drawing: mark it before/);
   assert.match((await said()).at(-1), /^9\. Radius R7/);
+});
+
+// All sizes are confirmed, and nothing says how far the holes are from the left: that is no good news (#148).
+await test("all are confirmed and a hole has no place", {}, async (h) => {
+  const file = resolve(process.argv[2], "example.pdf");
+  const good = () => h.run(`${h.id("summary")}.classList.contains("good")`);
+  const answered = () => h.until(`!/^(Looking|$)/.test(${h.id("for-part")}.textContent)`);
+  await open(h, file);
+  await h.click("confirm-all");
+  await h.click("ask-yes");
+  await sleep(100);
+  while (await h.run(`!${h.id("dimension")}.hidden`)) {
+    await add(h);
+    await sleep(100);
+  }
+  await h.click("to-3");
+  await answered();
+  assert.equal(await h.text("for-part"), "The SolidCraft plugin can build this part.");
+  assert.match(await h.text("summary"), /^9 dimensions, none of them open\.(?!.*lacks)/);
+  assert.equal(await good(), true);
+  const work = await h.save();
+  const fromLeft = ({ kind, value, points }) => kind === "length" && value === 15 && Math.abs(points[0][1] - points[1][1]) < 1;
+  work.dimensions = work.dimensions.filter((d) => !fromLeft(d));
+  assert.equal(work.dimensions.length, 8);
+  await h.click("another");
+  await h.choose(await h.file("less.pdf2sc.json", JSON.stringify(work)), file);
+  await h.until(`!${h.id("work")}.hidden && !${h.id("view")}.inert && document.querySelectorAll("#list .row").length === 8`);
+  await h.click("to-3");
+  await answered();
+  assert.match(await h.text("for-part"), /^The SolidCraft plugin cannot build this part: a place without a size/);
+  assert.match(await h.text("summary"), /^8 dimensions, none of them open\..* But the part lacks something: read the line below\.$/);
+  assert.equal(await good(), false);
+  await h.picture("lacks-a-place");
 });
 
 await test("the marked picture says what is not confirmed", {}, async (h) => {

@@ -131,15 +131,27 @@ export function told(d, drawing, reading) {
   return [...(why?.flag === "unsure" && !all.some(({ text }) => text === why.text) ? [why] : []), ...all];
 }
 
+// Whether the marks say this number: as it is rounded in the text, or nearly so. What is farther off and still within the margin can
+// be a slip of the hand or a wrong number, and nobody but the person can tell (#148).
+const NEARLY = 0.005; // of the value
+function saysTheSame({ kind, text, value }, m) {
+  const digits = /[.,](\d+)/.exec(text ?? "")?.[1].length ?? 0;
+  const rounded = /[/\u2044]/.test(text ?? "") ? 0 : 0.5 * 10 ** -digits; // a fraction is exact
+  const off = Math.min(Math.abs(m - value), kind === "angle" ? Math.abs(360 - m - value) : Infinity);
+  return off <= Math.max(rounded, NEARLY * value) + 1e-9;
+}
+
 // The sentence under the value field while the person types.
 export function compare(d, drawing) {
   if (d.kind === "note") return null;
   if (d.points.length === 0) return { text: "This size has no place on the drawing." };
   const m = measure(d, drawing);
   if (m === null) return { text: "Not measured: the scale is not set (step 1)." };
-  const measured = `Your marks measure ${plain(m, 2)}${unitSign(d.kind === "angle" ? "degree" : drawing.unit)}.`;
+  const sign = unitSign(d.kind === "angle" ? "degree" : drawing.unit);
+  const measured = `Your marks measure ${plain(m, 2)}${sign}.`;
   if (d.value === null) return { text: measured };
-  if (agrees(d, drawing)) return { text: `${measured} That fits.`, good: true };
+  if (agrees(d, drawing)) return saysTheSame(d, m) ? { text: `${measured} That fits.`, good: true }
+    : { text: `${measured} That is near ${plain(d.value)}${sign}, but not the same: compare the number with the drawing. If it is right, the marks are a little off, and the number counts.` };
   return {
     text: `${measured} That does not fit ${plain(d.value)}. Look again at the number, at your marks and at the scale. Some old drawings are not drawn to scale; then the number counts.`,
     bad: true,

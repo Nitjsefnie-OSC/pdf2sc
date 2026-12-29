@@ -9,13 +9,14 @@ import copy
 import json
 import math
 import pathlib
+import re
 import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings")]
-import shop  # noqa: E402
+import make, pen, shop  # noqa: E401, E402
 from clicks import LIST, MAKE, Host, by_name, opened, row, tick  # noqa: E402
 
 BUILD, MEASURE, HOLES = ("build", {}), ("inspect.measure", {}), ("inspect.holes", {})
@@ -159,6 +160,51 @@ def typed_count(host, file):
     is_the_part(the_one(r[2], r[1]["status"]), LISTED)
 
 
+def strokes(n, grid):
+    """The sheet as some programs write it: the slope, the round and the inner side of each rib are one path of straight strokes,
+    `n` for the round, and all places lie on a grid (#89)."""
+    ends = {(wall + way * shop.INNER, shop.TOP): None for wall, way in ((0, 1), (shop.WIDE, -1))}
+    ends |= {(wall + way * shop.FOOT, shop.HIGH): (wall, way) for wall, way in ((0, 1), (shop.WIDE, -1))}
+
+    class Sheet(pen.Sheet):
+        def front(self, width):
+            return (self.y0, width) == (150, 1.0) and self.x0 == 190
+
+        def arc(self, x, y, r, start=0, end=360, width=1.0, dash="", force=None):
+            if not (self.front(width) and r == shop.ROUND * 72):
+                super().arc(x, y, r, start, end, width, dash, force)
+
+        def edge(self, points, close=False, width=1.0, dash=""):
+            if not self.front(width) or points[0] not in ends:
+                return super().edge(points, close, width, dash)
+            if ends[points[0]]:
+                wall, way = ends[points[0]]
+                turn = [math.radians(shop.slope()[2] * (1 - i / n)) for i in range(n + 1)]
+                on = [(wall + way * (shop.INNER - shop.ROUND + shop.ROUND * math.cos(t)), shop.TOP + shop.ROUND * math.sin(t)) for t in turn]
+                path = [self.at(*p) for p in (points[0], *on, (wall + way * shop.INNER, shop.HIGH))]
+                self.out.append("1.0 w [] 0 d " + " ".join(f"{x:.3f} {y:.3f} {'l' if i else 'm'}" for i, (x, y) in enumerate(path)) + " S")
+
+        def pdf(self):
+            on = lambda m: f"{round(float(m[0]) / grid) * grid:.3f}"
+            self.out = [o if o.startswith("BT") else re.sub(r"-?\d+\.\d{3}(?!\d)", on, o) for o in self.out]
+            return super().pdf()
+    return shop.draw(Sheet, make.title, (make.O, make.DEG, make.DOWN, make.CBORE)).pdf()
+
+
+def in_strokes(host, page, pdfjs, scratch):
+    """Nobody marks anything: the page finds the rounds, and the part has the same volume."""
+    folder = scratch / "strokes"
+    folder.mkdir()
+    for n, grid in ((24, 0.12), (24, 0.24), (90, 0.12), (90, 0.24)):
+        drawing = folder / f"{n}-{grid}.pdf"
+        drawing.write_bytes(strokes(n, grid))
+        subprocess.run(["node", str(HERE / "pagefile.mjs"), page, pdfjs, str(folder), str(drawing)], check=True, stdout=subprocess.DEVNULL)
+        file = json.loads((folder / f"{n}-{grid}.pdf2sc.json").read_text(encoding="utf-8"))
+        r, error = host.run(opened(file), BUILD, MEASURE)
+        assert error is None and r[2]["bodies"], (n, grid, error, r[0]["part"])
+        is_the_part(the_one(r[2], r[1]["status"]), LISTED)
+
+
 def main(package, page, pdfjs, scratch):
     scratch = pathlib.Path(scratch).resolve()
     drawing = ROOT / "tests/drawings/15-shop-sheet.pdf"
@@ -173,6 +219,8 @@ def main(package, page, pdfjs, scratch):
     for test in (own_drill, without_a_place, another_hole, shown_through, typed_count, gaps):
         test(host, file)
         print(f"{test.__name__}: ok", flush=True)
+    in_strokes(host, page, pdfjs, scratch)
+    print("in_strokes: ok", flush=True)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 //! Provenance: original code, the same rules as tools/roundtrip/rebuild.py of this repository.
 
 use super::all_through::floor_against;
+use super::angles::Angles;
 use super::chamfers::Chamfers;
 use super::corners::{Side, outline, spot};
 use super::cut::cut;
@@ -44,7 +45,7 @@ pub struct Hole {
 /// part with one view.
 pub fn prism<'a>(
     (views, groups): (&'a mut [View], &[Group]),
-    sizes: &'a [Given],
+    (sizes, angles): (&'a [Given], &Angles),
     first: bool,
     hatched: Option<usize>,
     chamfers: &Chamfers,
@@ -185,6 +186,7 @@ pub fn prism<'a>(
     let threads = threaded(views, sizes);
     hidden_too(&part.solver, &part.loops, &floors, &open, &threads)?;
     part.solver.all_reached()?;
+    angles.agree_with(&part.solver, views, sizes, &mut draft)?;
     draft.tolerated = script.tolerated.into_iter().collect();
     draft.steps = script.steps;
     Ok((draft, section))
@@ -321,15 +323,6 @@ impl Prism<'_> {
         }
     }
 
-    pub fn known_words(&self, given: &Given) -> Res<()> {
-        let Some(other) = &given.other else {
-            return Ok(());
-        };
-        let rule = "a word beside a hole that the builder does not know";
-        let about = format!("\"{other}\" beside {}", given.name());
-        Err(stop(rule, &about))
-    }
-
     /// The wide end of a counterbore has the hole in it.
     pub fn has_inner(&self, view: usize, round: &Round) -> Res<()> {
         let (given, arc) = (&self.solver.sizes[round.given], &round.arc);
@@ -351,7 +344,8 @@ impl Prism<'_> {
     ) -> Res<Cut> {
         let given = &self.solver.sizes[round.given];
         let is_through = given.through;
-        let depth = given.depth.as_ref().map(Depth::num).or_else(|| {
+        let said = given.depth.as_ref().map(Depth::num);
+        let depth = said.or_else(|| {
             let section = self.hatched.filter(|s| !is_through && *s != view)?;
             depth_of(&self.solver, &self.loops, section, view, round.given)
         });

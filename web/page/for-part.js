@@ -5,7 +5,7 @@ import { isFlatFile } from "./thickness.js";
 import { canReturn, returnFlat } from "./flat-page.js";
 import { askRules, inWords } from "./rules.js";
 import { savable } from "./savable.js";
-import { openSize, showSave } from "./save.js";
+import { lacksFor, openSize, showSave } from "./save.js";
 import schemas from "./schema.js";
 import { $, app } from "./work.js";
 
@@ -62,6 +62,7 @@ async function showForPart() {
   if (mine !== turn || answer === undefined) return undefined;
   if (answer?.rule === NO_LINES && $("keep-lines").disabled) answer.advice = "The page found none that it can use.";
   const said = inWords(answer);
+  lacksFor(answer?.state === "cannot" && !answer.open);
   const more = flat ? ` To change a size, press it in step 2.${outline ? " The list of the page would start again from the picture, without the answers that you saved." : ""}` : "";
   return put({ ...said, text: said.text + (flat && said.known ? NOT_YET : "") + more, back: flat && outline });
 }

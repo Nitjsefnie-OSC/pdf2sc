@@ -107,6 +107,35 @@ for (const i of [1, 2]) for (const whole of [true, false]) {
   same(read(f, ring, { lines: letter }), [`${cells.join(" | ")}${UNREAD}`], `Ⓜ all as lines behind cell ${i}, its circle ${whole ? "whole" : "as strokes"}`);
 }
 
+// A letter that is smaller than its frame's text, its circle as high as that text (#147), behind the tolerance, a datum and both.
+// `ratio`: the radius of the circle by the size of the letter.
+function small(letter, at, ratio, whole) {
+  const f = frame([SHAPES["⌖"][0], ...["0.1", "A", "B"].map((c, i) => (at.includes(i) ? `${c}      ` : c))]);
+  const drawn = { lines: [], arcs: [], texts: [] };
+  for (const i of at) {
+    const t = f.texts[i];
+    t.text = t.text.trim();
+    t.width = 0.55 * EM * t.text.length;
+    const [x, y, em] = [t.at[0] + t.width + 9, 200 + HIGH / 2, 6 / ratio];
+    drawn.texts.push({ text: letter, at: [x - 0.42 * em, y + 0.36 * em], along: [1, 0], width: 0.84 * em, height: em });
+    if (whole) drawn.arcs.push({ centre: [x, y], radius: 6, from: 0, sweep: 2 * Math.PI, ends: [[x + 6, y], [x + 6, y]], dash: false });
+    else drawn.lines.push(...chain(Array.from({ length: 33 }, (_, k) => [x + 6 * Math.cos((k * Math.PI) / 16), y + 6 * Math.sin((k * Math.PI) / 16)])));
+  }
+  return read(f, drawn);
+}
+for (const whole of [true, false]) for (const at of [[0], [1], [2], [0, 1], [0, 1, 2]]) {
+  const how = `behind ${at.map((i) => i + 1)}, its circle ${whole ? "whole" : "as strokes"}`;
+  const cells = ["0.1", "A", "B"].map((c, i) => (at.includes(i) ? `${c} Ⓜ` : c));
+  for (const ratio of [0.6, 0.95, 1.15, 1.35]) same(small("M", at, ratio, whole), [`⌖ | ${cells.join(" | ")}`], `a small Ⓜ (${ratio}) ${how}`);
+  // Too small for a letter of this circle, or none of the letters that stand in one: a mark.
+  for (const [letter, ratio] of [["M", 1.8], ["R", 0.7], ["R", 1.15]]) {
+    const said = small(letter, at, ratio, whole);
+    if (said.length !== 1 || !said[0].endsWith(UNREAD)) problems.push(`${letter} (${ratio}) ${how}: ${JSON.stringify(said)}`);
+  }
+}
+// A frame that is much longer than its text is high stays one.
+same(read(frame([SHAPES["⌖"][0], ...["Ø0.0500", "A", "B", "C"].map((c) => `${c}        `)])), ["⌖ | Ø0.0500 | A | B | C"], "a long frame");
+
 // Two rows that share the symbol before them: both have it.
 {
   const [a, b] = [frame(["0.1", "A"], 222, 200), frame(["0.05", "B"], 222, 200 + HIGH)];

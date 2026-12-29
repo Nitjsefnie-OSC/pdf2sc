@@ -2,10 +2,9 @@
 //! it: the order stands only here (docs/decisions/201-asked.md).
 //! Provenance: original code. When an answer makes a part, only build/, plate.rs and measured.rs say.
 
-use crate::answers::{ONE_VIEW, has_thickness, missing, thick};
+use crate::answers::{ONE_VIEW, has_thickness, thick};
 use crate::assume::{Taken, take_all, undo};
 use crate::build::Stop;
-use crate::build::given::ANGLE;
 use crate::build::num::sizes_in;
 use crate::build::places::NO_SIZE;
 use crate::build::views::NO_PROJECTION;
@@ -58,9 +57,7 @@ fn thickness_is_enough(file: &mut File, middle: bool) -> bool {
 /// `why`: what stops `assume` on this file. The file is as it was then.
 pub fn first(file: &mut File, why: &Stop, open: &Open) -> First {
     let rule = why.rule.as_str();
-    // A flat part can go by angles, and without a thickness it is not known as one.
-    let is_flat = rule == ONE_VIEW || rule == ANGLE && missing(file).is_ok_and(|m| m.thickness);
-    let is_open = is_flat && !has_thickness(file);
+    let is_open = rule == ONE_VIEW && !has_thickness(file);
     if is_open && (!open.plate || thickness_is_enough(file, open.middle)) {
         return First::Thickness;
     }

@@ -1,6 +1,6 @@
 # 189: The page saves a SolidCraft file
 
-**Status:** proposed in the pull request that adds this file, for [#189](https://github.com/mkinney/pdf2sc/issues/189). **Decided by the maintainer on 2026-12-28:** a hole without a word about its depth, on a part with one view, goes through and is marked "check this:". ([#207](https://github.com/mkinney/pdf2sc/pull/207)) On the same day the owner decided it for two and more views too ([#201](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8157722411)).
+**Status:** on `main` since [#192](https://github.com/mkinney/pdf2sc/pull/192), for [#189](https://github.com/mkinney/pdf2sc/issues/189). What has no link to a decision below was the choice of that pull request. **Decided by the maintainer on 2026-12-28:** a hole without a word about its depth, on a part with one view, goes through and is marked "check this:". ([#207](https://github.com/mkinney/pdf2sc/pull/207)) On the same day the owner decided it for two and more views too ([#201](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8157722411)).
 
 The person drops a PDF, answers what is missing, presses **Save for SolidCraft** and opens the file. No plugin is needed.
 
@@ -58,7 +58,7 @@ The page cannot open a `.sc` again. The answers to its questions are in the part
 
 ## The format
 
-The page writes the format of SolidCraft 0.75.0, `solidcraft/104`: a ZIP with `container.json`, `document.json` and the picture. SolidCraft raises the number with its releases and rewrites older designs when it opens them. The steps from 99 to 104 are about things that we do not write (lofts, sheet metal, split faces and the like). So a newer SolidCraft should open our file, and an older one says that it needs an update.
+The page writes the format of SolidCraft 0.75.0, `solidcraft/104`: a ZIP with `container.json`, `document.json` and the picture. SolidCraft raises the number with its releases and rewrites older designs when it opens them. The steps from 99 to 104 are about things that we do not write (lofts, sheet metal, split faces and the like). So a newer SolidCraft should open our file, and an older one says that it needs an update. **Tried with 0.76.0:** it writes `solidcraft/105`, and opens our 104 with the same volume, box and holes. So the page still writes 104, which 0.75.0 opens too.
 
 "Should" is not a proof, so test_saved.py opens our files with the version that CI installs. When that version is raised and cannot open them, the test fails; when it writes a newer number, the test says so.
 

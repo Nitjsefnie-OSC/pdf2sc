@@ -3,6 +3,7 @@
 //! Provenance: original code, the same rules as tools/roundtrip/rebuild.py of this repository.
 
 use super::all_through::floor_against;
+use super::angles::Angles;
 use super::chamfers::Chamfers;
 use super::corners::{Side, outline, spot};
 use super::cut::cut;
@@ -45,7 +46,7 @@ pub struct Hole {
 /// part with one view.
 pub fn prism<'a>(
     (views, groups): (&'a mut [View], &[Group]),
-    sizes: &'a [Given],
+    (sizes, angles): (&'a [Given], &Angles),
     first: bool,
     hatched: Option<usize>,
     chamfers: &Chamfers,
@@ -185,6 +186,7 @@ pub fn prism<'a>(
     let threads = threaded(views, sizes);
     hidden_too(&part.solver, &part.loops, &floors, &open, &threads)?;
     part.solver.all_reached()?;
+    angles.agree_with(&part.solver, views, sizes, &mut draft)?;
     draft.tolerated = script.tolerated.into_iter().collect();
     draft.steps = script.steps;
     Ok((draft, section))

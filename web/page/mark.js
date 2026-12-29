@@ -129,7 +129,7 @@ export const newKey = () => [...crypto.getRandomValues(new Uint8Array(8))].map((
 function live() {
   const { kind, points, old } = draft;
   const typed = kind === "note" ? {} : parseValue($("value").value, kind, app.work.drawing.unit);
-  const d = { kind, points, value: typed.value ?? null, unit: null, read_by: old?.read_by };
+  const d = { kind, points, text: $("value").value.trim(), value: typed.value ?? null, unit: null, read_by: old?.read_by };
   const { text = "", good = false, bad = false } = compare(d, app.work.drawing) ?? {};
   $("measured").textContent = showOffer(d) ? "" : text;
   $("measured").classList.toggle("good", good);

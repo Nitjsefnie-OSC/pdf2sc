@@ -71,7 +71,7 @@ def by_rays(part, steps=240):
 
 class Parts(unittest.TestCase):
     def test_truth(self):
-        self.assertEqual(set(BY_HAND), set(make.PARTS), "each part has its row above")
+        self.assertEqual(set(BY_HAND), set(make.SINGLE), "each part has its row above")
         for name, (volume, box) in BY_HAND.items():
             part = make.PARTS[name]()
             truth, mm = part.truth(), 25.4 if part.unit == "inch" else 1
@@ -150,7 +150,7 @@ class Sheets(unittest.TestCase):
             folders = [pathlib.Path(folder) / n for n in ("1", "2")]
             for out in folders:
                 for style in make.STYLES:
-                    for part in [p for p in ("bracket", "bushing", "clamp") if make.fits(p, style)][:2]:
+                    for part in [p for p in ("bracket", "bushing", "clamp", "pins", "capped") if make.fits(p, style)][:2]:
                         subprocess.run([sys.executable, str(HERE / "make.py"), part, style, "--seed", "7", "--out", str(out)], check=True,
                                        stdout=subprocess.DEVNULL, env={**os.environ, "PYTHONHASHSEED": out.name})
             first, second = ({p.name: p.read_bytes() for p in out.iterdir()} for out in folders)
@@ -172,6 +172,11 @@ class Sheets(unittest.TestCase):
         """A number is the distance of its points on the paper, or its round is as large."""
         for one in labels["sizes"]:
             k = labels["points_per_unit"] * labels["views"][one["view"]].get("times", 1)
+            if "letter" in one:
+                self.assertIsNone(one["value"])
+                self.assertRegex(one["text"], rf"(^|[ØR]){one['letter']}( |$)")
+                continue
+            drawn = one.get("drawn", one["value"])
             if one["kind"] == "depth":
                 continue
             measures = one["measures"]
@@ -180,11 +185,11 @@ class Sheets(unittest.TestCase):
             else:
                 way = [abs(a - b) / k for a, b in zip(*one["line"])]
                 if one.get("broken"):  # a piece is missing on the paper
-                    self.assertLess(max(way), one["value"] - 0.03 / k, one)
+                    self.assertLess(max(way), drawn - 0.03 / k, one)
                     continue
-                self.assertAlmostEqual(max(way), one["value"], delta=0.03 / k, msg=one)
+                self.assertAlmostEqual(max(way), drawn, delta=0.03 / k, msg=one)
                 points = [abs(a - b) / k for a, b in zip(*measures["points"])]
-                self.assertTrue(any(abs(n - one["value"]) < 0.03 / k for n in points), one)
+                self.assertTrue(any(abs(n - drawn) < 0.03 / k for n in points), one)
             said = re.search(r"(\d*\.?\d+)(?: THRU(?: ALL)?)?(?: BC)?(?: \d (?:PLCS|PLACES)| TYP)?$", one["text"])
             self.assertAlmostEqual(float(said[1]), one["value"], 9, one)
 

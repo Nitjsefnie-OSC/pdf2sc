@@ -15,15 +15,17 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from asides import beside, free  # noqa: E402
+from asides import balloons, beside, free  # noqa: E402
 from cuts import LETTERS, Broken, Cut, Detail, broken, plane, small_size, trace  # noqa: E402
 from drawn import View  # noqa: E402
 from paper import Paper, apart, around, pen  # noqa: E402
-from more_parts import PARTS  # noqa: E402
+from more_parts import PARTS as SINGLE  # noqa: E402
 from raster import picture  # noqa: E402
 from styles import STYLES, Luck, looks, sheet_name  # noqa: E402
 from title import MARGIN, NOTES, Title, fields, frame, notes  # noqa: E402
+from unfit import ASSEMBLIES, CHANGES  # noqa: E402
 
+PARTS = {**SINGLE, **ASSEMBLIES}
 FORMAT = "pdf2sc made-up sheet, 1"
 PAPERS = {"mm": ((842, 595), (1191, 842)), "inch": ((792, 612), (1224, 792))}  # A4 and A3, Letter and Tabloid
 SCALES = {"mm": ((5, "5:1"), (2, "2:1"), (1, "1:1"), (0.5, "1:2")), "inch": ((4, "4:1"), (2, "2:1"), (1, "1:1"), (0.5, "1:2"), (0.25, "1:4"))}
@@ -55,8 +57,8 @@ NEEDS = {"section": lambda part: part.section, "detail": small_size, "broken": b
 
 
 def fits(part, style):
-    """Can this part have this style? A solid pin has no section, and a washer is not long."""
-    return all(need(PARTS[part]()) for name, need in NEEDS.items() if STYLES[style].get(name))
+    """Can this part have this style? A solid pin has no section, and a washer is not long. An assembly has a style of its own."""
+    return bool(PARTS[part]().items) == STYLES[style].get("assembly", False) and all(need(PARTS[part]()) for name, need in NEEDS.items() if STYLES[style].get(name))
 
 
 def one_view(s, part, look, name, asked, k, letter):
@@ -92,6 +94,8 @@ def attempt(part, look, words, paper, scale, name):
         views[n].draw()
         if views[n] is host:
             trace(host, cut, letter)
+        if part.items and n == "front":
+            balloons(views[n])
         return not small or views[n] is not parent or zoom.mark(parent)
 
     for n in names:
@@ -139,12 +143,17 @@ def sheet(part, style, seed=0):
     look, made = looks(style, Luck(words)), PARTS[part]()
     if not fits(part, style):
         raise ValueError(f"{part}: this part has nothing for the style {style}")
+    truth, must_ask = made.truth(), "it shows several parts put together" if made.items else None
+    if look["wrong"]:
+        made, must_ask = CHANGES[look["wrong"]](made, Luck(f"{words}/wrong"))
+    if made.table:  # there is no one part
+        truth = {name: truth[name] for name in ("title", "unit")}
     for paper in PAPERS[made.unit]:
         for scale in SCALES[made.unit]:
             if scale[0] < 1 and paper == PAPERS[made.unit][0]:
                 continue  # larger paper before a smaller scale
             if s := attempt(made, look, words, paper, scale, {"part": part, "style": style, "seed": seed}):
-                return s, made.truth()
+                return s, {**truth, **({"must_ask": must_ask} if must_ask else {})}
     raise ValueError(f"{words}: no paper has room for it")
 
 

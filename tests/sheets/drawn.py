@@ -156,7 +156,7 @@ class View:
         return round(abs(dot(one.a, along) - dot(one.b, along)), 6)
 
     def words(self, one):
-        return (DIA if one.round else "") + number(self.value(one), self.part.unit, self.look)
+        return (DIA if one.round else "") + (one.letter or number(self.value(one) if one.said is None else one.said, self.part.unit, self.look))
 
     def long(self, one):
         """A dimension beside the view: two extension lines, a line with arrows, and the number."""
@@ -209,7 +209,7 @@ class View:
         else:
             x, y, turn = at - off + CAP / 2 * size, m - long / 2, 90
         put = s.put(x, y, words, turn=turn)
-        s.is_size(words, value, "diameter" if one.round else "length", put, {"points": [s.shown(*p), s.shown(*q)]}, [turned(a, at), turned(b, at)], turn=turn, broken=self.is_broken(one))
+        s.is_size(words, value, "diameter" if one.round else "length", put, {"points": [s.shown(*p), s.shown(*q)]}, [turned(a, at), turned(b, at)], turn=turn, broken=self.is_broken(one), said=one.said, letter=one.letter)
 
     def round(self, one, rows, nth):
         """A leader from the round to a place above the view, and its words there. `rows`: dimension lines above the view."""
@@ -220,7 +220,7 @@ class View:
         sign = 1 if one.way == "right" else -1
         half = half_round(rod)  # it has a radius
         value = rod.d / 2 if half else rod.d
-        words = ("R" if half else DIA) + number(value, unit, look) + (f" {look['through']}" if one.through else "") + (f" {one.note}" if one.note else "")
+        words = ("R" if half else DIA) + (one.letter or number(value, unit, look)) + (f" {look['through']}" if one.through else "") + (f" {one.note}" if one.note else "")
         if one.count > 1:
             words = f"{one.count}X {words}" if look["count"] == "4X" else f"{words} {look['count'].replace('4', str(one.count))}"
         lines = [[words, *([f"{DEEP} {number(rod.b - rod.a, unit, look)}"] if one.deep else [])]]
@@ -251,7 +251,7 @@ class View:
                 if i == 0 and j:
                     s.is_size(words, rod.b - rod.a, "depth", put, rounds)
                 elif i == 0:
-                    s.is_size(words, value, "radius" if half else "diameter", put, rounds, count=one.count)
+                    s.is_size(words, value, "radius" if half else "diameter", put, rounds, count=one.count, letter=one.letter)
                 else:
                     wider = {"circle": [*s.shown(x, y), round(one.wide.d / 2 * self.k, 2)]}
                     s.is_size(words, *((one.wide.d, "diameter") if j == 0 else (one.wide.b - one.wide.a, "depth")), put, wider)

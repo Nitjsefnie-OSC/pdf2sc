@@ -55,6 +55,8 @@ BASE = {
     "picture": None, "dpi": 150, "tilt": (-1.1, 1.1), "pull": (-0.004, 0.004), "soft": (1.2, 2.0),
     # A colour in all faces of the views, and how the sheet says how many holes are alike.
     "filled": None, "count": "4X",
+    # Why no part may come from the sheet (unfit.py): the name of what is changed; or it shows an assembly.
+    "wrong": None, "assembly": False,
 }
 
 # What a sheet needs that becomes a picture: raster.py paints lines and shapes, no text and no dashes of the PDF.
@@ -83,6 +85,10 @@ STYLES = {
     "broken": {"about": "a piece of a long view is left out, so that some sizes are longer than their lines", "broken": True},
     "filled": {"about": "the faces of the views are painted in a light colour", "filled": [(0.88, 0.88, 0.88), (0.82, 0.9, 1), (1, 0.95, 0.78), (0.72, 0.76, 0.8)]},
     "count": {"about": "the number of holes stands behind the size, as 4 PLCS, or there is only TYP", "count": ["4 PLCS", "4 PLACES", "TYP"]},
+    "missing": {"about": "one size is not on the sheet: no part without a question", "wrong": "missing"},
+    "contradicting": {"about": "two sizes do not agree: no part without a question", "wrong": "contradicting"},
+    "table": {"about": "two sizes are letters, and a table has their numbers for three parts: no part without a question", "wrong": "lettered", "asides": ("table",)},
+    "assembly": {"about": "several parts put together, with numbers in circles and a list: no part without a question", "assembly": True, "asides": ("table",)},
     "screenshot": {"about": "a clean picture of the screen, a PNG and no PDF", "picture": "screen", "dpi": [110, 130, 150, 200], **PAINTED},
     "scan": {"about": "a rough scan of the same sheet as in screenshot: a PDF that holds only a picture, turned a little, with noise and dust", "same": "screenshot",
              "picture": ["grey", "grey", "two"], "dpi": [150, 150, 200, 200], **PAINTED},

@@ -25,6 +25,8 @@ pub struct Plate {
     pub bounds: Bounds,
     /// How thick it is in mm, when a size says it. The person says whether that is right.
     pub thick: Option<f64>,
+    /// What the views of its edge say of it in mm, each number once.
+    pub beside: Vec<f64>,
     /// With a yes there is a part. Else a length is still missing, and that is the next question.
     pub whole: bool,
     /// All other views show only the edge of such a plate.
@@ -68,10 +70,13 @@ pub fn plate_of(file: &mut File, middle: bool) -> Option<Plate> {
             continue;
         }
         let (beside, edges_only) = chosen.thick_beside(file, &sizes, middle_of);
+        // Two numbers contradict each other.
+        let one = Some(&beside).filter(|b| b.len() == 1).map(|b| b[0]);
         let plate = Plate {
             at: turn.back(middle_of),
             bounds,
-            thick: own.or(beside),
+            thick: own.or(one),
+            beside,
             whole: true,
             edges_only,
         };

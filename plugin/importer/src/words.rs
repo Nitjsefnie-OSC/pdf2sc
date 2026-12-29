@@ -71,7 +71,7 @@ pub fn plain(rule: &str) -> (String, Next) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::report::ROW;
+    use crate::points::ROW;
     use std::collections::BTreeSet;
 
     #[test]

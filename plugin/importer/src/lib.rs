@@ -37,6 +37,7 @@ mod one_plate;
 mod one_plate_tests;
 mod part;
 mod path;
+mod points;
 mod report;
 mod rows;
 #[cfg(test)]
@@ -237,6 +238,8 @@ pub fn open(
                 let said = report::Said::new(&read);
                 built(read, &|more| whole(more, None), host).map(|made| (said, made))
             });
+            let its = made.as_ref().ok().map(|(_, (_, built))| built);
+            report.typed.extend(want.answers.despite_unused(its));
             match made {
                 Ok((said, (with, built))) => {
                     report.part(&said, &built);

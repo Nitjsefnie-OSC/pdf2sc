@@ -33,7 +33,7 @@ use super::turned::{hatching, turned, turned_roles, turned_view, without_marks};
 use super::unplaced::placed;
 use super::unseen::no_word_against;
 use super::unused::{each_depth_used, left_out};
-use super::views::Chosen;
+use super::views::{Chosen, NO_PROJECTION};
 use super::which_end::{Ends, the_one_that_fits};
 use super::{Given, Res, Stop, stop};
 use crate::file::{File, Kind, Projection, Unit};
@@ -341,7 +341,7 @@ pub fn plan_with(file: &File, which: Which) -> Res<Plan> {
 }
 
 fn of_chosen(file: &File, chosen: &Chosen, which: Which) -> Res<Plan> {
-    let not_named = || stop("the sheet does not name its projection", "");
+    let not_named = || stop(NO_PROJECTION, "");
     let ways = || [false, true].map(|first| drawn(file, chosen, first, which));
     match *file.drawing.projection {
         Some(p) => drawn(file, chosen, p == Projection::First, which),

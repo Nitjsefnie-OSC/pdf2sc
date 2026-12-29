@@ -1,7 +1,7 @@
 //! What stands on the sheet and is not in the part is in the report, with the part and with "Review first": the shop sheet with
 //! one text or line more. With SolidCraft itself: ci/test_import.py. Original code.
 
-use crate::report::ROW;
+use crate::points::ROW;
 use crate::tests::{MODEL, REVIEW, StandIn, built_from, sheet};
 use crate::{Want, open};
 use serde_json::Value;

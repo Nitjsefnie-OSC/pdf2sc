@@ -4,8 +4,10 @@
 
 use crate::answers::{Answers, answered};
 use crate::answers_tests::common::sheet::{Drawing, angle};
+use crate::answers_tests::said;
 use crate::part::{Built, ODD, Why, part};
 use crate::sizes::Read;
+use crate::tests::StandIn;
 use pdf2sc_plugin::file::read;
 
 fn made(d: &Drawing, despite: bool) -> Result<Built, Why> {
@@ -48,9 +50,9 @@ fn a_line_too_many_is_named_and_only_a_yes_builds_the_part() {
     let built = made(&d, true).map_err(|w| w.about).expect("a part");
     assert!((built.solid.volume() / VOLUME - 1.0).abs() < 1e-6);
     assert!(
-        built.not.iter().any(|n| is.starts_with(n)),
+        built.odd.as_ref().is_some_and(|n| is.starts_with(n)),
         "{:?}",
-        built.not
+        built.odd
     );
     assert_eq!(asked(&built).len(), 1, "{:?}", built.params.checks);
     assert!(asked(&built)[0].starts_with("Check 6 mm"));
@@ -72,4 +74,42 @@ fn a_yes_changes_nothing_when_more_is_wrong_or_all_fits() {
     let good = made(&angle(true, &[6.0], &[34.0]), true);
     let good = good.map_err(|w| w.about).expect("a part");
     assert!(good.not.is_empty() && good.params.checks.is_empty());
+}
+
+/// SolidCraft can fill in the tick of the last drawing. So the line is the first thing to read, and a tick without use is said.
+#[test]
+fn the_line_is_the_first_row_and_a_tick_without_use_has_one() {
+    let open = |d: &Drawing| {
+        let mut file = d.file();
+        for size in file["dimensions"].as_array_mut().expect("sizes") {
+            size["confirmed"] = true.into();
+        }
+        let bytes = file.to_string().into_bytes();
+        let solid = made(d, true).ok().map(|b| b.solid);
+        let mut host = solid.as_ref().map(StandIn::new).unwrap_or_default();
+        let out = crate::saved::open(&bytes, "{\"despite\": true}", &mut host).expect("opened");
+        let items = out.report["items"].as_array().expect("rows").clone();
+        (items, said(&out.design, &out.report).2)
+    };
+    let not_used = |rows: &[String]| {
+        let row = "\"Build it all the same\" is ticked, and was not used";
+        rows.iter().any(|r| r == row)
+    };
+    let (items, rows) = open(&angle(false, &[6.0], &[]));
+    assert!(
+        rows[0].starts_with("One line does not fit the others: "),
+        "{rows:#?}"
+    );
+    let behind = items[0]["message"].as_str().expect("a text");
+    assert!(
+        behind.contains("left over from another drawing"),
+        "{behind}"
+    );
+    assert_eq!(items[0]["severity"], "dropped");
+    assert!(!not_used(&rows), "{rows:#?}");
+    // All fits, or more than one line is wrong.
+    for d in [angle(true, &[6.0], &[34.0]), angle(false, &[6.0], &[6.0])] {
+        let (_, rows) = open(&d);
+        assert!(not_used(&rows), "{rows:#?}");
+    }
 }

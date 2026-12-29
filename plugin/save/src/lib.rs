@@ -247,7 +247,8 @@ pub fn ready(
         _ => (1.0, "mm", 3),
     };
     let long = READ.map(|k| tidy((high[k] - low[k]) / by, digits).to_string());
-    let not = built.not.iter().filter(|t| !of_the_sheet(t));
+    let not = built.odd.iter().chain(&built.not);
+    let not = not.filter(|t| !of_the_sheet(t));
     let not = not.cloned().collect();
     Ok(Ready {
         measures: format!("{} {sign}", long.join(" x ")),

@@ -2,8 +2,9 @@
 //! is drawn many times is walked through each time. This goes the same way, but it only counts, and stops at a limit.
 //! Provenance: original code on the public interface of hayro-syntax (MIT or Apache-2.0).
 
-use crate::packed::length;
-use crate::unpack::TooLong;
+use crate::packed::measure;
+use crate::unpack::MOST_WORK;
+use crate::unpack::Unmeasured::{self, TooLong};
 use hayro_interpret::hayro_syntax::content::TypedIter;
 use hayro_interpret::hayro_syntax::content::ops::TypedInstruction;
 use hayro_interpret::hayro_syntax::object::dict::keys::{
@@ -11,6 +12,7 @@ use hayro_interpret::hayro_syntax::object::dict::keys::{
 };
 use hayro_interpret::hayro_syntax::object::{Array, Dict, Name, Object, Rect, Stream};
 use hayro_interpret::hayro_syntax::page::{Page, Resources};
+use std::borrow::Cow;
 
 /// All that is drawn, unpacked, with each form as often as it is drawn.
 const MOST_BYTES: usize = 64 << 20;
@@ -26,25 +28,26 @@ const END: &[u8] = b"\npdf2sc-end";
 struct Left {
     bytes: usize,
     calls: usize,
+    /// What the filters read and give on the way, which can be much more than what is drawn.
+    work: usize,
     /// Something that is drawn is damaged, and hayro leaves out all that comes behind the damage.
     damaged: bool,
 }
 
 /// Whether the page is damaged, so that a part of it is missing when hayro reads or paints it.
-pub fn check(page: &Page<'_>) -> Result<bool, TooLong> {
+pub fn check(page: &Page<'_>) -> Result<bool, Unmeasured> {
     let mut left = Left {
         bytes: MOST_BYTES,
         calls: MOST_CALLS,
+        work: MOST_WORK,
         damaged: false,
     };
     // Before `page_stream`, which unpacks them all.
     if let Some(one) = page.raw().get::<Stream<'_>>(CONTENTS) {
         left.take(&one)?;
     } else if let Some(several) = page.raw().get::<Array<'_>>(CONTENTS) {
-        for one in several.iter::<Object<'_>>() {
-            if let Object::Stream(one) = one {
-                left.take(&one)?;
-            }
+        for one in several.filter_iter::<Stream<'_>>() {
+            left.take(&one)?;
         }
     }
     let resources = page.resources();
@@ -76,10 +79,15 @@ fn appearance<'a>(comment: &Dict<'a>) -> Option<Stream<'a>> {
 }
 
 impl Left {
-    fn take(&mut self, stream: &Stream<'_>) -> Result<(), TooLong> {
+    /// hayro leaves out what it cannot unpack, and all that comes behind a damaged place in packed data.
+    fn take<'a>(&mut self, stream: &Stream<'a>) -> Result<Option<Cow<'a, [u8]>>, Unmeasured> {
         self.calls = self.calls.checked_sub(1).ok_or(TooLong)?;
-        self.bytes -= length(stream, self.bytes)?;
-        Ok(())
+        let found = measure(stream, self.bytes)?;
+        self.bytes -= found.long;
+        self.work = self.work.checked_sub(found.work).ok_or(TooLong)?;
+        let content = stream.decoded_data().ok();
+        self.damaged |= !found.whole || content.is_none();
+        Ok(content)
     }
 
     fn walk(
@@ -87,7 +95,7 @@ impl Left {
         content: &[u8],
         resources: &Resources<'_>,
         deep: usize,
-    ) -> Result<(), TooLong> {
+    ) -> Result<(), Unmeasured> {
         let content = [content, END].concat();
         let mut ops = TypedIter::new(&content);
         let mut ended = false;
@@ -128,12 +136,11 @@ impl Left {
         form: &Stream<'_>,
         outside: &Resources<'_>,
         deep: usize,
-    ) -> Result<(), TooLong> {
+    ) -> Result<(), Unmeasured> {
         if deep >= DEEPEST {
             return Ok(());
         }
-        self.take(form)?;
-        let Ok(content) = form.decoded_data() else {
+        let Some(content) = self.take(form)? else {
             return Ok(());
         };
         match form.dict().get::<Dict<'_>>(RESOURCES) {
@@ -148,11 +155,11 @@ impl Left {
         name: Option<&Name<'_>>,
         resources: &Resources<'_>,
         deep: usize,
-    ) -> Result<(), TooLong> {
+    ) -> Result<(), Unmeasured> {
         let Some(Object::Stream(pattern)) = name.and_then(|n| resources.get_pattern(n)) else {
             return Ok(());
         };
-        let before = (self.bytes, self.calls);
+        let before = (self.bytes, self.calls, self.work);
         self.form(&pattern, resources, deep)?;
         let dict = pattern.dict();
         let tiles = |long: f64, step: &[u8]| match dict.get::<f64>(step) {
@@ -168,6 +175,7 @@ impl Left {
             };
             self.bytes = again(before.0, self.bytes)?;
             self.calls = again(before.1, self.calls)?;
+            self.work = again(before.2, self.work)?;
         }
         Ok(())
     }

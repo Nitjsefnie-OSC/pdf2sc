@@ -2,7 +2,8 @@
 //! Provenance: original code after ISO 32000-1, 7.3.8 and 7.4, on the public interface of hayro-syntax (MIT or
 //! Apache-2.0).
 
-use crate::unpack::{MOST_UNPACKED, TooLong, inflate, through};
+use crate::unpack::Unmeasured::{self, TooLong, Unclear};
+use crate::unpack::{MOST_UNPACKED, MOST_WORK, Measured, through};
 use hayro_interpret::hayro_syntax::Filter;
 use hayro_interpret::hayro_syntax::object::dict::keys::{
     DECODE_PARMS, DP, F, FILTER, LENGTH, PREDICTOR,
@@ -10,6 +11,7 @@ use hayro_interpret::hayro_syntax::object::dict::keys::{
 use hayro_interpret::hayro_syntax::object::{
     Array, Dict, FromBytes, MaybeRef, Name, Object, Stream,
 };
+use std::collections::BTreeSet;
 
 /// Its name in a file, as hayro knows it. One that hayro does not know is passed over.
 fn filter(name: &Name<'_>) -> Option<Filter> {
@@ -46,11 +48,13 @@ fn is_changed(dict: &Dict<'_>, i: usize) -> bool {
     })
 }
 
-/// The filters of a part in their order, each with whether it has a predictor.
+/// The filters of a part in their order, each with whether it has a predictor. hayro looks at the entries in this order too: when
+/// it does not know the filter that one of them names, it goes on to the next.
 fn row(dict: &Dict<'_>) -> Vec<(Filter, bool)> {
     let keys = [F, FILTER];
-    if let Some(one) = keys.iter().find_map(|k| dict.get::<Name<'_>>(k)) {
-        return filter(&one).map(|f| (f, false)).into_iter().collect();
+    let name = keys.iter().find_map(|k| dict.get::<Name<'_>>(k));
+    if let Some(one) = name.and_then(|name| filter(&name)) {
+        return vec![(one, false)];
     }
     let Some(all) = keys.iter().find_map(|k| dict.get::<Array<'_>>(k)) else {
         return Vec::new();
@@ -61,9 +65,14 @@ fn row(dict: &Dict<'_>) -> Vec<(Filter, bool)> {
         .collect()
 }
 
-/// How long the packed data of a stream becomes, if that is not more than `room`.
-pub fn length(stream: &Stream<'_>, room: usize) -> Result<usize, TooLong> {
-    through(&stream.raw_data(), &row(stream.dict()), room).map(|(long, _)| long)
+/// What becomes of the packed data of a stream, if that is not longer than `room`.
+pub fn measure(stream: &Stream<'_>, room: usize) -> Result<Measured, Unmeasured> {
+    let row = row(stream.dict());
+    // hayro has the last word on which filters these are.
+    if row.iter().map(|(f, _)| *f).ne(stream.filters()) {
+        return Err(Unclear);
+    }
+    through(&stream.raw_data(), &row, room)
 }
 
 /// Does the entry stand in an object of its own, or a piece of it?
@@ -133,60 +142,115 @@ fn places<'a>(file: &'a [u8], word: &'a [u8]) -> impl Iterator<Item = usize> + '
         .map(|(at, _)| at)
 }
 
+/// The budget for the whole file.
+struct Left {
+    /// Each byte is read about once. More than that is a file whose parts stand inside of each other.
+    bytes: usize,
+    work: usize,
+}
+
+impl Left {
+    fn take(&mut self, read: usize) -> Result<(), Unmeasured> {
+        self.bytes = self.bytes.checked_sub(read).ok_or(TooLong)?;
+        Ok(())
+    }
+
+    /// The dictionary that begins at `at`, when a part stands behind it, and where the data of that begin.
+    fn dictionary<'a>(
+        &mut self,
+        file: &'a [u8],
+        at: usize,
+    ) -> Result<Option<(Dict<'a>, usize)>, Unmeasured> {
+        let Some(dict) = Dict::from_bytes(&file[at..]) else {
+            self.take(file.len() - at)?;
+            return Ok(None);
+        };
+        let after = next(file, at + dict.data().len());
+        self.take(after - at)?;
+        Ok(data_at(file, after).map(|data| (dict, data)))
+    }
+
+    /// Measures the part whose data begin at `data`.
+    fn part(&mut self, file: &[u8], dict: &Dict<'_>, data: usize) -> Result<(), Unmeasured> {
+        // hayro looks these up in other objects, and which ones these are is known only when the file is open.
+        if is_elsewhere(dict, F) || is_elsewhere(dict, FILTER) {
+            return Err(Unclear);
+        }
+        let rest = &file[data..];
+        let part = if is_elsewhere(dict, LENGTH) {
+            rest
+        } else if let Some(long) = long(rest, dict) {
+            &rest[..long]
+        } else {
+            return self.take(rest.len());
+        };
+        let found = through(part, &row(dict), MOST_UNPACKED)?;
+        self.work = self.work.checked_sub(found.work).ok_or(TooLong)?;
+        let read = if part.len() < rest.len() {
+            part.len()
+        } else {
+            found.read
+        };
+        self.take(128 + read)
+    }
+}
+
 /// Measures all parts of a file before anything else reads it: the table of the objects and whole groups of objects can be
 /// packed too, and hayro unpacks them while it opens the file. Such a part need not say what it is, so none is left out.
-pub fn check(file: &[u8]) -> Result<(), TooLong> {
-    // Each part is read once. More than that is a file whose parts stand inside of each other.
-    let mut left = 2 * file.len() + (1 << 20);
-    let mut take = |read: usize| -> Result<(), TooLong> {
-        left = left.checked_sub(read).ok_or(TooLong)?;
-        Ok(())
+pub fn check(file: &[u8]) -> Result<(), Unmeasured> {
+    let mut left = Left {
+        bytes: 2 * file.len() + (1 << 20),
+        work: MOST_WORK,
     };
-    let mut measured = Vec::new();
+    // Where the data of the parts behind a number begin.
+    let mut known = BTreeSet::new();
     for at in places(file, b"obj") {
         let start = next(file, at + 3);
-        take(start - at)?;
+        left.take(start - at)?;
         if !file[start..].starts_with(b"<<") {
             continue;
         }
-        let Some(dict) = Dict::from_bytes(&file[start..]) else {
-            take(file.len() - start)?;
-            continue;
-        };
-        let after = next(file, start + dict.data().len());
-        take(after - start)?;
-        let Some(data) = data_at(file, after) else {
-            continue;
-        };
-        // hayro looks these up in other objects. That is not possible yet, and no program writes them like this.
-        if is_elsewhere(&dict, F) || is_elsewhere(&dict, FILTER) {
-            return Err(TooLong);
+        if let Some((dict, data)) = left.dictionary(file, start)? {
+            left.part(file, &dict, data)?;
+            known.insert(data);
         }
-        let rest = &file[data..];
-        let part = if is_elsewhere(&dict, LENGTH) {
-            rest
-        } else if let Some(long) = long(rest, &dict) {
-            &rest[..long]
-        } else {
-            take(rest.len())?;
-            continue;
-        };
-        let (_, read) = through(part, &row(&dict), MOST_UNPACKED)?;
-        take(
-            128 + if part.len() < rest.len() {
-                part.len()
-            } else {
-                read
-            },
-        )?;
-        measured.push(data);
     }
-    // While hayro mends a damaged file, it takes a part without a number too.
-    for data in places(file, b"stream").filter_map(|at| data_at(file, at)) {
-        if measured.binary_search(&data).is_err() {
-            let (_, read) = inflate(&file[data..], MOST_UNPACKED, |_| ())?;
-            take(read + 128)?;
+    // While hayro mends a damaged file, it takes a part without a number too. Such a file is rare, so only then each
+    // dictionary is looked at.
+    let mut loose = false;
+    for at in places(file, b">>") {
+        let after = next(file, at + 2);
+        left.take(after - at - 2)?;
+        loose |= data_at(file, after).is_some_and(|data| !known.contains(&data));
+    }
+    if loose {
+        for at in places(file, b"<<") {
+            if let Some((dict, data)) = left.dictionary(file, at)?
+                && !known.contains(&data)
+            {
+                left.part(file, &dict, data)?;
+            }
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The first filter gives little and the second one a lot: all of it counts for the whole file.
+    #[test]
+    fn what_each_filter_gives_counts() {
+        // 300 bytes as three runs, written in hexadecimal digits.
+        let part = b"<< /Filter [/AHx /RL] >>\nstream\n9d209d209d2080>\nendstream";
+        let check = |work| {
+            let mut left = Left { bytes: 1000, work };
+            let (dict, data) = left.dictionary(part, 0)?.expect("a part");
+            left.part(part, &dict, data).map(|()| left.work)
+        };
+        // 14 digits are read, 7 bytes come out, 6 of them are read, and 300 come out.
+        assert_eq!(check(327), Ok(0));
+        assert_eq!(check(326), Err(TooLong));
+    }
 }

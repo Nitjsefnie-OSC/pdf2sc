@@ -50,6 +50,8 @@ pub enum Refusal {
     PageSize,
     TooMuch,
     TooLong,
+    /// Nobody can say before how long a part of it becomes.
+    Unclear,
     Picture,
     Empty,
     /// The lines and texts are there, but no size is looked for.
@@ -67,7 +69,12 @@ impl fmt::Display for Refusal {
             Self::NoPage => "it has no page",
             Self::PageSize => "its page has no size that can be used",
             Self::TooMuch => "the page has more lines or texts than a drawing of one part",
-            Self::TooLong => "a part of it is longer than 256 MB when it is unpacked",
+            Self::TooLong => {
+                "a part of it is longer than 256 MB when it is unpacked, or its parts together take too long"
+            }
+            Self::Unclear => {
+                "it does not say plainly how a part of it is packed. Save it again with another program, and open that"
+            }
             Self::Picture => {
                 "the page is a scan or a photo. Only a PDF that a CAD program saved can be opened so far"
             }
@@ -78,6 +85,15 @@ impl fmt::Display for Refusal {
 }
 
 impl std::error::Error for Refusal {}
+
+impl From<unpack::Unmeasured> for Refusal {
+    fn from(why: unpack::Unmeasured) -> Self {
+        match why {
+            unpack::Unmeasured::TooLong => Self::TooLong,
+            unpack::Unmeasured::Unclear => Self::Unclear,
+        }
+    }
+}
 
 /// How many points of 1/72 inch one unit of the page is; `None` when what the page says is no such number.
 fn unit(page: &PdfPage<'_>) -> Option<f32> {
@@ -98,14 +114,16 @@ impl Drawing {
         if bytes.len() as u64 > MOST_BYTES {
             return Err(Refusal::TooLarge);
         }
-        packed::check(&bytes).map_err(|_| Refusal::TooLong)?;
+        packed::check(&bytes)?;
         let pdf = Pdf::new(bytes).map_err(|why| match why {
             LoadPdfError::Decryption(_) => Refusal::Password,
             LoadPdfError::Invalid => Refusal::NoPdf,
         })?;
+        let mut work = unpack::MOST_WORK;
         for object in pdf.objects() {
             if let Object::Stream(part) = object {
-                packed::length(&part, unpack::MOST_UNPACKED).map_err(|_| Refusal::TooLong)?;
+                let found = packed::measure(&part, unpack::MOST_UNPACKED)?;
+                work = work.checked_sub(found.work).ok_or(Refusal::TooLong)?;
             }
         }
         Ok(Self { pdf })

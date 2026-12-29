@@ -101,7 +101,7 @@ fn a_predictor_between_two_filters() {
     let twice = |megabytes| packed(&in_rows(&spaces(megabytes), 100));
     let row = |of: &str| format!("/FlateDecode /FlateDecode] /DecodeParms [null {of}]");
     let first = row("<< /Predictor 15 /Columns 100 >> null");
-    assert_eq!(open(&first, &twice(2)), Some(Refusal::TooLong));
+    assert_eq!(open(&first, &twice(2)), Some(Refusal::Unclear));
     let last = row("null << /Predictor 15 /Columns 100 >>");
     assert_eq!(open(&last, &packed(&spaces(2))), None);
     let none = row("<< /Predictor 1 >> null");
@@ -160,7 +160,7 @@ fn filters_that_stand_in_another_object() {
         lines(out)
     };
     assert_eq!(file("/Type /ObjStm /Filter [/AHx /Fl]"), Ok(1));
-    assert_eq!(file("/Type /ObjStm /Filter 7 0 R"), Err(Refusal::TooLong));
+    assert_eq!(file("/Type /ObjStm /Filter 7 0 R"), Err(Refusal::Unclear));
     let mut sheet = with("");
     sheet
         .more

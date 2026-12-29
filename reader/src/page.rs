@@ -92,12 +92,6 @@ fn pen(props: &StrokeProps, transform: Affine) -> Pen {
     }
 }
 
-/// About how many lines a run counts for: a curve has eight steps.
-fn lines_of(run: &Run) -> usize {
-    let bent = run.bent.iter().filter(|b| **b).count();
-    run.bent.len() - bent + bent.div_ceil(8)
-}
-
 /// Nobody sees what is painted with a color that lets all through.
 fn is_clear(paint: &Paint<'_>) -> bool {
     matches!(paint, Paint::Color(c) if c.to_rgba().to_rgba8()[3] == 0)
@@ -216,9 +210,9 @@ impl Page {
             if let Some(pen) = pen {
                 // A line on the edge is seen with half of its width.
                 let half = pen.width / 2.0 + 0.01;
-                let mut left = lines_of(&run);
+                let mut left = run.lines();
                 for piece in clip::seen(&run, clip.inflate(half, half)) {
-                    left = left.saturating_sub(lines_of(&piece));
+                    left = left.saturating_sub(piece.lines());
                     self.stroke(piece, pen.clone());
                     drawn = true;
                 }
@@ -294,11 +288,15 @@ impl<'a> Device<'a> for Page {
         let before = self.filled.take();
         if matches!(mode, DrawMode::Stroke(_))
             && let Some((at, letters, fill)) = before
-            && first.is_some_and(|f| (f.0, f.1) == (at, letters) && fill <= whole)
+            && first.is_some_and(|f| (f.0, f.1) == (at, letters))
         {
-            return;
+            if fill <= whole {
+                return;
+            }
+            self.rows.forget();
         }
-        if matches!(mode, DrawMode::Fill(_)) {
+        let is_fill = matches!(mode, DrawMode::Fill(_));
+        if is_fill {
             self.filled = first;
         }
         for glyph in run.glyphs() {
@@ -335,7 +333,11 @@ impl<'a> Device<'a> for Page {
                 continue;
             }
             let sight = whole.max(letter.through(self.clip()));
-            self.rows.add(letter, sight);
+            if is_fill && whole == Sight::Hidden {
+                self.rows.hold(letter);
+            } else {
+                self.rows.add(letter, sight);
+            }
         }
         self.too_much = self.is_too_much();
     }

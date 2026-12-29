@@ -233,7 +233,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             (draft.map_err(lacks)?, section)
         }
         None => {
-            assumed.extend(level(&mut views, &all));
+            assumed.extend(level(&mut views, &all, file));
             across(&views, groups, &mut all.used);
             let told;
             let lacks = |why| with_lack(why, file, turn, &views, &all, None);

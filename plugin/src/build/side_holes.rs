@@ -3,14 +3,16 @@
 //! its place comes from sizes, or is a question.
 //! Provenance: original code; plane geometry.
 
+use super::alike::by_typ;
 use super::given::Sizes;
-use super::look_thread::shown_as;
+use super::look_thread::{EITHER, shown_as, with_size};
 use super::outer::outer_loop;
 use super::page::{Group, P, View, circle, near};
 use super::round_sizes::ONE_OF_MORE;
 pub use super::side_drill::{SIDE_ONLY, SideHole, SideWall};
 use super::side_walls::{
-    Ctx, along_axis, near_circle, pairs_in, points_to_dashed, resolve_pairs, side_pointed,
+    Ctx, along_axis, leads_to_circle, near_circle, pairs_in, points_to_dashed, resolve_pairs,
+    side_pointed,
 };
 use super::sides::{roles, runs, toward};
 use super::threads::Thread;
@@ -142,6 +144,14 @@ fn check_match(
     Err(stop(none, &format!("{{{size}}}, {count} times")))
 }
 
+/// What is said when nothing but its size gives a note or a diameter to these holes.
+fn only_fit(name: &str, holes: usize) -> String {
+    let what = if holes > 1 { "holes" } else { "hole" };
+    format!(
+        "{name} belongs to the only {what} without a size that it fits, seen only from the side: the drawing does not say which one it is for"
+    )
+}
+
 fn has_circle(
     views: &[View],
     used: &[Given],
@@ -249,6 +259,12 @@ fn find(views: &[View], groups: &[Group], sizes: &Sizes, scale: Option<f64>) -> 
             s.typical,
             "a size without a place on the drawing",
         )?;
+        if at_c.is_none() {
+            out.told.push(only_fit(&s.name(), chosen.holes.len()));
+        }
+        if chosen.holes.len() > s.count as usize {
+            out.told.push(by_typ(&s.name(), chosen.holes.len()));
+        }
         out.used_diameters.insert(s.size);
         out.holes.extend(chosen.holes.iter().cloned());
     }
@@ -257,9 +273,12 @@ fn find(views: &[View], groups: &[Group], sizes: &Sizes, scale: Option<f64>) -> 
             format!("{{{}}}", note.size),
             near_circle(views, &note.points),
         );
+        // Where a view looks along the dashed lines, the hole is the one of its circle.
+        let [unseen, shown] = points_to_dashed(&ctx, &note.points);
+        let side_only = unseen && !shown && !on_circle;
         let tap = match &note.thread {
             Thread::Outside => continue,
-            Thread::Open(rule, word) if !on_circle && points_to_dashed(&ctx, &note.points) => {
+            Thread::Open(rule, word) if side_only => {
                 return Err(stop(rule, &format!("{word}, {name}")));
             }
             Thread::Open(..) | Thread::NoDrill(..) => continue,
@@ -286,11 +305,16 @@ fn find(views: &[View], groups: &[Group], sizes: &Sizes, scale: Option<f64>) -> 
                 return Err(stop(WHICH_ROUND, &name));
             }
             [] if !matches.is_empty() && !has_c => &matches[0],
-            [] if !on_circle && points_to_dashed(&ctx, &note.points) => {
-                return Err(stop(SIDE_ONLY, &name));
-            }
+            [] if side_only => return Err(stop(SIDE_ONLY, &name)),
             [] => continue,
         };
+        // A note that points at a circle too, or at nothing, can be the one of a hole that has its size.
+        let to_circle = leads_to_circle(&ctx, &note.points);
+        let sure = !pointed.is_empty() && !shown && !to_circle;
+        let sized = with_size(&sizes.used, note, tap).filter(|_| !sure);
+        if pointed.is_empty() && to_circle && sized.is_none() {
+            continue;
+        }
         if !note.confirmed {
             return Err(stop("a size that nobody has confirmed", &name));
         }
@@ -319,6 +343,9 @@ fn find(views: &[View], groups: &[Group], sizes: &Sizes, scale: Option<f64>) -> 
             out.used_notes.insert(note.size);
             continue;
         }
+        if let Some(s) = sized {
+            return Err(stop(EITHER, &format!("{name}, {}", s.name())));
+        }
         let mut hole = tapped(note, tap);
         hole.noted = sizes.noted;
         hole.count = taken.len() as u32;
@@ -329,6 +356,12 @@ fn find(views: &[View], groups: &[Group], sizes: &Sizes, scale: Option<f64>) -> 
                 note.count
             ));
         }
+        if !sure {
+            out.told.push(only_fit(&hole.name(), taken.len()));
+        }
+        if hole.count > note.count {
+            out.told.push(by_typ(&hole.name(), taken.len()));
+        }
         out.told.extend(drill_told(tap, &hole));
         out.used_notes.insert(note.size);
         out.added.push(hole);
@@ -338,17 +371,16 @@ fn find(views: &[View], groups: &[Group], sizes: &Sizes, scale: Option<f64>) -> 
 }
 
 fn same_hole(existing: &[SideHole], candidate: &[SideHole]) -> bool {
-    existing.len() == candidate.len()
-        && candidate.iter().all(|c| {
-            existing.iter().any(|e| {
-                e.axis == c.axis
-                    && e.sides.iter().all(|sw| {
-                        c.sides.iter().any(|cw| {
-                            cw.view == sw.view
-                                && cw.across_k == sw.across_k
-                                && near(cw.middle, sw.middle, 0.5)
-                        })
+    candidate.iter().all(|c| {
+        existing.iter().any(|e| {
+            e.axis == c.axis
+                && e.sides.iter().all(|sw| {
+                    c.sides.iter().any(|cw| {
+                        cw.view == sw.view
+                            && cw.across_k == sw.across_k
+                            && near(cw.middle, sw.middle, 0.5)
                     })
-            })
+                })
         })
+    })
 }

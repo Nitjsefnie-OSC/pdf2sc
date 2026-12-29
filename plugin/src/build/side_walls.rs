@@ -6,7 +6,7 @@ use super::outer::Loop;
 use super::over::drawn_for;
 use super::page::{Group, Line, P, TOUCH, View, dist, near};
 use super::side_drill::SideWall;
-use super::sides::{place_on, runs};
+use super::sides::{place_on, runs, toward};
 use super::unplaced::ROUNDED;
 use super::windows::{covered, crossings};
 
@@ -176,15 +176,10 @@ pub(super) fn resolve_pairs<'a>(list: &[&'a Vec<SideWall>]) -> Vec<&'a Vec<SideW
         .collect()
 }
 
-pub(super) fn side_pointed(ctx: &Ctx, points: &[P], p: &SideWall) -> bool {
+/// Whether a note stands at such a place, or its leader ends there: one line, or a level one and the next.
+fn points_at(ctx: &Ctx, points: &[P], there: impl Fn(P) -> bool) -> bool {
     let &[pt] = points else { return false };
-    let faces = crossings(&ctx.loops[p.view], p.across_k, p.middle);
-    let on_edge = |q: P| {
-        (q[p.across_k] - p.middle).abs() < p.outer + TOUCH
-            && (faces.iter().any(|f| near(q[1 - p.across_k], *f, 2.0))
-                || ctx.views[p.view].holds(&q))
-    };
-    if on_edge(pt) {
+    if there(pt) {
         return true;
     }
     let leaders: Vec<Line> = ctx
@@ -201,7 +196,7 @@ pub(super) fn side_pointed(ctx: &Ctx, points: &[P], p: &SideWall) -> bool {
     let near_pt = |q: P| dist(q, pt) < 80.0;
     if leaders
         .iter()
-        .any(|&(a, b)| (near_pt(a) && on_edge(b)) || (near_pt(b) && on_edge(a)))
+        .any(|&(a, b)| (near_pt(a) && there(b)) || (near_pt(b) && there(a)))
     {
         return true;
     }
@@ -211,23 +206,44 @@ pub(super) fn side_pointed(ctx: &Ctx, points: &[P], p: &SideWall) -> bool {
         .flat_map(|&(a, b)| [a, b])
         .any(|bend| {
             leaders.iter().any(|&(a, b)| {
-                (dist(a, bend) < 1.0 && on_edge(b)) || (dist(b, bend) < 1.0 && on_edge(a))
+                (dist(a, bend) < 1.0 && there(b)) || (dist(b, bend) < 1.0 && there(a))
             })
         })
 }
 
-pub(super) fn near_circle(views: &[View], points: &[P]) -> bool {
-    let &[pt] = points else { return false };
+pub(super) fn side_pointed(ctx: &Ctx, points: &[P], p: &SideWall) -> bool {
+    let faces = crossings(&ctx.loops[p.view], p.across_k, p.middle);
+    points_at(ctx, points, |q| {
+        (q[p.across_k] - p.middle).abs() < p.outer + TOUCH
+            && (faces.iter().any(|f| near(q[1 - p.across_k], *f, 2.0))
+                || ctx.views[p.view].holds(&q))
+    })
+}
+
+fn in_circle(views: &[View], q: P) -> bool {
     views
         .iter()
         .flat_map(|v| &v.arcs)
-        .any(|c| c.whole() && dist(pt, c.centre) < c.radius + TOUCH)
+        .any(|c| c.whole() && dist(q, c.centre) < c.radius + TOUCH)
 }
 
-pub(super) fn points_to_dashed(ctx: &Ctx, points: &[P]) -> bool {
-    let &[pt] = points else { return false };
-    ctx.views.iter().enumerate().any(|(i, v)| {
-        (0..2).any(|k| {
+pub(super) fn near_circle(views: &[View], points: &[P]) -> bool {
+    matches!(points, [pt] if in_circle(views, *pt))
+}
+
+/// The same, or its leader ends at a circle.
+pub(super) fn leads_to_circle(ctx: &Ctx, points: &[P]) -> bool {
+    points_at(ctx, points, |q| in_circle(ctx.views, q))
+}
+
+/// Whether a note points between two dashed lines along which no view looks, and whether between two along which one does:
+/// that view shows the hole as a circle.
+pub(super) fn points_to_dashed(ctx: &Ctx, points: &[P]) -> [bool; 2] {
+    let mut out = [false; 2];
+    for (i, v) in ctx.views.iter().enumerate() {
+        for k in 0..2 {
+            let along = runs(v.role)[1 - k].0;
+            let looks = ctx.views.iter().any(|w| toward(w.role).0 == along);
             let mut ats: Vec<f64> = v
                 .dashed
                 .iter()
@@ -236,21 +252,19 @@ pub(super) fn points_to_dashed(ctx: &Ctx, points: &[P]) -> bool {
                 .collect();
             ats.sort_by(f64::total_cmp);
             ats.dedup_by(|a, b| near(*a, *b, 0.1));
-            ats.windows(2).any(|w| {
-                side_pointed(
-                    ctx,
-                    &[pt],
-                    &SideWall {
-                        view: i,
-                        across_k: k,
-                        trans_axis: 0,
-                        middle: (w[0] + w[1]) / 2.0,
-                        r: (w[1] - w[0]) / 2.0,
-                        outer: (w[1] - w[0]) / 2.0,
-                        edge: 0.0,
-                    },
-                )
-            })
-        })
-    })
+            out[usize::from(looks)] |= ats.windows(2).any(|w| {
+                let wall = SideWall {
+                    view: i,
+                    across_k: k,
+                    trans_axis: 0,
+                    middle: (w[0] + w[1]) / 2.0,
+                    r: (w[1] - w[0]) / 2.0,
+                    outer: (w[1] - w[0]) / 2.0,
+                    edge: 0.0,
+                };
+                side_pointed(ctx, points, &wall)
+            });
+        }
+    }
+    out
 }

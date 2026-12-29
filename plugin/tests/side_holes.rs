@@ -210,3 +210,90 @@ fn side_only_errors_are_clear() {
     );
     asked(&unconfirmed, "a size that nobody has confirmed");
 }
+
+/// The part with a side hole that is drawn 5.5 mm wide, and a hole of 5 mm that the front view shows, with its size.
+fn beside_a_sized_hole() -> Drawing {
+    let mut d = slanted(&[8.25], None, true);
+    d.arcs.push([200.0, 180.0, 7.5, 0.0, TAU]);
+    d.dashed
+        .extend([172.5, 187.5].map(|y| [440.0, y, 470.0, y]));
+    d.sizes.extend([
+        across(33.3333, 100.0, 200.0, 115.0),
+        down(10.0, 150.0, 180.0, 355.0),
+        round("diameter", 5.0, [200.0, 180.0], 7.5, [0.3, 2.4, 4.5]).words("THRU"),
+    ]);
+    d
+}
+
+#[test]
+fn a_note_that_can_be_the_one_of_a_hole_with_its_size_is_a_question() {
+    let either = "a thread that fits a hole with its size and another one that has none";
+    let mut led = beside_a_sized_hole();
+    led.thin.push([200.0, 187.5, 230.0, 235.0]);
+    led.notes.push(("M6 THRU", "thread", [240.0, 237.0]));
+    asked(&led.file(), either);
+    let mut alone = beside_a_sized_hole();
+    alone.notes.push(("M6 THRU", "thread", [330.0, 100.0]));
+    asked(&alone.file(), either);
+    // At the side hole it is clear.
+    let mut there = beside_a_sized_hole();
+    there.notes.push(("M6 THRU", "thread", [175.0, 150.0]));
+    built(&there.file(), "for the thread M6x1, drilled");
+}
+
+#[test]
+fn what_only_its_size_gives_to_a_side_hole_is_said() {
+    let words = "belongs to the only hole without a size that it fits, seen only from the side";
+    let said = |d: &Drawing| after(&told(&d.file()), "Assumed: ").to_string();
+    let mut note = slanted(&[7.5], None, true);
+    note.notes.push(("M6 THRU", "thread", [330.0, 100.0]));
+    built(&note.file(), "hole 1 for the thread M6x1, drilled");
+    assert!(said(&note).contains(words), "{}", said(&note));
+    note.notes[0].2 = [175.0, 150.0];
+    assert!(!said(&note).contains(words), "{}", said(&note));
+
+    let mut size = slanted(&[7.5], None, true);
+    size.sizes
+        .push(round("diameter", 5.0, [0.0, 0.0], 0.0, [0.0; 3]).words("THRU"));
+    let last = size.sizes.len() - 1;
+    size.sizes[last].points.clear();
+    built(&size.file(), "hole 1: hole_1_diameter (Ø5 mm), through");
+    assert!(said(&size).contains(words), "{}", said(&size));
+}
+
+#[test]
+fn typ_for_several_side_holes_is_said() {
+    let mut d = slanted(&[7.5], Some("M6 THRU TYP"), true);
+    d.dashed
+        .extend([-7.5, 7.5].map(|o| [145.0 + o, 150.0, 145.0 + o, 210.0]));
+    d.sizes.push(across(15.0, 100.0, 145.0, 115.0));
+    let by_typ = "counts for 2 equal rounds of its view, because TYP stands beside it";
+    built(&d.file(), "hole 1 (2 times) for the thread M6x1");
+    let text = told(&d.file());
+    assert!(after(&text, "Assumed: ").contains(by_typ), "{text}");
+
+    d.notes.clear();
+    d.sizes
+        .push(round("diameter", 5.0, [175.0, 180.0], 7.5, [0.3, 2.4, 4.5]).words("THRU TYP"));
+    built(&d.file(), "hole 1 (2 times): ");
+    let text = told(&d.file());
+    assert!(after(&text, "Assumed: ").contains(by_typ), "{text}");
+}
+
+#[test]
+fn a_thread_note_at_one_of_two_side_holes_with_sizes_drills_nothing_more() {
+    let mut d = slanted(&[7.5], Some("M6 THRU"), true);
+    d.dashed
+        .extend([-12.0, 12.0].map(|o| [145.0 + o, 150.0, 145.0 + o, 210.0]));
+    d.dashed
+        .extend([-12.0, 12.0].map(|o| [455.0 + o, 150.0, 455.0 + o, 210.0]));
+    let at = [0.3, 2.4, 4.5];
+    d.sizes.extend([
+        across(15.0, 100.0, 145.0, 115.0),
+        round("diameter", 5.0, [175.0, 180.0], 7.5, at).words("THRU"),
+        round("diameter", 8.0, [145.0, 180.0], 12.0, at).words("THRU"),
+    ]);
+    built(&d.file(), "hole 2: ");
+    let text = told(&d.file());
+    assert!(!text.contains("hole 3"), "{text}");
+}

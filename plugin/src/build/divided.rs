@@ -29,21 +29,15 @@ fn goes_on(v: &View, p: P, j: usize) -> bool {
 
 /// Whether the sheet would show a face at one side of such a line that leans back or is hollow. The views along the line show only
 /// its ends, and such a face can begin and end with nothing. The view from one side can have it behind the other half: it shows it
-/// when the sheet has hidden lines, and else the views from both sides do. A section is none of them: the half with the face can be
-/// the one that is cut away. `cut`: which views have hatching. `k`: the paper's way across the line.
+/// when it has hidden lines of its own, and else the views from both sides do, in full lines. A section is none of them: the half with
+/// the face can be the one that is cut away. `cut`: which views have hatching. `k`: the paper's way across the line.
 fn would_show(views: &[View], cut: &[bool], v: &View, k: usize) -> bool {
     let across = runs(v.role)[k].0;
-    let from = |up: bool| {
-        let whole = views.iter().zip(cut).filter(|(_, cut)| !**cut);
-        let mut all = whole.map(|(w, _)| toward(w.role));
-        all.any(|(axis, sign)| axis == across && (sign > 0.0) == up)
-    };
-    let hidden = |w: &View| !w.dashed.is_empty() || !w.dashed_arcs.is_empty();
-    match (from(true), from(false)) {
-        (true, true) => true,
-        (false, false) => false,
-        _ => views.iter().any(hidden),
-    }
+    let whole = views.iter().zip(cut).filter(|(_, cut)| !**cut);
+    let beside = whole.filter(|(w, _)| toward(w.role).0 == across);
+    let sides: Vec<&View> = beside.map(|(w, _)| w).collect();
+    let from = |up: bool| sides.iter().any(|w| (toward(w.role).1 > 0.0) == up);
+    from(true) && from(false) || sides.iter().any(|w| w.shows_hidden())
 }
 
 /// Whether the lines at this place of a view, across the paper's k, only divide a face: another view, which looks along them, shows it

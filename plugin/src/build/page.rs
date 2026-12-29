@@ -198,6 +198,12 @@ impl View {
         [self.x1 - self.x0, self.y1 - self.y0]
     }
 
+    /// Whether it shows hidden lines of its own. A view without any can lack them while the others have theirs (#188): then it is no
+    /// proof that something is not there, unless that would have to be seen in full lines.
+    pub fn shows_hidden(&self) -> bool {
+        !self.dashed.is_empty() || !self.dashed_arcs.is_empty()
+    }
+
     pub fn holds(&self, p: &P) -> bool {
         self.x0 - 1.0 < p[0] && p[0] < self.x1 + 1.0 && self.y0 - 1.0 < p[1] && p[1] < self.y1 + 1.0
     }

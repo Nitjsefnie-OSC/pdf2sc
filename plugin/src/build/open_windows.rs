@@ -36,16 +36,15 @@ pub fn through(part: &Prism, view: usize, n: usize, windows: &[Window]) -> Res<O
         return Ok(None);
     }
     let (solver, loops) = (&part.solver, &part.loops);
-    let why = match goes_through(solver, loops, view, n, windows) {
+    let why = match goes_through(solver, loops, part.hatched, view, n, windows) {
         Ok(()) => return Ok(None),
         Err(why) => why,
     };
-    let bare = |v: &View| v.dashed.is_empty() && v.dashed_arcs.is_empty();
     let deep = toward(solver.views[view].role).0;
     let same_way = solver.views.iter().filter(|v| toward(v.role).0 == deep);
     // A view of the other face can show that it ends inside, and a section shows its floor.
     let open = why.rule == NOT_THROUGH
-        && solver.views.iter().all(bare)
+        && !solver.views.iter().any(View::shows_hidden)
         && part.hatched.is_none()
         && same_way.count() == 1;
     let seen = depths(solver, loops, view, &windows[n]);

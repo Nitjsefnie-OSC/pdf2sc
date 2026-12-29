@@ -18,7 +18,7 @@ def number_wide(text):
 
 
 def page(sign, text, cap_mm, turned=False, filled=False, after=False, gap=0.25, pen=0.05):
-    """The bytes of a PDF with the number and the sign. `sign`: [(is it filled, points)], or contours when `filled`; a capital is 1 high."""
+    """The bytes of a PDF with the number and the sign. `sign`: [(pen, points)] as signs.strokes, or contours when `filled`; a capital is 1 high."""
     k = cap_mm * MM
     contours = sign if filled else [points for _, points in sign]
     xs = [x for c in contours for x, _ in c]
@@ -33,7 +33,7 @@ def page(sign, text, cap_mm, turned=False, filled=False, after=False, gap=0.25, 
     if filled:
         out.append(" h ".join(ways) + " h f")
     else:
-        out += [f"{way} {'h f' if solid else 'S'}" for way, (solid, points) in zip(ways, sign) if len(points) > 1]
+        out += [f"{2 * pen * k * nib:.3f} w {way} S" if nib else f"{way} h f" for way, (nib, points) in zip(ways, sign) if len(points) > 1]
     body = "\n".join([*out, "Q"]).encode("latin-1")
     objects = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
                b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",

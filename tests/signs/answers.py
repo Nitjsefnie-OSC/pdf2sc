@@ -10,14 +10,18 @@ GRADES = (RIGHT, UNSURE, NONE, WRONG)
 ALIKE = ("0O", "1I", "'," , "2Z", "5S")
 ON_ITS_SIDE = ("69", "MW", "NZ", "HI", "CU")
 # Letters that a picture holds beside its sign, or in place of it. A frame, a hexagon and a line under a number are lines, for other rules.
-LETTERS = {"basic-frame": "25", "not-to-scale": "25", "statistical": "ST", "spotface": "SF"}
+LETTERS = {"basic-frame": "25", "not-to-scale": "25", "statistical": "ST", "spotface": "SF", "continuous-feature": "CF"}
 HOLDS = {
     "balloon": "1234", "revision-triangle": "123A", "datum-target": ("A1", "B2", "C3", "A3"), "datum-triangle": "ABCA", "old-datum": ("-A-", "-B-", "-C-", "-D-"),
     "lay-crossed": "XXXX", "lay-many-ways": "MMMM", "lay-circles": "CCCC", "lay-rays": "RRRR", "lay-grains": "PPPP",
+    "datum-target-point": "XXXX", "datum-target-movable": ("A1", "B2", "C3", "A3"), "weld-backing-strip": "MMMM", "weld-backing-removable": ("MR",) * 4,
+    "weld-instruction": ("A1", "B2", "C3", "A3"), "weld-staggered": "ZZZZ",
 }
 # Pictures that a person cannot read, as both were looked at: the wanted answer is "not sure".
-_BOTH = {"number-sign", "double-prime", "fraction-bar", "slanted-fraction-bar", "degree", "position", "symmetry", "spotface", "all-around", "all-over", "weld-seam", "datum-target"}
-UNREADABLE = {"small": _BOTH | {"comma", "prime", "plus-over-minus"}, "too thick": _BOTH | {"concentricity", "origin", "thread-outside"}}
+_BOTH = {"number-sign", "double-prime", "fraction-bar", "slanted-fraction-bar", "degree", "position", "symmetry", "spotface", "all-around", "all-over", "weld-seam", "datum-target",
+         "old-symmetry", "old-position", "half-drawn", "weld-other-side", "weld-edge", "weld-surface-joint", "weld-backing-strip", "weld-backing-removable",
+         "weld-instruction", "weld-stud", "weld-spacer"}
+UNREADABLE = {"small": _BOTH | {"comma", "prime", "plus-over-minus", "flat-face"}, "too thick": _BOTH | {"concentricity", "origin", "thread-outside"}}
 OF_A_SIZE = set("0123456789ØR±°")  # one of these makes a size, or changes one
 
 

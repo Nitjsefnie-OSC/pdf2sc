@@ -16,7 +16,7 @@ SIZES = (1.0, 1.5, 2.0, 2.7, 3.5)  # mm, height of a capital
 # The doors. "letters": a picture for the letter reader of scans; "symbol": a picture as the first cell of a tolerance frame; "strokes":
 # the same as strokes; "beside" and "filled": a sign as strokes or as a filled shape at a number that is text; "words": a sign with its number.
 OTHERS = ("diameter", "square", "counterbore", "countersink", "depth", "plus-minus", "times")  # no characteristic: the symbol door has to ask
-AFTER = ("degree", "prime", "double-prime", "times", "common-zone", *(f"circled-{c}" for c in "MLSPFTUE"))
+AFTER = ("degree", "prime", "double-prime", "times", "common-zone", *(f"circled-{c}" for c in "MLSPFTUEI"))
 BEFORE = ("diameter", "radius", "spherical-diameter", "spherical-radius", "controlled-radius", "square", "arc-length", "slope", "conical-taper",
           "counterbore", "spotface", "countersink", "depth", "plus-minus", "number-sign", "surface-any", "surface-cut", "surface-as-is", "old-finish-f",
           "old-triangle", "weld-fillet", "revision-triangle", "centre-line")
@@ -41,11 +41,11 @@ def line_of(text, way):
     out, at = [], 0.0
     for c in text:
         if c in "()/":
-            shapes = {"(": ((False, signs.bow(0.32, 0.5, 0.3, 0.75, 130, 230)),), ")": ((False, signs.bow(0, 0.5, 0.3, 0.75, 50, -50)),), "/": ((False, [(0, -0.05), (0.4, 1.05)]),)}[c]
+            shapes = {"(": ((signs.WIDE, signs.bow(0.32, 0.5, 0.3, 0.75, 130, 230)),), ")": ((signs.WIDE, signs.bow(0, 0.5, 0.3, 0.75, 50, -50)),), "/": ((signs.WIDE, [(0, -0.05), (0.4, 1.05)]),)}[c]
         else:
             shapes = signs.strokes(NAMES.get(c, c), way)
         xs = [x for _, points in shapes for x, _ in points]
-        out += [(filled, [(x - min(xs) + at, y) for x, y in points]) for filled, points in shapes]
+        out += [(nib, [(x - min(xs) + at, y) for x, y in points]) for nib, points in shapes]
         at += max(xs) - min(xs) + 0.24
     return out
 

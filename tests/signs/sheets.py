@@ -105,14 +105,14 @@ def all_signs():
                 book.filled(contours, x + u, y + 7 + v, k)
             else:
                 book.text(x + 6, y + 40, "not drawn:", 7, True)
-                book.text(x + 6, y + 31, "no source", 7, True)
+                book.text(x + 6, y + 31, "form not known", 7, True)
             book.text(x + 68, y + h - 18, row["name"], 9, most=w - 76)
             for j, line in enumerate(folded(row["means"], 32)[:4]):
                 book.text(x + 68, y + h - 29 - 8.5 * j, line, 6.8)
             if row["reader_must"] == "no size":
                 book.text(x + 68, y + 5, "no size", 6.5, True)
             if "NO SOURCE" in row["source"]:
-                book.text(x + 105, y + 5, "source still to read", 6.5, True)
+                book.text(x + 105, y + 5, "no source found", 6.5, True)
     return book
 
 
@@ -171,7 +171,8 @@ def overview(across=17, cell=62):
     for i in range(0, len(names), across):
         row = bytearray(b"\xff" * across * cell * cell)
         for j, name in enumerate(names[i:i + across]):
-            p = hand.picture(name, 0, "plain", 1, 21)
+            left, _, right, _ = signs.box(name, 0)
+            p = hand.picture(name, 0, "plain", 1, min(21, int((cell - 2) / (right - left + 0.35))))
             left, top = j * cell + (cell - p["w"]) // 2, (cell - p["h"]) // 2
             for y in range(max(0, -top), min(p["h"], cell - top)):
                 for x in range(max(0, j * cell - left), min(p["w"], (j + 1) * cell - left)):

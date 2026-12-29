@@ -7,7 +7,8 @@ import math
 import pathlib
 
 HERE = pathlib.Path(__file__).resolve().parent
-FILES = ("letters.txt", "sizes.txt", "marks.txt")
+FILES = ("letters.txt", "sizes.txt", "marks.txt", "welds.txt", "views.txt")
+FILLED, NARROW, WIDE = 0, 0.5, 1  # the pen of a stroke, in widths of the pen; a filled shape has none
 COLUMNS = ("name", "family", "means", "unicode", "written_as", "looks_like", "stands", "standards", "read_today", "reader_must", "source")
 
 # What stands in a picture whose name does not say it: one answer for each way, or one for all.
@@ -18,14 +19,16 @@ SAYS = {
     "arc-length": "⌒", "slope": "⌳", "conical-taper": "⌲", "counterbore": "⌴", "spotface": "⌴SF", "countersink": "⌵", "depth": "↧",
     "times": "X", "degree": "°", "plus-minus": "±", "plus-over-minus": ("+.1/-.2", "+.1/-.2", "+.3/-.5", "+.2/-.3"),
     "reference-brackets": "(25)", "basic-frame": "[25]", "not-to-scale": "25 not to scale", "statistical": "<ST>", "between": "↔", "all-around": "all around",
-    "all-over": "all over", "origin": "⌱",
+    "all-over": "all over", "origin": "⌱", "continuous-feature": "<CF>", "datum-translation": "▷",
     "straightness": "⏤", "flatness": "⏥", "circularity": "○", "cylindricity": "⌭", "line-profile": "⌒", "surface-profile": "⌓", "angularity": "∠",
     "perpendicularity": "⟂", "parallelism": "∥", "position": "⌖", "concentricity": "◎", "symmetry": "⌯", "circular-runout": "↗", "total-runout": "⌰",
-    "circled-M": "Ⓜ", "circled-L": "Ⓛ", "circled-S": "Ⓢ", "circled-P": "Ⓟ", "circled-F": "Ⓕ", "circled-T": "Ⓣ", "circled-U": "Ⓤ", "circled-E": "Ⓔ",
+    "old-symmetry": "⌯", "old-position": "⌖", "old-concentricity": "◎", "old-parallelism": "∥", "old-flatness": "⏥", "old-straight-or-flat": "⏤ or ⏥",
+    "circled-M": "Ⓜ", "circled-L": "Ⓛ", "circled-S": "Ⓢ", "circled-P": "Ⓟ", "circled-F": "Ⓕ", "circled-T": "Ⓣ", "circled-U": "Ⓤ", "circled-E": "Ⓔ", "circled-I": "Ⓘ",
     "common-zone": "CZ", "thread-text": ("M6X1", "M8X1", "1/4-20", "M10"),
 }
 CHARACTERISTICS = ("straightness", "flatness", "circularity", "cylindricity", "line-profile", "surface-profile", "angularity", "perpendicularity",
-                   "parallelism", "position", "concentricity", "symmetry", "circular-runout", "total-runout")
+                   "parallelism", "position", "concentricity", "symmetry", "circular-runout", "total-runout",
+                   "old-symmetry", "old-position", "old-concentricity", "old-parallelism", "old-flatness", "old-straight-or-flat")
 
 
 def bow(x, y, a, b, start, end):
@@ -52,20 +55,20 @@ def ways():
 
 @functools.cache
 def strokes(name, way):
-    """One way to write a sign: [(is it filled, points)], a capital is 1 high and stands on 0."""
+    """One way to write a sign: [(pen, points)], a capital is 1 high and stands on 0. `pen`: FILLED, NARROW or WIDE."""
     all_ways = ways()[name]
     out = []
     for part in all_ways[way % len(all_ways)].split(";"):
         words = part.split()
         if words[0][0] == "@":
             u, v, k = map(float, words[1].split(","))
-            out += [(filled, tuple((u + k * x, v + k * y) for x, y in points)) for filled, points in strokes(words[0][1:], way)]
+            out += [(pen, tuple((u + k * x, v + k * y) for x, y in points)) for pen, points in strokes(words[0][1:], way)]
             continue
-        filled = words[0][0] == "#"
+        pen = {"#": FILLED, "~": NARROW}.get(words[0][0], WIDE)
         points = []
-        for word in (words[0].lstrip("#"), *words[1:]):
+        for word in (words[0].lstrip("#~"), *words[1:]):
             points += bow(*map(float, word[1:].split(","))) if word[0] == "o" else [tuple(map(float, word.split(",")))]
-        out.append((filled, tuple(points)))
+        out.append((pen, tuple(points)))
     return tuple(out)
 
 

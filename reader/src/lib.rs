@@ -7,8 +7,10 @@ mod clip;
 mod comments;
 mod enlarge;
 mod numbered;
+mod opaque;
 mod packed;
 mod page;
+mod pen;
 #[cfg(feature = "picture")]
 pub mod picture;
 pub mod shapes;
@@ -19,7 +21,9 @@ mod upright;
 mod work;
 
 pub use comments::Comment;
-pub use page::{Page, Pen};
+pub use opaque::Opaque;
+pub use page::Page;
+pub use pen::Pen;
 pub use sight::{Part, Text};
 pub use upright::Turn;
 

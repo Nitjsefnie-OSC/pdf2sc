@@ -4,6 +4,7 @@
 
 import { apply, bestCircle, circle, distance } from "./geometry.js";
 import { inSight, PEN, penAfter, written } from "./in-sight.js";
+import { addOpaque, picturesAt } from "./opaque.js";
 import { smooth, stairsIn } from "./stairs.js";
 
 // A page with more than this is no drawing of one part, or it is hostile. It is then not read, and says so.
@@ -187,7 +188,8 @@ function filled(run, out) {
       return;
     }
   }
-  if (corners.length >= 3 && corners.length <= 60) out.fills.push(corners);
+  if (corners.length > 60) addOpaque(out.opaque, around(corners));
+  else if (corners.length >= 3) out.fills.push(corners);
 }
 
 // The part of box a that is in box b; a box: [x0, y0, x1, y1].
@@ -225,10 +227,10 @@ function shares(text, pieces) {
   });
 }
 
-// Walks through the operators of the page. Returns {lines, arcs, fills, pictures, unseen, drawn: its texts in their
+// Walks through the operators of the page. Returns {lines, arcs, fills, opaque (opaque.js), pictures, unseen, drawn: its texts in their
 // order as [{text, hidden, clip, place}]}, or null when it is too much.
 function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
-  const out = { lines: [], arcs: [], fills: [], pictures: 0, drawn: [], unseen: 0 };
+  const out = { lines: [], arcs: [], fills: [], opaque: [], pictures: 0, drawn: [], unseen: 0 };
   const FILLS = new Set([OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
   const STROKES = new Set([OPS.stroke, OPS.closeStroke, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
   const CLOSES = new Set([OPS.closeStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
@@ -257,6 +259,7 @@ function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
     const [op, args] = [fnArray[i], argsArray[i]];
     const off = notes > 0 || groups.includes(true);
     state.pen = penAfter(state.pen, op, args, OPS);
+    if (!off) for (const m of picturesAt(op, args, OPS)) addOpaque(out.opaque, inner(state.clip, boxOn(times(state.m, m), [0, 0, 1, 1])));
     if (op === OPS.save) stack.push({ ...state });
     else if (op === OPS.beginGroup) {
       stack.push({ ...state });

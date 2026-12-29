@@ -1,11 +1,13 @@
 // Is 2x 60 two times 60, or 2 by 60 (#63)? The sheet itself has to show it: the length fits its dimension line with two arrows,
-// the number before it does not, and no shape on the sheet is as long as the one and as wide as the other, closed or open. Original code.
+// the number before it does not, and no shape on the sheet is as long as the one and as wide as the other, closed or open. Where a picture
+// can hold one (#88), nobody knows. Original code.
 
 import { toSegment } from "./geometry.js";
 import { boxOf } from "./read-near.js";
 
 const SLIP = 0.6; // points, as for a length (read.js)
 const DASH = 12; // points: no hidden line has a longer gap, also when one of its strokes is not seen
+const STROKE = 20; // points: no stroke of a hidden line is longer
 const FEW = 4; // sizes that show how a sheet writes its numbers
 const MOST = 1.5e6; // lines and arcs looked at for all counts of a page: beyond that nothing is shown to be a count, and the page asks
 
@@ -30,7 +32,7 @@ export function isCount({ main, place, fits, perPoint, near, points, far, pairs 
   const strip = between(near, place.pair, far);
   near.looked = (near.looked ?? 0) + strip.all.length;
   // Zeros show less than a whole size with its point: a drawn slot of just these two sides is still asked about.
-  return !shaped(strip, n / perPoint) && (Boolean(written) || !stepped(near, strip, n / perPoint, pairs));
+  return !hides(near, strip, n / perPoint) && !shaped(strip, n / perPoint) && (Boolean(written) || !stepped(near, strip, n / perPoint, pairs));
 }
 
 // Places along this dimension and across it, and all that is drawn between its two ends, however far from the dimension line:
@@ -39,7 +41,24 @@ function between(near, { p, q, long }, far) {
   const way = [(q[0] - p[0]) / long, (q[1] - p[1]) / long];
   const local = ([x, y]) => [(x - p[0]) * way[0] + (y - p[1]) * way[1], (y - p[1]) * way[0] - (x - p[0]) * way[1]];
   const at = (u, v) => [p[0] + u * way[0] - v * way[1], p[1] + u * way[1] + v * way[0]];
-  return { long, way, local, at, all: near.in(boxOf([at(-1, -far), at(long + 1, -far), at(long + 1, far), at(-1, far)])) };
+  const box = boxOf([at(-1, -far), at(long + 1, -far), at(long + 1, far), at(-1, far)]);
+  // The sides of a filled shape are lines too, but not those of an arrow: it has three corners, or four and no two sides that go the same way.
+  const filled = near.fills.in(box).map((f) => f.map((p, i) => [p, f[(i + 1) % f.length]])).filter((s) => s.length > 4 || (s.length === 4 && (level(s[0], s[2]) || level(s[1], s[3])))).flat().map((line) => ({ line, full: true }));
+  return { long, way, local, at, all: [...near.in(box), ...filled] };
+}
+
+// Do these two lines go the same way, or the opposite one?
+function level([a, b], [c, d]) {
+  const [v, w] = [[b[0] - a[0], b[1] - a[1]], [d[0] - c[0], d[1] - c[1]]];
+  return Math.abs(v[0] * w[1] - v[1] * w[0]) < 0.03 * Math.hypot(...v) * Math.hypot(...w);
+}
+
+// Does something that nobody looks into reach from one end of this dimension to the other, and is it as wide as the count says?
+function hides(near, { long, local }, wide) {
+  return near.opaque.some(([x0, y0, x1, y1]) => {
+    const [from, low, to, high] = boxOf([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(local));
+    return from < 2 * SLIP && to > long - 2 * SLIP && high - low > wide - 2 * SLIP;
+  });
 }
 
 // Is there a notch, a step or a flange of these two sides: one long side, and at an end of it a short one, each with its
@@ -67,10 +86,21 @@ function stepped(near, { long, way, local, at, all }, wide, pairs) {
       return Math.abs(a[0] - b[0]) > 0.3 && !(Math.abs(a[1] - b[1]) < 0.3 && isDimension(a[1], Math.min(a[0], b[0]), Math.max(a[0], b[0])));
     });
   };
-  const leads = (line, [a, b], i) => tips[i].some((v) => v > Math.min(a[1], b[1]) - SLIP && v < Math.max(a[1], b[1]) + SLIP) && !(touched(line, a) && touched(line, b));
+  // One of the single strokes of a hidden line: another one as long goes on behind it, after a gap that is shorter.
+  const isStroke = (own, [a, b]) => {
+    const [low, high] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+    const gap = Math.min(DASH, high - low);
+    return high - low < STROKE && near.in(boxOf([at(a[0], low - gap), at(a[0], high + gap)])).some(({ line }) => {
+      if (!line || line === own) return false;
+      const [c, d] = [local(line[0]), local(line[1])];
+      const [from, to] = [Math.min(c[1], d[1]), Math.max(c[1], d[1])];
+      return [c, d].every((p) => Math.abs(p[0] - a[0]) < 0.3) && Math.abs(to - from - high + low) < 0.3 && Math.max(from - high, low - to) > 0.3;
+    });
+  };
+  const leads = (line, [a, b], i) => tips[i].some((v) => v > Math.min(a[1], b[1]) - SLIP && v < Math.max(a[1], b[1]) + SLIP) && !(touched(line, a) && touched(line, b)) && !isStroke(line, [a, b]);
   // sides: by their place across. ends: what is drawn at each end, from `low` to `high`.
   const [sides, ends] = [new Map(), [[], []]];
-  for (const { line, arc } of all) {
+  for (const { line, arc, full } of all) {
     const points = line ? [local(line[0]), local(line[1])] : onArc(arc, way).map(local);
     const [from, low, to, high] = boxOf(points);
     if (line && high - low < 0.3) {
@@ -85,7 +115,7 @@ function stepped(near, { long, way, local, at, all }, wide, pairs) {
     for (const [i, u] of [0, long].entries()) {
       if (!points.some((p) => Math.abs(p[0] - u) < SLIP) || high - low < 0.3) continue;
       const upright = Boolean(line) && to - from < 0.3;
-      if (!(upright && leads(line, points, i))) ends[i].push({ low, high, upright });
+      if (!(upright && !full && leads(line, points, i))) ends[i].push({ low, high, upright });
     }
   }
   const corner = Math.min(long, wide) / 2 + 2 * SLIP;

@@ -5,6 +5,8 @@
 use crate::clip;
 use crate::comments::Comment;
 use crate::numbered::{Numbered, of_file};
+use crate::opaque::Opaque;
+use crate::pen::Pen;
 use crate::shapes::{self, Arc, Found, Point, Run, distance};
 use crate::sight::{Letter, Rows, Sight, Text};
 use hayro_interpret::font::{Glyph, GlyphRun};
@@ -14,7 +16,6 @@ use hayro_interpret::hayro_syntax::object::{Dict, Name};
 use hayro_interpret::kurbo::{Affine, BezPath, Rect, Shape};
 use hayro_interpret::{
     BlendMode, ClipPath, Device, DrawMode, DrawProps, Image, ImageDrawProps, Paint, SoftMask,
-    StrokeProps,
 };
 
 /// A page with more than this is no drawing of one part, or it is hostile (as MOST in content.js).
@@ -23,13 +24,6 @@ const MOST_LETTERS: usize = 100_000;
 const MOST_LINES: usize = 60_000;
 /// Points: a line that ends farther away than this ends nowhere (as LONGEST in lib.rs, on both sides).
 const FARTHEST: f64 = 100_000.0;
-
-/// How a stroke is drawn: its width in points, and "none", "dash" or "chain" (as in linework.js).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Pen {
-    pub width: f64,
-    pub dash: &'static str,
-}
 
 #[derive(Default)]
 pub struct Page {
@@ -42,6 +36,8 @@ pub struct Page {
     pub fills: Vec<Vec<Point>>,
     /// The boxes of small filled shapes with too many corners to be kept: a letter that is drawn is one.
     pub blots: Vec<[f64; 4]>,
+    /// The boxes of what nobody looks into: pictures, and filled shapes with too many corners.
+    pub opaque: Opaque,
     /// How many texts nobody sees, or not all of them, and how many pictures there are.
     pub unseen: usize,
     pub images: usize,
@@ -70,26 +66,6 @@ pub struct Page {
     row: Option<(Run, Pen)>,
     /// Where the first letter of the last text that was filled stands, and how it is seen: its outline follows as a second text.
     filled: Option<(Affine, usize, Sight)>,
-}
-
-fn pen(props: &StrokeProps, transform: Affine) -> Pen {
-    let scale = transform.determinant().abs().sqrt();
-    let mut long: Vec<i64> = props
-        .dash_array
-        .iter()
-        .step_by(2)
-        .map(|x| (f64::from(*x) * 100.0).round() as i64)
-        .collect();
-    long.sort_unstable();
-    long.dedup();
-    Pen {
-        width: (f64::from(props.line_width) * scale * 100.0).round() / 100.0,
-        dash: match (props.dash_array.is_empty(), long.len()) {
-            (true, _) => "none",
-            (false, 1) => "dash",
-            _ => "chain",
-        },
-    }
 }
 
 /// Nobody sees what is painted with a color that lets all through.
@@ -231,7 +207,8 @@ impl Page {
     fn fill(&mut self, run: &Run, clip: Rect) {
         let mut thin = Vec::new();
         let before = self.fills.len();
-        shapes::filled(run, &mut thin, &mut self.fills);
+        self.opaque
+            .add(shapes::filled(run, &mut thin, &mut self.fills));
         if thin.is_empty() && self.fills.len() == before {
             self.blots.extend(shapes::small(run));
         }
@@ -267,7 +244,12 @@ impl<'a> Device<'a> for Page {
         }
         let sight = self.sight(&props);
         for run in shapes::runs(path, props.transform) {
-            self.draw(run, fill, stroke.map(|s| pen(s, props.transform)), sight);
+            self.draw(
+                run,
+                fill,
+                stroke.map(|s| Pen::of(s, props.transform)),
+                sight,
+            );
         }
         self.too_much = self.is_too_much();
     }
@@ -347,9 +329,11 @@ impl<'a> Device<'a> for Page {
         self.images += 1;
         let whole = Rect::new(0.0, 0.0, image.width().into(), image.height().into());
         let seen = props.transform.transform_rect_bbox(whole);
-        let share = seen.intersect(self.clip()).area() / (self.width * self.height);
+        let seen = seen.intersect(self.clip());
         if !self.groups.contains(&Sight::Hidden) {
+            let share = seen.area() / (self.width * self.height);
             self.pictured = self.pictured.max(share);
+            self.opaque.add([[seen.x0, seen.y0, seen.x1, seen.y1]]);
         }
     }
 

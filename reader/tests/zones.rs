@@ -27,7 +27,7 @@ fn zone_numbers_in_the_middle_of_the_paper_are_no_sizes() {
 /// Three numbers, others than the next ones, or no equal steps: a person is shown each of them.
 #[test]
 fn numbers_that_only_stand_in_a_row_are_shown() {
-    let uneven: String = [("1", 80.0), ("2", 120.0), ("3", 220.0), ("4", 250.0)]
+    let uneven: String = [("1", 80.0), ("2", 120.0), ("3", 220.0), ("4", 280.0)]
         .map(|(n, x)| text(n, x, 140.0))
         .concat();
     for (more, content) in [

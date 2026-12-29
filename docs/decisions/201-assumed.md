@@ -7,6 +7,7 @@
 | The place of a hole | the middle of its view, when it is drawn there both ways | "is it in the middle?" |
 | The size of some of several equal rounds | the one size that stands at one of them, or [the note of a thread](62-tap-drill.md#a-note-at-one-of-several-equal-holes) (proposed) | "is it for all 4 equal rounds?" |
 | The angle of a length between two equal holes that lies aslant, such as the diagonal of a square pattern (*proposed*, [below](#a-diagonal-between-two-holes)) | 45 degrees, when it is drawn so | "is it at 45 degrees?" |
+| For how many edges a note about a chamfer is | all that are drawn exactly that large ([below](#one-note-about-a-chamfer)) | "is it for all 4 chamfers that are drawn this large?" |
 | Any other length | what the lines measure, when their scale is sure | "measured from the left edge of the front view", with the number, its error, and the number that was taken |
 
 One rule, in Rust, for the importer and the page: [lack.rs](../../plugin/src/build/lack.rs) says what can be taken, [assume.rs](../../plugin/src/assume.rs) takes it. Nothing is taken as long as the drawing itself gives a part. When there is no part all the same, nothing of it stays, and the person reads the question with the reason why it was not taken.
@@ -23,6 +24,20 @@ Each of these makes it a question again:
 - **A dimension line whose number could not be read,** when it can be about what is missing. The drawing gives a size there, and only the program does not know it. One to the middle of the view stops the first assumption, and one across one of the equal rounds the second. One that runs along the view stops all measuring that way, because the place can follow from it. This holds for each view that shows the same axis of the part: depth runs up and down in the view from above, and from left to right in the view from the right.
 - **A size that was seen and could not be used,** in the same way. One at another place is not about it. One without a line can be about anything of its kind, but a number that is surely larger than the whole view is no place and no round in it. An angle never is.
 - **A file of sizes without its drawing.** It does not say what else stands on the sheet, so nothing is assumed from it.
+
+## One note about a chamfer
+
+Proposed for [#188](https://github.com/mkinney/pdf2sc/issues/188). `2 X 45°` often stands once on a sheet, and several edges are drawn with it. It is taken for all edges at 45° whose legs are drawn within 0.3 points of its size. This moves nothing on the drawing: an edge that is drawn larger or smaller has no size, and stays a question.
+
+It is a question, too, when
+
+- the sheet or the person says how many there are, and the views show another number;
+- a text of the sheet names 45° and says more than a size and a count, such as `BOTH ENDS`, because it can say which edges are meant;
+- the sheet is not to scale, a size does not fit its lines in a view with one of these edges, or the file of sizes comes without its drawing.
+
+Two notes with the same size and no count are for two edges, and nothing is asked. When more are drawn, the first one is taken for all of them. The part goes by the first note, and the report says that a change of the second one changes nothing.
+
+**What can go wrong:** an edge at 45° that is as large by chance and is no chamfer, such as the side of a groove, gets its size from the note. It is as large as it is drawn, but it follows the note when somebody changes that.
 
 ## When the scale is sure
 
@@ -44,7 +59,7 @@ The scale of another view, or the one in the title block, proves nothing here: a
 - It gets no general tolerance: that one is for the sizes of the drawing.
 - The mark says both: "The lines measure 30.05 ± 0.09 mm, and 30 mm was taken."
 - Where a round with a size meets a slanted edge with a bend, only one place of that corner is measured, the one that moves it least, and the other one follows from the round: two neat numbers would lie beside it. When both are measured for another reason, the round goes before one of them, as long as they differ by no more than 0.2 mm. More, or two sizes of the drawing that do not lie on the round, stay a question ([round_ends.rs](../../plugin/tests/round_ends.rs)).
-- A length is measured from the nearer end of the view that has a place, so that errors do not add up. At most 40 things are taken for one part by itself: nobody checks more. For more the person is [asked, with one list](201-asked.md).
+- A length is measured from the nearer end of the view that has a place, so that errors do not add up. At most 40 things are taken for one part by itself: nobody checks more. For more the page [asks, with one list](201-asked.md), and the importer goes by [what is chosen in its form](188-asked-in-solidcraft.md#one-drop-one-part).
 
 ## A diagonal between two holes
 

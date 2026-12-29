@@ -4,10 +4,12 @@
 //! likelier one, stands in `reader/`.
 
 use crate::ask::Question;
+use crate::guesses::Guesses;
 use crate::nothing;
 use crate::part::Why;
 use crate::sheet::{far, general, known, lines, title};
 use crate::unit::{self, Choice, Taken};
+use pdf2sc_plugin::build::in_line::set_in_line;
 use pdf2sc_plugin::build::true_scale::no_scale_in_two;
 use pdf2sc_plugin::file::{self, File, UnitFrom};
 use pdf2sc_plugin::unit_named::Named;
@@ -28,6 +30,7 @@ pub struct Source<'a> {
     pub pages: usize,
 }
 
+#[derive(Clone)]
 pub struct Read {
     pub file: File,
     /// Why a size is not sure, by its number in the file.
@@ -38,6 +41,8 @@ pub struct Read {
     pub unit: Option<[String; 2]>,
     /// What else is not sure about the whole drawing: the row of the report, and what stands behind it.
     pub about: Vec<[String; 2]>,
+    /// What the importer took by itself, because the drawing does not say it.
+    pub guesses: Guesses,
 }
 
 impl Read {
@@ -244,6 +249,15 @@ pub fn read(
     )
 }
 
+/// The row about views that were set in line.
+pub const OUT_OF_LINE: &str = "Assumed: a view a little out of line belongs to the others";
+
+/// The same with what stands behind it. It is said with a part and without one.
+pub fn out_of_line(moved: &[String]) -> [String; 2] {
+    let more = "Look whether it shows the same part: if not, the part is wrong, or the reason why there is none.";
+    [OUT_OF_LINE.into(), format!("{}. {more}", moved.join(". "))]
+}
+
 /// The same in this unit, also when there are no sizes.
 pub fn read_in(
     page: &Page,
@@ -269,6 +283,10 @@ pub fn read_in(
             "No word on the sheet names it. If the symbol is wrong, the part is mirrored.".into(),
         ]);
     }
+    let mut guesses = Guesses {
+        of_the_sheet: !about.is_empty() || taken.told.is_some(),
+        ..Guesses::default()
+    };
     let per_point = scale.per_point.or(scale.per_words).filter(|p| *p > 0.0);
     let mut list = List {
         all: Vec::new(),
@@ -328,12 +346,29 @@ pub fn read_in(
     file.texts
         .extend(no_scale_in_two(&places.collect::<Vec<_>>()));
     file.unread = Some(sizes.bare.clone());
+    // The depth in the note of a thread is as sure as the note, and as the unit.
+    for i in 0..file.dimensions.len() {
+        let note = file.dimensions[i].note_of(&file);
+        let Some(note) = note else { continue };
+        let its = list.doubts.get(&note).cloned().unwrap_or_default();
+        let its: Vec<Question> = its.into_iter().chain(list.unit_doubt.clone()).collect();
+        if !its.is_empty() {
+            file.dimensions[i].doubtful = true;
+            list.doubts.insert(i, its);
+        }
+    }
     (file.unusable, file.counted) = (list.unusable, list.counted);
+    let moved = set_in_line(&mut file);
+    if !moved.is_empty() {
+        about.push(out_of_line(&moved));
+        guesses.of_the_sheet = true;
+    }
     Ok(Read {
         file,
         doubts: list.doubts,
         unused: list.unused,
         unit: taken.told,
         about,
+        guesses,
     })
 }

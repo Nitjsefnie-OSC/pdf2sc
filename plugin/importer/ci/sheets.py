@@ -64,8 +64,8 @@ def bar():
     return s, 20 * (80 * 10 + 30 * 10), (80, 20, 40)
 
 
-def block(deep=f" {DEEP}12"):
-    """A block with a step, and a hole that ends in it. `deep`: what stands behind its diameter."""
+def block(deep=f" {DEEP}12", hole=f"{DIA}10", drill=10):
+    """A block with a step, and a hole that ends in it. `deep`: what stands behind its diameter; `drill`: how wide it is on the part."""
     s = sheet("STEPPED BLOCK").view(*FRONT)
     s.edge([(0, 0), (90, 0), (90, 30), (50, 30), (50, 18), (0, 18)], close=True)
     dashed(s, ((65, 30), (65, 18)), ((75, 30), (75, 18)), ((65, 18), (75, 18)))
@@ -81,10 +81,15 @@ def block(deep=f" {DEEP}12"):
     box(s, 90, 40)
     s.edge([(50, 0), (50, 40)])
     s.hole(70, 20, 10)
-    s.leader(70, 20, 5, 40, 40, f"{DIA}10{deep}", 10, drop=60)
+    s.leader(70, 20, 5, 40, 40, f"{hole}{deep}", drill, drop=60)
     s.across((70, 40), (90, 40), 34, "20", 20)
     s.across((0, 0), (0, 20), 34, "20", 20)
-    return s, 40 * (90 * 18 + 40 * 12) - rod(10, 12), (90, 40, 30)
+    return s, 40 * (90 * 18 + 40 * 12) - rod(drill, 12), (90, 40, 30)
+
+
+def tapped_block():
+    """The same with a thread that says how deep it is. Its drill is the one of plugin/src/build/thread_table.rs."""
+    return block(" 12 DEEP", "7/16-14 UNC", 0.368 * 25.4)
 
 
 def pin():
@@ -221,15 +226,15 @@ NOT_USED = [
     (without_a_number, "no_number", "a line of 60.0 mm has no number"),
     (lambda s: s.out.append("q BT 3 Tr /F1 10 Tf 1 0 0 1 40 100 Tm (\u00d820 THRU) Tj ET Q"), "unseen", "1 text that nobody can see"),
     (in_the_block("1:1", "1:2"), "drawing", "1:2"),
-    (alone(rows(("REV", "A"), ("FINISH", "ALL CHAMFERS 1 X 45\u00b0"))), "title_block", "ALL CHAMFERS 1 X 45\u00b0"),
-    (alone(rows(("FINISH", "ALL CHAMFERS 1 X 45\u00b0"))), "title_block", "ALL CHAMFERS 1 X 45\u00b0"),
-    (alone(rows(("REV", "B"), ("FINISH", "BREAK ALL EDGES 0.5"))), "title_block", "BREAK ALL EDGES 0.5"),
+    (alone(rows(("REV", "A"), ("FINISH", "ALL CHAMFERS 1 X 45\u00b0"))), "notes", "ALL CHAMFERS 1 X 45\u00b0"),
+    (alone(rows(("FINISH", "ALL CHAMFERS 1 X 45\u00b0"))), "notes", "ALL CHAMFERS 1 X 45\u00b0"),
+    (alone(rows(("REV", "B"), ("FINISH", "BREAK ALL EDGES 0.5"))), "notes", "BREAK ALL EDGES 0.5"),
     (alone(lambda s: (in_the_block("\u00b10.2", "\u00b10.15")(s), s.text(480, 520, "\u00b10.1"))), "tolerances", "\"\u00b10.1\""),
     (alone(lambda s: s.text(480, 520, "SCALE 1:1, ALL CHAMFERS 1 X 45\u00b0")), "notes", "SCALE 1:1, ALL CHAMFERS 1 X 45\u00b0"),
-    (alone(in_the_block("MOUNTING PLATE", "PLATE 12THK")), "title_block", "PLATE 12THK"),
-    (alone(in_the_block("STEEL", "STEEL T=12")), "title_block", "STEEL T=12"),
-    (alone(rows(("FINISH", "BREAK EDGES"))), "title_block", "BREAK EDGES"),
-    (alone(rows(("FINISH", "DEBURR"))), "title_block", "DEBURR"),
+    (alone(in_the_block("MOUNTING PLATE", "PLATE 12THK")), "notes", "PLATE 12THK"),
+    (alone(in_the_block("STEEL", "STEEL T=12")), "notes", "STEEL T=12"),
+    (alone(rows(("FINISH", "BREAK EDGES"))), "notes", "BREAK EDGES"),
+    (alone(rows(("FINISH", "DEBURR"))), "notes", "DEBURR"),
     (alone(lambda s: s.text(480, 520, "2 X 45\u00b0")), "left", "2 X 45\u00b0"),
     (alone(lines_inside), "left", "2 lines inside of the front view"),
 ]
@@ -251,7 +256,7 @@ def with_more():
 
 
 def overfull():
-    """The plate with two doubtful sizes and more notes than the report has rows. How many notes, and the PDF."""
+    """The plate with two doubtful sizes and more notes than anybody reads. How many notes, and the PDF."""
     s, count = example.draw(), 245
     alone(in_the_block("100", "100 OR 101"))(s)
     in_the_block("60", "60 OR 61")(s)
@@ -276,7 +281,7 @@ def with_an_unclear_size():
         yield words, s.pdf()
 
 
-SHEETS = {f.__name__: f for f in (plate, bar, block, pin, bush, cover)}
+SHEETS = {f.__name__: f for f in (plate, bar, block, tapped_block, pin, bush, cover)}
 
 
 def one_view(deep):

@@ -2,6 +2,8 @@
 
 Each drawing in this repository has a row here. No row, no drawing.
 
+Untidy made-up sheets, each with its known part, are made by one command and not kept here: [sheets/README.md](sheets/README.md).
+
 | File | What it shows | Source, figure and page | Licence |
 |---|---|---|---|
 | [../docs/page.png](../docs/page.png) | the web page with its example, a mounting plate in two views | made up, drawn by [web/example.py](../web/example.py); no real part | Apache-2.0, as this repository |
@@ -34,8 +36,13 @@ Each drawing in this repository has a row here. No row, no drawing.
 | [drawings/19-parts-list.pdf](drawings/19-parts-list.pdf) | the unit only in a note, notes numbered from below, and a list of parts without lines, with part numbers that look like sizes | made up, drawn by [drawings/signs.py](drawings/signs.py); no real part | Apache-2.0, as this repository |
 | [drawings/20-small-fractions.pdf](drawings/20-small-fractions.pdf) | a length, a diameter and a thread with a fraction in small digits and a slanted line | made up, drawn by [drawings/signs.py](drawings/signs.py); no real part | Apache-2.0, as this repository |
 | [../format/examples/shop-sheet.pdf2sc.json](../format/examples/shop-sheet.pdf2sc.json) | no drawing, but the lines and sizes of that sheet | read from it by our own page | Apache-2.0, as this repository |
+| [shots/shelf-bracket-100.png](shots/shelf-bracket-100.png), [shots/shelf-bracket-150.png](shots/shelf-bracket-150.png), [shots/shelf-bracket-200.png](shots/shelf-bracket-200.png) | a picture of the screen at 100, 150 and 200 dpi: a shelf bracket in three views and a shaded picture, sizes in two units, two holes, a size that two extension lines cross | made up, drawn by [shots/make.py](shots/make.py) and painted by [shots/paint.mjs](shots/paint.mjs); no real part | Apache-2.0, as this repository |
+| [shots/hinge-block-100.png](shots/hinge-block-100.png), [shots/hinge-block-150.png](shots/hinge-block-150.png), [shots/hinge-block-200.png](shots/hinge-block-200.png) | the same: a hinge block with a round eye, a bore across and two holes | made up, drawn by [shots/make.py](shots/make.py) and painted by [shots/paint.mjs](shots/paint.mjs); no real part | Apache-2.0, as this repository |
+| [shots/drill-guide-100.png](shots/drill-guide-100.png), [shots/drill-guide-150.png](shots/drill-guide-150.png), [shots/drill-guide-200.png](shots/drill-guide-200.png) | the same: a drill guide block with three holes and a cross hole that one view shows as a circle | made up, drawn by [shots/make.py](shots/make.py) and painted by [shots/paint.mjs](shots/paint.mjs); no real part | Apache-2.0, as this repository |
 | [scans/clevis.png](scans/clevis.png) | a real scan: a clevis in two views, fractions with a bar, letters about 1 mm high | *Blueprint Reading and Sketching*, US Navy, NAVEDTRA 12014, May 1994, figure 3-25, page 3-9 (page 41 of [the PDF](https://archive.org/download/MManuals/UsNavyBlueprintReadingSketching1994.pdf)), painted at 300 dpi and cut out | work of the US government, in the public domain; the book says "Approved for public release; distribution is unlimited" |
 | [scans/pivot.png](scans/pivot.png) | a real scan: a base pivot, decimals, limits, tolerance frames, turned by 0.4 degrees | the same book, figure 3-28, page 3-11 (page 43 of the PDF), painted at 300 dpi and cut out | the same |
+
+[shots/truth.json](shots/truth.json) has the box, the volume and the sizes of the three parts, by school arithmetic. [web/tests/make.mjs](../web/tests/make.mjs) drops the pictures on the page, and CI opens the saved parts in SolidCraft.
 
 [scans/truth.json](scans/truth.json) says what stands on the two scans and where, read by eye from enlarged pictures. `unclear`: that part of the size cannot be read by a person either.
 
@@ -124,5 +131,7 @@ Ten sheets from documents of the US government, and two more as scans only ([#11
 **Not taken:** the pictures of *Blueprint Reading* (wtcs.pressbooks.pub/blueprintreading). The text of that book is CC BY 4.0, but its chapters say that all images are "licensed under CC BY-NC 4.0 except where otherwise noted", and not for commercial use is not free for all.
 
 The [round trip](../tools/roundtrip/README.md) makes its drawings while it runs, too. Its parts of the [FreeCAD library](https://github.com/FreeCAD/FreeCAD-library) (CC-BY 3.0) are not here, and neither are their drawings: [sources.json](../tools/roundtrip/sources.json) names each of the 1417 with its authors and commit. [library.json](../tools/roundtrip/library.json) names the 100 of the first trial.
+
+**Twelve drawings, nine of other people and three of our own, that have a 3D model of the same part** ([#115](https://github.com/mkinney/pdf2sc/issues/115)) are not here either: [free-sheets.json](../tools/roundtrip/free-sheets.json) has the source, the licence, the sums and the volume of each, and [one command](../tools/roundtrip/README.md#free-drawings-with-their-models) fetches and builds them.
 
 The browser tests make their other drawings while they run ([web/tests/files.mjs](../web/tests/files.mjs)), also the photos that hold a place ([web/tests/photos.mjs](../web/tests/photos.mjs)): the place is invented.

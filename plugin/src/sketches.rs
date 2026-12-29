@@ -5,7 +5,7 @@
 use crate::build::given::{Turn, groups};
 use crate::build::heaps::{Heap, heaps, line_up, numbered};
 use crate::build::page::{Arc, Group, Line, P, bounds, circle, dist, outlines};
-use crate::build::pictures::pictures;
+use crate::build::pictures::{pictures, specks};
 use crate::build::views::{at_places, marks, owners};
 use crate::build::{Given, frame::without_frame, scale::scale};
 use crate::file::{Drawing, File, Kind};
@@ -55,6 +55,17 @@ pub struct Sketches {
 pub fn title(name: Option<&str>) -> String {
     let what = format!("{NO_PART}, only sketches and sizes");
     name.map_or(what.clone(), |n| format!("{what}: {}", short(n, 80)))
+}
+
+/// The name of a design whose part has a guess in it, or a size that is not sure. `name`: that of the drawing's file.
+pub fn check_title(name: Option<&str>) -> String {
+    let bare = |n: &str| {
+        let ends = [".json", ".pdf2sc", ".pdf", ".PDF"];
+        ends.iter().fold(n.to_string(), |n, end| {
+            n.strip_suffix(end).map(String::from).unwrap_or(n)
+        })
+    };
+    format!("CHECK: {}", short(&name.map_or("part".into(), bare), 80))
 }
 
 /// What one unit of the page is on the part, by each size that has a line or a round.
@@ -155,6 +166,7 @@ impl Sketches {
         };
         let is_view: Vec<bool> = shapes.iter().map(Heap::goes_around).collect();
         let mut gone = pictures(&shapes, &sizes);
+        gone.extend(specks(&shapes, &sizes));
         // Without the pictures the person would have nothing.
         if !(0..shapes.len()).any(|i| is_view[i] && !gone.contains(&i)) {
             gone.clear();

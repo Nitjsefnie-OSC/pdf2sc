@@ -173,15 +173,19 @@ fn named(runs: &[Run], others: &[Option<Why>], ground: &Ground) -> Named {
     }
 }
 
-fn note(read: &Reading, r: &Run) -> Option<Note> {
+/// Nothing in the drawing is compared with a note, so nothing confirms a sign in it that only its shape tells.
+fn note(read: &Reading, r: &Run, ground: &Ground) -> Option<Note> {
     let Sort::Note(about) = read.sort else {
         return None;
     };
+    let signs = r.by_shape(&read.text, ground).into_iter();
     Some(Note {
         about,
         text: read.text.clone(),
         count: read.count,
-        doubts: read.doubts.clone(),
+        doubts: (read.doubts.iter().cloned())
+            .chain(signs.map(Doubt::ByShape))
+            .collect(),
         corners: r.corners(0.0).map(round),
         at: round(r.middle()),
     })
@@ -228,10 +232,12 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
     let mut ground = Ground::new(page);
     let mut runs = runs_of(&mut ground);
     let ground = ground;
-    let mut sheet = sheet_of(&ground, &runs);
     let arrows = arrows_of(&ground);
+    let tips: Vec<_> = arrows.all.iter().map(|a| a.tip).collect();
+    let mut sheet = sheet_of(&ground, &runs, &tips);
     let boxed = |why: &Option<Why>| matches!(why, Some(Why::Table | Why::Zone));
     if sheet.others.iter().any(boxed) {
+        none::keep_balloons(&mut sheet, &tips, &runs);
         none::no_cells(&pairs_of(&ground, &arrows, &runs).pairs, &mut sheet);
     }
     let Named {
@@ -322,7 +328,7 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
     let (mut sizes, mut at, mut notes) = (Vec::new(), Vec::new(), Vec::new());
     for (item, got) in items.iter().zip(&got) {
         let reads = [&item.main].into_iter().chain(&item.more);
-        notes.extend(reads.filter_map(|read| note(read, &item.run)));
+        notes.extend(reads.filter_map(|read| note(read, &item.run, &ground)));
         if !item.main.is_size() {
             continue;
         }

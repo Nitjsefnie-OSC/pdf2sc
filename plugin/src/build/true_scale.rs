@@ -21,8 +21,6 @@ pub struct Compared<'a> {
     pub mm: f64,
     /// Whether it runs along the paper's x, and its y; a round counts for both.
     pub along: [bool; 2],
-    /// From where to where, so that one length that stands there twice counts once.
-    pub ends: P,
 }
 
 /// Where a line, a middle or the edge of a round of this view stands, nearest to this place along the paper's k.
@@ -56,7 +54,6 @@ fn compared<'a>(v: &View, given: &'a Given) -> Option<Compared<'a>> {
             points: by * arc.radius,
             mm: given.value,
             along: [true; 2],
-            ends: arc.centre,
         });
     }
     let (Kind::Length, &[p, q]) = (given.kind, given.points.as_slice()) else {
@@ -70,7 +67,6 @@ fn compared<'a>(v: &View, given: &'a Given) -> Option<Compared<'a>> {
         points,
         mm: given.value,
         along: [k == 0, k == 1],
-        ends: [ends[0].min(ends[1]), ends[0].max(ends[1])],
     })
 }
 

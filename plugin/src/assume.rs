@@ -44,7 +44,7 @@ pub struct Taken {
     before: Before,
 }
 
-/// `from`: the edge that it was measured from, in words.
+/// `from`: the edge that it was measured from, in words. Without one it says in which view and which way.
 fn measured(file: &mut File, lines: Lines, from: Option<&str>) -> Taken {
     let unit = file.drawing.unit.unwrap_or(Unit::Mm);
     let (value, off) = (lines.mm / unit.factor(), lines.off / unit.factor());
@@ -53,9 +53,9 @@ fn measured(file: &mut File, lines: Lines, from: Option<&str>) -> Taken {
     let digits = places(off) + usize::from(n.neat);
     let sign = unit.sign();
     let taken = tidy(n.value, 6);
-    let place = from.map_or(String::new(), |from| format!(", from {from}"));
+    let place = from.map_or(lines.way, |from| format!("from {from}"));
     let whole = format!(
-        "No size was read for this length{place}. The lines measure {} \u{b1} {} {sign}, and {taken} {sign} was taken.",
+        "No size was read for this length, {place}. The lines measure {} \u{b1} {} {sign}, and {taken} {sign} was taken.",
         tidy(value, digits),
         tidy(off, digits),
     );
@@ -65,7 +65,7 @@ fn measured(file: &mut File, lines: Lines, from: Option<&str>) -> Taken {
     d.read_by.who = crate::file::Who::Reader;
     Taken {
         size: file.dimensions.len() - 1,
-        ask: format!("measured from {}", from.unwrap_or("the lines")),
+        ask: format!("measured {place}"),
         whole,
         before: Before::Nothing,
     }

@@ -7,6 +7,7 @@ use super::counts::counts;
 use super::given::{Sizes, Turn};
 use super::page::{Arc, P, View, circle, dist, near};
 use super::places::Solver;
+use super::sides::{page_at, place_on, runs};
 use super::sure_scale::{Scale, scale_of};
 use super::true_scale::{is_against, is_no_scale, mm_per_point};
 use super::unplaced::{EQUAL, own};
@@ -63,22 +64,36 @@ pub struct Lines {
     pub mm: f64,
     /// By how much that can be off.
     pub off: f64,
+    /// Which way it runs in which view, in words for behind "measured".
+    pub way: String,
 }
 
 /// What a size that is not known has to be about, to speak against what is taken.
 enum About {
     /// Where the hole in the middle of the view is.
     Middle,
-    /// A length along the paper's k that ends here.
-    Along(usize, f64),
+    /// A length along one axis of the part, in each view that shows this axis.
+    Along(Vec<Run>),
     /// How large the rounds with this radius on the paper are.
     Rounds(f64),
+}
+
+/// How an axis of the part runs in a view.
+struct Run {
+    /// Along the paper's x or y.
+    k: usize,
+    /// The two ends of the view.
+    ends: P,
+    /// Where the length ends.
+    at: f64,
 }
 
 struct Sheet<'a> {
     views: &'a [View],
     /// All sizes that the drawing gives.
     sizes: Vec<&'a Given>,
+    /// Those of them that are only for reference and that the builder did not use.
+    aside: Vec<&'a Given>,
     /// The dimension lines without a number that could be read.
     unread: Option<Vec<[P; 2]>>,
     /// The sizes that no part can go by.
@@ -108,6 +123,7 @@ pub fn with_lack(
             .iter()
             .chain(all.aside.iter().map(|a| &a.0))
             .collect(),
+        aside: all.aside.iter().map(|a| &a.0).collect(),
         unread: file.unread.as_ref().map(|all| {
             let turned = all.iter().map(|l| l.map(|p| turn.at(p)));
             turned.collect()
@@ -140,8 +156,15 @@ impl Solver<'_> {
 impl Stop {
     /// Whether the same can be taken for both, though they call the view by another name.
     pub fn lacks_as(&self, other: &Stop) -> bool {
-        let not = matches!(self.lack.as_deref(), None | Some(Lack::Not(_)));
-        !not && self.rule == other.rule && self.lack == other.lack
+        let plain = |stop: &Stop| {
+            let mut lack = stop.lack.as_deref().cloned();
+            if let Some(Lack::Lines(l)) = &mut lack {
+                l.way.clear();
+            }
+            lack.filter(|l| !matches!(l, Lack::Not(_)))
+        };
+        let own = plain(self);
+        own.is_some() && self.rule == other.rule && own == plain(other)
     }
 }
 
@@ -182,8 +205,8 @@ impl Sheet<'_> {
                 Some(size) => (About::Middle, Ok(Lack::Middle(size))),
                 None => {
                     // When nothing has a place, the first thing that is missing is how long all of it is.
-                    let ends = from.map_or(ends(v, k), |from| [from, at]);
-                    (About::Along(k, at), length(v, k, ends, &scale))
+                    let about = About::Along(self.shown(v, k, at));
+                    (about, length(v, k, from.map(|from| [from, at]), &scale))
                 }
             },
         };
@@ -196,7 +219,45 @@ impl Sheet<'_> {
                 short(&u.text, 40)
             ));
         }
+        if let Some(s) = self.reference(&about, v) {
+            return Err(format!(
+                "this can follow from {}, which is only for reference and could not be used with the other sizes",
+                s.name()
+            ));
+        }
         found
+    }
+
+    /// The axis of this place in each view that shows it: depth runs up and down in one view, and from left to right in another.
+    fn shown(&self, v: &View, k: usize, at: f64) -> Vec<Run> {
+        let long = |v: &View, k: usize| ends(v, k)[1] - ends(v, k)[0];
+        let (axis, along) = place_on(v, k, at);
+        let all = self.views.iter().flat_map(|w| [(w, 0), (w, 1)]);
+        let same = all.filter(|(w, j)| runs(w.role)[*j].0 == axis);
+        let run = |(w, j): (&View, usize)| Run {
+            k: j,
+            ends: ends(w, j),
+            // The other view can have another scale.
+            at: page_at(w, j, along * long(w, j) / long(v, k)),
+        };
+        same.map(run).collect()
+    }
+
+    /// A length for reference that can say what is missing, one that ends there before any other. Those that fit the other sizes are
+    /// used before anything is taken (plan.rs), so this one did not.
+    fn reference(&self, about: &About, v: &View) -> Option<&Given> {
+        let is = |s: &&&Given| match s.points[..] {
+            [p, q] => s.kind == Kind::Length && is_about(&[p, q], about, v),
+            _ => false,
+        };
+        let elsewhere = |s: &&Given| match about {
+            About::Along(all) => !all.iter().any(|r| {
+                let mut ends = s.points.iter();
+                ends.any(|p| near(p[r.k], r.at, 2.0 * SAME))
+            }),
+            _ => false,
+        };
+        self.aside.iter().filter(is).copied().min_by_key(elsewhere)
     }
 
     /// Whether the drawing says for how many a size is, also when that is for one.
@@ -244,16 +305,15 @@ fn rounds(v: &View, radius: f64) -> impl Iterator<Item = P> {
 fn is_about(l: &[P; 2], about: &About, v: &View) -> bool {
     let level = |k: usize| near(l[0][1 - k], l[1][1 - k], SAME);
     let ends_at = |k: usize, at: f64| l.iter().any(|p| near(p[k], at, 2.0 * SAME));
-    match *about {
+    match about {
         About::Middle => (0..2).any(|k| level(k) && ends_at(k, middle(v)[k])),
-        // Any place can follow from the number of a line that runs this way at the view, not only its ends.
-        About::Along(k, at) => {
-            let [low, high] = ends(v, k);
-            let there = |p: &P| low - 2.0 * SAME < p[k] && p[k] < high + 2.0 * SAME;
+        // Any place can follow from the number of a line that runs this way at a view, not only its ends.
+        About::Along(all) => all.iter().any(|&Run { k, ends, at }| {
+            let there = |p: &P| ends[0] - 2.0 * SAME < p[k] && p[k] < ends[1] + 2.0 * SAME;
             let runs = level(k) && !near(l[0][k], l[1][k], SAME);
             runs && (l.iter().all(there) || ends_at(k, at))
-        }
-        About::Rounds(radius) => rounds(v, radius).any(|c| {
+        }),
+        &About::Rounds(radius) => rounds(v, radius).any(|c| {
             let side = |k: usize, at: f64| l.iter().any(|p| near(p[k], at, MARKED));
             let beside = |k: usize| level(k) && side(k, c[k] - radius) && side(k, c[k] + radius);
             let through = [0, 1].map(|k| (l[0][k] + l[1][k]) / 2.0);
@@ -283,7 +343,16 @@ fn ends(v: &View, k: usize) -> P {
     [[v.x0, v.x1], [v.y0, v.y1]][k]
 }
 
-fn length(v: &View, k: usize, [from, at]: P, scale: &Scale) -> Result<Lack, String> {
+/// `part`: from where to where. None for all of the view.
+fn length(v: &View, k: usize, part: Option<P>, scale: &Scale) -> Result<Lack, String> {
+    let [from, at] = part.unwrap_or(ends(v, k));
+    let way = match part {
+        None => [
+            "from the left to the right of",
+            "from the top to the bottom of",
+        ],
+        Some(_) => ["from left to right in", "up and down in"],
+    };
     let mut points = [middle(v); 2];
     (points[0][k], points[1][k]) = (from, at);
     let [mm, off] = measured(v, k, (at - from).abs(), scale)?;
@@ -291,6 +360,7 @@ fn length(v: &View, k: usize, [from, at]: P, scale: &Scale) -> Result<Lack, Stri
         points: points.to_vec(),
         mm,
         off,
+        way: format!("{} {}", way[k], v.called()),
     }))
 }
 
@@ -313,7 +383,7 @@ fn measured(v: &View, k: usize, points: f64, scale: &Scale) -> Result<[f64; 2], 
         Scale::Sure(_) => return Err(format!("no size of {} runs this way", v.called())),
         Scale::Unknown(why) | Scale::Wrong(why) => return Err(why.clone()),
     };
-    let [mm, off] = sure.measure(points);
+    let [mm, off] = sure.measure(k, points);
     if off > COARSE {
         return Err("the drawing is too small to measure on it".into());
     }

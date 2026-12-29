@@ -1,10 +1,10 @@
-//! Is the scale of a view sure? Only then a length can be measured from its lines (#201): two sizes or more of this view agree
-//! with each other, and one of them runs the same way.
+//! Is the scale of a view sure? Only then a length can be measured from its lines (#201): two different sizes or more of this view
+//! agree with each other, and one of them runs the same way.
 //! Provenance: original code; plane geometry. The rules are docs/decisions/201-assumed.md.
 
 use super::Given;
 use super::page::{View, near};
-use super::true_scale::{Compared, LIMIT, all, longest};
+use super::true_scale::{LIMIT, all, longest};
 
 /// What the sizes of a view say about its scale.
 #[derive(Clone, Debug, PartialEq)]
@@ -20,24 +20,20 @@ pub enum Scale {
 pub struct Sure {
     /// How many mm of the part a point of the page is.
     by: f64,
-    /// Points: the longest size that says so.
-    longest: f64,
-    /// Whether a size runs along the paper's x, and its y.
-    along: [bool; 2],
+    /// Points: the longest size that says so along the paper's x, and along its y. None when no size runs that way.
+    longest: [Option<f64>; 2],
 }
 
 impl Sure {
-    /// So many points in mm, and by how much that can be off.
-    pub fn measure(&self, points: f64) -> [f64; 2] {
-        [
-            points * self.by,
-            LIMIT * self.by * (1.0 + points / self.longest),
-        ]
+    /// So many points along the paper's k in mm, and by how much that can be off.
+    pub fn measure(&self, k: usize, points: f64) -> [f64; 2] {
+        let beyond = self.longest[k].map_or(f64::INFINITY, |long| points / long);
+        [points * self.by, LIMIT * self.by * (1.0 + beyond)]
     }
 
     /// Whether a size of this view runs the same way.
     pub fn runs(&self, k: usize) -> bool {
-        self.along[k]
+        self.longest[k].is_some()
     }
 }
 
@@ -66,11 +62,8 @@ pub fn scale_of(v: &View, sizes: &[&Given]) -> Scale {
     if witnesses().next().is_none() {
         return no_size();
     }
-    let same = |c: &Compared| {
-        let ends = (0..2).all(|i| near(c.ends[i], first.ends[i], 1.0));
-        ends && c.along == first.along && near(c.points, first.points, 1.0)
-    };
-    if witnesses().all(same) {
+    // Two sizes that are as long agree in any scale, such as those of two small holes that are drawn larger than they are.
+    if witnesses().all(|c| near(c.points, first.points, 1.0)) {
         let why = format!(
             "only {} says the scale of {}",
             first.given.name(),
@@ -80,8 +73,7 @@ pub fn scale_of(v: &View, sizes: &[&Given]) -> Scale {
     }
     Scale::Sure(Sure {
         by,
-        longest: first.points,
-        along: [0, 1].map(|k| witnesses().any(|c| c.along[k])),
+        longest: [0, 1].map(|k| longest(witnesses().filter(|c| c.along[k])).map(|c| c.points)),
     })
 }
 
@@ -128,11 +120,13 @@ mod tests {
             panic!("two agree");
         };
         assert!(s.runs(0) && !s.runs(1));
-        assert_eq!(s.measure(25.0)[0], 50.0);
+        assert_eq!(s.measure(0, 25.0)[0], 50.0);
         let Scale::Sure(s) = scale(&[wide(200.0), high(100.0)]) else {
             panic!("two agree");
         };
         assert!(s.runs(0) && s.runs(1));
+        // 0.2 points are 0.4 mm. The longest size that runs across has 100 points, and the one that runs down only 50.
+        assert!(near(s.measure(0, 100.0)[1], 0.8, 1e-9) && near(s.measure(1, 100.0)[1], 1.2, 1e-9));
     }
 
     #[test]
@@ -141,6 +135,9 @@ mod tests {
         assert!(is_unknown(&[]));
         assert!(is_unknown(&[wide(200.0)]));
         assert!(is_unknown(&[wide(200.0), wide(200.0)]));
+        // As long, at another place.
+        let right = length(3, 80.0, [[60.0, -5.0], [100.0, -5.0]]);
+        assert!(is_unknown(&[part(80.0), right]));
     }
 
     #[test]

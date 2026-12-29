@@ -110,6 +110,19 @@ fn a_length_that_is_missing_is_measured_and_says_so() {
 }
 
 #[test]
+fn a_measured_length_has_no_general_tolerance() {
+    let mut json = one_missing().file();
+    let rule = json!({"for": "all", "places": null, "upper": 0.2, "lower": -0.2});
+    json["drawing"]["general_tolerance"] =
+        json!({"from": "drawing", "text": "as drawn", "standard": null, "rules": [rule]});
+    let mut file = seen(&json);
+    let size = assume(&mut file, true).unwrap()[0].size;
+    let kept = Kept::new(file, None);
+    let says = |i: usize| mark(&kept.sizes[i], &kept).contains("general tolerance \u{b1}0.2 mm");
+    assert!(says(0) && !says(size));
+}
+
+#[test]
 fn the_number_is_neat_only_within_the_error_of_the_lines() {
     let at = |x: f64| {
         let mut d = one_missing();
@@ -233,6 +246,14 @@ fn without_a_known_edge_it_is_measured_from_what_is_nearest() {
     d.sizes.push(down(20.0, Y, Y + 60.0, 370.0));
     let (file, all) = taken(&d);
     assert_eq!(file.dimensions[all[0].size].value, Some(20.0));
+    // So it says the way and the view.
+    let way = "from left to right in the front view";
+    assert_eq!(all[0].ask, format!("measured {way}"));
+    let whole = &all[0].whole;
+    assert!(
+        whole.starts_with(&format!("No size was read for this length, {way}. ")),
+        "{whole}"
+    );
 }
 
 #[test]

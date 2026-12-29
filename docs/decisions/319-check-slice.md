@@ -1,0 +1,44 @@
+# 319: The check draws the part again, and counts what the sizes fix
+
+**Status: proposed** on the branch that adds this file. Nothing here is decided by the owner. Slice 11 of [#301](https://github.com/mkinney/pdf2sc/issues/301), with the idea of [#323](https://github.com/mkinney/pdf2sc/issues/323). The code is the crate [slices/11-check](../../slices/11-check/README.md); nobody uses it yet.
+
+## The idea
+
+The check is the last guard before a person gets a part. It gets the part as slices 9 to 10b made it, the lines of the sheet, the views and the sizes at their places, and it repairs nothing. It asks two questions that do not lean on each other.
+
+**1. Does the part, drawn again, show the sheet?** A small projector of our own draws the part in each view of the sheet: its edges, and where a round turns away from the eye, each as seen or hidden. The part is told with two shapes only, each added or cut away: an outline with corners that may be round, pushed along an axis, and a round along an axis whose two ends may differ (a cylinder or a cone). A hole, a slot, a groove, a pocket and a round corner are these two. Then four questions for each view, as [look.rs](../../plugin/src/build/look.rs) asks them today: is each seen line of the part a thick line of the sheet, each thick line of the sheet a seen line of the part, each hidden line of the part drawn, each dashed line of the sheet a hidden line of the part. What differs is said in plain words with its view.
+
+**2. What do the sizes fix?** Each number of the part (where a face is, how wide a round is, how deep a hole) is one unknown; what stands at the same place along an axis is the same unknown. Each size at its place is one equation between unknowns. Counting gives three answers: an unknown that no equation reaches is **not fixed**; an equation that follows from the others is **fixed twice**, a witness when it agrees and a question when it does not; and the part must **go by** each size, measured where the size stands. Then each size is moved a little and the part is made again from its formulas: its own measure must move as far, and no other. A size that moves nothing, or moves what another one measures, is tied wrongly, also when today's numbers happen to agree.
+
+A third, small one: **is each number as long as its line?** The sheet says how exact it is: most of its sizes fit their lines to some part of a point, and one that is much farther off than those is named with what its line says.
+
+## Why it is right
+
+- **Two witnesses that share nothing.** The lines know nothing of the numbers, and the count knows nothing of the lines. A hole that is moved shows in the lines; two equal numbers at each other's place show only when one is moved.
+- **The scale comes from slice 8 and never from the part.** Today the look takes it from the part itself, so a part that is wrong all over can pass.
+- **A view is laid where most of its lines fit,** not middle on middle: one wrong length then leaves the other lines in place, and the words name what is wrong and not everything.
+- **Few rules, each general.** No rule knows a kind of part. What is no outline (lines of sizes, hatching, centre lines) is told by the pen: thin, or dashes that are not all alike.
+- **It says how fine it sees.** A size is proved by its line only as far as the sheet is exact. Where the last digit of a number is finer than that, the check marks the size and does not close its doubt.
+
+## The verdict
+
+Fits, marked, or asked. **Asked** (no part): a seen line differs, sizes contradict, the part does not go by a size. **Marked** (the part, with a mark at the size or the place): something is not fixed by a size, a size does nothing or moves the wrong thing, a number does not fit its line, hidden lines could not be compared, the sheet is too coarse for a last digit. A doubt that comes in is closed only by a named reason ("its line is as long as the number says, and the other reading is not"); all others go on, and `sheet::lost` holds that none is gone.
+
+## Dropped
+
+- **The projector of the importer** (`plugin/importer/src/{solid,edges,shot}.rs`). It belongs to the plugin's package and its steps; a slice is a crate of its own, and a judge of the builder should not be the builder's code. Its idea, to meet surfaces by pairs and to refuse a curve that is no line and no circle, is taken over.
+- **A real constraint solver.** Sizes on a sheet give equations of the first degree between places along three axes; counting them needs school algebra. Angles and slanted sizes are outside, and are said to be.
+- **A fixed tolerance for all sheets.** A drawing from a CAD program is exact to a thousandth of a point and a scan to half a point.
+- **A percent for how sure the check is.** As in the rest of #301: a witness agrees, differs, or cannot see.
+- **Repair.** The check names the size that is probably wrong; slices 7 to 10b make the next candidate.
+
+## What it cannot do
+
+- Views from the six sides only; no view from aslant. A section is compared by what is seen behind the cut and at it; a broken view and a detail are not compared, and that is said.
+- Two bodies that meet in a curve that is no line and no circle (a hole across a round bar): "this part has a shape that the check cannot draw", a mark.
+- Where a sheet has one width of line, a thin line cannot be told from an edge: then only "each edge of the part is drawn" is asked, and that is said.
+- A feature that is nowhere seen, hidden or sized is not found. A depth that only hidden lines show is not checked on a sheet that draws none; then it is marked unless a size fixes it.
+- What is equal along an axis counts as meant to be equal (one middle line, a hole through a plate). A wrong part that is equal there by chance, and fits every line, passes.
+- Tolerances, threads, chamfers that are not drawn, texts: no part of it.
+
+**How it is measured**, and the numbers: the [README of the slice](../../slices/11-check/README.md). **Cost to change:** small; new files, no user. The verdict becomes a type of `sheet` when slice 12 takes it, and from then on its change is a decision.

@@ -165,7 +165,12 @@ pub fn left(text: &str) -> Option<String> {
         };
         return Some(format!("{lines} beside the views: {ask} of the part?"));
     }
-    if let Some((lines, _)) = before.split_once(", in another width than its edges") {
+    // The second one is that of a sheet with one width for everything.
+    let words = [
+        ", in another width than its edges",
+        ", apart from its closed outlines",
+    ];
+    if let Some((lines, _)) = words.iter().find_map(|w| before.split_once(w)) {
         let ask = if many(lines) {
             "are they edges"
         } else {
@@ -299,6 +304,11 @@ mod tests {
         assert_eq!(
             says(inside),
             "1 line inside of the front view: is it an edge of the part?"
+        );
+        let one_width = "2 lines inside of the front view, apart from its closed outlines (if they are edges, this is not the whole part)";
+        assert_eq!(
+            says(one_width),
+            "2 lines inside of the front view: are they edges of the part?"
         );
         let shape = "1 closed shape in another kind of line, in line with no view, such as the frame of the sheet (if one is a view of the part, this is not the whole part)";
         assert_eq!(

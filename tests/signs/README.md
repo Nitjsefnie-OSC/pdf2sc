@@ -126,7 +126,7 @@ python3 tests/signs/fuzz_look.py target/web-page                              # 
 ```
 
 - **24 kinds of damage** in [damage.py](damage.py): the scanner (dots, turned, book spine, stretched, lost lines, streaks, gray paper, black border), a copy of a copy (grown, thinned, broken, holes filled, bad threshold, specks, back side), the paper (fold, stain, stamp, table line, blueprint, faded) and the file (JPEG, fax, halftone). Each has a strength from 0 to 1.
-- **right, not known, or WRONG.** Another sign, letter or number without a mark is WRONG at every strength.
+- **right, not known, or WRONG.** Another sign, letter or number without a mark is WRONG at every strength. A sign with letters needs all of them: `(LS)` read as S is WRONG, and nothing is "not known". Welds, finishes and marks of a view only have to give no digit and no sign of a size.
 - **What a person can still read** was set by eye on a sheet of samples (`fuzz_look.py --kinds`), one limit for each kind. The strengths of a chain, each divided by its limit, are added; above 1 nobody can be sure, and "not known" is then the right answer. Signs with small parts (the letter in a circle, the point) reach it at two thirds. It is a judgement of one look, not a measurement.
 - **The smallest damage.** For each WRONG case the tool leaves out kinds and halves strengths as long as the answer stays WRONG. `[]` means that the clean sign is WRONG already.
 

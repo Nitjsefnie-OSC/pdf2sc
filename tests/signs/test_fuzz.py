@@ -71,6 +71,11 @@ class Judge(unittest.TestCase):
         self.assertEqual(fuzz.judged(number("40"), read(""), False)[0], "right")
         self.assertEqual(fuzz.judged(number("40"), read("10"), False)[0], "wrong")  # a fault at every strength
 
+    def test_a_sign_with_letters_alone(self):
+        for name, said, want in (("criterion-LS", "LS", "right"), ("criterion-LS", "(LS)", "right"), ("criterion-LS", "S", "wrong"), ("criterion-GG", "CD)", "wrong"), ("circled-N", "Q", "wrong"),
+                                 ("circled-N", "", "unsure"), ("old-datum", "-A-", "right"), ("weld-flat", "", "right"), ("word-UF", "UF", "right")):
+            self.assertEqual(fuzz.judged(sign(name, "alone"), read(said))[0], want, (name, said))
+
     def test_a_person_loses_small_parts_first(self):
         steps = (("fold", 0.5), ("jpeg", 0.5))
         self.assertEqual(fuzz.load(sign("point"), steps), 1.5 * fuzz.load(sign("diameter"), steps))

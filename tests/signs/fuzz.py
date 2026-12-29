@@ -115,9 +115,19 @@ def judged(c, said, is_readable=True):
         shown = shown or "nothing"
     else:
         grade, shown, _ = every_judge.of_picture(c, said)
+        if grade == RIGHT and c["part"] == "alone" and signs.rows()[c["sign"]]["family"] == "letter in a circle or a frame":
+            grade = with_its_letters(c, shown)
     if grade in (UNSURE, NONE):
         grade = UNSURE if is_readable else RIGHT
     return grade, shown.replace(" (marked)", "")
+
+
+def with_its_letters(c, shown):
+    """answers.py asks only whether a sign that is no size stays none. Here (LS) has to be LS: S is another sign, and nothing is not known."""
+    got, own = ("".join(ch for ch in every_judge.normal(text) if ch.isalnum()) for text in ("" if shown in ("nothing", "a stroke") else shown, every_judge.inside(c)))
+    if any(0x2460 <= ord(ch) < 0x2500 for ch in shown):
+        return RIGHT  # Ⓜ itself, which answers.py has compared
+    return UNSURE if not got else RIGHT if every_judge.answers.same(got, own, False) else WRONG
 
 
 def cause(c, shown):

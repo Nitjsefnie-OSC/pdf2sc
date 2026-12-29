@@ -119,7 +119,9 @@
  "says": "The sign, or a letter, becomes another one without a mark.",
  "tests": {
   "353": ["reference-brackets, picture as clean lines, alone", "353[stain 0.2]", "(25", "(25"],
+  "397": ["word-OZ, picture as a letter of a font made here, alone", "397[table line 0.05]", "O", "O"],
   "424": ["C, picture by hand, beside 40", "424[turned 0.85, stamp 0.25, fewer dots 0.05, holes filled 0.15]", "CC·40", "CC·40"],
   "428": ["K, picture as a letter of the font plain, beside 40", "428[strokes thinned 0.45, stain 0.6]", "TK·40", "I·IK·I·Y·EN·OO·!"],
-  "526": ["U, picture as clean lines, alone", "526[strokes broken 0.05]", "(Y", "U.J"]}}
+  "526": ["U, picture as clean lines, alone", "526[strokes broken 0.05]", "(Y", "U.J"],
+  "593": ["word-ALS, picture as clean lines, alone", "593[streaks 0.05]", "AL", "AL"]}}
 }

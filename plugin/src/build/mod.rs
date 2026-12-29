@@ -23,6 +23,7 @@ pub mod closed;
 pub mod corners;
 pub mod counts;
 pub mod cut;
+pub mod dashes;
 pub mod deep;
 pub mod diameters;
 pub mod drawn_holes;

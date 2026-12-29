@@ -68,7 +68,7 @@ impl Nodes {
 }
 
 /// The circle that fits these places best: its middle and radius.
-fn fit(points: &[P]) -> Option<(P, f64)> {
+pub(super) fn fit(points: &[P]) -> Option<(P, f64)> {
     let n = points.len() as f64;
     let mean = |k: usize| points.iter().map(|p| p[k]).sum::<f64>() / n;
     let m = [mean(0), mean(1)];

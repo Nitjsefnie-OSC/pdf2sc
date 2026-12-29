@@ -4,6 +4,7 @@
 
 use super::Given;
 use super::axes::compare;
+use super::axis_holes::is_at_a_hole;
 use super::look_thread::{Threaded, threaded};
 use super::page::{Arc, Group, Line, P, Role, View, circle, dist, near};
 use crate::file::Kind;
@@ -145,6 +146,7 @@ impl Sheet {
         // Above or below the view of an end stands a diameter that is measured across the page (unseen.rs).
         let middle = side.and_then(|i| views.get(i)).map(|v| (v.y0 + v.y1) / 2.0);
         let level = |y: f64| middle.filter(|m| !near(*m, y, 1.0)).unwrap_or(y);
+        let along_axis = |s: &Given| side.is_some() && s.tap.is_none() && !is_at_a_hole(&views, s);
         let marked = |s: &Given| match (s.kind, s.points.as_slice()) {
             (Kind::Length, &[p, q]) => {
                 let k = usize::from(!near(p[1], q[1], 0.3));
@@ -154,7 +156,7 @@ impl Sheet {
                 let (c, r) = circle(points)?;
                 Some(match kind {
                     // On a turned part it is as good at the side view, from one side of it to the other.
-                    Kind::Diameter if side.is_some() && s.tap.is_none() => {
+                    Kind::Diameter if along_axis(s) => {
                         let y = level(c[1]);
                         Marked::Length(s.size, s.value, 1, [y - r, y + r])
                     }

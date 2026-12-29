@@ -2,6 +2,7 @@
 //! way, and the circles of the view say which end it is: from there a wider step is seen, and one behind it is not.
 //! Provenance: original code; plane geometry.
 
+use super::axis_holes::about_the_axis;
 use super::look::NEAR;
 use super::num::Num;
 use super::page::{Role, near};
@@ -46,7 +47,7 @@ fn fits(plan: &Plan) -> bool {
     let mut ends = ends.filter(|(i, _)| Some(*i) != sheet.side);
     ends.all(|(_, v)| {
         let there = &plan.ends[usize::from(v.view().role == Role::Right)];
-        let drawn = || v.seen.arcs.iter().map(|c| c.radius);
+        let drawn = || about_the_axis(&v.seen.arcs).map(|c| c.radius);
         let has = |r: &f64| drawn().any(|d| near(d, r * scale, NEAR));
         there.iter().all(has) && drawn().all(|d| there.iter().any(|r| near(d, r * scale, NEAR)))
     })

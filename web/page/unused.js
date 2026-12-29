@@ -1,5 +1,5 @@
 // What stands on the sheet and is in no size, for beside the button of the part (#189): who gets a part without a word about it
-// thinks that the drawing says no more. Captions, names and zones are left away. The same rule as in asides.rs and idle.rs of reader/src/sizes,
+// thinks that the drawing says no more. Captions, names and zones are left away. The same rule as in asides.rs, idle.rs and speaks.rs of reader/src/sizes,
 // for what the page's own reader finds; it goes when that library reads for the page (#167). Original code.
 
 import { WHY } from "./general.js";
@@ -19,14 +19,23 @@ const IDLE = [
 const BY = new RegExp(String.raw`^BY:? (?:${NAME}|${YEAR})$`, "i"); // only in the title block: a note can go on with BY
 const OF_SHEET = /^\d{4}[-./]\d{1,2}[-./]\d{1,2}$|^\d{1,2}[-./]\d{1,2}[-./]\d{4}$|^(?:(?:SHEET|PAGE|BLATT):? ?)?\d{1,3} (?:OF|VON) \d{1,3}$/i;
 const SCALE = /\d+(?:\.\d+)? ?[:/] ?\d+(?:\.\d+)?|\b(?:FULL|HALF) (?:SIZE|SCALE)\b/i;
+// The words around a scale, and the size of the sheet that it is for: DRAWING SCALE, @ A3. In front, the number of the note.
+const OF_SCALE = /^\d{1,2}[.)] |\b(?:(?:DRAWING|PLOT|PRINT) )?(?:SCALE|SIZE)\b|(?:@|\b(?:AT|ON|FOR)\b)? ?\bA[0-4]\b/gi;
+// Texts of one or two words that speak about the shape all the same (#186): how thick the plate is, and what is done to its edges.
+const SPEAKS = [
+  /\d ?(?:(?:MM|CM|IN|INCH(?:ES)?|THK|THICK|DICK)\b|")|\b(?:THK|THICK(?:NESS)?|DICKE)\.? ?[:=]? ?\.?\d|\b(?:T ?=|PL) ?\.?\d/i,
+  /\b(?:BREAK|DEBURR(?:ED|ING)?|BURRS?|EDGES|CORNERS|CHAMFER(?:S|ED)?|FILLETS?|THRU|ENTGRATE[NT]|GRATFREI|KANTEN|FASEN?)\b/i,
+];
 const HEAD = /^UNLESS OTHERWISE (?:SPECIFIED|NOTED|STATED) ?:?$/i; // of the general tolerance
 const WHAT = { frame: "a tolerance frame", finish: "a surface sign", flag: "the number of a note", table: "in a table", letter: "in a circle" };
 // The most important ones first.
-const ORDER = ["tolerance", "note", "strange", "zone", "frame", "finish", "flag", "letter", "table", "title"];
+const ORDER = ["tolerance", "note", "scale", "strange", "zone", "frame", "finish", "flag", "letter", "table", "title"];
 
 const words = (text) => text.split(" ").length;
+const speaks = (text) => SPEAKS.some((test) => test.test(text));
 // STEEL, 12 THICK is a material and says more.
-const saysMore = (text) => /[°Ø]/.test(text) || (/\d/.test(text) && words(text) > 2);
+const saysMore = (text) => /[°Ø]/.test(text) || (/\d/.test(text) && words(text) > 2) || speaks(text);
+const isIdle = (text) => IDLE.some((test) => test.test(text));
 
 // Is it the value of a field of the title block, alone or behind its label: REV 3?
 const isField = (text, title) => Object.values(title ?? {}).some(({ text: value }) => value && !saysMore(value) && text.endsWith(value) && !/\d/.test(text.slice(0, -value.length)));
@@ -34,14 +43,23 @@ const isField = (text, title) => Object.values(title ?? {}).some(({ text: value 
 function inTitle(text, { title, scale }) {
   if (OF_SHEET.test(text) || BY.test(text) || isField(text, title)) return false;
   const rest = scale.said ? text.replace(SCALE, " ").trim() : text; // what stands beside the scale is looked at alone
-  return /\d/.test(rest) || words(rest) > 2;
+  return /\d/.test(rest) || words(rest) > 2 || speaks(rest);
+}
+
+// Does a text that names a scale say more than that and the name of a view: SCALE 1:1, ALL CHAMFERS 1 X 45°? The two numbers of a
+// scale can also be texts of their own, and those say no more.
+function besideScale(text) {
+  if (!SCALE.test(text)) return false;
+  const rest = tidy(text.replace(SCALE, " ").replace(OF_SCALE, " ").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""));
+  return rest !== "" && !isIdle(rest);
 }
 
 function counts({ why, text }, result) {
-  if (!text || !ORDER.includes(why) || IDLE.some((test) => test.test(text))) return false;
+  if (!text || !ORDER.includes(why) || isIdle(text)) return false;
   const { general } = result;
   if (general?.state === "read" && (HEAD.test(text) || tidy(general.text).split("; ").some((t) => t === text || (why === "title" && t.endsWith(text))))) return false;
   if (why === "zone") return text.length > 2;
+  if (why === "scale") return besideScale(text);
   if (why === "letter") return /^\d+$/.test(text) && Number(text) > (result.plan ?? 0);
   return why !== "title" || inTitle(text, result);
 }

@@ -35,6 +35,8 @@ pub enum First {
     Length,
     /// The reason itself is the question: how the views stand, how deep a hole is, a number that nobody could read.
     Reason,
+    /// All of them were tried, and none makes a part.
+    Nothing,
 }
 
 /// The largest length in mm: so thick that each depth fits into the part.
@@ -98,5 +100,9 @@ pub fn first(file: &mut File, why: &Stop, open: &Open) -> First {
     if open.length && rule == NO_SIZE && why.gap.is_some() {
         return First::Length;
     }
-    plate.map_or(First::Reason, First::Plate)
+    match plate {
+        Some(plate) => First::Plate(plate),
+        None if can => First::Reason,
+        None => First::Nothing,
+    }
 }

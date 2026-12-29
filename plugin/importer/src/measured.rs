@@ -65,10 +65,16 @@ pub fn listed(all: impl Iterator<Item = String>) -> String {
     out.into_iter().map(one).collect::<Vec<_>>().join(", ")
 }
 
-/// Puts the measured sizes to the others, or asks for the tick. The row is for a tick that changes nothing.
-pub fn measured(mut read: Read, typed: Answers) -> Result<(Read, Option<[String; 2]>), Why> {
+/// Puts the measured sizes to the others, or asks for the tick. The row is for a tick that changes nothing. `no_lines`: it is known
+/// that the lines do not show them.
+pub fn measured(
+    mut read: Read,
+    typed: Answers,
+    no_lines: bool,
+) -> Result<(Read, Option<[String; 2]>), Why> {
     let lacks = missing(&mut read.file).is_err();
-    let all = lacks.then(|| with_any_thickness(&mut read.file, typed.thickness).ok());
+    let all =
+        (lacks && !no_lines).then(|| with_any_thickness(&mut read.file, typed.thickness).ok());
     let Some((new, is_open)) = all.flatten() else {
         let row = [
             "\"Measure what is missing\" is ticked, and nothing was measured",

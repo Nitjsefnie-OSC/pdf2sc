@@ -19,7 +19,7 @@ use super::look_hidden::{ASSUMED, bare};
 use super::look_thread::threaded;
 use super::mouths::restored;
 use super::num::{named, sizes_in};
-use super::over::passed_over;
+use super::over::{HATCH, hidden_in_face, passed_over};
 use super::page::{P, Role, bounds, views_of};
 use super::places::NO_SIZE;
 use super::prism::prism;
@@ -76,9 +76,6 @@ pub struct Plan {
     #[serde(skip)]
     pub ends: Ends,
 }
-
-/// More slanted lines than this in a view of a plate or a block are the hatching of a section.
-const HATCH: usize = 4;
 
 /// With more steps than this the part is built with fewer of the dimensions that only carry a tolerance: one click has
 /// room for only so many calls, and the part comes first.
@@ -265,6 +262,9 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         each_depth_used(&sizes, &draft.steps)?;
     }
     over.extend(passed_over(groups, &known, &views, &threads, cut)?);
+    if file.plate.is_some() {
+        over.extend(views.iter().filter_map(|v| hidden_in_face(v, &threads)));
+    }
     assumed.extend(draft.assumed);
     if side.is_some() {
         // On a turned part the word places nothing.

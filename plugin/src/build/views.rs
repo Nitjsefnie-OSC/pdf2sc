@@ -209,6 +209,7 @@ impl Chosen {
         // A picture has the outline alone, and its sizes stand at the edges themselves.
         let one_width = !d.is_picture() && one_width::split(&mut groups, &sizes, page);
         with_holes(&mut groups, &sizes, page);
+        super::letters::without_letters(&mut groups, &sizes);
         let shapes = shapes(&groups, &sizes, page);
         let mut out = Chosen {
             groups,

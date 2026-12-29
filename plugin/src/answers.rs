@@ -6,8 +6,7 @@
 use crate::assume::{is_measured, take_all, undo};
 use crate::build::Stop;
 use crate::build::deep::depth_of;
-use crate::build::flat::{NOT_ONE_OUTLINE, THICKNESS, says_thickness};
-use crate::build::given::ANGLE;
+use crate::build::flat::{THICKNESS, says_thickness};
 use crate::build::places::NO_SIZE;
 use crate::build::plan::{Which, plan_with};
 use crate::fields::{New, nothing};
@@ -154,8 +153,7 @@ pub fn missing(file: &mut File) -> Result<Missing, Stop> {
         undo(file, taken);
         return Ok(Missing::default());
     };
-    // The outline of a flat part can go by angles. Without a thickness it is not known as one, and its angle is what is refused.
-    let thickness = [ONE_VIEW, ANGLE].contains(&stop.rule.as_str()) && !has_thickness(file);
+    let thickness = stop.rule == ONE_VIEW && !has_thickness(file);
     if !thickness {
         let middle = rest(file, Some(stop));
         undo(file, taken);
@@ -175,14 +173,9 @@ pub fn missing(file: &mut File) -> Result<Missing, Stop> {
     let middle = rest(file, then);
     undo(file, taken);
     file.dimensions.pop();
-    // Only the thickness that was tried made a flat part of these lines. They are none, and the angle is the reason.
-    let real = |why: Stop| {
-        let tried = stop.rule == ANGLE && why.rule == NOT_ONE_OUTLINE;
-        if tried { stop } else { why }
-    };
     Ok(Missing {
         thickness,
-        middle: middle.map_err(real)?,
+        middle: middle?,
     })
 }
 

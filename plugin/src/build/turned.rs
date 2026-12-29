@@ -3,6 +3,7 @@
 //! Provenance: original code, the same rules as tools/roundtrip/rebuild.py of this repository.
 
 use super::all_through::floor_against;
+use super::angles::{Angles, apart_round};
 use super::chamfers::Edge;
 use super::corners::{Side, Spot};
 use super::diameters::Diameters;
@@ -158,7 +159,7 @@ pub fn turned(
     all_views: &[View],
     at: usize,
     sizes: &[Given],
-    chamfers: &[Edge],
+    (chamfers, angles): (&[Edge], &Angles),
 ) -> Res<Draft> {
     let (side, alone) = (&all_views[at], all_views.len() == 1);
     let middle = (side.y0 + side.y1) / 2.0;
@@ -315,8 +316,12 @@ pub fn turned(
             return Err(stop("a depth that no hole of the part has", &about));
         }
     }
+    let radius = |a, b, at: &Num| along(a, b, at).ok();
+    let truth = |_, l| apart_round(&solver, middle, &radius, l);
+    let compared = angles.agree(views, sizes, &truth)?;
     let mut draft = Draft::new("turned part");
     draft.not = not;
+    draft.not.extend(compared);
     if let (Some(s), Some(told)) = (unseen, taken.flatten()) {
         draft.takes(s.noted, told);
     }

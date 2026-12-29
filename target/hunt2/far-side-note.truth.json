@@ -1,0 +1,10 @@
+{
+ "about": "the counterbore is on the far side, the blind hole on the near one",
+ "volume_mm3": 70807.50169417977,
+ "box_mm": [
+  100.0,
+  12.0,
+  60.0
+ ],
+ "needs_a_mark": false
+}

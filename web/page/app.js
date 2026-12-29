@@ -83,7 +83,7 @@ function screen(working) {
   $("start").hidden = working;
   $("work").hidden = !working;
   if (!working) {
-    leaveFlat();
+    leaveFlat(true);
     showWay("open");
   }
   document.querySelector("main").classList.toggle("working", working);
@@ -143,7 +143,7 @@ function onStage() {
 function show(file, page, work, saved, untouched, given = false) {
   const { result } = app;
   busy(false);
-  leaveFlat(); // before there is another work: the list on the screen is that of the drawing before
+  leaveFlat(true); // before there is another work: the list is that of the drawing before
   if (app.work) stopTask();
   Object.assign(app, { file, work, saved, untouched: untouched ? saved : null });
   onStage();
@@ -210,7 +210,9 @@ async function openDrawing(file, work) {
   }
 }
 
-const mayReplace = async () => !(isChanged() || isTyped()) || ask("Your work is not saved. Open something else and lose it?", "Yes, lose it");
+const mayReplace = async () => !(isChanged() || isTyped()) || (isAnswered() && !isChanged()
+  ? ask("Your answers in the list are in no file. Open something else and lose them?", "Yes, lose them")
+  : ask("Your work is not saved. Open something else and lose it?", "Yes, lose it"));
 
 async function openFiles(list, pasted = false) {
   if (!ready || !list.length) return;
@@ -247,7 +249,7 @@ async function changePage() {
   const old = app.work.drawing;
   const [before, was] = [app.work, app.result];
   $("page").value = old.page.number;
-  if (!(hasMarks() || isAnswered() ? await ask("Your marks belong to this page. Go to another page and delete them?", "Delete them and go on") : await mayLeave())) return;
+  if (!(hasMarks() ? await ask("Your marks belong to this page. Go to another page and delete them?", "Delete them and go on") : await mayLeave())) return;
   job += 1;
   const mine = job;
   busy(true);

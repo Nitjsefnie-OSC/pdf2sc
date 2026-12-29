@@ -24,13 +24,16 @@ function changeOf(old, d) {
 export const isTouched = (d) => d.confirmed || Boolean(d.corrected_from) || d.read_by.who === "person";
 
 // Which size each one was: Map(size -> the old one). A drawing that was turned and read again gives its sizes other ids (#150), so
-// the place of the number says it first. Without a place, an id can also be used again for a mark of the person.
+// the place of the number says it. Without a place the id says it, but only within one reading or for a mark of the person. An id can
+// also be used again for another mark, so both have to come from the same reader or person.
 function pairsOf(before, now, was, is) {
   const [pairs, free] = [new Map(), new Set(before)];
-  const at = (places, d) => (places?.has(d.id) ? String(boxOf(places.get(d.id))) : null);
+  const by = ({ read_by: { who, name } }) => String([who, name]);
+  const at = (places, d) => (d.read_by.who === "reader" && places.has(d.id) ? String(boxOf(places.get(d.id))) : null);
   for (const d of now) {
     const place = at(is, d);
-    const there = [...free].filter((old) => (place ? at(was, old) === place : old.id === d.id && old.read_by.who === d.read_by.who));
+    const isIt = (old) => (place ? at(was, old) === place : old.id === d.id && (was === is || d.read_by.who === "person"));
+    const there = [...free].filter((old) => by(old) === by(d) && isIt(old));
     const old = there.find((o) => o.kind === d.kind) ?? there.find((o) => o.id === d.id);
     if (old) pairs.set(d, old);
     free.delete(old);
@@ -39,8 +42,8 @@ function pairsOf(before, now, was, is) {
 }
 
 // `before`: the sizes by hand as they were when the list was left, `now`: as they are; `was`, `is`: the corners of the numbers that
-// were read, by id, then and now; `is` is nothing when the person has taken the proposals away. Gives {state, taken, again, left}, the last three as words: `taken` is in the list now, `again` is asked there
-// once more, because the person has said two things, and `left` is only in the steps by hand.
+// were read, by id, then and now: the same map when the drawing was not read again. Gives {state, taken, again, left}, the last three as words: `taken`
+// is in the list now, `again` is asked there once more, because the person has said two things, and `left` is only in the steps by hand.
 export function takeOver(state, before, now, was, is) {
   const [taken, again, left] = [[], [], []];
   const pairs = pairsOf(before, now, was, is);
@@ -71,8 +74,8 @@ export function takeOver(state, before, now, was, is) {
     };
     if (size.person && String([size.value, tolerance(size.tolerance), size.count]) === String([d.value, tolerance(has.tolerance), has.count])) continue;
     if (size.person && (same || (!number && size.value !== d.value))) {
-      state = forget(state, size.id, same ? {} : { tolerance: d.tolerance, count: d.count, changed: true });
-      again.push(words);
+      state = forget(state, size.id, same ? {} : { ...has, changed: true });
+      again.push(changeOf(old, { ...d, ...has }));
       continue;
     }
     const text = same ? size.readings.find((r) => r.value === d.value)?.text ?? d.text : d.text;

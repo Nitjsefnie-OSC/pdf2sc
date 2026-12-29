@@ -291,6 +291,8 @@ const groups = {
     assert.deepEqual(both({ text: "7", value: 7 }, inTheList(9, { tolerance: wide })), [7, wide, 1, "Length 9, now 7 ±0.2"], "the tolerance of the list stays");
     assert.deepEqual(both({ text: "7", value: 7 }, inTheList(9, { count: 2 })), [7, null, 2, "Length 9, now 2 x 7"]);
     assert.deepEqual(both({ count: 2 }, inTheList(9, { tolerance: wide })), [9, wide, 2, "Length 9, now 2 x 9 ±0.2"]);
+    assert.deepEqual(both({ count: 2 }, inTheList(8, { tolerance: wide })), ["asked", wide, 2, "again: Length 9, now 2 x 9 ±0.2"], "asked again with all that both have said");
+    assert.deepEqual(both({ tolerance: close }, inTheList(8, { count: 2 })), ["asked", close, 2, "again: Length 9, now 2 x 9 ±0.1"]);
     assert.deepEqual(both({ text: "7", value: 7, tolerance: close }, inTheList(8, { tolerance: wide })), [7, close, 1, "Length 9, now 7 ±0.1"], "what is newer wins");
     assert.deepEqual(both({ text: "8", value: 8 }, inTheList(8, { tolerance: wide })), [8, wide, 1], "both say the same, so nothing is told");
     // Turned and turned back, the drawing is read again and its sizes get other ids: the place says which one is which.
@@ -302,9 +304,20 @@ const groups = {
     assert.deepEqual([inList(turned.state).value, turned.taken, turned.left], [8, ["Length 9, now 8"], []]);
     // The proposals are taken away: what was corrected before still goes over. A new mark with an old id is another size.
     const mark = { ...hand[0], text: "5", value: 5, read_by: { who: "person", name: null }, confirmed: true };
-    const away = takeOver(state, hand, [by(eight)[nine], mark], places);
+    const away = takeOver(state, hand, [by(eight)[nine], mark], places, places);
     assert.deepEqual([inList(away.state).value, away.taken, away.left[0], away.left.length], [8, ["Length 9, now 8"], "added: Angle 5", hand.length]);
     assert.equal(away.state.sizes[0], state.sizes[0]);
+    // Read again, and then the proposals are taken away: an id of the new reading that another size had before says nothing.
+    const next = hand.find((d, i) => i !== nine && d.kind === "length" && state.sizes[i].kind === "length");
+    const moved = { ...by(eight)[nine], id: next.id };
+    const later = takeOver(state, hand, [moved], places, new Map([[next.id, places.get(hand[nine].id)]]));
+    assert.deepEqual([later.taken, inList(later.state).value, later.left.length], [["Length 9, now 8"], 8, hand.length - 1]);
+    const lost = takeOver(state, hand, [moved], places, new Map());
+    assert.deepEqual([lost.state, lost.taken, lost.left[0], lost.left.length], [state, [], "added: Length 8", hand.length + 1], "without a place it is named, not guessed");
+    // A new mark can get the id of the last size when that one is deleted.
+    const [last, instead] = [hand.at(-1), { ...mark, id: hand.at(-1).id }];
+    const deleted = takeOver(state, hand, [...hand.slice(0, -1), instead], places, places);
+    assert.deepEqual([deleted.state, deleted.taken, deleted.left.map((words) => words.split(":")[0])], [state, [], ["added", "deleted"]], last.id);
     const extra = { ...hand[nine], id: "d99", text: "5", value: 5, confirmed: true };
     for (const [now, want] of [
       [[...hand, extra], ["added: Length 5"]],
@@ -319,7 +332,7 @@ const groups = {
       assert.deepEqual([got.left, got.taken], [want, []]);
       assert.equal(got.state, state, "the list is as it was");
     }
-    return "24 ways back";
+    return "29 ways back";
   },
   // What this reader is not made for is left to the list by hand, and nothing breaks it.
   others: () => {

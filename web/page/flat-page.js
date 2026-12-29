@@ -24,7 +24,7 @@ import { $, app, ask, forms, say, stays, stopTask } from "./work.js";
 let it = null; // {work, state, now, chosen, keys, touched, apart, saved: {text, name}, drawn, typed}: the outline on the screen, and the work that it is of; drawn, typed: the thickness that was taken from the drawing, or that the unit was changed under; apart: the steps by hand hold something that this list does not
 const READY = "Compare the list with the drawing. Then say how thick the part is and press Get the part.";
 let hand = null; // what "Mark by hand" does
-let left = null; // {it, thick, dimensions, places, saved}: the outline that the person has left to mark by hand; the sizes by hand, where their numbers stand, and the file as they were then
+let left = null; // {it, thick, dimensions, places}: the outline that the person has left to mark by hand; the sizes by hand, and where their numbers stand, as they were then
 
 export const isFlat = () => it !== null;
 
@@ -302,15 +302,15 @@ const readHere = () => (asRead() && app.result?.flat?.state === "outline" ? app.
 export const isKept = () => left?.it.work === app.work && asRead();
 export const canReturn = () => isKept() || Boolean(readHere());
 
-// Whether the list has answers that are in no file. They stay while the person marks by hand, until that work is saved instead.
-export const isAnswered = () => Boolean(it ? it.touched : left?.it.touched && left.it.work === app.work && (left.saved === app.saved || app.untouched !== null));
+// Whether the list has answers that are in no file. They stay while the person marks by hand, and a file of that work does not hold them.
+export const isAnswered = () => Boolean(it ? it.touched : left?.it.touched && left.it.work === app.work);
 
 // From the way by hand back to the list, with the answers that were given there. What was said by hand since then goes into the
 // list; the person is asked before anything of it is left behind.
 export async function returnFlat() {
   const { dimensions } = app.work;
   const kept = isKept() ? left : null;
-  const found = kept && takeOver(kept.it.state, kept.dimensions, dimensions, kept.places, app.reading?.places);
+  const found = kept && takeOver(kept.it.state, kept.dimensions, dimensions, kept.places, app.places);
   const lost = found ? found.left.length > 0 : dimensions.some(isTouched);
   const text = found ? `The list cannot take over all that you did by hand. Only there: ${inShort(found.left)}. The part is made from the list, without this.`
     : "The list starts again from the picture. Sizes that you confirmed or corrected and the thickness are not taken over from your work by hand: you look at each size again. A file that you saved stays as it is.";
@@ -324,7 +324,7 @@ export async function returnFlat() {
   const { state, taken, again } = found;
   Object.assign(kept.it, { state, chosen: null, apart: kept.it.apart || lost, touched: kept.it.touched || taken.length + again.length > 0 });
   const turned = enter(kept.it, kept.thick);
-  const told = [taken.length ? `Taken over from your work by hand: ${inShort(taken)}.` : "", again.length ? `Asked again, because the list had another number: ${inShort(again)}.` : "", turned.trim()].filter(Boolean);
+  const told = [taken.length ? `Taken over from your work by hand: ${inShort(taken)}.` : "", again.length ? `Asked again, because the list had another answer: ${inShort(again)}.` : "", turned.trim()].filter(Boolean);
   if (told.length) say(told.join(" "));
 }
 const inShort = (all) => [...all.slice(0, 6), ...(all.length > 6 ? [`${all.length - 6} more`] : [])].join("; ");
@@ -347,10 +347,11 @@ function enter(outline, thickness) {
   return told;
 }
 
-export function leaveFlat() {
+// `isPutAway`: the drawing itself is left, and the list with it.
+export function leaveFlat(isPutAway = false) {
   turn += 1;
-  // Without the proposals of the page (proposals.js) there are no places any more: they are those of the time before.
-  if (it) left = { it, thick: $("flat-thick").value, dimensions: structuredClone(it.work.dimensions), places: app.reading?.places ?? left.places, saved: app.saved };
+  if (isPutAway) left = null;
+  else if (it) left = { it, thick: $("flat-thick").value, dimensions: structuredClone(it.work.dimensions), places: app.places };
   it = null;
   if (app.stage) app.stage.flat = null;
   for (const id of ["flat-check", "flat-part"]) $(id).hidden = true;

@@ -50,7 +50,7 @@ fn a_flat_part_is_as_thick_as_typed() {
     let solid = solid(&bytes, Some(7.0));
     let volume = solid.volume();
     assert!((volume / (AREA * 7.0) - 1.0).abs() < 1e-4, "{volume}");
-    let typed = json!({"thickness": 7}).to_string();
+    let typed = json!({"how_thick": 7}).to_string();
     let out = saved::open(&bytes, &typed, &mut StandIn::new(&solid)).expect("opened");
     let (_, summary, rows) = said(&out.design, &out.report);
     assert!(summary.starts_with("The part is built"), "{summary}");
@@ -67,7 +67,7 @@ fn a_flat_part_is_as_thick_as_typed() {
 #[test]
 fn a_typed_thickness_beside_the_one_of_the_file_is_said() {
     let bytes = deep_file("12 DEEP", Some(10.0));
-    let (design, summary, rows) = open(&bytes, &json!({"thickness": 15}));
+    let (design, summary, rows) = open(&bytes, &json!({"how_thick": 15}));
     assert!(crate::tests::only_views(&design) > 0, "no part");
     let next = "correct the depth of the hole or the size of the part.";
     assert!(summary.ends_with(next), "{summary}");
@@ -122,7 +122,7 @@ fn only_sizes_that_are_there_are_promised() {
 #[test]
 fn a_thickness_beyond_any_size_is_refused() {
     let bytes = flat(|sizes| sizes.retain(|d| d["name"] != "thickness"));
-    let (design, _, rows) = open(&bytes, &json!({"thickness": 1e300}));
+    let (design, _, rows) = open(&bytes, &json!({"how_thick": 1e300}));
     assert!(crate::tests::only_views(&design) > 0, "no part");
     let first = "No part: the thickness that you typed is too large.";
     // In this file the unit is only filled in.
@@ -170,7 +170,7 @@ fn a_unit_that_was_only_filled_in_is_said_and_marks_the_sketches() {
         let features = design["features"].as_array().expect("features");
         let names: Vec<&str> = features.iter().filter_map(|f| f["name"].as_str()).collect();
         assert!(!names.is_empty());
-        let marked = |n: &&str| n.starts_with("check this: ");
+        let marked = |n: &&str| n.starts_with("?? check this: ");
         assert_eq!(
             names.iter().filter(|n| !marked(n)).count(),
             if sure { names.len() } else { 0 }
@@ -201,7 +201,9 @@ fn a_hole_of_a_flat_sheet_goes_through_and_is_asked() {
     assert_eq!(asks.count(), 1, "{rows:#?}");
     let params = design["params"].as_array().expect("parameters");
     let comments = params.iter().filter_map(|p| p["comment"].as_str());
-    let marked: Vec<&str> = comments.filter(|c| c.starts_with("check this: ")).collect();
+    let marked: Vec<&str> = comments
+        .filter(|c| c.starts_with("?? check this: "))
+        .collect();
     assert!(marked.len() == 1 && marked[0].contains("Ø20"), "{marked:?}");
 }
 
@@ -222,7 +224,7 @@ fn a_thickness_of_a_flat_part_for_reference_is_asked() {
     let solid = solid(&bytes, Some(7.0));
     let volume = solid.volume();
     assert!((volume / (AREA * 7.0) - 1.0).abs() < 1e-4, "{volume}");
-    let typed = json!({"thickness": 7}).to_string();
+    let typed = json!({"how_thick": 7}).to_string();
     let out = saved::open(&bytes, &typed, &mut StandIn::new(&solid)).expect("opened");
     let (_, summary, rows) = said(&out.design, &out.report);
     assert!(summary.starts_with("The part is built"), "{summary}");
@@ -239,7 +241,7 @@ fn a_thickness_of_a_flat_part_for_reference_is_asked() {
 fn a_thickness_of_next_to_nothing_is_refused() {
     let bytes = flat(|sizes| sizes.retain(|d| d["name"] != "thickness"));
     for mm in [1e-9, 1e-6, 1e-4, 0.004] {
-        let (design, summary, rows) = open(&bytes, &json!({"thickness": mm}));
+        let (design, summary, rows) = open(&bytes, &json!({"how_thick": mm}));
         assert_eq!(crate::tests::only_views(&design), 1, "no part");
         assert!(
             summary.ends_with("open this file again and type its thickness."),

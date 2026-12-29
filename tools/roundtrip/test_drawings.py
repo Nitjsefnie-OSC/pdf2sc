@@ -29,7 +29,7 @@ SAID = {
     "09-lying": "only one view. How thick is it?",
     "10-two-units": "only one view. How thick is it?",
     "11-no-scale": "only one view. How thick is it?",
-    "12-crowded": "sizes that do not add up",
+    "12-crowded": "sizes that add up only nearly",
     "13-apart": "only one view. How thick is it?",
     "14-words": "views that do not line up with one front view",
     "16-sign-apart": "only one view. How thick is it?",

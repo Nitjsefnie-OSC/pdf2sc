@@ -5,13 +5,12 @@
 
 use crate::file::{File, Unit, UnitFrom};
 use crate::names::free;
-use crate::short;
+use crate::{CHECK, short};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 
 pub const NAME: &str = "drawing_unit";
-/// As at a size that a person has to look at.
-const CHECK: &str = "check this: ";
+
 /// Letters of the reason.
 const LONG: usize = 300;
 
@@ -121,7 +120,7 @@ mod tests {
             let one = put(&Named::new(&file, Some("The sheet says cm.")), &json!([]));
             let note = one["text_params"][0]["comment"].as_str().unwrap();
             assert!(
-                note.starts_with("check this: The sheet says cm. It only"),
+                note.starts_with("?? check this: The sheet says cm. It only"),
                 "{note}"
             );
         }

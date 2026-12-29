@@ -4,12 +4,13 @@
 
 use crate::ask::Question;
 use crate::measured::measured;
-use crate::one_plate::{Edge, one_plate};
+use crate::one_plate::{Edge, one_plate, says_thickness};
 use crate::part::{Built, Why, refusal};
 use crate::sizes::Read;
 use crate::thick::in_order;
 use pdf2sc_plugin::answers::{ONE_VIEW, centered, has_thickness, missing, thick};
 use pdf2sc_plugin::assume::assume;
+use pdf2sc_plugin::build::all_through::HAS_FLOOR;
 use pdf2sc_plugin::build::floors::{AS_DEEP, DEEPER, NOT_SHOWN, TOO_DEEP};
 use pdf2sc_plugin::build::look_odd::Yes;
 use pdf2sc_plugin::build::num::sizes_in;
@@ -51,26 +52,28 @@ pub struct Answers {
 }
 
 impl Answers {
+    /// SolidCraft 0.76.0 sorts the fields by these names as soon as a file is chosen, whatever order plugin.json declares: so the
+    /// names are such that the order is right.
     pub fn new(options: &Value) -> Self {
-        let thickness = options.get("thickness").and_then(Value::as_f64);
         let ticked = |name: &str| options.get(name).and_then(Value::as_bool) == Some(true);
+        let thickness = options.get("how_thick").and_then(Value::as_f64);
         Answers {
             thickness: thickness.filter(|mm| mm.is_finite() && *mm != 0.0),
             middle: ticked("middle"),
-            plate: ticked("plate"),
+            plate: ticked("is_flat_plate"),
             measure: ticked("measure"),
-            despite: ticked("despite"),
+            despite: ticked("odd_line"),
         }
     }
 
-    /// The row for "Build it all the same" when no line was the matter. `made`: the part, when there is one.
+    /// The row for the tick about one line when no line was the matter. `made`: the part, when there is one.
     pub fn despite_unused(&self, made: Option<&Built>) -> Option<[String; 2]> {
         let why = match made {
             Some(built) if built.odd.is_some() => return None,
             Some(_) => "The part does not need this tick: no line speaks against it.",
             None => "There is another reason why there is no part.",
         };
-        let row = "\"Build it all the same\" is ticked, and was not used";
+        let row = "\"Build it though one line does not fit\" is ticked, and was not used";
         self.despite.then(|| [row.into(), why.into()])
     }
 }
@@ -115,18 +118,20 @@ fn again(mm: f64, file: &File) -> [String; 2] {
     ]
 }
 
+/// The question about each of these sizes.
 fn called(file: &File, sizes: &[usize]) -> String {
     let one = |i: &usize| {
         let d = file.dimensions.get(*i)?;
         let what = if d.kind == Kind::Diameter {
-            "the hole"
+            "The hole"
         } else {
-            "the distance"
+            "The distance"
         };
-        Some(format!("{what} {}", short(d.text.as_deref()?, TEXT)))
+        let size = short(d.text.as_deref()?, TEXT);
+        Some(format!("{what} {size}: is it meant to be in the middle?"))
     };
     let all: Vec<String> = sizes.iter().filter_map(one).collect();
-    all.join(" and ")
+    all.join(" ")
 }
 
 /// One view cannot show how deep a hole is. The part has it through, and the person is asked. So also when its depth is just
@@ -142,6 +147,8 @@ fn through(read: &mut Read) {
             "Nothing beside its size says how deep it is, and only the view of its end shows it for sure."
         } else if text.ends_with(AS_DEEP) {
             "Its depth is the thickness of the part. Compare both with the drawing."
+        } else if text.contains(HAS_FLOOR) {
+            "The drawing shows its floor, and the note ALL HOLES THROUGH says that it goes through."
         } else {
             continue;
         };
@@ -164,6 +171,7 @@ pub fn answered(
     let mut rows = Vec::new();
     let mut edge = Edge::default();
     let again = typed.thickness.map(|mm| again(mm, &read.file));
+    let has = has_thickness(&read.file);
     let both = one_plate(read, typed).and_then(|put| {
         rows.extend(put.row);
         edge = put.edge;
@@ -175,7 +183,7 @@ pub fn answered(
             read
         }
         Err(why) => {
-            rows.extend(again);
+            rows.extend(again.filter(|_| has || !says_thickness(&why)));
             return (rows, Err(why));
         }
     };
@@ -245,7 +253,7 @@ pub fn answered(
     };
     let about = match lacks.middle.as_slice() {
         [] => String::new(),
-        all => format!("{}: meant to be in the middle?", called(&read.file, all)),
+        all => called(&read.file, all),
     };
     let why = Why {
         about,

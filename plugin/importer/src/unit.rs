@@ -1,5 +1,5 @@
 //! In which unit the part is built: the one that the person chose, the one that the drawing names, or the likely one, and then each
-//! number says "check this:". When the signs of the sheet disagree or are too few, there is no part.
+//! number says "?? check this:". When the signs of the sheet disagree or are too few, there is no part.
 //! Provenance: original code; the rules are in docs/decisions/187-unit-from-the-sheet.md. What the signs are stands in `reader/`.
 
 use crate::part::Why;
@@ -103,7 +103,7 @@ fn too_few(signs: &UnitSigns) -> Option<&'static str> {
         0 => None,
         1 => Some("One sign is not enough: two different kinds are needed."),
         _ => Some(
-            "That is too little: two different kinds of signs are needed, a text counts as one, and numbers such as 1.375 can be mm too.",
+            "That is too little: two different kinds of signs are needed. A text counts as one, and numbers such as 1.375 can be mm too.",
         ),
     }
 }

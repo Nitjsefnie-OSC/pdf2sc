@@ -129,7 +129,7 @@ async function many(h, finger) {
   await look(h, "2-part");
   await p.press("#make-save");
   const design = (await h.downloaded("many.sc")).toString("utf8");
-  const marked = [...design.matchAll(/"comment":"(check this: [^"]*)"/g)].map((m) => m[1]);
+  const marked = [...design.matchAll(/"comment":"(\?\? check this: [^"]*)"/g)].map((m) => m[1]);
   assert.equal(marked.filter((c) => measured.test(c)).length, n, "each one in the saved design");
   await p.press("#make-sizes button");
   await h.until(`${h.id("doubt")}.checkVisibility()`);
@@ -142,7 +142,7 @@ await test("a list of missing sizes at 390", PHONE, (h) => many(h, true));
 
 async function line(h, finger) {
   const { p, press, now } = await opened(h, "line", finger);
-  assert.equal(now, "One line does not fit the others: the other views show nothing for a line in the view from above, 20 mm long and 10 mm from its left end. Build the part all the same?");
+  assert.equal(now, "One line does not fit the others. View 1 (from above) has a line that no other view shows. It is 20 mm long, and 10 mm from the left end of the view. Build the part all the same?");
   assert.equal(await lit(h), 1, "the line");
   await look(h, "1-question");
   await press("No");

@@ -1,4 +1,4 @@
-//! The one line of a view that no other line supports (#201): which one it is, and which sizes lead there. With a clear yes of the person the part is built all the same, and these sizes say "check this:".
+//! The one line of a view that no other line supports (#201): which one it is, and which sizes lead there. With a clear yes of the person the part is built all the same, and these sizes say "?? check this:".
 //! Decision: docs/decisions/201-asked.md. Provenance: original code; plane geometry.
 
 use super::look::{built, unlike};
@@ -25,10 +25,33 @@ pub enum Yes {
 #[derive(Clone, Debug)]
 pub struct Odd {
     pub line: Line,
-    /// Which line it is and what is wrong with it, in words.
-    pub text: String,
+    /// `the view from above`
+    view: &'static str,
+    /// How long it is and where, in words.
+    place: String,
     /// The sizes that lead to its place, by their numbers. There is always one.
     pub sizes: Vec<usize>,
+}
+
+impl Odd {
+    /// Which line it is and what is wrong with it, in words. `number`: that of its view in the browser of SolidCraft, whose
+    /// sketches are called "View 3".
+    pub fn text(&self, number: Option<usize>) -> String {
+        let bare = self.view.trim_start_matches("the view ");
+        let bare = bare.trim_start_matches("the ");
+        let view = number.map_or_else(
+            || format!("T{}", &self.view[1..]),
+            |n| format!("View {n} ({bare})"),
+        );
+        format!(
+            "{view} has a line that no other view shows. It is {}",
+            self.place
+        )
+    }
+
+    pub fn middle(&self) -> [f64; 2] {
+        middle(&self.line)
+    }
 }
 
 /// The paper's way across a line, when it is level or upright.
@@ -92,9 +115,9 @@ fn odd(sheet: &Sheet, shots: &[Value], (factor, sign): (f64, &str)) -> Option<Od
             let (from, end) = [(view.x0, "left"), (view.y0, "upper")][k];
             return Some(Odd {
                 line: *line,
-                text: format!(
-                    "the other views show nothing for a line in {}, {} long and {} from its {end} end",
-                    view.called(),
+                view: view.called(),
+                place: format!(
+                    "{} long, and {} from the {end} end of the view",
                     long(dist(line.0, line.1)),
                     long((at - from).abs())
                 ),

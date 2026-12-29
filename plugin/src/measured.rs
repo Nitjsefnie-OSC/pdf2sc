@@ -1,5 +1,5 @@
 //! All sizes that no text gives in one list (#201): also more than assume.rs takes by itself, and the rounds. The person answers once
-//! for all of them. Nothing of it is taken without that yes, and each one says "check this:" in the part.
+//! for all of them. Nothing of it is taken without that yes, and each one says "?? check this:" in the part.
 //! Provenance: original code. What can be measured, and what forbids it, only build/lack.rs says.
 
 use crate::assume::{Taken, take_everything, undo};

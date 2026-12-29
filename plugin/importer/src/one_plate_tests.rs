@@ -63,12 +63,13 @@ fn comment(design: &Value) -> &str {
 
 #[test]
 fn without_a_tick_there_is_no_part_and_the_report_asks() {
-    let (_, summary, rows, volume) = opened(json!({"thickness": 10.0}));
+    let (_, summary, rows, volume) = opened(json!({"how_thick": 10.0}));
     assert!(volume.is_none());
-    let asks = "is it one flat plate, cut right through?";
-    assert!(summary.contains(asks), "{summary}");
-    assert!(summary.contains("\"One flat plate\""), "{summary}");
-    let why = |r: &String| r.starts_with("Look here: one size was not found on the drawing");
+    let asks = "Next: is it a flat plate? Then open this file again, tick \"One flat plate, cut right through\", and leave the thickness empty.";
+    assert!(summary.ends_with(asks), "{summary}");
+    let first = "No part: it could be a flat plate, but the drawing does not say so.";
+    assert_eq!(rows[0], first);
+    let why = |r: &String| r == "Look here: One size was not found on the drawing";
     assert!(rows.iter().any(why), "{rows:#?}");
 }
 
@@ -96,17 +97,22 @@ fn beside_a_number_that_cannot_be_read_the_report_does_not_ask() {
 
 #[test]
 fn a_tick_makes_the_plate_and_the_report_has_what_the_other_views_show() {
-    let (design, summary, rows, got) = opened(json!({"plate": true, "thickness": 8.0}));
+    let (design, summary, rows, got) = opened(json!({"is_flat_plate": true, "how_thick": 8.0}));
     assert!(summary.starts_with("The part is built"), "{summary}");
     assert!((got.expect("a part") / volume(8.0) - 1.0).abs() < 1e-3);
-    let other = |r: &String| r.starts_with("What the other views show, because you said that it");
-    assert!(rows.iter().any(other), "{rows:#?}");
+    // Each view is a row, and the sizes that only they have are one.
+    for row in [
+        "View 3 in the upper middle, about 10 mm wide and about 40 mm high",
+        "The sizes 10 mm, 4 mm, which are not at the plate",
+    ] {
+        assert!(rows.iter().any(|r| r == row), "{rows:#?}");
+    }
     assert!(design["features"].as_array().is_some_and(|f| !f.is_empty()));
 }
 
 #[test]
 fn a_thickness_from_the_edge_is_used_and_marked() {
-    let (design, _, rows, got) = opened(json!({"plate": true}));
+    let (design, _, rows, got) = opened(json!({"is_flat_plate": true}));
     assert!((got.expect("a part") / volume(10.0) - 1.0).abs() < 1e-3);
     let asks = |r: &String| r == "Check 10 mm: is it how thick the plate is?";
     assert!(rows.iter().any(asks), "{rows:#?}");
@@ -116,13 +122,13 @@ fn a_thickness_from_the_edge_is_used_and_marked() {
     let mut all = all;
     let thick = all.find(|p| p["name"] == "thickness");
     let comment = thick.expect("the thickness")["comment"].as_str();
-    assert!(comment.is_some_and(|c| c.starts_with("check this: ")));
+    assert!(comment.is_some_and(|c| c.starts_with("?? check this: ")));
 }
 
 /// What was typed counts, and nobody has to find out alone that the drawing has another number.
 #[test]
 fn a_typed_thickness_that_differs_from_the_edge_is_marked_with_both_numbers() {
-    let (design, _, rows, got) = opened(json!({"plate": true, "thickness": 8.0}));
+    let (design, _, rows, got) = opened(json!({"is_flat_plate": true, "how_thick": 8.0}));
     assert!((got.expect("a part") / volume(8.0) - 1.0).abs() < 1e-3);
     let row = "Thickness 8 mm: you typed it, and the edge of the plate says 10 mm";
     assert!(rows.iter().any(|r| r == row), "{rows:#?}");
@@ -130,7 +136,7 @@ fn a_typed_thickness_that_differs_from_the_edge_is_marked_with_both_numbers() {
     assert!(rows.iter().any(|r| r == check), "{rows:#?}");
     let its = comment(&design);
     assert!(
-        its.starts_with("check this: ") && its.contains("10 mm"),
+        its.starts_with("?? check this: ") && its.contains("10 mm"),
         "{its}"
     );
     assert!(rows.iter().all(|r| !r.contains("no size says it")));
@@ -138,12 +144,12 @@ fn a_typed_thickness_that_differs_from_the_edge_is_marked_with_both_numbers() {
 
 #[test]
 fn a_typed_thickness_that_the_edge_has_too_is_no_question() {
-    let (design, _, rows, got) = opened(json!({"plate": true, "thickness": 10.0}));
+    let (design, _, rows, got) = opened(json!({"is_flat_plate": true, "how_thick": 10.0}));
     assert!((got.expect("a part") / volume(10.0) - 1.0).abs() < 1e-3);
     let row = "Thickness 10 mm: you typed it, and the edge of the plate says it too";
     assert!(rows.iter().any(|r| r == row), "{rows:#?}");
     assert!(rows.iter().all(|r| !r.contains("no size says it")));
-    assert!(!comment(&design).starts_with("check this: "));
+    assert!(!comment(&design).starts_with("?? check this: "));
 }
 
 /// Two sizes at the edge that contradict each other: none is offered, and both are named.
@@ -152,29 +158,95 @@ fn two_numbers_at_the_edge_are_both_named() {
     let mut d = plate_among_views();
     d.sizes.push(across(12.0, 440.0, 470.0, 320.0));
     let bytes = changed(&d, |_| ());
-    let (_, _, rows, _) = opened_from(&bytes, json!({}));
-    let all = rows.join(" ").replace("\u{2026} \u{2026} ", "");
+    let (_, summary, rows, _) = opened_from(&bytes, json!({}));
+    let row = "The edge of the plate says 10 mm and 12 mm: type the right one";
+    assert!(rows.iter().any(|r| r == row), "{rows:#?}");
     assert!(
-        all.contains("The edge of the plate says 10 mm and 12 mm: type the right one"),
-        "{all}"
+        summary.ends_with("and type the right thickness."),
+        "{summary}"
     );
-    let (design, _, _, got) = opened_from(&bytes, json!({"plate": true, "thickness": 10.0}));
+    let (design, _, _, got) =
+        opened_from(&bytes, json!({"is_flat_plate": true, "how_thick": 10.0}));
     assert!((got.expect("a part") / volume(10.0) - 1.0).abs() < 1e-3);
     let its = comment(&design);
     assert!(
-        its.starts_with("check this: ") && its.contains("12 mm"),
+        its.starts_with("?? check this: ") && its.contains("12 mm"),
         "{its}"
     );
 }
 
 #[test]
 fn the_question_names_the_thickness_at_the_edge_and_what_was_typed() {
-    let (_, _, rows, _) = opened(json!({"thickness": 8.0}));
-    let all = rows.join(" ").replace("\u{2026} \u{2026} ", "");
-    assert!(all.contains("The edge of the plate says 10 mm"), "{all}");
-    assert!(
-        all.contains("The thickness that you typed, 8 mm: type it again with the tick"),
-        "{all}"
+    let (_, summary, rows, _) = opened(json!({"how_thick": 8.0}));
+    for row in [
+        "The edge of the plate says 10 mm, and you typed 8 mm",
+        "Thickness: leave it empty for 10 mm, or type 8 mm again",
+    ] {
+        assert!(rows.iter().any(|r| r == row), "{rows:#?}");
+    }
+    let last = "and leave the thickness empty, or type your own again.";
+    assert!(summary.ends_with(last), "{summary}");
+    let about = |rows: &[String]| {
+        let is = |r: &&String| r.contains("leave") || r.contains("type ");
+        rows.iter().filter(is).count()
+    };
+    assert_eq!(about(&rows), 1, "{rows:#?}");
+    // The same number as at the edge, and one that no thickness can be: leave it empty, and no row says to type it.
+    for mm in [10.0, -5.0] {
+        let (_, summary, rows, _) = opened(json!({"how_thick": mm}));
+        assert!(
+            summary.ends_with("and leave the thickness empty."),
+            "{summary}"
+        );
+        assert_eq!(about(&rows), 1, "{rows:#?}");
+    }
+}
+
+/// The first lines and the rows say the same about the thickness, whatever the sheet has: leave it empty, or type it (#211).
+#[test]
+fn there_is_one_word_about_the_thickness() {
+    let without = |n: usize| {
+        let mut d = plate_among_views();
+        // The size at the edge of the plate is the last but one.
+        d.sizes.remove(d.sizes.len() - 2);
+        d.sizes.extend(
+            (0..n).map(|i| across(10.0 + 2.0 * i as f64, 440.0, 470.0, 320.0 + 20.0 * i as f64)),
+        );
+        let (_, summary, rows, got) = opened_from(&changed(&d, |_| ()), json!({}));
+        assert!(got.is_none());
+        (summary, rows.join("; "))
+    };
+    for (n, first, row) in [
+        (
+            0,
+            "and type its thickness.",
+            "No size says how thick it is: type it",
+        ),
+        (
+            1,
+            "and leave the thickness empty.",
+            "says 10 mm: leave the thickness empty",
+        ),
+        (2, "and type the right thickness.", "type the right one"),
+    ] {
+        let (summary, rows) = without(n);
+        assert!(summary.ends_with(first), "{n}: {summary}");
+        assert!(rows.contains(row), "{n}: {rows}");
+        let all = format!("{summary} {rows}");
+        let is_empty = all.contains("leave the thickness empty");
+        assert_eq!(is_empty, n == 1, "{all}");
+        assert!(!(is_empty && all.contains("type i")), "{all}");
+    }
+}
+
+/// The third view of this sheet shows a step. Then nobody may read that no other view shows one (#211).
+#[test]
+fn a_step_that_one_view_shows_is_said_as_it_is() {
+    let said =
+        crate::words::plain("lines inside a view: a pocket, a rib or a step that no outline shows");
+    assert_eq!(
+        said.0,
+        "one view has a pocket, rib or step that no other shows"
     );
 }
 
@@ -210,5 +282,6 @@ fn a_round_corner_that_the_lines_show_is_asked_for_and_not_a_plate() {
     let why = why.expect("a question");
     let rule = "sizes that no text gives, and the lines of the drawing show them";
     assert_eq!(why.rule, rule);
-    assert_eq!(why.about, "1 size was not found. The lines make it R8 mm.");
+    let is = "1 size was not found. The lines show the radius R8 mm.";
+    assert_eq!(why.about, is);
 }

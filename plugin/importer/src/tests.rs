@@ -111,7 +111,9 @@ fn opened(want: Want, host: &mut dyn Host) -> (Value, Value) {
 fn marked(design: &Value) -> usize {
     let params = design["params"].as_array().expect("parameters");
     let comments = params.iter().filter_map(|p| p["comment"].as_str());
-    comments.filter(|c| c.starts_with("check this: ")).count()
+    comments
+        .filter(|c| c.starts_with("?? check this: "))
+        .count()
 }
 
 #[test]
@@ -176,7 +178,12 @@ fn one_drop_gives_the_part_alone_and_the_sheet_hidden() {
         .iter()
         .find(drill);
     let comment = &drill.expect("the drill")["comment"];
-    assert!(comment.as_str().expect("words").starts_with("check this: "));
+    assert!(
+        comment
+            .as_str()
+            .expect("words")
+            .starts_with("?? check this: ")
+    );
 }
 
 /// How many views are there as sketches. Nothing else is, but all lines of the sheet, hidden, and the name says that it is no part.
@@ -278,14 +285,21 @@ fn the_choice_is_that_of_the_manifest() {
     let all: Vec<Want> = all.iter().map(read).collect();
     assert_eq!(all, [MODEL, REVIEW]);
     assert_eq!(Want::new(""), MODEL);
-    assert!(fields["thickness"].is_object() && fields["middle"].is_object());
-    let typed = Want::new(r#"{"thickness": 9.525, "middle": true}"#).answers;
+    let names = [
+        "how_thick",
+        "is_flat_plate",
+        "measure",
+        "middle",
+        "odd_line",
+    ];
+    assert!(names.iter().all(|n| fields[*n].is_object()));
+    let typed = Want::new(r#"{"how_thick": 9.525, "middle": true}"#).answers;
     assert_eq!((typed.thickness, typed.middle), (Some(9.525), true));
     // One below zero is kept, so that it is said. SolidCraft may write a field that is left empty as 0.
-    let below = Want::new(r#"{"thickness": -3}"#).answers;
+    let below = Want::new(r#"{"how_thick": -3}"#).answers;
     assert_eq!(below.thickness, Some(-3.0));
     for bad in ["0", "\"8\"", "null"] {
-        let typed = Want::new(&format!(r#"{{"thickness": {bad}}}"#)).answers;
+        let typed = Want::new(&format!(r#"{{"how_thick": {bad}}}"#)).answers;
         assert_eq!(typed.thickness, None, "{bad}");
     }
 }

@@ -7,7 +7,7 @@ use crate::words::Next;
 /// What is there, when there is no part.
 #[derive(Clone, Default)]
 pub struct Kept {
-    /// How many sizes are in Parameters, and how many of them say "check this:".
+    /// How many sizes are in Parameters, and how many of them say "?? check this:".
     pub there: usize,
     pub doubtful: usize,
     /// The others, and why.
@@ -17,7 +17,7 @@ pub struct Kept {
     pub unsure: usize,
     /// When the unit is not known: the row about it, and what stands behind it.
     pub unit: Option<[String; 2]>,
-    /// Each size says "check this:" because of the unit, so their number says nothing more.
+    /// Each size says "?? check this:" because of the unit, so their number says nothing more.
     pub unit_doubt: bool,
     /// The person chose another unit than the drawing says, and that is not why there is no part.
     pub other_unit: bool,
@@ -106,15 +106,16 @@ impl Kept {
             ),
         }
         if self.doubtful > 0 && !self.unit_doubt {
+            let is = if self.doubtful == 1 { "is" } else { "are" };
             let row = format!(
-                "{} of {} say \"check this\" in Parameters",
+                "{} of {} {is} doubtful. To find: Parameters, Filter, \"check\"",
                 self.doubtful,
                 many(self.there, "size")
             );
             add(
                 "about",
                 row,
-                "The comment of each one has the question about it.",
+                "The comment of each one begins with \"??\" and has the question about it. Type check into the Filter of Parameters to see only these.",
             );
         }
         out

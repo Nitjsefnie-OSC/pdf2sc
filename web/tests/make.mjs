@@ -242,9 +242,9 @@ async function sketches(h, sure) {
   await rm(join(h.out, name), { force: true });
   await h.click("make-save");
   const saved = (await h.downloaded(name)).toString("latin1");
-  const names = [1, 2].map((n) => (sure ? `"View ${n} (no part)"` : `"check this: size of view ${n} (no part)"`));
+  const names = [1, 2].map((n) => (sure ? `"View ${n} (no part)"` : `"?? check this: size of view ${n} (no part)"`));
   assert.deepEqual(names.map((n) => saved.includes(n)), [true, true]);
-  assert.equal(saved.includes('"check this: size of view'), !sure);
+  assert.equal(saved.includes('"?? check this: size of view'), !sure);
 }
 
 await test("sketches in a unit that the drawing does not have", WIDE, async (h) => {

@@ -88,7 +88,7 @@ pub fn lengths(new: &[Dimension], taken: &[Taken]) -> Value {
 /// "Build it all the same?" `about`: which line it is, and what the others show there.
 pub fn line(file: &File, about: &str, (a, b): Line) -> Value {
     let text = format!(
-        "One line does not fit the others: {} Build the part all the same?",
+        "One line does not fit the others. {} Build the part all the same?",
         about
     );
     let points = json!(on_the_file(file, &[a, b]));

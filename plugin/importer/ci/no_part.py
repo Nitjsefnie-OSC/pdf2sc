@@ -37,6 +37,6 @@ def a_little_off(host, scratch, measure, sizes):
         reply, (measured, listed) = host.open(path, measure, sizes)
         assert len(measured["bodies"]) == is_built, (number, reply)
         if is_built:
-            marked = [p["expression"] for p in without_unit(path.name, listed) if p["comment"].startswith("check this: ")]
+            marked = [p["expression"] for p in without_unit(path.name, listed) if p["comment"].startswith("?? check this: ")]
             assert len(marked) == is_marked and all(number in m for m in marked), (number, marked)
         print(f"the plate of 8 with {number}: {'built' if is_built else 'no part'}{', and asked about' * is_marked}", flush=True)

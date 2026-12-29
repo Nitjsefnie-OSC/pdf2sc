@@ -2,6 +2,7 @@
 //! goes and cut down by the next one, then the holes and windows.
 //! Provenance: original code, the same rules as tools/roundtrip/rebuild.py of this repository.
 
+use super::all_through::floor_against;
 use super::chamfers::Chamfers;
 use super::corners::{Side, outline, spot};
 use super::cut::cut;
@@ -17,7 +18,7 @@ use super::places::{Round, Solver};
 use super::sheet::Section;
 use super::sides::{READ, roles, runs, toward};
 use super::steps::{Cut, How, Script};
-use super::unseen::not_cut;
+use super::unseen::{has_step, not_cut};
 use super::walls::through;
 use super::windows::{goes_through, stands_up, windows_of};
 use super::{Depth, Draft, Given, Res, stop};
@@ -145,7 +146,7 @@ pub fn prism<'a>(
             explained(&part.solver, &part.loops, v, &lines)?;
         }
         let inside = rounds[v].iter().filter(|r| !used.contains(&r.arc.id));
-        for hole in part.holes(v, inside, &mut floors, &mut draft.assumed)? {
+        for hole in part.holes(v, inside, &mut floors, &mut draft)? {
             part.drill(v, hole, &mut script, &mut draft);
         }
         for (n, w) in windows.iter().enumerate() {
@@ -177,7 +178,7 @@ pub fn prism<'a>(
         in_section.extend(lines);
         explained(&part.solver, &part.loops, v, &in_section)?;
         section = at;
-        not_cut(&part.solver, groups, (v, at), &draft.assumed)?;
+        not_cut(&part.solver, groups, (v, at), &draft.taken())?;
     }
     let threads = threaded(views, sizes);
     hidden_too(&part.solver, &part.loops, &floors, &open, &threads)?;
@@ -250,7 +251,7 @@ impl Prism<'_> {
         view: usize,
         rounds: impl Iterator<Item = &'r Round>,
         floors: &mut Vec<Floor>,
-        assumed: &mut Vec<String>,
+        draft: &mut Draft,
     ) -> Res<Vec<Hole>> {
         let mut out: Vec<Hole> = Vec::new();
         for round in rounds {
@@ -260,7 +261,7 @@ impl Prism<'_> {
                     self.solver.views[view].called(),
                 ));
             }
-            let cut = self.bore(view, round, floors, assumed)?;
+            let cut = self.bore(view, round, floors, draft)?;
             let circle = Side::Circle(
                 spot(&self.solver, view, round.arc.centre)?,
                 round.radius.clone(),
@@ -344,7 +345,7 @@ impl Prism<'_> {
         view: usize,
         round: &Round,
         floors: &mut Vec<Floor>,
-        assumed: &mut Vec<String>,
+        draft: &mut Draft,
     ) -> Res<Cut> {
         let given = &self.solver.sizes[round.given];
         let is_through = given.through;
@@ -353,6 +354,9 @@ impl Prism<'_> {
             let section = self.hatched.filter(|s| !is_through && *s != view)?;
             depth_of(&self.solver, &self.loops, section, view, round.given)
         });
+        if given.noted && depth.is_some() {
+            draft.takes(false, floor_against(given, "the section"));
+        }
         self.known_words(given)?;
         let is_cut = self.thick.is_some_and(|t| t.through);
         if !is_through && !is_cut && depth.is_none() {
@@ -360,9 +364,9 @@ impl Prism<'_> {
                 Some(_) => taken_through(given),
                 None => through(&self.solver, &self.loops, self.hatched, view, round)?,
             };
-            if !assumed.contains(&told) {
-                assumed.push(told);
-            }
+            // On the only view two circles about one middle are a step: both cannot go through, whatever a note says.
+            let step = self.thick.is_some() && has_step(&self.solver.views[view], round, given);
+            draft.takes(given.noted && !step, told);
         }
         self.has_inner(view, round)?;
         if is_through && given.depth.is_some() {
@@ -376,7 +380,9 @@ impl Prism<'_> {
         let sign = toward(self.solver.views[view].role).1;
         let far = if sign > 0.0 { &low } else { &high };
         let room = top.sub(far).times(sign);
-        assumed.extend(fits(given, [&depth, &room], self.thick.is_some())?);
+        draft
+            .assumed
+            .extend(fits(given, [&depth, &room], self.thick.is_some())?);
         let floor = top.sub(&depth.times(sign));
         floors.push(Floor {
             view,

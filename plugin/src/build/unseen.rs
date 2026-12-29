@@ -1,5 +1,5 @@
 //! A hole or a bore that only the view of its end shows, without a word about its depth (#201). It goes through, and its size
-//! says "check this:", as on a part with one view (#207). It stays a question when anything on the sheet speaks against it.
+//! says "?? check this:", as on a part with one view (#207). It stays a question when anything on the sheet speaks against it.
 //! Also the diameters of a turned part that stand beside the view of its end.
 //! Provenance: original code; plane geometry. The rule is docs/decisions/201-always-a-file.md.
 
@@ -109,8 +109,17 @@ pub fn unseen_bore<'a>(
     Ok(Some((given, Some(taken(given)))))
 }
 
+/// Whether this view has another circle about the middle of a hole, that is no thread of it.
+pub fn has_step(v: &View, round: &Round, given: &Given) -> bool {
+    let walls = reach(round.arc.radius, Some(given));
+    let own = |c: &Arc| walls[0] - NEAR < c.radius && c.radius < walls[1] + NEAR;
+    let other = |c: &Arc| c.whole() && !own(c) && dist(c.centre, round.arc.centre) < 1.0;
+    v.arcs.iter().chain(&v.dashed_arcs).any(other)
+}
+
 /// What is taken for a hole of a plate or a block that no other view shows for sure, or the question that is left.
-/// `hatched`: the view that is a section.
+/// `hatched`: the view that is a section. A note of the sheet that all holes go through answers where the drawing is silent,
+/// and not where it shows something else, such as a floor.
 pub fn hole(
     solver: &Solver,
     loops: &[Loop],
@@ -186,7 +195,7 @@ pub fn hole(
             let why = format!("a line in {} ends inside the part there", w.called());
             return Err(question(given, &why));
         }
-        if has_hidden && !whole && hatched != Some(i) {
+        if has_hidden && !given.noted && !whole && hatched != Some(i) {
             let why = format!(
                 "the drawing has hidden lines, and {} shows none of it",
                 w.called()
@@ -204,7 +213,7 @@ pub fn hole(
             };
             same_way(v) && v.dashed_arcs.iter().any(beside)
         };
-        if solver.views.iter().enumerate().any(from_behind) {
+        if !given.noted && solver.views.iter().enumerate().any(from_behind) {
             let why = format!("a hidden circle can have drawn its lines in {}", w.called());
             return Err(question(given, &why));
         }
@@ -236,17 +245,17 @@ fn cutting_lines(groups: &[Group], v: &View, k: usize) -> Vec<f64> {
 
 /// A section that goes through a hole shows two walls of it. When it shows none of a hole that was taken as one that goes through,
 /// that is a question. `cut`: the view that is a section, and where it is cut, when the walls of other holes say so; a line of
-/// the sheet can say it too. When nothing does, the section can lie beside the hole.
+/// the sheet can say it too. When nothing does, the section can lie beside the hole. `all`: what was taken for the holes.
 pub fn not_cut(
     solver: &Solver,
     groups: &[Group],
     (view, cut): (usize, Option<Section>),
-    assumed: &[String],
+    all: &[String],
 ) -> Res<()> {
     let w = &solver.views[view];
     for (n, round) in &solver.radii {
         let (given, v) = (&solver.sizes[round.given], &solver.views[*n]);
-        if !round.arc.whole() || !assumed.contains(&taken(given)) {
+        if !round.arc.whole() || !all.contains(&taken(given)) {
             continue;
         }
         let look = toward(w.role).0;
@@ -281,15 +290,16 @@ pub fn not_cut(
 
 /// Whether a text of the sheet speaks of a depth that no hole has, wherever the reader has put it: it can be the one of a hole that
 /// was taken as one that goes through, also on a part with one view. Only what stands at another hole is about that one. `skip`:
-/// the sizes of what is not built. `drilled`: those of the holes.
+/// the sizes of what is not built. `all`: what was taken for the holes, also for those that the note ALL HOLES THROUGH answers for.
+/// `drilled`: the sizes of the holes.
 pub fn no_word_against(
     file: &File,
     skip: &BTreeSet<usize>,
-    assumed: &[String],
+    all: &[String],
     drilled: &BTreeSet<usize>,
 ) -> Res<()> {
     let is_taken = |t: &&String| [ONLY_END, NOT_SHOWN].iter().any(|end| t.ends_with(end));
-    let taken = assumed.iter().filter(is_taken);
+    let taken = all.iter().filter(is_taken);
     for hole in taken.filter_map(|t| sizes_in(t).next()) {
         let sizes = file.dimensions.iter().enumerate();
         let sizes = sizes.filter(|(i, d)| {

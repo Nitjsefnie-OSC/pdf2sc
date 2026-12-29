@@ -20,6 +20,8 @@ mod design;
 mod doubts;
 mod edges;
 mod features;
+#[cfg(test)]
+mod form_tests;
 mod formula;
 mod kept;
 mod mark;
@@ -55,6 +57,7 @@ mod surfaces;
 #[cfg(test)]
 mod tests;
 mod thick;
+mod thoughts;
 mod unit;
 #[cfg(test)]
 mod unit_tests;

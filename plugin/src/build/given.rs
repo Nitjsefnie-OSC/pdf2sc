@@ -296,7 +296,7 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
     };
     for (size, d) in file.dimensions.iter().enumerate() {
         // The depth of a thread counts only where its note does.
-        if skip.contains(&size) || d.of_thread {
+        if skip.contains(&size) || d.of_thread && d.kind == Kind::Note {
             continue;
         }
         let name = format!("{{{size}}}");
@@ -393,5 +393,6 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
         }
         out.used.push(one);
     }
+    super::bolt_circle::by_words(&mut out.used);
     Ok(out)
 }

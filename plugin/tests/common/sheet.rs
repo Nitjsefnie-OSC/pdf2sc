@@ -75,6 +75,7 @@ pub struct Drawing {
     pub dashed: Vec<L>,
     pub dashed_arcs: Vec<[f64; 5]>,
     pub chain: Vec<L>,
+    pub chain_arcs: Vec<[f64; 5]>,
     pub thin: Vec<L>,
     pub sizes: Vec<Said>,
     /// What a note says, and what it is about.
@@ -98,8 +99,8 @@ impl Drawing {
         if !self.dashed.is_empty() || !self.dashed_arcs.is_empty() {
             draw(&mut file, 0.7, "dash", &self.dashed, &self.dashed_arcs);
         }
-        if !self.chain.is_empty() {
-            draw(&mut file, 0.5, "chain", &self.chain, &[]);
+        if !self.chain.is_empty() || !self.chain_arcs.is_empty() {
+            draw(&mut file, 0.5, "chain", &self.chain, &self.chain_arcs);
         }
         if !self.thin.is_empty() {
             draw(&mut file, 0.5, "none", &self.thin, &[]);

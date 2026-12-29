@@ -4,6 +4,7 @@
 
 use super::Given;
 use super::axis_holes::is_at_a_hole;
+use super::bolt_circle::Bolt;
 use super::diagonal::{aslant, each_way, holes};
 use super::look_middle::usual;
 use super::look_thread::{Threaded, threaded};
@@ -105,6 +106,8 @@ pub enum Marked {
     Thick(usize, f64),
     /// A hole seen only from the side: which size, its radius in mm, and `(view, across_k, middle)`.
     Side(usize, f64, Vec<(usize, usize, f64)>),
+    /// The circle through the middles of holes: which size, and its radius in mm (bolt_circle.rs).
+    Pitch(usize, f64),
 }
 
 /// The view that is a section: what stands on the side of the eye, from `at` on along the axis, is cut away in it.
@@ -139,7 +142,8 @@ impl Marked {
             Marked::Length(size, ..)
             | Marked::Round(size, ..)
             | Marked::Thick(size, _)
-            | Marked::Side(size, ..) => *size,
+            | Marked::Side(size, ..)
+            | Marked::Pitch(size, _) => *size,
         }
     }
 }
@@ -164,6 +168,9 @@ impl Sheet {
             (kind, points) => {
                 let (c, r) = circle(points)?;
                 Some(match kind {
+                    _ if s.bolt.is_some_and(Bolt::is_circle) => {
+                        Marked::Pitch(s.size, s.value * 0.5)
+                    }
                     // On a turned part it is as good at the side view, from one side of it to the other.
                     Kind::Diameter if along_axis(s) => {
                         let y = level(c[1]);

@@ -13,6 +13,7 @@ use pdf2sc_plugin::answers::{ONE_VIEW, centered, has_thickness, missing, thick};
 use pdf2sc_plugin::assume::assume;
 use pdf2sc_plugin::build::all_through::HAS_FLOOR;
 use pdf2sc_plugin::build::bites::AS_THE_EDGE;
+use pdf2sc_plugin::build::bolt_circle::AS_IT_IS_DRAWN;
 use pdf2sc_plugin::build::chamfer_note::note;
 use pdf2sc_plugin::build::flat::says_thickness as is_thickness;
 use pdf2sc_plugin::build::floors::{AS_DEEP, DEEPER, NOT_SHOWN, TOO_DEEP};
@@ -138,6 +139,9 @@ fn through(read: &mut Read) {
         } else if text.ends_with(AS_THE_EDGE) {
             ask = "is it as deep as its edge?";
             "No text says how deep this round is. It was cut as deep as the edge that it lies in."
+        } else if text.ends_with(AS_IT_IS_DRAWN) {
+            ask = "do they stand evenly?";
+            "No text says at which angles these holes stand. They are drawn evenly around the axis, and were put so."
         } else {
             continue;
         };

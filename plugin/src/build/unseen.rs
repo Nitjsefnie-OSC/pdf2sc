@@ -29,7 +29,7 @@ const INSIDE: f64 = 1.0;
 /// Of its radius: a cut that is so near to the middle of a hole goes through it for sure.
 const SURELY: f64 = 0.95;
 
-fn taken(given: &Given) -> String {
+pub(super) fn taken(given: &Given) -> String {
     let hole = given.name();
     format!("the hole {hole} goes through: nothing beside its size says so, and {ONLY_END}")
 }

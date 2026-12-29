@@ -17,6 +17,7 @@ pub mod bent;
 pub mod beside;
 pub mod beyond;
 pub mod bites;
+pub mod bolt_circle;
 pub mod bridges;
 pub mod chamfer_note;
 pub mod chamfers;
@@ -199,6 +200,8 @@ pub struct Given {
     pub measured: bool,
     /// Its text can be read in one way only.
     pub one_reading: bool,
+    /// It is the one of holes around the axis, or of the circle through their middles.
+    pub bolt: Option<bolt_circle::Bolt>,
 }
 
 impl Given {
@@ -222,6 +225,7 @@ impl Given {
             general: false,
             measured: false,
             one_reading: true,
+            bolt: None,
         }
     }
 

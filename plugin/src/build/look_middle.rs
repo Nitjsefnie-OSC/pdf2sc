@@ -4,6 +4,7 @@
 
 use super::look::{Built, NEAR, steps};
 use super::page::{Arc, Line, P, View, dist, near};
+use super::places::AGREE;
 use super::sides::{place_on, runs, toward};
 use crate::file::Drawing;
 
@@ -113,6 +114,17 @@ pub fn on_middle(
     } else {
         places.any(|t| beside(t, 0))
     }
+}
+
+/// Do two holes or more of this view of an end have their middles so many mm from the axis, which is the middle of the view?
+pub fn ring(part: &Built, radius: f64) -> bool {
+    let v = &part.view;
+    let axis = [(v.x0 + v.x1) / 2.0, (v.y0 + v.y1) / 2.0];
+    let is =
+        |(c, _): &&(P, f64)| near(dist(part.place(*c), axis) / part.scale, radius, 1.5 * AGREE);
+    let mut on = part.rounds.iter().filter(is).map(|r| r.0);
+    let first = on.next();
+    first.is_some_and(|a| on.any(|b| dist(a, b) > 0.01))
 }
 
 /// Is this the middle line that runs through the middles of three holes or more?

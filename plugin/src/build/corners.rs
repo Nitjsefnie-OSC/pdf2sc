@@ -2,6 +2,7 @@
 //! another round from the round itself. In the paper's directions: to the right, and up.
 //! Provenance: original code, the same rules as tools/roundtrip/corners.py of this repository; plane geometry.
 
+use super::lost::no_shared_place;
 use super::num::Num;
 use super::outer::{Corner, Loop};
 use super::page::{Arc, P, dist, near};
@@ -215,6 +216,7 @@ pub fn outline(solver: &Solver, view: usize, of: &Loop, rounds: &[Round]) -> Res
         let (centre, radius) = me.round(c)?;
         return Ok(vec![Side::Circle(centre, radius)]);
     }
+    no_shared_place(solver, view, all)?;
     let points = (0..all.len())
         .map(|i| me.joint(i, 0))
         .collect::<Res<Vec<Spot>>>()?;

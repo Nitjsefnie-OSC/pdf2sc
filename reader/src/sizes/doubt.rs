@@ -93,6 +93,8 @@ pub enum Doubt {
     AsNear,
     OnlyFits,
     Pushed,
+    /// A place beside it is just as long and has no number.
+    Twin,
     NoSign,
     /// The letter n is read as Ø, and no circle shows that it is.
     LetterN,
@@ -178,6 +180,9 @@ impl Doubt {
                 "The number fits this line, but it also stands at another one, which it does not fit."
             }
             Self::Pushed => "Another number stands at this line too, and has no line now.",
+            Self::Twin => {
+                "On the same line stands another place that is just as long, and it has no number. Look which one this number belongs to."
+            }
             Self::NoSign => "The line leads to a circle, but no Ø or R stands before the number.",
             Self::LetterN => {
                 "No circle shows that the letter n is the sign Ø here. Look whether that is meant."

@@ -11,6 +11,7 @@ use super::explain::{Floor, explained, hidden_too, on_floor, shown};
 use super::floors::{depth_of, fits, taken_through};
 use super::follows::follow;
 use super::look_thread::threaded;
+use super::lost::no_short_edge;
 use super::num::Num;
 use super::outer::{Loop, outer_loop};
 use super::page::{Arc, Group, P, View, dist};
@@ -56,6 +57,7 @@ pub fn prism<'a>(
     if views.len() < 2 && (thick.is_none() || hatched.is_some()) {
         return Err(stop("only one view", ""));
     }
+    views.iter().try_for_each(no_short_edge)?;
     let mut solver = Solver::new(views, sizes)?;
     let edges = chamfers.edges.iter();
     edges.for_each(|c| c.step(&mut solver, &[0, 1]));

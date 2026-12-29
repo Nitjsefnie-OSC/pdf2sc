@@ -29,6 +29,7 @@ use super::scale::{Lines, lengths_say, weigh};
 use super::second::second_units;
 use super::times::Counts;
 use super::title::title_of;
+use super::twin::twins;
 use super::unsaid::text_of;
 use super::words::read_drawn;
 use super::{Both, Left, Note, Size, Sizes, Unit, none, unit};
@@ -118,6 +119,9 @@ fn join(
         items.push(item);
     }
     depths_at_lines(&mut items, unit, drawn, ground, &mut done, per_point);
+    if let Some(scale) = per_point {
+        twins(&mut done, &items, drawn, scale);
+    }
     Joined {
         items,
         done,

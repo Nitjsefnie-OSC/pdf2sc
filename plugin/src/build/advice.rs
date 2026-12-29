@@ -10,6 +10,7 @@ use super::floors::{DEEPER, TOO_DEEP};
 use super::follows::{COUNT, EITHER as EITHER_PLACES, MIDDLE, WHICH};
 use super::given::ANGLE;
 use super::look_thread::EITHER;
+use super::lost::TOO_SMALL;
 use super::num::named;
 use super::places::NEARLY;
 use super::round_sizes::{ONE_OF_MORE, ONLY_DASHED};
@@ -48,6 +49,9 @@ pub fn advice(rule: &str) -> &'static str {
         }
         SMALL_SHAPE => {
             "Is it a view of the part, or a mark of the sheet? A view has to stand in line with another one. When it is only a mark, open the file again and type the numbers of the other views into \"Which views\"."
+        }
+        TOO_SMALL => {
+            "On the paper it is as short as a line is wide, so no size can stand at it, and without it the part would be fuller than it is drawn. The builder needs a drawing that shows this place larger. Or draw the part with the sizes as parameters."
         }
         NOT_THERE => "Open the file again and type only numbers of this list into \"Which views\".",
         EITHER_VIEW => {

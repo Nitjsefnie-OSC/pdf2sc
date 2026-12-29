@@ -16,11 +16,11 @@ It needs Python and nothing else. The same part, style and seed give the same by
 
 | File | What it holds |
 |---|---|
-| `block-marks-7.pdf` | the sheet |
+| `block-marks-7.pdf` | the sheet; a PNG in the style `screenshot` |
 | `block-marks-7.truth.json` | the part: its unit, and in mm its volume, box (wide, deep, high as the front view stands), middle of mass and holes, from the lower left front corner |
 | `block-marks-7.labels.json` | what stands where on the sheet |
 
-In the labels, places are points of 1/72 inch from the top left corner of the page, y down. A box is `[left, top, right, bottom]`.
+In the labels, places are points of 1/72 inch from the top left corner of the page, y down. A box is `[left, top, right, bottom]`. Where the sheet is a picture, `picture` has its `matrix` `[a, b, c, d, e, f]`: the place `x, y` of the labels is the dot `a x + c y + e`, `b x + d y + f`.
 
 | In the labels | For each |
 |---|---|
@@ -45,6 +45,8 @@ In the labels, places are points of 1/72 inch from the top left corner of the pa
 | `section` | one view is a section with hatching, and a line with two letters says where it is cut |
 | `detail` | a small place stands beside the views again, larger, and only there with its size |
 | `broken` | a piece of a long view is left out, so some sizes are longer than their lines |
+| `screenshot` | a clean picture of the screen, 110 to 200 dots per inch: a PNG and no PDF |
+| `scan` | a rough scan of the same sheet: a PDF that holds only a picture, turned a little, grey or black and white, with noise and dust. The same part and seed give the same sheet as `screenshot` |
 
 Not each part can have each style: a solid pin has no section, and a washer is not long enough to be broken. The table has a `–` there.
 
@@ -63,6 +65,8 @@ What is not right today stands in [known.json](known.json) with its reason. The 
 
 A mark counts wherever it stands. The test does not know if it is at the size that is wrong, so read the line of a **wrong, marked** sheet.
 
+The page reads pictures too. [made-sheets.mjs](../../web/tests/made-sheets.mjs) gives it the same screenshots and scans and counts the sizes that it reads right and wrong against the labels. It counts no parts, because the page builds none from a picture before a person has compared each size. A size without a mark fails, and so does a count that is worse than before.
+
 ## How it is built
 
 | File | What it does |
@@ -72,6 +76,7 @@ A mark counts wherever it stands. The test does not know if it is at the size th
 | [styles.py](styles.py) | the styles as data: `BASE` is what is usual, a style is what it changes of it. A pair is a range, a list is a choice, and the seed takes one |
 | [drawn.py](drawn.py), [title.py](title.py), [paper.py](paper.py) | a view with its sizes; the frame, title block and notes; the pen and the labels |
 | [cuts.py](cuts.py) | a section, a detail, a broken view |
+| [raster.py](raster.py) | paints a sheet as a picture: a screenshot or a scan |
 | [letters.py](letters.py), [font.py](font.py) | letters of our own as strokes of a pen, plain or by hand; the TrueType font that is made of them |
 | [asides.py](asides.py) | what is no view: logos, stamps, symbols, pictures, aslant notes |
 | [test_make.py](test_make.py), [test_judge.py](test_judge.py) | check the truth against arithmetic by hand, the labels against the sheet, and the judge with wrong and mirrored parts. `SEEDS=40 python3 tests/sheets/test_make.py` tries more looks than the 6 of a pull request |

@@ -11,6 +11,7 @@ import json
 import os
 import pathlib
 import queue
+import re
 import sys
 import time
 
@@ -19,7 +20,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path[:0] = [str(HERE), str(ROOT / "tests/sheets")]
 from judge import against, state, table  # noqa: E402
-from make import PARTS, STYLES, Luck, fits, looks, write  # noqa: E402
+from make import PARTS, STYLES, Luck, fits, looks, sheet_name, write  # noqa: E402
 from test_import import HOLES, LIST, MARK, MEASURE, Importer  # noqa: E402
 
 WORKERS = 4
@@ -34,7 +35,7 @@ def seed_of(part, style):
     if style != "angle":
         return list(PARTS).index(part)
     for seed in range(100):
-        look = looks(style, Luck(f"{part}/{style}/{seed}"))
+        look = looks(style, Luck(sheet_name(part, style, seed)))
         if (look["angle"], look["angle_symbol"]) == ANGLES[part]:
             return seed
     raise ValueError(f"{part}: no seed under 100 has {ANGLES[part]}")
@@ -42,14 +43,23 @@ def seed_of(part, style):
 
 def one(host, path, names_unit):
     """(its state, what the report says first)"""
+    if path.suffix not in host.opens:
+        return "question", f"SolidCraft opens no {path.suffix} with the importer"
     truth = json.loads(path.with_suffix(".truth.json").read_text(encoding="utf-8"))
-    reply, (measured, holes, listed) = host.open(path, MEASURE, HOLES, LIST)
+    try:
+        reply, (measured, holes, listed) = host.open(path, MEASURE, HOLES, LIST)
+    except AssertionError as why:
+        # A file that is not opened at all has its reason in one sentence. Everything else that goes wrong is a fault.
+        refused = re.search(r"pdf2sc does not support [^:]*: ([^\\\"]+)", str(why))
+        if not refused:
+            raise
+        return "question", f"Not opened: {refused[1]}"
     report = reply["loss_report"]
     marks = [p["name"] for p in listed["parameters"] if p["comment"].startswith(MARK)]
     now = state(measured, holes, truth, marks, reply.get("errors"), names_unit)
     if now == "question":
-        rows = [i["title"] for i in report["items"]]
-        assert rows and rows[0].startswith("No part: "), (path.name, "no part and no reason", report)
+        rows = [i["title"] for i in report["items"] if i["title"].startswith("No part: ")]
+        assert rows, (path.name, "no part and no reason", report)
         return now, rows[0]
     bodies = [(round(b.get("volume_mm3") or 0, 3), b["bbox"]) for b in measured["bodies"]]
     asks = [i["title"] for i in report["items"] if i["code"] in ("check", "unit")]
@@ -57,18 +67,26 @@ def one(host, path, names_unit):
     return now, said if now in ("right", "marked") else f"{said} Built: {bodies}, right: {truth['volume_mm3']:.3f}, {truth['box_mm']}"
 
 
+def ready(cli, package, scratch):
+    """An importer that knows which files it opens, from its own plugin.json."""
+    host = Importer(cli, pathlib.Path(package).resolve(), scratch)
+    said = json.loads((pathlib.Path(package) / "plugin.json").read_text(encoding="utf-8"))
+    host.opens = {f".{end}" for entry in said["runtime"]["entries"] for end in entry.get("extensions", ())}
+    return host
+
+
 def main(package, scratch, cli="solidcraft-cli"):
     start, scratch = time.monotonic(), pathlib.Path(scratch).resolve()
     paths = {f"{part}/{style}": write(scratch / "sheets", part, style, seed_of(part, style)) for style in STYLES for part in PARTS if fits(part, style)}
     hosts = queue.SimpleQueue()
     for i in range(WORKERS):
-        hosts.put(Importer(cli, pathlib.Path(package).resolve(), scratch / f"host-{i}"))
+        hosts.put(ready(cli, package, scratch / f"host-{i}"))
 
     def tried(name, path):
         part, style = name.split("/")
         host = hosts.get()
         try:
-            return one(host, path, looks(style, Luck(f"{part}/{style}/{seed_of(part, style)}"))["names_unit"])
+            return one(host, path, looks(style, Luck(sheet_name(part, style, seed_of(part, style))))["names_unit"])
         finally:
             hosts.put(host)
 

@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
@@ -23,6 +24,7 @@ import cuts  # noqa: E402
 import font  # noqa: E402
 import letters  # noqa: E402
 import make  # noqa: E402
+import raster  # noqa: E402
 import solid  # noqa: E402
 from paper import apart  # noqa: E402
 
@@ -197,6 +199,36 @@ class Sheets(unittest.TestCase):
             self.assertEqual("cmap" in tables, own_table)
             self.assertEqual(len(tables["hmtx"]), 4 * len(wide))
             self.assertEqual(struct.unpack(">I", tables["loca"][-4:])[0], len(tables["glyf"]))
+
+    def test_a_picture(self):
+        """The screenshot and the scan show the same sheet, and the labels lead to the ink: at the words, and at the ends of each size."""
+        for part in ("bracket", "bushing"):
+            for seed in (1, 5):
+                screen, scan = (make.sheet(part, style, seed)[0] for style in ("screenshot", "scan"))
+                self.assertEqual(screen.out, scan.out)
+                for s in (screen, scan):
+                    data, end, said = raster.picture(s, "words", make.Luck("words"))
+                    wide, high, (a, b, c, d, e, f) = said["width"], said["height"], said["matrix"]
+                    if end == ".png":
+                        rows = zlib.decompress(data[data.index(b"IDAT") + 4:-16])
+                        light = lambda x, y: rows[y * (wide + 1) + 1 + x]
+                    elif b"/BitsPerComponent 8" in data:
+                        at = data.index(b"stream\n", data.index(b"/Image")) + 7
+                        light = lambda x, y: data[at + y * wide + x]
+                    else:
+                        at, long = data.index(b"stream\n", data.index(b"/Image")) + 7, -(-wide // 8)
+                        light = lambda x, y: 255 * (data[at + y * long + x // 8] >> (7 - x % 8) & 1)
+
+                    def darkest(x1, y1, x2, y2):
+                        spots = [(a * x + c * y + e, b * x + d * y + f) for x in (x1, x2) for y in (y1, y2)]
+                        us, vs = zip(*spots)
+                        return min(light(x, y) for x in range(max(0, int(min(us))), min(wide, int(max(us)) + 1)) for y in range(max(0, int(min(vs))), min(high, int(max(vs)) + 1)))
+                    for one in s.labels["sizes"]:
+                        self.assertLess(darkest(*one["box"]), 110, (part, end, one))
+                        for x, y in one["line"] or ():
+                            self.assertLess(darkest(x - 1.5, y - 1.5, x + 1.5, y + 1.5), 160, (part, end, one))
+                    if end == ".png":
+                        self.assertEqual(darkest(2, 2, 8, 8), 255, "nothing in the corner of the page")
 
     def test_the_pdf_can_be_read(self):
         """The table of the file leads to each object, and the page has its size."""

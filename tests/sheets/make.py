@@ -1,6 +1,6 @@
 """Makes one untidy test sheet, with all that is true about it beside it (#266):
 
-python3 -I tests/sheets/make.py <part> <style> [--seed 0] [--out folder]    three files: .pdf, .truth.json, .labels.json
+python3 -I tests/sheets/make.py <part> <style> [--seed 0] [--out folder]    three files: .pdf or .png, .truth.json, .labels.json
 python3 -I tests/sheets/make.py --list                                      the parts and the styles
 
 truth.json is the part: its unit, volume, box, middle and holes in mm. labels.json is the sheet: each view with its box and from
@@ -20,7 +20,8 @@ from cuts import LETTERS, Broken, Cut, Detail, broken, plane, small_size, trace 
 from drawn import View  # noqa: E402
 from paper import Paper, apart, around, pen  # noqa: E402
 from parts import PARTS  # noqa: E402
-from styles import STYLES, Luck, looks  # noqa: E402
+from raster import picture  # noqa: E402
+from styles import STYLES, Luck, looks, sheet_name  # noqa: E402
 from title import MARGIN, NOTES, Title, fields, frame, notes  # noqa: E402
 
 FORMAT = "pdf2sc made-up sheet, 1"
@@ -133,7 +134,7 @@ def attempt(part, look, words, paper, scale, name):
 
 def sheet(part, style, seed=0):
     """(the sheet, the truth of its part)"""
-    words = f"{part}/{style}/{seed}"
+    words = sheet_name(part, style, seed)
     look, made = looks(style, Luck(words)), PARTS[part]()
     if not fits(part, style):
         raise ValueError(f"{part}: this part has nothing for the style {style}")
@@ -157,12 +158,18 @@ def in_lines(value, deep=2, pad=""):
 
 
 def write(out, part, style, seed=0):
-    """The three files; gives the path of the PDF."""
+    """The three files; gives the path of the sheet, a PDF or a PNG."""
     s, truth = sheet(part, style, seed)
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"{part}-{style}-{seed}.pdf"
-    path.write_bytes(s.pdf())
+    path = out / f"{part}-{style}-{seed}"
+    if s.look["picture"]:
+        words = f"{part}/{style}/{seed}/picture"
+        data, end, s.labels["picture"] = picture(s, words, Luck(words))
+    else:
+        data, end = s.pdf(), ".pdf"
+    path = path.with_suffix(end)
+    path.write_bytes(data)
     for what, said in (("truth", truth), ("labels", s.labels)):
         path.with_suffix(f".{what}.json").write_text(in_lines(said) + "\n", encoding="utf-8")
     return path

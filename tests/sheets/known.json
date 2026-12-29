@@ -31,5 +31,7 @@
  "block/no-table": {"is": "marked", "why": "The font names its letters. It asks at the counterbored hole, whose leader ends at the larger circle: which of two circles does .406 mean, and does \"THRU\" belong to .688? It asks which of two lines a size belongs to, at four sizes"},
  "*/detail": {"is": "question", "why": "No part: its views do not line up with each other. The detail is taken for a view"},
  "*/broken": {"is": "question", "why": "No part: its views do not line up with each other. The two ends of the broken view are taken for two views"},
+ "*/screenshot": {"is": "question", "why": "A PNG, and the importer opens only PDF files (#275 opens pictures)"},
+ "*/scan": {"is": "question", "why": "Not opened: the page is a scan or a photo, and only a PDF that a CAD program saved can be opened so far"},
  "*/lines": {"is": "question", "why": "No text at the sizes: the numbers are drawn as lines, and the importer reads only text"}
 }

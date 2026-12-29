@@ -143,7 +143,7 @@ def wrong_numbers(host, name, draw, scratch):
 
 def says_what_is_not_used(host, scratch):
     """What stands on the sheet and is in no size: the report says it, with the part and without."""
-    ways = (("Create the model", 1, "compare it with the drawing, which is hidden: press its eye under Canvases."), ("Review first", 0, "check each size against the sheet."))
+    ways = (("Create the model", 1, "compare it with the drawing, which is hidden: press its eye under Canvases, choose the view Top and zoom out."), ("Review first", 0, "check each size against the sheet."))
     path = scratch / "nothing-more.pdf"
     path.write_bytes(with_nothing_more())
     for then, bodies, next_step in ways:
@@ -280,7 +280,6 @@ def saved_flat_plate(host, scratch):
     path = scratch / "flat-without-thickness.json"
     path.write_text(json.dumps(flat.without("10")), encoding="utf-8")
     right, box = flat.by_hand(thickness=7)
-    # The name of before still counts, for a script that has it.
     reply, (measured,) = host.open(path, MEASURE, how_thick=7)
     got, its = volume_and_box(path.name, measured)
     assert near(got, right) and all(near(a, b) for a, b in zip(sorted(its), sorted(box))), (got, right, its, box)

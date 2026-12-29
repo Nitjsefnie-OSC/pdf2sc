@@ -4,8 +4,8 @@ Unit tests for the first skill of the reader: to know a single letter or sign ([
 
 ![All signs, each once by hand](overview.png)
 
-- **[SIGNS.tsv](SIGNS.tsv)** is the list: 180 signs that stand on drawings, each with its source. A spreadsheet program opens it.
-- **By hand:** 178 of them are written from strokes, each in 4 to 6 ways, with 18 troubles. No font has a part in it.
+- **[SIGNS.tsv](SIGNS.tsv)** is the list: 238 signs that stand on drawings, each with its source, and with what it does to a number that stands at it (column `at_a_number`): Ø, □ or ↧ make another thing of a 40, Ⓜ or a weld sign leave it as it is. A spreadsheet program opens it.
+- **By hand:** 236 of them are written from strokes, each in 4 to 6 ways, with 18 troubles. No font has a part in it.
 - **In fonts:** the same signs in 15 open fonts and in 3 faces of single strokes. [FONTS.md](FONTS.md) names them.
 
 All of it is made up. Nothing is traced or copied from a drawing, a standard or a font.
@@ -21,8 +21,8 @@ cargo build --locked --release --package pdf2sc-reader --example sizes
 
 ```sh
 python3 tests/signs/test_signs.py                                                   # the list, the hand and the judge, without a reader
-python3 tests/signs/run.py target/web-page target/release/examples/sizes            # the small set: 1231 cases, about 7 s
-python3 tests/signs/run.py target/web-page target/release/examples/sizes --large    # all: 63417 cases, about 5 minutes
+python3 tests/signs/run.py target/web-page target/release/examples/sizes            # the small set: 1451 cases, about 8 s
+python3 tests/signs/run.py target/web-page target/release/examples/sizes --large    # all: 78753 cases, about 6 minutes
 python3 tests/signs/run.py target/web-page target/release/examples/sizes --large --only depth   # one sign, case by case
 python3 tests/signs/hand.py depth                                                   # target/signs/depth.png: look at one sign
 python3 tests/signs/sheets.py                                                       # the three books to look at, in target/signs
@@ -99,10 +99,13 @@ python3 tests/signs/finish_look.py "tick by hand"                               
 
 Each row names the document, its year, and the paragraph, table, figure or page. No figure and no sentence of these documents is copied; the shapes are our own strokes.
 
-- **38 signs of the first list were compared with documents.** 37 have a source now. `grain-arrow` has none: it was in nothing that was read.
+- **38 signs of the first list were compared with documents** ([#301](https://github.com/mkinney/pdf2sc/issues/301)). 37 have a source now. `grain-arrow` has none: it was in nothing that was read.
 - **Corrected after that:** the shapes of `old-datum`, `weld-flare-V`, `weld-flare-bevel`, `thread-outside`, `thread-inside`, `detail-circle` and `north-arrow`, the meaning of `weld-seam`, the cup of `spotface`, and the length of the bar over the seven lay signs.
 - **42 signs were added** that stand in these documents and were not in the list.
 - **The added signs, `old-symmetry` and `old-position` were drawn after a description in words,** not beside the page. Where the words leave something open, the row says what. A look at the page can change these.
+- **58 signs were added after a second look into the table of signs of the NIST STEP File Analyzer and the STEP schema** ([#311](https://github.com/mkinney/pdf2sc/issues/311)): six letters in circles, sixteen ways to take a size (`(LP)`, `(GG)`), 22 words in a frame (`SZ`, `UF`, `SEP REQT`), four boxes behind a frame, the ends of dimension lines, the counterdrill, the thickness. That table names the signs and shows no page: where the form is open, the row says so.
+- **One sign, two meanings.** The row says it where a source does: Ⓣ and `CF` mean different things in ASME and ISO, `SR` in a ring is no spherical radius, `/25` in a frame is ISO's restricted area and ASME's unit basis, `X` names no datum in ISO, concentricity and symmetry are gone from ASME Y14.5-2018, straightness was also flatness in 1963. Frames with two rows under one sign are ASME only (NIST `sfa-geotol.tcl`, line 1716). A difference that no source names is not in the list, and is not proof that there is none.
+- **Not compared with Wikipedia yet.**
 - **Two are listed and not drawn,** `weld-fold` and `weld-toes`: the words do not say what they look like.
 - **Read through a book, not in the original:** the weld chart of the American Welding Society, ASME Y14.36M, DIN 140 and DIN 3141. SP 46 is an Indian handbook after the ISO standards; the ISO standards themselves were not read.
 
@@ -117,7 +120,7 @@ Each row names the document, its year, and the paragraph, table, figure or page.
 
 | File | What it does |
 |---|---|
-| [letters.txt](letters.txt), [sizes.txt](sizes.txt), [marks.txt](marks.txt), [welds.txt](welds.txt), [views.txt](views.txt) | the strokes of each sign; the head of the first one says how to read them |
+| [letters.txt](letters.txt), [sizes.txt](sizes.txt), [marks.txt](marks.txt), [welds.txt](welds.txt), [views.txt](views.txt), [modifiers.txt](modifiers.txt) | the strokes of each sign; the head of the first one says how to read them |
 | [signs.py](signs.py), [hand.py](hand.py), [paint.py](paint.py) | the list; the hand, its pens and troubles; the picture |
 | [fonts.py](fonts.py), [faces.py](faces.py) | the fonts; each sign in each font |
 | [cases.py](cases.py), [by_page.mjs](by_page.mjs), [by_shape.py](by_shape.py) | which cases there are; the doors to the two readers |

@@ -18,7 +18,7 @@ TEXT = {
     "straightness": ("⏤",), "flatness": ("⏥",), "circularity": ("○",), "cylindricity": ("⌭",), "line-profile": ("⌒",), "surface-profile": ("⌓",), "angularity": ("∠",),
     "perpendicularity": ("⟂", "⊥"), "parallelism": ("∥",), "position": ("⌖",), "concentricity": ("◎",), "symmetry": ("⌯",), "circular-runout": ("↗",), "total-runout": ("⌰",),
     "common-zone": ("CZ",), "thread-text": ("M6X1",), "centre-line": ("℄",), "old-finish-f": ("f",), "old-triangle": ("▽",),
-} | {f"circled-{c}": (chr(0x24B6 + ord(c) - 65),) for c in "MLSPFTUEI"}
+} | {f"circled-{c}": (chr(0x24B6 + ord(c) - 65),) for c in "MLSPFTUEIARGXNC"} | {name: (signs.letters_in(name),) for name in signs.ways() if name.startswith("word-")}
 # The faces of single strokes: how much they lean, how wide they are, half the width of the pen in heights of a capital.
 CAD = {"cad": (0.0, 1.0, 0.05), "cad-slanted": (math.tan(math.radians(15)), 1.0, 0.05), "cad-narrow": (0.0, 0.62, 0.05)}
 FACES = (*CAD, *FONTS)
@@ -42,7 +42,7 @@ def text_in(face, name):
     if face in CAD:
         return None
     f = font(face)
-    return next((t for t in TEXT.get(name, (name,) if len(name) == 1 else ()) if all(f.has(c) and f.outline(c) for c in t)), None)
+    return next((t for t in TEXT.get(name, (name,) if len(name) == 1 else ()) if all(c == " " or (f.has(c) and f.outline(c)) for c in t)), None)
 
 
 def set_in(face, text):

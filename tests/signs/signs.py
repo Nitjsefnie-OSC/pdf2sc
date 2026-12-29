@@ -1,4 +1,4 @@
-"""The list of signs (#301): the rows of SIGNS.tsv, the ways to write each one from the three files of strokes, and what the answer to a
+"""The list of signs (#301): the rows of SIGNS.tsv, the ways to write each one from the files of strokes, and what the answer to a
 picture of it has to be. letters.txt says how the strokes are written down. Original code, no packages.
 """
 
@@ -7,9 +7,9 @@ import math
 import pathlib
 
 HERE = pathlib.Path(__file__).resolve().parent
-FILES = ("letters.txt", "sizes.txt", "marks.txt", "welds.txt", "views.txt")
+FILES = ("letters.txt", "sizes.txt", "marks.txt", "welds.txt", "views.txt", "modifiers.txt")
 FILLED, NARROW, WIDE = 0, 0.5, 1  # the pen of a stroke, in widths of the pen; a filled shape has none
-COLUMNS = ("name", "family", "means", "unicode", "written_as", "looks_like", "stands", "standards", "read_today", "reader_must", "source")
+COLUMNS = ("name", "family", "means", "unicode", "written_as", "looks_like", "stands", "at_a_number", "standards", "read_today", "reader_must", "source")
 
 # What stands in a picture whose name does not say it: one answer for each way, or one for all.
 SAYS = {
@@ -24,7 +24,7 @@ SAYS = {
     "perpendicularity": "⟂", "parallelism": "∥", "position": "⌖", "concentricity": "◎", "symmetry": "⌯", "circular-runout": "↗", "total-runout": "⌰",
     "old-symmetry": "⌯", "old-position": "⌖", "old-concentricity": "◎", "old-parallelism": "∥", "old-flatness": "⏥", "old-straight-or-flat": "⏤ or ⏥",
     "circled-M": "Ⓜ", "circled-L": "Ⓛ", "circled-S": "Ⓢ", "circled-P": "Ⓟ", "circled-F": "Ⓕ", "circled-T": "Ⓣ", "circled-U": "Ⓤ", "circled-E": "Ⓔ", "circled-I": "Ⓘ",
-    "common-zone": "CZ", "thread-text": ("M6X1", "M8X1", "1/4-20", "M10"),
+    "common-zone": "CZ", "counterdrill": "⌴", "thickness": "⍆⍅", "thread-text": ("M6X1", "M8X1", "1/4-20", "M10"),
 }
 CHARACTERISTICS = ("straightness", "flatness", "circularity", "cylindricity", "line-profile", "surface-profile", "angularity", "perpendicularity",
                    "parallelism", "position", "concentricity", "symmetry", "circular-runout", "total-runout",
@@ -84,6 +84,12 @@ def says(name, way=0):
         return name
     said = SAYS.get(name)
     return said[way % len(said)] if isinstance(said, tuple) else said
+
+
+def letters_in(name):
+    """The letters that a sign is made of or has in its ring: M of circled-M, LP of criterion-LP, SEP REQT of word-SEP-REQT."""
+    kind, _, letters = name.partition("-")
+    return letters.replace("-", " ") if kind in ("circled", "criterion", "word") and letters.replace("-", "").isupper() else ""
 
 
 @functools.cache

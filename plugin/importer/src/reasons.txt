@@ -34,6 +34,7 @@ views that make no part, and one of them could be a flat plate with more than on
 # Lines that nothing explains.
 a view without a closed outline | the outline of one view has a gap | yourself
 an edge that is drawn too small to be built | one edge is drawn too small to be built | yourself
+two places that are drawn too close to tell apart | two places are drawn too close to tell apart | yourself
 an outline that is not the outermost one | the outer edge of one view was not found | yourself
 an outline that is not one closed line of straight edges | its outline is not made of straight edges only | yourself
 a turned part with a gap in its outline | the outline of the turned part has a gap | yourself

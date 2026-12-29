@@ -12,6 +12,7 @@ use super::explain::{Floor, explained, hidden_too, on_floor, shown};
 use super::floors::{depth_of, fits, taken_through};
 use super::follows::follow;
 use super::look_thread::threaded;
+use super::lost::no_shared_middle;
 use super::num::Num;
 use super::outer::{Loop, outer_loops};
 use super::page::{Group, P, View};
@@ -79,6 +80,7 @@ pub fn prism<'a>(
     let bent = solver.bent(open, &mut rounds)?;
     let loops = outer_loops(views)?;
     let follows = follow(&mut solver, &loops)?;
+    no_shared_middle(&solver, side)?;
     // Two posts seen from two sides look like four: only a view of the third direction says which places
     // belong together.
     let ways = |plain: bool| {

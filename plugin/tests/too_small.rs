@@ -8,6 +8,7 @@ use common::sheet::{Drawing, L, P, across, box_of, down, round};
 use common::{asked, built};
 
 const RULE: &str = "an edge that is drawn too small to be built";
+const ONE_PLACE: &str = "two places that are drawn too close to tell apart";
 /// The left upper corner of the front view.
 const X: f64 = 200.0;
 const Y: f64 = 350.0;
@@ -103,7 +104,7 @@ fn shaft(half: &[P]) -> Drawing {
 fn a_tiny_end_view_keeps_its_slanted_sides_or_is_a_question() {
     // A trapezoid of 0.4 mm: each slanted side goes 0.3 points to the side. It was built as a square, a third too full.
     let end = [[0.1, 0.0], [0.3, 0.0], [0.4, 0.4], [0.0, 0.4]];
-    asked(&bar(0.4, &end, &[0.1, 0.3]).file(), RULE);
+    asked(&bar(0.4, &end, &[0.1, 0.3]).file(), ONE_PLACE);
     // A corner of 0.1 mm that is cut off is an edge of 0.4 points.
     let end = [[0.1, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0], [0.0, 0.1]];
     let mut cut = bar(1.0, &end, &[0.1]);
@@ -119,7 +120,7 @@ fn a_tiny_end_view_keeps_its_slanted_sides_or_is_a_question() {
 fn two_edges_that_are_nearly_level_are_two_places() {
     built(&posts(0.0).file(), "a stepped block of");
     // 0.3 points lower: both posts were built equally high.
-    asked(&posts(0.1).file(), RULE);
+    asked(&posts(0.1).file(), ONE_PLACE);
     // What a file rounds is one place.
     built(&posts(0.02).file(), "a stepped block of");
 }
@@ -150,7 +151,7 @@ fn a_window_with_a_slightly_slanted_side_is_a_question() {
         d.file()
     };
     built(&window(0.0), "window 1 in the front view, through");
-    asked(&window(0.1), RULE);
+    asked(&window(0.1), ONE_PLACE);
 }
 
 #[test]
@@ -160,4 +161,141 @@ fn a_turned_part_keeps_a_slight_taper_and_a_small_chamfer_or_asks() {
     asked(&shaft(&[[0.0, 20.0], [60.0, 19.2]]).file(), RULE);
     let chamfer = [[0.0, 20.0], [59.2, 20.0], [60.0, 19.2]];
     asked(&shaft(&chamfer).file(), RULE);
+}
+
+const WHOLE: f64 = std::f64::consts::TAU;
+const AT: [f64; 3] = [0.3, 2.4, 4.5];
+
+#[test]
+fn the_middles_of_two_holes_that_are_nearly_level_are_two_places() {
+    let front = [[0.0, 0.0], [60.0, 0.0], [60.0, 40.0], [0.0, 40.0]];
+    // Two holes of 6 mm. The right one lies so far below the left one, and only the left one has its height as a size.
+    let holes = |lower: f64| {
+        let mut d = plate(&front, &[], &[]);
+        for [x, y] in [[15.0, 20.0], [45.0, 20.0 + lower]] {
+            let c = [X + 3.0 * x, Y + 3.0 * y];
+            d.arcs.push([c[0], c[1], 9.0, 0.0, WHOLE]);
+            for off in [-9.0, 9.0] {
+                let (x, y) = (c[0] + off, c[1] + off);
+                d.dashed.push([x, Y - 90.0, x, Y - 60.0]);
+                d.dashed.push([X + 240.0, y, X + 270.0, y]);
+            }
+        }
+        let left = round("diameter", 6.0, [X + 45.0, Y + 60.0], 9.0, AT);
+        d.sizes.extend([
+            left.words("THRU").times(2),
+            across(15.0, X, X + 45.0, Y + 130.0),
+            across(45.0, X, X + 135.0, Y + 140.0),
+            down(20.0, Y, Y + 60.0, X - 10.0),
+        ]);
+        d.file()
+    };
+    built(&holes(0.0), "hole 1 (2 times)");
+    built(&holes(0.02), "hole 1 (2 times)");
+    // 0.3 points lower: both got the height of the left one.
+    asked(&holes(0.1), ONE_PLACE);
+}
+
+#[test]
+fn a_hole_that_is_nearly_level_with_a_step_has_a_place_of_its_own() {
+    // In the left post a hole of 6 mm, so many mm below the step beside it, whose height is the only one with a size.
+    let step = |lower: f64| {
+        let mut d = posts(0.0);
+        let c = [X + 22.5, Y + 60.0 + 3.0 * lower];
+        d.arcs.push([c[0], c[1], 9.0, 0.0, WHOLE]);
+        for off in [-9.0, 9.0] {
+            let (x, y) = (c[0] + off, c[1] + off);
+            d.dashed.push([x, Y - 90.0, x, Y - 60.0]);
+            d.dashed.push([X + 240.0, y, X + 270.0, y]);
+        }
+        let hole = round("diameter", 6.0, c, 9.0, AT).words("THRU");
+        d.sizes.extend([hole, across(7.5, X, c[0], Y + 135.0)]);
+        d.file()
+    };
+    built(&step(0.0), "hole 1");
+    asked(&step(0.1), ONE_PLACE);
+}
+
+/// A bush of 40 x 30 mm, 3 points for a mm, whose bore of 20 mm only dashed lines show, and its view from the left. `wall`: the
+/// upper half of the bore, in points from the left and out from the middle. `edges`: where it has an edge from wall to wall.
+fn bush(wall: &[P], edges: &[f64]) -> Drawing {
+    let m = 300.0;
+    let mut d = Drawing::new();
+    d.solid.extend(box_of(X, m - 60.0, X + 90.0, m + 60.0));
+    for ends in wall.windows(2) {
+        for sign in [-1.0, 1.0] {
+            let [a, b] = [ends[0], ends[1]].map(|p| [X + p[0], m + p[1] * sign]);
+            d.dashed.push([a[0], a[1], b[0], b[1]]);
+        }
+    }
+    let edges = edges.iter().map(|x| [X + x, m - 30.0, X + x, m + 30.0]);
+    d.dashed.extend(edges);
+    d.sizes.push(across(30.0, X, X + 90.0, m + 90.0));
+    for (wide, r) in [(40.0, 60.0), (20.0, 30.0)] {
+        d.arcs.push([80.0, m, r, 0.0, WHOLE]);
+        d.sizes.push(round("diameter", wide, [80.0, m], r, AT));
+    }
+    d
+}
+
+#[test]
+fn a_small_hidden_edge_of_a_turned_part_is_a_question() {
+    let bore = "a bore from end to end";
+    built(&bush(&[[0.0, 30.0], [90.0, 30.0]], &[]).file(), bore);
+    // The last dash of a wall can end in a gap, a little before the end of the part.
+    built(&bush(&[[0.0, 30.0], [89.7, 30.0]], &[]).file(), bore);
+    // A chamfer of 0.1 mm at the mouth, with its edge and without it: the bore came out straight.
+    let mouth = [[0.0, 30.3], [0.3, 30.0], [90.0, 30.0]];
+    asked(&bush(&mouth, &[0.3]).file(), RULE);
+    asked(&bush(&mouth, &[]).file(), RULE);
+    // The same with a round.
+    let mut rounded = bush(&[[0.3, 30.0], [90.0, 30.0]], &[0.3]);
+    let quarter = WHOLE / 4.0;
+    rounded.dashed_arcs = vec![
+        [X + 0.3, 300.0 - 30.3, 0.3, quarter, quarter],
+        [X + 0.3, 300.0 + 30.3, 0.3, 2.0 * quarter, quarter],
+    ];
+    asked(&rounded.file(), RULE);
+}
+
+#[test]
+fn a_small_step_in_a_hidden_bore_or_on_a_shaft_is_a_question() {
+    // 0.1 mm on the radius. The edge goes from wall to wall, so no short piece shows the step.
+    let step = [[0.0, 30.3], [45.0, 30.3], [45.0, 30.0], [90.0, 30.0]];
+    let mut hidden = bush(&step, &[45.0]);
+    hidden.dashed.retain(|l| (l[3] - l[1]).abs() != 0.3);
+    hidden.sizes.push(across(15.0, X, X + 45.0, 385.0));
+    asked(&hidden.file(), RULE);
+    let seen = |thin: f64| {
+        let mut d = shaft(&[[0.0, 20.0], [30.0, 20.0], [30.0, thin], [60.0, thin]]);
+        d.solid.retain(|l| l[0] != l[2] || l[0] != X + 18.0);
+        d.solid.push([X + 18.0, 288.0, X + 18.0, 312.0]);
+        d.sizes.push(across(30.0, X, X + 18.0, 330.0));
+        d.file()
+    };
+    asked(&seen(19.7), RULE);
+    // A larger one is built with a mark, as before.
+    built(&seen(19.5), "is drawn 39 mm wide, and its number counts");
+}
+
+#[test]
+fn a_hidden_floor_beside_a_shoulder_is_a_place_of_its_own() {
+    // A pin of 40 and 30 mm with its shoulder in the middle, and a bore of 20 mm from the left, so many points deeper.
+    let pin = |deeper: f64| {
+        let (m, floor, middle) = (300.0, 45.0 + deeper, X + 45.0);
+        let mut d = bush(&[[0.0, 30.0], [floor, 30.0]], &[floor]);
+        d.solid = vec![[X, m - 60.0, X, m + 60.0]];
+        d.solid.push([middle, m - 60.0, middle, m + 60.0]);
+        d.solid.push([X + 90.0, m - 45.0, X + 90.0, m + 45.0]);
+        for sign in [-1.0, 1.0] {
+            let (wide, thin) = (m + 60.0 * sign, m + 45.0 * sign);
+            d.solid.push([X, wide, middle, wide]);
+            d.solid.push([middle, thin, X + 90.0, thin]);
+        }
+        let end = round("diameter", 30.0, [X + 110.0, m], 45.0, AT);
+        d.sizes.extend([end, across(15.0, X, middle, m + 80.0)]);
+        d.file()
+    };
+    built(&pin(0.0), "a bore");
+    asked(&pin(0.3), RULE);
 }

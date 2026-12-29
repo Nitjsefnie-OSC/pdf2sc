@@ -1,8 +1,10 @@
 //! The check over the whole page: what was read and is in no size stands in the list of what was left out.
-//! Provenance: port of `missed` in `web/page/read.js`, of this repository.
+//! Provenance: port of `missed` in `web/page/read.js`, of this repository; `only_words` is original code.
 
 use super::Left;
+use super::apart::is_size;
 use super::areas::Why;
+use super::doubt::Doubt;
 use super::geometry::round;
 use super::ground::Ground;
 use super::join::Item;
@@ -26,4 +28,29 @@ pub fn missed(runs: &[Run], others: &[Option<Why>], items: &[Item], ground: &Gro
             }
         })
         .collect()
+}
+
+/// A whole size that is only a word of another one, 6.25 3.75: nobody would look for it there, so it is in the list too (#301).
+pub fn only_words(items: &[Item]) -> Vec<Left> {
+    let words = |item: &Item| -> Vec<String> {
+        let doubts = item.main.doubts.iter();
+        let among = doubts.filter_map(|d| match d {
+            Doubt::Among(words) => Some(words.split(" ... ")),
+            _ => None,
+        });
+        among
+            .flatten()
+            .filter(|w| is_size(w))
+            .map(String::from)
+            .collect()
+    };
+    let each = items.iter().flat_map(|item| {
+        words(item).into_iter().map(|text| Left {
+            text,
+            why: Why::Note,
+            corners: item.run.corners(0.0).map(round),
+            used: false,
+        })
+    });
+    each.collect()
 }

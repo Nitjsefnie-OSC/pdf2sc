@@ -1,6 +1,7 @@
 //! Puts the texts of a page together as a person sees them: pieces on one line, and the signs that are drawn beside them.
 //! Provenance: port of `runsOf`, `join`, `append`, `cells` and `posts` in `web/page/read-texts.js`, of this repository.
 
+use super::apart::{apart, are_two};
 use super::boxes::{Frame, frame};
 use super::brackets::{Bracket, ring, set_aside};
 use super::geometry::{Area, box_of};
@@ -234,6 +235,9 @@ fn join(row: Vec<Run>, ground: &Ground) -> Vec<Run> {
             || r.size.min(last.size) < 0.7 * em
             || !(-0.4 * em..=2.2 * em).contains(&gap)
             || stays_apart(last, &r)
+            // One text that was cut (`cells`, `apart`).
+            || last.from.last() == r.from.first()
+            || are_two(ground, last, &r)
             || !posts(ground, last, last.x1, r.x0).is_empty();
         if apart {
             out.push(r);
@@ -282,7 +286,8 @@ pub fn runs_of(ground: &mut Ground) -> Vec<Run> {
     let mut ways: Vec<(i64, Vec<Run>)> = Vec::new();
     for (i, t) in ground.texts.iter().enumerate() {
         let way = t.along[1].atan2(t.along[0]).to_degrees().round() as i64;
-        let mut own = cells(ground, run(ground, i));
+        let own = cells(ground, run(ground, i)).into_iter();
+        let mut own: Vec<Run> = own.flat_map(|r| apart(ground, r)).collect();
         own.iter_mut().for_each(|r| minutes(ground, r));
         match ways.iter_mut().find(|(w, _)| *w == way) {
             Some((_, list)) => list.extend(own),

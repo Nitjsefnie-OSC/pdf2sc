@@ -78,6 +78,8 @@ await test("the made pin", WIDE, (h) => made(h, "pin", "90 x 30 x 30 mm"));
 await test("the made bush", WIDE, (h) => made(h, "bush", "50 x 40 x 40 mm"));
 await test("the made cover", WIDE, (h) => made(h, "cover", "80 x 40 x 15 mm"));
 await test("the made ring", WIDE, (h) => made(h, "ring", "8 x 60 x 60 mm", [], "only_end"));
+// One view with a bevel, its angle and a word as outlines: the thickness is the one question (#148).
+await test("the made bevel", WIDE, (h) => made(h, "bevel", "100 x 60 x 3 mm", [["How thick is the part?", "3"]], "bevel"));
 // The note stands by itself, at the size of the outside, in a comment of the file, and in the title block.
 // Each in a line of its own: all.mjs finds the tests by how their lines begin.
 const asked = (h, name, says) => made(h, name, "8 x 60 x 60 mm", [[`go through? The page found no size or word that says it. But on the drawing stands "${says}".`, { press: "Yes" }]], "only_end");

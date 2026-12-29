@@ -148,3 +148,10 @@ export function spanOf(corners, thickness, unit) {
   const wide = [0, 1].map((k) => corners.map((c) => c[k].value)).map((all) => show(Math.max(...all) - Math.min(...all), unit === "mm" ? 2 : 3));
   return `${wide.join(" x ")} x ${show(thickness, 4)} ${unit}`;
 }
+
+// A short name that is another one when the file is: the browser then never makes a "(1)" of it.
+export function nameFor(text) {
+  let sum = 2166136261;
+  for (let i = 0; i < text.length; i += 1) sum = Math.imul(sum ^ text.charCodeAt(i), 16777619) >>> 0;
+  return `part-${sum.toString(36).padStart(7, "0").slice(-5)}.pdf2sc.json`;
+}

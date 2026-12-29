@@ -5,7 +5,7 @@ import { isFlatFile } from "./thickness.js";
 import { canReturn, returnFlat } from "./flat-page.js";
 import { askRules, inWords } from "./rules.js";
 import { savable } from "./savable.js";
-import { openSize, showSave } from "./save.js";
+import { lacksFor, openSize, showSave } from "./save.js";
 import schemas from "./schema.js";
 import { $, app } from "./work.js";
 
@@ -22,6 +22,7 @@ const WHY = {
   "no scale": "the sizes do not agree about the scale",
 };
 
+const NOT_YET = " The plugin 0.1.0 cannot build a part from a picture yet, only the version after it, which is not released."; // as in index.html
 const NO_LINES = "no lines of the drawing in the file"; // as the plugin names it
 const some = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 
@@ -61,8 +62,9 @@ async function showForPart() {
   if (mine !== turn || answer === undefined) return undefined;
   if (answer?.rule === NO_LINES && $("keep-lines").disabled) answer.advice = "The page found none that it can use.";
   const said = inWords(answer);
+  lacksFor(answer?.state === "cannot" && !answer.open);
   const more = flat ? ` To change a size, press it in step 2.${outline ? " The list of the page would start again from the picture, without the answers that you saved." : ""}` : "";
-  return put({ ...said, text: said.text + more, back: flat && outline });
+  return put({ ...said, text: said.text + (flat && said.known ? NOT_YET : "") + more, back: flat && outline });
 }
 
 export function showLast() {

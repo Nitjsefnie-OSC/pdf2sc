@@ -18,6 +18,7 @@ Each of these makes it a question again:
 - **A text** anywhere on the sheet that says that it is not to scale, or that nobody shall measure on it: `NOT TO SCALE`, `NOT TO BE SCALED`, `DO NOT MEASURE`, `N.T.S.`, `SCALE: NONE`, and the same in the other languages of the sheets that were seen. Also when the label `SCALE` and its `NONE` are two texts, or when the scale in the title block is `NONE`.
 - **A size that does not fit its lines** in that view. In a view that is stretched, or that has a piece broken out, what looks even or equal proves nothing.
 - **Another size.** A size of the drawing always wins, also one for reference. A round with a size of its own keeps it.
+- **Another width of line:** one of the equal rounds is drawn in another width than the others. It [can be only a mark](201-drawn-holes.md).
 - **A count at the size:** `1X Ø6` is not for all of them. The reader says that it read a count, also when that is 1.
 - **A dimension line whose number could not be read,** to the middle of the view or across one of the equal rounds. The drawing gives the size there, and only the program does not know it.
 - **A size that was seen and could not be used,** when it can be about what is missing. One at another place is not. One without a line can be about anything of its kind, but a number that is surely larger than the whole view is no place and no round in it. An angle never is.

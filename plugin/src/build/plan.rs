@@ -252,11 +252,11 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let known: Vec<Given> = sizes.iter().cloned().chain(aside).collect();
     let threads = threaded(&views, &sizes);
     let cut = section.map(|s| s.view).or(hatched);
-    no_line_beyond(groups, &views, page, cut.is_some())?;
+    let mut over = no_line_beyond(groups, &views, page, cut.is_some())?;
     if side.is_none() {
         each_depth_used(&sizes, &draft.steps)?;
     }
-    let over = passed_over(groups, &known, &views, &threads, cut)?;
+    over.extend(passed_over(groups, &known, &views, &threads, cut)?);
     assumed.extend(draft.assumed);
     if side.is_some() {
         // On a turned part the word places nothing.

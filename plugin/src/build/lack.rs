@@ -3,6 +3,7 @@
 //! Nothing is built here: `assume.rs` puts it into the sizes, where each one says "check this:".
 //! Provenance: original code; plane geometry. The rules are docs/decisions/201-assumed.md.
 
+use super::alike::in_two_widths;
 use super::counts::counts;
 use super::given::{Sizes, Turn};
 use super::page::{Arc, P, View, circle, dist, near};
@@ -122,6 +123,9 @@ impl Sheet<'_> {
                 None => return Ok(None),
             },
         };
+        if matches!(found, Lack::Equal(size, _) if self.in_two_widths(v, size)) {
+            return Err("one of these rounds is drawn in another width of line".into());
+        }
         if self.unread.is_none() {
             return Err("the file of sizes does not say what else stands on the drawing".into());
         }
@@ -147,6 +151,13 @@ impl Sheet<'_> {
                 None => Ok(Some(found)),
             },
         }
+    }
+
+    /// Whether the equal rounds of this size are drawn in lines of two widths.
+    fn in_two_widths(&self, v: &View, size: usize) -> bool {
+        let its = self.sizes.iter().find(|s| s.size == size);
+        let arc = its.and_then(|s| own(v, s));
+        arc.is_some_and(|a| in_two_widths(v, a))
     }
 
     /// Whether the drawing says for how many a size is, also when that is for one.

@@ -81,6 +81,7 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
 - **A 3D picture of the part is left out** when no size stands at it, and the panel says so.
 - **One size at several equal rounds** needs a count or `TYP`. Without it the panel asks: type how many times on the web page. The importer and the page that saves a design [take it for all of them](decisions/201-assumed.md), with a mark.
 - **The frame of the sheet, its title block and centering marks are no views.** The panel says how many lines it left out.
+- **A hole can be drawn in a somewhat thinner line than the outline (after 0.1.0, not released yet).** It needs a size like every other one. A thin circle is only named. [When it is a hole](decisions/201-drawn-holes.md).
 - **A view can be small.** What lines up with another view is a view, also when it is as small as an arrow. A closed shape that lines up with none is a question. When it is drawn in another width than the edges, as tables and symbols are, the panel only names it: look whether it is a view. It also counts the lines beside the views that close nothing and belong to no size.
 - **Each place hangs on the parameters.** If the drawing gives a size twice, by itself and as a sum of others, the part goes by one of the two, and the panel says which one changes nothing.
 - **Nothing that is there is touched.** The part is one new body in the active component, named after its drawing.

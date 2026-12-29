@@ -3,6 +3,7 @@
 //! Provenance: original code; plane geometry.
 
 use super::chamfers::note;
+use super::drawn_holes::with_holes;
 use super::frame::{place, without_frame};
 use super::given::{Turn, groups};
 use super::heaps::{Heap, heaps, line_up, numbered};
@@ -198,9 +199,10 @@ fn names(sizes: &[usize]) -> String {
 impl Chosen {
     pub fn new(file: &File, turn: &Turn) -> Res<Self> {
         let d = &file.drawing;
-        let groups = groups(d, turn);
+        let mut groups = groups(d, turn);
         let page = bounds(&[[0.0, 0.0], turn.at([d.page.width, d.page.height])]);
         let sizes = marks(file, turn);
+        with_holes(&mut groups, &sizes, page);
         let shapes = shapes(&groups, &sizes, page);
         let mut out = Chosen {
             groups,

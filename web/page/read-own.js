@@ -9,8 +9,9 @@ const TITLE = /^(SECTION|VIEW|DETAIL) ([A-Z])(?: ?- ?([A-Z]))?$/;
 // A number in a circle can also point to a note of this number: "1. DEBURR", "#1 GROUND", "ITEM 1", "SEE NOTE 1". 1/4-20 UNC,
 // 1 OF 2 and 2 HOLES are none. With a sign behind the number any text can follow: "1. M6 TAP", "2. 0.2 MAX FLASH".
 const NOTES = /\b(?:NOTES?|REMARKS?|LEGENDE?|ANMERKUNG(?:EN)?|BEMERKUNG(?:EN)?|HINWEISE?)(?!\p{L})/iu;
+const NAMED = /\b(?:ITEMS?|POS|POSITION|BALLOON|FLAG|CALLOUT)(?!\p{L})[ .:#(]*(\d+)(?![\d/]|[.,]\d)/giu;
 // Also "HARDEN AT 1", "SURFACE 2" and "KEY 1", but not AT 2 PLACES, ON 3 SIDES or AT 1 1/4 PCD.
-const NAMED = /\b(?:ITEMS?|POS|POSITION|BALLOON|FLAG|CALLOUT|KEY|AT|SEE|PER|ON|SURFACES?|FACES?|EDGES?|HOLES?|POINTS?|SIEHE|BEI|FL\u00c4CHEN?|KANTEN?)(?!\p{L})[ .:#(]*(\d+)(?![\d/]|[.,]\d| \d+\/\d| ?(?:[X\u00d7\u00b0"']|MM|CM|IN|INCH|INCHES|DEG|OF|PL|PLCS?|PLACES?|SIDES?|ENDS?|HOLES?|EDGES?|CORNERS?|FACES?)(?!\p{L}))/giu;
+const PLACED = /\b(?:KEY|AT|SEE|PER|ON|SURFACES?|FACES?|EDGES?|HOLES?|POINTS?|SIEHE|BEI|FL\u00c4CHEN?|KANTEN?)(?!\p{L})[ .:#(]*(\d+)(?![\d/]|[.,]\d| \d+\/\d| ?(?:[X\u00d7\u00b0"']|MM|CM|IN|INCH|INCHES|DEG|OF|PL|PLCS?|PLACES?|SIDES?|ENDS?|HOLES?|EDGES?|CORNERS?|FACES?)(?!\p{L}))/giu;
 const SIGNED = /^(?:\p{L}+[ .]*)?[#(\[]*(\d+) ?[.):\]=]+ +\S/u;
 const NUMBERED = /^([#(\[]*)(\d+)(?![\d/]|[.,]\d)([^\p{L}\d]*)(?!OF\b|(?:MM|CM|IN|INCH|INCHES|DIA|THRU|REF|TYP|MAX|MIN)\.?$)\p{L}{2}/iu;
 // The same with a number or a short sign before its words, "1 M6 TAP", "1 100% INSPECT", but not 1 1/2 DRILL or 1 X 45° CHAMFER.
@@ -40,7 +41,7 @@ function listed(runs, others, numbers, most) {
   const along = (a, b) => a.along[0] * b.along[0] + a.along[1] * b.along[1] > 0.999;
   const next = (r) => plain.filter((o) => o !== r && along(o, r) && Math.abs(o.y - r.y) < 0.3 * r.size && o.x0 > r.x1 - 0.3 * r.size).sort((a, b) => a.x0 - b.x0)[0];
   return plain.some((r) => {
-    if (NOTES.test(r.text) || SHORT.test(r.text) || some(r.text.match(SIGNED)?.[1]) || [...r.text.matchAll(NAMED)].some((m) => some(m[1]))) return true;
+    if (NOTES.test(r.text) || SHORT.test(r.text) || some(r.text.match(SIGNED)?.[1]) || [NAMED, PLACED].some((p) => [...r.text.matchAll(p)].some((m) => some(m[1])))) return true;
     const whole = r.text.match(NUMBERED);
     if (whole) return known(whole[2], whole[1] + whole[3]);
     const [, open, n, end] = r.text.match(LABEL) ?? [];

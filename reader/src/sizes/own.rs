@@ -20,8 +20,9 @@ patterns! {
     TITLE = new(r"^(SECTION|VIEW|DETAIL) ([A-Z])(?: ?- ?([A-Z]))?$");
     /// A number in a circle can also point to a note of this number: "1. DEBURR", "#1 GROUND", "ITEM 1", "SEE NOTE 1".
     NOTES = any_case(r"\b(?:NOTES?|REMARKS?|LEGENDE?|ANMERKUNG(?:EN)?|BEMERKUNG(?:EN)?|HINWEISE?)(?!\p{{L}})");
+    NAMED = any_case(r"\b(?:ITEMS?|POS|POSITION|BALLOON|FLAG|CALLOUT)(?!\p{{L}})[ .:#(]*(\d+)(?![\d/]|[.,]\d)");
     /// Also "HARDEN AT 1", "SURFACE 2" and "KEY 1", but not AT 2 PLACES, ON 3 SIDES or AT 1 1/4 PCD.
-    NAMED = any_case(r#"\b(?:ITEMS?|POS|POSITION|BALLOON|FLAG|CALLOUT|KEY|AT|SEE|PER|ON|SURFACES?|FACES?|EDGES?|HOLES?|POINTS?|SIEHE|BEI|FLÄCHEN?|KANTEN?)(?!\p{{L}})[ .:#(]*(\d+)(?![\d/]|[.,]\d| \d+/\d| ?(?:[X×°"']|MM|CM|IN|INCH|INCHES|DEG|OF|PL|PLCS?|PLACES?|SIDES?|ENDS?|HOLES?|EDGES?|CORNERS?|FACES?)(?!\p{{L}}))"#);
+    PLACED = any_case(r#"\b(?:KEY|AT|SEE|PER|ON|SURFACES?|FACES?|EDGES?|HOLES?|POINTS?|SIEHE|BEI|FLÄCHEN?|KANTEN?)(?!\p{{L}})[ .:#(]*(\d+)(?![\d/]|[.,]\d| \d+/\d| ?(?:[X×°"']|MM|CM|IN|INCH|INCHES|DEG|OF|PL|PLCS?|PLACES?|SIDES?|ENDS?|HOLES?|EDGES?|CORNERS?|FACES?)(?!\p{{L}}))"#);
     /// A letter that is no part of a word or a number.
     LONE = new(r"(?<![\p{{L}}\d])([A-Z])(?![\p{{L}}\d]|[-.]?\d| \d)");
     /// Behind these words a letter names the view or the cut itself: SEE VIEW C, SECTION A-A.
@@ -97,7 +98,8 @@ fn is_listed(runs: &[Run], others: &[Option<Why>], circled: &[usize], most: usiz
     plain.iter().any(|i| {
         let text = &runs[*i].text;
         let signed = SIGNED.find(text).and_then(|m| m.group(1));
-        let named = NAMED.all(text).into_iter().filter_map(|m| m.group(1));
+        let named = NAMED.all(text).into_iter().chain(PLACED.all(text));
+        let named = named.filter_map(|m| m.group(1));
         if NOTES.is(text)
             || SHORT.is(text)
             || signed.into_iter().chain(named).any(|n| some(number(&n)))

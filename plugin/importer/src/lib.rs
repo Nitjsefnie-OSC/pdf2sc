@@ -8,6 +8,8 @@ mod answers_tests;
 mod ask;
 #[cfg(test)]
 mod boss_tests;
+#[cfg(test)]
+mod choice_tests;
 pub mod compare;
 #[cfg(target_arch = "wasm32")]
 mod component;
@@ -52,8 +54,8 @@ use compare::{Host, compare};
 use design::{FIRST, More, design};
 use features::written;
 use part::{Built, Why};
-use pdf2sc_reader::sizes::Unit;
-use pdf2sc_reader::{Drawing, Refusal};
+use pdf2sc_reader::sizes::{Aside, Unit};
+use pdf2sc_reader::{Drawing, Page, Refusal};
 use report::Report;
 use serde_json::Value;
 use sizes::{Read, Source, read};
@@ -133,6 +135,26 @@ fn built(
     Ok((more, built))
 }
 
+/// Is there no part for the same reason when nobody chooses a unit? Then the choice is not why.
+fn in_each_unit(
+    why: &Why,
+    choice: &Choice,
+    page: &Page,
+    source: &Source,
+    want: Want,
+    asides: &[Aside],
+) -> bool {
+    let plain = read(page, &choice.plain, source, None);
+    let made = match want.then {
+        Then::Review => plain.and_then(part::review).map(drop),
+        Then::Model => plain
+            .and_then(|read| answered(read, want.answers, asides).1)
+            .and_then(part::part)
+            .map(drop),
+    };
+    made.is_err_and(|its| its.rule == why.rule)
+}
+
 /// `name`: that of the file.
 pub fn open(
     bytes: Vec<u8>,
@@ -160,6 +182,7 @@ pub fn open(
     let choice = choice.map_err(|why| Why::new(why.to_string()));
     if let Ok(Some(choice)) = &choice {
         report.against.clone_from(&choice.against);
+        report.chose = choice.line();
     }
     let read = match (&sizes, &choice) {
         (Ok(sizes), Ok(choice)) => read(&page, sizes, &source, choice.as_ref()),
@@ -169,10 +192,19 @@ pub fn open(
         (Ok(sizes), Ok(choice)) => without::without(&page, sizes, &source, choice.as_ref()),
         _ => Without::default(),
     };
+    let look_at_unit = |report: &mut Report, why: &Why| {
+        if let (Some(against), Ok(Some(choice))) = (&mut report.against, &choice) {
+            let same = in_each_unit(why, choice, &page, &source, want, &report.asides);
+            against.can_be_why = !same;
+        }
+    };
     let mut more = More::default();
     let whole = |more: &More, picture| design(Some(&page), picture, more).to_string();
     match (read, want.then) {
-        (Err(why), _) => report.no_part(&why, None, more.without(without(), Some(name))),
+        (Err(why), _) => {
+            look_at_unit(&mut report, &why);
+            report.no_part(&why, None, more.without(without(), Some(name)));
+        }
         (Ok(read), Then::Review) => {
             let said = report::Said::new(&read);
             more.unit = read.unit_named();
@@ -182,6 +214,7 @@ pub fn open(
                     more.params = params.all;
                 }
                 Err(why) => {
+                    look_at_unit(&mut report, &why);
                     report.no_part(&why, Some(&said), more.without(without(), Some(name)));
                 }
             }
@@ -200,6 +233,7 @@ pub fn open(
                     more = with;
                 }
                 Err(why) => {
+                    look_at_unit(&mut report, &why);
                     report.no_part(&why, Some(&before), more.without(without(), Some(name)));
                 }
             }

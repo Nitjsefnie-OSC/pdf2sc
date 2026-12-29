@@ -24,6 +24,7 @@ The part of a version is also the text of its release. Before a version is tagge
 - Builds a boss on the far side of the part, and a hole that begins there, when their round is only dashed in its view ([#110](https://github.com/mkinney/pdf2sc/issues/110)). Another view has to show which of the two it is.
 - Says when a diameter that you marked is drawn in another size than its number, and how wide it is drawn. On a small sheet, such as 1:5, the result said before that each view looks like the drawing.
 - Takes a count such as `5X` also over ribs and gaps together, and `3X` also at the tallest of three equal steps, when it fits all straight sides of the outline that are as long. It says so under "Assumed".
+- The depth of a hole and the length of a chamfer get the general tolerance of the drawing in their comment, or the panel says why not ([#80](https://github.com/mkinney/pdf2sc/issues/80)).
 
 ## 0.1.0 - 2026-12-27
 

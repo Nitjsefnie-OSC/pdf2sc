@@ -163,7 +163,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 #dimension h3 { margin-top: 0.5rem; }
 #list { margin: 0.5rem 0; padding: 0; list-style: none; }
 #list .group { margin: 1rem 0 0.4rem; font-weight: 600; }
-#list .row { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0 0.5rem; width: 100%; margin: 0 0 0.4rem; padding: 0.5rem; text-align: left; border-left: 6px solid var(--accent); }
+#list .row { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); gap: 0 0.5rem; width: 100%; margin: 0 0 0.4rem; padding: 0.5rem; text-align: left; border-left: 6px solid var(--accent); }
 #list .row.open { border-left-color: var(--bad); border-left-style: dashed; }
 #list .row[aria-pressed="true"] { outline: 3px solid var(--accent); }
 #list .n { font-weight: 700; text-align: center; }

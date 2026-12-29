@@ -3,7 +3,7 @@
 //! Provenance: port of `readPage` in `web/page/read.js`, of this repository.
 
 use super::angles::fans_of;
-use super::areas::{Sheet, Why, sheet_of};
+use super::areas::{Sheet, Why, sheet_of, way_of};
 use super::arrows::{Arrows, arrows_of};
 use super::assign::{Done, assign, key};
 use super::bare::bare_lines;
@@ -13,7 +13,8 @@ use super::callouts::{callouts, is_harmless};
 use super::depth::depths_at_lines;
 use super::doubt::Doubt;
 use super::drawn_words::drawn_beside;
-use super::finish::{Whole, count_circles, doubt_file, finish, is_stray};
+use super::finish::{Whole, count_circles, doubt_file, finish, is_stray, order};
+use super::frames::{frames, joined};
 use super::general::general_of;
 use super::geometry::{middle, round};
 use super::ground::Ground;
@@ -33,7 +34,7 @@ use super::title::title_of;
 use super::twin::twins;
 use super::unsaid::text_of;
 use super::words::read_drawn;
-use super::{Both, Left, Note, Size, Sizes, Unit, none, unit};
+use super::{Both, Left, Note, Sizes, Unit, none, unit};
 use crate::shapes::distance;
 use crate::{Page, Refusal};
 use std::collections::HashSet;
@@ -109,11 +110,11 @@ fn join(
     let (late, list): (Vec<_>, Vec<_>) = list.into_iter().partition(is_late);
     let mut done = assign(&items, &list, drawn, None, &[]);
     let mut lines = lengths_say(&items, &done, drawn);
-    if let Some(first) = lines {
+    if let Some(first) = &lines {
         done = assign(&items, &list, drawn, Some(first.per_point), &[]);
         lines = lengths_say(&items, &done, drawn).or(lines);
     }
-    let per_point = lines.map(|l| l.per_point);
+    let per_point = lines.as_ref().map(|l| l.per_point);
     let before: Vec<_> = done.values().map(|got| key(drawn, &got.place)).collect();
     done.extend(assign(&items, &late, drawn, per_point, &before));
     for (item, got) in at_lines(runs, sheet, unit, drawn, ground, &done, per_point) {
@@ -215,22 +216,6 @@ fn missed(runs: &[Run], others: &[Option<Why>], items: &[Item], ground: &Ground)
         .collect()
 }
 
-/// What does not fit or has no line stands first, then what needs a look; each from top to bottom.
-fn order(sizes: &mut [Size]) {
-    let worry = |s: &Size| match s.fits {
-        _ if s.points.is_empty() || s.value.is_none() => 0,
-        Some(false) => 0,
-        _ if s.doubts.is_empty() && !s.reference => 2,
-        _ => 1,
-    };
-    sizes.sort_by(|a, b| {
-        let by_place = a.at[1]
-            .total_cmp(&b.at[1])
-            .then(a.at[0].total_cmp(&b.at[0]));
-        worry(a).cmp(&worry(b)).then(by_place)
-    });
-}
-
 /// `chosen`: the unit that a person chose. The numbers are read in it, whatever the drawing names. `known`: the texts of the page
 /// that something else has read.
 pub fn read_page(
@@ -298,7 +283,7 @@ pub fn read_page(
         lines,
     } = join(items, &crowded, &runs, &mut sheet, &drawn, &ground, unit);
     let bare = bare_lines(&runs, &items, &drawn, &ground, &done);
-    let per_point = lines.map(|l| l.per_point);
+    let per_point = lines.as_ref().map(|l| l.per_point);
     let Placed { mut items, got } = place(items, &done, &head, &mut sheet);
     // Only now, with each size at its line, it is known which texts are left: none of them near a size is passed over.
     let stray = items.iter().zip(&got).map(|(i, got)| {
@@ -383,7 +368,7 @@ pub fn read_page(
         marks,
         foreign,
         both,
-        scale: weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines),
+        scale: weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines.as_ref()),
         sizes,
         notes,
         left,
@@ -393,6 +378,9 @@ pub fn read_page(
         bare: bare.into_iter().map(|l| l.map(round)).collect(),
         drawn: strokes,
         unseen: page.unseen + ground.far,
+        way: way_of(&ground),
+        frames: frames(&ground, &runs, &sheet.others, &items),
+        joined: joined(&runs, &sheet.others),
         holes: None,
     })
 }

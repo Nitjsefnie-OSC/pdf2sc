@@ -58,7 +58,7 @@ The [plugin for SolidCraft](docs/plugin.md) makes the sizes that you confirmed o
 
 1. Take a scan or a PDF of a drawing of **one part** with two or three views.
 2. Show **what it read**: each dimension, marked on the drawing, how sure it is, and what is missing or does not add up.
-3. **You** confirm or correct. Nothing is built from a guess that you did not see.
+3. **You** confirm or correct. A PDF that you drop into SolidCraft is built at once, and each guess in it is marked for you to check ([why](https://github.com/mkinney/pdf2sc/issues/188#issuecomment-8187397863)).
 4. Write a SolidCraft design with plain names for the sizes, so that you can change them later.
 
 It starts with plates, brackets and turned parts. Whole machines, free curves and hand sketches are not the goal.

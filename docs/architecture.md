@@ -66,4 +66,4 @@ Between See and Read stands a text with its place, what else its letters can be,
 
 The next steps are in [the decision](decisions/301-slices.md#the-way-there).
 
-**The web page** still reads with its own rules in JavaScript ([how](reading.md)). For a PDF it is to use the Rust reader too ([#303](https://github.com/mkinney/pdf2sc/issues/303)). Scans and photos stay in JavaScript until a decision moves them.
+**The web page** reads a PDF with the same Rust reader, in `reader/` ([how](reading.md), [#303](https://github.com/mkinney/pdf2sc/issues/303)). Only scans and photos are still read in JavaScript, until a decision moves them: `web/page/read.js` and `read-*.js` are there for them alone and get no new repair.

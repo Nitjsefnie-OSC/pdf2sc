@@ -9,6 +9,7 @@ use super::diameters::TOO_CLOSE;
 use super::floors::{DEEPER, TOO_DEEP};
 use super::follows::{COUNT, EITHER as EITHER_PLACES, MIDDLE, WHICH};
 use super::look_thread::EITHER;
+use super::no_round::{NO_ARC, NO_ROUND};
 use super::num::named;
 use super::page::TOO_MANY;
 use super::places::NEARLY;
@@ -132,6 +133,12 @@ pub fn advice(rule: &str) -> &'static str {
         }
         ONLY_DASHED => {
             "It lies on the far side of its view: a boss there, or a hole that begins there. Another view has to show which of the two it is, and how high or how deep. If the drawing has no such view, draw the part with the sizes as parameters."
+        }
+        NO_ARC => {
+            "The lines there are straight strokes: too few to tell a round from corners, or not on one circle. If it is a round, use a PDF that has it as an arc, or draw the part with the sizes as parameters. If not, mark the size at its own round on the web page."
+        }
+        NO_ROUND => {
+            "The builder takes rounds only from the outlines of the views. Mark three points of its round on the web page, or delete the size there when it is not for this part."
         }
         "a counterbore without the hole in it" => "Mark the smaller hole on the web page too.",
         TOO_CLOSE => {

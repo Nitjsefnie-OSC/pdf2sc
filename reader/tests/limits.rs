@@ -79,6 +79,23 @@ fn comments_that_draw_too_much() {
     assert_eq!(read(hidden), Ok(1));
 }
 
+/// Letters that nobody sees need their place in memory too.
+#[test]
+fn letters_with_a_clear_fill_count_too() {
+    let read = |state: &str, times: usize| {
+        let row = format!("({}) Tj ", "A".repeat(1000));
+        let sheet = Sheet {
+            resources: "/ExtGState << /Fill << /ca 0 >> >>",
+            ..with(&format!("{state} BT /F1 1 Tf {} ET", row.repeat(times)))
+        };
+        sheet.read().map(|page| page.unseen)
+    };
+    assert_eq!(read("/Fill gs", 10), Ok(1));
+    for state in ["", "/Fill gs"] {
+        assert_eq!(read(state, 101), Err(Refusal::TooMuch), "{state}");
+    }
+}
+
 #[test]
 fn masks_and_patterns_count_too() {
     let read = |resources: &'static str, entries: &str, content: &str| {

@@ -62,6 +62,20 @@ fn a_part_that_is_packed_twice() {
     assert_eq!(open(row, &packed(&spaces(257))), Some(Refusal::TooLong));
 }
 
+/// Each filter is work, also when little comes out.
+#[test]
+fn a_part_with_a_long_row_of_filters() {
+    let open = |filters: usize| {
+        let mut data = vec![b' '; 10];
+        for _ in 0..filters {
+            data = packed(&data);
+        }
+        open(&("/Fl ".repeat(filters) + "]"), &data)
+    };
+    assert_eq!(open(7), None);
+    assert_eq!(open(8), Some(Refusal::Unclear));
+}
+
 /// Two entries can name the filters. When the one that comes first names an unknown one, hayro takes the other.
 #[test]
 fn a_part_with_both_entries_for_its_filters() {
@@ -85,14 +99,19 @@ fn a_part_with_both_entries_for_its_filters() {
 /// hayro finds such a part while it mends a file.
 #[test]
 fn a_part_without_a_number_and_with_several_filters() {
-    let open = |megabytes| {
+    let open = |begin: &str, end: &str, megabytes| {
         let mut file = with("").bytes();
         let data = hex(&packed(&spaces(megabytes)));
-        file.extend(format!("\n<< /Filter [/AHx /Fl /Fl] >>\nstream\n{data}\nendstream\n").bytes());
+        let entries = format!("{begin}<< /Filter [/AHx /Fl /Fl] /Type {end}>>");
+        file.extend(format!("\n{entries}\nstream\n{data}\nendstream\n").bytes());
         Drawing::open(file).err()
     };
-    assert_eq!(open(2), None);
-    assert_eq!(open(257), Some(Refusal::TooLong));
+    // The word before a sign of the dictionary can end like the one before `obj` in `endobj`.
+    for (begin, end) in [("", "/Any "), ("", "/Bend"), ("end", "/Any ")] {
+        assert_eq!(open(begin, end, 2), None, "{begin} {end}");
+        let long = open(begin, end, 257);
+        assert_eq!(long, Some(Refusal::TooLong), "{begin} {end}");
+    }
 }
 
 /// A predictor of the first of two filters changes what the second one gets.

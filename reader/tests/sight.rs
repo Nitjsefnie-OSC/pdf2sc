@@ -261,4 +261,11 @@ fn a_text_with_a_clear_fill_and_an_outline() {
         assert_eq!(pieces(state), (vec!["125".to_string()], 0), "{state}");
     }
     assert_eq!(pieces("/Both gs"), (Vec::new(), 1));
+    // A clear text before it has no outline: it stays one that nobody sees.
+    let after = format!(
+        "/Fill gs {} 2 Tr\n{}",
+        text("CLEAR", 100.0, 300.0),
+        text("R12", 100.0, 200.0)
+    );
+    assert_eq!(show(&after), (seen, 1));
 }

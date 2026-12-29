@@ -66,7 +66,7 @@ pub fn flat_plan(file: &File, chosen: &Chosen, all: &Sizes, per_mm: Option<f64>)
         mut assumed,
         over,
     } = flat(file, &chosen.groups, all, per_mm)?;
-    no_word_against(file, &chosen.skip, &assumed, &draft.drilled)?;
+    no_word_against(file, &chosen.skip, &draft.taken(), &draft.drilled)?;
     let used = draft.sizes_in_steps();
     let (taken, aside): (Vec<_>, Vec<_>) = all.aside.iter().partition(|s| used.contains(&s.0.size));
     let taken = taken.into_iter().map(|s| s.0.clone());

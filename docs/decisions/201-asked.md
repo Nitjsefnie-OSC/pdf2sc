@@ -30,7 +30,7 @@ The page asks one after the other. The importer has one form, so its report name
 
 ## One flat plate
 
-The part is made from one view. What the other views show and the plate does not have is named: these views, and their sizes. A thickness that stands at the edge of the plate in another view is offered on the page. In the importer the first lines of the report name it and say to leave the thickness empty: it is used when the person types none, with "check this:". Only when the edge has no number, or more than one, do they say to type it. **What the person typed counts.** When the edge says another number, the report names both, and the thickness says "check this:".
+The part is made from one view. What the other views show and the plate does not have is named: these views, and their sizes. A thickness that stands at the edge of the plate in another view is offered on the page. In the importer the first lines of the report name it and say to leave the thickness empty: it is used when the person types none, with "check this:". Only when the edge has no number, or more than one, do they say to type it. When another number was typed without the tick, one sentence has both ways: leave it empty for the number at the edge, or type the other one again. **What the person typed counts.** When the edge says another number, the report names both, and the thickness says "check this:".
 
 It is not asked when the sheet says something else:
 

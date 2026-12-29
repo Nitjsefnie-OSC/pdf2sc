@@ -18,7 +18,7 @@ use super::sheet::Section;
 use super::sides::{READ, roles, runs, toward};
 use super::steps::{Cut, How, Script};
 use super::unseen::not_cut;
-use super::walls::through;
+use super::walls::{NEAR, reach, through};
 use super::windows::{goes_through, stands_up, windows_of};
 use super::{Depth, Draft, Given, Res, stop};
 use std::collections::BTreeSet;
@@ -145,7 +145,7 @@ pub fn prism<'a>(
             explained(&part.solver, &part.loops, v, &lines)?;
         }
         let inside = rounds[v].iter().filter(|r| !used.contains(&r.arc.id));
-        for hole in part.holes(v, inside, &mut floors, &mut draft.assumed)? {
+        for hole in part.holes(v, inside, &mut floors, &mut draft)? {
             part.drill(v, hole, &mut script, &mut draft);
         }
         for (n, w) in windows.iter().enumerate() {
@@ -177,7 +177,7 @@ pub fn prism<'a>(
         in_section.extend(lines);
         explained(&part.solver, &part.loops, v, &in_section)?;
         section = at;
-        not_cut(&part.solver, groups, (v, at), &draft.assumed)?;
+        not_cut(&part.solver, groups, (v, at), &draft.taken())?;
     }
     let threads = threaded(views, sizes);
     hidden_too(&part.solver, &part.loops, &floors, &open, &threads)?;
@@ -250,7 +250,7 @@ impl Prism<'_> {
         view: usize,
         rounds: impl Iterator<Item = &'r Round>,
         floors: &mut Vec<Floor>,
-        assumed: &mut Vec<String>,
+        draft: &mut Draft,
     ) -> Res<Vec<Hole>> {
         let mut out: Vec<Hole> = Vec::new();
         for round in rounds {
@@ -260,7 +260,7 @@ impl Prism<'_> {
                     self.solver.views[view].called(),
                 ));
             }
-            let cut = self.bore(view, round, floors, assumed)?;
+            let cut = self.bore(view, round, floors, draft)?;
             let circle = Side::Circle(
                 spot(&self.solver, view, round.arc.centre)?,
                 round.radius.clone(),
@@ -338,13 +338,22 @@ impl Prism<'_> {
         Ok(())
     }
 
+    /// Whether the only view has another circle about the same middle. Both cannot go through, whatever a note says.
+    fn has_step(&self, view: usize, round: &Round) -> bool {
+        let (v, arc) = (&self.solver.views[view], &round.arc);
+        let walls = reach(arc.radius, Some(&self.solver.sizes[round.given]));
+        let own = |r: f64| walls[0] - NEAR < r && r < walls[1] + NEAR;
+        let other = |c: &Arc| c.whole() && !own(c.radius) && dist(c.centre, arc.centre) < 1.0;
+        self.thick.is_some() && v.arcs.iter().chain(&v.dashed_arcs).any(other)
+    }
+
     /// From where to where a hole goes.
     fn bore(
         &self,
         view: usize,
         round: &Round,
         floors: &mut Vec<Floor>,
-        assumed: &mut Vec<String>,
+        draft: &mut Draft,
     ) -> Res<Cut> {
         let given = &self.solver.sizes[round.given];
         let is_through = given.through;
@@ -360,9 +369,7 @@ impl Prism<'_> {
                 Some(_) => taken_through(given),
                 None => through(&self.solver, &self.loops, self.hatched, view, round)?,
             };
-            if !given.noted && !assumed.contains(&told) {
-                assumed.push(told);
-            }
+            draft.takes(given.noted && !self.has_step(view, round), told);
         }
         self.has_inner(view, round)?;
         if is_through && given.depth.is_some() {
@@ -376,7 +383,9 @@ impl Prism<'_> {
         let sign = toward(self.solver.views[view].role).1;
         let far = if sign > 0.0 { &low } else { &high };
         let room = top.sub(far).times(sign);
-        assumed.extend(fits(given, [&depth, &room], self.thick.is_some())?);
+        draft
+            .assumed
+            .extend(fits(given, [&depth, &room], self.thick.is_some())?);
         let floor = top.sub(&depth.times(sign));
         floors.push(Floor {
             view,

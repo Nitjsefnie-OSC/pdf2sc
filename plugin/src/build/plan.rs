@@ -247,7 +247,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             made
         }
     };
-    no_word_against(file, &chosen.skip, &draft.assumed, &draft.drilled)?;
+    no_word_against(file, &chosen.skip, &draft.taken(), &draft.drilled)?;
     for s in &edges.sizes {
         draft.roles.insert(s.size, "chamfer".into());
     }

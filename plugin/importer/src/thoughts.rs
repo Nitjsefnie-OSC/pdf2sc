@@ -175,7 +175,14 @@ pub fn asked(checks: &[Check], most: usize) -> Vec<[String; 2]> {
         };
         let names = all.iter().map(|c| format!("{} ({})", c.name, c.size));
         let names: Vec<String> = names.collect();
-        let more = format!("In Parameters they are {}.", names.join(", "));
+        // One reason for all stands here too. Else there are too many to read, and each is in the comment of its size.
+        let whole = &all[0].whole;
+        let why = if all.iter().all(|c| c.whole == *whole) {
+            whole
+        } else {
+            "The comment of each one there has its reason."
+        };
+        let more = format!("In Parameters they are {}. {why}", names.join(", "));
         out.push([row, more]);
     }
     out
@@ -246,7 +253,10 @@ mod tests {
         assert_eq!(rows.len(), 2, "{rows:#?}");
         assert_eq!(rows[0][0], format!("Check 25 sizes: {measured}"));
         assert!((0..25).all(|n| rows[0][1].contains(&format!("hole_{n} ({n}.25 mm)"))));
+        assert!(rows[0][1].ends_with(" Nobody knows."));
         assert_eq!(rows[1][0], "Check 30.25 mm: is it in the middle?");
+        all[3].whole = "Somebody knows.".into();
+        assert!(asked(&all, 68)[0][1].ends_with("has its reason."));
         // A few that fit into the row are named in it.
         let few: Vec<Check> = (1..4).map(|n| check(n, "does it go through?")).collect();
         let row = "Check 1.25 mm, 2.25 mm, 3.25 mm: does it go through?";

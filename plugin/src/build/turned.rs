@@ -316,7 +316,9 @@ pub fn turned(
     }
     let mut draft = Draft::new("turned part");
     draft.not = not;
-    draft.assumed.extend(taken.flatten());
+    if let (Some(s), Some(told)) = (unseen, taken.flatten()) {
+        draft.takes(s.noted, told);
+    }
     draft.drawn = known.drawn();
     let at_end = unseen.and_then(|s| Some((s.size, drawn_there(all_views, at, s)?, true)));
     draft.drawn.extend(at_end);

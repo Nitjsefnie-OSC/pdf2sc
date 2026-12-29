@@ -102,7 +102,11 @@ impl Points {
             for (i, part) in pieces(&message, LONG).into_iter().enumerate() {
                 let title = match i {
                     0 => title.clone(),
-                    n => format!("More of it is under Details, part {}", n + 1),
+                    // With its own row in it, since SolidCraft makes one of two that are equal.
+                    n => {
+                        let text = format!("Part {} of: {title}", n + 1);
+                        row(&text, ROW, p.severity, &mut there)
+                    }
                 };
                 items.push(json!({
                     "severity": p.severity, "code": p.code, "title": title, "subject": "", "message": part,
@@ -128,6 +132,20 @@ mod tests {
         assert!(behind.iter().all(|m| m.chars().count() <= LONG));
         let has = |size: &String| behind.iter().any(|m| m.contains(size));
         assert!(all.iter().all(has), "{behind:#?}");
+        // Two such lists: no row is there twice.
+        let mut points = Points::default();
+        let long = "Check 200 sizes: measured from the upper edge of the front view";
+        for row in [
+            "No part.",
+            long,
+            "Check 200 sizes: measured from the upper edge of the view",
+        ] {
+            points.add(LOOK, "check", row, &all.join(", "));
+        }
+        let items = points.items();
+        let titles: HashSet<&str> = items.iter().filter_map(|i| i["title"].as_str()).collect();
+        assert_eq!(titles.len(), items.len(), "{titles:#?}");
+        assert!(titles.iter().all(|t| t.chars().count() <= ROW));
     }
 
     #[test]

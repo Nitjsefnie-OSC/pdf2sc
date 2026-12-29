@@ -4,7 +4,7 @@
 
 use crate::ask::Question;
 use crate::measured::measured;
-use crate::one_plate::{Edge, one_plate};
+use crate::one_plate::{Edge, one_plate, says_thickness};
 use crate::part::{Built, Why, refusal};
 use crate::sizes::Read;
 use crate::thick::in_order;
@@ -168,6 +168,7 @@ pub fn answered(
     let mut rows = Vec::new();
     let mut edge = Edge::default();
     let again = typed.thickness.map(|mm| again(mm, &read.file));
+    let has = has_thickness(&read.file);
     let both = one_plate(read, typed).and_then(|put| {
         rows.extend(put.row);
         edge = put.edge;
@@ -179,7 +180,7 @@ pub fn answered(
             read
         }
         Err(why) => {
-            rows.extend(again);
+            rows.extend(again.filter(|_| has || !says_thickness(&why)));
             return (rows, Err(why));
         }
     };

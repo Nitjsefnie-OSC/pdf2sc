@@ -64,9 +64,9 @@ The mark stands at the size of the hole in the design, in the report of the impo
 
 **The note `ALL HOLES THROUGH`** ([#211](https://github.com/mkinney/pdf2sc/issues/211), proposed in the pull request that adds this paragraph) answers for each hole and each bore that has no depth of its own: nothing is assumed then, and no mark is set. The rule is in `plugin/src/build/all_through.rs`:
 
-- The whole text has to say it, such as `2. ALL HOLES THRU` or `ALL HOLES TO BE DRILLED THROUGH UNLESS OTHERWISE SPECIFIED`. `ALL HOLES THRU EXCEPT Ø8` counts for none, and neither does the note when another row begins with `EXCEPT`, `BUT` or `UNLESS TAPPED`.
-- A hole with a depth keeps it. When a text speaks of a depth that no hole has, the note counts for none.
-- It answers where the drawing is silent. Where the drawing shows a floor, a step or a counterbore, one of the two is wrong, and it stays a question.
+- The whole text has to say it, such as `2. ALL HOLES THRU` or `ALL HOLES TO BE DRILLED THROUGH UNLESS OTHERWISE SPECIFIED`. `ALL HOLES THRU EXCEPT Ø8` counts for none, and neither does the note when another row begins with `EXCEPT`, `BUT` or `UNLESS TAPPED`, or when such a word stands beside a size.
+- A hole with a depth keeps it. What speaks against a hole that goes through is looked for as without the note, by the same rule: a depth in a note, in a note about a thread or beside another size, and a section that is cut through the hole and shows no wall of it. Each of them is a question.
+- It answers where the drawing is silent. Where the drawing shows a floor, a step or a counterbore, one of the two is wrong, and it stays a question. On a part with one view, two circles about one middle are such a step: both sizes keep their mark.
 
 **What it cannot see:** a text that is drawn as lines. And the `.json` file of the page has only sizes and notes: a text that the page left out of them is known on the page, and not when that file is opened in SolidCraft.
 

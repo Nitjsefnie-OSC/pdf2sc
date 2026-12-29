@@ -106,7 +106,7 @@ pub fn unseen_bore<'a>(
     if given.wider || !alike || !all_known {
         return Err(stop(NO_STEP, &given.name()));
     }
-    Ok(Some((given, (!given.noted).then(|| taken(given)))))
+    Ok(Some((given, Some(taken(given)))))
 }
 
 /// What is taken for a hole of a plate or a block that no other view shows for sure, or the question that is left.
@@ -237,17 +237,17 @@ fn cutting_lines(groups: &[Group], v: &View, k: usize) -> Vec<f64> {
 
 /// A section that goes through a hole shows two walls of it. When it shows none of a hole that was taken as one that goes through,
 /// that is a question. `cut`: the view that is a section, and where it is cut, when the walls of other holes say so; a line of
-/// the sheet can say it too. When nothing does, the section can lie beside the hole.
+/// the sheet can say it too. When nothing does, the section can lie beside the hole. `all`: what was taken for the holes.
 pub fn not_cut(
     solver: &Solver,
     groups: &[Group],
     (view, cut): (usize, Option<Section>),
-    assumed: &[String],
+    all: &[String],
 ) -> Res<()> {
     let w = &solver.views[view];
     for (n, round) in &solver.radii {
         let (given, v) = (&solver.sizes[round.given], &solver.views[*n]);
-        if !round.arc.whole() || !assumed.contains(&taken(given)) {
+        if !round.arc.whole() || !all.contains(&taken(given)) {
             continue;
         }
         let look = toward(w.role).0;
@@ -282,15 +282,16 @@ pub fn not_cut(
 
 /// Whether a text of the sheet speaks of a depth that no hole has, wherever the reader has put it: it can be the one of a hole that
 /// was taken as one that goes through, also on a part with one view. Only what stands at another hole is about that one. `skip`:
-/// the sizes of what is not built. `drilled`: those of the holes.
+/// the sizes of what is not built. `all`: what was taken for the holes, also for those that the note ALL HOLES THROUGH answers for.
+/// `drilled`: the sizes of the holes.
 pub fn no_word_against(
     file: &File,
     skip: &BTreeSet<usize>,
-    assumed: &[String],
+    all: &[String],
     drilled: &BTreeSet<usize>,
 ) -> Res<()> {
     let is_taken = |t: &&String| [ONLY_END, NOT_SHOWN].iter().any(|end| t.ends_with(end));
-    let taken = assumed.iter().filter(is_taken);
+    let taken = all.iter().filter(is_taken);
     for hole in taken.filter_map(|t| sizes_in(t).next()) {
         let sizes = file.dimensions.iter().enumerate();
         let sizes = sizes.filter(|(i, d)| {

@@ -38,7 +38,7 @@ const SHOWN: f64 = 500.0;
 pub struct Flat {
     pub draft: Draft,
     pub sheet: Sheet,
-    /// The sizes for reference that a place goes by, and the holes that nobody says to go through.
+    /// The sizes for reference that a place goes by.
     pub assumed: Vec<String>,
     /// What the person should compare, because the picture shows something else.
     pub over: Vec<String>,
@@ -278,10 +278,12 @@ pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> 
             "{name} is for reference only, and it is taken because no other size gives this place"
         )
     });
-    // The person has said that all of one flat plate is cut right through.
-    let open = |s: &&Given| !s.is_through() && file.plate.is_none();
-    let open = bores.iter().map(|b| &b.given).filter(open);
-    let assumed = assumed.chain(open.map(taken_through)).collect();
+    let assumed = assumed.collect();
+    // The person has said that all of one flat plate is cut right through. In a picture that alone is not enough.
+    let open = file.plate.is_none() || file.drawing.is_picture();
+    for b in bores.iter().filter(|b| open && !b.given.through) {
+        draft.takes(b.given.noted, taken_through(&b.given));
+    }
     Ok(Flat {
         draft,
         sheet: shown(&net, &truth, (&ties, &named), thick, &bores),

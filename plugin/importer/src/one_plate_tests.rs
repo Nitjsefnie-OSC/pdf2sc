@@ -177,12 +177,28 @@ fn two_numbers_at_the_edge_are_both_named() {
 
 #[test]
 fn the_question_names_the_thickness_at_the_edge_and_what_was_typed() {
-    let (_, _, rows, _) = opened(json!({"how_thick": 8.0}));
+    let (_, summary, rows, _) = opened(json!({"how_thick": 8.0}));
     for row in [
-        "The edge of the plate says 10 mm: leave the thickness empty",
-        "The thickness that you typed, 8 mm: type it again with the tick",
+        "The edge of the plate says 10 mm, and you typed 8 mm",
+        "Thickness: leave it empty for 10 mm, or type 8 mm again",
     ] {
         assert!(rows.iter().any(|r| r == row), "{rows:#?}");
+    }
+    let last = "and leave the thickness empty, or type your own again.";
+    assert!(summary.ends_with(last), "{summary}");
+    let about = |rows: &[String]| {
+        let is = |r: &&String| r.contains("leave") || r.contains("type ");
+        rows.iter().filter(is).count()
+    };
+    assert_eq!(about(&rows), 1, "{rows:#?}");
+    // The same number as at the edge, and one that no thickness can be: leave it empty, and no row says to type it.
+    for mm in [10.0, -5.0] {
+        let (_, summary, rows, _) = opened(json!({"how_thick": mm}));
+        assert!(
+            summary.ends_with("and leave the thickness empty."),
+            "{summary}"
+        );
+        assert_eq!(about(&rows), 1, "{rows:#?}");
     }
 }
 

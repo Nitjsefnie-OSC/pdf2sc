@@ -3,12 +3,13 @@
 
 mod common;
 
-use common::depth;
-use common::sheet::{Drawing, across, box_of, down, pin, ring, round};
+use common::sheet::{Drawing, across, box_of, down, one_view, pin, ring, round};
+use common::{depth, draw, set, size};
+use pdf2sc_plugin::build::floors::NOT_SHOWN;
 use pdf2sc_plugin::build::plan::{Plan, plan};
 use pdf2sc_plugin::build::unseen::{NO_STEP, ONLY_END};
 use pdf2sc_plugin::build::walls::NO_DEPTH_AT_ALL;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::f64::consts::TAU;
 
 const NOTE: &str = "2. ALL HOLES THROUGH";
@@ -46,7 +47,7 @@ fn made(file: &Value, texts: &[&str]) -> Result<Plan, String> {
 }
 
 fn asked(plan: &Plan) -> usize {
-    let is = |t: &&String| t.ends_with(ONLY_END);
+    let is = |t: &&String| [ONLY_END, NOT_SHOWN].iter().any(|end| t.ends_with(end));
     plan.assumed.iter().filter(is).count()
 }
 
@@ -135,4 +136,100 @@ fn on_a_turned_part_it_is_about_the_bore() {
     let will = |texts: &[&str]| made(&pin, texts).map(|p| p.will);
     assert_eq!(will(&[NOTE]), will(&[]));
     assert!(will(&[NOTE]).is_ok());
+}
+
+/// The rule of the question with the note on the sheet. Without the note there is one too: it takes no question away.
+fn still_asked(file: &Value, what: &str) {
+    for texts in [&[][..], &[NOTE]] {
+        let why = made(file, texts).err();
+        assert_eq!(why.as_deref(), Some(NO_DEPTH_AT_ALL), "{what}, {texts:?}");
+    }
+}
+
+/// A plate of 100 x 60 x 8 mm with one view, which can show no floor.
+fn flat() -> Value {
+    let mut file = one_view(200.0);
+    size(
+        &mut file,
+        "length",
+        25.0,
+        &[[100.0, 60.0], [200.0, 60.0]],
+        None,
+    );
+    let up = [[540.0, 100.0], [540.0, 220.0]];
+    size(&mut file, "length", 30.0, &up, None);
+    let n = size(&mut file, "length", 8.0, &[], None);
+    set(&mut file["dimensions"][n], json!({"name": "thickness"}));
+    file
+}
+
+/// The reader puts a text to the size that is nearest.
+#[test]
+fn a_depth_beside_another_size_is_still_a_question() {
+    for at in 0..3 {
+        let mut d = ring(None);
+        d.sizes.push(d.sizes[2].clone());
+        assert_eq!(asked(&made(&d.file(), &[NOTE]).unwrap()), 0);
+        d.sizes[at].words = Some("BORE DEPTH 5");
+        still_asked(&d.file(), &format!("size {at}"));
+    }
+    let mut d = plate();
+    d.sizes[0].words = Some("5 DEEP");
+    still_asked(&d.file(), "a plate");
+    let mut one = flat();
+    assert_eq!(asked(&made(&one, &[NOTE]).unwrap()), 0);
+    one["dimensions"][0]["words"] = json!("5 DEEP");
+    still_asked(&one, "one view");
+}
+
+/// Each hole has its size, so the thread stays a note, and nothing else would ask about its depth.
+#[test]
+fn a_thread_note_with_a_depth_is_still_a_question() {
+    let mut d = plate();
+    d.notes.push(("M8 X 12 DEEP", "thread", [400.0, 60.0]));
+    still_asked(&d.file(), "three views");
+    let mut one = flat();
+    let n = size(&mut one, "note", 0.0, &[[400.0, 60.0]], None);
+    let note = json!({"text": "M8 X 12 DEEP", "about": "thread", "value": null, "unit": null, "tolerance": null});
+    set(&mut one["dimensions"][n], note);
+    still_asked(&one, "one view");
+}
+
+/// The view from the right is cut through the first hole, by the line of the cut.
+#[test]
+fn a_section_through_a_hole_that_shows_no_wall_is_still_a_question() {
+    let mut d = plate();
+    let hatch = [160.0, 172.0, 184.0, 228.0, 240.0, 252.0];
+    d.thin
+        .extend(hatch.map(|y| [445.0, y + 10.0, 465.0, y - 10.0]));
+    assert_eq!(asked(&made(&d.file(), &[NOTE]).unwrap()), 0);
+    d.chain.push([190.0, 125.0, 190.0, 295.0]);
+    d.thin.extend([125.0, 295.0].map(|y| [190.0, y, 174.0, y]));
+    still_asked(&d.file(), "a section");
+}
+
+/// An exception that the reader put beside a size, into a note about a thread or behind a number.
+#[test]
+fn an_exception_counts_wherever_it_stands() {
+    let mut beside = plate();
+    beside.sizes[0].words = Some("EXCEPT AS NOTED");
+    let mut thread = plate();
+    thread.notes.push(("EXCEPT M8", "thread", [400.0, 60.0]));
+    for d in [beside, thread] {
+        assert_eq!(asked(&made(&d.file(), &[NOTE]).unwrap()), 2);
+    }
+    let numbered = [NOTE, "3. EXCEPT \u{d8}8"];
+    assert_eq!(asked(&made(&plate().file(), &numbered).unwrap()), 2);
+}
+
+/// One view shows no depth, but two circles about one middle are a step, and only one of them can go through.
+#[test]
+fn two_circles_about_one_middle_are_still_a_question() {
+    let mut one = flat();
+    let outer = [200.0, 220.0, 32.0, 0.0, 360.0];
+    draw(&mut one, 1.4, "none", &[], &[outer]);
+    let wide = [[232.0, 220.0], [200.0, 252.0], [168.0, 220.0]];
+    size(&mut one, "diameter", 16.0, &wide, None);
+    let asks = |texts: &[&str]| asked(&made(&one, texts).unwrap());
+    assert_eq!([asks(&[]), asks(&[NOTE])], [2, 2]);
 }

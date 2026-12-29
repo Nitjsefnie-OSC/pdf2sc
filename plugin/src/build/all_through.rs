@@ -1,10 +1,10 @@
 //! The note ALL HOLES THROUGH of a sheet (#211): it counts for each hole that has no depth of its own, as THRU beside its size does.
-//! A note with an exception, or beside a text that speaks of a depth, counts for none: then each hole is asked about as before.
+//! A note with an exception counts for none: then each hole is asked about as before. What speaks of a depth against it, unseen.rs
+//! looks for, by one rule for the holes with the note and without it.
 //! Provenance: original code; the rule is that of issue #211 of this repository.
 
 use super::Given;
-use super::speaks::speaks_of_a_depth;
-use crate::file::{About, File, Kind};
+use crate::file::{File, Kind};
 
 /// What can stand between ALL HOLES and THROUGH.
 const BETWEEN: [&str; 8] = [
@@ -21,6 +21,11 @@ fn words(text: &str) -> Vec<String> {
     all.filter(|w| !w.is_empty()).map(String::from).collect()
 }
 
+/// Such as the one before a note: `2. ALL HOLES THROUGH`.
+fn is_number(word: &String) -> bool {
+    word.chars().all(|c| c.is_ascii_digit())
+}
+
 /// What stands behind UNLESS OTHERWISE SPECIFIED. These words take nothing out: a hole with a depth keeps it anyway.
 fn behind_unless(words: &[String]) -> Option<&[String]> {
     match words {
@@ -34,7 +39,6 @@ fn behind_unless(words: &[String]) -> Option<&[String]> {
 /// Whether the whole text is such a note, also with its number: `2. ALL HOLES THROUGH`.
 pub fn says_all_through(text: &str) -> bool {
     let words = words(text);
-    let is_number = |w: &String| w.chars().all(|c| c.is_ascii_digit());
     let from = usize::from(words.first().is_some_and(is_number));
     let rest = &words[from..];
     let [all, holes, rest @ ..] = behind_unless(rest).unwrap_or(rest) else {
@@ -48,27 +52,31 @@ pub fn says_all_through(text: &str) -> bool {
     all == "ALL" && holes == "HOLES" && THROUGH.contains(&through.as_str()) && ends
 }
 
-fn takes_out(text: &str) -> bool {
+/// `beside`: these are the words beside a size. The reader joins them from several texts, so the exception can stand anywhere.
+fn takes_out(text: &str, beside: bool) -> bool {
     let words = words(text);
-    let begins = words.first().is_some_and(|w| EXCEPT.contains(&w.as_str()));
-    begins && behind_unless(&words).is_none()
+    let from = usize::from(words.first().is_some_and(is_number));
+    let last = if beside { words.len() } else { from + 1 };
+    let begins = |i: usize| {
+        let rest = &words[i..];
+        let is = rest.first().is_some_and(|w| EXCEPT.contains(&w.as_str()));
+        is && behind_unless(rest).is_none()
+    };
+    (from..last.min(words.len())).any(begins)
 }
 
-/// The note of this sheet, when it counts.
+/// The note of this sheet, when it counts. An exception takes it back wherever the reader has put it: also beside a size, or in a
+/// note about a thread.
 pub fn note(file: &File) -> Option<&str> {
-    let notes = file.dimensions.iter().filter(|d| d.kind == Kind::Note);
-    let others = notes.filter(|d| !matches!(d.about, Some(About::Depth | About::Thread)));
-    let texts = others.filter_map(|d| d.text.as_ref()).chain(&file.texts);
-    let mut found = None;
-    for text in texts {
-        if speaks_of_a_depth(text, false) || takes_out(text) {
-            return None;
-        }
-        if says_all_through(text) {
-            found = found.or(Some(text.as_str()));
-        }
+    let all = file.dimensions.iter();
+    let beside = all.clone().filter_map(|d| d.words.as_ref());
+    let notes = all.filter(|d| d.kind == Kind::Note);
+    let mut texts = notes.filter_map(|d| d.text.as_ref()).chain(&file.texts);
+    let is_out = beside.into_iter().any(|t| takes_out(t, true));
+    if is_out || texts.clone().any(|t| takes_out(t, false)) {
+        return None;
     }
-    found
+    texts.find(|t| says_all_through(t)).map(String::as_str)
 }
 
 /// Whether such a note can be about this size: a round without a depth or another word of its own.
@@ -112,11 +120,19 @@ mod tests {
 
     #[test]
     fn an_exception_in_another_row_counts_too() {
-        for text in ["EXCEPT \u{d8}8", "UNLESS TAPPED", "BUT NOT THE SLOT"] {
-            assert!(takes_out(text), "{text}");
+        for text in [
+            "EXCEPT \u{d8}8",
+            "3. EXCEPT \u{d8}8",
+            "UNLESS TAPPED",
+            "BUT NOT THE SLOT",
+        ] {
+            assert!(takes_out(text, false), "{text}");
         }
         for text in ["UNLESS OTHERWISE SPECIFIED TOLERANCES \u{b1}.01", "STEEL"] {
-            assert!(!takes_out(text), "{text}");
+            assert!(!takes_out(text, false) && !takes_out(text, true), "{text}");
         }
+        // Beside a size it can stand behind other words.
+        let joined = "H7 EXCEPT \u{d8}8";
+        assert!(takes_out(joined, true) && !takes_out(joined, false));
     }
 }

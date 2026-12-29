@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::drawn::{length, two};
+use common::drawn::{leader, length, round, two};
 use common::{text, with};
 use pdf2sc_reader::Page;
 use pdf2sc_reader::sizes::Topic;
@@ -109,20 +109,52 @@ fn a_block_with_a_size_stays() {
 const CORNERED: &str = "2 w 410 180 m 490 180 l 410 240 l h S\n";
 const UNDER_IT: [f64; 4] = [409.0, 179.0, 82.0, 62.0];
 
+/// A dimension line below the plate, without its number. `to`: how high the lines go that lead from its two ends to the plate.
+fn below(to: [f64; 2]) -> String {
+    let lead = |(x, to): (f64, f64)| format!("{x} 136 m {x} {to} l S\n");
+    let leads: String = [410.0, 490.0].into_iter().zip(to).map(lead).collect();
+    leads
+        + "410 140 m 490 140 l S 410 140 m 417 141.2 l 417 138.8 l f 490 140 m 483 141.2 l 483 138.8 l f\n"
+}
+
+/// How many lines of the plate are left out when this is on the sheet too.
+fn gone_beside(more: &str) -> usize {
+    gone(&(picture(UNDER_IT) + more + VIEW + CORNERED))
+}
+
 /// Its length stands below it, and lines lead there from its corners.
 #[test]
 fn a_slanted_view_with_its_size_beside_it_stays() {
-    let gap = [[410.0, 140.0], [490.0, 140.0]];
-    let sized = |to: f64| {
-        let lead = |[x, y]: [f64; 2]| format!("{x} {} m {x} {to} l S\n", y - 4.0);
-        let line = "410 140 m 490 140 l S 410 140 m 417 141.2 l 417 138.8 l f 490 140 m 483 141.2 l 483 138.8 l f\n";
-        gap.map(lead).concat() + line + &text("40", 445.0, 143.0)
-    };
-    let with_it = |size: String| picture(UNDER_IT) + &size + VIEW + CORNERED;
-    assert_eq!(gone(&with_it(sized(176.0))), 0);
+    let sized = |to: [f64; 2]| gone_beside(&(below(to) + &text("40", 445.0, 143.0)));
+    assert_eq!(sized([176.0; 2]), 0);
     // These lines end far below it: the size is of something else.
-    assert_eq!(gone(&with_it(sized(160.0))), 3);
-    assert_eq!(gone(&with_it(String::new())), 3);
+    assert_eq!(sized([160.0; 2]), 3);
+    assert_eq!(gone_beside(""), 3);
+}
+
+/// The size, or a line that it touches, would lose these edges.
+#[test]
+fn a_slanted_view_with_one_mark_of_a_size_stays() {
+    let sized = |to: [f64; 2]| gone_beside(&(below(to) + &text("40", 445.0, 143.0)));
+    assert_eq!(sized([176.0, 160.0]), 0);
+    assert_eq!(sized([160.0, 176.0]), 0);
+}
+
+/// Nobody could read the number, but the line is one of a size all the same.
+#[test]
+fn a_slanted_view_with_a_dimension_line_without_a_number_stays() {
+    assert_eq!(gone_beside(&below([176.0, 160.0])), 0);
+    assert_eq!(gone_beside(&below([160.0; 2])), 3);
+}
+
+/// The size stands at a round in the view, and says that there is another one like it.
+#[test]
+fn a_slanted_view_with_a_round_that_a_size_counts_stays() {
+    let with_it = |[x, y]: [f64; 2]| {
+        gone_beside(&(leader("2X \\33010", 120.0, 200.0, 10.0) + &round(x, y, 10.0)))
+    };
+    assert_eq!(with_it([432.0, 202.0]), 0);
+    assert_eq!(with_it([80.0, 180.0]), 3);
 }
 
 /// A part seen aslant leaves the corners of its picture empty, and a small view can stand there.

@@ -223,7 +223,7 @@ impl Page {
         (0..pens.len()).filter(is_edge).collect()
     }
 
-    /// Leaves out the edges that are drawn over shaded pictures of the part.
+    /// Leaves out the edges that are drawn over shaded pictures of the part, when no size has a mark at them.
     pub fn without_pictures(&mut self, sizes: &Sizes) {
         let [wide, high] = [self.width, self.height];
         let size = |b: &Area| [b[2] - b[0], b[3] - b[1]];
@@ -267,8 +267,12 @@ impl Page {
                 let mut lines = self.lines.iter().enumerate();
                 is_in(&area, p) || lines.any(|(i, l)| leads(l.0, *p, &area) && !all.contains(&i))
             };
-            let mut sizes = sizes.sizes.iter();
-            let is_sized = sizes.any(|s| !s.points.is_empty() && s.points.iter().all(is_at));
+            // One mark is enough: the size, or a line that it touches, would lose these edges. A line without a number is one of a size.
+            let its_marks = sizes
+                .sizes
+                .iter()
+                .flat_map(|s| s.points.iter().chain(&s.alike));
+            let is_sized = its_marks.chain(sizes.bare.iter().flatten()).any(is_at);
             if !is_sized && strokes.aslant(&whole) > ASLANT {
                 // Two pictures can lie over each other.
                 self.drawn_over += usize::from(all.iter().any(|i| !gone[*i]));

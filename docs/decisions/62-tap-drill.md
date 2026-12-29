@@ -18,8 +18,18 @@
 - **The hole on the drawing has to be one of that thread:** drawn at the drill, the core or the outside. The builder compares them when it chooses the holes, by the scale in the file or else by the longest size, and again after building. A hole of another size is refused. It may be 2 % smaller than the core or larger than the outside, the share that a size and its marks may differ ([#2](2-web-page.md)). That is a share of the hole and not a length on the paper, which would be much on the part at 1:5.
 - **A hole that has its size already** and fits the thread as well, beside an open one that fits it: which one is meant is a question. When no open hole fits, the note is the one of the hole with the size.
 - **How many:** `4X` or `4-` before the thread (`4-1/4-20`) in the text of the note counts when the file has the note once, and that is said. Two different numbers are a question, and so is `1-1/4-20`, which can be a thread of 1 1/4 inches.
-- **A question, never an assumption:** a thread that is not in the table and has no drill, a thread that is not said to go through and that no view shows [going through](102-one-part-of-a-sheet.md), another word in the note (`HELICOIL`), a thread that fits no group of equal holes or more than one.
+- **A question, never an assumption:** a thread that is not in the table and has no drill, until the person says yes to [its drawn hole](#a-thread-that-no-table-has), a thread that is not said to go through and that no view shows [going through](102-one-part-of-a-sheet.md), another word in the note (`HELICOIL`), a thread that fits no group of equal holes or more than one.
 - The thread is not cut. The hole has the size of the drill and carries the name of the thread.
+
+### A thread that no table has
+
+**Proposed** in [#248](https://github.com/mkinney/pdf2sc/pull/248). It replaces the first line under "Dropped" for these threads only. The owner has decided since that [a diameter may be measured when the scale is sure, always marked "check this"](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8171675093). That this holds for the hole of a thread too is how this file reads it.
+
+- **When:** neither the note nor our table has a drill, such as `M16` or `#10-24`, and exactly one group of equal holes fits the thread and the count of the note.
+- **What:** the hole as it is drawn, by [the rules for measuring](201-assumed.md) and only after the yes to [the list of missing sizes](201-asked.md). It says "check this:", and "Assumed" says that neither the drawing nor a table of ours has this drill.
+- **How wide it can be:** from the core of the thread to 2 % less than its outside. When nobody says the pitch, from 0.75 of the outside: no thread in our table goes deeper.
+- **Drawn at its outside** it stays a question, because the outside is no drill. Drawn at its core, the hole comes out a little smaller than a drill would make it. The drawing does not say which of the two it shows, so the person has to look.
+- A thread in the table still gets the drill of the table, and a drill in the note still wins.
 
 **Other things that are taken for granted, and said the same way.**
 - `TYP` at a round counts for the equal rounds of its view that have no size of their own.
@@ -29,9 +39,9 @@
 **What belongs to the sheet.** The frame, what touches it or lies outside of it, and lines that enclose nothing are no views, also when they are as wide as the outlines. They are counted and said. A frame is taken for one only when lines run along all four edges of the page and every mark of a size is inside. If a part is ever taken for a frame, its sizes have no lines, and it is refused.
 
 **Dropped.**
-- To take the diameter from the paper. A drawing shows a tapped hole at its drill, its core or its outside, and the paper is not true enough for any of them.
+- To take the diameter from the paper. (Replaced for [threads that no table has](#a-thread-that-no-table-has).) A drawing shows a tapped hole at its drill, its core or its outside, and the paper is not true enough for any of them.
 - A rule in place of a table (the major diameter less the pitch). Both charts have numbers that differ from it, such as .0890 for #4-40, where it gives .0870.
 
-**Known gaps.** Threads with a depth, pipe threads, threaded holes beside a view without a circle, and a depth that stands at a dimension line of its own.
+**Known gaps.** The drawn hole of a thread that no table has, in a turned part. Threads with a depth, pipe threads, threaded holes beside a view without a circle, and a depth that stands at a dimension line of its own.
 
 **Cost to change.** One row of a table for each thread.

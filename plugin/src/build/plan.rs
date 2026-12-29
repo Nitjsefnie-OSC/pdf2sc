@@ -236,7 +236,8 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             assumed.extend(level(&mut views, &all));
             across(&views, groups, &mut all.used);
             let told;
-            (sizes, told) = placed(&views, &all, by)?;
+            let lacks = |why| with_lack(why, file, turn, &views, &all, None);
+            (sizes, told) = placed(&views, &all, by).map_err(lacks)?;
             assumed.extend(told);
             let thick = all.thick.as_ref();
             let on_page = (views.as_mut_slice(), groups);
@@ -287,7 +288,9 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     });
     let unit = d.unit.unwrap_or(Unit::Mm);
     assumed.extend(otherwise.iter().map(|o| o.told(unit)));
-    let taps = sizes.iter().filter_map(|s| Some((s.size, s.tap.clone()?)));
+    // A hole that was measured is a size of its own, and no note (no_drill.rs).
+    let noted = sizes.iter().filter(|s| !s.measured);
+    let taps = noted.filter_map(|s| Some((s.size, s.tap.clone()?)));
     let mut sheet = Sheet::new(groups, views, &sizes, side, section);
     let thick = all.thick.iter().map(|s| Marked::Thick(s.size, s.value));
     sheet.sizes.extend(thick);

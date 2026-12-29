@@ -226,6 +226,52 @@ fn what_no_view_tells_is_a_question() {
     asked(&d.file(), "a size at one of several equal rounds");
 }
 
+/// Two dashed rounds of one size and at one height, each with its own size and place, and a step that is as wide as both in the
+/// view from the right, which is cut through the first one.
+fn two_at_one_height() -> Drawing {
+    let mut d = boss();
+    let hatch = [165.0, 250.0].map(|y| [445.0, y + 10.0, 465.0, y - 10.0]);
+    d.thin.extend(hatch);
+    d.thin
+        .extend([193.0, 227.0].map(|y| [474.0, y + 4.0, 482.0, y - 4.0]));
+    d.arcs.push([BOSS[0], BOSS[1], 9.0, 0.0, TAU]);
+    d.solid.extend([201.0, 219.0].map(|y| [440.0, y, 485.0, y]));
+    let six = round("diameter", 6.0, BOSS, 9.0, ALL);
+    let second = [295.0, BOSS[1]];
+    d.dashed_arcs.push([second[0], second[1], 24.0, 0.0, TAU]);
+    d.sizes.extend([
+        six.words("THRU"),
+        round("diameter", 16.0, second, 24.0, ALL),
+        across(65.0, X, second[0], 110.0),
+        down(20.0, Y, second[1], 90.0),
+    ]);
+    d
+}
+
+#[test]
+fn a_step_that_is_as_wide_as_two_rounds_makes_neither_a_boss() {
+    let unclear = "the other views do not show whether it is a boss or a hole";
+    let mut d = two_at_one_height();
+    asked(&d.file(), unclear);
+    // Nor when the view is not cut.
+    let mut whole = d.clone();
+    whole.thin.clear();
+    whole.solid.truncate(whole.solid.len() - 2);
+    whole
+        .dashed
+        .extend([201.0, 219.0].map(|y| [440.0, y, 485.0, y]));
+    asked(&whole.file(), unclear);
+    // The view from above keeps them apart: the second one is a hole, and nothing shows how deep it is.
+    from_above(&mut d, true);
+    asked(&d.file(), "no view shows how deep it is");
+    // One size for both says that they are the same.
+    let mut same = boss();
+    same.dashed_arcs.push([295.0, BOSS[1], 24.0, 0.0, TAU]);
+    same.sizes[4] = same.sizes[4].clone().times(2);
+    same.sizes.push(across(65.0, X, 295.0, 110.0));
+    built(&same.file(), "on the far side of the front view");
+}
+
 #[test]
 fn the_place_and_the_size_of_a_boss_are_asked_as_those_of_a_hole() {
     let mut d = boss();

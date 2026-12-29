@@ -14,17 +14,18 @@ use super::diameters::threads_inside;
 use super::flat::{is_flat, no_thickness};
 use super::flat_plan::flat_plan;
 use super::follows::{COUNT, EITHER, MIDDLE, WHICH};
-use super::frame::with_frame;
 use super::given::{Sizes, Turn, sizes_of};
 use super::lack::with_lack;
 use super::look_hidden::{ASSUMED, bare};
+use super::lost::no_shared_width;
 use super::mouths::restored;
-use super::num::{named, sizes_in};
+use super::num::sizes_in;
 use super::over::{HATCH, hidden_in_face, passed_over};
 use super::page::{P, Role, bounds, views_of};
 use super::places::NO_SIZE;
 use super::prism::prism;
 use super::reference::{by_reference, only_for_reference};
+use super::rounded::by_its_print;
 use super::scale::{drawn_otherwise, on_part, scale};
 use super::sheet::{Marked, Section, Sheet};
 use super::side_drill::all_threads;
@@ -245,11 +246,14 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let known: Vec<Given> = sizes.iter().chain(aside).cloned().collect();
     let threads = all_threads(&views, &sizes, &side_found.holes);
     let cut = section.map(|s| s.view).or(hatched);
-    let mut over = no_line_beyond(groups, &views, &side_found.holes, page, cut.is_some())?;
+    let holes = &side_found.holes;
+    let mut over = no_line_beyond(groups, &views, &sizes, holes, page, cut.is_some())?;
     if side.is_none() {
         each_depth_used(&sizes, &draft.steps)?;
     }
-    over.extend(passed_over(groups, &known, &views, &threads, cut)?);
+    let [other, by_color] = passed_over(groups, &known, &views, &threads, cut)?;
+    over.extend(other);
+    assumed.extend(by_color);
     if file.plate.is_some() {
         over.extend(views.iter().filter_map(|v| hidden_in_face(v, &threads)));
     }
@@ -276,6 +280,10 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let otherwise = by.map_or_else(Vec::new, |by| {
         drawn_otherwise(&views, &draft.drawn, &sizes, by)
     });
+    if let Some(at) = side {
+        let told: Vec<usize> = otherwise.iter().map(|o| o.size).collect();
+        no_shared_width(&views[at], &draft.drawn, &told)?;
+    }
     let unit = d.unit.unwrap_or(Unit::Mm);
     assumed.extend(otherwise.iter().map(|o| o.told(unit)));
     // A hole that was measured is a size of its own, and no note (no_drill.rs).
@@ -286,6 +294,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let thick = all.thick.iter().map(|s| Marked::Thick(s.size, s.value));
     sheet.sizes.extend(thick);
     sheet.asked = draft.asked;
+    sheet.rounded = by_its_print(file, &sizes);
     sheet.beyond = super::look_middle::beyond(d);
     // Of a plate the other views are left out, with their dashed lines.
     if bare(&sheet) && file.plate.is_none() {
@@ -358,30 +367,6 @@ impl Plan {
     fn same(&self, other: &Plan) -> bool {
         let text = |p: &Plan| serde_json::to_string(p).ok();
         text(self).is_some() && text(self) == text(other)
-    }
-
-    /// What will be built, what was assumed for it, and what not. `name`: how a size is called.
-    pub fn told(&self, name: &dyn Fn(usize) -> String) -> [String; 3] {
-        let list = |all: &[String]| named(&all.join("; "), name);
-        let not = [self.not.as_slice(), &self.over].concat();
-        let not = if not.is_empty() {
-            String::new()
-        } else {
-            format!("Not built: {}.", list(&not))
-        };
-        let assumed = if self.assumed.is_empty() {
-            String::new()
-        } else {
-            let all = list(&self.assumed);
-            format!(
-                "Assumed: {all}. If this is not so, change it on the web page, or the size in the design."
-            )
-        };
-        [
-            format!("Will be built: {}.", list(&self.will)),
-            assumed,
-            with_frame(not, self.framed),
-        ]
     }
 
     /// The sizes that a step needs.

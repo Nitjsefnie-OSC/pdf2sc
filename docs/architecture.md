@@ -18,6 +18,14 @@ flowchart TD
 
 This is the plan, and only its main road. Some slices also use an earlier result: the table says which.
 
+## Three groups
+
+- **See** (slices 1 and 2): from ink to letters. Slice 2 is the text recognition. Text that the PDF names letter by letter does not need it.
+- **Read** (3 and 4): from letters to what a text says. No picture is needed: text goes in, meaning comes out.
+- **Understand** (5 to 12): from sizes and lines to the part.
+
+Between See and Read stands a text with its place, what else its letters can be, and its doubts. It has the same form whoever read the letters, so another text recognition can take the place of ours. And it is plain where a fault belongs: the letters are wrong, or the letters are right and the meaning is wrong ([#301](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8201022874)).
+
 ## The slices
 
 | Slice | Its question | What goes in | What comes out | Code today | Folder later |

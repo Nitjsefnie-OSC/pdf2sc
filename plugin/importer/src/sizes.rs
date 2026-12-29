@@ -5,6 +5,7 @@
 
 use crate::ask::Question;
 use crate::guesses::Guesses;
+use crate::holes;
 use crate::nothing;
 use crate::part::Why;
 use crate::sheet::{far, general, known, lines, title};
@@ -73,9 +74,10 @@ fn kind_of(kind: Kind) -> file::Kind {
     }
 }
 
-/// Whether a person has to look at it.
+/// Whether its own number or its place is not sure. What is drawn as lines beside it says nothing against either (#50).
 fn is_doubtful(size: &Size) -> bool {
-    !size.others.is_empty() || !size.doubts.is_empty() || size.fits == Some(false)
+    let own = size.doubts.iter().any(|d| *d != Doubt::DrawnText);
+    !size.others.is_empty() || own || size.fits == Some(false)
 }
 
 struct List {
@@ -267,7 +269,7 @@ pub fn read_in(
     choice: Option<&Choice>,
     taken: Taken,
 ) -> Result<Read, Why> {
-    let mut about = Vec::new();
+    let mut about = holes::about(sizes)?;
     let scale = &sizes.scale;
     // When it fits the lines in the other unit, the unit is what is wrong, and that is said.
     let plain = choice.map_or(scale, |c| &c.plain.scale);
@@ -321,7 +323,7 @@ pub fn read_in(
     let mut drawing = json!({
         "sha256": source.sha256, "file_name": name, "kind": "pdf", "turn": 0, "unit": list.unit, "unit_from": taken.from,
         "page": {"number": 1, "of": source.pages.clamp(1, 10_000), "width": page.width, "height": page.height, "unit": "pt"},
-        "scale": known, "projection": page.projection(), "lines": lines(page),
+        "scale": known, "projection": page.projection(), "lines": lines(page, sizes.holes.as_ref()),
         "title_block": title(&sizes.title, scale.said.as_ref()), "views": [],
     });
     if let Some(general) = general(sizes) {
@@ -348,6 +350,7 @@ pub fn read_in(
     file.texts
         .extend(no_scale_in_two(&places.collect::<Vec<_>>()));
     file.unread = Some(sizes.bare.clone());
+    file.by_color = page.by_color;
     // The depth in the note of a thread is as sure as the note, and as the unit.
     for i in 0..file.dimensions.len() {
         let note = file.dimensions[i].note_of(&file);

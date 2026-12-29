@@ -1,10 +1,17 @@
 # 301: The work is split into slices, and the code follows the split
 
-**Status: proposed** on the branch that adds this file. Nothing here is decided by the owner but what has a link.
+**Status: the split is decided by the owner** on 2026-12-29: the work is divided into the slices #308 to #320, and after the two bundles of finished branches this is how the work goes on ([comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8200642513)). The same comment settles four details, and they are marked "settled" below. What has neither a link nor this mark was the choice of the pull request that added this file, [#321](https://github.com/mkinney/pdf2sc/pull/321).
 
-What is recorded: the plan with twelve slices was taken over, with depth as a slice of its own, doubts that are handed on and never dropped, a score for each slice alone, and new files only until the open pull requests are in ([comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8197724416)). After the first measurement the order changed: views and the projection first, then the outline, then the ties witness is joined ([comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8198406463)).
+What was recorded before: the plan with twelve slices was taken over, with depth as a slice of its own, doubts that are handed on and never dropped, a score for each slice alone, and new files only until the open pull requests are in ([comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8197724416)). After the first measurement the order changed: views and the projection first, then the outline, then the ties witness is joined ([comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8198406463)).
 
-This file proposes the rules that make the split hold in the code.
+This file has the rules that make the split hold in the code. For a first look at the way from the drawing to the part, read [the architecture page](../architecture.md).
+
+## Settled details
+
+- **The folders** are `slices/NN-name/`, as in the table below. They stand outside of `reader/` and `plugin/`, because the plugin has a lock file and a release of its own, and both use the slices.
+- **The projection:** slice 5 says which projections the views fit, and slice 8 chooses.
+- **A pull request that must touch two slices** says in its text which ones and why, and its reviewer checks that reason. There is no label that only the owner can set.
+- **At most five pull requests are open** at a time.
 
 ## The slices
 
@@ -41,14 +48,14 @@ Until a slice has its folder, [slices/today.txt](../../slices/today.txt) says fo
 
 ## The CI rule: one pull request, one slice
 
-A pull request changes files of at most one slice. [scripts/one_slice.py](../../scripts/one_slice.py) says which slices a change touches, from `slices/today.txt` and later from the folder.
+A pull request changes files of one slice. One that must touch two gives its reason, as settled above. [scripts/one_slice.py](../../scripts/one_slice.py) says which slices a change touches, from `slices/today.txt` and later from the folder.
 
 - What is in no slice is free: documents, the workflows, the made-up sheets that all slices use, the web page, the send service.
 - The road is a class of its own: a change of `read.rs` or `plan.rs` is not made together with a change of a slice.
 - A list of modules (`mod.rs`, `lib.rs`) that only got a line `mod x;` does not count, as long as a new file needs one.
 - A change in `sheet/` may touch every slice, because who uses a type has to follow it. So it is alone, and seen by all.
 
-**Not switched on.** Tried on the branches that wait: those with new files only pass (`issue-301-signs`, `-ties`, `-outline`), and `issue-301-views` touches 8 slices, `-silent` 7, `-sanity` 5 and `issue-288-fast` 5. They were written before there were slices, and to cut them up now would cost more than it gives. The rule begins when they are in. Then one step in `ci.yml` runs the script for each pull request.
+**Not switched on.** Tried on the branches that wait: those with new files only pass (`issue-301-signs`, `-ties`, `-outline`), and `issue-301-views` touches 8 slices, `-silent` 7, `-sanity` 5 and `issue-288-fast` 5. They were written before there were slices, and to cut them up now would cost more than it gives. The rule begins when they are in. Then one step in `ci.yml` runs the script for each pull request. That step has to let a pull request pass that touches two slices with a checked reason; how it does so is not built yet.
 
 ## The lists that every pull request touches
 
@@ -79,13 +86,10 @@ A pull request changes files of at most one slice. [scripts/one_slice.py](../../
 - **Three slices have no type yet.** The steps that build a part, the verdict of the check and the report get theirs when their slice is cut out. A type that nobody has used is a guess.
 - **The name `Claim`** is also used on two branches that wait, for other things: the numbers that ask for a place (`issue-301-ties`) and a length with its witnesses (`issue-301-outline`). They are private there. Each gets a name of its own when it meets the seam.
 
-## For the owner
+## Still open, for the owner
 
-- The numbers "done for a first usable release" in the thirteen issues are proposals.
-- Who may let a pull request through that touches two slices, and how: a label that only the owner sets is proposed. Without one the rule has no way around it.
-- The projection: slice 5 says which projections the views fit, slice 8 chooses. The comment above says "views and projection together"; if the choice belongs to slice 5 too, `Settled` loses a field.
-- Whether the folders are `slices/05-views/` or stand inside `reader/` and `plugin/`. The plugin has a lock file and a release of its own, so a crate that both use lies outside of both in this proposal.
+The numbers "done for a first usable release" in the thirteen issues are proposals.
 
-**Dropped.** One crate for each slice now: each move of a file collides with the open pull requests. A percent for how sure a claim is: two witnesses that agree are sure, two that differ are a mark. A doubt as a sentence: code would steer by its words, as the plan found it doing today in two places. A slice that may drop a doubt that it thinks is answered: only the two that see the whole sheet may, and they write by what.
+**Dropped.** A label that only the owner can set, for a pull request that touches two slices: the reviewer checks the reason instead. The slices as folders inside `reader/` and `plugin/`. The choice of the projection in slice 5. One crate for each slice now: each move of a file collides with the open pull requests. A percent for how sure a claim is: two witnesses that agree are sure, two that differ are a mark. A doubt as a sentence: code would steer by its words, as the plan found it doing today in two places. A slice that may drop a doubt that it thinks is answered: only the two that see the whole sheet may, and they write by what.
 
 **Cost to change.** Small today: new files, no user. It grows with each slice that uses a seam type; from then on a seam is a format that others depend on, and its change is a decision.

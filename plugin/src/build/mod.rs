@@ -46,6 +46,7 @@ pub mod look_hidden;
 pub mod look_middle;
 pub mod look_odd;
 pub mod look_thread;
+mod may_cut;
 pub mod meets;
 mod mouth_cuts;
 mod mouths;

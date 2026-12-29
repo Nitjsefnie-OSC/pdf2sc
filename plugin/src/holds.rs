@@ -68,7 +68,8 @@ pub fn role(d: &Dimension) -> Option<Role> {
 
 /// Whether BSC or BASIC stands beside a size.
 fn is_basic(words: &str) -> bool {
-    pieces(words).any(|w| matches!(w.trim_end_matches('.'), "BSC" | "BASIC"))
+    let upper = words.to_uppercase();
+    pieces(&upper).any(|w| matches!(w.trim_end_matches('.'), "BSC" | "BASIC"))
 }
 
 /// The number of decimals as the drawing shows them.

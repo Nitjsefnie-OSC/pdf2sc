@@ -46,13 +46,16 @@ function question() {
   const { file, wrong } = savable({ ...work, drawing: { ...work.drawing, lines: lines(), file_name: [...app.file.name].slice(0, 255).join("") } }, schemas);
   if (wrong) return null;
   const doubts = {};
+  const counted = [];
   file.dimensions.forEach(({ id }, i) => {
     const d = work.dimensions.find((x) => x.id === id);
     // What the person has just said beside a size is no doubt about it.
     const why = doubt(before.has(id) ? { ...d, words: before.get(id) } : d, work.drawing, reading);
     if (why && d.kind !== "note") doubts[i] = [`${why.text}.`];
+    if (reading?.counted.has(id)) counted.push(i);
   });
-  return JSON.stringify({ file, doubts, not_in_the_middle: notInTheMiddle, against_unit: isAgainst(work.drawing, app.result), texts: (app.result?.others ?? []).map((o) => o.text), unread: withoutNumber(app.result) });
+  const texts = app.result?.others ?? [];
+  return JSON.stringify({ file, doubts, counted, not_in_the_middle: notInTheMiddle, against_unit: isAgainst(work.drawing, app.result), texts: texts.map((o) => o.text), boxes: texts.map((o) => o.box), unread: withoutNumber(app.result) });
 }
 
 function button(text, press) {

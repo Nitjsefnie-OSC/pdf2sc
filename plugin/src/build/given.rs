@@ -92,7 +92,12 @@ fn beside(words: &str, kind: Kind) -> Beside {
     let said = words.to_uppercase();
     let centered = matches!(
         said.as_str(),
-        "CENTERED" | "CENTRED" | "CENTERED AS SHOWN" | "CENTRED AS SHOWN" | AS_DRAWN
+        "CENTERED"
+            | "CENTRED"
+            | "CENTERED AS SHOWN"
+            | "CENTRED AS SHOWN"
+            | "CENTERED AS DRAWN"
+            | "CENTRED AS DRAWN"
     );
     if matches!(kind, Kind::Length | Kind::Diameter) && centered {
         out.centered = Some(words);
@@ -293,6 +298,7 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
             centered,
             other,
         } = beside(d.words.as_deref().unwrap_or(""), d.kind);
+        let centered = centered.or_else(|| d.in_the_middle.then(|| AS_DRAWN.into()));
         let (own, general) = own(d, &file.drawing, factor);
         let mut one = Given {
             value: d.value.unwrap_or(0.0) * if d.kind == Kind::Angle { 1.0 } else { factor },

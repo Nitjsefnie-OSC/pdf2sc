@@ -3,9 +3,11 @@
 
 pub use crate::fields::{New, given};
 use crate::fields::{maybe, nothing};
+use crate::unusable::Unusable;
 use crate::with_picture::{WITH_PICTURE, has_picture, too_large};
 use crate::{rules, short};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
 /// As format/check.js: a larger file is refused before it is read.
 pub const MAX_BYTES: usize = 2 * 1024 * 1024;
@@ -79,6 +81,12 @@ pub struct File {
     /// that was saved: then nobody knows what speaks against its lines. Never in a file.
     #[serde(skip)]
     pub unread: Option<Vec<[[f64; 2]; 2]>>,
+    /// The sizes beside which the sheet says how often they are there, also once, by their numbers. Never in a file.
+    #[serde(skip)]
+    pub counted: BTreeSet<usize>,
+    /// The sizes that were seen on the sheet and left out, because no number or no line was found. Never in a file.
+    #[serde(skip)]
+    pub unusable: Vec<Unusable>,
 }
 
 #[derive(Deserialize)]
@@ -311,6 +319,9 @@ pub struct Dimension {
     #[serde(deserialize_with = "given")]
     pub corrected_from: Option<First>,
     pub confirmed: bool,
+    /// This hole is drawn in the middle, and was put there (assume.rs). No text says it. Never in a file.
+    #[serde(skip)]
+    pub in_the_middle: bool,
 }
 
 /// Why a file is not taken.

@@ -210,6 +210,7 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
         value: main.value,
         tolerance: main.tolerance,
         count: main.count,
+        counted: main.counted,
         others: main.others,
         words: main.words,
         points,

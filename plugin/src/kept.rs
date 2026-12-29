@@ -2,7 +2,7 @@
 //! gives a plugin 64 KiB for that, so only what the table needs is kept, with short keys.
 //! Provenance: original code; the limits are SolidCraft's (docs/plugins.md, user-storage, v0.68.0).
 
-use crate::assume::{AS_DRAWN, is_measured};
+use crate::assume::is_measured;
 use crate::build::chamfers;
 use crate::build::deep::{Said, depth_of};
 use crate::build::plan::{Which, plan_with};
@@ -218,10 +218,10 @@ impl Size {
         tap: Option<&Tap>,
         chamfer: Option<&chamfers::Said>,
     ) -> Self {
-        let (role, general) = (role(&d), whole(&d, drawing));
         // "9 DEEP" at a hole is a size too, though the file has it as a note.
         let depth = drawing.unit.and_then(|u| depth_of(&d, u));
         let deep = depth.is_some();
+        let other_unit = depth.as_ref().is_some_and(|said| said.other_unit);
         if let Some(Said { text, value, .. }) = depth {
             (d.kind, d.about, d.unit) = (Kind::Length, None, drawing.unit);
             (d.text, d.value) = (Some(text), Some(value));
@@ -231,6 +231,17 @@ impl Size {
             (d.kind, d.about, d.unit) = (Kind::Length, None, drawing.unit);
             (d.text, d.value) = (Some(said.text.clone()), Some(said.value));
         }
+        // A thread has limits of its own, so its note gets none.
+        let role = role(&d);
+        let standard = drawing.general_tolerance.as_ref();
+        let standard = standard.and_then(|g| g.standard.as_deref());
+        let general = whole(&d, drawing).map(|found| match standard {
+            _ if other_unit => Whole::None("its note is in another unit than the drawing".into()),
+            Some(iso) if chamfer.is_some() && iso.starts_with("ISO 2768") => Whole::None(format!(
+                "{iso} has a table of its own for chamfers: look it up there"
+            )),
+            _ => found,
+        });
         // So is a thread, at a hole that has no other size.
         let tap = tap.map(|t| {
             (d.kind, d.about, d.unit) = (Kind::Diameter, None, Some(t.unit));
@@ -263,7 +274,6 @@ impl Size {
             beside: d
                 .words
                 .as_ref()
-                .map(|w| w.trim_end_matches(AS_DRAWN).trim_end_matches(", "))
                 .map(|w| short(w, 80))
                 .filter(|w| !w.is_empty()),
             deep,
@@ -345,9 +355,12 @@ impl Kept {
         };
         // The names come later, and need some room too.
         let room = MAX_BYTES.saturating_sub(NAME * kept.sizes.len());
-        for shorter in plans {
+        for mut shorter in plans {
             if serde_json::to_string(&kept).is_ok_and(|t| t.len() <= room) {
                 break;
+            }
+            if let (Part::Can(plan), Part::Can(full)) = (&mut shorter, &kept.part) {
+                plan.leaves_off(full);
             }
             kept.part = shorter;
         }

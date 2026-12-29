@@ -14,11 +14,12 @@ One rule, in Rust, for the importer and the page: [lack.rs](../../plugin/src/bui
 
 Each of these makes it a question again:
 
-- **A text** anywhere on the sheet that says that it is not to scale, or that nobody shall measure on it: `NOT TO SCALE`, `DO NOT SCALE`, `N.T.S.`, `SCALE: NONE`, and the same in the other languages of the sheets that were seen.
+- **A text** anywhere on the sheet that says that it is not to scale, or that nobody shall measure on it: `NOT TO SCALE`, `NOT TO BE SCALED`, `DO NOT MEASURE`, `N.T.S.`, `SCALE: NONE`, and the same in the other languages of the sheets that were seen. Also when the label `SCALE` and its `NONE` are two texts, or when the scale in the title block is `NONE`.
 - **A size that does not fit its lines** in that view. It stands against all three: in a view that is stretched, or that has a piece broken out, what looks even or equal proves nothing either.
 - **Another size.** A size of the drawing always wins, also one for reference. A round with a size of its own keeps it.
-- **A count at the size:** `1X Ø6` is not for all of them.
-- **A dimension line whose number could not be read.** The drawing gives a size there, and only the program does not know it. One that leads to the middle of the view stops the first assumption. One that runs along the view stops all measuring that way, because the place can follow from it.
+- **A count at the size:** `1X Ø6` is not for all of them. The reader says that it read a count, also when that is 1.
+- **A dimension line whose number could not be read,** when it can be about what is missing. The drawing gives a size there, and only the program does not know it. One to the middle of the view stops the first assumption, and one across a round or towards its middle stops the size of that round and of all equal ones. One that runs along the view stops all measuring that way, because the place can follow from it.
+- **A size that was seen and could not be used,** in the same way. One at another place is not about it. One without a line can be about anything of its kind, but a number that is surely larger than the whole view is no place and no round in it. An angle never is.
 - **A file of sizes without its drawing.** It does not say what else stands on the sheet, so nothing is assumed from it.
 
 ## When the scale is sure

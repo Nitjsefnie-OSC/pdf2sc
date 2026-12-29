@@ -1,7 +1,7 @@
 // Which size the part gets when its number is not in the middle of its limits (#57): always the one that is written.
 // Original code.
 
-import { generalAt } from "./general.js";
+import { generalAt, toleranceOf } from "./general.js";
 import { plain, unitSign } from "./values.js";
 
 const SAID = /The part is built with/; // the reader's own words at two limits
@@ -20,4 +20,7 @@ export function asWritten({ value, unit, tolerance: t, role }, hints = []) {
 }
 
 // What stands below a size about its tolerance: the general one of the drawing, and which size the part gets.
-export const below = (d, drawing, hints) => [generalAt(d, drawing), asWritten(d, hints)].filter(Boolean);
+export function below(d, drawing, hints) {
+  const tolerance = d.tolerance ?? toleranceOf(d, drawing)?.tolerance;
+  return [generalAt(d, drawing), asWritten({ ...d, tolerance }, hints)].filter(Boolean);
+}

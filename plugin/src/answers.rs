@@ -80,6 +80,7 @@ pub fn add<'a>(file: &'a mut File, kind: Kind, text: &str) -> &'a mut Dimension 
         other_readings: Vec::new(),
         corrected_from: None,
         confirmed: true,
+        in_the_middle: false,
     };
     let last = file.dimensions.len();
     file.dimensions.push(new);
@@ -102,7 +103,8 @@ fn in_the_middle(file: &mut File) -> Option<Vec<usize>> {
     let can = |d: &Dimension| {
         let kind = d.kind == Kind::Length || d.kind == Kind::Diameter && d.count <= 1.0;
         let said = d.words.as_deref().unwrap_or("").contains(MIDDLE);
-        kind && !said && !d.points.is_empty() && d.role.is_none() && !is_measured(d)
+        let place = !d.points.is_empty() && !is_measured(d);
+        kind && !said && !d.in_the_middle && place && d.role.is_none()
     };
     let all = file.dimensions.iter().enumerate();
     let all: Vec<usize> = all.filter(|(_, d)| can(d)).map(|(i, _)| i).collect();

@@ -8,15 +8,15 @@ use crate::build::Stop;
 use crate::build::lack::{Lack, Lines};
 use crate::build::num::sizes_in;
 use crate::build::plan::{Which, plan_with};
-use crate::fields::New;
 use crate::file::{Dimension, File, Kind, Unit};
 use crate::measure::tidy;
 use crate::neat::{number, places};
 
 /// Who has read a size that no text gives.
 const MEASURED: &str = "measured from the lines";
-/// The word at a hole that is drawn in the middle, and no text says it.
-pub const AS_DRAWN: &str = "CENTERED AS DRAWN";
+/// What stands for the word CENTERED at a hole that was put into the middle without one. No word of a drawing becomes this: those
+/// that the builder takes for CENTERED are in capital letters (given.rs).
+pub const AS_DRAWN: &str = "drawn in the middle";
 
 /// So many things are taken for one part, and no more: nobody would check them all, and the page has to answer soon.
 const MOST: usize = 40;
@@ -31,7 +31,7 @@ enum Before {
     /// Not this size.
     Nothing,
     Count(f64),
-    Words(New<String>),
+    Elsewhere,
 }
 
 /// One thing that the drawing does not say.
@@ -65,7 +65,7 @@ fn measured(file: &mut File, lines: Lines, from: Option<&str>) -> Taken {
     };
     let place = from.map_or(String::new(), |from| format!(", from {from}"));
     let whole = format!(
-        "No text gives this {what}{place}. The lines measure {} \u{b1} {} {sign}, and {taken} {sign} was taken.{times}",
+        "No size was read for this {what}{place}. The lines measure {} \u{b1} {} {sign}, and {taken} {sign} was taken.{times}",
         tidy(value, digits),
         tidy(off, digits),
     );
@@ -86,21 +86,19 @@ fn take(file: &mut File, lack: Lack, from: Option<&str>) -> Option<Taken> {
         Lack::Not(_) => return None,
         Lack::Lines(lines) => measured(file, lines, from),
         Lack::Middle(size) => {
-            let words = &mut file.dimensions[size].words;
-            let said = words.as_deref().filter(|w| !w.is_empty());
-            let now = said.map_or_else(|| AS_DRAWN.into(), |w| format!("{w}, {AS_DRAWN}"));
+            file.dimensions[size].in_the_middle = true;
             Taken {
                 size,
                 ask: "is it in the middle?".into(),
                 whole: "No text says where this hole is. It is drawn in the middle of its view, and was put there.".into(),
-                before: Before::Words(std::mem::replace(words, New::says(now))),
+                before: Before::Elsewhere,
             }
         }
         Lack::Equal(size, many) => Taken {
             size,
             ask: format!("is it for all {many} equal rounds?"),
             whole: format!(
-                "It stands at one of {many} equal rounds, and no text gives the size of the others. It was taken for all of them."
+                "It stands at one of {many} equal rounds, and no size was read at the others. It was taken for all of them."
             ),
             before: Before::Count(std::mem::replace(
                 &mut file.dimensions[size].count,
@@ -155,7 +153,7 @@ pub fn undo(file: &mut File, taken: Vec<Taken>) {
         match t.before {
             Before::Nothing => file.dimensions.truncate(t.size),
             Before::Count(count) => file.dimensions[t.size].count = count,
-            Before::Words(words) => file.dimensions[t.size].words = words,
+            Before::Elsewhere => file.dimensions[t.size].in_the_middle = false,
         }
     }
 }

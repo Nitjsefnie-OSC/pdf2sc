@@ -159,6 +159,9 @@ SHEETS = {
     "mm-title-inch-tolerance": (None, lambda: draw(METRIC, rows=[*LIMIT, ("SCALE", "1:1")])),
     "one-sign": (None, lambda: draw(METRIC, **SMALLER)),
     "no-sign": (None, lambda: draw(THIN, NEUTRAL, **SMALLER)),
+    # What can be mm too, and one text that says it twice.
+    "inch-weak-sign": (None, lambda: draw(THIN, {**DECIMAL, 0.375: "0.375", 0.25: "0.250", 0.5: "0.500"}, **SMALLER)),
+    "inch-one-text-twice": (None, lambda: draw(THIN, {**DECIMAL, 2.5: f"2.500 {PM}.005"}, **SMALLER)),
     "both-named": (None, lambda: draw(METRIC, rows=[("DIMENSIONS IN", "INCHES")], notes=("ALL DIMENSIONS IN MILLIMETERS",))),
     # No size is found.
     "scan": (None, scan),

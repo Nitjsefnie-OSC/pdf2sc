@@ -22,6 +22,7 @@ ROOT = HERE.parents[2]
 sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings"), str(ROOT / "tools/roundtrip"), str(HERE)]
 import flat  # noqa: E402
 import shop  # noqa: E402
+from assumed import assumes  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
 from no_part import is_refused  # noqa: E402
 from only_end import goes_through, without_unit  # noqa: E402
@@ -331,7 +332,7 @@ def the_unit_is_chosen(host, truth):
     for name, unit, right, times, against in (
         ("one-sign", "Millimeters", metric, 1, False), ("one-sign", "Inches", metric, INCH, True),
         ("both-named", "Millimeters", metric, 1, True), ("both-named", "Inches", metric, INCH, True),
-        ("inch-numbers-mm-lines", "Inches", thin, 1, True), ("no-sign", "Inches", None, 1, False),
+        ("inch-numbers-mm-lines", "Inches", thin, 1, True), ("no-sign", "Inches", None, 1, True),
         ("forms-fractions", "Inches", thin, 1, False), ("forms-fractions", "Millimeters", thin, 1 / INCH, True),
         ("mm-by-title-alone", "Inches", metric, INCH, True),
         ("inch-by-title-alone", "Millimeters", truth["inch-by-title-alone"], 1 / INCH, True),
@@ -384,6 +385,7 @@ def main(package, scratch, cli="solidcraft-cli"):
             is_refused(host, name, ROOT / "tests" / name, why, MEASURE, LIST)
     typed_answers(host, scratch)
     goes_through(host, scratch, MEASURE, LIST)
+    assumes(host, scratch, MEASURE)
     depth_and_thickness(host, scratch)
     saved_sizes(host)
     saved_flat_plate(host, scratch)

@@ -9,8 +9,9 @@ use pdf2sc_plugin::assume::{Taken, assume};
 use pdf2sc_plugin::build::Stop;
 use pdf2sc_plugin::build::plan::{Which, plan_with};
 use pdf2sc_plugin::comment::mark;
-use pdf2sc_plugin::file::{File, read};
+use pdf2sc_plugin::file::{File, Kind, read};
 use pdf2sc_plugin::kept::Kept;
+use pdf2sc_plugin::unusable::Unusable;
 use serde_json::{Value, json};
 
 const X: f64 = 100.0;
@@ -307,11 +308,44 @@ fn a_dimension_line_there_whose_number_was_not_read_is_a_question() {
     let mut file = seen(&one_missing().file());
     file.unread = Some(vec![[[X, 130.0], [X + 240.0, 130.0]]]);
     says(file, "could not be read");
+    // One from beside the view to this place.
+    let mut file = seen(&one_missing().file());
+    file.unread = Some(vec![[[X - 30.0, 130.0], [X + 90.0, 130.0]]]);
+    says(file, "could not be read");
     // One that runs the other way, or beside the view, says nothing about it.
     let mut file = seen(&one_missing().file());
     let beside = [[X + 340.0, 130.0], [X + 370.0, 130.0]];
     file.unread = Some(vec![[[60.0, Y], [60.0, Y + 120.0]], beside]);
     assert_eq!(assume(&mut file, true).unwrap().len(), 1);
+}
+
+#[test]
+fn a_size_that_was_seen_and_could_not_be_used_is_a_question() {
+    let with = |kind: Kind, value: Option<f64>, points: &[[f64; 2]]| {
+        let mut file = seen(&one_missing().file());
+        file.unusable.push(Unusable {
+            kind,
+            text: "3O".into(),
+            value,
+            points: points.to_vec(),
+        });
+        file
+    };
+    let to_the_hole = [[X, 130.0], [X + 90.0, 130.0]];
+    let words = "the size \"3O\" can be about this, and it could not be used";
+    says(with(Kind::Length, None, &to_the_hole), words);
+    // Nobody knows where it is, and it is no longer than the view.
+    says(with(Kind::Length, Some(31.0), &[]), words);
+    // One that runs the other way, one of another kind, and one that is longer than the whole view.
+    let up = [[60.0, Y], [60.0, Y + 40.0]];
+    for file in [
+        with(Kind::Length, None, &up),
+        with(Kind::Diameter, None, &[]),
+        with(Kind::Length, Some(500.0), &[]),
+    ] {
+        let mut file = file;
+        assert_eq!(assume(&mut file, true).unwrap().len(), 1);
+    }
 }
 
 #[test]

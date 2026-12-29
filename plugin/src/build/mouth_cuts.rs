@@ -1,12 +1,12 @@
 //! Cuts the chamfers around the mouths of holes (mouths.rs) from the part: each is a circle on the face, cut in as deep as the
-//! chamfer is long, with sides that lean inwards.
+//! chamfer is long, with sides that lean inwards. And where a hole begins, and whether its wide end has the hole in it.
 //! Provenance: original code.
 
 use super::corners::{Side, spot};
 use super::floors::face_of;
 use super::mouths::Mouth;
 use super::num::Num;
-use super::page::{dist, near};
+use super::page::{Arc, dist, near};
 use super::places::Round;
 use super::prism::Prism;
 use super::sides::toward;
@@ -27,6 +27,17 @@ impl Prism<'_> {
             None => end.clone(),
         };
         Ok([top, end])
+    }
+
+    /// The wide end of a counterbore has the hole in it.
+    pub fn has_inner(&self, view: usize, round: &Round) -> Res<()> {
+        let (given, arc) = (&self.solver.sizes[round.given], &round.arc);
+        let inner =
+            |c: &Arc| c.whole() && c.radius < arc.radius - 0.5 && dist(c.centre, arc.centre) < 1.0;
+        if given.wider && !self.solver.views[view].arcs.iter().any(inner) {
+            return Err(stop("a counterbore without the hole in it", &given.name()));
+        }
+        Ok(())
     }
 
     /// Cuts the chamfers around the mouths of the holes.

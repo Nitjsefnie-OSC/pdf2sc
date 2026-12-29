@@ -2,6 +2,7 @@
 //! the lines of a size. They are counted and told before and after the part is built.
 //! Provenance: original code; the distances are those of our own drawings (tools/roundtrip/sheet.py).
 
+use super::letters::{LETTERS, letters_in};
 use super::look_thread::Threaded;
 use super::one_width::LOOSE;
 use super::page::{Arc, Group, Line, P, View, circle, dist, near, outlines};
@@ -142,7 +143,8 @@ pub fn other_lines(
     threads: &[&Threaded],
     hatched: bool,
 ) -> usize {
-    let others = || groups.iter().filter(|g| !g.dash && g.width != width);
+    let is_other = |g: &&Group| !g.dash && g.width != width && g.width != LETTERS;
+    let others = || groups.iter().filter(is_other);
     let [wide, high] = v.size();
     let short = SHORT.min(SHARE * wide.min(high));
     let counts = |(loose, l): &(bool, &Line)| {
@@ -210,7 +212,7 @@ pub fn passed_over(
     cut: Option<usize>,
 ) -> Res<Vec<String>> {
     let width = outlines(groups, sizes)?.width;
-    let what = if groups.iter().any(|g| !g.dash && g.width == LOOSE) {
+    let what = if groups.iter().any(|g| !g.dash && g.width < 0.0) {
         "apart from its closed outlines"
     } else {
         "in another width than its edges"
@@ -219,11 +221,12 @@ pub fn passed_over(
     for (i, v) in views.iter().enumerate() {
         let its: Vec<&Threaded> = threads.iter().filter(|t| t.view == i).collect();
         let hatched = cut == Some(i);
-        let (many, if_so) = match other_lines((groups, width), v, sizes, &its, hatched) {
-            0 => continue,
-            1 => ("1 line".to_string(), "it is an edge"),
-            n => (format!("{n} lines"), "they are edges"),
-        };
+        let (many, if_so) =
+            match other_lines((groups, width), v, sizes, &its, hatched) + letters_in(groups, v) {
+                0 => continue,
+                1 => ("1 line".to_string(), "it is an edge"),
+                n => (format!("{n} lines"), "they are edges"),
+            };
         out.push(format!(
             "{many} inside of {}, {what} (if {if_so}, this is not the whole part)",
             v.called()

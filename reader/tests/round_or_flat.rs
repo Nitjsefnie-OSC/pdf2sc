@@ -67,17 +67,13 @@ fn a_square_end_keeps_the_length() {
     is_length(one(&view(&more), "30"));
 }
 
-/// Thousands of lines at one place, and many sizes across them: a clear refusal, and soon.
+/// Thousands of lines within one view: a clear refusal, and soon.
 #[test]
 fn a_page_that_is_too_much_work_has_a_refusal() {
-    let mut content = String::new();
-    for i in 0..60 {
-        content += &length("30", 100.0, 240.0 + f64::from(i), 60.0);
-    }
+    let mut content = length("30", 100.0, 240.0, 60.0) + &block(100.0, 110.0, 60.0, 100.0);
     for i in 0..8_000 {
-        let off = f64::from(i) * 1e-5;
-        let (a, b) = (100.0 + off, 160.0 - off);
-        content += &format!("{a:.5} 110 m {a:.5} 210 l S {b:.5} 110 m {b:.5} 210 l S\n");
+        let x = 105.0 + f64::from(i) * 0.006;
+        content += &format!("{x:.3} 115 m {x:.3} 205 l S\n");
     }
     let page = with(&content).read().unwrap();
     assert!(matches!(page.sizes(), Err(Refusal::Crowded)));

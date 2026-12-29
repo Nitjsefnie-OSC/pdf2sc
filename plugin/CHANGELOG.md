@@ -49,6 +49,7 @@ The part of a version is also the text of its release. Before a version is tagge
 - Needs SolidCraft 0.76.0 or newer.
 - An angle that the lengths of the drawing say too stops no part any more ([#148](https://github.com/mkinney/pdf2sc/issues/148)). It is compared with them: when it says something else there is no part, and the angle is named.
 - A word inside of a view that is drawn as lines, as thick as the edges, stops no part any more ([#148](https://github.com/mkinney/pdf2sc/issues/148)). It is not built, and its lines are named.
+- A round part that is seen from its side, with a number that has no diameter sign, is no longer taken for a flat one in silence ([#301](https://github.com/mkinney/pdf2sc/issues/301)). When the drawing shows that it is round, by its centre line and a round just as wide in line with it, the number is a diameter. When it shows less, the size asks: is it a length or a diameter? One case is left: a plain cylinder in one view, without a centre line and without a word such as `TURN`, still looks like a flat part.
 
 ## 0.1.0 - 2026-12-27
 

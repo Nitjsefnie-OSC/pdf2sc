@@ -15,6 +15,8 @@ pub struct Arrow {
     pub way: Point,
     pub long: f64,
     pub wide: f64,
+    /// How thick its line is.
+    line: f64,
     /// It ends at a line that crosses there.
     stop: bool,
     fit: f64,
@@ -156,7 +158,7 @@ impl Look<'_> {
             let at = front as f64;
             // A blunt tip ends where its ink does, or at the line that it touches.
             let touched = self.crossings.iter().copied().find(|c| {
-                front as f64 != back && (c - at).abs() < 0.5 * cap && (c - at) * (r.zero - at) > 0.0
+                front as f64 != back && (c - at).abs() < cap && (c - at) * (r.zero - at) > 0.0
             });
             let blunt = (r.zero - at).abs() > 0.3 * cap
                 && self.p.out[front].abs() > self.plain + 0.16 * cap;
@@ -181,6 +183,7 @@ impl Look<'_> {
             way: if r.slope > 0.0 { way.map(|v| -v) } else { way },
             long: size,
             wide: most,
+            line: self.plain,
             stop: stop.is_some(),
             fit: r.fit,
             s,
@@ -242,10 +245,10 @@ impl Look<'_> {
 /// The arrows of one line.
 fn on_line(ink: &Ink, ends: [Point; 2], cap: f64) -> Vec<Arrow> {
     let p = profile(ink, ends, (0.3 * cap).round(), 1.65 * cap);
-    let mut thin: Vec<f64> = p.out.iter().copied().collect();
+    let mut thin: Vec<f64> = p.out.iter().map(|v| v.abs()).collect();
     thin.retain(|v| *v > 0.0 && *v < 0.5 * cap);
     thin.sort_by(f64::total_cmp);
-    let plain = thin.get(thin.len() / 2).copied().unwrap_or(1.0);
+    let plain = thin.get(thin.len() / 5).copied().unwrap_or(1.0);
     let tall = 1.6 * cap;
     let (mut crossings, mut heaps) = (Vec::new(), Vec::new());
     let (mut run, mut high): (Option<usize>, Option<usize>) = (None, None);
@@ -281,7 +284,8 @@ fn on_line(ink: &Ink, ends: [Point; 2], cap: f64) -> Vec<Arrow> {
         look.open();
     }
     // Of two at one tip the better one stays.
-    let all = look.found;
+    let mut all = look.found;
+    all.retain(|a| a.ends(ink, cap));
     let better = |a: &Arrow, o: &Arrow| {
         (o.s - a.s).abs() < 0.2 * cap
             && dot(o.way, a.way) > 0.0
@@ -363,6 +367,25 @@ pub fn arrows_on_bows(ink: &Ink, bows: &mut [Bow], cap: f64) -> Vec<Arrow> {
 }
 
 impl Arrow {
+    /// Behind an arrow there is only its line. Where a line touches a circle the ink grows in the same way, but then both go on.
+    fn ends(&self, ink: &Ink, cap: f64) -> bool {
+        let half = self.wide / 2.0;
+        let (mut seen, mut full) = (0, 0);
+        for k in 0..6 {
+            let back = self.long + cap * (0.12 + 0.05 * f64::from(k));
+            for side in [-1.0, 1.0] {
+                for share in [0.7, 1.0, 1.3] {
+                    let out = side * (half * share).max(self.line / 2.0 + 1.5);
+                    let [x, y] = [0, 1].map(|i| self.tip[i] - self.way[i] * back);
+                    seen += 1;
+                    let is = ink.is(x - self.way[1] * out, y + self.way[0] * out);
+                    full += usize::from(is);
+                }
+            }
+        }
+        4 * full < seen
+    }
+
     /// It as a filled shape with three corners, as a CAD program would draw it.
     pub fn corners(&self) -> Vec<Point> {
         let half = self.wide.min(self.long / 1.6) / 2.0;

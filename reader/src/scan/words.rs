@@ -69,8 +69,14 @@ pub fn letter_height(list: &[Piece]) -> Option<f64> {
 fn role_of(p: &Piece, cap: f64) -> Option<Role> {
     let (w, h) = (p.wide() as f64, p.high() as f64);
     let (long, short) = (w.max(h), w.min(h));
-    if long > 1.75 * cap || p.n < 4 {
+    if p.n < 4 {
         return None;
+    }
+    if long > 1.75 * cap {
+        // Letters that touch are one piece, as high as a letter.
+        let row = (0.8..1.3).contains(&(short / cap)) && long < 6.0 * cap;
+        let share = p.n as f64 / (w * h);
+        return (row && (0.22..0.6).contains(&share)).then_some(Role::Letter);
     }
     if long < 0.55 * cap {
         return Some(Role::Small);
@@ -174,9 +180,14 @@ fn rows_of(items: &[Item], cap: f64, up: bool) -> Vec<Vec<Item>> {
 }
 
 /// Does this row look like letters that stand (more than 0) or like letters on their side (less than 0)?
-fn standing<'a>(list: impl Iterator<Item = &'a Item>) -> f64 {
+fn standing<'a>(list: impl Iterator<Item = &'a Item>, cap: f64) -> f64 {
     list.map(|i| {
         let (w, h) = (i.p.wide() as f64, i.p.high() as f64);
+        let (long, short) = (w.max(h), w.min(h));
+        // Letters that touch lie along their row.
+        if (0.85..1.3).contains(&(short / cap)) && long > 1.15 * short {
+            return (w - h).signum();
+        }
         ((h - w) / h.max(w) * 2.0).clamp(-1.0, 1.0)
     })
     .sum()
@@ -252,7 +263,7 @@ impl Words {
                 }
                 // 8 over 8 on its side is no fraction: the letters have to stand the same way as the bar lies.
                 let way = if up { -1.0 } else { 1.0 };
-                if standing(f.above.iter().chain(&f.below)) * way <= 0.0 {
+                if standing(f.above.iter().chain(&f.below), cap) * way <= 0.0 {
                     continue;
                 }
                 self.take(&f.above, up);
@@ -290,7 +301,7 @@ pub fn words_of(list: &[Piece], cap: f64) -> Words {
         let row = &both[up][of[up][&id]];
         let big = || row.iter().filter(|i| i.role != Role::Small);
         let way = if up == 1 { -1.0 } else { 1.0 };
-        big().count() as f64 + way * standing(big())
+        big().count() as f64 + way * standing(big(), cap)
     };
     let mut seen = HashSet::new();
     // From the largest pieces on, so that a point goes to the row of its number.

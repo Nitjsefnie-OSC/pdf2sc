@@ -3,7 +3,7 @@
 //! Provenance: original code. Least squares with sums that are added up once, so that each part of a run is fitted in one step.
 
 use super::fit::Circle;
-use crate::shapes::{Point, distance};
+use crate::shapes::Point;
 
 /// A part of a run: which of its places, and the circle when it is round.
 #[derive(Clone, Copy, Debug)]
@@ -189,11 +189,6 @@ fn settle(run: &Run, parts: &mut [Part]) {
     for p in parts.iter_mut().filter(|p| p.round.is_some()) {
         p.round = run.circle(p.from, p.to).and_then(|f| f.round);
     }
-}
-
-/// How long the way over these places is.
-pub fn length(points: &[Point]) -> f64 {
-    points.windows(2).map(|p| distance(p[0], p[1])).sum()
 }
 
 #[cfg(test)]

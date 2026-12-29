@@ -1,26 +1,38 @@
 //! Reads a drawing that is only a picture: a screenshot, a scan or a saved PNG, JPEG or WebP. It finds the lines, circles, arrows and
 //! letters, and gives them to the rules for the sizes as if a program had drawn them. No size from here is ever sure.
-//! Provenance: port of `web/page/scan.js` and what it uses, of this repository.
+//! Provenance: port of `web/page/scan.js` and what it uses, of this repository. The letters are read by a net of our own.
 
 mod arrows;
 mod fit;
 mod grey;
 mod lines;
+mod meet;
+mod net;
 mod open;
+mod pens;
 mod shade;
+mod sheet;
+mod signs;
 mod split;
+#[doc(hidden)]
+pub mod teach;
+mod text;
 mod thin;
+mod tidy;
 mod words;
 
 pub use open::{Format, format_of};
+pub use sheet::Doubtful;
 
-use crate::Refusal;
-use grey::Grey;
+use crate::{Page, Refusal};
+use grey::{Grey, Ink, Pieces};
 
 /// Pixels: letters are made at least this high before they are looked at.
 const CAP: f64 = 24.0;
 /// Pixels of the picture as it came: so far a pale line is seen beside a black one.
 const REACH: usize = 3;
+/// Heights of a capital: no stroke of a letter is so long.
+const LINE: f64 = 1.7;
 const MOST_PIXELS: f64 = 12.5e6;
 
 /// A picture that is open.
@@ -30,19 +42,6 @@ pub struct Shot {
     pub dark: bool,
 }
 
-/// What was found on it, in its own pixels.
-#[doc(hidden)]
-pub struct Seen {
-    pub scale: f64,
-    pub size: [usize; 2],
-    pub cap: f64,
-    pub lines: Vec<([[f64; 2]; 2], Option<f64>)>,
-    pub bows: Vec<([f64; 2], f64, f64, f64, Option<f64>)>,
-    pub arrows: Vec<Vec<[f64; 2]>>,
-    pub words: Vec<[usize; 4]>,
-    pub shaded: Vec<[usize; 4]>,
-}
-
 impl Shot {
     pub fn open(bytes: &[u8]) -> Result<Self, Refusal> {
         let format = format_of(bytes).ok_or(Refusal::BadPicture)?;
@@ -50,58 +49,102 @@ impl Shot {
         Ok(Self { pic, dark })
     }
 
-    #[doc(hidden)]
-    pub fn look(&self) -> Result<Seen, Refusal> {
+    /// How many pixels wide and high it is, and each in grey, row by row: dark lines on light paper.
+    pub fn picture(&self) -> ([usize; 2], &[u8]) {
+        ([self.pic.w, self.pic.h], &self.pic.g)
+    }
+
+    /// The page as the rules for the sizes know it, in points, and how many of them a pixel of the picture is.
+    pub fn read(&self) -> Result<(Page, f64), Refusal> {
         let paper = self.pic.paper().ok_or(Refusal::Photo)?;
         let ink = self.pic.ink(paper, REACH);
         let all = ink.pieces().ok_or(Refusal::TooMuch)?;
         let seen = words::letter_height(&all.list).ok_or(Refusal::Photo)?;
         let most = (MOST_PIXELS / self.pic.g.len() as f64).sqrt();
         let k = (CAP / seen).min(3.0).min(most).max(1.0);
-        let large;
-        let (pic, mut ink, mut all) = if k > 1.05 {
+        let page = if k > 1.05 {
             drop((ink, all));
-            large = self.pic.enlarged(k);
+            let large = self.pic.enlarged(k);
             let ink = large.ink(paper, (REACH as f64 * k).round() as usize);
             let all = ink.pieces().ok_or(Refusal::TooMuch)?;
-            (&large, ink, all)
+            traced(&large, ink, all, paper)?.page()
         } else {
-            (&self.pic, ink, all)
+            traced(&self.pic, ink, all, paper)?.page()
         };
-        let cap = words::letter_height(&all.list).ok_or(Refusal::Photo)?;
-        let shaded = shade::unshaded(pic, &mut ink, &mut all, cap);
-        let words = words::words_of(&all.list, cap);
-        let thin = thin::thinned(&ink, |i| !words.taken.contains(&all.id[i]));
-        let sight = lines::Sight {
-            pic,
-            ink: &ink,
-            paper: f64::from(paper),
-            cap,
-        };
-        let mut found = sight.lines_of(&thin.chains()).ok_or(Refusal::TooMuch)?;
-        let mut arrows = arrows::arrows_on(&ink, &mut found.strokes, &found.bows, cap);
-        arrows.extend(arrows::arrows_on_bows(&ink, &mut found.bows, cap));
-        Ok(Seen {
-            scale: pic.w as f64 / self.pic.w as f64,
-            size: [pic.w, pic.h],
-            cap,
-            lines: found
-                .strokes
-                .iter()
-                .map(|s| ([s.a, s.b], s.weight))
-                .collect(),
-            bows: found
-                .bows
-                .iter()
-                .map(|b| (b.circle.centre, b.circle.radius, b.from, b.sweep, b.weight))
-                .collect(),
-            arrows: arrows.iter().map(arrows::Arrow::corners).collect(),
-            words: words
-                .words
-                .iter()
-                .map(|w| [w.x0, w.y0, w.x1, w.y1])
-                .collect(),
-            shaded,
-        })
+        let points = page.width / self.pic.w as f64;
+        Ok((page, points))
     }
+}
+
+fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet::Trace, Refusal> {
+    let cap = words::letter_height(&all.list).ok_or(Refusal::Photo)?;
+    let shaded = shade::unshaded(pic, &mut ink, &mut all, cap);
+    let all = letters(&ink, all, cap).ok_or(Refusal::TooMuch)?;
+    let mut words = words::words_of(&all.list, cap);
+    let view = signs::Sheet {
+        pic,
+        id: &all.id,
+        paper,
+    };
+    let reader = text::Reader::new().ok_or(Refusal::BadPicture)?;
+    let mut said = Vec::new();
+    for w in &words.words {
+        let own = reader.read(&view, w, cap);
+        // What says nothing was lines.
+        for p in &w.items {
+            if !own.as_ref().is_some_and(|s| s.ids.contains(&p.id)) {
+                words.taken.remove(&p.id);
+            }
+        }
+        said.extend(own);
+    }
+    let thin = thin::thinned(&ink, |i| !words.taken.contains(&all.id[i]));
+    drop(all);
+    let sight = lines::Sight {
+        pic,
+        ink: &ink,
+        paper: f64::from(paper),
+        cap,
+    };
+    let mut found = sight.lines_of(&thin.chains()).ok_or(Refusal::TooMuch)?;
+    let mut arrows = arrows::arrows_on(&ink, &mut found.strokes, &found.bows, cap);
+    arrows.extend(arrows::arrows_on_bows(&ink, &mut found.bows, cap));
+    let slack = tidy::Slack::of(cap);
+    tidy::levelled(&mut found, &slack);
+    tidy::cornered(&mut found.strokes, &slack);
+    meet::joined(&mut found, &slack);
+    tidy::to_circles(&mut found.strokes, &found.bows, &slack);
+    tidy::tipped(&mut arrows, &found.strokes, &slack);
+    let pens = pens::Pens::of(&found);
+    Ok(sheet::Trace {
+        size: [pic.w, pic.h],
+        cap,
+        lines: pens::drawn(&found.strokes, &pens, cap),
+        bows: found.bows,
+        arrows,
+        said,
+        pens,
+        shaded,
+    })
+}
+
+/// The pieces that can be letters. A number that touches its line stands free when the long lines are out; of what is cut so, only
+/// pieces as large as a letter are taken, as the rest are ends of lines.
+fn letters(ink: &Ink, whole: Pieces, cap: f64) -> Option<Pieces> {
+    let mut cut = ink.without_lines((LINE * cap) as usize).pieces()?;
+    let mut from = vec![0_u16; cut.list.len() + 1];
+    for (own, old) in cut.id.iter().zip(&whole.id) {
+        from[usize::from(*own)] = *old;
+    }
+    cut.list.retain(|p| {
+        let old = usize::from(from[usize::from(p.id)]).checked_sub(1);
+        let same = old
+            .and_then(|k| whole.list.get(k))
+            .is_some_and(|o| o.n == p.n);
+        let [w, h] = [p.wide(), p.high()].map(|n| n as f64 / cap);
+        let is_letter = |v: f64| (0.8..1.25).contains(&v);
+        // A point is small.
+        same || w.max(h) < 0.3 || is_letter(w.max(h)) || is_letter(w.min(h))
+    });
+    Some(cut)
 }

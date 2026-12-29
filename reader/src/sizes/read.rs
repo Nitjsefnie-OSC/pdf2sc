@@ -22,6 +22,7 @@ use super::letters::{strange, tidy, upper};
 use super::notes::in_lists;
 use super::own::of_sheet;
 use super::pairs::pairs_of;
+use super::pictured::{is_loose, unclear};
 use super::places::{Placed, at_lines, in_views, place};
 use super::reading::{Reading, Sort};
 use super::run::{Run, runs_of};
@@ -313,6 +314,7 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         counts,
     };
     let (mut sizes, mut at, mut notes) = (Vec::new(), Vec::new(), Vec::new());
+    let mut loose = Vec::new();
     for (item, got) in items.iter().zip(&got) {
         let reads = [&item.main].into_iter().chain(&item.more);
         notes.extend(reads.filter_map(|read| note(read, &item.run)));
@@ -329,14 +331,27 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         if page.font_missing {
             size.doubts.push(Doubt::FontMissing);
         }
+        if let Some(signs) = &page.scanned {
+            if is_loose(size.points.len(), &size.text) {
+                loose.push(item.id);
+                continue;
+            }
+            unclear(&mut size, signs);
+        }
         let odd = |w: &&String| !is_harmless(w);
         if size.doubts.is_empty()
             && let Some(word) = size.words.iter().find(odd)
         {
             size.doubts.push(Doubt::Among(word.clone()));
         }
+        if page.scanned.is_some() {
+            size.doubts.push(Doubt::Picture);
+        }
         sizes.push(size);
         at.push(round_at);
+    }
+    for i in loose {
+        sheet.others[i] = Some(Why::Note);
     }
     count_circles(&mut sizes, &at, &drawn.circles);
     order(&mut sizes);

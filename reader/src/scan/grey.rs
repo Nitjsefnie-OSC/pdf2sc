@@ -198,6 +198,30 @@ impl Ink {
         (-1..=1).any(|j| (-1..=1).any(|i| self.is(x + f64::from(i), y + f64::from(j))))
     }
 
+    /// The same ink without the level and upright lines that are longer than this: a number that touches its line stands free then.
+    pub fn without_lines(&self, long: usize) -> Ink {
+        let mut b = self.b.clone();
+        let mut clear = |start: usize, step: usize, n: usize| {
+            let mut from = 0;
+            for k in 0..=n {
+                if k < n && self.b[start + k * step] == 1 {
+                    continue;
+                }
+                if k - from >= long {
+                    (from..k).for_each(|i| b[start + i * step] = 0);
+                }
+                from = k + 1;
+            }
+        };
+        (0..self.h).for_each(|y| clear(y * self.w, 1, self.w));
+        (0..self.w).for_each(|x| clear(x, self.w, self.h));
+        Ink {
+            w: self.w,
+            h: self.h,
+            b,
+        }
+    }
+
     /// `None`: far too many.
     pub fn pieces(&self) -> Option<Pieces> {
         let w = self.w as isize;

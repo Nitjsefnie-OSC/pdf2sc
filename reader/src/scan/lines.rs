@@ -4,7 +4,7 @@
 
 use super::fit::{Circle, Sums, cross, dot, minus};
 use super::grey::{Grey, Ink};
-use super::split::{length, split};
+use super::split::split;
 use super::thin::Chain;
 use crate::shapes::{Point, distance};
 use std::f64::consts::TAU;
@@ -29,14 +29,16 @@ pub struct Bow {
     pub from: f64,
     pub sweep: f64,
     pub weight: Option<f64>,
-    /// Its pixels are only a part of it: it is broken, or other lines run over it.
-    pub broken: bool,
-    points: Vec<Point>,
 }
 
 impl Stroke {
     pub fn long(&self) -> f64 {
         distance(self.a, self.b)
+    }
+
+    /// The middle of all its pixels.
+    pub fn middle(&self) -> Point {
+        self.sums.line().0
     }
 
     pub fn way(&self) -> Point {
@@ -166,7 +168,7 @@ impl Sight<'_> {
         if straight.len() + round.len() > 3 * MOST {
             return None;
         }
-        let bows = self.rounded(round);
+        let mut bows = self.rounded(round);
         let slip = self.slip();
         let lies = |p: &[Point]| {
             let some = [p[0], p[p.len() / 2], p[p.len() - 1]];
@@ -198,6 +200,7 @@ impl Sight<'_> {
                 break;
             }
         }
+        absorbed(&mut strokes, &mut bows, slip);
         strokes.retain(|s| s.long() > 0.2 * cap);
         for s in &mut strokes {
             s.weight = self.weigh_line(s.a, s.b).or(s.weight);
@@ -256,8 +259,6 @@ impl Sight<'_> {
                 from: 0.0,
                 sweep: TAU,
                 weight,
-                broken: false,
-                points,
             });
         }
         // The part of the circle that its own points cover, without its largest gap.
@@ -280,8 +281,6 @@ impl Sight<'_> {
             from,
             sweep,
             weight,
-            broken: many < 0.8 * long,
-            points,
         })
     }
 }
@@ -360,9 +359,45 @@ fn joined(mut all: Vec<Stroke>, slip: f64, gap: f64) -> Vec<Stroke> {
     out.collect()
 }
 
-impl Bow {
-    /// How many pixels of it were found.
-    pub fn drawn(&self) -> f64 {
-        length(&self.points).min(self.points.len() as f64 * 1.5)
+/// Short straight pieces that lie on the circle of an arc, right at its end, are more of it: where other lines touch it, it falls
+/// into pieces that are too short to be round.
+fn absorbed(strokes: &mut Vec<Stroke>, bows: &mut [Bow], slip: f64) {
+    for b in bows.iter_mut().filter(|b| !b.is_whole()) {
+        loop {
+            let near = |s: &Stroke| {
+                let c = &b.circle;
+                let middle = [0, 1].map(|k| (s.a[k] + s.b[k]) / 2.0);
+                let on = c.worst(&[s.a, middle, s.b]) < slip && s.long() < 1.2 * c.radius;
+                if !on || !alike(s.weight, b.weight) {
+                    return None;
+                }
+                // From the start of the arc on, once around.
+                let turn = |p: Point| (c.angle(p) - b.from).rem_euclid(TAU);
+                let (p, q) = (turn(s.a), turn(s.b));
+                let (low, high) = (p.min(q), p.max(q));
+                let gap = 3.0 * slip / c.radius;
+                if high - low > 3.0 {
+                    return None;
+                }
+                if low <= b.sweep + gap {
+                    return Some([0.0, b.sweep.max(high)]);
+                }
+                (high >= TAU - gap).then_some([TAU - low, b.sweep])
+            };
+            let Some((k, [before, after])) = strokes
+                .iter()
+                .enumerate()
+                .find_map(|(k, s)| Some((k, near(s)?)))
+            else {
+                break;
+            };
+            strokes.remove(k);
+            b.from -= before;
+            b.sweep = before + after;
+            if b.sweep > TAU - 6.0 * slip / b.circle.radius {
+                b.sweep = TAU;
+                break;
+            }
+        }
     }
 }

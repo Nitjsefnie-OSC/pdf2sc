@@ -502,12 +502,14 @@ dependencies = [
 name = "pdf2sc-reader"
 version = "0.1.0"
 dependencies = [
+ "ab_glyph_rasterizer",
  "flate2",
  "hayro",
  "hayro-interpret",
  "image-webp",
  "png",
  "serde_json",
+ "skrifa 0.50.0",
  "zune-jpeg",
 ]
 

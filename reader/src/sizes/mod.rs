@@ -48,6 +48,7 @@ mod pairs;
 mod parts;
 mod pattern;
 mod phrases;
+mod pictured;
 mod places;
 mod projection;
 mod read;

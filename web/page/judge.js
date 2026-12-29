@@ -14,6 +14,17 @@ export const HAND = 0.002; // of the page's longer side: how well a hand sets a 
 export const READER = "pdf2sc text reader";
 const SCANNED = "pdf2sc scan reader"; // its sizes are not sure by any number
 export const fromScan = ({ read_by: by }) => by?.who === "reader" && Boolean(by.name?.startsWith(SCANNED));
+// A size that no text gives, as the person let the page take it (make-ask.js). The name is that of plugin/src/assume.rs.
+export const MEASURED = "measured from the lines";
+// The sentence of the rules about such a size: what the lines measure, and what was taken for it. By the key of the size, and
+// only as long as its number is that one. The file of the work has no place for it: opened again, it says only that it was measured.
+const measuredAs = new Map();
+export const keepMeasured = ({ key, value, unit }, whole) => measuredAs.set(key, { value, unit, whole });
+export function ofMeasured({ key, value, unit }) {
+  const said = measuredAs.get(key);
+  return said && said.value === value && said.unit === unit ? said.whole : "No text gives this size, it was measured from the lines.";
+}
+const inside = (sentence) => `${sentence[0].toLowerCase()}${sentence.slice(1).replace(/\.$/, "")}`;
 const SURE = 0.8; // below this a reading is in doubt
 const DRAWN = { share: 0.01, points: 1.2 };
 
@@ -60,7 +71,7 @@ export function flags(d, drawing) {
   if (!d.confirmed && d.kind !== "note" && !d.points.length && d.value !== null) out.push({ flag: "unjoined", sign: "!", text: "Not joined to a line of the drawing" });
   const read = d.read_by.who === "reader" && !d.confirmed && d.confidence !== null; // then its own number says how sure it is
   if (d.doubtful && !read) out.push({ flag: "doubtful", sign: "?", text: "Not sure" });
-  if (!d.confirmed && !fromScan(d)) out.push({ flag: "unconfirmed", sign: "i", text: read ? `Read by a program, ${Math.round(100 * d.confidence)} % sure, not confirmed` : d.read_by.who === "person" ? "Not confirmed" : `Read by ${d.read_by.name ?? "a program"}, not confirmed` });
+  if (!d.confirmed && !fromScan(d)) out.push({ flag: "unconfirmed", sign: "i", text: read ? `Read by a program, ${Math.round(100 * d.confidence)} % sure, not confirmed` : d.read_by.who === "person" ? "Not confirmed" : d.read_by.name === MEASURED ? "Measured from the lines, not confirmed" : `Read by ${d.read_by.name ?? "a program"}, not confirmed` });
   if (agrees(d, drawing) === false) {
     out.push({ flag: "differs", sign: "≠", text: `Does not fit: measures ${plain(measure(d, drawing), 2)}${unitSign(d.unit)}` });
   }
@@ -95,7 +106,8 @@ export function doubt(d, drawing, reading) {
   if (reading?.asks?.has(d)) return { flag: "unsure", sign: "?", text: "Not sure: the page now reads something else here" };
   if (own || d.confirmed) return own ?? null;
   const size = d.kind !== "note";
-  const why = d.read_by.who === "person" ? "you marked it, but nobody has confirmed it on this drawing"
+  const why = d.read_by.name === MEASURED ? inside(ofMeasured(d))
+    : d.read_by.who === "person" ? "you marked it, but nobody has confirmed it on this drawing"
     : d.doubtful || !(d.confidence >= SURE) ? "it is hard to read, or something speaks against it"
     : d.other_readings.length ? "it can be read in more than one way"
     : size && [d.words, d.name].some((w) => w && !HARMLESS.test(w)) ? "what stands beside it can change what it means"

@@ -5,17 +5,17 @@
 import { write } from "./check.js";
 import { setUnit } from "./filled-in.js";
 import { agrees, doubt } from "./judge.js";
-import { newKey, showStep2 } from "./mark.js";
+import { canGoBack, goBack, nothingSaid, orPause, remember as keepAnswer, showQuestion, sizeThatIsNew, takeMeasured, typedHere } from "./make-ask.js";
+import { showStep2 } from "./mark.js";
 import { lookAt, makeFile } from "./rules.js";
 import { savable } from "./savable.js";
 import { showScale } from "./scale.js";
 import { download, openSize, stem } from "./save.js";
 import schemas from "./schema.js";
 import { drawingOf } from "./sheet-picture.js";
-import { isAgainst, remember, WORDS } from "./unit.js";
-import { ofThickness, unused } from "./unused.js";
+import { isAgainst, remember } from "./unit.js";
+import { unused } from "./unused.js";
 import { parseValue, plain, showShort, unitSign } from "./values.js";
-import { nextId } from "./views.js";
 import { $, app, ask, forms, mayLeave, say, stays, stopTask } from "./work.js";
 
 const MOST = 6; // sizes to check, or texts that are not used, that are shown at once
@@ -23,11 +23,12 @@ const FIELDS = { unit: "under Check the sizes", times: (before) => `Type only th
 let turn = 0; // an answer to an older question changes nothing
 let asked = ""; // the work as it was asked about last
 let now = null; // {state, ...}: the newest answer
+let waits = false; // for the person: a second press on what is answered already does not count
 // What the person has said here. before: id -> the words that stood beside the size before; kept: the work as it was opened or
 // saved last, with no more in it than the answers that were given here since.
 let own = { work: null };
 
-const mine = () => (own.work === app.work ? own : (own = { work: app.work, before: new Map(), notInTheMiddle: false, kept: app.saved }));
+const mine = () => (own.work === app.work ? own : (own = { work: app.work, before: new Map(), notInTheMiddle: false, kept: app.saved, ...nothingSaid() }));
 const isKept = () => [app.saved, mine().kept].includes(write(app.work));
 const lines = () => app.work?.drawing.lines ?? app.reading?.result.lines ?? null;
 const isGuess = ({ unit_from: from }) => ["last_time", "default"].includes(from);
@@ -42,7 +43,7 @@ function withoutNumber(result) {
 // The question for the rules. The lines are in it also when the person wants none in the file of the sizes.
 function question() {
   const { work, reading } = app;
-  const { before, notInTheMiddle } = mine();
+  const { before, notInTheMiddle, told } = mine();
   const { file, wrong } = savable({ ...work, drawing: { ...work.drawing, lines: lines(), file_name: [...app.file.name].slice(0, 255).join("") } }, schemas);
   if (wrong) return null;
   const doubts = {};
@@ -55,7 +56,7 @@ function question() {
     if (reading?.counted.has(id)) counted.push(i);
   });
   const texts = app.result?.others ?? [];
-  return JSON.stringify({ file, doubts, counted, not_in_the_middle: notInTheMiddle, against_unit: isAgainst(work.drawing, app.result), texts: texts.map((o) => o.text), boxes: texts.map((o) => o.box), unread: withoutNumber(app.result) });
+  return JSON.stringify({ ...told, file, doubts, counted, not_in_the_middle: notInTheMiddle, against_unit: isAgainst(work.drawing, app.result), texts: texts.map((o) => o.text), boxes: texts.map((o) => o.box), unread: withoutNumber(app.result) });
 }
 
 function button(text, press) {
@@ -86,17 +87,20 @@ async function closeForms() {
   return true;
 }
 
-// The person has answered: the work changes, and the rules look at it again.
-function answer(change) {
+// The person has answered: the work changes, and the rules look at it again. `given`: the answer, for who comes back to it.
+function answer(change, given) {
+  if (!waits) return;
+  waits = false;
   const kept = isKept();
+  keepAnswer(mine(), now.text, given);
   change();
+  mine().after = write(app.work);
   if (kept) mine().kept = write(app.work);
   if (app.step === 2) showStep2();
   $("make-value").value = "";
   look(true);
 }
 
-const NONE = { about: null, words: null, belongs_to: null, tolerance: null, count: 1, view: null, read_by: { who: "person", name: null }, confidence: null, doubtful: false, other_readings: [], corrected_from: null, confirmed: true };
 // Nothing on the drawing can check a thickness. One like this is a slip of the hand, or another unit.
 function isStrange(value) {
   const most = Math.max(...app.work.dimensions.filter((d) => ["length", "diameter"].includes(d.kind)).map((d) => d.value ?? 0));
@@ -109,8 +113,9 @@ async function typed(e) {
   const { drawing, dimensions } = work;
   const text = $("make-value").value.trim();
   const { value, error } = parseValue(text, "length", drawing.unit, FIELDS);
-  const thick = now.what === "thickness";
-  const d = { id: nextId("d", dimensions), key: newKey(), kind: "length", name: thick ? "thickness" : null, text, value, unit: drawing.unit, points: thick ? [] : now.points, ...structuredClone(NONE) };
+  const plate = now.what === "plate" ? now.plate : null;
+  const thick = Boolean(plate) || now.what === "thickness";
+  const d = sizeThatIsNew({ kind: "length", name: thick ? "thickness" : null, text, value, points: thick ? [] : now.points });
   // The part would be refused with it anyway, and then nobody knows which number it was.
   const wrong = error ?? (agrees(d, drawing) === false ? `The lines of the drawing say something else than ${text}. Check your number.` : "");
   $("make-error").textContent = wrong;
@@ -118,14 +123,25 @@ async function typed(e) {
   const strange = thick && isStrange(value);
   if (strange && !(await ask(`${strange}. Is the part really ${text}${/[a-z"]$/i.test(text) ? "" : unitSign(drawing.unit)} thick?`, "Yes, it is"))) return undefined;
   if (!(await closeForms()) || app.work !== work) return undefined;
-  return answer(() => dimensions.push(d));
+  return answer(() => {
+    dimensions.push(d);
+    if (plate) mine().told.plate = plate;
+  }, text);
 }
 
-async function choose({ words, projection, unit }) {
+async function choose({ say: said, words, projection, unit, plate, take, despite, more }) {
   const { work } = app;
+  const { items } = now;
+  if (more) {
+    mine().row = 0;
+    return look(true);
+  }
   const sizes = now.sizes.map(sizeOf);
-  if (!(await closeForms()) || app.work !== work) return;
-  answer(() => {
+  if (!(await closeForms()) || app.work !== work) return undefined;
+  return answer(() => {
+    if (plate) mine().told.plate = plate;
+    if (despite) mine().told.despite = despite;
+    if (take) takeMeasured(items);
     if (unit) {
       const kept = setUnit(work, unit);
       if (kept) say(kept.trim());
@@ -139,31 +155,32 @@ async function choose({ words, projection, unit }) {
       d.corrected_from ??= { text: d.text, value: d.value };
       d.words = [d.words, words].filter(Boolean).join(", ");
     }
-  });
+  }, said);
 }
 
-async function no() {
+async function no(say) {
   const { what, sizes } = now;
-  if (!(await closeForms())) return undefined;
-  if (what !== "middle") return toSize(sizes[0]);
-  mine().notInTheMiddle = true;
-  return look(true);
+  const { work } = app;
+  if (!(await closeForms()) || app.work !== work) return undefined;
+  if (what === "through") return toSize(sizes[0]);
+  return answer(() => {
+    if (what === "middle") mine().notInTheMiddle = true;
+    else mine().told[{ plate: "not_a_plate", lengths: "one_by_one", line: "not_despite" }[what]] = true;
+  }, say);
 }
 
-function showQuestion() {
-  const { what, text, choices, points } = now;
-  const field = !choices.length;
-  const { texts, material } = what === "thickness" ? ofThickness(app.result) : { texts: [], material: [] };
-  const quoted = (say, all) => (all.length ? ` ${say}: ${all.map((t) => `"${t}"`).join("; ")}.` : "");
-  $("make-question").textContent = `${text}${quoted("On the drawing stands", texts)}${quoted("The material on the drawing", material)}`;
-  $("make-form").hidden = !field;
-  $("make-label").textContent = `${what === "thickness" ? "Thickness" : "Distance"} in ${WORDS[app.work.drawing.unit]}`;
-  $("make-error").textContent = "";
-  $("make-choices").replaceChildren(...choices.map((c) => button(c.say, () => choose(c))), ...(["middle", "through"].includes(what) ? [button("No", no)] : []));
-  if (points) {
-    app.stage.set({ chosen: null, points, kind: "asked", tool: false });
-    app.stage.reveal(points);
-  }
+// To the question before, with what was answered there. The part is looked at again.
+async function back() {
+  const { work } = app;
+  if (!(await closeForms()) || app.work !== work || !waits || !canGoBack(mine(), write(work))) return;
+  waits = false;
+  const kept = isKept();
+  goBack(mine());
+  mine().after = write(work);
+  if (kept) mine().kept = write(work);
+  if (app.step === 2) showStep2();
+  $("make-value").value = "";
+  look(true);
 }
 
 const list = (id, all) => $(id).replaceChildren(...all.map((x) => {
@@ -227,33 +244,37 @@ function show() {
   $("make-to-size").hidden = !(state === "cannot" && now.sizes.length);
   $("make-done").hidden = true;
   showUnused();
-  if (state === "ask") showQuestion();
+  $("make-back").hidden = !canGoBack(mine(), write(app.work));
+  if (state === "ask") showQuestion(mine(), now, { choose, no });
   if (state === "can") showPart();
 }
 
 const UNIT = { state: "ask", what: "unit", text: "Are the sizes in millimeters or in inches? The page did not find it on the drawing.", sizes: [], choices: [{ say: "Millimeters", unit: "mm" }, { say: "Inches", unit: "inch" }] };
 
 // Asks the rules again when the work is another one than before. `answered`: the person has just answered here, and the next
-// question gets the focus, or the line that says what the part is. Never a button: a key that is still held down would press it
-// before anybody has read what it says.
+// question gets the focus, or the line that says what the part is. Never a button, nor a field with a number in it: a key that is
+// still held down would press it, or send the number, before anybody has read what it says.
 async function look(answered = false) {
   if ($("make").hidden) return;
   const { work } = app;
   const { drawing } = work;
   asked = write(work);
   turn += 1;
-  const mine = turn;
+  const newest = turn;
+  const mineNow = mine();
+  if (!answered) mineNow.isBack = false;
   const text = question();
   $("make-save").disabled = true;
   const answer = isGuess(drawing) && work.dimensions.length ? UNIT : await lookAt(text);
-  if (mine !== turn || answer === undefined || app.work !== work) return;
+  if (newest !== turn || answer === undefined || app.work !== work) return;
   const points = now?.points && app.stage.points === now.points;
-  now = answer ?? { state: "unknown" };
+  now = orPause(mineNow, answer ?? { state: "unknown" });
+  waits = true;
   if (points) app.stage.set({ points: [], kind: null });
   show();
   if (["cannot", "open"].includes(now.state)) openSteps();
   if (!answered) return;
-  $(now.state !== "ask" ? "make-said" : now.choices.length ? "make-question" : "make-value").focus({ preventScroll: true });
+  $(now.state !== "ask" ? "make-said" : now.choices.length || $("make-value").value ? "make-question" : "make-value").focus({ preventScroll: true });
 }
 
 async function save() {
@@ -301,7 +322,7 @@ export function startPart(fresh) {
   if (!has) return;
   $("make-said").textContent = "Looking at the drawing...";
   $("make-said").className = "result";
-  for (const id of ["make-ask", "make-part", "make-done", "make-save", "make-to-size", "make-unused"]) $(id).hidden = true;
+  for (const id of ["make-ask", "make-back", "make-part", "make-done", "make-save", "make-to-size", "make-unused"]) $(id).hidden = true;
   for (const id of ["make-advice", "make-instead"]) $(id).textContent = "";
   look();
 }
@@ -310,7 +331,8 @@ export const isClosed = () => !$("make").hidden && !$("all-steps").open;
 export const isBelow = () => !$("make").hidden && $("all-steps").open;
 
 export function startMake() {
-  stays.push(() => ($("make-form").checkVisibility() ? $("make-value").value.trim() : ""));
+  stays.push(typedHere);
+  $("make-back").onclick = back;
   $("make-form").onsubmit = typed;
   $("make-save").onclick = save;
   $("make-to-size").onclick = () => toSize(now.sizes[0]);

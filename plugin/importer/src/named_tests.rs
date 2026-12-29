@@ -54,6 +54,18 @@ fn a_note_about_a_shape_that_the_part_lacks_stands_in_the_name() {
     );
 }
 
+/// The builder leaves these out as well. An inch sign does not end the text of a note, and a long one is looked at to its end.
+#[test]
+fn a_note_that_is_left_out_is_looked_at_whole() {
+    let long = "2 X 0.5 ON THE OUTER SIDE OF BOTH LONG ENDS AS AGREED WITH THE SHOP, CHAMFERED";
+    for note in ["1/8\" X 45\u{b0} CHAMFER", long] {
+        let (is_marked, rows) = with(&text(note, 0));
+        let start: String = format!("The note \"{note}").chars().take(40).collect();
+        assert!(rows.iter().any(|r| r.starts_with(&start)), "{rows:#?}");
+        assert!(is_marked, "{note}: {rows:#?}");
+    }
+}
+
 /// The symbol for the third angle in place of the words: two circles, and a cone at their right whose narrow end is near them.
 fn symbol() -> String {
     let at = |[x, y]: [f64; 2]| format!("{:.3} {:.3}", 710.0 + x, 32.5 + y);

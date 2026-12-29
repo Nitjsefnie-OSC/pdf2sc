@@ -33,17 +33,18 @@ fn turn(text: &str) -> u8 {
     }
 }
 
-/// Whether a text of the sheet asks for a hole or another shape, and the part does not have it. `not`: what the builder left out.
+/// Whether a text of the sheet asks for a hole or another shape, and the part does not have it. `left`: the texts at the sizes that the
+/// builder left out, whole: the rows about them are cut, and in quotes that an inch sign would end.
 /// `noted`: the note that it went by.
-pub fn asks_for_more(asides: &[Aside], not: &[String], noted: Option<&str>) -> bool {
+pub fn asks_for_more(asides: &[Aside], left: &[String], noted: Option<&str>) -> bool {
     let is_text = |a: &&Aside| matches!(a.topic, Topic::Notes | Topic::TitleBlock | Topic::Marks);
     let loose = asides.iter().filter(is_text).flat_map(|a| {
         let counts = |e: &&[String; 2]| a.topic != Topic::Marks || e[1] == IN_TABLE;
         a.each.iter().filter(counts).map(|e| e[0].as_str())
     });
     // The note "M6", or "CSK" beside a hole.
-    let quoted = not.iter().filter_map(|t| t.split('"').nth(1));
-    let mut all = loose.filter(|t| noted != Some(t)).chain(quoted);
+    let left = left.iter().map(String::as_str);
+    let mut all = loose.filter(|t| noted != Some(t)).chain(left);
     all.any(asks_for_shape)
 }
 

@@ -3,8 +3,8 @@
 
 mod common;
 
-use common::drawn::{one, others_are_sure, read};
-use common::text;
+use common::drawn::{one, others_are_sure, read, sizes_of};
+use common::{text, with};
 use pdf2sc_reader::sizes::Why;
 
 fn row_at(y: f64, numbers: &[&str], step: f64) -> String {
@@ -54,6 +54,19 @@ fn sizes_from_one_edge_are_no_zones() {
                 content.matches(&format!("({number})")).count()
             );
         }
+    }
+}
+
+/// The other row has to be whole and at another side of the sheet: a row that has all other texts above it proves nothing alone.
+#[test]
+fn a_row_without_its_other_side_is_no_zone() {
+    let own = row_at(45.0, &["1", "2", "3", "4", "5"], 60.0);
+    let part = own.clone() + &row_at(370.0, &["1", "2", "3"], 60.0);
+    for (all, most) in [(read(&part), 8), (sizes_of(&with(&own)), 5)] {
+        let zones = all.left.iter().filter(|l| l.why == Why::Zone);
+        assert_eq!(zones.count(), 0, "{all:#?}");
+        let numbers = all.sizes.iter().filter(|s| s.text.len() == 1);
+        assert_eq!(numbers.count(), most, "{all:#?}");
     }
 }
 

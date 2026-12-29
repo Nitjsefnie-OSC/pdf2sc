@@ -162,7 +162,10 @@ fn find(runs: &[Run], free: &[usize]) -> (Vec<(usize, Twin)>, Vec<Above>, Vec<It
     let mut round = twins.iter().filter(|t| t.1.form == Form::Round);
     let is_count = round.clone().count() < BARE || !round.all(|t| t.1.agrees());
     twins.retain(|(_, twin)| {
-        (twin.agrees() || enough.contains(&(twin.form, true))) && !(twin.can_count && is_count)
+        let enough = enough.contains(&(twin.form, true));
+        // A bar between two numbers says little when it stands there once.
+        let is_one = enough || (twin.agrees() && twin.form != Form::Bare);
+        is_one && !(twin.can_count && is_count)
     });
     let taken: HashSet<usize> = twins.iter().map(|t| t.0).collect();
     let items = free.iter().filter(|i| !taken.contains(i));

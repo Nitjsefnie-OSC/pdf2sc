@@ -1,5 +1,5 @@
 //! The zone numbers along the frame of a sheet, wherever that frame lies on the paper: 1, 2, 3, 4 in equal steps.
-//! Provenance: original code; the zones are those of ISO 5457 and ASME Y14.1 as sheets show them.
+//! Provenance: original code; the form is common practice on drawings.
 
 use super::run::Run;
 use crate::shapes::Point;

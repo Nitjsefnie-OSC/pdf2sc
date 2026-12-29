@@ -40,6 +40,9 @@ mod measured;
 #[cfg(test)]
 mod measured_tests;
 mod meet;
+mod mixed;
+#[cfg(test)]
+mod mixed_tests;
 mod model;
 #[cfg(test)]
 mod mouth_tests;

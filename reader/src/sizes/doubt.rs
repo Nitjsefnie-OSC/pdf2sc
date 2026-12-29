@@ -34,6 +34,12 @@ pub enum Doubt {
     NoValue(String),
     /// The number has a unit that the drawing is not set to.
     OtherUnit(Unit),
+    /// No unit stands at it, and its line fits only when it is in this one, which is not that of the sheet (#301).
+    TakenIn(Unit),
+    /// Some lines of the sheet fit in mm and as many in inches.
+    WhichUnit,
+    /// It is written as numbers in this unit are, and no line says that it is in the one of the sheet.
+    LooksLike(Unit),
     /// A letter of it cannot be read.
     Strange,
     OddSign,
@@ -198,6 +204,9 @@ impl Doubt {
             Self::OtherCircle => {
                 "Two circles lie one inside the other here, and the arrow ends at the other one. Look which of the two has this size."
             }
+            Self::WhichUnit => {
+                "Some lines of this sheet fit their numbers in mm, and others in inches. Look in which unit this one is."
+            }
             Self::Crowd => "So many texts stand around it that nobody can tell which belong to it.",
             Self::Frame => "A tolerance frame stands at it, and is not read.",
             Self::MoreComments => {
@@ -215,6 +224,14 @@ impl fmt::Display for Doubt {
             Self::OtherUnit(u) => {
                 write!(f, "It says {u}, but the drawing is set to the other unit.")
             }
+            Self::TakenIn(u) => write!(
+                f,
+                "It names no unit. It was taken in {u}, because only so it fits the length of its line. Look whether that is meant."
+            ),
+            Self::LooksLike(u) => write!(
+                f,
+                "It is written as a number in {u} is, but it was taken in the unit of the sheet. Look which one is meant."
+            ),
             Self::Unread(t) => write!(f, "Not read: {t}."),
             Self::Among(t) => write!(f, "Other words stand beside it: {t}."),
             Self::Word(word) => word.fmt(f),

@@ -35,6 +35,7 @@ mod half_heads;
 mod idle;
 mod in_pictures;
 mod join;
+mod kinds;
 mod leaders;
 mod letters;
 mod level;
@@ -83,6 +84,7 @@ mod threads;
 mod times;
 mod title;
 mod tried;
+mod tries;
 mod twice;
 mod unit;
 mod unit_scale;
@@ -99,6 +101,7 @@ pub use areas::Why;
 pub use asides::{Aside, Topic};
 pub use doubt::{Doubt, Taken, Word};
 pub use general::{General, Open, Question};
+pub use kinds::{Kinds, Other, Proof, SheetKind, Witness};
 pub use main_unit::Sign;
 pub use meaning::{Meaning, meaning};
 pub use no_sizes::NoSizes;
@@ -112,7 +115,7 @@ pub use unit_signs::{Says, UnitSigns};
 pub use value::Tolerance;
 
 pub(crate) use asides::asides;
-pub(crate) use read::read;
+pub(crate) use tries::read;
 
 use crate::shapes::Point;
 use std::fmt;
@@ -121,6 +124,16 @@ use std::fmt;
 pub enum Unit {
     Mm,
     Inch,
+}
+
+impl Unit {
+    /// As it stands behind a number.
+    pub fn sign(self) -> &'static str {
+        match self {
+            Self::Mm => "mm",
+            Self::Inch => "in",
+        }
+    }
 }
 
 impl fmt::Display for Unit {
@@ -238,6 +251,8 @@ pub struct Sizes {
     /// Sizes stand there in both units, and the sheet does not say itself which one counts, or something is against it. The size with
     /// the largest difference.
     pub both: Option<Both>,
+    /// Whether it is in mm, in inches, has both at each size, or mixes them, and what says so.
+    pub kinds: Kinds,
     pub scale: Scale,
     /// First those with a doubt.
     pub sizes: Vec<Size>,

@@ -92,6 +92,7 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::AsNear | Doubt::OnlyFits => "which of two lines does it belong to?",
         Doubt::Pushed => "another number stands at its line too",
         Doubt::OtherCircle => "which of two circles does it mean?",
+        Doubt::WhichUnit => "is it in mm or in inches?",
         Doubt::Crowd => "which texts around it belong to it?",
         Doubt::Frame => "the tolerance frame at it is not read",
         Doubt::MoreComments => "a comment in the PDF may change it",
@@ -105,7 +106,8 @@ fn ask(doubt: &Doubt) -> String {
         return plain.into();
     }
     match doubt {
-        Doubt::OtherUnit(u) => format!("is it in {u}?"),
+        Doubt::OtherUnit(u) | Doubt::LooksLike(u) => format!("is it in {u}?"),
+        Doubt::TakenIn(u) => format!("taken in {u}, by its line. Is that right?"),
         Doubt::Unread(s) | Doubt::BehindCount(s) | Doubt::Left(s) => {
             format!("what does \"{}\" mean?", t(s))
         }

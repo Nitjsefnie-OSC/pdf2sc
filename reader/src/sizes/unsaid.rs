@@ -3,6 +3,7 @@
 
 use super::ground::Ground;
 use super::join::Item;
+use super::kinds::is_conversion;
 use super::letters::{readable, tidy, upper};
 use super::pattern::{Found, patterns};
 use super::reading::Reading;
@@ -50,12 +51,15 @@ fn pieces(text: &str) -> Vec<String> {
 }
 
 fn says(m: &Reading) -> Vec<String> {
-    let limits = m.tolerance.iter().flat_map(|t| [t.upper, t.lower]);
+    // What a size is in the other unit stands nowhere in its text (kinds.rs).
+    let limits = m.written.or(m.tolerance);
+    let limits = limits.into_iter().flat_map(|t| [t.upper, t.lower]);
+    let told = m.told.iter().filter(|t| !is_conversion(t));
     let all = [m.text.clone(), m.count.to_string()].into_iter();
     let all = all
         .chain(m.words.iter().cloned())
         .chain(m.doubts.iter().map(ToString::to_string))
-        .chain(m.told.iter().cloned())
+        .chain(told.cloned())
         .chain(limits.map(|l| l.to_string()));
     all.flat_map(|t| pieces(&t)).collect()
 }

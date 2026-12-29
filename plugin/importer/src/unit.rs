@@ -3,6 +3,7 @@
 //! guesses (tried.rs). When the signs of the sheet disagree or are too few, there is no part.
 //! Provenance: original code; the rules are in docs/decisions/187-unit-from-the-sheet.md. What the signs are stands in `reader/`.
 
+use crate::mixed;
 use crate::part::Why;
 use crate::tried::Doubt;
 use pdf2sc_plugin::measure::tidy;
@@ -257,14 +258,22 @@ pub fn taken(
         )));
     }
     if let Some(choice) = choice {
-        return Ok(choice.taken());
+        let mut taken = choice.taken();
+        if let Some([row, more]) = mixed::row(&sizes.kinds, taken.unit) {
+            taken.told = Some(match taken.told {
+                Some([first, whole]) => [first, format!("{whole} {more}")],
+                None => [row, more],
+            });
+        }
+        return Ok(taken);
     }
     if let Some(unit) = sizes.unit {
         return Ok(Taken {
             unit,
             from: "drawing",
             doubt: None,
-            told: sizes.both.as_ref().map(|b| guessed_row(b, unit)),
+            told: (sizes.both.as_ref().map(|b| guessed_row(b, unit)))
+                .or_else(|| mixed::row(&sizes.kinds, unit)),
             is_guess: false,
         });
     }

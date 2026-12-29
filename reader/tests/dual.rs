@@ -94,6 +94,18 @@ fn a_number_alone_in_drawn_brackets_asks() {
     common::drawn::others_are_sure(&all);
 }
 
+/// One size of a sheet in mm has its inches too, in drawn brackets and with the dimension line between the two numbers.
+#[test]
+fn a_line_between_a_number_and_a_drawn_bracket_makes_no_second_size() {
+    let more = length("4.00", 60.0, 200.0, 203.2)
+        + &text("101.60", 146.6, 188.0)
+        + &drawn_brackets("4.00", 151.6, 203.0);
+    let all = common::drawn::read(&more);
+    assert_eq!(all.sizes.len(), 3, "{all:#?}");
+    assert!(one(&all, "101.60").sure(), "{all:#?}");
+    common::drawn::others_are_sure(&all);
+}
+
 /// The brackets hold the inches, and nothing speaks against it: that needs no word.
 #[test]
 fn a_sheet_that_says_it_itself_is_not_told() {

@@ -97,8 +97,9 @@ fn is_same(a: &Item, b: &Item, unit: Option<Unit>, ground: &Ground) -> Option<bo
         return None;
     }
     let (up, down) = if r.y > q.y { (r, q) } else { (q, r) };
-    // A dimension line between two numbers without a unit and without a bracket makes them two sizes.
-    if !bracket && !named && split(ground, up, down) {
+    // A dimension line between two numbers without a unit and without a bracket makes them two sizes. A bracket can be drawn.
+    let drawn = r.square || q.square;
+    if !bracket && !drawn && !named && split(ground, up, down) {
         return None;
     }
     // A small size over its rounded inches, 0.8 over .03, is asked about; not when a dimension line goes between them.

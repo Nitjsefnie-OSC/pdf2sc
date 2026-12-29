@@ -42,7 +42,7 @@
  "unit/inch-by-title-alone.pdf": null,
  "unit/inch-by-tolerance.pdf": null,
  "unit/inch-numbers-mm-lines.pdf": "its signs for mm and for inches do not agree",
- "unit/inch-one-size-in-mm.pdf": "it does not say if it is in mm or in inches",
+ "unit/inch-one-size-in-mm.pdf": null,
  "unit/inch-one-text-twice.pdf": null,
  "unit/inch-weak-sign.pdf": "it does not say if it is in mm or in inches",
  "unit/inch-weak-sign-at-its-scale.pdf": null,

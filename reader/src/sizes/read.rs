@@ -18,6 +18,7 @@ use super::general::general_of;
 use super::geometry::{middle, round};
 use super::ground::Ground;
 use super::join::{Candidate, Candidates, Drawn, Item, Leader, candidates};
+use super::kinds::{self, Kinds};
 use super::leaders::{circle_at, circles_of, leaders_of};
 use super::letters::strange;
 use super::named::{Named, named};
@@ -34,7 +35,7 @@ use super::title::title_of;
 use super::unsaid::text_of;
 use super::words::read_drawn;
 use super::words_of::conversions;
-use super::{Left, Note, Size, Sizes, Unit, none};
+use super::{By, Left, Note, Size, Sizes, Unit, none};
 use crate::shapes::distance;
 use crate::{Page, Refusal};
 use std::collections::HashSet;
@@ -185,7 +186,8 @@ fn order(sizes: &mut [Size]) {
 }
 
 /// `chosen`: the unit that a person chose. The numbers are read in it, whatever the drawing names.
-pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
+/// `tried`: the unit of the sizes that name none, when nothing on the sheet says it.
+pub fn read_as(page: &Page, chosen: Option<Unit>, tried: Option<Unit>) -> Result<Sizes, Refusal> {
     let budget = Budget::begin();
     let mut ground = Ground::new(page);
     let mut runs = runs_of(&mut ground);
@@ -212,6 +214,8 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         both,
         dual,
     } = named(&runs, &sheet.others, &views, &tables, &ground);
+    let by = by.or(tried.map(|unit| (unit, By::Sizes)));
+    let units = tried.map_or(units, |unit| vec![unit]);
     let unit = chosen.or(by.map(|n| n.0));
     if let Some(unit) = unit {
         dual.put(&mut runs, unit);
@@ -236,7 +240,14 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         }
     }
     let is_text: Vec<bool> = sheet.others.iter().map(Option::is_some).collect();
-    for s in second_units(&mut items, unit, &ground, &dual) {
+    let second = second_units(&mut items, unit, &ground, &dual);
+    let is_both = dual.main.is_some() || second.len() > items.len() / 2;
+    // A person who chose against the sheet has the last word: then its numbers stay as they are.
+    let of_sheet_unit = unit.filter(|unit| by.is_none_or(|by| by.0 == *unit));
+    if let Some(own) = of_sheet_unit {
+        kinds::own_signs(&mut items, own);
+    }
+    for s in second {
         let why = if s.may_count {
             Why::Joined
         } else {
@@ -259,6 +270,17 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
     let bare = bare_lines(&runs, &items, &drawn, &ground, &done);
     let per_point = lines.map(|l| l.per_point);
     let Placed { mut items, got } = place(items, &done, &head, &mut sheet);
+    let scale = weigh(sheet.scale.as_ref(), sheet.unsure.clone(), unit, lines);
+    if let Some(own) = of_sheet_unit {
+        let before = kinds::Before {
+            unit: own,
+            by_words: by.is_some_and(|by| by.1 == By::Words),
+            is_chosen: chosen.is_some(),
+            per_point,
+            per_words: scale.per_words,
+        };
+        kinds::by_lines(&mut items, &got, &drawn, &before);
+    }
     // Only now, with each size at its line, it is known which texts are left: none of them near a size is passed over.
     let stray = items.iter().zip(&got).map(|(i, got)| {
         i.main.is_size() && is_stray(&i.main, got.as_ref().map(|g| &g.place), &drawn, per_point)
@@ -295,6 +317,7 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         counts,
     };
     let (mut sizes, mut at, mut notes) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut said, mut is_free) = (Kinds::default(), Vec::new());
     for (item, got) in items.iter().zip(&got) {
         let reads = [&item.main].into_iter().chain(&item.more);
         notes.extend(reads.filter_map(|read| note(read, &item.run, &ground)));
@@ -317,9 +340,18 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         {
             size.doubts.push(Doubt::Among(word.clone()));
         }
+        said.add(item, &size);
+        if let Some(own) = of_sheet_unit {
+            said.take(item, &size, own);
+        }
+        is_free.push(item.main.unit.is_none() && item.main.other.is_none());
         sizes.push(size);
         at.push(round_at);
     }
+    if let Some(own) = of_sheet_unit {
+        kinds::by_writing(&mut sizes, &is_free, own);
+    }
+    said.close(unit, is_both);
     count_circles(&mut sizes, &at, &drawn.circles);
     order(&mut sizes);
     let general = general_of(&runs, &sheet.others, &units, &sizes, &notes);
@@ -349,7 +381,8 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         marks,
         foreign,
         both,
-        scale: weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines),
+        kinds: said,
+        scale,
         sizes,
         notes,
         left,

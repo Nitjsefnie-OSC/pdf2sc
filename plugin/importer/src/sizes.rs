@@ -173,6 +173,12 @@ impl List {
         if !placed && size.kind == Kind::Length {
             return self.unusable(size, "its line was not found");
         }
+        // Its line alone says the unit: the number of the file is right only with that unit behind the text.
+        let taken_in = size.doubts.iter().find_map(|d| match d {
+            Doubt::TakenIn(unit) => Some(format!("{read} {}", unit.sign())),
+            _ => None,
+        });
+        let read = taken_in.unwrap_or(read);
         let mut doubts: Vec<Question> = size.doubts.iter().map(Question::from).collect();
         if size.value.is_none() {
             let whole = format!("{read} was taken because it fits its line.");

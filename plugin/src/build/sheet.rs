@@ -121,6 +121,9 @@ pub struct Sheet {
     pub side: Option<usize>,
     pub section: Option<Section>,
     pub threads: Vec<Threaded>,
+    /// Floors that no view shows and that the person is asked about (bites.rs): the axis, and how far along it on the page.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub asked: Vec<(usize, f64)>,
 }
 
 impl Marked {
@@ -167,6 +170,7 @@ impl Sheet {
             views: views.iter().map(|v| shown(groups, v)).collect(),
             side,
             section,
+            asked: Vec::new(),
         }
     }
 }

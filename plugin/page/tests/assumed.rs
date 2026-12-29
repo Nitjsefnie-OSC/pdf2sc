@@ -4,8 +4,9 @@
 #[path = "../../tests/common/mod.rs"]
 mod common;
 
-use common::sheet::{Drawing, across, box_of, down, round};
-use pdf2sc_page::make::look;
+use common::sheet::{Drawing, across, box_of, clamp, down, round};
+use pdf2sc_page::make::{look, save};
+use pdf2sc_plugin::build::bites::AS_THE_EDGE;
 use serde_json::{Value, json};
 use std::f64::consts::TAU;
 
@@ -105,4 +106,22 @@ fn a_hole_in_the_middle_is_marked_and_a_no_is_kept() {
     let why = can["check"][0]["why"].as_str().unwrap();
     assert!(why.contains("drawn in the middle of its view"), "{why}");
     asks_for_a_place(&said(&file, json!({"not_in_the_middle": true})));
+}
+
+/// The page marks it as the importer does (#201): in its own list, and at the size in the saved design.
+#[test]
+fn a_round_that_was_cut_as_deep_as_its_edge_is_marked_in_the_design() {
+    let file = clamp(12.0, true).file();
+    let can = said(&file, json!({}));
+    assert_eq!(can["state"], "can", "{can}");
+    let last = file["dimensions"].as_array().unwrap().len() - 1;
+    let check = can["check"].as_array().unwrap();
+    assert_eq!(check.len(), 1, "{can}");
+    assert_eq!(check[0]["size"], last);
+    assert!(check[0]["why"].as_str().unwrap().contains(AS_THE_EDGE));
+    let saved = save(json!({"file": file}).to_string().as_bytes(), &[]);
+    let saved = String::from_utf8_lossy(&saved);
+    let marked: Vec<&str> = saved.split("?? check this: ").skip(1).collect();
+    assert_eq!(marked.len(), 1, "{marked:?}");
+    assert!(marked[0].starts_with("Taken so: the round "));
 }

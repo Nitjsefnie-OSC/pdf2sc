@@ -1,12 +1,12 @@
 //! One size for two arcs of one circle that the file draws with two radii (#188): the part is right, and the size is marked.
 //! Provenance: original code, on the made-up key of the builder's tests.
 
-use crate::answers::{Answers, answered};
 use crate::answers_tests::common::key::key;
-use crate::part::{Built, part};
+use crate::part::Built;
 use crate::points::ROW;
 use crate::rows::assumed;
 use crate::sizes::Read;
+use crate::tried::{Answers, tried};
 use pdf2sc_plugin::file::read;
 
 fn made(off: [f64; 2]) -> Built {
@@ -22,8 +22,9 @@ fn made(off: [f64; 2]) -> Built {
         unused: Vec::new(),
         unit: None,
         about: Vec::new(),
+        guesses: Default::default(),
     };
-    let made = answered(read, Answers::default(), &[]).1.and_then(part);
+    let made = tried(read, Answers::default(), &[]).1.map(|t| t.built);
     made.map_err(|w| w.rule).expect("a part")
 }
 

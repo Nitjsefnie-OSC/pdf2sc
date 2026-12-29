@@ -37,9 +37,10 @@ A wrong unit makes a part 25.4 times too large or too small. So when a drawing d
 
 1. **A scan or a photo:** one picture covers more than half of the page, also with a frame drawn around it.
 2. **The letters are drawn as lines** or filled shapes. The rule is the one of the page (`web/page/read-drawn.js`), now in Rust too; the JavaScript goes with the page's change to the Rust reader ([#163](https://github.com/mkinney/pdf2sc/issues/163)).
-3. **The drawing is a picture among words** ([#50](https://github.com/mkinney/pdf2sc/issues/50)), as on a page of a book: the picture covers more than a tenth of the page, and no number stands at a line. The rule is the one of the page too.
-4. **The only numbers stand away from each line,** as the number of a page does, and no dimension line is drawn. Before, such a number counted as a size, and the report asked for the unit.
-5. **There is text, and none of it was understood.** The report shows some of the texts with a number.
+3. **The numbers are text, and what they measure was not found** ([#188](https://github.com/mkinney/pdf2sc/issues/188)). A logo that is drawn as shapes made the report say that the numbers are drawn, and sent the person away with a wrong reason. So before it says that, it looks at the texts: when three of them or more have a number and a line that ends beside them and points at their middle, as a dimension line or a leader does, the numbers are text. The report then names some of them. A number above an unbroken dimension line, and one that stands upright, are not counted: a sheet with a logo and only such numbers still gets reason 2.
+4. **The drawing is a picture among words** ([#50](https://github.com/mkinney/pdf2sc/issues/50)), as on a page of a book: the picture covers more than a tenth of the page, and no number stands at a line. The rule is the one of the page too.
+5. **The only numbers stand away from each line,** as the number of a page does, and no dimension line is drawn. Before, such a number counted as a size, and the report asked for the unit.
+6. **There is text, and none of it was understood.** The report shows some of the texts with a number.
 
 A page without any text keeps the old words.
 

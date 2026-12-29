@@ -61,6 +61,10 @@ pub fn why(why: &NoSizes) -> Why {
             "its numbers are drawn as lines, and only text is read here",
             "Save the PDF again so that its texts stay text, when the CAD program can do that. Or take the web page, which reads such a sheet as a picture.".into(),
         ),
+        NoSizes::NotJoined { texts } => (
+            "its numbers were read, but not what they measure",
+            format!("Some of them: {}. They could not be joined to the lines beside them. The arrows may have a form that is not known here.", quoted(texts)),
+        ),
         NoSizes::NotUnderstood { texts, strange } => {
             let mut more = if texts.is_empty() {
                 String::from("No text of it has a number.")
@@ -77,5 +81,48 @@ pub fn why(why: &NoSizes) -> Why {
     Why {
         more,
         ..Why::new(rule)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::words::{Next, plain};
+
+    #[test]
+    fn each_reason_has_its_next_step_and_names_what_was_read() {
+        let texts = vec![String::from("42"), String::from("R7")];
+        let strange = false;
+        let named = [
+            NoSizes::NotJoined {
+                texts: texts.clone(),
+            },
+            NoSizes::Alone {
+                texts: texts.clone(),
+            },
+            NoSizes::NotUnderstood { texts, strange },
+        ];
+        let others = [
+            NoSizes::Picture,
+            NoSizes::PartPicture,
+            NoSizes::Drawn,
+            NoSizes::Nothing,
+        ];
+        for one in named.iter().chain(&others) {
+            let why = why(one);
+            // One without a row in reasons.txt says "check each size", and here there is none to check.
+            if !matches!(
+                one,
+                NoSizes::Picture | NoSizes::PartPicture | NoSizes::Drawn
+            ) {
+                let next = plain(&why.rule).1;
+                assert!(
+                    matches!(next, Next::There("mark its sizes by hand")),
+                    "{one:?}"
+                );
+            }
+            let names = why.more.contains("\"42\"; \"R7\"");
+            assert_eq!(names, named.contains(one), "{one:?}");
+        }
     }
 }

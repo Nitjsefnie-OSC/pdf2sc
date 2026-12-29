@@ -108,6 +108,12 @@ for (const [name, sizes, words, want] of [
   ["feet in words", ["6", "8"], ["ALL DIMENSIONS IN FEET"], ["mm", "default", strange("feet")]],
 ]) check(name, () => assert.deepEqual(filled(read(sizes, words)), want));
 
+// The page can miss a unit on a scan, so it never says that there is none (#84).
+check("no unit found on a scan", () => {
+  const said = filled({ ...read(["200", "120"]), scan: true });
+  assert.deepEqual(said, ["mm", "default", "The page found no unit on the scan, please check."]);
+});
+
 for (const [size, want] of [["25.4 [1.00]", 25.4], [["25.4", "[1.00]"], 25.4], [["1.00", "[25.4]"], 1], ['50.8 mm [2.00"]', 50.8], ['2.00" (50.8 mm)', 2], ["2\u2033", 2]]) check(`the size of ${size}`, () => {
   assert.deepEqual(read([size]).sizes.map((s) => [s.value, s.points.length]), [[want, 2]]);
 });

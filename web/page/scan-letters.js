@@ -133,6 +133,9 @@ const MEANT = { O: "0", o: "0", Q: "0", D: "0", I: "1", l: "1", "|": "1", "!": "
 // The sign of a letter in a circle, when it is one of a tolerance frame and clearly read.
 const circledIn = (said) => (said.length === 1 && said[0].confidence >= 80 && circled(said[0].text)) || UNKNOWN;
 
+// One straight stroke, as high as a letter.
+const isStroke = (c, own) => c.parts.length === 1 && c.v1 - c.v0 > 0.7 * own && c.u1 - c.u0 < 0.36 * (c.v1 - c.v0);
+
 const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 
 // {text, doubts: [{digit, others}], notes, sure, base, top}: `digit` counts the digits of the text from 0. null: no letters.
@@ -157,6 +160,15 @@ export function readRow(pic, id, word, cap, recognize, down = false) {
   for (const c of cols) {
     c.said = symbols.filter((s) => free.has(s) && s.u >= c.u0 - 0.12 * own && s.u <= c.u1 + 0.12 * own);
     for (const s of c.said) free.delete(s);
+  }
+  cols.forEach((c, i) => {
+    // The I of a stroke can be recognized a little beside it, at the letter before or behind it (#84).
+    if (isStroke(c, own) && !c.said.length) {
+      const at = [[cols[i + 1], "shift"], [cols[i - 1], "pop"]].find(([o, end]) => o?.said.length > 1 && /^[Il|]$/.test(o.said.at(end === "pop" ? -1 : 0).text));
+      if (at) c.said = [at[0].said[at[1]]()];
+    }
+  });
+  for (const c of cols) {
     // A tall piece that the row did not explain, or explained by two letters without room for them, is shown alone.
     if (!c.sign && (!c.said.length || (c.said.length > 1 && c.u1 - c.u0 < 0.85 * own)) && c.v1 - c.v0 > 0.5 * own) c.said = recognize(cut(pic, id, c.parts.map(({ p }) => p), frame, scale)).slice(0, 1).map((s) => ({ ...s, single: true }));
   }
@@ -187,6 +199,11 @@ export function readRow(pic, id, word, cap, recognize, down = false) {
     if (!/[OoIl|!]/.test(x.t) && !(digitAt(k - 1) && digitAt(k + 1))) return;
     x.was = x.t;
     x.t = MEANT[x.t];
+  });
+  // A stroke at a capital letter, and at no digit, is an I: |NCHES (#84).
+  const capitalAt = (k) => /^[A-Z]$/.test(list[k]?.t ?? "");
+  list.forEach((x, k) => {
+    if (["|", UNKNOWN].includes(x.t) && isStroke(x.c, own) && (capitalAt(k - 1) || capitalAt(k + 1)) && !digitAt(k - 1) && !digitAt(k + 1)) x.t = "I";
   });
   const doubts = [];
   let n = 0;

@@ -1,1 +1,17 @@
-{}
+{
+ "block/tidy": {"is": "marked", "why": "asks to check both diameters of the counterbored hole, its place and the box"},
+ "block/marks": {"is": "marked", "why": "asks to check both diameters of the counterbored hole, its place and the box"},
+ "block/pictures": {"is": "marked", "why": "asks to check both diameters of the counterbored hole"},
+ "block/colour": {"is": "marked", "why": "asks to check both diameters of the counterbored hole"},
+ "bracket/pictures": {"is": "marked", "why": "asks to check two lengths"},
+ "bracket/colour": {"is": "marked", "why": "asks to check two lengths"},
+ "washer/no-unit": {"is": "marked", "why": "no word names the unit: it is taken from other signs, and each size asks to be checked"},
+ "bushing/no-unit": {"is": "marked", "why": "no word names the unit: it is taken from other signs, and each size asks to be checked"},
+ "plate/no-unit": {"is": "marked", "why": "no word names the unit: it is taken from other signs, and each size asks to be checked"},
+ "bracket/no-unit": {"is": "marked", "why": "no word names the unit: it is taken from other signs, and each size asks to be checked"},
+ "block/no-unit": {"is": "marked", "why": "no word names the unit: it is taken from other signs, and each size asks to be checked"},
+ "pin/no-unit": {"is": "question", "why": "No part: some sizes were not found, but its lines show them. All sizes stand on the sheet"},
+ "plate/angle": {"is": "question", "why": "first angle, and nothing says so. No part: it could be a flat plate, but the drawing does not say so"},
+ "bracket/angle": {"is": "question", "why": "first angle by its symbol. No part: one length stands at no view of the part"},
+ "block/angle": {"is": "question", "why": "first angle, and nothing says so. No part: it does not say if it is first or third angle projection"}
+}

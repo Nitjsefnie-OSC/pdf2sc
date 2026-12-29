@@ -52,7 +52,8 @@ def one(host, path):
         assert rows and rows[0].startswith("No part: "), (path.name, "no part and no reason", report)
         return now, rows[0]
     bodies = [(round(b.get("volume_mm3") or 0, 3), b["bbox"]) for b in measured["bodies"]]
-    said = f"To check: {', '.join(marks) or 'nothing'}."
+    asks = [i["title"] for i in report["items"] if i["code"] in ("check", "unit")]
+    said = f"To check: {', '.join(marks) or 'nothing'}." + (f" It asks: {' | '.join(asks)}" if asks else "")
     return now, said if now in ("right", "marked") else f"{said} Built: {bodies}, right: {truth['volume_mm3']:.3f}, {truth['box_mm']}"
 
 

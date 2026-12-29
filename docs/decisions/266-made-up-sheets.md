@@ -12,6 +12,9 @@ A generator, [tests/sheets](../../tests/sheets/README.md), makes a test sheet fr
 - **Python without packages,** as for the other test drawings, and their pen, [pen.py](../../tests/drawings/pen.py). No new library. The letters are Helvetica, which each PDF program has by itself; its widths are Adobe's public metrics.
 - **Clean room.** Nothing is traced, copied or resized. A trouble of a private sheet is taken over in words only. No part, size, text, logo or layout comes from one.
 
+- **The judge compares the part, not the reading:** volume, box, middle of mass and each hole, in any of the 24 ways that a part can stand. The mirror image is a wrong part, because a misread projection makes just that.
+- **What is not right yet stands in one list** with its reason, [known.json](../../tests/sheets/known.json). The test is red when a sheet gets worse and when it gets better, so the list is always today's state. A wrong part without a mark cannot be on it.
+
 ## What is usual on a sheet
 
 The ranges in [styles.py](../../tests/sheets/styles.py) were set by eye after the published sheets in [tests/public](../../tests/public) and by the sheets that this repository draws already. They are choices for tests, not a standard:

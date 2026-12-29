@@ -101,15 +101,23 @@ pub fn centered(file: &mut File, sizes: &[usize]) {
 /// builder itself refuses the word where the drawing shows something else.
 fn in_the_middle(file: &mut File) -> Option<Vec<usize>> {
     let can = |d: &Dimension| {
-        let kind = d.kind == Kind::Length || d.kind == Kind::Diameter && d.count <= 1.0;
+        let round = matches!(d.kind, Kind::Diameter | Kind::Radius);
+        let kind = d.kind == Kind::Length || round && d.count <= 1.0;
         let said = d.words.as_deref().unwrap_or("").contains(MIDDLE);
         let place = !d.points.is_empty() && !is_measured(d);
         kind && !said && !d.in_the_middle && place && d.role.is_none()
     };
     let all = file.dimensions.iter().enumerate();
-    let all: Vec<usize> = all.filter(|(_, d)| can(d)).map(|(i, _)| i).collect();
+    let (rounded, mut all): (Vec<usize>, Vec<usize>) = all
+        .filter(|(_, d)| can(d))
+        .map(|(i, _)| i)
+        .partition(|i| file.dimensions[*i].kind == Kind::Radius);
     if all.len() > TRIED {
         return None;
+    }
+    // The part of a circle at an edge comes last, and only where there is room for it.
+    if all.len() + rounded.len() <= TRIED {
+        all.extend(rounded);
     }
     let mut with = |sizes: &[usize]| {
         let before: Vec<New<String>> = sizes

@@ -315,7 +315,7 @@ pub fn runs_of(ground: &mut Ground) -> Vec<Run> {
     lone_letters(&mut out);
     for r in &mut out {
         // One sign before two limits stands at the middle of both.
-        if r.pair.is_some() && !r.text.starts_with('Ø') {
+        if r.pair.is_some() && !r.text.contains(['Ø', 'R']) {
             first(ground, r, &spans);
         }
         r.frame = frame(ground, r);

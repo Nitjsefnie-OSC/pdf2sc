@@ -1,0 +1,59 @@
+name: OSC damaged files
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        required: true
+        type: string
+      red_ref:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  sizes:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: with the change, ref: "${{ inputs.target_ref }}"}
+          - {name: only the test, ref: "${{ inputs.red_ref }}"}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run: {working-directory: reader}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - run: git rev-parse HEAD
+      - run: cargo test --locked --lib --test refusals --test limits --test rows_of_filters --test sight --no-fail-fast
+      - if: ${{ !cancelled() }}
+        run: cargo test --locked -p pdf2sc-importer --test open
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - if: ${{ !cancelled() }}
+        name: time a file of 63 MB with very many small parts
+        run: |
+          mkdir -p examples
+          cat > examples/osc.rs <<'R'
+          use std::time::Instant;
+          fn main() {
+              for most in [40_000_usize, usize::MAX] {
+                  let mut file = b"%PDF-1.7\n".to_vec();
+                  let mut parts = 0;
+                  while file.len() < 63 << 20 && parts < most {
+                      parts += 1;
+                      file.extend(format!("{parts} 0 obj<</Filter/Fl>>stream\n").bytes());
+                      file.extend([3, 0]);
+                      file.extend(b"\nendstream endobj\n");
+                  }
+                  let begin = Instant::now();
+                  let why = pdf2sc_reader::Drawing::open(file).err().map(|w| w.to_string());
+                  println!("TIME {parts} parts: {:?}, {why:?}", begin.elapsed());
+              }
+          }
+          R
+          cargo run --locked --release --example osc

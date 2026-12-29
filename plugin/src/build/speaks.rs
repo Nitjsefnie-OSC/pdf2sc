@@ -120,8 +120,10 @@ mod tests {
             ("BORE NOT, THRU", false, true),
             ("DO NOT DRILL, THRU", false, true),
             ("NOT REAMED, THRU", false, true),
-            ("THRU, NOT REAMED", false, false),
-            ("DO NOT REAM. DRILL THRU", false, false),
+            ("DO NOT DRILL ... THRU", false, true),
+            ("THRU, DO NOT DRILL", false, true),
+            ("THRU, NOT REAMED", false, true),
+            ("DO NOT REAM. DRILL THRU", false, true),
             ("KNOT, THRU", false, false),
         ] {
             assert_eq!(says_not_through(text, false), note, "{text} in a note");

@@ -134,6 +134,9 @@ fn a_depth_that_went_to_another_size_is_a_question() {
         "BORE NOT, THRU",
         "DO NOT DRILL, THRU",
         "DO NOT DRILL .50 THRU",
+        // As the reader hands them over: the number taken out, and the words of a text above it behind its own.
+        "DO NOT DRILL ... THRU",
+        "THRU, DO NOT DRILL",
     ] {
         let text = told(&ring(Some(words)).file());
         assert!(text.contains(&format!("stands \"{words}\"")), "{text}");

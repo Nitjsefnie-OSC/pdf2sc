@@ -196,8 +196,8 @@ pub fn open(
     let sha256 = sha256::sha256(&bytes);
     let drawing = Drawing::open(bytes)?;
     let (page, turn) = drawing.read_upright(0)?;
-    let picture = drawing.paint_turned(0, turn)?;
-    let mut report = Report::new(&page, drawing.pages(), picture.is_some());
+    let painted = drawing.paint_turned(0, turn)?;
+    let mut report = Report::new(&page, drawing.pages(), painted.is_some());
     let source = Source {
         name,
         sha256: &sha256,
@@ -274,11 +274,10 @@ pub fn open(
             }
         }
     }
-    let marked = picture
-        .as_ref()
-        .and_then(|p| mark::marked(p, more.body.is_some()));
+    let picture =
+        painted.and_then(|p| mark::marked(&p, more.body.is_some()).or_else(|| p.packed()));
     Ok(Opened {
-        design: whole(&more, marked.as_ref().or(picture.as_ref())),
+        design: whole(&more, picture.as_ref()),
         report: report.json(),
     })
 }

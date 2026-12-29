@@ -18,6 +18,32 @@ pub struct Picture {
     pub pixels: [u32; 2],
 }
 
+/// A page that is painted and not packed yet. To pack a full sheet takes as long as to paint it, so it is done once, when all that
+/// comes into the picture is there (#288).
+pub struct Painted(Pixmap);
+
+impl Painted {
+    pub fn pixels(&self) -> [u32; 2] {
+        [self.0.width(), self.0.height()].map(u32::from)
+    }
+
+    /// Row by row, red, green and blue of each pixel. How opaque it is stands in none: the paper is white, so nothing shines through.
+    pub fn rows(&self) -> impl Iterator<Item = Vec<u8>> {
+        let rows = self
+            .0
+            .data_as_u8_slice()
+            .chunks(usize::from(self.0.width()) * 4);
+        rows.map(|row| row.chunks(4).flat_map(|p| [p[0], p[1], p[2]]).collect())
+    }
+
+    /// `None` when no PNG could be made of it.
+    pub fn packed(self) -> Option<Picture> {
+        let pixels = self.pixels();
+        let png = self.0.into_png().ok()?;
+        Some(Picture { png, pixels })
+    }
+}
+
 /// Each pixel is mixed from the four around its place before the turn. Outside of the sheet it is white.
 fn turned(old: &Pixmap, turn: Turn) -> Pixmap {
     let [wide, high] = [old.width(), old.height()].map(usize::from);
@@ -48,8 +74,8 @@ fn turned(old: &Pixmap, turn: Turn) -> Pixmap {
 }
 
 impl Drawing {
-    /// Page `number` (from 0) as a picture; `None` when no PNG could be made of it.
-    pub fn paint(&self, number: usize) -> Result<Option<Picture>, Refusal> {
+    /// Page `number` (from 0) as a picture; `None` when it is too narrow for one.
+    pub fn paint(&self, number: usize) -> Result<Option<Painted>, Refusal> {
         self.paint_turned(number, None)
     }
 
@@ -58,7 +84,7 @@ impl Drawing {
         &self,
         number: usize,
         turn: Option<Turn>,
-    ) -> Result<Option<Picture>, Refusal> {
+    ) -> Result<Option<Painted>, Refusal> {
         let (page, _) = self.page(number)?;
         let (width, height) = page.render_dimensions();
         // Turned, it is there twice for a moment.
@@ -84,8 +110,7 @@ impl Drawing {
             Some(turn) => turned(&picture, turn),
             None => picture,
         };
-        let pixels = [u32::from(picture.width()), u32::from(picture.height())];
-        Ok(picture.into_png().ok().map(|png| Picture { png, pixels }))
+        Ok(Some(Painted(picture)))
     }
 }
 

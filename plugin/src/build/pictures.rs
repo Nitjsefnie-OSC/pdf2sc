@@ -13,8 +13,8 @@ use super::scale::on_part;
 use super::views::{Chosen, owners, parts};
 use crate::file::{File, Kind};
 
-const PICTURE: &str = "a picture of the part, seen aslant";
-const MARK: &str = "a mark that is too small for a view";
+pub const PICTURE: &str = "a picture of the part, seen aslant";
+pub const MARK: &str = "a mark that is too small for a view";
 /// Points, about 1 mm on paper: nobody draws a view so small beside one that is so many times as large.
 const SPECK: f64 = 3.0;
 const TIMES: f64 = 20.0;

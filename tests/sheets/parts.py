@@ -78,13 +78,15 @@ class Long:
 
 @dataclass(frozen=True)
 class Round:
-    """The size of a round at the end of a leader; `cut`: which of the part's cuts it is, or none: its outside."""
+    """The size of a round at the end of a leader; `rod`: the round that it measures, one of the part's bodies or of its circles."""
     view: str
     rod: Rod
     way: str  # to which side its words go
     count: int = 1
     through: bool = False
     wide: Rod | None = None  # its counterbore
+    deep: bool = False  # it says how deep it goes
+    note: str = ""  # a word behind it
 
 
 @dataclass(frozen=True)
@@ -98,6 +100,7 @@ class Part:
     sizes: tuple = ()
     about: str = field(default="")
     section: tuple = ()  # (the view that a section takes the place of, where it is cut: y for the front view, x for the side view)
+    circles: tuple = ()  # rounds that are only drawn: the circle that holes stand on
 
     def box(self):
         lows, highs = zip(*(a.box() for a in self.adds))
@@ -111,8 +114,8 @@ class Part:
         middle = [(sum(a.volume() * a.middle()[k] for a in self.adds) - sum(c.volume() * c.middle()[k] for c in self.cuts)) / volume for k in range(3)]
         low, high = self.box()
         assert max(map(abs, low)) < 1e-9, "a part begins at its corner"
-        holes = [{"diameter": round(c.d * mm, 9), "from": exact(c.point(c.a)), "to": exact(c.point(c.b))} for c in self.cuts]
-        return {"title": self.title, "unit": self.unit, "volume_mm3": volume * mm**3, "box_mm": exact(high),
+        holes = [{"diameter": round(c.d * mm, 9), "from": exact(c.point(c.a)), "to": exact(c.point(c.b))} for c in self.cuts if isinstance(c, Rod)]
+        return {"title": self.title, "unit": self.unit, "volume_mm3": round(volume * mm**3, 6), "box_mm": exact(high),
                 "center_of_mass_mm": exact(middle), "holes_mm": holes}
 
 

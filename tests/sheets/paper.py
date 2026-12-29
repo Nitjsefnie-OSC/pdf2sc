@@ -93,11 +93,11 @@ class Paper(pen.Sheet):
         self.out.append(f"{way} f" if fill else f"{width:.2f} w [{dash}] 0 d {way} S")
         self.reaches(*points)
 
-    def ring(self, x, y, r, width, dash=""):
+    def ring(self, x, y, r, width, dash="", start=0, end=360):
         if dash and self.look["strokes"]:
-            self.strokes([(x + r * math.cos(math.radians(3 * i)), y + r * math.sin(math.radians(3 * i))) for i in range(121)], width, dash)
+            self.strokes([(x + r * math.cos(math.radians(n)), y + r * math.sin(math.radians(n))) for n in range(start, end + 1, 3)], width, dash)
         else:
-            super().arc(x, y, r, width=round(width, 2), dash=dash)
+            super().arc(x, y, r, start, end, width=round(width, 2), dash=dash)
         self.reaches((x - r, y - r), (x + r, y + r))
 
     def tip(self, x, y, angle, form=None):
@@ -161,6 +161,6 @@ class Paper(pen.Sheet):
             "text": words, "value": value, "kind": kind, "count": count, "view": len(self.labels["views"]) - 1, "box": self.box_down(box),
             "turn": turn, "line": line and [self.shown(*p) for p in line], "measures": measures, **({"broken": True} if broken else {})})
 
-    def is_other(self, kind, box, words=None, form=None):
-        """All that is no view and no size. `form`: which one of its kind it is."""
-        self.labels["others"].append({"kind": kind, "box": self.box_down(box), **({"form": form} if form else {}), **({"text": words} if words else {})})
+    def is_other(self, kind, box, words=None, form=None, means=None):
+        """All that is no view and no size. `form`: which one of its kind it is; `means`: what a sign without words says."""
+        self.labels["others"].append({"kind": kind, "box": self.box_down(box), **({"form": form} if form else {}), **({"text": words} if words else {}), **({"means": means} if means else {})})

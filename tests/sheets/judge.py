@@ -8,6 +8,7 @@ import itertools
 # From good to bad. "wrong, marked": another part, and at least one size says "check this". "wrong": another part, and nothing says so.
 STATES = ("right", "marked", "question", "wrong, marked", "wrong")
 SMALL = 1e-3  # mm
+LIST = "tests/sheets/known.json"
 
 
 def turns():
@@ -75,14 +76,19 @@ def state(measured, holes, truth, marks, errors=False, names_unit=True):
 
 
 def row_of(known, name):
-    """The row of a sheet in the list: its own, or the one of its whole style, "*/style"."""
-    return known.get(name) or known.get(f"*/{name.split('/')[-1]}", {})
+    """The row of a sheet in the list: its own, or the one of its whole style, "*/style", or of its part, "part/*"."""
+    return next((known[n] for n in rows_for(name) if n in known), {})
+
+
+def rows_for(name):
+    part, style = name.split("/")
+    return name, f"*/{style}", f"{part}/*"
 
 
 def against(known, results):
     """What does not agree with the list of known failures: a sentence for each. A wrong part without a mark is never known."""
-    used = {n for name in results for n in (name, f"*/{name.split('/')[-1]}")}
-    out = [f"{name}: in the list, and no sheet of this test" for name in known if name not in used]
+    used = {n for name in results for n in rows_for(name)}
+    out = [f"{name}: in {LIST}, and no sheet of this test" for name in known if name not in used]
     for name, (now, why) in results.items():
         listed = row_of(known, name).get("is", "right")
         if listed not in STATES[:-1]:
@@ -91,8 +97,9 @@ def against(known, results):
             out.append(f"{name}: a WRONG part, and nothing says so. {why}")
         elif now != listed:
             better = listed in STATES and STATES.index(now) < STATES.index(listed)
+            do = "is right now: take it out of" if now == "right" else f"is \"{now}\" now: change it in"
             out.append(f"{name}: {'better' if better else 'worse'} than the list says: {now}, not {listed}. {why}"
-                       + (" Change the list in this pull request." if better else ""))
+                       + (f" Its row {do} {LIST}, in this pull request." if better else ""))
     return out
 
 

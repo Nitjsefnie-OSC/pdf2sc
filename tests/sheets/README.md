@@ -25,8 +25,8 @@ In the labels, places are points of 1/72 inch from the top left corner of the pa
 | In the labels | For each |
 |---|---|
 | `views` | its name, from where it is seen, and the box around its outline. A `detail` also has the view that it is `of`, and how many `times` larger it is |
-| `sizes` | its words, value, kind (`length`, `diameter`, `depth`), how many it counts for, its view (the number in `views`, from 0), the box and the turn of its words, the ends of its dimension line, and what it measures: two `points` or a `circle` `[x, y, radius]` of the view. `broken`: a piece of what it measures is not on the paper |
-| `others` | what is no view and no size, with its kind and box: the frame, the title block, notes, a logo, a stamp, a small symbol (`form` says which: `surface`, `balloon`, `revision`, `datum`), a picture of the part, the words below a view (`caption`), the letters of a section or a detail |
+| `sizes` | its words, value, kind (`length`, `diameter`, `radius`, `depth`), how many it counts for, its view (the number in `views`, from 0), the box and the turn of its words, the ends of its dimension line, and what it measures: two `points` or a `circle` `[x, y, radius]` of the view. `broken`: a piece of what it measures is not on the paper |
+| `others` | what is no view and no size, with its kind and box: the frame, the title block, notes, a logo, a stamp, a small symbol (`form` says which: `surface`, `balloon`, `revision`, `datum`), a picture of the part, the words below a view (`caption`), the letters of a section or a detail. The symbol of the projection has no words; `means` says which it is |
 
 ## The styles
 
@@ -45,10 +45,12 @@ In the labels, places are points of 1/72 inch from the top left corner of the pa
 | `section` | one view is a section with hatching, and a line with two letters says where it is cut |
 | `detail` | a small place stands beside the views again, larger, and only there with its size |
 | `broken` | a piece of a long view is left out, so some sizes are longer than their lines |
+| `filled` | the faces of the views have a light colour |
+| `count` | "4 PLCS", "4 PLACES" or "TYP" behind a size and not "4X" before it |
 | `screenshot` | a clean picture of the screen, 110 to 200 dots per inch: a PNG and no PDF |
 | `scan` | a rough scan of the same sheet: a PDF that holds only a picture, turned a little, grey or black and white, with noise and dust. The same part and seed give the same sheet as `screenshot` |
 
-Not each part can have each style: a solid pin has no section, and a washer is not long enough to be broken. The table has a `–` there.
+Not each part can have each style: a solid pin has no section, a washer is not long enough to be broken, and one hole needs no count. The table has a `–` there.
 
 Widths of lines, arrows, letters, gaps and the title block differ from seed to seed in every style, also in `tidy`.
 
@@ -61,7 +63,7 @@ Widths of lines, arrows, letters, gaps and the title block differ from seed to s
 - **question:** no part, and the reason;
 - **wrong, marked** or **wrong:** another part, with or without a size that says "check this".
 
-What is not right today stands in [known.json](known.json) with its reason. The test is red when a sheet does worse than its row, and also when it does better: then change or take out the row in the same pull request. A row `*/lines` stands for each part in that style that has no row of its own. **A wrong part without a mark is never known:** it has no row, and the test stays red until it is repaired.
+What is not right today stands in [known.json](known.json) with its reason. The test is red when a sheet does worse than its row, and also when it does better: then change its row in the same pull request, or take it out when the sheet is right now. A row `*/lines` stands for each part in that style that has no row of its own, and a row `flange/*` for each other style of that part. **A wrong part without a mark is never known:** it has no row, and the test stays red until it is repaired.
 
 A mark counts wherever it stands. The test does not know if it is at the size that is wrong, so read the line of a **wrong, marked** sheet.
 
@@ -71,7 +73,8 @@ The page reads pictures too. [made-sheets.mjs](../../web/tests/made-sheets.mjs) 
 
 | File | What it does |
 |---|---|
-| [parts.py](parts.py) | the parts as data: bodies that are added and cut away, and the sizes that a sheet has to show |
+| [parts.py](parts.py) | the parts as data: bodies that are added and cut away, and the sizes that a sheet has to show. The bodies may not share room, because the volume of the truth adds them up: `test_make.py` looks for that along many rays |
+| [more_parts.py](more_parts.py), [grooves.py](grooves.py) | six more parts; a slot with round ends and a half round groove, which are round only in part |
 | [solid.py](solid.py) | how a part looks from a side: which edge is seen and which is hidden follows from the bodies |
 | [styles.py](styles.py) | the styles as data: `BASE` is what is usual, a style is what it changes of it. A pair is a range, a list is a choice, and the seed takes one |
 | [drawn.py](drawn.py), [title.py](title.py), [paper.py](paper.py) | a view with its sizes; the frame, title block and notes; the pen and the labels |

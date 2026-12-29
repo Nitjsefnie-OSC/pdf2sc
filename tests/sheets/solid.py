@@ -44,6 +44,9 @@ def slab(p, way, low, high):
 
 def pieces(body, p, way):
     """The pieces of a ray that run inside of a body: (from, to)."""
+    if hasattr(body, "ray"):  # a slot or a groove
+        found = body.ray(p, way)
+        return [found] if found and found[1] - found[0] > TINY else []
     if isinstance(body, Rod):
         k = body.axis
         between = slab(p[k], way[k], body.a, body.b)
@@ -80,6 +83,17 @@ def pieces(body, p, way):
     return [(a, b) for a, b in cut if b - a > TINY]
 
 
+def union(found):
+    """The same pieces of a ray, joined where they lie on each other."""
+    out = []
+    for a, b in sorted(found):
+        if out and a <= out[-1][1] + TINY:
+            out[-1] = out[-1][0], max(b, out[-1][1])
+        else:
+            out.append((a, b))
+    return out
+
+
 def meets(part, p, way, after=TINY):
     """How far a ray runs until it is inside of the part, or none."""
     adds = [q for body in part.adds for q in pieces(body, p, way)]
@@ -95,17 +109,20 @@ def meets(part, p, way, after=TINY):
 
 
 def edges(part, eye):
-    """The edges as lines (two points) and rings (middle, axis, radius), and where a round turns away from the eye."""
+    """The edges as lines (two points) and rings (middle, axis, radius, from, to), and where a round turns away from the eye."""
     lines, rings = [], []
     for body in part.adds + part.cuts:
         if isinstance(body, Rod):
-            rings += [(body.point(n), body.axis, body.d / 2) for n in (body.a, body.b)]
+            rings += [(body.point(n), body.axis, body.d / 2, 0, 360) for n in (body.a, body.b)]
             axis = tuple(float(k == body.axis) for k in range(3))
             side = cross(axis, eye)
             if dot(side, side) > 1e-9:
                 side = unit(side)
                 for r in (body.d / 2, -body.d / 2):
                     lines.append((go(body.point(body.a), side, r), go(body.point(body.b), side, r)))
+        elif hasattr(body, "ray"):
+            lines += body.lines(eye)
+            rings += body.arcs()
         else:
             corners = body.corners
             for (a, b), (c, d) in zip(corners, corners[1:] + corners[:1]):
@@ -124,6 +141,14 @@ def is_filled(part, p, eye):
     """Is this point inside of the part?"""
     around = lambda bodies: any(a < 0 < b for body in bodies for a, b in pieces(body, p, eye))
     return around(part.adds) and not around(part.cuts)
+
+
+def is_edge(part, p, along, eye, near):
+    """Is something of the part beside this line? Over a groove the edge of its block is gone."""
+    if not any(hasattr(c, "ray") for c in part.cuts):
+        return True
+    side = unit(cross(along, eye))
+    return any(is_filled(part, go(go(p, side, m), eye, n), eye) for m in (near, -near) for n in (near, -near))
 
 
 def cut_edge(part, p, along, eye, near, cut):
@@ -172,18 +197,22 @@ def view(part, name, cut=None):
     looks_at = lambda p, along: seen(part, p, along, eye, near) if cut is None else cut_edge(part, p, along, eye, near, cut)
     lines, rings = edges(part, eye)
     rounds, flats, lines = {}, [], [(a, b, 0.0) for a, b in lines]
-    for middle, axis, r in rings:
+    points = [(flat(p), flat(p)) for body in part.cuts if hasattr(body, "ray") for ends in body.lines(eye) for p in ends]
+    for middle, axis, r, start, end in rings:
+        whole = end - start == 360
         if abs(eye[axis]) < 0.5:
+            if not whole:
+                continue  # it lies in a face, which has a line there
             way = cross(tuple(float(k == axis) for k in range(3)), eye)
             lines.append((go(middle, way, -r), go(middle, way, r), r))  # a round from its side
             continue
         looks = set()
-        for turn in (37, 143, 217, 323):
+        for turn in (start + (end - start) * n for n in (0.103, 0.397, 0.603, 0.897)):
             a = math.radians(turn)
             out = tuple(math.cos(a) * u + math.sin(a) * v for u, v in zip(right, up))
             looks.add(looks_at(go(middle, out, r), cross(out, eye)))
         assert len(looks) == 1, "a round that is hidden in part is not drawn yet"
-        key = tuple(round(n, 6) for n in (*flat(middle), r))
+        key = tuple(round(n, 6) for n in (*flat(middle), r)) + (() if whole else (start, end))
         rounds[key] = rounds.get(key, False) or looks.pop()
     for a, b, r in lines:
         p, q = flat(a), flat(b)
@@ -191,7 +220,7 @@ def view(part, name, cut=None):
             flats.append((p, q, a, b, r))
     drawn = {}
     for p, q, a, b, r in flats:
-        cuts = sorted({0.0, 1.0, *(t for other in flats for t in crossings(p, q, *other[:2]))})
+        cuts = sorted({0.0, 1.0, *(t for other in flats + points for t in crossings(p, q, *other[:2]))})
         for s, t in zip(cuts, cuts[1:]):
             if t - s < 1e-6:
                 continue
@@ -199,12 +228,14 @@ def view(part, name, cut=None):
             m = (s + t) / 2
             middle, along = tuple(u + m * (v - u) for u, v in zip(a, b)), tuple(v - u for u, v in zip(a, b))
             bulge = 2 * r * math.sqrt(m * (1 - m))  # the half of a round that is nearer to the eye, and the other one
+            if not is_edge(part, middle, along, eye, near):
+                continue
             looks = any(looks_at(go(middle, eye, n), along) for n in {bulge, -bulge})
             key = tuple(sorted((on(s), on(t))))
             drawn[key] = drawn.get(key, False) or looks
     if cut is not None:
         drawn, rounds = ({key: True for key, looks in some.items() if looks} for some in (drawn, rounds))
-    return joined(drawn), [((x, y), r, looks) for (x, y, r), looks in rounds.items()]
+    return joined(drawn), [((x, y), r, looks, *turns) for (x, y, r, *turns), looks in rounds.items()]
 
 
 def crossings(p, q, a, b):
@@ -252,11 +283,11 @@ def slanted(part, eye, steps=36):
     lines, rings = edges(part, eye)
     # Each second point is only for the look: the middle of an arc, not of its chord, which lies inside of the part.
     runs = [[tuple(u + i / steps / 2 * (v - u) for u, v in zip(a, b)) for i in range(2 * steps + 1)] for a, b in lines]
-    for middle, axis, r in rings:
+    for middle, axis, r, start, end in rings:
         i, j = [n for n in range(3) if n != axis]
         ring = []
         for n in range(4 * steps + 1):
-            p, a = list(middle), math.pi * n / steps / 2
+            p, a = list(middle), math.radians(start + (end - start) * n / steps / 4)
             p[i] += r * math.cos(a)
             p[j] += r * math.sin(a)
             ring.append(tuple(p))
@@ -289,6 +320,8 @@ def facing(part, p):
                 out[i], out[j] = u / far, v / far
                 walls = [(abs(far - body.d / 2), tuple(out), body.a - TINY < p[body.axis] < body.b + TINY)]
                 walls += [(abs(p[body.axis] - n), tuple(float(k == body.axis) * w for k in range(3)), far < body.d / 2 + TINY) for n, w in ((body.a, -1), (body.b, 1))]
+            elif hasattr(body, "ray"):
+                walls = body.walls(p)
             else:
                 walls = [(abs(p[1]), (0, -1, 0), True), (abs(p[1] - body.deep), (0, 1, 0), True)]
                 for (a, b), (c, d) in zip(body.corners, body.corners[1:] + body.corners[:1]):

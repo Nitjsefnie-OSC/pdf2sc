@@ -125,7 +125,7 @@ def broken(part):
     for name in {"front", *part.views} & {"front", "above"}:
         lines, rings = view(part, name)
         taken |= {p[0] for a, b, _ in lines for p in (a, b)}
-        rounds += [(c[0] - r, c[0] + r) for c, r, _ in rings]
+        rounds += [(c[0] - r, c[0] + r) for c, r, *_ in rings]
     taken |= {p[0] for one in part.sizes if isinstance(one, Long) and one.view != "side" for p in (one.a, one.b)}
     taken |= {n for ends in rounds for n in ends}
     places = sorted(taken)
@@ -195,7 +195,7 @@ def small_size(part):
     found = []
     for one in part.sizes:
         if isinstance(one, Long) and not one.round:
-            middles = any(math.dist(p, rod.point(p[rod.axis])) < 1e-9 for rod in part.cuts for p in (one.a, one.b))
+            middles = any(math.dist(p, rod.point(p[rod.axis])) < 1e-9 for rod in part.cuts if hasattr(rod, "axis") for p in (one.a, one.b))
             long = max(abs(a - b) for a, b in zip(one.a, one.b))
             if not middles and long < 0.3 * span(part) and not view(part, {"side": "right"}.get(one.view, one.view))[1]:
                 found.append((long, one))

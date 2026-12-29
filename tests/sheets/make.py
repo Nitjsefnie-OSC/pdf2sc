@@ -19,7 +19,7 @@ from asides import beside, free  # noqa: E402
 from cuts import LETTERS, Broken, Cut, Detail, broken, plane, small_size, trace  # noqa: E402
 from drawn import View  # noqa: E402
 from paper import Paper, apart, around, pen  # noqa: E402
-from parts import PARTS  # noqa: E402
+from more_parts import PARTS  # noqa: E402
 from raster import picture  # noqa: E402
 from styles import STYLES, Luck, looks, sheet_name  # noqa: E402
 from title import MARGIN, NOTES, Title, fields, frame, notes  # noqa: E402
@@ -50,7 +50,8 @@ def placed(views, reach, space, angle):
 
 
 # What a part has to have for a style with this in its look.
-NEEDS = {"section": lambda part: part.section, "detail": small_size, "broken": broken}
+NEEDS = {"section": lambda part: part.section, "detail": small_size, "broken": broken,
+         "count": lambda part: any(getattr(one, "count", 1) > 1 for one in part.sizes)}
 
 
 def fits(part, style):

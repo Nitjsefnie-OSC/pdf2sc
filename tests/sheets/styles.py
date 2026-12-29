@@ -35,7 +35,7 @@ BASE = {
     "through": ["THRU", "THRU", "THRU ALL"],
     # Dimensions: the gap at the outline, how far lines go over, the first line, the next ones; leaders
     "gap": (0.8, 4), "over": (3, 7), "first": (25, 36), "step": (20, 27), "lift": (22, 34), "shoulder": (8, 18), "from_middle": [True, False],
-    # The sheet
+    # The sheet. "papers" is not used; without it each sheet would get another look.
     "papers": ["usual"], "space": (16, 44), "zones": [False, False, True], "title": ["rows", "cells", "strip"], "border": (0.7, 1.6), "digits": [2, 3],
     "ink": (0, 0, 0), "ink_hidden": (0, 0, 0), "ink_centre": (0, 0, 0), "ink_sizes": (0, 0, 0),
     # What it says of itself
@@ -53,6 +53,8 @@ BASE = {
     # Is the sheet a picture (raster.py)? "screen": a clean screenshot; "grey", "two": a scan in grey, or in black and white only. `tilt`: how it lay on
     # the glass, in degrees; `pull`: how much longer the scan is than the sheet; `soft`: over how many dots an edge fades.
     "picture": None, "dpi": 150, "tilt": (-1.1, 1.1), "pull": (-0.004, 0.004), "soft": (1.2, 2.0),
+    # A colour in all faces of the views, and how the sheet says how many holes are alike.
+    "filled": None, "count": "4X",
 }
 
 # What a sheet needs that becomes a picture: raster.py paints lines and shapes, no text and no dashes of the PDF.
@@ -79,6 +81,8 @@ STYLES = {
                 "lift": (36, 46), "over": (3, 5)},
     "detail": {"about": "a small place stands beside the views again, larger, and only there with its size", "detail": [2, 2, 4]},
     "broken": {"about": "a piece of a long view is left out, so that some sizes are longer than their lines", "broken": True},
+    "filled": {"about": "the faces of the views are painted in a light colour", "filled": [(0.88, 0.88, 0.88), (0.82, 0.9, 1), (1, 0.95, 0.78), (0.72, 0.76, 0.8)]},
+    "count": {"about": "the number of holes stands behind the size, as 4 PLCS, or there is only TYP", "count": ["4 PLCS", "4 PLACES", "TYP"]},
     "screenshot": {"about": "a clean picture of the screen, a PNG and no PDF", "picture": "screen", "dpi": [110, 130, 150, 200], **PAINTED},
     "scan": {"about": "a rough scan of the same sheet as in screenshot: a PDF that holds only a picture, turned a little, with noise and dust", "same": "screenshot",
              "picture": ["grey", "grey", "two"], "dpi": [150, 150, 200, 200], **PAINTED},

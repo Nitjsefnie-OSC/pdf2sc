@@ -97,20 +97,6 @@ why: TOLÉRANCE GÉNÉRALE is asked, the same words in English and German are re
 repair: statement.rs: SPEAKS and FILLER.
 asked | mm | TOLÉRANCE GÉNÉRALE ±0,1 ¦ TOLÉRANCES GÉNÉRALES ISO 2768-mK
 
-== A finish or a hardness beside a size is a size of its own
-why: Ra 3.2 beside 40 leaves the value 40, but marks it, and 3.2 becomes a second size with a mark; 52±2 HRC becomes a 52 with a tolerance.
-repair: words.rs (among): the words of a finish (Ra, Rz, RMS, √) and of a hardness (HRC, RC, HB, HV) make a note of their own kind; beside.rs joins such a note to no size.
-marked | mm | 40 // behind Ra 3.2 ¦ 40 // below Ra 3.2 ¦ 40 // above Ra 3.2 ¦ 40 ±0.1 // behind Ra 1.6 ¦ 1.2 X 45° // behind Ra 3.2
-marked | mm | M9 // below Ra 1.6 ¦ R6 // behind Ra 3.2 ¦ Ø12 // below HRC 60 ¦ 40 // behind 52±2 HRC ¦ 40 // behind 60 HRC
-marked | inch | Ø1.250 // behind √32 ¦ Ø1.250 // below 32 RMS ¦ .75 // below RC 48-52
-
-== A coat, a hard skin, a torque or a weight beside a size is a size of its own
-why: CASE DEPTH 0.8, ZINC 8 µm, 12 Nm and 1.8 KG name their own unit or work. Each marks its neighbour, and its number becomes a second size.
-repair: words.rs (among): these words and units make a note; beside.rs joins it to no size. CASE HARDEN 0.8 DEEP is no depth of the hole above it.
-marked | mm | Ø12 // below CASE DEPTH 0.8 ¦ Ø12 // below CASE HARDEN 0.8 DEEP ¦ 40 // below ZINC 8 µm ¦ 40 // behind 12 Nm ¦ M9 // below 24 Nm
-marked | mm | 40 // below 1.8 KG
-marked | inch | Ø.750 // below CHROME PLATE .0002
-
 == A material, a weld, a knurl or an edge note beside a size
 why: AISI 1045 becomes a size of 1045, a5 ⊿ 140 and ∟ -0.3 ask for a number, and the size beside them is marked.
 repair: words.rs (among): AISI, SAE, KNURL, BREAK EDGES and the signs ⊿ and ∟ make a note; beside.rs joins it to no size.

@@ -16,6 +16,7 @@ use super::run::Run;
 use super::sums::steps;
 use super::threads::{CUT, threads};
 use super::twice::{in_unit, rounded, second, square};
+use super::works::work_of;
 
 patterns! {
     DEPTH = new(r" ?(?:↧ ?(?<a>{NUMBER})|[X×]? ?(?<b>{NUMBER}) ?(?:DEEP|DP\.?|DEPTH))(?<more> (?:MIN|MAX)\.?)?$");
@@ -308,7 +309,7 @@ fn parts(r: &Run, text: &str, unit: Option<Unit>, head: &str) -> Vec<Reading> {
 pub fn read_run(r: &Run, unit: Option<Unit>) -> Vec<Reading> {
     let whole = r.after.as_ref().map(|a| format!("{} {a}", r.text));
     let said = tidy(whole.as_ref().unwrap_or(&r.text));
-    if is_date(&said) {
+    if is_date(&said) || work_of(&said).is_some() {
         return Vec::new();
     }
     let both = if beside(r).is_empty() {

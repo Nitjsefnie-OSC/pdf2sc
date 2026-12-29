@@ -90,6 +90,7 @@ mod unit_signs;
 mod unsaid;
 mod value;
 mod words;
+mod works;
 mod zones;
 
 pub use agree::Common;
@@ -109,6 +110,7 @@ pub use title::{Field, Title};
 pub use unit::{By, Marks};
 pub use unit_signs::{Says, UnitSigns};
 pub use value::Tolerance;
+pub use works::Work;
 
 pub(crate) use asides::asides;
 pub(crate) use read::read;

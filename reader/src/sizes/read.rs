@@ -31,6 +31,7 @@ use super::times::Counts;
 use super::title::title_of;
 use super::unsaid::text_of;
 use super::words::read_drawn;
+use super::works::set_aside;
 use super::{Both, Left, Note, Size, Sizes, Unit, none, unit};
 use crate::shapes::distance;
 use crate::{Page, Refusal};
@@ -235,6 +236,7 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
     let arrows = arrows_of(&ground);
     let tips: Vec<_> = arrows.all.iter().map(|a| a.tip).collect();
     let mut sheet = sheet_of(&ground, &runs, &tips);
+    set_aside(&runs, &mut sheet.others);
     let boxed = |why: &Option<Why>| matches!(why, Some(Why::Table | Why::Zone));
     if sheet.others.iter().any(boxed) {
         none::keep_balloons(&mut sheet, &tips, &runs);

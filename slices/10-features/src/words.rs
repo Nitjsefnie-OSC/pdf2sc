@@ -71,10 +71,15 @@ fn tokens(text: &str) -> Vec<Token> {
                 Ok(n) => out.push(Token::Number(n)),
                 Err(_) => out.push(Token::Word(said)),
             }
+        } else if matches!(c, 'Ø' | '⌀') {
+            // The sign of a diameter is a letter of some alphabets, and a sign here.
+            out.push(Token::Sign('Ø'));
+            i += 1;
         } else if c.is_alphabetic() {
             let from = i;
             while i < letters.len()
-                && (letters[i].is_alphabetic() || matches!(letters[i], '\'' | '.'))
+                && (letters[i].is_alphabetic() && letters[i] != 'Ø'
+                    || matches!(letters[i], '\'' | '.'))
             {
                 i += 1;
             }

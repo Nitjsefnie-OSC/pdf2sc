@@ -295,6 +295,6 @@ pub fn told(found: &Features<Any>) -> Value {
         "body": found.frame.as_ref().map(|f| json!({"long": f.long, "turned": f.turned})),
         "features": found.features.iter().map(feature).collect::<Vec<_>>(),
         "patterns": patterns.collect::<Vec<_>>(),
-        "rest": {"lines": rest.lines.iter().map(left).collect::<Vec<_>>(), "readings": rest.readings, "doubts": doubts(found.rest.doubts())},
+        "rest": {"lines": rest.lines.iter().map(left).collect::<Vec<_>>(), "readings": rest.readings, "unread": rest.unread, "doubts": doubts(found.rest.doubts())},
     })
 }

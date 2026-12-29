@@ -125,9 +125,14 @@ pub(crate) fn rest<D>(
             doubts.push(Doubt::NotUsed { reading: n });
         }
     }
+    let unread = doubts.iter().filter_map(|d| match d {
+        Doubt::ViewAndBody { view } => Some(*view),
+        _ => None,
+    });
     Rest {
         lines: over,
         readings,
+        unread: unread.collect(),
     }
 }
 

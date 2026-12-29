@@ -96,6 +96,9 @@ pub struct Rest {
     pub lines: Vec<Left>,
     /// The readings whose place or value nothing used.
     pub readings: Vec<usize>,
+    /// The views in line with the others that could not be laid on the body (say, a view that is broken): what they show is not
+    /// among the features. While one is here, the features are not all, and no part may be made without a question.
+    pub unread: Vec<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

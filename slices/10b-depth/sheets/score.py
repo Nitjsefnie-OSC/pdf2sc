@@ -4,7 +4,7 @@ comes out is judged against the truth of the sheet.
     cargo build --release --example depth                      # in slices/10b-depth
     python3 -I slices/10b-depth/sheets/score.py                # each part in each style, 3 seeds; against known.json
     python3 -I slices/10b-depth/sheets/score.py --damage       # the same with one wrong size, one missing, one view too many
-    python3 -I slices/10b-depth/sheets/score.py --one flange tidy 0   # all about one sheet
+    python3 -I slices/10b-depth/sheets/score.py --one block tidy 0    # all about one sheet; with --key: its key, for tests/keys
     python3 -I slices/10b-depth/sheets/score.py --write        # writes what comes out now into known.json
 
 `--sheets` names the folder of tests/sheets/make.py: the made-up sheets of this checkout, or of a branch that has more parts.
@@ -36,10 +36,10 @@ LINES = ("features", "depth", "part")
 def sheets(make, seeds):
     """(name, the key, the truth) of each sheet that shows one part."""
     for part in make.PARTS:
-        if make.PARTS[part]().items:
+        if getattr(make.PARTS[part](), "items", None):
             continue
         for style in make.STYLES:
-            if style in SKIP or not make.fits(part, style):
+            if style in SKIP or not getattr(make, "fits", lambda *_: True)(part, style):
                 continue
             for seed in range(seeds):
                 page, labels, truth = trace.traced(make, part, style, seed)
@@ -78,6 +78,7 @@ def main():
     ask_.add_argument("--seeds", type=int, default=3)
     ask_.add_argument("--damage", action="store_true")
     ask_.add_argument("--one", nargs=3, metavar=("PART", "STYLE", "SEED"))
+    ask_.add_argument("--key", action="store_true", help="with --one: print the key of the sheet only, as the tests keep it")
     ask_.add_argument("--write", action="store_true")
     ask_.add_argument("--known", default=str(HERE / "known.json"))
     said = ask_.parse_args()
@@ -85,7 +86,11 @@ def main():
     if said.one:
         part, style, seed = said.one[0], said.one[1], int(said.one[2])
         page, labels, truth = trace.traced(make, part, style, seed)
-        (found,) = ask(said.binary, [key.key(page, labels, truth, make.PARTS[part]())])
+        given = key.key(page, labels, truth, make.PARTS[part]())
+        if said.key:
+            print(json.dumps(given, ensure_ascii=False))
+            return 0
+        (found,) = ask(said.binary, [given])
         print(json.dumps({"truth": truth, "found": found, "judged": judge.judge(found, truth)}, indent=1, ensure_ascii=False))
         return 0
     names, keys, truths = zip(*sheets(make, said.seeds))
@@ -105,10 +110,12 @@ def main():
     which = "damaged" if said.damage else "whole"
     now = {n: r["part"] for n, r in results.items() if r["part"] != "right"}
     if said.write:
-        known[which] = now
-        known_file.write_text(json.dumps(known, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        # One line for each state, so that the file stays short: {"whole": {"asked": [names], ...}, "damaged": {...}}.
+        known[which] = {state: sorted(n for n, s in now.items() if s == state) for state in sorted(set(now.values()))}
+        rows = [f' "{w}": {{\n' + ",\n".join(f"  {json.dumps(s)}: {json.dumps(names)}" for s, names in known[w].items()) + "\n }" for w in sorted(known)]
+        known_file.write_text("{\n" + ",\n".join(rows) + "\n}\n", encoding="utf-8")
     else:
-        was = known.get(which, {})
+        was = {n: state for state, names in known.get(which, {}).items() for n in names}
         red += [f"{n}: was {was.get(n, 'right')}, is {r['part']}" for n, r in results.items() if r["part"] != was.get(n, "right")]
     print("\n".join(red) or "each sheet comes out as known.json says, none is wrong without a mark, and no doubt got lost")
     return 1 if red else 0

@@ -70,19 +70,20 @@ def tracing():
 
     def whole(s, x1, y1, x2, y2, width=0.35, dash=""):
         # Dashes that are each a line of their own: the true answer of the slices before is the one line that they are.
-        if dash and s.look["strokes"] and not getattr(s, "quiet", False):
+        if dash and s.look.get("strokes") and not getattr(s, "quiet", False):
             room(s)["lines"].append({"a": s.shown(x1, y1), "b": s.shown(x2, y2), "width": round(width, 2), "dash": kind(dash)})
             hushed(s, before[4], x1, y1, x2, y2, width, dash)
         else:
             before[4](s, x1, y1, x2, y2, width, dash)
 
-    def ring(s, x, y, r, width, dash="", start=0, end=360):
-        if dash and s.look["strokes"] and not getattr(s, "quiet", False):
+    def ring(s, x, y, r, width, dash="", *ends):
+        start, end = ends or (0, 360)
+        if dash and s.look.get("strokes") and not getattr(s, "quiet", False):
             room(s)["arcs"].append({"centre": s.shown(x, y), "radius": round(r * s.printed, 3), "from": -end, "sweep": end - start,
                                     "width": round(width, 2), "dash": kind(dash)})
-            hushed(s, before[5], x, y, r, width, dash, start, end)
+            hushed(s, before[5], x, y, r, width, dash, *ends)
         else:
-            before[5](s, x, y, r, width, dash, start, end)
+            before[5](s, x, y, r, width, dash, *ends)
 
     base.line, base.arc, sheet.path, sheet.tip, sheet.line, sheet.ring = line, arc, path, tip, whole, ring
     try:

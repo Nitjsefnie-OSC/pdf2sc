@@ -175,6 +175,10 @@ def judge(found, truth):
         said = "asked" if marks(found, "all") else "WRONG WITHOUT A MARK"
         return {"features": said, "depth": said, "part": said}
     whole = part_of(found)
+    # A view that could not be read leaves the features open: the slice says that it does not have them all, which is a question.
+    if found.get("rest", {}).get("unread"):
+        said = "asked" if marks(found, "features") else "WRONG WITHOUT A MARK"
+        return {"features": said, "depth": "-", "part": said}
     open_depth = whole is None
     # The features alone: each hole on its line with its diameter, whatever its depth. Steps, slots and rings have no entry of
     # their own in the truth: they count in the part, by its volume and its middle of mass.

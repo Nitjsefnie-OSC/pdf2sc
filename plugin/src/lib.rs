@@ -23,6 +23,7 @@ pub mod kept;
 pub mod manifest;
 pub mod mark;
 pub mod measure;
+pub mod measured;
 pub mod names;
 pub mod neat;
 pub mod number;

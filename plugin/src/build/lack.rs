@@ -1,5 +1,5 @@
 //! What can be taken where a size is missing (#201), or what speaks against it: a hole that is drawn in the middle is there, equal
-//! rounds of which one has a size all have it, and any other length is measured from the lines when their scale is sure.
+//! rounds of which one has a size all have it, and any other length or round is measured from the lines when their scale is sure.
 //! Nothing is built here: `assume.rs` puts it into the sizes, where each one says "check this:".
 //! Provenance: original code; plane geometry. The rules are docs/decisions/201-assumed.md.
 
@@ -14,7 +14,7 @@ use super::sure_scale::{Scale, scale_of};
 use super::true_scale::{is_against, is_no_scale, mm_per_point};
 use super::unplaced::own;
 use super::{Given, Stop};
-use crate::assume::AS_DRAWN;
+use crate::assume::{AS_DRAWN, is_measured};
 use crate::file::{File, Kind};
 use crate::short;
 use crate::unusable::{Unusable, unusable};
@@ -42,6 +42,8 @@ pub enum Open {
         /// On the paper.
         radius: f64,
     },
+    /// A round without a size: its middle, its radius, where it begins and how far it goes.
+    Bare([f64; 5]),
 }
 
 /// What can be taken there. The sizes have their numbers in the file.
@@ -50,11 +52,13 @@ pub enum Lack {
     Middle(usize),
     Equal(usize, usize),
     Lines(Lines),
+    /// A diameter or a radius. Only the person says yes to it (measured.rs).
+    Round(Kind, Lines),
     /// Nothing, and why.
     Not(String),
 }
 
-/// A length as the lines show it.
+/// A length or a round as the lines show it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Lines {
     /// Its marks on the page of the file.
@@ -62,7 +66,7 @@ pub struct Lines {
     pub mm: f64,
     /// By how much that can be off.
     pub off: f64,
-    /// Which way it runs in which view, in words for behind "measured".
+    /// Which way it runs in which view, or in which view the round is, in words for behind "measured".
     pub way: String,
 }
 
@@ -110,7 +114,7 @@ pub fn with_lack(
         file,
     };
     let mut lack = sheet.lack(&open).unwrap_or_else(Lack::Not);
-    if let Lack::Lines(l) = &mut lack {
+    if let Lack::Lines(l) | Lack::Round(_, l) = &mut lack {
         l.points.iter_mut().for_each(|p| *p = turn.back(*p));
     }
     stop.lack = Some(lack.into());
@@ -136,7 +140,7 @@ impl Stop {
     pub fn lacks_as(&self, other: &Stop) -> bool {
         let plain = |stop: &Stop| {
             let mut lack = stop.lack.as_deref().cloned();
-            if let Some(Lack::Lines(l)) = &mut lack {
+            if let Some(Lack::Lines(l) | Lack::Round(_, l)) = &mut lack {
                 l.way.clear();
             }
             lack.filter(|l| !matches!(l, Lack::Not(_)))
@@ -169,8 +173,14 @@ impl Sheet<'_> {
         if let Some(text) = self.against() {
             return Err(format!("on the drawing stands \"{}\"", short(text, 40)));
         }
-        let (Open::Place { view, .. } | Open::Rounds { view, .. }) = open;
-        let v = &self.views[*view];
+        let v = match open {
+            Open::Place { view, .. } | Open::Rounds { view, .. } => &self.views[*view],
+            Open::Bare([x, y, ..]) => {
+                let mut all = self.views.iter();
+                let its = all.find(|v| v.holds(&[*x, *y]));
+                its.ok_or("it belongs to no view")?
+            }
+        };
         let scale = scale_of(v, &self.sizes);
         // What looks even or equal there proves nothing.
         if let Scale::Wrong(why) = scale {
@@ -184,6 +194,7 @@ impl Sheet<'_> {
             Open::Rounds {
                 size, many, radius, ..
             } => (About::Rounds(radius), Ok(Lack::Equal(size, many))),
+            Open::Bare(a) => (About::Rounds(a[2]), round(v, a, &scale)),
             Open::Place { k, at, from, .. } => match self.in_the_middle(v, k, at) {
                 Some(size) => (About::Middle, Ok(Lack::Middle(size))),
                 None => {
@@ -196,7 +207,10 @@ impl Sheet<'_> {
         if self.unread.iter().flatten().any(|l| is_about(l, &about, v)) {
             return Err("the number of a dimension line there could not be read".into());
         }
-        if let Some(u) = self.can_be_about(&about, v) {
+        // The lines say it for each of the rounds of a measured size, whatever number stands elsewhere.
+        let by_lines =
+            matches!(*open, Open::Rounds { size, .. } if is_measured(&self.file.dimensions[size]));
+        if let Some(u) = self.can_be_about(&about, v).filter(|_| !by_lines) {
             return Err(format!(
                 "the size \"{}\" can be about this, and it could not be used",
                 short(&u.text, 40)
@@ -303,6 +317,29 @@ fn length(v: &View, k: usize, part: Option<P>, scale: &Scale) -> Result<Lack, St
         off,
         way: format!("{} {}", way[k], v.called()),
     }))
+}
+
+/// How large a round is, with three marks spread over it. A size of the view proves the scale both ways.
+fn round(v: &View, [x, y, r, from, sweep]: [f64; 5], scale: &Scale) -> Result<Lack, String> {
+    let whole = sweep > std::f64::consts::TAU - 0.02;
+    let (kind, long) = if whole {
+        (Kind::Diameter, 2.0 * r)
+    } else {
+        (Kind::Radius, r)
+    };
+    let k = usize::from(matches!(scale, Scale::Sure(s) if !s.runs(0)));
+    let [mm, off] = measured(v, k, long, scale)?;
+    let mark = |share: f64| {
+        let angle = from + sweep * share;
+        [x + r * angle.cos(), y + r * angle.sin()]
+    };
+    let lines = Lines {
+        points: [0.1, 0.45, 0.8].map(mark).to_vec(),
+        mm,
+        off,
+        way: format!("in {}", v.called()),
+    };
+    Ok(Lack::Round(kind, lines))
 }
 
 /// What is told about a hole whose middle is that of its view.

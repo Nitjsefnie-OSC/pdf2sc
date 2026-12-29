@@ -2,7 +2,7 @@
 //! Provenance: original code, the same rules as tools/roundtrip/places.py of this repository.
 
 use super::alike::can_be_for;
-use super::bent::{inside, unsized_round};
+use super::bent::{bare, inside, unsized_round};
 use super::lack::Open;
 use super::page::{Arc, P, View, dist, near};
 use super::places::{Round, Solver};
@@ -67,7 +67,10 @@ impl Solver<'_> {
             let Some(&(arc, size)) = same.first() else {
                 if a.whole() && !hidden {
                     let at = format!("{}, {} in diameter", v.called(), measured(a.radius * 2.0));
-                    return Err(stop("a circle without a size", &at));
+                    return Err(Stop {
+                        open: Some(bare(a).into()),
+                        ..stop("a circle without a size", &at)
+                    });
                 }
                 open.push(*a);
                 continue;

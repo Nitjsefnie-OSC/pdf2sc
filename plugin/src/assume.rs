@@ -12,8 +12,8 @@ use crate::file::{Dimension, File, Kind, Unit};
 use crate::measure::tidy;
 use crate::neat::{number, places};
 
-/// Who has read a size that no text gives.
-const MEASURED: &str = "measured from the lines";
+/// Who has read a size that no text gives. By this the page knows it too (web/page/judge.js).
+pub const MEASURED: &str = "measured from the lines";
 /// What stands for the word CENTERED at a hole that was put into the middle without one. No word of a drawing becomes this: those
 /// that the builder takes for CENTERED are in capital letters (given.rs).
 pub const AS_DRAWN: &str = "drawn in the middle";
@@ -44,8 +44,15 @@ pub struct Taken {
     before: Before,
 }
 
+impl Taken {
+    /// Whether it is a size that was not in the file.
+    pub fn is_new(&self) -> bool {
+        matches!(self.before, Before::Nothing)
+    }
+}
+
 /// `from`: the edge that it was measured from, in words. Without one it says in which view and which way.
-fn measured(file: &mut File, lines: Lines, from: Option<&str>) -> Taken {
+fn measured(file: &mut File, kind: Kind, lines: Lines, from: Option<&str>) -> Taken {
     let unit = file.drawing.unit.unwrap_or(Unit::Mm);
     let (value, off) = (lines.mm / unit.factor(), lines.off / unit.factor());
     let n = number(value, off, unit);
@@ -54,12 +61,17 @@ fn measured(file: &mut File, lines: Lines, from: Option<&str>) -> Taken {
     let sign = unit.sign();
     let taken = tidy(n.value, 6);
     let place = from.map_or(lines.way, |from| format!("from {from}"));
+    let what = match kind {
+        Kind::Diameter => "diameter",
+        Kind::Radius => "radius",
+        _ => "length",
+    };
     let whole = format!(
-        "No size was read for this length, {place}. The lines measure {} \u{b1} {} {sign}, and {taken} {sign} was taken.",
+        "No size was read for this {what}, {place}. The lines measure {} \u{b1} {} {sign}, and {taken} {sign} was taken.",
         tidy(value, digits),
         tidy(off, digits),
     );
-    let d = add(file, Kind::Length, &taken.to_string());
+    let d = add(file, kind, &taken.to_string());
     d.points = lines.points;
     (d.read_by.name, d.doubtful) = (Some(MEASURED.into()), true);
     d.read_by.who = crate::file::Who::Reader;
@@ -71,10 +83,11 @@ fn measured(file: &mut File, lines: Lines, from: Option<&str>) -> Taken {
     }
 }
 
-fn take(file: &mut File, lack: Lack, from: Option<&str>) -> Option<Taken> {
+fn take_one(file: &mut File, lack: Lack, from: Option<&str>) -> Option<Taken> {
     Some(match lack {
         Lack::Not(_) => return None,
-        Lack::Lines(lines) => measured(file, lines, from),
+        Lack::Lines(lines) => measured(file, Kind::Length, lines, from),
+        Lack::Round(kind, lines) => measured(file, kind, lines, None),
         Lack::Middle(size) => {
             file.dimensions[size].in_the_middle = true;
             Taken {
@@ -107,6 +120,8 @@ fn told(given: usize, first: Option<Stop>, last: Stop) -> Stop {
             (first, "what they measure does not fit together".into())
         }
         (_, Some(Lack::Not(why))) => (last, why),
+        // Only the person says yes to it (measured.rs).
+        (_, Some(Lack::Round(..))) => return last,
         (Some(first), Some(_)) => (first, format!("more than {MOST} sizes are missing")),
         _ => return last,
     };
@@ -117,16 +132,38 @@ fn told(given: usize, first: Option<Stop>, last: Stop) -> Stop {
 /// Takes all that can be taken, and leaves it in the file also when there is still no part. `middle`: what is drawn in the
 /// middle may be put there; not when the person has said that it is not meant so.
 pub fn take_all(file: &mut File, middle: bool) -> (Vec<Taken>, Option<Stop>) {
+    take(file, middle, false)
+}
+
+/// The same with the rounds that have no size, and with as many sizes as a file may have: the person has said yes to all of them, or
+/// is asked for it.
+pub fn take_everything(file: &mut File, middle: bool) -> (Vec<Taken>, Option<Stop>) {
+    take(file, middle, true)
+}
+
+fn take(file: &mut File, middle: bool, all: bool) -> (Vec<Taken>, Option<Stop>) {
     let given = file.dimensions.len();
+    let most = if all {
+        crate::MAX_ROWS.saturating_sub(given)
+    } else {
+        MOST
+    };
     let (mut taken, mut first) = (Vec::new(), None);
     loop {
         let Err(stop) = plan_with(file, Which::None) else {
             return (taken, None);
         };
-        let may = |lack: &Lack| taken.len() < MOST && (middle || !matches!(lack, Lack::Middle(_)));
+        let may = |lack: &Lack| {
+            let allowed = match lack {
+                Lack::Middle(_) => middle,
+                Lack::Round(..) => all,
+                _ => true,
+            };
+            allowed && taken.len() < most
+        };
         let lack = stop.lack.as_deref().cloned().filter(may);
         let from = stop.gap.as_ref().map(|gap| gap.end.as_str());
-        match lack.and_then(|lack| take(file, lack, from)) {
+        match lack.and_then(|lack| take_one(file, lack, from)) {
             Some(one) => {
                 if one.size >= given {
                     first.get_or_insert(stop);

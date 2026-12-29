@@ -38,7 +38,7 @@ async function way(h, file, answers, measures, finger = false) {
   assert.equal(now, "can");
   assert.equal(await h.text("make-said"), `The part: ${measures}`);
   await p.press("#make-save");
-  const name = file.split("/").at(-1).replace(/\.pdf$/, ".sc");
+  const name = file.split("/").at(-1).replace(/\.(pdf|png)$/, ".sc");
   const saved = await h.downloaded(name);
   assert.equal(saved.subarray(0, 2).toString(), "PK");
   await h.until(`${h.id("make-done")}.checkVisibility()`);
@@ -55,12 +55,11 @@ async function way(h, file, answers, measures, finger = false) {
 
 // What no text gives is measured from the lines, and named (#201).
 const PLATE = [["How thick is the part?", "10"]];
-const BRACKET = [["How do the views stand", { press: "third angle" }]];
 
 await test("a plate at 1440", WIDE, (h) => way(h, drawing("01-plate"), PLATE, "130 x 80 x 10 mm"));
 await test("a plate at 390", PHONE, (h) => way(h, drawing("01-plate"), PLATE, "130 x 80 x 10 mm", true));
-await test("a bracket at 1440", WIDE, (h) => way(h, drawing("02-bracket"), BRACKET, "6 x 4.5 x 2 in"));
-await test("a bracket at 390", PHONE, (h) => way(h, drawing("02-bracket"), BRACKET, "6 x 4.5 x 2 in", true));
+await test("a bracket at 1440", WIDE, (h) => way(h, drawing("02-bracket"), [], "6 x 4.5 x 2 in"));
+await test("a bracket at 390", PHONE, (h) => way(h, drawing("02-bracket"), [], "6 x 4.5 x 2 in", true));
 await test("a shop sheet at 1440", WIDE, (h) => way(h, drawing("15-shop-sheet"), [], "5 x 1.75 x 3 in"));
 await test("a shop sheet at 390", PHONE, (h) => way(h, drawing("15-shop-sheet"), [], "5 x 1.75 x 3 in", true));
 
@@ -74,9 +73,18 @@ async function made(h, name, measures, answers = [], by = "sheets") {
 await test("the made plate", WIDE, (h) => made(h, "plate", "100 x 60 x 8 mm"));
 await test("the made angle bar", WIDE, (h) => made(h, "bar", "80 x 40 x 20 mm"));
 await test("the made block", WIDE, (h) => made(h, "block", "90 x 30 x 40 mm"));
+await test("the made tapped_block", WIDE, (h) => made(h, "tapped_block", "90 x 30 x 40 mm"));
 await test("the made pin", WIDE, (h) => made(h, "pin", "90 x 30 x 30 mm"));
 await test("the made bush", WIDE, (h) => made(h, "bush", "50 x 40 x 40 mm"));
 await test("the made cover", WIDE, (h) => made(h, "cover", "80 x 40 x 15 mm"));
+// The full lines of the bracket say how its views stand. The boss of the cover is hidden, so without the word it is asked.
+await test("the made cover without its projection", WIDE, async (h) => {
+  assert.equal(spawnSync("python3", ["-I", root("plugin/importer/ci/sheets.py"), h.out]).status, 0);
+  const named = await readFile(join(h.out, "cover.pdf"), "latin1");
+  assert.ok(named.includes("THIRD ANGLE"));
+  await writeFile(join(h.out, "unnamed.pdf"), named.replaceAll("THIRD ANGLE", "SEE THE LAW"), "latin1");
+  await way(h, join(h.out, "unnamed.pdf"), [["How do the views stand", { press: "third angle" }]], "80 x 40 x 15 mm");
+});
 await test("the made ring", WIDE, (h) => made(h, "ring", "8 x 60 x 60 mm", [], "only_end"));
 // One view with a bevel, its angle and a word as outlines: the thickness is the one question (#148).
 await test("the made bevel", WIDE, (h) => made(h, "bevel", "100 x 60 x 3 mm", [["How thick is the part?", "3"]], "bevel"));
@@ -87,6 +95,27 @@ await test("the made ring-noted", WIDE, (h) => asked(h, "ring-noted", "BORE DEPT
 await test("the made ring-outside", WIDE, (h) => asked(h, "ring-outside", "BLIND"));
 await test("the made ring-comment", WIDE, (h) => asked(h, "ring-comment", "12 DEEP"));
 await test("the made ring-title", WIDE, (h) => asked(h, "ring-title", "BLIND RING"));
+
+// A clean picture of the screen, with each size in two units (tests/shots, #163): dropped, and there is the part. Nothing is
+// asked, the steps by hand stay closed, and each size is read as it stands there, no more and no fewer.
+async function shot(h, name, measures) {
+  const truth = JSON.parse(await readFile(root("tests/shots/truth.json"), "utf8"))[name.replace(/-\d+$/, "")];
+  const { presses } = await way(h, root(`tests/shots/${name}.png`), [], measures);
+  assert.equal(presses, 1, "drop, save");
+  assert.equal(await h.run(`${h.id("way")}.open || ${h.id("all-steps")}.open`), false, "neither which way is up nor the steps");
+  const engine = (await readFile(join(h.dir, "app.js"), "utf8")).match(/work\.js(\?v=[\w.-]+)?/)[0];
+  const read = await h.run(`import(new URL("${engine}", location.href).href).then(({ app }) => app.result.sizes.map((s) => [s.kind, s.value, s.count ?? 1].join(" ")).sort())`);
+  assert.deepEqual(read, truth.sizes.map((s) => [s.kind, s.value, s.count].join(" ")).sort());
+}
+await test("the picture shelf-bracket-100", WIDE, (h) => shot(h, "shelf-bracket-100", "60 x 50 x 40 mm"));
+await test("the picture shelf-bracket-150", WIDE, (h) => shot(h, "shelf-bracket-150", "60 x 50 x 40 mm"));
+await test("the picture shelf-bracket-200", WIDE, (h) => shot(h, "shelf-bracket-200", "60 x 50 x 40 mm"));
+await test("the picture hinge-block-100", WIDE, (h) => shot(h, "hinge-block-100", "70 x 45 x 24 mm"));
+await test("the picture hinge-block-150", WIDE, (h) => shot(h, "hinge-block-150", "70 x 45 x 24 mm"));
+await test("the picture hinge-block-200", WIDE, (h) => shot(h, "hinge-block-200", "70 x 45 x 24 mm"));
+await test("the picture drill-guide-100", WIDE, (h) => shot(h, "drill-guide-100", "60 x 30 x 40 mm"));
+await test("the picture drill-guide-150", WIDE, (h) => shot(h, "drill-guide-150", "60 x 30 x 40 mm"));
+await test("the picture drill-guide-200", WIDE, (h) => shot(h, "drill-guide-200", "60 x 30 x 40 mm"));
 
 // A size is missing. The page assumes it like the importer, or something on the sheet speaks against that (#201).
 async function assumed(h, name) {
@@ -316,4 +345,7 @@ await test("a picture has the steps by hand", WIDE, async (h) => {
   await h.until(`!${h.id("work")}.hidden && !${h.id("view")}.inert`);
   assert.equal(await visible(h, "make"), false);
   assert.equal(await visible(h, "step-1"), true);
+  // Letters of its title block look like digits: a digit alone at no line is no size.
+  const values = await h.run(`[...document.querySelectorAll("#list .row .v")].map((e) => e.textContent.trim())`);
+  assert.ok(values.length >= 11 && values.every((v) => !/^\d( mm|°)?$/.test(v) && v !== "?"), values.join());
 });

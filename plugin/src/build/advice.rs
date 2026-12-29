@@ -9,12 +9,14 @@ use super::diameters::TOO_CLOSE;
 use super::floors::{DEEPER, TOO_DEEP};
 use super::follows::{COUNT, EITHER as EITHER_PLACES, MIDDLE, WHICH};
 use super::look_thread::EITHER;
+use super::lost::{ONE_PLACE, TOO_SMALL};
 use super::no_round::{NO_ARC, NO_ROUND};
 use super::num::named;
 use super::page::TOO_MANY;
 use super::places::NEARLY;
 use super::round_sizes::{ONE_OF_MORE, ONLY_DASHED};
-use super::threads::{COUNTS, NO_DEPTH, NOT_LISTED, RANGE, WORD};
+use super::thread_depth::UNCLEAR;
+use super::threads::{COUNTS, NOT_LISTED, RANGE, WORD};
 use super::unplaced::{PIECES, WHICH_ROUND};
 use super::unseen::NO_STEP;
 use super::views::{EITHER as EITHER_VIEW, NO_LINE_UP, NO_PROJECTION, NOT_THERE, SMALL_SHAPE};
@@ -49,6 +51,12 @@ pub fn advice(rule: &str) -> &'static str {
         }
         SMALL_SHAPE => {
             "Is it a view of the part, or a mark of the sheet? A view has to stand in line with another one. When it is only a mark, open the file again and type the numbers of the other views into \"Which views\"."
+        }
+        TOO_SMALL => {
+            "On the paper it is as short as a line is wide, so no size can stand at it, and without it the part would be fuller than it is drawn. The builder needs a drawing that shows this place larger. Or draw the part with the sizes as parameters."
+        }
+        ONE_PLACE => {
+            "On the paper they are hardly further apart than a line is wide, and the builder would make them one. It needs a drawing that shows this place larger, or that has them level when they are. Or draw the part with the sizes as parameters."
         }
         NOT_THERE => "Open the file again and type only numbers of this list into \"Which views\".",
         EITHER_VIEW => {
@@ -98,14 +106,17 @@ pub fn advice(rule: &str) -> &'static str {
         COUNTS => {
             "How many holes have it? Correct the note, or how many times it is there, on the web page."
         }
-        NO_DEPTH => {
-            "How deep the drill goes in a thread with a depth, the builder does not know. When the thread goes through, write THRU into the note on the web page in place of the depth."
+        UNCLEAR => {
+            "Write the note on the web page with one depth for the thread and one for the drill, in the unit of the drawing, such as #4-40 .50 DEEP, DRILL .62 DEEP. When the hole goes through, write DRILL THRU."
         }
         WORD => {
             "Take the word out of the note on the web page when it changes nothing about the shape."
         }
         "a thread that fits no group of equal holes" => {
             "How many holes have it? Write it into the note on the web page, such as 4X, or mark one of the holes there as a diameter, with its drill."
+        }
+        "a hole that is seen only from the side" => {
+            "No view shows its circle, and the dashed lines in the views do not give one clear through hole. Add a view that shows it as a circle, or mark it clearly in two views."
         }
         PIECES => {
             "The file has this hole with a gap or as pieces that do not meet, and the builder takes only a whole circle for a hole. A size on the web page does not help here: it needs a PDF that has the circle whole. Or draw the part with the sizes as parameters."

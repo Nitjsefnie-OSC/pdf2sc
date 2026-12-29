@@ -45,7 +45,7 @@ If the part is not the same, it is built once more from the sizes as they were s
 
 ## The same way with the plugin
 
-`pagefile.mjs` writes for each sheet the file that the page saves when a person has confirmed all that fits. `by_plugin.py` lets the [plugin](../../docs/plugin.md) build from it, compares the part with its STEP file as `bodies.py` does, and changes one size to see whether the part follows. `test_drawings.py` does it with the 14 [test drawings](../../tests/README.md).
+`pagefile.mjs` writes for each sheet the file that the page saves when a person has confirmed all that fits. `by_plugin.py` lets the [plugin](../../docs/plugin.md) build from it, compares the part with its STEP file as `bodies.py` does, and changes one size to see whether the part follows. `test_drawings.py` does it with the 14 [test drawings](../../tests/README.md). `test_models.py` goes the whole way with the [models of other people](../../tests/README.md#models-that-are-not-ours): each has its outcome of today and an issue in the test, and any other outcome makes it fail.
 
 ```sh
 node tools/roundtrip/pagefile.mjs target/web-page <pdf.min.mjs> target/files target/run/*.pdf
@@ -65,6 +65,21 @@ The plugin has the same rules, written again in Rust (`plugin/src/build`). A rul
 - Every size comes from a number that was read. The scale of the paper is never used for a size.
 - Nothing is left away in silence. The plugin also names a closed shape in other kinds of lines that lines up with no view, and lines beside the views that close nothing. A line, a dashed line, a round, a diameter, a length or a depth that it cannot explain ends with "not built". [Which, and why](../../docs/decisions/78-nothing-left-out.md).
 - It takes the projection from the sheet, and builds nothing if the sheet does not name it.
+
+## Free drawings with their models
+
+Twelve drawings that nobody made for this test, each with a 3D model of the same part, from four sources that let everybody copy them (#115). [free-sheets.json](free-sheets.json) has the source, the licence with the words that say so, the sums, and the volume and the box of the model.
+
+```sh
+sh plugin/importer/package.sh target/pdf2sc-open
+python3 tools/roundtrip/free_sheets.py target/pdf2sc-open target/free-sheets
+```
+
+It fetches the files once, checks them by their sums, measures each model, opens each drawing as SolidCraft does, without an answer, and prints for each: right, refused with the reason, wrong with sizes to check, or wrong without a mark. Only the last one ends with an error. Right means the volume within 0.1 %, the box within 0.05 mm, and the same holes: each as wide, as deep, at the same place and from the same side within 0.05 mm, with its counterbore or countersink, in one of the 24 ways in which the box can lie.
+
+**What it does not see:** a difference of less than 0.1 % of the volume in what SolidCraft does not count as a round hole: a slot, a window, a pocket, a tapered hole, a rounded edge, or one of these at another place, also when the volume is the same; so also a mirrored part whose holes lie the same way in the mirror. "Wrong with sizes to check" says only that some size is marked, not that the marked one is the wrong one.
+
+**On 2026-12-29: 0 of 12 come out right, 12 are refused, none is wrong.** Five have their numbers drawn as lines, and some do not give each size: a strip whose holes have no place, a sheet that begins with a page of pictures. So 12 of 12 is not the goal. [Why these, and which ones were not taken](../../docs/decisions/115-free-sheets.md).
 
 ## Limits
 

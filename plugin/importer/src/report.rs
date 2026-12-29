@@ -3,13 +3,15 @@
 //! Provenance: original code; the fields are those of SolidCraft's report for importers (docs/plugins.md, v0.75.0).
 
 use crate::doubts;
-use crate::kept::Kept;
-use crate::part::{Built, Params, Why};
+use crate::kept::{self, Kept};
+use crate::part::{Params, Why};
 use crate::points::{ABOUT, LEFT, LOOK, Points, ROW};
-use crate::rows::{assumed, behind, left, of_topic, unread};
-use crate::sizes::Read;
+use crate::rows::{and_drawn, assumed, behind, left, of_topic, unread};
+use crate::sizes::{OUT_OF_LINE, Read};
+use crate::texts::only_texts;
 use crate::thick;
 use crate::thoughts::{asked, behind_words, large, thoughts};
+use crate::tried::Tried;
 use crate::unit::Against;
 use crate::words::{Next, plain};
 use pdf2sc_plugin::short;
@@ -64,6 +66,11 @@ impl Said {
             unused: read.unused.clone(),
             material: read.file.drawing.title_block.material.clone(),
         }
+    }
+
+    /// The row about a view that was set in line. Without a part it counts too: the reason rests on it.
+    fn moved(&self) -> Option<&[String; 2]> {
+        self.about.iter().find(|a| a[0] == OUT_OF_LINE)
     }
 }
 
@@ -122,14 +129,21 @@ impl Report {
         self.asides = others;
         let all: Vec<Aside> = all;
         for a in all {
-            // A note is a loss only when it is about the shape, and only a person can say that. So it stands behind the questions.
-            use Topic::{Hidden, Notes, Plan, Scales, TitleBlock};
-            let look = matches!(a.topic, Hidden | Scales | Plan | Notes | TitleBlock);
+            use Topic::{Hidden, Plan, Scales};
+            let look = matches!(a.topic, Hidden | Scales | Plan);
             let severity = if look { LOOK } else { LEFT };
             let (code, more) = behind(a.topic);
             for row in of_topic(&a) {
                 self.add(severity, code, &row, more);
             }
+        }
+    }
+
+    /// What was only left out as text, in one row behind all others. It is a loss only when it is about the shape, and only a person
+    /// can say that.
+    fn texts(&mut self) {
+        if let Some([row, more]) = only_texts(&std::mem::take(&mut self.asides)) {
+            self.add(LOOK, "notes", &row, &more);
         }
     }
 
@@ -158,7 +172,7 @@ impl Report {
         }
         if !params.asked.is_empty() {
             let more = "The comment of each doubtful size begins with \"??\" and has the reason. In the list of parameters it can be cut off.";
-            let row = "To find the doubtful sizes: Parameters, and type check in the Filter";
+            let row = "To find the doubtful sizes: type check in Parameters' Filter";
             self.add(LOOK, "find", row, more);
         }
         for [row, more] in asked(&params.checks, ROW) {
@@ -167,7 +181,7 @@ impl Report {
         for [row, more] in &said.about {
             self.add(LOOK, "drawing", row, more);
         }
-        self.aside(|topic| !matches!(topic, Topic::Notes | Topic::TitleBlock));
+        self.aside(|topic| !matches!(topic, Topic::Notes | Topic::TitleBlock | Topic::Marks));
     }
 
     fn left(&mut self, not: &[String]) {
@@ -198,9 +212,10 @@ impl Report {
 
     /// The person wants to see the sizes first.
     pub fn review(&mut self, said: &Said, params: &Params, not: &[String]) {
+        self.aside(|topic| topic == Topic::Drawn);
         self.left(not);
         self.said(said, params, None);
-        self.aside(|_| true);
+        self.texts();
         let how = match params.all.len() {
             1 => "The sheet is open, with 1 size in Parameters and no part.".to_string(),
             n => format!("The sheet is open, with {n} sizes in Parameters and no part."),
@@ -213,24 +228,16 @@ impl Report {
         );
     }
 
-    pub fn part(&mut self, said: &Said, built: &Built) {
+    pub fn part(&mut self, tried: &Tried) {
+        let (said, built) = (&tried.said, &tried.built);
+        let odd = built.odd.as_deref();
+        self.points = tried
+            .guesses
+            .rows(odd)
+            .and(std::mem::take(&mut self.points));
+        self.aside(|topic| topic == Topic::Drawn);
         self.left(&built.not);
         self.said(said, &built.params, built.noted.as_deref());
-        // SolidCraft can fill the tick in from the last drawing, so this is what to read before all else.
-        if let Some(odd) = &built.odd {
-            let more = "The part is built all the same, because \"Build it though one line does not fit\" is ticked. That tick can be left over from another drawing: look at this line first.";
-            let mut them = Points::default();
-            them.add(
-                LEFT,
-                "odd",
-                "One line does not fit the others: look at it first",
-                more,
-            );
-            for row in thoughts(odd, ROW) {
-                them.add(LEFT, "odd", &row, more);
-            }
-            self.points.first(them);
-        }
         for text in &built.assumed {
             if let Some(row) = assumed(text, &built.params) {
                 self.add(LOOK, "assumed", &row, &format!("{}.", large(text)));
@@ -241,13 +248,14 @@ impl Report {
                 a.each.retain(|e| e[0] != *note);
             }
         }
-        self.aside(|_| true);
         let is_picture = self.from == From::Picture;
-        if is_picture && !self.points.is_empty() {
-            let row = "To see the drawing: press its eye, choose the view Top, and zoom out";
+        let has_texts = !self.asides.is_empty();
+        if is_picture && (has_texts || !self.points.is_empty()) {
+            let row = "To see the drawing: press its eye, then Top, and zoom out";
             let more = "The drawing lies flat beside the part, and Fit goes by the part alone. Its eye is in the browser under Canvases, at \"Original drawing (does not change)\".";
             self.add(LOOK, "drawing", row, more);
         }
+        self.texts();
         // The finished part comes alone, so the line says where the drawing is.
         let (how, drawing) = match self.from {
             From::Picture => (
@@ -265,12 +273,22 @@ impl Report {
         } else {
             ""
         };
-        self.next(
-            how,
-            &built.params,
-            &format!("compare it with {drawing}{seen}"),
-            &format!("check the points below against {drawing}"),
-        );
+        let next = format!("check the points below against {drawing}");
+        // What was guessed is more than how many sizes are doubtful, and there is no room for both.
+        let used = self.page.len() + next.len() + " Next: .".len();
+        let chose = self
+            .chose
+            .as_deref()
+            .map_or(0, |c| c.len() + " Check each size. ".len());
+        let room = LINE.saturating_sub(used + chose);
+        if let Some(line) = tried.guesses.line(odd, room) {
+            let chose = self.chose.take().map(|c| format!(" {c} Check each size."));
+            let chose = chose.unwrap_or_default();
+            self.summary = format!("{}{line}{chose} Next: {next}.", self.page);
+            return;
+        }
+        let all = format!("compare it with {drawing}{seen}");
+        self.next(how, &built.params, &all, &next);
     }
 
     /// The sheet is there, and no part: why, and what to do. `said`: when the sizes were read. `kept`: what is there instead.
@@ -283,8 +301,20 @@ impl Report {
         let against = self.against.take();
         let can_be_why = against.as_ref().is_some_and(|a| a.can_be_why);
         let if_right = can_be_why.then(|| format!("If the unit is right: {}", next.said()));
-        let if_right = if_right.unwrap_or_default();
-        let more = [why.about.as_str(), &why.more, &if_right, next.more()].map(str::trim);
+        let if_same = kept.drawn.is_some().then(|| {
+            let next = kept::of_a_file(next);
+            format!("If the view that was set in line shows the same part: {next}")
+        });
+        let if_right = if_right.or(if_same).unwrap_or_default();
+        // The numbers of the views are those on the drawing, not those after one of them was moved.
+        let own = why.about.split("; on the sheet are ").next();
+        let own = own.filter(|about| !about.starts_with("on the sheet are "));
+        let own = own.unwrap_or_default();
+        let whole = match kept.drawn {
+            Some(_) => own,
+            None => &why.about,
+        };
+        let more = [whole, &why.more, &if_right, next.more()].map(str::trim);
         let more: Vec<&str> = more.into_iter().filter(|m| !m.is_empty()).collect();
         self.add(
             LEFT,
@@ -292,6 +322,7 @@ impl Report {
             &format!("No part: {reason}."),
             &more.join(" "),
         );
+        self.aside(|topic| topic == Topic::Drawn);
         let (mut line, mut next) = (String::new(), next);
         if let Some(against) = against {
             line = format!(" {}", against.line);
@@ -306,14 +337,21 @@ impl Report {
             kept.unit = None;
             kept.other_unit = !can_be_why;
         }
-        // A list of all views is no row, but for a file: its form asks for their numbers.
         let of_a_file = self.from == From::File;
-        let about = why.about.split("; on the sheet are ").next();
-        let about = about.filter(|_| !of_a_file).unwrap_or(&why.about);
-        if of_a_file || !about.contains("on the sheet are ") {
-            for row in behind_words("Look here: ", about, ROW) {
+        if let Some([row, more]) = said.and_then(Said::moved) {
+            self.add(LOOK, "drawing", row, more);
+        }
+        if let Some(drawn) = &kept.drawn {
+            next = Next::Other("look below whether the view that was set in line is of this part");
+            let row = "Is it of another part? Open this again and type which views to use";
+            self.add(LOOK, "drawing", row, &format!("{}.", large(drawn)));
+            for row in thoughts(drawn, ROW) {
                 self.add(LOOK, ABOUT, &row, "");
             }
+        }
+        // A list of all views is no row, but for a file: its form asks for their numbers.
+        for row in behind_words("Look here: ", if of_a_file { whole } else { own }, ROW) {
+            self.add(LOOK, ABOUT, &row, "");
         }
         self.typed();
         for (code, row, more) in kept.rows() {
@@ -355,6 +393,8 @@ impl Report {
     }
 
     pub fn json(self) -> Value {
-        json!({"summary": short(&self.summary, LINE), "items": self.points.items()})
+        let items = self.points.items();
+        let line = and_drawn(self.summary, &items, LINE);
+        json!({"summary": short(&line, LINE), "items": items})
     }
 }

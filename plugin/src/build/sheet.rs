@@ -3,6 +3,10 @@
 //! Provenance: original code, the same rules as tools/roundtrip/looks.py of this repository.
 
 use super::Given;
+use super::axes::compare;
+use super::axis_holes::is_at_a_hole;
+use super::diagonal::{aslant, each_way, holes};
+use super::look_middle::usual;
 use super::look_thread::{Threaded, threaded};
 use super::page::{Arc, Group, Line, P, Role, View, circle, dist, near};
 use crate::file::Kind;
@@ -100,6 +104,8 @@ pub enum Marked {
     Round(usize, f64, P, f64),
     /// Which size, and how thick the part is towards the eye, in mm: no view shows it.
     Thick(usize, f64),
+    /// A hole seen only from the side: which size, its radius in mm, and `(view, across_k, middle)`.
+    Side(usize, f64, Vec<(usize, usize, f64)>),
 }
 
 /// The view that is a section: what stands on the side of the eye, from `at` on along the axis, is cut away in it.
@@ -123,17 +129,31 @@ pub struct Sheet {
     /// Floors that no view shows and that the person is asked about (bites.rs): the axis, and how far along it on the page.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub asked: Vec<(usize, f64)>,
+    /// How far a length can be off by its last decimal, in mm, by its number in the file (rounded.rs).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rounded: Vec<(usize, f64)>,
+    /// How far a middle line goes on past its round (look_middle.rs).
+    #[serde(default = "usual")]
+    pub beyond: f64,
 }
 
 impl Marked {
     pub fn size(&self) -> usize {
         match self {
-            Marked::Length(size, ..) | Marked::Round(size, ..) | Marked::Thick(size, _) => *size,
+            Marked::Length(size, ..)
+            | Marked::Round(size, ..)
+            | Marked::Thick(size, _)
+            | Marked::Side(size, ..) => *size,
         }
     }
 }
 
 impl Sheet {
+    pub fn slack(&self, size: usize) -> f64 {
+        let its = self.rounded.iter().find(|r| r.0 == size);
+        its.map_or(0.0, |r| r.1)
+    }
+
     pub fn new(
         groups: &[Group],
         views: Vec<View>,
@@ -144,6 +164,7 @@ impl Sheet {
         // Above or below the view of an end stands a diameter that is measured across the page (unseen.rs).
         let middle = side.and_then(|i| views.get(i)).map(|v| (v.y0 + v.y1) / 2.0);
         let level = |y: f64| middle.filter(|m| !near(*m, y, 1.0)).unwrap_or(y);
+        let along_axis = |s: &Given| side.is_some() && s.tap.is_none() && !is_at_a_hole(&views, s);
         let marked = |s: &Given| match (s.kind, s.points.as_slice()) {
             (Kind::Length, &[p, q]) => {
                 let k = usize::from(!near(p[1], q[1], 0.3));
@@ -153,7 +174,7 @@ impl Sheet {
                 let (c, r) = circle(points)?;
                 Some(match kind {
                     // On a turned part it is as good at the side view, from one side of it to the other.
-                    Kind::Diameter if side.is_some() && s.tap.is_none() => {
+                    Kind::Diameter if along_axis(s) => {
                         let y = level(c[1]);
                         Marked::Length(s.size, s.value, 1, [y - r, y + r])
                     }
@@ -162,14 +183,54 @@ impl Sheet {
                 })
             }
         };
+        // A slanted one is looked for both ways.
+        let all = |s: &Given| match holes(&views, s) {
+            Some((_, [a, b])) => {
+                let way = |k: usize| Marked::Length(s.size, each_way(s), k, [a[k], b[k]]);
+                vec![way(0), way(1)]
+            }
+            None if aslant(s).is_some() => Vec::new(),
+            None => marked(s).into_iter().collect(),
+        };
+        let mut marks: Vec<Marked> = sizes.iter().flat_map(all).collect();
+        compare(&views, &mut marks);
         Sheet {
-            sizes: sizes.iter().filter_map(marked).collect(),
+            sizes: marks,
             threads: threaded(&views, sizes),
             views: views.iter().map(|v| shown(groups, v)).collect(),
             side,
             section,
             asked: Vec::new(),
+            rounded: Vec::new(),
+            beyond: usual(),
         }
+    }
+
+    pub(super) fn with_side_holes(
+        &mut self,
+        holes: &[super::side_holes::SideHole],
+        sizes: &[Given],
+    ) {
+        if holes.is_empty() {
+            return;
+        }
+        let mut by_size: Vec<usize> = holes.iter().map(|h| h.size).collect();
+        by_size.sort_unstable();
+        by_size.dedup();
+        self.sizes.retain(|m| !by_size.contains(&m.size()));
+        for size in by_size {
+            let Some(s) = sizes.iter().find(|s| s.size == size) else {
+                continue;
+            };
+            let sides: Vec<(usize, usize, f64)> = holes
+                .iter()
+                .filter(|h| h.size == size)
+                .flat_map(|h| h.sides.iter().map(|sw| (sw.view, sw.across_k, sw.middle)))
+                .collect();
+            self.sizes.push(Marked::Side(size, s.value * 0.5, sides));
+        }
+        self.threads
+            .extend(super::side_drill::threaded(holes, sizes));
     }
 }
 

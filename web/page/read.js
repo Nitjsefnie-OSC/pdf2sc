@@ -7,7 +7,7 @@ import { roundLines, slipOf } from "./read-arcs.js";
 import { arrowsOf, circleAt, circlesOf, fansOf, leadersOf, onCircle, pairsOf } from "./read-lines.js";
 import { beside, general, heed, textOf } from "./read-beside.js";
 import { bareLines, freeOf } from "./read-bare.js";
-import { inViews, noCells, noPlaces, onlyLine } from "./read-none.js";
+import { inViews, keepBalloons, noCells, noPlaces, onlyLine } from "./read-none.js";
 import { generalOf, toCompare } from "./read-general.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
 import { bracketed } from "./read-brackets.js";
@@ -25,6 +25,7 @@ import { isCount, pointed } from "./read-times.js";
 import { titleOf } from "./read-title.js";
 import { apartOf, foreignOf, marksOf, named, unitsOf } from "./read-unit.js";
 import { mayCount } from "./read-twice.js";
+import { twins } from "./read-twin.js";
 import { readRun, strange, tidy } from "./read-words.js";
 
 const READER = "pdf2sc text reader 1";
@@ -38,14 +39,16 @@ const round = (p) => p.map((v) => Math.round(v * 100) / 100);
 
 // The largest group of lengths that say the same scale: {perPoint, fit, of}. perPoint: true length of a point.
 function lengthsSay(done) {
-  const all = [...done].filter(([i, { place }]) => !place.fan && i.main.value && !i.main.reference).map(([i, { place }]) => ({ ratio: i.main.value / lengthOf(i.main.kind, place), long: lengthOf(i.main.kind, place) }));
+  const all = [...done].filter(([i, { place }]) => !place.fan && i.main.value && !i.main.reference).map(([i, { place }]) => ({ text: i.main.text, ratio: i.main.value / lengthOf(i.main.kind, place), long: lengthOf(i.main.kind, place) }));
   let best = null;
   for (const { ratio } of all) {
     const same = all.filter((x) => Math.abs(x.ratio / ratio - 1) < 0.01 + SLIP / x.long);
     const long = same.reduce((n, x) => n + x.long, 0);
-    if (!best || same.length > best.fit || (same.length === best.fit && long > best.long)) best = { perPoint: same.reduce((n, x) => n + x.ratio * x.long, 0) / long, fit: same.length, long };
+    if (!best || same.length > best.fit || (same.length === best.fit && long > best.long)) best = { perPoint: same.reduce((n, x) => n + x.ratio * x.long, 0) / long, fit: same.length, long, same };
   }
-  return best && best.fit >= 2 && best.fit >= 0.5 * all.length ? { perPoint: best.perPoint, fit: best.fit, of: all.length } : null;
+  if (!best || best.fit < 2 || best.fit < 0.5 * all.length) return null;
+  const same = new Set(best.same);
+  return { perPoint: best.perPoint, fit: best.fit, of: all.length, not: all.filter((x) => !same.has(x)).map((x) => x.text) };
 }
 
 // Title block and lengths together: "agree", "unit" (both agree when the unit is this one), "differ",
@@ -120,6 +123,7 @@ function finish(item, got, { perPoint, views, circles, page, near, points: writt
     if (got.next !== null && got.next - got.score < 0.25) doubt(0.8, "Another dimension line is as near to this number.");
     else if (got.moved) doubt(0.8, "The number fits this line, but it also stands at another one, which it does not fit. Look which one it belongs to.");
     else if (got.pushed) doubt(0.8, "Another number stands at this line too, and has no line now. Look which one of them belongs to it.");
+    else if (got.twin) doubt(0.8, "On the same line stands another place that is just as long, and it has no number. Look which one this number belongs to.");
     if (kind === "length" && place.circle) {
       const bare = text;
       kind = "diameter";
@@ -141,7 +145,7 @@ function finish(item, got, { perPoint, views, circles, page, near, points: writt
         if (same) {
           Object.assign(place, { circle: same, tip: undefined, pair: place.pair ?? { p: place.tip } });
           fits = true;
-          doubt(0.95, "The arrow stands at another circle with the same middle.");
+          doubt(0.95, "Two circles lie one inside the other here, and the arrow ends at the other one. Look which of the two has this size.");
         }
       }
       const view = !fits && views.find((v) => !off(main.value, lengthOf(kind, place), (perPoint * item.sheet.of * v.to) / (item.sheet.to * v.of)));
@@ -246,14 +250,17 @@ export function readPage(given, page) {
   const texts = once(content.texts);
   const runs = runsOf(texts, near);
   const way = wayOf(content.texts);
-  const sheet = sheetOf({ runs, near, lines: content.lines, page, way });
-  const { others } = sheet;
   const found = arrowsOf(content, near);
+  const sheet = sheetOf({ runs, near, lines: content.lines, page, way, tips: found.arrows.map((a) => a.tip) });
+  const { others } = sheet;
   const textsAt = (p) => runs.filter((r) => {
     const [x, y] = r.local(p);
     return x > r.x0 - r.size && x < r.x1 + r.size && y > r.low - 0.6 * r.size && y < r.high + 0.6 * r.size;
   });
-  if ([...others.values()].includes("table")) noCells(pairsOf(found, near, textsAt).pairs, others);
+  if ([...others.values()].includes("table")) {
+    keepBalloons(sheet, found.arrows);
+    noCells(pairsOf(found, near, textsAt).pairs, others);
+  }
   const sayings = runs.map((r) => r.text).filter((t) => !/^\[/.test(t)).map(tidy);
   const take = (list, u) => {
     const all = list.filter((r) => !others.has(r)).map((r) => ({ r, reads: bracketed(r, readRun(r, u)), sheet: sheet.scale ?? { of: 1, to: 1 } }));
@@ -312,8 +319,9 @@ export function readPage(given, page) {
     others.delete(item.r);
   }
   depthsAtLines(items, unit, drawn, done, freeOf(pairs, done), lines?.perPoint ?? null);
-  const scale = { ...weigh(sheet.scale, unit, lines), said: sheet.scale && { of: sheet.scale.of, to: sheet.scale.to, text: sheet.scale.text }, fit: lines?.fit ?? 0, of: lines?.of ?? 0 };
+  const scale = { ...weigh(sheet.scale, unit, lines), said: sheet.scale && { of: sheet.scale.of, to: sheet.scale.to, text: sheet.scale.text }, fit: lines?.fit ?? 0, of: lines?.of ?? 0, not: lines?.not ?? [] };
   const perPoint = lines?.perPoint ?? null;
+  if (perPoint) twins(pairs, done, ({ main }, pair) => Boolean(main.value) && !off(main.value, pair.long, perPoint));
 
   // A size below another one in the same callout belongs to the same circle.
   const placeOf = (item) => {

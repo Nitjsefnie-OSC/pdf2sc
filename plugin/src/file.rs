@@ -63,7 +63,7 @@ pub struct Tolerance {
     pub lower: f64,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct File {
     #[serde(rename = "format")]
@@ -96,7 +96,7 @@ pub struct File {
     pub unusable: Vec<Unusable>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Drawing {
     pub sha256: String,
@@ -147,7 +147,7 @@ pub enum Dash {
 }
 
 /// The lines of one kind.
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LineKind {
     pub width: f64,
@@ -156,7 +156,7 @@ pub struct LineKind {
     pub arcs: Vec<[f64; 5]>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DrawingKind {
     Pdf,
@@ -169,14 +169,14 @@ pub enum DrawingKind {
     Heic,
 }
 
-#[derive(Deserialize, PartialEq, Eq)]
+#[derive(Clone, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum PageUnit {
     Pt,
     Px,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Page {
     pub number: f64,
@@ -186,7 +186,7 @@ pub struct Page {
     pub unit: PageUnit,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scale {
     pub from: [f64; 2],
@@ -195,7 +195,7 @@ pub struct Scale {
     pub text: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TitleBlock {
     #[serde(deserialize_with = "given")]
@@ -210,7 +210,7 @@ pub struct TitleBlock {
     pub scale: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ViewKind {
     Front,
@@ -224,14 +224,14 @@ pub enum ViewKind {
     Other,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Along {
     Horizontal,
     Vertical,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct View {
     pub id: String,
@@ -244,7 +244,7 @@ pub struct View {
     pub lines_up_with: Vec<LinesUp>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LinesUp {
     pub view: String,
@@ -262,14 +262,14 @@ pub enum About {
     Other,
 }
 
-#[derive(Deserialize, PartialEq, Eq)]
+#[derive(Clone, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Who {
     Person,
     Reader,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReadBy {
     pub who: Who,
@@ -277,7 +277,7 @@ pub struct ReadBy {
     pub name: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct First {
     #[serde(deserialize_with = "given")]
@@ -286,7 +286,7 @@ pub struct First {
     pub value: Option<f64>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Dimension {
     pub id: String,
@@ -326,13 +326,14 @@ pub struct Dimension {
     #[serde(deserialize_with = "given")]
     pub corrected_from: Option<First>,
     pub confirmed: bool,
-    /// This hole is drawn in the middle, and was put there (assume.rs). No text says it. Never in a file.
-    #[serde(skip)]
+    #[serde(skip)] // Never in a file: drawn in the middle, and put there (assume.rs).
     pub in_the_middle: bool,
+    #[serde(skip)] // Nor this: the depth in the text of a note about a thread (thread_depth.rs).
+    pub of_thread: bool,
 }
 
 /// Why a file is not taken.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refused {
     /// It is broken, or it is something else.
     Broken(String),
@@ -340,7 +341,7 @@ pub enum Refused {
     NotForUs(String),
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct Head {
     format: String,
     version: f64,
@@ -385,7 +386,7 @@ pub fn read(bytes: &[u8]) -> Result<File, Refused> {
             short(detail, 160)
         ))
     };
-    let file: File = serde_json::from_slice(bytes).map_err(|e| changed(&e.to_string()))?;
+    let mut file: File = serde_json::from_slice(bytes).map_err(|e| changed(&e.to_string()))?;
     rules::check(&file).map_err(|e| changed(&e))?;
     if file.dimensions.len() > crate::MAX_ROWS {
         return Err(Refused::NotForUs(format!(
@@ -394,5 +395,6 @@ pub fn read(bytes: &[u8]) -> Result<File, Refused> {
             crate::MAX_ROWS
         )));
     }
+    crate::build::thread_depth::own_sizes(&mut file);
     Ok(file)
 }

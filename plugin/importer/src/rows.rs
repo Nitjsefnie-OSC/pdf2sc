@@ -5,9 +5,11 @@ use crate::part::Params;
 use crate::points::ROW;
 use crate::thick::is_thickness;
 use crate::thoughts::large;
+use pdf2sc_plugin::build::alike::ONE_MIDDLE;
 use pdf2sc_plugin::build::all_through::HAS_FLOOR;
 use pdf2sc_plugin::build::frame::of_the_sheet;
 use pdf2sc_reader::sizes::{Aside, Topic};
+use serde_json::Value;
 
 /// The code of a topic, and what stands behind its rows.
 pub fn behind(topic: Topic) -> (&'static str, &'static str) {
@@ -16,6 +18,10 @@ pub fn behind(topic: Topic) -> (&'static str, &'static str) {
         Topic::General => ("general", "No size has this tolerance."),
         Topic::Tolerances => ("tolerances", "No size has it, and one may need it."),
         Topic::NoNumber => ("no_number", "Look on the drawing which size it is."),
+        Topic::Drawn => (
+            "drawn",
+            "These letters are lines or shapes in the PDF, and only texts are read here. They can be a size, a note or the unit: compare the drawing. Or save the PDF again so that its texts stay text, when the CAD program can do that.",
+        ),
         Topic::Unseen => (
             "unseen",
             "They are invisible, very small, very large, cut away or far outside of the page.",
@@ -60,6 +66,12 @@ pub fn of_topic(aside: &Aside) -> Vec<String> {
         }
         Topic::Tolerances => format!("The tolerance \"{text}\": which size is it for?"),
         Topic::NoNumber => format!("A size may be missing: a line of {text} has no number"),
+        Topic::Drawn if text == "1" => {
+            "Not read: letters drawn as lines, in 1 place. Look at the sheet".into()
+        }
+        Topic::Drawn => {
+            format!("Not read: letters drawn as lines, in {text} places. Look at the sheet")
+        }
         Topic::Unseen if text == "1" => "1 text that nobody can see: compare the sizes".into(),
         Topic::Unseen => format!("{text} texts that nobody can see: compare the sizes"),
         Topic::Hidden => format!("Does the drawing show \"{text}\"? The PDF may hide it"),
@@ -68,12 +80,23 @@ pub fn of_topic(aside: &Aside) -> Vec<String> {
         Topic::Plan => {
             format!("The numbers 1 to {text} in circles were taken as an inspection plan")
         }
-        Topic::Notes => format!("Not in the part: the note \"{text}\""),
-        Topic::Marks => format!("\"{text}\" {why}"),
-        Topic::TitleBlock => format!("Not in the part: \"{text}\" in the title block"),
-        Topic::Scales => String::new(),
+        // They stand in one row behind all others (texts.rs).
+        Topic::Scales | Topic::Notes | Topic::Marks | Topic::TitleBlock => String::new(),
     };
     aside.each.iter().map(row).collect()
+}
+
+/// The first line of the report, with a word on the drawn letters when these rows have them and it has room for it. What to do next
+/// is never cut off for it.
+pub fn and_drawn(line: String, rows: &[Value], room: usize) -> String {
+    if !rows.iter().any(|r| r["code"] == "drawn") {
+        return line;
+    }
+    let next = " Next: ";
+    let long = [" Letters drawn as lines", " Drawn letters"];
+    let with = long.map(|told| line.replacen(next, &format!("{told} were not read.{next}"), 1));
+    let fits = with.into_iter().find(|l| l.chars().count() <= room);
+    fits.unwrap_or(line)
 }
 
 /// Texts that are in no size, and can be the one that a part lacks: a number with a letter in the place of a digit (5.0O0), or how
@@ -112,7 +135,7 @@ fn is_like_a_number(text: &str, plain: bool) -> bool {
 /// What the other views show and a flat plate does not have: a row for each view, and one for their sizes.
 fn other_views(text: &str) -> Option<Vec<String>> {
     let (what, all) = text.split_once(": ")?;
-    if !what.ends_with("because you said that it is one flat plate") {
+    if !what.ends_with("because it was made as one flat plate") {
         return None;
     }
     let row = |one: &str| match one.strip_prefix("the sizes ") {
@@ -193,8 +216,11 @@ pub fn assumed(text: &str, params: &Params) -> Option<String> {
             return None;
         }
     }
-    // The hole itself asks whether it is in the middle.
-    if text.ends_with(", and no text says where it is") {
+    // The hole itself asks whether it is in the middle, and a slanted length whether it is at 45 degrees.
+    if [", and no text says where it is", ", and no text says so"]
+        .iter()
+        .any(|end| text.ends_with(end))
+    {
         return None;
     }
     let typical = " of its view, because TYP stands beside it";
@@ -208,6 +234,10 @@ pub fn assumed(text: &str, params: &Params) -> Option<String> {
         format!("{hole} goes through")
     } else if let Some((hole, _)) = text.split_once(HAS_FLOOR) {
         format!("{hole} has a floor, against ALL HOLES THROUGH")
+    } else if let Some((arcs, _)) = text.split_once(ONE_MIDDLE) {
+        arcs.into()
+    } else if let Some((views, _)) = text.split_once(" projection, which the sheet does not say") {
+        format!("{views} projection, by their edges")
     } else if let Some((size, _)) = text.split_once(" is both lengths of the chamfer ") {
         format!("{size} is both lengths of a chamfer")
     } else {
@@ -270,7 +300,7 @@ mod tests {
     /// The text is that of the builder (one_plate.rs).
     #[test]
     fn each_view_that_a_plate_does_not_have_is_a_row() {
-        let what = "what the other views show, because you said that it is one flat plate";
+        let what = "what the other views show, because it was made as one flat plate";
         let view = "view 3 at the right, about 10 mm wide and about 60 mm high";
         let rows = left(&format!("{what}: {view}; the sizes 4 mm"));
         let is = [

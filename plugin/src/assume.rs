@@ -84,6 +84,10 @@ fn measured(file: &mut File, kind: Kind, lines: Lines, from: Option<&str>) -> Ta
 }
 
 fn take_one(file: &mut File, lack: Lack, from: Option<&str>) -> Option<Taken> {
+    let counted = |file: &mut File, size: usize, many: usize| {
+        let count = &mut file.dimensions[size].count;
+        Before::Count(std::mem::replace(count, many as f64))
+    };
     Some(match lack {
         Lack::Not(_) => return None,
         Lack::Lines(lines) => measured(file, Kind::Length, lines, from),
@@ -97,16 +101,30 @@ fn take_one(file: &mut File, lack: Lack, from: Option<&str>) -> Option<Taken> {
                 before: Before::Elsewhere,
             }
         }
+        Lack::Diagonal(size) => {
+            file.dimensions[size].in_the_middle = true;
+            Taken {
+                size,
+                ask: "is it at 45 degrees?".into(),
+                whole: "No text says at which angle the two holes of this size lie. It is drawn at 45 degrees and was taken so. When a round is drawn in the middle between them, they were put evenly about it.".into(),
+                before: Before::Elsewhere,
+            }
+        }
         Lack::Equal(size, many) => Taken {
             size,
             ask: format!("is it for all {many} equal rounds?"),
             whole: format!(
                 "It stands at one of {many} equal rounds, and no size was read at the others. It was taken for all of them."
             ),
-            before: Before::Count(std::mem::replace(
-                &mut file.dimensions[size].count,
-                many as f64,
-            )),
+            before: counted(file, size, many),
+        },
+        Lack::Chamfers(size, many) => Taken {
+            size,
+            ask: format!("is it for all {many} chamfers that are drawn this large?"),
+            whole: format!(
+                "The views show {many} edges of this chamfer, and the note does not say for how many it is. It was taken for all of them."
+            ),
+            before: counted(file, size, many),
         },
     })
 }
@@ -155,7 +173,7 @@ fn take(file: &mut File, middle: bool, all: bool) -> (Vec<Taken>, Option<Stop>) 
         };
         let may = |lack: &Lack| {
             let allowed = match lack {
-                Lack::Middle(_) => middle,
+                Lack::Middle(_) | Lack::Diagonal(_) => middle,
                 Lack::Round(..) => all,
                 _ => true,
             };

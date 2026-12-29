@@ -2,17 +2,21 @@
 //! extension lines end (#107); when these do not say it, it is a question. And the thread of a bore, from its note.
 //! Provenance: original code; plane geometry.
 
+use super::axis_holes::is_at_a_hole;
 use super::given::Note;
+use super::lack::Open;
 use super::look_thread::shown_as;
 use super::num::Num;
 use super::page::{Arc, Group, P, TOUCH, View, circle, dist, near};
 use super::round_sizes::ONLY_DASHED;
-use super::threads::Thread;
-use super::unplaced::{drill_told, marks, tapped};
+use super::thread_depth::deep_told;
+use super::threads::{Thread, drill_told};
+use super::unplaced::{marks, tapped};
 use super::unseen::beside_an_end;
 use super::{Given, Res, measured, stop};
 use crate::file::Kind;
 use std::cell::RefCell;
+use std::f64::consts::TAU;
 
 pub const TOO_CLOSE: &str = "two diameters too close to tell apart";
 
@@ -32,6 +36,10 @@ pub struct Known<'a> {
 
 pub struct Diameters<'a> {
     pub all: Vec<Known<'a>>,
+    /// The number of the view from the side, and its middle.
+    side: (usize, P),
+    /// How far below its middle the lines there begin and end.
+    below: Vec<f64>,
     /// The edges of the side view that go by one of them: which one, half of how wide they are drawn, and whether they run
     /// along the part.
     shown: RefCell<Vec<(usize, f64, bool)>>,
@@ -56,6 +64,23 @@ fn ends(groups: &[Group], view: &View, [x, y]: [f64; 2], r: f64) -> Vec<f64> {
     let (up, down) = (far(y - r), far(y + r));
     let both = |e: &f64| down.iter().any(|d| near(*d, *e, 2.0 * GAP));
     up.into_iter().filter(both).collect()
+}
+
+/// The diameters of a turned part as lengths from edge to edge in the view from its side, wherever their dimension lines stand.
+/// That view has no circle that proves its scale up and down, so these sizes have to.
+pub fn from_edge_to_edge(views: &[View], at: usize, sizes: &[&Given]) -> Vec<Given> {
+    let side = &views[at];
+    let [x, y] = [(side.x0 + side.x1) / 2.0, (side.y0 + side.y1) / 2.0];
+    let across = |s: &&Given| {
+        let (c, r) = circle(&s.points).filter(|_| s.kind == Kind::Diameter)?;
+        let its = near(c[1], y, 1.0) || beside_an_end(views, at, c, r);
+        (its && !is_at_a_hole(views, s)).then(|| Given {
+            kind: Kind::Length,
+            points: vec![[x, y - r], [x, y + r]],
+            ..(*s).clone()
+        })
+    };
+    sizes.iter().filter_map(across).collect()
 }
 
 impl<'a> Diameters<'a> {
@@ -107,7 +132,14 @@ impl<'a> Diameters<'a> {
             return Err(too_close(&p[0], &p[1]));
         }
         let shown = RefCell::default();
-        Ok(Diameters { all, shown })
+        let lines = side.lines.iter().chain(&side.dashed);
+        let below = lines.flat_map(|(a, b)| [a[1] - middle, b[1] - middle]);
+        Ok(Diameters {
+            all,
+            side: (at, [(side.x0 + side.x1) / 2.0, middle]),
+            below: below.collect(),
+            shown,
+        })
     }
 
     /// The true radius of a side of the profile. `at`: its places along the axis. `level`: it is as wide from end to end.
@@ -119,7 +151,9 @@ impl<'a> Diameters<'a> {
         close.sort_by(|a, b| off(&self.all[*a]).total_cmp(&off(&self.all[*b])));
         let Some(&best) = close.first() else {
             let about = format!("{} wide in the side view", measured(2.0 * on_page));
-            return Err(stop("a diameter without a size", &about));
+            let mut why = stop("a diameter without a size", &about);
+            why.open = Some(Box::new(self.bare(on_page)));
+            return Err(why);
         };
         let value = |i: usize| self.all[i].given.value;
         let other = |i: &usize, than: usize| (value(*i) - value(than)).abs() > 1e-6;
@@ -138,6 +172,27 @@ impl<'a> Diameters<'a> {
         }
         self.shown.borrow_mut().push((found, on_page, level));
         Ok(self.all[found].given.num().times(0.5))
+    }
+
+    /// The round that has no size, for when its diameter may be measured from the side (lack.rs). It is marked in the middle of
+    /// the view, away from the frame of the sheet, and it is as wide as from the edge above the middle to the one below.
+    fn bare(&self, above: f64) -> Open {
+        let off = |b: &&f64| (**b - above).abs();
+        let same = self.below.iter().filter(|b| off(b) < TOUCH);
+        let below = same.min_by(|a, b| off(a).total_cmp(&off(b)));
+        let radius = (above + below.unwrap_or(&above)) / 2.0;
+        let arc = Arc {
+            centre: self.side.1,
+            radius,
+            from: 0.0,
+            sweep: TAU,
+            id: 0,
+            other: None,
+        };
+        Open::Bare {
+            view: self.side.0,
+            arc,
+        }
     }
 
     /// Whether the larger one of two is also drawn larger, and by more than the places of a file are rounded.
@@ -241,6 +296,7 @@ pub fn threads_inside(
         let mut hole = tapped(note, tap);
         hole.points = marks(middle, radius);
         told.extend(drill_told(tap, &hole));
+        told.extend(deep_told(note, &hole));
         sizes.push(hole);
     }
     Ok(())

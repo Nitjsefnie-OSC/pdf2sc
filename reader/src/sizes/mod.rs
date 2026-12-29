@@ -102,7 +102,7 @@ pub use asides::{Aside, Topic};
 pub use doubt::{Doubt, Taken, Word};
 pub use frames::InFrame;
 pub use general::{General, Open, Question};
-pub use hole_table::Holes;
+pub use hole_table::{Holes, Off};
 pub use meaning::{Meaning, meaning};
 pub use no_sizes::NoSizes;
 pub use reading::About;

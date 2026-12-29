@@ -1,7 +1,7 @@
 //! The answer about one page of a PDF, as the page takes it.
 //! Provenance: the form is that of `readPage` in `web/page/read.js`, of this repository.
 
-use crate::{picture, sheet, size};
+use crate::{assumed, picture, sheet, size};
 use pdf2sc_reader::sizes::{Both, By, Sizes};
 use pdf2sc_reader::{Drawing, Page, Refusal};
 use serde_json::{Value, json};
@@ -40,6 +40,8 @@ fn read(page: &Page, sizes: &Sizes) -> Value {
     });
     let on = [page.width, page.height];
     let all = sizes.sizes.iter().map(|s| size::size(s, &sizes.frames));
+    let off = sizes.holes.iter().flat_map(|h| &h.off).map(size::off);
+    let all = all.chain(off);
     let all: Vec<Value> = all.chain(notes.iter().map(|n| size::note(n, on))).collect();
     let by = sizes.by.map(|by| match by {
         By::Words => "words",
@@ -56,6 +58,7 @@ fn read(page: &Page, sizes: &Sizes) -> Value {
         "title": sheet::title(&sizes.title), "sizes": all, "others": sheet::others(page, sizes), "joined": sizes.joined,
         "tell": sheet::tell(page, sizes, &lost), "lost": lost, "plan": sizes.plan.unwrap_or(0),
         "lines": page.linework(sizes.holes.as_ref()).filter(|l| !l.is_empty()).map(|l| sheet::lines(&l)), "projection": page.projection(),
+        "assumed": assumed::all(page, sizes),
     })
 }
 

@@ -1,7 +1,7 @@
 //! One size or note as the page shows it: how sure it is as a number, and why a person has to look at it.
 //! Provenance: the form and the shares are those of `finish` in `web/page/read.js`, of this repository.
 
-use pdf2sc_reader::sizes::{About, Doubt, InFrame, Kind, Note, Size, Word};
+use pdf2sc_reader::sizes::{About, Doubt, InFrame, Kind, Note, Off, Size, Word};
 use serde_json::{Value, json};
 
 const SURE: f64 = 0.98;
@@ -92,6 +92,17 @@ pub fn size(s: &Size, frames: &[InFrame]) -> Value {
         "reference": s.reference, "basic": s.basic, "words": words,
         "look": !s.doubts.is_empty() || s.reference, "box": s.corners, "at": s.at,
         "alike": Some(&s.alike).filter(|a| !a.is_empty()),
+    })
+}
+
+/// A row of a table of holes that fits no circle: a size that is missing on the drawing. Without a number nothing is built from it,
+/// here and in the plugin, until the person has marked its circle or taken it out.
+pub fn off(row: &Off) -> Value {
+    json!({
+        "kind": "diameter", "about": null, "name": format!("hole {} of the table", row.name), "text": null, "value": null,
+        "tolerance": null, "count": 1, "counted": false, "others": [], "points": [], "fits": null, "sure": UNREAD,
+        "hints": ["No circle fits this row of the table of holes: the place or the size there is another one than that of the circle. Mark the circle and type its size, or delete the row when the part has no such hole."],
+        "reference": false, "basic": false, "words": row.text, "look": true, "box": row.corners, "at": row.corners[0], "alike": null,
     })
 }
 

@@ -138,8 +138,14 @@ fn a_table_of_holes_says_what_was_assumed() {
     let mut rows = ROWS;
     rows[1] = ["H2", "58", "25", "\\33010"];
     let all = answer(sheet(HEADS, &rows).bytes(), 0);
-    assert!(told(
-        &all,
-        "fits no circle, and is not in the list: H2: X 58, Y 25, Ø10."
-    ));
+    assert!(told(&all, "fits no circle: H2: X 58, Y 25, Ø10."));
+    // It is a size without a number too, at its row, so that no part is built without a word.
+    let sizes = all["sizes"].as_array().expect("sizes").iter();
+    let off: Vec<&Value> = sizes.filter(|s| s["value"].is_null()).collect();
+    assert_eq!(off.len(), 1);
+    assert_eq!(
+        [&off[0]["words"], &off[0]["look"]],
+        [&json!("H2: X 58, Y 25, Ø10"), &json!(true)]
+    );
+    assert_eq!(off[0]["box"][0][1], 152.0, "the third line of the table");
 }

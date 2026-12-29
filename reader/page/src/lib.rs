@@ -4,6 +4,7 @@
 //! Provenance: original code, after `plugin/page/src/lib.rs`, of this repository.
 
 pub mod answer;
+mod assumed;
 mod picture;
 mod sheet;
 mod size;

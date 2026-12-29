@@ -28,7 +28,7 @@ Each slice has one question, one input and one output, its own tests and its own
 
 A folder holds all of its slice: `src/` (a crate), `tests/`, `sheets/` with its test sheets and what is known to fail, and `changes/` with one file for each change. The types between the slices are in `sheet/`. The numbers stay as they are in #301, so depth is 10b and no other slice gets a new number.
 
-Until a slice has its folder, [slices/today.txt](../../slices/today.txt) says for each file of `reader/src/`, `reader/src/sizes/`, `plugin/src/build/` and `plugin/importer/src/` which slice it belongs to: 261 files, each in one line. The files that the plan does not name were sorted by their first line, by an agent, and two lines differ from the plan on purpose: `symbol.rs` and `symbol_alone.rs` read the sign of the projection and are in slice 5, not 2; `meets.rs` finds closed shapes and is in slice 5, not 11. Eighteen files and a test are the one road through all slices (`read.rs`, `mod.rs`, `lib.rs`, `plan.rs` and their like) and belong to none.
+Until a slice has its folder, [slices/today.txt](../../slices/today.txt) says for each file of `reader/src/`, `reader/src/sizes/`, `plugin/src/build/` and `plugin/importer/src/` which slice it belongs to: 273 files, each in one line. The files that the plan does not name were sorted by their first line, by an agent, and two lines differ from the plan on purpose: `symbol.rs` and `symbol_alone.rs` read the sign of the projection and are in slice 5, not 2; `meets.rs` finds closed shapes and is in slice 5, not 11. Eighteen files and a test are the one road through all slices (`read.rs`, `mod.rs`, `lib.rs`, `plan.rs` and their like) and belong to none.
 
 ## The rules
 

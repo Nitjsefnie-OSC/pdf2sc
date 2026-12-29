@@ -5,6 +5,7 @@
 use pdf2sc_reader::sizes::{Unit, places_of, sizes_of, statements_of, texts_of, ties_of};
 use pdf2sc_reader::{Drawing, Page};
 use pdf2sc_sheet::{Kind, Shows, Sort, open};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 fn pages() -> Vec<(PathBuf, Page)> {
@@ -30,12 +31,22 @@ fn pages() -> Vec<(PathBuf, Page)> {
 
 #[test]
 fn the_five_steps_give_what_read_gives() {
+    let (mut same, mut tables) = (0, 0);
     for (file, page) in pages() {
         for unit in [None, Some(Unit::Mm), Some(Unit::Inch)] {
-            let steps = sizes_of(ties_of(places_of(statements_of(texts_of(&page), unit))));
-            assert_eq!(steps, page.sizes_in(unit), "{}", file.display());
+            let texts = texts_of(&page, &HashSet::new());
+            let steps = sizes_of(ties_of(places_of(statements_of(texts, unit))));
+            let whole = page.sizes_in(unit);
+            // A table of holes is read around the five steps: its texts are taken out before them, and its rows are put in after.
+            if whole.as_ref().is_ok_and(|w| w.holes.is_some()) {
+                tables += 1;
+                continue;
+            }
+            assert_eq!(steps, whole, "{}", file.display());
+            same += 1;
         }
     }
+    assert!(same > 90 && tables < same / 10, "{same} {tables}");
 }
 
 #[test]
@@ -43,7 +54,7 @@ fn what_the_steps_show_in_the_seam_types_fits_together() {
     let (mut sizes, mut joined, mut rounds, mut of_sheet, mut doubts) = (0, 0, 0, 0, 0);
     for (file, page) in pages() {
         let name = file.display();
-        let texts = texts_of(&page);
+        let texts = texts_of(&page, &HashSet::new());
         let before = texts.runs();
         assert!(
             before

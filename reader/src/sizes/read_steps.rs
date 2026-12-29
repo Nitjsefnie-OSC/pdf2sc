@@ -19,6 +19,7 @@ use super::read::take;
 use super::run::Run;
 use super::scale::{Lines, lengths_say};
 use super::second::second_units;
+use super::twin::twins;
 use super::{Both, Unit, none, unit};
 use crate::shapes::distance;
 use std::collections::HashSet;
@@ -97,6 +98,9 @@ pub fn join(
         items.push(item);
     }
     depths_at_lines(&mut items, unit, drawn, ground, &mut done, per_point);
+    if let Some(scale) = per_point {
+        twins(&mut done, &items, drawn, scale);
+    }
     Joined {
         items,
         done,

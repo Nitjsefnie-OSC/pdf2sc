@@ -1,6 +1,6 @@
 //! Finds the sizes of a page in five steps, each a function of its own (#301): its texts and the sheet around the part, what
 //! each text says and the unit, the places at the lines, which number stands at which place, and the sizes with their doubts.
-//! `read` is the five one after the other. What one step hands to the next is in seams.rs.
+//! `read_page` is the five one after the other. What one step hands to the next is in seams.rs.
 //! Provenance: port of `readPage` in `web/page/read.js`, of this repository.
 
 use super::areas::{Why, sheet_of};
@@ -10,7 +10,8 @@ use super::beside::{Texts as Beside, beside};
 use super::budget::Budget;
 use super::callouts::{callouts, is_harmless};
 use super::doubt::Doubt;
-use super::finish::{Whole, count_circles, finish, is_stray};
+use super::drawn_words::drawn_beside;
+use super::finish::{Whole, count_circles, doubt_file, finish, is_stray};
 use super::general::general_of;
 use super::geometry::round;
 use super::ground::Ground;
@@ -98,9 +99,10 @@ fn order(sizes: &mut [Size]) {
 }
 
 /// Step 1 (slice 3): the texts of a page as a person sees them, and which of them belong to the sheet and not to the part.
-pub fn texts_of(page: &Page) -> Texts<'_> {
+/// `known`: the texts of the page that something else has read.
+pub fn texts_of<'a>(page: &'a Page, known: &HashSet<usize>) -> Texts<'a> {
     let budget = Budget::begin();
-    let mut ground = Ground::new(page);
+    let mut ground = Ground::without(page, known);
     let runs = runs_of(&mut ground);
     let arrows = arrows_of(&ground);
     let tips: Vec<_> = arrows.all.iter().map(|a| a.tip).collect();
@@ -246,6 +248,7 @@ pub fn ties_of(places: Places<'_>) -> Ties<'_> {
         let reads = std::iter::once(&mut item.main).chain(&mut item.more);
         reads.for_each(|read| read.doubt(Doubt::CrossedBar));
     }
+    let strokes = drawn_beside(seen.page, &mut items);
     Ties {
         seen,
         named,
@@ -256,6 +259,7 @@ pub fn ties_of(places: Places<'_>) -> Ties<'_> {
         lines,
         bare,
         plan,
+        strokes,
     }
 }
 
@@ -272,6 +276,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         lines,
         bare,
         plan,
+        strokes,
     } = ties;
     let Seen {
         page,
@@ -309,15 +314,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
             continue;
         }
         let (mut size, round_at) = finish(item, got.as_ref(), &whole);
-        if page.unsure > 0 && !size.points.is_empty() {
-            size.doubts.push(Doubt::UnsureLines);
-        }
-        if page.comments_left > 0 {
-            size.doubts.push(Doubt::MoreComments);
-        }
-        if page.font_missing {
-            size.doubts.push(Doubt::FontMissing);
-        }
+        doubt_file(page, &mut size);
         let odd = |w: &&String| !is_harmless(w);
         if size.doubts.is_empty()
             && let Some(word) = size.words.iter().find(odd)
@@ -364,11 +361,19 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         general,
         title,
         bare: bare.into_iter().map(|l| l.map(round)).collect(),
+        drawn: strokes,
         unseen: page.unseen + ground.far,
+        holes: None,
     })
 }
 
-/// `chosen`: the unit that a person chose. The numbers are read in it, whatever the drawing names.
-pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
-    sizes_of(ties_of(places_of(statements_of(texts_of(page), chosen))))
+/// `chosen`: the unit that a person chose. The numbers are read in it, whatever the drawing names. `known`: the texts of the page
+/// that something else has read.
+pub fn read_page(
+    page: &Page,
+    chosen: Option<Unit>,
+    known: &HashSet<usize>,
+) -> Result<Sizes, Refusal> {
+    let said = statements_of(texts_of(page, known), chosen);
+    sizes_of(ties_of(places_of(said)))
 }

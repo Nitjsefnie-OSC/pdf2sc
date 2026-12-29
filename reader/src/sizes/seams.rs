@@ -71,6 +71,8 @@ pub struct Ties<'a> {
     pub(super) lines: Option<Lines>,
     pub(super) bare: Vec<[Point; 2]>,
     pub(super) plan: Option<usize>,
+    /// Around each word that is drawn as lines. A size beside one has its doubt already.
+    pub(super) strokes: Vec<[f64; 4]>,
 }
 
 fn area_of(corners: [Point; 4]) -> Area {

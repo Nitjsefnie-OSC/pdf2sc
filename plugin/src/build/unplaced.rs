@@ -75,18 +75,26 @@ pub fn equal(view: &View, like: &Arc, free: impl Fn(&Arc) -> bool) -> Vec<P> {
     out
 }
 
+/// Whether a size at `own`, which counts for so many, can be the one of this equal round too. When there are exactly so many of
+/// its own kind, whole circles or arcs, it is for them only: a hole says nothing about a corner of the same radius (#201).
+pub fn can_be_for(view: &View, own: &Arc, count: u32, other: &Arc) -> bool {
+    let one_kind = own.whole() == other.whole() || dist(own.centre, other.centre) < 0.3;
+    near(own.radius, other.radius, EQUAL)
+        && (one_kind || equal(view, own, |_| true).len() != count as usize)
+}
+
 fn open_rounds(views: &[View], sizes: &[Given]) -> Vec<Open> {
     let mut out: Vec<Open> = Vec::new();
     for (i, v) in views.iter().enumerate() {
-        let given: Vec<(&Arc, bool)> = sizes
+        let given: Vec<(&Arc, u32)> = sizes
             .iter()
             .filter(|s| is_round(s))
-            .filter_map(|s| Some((own(v, s)?, s.count > 1)))
+            .filter_map(|s| Some((own(v, s)?, s.count)))
             .collect();
         let free = |a: &Arc| {
-            given.iter().all(|(g, more)| {
-                let same = near(g.radius, a.radius, EQUAL);
-                g.id != a.id && !(same && (*more || dist(g.centre, a.centre) < 0.3))
+            given.iter().all(|(g, count)| {
+                let same = can_be_for(v, g, *count, a);
+                g.id != a.id && !(same && (*count > 1 || dist(g.centre, a.centre) < 0.3))
             })
         };
         for a in v.arcs.iter().filter(|a| free(a)) {

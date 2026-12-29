@@ -19,6 +19,7 @@ pub mod counts;
 pub mod cut;
 pub mod deep;
 pub mod diameters;
+pub mod drawn_holes;
 pub mod ends;
 pub mod equal;
 pub mod explain;

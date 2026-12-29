@@ -1,5 +1,5 @@
 //! Dashed and middle lines that are only partly inside of a view (#78). The look afterwards compares those that lie inside; the
-//! others would be left out in silence.
+//! others would be left out in silence. The two axes of a sheet, which cross a whole view, are named and passed over (#201).
 //! Provenance: original code; plane geometry.
 
 use super::frame::place;
@@ -51,12 +51,34 @@ fn has_round((a, b): Line, own: usize, views: &[View]) -> bool {
     near(a[k], middle, 1.0) || views.iter().any(elsewhere)
 }
 
+/// Whether two middle lines, one level and one upright, each cross the whole view: the axes that a sheet measures from. One line
+/// alone can be the only trace of a hole that the builder does not see.
+fn axes(groups: &[Group], v: &View) -> bool {
+    let lines = groups.iter().filter(|g| g.chain).flat_map(|g| &g.lines);
+    let crosses = |k: usize| {
+        let [low, high] = [[v.x0, v.x1], [v.y0, v.y1]][k];
+        lines.clone().any(|l| {
+            let level = near(l.0[1 - k], l.1[1 - k], 0.05) && inside(*l, v) > INSIDE;
+            level && l.0[k].min(l.1[k]) < low - 1.0 && high + 1.0 < l.0[k].max(l.1[k])
+        })
+    };
+    crosses(0) && crosses(1)
+}
+
 /// The question about the first line that goes on beyond a view and has no reason to. `cut`: a view is a section, and the line
-/// where it is cut runs across another one.
-pub fn no_line_beyond(groups: &[Group], views: &[View], page: [f64; 4], cut: bool) -> Res<()> {
+/// where it is cut runs across another one. Comes back with what is passed over.
+pub fn no_line_beyond(
+    groups: &[Group],
+    views: &[View],
+    page: [f64; 4],
+    cut: bool,
+) -> Res<Vec<String>> {
     let edges = groups.iter().filter(|g| !g.dash).map(|g| g.width);
     let edges = edges.fold(0.0, f64::max);
+    let mut over = Vec::new();
     for (i, v) in views.iter().enumerate() {
+        let axes = axes(groups, v);
+        let mut passed = false;
         for group in groups.iter().filter(|g| g.dash) {
             for line in &group.lines {
                 let out = [line.0, line.1].map(|p| !v.holds(&p));
@@ -69,6 +91,10 @@ pub fn no_line_beyond(groups: &[Group], views: &[View], page: [f64; 4], cut: boo
                     && !(cut && out == [true, true])
                     && !has_round(*line, i, views)
                 {
+                    if axes && out == [true, true] {
+                        passed = true;
+                        continue;
+                    }
                     "a middle line where no round is"
                 } else {
                     continue;
@@ -77,6 +103,12 @@ pub fn no_line_beyond(groups: &[Group], views: &[View], page: [f64; 4], cut: boo
                 return Err(stop(rule, &place(b, page)));
             }
         }
+        if passed {
+            over.push(format!(
+                "the two middle lines across the whole of {}, where no round is (if a hole belongs there, this is not the whole part)",
+                v.called()
+            ));
+        }
     }
-    Ok(())
+    Ok(over)
 }

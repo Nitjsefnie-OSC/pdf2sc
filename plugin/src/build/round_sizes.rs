@@ -4,7 +4,7 @@
 use super::bent::{inside, unsized_round};
 use super::page::{Arc, P, dist, near};
 use super::places::{Round, Solver};
-use super::unplaced::{EQUAL, own};
+use super::unplaced::{EQUAL, can_be_for, own};
 use super::{Given, Res, measured, stop};
 use crate::file::Kind;
 
@@ -40,8 +40,19 @@ impl Solver<'_> {
         let mut out: Vec<Round> = Vec::new();
         let mut found: Vec<(usize, Vec<P>)> = Vec::new();
         for a in &v.arcs {
-            let fits = |g: &&(usize, usize)| near(v.arcs[g.0].radius, a.radius, EQUAL);
-            let fits: Vec<(usize, usize)> = given.iter().filter(fits).copied().collect();
+            let fits = |g: &&(usize, usize)| {
+                let its = &v.arcs[g.0];
+                let same = given.iter().filter(|o| like(o.1, g.1));
+                let same = same.filter(|o| v.arcs[o.0].whole() == its.whole());
+                let count = same.map(|o| self.sizes[o.1].count).sum();
+                can_be_for(v, its, count, a)
+            };
+            let mut fits: Vec<(usize, usize)> = given.iter().filter(fits).copied().collect();
+            // A hole and a corner that both have a size: each goes by the one of its own kind.
+            let one_kind = |g: &(usize, usize)| v.arcs[g.0].whole() == a.whole();
+            if fits.iter().any(one_kind) {
+                fits.retain(one_kind);
+            }
             let own: Vec<(usize, usize)> = fits.iter().filter(|g| g.0 == a.id).copied().collect();
             let same = if own.is_empty() { fits } else { own };
             let Some(&(arc, size)) = same.first() else {

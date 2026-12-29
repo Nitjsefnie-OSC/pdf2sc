@@ -71,7 +71,7 @@ fn who_opens_the_sheet_again_is_told_to_check_the_unit_too() {
         .report;
     let line = report["summary"].as_str().expect("a line");
     assert!(line.contains(" You chose mm, but "), "{line}");
-    let next = "Next: open this PDF again, check its Unit";
+    let next = "Next: open this file again, check its Unit";
     assert!(line.contains(next), "{line}");
     assert!(line.contains("type its thickness"), "{line}");
 }

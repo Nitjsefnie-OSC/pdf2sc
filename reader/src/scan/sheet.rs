@@ -3,7 +3,7 @@
 //! Provenance: original code; the size of the letters is that of `web/page/scan.js`, of this repository.
 
 use super::arrows::Arrow;
-use super::fit::{Circle, dot, minus};
+use super::fit::{Circle, minus};
 use super::lines::Bow;
 use super::pens::{Drawn, Pens};
 use super::text::Said;
@@ -41,9 +41,10 @@ pub struct Trace {
 /// The part of a line that lies in a row of letters is a stroke of one: an underline does not go through them.
 fn in_word(l: &Drawn, said: &[Said]) -> bool {
     said.iter().any(|w| {
+        let [a, b] = w.way.map(|n| n as f64);
         let inside = |p: &Point| {
             let [x, y] = minus(*p, w.at);
-            let (u, v) = if w.up { (-y, -x) } else { (x, -y) };
+            let (u, v) = (a * x + b * y, b * x - a * y);
             u > 0.0 && u < w.long && v > 0.12 * w.cap && v < 0.95 * w.cap
         };
         distance(l.ends[0], l.ends[1]) < w.cap && l.ends.iter().all(inside)
@@ -90,11 +91,10 @@ impl Trace {
             .map(|a| a.corners().into_iter().map(to).collect())
             .collect();
         for s in &self.said {
-            let along = if s.up { [0.0, -1.0] } else { [1.0, 0.0] };
             page.texts.push(Text {
                 text: s.text.clone(),
                 at: to(s.at),
-                along,
+                along: s.way.map(|n| n as f64),
                 width: s.long * q,
                 height: s.cap * q / CAPITAL,
                 unsure: false,
@@ -118,14 +118,4 @@ impl Trace {
         page.images = self.shaded.len();
         page
     }
-}
-
-/// Is this arrow at the end of a line? One in the middle of a heavy line is the corner of an outline.
-pub fn is_at_end(a: &Arrow, lines: &[Drawn], slack: f64) -> bool {
-    lines.iter().any(|l| {
-        let way = minus(l.ends[1], l.ends[0]);
-        let long = distance(l.ends[0], l.ends[1]).max(1e-9);
-        let along = dot(way, a.way) / long;
-        along.abs() > 0.99 && l.ends.iter().any(|e| distance(*e, a.tip) < slack)
-    })
 }

@@ -2,6 +2,7 @@
 //! heavy are put together, and so are round pieces of one circle.
 //! Provenance: port of `joined` and `rounded` in `web/page/scan-lines.js`, of this repository; how heavy a line is, is original code.
 
+use super::closed::closed;
 use super::fit::{Circle, Sums, cross, dot, minus};
 use super::grey::{Grey, Ink};
 use super::split::split;
@@ -201,6 +202,7 @@ impl Sight<'_> {
             }
         }
         absorbed(&mut strokes, &mut bows, slip);
+        closed(&mut strokes, &mut bows, self.ink, slip);
         strokes.retain(|s| s.long() > 0.2 * cap);
         for s in &mut strokes {
             s.weight = self.weigh_line(s.a, s.b).or(s.weight);

@@ -1,4 +1,4 @@
-//! The importer of pdf2sc (#166, #168): a PDF drawing that is opened in SolidCraft, or dropped on its window, becomes a new
+//! The importer of pdf2sc (#166, #168): a drawing that is opened in SolidCraft, or dropped on its window, as a PDF or a picture, becomes a new
 //! design with the part that its sizes make, and the sheet as a hidden picture; or without a part, the sheet with its lines.
 //! Provenance: original code; the interface is SolidCraft's (wit/plugin.wit).
 
@@ -40,6 +40,7 @@ mod odd_tests;
 mod one_plate;
 #[cfg(test)]
 mod one_plate_tests;
+mod opened;
 mod part;
 mod path;
 mod points;
@@ -70,9 +71,10 @@ use answers::{Answers, answered};
 use compare::{Host, compare};
 use design::{FIRST, More, design};
 use features::written;
+use opened::{Seen, seen};
 use part::{Built, Why};
 use pdf2sc_reader::sizes::{Aside, Unit};
-use pdf2sc_reader::{Drawing, Page, Refusal};
+use pdf2sc_reader::{Page, Refusal};
 use report::Report;
 use serde_json::Value;
 use sizes::{Read, Source, read};
@@ -180,14 +182,18 @@ pub fn open(
     host: &mut dyn Host,
 ) -> Result<Opened, Refusal> {
     let sha256 = sha256::sha256(&bytes);
-    let drawing = Drawing::open(bytes)?;
-    let (page, turn) = drawing.read_upright(0)?;
-    let picture = drawing.paint_turned(0, turn)?;
-    let mut report = Report::new(&page, drawing.pages(), picture.is_some());
+    let Seen {
+        page,
+        picture,
+        pages,
+        kind,
+    } = seen(bytes, name)?;
+    let mut report = Report::new(&page, pages, picture.is_some());
     let source = Source {
         name,
         sha256: &sha256,
-        pages: drawing.pages(),
+        pages,
+        kind,
     };
     let sizes = page
         .sizes_in(want.unit)

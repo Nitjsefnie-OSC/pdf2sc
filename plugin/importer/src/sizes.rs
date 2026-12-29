@@ -26,6 +26,8 @@ pub struct Source<'a> {
     pub sha256: &'a str,
     /// How many pages the file has. The first one is read.
     pub pages: usize,
+    /// "pdf", or what kind of picture it is.
+    pub kind: &'static str,
 }
 
 pub struct Read {
@@ -121,7 +123,7 @@ impl List {
         // beside it can.
         let is_word = |t: &str| t.chars().filter(|c| c.is_alphabetic()).count() > 3;
         let harmless = |d: &Doubt| match d {
-            Doubt::NotJoined | Doubt::Where(_) => true,
+            Doubt::NotJoined | Doubt::Where(_) | Doubt::Picture => true,
             Doubt::Near(t) => is_word(t) && !t.contains(|c: char| c.is_numeric()),
             _ => false,
         };
@@ -283,7 +285,7 @@ pub fn read_in(
     let known = per_point.map(|p| known(&list.all, p, page));
     let name = Some(short(source.name, 200)).filter(|n| !n.is_empty());
     let mut drawing = json!({
-        "sha256": source.sha256, "file_name": name, "kind": "pdf", "turn": 0, "unit": list.unit, "unit_from": taken.from,
+        "sha256": source.sha256, "file_name": name, "kind": source.kind, "turn": 0, "unit": list.unit, "unit_from": taken.from,
         "page": {"number": 1, "of": source.pages.clamp(1, 10_000), "width": page.width, "height": page.height, "unit": "pt"},
         "scale": known, "projection": page.projection(), "lines": lines(page),
         "title_block": title(&sizes.title, scale.said.as_ref()), "views": [],

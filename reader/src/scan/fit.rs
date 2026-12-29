@@ -1,6 +1,6 @@
 //! The straight line and the circle that lie nearest to many places.
 //! Provenance: port of `lineThrough` and `circleThrough` in `web/page/scan-lines.js`, of this repository. Least squares, and for the
-//! circle the sum that Kasa gave, which is solved directly.
+//! circle the sum of squares that is solved directly.
 
 use crate::shapes::{Point, distance};
 
@@ -70,8 +70,7 @@ impl Circle {
             (uz, vz) = (uz + u * z, vz + v * z);
         }
         let det = uu * vv - uv * uv;
-        // `!(>)`: also for no number at all.
-        if !(det.abs() > 1e-6 * (uu + vv).powi(2)) {
+        if det.is_nan() || det.abs() <= 1e-6 * (uu + vv).powi(2) {
             return None;
         }
         let a = (uz * vv - vz * uv) / (2.0 * det);

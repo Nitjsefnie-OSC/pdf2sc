@@ -1,5 +1,5 @@
 //! Arcs that touch lines and other arcs smoothly do so exactly, and end where they meet.
-//! Provenance: original code. The way to satisfy one condition after the other until all hold is that of Kaczmarz.
+//! Provenance: original code. To satisfy one condition after the other until all hold is common practice.
 
 use super::fit::{Circle, cross, dot, minus};
 use super::lines::{Bow, Found, Stroke};

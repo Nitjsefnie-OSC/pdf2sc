@@ -9,7 +9,7 @@ use skrifa::{FontRef, MetadataProvider};
 use std::collections::HashMap;
 use std::f32::consts::TAU;
 
-/// Numbers that look as if drawn by lot, and are the same each time (xorshift, Marsaglia 2003).
+/// Numbers that look as if drawn by lot, and are the same each time (xorshift, common practice).
 pub struct Lot(pub u64);
 
 impl Lot {
@@ -97,7 +97,7 @@ pub fn faces_of(bytes: &[u8]) -> Vec<Face> {
         return Vec::new();
     };
     let axes = font.axes();
-    let has = |tag: &str| axes.iter().any(|a| a.tag().to_string() == tag);
+    let has = |tag: &str| axes.iter().any(|a| a.tag() == *tag);
     let mut settings: Vec<Vec<(&str, f32)>> = vec![Vec::new()];
     if has("wght") {
         settings = [200.0, 300.0, 400.0, 400.0, 500.0, 700.0]

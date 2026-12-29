@@ -296,7 +296,7 @@ impl Report {
         if let Some(against) = against {
             line = format!(" {}", against.line);
             if can_be_why {
-                next = Next::Other("open this PDF again and check its Unit");
+                next = Next::Other("open this file again and check its Unit");
             }
             let more = format!(
                 "{} If you did not mean to choose it, open the drawing again with the Unit \"From the drawing\".",

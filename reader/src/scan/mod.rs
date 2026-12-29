@@ -3,12 +3,17 @@
 //! Provenance: port of `web/page/scan.js` and what it uses, of this repository. The letters are read by a net of our own.
 
 mod arrows;
+mod axes;
+mod beside;
+mod closed;
 mod fit;
 mod grey;
 mod lines;
 mod meet;
 mod net;
 mod open;
+#[cfg(feature = "picture")]
+mod paint;
 mod pens;
 mod shade;
 mod sheet;
@@ -19,6 +24,7 @@ pub mod teach;
 mod text;
 mod thin;
 mod tidy;
+mod ways;
 mod words;
 
 pub use open::{Format, format_of};
@@ -34,6 +40,8 @@ const REACH: usize = 3;
 /// Heights of a capital: no stroke of a letter is so long.
 const LINE: f64 = 1.7;
 const MOST_PIXELS: f64 = 12.5e6;
+/// Pieces of letters: each one is looked at alone, and 34 000 took 22 of the 30 seconds that the plugin has.
+const MOST_LETTERS: usize = 8000;
 
 /// A picture that is open.
 pub struct Shot {
@@ -54,12 +62,12 @@ impl Shot {
         ([self.pic.w, self.pic.h], &self.pic.g)
     }
 
-    /// The page as the rules for the sizes know it, in points, and how many of them a pixel of the picture is.
-    pub fn read(&self) -> Result<(Page, f64), Refusal> {
+    /// The page as the rules for the sizes know it, in points.
+    pub fn read(&self) -> Result<Page, Refusal> {
         let paper = self.pic.paper().ok_or(Refusal::Photo)?;
         let ink = self.pic.ink(paper, REACH);
         let all = ink.pieces().ok_or(Refusal::TooMuch)?;
-        let seen = words::letter_height(&all.list).ok_or(Refusal::Photo)?;
+        let seen = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
         let most = (MOST_PIXELS / self.pic.g.len() as f64).sqrt();
         let k = (CAP / seen).min(3.0).min(most).max(1.0);
         let page = if k > 1.05 {
@@ -71,16 +79,26 @@ impl Shot {
         } else {
             traced(&self.pic, ink, all, paper)?.page()
         };
-        let points = page.width / self.pic.w as f64;
-        Ok((page, points))
+        if page.lines.is_empty() && page.arcs.is_empty() {
+            let shaded = page.images > 0;
+            return Err(if shaded {
+                Refusal::Shaded
+            } else {
+                Refusal::Photo
+            });
+        }
+        Ok(page)
     }
 }
 
 fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet::Trace, Refusal> {
-    let cap = words::letter_height(&all.list).ok_or(Refusal::Photo)?;
+    let cap = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
     let shaded = shade::unshaded(pic, &mut ink, &mut all, cap);
     let all = letters(&ink, all, cap).ok_or(Refusal::TooMuch)?;
     let mut words = words::words_of(&all.list, cap);
+    if words.taken.len() > MOST_LETTERS {
+        return Err(Refusal::TooMuch);
+    }
     let view = signs::Sheet {
         pic,
         id: &all.id,
@@ -88,8 +106,8 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     };
     let reader = text::Reader::new().ok_or(Refusal::BadPicture)?;
     let mut said = Vec::new();
-    for w in &words.words {
-        let own = reader.read(&view, w, cap);
+    let rows = reader.rows(&view, &words.words, cap)?;
+    for (w, own) in words.words.iter().zip(rows) {
         // What says nothing was lines.
         for p in &w.items {
             if !own.as_ref().is_some_and(|s| s.ids.contains(&p.id)) {
@@ -98,6 +116,7 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
         }
         said.extend(own);
     }
+    beside::doubted(&mut said, &all.list);
     let thin = thin::thinned(&ink, |i| !words.taken.contains(&all.id[i]));
     drop(all);
     let sight = lines::Sight {
@@ -116,10 +135,12 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     tidy::to_circles(&mut found.strokes, &found.bows, &slack);
     tidy::tipped(&mut arrows, &found.strokes, &slack);
     let pens = pens::Pens::of(&found);
+    let mut lines = pens::drawn(&found.strokes, &pens, cap);
+    axes::centered(&mut lines, &found.bows, cap);
     Ok(sheet::Trace {
         size: [pic.w, pic.h],
         cap,
-        lines: pens::drawn(&found.strokes, &pens, cap),
+        lines,
         bows: found.bows,
         arrows,
         said,

@@ -177,7 +177,7 @@ fn params(
             out.asked.insert(i, all);
             let name = call.args["name"].as_str().unwrap_or_default();
             // That the name of a section stands near it is asked only when nothing else is.
-            let own = || why.iter().filter(|q| !q.of_all);
+            let own = || why.iter().filter(|q| !q.of_all && !q.pictured);
             let only_mild = own().all(|q| q.mild);
             for q in own().filter(|q| only_mild || !q.mild) {
                 out.checks.push(Check {

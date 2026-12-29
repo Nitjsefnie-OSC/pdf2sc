@@ -1,5 +1,5 @@
 //! Which lines were drawn with one pen: how wide it is, and whether it draws dashes. Dashes in one row become one line.
-//! Provenance: original code; the two heaps of weights are found as by Otsu.
+//! Provenance: original code; to part a heap of weights where both halves are most alike is common practice.
 
 use super::fit::{cross, dot, minus};
 use super::lines::{ALIKE, Found, Stroke};

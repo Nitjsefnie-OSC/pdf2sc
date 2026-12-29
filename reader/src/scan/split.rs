@@ -67,7 +67,7 @@ impl<'a> Run<'a> {
         let [cxx, cxy, cyy] = [xx - x * x / n, xy - x * y / n, yy - y * y / n];
         let [cxz, cyz] = [xz - x * z / n, yz - y * z / n];
         let det = cxx * cyy - cxy * cxy;
-        if !(det > 1e-6 * (cxx + cyy).powi(2)) {
+        if det.is_nan() || det <= 1e-6 * (cxx + cyy).powi(2) {
             return None;
         }
         let a = (cxz * cyy - cyz * cxy) / (2.0 * det);
@@ -194,6 +194,7 @@ fn settle(run: &Run, parts: &mut [Part]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shapes::distance;
 
     /// A line, a round corner and a line, as pixels.
     #[test]

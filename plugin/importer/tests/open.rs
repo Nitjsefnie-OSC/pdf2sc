@@ -165,12 +165,51 @@ fn a_page_that_is_damaged_is_said() {
     assert_eq!(rows("0 0 m 60 40 l S 5 5 m 9 9 l S 0 0 m 40 60 l S"), 0);
 }
 
+/// Each size says that it was read from a picture, and the report says it once. SolidCraft would build this part.
 #[test]
-fn a_picture_is_refused() {
-    let why = open(drawing("scans/pivot.png"))
-        .map(|_| ())
-        .expect_err("no PDF");
-    assert_eq!(why, Refusal::NoPdf);
+fn a_picture_opens_with_its_sizes() {
+    for (name, kind) in [("plate.png", "PNG"), ("plate.jpg", "JPEG")] {
+        let bytes = drawing(&format!("pictures/{name}"));
+        let want = Want {
+            unit: Some(pdf2sc_reader::sizes::Unit::Mm),
+            ..Want::default()
+        };
+        let opened = pdf2sc_importer::open(bytes, name, want, &mut Nobody).expect("opened");
+        let rows = opened.report["items"].as_array().expect("rows");
+        let with = |code: &str| rows.iter().filter(|r| r["code"] == code).count();
+        assert_eq!(with("scanned"), 1, "{kind}: {rows:?}");
+        let built = "No part: SolidCraft made another shape than the drawing shows.";
+        assert!(rows.iter().any(|r| r["title"] == built), "{kind}: {rows:?}");
+        let design: Value = serde_json::from_str(&opened.design).expect("JSON");
+        let params = design["params"].as_array().expect("sizes");
+        assert_eq!(params.len(), 8, "{kind}");
+        for p in params {
+            let said = p["comment"].as_str().expect("a comment");
+            let marked = said.starts_with("?? check this:") && said.contains("read from a picture");
+            assert!(marked, "{kind}: {said}");
+        }
+        let canvas = &design["canvases"][0];
+        assert!(
+            canvas["data"]
+                .as_str()
+                .is_some_and(|d| d.starts_with("iVBORw0KGgo"))
+        );
+    }
+}
+
+/// What stands in the file counts, and its name only says which sentence helps.
+#[test]
+fn a_picture_that_cannot_be_read_says_so() {
+    let why = |bytes: &[u8], name: &str| {
+        let opened = pdf2sc_importer::open(bytes.to_vec(), name, Want::default(), &mut Nobody);
+        opened.map(|_| ()).expect_err("refused")
+    };
+    assert_eq!(why(b"60 x 40 x 8", "part.PNG"), Refusal::BadPicture);
+    assert_eq!(why(b"60 x 40 x 8", "part.pdf"), Refusal::NoPdf);
+    let cut = &drawing("pictures/plate.png")[..9000];
+    assert_eq!(why(cut, "part.png"), Refusal::BadPicture);
+    let words = Refusal::BadPicture.to_string();
+    assert!(words.contains("Save it again as PNG"), "{words}");
 }
 
 #[test]

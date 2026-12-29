@@ -40,7 +40,7 @@ impl Page {
         if self.pictured > PICTURE {
             return Some(NoSizes::Picture);
         }
-        if self.texts.len() < FEW && letters_drawn(self) {
+        if self.scanned.is_none() && self.texts.len() < FEW && letters_drawn(self) {
             return Some(NoSizes::Drawn);
         }
         if !read.is_empty() {
@@ -53,7 +53,7 @@ impl Page {
         let all = self.texts.iter().map(|t| t.text.as_str());
         Some(NoSizes::NotUnderstood {
             texts: all.clone().filter(number).take(MOST).map(shown).collect(),
-            strange: all.clone().any(strange),
+            strange: self.scanned.is_none() && all.clone().any(strange),
         })
     }
 }

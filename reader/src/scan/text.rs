@@ -4,14 +4,16 @@
 
 use super::net::{NONE, Net, SIGNS};
 use super::sheet::Doubtful;
-use super::signs::{Frame, Sheet, Span};
+use super::signs::{Frame, Sheet, Span, Way};
 use super::words::Word;
 
 /// A sign is sure when the net gives it at least this much.
 const SURE: f32 = 0.97;
 /// Below this it is not read at all.
 const LEAST: f32 = 0.5;
-/// So much of a capital letter is a gap between two words.
+/// So much of a capital letter is a gap between two words, whose letters stand close.
+const WORD_GAP: f64 = 0.33;
+/// The same beside a number.
 const GAP: f64 = 0.45;
 /// The same beside a slim sign, as a 1 has more room.
 const SLIM_GAP: f64 = 0.62;
@@ -46,13 +48,33 @@ struct Sign {
 pub struct Said {
     pub text: String,
     pub unsure: Vec<Doubtful>,
-    pub up: bool,
+    pub way: Way,
     /// In pixels: where its first letter stands on the row, how long it is, and how high a capital is.
     pub at: [f64; 2],
     pub long: f64,
     pub cap: f64,
     /// The numbers of its pieces.
     pub ids: Vec<u16>,
+}
+
+impl Said {
+    /// Its first or its last sign is not sure: another one can be meant, or one is lost beside it.
+    pub fn doubt(&mut self, first: bool) {
+        let mut all = self.text.chars();
+        let sign = if first { all.next() } else { all.last() };
+        let Some(sign) = sign.filter(char::is_ascii_digit) else {
+            return;
+        };
+        let u = 0.2 * self.cap;
+        let u = if first { u } else { self.long - u };
+        let [a, b] = self.way.map(|n| n as f64);
+        let v = -self.cap / 2.0;
+        self.unsure.push(Doubtful {
+            at: [self.at[0] + a * u - b * v, self.at[1] + b * u + a * v],
+            sign,
+            other: None,
+        });
+    }
 }
 
 fn is_mark(c: char) -> bool {
@@ -76,12 +98,9 @@ struct Row<'a> {
 impl Row<'_> {
     /// A place on the row in the picture.
     fn place(&self, u: f64, v: f64) -> [f64; 2] {
+        let [a, b] = self.frame.way.map(|n| n as f64);
         let (x, y) = (self.frame.x as f64, self.frame.y as f64);
-        if self.frame.up {
-            [x + v, y - u]
-        } else {
-            [x + u, y + v]
-        }
+        [x + a * u - b * v, y + b * u + a * v]
     }
 }
 
@@ -213,27 +232,9 @@ impl Reader {
         out
     }
 
-    pub fn read(&self, sheet: &Sheet, word: &Word, cap: f64) -> Option<Said> {
-        let own = self.read_as(sheet, word, word.up, cap);
-        // Of a few pieces the shape does not say which way they stand, as two digits that touch are wide.
-        if word.items.len() > 3 {
-            return own.map(|o| o.0);
-        }
-        let other = self.read_as(sheet, word, !word.up, cap);
-        let (level, up) = if word.up { (other, own) } else { (own, other) };
-        match (level, up) {
-            (Some(l), Some(u)) => Some(if l.1 > 0.8 || l.1 >= u.1 { l.0 } else { u.0 }),
-            (l, u) => l.or(u).map(|o| o.0),
-        }
-    }
-
-    /// What it says, and how sure its worst sign is.
-    fn read_as(&self, sheet: &Sheet, word: &Word, up: bool, cap: f64) -> Option<(Said, f32)> {
-        let frame = Frame {
-            up,
-            x: word.x0,
-            y: if up { word.y1 } else { word.y0 },
-        };
+    /// What it says when it is read this way, and how sure its worst sign is.
+    pub fn read_as(&self, sheet: &Sheet, word: &Word, way: Way, cap: f64) -> Option<(Said, f32)> {
+        let frame = Frame::new(way, [word.x0, word.x1], [word.y0, word.y1]);
         let spans: Vec<Span> = word.items.iter().map(|p| frame.span(p)).collect();
         let tall = || spans.iter().filter(|s| s.high() as f64 > 0.6 * cap);
         let head = median(tall().map(|s| s.v0).collect())? as f64;
@@ -331,7 +332,7 @@ fn said(signs: &[Sign], row: &Row) -> Option<Said> {
     let ring = signs.iter().all(|s| RINGS.contains(s.c));
     // One or two letters on their side are the ends of a hatching.
     let digit = signs.iter().any(|s| s.c.is_ascii_digit());
-    let hatched = row.frame.up && !digit && known < 3;
+    let hatched = row.frame.way[0] == 0 && !digit && known < 3;
     // One stroke or letter alone, and not sure, is more often the end of a line than a text.
     let stray = matches!(signs, [s] if s.sure < SURE && !('2'..='9').contains(&s.c));
     if stray || known == 0 || 2 * read.count() <= signs.len() || ring || hatched {
@@ -340,13 +341,24 @@ fn said(signs: &[Sign], row: &Row) -> Option<Said> {
     let mut text = String::new();
     let mut unsure = Vec::new();
     let mut before: Option<&Sign> = None;
-    for s in signs {
+    for (k, s) in signs.iter().enumerate() {
         if let Some(b) = before {
             let slim = |s: &Sign| {
                 (s.span.wide() as f64) < 0.45 * row.cap && s.span.high() as f64 > 0.7 * row.cap
             };
-            let least = if slim(b) || slim(s) { SLIM_GAP } else { GAP };
-            if s.span.u0 as f64 - b.span.u1 as f64 - 1.0 > least * row.cap {
+            let word = |s: &Sign| s.c.is_alphabetic() && !"ØRMXx".contains(s.c);
+            let least = if word(b) && word(s) {
+                WORD_GAP
+            } else if slim(b) || slim(s) {
+                SLIM_GAP
+            } else {
+                GAP
+            };
+            // 2 1/2 with a small 1/2: there the space is small too.
+            let digits = b.c.is_ascii_digit() && s.c.is_ascii_digit();
+            let small = (s.span.high() as f64) < 0.8 * b.span.high() as f64;
+            let fraction = digits && small && signs[k..].iter().any(|s| s.c == '/');
+            if fraction || s.span.u0 as f64 - b.span.u1 as f64 - 1.0 > least * row.cap {
                 text.push(' ');
             }
         }
@@ -367,7 +379,7 @@ fn said(signs: &[Sign], row: &Row) -> Option<Said> {
     Some(Said {
         text,
         unsure,
-        up: row.frame.up,
+        way: row.frame.way,
         at: row.place(whole.u0 as f64 - 0.5, row.line[1] - 0.5),
         long: whole.wide() as f64,
         cap: row.cap,

@@ -30,6 +30,7 @@ pub fn read_in(name: &str, chosen: Option<Unit>) -> Result<Read, Why> {
         name: "x.pdf",
         sha256: &"a".repeat(64),
         pages: 1,
+        kind: "pdf",
     };
     let choice = chosen.map(|unit| Choice::new(&page, unit).expect("its sizes"));
     read(&page, &sizes.expect("its sizes"), &source, choice.as_ref())
@@ -320,7 +321,7 @@ fn a_choice_against_the_drawing_is_told_without_a_part_too() {
             assert_eq!(told.len(), 1, "{name}: {items:#?}");
             assert!(told[0].starts_with("Check the unit: you chose "));
             if then == Then::Model {
-                let end = format!("{said} Next: open this PDF again and check its Unit.");
+                let end = format!("{said} Next: open this file again and check its Unit.");
                 assert!(line.starts_with("There is no part yet, only sketches of "));
                 assert!(line.ends_with(&end), "{line}");
                 let first = items[0]["title"].as_str().expect("a row");

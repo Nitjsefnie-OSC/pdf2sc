@@ -280,12 +280,17 @@ fn on_line(ink: &Ink, ends: [Point; 2], cap: f64) -> Vec<Arrow> {
             look.grows(heap, tall, 1.9);
         }
     }
-    if look.found.is_empty() {
-        look.open();
-    }
-    // Of two at one tip the better one stays.
+    look.found.retain(|a| a.ends(ink, cap));
+    // Where the two strokes of an open one meet there is as much ink as in a small filled one.
+    let filled = look.found.len();
+    look.open();
+    look.found.retain(|a| a.ends(ink, cap));
+    let of_open = look.found.split_off(filled);
     let mut all = look.found;
-    all.retain(|a| a.ends(ink, cap));
+    let is_new = |o: &Arrow| all.iter().all(|a| (a.s - o.s).abs() > 0.5 * cap);
+    let new: Vec<Arrow> = of_open.into_iter().filter(is_new).collect();
+    all.extend(new);
+    // Of two at one tip the better one stays.
     let better = |a: &Arrow, o: &Arrow| {
         (o.s - a.s).abs() < 0.2 * cap
             && dot(o.way, a.way) > 0.0

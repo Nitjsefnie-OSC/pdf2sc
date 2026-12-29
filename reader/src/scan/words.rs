@@ -30,8 +30,8 @@ pub struct Word {
     pub items: Vec<Piece>,
     pub up: bool,
     pub x0: usize,
-    pub y0: usize,
     pub x1: usize,
+    pub y0: usize,
     pub y1: usize,
 }
 
@@ -179,16 +179,29 @@ fn rows_of(items: &[Item], cap: f64, up: bool) -> Vec<Vec<Item>> {
     rows.into_iter().map(|r| r.items).collect()
 }
 
-/// Does this row look like letters that stand (more than 0) or like letters on their side (less than 0)?
-fn standing<'a>(list: impl Iterator<Item = &'a Item>, cap: f64) -> f64 {
+/// More than 0 for a letter that stands, and less for one on its side.
+fn stands(p: &Piece) -> f64 {
+    let (w, h) = (p.wide() as f64, p.high() as f64);
+    ((h - w) / h.max(w) * 2.0).clamp(-1.0, 1.0)
+}
+
+/// Two letters that touch are as wide as a larger letter on its side is: the others of the row decide, and else it is level.
+fn votes(p: &Piece, cap: f64) -> f64 {
+    let (w, h) = (p.wide() as f64, p.high() as f64);
+    let (long, short) = (w.max(h), w.min(h));
+    let can_be_two = (0.85..1.3).contains(&(short / cap)) && long > 1.15 * short;
+    if can_be_two { 0.3 } else { stands(p) }
+}
+
+/// The same for the numbers above and below a bar, whose letters often touch: then they lie along their row.
+fn stand_at_bar<'a>(list: impl Iterator<Item = &'a Item>, cap: f64) -> f64 {
     list.map(|i| {
         let (w, h) = (i.p.wide() as f64, i.p.high() as f64);
         let (long, short) = (w.max(h), w.min(h));
-        // Letters that touch lie along their row.
         if (0.85..1.3).contains(&(short / cap)) && long > 1.15 * short {
             return (w - h).signum();
         }
-        ((h - w) / h.max(w) * 2.0).clamp(-1.0, 1.0)
+        stands(&i.p)
     })
     .sum()
 }
@@ -237,8 +250,8 @@ impl Words {
         self.words.push(Word {
             up,
             x0: low(|p| p.x0),
-            y0: low(|p| p.y0),
             x1: high(|p| p.x1),
+            y0: low(|p| p.y0),
             y1: high(|p| p.y1),
             items,
         });
@@ -263,7 +276,7 @@ impl Words {
                 }
                 // 8 over 8 on its side is no fraction: the letters have to stand the same way as the bar lies.
                 let way = if up { -1.0 } else { 1.0 };
-                if standing(f.above.iter().chain(&f.below), cap) * way <= 0.0 {
+                if stand_at_bar(f.above.iter().chain(&f.below), cap) * way <= 0.0 {
                     continue;
                 }
                 self.take(&f.above, up);
@@ -301,7 +314,7 @@ pub fn words_of(list: &[Piece], cap: f64) -> Words {
         let row = &both[up][of[up][&id]];
         let big = || row.iter().filter(|i| i.role != Role::Small);
         let way = if up == 1 { -1.0 } else { 1.0 };
-        big().count() as f64 + way * standing(big(), cap)
+        big().count() as f64 + way * big().map(|i| votes(&i.p, cap)).sum::<f64>()
     };
     let mut seen = HashSet::new();
     // From the largest pieces on, so that a point goes to the row of its number.

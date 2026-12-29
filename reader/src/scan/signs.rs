@@ -4,10 +4,19 @@
 use super::grey::{Grey, Piece};
 use super::net::{EXTRA, INPUT, SIDE};
 
-/// A row as it is read, from left to right: `u` along it and `v` down, from its first corner. `up`: it stands on its side.
+/// Where a row goes on in the picture, y down.
+pub type Way = [isize; 2];
+pub const LEVEL: Way = [1, 0];
+/// On its side, read from below.
+pub const UP: Way = [0, -1];
+/// On its side, read from above.
+pub const DOWN: Way = [0, 1];
+pub const HEAD: Way = [-1, 0];
+
+/// A row as it is read, from left to right: `u` along it and `v` down, from its first corner.
 #[derive(Clone, Copy)]
 pub struct Frame {
-    pub up: bool,
+    pub way: Way,
     pub x: usize,
     pub y: usize,
 }
@@ -41,31 +50,38 @@ impl Span {
 }
 
 impl Frame {
-    /// The box of a piece. `y` of an upright frame is its lowest place: it is read from below.
-    pub fn span(&self, p: &Piece) -> Span {
-        if self.up {
-            return Span {
-                u0: self.y - p.y1,
-                u1: self.y - p.y0,
-                v0: p.x0 - self.x,
-                v1: p.x1 - self.x,
-            };
+    /// From the corner of this box at which the row begins and has its top.
+    pub fn new(way: Way, [x0, x1]: [usize; 2], [y0, y1]: [usize; 2]) -> Self {
+        let [a, b] = way;
+        Self {
+            way,
+            x: if a - b > 0 { x0 } else { x1 },
+            y: if a + b > 0 { y0 } else { y1 },
         }
+    }
+
+    /// The box of a piece that lies in the row.
+    pub fn span(&self, p: &Piece) -> Span {
+        let [a, b] = self.way;
+        let on = |x: usize, y: usize| {
+            let (x, y) = (x as isize - self.x as isize, y as isize - self.y as isize);
+            [a * x + b * y, a * y - b * x]
+        };
+        let (p, q) = (on(p.x0, p.y0), on(p.x1, p.y1));
+        let low = |k: usize| p[k].min(q[k]).max(0) as usize;
+        let high = |k: usize| p[k].max(q[k]).max(0) as usize;
         Span {
-            u0: p.x0 - self.x,
-            u1: p.x1 - self.x,
-            v0: p.y0 - self.y,
-            v1: p.y1 - self.y,
+            u0: low(0),
+            u1: high(0),
+            v0: low(1),
+            v1: high(1),
         }
     }
 
     fn at(&self, u: isize, v: isize) -> [isize; 2] {
+        let [a, b] = self.way;
         let (x, y) = (self.x as isize, self.y as isize);
-        if self.up {
-            [x + v, y - u]
-        } else {
-            [x + u, y + v]
-        }
+        [x + a * u - b * v, y + b * u + a * v]
     }
 }
 

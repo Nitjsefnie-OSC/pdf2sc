@@ -60,7 +60,7 @@ impl Kept {
             (Next::Yourself, ..) => "draw the part yourself from these sketches.".into(),
             // With the thickness alone the next part would still be in the wrong unit.
             _ if self.other_unit => {
-                let again = "open this PDF again";
+                let again = "open this file again";
                 next.said()
                     .replacen(again, &format!("{again}, check its Unit"), 1)
             }
@@ -78,8 +78,7 @@ impl Kept {
             // The page reads the drawing again, not the file.
             next => next
                 .said()
-                .replace("open this PDF again", "open this file again")
-                .replace("open this PDF on", "open your drawing on"),
+                .replace("open this drawing on", "open your drawing on"),
         };
         format!("{} Next: {next}", self.how_of_a_file())
     }

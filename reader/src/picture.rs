@@ -59,11 +59,21 @@ impl Drawing {
         number: usize,
         turn: Option<Turn>,
     ) -> Result<Option<Picture>, Refusal> {
+        self.paint_at(number, turn, SCALE)
+    }
+
+    /// The same, with so many pixels for each point.
+    pub fn paint_at(
+        &self,
+        number: usize,
+        turn: Option<Turn>,
+        scale: f32,
+    ) -> Result<Option<Picture>, Refusal> {
         let (page, _) = self.page(number)?;
         let (width, height) = page.render_dimensions();
         // Turned, it is there twice for a moment.
         let most = MOST_PIXELS / if turn.is_some() { 2.0 } else { 1.0 };
-        let scale = SCALE.min(most / width.max(height));
+        let scale = scale.min(most / width.max(height));
         // A very long and narrow page would lose its shorter side.
         if width.min(height) * scale < 1.0 {
             return Ok(None);

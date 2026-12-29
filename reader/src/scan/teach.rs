@@ -3,7 +3,7 @@
 
 use super::grey::Grey;
 pub use super::net::{INPUT, NONE, Net, SIDE, SIGNS, shape};
-use super::signs::{Frame, Sheet};
+use super::signs::{Frame, LEVEL, Sheet};
 use super::{CAP, REACH};
 
 /// All ink of a picture as one sign. `head` and `foot`: the rows of pixels where a capital letter ends and stands. The picture is
@@ -19,7 +19,7 @@ pub fn seen([w, h]: [usize; 2], g: Vec<u8>, [head, foot]: [f64; 2]) -> Option<[f
     let paper = pic.paper()?;
     let all = pic.ink(paper, reach).pieces()?;
     let frame = Frame {
-        up: false,
+        way: LEVEL,
         x: 0,
         y: 0,
     };

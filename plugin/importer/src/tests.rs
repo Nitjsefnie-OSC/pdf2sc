@@ -32,6 +32,7 @@ pub fn built_from(bytes: Vec<u8>) -> Built {
         name: "x.pdf",
         sha256: &"a".repeat(64),
         pages: 1,
+        kind: "pdf",
     };
     let sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
     part(read(&page, &sizes, &source, None).expect("read")).expect("a part")

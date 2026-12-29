@@ -17,6 +17,22 @@ pub fn unclear(size: &mut Size, signs: &[Doubtful]) {
     let mut out: Vec<Doubt> = all.map(|d| Doubt::Sign(d.sign, d.other)).collect();
     out.dedup();
     size.doubts.extend(out.into_iter().take(MOST));
+    if is_lost_space(&size.text) {
+        size.doubts.push(Doubt::Sign('/', None));
+    }
+}
+
+/// The space of 2 1/2 is often lost, and no shop drawing writes 21/2 for a length.
+fn is_lost_space(text: &str) -> bool {
+    let digits = |s: &str| -> String { s.chars().take_while(char::is_ascii_digit).collect() };
+    let Some((before, behind)) = text.split_once('/') else {
+        return false;
+    };
+    let back: String = before.chars().rev().collect();
+    let above: String = digits(&back).chars().rev().collect();
+    let number = |s: String| s.parse::<u32>().unwrap_or(0);
+    let below = number(digits(behind));
+    below > 0 && number(above) > below
 }
 
 /// A bare number on a picture that stands at no line can be a mark, a part of the frame or no number at all.
@@ -25,4 +41,19 @@ pub fn is_loose(points: usize, text: &str) -> bool {
         && text
             .chars()
             .all(|c| c.is_ascii_digit() || " .,-".contains(c))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_fraction_of_more_than_one_has_lost_its_space() {
+        for text in ["21/2", "Ø11/2", "R17/8", "13/8 TYP"] {
+            assert!(is_lost_space(text), "{text}");
+        }
+        for text in ["2 1/2", "1/2", "15/16", "Ø3/4", "12", "+0.1/-0.2"] {
+            assert!(!is_lost_space(text), "{text}");
+        }
+    }
 }

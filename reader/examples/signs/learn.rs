@@ -1,4 +1,4 @@
-//! Teaches the net: how wrong it is goes back through the layers, and each number is moved a little (Adam, Kingma and Ba 2015).
+//! Teaches the net: how wrong it is goes back through the layers, and each number is moved a little (the common method Adam).
 //! Provenance: original code.
 
 use super::paint::Lot;

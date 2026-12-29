@@ -8,9 +8,10 @@ use super::cut::NOT_ONE;
 use super::diameters::TOO_CLOSE;
 use super::floors::{DEEPER, TOO_DEEP};
 use super::follows::{COUNT, EITHER as EITHER_PLACES, MIDDLE, WHICH};
-use super::given::ANGLE;
 use super::look_thread::EITHER;
+use super::no_round::{NO_ARC, NO_ROUND};
 use super::num::named;
+use super::page::TOO_MANY;
 use super::places::NEARLY;
 use super::round_sizes::{ONE_OF_MORE, ONLY_DASHED};
 use super::threads::{COUNTS, NO_DEPTH, NOT_LISTED, RANGE, WORD};
@@ -61,6 +62,11 @@ pub fn advice(rule: &str) -> &'static str {
         }
         "more lines close to each other than the builder can look through" => {
             "Between them could be a view of the part. A large table or a picture made of lines can be the reason."
+        }
+        TOO_MANY
+        | "lines inside a view that form no closed window"
+        | "something inside of a window" => {
+            "Are they letters or a picture, drawn as lines? The builder leaves out only a word that stands clear of the edges. It needs a PDF without them. Or draw the part with the sizes as parameters."
         }
         "a view that touches the frame of the sheet" => {
             "What touches the frame is taken for a part of the sheet, and this stands in line with a view."
@@ -128,6 +134,12 @@ pub fn advice(rule: &str) -> &'static str {
         ONLY_DASHED => {
             "It lies on the far side of its view: a boss there, or a hole that begins there. Another view has to show which of the two it is, and how high or how deep. If the drawing has no such view, draw the part with the sizes as parameters."
         }
+        NO_ARC => {
+            "The lines there are straight strokes: too few to tell a round from corners, or not on one circle. If it is a round, use a PDF that has it as an arc, or draw the part with the sizes as parameters. If not, mark the size at its own round on the web page."
+        }
+        NO_ROUND => {
+            "The builder takes rounds only from the outlines of the views. Mark three points of its round on the web page, or delete the size there when it is not for this part."
+        }
         "a counterbore without the hole in it" => "Mark the smaller hole on the web page too.",
         TOO_CLOSE => {
             "Both are drawn equally large, and their extension lines do not say which one is where. Look at the two numbers on the drawing again. When both are right, draw the part with the sizes as parameters."
@@ -141,7 +153,6 @@ pub fn advice(rule: &str) -> &'static str {
         ONE_OF_MORE => {
             "Do all of them have this size? If so, write on the web page how many times it is there. If not, mark the size of each one."
         }
-        ANGLE => "The builder goes by lengths and rounds only.",
         "a corner without a size" | "a hole without a place" => {
             "Open the drawing on the web page again: the page asks for what is missing."
         }

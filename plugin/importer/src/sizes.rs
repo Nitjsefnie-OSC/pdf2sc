@@ -68,6 +68,11 @@ fn kind_of(kind: Kind) -> file::Kind {
     }
 }
 
+/// Whether a person has to look at it.
+fn is_doubtful(size: &Size) -> bool {
+    !size.others.is_empty() || !size.doubts.is_empty() || size.fits == Some(false)
+}
+
 struct List {
     all: Vec<Value>,
     doubts: BTreeMap<usize, Vec<Question>>,
@@ -145,7 +150,17 @@ impl List {
             Kind::Length => "length",
             Kind::Diameter => "diameter",
             Kind::Radius => "radius",
-            Kind::Angle => return self.unusable(size, "angles are not used"),
+            // No part goes by an angle here. Only a sure one can say that the lengths are wrong (plugin/src/build/angles.rs).
+            Kind::Angle if !placed || size.value.is_none() || is_doubtful(size) => {
+                let is_off = size.fits == Some(false);
+                let why = if is_off {
+                    "it does not fit its lines"
+                } else {
+                    "angles are not used"
+                };
+                return self.unusable(size, why);
+            }
+            Kind::Angle => "angle",
         };
         let Some((read, value)) = size.likelier(per_point) else {
             return self.unusable(size, "it cannot be read for sure");
@@ -172,8 +187,9 @@ impl List {
             .tolerance
             .map(|t| json!({"upper": t.upper, "lower": t.lower}));
         let points = if placed { size.points.as_slice() } else { &[] };
+        let unit = if kind == "angle" { "degree" } else { self.unit };
         let mut more = json!({
-            "text": short(&read, 500), "words": words(size), "value": value, "unit": self.unit, "tolerance": tolerance,
+            "text": short(&read, 500), "words": words(size), "value": value, "unit": unit, "tolerance": tolerance,
             "count": size.count, "points": points, "other_readings": others,
         });
         if size.reference || size.basic {

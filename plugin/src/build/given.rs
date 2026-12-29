@@ -2,15 +2,18 @@
 //! Provenance: original code; the fields are those of docs/format.md.
 
 use super::all_through::{Note as AllThrough, is_meant, note as all_through};
+use super::angles::Angles;
 use super::counts::counts;
+use super::dashes::put_together;
 use super::deep::depth_of;
-use super::flat::is_thickness;
+use super::flat::{is_thickness, slack};
 use super::num::plain;
 use super::own::{Own, fit};
 use super::page::{Arc, Group, P, dist};
 use super::speaks::says_not_through;
 use super::strokes::whole_rounds;
 use super::threads::{COUNTS, Thread, thread};
+use super::twice::once;
 use super::{Depth, Given, Res, stop};
 use crate::assume::{AS_DRAWN, is_measured};
 use crate::file::{About, Dash, Dimension, Drawing, File, Kind, Unit};
@@ -102,7 +105,7 @@ fn beside(words: &str, kind: Kind) -> Beside {
             | "CENTERED AS DRAWN"
             | "CENTRED AS DRAWN"
     );
-    if matches!(kind, Kind::Length | Kind::Diameter) && centered {
+    if matches!(kind, Kind::Length | Kind::Diameter | Kind::Radius) && centered {
         out.centered = Some(words);
     } else {
         out.other = (!other.is_empty()).then_some(words);
@@ -184,6 +187,9 @@ pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
             });
         }
     }
+    // A dash that is drawn twice touches its double, and no gap would be found.
+    out.iter_mut().for_each(once);
+    put_together(&mut out);
     out.iter_mut().for_each(whole_rounds);
     out
 }
@@ -231,10 +237,14 @@ pub struct Sizes {
     /// Those that the drawing has for reference only: they follow from the others. And whether they could be used.
     pub aside: Vec<(Given, bool)>,
     pub threads: Vec<Note>,
+    /// No part goes by them, and they have to be true in it. Those of a flat part are in `used`.
+    pub angles: Angles,
     /// How thick the part is, when no view shows it and the person has said it.
     pub thick: Option<Given>,
     /// The sheet says ALL HOLES THROUGH.
     pub noted: bool,
+    /// The part is tried as a turned one with holes beside its axis (axis_holes.rs).
+    pub beside_axis: bool,
 }
 
 impl Sizes {
@@ -252,9 +262,6 @@ impl Sizes {
     }
 }
 
-/// Only a flat part goes by angles, and without a thickness nothing says that it is one (answers.rs).
-pub const ANGLE: &str = "an angle";
-
 /// `skip`: the sizes of what is not built (views.rs). `flat`: a part from one outline (flat.rs), which goes by angles too,
 /// and whose thickness has no place.
 pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) -> Res<Sizes> {
@@ -266,6 +273,7 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
         noted: matches!(all_through(file), AllThrough::Counts(_)),
         ..Sizes::default()
     };
+    out.angles.slack = slack(file, false);
     let whose = |d: &Dimension| {
         let id = d.belongs_to.as_deref();
         file.dimensions
@@ -363,7 +371,8 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
             return refuse("a size without a place on the drawing");
         }
         if d.kind == Kind::Angle && !flat {
-            return refuse(ANGLE);
+            out.angles.add(one, d.text.as_deref().unwrap_or(""));
+            continue;
         }
         if two {
             return refuse("two depths for one hole");

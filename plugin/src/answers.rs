@@ -6,8 +6,7 @@
 use crate::assume::{is_measured, take_all, undo};
 use crate::build::Stop;
 use crate::build::deep::depth_of;
-use crate::build::flat::{NOT_ONE_OUTLINE, THICKNESS, says_thickness};
-use crate::build::given::ANGLE;
+use crate::build::flat::{THICKNESS, says_thickness};
 use crate::build::places::NO_SIZE;
 use crate::build::plan::{Which, plan_with};
 use crate::fields::{New, nothing};
@@ -101,15 +100,23 @@ pub fn centered(file: &mut File, sizes: &[usize]) {
 /// builder itself refuses the word where the drawing shows something else.
 fn in_the_middle(file: &mut File) -> Option<Vec<usize>> {
     let can = |d: &Dimension| {
-        let kind = d.kind == Kind::Length || d.kind == Kind::Diameter && d.count <= 1.0;
+        let round = matches!(d.kind, Kind::Diameter | Kind::Radius);
+        let kind = d.kind == Kind::Length || round && d.count <= 1.0;
         let said = d.words.as_deref().unwrap_or("").contains(MIDDLE);
         let place = !d.points.is_empty() && !is_measured(d);
         kind && !said && !d.in_the_middle && place && d.role.is_none()
     };
     let all = file.dimensions.iter().enumerate();
-    let all: Vec<usize> = all.filter(|(_, d)| can(d)).map(|(i, _)| i).collect();
+    let (rounded, mut all): (Vec<usize>, Vec<usize>) = all
+        .filter(|(_, d)| can(d))
+        .map(|(i, _)| i)
+        .partition(|i| file.dimensions[*i].kind == Kind::Radius);
     if all.len() > TRIED {
         return None;
+    }
+    // The part of a circle at an edge comes last, and only where there is room for it.
+    if all.len() + rounded.len() <= TRIED {
+        all.extend(rounded);
     }
     let mut with = |sizes: &[usize]| {
         let before: Vec<New<String>> = sizes
@@ -154,8 +161,7 @@ pub fn missing(file: &mut File) -> Result<Missing, Stop> {
         undo(file, taken);
         return Ok(Missing::default());
     };
-    // The outline of a flat part can go by angles. Without a thickness it is not known as one, and its angle is what is refused.
-    let thickness = [ONE_VIEW, ANGLE].contains(&stop.rule.as_str()) && !has_thickness(file);
+    let thickness = stop.rule == ONE_VIEW && !has_thickness(file);
     if !thickness {
         let middle = rest(file, Some(stop));
         undo(file, taken);
@@ -175,14 +181,9 @@ pub fn missing(file: &mut File) -> Result<Missing, Stop> {
     let middle = rest(file, then);
     undo(file, taken);
     file.dimensions.pop();
-    // Only the thickness that was tried made a flat part of these lines. They are none, and the angle is the reason.
-    let real = |why: Stop| {
-        let tried = stop.rule == ANGLE && why.rule == NOT_ONE_OUTLINE;
-        if tried { stop } else { why }
-    };
     Ok(Missing {
         thickness,
-        middle: middle.map_err(real)?,
+        middle: middle?,
     })
 }
 

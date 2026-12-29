@@ -12,7 +12,7 @@ It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, a
 
 ## Install, update, remove
 
-It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser cannot install plugins.
+0.1.0 needs SolidCraft 0.75.0 or newer on a computer, and the state of `main` 0.76.0; SolidCraft in the browser cannot install plugins.
 
 **Install it from GitHub.**
 
@@ -29,9 +29,10 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
 
 | Step | How it was checked |
 |---|---|
-| Install the file, put a newer one in the place of an older one, remove it | tried in CI, with the commands behind these buttons ([install.py](../plugin/ci/install.py)), in SolidCraft 0.75.0 on Linux, Windows and macOS |
+| Install the file, put a newer one in the place of an older one, remove it | tried in CI, with the commands behind these buttons ([install.py](../plugin/ci/install.py)), in SolidCraft 0.76.0 on Linux, Windows and macOS |
 | All buttons and windows named here | **not tried**; from SolidCraft's documentation for [0.74.0](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/docs/plugins.md#installing) ("Installing", "Updates", "Removing") and, for the tick at Remove, [its texts](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/assets/locales/en-GB.json) |
-| **Install from URL…** and **Update to** | **not tried**: they needed a release first |
+| **Install from URL…** | the command behind it was tried with the release 0.1.0 on 2026-12-27, and gives the same program as the `.zip` ([#154](https://github.com/mkinney/pdf2sc/issues/154)). The button itself was **not tried** |
+| **Update to** | **not tried**: it needs a second release |
 
 ## How it goes
 
@@ -56,7 +57,7 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
 | Blocks with ribs | what the outlines of the views leave together: ribs that stand on a base, with sloping sides and rounded tops. The holes as in a plate |
 | Plates with one view (after 0.1.0, not released yet) | the same as above, when you type the thickness on the page. A hole without a word about its depth goes through, and that is said under "Assumed", also when all lines of the sheet are of one kind |
 | Flat parts from a picture (after 0.1.0, not released yet: [build it](#build-and-test)) | one outline of straight edges, with round holes that go through, and the thickness that you typed on the page |
-| Turned parts | steps, chamfers and grooves outside; bores and grooves inside, when the drawing shows a section, or when dashed lines and the circle in an end view show them |
+| Turned parts | steps, chamfers and grooves outside; bores and grooves inside, when the drawing shows a section, or when dashed lines and the circle in an end view show them. A hole beside the axis that the drawing calls `THRU` and gives a place for ([the rule](decisions/201-axis-holes.md)) |
 
 - **Only from sizes that you confirmed.** It needs all of them: a size that is not ticked, or that has another value in your design, stops it, and it says which one.
 - **It needs the lines of the drawing.** They are in the file when the drawing is a PDF from a CAD program and you left the tick at step 5 of the page. From a picture they are in it only when the page has read [a flat outline](web-page.md#a-picture-of-a-flat-part), and you pressed "Get the part". From any other scan or picture it builds nothing yet.
@@ -75,6 +76,8 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
   - **The outer round of a bent wall** goes about the middle of the inner one, when it is drawn so. Its radius then follows from the wall and the inner radius, and a wall beside it that has no size is as thick as the other one; both are said. When it is drawn larger or smaller than that, or when the marks of the inner size can also mean the outer round, it is a question.
   - **A drawing without any hidden line** is built, and what none of its views shows is taken as not there.
 - **A round that its view shows only dashed** lies on the far side (#110). It is a round boss when the outline of another view has a step there, exactly as wide, and nothing else stands behind that face. A step that is as wide as two such rounds, each with a size of its own, says it for neither. It is a hole from behind when that outline is flat there and a depth beside the size, or its walls and its floor in another view, say how deep it goes. Else it is a question.
+- **An angle that the lengths say too** stops nothing: the part goes by the lengths, and the angle is compared with them.
+- **A word that is drawn as lines** inside of a view is not built, and its lines are named ([when it is one](decisions/168-pdf-to-part.md#what-is-accepted-without-a-persons-look)).
 - **A depth can stand in the section only,** at its own dimension line. It is taken for the hole whose walls end there.
 - **A size for reference, in brackets or with `REF`, is skipped,** and the panel names it. Only a round that has no other size, or a place that no other size gives, is made with it, and that is said too.
 - **Several parts on one sheet (after 0.1.0, not released yet):** the panel lists the views with their numbers and says which ones line up. Open the file again and type those of one part into **Which views**, such as `1, 3`. What you did not choose is named with its sizes. [How it is decided](decisions/102-one-part-of-a-sheet.md).
@@ -83,13 +86,14 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
 - **The frame of the sheet, its title block and centering marks are no views.** The panel says how many lines it left out.
 - **A hole can be drawn in a somewhat thinner line than the outline (after 0.1.0, not released yet).** It needs a size like every other one. A thin circle is only named. [When it is a hole](decisions/201-drawn-holes.md).
 - **A sheet can draw everything in one width of line (after 0.1.0, not released yet).** Then the edges are the lines that close a shape, and what ends at nothing belongs to the sizes. [What is taken and what is asked](decisions/109-one-width.md).
+- **A hidden line can be many short lines in the file (after 0.1.0, not released yet).** They are put together when a thinner pen draws nothing else. [When that is so](decisions/201-dashes.md).
 - **A view can be small.** What lines up with another view is a view, also when it is as small as an arrow. A closed shape that lines up with none is a question. When it is drawn in another width than the edges, as tables and symbols are, the panel only names it: look whether it is a view. It also counts the lines beside the views that close nothing and belong to no size.
 - **Each place hangs on the parameters.** If the drawing gives a size twice, by itself and as a sum of others, the part goes by one of the two, and the panel says which one changes nothing.
 - **Nothing that is there is touched.** The part is one new body in the active component, named after its drawing.
 - **It stands as the front view shows it (after 0.1.0, not released yet):** what is up on the drawing is up (Z) in the design. Version 0.1.0 lays it on its back.
 - **Then it is measured.** The plugin looks at the new part from the sides of the drawing, compares each line and each size with the file, and says the result. If something does not fit, nothing is built, and your design is as it was.
 
-It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth when something speaks against that it goes through, a hole with a word beside it that it does not know, a depth in another unit than the drawing, views from which the shape is not clear, **a side that no view shows**, a closed shape or a dashed line that it cannot place, a length or a diameter that nothing on the part goes by, a depth that no hole and no bore has, a projection that nobody has named, angles that are needed, pockets, threads that do not go through, a plate with one view only and no thickness, a drawing without hidden lines where the part has one at a place that no other view shows. Other notes are not built, and that is said too.
+It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth when something speaks against that it goes through, a hole with a word beside it that it does not know, a depth in another unit than the drawing, views from which the shape is not clear, **a side that no view shows**, a closed shape or a dashed line that it cannot place, a length or a diameter that nothing on the part goes by, a depth that no hole and no bore has, a projection that nobody has named, an angle that is needed or that the lengths contradict, pockets, threads that do not go through, a plate with one view only and no thickness, a drawing without hidden lines where the part has one at a place that no other view shows. Other notes are not built, and that is said too.
 
 **"What does it look like from there?"** Two views with only straight sides fit a square bar, a three-cornered one and one with a round side. The plugin does not take the square one: also a plain plate in two views is refused. A third view, a step, or a hole that goes through answers it. There is no way to answer in the plugin or on the page yet: until then, draw the part with the parameters. [Why](decisions/78-nothing-left-out.md).
 
@@ -111,7 +115,7 @@ How well it does: [the numbers](results.md#the-plugin).
 ## What it takes
 
 - **Ticked at the start:** a size that is confirmed, new in the design, and without an open question. All others are shown and not ticked, and the last column says why: it is doubtful, it does not fit its marks on the drawing, its text is no plain number (`1.5 THK`) or can mean two things (`1,250`). A size that is not confirmed, has no number, or whose text says another number than its value cannot be ticked: correct it on the web page.
-- **Names** come from what you typed on the page: "plate length" gives `plate_length`. Without a name, a size is called after what it is on the part, or `length_1`, `diameter_2`, `radius_1`, `angle_1` when the part cannot be built. When a name is not as you typed it, the last column shows your words. A new name does not tick a row.
+- **Names** come from what you typed on the page: "plate length" gives `plate_length`. Without a name, a size is called after what it is on the part: `total_width`, `hole_2_from_left`, `depth_at_front`. A length between two edges inside has only its direction, such as `width_inside`, and `_2` tells equal names apart. It is `length_1`, `diameter_2`, `radius_1`, `angle_1` when the part cannot be built or does not go by that size. When a name is not as you typed it, the last column shows your words. A new name does not tick a row.
 - **The size stays as it stood on the drawing:** `2.40 in`, `3 7/16 in`, `120 mm`, `45 deg`.
 - **The comment** of the parameter holds the rest: the text on the drawing, the tolerance, how many times, what was corrected or doubtful, what does not fit, and which drawing.
 - **The general tolerance** stands above the table, with who said it: from the drawing, typed by a person, or ASSUMED. It changes no number. The last column says at each size what it gets from it, or why it gets none, and the comment has it too.
@@ -138,7 +142,7 @@ At most 200 dimensions in one file, notes included. For more, save the work twic
 
 ## Build and test
 
-It needs Rust with the target `wasm32-unknown-unknown`, `wasm-tools`, Python 3 and `solidcraft-cli` 0.75.0. [ci/install-tools.sh](../plugin/ci/install-tools.sh) gets the last two for Linux.
+It needs Rust with the target `wasm32-unknown-unknown`, `wasm-tools`, Python 3 and `solidcraft-cli` 0.76.0. [ci/install-tools.sh](../plugin/ci/install-tools.sh) gets the last two for Linux.
 
 ```sh
 cd plugin
@@ -154,7 +158,7 @@ python3 -I ci/flat.py target/pdf2sc <empty folder>
 
 Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. The [web page](web-page.md#can-it-be-built) uses the same rules before the save: `page/` is the plugin without its interface to SolidCraft, and `cargo test --workspace` tests it too. A new rule needs no change there; when its advice should have other words on the page, they go into `page/src/here.rs`. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [flat parts](decisions/31-outline-to-part.md), [the release](decisions/7-release.md), [tolerances](decisions/57-tolerances.md), [what follows without a number](decisions/90-what-follows.md), [one part of a sheet](decisions/102-one-part-of-a-sheet.md). [test_precision.py](../tools/roundtrip/test_precision.py) follows made-up sheets from the text on the drawing to the measured part and the tolerances that SolidCraft has.
 
-CI packs the plugin once, on Linux, and tries this one file on Windows and macOS too: [systems.py](../plugin/ci/systems.py) builds a part from a sheet whose folder and name have spaces, `ä` and `日`, compares each number with the part of Linux, and opens the design that Linux saved. [solidcraft_cli.py](../plugin/ci/solidcraft_cli.py) gets `solidcraft-cli` 0.75.0 for these two.
+CI packs the plugin once, on Linux, and tries this one file on Windows and macOS too: [systems.py](../plugin/ci/systems.py) builds a part from a sheet whose folder and name have spaces, `ä` and `日`, compares each number with the part of Linux, and opens the design that Linux saved. [solidcraft_cli.py](../plugin/ci/solidcraft_cli.py) gets `solidcraft-cli` 0.76.0 for these two.
 
 ### The importer: a PDF opens in SolidCraft
 
@@ -165,7 +169,7 @@ CI packs the plugin once, on Linux, and tries this one file on Windows and macOS
 3. When there is no part, the first lines of the report say what is wrong and what to do. Open the PDF again and do that in the form: type the **Thickness, if the drawing lacks it**, such as `10 mm` or `3/8 in`, or set one of the four ticks below it. Then press **Open**.
 
 - **What the drawing leaves out can be assumed:** a hole that is drawn in the middle, one size for equal rounds, and a length that is measured from the lines when their scale is sure. Each has its mark "?? check this:" with the reason. [When it is not](decisions/201-assumed.md): a sheet that is not to scale, sizes that do not fit its lines.
-- **Three answers can make a part where the sizes alone do not** ([when](decisions/201-asked.md)). **One flat plate, cut right through**: it is made from one view, with the thickness at its edge. The report names that number and says to leave the thickness empty; it says to type it only when no size says how thick the plate is, or more than one does, or when you had typed another number. It also names what the other views show. **Measure what is missing**: all sizes that no text gives are taken from the lines, also rounds and more than 40, each with "?? check this:". **Build it though one line does not fit**: the report names the line and its view, by the number that the view has in the browser of SolidCraft, and the sizes that lead to it say "?? check this:". Look at the drawing before you tick one of them. The fourth tick, **Holes without a place: in the middle**, is for several holes or a length that are meant to be in the middle when no size says so.
+- **Three answers can make a part where the sizes alone do not** ([when](decisions/201-asked.md)). **One flat plate, cut right through**: it is made from one view, with the thickness at its edge. The report names that number and says to leave the thickness empty; it says to type it only when no size says how thick the plate is, or more than one does, or when you had typed another number. It also names what the other views show. **Measure what is missing**: all sizes that no text gives are taken from the lines, also rounds and more than 40, each with "?? check this:". **Build it though one line does not fit**: the report names the line and its view, by the number that the view has in the browser of SolidCraft, and the sizes that lead to it say "?? check this:". Look at the drawing before you tick one of them. The fourth tick, **Holes without a place: in the middle**, is for several holes, a round at an edge or a length that are meant to be in the middle when no size says so.
 - **`ALL HOLES THROUGH`** on the sheet counts for each hole that has no depth of its own, so none of them is asked about. [When it does not](decisions/201-always-a-file.md#a-hole-that-only-the-view-of-its-end-shows): beside a text that the plugin does not understand, a depth that no hole has, or a floor or a step that is drawn, and in a saved file, which does not have all texts of the sheet.
 - **Nobody has checked the part then, and the report says so.** A doubtful size has its likelier value, and its comment in **Parameters** begins with "?? check this:" and the reason, so that the mark is seen in a narrow column too. **To find them, type `check` into the Filter of Parameters.** The report has a row for each, with its value and what to check; many with the same question stand in one row with their count, and **Details** has the list. Compare the part with the sheet before anybody cuts metal.
 - **What stands on the sheet and is not used is in the report too:** a note such as BREAK ALL EDGES, a general tolerance that is not clear, a loose tolerance, a dimension line without a number. Each row is one short message. What can never matter for the part is not in it: the name of a section, who drew the sheet, its frame.

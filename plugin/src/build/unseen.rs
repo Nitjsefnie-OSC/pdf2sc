@@ -10,6 +10,7 @@ use super::num::sizes_in;
 use super::outer::Loop;
 use super::page::{Arc, Group, Line, P, TOUCH, View, circle, dist, near};
 use super::places::{Round, Solver};
+use super::prism::Prism;
 use super::sheet::Section;
 use super::sides::{page_at, runs, toward};
 use super::speaks::speaks_of_a_depth;
@@ -116,6 +117,19 @@ pub fn has_step(v: &View, round: &Round, given: &Given) -> bool {
     let own = |c: &Arc| walls[0] - NEAR < c.radius && c.radius < walls[1] + NEAR;
     let other = |c: &Arc| c.whole() && !own(c) && dist(c.centre, round.arc.centre) < 1.0;
     v.arcs.iter().chain(&v.dashed_arcs).any(other)
+}
+
+impl Prism<'_> {
+    /// The wide end of a counterbore has the hole in it.
+    pub fn has_inner(&self, view: usize, round: &Round) -> Res<()> {
+        let (given, arc) = (&self.solver.sizes[round.given], &round.arc);
+        let inner =
+            |c: &Arc| c.whole() && c.radius < arc.radius - 0.5 && dist(c.centre, arc.centre) < 1.0;
+        if given.wider && !self.solver.views[view].arcs.iter().any(inner) {
+            return Err(stop("a counterbore without the hole in it", &given.name()));
+        }
+        Ok(())
+    }
 }
 
 /// What is taken for a hole of a plate or a block that no other view shows for sure, or the question that is left.

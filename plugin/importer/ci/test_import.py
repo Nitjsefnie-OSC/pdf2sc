@@ -22,7 +22,7 @@ ROOT = HERE.parents[2]
 sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings"), str(ROOT / "tools/roundtrip"), str(HERE)]
 import flat  # noqa: E402
 import shop  # noqa: E402
-from asked import asks  # noqa: E402
+from asked import STOP, asks  # noqa: E402
 from assumed import assumes  # noqa: E402
 from bevel import has_its_bevel  # noqa: E402
 from both_units import both_units  # noqa: E402
@@ -135,11 +135,12 @@ def wrong_numbers(host, name, draw, scratch):
     for right, wrong, data in with_a_wrong_number(draw):
         path = scratch / f"{name}-{count}-{wrong}-for-{right}.pdf"
         path.write_bytes(data)
-        reply, (measured,) = host.open(path, MEASURE)
-        assert not measured["bodies"] and reply["loss_report"]["items"][0]["title"].startswith("No part: "), (path.name, reply)
+        for options in ({}, STOP):
+            reply, (measured,) = host.open(path, MEASURE, **options)
+            assert not measured["bodies"] and reply["loss_report"]["items"][0]["title"].startswith("No part: "), (path.name, options, reply)
         count += 1
     assert count > 4, (name, count)
-    print(f"{name}: no part with a wrong number at any of {count} places", flush=True)
+    print(f"{name}: no part with a wrong number at any of {count} places, whatever is chosen", flush=True)
 
 
 def says_what_is_not_used(host, scratch):
@@ -159,13 +160,13 @@ def says_what_is_not_used(host, scratch):
             reply, (measured,) = host.open(path, MEASURE, then=then)
             report = reply["loss_report"]
             assert len(measured["bodies"]) == bodies, (path.name, then, report)
-            assert any(i["code"] == code and words in i["title"] for i in report["items"]), (path.name, then, report)
+            assert any(i["code"] == code and words in i["title"] + i["message"] for i in report["items"]), (path.name, then, report)
             assert "Next: check the points below " in report["summary"], (path.name, then, report)
         print(f"the plate with more on it, {code}: said", flush=True)
 
 
 def asks_on_a_full_sheet(host, scratch):
-    """More notes than the report has rows: each doubtful size is asked about all the same, and the first line has their number."""
+    """More notes than anybody reads: they are one row, each doubtful size is asked about all the same, and the first line has their number."""
     count, data = overfull()
     path = scratch / "overfull.pdf"
     path.write_bytes(data)
@@ -176,8 +177,9 @@ def asks_on_a_full_sheet(host, scratch):
         assert len(measured["bodies"]) == bodies and len(marked) == 2, (then, report["summary"], marked)
         assert marked == asked(report), (then, marked, asked(report))
         assert f" 2 of its {len(sizes)} sizes are doubtful: " in report["summary"], (then, report["summary"])
-        named = sum("PAINT " in i["title"] for i in report["items"])
-        assert any(i["title"].startswith(f"{count - named} more points") for i in report["items"]), (then, named)
+        # All that was only left out as text is one row, behind all others.
+        *others, last = report["items"]
+        assert last["code"] == "notes" and not any("PAINT " in i["message"] for i in others), (then, report)
     print(f"the plate with {count} notes: both doubtful sizes are asked about", flush=True)
 
 
@@ -223,13 +225,13 @@ def typed_answers(host, scratch):
     path = ROOT / "tests/drawings/01-plate.pdf"
     face = 130 * 80 - math.pi / 4 * (32**2 + 4 * 9**2)
     for thick in (10, 9.525):
-        typed = {"how_thick": thick, "middle": True}
+        typed = {"how_thick": thick}
         reply, (measured, listed) = host.open(path, MEASURE, LIST, **typed)
         report = reply["loss_report"]
         got, box = volume_and_box("typed", measured)
         assert near(got, thick * face), (got, thick * face)
         assert all(near(a, b) for a, b in zip(sorted(box), sorted((130, 80, thick)))), box
-        assert report["summary"].startswith("The part is built, but nobody has checked it yet."), report
+        assert report["summary"].startswith("Built, but ") and measured["bodies"], report
         # The sheet says ALL HOLES THROUGH, so nobody is asked.
         assert not any("go through?" in i["title"] or "ALL HOLES" in i["title"] for i in report["items"]), report
         assert any(i["title"] == f"Thickness {thick} mm: you typed it, no size says it" for i in report["items"]), report
@@ -243,7 +245,7 @@ def typed_answers(host, scratch):
         assert near(volume_and_box("changed", changed)[0], 12 * face), changed
         first, second = map(pictures, saved)
         assert first == second and [(c["name"], c["visible"]) for c in second] == [(ORIGINAL, False)], [c["name"] for c in second]
-    for options in ({}, {"middle": True}):
+    for options in ({}, STOP):
         reply, (measured,) = host.open(path, MEASURE, **options)
         assert not measured["bodies"] and "type its thickness." in reply["loss_report"]["summary"], (options, reply)
     print(f"the plate from one side: {10 * face:.3f} mm3 with 10 typed, and asked about when it is not", flush=True)

@@ -323,15 +323,6 @@ impl Prism<'_> {
         }
     }
 
-    pub fn known_words(&self, given: &Given) -> Res<()> {
-        let Some(other) = &given.other else {
-            return Ok(());
-        };
-        let rule = "a word beside a hole that the builder does not know";
-        let about = format!("\"{other}\" beside {}", given.name());
-        Err(stop(rule, &about))
-    }
-
     /// The wide end of a counterbore has the hole in it.
     pub fn has_inner(&self, view: usize, round: &Round) -> Res<()> {
         let (given, arc) = (&self.solver.sizes[round.given], &round.arc);
@@ -361,7 +352,7 @@ impl Prism<'_> {
         if given.noted && depth.is_some() {
             draft.takes(false, floor_against(given, "the section"));
         }
-        self.known_words(given)?;
+        given.known_words()?;
         let is_cut = self.thick.is_some_and(|t| t.through);
         if !is_through && !is_cut && depth.is_none() {
             let told = match self.thick {

@@ -4,6 +4,7 @@
 //! likelier one, stands in `reader/`.
 
 use crate::ask::Question;
+use crate::guesses::Guesses;
 use crate::nothing;
 use crate::part::Why;
 use crate::sheet::{far, general, known, lines, title};
@@ -28,6 +29,7 @@ pub struct Source<'a> {
     pub pages: usize,
 }
 
+#[derive(Clone)]
 pub struct Read {
     pub file: File,
     /// Why a size is not sure, by its number in the file.
@@ -38,6 +40,8 @@ pub struct Read {
     pub unit: Option<[String; 2]>,
     /// What else is not sure about the whole drawing: the row of the report, and what stands behind it.
     pub about: Vec<[String; 2]>,
+    /// What the importer took by itself, because the drawing does not say it.
+    pub guesses: Guesses,
 }
 
 impl Read {
@@ -335,5 +339,6 @@ pub fn read_in(
         unused: list.unused,
         unit: taken.told,
         about,
+        guesses: Guesses::default(),
     })
 }

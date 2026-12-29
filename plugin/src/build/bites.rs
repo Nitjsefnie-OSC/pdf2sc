@@ -103,7 +103,7 @@ impl Prism<'_> {
                 continue;
             };
             let given = &self.solver.sizes[round.given];
-            self.known_words(given)?;
+            given.known_words()?;
             let (cut, floor, asked) = self.bite_cut(view, arc, &bite)?;
             floors.push(floor);
             draft.asked.push(asked);

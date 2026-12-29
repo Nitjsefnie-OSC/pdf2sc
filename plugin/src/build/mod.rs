@@ -189,6 +189,16 @@ pub struct Given {
 }
 
 impl Given {
+    /// Nothing stands beside the hole that the builder would pass over.
+    pub fn known_words(&self) -> Res<()> {
+        let Some(other) = &self.other else {
+            return Ok(());
+        };
+        let rule = "a word beside a hole that the builder does not know";
+        let about = format!("\"{other}\" beside {}", self.name());
+        Err(stop(rule, &about))
+    }
+
     /// One that says nothing yet.
     fn new(size: usize, kind: Kind) -> Self {
         Given {

@@ -124,11 +124,13 @@ How well it does: [the numbers](results.md#the-plugin).
 
 ## The second time
 
-Open the changed file again. The plugin finds its parameters by the mark in their comment, also when you renamed them, and shows both sizes side by side. Behind a formula or another unit stands its value. **It changes only what you tick.** What is not in the file stays in the design and is listed. A parameter that did not come from pdf2sc is never changed: if it has the same name, give the row another name.
+Open the changed file again. The plugin finds its parameters by the mark in their comment, also when you renamed them, and shows both sizes side by side. Behind a formula or another unit stands its value. **It changes only the parameters that you tick, and with them every part of the design that uses these.** What is not in the file stays in the design and is listed. A parameter that did not come from pdf2sc is never changed: if it has the same name, give the row another name.
 
 - **A mark that you deleted and set again** is a new size for the plugin. While the design has a size of the same kind from this page that is not in the file any more, the new one is not ticked, and you decide whether it is another one.
 - **A file that an older page saved** has no lasting marks. Then the table says "may be this size" and shows both names. If it is the same size, tick it. If it is a new one, press **Rename**. To end these questions, open the work on the web page, save it again, and tick each size once.
 - **More than one page, or more than one drawing:** each page has a file of its own. A size from another page or drawing is never taken for one of this file.
+
+- **A part that the design has already** uses the same parameters as the second one that you build from this drawing. Above the table stands its name before you press anything: that a tick changes it too, with the old and the new size, or that both parts change when you change a size later. The result says which parts changed, as SolidCraft measures them. To keep the old part as it is, open the file in a new design and build the new part there. [What it cannot know](decisions/54-older-parts.md): a part that you renamed is not named before, only after.
 
 When the design changed after the table was shown, nothing is done, and you look again.
 

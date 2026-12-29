@@ -29,7 +29,7 @@ fn size(s: &Size) -> Value {
     };
     let tolerance = s.tolerance.map(|t| json!([t.upper, t.lower]));
     json!({
-        "kind": kind, "text": s.text, "value": s.value, "tolerance": tolerance, "count": s.count, "others": s.others,
+        "kind": kind, "text": s.text, "value": s.value, "tolerance": tolerance, "count": s.count, "counted": s.counted, "others": s.others,
         "words": s.words, "points": s.points, "fits": s.fits, "reference": s.reference, "basic": s.basic, "sure": s.sure(),
         "at": s.at, "alike": s.alike, "doubts": doubts(&s.doubts), "told": s.told,
     })

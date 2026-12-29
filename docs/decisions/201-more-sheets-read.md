@@ -32,5 +32,5 @@ When one of these is not sure, the symbol says nothing. A word always wins over 
 
 ## Not taken
 
-- **A place that is only drawn in the middle,** a length that no text gives, and equal rounds of which one has a size. The decisions [90](90-what-follows.md) and [31](31-outline-to-part.md) say that these are questions, and this file does not change them.
+- **A place that is only drawn in the middle,** a length that no text gives, and equal rounds of which one has a size. The decisions [90](90-what-follows.md) and [31](31-outline-to-part.md) say that these are questions, and this file does not change them. **Decided later:** [what is assumed](201-assumed.md).
 - **The order of the letters from one word,** or from the name of the font: a wrong order gives wrong numbers.

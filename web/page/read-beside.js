@@ -64,7 +64,7 @@ function join(item, text, mark, unit) {
     }
   }
   if (mark?.count && main.count === 1) {
-    main.count = mark.count;
+    Object.assign(main, { count: mark.count, counted: true }); // also 1: it is for this one alone (#201)
     return heed(item, `${text} ${TAKEN} number of times.`);
   }
   main.words = together(main.words, text);

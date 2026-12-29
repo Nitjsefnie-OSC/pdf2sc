@@ -78,7 +78,7 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
 - **A size for reference, in brackets or with `REF`, is skipped,** and the panel names it. Only a round that has no other size, or a place that no other size gives, is made with it, and that is said too.
 - **Several parts on one sheet (after 0.1.0, not released yet):** the panel lists the views with their numbers and says which ones line up. Open the file again and type those of one part into **Which views**, such as `1, 3`. What you did not choose is named with its sizes. [How it is decided](decisions/102-one-part-of-a-sheet.md).
 - **A 3D picture of the part is left out** when no size stands at it, and the panel says so.
-- **One size at several equal rounds** needs a count or `TYP`. Without it the panel asks: type how many times on the web page.
+- **One size at several equal rounds** needs a count or `TYP`. Without it the panel asks: type how many times on the web page. The importer and the page that saves a design [take it for all of them](decisions/201-assumed.md), with a mark.
 - **The frame of the sheet, its title block and centering marks are no views.** The panel says how many lines it left out.
 - **A view can be small.** What lines up with another view is a view, also when it is as small as an arrow. A closed shape that lines up with none is a question. When it is drawn in another width than the edges, as tables and symbols are, the panel only names it: look whether it is a view. It also counts the lines beside the views that close nothing and belong to no size.
 - **Each place hangs on the parameters.** If the drawing gives a size twice, by itself and as a sum of others, the part goes by one of the two, and the panel says which one changes nothing.
@@ -158,9 +158,10 @@ CI packs the plugin once, on Linux, and tries this one file on Windows and macOS
 **In no release yet.** `plugin/importer` is to become the one plugin of pdf2sc: its name is `pdf2sc`, its id `pdf2sc-open`. A PDF from a CAD program that you open or drop on the window becomes a new design, never a part of an open one, with **the part** in its true size and its sizes as parameters.
 
 1. Open the PDF. SolidCraft shows a form.
-2. When the drawing does not say how thick a plate is, type its **Thickness**, such as `10 mm` or `3/8 in`. When a hole is meant to be in the middle and no size says so, tick **In the middle**. Else change nothing.
+2. When the drawing does not say how thick a plate is, type its **Thickness**, such as `10 mm` or `3/8 in`. When several holes or a length are meant to be in the middle and no size says so, tick **In the middle**. Else change nothing.
 3. Press **Open**. When an answer is missing, or the thickness does not fit the depth of a hole, there is no part, and the first line of the report says so.
 
+- **What the drawing leaves out can be assumed:** a hole that is drawn in the middle, and one size for equal rounds. Each has its mark "check this:" with the reason. [When it is not](decisions/201-assumed.md): a sheet that is not to scale, sizes that do not fit its lines.
 - **Nobody has checked the part then, and the report says so.** A doubtful size has its likelier value, and its comment in **Parameters** begins with "check this:" and the reason. The report has a row for each, with its value and what to check. Compare the part with the sheet before anybody cuts metal.
 - **What stands on the sheet and is not used is in the report too:** a note such as BREAK ALL EDGES, a general tolerance that is not clear, a loose tolerance, a dimension line without a number. Each row is one short message. What can never matter for the part is not in it: the name of a section, who drew the sheet, its frame.
 - **The part stands as the front view shows it, and is shown alone.** The drawing lies flat to the left of it and is hidden: press the eye of **Original drawing (does not change)** under **Canvases**. It does not follow the part when you change a size.

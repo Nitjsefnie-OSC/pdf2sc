@@ -61,7 +61,7 @@ fn join(item: &mut Item, text: &str, mark: Option<&Mark>, unit: Option<Unit>) {
             }
         }
         Some(Mark::Count(n)) if main.count == 1 => {
-            main.count = *n;
+            (main.count, main.counted) = (*n, true);
             return item.heed(&Doubt::Taken(text.into(), Taken::Count));
         }
         Some(Mark::Word(word)) if REFERENCE.is(word) => main.reference = true,

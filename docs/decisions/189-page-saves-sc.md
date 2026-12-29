@@ -25,7 +25,7 @@ The page never says that the drawing does not say something: it can only say tha
 
 A hole that is deeper than the typed thickness makes no part: the page names both numbers, and opens the thickness first. One that is just as deep goes through, and is a size to check. This is the rule of [188](188-asked-in-solidcraft.md).
 
-**What is drawn in the middle** is asked too, with one press. [90](90-what-follows.md) says that to look centered is nothing, and that stays: only the "yes" of the person puts the word `CENTERED` beside the size.
+**What is drawn in the middle** is asked too, with one press. [90](90-what-follows.md) says that to look centered is nothing, and that stays: only the "yes" of the person puts the word `CENTERED` beside the size. **Changed later:** a single hole in the middle of its view is [put there and marked](201-assumed.md).
 
 What is typed in a form and not kept yet is not passed over: the page asks before it takes an answer or saves. After an answer the focus is on the next question or on the line that says what the part is, never on a button, so that a key which is held down answers nothing.
 

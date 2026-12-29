@@ -22,7 +22,7 @@
 - **The search comes to an end.** One place that follows can give the next one what it needs, so the builder looks again, but only as long as it reached a new place. The first form went on for as long as it had something to say, and one valid sheet with a round kept it busy for ever.
 - **Said before and after.** The count, `CENTERED`, the middle of a round and a sheet without hidden lines stand under "Assumed". That is said for every sheet without hidden lines, also for a turned part and for a part without holes. A depth from the section is called so in the line of its hole.
 - **The paper gives no size.** How close two lines are on the page says only which place is meant. Each number of the part comes from a size on the sheet.
-- **That something looks centered or equal is nothing.** Without the word or the count it is a question, as before.
+- **That something looks centered or equal is nothing.** Without the word or the count it is a question, as before. **Changed later by the owner:** a single hole in the middle of its view, and equal rounds with one size, are [taken and marked](201-assumed.md) when nothing speaks against it.
 - **The look at the built part stays.** Each view is drawn again and compared, also the section, which is cut where the sheet cuts it.
 
 **No hidden lines.** Before, a part with a hole was refused when its sheet had no hidden lines. Now each hidden line of the built part has to lie where another view shows an edge or the side of a round. A hole that is seen from above has its walls there; the floor of a blind hole has to stand in a section. When only some of the views lack hidden lines, one that is missing still means that the part is another one, and nothing is built.

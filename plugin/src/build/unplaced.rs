@@ -210,7 +210,7 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
     }
     for note in &sizes.threads {
         in_pieces(views, &open, note, &out, scale)?;
-        no_count(views, &open, note, &out, scale)?;
+        no_count(views, &open, note, &sizes.threads, &out, scale)?;
         if let Thread::NoDrill(tap) = &note.thread
             && let Some(text) = measured_drill(views, note, tap, &mut out)?
         {

@@ -39,7 +39,7 @@
 
 ### A note at one of several equal holes
 
-**Proposed** in the pull request that adds this part ([#201](https://github.com/mkinney/pdf2sc/issues/201)). A note such as `M6 THRU` without a count, when no single hole fits it and exactly one group of equal holes does, is taken for all of them, as [a size at one of several equal rounds](201-assumed.md) is. It is marked "is it for all 4 equal rounds?". The scale has to be known. `1X` or any other count in the note is kept, and so is the question when the holes are drawn in two widths of line, or when a second group fits.
+**Proposed** in the pull request that adds this part ([#201](https://github.com/mkinney/pdf2sc/issues/201)). A note such as `M6 THRU` without a count, when no single hole fits it and exactly one group of equal holes does, is taken for all of them, as [a size at one of several equal rounds](201-assumed.md) is. It is marked "is it for all 4 equal rounds?". The scale has to be known. `1X` or any other count in the note is kept, and so is the question when the holes are drawn in two widths of line, or when a second group fits. It is also a question when another note about a thread can be for the same holes (`M16 THRU` and `M16 x 5 DEEP` at two equal ones): nobody could tell which note is for which hole. That other note cannot be for them when there are holes, as many as it says, that fit it and no other note.
 
 ### A hole that is seen only from the side
 

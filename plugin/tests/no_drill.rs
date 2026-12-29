@@ -183,3 +183,58 @@ fn a_count_that_the_note_says_is_kept() {
         assert!(all_of(&plate(4, wide, note)).is_err(), "{note}");
     }
 }
+
+/// So many equal holes and two notes about a thread, in this order in the file.
+fn two_notes(n: usize, wide: f64, notes: [&'static str; 2]) -> Drawing {
+    let mut d = plate(n, wide, notes[0]);
+    d.notes.push((notes[1], "thread", [360.0, 140.0]));
+    d
+}
+
+#[test]
+fn two_notes_that_can_be_for_the_same_equal_holes_are_a_question() {
+    // Nobody can say which hole goes through. The last note has a word that the builder does not know.
+    let mut taken = Vec::new();
+    for (wide, one, other) in [
+        (14.0, "M16 THRU", "M16 x 5 DEEP"),
+        (5.0, "M6 THRU", "M6 x 5 DEEP"),
+        (14.0, "M16 THRU", "M14 x 5 DEEP"),
+        (14.0, "M16 THRU", "2X M16 x 5 DEEP"),
+        (5.0, "M6 THRU", "M6 HELICOIL"),
+        (14.0, "M16 THRU", "M16 HELICOIL"),
+    ] {
+        for notes in [[one, other], [other, one]] {
+            if let Ok(got) = all_of(&two_notes(2, wide, notes)) {
+                taken.push((notes, got));
+            }
+        }
+    }
+    assert!(taken.is_empty(), "{taken:#?}");
+}
+
+#[test]
+fn a_note_with_a_hole_of_its_own_leaves_the_equal_ones_to_the_other() {
+    // A hole of 5 mm can be the drill of M6 and the outside of M5. The one of 4.2 mm is only for M5.
+    for notes in [["M6 THRU", "M5 THRU"], ["M5 THRU", "M6 THRU"]] {
+        let mut d = two_notes(3, 5.0, notes);
+        d.arcs.push([440.0, 280.0, 2.0 * 4.2, 0.0, TAU]);
+        let (will, asks) = all_of(&d).unwrap();
+        for says in ["(3 times) for the thread M6x1", "for the thread M5x0.8"] {
+            assert!(will.contains(says), "{will}");
+        }
+        assert!(asks.contains("is it for all 3 equal rounds?"), "{asks}");
+    }
+}
+
+#[test]
+fn two_notes_for_one_hole_leave_no_equal_ones_to_a_third() {
+    // The two of 14.5 mm can be for M18 and for M16, the one of 12.5 mm only for M16: one note of M16 is for the others.
+    let (one, two, three) = ("M18 THRU", "M16 THRU", "M16 x 5 DEEP");
+    for notes in [[one, two, three], [two, three, one], [two, one, three]] {
+        let mut d = two_notes(2, 14.5, [notes[0], notes[1]]);
+        d.notes.push((notes[2], "thread", [300.0, 420.0]));
+        d.arcs.push([440.0, 280.0, 2.0 * 12.5, 0.0, TAU]);
+        let got = all_of(&d);
+        assert!(got.is_err(), "{notes:?}: {got:?}");
+    }
+}

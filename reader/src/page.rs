@@ -56,6 +56,8 @@ pub struct Page {
     /// The PDF is damaged at one place, or a piece of it is lost: something is missing, here and in the picture.
     pub damaged: bool,
     pub(crate) too_much: bool,
+    /// Are lines and rounds that are drawn as a staircase made smooth (`stairs.rs`)?
+    pub(crate) stairs: bool,
     rows: Rows,
     numbered: Numbered,
     clips: Vec<Rect>,
@@ -116,7 +118,7 @@ impl Page {
 
     fn stroked(&mut self, run: &Run, pen: &Pen) {
         let mut found = Found::default();
-        shapes::split(run, &mut found);
+        shapes::split(run, self.stairs, &mut found);
         self.lines
             .extend(found.lines.into_iter().map(|l| (l, Some(pen.clone()))));
         self.arcs
@@ -201,7 +203,7 @@ impl Page {
             self.unsure += usize::from(sight == Sight::Unsure);
         } else {
             let mut found = Found::default();
-            shapes::split(&run, &mut found);
+            shapes::split(&run, self.stairs, &mut found);
             self.hidden += found.lines.len() + found.arcs.len() + 1;
         }
     }

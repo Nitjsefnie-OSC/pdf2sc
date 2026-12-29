@@ -8,18 +8,19 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { pdf } from "./files.mjs";
-import { oldReader, pageReader } from "./pdf.mjs";
+import { pageReader } from "./pdf.mjs";
 
 const load = (name) => import(pathToFileURL(resolve(process.argv[2], name)).href);
 const { circle } = await load("geometry.js");
-const readOld = await oldReader(process.argv[2]);
 const readPdf = await pageReader(process.argv[2]);
 
 async function read(body) {
   const file = pdf(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 612] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
     ["", Buffer.from(body, "latin1")], "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"]);
-  return { ...(await readOld(file)).found, result: await readPdf(file) };
+  const result = await readPdf(file);
+  const all = (name) => (result.lines ?? []).flatMap((kind) => kind[name]);
+  return { result, lines: all("lines").map(([x, y, u, v]) => [[x, y], [u, v]]), arcs: all("arcs").map(([x, y, radius]) => ({ centre: [x, y], radius })) };
 }
 
 // The side of a rib: a slope, a round at its top and the upright side down from it. Up is up here, as in a PDF.
@@ -77,8 +78,9 @@ for (const [name, grid, draw, n] of WAYS) for (const r of [9, 18, 40]) for (cons
 // No round: a shape with a few corners, steps as they are on a part, a zigzag, and a straight line as a staircase.
 const flat = async (name, points, lines, draw = path) => {
   count += 1;
-  const got = await read(draw(points));
-  if (got.arcs.length || (lines && got.lines.length !== lines)) faults.push(`${name}: ${got.arcs.length} arcs, ${got.lines.length} lines`);
+  // Without a text the page would be a picture.
+  const got = await read([draw(points), words("PART", 400, 500)].join("\n"));
+  if (got.result.state !== "read" || got.arcs.length || (lines && got.lines.length !== lines)) faults.push(`${name}: ${got.arcs.length} arcs, ${got.lines.length} lines`);
 };
 const steps = Array.from({ length: 31 }, (_, i) => [100 + 6 * Math.ceil(i / 2), 100 + 6 * Math.floor(i / 2)]);
 await flat("steps of 6 points", steps, 30);

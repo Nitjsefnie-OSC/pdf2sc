@@ -67,6 +67,7 @@ for (const file of files) {
       faults.push(...other(s, t).map((what) => `${own(s)}: ${what}`));
       // Another line is no other size, when it is asked about.
       if (!sameLine(s, t)) (t.look ? told : faults).push(`${own(s)}: at another line`);
+      if ((t.words || null) !== (s.words || null)) (t.look ? told : faults).push(`${own(s)}: with the words ${t.words}, not ${s.words}`);
       if (t.look && !s.look) told.push(`${own(s)}: it asks now: ${t.hints.join(" ")}`);
     }
     for (const t of left) faults.push(`only the new one has: ${own(t)}`);

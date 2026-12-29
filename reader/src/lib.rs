@@ -17,6 +17,7 @@ pub mod picture;
 pub mod shapes;
 mod sight;
 pub mod sizes;
+mod stairs;
 mod unpack;
 mod upright;
 mod work;
@@ -168,7 +169,7 @@ impl Drawing {
 
     /// All that a person sees on page `number` (from 0), or why it is no drawing that can be read.
     pub fn read(&self, number: usize) -> Result<Page, Refusal> {
-        let out = self.look(number)?;
+        let out = self.interpret(number, false)?;
         if out.lines.is_empty() && out.arcs.is_empty() {
             return Err(if out.images > 0 {
                 Refusal::Picture
@@ -180,7 +181,12 @@ impl Drawing {
     }
 
     /// The same, also when there are no lines on the page: a picture can have texts beside it, and who shows the page shows these.
+    /// Lines and rounds that are drawn as a staircase are smooth here (`stairs.rs`), and not yet in `read` (#303).
     pub fn look(&self, number: usize) -> Result<Page, Refusal> {
+        self.interpret(number, true)
+    }
+
+    fn interpret(&self, number: usize, stairs: bool) -> Result<Page, Refusal> {
         let (page, damaged) = self.page(number)?;
         let (width, height) = page.render_dimensions();
         let (width, height) = (f64::from(width), f64::from(height));
@@ -196,6 +202,7 @@ impl Drawing {
             ..InterpreterSettings::default()
         };
         let mut out = Page::new(width, height, self.has_expressions());
+        out.stairs = stairs;
         let start = page.initial_transform(true).to_kurbo();
         let area = Rect::new(0.0, 0.0, width, height);
         let cache = InterpreterCache::new();

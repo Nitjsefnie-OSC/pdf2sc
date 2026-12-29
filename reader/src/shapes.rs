@@ -1,7 +1,8 @@
 //! Lines and arcs from the paths of a page: a circle often comes as many short lines, or as curves.
 //! Provenance: port of `web/page/content.js` (arcOf, flatsOf, cutAt, split, runs, filled) and of `circle` in
-//! `web/page/geometry.js`, both of this repository. Not ported yet: the staircases of `web/page/stairs.js` (#167).
+//! `web/page/geometry.js`, both of this repository.
 
+use crate::stairs;
 use hayro_interpret::kurbo::{Affine, BezPath, PathEl};
 use std::f64::consts::TAU;
 
@@ -56,7 +57,7 @@ pub(crate) fn circle(a: Point, b: Point, c: Point) -> Option<(Point, f64)> {
 
 /// The circle that fits a ring of places best, by least squares (Kasa). Each place of a coarse grid is a little off, and a circle
 /// through three of them is farther off than all of them together (#201).
-fn best_circle(ring: &[Point]) -> Option<(Point, f64)> {
+pub(crate) fn best_circle(ring: &[Point]) -> Option<(Point, f64)> {
     let n = ring.len() as f64;
     let mean = [0, 1].map(|k| ring.iter().map(|p| p[k]).sum::<f64>() / n);
     let (mut uu, mut vv, mut uv, mut uz, mut vz) = (0.0, 0.0, 0.0, 0.0, 0.0);
@@ -172,8 +173,9 @@ fn turn(points: &[Point], k: usize) -> f64 {
     (u[0] * v[1] - u[1] * v[0]).atan2(u[0] * v[0] + u[1] * v[1])
 }
 
-/// Splits one run into straight lines and arcs.
-pub fn split(Run { points, bent }: &Run, out: &mut Found) {
+/// Splits one run into straight lines and arcs. `stairs`: also those that are drawn as a staircase (`stairs.rs`).
+pub fn split(run: &Run, stairs: bool, out: &mut Found) {
+    let Run { points, bent } = run;
     if points.len() < 2 {
         return;
     }
@@ -200,6 +202,9 @@ pub fn split(Run { points, bent }: &Run, out: &mut Found) {
         } else {
             cut_at(&flats, points, out);
         }
+        return;
+    }
+    if stairs && stairs::split(run, out) {
         return;
     }
     let mut i = 0;

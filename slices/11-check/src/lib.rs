@@ -19,6 +19,7 @@ pub mod model;
 pub mod outline;
 pub mod part;
 pub mod same;
+pub mod seam;
 pub mod solid;
 pub mod tally;
 pub mod ties;

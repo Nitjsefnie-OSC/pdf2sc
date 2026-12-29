@@ -151,8 +151,8 @@ fn of_two_units_the_one_of_the_sheet_is_taken() {
     assert!(size.sure() && size.told.len() == 1, "{size:?}");
     let all = read(&length("1.77in [40mm]", 60.0, 200.0, 80.0));
     let other = one(&all, "40 mm");
-    let not_same = Doubt::NotTheSame("[1.77in]".into());
-    assert!(other.doubts.contains(&not_same) && !other.sure());
+    let not_same = |d: &Doubt| matches!(d, Doubt::NotTheSame { other, apart: Some(apart), .. } if other == "[1.77in]" && (apart - 4.958).abs() < 1e-9);
+    assert!(other.doubts.iter().any(not_same) && !other.sure());
     others_are_sure(&all);
 }
 

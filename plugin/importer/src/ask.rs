@@ -1,6 +1,7 @@
 //! What is not sure about a size, as one short question for the row of the report. The whole sentence stands behind it.
 //! Provenance: original code; the doubts are those of `reader/`.
 
+use pdf2sc_plugin::measure::tidy;
 use pdf2sc_plugin::short;
 use pdf2sc_reader::sizes::{Doubt, Taken, Word};
 
@@ -116,7 +117,10 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::HoleOrDepth(s) => format!("is \"{}\" for the hole or its depth?", t(s)),
         Doubt::TimesOrBy(n, s) => format!("is it {n} times {0}, or {n} by {0}?", t(s)),
         Doubt::Range(a, b) => format!("is it a thread, or from {} to {}?", t(a), t(b)),
-        Doubt::NotTheSame(s) => format!("\"{}\" beside it is another size", t(s)),
+        Doubt::NotTheSame { other, apart, .. } => match apart {
+            Some(apart) => format!("\"{}\" beside it is {} mm off", t(other), tidy(*apart, 3)),
+            None => format!("\"{}\" beside it is another size", t(other)),
+        },
         Doubt::Rough(s) => format!("is \"{}\" the same size?", t(s)),
         Doubt::OtherSays(s) => format!("the other unit says \"{}\"", t(s)),
         Doubt::MaybeCount(s) => format!("is \"{}\" how often it is there?", t(s)),

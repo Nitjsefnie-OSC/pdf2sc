@@ -1,6 +1,7 @@
 //! The second unit of a size, right above or below it: 25.40 over 1.000.
 //! Provenance: port of `secondUnit` and `sameTolerance` in `web/page/read-join.js`, of this repository.
 
+use super::convert::{Two, Written};
 use super::doubt::Doubt;
 use super::geometry::round;
 use super::ground::Ground;
@@ -99,6 +100,19 @@ fn is_same(a: &Item, b: &Item, unit: Option<Unit>, ground: &Ground) -> Option<bo
     let may =
         unit == Some(Unit::Mm) && inch < 1.0 && digits(b) > digits(a) && digits(b) > 1 && same_sort;
     (!rough || named || (may && !split(ground, up, down))).then_some(rough)
+}
+
+/// Is the other number the one that stays, converted?
+fn check(main: &mut Item, second: &Item, own: Unit) {
+    let both = Written::of(&main.main.text).zip(Written::of(&second.main.text));
+    let two = both.map(|(a, b)| Two::new(a, own, b));
+    if let Some(two) = two.filter(|two| !two.agrees(own)) {
+        main.main.doubt(Doubt::NotTheSame {
+            own: main.main.text.clone(),
+            other: second.run.text.clone(),
+            apart: Some(two.apart()),
+        });
+    }
 }
 
 /// The size that stays covers both, and says what only the other one says.
@@ -218,6 +232,7 @@ pub fn second_units(items: &mut Vec<Item>, unit: Option<Unit>, ground: &Ground) 
             if unit.is_none() {
                 main.main.unit.get_or_insert(own);
             }
+            check(main, &second, own);
             cover(main, &second, is_mm, rough);
         }
     }

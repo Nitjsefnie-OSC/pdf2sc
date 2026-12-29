@@ -2,6 +2,7 @@
 //! Provenance: port of `second`, `rounded` and their patterns in `web/page/read-twice.js`, of this repository.
 
 use super::Unit;
+use super::convert::{Two, Written};
 use super::doubt::Doubt;
 use super::measure::{size, unit_of};
 use super::pattern::{Found, patterns};
@@ -18,7 +19,6 @@ patterns! {
     MAY_COUNT = new(r"^ ?\( ?\d+ ?\)$");
     /// The first number with its unit, and the one in brackets. Not with a tolerance: nobody knows which unit that has.
     TWICE = any_case(r#"(?<![\d.,/⁄'±+-] ?)(\d+[.,]\d+|[.,]\d+|\d+) ?(mm|inch|in\.?|") ?([\[(]) ?(\d+[.,]\d+|[.,]\d+|\d+) ?(mm|inch|in\.?|")? ?([\])])(?!.*[±+]|.*- ?[\d.,])"#);
-    PLACES = new(r"[.,](\d+)");
 }
 
 /// The unit at a number wins over the one of the sheet (#125): of 0.63in [15.9mm] on a sheet in millimeters 15.9 is the size,
@@ -46,15 +46,6 @@ pub fn in_unit(text: &str, unit: Option<Unit>) -> String {
     })
 }
 
-/// The last place of a number, by which it is rounded: 0.01 for 0.63. A fraction is exact.
-fn last(text: &str) -> f64 {
-    let places = PLACES.find(text).and_then(|f| f.group(1));
-    match text.contains(['/', '⁄']) {
-        true => 0.0,
-        false => 10_f64.powi(-places.map_or(0, |p| p.chars().count() as i32)),
-    }
-}
-
 /// A whole number without a unit can be a count, 51 (2).
 pub fn may_count(text: &str) -> bool {
     MAY_COUNT.is(text)
@@ -66,24 +57,28 @@ pub fn square(text: &str) -> (String, Vec<String>) {
     (SQUARE.without(text), inside)
 }
 
-/// Is it the same size, but for the last places of both? Then the two numbers say the unit of the first one, also when it is
-/// not written.
+/// Is it the same size, converted to the last digit that it shows? Then the two numbers say the unit of the first one, also when
+/// it is not written.
 pub fn second(read: &mut Reading, inside: &[String], unit: Option<Unit>) {
     let told: Vec<&str> = inside.iter().map(|s| s.trim()).collect();
     let told = told.join(" ");
-    let digits = |c: &char| c.is_ascii_digit() || matches!(c, '.' | ',');
-    let n = plain(&told.chars().filter(digits).collect::<String>());
-    let same = |mm: f64, inch: f64, a: &str, b: &str| {
-        (mm - 25.4 * inch).abs() <= (0.01 * mm).min(0.6 * (last(a) + 25.4 * last(b)))
-    };
-    let value = read.value.filter(|_| inside.len() == 1);
-    let same = value.zip(n).and_then(|(v, n)| {
-        let inch = same(n, v, &told, &read.text).then_some(Unit::Inch);
-        inch.or(same(v, n, &read.text, &told).then_some(Unit::Mm))
+    let is_one = inside.len() == 1 && read.value.is_some();
+    let both = Written::of(&read.text).filter(|_| is_one);
+    let both = both.zip(Written::of(&told));
+    let ways = [Unit::Inch, Unit::Mm].map(|own| (own, both.map(|(a, b)| Two::new(a, own, b))));
+    let same = ways.iter().find(|(own, two)| {
+        read.unit.is_none_or(|unit| unit == *own) && two.is_some_and(|two| two.agrees(*own))
     });
-    let Some(same) = same else {
+    let Some((same, _)) = same.copied() else {
+        let two = ways.iter().filter_map(|(_, two)| *two);
+        let apart = two.map(|two| two.apart()).min_by(f64::total_cmp);
+        let near = ways.iter().any(|(_, two)| two.is_some_and(|t| t.is_near()));
         read.word(told.clone());
-        read.doubt(Doubt::NotTheSame(told));
+        read.doubt(Doubt::NotTheSame {
+            own: read.text.clone(),
+            other: told,
+            apart: apart.filter(|_| near),
+        });
         return;
     };
     read.told.push(format!(

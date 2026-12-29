@@ -76,8 +76,13 @@ pub enum Doubt {
     Clearance,
     Bracket,
     SquareBrackets,
-    /// What stands in its brackets is not the same size in the other unit.
-    NotTheSame(String),
+    /// The number beside it is not this one in the other unit.
+    NotTheSame {
+        own: String,
+        other: String,
+        /// In mm. None: it is no number that can be meant.
+        apart: Option<f64>,
+    },
     /// The two units say the same only when the inches are rounded.
     Rough(String),
     /// What the size in the other unit has, and this one has not.
@@ -121,6 +126,12 @@ pub enum Doubt {
     Hidden(String),
     /// Large and small letters stand in it, which can be two texts.
     TwoHeights(String),
+}
+
+/// Not more than four places, and no zeros at the end.
+pub(super) fn short(n: f64) -> String {
+    let out = format!("{n:.4}");
+    out.trim_end_matches('0').trim_end_matches('.').into()
 }
 
 impl fmt::Display for Word {
@@ -260,10 +271,17 @@ impl fmt::Display for Doubt {
                 f,
                 "It is read as a thread, but it can also be a range from {a} to {b}."
             ),
-            Self::NotTheSame(t) => write!(
-                f,
-                "Beside it stands {t}, which is not the same size in another unit."
-            ),
+            Self::NotTheSame { own, other, apart } => match apart {
+                Some(apart) => write!(
+                    f,
+                    "{own} and {other} stand here for one size in two units, but they are {} mm apart. Look which one is right.",
+                    short(*apart)
+                ),
+                None => write!(
+                    f,
+                    "Beside it stands {other}, which is not the same size in another unit."
+                ),
+            },
             Self::Rough(t) => write!(
                 f,
                 "{t} is the same size only when the inches are rounded. Look whether these are two sizes."

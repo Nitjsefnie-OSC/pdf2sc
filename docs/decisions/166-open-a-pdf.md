@@ -33,7 +33,7 @@ hayro reads and unpacks to the end and cannot be stopped. So `reader/src/packed.
 
 Refused too, because nobody can say before how long the part becomes: a predictor in a filter that has another unpacking filter behind it, filters that stand in an object of their own, and more than eight filters for one part. The format allows all of these, so the person is told to save the PDF again with another program. **Not covered:** a file that is protected without a password. Its parts can be measured only after hayro has opened it, so a group of objects in it is unpacked before.
 
-A damaged file has parts that hayro finds only while it mends the file. To look for them, each sign that begins a dictionary is tried, also one that stands in packed data by chance. When that takes too long, the file is refused as damaged, with that sentence.
+A damaged file has parts that hayro finds only while it mends the file. To look for them, each sign that begins a dictionary is tried, also one that stands in packed data by chance. To find where a part ends, its `/Length` is tried, and when that is wrong the end is looked for. All that is read for this counts, whether it helps or not. When that takes too long, the file is refused as damaged, with that sentence.
 
 ## A page that is damaged
 

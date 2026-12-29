@@ -123,20 +123,23 @@ fn data_at(file: &[u8], at: usize) -> Option<usize> {
 }
 
 /// How many bytes the data at the beginning of `rest` have, as hayro finds it: `/Length`, when the part ends there, else up
-/// to the first `endstream`. Without that word it is no part.
-fn long(rest: &[u8], dict: &Dict<'_>) -> Option<usize> {
+/// to the first `endstream`. Without that word it is no part. Behind it: how many bytes were looked at to find that out.
+fn long(rest: &[u8], dict: &Dict<'_>) -> (Option<usize>, usize) {
     const END: &[u8] = b"endstream";
     let said = dict
         .get::<u32>(LENGTH)
         .and_then(|n| usize::try_from(n).ok());
-    let ends = |n: &usize| {
-        rest.get(*n..).is_some_and(|after| {
-            let blanks = after.iter().take_while(|b| is_blank(**b)).count();
-            after[blanks..].starts_with(END)
-        })
-    };
-    said.filter(ends)
-        .or_else(|| rest.windows(END.len()).position(|w| w == END))
+    let mut looked = 0;
+    if let Some(n) = said
+        && let Some(after) = rest.get(n..)
+    {
+        looked = after.iter().take_while(|b| is_blank(**b)).count();
+        if after[looked..].starts_with(END) {
+            return (said, looked);
+        }
+    }
+    let found = rest.windows(END.len()).position(|w| w == END);
+    (found, looked + found.unwrap_or(rest.len()))
 }
 
 /// Each place where `word` stands.
@@ -187,10 +190,13 @@ impl Left {
         let rest = &file[data..];
         let part = if is_elsewhere(dict, LENGTH) {
             rest
-        } else if let Some(long) = long(rest, dict) {
-            &rest[..long]
         } else {
-            return self.take(rest.len());
+            let (long, looked) = long(rest, dict);
+            self.take(looked)?;
+            let Some(long) = long else {
+                return Ok(());
+            };
+            &rest[..long]
         };
         let group = is_group(dict);
         let room = if group { self.grouped } else { MOST_UNPACKED };
@@ -289,6 +295,32 @@ mod tests {
         };
         assert_eq!(check(10), Ok(()));
         assert_eq!(check(1000), Err(TooLong));
+    }
+
+    /// To look for the end of a part takes time too, also when its `/Length` is not used (#301).
+    #[test]
+    fn what_is_looked_at_for_the_end_counts() {
+        let left = |entry: &str, data: &str| {
+            let part = format!("<< {entry} >>\nstream\n{data}");
+            let mut left = Left {
+                bytes: 1000,
+                work: 1000,
+                grouped: 0,
+            };
+            let (dict, at) = left.dictionary(part.as_bytes(), 0)?.expect("a part");
+            let before = left.bytes;
+            left.part(part.as_bytes(), &dict, at)
+                .map(|()| before - left.bytes)
+        };
+        // The data, and the blanks behind them.
+        assert_eq!(left("/Length 4", "data   endstream"), Ok(4 + 3));
+        // Blanks at a wrong place, then the search from the beginning, then the data.
+        assert_eq!(left("/Length 1", "d  a endstream"), Ok(2 + 5 + 5));
+        assert_eq!(left("/Length 99", "data endstream"), Ok(5 + 5));
+        // No end, so no part.
+        assert_eq!(left("/Length 1", "d  a"), Ok(2 + 4));
+        let blanks = " ".repeat(990);
+        assert_eq!(left("/Length 0", &(blanks + "d")), Err(Damaged));
     }
 
     /// Nothing is wrong with such a file: each byte of it is read once (#242).

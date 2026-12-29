@@ -201,6 +201,7 @@ fn stroke_circles_and_crossbars_are_no_rules_of_a_table() {
         (110.0, 195.0, 130.0, 120.0),
         (180.0, 210.0, 200.0, 240.0),
         (250.0, 180.0, 270.0, 120.0),
+        (285.0, 210.0, 300.0, 240.0),
     ]
     .into_iter()
     .enumerate()

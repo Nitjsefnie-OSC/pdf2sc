@@ -12,7 +12,7 @@ import ruler
 import script
 from font import code, objects
 from letters import CBORE, DEEP, DEG, DIA, PM
-from styles import Luck
+from styles import BY_MACHINE, Luck
 
 HERE = pathlib.Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("pen", HERE.parent / "drawings/pen.py")
@@ -46,12 +46,12 @@ def marks(dash):
 class Paper(pen.Sheet):
     def __init__(self, width, height, look):
         super().__init__(width, height, unit=1.0, signs=look["signs"], size=look["size"], digits=look["digits"])
-        self.look, self.colour = look, BLACK
+        self.look, self.colour = look if "by_hand" in look else {**BY_MACHINE, **look}, BLACK
         self.letters = look["letters"]  # one of the forms in styles.py
         self.reach = None  # the box around what was drawn since `measure`
         self.labels = {"views": [], "sizes": [], "others": []}
         self.hand, self.luck = look["hand"], Luck(f"{look.get('sheet')}/ink")  # who writes now, and how the pen runs
-        if look["by_hand"]:
+        if self.look["by_hand"]:
             self.out.append("1 J 1 j")  # a pen is round
 
     def measure(self):

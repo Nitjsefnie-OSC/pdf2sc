@@ -25,6 +25,8 @@ class Luck:
         return self.pick(said) if isinstance(said, list) else said
 
 
+# Not by hand: also for a sheet that has a look of its own, as the charts have (paper.py).
+BY_MACHINE = {"by_hand": False, "fractions": False, "marks": "", "zeros": True, "ruled": 0, "crossed": False}
 BASE = {
     # Lines, in points of 1/72 inch
     "thick": (1.0, 1.9), "thin_share": (0.35, 0.5), "dash": ["4 2", "5 2.5", "6 3"], "chain": ["10 2 2 2", "12 3 3 3", "8 2 1 2"],
@@ -53,7 +55,7 @@ BASE = {
     # A sheet as people made them before there were computers. `by_hand`: its sizes are written by hand, in the words of that time (script.py, byhand.py,
     # wording.py): with fractions or not, with which marks for feet and inches, with zeros behind a number or not. `ruled`: how far lines by ruler
     # and compass miss (ruler.py), 0 is a machine. `crossed`: somebody changed a size or two.
-    "by_hand": False, "fractions": False, "marks": "", "zeros": True, "ruled": 0, "crossed": False,
+    **BY_MACHINE,
     # Is the sheet a picture (raster.py)? "screen": a clean screenshot; "grey", "two": a scan in grey, or in black and white only. `tilt`: how it lay on
     # the glass, in degrees; `pull`: how much longer the scan is than the sheet; `soft`: over how many dots an edge fades.
     "picture": None, "dpi": 150, "tilt": (-1.1, 1.1), "pull": (-0.004, 0.004), "soft": (1.2, 2.0),

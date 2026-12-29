@@ -6,7 +6,7 @@
 
 ## What is chosen
 
-- **No whole parts.** The made-up sheets ask for all skills at once. A chart shows which font, which sign or which way of dimensioning fails.
+- **No whole parts on the charts.** The made-up sheets ask for all skills at once. A chart shows which font, which sign or which way of dimensioning fails. Proposed for [#301](https://github.com/mkinney/pdf2sc/issues/301): a few [whole parts](../../tests/charts/whole/standard_parts.py) beside them, each with one way that a drawing standard allows and that gives a wrong part when it is misread. Only a part shows that.
 - **Ten real typefaces**, embedded as a program does it, because strokes of our own all have one shape of each digit. Only under the SIL Open Font License, whose text stands beside each file; [FONTS.md](../../tests/charts/FONTS.md) names the source. The strokes of [the made-up sheets](266-made-up-sheets.md) stay, named `strokes, ...`.
 - **Each case alone, and on its large sheet.** The PDF is made when the test runs. What is right alone and not on the sheet is a fault of the neighbours, and is listed apart.
 - **One table, one line for a case,** split into a file for each family, since a file here stays under 400 lines. The drawing is made from the line, so the drawing and the answer cannot drift apart.

@@ -133,6 +133,10 @@ class Verdict(unittest.TestCase):
         self.assertEqual(self.word(good, ("invented", False, False, None), ("missed", True, False, None)), "wrong")
         self.assertEqual(self.word(("right", True, False, False)), "right" + verdict.AWAY)
 
+    def test_a_size_that_is_only_told_as_a_note_is_missed(self):
+        row = lambda reason, marked: verdict.one_word([("wrong", self.WANT, reason, marked, None)])[0]
+        self.assertEqual([row("a note: 40", False), row("a note: 40", True), row("value 4", False)], ["missed", "asked", "wrong"])
+
     def test_worse_and_better_both_show(self):
         known, right, missed = {"a": ("missed", "right", "x")}, verdict_of("right"), verdict_of("missed")
         self.assertEqual(known_cases.against(known, {"a": missed, "b": right}, {"a": right}), [])

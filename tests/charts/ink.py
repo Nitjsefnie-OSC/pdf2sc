@@ -35,7 +35,7 @@ class Ink(Paper):
 
     def __init__(self, width, height, font="strokes, sans", form="text", high=2.5):
         super().__init__(width, height, {**LOOK, "size": round(high * MM / CAP, 3), "strokes": form in ("clean", "rough")})
-        self.font, self.form = font, form
+        self.font, self.form, self.tags = font, form, {}  # `font` may change from box to box
 
     def wide(self, words, size=None):
         return sum(faces.far(c, self.font) for c in words) * (size or self.size)
@@ -43,10 +43,11 @@ class Ink(Paper):
     def text(self, x, y, words, size=None, turn=0):
         size, co, si = size or self.size, math.cos(math.radians(turn)), math.sin(math.radians(turn))
         if self.form in ("text", "no table"):
-            for mine, some in faces.runs(words, self.font):  # the typeface itself is /F3, our own signs are /F2
+            for mine, some in faces.runs(words, self.font):  # a sign that the typeface does not have is written with another font
+                tag = self.tags.setdefault(self.font if mine or self.font not in faces.REAL else faces.SIGNS, f"F{len(self.tags) + 2}")
                 shown = "".join(f"{faces.code(c, self.font) if mine else alphabet.file.code(c):04X}" for c in some)
                 large = size * (faces.grows(self.font) if mine else 1)
-                self.out.append(f"BT /F{3 if mine else 2} {large:.3f} Tf {co:.5f} {si:.5f} {-si:.5f} {co:.5f} {x:.3f} {y:.3f} Tm <{shown}> Tj ET")
+                self.out.append(f"BT /{tag} {large:.3f} Tf {co:.5f} {si:.5f} {-si:.5f} {co:.5f} {x:.3f} {y:.3f} Tm <{shown}> Tj ET")
                 x, y = x + self.wide(some, size) * co, y + self.wide(some, size) * si
             return
         u = 0
@@ -134,7 +135,7 @@ class Ink(Paper):
     def page(self, words):
         """What a page of a PDF needs: its size, what is drawn, its font or its picture. `words`: the luck of a rough scan."""
         if self.form not in ("clean", "rough"):
-            return {"size": (self.width, self.height), "drawn": "\n".join(self.out), "font": (self.font, self.form == "text")}
+            return {"size": (self.width, self.height), "drawn": "\n".join(self.out), "fonts": {tag: (font, self.form == "text") for font, tag in self.tags.items()}}
         luck, rough = Luck(words), self.form == "rough"
         two, dpi = rough and luck.pick([True, False]), 150
         dots, turn = dpi / 72, math.radians(luck.between(-0.8, 0.8)) if rough else 0.0
@@ -170,18 +171,17 @@ def book(pages, pack=False):
             image = stream(dots, f" /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceGray /BitsPerComponent 8")
             has, drawn = f"/XObject << /Im0 {image} 0 R >>", f"q {wide} 0 0 {high} 0 0 cm /Im0 Do Q"
         else:
-            name, named = page["font"]
-            signs = (faces.SIGNS if name in faces.REAL else name), named
-            if signs not in fonts:
-                fonts[signs] = first = len(objects) + 1
-                for o in alphabet.file.objects(first, signs[0], None, named, named):
-                    add(o)
-            if page["font"] not in fonts:
-                fonts[page["font"]] = first = len(objects) + 1
-                for head, data in faces.in_pdf(first, name, named):
-                    add(head) if data is None else stream(data, head)
-            has = f"/Font << /F2 {fonts[signs]} 0 R" + (f" /F3 {fonts[page['font']]} 0 R" if name in faces.REAL else "") + " >>"
-            drawn = page["drawn"]
+            for one in page["fonts"].values():
+                if one in fonts:
+                    continue
+                (name, named), fonts[one] = one, len(objects) + 1
+                if name in faces.REAL:
+                    for head, data in faces.in_pdf(fonts[one], name, named):
+                        add(head) if data is None else stream(data, head)
+                else:
+                    for o in alphabet.file.objects(fonts[one], name, None, named, named):
+                        add(o)
+            has, drawn = f"/Font << {' '.join(f'/{tag} {fonts[one]} 0 R' for tag, one in page['fonts'].items())} >>", page["drawn"]
         content = stream(drawn.encode("ascii"))
         kids.append(add(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {wide:g} {high:g}] /Contents {content} 0 R /Resources << {has} >> >>"))
     objects[1] = f"<< /Type /Pages /Kids [{' '.join(f'{k} 0 R' for k in kids)}] /Count {len(kids)} >>".encode()

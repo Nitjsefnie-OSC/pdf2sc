@@ -276,7 +276,7 @@ def _(b):
 
 def bevel(b, c=0.25, words=None, more=None):
     """A block with a cut corner, and a leader to the middle of the cut."""
-    b.place(-62, -44)
+    b.place(-67, -44)
     w, h = 1.2, 0.9
     b.shape((0, 0), (w, 0), (w, h - c), (w - c, h), (0, h))
     if words:

@@ -15,15 +15,17 @@ STAGGER = (0, 6, -6, 3, -3)  # the boxes of a row stand a little higher or lower
 class Box:
     """(x, y): its lower left corner on the page. `k`: points for one unit of the drawing. Places of the shape are units from `place`."""
 
-    def __init__(self, s, number, name, x, y, wide, high, k):
-        self.s, self.number, self.k, self.frame = s, number, k, (x, y, x + wide, y + high)
+    def __init__(self, s, number, name, x, y, wide, high, k, alone=False, case=None):
+        self.s, self.number, self.k, self.frame, self.case = s, number, k, (x, y, x + wide, y + high), case
         self.place()
+        s.labels["views"].append({"name": name, "number": number, "seen_from": "the front", "box": s.box_down(self.frame)})
+        if alone:  # a case by itself has nothing beside it: no frame, no number, no name
+            return
         for ends in ((x, y, x + wide, y), (x, y + high, x + wide, y + high), (x, y, x, y + high), (x + wide, y, x + wide, y + high)):
             s.line(*ends, 0.35)
         s.ring(x + 13, y + high - 13, 7.5, 0.35)
         s.put(x + 13 - s.wide(str(number), 8) / 2, y + high - 13 - 0.36 * 8, str(number), 8)
-        s.put(x + 26, y + high - 15.5, name.upper(), 6)
-        s.labels["views"].append({"name": name, "number": number, "seen_from": "the front", "box": s.box_down(self.frame)})
+        s.put(x + 26, y + high - 15.5, name.upper(), min(6, 6 * (wide - 32) / s.wide(name.upper(), 6)))
 
     def place(self, dx=0.0, dy=0.0):
         """Where the zero of the shape is, in points from the middle of the box."""
@@ -181,6 +183,8 @@ class Box:
                 u += s.long(parts) + space
                 if label:
                     self.know(parts, box, **label)
+                elif self.case:
+                    self.s.is_other("note", box, said(parts))
 
     def at_round(self, x, y, d, angle, out, rows, side=1, inside=False, middle=False, **how):
         """A leader to a round: its arrow at the edge from outside or from inside, on the way to the middle; `middle`: the arrow stands at the middle."""

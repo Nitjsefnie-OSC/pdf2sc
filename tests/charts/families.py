@@ -43,6 +43,9 @@ def family(number, font="strokes, sans", form="text", high=2.5, only=None):
     return s
 
 
+BOX = (WIDTH - 2 * MARGIN - (ACROSS + 1) * APART) / ACROSS, 181.0  # how large a box is
+
+
 def load():
     """The other files add their families to FAMILIES."""
     import habits  # noqa: F401, PLC0415

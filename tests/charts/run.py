@@ -87,7 +87,7 @@ def rows_of_text(s, of, found, texts, why_left, refused):
         own = lambda some: in_row(some, box, t["turn"], 1.3 * s.size)  # noqa: B023
         whole, lost = letters(words, own(texts), box)
         start = "A", font, form, high, turn, t["family"], t["number"], words, words
-        if t["means"] is None:  # only its letters count
+        if t["means"]["kind"] == "letters":  # only its letters count
             state = "right" if whole else "missed" if len(lost) == len(set(words) - {" "}) else "wrong"
             out.append(Row(*start, state, "" if whole else refused or f"letters lost: {' '.join(lost) or 'too many'}", False, None, lost))
             continue

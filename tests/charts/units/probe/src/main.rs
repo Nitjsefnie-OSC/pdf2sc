@@ -25,7 +25,8 @@ fn read(data: Vec<u8>, unnamed: bool) -> Result<Value, Refusal> {
         ("asked", None)
     } else {
         match signs.says() {
-            Says::Likely(unit) => ("marked", Some(unit)),
+            // By the way the numbers are written alone: a marked guess, as the importer does when nobody chose otherwise.
+            Says::Likely(unit) | Says::Written(unit) => ("marked", Some(unit)),
             Says::Differ | Says::TooFew => ("asked", None),
         }
     };

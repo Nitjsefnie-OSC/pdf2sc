@@ -66,7 +66,7 @@ def fits(right, found):
 
 
 def state(measured, holes, truth, marks, errors=False, names_unit=True):
-    """What came of a sheet. An assembly has no volume in its truth: no part is right for it. `marks`: the sizes that ask to be checked. A sheet that names no unit has to have one at the unit, else it was guessed in silence."""
+    """What came of a sheet. A table for three parts and an assembly have no volume in their truth: no part is right for them. `marks`: the sizes that ask to be checked. A sheet that names no unit has to have one at the unit, else it was guessed in silence."""
     must_ask = truth.get("must_ask")
     if not measured["bodies"]:
         return "asked" if must_ask else "question"

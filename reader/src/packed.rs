@@ -72,7 +72,7 @@ pub fn measure(stream: &Stream<'_>, room: usize) -> Result<Measured, Unmeasured>
     if row.iter().map(|(f, _)| *f).ne(stream.filters()) {
         return Err(Unclear);
     }
-    through(&stream.raw_data(), &row, room)
+    through(&stream.raw_data(), &row, room, MOST_WORK)
 }
 
 /// Does the entry stand in an object of its own, or a piece of it?
@@ -134,11 +134,11 @@ fn long(rest: &[u8], dict: &Dict<'_>) -> Option<usize> {
         .or_else(|| rest.windows(END.len()).position(|w| w == END))
 }
 
-/// Each place where `word` stands, but not as the end of another one with `end` in front.
+/// Each place where `word` stands.
 fn places<'a>(file: &'a [u8], word: &'a [u8]) -> impl Iterator<Item = usize> + 'a {
     file.windows(word.len())
         .enumerate()
-        .filter(move |(at, w)| *w == word && !file[..*at].ends_with(b"end"))
+        .filter(move |(_, w)| *w == word)
         .map(|(at, _)| at)
 }
 
@@ -184,7 +184,7 @@ impl Left {
         } else {
             return self.take(rest.len());
         };
-        let found = through(part, &row(dict), MOST_UNPACKED)?;
+        let found = through(part, &row(dict), MOST_UNPACKED, self.work)?;
         self.work = self.work.checked_sub(found.work).ok_or(TooLong)?;
         let read = if part.len() < rest.len() {
             part.len()
@@ -204,7 +204,7 @@ pub fn check(file: &[u8]) -> Result<(), Unmeasured> {
     };
     // Where the data of the parts behind a number begin.
     let mut known = BTreeSet::new();
-    for at in places(file, b"obj") {
+    for at in places(file, b"obj").filter(|at| !file[..*at].ends_with(b"end")) {
         let start = next(file, at + 3);
         left.take(start - at)?;
         if !file[start..].starts_with(b"<<") {

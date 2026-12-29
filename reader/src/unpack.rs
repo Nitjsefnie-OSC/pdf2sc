@@ -13,6 +13,9 @@ const WINDOW: usize = 32 << 10;
 /// All parts of a file together, and what their filters read and give on the way: eight parts as long as the longest.
 pub const MOST_WORK: usize = 8 * MOST_UNPACKED;
 
+/// A file needs two or three filters for a part. Each one costs time, also when little comes out.
+const MOST_FILTERS: usize = 8;
+
 /// Why nobody unpacks it.
 #[derive(Debug, PartialEq)]
 pub enum Unmeasured {
@@ -50,8 +53,16 @@ impl Measured {
 }
 
 /// How long `data` becomes behind this row of filters. With each filter stands whether a predictor changes what it unpacked:
-/// the next one gets other data then.
-pub fn through(data: &[u8], row: &[(Filter, bool)], room: usize) -> Result<Measured, Unmeasured> {
+/// the next one gets other data then. All of them together may read and give `most`.
+pub fn through(
+    data: &[u8],
+    row: &[(Filter, bool)],
+    room: usize,
+    most: usize,
+) -> Result<Measured, Unmeasured> {
+    if row.len() > MOST_FILTERS {
+        return Err(Unclear);
+    }
     let grows = |(f, _): &(Filter, bool)| {
         matches!(
             f,
@@ -89,7 +100,7 @@ pub fn through(data: &[u8], row: &[(Filter, bool)], room: usize) -> Result<Measu
             _ => return Err(Unclear),
         };
         first.get_or_insert(one.read);
-        work = work.saturating_add(one.work);
+        work = within(work.saturating_add(one.work), most)?;
         whole &= one.whole;
         data = Cow::Owned(kept);
     }
@@ -110,7 +121,7 @@ pub fn through(data: &[u8], row: &[(Filter, bool)], room: usize) -> Result<Measu
     Ok(Measured {
         long: end.long,
         read: first.unwrap_or(end.read),
-        work: work.saturating_add(end.work),
+        work: within(work.saturating_add(end.work), most)?,
         whole: whole && end.whole,
     })
 }
@@ -306,6 +317,21 @@ mod tests {
         // Cut off, it gives what it has.
         let cut = long(&bare[..bare.len() - 1]).expect("short");
         assert!(cut.0 <= 100_000 && !cut.1, "{cut:?}");
+    }
+
+    /// The third filter is one that nobody measures, but the first two can be too much before.
+    #[test]
+    fn a_row_of_filters_ends_where_the_work_does() {
+        let row = [
+            (Filter::AsciiHexDecode, false),
+            (Filter::AsciiHexDecode, false),
+            (Filter::DctDecode, false),
+            (Filter::FlateDecode, false),
+        ];
+        // 8 digits and 4 bytes, then 4 and 2.
+        let work = |most| through(b"32303230>", &row, 100, most);
+        assert_eq!(work(17), Err(TooLong));
+        assert_eq!(work(18), Err(Unclear));
     }
 
     /// The first example is that of ISO 32000-1, 7.4.4.2.

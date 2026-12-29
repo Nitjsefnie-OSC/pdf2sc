@@ -29,7 +29,7 @@ It is that of the paper: `UserUnit` counts. A page whose `UserUnit` is no number
 
 hayro reads and unpacks to the end and cannot be stopped. So `reader/src/packed.rs` finds each packed part before hayro opens the file, and `reader/src/unpack.rs` measures it behind all its filters, without keeping what comes out. `reader/src/work.rs` goes through the page, and through the comments that are painted on it, and only counts. The limits: 256 MB for one part, 2 GB for all that the filters of the file read and give together, 64 MB for all that the page draws, with a form counted each time that it is drawn, and 10,000 forms, masks, patterns and parts of the page. All test drawings stay within them. Not all that the painting of the picture costs is counted yet.
 
-Refused too, because nobody can say before how long the part becomes: a predictor in a filter that has another unpacking filter behind it, and filters that stand in an object of their own. The format allows both, so the person is told to save the PDF again with another program. **Not covered:** a file that is protected without a password. Its parts can be measured only after hayro has opened it, so a group of objects in it is unpacked before.
+Refused too, because nobody can say before how long the part becomes: a predictor in a filter that has another unpacking filter behind it, filters that stand in an object of their own, and more than eight filters for one part. The format allows all of these, so the person is told to save the PDF again with another program. **Not covered:** a file that is protected without a password. Its parts can be measured only after hayro has opened it, so a group of objects in it is unpacked before.
 
 ## A page that is damaged
 

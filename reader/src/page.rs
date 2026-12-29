@@ -295,6 +295,7 @@ impl<'a> Device<'a> for Page {
             }
             self.rows.forget();
         }
+        self.rows.release();
         let is_fill = matches!(mode, DrawMode::Fill(_));
         if is_fill {
             self.filled = first;

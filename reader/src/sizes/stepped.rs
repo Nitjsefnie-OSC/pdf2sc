@@ -12,6 +12,8 @@ use std::collections::HashMap;
 
 /// Points: no hidden line has a longer gap, also when one of its strokes is not seen.
 const DASH: f64 = 12.0;
+/// Points: no stroke of a hidden line is longer.
+const STROKE: f64 = 20.0;
 
 /// The dimension lines of the sheet along this one, and the places of arrows at its two ends. They and the lines that lead to
 /// them are no sides.
@@ -81,6 +83,28 @@ fn touched(ground: &Ground, strip: &Strip, dims: &Dims, own: usize, [u, v]: Poin
     })
 }
 
+/// Is the upright line `own` one of the single strokes of a hidden line? Another one as long goes on behind it, after a gap that is
+/// shorter.
+fn is_stroke(ground: &Ground, strip: &Strip, own: usize) -> bool {
+    let [[u, a], [_, b]] = strip.line(own);
+    let (low, high) = (a.min(b), a.max(b));
+    let size = high - low;
+    if size >= STROKE {
+        return false;
+    }
+    let gap = size.min(DASH);
+    let area = box_of(&[strip.at(u, low - gap), strip.at(u, high + gap)]);
+    ground.near.within(area).into_iter().any(|shape| {
+        let Shape::Line(i) = shape else { return false };
+        let [c, d] = strip.line(i);
+        let (from, to) = (c[1].min(d[1]), c[1].max(d[1]));
+        i != own
+            && [c, d].iter().all(|p| (p[0] - u).abs() < 0.3)
+            && (to - from - size).abs() < 0.3
+            && (from - high).max(low - to) > 0.3
+    })
+}
+
 /// What is drawn at an end of the dimension.
 #[derive(Clone, Copy)]
 struct End {
@@ -105,13 +129,14 @@ impl Shaped {
             long,
             corner,
         };
-        for shape in &strip.all {
-            let (points, line) = match shape {
-                Shape::Line(i) => (strip.line(*i).to_vec(), Some(*i)),
-                Shape::Arc(i) => (strip.arc(&ground.arcs[*i]), None),
-            };
+        let drawn = strip.all.iter().map(|shape| match shape {
+            Shape::Line(i) => (strip.line(*i).to_vec(), true, Some(*i)),
+            Shape::Arc(i) => (strip.arc(&ground.arcs[*i]), false, None),
+        });
+        let filled = strip.sides.iter().map(|s| (s.to_vec(), true, None));
+        for (points, is_line, line) in drawn.chain(filled) {
             let [from, low, to, high] = box_of(&points);
-            if line.is_some() && high - low < 0.3 {
+            if is_line && high - low < 0.3 {
                 if to.min(long) - from.max(0.0) >= SLIP && !dims.has(low, from, to) {
                     out.sides.add(low, from, to);
                 }
@@ -121,13 +146,14 @@ impl Shaped {
                 if high - low < 0.3 || !points.iter().any(|p| (p[0] - u).abs() < SLIP) {
                     continue;
                 }
-                let upright = line.is_some() && to - from < 0.3;
+                let upright = is_line && to - from < 0.3;
                 // A line that leads to an arrow is known by its end, which touches nothing: a side goes on at both ends.
                 let leads = |l: usize| {
                     let at_tip = |v: &f64| *v > low - SLIP && *v < high + SLIP;
                     let mut both = points.iter();
                     dims.tips[i].iter().any(at_tip)
                         && !both.all(|p| touched(ground, strip, dims, l, *p))
+                        && !is_stroke(ground, strip, l)
                 };
                 if !(upright && line.is_some_and(leads)) {
                     out.ends[i].push(End { low, high, upright });

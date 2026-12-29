@@ -295,8 +295,12 @@ pub fn runs(path: &BezPath, transform: Affine) -> Vec<Run> {
     out
 }
 
-/// A filled shape: a thin box is a line, a shape of few corners is kept (an arrow head), the rest is left.
-pub fn filled(run: &Run, lines: &mut Vec<[Point; 2]>, fills: &mut Vec<Vec<Point>>) {
+/// A filled shape: a thin box is a line, a shape of few corners is kept (an arrow head). Gives the box of one with more.
+pub fn filled(
+    run: &Run,
+    lines: &mut Vec<[Point; 2]>,
+    fills: &mut Vec<Vec<Point>>,
+) -> Option<[f64; 4]> {
     let mut corners: Vec<Point> = Vec::new();
     for (i, p) in run.points.iter().enumerate() {
         if i == 0 || distance(*p, run.points[i - 1]) > 0.02 {
@@ -316,12 +320,22 @@ pub fn filled(run: &Run, lines: &mut Vec<[Point; 2]>, fills: &mut Vec<Vec<Point>
             } else {
                 [mid(a, b), mid(c, d)]
             });
-            return;
+            return None;
         }
     }
-    if (3..=60).contains(&corners.len()) {
+    if corners.len() > 60 {
+        let ends = |k: usize| {
+            let all = corners.iter().map(move |p| p[k]);
+            let low = all.clone().fold(f64::MAX, f64::min);
+            (low, all.fold(f64::MIN, f64::max))
+        };
+        let ((left, right), (top, bottom)) = (ends(0), ends(1));
+        return Some([left, top, right, bottom]);
+    }
+    if corners.len() >= 3 {
         fills.push(corners);
     }
+    None
 }
 
 /// The box of a shape that is no larger than a letter, 30 points.

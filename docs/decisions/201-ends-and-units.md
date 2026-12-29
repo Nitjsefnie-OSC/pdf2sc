@@ -1,6 +1,6 @@
 # 201: Other ends of a dimension line, and the unit from more words
 
-**Status:** proposed in the pull request that adds this file, for [#201](https://github.com/mkinney/pdf2sc/issues/201). It is about the Rust reader, which opens a PDF in SolidCraft. The page's own reader takes none of this; it only says more about a sheet with two units.
+**Status:** accepted, 2026-12-28, for [#201](https://github.com/mkinney/pdf2sc/issues/201). The coordinator took the open decision from the [owner's word on units](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8156376751), that a parameter that says the unit is enough: a unit may be taken from a sheet that gives each size in both units without a question, as long as the report and the page say which one was taken and the largest difference, and the person can choose the other. It is about the Rust reader, which opens a PDF in SolidCraft. The page's own reader takes none of this; it only says more about a sheet with two units.
 
 | What | Taken when | Else |
 |---|---|---|

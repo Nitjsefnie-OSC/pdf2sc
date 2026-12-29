@@ -33,6 +33,7 @@ Each size of a view, also one for reference, is compared with the lines that it 
 
 - **Flat parts from a picture, and outlines that go by angles** ([31](31-outline-to-part.md)): there a person answers each question on the page.
 - **The panel for a part in an open design:** it goes by the file of sizes.
+- **Rounds that their view shows only dashed** (#110): what speaks against it is looked for at the full lines.
 - **More than one hole about the middle,** such as a row or a circle of holes: the importer and the page ask for these as before.
 
 **What can go wrong.** A hole that is meant to be a little beside the middle, by less than 0.2 points of the paper, is put into it. A break in a view that no size spans looks like a shorter part, with another middle. That is why each is marked, and the finished part is compared with all lines of the drawing as before.

@@ -22,9 +22,9 @@ const step = (h, n) => h.run(`document.querySelector('[data-step="${n}"]').click
 const press = (h, unit) => h.run(`document.querySelector('[name="unit"][value="${unit}"]').click()`);
 // The work of a picture without the picture in it.
 const sizes = async (h) => {
-  await rm(join(h.out, "drawing.pdf2sc.json"), { force: true });
+  await rm(join(h.out, h.as()), { force: true });
   await h.click("save-sizes");
-  return JSON.parse(await h.downloaded("drawing.pdf2sc.json"));
+  return JSON.parse(await h.downloaded(h.as()));
 };
 const asked = (h) => h.run(`${h.id("ask")}.open`);
 // [the unit that is chosen, why, the largest size]
@@ -49,7 +49,7 @@ const byHand = async (h) => {
   await h.click("by-hand");
   await h.until(`${h.id("ask")}.open`);
   await h.click("ask-yes");
-  await h.says("Turn the drawing upright");
+  await h.says("Look at the unit and the scale."); // the scale stays, so nothing says to set it
 };
 const page = (words) => pages(1, `${LINE} BT /F1 8 Tf 350 40 Td (${words}) Tj ET`, FONT);
 
@@ -94,7 +94,7 @@ await test("the drawing names no unit", {}, async (h) => {
   const [unit, why, size] = await shown(h);
   assert.deepEqual([unit, why], ["mm", "Not on the drawing, please check."]);
   assert.equal(size, "Largest size: 200 mm wide (7.87 in)", "also when it is in doubt: it stands on the drawing");
-  assert.match(await h.text("reading-text"), /4 of 5 lengths agree with each other: the scale is set to fit them\. If that is wrong/);
+  assert.match(await h.text("reading-text"), /4 of 5 lengths \(all but [^)]+\) agree with each other: the scale is set to fit them\. If that is wrong/);
   assert.match(await h.text("scale-now"), /The scale is set/);
   await h.picture("not-named");
   // It is in sight without scrolling: the unit, why, and the size.
@@ -285,6 +285,7 @@ await test("the scale of the title block when the readings are put away", {}, as
   await press(h, "inch");
   assert.deepEqual([(await shown(h))[2], await whole()], ["", ["17", "inch"]]);
   // Also when an end of its line was moved, from 480 to 440 points: its number is still nobody's.
+  await h.click("change-scale");
   await (await h.dragTo([540, 200], [500, 200]))();
   assert.deepEqual([(await shown(h))[2], await whole()], ["", ["18", "inch"]]);
   await press(h, "mm");

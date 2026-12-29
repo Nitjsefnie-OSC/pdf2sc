@@ -6,7 +6,8 @@ import { angle, distance } from "./geometry.js";
 import { split } from "./read-limits.js";
 import { boxOf } from "./read-near.js";
 import { corners, middle } from "./read-texts.js";
-import { mayCount, together } from "./read-words.js";
+import { mayCount } from "./read-twice.js";
+import { together } from "./read-words.js";
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 const minus = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -63,7 +64,7 @@ function atLeader(r, path) {
 }
 
 // Lines of text right below each other are one callout: 3X Ø.089 over 4-40 UNC. Gives each run the run above it.
-function above(runs) {
+export function above(runs) {
   const up = new Map();
   const order = [...runs].sort((a, b) => b.y - a.y);
   for (const [i, low] of order.entries()) {
@@ -315,6 +316,7 @@ export function secondUnit(items, unit, near) {
       a1.look = true;
       a1.words = together(a1.words, other.r.text);
     }
+    a1.counted ||= b1.counted;
     main.own = corners(main.r);
     main.r = Object.assign(Object.create(null), main.r, box);
   }

@@ -21,17 +21,22 @@ SAID = {
     "01-plate": "only one view. How thick is it?",
     "02-bracket": "a place without a size (the front view, about 4 in from its upper end)",
     "03-shaft": "a diameter without a size (about 1.75 in wide in the side view)",
-    "04-tolerances": "an angle (angle_1 (90 deg))",
-    "05-angles": "an angle (angle_1 (135 deg))",
+    "04-tolerances": "views that do not line up with one front view",
+    "05-angles": "views that do not line up with one front view",
     "06-turned": "a diameter without a size (about 18 mm wide in the side view)",
     "07-printed-smaller": "only one view. How thick is it?",
     "08-details": "views that do not line up with one front view",
     "09-lying": "only one view. How thick is it?",
     "10-two-units": "only one view. How thick is it?",
     "11-no-scale": "only one view. How thick is it?",
-    "12-crowded": "sizes that do not add up",
+    "12-crowded": "sizes that add up only nearly",
     "13-apart": "only one view. How thick is it?",
     "14-words": "views that do not line up with one front view",
+    "16-sign-apart": "only one view. How thick is it?",
+    "17-letter-for-sign": "only one view. How thick is it?",
+    "18-both-units": "only one view. How thick is it?",
+    "19-parts-list": "only one view. How thick is it?",
+    "20-small-fractions": "a thread that is not in the table of tap drills",
 }
 
 
@@ -52,7 +57,7 @@ def shaft(file):
 def main(package, page, pdfjs, scratch):
     scratch = pathlib.Path(scratch).resolve()
     drawings = sorted((HERE.parents[1] / "tests/drawings").glob("*.pdf"))
-    assert [d.stem for d in drawings] == [*sorted(SAID), "15-shop-sheet"]
+    assert [d.stem for d in drawings] == sorted([*SAID, "15-shop-sheet"])
     subprocess.run(["node", str(HERE / "pagefile.mjs"), page, pdfjs, str(scratch / "files"), *map(str, drawings)], check=True, stdout=subprocess.DEVNULL)
     (scratch / "host").mkdir()
     host = Host("solidcraft-cli", pathlib.Path(package).resolve(), scratch / "host")

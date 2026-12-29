@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chunk, png } from "./files.mjs";
-import { AVIF, bmp, frame, gif } from "./made-pictures.mjs";
+import * as more from "./made-more.mjs";
+import { AVIF, bmp, box, frame, gif } from "./made-pictures.mjs";
 import * as photos from "./photos.mjs";
 
 const { onlyPicture } = await import(pathToFileURL(resolve(process.argv[2], "only-picture.js")));
@@ -64,6 +65,28 @@ const two = gif(W, H, 2);
 assert.equal(clean("gif", photos.gifPhoto(two)).length, two.length + 19, "only how often it repeats came with it");
 assert.deepEqual(clean("gif", two), two);
 assert.deepEqual(clean("bmp", bmp(W, H)), bmp(W, H));
+for (const how of more.BMPS) {
+  const [neat, notes] = [more.bmp(how), more.bmp({ ...how, notes: true })];
+  assert.deepEqual(clean("bmp", neat), neat, `a neat BMP stays as it is: ${JSON.stringify(how)}`);
+  assert.ok(notes.includes("PLACE"));
+  const out = clean("bmp", notes);
+  assert.ok(!out.includes("PLAC"));
+  if (how.space !== undefined) assert.ok(out.includes("acsp"), "its color profile stays");
+  assert.deepEqual(out, neat, `only the picture stays: ${JSON.stringify(how)}`);
+}
+// A name of a file as the color profile, and a table that is shorter than it says.
+const linked = more.bmp({ size: 124, space: 0x4c494e4b, notes: true });
+assert.deepEqual(clean("bmp", linked), more.bmp({ size: 124 }));
+const short = more.bmp({ bits: 8 });
+short.writeUInt32LE(14 + 40 + 8, 10);
+assert.equal(clean("bmp", Buffer.concat([short.subarray(0, 62), short.subarray(14 + 40 + 1024)])).length, short.length);
+const refused = (kind, b, why) => assert.throws(() => onlyPicture(kind, new Uint8Array(b)), /cannot leave out/, why);
+const runs = more.bmp({ bits: 8, way: 1 });
+refused("bmp", runs.subarray(0, -40), "runs without an end");
+const jpegInside = more.bmp();
+jpegInside.writeUInt32LE(4, 30);
+refused("bmp", jpegInside, "another kind of file inside");
+refused("tiff", Buffer.from("II*\0"), "a kind that is not known");
 
 // AVIF and HEIC: nothing moves, and what is no picture becomes empty.
 assert.deepEqual(clean("avif", AVIF), AVIF);
@@ -75,8 +98,36 @@ for (const kind of ["avif", "heic"]) {
   assert.ok(out.includes("irot\x01"), "which way is up");
   assert.ok(out.includes(photos.small(6)));
 }
+// As phones and programs write them, with more than one item, in both kinds.
+for (const kind of ["avif", "heic"]) {
+  const zero = (b, ...places) => places.reduce((x, [from, to]) => x.fill(0, from, to), Buffer.from(b));
+  const count = (b, what) => b.toString("latin1").split(what.toString("latin1")).length - 1;
+  for (const items of [more.clear(kind), more.bright(kind), more.phone(kind).slice(0, 4)]) {
+    const neat = more.heif(kind, items, items.length === 4 ? 3 : 1);
+    assert.deepEqual(clean(kind, neat), neat, "without notes it stays as it is, byte by byte");
+    const loose = more.heif(kind, items, items.length === 4 ? 3 : 1, { loose: true });
+    const out = clean(kind, loose);
+    for (const { data } of items) assert.equal(count(out, data), count(loose, data), "each picture stays at its place");
+  }
+  const neat = more.heif(kind, more.phone(kind), 3);
+  const [exif, xmp] = [neat.indexOf("MM\0*") - 4, neat.indexOf("<x:xmpmeta")];
+  const left = zero(neat, [exif, neat.length]);
+  photos.small(1).copy(left, exif + 4);
+  assert.ok(xmp > exif);
+  assert.deepEqual(clean(kind, neat), left, "only Exif and XMP go");
+  const out = clean(kind, more.heif(kind, more.phone(kind, true), 3, { loose: true }));
+  assert.equal(count(out, photos.PIXELS), 3, "two tiles and the small preview");
+
+  // A film: its frames are named elsewhere than the still picture.
+  for (const loose of [false, true]) assert.equal(count(clean(kind, more.moving(kind, loose)), photos.PIXELS), 4, "the picture and three frames");
+  // Another picture that has nothing to do with the main one is not shown, so it does not come along.
+  const other = Buffer.alloc(40, 9);
+  assert.equal(count(clean(kind, more.heif(kind, [...more.clear(kind), { type: more.own(kind), data: other }], 1)), other), 0);
+  refused(kind, more.heif(kind, more.phone(kind, true), 7), "the main picture is a note");
+  refused(kind, Buffer.concat([neat, box("moof", 0)]), "a film in pieces");
+}
 // Cut short anywhere, each kind ends with the picture or with a clear message, never with another error.
-const all = { jpeg: photos.jpeg(plain, 6), png: photos.pngPhoto(still, 6), webp: photos.webp(lossy, 6, W, H), gif: photos.gifPhoto(two), avif: photos.heif() };
+const all = { jpeg: photos.jpeg(plain, 6), png: photos.pngPhoto(still, 6), webp: photos.webp(lossy, 6, W, H), gif: photos.gifPhoto(two), avif: photos.heif(), heic: more.moving("heic"), bmp: more.bmp({ bits: 4, way: 2 }) };
 for (const [kind, b] of Object.entries(all)) {
   for (let cut = 14; cut < b.length; cut += 1) {
     try {

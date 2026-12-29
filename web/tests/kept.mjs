@@ -30,7 +30,7 @@ const CASES = [
   ["60", [["+0.2/-0.1", 20, 0]], L, { value: 60, tolerance: [0.2, -0.1], says: /\+0\.2\/-0\.1/ }],
   ["Ø20", [["±0.05", 30, 0]], H, { value: 20, tolerance: [0.05, -0.05], says: /±0\.05/ }],
   ["60 ±0.1", [["±0.2", 60, 0]], L, { value: 60, tolerance: [0.1, -0.1], says: /±0\.2/ }],
-  ["60", [["+0.2", 20, 0]], L, { value: 60, tolerance: null, says: /\+0\.2/ }],
+  ["60", [["+0.2", 20, 0]], L, { value: 60, tolerance: [0.2, 0], says: /\+0\.2/ }],
   // A fit, a word, a count that stands apart.
   ["Ø20", [["H7", 27, 0]], H, { value: 20, says: /H7/ }],
   ["60", [["TYP", 20, 0]], L, { value: 60, says: /TYP/ }],
@@ -65,7 +65,7 @@ const CASES = [
   ["60", [["M6", 18, 0]], L, { value: 60, more: 1, together: true }],
   ["R10", [], H, { value: 10, together: true }],
   ["Ø20 MM STOCK", [], H, { value: 20, says: /STOCK/ }],
-  ["60 +0.1", [], L, { value: 60, says: /\+0\.1/ }],
+  ["60 +0.1", [], L, { value: 60, tolerance: [0.1, 0], says: /\+0\.1/ }],
   // Two words or more in one text beside the size (review of 538da831, 1): no pattern has to know them.
   ...["±0.1 TYP", "±0.1 MAX", "±0.1 (2X)", "+0.1/-0.2 TYP", "TOL 0.1", "2 PL", "SEE NOTE 3"].map((t) => ["60", [[t, 19, 0]], L, { value: 60, holds: t }]),
   ...["H7/g6", "H7 (+0.021 0)", "+0.021/0 TYP", "4X THRU", "ON 60 B.C.", "4 HOLES EQ SP"].flatMap((t) => [["Ø20", [[t, 27, 0]], H, { value: 20, holds: t }], ["Ø20", [[t, 0, 12]], H, { value: 20, holds: t }]]),
@@ -74,7 +74,7 @@ const CASES = [
   ["Ø20 +0.021/0", [], H, { value: 20, tolerance: [0.021, 0], together: true }],
   ["Ø20 0/-0.013", [], H, { value: 20, tolerance: [0, -0.013], together: true }],
   ["60 0 -0.1", [], L, { value: 60, tolerance: [0, -0.1], together: true }],
-  ["60 -0.1", [], L, { value: 60, says: /-0\.1/ }],
+  ["60 -0.1", [], L, { value: 60, tolerance: [0, -0.1], says: /-0\.1/ }],
   // A number that can say something about the size beside it.
   ["Ø20", [["3", 2, -13]], H, { value: 20, more: 1, holds: "3" }],
   ["Ø20 R", [], H, { value: 20, says: /radius/ }],

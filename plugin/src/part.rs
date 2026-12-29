@@ -5,6 +5,7 @@ use crate::build::Stop;
 use crate::build::advice::why;
 use crate::build::plan::Plan;
 use crate::build::sheet::{Marked, Sheet};
+use crate::build::sides::READ;
 use crate::kept::Kept;
 use crate::measure::tidy;
 use crate::row::Row;
@@ -44,14 +45,18 @@ pub fn sizes(n: usize) -> String {
     format!("{n} {}", if n == 1 { "size" } else { "sizes" })
 }
 
+/// The sizes that the part needs and that wait for a tick or cannot get one.
+pub fn waiting(plan: &Plan, rows: &[Row]) -> Vec<usize> {
+    let waits = |i: &usize| rows.get(*i).is_some_and(|r| !r.ticked && !r.settled);
+    plan.sizes.iter().copied().filter(waits).collect()
+}
+
 /// Why the part cannot be built now, though its plan is right: a size is not ticked and not in the design
 /// as the drawing has it.
 pub fn ready(plan: &Plan, rows: &[Row]) -> Result<(), String> {
-    let open: Vec<&Row> = plan
-        .sizes
-        .iter()
-        .filter_map(|i| rows.get(*i))
-        .filter(|r| !r.ticked && !r.settled)
+    let open: Vec<&Row> = waiting(plan, rows)
+        .into_iter()
+        .filter_map(|i| rows.get(i))
         .collect();
     let Some(first) = open.first() else {
         return Ok(());
@@ -152,21 +157,24 @@ pub fn sheet(kept: &Kept, plan: &Plan, design: &[crate::design::Parameter]) -> S
             found::Found::Ours(p) | found::Found::Maybe(p) => p.value,
             _ => None,
         };
-        if let (Marked::Round(_, radius, ..), Some(value)) = (mark, value) {
+        if let (Marked::Round(_, radius, ..) | Marked::Side(_, radius, _), Some(value)) =
+            (mark, value)
+        {
             *radius = value / 2.0;
         }
     }
     out
 }
 
-/// `120 x 80 x 10 mm` and the volume, from the one body of `inspect.measure`.
+/// `120 x 80 x 10 mm`, from left to right, up and from front to back, and the volume, from the one body of `inspect.measure`.
 fn measure(body: &Value) -> Option<String> {
     let end = |k: &str| -> Option<Vec<f64>> {
         let all = body.get("bbox")?.get(k)?.as_array()?;
         all.iter().map(Value::as_f64).collect()
     };
     let (low, high) = (end("min")?, end("max")?);
-    let long: Vec<String> = low.iter().zip(&high).map(|(a, b)| tidy(b - a, 3)).collect();
+    let side = |k: usize| Some(tidy(high.get(k)? - low.get(k)?, 3));
+    let long = READ.into_iter().map(side).collect::<Option<Vec<_>>>()?;
     let volume = body.get("volume_mm3")?.as_f64().filter(|v| *v > 0.0)?;
     Some(format!(
         "{} mm, {} cm³",
@@ -201,14 +209,28 @@ pub fn result(
     let left = plan.sizes.iter().filter(|i| !compared.contains(i));
     let left: Vec<String> = left.map(|i| called(rows, *i)).collect();
     out += &format!(
-        " Measured afterwards: {} compared by number and right, and each view looks like the drawing",
-        sizes(compared.len())
+        " Measured afterwards: {} compared by number and right, {}",
+        sizes(compared.len()),
+        if plan.otherwise.is_empty() {
+            "and each view looks like the drawing".into()
+        } else {
+            let all: Vec<String> = plan.otherwise.iter().map(|i| called(rows, *i)).collect();
+            format!(
+                "but the drawing shows {} in another size: look whether the number was read right",
+                all.join(", ")
+            )
+        }
     );
     out += &if plan.over.is_empty() {
         ".".into()
     } else {
         let over = plan.over.join("; ");
-        format!(", but for what was passed over: {over}. Look at them on the drawing.")
+        let but = if plan.otherwise.is_empty() {
+            ", but for what was"
+        } else {
+            ". Also"
+        };
+        format!("{but} passed over: {over}. Look at them on the drawing.")
     };
     if !plan.assumed.is_empty() {
         out += &format!(" {}", plan.told(&|i| called(rows, i))[1]);

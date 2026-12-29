@@ -12,8 +12,19 @@ const SHARE = 0.02; // of the value: what a print or a scan is stretched
 export const HAND = 0.002; // of the page's longer side: how well a hand sets a point
 // The text reader takes its points from the lines of a CAD program, which are exact (docs/decisions/6-read-cad-pdf.md).
 export const READER = "pdf2sc text reader";
-const SCANNED = "pdf2sc scan reader"; // its sizes are not sure by any number
+const SCANNED = "pdf2sc scan reader"; // its sizes are sure only when their line settles them (scan.js); all others stay below SURE
 export const fromScan = ({ read_by: by }) => by?.who === "reader" && Boolean(by.name?.startsWith(SCANNED));
+// A size that no text gives, as the person let the page take it (make-ask.js). The name is that of plugin/src/assume.rs.
+export const MEASURED = "measured from the lines";
+// The sentence of the rules about such a size: what the lines measure, and what was taken for it. By the key of the size, and
+// only as long as its number is that one. The file of the work has no place for it: opened again, it says only that it was measured.
+const measuredAs = new Map();
+export const keepMeasured = ({ key, value, unit }, whole) => measuredAs.set(key, { value, unit, whole });
+export function ofMeasured({ key, value, unit }) {
+  const said = measuredAs.get(key);
+  return said && said.value === value && said.unit === unit ? said.whole : "No text gives this size, it was measured from the lines.";
+}
+const inside = (sentence) => `${sentence[0].toLowerCase()}${sentence.slice(1).replace(/\.$/, "")}`;
 const SURE = 0.8; // below this a reading is in doubt
 const DRAWN = { share: 0.01, points: 1.2 };
 
@@ -60,7 +71,7 @@ export function flags(d, drawing) {
   if (!d.confirmed && d.kind !== "note" && !d.points.length && d.value !== null) out.push({ flag: "unjoined", sign: "!", text: "Not joined to a line of the drawing" });
   const read = d.read_by.who === "reader" && !d.confirmed && d.confidence !== null; // then its own number says how sure it is
   if (d.doubtful && !read) out.push({ flag: "doubtful", sign: "?", text: "Not sure" });
-  if (!d.confirmed && !fromScan(d)) out.push({ flag: "unconfirmed", sign: "i", text: read ? `Read by a program, ${Math.round(100 * d.confidence)} % sure, not confirmed` : d.read_by.who === "person" ? "Not confirmed" : `Read by ${d.read_by.name ?? "a program"}, not confirmed` });
+  if (!d.confirmed && !(fromScan(d) && !(d.confidence >= SURE))) out.push({ flag: "unconfirmed", sign: "i", text: read ? `Read by a program, ${Math.round(100 * d.confidence)} % sure, not confirmed` : d.read_by.who === "person" ? "Not confirmed" : d.read_by.name === MEASURED ? "Measured from the lines, not confirmed" : `Read by ${d.read_by.name ?? "a program"}, not confirmed` });
   if (agrees(d, drawing) === false) {
     out.push({ flag: "differs", sign: "≠", text: `Does not fit: measures ${plain(measure(d, drawing), 2)}${unitSign(d.unit)}` });
   }
@@ -69,7 +80,7 @@ export function flags(d, drawing) {
     out.push({ flag: "differs", sign: "≠", text: `Does not fit: the text says ${d.text}, the value is ${plain(d.value)}${unitSign(d.unit)}` });
   }
   // One line for a scan: that it is one, and that this alone is a doubt. What does not fit stands before it.
-  if (!d.confirmed && fromScan(d)) out.push({ flag: "unsure", sign: "?", text: "Read from a scan, not confirmed: compare it with the picture" });
+  if (!d.confirmed && fromScan(d) && !(d.confidence >= SURE)) out.push({ flag: "unsure", sign: "?", text: "Read from a scan, not confirmed: compare it with the picture" });
   if (d.corrected_from) {
     const { text, value } = d.corrected_from;
     out.push({ flag: "corrected", sign: "✎", text: text === d.text && value === d.value ? "Corrected: its tolerance, how many times, or what stands beside it" : `Corrected, was ${text ?? "without a value"}` });
@@ -95,7 +106,8 @@ export function doubt(d, drawing, reading) {
   if (reading?.asks?.has(d)) return { flag: "unsure", sign: "?", text: "Not sure: the page now reads something else here" };
   if (own || d.confirmed) return own ?? null;
   const size = d.kind !== "note";
-  const why = d.read_by.who === "person" ? "you marked it, but nobody has confirmed it on this drawing"
+  const why = d.read_by.name === MEASURED ? inside(ofMeasured(d))
+    : d.read_by.who === "person" ? "you marked it, but nobody has confirmed it on this drawing"
     : d.doubtful || !(d.confidence >= SURE) ? "it is hard to read, or something speaks against it"
     : d.other_readings.length ? "it can be read in more than one way"
     : size && [d.words, d.name].some((w) => w && !HARMLESS.test(w)) ? "what stands beside it can change what it means"
@@ -119,15 +131,27 @@ export function told(d, drawing, reading) {
   return [...(why?.flag === "unsure" && !all.some(({ text }) => text === why.text) ? [why] : []), ...all];
 }
 
+// Whether the marks say this number: as it is rounded in the text, or nearly so. What is farther off and still within the margin can
+// be a slip of the hand or a wrong number, and nobody but the person can tell (#148).
+const NEARLY = 0.005; // of the value
+function saysTheSame({ kind, text, value }, m) {
+  const digits = /[.,](\d+)/.exec(text ?? "")?.[1].length ?? 0;
+  const rounded = /[/\u2044]/.test(text ?? "") ? 0 : 0.5 * 10 ** -digits; // a fraction is exact
+  const off = Math.min(Math.abs(m - value), kind === "angle" ? Math.abs(360 - m - value) : Infinity);
+  return off <= Math.max(rounded, NEARLY * value) + 1e-9;
+}
+
 // The sentence under the value field while the person types.
 export function compare(d, drawing) {
   if (d.kind === "note") return null;
   if (d.points.length === 0) return { text: "This size has no place on the drawing." };
   const m = measure(d, drawing);
   if (m === null) return { text: "Not measured: the scale is not set (step 1)." };
-  const measured = `Your marks measure ${plain(m, 2)}${unitSign(d.kind === "angle" ? "degree" : drawing.unit)}.`;
+  const sign = unitSign(d.kind === "angle" ? "degree" : drawing.unit);
+  const measured = `Your marks measure ${plain(m, 2)}${sign}.`;
   if (d.value === null) return { text: measured };
-  if (agrees(d, drawing)) return { text: `${measured} That fits.`, good: true };
+  if (agrees(d, drawing)) return saysTheSame(d, m) ? { text: `${measured} That fits.`, good: true }
+    : { text: `${measured} That is near ${plain(d.value)}${sign}, but not the same: compare the number with the drawing. If it is right, the marks are a little off, and the number counts.` };
   return {
     text: `${measured} That does not fit ${plain(d.value)}. Look again at the number, at your marks and at the scale. Some old drawings are not drawn to scale; then the number counts.`,
     bad: true,

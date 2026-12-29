@@ -18,7 +18,7 @@ Other sources: `roundtrip.py <STEP files or folders>` takes any file, and `own_p
 
 A journal knows by which programs, reader and SolidCraft it was made. After a change of any of them it is refused: take a new `--out`, or for another reader or builder on the same sheets a new `--as NAME`.
 
-Tests: `test_roundtrip.py`, `test_whole.py`, `test_smooth.py`, `test_same.py`, `test_another.py`, `test_evidence.py`, and `test_precision.py`: from the text on a made-up sheet to the measured part and its tolerances.
+Tests: `test_roundtrip.py`, `test_whole.py`, `test_smooth.py`, `test_same.py`, `test_another.py`, `test_evidence.py`, `test_small_views.py`, `test_example.py`: the example of the web page, from the first press to the measured part, and `test_precision.py`: from the text on a made-up sheet to the measured part and its tolerances. `test_follows.py` and `test_parts.py` give made-up files of the page to the plugin, and compare volume and box with school arithmetic.
 
 ## The way of a part
 
@@ -32,14 +32,14 @@ Tests: `test_roundtrip.py`, `test_whole.py`, `test_smooth.py`, `test_same.py`, `
 | check | `fixed.py` | do the texts on the sheet alone fix the part? If not, it is left out |
 | read | `read.mjs` | the page's own reader on the PDF, and the lines by their kind: width, and whole, dashed or a chain |
 | score | `score.py` | sizes read against sizes set |
-| build | `linework.py`, `places.py`, `corners.py`, `windows.py`, `rebuild.py`, `explain.py` | plates, stepped blocks with holes and windows, and turned parts from the reading, or "not built" with the reason |
+| build | `linework.py`, `places.py`, `corners.py`, `windows.py`, `left_over.py`, `closed.py`, `rebuild.py`, `explain.py` | plates, stepped blocks with holes and windows, and turned parts from the reading, or "not built" with the reason |
 | look again | `looks.py` | draws the built part in the views of the sheet: a line that is left over or missing, or a size that is not there, ends with "not built" and is named |
 | compare | `bodies.py` | volume, box, the place of each hole, and both bodies laid on each other |
 | count | `tables.py` | for parts and for families, and the causes of what went wrong |
 
 If the part is not the same, it is built once more from the sizes as they were set. What fails then too is the builder's fault, not the reader's.
 
-`random_parts.py <folder> 2000` makes parts by chance, as many as wanted, each from its number alone: with equal and nearly equal sizes, symmetric and not quite, with thin walls and with holes that end in other holes. `aligned_parts.py <folder> 600` makes blocks whose steps, windows, pockets and holes all lie on one coarse grid, so that their lines fall on each other. Both are for finding another part that comes out without a word.
+`random_parts.py <folder> 2000` makes parts by chance, as many as wanted, each from its number alone: with equal and nearly equal sizes, symmetric and not quite, with thin walls and with holes that end in other holes. `aligned_parts.py <folder> 600` makes blocks whose steps, windows, pockets and holes all lie on one coarse grid, so that their lines fall on each other. Both are for finding another part that comes out without a word. `small_parts.py <folder>` makes 40 bars whose end view is small on the sheet, down to 1 mm on the part.
 
 "Not compared" means that SolidCraft could not measure what only one of the two bodies has. Such a part is neither the same nor another one, and stands in a column of its own.
 
@@ -56,14 +56,30 @@ python3 tools/roundtrip/by_plugin.py <package folder> target/run target/files --
 
 The plugin has the same rules, written again in Rust (`plugin/src/build`). A rule that changes here changes there.
 
-
 - What was built has to look like the drawing in every view: each line at its place and in its length, seen on seen and hidden on hidden. A middle line counts only along its own round. A turned part with a bore is looked at as the section that its sheet shows.
 - Each size that was read has to be there on the built part, and a count has to fit the rounds of the view.
 - Two outlines that are no plain boxes need a view of the third direction.
+- A side that no view shows is "not built", unless a line of the drawing would be another one for a slanted or round side: a step, or walls of a hole or a window that reach both faces.
+- A small group of lines that lines up with a view is a view. A small closed shape that lines up with none is "not built", and so is one in other kinds of lines that lines up with a view, whatever edges are inside of it, and a dashed or a middle line that goes on beyond its view without a reason.
 - A window goes through only when lines of its own say so. When they could belong to something else, it is "not built".
 - Every size comes from a number that was read. The scale of the paper is never used for a size.
-- Nothing is left away in silence. A line, a dashed line, a round or a diameter that it cannot explain ends with "not built".
+- Nothing is left away in silence. The plugin also names a closed shape in other kinds of lines that lines up with no view, and lines beside the views that close nothing. A line, a dashed line, a round, a diameter, a length or a depth that it cannot explain ends with "not built". [Which, and why](../../docs/decisions/78-nothing-left-out.md).
 - It takes the projection from the sheet, and builds nothing if the sheet does not name it.
+
+## Free drawings with their models
+
+Twelve drawings that nobody made for this test, each with a 3D model of the same part, from four sources that let everybody copy them (#115). [free-sheets.json](free-sheets.json) has the source, the licence with the words that say so, the sums, and the volume and the box of the model.
+
+```sh
+sh plugin/importer/package.sh target/pdf2sc-open
+python3 tools/roundtrip/free_sheets.py target/pdf2sc-open target/free-sheets
+```
+
+It fetches the files once, checks them by their sums, measures each model, opens each drawing as SolidCraft does, without an answer, and prints for each: right, refused with the reason, wrong with sizes to check, or wrong without a mark. Only the last one ends with an error. Right means the volume within 0.1 %, the box within 0.05 mm, and the same holes: each as wide, as deep, at the same place and from the same side within 0.05 mm, with its counterbore or countersink, in one of the 24 ways in which the box can lie.
+
+**What it does not see:** a difference of less than 0.1 % of the volume in what SolidCraft does not count as a round hole: a slot, a window, a pocket, a tapered hole, a rounded edge, or one of these at another place, also when the volume is the same; so also a mirrored part whose holes lie the same way in the mirror. "Wrong with sizes to check" says only that some size is marked, not that the marked one is the wrong one.
+
+**On 2026-12-29: 0 of 12 come out right, 12 are refused, none is wrong.** Five have their numbers drawn as lines, and some do not give each size: a strip whose holes have no place, a sheet that begins with a page of pictures. So 12 of 12 is not the goal. [Why these, and which ones were not taken](../../docs/decisions/115-free-sheets.md).
 
 ## Limits
 

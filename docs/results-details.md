@@ -1,6 +1,6 @@
 # The round trip in detail: the rounds before, the causes, private parts
 
-**What holds now stands in [results.md](results.md).** This page keeps the earlier runs. All of its numbers are those of the programs of `07c9fac` and, unless a row says otherwise, of the reader of `2650b57`; only the [second pass over the private parts](#private-parts-second-pass) is newer. That reader is an early state of [#22](https://github.com/mkinney/pdf2sc/pull/22) that never was on the page.
+**What holds now stands in [results.md](results.md).** This page keeps the earlier runs. All of its numbers are those of the programs of `07c9fac` and, unless a row says otherwise, of the reader of `2650b57`; only the [second pass over the private parts](#private-parts-second-pass) and the count for [#99](https://github.com/mkinney/pdf2sc/issues/99) are newer. That reader is an early state of [#22](https://github.com/mkinney/pdf2sc/pull/22) that never was on the page.
 
 STEP file → drawing (PDF) → the page's reader → sizes → part → compared with the STEP file. The reader and the builder see **only the PDF**. How it works and how to repeat it: [tools/roundtrip](../tools/roundtrip/README.md). The rules: [decision file](decisions/8-round-trip.md). The first trial, with 100 parts: [round-trip.md](round-trip.md).
 
@@ -55,7 +55,7 @@ Simple: one closed body of flat faces and cylinders, at most 60 faces, each shap
 
 Of the simple ones, 1146 were worked on (93 families, some of them in both groups) and 271 set aside: 233 are known shapes in other sizes, 38 are 20 whole families that nobody has worked on.
 
-A simple part still gets no drawing when its sheet would not fix it. In the last round that was 31 of 1146: a detail too small for the paper (7), a face slanted in two directions (7), 4 each for a size that no view can carry, too many sizes for one side of a view, and a rounding that ends aslant at both ends, and 5 for three rarer reasons.
+A simple part still gets no drawing when its sheet would not fix it. In the last round that was 31 of 1146: a detail too small for the paper (7), a face slanted in two directions (7), 4 each for a size that no view can carry, too many sizes for one side of a view, and a rounding that ends aslant at both ends, and 5 for three rarer reasons. With the programs of `3a19801`, a size that no view can carry stops 4 of all 1417 ([#99](https://github.com/mkinney/pdf2sc/issues/99)). In 2 of them two places lie less than 0.002 mm apart, and each view draws them as one line: a step of 0.001 mm on a memory card, and the middles of a retaining ring. They are now left out as "a step or an offset too small to be seen". The other 2 are pipe tees with nothing else within 5 mm of the place that has no size.
 
 ## The rounds
 
@@ -151,6 +151,7 @@ What is different from the first pass:
 
 - **One part came out as another part, without a word.** The likely cause is known and not mended, see [results.md](results.md#what-may-still-go-wrong).
 - **115 of 221477 sizes were wrong or joined to another line and still offered as fitting**, about 1 in 1900. In the first pass it was 10 of 49138, about 1 in 4900, on fewer kinds of files.
+  One cause was found with made-up sheets (#78): a number between two equally long places on one line, of which only one has a number. On 2800 crowded made-up sheets, 3 of 29852 sizes that were offered as fitting stood at the wrong line, all for this cause. Now none of 29827 does, and 22 right ones ask for a look. Whether it explains all 115 is not known: the private parts were not read again.
 - The last row is the fairest score: what is set aside was fixed by the rule before the first sheet, and no reader or program was changed because of these files. The other files that are set aside had been read once before, by older programs.
 - **The files are not independent.** More than twenty seem to hold the same assembly, going by their names and counts of bodies. Of the 14125 drawings, 8440 differ in their faces and sizes.
 - 8298 of the 22423 sheets tried gave no drawing: for 6658 the ten minutes of their file were over (30 files), 1296 have no size that a view can carry, 214 have a flat face whose direction SolidCraft does not give, and 130 have rarer reasons.

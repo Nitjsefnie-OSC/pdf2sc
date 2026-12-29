@@ -4,17 +4,22 @@ A PDF from a CAD program holds its text with places and its lines as lines. The 
 
 Everything that is read is a **proposal**. Only a person confirms.
 
+These rules also stand in a Rust library ([what it finds](decisions/167-sizes-in-rust.md)). The page still uses its JavaScript.
+
 ## What it looks for
 
 | On the drawing | Read as |
 |---|---|
-| `120`, `12,5`, `.375`, `3 7/16`, a fraction with its bar | length |
-| `Ø9`, `9 DIA`, a drawn Ø | diameter |
+| `120`, `12,5`, `.375`, `3 7/16`, a fraction with its bar, as one letter (`1½`), or in small digits with a slanted line | length |
+| `Ø9`, `9 DIA`, a drawn Ø | diameter; the Ø can stand up to two letter heights before its number, with nothing between |
+| `n9`, as a file says it whose font has the sign Ø at the letter n | diameter, and the page says why. When it does not fit a circle, it asks for a look. A whole number so with another number near it, `30 n6`, is a fit, also with its limits, `n6 (+0.028/+0.015)`. Both limits of such a fit are more than 0, so `n20 ±0.1` and `n20 +0.1 0` are diameters |
 | `R5` | radius |
 | `45°`, `36° 52'` | angle |
 | `4X Ø9`, `4 x 9` | the same size four times |
 | `±0.1`, `+0.1` over `-0.05`, `+0.021 0` | tolerance |
 | `.500 -.001` with `+.002` right above its end, or the size on the upper row | the tolerance, as when the size stands between the two rows. A `0` or `.000` in such a place is never a size of its own |
+| `1.21-.02`, `Ø.750+.001` | the size with one limit; the page takes 0 for the other one and says so. In inches, with as many digits in both numbers, it asks for no look because of that; else it does ([decision](decisions/141-one-sided-tolerances.md)). `1.01-1.03` is no such tolerance and stays in doubt |
+| `.01+.01 X 45°` | a chamfer with its tolerance: the size is .01. Its angle stays beside it as words, so it asks for a look |
 | `25.00` over `24.98` | the upper limit, and the lower one as its tolerance; the page says so, and that the part is built with the upper one |
 | `(40)`, `40 REF` | only for reference; never confirmed together with others |
 | `(40)` whose brackets are drawn as curves | the same: only for reference. They can be as high as the number or as both its limits. When only one of the two brackets is found, when they stand at the row of a limit only, or when both stand farther away than 0.8 letter heights (up to 2.8), the size asks for a look |
@@ -23,9 +28,12 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `10 x 60` | ten times 60, in doubt: it can also be 10 by 60 |
 | `2X 60` at its dimension line | two times 60, without a doubt when the sheet shows it, see [below](#a-count-before-a-length) |
 | `5.00 [127.0]`, `5.00 (127.0)` | the size in the drawing's unit; the other one is told beside it |
+| `0.63in [15.9mm]`, `0.63in (15.9mm)` | the number in the drawing's unit, 15.9 on a drawing in millimeters; the other one is told beside it. When the two are not the same size, each rounded to its last digit, or are more than 1 % apart, it asks for a look |
 | `51 (2)`, `76 (3)` | the size, in doubt: a whole number in round brackets can be a count. It asks for a look and keeps `(2)` as its words |
 | `M20 x 1.5`, `2 x 45°`, a depth | a note |
+| `↧12` or `↧12 ±0.1` at a dimension line of its own, as in a section | the length of that line, with its limits; the page says that it was written as a depth. In the callout of a hole a depth stays its note |
 | `3/8-16 threads 5x`, `4X 1/4-20 UNC`, `1/4 NPT 2X` | a thread, as a note with its count. A count that is not clear, as in `4X 3/8-16 UNC 2 PLACES`, `2X 4X M6`, `3/8-16 THREADS, 5 REQD` or `3/8-16 threads five`, asks for a look |
+| `M6 X 1 - 6H` and `4 PLCS` in the row below, also below `2 X 45°` | one note with this count, when no other number is as near. Only the Rust library does this |
 | `G 1/2-14 HOLES`, `M12-2 HOLES` | a thread, once: the number behind the dash can be its pitch or a count, so it asks for a look |
 | `TAPPED 10-32 UNF DRILL .159`, `1/4-20 UNC COUNTERBORE .5` | a thread. The drill or counterbore behind it is not read as a size, so it asks for a look |
 | `10-32 THREADS`, `10 - 32 TAP`, `20 - 25 THREADED` | a thread that can also be a range, so it asks for a look; with spaces around the line only a usual pair is one, and `20 - 25` is a length of 20, in doubt |
@@ -34,17 +42,19 @@ Everything that is read is a **proposal**. Only a person confirms.
 | `.375 DRILL`, `REAMED .375 THRU`, `BORE .875`, `REAMED` over `.375` | a diameter, because of the word. It always asks for a look. Not for a rod, a depth or a count, as in `DRILL ROD` or `DRILL 4 HOLES`. What stands before and behind the word is never one number: `2 DRILL 3/8` is not 2 3/8 |
 | `0.8` over `.03` on a drawing in mm | 0.8, with its rounded inches; it asks for a look |
 | `1.25 THREAD LENGTH`, `5/16 TAP DRILL` | the size, in doubt: without a pitch it is no thread |
-| `1.` `2.` `3.` below each other, each with words behind it | a list of notes: no number in it is a size. What stands at a dimension line, a circle or a leader of its own stays a size, and the list ends there |
+| `1.` `2.` `3.` below or above each other, each with words behind it | a list of notes: no number in it is a size. What stands at a dimension line, a circle or a leader of its own stays a size, and the list ends there |
 
 A sign that is drawn as lines is known by its shape, also when its round comes as many short strokes, or when each stroke is drawn twice. A round of short strokes with a flat, as the end of a D-shaped shaft, stays a round with a flat. When the page cannot tell what is drawn before a number, the size asks for a look.
 
 The pairs that are threads without UNC, UNF or UNEF, from 0-80 to 12-32, are those of the [Unified Thread Standard](https://en.wikipedia.org/wiki/Unified_Thread_Standard) (section Designation); BA threads go from [0BA to 22BA](https://en.wikipedia.org/wiki/British_Association_screw_threads). A whole number at the word DRILL can also be the number of a drill: on a sheet that is not in mm the page says so.
 
-A round bracket that is drawn is known by its shape: a bow about as high as the letters, bent away from the number, whose ends touch nothing. A round corner of the part goes on into its edges, so it is none.
+A round bracket that is drawn is known by its shape: a bow about as high as the letters, bent away from the number, whose ends touch nothing. A round corner of the part goes on into its edges, so it is none. One around a single number is up to 2.8 letters high. When two higher ones stand around a number, up to six letters high, the size asks for a look.
 
 A size whose leader has no arrow, near a list of notes, stays a size and asks for a look.
 
-Numbers in the title block, tolerance frames, notes, tables, item circles, zone letters and scales are no sizes. They stand in a list of their own, "Not taken as sizes"; one press makes a size of them.
+Numbers in the title block, tolerance frames, notes, tables, item circles, zone letters and scales are no sizes. Neither are the number of a note in a hexagon, the roughness at the sign of a surface, and the two numbers of a scale that stand above each other behind the word SCALE (`web/page/read-signs.js`). They stand in a list of their own, "Not taken as sizes"; one press makes a size of them.
+
+**Tolerance frames** (`web/page/read-frames.js`, `web/page/symbols.js`) are shown there cell by cell, such as `⌖ | Ø0.1Ⓜ | A | B`. The first cell is one of the 14 symbols of ASME Y14.5 and ISO 1101, or a `?`: never another sign, and never left out. A symbol that is drawn as lines is laid over forms that we drew for each symbol; when it fits none of them well, or two of them nearly as well, it is a `?`. A letter in a circle behind a tolerance or a datum (Ⓜ, Ⓛ, Ⓕ and the others) is told from a datum, also when it is much smaller than the text of the frame; when something stands beside the text of a cell that the page cannot read, the cell gets a `?`. The page shows a frame and does not use it. `web/tests/symbols.mjs` tries each symbol as a letter and as lines.
 
 The same list also names what the page could not place: tolerances that belong to no size, dimension lines without a number, and comments, stamps and form fields of the PDF. Then it is open from the start.
 
@@ -58,10 +68,14 @@ The same rule holds inside of a callout (`web/page/read-beside.js`): each number
 
 Two kinds of texts belong to the sheet and make no size doubtful, but only when the sheet itself shows what they are (`web/page/read-own.js`). They stand in the list all the same.
 
-- The letter of a view or a cut, and its title: a text `VIEW C` or `DETAIL C` and one letter `C`, or `SECTION A-A` and two letters `A` at the two ends of one straight line. Without the title, with another number of these letters, or right beside a number in letters of the same size, the page asks: the letter can be that of a surface or of a revision.
-- The numbers of an inspection plan: 1, 2, 3 and so on in circles of one size, each once, none missing, at least three. Step 1 says it once. When the sheet has notes, a number in a circle can point to one, and the page asks. Notes are the words `NOTE`, `REMARKS` or `LEGEND`, one of these numbers as an item (`ITEM 1`), a text that begins with one of them, as `1. DEBURR`, `#1 GROUND`, `1 = GROUND` or `2. 0.2 MAX FLASH`, and such a number alone with a text behind it in its row.
+- The letter of a view or a cut, and its title: a text `VIEW C` or `DETAIL C` and one letter `C`, or `SECTION A-A` and two letters `A` at the two ends of one straight line. Without the title, with another number of these letters, or right beside a number in letters of the same size, the page asks: the letter can be that of a surface or of a revision. It also asks when another text names the letter of a view or a detail, as `C = GROUND` or `SURFACE C`.
+- The numbers of an inspection plan: 1, 2, 3 and so on in circles of one size, each once, none missing, at least three. Step 1 says it once. When the sheet has notes, a number in a circle can point to one, and the page asks. Notes are the words `NOTE`, `REMARKS` or `LEGEND`, also in German, one of these numbers as an item or a place (`ITEM 1`, `KEY 1`, `HARDEN AT 1`, `SURFACE 2`), a text that begins with one of them, as `1. DEBURR`, `#1 GROUND`, `1 = GROUND` or `2. 0.2 MAX FLASH`, and such a number alone with a text behind it in its row.
 
 At the end the page goes through all texts of the drawing once more: each one is in a size, is told beside one, or is in the list "Not taken as sizes". How many are in that list stands in sight in each of the three steps, also while the list is closed. `web/tests/made-up.mjs` tries this with 400 made-up texts at 4400 places.
+
+## Letters without a name
+
+A PDF can write its texts without saying which letter a shape is. The Rust library then knows Ø, ⌴, ⌵ and ↧ by the shape that the font paints, and other letters by the font's own table; what neither says stays a `�`. A size or a note with a sign that only its shape tells asks for a look, unless the scale or a round of the drawing confirms it ([when](decisions/188-letters-of-the-font.md)).
 
 ## Hidden texts
 
@@ -71,26 +85,39 @@ In a few files that is not certain, for example when an equal text stands outsid
 
 ## How a number finds its line
 
-Arrows (filled, open, slashes) make dimension lines, leaders to circles, and the round lines of angles. The way of a filled arrow is that of the line behind it, because its own small head lies crooked in a file that rounds its places. A short and wide triangle is an arrow only when a line runs into the middle of its back and something is touched at its tip. When a sheet has numbers and the page finds not one dimension line, step 1 says so. A number belongs to the line that it stands on, above, or behind. When two lines are equally near, the length that fits the scale wins, and the page says that there was another one. A number without a line is "not joined". Arrows between two narrow places side by side can belong to them or to the place between them: the number takes the one that fits the scale. In a chain, a number at one end never belongs to a place beyond the next arrow, also when it does not fit the nearest one. When a number fits one line but stands as near, or nearer, to another one that it does not fit, the page asks for a look: the length alone does not say which line it belongs to. It does not ask when that other line has a number of its own that fits. A number that was pushed out to another line asks for a look too. A line or a narrow place in a chain that has no number is listed, also a line with a gap in which the page finds no text: there the number is missing, or is drawn as lines. Not listed are a line with more than one gap, and a narrow place between two wide ones that shares both of its arrows with them: it may have no size at all. A number that stands there is joined to it. When a number has no line because another one took it, and that one could stand at a free line, both ask for a look. A line with a gap is left out only when all that stands in the gap is the number of a narrow place beside it, without a doubt. A line may also run over its arrow to the number, as from the middle of a round. Two numbers in rows, each at a dimension line of its own, are two sizes, not two limits, also when the line is drawn in pieces. A bar without arrows between two limits is no dimension line, and limits may also stand above and below their line. The order in which a program wrote the lines does not change the result. A fraction whose bar is crossed by an upright line, as a centre line, stays one and asks for a look. Two units above each other are one size; when their tolerances do not say the same, the page asks which one is right.
+Arrows (filled, open, slashes) make dimension lines, leaders to circles, and the round lines of angles. The Rust library also takes outlined arrows, a V that opens away from its line, dots, and half arrows that lie on one side of their line ([when](decisions/201-ends-and-units.md)). The way of a filled arrow is that of the line behind it, because its own small head lies crooked in a file that rounds its places. A short and wide triangle is an arrow only when a line runs into the middle of its back and something is touched at its tip. When a sheet has numbers and the page finds not one dimension line, step 1 says so. A number belongs to the line that it stands on, above, or behind. When two lines are equally near, the length that fits the scale wins, and the page says that there was another one. A number without a line is "not joined". Arrows between two narrow places side by side can belong to them or to the place between them: the number takes the one that fits the scale. In a chain, a number at one end never belongs to a place beyond the next arrow, also when it does not fit the nearest one. When a number fits one line but stands as near, or nearer, to another one that it does not fit, the page asks for a look: the length alone does not say which line it belongs to. It does not ask when that other line has a number of its own that fits. A number that was pushed out to another line asks for a look too. A line or a narrow place in a chain that has no number is listed, also a line with a gap in which the page finds no text: there the number is missing, or is drawn as lines. Not listed are a line with more than one gap, and a narrow place between two wide ones that shares both of its arrows with them: it may have no size at all. A number that stands there is joined to it. When a number has no line because another one took it, and that one could stand at a free line, both ask for a look. A line with a gap is left out only when all that stands in the gap is the number of a narrow place beside it, without a doubt. A line may also run over its arrow to the number, as from the middle of a round. Two numbers in rows, each at a dimension line of its own, are two sizes, not two limits, also when the line is drawn in pieces. A bar without arrows between two limits is no dimension line, and limits may also stand above and below their line. The order in which a program wrote the lines does not change the result. A fraction whose bar is crossed by an upright line, as a centre line, stays one and asks for a look. Two small numbers, the first one raised, with a slanted line between them are a fraction too, and a number right before them that is not smaller is its whole part (`web/page/read-slanted.js`); another line through them makes it ask. Behind `1.5` or `1/2` they are none, and any other number before them stays by itself. Two units above each other are one size; when their tolerances do not say the same, the page asks which one is right.
 
 The round line of an angle often comes in pieces. In a file whose places lie on a grid, as of 1/600 inch, each piece alone gives another circle; the page puts pieces together that go on end to end when all their points lie on one circle. The number may stand near an arrow or anywhere along the round line. An angle may be off by 0.6°. When the points of the round line themselves show that the places are rounded, it may be off by what 0.6 points are at its radius, as for the ends of a length: 1.3° at a radius of 27 points, 1.9° at 18. So on a small round line in such a file a number that is 2° wrong can pass without a mark; `web/tests/arcs.mjs` counts how often. From a radius of 18 points on, one that is 3° wrong did not pass there; at 14 up to 2 of 11 did.
+
+A round can be written in one path with the straight sides beside it, or as many single strokes that go on end to end. The page cuts such a run where a stroke is much longer than the others, and finds the round and its sides. Some files go from one place of a coarse grid to the next, level, upright or across, so that also a slope is a staircase: such a run of at least 12 steps of up to 0.35 points becomes the lines and rounds that all its places lie on, to about one step (`web/page/stairs.js`). So does a run of at least 12 short strokes, up to 8 points long, when each of them is a whole number of steps of such a grid and a round is among them. A round has at least 5 strokes, which turn by at most 34° one with another; what has fewer or turns more is corners and stays lines, as a row of small teeth does. A round of fewer strokes on a coarse grid can stay unfound, and one of three or four strokes always does; then its radius has no line, and says so.
 
 A size can stand on the row of one of its two limits. That row is then one text in the file, and the page cuts it before the limit when the other one stands right above or below. It does not when each of the two rows has a number of its own before its limit, or when three limits stand above each other: then the page asks.
 
 Two limits stay together also when the rows of other dimensions are close by: a line at which another number stands never splits them. Two limits stand equally far above and below their line, and on one drawing the numbers stand equally far over their lines: that tells limits from two sizes, and when the two signs do not agree, the page asks. When a number could be a limit of two sizes, the page takes the more likely one, and asks for a look at both.
 
+A file can write a limit in pieces, and in any order: the digits before the signs, or the size and the sign of its limit in one text. The page goes by where they stand (`web/tests/pieces.mjs`). One form is not read yet and asks for a look: the minus in the text of the size, with `.000` over `.004` behind it.
+
 **Arrows that make no place** (`web/page/read-none.js`). Two sizes in two views often stand on one line, and then the last arrow of the one points at the first arrow of the other. When both sizes are shorter than the space between them, that space is no size: they had room for their arrows inside, so it would have it too. The arrows at the middles of the sheet's frame, its centring marks, are none either. Such a space takes only a number that fits its length, and it makes no other number doubtful. When the space is not longer than both sizes, the page goes on asking.
 
+**Two equal places on one line** (`web/page/read-twin.js`). Behind the arrows of a narrow place, a number can stand over the place beside it. When both are equally long, the number fits both, and its length does not say which one it belongs to. When the other place has no number of its own, the page asks for a look. A number in the gap of its line stays without a question, and so does a chain in which each place has its number.
+
 **Rows from one edge are no table.** Dimension lines that touch each other look like the rules of a table. A number in the gap of a line with an arrow at both ends is a size like any other. One that stands over such a line, or between two arrows from outside, is one when it fits the length and no other line is as near; else it asks.
+
+**A list of parts without lines** (`web/page/read-parts.js`). Two heads such as `ITEM`, `QTY` or `PART NO` and `NAME` on one line, with rows of two cells or more right below or above them, are a table too: `91251` in it is no size.
+
+**A crowded view is no table.** Leaders and dimension lines that touch each other can look like the rules of a table all over a view. When six arrows or more stand in it, a number that says by its sign or its tolerance that it is a size, as `Ø.500` or `1.21-.02`, is in the list of sizes and asks for a look. A plain `12` or a date stays in the other list.
+
+**Numbers in circles are no part of a table in a view** (`web/page/read-balloons.js`). Where a group of lines with such numbers has the arrows of a dimension in it, two or more, the circles and their leaders do not count as rules and texts of a table. Without such arrows they do: a list of screws with circled numbers stays a table, and `M6` in it is no thread of the part.
 
 **Holes named one below the other**, each with a leader of its own, are separate sizes and no callout of several rows.
 
 ### A count before a length
 
-`2X 60` can be two times 60, or 2 by 60. The page asks, unless all of this is so: the number stands at a dimension line with two arrows and no other line is as near; 60 fits the length of that line by the scale of the sheet; 2 does not. And one of these two:
+`2X 60` can be two times 60, or 2 by 60. The page asks, unless all of this is so: the number stands at a dimension line with two arrows and no other line is as near; 60 fits the length of that line by the scale of the sheet; 2 does not. And one of these three:
 
 - The sheet writes its whole sizes with a point, as `4.00`, and none without: then a `2` is no size.
-- The sign stands at the count, `2X 60`, not between two numbers as in `2 X 60` or `2x60`, and between the two ends of the dimension no shape is drawn that is 60 long and 2 wide, with sharp, round or cut corners: no slot, pocket or rectangle, and none that is open at the edge of the part, as a notch, a step or a flange. For an open one a long side with one short side at its end is enough to ask, also when only half of the short one is there and the rest is a corner. Dimension lines and the lines that lead to them are no sides. The page knows a leading line by an arrow at it and an end that touches nothing.
+- The sheet writes its zeros: it has at least four sizes, all with the same number of digits behind the point, and one of them ends in a 0, as `3.450`, where the others are `1.125` or `0.875`. A 2 would be `2.000` there. A slot, pocket or rectangle of just these two sides still asks.
+- The sign stands at the count, `2X 60`, not between two numbers as in `2 X 60` or `2x60`, and between the two ends of the dimension no shape is drawn that is 60 long and 2 wide, with sharp, round or cut corners: no slot, pocket or rectangle, and none that is open at the edge of the part, as a notch, a step or a flange. For an open one a long side with one short side at its end is enough to ask, also when only half of the short one is there and the rest is a corner. The sides of a filled shape count as lines. A picture, or a filled shape of more than 60 corners, that reaches from one end of the dimension to the other and is at least 2 wide is enough to ask: the page does not look into it. Dimension lines and the lines that lead to them are no sides, nor are the marks in the middle of two holes above each other: a gap of more than 12 points is no side. A side that ends at a sharp corner does not go on. The page knows a leading line by an arrow at it and an end that touches nothing. A short stroke with another one as long behind it is a part of a hidden line, and no leading line.
 
 What the page cannot see: a groove whose width is drawn in another view only. Then the length is right, and the count is as it is written.
 
@@ -98,15 +125,16 @@ What the page cannot see: a groove whose width is drawn in another view only. Th
 
 The page takes the unit that the drawing names. It can stand in three places:
 
-- in words: `DIMENSIONS IN INCHES`, `ALL DIMENSIONS IN MM`;
+- in words: `DIMENSIONS IN INCHES`, `ALL DIMENSIONS IN MM`, `UNITS: IN`. Of two units the one in brackets, as in `INCHES [MM]`, and one that is said of the sizes in brackets are not the unit of the drawing;
 - at the sizes: `2"`, `1/2"`, `2'-6"`, `50.8 mm`. More than half of the sizes must say it, and at least four times as many as say the other unit;
 - in two numbers for one size, as `25.4 [1.00]`: the first one is the size, and only in millimeters both are the same.
 
 | On the drawing | What the page says |
 |---|---|
 | words and sizes say the same, or only one of them says something | From the drawing. When only the sizes say it, and not all of them: From the drawing: 3 of 5 sizes say inches. |
-| the same, but a few sizes have the other unit | From the drawing. But 1 size says inches, please check. A size with the other unit behind it, as `12 mm` among inches, gets no value until you give it one. Of two numbers for one size, as `2.00 (50.8)` on a drawing in millimeters, the first one is taken as it stands, 2 mm, and asks for a look |
+| the same, but a few sizes have the other unit | From the drawing. But 1 size says inches, please check. A size with the other unit behind it, as `12 mm` among inches, gets no value until you give it one. Of two numbers for one size that say their unit, as `2.00in (50.8mm)`, the one in the unit of the drawing is taken; when the first one is a fraction of the other unit, as `5/8in [15.9mm]`, the size gets no value until you give it one. Without a unit, as `2.00 (50.8)` on a drawing in millimeters, the first one is taken as it stands, 2 mm, and asks for a look |
 | words and most sizes differ, or the sizes say both | The drawing names both units, please check. |
+| each size stands there in both units | The drawing gives sizes in both units, up to 0.094 mm apart (.39" and 10 mm). It is set to millimeters, please check. |
 | only a few sizes say one | Only 1 of 4 sizes says inches, please check. It does not decide: a pipe has inches on a drawing in millimeters too |
 | centimeters, meters or feet | The drawing says feet, which this page does not have. Please check. This stays after you choose a unit, also above the button that saves |
 
@@ -153,7 +181,9 @@ The number of decimals is that of the drawing: `.500` stays `.500` in the list, 
 
 **A text is taken as a whole or not at all.** With one word in it that the page does not know, as in `HOLE TOLERANCE ±.002`, with two values for the same sizes, with a unit that is not the one of the sheet, or in the list of changes, nothing is filled in: the page shows the text and the reason, and you say what holds. The same goes for a table that is only half understood: `.XXX` without a value, a value whose name stands on its right, `.XX = .01` without a ±. `ALL DIMENSIONS ±0.1` and `ISO 2768-2-K` are asked, too.
 
-**Words that limit a tolerance** often stand in a line of their own: `OVER 100 MM` or `DRILLED HOLES` below `TOLERANCES ±0.5`, a second value such as `HOLES ±0.1`, a material. The page looks at the lines right around the value for them, up to the next note or field of the title block (`web/page/read-limited.js`). It does not work out which sizes are meant. Such a value is used for none, also not for those that it would cover, and the page shows it together with the words. A note that only looks like a limit is asked too.
+**Words that limit a tolerance** often stand in a line of their own: `SIZES 100 TO 200 MM`, `100 AND UP`, `OVER 100 MM` or `DRILLED HOLES` below `TOLERANCES ±0.5`, a second value such as `HOLES ±0.1`, a material. The page looks at the lines right around the value for them, up to the next note or field of the title block (`web/page/read-limited.js`). It does not work out which sizes are meant. Such a value is used for none, also not for those that it would cover, and the page shows it together with the words. A note that only looks like a limit is asked too. A whole line about the roughness of surfaces, as `SURFACES 63 RA UNLESS OTHERWISE NOTED`, limits no length.
+
+**A note and a title block that both give one**, as `TOLERANCES ARE ±.003 UNLESS OTHERWISE NOTED` and `THREE PLACE DECIMAL ±.003`, are compared for each number of decimals, for fractions and for angles (`web/page/read-agree.js`). When they say the same for all sizes on the sheet that need a general tolerance, it is taken, also when another row of the block says something else for sizes that the sheet does not have. For those no value is given: a size of that kind that you add later says that the drawing gives more than one. When they differ for one size on the sheet, the page takes none and asks.
 
 **When it is not clear**, each size without a tolerance of its own says so: "General tolerance: not clear which one the drawing gives here".
 
@@ -171,7 +201,7 @@ On another page of the same PDF, what you chose or typed goes along. What the pa
 
 ## How well it works
 
-[tests/drawings](../tests/drawings) has fifteen drawings of ours with every size written down, and a program counts: right, wrong, missed, invented. The same fifteen are drawn again in 19 other styles.
+[tests/drawings](../tests/drawings) has twenty drawings of ours with every size written down, and a program counts: right, wrong, missed, invented. The same twenty are drawn again in 19 other styles.
 
 [tests/doubts](../tests/doubts/make.py) draws more sheets while the test runs, in the same styles. Their truth also says which size has to ask for a look, and a size that asks without a reason counts as wrong there.
 
@@ -188,12 +218,12 @@ These drawings and the reader have the same author, so a good count here shows t
 A page without text that a program can read is read as a picture, on your computer:
 
 1. The paper is made even and the sheet is turned straight. A picture that is light on dark, as many screens are, is made dark on light.
-2. The page looks for a proof of which way is up: whole words, in the direction in which most letters and digits stand, and more than half of the digits of the numbers, also of those that stand at a dimension line. Numbers alone prove nothing, and how sure the text recognition is does not count. **Without a proof it shows the sheet and asks "Is this the right way up?"**, before it shows any size.
+2. The page looks for a proof of which way is up: whole words, in the direction in which most letters and digits stand, and more than half of the digits of the numbers, also of those that stand at a dimension line. Numbers alone prove nothing, and how sure the text recognition is does not count. **Without a proof it shows the sheet and asks "Is this the right way up?"**, before it shows any size. In [a clean picture](#a-clean-picture-of-the-screen) sizes in two units can be proof enough.
 3. What has the size of letters goes to the text recognition (Tesseract), row by row. Points, `Ø`, `±` and `°` are known by their shape. Each digit is compared a second time.
 4. The rest becomes lines, circles and arrow heads.
 5. The rules above join each number to its line.
 
-**A scan can be misread, so each size from it has a mark and needs a look of its own.** Its piece of the scan stands beside the number. A digit that can be another one is shown both ways, and so is a number that would fit its line better. The scale is asked; a unit that was read from a scan is filled in and marked "please check". A scan that names no unit and whose sizes are mostly fractions, as `7/8` and `2 1/8`, is taken as inches, and the page says why; one press changes it. "Confirm all that fit" never takes a size from a scan. A scale in the title block is said, and goes into your work only when you take it.
+**A scan can be misread, so each size from it has a mark and needs a look of its own**, but for one in two units on a clean picture that its line settles. Its piece of the scan stands beside the number. A digit that can be another one is shown both ways, and so is a number that would fit its line better. The scale is asked; a unit that was read from a scan is filled in and marked "please check". A scan that names no unit and whose sizes are mostly fractions, as `7/8` and `2 1/8`, is taken as inches, and the page says why; one press changes it. When the page finds no unit on a scan, it says that it found none, not that there is none: look into the title block. "Confirm all that fit" takes no size from a scan, but for such a one. A scale in the title block is said, and goes into your work only when you take it.
 
 The space in `1 3/8` is often lost. Then the page offers `1 3/8` first and `13/8` as the other reading, and when the scale is known, the length of the line decides. A single stroke in the gap between two arrows is read as `1`, and the row says so. When the page finds such a stroke in the gap of a line without arrows, it lists the line as one without a number.
 
@@ -201,14 +231,47 @@ The space in `1 3/8` is often lost. Then the page offers `1 3/8` first and `13/8
 
 When you turn a scan by a quarter or more, the page reads it again. What was read the other way up goes at once, also in a work that you have saved and opened again. The unit, the scale and what you have confirmed or marked stay as they are. Where the page now reads something else, it says so and asks: only you change it. While a form is open, it waits. A button stops the reading, and then you mark by hand.
 
+**A PDF whose letters are lines** (`web/page/read-drawn.js`). Some programs draw the numbers as strokes and write only a few words as text. When no size stands at a line and rows of drawn letters are found, the page reads the sheet as a picture, as a scan. Its real texts stay in the list, also when you turn it. A sheet with 60 texts or more is not looked at like this.
+
+**A drawing that is a picture among real words**, as on a page of a book, is read as a scan too. The picture covers more than a tenth of the page, no size stands at a line, and the page has no dimension line of its own. The number of the page is then no size. When a size of the sheet stands at a line as text, the page keeps to the text and says that it did not read the picture. It also does when a line runs close to a size, less than the height of its letters away, and something is drawn at an end of that line: then the arrows have a form that the page does not know. A rule over the number of a page has nothing at its ends.
+
+Where the file has a text, its words win over what the picture is read as, and they stand in one list only. A size that the picture shows at a line keeps that line and takes the number of the file; when the two differ, it says what was read. Where the picture was read as another kind, as `Ø32` can be read as `232`, the size of the file stands in the list, not joined to a line. A comment on the PDF is no text of the drawing and takes nothing away.
+
 What it cannot do:
 
 - handwriting and old hand lettering, and letters under about 2 mm at 300 dpi;
-- tolerance frames and surface signs;
+- surface signs, and tolerance frames that stand askew or on their side. In a level frame each cell that is not clear has a `?`. A row without a known symbol is no frame when its first cell reads as letters or a number, or when one of its sides is a dimension line with an arrow: it can be a chain of sizes or a table, and its numbers stay sizes;
+- a sheet whose small notes have far more letters than its sizes: then most sizes are missing;
 - straighten a photo that was not taken from straight above;
-- read a letter that touches a line. It says that something stands close to the number.
+- read a letter of a scan or a photo that touches a line. It says that something stands close to the number.
 
 Look over the whole drawing for sizes that are not in the list. How many it reads right, wrong and not at all: [the table](decisions/5-scans.md). `node web/tests/scans.mjs target/web-page target/smoke google-chrome 0 -v` measures the first row of it and lists what is not right.
+
+### A clean picture of the screen
+
+A screenshot of a drawing has one even light paper, and no noise. From such a picture the page can get the part by itself ([why](decisions/163-pictures.md)):
+
+1. A shaded picture of the part is taken off first. It is no view. The page says that it was left out.
+2. The long level and upright lines are cut out before the letters are looked for, so a line may touch or cross a number.
+3. **A size in two units**, such as `40 [1.575in]`, is read twice. That both say the same takes no doubt away. The size has no `?` only when its line settles it: the line is as long, the next number up or down would not fit it, and nothing else is in doubt. When one cannot be read, the other one gives it, with a `?`. When they differ, the page shows both. The first number gives the unit of the sheet.
+4. A number needs a dimension line, a leader or an extension line. On a sheet with sizes in two units a single number without one is no size.
+5. When at least three lengths, and at least three quarters of them all, say the same scale, the page sets it and says from how many.
+6. Its lines are measured to a part of a pixel, and go to the builder as those of a PDF do.
+
+When the lengths do not prove this reading, the picture is read as a scan too, and the better reading stays.
+
+### A clean picture of one flat outline
+
+What the reader above has found is then looked at once more (`web/page/flat*.js`): is it one flat part that can be built?
+
+1. The thick dark lines are the outline. It has to be one closed way of straight edges. Whole circles inside of it are holes, also small ones that look like a letter.
+2. The ends of each dimension line say which edge, which two corners or which hole it measures. A number whose line was not found is tied to the edge that is as long.
+3. The corners and the middles of the holes are worked out from the sizes, never from the pixels. What follows from others is filled in, with the reason. What does not fit, is missing, or can be read in two ways is asked.
+4. Whatever is left over inside the outline (a line, a spot, a text) is asked about: it can be a step, a bend or a thread.
+
+A round corner, a slot, a ring in a ring, an open outline or a second one: then the page says so, and it goes on as with every other scan.
+
+What is asked, and what makes a part: [the decision](decisions/31-outline-to-part.md). `node web/tests/flat.mjs target/web-page` takes away, blurs and changes one size after the other of two plates of ours: the same part has to come out, or a question.
 
 ## What it does not read
 

@@ -4,13 +4,12 @@
 
 wit_bindgen::generate!({ path: "wit", world: "pdf2sc" });
 
-use crate::build::stop;
+use crate::build::views;
 use crate::design::{self, Parameter};
 use crate::file::{self, Refused};
 use crate::kept::{self, Kept};
 use crate::manifest::FOLDER;
 use crate::panel::{self, PANEL};
-use crate::part::Part;
 use crate::{table, tolerated, with_picture};
 use craft::plugin::types::{Datum, FieldFailure, PluginError, Value as Cell};
 use craft::plugin::ui::{
@@ -147,23 +146,21 @@ fn open(params: &Value) -> Result<Value, PluginError> {
             ));
         }
     };
-    let file = file::read(&bytes).map_err(|e| match e {
+    let picked = views::typed(text("views")).map_err(|why| invalid("views", why))?;
+    let mut file = file::read(&bytes).map_err(|e| match e {
         Refused::Broken(why) => invalid("file", why),
         Refused::NotForUs(why) => PluginError::Unsupported(why),
     })?;
-    let mut kept = Kept::new(file, open_design()?);
-    if kept.sizes.is_empty() {
+    file.picked = picked;
+    let id = open_design()?;
+    if file.dimensions.is_empty() {
         return Err(invalid(
             "file",
             "The file has no dimensions yet. Mark them on the web page and save it again.",
         ));
     }
     let design = read_design()?;
-    table::start(&mut kept, &design);
-    if kept.save().is_err() {
-        // The table is what counts: a drawing with very many lines leaves no room for the plan of its part.
-        kept.part = Part::Cannot(stop("more lines than the plugin can keep", ""));
-    }
+    let kept = table::opened(file, id, &design);
     let rows = table::rows(&kept, &design);
     show(&kept, &rows, &panel::opened(&rows, &kept, name.as_deref()))
 }

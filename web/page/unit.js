@@ -45,13 +45,17 @@ const strange = (foreign) => `The drawing says ${foreign}, which this page does 
 const sizesSay = (n, unit) => `${n === 1 ? "size says" : "sizes say"} ${WORDS[unit]}`;
 
 // Why the drawing itself does not give the unit.
-function missing({ state, none, units, foreign, marks }) {
+function missing({ state, none, units, foreign, marks, both, scan }, filled) {
   if (state !== "read" || none) return "The page cannot read it here, please check.";
+  if (both) {
+    const apart = plain(both.apart, 3);
+    return `The drawing gives sizes in both units, ${apart === "0" ? "and they agree" : `up to ${apart} mm apart (${both.inch} and ${both.mm})`}. It is set to ${WORDS[filled]}, please check.`;
+  }
   if (units.length > 1) return "The drawing names both units, please check.";
   if (foreign) return strange(foreign);
   const unit = marks.mm ? "mm" : "inch";
   const n = marks[unit];
-  return n ? `Only ${n} of ${n + marks.none} sizes ${n === 1 ? "says" : "say"} ${WORDS[unit]}, please check.` : "Not on the drawing, please check.";
+  return n ? `Only ${n} of ${n + marks.none} sizes ${n === 1 ? "says" : "say"} ${WORDS[unit]}, please check.` : `${scan ? "The page found no unit on the scan" : "Not on the drawing"}, please check.`;
 }
 
 // What speaks against this unit on the drawing; "" when nothing does.
@@ -66,6 +70,9 @@ function against(unit, result) {
   return n ? `But ${n} ${sizesSay(n, other)}, please check.` : "";
 }
 
+// For the sketches (plugin/src/sketches.rs): does the drawing speak against its unit? As in the importer, also when it names both.
+export const isAgainst = ({ unit }, result) => Boolean(against(unit, result)) || result?.units?.length > 1;
+
 // The drawing names the unit only at its sizes: how many of them say it, when some say nothing.
 function fromDrawing({ unit, by, marks }) {
   const all = marks.mm + marks.inch + marks.none;
@@ -77,7 +84,7 @@ function fromDrawing({ unit, by, marks }) {
 export function why({ unit, unit_from: from }, result) {
   const own = ownOf(result);
   const filled = ["last_time", "default"].includes(from);
-  if (filled && !own) return { text: [from === "last_time" && "As last time.", result ? missing(result) : "Please check."].filter(Boolean).join(" "), warning: result?.foreign ? against(unit, result) : "", check: true };
+  if (filled && !own) return { text: [from === "last_time" && "As last time.", result ? missing(result, unit) : "Please check."].filter(Boolean).join(" "), warning: result?.foreign ? against(unit, result) : "", check: true };
   const warning = against(unit, result);
   let read = "From the drawing.";
   if (result?.scan && own !== unit) {

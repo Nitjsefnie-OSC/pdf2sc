@@ -1,0 +1,264 @@
+//! What belongs to the sheet and not to the part: its frame with the zones, the title block, tables, tolerance frames, notes,
+//! scales and marks of the surface. Their numbers are no sizes; each is kept with the reason.
+//! Provenance: port of `web/page/read-sheet.js`, of this repository.
+
+use super::balloons::balloons_of;
+use super::blocks::{Parts, parts};
+use super::geometry::{Area, holds};
+use super::ground::Ground;
+use super::letters::upper;
+use super::marks::{at_check, at_surface, in_circle, in_hexagon, stacked_scale};
+use super::parts::in_parts;
+use super::pattern::patterns;
+use super::run::Run;
+use super::said::{Said, scale_of};
+use super::zones::zones;
+use crate::shapes::Point;
+use std::collections::HashSet;
+
+patterns! {
+    /// NOTES: and "1. DEBURR ALL EDGES", but not 4 HOLES.
+    NOTE = any_case(r"^(?:NOTES?:?|\d{{1,2}}[.)] )");
+    WORD = any_case(r"[A-Z]{{3}}");
+    COUNTED = any_case(r"HOLES|PLACES|PLCS");
+}
+
+/// Why a text is no size.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Why {
+    Title,
+    Table,
+    Zone,
+    Frame,
+    Scale,
+    Letter,
+    Flag,
+    Finish,
+    Note,
+    Strange,
+    /// The same size in another unit: it went into the size beside it.
+    Second,
+    /// A size beside it has taken it.
+    Joined,
+    /// A tolerance that stands at no size, or as near to two.
+    Tolerance,
+}
+
+/// What stands in a table can be about a hole. The other marks say how exact or how smooth something is.
+pub const IN_TABLE: &str = "in a table";
+
+impl Why {
+    pub fn said(self) -> &'static str {
+        match self {
+            Self::Title => "in the title block",
+            Self::Table => IN_TABLE,
+            Self::Zone => "at the edge of the sheet",
+            Self::Frame => "in a tolerance frame",
+            Self::Scale => "a scale",
+            Self::Letter => "alone in a circle",
+            Self::Flag => "in a hexagon",
+            Self::Finish => "at a surface sign",
+            Self::Note => "a note",
+            Self::Strange => "a letter of it cannot be read",
+            Self::Second => "the same size in another unit",
+            Self::Joined => "taken by a size beside it",
+            Self::Tolerance => "a tolerance that belongs to no size for sure",
+        }
+    }
+}
+
+pub struct Sheet {
+    /// Of each run why it is no size.
+    pub others: Vec<Option<Why>>,
+    pub tables: Vec<Area>,
+    pub balloons: HashSet<usize>,
+    pub rim: Option<Area>,
+    pub scale: Option<Said>,
+    /// Those that stand beside a single view.
+    pub views: Vec<Said>,
+    /// Scales that do not agree: none of them is taken.
+    pub unsure: Vec<String>,
+    turn: [f64; 2],
+}
+
+pub fn turned([cos, sin]: [f64; 2], [x, y]: Point) -> Point {
+    [x * cos - y * sin, x * sin + y * cos]
+}
+
+impl Sheet {
+    /// A place in the axes in which most letters stand upright.
+    pub fn up(&self, p: Point) -> Point {
+        turned(self.turn, p)
+    }
+}
+
+/// The way in which most letters run, in degrees clockwise on the page.
+pub fn way_of(ground: &Ground) -> f64 {
+    let mut by: Vec<(f64, f64, f64)> = Vec::new();
+    let mut all = 0.0;
+    for t in &ground.texts {
+        let way = (t.along[1].atan2(t.along[0]).to_degrees() * 10.0).round() / 10.0;
+        let n = t.text.trim().chars().count() as f64;
+        all += n;
+        match by.iter_mut().find(|b| b.0 == way.round()) {
+            Some(b) => (b.1, b.2) = (b.1 + n, b.2 + way * n),
+            None => by.push((way.round(), n, way * n)),
+        }
+    }
+    let best = by.into_iter().find(|b| b.1 > 0.5 * all);
+    best.map_or(0.0, |b| b.2 / b.1)
+}
+
+/// Is the frame around this run surely one of a tolerance: no words in the first cell, and a number in the second one?
+fn is_tolerance(r: &Run, runs: &[Run]) -> bool {
+    let Some(f) = r.frame.as_ref().filter(|f| f.cells() > 1) else {
+        return false;
+    };
+    let said = |i: usize| -> String {
+        let own = runs.iter().filter(|o| {
+            let [u, v] = r.local(o.middle());
+            o.same_way(r) && u > f.posts[i] && u < f.posts[i + 1] && v > f.low && v < f.high
+        });
+        own.map(|o| o.text.as_str()).collect()
+    };
+    let number = said(1);
+    let number = number.trim_start_matches(['S', 'Ø', ' ', '.', ',']);
+    number.starts_with(|c: char| c.is_ascii_digit())
+        && !said(0).contains(|c: char| c.is_ascii_alphanumeric())
+}
+
+fn is_label(text: &str) -> bool {
+    let inner = text.trim_start_matches('(').trim_end_matches(')');
+    let inner = inner.trim_start_matches('-').trim_end_matches('-');
+    (1..=2).contains(&inner.len()) && inner.bytes().all(|c| c.is_ascii_uppercase())
+}
+
+fn why(
+    ground: &Ground,
+    runs: &[Run],
+    i: usize,
+    parts: &Parts,
+    at: Point,
+    [scale, listed, zone]: [bool; 3],
+) -> Option<Why> {
+    let r = &runs[i];
+    let digits = |more: &str| {
+        r.text
+            .chars()
+            .all(|c| c.is_ascii_digit() || more.contains(c))
+    };
+    let short = !r.text.is_empty() && r.text.len() <= 3 && digits("");
+    Some(if parts.in_title(at) {
+        Why::Title
+    } else if parts.tables.iter().any(|b| holds(*b, at, 1.0)) {
+        // A row that is clearly a tolerance frame stays one (#111).
+        if is_tolerance(r, runs) {
+            Why::Frame
+        } else {
+            Why::Table
+        }
+    } else if listed {
+        Why::Table
+    } else if parts.at_edge(at) {
+        Why::Zone
+    } else if r.frame.as_ref().is_some_and(|f| f.cells() > 1) {
+        Why::Frame
+    } else if scale {
+        Why::Scale
+    } else if is_label(&r.text) || (short && in_circle(ground, r)) {
+        Why::Letter
+    } else if short && in_hexagon(ground, r) {
+        Why::Flag
+    } else if zone {
+        // Not before the circles: 1, 2, 3 in circles are the numbers of an inspection plan.
+        Why::Zone
+    } else if r.text.len() <= 4 && digits(".") && (at_check(ground, r) || at_surface(ground, r)) {
+        Why::Finish
+    } else if (NOTE.is(&r.text) && WORD.is(&r.text) && !COUNTED.is(&r.text)) || r.size < 1.0 {
+        Why::Note
+    } else {
+        return None;
+    })
+}
+
+/// `tips`: of the arrows of the page.
+pub fn sheet_of(ground: &Ground, runs: &[Run], tips: &[Point]) -> Sheet {
+    let way = -way_of(ground).to_radians();
+    let turn = [way.cos(), way.sin()];
+    let balloons = balloons_of(ground, runs);
+    let parts = parts(runs, ground, turn, &balloons, tips);
+    let stacked = stacked_scale(ground, runs);
+    let listed = in_parts(runs);
+    let zoned = zones(runs);
+    let mut found: Vec<(Said, Point, bool, bool)> = Vec::new();
+    let mut others = Vec::new();
+    for (i, r) in runs.iter().enumerate() {
+        let at = turned(turn, r.middle());
+        let in_title = parts.in_title(at);
+        let up = upper(&r.text);
+        let label = up.contains("SCALE") || up.contains("SIZE");
+        let said = scale_of(&r.text);
+        let is_scale = stacked.contains(&i) || (said.is_some() && label);
+        found.extend(
+            said.filter(|_| in_title || label)
+                .map(|s| (s, at, in_title, label)),
+        );
+        others.push(why(
+            ground,
+            runs,
+            i,
+            &parts,
+            at,
+            [is_scale, listed.contains(&i), zoned.contains(&i)],
+        ));
+    }
+    let sheet = Sheet {
+        others,
+        tables: parts.tables,
+        balloons: balloons.runs,
+        rim: parts.rim,
+        scale: None,
+        views: Vec::new(),
+        unsure: Vec::new(),
+        turn,
+    };
+    // A pair with a slash that is the number of the sheet, 1/2 in the cell SHEET, is no scale.
+    let far = parts.size[0] + parts.size[1];
+    let is_page =
+        |s: &Said, at| s.slash && super::phrases::sheet_number(ground, runs, &sheet, at, far);
+    let block: Vec<_> = found
+        .iter()
+        .filter(|(s, at, title, label)| *title && (*label || !is_page(s, *at)))
+        .collect();
+    let said = |list: Vec<&(Said, Point, bool, bool)>| -> Vec<Said> {
+        list.into_iter().map(|f| f.0.clone()).collect()
+    };
+    let in_block = said(block.iter().copied().filter(|f| f.3).collect());
+    let block = said(block);
+    let named = said(found.iter().filter(|f| f.3).collect());
+    let one = |list: &[Said]| {
+        let first = list.first()?;
+        let same = |s: &Said| (s.of / s.to - first.of / first.to).abs() < 1e-9;
+        list.iter().all(same).then(|| first.clone())
+    };
+    let scale = one(&in_block)
+        .or_else(|| one(&block))
+        .or_else(|| one(&named).filter(|_| block.is_empty()));
+    let views = found
+        .iter()
+        .filter(|f| f.3 && !f.2 && Some(&f.0) != scale.as_ref());
+    let views = views.map(|f| f.0.clone()).collect();
+    let asked = [in_block, block, named].into_iter().find(|l| !l.is_empty());
+    let mut unsure: Vec<String> = Vec::new();
+    for s in asked.filter(|_| scale.is_none()).unwrap_or_default() {
+        if !unsure.contains(&s.text) {
+            unsure.push(s.text);
+        }
+    }
+    Sheet {
+        scale,
+        views,
+        unsure,
+        ..sheet
+    }
+}

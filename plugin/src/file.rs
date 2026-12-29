@@ -1,9 +1,13 @@
 //! Reads a file of dimensions, version 1 or 2, and refuses everything else with a plain message.
 //! Provenance: original code after docs/format.md and the schemas in format/ of this repository.
 
+pub use crate::fields::{New, given};
+use crate::fields::{maybe, nothing};
+use crate::unusable::Unusable;
 use crate::with_picture::{WITH_PICTURE, has_picture, too_large};
 use crate::{rules, short};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
 /// As format/check.js: a larger file is refused before it is read.
 pub const MAX_BYTES: usize = 2 * 1024 * 1024;
@@ -59,45 +63,7 @@ pub struct Tolerance {
     pub lower: f64,
 }
 
-/// A field that may be null but has to be there: serde alone takes a missing one for null.
-pub fn given<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
-    Option::deserialize(d)
-}
-
-/// A field that may be missing, but not null.
-fn maybe<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
-    T::deserialize(d).map(Some)
-}
-
-/// A field that came with version 2: whether the file has it, and what it says. In version 1 it says nothing.
-#[derive(Default)]
-pub struct New<T> {
-    pub is_there: bool,
-    says: Option<T>,
-}
-
-impl<T> std::ops::Deref for New<T> {
-    type Target = Option<T>;
-
-    fn deref(&self) -> &Option<T> {
-        &self.says
-    }
-}
-
-impl<'de, T: Deserialize<'de>> Deserialize<'de> for New<T> {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let says = Option::deserialize(d)?;
-        let is_there = true;
-        Ok(New { is_there, says })
-    }
-}
-
-fn nothing<T>() -> New<T> {
-    let (is_there, says) = (false, None);
-    New { is_there, says }
-}
-
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct File {
     #[serde(rename = "format")]
@@ -105,9 +71,32 @@ pub struct File {
     pub version: f64,
     pub drawing: Drawing,
     pub dimensions: Vec<Dimension>,
+    /// The numbers of the views that the person chose in the plugin (views.rs); none: all. Never in a file.
+    #[serde(skip)]
+    pub picked: Vec<usize>,
+    /// The middle of the view that is the outline of one flat plate, cut right through: the person has said so (plate.rs). Never
+    /// in a file.
+    #[serde(skip)]
+    pub plate: Option<[f64; 2]>,
+    /// The person has said to build the part all the same, though one line does not fit the others (look_odd.rs). Never in a file.
+    #[serde(skip)]
+    pub despite: Option<crate::build::look_odd::Yes>,
+    /// What else stands on the sheet and is in no size, as the importer or the page has read it. Never in a file.
+    #[serde(skip)]
+    pub texts: Vec<String>,
+    /// The ends of the dimension lines whose number nobody could read. None when the sheet itself is not there, as with a file
+    /// that was saved: then nobody knows what speaks against its lines. Never in a file.
+    #[serde(skip)]
+    pub unread: Option<Vec<[[f64; 2]; 2]>>,
+    /// The sizes beside which the sheet says how often they are there, also once, by their numbers. Never in a file.
+    #[serde(skip)]
+    pub counted: BTreeSet<usize>,
+    /// The sizes that were seen on the sheet and left out, because no number or no line was found. Never in a file.
+    #[serde(skip)]
+    pub unusable: Vec<Unusable>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Drawing {
     pub sha256: String,
@@ -134,6 +123,13 @@ pub struct Drawing {
     pub views: Vec<View>,
 }
 
+impl Drawing {
+    /// A photo or a screenshot, and no page of a PDF.
+    pub fn is_picture(&self) -> bool {
+        self.page.unit == PageUnit::Px
+    }
+}
+
 /// Where the view from above stands: above the front view, or below it.
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "lowercase")]
@@ -151,7 +147,7 @@ pub enum Dash {
 }
 
 /// The lines of one kind.
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LineKind {
     pub width: f64,
@@ -160,7 +156,7 @@ pub struct LineKind {
     pub arcs: Vec<[f64; 5]>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DrawingKind {
     Pdf,
@@ -173,25 +169,24 @@ pub enum DrawingKind {
     Heic,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum PageUnit {
     Pt,
     Px,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Page {
     pub number: f64,
     pub of: f64,
     pub width: f64,
     pub height: f64,
-    #[serde(rename = "unit")]
-    pub _unit: PageUnit,
+    pub unit: PageUnit,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scale {
     pub from: [f64; 2],
@@ -200,7 +195,7 @@ pub struct Scale {
     pub text: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TitleBlock {
     #[serde(deserialize_with = "given")]
@@ -215,7 +210,7 @@ pub struct TitleBlock {
     pub scale: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ViewKind {
     Front,
@@ -229,14 +224,14 @@ pub enum ViewKind {
     Other,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Along {
     Horizontal,
     Vertical,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct View {
     pub id: String,
@@ -249,7 +244,7 @@ pub struct View {
     pub lines_up_with: Vec<LinesUp>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LinesUp {
     pub view: String,
@@ -267,14 +262,14 @@ pub enum About {
     Other,
 }
 
-#[derive(Deserialize, PartialEq, Eq)]
+#[derive(Clone, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Who {
     Person,
     Reader,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReadBy {
     pub who: Who,
@@ -282,7 +277,7 @@ pub struct ReadBy {
     pub name: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct First {
     #[serde(deserialize_with = "given")]
@@ -291,7 +286,7 @@ pub struct First {
     pub value: Option<f64>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Dimension {
     pub id: String,
@@ -331,10 +326,14 @@ pub struct Dimension {
     #[serde(deserialize_with = "given")]
     pub corrected_from: Option<First>,
     pub confirmed: bool,
+    #[serde(skip)] // Never in a file: drawn in the middle, and put there (assume.rs).
+    pub in_the_middle: bool,
+    #[serde(skip)] // Nor this: the depth in the text of a note about a thread (thread_depth.rs).
+    pub of_thread: bool,
 }
 
 /// Why a file is not taken.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refused {
     /// It is broken, or it is something else.
     Broken(String),
@@ -342,7 +341,7 @@ pub enum Refused {
     NotForUs(String),
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct Head {
     format: String,
     version: f64,
@@ -387,7 +386,7 @@ pub fn read(bytes: &[u8]) -> Result<File, Refused> {
             short(detail, 160)
         ))
     };
-    let file: File = serde_json::from_slice(bytes).map_err(|e| changed(&e.to_string()))?;
+    let mut file: File = serde_json::from_slice(bytes).map_err(|e| changed(&e.to_string()))?;
     rules::check(&file).map_err(|e| changed(&e))?;
     if file.dimensions.len() > crate::MAX_ROWS {
         return Err(Refused::NotForUs(format!(
@@ -396,5 +395,6 @@ pub fn read(bytes: &[u8]) -> Result<File, Refused> {
             crate::MAX_ROWS
         )));
     }
+    crate::build::thread_depth::own_sizes(&mut file);
     Ok(file)
 }

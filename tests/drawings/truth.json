@@ -231,5 +231,54 @@
    {"kind": "length", "value": 0.5, "at": [834.0, 663.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[816.0, 670.0], [852.0, 670.0]], "circle": null},
    {"kind": "length", "value": 3, "at": [798.0, 689.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[690.0, 696.0], [906.0, 696.0]], "circle": null}
   ]
+ },
+ "16-sign-apart": {
+  "about": "The sign for a diameter stands a little away from its number, as a text of its own.",
+  "scale": ["agree", "mm"],
+  "sizes": [
+   {"kind": "length", "value": 100, "at": [291.73, 425.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[150.0, 425.0], [433.46, 425.0]], "circle": null},
+   {"kind": "length", "value": 70, "at": [100.0, 275.79], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[100.0, 375.0], [100.0, 176.57]], "circle": null},
+   {"kind": "diameter", "value": 24, "at": [263.43, 173.35], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": null, "circle": [235.04, 275.79, 34.02]},
+   {"kind": "diameter", "value": 16, "at": [486.9, 176.45], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": "THRU", "points": null, "circle": [362.6, 247.44, 22.68]}
+  ]
+ },
+ "17-letter-for-sign": {
+  "about": "The letter n where the sheet shows the sign for a diameter: some CAD fonts have the sign at its place.",
+  "scale": ["agree", "mm"],
+  "sizes": [
+   {"kind": "length", "value": 100, "at": [291.73, 425.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[150.0, 425.0], [433.46, 425.0]], "circle": null},
+   {"kind": "length", "value": 70, "at": [100.0, 275.79], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[100.0, 375.0], [100.0, 176.57]], "circle": null},
+   {"kind": "diameter", "value": 24, "at": [258.87, 173.35], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": null, "circle": [235.04, 275.79, 34.02]},
+   {"kind": "diameter", "value": 16.5, "at": [483.97, 175.9], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": "THRU", "points": null, "circle": [362.6, 247.44, 23.39]}
+  ]
+ },
+ "18-both-units": {
+  "about": "Each size in inches and, in brackets, in millimeters, on a sheet in millimeters that says no scale.",
+  "scale": ["lines", "mm"],
+  "sizes": [
+   {"kind": "length", "value": 101.6, "at": [294.0, 425.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[150.0, 425.0], [438.0, 425.0]], "circle": null, "inch": 4},
+   {"kind": "length", "value": 63.5, "at": [100.0, 285.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[100.0, 375.0], [100.0, 195.0]], "circle": null, "inch": 2.5},
+   {"kind": "diameter", "value": 22.2, "at": [291.28, 184.37], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": null, "circle": [235.04, 284.29, 31.46], "inch": 0.87},
+   {"kind": "diameter", "value": 15.9, "at": [511.21, 190.73], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": "THRU", "points": null, "circle": [362.6, 261.61, 22.54], "inch": 0.63}
+  ]
+ },
+ "19-parts-list": {
+  "about": "The unit only in a note, UNITS: IN, notes numbered from below, and a list of parts without lines around it.",
+  "scale": ["lines", "inch"],
+  "sizes": [
+   {"kind": "length", "value": 4, "at": [238.0, 332.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[130.0, 332.0], [346.0, 332.0]], "circle": null},
+   {"kind": "length", "value": 2.5, "at": [80.0, 214.5], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[80.0, 282.0], [80.0, 147.0]], "circle": null},
+   {"kind": "diameter", "value": 0.75, "at": [352.24, 119.02], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": "THRU", "points": null, "circle": [238.0, 214.5, 20.25]}
+  ]
+ },
+ "20-small-fractions": {
+  "about": "A length, a diameter and a thread with a fraction in small digits and a slanted line.",
+  "scale": ["agree", "inch"],
+  "sizes": [
+   {"kind": "length", "value": 4, "at": [294.0, 425.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[150.0, 425.0], [438.0, 425.0]], "circle": null},
+   {"kind": "length", "value": 2.5, "at": [100.0, 285.0], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": [[100.0, 375.0], [100.0, 195.0]], "circle": null},
+   {"kind": "note", "about": "thread", "at": [261.82, 152.05]},
+   {"kind": "diameter", "value": 1.5, "at": [482.31, 190.01], "tolerance": null, "count": 1, "fits": true, "reference": false, "words": null, "points": null, "circle": [358.8, 285.0, 54.0]}
+  ]
  }
 }

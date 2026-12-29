@@ -3,6 +3,7 @@
 // work. Usage: node web/tests/leaving.mjs <built page> <folder> [chrome]. Original code, no packages.
 
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { plate, sleep, test } from "./hands.mjs";
 
@@ -11,7 +12,7 @@ const step = (h, n) => h.run(`document.querySelector('[data-step="${n}"]').click
 const tool = (h, t) => h.run(`document.querySelector('[data-tool="${t}"]').click()`);
 const row = (h, n) => h.run(`document.querySelectorAll("#list .row")[${n}].click()`);
 const add = (h) => h.run(`${h.id("dimension")}.requestSubmit()`);
-const example = (h) => join(h.dir, "example.pdf");
+const example = (h) => h.askew;
 
 // Does what would lose something: the page asks; "Go back" keeps all of it, also what stands in the field.
 async function keeps(h, what, leave, field, value) {
@@ -166,7 +167,7 @@ await test("title block, saved work and Cancel", {}, async (h) => {
   assert.equal(await asked(h), false, "it is saved");
 
   // A saved work that waits for its drawing can be put away.
-  const work = join(h.out, "drawing.pdf2sc.json");
+  const work = join(h.out, h.as());
   await h.choose(work);
   await h.says("Now drop its drawing here too.");
   await h.picture("waiting");
@@ -185,6 +186,20 @@ await test("title block, saved work and Cancel", {}, async (h) => {
   assert.equal(await h.run(`${h.id("work")}.hidden`), true);
   await h.choose(example(h), work);
   await h.says("Turn the drawing upright");
+});
+
+// A file system takes 255 bytes. With a longer name Chrome saved nothing, and the page said that all is saved (#193).
+await test("a drawing with a very long name", {}, async (h) => {
+  const bytes = await readFile(new URL("../../tests/drawings/01-plate.pdf", import.meta.url));
+  for (const [long, kept] of [["n".repeat(240), "n".repeat(120)], ["\u00e4".repeat(120), "\u00e4".repeat(60)]]) {
+    await h.choose(await h.file(`${long}.pdf`, bytes));
+    await h.until(`!${h.id("work")}.hidden && !${h.id("view")}.inert`);
+    await h.click("to-3");
+    h.stem = kept;
+    assert.ok((await h.save()).dimensions.length > 0);
+    assert.equal(await closing(h), false, "it is saved, and the file is there");
+    await h.click("another");
+  }
 });
 
 await test("the unit is changed", {}, async (h) => {
@@ -230,6 +245,7 @@ await test("leaving what the page has read", {}, async (h) => {
   const { from, to } = (await h.save()).drawing.scale;
   await step(h, 1);
   const now = await h.text("scale-now");
+  await h.click("change-scale");
   await (await h.dragTo(from, [from[0] + (to[0] - from[0]) / 4, from[1] + (to[1] - from[1]) / 4]))();
   await h.says("The scale has changed");
   await known();

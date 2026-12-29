@@ -1,17 +1,33 @@
 // The unit and the scale that the page fills in by itself (#30), for a new work and for one that goes over to another
 // drawing (#7), and the largest size with them. Original code.
 
+import { isThickness } from "./thickness.js";
 import { unitChanged } from "./general.js";
 import { distance } from "./geometry.js";
 import { perPage } from "./judge.js";
 import { firstUnit, overall } from "./unit.js";
-import { plain } from "./values.js";
+import { plain, showValue } from "./values.js";
 import { app } from "./work.js";
 
 const LENGTHS = ["length", "diameter", "radius"];
 
+// A thickness that the person typed stands nowhere on the drawing: 10 mm stay 10 mm, also when the drawing turns out to be in
+// inches (#206). The way back gives what was typed, and no rounded number.
+const asTyped = new WeakMap(); // the size -> {is: what was typed, now: the value that it has since}
+function keepThickness(d, unit) {
+  const { is, now } = asTyped.get(d) ?? {};
+  if (is?.unit === unit && now === d.value) return Object.assign(d, is);
+  const other = (n) => Number((unit === "mm" ? n * 25.4 : n / 25.4).toPrecision(7));
+  const value = other(d.value);
+  asTyped.set(d, { is: { text: d.text, value: d.value, unit: d.unit, tolerance: d.tolerance }, now: value });
+  return Object.assign(d, { text: String(value), value, unit, tolerance: d.tolerance && { upper: other(d.tolerance.upper), lower: other(d.tolerance.lower) } });
+}
+// Changes the unit of a typed thickness, and says so.
+export const inUnit = (d, unit) => ` The thickness that you typed is as thick as before: ${showValue(keepThickness(d, unit))}.`;
+const isTyped = (d) => isThickness(d) && d.read_by.who === "person" && d.value !== null && d.unit !== null;
+
 // The numbers stay, only their unit is another one. A scale that was worked out from the title block (1:2) is no number
-// of the drawing: it is worked out again.
+// of the drawing: it is worked out again. Returns what to tell the person about a typed thickness, or "".
 export function setUnit(work, unit) {
   const { drawing } = work;
   const again = isWordsScale(drawing) && { from: drawing.scale.from, to: drawing.scale.to };
@@ -22,16 +38,19 @@ export function setUnit(work, unit) {
     const made = wordsScale(drawing);
     drawing.scale = made && { ...made, ...again };
   }
+  const kept = work.dimensions.filter((d) => isTyped(d) && d.unit !== unit).map((d) => inUnit(d, unit));
   for (const d of work.dimensions) if (LENGTHS.includes(d.kind)) d.unit = unit;
+  return kept.join("");
 }
 
-// The unit that is filled in, for a new work or an old one that was saved without a unit.
+// The unit that is filled in, for a new work or an old one that was saved without a unit. Returns what setUnit does.
 export function giveUnit(work, result, other) {
   const { unit, unit_from } = firstUnit(result, other);
   app.result = result;
-  setUnit(work, unit);
+  const kept = setUnit(work, unit);
   if (unit_from) work.drawing.unit_from = unit_from;
   else delete work.drawing.unit_from; // from an older file: nobody knows
+  return kept;
 }
 
 // The scale from the lines: the longest length that fits the others becomes the known length.
@@ -61,11 +80,20 @@ function factorScale(drawing, perPoint) {
   return Number(text) > 0 && Number(text) <= 1e6 ? { from, to, distance: Number(text), text } : null;
 }
 
-// The scale that the title block says, in the unit of the drawing; null when it says none. app.said: what it said when the
-// scale was set, before a scan was read again.
-function wordsScale(drawing) {
+// The true length of a point of the page as the title block says it, in the unit of the drawing; null when it says none.
+// app.said: what it said when the scale was set, before a scan was read again.
+function perWords({ unit }) {
   const said = app.said ?? app.result?.scale.said;
-  return said ? factorScale(drawing, (((drawing.unit === "inch" ? 1 : 25.4) / 72) * said.to) / said.of) : null;
+  return said ? (((unit === "inch" ? 1 : 25.4) / 72) * said.to) / said.of : null;
+}
+function wordsScale(drawing) {
+  const factor = perWords(drawing);
+  return factor && factorScale(drawing, factor);
+}
+// Is the scale that is set another one than the title block says? Not for a picture: its points have no size on paper.
+export function notAsWords(drawing) {
+  const factor = drawing.page.unit === "pt" && perWords(drawing);
+  return Boolean(factor && drawing.scale) && Math.abs(perPage(drawing) / factor - 1) >= 0.02;
 }
 
 // Is it a line of factorScale? Also when the person has moved one of its ends: nobody read or typed its number.
@@ -87,9 +115,10 @@ export function largest({ drawing, dimensions }) {
 }
 
 // The scale that is filled in, for a new work or one that goes over to another drawing. Not when title block and lengths
-// say two different things: only the person knows which is right. The scale of a scan is asked (scan-page.js).
+// say two different things: only the person knows which is right. The scale of a scan is asked (scan-page.js), but for a clean
+// picture whose lengths prove it (scan.js).
 export function giveScale(work, { state, sizes, scale, scan }) {
-  if (state !== "read" || scan || !sizes.length) return;
+  if (state !== "read" || (scan && !scale.proven) || !sizes.length) return;
   if (["agree", "unit", "lines"].includes(scale.state)) useLines(work);
   else if (scale.state === "words") useWords(work);
 }

@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { at, cell, check, done, general, INCH, page, rules, usual } from "./blocks.mjs";
 import { app, from, put } from "./sheet.mjs";
 
-const { carryGeneral, generalAt, generalLine, placesOf, unitChanged } = await from("general.js");
+const { carryGeneral, generalAt, generalLine, unitChanged } = await from("general.js");
+const { placesOf } = await from("read-agree.js");
 const { carryTitle } = await from("title-block.js");
 const { typed } = await from("read-general.js");
 const { byStandard } = await from("iso-tolerances.js");
@@ -19,6 +20,16 @@ check("the usual block is filled in", () => {
   assert.equal(result.general.state, "none");
   assert.equal(work.drawing.general_tolerance, undefined, "none is assumed");
   assert.match(generalLine(work.drawing, result), /^The page found no general tolerance on the drawing\. None is assumed\.$/);
+});
+check("a number that begins with n stays as it is (#126)", () => {
+  assert.equal(page("60", { rows: usual({ number: "n1042-7" }) }).work.drawing.title_block.drawing_number, "n1042-7");
+});
+check("a month and its year are no scale and no number of the drawing (#115)", () => {
+  for (const date of ["12/2026", "1/1998", "07/2026"]) {
+    const rows = [...usual(), [28, [cell(170, "DATE", date), cell(170, "WEIGHT", "")]]];
+    assert.equal(page("60", { rows }).work.drawing.title_block.scale, "1:1", date);
+    assert.equal(page("60", { rows: usual({ number: date }) }).work.drawing.title_block.drawing_number, null, date);
+  }
 });
 check("label and value in one text, no lines", () => {
   const notes = [["TITLE: HINGE BRACKET", 500, 460], ["DRAWING NO: 77-120", 500, 472], ["REV: 2", 500, 484], ["MATERIAL: BRASS", 500, 496], ["SCALE 1:1", 500, 508]];
@@ -174,6 +185,35 @@ check("an assumed one is called so, and goes with its unit", () => {
   setUnit(got.work, "inch");
   assert.equal(got.work.drawing.general_tolerance, undefined);
 });
+check("a typed thickness is as thick as before in another unit, and the page says so (#206)", () => {
+  // Under each name that the plugin takes (#215). Another one can be the thickness of a piece of the part: a number of the drawing.
+  for (const [name, now] of [["Plate thickness", 0.3937008], ["part thickness", 0.3937008], [" thickness of the plate ", 0.3937008], ["thickness of the part", 0.3937008], ["web thickness", 10]]) {
+    const { work } = page("60", { rows: usual() });
+    const added = { ...structuredClone(work.dimensions[0]), name, text: "10", value: 10, unit: "mm", points: [], read_by: { who: "person", name: null } };
+    work.dimensions.push(added);
+    assert.equal(Boolean(setUnit(work, "inch")), now !== 10, name);
+    assert.deepEqual([added.value, added.unit], [now, "inch"], name);
+  }
+  const { work } = page("60", { rows: usual() });
+  const typed10 = { ...structuredClone(work.dimensions[0]), id: "thick", name: "thickness", text: "10", value: 10, unit: "mm", tolerance: { upper: 0.1, lower: 0 }, points: [], read_by: { who: "person", name: null } };
+  const thick = structuredClone(typed10);
+  const drawn = () => work.dimensions.filter((d) => d !== thick).map((d) => [d.text, d.value]);
+  const before = drawn();
+  work.dimensions.push(thick);
+  assert.equal(setUnit(work, "inch"), " The thickness that you typed is as thick as before: 0.3937008 inch.");
+  assert.deepEqual([thick.text, thick.value, thick.unit, thick.tolerance], ["0.3937008", 0.3937008, "inch", { upper: 0.003937008, lower: 0 }]);
+  assert.deepEqual(drawn(), before, "the numbers of the drawing stay");
+  assert.equal(setUnit(work, "inch"), "", "the same unit again changes nothing");
+  assert.equal(setUnit(work, "mm"), " The thickness that you typed is as thick as before: 10 mm.");
+  assert.deepEqual(thick, typed10, "the way back gives what was typed");
+  // One that the page read on the drawing is a number of the drawing, and one without a unit says no other length.
+  for (const change of [{ read_by: { who: "reader", name: "x" } }, { unit: null }]) {
+    Object.assign(thick, structuredClone(typed10), change);
+    assert.equal(setUnit(work, "inch"), "");
+    assert.deepEqual([thick.value, thick.unit], [10, "inch"]);
+    setUnit(work, "mm");
+  }
+});
 check("a read one that names its unit goes with it, another one stays", () => {
   for (const [words, stays] of [["TOLERANCES ±0.2 mm", false], ["TOLERANCES ±0.2", true]]) {
     const got = page("60", { notes: [[words, 480, 60]] });
@@ -192,14 +232,14 @@ check("another page: what was typed goes along, what was read does not", () => {
   assert.deepEqual(now, { ...none, part_name: "PIN", drawing_number: "8", scale: "1:2" });
 });
 
-// A sheet that contradicts itself: each side is offered as a whole, and none is taken.
-for (const [name, notes, sides] of [
+// A sheet that contradicts itself about a size that stands on it: each side is offered as a whole, and none is taken.
+for (const [name, notes, sides, number = "76.20"] of [
   ["one for all, and a table", [["ALL TOLERANCES ±0.05", 480, 60], ["TWO PLACE DECIMAL ±0.5", 480, 80], ["THREE PLACE DECIMAL ±0.02", 480, 90], ["ANGLES ±1°", 480, 100]], [["all", "angle"], ["angle", "decimals2", "decimals3"]]],
-  ["for all decimals, and for three", [["TOLERANCES DECIMALS ±0.2", 480, 60], ["TOLERANCES .XXX ±0.1", 480, 80]], [["decimals"], ["decimals3"]]],
-  ["for all, and for fractions", [["TOLERANCES ±0.2", 480, 60], ["TOLERANCES FRACTIONS ±1/64", 480, 80]], [["all"], ["fraction"]]],
+  ["for all decimals, and for three", [["TOLERANCES DECIMALS ±0.2", 480, 60], ["TOLERANCES .XXX ±0.1", 480, 80]], [["decimals"], ["decimals3"]], "76.200"],
+  ["for all, and for fractions", [["TOLERANCES ±0.2", 480, 60], ["TOLERANCES FRACTIONS ±1/64", 480, 80]], [["all"], ["fraction"]], "3 3/8"],
 ]) {
   check(`it differs: ${name}`, () => {
-    const got = page("76.20", { notes });
+    const got = page(number, { notes });
     assert.equal(general(got).state, "doubt", JSON.stringify(general(got)));
     assert.equal(got.work.drawing.general_tolerance, undefined);
     const { doubts } = general(got);

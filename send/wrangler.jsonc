@@ -1,0 +1,17 @@
+// The Worker behind "Send a drawing". As it stands here it is closed: OPEN is "no". docs/send-deploy.md opens it.
+{
+  "name": "pdf2sc-send",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-15",
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": { "command": "node build.mjs target/page" },
+  "assets": { "directory": "target/page", "run_worker_first": ["/api/*"] },
+  "vars": { "OPEN": "no", "SITEKEY": "" },
+  "r2_buckets": [{ "binding": "SENT", "bucket_name": "pdf2sc-sent" }],
+  "durable_objects": { "bindings": [{ "name": "COUNTER", "class_name": "Counter" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Counter"] }],
+  "triggers": { "crons": ["10 0 * * *"] },
+  // No log: it could keep the address of a sender.
+  "observability": { "enabled": false }
+}

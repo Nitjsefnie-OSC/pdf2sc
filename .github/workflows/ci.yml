@@ -5,6 +5,9 @@ on:
   workflow_call: # plugin-release.yml: the same build and tests, at the tag
 permissions: {contents: read}
 jobs:
+  # Only text is changed? Then only `rules` runs. A release and every doubt run everything.
+  changes:
+    uses: ./.github/workflows/changes.yml
   rules:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -13,12 +16,36 @@ jobs:
         with: {persist-credentials: false}
       - run: python3 scripts/test_check.py
       - run: python3 scripts/test_download.py
+      - run: python3 scripts/test_text_only.py
+      - run: python3 tests/sheets/test_make.py
+      - run: python3 tests/sheets/test_judge.py
       - run: python3 scripts/check.py
-  # The SolidCraft plugin (#7): built and tested without a window. The file that SolidCraft installs is packed
-  # once, every test after that runs on what it holds, and it is kept as an artifact. Nothing is released here.
-  plugin:
+      # The list of free drawings with a model (#115). The run over the drawings themselves needs their sources: no part of CI.
+      - run: python3 tools/roundtrip/test_free_sheets.py
+  # "Send a drawing": the page, the Worker and the fetching side in Cloudflare's local simulator, no account.
+  send:
+    needs: changes
+    if: needs.changes.outputs.text_only != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version: "22"}
+      - run: npm ci --ignore-scripts --prefix send
+      - run: npm test --prefix send
+      # Ubuntu keeps `unshare` from people who are not root; the maintainer's tool needs it to shut off the network.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: python3 send/test/test_fetch.py
+  # The SolidCraft plugin (#7): built and tested without a window. The file that SolidCraft installs is packed
+  # once, here. The jobs after this one run side by side on what it holds, on three systems, and none builds it again.
+  # Nothing is released here.
+  pack:
+    needs: changes
+    if: needs.changes.outputs.text_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run: {working-directory: plugin}
     steps:
@@ -28,11 +55,13 @@ jobs:
         run: |
           rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
           rustup default 1.99.1
-      - run: cargo fmt --check
-      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Clippy on the part that only the WebAssembly build has
-        run: cargo clippy --locked --lib --target wasm32-unknown-unknown -- -D warnings
-      - run: cargo test --locked
+        run: |
+          cargo clippy --locked --lib --target wasm32-unknown-unknown -- -D warnings
+          cargo clippy --locked --package pdf2sc-page --lib --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo test --locked --workspace
       - name: Install solidcraft-cli and wasm-tools, checked by their sums
         run: sh ci/install-tools.sh "$RUNNER_TEMP/tools"
       - run: python3 -I ci/test_release.py
@@ -43,6 +72,37 @@ jobs:
         run: |
           python3 -I ci/release.py pack target/pdf2sc target/to-install
           python3 -I ci/release.py unpack target/to-install target/pdf2sc
+      - name: The part that Windows and macOS have to get too, from the same SolidCraft
+        run: python3 -I ci/systems.py write target/pdf2sc "$RUNNER_TEMP/systems" target/linux
+      - name: The same rules for the web page (#152)
+        run: sh ../web/rules.sh target/rules.bin
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packed
+          path: |
+            plugin/target/to-install/
+            plugin/target/linux/
+            plugin/target/rules.bin
+          if-no-files-found: error
+          retention-days: 30
+  plugin:
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run: {working-directory: plugin}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install solidcraft-cli, checked by its sum
+        run: sh ci/install-tools.sh "$RUNNER_TEMP/tools"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: packed, path: plugin/target}
+      - name: What the packed file holds, and the cases for it
+        run: |
+          mkdir -p target/pdf2sc/tests
+          python3 -I ci/release.py unpack target/to-install target/pdf2sc
+          python3 -I ci/cases.py ci/cases.json target/pdf2sc/tests
       - name: Install, update and remove it
         run: python3 -I ci/install.py target/to-install "$RUNNER_TEMP/install"
       - run: solidcraft-cli plugin check target/pdf2sc
@@ -54,6 +114,8 @@ jobs:
         run: python3 -I ci/again.py target/pdf2sc "$RUNNER_TEMP/again"
       - name: The button Build the part, on designs that are not empty
         run: python3 -I ci/builds.py target/pdf2sc "$RUNNER_TEMP/builds"
+      - name: A flat part from its outline and its thickness, against a calculation by hand
+        run: python3 -I ci/flat.py target/pdf2sc "$RUNNER_TEMP/flat"
       # The round trip (#8), here because its tests draw and compare with solidcraft-cli.
       - run: python3 ../tools/roundtrip/test_roundtrip.py
       - name: The whole way of a part, with pdf.js checked by its sum
@@ -64,15 +126,23 @@ jobs:
           PDFJS="$RUNNER_TEMP/pdfjs/pdf.min.mjs" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_smooth.py
           PDFJS="$RUNNER_TEMP/pdfjs/pdf.min.mjs" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_same.py
           PDFJS="$RUNNER_TEMP/pdfjs/pdf.min.mjs" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_evidence.py
+          PDFJS="$RUNNER_TEMP/pdfjs/pdf.min.mjs" python3 ../tools/roundtrip/test_small_views.py
       - run: python3 ../tools/roundtrip/test_another.py
       # STEP file, drawing, the page's own reader and file, the plugin, and the part compared with the STEP file by number.
+      # The two plain plates are a question: their two views would also fit a wedge (#78).
       - name: 42 parts through the page and the plugin
         run: |
-          sh ../web/build.sh "$RUNNER_TEMP/page"
+          PDF2SC_RULES="$PWD/target/rules.bin" sh ../web/build.sh "$RUNNER_TEMP/page"
           python3 ../tools/roundtrip/own_parts.py "$RUNNER_TEMP/own"
           python3 ../tools/roundtrip/roundtrip.py "$RUNNER_TEMP/own" --out "$RUNNER_TEMP/run" --reader "$RUNNER_TEMP/page" --pdfjs "$RUNNER_TEMP/pdfjs/pdf.min.mjs" --workers 4
           node ../tools/roundtrip/pagefile.mjs "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/files" "$RUNNER_TEMP"/run/*.pdf
-          python3 ../tools/roundtrip/by_plugin.py target/pdf2sc "$RUNNER_TEMP/run" "$RUNNER_TEMP/files" --out "$RUNNER_TEMP/by-plugin.jsonl" --least 42
+          python3 ../tools/roundtrip/by_plugin.py target/pdf2sc "$RUNNER_TEMP/run" "$RUNNER_TEMP/files" --out "$RUNNER_TEMP/by-plugin.jsonl" --least 40
+      - name: Bars with a small end view, from 1 mm, through the page and the plugin
+        run: |
+          python3 ../tools/roundtrip/small_parts.py "$RUNNER_TEMP/bars"
+          python3 ../tools/roundtrip/roundtrip.py "$RUNNER_TEMP/bars" --out "$RUNNER_TEMP/bars-run" --reader "$RUNNER_TEMP/page" --pdfjs "$RUNNER_TEMP/pdfjs/pdf.min.mjs" --workers 4
+          node ../tools/roundtrip/pagefile.mjs "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/bars-files" "$RUNNER_TEMP"/bars-run/*.pdf
+          python3 ../tools/roundtrip/by_plugin.py target/pdf2sc "$RUNNER_TEMP/bars-run" "$RUNNER_TEMP/bars-files" --out "$RUNNER_TEMP/bars.jsonl" --least 40
       - name: Each size as precise as on the drawing, and its tolerance
         run: python3 ../tools/roundtrip/test_precision.py "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/precision" target/pdf2sc
       - name: The test drawings through the page and the plugin
@@ -87,17 +157,161 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/models"
           python3 ../tools/roundtrip/test_models.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/models"
-      - name: The same file in a newer SolidCraft, as people have it
+      - name: What a sheet says without a number of its own
+        run: python3 ../tools/roundtrip/test_follows.py target/pdf2sc "$RUNNER_TEMP/follows"
+      - name: Made-up shop sheets of the usual kind, from the file of the page to the part, with volume and box
+        run: python3 ../tools/roundtrip/test_parts.py target/pdf2sc "$RUNNER_TEMP/parts"
+      # What a new person does first (#151): in headless Chrome the page's own example is opened, confirmed and saved.
+      - name: The page's own example, from the page to the part
         run: |
-          newer=$(find "$RUNNER_TEMP/tools/newer" -type f -name solidcraft-cli)
-          PATH="$(dirname "$newer"):$PATH"
-          solidcraft-cli --version
-          python3 -I ci/install.py target/to-install "$RUNNER_TEMP/install-newer"
-          solidcraft-cli plugin test target/pdf2sc --require-cases
-          mkdir "$RUNNER_TEMP/sheet-newer"
-          python3 ../tools/roundtrip/test_sheet.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/pdfjs/pdf.min.mjs" "$RUNNER_TEMP/sheet-newer"
-      # Only a file that passed all of it. The first artifact is what plugin-release.yml takes. The second is for a person
-      # who wants to try it: the .zip itself, not a .zip inside of another one.
+          mkdir "$RUNNER_TEMP/example"
+          python3 ../tools/roundtrip/test_example.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/example"
+      - name: What the page says before the save is what the plugin says after it
+        run: |
+          mkdir "$RUNNER_TEMP/said"
+          python3 ../tools/roundtrip/test_said.py target/pdf2sc "$RUNNER_TEMP/page" "$RUNNER_TEMP/said"
+      - name: The SolidCraft files that the page saves, opened, changed and saved again (#189)
+        run: |
+          mkdir "$RUNNER_TEMP/saved"
+          python3 ../tools/roundtrip/test_saved.py "$RUNNER_TEMP/page" "$RUNNER_TEMP/saved"
+  # The PDF reader and the importer that opens a PDF in SolidCraft (#166). It is in no release yet.
+  # Three jobs side by side: `rust` has the tests of the code, `compare` the page's reader against the Rust reader, and
+  # `open` what SolidCraft does with the importer.
+  rust:
+    needs: changes
+    if: needs.changes.outputs.text_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
+          rustup default 1.99.1
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - name: Clippy on the part that only the WebAssembly build has
+        run: cargo clippy --locked --package pdf2sc-importer --lib --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo test --locked --workspace --all-features
+  compare:
+    needs: changes
+    if: needs.changes.outputs.text_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
+          rustup default 1.99.1
+      - name: The same texts, lines and sizes as the page's own reader
+        run: |
+          sh web/build.sh "$RUNNER_TEMP/page"
+          cargo build --locked --release --package pdf2sc-reader --example read --example sizes
+          node web/tests/readers.mjs "$RUNNER_TEMP/page" target/release/examples/read tests "$RUNNER_TEMP/page/example.pdf"
+      # The rules in Rust against those of the page (#167): each difference is on the list with its reason.
+      - name: The sizes that the Rust library finds, and what it doubts
+        run: |
+          node web/tests/sizes.mjs "$RUNNER_TEMP/page" target/release/examples/sizes --list reader/tests/differences.json tests "$RUNNER_TEMP/page/example.pdf"
+          mkdir -p "$RUNNER_TEMP/styles" "$RUNNER_TEMP/doubts" "$RUNNER_TEMP/doubt-styles"
+          python3 -I tests/drawings/make.py "$RUNNER_TEMP/styles" --styles
+          python3 -I tests/doubts/make.py "$RUNNER_TEMP/doubts"
+          python3 -I tests/doubts/make.py "$RUNNER_TEMP/doubt-styles" --styles
+          node web/tests/sizes.mjs "$RUNNER_TEMP/page" target/release/examples/sizes "$RUNNER_TEMP/styles" "$RUNNER_TEMP/doubts" "$RUNNER_TEMP/doubt-styles"
+  open:
+    needs: changes
+    if: needs.changes.outputs.text_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
+          rustup default 1.99.1
+      - name: Install solidcraft-cli and wasm-tools, checked by their sums
+        run: sh plugin/ci/install-tools.sh "$RUNNER_TEMP/tools"
+      - name: Each third party part of the importer has its notice
+        run: python3 -I plugin/ci/notices.py plugin/importer pdf2sc-importer
+      - run: sh plugin/importer/package.sh target/pdf2sc-open
+      - run: solidcraft-cli plugin check target/pdf2sc-open
+      - name: SolidCraft opens drawings with it, and says why it does not open others
+        run: solidcraft-cli plugin test target/pdf2sc-open --require-cases
+      - name: The part of each drawing has the volume and the sizes that are known, or there is none and a reason
+        run: python3 plugin/importer/ci/test_import.py target/pdf2sc-open "$RUNNER_TEMP/import"
+      # For a person who wants to try it in the window.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pdf2sc-open
+          path: |
+            target/pdf2sc-open/
+            !target/pdf2sc-open/tests/
+          if-no-files-found: error
+          retention-days: 30
+      # Last, because a change of the reader makes it red more often than the others.
+      # All pairs run once a day: made-up-sheets.yml.
+      - name: Untidy made-up sheets, each part once and each style once, against the list of what is not right yet (#266)
+        run: python3 plugin/importer/ci/test_styles.py target/pdf2sc-open "$RUNNER_TEMP/made-up" --small
+  # The same file on the other systems that people have (#130), with solidcraft-cli from its official release.
+  systems:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {system: windows-latest, python: python}
+          - {system: macos-latest, python: python3}
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 12
+    defaults:
+      run: {working-directory: plugin, shell: bash}
+    env:
+      PY: ${{ matrix.python }} -X utf8 -I
+      PYTHONUTF8: 1 # also for what the tests start
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install solidcraft-cli, checked by its sum
+        run: $PY ci/solidcraft_cli.py "$RUNNER_TEMP/tools"
+      - run: solidcraft-cli --version
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: packed, path: plugin/target}
+      - name: What the packed file holds, and the cases for it
+        run: |
+          mkdir -p target/pdf2sc/tests
+          $PY ci/release.py unpack target/to-install target/pdf2sc
+          $PY ci/cases.py ci/cases.json target/pdf2sc/tests
+      - name: Install, update and remove it, in a folder with spaces and other letters
+        run: $PY ci/install.py target/to-install "$RUNNER_TEMP/Einbau für 日本"
+      - run: solidcraft-cli plugin check target/pdf2sc
+      - run: solidcraft-cli plugin test target/pdf2sc --require-cases
+      - name: What a person clicks, one after the other
+        run: $PY ci/clicks.py target/pdf2sc "$RUNNER_TEMP/clicks"
+      - name: The same part as on Linux, and the design that Linux saved
+        run: $PY ci/systems.py compare target/pdf2sc "$RUNNER_TEMP/systems" target/linux
+  # Only a file that passed all of it, on all three systems. The first artifact is what plugin-release.yml takes. The second
+  # is for a person who wants to try it: the .zip itself, not a .zip inside of another one.
+  tested:
+    # Also when the run is cancelled: a skipped job would count as passed. Not for a change of text: it packs nothing.
+    if: ${{ always() && needs.changes.outputs.text_only != 'true' }}
+    needs: [changes, rules, pack, plugin, rust, compare, open, systems]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Did all of them pass?
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          if [ "$RESULTS" != "success success success success success success success success" ]; then
+            echo "::error::not all passed: $RESULTS"
+            exit 1
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: packed, path: plugin/target}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: plugin-release

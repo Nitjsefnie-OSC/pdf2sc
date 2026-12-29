@@ -18,6 +18,7 @@ export const app = {
   step: 1,
   reading: null, // what the page read by itself (proposals.js)
   result: null, // what stands on this page (read.js), also after the readings are put away: the unit and the scale need it
+  places: new Map(), // id -> four corners: where the numbers of the last reading stand, also after the proposals are taken away
   said: null, // the scale of the title block that was in use before a scan was read again (proposals.js)
   task: null, // {kind, hints, need, full(points), moved(points), stopped(), stop, from, grips}: what the points are for; grips: they can be moved at once; from: the pressed button
 };
@@ -69,18 +70,25 @@ export function say(message, bad = false) {
   guideSays(message, bad);
 }
 
-// Asks before something is lost. Resolves to true or false; Escape is false.
-export function ask(question, yes) {
+// Asks before something is lost. Resolves to true or false; Escape is false. `next`: nothing gets lost, and yes is the way on: then
+// it has the color of that (#154). The focus stays on the other one, so that a key that is held down confirms nothing.
+export function ask(question, yes, next = false) {
   const box = $("ask");
   if (box.open) return Promise.resolve(false); // one question at a time
   $("ask-text").textContent = question;
   $("ask-yes").textContent = yes;
-  box.returnValue = "";
+  $("ask-yes").classList.toggle("main", next);
+  $("ask-no").classList.toggle("main", !next);
   box.showModal();
   return new Promise((done) => {
-    $("ask-yes").onclick = () => box.close("yes");
-    $("ask-no").onclick = () => box.close("");
-    box.onclose = () => done(box.returnValue === "yes");
+    const end = (answer) => {
+      box.close();
+      done(answer);
+    };
+    $("ask-yes").onclick = () => end(true);
+    $("ask-no").onclick = () => end(false);
+    // The browser tells it a moment later. Then the next question can be open already, and this is no answer to it.
+    box.onclose = () => box.open || done(false);
   });
 }
 

@@ -61,11 +61,11 @@ export function pngOf({ w, h, g }) {
 const MM = 72 / 25.4;
 // A sheet with only these lengths on it, in millimeters, drawn `scale` times as large: `level` ones above each other, `upright` ones beside
 // each other, read from below. [1.375, "13/8"] in place of a number: its length and what stands there. `gap`: the
-// numbers stand in a gap of their line; `bare`: no arrows. `words`: [x, y, size, text, turn], from the lower left corner in points; turn: UP, HEAD_DOWN.
+// numbers stand in a gap of their line; `bare`: no arrows. `words`: [x, y, size, text, turn], from the lower left corner in points; turn: UP, HEAD_DOWN. `drawn`: more PDF.
 export const UP = "0 1 -1 0"; // on its side, read from below
 export const HEAD_DOWN = "-1 0 0 -1";
-export function sheetOf({ level = [], upright = [], words = [], scale = 1, gap = false, bare = false }) {
-  const out = ["0.8 w"];
+export function sheetOf({ level = [], upright = [], words = [], scale = 1, gap = false, bare = false, drawn = "" }) {
+  const out = ["0.8 w", drawn];
   const text = (x, y, size, t, turn = "1 0 0 1") => out.push(`BT /F1 ${size} Tf ${turn} ${x.toFixed(2)} ${y.toFixed(2)} Tm (${t}) Tj ET`);
   const line = (...p) => out.push(`${p.slice(0, 2).join(" ")} m ${p.slice(2).join(" ")} l S`);
   const said = (list) => list.map((v) => (Array.isArray(v) ? v : [v, String(v)]));

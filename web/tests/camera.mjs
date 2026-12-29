@@ -3,9 +3,11 @@
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { png } from "./files.mjs";
 import { sleep, test } from "./hands.mjs";
+import * as more from "./made-more.mjs";
 import * as photos from "./photos.mjs";
 
 const j = JSON.stringify;
@@ -51,7 +53,7 @@ async function keeps(h, kind, name, photo, dark) {
   const first = await colors();
   if (dark) assert.equal(first, dark, name);
   await h.click("to-3");
-  const whole = await h.save("drawing.pdf2sc-work.json");
+  const whole = await h.save(h.as(".pdf2sc-work.json"));
   await h.says("Your work is saved, with the picture in it.");
   const kept = Buffer.from(whole.picture, "base64");
   assert.ok(!kept.includes("PLACE") && !kept.includes("GPS"), `${name}: the place is in the saved work`);
@@ -61,11 +63,11 @@ async function keeps(h, kind, name, photo, dark) {
   assert.equal(whole.picture_sha256, sha(kept));
 
   await h.load();
-  await h.choose(join(h.out, "drawing.pdf2sc-work.json"));
+  await h.choose(join(h.out, h.as(".pdf2sc-work.json")));
   await h.says(OPEN);
   assert.equal(await colors(), first, `${name}: opened again`);
   await h.click("to-3");
-  assert.deepEqual(await h.save("drawing.pdf2sc-work.json"), whole, "saved again, it is the same");
+  assert.deepEqual(await h.save(h.as(".pdf2sc-work.json")), whole, "saved again, it is the same");
   return whole;
 }
 
@@ -78,16 +80,16 @@ await test("a JPEG that holds a place", {}, async (h) => {
 
   // The sizes alone go with the person's own photo, without a question.
   await h.click("save-sizes");
-  await h.downloaded("drawing.pdf2sc.json");
+  await h.downloaded(h.as());
   await h.load();
-  await h.choose(join(h.out, "drawing.pdf2sc.json"), join(h.out, "three.jpg"));
+  await h.choose(join(h.out, h.as()), join(h.out, "three.jpg"));
   await h.says(OPEN);
 
   const open = async (change, message) => {
     const copy = structuredClone(whole);
     change(copy);
     await h.load();
-    await h.choose(await h.file("changed.json", j(copy)));
+    await h.choose(await h.file("changed.pdf2sc-work (1).json", j(copy)));
     await h.says(message);
   };
   await open((f) => { f.picture_sha256 = "0".repeat(64); }, "the picture in it is not the one that its marks were made on");
@@ -98,7 +100,8 @@ await test("a JPEG that holds a place", {}, async (h) => {
     delete f.picture_sha256;
   }, OPEN);
   await h.click("to-3");
-  assert.deepEqual(await h.save("drawing.pdf2sc-work.json"), whole);
+  // The browser has put a number into the name of the file. The name of the drawing is what stood before it.
+  assert.deepEqual(await h.save("changed.pdf2sc-work.json"), whole);
 });
 
 await test("other photos that hold a place", {}, async (h) => {
@@ -106,6 +109,24 @@ await test("other photos that hold a place", {}, async (h) => {
   await keeps(h, "webp", "six.webp", photos.webp(await inPage(h, "image/webp"), 6, W, H));
   await keeps(h, "avif", "lying.avif", photos.heif());
   assert.deepEqual((await seen(h, "avif", photos.heif())).slice(0, 2), [H, W], "the AVIF lies on its side");
+});
+
+await test("ordinary files of each kind look the same", {}, async (h) => {
+  const { onlyPicture } = await import(pathToFileURL(resolve(process.argv[2], "only-picture.js")));
+  const same = async (kind, b, name) => {
+    const out = Buffer.from(onlyPicture(kind, new Uint8Array(b)));
+    assert.ok(!out.includes("PLACE"), name);
+    const before = await seen(h, kind, b);
+    assert.deepEqual(await seen(h, kind, out), before, name);
+    return before;
+  };
+  for (const how of more.BMPS) for (const notes of [false, true]) await same("bmp", more.bmp({ ...how, notes }), JSON.stringify({ ...how, notes }));
+  for (const loose of [false, true]) {
+    assert.deepEqual((await same("avif", more.heif("avif", more.phone("avif", loose), 3, { loose }), `tiles ${loose}`)).slice(0, 2), [160, 480]);
+    await same("avif", more.heif("avif", more.clear("avif"), 1, { loose }), `clear ${loose}`);
+    await same("avif", more.moving("avif", loose), `moving ${loose}`);
+  }
+  await keeps(h, "bmp", "notes.bmp", more.bmp({ notes: true }));
 });
 
 await test("a photo that cannot be cleaned", {}, async (h) => {

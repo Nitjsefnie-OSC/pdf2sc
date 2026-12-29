@@ -125,6 +125,38 @@ for (const tip of [0, 2, 5]) asks(leading(outline(sheet("10x 60", [], L), [[0, 0
 for (const r of [0, 3]) asks(shape(sheet("10x 60", [], L), [[-10, 0], [70, 0], [-10, 10], [70, 10], [0, r], [0, 10 - r], [60, r], [60, 10 - r]], [X, 260]), 10, `long sides that run on, corners of ${r}`);
 asks(shape(sheet("10x 60", [], L), [[-10, 0], [70, 0], [-10, 10], [70, 10], [0, -5], [0, 15], [60, -5], [60, 15]], [X, 260]), 10, "four lines that cross");
 
+// The same shapes as filled ones without an outline (#88), also with the dimension line inside.
+const full = (c, points, move) => {
+  c.fills.push(points.map(([x, y]) => [x * K + move[0], move[1] - y * K]));
+  return c;
+};
+const box = (long, wide) => [[0, 0], [long, 0], [long, wide], [0, wide]];
+for (const y of [260, 300 + 5 * K]) asks(full(sheet("10x 60", [], L), box(60, 10), [X, y]), 10, `a filled pocket at ${y}`);
+asks(full(sheet("80x 60", [], L), box(60, 80), [X, 290]), 80, "a filled pocket that is longer the other way");
+for (const y of [340, 304]) asks(full(sheet("10x 60", [], L), notched(10, 0).map(([a, b]) => [a, b]), [X, y + 70 * K]), 10, `a notch in a filled plate at ${y}`);
+sure(full(sheet("10x 60", [], L), box(60, 55), [X, 330 + 55 * K]), 10, "a filled part");
+sure(full(sheet("10x 60", [], L), box(60, 12), [X, 260]), 10, "a filled pocket of another width");
+
+// What nobody looks into, a picture of the view, can hold a slot of 60 x 10. A small one, or one beside the dimension, cannot.
+{
+  const under = (count, ...opaque) => ({ ...sheet(`${count}x 60`, [], L), opaque: opaque.map(([x, y, w, h]) => [X + x * K, 320 + y * K, X + (x + w) * K, 320 + (y + h) * K]) });
+  asks(under(10, [-20, 0, 120, 70]), 10, "a picture of the view");
+  asks(under(10, [0, 0, 60, 10]), 10, "a picture of the slot alone");
+  sure(under(10, [0, 0, 60, 8]), 10, "a picture that is too low for it");
+  sure(under(10, [0, 0, 40, 30]), 10, "a picture that ends before the dimension does");
+  sure(under(10, [70, 0, 50, 50], [-60, 0, 50, 50]), 10, "pictures beside the dimension");
+}
+
+// A hidden notch of 30 x 6 in single strokes of 2 with gaps of 1, its dimension line in it (#88). The arrow touches a stroke that ends
+// at both sides in the air, as a leading line does.
+for (const middle of [1.2, 2, 3, 4, 4.5]) for (const turn of [false, true]) {
+  const c = sheet("6x 60", [], L);
+  const at = (x, y) => [X + x * K, 300 + (turn ? -1 : 1) * (y - middle) * K];
+  for (let x = 0; x < 60; x += 3) c.lines.push([at(x, 6), at(Math.min(x + 2, 60), 6), false]);
+  for (const x of [0, 60]) for (let y = 0; y < 6; y += 3) c.lines.push([at(x, y), at(x, y + 2), false]);
+  asks(c, 6, `a hidden notch in strokes, its dimension line ${middle} deep in it`);
+}
+
 // Not such a shape: the whole edge of the part, with the lines that lead to the dimension line, whatever their length.
 for (let far = 3; far <= 25; far += 1) for (const gap of [0, 1]) for (const n of [2, 4, 8, 12]) {
   // Exactly as far away as the count says, or with leading lines of exactly this length, the page asks.
@@ -147,6 +179,40 @@ sure(shape(sheet("10x 60", [], L), slots.square, [X + 150 * K, 260]), 10, "elsew
 sure(shape(sheet("10x 60", [], L), [[0, 0], [60, 0], [0, 12], [60, 12]], [X, 260]), 10, "another width");
 // With a point in all lengths the sheet says it by its numbers, whatever is drawn.
 sure(shape(point("10x 60.0"), slots.square, [X, 260]), 10, "a sheet with a point in each length and a shape of 10 by 60");
+
+// All sizes with the same number of digits behind the point, and one that ends in a 0: the sheet writes its zeros, and a 2 is no
+// size of it (#95). A slot of just these two sides still asks, and so does a sheet that shows less.
+const zeros = (t, others) => {
+  const c = sheet(t, [], L);
+  c.texts = c.texts.map((o) => ({ ...o, text: new Map([["120", "120.25"], ["70", "70.25"]]).get(o.text) ?? o.text }));
+  for (const [i, o] of others.entries()) {
+    dimension(c, [560, 103 + 40 * i], [560 + 40 * K, 103 + 40 * i]);
+    c.texts.push(put(o, 600, 100 + 40 * i));
+  }
+  return c;
+};
+{
+  const step = (c) => leading(outline(c, [[0, 0], [120, 0], [120, 70], [60, 70], [60, 60, 3], [0, 60]], [X, FOOT]), 340);
+  const got = (c, value) => read(c).result.sizes.find((s) => s.value === value && s.count === 10);
+  assert.ok(by(got(step(zeros("10x 60.25", ["40.25", "40.15"])), 60.25)), "a step, and no size ends in a 0");
+  assert.ok(by(got(step(zeros("10x 60.20", ["40.25", "40.2"])), 60.2)), "a step, and not all have as many digits");
+  assert.ok(by(got(step(zeros("10x 60.20", ["40.25", "40"])), 60.2)), "a step, and one whole size");
+  assert.deepEqual(got(step(zeros("10x 60.20", ["40.25", "40.15"])), 60.2)?.look, false, "a step on a sheet that writes its zeros");
+  assert.ok(by(got(shape(zeros("10x 60.20", ["40.25", "40.15"]), slots.square, [X, 260]), 60.2)), "a slot of these two sides");
+}
+
+// The marks in the middle of two holes above each other, at both ends of the dimension, are no short sides (#95): nothing is
+// between them.
+{
+  const c = sheet("20X 60", [], L);
+  outline(c, [[-15, 0], [75, 0], [75, 52], [-15, 52]], [X, 320 + 52 * K]);
+  for (const x of [0, 60]) for (const y of [16, 36]) {
+    const [cx, cy] = [X + x * K, 320 + (52 - y) * K];
+    c.arcs.push({ centre: [cx, cy], radius: 4 * K, from: 0, sweep: 2 * Math.PI, ends: [[cx + 4 * K, cy], [cx + 4 * K, cy]], points: [], dash: false });
+    c.lines.push([[cx - 5.5 * K, cy], [cx + 5.5 * K, cy], false], [[cx, cy - 5.5 * K], [cx, cy + 5.5 * K], false]);
+  }
+  sure(leading(c, 320), 20, "holes with marks in their middles");
+}
 
 // Nothing shows it: no line, a leader to a hole, a line that the number does not fit or that the count fits too.
 {

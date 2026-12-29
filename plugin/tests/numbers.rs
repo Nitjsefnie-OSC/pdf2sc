@@ -261,7 +261,7 @@ fn a_dimension_inside_of_a_view_is_not_told_as_an_edge() {
 
 #[test]
 fn the_result_names_the_lines_that_were_passed_over() {
-    let body = json!({"bbox": {"min": [0, 0, 0], "max": [64, 48, 14]}, "volume_mm3": 40000.0});
+    let body = json!({"bbox": {"min": [0, 0, 0], "max": [64, 14, 48]}, "volume_mm3": 40000.0});
     let result = |file: &Value| {
         let (kept, rows) = open(file, &[]);
         let Part::Can(plan) = &kept.part else {
@@ -271,6 +271,8 @@ fn the_result_names_the_lines_that_were_passed_over() {
     };
     let text = result(&with_lines());
     assert!(text.contains("each view looks like the drawing."), "{text}");
+    // From left to right, up, from front to back: up is Z.
+    assert!(text.contains("one body of 64 x 48 x 14 mm"), "{text}");
     let thin = json!([[555.307, 420, 555.307, 470], [719.717, 420, 719.717, 470]]);
     let text = result(&with_thin(thin, json!([])));
     assert!(
@@ -278,4 +280,98 @@ fn the_result_names_the_lines_that_were_passed_over() {
             && !text.contains("looks like the drawing."),
         "{text}"
     );
+}
+
+/// The example so much smaller on the paper, with its small hole marked as Ø5 and drawn so wide in mm (#82).
+fn drawn_wide(by: f64, wide: f64, scaled: bool) -> Value {
+    let mut file = with_lines();
+    let [x, y, mm] = [719.717, 416.693, 362.84 / 64.0];
+    let more = (wide - 5.5) / 2.0 * mm;
+    let small = |v: &mut Value| {
+        for n in v.as_array_mut().unwrap() {
+            *n = json!(n.as_f64().unwrap() * by);
+        }
+    };
+    set(
+        &mut file["dimensions"][3],
+        json!({"text": "Ø5", "value": 5, "points": [[x + 2.75 * mm + more, y], [x, y + 2.75 * mm + more], [x - 2.75 * mm - more, y]]}),
+    );
+    for group in file["drawing"]["lines"].as_array_mut().unwrap() {
+        for arc in group["arcs"].as_array_mut().unwrap() {
+            if arc[0] == json!(x) {
+                arc[2] = json!(arc[2].as_f64().unwrap() + more);
+            }
+            let all = arc.as_array_mut().unwrap();
+            for n in &mut all[..3] {
+                *n = json!(n.as_f64().unwrap() * by);
+            }
+        }
+        // Its walls in the other view.
+        let is_dashed = group["dash"] == "dash";
+        for line in group["lines"].as_array_mut().unwrap() {
+            let at = line[0].as_f64().unwrap();
+            if is_dashed && line[0] == line[2] && (at - x).abs() < 20.0 {
+                line[0] = json!(at + more * (at - x).signum());
+                line[2] = line[0].clone();
+            }
+        }
+        group["lines"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .for_each(small);
+    }
+    for size in file["dimensions"].as_array_mut().unwrap() {
+        size["points"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .for_each(small);
+    }
+    for side in ["width", "height"] {
+        let page = &mut file["drawing"]["page"][side];
+        *page = json!(page.as_f64().unwrap() * by);
+    }
+    if scaled {
+        for end in ["from", "to"] {
+            small(&mut file["drawing"]["scale"][end]);
+        }
+    } else {
+        file["drawing"]["scale"] = json!(null);
+    }
+    file
+}
+
+#[test]
+fn a_marked_round_that_is_drawn_in_another_size_is_told_before_and_after() {
+    let body = json!({"bbox": {"min": [0, 0, 0], "max": [64, 14, 48]}, "volume_mm3": 40000.0});
+    for (by, scaled) in [
+        (1.0, true),
+        (0.25, true),
+        (0.25, false),
+        (0.1, true),
+        (0.1, false),
+    ] {
+        for wide in [5.0, 5.05, 5.5, 7.0] {
+            let file = drawn_wide(by, wide, scaled);
+            let (kept, rows) = open(&file, &[]);
+            let Part::Can(plan) = &kept.part else {
+                panic!("{}", told(&file))
+            };
+            let after = part::result(&kept, plan, &rows, "Part", &body, 0).unwrap();
+            let words = format!("is drawn {wide} mm wide");
+            for text in [told(&file), after.clone()] {
+                assert_eq!(
+                    text.contains(&words),
+                    wide > 5.1,
+                    "{by} {scaled} {wide}: {text}"
+                );
+            }
+            assert_eq!(
+                after.contains("each view looks like the drawing."),
+                wide < 5.1,
+                "{by} {scaled} {wide}: {after}"
+            );
+        }
+    }
 }

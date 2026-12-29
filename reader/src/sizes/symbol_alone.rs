@@ -1,0 +1,169 @@
+//! Can two circles and a cone be views of a part, or are they the symbol for the projection (#201)?
+//! Provenance: original code; plane geometry.
+
+use super::symbol::{MOST, slip};
+use crate::shapes::{Arc, Point, distance};
+use crate::{Page, Text};
+
+/// Points: lines that are nearer touch.
+const TOUCH: f64 = 0.5;
+/// Points: an extension line of a size begins no farther away, also beside a small symbol.
+const BEGINS: f64 = 12.0;
+
+/// One pair of circles and one cone beside it.
+pub struct Shape {
+    pub centre: Point,
+    /// Of the small and of the large circle.
+    pub radii: [f64; 2],
+    /// The paper's way from the circles to the cone.
+    pub k: usize,
+    /// The narrow and the wide end of the cone, each from its lower to its higher corner.
+    pub ends: [[Point; 2]; 2],
+}
+
+/// Does the line have a point in this box?
+fn meets([p, q]: [Point; 2], [low, high]: [Point; 2]) -> bool {
+    let (mut from, mut to) = (0.0_f64, 1.0_f64);
+    for k in 0..2 {
+        let way = q[k] - p[k];
+        if way.abs() < 1e-9 {
+            if !(low[k]..=high[k]).contains(&p[k]) {
+                return false;
+            }
+            continue;
+        }
+        let [a, b] = [(low[k] - p[k]) / way, (high[k] - p[k]) / way];
+        from = from.max(a.min(b));
+        to = to.min(a.max(b));
+    }
+    from <= to
+}
+
+impl Shape {
+    pub fn says(&self) -> &'static str {
+        let away = |end: [Point; 2]| (end[0][self.k] - self.centre[self.k]).abs();
+        let [narrow, wide] = self.ends.map(away);
+        if narrow < wide { "third" } else { "first" }
+    }
+
+    /// The box around both halves and all between them, wider by `more` on each side.
+    fn around(&self, more: f64) -> [Point; 2] {
+        let mut low = self.centre.map(|n| n - self.radii[1]);
+        let mut high = self.centre.map(|n| n + self.radii[1]);
+        for p in self.ends.iter().flatten() {
+            for k in 0..2 {
+                low[k] = low[k].min(p[k]);
+                high[k] = high[k].max(p[k]);
+            }
+        }
+        [low.map(|n| n - more), high.map(|n| n + more)]
+    }
+
+    /// One of the four edges of the cone, or a piece of it.
+    fn is_edge(&self, line: [Point; 2]) -> bool {
+        let [[a, b], [c, d]] = self.ends;
+        let on = |p: &Point, [from, to]: [Point; 2]| {
+            let way = distance(from, to);
+            let off = (to[0] - from[0]) * (p[1] - from[1]) - (to[1] - from[1]) * (p[0] - from[0]);
+            off.abs() < 0.3 * way && distance(from, *p).max(distance(*p, to)) < way + 0.3
+        };
+        [[a, b], [c, d], [a, c], [b, d]]
+            .into_iter()
+            .any(|edge| line.iter().all(|p| on(p, edge)))
+    }
+
+    /// A centre line: along the way through both halves, or across through the circles.
+    fn is_centre(&self, line: [Point; 2]) -> bool {
+        let slip = 0.3 + 0.05 * self.radii[1];
+        (0..2).any(|k| line.iter().all(|p| (p[k] - self.centre[k]).abs() < slip))
+    }
+
+    /// A short stroke with its middle on a centre line, as in a small cross. No wall and no outline is like that.
+    fn is_mark(&self, [p, q]: [Point; 2]) -> bool {
+        let middle = [0, 1].map(|k| (p[k] + q[k]) / 2.0);
+        distance(p, q) < self.radii[0] && self.is_centre([middle; 2])
+    }
+
+    /// A piece of one of the circles that is drawn as a short line.
+    fn is_chord(&self, [p, q]: [Point; 2]) -> bool {
+        let on = |r: f64| {
+            let is = |n: Point| (distance(n, self.centre) - r).abs() < slip(r);
+            is(p) && is(q)
+        };
+        distance(p, q) < self.radii[0] / 2.0 && self.radii.into_iter().any(on)
+    }
+
+    /// An extension line of a size begins beside an edge or a circle, in line with it.
+    fn is_extension(&self, line: [Point; 2]) -> bool {
+        let reach = self.around(self.radii[1].max(BEGINS));
+        let begins = |p: &Point| meets([*p; 2], reach);
+        let in_line = |k: usize| {
+            let round = self.radii.iter().flat_map(|r| [-r, *r]);
+            let corners = self.ends.iter().flatten().map(|p| p[k]);
+            let mut all = round.map(|r| self.centre[k] + r).chain(corners);
+            (line[0][k] - line[1][k]).abs() < 0.1 && all.any(|at| (line[0][k] - at).abs() < 0.3)
+        };
+        line.iter().any(begins) && (0..2).any(in_line)
+    }
+
+    /// An edge of another view of the same thing: as wide as one of the circles, and in line with it.
+    fn is_in_line(&self, line: [Point; 2]) -> bool {
+        (0..2).any(|k| {
+            let [a, b] = line.map(|p| p[k]);
+            let as_wide = |r: &f64| ((a - b).abs() - 2.0 * r).abs() < 0.3;
+            ((a + b) / 2.0 - self.centre[k]).abs() < 0.3
+                && (line[0][1 - k] - line[1][1 - k]).abs() < 0.3
+                && self.radii.iter().any(as_wide)
+        })
+    }
+
+    fn is_free_line(&self, line: [Point; 2]) -> bool {
+        let level = (0..2).any(|k| (line[0][k] - line[1][k]).abs() < 0.1);
+        let near = |more: f64| meets(line, self.around(more));
+        !(near(TOUCH)
+            || (near(self.radii[1]) && !level)
+            || self.is_extension(line)
+            || self.is_in_line(line))
+    }
+
+    fn is_own(&self, arc: &Arc) -> bool {
+        distance(arc.centre, self.centre) < slip(self.radii[1])
+            && (self.radii.iter()).any(|r| (arc.radius - r).abs() < slip(*r))
+    }
+
+    fn is_free_arc(&self, arc: &Arc) -> bool {
+        let [low, high] = self.around(self.radii[1] + arc.radius);
+        let away = (0..2).any(|k| !(low[k]..=high[k]).contains(&arc.centre[k]));
+        let in_line = (0..2).any(|k| (arc.centre[k] - self.centre[k]).abs() < 0.3);
+        away && !(arc.sweep > MOST && in_line)
+    }
+
+    /// A text between the halves, or a size close by.
+    fn is_free_text(&self, text: &Text) -> bool {
+        let [x, y] = text.along;
+        let up = [y * text.height / 2.0, -x * text.height / 2.0];
+        let from = [text.at[0] + up[0], text.at[1] + up[1]];
+        let row = [from, [from[0] + x * text.width, from[1] + y * text.width]];
+        let said = &text.text;
+        let digit = said.contains(|c: char| c.is_ascii_digit());
+        let word = said.contains(|c: char| c.is_alphabetic() && c != 'R');
+        let size = said.contains(['Ø', 'ø', '⌀', '°', '±']) || (digit && !word);
+        let more = if size { self.radii[1] } else { TOUCH };
+        !meets(row, self.around(more + text.height / 2.0))
+    }
+
+    /// Is it no view of a part for sure? Nothing but its centre lines touches it or stands between its halves: the walls of a
+    /// hole and its face go on from the cone, and the outline of its view stands between. No size belongs to it, and no other
+    /// view is in line with it. What stands close by is at most the box and the words of a title block.
+    pub fn alone(&self, page: &Page) -> bool {
+        let is_own =
+            |l| self.is_edge(l) || self.is_chord(l) || self.is_centre(l) || self.is_mark(l);
+        let is_line = |l: [Point; 2]| is_own(l) || self.is_free_line(l);
+        let touch = self.around(TOUCH);
+        page.lines.iter().all(|(line, _)| is_line(*line))
+            && (page.arcs.iter()).all(|(arc, _)| self.is_own(arc) || self.is_free_arc(arc))
+            && page.texts.iter().all(|t| self.is_free_text(t))
+            && !(page.fills.iter().flatten())
+                .any(|p| meets([*p; 2], touch) && !self.is_centre([*p; 2]))
+    }
+}

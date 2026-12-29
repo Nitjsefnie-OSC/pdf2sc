@@ -1,17 +1,24 @@
 //! True places from the confirmed sizes: each line and middle of the views gets its place along x, y or z
-//! only from them, walking from one to the next. The scale of the paper is never used for a size.
+//! only from them, walking from one to the next. The scale of the paper is never used for a size here: what lines measure comes
+//! from assume.rs, as a size with a mark.
 //! Provenance: original code, the same rules as tools/roundtrip/places.py of this repository.
 
+use super::lack::Open;
 use super::num::{Num, sizes_in};
-use super::page::{Arc, P, View, circle, dist, near};
+use super::page::{Arc, P, View, dist, near};
 use super::sides::{place_on, runs};
-use super::{Given, Res, Stop, measured, stop};
+use super::{Gap, Given, Res, Stop, measured, stop};
 use crate::file::Kind;
 use std::collections::BTreeSet;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
 /// mm: two ways to one place may differ by this, from rounding on the sheet.
 pub const AGREE: f64 = 0.004;
+
+pub const NO_SIZE: &str = "a place without a size";
+/// So little apart, in mm, two ways to one place can be from rounded numbers or a tolerance, and no size has to be wrong.
+const ROUNDED: f64 = 0.05;
+pub const NEARLY: &str = "sizes that add up only nearly, as after rounding";
 
 /// A circle or an arc of a view with its size.
 #[derive(Clone)]
@@ -45,6 +52,11 @@ impl Axis {
         })
     }
 
+    /// The place of a mark. None also for a mark that came after the last `solve`, which `at` does not have yet.
+    fn place(&self, mark: usize) -> Option<&Num> {
+        self.at.get(mark)?.as_ref()
+    }
+
     /// All marks that the steps join to this one.
     fn joined(&self, start: usize) -> BTreeSet<usize> {
         let mut all = BTreeSet::from([start]);
@@ -61,11 +73,15 @@ impl Axis {
         }
     }
 
-    /// Places are counted from the lowest one of those that belong together.
+    /// Places are counted from the lowest one of those that belong together: those with the lowest end of the part, which
+    /// always needs a place, or else the most.
     fn solve(&mut self) -> Res<()> {
         self.at = vec![None; self.marks.len()];
         let heaps = (0..self.marks.len()).map(|i| self.joined(i));
-        let Some(mine) = heaps.max_by_key(BTreeSet::len) else {
+        let ends = |heap: &BTreeSet<usize>| {
+            heap.len() > 1 && heap.iter().any(|m| near(self.marks[*m], 0.0, 0.5))
+        };
+        let Some(mine) = heaps.max_by_key(|heap| (ends(heap), heap.len())) else {
             return Ok(());
         };
         let low = mine
@@ -99,10 +115,12 @@ pub fn apart(off: &Num) -> Stop {
     let all: BTreeSet<usize> = sizes_in(&off.text()).collect();
     let named: Vec<String> = all.iter().map(|i| format!("{{{i}}}")).collect();
     let by = crate::measure::tidy(off.value.abs(), 3);
-    stop(
-        "sizes that do not add up",
-        &format!("{} differ by {by} mm", named.join(", ")),
-    )
+    let rule = if off.value.abs() <= ROUNDED {
+        NEARLY
+    } else {
+        "sizes that do not add up"
+    };
+    stop(rule, &format!("{} differ by {by} mm", named.join(", ")))
 }
 
 pub struct Solver<'a> {
@@ -111,8 +129,15 @@ pub struct Solver<'a> {
     axes: [Axis; 3],
     /// (number of the view, round) of the arcs whose size was read.
     pub radii: Vec<(usize, Round)>,
+    /// The same of the circles that only dashed lines show (behind.rs). They are in `radii` too.
+    pub hidden: Vec<(usize, Round)>,
     /// The sizes of rounds that belong to an arc of a view.
     pub used: BTreeSet<usize>,
+    /// What the sheet says about a place without a size of its own, and why that is not clear (follows.rs): the axis and
+    /// how far along it.
+    pub doubts: Vec<(usize, f64, Stop)>,
+    /// What was taken for the slanted lengths (diagonal.rs).
+    pub slanted: Vec<String>,
 }
 
 impl<'a> Solver<'a> {
@@ -122,19 +147,19 @@ impl<'a> Solver<'a> {
             sizes,
             axes: Default::default(),
             radii: Vec::new(),
+            hidden: Vec::new(),
             used: BTreeSet::new(),
+            doubts: Vec::new(),
+            slanted: Vec::new(),
         };
         for s in sizes {
             let (Kind::Length, &[p, q]) = (s.kind, s.points.as_slice()) else {
                 continue;
             };
-            let k = if near(p[1], q[1], 0.3) {
-                0
-            } else if near(p[0], q[0], 0.3) {
-                1
-            } else {
-                return Err(stop("a length that lies aslant", &s.name()));
-            };
+            if solver.aslant(s)? {
+                continue;
+            }
+            let k = usize::from(!near(p[1], q[1], 0.3));
             let view = solver
                 .view_of(p, q, k)
                 .ok_or_else(|| stop("a length that belongs to no view", &s.name()))?;
@@ -146,7 +171,8 @@ impl<'a> Solver<'a> {
         Ok(solver)
     }
 
-    fn step(&mut self, axis: usize, a: f64, b: f64, by: Num) {
+    /// From one place of an axis to another one it is so far.
+    pub fn step(&mut self, axis: usize, a: f64, b: f64, by: Num) {
         let axis = &mut self.axes[axis];
         let (from, to) = (axis.mark(a), axis.mark(b));
         axis.steps.push(Step { from, to, by });
@@ -158,18 +184,21 @@ impl<'a> Solver<'a> {
     }
 
     /// The view that a length belongs to: both of its ends stand at a line or a middle of it.
-    fn view_of(&self, p: P, q: P, k: usize) -> Option<usize> {
+    pub fn view_of(&self, p: P, q: P, k: usize) -> Option<usize> {
         let has = |v: &View, value: f64| {
             let straight = |(a, b): &(P, P)| near(a[k], b[k], 0.05) && near(a[k], value, 0.4);
+            let arc = |c: &Arc| near(c.centre[k], value, 0.4);
             v.lines
                 .iter()
                 .chain(&v.dashed)
                 .chain(&v.middles)
+                .chain(&v.axes)
                 .any(straight)
-                || v.arcs.iter().any(|c| near(c.centre[k], value, 0.4))
+                || v.arcs.iter().chain(&v.dashed_arcs).any(arc)
                 || v.lines
                     .iter()
                     .any(|(a, b)| near(a[k], value, 0.4) || near(b[k], value, 0.4))
+                || super::side_drill::between_dashed(v, k, value)
         };
         let away = |v: &View| {
             let (low, high, at) = if k == 0 {
@@ -180,15 +209,14 @@ impl<'a> Solver<'a> {
             (low - at).max(at - high).max(0.0)
         };
         let fits = (0..self.views.len())
-            .filter(|i| has(&self.views[*i], p[k]) && has(&self.views[*i], q[k]));
+            .filter(|&i| has(&self.views[i], p[k]) && has(&self.views[i], q[k]));
         fits.min_by(|a, b| away(&self.views[*a]).total_cmp(&away(&self.views[*b])))
     }
 
-    /// A round that runs smoothly into a straight side: its middle lies one radius beside it.
-    pub fn touch(&mut self, view: usize, round: &Round) {
-        let views = self.views;
-        let c = &round.arc;
-        for (a, b) in &views[view].lines {
+    /// The straight sides of a view that an arc runs into smoothly: along which way of the paper, and where.
+    pub fn sides_at(&self, view: usize, c: &Arc) -> Vec<(usize, f64)> {
+        let mut out = Vec::new();
+        for (a, b) in &self.views[view].lines {
             for k in 0..2 {
                 if !near(a[k], b[k], 0.05) || !near((a[k] - c.centre[k]).abs(), c.radius, 0.3) {
                     continue;
@@ -198,12 +226,20 @@ impl<'a> Solver<'a> {
                     .iter()
                     .any(|e| dist(*e, *a) < 0.8 || dist(*e, *b) < 0.8)
                 {
-                    let (axis, side) = self.on(view, k, a[k]);
-                    let (_, middle) = self.on(view, k, c.centre[k]);
-                    let sign = if middle > side { 1.0 } else { -1.0 };
-                    self.step(axis, side, middle, round.radius.times(sign));
+                    out.push((k, a[k]));
                 }
             }
+        }
+        out
+    }
+
+    /// A round that runs smoothly into a straight side: its middle lies one radius beside it.
+    pub fn touch(&mut self, view: usize, round: &Round) {
+        for (k, side) in self.sides_at(view, &round.arc) {
+            let (axis, side) = self.on(view, k, side);
+            let (_, middle) = self.on(view, k, round.arc.centre[k]);
+            let sign = if middle > side { 1.0 } else { -1.0 };
+            self.step(axis, side, middle, round.radius.times(sign));
         }
     }
 
@@ -221,22 +257,30 @@ impl<'a> Solver<'a> {
         self.axes.iter_mut().try_for_each(Axis::solve)
     }
 
-    fn known(&self, axis: usize, value: f64) -> Option<&Num> {
+    pub fn known(&self, axis: usize, value: f64) -> Option<&Num> {
         let axis = &self.axes[axis];
         let fits = |i: &usize| near(axis.marks[*i], value, 0.5);
         (0..axis.marks.len())
             .filter(fits)
-            .find_map(|i| axis.at[i].as_ref())
+            .find_map(|i| axis.place(i))
     }
 
-    /// The axis and the true place of a place on the page, when a size leads there.
-    pub fn place(&self, view: usize, k: usize, on_page: f64) -> Res<(usize, Num)> {
-        let (axis, value) = self.on(view, k, on_page);
-        if let Some(at) = self.known(axis, value) {
-            return Ok((axis, at.clone()));
-        }
+    /// Whether sizes say how far these two places of an axis are apart.
+    pub fn joined(&self, axis: usize, a: f64, b: f64) -> bool {
+        let axis = &self.axes[axis];
+        let marks = |value: f64| {
+            let fits = move |i: &usize| near(axis.marks[*i], value, 0.5);
+            (0..axis.marks.len()).filter(fits)
+        };
+        marks(a).any(|i| {
+            let all = axis.joined(i);
+            marks(b).any(|k| all.contains(&k))
+        })
+    }
+
+    /// The outermost point of a round whose middle has a place: how far along the axis the middle is, and from there to here.
+    fn outermost(&self, axis: usize, value: f64) -> Option<(f64, Num)> {
         for (v, round) in &self.radii {
-            // The outermost point of a round: its middle and one radius.
             let c = &round.arc;
             for (j, sign) in [(0, 1.0), (0, -1.0), (1, 1.0), (1, -1.0)] {
                 let angle = FRAC_PI_2 * (j as f64 + if sign > 0.0 { 0.0 } else { 2.0 });
@@ -248,123 +292,104 @@ impl<'a> Solver<'a> {
                 {
                     continue;
                 }
-                if let Some(middle) = self.known(axis, self.on(*v, j, c.centre[j]).1) {
-                    return Ok((axis, middle.add(&round.radius.times(sign * way))));
+                let middle = self.on(*v, j, c.centre[j]).1;
+                if self.known(axis, middle).is_some() {
+                    return Some((middle, round.radius.times(sign * way)));
                 }
             }
+        }
+        None
+    }
+
+    /// Joins the outermost point of a round to its middle, so that a step can begin there: `place` finds it, but no size
+    /// leads there.
+    pub fn join_round(&mut self, axis: usize, value: f64) {
+        if self.known(axis, value).is_none()
+            && let Some((middle, by)) = self.outermost(axis, value)
+        {
+            self.step(axis, middle, value, by);
+        }
+    }
+
+    /// How many places the sizes lead to.
+    pub fn reached(&self) -> usize {
+        let all = self.axes.iter().flat_map(|a| &a.at);
+        all.filter(|at| at.is_some()).count()
+    }
+
+    /// The axis and the true place of a place on the page, when a size leads there.
+    pub fn place(&self, view: usize, k: usize, on_page: f64) -> Res<(usize, Num)> {
+        let (axis, value) = self.on(view, k, on_page);
+        if let Some(at) = self.known(axis, value) {
+            return Ok((axis, at.clone()));
+        }
+        if let Some((middle, by)) = self.outermost(axis, value)
+            && let Some(at) = self.known(axis, middle)
+        {
+            return Ok((axis, at.add(&by)));
+        }
+        let here = |d: &&(usize, f64, Stop)| d.0 == axis && near(d.1, value, 0.5);
+        if let Some((.., why)) = self.doubts.iter().find(here) {
+            return Err(why.clone());
         }
         let v = &self.views[view];
         let from = if k == 0 { v.x0 } else { v.y0 };
         let side = ["its left end", "its upper end"][k];
         let away = measured((on_page - from).abs());
-        Err(stop(
-            "a place without a size",
-            &format!("{}, {away} from {side}", v.called()),
-        ))
+        let about = format!("{}, {away} from {side}", v.called());
+        let gap = self.gap(view, k, on_page);
+        let end = gap.as_ref().map(|g| g.from[k]);
+        let open = Open::Place {
+            view,
+            k,
+            at: on_page,
+            from: end.or_else(|| self.beside(view, k, on_page)),
+        };
+        Err(Stop {
+            open: Some(open.into()),
+            gap,
+            ..stop(NO_SIZE, &about)
+        })
     }
 
-    /// The size of each circle and arc of a view.
-    pub fn round_sizes(&mut self, view: usize) -> Res<Vec<Round>> {
-        let views = self.views;
-        let v = &views[view];
-        let mut given: Vec<(usize, usize)> = Vec::new(); // (arc, size)
-        for (i, s) in self.sizes.iter().enumerate() {
-            if !matches!(s.kind, Kind::Diameter | Kind::Radius) {
-                continue;
-            }
-            let Some((centre, r)) = circle(&s.points) else {
-                continue;
-            };
-            let fits = |a: &&Arc| dist(a.centre, centre) < 1.0 && near(a.radius, r, 1.0);
-            if let Some(arc) = v.arcs.iter().find(fits) {
-                self.used.insert(i);
-                given.push((arc.id, i));
-            }
-        }
-        let like = |a: usize, b: usize| {
-            let (a, b) = (&self.sizes[a], &self.sizes[b]);
-            let deep = |s: &Given| s.depth.as_ref().map(|d| d.value);
-            a.kind == b.kind
-                && a.value == b.value
-                && a.through == b.through
-                && a.other == b.other
-                && deep(a) == deep(b)
+    /// The length that would give this place: from the nearer end of its view that has a place.
+    fn gap(&self, view: usize, k: usize, on_page: f64) -> Option<Gap> {
+        let v = &self.views[view];
+        let ends = [
+            [(v.x0, "left"), (v.x1, "right")],
+            [(v.y0, "upper"), (v.y1, "lower")],
+        ][k];
+        let known = |end: &(f64, &str)| {
+            let (axis, value) = self.on(view, k, end.0);
+            !near(end.0, on_page, 0.5) && self.known(axis, value).is_some()
         };
-        let at = |a: &Arc| {
-            let what = if a.whole() { "diameter" } else { "radius" };
-            let by = if a.whole() { 2.0 } else { 1.0 };
-            format!("{}, {} in {what}", v.called(), measured(a.radius * by))
-        };
-        let mut out: Vec<Round> = Vec::new();
-        let mut found: Vec<(usize, Vec<P>)> = Vec::new();
-        for a in &v.arcs {
-            let fits = |g: &&(usize, usize)| near(v.arcs[g.0].radius, a.radius, 0.12);
-            let fits: Vec<(usize, usize)> = given.iter().filter(fits).copied().collect();
-            let own: Vec<(usize, usize)> = fits.iter().filter(|g| g.0 == a.id).copied().collect();
-            let same = if own.is_empty() { fits } else { own };
-            let Some(&(arc, size)) = same.first() else {
-                let rule = if a.whole() {
-                    "a circle without a size"
-                } else {
-                    "a round without a size"
-                };
-                return Err(stop(rule, &at(a)));
-            };
-            if let Some(other) = same.iter().find(|g| !like(g.1, size)) {
-                let both = [self.sizes[size].name(), self.sizes[other.1].name()].join(" and ");
-                return Err(stop("two sizes for one round", &both));
-            }
-            let s = &self.sizes[size];
-            // Two arcs of one circle share its size.
-            if arc != a.id && s.count < 2 && dist(v.arcs[arc].centre, a.centre) > 0.3 {
-                return Err(stop("a round without a size", &at(a)));
-            }
-            let i = found.iter().position(|f| like(f.0, size));
-            let i = i.unwrap_or_else(|| {
-                found.push((size, Vec::new()));
-                found.len() - 1
-            });
-            if found[i].1.iter().all(|p| dist(a.centre, *p) > 0.3) {
-                found[i].1.push(a.centre);
-            }
-            let by = if s.kind == Kind::Diameter { 0.5 } else { 1.0 };
-            let round = Round {
-                arc: *a,
-                radius: s.num().times(by),
-                given: size,
-            };
-            self.radii.push((view, round.clone()));
-            out.push(round);
-        }
-        for (size, spots) in found {
-            let all = given.iter().filter(|g| like(g.1, size));
-            let said: u32 = all.map(|g| self.sizes[g.1].count).sum();
-            if said as usize != spots.len() {
-                let name = self.sizes[size].name();
-                let about = format!(
-                    "{name}: {said} times, and {} in {}",
-                    spots.len(),
-                    v.called()
-                );
+        let away = |end: &(f64, &str)| (end.0 - on_page).abs();
+        let known = ends.into_iter().filter(known);
+        let (end, name) = known.min_by(|a, b| away(a).total_cmp(&away(b)))?;
+        // Drawn through the round that has no place, or else through the middle of the view.
+        let round = v.arcs.iter().find(|c| near(c.centre[k], on_page, 0.5));
+        let middle = [(v.x0 + v.x1) / 2.0, (v.y0 + v.y1) / 2.0];
+        let mut from = round.map_or(middle, |c| c.centre);
+        let mut to = from;
+        (from[k], to[k]) = (end, on_page);
+        let end = format!("the {name} edge of {}", v.called());
+        Some(Gap { from, to, end })
+    }
+
+    /// Every length has to lead to a place that the part goes by, or say once more how far two of them are apart.
+    pub fn all_reached(&self) -> Res<()> {
+        for axis in &self.axes {
+            let lost = |s: &&Step| axis.place(s.from).is_none() || axis.place(s.to).is_none();
+            if let Some(step) = axis.steps.iter().find(lost) {
+                let by = step.by.text();
+                let names = sizes_in(&by).map(|i| format!("{{{i}}}"));
+                let names: Vec<String> = names.collect();
                 return Err(stop(
-                    "a round size that counts more or fewer rounds than the view shows",
-                    &about,
+                    "a size that no place of the part goes by",
+                    &names.join(", "),
                 ));
             }
         }
-        Ok(out)
-    }
-
-    /// Every diameter and radius has to belong to a round that is seen.
-    pub fn all_used(&self) -> Res<()> {
-        let round = |s: &Given| matches!(s.kind, Kind::Diameter | Kind::Radius);
-        let left = |(i, s): &(usize, &Given)| round(s) && !self.used.contains(i);
-        match self.sizes.iter().enumerate().find(left) {
-            None => Ok(()),
-            Some((_, s)) => Err(stop(
-                "a diameter or radius of a round that only dashed lines show",
-                &s.name(),
-            )),
-        }
+        Ok(())
     }
 }

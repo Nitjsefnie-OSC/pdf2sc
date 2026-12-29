@@ -6,6 +6,7 @@ import { beside, FIELDS as MORE, readBeside, showBeside, showDepth, tidyDepths }
 import { around, distance } from "./geometry.js";
 import { below } from "./as-written.js";
 import { showGeneral, startGeneral } from "./general.js";
+import { goOn, left } from "./left.js";
 import { compare, doubt, flags, told } from "./judge.js";
 import { moveMark, placed, showMove } from "./move.js";
 import { newOffers, showOffer } from "./offer.js";
@@ -129,7 +130,7 @@ export const newKey = () => [...crypto.getRandomValues(new Uint8Array(8))].map((
 function live() {
   const { kind, points, old } = draft;
   const typed = kind === "note" ? {} : parseValue($("value").value, kind, app.work.drawing.unit);
-  const d = { kind, points, value: typed.value ?? null, unit: null, read_by: old?.read_by };
+  const d = { kind, points, text: $("value").value.trim(), value: typed.value ?? null, unit: null, read_by: old?.read_by };
   const { text = "", good = false, bad = false } = compare(d, app.work.drawing) ?? {};
   $("measured").textContent = showOffer(d) ? "" : text;
   $("measured").classList.toggle("good", good);
@@ -141,7 +142,7 @@ function live() {
 // a question, and what is typed in the other fields stays.
 async function takeReading(text, kind) {
   const typed = $("value").value.trim();
-  const read = [draft.old.text ?? "", text, ...draft.old.other_readings];
+  const read = [draft.old?.text ?? "", text, ...(draft.old?.other_readings ?? [])];
   if (typed && !read.includes(typed) && !(await ask(`Take ${text} instead of what you have typed (${typed})?`, `Take ${text}`))) return undefined;
   const other = /^[Ø⌀]/.test(text) ? "diameter" : /^R/.test(text) ? "radius" : kind;
   const { points, old } = draft;
@@ -196,7 +197,7 @@ function openForm(kind, points, old = null) {
   const note = kind === "note";
   const absent = !points.length;
   const number = old ? app.work.dimensions.indexOf(old) + 1 : app.work.dimensions.length + 1;
-  $("form-title").textContent = absent && !old ? "A size that is not on the drawing" : `${old ? "Change " : ""}${number}. ${KINDS[kind]}`;
+  $("form-title").textContent = absent && !old ? "A size that is not on the drawing" : `${!old ? "" : old.confirmed ? "Change " : note || old.value !== null ? "Is this right? " : ""}${number}. ${KINDS[kind]}`;
   for (const id of ["about-field", "note-field"]) $(id).hidden = !note;
   for (const id of ["name-field", "tolerance-field", "role-field"]) $(id).hidden = note;
   $("value-field").hidden = note;
@@ -305,10 +306,10 @@ function keep(d) {
   const number = list.indexOf(d) + 1;
   choose(null);
   const open = flags(d, app.work.drawing).filter((f) => f.flag !== "corrected");
-  say(`${old ? "Changed" : "Added"} ${number}: ${KINDS[d.kind]} ${showValue(d)}. ${open.length ? `${open[0].text}.` : "Choose the next one."}`);
-  if (old && !old.confirmed) {
-    if (openNext($("hint").textContent.replace(/Choose the next one\.$/, ""), () => $("add"))) return undefined;
-  }
+  const did = !old ? "Added" : old.confirmed || d.corrected_from ? "Changed" : "Confirmed";
+  const said = [`${did} ${number}: ${KINDS[d.kind]} ${showValue(d)}.`, ...open.slice(0, 1).map((f) => `${f.text}.`)].join(" ");
+  if (old && !old.confirmed && openNext(said, () => $("add"))) return undefined;
+  say(open.length ? said : `${said} ${(old && left(app.work)) || "Choose the next one."}`);
   const next = old ? rowOf(d.id) : document.querySelector(`[data-tool="${d.points.length ? d.kind : "absent"}"]`);
   return next?.focus({ preventScroll: true });
 }
@@ -318,14 +319,20 @@ function keep(d) {
 export function openNext(before, focus = (id) => rowOf(id)) {
   const list = app.work.dimensions;
   const rest = parts(list, app.work.drawing)?.flatMap(([, part]) => part.map(([x]) => x)).find((x) => !x.confirmed);
-  if (!rest) return false;
+  if (!rest) return goOn(before);
   choose(rest.id);
   say(`${before} Next: ${list.indexOf(rest) + 1}.`);
   focus(rest.id).focus({ preventScroll: true });
   return true;
 }
 
-function submit(blank) {
+async function submit(blank) {
+  // Who types Ø12 at a length says that it is a diameter (#126).
+  const said = $("value").value.trim();
+  if (!blank && draft.kind === "length" && /^[Ø⌀]\s*[\d.,]/.test(said)) {
+    await takeReading(said, draft.kind);
+    if (draft?.kind !== "diameter") return undefined;
+  }
   const { d, error, field } = read(blank);
   if (d) return keep(d);
   $("form-error").textContent = error;

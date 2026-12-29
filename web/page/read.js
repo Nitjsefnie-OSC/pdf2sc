@@ -7,21 +7,26 @@ import { roundLines, slipOf } from "./read-arcs.js";
 import { arrowsOf, circleAt, circlesOf, fansOf, leadersOf, onCircle, pairsOf } from "./read-lines.js";
 import { beside, general, heed, textOf } from "./read-beside.js";
 import { bareLines, freeOf } from "./read-bare.js";
-import { noCells, noPlaces, onlyLine } from "./read-none.js";
+import { inViews, keepBalloons, noCells, noPlaces, onlyLine } from "./read-none.js";
 import { generalOf, toCompare } from "./read-general.js";
 import { assign, candidates, lengthOf, secondUnit } from "./read-join.js";
 import { bracketed } from "./read-brackets.js";
 import { inLists } from "./read-notes.js";
 import { callouts } from "./read-callouts.js";
 import { countCircles } from "./read-count.js";
+import { depthsAtLines } from "./read-depth.js";
+import { isDrawn, isPicture } from "./read-drawn.js";
 import { ofSheet } from "./read-own.js";
-import { frames, sheetOf, wayOf } from "./read-sheet.js";
+import { frames } from "./read-frames.js";
+import { sheetOf, wayOf } from "./read-sheet.js";
 import { inOrder, onPage, shapesNear } from "./read-near.js";
 import { corners, middle, once, runsOf } from "./read-texts.js";
 import { isCount, pointed } from "./read-times.js";
 import { titleOf } from "./read-title.js";
-import { foreignOf, marksOf, named, unitsOf } from "./read-unit.js";
-import { mayCount, readRun, strange, tidy } from "./read-words.js";
+import { apartOf, foreignOf, marksOf, named, unitsOf } from "./read-unit.js";
+import { mayCount } from "./read-twice.js";
+import { twins } from "./read-twin.js";
+import { readRun, strange, tidy } from "./read-words.js";
 
 const READER = "pdf2sc text reader 1";
 const TIGHT = 0.006; // of a length: a CAD program draws exactly
@@ -34,14 +39,16 @@ const round = (p) => p.map((v) => Math.round(v * 100) / 100);
 
 // The largest group of lengths that say the same scale: {perPoint, fit, of}. perPoint: true length of a point.
 function lengthsSay(done) {
-  const all = [...done].filter(([i, { place }]) => !place.fan && i.main.value && !i.main.reference).map(([i, { place }]) => ({ ratio: i.main.value / lengthOf(i.main.kind, place), long: lengthOf(i.main.kind, place) }));
+  const all = [...done].filter(([i, { place }]) => !place.fan && i.main.value && !i.main.reference).map(([i, { place }]) => ({ text: i.main.text, ratio: i.main.value / lengthOf(i.main.kind, place), long: lengthOf(i.main.kind, place) }));
   let best = null;
   for (const { ratio } of all) {
     const same = all.filter((x) => Math.abs(x.ratio / ratio - 1) < 0.01 + SLIP / x.long);
     const long = same.reduce((n, x) => n + x.long, 0);
-    if (!best || same.length > best.fit || (same.length === best.fit && long > best.long)) best = { perPoint: same.reduce((n, x) => n + x.ratio * x.long, 0) / long, fit: same.length, long };
+    if (!best || same.length > best.fit || (same.length === best.fit && long > best.long)) best = { perPoint: same.reduce((n, x) => n + x.ratio * x.long, 0) / long, fit: same.length, long, same };
   }
-  return best && best.fit >= 2 && best.fit >= 0.5 * all.length ? { perPoint: best.perPoint, fit: best.fit, of: all.length } : null;
+  if (!best || best.fit < 2 || best.fit < 0.5 * all.length) return null;
+  const same = new Set(best.same);
+  return { perPoint: best.perPoint, fit: best.fit, of: all.length, not: all.filter((x) => !same.has(x)).map((x) => x.text) };
 }
 
 // Title block and lengths together: "agree", "unit" (both agree when the unit is this one), "differ",
@@ -116,11 +123,16 @@ function finish(item, got, { perPoint, views, circles, page, near, points: writt
     if (got.next !== null && got.next - got.score < 0.25) doubt(0.8, "Another dimension line is as near to this number.");
     else if (got.moved) doubt(0.8, "The number fits this line, but it also stands at another one, which it does not fit. Look which one it belongs to.");
     else if (got.pushed) doubt(0.8, "Another number stands at this line too, and has no line now. Look which one of them belongs to it.");
+    else if (got.twin) doubt(0.8, "On the same line stands another place that is just as long, and it has no number. Look which one this number belongs to.");
     if (kind === "length" && place.circle) {
       const bare = text;
-      [kind, text] = ["diameter", `Ø${bare}`];
-      if (!place.pair) others.push(`R${bare}`);
-      doubt(place.pair ? 0.9 : 0.5, "The line leads to a circle, but no Ø or R stands before the number.");
+      kind = "diameter";
+      // A text that was not read has no number that a sign could stand before (#206).
+      if (bare !== null) {
+        text = `Ø${bare}`;
+        if (!place.pair) others.push(`R${bare}`);
+        doubt(place.pair ? 0.9 : 0.5, "The line leads to a circle, but no Ø or R stands before the number.");
+      }
     }
     if (place.fan && main.value) {
       const best = sides(place.fan, main.value);
@@ -133,7 +145,7 @@ function finish(item, got, { perPoint, views, circles, page, near, points: writt
         if (same) {
           Object.assign(place, { circle: same, tip: undefined, pair: place.pair ?? { p: place.tip } });
           fits = true;
-          doubt(0.95, "The arrow stands at another circle with the same middle.");
+          doubt(0.95, "Two circles lie one inside the other here, and the arrow ends at the other one. Look which of the two has this size.");
         }
       }
       const view = !fits && views.find((v) => !off(main.value, lengthOf(kind, place), (perPoint * item.sheet.of * v.to) / (item.sheet.to * v.of)));
@@ -142,17 +154,17 @@ function finish(item, got, { perPoint, views, circles, page, near, points: writt
     points = pointsOf(kind, place, page).map(round);
     if (points.length && points.some((p, i) => points.slice(0, i).some((q) => distance(p, q) < 0.05))) points = [];
   }
+  if (main.letter && !(got?.place.circle && fits)) doubt(0.8, "No circle shows that the letter n is the sign Ø here. Look whether that is meant.");
   if (!points.length) doubt(0.5, ALONE);
   else if (fits === false) doubt(0.4, UNFIT);
   if (r.odd && !r.frame) doubt(0.7, "Something is drawn before this number that the page cannot read.");
-  if (r.crossed) doubt(0.8, "A line of the drawing runs through the bar of this fraction. Look whether it is a fraction.");
   if (r.vague) doubt(0.8, `Close to it stand${r.vague.length > 1 ? "" : "s"} ${r.vague.slice(0, 6).join(" and ")}${r.vague.length > 6 ? ` and ${r.vague.length - 6} more` : ""}. The page does not know for sure which of these numbers are the two limits of one size.`);
   if (r.frame?.cells === 1) hints.push("Basic size (in a box): the exact one, its tolerance stands in a frame.");
   if (main.reference) hints.push("In brackets or marked REF: only for reference.");
-  return { kind, about: null, text, value: main.value, tolerance: main.tolerance, count: main.count, others, hints, points, fits, sure: Math.round(sure * 100) / 100, reference: Boolean(main.reference), basic: r.frame?.cells === 1, words: main.words ?? null, look: look || Boolean(main.reference) };
+  return { kind, about: null, text, value: main.value, tolerance: main.tolerance, count: main.count, counted: Boolean(main.counted), others, hints, points, fits, sure: Math.round(sure * 100) / 100, reference: Boolean(main.reference), basic: r.frame?.cells === 1, words: main.words ?? null, look: look || Boolean(main.reference) };
 }
 
-const WHERE = { title: "in the title block", table: "in a table", zone: "at the edge of the sheet", letter: "alone in a circle", finish: "at a surface sign" };
+const WHERE = { title: "in the title block", table: "in a table", zone: "at the edge of the sheet", letter: "alone in a circle", flag: "in a hexagon", finish: "at a surface sign" };
 
 // A number of the title block or the edge that stands exactly at a free dimension line is a size after all. A line
 // between two sizes counts only when the number fits its length.
@@ -165,6 +177,11 @@ function atLines(others, unit, drawn, done, perPoint) {
   const found = assign(list.filter(({ item, place, score }) => score < 0.6 && (!place.pair || free.has(place.pair) || fits(item, place.pair))), null, done);
   for (const [item, got] of found) {
     const { main, why } = item;
+    // The roughness at a leader to a round is no diameter: it stays a surface sign.
+    if (why === "finish" && got.place.circle && !main.signed) {
+      found.delete(item);
+      continue;
+    }
     // Lines that touch each other look like a table. An arrow at both ends and the right length say that this is none.
     if (why === "table" && perPoint && got.place.pair && !off(main.value, got.place.pair.long, perPoint) && onlyLine(item, got, list)) continue;
     main.sure *= 0.8;
@@ -172,6 +189,11 @@ function atLines(others, unit, drawn, done, perPoint) {
     main.hints.push(`It stands ${WHERE[why]}, where a number is seldom a size of the part.`);
   }
   return found;
+}
+
+// A line through a fraction makes all that its text says doubtful, a thread too.
+function crossed(kept) {
+  for (const item of kept) if (item.r.crossed) heed(item, "A line of the drawing runs through the bar of this fraction. Look whether it is a fraction.", 0.8);
 }
 
 // A text that may be a hidden one makes the size that it is in doubtful, also as its second unit.
@@ -183,19 +205,25 @@ function mayHide(kept, second, texts) {
   }
 }
 
-// What a person should know about the page and does not see in the list.
-function told(content, others = new Map(), table = 0, unsure = [], bare = 0, alone = 0, common = null) {
+const most = (list) => `${list.slice(0, 4).join("; ")}${list.length > 4 ? `; and ${list.length - 4} more` : ""}`;
+// What a person should know about the page and does not see in the list: about the tolerances for many sizes,
+function toldOfAll(others, common) {
   const out = [];
-  const most = (list) => `${list.slice(0, 4).join("; ")}${list.length > 4 ? `; and ${list.length - 4} more` : ""}`;
-  const isRead = common?.state === "read";
+  const isRead = common.state === "read";
   const all = general(others).filter((t) => !isRead || !common.text.includes(tidy(t)));
   if (isRead) out.push(`The general tolerance of the drawing is read: ${common.text}. It holds for the sizes that have none of their own: step 2 says it at each.`);
   if (all.length) out.push(`These tolerances stand on the sheet for many sizes, and are written into none of them: ${most(all)}.`);
+  return out;
+}
+
+// and what the page did not read, or is not sure about.
+function told(content, table = 0, unsure = [], bare = 0, alone = 0, picture = false) {
+  const out = [];
   if (bare) out.push(`${bare} ${bare === 1 ? "line with two arrows has" : "lines with two arrows have"} no number that the page could read. Below the list in step 2 you can see where.`);
   if (unsure.length > 1) out.push(`The sheet names more than one scale: ${most(unsure)}.`);
   if (alone) out.push(`The page found no dimension line on this sheet, so none of its ${alone} numbers is joined to one. If the drawing has such lines, their arrows have a form that the page does not know, and you mark the sizes by hand.`);
   if (table) out.push(`${table} numbers stand at no dimension line, so they look like a table or a text. They are below the list in step 2.`);
-  if (content.texts.length && content.pictures > 0.1) out.push(`A picture covers ${Math.round(100 * Math.min(1, content.pictures))} % of this page. What stands in it is not read.`);
+  if (content.texts.length && content.pictures > 0.1 && !picture) out.push(`A picture covers ${Math.round(100 * Math.min(1, content.pictures))} % of this page. What stands in it is not read.`);
   if (content.comments?.length) out.push(`This file has comments, stamps or form fields (${content.comments.length}). They are not read as sizes, and stand below the list in step 2.`);
   const both = content.texts.filter((t) => t.unsure).map((t) => t.text.slice(0, 60));
   if (both.length) out.push(`This file also has hidden texts, and the page cannot tell for sure whether the drawing shows these: ${most(both)}. Compare them with the drawing.`);
@@ -212,7 +240,7 @@ function missed(texts, seen) {
 
 const commentsOf = ({ comments = [] }) => comments.map(({ text, box }) => ({ why: "comment", text, box: box.map(round) }));
 
-// `content`: what content.js gives. Returns {state, turn, unit, units, by, marks, foreign, scale, general, covered, title, sizes, others}; read-general.js, read-title.js, read-unit.js and docs/reading.md say what each means.
+// `content`: what content.js gives. Returns {state, turn, unit, units, by, marks, both, foreign, scale, general, covered, drawn, picture, title, sizes, others, lost, plan}; read-general.js, read-title.js, read-unit.js and docs/reading.md say what each means.
 export function readPage(given, page) {
   const content = inOrder(onPage(given, page));
   const none = (state) => ({ state, turn: 0, unit: null, scale: { state: "none" }, sizes: [], others: commentsOf(content), tell: told(content) });
@@ -222,15 +250,18 @@ export function readPage(given, page) {
   const texts = once(content.texts);
   const runs = runsOf(texts, near);
   const way = wayOf(content.texts);
-  const sheet = sheetOf({ runs, near, lines: content.lines, page, way });
-  const { others } = sheet;
   const found = arrowsOf(content, near);
+  const sheet = sheetOf({ runs, near, lines: content.lines, page, way, tips: found.arrows.map((a) => a.tip) });
+  const { others } = sheet;
   const textsAt = (p) => runs.filter((r) => {
     const [x, y] = r.local(p);
     return x > r.x0 - r.size && x < r.x1 + r.size && y > r.low - 0.6 * r.size && y < r.high + 0.6 * r.size;
   });
-  if ([...others.values()].includes("table")) noCells(pairsOf(found, near, textsAt).pairs, others);
-  const sayings = runs.map((r) => r.text).filter((t) => !/^\[/.test(t));
+  if ([...others.values()].includes("table")) {
+    keepBalloons(sheet, found.arrows);
+    noCells(pairsOf(found, near, textsAt).pairs, others);
+  }
+  const sayings = runs.map((r) => r.text).filter((t) => !/^\[/.test(t)).map(tidy);
   const take = (list, u) => {
     const all = list.filter((r) => !others.has(r)).map((r) => ({ r, reads: bracketed(r, readRun(r, u)), sheet: sheet.scale ?? { of: 1, to: 1 } }));
     const read = all.filter((i) => i.reads && !i.r.nil).map((i) => ({ ...i, main: i.reads[0] }));
@@ -246,6 +277,7 @@ export function readPage(given, page) {
   const asked = take(copy, before).items;
   const marks = marksOf(asked);
   const { unit, units, by } = named(inWords, marks);
+  const both = unit ? null : apartOf(asked);
   const foreign = units.length ? null : foreignOf(sayings, asked);
   callouts(runs, others, near, unit);
   const { items, second, none: unread } = take(runs, unit);
@@ -282,8 +314,14 @@ export function readPage(given, page) {
     done.set(item, got);
     others.delete(item.r);
   }
-  const scale = { ...weigh(sheet.scale, unit, lines), said: sheet.scale && { of: sheet.scale.of, to: sheet.scale.to, text: sheet.scale.text }, fit: lines?.fit ?? 0, of: lines?.of ?? 0 };
+  for (const item of inViews(sheet, found.arrows, (r) => bracketed(r, readRun(r, unit)))) {
+    items.push({ ...item, sheet: sheet.scale ?? { of: 1, to: 1 } });
+    others.delete(item.r);
+  }
+  depthsAtLines(items, unit, drawn, done, freeOf(pairs, done), lines?.perPoint ?? null);
+  const scale = { ...weigh(sheet.scale, unit, lines), said: sheet.scale && { of: sheet.scale.of, to: sheet.scale.to, text: sheet.scale.text }, fit: lines?.fit ?? 0, of: lines?.of ?? 0, not: lines?.not ?? [] };
   const perPoint = lines?.perPoint ?? null;
+  if (perPoint) twins(pairs, done, ({ main }, pair) => Boolean(main.value) && !off(main.value, pair.long, perPoint));
 
   // A size below another one in the same callout belongs to the same circle.
   const placeOf = (item) => {
@@ -304,6 +342,7 @@ export function readPage(given, page) {
   // Only now, with each size at its line, it is known which texts are left: none of them near a size is passed over.
   const belongs = ofSheet(runs, others, near);
   beside(kept, kept.filter((item) => doubted(item.main, placeOf(item)?.place, perPoint)), others, near, unit, { comments: content.comments, texts, own: belongs.own });
+  crossed(kept);
   mayHide(kept, second, texts);
   const allPointed = pointed(kept.map((item) => item.main));
   const sizes = [];
@@ -330,7 +369,12 @@ export function readPage(given, page) {
   const worry = (s) => (s.kind === "note" ? 3 : !s.points.length || s.fits === false || s.value === null ? 0 : s.look ? 1 : 2);
   sizes.sort((a, b) => worry(a) - worry(b) || a.at[1] - b.at[1] || a.at[0] - b.at[0]);
   // Not one line, although there are numbers for some: the person is told why nothing is joined (#40).
-  const common = given.scan ? toCompare(generalOf(runs, others, units)) : generalOf(runs, others, units);
-  const lost = pairs.length || open.length || leaders.length ? 0 : Math.max(words, kept.filter(alone).length);
-  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, general: common, covered: content.pictures > 0.1, title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), tell: [...told(content, others, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0, common), ...belongs.tell] };
+  const said = generalOf(runs, others, units, sizes);
+  const common = given.scan ? toCompare(said) : said;
+  const places = pairs.length + open.length + leaders.length;
+  const picture = !given.scan && isPicture(content, sizes, places, near);
+  const strokes = !given.scan && isDrawn(content, sizes);
+  const lost = places ? 0 : Math.max(words, kept.filter(alone).length);
+  const notRead = told(content, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0, picture);
+  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, both, foreign, scale, general: common, covered: content.pictures > 0.1, drawn: strokes, picture: picture || strokes, title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), lost: notRead, plan: belongs.plan, tell: [...toldOfAll(others, common), ...notRead, ...belongs.tell] };
 }

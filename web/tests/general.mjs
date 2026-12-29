@@ -1,4 +1,4 @@
-// The title block and the general tolerance in the browser (#56): what the example says is filled in and said at each size,
+// The title block and the general tolerance in the browser (#56): what a drawing says is filled in and said at each size,
 // and on a drawing without one the person chooses, and it is saved as assumed.
 // Usage: node web/tests/general.mjs <built page> <folder for pictures> [chrome] [test]. Original code, no packages.
 
@@ -10,8 +10,8 @@ const shown = (h, name) => h.run(`${h.id(name)}?.checkVisibility() ?? false`);
 const offer = (h, words) => h.run(`[...document.querySelectorAll("#general-offers button, #title-open .texts button")].find((b) => b.textContent.includes(${JSON.stringify(words)})).click()`);
 const step = (h, n) => h.run(`document.querySelector('[data-step="${n}"]').click()`);
 
-await test("the example gives its general tolerance and its material", {}, async (h) => {
-  await h.click("example");
+await test("a drawing gives its general tolerance and its material", {}, async (h) => {
+  await h.choose(h.askew);
   await h.says("The page has read this drawing");
   assert.match(await h.text("reading-more"), /The general tolerance of the drawing is read: TOLERANCES ±0\.2 IF NOT GIVEN/);
   await step(h, 2);
@@ -91,7 +91,7 @@ await test("no general tolerance on the drawing: a choice, saved as assumed", {}
 
   // Opened again: it is still called assumed, and nothing is added.
   await h.click("another");
-  await h.choose(drawing, join(h.out, "drawing.pdf2sc.json"));
+  await h.choose(drawing, join(h.out, h.as()));
   await h.until(`!${h.id("work")}.hidden`);
   await step(h, 2);
   assert.match(await h.text("general-text"), /ASSUMED/);

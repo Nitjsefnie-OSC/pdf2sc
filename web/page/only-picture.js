@@ -1,46 +1,12 @@
 // Leaves out of a picture's file what is not the picture (#36): a camera writes into it where and when it was
 // taken, a phone hangs a film behind it. The picture's own bytes are copied as they are, never drawn again.
 // What stays is a list of what is known to be needed: the picture, its colors, and which way is up. The rest
-// goes, known or not. Public sources: Exif 2.32 (CIPA DC-008), ITU-T T.81 and T.871 (JPEG), ICC.1 Annex B,
-// W3C PNG specification, RFC 9649 (WebP), CompuServe GIF89a specification, ISO/IEC 14496-12 and 23008-12
-// (AVIF, HEIC). Original code.
+// goes, known or not. BMP, AVIF and HEIC have modules of their own. Public sources: ITU-T T.81 and T.871 (JPEG),
+// ICC.1 Annex B, W3C PNG specification, RFC 9649 (WebP), CompuServe GIF89a specification. Original code.
 
-const word = (b, at, s) => [...s].every((c, i) => b[at + i] === c.charCodeAt(0));
-const view = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
-const name = (b, at) => String.fromCharCode(...b.subarray(at, at + 4));
-
-function join(parts) {
-  const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) {
-    all.set(p, at);
-    at += p.length;
-  }
-  return all;
-}
-
-// Which way is up: the number 1 to 8 in the first table of Exif, as a browser reads it.
-function turnOf(b) {
-  const little = word(b, 0, "II");
-  if (b.length < 14 || (!little && !word(b, 0, "MM"))) return 1;
-  const v = view(b);
-  const at = v.getUint32(4, little);
-  const n = at + 2 <= b.length ? v.getUint16(at, little) : 0;
-  for (let i = at + 2; i < at + 2 + 12 * n && i + 12 <= b.length; i += 12) {
-    if (v.getUint16(i, little) !== 0x0112) continue;
-    const turn = v.getUint16(i + 8, little);
-    return v.getUint16(i + 2, little) === 3 && turn >= 1 && turn <= 8 ? turn : 1;
-  }
-  return 1;
-}
-
-// Exif with that number and nothing else.
-function small(exif) {
-  const head = word(exif, 0, "Exif\0") ? 6 : 0;
-  const turn = turnOf(exif.subarray(head));
-  return join([exif.subarray(0, head && 5), new Uint8Array(head && 1),
-    new Uint8Array([0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, turn, 0, 0, 0, 0, 0, 0])]);
-}
+import { bmp } from "./only-bmp.js";
+import { family } from "./only-boxes.js";
+import { join, name, small, view, word } from "./only-parts.js";
 
 // A segment of a JPEG that is not of the picture itself: what stays of it, or null.
 function besides(marker, b) {
@@ -151,105 +117,12 @@ function gif(b) {
   return join(parts);
 }
 
-// The boxes between two places: {type, at, body, end}. The last one may be cut short.
-function boxes(b, from, to) {
-  const found = [];
-  for (let at = from; at + 8 <= to;) {
-    const said = view(b).getUint32(at);
-    const body = at + (said === 1 ? 16 : 8);
-    const size = said === 1 && body <= to ? Number(view(b).getBigUint64(at + 8)) : said;
-    const end = size < body - at ? to : Math.min(to, at + size);
-    found.push({ type: name(b, at + 4), at, body: Math.min(body, end), end });
-    at = end;
-  }
-  return found;
-}
-
-// Nothing may move in these files, because they say at which byte the picture begins: what goes becomes empty.
-function empty(b, { at, body, end }) {
-  b.set([0x66, 0x72, 0x65, 0x65], at + 4); // "free"
-  b.fill(0, body, end);
-}
-
-const TOP = new Set(["ftyp", "meta", "mdat", "moov", "moof"]);
-const NOTES = new Set(["udta", "uuid", "udes", "altt", "crtt", "mdft", "xml ", "bxml", "free", "skip"]);
-const WITHIN = { moov: 0, trak: 0, iprp: 0, ipco: 0 };
-
-function sweep(b, from, to) {
-  for (const x of boxes(b, from, to)) {
-    if (NOTES.has(x.type) || x.type === "meta") empty(b, x); // a second "meta", of the film
-    else if (x.type in WITHIN) sweep(b, x.body, x.end);
-  }
-}
-
-const PICTURES = new Set(["av01", "hvc1", "hev1", "avc1", "grid", "iovl", "iden", "tmap"]);
-
-// Empties each item that is no picture, such as Exif and XMP: "iinf" says what an item is, "iloc" where.
-function items(b, inside) {
-  const v = view(b);
-  const get = (type) => inside.find((x) => x.type === type);
-  const [names, places] = [get("iinf"), get("iloc")];
-  if (!places) return;
-  const kinds = new Map();
-  for (const { type, body, end } of names ? boxes(b, names.body + (b[names.body] ? 8 : 6), names.end) : []) {
-    if (type !== "infe" || b[body] < 2) continue;
-    const long = b[body] > 2;
-    if (body + (long ? 14 : 12) <= end) kinds.set(long ? v.getUint32(body + 4) : v.getUint16(body + 4), name(b, body + (long ? 10 : 8)));
-  }
-  let at = places.body + 4;
-  const read = (size) => {
-    at += size;
-    if (at > places.end) throw new Error("iloc is cut short");
-    return size === 8 ? Number(v.getBigUint64(at - 8)) : size === 4 ? v.getUint32(at - 4) : size === 2 ? v.getUint16(at - 2) : 0;
-  };
-  const version = b[places.body];
-  const sizes = read(2);
-  const [offset, length, base, index] = [sizes >> 12, (sizes >> 8) & 15, (sizes >> 4) & 15, version ? sizes & 15 : 0];
-  if ([offset, length, base, index].some((n) => ![0, 4, 8].includes(n))) throw new Error("iloc has other sizes");
-  for (let left = read(version < 2 ? 2 : 4); left > 0; left -= 1) {
-    const kind = kinds.get(read(version < 2 ? 2 : 4));
-    const method = version ? read(2) & 15 : 0;
-    read(2);
-    const start = read(base) + (method === 1 ? get("idat")?.body ?? NaN : 0);
-    const count = read(2);
-    if (count && !length) throw new Error("iloc does not say how long an item is");
-    for (let n = 0; n < count; n += 1) {
-      read(index);
-      const from = start + read(offset);
-      const to = from + read(length);
-      if (PICTURES.has(kind)) continue;
-      if (method > 1 || !(to <= b.length)) throw new Error("an item is somewhere else");
-      // Exif begins with the 4 bytes that say where its table begins.
-      const exif = kind === "Exif" && count === 1 && to - from >= 30 ? small(b.subarray(from + 4 + v.getUint32(from), to)) : null;
-      b.fill(0, from, to);
-      if (exif?.length === 26) b.set(exif, from + 4);
-    }
-  }
-}
-
-function family(bytes) {
-  const b = bytes.slice();
-  const top = boxes(b, 0, b.length);
-  for (const x of top) {
-    if (x.type !== "meta") continue;
-    const inside = boxes(b, x.body + 4, x.end);
-    items(b, inside);
-    for (const y of inside) if (NOTES.has(y.type)) empty(b, y);
-    for (const y of inside) if (y.type in WITHIN) sweep(b, y.body, y.end);
-  }
-  for (const x of top) {
-    if (!TOP.has(x.type)) empty(b, x);
-    if (x.type === "moov") sweep(b, x.body, x.end);
-  }
-  return b;
-}
-
-const CLEAN = { jpeg, png, webp, gif, avif: family, heic: family }; // a BMP has no place for notes
+const CLEAN = { jpeg, png, webp, gif, bmp, avif: family, heic: family };
 
 // The bytes of the same picture without the rest. The given bytes stay as they are.
 export function onlyPicture(kind, bytes) {
   try {
-    return CLEAN[kind]?.(bytes) ?? bytes;
+    return CLEAN[kind](bytes); // a kind that is not known here ends as an error too
   } catch (e) {
     throw new Error("The page cannot leave out what the camera wrote into this picture.", { cause: e });
   }

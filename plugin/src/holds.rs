@@ -3,12 +3,16 @@
 //! Provenance: original code after docs/format.md, the same rules as web/page/general.js; format/general-cases.json
 //! holds both to the same answers.
 
+use crate::assume::is_measured;
 use crate::build::given::{fit_beside, is_reference, pieces};
 use crate::comment;
 use crate::file::{Dimension, Drawing, Kind, Tolerance, Unit};
 use crate::general::{For, From, General, Role, Rule};
 use crate::iso::by_standard;
 use serde::{Deserialize, Serialize};
+
+/// Why a size gets none from a table by decimals.
+pub const NOT_CLEAR: &str = "it is not clear how many decimals it has";
 
 /// What the general tolerance of the drawing is for one size.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -68,7 +72,8 @@ pub fn role(d: &Dimension) -> Option<Role> {
 
 /// Whether BSC or BASIC stands beside a size.
 fn is_basic(words: &str) -> bool {
-    pieces(words).any(|w| matches!(w.trim_end_matches('.'), "BSC" | "BASIC"))
+    let upper = words.to_uppercase();
+    pieces(&upper).any(|w| matches!(w.trim_end_matches('.'), "BSC" | "BASIC"))
 }
 
 /// The number of decimals as the drawing shows them.
@@ -130,6 +135,9 @@ fn has_fit(words: &str) -> bool {
 
 /// Why a size gets no general tolerance, whatever the drawing says.
 fn without(d: &Dimension) -> Option<&'static str> {
+    if is_measured(d) {
+        return Some("the drawing does not give this size, it was measured from the lines");
+    }
     match d.role {
         Some(Role::Basic) => return Some("a basic size is exact"),
         Some(Role::Reference) => return Some("it is only for reference"),
@@ -177,7 +185,7 @@ fn by_rules(d: &Dimension, rules: &[Rule]) -> Result<(Tolerance, String), String
         (pick(For::Angle, None), "angles".into())
     } else {
         match places(d.text.as_deref().unwrap_or("")) {
-            None => return Err("it is not clear how many decimals it has".into()),
+            None => return Err(NOT_CLEAR.into()),
             Some(Places::Fraction) => (pick(For::Fraction, None).or_else(all), "fractions".into()),
             Some(Places::Decimals(n)) => {
                 let any = || pick(For::Decimals, None).filter(|_| n > 0);

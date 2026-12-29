@@ -37,6 +37,18 @@ def roles(views):
     return front
 
 
+def place_on(view, k, value):
+    """(axis, how far from the lowest end of the part) of a place on the page along the paper's x (k = 0) or y (k = 1)."""
+    axis, sign = RUNS[view.role][k]
+    low = (view.x0 if sign > 0 else view.x1) if k == 0 else (view.y0 if sign > 0 else view.y1)
+    return axis, (value - low) * sign
+
+
+def depth_of(note):
+    """The number in a note such as "x 9 DEEP"."""
+    return float("".join(x for x in note["text"] if x.isdigit() or x == "."))
+
+
 class Solver:
     """Places of the page in points along each axis, tied together by the sizes that were read."""
 
@@ -55,9 +67,7 @@ class Solver:
 
     def on(self, view, k, value):
         """A place on the page along the paper's x (k = 0) or y (k = 1) of a view, counted along its axis."""
-        axis, sign = RUNS[view.role][k]
-        low = (view.x0 if sign > 0 else view.x1) if k == 0 else (view.y0 if sign > 0 else view.y1)
-        return axis, (value - low) * sign
+        return place_on(view, k, value)
 
     def mark(self, axis, value):
         for i, m in enumerate(self.marks[axis]):
@@ -153,11 +163,11 @@ class Solver:
             if s["kind"] not in ("diameter", "radius"):
                 continue
             c = circle(*s["points"]) if len(s["points"]) == 3 else None
-            mine = c and next((a for a in view.arcs if math.dist(a["centre"], c[:2]) < 1 and near(a["radius"], c[2], 1)), None)
+            mine = c and min((a for a in view.arcs if math.dist(a["centre"], c[:2]) < 1 and near(a["radius"], c[2], 1)), key=lambda a: math.dist(a["centre"], c[:2]) + abs(a["radius"] - c[2]), default=None)  # the two rounds of a thin wall are both near
             if mine:
                 self.used.append(id(s))
                 deep = [d for d in self.depths if math.dist(d["at"], s["at"]) < 1]
-                given.append((mine, s, float("".join(x for x in deep[0]["text"] if x.isdigit() or x == ".")) if deep else None))
+                given.append((mine, s, depth_of(deep[0]) if deep else None))
         for a in view.arcs:
             fits = [g for g in given if near(g[0]["radius"], a["radius"], 0.12)]
             same = [g for g in fits if g[0] is a] or fits
@@ -176,6 +186,11 @@ class Solver:
         if any(sum(g[1]["count"] for g in given if (g[1]["kind"], g[1]["value"], g[1]["words"], g[2]) == like) != len(spots) for like, spots in found.items()):
             raise NotBuilt("a round size that counts more or fewer rounds than the view shows")
         return out
+
+    def all_reached(self):
+        """Every length has to lead to a place that the part goes by, or say once more how far two of them are apart."""
+        if any(i not in at for steps, at in zip(self.steps, self.at) for a, b, _ in steps for i in (a, b)):
+            raise NotBuilt("a size that no place of the part goes by")
 
     def all_used(self):
         """Every diameter and radius that was read has to belong to a round that is seen."""

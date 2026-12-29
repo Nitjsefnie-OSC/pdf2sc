@@ -1,0 +1,253 @@
+//! Finds the sizes of a page: lengths, diameters, radii and angles with their lines, their tolerance and their count, the threads
+//! and depths, the unit and the scale. Each size says what is doubtful about it. All of it is a proposal: only a person confirms.
+//! Provenance: port of `web/page/read.js` and what it uses, of this repository.
+
+mod agree;
+mod alone;
+mod angles;
+mod areas;
+mod arrows;
+mod asides;
+mod assign;
+mod at_ends;
+mod balloons;
+mod bare;
+mod beside;
+mod blocks;
+mod boxes;
+mod brackets;
+mod budget;
+mod callouts;
+mod depth;
+mod doubt;
+mod drawn;
+mod drawn_words;
+mod ends;
+mod finish;
+mod further;
+mod gather;
+mod general;
+mod geometry;
+mod grids;
+mod ground;
+mod half_heads;
+mod hole_cells;
+mod hole_rows;
+mod hole_table;
+mod idle;
+mod in_pictures;
+mod join;
+mod leaders;
+mod letters;
+mod level;
+mod levels;
+mod likelier;
+mod limited;
+mod limits;
+mod marks;
+mod meaning;
+mod measure;
+mod near;
+mod no_sizes;
+mod none;
+mod notation;
+mod notes;
+mod one_side;
+mod own;
+mod pairs;
+mod parts;
+mod pattern;
+mod phrases;
+mod places;
+mod projection;
+mod read;
+mod reading;
+mod rows;
+mod run;
+mod said;
+mod scale;
+mod second;
+mod sign;
+mod sign_beside;
+mod slanted;
+mod speaks;
+mod stack;
+mod statement;
+mod stepped;
+mod steps;
+mod strip;
+mod symbol;
+mod symbol_alone;
+mod threads;
+mod times;
+mod title;
+mod tried;
+mod twice;
+mod twin;
+mod unit;
+mod unit_scale;
+mod unit_signs;
+mod unsaid;
+mod value;
+mod words;
+mod zones;
+
+pub use agree::Common;
+pub use areas::IN_TABLE;
+pub use areas::Why;
+pub use asides::{Aside, Topic};
+pub use doubt::{Doubt, Taken, Word};
+pub use general::{General, Open, Question};
+pub use hole_table::Holes;
+pub use meaning::{Meaning, meaning};
+pub use no_sizes::NoSizes;
+pub use reading::About;
+pub use scale::{Scale, State};
+pub use speaks::{asks_for_shape, speaks_of_shape};
+pub use statement::{For, Rule};
+pub use title::{Field, Title};
+pub use unit::{By, Marks};
+pub use unit_signs::{Says, UnitSigns};
+pub use value::Tolerance;
+
+pub(crate) use asides::asides;
+pub(crate) use hole_rows::read;
+
+use crate::shapes::Point;
+use std::fmt;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unit {
+    Mm,
+    Inch,
+}
+
+impl fmt::Display for Unit {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Mm => "mm",
+            Self::Inch => "inch",
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Length,
+    Diameter,
+    Radius,
+    /// Its value is in degrees.
+    Angle,
+}
+
+/// A size with its place on the page. Its value and its tolerance are in the unit of the drawing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Size {
+    pub kind: Kind,
+    /// The number with its sign, as it stands on the drawing.
+    pub text: String,
+    /// None: nobody can say it for sure. A doubt says why.
+    pub value: Option<f64>,
+    /// Its own one. None: the general one of the drawing holds, when there is one.
+    pub tolerance: Option<Tolerance>,
+    /// How often it is there.
+    pub count: u32,
+    /// The drawing says so. Else it is 1, and nobody has said it.
+    pub counted: bool,
+    /// What else the number can be.
+    pub others: Vec<String>,
+    /// Words of the drawing that go into its name.
+    pub words: Vec<String>,
+    /// The two ends of a length, three points on a circle, the corner of an angle with a point on each side, or nothing when no
+    /// line was found.
+    pub points: Vec<Point>,
+    /// Does the number fit the length of its line? None: the scale is not known.
+    pub fits: Option<bool>,
+    /// Only for reference, by brackets or by REF.
+    pub reference: bool,
+    /// In a box: its tolerance stands in a frame.
+    pub basic: bool,
+    pub doubts: Vec<Doubt>,
+    /// What a person can want to know, and that asks nothing.
+    pub told: Vec<String>,
+    /// The middles of the other circles that this diameter counts.
+    pub alike: Vec<Point>,
+    /// Around its text, and the middle of it.
+    pub corners: [Point; 4],
+    pub at: Point,
+}
+
+impl Size {
+    /// Joined to its line, as long as its line and without any doubt. A person confirms it all the same.
+    pub fn sure(&self) -> bool {
+        self.doubts.is_empty()
+            && self.value.is_some()
+            && !self.points.is_empty()
+            && self.fits == Some(true)
+            && !self.reference
+    }
+}
+
+/// A thread, a depth or a chamfer. It has no line of its own, and what it says stays its text.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Note {
+    pub about: About,
+    pub text: String,
+    pub count: u32,
+    pub doubts: Vec<Doubt>,
+    pub corners: [Point; 4],
+    pub at: Point,
+}
+
+/// A text that is no size, and why.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Left {
+    pub text: String,
+    pub why: Why,
+    pub corners: [Point; 4],
+    /// This very text was taken, or is asked, as the general tolerance or as a field of the title block. Another text with the
+    /// same letters is not.
+    pub used: bool,
+}
+
+/// One size of the sheet in both units, as it is written there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Both {
+    pub mm: String,
+    pub inch: String,
+    /// How far the two numbers are apart, in mm.
+    pub apart: f64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sizes {
+    /// The one unit that the drawing names, and what says so.
+    pub unit: Option<Unit>,
+    pub by: Option<By>,
+    /// All that it names: more than one is a question.
+    pub units: Vec<Unit>,
+    pub marks: Marks,
+    /// A unit that is not read: centimeters, meters or feet.
+    pub foreign: Option<&'static str>,
+    /// No words name one unit, and sizes stand there in both: one of the two units was taken. The size with the largest difference.
+    pub both: Option<Both>,
+    pub scale: Scale,
+    /// First those with a doubt.
+    pub sizes: Vec<Size>,
+    pub notes: Vec<Note>,
+    pub left: Vec<Left>,
+    /// The numbers 1 to this one stand in circles of one size, each once, and no note has such a number. They are taken as those of
+    /// an inspection plan, and no size asks because of them.
+    pub plan: Option<usize>,
+    /// What holds for the sizes without a tolerance of their own. It is written into none of them.
+    pub general: General,
+    pub title: Title,
+    /// The ends of the dimension lines that have no number, or one that could not be read.
+    pub bare: Vec<[Point; 2]>,
+    /// Around each word or number that is drawn as lines or shapes on a sheet with texts. Nobody has read them.
+    pub drawn: Vec<[f64; 4]>,
+    /// How many texts nobody sees, or that stand far outside of the page.
+    pub unseen: usize,
+    /// The table that some of the sizes are from.
+    pub holes: Option<Holes>,
+}

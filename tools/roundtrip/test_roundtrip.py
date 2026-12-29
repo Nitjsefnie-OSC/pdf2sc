@@ -23,7 +23,7 @@ from places import Solver, roles
 from plan import Plan, digits
 from rebuild import without_marks
 from score import score
-from shape import LeftOut, load
+from shape import SAME_VIEW, LeftOut, load
 from sheet import draw
 from tables import causes
 from windows import windows_of
@@ -60,6 +60,17 @@ class Alone(unittest.TestCase):
         with self.assertRaisesRegex(LeftOut, "on top"):
             check(self.needs, {"turned": False, "sizes": [length(80, 0, 2), length(30, 0, 1, at=(4, 2))]})
         self.assertFalse(overlap(box((0, 0)), box((10, 0))))
+
+    def test_a_pair_too_close_is_the_reason_only_for_a_place_that_it_hides(self):
+        # The places 0 and 0.001 are one line, which goes to the first of them.
+        for at, known, picks, k, close in (
+            ([0.0, 0.001, 40.0, 70.0], {0, 2}, {0, 2}, 3, False),
+            ([0.0, 0.001, 40.0], {0}, {0, 2}, 1, True),
+            ([0.001, 0.0, 40.0], {1}, {0, 2}, 2, True),
+        ):
+            here = Thing(needs=Thing(places=[Thing(at=at)]), known=[known], spin=False, picks=lambda view, axis, held=picks: held)
+            with self.subTest(at=at, k=k):
+                self.assertEqual(Plan._too_close(here, 0, k), close)
 
     def test_a_radius_needs_its_size(self):
         r, other, behind = (Thing(axis=2, centre=[x, 0.0, None], radius=4.5, hollow=True, full=True, depth=None, through=True) for x in (0.0, 20.0, 20.0))
@@ -190,6 +201,28 @@ class WithSolidCraft(unittest.TestCase):
         ball = self.part("ball", [("solid.sphere", {"diameter": 20})])
         with self.assertRaisesRegex(LeftOut, "free, ball or ring"):
             load(ball)
+
+    def stepped(self, wide, step, low=False, swap=False):
+        """The texts on the sheet of a block with a step in its side, the lower one or the upper one. `swap`: as if the file had
+        the two faces of the step the other way round."""
+        shape, spin = load(self.part("step", [own_parts.box(0, -step if low else 0, 0, 30, wide + step, 10), own_parts.box(30, 0, 0, 30, wide, 10, "join")]))
+        needs = Needs(shape)
+        for axis, at in enumerate(places.at for places in needs.places) if swap else ():
+            for i, j in [(i, j) for j in range(len(at)) for i in range(j) if abs(at[i] - at[j]) < SAME_VIEW]:
+                at[i], at[j] = at[j], at[i]
+                needs.planes[(axis, i)], needs.planes[(axis, j)] = needs.planes[(axis, j)], needs.planes[(axis, i)]
+        here = pathlib.Path(self.folder.name)
+        return {s["text"] for s in draw(Plan(needs, spin), "step", here / "a.sc", here / "a.pdf")["sizes"]}
+
+    def test_a_step_that_no_view_shows(self):
+        """It is never drawn as a plain block without a word, also when the step comes out a little less than 0.001 (#99)."""
+        for wide, step in ((17, 0.001), (40, 0.001), (64.1, 0.001), (40, 0.0019)):
+            with self.subTest(wide=wide, step=step), self.assertRaisesRegex(LeftOut, "too small to be seen"):
+                self.stepped(wide, step)
+        for low, swap in ((False, True), (True, False), (True, True)):
+            with self.subTest(low=low, swap=swap), self.assertRaisesRegex(LeftOut, "too small to be seen"):
+                self.stepped(40, 0.001, low, swap)
+        self.assertTrue({"40", "40.003"} <= self.stepped(40, 0.003))
 
 
 if __name__ == "__main__":

@@ -3,9 +3,13 @@
 // reason, so that the person can see it. Original code.
 
 import { distance } from "./geometry.js";
+import { balloonsOf } from "./read-balloons.js";
+import { isTolerance } from "./read-frames.js";
 import { boxOf } from "./read-near.js";
-import { corners, middle, signOf } from "./read-texts.js";
-import { scaleOf } from "./read-words.js";
+import { inParts } from "./read-parts.js";
+import { atSurface, inHexagon, stackedScale } from "./read-signs.js";
+import { corners, middle } from "./read-texts.js";
+import { scaleOf } from "./read-unit.js";
 
 const TITLE = /\b(?:TITLE|DWG|DRAWING (?:NO|NUMBER)|SCALE|SHEET|REV(?:ISION)?|MATERIAL|DRAWN|CHECKED|APPROVED|DATE|FINISH|SIZE|TOLERANCES?|UNLESS OTHERWISE|PART (?:NO|NUMBER|NAME)|NAME|WEIGHT|PROJECTION|DESIGNED|DIMENSIONS (?:ARE )?IN|QTY|COMPANY|SCHOOL|WERKSTOFF|BENENNUNG|BEZEICHNUNG|MA(?:SS|ß)STAB|BLATT|ZEICHNUNGSN\w+)\b/i;
 
@@ -64,12 +68,23 @@ function grids(lines, size) {
 
 const inBox = ([x, y], [a, b, c, d], more = 1) => x > a - more && x < c + more && y > b - more && y < d + more;
 
-// {title: [boxes], tables: [boxes], rim: box or null}, in the upright coordinates of `up`.
-function parts(runs, lines, page, up) {
+// The tables among the groups that look like one. A group with circled numbers and the arrows of a dimension in it is a view:
+// there the circles and their leaders are left out (`bare`, `words`), and it is a table only where it still looks like one. A
+// table has no arrows, and its circled numbers count like its other texts.
+function noViews(looks, { bare, words, circled, tips }, size) {
+  const inside = (b, list) => list.filter((at) => inBox(at, b)).length;
+  const views = looks.filter((b) => inside(b, circled) > 0 && inside(b, tips) >= 2);
+  const within = ([a, b, c, d]) => views.some((v) => inBox([a, b], v) && inBox([c, d], v));
+  const still = views.length ? grids(bare, size).filter((g) => g.rows >= 4 && g.posts >= 3 && inside(g.box, words) >= 6 && within(g.box)) : [];
+  return [...looks.filter((b) => !views.includes(b)), ...still.map((g) => g.box)];
+}
+
+// {title: [boxes], tables: [boxes], rim: box or null}, in the upright coordinates of `up`. `tips`: of the arrows of the page.
+function parts(runs, lines, page, up, balloons, tips) {
   const all = boxOf([[0, 0], [page.width, 0], [page.width, page.height], [0, page.height]].map(up));
   const size = [all[2] - all[0], all[3] - all[1]];
   const words = runs.map((r) => ({ r, at: up(middle(r)), title: TITLE.test(r.text) }));
-  const [title, tables, flats] = [[], [], []];
+  const [title, looks, flats] = [[], [], []];
   // The pieces of the sheet's frame touch the title block, and would make one group of both.
   const edge = [0.06 * size[0], 0.06 * size[1]];
   const rimmed = ([a, b]) => (Math.abs(a[0] - b[0]) < 0.4 && (a[0] < all[0] + edge[0] || a[0] > all[2] - edge[0])) || (Math.abs(a[1] - b[1]) < 0.4 && (a[1] < all[1] + edge[1] || a[1] > all[3] - edge[1]));
@@ -81,8 +96,11 @@ function parts(runs, lines, page, up) {
       title.push(g.box);
       flats.push(...g.flats);
     }
-    else if (g.rows >= 4 && g.posts >= 3 && inside.length >= 6) tables.push(g.box);
+    else if (g.rows >= 4 && g.posts >= 3 && inside.length >= 6) looks.push(g.box);
   }
+  const of = (circled) => words.filter(({ r }) => balloons.runs.has(r) === circled).map(({ at }) => at);
+  const bare = lines.filter((l) => !balloons.lines.has(l)).map(([a, b]) => [up(a), up(b)]).filter((l) => !rimmed(l));
+  const tables = noViews(looks, { bare, words: of(false), circled: of(true), tips: tips.map(up) }, size);
   // A title block can be made of pieces that do not touch: what lies between them, beside the rim, is in it too.
   const rim = rimOf(lines, up, all, size);
   // What lies between a title block and the sheet's frame belongs to it.
@@ -112,14 +130,18 @@ function rimOf(lines, up, all, size) {
 
 const NOTE = /^(?:NOTES?:?|\d{1,2}[.)] )/i;
 
-// Gives each run that is no size its reason: "frame", "title", "table", "zone", "scale", "letter", "finish",
-// "note". Returns {others: Map(run -> reason), views: scales of single views, scale: of the sheet}.
-export function sheetOf({ runs, near, lines, page, way }) {
+// Gives each run that is no size its reason: "frame", "title", "table", "zone", "scale", "letter", "flag", "finish",
+// "note". Returns {others: Map(run -> reason), views: scales of single views, scale: of the sheet, balloons: the numbers in
+// circles}. `tips`: of the arrows of the page.
+export function sheetOf({ runs, near, lines, page, way, tips }) {
   const turn = (-way * Math.PI) / 180;
   const up = ([x, y]) => [x * Math.cos(turn) - y * Math.sin(turn), x * Math.sin(turn) + y * Math.cos(turn)];
-  const { inTitle: titled, tables, rim, all, size } = parts(runs, lines, page, up);
+  const balloons = balloonsOf(runs, near);
+  const { inTitle: titled, tables, rim, all, size } = parts(runs, lines, page, up, balloons, tips);
   const others = new Map();
   const found = [];
+  const scales = new Set(stackedScale(near, runs));
+  const listed = inParts(runs);
   for (const r of runs) {
     const at = up(middle(r));
     const em = r.size;
@@ -128,13 +150,16 @@ export function sheetOf({ runs, near, lines, page, way }) {
     if (scale && (inTitle || /SCALE|SIZE/i.test(r.text))) found.push({ ...scale, at: middle(r), title: inTitle, label: /SCALE|SIZE/i.test(r.text) });
     const edge = rim ? !inBox(at, rim, -0.2) : Math.min(at[0] - all[0], at[1] - all[1], all[2] - at[0], all[3] - at[1]) < 0.035 * Math.min(...size);
     if (inTitle) others.set(r, "title");
-    else if (tables.some((b) => inBox(at, b))) others.set(r, "table");
+    // Callouts with leaders can look like a table together: a row that is clearly a tolerance frame stays one (#111).
+    else if (tables.some((b) => inBox(at, b))) others.set(r, isTolerance(near, r, runs) ? "frame" : "table");
+    else if (listed.has(r)) others.set(r, "table");
     else if (edge) others.set(r, "zone");
     else if (r.frame?.cells > 1) others.set(r, "frame");
-    else if (scale && /SCALE|SIZE/i.test(r.text)) others.set(r, "scale");
+    else if (scales.has(r) || (scale && /SCALE|SIZE/i.test(r.text))) others.set(r, "scale");
     else if (/^\(?-?[A-Z]{1,2}-?\)?$/.test(r.text)) others.set(r, "letter");
     else if (/^\d{1,3}$/.test(r.text) && round(near, r)) others.set(r, "letter");
-    else if (/^[\d.]{1,4}$/.test(r.text) && check(near, r)) others.set(r, "finish");
+    else if (/^\d{1,3}$/.test(r.text) && inHexagon(near, r)) others.set(r, "flag");
+    else if (/^[\d.]{1,4}$/.test(r.text) && (check(near, r) || atSurface(near, r))) others.set(r, "finish");
     else if (NOTE.test(r.text) && /[A-Z]{3}/i.test(r.text) && !/HOLES|PLACES|PLCS/i.test(r.text)) others.set(r, "note");
     else if (em < 1) others.set(r, "note");
   }
@@ -146,7 +171,7 @@ export function sheetOf({ runs, near, lines, page, way }) {
   // Scales in the title block that do not agree: none of them is taken, and the page says so.
   const label = block.filter((s) => s.label);
   const unsure = scale ? [] : [...new Set((label.length ? label : block.length ? block : named).map((s) => s.text))];
-  return { others, rim, up, scale, unsure, views: named.filter((s) => !s.title && s !== scale) };
+  return { others, tables, balloons: balloons.runs, rim, up, scale, unsure, views: named.filter((s) => !s.title && s !== scale) };
 }
 
 // Does this place stand in the sheet's own cell? Lines go around that cell on all four sides, and it holds the word
@@ -187,31 +212,3 @@ const check = (near, r) => {
   });
   return slant.some(([a, b]) => slant.some(([c, d]) => (distance(a, c) < 0.6 || distance(b, d) < 0.6) && (b[0] - a[0]) * (d[0] - c[0]) < 0));
 };
-
-// The words of the runs in one tolerance frame, cell by cell, with the drawn signs: "⌖ Ø.010 A B".
-export function frames(runs, others, near) {
-  const groups = new Map();
-  for (const r of runs) {
-    if (others.get(r) !== "frame") continue;
-    const { posts, low } = r.frame;
-    const key = [r.corner(posts[0], low), r.corner(posts.at(-1), low)].flat().map((v) => Math.round(v / 2)).join();
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(r);
-  }
-  return [...groups.values()].map((list) => {
-    const [r] = list;
-    const { posts, low, high } = r.frame;
-    let read = true;
-    const cells = posts.slice(1).map((x, i) => {
-      const own = list.filter((o) => {
-        const c = r.local(middle(o))[0];
-        return c > posts[i] && c < x;
-      }).map((o) => o.text).join(" ");
-      if (own) return own;
-      const sign = signOf(near, r, posts[i], x);
-      if (!sign || sign === "?") read = false;
-      return sign || "?";
-    });
-    return { r, text: read ? cells.join(" | ") : `${cells.join(" | ")} (tolerance, not read)`, corners: [r.corner(posts[0], low), r.corner(posts.at(-1), low), r.corner(posts.at(-1), high), r.corner(posts[0], high)] };
-  });
-}

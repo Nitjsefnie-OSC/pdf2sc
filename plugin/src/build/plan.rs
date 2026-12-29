@@ -2,22 +2,45 @@
 //! opened, so that the person reads it before anything is built.
 //! Provenance: original code.
 
-use super::frame::located;
-use super::given::{Sizes, Turn, given, groups};
-use super::look_thread::threaded;
-use super::num::{named, plain, sizes_in};
-use super::over::passed_over;
-use super::page::{P, bounds, views_of};
+use super::across::across;
+use super::alike::level;
+use super::aside::said_aside;
+use super::axis_holes::{either, side_of, turned_with_holes};
+use super::beside::beside_the_views;
+use super::beyond::no_line_beyond;
+use super::chamfer_note::Said;
+use super::chamfers::chamfers;
+use super::diameters::threads_inside;
+use super::flat::{is_flat, no_thickness};
+use super::flat_plan::flat_plan;
+use super::follows::{COUNT, EITHER, MIDDLE, WHICH};
+use super::frame::with_frame;
+use super::given::{Sizes, Turn, sizes_of};
+use super::lack::with_lack;
+use super::look_hidden::{ASSUMED, bare};
+use super::lost::no_shared_width;
+use super::mouths::restored;
+use super::num::{named, sizes_in};
+use super::over::{HATCH, hidden_in_face, passed_over};
+use super::page::{P, Role, bounds, views_of};
+use super::places::NO_SIZE;
 use super::prism::prism;
-use super::sheet::{Section, Sheet};
+use super::reference::{by_reference, only_for_reference};
+use super::rounded::by_its_print;
+use super::scale::{drawn_otherwise, on_part, scale};
+use super::sheet::{Marked, Section, Sheet};
+use super::side_drill::all_threads;
+use super::side_holes;
+use super::sides::toward;
 use super::steps::Step;
 use super::threads::Tap;
-use super::turned::{hatching, turned, turned_view, without_marks};
-use super::unplaced::{only_for_reference, placed};
+use super::turned::{hatching, turned_roles, without_marks};
+use super::unseen::no_word_against;
+use super::unused::{Left, each_depth_used, left_out};
+use super::views::{Chosen, NO_PROJECTION};
+use super::which_end::{Ends, the_one_that_fits};
 use super::{Given, Res, Stop, stop};
-use crate::file::{About, Drawing, File, Kind, Projection, Unit};
-use crate::measure::tidy;
-use crate::short;
+use crate::file::{File, Kind, Projection, Unit};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -31,89 +54,33 @@ pub struct Plan {
     pub assumed: Vec<String>,
     /// The lines that are passed over, though they could be edges.
     pub over: Vec<String>,
+    /// The diameters that are drawn in another size than their number says.
+    pub otherwise: Vec<usize>,
+    /// The one closed shape in other lines is the frame of the sheet.
+    pub framed: bool,
     pub steps: Vec<Step>,
     /// The sizes of the drawing that the builder went by.
     pub sizes: Vec<usize>,
     /// Those whose tolerance goes onto a dimension of a sketch. All others have theirs in the comment only.
     pub tolerated: Vec<usize>,
+    /// Those whose tolerance would go there too, and does not, so that the plan is shorter.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_off: Vec<usize>,
     pub sheet: Sheet,
+    /// The texts of the sheet that `not` names, whole.
+    #[serde(skip)]
+    pub texts: Vec<String>,
     #[serde(skip)]
     pub roles: BTreeMap<usize, String>,
     /// The notes about a thread that became the size of a hole.
     #[serde(skip)]
     pub taps: Vec<(usize, Tap)>,
-}
-
-/// More slanted lines than this in a view of a plate or a block are the hatching of a section.
-const HATCH: usize = 4;
-
-/// What the page measures as so many mm of the part, for one point of the page.
-fn scale(drawing: &Drawing) -> Option<f64> {
-    let (scale, unit) = (drawing.scale.as_ref()?, drawing.unit?);
-    let long = super::page::dist(scale.from, scale.to);
-    (long > 0.0).then(|| scale.distance * unit.factor() / long)
-}
-
-/// `<12.5>` in the text of a stop becomes what it is on the part.
-fn on_part(why: Stop, drawing: &Drawing) -> Stop {
-    let mut out = String::new();
-    for (i, part) in why.about.split('<').enumerate() {
-        let number = part
-            .split_once('>')
-            .and_then(|(n, rest)| Some((n.parse::<f64>().ok()?, rest)));
-        out += &match (i, number, scale(drawing)) {
-            (0, ..) | (_, None, _) => part.to_string(),
-            (_, Some((n, rest)), Some(by)) if drawing.unit == Some(Unit::Inch) => {
-                format!("about {} in{rest}", tidy(n * by / Unit::Inch.factor(), 2))
-            }
-            (_, Some((n, rest)), Some(by)) => format!("about {} mm{rest}", tidy(n * by, 1)),
-            (_, Some((n, rest)), None) => format!("{} points of the page{rest}", tidy(n, 0)),
-        };
-    }
-    Stop { about: out, ..why }
-}
-
-/// What stands in the file and is not built.
-fn left_out(file: &File, sizes: &[Given], aside: &[(Given, bool)], steps: &[Step]) -> Vec<String> {
-    let mut out = Vec::new();
-    for (i, d) in file.dimensions.iter().enumerate() {
-        if sizes.iter().any(|s| s.size == i) {
-            continue;
-        }
-        let text = plain(&short(d.text.as_deref().unwrap_or(""), 60));
-        if d.kind == Kind::Note && d.about != Some(About::Depth) {
-            out.push(format!("the note \"{text}\""));
-        }
-    }
-    for s in sizes {
-        if let Some(words) = &s.other {
-            out.push(format!("\"{}\" beside {}", short(words, 60), s.name()));
-        }
-    }
-    if !aside.is_empty() {
-        let all: Vec<String> = aside.iter().map(|s| s.0.name()).collect();
-        let what = "which the drawing has for reference only";
-        out.push(format!("{}, {what}", all.join(", ")));
-    }
-    let used: BTreeSet<usize> = steps
-        .iter()
-        .flat_map(|s| sizes_in(&s.1.to_string()).collect::<Vec<_>>())
-        .collect();
-    let all = sizes
-        .iter()
-        .flat_map(|s| [Some(s.size), s.depth.as_ref().map(|d| d.size)]);
-    let idle: Vec<String> = all
-        .flatten()
-        .filter(|i| !used.contains(i))
-        .map(|i| format!("{{{i}}}"))
-        .collect();
-    if !idle.is_empty() {
-        out.push(format!(
-            "a change of {}: that follows from the other sizes, and the part does not go by it",
-            idle.join(", ")
-        ));
-    }
-    out
+    /// The notes about a chamfer that became a length.
+    #[serde(skip)]
+    pub chamfers: Vec<(usize, Said)>,
+    /// The edges that are seen from both ends of a turned part.
+    #[serde(skip)]
+    pub ends: Ends,
 }
 
 /// With more steps than this the part is built with fewer of the dimensions that only carry a tolerance: one click has
@@ -130,24 +97,24 @@ pub enum Which {
 }
 
 /// `first`: in first-angle projection.
-fn drawn(file: &File, first: bool, which: Which) -> Res<Plan> {
-    let plan = with(file, first, which)?;
+fn drawn(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
+    let plan = with(file, chosen, first, which)?;
     if plan.steps.len() <= MANY || plan.tolerated.is_empty() {
         return Ok(plan);
     }
-    match which {
-        Which::All => drawn(file, first, Which::Own),
-        _ => with(file, first, Which::None),
-    }
+    let mut shorter = match which {
+        Which::All => drawn(file, chosen, first, Which::Own),
+        _ => with(file, chosen, first, Which::None),
+    }?;
+    shorter.leaves_off(&plan);
+    Ok(shorter)
 }
 
-fn with(file: &File, first: bool, which: Which) -> Res<Plan> {
+fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
     let d = &file.drawing;
-    if d.lines.is_none() {
-        return Err(stop("no lines of the drawing in the file", ""));
-    }
     let turn = Turn::new(d.turn)?;
-    let mut all = given(file, &turn)?;
+    let is_flat = is_flat(file, &chosen.groups);
+    let mut all = sizes_of(file, &turn, &chosen.skip, is_flat)?;
     for s in all
         .used
         .iter_mut()
@@ -157,53 +124,55 @@ fn with(file: &File, first: bool, which: Which) -> Res<Plan> {
             s.own = None;
         }
     }
-    match made(file, first, &turn, all.clone()) {
-        Err(why) if why.rule == "a place without a size" => {
+    if is_flat {
+        let per_mm = scale(d).map(|by| 1.0 / by);
+        return flat_plan(file, chosen, &all, per_mm);
+    }
+    no_thickness(file, &chosen.groups, &all)?;
+    let made = |all| made(file, chosen, first, &turn, all);
+    match either(&all, made) {
+        // Without any size for reference it would be the same again, and a list of missing sizes asks many times.
+        Err(why) if all.aside.is_empty() => Err(why),
+        Err(why) if [NO_SIZE, COUNT, EITHER, MIDDLE, WHICH].contains(&why.rule.as_str()) => {
             // What stops the part with them says more, unless it is about the lengths again.
             let again = ["place", "add up", "length"];
-            by_reference(file, first, &turn, &all).map_err(|other| {
+            by_reference(&all, made).map_err(|other| {
+                // A size for reference goes before one that is measured.
                 let same = again.iter().any(|words| other.rule.contains(words));
-                if same { why } else { other }
+                if same && other.rule != NO_SIZE {
+                    why
+                } else {
+                    other
+                }
             })
         }
         out => out,
     }
 }
 
-/// The part with the lengths for reference that no other size stands for.
-fn by_reference(file: &File, first: bool, turn: &Turn, all: &Sizes) -> Res<Plan> {
-    let with = |wanted: &dyn Fn(usize) -> bool| {
-        let is = |(s, usable): &(Given, bool)| {
-            *usable && s.kind == Kind::Length && s.points.len() == 2 && wanted(s.size)
-        };
-        let mut sizes = all.clone();
-        let (taken, aside): (Vec<_>, Vec<_>) = sizes.aside.into_iter().partition(is);
-        let names: Vec<String> = taken.iter().map(|s| s.0.name()).collect();
-        sizes.used.extend(taken.into_iter().map(|s| s.0));
-        sizes.aside = aside;
-        made(file, first, turn, sizes).map(|plan| (plan, names))
-    };
-    // With all of them it shows which ones a place goes by. The others stay aside.
-    let (plan, _) = with(&|_| true)?;
-    let texts: Vec<String> = plan.steps.iter().map(|s| s.1.to_string()).collect();
-    let needed: BTreeSet<usize> = texts.iter().flat_map(|t| sizes_in(t)).collect();
-    let (mut plan, names) = with(&|size| needed.contains(&size))?;
-    plan.assumed.extend(names.iter().map(|name| {
-        format!(
-            "{name} is for reference only, and it is taken because no other size gives this place"
-        )
-    }));
-    Ok(plan)
-}
-
-fn made(file: &File, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
+fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
     let d = &file.drawing;
-    let groups = groups(d, turn);
+    let groups = chosen.groups.as_slice();
+    let by = if chosen.by_person {
+        all.scale()
+    } else {
+        scale(d)
+    };
     let corner: P = turn.at([d.page.width, d.page.height]);
     let page = bounds(&[[0.0, 0.0], corner]);
-    let (views, left) = views_of(&groups, &all.used, page)?;
-    let mut views: Vec<_> = views.into_iter().map(without_marks).collect();
-    let side = turned_view(&views);
+    let (views, mut left) = views_of(groups, &all.used, page)?;
+    let (mut views, marks): (Vec<_>, Vec<_>) = views.into_iter().map(without_marks).unzip();
+    left.small += marks.iter().sum::<usize>();
+    // What the person calls a flat plate is no turned part, though one without holes looks like it.
+    let side = side_of(&views, all.beside_axis)?.filter(|_| file.plate.is_none());
+    // Only a part from one view needs the thickness said: elsewhere a view shows it, and it belongs to a place there.
+    if let Some(s) = all
+        .thick
+        .as_ref()
+        .filter(|_| views.len() != 1 || side.is_some())
+    {
+        return Err(stop("a size without a place on the drawing", &s.name()));
+    }
     let mut assumed = only_for_reference(&mut all, side.is_some())?;
     let mut sizes = all.used.clone();
     // What is for reference only is not used, but it may be what the person looks for.
@@ -219,51 +188,133 @@ fn made(file: &File, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
             _ => why,
         }
     };
-    let hatched = (0..views.len()).find(|i| hatching(&groups, &views[*i]) >= HATCH);
-    let (draft, section) = match side {
+    // A plate that is cut right through has slanted edges, and no section.
+    let is_section = |i: &usize| file.plate.is_none() && hatching(groups, &views[*i]) >= HATCH;
+    let hatched = (0..views.len()).find(is_section);
+    let by = by.or_else(|| all.scale());
+    let drawn = views.clone();
+    let edges = chamfers(file, &chosen.skip, &mut views, side, by)
+        .map_err(|why| with_lack(why, file, turn, &views, &all, side))?;
+    let mut side_found = side_holes::Found::default();
+    let (mut draft, section) = match side {
         Some(i) => {
+            turned_roles(&mut views, i, first);
             if let Some(s) = sizes.iter().find(|s| s.points.is_empty()) {
                 return Err(stop("a size without a place on the drawing", &s.name()));
             }
             if let Some(s) = sizes.iter().find(|s| s.kind == Kind::Radius) {
                 return Err(stop("a radius on a turned part", &s.name()));
             }
-            let section = (hatching(&groups, &views[i]) > 0).then_some(Section {
+            let (axis, sign) = toward(Role::Front);
+            let section = (hatching(groups, &views[i]) > 0).then_some(Section {
                 view: i,
-                axis: 2,
-                sign: 1.0,
+                axis,
+                sign,
                 at: 0.0,
             });
-            let draft = turned(&groups, &views[i], &sizes, views.len() == 1).map_err(hint)?;
-            (draft, section)
+            threads_inside(&all.threads, &views, i, by, &mut sizes, &mut assumed)?;
+            let known = (edges.edges.as_slice(), &all.angles);
+            let draft = turned_with_holes(groups, &views, i, &sizes, known);
+            let lacks = |why| with_lack(hint(why), file, turn, &views, &all, side);
+            (draft.map_err(lacks)?, section)
         }
         None => {
-            let told;
-            (sizes, told) = placed(&views, &all, scale(d))?;
-            assumed.extend(told);
-            let made = prism(&mut views, &sizes, first, hatched);
-            made.map_err(|why| hint(located(why, &views, page)))?
+            let told = level(&mut views, &all);
+            assumed.extend(told.iter().map(|t| on_part(t, &file.drawing)));
+            across(&views, groups, &mut all.used);
+            let found = side_holes::place(&mut views, groups, &all, first, by, &mut assumed);
+            let lacks = |why| with_lack(why, file, turn, &views, &all, None);
+            (side_found, sizes) = found.map_err(lacks)?;
+            let thick = all.thick.as_ref();
+            let on_page = (views.as_mut_slice(), groups);
+            let known = (sizes.as_slice(), side_found.holes.as_slice(), &all.angles);
+            let made = prism(on_page, known, first, hatched, &edges, thick);
+            let made = made.map_err(|why| with_lack(hint(why), file, turn, &views, &all, None))?;
+            restored(&mut views, &drawn, &edges.rims);
+            made
         }
     };
+    let taken = draft.taken();
+    no_word_against(file, &chosen.skip, &taken, &draft.drilled)?;
+    for s in &edges.sizes {
+        draft.roles.insert(s.size, "chamfer".into());
+    }
+    sizes.extend(edges.sizes);
+    sizes.extend(all.thick.clone());
+    assumed.extend(edges.told);
     // The lines of the sizes that were set aside are explained as well.
-    let aside = all.aside.iter().map(|s| s.0.clone());
-    let known: Vec<Given> = sizes.iter().cloned().chain(aside).collect();
-    let threads = threaded(&views, &sizes);
+    let aside = all.aside.iter().map(|s| &s.0).chain(&all.angles.all);
+    let known: Vec<Given> = sizes.iter().chain(aside).cloned().collect();
+    let threads = all_threads(&views, &sizes, &side_found.holes);
     let cut = section.map(|s| s.view).or(hatched);
-    let over = passed_over(&groups, &known, &views, &threads, cut)?;
-    let mut not = left_out(file, &sizes, &all.aside, &draft.steps);
-    not.extend(left.told());
-    let taps = sizes.iter().filter_map(|s| Some((s.size, s.tap.clone()?)));
+    let holes = &side_found.holes;
+    let mut over = no_line_beyond(groups, &views, &sizes, holes, page, cut.is_some())?;
+    if side.is_none() {
+        each_depth_used(&sizes, &draft.steps)?;
+    }
+    over.extend(passed_over(groups, &known, &views, &threads, cut)?);
+    if file.plate.is_some() {
+        over.extend(views.iter().filter_map(|v| hidden_in_face(v, &threads)));
+    }
+    assumed.extend(draft.assumed);
+    if side.is_some() {
+        // On a turned part the word places nothing.
+        for s in &mut sizes {
+            s.other = s.other.take().or(s.centered.take());
+        }
+    }
+    let aside = said_aside(&views, &all.aside, side.is_some())?;
+    let set_aside: Vec<&Given> = all.aside.iter().map(|a| &a.0).collect();
+    let aside = (set_aside.as_slice(), aside);
+    let Left {
+        rows: mut not,
+        texts,
+    } = left_out(file, chosen, &sizes, aside, &draft.steps, &taken);
+    not.extend(draft.not);
+    let marked: Vec<Given> = known.into_iter().chain(chosen.others.clone()).collect();
+    let beside = beside_the_views(&left.loose, &marked, &views, &threads, page);
+    let framed = left.framed();
+    let left = left.told(page).into_iter().chain(beside);
+    not.extend(left.map(|text| on_part(&text, d)));
+    let otherwise = by.map_or_else(Vec::new, |by| {
+        drawn_otherwise(&views, &draft.drawn, &sizes, by)
+    });
+    if let Some(at) = side {
+        let told: Vec<usize> = otherwise.iter().map(|o| o.size).collect();
+        no_shared_width(&views[at], &draft.drawn, &told)?;
+    }
+    let unit = d.unit.unwrap_or(Unit::Mm);
+    assumed.extend(otherwise.iter().map(|o| o.told(unit)));
+    // A hole that was measured is a size of its own, and no note (no_drill.rs).
+    let noted = sizes.iter().filter(|s| !s.measured);
+    let taps = noted.filter_map(|s| Some((s.size, s.tap.clone()?)));
+    let mut sheet = Sheet::new(groups, views, &sizes, side, section);
+    sheet.with_side_holes(&side_found.holes, &sizes);
+    let thick = all.thick.iter().map(|s| Marked::Thick(s.size, s.value));
+    sheet.sizes.extend(thick);
+    sheet.asked = draft.asked;
+    sheet.rounded = by_its_print(file, &sizes);
+    sheet.beyond = super::look_middle::beyond(d);
+    // Of a plate the other views are left out, with their dashed lines.
+    if bare(&sheet) && file.plate.is_none() {
+        assumed.push(ASSUMED.into());
+    }
     Ok(Plan {
+        framed,
         not,
+        texts,
         over,
+        otherwise: otherwise.into_iter().map(|o| o.size).collect(),
         assumed,
         taps: taps.collect(),
-        sheet: Sheet::new(&groups, views, &sizes, side, section, first),
+        chamfers: edges.said,
+        ends: draft.ends,
+        sheet,
         kind: draft.kind.into(),
         will: draft.will,
         roles: draft.roles,
         tolerated: draft.tolerated,
+        left_off: Vec::new(),
         steps: draft.steps,
         sizes: sizes
             .iter()
@@ -279,20 +330,39 @@ pub fn plan(file: &File) -> Res<Plan> {
 }
 
 pub fn plan_with(file: &File, which: Which) -> Res<Plan> {
-    let ways = || [false, true].map(|first| drawn(file, first, which));
-    let out = match *file.drawing.projection {
-        Some(p) => drawn(file, p == Projection::First, which),
+    if file.drawing.lines.is_none() {
+        return Err(stop("no lines of the drawing in the file", ""));
+    }
+    let chosen = Turn::new(file.drawing.turn).and_then(|turn| Chosen::new(file, &turn));
+    let out = chosen.and_then(|c| of_chosen(file, &c, which).map_err(|why| c.question(why)));
+    out.map_err(|why| Stop {
+        about: on_part(&why.about, &file.drawing),
+        ..why
+    })
+}
+
+fn of_chosen(file: &File, chosen: &Chosen, which: Which) -> Res<Plan> {
+    let not_named = || stop(NO_PROJECTION, "");
+    let ways = || [false, true].map(|first| drawn(file, chosen, first, which));
+    match *file.drawing.projection {
+        Some(p) => drawn(file, chosen, p == Projection::First, which),
         // Only when the answer makes a difference has somebody to give it.
         None => match ways() {
             [Ok(one), Ok(other)] if one.same(&other) => Ok(one),
-            [Err(one), Err(other)] if one == other => Err(one),
-            _ => Err(stop("the sheet does not name its projection", "")),
+            [Err(one), Err(other)] if one == other || one.lacks_as(&other) => Err(one),
+            [Ok(one), Ok(other)] => the_one_that_fits([one, other]).ok_or_else(not_named),
+            _ => Err(not_named()),
         },
-    };
-    out.map_err(|why| on_part(why, &file.drawing))
+    }
 }
 
 impl Plan {
+    /// Remembers which tolerances of the `full` plan are not on the dimensions of this one.
+    pub fn leaves_off(&mut self, full: &Plan) {
+        let all = full.tolerated.iter().chain(&full.left_off).copied();
+        self.left_off = all.filter(|i| !self.tolerated.contains(i)).collect();
+    }
+
     fn same(&self, other: &Plan) -> bool {
         let text = |p: &Plan| serde_json::to_string(p).ok();
         text(self).is_some() && text(self) == text(other)
@@ -318,35 +388,12 @@ impl Plan {
         [
             format!("Will be built: {}.", list(&self.will)),
             assumed,
-            not,
+            with_frame(not, self.framed),
         ]
     }
 
     /// The sizes that a step needs.
     pub fn needs(args: &Value) -> BTreeSet<usize> {
         sizes_in(&args.to_string()).collect()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::build::given::deep;
-    use crate::file::Unit;
-
-    #[test]
-    fn a_depth_is_one_plain_number_and_nothing_else() {
-        for (text, number) in [
-            ("x 9 DEEP", Some("9")),
-            ("↧ 12.5", Some("12.5")),
-            ("DEPTH 9 mm", Some("9 mm")),
-            ("X .50 DP.", Some(".50")),
-            ("9 MIN DEEP", None),
-            ("9 DEEP 12 DRILL", None),
-            ("DEEP", None),
-            ("1/2 DEEP", None),
-        ] {
-            let said = deep(text, Unit::Mm).map(|s| s.text);
-            assert_eq!(said.as_deref(), number, "{text}");
-        }
     }
 }

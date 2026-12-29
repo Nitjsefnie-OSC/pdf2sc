@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Repository rules that a machine can hold (AGENTS.md): each drawing has a row in tests/README.md, also one
-written as Base64, files stay under 400 lines, no private paths. Original code."""
+written as Base64, files stay under 400 lines, no private paths. An SVG in tests/ is a drawing too: a program writes
+it, with its font as Base64, so it needs a row and may be long. Original code."""
 import pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -11,16 +12,18 @@ def problems(files, rows, read):
     out = []
     for name in files:
         path = pathlib.PurePosixPath(name)
-        if path.suffix.lower() in DRAWINGS:
+        drawn = path.parts[0] == "tests" and path.suffix.lower() == ".svg"
+        if drawn or path.suffix.lower() in DRAWINGS:
             if path.parts[0] == "tests" and name.removeprefix("tests/") not in rows:
                 out.append(f"{name}: no row in tests/README.md")
-            continue
+            if not drawn:
+                continue
         text = read(name)
-        if name not in ("LICENSE", "Cargo.lock") and text.count("\n") > 400:
+        if not drawn and path.name not in ("LICENSE", "Cargo.lock", "package-lock.json") and text.count("\n") > 400:
             out.append(f"{name}: more than 400 lines")
         if not name.startswith("scripts/") and re.search(r"/Users/|/home/[a-z]", text):
             out.append(f"{name}: a private path")
-        if re.search(r"[A-Za-z0-9+/]{200}", text) and f"../{name}" not in rows:
+        if not drawn and re.search(r"[A-Za-z0-9+/]{200}", text) and f"../{name}" not in rows:
             out.append(f"{name}: a picture in Base64, and no row in tests/README.md")
     return out
 

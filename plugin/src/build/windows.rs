@@ -56,15 +56,27 @@ fn heaps(pieces: &Pieces) -> Vec<usize> {
     of
 }
 
+/// The names of the heaps that hang on an outline.
+fn on_outline(pieces: &Pieces, heap: &[usize], outline: &Loop) -> Vec<usize> {
+    let all = outline.corners().iter();
+    all.filter_map(|c| pieces.near(c.at).map(|i| heap[i]))
+        .collect()
+}
+
+/// The numbers of the arcs that hang on the outline of a view. The others are in closed loops of their own, and those are windows.
+pub fn arcs_on_outline(view: &View, outline: &Loop) -> Vec<usize> {
+    let pieces = split(view);
+    let heap = heaps(&pieces);
+    let outer = on_outline(&pieces, &heap, outline);
+    let hangs = pieces.all.iter().filter(|p| outer.contains(&heap[p.0]));
+    hangs.filter_map(|p| Some(view.arcs[p.2?].id)).collect()
+}
+
 /// The windows of a view. What hangs on its outline is not looked at here.
 pub fn windows_of(view: &View, outline: &Loop) -> Res<Vec<Window>> {
     let pieces = split(view);
     let heap = heaps(&pieces);
-    let outer: Vec<usize> = outline
-        .corners()
-        .iter()
-        .filter_map(|c| pieces.near(c.at).map(|i| heap[i]))
-        .collect();
+    let outer = on_outline(&pieces, &heap, outline);
     let mut found: BTreeMap<usize, Vec<(usize, usize, Option<usize>)>> = BTreeMap::new();
     for &(i, k, n) in &pieces.all {
         if !outer.contains(&heap[i]) {
@@ -256,7 +268,7 @@ pub fn stands_up(solver: &Solver, loops: &[Loop], view: usize, window: &Window) 
 }
 
 /// Do lines at `value` along the paper's k run from `low` to `high` together, without a gap?
-fn covered(lines: &[Line], k: usize, value: f64, low: f64, high: f64) -> bool {
+pub fn covered(lines: &[Line], k: usize, value: f64, low: f64, high: f64) -> bool {
     let mut pieces: Vec<[f64; 2]> = lines
         .iter()
         .filter(|(a, b)| near(a[k], value, 0.5) && near(b[k], value, 0.5))

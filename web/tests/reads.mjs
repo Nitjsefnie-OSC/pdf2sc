@@ -32,7 +32,7 @@ const again = async (h) => {
 await test("read, looked at and confirmed", {}, async (h) => {
   await open(h, drawing("08-details"));
   await h.says("The page has read this drawing");
-  assert.match(await h.text("reading-text"), /^9 sizes and notes read from the text of this PDF\. None is confirmed.*title block says 1:2 and millimeters, and 7 of 9 lengths fit that: the scale is set\.$/);
+  assert.match(await h.text("reading-text"), /^9 sizes and notes read from the text of this PDF\. None is confirmed.*title block says 1:2 and millimeters, and 7 of 9 lengths \(all but [^)]+\) fit that: the scale is set\.$/);
   await h.picture("1-read");
 
   // As it comes out of the reader, nothing is confirmed.
@@ -60,7 +60,7 @@ await test("read, looked at and confirmed", {}, async (h) => {
   assert.equal(await hidden(h, "confirm-all"), true);
 
   // One by one: the form says how sure the reader was and why it doubts; the first one and each next one open by themselves.
-  assert.match(await h.text("doubt-text"), /Read by pdf2sc text reader 1: (8|14)\. It is not sure \(39 %\)\. It fits the scale 2:1/);
+  assert.match(await h.text("doubt-text"), /The page read (8|14) here, and is not sure \(39 %\)\. It fits the scale 2:1/);
   assert.equal(await h.text("add"), "Yes, this is right");
   await h.picture("3-doubt");
   await add(h);
@@ -128,7 +128,7 @@ await test("the scale is asked", {}, async (h) => {
   // No scale and no unit: both are filled in, and the page says so (units.mjs).
   await again(h);
   await open(h, drawing("11-no-scale"));
-  assert.match(await h.text("reading-text"), /No scale was found in the title block, but 4 of 5 lengths agree with each other: the scale is set to fit them/);
+  assert.match(await h.text("reading-text"), /No scale was found in the title block, but 4 of 5 lengths \(all but [^)]+\) agree with each other: the scale is set to fit them/);
   assert.equal(await hidden(h, "use-lines"), true);
   await h.click("to-2");
   assert.match((await h.rows())[0], /200 mm/, "the size that is not drawn true stands on top");
@@ -140,6 +140,7 @@ await test("the scale is asked", {}, async (h) => {
   await h.click("to-3");
   const { from, to } = (await h.save()).drawing.scale;
   await h.run(`document.querySelector('[data-step="1"]').click()`);
+  await h.click("change-scale");
   await (await h.dragTo(from, [from[0] + (to[0] - from[0]) / 4, from[1] + (to[1] - from[1]) / 4]))();
   await h.says("The scale has changed: you have moved an end of its length.");
   assert.notEqual(await h.text("scale-now"), now);
@@ -213,7 +214,7 @@ await test("other readings, other texts and a place", {}, async (h) => {
   await h.click("unreadable");
   await h.click("to-3");
   await h.click("save-picture");
-  const png = await h.downloaded("drawing-marked.png");
+  const png = await h.downloaded(h.as("-marked.png"));
   assert.ok(png.readUInt32BE(20) / png.readUInt32BE(16) > 400 / 600 + 0.02, "there is a strip under the drawing");
 });
 
@@ -236,6 +237,21 @@ await test("another reading keeps what was typed", {}, async (h) => {
   await answer(h, true);
   assert.match(await h.text("form-title"), /Radius/);
   assert.deepEqual(await form(), ["R20", beside, true], "only the number is another one");
+});
+
+// A sign that the page did not read: who types it at a length makes the size a diameter (#126).
+await test("a typed sign makes a length a diameter", {}, async (h) => {
+  await open(h, await h.file("loose.pdf", pages(1, LOOSE, FONT)));
+  await h.run(`document.querySelector('[name="unit"][value="mm"]').click()`);
+  await h.run(`document.querySelector('[data-step="2"]').click()`);
+  await row(h, (await h.rows()).findIndex((r) => /33 mm/.test(r)));
+  assert.match(await h.text("form-title"), /Length/);
+  await h.type("name", "hub");
+  await h.type("value", "Ø33");
+  await add(h);
+  const rows = await h.rows();
+  assert.equal(rows.length, 2, rows.join("\n"));
+  assert.ok(rows.some((r) => /Ø33 mm.*Diameter/s.test(r) && /hub/.test(r)), rows.join("\n"));
 });
 
 await test("a drawing without text", {}, async (h) => {

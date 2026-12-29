@@ -4,7 +4,7 @@
 
 import { write } from "./check.js";
 import { beside, inFull, tidyDepths } from "./beside.js";
-import { asWords, giveScale, giveUnit, setUnit, useLines, useWords } from "./filled-in.js";
+import { asWords, giveScale, giveUnit, notAsWords, setUnit, useLines, useWords } from "./filled-in.js";
 import { fillGeneral } from "./general.js";
 import { distance } from "./geometry.js";
 import { doubt, perPage } from "./judge.js";
@@ -12,7 +12,7 @@ import { ALONE, UNFIT } from "./read.js";
 import { left } from "./left.js";
 import { together } from "./read-words.js";
 import { keptAt, unlikeKept } from "./scan-kept.js";
-import { askScan, limits, quarterOf } from "./scan-page.js";
+import { askScan, lengthsThat, limits, quarterOf } from "./scan-page.js";
 import { fillTitle } from "./title-block.js";
 import { WORDS } from "./unit.js";
 import { plain } from "./values.js";
@@ -31,7 +31,7 @@ export function wordsOf({ reference, words }) {
 export const short = (text) => ([...text].length > 200 ? `${[...text].slice(0, 197).join("")}...` : text);
 
 // app.reading: {result, hints: Map(id -> [text]), places: Map(id -> four corners), looks: Set(id) of the sizes that
-// need a look of their own, differ: Set(id) of those that a saved work has in another way or alone, alike: Map(id ->
+// need a look of their own, counted: Set(id) of those whose count was read, also 1, differ: Set(id) of those that a saved work has in another way or alone, alike: Map(id ->
 // {points, others}): the mark that was read and the other circles that its count means, absent: sizes that are read here
 // but not in a saved work, over, before, moved, roles: Map(id -> role) for a work from before there were roles
 // (general.js)}, or null. pieces: Map(id -> the piece of a scan where it stands). `fresh`: a new work. A saved one
@@ -45,7 +45,7 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
   const hints = new Map();
   const places = new Map();
   const before = { turn: drawing.turn };
-  const looks = new Set();
+  const [looks, counted] = [new Set(), new Set()];
   const differ = new Set();
   const alike = new Map();
   const absent = [];
@@ -56,16 +56,17 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
   const roles = kept?.roles ?? new Map();
   const older = !fresh && !moved && !drawing.general_tolerance && !dimensions.some((d) => d.role);
   // quarter: which way up a scan was read; null: it was not.
-  app.reading = { result, hints, places, pieces, looks, differ, alike, absent, asks, unread, brought, over: 0, before, moved: kept ? stillTold(kept.moved) : moved, roles, quarter: result.scan && result.none !== "way" ? quarterOf(result.turn) : null };
+  app.reading = { result, hints, places, pieces, looks, counted, differ, alike, absent, asks, unread, brought, over: 0, before, moved: kept ? stillTold(kept.moved) : moved, roles, quarter: result.scan && result.none !== "way" ? quarterOf(result.turn) : null };
   app.said = kept ? app.said ?? app.result?.scale.said ?? null : null;
   app.result = result;
   if (kept ? kept.unread && !dimensions.length && !drawing.scale : fresh) giveUnit(work, result, kept ? drawing : other);
+  if (result.state === "read" || !kept) app.places = places;
   if (result.state !== "read") return;
   // What stays from the reading before keeps its place and its hints, and is not proposed a second time.
   const stays = kept ? dimensions.map((d) => ({ d, box: kept.places.get(d.id) })) : [];
   for (const { d: { id } } of stays) {
     for (const [now, then] of [[places, kept.places], [pieces, kept.pieces], [hints, kept.hints], [alike, kept.alike]]) if (then.has(id)) now.set(id, then.get(id));
-    for (const [now, then] of [[looks, kept.looks], [differ, kept.differ]]) if (then.has(id)) now.add(id);
+    for (const [now, then] of [[looks, kept.looks], [counted, kept.counted], [differ, kept.differ]]) if (then.has(id)) now.add(id);
   }
   const made = new Map(); // size -> its dimension
   let last = Math.max(0, ...dimensions.map((d) => Number(d.id.match(/^d(\d+)$/)?.[1] ?? 0)));
@@ -139,6 +140,7 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
     if (s.crop) pieces.set(d.id, s.crop);
     if (s.alike?.length) alike.set(d.id, { points: s.points, others: s.alike });
     if (s.look || other) looks.add(d.id);
+    if (s.counted) counted.add(d.id);
   }
   if (!fresh) return;
   joinDepths(made, new Set(stays.map(({ d }) => d)));
@@ -208,12 +210,12 @@ function more({ result, absent, over, moved }) {
 // The words over step 1, and the answers that the person can give: [text, unit, buttons].
 function question({ result }) {
   if (PLAIN[result.state]) return [PLAIN[result.state], []];
-  const { state, said, fit, of, unit, perPoint } = result.scale;
+  const { state, said, unit, perPoint } = result.scale;
   const n = result.sizes.length;
   if (!n && !result.scan) return ["This page has text, but no size was found in it. Mark the sizes by hand, as below.", []];
   const loose = result.sizes.filter((s) => s.kind !== "note" && !s.points.length).length;
   const begin = `${plural(n, "size or note", "sizes and notes")} read from ${result.scan ? "this scan" : "the text of this PDF"}${loose ? `, ${loose} of them not joined to a line` : ""}. ${confirmed(app.work.dimensions)}`;
-  const lines = `${fit} of ${plural(of, "length")}`;
+  const lines = lengthsThat(result.scale);
   const paper = perPoint && unit ? ` (1 ${unit} on the paper is ${plain((perPoint * 72) / (unit === "mm" ? 25.4 : 1), 3)} ${unit} of the part)` : "";
   if (result.scan) return askScan({ result }, begin, app.work.drawing.page.unit === "pt" ? paper : "");
   const { drawing } = app.work;
@@ -226,7 +228,8 @@ function question({ result }) {
       agree: () => `The title block says ${said.text} and ${WORDS[unit]}, and ${lines} fit that: the scale is set.`,
       unit: () => `The title block says ${said.text}, and ${lines} fit that in ${WORDS[unit]}: the scale is set.`,
       lines: () => `No scale was found in the title block, but ${lines} agree with each other${paper}: the scale is set to fit them. ${wrong}`,
-      words: () => (asWords(drawing) ? `The scale is set as the title block says: ${said.text}. No line could check it. ${wrong}` : "The scale is set."),
+      words: () => (asWords(drawing) ? `The scale is set as the title block says: ${said.text}. No line could check it. ${wrong}`
+        : notAsWords(drawing) ? `The title block says ${said.text}, but the scale that is set is another one. Look at it below.` : "The scale is set."),
     }[state];
     return [`${begin} ${how?.() ?? "The scale is set."}`, []];
   }
@@ -258,19 +261,18 @@ export function showReading() {
   }
 }
 
-// Sets the scale as the person chose. Returns what is in the way, or null.
+// Sets the scale as the person chose. Returns {wrong: what is in the way} or {said}.
 function use(which) {
   const { work, reading } = app;
   const { scale } = reading.result;
   // For a scan the button names the unit that is chosen, and changes nothing about it.
-  if (scale.state === "unit" && !reading.result.scan) {
-    setUnit(work, scale.unit);
-    work.drawing.unit_from = "person";
-  }
+  const its = scale.state === "unit" && !reading.result.scan;
+  const kept = its ? setUnit(work, scale.unit) : "";
+  if (its) work.drawing.unit_from = "person";
   app.said = scale.said ?? null;
   const done = which === "lines" ? useLines(work) : useWords(work);
   if (done && reading.result.scan && which === "words") work.drawing.title_block.scale ??= short(scale.said.text);
-  return done ? null : "With this scale the part is too large or too small for this page. Mark a known length below.";
+  return done ? { said: `The scale is set.${kept}` } : { wrong: `With this scale the part is too large or too small for this page. Mark a known length below.${kept}` };
 }
 
 // The list in three parts: what needs a look, what fits, what is confirmed. null: all was marked by hand, and is confirmed.
@@ -303,18 +305,18 @@ async function confirmAll({ list: shown, next }) {
   const list = dimensions.filter((d) => mayConfirm(d, drawing));
   const values = list.map(inFull).join(", ");
   app.stage.fit();
-  if (!(await ask(`Have you looked at these ${list.length} on the drawing? They fit their lines, but a number can fit and still belong to another place. ${values}`, "Yes, they are right"))) return;
+  if (!(await ask(`Have you looked at these ${list.length} on the drawing? They fit their lines, but a number can fit and still belong to another place. ${values}`, "Yes, they are right", true))) return;
   for (const d of list) d.confirmed = true;
   shown();
-  const said = `${plural(list.length, "size")} confirmed. ${dimensions.some((d) => !d.confirmed) ? "Now look at the others one by one." : "All are confirmed."}`;
-  if (!next(said)) say(said);
+  const said = `${plural(list.length, "size")} confirmed.`;
+  if (!next(dimensions.some((d) => !d.confirmed) ? `${said} Now look at the others one by one.` : said)) say(`${said} ${left(app.work)}`);
 }
 
 // These are not closed away: a size can be wrong without them, and on another drawing the ones not in the list can be new.
 export const isPlace = ({ why }) => ["tolerance", "line", "comment"].includes(why) || (why === "absent" && Boolean(app.reading.moved));
 export const otherPlaces = () => [...(app.reading?.result.others ?? []), ...(app.reading?.absent ?? [])];
 
-const WHY = { tolerance: "Tolerances that belong to no size yet", line: "Dimension lines without a number", comment: "Comments, stamps and form fields", absent: "Read here, but not in your list", second: "The same size in another unit", frame: "Tolerance frames", title: "Title block", scale: "Scales", letter: "Letters and item numbers", finish: "Surface signs", note: "Notes and words", table: "Tables", zone: "Edge of the sheet", strange: "Text that cannot be read" };
+const WHY = { tolerance: "Tolerances that belong to no size yet", line: "Dimension lines without a number", comment: "Comments, stamps and form fields", absent: "Read here, but not in your list", second: "The same size in another unit", frame: "Tolerance frames", title: "Title block", scale: "Scales", letter: "Letters and item numbers", flag: "Numbers of notes, in a hexagon", finish: "Surface signs", note: "Notes and words", table: "Tables", zone: "Edge of the sheet", strange: "Text that cannot be read" };
 
 // The texts that were not taken as sizes, by their reason; a press shows the place.
 export function showOthers() {
@@ -382,13 +384,13 @@ async function byHand(shown) {
 export function startProposals(on) {
   for (const which of ["lines", "words"]) {
     $(`use-${which}`).onclick = () => {
-      const wrong = use(which);
+      const { wrong, said } = use(which);
       if (wrong) {
         say(wrong, true);
         return $("set-scale").focus();
       }
       on.scale();
-      say("The scale is set.");
+      say(said);
       return $("to-2").focus();
     };
   }

@@ -1,31 +1,36 @@
-//! Which side of the part each view shows, and which way its axes run.
+//! Which side of the part each view shows, and which way its axes run. In the design the part stands as the front view shows it
+//! (#153): X goes to the right, Z goes up, and Y goes away from the eye, as in SolidCraft's own front view.
 //! Provenance: original code, the same rules as tools/roundtrip/places.py and shape.py of this repository.
 
 use super::page::{Role, View, near};
+use super::views::NO_LINE_UP;
 use super::{Res, stop};
 use std::collections::BTreeSet;
 
 /// Which axis runs along the paper's x and y of a view, and its sign to the right and down.
 pub fn runs(role: Role) -> [(usize, f64); 2] {
     match role {
-        Role::Front => [(0, 1.0), (1, -1.0)],
-        Role::Above => [(0, 1.0), (2, 1.0)],
-        Role::Right => [(2, -1.0), (1, -1.0)],
-        Role::Left => [(2, 1.0), (1, -1.0)],
-        Role::Below => [(0, 1.0), (2, -1.0)],
+        Role::Front => [(0, 1.0), (2, -1.0)],
+        Role::Above => [(0, 1.0), (1, -1.0)],
+        Role::Right => [(1, 1.0), (2, -1.0)],
+        Role::Left => [(1, -1.0), (2, -1.0)],
+        Role::Below => [(0, 1.0), (1, 1.0)],
     }
 }
 
 /// The axis that a view looks along, and its sign towards the eye.
 pub fn toward(role: Role) -> (usize, f64) {
     match role {
-        Role::Front => (2, 1.0),
-        Role::Above => (1, 1.0),
+        Role::Front => (1, -1.0),
+        Role::Above => (2, 1.0),
         Role::Right => (0, 1.0),
         Role::Left => (0, -1.0),
-        Role::Below => (1, -1.0),
+        Role::Below => (2, -1.0),
     }
 }
+
+/// The axes of the design in the order in which a person reads a size: from left to right, up, from front to back.
+pub const READ: [usize; 3] = [0, 2, 1];
 
 /// The sign of an axis along the paper's x (k = 0) or up along its y (k = 1).
 pub fn upward(role: Role, k: usize) -> f64 {
@@ -67,7 +72,7 @@ pub fn roles(views: &mut [View], first: bool) -> Res<usize> {
         }
         (2, [_, ..]) => usize::from(views[1].x0 <= views[0].x0),
         (_, [one]) => *one,
-        _ => return Err(stop("views that do not line up with one front view", "")),
+        _ => return Err(stop(NO_LINE_UP, "")),
     };
     let v = views[front].clone();
     for w in views.iter_mut() {
@@ -108,4 +113,11 @@ pub fn place_on(v: &View, k: usize, value: f64) -> (usize, f64) {
     let (from, to) = if k == 0 { (v.x0, v.x1) } else { (v.y0, v.y1) };
     let low = if sign > 0.0 { from } else { to };
     (axis, (value - low) * sign)
+}
+
+/// The place on the page along the paper's x or y that lies so far along its axis: the way back from `place_on`.
+pub fn page_at(v: &View, k: usize, along: f64) -> f64 {
+    let sign = runs(v.role)[k].1;
+    let (from, to) = if k == 0 { (v.x0, v.x1) } else { (v.y0, v.y1) };
+    (if sign > 0.0 { from } else { to }) + sign * along
 }

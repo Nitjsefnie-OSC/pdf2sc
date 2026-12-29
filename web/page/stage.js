@@ -12,7 +12,7 @@ const NEAR = 120; // pixels: a mark that is moved is at least so large
 
 export class Stage {
   // `on`: tap(point), pick(id or null), move(grip, point, points before), cancel(), back(), detail(matrix, w, h),
-  // point(where the next press would be on the screen, or null; the points that are set).
+  // point(where the next press would be on the screen, or null; the points that are set), signs(what is drawn: legend.js).
   constructor(canvas, on) {
     Object.assign(this, { canvas, on, page: null, work: null, sharp: null, cursor: null, pointer: null, mouse: null, loupe: null });
     Object.assign(this, { points: [], kind: null, tool: false, chosen: null, places: null, avoid: [], reading: null, spot: null, down: new Map(), drag: null });
@@ -161,13 +161,16 @@ export class Stage {
     // A chosen mark is drawn once, as it is now; the points of a new one have no mark in the work yet.
     const now = this.chosen && !this.tool && this.points.length ? { kind: this.kind, points: this.points } : null;
     const grips = this.grips();
-    this.labels = drawMarks(c, m, this.work, { now, grips, chosen: this.chosen, room: [this.w, this.h], places: this.places, avoid: this.avoid, reading: this.reading });
+    const marks = [];
+    if (this.flat) this.labels = this.flat(c, m); // the list of a flat outline draws its own sizes
+    else this.labels = drawMarks(c, m, this.work, { now, grips, seen: marks, chosen: this.chosen, room: [this.w, this.h], places: this.places, avoid: this.avoid, reading: this.reading });
     if (this.spot) drawSpot(c, m, this.spot);
     const next = this.tool ? this.cursor ?? this.pointer : null;
     if (!now) drawPoints(c, m, this.points, this.kind, next);
     showGrips(c, grips, this.canvas.matches(":focus-visible") ? this.grip : null);
     this.on.point(next && apply(m, next), this.points.map((p) => apply(m, p)));
     if (this.cursor) drawCross(c, apply(m, this.cursor));
+    this.on.signs({ marks, grips: grips.length, points: now ? 0 : this.points.length, asked: this.kind === "asked", cross: Boolean(this.cursor), framed: Boolean(this.spot) });
     if (this.loupe) this.magnify(c);
     this.canvas.dataset.matrix = key; // where the page and the grips are on the screen, for the tests
     this.canvas.dataset.grips = JSON.stringify(grips);

@@ -7,7 +7,7 @@ import math
 from cad import run
 from shape import EPS, SAME_VIEW, axis_of
 
-SAME = 1e-3  # mm: two places nearer than this are one place on paper
+SAME = 5e-4  # mm: two places nearer than this are one place: half of the last decimal on the sheet (plan.py, digits)
 PROBE = 0.02  # mm: how far beside a face it is asked where the material is
 
 

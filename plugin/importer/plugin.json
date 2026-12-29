@@ -1,0 +1,96 @@
+{
+  "id": "pdf2sc-open",
+  "name": "pdf2sc",
+  "version": "0.1.0",
+  "description": "Opens a PDF drawing as a new design: the part from its sizes, and the drawing itself, hidden. You type what it does not say, such as a thickness. It also opens sizes saved by the pdf2sc web page. It reads only the file that you open.",
+  "min_host_version": "0.76.0",
+  "capabilities": ["formats@0.2", "evaluate@0.2"],
+  "runtime": {
+    "module": "pdf2sc-open.wasm",
+    "commands": [],
+    "entries": [
+      {
+        "name": "drawing",
+        "kind": "importer",
+        "extensions": ["pdf"],
+        "file_first": true,
+        "label": "PDF drawing",
+        "title": "Open a PDF drawing",
+        "description": "Makes a new design with the part. When nothing is missing on the drawing, press Open at once.",
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "how_thick": {
+              "type": "number",
+              "unit": "mm",
+              "title": "Thickness, if the drawing lacks it",
+              "description": "Type it only when the report says that it was not found, or tells you to. Else leave it empty.",
+              "x-solidcraft-section": "Leave these as they are, unless a report tells you",
+              "x-solidcraft-visible-when": {"field": "then", "eq": "Create the model"}
+            },
+            "if_missing": {
+              "type": "string",
+              "title": "When something is missing or does not fit",
+              "description": "Build it: as few guesses as give a part, each marked \"check this\" in Parameters. Stop: no part, and the report says what to do. A hole in the middle and up to 40 missing lengths are taken either way, and marked.",
+              "enum": ["Build it, and mark each guess", "Stop and tell me"],
+              "default": "Build it, and mark each guess",
+              "x-solidcraft-visible-when": {"field": "then", "eq": "Create the model"}
+            },
+            "then": {
+              "type": "string",
+              "title": "What to do with the sizes",
+              "x-solidcraft-section": "For each drawing",
+              "description": "Create the model: the part is built at once, and each doubtful size says \"check this\" in Parameters. Review first: the sizes are in Parameters, and no part is built.",
+              "enum": ["Create the model", "Review first"],
+              "default": "Create the model"
+            },
+            "unit": {
+              "type": "string",
+              "title": "Unit",
+              "description": "From the drawing: what the drawing says, or what its numbers, tolerances, threads and scale show. Choose inches or millimeters when a drawing does not say it.",
+              "enum": ["From the drawing", "Inches", "Millimeters"],
+              "default": "From the drawing"
+            }
+          }
+        }
+      },
+      {
+        "name": "saved",
+        "kind": "importer",
+        "extensions": ["json"],
+        "file_first": true,
+        "label": "Sizes from the web page of pdf2sc",
+        "title": "Open sizes from the web page",
+        "description": "Makes a new design with the part, from the file that the web page of pdf2sc saved.",
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "how_thick": {
+              "type": "number",
+              "unit": "mm",
+              "title": "Thickness, if the drawing lacks it",
+              "description": "Type it only when the report says that it was not found, or tells you to. Else leave it empty.",
+              "x-solidcraft-section": "Leave these as they are, unless a report tells you"
+            },
+            "if_missing": {
+              "type": "string",
+              "title": "When something is missing or does not fit",
+              "description": "Build it: as few guesses as give a part, each marked \"check this\" in Parameters. Stop: no part, and the report says what to do. A hole in the middle and up to 40 missing lengths are taken either way, and marked.",
+              "enum": ["Build it, and mark each guess", "Stop and tell me"],
+              "default": "Build it, and mark each guess"
+            },
+            "views": {
+              "type": "string",
+              "title": "Views of the part",
+              "description": "Leave it empty first. When it is not clear which views belong together, you are told their numbers: then type them here, such as 1, 3.",
+              "default": ""
+            }
+          }
+        }
+      }
+    ],
+    "limits": {"fuel": 50000000000, "memory_mib": 128, "deadline_ms": 30000}
+  }
+}

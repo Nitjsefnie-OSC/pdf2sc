@@ -6,11 +6,18 @@ import { tidy } from "./read-words.js";
 const words = (list) => new RegExp(`(?<![A-ZÄÖÜß])(?:${list})(?![A-ZÄÖÜß])`, "i");
 const RANGE = words("OVER|UP TO|UNDER|ABOVE|BELOW|BEYOND|BETWEEN|EXCEEDS?|EXCEEDING|(?:LESS|MORE) THAN|(?:GREAT|LARG|SMALL|LONG|SHORT)ER|INCL(?:USIVE)?|ÜBER|UNTER|BIS|AB");
 const SIGNS = /[<>≤≥]|\d.*\b(?:MAX|MIN)\b/i;
-const SPAN = /^\(?(\d+(?:[.,]\d+)?) ?(?:-|TO|\.{2,3}) ?(\d+(?:[.,]\d+)?) ?(?:MM|IN(?:CH(?:ES)?)?\.?|")?\)?$/i; // 0-30
+const BOUND = String.raw`(\d+(?:[.,]\d+)?)`;
+const UNIT = String.raw`(?: ?(?:MM|IN(?:CH(?:ES)?)?\.?|"))?`;
+// A whole range line, optionally named. THRU needs both bounds: a hole marked just THRU is not a range.
+const SPAN = new RegExp(String.raw`^\(?(?:(?:SIZES?|DIMENSIONS?|LENGTHS?) )?${BOUND}(?: ?(?:-|TO|THRU|THROUGH|\.{2,3}) ?${BOUND}${UNIT}|${UNIT} AND (?:MORE|UP))\)?$`, "i");
 const PART = words("HOLES?|BORES?|SHAFTS?|SLOTS?|THREADS?|KEYWAYS?|CASTINGS?|FORGINGS?|WELD(?:S|ED|MENTS?)?|MACHINED|CAST|SURFACES?|ONLY|BOHRUNG(?:EN)?|WELLEN?"
   + "|STEEL|ALUMIN(?:I?UM)|BRASS|BRONZE|COPPER|TITANIUM|IRON|PLASTICS?|WOOD|SHEET METAL|STAHL|MESSING|KUNSTSTOFF");
 // Another field of the title block, or a surface: the lines of the tolerance end here.
 const OTHER = /^(?:MATERIAL|MAT'?L|WERKSTOFF|FINISH|OBERFL|PLATING|COATING|HEAT TREAT|TITLE|DWG|DRAWING (?:NO|NUMBER|TITLE)|PART (?:NO|NUMBER|NAME)|REV|SCALE|SHEET(?! METAL)|DATE|DRAWN|CHECKED|APPR|WEIGHT|BENENNUNG|MA(?:SS|ß)STAB)/i;
+// How rough a surface may be, as a line of its own: SURFACES 63 RA UNLESS OTHERWISE NOTED, SURFACE FINISH 32. It says nothing about
+// a length (#96). Taken as a whole or not at all: MACHINED SURFACES ±.1 and ON SURFACES 63 RA stay limits.
+const FINE = String.raw`(?:R[AZ]|RMS|AA)`;
+const ROUGH = new RegExp(String.raw`^(?:\d{1,2}[.)] )?(?:(?:ALL|MACHINED|OTHER) )*(?=.*(?:${FINE}|FINISH|ROUGHNESS|TEXTURE)\b)(?:SURFACES?|(?:SURFACE )?(?:FINISH|ROUGHNESS|TEXTURE))(?: (?:FINISH|ROUGHNESS|TEXTURE))?(?: (?:TO BE|IS|ARE))?[ :=]*(?:${FINE} ?)?\d+(?:[.,]\d+)? ?(?:[µμ] ?(?:M|IN)\.?|MICRO ?-?INCH(?:ES)?|MICRONS?)? ?${FINE}?(?: MAX\.?| OR BETTER)?(?:,? UNLESS OTHERWISE (?:NOTED|SPECIFIED|STATED|SHOWN|INDICATED))?\.?$`, "i");
 const NUMBERED = /^\d{1,2}[.)] /; // a note of its own begins
 const LINES = 12;
 const MOST = 150; // of the nearest texts: a page can hold thousands on one place
@@ -18,7 +25,7 @@ const MOST = 150; // of the nearest texts: a page can hold thousands on one plac
 const number = (s) => Number(s.replace(",", "."));
 export function isRange(text) {
   const span = text.match(SPAN);
-  return RANGE.test(text) || SIGNS.test(text) || Boolean(span && number(span[1]) < number(span[2]));
+  return RANGE.test(text) || SIGNS.test(text) || Boolean(span && (span[2] === undefined || number(span[1]) < number(span[2])));
 }
 
 // `field`: another field begins; `first`: a note with its number begins.
@@ -34,7 +41,7 @@ export function limitOf(r, { texts, values, isSize }) {
   const far = (o) => Math.abs(o.y - r.y) + Math.max(0, aside(o));
   const near = texts.filter((o) => o !== r && r.along[0] * o.along[0] + r.along[1] * o.along[1] > 0.999 && far(o) < 2.6 * LINES * r.size)
     .sort((a, b) => far(a) - far(b)).slice(0, MOST).map((o) => ({ ...about(o), o }));
-  const says = ({ o, text, field }, close) => !field && (isRange(text) || values.has(o)
+  const says = ({ o, text, field }, close) => !field && !ROUGH.test(text) && (isRange(text) || values.has(o)
     || (close && !isSize(o) && Math.max(o.size / r.size, r.size / o.size) < 1.3 && PART.test(text)));
   const beside = near.find((n) => Math.abs(n.o.y - r.y) < 0.5 * r.size && aside(n.o) < 15 * r.size && says(n, aside(n.o) < 4 * r.size));
   if (beside) return beside.o;

@@ -1,15 +1,41 @@
 // Step 1 (#2): the page, its turn, the unit and the scale. The unit is filled in, with the reason and the
-// size of the part beside it (#30, unit.js): millimeters read as inches make a wrong part. Original code.
+// size of the part beside it (#30, unit.js): millimeters read as inches make a wrong part. A scale that is set asks for no
+// hand: its line and its squares are on the drawing only while the person changes it (#139). Original code.
 
 import { distance, straighten, tidyTurn } from "./geometry.js";
 import { perPage, scaleProblem } from "./judge.js";
 import { parseValue, plain, showValue, unitSign } from "./values.js";
-import { largest, setUnit } from "./filled-in.js";
+import { asWords, largest, notAsWords, setUnit } from "./filled-in.js";
+import { BY_KEYS } from "./move.js";
 import { showReading } from "./proposals.js";
 import { remember, why, WORDS } from "./unit.js";
 import { $, app, collect, forms, goToView, HINTS, mayLeave, say, stopTask } from "./work.js";
 
 const units = () => [...document.querySelectorAll('input[name="unit"]')];
+
+export const MOVED = "Your saved work is on another drawing now, and none of its sizes is confirmed for it. Look first at what has changed, and at the unit and the scale.";
+
+// Is there nothing to do for the unit and the scale? Not when either is in doubt: a scale that only the title block says and
+// no line has checked, one that not all lengths fit when no title block says it, or another one than the drawing says.
+function isSettled() {
+  const { drawing } = app.work;
+  const read = app.result?.scale;
+  if (!drawing.scale || scaleProblem(drawing) || app.reading?.moved || why(drawing, app.result).check || asWords(drawing)) return false;
+  if (!read?.perPoint) return !notAsWords(drawing); // no lengths to go by: only the title block can say another one
+  return Math.abs(perPage(drawing) / read.perPoint - 1) < 0.02 && (read.state !== "lines" || read.fit === read.of);
+}
+
+// What stands over the drawing when step 1 begins.
+export function words() {
+  const { drawing, dimensions } = app.work;
+  const proposals = dimensions.some((d) => d.read_by.who === "reader" && !d.confirmed);
+  if (proposals && app.reading?.moved) return MOVED;
+  if (isSettled()) return `${proposals ? "The page has read this drawing. " : ""}Unit and scale are set. Go on to the sizes.`;
+  if (proposals) return "The page has read this drawing. Look at the unit and the scale, then at each size.";
+  if (drawing.scale) return "Look at the unit and the scale.";
+  if (drawing.kind !== "pdf") return "The page cannot read the numbers in a picture: you mark each size and type its number, and the page measures whether it fits the drawing.";
+  return "Turn the drawing upright, then set the scale.";
+}
 
 let turned = () => {}; // app.js: a scan that is turned by hand is read again
 
@@ -59,12 +85,42 @@ function typed() {
 
 export async function stopScale() {
   if (!(await mayLeave())) return;
+  if (isChanging()) {
+    changeScale(false);
+    return;
+  }
   stopTask();
   showScale();
-  say("Turn the drawing upright, then set the scale.");
+  say(words());
 }
 
-// Shows the state of step 1; with `points`, the two ends of the scale stay on the drawing and can be moved.
+// Are the squares at the ends of the scale there, and no new length is being marked?
+const isChanging = () => app.stage.moving && !app.stage.tool && $("scale-form").hidden;
+
+function showChange() {
+  $("change-scale").hidden = !app.work.drawing.scale || app.stage.tool || !$("scale-form").hidden;
+  $("change-scale").textContent = isChanging() ? "Done changing" : "Change the scale";
+}
+
+// The two ends of the scale come with this press, to be dragged or moved by the keys. `byKeys`: it was pressed with a key.
+function changeScale(on, byKeys = false) {
+  if (!on) {
+    collect(null);
+    showChange();
+    say("The scale stays as it is now.");
+    return $("change-scale").focus({ preventScroll: true });
+  }
+  const { from, to } = app.work.drawing.scale;
+  stopTask();
+  collect(scaleTask(), [from, to]);
+  app.stage.set({ grip: 0 });
+  app.stage.closeUp();
+  showChange();
+  goToView();
+  return say(`Drag a square to move an end of the known length.${byKeys && $("view").matches(":focus-visible") ? BY_KEYS : ""}`);
+}
+
+// Shows the state of step 1. `points`: also what is on the drawing; the ends of the scale stay there while they are changed.
 export function showScale(points = true) {
   const { turn, unit, scale, page } = app.work.drawing;
   if (points) {
@@ -76,6 +132,9 @@ export function showScale(points = true) {
   showUnit();
   $("projection").value = app.work.drawing.projection ?? "";
   $("set-scale").textContent = scale ? "Mark another known length" : "Mark a known length";
+  $("title-1").textContent = isSettled() ? "1. Unit and scale are set: nothing to do here" : "1. Straighten and set the scale";
+  $("scale-title").textContent = scale ? "The scale" : "How large is the part?";
+  $("scale-help").hidden = Boolean(scale);
   const wrong = scaleProblem(app.work.drawing);
   $("scale-now").classList.toggle("good", Boolean(scale) && !wrong);
   $("scale-now").classList.toggle("bad", Boolean(wrong));
@@ -85,9 +144,13 @@ export function showScale(points = true) {
     $("scale-now").textContent = `The scale is set: the marked length is ${showValue({ kind: "length", text: scale.text, value: scale.distance, unit })}. The whole page is then ${size}${unitSign(unit)} at the size of the part.`;
   } else $("scale-now").textContent = "The scale is not set yet. You can mark dimensions without it, but then the page cannot check your numbers.";
   if (points && app.step === 1 && !app.stage.tool && $("scale-form").hidden) {
-    if (scale) collect(scaleTask(), [scale.from, scale.to]);
-    else collect(null);
+    const { grip } = app.stage;
+    if (scale && isChanging()) {
+      collect(scaleTask(), [scale.from, scale.to]);
+      app.stage.set({ grip });
+    } else collect(null);
   }
+  showChange();
 }
 
 // Which unit it is, why, and how large the part is with it.
@@ -104,12 +167,12 @@ function showUnit() {
 // Also a press on the unit that is filled in already: then the person has chosen it.
 function chooseUnit({ value: unit }) {
   const changed = app.work.drawing.unit !== unit;
-  setUnit(app.work, unit);
+  const kept = setUnit(app.work, unit);
   app.work.drawing.unit_from = "person";
   remember(unit);
   $("scale-error").textContent = "";
   showScale();
-  say(`The drawing is in ${WORDS[unit]}.${changed ? " Your numbers are the same as before." : ""}`);
+  say(`The drawing is in ${WORDS[unit]}.${changed ? " Your numbers are the same as before." : ""}${kept}`);
 }
 
 function setScale(e) {
@@ -156,7 +219,11 @@ export function startScale(onTurned) {
         say(`Straightened: the drawing is now turned by ${app.work.drawing.turn} degrees.`);
       },
     });
+    showChange();
     goToView();
+  };
+  $("change-scale").onclick = async (e) => {
+    if (isChanging() || (await mayLeave())) changeScale(!isChanging(), e.detail === 0);
   };
   $("undo-scale").onclick = async () => {
     if (!(await mayLeave())) return;
@@ -170,6 +237,7 @@ export function startScale(onTurned) {
     stopTask();
     $("distance").value = "";
     collect(scaleTask());
+    showChange();
     goToView();
   };
   $("projection").onchange = () => { app.work.drawing.projection = $("projection").value || null; };

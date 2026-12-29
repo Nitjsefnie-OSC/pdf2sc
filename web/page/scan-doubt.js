@@ -38,23 +38,34 @@ function measured({ kind, points }, perPoint) {
   return c && c.radius * perPoint * (kind === "diameter" ? 2 : 1);
 }
 
-// Readings that are one digit or a point away from this number and would be as long as the line.
-function wouldFit(parts, kind, unit, fits) {
-  const { before, number, after } = parts;
+// Numbers that are one digit or a point away from this one.
+export function alike(number) {
   const out = [];
-  const tryIt = (n) => {
-    const { value } = parseValue(`${before}${n}${after}`, kind, unit ?? "inch");
-    if (value && fits(value)) out.push(n);
-  };
-  if (!/[./, ]/.test(number)) for (let i = 0; i < number.length; i += 1) tryIt(`${number.slice(0, i)}.${number.slice(i)}`);
-  if (/[.,]/.test(number)) tryIt(number.replace(/[.,]/, ""));
-  for (const i of digitsOf(number)) for (const d of ALIKE[number[i]]) tryIt(swap(number, i, d));
+  if (!/[./, ]/.test(number)) for (let i = 0; i < number.length; i += 1) out.push(`${number.slice(0, i)}.${number.slice(i)}`);
+  if (/[.,]/.test(number)) out.push(number.replace(/[.,]/, ""));
+  for (const i of digitsOf(number)) for (const d of ALIKE[number[i]]) out.push(swap(number, i, d));
   return out;
+}
+
+// Those of them that would be as long as the line.
+function wouldFit({ before, number, after }, kind, unit, fits) {
+  return alike(number).filter((n) => {
+    const { value } = parseValue(`${before}${n}${after}`, kind, unit ?? "inch");
+    return value && fits(value);
+  });
 }
 
 const plain = (v) => String(Number(v.toPrecision(4)));
 
-// Completes one size. `from`: the rows of letters that it was read from; `slip`: how exact a point is, on this page.
+// Does the line alone say this number? Then neither the next one nor the one before it, by the last digit that is written, would
+// fit too: of 40 and 41 a line can tell, of 12.6 and 12.7 not, nor of 100 and 101.
+function byLine({ value, fits }, number, near) {
+  if (!fits || !/^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(number ?? "")) return false;
+  const step = 10 ** -(number.split(/[.,]/)[1]?.length ?? 0);
+  return [value - step, value + step].every((v) => !near(v));
+}
+
+// Completes one size. `settled`: its line alone says this number. `from`: the rows of letters that it was read from; `slip`: how exact a point is, on this page.
 export function lookAt(size, from, { perPoint, slip, unit }) {
   const s = { ...size, hints: [...size.hints], others: [...size.others], look: true, scan: true };
   let doubt = false;
@@ -117,5 +128,5 @@ export function lookAt(size, from, { perPoint, slip, unit }) {
   if (parts) s.others.unshift(...[...new Set(more)].filter((n) => n !== parts.number).map((n) => `${parts.before}${n}${parts.after}`));
   s.others = [...new Set(s.others)].slice(0, 5);
   if (s.hints.includes(ALONE) || s.value === null) doubt = true;
-  return { ...s, sure: Math.round(Math.min(MOST_SURE, s.sure) * 100) / 100, doubt: doubt || size.look };
+  return { ...s, sure: Math.round(Math.min(MOST_SURE, s.sure) * 100) / 100, doubt: doubt || size.look, settled: m !== null && byLine(s, parts?.number, near) };
 }

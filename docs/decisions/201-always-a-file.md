@@ -1,0 +1,87 @@
+# 201: A SolidCraft file also without a part
+
+**Status:** proposed in the pull request that adds this file, for [#201](https://github.com/mkinney/pdf2sc/issues/201).
+
+Most drawings of strangers give no part. Until now the importer then showed the sheet with all its lines at the size of the paper, and the web page saved nothing. Now both give what was read, for the person to go on with:
+
+| What | How |
+|---|---|
+| the outline of each view | one sketch for each, in true size, on its place of the sheet. The lines are real ones and share their corners, so most outlines can be extruded as they are. Dashed lines inside a view are for construction |
+| the sizes | parameters, as with "Review first" |
+| the drawing | the picture, as large as the sketches, visible under them. In the importer all its lines are a hidden sketch too |
+
+**It is no finished part, and says so** in the name of the design ("NOT A FINISHED PART, only sketches and sizes"), in the name of each sketch, in the first line of the report, and on the page also in the name of the file. There is never a body in it. SolidCraft calls a design after its file once it is saved; the sketches keep "(no part)" in their names.
+
+## How large the sketches are
+
+`plugin/src/sketches.rs` decides it, for the importer and the page alike:
+
+1. **The sizes say it:** two or more agree with their lines, and they are more than half. Then a view is sure when most of its own sizes agree too, or when it has none and lines up with a view that is sure.
+2. **Else** the known length of the file, then the scale in the title block, then the paper at 1:1. No view is sure then.
+
+**No view is sure while the unit is not known,** also when it is only likely by its signs or was filled in as last time: in a wrong unit the sizes agree with each other just as well, and all is 25.4 times too large or too small. The report has a row about the unit then. A unit that a person chose against the drawing counts as not known here, in the importer and on the page: the drawing names the other one, both, or one that is not read, such as centimeters. That is so too when the choice was made on another page of the same PDF.
+
+A size speaks for the scale of a view only when its ends are at places of that view. Any other size near it can only speak against it.
+
+A view that is not sure is called "?? check this: size of view 3". That is so for a detail in another scale and for a picture seen aslant.
+
+## What is taken here, and never for a part
+
+- **The unit,** when the drawing does not name one for sure. A part [stops there](187-unit-from-the-sheet.md). For the sketches the one is taken that fits the scale of the title block, or that has more signs. Each size says "check this:", and the report has a row that names the unit. A drawing in cm, m or feet gets its sketches by the scale of the title block, and no sizes.
+- **More lines than a file of sizes can hold.** The importer has them all, and sketches need no such limit. A view of more than 4000 lines, with its dashed ones, is no sketch.
+
+## Turned parts as strangers draw them
+
+- **Which end a view shows,** on a sheet that does not name its projection. The solid is the same either way, as far as the side view shows it: on a sheet without hidden lines, a recess in one end that is as wide as a step is not seen, and the result then only says "Assumed: nothing is hidden". When both ways give the same steps, and the circles of each end view are exactly those that are seen from that end, the part is built and nothing is asked (`plugin/src/build/which_end.rs`). When the circles fit no end, it stays a question.
+- **From which side the views of a plate or a block are seen,** on a sheet that does not name its projection (*proposed, not decided*). Here third-angle and first-angle projection can give two parts, one the mirror image of the other. An edge that runs from end to end of a view in a full line has nothing before it, and the view beside it shows on which side that is so. When all such edges are seen in one projection, and at least one of them is hidden in the other, the part is built that way, and the report says "Assumed: the views are in third-angle projection, which the sheet does not say" (`plugin/src/build/which_side.rs`). When both fit or neither does, and on a sheet with a section, it stays a question. What can go wrong: a sheet that draws hidden edges in full lines gives the mirrored part, or a question.
+- **A diameter beside the end view,** with a straight dimension line above, below or beside it, counts for the circle that is as wide there.
+- **A bore that only the end view shows,** on a sheet without any hidden line, goes through: the next part.
+
+## A hole that only the view of its end shows
+
+**Decided by the owner on 2026-12-28** ([the record](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8157722411)): a bore or a hole that only the view of its end shows, without a depth, goes all the way through, also on a drawing with two or more views. It is marked "check this:" with its reason. Before, [189](189-page-saves-sc.md) kept it a question with two views.
+
+The mark stands at the size of the hole in the design, in the report of the importer, and in the list of the page. The rule is in one place for all of them, `plugin/src/build/unseen.rs`. It also counts for a hole whose walls another view may show, when something else at the same height can have drawn them: if the hole ended inside, its floor would be drawn there.
+
+**What speaks against it.** Then it is a question on the page, with the reason, and no part in the importer:
+
+| On the drawing | Such as |
+|---|---|
+| a word about a depth that no hole has, wherever the reader put it | `BORE DEPTH .50`, `BLIND`, `NOT THRU`, `DO NOT DRILL THRU`, `C'BORE`, `CTSK`, `↧`, `12 TIEF` |
+| a hidden line that ends inside the part there, or one wall that does not go from face to face | a floor, the tip of a drill |
+| a section that shows a floor | |
+| a section that goes through the hole and shows no wall of it | on a turned part each section goes through its middle. For a plate or a block see below |
+| hidden lines on the sheet, and none of them for this hole in a view from the side | |
+| a hidden circle at the same height | two blind holes from both faces draw the same lines as one that goes through |
+| an outline from the side with a step as wide as the circle | a round boss looks the same from its end |
+| a view of the other face without the circle | |
+| a counterbore whose step has no depth: the word, or another circle about the same middle | "Does it go through?" is the wrong question then, so the page says that the depth of the wide end is missing |
+
+`THRU` beside the size, typed by a person or read on the sheet, wins over all words elsewhere on it.
+
+**Which words count.** All texts of the sheet: also those of the title block, comments and stamps in the PDF, and what stands at a size that no part can go by. Left out is only what stands at another hole of the plate or block, because it is about that one. What stands at an outside diameter, a radius or a length counts: the reader puts a text to the nearest size, and that need not be the hole. One text too many costs a question, and one too few a wrong part. The same texts speak against a hole of a part with one view ([#207](https://github.com/mkinney/pdf2sc/issues/207)).
+
+**A section of a plate or a block can lie beside the hole.** It goes through the hole for sure when the walls of another hole in it say where it is cut, or when the sheet has a line for the cut over the view with the hole: beyond the view at both ends, with an edge or an arrow to the same side at each. Then it has to show two walls, or it is a question. When nothing says where it is cut, or it is cut beside the hole, the hole is built and marked. So it is with a cut that goes in steps, or that has only marks at its ends and no line between them.
+
+**The note `ALL HOLES THROUGH`** ([#211](https://github.com/mkinney/pdf2sc/issues/211), proposed in the pull request that adds this paragraph) saves the question for each hole and each bore that has no depth of its own, but only when nothing else on the sheet could speak against it: the builder understands every other text, or knows that it cannot concern a hole (title block, scale, unit, material, tolerance, finish, edges, the number of a note). One text that it does not understand, or more words in the note itself, and the holes still go through as without the note, but each keeps its "check this:", and the report names that text once. So a wrong guess costs a question, and never a wrong part without a mark.
+
+- The rule is in `plugin/src/build/all_through.rs`, and the words that are known in `harmless.rs` beside it. There is no list of words that take a hole out: it would never be complete. A word that can count, narrow, exclude or place something never comes into `harmless.rs`.
+- A hole with a depth keeps it. What speaks of a depth, and a section that is cut through a hole and shows no wall of it, are looked for as without the note, for all holes. Each of them is a question.
+- Where a hidden line, a step or a counterbore speaks against the note, it stays a question. Where the drawing gives the floor of a hole with its depth, in a section or in the side view of a turned part, the hole is built so deep, its size is marked, and a row names the hole and the note. On a part with one view, two circles about one middle are a step: both sizes keep their mark.
+- A saved `.json` file does not have the other texts of the sheet, so there the note saves no question.
+
+**What it cannot see:** a text that is drawn as lines. And the `.json` file of the page has only sizes and notes: a text that the page left out of them is known on the page, and not when that file is opened in SolidCraft.
+
+## The parameter that names the unit
+
+[Asked for by the owner on 2026-12-28](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8156376751): each design that the importer or the page writes, a finished part too, has a parameter `drawing_unit` at the top of the list, with the text `mm` or `inches`. Its note says who said the unit: the drawing or a person. When nobody did, or something on the drawing speaks against it, the note begins with "check this:" and has the reason (`plugin/src/unit_named.rs`).
+
+- It is a text parameter of SolidCraft. SolidCraft lists texts behind the numbers, so it has the star of a favorite, which puts it first.
+- It only names the unit. To write another word there changes no size, and the note says that.
+- One parameter that resizes the whole design is not made yet. It is the second point of the same comment.
+
+## What is left out
+
+- When the page asks a question (the thickness, a missing place), the button waits for the answer, as before.
+- A scan, or a sheet without a shape that goes around something, has no sketches. A sheet whose frame is drawn like the part and does not lie at the edge of the page can be one sketch with its frame; its scale is then marked.
+- "Review first" is as it was: the sheet and the sizes.

@@ -126,18 +126,26 @@ pub fn mark(size: &Size, kept: &Kept) -> String {
     }
     facts.push(if let Some(tap) = &size.tap {
         format!("on the drawing \"{}\"", tap.note)
+    } else if size.measured {
+        format!("measured from the lines of the drawing as {text}")
     } else if size.placed {
         format!("on the drawing \"{text}\"")
     } else {
         format!("without a place on the drawing, given as \"{text}\"")
     });
-    if let Some(t) = size.tolerance {
-        facts.push(format!("tolerance {} {unit}", tolerance(t)));
-    }
-    match size.role {
-        Some(Role::Basic) => facts.push("a basic size, without a tolerance".into()),
+    let its = size.tolerance.map(|t| format!("{} {unit}", tolerance(t)));
+    match (size.role, its) {
+        (None, Some(its)) => facts.push(format!("tolerance {its}")),
+        (Some(role), Some(its)) => {
+            let what = match role {
+                Role::Basic => "a basic size",
+                Role::Reference => "only for reference",
+            };
+            facts.push(format!("{what}: its tolerance {its} does not count"));
+        }
+        (Some(Role::Basic), None) => facts.push("a basic size, without a tolerance".into()),
         // Else the words beside it say so.
-        Some(Role::Reference) if !size.beside.as_deref().is_some_and(is_reference) => {
+        (Some(Role::Reference), None) if !size.beside.as_deref().is_some_and(is_reference) => {
             facts.push("only for reference, without a tolerance".into());
         }
         _ => {}

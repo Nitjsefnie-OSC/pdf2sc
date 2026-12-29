@@ -1,5 +1,7 @@
 ## #5, #6 - The page reads printed scans, and marks every size from them
 
+For a clean picture that a program painted, such as a screenshot, [#163](163-pictures.md) changes three of these: which way is up, the mark at a size in two units that its line settles, and the scale.
+
 **Decided.**
 - **Own code for lines, circles and arrow heads.** The page straightens the sheet, thins the ink and finds the rest in small modules (`web/page/scan*.js`). They give the reader of CAD PDFs the same plain data as a PDF does, so a number finds its line by the same rules ([reading.md](../reading.md)).
 - **Tesseract for the letters**, as `tesseract.js-core` 7.0.0 with its English data: three files, checked by SHA-512, that the build brings into the page. Its wrapper `tesseract.js` is not taken: by default it loads these parts from another site.
@@ -42,7 +44,9 @@ Each of the drawings was read the right way up. The page had to ask which way is
 
 The eleven real pictures of [tests/public](../../tests/README.md) hold 200 sizes and notes. 47 are read right, none of them on three of the sheets (base, clamp, bench block), 36 wrong with a mark, 117 not at all, and none wrong without a mark. The page asks which way is up for five of them; [public.mjs](../../web/tests/public.mjs) then answers "as it lies". One of the five, the hammer handle, is asked only because most digits of its numbers stand on their side.
 
-**What it cannot do.** The two Navy sheets are lettered by hand and printed small, with letters about 1 mm high. The clevis has fractions with a bar in this size: none was read right. Such sheets are still marked by hand, and the page says so. It does not read handwriting, tolerance frames and surface signs, and it does not straighten a photo.
+**What it cannot do.** The two Navy sheets are lettered by hand and printed small, with letters about 1 mm high. The clevis has fractions with a bar in this size: none was read right. Such sheets are still marked by hand, and the page says so. It does not read handwriting and surface signs, and it does not straighten a photo.
+
+**Tolerance frames** (#111). A frame that stands level is read cell by cell. It is only shown, never used for the part. A cell stands without a `?` only when its symbol is clearly one of the 14, or its letters are read surely and have the form of a tolerance or of a datum; all else has a `?`. So has a frame whose lines go on beside its last cell. In doubt the sizes win, for a lost size is worse than a missed frame: where extension lines touch the part, a chain of sizes closes a white box round each number too. So without a known symbol a row is no frame when nothing stands in its first cell, when that cell reads as letters or a number, or when a side is a dimension line with an arrow. The price: a frame whose unknown sign looks like a letter (⌵ as V) is not shown, and its tolerance can stand in the list as a size, with a mark. A frame that stands askew or on its side is not read.
 
 **The libraries that were tried**, on the first fourteen drawings:
 
@@ -62,6 +66,6 @@ A line counts when it passes through both ends of a dimension. Own code was made
 - Loading the text recognition only when a scan comes: after loading, the page has no right to make a request, and that stays. The price is 5.9 MB more for each first visit.
 - A version of Tesseract for browsers without WebAssembly SIMD. There the page says that it could not read the scan.
 
-**Known gaps.** The scans were made by us from our own clean drawings: no real scanner, no real camera, one font. The two Navy sheets are the only real ones, and there it is weak. A count that touches a line (`4X`) is told as "something stands close to this number", not read. [#31](https://github.com/mkinney/pdf2sc/issues/31) wants a scale that nobody sets; here it is still one press.
+**Known gaps.** The scans were made by us from our own clean drawings: no real scanner, no real camera, one font. The two Navy sheets are the only real ones, and there it is weak. A count that touches a line (`4X`) is told as "something stands close to this number", not read. [#31](https://github.com/mkinney/pdf2sc/issues/31) wants a scale that nobody sets; here it is still one press, but for [a clean picture](163-pictures.md).
 
 **Cost to change.** `readScan(grey, page, recognize)` in `web/page/scan.js` gives plain data. Another way to find the lines or the letters can take its place.

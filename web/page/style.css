@@ -137,11 +137,12 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .presses .now text { font-size: 18px; fill: var(--on-accent); }
 /* A finger has no pointer: there the tip stands at the upper edge of the drawing, in the place of the hint. */
 #tip.docked { position: static; visibility: visible; width: auto; max-width: none; min-height: 4.6rem; margin-bottom: 0.4rem; }
-.stage:has(> #tip.docked:not([hidden])) #hint { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
+.stage:has(#tip.docked:not([hidden])) #hint { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
 .tight #tip.docked { min-height: 0; }
 .tight #tip.docked .presses { display: none; }
 .tight #guide { grid-template-columns: minmax(0, 1fr); }
 #hint { margin: 0 0 0.4rem; min-height: 1.5em; font-weight: 600; }
+.board { position: relative; }
 #view { display: block; width: 100%; height: 46vh; min-height: 14rem; background: var(--desk); border: 1px solid var(--edge); border-radius: 8px; touch-action: none; cursor: grab; }
 #view.set { cursor: crosshair; }
 .zoom { position: absolute; right: 0.5rem; bottom: 0.5rem; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
@@ -149,6 +150,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 /* Large letters on a small screen (app.js): the buttons stand under the drawing, not on it. */
 .tight .zoom { position: static; margin-top: 0.4rem; justify-content: flex-start; }
 .tight #view { min-height: min(14rem, 46vh); }
+/* What the colors mean (legend.js). The signs keep their colors on white paper, also in high contrast: so they are on the drawing. */
+#legend { display: flex; flex-wrap: wrap; gap: 0.1rem 1rem; margin: 0.3rem 0 0; padding: 0; list-style: none; font-size: 1rem; line-height: 1.4; }
+#legend li { display: flex; align-items: center; gap: 0.4rem; }
+#legend svg { flex: none; width: 2.5rem; height: 1.125rem; background: #fff; border: 1px solid var(--edge); border-radius: 3px; forced-color-adjust: none; }
 .panel { min-width: 0; }
 .tools { display: grid; grid-auto-flow: dense; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 0.5rem; }
 .tools > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; padding: 0.5rem 0.25rem; line-height: 1.2; }
@@ -158,7 +163,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 #dimension h3 { margin-top: 0.5rem; }
 #list { margin: 0.5rem 0; padding: 0; list-style: none; }
 #list .group { margin: 1rem 0 0.4rem; font-weight: 600; }
-#list .row { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0 0.5rem; width: 100%; margin: 0 0 0.4rem; padding: 0.5rem; text-align: left; border-left: 6px solid var(--accent); }
+#list .row { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); gap: 0 0.5rem; width: 100%; margin: 0 0 0.4rem; padding: 0.5rem; text-align: left; border-left: 6px solid var(--accent); }
 #list .row.open { border-left-color: var(--bad); border-left-style: dashed; }
 #list .row[aria-pressed="true"] { outline: 3px solid var(--accent); }
 #list .n { font-weight: 700; text-align: center; }
@@ -188,11 +193,10 @@ footer { margin-top: 2.5rem; border-top: 1px solid var(--line); font-size: 1rem;
 @media (min-width: 62rem) {
   .bench { grid-template-columns: minmax(0, 1fr) minmax(22rem, 28rem); }
   .stage { position: sticky; top: 0.5rem; align-self: start; }
-  #view { height: calc(100vh - 9rem); }
+  #view { height: calc(100vh - 11rem); }
 }
 /* On a phone the drawing stays in sight while the steps scroll under it, when there is room (app.js). */
 .over .stage { position: sticky; top: 0; z-index: 1; padding-bottom: 0.5rem; }
-.over .zoom { bottom: 1rem; }
 @media (max-width: 32rem) {
   main { padding: 0.75rem; }
   .steps button { font-size: 0.9rem; line-height: 1.2; }
@@ -203,8 +207,46 @@ footer { margin-top: 2.5rem; border-top: 1px solid var(--line); font-size: 1rem;
 }
 /* The piece of a scan beside its number: white paper in both themes. */
 .piece { display: block; grid-column: 2; width: auto; height: auto; max-width: 100%; max-height: 3.5rem; margin: 0.25rem 0; background: #fff; border: 1px solid var(--line); }
+/* A flat outline (flat-page.js): the three steps, the question that is open, and one list of all sizes. */
+.way li { padding: 0.4rem 0.5rem; border: 1px solid var(--line); border-radius: 6px; text-align: center; }
+.asked { margin: 0.75rem 0; padding: 0.5rem 1rem; background: var(--panel); border: 2px solid var(--look); border-radius: 8px; }
+.asked .piece { max-height: 7rem; margin: 0.25rem 0.5rem 0.25rem 0; }
+#flat-piece { display: flex; flex-wrap: wrap; }
+.flat-list { margin: 0.5rem 0; padding: 0; list-style: none; }
+.flat-list button { display: flex; flex-wrap: wrap; gap: 0 0.75rem; align-items: center; width: 100%; margin: 0 0 0.3rem; text-align: left; border-left: 6px solid var(--accent); }
+.flat-list .read, .flat-list .unsure, .flat-list .missing { border-left: 6px dashed var(--bad); }
+.flat-list span { min-width: 0; overflow-wrap: anywhere; }
+.flat-list .v { min-width: min(5.5rem, 100%); font-weight: 700; }
+.flat-list .v + span { flex: 1 1 7rem; }
+.flat-list .h { color: var(--soft); font-size: 1rem; }
+.flat-list .why { flex: 1 0 100%; color: var(--soft); font-size: 1rem; }
+.flat-list [aria-pressed="true"] { outline: 3px solid var(--accent); }
+.flat-said { margin: 0.25rem 0; padding: 0; list-style: none; }
+.flat-said li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; justify-content: space-between; margin: 0 0 0.3rem; }
+.flat-said span { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.units { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+button.small { font-size: 1rem; color: var(--soft); }
+.todo li { margin: 0.4rem 0; }
 .piece.near { max-height: 14rem; } /* not .large: an empty one of those is hidden, and a canvas is always empty */
 #way { max-width: min(48rem, 94vw); }
 #way-picture { display: block; max-width: 100%; max-height: 50vh; margin: 0.5rem auto; background: #fff; border: 1px solid var(--line); }
 /* In sight wherever the page is scrolled to, and never closed away with the rest while it reads. */
 #reading-now { position: sticky; top: 0; z-index: 5; align-items: center; padding: 0.5rem; background: var(--panel); border: 2px solid var(--edge); border-radius: 8px; }
+/* Send a drawing (send.html). */
+.send { max-width: 44rem; }
+.send fieldset { display: block; font-size: inherit; }
+.send :disabled:not(fieldset) { opacity: 0.5; }
+.send h2 { margin-top: 1.75rem; }
+.send .choice { align-items: flex-start; padding: 0.4rem 0; }
+.send input[type="file"] { padding: 0.5rem; }
+.code { margin: 0.5rem 0; padding: 0.75rem; font: 700 1.5rem/1.4 ui-monospace, monospace; border: 3px solid var(--accent); border-radius: 8px; user-select: all; }
+/* Save for SolidCraft (make.js). A flat outline has its own list instead. */
+.panel:has(#flat-check:not([hidden]), #flat-part:not([hidden])) :is(#make, #all-steps) { display: none; }
+#make { margin-bottom: 1rem; }
+#make-save { font-size: 1.375rem; }
+#make-choices button { text-align: left; }
+#make-sizes p { flex: 1 1 100%; margin: 0; }
+#make-advice:empty { display: none; }
+:is(#make-said, #make-question):focus { outline: none; }
+#make-unused p { margin: 0; }
+#all-steps { border-top: 1px solid var(--line); }

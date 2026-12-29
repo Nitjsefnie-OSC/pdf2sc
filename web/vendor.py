@@ -102,6 +102,14 @@ def letters(cache, out):
     return text
 
 
+def rules():
+    """What the rules of the plugin (web/rules.sh) carry inside: the notices of the plugin, which has the same parts and more."""
+    line = "=" * 72
+    text = (pathlib.Path(__file__).resolve().parent.parent / "plugin/THIRD-PARTY.txt").read_text(encoding="utf-8")
+    return (f"\n{line}\nThe rules of the SolidCraft plugin as WebAssembly (rules.bin). They are the plugin's own code without its\n"
+            f"interface to SolidCraft, so not all that follows is in them.\n{line}\n{text}")
+
+
 def main():
     cache, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
     with tarfile.open(fetched(cache, URL, f"pdfjs-dist-{VERSION}.tgz", SHA512), "r:gz") as tar:
@@ -121,6 +129,7 @@ def main():
     sums = "".join(f"{ARIMO}{n}\nSHA-512: {s}\n" for n, s in FONTS.items())
     parts.append(f"\n{'=' * 72}\nArimo, two fonts, unchanged\n{'=' * 72}\n{sums}\n{fonts['OFL.txt'].decode()}")
     parts.append(letters(cache, out))
+    parts.append(rules())
     (out / "licences.txt").write_text("".join(parts), encoding="utf-8")
 
 

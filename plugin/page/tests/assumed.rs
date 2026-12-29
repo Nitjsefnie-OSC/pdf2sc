@@ -1,0 +1,167 @@
+//! What the page takes when a size is missing (#201): the same as the importer, and the person reads it before saving.
+//! Provenance: original code.
+
+#[path = "../../tests/common/mod.rs"]
+mod common;
+
+use common::key::key;
+use common::sheet::{Drawing, across, box_of, clamp, down, round, tapped_plate};
+use pdf2sc_page::make::{look, save};
+use pdf2sc_plugin::build::bites::AS_THE_EDGE;
+use pdf2sc_plugin::build::thread_depth::{CAN_BE_DEEPER, UNCLEAR};
+use serde_json::{Value, json};
+use std::f64::consts::TAU;
+
+/// A plate of 80 x 40 x 10 mm with a hole that has no place, 3 points for a mm.
+fn plate(at: [f64; 2]) -> Value {
+    let ([x, y], r) = (at, 9.0);
+    let mut d = Drawing::new();
+    d.solid.extend(box_of(100.0, 150.0, 340.0, 270.0));
+    d.solid.extend(box_of(440.0, 150.0, 470.0, 270.0));
+    d.arcs.push([x, y, r, 0.0, TAU]);
+    d.dashed
+        .extend([y - r, y + r].map(|y| [440.0, y, 470.0, y]));
+    d.sizes.extend([
+        across(80.0, 100.0, 340.0, 300.0),
+        down(40.0, 150.0, 270.0, 60.0),
+        across(10.0, 440.0, 470.0, 300.0),
+        round("diameter", 6.0, at, r, [0.3, 2.4, 4.5]),
+    ]);
+    d.file()
+}
+
+const BESIDE: [f64; 2] = [190.0, 190.0];
+const MIDDLE: [f64; 2] = [220.0, 210.0];
+
+/// As the page asks: it has read the sheet, and `more` is what else it says.
+fn said(file: &Value, more: Value) -> Value {
+    let mut asked = json!({"file": file, "unread": [], "texts": []});
+    common::set(&mut asked, more);
+    look(asked.to_string().as_bytes())
+}
+
+fn asks_for_a_place(said: &Value) {
+    let is = [&said["state"], &said["what"]];
+    assert_eq!(is, [&json!("ask"), &json!("place")], "{said}");
+}
+
+#[test]
+fn a_measured_place_is_said_and_no_size_of_the_page_is_named_for_it() {
+    let can = said(&plate(BESIDE), json!({}));
+    assert_eq!(can["state"], "can", "{can}");
+    assert_eq!(can["measures"], "80 x 40 x 10 mm");
+    let assumed = can["assumed"].to_string();
+    assert!(assumed.contains("and 30 mm was taken"), "{assumed}");
+    // The page has four sizes, and opens the one with the number that stands here.
+    let given = |c: &Value| c["size"].as_u64().is_some_and(|i| i < 4);
+    assert!(can["check"].as_array().unwrap().iter().all(given), "{can}");
+}
+
+#[test]
+fn what_speaks_against_it_reaches_the_rule() {
+    let file = plate(BESIDE);
+    let line = json!([[100.0, 130.0], [190.0, 130.0]]);
+    for more in [
+        json!({"texts": ["DO NOT SCALE"]}),
+        json!({"texts": ["SCALE", "NONE"], "boxes": [
+            [[500.0, 400.0], [530.0, 400.0], [530.0, 392.0], [500.0, 392.0]],
+            [[540.0, 400.0], [565.0, 400.0], [565.0, 392.0], [540.0, 392.0]],
+        ]}),
+        json!({"unread": [line]}),
+        json!({"unread": null}),
+    ] {
+        asks_for_a_place(&said(&file, more));
+    }
+}
+
+#[test]
+fn a_count_of_one_reaches_the_rule() {
+    let mut d = Drawing::new();
+    d.solid.extend(box_of(100.0, 150.0, 340.0, 270.0));
+    d.solid.extend(box_of(440.0, 150.0, 470.0, 270.0));
+    for x in [160.0, 280.0] {
+        d.arcs.push([x, 210.0, 9.0, 0.0, TAU]);
+    }
+    d.dashed
+        .extend([201.0, 219.0].map(|y| [440.0, y, 470.0, y]));
+    d.sizes.extend([
+        across(80.0, 100.0, 340.0, 300.0),
+        down(40.0, 150.0, 270.0, 60.0),
+        across(10.0, 440.0, 470.0, 300.0),
+        round("diameter", 6.0, [160.0, 210.0], 9.0, [0.3, 2.4, 4.5]),
+        across(20.0, 100.0, 160.0, 130.0),
+        across(60.0, 100.0, 280.0, 120.0),
+        down(20.0, 150.0, 210.0, 370.0),
+    ]);
+    let file = d.file();
+    assert_eq!(said(&file, json!({}))["state"], "can");
+    let once = said(&file, json!({"counted": [3]}));
+    assert_ne!(once["state"], "can", "{once}");
+}
+
+#[test]
+fn a_hole_in_the_middle_is_marked_and_a_no_is_kept() {
+    let file = plate(MIDDLE);
+    let can = said(&file, json!({}));
+    assert_eq!(can["state"], "can", "{can}");
+    assert_eq!(can["check"][0]["size"], 3);
+    let why = can["check"][0]["why"].as_str().unwrap();
+    assert!(why.contains("drawn in the middle of its view"), "{why}");
+    asks_for_a_place(&said(&file, json!({"not_in_the_middle": true})));
+}
+
+#[test]
+fn a_thread_with_one_depth_is_marked_at_its_note() {
+    // The page has six sizes. The depth in the note is none of them, so no number of it may reach the page.
+    let mut file = tapped_plate(6.0, "M3 x 6 DEEP").file();
+    let can = said(&file, json!({}));
+    assert_eq!(can["state"], "can", "{can}");
+    let checks = can["check"].as_array().unwrap();
+    let sizes: Vec<_> = checks.iter().map(|c| c["size"].as_u64()).collect();
+    assert_eq!(sizes, [Some(5)], "{can}");
+    let why = checks[0]["why"].as_str().unwrap();
+    assert!(why.contains(CAN_BE_DEEPER), "{why}");
+    file["dimensions"][5]["confirmed"] = json!(false);
+    assert_eq!(said(&file, json!({}))["open"], json!([5]));
+    // The walls go on to the other face.
+    let cannot = said(&tapped_plate(10.0, "M3 x 6 DEEP").file(), json!({}));
+    assert_eq!(cannot["rule"], UNCLEAR, "{cannot}");
+    assert_eq!(cannot["sizes"], json!([5]), "{cannot}");
+    // Deeper than the plate: the numbers named are again those of the page.
+    let cannot = said(&tapped_plate(10.0, "M3 x 14 DEEP").file(), json!({}));
+    let on_page = |i: &Value| i.as_u64().is_some_and(|i| i < 6);
+    let sizes = cannot["sizes"].as_array().unwrap();
+    assert!(!sizes.is_empty() && sizes.iter().all(on_page), "{cannot}");
+}
+
+/// The page marks it as the importer does (#201): in its own list, and at the size in the saved design.
+#[test]
+fn a_round_that_was_cut_as_deep_as_its_edge_is_marked_in_the_design() {
+    let file = clamp(12.0, true).file();
+    let can = said(&file, json!({}));
+    assert_eq!(can["state"], "can", "{can}");
+    let last = file["dimensions"].as_array().unwrap().len() - 1;
+    let check = can["check"].as_array().unwrap();
+    assert_eq!(check.len(), 1, "{can}");
+    assert_eq!(check[0]["size"], last);
+    assert!(check[0]["why"].as_str().unwrap().contains(AS_THE_EDGE));
+    let saved = save(json!({"file": file}).to_string().as_bytes(), &[]);
+    let saved = String::from_utf8_lossy(&saved);
+    let marked: Vec<&str> = saved.split("?? check this: ").skip(1).collect();
+    assert_eq!(marked.len(), 1, "{marked:?}");
+    assert!(marked[0].starts_with("Taken so: the round "));
+}
+
+/// One size for two arcs that the file draws with two radii (#188): the page marks it as the importer does.
+#[test]
+fn a_size_for_two_radii_is_marked_in_the_design() {
+    for (off, marks) in [([0.0, 0.0], 0), ([0.01, 0.05], 1)] {
+        let file = key(off, 0.0).file();
+        let can = said(&file, json!({}));
+        assert_eq!(can["state"], "can", "{can}");
+        assert_eq!(can["check"].as_array().unwrap().len(), marks, "{can}");
+        let saved = save(json!({"file": file}).to_string().as_bytes(), &[]);
+        let saved = String::from_utf8_lossy(&saved);
+        assert_eq!(saved.matches("?? check this: ").count(), marks);
+    }
+}

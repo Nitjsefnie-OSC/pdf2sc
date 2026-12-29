@@ -9,6 +9,8 @@ export function showMove(there) {
   $("move").textContent = app.stage.moving ? "Done moving" : "Move the mark";
 }
 
+export const BY_KEYS = " The arrows move the large one, Enter takes the next, Escape ends.";
+
 // `byKeys`: the button was pressed with a key, so the keys are told too.
 export function moveMark(on, byKeys = false) {
   app.stage.set({ moving: on, grip: on ? 0 : null });
@@ -20,7 +22,7 @@ export function moveMark(on, byKeys = false) {
   app.stage.closeUp();
   goToView();
   const round = ["diameter", "radius"].includes(app.stage.kind);
-  const keys = byKeys && $("view").matches(":focus-visible") ? " The arrows move the large one, Enter takes the next, Escape ends." : "";
+  const keys = byKeys && $("view").matches(":focus-visible") ? BY_KEYS : "";
   return say(`${round ? "Drag a square: one moves the circle, the other changes its size." : "Drag a square to move the mark."}${keys}`);
 }
 

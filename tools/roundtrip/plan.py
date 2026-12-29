@@ -152,11 +152,24 @@ class Plan:
                 continue
             length = self._length(axis, k)
             if not length:
-                self.miss("a size that no view can carry")
+                self.miss("a step or an offset too small to be seen" if self._too_close(axis, k) else "a size that no view can carry")
                 continue
             self.lengths.append(length)
             known.add(k)
             self._follow(axis)
+
+    def _too_close(self, axis, k):
+        """needs.py counts two places that each view draws as one line, and that line goes to the first of them. The one without a
+        line can be k, or the one that k is measured from. A pair that has nothing to do with k is no reason."""
+        at = self.needs.places[axis].at
+        for view, (right, up, _) in VIEWS.items():
+            if axis not in (right[0], up[0]) or (self.spin and view != "front"):
+                continue
+            picks = self.picks(view, axis)
+            lacks = [j for j in (self.known[axis] if k in picks else (k,)) if j not in picks]
+            if any(i != j and abs(v - at[j]) < SAME_VIEW for j in lacks for i, v in enumerate(at)):
+                return True
+        return False
 
     def _length(self, axis, k):
         at = self.needs.places[axis].at

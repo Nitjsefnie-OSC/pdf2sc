@@ -3,8 +3,9 @@
 // the text depends on its words. The same holds for what stands in the text of the size itself, and for what goes on
 // behind a depth or a word of the same callout (#47). The distances were chosen on our own drawings. Original code.
 
-import { frames } from "./read-sheet.js";
+import { frames } from "./read-frames.js";
 import { boxOf, Near } from "./read-near.js";
+import { oneSide } from "./read-one-side.js";
 import { corners, middle } from "./read-texts.js";
 import { markOf, readable, tidy, together } from "./read-words.js";
 import { parseTolerance } from "./values.js";
@@ -54,14 +55,30 @@ function join(item, text, mark, unit) {
       main.tolerance = tolerance;
       return heed(item, `${text} ${TAKEN} tolerance.`);
     }
+    // One limit alone: 1.21 and -.02 below it. It asks for a look in any case.
+    const side = main.halves ? null : oneSide(main.text.replace(/^[ØR]|°$/g, ""), main.value, mark.tolerance, false);
+    const both = side && parseTolerance(side.text).tolerance;
+    if (both) {
+      Object.assign(main, { tolerance: both, oneSide: text });
+      return heed(item, `${text} ${TAKEN} tolerance. ${side.hint}`);
+    }
   }
   if (mark?.count && main.count === 1) {
-    main.count = mark.count;
+    Object.assign(main, { count: mark.count, counted: true }); // also 1: it is for this one alone (#201)
     return heed(item, `${text} ${TAKEN} number of times.`);
   }
   main.words = together(main.words, text);
   if (/\bREF\b/i.test(mark?.word ?? "")) main.reference = true;
   return heed(item, `Beside it stands ${text}. The page does not know what that means for this size.`);
+}
+
+// A second tolerance near a size that has only one limit: which of them belong together is not known, and none is taken.
+function apartFrom(item, text) {
+  const { main } = item;
+  if (!main.oneSide) return;
+  main.words = together(main.words, main.oneSide);
+  heed(item, `${text} stands near it too, so ${main.oneSide} is not its only limit. The page takes neither.`);
+  Object.assign(main, { tolerance: null, oneSide: null, halves: true });
 }
 
 // All that a run holds, also what stands above, below or behind it.
@@ -155,13 +172,14 @@ export function beside(items, stray, others, near, unit, { comments = [], texts:
   }
   for (const o of [...texts, ...stray.map((item) => ({ own: item, ...round(item.r) }))]) {
     const text = textOf(o.r);
-    const mark = o.own ? null : markOf(text);
+    const mark = o.own || o.r.lone ? null : markOf(text);
     const free = o.why === "note";
     const close = sizes.filter((s) => s.item !== o.own).map((s) => ({ ...s, away: apart(o, s) })).filter(({ away }) => away <= 1).sort((a, b) => a.away - b.away);
     const [first, next] = close;
     const clear = first && (!next || next.away - first.away >= 0.25);
     // A text at the edge, in a table and so on goes to a size only when its meaning is known and it is very near.
     const may = free || (mark && first?.away <= 0.5);
+    if (mark?.tolerance) for (const { item } of close) apartFrom(item, shown(text));
     let taker = null;
     if (may && clear && first.item.main.kind !== "note" && dot(o.r.along, first.r.along) > 0.999 && together(first.item.main.words, text).length <= NAME) {
       taker = first.item;

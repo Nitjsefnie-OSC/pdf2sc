@@ -1,0 +1,20 @@
+[package]
+name = "pdf2sc-page"
+description = "The rules of the pdf2sc plugin for the web page: can this drawing be built, and if not, why"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "Apache-2.0"
+repository = "https://github.com/mkinney/pdf2sc"
+publish = false
+
+# `cdylib` is the WebAssembly file of the page (web/rules.sh); `rlib` lets the tests use the same code.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# The plugin itself, without its glue to SolidCraft: there is no second set of rules. serde and serde_json are the plugin's own.
+[dependencies]
+pdf2sc-plugin = { path = "..", default-features = false }
+pdf2sc-save = { path = "../save" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }

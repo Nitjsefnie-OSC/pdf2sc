@@ -14,8 +14,9 @@ import { KINDS, placeOn } from "./scan-worse.mjs";
 
 const verbose = process.argv.includes("-v");
 const which = process.argv[5];
-// At least so many right, at most so many wrong without a doubt of their own: a little below what was measured.
-const KNOWN = [[130, 0], [128, 0], [129, 0], [127, 0], [118, 0], [115, 0], [120, 0], [120, 0], [106, 0], [129, 0], [129, 0], [129, 0], [114, 0], [110, 0]];
+// At least so many right, at most so many wrong without a doubt of their own, at least so many sheets with the unit that
+// they name: a little below what was measured.
+const KNOWN = [[130, 0, 17], [128, 0, 17], [129, 0, 17], [127, 0, 17], [118, 0, 17], [115, 0, 17], [120, 0, 17], [120, 0, 17], [106, 0, 17], [129, 0, 17], [129, 0, 17], [129, 0, 17], [114, 0, 17], [110, 0, 17]];
 const PUBLIC = { clevis: [0, 0], pivot: [4, 0] };
 
 const recognize = await recognizer();
@@ -32,6 +33,7 @@ const inked = ({ w, h, g }, dpi, [x, y]) => {
 };
 // The other holes that a count means stand where a circle is drawn, also on a sheet that lies on its side.
 let holes = 0;
+let units = 0;
 function rings(name, sizes, pic, dpi) {
   for (const s of sizes.filter((x) => x.alike?.length)) {
     const { radius } = circle(...s.points);
@@ -42,7 +44,7 @@ function rings(name, sizes, pic, dpi) {
     }
   }
 }
-function measure(name, sizes, pic, dpi, at, near, upright = 0) {
+function measure(name, sizes, pic, dpi, at, near, upright = 0, unit = null) {
   const start = performance.now();
   const page = { width: (pic.w * 72) / dpi, height: (pic.h * 72) / dpi, unit: "pt" };
   let got = readScan(pic, page, recognize);
@@ -55,7 +57,12 @@ function measure(name, sizes, pic, dpi, at, near, upright = 0) {
   assert.equal(((Math.round(-got.turn / 90) % 4) + 4) % 4, upright, `${name}: read upright`);
   assert.ok(got.sizes.every((s) => s.crop?.w > 0), `${name}: a piece of the picture for each size`);
   if (clear) rings(name, got.sizes, pic, dpi);
-  const n = count(sizes, got, at, near, (s) => lines.push(`  ${name}: ${s}`));
+  // A sheet that names its unit has it in the title block or in a note (#84).
+  assert.ok(!unit || !got.unit || got.unit === unit, `${name}: the unit is ${unit}, and the scan says ${got.unit}`);
+  if (unit && got.unit) units += 1;
+  else if (unit) lines.push(`  ${name}: the unit is ${unit}, and the scan says none`);
+  // Where each size stands in both units, the scan says which of them it took.
+  const n = count(got.unit === "inch" ? sizes.map((t) => ({ ...t, value: t.inch ?? t.value })) : sizes, got, at, near, (s) => lines.push(`  ${name}: ${s}`));
   assert.equal(n.silent, 0, `${name}: a size without a mark`);
   return n;
 }
@@ -77,15 +84,16 @@ try {
     let all = zero();
     for (const file of files) {
       const pic = make(await paint(new URL(`../../tests/drawings/${file}`, import.meta.url).pathname, "pdf", dpi), dpi);
-      all = add(all, measure(file, truth[file.replace(".pdf", "")].sizes, pic, dpi, placeOn(KINDS[which], (pic.w * 72) / dpi, (pic.h * 72) / dpi), 16, (Number(KINDS[which][3]) || 0) >= 90 ? KINDS[which][3] / 90 : 0));
+      all = add(all, measure(file, truth[file.replace(".pdf", "")].sizes, pic, dpi, placeOn(KINDS[which], (pic.w * 72) / dpi, (pic.h * 72) / dpi), 16, (Number(KINDS[which][3]) || 0) >= 90 ? KINDS[which][3] / 90 : 0, truth[file.replace(".pdf", "")].scale[1]));
     }
     if (clear) assert.ok(holes >= 10, `only ${holes} holes are known by a count`);
     if (which === "0") console.log(HEAD);
     console.log(row(name, all));
-    const [right, bare] = KNOWN[which];
+    const [right, bare, named] = KNOWN[which];
     assert.ok(all.right + all.rightDoubt >= right && all.wrongBare <= bare, `${name}: worse than before`);
+    assert.ok(units >= named, `${name}: only ${units} units are read`);
   }
-  console.log(`scans ${which}: ok, asked which way is up ${asked} times, the slowest took ${Math.round(slow)} ms`);
+  console.log(`scans ${which}: ok, ${units} units, asked which way is up ${asked} times, the slowest took ${Math.round(slow)} ms`);
 } finally {
   if (verbose) console.log(lines.join("\n"));
   await end();

@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 pub const ID: &str = "pdf2sc";
 /// Where SolidCraft looks for a newer release (its docs/plugins.md, "Updates").
 const REPOSITORY: &str = "mkinney/pdf2sc";
-/// The version that the plugin is built and tested with.
-const MIN_HOST_VERSION: &str = "0.68.0";
+/// The newest stable SolidCraft, the only one that the plugin is tested with (docs/decisions/7-release.md).
+const MIN_HOST_VERSION: &str = "0.76.0";
 /// All that the plugin may do to a design: parameters, a new body from sketches, and measuring. None of them is in
 /// a permission group. `solid.box` and `timeline.delete` are for the look at a section (assemble.rs).
 const COMMANDS: [&str; 17] = [
@@ -57,11 +57,15 @@ pub fn manifest(version: &str) -> Value {
             },
             "file": {
                 "type": "string", "title": "Name of the file",
-                "description": "Such as drawing.pdf2sc.json. Look in the folder for the newest one: when you save a second time, the browser adds a number to the name, such as drawing.pdf2sc (1).json."
+                "description": "It is called after your drawing, such as plate.pdf2sc.json. Look in the folder for the newest one: when you save a second time, the browser adds a number to the name, such as plate.pdf2sc (1).json."
             },
             "text": {
                 "type": "string", "title": "Or paste its text",
                 "description": "Instead of a folder: open the file in a text editor, copy everything and paste it here."
+            },
+            "views": {
+                "type": "string", "title": "Which views",
+                "description": "Leave it empty when the sheet has one part. With several parts on it the panel lists the views with their numbers: open the file again and type those of one part here, such as 1, 3."
             },
         }),
     );

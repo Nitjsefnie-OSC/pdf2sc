@@ -5,6 +5,12 @@
 use crate::file::{Dimension, File, Kind, Unit, UnitFrom, Who};
 use crate::measure::tidy;
 
+/// Whether somebody said the unit: a person chose it, or it was read on the drawing. What a program filled in is a guess.
+pub fn is_known(file: &File) -> bool {
+    let said = [UnitFrom::Person, UnitFrom::Drawing];
+    file.drawing.unit.is_some() && file.drawing.unit_from.is_some_and(|f| said.contains(&f))
+}
+
 /// The largest size that is known: "50 mm wide (1.97 in)". Numbers that a program joined to no line, and
 /// radii, count only when there is nothing else. A length that lies level on the drawing is a width; of others nobody knows.
 fn overall(file: &File, unit: Unit) -> Option<String> {

@@ -65,6 +65,9 @@ async function withFingers(h, name) {
 await test("a phone of 390 px", PHONE, (h) => withFingers(h, "phone"));
 await test("a tablet", { width: 820, height: 1180, scale: 2, mobile: true }, (h) => withFingers(h, "tablet"));
 
+// A place on the plate of web/example.py, which lies straight, in millimeters from its lower left corner.
+const example = (x, y) => [170 + (x * 72) / 25.4, 595 - (260 + (y * 72) / 25.4)];
+
 await test("keys only", {}, async (h) => {
   const { key, tabTo, walk } = h;
   const focus = (id) => tabTo(`e.id === "${id}"`);
@@ -86,25 +89,25 @@ await test("keys only", {}, async (h) => {
   await focus("set-scale");
   await key("Enter");
   assert.equal(await h.run("document.activeElement.id"), "view", "the keys are on the drawing");
-  await walk(plate(0, 0));
+  await walk(example(0, 0));
   await h.says("(2 of 2)");
   await h.picture("keys-2-cross");
   await key("Backspace");
   await h.says("(1 of 2)");
-  await walk(plate(0, 0));
-  await walk(plate(120, 0));
-  await write("120");
+  await walk(example(0, 0));
+  await walk(example(100, 0));
+  await write("100");
   await key("Enter");
   await h.says("The scale is set.");
   await key("Enter"); // the focus is on "Next"
   await tabTo(`e.dataset.tool === "diameter"`);
   await key("Enter");
   h.cross = null;
-  for (const a of [90, 210, 330]) await walk(plate(60 + 15 * Math.cos((a * Math.PI) / 180), 40 + 15 * Math.sin((a * Math.PI) / 180)));
-  await write("30");
+  for (const a of [90, 210, 330]) await walk(example(15 + 3.5 * Math.cos((a * Math.PI) / 180), 15 + 3.5 * Math.sin((a * Math.PI) / 180)));
+  await write("7");
   assert.match(await h.text("measured"), /That fits/);
   await key("Enter");
-  await h.says("Added 1: Diameter Ø30 mm.");
+  await h.says("Added 1: Diameter Ø7 mm.");
   await tabTo(`e.dataset.id === "d1"`);
   await key("Enter");
   await focus("doubtful");
@@ -116,9 +119,9 @@ await test("keys only", {}, async (h) => {
   await key("Enter");
   await focus("save-work");
   await key("Enter");
-  const file = JSON.parse(await h.downloaded("drawing.pdf2sc.json"));
+  const file = JSON.parse(await h.downloaded(h.as()));
   assert.equal(file.dimensions[0].doubtful, true);
-  assert.equal(file.dimensions[0].value, 30);
+  assert.equal(file.dimensions[0].value, 7);
 });
 
 await test("a turned scan", {}, async (h) => {

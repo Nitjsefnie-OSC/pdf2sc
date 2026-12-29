@@ -1,0 +1,285 @@
+//! All that is drawn on a page, in an order of its own and found by its place.
+//! Provenance: port of `web/page/read-near.js`, of this repository, with Liang and Barsky's way to cut a line.
+
+use super::geometry::{Area, around, box_of};
+use super::near::{Near, Work};
+use crate::shapes::{Point, distance};
+use crate::{Page, Text};
+use std::cmp::Ordering;
+use std::collections::HashSet;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Shape {
+    Line(usize),
+    Arc(usize),
+}
+
+pub struct Line {
+    pub ends: [Point; 2],
+    pub dash: bool,
+}
+
+#[derive(Clone)]
+pub struct Round {
+    pub centre: Point,
+    pub radius: f64,
+    pub from: f64,
+    pub sweep: f64,
+    pub dash: bool,
+    pub ends: [Point; 2],
+    pub off: f64,
+}
+
+impl Round {
+    pub fn at(&self, angle: f64) -> Point {
+        [
+            self.centre[0] + self.radius * angle.cos(),
+            self.centre[1] + self.radius * angle.sin(),
+        ]
+    }
+
+    /// Points on it, from end to end, in `n` equal steps.
+    pub fn points(&self, n: usize) -> Vec<Point> {
+        (0..=n)
+            .map(|i| self.at(self.from + self.sweep * i as f64 / n as f64))
+            .collect()
+    }
+}
+
+/// The page as the rules see it.
+pub struct Ground {
+    pub width: f64,
+    pub height: f64,
+    pub lines: Vec<Line>,
+    pub arcs: Vec<Round>,
+    pub fills: Vec<Vec<Point>>,
+    /// What nobody looks into.
+    pub opaque: Vec<Area>,
+    pub texts: Vec<Text>,
+    /// How many texts were left out, because they stand far outside of the page.
+    pub far: usize,
+    pub near: Near<Shape>,
+    pub shapes: Near<usize>,
+    /// The corners of what can be a filled arrow, and the middles of its sides: a line can end at its back.
+    pub heads: Near<(usize, usize)>,
+    corners: Near<(usize, usize)>,
+    /// What belongs to a bracket around a number, and is no part of a sign.
+    pub aside: HashSet<Shape>,
+    pub work: Work,
+}
+
+fn order(a: &[f64], b: &[f64]) -> Ordering {
+    let different = a.iter().zip(b).find(|(x, y)| x != y);
+    different.map_or(a.len().cmp(&b.len()), |(x, y)| x.total_cmp(y))
+}
+
+fn on(b: Area, p: Point) -> bool {
+    p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]
+}
+
+/// The part of a line inside of a box.
+fn clipped([a, b]: [Point; 2], area: Area) -> Option<[Point; 2]> {
+    let (mut from, mut to) = (0.0_f64, 1.0_f64);
+    for i in [0, 1] {
+        let d = b[i] - a[i];
+        let inside = a[i] >= area[i] && a[i] <= area[i + 2];
+        if !d.is_finite() || (d == 0.0 && !inside) {
+            return None;
+        }
+        if d != 0.0 {
+            let (s, t) = ((area[i] - a[i]) / d, (area[i + 2] - a[i]) / d);
+            from = from.max(s.min(t));
+            to = to.min(s.max(t));
+        }
+    }
+    let at = |s: f64| [0, 1].map(|i| (a[i] + (b[i] - a[i]) * s).clamp(area[i], area[i + 2]));
+    (from < to).then(|| [at(from), at(to)])
+}
+
+/// Only the first corner is chosen anew.
+fn turned(mut fill: Vec<Point>) -> Vec<Point> {
+    let first = (0..fill.len()).fold(0, |best, i| {
+        if order(&fill[i], &fill[best]).is_lt() {
+            i
+        } else {
+            best
+        }
+    });
+    fill.rotate_left(first);
+    fill
+}
+
+impl Ground {
+    /// The same whatever the order in which a program wrote its lines and texts, and from whichever end a line was drawn. What
+    /// lies more than the page's own size outside of it is left out.
+    pub fn new(page: &Page) -> Self {
+        Self::without(page, &HashSet::new())
+    }
+
+    /// The same without these texts of the page.
+    pub fn without(page: &Page, known: &HashSet<usize>) -> Self {
+        let (width, height) = (page.width, page.height);
+        let far = width.max(height);
+        let area = [-far, -far, width + far, height + far];
+        let mut lines: Vec<Line> = page
+            .lines
+            .iter()
+            .filter_map(|(ends, pen)| {
+                let whole = on(area, ends[0]) && on(area, ends[1]);
+                let [a, b] = if whole { *ends } else { clipped(*ends, area)? };
+                let ends = if order(&a, &b).is_le() {
+                    [a, b]
+                } else {
+                    [b, a]
+                };
+                let dash = pen.as_ref().is_some_and(|p| p.dash != "none");
+                Some(Line { ends, dash })
+            })
+            .collect();
+        lines.sort_by(|k, l| order(&k.ends.concat(), &l.ends.concat()).then(k.dash.cmp(&l.dash)));
+        let mut arcs: Vec<Round> = page
+            .arcs
+            .iter()
+            .filter(|(a, _)| {
+                let ([x, y], r) = (a.centre, a.radius);
+                r < 100.0 * far
+                    && x + r >= area[0]
+                    && x - r <= area[2]
+                    && y + r >= area[1]
+                    && y - r <= area[3]
+            })
+            .map(|(a, pen)| {
+                let mut round = Round {
+                    centre: a.centre,
+                    radius: a.radius,
+                    from: a.from,
+                    sweep: a.sweep,
+                    dash: pen.dash != "none",
+                    ends: [a.centre; 2],
+                    off: a.off,
+                };
+                round.ends = [round.at(a.from), round.at(a.from + a.sweep)];
+                round
+            })
+            .collect();
+        let key = |a: &Round| [a.centre[0], a.centre[1], a.radius, a.from, a.sweep];
+        arcs.sort_by(|a, b| order(&key(a), &key(b)).then(a.dash.cmp(&b.dash)));
+        let mut fills: Vec<Vec<Point>> = page
+            .fills
+            .iter()
+            .filter(|f| f.iter().all(|p| on(area, *p)))
+            .map(|f| turned(f.clone()))
+            .collect();
+        fills.sort_by(|a, b| order(&a.concat(), &b.concat()));
+        let mut texts: Vec<Text> = page
+            .texts
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !known.contains(i))
+            .map(|(_, t)| t)
+            .filter(|t| {
+                let end = [0, 1].map(|i| t.at[i] + t.along[i] * t.width);
+                on(area, t.at) && on(area, end)
+            })
+            .cloned()
+            .collect();
+        texts.sort_by(|a, b| {
+            order(&[a.at[1], a.at[0]], &[b.at[1], b.at[0]]).then_with(|| a.text.cmp(&b.text))
+        });
+        let work = Work::default();
+        let mut ground = Self {
+            width,
+            height,
+            far: page.texts.len() - known.len() - texts.len(),
+            lines,
+            arcs,
+            fills,
+            opaque: page.opaque.0.clone(),
+            texts: once(texts, &work),
+            near: Near::new(&work),
+            shapes: Near::new(&work),
+            heads: Near::new(&work),
+            corners: Near::new(&work),
+            aside: HashSet::new(),
+            work,
+        };
+        ground.index();
+        ground
+    }
+
+    fn index(&mut self) {
+        for (i, f) in self.fills.iter().enumerate() {
+            self.shapes.add(i, box_of(f));
+            if f.len() > 4 {
+                continue;
+            }
+            for (k, p) in f.iter().enumerate() {
+                let q = f[(k + 1) % f.len()];
+                self.heads.at((i, 2 * k), *p);
+                self.heads
+                    .at((i, 2 * k + 1), super::geometry::middle(*p, q));
+                if f.len() == 3 {
+                    self.corners.at((i, k), *p);
+                }
+            }
+        }
+        for (i, l) in self.lines.iter().enumerate() {
+            self.near.add(Shape::Line(i), box_of(&l.ends));
+        }
+        for (i, a) in self.arcs.iter().enumerate() {
+            self.near.add(Shape::Arc(i), around(a.centre, a.radius));
+        }
+    }
+
+    /// The straight lines at a place, with their numbers.
+    pub fn lines_in(&self, area: Area) -> Vec<(usize, [Point; 2])> {
+        let all = self.near.within(area).into_iter();
+        all.filter_map(|s| match s {
+            Shape::Line(i) => Some((i, self.lines[i].ends)),
+            Shape::Arc(_) => None,
+        })
+        .collect()
+    }
+
+    pub fn arcs_in(&self, area: Area) -> Vec<(usize, &Round)> {
+        let all = self.near.within(area).into_iter();
+        all.filter_map(|s| match s {
+            Shape::Arc(i) => Some((i, &self.arcs[i])),
+            Shape::Line(_) => None,
+        })
+        .collect()
+    }
+
+    /// Is this place on the page itself?
+    pub fn is_on(&self, p: Point) -> bool {
+        on([0.0, 0.0, self.width, self.height], p)
+    }
+
+    /// Is it a side of a filled triangle?
+    pub fn outlined(&self, line: usize) -> bool {
+        let [at, to] = self.lines[line]
+            .ends
+            .map(|e| self.corners.within(around(e, 0.1)));
+        at.iter()
+            .any(|(f, p)| to.iter().any(|(g, q)| f == g && p != q))
+    }
+}
+
+/// The same text twice on one place is a bold letter of some programs.
+fn once(texts: Vec<Text>, work: &Work) -> Vec<Text> {
+    let mut out: Vec<Text> = Vec::new();
+    let mut places = Near::new(work);
+    for t in texts {
+        let here = places.within(around(t.at, 0.6));
+        let twin = here
+            .into_iter()
+            .find(|i: &usize| out[*i].text == t.text && distance(out[*i].at, t.at) < 0.9);
+        if let Some(i) = twin {
+            out[i].unsure |= t.unsure;
+        } else {
+            places.at(out.len(), t.at);
+            out.push(t);
+        }
+    }
+    out
+}

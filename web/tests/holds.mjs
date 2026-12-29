@@ -12,7 +12,7 @@ for (const { rules, standard, size, want } of cases) {
   assert.deepEqual(got && (got.none ? { none: got.none } : got.tolerance), want, JSON.stringify({ rules, standard, size }));
 }
 
-const { asWritten } = await from("as-written.js");
+const { asWritten, below } = await from("as-written.js");
 const said = (upper, lower, more = {}, hints = []) => asWritten({ value: 0.625, unit: "inch", tolerance: { upper, lower }, ...more }, hints);
 assert.equal(said(0, -0.003), "The part is built with 0.625 inch, as written: its upper limit. The lower one is 0.622 inch.");
 assert.equal(said(0.003, 0), "The part is built with 0.625 inch, as written: its lower limit. The upper one is 0.628 inch.");
@@ -22,4 +22,11 @@ assert.equal(said(0.01, 0.01), "The part is built with 0.625 inch, as written, n
 for (const none of [said(0.01, -0.01), said(0, 0), said(0, -0.003, { role: "reference" }), said(0, -0.003, { value: null }), asWritten({ value: 1, unit: "mm", tolerance: null })]) assert.equal(none, "");
 // The reader has said it for two limits above each other.
 assert.equal(said(0, -0.003, {}, ["Two limits stand here, .625 and .622. The part is built with .625, the other one is its tolerance."]), "");
+// The limits of the general tolerance too, unless the size has its own.
+const drawing = { general_tolerance: { from: "assumed", text: "+0.3 -0.1", standard: null, rules: [{ for: "all", places: null, upper: 0.3, lower: -0.1 }] } };
+const size = { kind: "length", value: 64, unit: "mm", text: "64", name: null, words: null, tolerance: null };
+const middle = "The part is built with 64 mm, as written. That is not the middle of its limits 63.9 mm and 64.3 mm.";
+assert.equal(below(size, drawing, []).at(-1), middle);
+assert.deepEqual(below({ ...size, tolerance: { upper: 0.2, lower: -0.2 } }, drawing, []), []);
+assert.ok(!below({ ...size, role: "basic" }, drawing, []).includes(middle));
 console.log(`ok: ${cases.length} sizes get the general tolerance that the plugin gives them`);

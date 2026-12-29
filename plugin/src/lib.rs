@@ -2,37 +2,52 @@
 //! the sizes in a table, makes the ticked ones named parameters of the open design, and builds the part.
 //! Provenance: original code; the file is docs/format.md, the interface is SolidCraft's (wit/plugin.wit).
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "solidcraft"))]
 mod assemble;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "solidcraft"))]
 mod component;
 
+pub mod answers;
+pub mod assume;
 pub mod build;
 pub mod comment;
 pub mod design;
 pub mod doubts;
+pub mod fields;
 pub mod file;
+pub mod first;
 pub mod found;
 pub mod general;
 pub mod holds;
 pub mod iso;
 pub mod kept;
 pub mod manifest;
+pub mod mark;
 pub mod measure;
+pub mod measured;
 pub mod names;
+pub mod neat;
 pub mod number;
 pub mod panel;
 pub mod part;
+pub mod plate;
 pub mod row;
 pub mod rules;
+pub mod sketches;
 pub mod table;
 pub mod tolerated;
 pub mod unit;
+pub mod unit_named;
+pub mod unusable;
 pub mod with_picture;
 
 /// The most entries of a file that the table takes. With it a run stays within SolidCraft's 256 calls
 /// (one for each parameter) and within the 64 KiB that a plugin may keep.
 pub const MAX_ROWS: usize = 200;
+
+/// How the note of a size begins that a person has to look at, and the name of a sketch whose scale is not sure. In SolidCraft's
+/// list of parameters only some four letters of a note are in sight, so its signs come first; its Filter finds the word.
+pub const CHECK: &str = "?? check this: ";
 
 /// Characters that nobody sees, but that can hide a letter or turn the text behind them around.
 fn is_hidden(c: char) -> bool {

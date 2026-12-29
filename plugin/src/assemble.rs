@@ -2,14 +2,18 @@
 //! out. When anything is not as planned, the run fails, and SolidCraft takes all of it back.
 //! Provenance: original code against SolidCraft's commands (docs/commands, v0.68.0).
 
+use crate::build::flat;
 use crate::build::look::{self, Place};
+use crate::build::look_hidden::left_off;
 use crate::build::num::named;
 use crate::build::own::{asked, is_saved, unit_of};
 use crate::build::plan::Plan;
+use crate::build::rounded::{on_the_part, rounded};
 use crate::build::sheet::Sheet;
 use crate::build::steps::{Made, filled};
 use crate::build::tolerances::TOLERANCE;
 use crate::component::{apply, opened, read_design, run, say, show};
+use crate::file::Unit;
 use crate::panel;
 use crate::part::{self, Part};
 use crate::{short, table};
@@ -232,7 +236,8 @@ pub fn build() -> Done<Value> {
     let whole = measured(&body)?;
     let sheet = part::sheet(&kept, plan, &design);
     let shots = pictures(&sheet, &body, &whole, &place)?;
-    look::unlike(&sheet, &shots).map_err(|why| {
+    let looks = flat::thick(&sheet, &whole).and_then(|()| look::unlike(&sheet, &shots));
+    looks.map_err(|why| {
         let name = |i: usize| names.get(i).cloned().flatten().unwrap_or_default();
         failed(&format!(
             "what these sizes make does not look like the drawing. {}",
@@ -241,6 +246,16 @@ pub fn build() -> Done<Value> {
     })?;
     table::finish(&mut kept, &design);
     let rows = table::rows(&kept, &design);
+    let mut let_pass = String::new();
+    for (i, mm) in rounded(&sheet, &shots) {
+        if let (Some(row), Some(size)) = (rows.get(i), kept.sizes.get(i)) {
+            let its = on_the_part(mm, size.unit.unwrap_or(Unit::Mm));
+            let_pass += &format!(" Check {}: the number can be rounded, {its}.", row.size);
+        }
+    }
+    for view in left_off(&sheet, &shots) {
+        let_pass += &format!(" Assumed: {view}.");
+    }
     if let Part::Can(plan) = &mut kept.part {
         plan.tolerated.retain(|i| !refused.contains(i));
     }
@@ -251,5 +266,9 @@ pub fn build() -> Done<Value> {
         .ok_or_else(|| failed("the part has no volume"))?;
     kept.built = Some(body);
     let rows = table::rows(&kept, &design);
-    show(&kept, &rows, &(status + &panel::broken(&broken)))
+    show(
+        &kept,
+        &rows,
+        &(status + &let_pass + &panel::broken(&broken)),
+    )
 }

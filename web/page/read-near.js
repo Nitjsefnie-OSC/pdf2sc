@@ -67,7 +67,7 @@ export function onPage(content, { width, height }) {
 }
 
 // The part of a line inside of a box, or null. Liang and Barsky's way: where it goes in and where it goes out.
-function clipped([a, b, ...more], box) {
+export function clipped([a, b, ...more], box) {
   let [from, to] = [0, 1];
   for (const i of [0, 1]) {
     const d = b[i] - a[i];
@@ -84,8 +84,10 @@ function clipped([a, b, ...more], box) {
 
 // Lines and arcs by their place. Each: {line: [a, b]} or {arc}. `arrows`: the corners and the middles of the sides of
 // what can be a filled arrow, because a line can end at its back. `outlined(line)`: is it a side of a filled triangle? `fills`: the filled shapes.
-export function shapesNear({ lines, arcs, fills = [] }) {
+// `opaque`: the boxes that nobody looks into (opaque.js).
+export function shapesNear({ lines, arcs, fills = [], opaque = [] }) {
   const near = new Near();
+  near.opaque = opaque;
   near.arrows = new Near();
   for (const f of fills) if (f.length === 3 || f.length === 4) for (const [i, p] of f.entries()) {
     const q = f[(i + 1) % f.length];

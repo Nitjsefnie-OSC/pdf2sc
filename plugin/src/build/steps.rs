@@ -15,6 +15,8 @@ use std::collections::BTreeSet;
 
 pub const SKETCH: &str = "@sketch";
 pub const BODY: &str = "@body";
+/// The taper of a cut whose sides lean inwards by half a right angle.
+pub const HALF_RIGHT: &str = "-45 deg";
 
 /// How far a cut goes, on the axis that its view looks along.
 #[derive(Clone, PartialEq, Debug)]
@@ -29,6 +31,12 @@ pub enum Cut {
         sign: f64,
         end: Num,
     },
+    /// From the face `top` so deep, and narrower by as much on each side: the chamfer around the mouth of a hole.
+    Mouth {
+        top: Num,
+        leg: Num,
+        sign: f64,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -37,6 +45,8 @@ pub enum How {
     /// Keeps what both have.
     Keep,
     Cut,
+    /// Adds to the part.
+    Join,
 }
 
 impl How {
@@ -45,6 +55,7 @@ impl How {
             How::New => "new",
             How::Keep => "intersect",
             How::Cut => "cut",
+            How::Join => "join",
         }
     }
 }
@@ -198,14 +209,32 @@ impl Script {
                 }
                 (top, args)
             }
+            Cut::Mouth { top, leg, sign } => {
+                let away = if *sign > 0.0 { "negative" } else { "positive" };
+                (
+                    top,
+                    json!({"distance": leg.text(), "direction": away, "taper": HALF_RIGHT}),
+                )
+            }
         };
         self.sketch(plane, offset, &sides, name);
         self.feature("solid.extrude", &mut args, how, name);
     }
 
-    /// Turns sides, given along the axis and away from it, once around the axis X.
+    /// Turns sides, given along the axis and away from it, once around the axis X. They are drawn in the plane of the front
+    /// view, above the axis.
     pub fn revolve(&mut self, sides: &[Side], how: How, name: &str) {
-        self.sketch("XY", &Num::zero(), sides, name);
+        let (plane, [_, (_, up)]) = plane(toward(Role::Front).0);
+        let turn = |p: &Spot| [p[0].clone(), p[1].times(up)];
+        let sides: Vec<Side> = sides
+            .iter()
+            .map(|s| match s {
+                Side::Line(p, q) => Side::Line(turn(p), turn(q)),
+                Side::Arc(c, p, q, way) => Side::Arc(turn(c), turn(p), turn(q), *way != (up < 0.0)),
+                Side::Circle(c, r) => Side::Circle(turn(c), r.clone()),
+            })
+            .collect();
+        self.sketch(plane, &Num::zero(), &sides, name);
         self.feature("solid.revolve", &mut json!({"axis": "X"}), how, name);
     }
 

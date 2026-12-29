@@ -2,8 +2,10 @@
 // line, circle and filled shape, in points of the page as it is shown, y down. What a page hides (a layer that
 // is off, the invisible text under a scan) is not taken. Path codes and operators: pdf.js, ISO 32000-1. Original code.
 
-import { apply, circle, distance } from "./geometry.js";
+import { apply, bestCircle, circle, distance } from "./geometry.js";
 import { inSight, PEN, penAfter, written } from "./in-sight.js";
+import { addOpaque, picturesAt } from "./opaque.js";
+import { smooth, stairsIn } from "./stairs.js";
 
 // A page with more than this is no drawing of one part, or it is hostile. It is then not read, and says so.
 export const MOST = { texts: 6000, letters: 100_000, lines: 60_000, steps: 400_000 };
@@ -24,6 +26,12 @@ function arcOf(points) {
   if (!c || c.radius > 5000) return null;
   // A place with one digit after the point is up to 0.07 off, and so is the circle through three of them (#41).
   const off = Math.max(0.05, Math.min(0.15, 0.02 * c.radius), 0.006 * c.radius);
+  return arcOn(points, c, off);
+}
+
+// The arc from the first to the last of these points, when each is so near to the circle and they go on in one direction.
+function arcOn(points, c, off) {
+  const [a, z] = [points[0], points.at(-1)];
   const farthest = points.reduce((most, p) => Math.max(most, Math.abs(distance(p, c.centre) - c.radius)), 0);
   if (!(farthest <= off)) return null;
   let sweep = 0;
@@ -48,10 +56,31 @@ function flatsOf(points) {
   return long.flatMap((l, i) => (l > most ? [i] : []));
 }
 
+// A closed ring of short strokes whose places are on a grid of up to 0.12: one circle, by all of its corners (#201).
+function ringOf(points) {
+  if (distance(points[0], points.at(-1)) > 0.01 || flatsOf(points).length) return null;
+  const c = bestCircle(points.slice(1));
+  return c && arcOn(points, c, Math.min(0.11, 0.03 * c.radius));
+}
+
+// Lines and arcs of a round with straight sides in one path (#89): each step that is much longer than the others is a line, and
+// what lies between two of them is an arc or a row of lines.
+function cutAt(flats, points, out) {
+  let from = 0;
+  for (const i of [...flats, points.length - 1]) {
+    const part = points.slice(from, i + 1);
+    const arc = part.length >= 5 ? arcOf(part) : null;
+    if (arc) out.arcs.push(arc);
+    else for (let k = 1; k < part.length; k += 1) if (distance(part[k - 1], part[k]) > 0.01) out.lines.push([part[k - 1], part[k]]);
+    if (i < points.length - 1) out.lines.push([points[i], points[i + 1]]);
+    from = i + 1;
+  }
+}
+
 // Splits one run of points into straight lines and arcs. A circle often comes as many short lines.
 function split(points, bent, out) {
   // All of it first: with rounded places the short steps of one round do not turn evenly (#41).
-  const all = points.length >= 12 && !bent.includes(true) ? arcOf(points) : null;
+  const all = points.length >= 12 && !bent.includes(true) ? arcOf(points) ?? ringOf(points) : null;
   if (all) {
     const flats = flatsOf(points);
     if (!flats.length) {
@@ -62,14 +91,17 @@ function split(points, bent, out) {
     const cut = flats[0] + 1;
     const turned = distance(points[0], points.at(-1)) <= 0.01;
     const ring = turned ? [...points.slice(cut), ...points.slice(1, cut + 1)] : points;
-    let from = 0;
-    for (const i of [...flatsOf(ring), ring.length - 1]) {
-      const part = ring.slice(from, i + 1);
-      const arc = part.length >= 5 ? arcOf(part) : null;
-      if (arc) out.arcs.push(arc);
-      else for (let k = 1; k < part.length; k += 1) out.lines.push([part[k - 1], part[k]]);
-      if (i < ring.length - 1) out.lines.push([ring[i], ring[i + 1]]);
-      from = i + 1;
+    cutAt(flatsOf(ring), ring, out);
+    return;
+  }
+  // Each part on a coarse grid by itself, and what is drawn before, between and behind them.
+  const stairs = stairsIn(points, bent);
+  if (stairs.length) {
+    let at = 0;
+    for (const [from, to, grid] of [...stairs, [points.length - 1, points.length - 1]]) {
+      if (from > at) split(points.slice(at, from + 1), bent.slice(at, from), out);
+      if (to > from) smooth(points.slice(from, to + 1), grid, out);
+      at = to;
     }
     return;
   }
@@ -94,7 +126,7 @@ function split(points, bent, out) {
     const part = points.slice(i, j + 1);
     const arc = part.length >= 5 ? arcOf(part) : null;
     if (arc) out.arcs.push(arc);
-    else for (let k = 1; k < part.length; k += 1) if (distance(part[k - 1], part[k]) > 0.01) out.lines.push([part[k - 1], part[k]]);
+    else cutAt(bent[i] || part.length < 5 ? [] : flatsOf(part), part, out);
     i = j;
   }
 }
@@ -154,7 +186,8 @@ function filled(run, out) {
       return;
     }
   }
-  if (corners.length >= 3 && corners.length <= 60) out.fills.push(corners);
+  if (corners.length > 60) addOpaque(out.opaque, around(corners));
+  else if (corners.length >= 3) out.fills.push(corners);
 }
 
 // The part of box a that is in box b; a box: [x0, y0, x1, y1].
@@ -192,10 +225,10 @@ function shares(text, pieces) {
   });
 }
 
-// Walks through the operators of the page. Returns {lines, arcs, fills, pictures, unseen, drawn: its texts in their
+// Walks through the operators of the page. Returns {lines, arcs, fills, opaque (opaque.js), pictures, unseen, drawn: its texts in their
 // order as [{text, hidden, clip, place}]}, or null when it is too much.
 function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
-  const out = { lines: [], arcs: [], fills: [], pictures: 0, drawn: [], unseen: 0 };
+  const out = { lines: [], arcs: [], fills: [], opaque: [], pictures: 0, drawn: [], unseen: 0 };
   const FILLS = new Set([OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
   const STROKES = new Set([OPS.stroke, OPS.closeStroke, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
   const CLOSES = new Set([OPS.closeStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
@@ -208,10 +241,23 @@ function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
   let notes = 0; // inside of an annotation
   let steps = 0;
   let letters = 0;
+  const stroked = ({ points, bent, dash }) => {
+    const part = { lines: [], arcs: [] };
+    split(points, bent, part);
+    for (const [a, b] of part.lines) out.lines.push([a, b, dash]);
+    for (const arc of part.arcs) out.arcs.push({ ...arc, dash });
+  };
+  // Single straight strokes that go on end to end, one after the other, are one run: a round can be written like that (#89).
+  let row = null;
+  const flush = () => {
+    if (row) stroked(row);
+    row = null;
+  };
   for (let i = 0; i < fnArray.length; i += 1) {
     const [op, args] = [fnArray[i], argsArray[i]];
     const off = notes > 0 || groups.includes(true);
     state.pen = penAfter(state.pen, op, args, OPS);
+    if (!off) for (const m of picturesAt(op, args, OPS)) addOpaque(out.opaque, inner(state.clip, boxOn(times(state.m, m), [0, 0, 1, 1])));
     if (op === OPS.save) stack.push({ ...state });
     else if (op === OPS.beginGroup) {
       stack.push({ ...state });
@@ -263,16 +309,22 @@ function shapes({ fnArray, argsArray }, OPS, viewport, layers) {
             run.points.push(run.points[0]);
             run.bent.push(false);
           }
-          const part = { lines: [], arcs: [] };
-          split(run.points, run.bent, part);
-          for (const [a, b] of part.lines) out.lines.push([a, b, state.dash]);
-          for (const arc of part.arcs) out.arcs.push({ ...arc, dash: state.dash });
+          const one = run.points.length === 2 && !run.bent[0];
+          if (one && row?.dash === state.dash && distance(row.points.at(-1), run.points[0]) < 0.01) {
+            row.points.push(run.points[1]);
+            row.bent.push(false);
+          } else {
+            flush();
+            if (one) row = { ...run, dash: state.dash };
+            else stroked({ ...run, dash: state.dash });
+          }
         }
         if (fill) filled(run, out);
       }
-      if (out.lines.length + out.arcs.length + out.fills.length > MOST.lines) return null;
+      if (out.lines.length + out.arcs.length + out.fills.length + (row?.points.length ?? 0) > MOST.lines) return null;
     }
   }
+  flush();
   return out;
 }
 

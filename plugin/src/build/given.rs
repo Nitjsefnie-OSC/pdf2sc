@@ -1,63 +1,27 @@
 //! What the planner starts from: the lines of the page by their kind, and the sizes that a part may be built from.
 //! Provenance: original code; the fields are those of docs/format.md.
 
+use super::all_through::{Note as AllThrough, is_meant, note as all_through};
+use super::angles::Angles;
 use super::counts::counts;
+use super::dashes::put_together;
+use super::deep::depth_of;
+use super::flat::{is_thickness, slack};
 use super::num::plain;
 use super::own::{Own, fit};
 use super::page::{Arc, Group, P, dist};
+use super::speaks::says_not_through;
+use super::strokes::whole_rounds;
+use super::thread_depth::with_depth;
 use super::threads::{COUNTS, Thread, thread};
+use super::twice::once;
 use super::{Depth, Given, Res, stop};
+use crate::assume::{AS_DRAWN, is_measured};
 use crate::file::{About, Dash, Dimension, Drawing, File, Kind, Unit};
 use crate::general::Role;
 use crate::holds::{Whole, its_fit, role, whole};
 use crate::measure::tidy;
-
-/// What a note about a depth says.
-#[derive(Debug, PartialEq)]
-pub struct Said {
-    /// The number, with its unit when the note names one.
-    pub text: String,
-    pub value: f64,
-    /// It is in another unit than the drawing: nobody but the person can say how deep the hole is.
-    pub other_unit: bool,
-}
-
-/// `x 9 DEEP`, `↧ 9`, `DEPTH 9 mm`, in a drawing with this unit. None when the note says more than one number or another
-/// word, or when its number can mean two: then nobody knows what is meant.
-pub fn deep(text: &str, unit: Unit) -> Option<Said> {
-    let text = text
-        .to_uppercase()
-        .replace('↧', " DEEP ")
-        .replace(['\u{201d}', '\u{2033}'], "\"");
-    let (mut number, mut its) = (None, None);
-    for word in text.split_whitespace() {
-        let bare = word.trim_end_matches(['.', ',', ';']);
-        if matches!(bare, "" | "X" | "×" | "DEEP" | "DP" | "DEPTH") {
-            continue;
-        }
-        let digits = bare.trim_end_matches(|c: char| c.is_alphabetic() || c == '"');
-        if !digits.is_empty() && number.replace(digits.to_string()).is_some() {
-            return None;
-        }
-        let named = &bare[digits.len()..];
-        if !named.is_empty() && its.replace(crate::number::unit_of(named)?.ok()?).is_some() {
-            return None;
-        }
-    }
-    let number = number?;
-    let value = crate::number::decimal_of(&number).filter(|v| *v >= crate::number::LEAST)?;
-    Some(Said {
-        text: its.map_or(number.clone(), |u| format!("{number} {}", u.sign())),
-        value,
-        other_unit: its.is_some_and(|u| u != unit),
-    })
-}
-
-/// The depth that a note gives a hole.
-pub fn depth_of(d: &Dimension, unit: Unit) -> Option<Said> {
-    d.belongs_to.as_ref()?;
-    deep(d.text.as_deref()?, unit)
-}
+use std::collections::BTreeSet;
 
 /// What the page writes beside a size that the drawing has only for reference.
 const REFERENCE: &str = "for reference";
@@ -101,6 +65,7 @@ struct Beside {
     through: bool,
     typical: bool,
     wider: bool,
+    centered: Option<String>,
     /// What the builder does not know.
     other: Option<String>,
 }
@@ -113,14 +78,15 @@ fn beside(words: &str, kind: Kind) -> Beside {
     // Whether a size is for reference only is asked in its own place.
     let words = words.replace(REFERENCE, " ");
     let its = its_fit(kind, &words);
+    let blind = says_not_through(&words, true);
     for word in pieces(&words) {
         let upper = word.trim_end_matches('.').to_uppercase();
         match upper.as_str() {
             "" | "REF" => continue,
-            "THRU" | "THROUGH" => out.through = true,
+            "THRU" | "THROUGH" if !blind => out.through = true,
             "TYP" | "TYPICAL" if round => out.typical = true,
             "COUNTERBORE" | "CBORE" | "C'BORE" | "C-BORE" if round => out.wider = true,
-            "ALL" | "HOLE" if matches!(before.as_str(), "THRU" | "THROUGH" | "ALL") => {}
+            "ALL" | "HOLE" | "HOLES" if matches!(before.as_str(), "THRU" | "THROUGH" | "ALL") => {}
             // What the role of the size says already.
             "BSC" | "BASIC" => {}
             // A fit says how far the hole may be off, and changes nothing about its shape.
@@ -129,8 +95,31 @@ fn beside(words: &str, kind: Kind) -> Beside {
         }
         before = upper;
     }
-    out.other = (!other.is_empty()).then(|| plain(&other.join(" ")));
+    let words = plain(&other.join(" "));
+    let said = words.to_uppercase();
+    let centered = matches!(
+        said.as_str(),
+        "CENTERED"
+            | "CENTRED"
+            | "CENTERED AS SHOWN"
+            | "CENTRED AS SHOWN"
+            | "CENTERED AS DRAWN"
+            | "CENTRED AS DRAWN"
+    );
+    if matches!(kind, Kind::Length | Kind::Diameter | Kind::Radius) && centered {
+        out.centered = Some(words);
+    } else {
+        out.other = (!other.is_empty()).then_some(words);
+    }
     out
+}
+
+/// What stands beside a size and is not known. MAX and MIN are about the size alone.
+pub fn unknown_beside(words: &str, kind: Kind) -> Option<String> {
+    let known = |w: &str| ["MAX", "MIN"].contains(&w.trim_end_matches('.'));
+    beside(words, kind)
+        .other
+        .filter(|o| !known(&o.to_uppercase()))
 }
 
 /// Turns places of the page as the person turned the drawing.
@@ -158,10 +147,18 @@ impl Turn {
             p[0] * self.sin + p[1] * self.cos,
         ]
     }
+
+    /// The place of the page in the file, for one of the page as it is turned.
+    pub fn back(&self, p: P) -> P {
+        [
+            p[0] * self.cos + p[1] * self.sin,
+            p[1] * self.cos - p[0] * self.sin,
+        ]
+    }
 }
 
 /// The lines of the page as it is turned. Lines of one kind are one group, however the file has them: what the
-/// outlines are is found by their kind, and nothing of that kind may get lost.
+/// outlines are is found by their kind, and nothing of that kind may get lost. A round in pieces is put together.
 pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
     let mut out: Vec<Group> = Vec::new();
     for l in drawing.lines.iter().flatten() {
@@ -187,9 +184,14 @@ pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
                 from: from + turn.by,
                 sweep,
                 id: group.arcs.len(),
+                other: None,
             });
         }
     }
+    // A dash that is drawn twice touches its double, and no gap would be found.
+    out.iter_mut().for_each(once);
+    put_together(&mut out);
+    out.iter_mut().for_each(whole_rounds);
     out
 }
 
@@ -202,10 +204,13 @@ pub struct Note {
     pub counted: bool,
     pub confirmed: bool,
     pub thread: Thread,
+    pub points: Vec<P>,
+    /// The one that the text of the note gives the hole.
+    pub depth: Option<Depth>,
 }
 
 /// `4X` in the text counts where the file has the note once, as when the text was typed. Other numbers are a question.
-fn note(size: usize, d: &Dimension, text: &str, unit: Unit) -> Note {
+fn note(size: usize, d: &Dimension, text: &str, unit: Unit, turn: &Turn) -> Note {
     let field = d.count as u32;
     let said = counts(text);
     let count = match said.as_slice() {
@@ -226,6 +231,8 @@ fn note(size: usize, d: &Dimension, text: &str, unit: Unit) -> Note {
         counted: count.is_some_and(|n| n != field),
         confirmed: d.confirmed,
         thread,
+        points: d.points.iter().map(|p| turn.at(*p)).collect(),
+        depth: None,
     }
 }
 
@@ -236,6 +243,14 @@ pub struct Sizes {
     /// Those that the drawing has for reference only: they follow from the others. And whether they could be used.
     pub aside: Vec<(Given, bool)>,
     pub threads: Vec<Note>,
+    /// No part goes by them, and they have to be true in it. Those of a flat part are in `used`.
+    pub angles: Angles,
+    /// How thick the part is, when no view shows it and the person has said it.
+    pub thick: Option<Given>,
+    /// The sheet says ALL HOLES THROUGH.
+    pub noted: bool,
+    /// The part is tried as a turned one with holes beside its axis (axis_holes.rs).
+    pub beside_axis: bool,
 }
 
 impl Sizes {
@@ -253,19 +268,37 @@ impl Sizes {
     }
 }
 
-pub fn given(file: &File, turn: &Turn) -> Res<Sizes> {
+/// `skip`: the sizes of what is not built (views.rs). `flat`: a part from one outline (flat.rs), which goes by angles too,
+/// and whose thickness has no place.
+pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) -> Res<Sizes> {
     let Some(unit) = file.drawing.unit else {
         return Err(stop("a drawing without a unit", ""));
     };
     let factor = unit.factor();
-    let mut out = Sizes::default();
+    let mut out = Sizes {
+        noted: matches!(all_through(file), AllThrough::Counts(_)),
+        ..Sizes::default()
+    };
+    out.angles.slack = slack(file, false);
     let whose = |d: &Dimension| {
         let id = d.belongs_to.as_deref();
         file.dimensions
             .iter()
             .position(|h| Some(h.id.as_str()) == id)
     };
+    let depths = |size: usize| {
+        let all = file.dimensions.iter().enumerate();
+        let its = all.filter(move |(_, d)| whose(d) == Some(size));
+        its.filter_map(move |(size, d)| {
+            let value = depth_of(d, unit)?.value * factor;
+            Some(Depth { size, value })
+        })
+    };
     for (size, d) in file.dimensions.iter().enumerate() {
+        // The depth of a thread counts only where its note does.
+        if skip.contains(&size) || d.of_thread {
+            continue;
+        }
         let name = format!("{{{size}}}");
         let refuse = |rule: &str| Err(stop(rule, &name));
         if d.kind == Kind::Note {
@@ -293,7 +326,8 @@ pub fn given(file: &File, turn: &Turn) -> Res<Sizes> {
                 }
             }
             if let (Some(About::Thread), Some(text)) = (d.about, d.text.as_deref()) {
-                out.threads.push(note(size, d, text, unit));
+                let one = note(size, d, text, unit, turn);
+                out.threads.push(with_depth(one, depths(size).next()));
             }
             continue;
         }
@@ -302,29 +336,35 @@ pub fn given(file: &File, turn: &Turn) -> Res<Sizes> {
             through,
             typical,
             wider,
+            centered,
             other,
         } = beside(d.words.as_deref().unwrap_or(""), d.kind);
+        let centered = centered.or_else(|| d.in_the_middle.then(|| AS_DRAWN.into()));
         let (own, general) = own(d, &file.drawing, factor);
         let mut one = Given {
-            size,
-            kind: d.kind,
-            value: d.value.unwrap_or(0.0) * factor,
+            value: d.value.unwrap_or(0.0) * if d.kind == Kind::Angle { 1.0 } else { factor },
             through,
-            other,
             count: d.count as u32,
             points: d.points.iter().map(|p| turn.at(*p)).collect(),
-            depth: None,
             typical,
+            // On a flat part (flat.rs) and at more than one hole nobody knows what the word is about.
+            other: other.or_else(|| {
+                centered
+                    .clone()
+                    .filter(|_| round && (flat || d.count > 1.0))
+            }),
+            centered: centered.filter(|_| !round || !flat && d.count <= 1.0),
             wider,
-            tap: None,
             own,
             general,
+            measured: is_measured(d),
+            one_reading: d.other_readings.is_empty(),
+            ..Given::new(size, d.kind)
         };
-        let mut depths = (0..file.dimensions.len())
-            .filter(|i| whose(&file.dimensions[*i]) == Some(size))
-            .filter_map(|i| Some((i, depth_of(&file.dimensions[i], unit)?.value * factor)));
-        one.depth = depths.next().map(|(size, value)| Depth { size, value });
+        let mut depths = depths(size);
+        one.depth = depths.next();
         let two = depths.next().is_some();
+        one.noted = out.noted && is_meant(&one);
         if matches!(role(d), Some(Role::Reference)) {
             out.aside.push((one, d.confirmed && d.value.is_some()));
             continue;
@@ -335,11 +375,18 @@ pub fn given(file: &File, turn: &Turn) -> Res<Sizes> {
         if !d.confirmed {
             return refuse("a size that nobody has confirmed");
         }
-        if d.points.is_empty() && !round {
+        if !flat && is_thickness(d) && out.thick.is_none() {
+            // The person has said that all of a flat plate is cut right through.
+            one.through = file.plate.is_some();
+            out.thick = Some(one);
+            continue;
+        }
+        if d.points.is_empty() && !round && !(flat && is_thickness(d)) {
             return refuse("a size without a place on the drawing");
         }
-        if d.kind == Kind::Angle {
-            return refuse("an angle");
+        if d.kind == Kind::Angle && !flat {
+            out.angles.add(one, d.text.as_deref().unwrap_or(""));
+            continue;
         }
         if two {
             return refuse("two depths for one hole");

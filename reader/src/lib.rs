@@ -1,0 +1,240 @@
+//! Reads one page of a PDF drawing: its texts with their places, its lines, arcs and filled shapes, in points of the
+//! page as it is shown, y down, as `web/page/content.js` gives them. `sizes` finds the sizes in these
+//! (#167). This library knows nothing of SolidCraft, so that the web page and a command line tool can use it.
+//! Provenance: original code on the public interface of hayro-interpret (MIT or Apache-2.0).
+
+mod clip;
+mod comments;
+mod enlarge;
+mod numbered;
+mod opaque;
+mod own_letters;
+mod packed;
+mod page;
+mod pen;
+#[cfg(feature = "picture")]
+pub mod picture;
+pub mod shapes;
+mod sight;
+mod sign_shape;
+pub mod sizes;
+mod unpack;
+mod upright;
+mod work;
+
+pub use comments::Comment;
+pub use opaque::Opaque;
+pub use page::Page;
+pub use pen::Pen;
+pub use sight::{Part, Text};
+pub use upright::Turn;
+
+use hayro_interpret::hayro_syntax::object::dict::keys::{OBJ_STM, OCMD, TYPE, USER_UNIT, VE};
+use hayro_interpret::hayro_syntax::object::{Dict, Name, Object, Stream};
+use hayro_interpret::hayro_syntax::page::Page as PdfPage;
+use hayro_interpret::hayro_syntax::{LoadPdfError, Pdf};
+use hayro_interpret::kurbo::Rect;
+use hayro_interpret::{
+    Context, InterpreterCache, InterpreterSettings, InterpreterWarning, RenderContent,
+    TransformExt, interpret_page,
+};
+use std::fmt;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+pub const MOST_BYTES: u64 = 64 << 20;
+/// Points, about 35 m: no sheet of paper is longer.
+const LONGEST: f32 = 100_000.0;
+
+/// Why a file cannot be read. Its text is the end of a sentence that names the file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    TooLarge,
+    NoPdf,
+    Password,
+    NoPage,
+    PageSize,
+    TooMuch,
+    TooLong,
+    /// Nobody can say before how long a part of it becomes.
+    Unclear,
+    /// To find its parts takes too long.
+    Damaged,
+    Picture,
+    Empty,
+    /// The lines and texts are there, but no size is looked for.
+    Crowded,
+}
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::TooLarge => "the file is larger than 64 MB",
+            Self::NoPdf => "it is damaged, or it is no PDF file",
+            Self::Password => {
+                "it is protected with a password. Save a copy without one, and open that"
+            }
+            Self::NoPage => "it has no page",
+            Self::PageSize => "its page has no size that can be used",
+            Self::TooMuch => "the page has more lines or texts than a drawing of one part",
+            Self::TooLong => {
+                "a part of it is longer than 256 MB when it is unpacked, or its parts together take too long"
+            }
+            Self::Unclear => {
+                "it does not say plainly how a part of it is packed. Save it again with another program, and open that"
+            }
+            Self::Damaged => {
+                "it is damaged, and finding its parts takes too long. Save it again with another program, and open that"
+            }
+            Self::Picture => {
+                "the page is a scan or a photo. Only a PDF that a CAD program saved can be opened so far"
+            }
+            Self::Empty => "there are no lines on the page",
+            Self::Crowded => "the page has so many lines on one place, or so much text, that its sizes cannot be found",
+        })
+    }
+}
+
+impl std::error::Error for Refusal {}
+
+impl From<unpack::Unmeasured> for Refusal {
+    fn from(why: unpack::Unmeasured) -> Self {
+        match why {
+            unpack::Unmeasured::TooLong => Self::TooLong,
+            unpack::Unmeasured::Unclear => Self::Unclear,
+            unpack::Unmeasured::Damaged => Self::Damaged,
+        }
+    }
+}
+
+/// How many points of 1/72 inch one unit of the page is; `None` when what the page says is no such number.
+fn unit(page: &PdfPage<'_>) -> Option<f32> {
+    if page.raw().contains_key(USER_UNIT) {
+        page.raw().get::<f32>(USER_UNIT).filter(|n| *n > 0.0)
+    } else {
+        Some(1.0)
+    }
+}
+
+/// Does the part hold a group of other objects?
+fn is_group(part: &Stream<'_>) -> bool {
+    part.dict().get::<Name<'_>>(TYPE).as_deref() == Some(OBJ_STM)
+}
+
+/// A PDF file that is open.
+pub struct Drawing {
+    pdf: Pdf,
+    /// A group of objects is damaged, and nobody can say which pages the lost ones belong to.
+    damaged: bool,
+}
+
+impl Drawing {
+    pub fn open(bytes: Vec<u8>) -> Result<Self, Refusal> {
+        if bytes.len() as u64 > MOST_BYTES {
+            return Err(Refusal::TooLarge);
+        }
+        packed::check(&bytes)?;
+        let pdf = Pdf::new(bytes).map_err(|why| match why {
+            LoadPdfError::Decryption(_) => Refusal::Password,
+            LoadPdfError::Invalid => Refusal::NoPdf,
+        })?;
+        let (mut work, mut damaged) = (unpack::MOST_WORK, false);
+        for object in pdf.objects() {
+            if let Object::Stream(part) = object {
+                let found = packed::measure(&part, unpack::MOST_UNPACKED)?;
+                work = work.checked_sub(found.work).ok_or(Refusal::TooLong)?;
+                damaged |= is_group(&part) && (!found.whole || part.decoded_data().is_err());
+            }
+        }
+        Ok(Self { pdf, damaged })
+    }
+
+    pub fn pages(&self) -> usize {
+        self.pdf.pages().len()
+    }
+
+    /// Also whether it is damaged, so that a part of it is missing.
+    fn page(&self, number: usize) -> Result<(&PdfPage<'_>, bool), Refusal> {
+        let page = self.pdf.pages().get(number).ok_or(Refusal::NoPage)?;
+        let (width, height) = page.render_dimensions();
+        let unit = unit(page).ok_or(Refusal::PageSize)?;
+        let fits = |n: f32| [n, n * unit].iter().all(|n| (1.0..=LONGEST).contains(n));
+        if !fits(width) || !fits(height) {
+            return Err(Refusal::PageSize);
+        }
+        let damaged = work::check(page).map_err(|_| Refusal::TooMuch)?;
+        Ok((page, damaged || self.damaged))
+    }
+
+    /// All that a person sees on page `number` (from 0), or why it is no drawing that can be read.
+    pub fn read(&self, number: usize) -> Result<Page, Refusal> {
+        let (page, damaged) = self.page(number)?;
+        let (width, height) = page.render_dimensions();
+        let (width, height) = (f64::from(width), f64::from(height));
+        let font_missing = Arc::new(AtomicBool::new(false));
+        let seen = Arc::clone(&font_missing);
+        let mut out = Page::new(width, height, self.has_expressions());
+        let substitutes = out.own_letters.substitutes.clone();
+        let usual = InterpreterSettings::default();
+        let resolver = Arc::clone(&usual.font_resolver);
+        let settings = InterpreterSettings {
+            render_content: RenderContent::PAGE,
+            warning_sink: Arc::new(move |warning| {
+                if matches!(warning, InterpreterWarning::UnsupportedFont) {
+                    seen.store(true, Ordering::Relaxed);
+                }
+            }),
+            font_resolver: Arc::new(move |asked| {
+                let found = resolver(asked)?;
+                substitutes.add(&found.0);
+                Some(found)
+            }),
+            ..usual
+        };
+        let start = page.initial_transform(true).to_kurbo();
+        let area = Rect::new(0.0, 0.0, width, height);
+        let cache = InterpreterCache::new();
+        let mut context = Context::new(start, area, &cache, self.pdf.xref(), settings);
+        interpret_page(page, &mut context, &mut out);
+        out.finish();
+        (out.comments, out.comments_left) = comments::comments_of(page.raw(), start);
+        // Not before: the rules for lines and letters are for the units that the page was drawn in.
+        out.enlarge(unit(page).map_or(1.0, f64::from));
+        out.font_missing = font_missing.load(Ordering::Relaxed);
+        out.damaged = damaged;
+        if out.too_much {
+            return Err(Refusal::TooMuch);
+        }
+        if out.lines.is_empty() && out.arcs.is_empty() {
+            return Err(if out.images > 0 {
+                Refusal::Picture
+            } else {
+                Refusal::Empty
+            });
+        }
+        Ok(out)
+    }
+
+    /// The same, turned upright when it lies on its side or a little askew, and how it was turned. Views only line up on a
+    /// sheet that stands upright, and a sentence is only read from left to right.
+    pub fn read_upright(&self, number: usize) -> Result<(Page, Option<Turn>), Refusal> {
+        let mut page = self.read(number)?;
+        let turn = page.turn();
+        if let Some(turn) = turn {
+            page.turned(turn);
+        }
+        Ok((page, turn))
+    }
+
+    /// Does a layer of this file go by an expression (`VE`)? hayro 0.10 does not look at it, so
+    /// nobody can say then which texts are seen.
+    fn has_expressions(&self) -> bool {
+        let is_one = |d: &Dict<'_>| {
+            d.contains_key(VE) && d.get::<Name<'_>>(TYPE).is_some_and(|t| t.as_ref() == OCMD)
+        };
+        self.pdf
+            .objects()
+            .into_iter()
+            .any(|o| matches!(o, Object::Dict(d) if is_one(&d)))
+    }
+}

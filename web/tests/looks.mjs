@@ -201,6 +201,13 @@ await test("readings in the dark with large letters", PHONE, async (h) => {
   await h.run(`document.documentElement.style.fontSize = "200%"`);
   await sleep(200);
   await look(h, "large");
+  // One long word without a space in the name of a size.
+  await h.click("cancel");
+  await row(h, "Ø6.6 mm");
+  await h.type("name", "LOCATINGHOLEFORTHEALIGNMENTPIN");
+  await add(h);
+  assert.match(await h.text("list"), /LOCATINGHOLEFORTHEALIGNMENTPIN/);
+  await fits(h, "large, a long name");
 });
 
 await test("readings with keys only", {}, async (h) => {
@@ -228,7 +235,7 @@ await test("readings with keys only", {}, async (h) => {
   await h.picture("keys-doubt");
   await focus("add");
   await key("Enter");
-  await h.says("Changed 1");
+  await h.says("Confirmed 1");
   await tabTo(`e.id === "others-title"`);
   await key("Enter");
   await tabTo(`Boolean(e.closest("#others-list"))`);

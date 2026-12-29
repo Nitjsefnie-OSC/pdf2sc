@@ -3,39 +3,68 @@
 //! that it fits; when none fits or more than one, it is a question. What was taken this way is told as an assumption.
 //! Provenance: original code. The scale of the paper only says which round is meant, never how large it is.
 
+use super::alike::{by_typ, can_be_for, in_two_widths, typical};
 use super::given::{Note, Sizes};
 use super::look_thread::{EITHER, shown_as, with_size};
+use super::no_drill::{measured_drill, without_drill};
 use super::page::{Arc, P, View, circle, dist, near};
-use super::threads::{Tap, Thread};
+use super::thread_depth::{deep_told, fits_in};
+use super::threads::{Tap, Thread, drill_told};
 use super::{Given, Res, stop};
 use crate::file::Kind;
 
-/// Points: equal rounds of a view, as in places.rs.
-const EQUAL: f64 = 0.12;
+pub const PIECES: &str = "a thread whose hole is not drawn as a whole circle";
+
+pub const WHICH_ROUND: &str = "a size that fits more than one group of equal rounds";
+
+/// Points: equal rounds of a view.
+pub const EQUAL: f64 = 0.12;
 
 /// How much smaller or larger than it is a round may be drawn, as a share of it: as in measure.rs for a size with its marks.
 /// Never a length on the paper, because that is much on the part when the sheet is small.
 pub const OFF: f64 = 0.02;
 /// Points: what the numbers of the lines are rounded.
 pub const ROUNDED: f64 = 0.02;
+/// Points: how far apart two places that are one may lie, each of them rounded along x and y.
+pub const ONE_PLACE: f64 = 3.0 * ROUNDED;
+
+/// Points: how far the middle, and the radius, of the circle through three marks may be from those of their round.
+const MARKED: f64 = 1.0;
 
 /// Equal rounds of one view without a size.
-struct Open {
+pub(super) struct Open {
     view: usize,
     whole: bool,
     /// On the page.
     radius: f64,
     middles: Vec<P>,
+    /// Then TYP does not say that it is for all of them.
+    two_widths: bool,
 }
 
-/// The arc of a view that a size stands at.
+/// The arc of a view that a size stands at: the nearest one to its marks, because the two rounds of a thin wall are both near.
 pub fn own<'a>(view: &'a View, s: &Given) -> Option<&'a Arc> {
     let (centre, r) = circle(&s.points)?;
-    let fits = |a: &&Arc| dist(a.centre, centre) < 1.0 && near(a.radius, r, 1.0);
-    view.arcs.iter().find(fits)
+    let fits = |a: &&Arc| dist(a.centre, centre) < MARKED && near(a.radius, r, MARKED);
+    let off = |a: &Arc| dist(a.centre, centre) + (a.radius - r).abs();
+    let all = view.arcs.iter().filter(fits);
+    all.min_by(|a, b| off(a).total_cmp(&off(b)))
 }
 
-fn is_round(s: &Given) -> bool {
+/// Whether the marks of a size do not lie exactly on the round that it stands at, and can be those of this one too.
+pub fn can_mean(view: &View, s: &Given, other: &Arc) -> bool {
+    let off = |a: &Arc| {
+        let each = s
+            .points
+            .iter()
+            .map(|p| (dist(*p, a.centre) - a.radius).abs());
+        each.fold(0.0, f64::max)
+    };
+    // As far as `own` takes a mark, by the middle and by the radius.
+    off(other) < 2.0 * MARKED && own(view, s).is_some_and(|its| off(its) > ONE_PLACE)
+}
+
+pub fn is_round(s: &Given) -> bool {
     matches!(s.kind, Kind::Diameter | Kind::Radius)
 }
 
@@ -51,18 +80,18 @@ pub fn equal(view: &View, like: &Arc, free: impl Fn(&Arc) -> bool) -> Vec<P> {
     out
 }
 
-fn open_rounds(views: &[View], sizes: &[Given]) -> Vec<Open> {
+pub(super) fn open_rounds(views: &[View], sizes: &[Given]) -> Vec<Open> {
     let mut out: Vec<Open> = Vec::new();
     for (i, v) in views.iter().enumerate() {
-        let given: Vec<(&Arc, bool)> = sizes
+        let given: Vec<(&Arc, u32)> = sizes
             .iter()
             .filter(|s| is_round(s))
-            .filter_map(|s| Some((own(v, s)?, s.count > 1)))
+            .filter_map(|s| Some((own(v, s)?, s.count)))
             .collect();
         let free = |a: &Arc| {
-            given.iter().all(|(g, more)| {
-                let same = near(g.radius, a.radius, EQUAL);
-                g.id != a.id && !(same && (*more || dist(g.centre, a.centre) < 0.3))
+            given.iter().all(|(g, count)| {
+                let same = can_be_for(v, g, *count, a);
+                g.id != a.id && !(same && (*count > 1 || dist(g.centre, a.centre) < 0.3))
             })
         };
         for a in v.arcs.iter().filter(|a| free(a)) {
@@ -74,6 +103,7 @@ fn open_rounds(views: &[View], sizes: &[Given]) -> Vec<Open> {
                     whole: a.whole(),
                     radius: a.radius,
                     middles: equal(v, a, free),
+                    two_widths: in_two_widths(v, a),
                 });
             }
         }
@@ -82,84 +112,29 @@ fn open_rounds(views: &[View], sizes: &[Given]) -> Vec<Open> {
 }
 
 /// Three points of a round, as a mark on the drawing has them.
-fn marks(middle: P, radius: f64) -> Vec<P> {
+pub fn marks(middle: P, radius: f64) -> Vec<P> {
     let at = |t: f64| [middle[0] + radius * t.cos(), middle[1] + radius * t.sin()];
     vec![at(0.3), at(2.4), at(4.5)]
-}
-
-/// A round that has no other size than one for reference is made with that one. `turned`: diameters stand beside each other
-/// along one axis. Takes them out of those that were set aside.
-pub fn only_for_reference(sizes: &mut Sizes, turned: bool) -> Res<Vec<String>> {
-    let mut told = Vec::new();
-    for (s, usable) in std::mem::take(&mut sizes.aside) {
-        let has_other = |(c, r): (P, f64)| {
-            sizes.used.iter().filter(|o| is_round(o)).any(|o| {
-                let there = circle(&o.points).filter(|(_, own)| near(*own, r, 0.6));
-                let same = |(m, _): (P, f64)| {
-                    turned && near(m[1], c[1], 1.0) || o.count > 1 || o.typical || dist(m, c) < 1.0
-                };
-                there.is_some_and(same)
-            })
-        };
-        if !is_round(&s) || circle(&s.points).is_none_or(has_other) {
-            sizes.aside.push((s, usable));
-            continue;
-        }
-        if !usable {
-            return Err(stop("a size that nobody has confirmed", &s.name()));
-        }
-        told.push(format!(
-            "{} is for reference only, and it is taken because this round has no other size",
-            s.name()
-        ));
-        sizes.used.push(s);
-    }
-    Ok(told)
 }
 
 fn times(n: usize) -> String {
     format!("{n} {}", if n == 1 { "time" } else { "times" })
 }
 
-fn by_typ(name: &str, n: usize) -> String {
-    format!("{name} counts for {n} equal rounds of its view, because TYP stands beside it")
-}
-
-/// TYP at a round: it counts for all equal ones of its view that have no size of their own.
-fn typical(views: &[View], sizes: &mut [Given], told: &mut Vec<String>) {
-    for i in 0..sizes.len() {
-        let s = &sizes[i];
-        if !s.typical || s.count > 1 || !is_round(s) {
-            continue;
-        }
-        let Some((view, arc)) = views.iter().find_map(|v| Some((v, own(v, s)?))) else {
-            continue;
-        };
-        let others: Vec<usize> = (0..sizes.len())
-            .filter(|k| *k != i && is_round(&sizes[*k]))
-            .filter_map(|k| Some(own(view, &sizes[k])?.id))
-            .collect();
-        let n = equal(view, arc, |a| !others.contains(&a.id)).len();
-        if n > 1 {
-            told.push(by_typ(&sizes[i].name(), n));
-            sizes[i].count = n as u32;
-        }
-    }
-}
-
 /// The groups that a round of this many and of this diameter on the part can be. `slack`: how much smaller and larger the
 /// drawing may show it, as shares.
-struct Wanted {
-    whole: bool,
-    count: u32,
-    typical: bool,
+pub(super) struct Wanted {
+    pub whole: bool,
+    pub count: u32,
+    pub typical: bool,
     /// The least and the greatest radius in mm.
-    radius: [f64; 2],
+    pub radius: [f64; 2],
 }
 
-fn fitting(open: &[Open], want: &Wanted, scale: Option<f64>) -> Vec<usize> {
+pub(super) fn fitting(open: &[Open], want: &Wanted, scale: Option<f64>) -> Vec<usize> {
     let fits = |o: &Open| {
-        let many = o.middles.len() == want.count as usize || want.typical && want.count == 1;
+        let all = want.typical && want.count == 1 && !o.two_widths;
+        let many = o.middles.len() == want.count as usize || all;
         let size = scale.is_none_or(|by| {
             let slip = ROUNDED * by;
             want.radius[0] - slip <= o.radius * by && o.radius * by <= want.radius[1] + slip
@@ -169,22 +144,56 @@ fn fitting(open: &[Open], want: &Wanted, scale: Option<f64>) -> Vec<usize> {
     (0..open.len()).filter(|i| fits(&open[*i])).collect()
 }
 
-/// The hole of a note about a thread, before it has a place.
-fn tapped(note: &Note, tap: &Tap) -> Given {
-    Given {
-        size: note.size,
-        kind: Kind::Diameter,
-        value: tap.value(),
-        through: true,
-        other: None,
+/// The holes that a note about a thread is for.
+fn wanted(note: &Note, tap: &Tap) -> Wanted {
+    Wanted {
+        whole: true,
         count: note.count,
-        points: Vec::new(),
-        depth: None,
         typical: tap.typical,
-        wider: false,
+        radius: shown_as(tap),
+    }
+}
+
+/// The hole of a note about a thread, before it has a place.
+pub fn tapped(note: &Note, tap: &Tap) -> Given {
+    Given {
+        value: tap.value(),
+        through: tap.through,
+        count: note.count,
+        typical: tap.typical,
+        depth: note.depth.clone(),
         tap: Some(tap.clone()),
-        own: None,
-        general: false,
+        ..Given::new(note.size, Kind::Diameter)
+    }
+}
+
+/// The question about a thread whose hole is drawn with a gap, or in pieces that do not go on from one to the next: no size on
+/// the sheet would help there.
+fn in_pieces(
+    views: &[View],
+    open: &[Open],
+    note: &Note,
+    sizes: &[Given],
+    scale: Option<f64>,
+) -> Res<()> {
+    let Thread::Hole(tap) = &note.thread else {
+        return Ok(());
+    };
+    let fits = |whole: bool| Wanted {
+        whole,
+        count: 1,
+        typical: true,
+        radius: shown_as(tap),
+    };
+    if with_size(sizes, note, tap).is_some() || !fitting(open, &fits(true), scale).is_empty() {
+        return Ok(());
+    }
+    match fitting(open, &fits(false), scale).first() {
+        Some(i) if scale.is_some() => {
+            let about = format!("{{{}}}, in {}", note.size, views[open[*i].view].called());
+            Err(stop(PIECES, &about))
+        }
+        _ => Ok(()),
     }
 }
 
@@ -196,19 +205,17 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
     typical(views, &mut out, &mut told);
     let open = open_rounds(views, &out);
     let mut taken: Vec<(usize, usize)> = Vec::new();
-    let mut take = |size: usize, name: String, many: usize, found: &[usize], none: &str| {
-        let more = "a size that fits more than one group of equal rounds";
-        match found {
-            [one] => match taken.iter().find(|t| t.0 == *one) {
-                Some((_, other)) => Err(stop(more, &format!("{{{other}}} and {name}"))),
-                None => {
-                    taken.push((*one, size));
-                    Ok(*one)
-                }
-            },
-            [] => Err(stop(none, &format!("{name}, {}", times(many)))),
-            _ => Err(stop(more, &format!("{name}, {}", times(many)))),
-        }
+    let mut take = |size: usize, name: String, many: usize, found: &[usize], none: &str| match found
+    {
+        [one] => match taken.iter().find(|t| t.0 == *one) {
+            Some((_, other)) => Err(stop(WHICH_ROUND, &format!("{{{other}}} and {name}"))),
+            None => {
+                taken.push((*one, size));
+                Ok(*one)
+            }
+        },
+        [] => Err(stop(none, &format!("{name}, {}", times(many)))),
+        _ => Err(stop(WHICH_ROUND, &format!("{name}, {}", times(many)))),
     };
     for s in out
         .iter_mut()
@@ -232,30 +239,45 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
             s.name()
         ));
     }
-    // A thread at holes that have their size, or on a part without holes, stays a note.
-    if !open.iter().any(|o| o.whole) {
-        return Ok((out, told));
-    }
     for note in &sizes.threads {
+        in_pieces(views, &open, note, &out, scale)?;
+        if let Thread::NoDrill(tap) = &note.thread
+            && let Some(text) = measured_drill(views, note, tap, &mut out)?
+        {
+            told.extend(text);
+            continue;
+        }
+        // A thread at holes that have their size, or on a part without holes, stays a note.
+        if !open.iter().any(|o| o.whole) {
+            if let Thread::Hole(tap) = &note.thread
+                && let Some(s) = with_size(&out, note, tap)
+            {
+                fits_in(note, s)?;
+            }
+            continue;
+        }
         let name = format!("{{{}}}", note.size);
         let tap = match &note.thread {
             Thread::Outside => continue,
             Thread::Open(rule, word) => return Err(stop(rule, &format!("{word}, {name}"))),
+            Thread::NoDrill(tap) => {
+                let its = fitting(&open, &wanted(note, tap), scale);
+                let alone = its.len() == 1 && with_size(&out, note, tap).is_none();
+                let one = its.first().filter(|_| alone).map(|i| &open[*i]);
+                let one = one.map(|o| (o.view, o.middles[0], o.radius));
+                return Err(without_drill(views, note, tap, one, scale));
+            }
             Thread::Hole(tap) => tap,
         };
         if !note.confirmed {
             return Err(stop("a size that nobody has confirmed", &name));
         }
         let mut hole = tapped(note, tap);
-        let want = Wanted {
-            whole: true,
-            count: note.count,
-            typical: tap.typical,
-            radius: shown_as(tap),
-        };
-        let found = fitting(&open, &want, scale);
+        hole.noted = sizes.noted && hole.depth.is_none();
+        let found = fitting(&open, &wanted(note, tap), scale);
         if let Some(s) = with_size(&out, note, tap) {
             if found.is_empty() {
+                fits_in(note, s)?;
                 continue; // The note is the one of that hole.
             }
             return Err(stop(EITHER, &format!("{name}, {}", s.name())));
@@ -274,15 +296,8 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
         if hole.count > note.count {
             told.push(by_typ(&hole.name(), hole.count as usize));
         }
-        if tap.assumed {
-            told.push(format!(
-                "the drill of the thread {}, {}: the drawing does not say it, and {} {} is the usual one for 75 % of the thread, from two public tables",
-                tap.name,
-                hole.name(),
-                tap.text,
-                tap.unit.sign()
-            ));
-        }
+        told.extend(drill_told(tap, &hole));
+        told.extend(deep_told(note, &hole));
         out.push(hole);
     }
     Ok((out, told))
@@ -300,6 +315,7 @@ mod tests {
             from: 0.0,
             sweep: TAU,
             id: 0,
+            other: None,
         }
     }
 
@@ -309,19 +325,10 @@ mod tests {
 
     fn hole(size: usize, value: f64, count: u32) -> Given {
         Given {
-            size,
-            kind: Kind::Diameter,
             value,
             through: true,
-            other: None,
             count,
-            points: Vec::new(),
-            depth: None,
-            typical: false,
-            wider: false,
-            tap: None,
-            own: None,
-            general: false,
+            ..Given::new(size, Kind::Diameter)
         }
     }
 

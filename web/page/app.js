@@ -8,15 +8,22 @@ import { giveUnit } from "./filled-in.js";
 import { carryGeneral } from "./general.js";
 import { pointAt, startGuide } from "./guide.js";
 import { choose, openNext, showStep2, startMark, startOther, stopMark } from "./mark.js";
+import { showLegend } from "./legend.js";
 import { moveMark } from "./move.js";
-import { onOther, QUESTION } from "./other-drawing.js";
+import { isBelow, isClosed, openSteps, startMake, startPart } from "./make.js";
+import { onOther } from "./other-drawing.js";
+import { join } from "./joined.js";
+import { startLayout } from "./layout.js";
 import { propose, showReading, startProposals } from "./proposals.js";
-import { showSave, startSave } from "./save.js";
+import { startSave } from "./save.js";
 import { startAgain } from "./scan-again.js";
 import { leaveScan, orScan, startScan } from "./scan-page.js";
 import { showScale, startScale, stopScale } from "./scale.js";
+import { chooseFlat, isAnswered, isFlat, leaveFlat, showFlat, showWay, startFlat } from "./flat-page.js";
+import { showLast, startForPart } from "./for-part.js";
 import schemas from "./schema.js";
 import { Stage } from "./stage.js";
+import { sayMoved, sayStep } from "./step-words.js";
 import { carryTitle } from "./title-block.js";
 import { $, app, ask, goToView, hasMarks, isChanged, isTyped, mayLeave, newWork, onPoints, say, stopTask } from "./work.js";
 import { unpack } from "./with-picture.js";
@@ -27,17 +34,8 @@ let waiting = null; // a saved work that waits for its drawing
 let opened = null; // {file, info, number}: what the worker has open
 let job = 0; // counts what the person opens: an answer to an older one changes nothing
 
-const WHAT = {
-  1: "Turn the drawing upright, then set the scale.",
-  look: "Press a size to look at it.",
-  read: "The page has read this drawing. Look at the unit and the scale, then at each size.",
-  moved: "Your saved work is on another drawing now, and none of its sizes is confirmed for it. Look first at what has changed, and at the unit and the scale.",
-  picture: "The page cannot read the numbers in a picture: you mark each size and type its number, and the page measures whether it fits the drawing.",
-  2: "Choose what you want to mark.",
-  3: "Save your work.",
-};
-
 function step(n, focus = true) {
+  leaveFlat();
   stopTask();
   choose(null);
   app.step = n;
@@ -46,14 +44,13 @@ function step(n, focus = true) {
     if (Number(b.dataset.step) === n) b.setAttribute("aria-current", "step");
     else b.removeAttribute("aria-current");
   }
-  ({ 1: showScale, 2: showStep2, 3: showSave })[n]();
-  const { dimensions } = app.work;
-  const proposals = dimensions.some((d) => d.read_by.who === "reader" && !d.confirmed);
-  const look = n === 2 && dimensions.some((d) => !d.confirmed);
-  say(look ? WHAT.look : proposals && n === 1 ? (app.reading?.moved ? WHAT.moved : WHAT.read) : n === 1 && app.work.drawing.kind !== "pdf" ? WHAT.picture : WHAT[n]);
+  ({ 1: showScale, 2: showStep2, 3: showLast })[n]();
+  sayStep(n);
   if (focus) {
-    $(`title-${n}`).focus({ preventScroll: true });
-    scrollTo(0, 0);
+    $(isClosed() ? "make-title" : `title-${n}`).focus({ preventScroll: true });
+    // The part stands above the steps (make.js): who goes to a step sees the step.
+    if (isBelow()) $(`title-${n}`).scrollIntoView({ block: "start" });
+    else scrollTo(0, 0);
   }
 }
 
@@ -85,6 +82,10 @@ function putAway() {
 function screen(working) {
   $("start").hidden = working;
   $("work").hidden = !working;
+  if (!working) {
+    leaveFlat(true);
+    showWay("open");
+  }
   document.querySelector("main").classList.toggle("working", working);
 }
 
@@ -140,7 +141,9 @@ function onStage() {
 // `saved`: the work as it is in a file, or as it is when nothing is done yet (`untouched`). `given`: a saved work had no
 // unit and has got one, so the person sees that first.
 function show(file, page, work, saved, untouched, given = false) {
+  const { result } = app;
   busy(false);
+  leaveFlat(true); // before there is another work: the list is that of the drawing before
   if (app.work) stopTask();
   Object.assign(app, { file, work, saved, untouched: untouched ? saved : null });
   onStage();
@@ -153,24 +156,13 @@ function show(file, page, work, saved, untouched, given = false) {
   $("pages").hidden = of < 2;
   $("page").replaceChildren(...Array.from({ length: of }, (_, i) => new Option(`${i + 1} of ${of}`, i + 1, false, i + 1 === number)));
   app.stage.show(page, work);
+  // A flat outline has its own list; every other drawing is a part to save, with the steps by hand below it.
+  startPart(untouched && !given && !app.reading?.moved);
+  if (untouched && result?.flat?.state === "outline") return showFlat(result.flat);
   step(work.dimensions.length && !app.reading?.first && !app.reading?.moved && !given ? 2 : 1);
-  if (app.reading?.moved) say(WHAT.moved);
-}
-
-// A work and a drawing belong together when the drawing's hash is the same. Otherwise the person decides. Returns
-// "same", "other" (the person wants it on this one), or null. The work itself stays as it is.
-async function join(work, info, page, { inside, sum }) {
-  const { drawing } = work;
-  const { width, height, unit, of } = drawing.page;
-  // The picture in a saved work is not the person's file byte by byte, and has a hash of its own (#36).
-  const same = (sum ?? drawing.sha256) === info.sha256;
-  if (!same && inside) throw new Error("Your saved work is damaged: the picture in it is not the one that its marks were made on.");
-  if (unit !== page.unit || Math.abs(width - page.width) > 1 || Math.abs(height - page.height) > 1 || (same && (of !== info.pages || drawing.kind !== info.kind))) {
-    throw new Error(same ? "Your saved work is damaged: it names this drawing, but another page size, unit or number of pages. Its marks cannot be trusted."
-      : "This is not the drawing that your work was made on: its page has another size. Drop the right drawing.");
-  }
-  if (same) return "same";
-  return (await ask(QUESTION, "Use it anyway")) ? "other" : null;
+  scrollTo(0, 0);
+  if (isClosed()) say("Press a number to change it.");
+  return sayMoved();
 }
 
 async function openDrawing(file, work) {
@@ -218,7 +210,9 @@ async function openDrawing(file, work) {
   }
 }
 
-const mayReplace = async () => !(isChanged() || isTyped()) || ask("Your work is not saved. Open something else and lose it?", "Yes, lose it");
+const mayReplace = async () => !(isChanged() || isTyped()) || (isAnswered() && !isChanged()
+  ? ask("Your answers in the list are in no file. Open something else and lose them?", "Yes, lose them")
+  : ask("Your work is not saved. Open something else and lose it?", "Yes, lose it"));
 
 async function openFiles(list, pasted = false) {
   if (!ready || !list.length) return;
@@ -235,7 +229,7 @@ async function openFiles(list, pasted = false) {
     const { work: held, file, problems } = await unpack(works[0].blob);
     if (problems) return say(`${works[0].name} is no work of this page that can be opened:\n${problems.slice(0, 5).join("\n")}`, true);
     work = held;
-    if (!drawings.length) drawings.push(file);
+    if (!drawings.length) drawings.push({ ...file, stem: works[0].name.replace(/( ?\(\d+\))?(\.pdf2sc-work)?( ?\(\d+\))?\.json$/, "") });
   } else if (works.length) {
     const { file, problems } = works[0].blob.size > MAX_BYTES ? { problems: ["the file: is too large"] } : read(new Uint8Array(await works[0].blob.arrayBuffer()), schemas);
     if (problems) return say(`${works[0].name} is no work of this page that can be opened:\n${problems.slice(0, 5).join("\n")}`, true);
@@ -303,34 +297,20 @@ function start() {
     ...onPoints,
     pick: choosePlace,
     cancel() {
+      if (isFlat()) chooseFlat(null);
       if (app.step === 1) stopScale();
       if (app.step === 2 && app.stage.moving) moveMark(false);
       else if (app.step === 2) stopMark();
     },
     detail,
     point: pointAt,
+    signs: (now) => showLegend({ ...now, step: app.step }),
   });
   $("one-back").onclick = () => {
     onPoints.back();
     goToView();
   };
-  // On a narrow page the drawing stays on top when 34 lines of letters have room there, and nothing
-  // scrolls to a place under it. A media query does not know how large the letters are now.
-  const root = document.documentElement;
-  const stage = document.querySelector(".stage");
-  const layout = () => {
-    const letters = parseFloat(getComputedStyle(root).fontSize);
-    const narrow = !matchMedia("(min-width: 62rem)").matches;
-    const room = innerHeight >= 34 * letters;
-    root.classList.toggle("over", narrow && room);
-    root.classList.toggle("tight", narrow && !room);
-    root.style.scrollPaddingTop = narrow && room ? `${stage.offsetHeight + 8}px` : "";
-  };
-  new ResizeObserver(layout).observe(stage);
-  addEventListener("resize", layout);
-  $("zoom-in").onclick = () => app.stage.zoomBy(1.5);
-  $("zoom-out").onclick = () => app.stage.zoomBy(1 / 1.5);
-  $("zoom-fit").onclick = () => app.stage.fit();
+  startLayout();
   for (const b of document.querySelectorAll("[data-step]")) b.onclick = () => go(Number(b.dataset.step));
   $("to-2").onclick = () => go(2);
   $("to-3").onclick = () => go(3);
@@ -351,11 +331,14 @@ function start() {
       onStage();
       if (app.step === 1) showScale();
       if (app.step === 2) showStep2();
-      if (app.step === 3) showSave();
+      if (app.step === 3) showLast();
     },
   }));
   startMark();
-  startSave();
+  startSave(async (id) => {
+    await choosePlace(id);
+    $("place").focus({ preventScroll: true });
+  });
   startProposals({
     scale: showScale,
     list: showStep2,
@@ -367,6 +350,12 @@ function start() {
     },
     take: startOther,
   });
+  startFlat(async () => {
+    if (await mayLeave()) step(1);
+  });
+  startForPart();
+  startMake();
+  showWay("open");
   startOpening();
   addEventListener("beforeunload", (e) => {
     if (isChanged() || isTyped()) e.preventDefault();
@@ -375,11 +364,13 @@ function start() {
 
 // A press on a mark, in any step, opens the dimension in step 2.
 async function choosePlace(id) {
+  if (isFlat()) return chooseFlat(id);
   if (!(await mayLeave())) return;
   if (!id) {
     if (app.step === 2) choose(null);
     return;
   }
+  openSteps();
   if (app.step !== 2) step(2, false);
   choose(id);
 }

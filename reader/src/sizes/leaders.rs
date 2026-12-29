@@ -1,0 +1,162 @@
+//! Circles, and the lines that lead from them to a text.
+//! Provenance: port of `leaderOf`, `circlesOf`, `circleAt`, `onArc` and `onCircle` in `web/page/read-lines.js`, of this
+//! repository.
+
+use super::arrows::{Arrow, far_end};
+use super::geometry::{along, around, back, cross, dot, minus, unit};
+use super::ground::Ground;
+use super::near::Near;
+use super::pairs::drawn;
+use crate::shapes::{Point, distance};
+use std::collections::HashSet;
+use std::f64::consts::TAU;
+
+/// Arcs with the same middle and radius, whole or in parts.
+pub struct Circle {
+    pub centre: Point,
+    pub radius: f64,
+    pub sweep: f64,
+    pub dash: bool,
+    pub arcs: Vec<usize>,
+}
+
+/// `not`: arcs that are left out.
+pub fn circles_of(ground: &Ground, not: &HashSet<usize>) -> Vec<Circle> {
+    let mut near = Near::new(&ground.work);
+    let mut out: Vec<Circle> = Vec::new();
+    let arcs = ground.arcs.iter().enumerate();
+    for (i, a) in arcs.filter(|(i, _)| !not.contains(i)) {
+        let here = near.within(around(a.centre, 0.4)).into_iter();
+        let same = here
+            .into_iter()
+            .find(|c: &usize| (out[*c].radius - a.radius).abs() < 0.3 && out[*c].dash == a.dash);
+        if let Some(c) = same {
+            out[c].sweep = (out[c].sweep + a.sweep).min(TAU);
+            out[c].arcs.push(i);
+            continue;
+        }
+        near.at(out.len(), a.centre);
+        out.push(Circle {
+            centre: a.centre,
+            radius: a.radius,
+            sweep: a.sweep,
+            dash: a.dash,
+            arcs: vec![i],
+        });
+    }
+    out
+}
+
+/// An arc may be continued by a thin line for its arrow, so a tip up to a third beyond its ends counts.
+fn on_arc(ground: &Ground, tip: Point, c: &Circle) -> bool {
+    c.sweep > 4.0
+        || c.arcs.iter().any(|i| {
+            let a = &ground.arcs[*i];
+            let at = (tip[1] - c.centre[1]).atan2(tip[0] - c.centre[0]);
+            let on = (at - a.from).rem_euclid(TAU);
+            on < a.sweep * 1.34 || on > TAU - a.sweep * 0.34
+        })
+}
+
+/// The circle that an arrow points at, straight to or from its middle.
+pub fn circle_at(ground: &Ground, arrow: &Arrow, circles: &[Circle]) -> Option<usize> {
+    let mut best: Option<(f64, usize)> = None;
+    for (i, c) in circles.iter().enumerate() {
+        let off = (distance(arrow.tip, c.centre) - c.radius).abs();
+        if off > (0.02 * c.radius).max(0.8) || c.radius < 0.8 {
+            continue;
+        }
+        let slip = cross(arrow.way, unit(minus(arrow.tip, c.centre))).abs();
+        let score = off + 5.0 * slip;
+        if slip < 0.12 && best.is_none_or(|b| score < b.0) && on_arc(ground, arrow.tip, c) {
+            best = Some((score, i));
+        }
+    }
+    best.map(|b| b.1)
+}
+
+/// The lines from an arrow to its words: the one behind it, and the one that goes on over its tip, as from the middle of a
+/// round over the arrow to the number.
+pub fn leaders_of(ground: &Ground, ends: &Near<usize>, arrow: &Arrow) -> Vec<Vec<Point>> {
+    let over = Arrow {
+        way: back(arrow.way),
+        long: 0.0,
+        ..*arrow
+    };
+    [(arrow, false), (&over, true)]
+        .into_iter()
+        .filter_map(|(a, over)| leader_of(ground, ends, a, over))
+        .collect()
+}
+
+/// Points from the tip to the free end, at most five.
+fn leader_of(ground: &Ground, ends: &Near<usize>, a: &Arrow, over: bool) -> Option<Vec<Point>> {
+    let mut path = vec![a.tip];
+    let way = back(a.way);
+    let far = drawn(ground, a.tip, way, -0.5, 1500.0)
+        .into_iter()
+        .find(|[u, v]| *u < a.long + 1.5 && *v > a.long + 0.5);
+    let mut gone = HashSet::new();
+    match far {
+        Some([_, v]) => path.push(along(a.tip, way, v)),
+        None if over => return None,
+        None => {
+            // An arrow that does not lie exactly on its line.
+            let here = ends.within(around(a.tip, 1.0)).into_iter();
+            let (line, end) = here
+                .map(|l| (l, far_end(ground.lines[l].ends, a.tip)))
+                .find(|(_, p)| {
+                    distance(*p, a.tip) > 1.3 * a.long && dot(way, unit(minus(*p, a.tip))) > 0.94
+                })?;
+            gone.insert(line);
+            path.push(end);
+        }
+    }
+    for _ in 0..3 {
+        let (last, before) = (path[path.len() - 1], path[path.len() - 2]);
+        let way = unit(minus(last, before));
+        let mut next = Vec::new();
+        for l in ends.within(around(last, 0.6)) {
+            if !gone.insert(l) {
+                continue;
+            }
+            let p = far_end(ground.lines[l].ends, last);
+            let on = unit(minus(p, last));
+            if distance(p, last) > 1.0 && dot(way, on) > -0.8 && cross(way, on).abs() > 0.02 {
+                next.push(p);
+            }
+        }
+        let [one] = next[..] else { break };
+        path.push(one);
+    }
+    Some(path)
+}
+
+/// Three points on a circle that are on the page, the first one near `at`; those of an arc on the arc.
+pub fn on_circle(ground: &Ground, c: &Circle, at: Point) -> Vec<Point> {
+    let point = |a: f64| {
+        [
+            c.centre[0] + c.radius * a.cos(),
+            c.centre[1] + c.radius * a.sin(),
+        ]
+    };
+    let arcs = c.arcs.iter().map(|i| &ground.arcs[*i]);
+    if c.sweep < 6.0
+        && let Some(longest) = arcs.max_by(|a, b| a.sweep.total_cmp(&b.sweep))
+    {
+        return [0.0, 0.5, 1.0]
+            .map(|t| point(longest.from + t * longest.sweep))
+            .to_vec();
+    }
+    let first = (at[1] - c.centre[1]).atan2(at[0] - c.centre[0]);
+    let fine: Vec<Point> = (0..36)
+        .map(|i| point(first + f64::from(i) * TAU / 36.0))
+        .filter(|p| ground.is_on(*p))
+        .collect();
+    if fine.len() < 3 {
+        return Vec::new();
+    }
+    [0, fine.len() / 3, 2 * fine.len() / 3]
+        .map(|i| fine[i])
+        .to_vec()
+}

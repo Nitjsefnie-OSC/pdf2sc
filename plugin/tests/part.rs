@@ -90,8 +90,18 @@ fn a_refusal_names_the_size_and_what_to_do() {
             "a size without a number (length_1",
         ),
         (
-            |f| f["dimensions"][3]["words"] = json!(null),
-            "neither THRU nor has a depth (diameter_2 (Ø5.5 mm)). How deep is it?",
+            |f| {
+                f["dimensions"][3]["words"] = json!(null);
+                // Its hidden walls end inside of the plate: with whole ones the sheet shows that it goes through.
+                let all = f["drawing"]["lines"].as_array_mut().unwrap();
+                let hidden = all.iter_mut().find(|l| l["dash"] == "dash").unwrap();
+                for line in hidden["lines"].as_array_mut().unwrap() {
+                    if line[0].as_f64().unwrap() > 700.0 {
+                        line[3] = json!(130.0);
+                    }
+                }
+            },
+            "neither THRU nor has a depth (diameter_2 (Ø5.5 mm); a line in the view from above ends inside the part there). Does it go through, or how deep is it?",
         ),
         (
             |f| f["dimensions"][9]["belongs_to"] = json!(null),
@@ -236,7 +246,7 @@ fn a_line_inside_of_a_view_is_never_passed_over_without_a_word() {
     assert!(text.starts_with("The part cannot be built: "), "{text}");
     // In another width it could be a leader, or an edge of another program.
     let text = one_more_line(0.5);
-    let words = "Not built: 1 line inside of the front view, in another width than its edges (if it is an edge, this is not the whole part).";
+    let words = "; 1 line inside of the front view, in another width than its edges (if it is an edge, this is not the whole part).";
     assert!(
         text.starts_with("Will be built") && text.contains(words),
         "{text}"

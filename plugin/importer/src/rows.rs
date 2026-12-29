@@ -176,6 +176,13 @@ fn one_left(text: &str) -> String {
     large(text)
 }
 
+/// A size that is drawn in another one (scale.rs), without the second half when both have no room. Under Details it is whole.
+fn drawn_otherwise(text: &str) -> &str {
+    let first = text.strip_suffix(", and its number counts");
+    let is_long = "Assumed: ".len() + text.chars().count() > ROW;
+    first.filter(|_| is_long).unwrap_or(text)
+}
+
 /// What the drawing does not say. None when a question about the size says it already.
 pub fn assumed(text: &str, params: &Params) -> Option<String> {
     let drill = text.strip_prefix("the drill of the thread ");
@@ -201,7 +208,7 @@ pub fn assumed(text: &str, params: &Params) -> Option<String> {
     } else if let Some((size, _)) = text.split_once(" is both lengths of the chamfer ") {
         format!("{size} is both lengths of a chamfer")
     } else {
-        text.into()
+        drawn_otherwise(text).into()
     };
     Some(format!("Assumed: {row}"))
 }
@@ -245,6 +252,16 @@ mod tests {
         ] {
             assert!(of(Topic::Notes, text).is_empty(), "{text}");
         }
+    }
+
+    #[test]
+    fn a_size_that_is_drawn_in_another_one_fits_into_a_row() {
+        let one = "\u{d8}5 mm is drawn 5.4 mm wide";
+        let whole = format!("{one}, and its number counts");
+        assert_eq!(drawn_otherwise(&whole), whole);
+        let many = format!("one of the rounds of {one}");
+        let whole = format!("{many}, and its number counts");
+        assert_eq!(drawn_otherwise(&whole), many);
     }
 
     /// The text is that of the builder (one_plate.rs).

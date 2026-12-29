@@ -212,6 +212,8 @@ mod tests {
             "The scale fits",
         ];
         assert_eq!(thoughts(long, 68), is);
+        let wide = "all lines of this sheet are equally wide; a line of a size can be taken for an edge; <12> in the front view";
+        assert_eq!(thoughts(wide, 68).len(), 3);
         assert!(thoughts("", 68).is_empty());
         let rows = behind_words("Look here: ", "a step. It is there", 68);
         assert_eq!(rows, ["Look here: A step", "It is there"]);

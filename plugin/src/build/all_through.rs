@@ -22,7 +22,7 @@ fn words(text: &str) -> Vec<String> {
 }
 
 /// Such as the one before a note: `2. ALL HOLES THROUGH`.
-fn is_number(word: &String) -> bool {
+fn is_number(word: &str) -> bool {
     word.chars().all(|c| c.is_ascii_digit())
 }
 
@@ -39,7 +39,7 @@ fn behind_unless(words: &[String]) -> Option<&[String]> {
 /// Whether the whole text is such a note, also with its number: `2. ALL HOLES THROUGH`.
 pub fn says_all_through(text: &str) -> bool {
     let words = words(text);
-    let from = usize::from(words.first().is_some_and(is_number));
+    let from = usize::from(words.first().is_some_and(|w| is_number(w)));
     let rest = &words[from..];
     let [all, holes, rest @ ..] = behind_unless(rest).unwrap_or(rest) else {
         return false;
@@ -55,7 +55,7 @@ pub fn says_all_through(text: &str) -> bool {
 /// `beside`: these are the words beside a size. The reader joins them from several texts, so the exception can stand anywhere.
 fn takes_out(text: &str, beside: bool) -> bool {
     let words = words(text);
-    let from = usize::from(words.first().is_some_and(is_number));
+    let from = usize::from(words.first().is_some_and(|w| is_number(w)));
     let last = if beside { words.len() } else { from + 1 };
     let begins = |i: usize| {
         let rest = &words[i..];

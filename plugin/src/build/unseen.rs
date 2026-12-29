@@ -109,6 +109,14 @@ pub fn unseen_bore<'a>(
     Ok(Some((given, Some(taken(given)))))
 }
 
+/// Whether this view has another circle about the middle of a hole, that is no thread of it.
+pub fn has_step(v: &View, round: &Round, given: &Given) -> bool {
+    let walls = reach(round.arc.radius, Some(given));
+    let own = |c: &Arc| walls[0] - NEAR < c.radius && c.radius < walls[1] + NEAR;
+    let other = |c: &Arc| c.whole() && !own(c) && dist(c.centre, round.arc.centre) < 1.0;
+    v.arcs.iter().chain(&v.dashed_arcs).any(other)
+}
+
 /// What is taken for a hole of a plate or a block that no other view shows for sure, or the question that is left.
 /// `hatched`: the view that is a section. A note of the sheet that all holes go through answers where the drawing is silent,
 /// and not where it shows something else, such as a floor.

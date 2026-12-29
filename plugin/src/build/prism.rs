@@ -17,8 +17,8 @@ use super::places::{Round, Solver};
 use super::sheet::Section;
 use super::sides::{READ, roles, runs, toward};
 use super::steps::{Cut, How, Script};
-use super::unseen::not_cut;
-use super::walls::{NEAR, reach, through};
+use super::unseen::{has_step, not_cut};
+use super::walls::through;
 use super::windows::{goes_through, stands_up, windows_of};
 use super::{Depth, Draft, Given, Res, stop};
 use std::collections::BTreeSet;
@@ -338,15 +338,6 @@ impl Prism<'_> {
         Ok(())
     }
 
-    /// Whether the only view has another circle about the same middle. Both cannot go through, whatever a note says.
-    fn has_step(&self, view: usize, round: &Round) -> bool {
-        let (v, arc) = (&self.solver.views[view], &round.arc);
-        let walls = reach(arc.radius, Some(&self.solver.sizes[round.given]));
-        let own = |r: f64| walls[0] - NEAR < r && r < walls[1] + NEAR;
-        let other = |c: &Arc| c.whole() && !own(c.radius) && dist(c.centre, arc.centre) < 1.0;
-        self.thick.is_some() && v.arcs.iter().chain(&v.dashed_arcs).any(other)
-    }
-
     /// From where to where a hole goes.
     fn bore(
         &self,
@@ -369,7 +360,9 @@ impl Prism<'_> {
                 Some(_) => taken_through(given),
                 None => through(&self.solver, &self.loops, self.hatched, view, round)?,
             };
-            draft.takes(given.noted && !self.has_step(view, round), told);
+            // On the only view two circles about one middle are a step: both cannot go through, whatever a note says.
+            let step = self.thick.is_some() && has_step(&self.solver.views[view], round, given);
+            draft.takes(given.noted && !step, told);
         }
         self.has_inner(view, round)?;
         if is_through && given.depth.is_some() {

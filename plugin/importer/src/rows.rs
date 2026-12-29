@@ -16,6 +16,10 @@ pub fn behind(topic: Topic) -> (&'static str, &'static str) {
         Topic::General => ("general", "No size has this tolerance."),
         Topic::Tolerances => ("tolerances", "No size has it, and one may need it."),
         Topic::NoNumber => ("no_number", "Look on the drawing which size it is."),
+        Topic::Drawn => (
+            "drawn",
+            "These letters are lines or shapes in the PDF, and only texts are read here. They can be a size, a note or the unit: compare the drawing. Or save the PDF again so that its texts stay text, when the CAD program can do that.",
+        ),
         Topic::Unseen => (
             "unseen",
             "They are invisible, very small, very large, cut away or far outside of the page.",
@@ -60,6 +64,12 @@ pub fn of_topic(aside: &Aside) -> Vec<String> {
         }
         Topic::Tolerances => format!("The tolerance \"{text}\": which size is it for?"),
         Topic::NoNumber => format!("A size may be missing: a line of {text} has no number"),
+        Topic::Drawn if text == "1" => {
+            "Not read: letters drawn as lines, in 1 place. Look at the sheet".into()
+        }
+        Topic::Drawn => {
+            format!("Not read: letters drawn as lines, in {text} places. Look at the sheet")
+        }
         Topic::Unseen if text == "1" => "1 text that nobody can see: compare the sizes".into(),
         Topic::Unseen => format!("{text} texts that nobody can see: compare the sizes"),
         Topic::Hidden => format!("Does the drawing show \"{text}\"? The PDF may hide it"),

@@ -70,6 +70,7 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::NoValue(_) => "its number is not clear",
         Doubt::OneLimit(_) => "is 0 its other limit?",
         Doubt::Strange => "a letter of it cannot be read",
+        Doubt::DrawnText => "what is drawn beside it was not read",
         Doubt::OddSign => "what sign stands before it?",
         Doubt::CrossedBar => "is it a fraction?",
         Doubt::TwoSigns | Doubt::NoSign => "is it a diameter or a radius?",

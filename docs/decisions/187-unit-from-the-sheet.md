@@ -37,9 +37,19 @@ A wrong unit makes a part 25.4 times too large or too small. So when a drawing d
 
 1. **A scan or a photo:** one picture covers more than half of the page, also with a frame drawn around it.
 2. **The letters are drawn as lines** or filled shapes. The rule is the one of the page (`web/page/read-drawn.js`), now in Rust too; the JavaScript goes with the page's change to the Rust reader ([#163](https://github.com/mkinney/pdf2sc/issues/163)).
-3. **There is text, and none of it was understood.** The report shows some of the texts with a number.
+3. **The drawing is a picture among words** ([#50](https://github.com/mkinney/pdf2sc/issues/50)), as on a page of a book: the picture covers more than a tenth of the page, and no number stands at a line. The rule is the one of the page too.
+4. **The only numbers stand away from each line,** as the number of a page does, and no dimension line is drawn. Before, such a number counted as a size, and the report asked for the unit.
+5. **There is text, and none of it was understood.** The report shows some of the texts with a number.
 
 A page without any text keeps the old words.
+
+## Letters drawn as lines beside texts
+
+One real size on a sheet was enough, and nobody was told that the other letters are lines (#50). Now the report says it, with a part and without, and a size or a thread beside such letters asks for a look: they can be its tolerance or its count. No part is refused because of them, since they can be a note.
+
+A sheet with sizes has threads, teeth of gears, holes and hatching, which look a little like letters. So a word is told only when three letters or more, of one height, stand on one line that is level or upright, close together, each with more than one stroke, and not all of one form. The rule for a sheet without sizes, above, asks for less.
+
+**What it cannot see:** one or two drawn letters, such as `2X`, and rows that lie aslant.
 
 ## Dropped
 

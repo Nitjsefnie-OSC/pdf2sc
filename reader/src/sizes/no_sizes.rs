@@ -1,7 +1,9 @@
 //! Why no size was found on a sheet. It is a picture, its letters are drawn as lines, or its texts are not understood: a person has
 //! to do something else for each of them (#187).
-//! Provenance: original code; when the letters are looked for is the rule of `isDrawn` in `web/page/read-drawn.js`.
+//! Provenance: original code; when the letters are looked for, and when a picture on a part of the page is the drawing, are the
+//! rules of `isDrawn` and `isPicture` in `web/page/read-drawn.js`.
 
+use super::alone::are_alone;
 use super::drawn::letters_drawn;
 use super::letters::strange;
 use super::unsaid::shown;
@@ -10,6 +12,8 @@ use crate::Page;
 
 /// So much of the page has to be one picture: a logo is smaller.
 const PICTURE: f64 = 0.5;
+/// So much, when no number of the page stands at a line: a drawing in a book.
+const PART: f64 = 0.1;
 /// Texts: with more of them the sheet says enough by itself.
 const FEW: usize = 60;
 /// So many texts are named.
@@ -19,10 +23,14 @@ const MOST: usize = 6;
 pub enum NoSizes {
     /// A scan or a photo, perhaps with a frame drawn around it.
     Picture,
+    /// The drawing is a picture among real words.
+    PartPicture,
     /// Its numbers are strokes or filled shapes.
     Drawn,
     /// The texts that have a number, a few of them. `strange`: the file does not say which letters some of its signs are.
     NotUnderstood { texts: Vec<String>, strange: bool },
+    /// The only numbers stand away from each line, as the number of a page does: a few of them.
+    Alone { texts: Vec<String> },
     /// There is nothing on it that a size could be.
     Nothing,
 }
@@ -42,6 +50,14 @@ impl Page {
         }
         if self.texts.len() < FEW && letters_drawn(self) {
             return Some(NoSizes::Drawn);
+        }
+        let alone = !read.is_empty() && are_alone(self, sizes, &read);
+        if self.pictured > PART && (read.is_empty() || alone) {
+            return Some(NoSizes::PartPicture);
+        }
+        if alone {
+            let texts = read.iter().take(MOST).map(|s| shown(&s.text)).collect();
+            return Some(NoSizes::Alone { texts });
         }
         if !read.is_empty() {
             return None;

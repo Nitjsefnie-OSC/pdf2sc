@@ -198,6 +198,7 @@ impl Report {
 
     /// The person wants to see the sizes first.
     pub fn review(&mut self, said: &Said, params: &Params, not: &[String]) {
+        self.aside(|topic| topic == Topic::Drawn);
         self.left(not);
         self.said(said, params, None);
         self.aside(|_| true);
@@ -214,6 +215,7 @@ impl Report {
     }
 
     pub fn part(&mut self, said: &Said, built: &Built) {
+        self.aside(|topic| topic == Topic::Drawn);
         self.left(&built.not);
         self.said(said, &built.params, built.noted.as_deref());
         // SolidCraft can fill the tick in from the last drawing, so this is what to read before all else.
@@ -292,6 +294,7 @@ impl Report {
             &format!("No part: {reason}."),
             &more.join(" "),
         );
+        self.aside(|topic| topic == Topic::Drawn);
         let (mut line, mut next) = (String::new(), next);
         if let Some(against) = against {
             line = format!(" {}", against.line);
@@ -355,6 +358,19 @@ impl Report {
     }
 
     pub fn json(self) -> Value {
-        json!({"summary": short(&self.summary, LINE), "items": self.points.items()})
+        let items = self.points.items();
+        let mut line = self.summary;
+        // The row says it too. What to do next is never cut off for it.
+        if items.iter().any(|i| i["code"] == "drawn") {
+            let next = " Next: ";
+            let told = format!(" Letters that are drawn as lines were not read.{next}");
+            let with = line.replacen(next, &told, 1);
+            line = if with.chars().count() <= LINE {
+                with
+            } else {
+                line
+            };
+        }
+        json!({"summary": short(&line, LINE), "items": items})
     }
 }

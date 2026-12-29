@@ -3,6 +3,7 @@
 //! Provenance: port of `web/page/read.js` and what it uses, of this repository.
 
 mod agree;
+mod alone;
 mod angles;
 mod areas;
 mod arrows;
@@ -18,6 +19,7 @@ mod callouts;
 mod depth;
 mod doubt;
 mod drawn;
+mod drawn_words;
 mod ends;
 mod finish;
 mod further;
@@ -228,6 +230,8 @@ pub struct Sizes {
     pub title: Title,
     /// The ends of the dimension lines that have no number, or one that could not be read.
     pub bare: Vec<[Point; 2]>,
+    /// Around each word or number that is drawn as lines or shapes on a sheet with texts. Nobody has read them.
+    pub drawn: Vec<[f64; 4]>,
     /// How many texts nobody sees, or that stand far outside of the page.
     pub unseen: usize,
 }

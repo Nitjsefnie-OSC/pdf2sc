@@ -42,8 +42,8 @@ def against(known, alone, sheet):
     return out
 
 
-def lines(names, alone, sheet, old):
-    """The lines of one family. A line keeps its reason as long as its two states stay."""
+def lines(names, alone, sheet):
+    """The lines of one family. The reason is what comes out now, in the reader's own words."""
     out = []
     by = collections.OrderedDict()
     for name in names:
@@ -52,8 +52,7 @@ def lines(names, alone, sheet, old):
     why = lambda name: (alone[name].why if alone[name].state != "right" else sheet[name].why).replace(" | ", " / ")
 
     def line(title, name):
-        was = old.get(title)
-        out.append(" | ".join((title, *pair(name), was[2] if was and was[:2] == pair(name) else why(name) or "it comes out right here")))
+        out.append(" | ".join((title, *pair(name), why(name) or "it comes out right here")))
     for case, some in by.items():
         usual = collections.Counter(map(pair, some)).most_common(1)[0][0]
         if usual != RIGHT:
@@ -67,10 +66,9 @@ def lines(names, alone, sheet, old):
 def write_known(families, alone, sheet):
     """Writes the files of these families anew."""
     FOLDER.mkdir(exist_ok=True)
-    old = read_known()
     for family, cases in families.items():
         mine = {c.name for c in cases}
-        some = lines([n for n in alone if n.partition("@")[0] in mine], alone, sheet, old)
+        some = lines([n for n in alone if n.partition("@")[0] in mine], alone, sheet)
         path = FOLDER / f"{family}.txt"
         path.unlink(missing_ok=True)
         if some:

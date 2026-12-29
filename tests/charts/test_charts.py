@@ -14,7 +14,7 @@ from alphabet import ALL, FONTS, strokes  # noqa: E402
 from compare import compare, in_row, letters  # noqa: E402
 from families import FAMILIES, family, load  # noqa: E402
 from ink import FORMS, book, said  # noqa: E402
-from run import KNOWN, against, names, small  # noqa: E402
+from run import KNOWN, Row, against, names, small  # noqa: E402
 from texts import HEIGHTS, ROWS, TURNS, chart  # noqa: E402
 
 load()
@@ -161,11 +161,17 @@ class Comparison(unittest.TestCase):
 
 class Known(unittest.TestCase):
     def test_list_has_a_reason_for_each_row(self):
-        lists = json.loads(KNOWN.read_text(encoding="utf-8"))
-        self.assertEqual(sorted(lists), ["all", "small"])
+        lists = {part: json.loads(path.read_text(encoding="utf-8")) for part, path in KNOWN.items()}
         for part, rows in lists.items():
             for name, row in rows.items():
                 self.assertTrue(row["is"] and row["why"], (part, name))
+
+    def test_a_font_that_comes_out_otherwise_has_one_row(self):
+        row = lambda font, high, state: Row("A", font, "text", high, "level", "x", 1, "1/2", "1/2", state, "", False, None, [])
+        rows = [row(font, high, "marked" if font == "strokes, typewriter" else "right") for font in ("strokes, sans", "strokes, serif", "strokes, typewriter") for high in (2, 3)]
+        self.assertEqual(small(names(rows)), {"A/1 1/2 (strokes, typewriter)": "marked"})
+        rows += [row("strokes, typewriter", 4, "right")]
+        self.assertEqual(small(names(rows)), {"A/1 1/2 (strokes, typewriter)": "marked (2 of 3); right (1 of 3)"})
 
     def test_worse_and_better_both_show(self):
         known = {"a": {"is": "missed", "why": "x"}}

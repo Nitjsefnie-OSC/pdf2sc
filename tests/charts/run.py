@@ -1,11 +1,11 @@
 """Reads the charts with the importer's own reader and says what came out (#266):
 
 cargo build --release --package pdf2sc-reader --example read --example sizes
-python3 -I tests/charts/run.py             the small set of each pull request, against known.json
-python3 -I tests/charts/run.py --all       each chart in each kind of letters, height, direction and form: once a day
-python3 -I tests/charts/run.py --write     changes known.json to what comes out now; each new row needs its reason by hand
+python3 -I tests/charts/run.py             the small set of each pull request, against known-small.json
+python3 -I tests/charts/run.py --all       each chart in each kind of letters, height, direction and form, against known-all.json: once a day
+python3 -I tests/charts/run.py --write     changes that list to what comes out now; each new row needs its reason by hand
 
-`--table file.md` writes the tables, `--json file` all results. It ends with 1 when a chart does worse than known.json says, or better:
+`--table file.md` writes the tables, `--json file` all results. It ends with 1 when a chart does worse than its list says, or better:
 then the list has to change in the same pull request. Original code, no packages.
 """
 
@@ -30,7 +30,7 @@ from compare import compare, grown, in_row, letters  # noqa: E402
 from tables import tables  # noqa: E402
 from texts import HEIGHTS, TURNS, chart, chart_name  # noqa: E402
 
-KNOWN = HERE / "known.json"
+KNOWN = {part: HERE / f"known-{part}.json" for part in ("small", "all")}
 WORKERS = 3
 FONTS = [*REAL, *STROKES]
 Row = collections.namedtuple("Row", "chart font form high turn family box name words state why marked tied lost")
@@ -111,7 +111,7 @@ def rows_of_boxes(s, of, found, why_left, refused):
 
 
 def names(rows):
-    """The state of each box or row by its name in known.json. What is alike in all kinds of letters, heights and directions has one name."""
+    """The state of each box or row by its name in the list. What is alike in all kinds of letters, heights and directions has one name."""
     by = collections.defaultdict(list)
     for r in rows:
         where = "" if r.form == "text" else f"/{r.form}"
@@ -124,13 +124,12 @@ def names(rows):
         states = {look: "right" if set(all_) == {"right"} else ", ".join(f"{n} {s}" if n > 1 else s for s, n in sorted(collections.Counter(all_).items())) for look, all_ in whole.items()}
         usual = collections.Counter(states.values()).most_common(1)[0][0]
         out[name] = usual
-        fonts = collections.defaultdict(set)
+        fonts = collections.defaultdict(collections.Counter)
         for look, state in states.items():
-            fonts[look.split(",")[0]].add(state)
-        for look, state in states.items():  # a font that comes out alike at each height and in each direction has one row
-            if state != usual:
-                font = look.split(",")[0]
-                out[f"{name} ({font if len(fonts[font]) == 1 else look})"] = state
+            fonts[look.rsplit(", ", 2)[0]][state] += 1
+        for font, some in fonts.items():  # one row for a font, also when it comes out otherwise at another height or in another direction
+            if set(some) != {usual}:
+                out[f"{name} ({font})"] = next(iter(some)) if len(some) == 1 else "; ".join(f"{state} ({n} of {some.total()})" for state, n in sorted(some.items(), key=lambda s: (-s[1], s[0])))
     return out
 
 
@@ -181,21 +180,19 @@ def main():
     print(words)
     print(f"{len(whats)} charts, {len(rows)} rows, in {time.monotonic() - start:.0f} s", flush=True)
     now, part = small(names(rows)), "all" if options.all else "small"
-    lists = json.loads(KNOWN.read_text(encoding="utf-8")) if KNOWN.exists() else {}
-    known = {name: said_ for name, said_ in lists.get(part, {}).items() if options.only in (None, name[0])}
+    lists = {name: json.loads(path.read_text(encoding="utf-8")) if path.exists() else {} for name, path in KNOWN.items()}
+    known = {name: said_ for name, said_ in lists[part].items() if options.only in (None, name[0])}
     if options.write:
         reasons = {name: said_["why"] for some in lists.values() for name, said_ in some.items()}
-        lists[part] = {name: {"is": state, "why": reasons.get(name, "")} for name, state in now.items()}
-        KNOWN.write_text(in_rows(lists), encoding="utf-8")
+        KNOWN[part].write_text(in_rows({name: {"is": state, "why": reasons.get(name, "")} for name, state in now.items()}), encoding="utf-8")
         return
     worse = against(known, now)
-    sys.exit("\n".join(["", *worse, "", "Repaired or worse? Then change tests/charts/known.json: python3 -I tests/charts/run.py --write"]) if worse else 0)
+    sys.exit("\n".join(["", *worse, "", f"Repaired or worse? Then change tests/charts/{KNOWN[part].name}: python3 -I tests/charts/run.py{' --all' * options.all} --write"]) if worse else 0)
 
 
-def in_rows(lists):
-    """The list with one line for each name."""
-    parts = [f' "{part}": {{\n' + ",\n".join(f"  {json.dumps(n, ensure_ascii=False)}: {json.dumps(v, ensure_ascii=False)}" for n, v in some.items()) + "\n }" for part, some in lists.items()]
-    return "{\n" + ",\n".join(parts) + "\n}\n"
+def in_rows(some):
+    """A list with one line for each name."""
+    return "{\n" + ",\n".join(f" {json.dumps(n, ensure_ascii=False)}: {json.dumps(v, ensure_ascii=False)}" for n, v in some.items()) + "\n}\n"
 
 
 if __name__ == "__main__":

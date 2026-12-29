@@ -7,8 +7,8 @@ python3 -I tests/charts/make.py --list               # the kinds of letters and 
 python3 -I tests/charts/make.py text                 # target/charts/Real font, <typeface>.pdf
 python3 -I tests/charts/make.py dimensions           # target/charts/<family>, sheet <n>.pdf, with their labels
 cargo build --release --package pdf2sc-reader --example read --example sizes
-python3 -I tests/charts/run.py                       # the small set, against known.json
-python3 -I tests/charts/run.py --all                 # all of it
+python3 -I tests/charts/run.py                       # the small set, against known-small.json
+python3 -I tests/charts/run.py --all                 # all of it, against known-all.json
 python3 -I tests/charts/run_cases.py                 # each case by itself, against the folder known
 ```
 
@@ -55,7 +55,7 @@ The lines `#: way = names` in the table say which way of writing a size each cas
 
 For each size: **right**; **marked**, which is right with a "check this"; **missed**; **wrong**; or **invented**, a size where none is. It also says whether the size is **tied** to the right two places, or to the right round.
 
-What is not right today stands in [known.json](known.json) with its reason, in two parts: the small set of each pull request, and all. The runner fails when a chart does worse than its row, and also when it does better: then run it with `--write`, and give each new row its reason. A mark is not always a fault. "Of a ball" or "typical, how many is not said" is what a person should be told.
+What is not right today stands with its reason in [known-small.json](known-small.json), for the small set of each pull request, and in [known-all.json](known-all.json), for the daily run. The runner fails when a chart does worse than its row, and also when it does better: then run it with `--write`, and give each new row its reason. A mark is not always a fault. "Of a ball" or "typical, how many is not said" is what a person should be told.
 
 ## The labels
 

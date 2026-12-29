@@ -56,11 +56,36 @@ fn a_wrong_unit_is_no_next_step_where_it_cannot_be_why() {
     }
 }
 
+/// The thickness is missing in either unit, and with it alone the part would come out in inches.
+#[test]
+fn who_opens_the_sheet_again_is_told_to_check_the_unit_too() {
+    let built = part(read_in("mm-by-lines", None).unwrap_or_else(|w| panic!("{}", w.rule)));
+    let mut host = StandIn::new(&built.unwrap_or_else(|w| panic!("{}", w.rule)).solid);
+    let want = Want {
+        unit: Some(Unit::Inch),
+        ..MODEL
+    };
+    let report = open(sheet("../drawings/01-plate"), "x.pdf", want, &mut host)
+        .expect("opened")
+        .report;
+    let line = report["summary"].as_str().expect("a line");
+    assert!(line.contains(" You chose inches, but "), "{line}");
+    let next = "Next: open this PDF again, check its Unit";
+    assert!(line.contains(next), "{line}");
+    assert!(line.contains("type its thickness"), "{line}");
+}
+
 #[test]
 fn signs_that_are_too_few_say_why() {
     for (name, said) in [
-        ("one-sign", "One sign is not enough: two are needed."),
-        ("inch-one-text-twice", "a text counts as one"),
+        (
+            "one-sign",
+            "One sign is not enough: two different kinds are needed.",
+        ),
+        (
+            "inch-one-text-twice",
+            "two different kinds of signs are needed",
+        ),
         ("no-sign", ""),
     ] {
         let Err(why) = read_in(name, None) else {

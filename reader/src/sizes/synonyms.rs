@@ -44,6 +44,8 @@ patterns! {
     /// The word before its number, behind one number and no more: in .5 X .25 DEEP .03 R the depth is .25.
     DEPTH_FIRST = any_case(r"^(?<a>{TIMES}[⌴⌵]?(?:Ø ?)?{NUMBER}(?: ?DIA\b\.?)?|M\d[\dX×.,]*|)[ ,]*(?:[X×] ?)?\b(?:DEEP|DEPTH|DP)\b[.:]? ?(?=[.,]?\d)");
     DEPTH_APART = any_case(r"(?<=[\dA-Z]), (?=↧|(?:[X×] ?)?[\d.,/ -]+ ?(?:DEEP|DP|DEPTH)\b)");
+    /// What a length is called.
+    NAME = any_case(r"^(?:THK\.?|THICK(?:NESS)?:?|LG\.?|LONG|LENGTH:?|WIDE|WIDTH:?|HIGH|HEIGHT:?|OVERALL|C TO C|WALL)$");
 }
 
 /// `with`: $n stands for the group n.
@@ -130,7 +132,11 @@ pub fn plain(text: &str) -> String {
 
 /// Does this word of a size say nothing that a person has to look at? DRILL makes a round hole, and THK is what a length is called.
 pub fn says_no_more(word: &str) -> bool {
-    is_harmless(word) || CUTTING.is(word) || TURN.is(word)
+    is_harmless(word) || CUTTING.is(word) || TURN.is(word) || is_name(word)
+}
+
+pub fn is_name(word: &str) -> bool {
+    NAME.is(word)
 }
 
 #[cfg(test)]

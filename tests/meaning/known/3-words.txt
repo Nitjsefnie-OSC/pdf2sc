@@ -27,11 +27,6 @@ asked | mm | S Ø100 ¦ S Ø25 ¦ S Ø20
 == The thickness of a plate
 why: THK, THICK, THICKNESS and t= stand at the only size of a plate that has no line.
 repair: measure.rs: BEHIND takes the words and SIGN t=; the word goes into the name of the size.
-marked | inch | .250 thk ¦ .0625 THICK ¦ 2-3/8 THK. ¦ 1/2 THK ¦ 5/16 thk ¦ .250 THICK ¦ .375 THK. ¦ 13/64 THK ¦ 13/64 thk ¦ 2.1875 THICK ¦ 1 1/2 THK.
-marked | inch | .375 THK ¦ THICKNESS 1/4 ¦ THK .250 ¦ THICKNESS .500 ¦ THK .500 ¦ THICKNESS 1/2 ¦ THK .5 ¦ .125 THK ¦ .125 THK. ¦ 1/8 THK ¦ 1/4 THICK
-marked | inch | .19 THK ¦ .040 THK
-marked | mm | 0.8 THK. ¦ 3.2 THK ¦ 25 thk ¦ 8.5 THICK ¦ 12,5 THK. ¦ 100 THK ¦ 3.2 thk ¦ 63.5 THICK ¦ 63.5 THK. ¦ 150 THK ¦ 12,5 thk ¦ 31.75 THICK
-marked | mm | THICKNESS 20.0 ¦ THK 0,5 ¦ THICKNESS 150 ¦ THK 25 ¦ THICKNESS 3.2 ¦ THK 20 ¦ 3 THK ¦ THK 3 ¦ 8 THK ¦ 8 THK // below BLACK OXIDE
 asked | inch | THICKNESS: 0.750 ¦ THICKNESS: .0625 ¦ THICKNESS: 3.500 ¦ T= 2.1875 ¦ t=.0625 ¦ T = 2-3/8 ¦ t =3.500 ¦ T=1 1/2 ¦ t= 1.250 ¦ T =1/2
 asked | inch | t = .375 ¦ T= .500 ¦ t=5/16 ¦ T = 1.000 ¦ t =2-3/8 ¦ T=.500 ¦ t= 3/4 ¦ T =.5 ¦ t = 1 1/2 ¦ T= 1.250 ¦ T = 5/16 ¦ t =.250
 asked | inch | THICKNESS: .125
@@ -41,11 +36,8 @@ asked | mm | t= 0,5 ¦ T = 25 ¦ t = 40 ¦ T=8.5 ¦ t=8.5 ¦ T =3.2 ¦ t =20 ¦ 
 == A length with its name
 why: LONG, LG, WIDE, HIGH, OVERALL and L= name a length and do not change it.
 repair: measure.rs: BEHIND takes the words, and they go into the name of the size.
-marked | inch | 13/64 long ¦ 3.500 LG ¦ .250 LG. ¦ .500 LONG ¦ .0625 long ¦ 2-3/8 LG ¦ 0.750 LG. ¦ 1.000 LONG ¦ .375 long ¦ 1/2 LG ¦ 5/16 LG.
-marked | inch | 1/4 LONG ¦ 2.1875 WIDE ¦ 5/16 OVERALL ¦ 3/4 HIGH ¦ .500 WIDE ¦ 13/64 OVERALL ¦ .5 HIGH ¦ 2-3/8 WIDE ¦ 3.500 OVERALL ¦ 2.50 LG
-marked | inch | 2 1/2 LONG ¦ 1.00 WIDE ¦ .75 HIGH ¦ 4.50 OVERALL ¦ 1.75 C TO C ¦ 3.75 LG ¦ .75 FULL KNURL
-marked | mm | 3.2 long ¦ 0,5 LONG ¦ 12.5 LG. ¦ 3.2 LG ¦ 150 long ¦ 100 LONG ¦ 40 LG. ¦ 150 LONG ¦ 40 LG ¦ 12.5 OVERALL ¦ 12.5 HIGH ¦ 20 WIDE
-marked | mm | 31.75 OVERALL ¦ 20.0 HIGH ¦ 25 WIDE ¦ 0,5 OVERALL ¦ 0,5 HIGH ¦ 52 CRS ¦ 52 C/C ¦ 125 OVERALL ¦ 18 KNURL LENGTH
+marked | inch | .75 FULL KNURL
+marked | mm | 52 CRS ¦ 52 C/C ¦ 18 KNURL LENGTH
 asked | mm | L=120
 
 == About so much
@@ -153,7 +145,7 @@ marked | inch | .0478 (18 GA) ¦ .0478 // below (18 GA) ¦ 18 GA (.0478)
 == A tube with its wall
 why: .625 OD X .065 WALL has two sizes. The wall gets lost, and OD is no diameter.
 repair: words.rs (parts): cut the text at X when WALL stands behind the second number.
-marked | inch | .625 OD X .065 WALL ¦ .065 WALL
+marked | inch | .625 OD X .065 WALL
 marked | mm | Ø16 X 1.5 WALL
 
 == A decimal point at half height

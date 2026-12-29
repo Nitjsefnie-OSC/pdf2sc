@@ -15,7 +15,7 @@ use super::pattern::{Found, patterns};
 use super::reading::{About, Reading, Sort};
 use super::run::Run;
 use super::sums::steps;
-use super::synonyms::plain;
+use super::synonyms::{is_name, plain};
 use super::threads::{CUT, threads};
 use super::twice::{in_unit, rounded, second, square};
 use super::works::work_of;
@@ -184,8 +184,12 @@ fn among(r: &Run, text: &str, unit: Option<Unit>) -> Option<Reading> {
     }
     let (from, to) = m.span_of("size")?;
     let mut read = size(r, &part(text, from, to), unit)?;
+    let named = words.iter().all(|w| is_name(w));
     let words = words.join(" ... ");
-    read.doubt(Doubt::Among(words.clone()));
+    // .25 THK is a length with its name.
+    if !named {
+        read.doubt(Doubt::Among(words.clone()));
+    }
     read.word(words);
     read.loose = true;
     Some(read)

@@ -4,6 +4,7 @@
 
 import * as engine from "./engine.js";
 import { tidyTurn, turnedSize, viewMatrix } from "./geometry.js";
+import { boxOf } from "./read-near.js";
 import { otherScale } from "./scan-kept.js";
 import { WORDS } from "./unit.js";
 import { $, app, say } from "./work.js";
@@ -64,6 +65,12 @@ async function askWay({ width, height }, guess) {
   });
 }
 
+// Is more than half of the box `a` in the box `b`? A picture is read a little beside the text that the file has there.
+function isIn(a, b) {
+  const [w, h] = [0, 1].map((i) => Math.min(a[i + 2], b[i + 2]) - Math.max(a[i], b[i]));
+  return w > 0 && h > 0 && w * h > 0.5 * (a[2] - a[0]) * (a[3] - a[1]);
+}
+
 // Reads the page as a picture when it holds no text of its own. It never stops the person: without it all works by hand.
 // `page`: its size; `turn`: how the person has turned it, null when nobody has. No size is shown before it is known
 // which way is up. `going`: false when something else was opened meanwhile.
@@ -77,8 +84,11 @@ export async function orScan(result, page, turn = null, going = () => true) {
     if (answer !== null && going()) read = await readOnce(quarterOf(answer));
   }
   const tell = [...new Set([...(result.tell ?? []), ...read.tell])];
-  // What the file says as text is not lost: also its numbers stand in the list.
+  // What the file says as text is not lost: also its numbers stand in the list. In the picture they were read a second time.
   const texts = [...result.others, ...result.sizes.map(({ text, box }) => ({ why: "note", text, box }))];
+  const own = texts.filter((t) => t.why !== "line" && t.box?.length).map((t) => boxOf(t.box));
+  const isNew = ({ why, box, points }) => why === "line" || !box?.length || points?.length || !own.some((o) => isIn(boxOf(box), o));
+  read = { ...read, sizes: read.sizes.filter(isNew), others: read.others.filter(isNew) };
   if (read.state === "read" && read.sizes.length) return { ...read, tell, others: [...texts, ...read.others] };
   return { ...result, state: "read", sizes: [], others: [...texts, ...read.others], tell, unit: null, turn: read.state === "way" ? 0 : read.turn ?? 0, scale: { state: "none" }, scan: true, none: read.state, why: read.why, flat: read.flat ?? null };
 }

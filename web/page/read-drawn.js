@@ -75,4 +75,10 @@ function lettersDrawn(content) {
 }
 
 // Has this page, read as text, to be read as a picture too? Not when one of its sizes stands at a line: then its texts say the sizes.
-export const isDrawn = (content, sizes) => !sizes.some((s) => s.kind !== "note" && s.points.length) && content.texts.length < FEW && lettersDrawn(content);
+const saysSizes = (sizes) => sizes.some((s) => s.kind !== "note" && s.points.length);
+export const isDrawn = (content, sizes) => !saysSizes(sizes) && content.texts.length < FEW && lettersDrawn(content);
+
+// The same for a drawing that is a picture among real words, as in a book (#50, #134). A number that stands at no line, such as the
+// one of the page, is no size of it. `lines`: how many dimension lines and leaders the page itself has.
+const PICTURE = 0.1; // of the page: a logo is smaller
+export const isPicture = (content, sizes, lines) => content.pictures > PICTURE && (!sizes.length || (!lines && !saysSizes(sizes)));

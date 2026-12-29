@@ -15,7 +15,7 @@ import { inLists } from "./read-notes.js";
 import { callouts } from "./read-callouts.js";
 import { countCircles } from "./read-count.js";
 import { depthsAtLines } from "./read-depth.js";
-import { isDrawn } from "./read-drawn.js";
+import { isDrawn, isPicture } from "./read-drawn.js";
 import { ofSheet } from "./read-own.js";
 import { frames } from "./read-frames.js";
 import { sheetOf, wayOf } from "./read-sheet.js";
@@ -213,13 +213,13 @@ function toldOfAll(others, common) {
 }
 
 // and what the page did not read, or is not sure about.
-function told(content, table = 0, unsure = [], bare = 0, alone = 0) {
+function told(content, table = 0, unsure = [], bare = 0, alone = 0, picture = false) {
   const out = [];
   if (bare) out.push(`${bare} ${bare === 1 ? "line with two arrows has" : "lines with two arrows have"} no number that the page could read. Below the list in step 2 you can see where.`);
   if (unsure.length > 1) out.push(`The sheet names more than one scale: ${most(unsure)}.`);
   if (alone) out.push(`The page found no dimension line on this sheet, so none of its ${alone} numbers is joined to one. If the drawing has such lines, their arrows have a form that the page does not know, and you mark the sizes by hand.`);
   if (table) out.push(`${table} numbers stand at no dimension line, so they look like a table or a text. They are below the list in step 2.`);
-  if (content.texts.length && content.pictures > 0.1) out.push(`A picture covers ${Math.round(100 * Math.min(1, content.pictures))} % of this page. What stands in it is not read.`);
+  if (content.texts.length && content.pictures > 0.1 && !picture) out.push(`A picture covers ${Math.round(100 * Math.min(1, content.pictures))} % of this page. What stands in it is not read.`);
   if (content.comments?.length) out.push(`This file has comments, stamps or form fields (${content.comments.length}). They are not read as sizes, and stand below the list in step 2.`);
   const both = content.texts.filter((t) => t.unsure).map((t) => t.text.slice(0, 60));
   if (both.length) out.push(`This file also has hidden texts, and the page cannot tell for sure whether the drawing shows these: ${most(both)}. Compare them with the drawing.`);
@@ -236,7 +236,7 @@ function missed(texts, seen) {
 
 const commentsOf = ({ comments = [] }) => comments.map(({ text, box }) => ({ why: "comment", text, box: box.map(round) }));
 
-// `content`: what content.js gives. Returns {state, turn, unit, units, by, marks, both, foreign, scale, general, covered, drawn, title, sizes, others, lost, plan}; read-general.js, read-title.js, read-unit.js and docs/reading.md say what each means.
+// `content`: what content.js gives. Returns {state, turn, unit, units, by, marks, both, foreign, scale, general, covered, drawn, picture, title, sizes, others, lost, plan}; read-general.js, read-title.js, read-unit.js and docs/reading.md say what each means.
 export function readPage(given, page) {
   const content = inOrder(onPage(given, page));
   const none = (state) => ({ state, turn: 0, unit: null, scale: { state: "none" }, sizes: [], others: commentsOf(content), tell: told(content) });
@@ -363,7 +363,10 @@ export function readPage(given, page) {
   // Not one line, although there are numbers for some: the person is told why nothing is joined (#40).
   const said = generalOf(runs, others, units, sizes);
   const common = given.scan ? toCompare(said) : said;
-  const lost = pairs.length || open.length || leaders.length ? 0 : Math.max(words, kept.filter(alone).length);
-  const notRead = told(content, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0);
-  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, both, foreign, scale, general: common, covered: content.pictures > 0.1, drawn: !given.scan && isDrawn(content, sizes), title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), lost: notRead, plan: belongs.plan, tell: [...toldOfAll(others, common), ...notRead, ...belongs.tell] };
+  const places = pairs.length + open.length + leaders.length;
+  const picture = !given.scan && isPicture(content, sizes, places);
+  const strokes = !given.scan && isDrawn(content, sizes);
+  const lost = places ? 0 : Math.max(words, kept.filter(alone).length);
+  const notRead = told(content, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0, picture);
+  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, both, foreign, scale, general: common, covered: content.pictures > 0.1, drawn: strokes, picture: picture || strokes, title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), lost: notRead, plan: belongs.plan, tell: [...toldOfAll(others, common), ...notRead, ...belongs.tell] };
 }

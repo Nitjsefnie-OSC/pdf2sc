@@ -79,9 +79,12 @@ await test("the made bush", WIDE, (h) => made(h, "bush", "50 x 40 x 40 mm"));
 await test("the made cover", WIDE, (h) => made(h, "cover", "80 x 40 x 15 mm"));
 await test("the made ring", WIDE, (h) => made(h, "ring", "8 x 60 x 60 mm", [], "only_end"));
 // The note stands by itself, at the size of the outside, in a comment of the file, and in the title block.
-for (const [name, says] of [["ring-noted", "BORE DEPTH 5"], ["ring-outside", "BLIND"], ["ring-comment", "12 DEEP"], ["ring-title", "BLIND RING"]]) {
-  await test(`the made ${name}`, WIDE, (h) => made(h, name, "8 x 60 x 60 mm", [[`go through? The page found no size or word that says it. But on the drawing stands "${says}".`, { press: "Yes" }]], "only_end"));
-}
+// Each in a line of its own: all.mjs finds the tests by how their lines begin.
+const asked = (h, name, says) => made(h, name, "8 x 60 x 60 mm", [[`go through? The page found no size or word that says it. But on the drawing stands "${says}".`, { press: "Yes" }]], "only_end");
+await test("the made ring-noted", WIDE, (h) => asked(h, "ring-noted", "BORE DEPTH 5"));
+await test("the made ring-outside", WIDE, (h) => asked(h, "ring-outside", "BLIND"));
+await test("the made ring-comment", WIDE, (h) => asked(h, "ring-comment", "12 DEEP"));
+await test("the made ring-title", WIDE, (h) => asked(h, "ring-title", "BLIND RING"));
 
 // A size is missing. The page assumes it like the importer, or something on the sheet speaks against that (#201).
 async function assumed(h, name) {

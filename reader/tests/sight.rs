@@ -231,3 +231,41 @@ fn where_one_text_ends_and_the_next_one_begins() {
         "stretched"
     );
 }
+
+/// The fill comes first, then the outline as a second text (#180).
+#[test]
+fn a_text_with_a_clear_fill_and_an_outline() {
+    let states = "/ExtGState << /Fill << /ca 0 >> /Line << /CA 0 >> /Both << /ca 0 /CA 0 >> >>";
+    let show = |content: &str| {
+        let sheet = Sheet {
+            resources: states,
+            ..with(content)
+        };
+        let page = sheet.read().expect("a drawing");
+        let found: Vec<String> = texts(&page).iter().map(|t| t.0.to_string()).collect();
+        (found, page.unseen)
+    };
+    let read = |state: &str| show(&format!("{state} 2 Tr\n{}", text("R12", 100.0, 200.0)));
+    let seen = vec!["R12".to_string()];
+    assert_eq!(read("").0, seen);
+    assert_eq!(read("/Fill gs").0, seen);
+    assert_eq!(read("/Line gs").0, seen);
+    assert_eq!(read("/Both gs"), (Vec::new(), 1));
+    // In two pieces, each with its fill and its outline.
+    let pieces = |state: &str| {
+        show(&format!(
+            "{state} 2 Tr\nBT /F1 10 Tf 1 0 0 1 100 200 Tm (12) Tj (5) Tj ET"
+        ))
+    };
+    for state in ["", "/Fill gs", "/Line gs"] {
+        assert_eq!(pieces(state), (vec!["125".to_string()], 0), "{state}");
+    }
+    assert_eq!(pieces("/Both gs"), (Vec::new(), 1));
+    // A clear text before it has no outline: it stays one that nobody sees.
+    let after = format!(
+        "/Fill gs {} 2 Tr\n{}",
+        text("CLEAR", 100.0, 300.0),
+        text("R12", 100.0, 200.0)
+    );
+    assert_eq!(show(&after), (seen, 1));
+}

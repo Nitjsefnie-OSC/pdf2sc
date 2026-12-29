@@ -2,14 +2,17 @@
 //! is drawn many times is walked through each time. This goes the same way, but it only counts, and stops at a limit.
 //! Provenance: original code on the public interface of hayro-syntax (MIT or Apache-2.0).
 
-use crate::unpack::{TooLong, length};
+use crate::packed::measure;
+use crate::unpack::MOST_WORK;
+use crate::unpack::Unmeasured::{self, TooLong};
 use hayro_interpret::hayro_syntax::content::TypedIter;
 use hayro_interpret::hayro_syntax::content::ops::TypedInstruction;
 use hayro_interpret::hayro_syntax::object::dict::keys::{
-    BBOX, CONTENTS, FORM, G, RESOURCES, SMASK, SUBTYPE, X_STEP, Y_STEP,
+    ANNOTS, AP, AS, BBOX, CONTENTS, F, FORM, G, N, RESOURCES, SMASK, SUBTYPE, X_STEP, Y_STEP,
 };
 use hayro_interpret::hayro_syntax::object::{Array, Dict, Name, Object, Rect, Stream};
 use hayro_interpret::hayro_syntax::page::{Page, Resources};
+use std::borrow::Cow;
 
 /// All that is drawn, unpacked, with each form as often as it is drawn.
 const MOST_BYTES: usize = 64 << 20;
@@ -17,45 +20,88 @@ const MOST_BYTES: usize = 64 << 20;
 const MOST_CALLS: usize = 10_000;
 /// hayro goes no deeper either, so a form that draws itself comes to an end.
 const DEEPEST: usize = 50;
+/// A comment with one of these flags is not painted: it is hidden, or only printed.
+const NOT_PAINTED: u32 = 1 << 1 | 1 << 5;
+/// Stands behind all that is drawn, as an operator that nobody knows: hayro says nothing when it stops before the end.
+const END: &[u8] = b"\npdf2sc-end";
 
 struct Left {
     bytes: usize,
     calls: usize,
+    /// What the filters read and give on the way, which can be much more than what is drawn.
+    work: usize,
+    /// Something that is drawn is damaged, and hayro leaves out all that comes behind the damage.
+    damaged: bool,
 }
 
-pub fn check(page: &Page<'_>) -> Result<(), TooLong> {
+/// Whether the page is damaged, so that a part of it is missing when hayro reads or paints it.
+pub fn check(page: &Page<'_>) -> Result<bool, Unmeasured> {
     let mut left = Left {
         bytes: MOST_BYTES,
         calls: MOST_CALLS,
+        work: MOST_WORK,
+        damaged: false,
     };
-    // Before `typed_operations`, which unpacks them all.
+    // Before `page_stream`, which unpacks them all.
     if let Some(one) = page.raw().get::<Stream<'_>>(CONTENTS) {
         left.take(&one)?;
     } else if let Some(several) = page.raw().get::<Array<'_>>(CONTENTS) {
-        for one in several.iter::<Object<'_>>() {
-            if let Object::Stream(one) = one {
-                left.take(&one)?;
+        for one in several.filter_iter::<Stream<'_>>() {
+            left.take(&one)?;
+        }
+    }
+    let resources = page.resources();
+    left.walk(page.page_stream().unwrap_or_default(), resources, 0)?;
+    // What lies on the page is painted too, but it is not a part of what is read.
+    let damaged = left.damaged;
+    if let Some(all) = page.raw().get::<Array<'_>>(ANNOTS) {
+        for one in all.filter_iter::<Dict<'_>>() {
+            if one.get::<u32>(F).unwrap_or(0) & NOT_PAINTED == 0
+                && let Some(form) = appearance(&one)
+            {
+                left.form(&form, resources, 0)?;
             }
         }
     }
-    left.walk(page.typed_operations(), page.resources(), 0)
+    Ok(damaged)
+}
+
+/// How a comment looks, as hayro finds it: one form, or one for each of its states.
+fn appearance<'a>(comment: &Dict<'a>) -> Option<Stream<'a>> {
+    match comment.get::<Dict<'_>>(AP)?.get::<Object<'_>>(N)? {
+        Object::Stream(form) => Some(form),
+        Object::Dict(states) => comment
+            .get::<Name<'_>>(AS)
+            .and_then(|state| states.get::<Stream<'_>>(state))
+            .or_else(|| states.get::<Stream<'_>>(b"Off")),
+        _ => None,
+    }
 }
 
 impl Left {
-    fn take(&mut self, stream: &Stream<'_>) -> Result<(), TooLong> {
+    /// hayro leaves out what it cannot unpack, and all that comes behind a damaged place in packed data.
+    fn take<'a>(&mut self, stream: &Stream<'a>) -> Result<Option<Cow<'a, [u8]>>, Unmeasured> {
         self.calls = self.calls.checked_sub(1).ok_or(TooLong)?;
-        self.bytes -= length(stream, self.bytes)?;
-        Ok(())
+        let found = measure(stream, self.bytes)?;
+        self.bytes -= found.long;
+        self.work = self.work.checked_sub(found.work).ok_or(TooLong)?;
+        let content = stream.decoded_data().ok();
+        self.damaged |= !found.whole || content.is_none();
+        Ok(content)
     }
 
     fn walk(
         &mut self,
-        mut ops: TypedIter<'_>,
+        content: &[u8],
         resources: &Resources<'_>,
         deep: usize,
-    ) -> Result<(), TooLong> {
+    ) -> Result<(), Unmeasured> {
+        let content = [content, END].concat();
+        let mut ops = TypedIter::new(&content);
+        let mut ended = false;
         while let Some(op) = ops.next() {
             match op {
+                TypedInstruction::Fallback(name) => ended = **name == *END.trim_ascii(),
                 TypedInstruction::XObject(name) => {
                     if let Some(form) = resources.get_x_object(name.0)
                         && form.dict().get::<Name<'_>>(SUBTYPE).as_deref() == Some(FORM)
@@ -81,6 +127,7 @@ impl Left {
                 _ => {}
             }
         }
+        self.damaged |= !ended;
         Ok(())
     }
 
@@ -89,18 +136,16 @@ impl Left {
         form: &Stream<'_>,
         outside: &Resources<'_>,
         deep: usize,
-    ) -> Result<(), TooLong> {
+    ) -> Result<(), Unmeasured> {
         if deep >= DEEPEST {
             return Ok(());
         }
-        self.take(form)?;
-        let Ok(content) = form.decoded_data() else {
+        let Some(content) = self.take(form)? else {
             return Ok(());
         };
-        let ops = TypedIter::new(&content);
         match form.dict().get::<Dict<'_>>(RESOURCES) {
-            Some(own) => self.walk(ops, &Resources::new(own), deep + 1),
-            None => self.walk(ops, outside, deep + 1),
+            Some(own) => self.walk(&content, &Resources::new(own), deep + 1),
+            None => self.walk(&content, outside, deep + 1),
         }
     }
 
@@ -110,11 +155,11 @@ impl Left {
         name: Option<&Name<'_>>,
         resources: &Resources<'_>,
         deep: usize,
-    ) -> Result<(), TooLong> {
+    ) -> Result<(), Unmeasured> {
         let Some(Object::Stream(pattern)) = name.and_then(|n| resources.get_pattern(n)) else {
             return Ok(());
         };
-        let before = (self.bytes, self.calls);
+        let before = (self.bytes, self.calls, self.work);
         self.form(&pattern, resources, deep)?;
         let dict = pattern.dict();
         let tiles = |long: f64, step: &[u8]| match dict.get::<f64>(step) {
@@ -130,6 +175,7 @@ impl Left {
             };
             self.bytes = again(before.0, self.bytes)?;
             self.calls = again(before.1, self.calls)?;
+            self.work = again(before.2, self.work)?;
         }
         Ok(())
     }

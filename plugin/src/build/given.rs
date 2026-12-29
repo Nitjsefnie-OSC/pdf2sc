@@ -7,6 +7,7 @@ use super::flat::is_thickness;
 use super::num::plain;
 use super::own::{Own, fit};
 use super::page::{Arc, Group, P, dist};
+use super::speaks::says_not_through;
 use super::strokes::whole_rounds;
 use super::threads::{COUNTS, Thread, thread};
 use super::{Depth, Given, Res, stop};
@@ -72,11 +73,12 @@ fn beside(words: &str, kind: Kind) -> Beside {
     // Whether a size is for reference only is asked in its own place.
     let words = words.replace(REFERENCE, " ");
     let its = its_fit(kind, &words);
+    let blind = says_not_through(&words, true);
     for word in pieces(&words) {
         let upper = word.trim_end_matches('.').to_uppercase();
         match upper.as_str() {
             "" | "REF" => continue,
-            "THRU" | "THROUGH" if before != "NOT" => out.through = true,
+            "THRU" | "THROUGH" if !blind => out.through = true,
             "TYP" | "TYPICAL" if round => out.typical = true,
             "COUNTERBORE" | "CBORE" | "C'BORE" | "C-BORE" if round => out.wider = true,
             "ALL" | "HOLE" | "HOLES" if matches!(before.as_str(), "THRU" | "THROUGH" | "ALL") => {}

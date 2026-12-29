@@ -7,7 +7,7 @@ use crate::measured::measured;
 use crate::one_plate::{Edge, one_plate};
 use crate::part::{Built, Why, refusal};
 use crate::sizes::Read;
-use crate::thick::{in_material, speaks_of_it};
+use crate::thick::in_order;
 use pdf2sc_plugin::answers::{ONE_VIEW, centered, has_thickness, missing, thick};
 use pdf2sc_plugin::assume::assume;
 use pdf2sc_plugin::build::floors::{AS_DEEP, DEEPER, NOT_SHOWN, TOO_DEEP};
@@ -32,7 +32,7 @@ const LARGEST: f64 = 1e6;
 const BOTH: &str = "only one view, and places that are only drawn in the middle";
 /// Letters of a text of the sheet in a row.
 const TEXT: usize = 24;
-/// Notes about the thickness that have a row of their own. All of them stand among the notes in the report too.
+/// Texts about the thickness that have a row of their own. The notes stand among the others in the report too.
 const NOTES: usize = 5;
 
 /// The answers, as the form has them. SolidCraft gives a length in mm, whatever unit the person typed.
@@ -210,10 +210,8 @@ pub fn answered(
             rows.push(row);
             let last = read.file.dimensions.len() - 1;
             read.doubts.entry(last).or_default().extend(ask);
-            let notes = asides.iter().flat_map(|a| a.each.iter().map(|e| &e[0]));
-            let notes = notes.filter(|t| speaks_of_it(t)).cloned();
-            let material = in_material(read.file.drawing.title_block.material.as_ref(), asides);
-            for text in notes.chain(material).take(NOTES) {
+            let material = read.file.drawing.title_block.material.as_ref();
+            for text in in_order(material, asides).into_iter().take(NOTES) {
                 let text = short(&text, TEXT);
                 rows.push([
                     format!("Check the thickness: you typed {its}, the sheet says \"{text}\""),

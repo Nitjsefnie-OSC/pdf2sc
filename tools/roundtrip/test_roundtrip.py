@@ -61,6 +61,17 @@ class Alone(unittest.TestCase):
             check(self.needs, {"turned": False, "sizes": [length(80, 0, 2), length(30, 0, 1, at=(4, 2))]})
         self.assertFalse(overlap(box((0, 0)), box((10, 0))))
 
+    def test_a_pair_too_close_is_the_reason_only_for_a_place_that_it_hides(self):
+        # The places 0 and 0.001 are one line, which goes to the first of them.
+        for at, known, picks, k, close in (
+            ([0.0, 0.001, 40.0, 70.0], {0, 2}, {0, 2}, 3, False),
+            ([0.0, 0.001, 40.0], {0}, {0, 2}, 1, True),
+            ([0.001, 0.0, 40.0], {1}, {0, 2}, 2, True),
+        ):
+            here = Thing(needs=Thing(places=[Thing(at=at)]), known=[known], spin=False, picks=lambda view, axis, held=picks: held)
+            with self.subTest(at=at, k=k):
+                self.assertEqual(Plan._too_close(here, 0, k), close)
+
     def test_a_radius_needs_its_size(self):
         r, other, behind = (Thing(axis=2, centre=[x, 0.0, None], radius=4.5, hollow=True, full=True, depth=None, through=True) for x in (0.0, 20.0, 20.0))
         needs = Thing(rounds=[r, other, behind], rims=[], ties=[], places=[Thing(at=[0.0])] * 3)

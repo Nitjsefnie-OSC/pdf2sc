@@ -59,7 +59,7 @@ impl Drawing {
         number: usize,
         turn: Option<Turn>,
     ) -> Result<Option<Picture>, Refusal> {
-        let page = self.page(number)?;
+        let (page, _) = self.page(number)?;
         let (width, height) = page.render_dimensions();
         // Turned, it is there twice for a moment.
         let most = MOST_PIXELS / if turn.is_some() { 2.0 } else { 1.0 };

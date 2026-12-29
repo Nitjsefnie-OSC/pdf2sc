@@ -1,5 +1,5 @@
 //! A round that is cut into an edge inside of a view (#201), such as the hollow for a bolt in the lip of a slot: an arc whose two
-//! ends lie on one straight edge, and the edge is open between them. Another view shows that edge from the side: from its top to its
+//! ends lie on one straight edge that hangs on the outline of the view, and the edge is open between them. Another view shows that edge from the side: from its top to its
 //! lower end the round goes, and its other half lies in the open. That it goes just so deep is taken and said, since no view has to
 //! show its floor; the look at the built part then compares each line of it.
 //! Provenance: original code; plane geometry.
@@ -11,11 +11,14 @@ use super::places::Round;
 use super::prism::Prism;
 use super::sides::{page_at, runs, toward};
 use super::steps::{Cut, How, Script};
-use super::windows::{covered, crossings};
+use super::windows::{arcs_on_outline, covered, crossings};
 use super::{Draft, Res, Stop, stop};
+use std::cell::LazyCell;
 
 pub const NO_FLOOR: &str = "a round cut into an edge, and no view that shows how deep";
-/// What is said about each one ends so.
+/// A text of the sheet speaks of a depth that no hole has: it can be the one of this round.
+pub const OTHER_DEPTH: &str = "a round cut into an edge, and a text that can say how deep";
+/// What is said about each one ends so. The importer and the page mark its size by it.
 pub const AS_THE_EDGE: &str = "goes as deep as the edge that it is cut into: no text says how deep";
 
 /// Points: two places that are one.
@@ -89,12 +92,14 @@ impl Prism<'_> {
         let mut plain = self.solver.views[view].clone();
         let outer = self.loops[view].arcs();
         let mut used = Vec::new();
+        let shape = &self.solver.views[view];
+        let hangs = LazyCell::new(|| arcs_on_outline(shape, &self.loops[view]));
         for round in rounds {
             let arc = &round.arc;
             if arc.whole() || outer.contains(&arc.id) || self.hatched.is_some() {
                 continue;
             }
-            let Some(bite) = Bite::new(&self.solver.views[view], arc) else {
+            let Some(bite) = Bite::new(shape, arc).filter(|_| hangs.contains(&arc.id)) else {
                 continue;
             };
             let given = &self.solver.sizes[round.given];
@@ -114,7 +119,7 @@ impl Prism<'_> {
                 draft.will.push(told);
             }
             let told = format!("the round {} {AS_THE_EDGE}", given.name());
-            draft.assumed.push(told);
+            draft.takes(false, told);
             let role = format!("round_cut_{n}_{}", given.what());
             draft.roles.entry(given.size).or_insert(role);
         }

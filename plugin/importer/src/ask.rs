@@ -71,6 +71,7 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::OneLimit(_) => "is 0 its other limit?",
         Doubt::Strange => "a letter of it cannot be read",
         Doubt::OddSign => "what sign stands before it?",
+        Doubt::Beside => "what is drawn beside it?",
         Doubt::CrossedBar => "is it a fraction?",
         Doubt::TwoSigns | Doubt::NoSign => "is it a diameter or a radius?",
         Doubt::DrillNumber => "is it a size, a drill number or a count?",

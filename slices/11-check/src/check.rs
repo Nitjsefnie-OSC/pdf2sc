@@ -99,16 +99,7 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
         }
         match tie(size, n, &model, &x, look, *at, fine.near) {
             Tie::Rows(found) => {
-                for row in found {
-                    let has = value(&row.form, &x);
-                    if (has - row.rhs).abs() > row.per * size.step / 2.0 + 1e-9 {
-                        findings.push(Finding::NotBy {
-                            size: n,
-                            has: has / row.per,
-                        });
-                    }
-                    rows.push(row);
-                }
+                rows.extend(found);
             }
             Tie::NoPlace => findings.push(Finding::NoPlace { size: n }),
             Tie::NoNumber => findings.push(Finding::NoNumber { size: n }),
@@ -118,6 +109,23 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
     }
     let steps: Vec<f64> = given.sizes.iter().map(|s| s.step).collect();
     let counted = count(&model, &x, &rows, &steps, solid.span());
+    // The part goes by each size, to the last digit of all sizes that say the same thing in another way: one of them
+    // may be rounded. A size that stands alone is met exactly.
+    for row in &rows {
+        let has = value(&row.form, &x);
+        let ring = counted
+            .rings
+            .iter()
+            .filter(|r| r.contains(&row.size))
+            .flatten();
+        let rounded: f64 = ring.map(|&s| steps[s] / 2.0).sum();
+        if (has - row.rhs).abs() > row.per * rounded + 1e-7 * solid.span() {
+            findings.push(Finding::NotBy {
+                size: row.size,
+                has: has / row.per,
+            });
+        }
+    }
     findings.extend(
         counted
             .contradict
@@ -147,7 +155,13 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
             }),
     );
     // 3. Each number against its line.
-    let (more, exact) = exact(given, &model, &x, &views, &circles, fine.near);
+    let mut witnessed = vec![false; given.sizes.len()];
+    for (size, with) in &counted.twice {
+        std::iter::once(size)
+            .chain(with)
+            .for_each(|&s| witnessed[s] = true);
+    }
+    let (more, exact) = exact(given, &model, &x, &views, &circles, &witnessed, fine.near);
     findings.extend(more);
     Verdict { findings, exact }
 }

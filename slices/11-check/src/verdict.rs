@@ -31,7 +31,7 @@ pub enum Finding {
     Off { size: usize, line: f64 },
     /// The sheet is not exact enough to show a wrong last digit of this size.
     Coarse { size: usize },
-    /// No line of the sheet shows how deep this is: only the number says it.
+    /// No line of the sheet can speak for this size (a depth that no view shows, a view that is broken), and no other size does.
     Unproved { size: usize },
     /// A letter stands there and no number.
     NoNumber { size: usize },
@@ -135,7 +135,7 @@ impl Finding {
             Finding::Another { size: s, other } => format!("The size {} moves what {} measures: one of them may stand at the place of the other.", size(*s), size(*other)),
             Finding::Off { size: s, line } => format!("The size {} does not fit its line, which is {} long: check the number.", size(*s), plain(*line)),
             Finding::Coarse { size: s } => format!("The drawing is too coarse to show whether the last digit of {} is right: compare it with the sheet.", size(*s)),
-            Finding::Unproved { size: s } => format!("No line shows how deep {} is: only the number says it.", size(*s)),
+            Finding::Unproved { size: s } => format!("Nothing but its number says the size {}: no line of the sheet shows it to scale. Compare it with the sheet.", size(*s)),
             Finding::NoNumber { size: s } => format!("The size {} is a letter without a number.", size(*s)),
             Finding::Aslant { size: s } => format!("The size {} runs aslant and was not checked.", size(*s)),
             Finding::Unseen { body } => format!("No view shows {} with a full line, and its hidden lines could not be compared.", given.part.named(*body, &values)),

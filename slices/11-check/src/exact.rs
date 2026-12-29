@@ -1,7 +1,8 @@
 //! Is each number as long as its line? The sheet itself says how exact it is: most of its sizes are so far from their
-//! lines, and one that is much farther off is named. Where the sheet is too coarse to show a wrong last digit of a number,
-//! that is said too: then the number has no second witness. A depth is measured between the lines that show its two ends in
-//! a view from the side.
+//! lines, and one that is much farther off is named. A number needs a second witness: its line, or other sizes that say
+//! the same in another way. Where the sheet is too coarse to show a wrong last digit, or the line is not to scale, and no
+//! other size speaks for the number, that is said. A depth is measured between the lines that show its two ends in a view
+//! from the side.
 //! Provenance: original code. To hold a number against the length of its line is the second witness of the plan in issue
 //! #301 and the idea of `sane.rs` on the branch issue-301-sanity; the slack of 0.2 points for a sheet with too few sizes
 //! to say how exact it is, is the one that `sane.rs` uses for a found line. Nothing else is taken from there.
@@ -105,28 +106,31 @@ pub fn exact(
     x: &[f64],
     views: &[(Look, Option<P2>, Ink)],
     circles: &[Option<usize>],
+    witnessed: &[bool],
     near: f64,
 ) -> (Vec<Finding>, f64) {
     let mut out = Vec::new();
     let mut found: Vec<(usize, f64, f64, f64)> = Vec::new(); // (the size, how far off, what the line says, points for one unit)
+    let alone = |n: usize| !witnessed.get(n).copied().unwrap_or(false);
     for (n, size) in given.sizes.iter().enumerate() {
-        let Some(look) = given.views.get(size.view) else {
+        let (Some(look), Some(said)) = (given.views.get(size.view), size.value) else {
             continue;
         };
-        if size.not_to_scale || size.value.is_none() {
-            continue;
-        }
         let measured = match size.kind {
+            _ if size.not_to_scale => None,
             Kind::Depth => circles
                 .get(n)
                 .copied()
                 .flatten()
-                .and_then(|c| deep(model, x, c, size.value.unwrap_or(0.0), views, near)),
+                .and_then(|c| deep(model, x, c, said, views, near)),
             _ => off(size, look),
         };
         match measured {
             Some((far, line)) => found.push((n, far, line, look.scale)),
-            None if size.kind == Kind::Depth => out.push(Finding::Unproved { size: n }),
+            // No line can speak for it: a broken view, a depth that no view shows. Then other sizes must, or it is marked.
+            None if alone(n) && (size.not_to_scale || size.kind == Kind::Depth) => {
+                out.push(Finding::Unproved { size: n })
+            }
             None => {}
         }
     }
@@ -144,7 +148,7 @@ pub fn exact(
                 size: n,
                 line: (line / step).round() * step,
             });
-        } else if step * scale <= exact {
+        } else if step * scale <= exact && alone(n) {
             out.push(Finding::Coarse { size: n });
         }
     }

@@ -16,6 +16,11 @@ def body(volume, x, y, z):
     return {"volume_mm3": volume, "bbox": {"min": [-1, 0, 2], "max": [x - 1, y, z + 2]}}
 
 
+def hole(x, y, d=5.0, deep=10.0, **more):
+    """In a plate of 40 x 40 x 10 that lies as body() puts it: at x and y from its corner, from above."""
+    return {"center": [x - 1, y, 12], "axis": [0, 0, -1], "diameter": d, "depth": deep, "through": deep == 10, **more}
+
+
 def test_list():
     """Each sheet has its source, a licence that lets everybody copy, and sums; and no more than twelve are taken."""
     assert 5 <= len(KEPT["sheets"]) <= 12
@@ -38,7 +43,39 @@ def test_verdict():
         ([body(15000, 60, 40, 10)], [], "wrong"), ([body(15000, 40, 40, 10)] * 2, [], "wrong"),
         ([], [{"code": "no-part", "title": "No part: why."}], "refused"),
     ):
-        assert free.verdict(PLATE, bodies, {"items": rows})[0] == word, (bodies, rows, word)
+        assert free.verdict(PLATE, bodies, [], (body(15000, 40, 40, 10), []), {"items": rows})[0] == word, (bodies, rows, word)
+
+
+def test_holes():
+    """The right box and a volume within 0.1 %, and only the holes tell that it is another part."""
+    wide, cone = {"counterbore": {"diameter": 9.0, "depth": 1.0}}, {"countersink": {"diameter": 9.0, "angle_deg": 90.0}}
+    three = [hole(8, 5), hole(30, 5, 3.0), hole(8, 20, 5.0, 4)]
+    model = body(15000, 40, 40, 10)
+
+    def said(mine, others, rows=(), of=model, part=None):
+        return free.verdict(PLATE, [part or body(15010, 40, 40, 10)], mine, (of, others), {"items": rows})[0]
+
+    assert said(three, three) == said(three[::-1], three) == said([hole(8.02, 5), *three[1:]], three) == "right"
+    for mine in (
+        three[:2], [], [*three, hole(30, 30)], [*three[:2], three[0]],  # one less, none, one more, one twice
+        [hole(8, 5, 5.2), *three[1:]], [*three[:2], hole(8, 20, 5.0, 5)],  # wider, deeper
+        [hole(8, 7), *three[1:]],  # at another place
+        [{**h, "center": [38 - h["center"][0], *h["center"][1:]]} for h in three],  # mirrored
+        [hole(8, 5, **wide), *three[1:]], [hole(8, 5, **cone), *three[1:]],
+        [*three[:2], {**three[2], "center": [7, 20, 2], "axis": [0, 0, 1]}],  # from below
+    ):
+        assert said(mine, three) == "wrong" and said(mine, three, [CHECK]) == "asked", mine
+        assert said(three, mine) == "wrong", mine
+    # A plain hole that goes through has no side; one with a wide end has.
+    below = {"center": [7, 5, 2], "axis": [0, 0, 1]}
+    assert said([{**hole(8, 5), **below}], [hole(8, 5)]) == "right"
+    # Two of them, so that no turn of the plate brings one side to the other: that would be the same part.
+    assert said([{**hole(8, 5, **wide), **below}, three[1], three[2]], [hole(8, 5, **wide), *three[1:]]) == "wrong"
+    # The model lies in another way: x, y, z of the part are its y, z, x.
+    turned = [{**h, "center": [h["center"][k] for k in (2, 0, 1)], "axis": [h["axis"][k] for k in (2, 0, 1)]} for h in three]
+    lies = {"volume_mm3": 15000, "bbox": {"min": [2, -1, 0], "max": [12, 39, 40]}}
+    assert said(three, turned, of=lies) == "right" and said(three[:2], turned, of=lies) == "wrong"
+    assert len(free.WAYS) == 24
 
 
 def test_table():
@@ -66,6 +103,6 @@ def test_another_file():
 
 
 if __name__ == "__main__":
-    for test in (test_list, test_verdict, test_table, test_another_file):
+    for test in (test_list, test_verdict, test_holes, test_table, test_another_file):
         test()
     print("test_free_sheets: ok")

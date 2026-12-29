@@ -6,7 +6,7 @@
 - **A licence counts when its page says so in words**: public domain, CC0, CC BY, or MIT for our own. A work of the US government only when its page or file says that it is in the public domain.
 - **What the sheet says counts too.** A drawing that forbids to copy it, or is marked as confidential, is not taken, also when its repository has a free licence.
 - **A list, not the files**, as for the [parts library](8-round-trip.md): at a commit or with a sum, so that everybody has the same bytes. The sheets have names of persons in their title blocks, and this repository holds no personal data. The accounts of the authors are in the list, as CC BY asks.
-- **The truth is the model**, measured by SolidCraft: its volume and its box. The command measures it again in each run.
+- **The truth is the model**, measured by SolidCraft: its volume, its box and its holes. The command measures it again in each run. What a comparison of these [does not see](../../tools/roundtrip/README.md#free-drawings-with-their-models) stands beside the command.
 - **Not in CI.** CI checks the list and how a result is judged. The run itself needs the sources, and a source that is down must not stop a pull request.
 - **No lowest number of right parts**, for the reason in [#4](4-drawings-that-are-not-ours.md): a reader would soon be tuned to these twelve. A wrong part without a mark is the one thing that fails.
 

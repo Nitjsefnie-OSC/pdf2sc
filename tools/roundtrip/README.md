@@ -75,7 +75,9 @@ sh plugin/importer/package.sh target/pdf2sc-open
 python3 tools/roundtrip/free_sheets.py target/pdf2sc-open target/free-sheets
 ```
 
-It fetches the files once, checks them by their sums, measures each model, opens each drawing as SolidCraft does, without an answer, and prints for each: right, refused with the reason, wrong with sizes to check, or wrong without a mark. Only the last one ends with an error. Right means the volume within 0.1 % and the box within 0.05 mm: a mirrored hole is not seen by this.
+It fetches the files once, checks them by their sums, measures each model, opens each drawing as SolidCraft does, without an answer, and prints for each: right, refused with the reason, wrong with sizes to check, or wrong without a mark. Only the last one ends with an error. Right means the volume within 0.1 %, the box within 0.05 mm, and the same holes: each as wide, as deep, at the same place and from the same side within 0.05 mm, with its counterbore or countersink, in one of the 24 ways in which the box can lie.
+
+**What it does not see:** a difference of less than 0.1 % of the volume in what SolidCraft does not count as a round hole: a slot, a window, a pocket, a tapered hole, a rounded edge, or one of these at another place, also when the volume is the same; so also a mirrored part whose holes lie the same way in the mirror. "Wrong with sizes to check" says only that some size is marked, not that the marked one is the wrong one.
 
 **On 2026-12-29: 0 of 12 come out right, 12 are refused, none is wrong.** Five have their numbers drawn as lines, and some do not give each size: a strip whose holes have no place, a sheet that begins with a page of pictures. So 12 of 12 is not the goal. [Why these, and which ones were not taken](../../docs/decisions/115-free-sheets.md).
 

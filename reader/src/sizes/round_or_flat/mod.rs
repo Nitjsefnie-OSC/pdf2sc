@@ -103,22 +103,11 @@ impl Facts {
 }
 
 /// The page around the sizes.
-pub struct Around<'a> {
+struct Around<'a> {
     ground: &'a Ground,
     drawn: &'a Drawn,
     runs: &'a [Run],
     notes: &'a [Note],
-}
-
-impl<'a> Around<'a> {
-    pub fn new(ground: &'a Ground, drawn: &'a Drawn, runs: &'a [Run], notes: &'a [Note]) -> Self {
-        Self {
-            ground,
-            drawn,
-            runs,
-            notes,
-        }
-    }
 }
 
 /// Where the arrows point whose lines come from a thread.
@@ -172,7 +161,18 @@ fn place_at(pair: usize) -> Place {
 }
 
 /// Looks at each length once more. The sizes are those of the items, in their order, and `got` has the place of each item.
-pub fn round_or_flat(sizes: &mut [Size], items: &[Item], got: &[Option<Got>], page: &Around) {
+pub fn round_or_flat(
+    sizes: &mut [Size],
+    items: &[Item],
+    got: &[Option<Got>],
+    (ground, drawn, runs, notes): (&Ground, &Drawn, &[Run], &[Note]),
+) {
+    let page = &Around {
+        ground,
+        drawn,
+        runs,
+        notes,
+    };
     let pairs: Vec<Option<usize>> = (items.iter().zip(got))
         .filter(|(item, _)| item.main.is_size())
         .map(|(_, got)| got.as_ref()?.place.pair)
@@ -184,7 +184,6 @@ pub fn round_or_flat(sizes: &mut [Size], items: &[Item], got: &[Option<Got>], pa
     if !any {
         return;
     }
-    let (ground, drawn) = (page.ground, page.drawn);
     let has_sign = |s: &Size| s.kind == Kind::Diameter && !s.doubts.contains(&Doubt::NoSign);
     let signed: Vec<bool> = sizes.iter().map(has_sign).collect();
     let aside = lines::aside(ground, &drawn.arrows);

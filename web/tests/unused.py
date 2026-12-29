@@ -1,4 +1,4 @@
-"""Sheets with a text or a line that is in no size, for unused.mjs and passed-over.mjs (#189): the 14 of the importer
+"""Sheets with a text or a line that is in no size, for unused.mjs and passed-over.mjs (#189): those of the importer
 (plugin/importer/ci/sheets.py), and a plate with one view whose thickness stands only in a text. All made up. Original code.
 And the made angle bar with a picture behind it that is too large as PNG. Usage: python3 -I web/tests/unused.py <folder>; it also
 writes unused.json: the name of each sheet and the words to be shown."""
@@ -68,7 +68,7 @@ def on_noise(sheet, wide=3000, high=2120):
 OURS = {"a line of 60.0 mm has no number": "has no number", "the sheet has several": "another value for the same sizes",
         "1 text that nobody can see": "(1)"}
 THICK = ["THK 12", "12 THICK", "PLATE THICKNESS 12"]
-MATERIALS = ["12 PLATE", "PL 12", "STEEL 12", "AL 6061 .5 THK"]  # only the question for the thickness repeats a short one
+MATERIALS = ["12 PLATE", "PL 12", "STEEL 12", "AL 6061 .5 THK"]  # the question for the thickness repeats each of them
 HOLES = ["ALL HOLES 5 DEEP", "HOLES M6 TAPPED", "BREAK ALL EDGES 1 X 45\u00b0"]
 
 

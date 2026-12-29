@@ -59,6 +59,32 @@ fn what_is_not_used_is_said() {
     says(&unseen, Topic::Unseen, &["(1)"]);
 }
 
+/// A note can also name the scale (#186).
+#[test]
+fn what_stands_beside_a_scale_is_said() {
+    for note in [
+        "SCALE 1:1, ALL CHAMFERS 1 X 45\\260",
+        "NOTE: CHAMFERS 1 X 45\\260, SCALE 1:1",
+        "SCALE 1:1. DEBURR",
+        "FULL SIZE, 12 THK",
+    ] {
+        let named = note.replace("\\260", "°");
+        says(&text(note, 300.0, 200.0), Topic::Notes, &[&named]);
+    }
+    for alone in [
+        "SCALE 1:1",
+        "NOTE: SCALE 1:1",
+        "2. DRAWING SCALE = 1:1",
+        "(SCALE 1:1)",
+        "SCALE 1:1 @ A3",
+        "FULL SIZE",
+        "SECTION A-A, SCALE 2:1",
+        "DETAIL B \\(SCALE 2:1\\)",
+    ] {
+        assert_eq!(asides(&text(alone, 300.0, 200.0)), [], "{alone}");
+    }
+}
+
 #[test]
 fn a_long_list_ends() {
     let row = |i: u32| {
@@ -124,6 +150,47 @@ fn a_field_hides_no_other_text_of_the_title_block() {
     rows[3].1 = "STEEL, 12 THICK";
     let all = block(&rows, "");
     assert!(all.iter().any(|a| a.1.contains("12 THICK")), "{all:?}");
+}
+
+/// One or two words of the title block can speak about the shape too (#186).
+#[test]
+fn a_short_text_of_the_title_block_that_speaks_of_the_shape_is_said() {
+    let with = |label: &str, said: &str| {
+        let mut rows = ROWS.to_vec();
+        rows.retain(|r| r.0 != label);
+        rows.push((label, said));
+        block(&rows, "")
+    };
+    for (label, said) in [
+        ("TITLE", "PLATE 12THK"),
+        ("MATERIAL", "STEEL 12MM"),
+        ("MATERIAL", "STEEL T=12"),
+        ("MATERIAL", "12MM STEEL"),
+        ("MATERIAL", "1/4\" STEEL"),
+        ("MATERIAL", "PL 12"),
+        ("MATERIAL", "STEEL, DEBURRED"),
+        ("FINISH", "BREAK EDGES"),
+        ("FINISH", "DEBURR"),
+        ("FINISH", "NO BURRS"),
+        ("FINISH", "SCALE 1:1 DEBURR"),
+    ] {
+        let all = with(label, said);
+        let is_it = |a: &(Topic, String)| a.0 == Topic::TitleBlock && a.1.contains(said);
+        assert!(all.iter().any(is_it), "{label}, {said}: {all:?}");
+    }
+    for (label, said) in [
+        ("TITLE", "BASE PLATE"),
+        ("TITLE", "EDGE GUARD"),
+        ("TITLE", "PLATE 2"),
+        ("MATERIAL", "S235"),
+        ("MATERIAL", "6061-T6 ALUMINUM"),
+        ("MATERIAL", "AISI 304"),
+        ("FINISH", "PAINTED"),
+        ("FINISH", "ZINC PLATED"),
+        ("SCALE", "1:1"),
+    ] {
+        assert_eq!(with(label, said), [], "{label}, {said}");
+    }
 }
 
 #[test]

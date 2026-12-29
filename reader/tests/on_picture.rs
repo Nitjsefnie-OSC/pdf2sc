@@ -3,7 +3,7 @@
 mod common;
 
 use common::drawn::{length, two};
-use common::with;
+use common::{text, with};
 use pdf2sc_reader::Page;
 use pdf2sc_reader::sizes::Topic;
 
@@ -103,6 +103,68 @@ fn a_block_with_a_size_stays() {
     let sized = length("50", 400.0, 235.0, 100.0);
     let all = picture([395.0, 175.0, 110.0, 75.0]) + &sized + VIEW + &block(450.0, 200.0);
     assert_eq!(gone(&all), 0);
+}
+
+/// A plate with the sides 3:4:5, 80 wide and 60 high, that is shaded from the front.
+const CORNERED: &str = "2 w 410 180 m 490 180 l 410 240 l h S\n";
+const UNDER_IT: [f64; 4] = [409.0, 179.0, 82.0, 62.0];
+
+/// Its length stands below it, and lines lead there from its corners.
+#[test]
+fn a_slanted_view_with_its_size_beside_it_stays() {
+    let gap = [[410.0, 140.0], [490.0, 140.0]];
+    let sized = |to: f64| {
+        let lead = |[x, y]: [f64; 2]| format!("{x} {} m {x} {to} l S\n", y - 4.0);
+        let line = "410 140 m 490 140 l S 410 140 m 417 141.2 l 417 138.8 l f 490 140 m 483 141.2 l 483 138.8 l f\n";
+        gap.map(lead).concat() + line + &text("40", 445.0, 143.0)
+    };
+    let with_it = |size: String| picture(UNDER_IT) + &size + VIEW + CORNERED;
+    assert_eq!(gone(&with_it(sized(176.0))), 0);
+    // These lines end far below it: the size is of something else.
+    assert_eq!(gone(&with_it(sized(160.0))), 3);
+    assert_eq!(gone(&with_it(String::new())), 3);
+}
+
+/// A part seen aslant leaves the corners of its picture empty, and a small view can stand there.
+#[test]
+fn a_view_on_a_corner_of_the_picture_stays() {
+    let small = "2 w 401 228 12 14 re S 401 235 m 413 235 l S\n";
+    let (page, gone) = left(&(picture(UNDER) + VIEW + small + &block(450.0, 200.0)));
+    assert_eq!(gone, 9);
+    let is_its = |l: &[[f64; 2]; 2]| l.iter().all(|p| p[0] < 414.0 && p[0] > 400.0);
+    let its = page
+        .lines
+        .iter()
+        .filter(|(l, pen)| is_its(l) && pen.as_ref().is_some_and(|p| p.width == 2.0));
+    assert_eq!(its.count(), 5);
+}
+
+/// Edges between the slanted ones, such as those of a window, go with them.
+#[test]
+fn what_lies_between_the_slanted_edges_goes_too() {
+    let inner = "2 w 470 195 m 470 205 l S\n";
+    let all = picture(UNDER) + VIEW + inner + &block(450.0, 200.0);
+    assert_eq!(gone(&all), 10);
+}
+
+/// A straight view with something slanted in it that meets none of its corners.
+#[test]
+fn what_is_slanted_inside_of_a_straight_view_stays() {
+    let view = "2 w 410 195 80 45 re S\n";
+    let hatched: String = (0..8)
+        .map(|i| 415 + 5 * i)
+        .map(|x| format!("{x} 198 m {} 237 l S\n", x + 35))
+        .collect();
+    assert_eq!(gone(&(picture(UNDER) + VIEW + view + &hatched)), 0);
+}
+
+/// A shading and its shadow are two pictures, and the edges over them are left out once.
+#[test]
+fn two_pictures_over_each_other_count_once() {
+    // Not so near to each other that they are the tiles of one.
+    let shadow = picture([395.0, 170.0, 110.0, 90.0]);
+    let all = shadow + &picture(UNDER) + VIEW + &block(450.0, 200.0);
+    assert_eq!(gone(&all), 9);
 }
 
 /// A window in a view that stands aslant, with something shaded behind it.

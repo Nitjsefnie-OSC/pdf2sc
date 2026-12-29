@@ -18,6 +18,8 @@ const ASLANT: f64 = 0.4;
 const FRAME: f64 = 0.8;
 /// Points: ends that are so near to each other are one corner.
 const CORNER: f64 = 0.3;
+/// Points: how far a line that leads from a mark to the edges goes on behind the mark, and how far from the edges it begins.
+const REACH: f64 = 10.0;
 
 type Area = [f64; 4];
 
@@ -47,11 +49,66 @@ fn along(arc: &Arc) -> Vec<Point> {
     (0..=16).map(at).collect()
 }
 
+/// How far a place is from a box; 0 inside of it.
+fn from_box(b: &Area, p: &Point) -> f64 {
+    let [x, y] = [0, 1].map(|k| (b[k] - p[k]).max(p[k] - b[k + 2]).max(0.0));
+    x.hypot(y)
+}
+
+/// Which way c lies from the line a to b, and how far.
+fn aside(a: Point, b: Point, c: Point) -> f64 {
+    let area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    area / distance(a, b).max(1e-9)
+}
+
+/// Whether this line leads from the mark to the box, as an extension line does.
+fn leads([p, q]: [Point; 2], mark: Point, b: &Area) -> bool {
+    let is_first = distance(p, mark) < distance(q, mark);
+    let (near, far) = if is_first { (p, q) } else { (q, p) };
+    aside(near, far, mark).abs() < 1.0
+        && distance(near, mark) < REACH
+        && from_box(b, &far) < REACH.min(from_box(b, &mark) - 1.0)
+}
+
+/// The corners of the shape that a string around all of these places has, in their order.
+fn around(mut all: Vec<Point>) -> Vec<Point> {
+    all.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+    all.dedup();
+    let half = |places: &mut dyn Iterator<Item = &Point>| {
+        let mut out: Vec<Point> = Vec::new();
+        for p in places {
+            while out.len() > 1 && aside(out[out.len() - 2], out[out.len() - 1], *p) <= 0.0 {
+                out.pop();
+            }
+            out.push(*p);
+        }
+        out.pop();
+        out
+    };
+    let mut out = half(&mut all.iter());
+    out.extend(half(&mut all.iter().rev()));
+    out
+}
+
+fn is_within(string: &[Point], p: &Point) -> bool {
+    let next = string.iter().cycle().skip(1);
+    let mut sides = string.iter().zip(next);
+    string.len() > 2 && sides.all(|(a, b)| aside(*a, *b, *p) > -CORNER)
+}
+
 /// Edges that go on in each other at their ends.
 struct Piece {
     /// The numbers of its strokes: the lines of the page, and behind them its arcs.
     all: Vec<usize>,
     area: Area,
+}
+
+impl Piece {
+    fn is_inside_of(&self, views: &[&Piece]) -> bool {
+        let corners = [[self.area[0], self.area[1]], [self.area[2], self.area[3]]];
+        let holds = |v: &&Piece| corners.iter().all(|c| is_in(&v.area, c));
+        views.iter().any(holds)
+    }
 }
 
 struct Strokes(Vec<Vec<Point>>);
@@ -112,6 +169,28 @@ impl Strokes {
             piece.area = self.0[*i].iter().fold(piece.area, grown);
         }
         out.into_values().collect()
+    }
+
+    fn places<'a>(&'a self, p: &'a Piece) -> impl Iterator<Item = &'a Point> {
+        p.all.iter().flat_map(|i| &self.0[*i])
+    }
+
+    /// Those of the pieces on a picture that show the part aslant, with what lies between their edges. Another piece that runs
+    /// level and upright is a view on an empty corner of the picture. It stays, and what is inside of it too.
+    fn seen_aslant<'a>(&self, on: Vec<&'a Piece>) -> Vec<&'a Piece> {
+        let is_slanted = |p: &&Piece| self.aslant(&p.all) > ASLANT;
+        let (slanted, level): (Vec<&Piece>, Vec<&Piece>) = on.into_iter().partition(is_slanted);
+        let string = around(
+            slanted
+                .iter()
+                .flat_map(|p| self.places(p))
+                .copied()
+                .collect(),
+        );
+        let is_between = |p: &&Piece| self.places(p).all(|c| is_within(&string, c));
+        let (mut out, views): (Vec<&Piece>, Vec<&Piece>) = level.into_iter().partition(is_between);
+        out.extend(slanted.into_iter().filter(|p| !p.is_inside_of(&views)));
+        out
     }
 
     /// Of the straight strokes: how much of their length runs neither level nor upright.
@@ -176,24 +255,24 @@ impl Page {
                 w > FRAME * wide && h > FRAME * high
             };
             let views: Vec<&Piece> = off.into_iter().filter(|p| !is_frame(p)).collect();
-            let of_a_view = |p: &&Piece| {
-                let corners = [[p.area[0], p.area[1]], [p.area[2], p.area[3]]];
-                views
-                    .iter()
-                    .any(|v| corners.iter().all(|c| is_in(&v.area, c)))
-            };
-            let its: Vec<&Piece> = on.into_iter().filter(|p| !of_a_view(p)).collect();
+            let on: Vec<&Piece> = on.into_iter().filter(|p| !p.is_inside_of(&views)).collect();
+            let whole: Vec<usize> = on.iter().flat_map(|p| p.all.clone()).collect();
+            let its = strokes.seen_aslant(on);
             let all: Vec<usize> = its.iter().flat_map(|p| p.all.clone()).collect();
             let area = its.iter().fold(NOWHERE, |a, p| {
                 grown(grown(a, &[p.area[0], p.area[1]]), &[p.area[2], p.area[3]])
             });
-            let is_sized = sizes
-                .sizes
-                .iter()
-                .any(|s| !s.points.is_empty() && s.points.iter().all(|p| is_in(&area, p)));
-            if !is_sized && strokes.aslant(&all) > ASLANT {
+            // A mark stands on the edges, or a line that is none of them leads from it to them.
+            let is_at = |p: &Point| {
+                let mut lines = self.lines.iter().enumerate();
+                is_in(&area, p) || lines.any(|(i, l)| leads(l.0, *p, &area) && !all.contains(&i))
+            };
+            let mut sizes = sizes.sizes.iter();
+            let is_sized = sizes.any(|s| !s.points.is_empty() && s.points.iter().all(is_at));
+            if !is_sized && strokes.aslant(&whole) > ASLANT {
+                // Two pictures can lie over each other.
+                self.drawn_over += usize::from(all.iter().any(|i| !gone[*i]));
                 all.iter().for_each(|i| gone[*i] = true);
-                self.drawn_over += 1;
             }
         }
         let mut gone = gone.into_iter();

@@ -74,6 +74,7 @@ mod title;
 mod tried;
 mod twice;
 mod unit;
+mod unit_scale;
 mod unit_signs;
 mod unsaid;
 mod value;

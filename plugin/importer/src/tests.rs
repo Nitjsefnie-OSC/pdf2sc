@@ -34,7 +34,8 @@ pub fn built_from(bytes: Vec<u8>) -> Built {
         pages: 1,
     };
     let sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
-    part(read(&page, &sizes, &source, None).expect("read")).expect("a part")
+    part(read(&page, &sizes, &source, None, crate::tried::Doubt::Build).expect("read"))
+        .expect("a part")
 }
 
 /// What the form has when nothing is typed.

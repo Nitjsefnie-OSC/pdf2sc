@@ -235,6 +235,7 @@ pub fn read(
     sizes: &Sizes,
     source: &Source,
     choice: Option<&Choice>,
+    on_doubt: crate::tried::Doubt,
 ) -> Result<Read, Why> {
     if let Some(why) = page.no_sizes(sizes) {
         return Err(nothing::why(&why));
@@ -244,7 +245,7 @@ pub fn read(
         sizes,
         source,
         choice,
-        unit::taken(page, sizes, choice)?,
+        unit::taken(page, sizes, choice, on_doubt)?,
     )
 }
 
@@ -333,12 +334,16 @@ pub fn read_in(
         .extend(no_scale_in_two(&places.collect::<Vec<_>>()));
     file.unread = Some(sizes.bare.clone());
     (file.unusable, file.counted) = (list.unusable, list.counted);
+    let guesses = Guesses {
+        unit: taken.is_guess.then(|| unit::word(taken.unit)),
+        ..Guesses::default()
+    };
     Ok(Read {
         file,
         doubts: list.doubts,
         unused: list.unused,
         unit: taken.told,
         about,
-        guesses: Guesses::default(),
+        guesses,
     })
 }

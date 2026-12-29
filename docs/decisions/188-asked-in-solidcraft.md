@@ -39,6 +39,8 @@ The form has one field, **When something is missing or does not fit**, in place 
 | the thickness stands nowhere, or two numbers stand at the edge | it is asked for, as before: that is the size that matters most |
 | the plate would hide a question: how deep a hole is, a number that nobody could read, how the views stand when another view shows more than the edge | no plate. The question stays |
 
+The unit is no step of these: when only the way of writing numbers says it, it is taken for each of them, and [marked](187-unit-from-the-sheet.md#the-unit).
+
 **How the part says it:**
 
 - The name of the design begins with `CHECK: `, also when only one size is doubtful or something was assumed that has a row.

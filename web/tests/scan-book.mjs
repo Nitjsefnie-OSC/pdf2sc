@@ -22,7 +22,8 @@ const page = (wide, ...more) => sheet(wide, more);
 
 // The words of the plate for its large hole, under the picture where it shows them.
 const k = 840 / 842;
-const UNDER = `BT /F1 ${10 * k} Tf ${30 + 435.6 * k} ${450 + 374 * k} Td (\\33032 H7) Tj ET`;
+const under = (x, y, words) => `BT /F1 ${10 * k} Tf ${30 + x * k} ${450 + y * k} Td (${words}) Tj ET`;
+const UNDER = under(435.6, 374, "\\33032 H7");
 
 // A second view as lines, whose size stands at its line.
 const own = ["1 w 500 60 200 100 re S 500 200 m 700 200 l S 500 165 m 500 205 l S 700 165 m 700 205 l S",
@@ -76,6 +77,20 @@ once("Ø32 mm", words.rows);
 once("Ø32", words.others, 0);
 once("Ø2 mm", words.rows, 0);
 assert.ok(words.rows.some((r) => /Ø32 mm Diameter: H7.*In the picture this was read as Ø2\. The text of the file here is: Ø32\./.test(r)), words.rows.join("; "));
+
+// A sign that is read as a digit: the picture shows 130 and 15 where the file says Ø30 and R5. The line was found for a length, so the
+// size of the file stands in the list without one. A sign that only the picture has takes no line away: 4x Ø9, and 4x 9 in the file.
+const signs = await read("signs", sheet(840, [], { under: [under(305.9, 141, "\\33030"), under(145.7, 171, "R5"), under(520.4, 433.8, "4x 9")] }));
+for (const [was, is] of [["130", "Ø30"], ["15", "R5"]]) {
+  once(`${was} mm`, plain.rows);
+  once(`${was} mm`, signs.rows, 0);
+  once(`${is} mm`, signs.rows);
+  once(is, signs.others, 0);
+  assert.ok(signs.rows.some((r) => r.includes(`${is} mm`) && /Not joined to a line/.test(r) && r.includes(`In the picture this was read as ${was}. The text of the file here is: ${is}.`)), signs.rows.join("; "));
+}
+assert.ok(signs.rows.some((r) => r.includes("Ø9 mm") && !/Not joined to a line/.test(r)), signs.rows.join("; "));
+once("4x 9", signs.others, 0);
+assert.equal(signs.rows.length, plain.rows.length, signs.rows.join("; "));
 
 // A comment around the whole view takes nothing away.
 const comment = "<< /Type /Annot /Subtype /Square /F 4 /Border [0 0 0] /Rect [10 380 890 1190] /Contents (look here) >>";

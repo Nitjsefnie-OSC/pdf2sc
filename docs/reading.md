@@ -226,7 +226,7 @@ When you turn a scan by a quarter or more, the page reads it again. What was rea
 
 **A drawing that is a picture among real words**, as on a page of a book, is read as a scan too. The picture covers more than a tenth of the page, no size stands at a line, and the page has no dimension line of its own. The number of the page is then no size. When a size of the sheet stands at a line as text, the page keeps to the text and says that it did not read the picture. It also does when a line runs close to a size, less than the height of its letters away, and something is drawn at an end of that line: then the arrows have a form that the page does not know. A rule over the number of a page has nothing at its ends.
 
-Where the file has a text, its words win over what the picture is read as, and they stand in one list only. A size that the picture shows at a line keeps that line and takes the number of the file; when the two differ, it says what was read. A comment on the PDF is no text of the drawing and takes nothing away.
+Where the file has a text, its words win over what the picture is read as, and they stand in one list only. A size that the picture shows at a line keeps that line and takes the number of the file; when the two differ, it says what was read. Where the picture was read as another kind, as `Ø32` can be read as `232`, the size of the file stands in the list, not joined to a line. A comment on the PDF is no text of the drawing and takes nothing away.
 
 What it cannot do:
 

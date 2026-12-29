@@ -72,18 +72,33 @@ function isIn(a, b) {
 }
 
 // The words of the file are exact, so they win over what the picture was read as; the picture says at which line they stand.
-// `texts`: {why, text, box, size}, with `size` where the file reads a size there. Returns the size with the file's words (that text
-// goes into `taken`), or null when it stands at no line and the list of the texts says it already.
-function inWords(s, texts, taken) {
-  const there = texts.filter((t) => isIn(boxOf(s.box), boxOf(t.box)));
-  if (!there.length) return s;
-  const same = s.points.length ? there.filter((t) => t.size?.kind === s.kind && !taken.has(t)) : [];
-  const own = same.find((t) => t.text === s.text) ?? (same.length === 1 ? same[0] : null);
-  const hints = there.some((t) => t.text === s.text) ? s.hints : [...s.hints, `In the picture this was read as ${s.text ?? "no number"}. The text of the file here is: ${(own ?? there[0]).text}.`];
-  if (!own) return s.kind === "note" || !s.points.length ? null : { ...s, hints };
-  taken.add(own);
-  const { about, text, value, tolerance, count, others, reference, words } = own.size;
-  return { ...s, about, text, value, tolerance, count, others, reference, words, hints, fits: value === s.value ? s.fits : null };
+// `texts`: {why, text, box, size}, with `size` where the file reads a size there. Returns the sizes of the list; what they hold of
+// `texts` goes into `taken`. One that stands at no line, where the list of the texts says it already, is left out.
+function inWords(sizes, texts, taken) {
+  const all = sizes.map((s) => ({ s, there: texts.filter((t) => isIn(boxOf(s.box), boxOf(t.box))) }));
+  const heard = (s, there, own) => (there.some((t) => t.text === s.text) ? [] : [`In the picture this was read as ${s.text ?? "no number"}. The text of the file here is: ${(own ?? there[0]).text}.`]);
+  const first = all.map(({ s, there }) => {
+    if (!there.length) return s;
+    // A bare number of the file can have got its Ø from the circle at its line.
+    const same = s.points.length ? there.filter(({ size }) => size && (size.kind === s.kind || (size.kind === "length" && size.value === s.value))).filter((t) => !taken.has(t)) : [];
+    const own = same.find((t) => t.text === s.text) ?? (same.length === 1 ? same[0] : null);
+    if (!own) return null;
+    taken.add(own);
+    const { about, text, value, tolerance, count, others, reference, words } = own.size;
+    const hints = [...s.hints, ...heard(s, there, own)];
+    if (own.size.kind !== s.kind) return { ...s, tolerance, count, reference, words, hints };
+    return { ...s, about, text, value, tolerance, count, others, reference, words, hints, fits: value === s.value ? s.fits : null };
+  });
+  // Only now it is known which sizes of the file are left. Where the picture was read as another kind, as Ø32 can be read as 232,
+  // its line was found for that kind: the size of the file stands in the list, joined to no line.
+  return all.flatMap(({ s, there }, i) => {
+    if (first[i]) return first[i];
+    if (!s.points.length) return [];
+    const left = there.filter((t) => t.size && !taken.has(t));
+    for (const t of left) taken.add(t);
+    if (left.length) return left.map((t) => ({ ...t.size, crop: s.crop, hints: [...t.size.hints, ...heard(s, there, t)] }));
+    return s.kind === "note" ? [] : { ...s, hints: [...s.hints, ...heard(s, there)] };
+  });
 }
 
 // Reads the page as a picture when it holds no text of its own. It never stops the person: without it all works by hand.
@@ -104,7 +119,7 @@ export async function orScan(result, page, turn = null, going = () => true) {
   // A comment is no text of the drawing, and its box can lie around a whole view.
   const own = all.filter((t) => !["line", "comment"].includes(t.why) && t.box?.length);
   const taken = new Set();
-  const sizes = read.sizes.map((s) => inWords(s, own, taken)).filter(Boolean);
+  const sizes = inWords(read.sizes, own, taken);
   const isNew = ({ why, box }) => why === "line" || !box?.length || !own.some((o) => isIn(boxOf(box), boxOf(o.box)));
   read = { ...read, sizes, others: read.others.filter(isNew) };
   const texts = all.filter((t) => !taken.has(t)).map(({ size, ...t }) => t);

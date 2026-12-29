@@ -151,6 +151,9 @@ pub fn second_units(
     ground: &Ground,
 ) -> Vec<(usize, bool)> {
     let mut gone = vec![false; items.len()];
+    // Where some sizes name only one unit, it is the one of all: in the other they would have no number of their own.
+    let named = |own: Unit| items.iter().filter(|i| i.main.unit == Some(own)).count();
+    let more = named(Unit::Mm).cmp(&named(Unit::Inch));
     for i in 0..items.len() {
         for k in 0..items.len() {
             if i == k || gone[i] || gone[k] || !can_be_one(&items[i]) || !can_be_one(&items[k]) {
@@ -160,11 +163,12 @@ pub fn second_units(
                 continue;
             };
             // Without a unit the number without brackets is the size, and the two together say its unit. When both name
-            // their units, the one above is.
+            // their units, it is the unit that more sizes name, or else that of the one above.
             let (r, q) = (&items[i].run, &items[k].run);
             let in_brackets = |r: &Run| r.text.starts_with('[');
-            let above = both_named(&items[i], &items[k]) && !in_brackets(r) && r.y > q.y;
-            let bare = if in_brackets(q) || above {
+            let first = more.then(r.y.total_cmp(&q.y)).is_gt();
+            let first = both_named(&items[i], &items[k]) && !in_brackets(r) && first;
+            let bare = if in_brackets(q) || first {
                 Unit::Mm
             } else {
                 Unit::Inch

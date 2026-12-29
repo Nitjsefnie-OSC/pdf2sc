@@ -75,3 +75,25 @@ fn a_rounded_size_is_asked_about() {
     let rough = |d: &Doubt| matches!(d, Doubt::Rough(_));
     assert!(doubts.iter().any(rough), "{all:#?}");
 }
+
+/// One size has only inches. In millimeters it would have no number of its own, so the inches are taken for all.
+#[test]
+fn no_size_loses_its_number_to_the_other_unit() {
+    let more = both(["1.50\"", ""], [60.0, 100.0, 108.0]);
+    let at = [
+        [60.0, 340.0, 144.0],
+        [300.0, 290.0, 216.0],
+        [60.0, 200.0, 180.0],
+    ];
+    let all = INCH
+        .into_iter()
+        .zip(at)
+        .map(|([a, b], at)| both([b, a], at));
+    let all = sizes_of(&with(&(all.collect::<String>() + &more)));
+    assert_eq!(
+        (all.unit, all.sizes.len()),
+        (Some(Unit::Inch), 4),
+        "{all:#?}"
+    );
+    assert!(all.sizes.iter().all(|s| s.value.is_some()), "{all:#?}");
+}

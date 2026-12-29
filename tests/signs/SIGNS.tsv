@@ -69,7 +69,7 @@ between	size	holds from one point to the other	↔	-	a dimension line	between le
 all-around	size	holds for the whole outline of the view	⌮	ALL AROUND	a hole at a leader, weld all around	at the bend of a leader	ASME, ISO	no	understand	NIST STEP File Analyzer, sfa-data.tcl, line 361; Unicode 16.0, U+232E ALL AROUND-PROFILE
 all-over	size	holds for all surfaces of the part	-	ALL OVER	concentricity, a stepped hole	at the bend of a leader	ASME, ISO	no	understand	NIST STEP File Analyzer, sfa-data.tcl, line 362
 origin	size	the end from which the size counts	⌱	-	a small hole at a line	at a line	ASME	no	understand	STEP AP214 schema AP214E3_2010.exp, line 8736; Unicode 16.0, U+2331 DIMENSION ORIGIN
-continuous-feature	size	several pieces of a surface count as one	-	<CF>	a hexagon with a note number, ⟨ST⟩	after a number	ASME	partly	understand	ASME Y14.5, 2009, pages 44 and 196
+continuous-feature	size	several pieces of a surface count as one	-	<CF>	a hexagon with a note number, ⟨ST⟩	after a number	ASME	yes	understand	ASME Y14.5, 2009, pages 44 and 196
 straightness	geometric characteristic	each line of the surface is straight; in MIL-STD-8C (1963) also: the surface is flat	⏤	− —	minus, a dash of a line	in a frame	ASME, ISO	yes	understand	NIST STEP File Analyzer, sfa-data.tcl, line 516
 flatness	geometric characteristic	the surface is flat	⏥	▱	a square that leans, D	in a frame	ASME, ISO	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 504
 circularity	geometric characteristic	each cut is round	○	◯	0, O, a hole	in a frame	ASME, ISO	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 511

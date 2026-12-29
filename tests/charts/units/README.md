@@ -13,6 +13,7 @@ Made-up sheets that do not name their unit, each with an easy part and enough si
     python3 tests/charts/units/run.py            all sheets, for once a day
     python3 tests/charts/units/run.py --small    the small part, for each pull request
     python3 tests/charts/units/run.py --only "c-mm-only 1-4-20 and .XXX"    one sheet, with all that the reader says
+    python3 tests/charts/units/run.py --write "<why>"    writes known.json new; the reason is for the rows that it does not have yet
     python3 -I tests/charts/units/sheets.py      only the PDFs and truth.json, in target/charts/units
 
 The score: **right** (the true unit is taken), **marked** (the same, with "check this"), **asked** (the person has to say it), **wrong** (the other unit, marked) and **wrong, unmarked**.

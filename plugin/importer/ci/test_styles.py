@@ -2,6 +2,7 @@
 python3 test_styles.py <package folder> <empty folder> [solidcraft-cli]                    all pairs, as once a day
 python3 test_styles.py <package folder> <empty folder> [solidcraft-cli] --small            each part once and each style once, as in a pull request
 python3 test_styles.py <package folder> <empty folder> [solidcraft-cli] --more 100 5       all pairs in the looks 100 to 104
+python3 test_styles.py <package folder> <empty folder> [solidcraft-cli] --write <file>  writes known.json new; the file: {"why it is so": ["part/style", ...]}
 
 Each sheet gives the right part, the right one with something to check, a question (no part, and the reason), or a wrong part. What is
 not right today stands in tests/sheets/known.json with its reason. The test fails when a sheet does worse than the list says,
@@ -22,7 +23,7 @@ sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path[:0] = [str(HERE), str(ROOT / "tests/sheets")]
-from judge import against, row_of, state, table  # noqa: E402
+from judge import against, row_of, rows_for, state, table  # noqa: E402
 from make import PARTS, STYLES, Luck, fits, looks, sheet_name, small_set, write  # noqa: E402
 from test_import import HOLES, LIST, MARK, MEASURE, Importer  # noqa: E402
 
@@ -102,6 +103,27 @@ def run(package, scratch, cli, jobs):
         return dict(zip(jobs, pool.map(tried, jobs)))
 
 
+def written(known, results, reasons):
+    """The list new. A row that is as it was keeps its reason. What is new needs one, for the sheet or for its whole part or style
+    ("part/*", "*/style"), and no sheet may be wrong without a mark."""
+    rows = dict(known)
+    for why, names in reasons.items():
+        for name in names:
+            of_it = collections.Counter(now for sheet, (now, _) in results.items() if name in rows_for(sheet))
+            rows[name] = {"is": of_it.most_common(1)[0][0], "why": why}
+    # A sheet that gives nothing to say needs no row of its own, unless its part or style has one that says something else.
+    for name, (now, _) in results.items():
+        others = {n: row for n, row in rows.items() if n != name}
+        if name in rows and row_of(others, name).get("is", "right") == ("right" if now == "asked" else now):
+            if now in ("right", "asked") or name not in reasons:
+                del rows[name]
+    used = {next((n for n in rows_for(name) if n in rows), "") for name in results}
+    rows = {name: row for name, row in rows.items() if name in used}
+    if lacks := against(rows, results):
+        sys.exit("\n".join(["These need a reason:", *lacks]))
+    KNOWN.write_text("{\n" + ",\n".join(f" {json.dumps(n)}: {json.dumps(row, ensure_ascii=False)}" for n, row in rows.items()) + "\n}\n", encoding="utf-8")
+
+
 def show(words):
     print(f"\n{words}", flush=True)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
@@ -116,6 +138,7 @@ def main():
     ask.add_argument("cli", nargs="?", default="solidcraft-cli")
     ask.add_argument("--small", action="store_true", help="each part once and each style once, not all pairs")
     ask.add_argument("--more", nargs=2, type=int, metavar=("FIRST", "COUNT"), help="all pairs in these other looks; only a wrong part without a mark fails")
+    ask.add_argument("--write", type=pathlib.Path, metavar="REASONS", help="write known.json new; the file has the reasons for what is new in it")
     said = ask.parse_args()
     start, known = time.monotonic(), json.loads(KNOWN.read_text(encoding="utf-8"), object_pairs_hook=once)
     pairs = [(part, style) for style in STYLES for part in PARTS if fits(part, style)]
@@ -138,6 +161,9 @@ def main():
         show(f"### Made-up sheets: {'a small set' if said.small else 'part by style'}\n\n{rows}\n\n{count}, in {time.monotonic() - start:.0f} s")
         missing = [name for name, row in known.items() if not row.get("why")]
         wrong = against(known, results, whole=not said.small) + [f"{name}: the list gives no reason" for name in missing]
+    if said.write:
+        assert not said.small and not said.more, "all pairs, or rows would be lost"
+        return written(known, {f"{part}/{style}": what for (part, style, _), what in found.items()}, json.loads(said.write.read_text(encoding="utf-8")))
     if wrong:
         show("**Not as it should be:**\n\n" + "\n".join(f"- {line}" for line in wrong))
         sys.exit("To make a sheet again: python3 -I tests/sheets/make.py <part> <style> --seed <seed>")

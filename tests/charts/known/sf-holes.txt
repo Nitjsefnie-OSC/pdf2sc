@@ -16,9 +16,8 @@ std-steel-cross-v-far | marked, not at its place | marked, not at its place | Ø
 std-steel-cross-v-both | marked, not at its place | marked, not at its place | Ø9: Not joined to a line of the drawing.
 std-steel-cross-flag | marked, not at its place | marked, not at its place | Ø9: Not joined to a line of the drawing.
 std-rivet-with-length | missed | marked, not at its place | Ø10 x 35: left out: a note
-std-two-cbores | right, not at its place | right, not at its place | ⌴ Ø16: at other points; Ø8 THRU: at other points
-std-spotface-sign | marked, not at its place | marked, not at its place | Ø10 THRU: Near it stands SF. It is not known whether that belongs to it.; SF Ø22: Near it stands SF. It is not known whether that belongs to it.
-std-spotface-not-drawn | marked | marked | Ø.40 THRU: Near it stands SF Ø.90. It is not known whether that belongs to it.; SF Ø.90: Other words stand beside it: SF.
+std-spotface-sign | marked | marked | Ø10 THRU: Near it stands SF. It is not known whether that belongs to it.; SF Ø22: Near it stands SF. It is not known whether that belongs to it.
+std-spotface-not-drawn | marked | marked | Ø.40 THRU: One arrow stands here for more than one size, and the circles do not show which of them has this one. Look which circle it is.; Near it stands SF Ø.90. It is not known whether that belongs to it.; SF Ø.90: Other words stand beside it: SF.; One arrow stands here for more than one size, and the circles do not show which of them has this one. Look which circle it is.
 std-hole-letters-one-note | missed | missed | 3X Ø6 INDICATED A: not found
 std-hole-letters-key | missed | missed | A = 3 x Ø6: not found
 std-note-without-count | marked | marked | Ø5: The drawing says 1 of this size, but 4 circles of it are drawn.

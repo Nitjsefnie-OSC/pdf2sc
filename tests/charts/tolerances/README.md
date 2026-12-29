@@ -47,11 +47,6 @@ What is not right today, each with its reason. The run is red when a size gets w
 - Ø20 H7 is +0.021 / 0, as in `web/tests/kept.mjs`. The drawing itself says it where the judge asks for it.
 - **No source at hand:** the limits of other fits (ISO 286), of DIN 7168 and of the classes of threads. There the sheet knows only the name, and a reader is right when it names it.
 
-## For the CI
+## In the CI
 
-Nothing runs by itself yet. The two steps, for the owner to place:
-
-```yaml
-- run: python3 tests/charts/tolerances/test_score.py && python3 tests/charts/tolerances/run.py   # with each pull request
-- run: python3 tests/charts/tolerances/run.py --all                                              # once a day
-```
+`test_score.py` and `run.py` run with each pull request ([ci.yml](../../../.github/workflows/ci.yml)), `run.py --all` once a day ([charts.yml](../../../.github/workflows/charts.yml)).

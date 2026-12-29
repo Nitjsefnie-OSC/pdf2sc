@@ -5,4 +5,5 @@ round-far-middle-bent-line | marked, not at its place | marked, not at its place
 round-radius-ball | marked | marked | SR.40: Of a ball (S).
 round-diameter-ball | marked | marked | SØ1.05: Of a ball (S).
 round-four-rounds-radius-typ | marked | marked | R.20 TYP: Typical (TYP): it counts for more places than this one. How many is not said.
+round-two-rounds-middle | marked | marked | Ø1.20: Something is drawn beside this number that cannot be read. Compare it with the drawing.
 round-length-arc | missed | missed | ⌒1.23: left out: a note

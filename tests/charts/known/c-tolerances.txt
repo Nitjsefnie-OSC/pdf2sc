@@ -18,7 +18,7 @@ limits-line-spaces-smaller-first | asked | asked | 1.745, no tolerance; no toler
 limits-stacked-behind-dia | marked | marked | 1.002, 1 to 1.002; it asks: Two limits stand here, 1.002 and 1.000. The size is 1.002, and the other one is its tolerance.
 limits-diameter-line | asked | asked | 0.875, no tolerance; no tolerance; it asks: Other words stand beside it: /.873.
 limits-diameter-line-2 | asked | asked | 0.873, no tolerance; no tolerance; it asks: Other words stand beside it: -.875.
-limits-stacked-each-dia | asked | asked | 0.748, no tolerance; no tolerance; and also 0.75, no tolerance; it asks: Not joined to a line of the drawing.
+limits-stacked-each-dia | marked | marked | 0.75, 0.748 to 0.75; it asks: Two limits stand here, .750 and .748. The size is .750, and the other one is its tolerance.
 limits-stacked-standing-line | marked | marked | 1.005, 1 to 1.005; it asks: Two limits stand here, 1.005 and 1.000. The size is 1.005, and the other one is its tolerance.
 limits-stacked-outside-short-line | marked | marked | 0.38, 0.37 to 0.38; it asks: Two limits stand here, .380 and .370. The size is .380, and the other one is its tolerance.
 limits-mm-stacked-larger-over | marked | marked | 40.1, 39.9 to 40.1; it asks: Two limits stand here, 40.1 and 39.9. The size is 40.1, and the other one is its tolerance.
@@ -63,14 +63,9 @@ note-holes-and-rest-a-length-to-the-for-the-rest-2 | asked | asked | 1.625, no t
 note-holes-and-rest-four-holes-to-the-for-holes | asked | asked | 0.156, no tolerance; no tolerance; the general note is asked; it asks: 1. TOLERANCE ON HOLES +.003 -.001: it has words that are not understood
 note-holes-and-rest-a-length-to-the-for-the-rest-3 | asked | asked | 1.125, no tolerance; no tolerance; the general note is asked; it asks: 1. TOLERANCE ON HOLES +.003 -.001: it has words that are not understood
 note-holes-and-rest-a-hole-to-the-for-holes | asked | asked | 0.375, no tolerance; no tolerance; the general note is asked; it asks: 1. TOLERANCE ON HOLES +.003 -.001: it has words that are not understood
-angle-tolerance-plus-minus-0-deg-30-min | asked | asked | 30, no tolerance; no tolerance; it asks: Other words stand beside it: ±0°30'.
-angle-tolerance-plus-minus-30-min | asked | asked | 40, no tolerance; no tolerance; it asks: Other words stand beside it: ±30'.
-angle-tolerance-plus-minus-5-deg | missed | missed | no size; "30° ±.5 DEG": a note
 angle-tolerance-unequal-stacked | asked | asked | "0°" without a value; no value; and also 30, no tolerance; it asks: The value must be more than 0.
 angle-tolerance-limits-stacked | asked | asked | 30.5, no tolerance; no tolerance; and also 29.5, no tolerance; it asks: Not joined to a line of the drawing.
-angle-tolerance-unequal-line | missed | missed | no size; "35° +1° -2°": a note
 angle-tolerance-plus-minus-1-deg-second-line | marked | marked | 40, 39 to 41; it asks: ±1° stands a little away from the number, and is taken as its tolerance.
-angle-tolerance-minutes-size | missed | missed | no size; "30°15' ±5'": a note
 word-max | marked | marked | 1.75, no tolerance; it asks: Only a limit (MAX): at most this size.
 word-min | marked | marked | 1.75, no tolerance; it asks: Only a limit (MIN): at least this size.
 word-max-point | marked | marked | 1.625, no tolerance; it asks: Only a limit (MAX): at most this size.
@@ -82,15 +77,13 @@ word-mm-max | marked | marked | 45, no tolerance; it asks: Only a limit (MAX): a
 word-mm-min | marked | marked | 45, no tolerance; it asks: Only a limit (MIN): at least this size.
 word-mm-max-front | marked | marked | 42, no tolerance; it asks: Other words stand beside it: MAX.
 thread-class-2b-four-times | marked | marked | thread "4X 10-32 UNF-2B"; it asks: It is read as a thread, but it can also be a range from 10 to 32.
-two-units-mm-square-brackets-line | marked | marked | 2.5, 2.495 to 2.505; it asks: Other words stand beside it: [63.50 ±0.13].
 two-units-limits-mm-below | asked | asked | 1.755, no tolerance; no tolerance; it asks: Other words stand beside it: /1.745.
-two-units-mm-inches-square-brackets-line | marked | marked | 45, 44.9 to 45.1; it asks: Other words stand beside it: [1.772 ±.004].
 two-units-mm-limits-inches-below | asked | asked | 45.2, no tolerance; no tolerance; it asks: Other words stand beside it: /44.8.
 tolerance-four-holes-4-holes-below | marked | marked | 0.156, 0.153 to 0.159; it asks: 4 HOLES stands a little away from the number, and is taken as its number of times.
 tolerance-hole-depth-line | asked | asked | 0.375, 0.373 to 0.377; its depth is not read; it asks: Other words stand beside it: ↧.500 ±.010.
 tolerance-depth-only-below | asked | asked | 0.375, no tolerance; its depth is not read; it asks: Near it stands ↧.500 ±.010. It is not known whether that belongs to it.
 tolerance-chamfer | marked | marked | 0.125, 0.115 to 0.135; it asks: A chamfer (X 45°): this is its size, and its angle is not read.
-limits-radius-stacked | wrong | wrong | 0.377, no tolerance; no tolerance; and also 0.373, no tolerance
+limits-radius-stacked | marked | marked | 0.377, 0.373 to 0.377; it asks: Two limits stand here, .377 and .373. The size is .377, and the other one is its tolerance.
 tolerance-mm-hole-depth-line | asked | asked | 10, 9.9 to 10.1; its depth is not read; it asks: Other words stand beside it: ↧12 ±0.2.
 tolerance-mm-chamfer | marked | marked | 3, 2.8 to 3.2; it asks: A chamfer (X 45°): this is its size, and its angle is not read.
 tolerance-chain-limits-1 | marked | marked | 1.505, 1.495 to 1.505; it asks: Two limits stand here, 1.505 and 1.495. The size is 1.505, and the other one is its tolerance.

@@ -24,6 +24,7 @@ jobs:
       - run: python3 tests/charts/test_cases.py
       - run: python3 tests/charts/test_standards.py
       - run: python3 tests/charts/tolerances/test_score.py
+      - run: python3 tests/signs/test_signs.py
       - run: python3 scripts/check.py
       # The list of free drawings with a model (#115). The run over the drawings themselves needs their sources: no part of CI.
       - run: python3 tools/roundtrip/test_free_sheets.py
@@ -232,7 +233,7 @@ jobs:
         with: {persist-credentials: false}
       - name: Install Rust
         run: |
-          rustup toolchain install 1.99.1 --profile minimal
+          rustup toolchain install 1.99.1 --profile minimal --target wasm32-unknown-unknown
           rustup default 1.99.1
       - run: cargo build --locked --release --package pdf2sc-reader --example read --example sizes
       - name: Charts that try one skill of the reader each, the small set, against the list of what is not right yet (#266)
@@ -241,6 +242,14 @@ jobs:
         run: |
           cargo build --locked --release --manifest-path tests/charts/tolerances/probe/Cargo.toml --target-dir target/charts-probe
           python3 -I tests/charts/run_cases.py
+      - name: Each way to write a tolerance, in one look (#301)
+        run: python3 -I tests/charts/tolerances/run.py --probe target/charts-probe/release/tolerance-probe
+      - name: Inch or mm, when the sheet does not say it, the small set (#301)
+        run: python3 tests/charts/units/run.py --small
+      - name: Each sign that stands on drawings, one at a time, the small set (#301)
+        run: |
+          sh web/build.sh "$RUNNER_TEMP/page"
+          python3 tests/signs/run.py "$RUNNER_TEMP/page" target/release/examples/sizes
   open:
     needs: changes
     if: needs.changes.outputs.text_only != 'true'
@@ -278,6 +287,8 @@ jobs:
         run: python3 plugin/importer/ci/test_styles.py target/pdf2sc-open "$RUNNER_TEMP/made-up" --small
       - name: Whole parts, each with one thing that a drawing standard allows, against the list of what is not right yet (#301)
         run: python3 -I tests/charts/whole/run.py target/pdf2sc-open
+      - name: Sheets that were made to get a wrong part, 24 of 138, against the list of those that do (#301)
+        run: python3 tests/hunt/run.py target/pdf2sc-open "$RUNNER_TEMP/hunt" --small
   # The same file on the other systems that people have (#130), with solidcraft-cli from its official release.
   systems:
     needs: pack

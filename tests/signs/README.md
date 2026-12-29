@@ -30,12 +30,7 @@ python3 tests/signs/sheets.py                                                   
 
 Python and Node are needed, nothing else. The first run downloads the fonts, 4 MB at most for each. Pictures are made when the tests run and are not kept.
 
-**The tests are not in the CI yet.** These steps would go into `ci.yml`, in the job `open` after the page and the example `sizes` are built, and the last one with `--large` into a workflow that runs once a day:
-
-```yaml
-- run: python3 tests/signs/test_signs.py
-- run: python3 tests/signs/run.py "$RUNNER_TEMP/page" target/release/examples/sizes
-```
+**In the CI:** `test_signs.py` and the small set run with each pull request ([ci.yml](../../.github/workflows/ci.yml)), `--large` once a day ([charts.yml](../../.github/workflows/charts.yml)).
 
 ## The doors
 

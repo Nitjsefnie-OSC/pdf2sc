@@ -81,6 +81,7 @@ mod words;
 mod zones;
 
 pub use agree::Common;
+pub use areas::IN_TABLE;
 pub use areas::Why;
 pub use asides::{Aside, Topic};
 pub use doubt::{Doubt, Taken, Word};
@@ -88,7 +89,7 @@ pub use general::{General, Open, Question};
 pub use no_sizes::NoSizes;
 pub use reading::About;
 pub use scale::{Scale, State};
-pub use speaks::speaks_of_shape;
+pub use speaks::{asks_for_shape, speaks_of_shape};
 pub use statement::{For, Rule};
 pub use title::{Field, Title};
 pub use unit::{By, Marks};

@@ -99,7 +99,7 @@ fn as_thick(read: &mut Read) -> Option<String> {
     let i = read.file.dimensions.iter().position(is_thickness)?;
     let factor = read.file.drawing.unit.unwrap_or(Unit::Mm).factor();
     let mm = read.file.dimensions[i].value? * factor;
-    let why = "The part was made as one flat plate, cut right through, because its views alone make no part.";
+    let why = "The part was made as one flat plate, cut right through, because that takes the fewest guesses.";
     let asked = read.doubts.entry(i).or_default();
     match asked.last_mut() {
         Some(ask) => ask.whole = format!("{} {why}", ask.whole),

@@ -35,18 +35,20 @@ The form has one field, **When something is missing or does not fit**, in place 
 
 | | |
 |---|---|
-| two different parts with equally many steps | no part. The report says what each of the two would be |
-| the thickness stands nowhere, or two numbers stand at the edge | it is asked for, as before: that is the size that matters most |
+| the views make a part, and one flat plate would lose what another view shows | the part of the views, also when the plate needs fewer steps. The plate wins only when all other views show no more than its edge |
+| two different parts with equally many steps, and neither loses anything | no part. The report says what each of the two would be |
+| the thickness stands nowhere, or two numbers stand at the edge | it is asked for, as before: that is the size that matters most. When the views alone make no part, the first rows say why, and that with a thickness it is built as one flat plate, cut right through |
 | the plate would hide a question: how deep a hole is, a number that nobody could read, how the views stand when another view shows more than the edge | no plate. The question stays |
 
 **How the part says it:**
 
-- The name of the design begins with `CHECK: `, also when only one size is doubtful or something was assumed that has a row.
+- The name of the design begins with `CHECK: `, also when only one size is doubtful or something was assumed that has a row, such as the projection from its symbol, or one of two units.
+- So does the name of a part that lacks what a text of the sheet asks for, a hole, a keyway or a chamfer, also when nothing had to be guessed ([decided](https://github.com/mkinney/pdf2sc/pull/263#issuecomment-8191172412)). `PAINT GRAY`, or a plain `BREAK SHARP EDGES`, does not count.
 - The first line says what was taken: "Built as one flat plate, 10 mm thick. The view from the right shows lines that do not fit this." The same stands in the first rows.
 - Each assumed size says "?? check this:" and why in **Parameters**. A plate says it at its thickness.
-- What was only left out as text is one row behind all others. It says how many of them can be about the shape, and names the one when there is only one.
+- What was only left out as text is one row behind all others. It says how many of them can be about the shape, and names the one when there is only one. A text with a number and no word that is known is pointed out too.
 
-**What can go wrong:** a part that is wrong, with its marks. A note can ask for a hole that no view shows: then the part has none, and only the last row of the report speaks of that text. Nobody should cut metal from a part named `CHECK:` before the rows of the report are looked at.
+**What can go wrong:** a part that is wrong, with its marks. A note can ask for a hole that no view shows: then the part has none. Its name begins with `CHECK: `, and the last row of the report speaks of that text. The words for a shape are a list ([speaks.rs](../../reader/src/sizes/speaks.rs)): one that is not in it gives no `CHECK: `. Nobody should cut metal from a part named `CHECK:` before the rows of the report are looked at.
 
 **Cost to change back:** one constant, the default in plugin.json, and the texts that say what happens at first.
 

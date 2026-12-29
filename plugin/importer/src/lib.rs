@@ -35,6 +35,8 @@ mod meet;
 mod model;
 #[cfg(test)]
 mod mouth_tests;
+#[cfg(test)]
+mod named_tests;
 mod nothing;
 #[cfg(test)]
 mod odd_tests;

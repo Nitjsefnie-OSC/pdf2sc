@@ -1,6 +1,7 @@
 //! "When something is missing or does not fit" (#188): the one choice of the form, and what the importer tries by itself for "Build it".
 //! The fewest guesses that give a part win: none, what is drawn in the middle, sizes from the lines when the scale is proven, one flat
-//! plate, one line that does not fit. Two different parts with equally many guesses are none.
+//! plate, one line that does not fit. But a plate never wins over a part of the views when it would lose what they show: that is the
+//! order of `plugin/src/first.rs`. Two different parts with equally many guesses are none.
 //! Decision: docs/decisions/188-asked-in-solidcraft.md. Provenance: original code; what can be taken, only `plugin/src` says.
 
 use crate::answers::{BELOW, BEYOND, NOTHING, answered};
@@ -9,6 +10,9 @@ use crate::guesses::{Guesses, misfit};
 use crate::part::{Built, Why, part};
 use crate::report::Said;
 use crate::sizes::Read;
+use crate::texts::asks_for_more;
+use crate::thoughts::large;
+use crate::words::plain;
 use pdf2sc_plugin::answers::ONE_VIEW;
 use pdf2sc_plugin::file::Unit;
 use pdf2sc_plugin::measure::tidy;
@@ -70,8 +74,9 @@ pub enum Way {
     Plate,
 }
 
-/// The reason of the importer itself (reasons.txt).
+/// The reasons of the importer itself (reasons.txt).
 const TWO: &str = "two different parts that fit equally well";
+const NO_THICKNESS: &str = "views that make no part, and a flat plate without a thickness";
 
 /// A part that looks like its drawing, before SolidCraft has built it.
 pub struct Tried {
@@ -83,12 +88,13 @@ pub struct Tried {
     measures: String,
 }
 
-fn made(read: Read) -> Result<Tried, Why> {
+fn made(read: Read, asides: &[Aside]) -> Result<Tried, Why> {
     let (said, unit) = (Said::new(&read), read.unit_named());
     let mut guesses = read.guesses.clone();
     let its = read.file.drawing.unit.unwrap_or(Unit::Mm);
     let built = part(read)?;
     guesses.steps += usize::from(built.odd.is_some());
+    guesses.lacks = asks_for_more(asides, &built.not, built.noted.as_deref());
     let [low, high] = built.solid.ends;
     let long = [0, 1, 2].map(|k| tidy((high[k] - low[k]) / its.factor(), 3).to_string());
     Ok(Tried {
@@ -101,7 +107,7 @@ fn made(read: Read) -> Result<Tried, Why> {
 }
 
 /// No part: the person would get one of two by chance. Both can be equally large, so what sets them apart is said too.
-fn two(views: &Tried, plate: &Tried) -> Why {
+pub fn two(views: &Tried, plate: &Tried) -> Why {
     let its = &views.guesses;
     let with = if views.built.odd.is_some() {
         ", but one line does not fit".into()
@@ -121,6 +127,32 @@ fn two(views: &Tried, plate: &Tried) -> Why {
     }
 }
 
+/// Whether all that this way lacks is a thickness that can be used.
+fn lacks_thickness(why: &Why) -> bool {
+    [ONE_VIEW, BELOW, NOTHING, BEYOND].contains(&why.rule.as_str())
+}
+
+/// The plate lacks only its thickness, and the person can type that. But then they get a plate: so it is said why the views alone
+/// make no part, and what a thickness makes of them. Which place of the views it is about stands under Details.
+fn or_a_plate(views: &Why, plate: Why) -> Why {
+    let reason = large(&plain(&views.rule).0);
+    let rule = if plate.rule == ONE_VIEW {
+        NO_THICKNESS
+    } else {
+        &plate.rule
+    };
+    let will = "With a thickness it is built as one flat plate, cut right through.";
+    let about = format!(
+        "Its views alone make no part. {reason}. {will} {}",
+        plate.about
+    );
+    Why {
+        about: about.trim_end().into(),
+        more: views.about.clone(),
+        ..Why::new(rule)
+    }
+}
+
 /// The part that these sizes make, or why there is none. `asides`: what stands on the sheet and is in no size.
 /// First the rows of the report about the thickness that was typed: it has them with a part and without.
 pub fn tried(
@@ -130,7 +162,7 @@ pub fn tried(
 ) -> (Vec<[String; 2]>, Result<Tried, Why>) {
     let go = |read: Read, way: Way| {
         let (rows, read) = answered(read, typed.thickness, way, asides);
-        (rows, read.and_then(made))
+        (rows, read.and_then(|read| made(read, asides)))
     };
     if typed.doubt == Doubt::Stop {
         return go(read, Way::Ask);
@@ -143,6 +175,9 @@ pub fn tried(
     match (views, plate) {
         (Ok(views), Ok(mut plate)) => {
             let is_one = are_alike(&views.built.solid, &plate.built.solid);
+            if !is_one && !plate.guesses.edges_only {
+                return (rows, Ok(views));
+            }
             match views.guesses.steps.cmp(&plate.guesses.steps) {
                 std::cmp::Ordering::Equal if !is_one => (rows, Err(two(&views, &plate))),
                 std::cmp::Ordering::Greater => {
@@ -159,7 +194,13 @@ pub fn tried(
             (other_rows, Ok(plate))
         }
         // Only the thickness is missing in the plate: that is what the person can say.
-        (Err(_), Err(why)) if [ONE_VIEW, BELOW, NOTHING, BEYOND].contains(&why.rule.as_str()) => {
+        (Err(views), Err(plate)) if lacks_thickness(&plate) => {
+            let is_one_view = lacks_thickness(&views);
+            let why = if is_one_view {
+                plate
+            } else {
+                or_a_plate(&views, plate)
+            };
             (other_rows, Err(why))
         }
         (Err(why), Err(_)) => (rows, Err(why)),

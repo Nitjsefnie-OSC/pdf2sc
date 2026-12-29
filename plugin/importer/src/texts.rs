@@ -1,24 +1,54 @@
 //! What the sheet says beside its sizes and is only left out as text: notes, marks, the title block. One row of the report for all.
-//! Provenance: original code; which words are about edges or the thickness, `reader/src/sizes/speaks.rs` says.
+//! And whether one of them asks for a shape that the part does not have.
+//! Provenance: original code; which words are about the shape, `reader/src/sizes/speaks.rs` says.
 
 use pdf2sc_plugin::short;
-use pdf2sc_reader::sizes::{Aside, Topic, speaks_of_shape};
+use pdf2sc_reader::sizes::{Aside, IN_TABLE, Topic, asks_for_shape, speaks_of_shape};
 
 /// Letters of that row: a small window shows them too.
 const SHORT: usize = 60;
 /// Letters of the texts behind their row: with the words around them they stay under those of one row (points.rs).
 const TEXTS: usize = 700;
 
-/// Words for a hole that stands in a note only. Those for edges and for the thickness are the reader's.
-const HOLE: [&str; 7] = ["HOLE", "DRILL", "BORE", "TAP", "SLOT", "BOHR", "GEWINDE"];
-
 fn is_of_the_shape(text: &str) -> bool {
-    let upper = text.to_uppercase();
-    speaks_of_shape(text) || HOLE.iter().any(|w| upper.contains(w))
+    speaks_of_shape(text) || asks_for_shape(text)
+}
+
+/// A number, but not only that of the note itself (2. PAINT GRAY). No word in it is known, so it can be a size of anything.
+fn has_a_number(text: &str) -> bool {
+    let digit = |c: char| c.is_ascii_digit();
+    let behind = text.trim_start_matches(digit);
+    let own = behind
+        .strip_prefix(['.', ')'])
+        .filter(|t| t.starts_with(' '));
+    own.unwrap_or(text).contains(digit)
+}
+
+/// What is named first: a text about the shape, then one that can be.
+fn turn(text: &str) -> u8 {
+    match text {
+        t if is_of_the_shape(t) => 0,
+        t if has_a_number(t) => 1,
+        _ => 2,
+    }
+}
+
+/// Whether a text of the sheet asks for a hole or another shape, and the part does not have it. `not`: what the builder left out.
+/// `noted`: the note that it went by.
+pub fn asks_for_more(asides: &[Aside], not: &[String], noted: Option<&str>) -> bool {
+    let is_text = |a: &&Aside| matches!(a.topic, Topic::Notes | Topic::TitleBlock | Topic::Marks);
+    let loose = asides.iter().filter(is_text).flat_map(|a| {
+        let counts = |e: &&[String; 2]| a.topic != Topic::Marks || e[1] == IN_TABLE;
+        a.each.iter().filter(counts).map(|e| e[0].as_str())
+    });
+    // The note "M6", or "CSK" beside a hole.
+    let quoted = not.iter().filter_map(|t| t.split('"').nth(1));
+    let mut all = loose.filter(|t| noted != Some(t)).chain(quoted);
+    all.any(asks_for_shape)
 }
 
 /// The notes, the marks and the texts of the title block that are in no size: one row for all, and all of them behind it. The row says
-/// how many can be about the shape, and these come first.
+/// how many can be about the shape, and these come first. When none has a word about it, those with a number do.
 pub fn only_texts(asides: &[Aside]) -> Option<[String; 2]> {
     let of = |topic: Topic| asides.iter().filter(move |a| a.topic == topic);
     let mut all: Vec<(&str, String)> = Vec::new();
@@ -35,14 +65,26 @@ pub fn only_texts(asides: &[Aside]) -> Option<[String; 2]> {
             all.push((text, format!("\"{text}\"{why}")));
         }
     }
-    all.sort_by_key(|(text, _)| !is_of_the_shape(text));
+    all.sort_by_key(|(text, _)| turn(text));
     let (one, _) = all.first()?;
-    let of_the_shape = all.iter().filter(|(t, _)| is_of_the_shape(t)).count();
+    let many = |its: u8| all.iter().filter(|(t, _)| turn(t) == its).count();
+    let (of_the_shape, numbers) = (many(0), many(1));
     let (row, bare) = match (all.len(), of_the_shape) {
         (1, _) => (
             format!("Not in the part: the text \"{one}\""),
             "Not in the part: 1 text of the sheet. See Details".into(),
         ),
+        (n, 0) if numbers == 1 => {
+            let others = if n == 2 { "text" } else { "texts" };
+            (
+                format!("Not in the part: \"{one}\" and {} other {others}", n - 1),
+                format!("Not in the part: {n} texts, 1 with a number: look at it"),
+            )
+        }
+        (n, 0) if numbers > 1 => {
+            let row = format!("Not in the part: {n} texts, {numbers} with a number: look at them");
+            (row.clone(), row)
+        }
         (n, 0) => (
             format!("Not in the part: {n} texts, such as \"{one}\""),
             format!("Not in the part: {n} texts of the sheet. See Details"),
@@ -123,6 +165,23 @@ mod tests {
             (
                 vec!["PAINT", "DRILL 4 HOLES, EVENLY SPACED, BEFORE BENDING"],
                 "Not in the part: 2 texts, 1 can be about its shape",
+            ),
+            // One that is about the shape is never behind a harmless one, and one with a number neither.
+            (
+                vec!["PAINT GRAY", "KEYWAY 5 WIDE"],
+                "Not in the part: \"KEYWAY 5 WIDE\" and 1 other text",
+            ),
+            (
+                vec!["PAINT GRAY", "M6"],
+                "Not in the part: \"M6\" and 1 other text",
+            ),
+            (
+                vec!["1. PAINT GRAY", "FLANGE 5 X 3"],
+                "Not in the part: \"FLANGE 5 X 3\" and 1 other text",
+            ),
+            (
+                vec!["1. PAINT GRAY", "FLANGE 5 X 3", "LIP 2"],
+                "Not in the part: 3 texts, 2 with a number: look at them",
             ),
         ] {
             assert_eq!(row(&texts)[0], is);

@@ -162,6 +162,7 @@ fn as_a_plate(read: &mut Read, plate: &Plate, thickness: Option<f64>) -> Edge {
     is_plate(&mut read.file, plate);
     read.guesses.plate = Some(String::new());
     read.guesses.steps += 1;
+    read.guesses.edges_only = plate.edges_only;
     let mut edge = Edge::default();
     if !has_thickness(&read.file) {
         if let Some(mm) = plate.thick.filter(|_| thickness.is_none()) {

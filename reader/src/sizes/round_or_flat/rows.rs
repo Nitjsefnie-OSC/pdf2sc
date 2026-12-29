@@ -4,6 +4,7 @@
 
 use super::super::geometry::{Area, box_of, cross, dot};
 use super::super::ground::{Ground, Ink};
+use super::super::near::Work;
 use crate::shapes::Point;
 use std::collections::HashSet;
 
@@ -39,6 +40,8 @@ pub struct Rows {
     pub extensions: Vec<Row>,
     /// All others.
     pub slants: Vec<[Point; 2]>,
+    /// What is looked at here counts for the page as all other searches do.
+    pub work: Work,
 }
 
 fn row(line: usize, ink: Ink, [a, b]: [Point; 2], k: usize) -> Option<Row> {
@@ -62,6 +65,7 @@ impl Rows {
             whole: Vec::new(),
             extensions: Vec::new(),
             slants: Vec::new(),
+            work: ground.work.clone(),
         };
         let most = FRAME * ground.width.min(ground.height);
         for (line, l) in ground.lines.iter().enumerate() {
@@ -94,6 +98,16 @@ impl Rows {
 
     pub fn local(&self, p: Point) -> Point {
         [dot(self.way, p), cross(self.way, p)]
+    }
+
+    /// The parts that are drawn across the dimension at this place. None when it was too much work: then the page has no result.
+    pub fn sides_at(&self, place: f64, ink: Ink) -> Vec<Part> {
+        if self.work.is_too_much() {
+            return Vec::new();
+        }
+        self.work
+            .add(between(&self.sides, place - SLIP, place + SLIP).len() + 1);
+        drawn_at(&self.sides, place, ink)
     }
 
     /// A box in u and v around a box of the page.

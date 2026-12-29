@@ -86,7 +86,7 @@ fn is_closed(rows: &Rows, u: Part, v: Part, hidden: bool) -> bool {
 
 /// The smallest closed outline that goes around these edges on both sides, by its two edges.
 fn outline_around(rows: &Rows, u: Part, v: Part) -> Option<Part> {
-    let is_edge = |at: f64| share(&drawn_at(&rows.sides, at, Ink::Full), v) > 0.5;
+    let is_edge = |at: f64| share(&rows.sides_at(at, Ink::Full), v) > 0.5;
     let wider = rows.whole.iter().map(|(_, part)| *part);
     let wider = wider.filter(|p| p[0] < u[0] - 1.0 && p[1] > u[1] + 1.0);
     let mut all: Vec<Part> = wider.collect();
@@ -118,7 +118,7 @@ pub fn body_of(rows: &Rows, ground: &Ground, aside: &HashSet<usize>, d: &Pair) -
     };
     let mut best: Option<(f64, Part, bool)> = None;
     for (hidden, ink) in [(false, Ink::Full), (true, Ink::Dash)] {
-        let both = u.map(|at| drawn_at(&rows.sides, at, ink));
+        let both = u.map(|at| rows.sides_at(at, ink));
         for part in common(&both[0], &both[1]) {
             let off = away(part, far).min(away(part, v0));
             if part[1] - part[0] > 1.5

@@ -6,7 +6,7 @@ use super::super::ground::{Ground, Ink};
 use super::super::leaders::Circle;
 use super::body::{Body, centre_line, is_hatched};
 use super::lines::view_of;
-use super::rows::{Part, Rows, alike, away, between, common, drawn_at, share};
+use super::rows::{Part, Rows, alike, away, between, common, share};
 use super::words::Words;
 use crate::shapes::{Point, distance};
 use std::collections::HashSet;
@@ -59,7 +59,8 @@ fn has_steps(rows: &Rows, b: &Body) -> bool {
         .any(|r| {
             let next = (r.part[1] - b.v[0]).abs() < 1.5 || (r.part[0] - b.v[1]).abs() < 1.5;
             next && r.part[1] - r.part[0] > 1.5
-                && drawn_at(&rows.sides, twice - r.at, Ink::Full)
+                && rows
+                    .sides_at(twice - r.at, Ink::Full)
                     .iter()
                     .any(|p| alike(*p, r.part))
         })
@@ -75,6 +76,10 @@ fn has_flats(rows: &Rows, b: &Body, axis: bool) -> bool {
         .map(|r| r.at - b.middle())
         .collect();
     let all = at.clone();
+    rows.work.add(all.len() * all.len());
+    if rows.work.is_too_much() {
+        return false;
+    }
     let is_thread =
         |off: f64| off.abs() > 0.35 * b.long() && all.iter().any(|o| (o + off).abs() < 1.0);
     at.retain(|off| !is_thread(*off));
@@ -102,9 +107,15 @@ fn has_flats(rows: &Rows, b: &Body, axis: bool) -> bool {
 
 /// Two equal sides at both edges of the piece, outside of its view: they are its end, and that is not round.
 fn has_flat_end(rows: &Rows, b: &Body, axis: Option<Part>) -> bool {
-    let sides = b.u.map(|at| drawn_at(&rows.sides, at, Ink::Full));
+    let sides = b.u.map(|at| rows.sides_at(at, Ink::Full));
     let view = [b.view[1], b.view[3]];
-    common(&sides[0], &sides[1]).into_iter().any(|p| {
+    let both = common(&sides[0], &sides[1]);
+    rows.work
+        .add(both.len() * (sides[0].len() + sides[1].len()));
+    if rows.work.is_too_much() {
+        return false;
+    }
+    both.into_iter().any(|p| {
         let both = sides.iter().all(|s| s.iter().any(|q| alike(*q, p)));
         let other = p[0] > view[1] + 3.0 || p[1] < view[0] - 3.0;
         // One centre line through both: two pieces of one view.
@@ -179,7 +190,7 @@ pub fn facts_of(s: &Sheet, b: &Body) -> Facts {
     out.thread = s.threads.iter().any(|tip| {
         let [u, v] = rows.local(*tip);
         let there = |at: f64| {
-            let drawn = drawn_at(&rows.sides, at, Ink::Full);
+            let drawn = rows.sides_at(at, Ink::Full);
             drawn.iter().any(|p| away(*p, v) < 1.0)
         };
         away([v0, v1], v) < 1.0 && (u - middle).abs() > 1.0 && there(u) && there(2.0 * middle - u)

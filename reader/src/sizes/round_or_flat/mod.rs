@@ -29,7 +29,7 @@ use words::{is_not_round, words_of};
 
 /// So many points make a diameter without a question.
 const SURE: u32 = 3;
-/// Different ways of the dimension lines on a page. More are not looked at: such a page has slanted views all over.
+/// Different ways of the dimension lines on a page. More are asked about: such a page has slanted views all over.
 const WAYS: usize = 12;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -190,6 +190,7 @@ pub fn round_or_flat(sizes: &mut [Size], items: &[Item], got: &[Option<Got>], pa
     let aside = lines::aside(ground, &drawn.arrows);
     let words = words_of(page.runs.iter().map(|r| r.text.as_str()));
     let threads = threads(page);
+    let mut unseen = Vec::new();
     let mut ways: Vec<(Rows, Vec<(usize, usize)>)> = Vec::new();
     for (i, size) in sizes.iter().enumerate() {
         let Some(pair) = pairs[i] else { continue };
@@ -204,7 +205,13 @@ pub fn round_or_flat(sizes: &mut [Size], items: &[Item], got: &[Option<Got>], pa
             list.push((i, pair));
         } else if ways.len() < WAYS {
             ways.push((Rows::new(ground, way, &aside), vec![(i, pair)]));
+        } else if is_open(size) {
+            unseen.push(i);
         }
+    }
+    // Nothing was looked at there, so nothing is said without a question.
+    for i in unseen {
+        ask(&mut sizes[i]);
     }
     for (rows, list) in &ways {
         let sheet = Sheet {
@@ -221,6 +228,11 @@ pub fn round_or_flat(sizes: &mut [Size], items: &[Item], got: &[Option<Got>], pa
             .collect();
         let mut facts: Vec<Option<Facts>> = Vec::new();
         for (&(i, pair), body) in list.iter().zip(&bodies) {
+            ground.work.add(ground.lines.len() + drawn.circles.len());
+            if ground.work.is_too_much() {
+                // The page has no result.
+                return;
+            }
             let body = body.as_ref().filter(|_| is_open(&sizes[i]));
             facts.push(body.map(|b| facts_of(&sheet, b)));
             let (u, v) = ends_of(rows, &drawn.pairs[pair]);

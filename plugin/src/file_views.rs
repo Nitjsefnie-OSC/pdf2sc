@@ -4,7 +4,7 @@
 use crate::fields::given;
 use serde::Deserialize;
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ViewKind {
     Front,
@@ -18,14 +18,14 @@ pub enum ViewKind {
     Other,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Along {
     Horizontal,
     Vertical,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct View {
     pub id: String,
@@ -38,7 +38,7 @@ pub struct View {
     pub lines_up_with: Vec<LinesUp>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LinesUp {
     pub view: String,

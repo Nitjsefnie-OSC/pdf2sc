@@ -135,7 +135,8 @@ fn built(bytes: Vec<u8>) -> Result<Built, String> {
     };
     let sizes = page.sizes().map_err(|e| e.to_string())?;
     page.thin_by_color(&sizes);
-    let read = read(&page, &sizes, &source, None).map_err(|w| w.rule)?;
+    let read =
+        read(&page, &sizes, &source, None, crate::tried::Doubt::Build).map_err(|w| w.rule)?;
     part(read).map_err(|w| format!("{}: {}", w.rule, w.more))
 }
 

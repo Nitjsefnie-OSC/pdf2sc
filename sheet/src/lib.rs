@@ -12,7 +12,7 @@ mod places;
 mod slice;
 mod texts;
 
-pub use claim::{Claim, Margin, Raised};
+pub use claim::{Claim, Margin, Raised, What};
 pub use closed::{Closed, Closer, Reason};
 pub use kept::{Carries, lost, open};
 pub use part::{Body, Deep, Depth, Form, Settled};

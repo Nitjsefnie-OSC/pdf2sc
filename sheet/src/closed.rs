@@ -19,6 +19,7 @@ impl Closer {
 
 impl Slice {
     /// None for every slice but Settle and Check.
+    /// It keeps the honest from a slip, not more: any code can ask for the closer of Settle, so a review has to look for that.
     pub fn closer(self) -> Option<Closer> {
         self.may_close().then_some(Closer { by: self })
     }

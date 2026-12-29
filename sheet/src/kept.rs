@@ -1,4 +1,5 @@
 //! The one test for all slices: each doubt that goes into a slice comes out of it, or is in the list of the closed ones.
+//! A narrow margin is one of the doubts, so a narrow claim that became sure without a closer and a reason is found too.
 //! A slice's own test calls `lost` with what it got, what it gave and what was closed, and expects nothing back.
 //! Provenance: original code, after the plan in issue #301 of this repository.
 

@@ -11,5 +11,5 @@ unmarked | mm | M16 LH ¦ M4 LH ¦ M10 LH ¦ M6 LH ¦ M12 LH
 == Equal angles with their sum are a chamfer
 why: 6X 20° (=120°) is six turns of 20 degrees. It is taken as a chamfer of 6 by 20°: only the bare 6X 20° asks.
 repair: words.rs (chamfer): SOME_ANGLES takes a sum behind it, (=120°) or = 120°, and reads an angle with its count.
-unmarked | mm | 6X 20° (=120°)
-unmarked | inch | 3X 40° = 120°
+marked | mm | 6X 20° (=120°)
+marked | inch | 3X 40° = 120°

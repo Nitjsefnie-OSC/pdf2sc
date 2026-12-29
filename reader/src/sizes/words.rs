@@ -13,6 +13,7 @@ use super::odd::Odd;
 use super::pattern::{Found, patterns};
 use super::reading::{About, Reading, Sort};
 use super::run::Run;
+use super::sums::steps;
 use super::threads::{CUT, threads};
 use super::twice::{in_unit, rounded, second, square};
 
@@ -281,6 +282,9 @@ fn parts(r: &Run, text: &str, unit: Option<Unit>, head: &str) -> Vec<Reading> {
             }
             return vec![read];
         }
+    }
+    if let Some(read) = steps(r, &up, unit) {
+        return vec![read];
     }
     if is_chamfer(&up) {
         return vec![chamfer(&up, together(text, &limits))];

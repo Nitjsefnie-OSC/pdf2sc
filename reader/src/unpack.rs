@@ -13,6 +13,9 @@ const WINDOW: usize = 32 << 10;
 /// All parts of a file together, and what their filters read and give on the way: eight parts as long as the longest.
 pub const MOST_WORK: usize = 8 * MOST_UNPACKED;
 
+/// What it costs to begin a filter, as so many bytes: its tables are made anew for each part.
+pub const START: usize = 16 << 10;
+
 /// A file needs two or three filters for a part. Each one costs time, also when little comes out.
 const MOST_FILTERS: usize = 8;
 
@@ -22,6 +25,8 @@ pub enum Unmeasured {
     TooLong,
     /// Nobody can say before how long it becomes.
     Unclear,
+    /// The file is damaged, so that its parts are not found in one go.
+    Damaged,
 }
 use Unmeasured::{TooLong, Unclear};
 
@@ -74,7 +79,7 @@ pub fn through(
         return Ok(Measured::new(within(data.len(), room)?, 0, true));
     };
     let mut data = Cow::Borrowed(data);
-    let (mut first, mut work, mut whole) = (None, 0_usize, true);
+    let (mut first, mut work, mut whole) = (None, START, true);
     let until = |data: &[u8], kept: &[u8], end: u8| {
         let at = data.iter().position(|b| *b == end);
         Measured::new(kept.len(), at.unwrap_or(data.len()), at.is_some())
@@ -100,7 +105,7 @@ pub fn through(
             _ => return Err(Unclear),
         };
         first.get_or_insert(one.read);
-        work = within(work.saturating_add(one.work), most)?;
+        work = within(work.saturating_add(START + one.work), most)?;
         whole &= one.whole;
         data = Cow::Owned(kept);
     }
@@ -328,8 +333,8 @@ mod tests {
             (Filter::DctDecode, false),
             (Filter::FlateDecode, false),
         ];
-        // 8 digits and 4 bytes, then 4 and 2.
-        let work = |most| through(b"32303230>", &row, 100, most);
+        // 8 digits and 4 bytes, then 4 and 2. The start of the third one counts with that of the second.
+        let work = |most| through(b"32303230>", &row, 100, 3 * START + most);
         assert_eq!(work(17), Err(TooLong));
         assert_eq!(work(18), Err(Unclear));
     }

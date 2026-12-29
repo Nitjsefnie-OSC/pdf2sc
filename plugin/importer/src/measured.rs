@@ -1,0 +1,112 @@
+//! "Measure what is missing" in the form that SolidCraft shows before it opens the drawing (#201): without the tick the report has all
+//! missing sizes in one list, with what the lines say; with it they are in the part, each with "check this:".
+//! Provenance: original code; what is measured, `plugin/src/measured.rs` says.
+
+use crate::answers::{Answers, long};
+use crate::ask::Question;
+use crate::part::Why;
+use crate::sizes::Read;
+use pdf2sc_plugin::answers::{ONE_VIEW, has_thickness, missing, thick};
+use pdf2sc_plugin::assume::Taken;
+use pdf2sc_plugin::build::Stop;
+use pdf2sc_plugin::build::given::ANGLE;
+use pdf2sc_plugin::file::{File, Kind};
+use pdf2sc_plugin::first::largest;
+use pdf2sc_plugin::measured::measure;
+
+/// The reason of the importer itself (reasons.txt).
+const LINES: &str = "sizes that no text gives, and the lines of the drawing show them";
+
+/// `measure`, also when the thickness is still to come: it is another answer. Then the new sizes stand behind the others.
+/// Also whether it is.
+fn with_any_thickness(file: &mut File, mm: Option<f64>) -> Result<(Vec<Taken>, bool), Stop> {
+    let why = match measure(file, true) {
+        Ok(all) => return Ok((all, false)),
+        Err(why) => why,
+    };
+    if ![ONE_VIEW, ANGLE].contains(&why.rule.as_str()) || has_thickness(file) {
+        return Err(why);
+    }
+    let n = file.dimensions.len();
+    thick(file, mm.filter(|mm| *mm > 0.0).unwrap_or(largest(file)));
+    let mut done = measure(file, true);
+    file.dimensions.remove(n);
+    if let Ok(all) = &mut done {
+        all.iter_mut().for_each(|t| t.size -= 1);
+    }
+    done.map(|all| (all, true))
+}
+
+/// `Ø11 mm`, `R3 mm` or `20 mm`.
+fn called(file: &File, i: usize) -> String {
+    let d = &file.dimensions[i];
+    let factor = file.drawing.unit.map_or(1.0, |u| u.factor());
+    let sign = match d.kind {
+        Kind::Diameter => "\u{d8}",
+        Kind::Radius => "R",
+        _ => "",
+    };
+    format!("{sign}{}", long(d.value.unwrap_or(0.0) * factor, file))
+}
+
+/// Each size once: a person looks up 25 equal ones as one.
+pub fn listed(all: impl Iterator<Item = String>) -> String {
+    let mut out: Vec<(String, usize)> = Vec::new();
+    for size in all {
+        match out.iter_mut().find(|(s, _)| *s == size) {
+            Some((_, n)) => *n += 1,
+            None => out.push((size, 1)),
+        }
+    }
+    let one = |(size, n): (String, usize)| match n {
+        1 => size,
+        n => format!("{size} ({n} times)"),
+    };
+    out.into_iter().map(one).collect::<Vec<_>>().join(", ")
+}
+
+/// Puts the measured sizes to the others, or asks for the tick. The row is for a tick that changes nothing. `no_lines`: it is known
+/// that the lines do not show them.
+pub fn measured(
+    mut read: Read,
+    typed: Answers,
+    no_lines: bool,
+) -> Result<(Read, Option<[String; 2]>), Why> {
+    let lacks = missing(&mut read.file).is_err();
+    let all =
+        (lacks && !no_lines).then(|| with_any_thickness(&mut read.file, typed.thickness).ok());
+    let Some((new, is_open)) = all.flatten() else {
+        let row = [
+            "\"Measure what is missing\" is ticked, and nothing was measured",
+            if lacks {
+                "The lines of this drawing do not give what is missing."
+            } else {
+                "The part does not need this tick."
+            },
+        ];
+        return Ok((read, typed.measure.then(|| row.map(String::from))));
+    };
+    if !typed.measure {
+        let all = listed(new.iter().map(|t| called(&read.file, t.size)));
+        let about = match new.len() {
+            1 => format!("1 size was not found. The lines make it {all}."),
+            many => format!("{many} sizes were not found. The lines make them {all}."),
+        };
+        // All that is missing is said at once.
+        let is_typed = typed.thickness.is_some_and(|mm| mm > 0.0);
+        let about = if is_open && !is_typed {
+            format!("How thick it is was not found either: type it too. {about}")
+        } else {
+            about
+        };
+        return Err(Why {
+            about,
+            ..Why::new(LINES)
+        });
+    }
+    for t in new {
+        let ask = Question::new(t.ask, t.whole);
+        read.doubts.entry(t.size).or_default().push(ask);
+    }
+    Ok((read, None))
+}

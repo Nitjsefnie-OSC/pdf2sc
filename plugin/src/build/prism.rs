@@ -149,7 +149,9 @@ pub fn prism<'a>(
             part.drill(v, hole, &mut script, &mut draft);
         }
         for (n, w) in windows.iter().enumerate() {
-            goes_through(&part.solver, &part.loops, v, n, &windows)?;
+            if !thick.is_some_and(|t| t.through) {
+                goes_through(&part.solver, &part.loops, v, n, &windows)?;
+            }
             let sides = outline(&part.solver, v, &w.outline, &rounds[v])?;
             let what = if w.arcs.is_empty() { "window" } else { "slot" };
             let name = format!("{what} {} in {}", open.len() + 1, views[v].called());
@@ -352,7 +354,8 @@ impl Prism<'_> {
             depth_of(&self.solver, &self.loops, section, view, round.given)
         });
         self.known_words(given)?;
-        if !is_through && depth.is_none() {
+        let is_cut = self.thick.is_some_and(|t| t.through);
+        if !is_through && !is_cut && depth.is_none() {
             let told = match self.thick {
                 Some(_) => taken_through(given),
                 None => through(&self.solver, &self.loops, self.hatched, view, round)?,

@@ -180,3 +180,125 @@ pub fn ring(words: Option<&'static str>) -> Drawing {
     });
     d
 }
+
+/// A plate of 80 x 40 x 10 mm, 3 points for a mm, with a hole of 6 and a window of 20 x 12. A third view shows a step, so that
+/// the views are not those of one part.
+pub fn plate_among_views() -> Drawing {
+    let (x, y) = (100.0, 150.0);
+    let mut d = Drawing::new();
+    d.solid.extend(box_of(x, y, x + 240.0, y + 120.0));
+    d.solid
+        .extend(box_of(x + 120.0, y + 42.0, x + 180.0, y + 78.0));
+    let hole = [x + 60.0, y + 60.0];
+    d.arcs
+        .push([hole[0], hole[1], 9.0, 0.0, std::f64::consts::TAU]);
+    d.solid.extend(box_of(440.0, y, 470.0, y + 120.0));
+    for at in [42.0, 51.0, 69.0, 78.0] {
+        d.dashed.push([440.0, y + at, 470.0, y + at]);
+    }
+    d.solid.extend(box_of(520.0, y, 550.0, y + 120.0));
+    d.solid.push([532.0, y, 532.0, y + 120.0]);
+    d.sizes.extend([
+        across(80.0, x, x + 240.0, 300.0),
+        down(40.0, y, y + 120.0, 60.0),
+        round("diameter", 6.0, hole, 9.0, [0.3, 2.4, 4.5]),
+        across(20.0, x, x + 60.0, 130.0),
+        down(20.0, y, y + 60.0, 70.0),
+        across(40.0, x, x + 120.0, 120.0),
+        across(20.0, x + 120.0, x + 180.0, 120.0),
+        down(14.0, y, y + 42.0, 80.0),
+        down(12.0, y + 42.0, y + 78.0, 80.0),
+        across(10.0, 440.0, 470.0, 300.0),
+        across(4.0, 520.0, 532.0, 300.0),
+    ]);
+    d
+}
+
+/// 60 x 40 x 30 mm, 6 mm thick, its leg at the left. `up`: the leg goes up, and the third view is the one from the right. Else it
+/// is the one from the left. `above`, `beside`: how far from the left the view from above has a line, and how far from the top the
+/// third one, in mm.
+pub fn angle(up: bool, above: &[f64], beside: &[f64]) -> Drawing {
+    // The top of the front view and of the view from above it, in points: 3 for a mm.
+    let (x0, front, top) = (200.0, 250.0, 100.0);
+    let mut d = Drawing::new();
+    let y = |mm: f64| front + 3.0 * if up { mm } else { 40.0 - mm };
+    let at = [
+        (0.0, 0.0),
+        (6.0, 0.0),
+        (6.0, 34.0),
+        (60.0, 34.0),
+        (60.0, 40.0),
+        (0.0, 40.0),
+    ];
+    for (i, (a, b)) in at.iter().enumerate() {
+        let (c, e) = at[(i + 1) % at.len()];
+        d.solid.push([x0 + 3.0 * a, y(*b), x0 + 3.0 * c, y(e)]);
+    }
+    d.solid.extend(box_of(x0, top, x0 + 180.0, top + 90.0));
+    for mm in above {
+        d.solid
+            .push([x0 + 3.0 * mm, top, x0 + 3.0 * mm, top + 90.0]);
+    }
+    let side = if up { x0 + 230.0 } else { x0 - 140.0 };
+    d.solid
+        .extend(box_of(side, front, side + 90.0, front + 120.0));
+    for mm in beside {
+        let at = front + 3.0 * mm;
+        d.solid.push([side, at, side + 90.0, at]);
+    }
+    let (low, high) = (y(34.0).min(y(40.0)), y(34.0).max(y(40.0)));
+    let leg = if up { front - 20.0 } else { front + 140.0 };
+    d.sizes.extend([
+        across(60.0, x0, x0 + 180.0, 410.0),
+        down(40.0, front, front + 120.0, x0 - 20.0),
+        across(6.0, x0, x0 + 18.0, leg),
+        down(6.0, low, high, x0 + 200.0),
+        down(30.0, top, top + 90.0, x0 - 20.0),
+    ]);
+    d
+}
+
+/// A block of 80 x 40 x 30 mm, 3 points for a mm, with a hole of 6 in its front view that goes through. The view from the right
+/// stands at the right.
+fn block() -> Drawing {
+    let (x, y) = (200.0, 250.0);
+    let mut d = Drawing::new();
+    d.solid.extend(box_of(x, y, x + 240.0, y + 120.0));
+    let hole = [x + 60.0, y + 60.0];
+    d.arcs
+        .push([hole[0], hole[1], 9.0, 0.0, std::f64::consts::TAU]);
+    d.sizes.extend([
+        across(80.0, x, x + 240.0, 400.0),
+        down(40.0, y, y + 120.0, 170.0),
+        round("diameter", 6.0, hole, 9.0, [0.3, 2.4, 4.5]).words("THRU"),
+        across(20.0, x, x + 60.0, 390.0),
+        down(20.0, y, y + 60.0, 180.0),
+        across(30.0, 500.0, 590.0, 400.0),
+    ]);
+    d
+}
+
+/// That block with a step that the views from above and from the right show only as a line. The front view alone would make a plate.
+pub fn step_in_lines() -> Drawing {
+    let mut d = block();
+    d.solid.extend(box_of(500.0, 250.0, 590.0, 370.0));
+    d.solid.push([530.0, 250.0, 530.0, 370.0]);
+    d.solid.extend(box_of(200.0, 100.0, 440.0, 190.0));
+    d.solid.push([200.0, 160.0, 440.0, 160.0]);
+    d.sizes.push(across(10.0, 500.0, 530.0, 235.0));
+    d
+}
+
+/// That block with a round corner of 8 mm in the view from the right, and no text gives its radius.
+pub fn round_corner() -> Drawing {
+    let mut d = block();
+    d.solid.extend([
+        [500.0, 250.0, 566.0, 250.0],
+        [590.0, 274.0, 590.0, 370.0],
+        [590.0, 370.0, 500.0, 370.0],
+        [500.0, 370.0, 500.0, 250.0],
+    ]);
+    let turn = std::f64::consts::TAU;
+    d.arcs.push([566.0, 274.0, 24.0, 0.75 * turn, 0.25 * turn]);
+    d
+}

@@ -55,7 +55,7 @@ pub struct Page {
     pub unsure: usize,
     /// A font could not be read: texts can be missing.
     pub font_missing: bool,
-    /// The page is damaged at one place, and what is drawn behind it is missing, here and in the picture.
+    /// The PDF is damaged at one place, or a piece of it is lost: something is missing, here and in the picture.
     pub damaged: bool,
     pub(crate) too_much: bool,
     rows: Rows,

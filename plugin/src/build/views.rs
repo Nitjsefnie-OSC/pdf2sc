@@ -18,6 +18,7 @@ use std::collections::BTreeSet;
 pub const NO_LINE_UP: &str = "views that do not line up with one front view";
 pub const SMALL_SHAPE: &str = "a small shape that lines up with no view";
 pub const NOT_THERE: &str = "a view that is not on the sheet";
+pub const NO_PROJECTION: &str = "the sheet does not name its projection";
 pub const EITHER: &str = "a size that may belong to a view of the part or to another one";
 
 /// Points: the middle lines of a view go so far beyond it.
@@ -36,8 +37,8 @@ pub struct Chosen {
     pub told: Vec<String>,
     /// The sheet may have several scales: only the sizes of the part say its own.
     pub by_person: bool,
-    shapes: Vec<Heap>,
-    page: [f64; 4],
+    pub(super) shapes: Vec<Heap>,
+    pub(super) page: [f64; 4],
     /// The width of a line does not say what is an edge (one_width.rs).
     one_width: bool,
 }
@@ -214,12 +215,14 @@ impl Chosen {
             skip: BTreeSet::new(),
             others: Vec::new(),
             told: Vec::new(),
-            by_person: !file.picked.is_empty(),
+            by_person: !file.picked.is_empty() || file.plate.is_some(),
             shapes,
             page,
             one_width,
         };
-        if out.by_person {
+        if let Some(at) = file.plate {
+            out.plate(file, &sizes, turn.at(at))?;
+        } else if out.by_person {
             out.pick(file, &sizes)?;
         } else {
             out.no_pictures(file, &sizes);
@@ -231,7 +234,7 @@ impl Chosen {
         format!("view {} {}", i + 1, place(self.shapes[i].bounds, self.page))
     }
 
-    fn leave(&mut self, gone: &[usize]) {
+    pub(super) fn leave(&mut self, gone: &[usize]) {
         let is_gone = |i: &usize| gone.contains(i);
         let (out, kept): (Vec<usize>, Vec<usize>) = (0..self.shapes.len()).partition(is_gone);
         let these =
@@ -289,12 +292,17 @@ impl Chosen {
             let text = format!("what you did not choose: {}{its}", views.join(", "));
             self.told.push(on_part(&text, &file.drawing));
         }
-        if !nowhere.is_empty() {
-            let what = "which have no place on the drawing, so that nobody knows whether they are for this part";
-            self.told.push(format!("{}, {what}", names(&nowhere)));
-        }
+        self.no_place(&nowhere);
         self.leave(&gone);
         Ok(())
+    }
+
+    /// Names the sizes that are left out because nobody knows whose they are.
+    pub(super) fn no_place(&mut self, sizes: &[usize]) {
+        if !sizes.is_empty() {
+            let what = "which have no place on the drawing, so that nobody knows whether they are for this part";
+            self.told.push(format!("{}, {what}", names(sizes)));
+        }
     }
 
     /// Leaves out what is sure to be a picture of the part: it stands alone, no size is at it, and its edges run aslant.
@@ -343,7 +351,7 @@ impl Chosen {
 
     fn with_views(&self, why: Stop) -> Stop {
         let about_sheet = [
-            "the sheet does not name its projection",
+            NO_PROJECTION,
             "a drawing without a unit",
             "a shape as wide as the page",
         ];

@@ -114,6 +114,25 @@ fn a_part_without_a_number_and_with_several_filters() {
     }
 }
 
+/// While hayro mends a file it tries each `<<`, also one that stands in packed data by chance. To look at all of them can
+/// take too long, and then the damage is the reason, not a part of 256 MB (#242).
+#[test]
+fn a_damaged_file_with_signs_of_a_dictionary_in_its_data() {
+    let open = |signs: usize, damage: &str| {
+        let mut sheet = with("");
+        let data = "<<) ".repeat(signs) + &" ".repeat(MEGABYTE);
+        sheet.more.push(stream("", &data));
+        let mut file = sheet.bytes();
+        file.extend(damage.bytes());
+        Drawing::open(file).err().map(|why| why.to_string())
+    };
+    let loose = "\n<< /Any 1 >>\nstream\n20\nendstream\n";
+    assert_eq!(open(1, loose), None);
+    assert_eq!(open(20, ""), None);
+    let why = open(20, loose).expect("refused");
+    assert!(why.starts_with("it is damaged, and "), "{why}");
+}
+
 /// A predictor of the first of two filters changes what the second one gets.
 #[test]
 fn a_predictor_between_two_filters() {
@@ -167,6 +186,27 @@ fn a_group_of_objects_is_measured_before_the_file_is_opened() {
     };
     assert_eq!(twice(1), Ok(1));
     assert_eq!(twice(257), Err(Refusal::TooLong));
+}
+
+/// hayro takes the objects that it could unpack, as if these were all (#242).
+#[test]
+fn a_group_of_objects_that_is_damaged_is_said() {
+    let page = |data: &[u8]| {
+        let file = grouped("/Type /ObjStm /Filter [/AHx /Fl]", &hex(data));
+        let page = Drawing::open(file).and_then(|d| d.read(0));
+        page.map(|page| (page.lines.len(), page.damaged))
+    };
+    let all = pages(1);
+    assert_eq!(page(&all), Ok((1, false)));
+    assert_eq!(page(&all[..all.len() - 2]), Ok((1, true)), "cut off");
+    let broken = [&all[..all.len() - 2], &[0xff]].concat();
+    assert_eq!(page(&broken), Ok((1, true)), "broken");
+    // Another part of the file is none of the page.
+    let mut other = grouped("/Type /ObjStm /Filter [/AHx /Fl]", &hex(&all));
+    let cut = hex(&all[..all.len() - 2]);
+    other.extend(format!("7 0 obj\n{}\nendobj\n", stream("/Filter [/AHx /Fl]", &cut)).bytes());
+    let other = Drawing::open(other).and_then(|d| d.read(0));
+    assert_eq!(other.map(|page| page.damaged), Ok(false));
 }
 
 /// Its filters could be any. A length that stands elsewhere is usual.

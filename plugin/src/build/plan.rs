@@ -19,7 +19,7 @@ use super::look_hidden::{ASSUMED, bare};
 use super::look_thread::threaded;
 use super::mouths::restored;
 use super::num::{named, sizes_in};
-use super::over::passed_over;
+use super::over::{HATCH, hidden_in_face, passed_over};
 use super::page::{P, Role, bounds, views_of};
 use super::places::NO_SIZE;
 use super::prism::prism;
@@ -33,7 +33,7 @@ use super::turned::{hatching, turned, turned_roles, turned_view, without_marks};
 use super::unplaced::placed;
 use super::unseen::no_word_against;
 use super::unused::{each_depth_used, left_out};
-use super::views::Chosen;
+use super::views::{Chosen, NO_PROJECTION};
 use super::which_end::{Ends, the_one_that_fits};
 use super::{Given, Res, Stop, stop};
 use crate::file::{File, Kind, Projection, Unit};
@@ -76,9 +76,6 @@ pub struct Plan {
     #[serde(skip)]
     pub ends: Ends,
 }
-
-/// More slanted lines than this in a view of a plate or a block are the hatching of a section.
-const HATCH: usize = 4;
 
 /// With more steps than this the part is built with fewer of the dimensions that only carry a tolerance: one click has
 /// room for only so many calls, and the part comes first.
@@ -126,6 +123,8 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
         return flat_plan(file, chosen, &all, per_mm);
     }
     match made(file, chosen, first, &turn, all.clone()) {
+        // Without any size for reference it would be the same again, and a list of missing sizes asks many times.
+        Err(why) if all.aside.is_empty() => Err(why),
         Err(why) if [NO_SIZE, COUNT, EITHER, MIDDLE, WHICH].contains(&why.rule.as_str()) => {
             // What stops the part with them says more, unless it is about the lengths again.
             let again = ["place", "add up", "length"];
@@ -182,7 +181,8 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let (views, mut left) = views_of(groups, &all.used, page)?;
     let (mut views, marks): (Vec<_>, Vec<_>) = views.into_iter().map(without_marks).unzip();
     left.small += marks.iter().sum::<usize>();
-    let side = turned_view(&views);
+    // What the person calls a flat plate is no turned part, though one without holes looks like it.
+    let side = turned_view(&views).filter(|_| file.plate.is_none());
     // Only a part from one view needs the thickness said: elsewhere a view shows it, and it belongs to a place there.
     if let Some(s) = all
         .thick
@@ -206,7 +206,9 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             _ => why,
         }
     };
-    let hatched = (0..views.len()).find(|i| hatching(groups, &views[*i]) >= HATCH);
+    // A plate that is cut right through has slanted edges, and no section.
+    let is_section = |i: &usize| file.plate.is_none() && hatching(groups, &views[*i]) >= HATCH;
+    let hatched = (0..views.len()).find(is_section);
     let by = by.or_else(|| all.scale());
     let drawn = views.clone();
     let edges = chamfers(file, &chosen.skip, &mut views, side, by)?;
@@ -262,6 +264,9 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         each_depth_used(&sizes, &draft.steps)?;
     }
     over.extend(passed_over(groups, &known, &views, &threads, cut)?);
+    if file.plate.is_some() {
+        over.extend(views.iter().filter_map(|v| hidden_in_face(v, &threads)));
+    }
     assumed.extend(draft.assumed);
     if side.is_some() {
         // On a turned part the word places nothing.
@@ -292,7 +297,8 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let mut sheet = Sheet::new(groups, views, &sizes, side, section);
     let thick = all.thick.iter().map(|s| Marked::Thick(s.size, s.value));
     sheet.sizes.extend(thick);
-    if bare(&sheet) {
+    // Of a plate the other views are left out, with their dashed lines.
+    if bare(&sheet) && file.plate.is_none() {
         assumed.push(ASSUMED.into());
     }
     Ok(Plan {
@@ -337,7 +343,7 @@ pub fn plan_with(file: &File, which: Which) -> Res<Plan> {
 }
 
 fn of_chosen(file: &File, chosen: &Chosen, which: Which) -> Res<Plan> {
-    let not_named = || stop("the sheet does not name its projection", "");
+    let not_named = || stop(NO_PROJECTION, "");
     let ways = || [false, true].map(|first| drawn(file, chosen, first, which));
     match *file.drawing.projection {
         Some(p) => drawn(file, chosen, p == Projection::First, which),

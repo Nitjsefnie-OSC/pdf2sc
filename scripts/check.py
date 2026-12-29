@@ -5,7 +5,7 @@ it, with its font as Base64, so it needs a row and may be long. Original code.""
 import pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DRAWINGS = {".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".sc", ".step", ".stl", ".dxf"}
+DRAWINGS = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".sc", ".step", ".stl", ".dxf"}
 
 
 def problems(files, rows, read):

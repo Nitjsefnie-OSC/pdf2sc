@@ -91,6 +91,10 @@ Real sheets of single parts, for all to use (#4). [public/SHA256SUMS](public/SHA
 | [unit/forms-decimal.pdf](unit/forms-decimal.pdf) | sizes with a point first, turned, with two limits above each other | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
 | [unit/forms-fractions.pdf](unit/forms-fractions.pdf) | sizes as fractions, `1 1/2`, `2½` and `½` | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
 | [unit/forms-on-its-side.pdf](unit/forms-on-its-side.pdf) | the page lies on its side in the file, and the file does not say so | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
+| [pictures/plate.png](pictures/plate.png) | the made-up plate of [unit/mm-by-tolerance.pdf](unit/mm-by-tolerance.pdf), painted at 150 dpi | painted from our own drawing with ImageMagick; no real part | Apache-2.0, as this repository |
+| [pictures/plate.jpg](pictures/plate.jpg) | the same as JPEG, with its blur at each line | the same | the same |
+| [pictures/plate-dark.png](pictures/plate-dark.png) | the same, light on dark, as many screens show a drawing | the same | the same |
+| [pictures/plate-smaller.webp](pictures/plate-smaller.webp) | the same as WebP, made smaller, 1500 pixels wide | the same | the same |
 
 [unit/truth.json](unit/truth.json) has the volume and the box of each plate of `unit/` by school arithmetic; null means that no part may come from the sheet. The reason stands in [samples.json](../plugin/importer/tests/samples.json).
 

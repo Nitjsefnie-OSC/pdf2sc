@@ -3,8 +3,9 @@
 //! Provenance: port of `joined` and `rounded` in `web/page/scan-lines.js`, of this repository; how heavy a line is, is original code.
 
 use super::closed::closed;
-use super::fit::{Circle, Sums, cross, dot, minus};
+use super::fit::{Circle, Sums, minus};
 use super::grey::{Grey, Ink};
+use super::joined::{absorbed, joined};
 use super::split::split;
 use super::thin::Chain;
 use crate::shapes::{Point, distance};
@@ -21,7 +22,7 @@ pub struct Stroke {
     pub b: Point,
     /// How much ink lies across it: a black line of three pixels weighs 3. None: too short to say.
     pub weight: Option<f64>,
-    sums: Sums,
+    pub sums: Sums,
 }
 
 #[derive(Clone, Debug)]
@@ -284,122 +285,5 @@ impl Sight<'_> {
             sweep,
             weight,
         })
-    }
-}
-
-/// Where a line begins and ends along the way of its own fit.
-struct Reach {
-    at: Point,
-    way: Point,
-    s: [f64; 2],
-}
-
-impl Reach {
-    fn of(l: &Stroke) -> Self {
-        let (at, way) = l.sums.line();
-        let on = |p: Point| dot(minus(p, at), way);
-        let (s, t) = (on(l.a), on(l.b));
-        Reach {
-            at,
-            way,
-            s: [s.min(t), s.max(t)],
-        }
-    }
-
-    fn off(&self, p: Point) -> f64 {
-        cross(self.way, minus(p, self.at)).abs()
-    }
-
-    fn end(&self, s: f64) -> Point {
-        [0, 1].map(|k| self.at[k] + self.way[k] * s)
-    }
-}
-
-/// Pieces that lie in one straight line, and are as heavy, become one line.
-fn joined(mut all: Vec<Stroke>, slip: f64, gap: f64) -> Vec<Stroke> {
-    all.sort_by(|a, b| b.long().total_cmp(&a.long()));
-    let mut out: Vec<(Stroke, Reach)> = Vec::new();
-    for p in all {
-        let mine = (p.long() > 12.0 * slip).then(|| p.sums.line().1);
-        let mut best: Option<(f64, usize, [f64; 2])> = None;
-        for (k, (l, r)) in out.iter().enumerate() {
-            let on = [p.a, p.b].map(|q| dot(minus(q, r.at), r.way));
-            let t = [on[0].min(on[1]), on[0].max(on[1])];
-            if (t[0] - r.s[1]).max(r.s[0] - t[1]) > gap {
-                continue;
-            }
-            let off = r.off(p.a).max(r.off(p.b));
-            let bent = mine.is_some_and(|m| cross(r.way, m).abs() > 0.06);
-            // A piece between two others that is too short to be weighed lies in the line all the same.
-            if off > 1.4 * slip || bent || !alike(l.weight, p.weight) {
-                continue;
-            }
-            if best.is_none_or(|b| off < b.0) {
-                best = Some((off, k, t));
-            }
-        }
-        match best {
-            Some((_, k, t)) => {
-                let (l, r) = &mut out[k];
-                let (low, high) = (r.s[0].min(t[0]), r.s[1].max(t[1]));
-                (l.a, l.b) = (r.end(low), r.end(high));
-                l.sums = l.sums.and(&p.sums);
-                l.weight = l.weight.or(p.weight);
-                *r = Reach::of(l);
-            }
-            None => {
-                let r = Reach::of(&p);
-                out.push((p, r));
-            }
-        }
-    }
-    let out = out.into_iter().map(|(l, r)| Stroke {
-        a: r.end(r.s[0]),
-        b: r.end(r.s[1]),
-        ..l
-    });
-    out.collect()
-}
-
-/// Short straight pieces that lie on the circle of an arc, right at its end, are more of it: where other lines touch it, it falls
-/// into pieces that are too short to be round.
-fn absorbed(strokes: &mut Vec<Stroke>, bows: &mut [Bow], slip: f64) {
-    for b in bows.iter_mut().filter(|b| !b.is_whole()) {
-        loop {
-            let near = |s: &Stroke| {
-                let c = &b.circle;
-                let middle = [0, 1].map(|k| (s.a[k] + s.b[k]) / 2.0);
-                let on = c.worst(&[s.a, middle, s.b]) < slip && s.long() < 1.2 * c.radius;
-                if !on || !alike(s.weight, b.weight) {
-                    return None;
-                }
-                // From the start of the arc on, once around.
-                let turn = |p: Point| (c.angle(p) - b.from).rem_euclid(TAU);
-                let (p, q) = (turn(s.a), turn(s.b));
-                let (low, high) = (p.min(q), p.max(q));
-                let gap = 3.0 * slip / c.radius;
-                if high - low > 3.0 {
-                    return None;
-                }
-                if low <= b.sweep + gap {
-                    return Some([0.0, b.sweep.max(high)]);
-                }
-                (high >= TAU - gap).then_some([TAU - low, b.sweep])
-            };
-            let Some((k, [before, after])) = strokes
-                .iter()
-                .enumerate()
-                .find_map(|(k, s)| Some((k, near(s)?)))
-            else {
-                break;
-            };
-            strokes.remove(k);
-            b.from -= before;
-            b.sweep = before + after;
-            if b.sweep > TAU - 6.0 * slip / b.circle.radius {
-                b.sweep = TAU;
-                break;
-            }
-        }
     }
 }

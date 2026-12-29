@@ -8,6 +8,7 @@ mod beside;
 mod closed;
 mod fit;
 mod grey;
+mod joined;
 mod lines;
 mod meet;
 mod net;
@@ -15,6 +16,7 @@ mod open;
 #[cfg(feature = "picture")]
 mod paint;
 mod pens;
+mod profile;
 mod shade;
 mod sheet;
 mod signs;

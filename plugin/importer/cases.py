@@ -8,6 +8,9 @@ import shutil
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+sys.path[:0] = [str(HERE / "ci"), str(HERE.parent / "ci")]
+from pictures import grey  # noqa: E402
 TESTS = HERE.parents[1] / "tests"
 PAGE = "open this drawing on https://labs.craftydevs.org/pdf2sc/ and "
 DRAWINGS = {  # the file, what there is without a part, and what to do next, in the first line of the report
@@ -45,6 +48,13 @@ REFUSED = {  # what the sentence has in it
     "empty": (pdf(b""), "no lines on the page"),
 }
 
+PICTURES = {  # a picture that is no drawing, or a broken one: never "damaged PDF"
+    "text.png": (b"60 x 40 x 8\n", "the picture is damaged"),
+    "huge.png": (grey(8, 8, lambda x, y: 255, says=(30000, 30000)), "too many pixels"),
+    "photo.png": (grey(300, 200, lambda x, y: (x * 7 + y * 13) % 251), "photo"),
+    "paper.png": (grey(300, 200, lambda x, y: 255), "no numbers"),
+}
+
 
 def main(out):
     out = pathlib.Path(out)
@@ -79,6 +89,13 @@ def main(out):
         case(name, opened(bodies), **({"params": {"unit": unit}} if unit else {}))
     (out / "three-pages.pdf").write_bytes(pdf(LINE, count=3))
     case("three-pages", opened(0, summary=f"This is page 1 of 3. There is no part yet. Next: {PAGE}mark its sizes by hand."))
+    # A picture never says for sure which unit its numbers have, so it is chosen.
+    for name in ("plate.png", "plate.jpg"):
+        shutil.copyfile(TESTS / "pictures" / name, out / name)
+        case(name.replace(".", "-"), opened(1), file=name, params={"unit": "Millimeters"})
+    for name, (data, words) in PICTURES.items():
+        (out / name).write_bytes(data)
+        case(name.replace(".", "-"), {"error": "unsupported", "message": words}, file=name)
     for name, (data, words) in REFUSED.items():
         (out / f"{name}.pdf").write_bytes(data)
         case(name, {"error": "unsupported", "message": words})

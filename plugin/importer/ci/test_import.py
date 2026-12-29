@@ -28,6 +28,7 @@ from both_units import both_units  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
 from no_part import a_little_off, is_refused  # noqa: E402
 from only_end import goes_through, without_unit  # noqa: E402
+from pictures import from_pictures  # noqa: E402
 from seats import SEATS  # noqa: E402
 from sheets import SHEETS, example, module, one_view, overfull, with_a_wrong_number, with_an_unclear_size, with_more, with_nothing_more  # noqa: E402
 from test_sheet import has_its_holes  # noqa: E402
@@ -328,6 +329,7 @@ def main(package, scratch, cli="solidcraft-cli"):
     saved_sizes(host)
     saved_flat_plate(host, scratch)
     the_unit_is_chosen(host, plates)
+    from_pictures(host, plates)
     likely = module("tests/unit/make.py").SHEETS["mm-by-lines"][1]
     wrong_numbers(host, "mm-by-lines", lambda: (likely(),), scratch)
     a_little_off(host, scratch, MEASURE, LIST)

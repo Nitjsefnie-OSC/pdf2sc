@@ -156,7 +156,7 @@ Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_pl
 
 CI packs the plugin once, on Linux, and tries this one file on Windows and macOS too: [systems.py](../plugin/ci/systems.py) builds a part from a sheet whose folder and name have spaces, `ä` and `日`, compares each number with the part of Linux, and opens the design that Linux saved. [solidcraft_cli.py](../plugin/ci/solidcraft_cli.py) gets `solidcraft-cli` 0.75.0 for these two.
 
-### The importer: a PDF opens in SolidCraft
+### The importer: a PDF or a picture opens in SolidCraft
 
 **In no release yet.** `plugin/importer` is to become the one plugin of pdf2sc: its name is `pdf2sc`, its id `pdf2sc-open`. A PDF from a CAD program that you open or drop on the window becomes a new design, never a part of an open one, with **the part** in its true size and its sizes as parameters.
 
@@ -173,13 +173,14 @@ CI packs the plugin once, on Linux, and tries this one file on Windows and macOS
 - When the shape, the unit or a needed size cannot be found, or the part would not look like the drawing, there is no part. The report says why and what to do next, and you get [each view as a sketch in true size, and the sizes](decisions/201-always-a-file.md). The name of the design begins with NOT A FINISHED PART.
 - **The unit:** when the drawing does not name it, its numbers, tolerances, threads and scale can show it. Two of these signs or more, and none against them, are needed; then each size says "?? check this:" and why. Else there is no part. **Unit** in the form settles it: From the drawing, Inches or Millimeters. Your choice goes before the drawing. When the drawing says the other unit, the first line of the report tells you. When it does not say any, the first line does so with a part, and the row "Check the unit" without one. [How it is decided](decisions/187-unit-from-the-sheet.md).
 - **A sheet that lies on its side or a little askew** is turned upright, with its picture, when nearly all of its letters and long lines say so. [What else is taken from a sheet](decisions/201-more-sheets-read.md).
-- **When no size is found,** the report says which of three it is: a scan or a photo, letters that are drawn as lines, or texts that were not understood as sizes. It also says what you can do.
+- **When no size is found,** the report says which of three it is: a page that is only a picture, letters that are drawn as lines, or texts that were not understood as sizes. It also says what you can do. For the first two that is: save the page as a picture, best as PNG, and open that.
+- **A picture opens too: PNG, JPEG or WebP,** such as a screenshot of a drawing, with dark lines on light or light on dark. **Choose the Unit** when the drawing does not name it: a picture does not show how large its paper was. Each size says "?? check this:", because a number can be misread. Most pictures give the views and the sizes, and no part yet. Letters should be 12 pixels high or more, so take a large screenshot. A photo, a shaded picture, a drawing that is turned, and a picture with more than 4000 x 3000 pixels are refused in one sentence. [How it is read](decisions/163-pictures-in-rust.md).
 - **Review first** in the form gives the sheet with its lines and all sizes, and no part.
 - **The file that the web page saved** opens with it too: **Plugins** menu, **Open sizes from the web page**. It has no picture of the sheet. When there is no part, the report says how many of its sizes are in **Parameters**, and why each other one is not. A thickness that the file has counts, and not the one in the form: correct it on the web page.
 - With **Remember these options** SolidCraft fills in what you typed the last time. Look at the thickness, the unit and the ticks then: they were those of another drawing. SolidCraft remembers nothing unless you tick that box. When "Build it though one line does not fit" was still ticked and one line does not fit, the first row of the report names the line. Three fields have new names after 2026-12-28 (the thickness, the flat plate, the line that does not fit): SolidCraft does not fill them in the first time, and the report asks for what is missing.
 - Tolerances stand in the comments of the parameters.
 
-It builds what the other plugin builds, and most drawings are still refused: of the PDFs in `tests/` it builds the [shop sheet](../tests/drawings/15-shop-sheet.pdf) and eleven made-up plates, and with a typed thickness the [plate](../tests/drawings/01-plate.pdf). [samples.json](../plugin/importer/tests/samples.json) has the reason for each other one. Of several pages it opens the first one and says so. A scan, a file with a password or a damaged one is refused in one sentence. From the root of the repository:
+It builds what the other plugin builds, and most drawings are still refused: of the PDFs in `tests/` it builds the [shop sheet](../tests/drawings/15-shop-sheet.pdf) and eleven made-up plates, and with a typed thickness the [plate](../tests/drawings/01-plate.pdf). [samples.json](../plugin/importer/tests/samples.json) has the reason for each other one. Of several pages it opens the first one and says so. A PDF that holds only a scan, a file with a password or a damaged one is refused in one sentence. From the root of the repository:
 
 ```sh
 cargo test --workspace --all-features
@@ -189,7 +190,7 @@ solidcraft-cli plugin test target/pdf2sc-open --require-cases
 python3 plugin/importer/ci/test_import.py target/pdf2sc-open <empty folder>
 ```
 
-The last one opens each PDF of `tests/` and eight made-up sheets in SolidCraft, and compares the volume, the box and each size of a part with the known ones. It also puts one wrong number at each place of the made-up sheets: none of them may give a part. And it chooses the unit of sheets that do not say it, the right one and the wrong one.
+The last one opens each PDF of `tests/`, four pictures and eight made-up sheets in SolidCraft, and compares the volume, the box and each size of a part with the known ones. It also puts one wrong number at each place of the made-up sheets: none of them may give a part. And it chooses the unit of sheets that do not say it, the right one and the wrong one.
 
 What was decided: [how a PDF is read](decisions/166-open-a-pdf.md), also about the release, [how it becomes a part](decisions/168-pdf-to-part.md), and [what is asked in SolidCraft](decisions/188-asked-in-solidcraft.md).
 

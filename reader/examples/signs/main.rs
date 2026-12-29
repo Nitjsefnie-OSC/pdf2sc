@@ -4,6 +4,7 @@
 //! repository: docs/decisions names them. Provenance: original code.
 
 mod learn;
+mod marks;
 mod paint;
 
 use learn::{Numbers, Paths, Steps, one};

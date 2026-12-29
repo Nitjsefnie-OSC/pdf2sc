@@ -26,7 +26,7 @@ class Family:
         return keep
 
 
-def family(number, font="sans", form="text", high=2.5, only=None):
+def family(number, font="strokes, sans", form="text", high=2.5, only=None):
     """The sheet of one family. `only`: nothing but the box with this number, at its place."""
     load()
     one = FAMILIES[number]

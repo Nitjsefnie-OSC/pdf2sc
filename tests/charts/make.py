@@ -1,6 +1,6 @@
 """Makes the charts (#266), each of which tries one skill of the reader:
 
-python3 -I tests/charts/make.py text [font ...]          target/charts/A text, <font>.pdf: each height, direction and form, a page each
+python3 -I tests/charts/make.py text [font ...]          target/charts/Real font, <font>.pdf or A text, <strokes>.pdf: each height, direction and form, a page each
 python3 -I tests/charts/make.py dimensions [number ...]  target/charts/B<n> <family>.pdf, and its .labels.json
 python3 -I tests/charts/make.py --list                   the kinds of letters and the families
 
@@ -15,10 +15,14 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from alphabet import FONTS  # noqa: E402
+from alphabet import FONTS as STROKES  # noqa: E402
+from faces import REAL  # noqa: E402
 from families import FAMILIES, family, load  # noqa: E402
 from ink import FORMS, book  # noqa: E402
 from texts import HEIGHTS, TURNS, chart, chart_name  # noqa: E402
+
+FONTS, WORKERS = REAL | STROKES, 6
+PICTURES = ("clean", "rough")
 
 
 def text_page(what):
@@ -53,8 +57,9 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     if said.what == "text":
         for font in said.which or FONTS:
-            path = out / f"A text, {font}.pdf"
-            path.write_bytes(text_book(font, [f for f in FORMS if not said.quick or f not in ("clean", "rough")], 3))
+            path = out / (f"Real font, {font}.pdf" if font in REAL else f"A text, {font}.pdf")
+            # A typeface is no pen, so it has no strokes.
+            path.write_bytes(text_book(font, [f for f in FORMS if not (said.quick and f in PICTURES) and not (font in REAL and f == "strokes")], WORKERS))
             print(path)
         return
     for number in map(int, said.which or sorted(FAMILIES)):

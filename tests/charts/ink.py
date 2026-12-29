@@ -1,4 +1,4 @@
-"""The paper of the charts (#266): that of tests/sheets with ten kinds of letters, with fractions, limits and frames as one piece of writing, and a
+"""The paper of the charts (#266): that of tests/sheets with real typefaces and ten kinds of strokes, with fractions, limits and frames as one piece of writing, and a
 PDF of one page or of many. PDF after ISO 32000-1, written by hand as in tests/drawings/pen.py. Original code, no packages.
 """
 
@@ -6,6 +6,7 @@ import math
 import zlib
 
 import alphabet
+import faces
 from paper import CAP, Paper, around
 from raster import Picture, roughened
 from styles import Luck
@@ -30,20 +31,23 @@ def said(parts):
 
 
 class Ink(Paper):
-    """`font`: one of the ten kinds; `form`: one of FORMS; `high`: how high a capital is, in mm."""
+    """`font`: a typeface of faces.py, or one of the ten kinds of strokes; `form`: one of FORMS; `high`: how high a capital is, in mm."""
 
-    def __init__(self, width, height, font="sans", form="text", high=2.5):
+    def __init__(self, width, height, font="strokes, sans", form="text", high=2.5):
         super().__init__(width, height, {**LOOK, "size": round(high * MM / CAP, 3), "strokes": form in ("clean", "rough")})
         self.font, self.form = font, form
 
     def wide(self, words, size=None):
-        return alphabet.wide(words, self.font) * (size or self.size)
+        return sum(faces.far(c, self.font) for c in words) * (size or self.size)
 
     def text(self, x, y, words, size=None, turn=0):
         size, co, si = size or self.size, math.cos(math.radians(turn)), math.sin(math.radians(turn))
         if self.form in ("text", "no table"):
-            shown = "".join(f"{alphabet.file.code(c):04X}" for c in words)
-            self.out.append(f"BT /F2 {size:.3f} Tf {co:.5f} {si:.5f} {-si:.5f} {co:.5f} {x:.3f} {y:.3f} Tm <{shown}> Tj ET")
+            for mine, some in faces.runs(words, self.font):  # the typeface itself is /F3, our own signs are /F2
+                shown = "".join(f"{faces.code(c, self.font) if mine else alphabet.file.code(c):04X}" for c in some)
+                large = size * (faces.grows(self.font) if mine else 1)
+                self.out.append(f"BT /F{3 if mine else 2} {large:.3f} Tf {co:.5f} {si:.5f} {-si:.5f} {co:.5f} {x:.3f} {y:.3f} Tm <{shown}> Tj ET")
+                x, y = x + self.wide(some, size) * co, y + self.wide(some, size) * si
             return
         u = 0
         for c in words:
@@ -52,9 +56,9 @@ class Ink(Paper):
                 for stroke in alphabet.strokes(c, self.font)[1]:
                     self.path([on(p) for p in stroke], alphabet.FONTS[self.font]["pen"] * size)
             elif c != " ":
-                ways = [" ".join(f"{a:.3f} {b:.3f} {'l' if i else 'm'}" for i, (a, b) in enumerate(map(on, shape))) + " h" for shape in alphabet.shapes(c, self.font)]
+                ways = [" ".join(f"{a:.3f} {b:.3f} {'l' if i else 'm'}" for i, (a, b) in enumerate(map(on, shape))) + " h" for shape in faces.shapes(c, self.font)]
                 self.out.append(" ".join(ways) + " f")
-            u += alphabet.strokes(c, self.font)[0]
+            u += faces.far(c, self.font)
 
     def long(self, parts, size=None):
         """How long a piece of writing is."""
@@ -167,11 +171,17 @@ def book(pages, pack=False):
             has, drawn = f"/XObject << /Im0 {image} 0 R >>", f"q {wide} 0 0 {high} 0 0 cm /Im0 Do Q"
         else:
             name, named = page["font"]
+            signs = (faces.SIGNS if name in faces.REAL else name), named
+            if signs not in fonts:
+                fonts[signs] = first = len(objects) + 1
+                for o in alphabet.file.objects(first, signs[0], None, named, named):
+                    add(o)
             if page["font"] not in fonts:
                 fonts[page["font"]] = first = len(objects) + 1
-                for o in alphabet.file.objects(first, name, None, named, named):
-                    add(o)
-            has, drawn = f"/Font << /F2 {fonts[page['font']]} 0 R >>", page["drawn"]
+                for head, data in faces.in_pdf(first, name, named):
+                    add(head) if data is None else stream(data, head)
+            has = f"/Font << /F2 {fonts[signs]} 0 R" + (f" /F3 {fonts[page['font']]} 0 R" if name in faces.REAL else "") + " >>"
+            drawn = page["drawn"]
         content = stream(drawn.encode("ascii"))
         kids.append(add(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {wide:g} {high:g}] /Contents {content} 0 R /Resources << {has} >> >>"))
     objects[1] = f"<< /Type /Pages /Kids [{' '.join(f'{k} 0 R' for k in kids)}] /Count {len(kids)} >>".encode()

@@ -22,7 +22,8 @@ import time
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from alphabet import FONTS  # noqa: E402
+from alphabet import FONTS as STROKES  # noqa: E402
+from faces import REAL  # noqa: E402
 from families import FAMILIES, family, load  # noqa: E402
 from ink import FORMS, book, said  # noqa: E402
 from compare import compare, grown, in_row, letters  # noqa: E402
@@ -31,15 +32,16 @@ from texts import HEIGHTS, TURNS, chart, chart_name  # noqa: E402
 
 KNOWN = HERE / "known.json"
 WORKERS = 3
+FONTS = [*REAL, *STROKES]
 Row = collections.namedtuple("Row", "chart font form high turn family box name words state why marked tied lost")
 
 
 def charts(everything):
     """What is read: ("A", font, form, height, direction) or ("B", family, font)."""
     if everything:
-        return [("A", font, form, high, turn) for font in FONTS for form in FORMS for high in HEIGHTS for turn in TURNS] + [("B", n, font) for n in sorted(FAMILIES) for font in FONTS]
-    some = [("A", font, "text", 2.5, "level") for font in FONTS] + [("A", "sans", "text", high, turn) for high in HEIGHTS for turn in TURNS]
-    some += [("A", "sans", form, 2.0, "level") for form in FORMS] + [("B", n, "sans") for n in sorted(FAMILIES)]
+        return [("A", font, form, high, turn) for font in FONTS for form in FORMS for high in HEIGHTS for turn in TURNS if not (font in REAL and form == "strokes")] + [("B", n, font) for n in sorted(FAMILIES) for font in FONTS]
+    some = [("A", font, "text", 2.5, "level") for font in FONTS] + [("A", "strokes, sans", "text", high, turn) for high in HEIGHTS for turn in TURNS]
+    some += [("A", "strokes, sans", form, 2.0, "level") for form in FORMS] + [("A", "Arimo", "no table", 2.5, "level")] + [("B", n, "strokes, sans") for n in sorted(FAMILIES)]
     return list(dict.fromkeys(some))
 
 

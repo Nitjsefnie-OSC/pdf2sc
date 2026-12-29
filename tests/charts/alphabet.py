@@ -1,5 +1,6 @@
-"""The ten kinds of letters of the charts (#266): all of them are strokes of our own, on the grid of tests/sheets/letters.py, with the small letters and
-the signs that it does not have. A kind is data: how wide its pen is, how far it leans, if it has feet or gaps. None is taken from a font of
+"""Strokes, the made-up letters of the charts (#266): one skeleton of our own, made thicker, narrower, slanted or wider in ten ways, on the grid of
+tests/sheets/letters.py, with the small letters and the signs that it does not have. They are no fonts: a 4 has the same shape in all ten, and "serif" has
+feet on straight strokes only. Real typefaces are in faces.py. A kind is data: how wide its pen is, how far it leans, if it has feet or gaps. None is taken from a font of
 others, so no licence is needed. Which sign means what: the names of the signs in the Unicode standard. Original code, no packages.
 """
 
@@ -63,16 +64,16 @@ base.ALL = ALL = sorted(base.GRID)
 # What each kind is. `pen`: how wide it writes, in sizes; `flat`: how much thinner a level stroke is; `lean`: in degrees; `narrow`: how wide the letters are;
 # `mono`: each letter takes the same room, in steps; `feet`: half of the short bar at the ends; `gaps`: closed letters have bridges, as a stencil needs.
 FONTS = {
-    "cad": {"about": "single strokes of a plotter, upright", "pen": 0.06},
-    "cad slanted": {"about": "the same, leaning by 15 degrees", "pen": 0.06, "lean": 15},
-    "narrow": {"about": "tall and narrow", "pen": 0.075, "narrow": 0.66},
-    "monospace": {"about": "each letter takes the same room", "pen": 0.075, "mono": 5.8},
-    "sans": {"about": "a plain book letter without feet", "pen": 0.1},
-    "serif": {"about": "thick and thin strokes, with feet", "pen": 0.115, "flat": 0.45, "feet": 0.75},
-    "typewriter": {"about": "feet, and each letter takes the same room", "pen": 0.065, "mono": 6.2, "feet": 0.85},
-    "stencil": {"about": "heavy, with gaps in the closed letters", "pen": 0.15, "gaps": True},
-    "hand one": {"about": "lettering by one hand", "pen": 0.075, "hand": 0.31},
-    "hand two": {"about": "lettering by another hand, more uneven", "pen": 0.095, "hand": 0.77},
+    "strokes, cad": {"about": "single strokes of a plotter, upright", "pen": 0.06},
+    "strokes, cad slanted": {"about": "the same, leaning by 15 degrees", "pen": 0.06, "lean": 15},
+    "strokes, narrow": {"about": "tall and narrow", "pen": 0.075, "narrow": 0.66},
+    "strokes, monospace": {"about": "each letter takes the same room", "pen": 0.075, "mono": 5.8},
+    "strokes, sans": {"about": "a plain book letter without feet", "pen": 0.1},
+    "strokes, serif": {"about": "thick and thin strokes, with feet", "pen": 0.115, "flat": 0.45, "feet": 0.75},
+    "strokes, typewriter": {"about": "feet, and each letter takes the same room", "pen": 0.065, "mono": 6.2, "feet": 0.85},
+    "strokes, stencil": {"about": "heavy, with gaps in the closed letters", "pen": 0.15, "gaps": True},
+    "strokes, hand one": {"about": "lettering by one hand", "pen": 0.075, "hand": 0.31},
+    "strokes, hand two": {"about": "lettering by another hand, more uneven", "pen": 0.095, "hand": 0.77},
 }
 # Where a stencil has its bridges: in steps across, and between which heights. One or two for each closed letter, so that the rest of it stays whole.
 FLOOR, TOP = (-0.5, 1), (5, 6.5)

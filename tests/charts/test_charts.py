@@ -80,7 +80,7 @@ class Sheets(unittest.TestCase):
                         self.assertGreater(abs(y - v), 0.5, (n, view + 1))
 
     def test_same_chart_same_bytes(self):
-        for make in (lambda: family(6).page("x"), lambda: chart("serif", "text", 2.0, "slanted").page("x")):
+        for make in (lambda: family(6).page("x"), lambda: chart("strokes, serif", "text", 2.0, "slanted").page("x")):
             self.assertEqual(book([make()]), book([make()]))
 
 
@@ -105,7 +105,7 @@ class Texts(unittest.TestCase):
                         self.assertTrue(24 < a < c < wide - 24 and 24 < b < d < tall - 24, (font, turn, high, t["number"]))
 
     def test_the_forms_are_what_they_say(self):
-        text, none, stroke, shape = (chart("sans", form, 2.0).page("x") for form in list(FORMS)[:4])
+        text, none, stroke, shape = (chart("strokes, sans", form, 2.0).page("x") for form in list(FORMS)[:4])
         self.assertIn(b"beginbfchar", book([text]))
         self.assertNotIn(b"beginbfchar", book([none]))
         for page in (stroke, shape):

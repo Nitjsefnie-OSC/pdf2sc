@@ -76,6 +76,8 @@ pub struct Scale {
     pub per_words: Option<f64>,
     /// How the title block writes it, or scales that do not agree: then none of them is taken.
     pub said: Option<String>,
+    /// The same as numbers: so much on the paper for so much of the part.
+    pub ratio: Option<[f64; 2]>,
     pub unsure: Vec<String>,
     /// How many sizes fit the scale of the lengths, and how many have a line.
     pub fit: usize,
@@ -111,6 +113,7 @@ pub fn weigh(
         per_point: lines.map(|l| l.per_point),
         per_words: said.and(found).map(by),
         said: said.map(|s| s.text.clone()),
+        ratio: said.map(|s| [s.of, s.to]),
         unsure,
         fit: lines.map_or(0, |l| l.fit),
         of: lines.map_or(0, |l| l.of),

@@ -6,6 +6,7 @@
 mod clip;
 mod comments;
 mod enlarge;
+mod linework;
 mod numbered;
 mod opaque;
 mod packed;
@@ -21,6 +22,7 @@ mod upright;
 mod work;
 
 pub use comments::Comment;
+pub use linework::LineKind;
 pub use opaque::Opaque;
 pub use page::Page;
 pub use pen::Pen;
@@ -166,6 +168,19 @@ impl Drawing {
 
     /// All that a person sees on page `number` (from 0), or why it is no drawing that can be read.
     pub fn read(&self, number: usize) -> Result<Page, Refusal> {
+        let out = self.look(number)?;
+        if out.lines.is_empty() && out.arcs.is_empty() {
+            return Err(if out.images > 0 {
+                Refusal::Picture
+            } else {
+                Refusal::Empty
+            });
+        }
+        Ok(out)
+    }
+
+    /// The same, also when there are no lines on the page: a picture can have texts beside it, and who shows the page shows these.
+    pub fn look(&self, number: usize) -> Result<Page, Refusal> {
         let (page, damaged) = self.page(number)?;
         let (width, height) = page.render_dimensions();
         let (width, height) = (f64::from(width), f64::from(height));
@@ -194,13 +209,6 @@ impl Drawing {
         out.damaged = damaged;
         if out.too_much {
             return Err(Refusal::TooMuch);
-        }
-        if out.lines.is_empty() && out.arcs.is_empty() {
-            return Err(if out.images > 0 {
-                Refusal::Picture
-            } else {
-                Refusal::Empty
-            });
         }
         Ok(out)
     }

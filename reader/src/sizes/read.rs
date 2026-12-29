@@ -3,7 +3,7 @@
 //! Provenance: port of `readPage` in `web/page/read.js`, of this repository.
 
 use super::angles::fans_of;
-use super::areas::{Sheet, Why, sheet_of};
+use super::areas::{Sheet, Why, sheet_of, way_of};
 use super::arrows::{Arrows, arrows_of};
 use super::assign::{Done, assign, key};
 use super::bare::bare_lines;
@@ -13,6 +13,7 @@ use super::callouts::{callouts, is_harmless};
 use super::depth::depths_at_lines;
 use super::doubt::Doubt;
 use super::finish::{Whole, count_circles, finish, is_stray};
+use super::frames::{frames, joined};
 use super::general::general_of;
 use super::geometry::{middle, round};
 use super::ground::Ground;
@@ -385,5 +386,8 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         title,
         bare: bare.into_iter().map(|l| l.map(round)).collect(),
         unseen: page.unseen + ground.far,
+        way: way_of(&ground),
+        frames: frames(&ground, &runs, &sheet.others),
+        joined: joined(&runs, &sheet.others),
     })
 }

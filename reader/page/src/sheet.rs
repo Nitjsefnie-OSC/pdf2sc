@@ -1,0 +1,220 @@
+//! What the page says about the whole sheet: the general tolerance, the title block, the texts that are no sizes, the lines.
+//! Provenance: the form is that of `readPage` in `web/page/read.js` and of `web/page/linework.js`, of this repository.
+
+use pdf2sc_reader::sizes::{
+    Aside, Common, Field, For, General, Open, Scale, Sizes, State, Title, Topic, Why,
+};
+use pdf2sc_reader::{LineKind, Page};
+use serde_json::{Value, json};
+
+/// Half of the width of the box around a line without a number, in points.
+const BESIDE: f64 = 4.0;
+/// Numbers without a line, when no line of the sheet is one.
+const LOST: usize = 3;
+/// Of the page: a smaller picture is a logo, and nothing is said about it.
+pub const PICTURE: f64 = 0.1;
+
+fn common(c: &Common) -> Value {
+    let rules = c.rules.iter().map(|r| {
+        let (of, places) = match r.of {
+            For::All => ("all", None),
+            For::Decimals(places) => ("decimals", places),
+            For::Fractions => ("fraction", None),
+            For::Angles => ("angle", None),
+        };
+        json!({"for": of, "places": places, "upper": r.tolerance.upper, "lower": r.tolerance.lower})
+    });
+    json!({"rules": rules.collect::<Vec<_>>(), "standard": c.standard})
+}
+
+fn why_open(why: Open) -> &'static str {
+    match why {
+        Open::Words => "words",
+        Open::Changes => "changes",
+        Open::Alone => "alone",
+        Open::Empty => "empty",
+        Open::Beside => "beside",
+        Open::Two => "two",
+        Open::Limited => "limited",
+        Open::Unit => "unit",
+    }
+}
+
+pub fn general(g: &General) -> Value {
+    let state = match g.questions.is_empty() {
+        true if g.sure() => "read",
+        true => "none",
+        false => "doubt",
+    };
+    let own = common(&Common {
+        rules: g.rules.clone(),
+        standard: g.standard.clone(),
+    });
+    let doubts = g.questions.iter().map(
+        |q| json!({"text": q.text, "why": why_open(q.why), "use": q.says.as_ref().map(common)}),
+    );
+    json!({
+        "state": state, "text": g.text, "rules": own["rules"], "standard": g.standard, "unit": g.unit.map(|u| u.to_string()),
+        "place": if g.in_title { "in the title block" } else { "on the drawing" }, "left": g.in_part.then_some(&g.text),
+        "angles": g.angles, "doubts": doubts.collect::<Vec<_>>(),
+    })
+}
+
+pub fn title(t: &Title) -> Value {
+    let field = |f: &Field| json!({"text": f.text, "others": f.others, "says": f.says});
+    json!({
+        "part_name": field(&t.part_name), "drawing_number": field(&t.drawing_number), "revision": field(&t.revision),
+        "material": field(&t.material),
+    })
+}
+
+pub fn scale(sizes: &Sizes) -> Value {
+    let s: &Scale = &sizes.scale;
+    let state = match s.state {
+        State::None => "none",
+        State::Lines => "lines",
+        State::Words => "words",
+        State::Agree => "agree",
+        State::Differ => "differ",
+        State::Unit => "unit",
+    };
+    let said = s.said.as_ref().zip(s.ratio);
+    let said = said.map(|(text, [of, to])| json!({"of": of, "to": to, "text": text}));
+    // Those that do not fit, by their text; none when they are not exactly those that are missing in the count.
+    let off = sizes.sizes.iter();
+    let off = off.filter(|z| z.fits == Some(false) && !z.reference);
+    let off = off.filter(|z| z.kind != pdf2sc_reader::sizes::Kind::Angle);
+    let mut off: Vec<&String> = off.map(|z| &z.text).collect();
+    if off.len() + s.fit != s.of {
+        off.clear();
+    }
+    json!({
+        "state": state, "unit": s.unit.map(|u| u.to_string()), "perPoint": s.per_point, "perWords": s.per_words, "said": said,
+        "fit": s.fit, "of": s.of, "not": off,
+    })
+}
+
+fn why(why: Why) -> &'static str {
+    match why {
+        Why::Title => "title",
+        Why::Table => "table",
+        Why::Zone => "zone",
+        Why::Frame => "frame",
+        Why::Scale => "scale",
+        Why::Letter => "letter",
+        Why::Flag => "flag",
+        Why::Finish => "finish",
+        Why::Note => "note",
+        Why::Strange => "strange",
+        Why::Second => "second",
+        Why::Joined => "joined",
+        Why::Tolerance => "tolerance",
+    }
+}
+
+/// A thin box around a line without a number.
+fn bare([p, q]: [[f64; 2]; 2]) -> Value {
+    let [dx, dy] = [q[0] - p[0], q[1] - p[1]];
+    let long = dx.hypot(dy);
+    let [u, v] = [dx, dy].map(|d| if long > 0.0 { d / long } else { 0.0 });
+    let across =
+        |[x, y]: [f64; 2], s: f64| [x - s * v, y + s * u].map(|n| (n * 100.0).round() / 100.0);
+    let corners = [
+        across(p, -BESIDE),
+        across(q, -BESIDE),
+        across(q, BESIDE),
+        across(p, BESIDE),
+    ];
+    json!({"why": "line", "text": format!("a line of {long:.0} points"), "box": corners})
+}
+
+pub fn comments(page: &Page) -> Vec<Value> {
+    let all = page.comments.iter();
+    all.map(|c| json!({"why": "comment", "text": c.text, "box": c.corners}))
+        .collect()
+}
+
+/// Everything on the sheet that is no size, with its reason and its place.
+pub fn others(page: &Page, sizes: &Sizes) -> Vec<Value> {
+    let mut out: Vec<Value> = sizes.bare.iter().map(|l| bare(*l)).collect();
+    // The texts of a frame stand in its words; one that is in none of its cells stands there by itself.
+    let in_frame = |text: &str| sizes.frames.iter().any(|f| f.text.contains(text));
+    for l in &sizes.left {
+        let its = match l.why {
+            Why::Frame if in_frame(&l.text) => continue,
+            Why::Frame => Why::Note,
+            other => other,
+        };
+        out.push(json!({"why": why(its), "text": l.text, "box": l.corners}));
+    }
+    let frames = sizes.frames.iter();
+    out.extend(frames.map(|f| json!({"why": "frame", "text": f.text, "box": f.corners})));
+    out.extend(comments(page));
+    out
+}
+
+/// What the file itself makes doubtful, whatever its page shows.
+fn of_file(page: &Page) -> Vec<String> {
+    let all = [
+        (
+            page.font_missing,
+            "A font of this PDF could not be read, so some signs may be missing. Compare the numbers with the drawing.",
+        ),
+        (
+            page.damaged,
+            "This PDF is damaged at one place, or a piece of it is missing. Lines or numbers may be missing: compare the sizes with the drawing.",
+        ),
+        (
+            page.unsure > 0,
+            "This PDF may hide some lines, or gives them no place on the sheet. Look whether the drawing shows them all.",
+        ),
+    ];
+    let all = all.into_iter().filter(|a| a.0);
+    all.map(|a| a.1.to_string()).collect()
+}
+
+/// What was not read, or is not sure, and is in no list of the page. `picture`: the page is read as a picture too.
+pub fn lost(page: &Page, sizes: &Sizes, picture: bool) -> Vec<String> {
+    let mut out = of_file(page);
+    let is_told = |a: &Aside| match a.topic {
+        Topic::NoNumber | Topic::Unseen | Topic::Hidden | Topic::Comments | Topic::Scales => true,
+        Topic::Pictures => page.pictured > PICTURE && !picture,
+        _ => false,
+    };
+    let asides = page.asides(sizes).into_iter().filter(is_told);
+    out.extend(asides.map(|a| a.text));
+    let is_placed = |s: &&pdf2sc_reader::sizes::Size| !s.points.is_empty();
+    let alone = sizes.sizes.len();
+    if alone >= LOST && sizes.bare.is_empty() && !sizes.sizes.iter().any(|s| is_placed(&s)) {
+        out.push(format!(
+            "The page found no dimension line on this sheet, so none of its {alone} numbers is joined to one. If the drawing has such lines, their arrows have a form that the page does not know, and you mark the sizes by hand."
+        ));
+    }
+    if let Some(which) = page.projection().filter(|_| page.projection_is_drawn()) {
+        out.push(format!(
+            "Assumed: {which}-angle projection, from the symbol on the sheet. No word on the sheet names it. If the symbol is wrong, the part is mirrored."
+        ));
+    }
+    out
+}
+
+/// What a person should know about the page and does not see in the list: first about the tolerances for many sizes.
+pub fn tell(page: &Page, sizes: &Sizes, lost: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    if sizes.general.sure() {
+        out.push(format!(
+            "The general tolerance of the drawing is read: {}. It holds for the sizes that have none of their own: step 2 says it at each.",
+            sizes.general.text
+        ));
+    }
+    out.extend(lost.iter().cloned());
+    let plan = page.asides(sizes).into_iter();
+    out.extend(plan.filter(|a| a.topic == Topic::Plan).map(|a| a.text));
+    out
+}
+
+pub fn lines(all: &[LineKind]) -> Value {
+    let one =
+        |k: &LineKind| json!({"width": k.width, "dash": k.dash, "lines": k.lines, "arcs": k.arcs});
+    all.iter().map(one).collect()
+}

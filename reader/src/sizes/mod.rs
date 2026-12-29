@@ -22,6 +22,8 @@ mod doubt;
 mod drawn;
 mod ends;
 mod finish;
+mod frame_signs;
+mod frames;
 mod further;
 mod gather;
 mod general;
@@ -89,6 +91,7 @@ pub use areas::IN_TABLE;
 pub use areas::Why;
 pub use asides::{Aside, Topic};
 pub use doubt::{Doubt, Taken, Word};
+pub use frames::InFrame;
 pub use general::{General, Open, Question};
 pub use no_sizes::NoSizes;
 pub use reading::About;
@@ -236,4 +239,9 @@ pub struct Sizes {
     pub bare: Vec<[Point; 2]>,
     /// How many texts nobody sees, or that stand far outside of the page.
     pub unseen: usize,
+    /// For who shows the page: the way in which most letters run, in degrees clockwise, the tolerance frames in words, and where the
+    /// texts stand that a size has taken.
+    pub way: f64,
+    pub frames: Vec<InFrame>,
+    pub joined: Vec<[Point; 4]>,
 }

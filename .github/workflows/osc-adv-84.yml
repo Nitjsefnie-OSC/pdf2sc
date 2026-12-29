@@ -33,19 +33,18 @@ jobs:
       - if: ${{ !cancelled() }}
         run: cargo clippy --locked --all-targets -- -D warnings
   scans:
-    name: scans, ${{ matrix.name }}
+    name: scans ${{ matrix.kinds }}, ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {name: with the change, ref: "${{ inputs.target_ref }}"}
-          - {name: only the tests, ref: "${{ inputs.red_ref }}"}
+        name: [with the change, only the tests]
+        kinds: ["0 1 2 7", "3 4 5 6", "8 9 10", "11 12 13"]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ matrix.ref }}
+          ref: ${{ matrix.name == 'with the change' && inputs.target_ref || inputs.red_ref }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
@@ -57,8 +56,13 @@ jobs:
           sh web/build.sh target/web-page
       - run: node web/tests/named.mjs target/web-page target/smoke
       - if: ${{ !cancelled() }}
-        run: node web/tests/scans.mjs target/web-page target/smoke/1 google-chrome 1 -v
-      - if: ${{ !cancelled() }}
-        run: node web/tests/scans.mjs target/web-page target/smoke/7 google-chrome 7 -v
-      - if: ${{ !cancelled() }}
-        run: node web/tests/scans.mjs target/web-page target/smoke/0 google-chrome 0 -v
+        env:
+          KINDS: ${{ matrix.kinds }}
+        run: |
+          mkdir -p target/said
+          for k in $KINDS; do
+            (node web/tests/scans.mjs target/web-page "target/smoke/$k" google-chrome "$k" -v > "target/said/$k" 2>&1; echo "kind $k exit $?" >> "target/said/$k") &
+          done
+          wait
+          cat target/said/*
+          ! grep -E '^kind [0-9]+ exit [1-9]' target/said/*

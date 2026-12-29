@@ -23,6 +23,7 @@ sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings"), str(ROOT 
 import flat  # noqa: E402
 import shop  # noqa: E402
 from assumed import assumes  # noqa: E402
+from both_units import both_units  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
 from no_part import is_refused  # noqa: E402
 from only_end import goes_through, without_unit  # noqa: E402
@@ -382,6 +383,7 @@ def main(package, scratch, cli="solidcraft-cli"):
     typed_answers(host, scratch)
     goes_through(host, scratch, MEASURE, LIST)
     assumes(host, scratch, MEASURE)
+    both_units(host, scratch, MEASURE)
     depth_and_thickness(host, scratch)
     saved_sizes(host)
     saved_flat_plate(host, scratch)

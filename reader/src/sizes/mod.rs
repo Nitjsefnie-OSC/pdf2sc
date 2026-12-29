@@ -193,6 +193,15 @@ pub struct Left {
     pub used: bool,
 }
 
+/// One size of the sheet in both units, as it is written there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Both {
+    pub mm: String,
+    pub inch: String,
+    /// How far the two numbers are apart, in mm.
+    pub apart: f64,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sizes {
     /// The one unit that the drawing names, and what says so.
@@ -203,6 +212,8 @@ pub struct Sizes {
     pub marks: Marks,
     /// A unit that is not read: centimeters, meters or feet.
     pub foreign: Option<&'static str>,
+    /// No words name one unit, and sizes stand there in both: one of the two units was taken. The size with the largest difference.
+    pub both: Option<Both>,
     pub scale: Scale,
     /// First those with a doubt.
     pub sizes: Vec<Size>,

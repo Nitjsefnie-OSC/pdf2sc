@@ -9,7 +9,7 @@ use crate::part::Why;
 use crate::sheet::{far, general, known, lines, title};
 use crate::unit::{self, Choice, Taken};
 use pdf2sc_plugin::build::true_scale::no_scale_in_two;
-use pdf2sc_plugin::file::{self, File};
+use pdf2sc_plugin::file::{self, File, UnitFrom};
 use pdf2sc_plugin::unit_named::Named;
 use pdf2sc_plugin::unusable::Unusable;
 use pdf2sc_plugin::{MAX_ROWS, short};
@@ -44,7 +44,11 @@ impl Read {
     /// For the parameter that names the unit. A question about all sizes is one about the unit.
     pub fn unit_named(&self) -> Named {
         let doubt = self.doubts.values().flatten().find(|q| q.of_all);
-        Named::new(&self.file, doubt.map(|q| q.whole.as_str()))
+        let doubt = doubt.map(|q| q.whole.as_str());
+        // A sheet with both units does not name the one that was taken.
+        let by_drawing = self.file.drawing.unit_from == Some(UnitFrom::Drawing);
+        let both = self.unit.as_ref().filter(|_| by_drawing);
+        Named::new(&self.file, doubt.or(both.map(|b| b[1].as_str())))
     }
 }
 

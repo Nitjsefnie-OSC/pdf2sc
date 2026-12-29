@@ -272,7 +272,7 @@ mod tests {
             "Sheet 7 | 单位 mm | 2026",
             "単位：mm",
             "Einheit: mm",
-            "Unité (mm)",
+            "Cotes (mm)",
             "Cotas mm",
         ] {
             assert_eq!(named(text), [Unit::Mm], "{text}");

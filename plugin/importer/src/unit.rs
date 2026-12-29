@@ -3,7 +3,8 @@
 //! Provenance: original code; the rules are in docs/decisions/187-unit-from-the-sheet.md. What the signs are stands in `reader/`.
 
 use crate::part::Why;
-use pdf2sc_reader::sizes::{Says, Sizes, Unit, UnitSigns};
+use pdf2sc_plugin::measure::tidy;
+use pdf2sc_reader::sizes::{Both, Says, Sizes, Unit, UnitSigns};
 use pdf2sc_reader::{Page, Refusal};
 
 pub struct Taken {
@@ -58,6 +59,32 @@ fn other(unit: Unit) -> Unit {
     }
 }
 
+/// The row for a sheet that gives its sizes in both units: the one that was taken, and how far the other one is from it.
+fn both_row(both: &Both, unit: Unit, from: &str) -> [String; 2] {
+    let (yes, no) = (word(unit), word(other(unit)));
+    let apart = tidy(both.apart, 3);
+    let (short, long) = if apart == "0" {
+        (
+            "they agree".to_string(),
+            "The two numbers of each size agree.".to_string(),
+        )
+    } else {
+        (
+            format!("up to {apart} mm apart"),
+            format!(
+                "The largest difference is {apart} mm: {} and {} stand at one size.",
+                both.inch, both.mm
+            ),
+        )
+    };
+    let row = format!("The sheet gives mm and inches: {yes} taken, {short}");
+    let begin = "The sheet gives sizes in both units, and no words say which one counts.";
+    let end = format!("If it should be {no}, open the drawing again and choose its Unit.");
+    let all = [begin, from, &long, &end];
+    let all: Vec<&str> = all.into_iter().filter(|s| !s.is_empty()).collect();
+    [row, all.join(" ")]
+}
+
 /// What to do next stands in reasons.txt.
 fn refused(rule: &str, signs: Option<&UnitSigns>) -> Why {
     let all = [Unit::Mm, Unit::Inch].into_iter().filter_map(|unit| {
@@ -88,9 +115,9 @@ fn against(plain: &Sizes, signs: &UnitSigns, unit: Unit) -> Option<Against> {
     }
     let (yes, no) = (word(unit), word(other(unit)));
     let signs = signs.strong(other(unit));
-    let says = if plain.unit.is_some() {
+    let says = if plain.unit.is_some() && plain.both.is_none() {
         format!("the drawing says {no}")
-    } else if plain.units.len() > 1 {
+    } else if plain.units.len() > 1 || plain.both.is_some() {
         format!("the drawing names {no} too")
     } else if signs.is_empty() {
         return None;
@@ -98,7 +125,10 @@ fn against(plain: &Sizes, signs: &UnitSigns, unit: Unit) -> Option<Against> {
         format!("the sheet speaks for {no}")
     };
     let line = format!("You chose {yes}, but {says}");
-    let whole = if plain.unit.is_some() || signs.is_empty() {
+    let whole = if let Some(both) = &plain.both {
+        let [_, more] = both_row(both, unit, "");
+        format!("{line}. {more}")
+    } else if plain.unit.is_some() || signs.is_empty() {
         format!("{line}.")
     } else {
         format!("{line}: {}.", signs.join("; "))
@@ -137,7 +167,11 @@ impl Choice {
         let doubt = self.against.as_ref().map(|a| a.whole.clone());
         let told = match &self.against {
             Some(against) => Some([against.row(), against.whole.clone()]),
-            None if self.plain.unit.is_some() => None,
+            None if self.plain.unit.is_some() => {
+                let from = format!("You chose {}.", word(self.unit));
+                let both = self.plain.both.as_ref();
+                both.map(|b| both_row(b, self.unit, &from))
+            }
             None => {
                 let (yes, no) = (word(self.unit), word(other(self.unit)));
                 let mut whole = format!("The drawing does not name its unit. You chose {yes}.");
@@ -169,11 +203,15 @@ pub fn taken(page: &Page, sizes: &Sizes, choice: Option<&Choice>) -> Result<Take
         return Ok(choice.taken());
     }
     if let Some(unit) = sizes.unit {
+        let from = match unit {
+            Unit::Mm => "The mm were taken.",
+            Unit::Inch => "The inches were taken.",
+        };
         return Ok(Taken {
             unit,
             from: "drawing",
             doubt: None,
-            told: None,
+            told: sizes.both.as_ref().map(|b| both_row(b, unit, from)),
         });
     }
     if sizes.units.len() > 1 {

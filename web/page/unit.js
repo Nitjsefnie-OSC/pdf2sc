@@ -45,8 +45,12 @@ const strange = (foreign) => `The drawing says ${foreign}, which this page does 
 const sizesSay = (n, unit) => `${n === 1 ? "size says" : "sizes say"} ${WORDS[unit]}`;
 
 // Why the drawing itself does not give the unit.
-function missing({ state, none, units, foreign, marks }) {
+function missing({ state, none, units, foreign, marks, both }, filled) {
   if (state !== "read" || none) return "The page cannot read it here, please check.";
+  if (both) {
+    const apart = plain(both.apart, 3);
+    return `The drawing gives sizes in both units, ${apart === "0" ? "and they agree" : `up to ${apart} mm apart (${both.inch} and ${both.mm})`}. It is set to ${WORDS[filled]}, please check.`;
+  }
   if (units.length > 1) return "The drawing names both units, please check.";
   if (foreign) return strange(foreign);
   const unit = marks.mm ? "mm" : "inch";
@@ -80,7 +84,7 @@ function fromDrawing({ unit, by, marks }) {
 export function why({ unit, unit_from: from }, result) {
   const own = ownOf(result);
   const filled = ["last_time", "default"].includes(from);
-  if (filled && !own) return { text: [from === "last_time" && "As last time.", result ? missing(result) : "Please check."].filter(Boolean).join(" "), warning: result?.foreign ? against(unit, result) : "", check: true };
+  if (filled && !own) return { text: [from === "last_time" && "As last time.", result ? missing(result, unit) : "Please check."].filter(Boolean).join(" "), warning: result?.foreign ? against(unit, result) : "", check: true };
   const warning = against(unit, result);
   let read = "From the drawing.";
   if (result?.scan && own !== unit) {

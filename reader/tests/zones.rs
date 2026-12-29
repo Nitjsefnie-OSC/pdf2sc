@@ -7,33 +7,70 @@ use common::drawn::{one, others_are_sure, read};
 use common::text;
 use pdf2sc_reader::sizes::Why;
 
-fn row(numbers: &[&str], step: f64) -> String {
+fn row_at(y: f64, numbers: &[&str], step: f64) -> String {
     let all = numbers.iter().enumerate();
-    all.map(|(i, n)| text(n, 80.0 + step * i as f64, 140.0))
+    all.map(|(i, n)| text(n, 80.0 + step * i as f64, y))
         .collect()
 }
 
+/// In the middle of the paper, with nothing across from it.
+fn row(numbers: &[&str], step: f64) -> String {
+    row_at(140.0, numbers, step)
+}
+
+/// The same row below all other texts and above them.
+fn frame(numbers: &[&str], step: f64) -> String {
+    row_at(45.0, numbers, step) + &row_at(370.0, numbers, step)
+}
+
 #[test]
-fn zone_numbers_in_the_middle_of_the_paper_are_no_sizes() {
+fn zone_numbers_of_a_frame_are_no_sizes() {
     for numbers in [["1", "2", "3", "4", "5"], ["8", "7", "6", "5", "4"]] {
-        let all = read(&row(&numbers, 60.0));
+        let all = read(&frame(&numbers, 60.0));
         others_are_sure(&all);
         assert_eq!(all.sizes.len(), 2, "{all:#?}");
         let zones = all.left.iter().filter(|l| l.why == Why::Zone);
-        assert_eq!(zones.count(), 5);
+        assert_eq!(zones.count(), 10);
     }
 }
 
-/// Three numbers, others than the next ones, or no equal steps: a person is shown each of them.
+/// Sizes that all begin at one edge of a plate, in inches: their steps on the paper are as equal as those of zones. They are
+/// sizes whose line was not found, and the person is told each of them. Also when another view has the same ones above it: then
+/// other texts stand outside of the two rows.
+#[test]
+fn sizes_from_one_edge_are_no_zones() {
+    let numbers = ["0", "1", "2", "3", "4"];
+    let one = row(&numbers, 60.0);
+    let two = one.clone() + &row_at(280.0, &numbers, 60.0);
+    let without_zero = row_at(140.0, &numbers[1..], 60.0) + &row_at(280.0, &numbers[1..], 60.0);
+    for content in [one, two, without_zero, frame(&numbers, 60.0)] {
+        let all = read(&content);
+        let zones = all.left.iter().filter(|l| l.why == Why::Zone);
+        assert_eq!(zones.count(), 0, "{all:#?}");
+        for number in &numbers[1..] {
+            let found = all.sizes.iter().filter(|s| s.text == *number);
+            assert_eq!(
+                found.count(),
+                content.matches(&format!("({number})")).count()
+            );
+        }
+    }
+}
+
+/// Three numbers, others than the next ones, or no equal steps: a person is shown each of them, also when they stand twice.
 #[test]
 fn numbers_that_only_stand_in_a_row_are_shown() {
-    let uneven: String = [("1", 80.0), ("2", 120.0), ("3", 220.0), ("4", 280.0)]
-        .map(|(n, x)| text(n, x, 140.0))
+    let uneven: String = [45.0, 370.0]
+        .map(|y| {
+            [("1", 80.0), ("2", 120.0), ("3", 220.0), ("4", 280.0)]
+                .map(|(n, x)| text(n, x, y))
+                .concat()
+        })
         .concat();
     for (more, content) in [
-        (3, row(&["1", "2", "3"], 60.0)),
-        (4, row(&["2", "4", "6", "8"], 60.0)),
-        (4, uneven),
+        (6, frame(&["1", "2", "3"], 60.0)),
+        (8, frame(&["2", "4", "6", "8"], 60.0)),
+        (8, uneven),
     ] {
         let all = read(&content);
         assert_eq!(all.sizes.len(), 2 + more, "{all:#?}");

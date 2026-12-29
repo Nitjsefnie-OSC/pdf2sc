@@ -1,7 +1,6 @@
 //! The second unit of a size, right above or below it: 25.40 over 1.000.
 //! Provenance: port of `secondUnit` and `sameTolerance` in `web/page/read-join.js`, of this repository.
 
-use super::Unit;
 use super::doubt::Doubt;
 use super::geometry::round;
 use super::ground::Ground;
@@ -11,6 +10,8 @@ use super::pattern::{Found, patterns};
 use super::run::{Run, over};
 use super::twice::may_count;
 use super::value;
+use super::words::read_drawn;
+use super::{Both, Unit};
 
 patterns! {
     PART = new(r"[.,](\d+)");
@@ -88,6 +89,10 @@ fn is_same(a: &Item, b: &Item, unit: Option<Unit>, ground: &Ground) -> Option<bo
     if !same_sort && a.main.signed && b.main.signed {
         return None;
     }
+    // Whole inches and fractions are not rounded: 1" over 40 mm are two sizes.
+    if named && digits(b) == 0 && miss > 0.01 * inch {
+        return None;
+    }
     // A small size over its rounded inches, 0.8 over .03, is asked about; not when a dimension line goes between them.
     let rough = !bracket && miss > if named { 0.01 } else { 0.03 } * inch;
     let (up, down) = if r.y > q.y { (r, q) } else { (q, r) };
@@ -144,14 +149,39 @@ fn cover(main: &mut Item, second: &Item, is_mm: bool, rough: bool) {
     r.from.extend(&second.run.from);
 }
 
-/// Takes the runs out of `items` that are only the second unit of another one, and gives their numbers, each with whether it
-/// can also be a count.
-pub fn second_units(
-    items: &mut Vec<Item>,
-    unit: Option<Unit>,
-    ground: &Ground,
-) -> Vec<(usize, bool)> {
+/// What it says in its own unit. In that of the drawing a tolerance of the other one is only a word.
+fn in_its_unit(i: &Item) -> Item {
+    let again = i.main.unit.map(|own| read_drawn(&i.run, Some(own)));
+    let again = again.and_then(|reads| Item::of(i.id, i.run.clone(), reads));
+    again.unwrap_or_else(|| i.clone())
+}
+
+/// A run that is only the second unit of another one.
+pub struct Second {
+    pub id: usize,
+    /// It can also be a count.
+    pub may_count: bool,
+    /// When each of the two names its own unit, without brackets that say which one is the second.
+    pub both: Option<Both>,
+}
+
+/// The two numbers as the sheet has them, and how far apart they are.
+fn both_of(mm: &Item, inch: &Item) -> Option<Both> {
+    let in_brackets = [mm, inch].iter().any(|i| i.run.text.contains(['[', ']']));
+    if in_brackets || !both_named(mm, inch) {
+        return None;
+    }
+    Some(Both {
+        mm: mm.run.text.clone(),
+        inch: inch.run.text.clone(),
+        apart: (number_of(mm)? - 25.4 * number_of(inch)?).abs(),
+    })
+}
+
+/// Takes these runs out of `items`.
+pub fn second_units(items: &mut Vec<Item>, unit: Option<Unit>, ground: &Ground) -> Vec<Second> {
     let mut gone = vec![false; items.len()];
+    let mut out = Vec::new();
     // Where some sizes name only one unit, it is the one of all: in the other they would have no number of their own.
     let named = |own: Unit| items.iter().filter(|i| i.main.unit == Some(own)).count();
     let more = named(Unit::Mm).cmp(&named(Unit::Inch));
@@ -178,7 +208,12 @@ pub fn second_units(
             let is_mm = own == Unit::Mm;
             let (main, other) = if is_mm { (i, k) } else { (k, i) };
             gone[other] = true;
-            let second = items[other].clone();
+            let second = in_its_unit(&items[other]);
+            out.push(Second {
+                id: second.id,
+                may_count: may_count(&second.run.text),
+                both: both_of(&items[i], &items[k]),
+            });
             let main = &mut items[main];
             if unit.is_none() {
                 main.main.unit.get_or_insert(own);
@@ -186,9 +221,7 @@ pub fn second_units(
             cover(main, &second, is_mm, rough);
         }
     }
-    let ids = items.iter().zip(&gone).filter(|(_, g)| **g);
-    let ids = ids.map(|(i, _)| (i.id, may_count(&i.run.text))).collect();
     let mut left = gone.into_iter();
     items.retain(|_| !left.next().unwrap_or(false));
-    ids
+    out
 }

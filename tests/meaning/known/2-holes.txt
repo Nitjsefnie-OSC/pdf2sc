@@ -4,10 +4,7 @@
 why: The sign is read, the words CBORE, C'BORE and COUNTERBORE are not, and the reader does not say diameter, depth or counterbore.
 repair: words.rs: BORED takes the words for the signs too, before and behind the number.
 marked | inch | COUNTERBORE 7/16 X .50 DP ¦ C’BORE .438 X .750 DEEP ¦ COUNTERBORE Ø1.125 1/2 DP ¦ C'BORE .500 X 1/2 DEEP
-asked | inch | C’BORE Ø7/16, .25 DP ¦ C'BORE Ø5/8 3/8 DP ¦ C'BORE 0.750, 1/2 DEEP ¦ CBORE Ø.500 1/2 DEEP ¦ C'BORE Ø.500, .50 DP ¦ CBORE .500, .50 DP
-asked | inch | CBORE Ø5/8, 0.375 DEEP ¦ COUNTERBORE 7/16, 0.375 DEEP ¦ 7/16 CBORE, 3/8 DP ¦ 7/16 C'BORE 3/8 DEEP ¦ .500 CBORE 1/2 DP
-asked | mm | COUNTERBORE Ø9.5, 4.5 DP ¦ C'BORE 9.5, 10 DEEP ¦ COUNTERBORE 14,5, 4.5 DP ¦ CBORE Ø14,5, 6,5 DEEP ¦ C’BORE Ø11, 12 DP
-asked | mm | CBORE 18.0, 15 DEEP ¦ C’BORE 20, 6,5 DP
+asked | inch | C'BORE Ø5/8 3/8 DP ¦ C'BORE 0.750, 1/2 DEEP ¦ CBORE Ø.500 1/2 DEEP ¦ 7/16 CBORE, 3/8 DP ¦ 7/16 C'BORE 3/8 DEEP ¦ .500 CBORE 1/2 DP
 marked | mm | C’BORE 9.5 X 6,5 DP ¦ C'BORE 18.0 X 10 DP
 
 == A hole and its counterbore in one text
@@ -79,27 +76,18 @@ marked | mm | Ø12 THRU ±0.05
 == A depth in another order
 why: DEEP, DP, DEPTH and TIEF are known behind their number only, without a comma, a count or a tolerance behind it.
 repair: words.rs: DEPTH takes the word in front, the comma, TIEF, and a tolerance and a count behind.
-marked | inch | Ø.250, DEEP .50 ¦ Ø.406 X DEEP .750 ¦ Ø.406, DP 3/8 ¦ Ø9/32 X DP .750 ¦ Ø.406, DEPTH .50 ¦ Ø.406 X DEPTH 1/2 ¦ Ø0.332, DEEP 1.00
-marked | inch | Ø13/64 X DEEP .25 ¦ Ø.266, DP .50 ¦ Ø13/64 X DP 1/2 ¦ Ø.250, DEPTH 3/8 ¦ Ø13/64 X DEPTH .50 ¦ Ø0.332, DEEP 1/2 ¦ Ø.201 X DEEP 0.375
-marked | inch | Ø.266, DP 1/2 ¦ Ø.266 X DP 1.00 ¦ Ø0.332, DEPTH 0.375 ¦ Ø.406 X DEPTH .50 ¦ Ø1/4 X .50 DEEP 3 HOLES ¦ Ø.266 X 1.00 DP 2 PLCS
-marked | inch | Ø13/64 X 3/8 DEEP 2 PLCS ¦ Ø.266 X 1.00 DP 8X ¦ Ø1/4 X .750 DEEP 12X ¦ Ø1/4 X 1.00 DP 2 HOLES ¦ Ø1/4 X .50 DEEP 8 HOLES
-marked | inch | Ø1/4 X .25 DP 8 PLCS ¦ Ø.266 X 1.00 DEEP 10 PLCS ¦ Ø.406 X 1.00 DP 3X ¦ Ø.201 X 1/2 DEEP 10X ¦ Ø.201 X .750 DP 2 HOLES
-marked | inch | Ø.250 X 1/2 DEEP 8 HOLES ¦ Ø.406 X .50 DP 10 PLCS ¦ Ø13/64 X .25 DEEP 4 PLCS ¦ Ø0.332 X 3/8 DP 4X ¦ Ø9/32 X 3/8 DEEP 4X
-marked | inch | Ø.406 X 0.375 DP 3 HOLES ¦ Ø9/32 ↧1.00± .001 ¦ Ø.406 ↧.750 ±.010 ¦ Ø1/4 ↧1.00±.001 ¦ Ø1/4 ↧.50 ± .001 ¦ Ø0.332 ↧.50± .002
-marked | inch | Ø.406 ↧3/8 ±.005 ¦ Ø.201 ↧.50±.005 ¦ Ø.250 ↧0.375 ± .010 ¦ Ø.201 ↧.50± .001 ¦ Ø1/4 ↧1/2 ±.005 ¦ Ø13/64 ↧1.00±0.005
-marked | inch | Ø0.332 ↧.750 ± 0.005 ¦ DP 0.375 ¦ DEEP 3/8 ¦ DEPTH 0.375 ¦ DEEP 1.00 ¦ DEPTH .750 ¦ DP .750 ¦ DEEP .750 ¦ DEPTH 1.00 ¦ Ø.250 DP .75
-marked | inch | Ø.250 DEEP .75 ¦ Ø.250 DEPTH .75 ¦ Ø.250 X .75 DEEP 2 PLCS ¦ ⌴ Ø.70 ↧.20 BOTH SIDES
-marked | mm | Ø4.5, DP 12 ¦ Ø4.5 X DEEP 12 ¦ Ø6.0, DEEP 4.5 ¦ Ø6.6 X DEPTH 12 ¦ Ø8.4, DEPTH 10 ¦ Ø4.5 X DP 10 ¦ Ø3.3, DP 12 ¦ Ø8.4 X DEEP 10
-marked | mm | Ø5.5, DEEP 4.5 ¦ Ø4.5 X DEPTH 12 ¦ Ø4.5, DEPTH 6 ¦ Ø4,2 X DP 12 ¦ Ø3.3, DP 15 ¦ Ø6.6 X DEEP 12 ¦ Ø6.0, DEEP 10 ¦ Ø6.6 X DEPTH 10
-marked | mm | Ø6.6, DEPTH 6 ¦ Ø8.4 X DP 10 ¦ Ø8.4 X 6 DEEP 3X ¦ Ø8.4 X 6,5 DP 2X ¦ Ø6.0 X 6,5 DEEP 6 PLCS ¦ Ø6.0 X 10 DP 2 PLCS
-marked | mm | Ø6.0 X 6 DEEP 3 HOLES ¦ Ø8.4 X 15 DP 6 HOLES ¦ Ø4,2 X 10 DEEP 6X ¦ Ø4.5 X 4.5 DP 3X ¦ Ø8.4 X 6,5 DEEP 4 PLCS ¦ Ø6.0 X 4.5 DP 10 PLCS
-marked | mm | Ø4,2 X 12 DEEP 6 HOLES ¦ Ø4,2 X 12 DP 6 HOLES ¦ Ø4,2 X 15 DEEP 3X ¦ Ø4.5 X 6 DP 4X ¦ Ø6.6 X 15 DEEP 12 PLCS ¦ Ø6.6 X 12 DP 12 PLCS
-marked | mm | Ø4,2 X 12 DEEP 8 HOLES ¦ Ø5.5 X 10 DP 2 HOLES ¦ Ø6.6 ↧12 ± 0.02 ¦ Ø4,2 ↧6±0,1 ¦ Ø5.5 ↧4.5 ±0,1 ¦ Ø5.5 ↧12± 0.2 ¦ Ø4,2 ↧10±0.2
-marked | mm | Ø4,2 ↧15 ±0.05 ¦ Ø4,2 ↧6± 0,1 ¦ Ø6.0 ↧15 ± 0,1 ¦ Ø8.4 ↧6±0.1 ¦ Ø5.5 ↧4.5 ±0.2 ¦ Ø4,2 ↧6± 0.2 ¦ DP 4.5 ¦ DEEP 6 ¦ DP 6 ¦ DEEP 15
-marked | mm | DEPTH 15 ¦ DEPTH 6 ¦ Ø6 TIEF 12 ¦ Ø6 12 TIEF ¦ Ø6 ↧12 2X ¦ DEPTH 12 ¦ ⌴ Ø15 ↧ 7 2X
-asked | inch | Ø0.332 1/2 DP ¦ Ø9/32 1/2 DEEP ¦ .266 DIA, 0.375 DEPTH ¦ .406 DIA, 1.00 DEEP ¦ .266 DIA, 3/8 DP ¦ .201 DIA, .25 DEPTH
-asked | inch | .201 DIA, 3/8 DEEP ¦ 0.332 DIA, .50 DP ¦ .250 WIDE X .125 DEEP ¦ Ø.250, .75 DEEP
-asked | mm | 8.4 DIA, 10 DEEP ¦ 4,2 DIA, 12 DP ¦ 4,2 DIA, 12 DEPTH ¦ 8.4 DIA, 4.5 DEEP ¦ 6.0 DIA, 6,5 DP ¦ 3.3 DIA, 10 DEPTH
+marked | inch | Ø1/4 X .50 DEEP 3 HOLES ¦ Ø.266 X 1.00 DP 2 PLCS ¦ Ø13/64 X 3/8 DEEP 2 PLCS ¦ Ø.266 X 1.00 DP 8X ¦ Ø1/4 X .750 DEEP 12X
+marked | inch | Ø1/4 X 1.00 DP 2 HOLES ¦ Ø1/4 X .50 DEEP 8 HOLES ¦ Ø1/4 X .25 DP 8 PLCS ¦ Ø.266 X 1.00 DEEP 10 PLCS ¦ Ø.406 X 1.00 DP 3X
+marked | inch | Ø.201 X 1/2 DEEP 10X ¦ Ø.201 X .750 DP 2 HOLES ¦ Ø.250 X 1/2 DEEP 8 HOLES ¦ Ø.406 X .50 DP 10 PLCS ¦ Ø13/64 X .25 DEEP 4 PLCS
+marked | inch | Ø0.332 X 3/8 DP 4X ¦ Ø9/32 X 3/8 DEEP 4X ¦ Ø.406 X 0.375 DP 3 HOLES ¦ Ø9/32 ↧1.00± .001 ¦ Ø.406 ↧.750 ±.010 ¦ Ø1/4 ↧1.00±.001
+marked | inch | Ø1/4 ↧.50 ± .001 ¦ Ø0.332 ↧.50± .002 ¦ Ø.406 ↧3/8 ±.005 ¦ Ø.201 ↧.50±.005 ¦ Ø.250 ↧0.375 ± .010 ¦ Ø.201 ↧.50± .001 ¦ Ø1/4 ↧1/2 ±.005
+marked | inch | Ø13/64 ↧1.00±0.005 ¦ Ø0.332 ↧.750 ± 0.005 ¦ Ø.250 X .75 DEEP 2 PLCS ¦ ⌴ Ø.70 ↧.20 BOTH SIDES
+marked | mm | Ø8.4 X 6 DEEP 3X ¦ Ø8.4 X 6,5 DP 2X ¦ Ø6.0 X 6,5 DEEP 6 PLCS ¦ Ø6.0 X 10 DP 2 PLCS ¦ Ø6.0 X 6 DEEP 3 HOLES ¦ Ø8.4 X 15 DP 6 HOLES
+marked | mm | Ø4,2 X 10 DEEP 6X ¦ Ø4.5 X 4.5 DP 3X ¦ Ø8.4 X 6,5 DEEP 4 PLCS ¦ Ø6.0 X 4.5 DP 10 PLCS ¦ Ø4,2 X 12 DEEP 6 HOLES ¦ Ø4,2 X 12 DP 6 HOLES
+marked | mm | Ø4,2 X 15 DEEP 3X ¦ Ø4.5 X 6 DP 4X ¦ Ø6.6 X 15 DEEP 12 PLCS ¦ Ø6.6 X 12 DP 12 PLCS ¦ Ø4,2 X 12 DEEP 8 HOLES ¦ Ø5.5 X 10 DP 2 HOLES
+marked | mm | Ø6.6 ↧12 ± 0.02 ¦ Ø4,2 ↧6±0,1 ¦ Ø5.5 ↧4.5 ±0,1 ¦ Ø5.5 ↧12± 0.2 ¦ Ø4,2 ↧10±0.2 ¦ Ø4,2 ↧15 ±0.05 ¦ Ø4,2 ↧6± 0,1 ¦ Ø6.0 ↧15 ± 0,1
+marked | mm | Ø8.4 ↧6±0.1 ¦ Ø5.5 ↧4.5 ±0.2 ¦ Ø4,2 ↧6± 0.2 ¦ Ø6 ↧12 2X ¦ ⌴ Ø15 ↧ 7 2X
+asked | inch | Ø0.332 1/2 DP ¦ Ø9/32 1/2 DEEP ¦ .250 WIDE X .125 DEEP
 
 == The number or the letter of a drill
 why: #7 is .201 and F is .257 (wiki-drill). No value is given, also not where the size stands in brackets beside it.

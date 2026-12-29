@@ -24,6 +24,8 @@ patterns! {
     DEPTH = new(r" ?(?:↧ ?(?<a>{NUMBER})|[X×]? ?(?<b>{NUMBER}) ?(?:DEEP|DP\.?|DEPTH))(?<more> (?:MIN|MAX)\.?)?$");
     /// The number at one of these words is the diameter of a hole; not of a tool, a bar or a depth.
     HOLE = new(r"(?<![A-Z-])(?<!\bTAP ){CUT}(?: ?(?:AND|&|\+) ?{CUT})*(?! ?(?:RODS?|BUSH|JIG|POINT|TIP|BITS?|SIZE|DEPTH|DEEP|LENGTH|STOP))");
+    /// The depth behind a thread.
+    DEEP = new(r"(?<=.)[ ,]*(?:↧ ?{NUMBER}|(?:[X×] ?| ){NUMBER} ?(?:DEEP|DP\.?|DEPTH))$");
     /// A hole that a screw goes through: the thread is the one of the screw.
     CLEARANCE = new(r"^(?:(?<n>\d{{1,3}})(?: ?[X×]| (?:PLACES?|PLCS?)\.?| (?=CLEARANCE HOLES)),? ?)?CLEARANCE(?: HOLES?)?(?: FOR)? (?<a>.+)$|^(?<b>.+?) CLEARANCE(?: HOLES?)?(?:[ ,]+(?<behind>THRU(?: ALL)?|\(?\d{{1,3}} ?(?:[X×]|PLACES?\b|PLCS?\b\.?|HOLES?\b)\)?|\(\d{{1,3}}\)))?$");
     /// A size among other words: DRILL .213, .256 TO PIN, .7500 (.745).
@@ -254,7 +256,8 @@ fn parts(r: &Run, text: &str, unit: Option<Unit>, head: &str) -> Vec<Reading> {
         if let Some(read) = clearance(&up, text) {
             return vec![read];
         }
-        if let Some(thread) = threads(&up) {
+        // Its depth is a part of the note, and no count: M6 X 12 DEEP, M6 ↧12.
+        if let Some(thread) = threads(&DEEP.without(&up)) {
             let mut read = Reading::new(Sort::Note(About::Thread), text);
             read.count = thread.count;
             read.range = thread.range.is_some();

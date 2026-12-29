@@ -40,6 +40,10 @@ patterns! {
     SINK_FIRST = any_case(r"^{TIMES}{SINK}\b[ :]*(?=[ØD\d.,])");
     SINK_BEHIND = any_case(r"^{TIMES}(?:Ø ?)?(?<d>{NUMBER})(?: ?DIA\b\.?)? ?{SINK}\b[ ,:]*(?<a>.*)$");
     TURN = new(r"^\d+(?:[.,]\d+)? ?°$");
+    TIEF = any_case(r"\bTIEF\b");
+    /// The word before its number, behind one number and no more: in .5 X .25 DEEP .03 R the depth is .25.
+    DEPTH_FIRST = any_case(r"^(?<a>{TIMES}[⌴⌵]?(?:Ø ?)?{NUMBER}(?: ?DIA\b\.?)?|M\d[\dX×.,]*|)[ ,]*(?:[X×] ?)?\b(?:DEEP|DEPTH|DP)\b[.:]? ?(?=[.,]?\d)");
+    DEPTH_APART = any_case(r"(?<=[\dA-Z]), (?=↧|(?:[X×] ?)?[\d.,/ -]+ ?(?:DEEP|DP|DEPTH)\b)");
 }
 
 /// `with`: $n stands for the group n.
@@ -117,6 +121,10 @@ pub fn plain(text: &str) -> String {
             (&SINK_BEHIND, "$n⌵Ø$d $a"),
         ],
     );
+    out = put(
+        &out,
+        &[(&TIEF, "DEEP"), (&DEPTH_FIRST, "$a ↧"), (&DEPTH_APART, " ")],
+    );
     out.trim().to_string()
 }
 
@@ -182,6 +190,17 @@ mod tests {
             ".266 DRILL .438 C'BORE",
             "CSK FAR SIDE 2",
         ] {
+            assert_eq!(plain(text), text);
+        }
+    }
+
+    #[test]
+    fn a_depth_has_its_sign() {
+        assert_eq!(plain("Ø.250 DEEP .75"), "Ø.250 ↧.75");
+        assert_eq!(plain("Ø.406 X DEPTH 1/2"), "Ø.406 ↧1/2");
+        assert_eq!(plain("DEPTH 12"), "↧12");
+        assert_eq!(plain("Ø6 12 TIEF"), "Ø6 12 DEEP");
+        for text in ["Ø.5 X .25 DEEP .03 R", "CASE DEPTH .030", "TAP DEPTH .5"] {
             assert_eq!(plain(text), text);
         }
     }

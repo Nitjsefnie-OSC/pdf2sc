@@ -1,0 +1,10 @@
+{
+ "about": "four holes of 6, 8 deep, from the face around the hub",
+ "volume_mm3": 124758.92745935787,
+ "box_mm": [
+  40.0,
+  80.0,
+  80.0
+ ],
+ "needs_a_mark": false
+}

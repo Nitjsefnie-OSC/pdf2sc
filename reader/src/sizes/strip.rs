@@ -1,6 +1,6 @@
 //! All that is drawn between the two ends of a dimension, however far from its line, and whether a slot, a pocket or a rectangle
-//! of two given sides is there.
-//! Provenance: port of `between`, `shaped`, `apart` and `onArc` in `web/page/read-times.js`, of this repository.
+//! of two given sides is there, or can be.
+//! Provenance: port of `between`, `level`, `hides`, `shaped`, `apart` and `onArc` in `web/page/read-times.js`, of this repository.
 
 use super::geometry::{along, box_of, cross, dot, minus};
 use super::ground::{Ground, Round, Shape};
@@ -19,6 +19,19 @@ pub struct Strip<'a> {
     pub way: Point,
     pub long: f64,
     pub all: Vec<Shape>,
+    /// The sides of the filled shapes, in places of the strip: they are lines too.
+    pub sides: Vec<[Point; 2]>,
+}
+
+/// The sides of a filled shape, but not those of an arrow: it has three corners, or four and no two sides that go the same way.
+fn sides_of(f: &[Point]) -> Vec<[Point; 2]> {
+    let out: Vec<[Point; 2]> = (0..f.len()).map(|i| [f[i], f[(i + 1) % f.len()]]).collect();
+    let level = |i: usize| {
+        let [v, w] = [out[i], out[i + 2]].map(|[a, b]| minus(b, a));
+        cross(v, w).abs() < 0.03 * v[0].hypot(v[1]) * w[0].hypot(w[1])
+    };
+    let kept = f.len() > 4 || (f.len() == 4 && (level(0) || level(1)));
+    if kept { out } else { Vec::new() }
 }
 
 impl<'a> Strip<'a> {
@@ -29,6 +42,7 @@ impl<'a> Strip<'a> {
             way: minus(d.q, d.p).map(|v| v / d.long),
             long: d.long,
             all: Vec::new(),
+            sides: Vec::new(),
         };
         let far = ground.width.max(ground.height);
         let corners = [
@@ -39,6 +53,10 @@ impl<'a> Strip<'a> {
         ];
         let area = box_of(&corners.map(|[u, v]| out.at(u, v)));
         out.all = ground.near.within(area);
+        let filled = ground.shapes.within(area).into_iter();
+        let filled = filled.flat_map(|i| sides_of(&ground.fills[i]));
+        let filled = filled.map(|side| side.map(|p| out.local(p))).collect();
+        out.sides = filled;
         out
     }
 
@@ -131,6 +149,15 @@ pub fn apart(sides: &[Side], wide: f64) -> Vec<[usize; 2]> {
     out
 }
 
+/// Does something that nobody looks into reach from one end of this dimension to the other, and is it so wide?
+pub fn hides(strip: &Strip, wide: f64) -> bool {
+    strip.ground.opaque.iter().any(|&[x0, y0, x1, y1]| {
+        let corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+        let [from, low, to, high] = box_of(&corners.map(|p| strip.local(p)));
+        from < 2.0 * SLIP && to > strip.long - 2.0 * SLIP && high - low > wide - 2.0 * SLIP
+    })
+}
+
 /// An upright line at one end of the dimension.
 struct Upright {
     end: bool,
@@ -143,9 +170,11 @@ struct Upright {
 pub fn shaped(strip: &Strip, wide: f64) -> bool {
     let long = strip.long;
     let (mut flat, mut upright) = (Sides::default(), Vec::new());
-    for shape in &strip.all {
-        let Shape::Line(i) = shape else { continue };
-        let [a, b] = strip.line(*i);
+    let lines = strip.all.iter().filter_map(|shape| match shape {
+        Shape::Line(i) => Some(strip.line(*i)),
+        Shape::Arc(_) => None,
+    });
+    for [a, b] in lines.chain(strip.sides.iter().copied()) {
         let (from, to) = (a[0].min(b[0]), a[0].max(b[0]));
         if from < -SLIP || to > long + SLIP {
             continue;

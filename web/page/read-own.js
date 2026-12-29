@@ -8,14 +8,24 @@ import { middle } from "./read-texts.js";
 const TITLE = /^(SECTION|VIEW|DETAIL) ([A-Z])(?: ?- ?([A-Z]))?$/;
 // A number in a circle can also point to a note of this number: "1. DEBURR", "#1 GROUND", "ITEM 1", "SEE NOTE 1". 1/4-20 UNC,
 // 1 OF 2 and 2 HOLES are none. With a sign behind the number any text can follow: "1. M6 TAP", "2. 0.2 MAX FLASH".
-const NOTES = /\b(?:NOTES?|REMARKS?|LEGEND)\b/i;
-const NAMED = /\b(?:ITEMS?|POS|POSITION|BALLOON|FLAG|CALLOUT)\b[ .:#]*(\d+)(?![\d/]|[.,]\d)/giu;
+const NOTES = /\b(?:NOTES?|REMARKS?|LEGENDE?|ANMERKUNG(?:EN)?|BEMERKUNG(?:EN)?|HINWEISE?)(?!\p{L})/iu;
+// Also "HARDEN AT 1", "SURFACE 2" and "KEY 1", but not AT 2 PLACES, ON 3 SIDES or AT 1 1/4 PCD.
+const NAMED = /\b(?:ITEMS?|POS|POSITION|BALLOON|FLAG|CALLOUT|KEY|AT|SEE|PER|ON|SURFACES?|FACES?|EDGES?|HOLES?|POINTS?|SIEHE|BEI|FL\u00c4CHEN?|KANTEN?)(?!\p{L})[ .:#(]*(\d+)(?![\d/]|[.,]\d| \d+\/\d| ?(?:[X\u00d7\u00b0"']|MM|CM|IN|INCH|INCHES|DEG|OF|PL|PLCS?|PLACES?|SIDES?|ENDS?|HOLES?|EDGES?|CORNERS?|FACES?)(?!\p{L}))/giu;
 const SIGNED = /^(?:\p{L}+[ .]*)?[#(\[]*(\d+) ?[.):\]=]+ +\S/u;
 const NUMBERED = /^([#(\[]*)(\d+)(?![\d/]|[.,]\d)([^\p{L}\d]*)(?!OF\b|(?:MM|CM|IN|INCH|INCHES|DIA|THRU|REF|TYP|MAX|MIN)\.?$)\p{L}{2}/iu;
 // The same with a number or a short sign before its words, "1 M6 TAP", "1 100% INSPECT", but not 1 1/2 DRILL or 1 X 45° CHAMFER.
 const SHORT = /^1 (?!\d+\/\d|X\b|OF\b)[^ ]*[\d%][^ ]* .*\p{L}{2}/iu;
 const LABEL = /^([#(\[]*)(\d+)([.):\]=-]*)$/;
 const LIKE = 0.3; // points, between two circles
+// Behind these words a letter names the view or the cut itself: SEE VIEW C, SECTION A-A.
+const OF_VIEW = /\b(?:SECTIONS?|VIEWS?|DETAILS?|CUTS?)[ .:#"(]*(?:[A-Z] ?(?:-|,|&|AND) ?)*$/i;
+const OF_THING = /\b(?:SURFACES?|FACES?|EDGES?|HOLES?|SIDES?|POINTS?|ENDS?|DATUMS?|FEATURES?|AREAS?|REV|REVISION|AT|FL\u00c4CHEN?|KANTEN?)[ .:#"(]*$/i;
+
+// Does another text name this letter, as C = GROUND or SURFACE C do? An A before a word is no name, but SURFACE A TO BE GROUND is one.
+const isNamed = (letter, runs) => runs.some((r) => r.text !== letter && !r.frame && [...r.text.matchAll(new RegExp(`(?<![\\p{L}\\d])${letter}(?![\\p{L}\\d]|[-.]?\\d| \\d)`, "gu"))].some(({ index }) => {
+  const [before, after] = [r.text.slice(0, index), r.text.slice(index + 1)];
+  return !OF_VIEW.test(before) && (letter !== "A" || OF_THING.test(before) || !/^ \p{L}/u.test(after));
+}));
 
 // Does a text of the same letters stand in the same row right beside this one? Then it can be a part of that one.
 const inRow = (r, runs) => runs.some((o) => o !== r && o.along[0] * r.along[0] + o.along[1] * r.along[1] > 0.999 && Math.abs(o.y - r.y) < 0.3 * r.size && Math.abs(o.size - r.size) < 0.2 * r.size
@@ -80,11 +90,11 @@ export function ofSheet(runs, others, near) {
   const titles = runs.map((r) => ({ r, m: r.text.toUpperCase().match(TITLE) })).filter(({ r, m }) => m && others.has(r));
   for (const { r, m: [, what, a, b] } of titles) {
     // A cut has its letter at both ends of its line, a view or a detail once. Another letter of the same name can be
-    // that of a surface or of a revision: then nobody knows which is which.
+    // that of a surface or of a revision: then nobody knows which is which. The line of a cut shows that its letters are its own.
     if (what === "SECTION" ? a !== b : b) continue;
     const named = letters.filter((l) => l.text === a);
     if (named.length !== (what === "SECTION" ? 2 : 1) || titles.some((t) => t.r !== r && t.m[2] === a)) continue;
-    if (what === "SECTION" && !atCut(near, ...named)) continue;
+    if (what === "SECTION" ? !atCut(near, ...named) : isNamed(a, runs)) continue;
     if ([r, ...named].some((l) => l.frame || l.odd || circleOf(l, near) || inRow(l, runs))) continue;
     for (const l of [r, ...named]) own.add(l);
   }

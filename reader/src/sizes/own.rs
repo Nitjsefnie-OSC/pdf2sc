@@ -19,8 +19,15 @@ const MOST_ZONES: usize = 400;
 patterns! {
     TITLE = new(r"^(SECTION|VIEW|DETAIL) ([A-Z])(?: ?- ?([A-Z]))?$");
     /// A number in a circle can also point to a note of this number: "1. DEBURR", "#1 GROUND", "ITEM 1", "SEE NOTE 1".
-    NOTES = any_case(r"\b(?:NOTES?|REMARKS?|LEGEND)\b");
-    NAMED = any_case(r"\b(?:ITEMS?|POS|POSITION|BALLOON|FLAG|CALLOUT)\b[ .:#]*(\d+)(?![\d/]|[.,]\d)");
+    NOTES = any_case(r"\b(?:NOTES?|REMARKS?|LEGENDE?|ANMERKUNG(?:EN)?|BEMERKUNG(?:EN)?|HINWEISE?)(?!\p{{L}})");
+    /// Also "HARDEN AT 1", "SURFACE 2" and "KEY 1", but not AT 2 PLACES, ON 3 SIDES or AT 1 1/4 PCD.
+    NAMED = any_case(r#"\b(?:ITEMS?|POS|POSITION|BALLOON|FLAG|CALLOUT|KEY|AT|SEE|PER|ON|SURFACES?|FACES?|EDGES?|HOLES?|POINTS?|SIEHE|BEI|FLÄCHEN?|KANTEN?)(?!\p{{L}})[ .:#(]*(\d+)(?![\d/]|[.,]\d| \d+/\d| ?(?:[X×°"']|MM|CM|IN|INCH|INCHES|DEG|OF|PL|PLCS?|PLACES?|SIDES?|ENDS?|HOLES?|EDGES?|CORNERS?|FACES?)(?!\p{{L}}))"#);
+    /// A letter that is no part of a word or a number.
+    LONE = new(r"(?<![\p{{L}}\d])([A-Z])(?![\p{{L}}\d]|[-.]?\d| \d)");
+    /// Behind these words a letter names the view or the cut itself: SEE VIEW C, SECTION A-A.
+    OF_VIEW = any_case(r#"\b(?:SECTIONS?|VIEWS?|DETAILS?|CUTS?)[ .:#"(]*(?:[A-Z] ?(?:-|,|&|AND) ?)*$"#);
+    OF_THING = any_case(r#"\b(?:SURFACES?|FACES?|EDGES?|HOLES?|SIDES?|POINTS?|ENDS?|DATUMS?|FEATURES?|AREAS?|REV|REVISION|AT|FLÄCHEN?|KANTEN?)[ .:#"(]*$"#);
+    WORD_BEHIND = new(r"^ \p{{L}}");
     SIGNED = new(r"^(?:\p{{L}}+[ .]*)?[#(\[]*(\d+) ?[.):\]=]+ +\S");
     /// 1/4-20 UNC, 1 OF 2 and 2 HOLES are none.
     NUMBERED = any_case(r"^([#(\[]*)(\d+)(?![\d/]|[.,]\d)([^\p{{L}}\d]*)(?!OF\b|(?:MM|CM|IN|INCH|INCHES|DIA|THRU|REF|TYP|MAX|MIN)\.?$)\p{{L}}{{2}}");
@@ -47,6 +54,20 @@ fn in_row(i: usize, runs: &[Run]) -> bool {
             && (o.x0 - r.x1).max(r.x0 - o.x1) < 3.0 * r.size
             && o.same_way(r)
     })
+}
+
+/// Does another text name this letter, as C = GROUND or SURFACE C do? An A before a word is no name, but SURFACE A TO BE GROUND is one.
+fn is_named(letter: &str, runs: &[Run]) -> bool {
+    runs.iter()
+        .filter(|r| r.text != letter && r.frame.is_none())
+        .any(|r| {
+            LONE.all(&r.text).into_iter().any(|m| {
+                let before = m.before();
+                m.all() == letter
+                    && !OF_VIEW.is(&before)
+                    && (letter != "A" || OF_THING.is(&before) || !WORD_BEHIND.is(&m.after()))
+            })
+        })
 }
 
 /// Does a text begin with one of the numbers 1 to `most`, as a note does, or stand such a number alone before words in its row?
@@ -211,7 +232,7 @@ pub fn of_sheet(
         .collect();
     for (i, what, a, b) in &titles {
         // A cut has its letter at both ends of its line, a view or a detail once. Another letter of the same name can be that of
-        // a surface or of a revision: then nobody knows which is which.
+        // a surface or of a revision: then nobody knows which is which. The line of a cut shows that its letters are its own.
         let is_cut = what == "SECTION";
         if is_cut && b.as_ref() != Some(a) || !is_cut && b.is_some() {
             continue;
@@ -221,6 +242,7 @@ pub fn of_sheet(
         if named.len() != if is_cut { 2 } else { 1 }
             || titles.iter().any(|t| t.0 != *i && t.2 == *a)
             || (is_cut && !at_cut(ground, &runs[named[0]], &runs[named[1]]))
+            || (!is_cut && is_named(a, runs))
         {
             continue;
         }

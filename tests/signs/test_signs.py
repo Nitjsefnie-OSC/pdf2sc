@@ -11,7 +11,7 @@ import hand
 import paint
 import signs
 
-NOT_DRAWN = {"old-symmetry", "old-position"}  # no open source shows their form
+NOT_DRAWN = {"weld-fold", "weld-toes"}  # their source is named, but no words say what they look like
 
 
 def said(*texts, doubts=0, **more):
@@ -34,7 +34,7 @@ class List(unittest.TestCase):
                 self.assertEqual(len(set(made)), len(made), name)
 
     def test_an_answer_for_each_sign_that_the_reader_must_understand(self):
-        drawings = {"break-line", "thread-outside", "thread-inside", "first-angle", "third-angle"}
+        drawings = {"break-line", "thread-outside", "thread-inside", "first-angle", "third-angle", "half-drawn", "flat-face", "centre-hole"}
         for name, row in signs.rows().items():
             if name not in NOT_DRAWN | drawings:
                 self.assertEqual(signs.says(name) is not None, row["reader_must"] == "understand", name)

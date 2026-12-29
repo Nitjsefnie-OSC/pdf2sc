@@ -69,7 +69,7 @@ class Waves:
 
 
 def written(name, way, trouble="plain", seed=0):
-    """The strokes of a sign by hand: [(is it filled, points)], a capital is about 1 high."""
+    """The strokes of a sign by hand: [(pen, points)] as signs.strokes, a capital is about 1 high."""
     return by_hand(signs.strokes(name, way), f"{name}/{way}/{trouble}/{seed}", trouble)
 
 
@@ -85,9 +85,9 @@ def by_hand(shapes, words, trouble="plain"):
     x0, x1 = min(xs), max(xs)
     loose, run = strong("ends", 0.05, 0.012), strong("ends", 0.13, 0.025)
     out, gone = [], luck.uniform(0, 5)
-    for filled, points in shapes:
+    for nib, points in shapes:
         points = list(points)
-        if not filled and len(points) > 1:
+        if nib and len(points) > 1:
             closed = math.dist(points[0], points[-1]) < 0.02
             for end, before in ((0, 1), (-1, -2)):  # a little too far, or not far enough
                 (a, b), (c, d) = points[end], points[before]
@@ -105,7 +105,7 @@ def by_hand(shapes, words, trouble="plain"):
             x, y = x + dx + off[0], y + dy + off[1]
             x, y = x * wide, y + tilt * (x - (x0 + x1) / 2) + strong("out of proportion", 0.12, 0) * y * (y - 1)
             done.append((x + lean * y, y))
-        out.append((filled, done))
+        out.append((nib, done))
         gone += 3.7
     return out
 
@@ -128,10 +128,11 @@ def on_paper(shapes, words, trouble="plain", high=None):
     at = lambda p: ((p[0] - min(xs) + room) * cap, (max(ys) - p[1] + room) * cap)
     paper = paint.Paper(w, h)
     press = luck.uniform(0, 6.3), luck.uniform(1.2, 2.5)
-    for filled, points in shapes:
+    for nib, points in shapes:
         points = [at(p) for p in points]
-        if filled:
+        if not nib:
             paper.fill([points])
+        line = half * (nib or 1)
         missing = set()
         if trouble == "gaps" and len(points) > 5:
             for _ in range(luck.choice([1, 1, 2])):
@@ -140,13 +141,13 @@ def on_paper(shapes, words, trouble="plain", high=None):
         for i, (p, q) in enumerate(zip(points, points[1:])):
             if i in missing or (pen == "ball pen" and luck.random() < 0.03):
                 continue
-            wide, dark = half, 1.0
+            wide, dark = line, 1.0
             if trouble == "pressure":
                 force = 0.5 + 0.5 * math.sin(press[0] + press[1] * i / 6)
-                wide, dark = half * (0.45 + 1.4 * force), 0.55 + 0.45 * force
+                wide, dark = line * (0.45 + 1.4 * force), 0.55 + 0.45 * force
             paper.segment(p, q, wide * cap, dark)
         if len(points) == 1:
-            paper.segment(points[0], points[0], half * cap)
+            paper.segment(points[0], points[0], line * cap)
     if trouble == "line through it":
         y, x = luck.uniform(0.25, 0.75) * h, luck.uniform(0.25, 0.75) * w
         ends = ((0, y), (w, y)) if luck.random() < 0.5 else ((x - 0.4 * h, h), (x + 0.4 * h, 0))

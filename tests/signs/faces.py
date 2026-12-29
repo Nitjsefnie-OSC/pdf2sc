@@ -18,7 +18,7 @@ TEXT = {
     "straightness": ("⏤",), "flatness": ("⏥",), "circularity": ("○",), "cylindricity": ("⌭",), "line-profile": ("⌒",), "surface-profile": ("⌓",), "angularity": ("∠",),
     "perpendicularity": ("⟂", "⊥"), "parallelism": ("∥",), "position": ("⌖",), "concentricity": ("◎",), "symmetry": ("⌯",), "circular-runout": ("↗",), "total-runout": ("⌰",),
     "common-zone": ("CZ",), "thread-text": ("M6X1",), "centre-line": ("℄",), "old-finish-f": ("f",), "old-triangle": ("▽",),
-} | {f"circled-{c}": (chr(0x24B6 + ord(c) - 65),) for c in "MLSPFTUE"}
+} | {f"circled-{c}": (chr(0x24B6 + ord(c) - 65),) for c in "MLSPFTUEI"}
 # The faces of single strokes: how much they lean, how wide they are, half the width of the pen in heights of a capital.
 CAD = {"cad": (0.0, 1.0, 0.05), "cad-slanted": (math.tan(math.radians(15)), 1.0, 0.05), "cad-narrow": (0.0, 0.62, 0.05)}
 FACES = (*CAD, *FONTS)
@@ -64,19 +64,19 @@ def piece(p, q, half):
 def widened(shapes, half):
     """Strokes as filled shapes, one for each piece."""
     out = []
-    for filled, points in shapes:
-        if filled:
+    for nib, points in shapes:
+        if not nib:
             turned = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(points, (*points[1:], points[0]))) < 0
             out.append(list(reversed(points)) if turned else list(points))
         else:
-            out += [piece(p, q, half) for p, q in zip(points, points[1:])]
+            out += [piece(p, q, half * nib) for p, q in zip(points, points[1:])]
     return out
 
 
 def strokes_in(face, name, way=0):
     """Our own strokes of a sign, made to go with this font."""
     lean, wide, _ = CAD.get(face, CAD["cad"])
-    return [(filled, [(x * wide + y * lean, y) for x, y in points]) for filled, points in signs.strokes(name, way)]
+    return [(nib, [(x * wide + y * lean, y) for x, y in points]) for nib, points in signs.strokes(name, way)]
 
 
 @functools.lru_cache(maxsize=4096)

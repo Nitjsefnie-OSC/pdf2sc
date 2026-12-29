@@ -16,7 +16,7 @@ WHY = {
     "symbol": "symbolLike (symbols.js) asks when the form is not near enough to one of its own forms, on purpose.",
     "unknown-stroke": "sign.rs knows Ø, °, ±, □ and the signs for depth, counterbore and countersink in their clean form. Before a number it marks most others; what it does not see is lost.",
     "behind": "Behind a number sign.rs looks only for a °. Each other sign there is lost without a mark.",
-    "filled": "Nothing on main reads a sign that is a filled shape and no text: the number stays, the sign is lost without a mark. Pull request #272 is about four of them.",
+    "filled": "Nothing on main reads a sign that is a filled shape and no text: the number stays, the sign is lost without a mark. The reader knows four of them only as letters of a font (sign_shape.rs).",
     "words": "One letter or sign of the row is read wrong, lost, or gets a question.",
 }
 BEHIND = {"prime", "double-prime", "times", "common-zone"}
@@ -47,7 +47,7 @@ IN_WORDS = {
     "spherical-radius": "SR.25", "reference-brackets": "(25)", "thread-text": "M6X1 1/4-20", "counterbore": "⌴Ø.5", "countersink": "⌵82°", "depth": "↧.25",
     "number-sign": "#10-32", "minus": "1/4-20 #10-32",
 }
-ONLY_LETTERS = {"basic-frame", "not-to-scale", "statistical", "spotface"}  # their letters can be read here, what stands around them is not
+ONLY_LETTERS = {"basic-frame", "not-to-scale", "statistical", "spotface", "continuous-feature"}  # their letters can be read here, what stands around them is not
 ELSEWHERE = {"first-angle": "partly", "third-angle": "partly"}  # known on a whole CAD sheet: reader/src/sizes/symbol.rs and its tests
 
 

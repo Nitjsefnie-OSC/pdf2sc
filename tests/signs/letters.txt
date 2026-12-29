@@ -1,7 +1,7 @@
 # Digits, letters and points as the strokes of a hand (#301). Original strokes, thought out here; none is traced or taken from a font.
 # A name, then one way to write it on each line. Strokes are parted by " ; ". A stroke is a row of points "x,y": the foot of a capital is
 # at 0, its head at 1, y goes up. "o x,y,a,b,from,to" is a bow around x,y with the half axes a and b, in degrees; it is one more part of its stroke.
-# "@name x,y,k": the same way of another sign, moved to x,y and k times as large. "#" before a stroke: filled.
+# "@name x,y,k": the same way of another sign, moved to x,y and k times as large. "#" before a stroke: filled. "~": a narrow line, half as wide.
 0
   o.3,.5,.3,.5,90,450
   o.42,.5,.42,.5,90,450

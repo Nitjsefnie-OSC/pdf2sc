@@ -4,8 +4,8 @@ Unit tests for the first skill of the reader: to know a single letter or sign ([
 
 ![All signs, each once by hand](overview.png)
 
-- **[SIGNS.tsv](SIGNS.tsv)** is the list: 138 signs that stand on drawings. A spreadsheet program opens it.
-- **By hand:** 136 of them are written from strokes, each in 4 to 6 ways, with 18 troubles. No font has a part in it.
+- **[SIGNS.tsv](SIGNS.tsv)** is the list: 180 signs that stand on drawings, each with its source. A spreadsheet program opens it.
+- **By hand:** 178 of them are written from strokes, each in 4 to 6 ways, with 18 troubles. No font has a part in it.
 - **In fonts:** the same signs in 15 open fonts and in 3 faces of single strokes. [FONTS.md](FONTS.md) names them.
 
 All of it is made up. Nothing is traced or copied from a drawing, a standard or a font.
@@ -21,8 +21,8 @@ cargo build --locked --release --package pdf2sc-reader --example sizes
 
 ```sh
 python3 tests/signs/test_signs.py                                                   # the list, the hand and the judge, without a reader
-python3 tests/signs/run.py target/web-page target/release/examples/sizes            # the small set: 1024 cases, about 5 s
-python3 tests/signs/run.py target/web-page target/release/examples/sizes --large    # all: 58167 cases, about 4 minutes
+python3 tests/signs/run.py target/web-page target/release/examples/sizes            # the small set: 1231 cases, about 7 s
+python3 tests/signs/run.py target/web-page target/release/examples/sizes --large    # all: 63417 cases, about 5 minutes
 python3 tests/signs/run.py target/web-page target/release/examples/sizes --large --only depth   # one sign, case by case
 python3 tests/signs/hand.py depth                                                   # target/signs/depth.png: look at one sign
 python3 tests/signs/sheets.py                                                       # the three books to look at, in target/signs
@@ -53,9 +53,9 @@ Each door asks the reader in the way that it really meets a sign.
 **What cannot read a single sign at all today**
 
 - The Rust reader has no way in for a sign alone. It looks for signs only beside a number that is text.
-- Nothing in Rust on `main` reads letters or digits that are drawn as strokes, nor signs that are filled shapes. Pull requests #261 and #272 are about parts of this and were open on 2026-12-29.
+- Nothing in Rust on `main` reads letters or digits that are drawn as strokes, nor signs that are filled shapes. Since #272 it knows Ø, ⌴, ⌵ and ↧ by their shape, but only as letters of a font. Pull request #261, about letters drawn as lines, is still open (2026-12-29).
 - The letter reader of scans gives nothing for a row without a letter or a digit. So a Ø, ±, ° or a point alone is never read; the door `words` shows them with a number.
-- No door here tries the signs that need a whole sheet: the projection signs, balloons, drawn threads, break lines. Here they only show whether they are taken for letters.
+- No door here tries the signs that need a whole sheet: the projection signs, balloons, drawn threads, break lines, a part that is half drawn, the crossed lines of a flat face, centre holes. Here they only show whether they are taken for letters.
 
 **What the tests give the reader:** the height of the letters, because one sign alone cannot tell it. The learning of the text recognition is switched off, so that no picture changes the answer to the next one.
 
@@ -78,7 +78,14 @@ A page may ask about any size from a scan, however clear its letters are. So WRO
 
 ## The sources of the list
 
-38 rows say **NO SOURCE READ YET** and name the standard to check. Welding, lay signs and drawn threads are among them. Their forms are common practice as we know it and may differ from the standard. Two old signs, for symmetry and true position, are listed and not drawn: their form would be a guess.
+Each row names the document, its year, and the paragraph, table, figure or page. No figure and no sentence of these documents is copied; the shapes are our own strokes.
+
+- **38 signs of the first list were compared with documents.** 37 have a source now. `grain-arrow` has none: it was in nothing that was read.
+- **Corrected after that:** the shapes of `old-datum`, `weld-flare-V`, `weld-flare-bevel`, `thread-outside`, `thread-inside`, `detail-circle` and `north-arrow`, the meaning of `weld-seam`, the cup of `spotface`, and the length of the bar over the seven lay signs.
+- **42 signs were added** that stand in these documents and were not in the list.
+- **The added signs, `old-symmetry` and `old-position` were drawn after a description in words,** not beside the page. Where the words leave something open, the row says what. A look at the page can change these.
+- **Two are listed and not drawn,** `weld-fold` and `weld-toes`: the words do not say what they look like.
+- **Read through a book, not in the original:** the weld chart of the American Welding Society, ASME Y14.36M, DIN 140 and DIN 3141. SP 46 is an Indian handbook after the ISO standards; the ISO standards themselves were not read.
 
 | In the column `source` | What it is |
 |---|---|
@@ -91,7 +98,7 @@ A page may ask about any size from a scan, however clear its letters are. So WRO
 
 | File | What it does |
 |---|---|
-| [letters.txt](letters.txt), [sizes.txt](sizes.txt), [marks.txt](marks.txt) | the strokes of each sign; the head of the first one says how to read them |
+| [letters.txt](letters.txt), [sizes.txt](sizes.txt), [marks.txt](marks.txt), [welds.txt](welds.txt), [views.txt](views.txt) | the strokes of each sign; the head of the first one says how to read them |
 | [signs.py](signs.py), [hand.py](hand.py), [paint.py](paint.py) | the list; the hand, its pens and troubles; the picture |
 | [fonts.py](fonts.py), [faces.py](faces.py) | the fonts; each sign in each font |
 | [cases.py](cases.py), [by_page.mjs](by_page.mjs), [by_shape.py](by_shape.py) | which cases there are; the doors to the two readers |

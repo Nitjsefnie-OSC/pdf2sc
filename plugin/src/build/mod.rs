@@ -9,7 +9,9 @@ mod across;
 pub mod advice;
 pub mod alike;
 pub mod all_through;
+pub mod angles;
 pub mod aside;
+pub mod axis_holes;
 pub mod behind;
 pub mod bent;
 pub mod beside;
@@ -21,7 +23,9 @@ pub mod closed;
 pub mod corners;
 pub mod counts;
 pub mod cut;
+pub mod dashes;
 pub mod deep;
+mod diagonal;
 pub mod diameters;
 pub mod drawn_holes;
 pub mod ends;
@@ -38,6 +42,8 @@ pub mod given;
 pub mod harmless;
 pub mod heaps;
 pub mod lack;
+mod lengths;
+pub mod letters;
 pub mod look;
 mod look_bend;
 pub mod look_hidden;
@@ -67,6 +73,9 @@ pub mod reference;
 pub mod round_sizes;
 pub mod scale;
 pub mod sheet;
+mod side_drill;
+pub mod side_holes;
+mod side_walls;
 pub mod sides;
 pub mod speaks;
 pub mod steps;
@@ -84,6 +93,7 @@ pub mod unused;
 pub mod views;
 pub mod walls;
 pub mod which_end;
+mod which_side;
 pub mod windows;
 
 use crate::file::Kind;
@@ -253,6 +263,9 @@ pub struct Draft {
     pub drawn: Vec<(usize, f64, bool)>,
     /// The edges that are seen from both ends of a turned part.
     ends: which_end::Ends,
+    /// The side view of a turned part from piece to piece: from where to where on the paper, and how far in mm each edge that runs
+    /// along it is from the axis. From the outside to the axis, material and hollow take turns.
+    along: Vec<([f64; 2], Vec<f64>)>,
     holes: usize,
     bosses: usize,
     /// The sizes that the holes of a plate or a block are drilled by.
@@ -274,6 +287,7 @@ impl Draft {
             tolerated: Vec::new(),
             drawn: Vec::new(),
             ends: Default::default(),
+            along: Vec::new(),
             holes: 0,
             bosses: 0,
             drilled: BTreeSet::new(),

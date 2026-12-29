@@ -6,6 +6,7 @@ use super::flat_holes::{Bore, bores, have_room, is_round};
 use super::flat_plan::in_the_middle;
 use super::floors::taken_through;
 use super::given::Sizes;
+use super::lengths::name_flat;
 use super::net::{Known, Net, ONE, Tie};
 use super::num::Num;
 use super::page::{Arc, Group, Line, P, Role, View, bounds, dist, near};
@@ -14,6 +15,7 @@ use super::sheet::{Marked, Sheet};
 use super::sides::toward;
 use super::steps::{Cut, How, Script};
 use super::{Draft, Given, Res, corners::Side, stop};
+use crate::answers::ONE_VIEW;
 use crate::file::{Dimension, File, Kind};
 use crate::general;
 use crate::holds::role;
@@ -63,6 +65,15 @@ pub fn is_flat(file: &File, groups: &[Group]) -> bool {
     thick.count() == 1 && groups.len() == 1 && !other()
 }
 
+/// One outline of straight edges could be a turned part too, but an angle at it says that it is none: nobody says how thick it is.
+pub fn no_thickness(file: &File, groups: &[Group], all: &Sizes) -> Res<()> {
+    let one = groups.len() == 1 && corners_of(&groups[0]).is_some();
+    if one && !all.angles.all.is_empty() && !file.dimensions.iter().any(says_thickness) {
+        return Err(stop(ONE_VIEW, ""));
+    }
+    Ok(())
+}
+
 /// The corners, when the lines are one closed way of straight edges.
 fn corners_of(group: &Group) -> Option<Vec<P>> {
     let n = group.lines.len();
@@ -73,7 +84,7 @@ fn corners_of(group: &Group) -> Option<Vec<P>> {
 }
 
 /// Half of the last decimal that the drawing uses, in mm or degrees.
-fn slack(file: &File, angle: bool) -> f64 {
+pub fn slack(file: &File, angle: bool) -> f64 {
     let decimals = |d: &Dimension| {
         let text = d.text.as_deref().unwrap_or("");
         let after = text.split_once('.').map_or("", |(_, after)| after);
@@ -268,6 +279,11 @@ pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> 
         let plain = format!("hole_{number}_{}", b.given.what());
         draft.roles.entry(b.given.size).or_insert(plain);
     }
+    let lengths = named.iter().copied().zip(ties.iter().map(|t| &t.0));
+    let holes = bores
+        .iter()
+        .flat_map(|b| b.circles.iter().map(|c| (n + c, b.given.size)));
+    name_flat((&net, &truth), lengths, &holes.collect(), &mut draft);
     draft.steps = script.steps;
     draft.tolerated = script.tolerated.into_iter().collect();
     let used = draft.sizes_in_steps();

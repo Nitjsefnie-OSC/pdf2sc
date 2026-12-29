@@ -53,12 +53,12 @@ It starts with plates, brackets and turned parts. Whole machines, free curves an
 
 ## Where it was tested
 
-By programs, without a window, on 2026-12-27 and again with each change:
+By programs, without a window, on 2026-12-29 and again with each change:
 
 | | Tested with | How |
 |---|---|---|
-| Plugin | SolidCraft 0.75.0 on Linux (Ubuntu 26.04) | all tests |
-| Plugin | SolidCraft 0.75.0 on Windows (Server 2025) and macOS 26 (Apple silicon) | installed, used, removed; one part is built and is the same as on Linux |
+| Plugin | SolidCraft 0.76.0 on Linux (Ubuntu 26.04) | all tests |
+| Plugin | SolidCraft 0.76.0 on Windows (Server 2025) and macOS 26 (Apple silicon) | installed, used, removed; one part is built and is the same as on Linux |
 | Page | Chrome 159 | all tests |
 | Page | Firefox 162 and WebKit 27.2, the engine of Safari, on Linux, as large as a desktop and as a phone | a drawing is opened, read, confirmed, saved and opened again; one scan, as large as a desktop only |
 

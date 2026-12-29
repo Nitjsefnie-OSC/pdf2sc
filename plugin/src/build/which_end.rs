@@ -2,10 +2,12 @@
 //! way, and the circles of the view say which end it is: from there a wider step is seen, and one behind it is not.
 //! Provenance: original code; plane geometry.
 
+use super::axis_holes::about_the_axis;
 use super::look::NEAR;
 use super::num::Num;
 use super::page::{Role, near};
 use super::plan::Plan;
+use super::which_side::the_one_that_is_seen;
 
 /// The radii in mm of the edges that are seen from the left and from the right end.
 pub type Ends = [Vec<f64>; 2];
@@ -46,17 +48,20 @@ fn fits(plan: &Plan) -> bool {
     let mut ends = ends.filter(|(i, _)| Some(*i) != sheet.side);
     ends.all(|(_, v)| {
         let there = &plan.ends[usize::from(v.view().role == Role::Right)];
-        let drawn = || v.seen.arcs.iter().map(|c| c.radius);
+        let drawn = || about_the_axis(&v.seen.arcs).map(|c| c.radius);
         let has = |r: &f64| drawn().any(|d| near(d, r * scale, NEAR));
         there.iter().all(has) && drawn().all(|d| there.iter().any(|r| near(d, r * scale, NEAR)))
     })
 }
 
-/// The one of two plans of a turned part, for both projections, whose end views show what is there. None when it is not the
-/// same part, or when neither fits.
+/// The one of two plans, for both projections, that the views themselves show; of a turned part the one whose end views show what
+/// is there. None when that is not the same part, or when neither fits.
 pub fn the_one_that_fits(both: [Plan; 2]) -> Option<Plan> {
     let steps = |p: &Plan| serde_json::to_string(&p.steps).ok();
-    if both[0].sheet.side.is_none() || steps(&both[0]) != steps(&both[1]) {
+    if both[0].sheet.side.is_none() {
+        return the_one_that_is_seen(both);
+    }
+    if steps(&both[0]) != steps(&both[1]) {
         return None;
     }
     both.into_iter().find(fits)

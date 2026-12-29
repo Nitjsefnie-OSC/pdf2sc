@@ -51,11 +51,26 @@ FONTS = {
     "plain": ("plain sans", "https://raw.githubusercontent.com/googlefonts/Arimo/22e482e2ce0ebb2e6f88ba49d029d60f558d5d67/fonts/ttf/Arimo-Regular.ttf", 
      "41b22bc8f0b51f932825d37bc55b5eb6ba67dfe599a626e4aff2b43b624f9f8c"),
 }
+# Only for whole dimension texts (text_fuzz.py): they differ much from those above. The tests of signs have no cases for them.
+MORE = {
+    "narrow-2": ("very narrow sans", GOOGLE + "sairaextracondensed/SairaExtraCondensed-Regular.ttf",
+     "5e9260f29b5ebaa3230df0937783a1b980d8f285fb4e982bd72e559ce990ec61"),
+    "typewriter-2": ("typewriter with thin strokes", GOOGLE + "cutivemono/CutiveMono-Regular.ttf",
+     "96a36a00079058684982f61ee334323f8b501d7b68dcecd6049a4f9177e3a62c"),
+    "stencil-cut-2": ("a stencil with bridges and serifs", GOOGLE + "stardosstencil/StardosStencil-Regular.ttf",
+     "208b13d15387c282a1c0c439a8e4c38809243d15c361b31da440b25a7e4f39ae"),
+    "slanted": ("slanted sans", GOOGLE + "barlow/Barlow-Italic.ttf",
+     "70cf45c354af39e55082fd506e748cc6a0a1812949875f99ded3f76bf691e4ca"),
+    "hand-3": ("lettering by hand with a thick pen", GOOGLE + "gochihand/GochiHand-Regular.ttf",
+     "c46b029ab4846b2935e301af0b2cf85a1d74d2858e6a33636a3e64cf3cc4696b"),
+    "mono-dot": ("monospace, its 0 has a dot inside", GOOGLE + "ibmplexmono/IBMPlexMono-Regular.ttf",
+     "6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46"),
+}
 
 
 def fetched(name, folder=ROOT / "target/sign-fonts"):
     """The bytes of a font, from the folder or once from the net, only with the right sum."""
-    _, url, expected = FONTS[name]
+    _, url, expected = (FONTS | MORE)[name]
     file = folder / f"{name}.ttf"
     if not file.exists():
         folder.mkdir(parents=True, exist_ok=True)
@@ -214,7 +229,7 @@ def font(name):
 
 
 if __name__ == "__main__":  # the sums, and which signs each font has
-    for name in FONTS:
+    for name in FONTS | MORE:
         data = fetched(name)
         one = font(name)
         there = "".join(c for c in "Ø⌀°±×⌴⌵↧□⏤⏥○⌭⌒⌓∠⟂⊥∥⌖◎⌯↗⌰⌱⌲⌳⌮ⓂⓁⓈⒺⒻⓅⓉⓊ′″℄▽∅" if one.has(c))

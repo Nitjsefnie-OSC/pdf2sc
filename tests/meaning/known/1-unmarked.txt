@@ -38,11 +38,6 @@ why: The small letter is the fit of a shaft, the large one a thread. The reader 
 repair: words.rs (parts): a doubt when the drawing has a small m and no pitch.
 unmarked | mm | m6
 
-== A fraction that can have lost its blank
-why: 11/2 is most often 1 1/2, 21/4 is 2 1/4: the blank is lost. 3/7 is on no scale of an inch, so a letter is wrong. The value is taken as it stands.
-repair: value.rs (number): a doubt when the top is larger than the bottom, and when the bottom is none of PARTS.
-unmarked | inch | 11/2 ¦ 21/4 ¦ 3/7
-
 == ISO 2768 without its class says nothing
 why: The numbers depend on its class, and the text names none (decision 56). It is taken as a full statement.
 repair: statement.rs (standard): without a letter it goes to the questions of the general tolerance.

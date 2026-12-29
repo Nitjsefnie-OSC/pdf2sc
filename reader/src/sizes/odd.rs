@@ -6,11 +6,14 @@ use super::Unit;
 use super::doubt::Doubt;
 use super::pattern::patterns;
 use super::reading::{Reading, Sort};
+use super::value::PARTS;
 use std::fmt;
 
 patterns! {
     /// 005 is .005 whose point is lost, and -000 is -.000.
     NO_POINT = new(r"(?<![\d.,/⁄])0\d+(?![\d.,/⁄])");
+    FRACTION = new(r"^(?<top>\d+) ?[/⁄] ?(?<bottom>\d+)$");
+    BOTTOM = new(r"[/⁄] ?(\d+)$");
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -84,8 +87,32 @@ impl fmt::Display for Odd {
     }
 }
 
+/// 11/2 as 1 1/2, 21/4 as 2 1/4.
+fn with_blank(number: &str) -> Option<String> {
+    let m = FRACTION.find(number)?;
+    let (top, bottom) = (m.named("top")?, m.named("bottom")?);
+    let below: u32 = bottom.parse().ok()?;
+    // 13/64 is a whole fraction as it stands.
+    top.parse::<u32>().ok().filter(|n| *n > below)?;
+    // The shortest whole number whose rest is less than one.
+    (1..top.len()).rev().find_map(|at| {
+        let (whole, rest) = top.split_at(at);
+        let n: u32 = rest.parse().ok()?;
+        let fair = n > 0 && n < below && n % 2 == 1 && !rest.starts_with('0');
+        fair.then(|| format!("{whole} {rest}/{bottom}"))
+    })
+}
+
 /// `whole`: the text with its brackets. `number`: only its number. `limits`: how its tolerance is written.
 pub fn look(read: &mut Reading, whole: &str, number: &str, limits: &str, unit: Option<Unit>) {
+    if let Some(other) = with_blank(number) {
+        read.doubt(Doubt::Odd(Odd::Blank(other.clone())));
+        read.others.push(other);
+    }
+    let bottom = BOTTOM.find(number).and_then(|m| m.group(1)?.parse().ok());
+    if bottom.is_some_and(|n: u64| !PARTS.contains(&n)) && read.value.is_some() {
+        read.doubt(Doubt::Odd(Odd::Parts));
+    }
     let large = read.value.zip(read.tolerance);
     let large = large.is_some_and(|(v, t)| t.upper.abs().max(t.lower.abs()) >= v);
     if (large && read.sort != Sort::Angle && !limits.is_empty()) || NO_POINT.is(limits) {
@@ -93,5 +120,20 @@ pub fn look(read: &mut Reading, whole: &str, number: &str, limits: &str, unit: O
     }
     if read.reference && read.tolerance.is_some() {
         read.doubt(Doubt::Odd(Odd::Tolerated));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::with_blank;
+
+    #[test]
+    fn a_lost_blank_is_found_only_where_one_can_be() {
+        assert_eq!(with_blank("11/2").as_deref(), Some("1 1/2"));
+        assert_eq!(with_blank("21/4").as_deref(), Some("2 1/4"));
+        assert_eq!(with_blank("111/16").as_deref(), Some("11 1/16"));
+        for text in ["1/2", "3/2", "13/64", "15/16", "20/4", "1 1/2", "1.5"] {
+            assert_eq!(with_blank(text), None, "{text}");
+        }
     }
 }

@@ -58,6 +58,7 @@ patterns! {
     LIMIT_SLASH = new(r" ?/ ?(?=[+-])");
     NEXT_SIGN = new(r"([\d.,]) ?([+-]) ?");
     SAID_BY_KIND = any_case(r"\b(?:DIA|RAD|R|REF)\b\.?");
+    TYPICAL = any_case(r"\bTYP(?:ICAL)?\b");
     /// How often: TYP says no more when a number says it too.
     COUNTED = any_case(r"\b(?:TYP(?:ICAL)?|HOLES?|PLACES?|PLCS?)\b\.?");
     COUNT_WORD = new(r"HOLES?|PLACES?|PLCS?");
@@ -207,6 +208,10 @@ pub fn size(r: &Run, whole: &str, unit: Option<Unit>) -> Option<Reading> {
     let (count, times) = (m.named("count"), m.named("times"));
     let mut rest = SAID_BY_KIND.without(&said);
     if count.is_some() || times.is_some() {
+        if TYPICAL.is(&rest) {
+            read.told
+                .push("TYP: it counts for all places of its number of times.".into());
+        }
         rest = COUNTED.without(&rest);
     }
     let rest: Vec<&str> = rest.split(' ').filter(|w| !w.is_empty()).collect();

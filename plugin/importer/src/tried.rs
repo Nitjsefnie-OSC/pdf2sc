@@ -94,7 +94,7 @@ fn made(read: Read, asides: &[Aside]) -> Result<Tried, Why> {
     let its = read.file.drawing.unit.unwrap_or(Unit::Mm);
     let built = part(read)?;
     guesses.steps += usize::from(built.odd.is_some());
-    guesses.lacks = asks_for_more(asides, &built.not, built.noted.as_deref());
+    guesses.lacks = asks_for_more(asides, &built.texts, built.noted.as_deref());
     let [low, high] = built.solid.ends;
     let long = [0, 1, 2].map(|k| tidy((high[k] - low[k]) / its.factor(), 3).to_string());
     Ok(Tried {

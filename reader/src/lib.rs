@@ -4,6 +4,7 @@
 //! Provenance: original code on the public interface of hayro-interpret (MIT or Apache-2.0).
 
 mod blots;
+mod by_color;
 mod clip;
 mod comments;
 mod enlarge;

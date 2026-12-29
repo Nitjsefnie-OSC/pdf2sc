@@ -8,6 +8,7 @@ use crate::ask::Question;
 use crate::guesses::Guesses;
 use crate::holes;
 use crate::nothing;
+use crate::one_size::{is_doubtful, kind_of, words};
 use crate::part::Why;
 use crate::several;
 use crate::sheet::{far, general, known, lines, title};
@@ -59,30 +60,6 @@ impl Read {
         let both = self.unit.as_ref().filter(|_| by_drawing);
         Named::new(&self.file, doubt.or(both.map(|b| b[1].as_str())))
     }
-}
-
-fn words(size: &Size) -> Option<String> {
-    let reference = size.reference.then(|| "for reference".to_string());
-    let all = reference.into_iter().chain(size.words.iter().cloned());
-    let all: Vec<String> = all.collect();
-    Some(short(&all.join(", "), 200)).filter(|w| !w.is_empty())
-}
-
-fn kind_of(kind: Kind) -> file::Kind {
-    match kind {
-        Kind::Length => file::Kind::Length,
-        Kind::Diameter => file::Kind::Diameter,
-        Kind::Radius => file::Kind::Radius,
-        Kind::Angle => file::Kind::Angle,
-    }
-}
-
-/// Whether its own number or its place is not sure. What is drawn beside it, as lines (#50) or as a sign that nobody knows (#301),
-/// says nothing against either.
-fn is_doubtful(size: &Size) -> bool {
-    let beside = |d: &Doubt| matches!(d, Doubt::DrawnText | Doubt::Beside);
-    let own = !size.doubts.iter().all(beside);
-    !size.others.is_empty() || own || size.fits == Some(false)
 }
 
 struct List {
@@ -370,6 +347,7 @@ pub fn read_in(
     file.texts
         .extend(no_scale_in_two(&places.collect::<Vec<_>>()));
     file.unread = Some(sizes.bare.clone());
+    file.by_color = page.by_color;
     // The depth in the note of a thread is as sure as the note, and as the unit.
     for i in 0..file.dimensions.len() {
         let note = file.dimensions[i].note_of(&file);

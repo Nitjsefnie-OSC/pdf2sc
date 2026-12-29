@@ -9,6 +9,7 @@ use pdf2sc_plugin::build::alike::ONE_MIDDLE;
 use pdf2sc_plugin::build::all_through::HAS_FLOOR;
 use pdf2sc_plugin::build::frame::of_the_sheet;
 use pdf2sc_plugin::build::not_to_scale::{ALONE, NOT_COMPARED};
+use pdf2sc_plugin::build::over::BY_COLOR;
 use pdf2sc_reader::sizes::{Aside, Topic};
 use serde_json::Value;
 
@@ -231,6 +232,8 @@ pub fn assumed(text: &str, params: &Params) -> Option<String> {
         "nothing is hidden, as the drawing has no dashed lines".into()
     } else if let Some((size, _)) = text.split_once(" is for reference only, and it is taken") {
         format!("{size} is used, though it is only for reference")
+    } else if let Some((lines, _)) = text.split_once(BY_COLOR) {
+        format!("{lines} by color")
     } else if let Some((hole, _)) = text.split_once(" goes through: ") {
         format!("{hole} goes through")
     } else if let Some((hole, _)) = text.split_once(HAS_FLOOR) {

@@ -36,7 +36,7 @@ for (const [name, words] of Object.entries(known)) {
   // Two of the sheets have a chamfer and lines that only the builder misses: passed-over.mjs.
   if (!words) assert.deepEqual(all, [], name);
   else if (!name.endsWith("-left")) assert.ok(all.some((t) => t.includes(words)), `${name}: ${words} is not in ${JSON.stringify(all)}`);
-  assert.equal(thick.length, name.startsWith("thick-") && words ? 1 : 0, `${name}: ${thick}`);
+  assert.equal(thick.length, /THICK|THK|T=|\/\d/.test(words) ? 1 : 0, `${name}: ${thick}`);
 }
 for (const [i, words] of JSON.parse(await readFile(join(out, "materials.json"), "utf8")).entries()) {
   const { thick } = await said(join(out, `material-${i + 1}.pdf`));

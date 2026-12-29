@@ -5,6 +5,7 @@ import json
 import zipfile
 
 from only_end import in_the_file, without_unit
+from sheets import with_another_thickness
 
 
 def is_refused(host, name, path, why, measure, sizes):
@@ -26,3 +27,16 @@ def is_refused(host, name, path, why, measure, sizes):
     for n, words in ((count, f"{count} size"), (views, f"sketches of {views} view")):
         assert (words in line) == (n > 0), (name, words, line)
     print(f"{name}: {said} {views} views and {count} sizes", flush=True)
+
+
+def a_little_off(host, scratch, measure, sizes):
+    """How far a number can be from its line until it is asked about, and until there is no part: as docs/decisions/168-pdf-to-part.md says."""
+    for number, is_built, is_marked, data in with_another_thickness():
+        path = scratch / f"thickness-{number}.pdf"
+        path.write_bytes(data)
+        reply, (measured, listed) = host.open(path, measure, sizes)
+        assert len(measured["bodies"]) == is_built, (number, reply)
+        if is_built:
+            marked = [p["expression"] for p in without_unit(path.name, listed) if p["comment"].startswith("check this: ")]
+            assert len(marked) == is_marked and all(number in m for m in marked), (number, marked)
+        print(f"the plate of 8 with {number}: {'built' if is_built else 'no part'}{', and asked about' * is_marked}", flush=True)

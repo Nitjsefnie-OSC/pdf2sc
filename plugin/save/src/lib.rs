@@ -43,6 +43,8 @@ mod ask {
         pub mild: bool,
         /// About all sizes at once. The page asks for the unit itself, so none is.
         pub of_all: bool,
+        /// From a picture, as the importer reads one. The page asks about each size of a scan itself, so none is.
+        pub pictured: bool,
     }
 
     impl Question {
@@ -52,6 +54,7 @@ mod ask {
                 whole: whole.into(),
                 mild: false,
                 of_all: false,
+                pictured: false,
             }
         }
     }

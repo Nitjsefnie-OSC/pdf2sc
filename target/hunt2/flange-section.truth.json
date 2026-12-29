@@ -1,0 +1,10 @@
+{
+ "about": "four holes of 9 on a circle of 60, no groove",
+ "volume_mm3": 70459.64003471188,
+ "box_mm": [
+  30.0,
+  80.0,
+  80.0
+ ],
+ "needs_a_mark": false
+}

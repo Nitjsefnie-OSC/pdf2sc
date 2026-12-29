@@ -1,0 +1,20 @@
+{
+ "about": "first angle, a plan and no side view: the hole is 6 from the front",
+ "volume_mm3": 21717.256661176918,
+ "box_mm": [
+  80.0,
+  20.0,
+  40.0
+ ],
+ "needs_a_mark": false,
+ "holes": [
+  [
+   [
+    50.0,
+    6.0,
+    10.0
+   ],
+   6.0
+  ]
+ ]
+}

@@ -1,0 +1,10 @@
+{
+ "about": "a blank that is bent on its middle: a flat plate needs its mark",
+ "volume_mm3": 6080.0,
+ "box_mm": [
+  76.0,
+  2.0,
+  40.0
+ ],
+ "needs_a_mark": true
+}

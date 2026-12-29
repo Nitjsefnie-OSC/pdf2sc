@@ -1,0 +1,10 @@
+{
+ "about": "sheet 2 has two holes of 8, 5 deep, in the rear face",
+ "volume_mm3": 70554.8673793487,
+ "box_mm": [
+  100.0,
+  12.0,
+  60.0
+ ],
+ "needs_a_mark": false
+}

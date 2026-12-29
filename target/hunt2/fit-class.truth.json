@@ -1,0 +1,10 @@
+{
+ "about": "the control: a fit behind the number",
+ "volume_mm3": 71057.52220392306,
+ "box_mm": [
+  100.0,
+  12.0,
+  60.0
+ ],
+ "needs_a_mark": false
+}

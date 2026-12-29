@@ -31,7 +31,7 @@ export function wordsOf({ reference, words }) {
 export const short = (text) => ([...text].length > 200 ? `${[...text].slice(0, 197).join("")}...` : text);
 
 // app.reading: {result, hints: Map(id -> [text]), places: Map(id -> four corners), looks: Set(id) of the sizes that
-// need a look of their own, differ: Set(id) of those that a saved work has in another way or alone, alike: Map(id ->
+// need a look of their own, counted: Set(id) of those whose count was read, also 1, differ: Set(id) of those that a saved work has in another way or alone, alike: Map(id ->
 // {points, others}): the mark that was read and the other circles that its count means, absent: sizes that are read here
 // but not in a saved work, over, before, moved, roles: Map(id -> role) for a work from before there were roles
 // (general.js)}, or null. pieces: Map(id -> the piece of a scan where it stands). `fresh`: a new work. A saved one
@@ -45,7 +45,7 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
   const hints = new Map();
   const places = new Map();
   const before = { turn: drawing.turn };
-  const looks = new Set();
+  const [looks, counted] = [new Set(), new Set()];
   const differ = new Set();
   const alike = new Map();
   const absent = [];
@@ -56,7 +56,7 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
   const roles = kept?.roles ?? new Map();
   const older = !fresh && !moved && !drawing.general_tolerance && !dimensions.some((d) => d.role);
   // quarter: which way up a scan was read; null: it was not.
-  app.reading = { result, hints, places, pieces, looks, differ, alike, absent, asks, unread, brought, over: 0, before, moved: kept ? stillTold(kept.moved) : moved, roles, quarter: result.scan && result.none !== "way" ? quarterOf(result.turn) : null };
+  app.reading = { result, hints, places, pieces, looks, counted, differ, alike, absent, asks, unread, brought, over: 0, before, moved: kept ? stillTold(kept.moved) : moved, roles, quarter: result.scan && result.none !== "way" ? quarterOf(result.turn) : null };
   app.said = kept ? app.said ?? app.result?.scale.said ?? null : null;
   app.result = result;
   if (kept ? kept.unread && !dimensions.length && !drawing.scale : fresh) giveUnit(work, result, kept ? drawing : other);
@@ -65,7 +65,7 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
   const stays = kept ? dimensions.map((d) => ({ d, box: kept.places.get(d.id) })) : [];
   for (const { d: { id } } of stays) {
     for (const [now, then] of [[places, kept.places], [pieces, kept.pieces], [hints, kept.hints], [alike, kept.alike]]) if (then.has(id)) now.set(id, then.get(id));
-    for (const [now, then] of [[looks, kept.looks], [differ, kept.differ]]) if (then.has(id)) now.add(id);
+    for (const [now, then] of [[looks, kept.looks], [counted, kept.counted], [differ, kept.differ]]) if (then.has(id)) now.add(id);
   }
   const made = new Map(); // size -> its dimension
   let last = Math.max(0, ...dimensions.map((d) => Number(d.id.match(/^d(\d+)$/)?.[1] ?? 0)));
@@ -139,6 +139,7 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
     if (s.crop) pieces.set(d.id, s.crop);
     if (s.alike?.length) alike.set(d.id, { points: s.points, others: s.alike });
     if (s.look || other) looks.add(d.id);
+    if (s.counted) counted.add(d.id);
   }
   if (!fresh) return;
   joinDepths(made, new Set(stays.map(({ d }) => d)));

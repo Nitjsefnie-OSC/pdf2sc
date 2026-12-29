@@ -61,6 +61,7 @@ mod tests {
             value: None,
             tolerance: None,
             count: 1,
+            counted: false,
             others: others.iter().map(ToString::to_string).collect(),
             words: Vec::new(),
             points: points.to_vec(),

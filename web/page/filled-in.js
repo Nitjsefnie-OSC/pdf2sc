@@ -1,7 +1,7 @@
 // The unit and the scale that the page fills in by itself (#30), for a new work and for one that goes over to another
 // drawing (#7), and the largest size with them. Original code.
 
-import { isThickness } from "./flat-file.js";
+import { isThickness } from "./thickness.js";
 import { unitChanged } from "./general.js";
 import { distance } from "./geometry.js";
 import { perPage } from "./judge.js";
@@ -22,6 +22,8 @@ function keepThickness(d, unit) {
   asTyped.set(d, { is: { text: d.text, value: d.value, unit: d.unit, tolerance: d.tolerance }, now: value });
   return Object.assign(d, { text: String(value), value, unit, tolerance: d.tolerance && { upper: other(d.tolerance.upper), lower: other(d.tolerance.lower) } });
 }
+// Changes the unit of a typed thickness, and says so.
+export const inUnit = (d, unit) => ` The thickness that you typed is as thick as before: ${showValue(keepThickness(d, unit))}.`;
 const isTyped = (d) => isThickness(d) && d.read_by.who === "person" && d.value !== null && d.unit !== null;
 
 // The numbers stay, only their unit is another one. A scale that was worked out from the title block (1:2) is no number
@@ -36,7 +38,7 @@ export function setUnit(work, unit) {
     const made = wordsScale(drawing);
     drawing.scale = made && { ...made, ...again };
   }
-  const kept = work.dimensions.filter((d) => isTyped(d) && d.unit !== unit).map((d) => ` The thickness that you typed is as thick as before: ${showValue(keepThickness(d, unit))}.`);
+  const kept = work.dimensions.filter((d) => isTyped(d) && d.unit !== unit).map((d) => inUnit(d, unit));
   for (const d of work.dimensions) if (LENGTHS.includes(d.kind)) d.unit = unit;
   return kept.join("");
 }

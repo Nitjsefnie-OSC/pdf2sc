@@ -76,6 +76,7 @@ function other(page, rust) {
   say("reference", rust.reference, Boolean(page.reference));
   say("basic", rust.basic, page.basic);
   say("count", rust.count, page.count);
+  say("whether the count was read", rust.counted, page.counted);
   say("fits", rust.fits, page.fits);
   const [a, b] = [rust.tolerance, page.tolerance && [page.tolerance.upper, page.tolerance.lower]];
   say("tolerance", limits(a), limits(b), Boolean(a) === Boolean(b) && (!a || a.every((n, i) => near(n, b[i]))));

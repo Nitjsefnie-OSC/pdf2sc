@@ -18,16 +18,16 @@ use crate::file::{Dimension, File, Kind};
 use crate::general;
 use crate::holds::role;
 use serde_json::Value;
+use std::sync::LazyLock;
 
-/// What the web page calls the size that no view shows. A person who adds it by hand gets "plate thickness" as the example there.
-/// Another name, such as "web thickness", can mean only a piece of the part.
+/// What the web page calls the size that no view shows.
 pub const THICKNESS: &str = "thickness";
-const ALSO: [&str; 4] = [
-    "plate thickness",
-    "part thickness",
-    "thickness of the plate",
-    "thickness of the part",
-];
+/// Its names, which web/page/thickness.js reads too. A person who adds it by hand gets "plate thickness" as the example there.
+/// Another name, such as "web thickness", can mean only a piece of the part.
+static NAMES: LazyLock<Vec<String>> = LazyLock::new(|| {
+    let names = include_str!("../../../format/thickness-names.json");
+    serde_json::from_str(names).unwrap_or_default()
+});
 /// Such lines are no flat part, however thick somebody says that it is (answers.rs).
 pub const NOT_ONE_OUTLINE: &str = "an outline that is not one closed line of straight edges";
 /// More corners than the web page reads.
@@ -46,8 +46,7 @@ pub struct Flat {
 
 pub fn is_thickness(d: &Dimension) -> bool {
     let name = d.name.as_deref().unwrap_or("").trim().to_lowercase();
-    let is_named = name == THICKNESS || ALSO.contains(&name.as_str());
-    d.kind == Kind::Length && d.points.is_empty() && is_named
+    d.kind == Kind::Length && d.points.is_empty() && NAMES.contains(&name)
 }
 
 /// Whether this size says how thick the part is. One that is only for reference does not count

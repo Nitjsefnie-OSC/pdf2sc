@@ -2,13 +2,15 @@
 //! Provenance: original code, the same rules as tools/roundtrip/places.py of this repository.
 
 use super::bent::{inside, unsized_round};
+use super::lack::Open;
 use super::page::{Arc, P, View, dist, near};
 use super::places::{Round, Solver};
 use super::unplaced::{EQUAL, own};
-use super::{Given, Res, measured, stop};
+use super::{Given, Res, Stop, measured, stop};
 use crate::file::Kind;
 
-/// Nobody says whether the size is for all of them: that is asked and never taken (#127).
+/// Nobody says whether the size is for all of them (#127). It is taken for them, and marked, when nothing speaks against it
+/// (lack.rs).
 pub const ONE_OF_MORE: &str = "a size at one of several equal rounds";
 pub const ONLY_DASHED: &str = "a diameter or radius of a round that only dashed lines show";
 
@@ -73,7 +75,21 @@ impl Solver<'_> {
                     }
                 }
                 let many = format!("{} equal rounds in {}", all.len(), v.called());
-                return Err(stop(ONE_OF_MORE, &format!("{}, {many}", s.name())));
+                // Those that have a size of their own keep it.
+                let its = |p: &&P| {
+                    let mut others = same.iter().filter(|g| g.1 != size);
+                    !others.any(|g| dist(v.arcs[g.0].centre, **p) < 0.3)
+                };
+                let open = Open::Rounds {
+                    view,
+                    size: s.size,
+                    many: all.iter().filter(its).count(),
+                    radius: a.radius,
+                };
+                return Err(Stop {
+                    open: Some(open.into()),
+                    ..stop(ONE_OF_MORE, &format!("{}, {many}", s.name()))
+                });
             }
             let i = found.iter().position(|f| like(f.0, size));
             let i = i.unwrap_or_else(|| {

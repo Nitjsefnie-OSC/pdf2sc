@@ -316,6 +316,7 @@ export function secondUnit(items, unit, near) {
       a1.look = true;
       a1.words = together(a1.words, other.r.text);
     }
+    a1.counted ||= b1.counted;
     main.own = corners(main.r);
     main.r = Object.assign(Object.create(null), main.r, box);
   }

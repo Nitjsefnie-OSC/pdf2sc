@@ -2,6 +2,7 @@
 //! only from them, walking from one to the next. The scale of the paper is never used for a size.
 //! Provenance: original code, the same rules as tools/roundtrip/places.py of this repository.
 
+use super::lack::Open;
 use super::num::{Num, sizes_in};
 use super::page::{Arc, P, View, dist, near};
 use super::sides::{place_on, runs};
@@ -332,6 +333,14 @@ impl<'a> Solver<'a> {
         let about = format!("{}, {away} from {side}", v.called());
         Err(Stop {
             gap: self.gap(view, k, on_page),
+            open: Some(
+                Open::Place {
+                    view,
+                    k,
+                    at: on_page,
+                }
+                .into(),
+            ),
             ..stop(NO_SIZE, &about)
         })
     }

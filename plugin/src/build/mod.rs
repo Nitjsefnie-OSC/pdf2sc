@@ -32,6 +32,7 @@ pub mod follows;
 pub mod frame;
 pub mod given;
 pub mod heaps;
+pub mod lack;
 pub mod look;
 pub mod look_hidden;
 pub mod look_middle;
@@ -60,6 +61,7 @@ pub mod strokes;
 pub mod thread_table;
 pub mod threads;
 pub mod tolerances;
+pub mod true_scale;
 pub mod turned;
 pub mod unplaced;
 pub mod unseen;
@@ -84,6 +86,11 @@ pub struct Stop {
     /// The one length that is missing here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gap: Option<Gap>,
+    /// What has no size here, for lack.rs, which says what can be taken there. Never in a file.
+    #[serde(skip)]
+    open: Option<Box<lack::Open>>,
+    #[serde(skip)]
+    pub lack: Option<Box<lack::Lack>>,
 }
 
 /// From an end of a view that has its place to a place that has none.
@@ -103,6 +110,8 @@ pub fn stop(rule: &str, about: &str) -> Stop {
         rule: rule.into(),
         about: about.into(),
         gap: None,
+        open: None,
+        lack: None,
     }
 }
 

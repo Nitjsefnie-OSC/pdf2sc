@@ -202,7 +202,7 @@ function size(r, whole, unit) {
   const either = count && /^\d+ ?[X×]/.test(upper) && kind === "length" && !/^□/.test(sign) && !m.groups.bevel
     ? { n: Number(count), apart: !/^\d+[X×] /.test(upper), hint: `It is read as ${n} times ${number}, but it can also be ${n} by ${number}, as of a slot.` } : null;
   return [{
-    kind, about: null, text: plain, value, tolerance: value === null ? null : parsed.tolerance ?? null, count: n >= 1 ? n : 1, others, hints, sure, words: together(...words), look, either,
+    kind, about: null, text: plain, value, tolerance: value === null ? null : parsed.tolerance ?? null, count: n >= 1 ? n : 1, counted: Boolean(count || times), others, hints, sure, words: together(...words), look, either,
     unit: own ? (/mm/i.test(own) ? "mm" : "inch") : null, // what stands at the number itself
     oneSide: side && m.groups.one, // read-beside.js
     reference: inner !== whole || /REF/.test(behind), signed: Boolean(sign) || angle || kind !== "length",

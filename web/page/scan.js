@@ -32,6 +32,7 @@ const EM = 9; // the reader of CAD pages measures in points; letters are given t
 const SMALL = 13; // pixels: below this height most numbers are read wrong
 const ROUND = 1.5; // pixels: so far apart are the radii that are measured on equal holes
 const CAPITAL = 0.72; // height of a capital letter in a font of size 1
+const DIM = 0.3; // so sure is a digit that was read out of a letter, at most
 const TWICE = 0.95; // how sure a size is that is there twice; from any other scan it is at most MOST_SURE (scan-doubt.js)
 const INKED = 0.4; // of the picture: with more ink than this it is no drawing, and to thin it would take minutes
 const DARK = "This picture is light on dark. To read it the page made it dark on light, and so are the pieces beside the numbers.";
@@ -162,10 +163,10 @@ const nothing = (state, tell = []) => ({ state, scan: true, turn: 0, unit: null,
 // up; when it does not, the state is "way", `turn` is only a guess, and no size is given.
 // `keep` gets what was found on the way there, for the outline of a flat part (flat.js): the straight picture and its map to
 // the first one, its lines, circles and arrows, and how high its letters are.
-// A clean picture is read with its lines cut out first (scan-cut.js). When its lengths do not prove that reading, it is read
-// as a scan too, and the better one stays (scan-best.js).
+// A clean picture, but no scan in a PDF, is read with its lines cut out first (scan-cut.js). When its lengths do not prove
+// that reading, it is read as a scan too, and the better one stays (scan-best.js).
 export function readScan(grey, page, recognize, quarter = null, keep = () => {}) {
-  if (paperOf(grey) === null) return readOnce(grey, false, page, recognize, quarter, keep);
+  if (page.unit !== "px" || paperOf(grey) === null) return readOnce(grey, false, page, recognize, quarter, keep);
   let found = null;
   recognize.learn?.(false);
   const clean = readOnce(grey, true, page, recognize, quarter, (f) => { found = f; });
@@ -246,10 +247,12 @@ function readOnce(grey, clean, page, recognize, quarter, keep) {
     return { ...done, two, crop: pieceAt(s), points: s.points.map(back), box: s.box.map(back), at: back(s.at), alike: s.alike?.map(back) };
   });
   // Only a picture that a program made is exact enough for a part (docs/decisions/163-pictures.md).
-  const work = now.clean && page.unit === "px" ? workOf({ ...now, ...drawn, rows, zoom, cap }) : null;
+  const work = now.clean ? workOf({ ...now, ...drawn, rows, zoom, cap }) : null;
   if (work) for (const s of sizes) s.points = work.at(s);
-  // On a sheet that says each size in two units a single number that stands at no line is no size.
-  const stray = now.clean && rows.filter(({ two }) => two?.state === "agree").length > 2 ? sizes.filter((s) => s.kind === "length" && !s.points.length && !s.two) : [];
+  // On a sheet that says each size in two units a single number that stands at no line is no size. On each other one a digit
+  // alone at no line, that is not clear either, is a piece of a letter.
+  const inTwo = rows.filter(({ two }) => two?.state === "agree").length > 2;
+  const stray = now.clean ? sizes.filter((s) => !s.points.length && !s.two && ((inTwo && s.kind === "length") || (/^\d°?$/.test(s.text ?? "") && s.sure < DIM))) : [];
   for (const s of stray) sizes.splice(sizes.indexOf(s), 1);
   const worry = (s) => (s.kind === "note" ? 3 : !s.points.length || s.fits === false || s.value === null ? 0 : s.doubt ? 1 : 2);
   sizes.sort((a, b) => worry(a) - worry(b));

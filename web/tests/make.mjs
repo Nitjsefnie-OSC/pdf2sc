@@ -344,4 +344,7 @@ await test("a picture has the steps by hand", WIDE, async (h) => {
   await h.until(`!${h.id("work")}.hidden && !${h.id("view")}.inert`);
   assert.equal(await visible(h, "make"), false);
   assert.equal(await visible(h, "step-1"), true);
+  // Letters of its title block look like digits: a digit alone at no line is no size.
+  const values = await h.run(`[...document.querySelectorAll("#list .row .v")].map((e) => e.textContent.trim())`);
+  assert.ok(values.length >= 11 && values.every((v) => !/^\d( mm|°)?$/.test(v) && v !== "?"), values.join());
 });

@@ -9,6 +9,7 @@ mod areas;
 mod arrows;
 mod asides;
 mod assign;
+mod balloons;
 mod bare;
 mod beside;
 mod blocks;

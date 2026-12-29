@@ -4,7 +4,7 @@
 
 use super::counts::{hyphens, is_places, without_count};
 use super::num::plain;
-use super::thread_table::{INCH, METRIC, between, core, outside};
+use super::thread_table::{DEEPEST, INCH, METRIC, between, core, outside};
 use crate::file::Unit;
 use crate::measure::tidy;
 use crate::number::decimal_of;
@@ -32,6 +32,8 @@ pub struct Tap {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Thread {
     Hole(Tap),
+    /// The same, but neither the note nor the table says the drill: it has no text and no number yet (no_drill.rs).
+    NoDrill(Tap),
     /// A thread outside, as on a screw: it has no hole.
     Outside,
     /// The rule that stops the builder when it needs this hole, and the word that it is about.
@@ -189,8 +191,22 @@ pub fn thread(note: &str, unit: Unit) -> Thread {
     }
     let (name, major) = (its.name, its.major);
     // A pitch that leaves less than half of the thread is none: 1-8 is one inch and not #1.
+    let least = its.core.unwrap_or(DEEPEST * major);
     let core = its.core.filter(|c| *c > 0.5 * major);
     let from = own.first().map(|o| (*o, unit)).or(its.listed);
+    if from.is_none() && least > 0.5 * major {
+        return Thread::NoDrill(Tap {
+            name,
+            text: String::new(),
+            drill: 0.0,
+            unit: Unit::Mm,
+            core: least,
+            major,
+            assumed: true,
+            typical,
+            through,
+        });
+    }
     let (Some(core), Some((text, unit))) = (core, from) else {
         return Thread::Open(NOT_LISTED, about(name));
     };
@@ -294,13 +310,28 @@ mod tests {
     }
 
     #[test]
+    fn a_thread_without_any_drill_says_how_wide_its_hole_can_be() {
+        for (note, name, low, high) in [
+            ("#10-24 UNC THRU", "#10-24", 3.68, 4.826),
+            ("7/8-9 UNC THRU", "7/8-9", 19.17, 22.225),
+            ("M8x0.75 THRU", "M8x0.75", 7.188, 8.0),
+            // Nobody says its pitch.
+            ("M20 THRU", "M20", 15.0, 20.0),
+        ] {
+            let Thread::NoDrill(tap) = thread(note, Unit::Inch) else {
+                panic!("{note}");
+            };
+            assert_eq!((tap.name.as_str(), tap.through), (name, true));
+            assert!((tap.core - low).abs() < 0.01, "{note}: {}", tap.core);
+            assert!((tap.major - high).abs() < 1e-9, "{note}: {}", tap.major);
+        }
+    }
+
+    #[test]
     fn what_is_not_clear_is_a_question_and_a_screw_has_no_hole() {
         for (note, rule) in [
-            ("#10-24 UNC THRU", NOT_LISTED),
-            ("7/8-9 UNC THRU", NOT_LISTED),
-            ("M8x0.75 THRU", NOT_LISTED),
-            ("M20 THRU", NOT_LISTED),
             ("1-1/4-20 THRU", NOT_LISTED),
+            ("1-8 UNC THRU", NOT_LISTED),
             ("1/4 NPT THRU", NOT_LISTED),
             ("#4-40 UNC-2B .50 DEEP", NO_DEPTH),
             ("M6 ↧ 12", NO_DEPTH),

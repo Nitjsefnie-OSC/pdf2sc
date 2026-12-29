@@ -73,7 +73,7 @@ fn beside(words: &str, kind: Kind) -> Beside {
     // Whether a size is for reference only is asked in its own place.
     let words = words.replace(REFERENCE, " ");
     let its = its_fit(kind, &words);
-    let blind = says_not_through(&words);
+    let blind = says_not_through(&words, true);
     for word in pieces(&words) {
         let upper = word.trim_end_matches('.').to_uppercase();
         match upper.as_str() {

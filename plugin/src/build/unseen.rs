@@ -301,9 +301,10 @@ pub fn no_word_against(
             at.is_none_or(|at| at == hole || !drilled.contains(&at))
         });
         let sizes = sizes.filter(|(i, _)| !skip.contains(i));
-        let texts = sizes.flat_map(|(_, d)| [&d.text, &d.words]).flatten();
-        let mut texts = texts.chain(&file.texts).map(String::as_str);
-        if let Some(text) = texts.find(|t| speaks_of_a_depth(t)) {
+        let texts = sizes.flat_map(|(_, d)| [(&d.text, false), (&d.words, true)]);
+        let texts = texts.filter_map(|(text, beside)| Some((text.as_ref()?, beside)));
+        let mut texts = texts.chain(file.texts.iter().map(|t| (t, false)));
+        if let Some((text, _)) = texts.find(|(t, beside)| speaks_of_a_depth(t, *beside)) {
             // In braces stands the number of a size.
             let text = short(text, 40).replace(['{', '}'], " ");
             let why = format!("on the drawing stands \"{text}\"");

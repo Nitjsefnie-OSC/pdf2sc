@@ -10,18 +10,36 @@ const BEGIN: [&str; 10] = [
 /// These say it only beside a number, or alone: a DEEP GROOVE BEARING is no depth.
 const BESIDE: [&str; 3] = ["DEEP", "DP", "TIEF"];
 
-/// Whether it says of a hole that it does not go through: `NOT THRU`, `DO NOT DRILL THRU`. A comma or a full stop ends what NOT
-/// is about.
-pub fn says_not_through(text: &str) -> bool {
-    let upper = text.to_uppercase();
-    upper.split([',', ';', '.', '\n']).any(|part| {
-        let words = part.split(|c: char| !c.is_alphabetic());
-        let mut behind = words.skip_while(|w| *w != "NOT");
-        behind.any(|w| ["THRU", "THROUGH"].contains(&w))
-    })
+/// Whether it says of a hole that it does not go through: `NOT THRU`, `DO NOT DRILL .50 THRU`. A comma or a full stop ends what
+/// NOT is about, but not the point of a number. `beside`: these are the words beside a size. The reader puts a comma between two
+/// texts there, so that no comma ends it.
+pub fn says_not_through(text: &str, beside: bool) -> bool {
+    let all: Vec<char> = text.to_uppercase().chars().collect();
+    let digit = |i: Option<usize>| i.and_then(|i| all.get(i)).is_some_and(char::is_ascii_digit);
+    let ends = |i: usize| match all[i] {
+        ';' | '\n' => true,
+        '.' => !digit(i.checked_sub(1)) && !digit(Some(i + 1)),
+        ',' => !beside && !digit(Some(i + 1)),
+        _ => false,
+    };
+    let (mut word, mut not) = (String::new(), false);
+    for i in 0..=all.len() {
+        if let Some(c) = all.get(i).filter(|c| c.is_alphabetic()) {
+            word.push(*c);
+            continue;
+        }
+        match std::mem::take(&mut word).as_str() {
+            "NOT" => not = true,
+            "THRU" | "THROUGH" if not => return true,
+            _ => {}
+        }
+        not &= i == all.len() || !ends(i);
+    }
+    false
 }
 
-pub fn speaks_of_a_depth(text: &str) -> bool {
+/// `beside_a_size` as `beside` in `says_not_through`.
+pub fn speaks_of_a_depth(text: &str, beside_a_size: bool) -> bool {
     let upper = text.to_uppercase();
     let bare: String = upper
         .chars()
@@ -40,12 +58,14 @@ pub fn speaks_of_a_depth(text: &str) -> bool {
         BESIDE.contains(w) && (words.len() == 1 || bare.contains(|c: char| c.is_ascii_digit()))
     };
     let begins = |w: &&str| BEGIN.iter().any(|b| w.starts_with(b));
-    upper.contains(SIGNS) || words.iter().any(|w| begins(w) || beside(w)) || says_not_through(text)
+    upper.contains(SIGNS)
+        || words.iter().any(|w| begins(w) || beside(w))
+        || says_not_through(text, beside_a_size)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::speaks_of_a_depth;
+    use super::{says_not_through, speaks_of_a_depth};
 
     #[test]
     fn a_depth_is_heard_in_any_way_of_writing_it() {
@@ -73,7 +93,7 @@ mod tests {
             "\u{2334}\u{d8}11",
             "12 TIEF",
         ] {
-            assert!(speaks_of_a_depth(text), "{text}");
+            assert!(speaks_of_a_depth(text, false), "{text}");
         }
         for text in [
             "DEEP GROOVE BEARING",
@@ -86,7 +106,26 @@ mod tests {
             "DEEPLY 3",
             "",
         ] {
-            assert!(!speaks_of_a_depth(text), "{text}");
+            assert!(!speaks_of_a_depth(text, false), "{text}");
+        }
+    }
+
+    /// Each with whether it says so in a note, and beside a size.
+    #[test]
+    fn what_not_is_about() {
+        for (text, note, beside) in [
+            ("DO NOT DRILL .50 THRU", true, true),
+            ("DO NOT DRILL 0,5 THRU", true, true),
+            ("DO NOT DRILL 12. THRU", true, true),
+            ("BORE NOT, THRU", false, true),
+            ("DO NOT DRILL, THRU", false, true),
+            ("NOT REAMED, THRU", false, true),
+            ("THRU, NOT REAMED", false, false),
+            ("DO NOT REAM. DRILL THRU", false, false),
+            ("KNOT, THRU", false, false),
+        ] {
+            assert_eq!(says_not_through(text, false), note, "{text} in a note");
+            assert_eq!(says_not_through(text, true), beside, "{text} at a size");
         }
     }
 }

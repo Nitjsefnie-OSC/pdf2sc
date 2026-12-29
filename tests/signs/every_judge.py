@@ -166,6 +166,8 @@ def is_right(c, shown):
     if c["part"] != "usual" and c["sizes"][0] == "40":
         if c["sign"].startswith("word-") or c["sign"] in ("common-zone", "datum-freedom"):  # words of their own: a lost space is no fault
             return "".join(parts).replace("]", "") in {"40", *(t for own_ in own for t in (f"40{own_}", f"{own_}40"))}
+        if c["sign"].startswith("circled-") and "".join(parts) in {f"40{t}" for t in own if t and not t.isalnum()}:
+            return True  # 40Ⓕ without its space says the same
         return "40" in parts and all(p == "40" or p in own or any(answers.same(p, t, False) for t in own) for p in parts) and parts.count("40") == 1
     if c["part"] != "usual":
         return "".join(parts) == even(normal(c["sizes"][0]))

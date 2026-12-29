@@ -192,7 +192,9 @@ def in_row(c, text):
         if ch == " ":
             room += 0.45
             continue
-        if ch == "@" and c["sign"]:
+        if ch == "@" and not c["sign"]:  # it only says which cell: a number alone
+            continue
+        if ch == "@":
             shape = (faces.set_in(c["by"], c["glyph"]) if c["glyph"] else faces.widened(signs.strokes(c["sign"], 0), 0.05)) if font else signs.strokes(c["sign"], c["way"])
         else:
             shape = faces.set_in("plain", PLAIN.get(ch, ch)) if font and faces.font("plain").has(PLAIN.get(ch, ch)) else faces.widened(letter(ch, c), 0.05) if font else letter(ch, c)

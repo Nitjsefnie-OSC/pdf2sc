@@ -30,12 +30,7 @@ python3 tests/signs/sheets.py                                                   
 
 Python and Node are needed, nothing else. The first run downloads the fonts, 4 MB at most for each. Pictures are made when the tests run and are not kept.
 
-**The tests are not in the CI yet.** These steps would go into `ci.yml`, in the job `open` after the page and the example `sizes` are built, and the last one with `--large` into a workflow that runs once a day:
-
-```yaml
-- run: python3 tests/signs/test_signs.py
-- run: python3 tests/signs/run.py "$RUNNER_TEMP/page" target/release/examples/sizes
-```
+**The tests are not in the CI yet.** The lines for it are [below](#into-the-ci-later).
 
 ## The doors
 
@@ -117,6 +112,51 @@ A finish, a weld, a material and the like only have to do no harm ([what counts]
 
 [known-every.json](known-every.json) has the faults of today under their causes, one line for each sign; the tool writes it.
 
+## The scanner fuzz
+
+A sign, alone, beside 40 or in its usual text, or a number with a point or a comma goes through 1 to 4 kinds of damage ([#311](https://github.com/mkinney/pdf2sc/issues/311)). One seed number gives all of it, so `48213` is always the same picture, and `48213[fold 0.25, jpeg 0.5]` is the same sign with only these two damages.
+
+```sh
+python3 tests/signs/test_fuzz.py                                              # the seeds, the damages and the judge, without a reader
+python3 tests/signs/fuzz.py target/web-page                                   # seeds 1 to 600 against known-fuzz.json, about 15 s
+python3 tests/signs/fuzz.py target/web-page --new 5000                        # new seeds: each find with its seed and its smallest damage
+python3 tests/signs/fuzz.py target/web-page --case "211[streaks 0.1]"         # one case again; its picture is target/signs/case.png
+python3 tests/signs/fuzz_table.py target/web-page                             # up to which strength each sign is known, some minutes
+python3 tests/signs/fuzz_look.py target/web-page                              # target/signs/fuzz-1.pdf and fuzz-2.pdf to look at
+```
+
+- **24 kinds of damage** in [damage.py](damage.py): the scanner (dots, turned, book spine, stretched, lost lines, streaks, gray paper, black border), a copy of a copy (grown, thinned, broken, holes filled, bad threshold, specks, back side), the paper (fold, stain, stamp, table line, blueprint, faded) and the file (JPEG, fax, halftone). Each has a strength from 0 to 1.
+- **right, not known, or WRONG.** Another sign, letter or number without a mark is WRONG at every strength.
+- **What a person can still read** was set by eye on a sheet of samples (`fuzz_look.py --kinds`), one limit for each kind. The strengths of a chain, each divided by its limit, are added; above 1 nobody can be sure, and "not known" is then the right answer. Signs with small parts (the letter in a circle, the point) reach it at two thirds. It is a judgement of one look, not a measurement.
+- **The smallest damage.** For each WRONG case the tool leaves out kinds and halves strengths as long as the answer stays WRONG. `[]` means that the clean sign is WRONG already.
+
+[known-fuzz.json](known-fuzz.json) has the faults of the fixed seeds by their cause: what it is, the smallest damage, what is read then, and what is read with all the damage. The run is red when one of them changes, also when it gets better: then `--write`.
+
+## Into the CI, later
+
+None of these tests is in the CI yet. For each pull request, about half a minute, in the job `open` after the page and the example `sizes` are built:
+
+```yaml
+- run: python3 tests/signs/test_signs.py
+- run: python3 tests/signs/test_finish.py
+- run: python3 tests/signs/test_every.py
+- run: python3 tests/signs/test_fuzz.py
+- run: python3 tests/signs/run.py "$RUNNER_TEMP/page" target/release/examples/sizes
+- run: python3 tests/signs/finish.py "$RUNNER_TEMP/page" target/release/examples/sizes
+- run: python3 tests/signs/every_sign.py "$RUNNER_TEMP/page" target/release/examples/sizes
+- run: python3 tests/signs/fuzz.py "$RUNNER_TEMP/page"
+```
+
+Once a day, in a workflow of its own:
+
+```yaml
+- run: python3 tests/signs/run.py "$RUNNER_TEMP/page" target/release/examples/sizes --large
+- run: python3 tests/signs/every_sign.py "$RUNNER_TEMP/page" target/release/examples/sizes --all
+- run: python3 tests/signs/fuzz.py "$RUNNER_TEMP/page" --new 5000
+```
+
+The run with new seeds prints its finds and is never red: a find is a case to look at, not a change.
+
 ## The sources of the list
 
 Each row names the document, its year, and the paragraph, table, figure or page. No figure and no sentence of these documents is copied; the shapes are our own strokes.
@@ -153,3 +193,5 @@ Each row names the document, its year, and the paragraph, table, figure or page.
 | [every_sign.py](every_sign.py), [every_cases.py](every_cases.py), [usual.py](usual.py), [every_page.py](every_page.py) | all signs: the run, by that of finish.py; the cases; their usual texts; their sheets |
 | [every_judge.py](every_judge.py), [every_known.py](every_known.py), [test_every.py](test_every.py) | their judge; the causes; the checks |
 | [finish.txt](finish.txt), [finish_look.py](finish_look.py), [test_finish.py](test_finish.py) | three more shapes; the sheets to look at; the checks |
+| [fuzz.py](fuzz.py), [damage.py](damage.py) | the scanner fuzz: seeds, judge, smallest damage; the kinds of damage |
+| [fuzz_table.py](fuzz_table.py), [fuzz_look.py](fuzz_look.py), [test_fuzz.py](test_fuzz.py) | how strong a damage each sign stands; the books to look at; the checks |

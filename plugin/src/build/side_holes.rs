@@ -251,7 +251,7 @@ fn find(views: &[View], groups: &[Group], sizes: &Sizes, scale: Option<f64>) -> 
             Thread::Open(rule, word) if !on_circle && points_to_dashed(&ctx, &note.points) => {
                 return Err(stop(rule, &format!("{word}, {name}")));
             }
-            Thread::Open(..) => continue,
+            Thread::Open(..) | Thread::NoDrill(..) => continue,
             Thread::Hole(tap) => tap,
         };
         let range = shown_as(tap);

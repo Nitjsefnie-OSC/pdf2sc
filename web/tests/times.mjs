@@ -125,6 +125,38 @@ for (const tip of [0, 2, 5]) asks(leading(outline(sheet("10x 60", [], L), [[0, 0
 for (const r of [0, 3]) asks(shape(sheet("10x 60", [], L), [[-10, 0], [70, 0], [-10, 10], [70, 10], [0, r], [0, 10 - r], [60, r], [60, 10 - r]], [X, 260]), 10, `long sides that run on, corners of ${r}`);
 asks(shape(sheet("10x 60", [], L), [[-10, 0], [70, 0], [-10, 10], [70, 10], [0, -5], [0, 15], [60, -5], [60, 15]], [X, 260]), 10, "four lines that cross");
 
+// The same shapes as filled ones without an outline (#88), also with the dimension line inside.
+const full = (c, points, move) => {
+  c.fills.push(points.map(([x, y]) => [x * K + move[0], move[1] - y * K]));
+  return c;
+};
+const box = (long, wide) => [[0, 0], [long, 0], [long, wide], [0, wide]];
+for (const y of [260, 300 + 5 * K]) asks(full(sheet("10x 60", [], L), box(60, 10), [X, y]), 10, `a filled pocket at ${y}`);
+asks(full(sheet("80x 60", [], L), box(60, 80), [X, 290]), 80, "a filled pocket that is longer the other way");
+for (const y of [340, 304]) asks(full(sheet("10x 60", [], L), notched(10, 0).map(([a, b]) => [a, b]), [X, y + 70 * K]), 10, `a notch in a filled plate at ${y}`);
+sure(full(sheet("10x 60", [], L), box(60, 55), [X, 330 + 55 * K]), 10, "a filled part");
+sure(full(sheet("10x 60", [], L), box(60, 12), [X, 260]), 10, "a filled pocket of another width");
+
+// What nobody looks into, a picture of the view, can hold a slot of 60 x 10. A small one, or one beside the dimension, cannot.
+{
+  const under = (count, ...opaque) => ({ ...sheet(`${count}x 60`, [], L), opaque: opaque.map(([x, y, w, h]) => [X + x * K, 320 + y * K, X + (x + w) * K, 320 + (y + h) * K]) });
+  asks(under(10, [-20, 0, 120, 70]), 10, "a picture of the view");
+  asks(under(10, [0, 0, 60, 10]), 10, "a picture of the slot alone");
+  sure(under(10, [0, 0, 60, 8]), 10, "a picture that is too low for it");
+  sure(under(10, [0, 0, 40, 30]), 10, "a picture that ends before the dimension does");
+  sure(under(10, [70, 0, 50, 50], [-60, 0, 50, 50]), 10, "pictures beside the dimension");
+}
+
+// A hidden notch of 30 x 6 in single strokes of 2 with gaps of 1, its dimension line in it (#88). The arrow touches a stroke that ends
+// at both sides in the air, as a leading line does.
+for (const middle of [1.2, 2, 3, 4, 4.5]) for (const turn of [false, true]) {
+  const c = sheet("6x 60", [], L);
+  const at = (x, y) => [X + x * K, 300 + (turn ? -1 : 1) * (y - middle) * K];
+  for (let x = 0; x < 60; x += 3) c.lines.push([at(x, 6), at(Math.min(x + 2, 60), 6), false]);
+  for (const x of [0, 60]) for (let y = 0; y < 6; y += 3) c.lines.push([at(x, y), at(x, y + 2), false]);
+  asks(c, 6, `a hidden notch in strokes, its dimension line ${middle} deep in it`);
+}
+
 // Not such a shape: the whole edge of the part, with the lines that lead to the dimension line, whatever their length.
 for (let far = 3; far <= 25; far += 1) for (const gap of [0, 1]) for (const n of [2, 4, 8, 12]) {
   // Exactly as far away as the count says, or with leading lines of exactly this length, the page asks.

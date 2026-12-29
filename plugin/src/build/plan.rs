@@ -236,8 +236,10 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         None => {
             assumed.extend(level(&mut views, &all));
             across(&views, groups, &mut all.used);
+            let lacks = |why| with_lack(why, file, turn, &views, &all, None);
             (side_found, sizes) =
-                side_holes::place(&mut views, groups, &all, first, by, &mut assumed)?;
+                side_holes::place(&mut views, groups, &all, first, by, &mut assumed)
+                    .map_err(lacks)?;
             let p = (views.as_mut_slice(), groups);
             let h = (sizes.as_slice(), side_found.holes.as_slice());
             let made = prism(p, h, first, hatched, &edges, all.thick.as_ref());
@@ -287,7 +289,9 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     });
     let unit = d.unit.unwrap_or(Unit::Mm);
     assumed.extend(otherwise.iter().map(|o| o.told(unit)));
-    let taps = sizes.iter().filter_map(|s| Some((s.size, s.tap.clone()?)));
+    // A hole that was measured is a size of its own, and no note (no_drill.rs).
+    let noted = sizes.iter().filter(|s| !s.measured);
+    let taps = noted.filter_map(|s| Some((s.size, s.tap.clone()?)));
     let mut sheet = Sheet::new(groups, views, &sizes, side, section);
     sheet.with_side_holes(&side_found.holes, &sizes);
     let thick = all.thick.iter().map(|s| Marked::Thick(s.size, s.value));

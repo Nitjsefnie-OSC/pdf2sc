@@ -6,6 +6,7 @@
 use super::alike::{by_typ, can_be_for, in_two_widths, typical};
 use super::given::{Note, Sizes};
 use super::look_thread::{EITHER, shown_as, with_size};
+use super::no_drill::{measured_drill, without_drill};
 use super::page::{Arc, P, View, circle, dist, near};
 use super::threads::{Tap, Thread};
 use super::{Given, Res, stop};
@@ -142,6 +143,16 @@ pub(super) fn fitting(open: &[Open], want: &Wanted, scale: Option<f64>) -> Vec<u
     (0..open.len()).filter(|i| fits(&open[*i])).collect()
 }
 
+/// The holes that a note about a thread is for.
+fn wanted(note: &Note, tap: &Tap) -> Wanted {
+    Wanted {
+        whole: true,
+        count: note.count,
+        typical: tap.typical,
+        radius: shown_as(tap),
+    }
+}
+
 /// The hole of a note about a thread, before it has a place.
 pub fn tapped(note: &Note, tap: &Tap) -> Given {
     Given {
@@ -250,6 +261,12 @@ pub(super) fn placed_without(
     }
     for note in sizes.threads.iter().filter(|n| !skip.contains(&n.size)) {
         in_pieces(views, &open, note, &out, scale)?;
+        if let Thread::NoDrill(tap) = &note.thread
+            && let Some(text) = measured_drill(views, note, tap, &mut out)
+        {
+            told.push(text);
+            continue;
+        }
         // A thread at holes that have their size, or on a part without holes, stays a note.
         if !open.iter().any(|o| o.whole) {
             continue;
@@ -258,6 +275,13 @@ pub(super) fn placed_without(
         let tap = match &note.thread {
             Thread::Outside => continue,
             Thread::Open(rule, word) => return Err(stop(rule, &format!("{word}, {name}"))),
+            Thread::NoDrill(tap) => {
+                let its = fitting(&open, &wanted(note, tap), scale);
+                let alone = its.len() == 1 && with_size(&out, note, tap).is_none();
+                let one = its.first().filter(|_| alone).map(|i| &open[*i]);
+                let one = one.map(|o| (o.view, o.middles[0], o.radius));
+                return Err(without_drill(views, note, tap, one, scale));
+            }
             Thread::Hole(tap) => tap,
         };
         if !note.confirmed {
@@ -265,13 +289,7 @@ pub(super) fn placed_without(
         }
         let mut hole = tapped(note, tap);
         hole.noted = sizes.noted;
-        let want = Wanted {
-            whole: true,
-            count: note.count,
-            typical: tap.typical,
-            radius: shown_as(tap),
-        };
-        let found = fitting(&open, &want, scale);
+        let found = fitting(&open, &wanted(note, tap), scale);
         if let Some(s) = with_size(&out, note, tap) {
             if found.is_empty() {
                 continue; // The note is the one of that hole.

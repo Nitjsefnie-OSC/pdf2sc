@@ -42,8 +42,21 @@ export function frame(near, r) {
   const above = flat.map(([a]) => a[1]).filter((y) => y > v + 0.3 * em && y < r.y + 1.9 * em).sort((a, b) => a - b)[0];
   const below = flat.map(([a]) => a[1]).filter((y) => y < r.y + 0.05 * em && y > r.y - 1.1 * em).sort((a, b) => b - a)[0];
   if (above === undefined || below === undefined) return null;
-  // The posts end at both lines. From the cell of this text to both sides, as far as both lines go on.
-  const wide = near.in(boxOf([r.corner(r.x0 - 12 * em, below), r.corner(r.x1 + 12 * em, above)])).filter((s) => s.line).map(({ line }) => [r.local(line[0]), r.local(line[1])]);
+  // The posts end at both lines. From the cell of this text to both sides, as far as both lines go on: a wider part of the page
+  // is looked at until it has no more of them.
+  let found = null;
+  for (let reach = 12 * em, more = true; more; reach *= 2) {
+    const next = postsOf(near, r, below, above, reach);
+    more = next !== null && next.length > (found?.length ?? 0);
+    found = next ?? found;
+  }
+  return found && { cells: found.length - 1, posts: found, x0: found[0], x1: found.at(-1), low: below, high: above };
+}
+
+// The upright lines between two level ones that belong to the cell of this text and to those beside it, or null.
+function postsOf(near, r, below, above, reach) {
+  const em = r.size;
+  const wide = near.in(boxOf([r.corner(r.x0 - reach, below), r.corner(r.x1 + reach, above)])).filter((s) => s.line).map(({ line }) => [r.local(line[0]), r.local(line[1])]);
   const steep = wide.filter(([a, b]) => Math.abs(a[0] - b[0]) < 0.3 && Math.abs(Math.min(a[1], b[1]) - below) < 0.6 && Math.abs(Math.max(a[1], b[1]) - above) < 0.6).map(([a]) => a[0]).sort((a, b) => a - b);
   const all = steep.filter((x, i) => i === 0 || x - steep[i - 1] > 1);
   const drawn = (y, u0, u1) => wide.some(([a, b]) => Math.abs(a[1] - y) < 0.3 && Math.abs(b[1] - y) < 0.3 && Math.min(a[0], b[0]) < u0 + 1 && Math.max(a[0], b[0]) > u1 - 1);
@@ -52,6 +65,5 @@ export function frame(near, r) {
   if (i < 0 || k < 0 || k <= i || !joined(all[i], all[k])) return null;
   while (i > 0 && joined(all[i - 1], all[i])) i -= 1;
   while (k < all.length - 1 && joined(all[k], all[k + 1])) k += 1;
-  const posts = all.slice(i, k + 1);
-  return { cells: posts.length - 1, posts, x0: posts[0], x1: posts.at(-1), low: below, high: above };
+  return all.slice(i, k + 1);
 }

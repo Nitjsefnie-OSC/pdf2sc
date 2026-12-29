@@ -3,10 +3,12 @@
 //! Provenance: original code, the same rules as tools/roundtrip/rebuild.py of this repository.
 
 use super::all_through::floor_against;
+use super::angles::{Angles, apart_round};
 use super::chamfers::Edge;
 use super::corners::{Side, Spot};
 use super::diameters::Diameters;
 use super::follows::on_a_turned_part;
+use super::letters::LETTERS;
 use super::lost::{no_flat_cone, no_short_edge, stops};
 use super::num::Num;
 use super::page::{Group, Line, Role, TOUCH, View, dist, near};
@@ -74,7 +76,7 @@ pub fn aslant((a, b): &Line) -> bool {
     near((a[0] - b[0]).abs(), (a[1] - b[1]).abs(), 0.25)
 }
 
-/// How many slanted lines of a section does this view have?
+/// How many slanted lines of a section does this view have? Those of letters are none (letters.rs).
 pub fn hatching(groups: &[Group], side: &View) -> usize {
     let slanted = |(a, b): &Line| {
         aslant(&(*a, *b))
@@ -83,7 +85,7 @@ pub fn hatching(groups: &[Group], side: &View) -> usize {
             && side.holds(b)
             && !side.lines.contains(&(*a, *b))
     };
-    let whole = groups.iter().filter(|g| !g.dash);
+    let whole = groups.iter().filter(|g| !g.dash && g.width != LETTERS);
     let lines = whole.flat_map(|g| &g.lines);
     lines.filter(|l| slanted(l)).count()
 }
@@ -159,7 +161,7 @@ pub fn turned(
     all_views: &[View],
     at: usize,
     sizes: &[Given],
-    chamfers: &[Edge],
+    (chamfers, angles): (&[Edge], &Angles),
 ) -> Res<Draft> {
     let (side, alone) = (&all_views[at], all_views.len() == 1);
     let middle = (side.y0 + side.y1) / 2.0;
@@ -227,6 +229,7 @@ pub fn turned(
     let mut bore: Vec<Vec<[Num; 2]>> = Vec::new();
     let mut rings: Vec<Vec<[Num; 2]>> = Vec::new();
     let mut ends_open = [false, false];
+    let mut edges = Vec::new();
     for (n, pair) in stops.windows(2).enumerate() {
         let (low, high) = (pair[0], pair[1]);
         let at = (low + high) / 2.0;
@@ -258,6 +261,8 @@ pub fn turned(
         for (_, (a, b)) in &rims {
             radii.push([along(*a, *b, &from)?, along(*a, *b, &to)?]);
         }
+        let far = radii.iter().map(|[a, b]| (a.value + b.value) / 2.0);
+        edges.push(([low, high], far.collect()));
         let Some([first, last]) = radii.pop() else {
             continue;
         };
@@ -314,8 +319,12 @@ pub fn turned(
             return Err(stop("a depth that no hole of the part has", &about));
         }
     }
+    let radius = |a, b, at: &Num| along(a, b, at).ok();
+    let truth = |_, l| apart_round(&solver, middle, &radius, l);
+    let compared = angles.agree(views, sizes, &truth)?;
     let mut draft = Draft::new("turned part");
-    draft.not = not;
+    (draft.not, draft.along) = (not, edges);
+    draft.not.extend(compared);
     if let (Some(s), Some(told)) = (unseen, taken.flatten()) {
         draft.takes(s.noted, told);
     }

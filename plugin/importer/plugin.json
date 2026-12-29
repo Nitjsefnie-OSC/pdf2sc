@@ -3,7 +3,7 @@
   "name": "pdf2sc",
   "version": "0.1.0",
   "description": "Opens a PDF drawing as a new design: the part from its sizes, and the drawing itself, hidden. You type what it does not say, such as a thickness. It also opens sizes saved by the pdf2sc web page. It reads only the file that you open.",
-  "min_host_version": "0.75.0",
+  "min_host_version": "0.76.0",
   "capabilities": ["formats@0.2", "evaluate@0.2"],
   "runtime": {
     "module": "pdf2sc-open.wasm",

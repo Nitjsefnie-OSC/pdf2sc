@@ -108,6 +108,18 @@ assert.deepEqual(names({ ...line(40), doubtful: true, confirmed: false, correcte
 assert.deepEqual(names({ ...line(40), text: "4" }), ["differs"], "a file whose text and value are not the same number");
 assert.match(compare(line(48), drawing).text, /measure 40 mm\. That does not fit 48\./);
 assert.match(compare(line(40), { ...drawing, scale: null }).text, /scale is not set/);
+// 2.55 beside 2.500 can be the slip of a hand or a wrong number: the page does not say that it fits (#148).
+const typed = (points, text, on = drawing) => compare({ ...d("length", points, Number(text)), text }, on);
+const small = [[0, 0], [0, 7.65]]; // 2.55 mm
+assert.equal(agrees(d("length", small, 2.5), drawing), true, "still no flag");
+const near255 = typed(small, "2.500");
+assert.match(near255.text, /measure 2\.55 mm\. That is near 2\.5 mm, but not the same: compare the number/);
+assert.ok(!near255.good && !near255.bad);
+for (const text of ["2.55", "2.6", "2.560"]) assert.match(typed(small, text).text, /That fits\.$/, text);
+assert.match(typed([[0, 0], [0, 120.9]], "40").text, /That fits\.$/, "40 is 39.5 to 40.5");
+assert.match(typed([[0, 0], [0, 120.9]], "40.0").text, /That is near 40 mm/);
+assert.match(compare({ ...d("length", small, 2.5), text: "2 1/2" }, drawing).text, /That is near 2\.5 mm/, "a fraction is exact");
+assert.match(compare({ ...d("length", small, 2.5), text: "2,500" }, drawing).text, /That is near 2\.5 mm/);
 assert.equal(showValue({ ...d("diameter", [], 9), text: "9" }), "Ø9 mm");
 assert.equal(showValue({ ...d("length", [], 3.4375), text: "3 7/16", unit: "inch" }), "3 7/16 (3.4375 inch)");
 

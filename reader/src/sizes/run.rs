@@ -9,6 +9,7 @@ use super::level::{cut, zeros};
 use super::sign::{Sign, sign_in};
 use super::sign_beside::{Span, degree, first, has_round};
 use super::slanted::{slanted, stays_apart};
+use super::square::in_square;
 use super::stack::stack;
 use super::words::{is_number, lone_letters, sign_before};
 use crate::shapes::Point;
@@ -50,6 +51,8 @@ pub struct Run {
     pub from: Vec<usize>,
     /// Something is drawn before it that is not known.
     pub odd: bool,
+    /// That is only the drawn square bracket of a second unit (square.rs).
+    pub square: bool,
     pub frame: Option<Frame>,
     pub bracket: Option<Bracket>,
     /// Two limits that stand above each other behind it, and how high it is without them.
@@ -90,6 +93,7 @@ impl Run {
             high: 0.0,
             from: Vec::new(),
             odd: false,
+            square: false,
             frame: None,
             bracket: None,
             limits: None,
@@ -340,6 +344,7 @@ pub fn runs_of(ground: &mut Ground) -> Vec<Run> {
         if r.pair.is_some() && !r.text.starts_with('Ø') {
             first(ground, r, &spans);
         }
+        r.square = r.odd && in_square(ground, r);
         r.frame = frame(ground, r);
         r.bracket = ring(r, ground);
     }

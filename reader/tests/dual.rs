@@ -59,6 +59,41 @@ fn the_number_that_was_there_first_is_taken_in_each_form() {
     }
 }
 
+/// A square bracket on each side of a number, drawn as three lines each.
+fn drawn_brackets(number: &str, x: f64, y: f64) -> String {
+    let long = |c: char| if c == '.' { 2.78 } else { 5.56 };
+    let end = x + number.chars().map(long).sum::<f64>();
+    let half = |at: f64, way: f64| {
+        let (low, high, to) = (y - 2.5, y + 10.0, at + 3.0 * way);
+        format!(
+            "{at} {low} m {at} {high} l S\n{at} {low} m {to} {low} l S\n{at} {high} m {to} {high} l S\n"
+        )
+    };
+    half(x - 2.5, 1.0) + &half(end + 2.5, -1.0)
+}
+
+/// The inches above, the mm below them in brackets that are lines and no letters: these are not "something before the number".
+#[test]
+fn a_bracket_that_is_drawn_is_no_unknown_sign() {
+    let mut brackets = String::new();
+    for (i, ([mm, inch], long)) in MM.iter().zip([120.0, 70.0, 30.0]).enumerate() {
+        let x = 60.0 + long - 2.5 * inch.len() as f64;
+        brackets += &drawn_brackets(mm, x, 353.0 - 80.0 * i as f64);
+    }
+    let all = in_form("{i}|{m}", &brackets);
+    assert_eq!((all.unit, all.sizes.len()), (Some(Unit::Mm), 3), "{all:#?}");
+    assert!(all.sizes.iter().all(|s| s.sure()), "{all:#?}");
+}
+
+/// Such brackets without a number in the other unit beside them say nothing that is known: it still asks.
+#[test]
+fn a_number_alone_in_drawn_brackets_asks() {
+    let more = length("40", 340.0, 100.0, 80.0) + &drawn_brackets("40", 375.0, 103.0);
+    let all = common::drawn::read(&more);
+    assert!(one(&all, "40").doubts.contains(&Doubt::OddSign), "{all:#?}");
+    common::drawn::others_are_sure(&all);
+}
+
 /// The brackets hold the inches, and nothing speaks against it: that needs no word.
 #[test]
 fn a_sheet_that_says_it_itself_is_not_told() {

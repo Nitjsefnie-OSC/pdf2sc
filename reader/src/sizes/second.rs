@@ -280,6 +280,8 @@ pub fn second_units(
                 both: both_of(&items[i], &items[k]),
             });
             let main = &mut items[main];
+            // The other number says what the bracket before this one is.
+            main.run.odd &= !main.run.square;
             if unit.is_none() {
                 main.main.unit.get_or_insert(own);
             }

@@ -71,6 +71,7 @@ mod sign;
 mod sign_beside;
 mod slanted;
 mod speaks;
+mod square;
 mod stack;
 mod statement;
 mod stepped;

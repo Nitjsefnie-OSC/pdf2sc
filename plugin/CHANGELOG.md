@@ -9,6 +9,7 @@ The part of a version is also the text of its release. Before a version is tagge
 - Builds a plate that is drawn from one side only, when you type its thickness on the web page or in SolidCraft ([#148](https://github.com/mkinney/pdf2sc/issues/148)). Its holes go through, and each one without a depth is a point to check.
 - Repaired: a hole that is deeper than the part is thick was built as one that goes through, without a word, when no dashed line showed its floor. Now there is no part, and both numbers are named.
 - Repaired: a thin three-cornered bar was built as a full square bar, without a word ([#78](https://github.com/mkinney/pdf2sc/issues/78)). A side that no view shows is a question now, so a plain plate in two views is refused too: it needs a third view, a step or a hole that goes through.
+- Opens a full sheet in less than half of the time, and finds the same part ([#288](https://github.com/mkinney/pdf2sc/issues/288)): "Build it" goes through the sheet once for both of its ways.
 - What is on the drawing is used, named, or a question, also small views, closed shapes and lines beside the views.
 - Works out what a shop sheet says without a number: `2X` at one of two equal places, `CENTERED`, the middle of a round at the outer end, a small round in several pieces, and a sheet without hidden lines. It says so under "Assumed".
 - Works out the outer round of a bent wall from the wall and the inner radius, when both rounds have one middle ([#108](https://github.com/mkinney/pdf2sc/issues/108)).

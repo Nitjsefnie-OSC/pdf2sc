@@ -2,6 +2,8 @@
 //! design with the part that its sizes make, and the sheet as a hidden picture; or without a part, the sheet with its lines.
 //! Provenance: original code; the interface is SolidCraft's (wit/plugin.wit).
 
+#[cfg(test)]
+mod all_outputs;
 mod answers;
 #[cfg(test)]
 mod answers_tests;
@@ -77,6 +79,8 @@ mod unit_tests;
 mod volume;
 mod without;
 mod words;
+#[cfg(test)]
+mod work_tests;
 
 use compare::{Host, compare};
 use design::{FIRST, More, design};

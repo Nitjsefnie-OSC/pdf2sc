@@ -9,6 +9,9 @@ use std::collections::HashSet;
 
 /// Strokes near one number: a place with more holds no brackets that could be told apart.
 const MOST: usize = 200;
+/// Letters: the height of the highest bracket around one number, and of one that is told all the same (#88).
+const USUAL: f64 = 2.8;
+const HIGHEST: f64 = 6.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Bracket {
@@ -16,7 +19,7 @@ pub enum Bracket {
     Both,
     /// Only one was found, or a curve like one.
     One,
-    /// Two stand a little away.
+    /// Two stand a little away, or are much higher than the number.
     Far,
 }
 
@@ -57,19 +60,20 @@ fn is_short(f: &[Point], most: f64) -> bool {
     })
 }
 
-/// What is drawn at this place as rows of points, in the axes of the run.
-fn strokes_in(ground: &Ground, r: &Run, area: super::geometry::Area) -> Vec<Stroke> {
+/// What is drawn at this place as rows of points, in the axes of the run. A bracket is up to `most` letters high.
+fn strokes_in(ground: &Ground, r: &Run, area: super::geometry::Area, most: f64) -> Vec<Stroke> {
     let em = r.size;
+    let more = most / USUAL;
     let mut out = Vec::new();
     for shape in ground.near.within(area) {
         let points = match shape {
             Shape::Line(i) => {
                 let [a, b] = ground.lines[i].ends;
-                (distance(a, b) < 2.6 * em).then(|| spots(r.local(a), r.local(b), em))
+                (distance(a, b) < 2.6 * more * em).then(|| spots(r.local(a), r.local(b), em))
             }
             Shape::Arc(i) => {
                 let arc = &ground.arcs[i];
-                (arc.sweep < 2.6 && arc.radius * arc.sweep < 4.0 * em)
+                (arc.sweep < 2.6 && arc.radius * arc.sweep < 4.0 * more * em)
                     .then(|| arc.points(24).iter().map(|p| r.local(*p)).collect())
             }
         };
@@ -84,7 +88,7 @@ fn strokes_in(ground: &Ground, r: &Run, area: super::geometry::Area) -> Vec<Stro
     // A bracket can also be a filled shape, as the outline of a letter. A larger shape is none.
     for i in ground.shapes.within(area) {
         let f = &ground.fills[i];
-        if f.len() > 4 && is_short(f, 9.0 * em) {
+        if f.len() > 4 && is_short(f, 9.0 * more * em) {
             let side =
                 |k: usize| spots(r.local(f[k]), r.local(f[(k + 1) % f.len()]), em).into_iter();
             out.push(Stroke {
@@ -123,11 +127,11 @@ fn joined(strokes: Vec<Stroke>, em: f64) -> Vec<Vec<Stroke>> {
 }
 
 /// Is this shape a bracket?
-fn bow(shape: &[Stroke], em: f64) -> Option<Bow> {
+fn bow(shape: &[Stroke], em: f64, most: f64) -> Option<Bow> {
     let points: Vec<Point> = shape.iter().flat_map(|s| s.points.clone()).collect();
     let [x0, y0, x1, y1] = box_of(&points);
     let (w, h) = (x1 - x0, y1 - y0);
-    if h < 0.6 * em || h > 2.8 * em || w < 0.05 * h || w > 0.45 * h {
+    if h < 0.6 * em || h > most * em || w < 0.05 * h || w > 0.45 * h {
         return None;
     }
     // Where it is at each height, from its foot to its head. A gap makes it something else.
@@ -187,16 +191,17 @@ fn free(ground: &Ground, r: &Run, b: &Bow) -> bool {
     })
 }
 
-/// The brackets up to `more` letters beside a run, on its row or on both rows of its limits.
-fn bows_in(ground: &Ground, r: &Run, more: f64) -> Vec<Bow> {
+/// The brackets up to `more` letters beside a run, on its row or on both rows of its limits, and up to `most` letters high.
+fn bows_in(ground: &Ground, r: &Run, more: f64, most: f64) -> Vec<Bow> {
     let em = r.size;
     let (u0, u1) = (r.x0 - more * em, r.x1 + more * em);
-    let low = r.y.min(r.low) - 0.5 * em;
-    let high = (r.y + 0.8 * em).max(r.high) + 0.5 * em;
-    let strokes = strokes_in(ground, r, r.area(u0, u1, low, high));
+    let rise = ((most - 1.8) / 2.0).max(0.5) * em;
+    let low = r.y.min(r.low) - rise;
+    let high = (r.y + 0.8 * em).max(r.high) + rise;
+    let strokes = strokes_in(ground, r, r.area(u0, u1, low, high), most);
     let shapes = joined(strokes, em).into_iter();
     shapes
-        .filter_map(|shape| bow(&shape, em))
+        .filter_map(|shape| bow(&shape, em, most))
         .filter(|b| b.x1 > u0 && b.x0 < u1 && free(ground, r, b))
         .collect()
 }
@@ -204,13 +209,28 @@ fn bows_in(ground: &Ground, r: &Run, more: f64) -> Vec<Bow> {
 /// Finds the brackets around the numbers before their signs are read: a line of a bracket is no part of a sign.
 pub fn set_aside<'a>(runs: impl Iterator<Item = &'a Run>, ground: &Ground) -> HashSet<Shape> {
     runs.filter(|r| r.has_digit())
-        .flat_map(|r| bows_in(ground, r, 2.8))
+        .flat_map(|r| bows_in(ground, r, 2.8, USUAL))
         .flat_map(|b| b.own)
         .filter_map(|own| match own {
             Own::Drawn(shape) => Some(shape),
             Own::Filled => None,
         })
         .collect()
+}
+
+fn alike(a: &Bow, b: &Bow, em: f64) -> bool {
+    (a.y0 - b.y0).abs() < 0.2 * em && (a.y1 - b.y1).abs() < 0.2 * em
+}
+
+/// Do two brackets of the same height, higher than those of one number, stand around this one?
+fn is_in_high(r: &Run, ground: &Ground) -> bool {
+    let em = r.size;
+    let row = r.y + 0.4 * em;
+    let mut all = bows_in(ground, r, 2.8, HIGHEST);
+    all.retain(|b| b.y0 < row && b.y1 > row);
+    let is_right = |b: &Bow| b.side > 0 && b.x0 > r.x1 - 0.5 * em;
+    let mut left = all.iter().filter(|a| a.side < 0 && a.x1 < r.x0 + 0.5 * em);
+    left.any(|a| all.iter().any(|b| is_right(b) && alike(a, b, em)))
 }
 
 pub fn ring(r: &Run, ground: &Ground) -> Option<Bracket> {
@@ -223,7 +243,7 @@ pub fn ring(r: &Run, ground: &Ground) -> Option<Bracket> {
     };
     let whole = [r.low, r.high];
     let in_it = |b: &Bow| (b.y0 + b.y1) / 2.0 > r.low && (b.y0 + b.y1) / 2.0 < r.high;
-    let mut all = bows_in(ground, r, 1.2);
+    let mut all = bows_in(ground, r, 1.2, USUAL);
     all.retain(|b| level(b, whole) || (r.stacked && in_it(b)));
     // The width of a letter is only roughly known, and a sign that is drawn has room around it.
     let left = (0..all.len())
@@ -242,10 +262,9 @@ pub fn ring(r: &Run, ground: &Ground) -> Option<Bracket> {
         let at = (all[i].x0 + all[i].x1) / 2.0;
         Some(i) != left && Some(i) != right && at > r.x0 && at < r.x1
     });
-    let alike = |a: &Bow, b: &Bow| (a.y0 - b.y0).abs() < 0.2 * em && (a.y1 - b.y1).abs() < 0.2 * em;
     if let (Some(a), Some(b), false) = (left, right, inside) {
         let (a, b) = (&all[a], &all[b]);
-        if alike(a, b) && (level(a, whole) || r.row.is_some_and(|row| level(a, row))) {
+        if alike(a, b, em) && (level(a, whole) || r.row.is_some_and(|row| level(a, row))) {
             return Some(Bracket::Both);
         }
     }
@@ -253,15 +272,18 @@ pub fn ring(r: &Run, ground: &Ground) -> Option<Bracket> {
         return Some(Bracket::One);
     }
     // Two of the same height that stand farther away, one on each side.
-    let mut wide = bows_in(ground, r, 2.8);
+    let mut wide = bows_in(ground, r, 2.8, USUAL);
     wide.retain(|b| level(b, whole));
     let a = wide
         .iter()
         .filter(|b| b.x1 < r.x0)
-        .max_by(|b, c| b.x1.total_cmp(&c.x1))?;
+        .max_by(|b, c| b.x1.total_cmp(&c.x1));
     let b = wide
         .iter()
         .filter(|b| b.x0 > r.x1)
-        .min_by(|b, c| b.x0.total_cmp(&c.x0))?;
-    (a.side < 0 && b.side > 0 && alike(a, b)).then_some(Bracket::Far)
+        .min_by(|b, c| b.x0.total_cmp(&c.x0));
+    let far = a
+        .zip(b)
+        .is_some_and(|(a, b)| a.side < 0 && b.side > 0 && alike(a, b, em));
+    (far || is_in_high(r, ground)).then_some(Bracket::Far)
 }

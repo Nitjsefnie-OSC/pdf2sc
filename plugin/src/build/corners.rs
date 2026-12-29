@@ -1,9 +1,9 @@
 //! The corners of an outline in true size: from the confirmed sizes, and where a round meets a line or
 //! another round from the round itself. In the paper's directions: to the right, and up.
-//! Provenance: original code, the same rules as tools/roundtrip/corners.py of this repository; plane geometry.
+//! Provenance: original code; plane geometry. The rules of tools/roundtrip/corners.py, and more for a round at a slanted edge.
 
 use super::lost::no_shared_place;
-use super::num::Num;
+use super::num::{Num, sizes_in};
 use super::outer::{Corner, Loop};
 use super::page::{Arc, P, dist, near};
 use super::places::{AGREE, Round, Solver, apart};
@@ -11,6 +11,9 @@ use super::sides::{runs, upward};
 use super::{Res, Stop, stop};
 
 pub type Spot = [Num; 2];
+
+/// mm: a place that was measured may lie so far beside the round that it is on. More is a question.
+const SLIP: f64 = 0.2;
 
 /// One side of an outline in true size.
 #[derive(Clone, Debug)]
@@ -75,6 +78,9 @@ impl Outline<'_> {
         }
         let p = self.corner(i).at;
         let (after, before) = (self.corner(i).arc, self.before(i).arc);
+        if let Some(at) = self.at_slanted(i)? {
+            return Ok(at);
+        }
         let mut at = self.spot(p);
         let sides = [
             (after, before, self.before(i).at),
@@ -96,18 +102,58 @@ impl Outline<'_> {
             };
             let (_, side) = self.solver.place(self.view, k, p[k])?;
             let side = side.times(upward(self.solver.views[self.view].role, k));
-            let beside = side.sub(&c[k]);
-            if r.value < beside.value.abs() {
-                return Err(off(&beside.sub(&r)));
-            }
-            let half = Num::root(&[(1.0, &r), (-1.0, &beside)]);
-            // The paper's y goes down, the true one up.
-            let right = p[1 - k] > arc.centre[1 - k];
-            let sign = if right == (k == 1) { 1.0 } else { -1.0 };
-            let far = c[1 - k].add(&half.times(sign));
+            let far = beside(&c, &r, k, &side, p[1 - k] > arc.centre[1 - k])?;
             at = Ok(if k == 0 { [side, far] } else { [far, side] });
         }
         at
+    }
+
+    /// A corner where a round meets a slanted line with a bend, when its two places are not both given: one is enough, and the
+    /// other follows from the round (#201). Measured apart, the two would lie beside it.
+    fn at_slanted(&self, i: usize) -> Res<Option<Spot>> {
+        let p = self.corner(i).at;
+        let (arc, q) = match (self.corner(i).arc, self.before(i).arc) {
+            (Some(arc), None) => (arc, self.before(i).at),
+            (None, Some(arc)) => (arc, self.corner(i + 1).at),
+            _ => return Ok(None),
+        };
+        if (0..2).any(|k| near(p[k], q[k], 0.1)) {
+            return Ok(None);
+        }
+        let place = |k: usize| -> Res<Num> {
+            let (_, at) = self.solver.place(self.view, k, p[k])?;
+            Ok(at.times(upward(self.solver.views[self.view].role, k)))
+        };
+        // Along this way a slip moves the corner least. When both are alike, one size may serve more corners.
+        let away = |k: usize| (p[k] - arc.centre[k]).abs();
+        let level = |k: usize| self.all.iter().filter(|c| near(c.at[k], p[k], 0.1)).count();
+        let best = usize::from(if near(away(0), away(1), 0.1) {
+            level(1) > level(0)
+        } else {
+            away(1) < away(0)
+        });
+        let (k, side, other) = match (place(best), place(1 - best)) {
+            (Ok(side), Ok(other)) => match (self.is_measured(&side), self.is_measured(&other)) {
+                (false, false) => return Ok(None),
+                (true, false) => (1 - best, other, Some(side)),
+                (_, true) => (best, side, Some(other)),
+            },
+            // What was measured for something else would move the other place by more than its own slip.
+            (Err(_), Ok(side)) if !self.is_measured(&side) => (1 - best, side, None),
+            (side, _) => (best, side?, None),
+        };
+        let (c, r) = self.round(&arc)?;
+        let far = beside(&c, &r, k, &side, p[1 - k] > arc.centre[1 - k])?;
+        if other.is_some_and(|other| !near(other.value, far.value, SLIP)) {
+            return Ok(None);
+        }
+        Ok(Some(if k == 0 { [side, far] } else { [far, side] }))
+    }
+
+    /// Whether a size that no text gives leads to this place.
+    fn is_measured(&self, at: &Num) -> bool {
+        let sizes = self.solver.sizes;
+        sizes_in(&at.text()).any(|i| sizes.iter().any(|s| s.size == i && s.measured))
     }
 
     /// A corner where a round runs without a bend into a slanted line or into another round: it follows from
@@ -194,6 +240,19 @@ impl Outline<'_> {
         }
         Ok(Some(at))
     }
+}
+
+/// Where the round with this middle and radius is at `side` along k: the place along the other way. `right`: beyond the
+/// middle on the page.
+fn beside(c: &Spot, r: &Num, k: usize, side: &Num, right: bool) -> Res<Num> {
+    let beside = side.sub(&c[k]);
+    if r.value < beside.value.abs() {
+        return Err(off(&beside.sub(r)));
+    }
+    let half = Num::root(&[(1.0, r), (-1.0, &beside)]);
+    // The paper's y goes down, the true one up.
+    let sign = if right == (k == 1) { 1.0 } else { -1.0 };
+    Ok(c[1 - k].add(&half.times(sign)))
 }
 
 /// Does the line from p, an end of the arc, to `far` go on without a bend?

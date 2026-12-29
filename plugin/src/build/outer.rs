@@ -1,6 +1,7 @@
 //! The outer loop of a view: the usual walk along the outer face of a plane graph.
 //! Provenance: original code, the same rules as tools/roundtrip/linework.py of this repository.
 
+use super::lost::no_short_edge;
 use super::page::{Arc, P, TOUCH, View, bounds, dist, near};
 use super::{Res, stop};
 use std::collections::BTreeSet;
@@ -110,6 +111,12 @@ pub fn split(view: &View) -> Pieces {
 
 fn open_outline(view: &View) -> super::Stop {
     stop("a view without a closed outline", view.called())
+}
+
+/// The outer loop of each view, when no drawn edge is too short to be in it.
+pub fn outer_loops(views: &[View]) -> Res<Vec<Loop>> {
+    views.iter().try_for_each(no_short_edge)?;
+    views.iter().map(outer_loop).collect()
 }
 
 /// The outer loop of a view.

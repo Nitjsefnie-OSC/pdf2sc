@@ -11,9 +11,8 @@ use super::explain::{Floor, explained, hidden_too, on_floor, shown};
 use super::floors::{depth_of, fits, taken_through};
 use super::follows::follow;
 use super::look_thread::threaded;
-use super::lost::no_short_edge;
 use super::num::Num;
-use super::outer::{Loop, outer_loop};
+use super::outer::{Loop, outer_loops};
 use super::page::{Arc, Group, P, View, dist};
 use super::places::{Round, Solver};
 use super::sheet::Section;
@@ -57,7 +56,6 @@ pub fn prism<'a>(
     if views.len() < 2 && (thick.is_none() || hatched.is_some()) {
         return Err(stop("only one view", ""));
     }
-    views.iter().try_for_each(no_short_edge)?;
     let mut solver = Solver::new(views, sizes)?;
     let edges = chamfers.edges.iter();
     edges.for_each(|c| c.step(&mut solver, &[0, 1]));
@@ -76,7 +74,7 @@ pub fn prism<'a>(
     }
     solver.solve()?;
     let bent = solver.bent(open, &mut rounds)?;
-    let loops = views.iter().map(outer_loop).collect::<Res<Vec<_>>>()?;
+    let loops = outer_loops(views)?;
     let follows = follow(&mut solver, &loops)?;
     // Two posts seen from two sides look like four: only a view of the third direction says which places
     // belong together.
@@ -129,14 +127,16 @@ pub fn prism<'a>(
     let faces = part.behind(&rounds, &mut floors, &mut script, &mut draft)?;
     let mut in_section = Vec::new();
     for v in 0..views.len() {
-        let mut windows = windows_of(&views[v], &part.loops[v])?;
+        let out = (&mut floors, &mut script, &mut draft);
+        let (plain, bitten) = part.bites(v, &rounds[v], out)?;
+        let mut windows = windows_of(&plain, &part.loops[v])?;
         // The plan of a rib is a closed loop as well, and the outlines have made it already.
         let step = |l: &_| shown(&part.solver, &part.loops, v, l);
         windows.retain(|w| {
             let plain = w.arcs.is_empty() && w.lines.iter().all(step);
             !(plain && stands_up(&part.solver, &part.loops, v, w))
         });
-        let mut used = part.loops[v].arcs();
+        let mut used = [part.loops[v].arcs(), bitten].concat();
         used.extend(windows.iter().flat_map(|w| w.arcs.iter().map(|a| a.id)));
         let mut lines: Vec<_> = windows.iter().flat_map(|w| w.lines.clone()).collect();
         // The edge of the face that a boss stands on goes on over the boss.

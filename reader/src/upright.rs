@@ -164,7 +164,8 @@ impl Page {
             }
         }
         self.fills.iter_mut().flatten().for_each(on);
-        for [left, top, right, bottom] in &mut self.blots {
+        let boxes = self.blots.iter_mut().chain(&mut self.opaque.0);
+        for [left, top, right, bottom] in boxes {
             let corners = [
                 [*left, *top],
                 [*right, *top],

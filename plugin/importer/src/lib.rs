@@ -28,6 +28,8 @@ mod formula;
 mod holes;
 #[cfg(test)]
 mod holes_tests;
+#[cfg(test)]
+mod in_line_tests;
 mod kept;
 mod mark;
 mod measured;

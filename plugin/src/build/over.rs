@@ -3,6 +3,7 @@
 //! Provenance: original code; the distances are those of our own drawings (tools/roundtrip/sheet.py).
 
 use super::look_thread::Threaded;
+use super::one_width::LOOSE;
 use super::page::{Arc, Group, Line, P, View, circle, dist, near, outlines};
 use super::turned::aslant;
 use super::{Given, Res};
@@ -87,6 +88,11 @@ pub fn passed_over(
 ) -> Res<Vec<String>> {
     let width = outlines(groups, sizes)?.width;
     let others = || groups.iter().filter(|g| !g.dash && g.width != width);
+    let what = if others().any(|g| g.width == LOOSE) {
+        "apart from its closed outlines"
+    } else {
+        "in another width than its edges"
+    };
     let mut out = Vec::new();
     for (i, v) in views.iter().enumerate() {
         let threads = || threads.iter().filter(|t| t.view == i);
@@ -120,7 +126,7 @@ pub fn passed_over(
             n => (format!("{n} lines"), "they are edges"),
         };
         out.push(format!(
-            "{many} inside of {}, in another width than its edges (if {if_so}, this is not the whole part)",
+            "{many} inside of {}, {what} (if {if_so}, this is not the whole part)",
             v.called()
         ));
     }

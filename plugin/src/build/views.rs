@@ -7,6 +7,7 @@ use super::drawn_holes::with_holes;
 use super::frame::{place, without_frame};
 use super::given::{Turn, groups};
 use super::heaps::{Heap, heaps, line_up, numbered};
+use super::one_width;
 use super::page::{Arc, Group, Line, MOST, P, bounds, dist, near, outlines};
 use super::pictures::is_picture;
 use super::scale::on_part;
@@ -37,6 +38,8 @@ pub struct Chosen {
     pub by_person: bool,
     shapes: Vec<Heap>,
     page: [f64; 4],
+    /// The width of a line does not say what is an edge (one_width.rs).
+    one_width: bool,
 }
 
 /// Where the sizes and the notes about threads are marked, before it is asked whether they can be used.
@@ -202,6 +205,8 @@ impl Chosen {
         let mut groups = groups(d, turn);
         let page = bounds(&[[0.0, 0.0], turn.at([d.page.width, d.page.height])]);
         let sizes = marks(file, turn);
+        // A picture has the outline alone, and its sizes stand at the edges themselves.
+        let one_width = !d.is_picture() && one_width::split(&mut groups, &sizes, page);
         with_holes(&mut groups, &sizes, page);
         let shapes = shapes(&groups, &sizes, page);
         let mut out = Chosen {
@@ -212,6 +217,7 @@ impl Chosen {
             by_person: !file.picked.is_empty(),
             shapes,
             page,
+            one_width,
         };
         if out.by_person {
             out.pick(file, &sizes)?;
@@ -327,6 +333,15 @@ impl Chosen {
     /// A refusal because of the views says which ones are on the sheet. With several parts on it nothing else is worth
     /// saying before the person has chosen one.
     pub fn question(&self, why: Stop) -> Stop {
+        let why = self.with_views(why);
+        if self.one_width {
+            one_width::told(why)
+        } else {
+            why
+        }
+    }
+
+    fn with_views(&self, why: Stop) -> Stop {
         let about_sheet = [
             "the sheet does not name its projection",
             "a drawing without a unit",

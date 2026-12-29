@@ -44,6 +44,7 @@ mod mouth_cuts;
 mod mouths;
 pub mod net;
 pub mod num;
+pub mod one_width;
 pub mod outer;
 pub mod over;
 pub mod own;

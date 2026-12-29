@@ -17,6 +17,7 @@ pub type Bounds = [f64; 4];
 pub const TOUCH: f64 = 0.6;
 /// More lines or arcs than this in the outlines are no simple part.
 pub const MOST: usize = 1500;
+pub const TOO_MANY: &str = "more lines than a simple part has";
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Arc {
@@ -248,7 +249,7 @@ pub fn outlines<'a>(groups: &'a [Group], sizes: &[Given]) -> Res<&'a Group> {
 pub fn views_of(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Res<(Vec<View>, Left)> {
     let outline = outlines(groups, sizes)?;
     if outline.lines.len() > MOST || outline.arcs.len() > MOST / 4 {
-        return Err(stop("more lines than a simple part has", ""));
+        return Err(stop(TOO_MANY, ""));
     }
     let (outline, gone) = without_frame(outline, groups, sizes, page);
     let mut left = Left {

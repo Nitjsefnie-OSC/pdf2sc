@@ -26,7 +26,7 @@ from judge import against, row_of, state, table  # noqa: E402
 from make import PARTS, STYLES, Luck, fits, looks, sheet_name, small_set, write  # noqa: E402
 from test_import import HOLES, LIST, MARK, MEASURE, Importer  # noqa: E402
 
-WORKERS = 4
+WORKERS = int(os.environ.get("WORKERS", "4"))
 KNOWN = ROOT / "tests/sheets/known.json"
 # Which projection each part has in the style "angle", and whether the symbol for it is there: all four are in the test.
 # The step without the symbol is not its own mirror image, so a projection that is guessed in silence gives a wrong part there.
@@ -58,7 +58,7 @@ def one(host, path, names_unit):
         refused = re.search(r"pdf2sc does not support [^:]*: ([^\\\"]+)", str(why))
         if not refused:
             raise
-        return "question", f"Not opened: {refused[1]}"
+        return "asked" if "must_ask" in truth else "question", f"Not opened: {refused[1]}"
     report = reply["loss_report"]
     marks = [p["name"] for p in listed["parameters"] if p["comment"].startswith(MARK)]
     now = state(measured, holes, truth, marks, reply.get("errors"), names_unit)
@@ -90,14 +90,15 @@ def run(package, scratch, cli, jobs):
 
     def tried(job):
         part, style, seed = job
-        path, host = write(scratch / "sheets", part, style, seed), hosts.get()
+        path, host = painters.submit(write, scratch / "sheets", part, style, seed).result(), hosts.get()
         try:
             return one(host, path, looks(style, Luck(sheet_name(part, style, seed)))["names_unit"])
         finally:
             hosts.put(host)
             path.unlink()  # 4 MB for a picture; the same command makes it again
 
-    with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
+    # An old scan takes some seconds to paint, so that is done in processes of its own.
+    with concurrent.futures.ProcessPoolExecutor(WORKERS) as painters, concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         return dict(zip(jobs, pool.map(tried, jobs)))
 
 

@@ -63,5 +63,10 @@
  "*/scan": {"is": "question", "why": "Not opened: the page is a scan or a photo, and only a PDF that a CAD program saved can be opened so far"},
  "*/lines": {"is": "question", "why": "No text at the sizes: the numbers are drawn as lines, and the importer reads only text"},
  "flange/*": {"is": "question", "why": "No part: a round was not found where its size is marked. It is the bolt circle, which stands there as a centre line. Where the dashes stand as single lines, the report says that it is not clear where one size belongs. Without its size the report says that the size of one circle was not found"},
+ "*/written": {"is": "question", "why": "No text at the sizes: they are written by hand as strokes, and the importer reads only text"},
+ "*/inked": {"is": "question", "why": "No text at the sizes: they are written by hand as strokes, and the importer reads only text. The lines are strokes of a pen in short pieces"},
+ "*/old-scan": {"is": "question", "why": "Not opened: the page is a scan or a photo, and only a PDF that a CAD program saved can be opened so far"},
+ "*/blueprint": {"is": "question", "why": "Not opened: the page is a scan or a photo, and only a PDF that a CAD program saved can be opened so far"},
+ "*/crossed": {"is": "question", "why": "No text at the sizes: they are written by hand as strokes. Some of these sheets are a scan, and are not opened"},
  "slotted/*": {"is": "question", "why": "No part: one length stands at no view of the part. Whichever size is left out, it says the same: a slot with round ends is not known"}
 }

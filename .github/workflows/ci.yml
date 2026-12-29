@@ -18,6 +18,7 @@ jobs:
       - run: python3 scripts/test_download.py
       - run: python3 scripts/test_text_only.py
       - run: python3 tests/sheets/test_make.py
+      - run: python3 tests/sheets/test_old.py
       - run: python3 tests/sheets/test_judge.py
       - run: python3 tests/charts/test_charts.py
       - run: python3 tests/charts/test_cases.py

@@ -81,7 +81,7 @@ pub fn undivided(views: &mut [View]) -> Vec<String> {
         let v = &mut views[n];
         v.lines.retain(|l| !gone.iter().any(|g| is(l, g)));
         let what = match gone.len() {
-            1 => "a line right across it only divides a flat face".into(),
+            1 => "one line right across it only divides a flat face".into(),
             many => format!("{many} lines right across it only divide a flat face"),
         };
         told.push(format!(

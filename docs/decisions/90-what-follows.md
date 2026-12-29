@@ -25,11 +25,13 @@
 - **That something looks centered or equal is nothing.** Without the word or the count it is a question, as before. **Changed later by the owner:** a single hole in the middle of its view, and equal rounds with one size, are [taken and marked](201-assumed.md) when nothing speaks against it.
 - **The look at the built part stays.** Each view is drawn again and compared, also the section, which is cut where the sheet cuts it.
 
-**No hidden lines.** Before, a part with a hole was refused when its sheet had no hidden lines. Now each hidden line of the built part has to lie where another view shows an edge or the side of a round. A hole that is seen from above has its walls there; the floor of a blind hole has to stand in a section. When only some of the views lack hidden lines, one that is missing still means that the part is another one, and nothing is built.
+**No hidden lines.** Before, a part with a hole was refused when its sheet had no hidden lines. Now each hidden line of the built part has to lie where another view shows an edge, the side of a round, or the end of a slanted edge, as at the corner of a tab. A hole that is seen from above has its walls there; the floor of a blind hole has to stand in a section. When only some of the views lack hidden lines, one that is missing still means that the part is another one, and nothing is built.
 
 **What can still go wrong.** A sheet without hidden lines can leave out a thing that no view shows, and nobody can see that from the sheet. So the line under "Assumed" says it.
 
 **What the questions cost.** A sheet is refused when `2X` also counts a place in another view, or when `CENTERED` means the middle of something else than the whole view. The person then corrects the count or takes the word out on the web page. That is better than a wrong part without a word.
+
+**A line that only divides a face** (proposed in the pull request that adds this paragraph, [#201](https://github.com/mkinney/pdf2sc/issues/201)). Some programs draw a line right across a view where two flat faces meet without a step. It is left out, and "Assumed" names it, when it goes from edge to edge and each view that looks along it shows the edge nearest to the eye going straight on there, in two pieces that meet at that place. A line over a part of the width, a step, a bend or an edge that is drawn in one piece leaves it as it is (`plugin/src/build/divided.rs`).
 
 **Dropped.**
 - To pass over a word or a count in silence when all sizes are there. The first form of these rules did: `CENTERED` at a rib beside the middle was in no list any more.

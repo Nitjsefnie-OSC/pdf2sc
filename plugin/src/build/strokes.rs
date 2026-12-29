@@ -13,8 +13,6 @@ const MEET: f64 = 0.05;
 const OFF: f64 = 0.11;
 /// The same as a share of the radius, for very small rounds.
 const SHARE: f64 = 0.05;
-/// But a grid of 0.1 puts a place up to 0.07 beside its round, however small that is (#201).
-const GRID: f64 = 0.08;
 /// How far the middle of a stroke may be from the round that it stands for. More can be seen on paper: that is a side.
 const FLAT: f64 = 0.06;
 /// A longer stroke is a side in any case.
@@ -94,7 +92,7 @@ fn fit(points: &[P]) -> Option<(P, f64)> {
 /// The one arc that these places in their order and these strokes stand for.
 fn round(points: &[P], strokes: &[f64]) -> Option<Arc> {
     let (centre, radius) = fit(points)?;
-    let off = OFF.min(GRID.max(SHARE * radius));
+    let off = OFF.min(SHARE * radius);
     let near = |p: &P| (dist(*p, centre) - radius).abs() <= off;
     let flat = |long: &f64| long * long / (8.0 * radius) <= FLAT;
     if !points.iter().all(near) || !strokes.iter().all(flat) {
@@ -287,6 +285,24 @@ mod tests {
             assert!(got.lines.is_empty() && got.arcs[0].whole(), "{grid}");
             assert!((got.arcs[0].radius - 3.2).abs() < 0.05);
             assert!(dist(got.arcs[0].centre, [300.0, 200.0]) < 0.05);
+        }
+    }
+
+    /// A file can have a part of a small round as an arc and the rest as three strokes, whose places are on a grid of 0.1.
+    #[test]
+    fn few_strokes_and_an_arc_are_a_small_circle() {
+        for r in [0.9, 1.3] {
+            let arc = Arc {
+                centre: [300.0, 200.0],
+                radius: r,
+                from: 0.0,
+                sweep: 1.5 * PI,
+                id: 0,
+                other: None,
+            };
+            let got = put(strokes(r, 270.0, 360.0, 3, 0.1), vec![arc]);
+            assert!(got.lines.is_empty() && got.arcs.len() == 1, "{r}");
+            assert!(got.arcs[0].whole() && (got.arcs[0].radius - r).abs() < 0.08);
         }
     }
 

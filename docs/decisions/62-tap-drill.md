@@ -31,6 +31,10 @@
 - **Drawn at its outside** it stays a question, because the outside is no drill. Drawn at its core, the hole comes out a little smaller than a drill would make it. The drawing does not say which of the two it shows, so the person has to look.
 - A thread in the table still gets the drill of the table, and a drill in the note still wins.
 
+### A note at one of several equal holes
+
+**Proposed** in the pull request that adds this part ([#201](https://github.com/mkinney/pdf2sc/issues/201)). A note such as `M6 THRU` without a count, when no single hole fits it and exactly one group of equal holes does, is taken for all of them, as [a size at one of several equal rounds](201-assumed.md) is. It is marked "is it for all 4 equal rounds?". The scale has to be known. `1X` or any other count in the note is kept, and so is the question when the holes are drawn in two widths of line, or when a second group fits.
+
 **Other things that are taken for granted, and said the same way.**
 - `TYP` at a round counts for the equal rounds of its view that have no size of their own.
 - A round without a place on the drawing goes to the only group of rounds that it fits. The scale of the paper says which one, never how large it is; on a sheet without a scale, the longest size gives it.

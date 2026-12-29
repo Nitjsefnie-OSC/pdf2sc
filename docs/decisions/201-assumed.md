@@ -5,7 +5,7 @@
 | Missing | What is taken | Marked "check this:" with |
 |---|---|---|
 | The place of a hole | the middle of its view, when it is drawn there both ways | "is it in the middle?" |
-| The size of some of several equal rounds | the one size that stands at one of them | "is it for all 4 equal rounds?" |
+| The size of some of several equal rounds | the one size that stands at one of them, or [the note of a thread](62-tap-drill.md#a-note-at-one-of-several-equal-holes) (proposed) | "is it for all 4 equal rounds?" |
 | Any other length | what the lines measure, when their scale is sure | "measured from the left edge of the front view", with the number, its error, and the number that was taken |
 
 One rule, in Rust, for the importer and the page: [lack.rs](../../plugin/src/build/lack.rs) says what can be taken, [assume.rs](../../plugin/src/assume.rs) takes it. Nothing is taken as long as the drawing itself gives a part. When there is no part all the same, nothing of it stays, and the person reads the question with the reason why it was not taken.

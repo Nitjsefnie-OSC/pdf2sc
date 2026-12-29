@@ -120,8 +120,46 @@ fn what_speaks_against_measuring_is_heard() {
     let mut d = plate(1, 14.0, "M16 THRU");
     d.sizes[1].value = 65.0;
     says(&d, "are not drawn in one scale");
-    // Two holes and a note for one, and a hole that is no hole of this thread.
-    for d in [plate(2, 14.0, "M16 THRU"), plate(1, 9.0, "M16 THRU")] {
+    // Three holes and a note for two, and a hole that is no hole of this thread.
+    for d in [plate(3, 14.0, "2X M16 THRU"), plate(1, 9.0, "M16 THRU")] {
         assert!(!question(&d).about.contains("taken from the lines"));
+    }
+}
+
+/// What the part of these equal holes says, after a yes to all that is asked; or the last question.
+fn all_of(d: &Drawing) -> Result<(String, String), String> {
+    let mut file = seen(d);
+    let said = |why: Stop| format!("{} ({})", why.rule, why.about);
+    if assume(&mut file, true).is_err() {
+        measure(&mut file, true).map_err(said)?;
+        assume(&mut file, true).map_err(said)?;
+    }
+    let plan = plan_with(&file, Which::None).map_err(said)?;
+    Ok((plan.will.join("; "), plan.assumed.join("; ")))
+}
+
+#[test]
+fn a_note_without_a_count_at_equal_holes_is_for_all_of_them_and_says_so() {
+    // With a drill in our table, and without one.
+    for (wide, note, name) in [(5.0, "M6 THRU", "M6"), (14.0, "M16 THRU", "M16")] {
+        let (will, told) = all_of(&plate(4, wide, note)).unwrap();
+        let says = format!("(4 times) for the thread {name}");
+        assert!(will.contains(&says), "{will}");
+        assert!(told.contains("4 equal rounds"), "{told}");
+        // At one hole nothing is assumed about how many.
+        let (_, told) = all_of(&plate(1, wide, note)).unwrap();
+        assert!(!told.contains("equal rounds"), "{told}");
+        // Another hole is none of them.
+        let mut d = plate(3, wide, note);
+        d.arcs.push([440.0, 280.0, 3.0 * wide, 0.0, TAU]);
+        assert!(all_of(&d).is_err());
+    }
+}
+
+#[test]
+fn a_count_that_the_note_says_is_kept() {
+    for (wide, note) in [(5.0, "1X M6 THRU"), (14.0, "2X M16 THRU")] {
+        let why = all_of(&plate(4, wide, note)).unwrap_err();
+        assert!(!why.contains("4 equal rounds"), "{why}");
     }
 }

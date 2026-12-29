@@ -51,3 +51,48 @@ pub fn shown_elsewhere(view: usize, built: &[Built]) -> bool {
     };
     part.hidden.arcs.is_empty() && part.hidden.lines.iter().all(shown)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::page::{Role, View};
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn shot(lines: &[([f64; 4], &str)], wide: f64) -> Value {
+        let line = |([x, y, u, v], seen): &([f64; 4], &str)| {
+            let path = json!([{"type": "line", "a": [x, y], "b": [u, v]}]);
+            json!({"source": {"tangent": false}, "pieces": [{"visibility": seen, "path": path}]})
+        };
+        let lines: Vec<Value> = lines.iter().map(line).collect();
+        json!({"boundary_mm": {"min": [0, 0], "max": [wide, 30]}, "lines": lines})
+    }
+
+    /// A plate of 40 x 30 x 5 mm with its corner cut off from half of its height on, a point for a mm. From the side a hidden line
+    /// is so high.
+    fn hidden_at(high: f64) -> bool {
+        let front = [
+            [0.0, 0.0, 40.0, 0.0],
+            [40.0, 0.0, 40.0, 15.0],
+            [40.0, 15.0, 32.0, 30.0],
+            [32.0, 30.0, 0.0, 30.0],
+            [0.0, 30.0, 0.0, 0.0],
+        ];
+        let side = ([0.0, high, 5.0, high], "hidden");
+        let view = |x: f64, wide: f64, role: Role| View {
+            role,
+            ..View::new(vec![([x, 100.0], [x + wide, 130.0])], &[])
+        };
+        let front = shot(&front.map(|l| (l, "visible")), 40.0);
+        let built = [
+            Built::new(&front, view(100.0, 40.0, Role::Front), 1.0),
+            Built::new(&shot(&[side], 5.0), view(200.0, 5.0, Role::Right), 1.0),
+        ];
+        shown_elsewhere(1, &built.map(Option::unwrap))
+    }
+
+    #[test]
+    fn the_end_of_a_slanted_edge_shows_a_place() {
+        assert!(hidden_at(15.0));
+        assert!(!hidden_at(20.0));
+    }
+}

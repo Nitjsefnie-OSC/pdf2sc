@@ -100,7 +100,7 @@ pub fn solved(table: &Table, cluster: &Cluster, scales: Scales, work: &mut Work)
         total: 0.0,
     };
     for p in &cluster.parts {
-        let (taken, sum) = table.solve(&table.parts[*p], &whole.scales, None, work)?;
+        let (taken, sum) = table.solve(&table.parts[*p], &whole.scales, &[], work)?;
         whole.taken.push(taken);
         whole.sums.push(sum);
         whole.total += sum;

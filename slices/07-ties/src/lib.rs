@@ -92,6 +92,12 @@ fn tied<D: Clone + From<Doubt>>(n: usize, f: &Found, is_drawn: bool) -> Claim<Ti
     if !f.proven {
         ties(&mut claim, Doubt::NotProven);
     }
+    if f.other_round {
+        ties(&mut claim, Doubt::OtherRound);
+    }
+    if f.row_lost {
+        ties(&mut claim, Doubt::RowLost);
+    }
     match (f.place, f.fits, f.line_says) {
         (Some(_), Some(false), Some(line_says)) => {
             settle(&mut claim, Doubt::NotAsLong { line_says })
@@ -151,6 +157,15 @@ pub fn solve<D: Clone + From<Doubt>>(sheet: &Sheet<D>, steps: u64) -> Result<Sol
     for (n, doubt) in rows::checked(&numbers, &all, &at, &in_line) {
         ties[n].doubt(Slice::Settle, doubt.into());
     }
+    // Where a second scale is as good, no tie of the view is settled: whether it fits depends on the scale.
+    for (n, f) in answer.found.iter().enumerate() {
+        let view = f.place.and_then(|p| all[p].span.view);
+        if view.is_some_and(|v| !answer.scales[v].others.is_empty()) && whole::is_drawn(numbers[n])
+        {
+            ties[n].doubt(Slice::Settle, Doubt::OtherScale.into());
+        }
+    }
+    let is_drawn: Vec<bool> = numbers.iter().map(|n| whole::is_drawn(n)).collect();
     let mut scale_claims = Vec::new();
     for (v, s) in answer.scales.iter().enumerate() {
         let units = |points: Option<f64>| points.map(|p| 1.0 / p);
@@ -169,7 +184,7 @@ pub fn solve<D: Clone + From<Doubt>>(sheet: &Sheet<D>, steps: u64) -> Result<Sol
         scale_claims.push(claim.after(sheet.views.views[v].clone().map(|_| ())));
     }
     Ok(Solved {
-        bare: solve::bare(&all, &answer.found),
+        bare: solve::bare(&all, &answer.found, &is_drawn),
         places: all,
         ties,
         scales: scale_claims,

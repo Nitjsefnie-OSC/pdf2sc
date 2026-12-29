@@ -50,7 +50,7 @@ pub fn leaders(drawn: &Drawn, all: &[Marked], used: &[bool], views: &[View]) -> 
             let far = distance(tip, r.middle);
             r.radius > 4.0 && ((far - r.radius).abs() <= 1.0 || far <= 1.0)
         });
-        let place = |shows: Shows, at: Point| Place {
+        let place = |shows: Shows, at: Point, touched: bool| Place {
             span: Span {
                 view: view_of(views, at),
                 from: tip,
@@ -61,6 +61,7 @@ pub fn leaders(drawn: &Drawn, all: &[Marked], used: &[bool], views: &[View]) -> 
             way: Way::Leader,
             arms: vec![arm],
             lead: Some(lead),
+            touched,
         };
         match touched {
             Some(first) => {
@@ -77,10 +78,13 @@ pub fn leaders(drawn: &Drawn, all: &[Marked], used: &[bool], views: &[View]) -> 
                         middle: first.middle,
                         radius,
                     };
-                    out.push(place(shows, first.middle));
+                    // An arrow at the middle means each round there; one at a round means that one.
+                    let far = distance(tip, first.middle);
+                    let touched = far <= 1.0 || (far - radius).abs() <= 1.0;
+                    out.push(place(shows, first.middle, touched));
                 }
             }
-            None => out.push(place(Shows::Length, tip)),
+            None => out.push(place(Shows::Length, tip, true)),
         }
         lead += 1;
     }

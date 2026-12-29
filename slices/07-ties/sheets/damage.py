@@ -30,7 +30,8 @@ def rows_of(text):
 def wrong(labels, text, name):
     """One drawn number says a third more or a quarter less: far enough that no rounding explains it."""
     kept = true_input.numbers_of(labels)
-    drawn = [n for n, i in enumerate(kept) if labels["sizes"][i]["kind"] in DRAWN and labels["sizes"][i]["value"]]
+    # A size that the sheet itself has wrong (the style `contradicting`) is not taken: the damage could repair it.
+    drawn = [n for n, i in enumerate(kept) if labels["sizes"][i]["kind"] in DRAWN and labels["sizes"][i]["value"] and "drawn" not in labels["sizes"][i]]
     n = pick(name, drawn)
     if n is None:
         return None
@@ -85,6 +86,9 @@ def lost_state(hurt, labels, got):
     """Does the slice say that a place has no number, for the size that was taken away? `asked`, or `WRONG` when nothing says so."""
     true = labels["sizes"][hurt["size"]]
     measures = true.get("measures") or {}
+    # A note that lost its first row says so at the numbers that are left of it.
+    if any("row-lost" in tie["doubts"] for tie in got["ties"].values()) and "circle" in measures:
+        return "asked"
     for p in got["bare"]:
         place = got["places"][p]
         if "circle" in measures:

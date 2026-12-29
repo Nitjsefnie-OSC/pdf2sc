@@ -4,7 +4,8 @@
 
 use crate::assign::Work;
 use crate::drawn::Number;
-use crate::places::Place;
+use crate::geometry::distance;
+use crate::places::{Place, Way};
 use crate::scales::{Tried, proposed};
 use crate::stands::Stand;
 use crate::tried::{Cluster, Whole, clusters, readings};
@@ -32,6 +33,10 @@ pub struct Found {
     pub line_says: Option<f64>,
     /// The second best is known. False: the steps were used up.
     pub proven: bool,
+    /// Its round only has the middle of the round at which the arrow ends, and no number of its note is at that one.
+    pub other_round: bool,
+    /// The line of its note ends beside no row of the note: the words that stood there may be lost.
+    pub row_lost: bool,
 }
 
 /// What was found for one group of views.
@@ -58,6 +63,20 @@ fn stand_of(stands: &[Stand], place: usize) -> f64 {
         .map_or(0.0, |s| s.stands)
 }
 
+/// What an answer says about a part of the sheet: which number stands at each place, where two numbers that say the same
+/// are one. The lowest number that says the same stands for all of them.
+fn says(table: &Table, part: &crate::whole::Part, taken: &[Option<usize>]) -> Vec<(usize, usize)> {
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    for (n, place) in part.rows.iter().zip(taken) {
+        if let Some(place) = place {
+            let first = table.same_as(part, *n).into_iter().min().unwrap_or(*n);
+            out.push((*place, first));
+        }
+    }
+    out.sort_unstable();
+    out
+}
+
 /// The numbers of one cluster in its best reading, each with its margin.
 fn of_cluster(
     table: &Table,
@@ -78,18 +97,33 @@ fn of_cluster(
                 found[*n].proven = true;
                 continue;
             };
+            // First: no number that says the same may have the place. Then: this number may not have it, and when the others
+            // only change places among those that say the same, which changes nothing, it may not have that place either.
             let same = table.same_as(part, *n);
+            let class: Vec<(usize, usize)> = same.iter().map(|m| (*m, place)).collect();
             let (mut second, mut next, mut proven) = (f64::NEG_INFINITY, None, true);
-            for (i, whole) in near.iter().enumerate() {
-                let Some((taken, sum)) =
-                    table.solve(part, &whole.scales, Some((&same, place)), work)
-                else {
-                    proven = false;
-                    break;
-                };
-                second = second.max(whole.total - whole.sums[k] + sum);
-                if i == 0 {
-                    next = taken[r];
+            'near: for (i, whole) in near.iter().enumerate() {
+                let mut barred = vec![(*n, place)];
+                for round in 0..=same.len() {
+                    let bars = if round == 0 { &class } else { &barred };
+                    let Some((taken, sum)) = table.solve(part, &whole.scales, bars, work) else {
+                        proven = false;
+                        break 'near;
+                    };
+                    let is_new = round == 0
+                        || says(table, part, &taken) != says(table, part, &first.taken[k]);
+                    if is_new {
+                        let total = whole.total - whole.sums[k] + sum;
+                        if total > second {
+                            second = total;
+                            next = if i == 0 { taken[r] } else { next };
+                        }
+                    }
+                    match taken[r] {
+                        Some(q) if round > 0 && !is_new => barred.push((*n, q)),
+                        _ if round > 0 => break,
+                        _ => {}
+                    }
                 }
             }
             let rivals = |m: usize| m != *n && table.stands[m].iter().any(|s| s.place == place);
@@ -102,6 +136,8 @@ fn of_cluster(
                 fits: table.fits(*n, place, &first.scales),
                 line_says: table.line_says(*n, place, &first.scales),
                 proven,
+                other_round: false,
+                row_lost: false,
             };
         }
     }
@@ -223,6 +259,25 @@ pub fn answer(
             found[n].proven = true;
         }
     }
+    for n in 0..found.len() {
+        let Some(p) = found[n].place.filter(|p| !table.places[*p].touched) else {
+            continue;
+        };
+        let at_arrow = |m: usize| {
+            let q = found[m].place.map(|q| &table.places[q]);
+            m != n
+                && notes[m] == notes[n]
+                && q.is_some_and(|q| q.touched && q.lead == table.places[p].lead)
+        };
+        found[n].other_round = !(0..found.len()).any(at_arrow);
+    }
+    for (n, f) in found.iter_mut().enumerate() {
+        let Some(p) = f.place.filter(|p| table.places[*p].way == Way::Leader) else {
+            continue;
+        };
+        let of_its_line = |s: &&Stand| table.places[s.place].lead == table.places[p].lead;
+        f.row_lost = !table.stands[n].iter().filter(of_its_line).any(|s| s.level);
+    }
     Answer {
         proven: found.iter().all(|f| f.proven) && by_group.iter().all(|s| s.proven),
         scales: group_of_view.iter().map(|g| by_group[*g].clone()).collect(),
@@ -230,15 +285,43 @@ pub fn answer(
     }
 }
 
-/// The places with a line of their own that no number has: a number may be lost there.
-pub fn bare(places: &[Place], found: &[Found]) -> Vec<usize> {
+/// The places with marks of their own that no number has: a number may be lost there. A dimension line with its arrows; a
+/// pair of arrows from outside that are no arrows of the sizes beside it; and a leader to a round, once for the rounds
+/// that its arrow touches.
+pub fn bare(places: &[Place], found: &[Found], is_drawn: &[bool]) -> Vec<usize> {
+    // A depth or a note alone does not say how large its round is.
+    let sized = found.iter().zip(is_drawn).filter(|(_, d)| **d);
+    let taken: Vec<usize> = sized.filter_map(|(f, _)| f.place).collect();
     let has = |p: usize| {
-        found
+        taken
             .iter()
-            .filter_map(|f| f.place)
-            .any(|o| o == p || places[o].is_same(&places[p]))
+            .any(|o| *o == p || places[*o].is_same(&places[p]))
     };
-    (0..places.len())
-        .filter(|p| places[*p].way == crate::places::Way::Inside && !has(*p))
-        .collect()
+    // Both of its arrows are arrows of the sizes beside it: then it has no mark of its own.
+    let is_borrowed = |p: &Place| {
+        let of_another = |tip: &[f64; 2]| {
+            let near = |o: &Place| {
+                o.way == Way::Inside && o.tips.iter().any(|b| distance(*tip, *b) <= 0.05)
+            };
+            places.iter().any(near)
+        };
+        p.tips.iter().all(of_another)
+    };
+    let mut out = Vec::new();
+    for (i, p) in places.iter().enumerate() {
+        let is_bare = match p.way {
+            Way::Inside => !has(i),
+            Way::Outside => !has(i) && !is_borrowed(p),
+            // The round at which the arrow ends has no number, though another round on its middle may have one.
+            Way::Leader => {
+                let at_arrow = |o: &Place| o.lead == p.lead && o.touched;
+                let first = places.iter().position(at_arrow) == Some(i);
+                first && p.is_round() && !taken.iter().any(|o| at_arrow(&places[*o]))
+            }
+        };
+        if is_bare {
+            out.push(i);
+        }
+    }
+    out
 }

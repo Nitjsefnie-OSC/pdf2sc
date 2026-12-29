@@ -19,6 +19,9 @@ pub struct Stand {
     pub stands: f64,
     /// The words run along the line, or are level.
     pub lies: bool,
+    /// Of words at a line that leads to the place: the line ends at the height of a row of the note, or under it. False:
+    /// the words that stood at its end may be lost.
+    pub level: bool,
 }
 
 fn is_level(n: &Number) -> bool {
@@ -52,18 +55,25 @@ fn at_line(n: &Number, place: &Place) -> Option<Stand> {
         place: 0,
         stands,
         lies: is_level(n) || cross(w, u).abs() < 0.26,
+        level: true,
     })
 }
 
 /// How well the number stands at the free end of a line that leads to the place.
 fn at_arm(n: &Number, place: &Place) -> Option<Stand> {
     let (em, _) = n.high_and_long();
-    let far = place.arms.iter().map(|arm| from_area(*arm, &n.area));
-    let far = far.min_by(f64::total_cmp)?;
+    let near = |arm: &&[f64; 2]| from_area(**arm, &n.area);
+    let arm = place
+        .arms
+        .iter()
+        .min_by(|a, b| near(a).total_cmp(&near(b)))?;
+    let far = from_area(*arm, &n.area);
     (far <= 1.5 * em).then(|| Stand {
         place: 0,
         stands: (1.0 - 0.3 * far / (1.5 * em)) * if place.way == Way::Leader { 1.0 } else { 0.85 },
         lies: is_level(n),
+        level: !is_level(n)
+            || (n.area.top - 0.25 * em..=n.area.bottom + 0.6 * em).contains(&arm[1]),
     })
 }
 
@@ -129,7 +139,10 @@ pub fn stands(numbers: &[&Number], places: &[Place], notes: &[usize]) -> Vec<Vec
             }
             for s in theirs.iter().filter(|s| places[s.place].way == Way::Leader) {
                 match mine.iter_mut().find(|o| o.place == s.place) {
-                    Some(o) => o.stands = o.stands.max(0.9 * s.stands),
+                    Some(o) => {
+                        o.stands = o.stands.max(0.9 * s.stands);
+                        o.level |= s.level;
+                    }
                     None => mine.push(Stand {
                         stands: 0.9 * s.stands,
                         ..*s

@@ -133,6 +133,8 @@ def printed(sheets, how):
         rows.append((style, *counts, sum(counts)))
     counts = counted(sheets)
     rows.append(("all", *counts, sum(counts)))
+    counts = counted(sheets, lambda size: size["kind"] != "depth")  # what before.py can count too
+    rows.append(("without depths", *counts, sum(counts)))
     print(judge.table(rows))
     scales = collections.Counter(s for sheet in sheets for s in sheet["scales"])
     if scales:

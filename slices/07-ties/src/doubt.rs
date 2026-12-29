@@ -21,6 +21,10 @@ pub enum Doubt {
     NotProven,
     /// Another scale of the view fits as many sizes.
     OtherScale,
+    /// The arrow of the note ends at another round on the same middle, and no number of the note is for that one.
+    OtherRound,
+    /// The line of the note ends beside none of its rows: the words that stood at its end may be lost.
+    RowLost,
 }
 
 impl Doubt {
@@ -49,6 +53,8 @@ impl Doubt {
                 "The drawing has too many sizes to be sure of this one. Check its place.".into()
             }
             Self::OtherScale => "Two scales fit this view as well. Say which one holds.".into(),
+            Self::OtherRound => "The arrow of this size points at another circle around the same middle. Check which circle it means.".into(),
+            Self::RowLost => "The line of this note ends where no words stand. Check that no row of the note is missing.".into(),
         }
     }
 
@@ -63,6 +69,8 @@ impl Doubt {
             Self::OtherView { .. } => "other-view",
             Self::NotProven => "not-proven",
             Self::OtherScale => "other-scale",
+            Self::OtherRound => "other-round",
+            Self::RowLost => "row-lost",
         }
     }
 }

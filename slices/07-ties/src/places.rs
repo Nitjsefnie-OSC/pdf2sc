@@ -17,6 +17,10 @@ const FROM_VIEW: f64 = 24.0;
 /// The sine of the angle that two lines of one direction may differ by.
 const ALONG: f64 = 0.08;
 const SHORTEST: f64 = 2.5;
+/// No wider is the gap that a dimension line leaves for its words, in points.
+const GAP: f64 = 120.0;
+/// No longer is a line that its words can hide wholly, in points.
+const WORDS: f64 = 72.0;
 /// More pairs of marks and lines than this are not looked at.
 pub const MOST_LOOKS: usize = 60_000_000;
 
@@ -41,6 +45,8 @@ pub struct Place {
     pub arms: Vec<Point>,
     /// The leader that it has, by its number: the rounds on one middle share one.
     pub lead: Option<usize>,
+    /// Its marks touch what it shows. False for a round that only has the same middle as the round at which the arrow ends.
+    pub touched: bool,
 }
 
 impl Place {
@@ -183,7 +189,7 @@ fn is_joined(drawn: &Drawn, a: Point, b: Point) -> bool {
     let ends = pieces
         .iter()
         .any(|(s, t)| *t >= far - NEAR && *s <= far - short);
-    sum >= 0.6 * far || (begins && ends)
+    sum >= 0.6 * far || (begins && ends && far - sum <= GAP)
 }
 
 /// What is meant at a tip: the far end of the extension line through it, or the tip itself.
@@ -213,6 +219,15 @@ pub fn view_of(views: &[View], p: Point) -> Option<usize> {
         .map(|k| k.2)
 }
 
+/// The smallest view that is near both points.
+fn view_of_both(views: &[View], p: Point, q: Point) -> Option<usize> {
+    let size = |v: &View| (v.area.right - v.area.left) * (v.area.bottom - v.area.top);
+    let near = |v: &&View| from_area(p, &v.area).max(from_area(q, &v.area)) <= FROM_VIEW;
+    let all = views.iter().enumerate().filter(|(_, v)| near(v));
+    all.min_by(|a, b| size(a.1).total_cmp(&size(b.1)))
+        .map(|k| k.0)
+}
+
 /// The pair of two marks as a place, when they are the two ends of one size.
 fn pair(drawn: &Drawn, all: &[Marked], i: usize, j: usize, views: &[View]) -> Option<Place> {
     let (a, b) = (&all[i], &all[j]);
@@ -228,9 +243,12 @@ fn pair(drawn: &Drawn, all: &[Marked], i: usize, j: usize, views: &[View]) -> Op
             .map_or(0, |w| if dot(w, u) > 0.0 { 1 } else { -1 })
     };
     let way = match (to(a, u), to(b, [-u[0], -u[1]])) {
-        (-1, -1) | (-1, 0) | (0, -1) => Way::Inside,
+        // Two arrows that point away from each other are one size only with their line between them: else they are the
+        // outer arrows of two sizes on one line.
+        (-1, -1) | (-1, 0) | (0, -1) if is_joined(drawn, a.end.at, b.end.at) => Way::Inside,
         (1, 1) | (1, 0) | (0, 1) => Way::Outside,
-        (0, 0) if is_joined(drawn, a.end.at, b.end.at) => Way::Inside,
+        // On a short line the words can fill all of the room between two slashes.
+        (0, 0) if far <= WORDS || is_joined(drawn, a.end.at, b.end.at) => Way::Inside,
         _ => return None,
     };
     let between = |m: &Marked| {
@@ -243,7 +261,8 @@ fn pair(drawn: &Drawn, all: &[Marked], i: usize, j: usize, views: &[View]) -> Op
     }
     let (from, to_) = (foot(drawn, a, u), foot(drawn, b, u));
     let view = match (view_of(views, from), view_of(views, to_)) {
-        (Some(v), Some(w)) if v != w => return None,
+        // Two views can lie over each other when one of them is none: the one that is near both ends is taken.
+        (Some(v), Some(w)) if v != w => view_of_both(views, from, to_),
         (v, w) => v.or(w),
     };
     Some(Place {
@@ -257,6 +276,7 @@ fn pair(drawn: &Drawn, all: &[Marked], i: usize, j: usize, views: &[View]) -> Op
         way,
         arms: Vec::new(),
         lead: None,
+        touched: true,
     })
 }
 

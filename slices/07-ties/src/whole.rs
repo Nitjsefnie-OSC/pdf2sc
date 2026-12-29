@@ -143,18 +143,19 @@ impl<'a> Table<'a> {
     }
 
     /// The best places for the numbers of a part at these scales: for each row its place or none, and the sum.
-    /// `without`: these numbers may not take this place, nor a place that is the same. None: the steps are used up.
+    /// `without`: a number that may not take a place, nor a place that is the same. None: the steps are used up.
     pub fn solve(
         &self,
         part: &Part,
         scales: &Scales,
-        without: Option<(&[usize], usize)>,
+        without: &[(usize, usize)],
         work: &mut Work,
     ) -> Option<(Vec<Option<usize>>, f64)> {
         let barred = |n: usize, place: usize| {
-            without.is_some_and(|(numbers, p)| {
-                numbers.contains(&n) && (place == p || self.places[place].is_same(&self.places[p]))
-            })
+            let is_it = |(m, p): &(usize, usize)| {
+                *m == n && (place == *p || self.places[place].is_same(&self.places[*p]))
+            };
+            without.iter().any(is_it)
         };
         let column = |place: usize| part.columns.iter().position(|c| *c == place);
         let rows: Vec<Vec<(usize, f64)>> = part

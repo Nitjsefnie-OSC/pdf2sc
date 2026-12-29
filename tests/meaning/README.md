@@ -33,7 +33,8 @@ A table of texts, each with what it must mean ([#301](https://github.com/mkinney
 - `known/`: what fails today, grouped by fault, each with `why:` and `repair:`. A new fault is red. A repaired one is red too, until its text is taken off the list. `1-unmarked.txt` is the worst: wrong, and nothing says so.
 - `unmarked`: wrong or incomplete without a mark. `marked`: a mark that it does not need, or wrong with a mark. `asked`: a question that it does not need, or no value. `lost`: only listed as a note.
 - A number among words that the reader does not know is used only when a line of the drawing carries it, and then with a mark. The test counts it as `marked`, or as `asked` when it has no value. In a row that is `ignored` it does not count as a fault.
-- The mark that no line carries the size does not count: here nothing is drawn.
+- The mark that no line carries the size does not count: here nothing is drawn. The mark "two times, or 2 by" at `2X .500` comes for the same reason, but it counts: it stands in `4-needless.txt`, and the check behind it stays.
+- In a row that wants `asked`, each mark or question is right, also one at another value: what stands in "means" is not compared there.
 
 ## Sources
 

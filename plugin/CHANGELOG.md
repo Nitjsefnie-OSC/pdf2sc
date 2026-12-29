@@ -51,6 +51,7 @@ The part of a version is also the text of its release. Before a version is tagge
 - A word inside of a view that is drawn as lines, as thick as the edges, stops no part any more ([#148](https://github.com/mkinney/pdf2sc/issues/148)). It is not built, and its lines are named.
 - A PDF with more than one page, or a sheet that says `SHEET 1 OF 2`, gives a part whose name begins with `CHECK:`, and the report names the pages that were not read ([#301](https://github.com/mkinney/pdf2sc/issues/301)). Only the first page is read, as before.
 - A text such as `FOLD UP 90`, `ROLL TO 150 RAD`, `FORM`, `BLANK` or `FLAT PATTERN` marks the part with `CHECK:`, as `BEND` did before ([#301](https://github.com/mkinney/pdf2sc/issues/301)). `COLD ROLLED`, `ROLL PIN` or `FORMED IN ONE PIECE` do not.
+- A part that comes out solid and is made from tube by its material (`TUBE 40 OD X 3 WALL`, `PIPE SCH 40`) is marked with `CHECK:`, and a row names the wall ([#301](https://github.com/mkinney/pdf2sc/issues/301)).
 
 ## 0.1.0 - 2026-12-27
 

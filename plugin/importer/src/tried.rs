@@ -7,6 +7,8 @@
 use crate::answers::{BELOW, BEYOND, NOTHING, answered};
 use crate::compare::are_alike;
 use crate::guesses::{Guesses, misfit};
+use crate::hollow::lacks_its_bore;
+use crate::model::Extent;
 use crate::part::{Built, Why, part};
 use crate::report::Said;
 use crate::sizes::Read;
@@ -92,9 +94,15 @@ fn made(read: Read, asides: &[Aside]) -> Result<Tried, Why> {
     let (said, unit) = (Said::new(&read), read.unit_named());
     let mut guesses = read.guesses.clone();
     let its = read.file.drawing.unit.unwrap_or(Unit::Mm);
+    let material = read.file.drawing.title_block.material.clone();
+    let texts = read.file.texts.clone();
     let built = part(read)?;
     guesses.steps += usize::from(built.odd.is_some());
     guesses.lacks = asks_for_more(asides, &built.texts, built.noted.as_deref());
+    let texts = [texts, built.texts.clone()].concat();
+    let first = built.features.first();
+    let is_turned = first.is_some_and(|f| matches!(f.extent, Extent::Around));
+    guesses.tube = lacks_its_bore(material.as_ref(), &texts, &built.solid, is_turned);
     let [low, high] = built.solid.ends;
     let long = [0, 1, 2].map(|k| tidy((high[k] - low[k]) / its.factor(), 3).to_string());
     Ok(Tried {

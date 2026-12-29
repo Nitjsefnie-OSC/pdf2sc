@@ -98,3 +98,28 @@ fn a_sheet_that_says_there_are_more_is_marked() {
     assert!(!is, "{rows:#?}");
     assert!(rows.iter().all(|r| !r[0].starts_with("Look here")));
 }
+
+/// The sheet is a solid part, and its stock has a bore.
+#[test]
+fn a_solid_part_that_is_made_from_tube_is_marked() {
+    for (words, wall) in [
+        ("TUBE 40 OD X 3 WALL", "3"),
+        ("MATERIAL: ERW TUBE 40 X 3", "3"),
+        ("RECT TUBE 60 X 40 X 2.5", "2.5"),
+        ("PIPE SCH 40", "SCH 40"),
+    ] {
+        let (is, rows) = with(words);
+        let row = format!("Look here: made from tube with a wall of {wall}, but built solid");
+        let its = rows.iter().find(|r| r[0] == row);
+        let behind = its.map(|r| r[1].as_str()).unwrap_or_default();
+        let text = words.trim_start_matches("MATERIAL: ");
+        assert!(is && behind.contains(text), "{words}: {rows:#?}");
+    }
+    let (is, rows) = with("MATERIAL: STEEL TUBE");
+    let row = "Look here: it is made from tube, and this part is solid";
+    assert!(is && rows.iter().any(|r| r[0] == row), "{rows:#?}");
+    for words in ["FITS TUBE 40 X 3", "PIPE CLAMP", "MATERIAL: STEEL BAR"] {
+        let (is, rows) = with(words);
+        assert!(!is, "{words}: {rows:#?}");
+    }
+}

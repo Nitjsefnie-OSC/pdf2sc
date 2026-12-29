@@ -37,3 +37,14 @@ A first step that needs none of this: read each page alone, and name in the row 
 - `THREAD ROLLING`, alone or with `PERMITTED` and the like, is a process and asks nothing any more. `THREAD ROLLING BOTH ENDS` asks for a thread, as before.
 
 **What can go wrong.** A folded part that is drawn as it is when it is finished, with a note such as `FOLD UP 90`, gets a mark for nothing. That is the same as with `BEND`.
+
+## 3. A part that is made from tube
+
+`TUBE 40 OD X 3 WALL`, `ERW TUBE 40 X 3`, `PIPE SCH 40` or `RECT TUBE 60 X 40 X 3` in the material, a note or the title block says that the part is hollow ([tubes.rs](../../reader/src/sizes/tubes.rs)). When the part comes out solid ([hollow.rs](../../plugin/importer/src/hollow.rs)), its name gets `CHECK: `, and one of the first rows names the wall: "Look here: made from tube with a wall of 3, but built solid". The whole text stands behind it.
+
+- **No bore is made up.** The stock can have been machined, and the text can be about another part of the assembly. The person cuts the bore, or not.
+- The wall is the number at `WALL`, a schedule or a gauge, or the least number of a row, when it leaves room for a bore. `TUBE 40 OD X 34 ID` and `STEEL TUBE` have no wall that is said: then the row only says that the part is solid.
+- A part is hollow when one can look through its middle from end to end. One whose bore is drawn and built gets no mark from its material. A blind bore or a hole across the bar is no bore of a tube.
+- These ask nothing: `PIPE THREAD`, `PIPE PLUG`, `TUBE CLAMP`, `FITS TUBE 40 X 3`, `WELD TO STEEL TUBE 40 X 3`, and `SPACER TUBE` as the name of the part.
+
+**What can go wrong.** A tube with so thick a wall that less than a third of it is empty gets a mark for nothing when it is not turned. A wall of the text that differs from the bore that is drawn is not noticed. A material whose words stand in two texts, `TUBE` and `40 X 3`, is not joined.

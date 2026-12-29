@@ -39,6 +39,8 @@ pub struct Guesses {
     pub lacks: bool,
     /// The pages and sheets that were not read: their rows, each with what stands behind it (pages.rs).
     pub not_read: Vec<[String; 2]>,
+    /// It is made from tube, and the part is solid: the row, and what stands behind it (hollow.rs).
+    pub tube: Option<[String; 2]>,
 }
 
 /// Why the views alone make no part, behind "Built as one flat plate".
@@ -121,6 +123,9 @@ impl Guesses {
         for [row, more] in &self.not_read {
             out.add(LOOK, "pages", row, more);
         }
+        if let Some([row, more]) = &self.tube {
+            out.add(LOOK, "guess", row, more);
+        }
         if let Some(odd) = odd {
             let more = format!(
                 "{odd}. All others fit, so the part is built without it. The sizes that lead to it say \"check this\" in Parameters. Look at this line first."
@@ -171,7 +176,7 @@ impl Guesses {
     }
 
     /// The name of the design: "CHECK: " and that of the drawing as soon as one thing of the part is not said by the drawing or not
-    /// sure, a text asks for a shape that the part lacks, or a page was not read. Empty when all is sure: SolidCraft calls it after
+    /// sure, a text asks for a shape that the part lacks, it is made from tube and is solid, or a page was not read. Empty when all is sure: SolidCraft calls it after
     /// the file then.
     pub fn title(&self, built: &Built, name: Option<&str>) -> String {
         let is_assumed = |t: &String| assumed(t, &built.params).is_some();
@@ -179,6 +184,7 @@ impl Guesses {
             && !self.of_the_sheet
             && !self.lacks
             && self.not_read.is_empty()
+            && self.tube.is_none()
             && built.params.asked.is_empty()
             && !built.assumed.iter().any(is_assumed);
         if is_sure {

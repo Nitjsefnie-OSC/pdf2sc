@@ -19,7 +19,7 @@ import { startSave } from "./save.js";
 import { startAgain } from "./scan-again.js";
 import { leaveScan, orScan, startScan } from "./scan-page.js";
 import { showScale, startScale, stopScale } from "./scale.js";
-import { chooseFlat, isFlat, leaveFlat, showFlat, showWay, startFlat } from "./flat-page.js";
+import { chooseFlat, isAnswered, isFlat, leaveFlat, showFlat, showWay, startFlat } from "./flat-page.js";
 import { showLast, startForPart } from "./for-part.js";
 import schemas from "./schema.js";
 import { Stage } from "./stage.js";
@@ -83,7 +83,7 @@ function screen(working) {
   $("start").hidden = working;
   $("work").hidden = !working;
   if (!working) {
-    leaveFlat();
+    leaveFlat(true);
     showWay("open");
   }
   document.querySelector("main").classList.toggle("working", working);
@@ -143,7 +143,7 @@ function onStage() {
 function show(file, page, work, saved, untouched, given = false) {
   const { result } = app;
   busy(false);
-  leaveFlat(); // before there is another work: the list on the screen is that of the drawing before
+  leaveFlat(true); // before there is another work: the list is that of the drawing before
   if (app.work) stopTask();
   Object.assign(app, { file, work, saved, untouched: untouched ? saved : null });
   onStage();
@@ -210,7 +210,9 @@ async function openDrawing(file, work) {
   }
 }
 
-const mayReplace = async () => !(isChanged() || isTyped()) || ask("Your work is not saved. Open something else and lose it?", "Yes, lose it");
+const mayReplace = async () => !(isChanged() || isTyped()) || (isAnswered() && !isChanged()
+  ? ask("Your answers in the list are in no file. Open something else and lose them?", "Yes, lose them")
+  : ask("Your work is not saved. Open something else and lose it?", "Yes, lose it"));
 
 async function openFiles(list, pasted = false) {
   if (!ready || !list.length) return;

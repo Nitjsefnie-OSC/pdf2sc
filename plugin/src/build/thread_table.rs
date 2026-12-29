@@ -54,6 +54,10 @@ pub const METRIC: [(f64, f64, bool, &str); 18] = [
     (14.0, 1.5, false, "12.50"),
 ];
 
+/// No thread of these tables goes deeper than to this share of its outside. So far the hole of a thread is looked for whose pitch the
+/// drawing does not say and that is not in the table.
+pub const DEEPEST: f64 = 0.75;
+
 /// The core of a thread from its outside and its pitch.
 pub fn core(major: f64, pitch: f64) -> f64 {
     major - 1.082532 * pitch
@@ -87,11 +91,13 @@ mod tests {
             let (drill, threads) = (decimal_of(drill).unwrap(), decimal_of(threads).unwrap());
             let core = core(major, 1.0 / threads);
             assert!(between(core, major, drill), "{size}-{threads}");
+            assert!(core > DEEPEST * major, "{size}-{threads}");
         }
         for (major, pitch, _, drill) in METRIC {
             let drill = decimal_of(drill).unwrap();
             let core = core(major, pitch);
             assert!(between(core, major, drill), "M{major}x{pitch}");
+            assert!(core > DEEPEST * major, "M{major}x{pitch}");
         }
     }
 }

@@ -5,6 +5,7 @@
 
 use super::Given;
 use super::given::Turn;
+use super::not_to_scale;
 use super::page::{P, View, bounds, circle, dist, near, views_of};
 use super::true_scale::{LIMIT, against, all};
 use super::unplaced::is_round;
@@ -35,21 +36,22 @@ pub struct Odd {
 }
 
 /// A size and how long its line is.
-struct Seen {
-    given: Given,
-    points: f64,
+pub(super) struct Seen {
+    pub given: Given,
+    pub points: f64,
     /// Points: how exactly that is known, and mm: how exactly the number is.
     off: f64,
     rounded: f64,
 }
 
 impl Seen {
-    fn by(&self) -> f64 {
+    /// mm of the part for a point of the page.
+    pub fn by(&self) -> f64 {
         self.given.value / self.points
     }
 
     /// Whether it fits the scale that the other one says.
-    fn fits(&self, other: &Seen) -> bool {
+    pub fn fits(&self, other: &Seen) -> bool {
         let by = other.by();
         let share = self.points / other.points;
         let slack = (self.off + other.off * share) * by + self.rounded + other.rounded * share;
@@ -223,25 +225,52 @@ pub fn odd(file: &File) -> Vec<Odd> {
     odd_of(file).0
 }
 
-/// The same, and how many do not fit, with those of a detail.
-fn odd_of(file: &File) -> (Vec<Odd>, usize) {
-    let Ok(turn) = Turn::new(file.drawing.turn) else {
-        return Default::default();
-    };
-    if file.drawing.lines.is_none() || file.drawing.is_picture() || against(file).is_some() {
-        return Default::default();
+/// The sizes of the part with their lines.
+pub(super) fn seen_all(file: &File, turn: &Turn) -> Vec<Seen> {
+    if file.drawing.lines.is_none() || file.drawing.is_picture() {
+        return Vec::new();
     }
-    let (views, skip) = views(file, &turn);
+    let (views, skip) = views(file, turn);
     let mine = (0..file.dimensions.len()).filter(|i| !skip.contains(i));
-    let all: Vec<Seen> = mine.filter_map(|i| seen(file, &turn, &views, i)).collect();
+    mine.filter_map(|i| seen(file, turn, &views, i)).collect()
+}
+
+/// The one whose scale most of them agree on. A number with a second reading may have been read by its line: it proves nothing.
+pub(super) fn best<'a>(all: &[&'a Seen]) -> Option<&'a Seen> {
     let fit = |by: &Seen| all.iter().filter(|s| s.fits(by)).count();
-    // A number with a second reading may have been read by its line: it proves nothing.
     let sure = all.iter().filter(|s| s.given.one_reading);
     let best = sure.max_by(|a, b| {
         let long = a.points.total_cmp(&b.points);
         fit(a).cmp(&fit(b)).then(long)
     });
-    let Some(best) = best else {
+    best.copied()
+}
+
+/// Whether a size is not as long as its line by the scale of the others, whatever the sheet says about its scale.
+pub fn is_uneven(file: &File) -> bool {
+    let all = Turn::new(file.drawing.turn).map(|turn| seen_all(file, &turn));
+    let all = all.unwrap_or_default();
+    let by = best(&all.iter().collect::<Vec<_>>());
+    by.is_some_and(|by| all.iter().any(|s| !s.fits(by)))
+}
+
+/// The same, and how many do not fit, with those of a detail.
+fn odd_of(file: &File) -> (Vec<Odd>, usize) {
+    // What the sheet calls not to scale is no witness, and nobody blames it.
+    let its = not_to_scale::sizes(file);
+    if !its.is_empty() {
+        let drawn = not_to_scale::as_drawn(file, &its);
+        return drawn.map_or_else(Default::default, |drawn| odd_of(&drawn));
+    }
+    let Ok(turn) = Turn::new(file.drawing.turn) else {
+        return Default::default();
+    };
+    if against(file).is_some() {
+        return Default::default();
+    }
+    let all = seen_all(file, &turn);
+    let fit = |by: &Seen| all.iter().filter(|s| s.fits(by)).count();
+    let Some(best) = best(&all.iter().collect::<Vec<_>>()) else {
         return Default::default();
     };
     let others: Vec<&Seen> = all.iter().filter(|s| !s.fits(best)).collect();

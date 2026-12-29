@@ -86,6 +86,8 @@ pub enum Doubt {
     MaybeCount(String),
     NotJoined,
     DoesNotFit,
+    /// It does not either, and a line under it says why.
+    Underlined,
     /// Some lines of the page may be hidden, and nobody knows which.
     UnsureLines,
     /// The file names a font that it does not have.
@@ -167,6 +169,9 @@ impl Doubt {
             Self::SquareBrackets => "It stands in square brackets: often the size in another unit.",
             Self::NotJoined => "Not joined to a line of the drawing.",
             Self::DoesNotFit => "The number does not fit the length of its line.",
+            Self::Underlined => {
+                "It is underlined: the sheet calls this size not to scale. It was taken as it is written."
+            }
             Self::UnsureLines => {
                 "The file may hide some lines of this page. Look whether the drawing shows the line of this size."
             }

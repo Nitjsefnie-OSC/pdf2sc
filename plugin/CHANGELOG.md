@@ -49,6 +49,7 @@ The part of a version is also the text of its release. Before a version is tagge
 - A word inside of a view that is drawn as lines, as thick as the edges, stops no part any more ([#148](https://github.com/mkinney/pdf2sc/issues/148)). It is not built, and its lines are named.
 - Names the size that is probably the wrong one when there is no part ([#301](https://github.com/mkinney/pdf2sc/issues/301)): "80 mm does not fit: its line and the chain of the others say 50 mm", with the usual slip behind it, such as a lost decimal point. In SolidCraft and on the web page. When there is a part all the same, the size has a mark. Nothing is corrected by itself.
 - Builds a part from a chain that differs from its total only by its last decimals, such as 3 x 33.33 = 100 ([#301](https://github.com/mkinney/pdf2sc/issues/301)). It goes by the total, says so under "Assumed", and marks the total. Before, there was no part.
+- Builds a size that the sheet calls not to scale, by a line under it or by `NTS`, as it is written, and marks it "check this:" ([#301](https://github.com/mkinney/pdf2sc/issues/301)). All other sizes are still compared with the lines. When the whole sheet is not to scale and a size does not fit its line, the part goes by the sizes alone, and the report says that nobody compared it with the lines. Before, both were refused.
 
 ## 0.1.0 - 2026-12-27
 

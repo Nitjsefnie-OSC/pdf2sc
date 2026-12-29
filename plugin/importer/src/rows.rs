@@ -7,6 +7,7 @@ use crate::thick::is_thickness;
 use crate::thoughts::large;
 use pdf2sc_plugin::build::all_through::HAS_FLOOR;
 use pdf2sc_plugin::build::frame::of_the_sheet;
+use pdf2sc_plugin::build::not_to_scale::NOT_COMPARED;
 use pdf2sc_reader::sizes::{Aside, Topic};
 
 /// The code of a topic, and what stands behind its rows.
@@ -211,6 +212,8 @@ pub fn assumed(text: &str, params: &Params) -> Option<String> {
         format!("{hole} has a floor, against ALL HOLES THROUGH")
     } else if let Some((views, _)) = text.split_once(" projection, which the sheet does not say") {
         format!("{views} projection, by their edges")
+    } else if let Some((said, _)) = text.split_once(NOT_COMPARED) {
+        format!("{said}: nobody compared the part with lines")
     } else if let Some((size, _)) = text.split_once(" is both lengths of the chamfer ") {
         format!("{size} is both lengths of a chamfer")
     } else {

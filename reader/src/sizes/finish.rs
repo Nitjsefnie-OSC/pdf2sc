@@ -13,6 +13,7 @@ use super::leaders::{Circle, on_circle};
 use super::reading::{Reading, Sort};
 use super::scale::is_off;
 use super::times::Counts;
+use super::underline::is_underlined;
 use super::{Kind, Size};
 use crate::shapes::{Point, distance};
 
@@ -195,6 +196,8 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
     }
     if points.is_empty() {
         main.doubt(Doubt::NotJoined);
+    } else if fits != Some(true) && is_underlined(r, whole.ground) {
+        main.doubt(Doubt::Underlined);
     } else if fits == Some(false) {
         main.doubt(Doubt::DoesNotFit);
     }

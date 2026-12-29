@@ -7,6 +7,7 @@ use super::counts::counts;
 use super::dashes::put_together;
 use super::deep::depth_of;
 use super::flat::{is_thickness, slack};
+use super::not_to_scale::without_it;
 use super::num::plain;
 use super::own::{Own, fit};
 use super::page::{Arc, Group, P, dist};
@@ -77,6 +78,8 @@ fn beside(words: &str, kind: Kind) -> Beside {
     let mut before = String::new();
     // Whether a size is for reference only is asked in its own place.
     let words = words.replace(REFERENCE, " ");
+    // How long its line is says nothing about the size (not_to_scale.rs).
+    let words = without_it(&words).unwrap_or(words);
     let its = its_fit(kind, &words);
     let blind = says_not_through(&words, true);
     for word in pieces(&words) {

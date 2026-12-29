@@ -1,7 +1,7 @@
 //! The unit that a person chose, where the drawing names none or the choice cannot matter, and why some signs are too few (#198).
 //! The sheets are those of tests/unit. Original code.
 
-use crate::part::part;
+use crate::not_to_scale::part;
 use crate::tests::{MODEL, StandIn};
 use crate::unit_tests::{read_in, sheet, summary};
 use crate::{Then, Want, open};

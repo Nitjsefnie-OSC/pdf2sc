@@ -1,0 +1,116 @@
+//! What the sheet calls not to scale (#301): one size, or all of it. Parts from such sheets, also with a wrong size beside it, are
+//! in importer/src/sane. Provenance: original code.
+
+mod common;
+
+use common::sheet::{Drawing, across, box_of, down};
+use pdf2sc_plugin::build::not_to_scale::{NOT_COMPARED, as_drawn, sizes, whole};
+use pdf2sc_plugin::build::plan::plan;
+use pdf2sc_plugin::build::sane::odd;
+use pdf2sc_plugin::file::{File, read};
+use serde_json::{Value, json};
+
+const DEEP: usize = 2;
+
+/// A block with a step, 100 x 30 x 40 mm, from the front and from above, 3 points for a mm.
+fn block() -> Value {
+    let mut d = Drawing::new();
+    let outline = [
+        [100.0, 450.0],
+        [100.0, 390.0],
+        [250.0, 390.0],
+        [250.0, 330.0],
+        [400.0, 330.0],
+        [400.0, 450.0],
+    ];
+    for (i, a) in outline.iter().enumerate() {
+        let b = outline[(i + 1) % outline.len()];
+        d.solid.push([a[0], a[1], b[0], b[1]]);
+    }
+    d.solid.extend(box_of(100.0, 200.0, 400.0, 290.0));
+    d.solid.push([250.0, 200.0, 250.0, 290.0]);
+    d.sizes.push(across(100.0, 100.0, 400.0, 500.0));
+    d.sizes.push(across(50.0, 100.0, 250.0, 480.0));
+    d.sizes.push(down(30.0, 200.0, 290.0, 440.0));
+    d.sizes.push(down(20.0, 390.0, 450.0, 80.0));
+    d.sizes.push(down(40.0, 330.0, 450.0, 440.0));
+    d.file()
+}
+
+fn file(mut from: Value) -> File {
+    for size in from["dimensions"].as_array_mut().unwrap() {
+        size["confirmed"] = json!(true);
+    }
+    let Ok(file) = read(from.to_string().as_bytes()) else {
+        panic!("the file is refused")
+    };
+    file
+}
+
+fn deep(value: f64) -> Value {
+    let mut out = block();
+    out["dimensions"][DEEP]["value"] = json!(value);
+    out["dimensions"][DEEP]["text"] = json!(value.to_string());
+    out
+}
+
+fn is_uncompared(file: &File) -> bool {
+    let plan = plan(file).expect("a plan");
+    let said = plan.assumed.iter().any(|a| a.ends_with(NOT_COMPARED));
+    assert_eq!(
+        plan.sheet.no_witness, said,
+        "it is never done without a word"
+    );
+    said
+}
+
+#[test]
+fn a_sheet_not_to_scale_goes_by_its_sizes_and_says_so() {
+    let mut drawing = deep(25.0);
+    assert!(!is_uncompared(&file(drawing.clone())));
+    drawing["drawing"]["title_block"]["scale"] = json!("NOT TO SCALE");
+    assert!(is_uncompared(&file(drawing)));
+    let mut noted = file(deep(25.0));
+    noted.texts = vec!["DRAWING NOT TO SCALE".into()];
+    assert!(is_uncompared(&noted));
+}
+
+#[test]
+fn when_all_sizes_fit_the_lines_these_stay_a_witness() {
+    let mut drawing = block();
+    drawing["drawing"]["title_block"]["scale"] = json!("NTS");
+    assert!(!is_uncompared(&file(drawing)));
+}
+
+#[test]
+fn what_forbids_to_measure_or_is_about_one_view_does_not_call_the_sheet_so() {
+    let mut one = file(deep(25.0));
+    for text in [
+        "DO NOT SCALE DRAWING",
+        "DETAIL A NOT TO SCALE",
+        "ISOMETRIC VIEW NTS",
+        "SCALE 1:2",
+    ] {
+        one.texts = vec![text.into()];
+        assert!(whole(&one).is_none(), "{text}");
+        assert!(!is_uncompared(&one), "{text}");
+    }
+}
+
+#[test]
+fn a_size_that_is_called_so_is_no_wrong_one_and_others_still_are() {
+    let mut drawing = deep(25.0);
+    assert_eq!(odd(&file(drawing.clone())).len(), 1);
+    drawing["dimensions"][DEEP]["words"] = json!("NTS");
+    let one = file(drawing.clone());
+    assert_eq!(sizes(&one).into_iter().collect::<Vec<_>>(), [DEEP]);
+    assert!(odd(&one).is_empty());
+    assert!(!is_uncompared(&one), "only this size is not to scale");
+    let drawn = as_drawn(&one, &sizes(&one)).expect("a scale");
+    let long = drawn.dimensions[DEEP].value.expect("a value");
+    assert!((long - 30.0).abs() < 0.1, "as long as its line: {long}");
+    // By a line under it, as the importer says it.
+    let mut under = file(deep(25.0));
+    under.not_to_scale.insert(DEEP);
+    assert!(odd(&under).is_empty());
+}

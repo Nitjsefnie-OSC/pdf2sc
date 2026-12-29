@@ -10,6 +10,7 @@ use crate::part::Why;
 use crate::sheet::{far, general, known, lines, title};
 use crate::unit::{self, Choice, Taken};
 use pdf2sc_plugin::build::in_line::set_in_line;
+use pdf2sc_plugin::build::not_to_scale::{only_it, without_it};
 use pdf2sc_plugin::build::true_scale::no_scale_in_two;
 use pdf2sc_plugin::file::{self, File, UnitFrom};
 use pdf2sc_plugin::unit_named::Named;
@@ -88,6 +89,8 @@ struct List {
     unusable: Vec<Unusable>,
     /// Those that have a count on the sheet, also of 1.
     counted: BTreeSet<usize>,
+    /// Those that the sheet calls not to scale, by a line under them or by a text near them.
+    not_to_scale: BTreeSet<usize>,
     unit: &'static str,
     /// Why the unit is not sure. Each number then says so.
     unit_doubt: Option<Question>,
@@ -203,6 +206,14 @@ impl List {
         if size.counted {
             self.counted.insert(self.all.len());
         }
+        let is_it = |d: &Doubt| match d {
+            Doubt::Underlined => true,
+            Doubt::Near(t) => only_it(t),
+            _ => false,
+        };
+        if size.doubts.iter().any(is_it) {
+            self.not_to_scale.insert(self.all.len());
+        }
         self.add(kind, &more, doubts);
     }
 
@@ -295,6 +306,7 @@ pub fn read_in(
         lost: Vec::new(),
         unusable: Vec::new(),
         counted: BTreeSet::new(),
+        not_to_scale: BTreeSet::new(),
         unit_doubt: taken.doubt.map(Question::of_all),
         unit: match taken.unit {
             Unit::Mm => "mm",
@@ -339,7 +351,15 @@ pub fn read_in(
         Why::new(why)
     })?;
     // All that is in no size of the file, as the page hands it over too (web/page/make.js): a depth can stand in any of it.
-    let left = sizes.left.iter().map(|l| &l.text);
+    // NTS near a size is about that size, and not about the whole sheet.
+    let mut near = sizes.sizes.iter().flat_map(|s| &s.doubts);
+    let is_near =
+        near.any(|d| matches!(d, Doubt::Near(t) | Doubt::NearBoth(t) if without_it(t).is_some()));
+    let left = sizes
+        .left
+        .iter()
+        .map(|l| &l.text)
+        .filter(|t| !(is_near && only_it(t)));
     let comments = page.comments.iter().map(|c| &c.text);
     file.texts = left.chain(comments).chain(&list.lost).cloned().collect();
     let places = sizes.left.iter().map(|l| (l.text.as_str(), &l.corners[..]));
@@ -358,6 +378,7 @@ pub fn read_in(
         }
     }
     (file.unusable, file.counted) = (list.unusable, list.counted);
+    file.not_to_scale = list.not_to_scale;
     let moved = set_in_line(&mut file);
     if !moved.is_empty() {
         about.push(out_of_line(&moved));

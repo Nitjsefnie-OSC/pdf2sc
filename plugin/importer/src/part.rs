@@ -40,7 +40,7 @@ pub struct Why {
 
 type Doubts = BTreeMap<usize, Vec<Question>>;
 /// How the reader says that a size does not fit its line (reader/src/sizes/doubt.rs).
-const OFF_ITS_LINE: &str = "does not fit the length of its line";
+pub const OFF_ITS_LINE: &str = "does not fit the length of its line";
 
 /// The reason of the importer itself (reasons.txt), and a question: a yes builds the part all the same.
 pub const ODD: &str = "one line that does not fit the others";
@@ -250,8 +250,8 @@ pub fn review(read: Read) -> Result<(Params, Vec<String>), Why> {
     Ok((params, not))
 }
 
-/// The part with its parameters, or why there is none.
-pub fn part(read: Read) -> Result<Built, Why> {
+/// The part with its parameters, or why there is none. `seen`: that it looks like the drawing is known already (not_to_scale.rs).
+pub fn compared(read: Read, seen: bool) -> Result<Built, Why> {
     let yes = read.file.despite;
     let (misfits, probably) = (misfits(&read.file), probably(&read.file));
     let unit = read.file.drawing.unit.unwrap_or(Unit::Mm);
@@ -298,8 +298,10 @@ pub fn part(read: Read) -> Result<Built, Why> {
     let ends = Skin::new(&solid).ends().ok_or_else(unknown)?;
     let shots = shots(&solid, &plan.sheet).ok_or_else(unknown)?;
     let whole = json!({"bbox": {"min": ends[0], "max": ends[1]}});
-    let looks = flat::thick(&plan.sheet, &whole).map_err(|why| (why, None));
-    let odd = looks.and_then(|()| agree(&plan.sheet, &shots, unit, yes));
+    let mut sheet = plan.sheet.clone();
+    sheet.no_witness |= seen;
+    let looks = flat::thick(&sheet, &whole).map_err(|why| (why, None));
+    let odd = looks.and_then(|()| agree(&sheet, &shots, unit, yes));
     let unlike = |(why, odd): (String, Option<Odd>)| match odd {
         None => Why {
             about: format!("{}.", told(&why, &rows)),

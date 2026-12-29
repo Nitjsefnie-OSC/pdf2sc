@@ -131,6 +131,9 @@ pub struct Sheet {
     /// How far a middle line goes on past its round (look_middle.rs).
     #[serde(default = "usual")]
     pub beyond: f64,
+    /// It is not to scale and says so, and its sizes do not fit its lines: these are no witness (not_to_scale.rs).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_witness: bool,
 }
 
 impl Marked {
@@ -191,6 +194,7 @@ impl Sheet {
             section,
             asked: Vec::new(),
             beyond: usual(),
+            no_witness: false,
         }
     }
 

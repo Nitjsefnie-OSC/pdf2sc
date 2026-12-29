@@ -86,6 +86,7 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::SquareBrackets => "is it the same size in another unit?",
         Doubt::NotJoined => "which line does it belong to?",
         Doubt::DoesNotFit => "it does not fit the length of its line",
+        Doubt::Underlined => "the sheet calls it not to scale. Is it right?",
         Doubt::UnsureLines => "does the drawing show its line?",
         Doubt::FontMissing => "is a sign missing before it?",
         Doubt::AsNear | Doubt::OnlyFits => "which of two lines does it belong to?",

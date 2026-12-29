@@ -282,6 +282,9 @@ fn side_holes(sheet: &Sheet, view: usize, scale: f64) -> Vec<(usize, f64, f64)> 
 
 /// What is not as on the drawing, in words with `{3}` for size 3. `shots`: the answers to `questions`.
 pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
+    if sheet.no_witness {
+        return Ok(());
+    }
     let (scale, mut built) = built(sheet, shots)?;
     in_place(sheet, scale)?;
     // A hole seen only from the side has silhouette walls, not a circle; the middle between the built ones is a place too.

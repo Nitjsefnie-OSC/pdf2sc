@@ -3,6 +3,7 @@
 //! Provenance: original code. What is checked where: docs/decisions/301-sanity.md.
 
 mod blame;
+mod declared;
 mod faults;
 mod right;
 mod sheets;
@@ -184,7 +185,6 @@ fn a_right_sheet_is_not_stopped() {
             ("rounded", _, "Stopped") => 2,
             // Open: docs/decisions/301-sanity.md.
             ("marks a little off", _, "Stopped") => 15,
-            ("not to scale, and says so", _, "Stopped") => 48,
             // A chain that adds up only nearly.
             ("rounded", _, "Asked") => 11,
             (_, _, "Quiet") => usize::MAX,

@@ -1,6 +1,6 @@
 # 301: Can the drawing exist with the sizes that were read?
 
-**Status:** proposed. No owner decision is recorded yet; the [open questions](#open-for-the-owner) are at the end.
+**Status:** three points are decided in [this comment of #301](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8198681222): sheets not to scale, rounded chains, and marks a little off. The rest is proposed.
 
 A misread or wrongly tied size shall be found before a part is built, and the one that is wrong shall be named. Nothing is ever corrected silently: the program says which size it doubts and what its line says, and the person decides.
 
@@ -27,10 +27,27 @@ All views of a part have one scale, unless the sheet has a detail. `sane.rs` com
 - When only two sizes speak and they contradict each other, both are named: nothing says which one is wrong.
 - A usual slip is added when the ratio is 10, 100, 25.4 or, at a round, 2.
 - Two sizes or more that agree with each other in another scale are a detail and are not named, unless that other scale is 25.4 times the first.
-- Nothing is said when more than three do not fit, in a picture, and on a sheet that says that it is not to scale.
+- Nothing is said when more than three do not fit, in a picture, and on a sheet that says that it is not to scale. A single size that the sheet calls so is neither named nor a witness.
 - How exactly a line and a number are known counts: 0.2 points for a line that was found, 1 point and 2 % for a mark, half the last decimal, and the tolerance.
 
 It never stops a part. Behind a refusal it adds its sentence. On a part that is built all the same it is a mark.
+
+## The new rule: not to scale
+
+[Decided](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8198681222): what the sheet itself calls not to scale does not stop the part.
+
+**One size.** The sheet calls it so by a line under its number, or by `NTS`, `N.T.S.`, `NOT TO SCALE`, `NOT DRAWN TO SCALE` or `NOT SHOWN TO SCALE` in its text or beside it (`not_to_scale.rs`, and `underline.rs` in the reader). It counts as it is written and is marked "check this: the sheet calls it not to scale".
+
+- All others are still checked. The part is looked at once with that size as long as its line, and longer sizes over it changed by as much. Only when this looks like the drawing is the real part built. So another wrong size is found as before.
+- A line is an underline when it is level with the number and close below it, begins and ends where the number does, and touches nothing. A dimension line, a leader's shoulder, a box and a table do not pass.
+- An underlined number that fits its line asks nothing.
+
+**The whole sheet.** The scale in the title block, or a text of its own, says so. A text with DETAIL, VIEW, SECTION, ISOMETRIC or the like is about one view and does not count, and `DO NOT SCALE DRAWING` does not either: it stands on sheets that are to scale.
+
+- When all sizes fit their lines, the part is compared with the drawing like any other, and nothing is said.
+- When one does not, the sizes alone decide. They still have to agree with each other: a chain that does not add up is refused. The lines are no witness then, and the report says "nobody compared the part with lines". The name of the design begins with `CHECK:`.
+
+What this gives up: on such a sheet a wrong size that no other size contradicts goes into the part, and only that one line in the report warns of it.
 
 ## The new rule: a rounded chain
 
@@ -66,16 +83,19 @@ Each cell is before / after. "Named": no part or a mark, and the wrong size is a
 | sizes rounded to 1, 2 or 3 decimals | 468 | 14 / 2 | 10 / 22 | 444 / 444 |
 | a tolerance at each size | 99 | 0 / 0 | 0 / 0 | 99 / 99 |
 | marks up to 0.1 points off | 264 | 28 / 28 | 0 / 0 | 236 / 236 |
-| one hole not to scale, and the sheet says so | 92 | 68 / 68 | 0 / 0 | 24 / 24 |
+| one hole not to scale, and the sheet says so | 92 | 68 / 0 | 0 / 0 | 24 / 92 |
+
+One hole of each sheet called `NTS` beside its size, 46 cases: a part each time, with a mark at that size and at no other. With one of the other sizes wrong as well, 799 cases: 771 named, 9 found, 18 harmless, 1 without a mark at the wrong size. That one is a pin with three sizes. When one of them is not to scale and another is wrong, nothing is left that could contradict it.
 
 ## What it cannot find
 
 - **What no line can show.** The one case without a mark is a hole of 0.408 in for 0.406 in: 0.05 mm, less than the width of a line. No other size speaks of it.
-- A wrong size on a sheet whose sizes mostly do not fit, or that is not to scale.
+- A wrong size on a sheet whose sizes mostly do not fit, or that calls itself not to scale.
+- A size not to scale in the panel of SolidCraft. The panel compares the finished part with the lines and has no second part to look at, so it still refuses there. A PDF that is opened, and the web page when it saves a design, build it.
+- The hole in a counterbore when it is not to scale: its leader ends at the larger circle, and only its size says which one is meant.
 - A single size of a detail looks like a wrong one, and is named when there is no part for another reason.
 
 ## Open for the owner
 
-1. **A sheet that says that it is not to scale.** Its part is still compared with its lines, so a size that is drawn another way on purpose stops it (68 of 92 above), as before this change. To let it through means a part that nobody has compared with the drawing. Shall it be built with a mark at each size that does not fit, or stay refused?
-2. **Marks that are 0.1 points off** stop 28 of 264 right sheets, 26 of them round parts ("no outlines that the sizes belong to"). This was so before. How exact the marks of real PDFs are has to be counted first.
-3. **The rounded chain** builds what was refused before. Is a mark enough there, and is 0.1 mm the right limit?
+1. **Marks that are 0.1 points off** stop 28 of 264 right sheets, 26 of them round parts ("no outlines that the sizes belong to"). This was so before. How exact the marks of real PDFs are has to be counted first.
+2. **The rounded chain** builds what was refused before. Is a mark enough there, and is 0.1 mm the right limit?

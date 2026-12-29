@@ -2,7 +2,7 @@
 //! Provenance: original code; the doubts are those of `reader/`.
 
 use pdf2sc_plugin::short;
-use pdf2sc_reader::sizes::{Doubt, Taken, Word};
+use pdf2sc_reader::sizes::{Doubt, Odd, Taken, Word};
 
 /// Letters of a text of the drawing in a question. All of it stands in the whole sentence.
 const TEXT: usize = 24;
@@ -64,6 +64,27 @@ fn word(word: Word) -> &'static str {
     }
 }
 
+/// What the text of a size itself makes doubtful.
+fn odd(odd: &Odd) -> String {
+    let t = |text: &str| short(text, TEXT);
+    match odd {
+        Odd::Point(s) => format!("is a point missing in its tolerance \"{}\"?", t(s)),
+        Odd::Tolerated => "is it only for reference? It has a tolerance".into(),
+        Odd::Blank(s) => format!("is it {}?", t(s)),
+        Odd::Parts => "is the number below the bar right?".into(),
+        Odd::Steel => "is it a size or the number of a steel?".into(),
+        Odd::CountOrSize => "is it a size or a count?".into(),
+        Odd::Radians => "is it a radius or an angle in radians?".into(),
+        Odd::Ends(s) => format!("where else is it? ({})", t(s)),
+        Odd::NoAngle => "which angle does the chamfer have?".into(),
+        Odd::NoLength => "how long is the chamfer?".into(),
+        Odd::Sum(s) => format!("is their sum {} right?", t(s)),
+        Odd::Pitch(s) => format!("is {} its pitch or a length?", t(s)),
+        Odd::SmallLetter => "is it a thread or the fit of a shaft?".into(),
+        Odd::Behind(s) => format!("what does \"{}\" mean?", t(s)),
+    }
+}
+
 fn ask(doubt: &Doubt) -> String {
     let t = |text: &str| short(text, TEXT);
     let plain = match doubt {
@@ -108,6 +129,7 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::Unread(s) | Doubt::BehindCount(s) | Doubt::Left(s) => {
             format!("what does \"{}\" mean?", t(s))
         }
+        Doubt::Odd(o) => odd(o),
         Doubt::Among(s) => format!("does \"{}\" change it?", t(s)),
         Doubt::Fit(s) => format!("the limits of its fit {} are not read", t(s)),
         Doubt::ByWord(s) => format!("is it a diameter, by \"{}\"?", t(s)),

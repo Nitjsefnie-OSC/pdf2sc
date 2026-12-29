@@ -9,13 +9,13 @@ use crate::build::pictures::is_picture;
 use crate::build::views::{at_places, marks, owners};
 use crate::build::{Given, frame::without_frame, scale::scale};
 use crate::file::{Drawing, File, Kind};
-use crate::short;
 use crate::unit::is_known;
+use crate::{CHECK, short};
 use serde_json::{Value, json};
 
 /// The first words of a design without a part.
 pub const NO_PART: &str = "NOT A FINISHED PART";
-const CHECK: &str = "check this: ";
+
 /// More lines than this in the outlines, or in one view with its dashed ones, are a picture or an engraving.
 const MOST: usize = 4000;
 /// Points of the page: ends that are one corner. Files round their places, and an outline with gaps encloses nothing.
@@ -169,6 +169,15 @@ impl Sketches {
 
     pub fn count(&self) -> usize {
         self.views.len()
+    }
+
+    /// The number of the view at this place of the page as it is turned.
+    pub fn number_at(&self, p: P) -> Option<usize> {
+        let holds = |b: &[f64; 4]| (0..2).all(|k| b[k] - 1.0 < p[k] && p[k] < b[k + 2] + 1.0);
+        let area = |b: &[f64; 4]| (b[2] - b[0]) * (b[3] - b[1]);
+        let all = self.views.iter().filter(|v| holds(&v.shape.bounds));
+        all.min_by(|a, b| area(&a.shape.bounds).total_cmp(&area(&b.shape.bounds)))
+            .map(|v| v.number)
     }
 
     /// How many views are marked, because nothing shows that their scale is right.

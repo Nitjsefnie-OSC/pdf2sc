@@ -360,7 +360,7 @@ impl Prism<'_> {
                 Some(_) => taken_through(given),
                 None => through(&self.solver, &self.loops, self.hatched, view, round)?,
             };
-            if !assumed.contains(&told) {
+            if !given.noted && !assumed.contains(&told) {
                 assumed.push(told);
             }
         }

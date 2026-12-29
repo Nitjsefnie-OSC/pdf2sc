@@ -16,29 +16,23 @@
         "file_first": true,
         "label": "PDF drawing",
         "title": "Open a PDF drawing",
-        "description": "Makes a new design with the part. When nothing is missing on the drawing, press Open file at once.",
+        "description": "Makes a new design with the part. When nothing is missing on the drawing, press Open at once.",
         "input_schema": {
           "type": "object",
           "x-solidcraft-field-order": "declared",
           "properties": {
-            "plate": {
-              "type": "boolean",
-              "title": "One flat plate",
-              "description": "Tick it when the part is one flat plate, cut right through, and type its thickness. It is made from one view, and you are told what the others show.",
-              "default": false,
-              "x-solidcraft-visible-when": {"field": "then", "eq": "Create the model"}
-            },
-            "thickness": {
+            "how_thick": {
               "type": "number",
               "unit": "mm",
-              "title": "Thickness",
-              "description": "Only for a flat part that is drawn from one side, when the report says that its thickness was not found. Else leave it empty.",
+              "title": "Thickness, if the drawing lacks it",
+              "description": "Type it only when the report says that it was not found, or tells you to. Else leave it empty.",
+              "x-solidcraft-section": "Leave these as they are, unless a report tells you",
               "x-solidcraft-visible-when": {"field": "then", "eq": "Create the model"}
             },
-            "middle": {
+            "is_flat_plate": {
               "type": "boolean",
-              "title": "In the middle",
-              "description": "Tick it when a hole that is drawn in the middle is meant to be there, and no size says so.",
+              "title": "One flat plate, cut right through",
+              "description": "Tick it when the part is one flat plate, cut right through. It is made from one view, and you are told what the others show. The report says whether to type the thickness too.",
               "default": false,
               "x-solidcraft-visible-when": {"field": "then", "eq": "Create the model"}
             },
@@ -49,9 +43,16 @@
               "default": false,
               "x-solidcraft-visible-when": {"field": "then", "eq": "Create the model"}
             },
-            "despite": {
+            "middle": {
               "type": "boolean",
-              "title": "Build it all the same",
+              "title": "Holes without a place: in the middle",
+              "description": "Tick it when a hole or a length that is drawn in the middle is meant to be there, and no size says so.",
+              "default": false,
+              "x-solidcraft-visible-when": {"field": "then", "eq": "Create the model"}
+            },
+            "odd_line": {
+              "type": "boolean",
+              "title": "Build it though one line does not fit",
               "description": "Tick it only when you were told that one line does not fit the others, and you have looked at it. What it is about says \"check this\" in Parameters.",
               "default": false,
               "x-solidcraft-visible-when": {"field": "then", "eq": "Create the model"}
@@ -59,6 +60,7 @@
             "then": {
               "type": "string",
               "title": "What to do with the sizes",
+              "x-solidcraft-section": "For each drawing",
               "description": "Create the model: the part is built at once, and each doubtful size says \"check this\" in Parameters. Review first: the sizes are in Parameters, and no part is built.",
               "enum": ["Create the model", "Review first"],
               "default": "Create the model"
@@ -85,22 +87,17 @@
           "type": "object",
           "x-solidcraft-field-order": "declared",
           "properties": {
-            "plate": {
-              "type": "boolean",
-              "title": "One flat plate",
-              "description": "Tick it when the part is one flat plate, cut right through, and type its thickness. It is made from one view, and you are told what the others show.",
-              "default": false
-            },
-            "thickness": {
+            "how_thick": {
               "type": "number",
               "unit": "mm",
-              "title": "Thickness",
-              "description": "Only for a flat part that is drawn from one side, when its sizes do not say how thick it is. Else leave it empty."
+              "title": "Thickness, if the drawing lacks it",
+              "description": "Type it only when the report says that it was not found, or tells you to. Else leave it empty.",
+              "x-solidcraft-section": "Leave these as they are, unless a report tells you"
             },
-            "middle": {
+            "is_flat_plate": {
               "type": "boolean",
-              "title": "In the middle",
-              "description": "Tick it when a hole that is drawn in the middle is meant to be there, and no size says so.",
+              "title": "One flat plate, cut right through",
+              "description": "Tick it when the part is one flat plate, cut right through. It is made from one view, and you are told what the others show. The report says whether to type the thickness too.",
               "default": false
             },
             "measure": {
@@ -109,9 +106,15 @@
               "description": "Tick it when you were told that sizes are missing. They are taken from the lines of the drawing, and each one says \"check this\" in Parameters.",
               "default": false
             },
-            "despite": {
+            "middle": {
               "type": "boolean",
-              "title": "Build it all the same",
+              "title": "Holes without a place: in the middle",
+              "description": "Tick it when a hole or a length that is drawn in the middle is meant to be there, and no size says so.",
+              "default": false
+            },
+            "odd_line": {
+              "type": "boolean",
+              "title": "Build it though one line does not fit",
               "description": "Tick it only when you were told that one line does not fit the others, and you have looked at it. What it is about says \"check this\" in Parameters.",
               "default": false
             },

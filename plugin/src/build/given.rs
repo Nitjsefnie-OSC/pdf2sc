@@ -1,6 +1,7 @@
 //! What the planner starts from: the lines of the page by their kind, and the sizes that a part may be built from.
 //! Provenance: original code; the fields are those of docs/format.md.
 
+use super::all_through::{is_meant, note as all_through};
 use super::counts::counts;
 use super::deep::depth_of;
 use super::flat::is_thickness;
@@ -224,6 +225,8 @@ pub struct Sizes {
     pub threads: Vec<Note>,
     /// How thick the part is, when no view shows it and the person has said it.
     pub thick: Option<Given>,
+    /// The sheet says ALL HOLES THROUGH.
+    pub noted: bool,
 }
 
 impl Sizes {
@@ -251,7 +254,10 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
         return Err(stop("a drawing without a unit", ""));
     };
     let factor = unit.factor();
-    let mut out = Sizes::default();
+    let mut out = Sizes {
+        noted: all_through(file).is_some(),
+        ..Sizes::default()
+    };
     let whose = |d: &Dimension| {
         let id = d.belongs_to.as_deref();
         file.dimensions
@@ -328,6 +334,7 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
             .filter_map(|i| Some((i, depth_of(&file.dimensions[i], unit)?.value * factor)));
         one.depth = depths.next().map(|(size, value)| Depth { size, value });
         let two = depths.next().is_some();
+        one.noted = out.noted && is_meant(&one);
         if matches!(role(d), Some(Role::Reference)) {
             out.aside.push((one, d.confirmed && d.value.is_some()));
             continue;

@@ -1,6 +1,7 @@
 //! What stands in the file and the steps do not go by: it is named, and a depth that no hole has is a question (#78).
 //! Provenance: original code.
 
+use super::all_through::says_all_through;
 use super::flat::says_thickness;
 use super::num::{plain, sizes_in};
 use super::steps::Step;
@@ -50,7 +51,9 @@ pub fn left_out(
             continue;
         }
         let text = plain(&short(d.text.as_deref().unwrap_or(""), 60));
-        if d.kind == Kind::Note && d.about != Some(About::Depth) {
+        // The holes go by it.
+        let is_used = says_all_through(&text) && sizes.iter().any(|s| s.noted);
+        if d.kind == Kind::Note && d.about != Some(About::Depth) && !is_used {
             out.push(format!("the note \"{text}\""));
         }
     }

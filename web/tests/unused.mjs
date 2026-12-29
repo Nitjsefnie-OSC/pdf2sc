@@ -24,7 +24,7 @@ async function said(file) {
   const result = readPage(await content(page, pdfjs.OPS, await doc.getOptionalContentConfig()), { width, height });
   await doc.loadingTask.destroy();
   if (list) console.log(file.split("/").at(-1), JSON.stringify([unused(result), ofThickness(result)]));
-  return { all: unused(result), thick: Object.values(ofThickness(result)).flat() };
+  return { all: unused(result), without: unused(result, "2. ALL HOLES THROUGH"), thick: Object.values(ofThickness(result)).flat() };
 }
 
 const here = (name) => fileURLToPath(new URL(name, import.meta.url));
@@ -50,7 +50,9 @@ const OWN = {
 };
 const drawings = here("../../tests/drawings/");
 for (const file of (await readdir(drawings)).filter((n) => n.endsWith(".pdf")).sort()) {
-  const { all } = await said(join(drawings, file));
+  const { all, without } = await said(join(drawings, file));
+  // The note that the part went by, as the rules name it, is no longer one that nobody used.
+  if (file === "01-plate.pdf") assert.deepEqual(without, [OWN["01-plate"][0]]);
   const right = OWN[file.replace(".pdf", "")];
   if (right) assert.deepEqual(all, right, file);
   for (const idle of ["SECTION A-A", "BY A SCRIPT", "SHEET 1 OF 1", "REV 3", "DIMENSIONS IN", '"NOTES:"']) assert.ok(!all.some((t) => t.includes(idle)), `${file}: ${idle}`);

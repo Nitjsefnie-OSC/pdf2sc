@@ -9,7 +9,8 @@ use crate::shot::shots;
 use crate::sizes::Read;
 use crate::solid::Solid;
 use pdf2sc_plugin::build::advice::advice;
-use pdf2sc_plugin::build::look_odd::agree;
+use pdf2sc_plugin::build::all_through;
+use pdf2sc_plugin::build::look_odd::{Odd, agree};
 use pdf2sc_plugin::build::num::{named, sizes_in};
 use pdf2sc_plugin::build::page::Line;
 use pdf2sc_plugin::build::plan::{Plan, Which, plan_with};
@@ -19,7 +20,8 @@ use pdf2sc_plugin::kept::Kept;
 use pdf2sc_plugin::part::Part as Its;
 use pdf2sc_plugin::part::body_name;
 use pdf2sc_plugin::row::Row;
-use pdf2sc_plugin::{short, table};
+use pdf2sc_plugin::sketches::Sketches;
+use pdf2sc_plugin::{CHECK, short, table};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -49,6 +51,25 @@ impl Why {
     }
 }
 
+/// One question about a size that is marked "check this".
+#[derive(Clone, Debug)]
+pub struct Check {
+    /// `Ø9 mm`
+    pub size: String,
+    /// Its name in Parameters.
+    pub name: String,
+    /// The question in short.
+    pub ask: String,
+    pub whole: String,
+}
+
+impl Check {
+    /// Its row in the report.
+    pub fn row(&self) -> String {
+        format!("Check {}: {}", self.size, self.ask)
+    }
+}
+
 /// The sizes as parameters of the design.
 pub struct Params {
     pub all: Vec<Value>,
@@ -56,8 +77,8 @@ pub struct Params {
     pub names: Vec<Option<String>>,
     /// In mm or degrees.
     values: Vec<f64>,
-    /// Those that are marked "check this": the row of the report for each question, and all of it.
-    pub checks: Vec<[String; 2]>,
+    /// What is asked about those that are marked "check this".
+    pub checks: Vec<Check>,
     /// All that is asked about each size that is marked so, by its number in the file. The drill of a thread is among them.
     pub asked: BTreeMap<usize, Vec<String>>,
 }
@@ -73,6 +94,8 @@ pub struct Built {
     pub not: Vec<String>,
     /// The line that does not fit, when the part is built all the same.
     pub odd: Option<String>,
+    /// The note ALL HOLES THROUGH, when a hole of the part goes through by it.
+    pub noted: Option<String>,
 }
 
 /// What stands on the drawing, in the place of `{3}` in a text about size 3.
@@ -157,12 +180,14 @@ fn params(
             let own = || why.iter().filter(|q| !q.of_all);
             let only_mild = own().all(|q| q.mild);
             for q in own().filter(|q| only_mild || !q.mild) {
-                out.checks.push([
-                    format!("Check {}: {}", row.size, q.short),
-                    format!("In Parameters it is {name}. {whole}"),
-                ]);
+                out.checks.push(Check {
+                    size: row.size.clone(),
+                    name: name.into(),
+                    ask: q.short.clone(),
+                    whole: whole.clone(),
+                });
             }
-            format!("check this: {} {mark}", short(&whole, 600))
+            format!("{CHECK}{} {mark}", short(&whole, 600))
         };
         out.all.push(json!({
             "name": call.args["name"], "expr": call.args["expression"], "unit": call.args["unit"], "comment": comment,
@@ -196,6 +221,16 @@ pub fn part(read: Read) -> Result<Built, Why> {
     let unit = (unit.factor(), unit.sign());
     // Without dimensions that only carry a tolerance: the comments of the parameters have them all.
     let plan = plan_with(&read.file, Which::None);
+    let ways = [", through", " from end to end"];
+    let is_through = |w: &String| ways.iter().any(|way| w.contains(way));
+    let through = |plan: &Plan| plan.will.iter().any(is_through);
+    let noted = all_through::note(&read.file).map(String::from);
+    let noted = noted.filter(|_| plan.as_ref().is_ok_and(through));
+    let views = plan
+        .as_ref()
+        .ok()
+        .and_then(|_| Sketches::new(&read.file, false));
+    let text = |odd: &Odd| odd.text(views.as_ref().and_then(|v| v.number_at(odd.middle())));
     let mut kept = Kept::new(read.file, None);
     kept.part = match plan {
         Ok(plan) => Its::Can(Box::new(plan)),
@@ -227,7 +262,7 @@ pub fn part(read: Read) -> Result<Built, Why> {
             ..Why::new("what its sizes make does not look like the drawing")
         },
         Some(odd) => Why {
-            about: format!("{}.", odd.text),
+            about: format!("{}.", text(&odd)),
             odd: Some(odd.line),
             ..Why::new(ODD)
         },
@@ -237,20 +272,21 @@ pub fn part(read: Read) -> Result<Built, Why> {
         Some(odd) => {
             let mut doubts = read.doubts.clone();
             for i in &odd.sizes {
-                let whole = format!("One line does not fit the others: {}.", odd.text);
+                let whole = format!("One line does not fit the others. {}.", text(odd));
                 let ask = Question::new("one line does not fit it. Is it right?", whole);
                 doubts.entry(*i).or_default().push(ask);
             }
             crate::part::params(&kept, &rows, &doubts, Some(&needed))?
         }
     };
-    let odd = odd.map(|odd| told(&odd.text, &rows));
+    let odd = odd.map(|odd| told(&text(&odd), &rows));
     let all = |list: &[String]| list.iter().map(|t| told(t, &rows)).collect::<Vec<_>>();
     Ok(Built {
         body: body_name(&kept, &[]),
         assumed: all(&plan.assumed),
         not: all(&[plan.not.as_slice(), &plan.over].concat()),
         odd,
+        noted,
         params,
         features,
         solid,

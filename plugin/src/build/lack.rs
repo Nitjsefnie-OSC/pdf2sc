@@ -1,6 +1,6 @@
 //! What can be taken where a size is missing (#201), or what speaks against it: a hole that is drawn in the middle is there, equal
 //! rounds of which one has a size all have it, and any other length or round is measured from the lines when their scale is sure.
-//! Nothing is built here: `assume.rs` puts it into the sizes, where each one says "check this:".
+//! Nothing is built here: `assume.rs` puts it into the sizes, where each one says "?? check this:".
 //! Provenance: original code; plane geometry. The rules are docs/decisions/201-assumed.md.
 
 use super::about::{About, Run, SAME, at_round, can_be_about, ends, is_about, middle};

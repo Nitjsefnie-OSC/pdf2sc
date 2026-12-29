@@ -279,7 +279,7 @@ pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> 
         )
     });
     // The person has said that all of one flat plate is cut right through.
-    let open = |s: &&Given| !s.through && file.plate.is_none();
+    let open = |s: &&Given| !s.is_through() && file.plate.is_none();
     let open = bores.iter().map(|b| &b.given).filter(open);
     let assumed = assumed.chain(open.map(taken_through)).collect();
     Ok(Flat {

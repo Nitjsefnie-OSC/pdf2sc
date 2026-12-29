@@ -67,12 +67,13 @@ function counts({ why, text }, result) {
 
 const shown = (text) => readable(text.length > LONG ? `${text.slice(0, LONG)}...` : text);
 
-// `result`: what the page read (read.js). Returns the sentences for the person, each once.
-export function unused(result) {
+// `result`: what the page read (read.js). `noted`: the note that the part went by, as the rules say it. Returns the sentences for
+// the person, each once.
+export function unused(result, noted = null) {
   if (result?.state !== "read") return [];
   const { general, scale, lost = [] } = result;
   const open = general?.state === "doubt" ? general.doubts : [];
-  const texts = result.others.map(({ why, text }) => ({ why, text: tidy(text).trim() })).filter((o) => counts(o, result) && !open.some(({ text }) => tidy(text).endsWith(o.text)));
+  const texts = result.others.filter(({ text }) => text !== noted).map(({ why, text }) => ({ why, text: tidy(text).trim() })).filter((o) => counts(o, result) && !open.some(({ text }) => tidy(text).endsWith(o.text)));
   texts.sort((a, b) => ORDER.indexOf(a.why) - ORDER.indexOf(b.why));
   return [...new Set([
     ...open.map(({ text, why }) => `General tolerance "${shown(text)}": ${WHY[why]}`),

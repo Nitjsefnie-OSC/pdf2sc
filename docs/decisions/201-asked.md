@@ -1,6 +1,6 @@
 # 201: Three questions, when the sizes alone make no part
 
-**Status:** that a part is built although one line does not fit is [decided by the owner](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8168419797). All else is **proposed** in the pull requests that add this file and its parts: the other two questions, each number below, the order of the questions, and that in the importer "Build it all the same" counts [before the line was named](#one-line-that-does-not-fit).
+**Status:** that a part is built although one line does not fit is [decided by the owner](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8168419797). All else is **proposed** in the pull requests that add this file and its parts: the other two questions, each number below, the order of the questions, and that in the importer "Build it though one line does not fit" counts [before the line was named](#one-line-that-does-not-fit).
 
 | Question | When | What a yes does |
 |---|---|---|
@@ -30,7 +30,7 @@ The page asks one after the other. The importer has one form, so its report name
 
 ## One flat plate
 
-The part is made from one view. What the other views show and the plate does not have is named: these views, and their sizes. A thickness that stands at the edge of the plate in another view is offered on the page. In the importer the question names it, and it is used when the person types none, with "check this:". **What the person typed counts.** When the edge says another number, the report names both, and the thickness says "check this:".
+The part is made from one view. What the other views show and the plate does not have is named: these views, and their sizes. A thickness that stands at the edge of the plate in another view is offered on the page. In the importer the first lines of the report name it and say to leave the thickness empty: it is used when the person types none, with "check this:". Only when the edge has no number, or more than one, do they say to type it. **What the person typed counts.** When the edge says another number, the report names both, and the thickness says "check this:".
 
 It is not asked when the sheet says something else:
 
@@ -53,7 +53,7 @@ The list has all sizes that the part needs from the lines, also those that would
 
 ## One line that does not fit
 
-Only a line that is there and should not be: when it is taken away, and nothing else, each view looks like the part. The question names the view, how long the line is and how far from its end, and the page lights it up. A yes is for that line only. When another line does not fit after a change, it is asked again.
+Only a line that is there and should not be: when it is taken away, and nothing else, each view looks like the part. The question names the view, how long the line is and how far from its end, and the page lights it up. The view has the number that its sketch has in the browser of SolidCraft, such as "View 2 (from above)". A yes is for that line only. When another line does not fit after a change, it is asked again.
 
 **Proposed, not decided:** in the importer the tick counts before anybody has named the line, because SolidCraft shows its form before the drawing is open. The other way is a second tick or a text that names the line. What keeps it from being silent:
 

@@ -1,6 +1,6 @@
 //! What the design has when no part can be made from a drawing (#201): the views as sketches in true size and the sizes as
 //! parameters, so that a person can go on with them. What a part would stop at, such as an unknown unit, is taken as it is
-//! likely here, and each size says "check this:".
+//! likely here, and each size says "?? check this:".
 //! Provenance: original code; how the views are found and how large they are stands in `plugin/src/sketches.rs`.
 
 use crate::kept::Kept;

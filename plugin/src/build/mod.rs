@@ -8,6 +8,7 @@ mod about;
 mod across;
 pub mod advice;
 pub mod alike;
+pub mod all_through;
 pub mod aside;
 pub mod behind;
 pub mod bent;
@@ -150,6 +151,8 @@ pub struct Given {
     pub value: f64,
     /// THRU stands beside it.
     pub through: bool,
+    /// A note of the sheet says it of all holes, and this one has no depth of its own (all_through.rs).
+    pub noted: bool,
     /// The other words beside it, as a text may show them.
     pub other: Option<String>,
     pub count: u32,
@@ -182,6 +185,7 @@ impl Given {
             kind,
             value: 0.0,
             through: false,
+            noted: false,
             other: None,
             count: 1,
             points: Vec::new(),
@@ -199,6 +203,11 @@ impl Given {
 
     pub fn num(&self) -> Num {
         Num::size(self.size, self.value)
+    }
+
+    /// Whether the sheet says that this hole goes through.
+    fn is_through(&self) -> bool {
+        self.through || self.noted
     }
 
     fn name(&self) -> String {

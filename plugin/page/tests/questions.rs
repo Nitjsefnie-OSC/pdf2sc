@@ -100,7 +100,7 @@ fn a_line_that_does_not_fit_is_named_and_lit_up() {
     let asks = said(&file, &json!({}));
     is(&asks, "ask", "line");
     let text = asks["text"].as_str().unwrap();
-    let named = "a line in the view from above, 30 mm long and 6 mm from its left end.";
+    let named = "View 2 (from above) has a line that no other view shows. It is 30 mm long, and 6 mm from the left end of the view.";
     assert!(text.contains(named), "{text}");
     let ends = json!([[218.0, 100.0], [218.0, 190.0]]);
     assert_eq!(asks["points"], ends);

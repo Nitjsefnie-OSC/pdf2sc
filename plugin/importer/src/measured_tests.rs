@@ -43,10 +43,8 @@ fn without_the_tick_all_missing_sizes_are_one_list() {
     let why = made(PLATE, "").err().expect("a question");
     let rule = "sizes that no text gives, and the lines of the drawing show them";
     assert_eq!(why.rule, rule);
-    let is = why
-        .about
-        .starts_with("7 sizes were not found. The lines make");
-    assert!(is && why.about.contains("20 mm"), "{}", why.about);
+    let is = "7 sizes were not found. The lines show the lengths 20 mm (3 times), 40 mm, 14 mm (2 times). The lines show the diameter \u{d8}6 mm.";
+    assert_eq!(why.about, is);
 }
 
 #[test]
@@ -59,10 +57,10 @@ fn with_the_tick_they_are_in_the_part_and_each_is_marked() {
     assert!((built.solid.volume() / volume(10.0) - 1.0).abs() < 1e-3);
     let all = built.params.all.iter();
     let marked = all.filter_map(|p| p["comment"].as_str());
-    let is = |c: &&str| c.starts_with("check this:") && c.contains("measured from the lines");
+    let is = |c: &&str| c.starts_with("?? check this:") && c.contains("measured from the lines");
     assert_eq!(marked.filter(is).count(), 7);
     let asks = built.params.checks.iter();
-    let asks = asks.filter(|c| c[0].contains(" mm: measured "));
+    let asks = asks.filter(|c| c.ask.starts_with("measured "));
     assert_eq!(asks.count(), 7);
 }
 
@@ -83,7 +81,8 @@ fn the_tick_does_not_count_on_a_sheet_that_forbids_it() {
 #[test]
 fn the_plate_is_asked_about_first() {
     let why = made(Answers::default(), "").err().expect("a question");
-    let rule = "views that make no part, and one of them could be a flat plate";
+    let rule =
+        "views that make no part, and one of them could be a flat plate that says how thick it is";
     assert_eq!(why.rule, rule);
 }
 
@@ -133,11 +132,4 @@ fn a_thickness_that_is_missing_too_is_said_with_the_list() {
     assert!(!why.about.contains("How thick"), "{}", why.about);
     let row = "The thickness that you typed, 5 mm: type it again with the tick";
     assert!(rows.iter().any(|r| r[0] == row), "{rows:#?}");
-}
-
-#[test]
-fn equal_sizes_stand_in_the_list_once() {
-    let all = ["20 mm", "\u{d8}4 mm", "20 mm"].map(String::from);
-    let list = crate::measured::listed(all.into_iter());
-    assert_eq!(list, "20 mm (2 times), \u{d8}4 mm");
 }

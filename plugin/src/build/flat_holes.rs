@@ -49,7 +49,7 @@ fn through(s: &Given, asks: bool) -> Res<()> {
             &s.name(),
         ));
     }
-    if asks && !s.through {
+    if asks && !s.is_through() {
         return Err(stop(NO_DEPTH_AT_ALL, &s.name()));
     }
     Ok(())

@@ -51,26 +51,29 @@ pub struct Answers {
 }
 
 impl Answers {
+    /// SolidCraft 0.76.0 sorts the fields by these names as soon as a file is chosen, whatever order plugin.json declares: so the
+    /// names are such that the order is right. The names of before still count for a script that has them.
     pub fn new(options: &Value) -> Self {
-        let thickness = options.get("thickness").and_then(Value::as_f64);
-        let ticked = |name: &str| options.get(name).and_then(Value::as_bool) == Some(true);
+        let get = |name: &str, old: &str| options.get(name).or_else(|| options.get(old));
+        let ticked = |name, old| get(name, old).and_then(Value::as_bool) == Some(true);
+        let thickness = get("how_thick", "thickness").and_then(Value::as_f64);
         Answers {
             thickness: thickness.filter(|mm| mm.is_finite() && *mm != 0.0),
-            middle: ticked("middle"),
-            plate: ticked("plate"),
-            measure: ticked("measure"),
-            despite: ticked("despite"),
+            middle: ticked("middle", "middle"),
+            plate: ticked("is_flat_plate", "plate"),
+            measure: ticked("measure", "measure"),
+            despite: ticked("odd_line", "despite"),
         }
     }
 
-    /// The row for "Build it all the same" when no line was the matter. `made`: the part, when there is one.
+    /// The row for the tick about one line when no line was the matter. `made`: the part, when there is one.
     pub fn despite_unused(&self, made: Option<&Built>) -> Option<[String; 2]> {
         let why = match made {
             Some(built) if built.odd.is_some() => return None,
             Some(_) => "The part does not need this tick: no line speaks against it.",
             None => "There is another reason why there is no part.",
         };
-        let row = "\"Build it all the same\" is ticked, and was not used";
+        let row = "\"Build it though one line does not fit\" is ticked, and was not used";
         self.despite.then(|| [row.into(), why.into()])
     }
 }
@@ -115,18 +118,20 @@ fn again(mm: f64, file: &File) -> [String; 2] {
     ]
 }
 
+/// The question about each of these sizes.
 fn called(file: &File, sizes: &[usize]) -> String {
     let one = |i: &usize| {
         let d = file.dimensions.get(*i)?;
         let what = if d.kind == Kind::Diameter {
-            "the hole"
+            "The hole"
         } else {
-            "the distance"
+            "The distance"
         };
-        Some(format!("{what} {}", short(d.text.as_deref()?, TEXT)))
+        let size = short(d.text.as_deref()?, TEXT);
+        Some(format!("{what} {size}: is it meant to be in the middle?"))
     };
     let all: Vec<String> = sizes.iter().filter_map(one).collect();
-    all.join(" and ")
+    all.join(" ")
 }
 
 /// One view cannot show how deep a hole is. The part has it through, and the person is asked. So also when its depth is just
@@ -245,7 +250,7 @@ pub fn answered(
     };
     let about = match lacks.middle.as_slice() {
         [] => String::new(),
-        all => format!("{}: meant to be in the middle?", called(&read.file, all)),
+        all => called(&read.file, all),
     };
     let why = Why {
         about,

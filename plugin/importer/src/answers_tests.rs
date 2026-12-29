@@ -90,9 +90,23 @@ fn both_answers_give_the_plate() {
     let params = design["params"].as_array().expect("parameters");
     let thick = params.iter().filter(|p| p["name"] == "thickness");
     assert_eq!(thick.count(), 1, "{params:#?}");
-    // One view cannot show how deep a hole is: nobody said it, so it is asked.
-    let asks = |r: &&String| r.contains("does it go through?");
-    assert!(rows.iter().any(|r| asks(&r)), "{rows:#?}");
+    // One view cannot show how deep a hole is, but the note ALL HOLES THROUGH does. It is used, so it has no row (#211).
+    let asks = |r: &String| {
+        let words = ["go through?", "goes through", "ALL HOLES"];
+        words.iter().any(|w| r.contains(w))
+    };
+    assert!(!rows.iter().any(asks), "{rows:#?}");
+    // Its original lies outside of the view that Fit makes, and nobody finds it alone.
+    let row = "To see the drawing: press its eye, choose the view Top, and zoom out";
+    assert!(rows.iter().any(|r| r == row), "{rows:#?}");
+    // Only some four letters of a comment are in sight.
+    let marked = params.iter().filter_map(|p| p["comment"].as_str());
+    assert!(marked.filter(|c| c.starts_with("?? ")).count() > 0);
+    let find = |r: &String| r.starts_with("To find the doubtful sizes: ");
+    assert!(rows.iter().any(find), "{rows:#?}");
+    // The number may be left over: it stands before the questions.
+    let at = |begin: &str| rows.iter().position(|r| r.starts_with(begin));
+    assert!(at("Thickness 10 mm") < at("Check "), "{rows:#?}");
     // The number can be left over from another drawing, and the sheet is hidden.
     let row = "Thickness 10 mm: you typed it, no size says it";
     assert!(rows.iter().any(|r| r == row), "{rows:#?}");
@@ -169,8 +183,12 @@ fn a_saved_file_without_a_part_keeps_its_sizes() {
     assert!(summary.starts_with("There is no part yet, but its sizes"));
     assert!(summary.ends_with("open this file again, and type which views to use."));
     assert!(design["params"].as_array().is_some_and(|p| !p.is_empty()));
-    let list = |r: &String| r.contains("on the sheet are ");
-    assert!(rows.iter().any(list), "{rows:#?}");
+    for row in [
+        "On the sheet are 2",
+        "View 2 in the middle, about 64 mm wide and about 48 mm high",
+    ] {
+        assert!(rows.iter().any(|r| r == row), "{rows:#?}");
+    }
     assert!(rows[0].starts_with("No part: "), "{rows:#?}");
 }
 
@@ -268,10 +286,10 @@ fn what_is_drawn_in_the_middle_is_put_there_and_marked() {
     let all = built.params.all.iter();
     let marks = all.filter_map(|p| p["comment"].as_str());
     let is =
-        |c: &&str| c.starts_with("check this:") && c.contains("drawn in the middle of its view");
+        |c: &&str| c.starts_with("?? check this:") && c.contains("drawn in the middle of its view");
     assert_eq!(marks.filter(is).count(), 1);
     let mut rows = built.params.checks.iter();
-    assert!(rows.any(|c| c[0].ends_with("is it in the middle?")));
+    assert!(rows.any(|c| c.ask == "is it in the middle?"));
     // What else stands on the sheet reaches the rule: then it is the question that it was.
     let rules = [
         (typed.thickness, "places that are only drawn in the middle"),

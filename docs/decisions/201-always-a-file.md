@@ -23,7 +23,7 @@ Most drawings of strangers give no part. Until now the importer then showed the 
 
 A size speaks for the scale of a view only when its ends are at places of that view. Any other size near it can only speak against it.
 
-A view that is not sure is called "check this: size of view 3". That is so for a detail in another scale and for a picture seen aslant.
+A view that is not sure is called "?? check this: size of view 3". That is so for a detail in another scale and for a picture seen aslant.
 
 ## What is taken here, and never for a part
 
@@ -61,6 +61,12 @@ The mark stands at the size of the hole in the design, in the report of the impo
 **Which words count.** All texts of the sheet: also those of the title block, comments and stamps in the PDF, and what stands at a size that no part can go by. Left out is only what stands at another hole of the plate or block, because it is about that one. What stands at an outside diameter, a radius or a length counts: the reader puts a text to the nearest size, and that need not be the hole. One text too many costs a question, and one too few a wrong part. The same texts speak against a hole of a part with one view ([#207](https://github.com/mkinney/pdf2sc/issues/207)).
 
 **A section of a plate or a block can lie beside the hole.** It goes through the hole for sure when the walls of another hole in it say where it is cut, or when the sheet has a line for the cut over the view with the hole: beyond the view at both ends, with an edge or an arrow to the same side at each. Then it has to show two walls, or it is a question. When nothing says where it is cut, or it is cut beside the hole, the hole is built and marked. So it is with a cut that goes in steps, or that has only marks at its ends and no line between them.
+
+**The note `ALL HOLES THROUGH`** ([#211](https://github.com/mkinney/pdf2sc/issues/211), proposed in the pull request that adds this paragraph) answers for each hole and each bore that has no depth of its own: nothing is assumed then, and no mark is set. The rule is in `plugin/src/build/all_through.rs`:
+
+- The whole text has to say it, such as `2. ALL HOLES THRU` or `ALL HOLES TO BE DRILLED THROUGH UNLESS OTHERWISE SPECIFIED`. `ALL HOLES THRU EXCEPT Ø8` counts for none, and neither does the note when another row begins with `EXCEPT`, `BUT` or `UNLESS TAPPED`.
+- A hole with a depth keeps it. When a text speaks of a depth that no hole has, the note counts for none.
+- It answers where the drawing is silent. Where the drawing shows a floor, a step or a counterbore, one of the two is wrong, and it stays a question.
 
 **What it cannot see:** a text that is drawn as lines. And the `.json` file of the page has only sizes and notes: a text that the page left out of them is known on the page, and not when that file is opened in SolidCraft.
 

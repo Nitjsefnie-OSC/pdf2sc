@@ -100,7 +100,7 @@ fn a_likely_unit_is_to_be_checked_at_each_size() {
         if likely {
             assert_eq!(params.asked.len(), params.all.len(), "{name}");
         }
-        let empty = params.checks.iter().any(|c| c[0].ends_with(": "));
+        let empty = params.checks.iter().any(|c| c.ask.is_empty());
         assert!(!empty, "{name}: {:?}", params.checks);
     }
 }
@@ -119,7 +119,7 @@ fn the_design_names_its_unit() {
             "mm-by-title",
             None,
             "mm",
-            "check this: The drawing does not name its unit.",
+            "?? check this: The drawing does not name its unit.",
         ),
         (
             "one-sign",
@@ -131,14 +131,14 @@ fn the_design_names_its_unit() {
             "one-sign",
             Some(Unit::Inch),
             "inches",
-            "check this: You chose inches, but ",
+            "?? check this: You chose inches, but ",
         ),
         // Without a part: its signs do not agree.
         (
             "both-named",
             None,
             "",
-            "check this: The drawing does not say for sure",
+            "?? check this: The drawing does not say for sure",
         ),
     ] {
         for then in [Then::Model, Then::Review] {
@@ -357,7 +357,7 @@ fn no_sketch_is_sure_while_the_unit_is_not_known() {
         let features = design["features"].as_array().expect("features");
         let views = features.iter().filter_map(|f| f["name"].as_str());
         for view in views.filter(|n| n.ends_with("(no part)")) {
-            assert_eq!(!view.starts_with("check this: "), sure, "{name}: {view}");
+            assert_eq!(!view.starts_with("?? check this: "), sure, "{name}: {view}");
         }
         let items = opened.report["items"].as_array().expect("items");
         let rows = items.iter().filter(|i| i["code"] == "unit");

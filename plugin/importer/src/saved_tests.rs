@@ -170,7 +170,7 @@ fn a_unit_that_was_only_filled_in_is_said_and_marks_the_sketches() {
         let features = design["features"].as_array().expect("features");
         let names: Vec<&str> = features.iter().filter_map(|f| f["name"].as_str()).collect();
         assert!(!names.is_empty());
-        let marked = |n: &&str| n.starts_with("check this: ");
+        let marked = |n: &&str| n.starts_with("?? check this: ");
         assert_eq!(
             names.iter().filter(|n| !marked(n)).count(),
             if sure { names.len() } else { 0 }
@@ -201,7 +201,9 @@ fn a_hole_of_a_flat_sheet_goes_through_and_is_asked() {
     assert_eq!(asks.count(), 1, "{rows:#?}");
     let params = design["params"].as_array().expect("parameters");
     let comments = params.iter().filter_map(|p| p["comment"].as_str());
-    let marked: Vec<&str> = comments.filter(|c| c.starts_with("check this: ")).collect();
+    let marked: Vec<&str> = comments
+        .filter(|c| c.starts_with("?? check this: "))
+        .collect();
     assert!(marked.len() == 1 && marked[0].contains("Ø20"), "{marked:?}");
 }
 

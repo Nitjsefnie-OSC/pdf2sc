@@ -2,53 +2,11 @@
 //! Provenance: original code; the texts are those of `reader/` and of `plugin/src/build`.
 
 use crate::part::Params;
+use crate::points::ROW;
 use crate::thick::is_thickness;
+use crate::thoughts::large;
 use pdf2sc_plugin::build::frame::of_the_sheet;
 use pdf2sc_reader::sizes::{Aside, Topic};
-use std::collections::HashSet;
-
-/// In rows of at most so many letters, between words where that is possible. A row that goes on ends with "...".
-pub fn split(text: &str, most: usize) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut rest: Vec<char> = text.chars().collect();
-    while rest.len() > most {
-        let room = most - 2;
-        let space = rest[..room].iter().rposition(|c| *c == ' ');
-        let at = space.filter(|i| *i > room / 2).unwrap_or(room);
-        let row: String = rest[..at].iter().collect();
-        out.push(format!("{row} \u{2026}"));
-        let next = rest[at..].iter().skip_while(|c| **c == ' ');
-        rest = "\u{2026} ".chars().chain(next.copied()).collect();
-    }
-    out.push(rest.into_iter().collect());
-    out
-}
-
-/// The same, cut at another place when a row of it is there already: SolidCraft makes one row with a number of two that are equal,
-/// and the ends of two long notes would stand there without their beginnings.
-pub fn fresh(
-    text: &str,
-    most: usize,
-    severity: &'static str,
-    there: &mut HashSet<(&'static str, String)>,
-) -> Vec<String> {
-    let mut rows = split(text, most);
-    if rows.len() > 1 {
-        let is_new =
-            |rows: &Vec<String>| rows.iter().all(|r| !there.contains(&(severity, r.clone())));
-        let mut other = (most / 2..=most).rev().map(|most| split(text, most));
-        rows = other.find(is_new).unwrap_or(rows);
-    }
-    there.extend(rows.iter().map(|r| (severity, r.clone())));
-    rows
-}
-
-/// With a large letter at its beginning.
-pub fn large(text: &str) -> String {
-    let mut all = text.chars();
-    all.next()
-        .map_or(String::new(), |c| c.to_uppercase().chain(all).collect())
-}
 
 /// The code of a topic, and what stands behind its rows.
 pub fn behind(topic: Topic) -> (&'static str, &'static str) {
@@ -109,9 +67,9 @@ pub fn of_topic(aside: &Aside) -> Vec<String> {
         Topic::Plan => {
             format!("The numbers 1 to {text} in circles were taken as an inspection plan")
         }
-        Topic::Notes => format!("The note \"{text}\""),
+        Topic::Notes => format!("Not in the part: the note \"{text}\""),
         Topic::Marks => format!("\"{text}\" {why}"),
-        Topic::TitleBlock => format!("\"{text}\" in the title block"),
+        Topic::TitleBlock => format!("Not in the part: \"{text}\" in the title block"),
         Topic::Scales => String::new(),
     };
     aside.each.iter().map(row).collect()
@@ -150,11 +108,43 @@ fn is_like_a_number(text: &str, plain: bool) -> bool {
         && (plain || text.contains(|c| WRONG.contains(c)))
 }
 
-/// What the builder did not use. None for the frame of the sheet and small marks: they are never a part of the shape.
-pub fn left(text: &str) -> Option<String> {
-    if of_the_sheet(text) {
+/// What the other views show and a flat plate does not have: a row for each view, and one for their sizes.
+fn other_views(text: &str) -> Option<Vec<String>> {
+    let (what, all) = text.split_once(": ")?;
+    if !what.ends_with("because you said that it is one flat plate") {
         return None;
     }
+    let row = |one: &str| match one.strip_prefix("the sizes ") {
+        Some(sizes) if !sizes.contains(", ") => {
+            format!("The size {sizes}, which is not at the plate")
+        }
+        Some(sizes) => {
+            let row = format!("The sizes {sizes}, which are not at the plate");
+            let short = format!(
+                "{} sizes that are not at the plate",
+                sizes.split(", ").count()
+            );
+            if row.chars().count() <= ROW {
+                row
+            } else {
+                short
+            }
+        }
+        None => large(one),
+    };
+    Some(all.split("; ").map(row).collect())
+}
+
+/// What the builder did not use, a row for each thing. None for the frame of the sheet and small marks: they are never a part of the
+/// shape.
+pub fn left(text: &str) -> Vec<String> {
+    if of_the_sheet(text) {
+        return Vec::new();
+    }
+    other_views(text).unwrap_or_else(|| vec![one_left(text)])
+}
+
+fn one_left(text: &str) -> String {
     let (before, _) = text.split_once(" (").unwrap_or((text, ""));
     let many = |text: &str| !text.starts_with("1 ");
     if let Some((lines, _)) = before.split_once(" in other kinds of lines beside the views") {
@@ -163,7 +153,7 @@ pub fn left(text: &str) -> Option<String> {
         } else {
             "is it an edge"
         };
-        return Some(format!("{lines} beside the views: {ask} of the part?"));
+        return format!("{lines} beside the views: {ask} of the part?");
     }
     if let Some((lines, _)) = before.split_once(", in another width than its edges") {
         let ask = if many(lines) {
@@ -171,16 +161,14 @@ pub fn left(text: &str) -> Option<String> {
         } else {
             "is it an edge"
         };
-        return Some(format!("{lines}: {ask} of the part?"));
+        return format!("{lines}: {ask} of the part?");
     }
     if let Some((shapes, _)) = before.split_once(", in line with no view") {
         let shapes = shapes.split(" in ").next().unwrap_or(shapes);
         let ask = if many(shapes) { "is one" } else { "is it" };
-        return Some(format!(
-            "{shapes} beside the views: {ask} a view of the part?"
-        ));
+        return format!("{shapes} beside the views: {ask} a view of the part?");
     }
-    Some(large(text))
+    large(text)
 }
 
 /// What the drawing does not say. None when a question about the size says it already.
@@ -188,7 +176,7 @@ pub fn assumed(text: &str, params: &Params) -> Option<String> {
     let drill = text.strip_prefix("the drill of the thread ");
     if let Some((thread, _)) = drill.and_then(|t| t.split_once(", ")) {
         let ask = format!("drill for {thread}?");
-        if params.checks.iter().any(|c| c[0].contains(&ask)) {
+        if params.checks.iter().any(|c| c.ask.contains(&ask)) {
             return None;
         }
     }
@@ -203,6 +191,10 @@ pub fn assumed(text: &str, params: &Params) -> Option<String> {
         "nothing is hidden, as the drawing has no dashed lines".into()
     } else if let Some((size, _)) = text.split_once(" is for reference only, and it is taken") {
         format!("{size} is used, though it is only for reference")
+    } else if let Some((hole, _)) = text.split_once(" goes through: ") {
+        format!("{hole} goes through")
+    } else if let Some((size, _)) = text.split_once(" is both lengths of the chamfer ") {
+        format!("{size} is both lengths of a chamfer")
     } else {
         text.into()
     };
@@ -212,19 +204,6 @@ pub fn assumed(text: &str, params: &Params) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_long_text_goes_on_and_nothing_is_lost() {
-        let long = "DIMENSIONS IN INCHES, UNLESS OTHERWISE SPECIFIED TOLERANCES DECIMALS ±.005, ANGLES ±0° -30'";
-        let one = "x".repeat(200);
-        for text in [long, &one, "short"] {
-            let rows = split(text, 68);
-            assert!(rows.iter().all(|r| r.chars().count() <= 68), "{rows:?}");
-            let bare = |t: &str| t.replace(['\u{2026}', ' '], "");
-            assert_eq!(bare(&rows.concat()), bare(text));
-        }
-        assert_eq!(split(long, 68).len(), 2);
-    }
 
     #[test]
     fn a_number_that_was_not_read_as_a_size_is_found() {
@@ -263,30 +242,26 @@ mod tests {
         }
     }
 
+    /// The text is that of the builder (one_plate.rs).
     #[test]
-    fn two_long_texts_that_begin_alike_share_no_row() {
-        let begin = "ALL SURFACES OF THIS PART ARE TO BE CLEANED AND PAINTED BY THE SHOP IN";
-        let mut there = HashSet::new();
-        let mut all = Vec::new();
-        for end in ["RED", "BLUE", "A COLOR THAT THE CUSTOMER SAYS"] {
-            let text = format!("{begin} {end}");
-            let rows = fresh(&text, 68, "dropped", &mut there);
-            assert!(rows.iter().all(|r| r.chars().count() <= 68), "{rows:?}");
-            let bare = |t: &str| t.replace(['\u{2026}', ' '], "");
-            assert_eq!(bare(&rows.concat()), bare(&text));
-            all.extend(rows);
-        }
-        let once: HashSet<&String> = all.iter().collect();
-        assert_eq!(once.len(), all.len(), "{all:#?}");
-        // One that is there twice as a whole is counted by SolidCraft, and that is right.
-        assert_eq!(fresh("short", 68, "dropped", &mut there), ["short"]);
-        assert_eq!(fresh("short", 68, "dropped", &mut there), ["short"]);
+    fn each_view_that_a_plate_does_not_have_is_a_row() {
+        let what = "what the other views show, because you said that it is one flat plate";
+        let view = "view 3 at the right, about 10 mm wide and about 60 mm high";
+        let rows = left(&format!("{what}: {view}; the sizes 4 mm"));
+        let is = [
+            "View 3 at the right, about 10 mm wide and about 60 mm high",
+            "The size 4 mm, which is not at the plate",
+        ];
+        assert_eq!(rows, is);
+        let many = ["12.25 mm"; 9].join(", ");
+        let rows = left(&format!("{what}: the sizes {many}"));
+        assert_eq!(rows, ["9 sizes that are not at the plate"]);
     }
 
     /// The texts are those that the builder makes (over.rs, beside.rs, frame.rs).
     #[test]
     fn lines_that_can_be_edges_are_asked_about() {
-        let says = |text: &str| left(text).expect("a row");
+        let says = |text: &str| left(text).join(" ");
         let if_so = "if they are edges of a view, this is not the whole part)";
         let beside = format!(
             "7 lines in other kinds of lines beside the views that close nothing and belong to no size ({if_so}"

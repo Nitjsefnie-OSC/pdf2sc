@@ -266,7 +266,7 @@ pub fn look(bytes: &[u8]) -> Value {
             json!({
                 "state": "can", "mark": {"words": mark::words(true), "color": mark::COLOR},
                 "measures": r.measures, "assumed": assumed, "not": r.not, "open": r.open,
-                "check": check,
+                "check": check, "noted": r.noted,
             })
         }
         Err(mut said) => {

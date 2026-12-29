@@ -1,8 +1,8 @@
 # Why there is no part: the reason of the builder (plugin/src/build) or of the importer | how the person reads it | what to do next.
 # `there`: on the web page. `yourself`: draw it, with the sizes of "Review first". See words.rs. Original text.
 only one view | how thick it is was not found | other: open this PDF again and type its thickness
-only one view, and places that are only drawn in the middle | how thick it is was not found | other: open this PDF again, type its thickness, and tick "In the middle"
-places that are only drawn in the middle | no size says that something is in the middle | other: open this PDF again and tick "In the middle", if it is meant to be there
+only one view, and places that are only drawn in the middle | how thick it is was not found | other: open this PDF again, type its thickness, and tick "Holes without a place: in the middle"
+places that are only drawn in the middle | no size says that something is in the middle | other: open this PDF again and tick "Holes without a place: in the middle", if they are meant to be there
 a thickness below zero | the thickness that you typed is below 0 | other: open this PDF again and type its thickness, above 0
 a thickness of next to nothing | the thickness that you typed is too small | other: open this PDF again and type its thickness
 a thickness beyond any size | the thickness that you typed is too large | other: open this PDF again and type its thickness
@@ -26,7 +26,9 @@ a side that no view shows | no view shows what one of its sides looks like | you
 a direction that no view shows | no view shows the part from one of its sides | yourself
 the sheet does not name its projection | it does not say if it is first or third angle projection | there: say where the view from above stands
 a drawing that does not lie straight | the drawing does not lie straight on the page | other: open a PDF on which the drawing lies straight
-views that make no part, and one of them could be a flat plate | its views make no part, unless it is one flat plate | other: is it one flat plate, cut right through? Then open this PDF again, tick "One flat plate", and type its thickness
+views that make no part, and one of them could be a flat plate | it could be a flat plate, but the drawing does not say so | other: is it a flat plate? Then open this PDF again, tick "One flat plate, cut right through", and type its thickness
+views that make no part, and one of them could be a flat plate that says how thick it is | it could be a flat plate, but the drawing does not say so | other: is it a flat plate? Then open this PDF again, tick "One flat plate, cut right through", and leave the thickness empty
+views that make no part, and one of them could be a flat plate with more than one thickness | it could be a flat plate, but the drawing does not say so | other: is it a flat plate? Then open this PDF again, tick "One flat plate, cut right through", and type the right thickness
 # Lines that nothing explains.
 a view without a closed outline | the outline of one view has a gap | yourself
 an outline that is not the outermost one | the outer edge of one view was not found | yourself
@@ -39,7 +41,7 @@ dashed lines that no round and no outline explains | it is not clear what its da
 a middle line where no round is | a center line stands where no hole was found | yourself
 a section that does not show in one way where it is cut | it is not clear where the section is cut | yourself
 lines inside a view that form no closed window | it is not clear what some lines inside a view show | yourself
-lines inside a view: a pocket, a rib or a step that no outline shows | no other view shows a pocket, rib or step in it | yourself
+lines inside a view: a pocket, a rib or a step that no outline shows | one view has a pocket, rib or step that no other shows | yourself
 a window that could be a pocket: its lines are also those of something else | it is not clear if an opening goes through | yourself
 a window that is not shown to go through | no view shows if an opening goes through | yourself
 something inside of a window | something is drawn inside an opening | yourself
@@ -71,6 +73,7 @@ a diameter that the side view does not show | the side view does not show one of
 a diameter or radius of a round that only dashed lines show | one size is at a round that only dashed lines show | yourself
 two diameters too close to tell apart | two diameters are too alike to tell them apart | yourself
 sizes that do not add up | some of its sizes do not add up | there: correct the size that is wrong
+sizes that add up only nearly, as after rounding | some sizes differ a little, as after rounding | there: change one of the sizes that are named below by that little. None has to be wrong
 sizes with which the edges would cross | with these sizes its edges would cross | there: check each size
 sizes with which a hole would run into an edge or into another hole | with these sizes a hole would run into an edge or a hole | there: check each size
 two sizes for one hole | one hole has two sizes | there: delete the one of the two that is wrong
@@ -127,7 +130,7 @@ its sizes contradict each other | some of its sizes contradict each other | ther
 # The importer looks at what it made.
 a size that it needs cannot be used | one size that the part needs cannot be used | there: check the size that is named below
 # What the importer finds out about the part that it made.
-one line that does not fit the others | one line does not fit the others | other: look at that line. If all others are right, open this PDF again and tick "Build it all the same"
+one line that does not fit the others | one line does not fit the others | other: look at that line. If all others are right, open this PDF again and tick "Build it though one line does not fit"
 it has a shape that cannot be checked | its shape cannot be compared with the drawing | yourself
 what its sizes make does not look like the drawing | its sizes make another shape than the drawing shows | there: check each size
 SolidCraft makes something else from its sizes | SolidCraft made another shape than the drawing shows | yourself

@@ -95,13 +95,15 @@ pub struct Ready {
     pub assumed: Vec<String>,
     /// What stands on the drawing and is not in the part, without the frame of the sheet.
     pub not: Vec<String>,
+    /// The note ALL HOLES THROUGH, when a hole goes through by it.
+    pub noted: Option<String>,
     /// The sizes of the part that nobody has confirmed, by their numbers in the file.
     pub open: Vec<usize>,
     /// What is to say about the sizes that no text of the drawing gives. Their numbers come behind those of the file.
     pub measured: Vec<String>,
     /// How many sizes the file has.
     pub given: usize,
-    /// Those that begin with "check this:", and why.
+    /// Those that begin with "?? check this:", and why.
     pub check: BTreeMap<usize, Vec<String>>,
 }
 
@@ -253,6 +255,7 @@ pub fn ready(
     Ok(Ready {
         measures: format!("{} {sign}", long.join(" x ")),
         assumed: built.assumed.clone(),
+        noted: built.noted.clone(),
         not,
         built,
         unit: named_unit,

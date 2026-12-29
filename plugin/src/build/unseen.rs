@@ -1,5 +1,5 @@
 //! A hole or a bore that only the view of its end shows, without a word about its depth (#201). It goes through, and its size
-//! says "check this:", as on a part with one view (#207). It stays a question when anything on the sheet speaks against it.
+//! says "?? check this:", as on a part with one view (#207). It stays a question when anything on the sheet speaks against it.
 //! Also the diameters of a turned part that stand beside the view of its end.
 //! Provenance: original code; plane geometry. The rule is docs/decisions/201-always-a-file.md.
 
@@ -106,11 +106,12 @@ pub fn unseen_bore<'a>(
     if given.wider || !alike || !all_known {
         return Err(stop(NO_STEP, &given.name()));
     }
-    Ok(Some((given, Some(taken(given)))))
+    Ok(Some((given, (!given.noted).then(|| taken(given)))))
 }
 
 /// What is taken for a hole of a plate or a block that no other view shows for sure, or the question that is left.
-/// `hatched`: the view that is a section.
+/// `hatched`: the view that is a section. A note of the sheet that all holes go through answers where the drawing is silent,
+/// and not where it shows something else, such as a floor.
 pub fn hole(
     solver: &Solver,
     loops: &[Loop],
@@ -186,7 +187,7 @@ pub fn hole(
             let why = format!("a line in {} ends inside the part there", w.called());
             return Err(question(given, &why));
         }
-        if has_hidden && !whole && hatched != Some(i) {
+        if has_hidden && !given.noted && !whole && hatched != Some(i) {
             let why = format!(
                 "the drawing has hidden lines, and {} shows none of it",
                 w.called()
@@ -204,7 +205,7 @@ pub fn hole(
             };
             same_way(v) && v.dashed_arcs.iter().any(beside)
         };
-        if solver.views.iter().enumerate().any(from_behind) {
+        if !given.noted && solver.views.iter().enumerate().any(from_behind) {
             let why = format!("a hidden circle can have drawn its lines in {}", w.called());
             return Err(question(given, &why));
         }

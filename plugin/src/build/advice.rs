@@ -11,6 +11,7 @@ use super::follows::{COUNT, EITHER as EITHER_PLACES, MIDDLE, WHICH};
 use super::given::ANGLE;
 use super::look_thread::EITHER;
 use super::num::named;
+use super::places::NEARLY;
 use super::round_sizes::{ONE_OF_MORE, ONLY_DASHED};
 use super::threads::{COUNTS, NO_DEPTH, NOT_LISTED, RANGE, WORD};
 use super::unplaced::{PIECES, WHICH_ROUND};
@@ -177,6 +178,9 @@ pub fn advice(rule: &str) -> &'static str {
         "a drawing that does not lie straight" => "Turn it by whole quarters on the web page.",
         rule if rule.contains("without a size") => {
             "Mark this size on the web page. When it is not on the drawing, somebody has to say it."
+        }
+        NEARLY => {
+            "So little can come from rounded numbers or from a tolerance: none of them has to be wrong. The part needs one number for each place."
         }
         rule if rule.contains("add up") => "Look at these numbers on the drawing again.",
         _ => "",

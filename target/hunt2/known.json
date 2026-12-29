@@ -1,8 +1,0 @@
-{
- "two-sheets-hidden": {"is": "wrong", "why": "fault 1 of REPORT.md: only page 1 of the file is read, and the part has no mark; the summary begins with 'This is page 1 of 2.'"},
- "two-sheets-hidden-said": {"is": "wrong", "why": "fault 1 of REPORT.md: the same, and the title block says SHEET 1 OF 2"},
- "one-of-two": {"is": "wrong", "why": "fault 1 of REPORT.md: one page whose title block says SHEET 1 OF 2: nothing says that a sheet is missing"},
- "fold-line": {"is": "wrong", "why": "fault 2 of REPORT.md: a flat pattern with FOLD LINE is built as a flat plate; FOLD and FLAT PATTERN are no words that ask for a shape"},
- "fold-up": {"is": "wrong", "why": "fault 2 of REPORT.md: the same with FOLD UP 90"},
- "roll-rad": {"is": "wrong", "why": "fault 2 of REPORT.md: the same with ROLL TO 150 RAD"}
-}

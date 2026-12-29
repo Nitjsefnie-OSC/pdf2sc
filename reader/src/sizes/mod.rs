@@ -7,6 +7,7 @@ mod angles;
 mod areas;
 mod arrows;
 mod asides;
+mod assembly;
 mod assign;
 mod at_ends;
 mod balloons;
@@ -88,6 +89,7 @@ pub use agree::Common;
 pub use areas::IN_TABLE;
 pub use areas::Why;
 pub use asides::{Aside, Topic};
+pub use assembly::{Sign, are_several};
 pub use doubt::{Doubt, Taken, Word};
 pub use general::{General, Open, Question};
 pub use no_sizes::NoSizes;
@@ -229,6 +231,8 @@ pub struct Sizes {
     /// The numbers 1 to this one stand in circles of one size, each once, and no note has such a number. They are taken as those of
     /// an inspection plan, and no size asks because of them.
     pub plan: Option<usize>,
+    /// What says that the sheet shows several parts: each kind of sign once. `are_several` says whether they are enough.
+    pub assembly: Vec<Sign>,
     /// What holds for the sizes without a tolerance of their own. It is written into none of them.
     pub general: General,
     pub title: Title,

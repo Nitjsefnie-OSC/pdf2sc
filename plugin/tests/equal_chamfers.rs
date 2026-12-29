@@ -126,7 +126,7 @@ fn what_speaks_against_the_lines_speaks_against_this() {
     let mut file = seen(&even("4 X 45°"));
     file.unread = None;
     let why = question(file);
-    assert!(why.contains("does not say what else stands"), "{why}");
+    assert!(why.contains("the file lacks the notes"), "{why}");
 
     // A view that is stretched along its height.
     let mut d = shelf([4.0; 4], "4 X 45°");

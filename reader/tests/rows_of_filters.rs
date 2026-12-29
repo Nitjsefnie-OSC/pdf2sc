@@ -62,13 +62,46 @@ fn a_part_that_is_packed_twice() {
     assert_eq!(open(row, &packed(&spaces(257))), Some(Refusal::TooLong));
 }
 
+/// Two entries can name the filters. When the one that comes first names an unknown one, hayro takes the other.
+#[test]
+fn a_part_with_both_entries_for_its_filters() {
+    let open = |entries: &str, megabytes| {
+        let mut sheet = with("");
+        sheet
+            .more
+            .push(stream(entries, &hex(&packed(&spaces(megabytes)))));
+        Drawing::open(sheet.bytes()).err()
+    };
+    for entries in [
+        "/F /Unknown /Filter [/AHx /Fl /Fl]",
+        "/F [/AHx /Fl /Fl] /Filter /Unknown",
+        "/F [/AHx /Fl /Fl] /Filter [/AHx]",
+    ] {
+        assert_eq!(open(entries, 2), None, "{entries}");
+        assert_eq!(open(entries, 257), Some(Refusal::TooLong), "{entries}");
+    }
+}
+
+/// hayro finds such a part while it mends a file.
+#[test]
+fn a_part_without_a_number_and_with_several_filters() {
+    let open = |megabytes| {
+        let mut file = with("").bytes();
+        let data = hex(&packed(&spaces(megabytes)));
+        file.extend(format!("\n<< /Filter [/AHx /Fl /Fl] >>\nstream\n{data}\nendstream\n").bytes());
+        Drawing::open(file).err()
+    };
+    assert_eq!(open(2), None);
+    assert_eq!(open(257), Some(Refusal::TooLong));
+}
+
 /// A predictor of the first of two filters changes what the second one gets.
 #[test]
 fn a_predictor_between_two_filters() {
     let twice = |megabytes| packed(&in_rows(&spaces(megabytes), 100));
     let row = |of: &str| format!("/FlateDecode /FlateDecode] /DecodeParms [null {of}]");
     let first = row("<< /Predictor 15 /Columns 100 >> null");
-    assert_eq!(open(&first, &twice(257)), Some(Refusal::TooLong));
+    assert_eq!(open(&first, &twice(2)), Some(Refusal::TooLong));
     let last = row("null << /Predictor 15 /Columns 100 >>");
     assert_eq!(open(&last, &packed(&spaces(2))), None);
     let none = row("<< /Predictor 1 >> null");

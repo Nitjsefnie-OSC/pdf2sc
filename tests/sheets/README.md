@@ -17,7 +17,7 @@ It needs Python and nothing else. The same part, style and seed give the same by
 | File | What it holds |
 |---|---|
 | `block-marks-7.pdf` | the sheet; a PNG in the style `screenshot` |
-| `block-marks-7.truth.json` | the part: its unit, why the importer `must_ask` if it must, and in mm its volume, box (wide, deep, high as the front view stands), middle of mass and holes, from the lower left front corner. A table for three parts and an assembly have no volume: there is no one right part |
+| `block-marks-7.truth.json` | the part: its unit, why the importer `must_ask` if it must, and in mm its volume, box (wide, deep, high as the front view stands), middle of mass and holes, from the lower left front corner. A table for three parts and an assembly have no volume: there is no one right part. A slot and a groove are not among the holes; the judge sees them by the volume and the middle of mass |
 | `block-marks-7.labels.json` | what stands where on the sheet |
 
 In the labels, places are points of 1/72 inch from the top left corner of the page, y down. A box is `[left, top, right, bottom]`. Where the sheet is a picture, `picture` has its `matrix` `[a, b, c, d, e, f]`: the place `x, y` of the labels is the dot `a x + c y + e`, `b x + d y + f`.
@@ -88,7 +88,7 @@ What is not right today stands in [known.json](known.json) with its reason. The 
 
 A mark counts wherever it stands. The test does not know if it is at the size that is wrong, so read the line of a **wrong, marked** sheet.
 
-The page reads pictures too. [made-sheets.mjs](../../web/tests/made-sheets.mjs) gives it the same screenshots and scans and counts the sizes that it reads right and wrong against the labels. It counts no parts, because the page builds none from a picture before a person has compared each size. A size without a mark fails, and so does a count that is worse than before.
+The page reads pictures too. [made-sheets.mjs](../../web/tests/made-sheets.mjs) gives it the same screenshots and scans and counts the sizes that it reads right and wrong against the labels. It counts no parts, because the page builds none from a picture before a person has compared each size. It fails when a wrong or invented size has no mark, or when fewer sizes are right than before.
 
 ## Add a style
 

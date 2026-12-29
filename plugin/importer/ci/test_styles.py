@@ -29,8 +29,9 @@ from test_import import HOLES, LIST, MARK, MEASURE, Importer  # noqa: E402
 WORKERS = 4
 KNOWN = ROOT / "tests/sheets/known.json"
 # Which projection each part has in the style "angle", and whether the symbol for it is there: all four are in the test.
+# The step without the symbol is not its own mirror image, so a projection that is guessed in silence gives a wrong part there.
 ANGLES = {"washer": ("third", True), "bushing": ("first", True), "pin": ("third", False), "plate": ("first", False), "bracket": ("first", True),
-          "block": ("third", True), "shaft": ("first", True), "flange": ("first", False), "slotted": ("third", True), "step": ("first", True),
+          "block": ("third", True), "shaft": ("first", True), "flange": ("first", False), "slotted": ("third", True), "step": ("first", False),
           "clamp": ("third", False), "cover": ("first", False)}
 
 

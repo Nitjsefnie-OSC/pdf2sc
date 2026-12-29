@@ -114,7 +114,7 @@ class Judge(unittest.TestCase):
         """Each part is held to it by itself, and a row of its own goes before it."""
         known = {"*/s": {"is": "question"}, "b/s": {"is": "marked"}}
         self.assertEqual(against(known, {"a/s": ("question", ""), "b/s": ("marked", "")}), [])
-        self.assertIn("better", against(known, {"a/s": ("right", ""), "b/s": ("marked", "")})[0])
+        self.assertIn("a row of its own", against(known, {"a/s": ("right", ""), "b/s": ("marked", "")})[0])
         self.assertIn("no sheet", against(known, {"a/t": ("right", "")})[0])
 
 

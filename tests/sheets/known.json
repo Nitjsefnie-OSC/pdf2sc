@@ -36,7 +36,6 @@
  "step/section": {"is": "marked", "why": "It asks which of two lines a size belongs to, at 2.750 and at 1.625"},
  "step/filled": {"is": "marked", "why": "It asks which of two lines a size belongs to, at 2.750 and at 1.625"},
  "step/no-unit": {"is": "marked", "why": "No word names the unit. It was taken from other signs, and the report asks to check it. It asks which of two lines a size belongs to, at 2.750 and at 1.625"},
- "step/angle": {"is": "marked", "why": "It asks what sign stands before 0.750. There is none: it is a length"},
  "step/hand": {"is": "marked", "why": "It asks which of two lines a size belongs to, at 2.750 and at 1.625, and what sign stands before .625. There is none: it is a length"},
  "clamp/marks": {"is": "marked", "why": "It asks what sign stands before 15. There is none: it is a length"},
  "clamp/no-unit": {"is": "marked", "why": "No word names the unit. It was taken from other signs, and the report asks to check it. It also asks what sign stands before 15"},

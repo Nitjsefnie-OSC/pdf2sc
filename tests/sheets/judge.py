@@ -104,6 +104,8 @@ def against(known, results, whole=True):
         elif now != listed:
             better = listed in STATES and STATES.index(now) < STATES.index(listed)
             do = "is right now: take it out of" if now in STATES[:2] else f"is \"{now}\" now: change it in"
+            if name not in known and listed != "right":
+                do = f"stands for other sheets too: give this one a row of its own, \"{now}\", in"
             out.append(f"{name}: {'better' if better else 'worse'} than the list says: {now}, not {listed}. {why}"
                        + (f" Its row {do} {LIST}, in this pull request." if better else ""))
     return out

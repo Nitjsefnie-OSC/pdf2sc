@@ -130,7 +130,8 @@ def attempt(part, look, words, paper, scale, name):
         notes(s, some, MARGIN + 10, MARGIN + 8 + (title.high if title.form == "strip" else 0))
     for n in names:
         views[n].s, views[n].x, views[n].y = s, at[n][0] + x, at[n][1] + y
-        draw(n)
+        if not draw(n):
+            return None
     taken = [moved(reach[n], at[n][0] + x, at[n][1] + y) for n in names]
     taken.append((MARGIN, MARGIN, s.width - MARGIN, low - 10) if title.form == "strip" else title.box)
     if some:

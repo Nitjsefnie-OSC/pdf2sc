@@ -35,6 +35,8 @@ pub struct Said {
     pub either: bool,
     /// `2 X 2`: it can be two sizes, of an undercut or a pocket.
     pub pair: bool,
+    /// `.06 X .060`: which of the two says how many decimals it has?
+    pub unlike: bool,
 }
 
 /// Why a [`Said::pair`] is not sure, in the words of the page (web/page/read-words.js).
@@ -66,11 +68,13 @@ fn count_in(text: &str) -> Option<(Option<u32>, bool)> {
     Some((count, typical))
 }
 
-/// `C2`, `C 2` and `2 X 2` as `2 X 45°`, and whether it was the last of them. Any other text stays as it is.
-fn with_angle(text: String) -> (String, bool) {
+/// `C2`, `C 2` and `2 X 2` as `2 X 45°`, and for the last of them whether its two numbers have other decimals. Any other text
+/// stays as it is.
+fn with_angle(text: String) -> (String, Option<bool>) {
     if text.contains("45°") {
-        return (text, false);
+        return (text, None);
     }
+    let decimals = |n: &str| n.split_once('.').map_or(0, |(_, behind)| behind.len());
     let is_digit = |c: char| c.is_ascii_digit() || c == '.';
     // The number that a text begins with, and what follows, when that is apart from it.
     let number = |t: &str| {
@@ -91,12 +95,13 @@ fn with_angle(text: String) -> (String, bool) {
         let first = &first[first.trim_end_matches(is_digit).len()..];
         let leg = decimal_of(first)?;
         let blank = &after[..after.len() - after.trim_start().len()];
-        (decimal_of(&second) == Some(leg)).then(|| format!("{before}X{blank}45°{more}"))
+        let unlike = decimals(first) != decimals(&second);
+        (decimal_of(&second) == Some(leg)).then(|| (format!("{before}X{blank}45°{more}"), unlike))
     };
     if let Some(short) = text.match_indices('C').find_map(after_c) {
-        return (short, false);
+        return (short, None);
     }
-    twice().map_or((text, false), |both| (both, true))
+    twice().map_or((text, None), |(both, unlike)| (both, Some(unlike)))
 }
 
 /// What a note of the file says about a chamfer, when it is about one.
@@ -110,7 +115,7 @@ pub fn note(d: &Dimension) -> Option<Said> {
 fn said(text: &str) -> Option<Said> {
     let text = text.to_uppercase().replace('×', "X").replace(',', ".");
     let text = text.replace(" DEG", "°").replace("45 °", "45°");
-    let (text, pair) = with_angle(text);
+    let (text, twice) = with_angle(text);
     let (before, after) = text.split_once("45°")?;
     let number = before.trim_end().strip_suffix('X')?;
     // A count stands close to its X and away from what it counts. `2x45°` and `2 X 45°` are lengths.
@@ -130,7 +135,8 @@ fn said(text: &str) -> Option<Said> {
         count: own.or(more),
         typical: typical || also,
         either: as_count && own.or(more).is_none() && leg.chars().all(|c| c.is_ascii_digit()),
-        pair: pair && !text.contains("CHAM"),
+        pair: twice.is_some() && !text.contains("CHAM"),
+        unlike: twice == Some(true),
     })
 }
 
@@ -341,6 +347,9 @@ mod tests {
         ] {
             let got = said(text).map(|s| s.pair);
             assert_eq!(got, Some(pair), "{text}");
+        }
+        for (text, unlike) in [(".06×.060", true), (".06 X .06", false), ("2 X 2.0", true)] {
+            assert_eq!(said(text).unwrap().unlike, unlike, "{text}");
         }
         for text in [
             "2 X 30°",

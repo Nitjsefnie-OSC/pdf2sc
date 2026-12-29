@@ -4,6 +4,7 @@
 //! Provenance: original code; plane geometry. The rule is docs/decisions/201-always-a-file.md.
 
 use super::diameters::Diameters;
+use super::floors::NOT_SHOWN;
 use super::num::sizes_in;
 use super::outer::Loop;
 use super::page::{Arc, Group, Line, P, TOUCH, View, circle, dist, near};
@@ -13,7 +14,7 @@ use super::sides::{page_at, runs, toward};
 use super::speaks::speaks_of_a_depth;
 use super::walls::{NEAR, NO_DEPTH_AT_ALL, both_walls, reach};
 use super::windows::crossings;
-use super::{Draft, Given, Res, Stop, stop};
+use super::{Given, Res, Stop, stop};
 use crate::file::{File, Kind};
 use crate::short;
 use std::collections::BTreeSet;
@@ -279,9 +280,16 @@ pub fn not_cut(
 }
 
 /// Whether a text of the sheet speaks of a depth that no hole has, wherever the reader has put it: it can be the one of a hole that
-/// was taken as one that goes through. Only what stands at another hole is about that one. `skip`: the sizes of what is not built.
-pub fn no_word_against(file: &File, skip: &BTreeSet<usize>, draft: &Draft) -> Res<()> {
-    let taken = draft.assumed.iter().filter(|t| t.ends_with(ONLY_END));
+/// was taken as one that goes through, also on a part with one view. Only what stands at another hole is about that one. `skip`:
+/// the sizes of what is not built. `drilled`: those of the holes.
+pub fn no_word_against(
+    file: &File,
+    skip: &BTreeSet<usize>,
+    assumed: &[String],
+    drilled: &BTreeSet<usize>,
+) -> Res<()> {
+    let is_taken = |t: &&String| [ONLY_END, NOT_SHOWN].iter().any(|end| t.ends_with(end));
+    let taken = assumed.iter().filter(is_taken);
     for hole in taken.filter_map(|t| sizes_in(t).next()) {
         let sizes = file.dimensions.iter().enumerate();
         let sizes = sizes.filter(|(i, d)| {
@@ -290,12 +298,13 @@ pub fn no_word_against(file: &File, skip: &BTreeSet<usize>, draft: &Draft) -> Re
                 (None, Kind::Note) => None,
                 (None, _) => Some(*i),
             };
-            at.is_none_or(|at| at == hole || !draft.drilled.contains(&at))
+            at.is_none_or(|at| at == hole || !drilled.contains(&at))
         });
         let sizes = sizes.filter(|(i, _)| !skip.contains(i));
-        let texts = sizes.flat_map(|(_, d)| [&d.text, &d.words]).flatten();
-        let mut texts = texts.chain(&file.texts).map(String::as_str);
-        if let Some(text) = texts.find(|t| speaks_of_a_depth(t)) {
+        let texts = sizes.flat_map(|(_, d)| [(&d.text, false), (&d.words, true)]);
+        let texts = texts.filter_map(|(text, beside)| Some((text.as_ref()?, beside)));
+        let mut texts = texts.chain(file.texts.iter().map(|t| (t, false)));
+        if let Some((text, _)) = texts.find(|(t, beside)| speaks_of_a_depth(t, *beside)) {
             // In braces stands the number of a size.
             let text = short(text, 40).replace(['{', '}'], " ");
             let why = format!("on the drawing stands \"{text}\"");

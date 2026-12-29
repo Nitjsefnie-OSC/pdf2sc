@@ -38,6 +38,18 @@ fn one_view_and_a_thickness_make_a_plate() {
 }
 
 #[test]
+fn a_depth_in_a_note_is_a_question_here_too() {
+    let mut file = one_view(200.0);
+    placed(&mut file);
+    thick(&mut file, 8.0);
+    let n = size(&mut file, "note", 0.0, &[[400.0, 60.0]], None);
+    let note =
+        json!({"text": "BLIND", "about": "other", "value": null, "unit": null, "tolerance": null});
+    set(&mut file["dimensions"][n], note);
+    asked(&file, "on the drawing stands \"BLIND\"");
+}
+
+#[test]
 fn a_hole_with_a_depth_keeps_it() {
     let mut file = one_view(200.0);
     placed(&mut file);

@@ -126,6 +126,8 @@ pub struct Rows {
     letters: usize,
     /// A space stands behind the last letter.
     space: bool,
+    /// The letters of a fill that nobody sees, until it is known whether their outline takes their place.
+    held: Vec<Letter>,
 }
 
 impl Rows {
@@ -134,7 +136,22 @@ impl Rows {
     }
 
     pub fn letters(&self) -> usize {
-        self.letters
+        self.letters + self.held.len()
+    }
+
+    pub fn hold(&mut self, letter: Letter) {
+        self.held.push(letter);
+    }
+
+    pub fn forget(&mut self) {
+        self.held.clear();
+    }
+
+    /// No outline came for them.
+    pub fn release(&mut self) {
+        for letter in std::mem::take(&mut self.held) {
+            self.add(letter, Sight::Hidden);
+        }
     }
 
     /// Where a row ends, as pdf.js 5 does it, whose texts the rules of the page were made for: only the places count, not
@@ -219,7 +236,8 @@ impl Rows {
     }
 
     /// The texts that a person sees, and how many others there are.
-    pub fn finish(self) -> (Vec<Text>, usize) {
+    pub fn finish(mut self) -> (Vec<Text>, usize) {
+        self.release();
         let mut out: Vec<Text> = Vec::new();
         let mut unseen = 0;
         for row in self.rows {

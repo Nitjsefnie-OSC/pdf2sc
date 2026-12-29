@@ -246,6 +246,7 @@ pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> 
     ));
     draft.roles.insert(thick.size, THICKNESS.into());
     for b in &bores {
+        draft.drilled.insert(b.given.size);
         let number = draft.next_hole();
         let half = if b.given.kind == Kind::Radius {
             1.0

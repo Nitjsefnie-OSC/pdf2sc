@@ -56,7 +56,8 @@ fn level(of: &Loop, k: usize) -> Vec<[f64; 2]> {
 
 /// The places that `count` stands for at the length between these two ends, or how many there are when it does not fit. A rib or a
 /// gap counts with those of its kind. When these are more or fewer, it counts as a straight side of the outline, with all that are
-/// as long: a rib, a gap and a step beside each other are drawn alike there. None when it is neither, as from one hole to
+/// as long: a rib, a gap and a step beside each other are drawn alike there, and an upper and a lower side with the same ends are
+/// one. None when it is neither, as from one hole to
 /// another: then nothing says what else is so far apart.
 pub fn equal(
     v: &View,
@@ -82,6 +83,13 @@ pub fn equal(
         };
         return (n > 0).then_some(if n == count { Ok(all) } else { Err(n) });
     };
+    let mut once: Vec<[f64; 2]> = Vec::new();
+    for e in straight {
+        if !once.iter().any(|o| is(o, &e)) {
+            once.push(e);
+        }
+    }
+    let straight = once;
     let mut at: Vec<f64> = sides.iter().map(|s| s.0).collect();
     at.sort_by(f64::total_cmp);
     at.dedup_by(|a, b| near(*a, *b, EQUAL));

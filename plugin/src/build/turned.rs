@@ -172,7 +172,8 @@ pub fn turned(
         let level = near(a[1], b[1], TOUCH);
         let radius = |p: [f64; 2], q: [f64; 2]| {
             let at = [p[0], q[0]];
-            known.radius(middle - p[1], &at[..if level { 2 } else { 1 }])
+            let exact = near(a[1], b[1], 0.05);
+            known.radius(middle - p[1], &at[..if level { 2 } else { 1 }], exact)
         };
         let is = |c: &&Edge| {
             let same = |p: [f64; 2], q: [f64; 2]| dist(p, a) < 0.1 && dist(q, b) < 0.1;
@@ -317,7 +318,7 @@ pub fn turned(
     draft.not = not;
     draft.assumed.extend(taken.flatten());
     draft.drawn = known.drawn();
-    let at_end = unseen.and_then(|s| Some((s.size, drawn_there(all_views, at, s)?)));
+    let at_end = unseen.and_then(|s| Some((s.size, drawn_there(all_views, at, s)?, true)));
     draft.drawn.extend(at_end);
     draft.ends = seen_from(&outer, &bore, ends_open);
     let mut script = Script::new(sizes);

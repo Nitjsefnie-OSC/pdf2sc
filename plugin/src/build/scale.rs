@@ -16,11 +16,12 @@ pub fn scale(drawing: &Drawing) -> Option<f64> {
 
 /// The marked diameters that are drawn in another size than the number says, each with the one that is drawn, in mm. The look
 /// after building sees that only on a large sheet, because its slack is a length on the paper (#82). `by`: how many mm of the
-/// part a point of the page is. `edges`: those of a turned part, with the size that each was built by; elsewhere the whole circle
-/// at the marks counts. A part of a circle is left out: a file that rounds its places draws its radius less well (alike.rs).
+/// part a point of the page is. `edges`: those of a turned part, with the size that each was built by, and whether it runs along
+/// the part: each of these counts by itself, and of slanted ones, such as a small chamfer, the end that fits best. Elsewhere the
+/// whole circle at the marks counts. A part of a circle is left out: a file that rounds its places draws its radius less well (alike.rs).
 pub fn drawn_otherwise(
     views: &[View],
-    edges: &[(usize, f64)],
+    edges: &[(usize, f64, bool)],
     sizes: &[Given],
     by: f64,
 ) -> Vec<(usize, f64)> {
@@ -28,12 +29,15 @@ pub fn drawn_otherwise(
         let (centre, r) = circle(&s.points)?;
         let said = 0.5 * s.value / by;
         let nearest = |a: &f64, b: &f64| (a - said).abs().total_cmp(&(b - said).abs());
-        let its = edges.iter().filter(|e| e.0 == s.size).map(|e| e.1);
+        let its = |level: bool| {
+            let mine = edges.iter().filter(move |e| e.0 == s.size && e.2 == level);
+            mine.map(|e| e.1)
+        };
         let marked = |a: &&Arc| a.whole() && dist(a.centre, centre) < 1.0 && near(a.radius, r, 1.0);
         let seen = views.iter().flat_map(|v| &v.arcs).filter(marked);
         let hidden = views.iter().flat_map(|v| &v.dashed_arcs).filter(marked);
-        let drawn = its.min_by(nearest);
-        let drawn = drawn.or_else(|| seen.map(|a| a.radius).min_by(nearest));
+        let drawn = its(true).max_by(nearest);
+        let drawn = drawn.or_else(|| its(false).chain(seen.map(|a| a.radius)).min_by(nearest));
         let drawn = drawn.or_else(|| hidden.map(|a| a.radius).min_by(nearest))?;
         (!near(drawn, said, OFF * said + ROUNDED)).then_some((s.size, 2.0 * drawn * by))
     };

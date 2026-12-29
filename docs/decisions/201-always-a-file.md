@@ -46,7 +46,7 @@ The mark stands at the size of the hole in the design, in the report of the impo
 
 | On the drawing | Such as |
 |---|---|
-| a word about a depth that no hole has, wherever the reader put it | `BORE DEPTH .50`, `BLIND`, `NOT THRU`, `C'BORE`, `CTSK`, `↧`, `12 TIEF` |
+| a word about a depth that no hole has, wherever the reader put it | `BORE DEPTH .50`, `BLIND`, `NOT THRU`, `DO NOT DRILL THRU`, `C'BORE`, `CTSK`, `↧`, `12 TIEF` |
 | a hidden line that ends inside the part there, or one wall that does not go from face to face | a floor, the tip of a drill |
 | a section that shows a floor | |
 | a section that goes through the hole and shows no wall of it | on a turned part each section goes through its middle. For a plate or a block see below |
@@ -58,7 +58,7 @@ The mark stands at the size of the hole in the design, in the report of the impo
 
 `THRU` beside the size, typed by a person or read on the sheet, wins over all words elsewhere on it.
 
-**Which words count.** All texts of the sheet: also those of the title block, comments and stamps in the PDF, and what stands at a size that no part can go by. Left out is only what stands at another hole of the plate or block, because it is about that one. What stands at an outside diameter, a radius or a length counts: the reader puts a text to the nearest size, and that need not be the hole. One text too many costs a question, and one too few a wrong part.
+**Which words count.** All texts of the sheet: also those of the title block, comments and stamps in the PDF, and what stands at a size that no part can go by. Left out is only what stands at another hole of the plate or block, because it is about that one. What stands at an outside diameter, a radius or a length counts: the reader puts a text to the nearest size, and that need not be the hole. One text too many costs a question, and one too few a wrong part. The same texts speak against a hole of a part with one view ([#207](https://github.com/mkinney/pdf2sc/issues/207)).
 
 **A section of a plate or a block can lie beside the hole.** It goes through the hole for sure when the walls of another hole in it say where it is cut, or when the sheet has a line for the cut over the view with the hole: beyond the view at both ends, with an edge or an arrow to the same side at each. Then it has to show two walls, or it is a question. When nothing says where it is cut, or it is cut beside the hole, the hole is built and marked. So it is with a cut that goes in steps, or that has only marks at its ends and no line between them.
 

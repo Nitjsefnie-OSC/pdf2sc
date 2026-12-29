@@ -26,7 +26,7 @@ def one_word(rows):
     away = False
     for state, want, reason, marked, tied in rows:
         if state in ("wrong", "invented"):
-            state = "asked" if marked else "wrong"
+            state = "asked" if marked else "missed" if want and reason.startswith("a note: ") else "wrong"  # only told as a note: no size came out
         elif state == "missed" and marked:
             state = "asked"
         states.append(state)

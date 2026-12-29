@@ -11,6 +11,11 @@ import ways_marks  # noqa: F401
 import ways_page  # noqa: F401
 import ways_parts  # noqa: F401
 import ways_rounds  # noqa: F401
+import ways_std_beside  # noqa: F401
+import ways_std_holes  # noqa: F401
+import ways_std_lines  # noqa: F401
+import ways_std_shapes  # noqa: F401
+import ways_std_views  # noqa: F401
 from hand import DASH, THIN
 from mark import clear, dims, its_rounds, note, parts_of, ray, told
 from single import drawer

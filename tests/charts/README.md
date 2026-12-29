@@ -43,11 +43,22 @@ length-unit-mm-close | 37mm | mm | bar 37 text=over say=37mm | length 37
 
 What is right where people could differ: BOTH ENDS is 2 times. One note with leaders to three corners is 3 times. `M8 x 25` is judged as the thread M8. A table with a row for each part size, places in words, formulas with letters, and frames have the answer `none`: no number of them may be taken without a question.
 
-**The words of the report.** **right**: as the table says, and nothing asks. **marked**: the same, with a "check this". **asked**: not right, but the reader asks, so a person looks. **missed**: nothing came out and nothing asks. **wrong**: another size, or one that is not there, and nothing asks; that is the worst. `not at its place`: the value is right, but it is not joined to the points that it measures.
+**The words of the report.** **right**: as the table says, and nothing asks. **marked**: the same, with a "check this". **asked**: not right, but the reader asks, so a person looks. **missed**: nothing came out, or only a note that repeats the words, and nothing asks. **wrong**: another size, or one that is not there, and nothing asks; that is the worst. `not at its place`: the value is right, but it is not joined to the points that it measures.
 
 What is not right today stands in the folder [known](known), a line for a case, with what comes out alone, what comes out on the large sheet, and why. A case that comes out otherwise makes the run red, also when it is better: then `--write`.
 
 The lines `#: way = names` in the table say which way of writing a size each case shows. The fifteen most frequent ways have five cases or more, in other typefaces and at other places.
+
+**What the drawing standards allow.** [STANDARDS.md](STANDARDS.md) lists 243 ways of writing a size, each with its paragraph and with its case. Those cases are the files `cases/s*.txt`, and their names begin with `std-`. Most of these ways say nothing about the shape: a weld, a surface, a frame. Their case is a bar with its length, and the length must come out as if nothing stood beside it. **Right means there that nothing was disturbed, and not that the sign was understood.** What is right where people could differ: a size in the other unit has its value in the unit of the sheet. Under "untoleranced dimensions are basic" a plain size is basic. The name of a profile, a pipe or a drill is no size.
+
+**Whole parts.** Where a misread way gives a wrong part, a small box shows too little. [whole/standard_parts.py](whole/standard_parts.py) has 19 sheets with whole parts. They go through the importer and SolidCraft without a window:
+
+```sh
+python3 -I tests/charts/whole/run.py --make <folder>                    # only the sheets, each with its truth
+python3 -I tests/charts/whole/run.py <package folder> left-hand-thread  # one of them; without a name, all
+```
+
+The package folder is what `plugin/importer/package.sh` makes. Right, marked and asked mean the same as above; **question** is no part, with the reason. A right shape whose meaning is lost, as of a left-hand thread, is **wrong**. What is not right today stands in [whole/known.json](whole/known.json).
 
 **Not in it:** a text alone has a small bar with its length far below it, because the reader refuses a page without any line. Scans, photos and pages that lean by a degree or two are read by the page's JavaScript and not by the program that is tested here. A note in Chinese is missing, because none of the typefaces has its signs.
 
@@ -73,7 +84,9 @@ Looked at in published sheets that are in this repository; [tests/README.md](../
 | angles with their round line | `public/v-jaw.png` |
 | a turned part from its side, surface signs | `public/navy-shank.png` |
 
-**Without a source that was read:** all other ways, among them the four boxes "habit: ANSI, ISO, JIS, DIN". They are usual ways of drawing as the makers of these charts know them. No standard was at hand, so no chart says that a standard asks for it.
+**From a list of what the standards allow:** the ways in [STANDARDS.md](STANDARDS.md), with the standard and the paragraph of each.
+
+**Without a source that was read:** all other ways, among them the four boxes "habit: ANSI, ISO, JIS, DIN". They are usual ways of drawing as the makers of these charts know them, and no chart says that a standard asks for it.
 
 ## The files
 
@@ -88,7 +101,9 @@ Looked at in published sheets that are in this repository; [tests/README.md](../
 | [table.py](table.py), [single.py](single.py) | read the table of cases; draw a case alone, or twenty on a sheet |
 | [mark.py](mark.py), [ways.py](ways.py) and `ways_*.py` | what a line of the table can have drawn |
 | [run_cases.py](run_cases.py), [verdict.py](verdict.py), [known_cases.py](known_cases.py) | read each case alone and on its sheet, one word for each, and the list |
+| [STANDARDS.md](STANDARDS.md) | what the drawing standards allow, and the case for each way |
+| [whole](whole) | whole parts with one such way each: how a sheet is laid out, the sheets, the runner, the list |
 | [compare.py](compare.py), [tables.py](tables.py), [run.py](run.py) | the comparison, which shares no code with the reader; the tables; the runner |
-| [test_charts.py](test_charts.py), [test_cases.py](test_cases.py) | check the labels against the drawings, and the comparison with wrong examples |
+| [test_charts.py](test_charts.py), [test_cases.py](test_cases.py), [test_standards.py](test_standards.py) | check the labels against the drawings, and the comparison with wrong examples |
 
 What was decided, and why: [266-charts.md](../../docs/decisions/266-charts.md).

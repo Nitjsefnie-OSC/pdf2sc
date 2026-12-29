@@ -15,6 +15,7 @@ more lines than a simple part has | it has more lines than a simple part | yours
 more lines close to each other than the builder can look through | it has too many lines close to each other | yourself
 # Which views are the part.
 views that do not line up with one front view | its views do not line up with each other | there: save its sizes. Then open that file here, and type which views to use
+views that are pictures | its views may be pictures, and only lines are read here | other: save the PDF again with its views as lines, not shaded, and open that one
 two views on the same side | two of its views show the same side | there: save its sizes. Then open that file here, and type which views to use
 a small shape that lines up with no view | it is not clear if a small shape is a view of the part | there: save its sizes. Then open that file here, and type which views to use
 a view that is not on the sheet | a view that was chosen is not on the sheet | there: save its sizes. Then open that file here, and type which views to use

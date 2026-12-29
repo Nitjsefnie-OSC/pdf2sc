@@ -30,6 +30,7 @@ mod hole_cells;
 mod hole_rows;
 mod hole_table;
 mod idle;
+mod in_pictures;
 mod join;
 mod leaders;
 mod letters;

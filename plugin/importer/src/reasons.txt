@@ -26,6 +26,7 @@ a side that no view shows | no view shows what one of its sides looks like | you
 a direction that no view shows | no view shows the part from one of its sides | yourself
 the sheet does not name its projection | it does not say if it is first or third angle projection | there: say where the view from above stands
 a drawing that does not lie straight | the drawing does not lie straight on the page | other: open a PDF on which the drawing lies straight
+views that make no part, and a flat plate without a thickness | how thick it is was not found | other: is it a flat plate? Then open this PDF again and type its thickness
 views that make no part, and one of them could be a flat plate | it could be a flat plate, but the drawing does not say so | other: is it a flat plate? Then open this PDF again, choose "Build it, and mark each guess", and type its thickness
 views that make no part, and one of them could be a flat plate that says how thick it is | it could be a flat plate, but the drawing does not say so | other: is it a flat plate? Then open this PDF again, choose "Build it, and mark each guess", and leave the thickness empty
 views that make no part, and one of them could be a flat plate with another thickness than the typed one | it could be a flat plate, but the drawing does not say so | other: is it a flat plate? Then open this PDF again, choose "Build it, and mark each guess", and leave the thickness empty, or type your own again

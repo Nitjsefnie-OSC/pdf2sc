@@ -28,6 +28,12 @@ pub struct Guesses {
     pub equal: usize,
     /// How many of the four steps were needed: the middle, the lines, the plate, one odd line.
     pub steps: usize,
+    /// All views beside that of the plate show only its edge.
+    pub edges_only: bool,
+    /// Something about the whole sheet was assumed, and has its row: by which symbol the views stand, or which of two units counts.
+    pub of_the_sheet: bool,
+    /// A text of the sheet asks for a hole or another shape that is not in the part (texts.rs).
+    pub lacks: bool,
 }
 
 /// Why the views alone make no part, behind "Built as one flat plate".
@@ -146,10 +152,12 @@ impl Guesses {
     }
 
     /// The name of the design: "CHECK: " and that of the drawing as soon as one thing of the part is not said by the drawing or not
-    /// sure. Empty when all is sure: SolidCraft calls it after the file then.
+    /// sure, or a text asks for a shape that the part lacks. Empty when all is sure: SolidCraft calls it after the file then.
     pub fn title(&self, built: &Built, name: Option<&str>) -> String {
         let is_assumed = |t: &String| assumed(t, &built.params).is_some();
         let is_sure = self.all(built.odd.as_deref()).is_empty()
+            && !self.of_the_sheet
+            && !self.lacks
             && built.params.asked.is_empty()
             && !built.assumed.iter().any(is_assumed);
         if is_sure {

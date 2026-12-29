@@ -8,9 +8,13 @@ use serde_json::Value;
 
 /// The shop sheet with more on it. Its content is the last object of the file, and not compressed.
 fn with(more: &str) -> Vec<u8> {
+    onto(sheet(), more)
+}
+
+/// The same with another sheet whose content is its last object, and not compressed.
+pub fn onto(old: Vec<u8>, more: &str) -> Vec<u8> {
     // WinAnsi: these signs are one byte each.
     let more: Vec<u8> = more.chars().map(|c| c as u8).collect();
-    let old = sheet();
     let find = |what: &[u8]| old.windows(what.len()).rposition(|w| w == what);
     let begin = find(b"/Length ").expect("a length") + 8;
     let end = begin
@@ -39,7 +43,7 @@ fn with(more: &str) -> Vec<u8> {
 }
 
 /// A text in an empty corner of the sheet, `row` lines down.
-fn text(words: &str, row: u32) -> String {
+pub fn text(words: &str, row: u32) -> String {
     format!(
         "\nBT /F1 8 Tf 1 0 0 1 40 {} Tm ({words}) Tj ET",
         80 - 14 * row

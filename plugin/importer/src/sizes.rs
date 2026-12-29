@@ -274,6 +274,10 @@ pub fn read_in(
             "No word on the sheet names it. If the symbol is wrong, the part is mirrored.".into(),
         ]);
     }
+    let guesses = Guesses {
+        of_the_sheet: !about.is_empty() || taken.told.is_some(),
+        ..Guesses::default()
+    };
     let per_point = scale.per_point.or(scale.per_words).filter(|p| *p > 0.0);
     let mut list = List {
         all: Vec::new(),

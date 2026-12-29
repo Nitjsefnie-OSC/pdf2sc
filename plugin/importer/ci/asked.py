@@ -10,7 +10,7 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from sheets import DIA, FRONT, SIDE, TOP, box, dashed, rod, sheet  # noqa: E402
+from sheets import DIA, FRONT, SIDE, TOP, alone, box, dashed, example, rod, sheet  # noqa: E402
 
 STOP = {"if_missing": "Stop and tell me"}  # plugin.json; the other choice is the one at first
 THICK = 10
@@ -122,6 +122,25 @@ def asks(host, scratch, measure):
     assert math.isclose(measured["bodies"][0]["volume_mm3"], volume, rel_tol=1e-6), (measured, volume)
     assert any(f"you typed it, and the edge of the plate says {THICK} mm" in r for r in rows), rows
     print(f"asked, plate: {volume:.3f} mm3 with 8 mm typed, and both numbers named", flush=True)
+
+
+# A text on a sheet that needs no guess, and whether the part can lack something without it.
+NOTES = {None: False, "PAINT GRAY": False, "BREAK SHARP EDGES 0.5 MAX": False, "KEYWAY 5 WIDE": True, "GROOVE 2 X 1": True, "2 X 45\u00b0": True}
+
+
+def names_what_it_lacks(host, scratch, measure):
+    """The part is the same with each note. Its name begins with "CHECK: " when the note asks for a shape that is not in it."""
+    for i, (note, lacks) in enumerate(NOTES.items()):
+        s = example.draw()
+        alone(lambda s, note=note: note and s.text(480, 520, note))(s)
+        path = scratch / f"note-{i}.pdf"
+        path.write_bytes(s.pdf())
+        reply, (measured, tree) = host.open(path, measure, ("component.list", {}))
+        name, rows = tree["components"][0]["name"], [i["title"] for i in reply["loss_report"]["items"]]
+        assert math.isclose(measured["bodies"][0]["volume_mm3"], example.volume(), rel_tol=1e-6), (note, measured)
+        assert name.startswith("CHECK: ") == lacks, (note, name, rows)
+        assert note is None or any(note in r for r in rows), (note, rows)
+    print("a note about a shape that the part lacks stands in its name, and a harmless one does not", flush=True)
 
 
 if __name__ == "__main__":

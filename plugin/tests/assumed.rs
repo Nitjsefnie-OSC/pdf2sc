@@ -134,7 +134,7 @@ fn a_file_without_its_sheet_gets_nothing() {
     for d in [one(), pair()] {
         let mut file = seen(&d.file());
         file.unread = None;
-        says(file, "the file lacks other texts");
+        says(file, "the file lacks the notes");
     }
 }
 

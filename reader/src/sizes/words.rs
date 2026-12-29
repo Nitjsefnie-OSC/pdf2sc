@@ -3,6 +3,7 @@
 //! Provenance: port of `readRun`, `parts`, `cut`, `among` and `markOf` in `web/page/read-words.js`, of this repository.
 
 use super::Unit;
+use super::bores::bored;
 use super::brackets::Bracket;
 use super::chamfers::{chamfer, is_chamfer};
 use super::dates::is_date;
@@ -35,7 +36,6 @@ patterns! {
     /// How many, and no size: 4 HOLES EQ SP.
     MANY = new(r"^\(?\d{{1,3}} ?(?:HOLES?|PLACES?|PLCS?)(?![A-Z])\D*$");
     BORED = new(r"^(?:\d{{1,3}} ?[X×] ?)?[⌴⌵]");
-    BORE_SIGN = new(r"[⌴⌵] ?");
     IN_SQUARE = new(r"^\[ ?([^\[\]]*?) ?\]$");
     NO_LETTERS = new(r"^[^A-Za-z]{{2,20}}$");
     /// m6 is the fit of a shaft, or a thread.
@@ -112,7 +112,7 @@ pub fn mark_of(text: &str) -> Option<Mark> {
     WORD.is(&up).then(|| Mark::Word(tidy(text)))
 }
 
-fn unread(text: &str) -> Vec<Reading> {
+pub fn unread(text: &str) -> Vec<Reading> {
     if text.chars().count() > 40 {
         return Vec::new();
     }
@@ -122,7 +122,7 @@ fn unread(text: &str) -> Vec<Reading> {
 }
 
 /// The two limits that the run has above each other, as one text.
-fn beside(r: &Run) -> String {
+pub fn beside(r: &Run) -> String {
     let both = r.limits.as_ref().or(r.pair.as_ref());
     both.map_or(String::new(), |b| b.join(" "))
 }
@@ -244,27 +244,6 @@ fn clearance(up: &str, text: &str) -> Option<Reading> {
         }
     }
     Some(read)
-}
-
-/// The counterbore or countersink of a hole.
-fn bored(r: &Run, text: &str, unit: Option<Unit>, head: &str) -> Vec<Reading> {
-    let behind = text.strip_prefix(head);
-    let own = Run {
-        text: BORE_SIGN.without(if behind.is_some() { head } else { text }),
-        after: behind.filter(|b| !b.is_empty()).map(String::from),
-        ..r.clone()
-    };
-    let mut reads = read_run(&own, unit);
-    let what = if text.contains('⌴') {
-        "counterbore"
-    } else {
-        "countersink"
-    };
-    if let Some(read) = reads.first_mut().filter(|r| r.is_size()) {
-        read.told.push(format!("Of a {what}."));
-        read.words.insert(0, what.into());
-    }
-    reads
 }
 
 /// `head`: the part of the text that stands before the limits of the run, when it has some.

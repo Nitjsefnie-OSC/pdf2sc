@@ -14,6 +14,7 @@ mod bare;
 mod behind;
 mod beside;
 mod blocks;
+mod bores;
 mod boxes;
 mod brackets;
 mod budget;

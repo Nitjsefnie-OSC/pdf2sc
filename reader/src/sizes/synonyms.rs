@@ -4,11 +4,14 @@
 //! Engineering_drawing_abbreviations_and_symbols, as named in `tests/meaning/README.md`.
 
 use super::callouts::is_harmless;
+use super::measure::NUMBER;
 use super::pattern::{Found, Pattern, patterns};
 use super::threads::CUT;
 
 /// How often, before a size.
 const TIMES: &str = r"(?<n>(?:\d{1,3} ?[X×] ?)?)";
+const BORE: &str = r"(?:C['’ ]?BORE[DS]?|COUNTER[ -]?BORE[DS]?)";
+const SINK: &str = r"(?:CSK|C['’ ]?SINK|COUNTER[ -]?S[IU]NK|SENKUNG)";
 
 patterns! {
     CUTTING = any_case(r"^{CUT}(?: ?(?:AND|&|\+) ?{CUT})*$");
@@ -31,6 +34,12 @@ patterns! {
     CORNERS = any_case(r"(?<=[\dA-Z.)] )(?<n>\d{{1,2}}) CORNERS$");
     HOLES = any_case(r"\b(?<n>\d{{1,2}}) (?:BOHRUNGEN|TROUS|HÅL)\b");
     COUNT_APART = any_case(r"(?<=[\dA-Z.]) ?- (?=\d{{1,3}} (?:HOLES|PLACES|PLCS)\b)");
+    BORE_FIRST = any_case(r"^{TIMES}{BORE}\b[ :]*(?=[ØD\d.,])");
+    BORE_BEHIND = any_case(r"^{TIMES}(?:Ø ?)?(?<d>{NUMBER})(?: ?DIA\b\.?)? ?{BORE}\b[ ,:]*(?<a>.*)$");
+    SINK_ANGLE = any_case(r"^{TIMES}(?:{SINK} ?(?<w>{NUMBER}) ?°|(?<v>{NUMBER}) ?° ?{SINK})(?: ?[X×]| TO)? ?(?:Ø ?)?(?<d>{NUMBER})(?: ?DIA\b\.?)?$");
+    SINK_FIRST = any_case(r"^{TIMES}{SINK}\b[ :]*(?=[ØD\d.,])");
+    SINK_BEHIND = any_case(r"^{TIMES}(?:Ø ?)?(?<d>{NUMBER})(?: ?DIA\b\.?)? ?{SINK}\b[ ,:]*(?<a>.*)$");
+    TURN = new(r"^\d+(?:[.,]\d+)? ?°$");
 }
 
 /// `with`: $n stands for the group n.
@@ -98,12 +107,22 @@ pub fn plain(text: &str) -> String {
             (&COUNT_APART, " "),
         ],
     );
+    out = put(
+        &out,
+        &[
+            (&BORE_FIRST, "$n⌴"),
+            (&BORE_BEHIND, "$n⌴Ø$d $a"),
+            (&SINK_ANGLE, "$n⌵Ø$d X $w$v°"),
+            (&SINK_FIRST, "$n⌵"),
+            (&SINK_BEHIND, "$n⌵Ø$d $a"),
+        ],
+    );
     out.trim().to_string()
 }
 
 /// Does this word of a size say nothing that a person has to look at? DRILL makes a round hole, and THK is what a length is called.
 pub fn says_no_more(word: &str) -> bool {
-    is_harmless(word) || CUTTING.is(word)
+    is_harmless(word) || CUTTING.is(word) || TURN.is(word)
 }
 
 #[cfg(test)]
@@ -142,6 +161,26 @@ mod tests {
             "M6 TAP",
             "1/4 PLATE",
             "SEE NOTE 3",
+        ] {
+            assert_eq!(plain(text), text);
+        }
+    }
+
+    #[test]
+    fn a_bore_has_its_sign() {
+        for (written, read) in [
+            ("C'BORE Ø.500 X .25 DEEP", "⌴Ø.500 X .25 DEEP"),
+            (".500 COUNTERBORE", "⌴Ø.500"),
+            ("CSK 82° X .500", "⌵Ø.500 X 82°"),
+            ("82° CSK TO .500 DIA", "⌵Ø.500 X 82°"),
+            ("2X CSK Ø.500 X 82°", "2X ⌵Ø.500 X 82°"),
+        ] {
+            assert_eq!(plain(written), read, "{written}");
+        }
+        for text in [
+            "CSK FOR 1/4 FHCS",
+            ".266 DRILL .438 C'BORE",
+            "CSK FAR SIDE 2",
         ] {
             assert_eq!(plain(text), text);
         }

@@ -348,7 +348,7 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
             return wrong("has a hidden line on the drawing that the part does not have");
         }
         let cut = sheet.section.is_some_and(|s| s.view == i);
-        let left_out = bare && (sheet.side.is_some() || shown_elsewhere(i, &built));
+        let left_out = bare && (sheet.side.is_some() || shown_elsewhere(i, &built, &sheet.asked));
         // A hidden line behind one that is seen is not drawn.
         if !left_out && !cut && !part.hidden.all_on(&[&hidden, &seen]) {
             return wrong(if none(&on.hidden) {

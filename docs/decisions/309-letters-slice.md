@@ -4,13 +4,14 @@
 
 ## The idea
 
-A letter can reach us in three ways: as strokes of a pen, as a filled shape, or as pixels of a picture. **All three become the same thing before anything is read:** a piece of ink with a box, in a row, painted into a small picture of 24 × 24 places together with four numbers that say how high and wide it is and where it stands in its row. One reader looks at that. So a repair is made once, and the same letter gives the same answer in a CAD file, in a font without a table and on a scan.
+A letter can reach us in three ways: as strokes of a pen, as a filled shape, or as pixels of a picture. **All three become the same thing before anything is read:** a piece of ink with a box, in a row, painted into a small picture of 24 × 24 places together with five numbers that say how high and wide it is and where it stands in its row. One reader looks at that. So a repair is made once, and the same letter gives the same answer in a CAD file, in a font without a table and on a scan.
 
 1. **Pieces.** Strokes that touch are one piece; a filled outline with its holes is one; in a picture, ink that hangs together is one. What is larger than a letter can be is a line of the drawing and is left alone.
-2. **Rows.** Pieces of like height that stand beside each other are a row, level or upright, or aslant when three or more say so. The row gives the height of a capital and the foot line. Small marks (point, comma, degree, minus) are put to the row at which they stand, and pieces above each other are one sign (±, =, :, i).
+2. **Rows.** Pieces of like height that stand beside each other are a row, level or upright, or aslant when three or more say so. The row gives the height of a capital and the foot line. Small marks (point, comma, degree, minus) are put to the row at which they stand, and pieces above each other are one sign (±, =, :, i). A row that says nothing gives its marks back, so that digits beside lines of the drawing are not lost among them.
 3. **Two witnesses for each sign.** A small network says how likely each sign is. A second witness that works in another way compares the shape with kept examples. *Sure* is a sign only when both name it and the next best is clearly behind. If not, the best ones are handed on as `alts` and the claim is narrow. What neither knows is the sign `�` with a doubt. There is no percent in what is handed on ([rule 2](301-slices.md)).
-4. **The row decides what a shape cannot.** 0, O and o; 1, I, l and a bare stroke; 5 and S; 2 and Z; a point and a comma are the same ink in many hands. Between digits the digit is taken and the letter stays as an `alt`; alone, both are handed on. A point is a point by where it stands in the row, not by its shape alone.
-5. **What is handed on:** `Claim<Text, Doubt>` of the crate `sheet`, one for each row, and the texts that the PDF names go through unchanged. The slice reads no value and uses no line of the drawing as evidence.
+4. **The row decides what a shape cannot.** 0, O and o; 1, I, l and a bare stroke; a large and a small letter of the same shape are the same ink in many hands. The signs of the word that have no such twin are the witnesses: between digits the digit is taken and the letter stays as an `alt`; one witness against a clear shape leaves the sign unsure; alone, both are handed on.
+5. **Nothing beside a text is dropped in silence.** A sign with a ring around it, a row from which a line was left out, a text beside ink that could not be read, a gap in a coarse picture where a point can be lost: each is a doubt of its own. What stands alone is handed on, marked, when it is as high as the letters of the page.
+6. **What is handed on:** `Claim<Text, Doubt>` of the crate `sheet`, one for each row, and the texts that the PDF names go through unchanged. The slice reads no value and uses no line of the drawing as evidence.
 
 ## Why this is right
 
@@ -19,9 +20,9 @@ A letter can reach us in three ways: as strokes of a pen, as a filled shape, or 
 - It runs where it must: no dependency but `sheet`, no network, no system library. The numbers of the network and the examples are files in the repository, far below 1 MB.
 - It can be made again: the network is taught only with made-up letters (the open fonts of `tests/charts`, our own strokes of `tests/signs` and `tests/sheets`), from one seed, on a processor, by `examples/teach`.
 
-## The trial that chooses the way
+## The trial that chose the way
 
-Three ways were tried on the signs of `tests/signs`, with the same pieces and rows before them: (a) counts of ink in zones, with the mean and the spread of each sign; (b) a distance map against kept examples; (c) a small network of two convolutions. The numbers and the choice are in [the folder of the slice](../../slices/02-letters/README.md). Fonts that the teaching never saw and hands are counted apart.
+Three ways were tried on the 1,581 signs of `tests/signs`, with the same pieces and rows before them. Ink in zones against kept examples: 109 right, 1 wrong without a mark. A distance map against kept examples: 104 right, 0 wrong. A small network alone: 592 right, 3 wrong. **The network and the distance map together: 581 right, 0 wrong**, and that is the way. Main today: 584 right and 211 wrong of the 1,231 that it can be asked. Fonts and hands are counted apart in [the folder of the slice](../../slices/02-letters/README.md), with the made-up sheets: 21 texts wrong without a mark of 8,741, where main has 967 of 7,493.
 
 ## What was dropped
 
@@ -33,10 +34,12 @@ Three ways were tried on the signs of `tests/signs`, with the same pieces and ro
 
 ## What it cannot do
 
-- Letters that touch each other or a line of the drawing in a picture: the piece is no sign, and the row says so.
+- **Not solved:** a text whose ink hangs together with a line of the drawing is taken for a line, and where all of it is so, nothing marks it. That is most of the 21 above, and 49 of 860 texts that were damaged on purpose (a line or a blot through a text in a picture). It needs a rule of its own before this slice is switched on.
+- Letters that touch each other come out as `�`.
 - A fraction with a level bar, and one number above another, come out as rows of their own; slice 3 puts them together.
 - A row that stands on its head and reads as well that way (66 and 99) is read level; an upright one gets a doubt and both readings.
-- Signs of tolerance frames, welds and surfaces are not read as what they are: they come out as `�`, never as a digit or a size sign.
+- Signs of tolerance frames, welds and surfaces are not read as what they are: they come out as `�` or marked.
+- The private real drawings were not measured: the tools of the slice read only the PDFs of our generators.
 - Writing that runs on (script), other alphabets, and letters under about 7 pixels.
 
 ## Cost to change

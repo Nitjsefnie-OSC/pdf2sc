@@ -3,12 +3,15 @@
 //! Provenance: original code; which answer is missing, `plugin/src/answers.rs` says.
 
 use crate::ask::Question;
+use crate::measured::measured;
+use crate::one_plate::one_plate;
 use crate::part::{Why, refusal};
 use crate::sizes::Read;
 use crate::thick::{in_material, speaks_of_it};
 use pdf2sc_plugin::answers::{ONE_VIEW, centered, has_thickness, missing, thick};
 use pdf2sc_plugin::assume::assume;
 use pdf2sc_plugin::build::floors::{AS_DEEP, DEEPER, NOT_SHOWN, TOO_DEEP};
+use pdf2sc_plugin::build::look_odd::Yes;
 use pdf2sc_plugin::build::num::sizes_in;
 use pdf2sc_plugin::build::places::AGREE;
 use pdf2sc_plugin::build::plan::{Which, plan_with};
@@ -39,20 +42,30 @@ pub struct Answers {
     pub thickness: Option<f64>,
     /// What is drawn in the middle is meant to be there.
     pub middle: bool,
+    /// It is one flat plate, cut right through.
+    pub plate: bool,
+    /// What no text gives is to be measured on the lines.
+    pub measure: bool,
+    /// One line that does not fit the others is no reason to build nothing.
+    pub despite: bool,
 }
 
 impl Answers {
     pub fn new(options: &Value) -> Self {
         let thickness = options.get("thickness").and_then(Value::as_f64);
+        let ticked = |name: &str| options.get(name).and_then(Value::as_bool) == Some(true);
         Answers {
             thickness: thickness.filter(|mm| mm.is_finite() && *mm != 0.0),
-            middle: options.get("middle").and_then(Value::as_bool) == Some(true),
+            middle: ticked("middle"),
+            plate: ticked("plate"),
+            measure: ticked("measure"),
+            despite: ticked("despite"),
         }
     }
 }
 
 /// `10 mm`, or `0.375 in` on a sheet in inches. One that no part has is written short: `1.000e300 mm`.
-fn long(mm: f64, file: &File) -> String {
+pub fn long(mm: f64, file: &File) -> String {
     let unit = file.drawing.unit.unwrap_or(Unit::Mm);
     let long = mm / unit.factor();
     let number = if (1e-3..1e6).contains(&long.abs()) {
@@ -119,11 +132,25 @@ fn through(read: &mut Read) {
 /// Puts the answers to the sizes, or says which one is missing. `asides`: what stands on the sheet and is in no size.
 /// First the rows of the report about the thickness that was typed: it has them with a part and without.
 pub fn answered(
-    mut read: Read,
+    read: Read,
     typed: Answers,
     asides: &[Aside],
 ) -> (Vec<[String; 2]>, Result<Read, Why>) {
+    let mut read = read;
+    read.file.despite = typed.despite.then_some(Yes::Any);
     let mut rows = Vec::new();
+    let plate = one_plate(read, typed);
+    let both = plate.and_then(|(read, row)| {
+        rows.extend(row);
+        measured(read, typed)
+    });
+    let mut read = match both {
+        Ok((read, row)) => {
+            rows.extend(row);
+            read
+        }
+        Err(why) => return (rows, Err(why)),
+    };
     let mut lacks = match missing(&mut read.file) {
         Ok(lacks) => lacks,
         Err(mut stop) => {

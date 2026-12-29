@@ -226,8 +226,8 @@ pub fn questions(sheet: &Sheet, place: &Place) -> Vec<Value> {
         .collect()
 }
 
-/// What is not as on the drawing, in words with `{3}` for size 3. `shots`: the answers to `questions`.
-pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
+/// The lines of the built part in each view, and how many points of the page a mm of it is.
+pub fn built(sheet: &Sheet, shots: &[Value]) -> Result<(f64, Vec<Built>), String> {
     let strange = || "SolidCraft's picture of the part cannot be read".to_string();
     let mut sizes = Vec::new();
     for (v, shot) in sheet.views.iter().zip(shots) {
@@ -240,13 +240,19 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
     if !sizes.iter().all(|(p, m)| near(*p, m * scale, 1.5)) {
         return Err("a view is larger or smaller than on the drawing".into());
     }
-    in_place(sheet, scale)?;
     let built = sheet
         .views
         .iter()
         .zip(shots)
         .map(|(v, shot)| Built::new(shot, v.view(), scale).ok_or_else(strange))
         .collect::<Result<Vec<_>, _>>()?;
+    Ok((scale, built))
+}
+
+/// What is not as on the drawing, in words with `{3}` for size 3. `shots`: the answers to `questions`.
+pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
+    let (scale, built) = built(sheet, shots)?;
+    in_place(sheet, scale)?;
     // Lengths first: a hole at a wrong place comes from one of them.
     let is_length = |m: &&Marked| matches!(m, Marked::Length(..));
     let (lengths, rounds): (Vec<_>, Vec<_>) = sheet.sizes.iter().partition(is_length);

@@ -9,10 +9,12 @@ use crate::shot::shots;
 use crate::sizes::Read;
 use crate::solid::Solid;
 use pdf2sc_plugin::build::advice::advice;
+use pdf2sc_plugin::build::look_odd::agree;
 use pdf2sc_plugin::build::num::{named, sizes_in};
+use pdf2sc_plugin::build::page::Line;
 use pdf2sc_plugin::build::plan::{Plan, Which, plan_with};
-use pdf2sc_plugin::build::{Stop, flat, look};
-use pdf2sc_plugin::file::{File, Kind};
+use pdf2sc_plugin::build::{Stop, flat};
+use pdf2sc_plugin::file::{File, Kind, Unit};
 use pdf2sc_plugin::kept::Kept;
 use pdf2sc_plugin::part::Part as Its;
 use pdf2sc_plugin::part::body_name;
@@ -28,7 +30,13 @@ pub struct Why {
     /// Which size or place it is about.
     pub about: String,
     pub more: String,
+    /// The one line that does not fit the others, on the page as it is turned.
+    #[allow(dead_code)] // only the page lights it up (plugin/save)
+    pub odd: Option<Line>,
 }
+
+/// The reason of the importer itself (reasons.txt), and a question: a yes builds the part all the same.
+pub const ODD: &str = "one line that does not fit the others";
 
 impl Why {
     pub fn new(rule: impl Into<String>) -> Self {
@@ -36,6 +44,7 @@ impl Why {
             rule: rule.into(),
             about: String::new(),
             more: String::new(),
+            odd: None,
         }
     }
 }
@@ -80,6 +89,7 @@ fn refused(stop: &Stop, rows: &[Row]) -> Why {
             format!("{about}.")
         },
         more: advice(&stop.rule).into(),
+        odd: None,
     }
 }
 
@@ -179,6 +189,9 @@ pub fn review(read: Read) -> Result<(Params, Vec<String>), Why> {
 
 /// The part with its parameters, or why there is none.
 pub fn part(read: Read) -> Result<Built, Why> {
+    let yes = read.file.despite;
+    let unit = read.file.drawing.unit.unwrap_or(Unit::Mm);
+    let unit = (unit.factor(), unit.sign());
     // Without dimensions that only carry a tolerance: the comments of the parameters have them all.
     let plan = plan_with(&read.file, Which::None);
     let mut kept = Kept::new(read.file, None);
@@ -204,16 +217,37 @@ pub fn part(read: Read) -> Result<Built, Why> {
     let ends = Skin::new(&solid).ends().ok_or_else(unknown)?;
     let shots = shots(&solid, &plan.sheet).ok_or_else(unknown)?;
     let whole = json!({"bbox": {"min": ends[0], "max": ends[1]}});
-    let looks = flat::thick(&plan.sheet, &whole).and_then(|()| look::unlike(&plan.sheet, &shots));
-    looks.map_err(|why| Why {
-        about: format!("{}.", told(&why, &rows)),
-        ..Why::new("what its sizes make does not look like the drawing")
+    let looks = flat::thick(&plan.sheet, &whole).map_err(|why| (why, None));
+    let odd = looks.and_then(|()| agree(&plan.sheet, &shots, unit, yes));
+    let odd = odd.map_err(|(why, odd)| match odd {
+        None => Why {
+            about: format!("{}.", told(&why, &rows)),
+            ..Why::new("what its sizes make does not look like the drawing")
+        },
+        Some(odd) => Why {
+            about: format!("{}.", odd.text),
+            odd: Some(odd.line),
+            ..Why::new(ODD)
+        },
     })?;
+    let params = match &odd {
+        None => params,
+        Some(odd) => {
+            let mut doubts = read.doubts.clone();
+            for i in &odd.sizes {
+                let whole = format!("One line does not fit the others: {}.", odd.text);
+                let ask = Question::new("one line does not fit it. Is it right?", whole);
+                doubts.entry(*i).or_default().push(ask);
+            }
+            crate::part::params(&kept, &rows, &doubts, Some(&needed))?
+        }
+    };
+    let odd: Vec<String> = odd.into_iter().map(|odd| odd.text).collect();
     let all = |list: &[String]| list.iter().map(|t| told(t, &rows)).collect::<Vec<_>>();
     Ok(Built {
         body: body_name(&kept, &[]),
         assumed: all(&plan.assumed),
-        not: all(&[plan.not.as_slice(), &plan.over].concat()),
+        not: all(&[plan.not.as_slice(), &plan.over, &odd].concat()),
         params,
         features,
         solid,

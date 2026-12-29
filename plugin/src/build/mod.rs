@@ -38,6 +38,7 @@ pub mod lack;
 pub mod look;
 pub mod look_hidden;
 pub mod look_middle;
+pub mod look_odd;
 pub mod look_thread;
 pub mod meets;
 mod mouth_cuts;

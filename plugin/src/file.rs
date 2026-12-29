@@ -78,6 +78,9 @@ pub struct File {
     /// in a file.
     #[serde(skip)]
     pub plate: Option<[f64; 2]>,
+    /// The person has said to build the part all the same, though one line does not fit the others (look_odd.rs). Never in a file.
+    #[serde(skip)]
+    pub despite: Option<crate::build::look_odd::Yes>,
     /// What else stands on the sheet and is in no size, as the importer or the page has read it. Never in a file.
     #[serde(skip)]
     pub texts: Vec<String>,

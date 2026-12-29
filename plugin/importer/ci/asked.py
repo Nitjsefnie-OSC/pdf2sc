@@ -1,0 +1,114 @@
+"""For test_import.py and web/tests/asked.mjs (#201): sheets that make no part until a person answers one question: is it one flat
+plate, are the missing sizes taken from the lines, is it built although one line does not fit. By itself it writes the sheets, and
+truth.json with the volume of each after the yes: python3 -I asked.py <folder>. Original code."""
+
+import json
+import math
+import pathlib
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from sheets import DIA, FRONT, SIDE, TOP, box, dashed, rod, sheet  # noqa: E402
+
+THICK = 10
+LONG, HIGH = 100, 60
+WINDOW = (50, 22, 30, 16)  # its lower left corner, how wide, how high
+HOLES = [(10 + 18 * i + 1.5 * k, 8 + 10 * k + 1.2 * i) for i in range(5) for k in range(5)]  # none in line with another
+
+
+def outline(s):
+    s.view(*FRONT)
+    box(s, LONG, HIGH)
+    s.across((0, 0), (LONG, 0), -60, str(LONG), LONG)
+    s.across((0, 0), (0, HIGH), 60, str(HIGH), HIGH)
+
+
+def edge(s, *hidden):
+    s.view(*SIDE)
+    box(s, THICK, HIGH)
+    dashed(s, *(((0, y), (THICK, y)) for y in hidden))
+    s.across((0, 0), (THICK, 0), -34, str(THICK), THICK)
+
+
+def plate():
+    """Its third view shows a step that the others do not have."""
+    s = sheet("PLATE")
+    outline(s)
+    x, y, wide, high = WINDOW
+    s.edge([(x, y), (x + wide, y), (x + wide, y + high), (x, y + high)], close=True)
+    s.hole(25, 30, 8)
+    s.leader(25, 30, 4, 120, -40, f"{DIA}8", 8, drop=110)
+    s.across((0, 0), (25, 0), -20, "25", 25)
+    s.across((0, 0), (0, 30), 30, "30", 30)
+    s.across((0, 0), (x, 0), -40, str(x), x)
+    s.across((x, y + high), (x + wide, y + high), 20, str(wide), wide)
+    s.across((LONG, 0), (LONG, y), -30, str(y), y)
+    s.across((LONG, y), (LONG, y + high), -30, str(high), high)
+    edge(s, y, 26, 34, y + high)
+    s.view(700, FRONT[1])
+    box(s, THICK, HIGH)
+    s.edge([(4, 0), (4, HIGH)])
+    s.across((0, 0), (4, 0), -34, "4", 4)
+    return s
+
+
+def many():
+    """25 holes, and no text says where one of them is: 50 sizes."""
+    s = sheet("PLATE")
+    outline(s)
+    for x, y in HOLES:
+        s.hole(x, y, 4, centre=False)
+    s.leader(*HOLES[-1], 2, 60, 24, f"{len(HOLES)}X {DIA}4 THRU", 4, drop=60)
+    edge(s, *(y + r for _, y in HOLES for r in (-2, 2)))
+    return s
+
+
+def line():
+    """An angle bar of 80 x 40 x 20, 10 thick, its leg down. The view from above has the line of the leg, which is hidden there."""
+    s = sheet("ANGLE BAR").view(*FRONT)
+    s.edge([(0, 0), (10, 0), (10, 30), (80, 30), (80, 40), (0, 40)], close=True)
+    s.across((0, 0), (0, 40), 40, "40", 40)
+    s.across((80, 30), (80, 40), -34, "10", 10)
+    s.across((0, 0), (10, 0), -34, "10", 10)
+    s.view(*SIDE)
+    box(s, 20, 40)
+    s.edge([(0, 30), (20, 30)])
+    s.across((0, 0), (20, 0), -34, "20", 20)
+    s.view(*TOP)
+    box(s, 80, 20)
+    s.edge([(10, 0), (10, 20)])
+    s.across((0, 20), (80, 20), 34, "80", 80)
+    return s
+
+
+# The tick, the question of the report without it, the volume with it, and what the report says then.
+SHEETS = {
+    "plate": (plate, "plate", "unless it is one flat plate", THICK * (LONG * HIGH - WINDOW[2] * WINDOW[3]) - rod(8, THICK), "What the other views show"),
+    "many": (many, "measure", "but its lines show them", THICK * LONG * HIGH - len(HOLES) * rod(4, THICK), " mm: measured from the "),
+    "line": (line, "despite", "one line does not fit the others", (80 * 10 + 30 * 10) * 20, "one line does not fit it. Is it right?"),
+}
+
+
+def asks(host, scratch, measure):
+    for name, (draw, tick, question, volume, says) in SHEETS.items():
+        path = scratch / f"asked-{name}.pdf"
+        path.write_bytes(draw().pdf())
+        reply, (measured,) = host.open(path, measure)
+        first = reply["loss_report"]["items"][0]["title"]
+        assert not measured["bodies"] and first.startswith("No part: ") and question in first, (name, reply)
+        reply, (measured,) = host.open(path, measure, **{tick: True})
+        rows = [i["title"] for i in reply["loss_report"]["items"]]
+        assert len(measured["bodies"]) == 1, (name, rows)
+        assert math.isclose(measured["bodies"][0]["volume_mm3"], volume, rel_tol=1e-6), (name, measured, volume)
+        assert any(says in r for r in rows), (name, rows)
+        print(f"asked, {name}: no part without the answer, and {volume:.3f} mm3 with it", flush=True)
+
+
+if __name__ == "__main__":
+    out = pathlib.Path(sys.argv[1])
+    out.mkdir(parents=True, exist_ok=True)
+    for name, (draw, *_) in SHEETS.items():
+        (out / f"{name}.pdf").write_bytes(draw().pdf())
+    truth = {name: volume for name, (_, _, _, volume, _) in SHEETS.items()}
+    (out / "truth.json").write_text(json.dumps(truth), encoding="utf-8")

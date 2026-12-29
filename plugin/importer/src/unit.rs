@@ -74,9 +74,9 @@ fn refused(rule: &str, signs: Option<&UnitSigns>) -> Why {
 fn too_few(signs: &UnitSigns) -> Option<&'static str> {
     match signs.of(Unit::Mm).len() + signs.of(Unit::Inch).len() {
         0 => None,
-        1 => Some("One sign is not enough: two are needed."),
+        1 => Some("One sign is not enough: two different kinds are needed."),
         _ => Some(
-            "That is too little: two signs are needed, a text counts as one, and numbers such as 1.375 can be mm too.",
+            "That is too little: two different kinds of signs are needed, a text counts as one, and numbers such as 1.375 can be mm too.",
         ),
     }
 }

@@ -32,8 +32,9 @@ pub struct Known<'a> {
 
 pub struct Diameters<'a> {
     pub all: Vec<Known<'a>>,
-    /// The edges of the side view that go by one of them: which one, and half of how wide they are drawn.
-    shown: RefCell<Vec<(usize, f64)>>,
+    /// The edges of the side view that go by one of them: which one, half of how wide they are drawn, and whether they run
+    /// along the part.
+    shown: RefCell<Vec<(usize, f64, bool)>>,
 }
 
 /// Where the extension lines of a diameter end: thin lines at both heights of its mark, away from its dimension line.
@@ -109,8 +110,8 @@ impl<'a> Diameters<'a> {
         Ok(Diameters { all, shown })
     }
 
-    /// The true radius of a side of the profile. `at`: its places along the axis.
-    pub fn radius(&self, on_page: f64, at: &[f64]) -> Res<Num> {
+    /// The true radius of a side of the profile. `at`: its places along the axis. `level`: it is as wide from end to end.
+    pub fn radius(&self, on_page: f64, at: &[f64], level: bool) -> Res<Num> {
         let off = |k: &Known| (k.on_page - on_page).abs();
         let mut close: Vec<usize> = (0..self.all.len())
             .filter(|i| off(&self.all[*i]) < TOUCH)
@@ -135,7 +136,7 @@ impl<'a> Diameters<'a> {
                 _ => return Err(too_close(&self.all[best], &self.all[second])),
             }
         }
-        self.shown.borrow_mut().push((found, on_page));
+        self.shown.borrow_mut().push((found, on_page, level));
         Ok(self.all[found].given.num().times(0.5))
     }
 
@@ -145,10 +146,10 @@ impl<'a> Diameters<'a> {
         by.abs() > EQUAL && (by > 0.0) == (self.all[a].given.value > self.all[b].given.value)
     }
 
-    /// Half of how wide each edge of the side view is drawn, with the size that it goes by.
-    pub fn drawn(&self) -> Vec<(usize, f64)> {
+    /// Half of how wide each edge of the side view is drawn, with the size that it goes by, and whether it runs along the part.
+    pub fn drawn(&self) -> Vec<(usize, f64, bool)> {
         let shown = self.shown.borrow();
-        let size = |(i, on_page): &(usize, f64)| (self.all[*i].given.size, *on_page);
+        let size = |(i, r, level): &(usize, f64, bool)| (self.all[*i].given.size, *r, *level);
         shown.iter().map(size).collect()
     }
 

@@ -8,6 +8,8 @@ use pdf2sc_reader::sizes::{Aside, Topic};
 const NOT_FOUND: &str = "how thick it is was not found";
 /// Words that say it beside a number. DICKE is also the end of WANDDICKE and BLECHDICKE.
 const SAYS: [&str; 3] = ["THK", "THICK", "DICKE"];
+/// A coat or a weld is not the part: SCHICHTDICKE, NAHTDICKE, PLATING THICKNESS.
+const OTHER: [&str; 6] = ["SCHICHT", "NAHT", "PLATING", "COAT", "PAINT", "WELD"];
 /// Words for a plate: the number behind one is mostly how thick it is (PL 8).
 const PLATE: [&str; 3] = ["PLATE", "PL", "BLECH"];
 /// These have other numbers too (SHEET 1 OF 2), so only one with a unit counts.
@@ -18,10 +20,16 @@ fn has_digit(text: &str) -> bool {
     text.contains(|c: char| c.is_ascii_digit())
 }
 
-/// Does it say how thick the part is (8 THK)?
-pub fn is_thickness(text: &str) -> bool {
+/// Does it say how thick something is?
+fn says_how_thick(text: &str) -> bool {
     let text = text.to_uppercase();
     has_digit(&text) && SAYS.iter().any(|w| text.contains(w))
+}
+
+/// Does it say how thick the part is (8 THK)?
+pub fn is_thickness(text: &str) -> bool {
+    let upper = text.to_uppercase();
+    says_how_thick(text) && !OTHER.iter().any(|w| upper.contains(w))
 }
 
 /// Its words, numbers and signs, without the blanks. A number can touch its word: 8MM.
@@ -61,15 +69,30 @@ fn can_be_thickness(text: &str) -> bool {
 
 /// One of the two.
 pub fn speaks_of_it(text: &str) -> bool {
-    is_thickness(text) || can_be_thickness(text)
+    says_how_thick(text) || can_be_thickness(text)
 }
 
 /// The value of the field MATERIAL, when it speaks of it. Such a value is in no aside, but for a long one.
 pub fn in_material(material: Option<&String>, asides: &[Aside]) -> Option<String> {
     let text = material.filter(|m| speaks_of_it(&format!("MATERIAL: {m}")))?;
+    // Piece by piece: PL 8 does not stand in PL 80.
+    let own = pieces(text);
     let mut others = asides.iter().flat_map(|a| a.each.iter().map(|e| &e[0]));
-    let is_there = others.any(|o| o.contains(text.as_str()));
+    let is_there = others.any(|o| pieces(o).windows(own.len()).any(|w| *w == own[..]));
     (!is_there).then(|| text.clone())
+}
+
+/// All of them for a person who typed the thickness: first those that say it for sure, then the material, which has no other row
+/// in the report.
+pub fn in_order(material: Option<&String>, asides: &[Aside]) -> Vec<String> {
+    let notes = asides.iter().flat_map(|a| a.each.iter().map(|e| &e[0]));
+    let notes = notes.filter(|t| speaks_of_it(t)).cloned();
+    let mut out: Vec<String> = in_material(material, asides)
+        .into_iter()
+        .chain(notes)
+        .collect();
+    out.sort_by_key(|t| !is_thickness(t));
+    out
 }
 
 /// When the thickness is what the part lacks: the texts of the sheet that speak of it. The reason then says so, when one of them
@@ -122,6 +145,13 @@ mod tests {
             assert!(!is_thickness(text), "{text}: it is not sure");
         }
         for text in [
+            "SCHICHTDICKE 20 µm",
+            "NAHTDICKE 5",
+            "PLATING THICKNESS .0002",
+        ] {
+            assert!(speaks_of_it(text) && !is_thickness(text), "{text}");
+        }
+        for text in [
             "THICK COAT",
             "1. BREAK SHARP EDGES 0.5 MAX",
             "BREAK SHARP EDGES 0.5 MM",
@@ -156,6 +186,21 @@ mod tests {
             assert_eq!(of(text, ""), None, "{text}");
         }
         assert_eq!(of("8 MM STEEL PLATE", "MATERIAL: 8 MM STEEL PLATE"), None);
+        for other in ["COVER PL 80", "PL 8.5"] {
+            assert_eq!(of("PL 8", other).as_deref(), Some("PL 8"), "{other}");
+        }
+    }
+
+    #[test]
+    fn a_sure_text_and_the_material_come_first() {
+        let notes = ["T=1", "T=2", "T=3", "T=4", "T=5", "8 THK"];
+        let asides = [Aside {
+            topic: Topic::Notes,
+            text: String::new(),
+            each: notes.map(|n| [n.into(), String::new()]).into(),
+        }];
+        let all = in_order(Some(&"PL 8".to_string()), &asides);
+        assert_eq!(all[..3], ["8 THK", "PL 8", "T=1"]);
     }
 
     #[test]

@@ -9,8 +9,8 @@ use crate::build::thread_table::between;
 use crate::build::threads::Tap;
 use crate::comment::HASH;
 use crate::file::{About, Dimension, Drawing, File, Kind, Tolerance, Unit};
-use crate::general::Role;
-use crate::holds::{Whole, role, whole};
+use crate::general::{For, Role};
+use crate::holds::{NOT_CLEAR, Whole, role, whole};
 use crate::measure::{misfit, tidy};
 use crate::part::Part;
 use crate::{number, short, unit};
@@ -227,17 +227,25 @@ impl Size {
             (d.kind, d.about, d.unit) = (Kind::Length, None, drawing.unit);
             (d.text, d.value) = (Some(said.text.clone()), Some(said.value));
         }
-        // A thread has limits of its own, so its note gets none.
         let role = role(&d);
         let standard = drawing.general_tolerance.as_ref();
         let standard = standard.and_then(|g| g.standard.as_deref());
+        let mut rules = drawing.general_tolerance.iter().flat_map(|g| &g.rules);
+        let by_decimals = rules.any(|r| r.what == For::Decimals);
+        let unlike = chamfer.is_some_and(|c| c.unlike);
         let general = whole(&d, drawing).map(|found| match standard {
             _ if other_unit => Whole::None("its note is in another unit than the drawing".into()),
             Some(iso) if chamfer.is_some() && iso.starts_with("ISO 2768") => Whole::None(format!(
                 "{iso} has a table of its own for chamfers: look it up there"
             )),
+            _ if by_decimals && unlike => Whole::None(NOT_CLEAR.into()),
             _ => found,
         });
+        // The note of a thread gets none, and that is said when it is the only size of its hole.
+        let is_thread = d.kind == Kind::Note && tap.is_some();
+        let has_one = drawing.general_tolerance.is_some();
+        let own = || Whole::None("a thread has limits of its own".into());
+        let general = general.or_else(|| (is_thread && has_one).then(own));
         // So is a thread, at a hole that has no other size.
         let tap = tap.map(|t| {
             (d.kind, d.about, d.unit) = (Kind::Diameter, None, Some(t.unit));

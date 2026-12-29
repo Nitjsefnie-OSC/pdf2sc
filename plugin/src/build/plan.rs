@@ -11,7 +11,7 @@ use super::chamfers::{Said, chamfers};
 use super::diameters::threads_inside;
 use super::flat::is_flat;
 use super::flat_plan::flat_plan;
-use super::follows::{COUNT, MIDDLE, WHICH};
+use super::follows::{COUNT, EITHER, MIDDLE, WHICH};
 use super::frame::with_frame;
 use super::given::{Sizes, Turn, sizes_of};
 use super::lack::with_lack;
@@ -126,7 +126,7 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
         return flat_plan(file, chosen, &all, per_mm);
     }
     match made(file, chosen, first, &turn, all.clone()) {
-        Err(why) if [NO_SIZE, COUNT, MIDDLE, WHICH].contains(&why.rule.as_str()) => {
+        Err(why) if [NO_SIZE, COUNT, EITHER, MIDDLE, WHICH].contains(&why.rule.as_str()) => {
             // What stops the part with them says more, unless it is about the lengths again.
             let again = ["place", "add up", "length"];
             by_reference(file, chosen, first, &turn, &all).map_err(|other| {
@@ -240,7 +240,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             made
         }
     };
-    no_word_against(file, &chosen.skip, &draft)?;
+    no_word_against(file, &chosen.skip, &draft.assumed, &draft.drilled)?;
     for s in &edges.sizes {
         draft.roles.insert(s.size, "chamfer".into());
     }

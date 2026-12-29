@@ -10,6 +10,9 @@ use crate::general::{For, From, General, Role, Rule};
 use crate::iso::by_standard;
 use serde::{Deserialize, Serialize};
 
+/// Why a size gets none from a table by decimals.
+pub const NOT_CLEAR: &str = "it is not clear how many decimals it has";
+
 /// What the general tolerance of the drawing is for one size.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub enum Whole {
@@ -178,7 +181,7 @@ fn by_rules(d: &Dimension, rules: &[Rule]) -> Result<(Tolerance, String), String
         (pick(For::Angle, None), "angles".into())
     } else {
         match places(d.text.as_deref().unwrap_or("")) {
-            None => return Err("it is not clear how many decimals it has".into()),
+            None => return Err(NOT_CLEAR.into()),
             Some(Places::Fraction) => (pick(For::Fraction, None).or_else(all), "fractions".into()),
             Some(Places::Decimals(n)) => {
                 let any = || pick(For::Decimals, None).filter(|_| n > 0);

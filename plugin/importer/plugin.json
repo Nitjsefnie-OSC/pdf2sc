@@ -25,7 +25,7 @@
               "type": "number",
               "unit": "mm",
               "title": "Thickness",
-              "description": "Only for a flat part that is drawn from one side, when the drawing does not say how thick it is. Else leave it empty.",
+              "description": "Only for a flat part that is drawn from one side, when the report says that its thickness was not found. Else leave it empty.",
               "x-solidcraft-visible-when": {"field": "then", "eq": "Create the model"}
             },
             "middle": {

@@ -19,6 +19,8 @@ pub struct Kept {
     pub unit: Option<[String; 2]>,
     /// Each size says "check this:" because of the unit, so their number says nothing more.
     pub unit_doubt: bool,
+    /// The person chose another unit than the drawing says, and that is not why there is no part.
+    pub other_unit: bool,
 }
 
 fn many(n: usize, one: &str) -> String {
@@ -56,6 +58,12 @@ impl Kept {
             (Next::Yourself, 0, 0) => "draw the part yourself.".into(),
             (Next::Yourself, 0, _) => "draw the part yourself with these sizes.".into(),
             (Next::Yourself, ..) => "draw the part yourself from these sketches.".into(),
+            // With the thickness alone the next part would still be in the wrong unit.
+            _ if self.other_unit => {
+                let again = "open this PDF again";
+                next.said()
+                    .replacen(again, &format!("{again}, check its Unit"), 1)
+            }
             _ => next.said(),
         }
     }

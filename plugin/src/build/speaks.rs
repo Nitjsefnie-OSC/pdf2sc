@@ -10,6 +10,17 @@ const BEGIN: [&str; 10] = [
 /// These say it only beside a number, or alone: a DEEP GROOVE BEARING is no depth.
 const BESIDE: [&str; 3] = ["DEEP", "DP", "TIEF"];
 
+/// Whether it says of a hole that it does not go through: `NOT THRU`, `DO NOT DRILL THRU`. A comma or a full stop ends what NOT
+/// is about.
+pub fn says_not_through(text: &str) -> bool {
+    let upper = text.to_uppercase();
+    upper.split([',', ';', '.', '\n']).any(|part| {
+        let words = part.split(|c: char| !c.is_alphabetic());
+        let mut behind = words.skip_while(|w| *w != "NOT");
+        behind.any(|w| ["THRU", "THROUGH"].contains(&w))
+    })
+}
+
 pub fn speaks_of_a_depth(text: &str) -> bool {
     let upper = text.to_uppercase();
     let bare: String = upper
@@ -29,10 +40,7 @@ pub fn speaks_of_a_depth(text: &str) -> bool {
         BESIDE.contains(w) && (words.len() == 1 || bare.contains(|c: char| c.is_ascii_digit()))
     };
     let begins = |w: &&str| BEGIN.iter().any(|b| w.starts_with(b));
-    let not_through = |w: &[&str]| w[0] == "NOT" && ["THRU", "THROUGH"].contains(&w[1]);
-    upper.contains(SIGNS)
-        || words.iter().any(|w| begins(w) || beside(w))
-        || words.windows(2).any(not_through)
+    upper.contains(SIGNS) || words.iter().any(|w| begins(w) || beside(w)) || says_not_through(text)
 }
 
 #[cfg(test)]
@@ -56,6 +64,7 @@ mod tests {
             "CTSK",
             "NOT THRU",
             "HOLE NOT THROUGH",
+            "DO NOT DRILL THRU",
             "COUNTERBORED",
             "SPOT FACE",
             "82\u{b0} CSK",
@@ -70,6 +79,8 @@ mod tests {
             "DEEP GROOVE BEARING",
             "ALL HOLES THROUGH",
             "THRU, NOT REAMED",
+            "NOT REAMED, THRU",
+            "DO NOT SCALE. ALL HOLES THRU",
             "BREAK SHARP EDGES 0.5",
             "INDEPENDENT 12",
             "DEEPLY 3",

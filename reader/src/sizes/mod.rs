@@ -240,6 +240,8 @@ pub struct Sizes {
     pub title: Title,
     /// The ends of the dimension lines that have no number, or one that could not be read.
     pub bare: Vec<[Point; 2]>,
+    /// The tip of each arrow, and a place one point before it, out of the arrow.
+    pub arrows: Vec<[Point; 2]>,
     /// How many texts nobody sees, or that stand far outside of the page.
     pub unseen: usize,
 }

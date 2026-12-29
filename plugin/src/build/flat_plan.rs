@@ -95,6 +95,7 @@ pub fn flat_plan(file: &File, chosen: &Chosen, all: &Sizes, per_mm: Option<f64>)
         not,
         texts,
         over,
+        can_be_edge: false,
         otherwise: Vec::new(),
         assumed,
         taps: Vec::new(),

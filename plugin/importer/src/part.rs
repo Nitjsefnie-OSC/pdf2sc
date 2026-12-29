@@ -92,6 +92,8 @@ pub struct Built {
     pub assumed: Vec<String>,
     /// What stands on the drawing and is not in the part.
     pub not: Vec<String>,
+    /// One of these is a line inside of a view that can be an edge.
+    pub can_be_edge: bool,
     /// The texts of the sheet that the rows of `not` name, whole.
     pub texts: Vec<String>,
     /// The line that does not fit, when the part is built all the same.
@@ -290,6 +292,7 @@ pub fn part(read: Read) -> Result<Built, Why> {
         body: body_name(&kept, &[]),
         assumed: all(&plan.assumed),
         not: all(&[plan.not.as_slice(), &plan.over].concat()),
+        can_be_edge: plan.can_be_edge,
         texts: plan.texts.clone(),
         odd,
         noted,

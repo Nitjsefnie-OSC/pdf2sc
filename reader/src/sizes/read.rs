@@ -388,6 +388,7 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         general,
         title,
         bare: bare.into_iter().map(|l| l.map(round)).collect(),
+        arrows: drawn.arrows.before_tips(),
         unseen: page.unseen + ground.far,
     })
 }

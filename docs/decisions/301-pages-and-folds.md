@@ -48,3 +48,20 @@ A first step that needs none of this: read each page alone, and name in the row 
 - These ask nothing: `PIPE THREAD`, `PIPE PLUG`, `TUBE CLAMP`, `FITS TUBE 40 X 3`, `WELD TO STEEL TUBE 40 X 3`, and `SPACER TUBE` as the name of the part.
 
 **What can go wrong.** A tube with so thick a wall that less than a third of it is empty gets a mark for nothing when it is not turned. A wall of the text that differs from the bore that is drawn is not noticed. A material whose words stand in two texts, `TUBE` and `40 X 3`, is not joined.
+
+## 4. A line inside of a view in another width
+
+The builder goes by the lines in the width of the edges, and passes over the others. The row stays as it was: "1 line inside of the front view: is it an edge of the part?". New is that the name gets `CHECK: ` when nothing says that such a line is another kind of line ([inside.rs](../../plugin/src/build/inside.rs)). It is no edge, and gives no mark, when it is one of these:
+
+- **A leader:** it runs into the back of an arrow or a dot, or goes on from there to the text, with at most three pieces. The reader hands its arrows over for this; they are in no saved file. A line that begins where an arrow points is an edge.
+- **A middle line:** it goes over the middle of a round, where an edge would end at the hole, or along the axis of a turned part. A round line through the middles of at least three holes is one too. A line in the middle of a flat view, with no round there, can be a ridge, and gets the mark.
+- **Hatching:** at least four slanted lines side by side, each as far from the next one.
+
+Letters that are drawn as lines inside of a view get the mark: what is engraved is not in the part.
+
+**What can go wrong.** Four slanted ribs in a thin pen, evenly spaced, look like hatching. A leader without an arrow gets a mark for nothing.
+
+## What stays as it is
+
+- The mark is that of the importer. The web page and the files that it saves are not changed.
+- No limit for what is built changed: each part that was built before is built still, with the same sizes.

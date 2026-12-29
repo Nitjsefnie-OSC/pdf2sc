@@ -176,7 +176,7 @@ impl Guesses {
     }
 
     /// The name of the design: "CHECK: " and that of the drawing as soon as one thing of the part is not said by the drawing or not
-    /// sure, a text asks for a shape that the part lacks, it is made from tube and is solid, or a page was not read. Empty when all is sure: SolidCraft calls it after
+    /// sure, a text asks for a shape that the part lacks, it is made from tube and is solid, a line inside of a view can be an edge, or a page was not read. Empty when all is sure: SolidCraft calls it after
     /// the file then.
     pub fn title(&self, built: &Built, name: Option<&str>) -> String {
         let is_assumed = |t: &String| assumed(t, &built.params).is_some();
@@ -185,6 +185,7 @@ impl Guesses {
             && !self.lacks
             && self.not_read.is_empty()
             && self.tube.is_none()
+            && !built.can_be_edge
             && built.params.asked.is_empty()
             && !built.assumed.iter().any(is_assumed);
         if is_sure {

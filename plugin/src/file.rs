@@ -1,6 +1,8 @@
 //! Reads a file of dimensions, version 1 or 2, and refuses everything else with a plain message.
 //! Provenance: original code after docs/format.md and the schemas in format/ of this repository.
 
+mod views;
+
 pub use crate::fields::{New, given};
 use crate::fields::{maybe, nothing};
 use crate::unusable::Unusable;
@@ -8,6 +10,7 @@ use crate::with_picture::{WITH_PICTURE, has_picture, too_large};
 use crate::{rules, short};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+pub use views::{Along, LinesUp, View, ViewKind};
 
 /// As format/check.js: a larger file is refused before it is read.
 pub const MAX_BYTES: usize = 2 * 1024 * 1024;
@@ -88,6 +91,9 @@ pub struct File {
     /// that was saved: then nobody knows what speaks against its lines. Never in a file.
     #[serde(skip)]
     pub unread: Option<Vec<[[f64; 2]; 2]>>,
+    /// The tip of each arrow on the sheet, and a place one point before it, out of the arrow (build/inside.rs). Never in a file.
+    #[serde(skip)]
+    pub arrows: Vec<[[f64; 2]; 2]>,
     /// The sizes beside which the sheet says how often they are there, also once, by their numbers. Never in a file.
     #[serde(skip)]
     pub counted: BTreeSet<usize>,
@@ -208,48 +214,6 @@ pub struct TitleBlock {
     pub material: Option<String>,
     #[serde(deserialize_with = "given")]
     pub scale: Option<String>,
-}
-
-#[derive(Clone, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ViewKind {
-    Front,
-    Top,
-    Bottom,
-    Left,
-    Right,
-    Back,
-    Section,
-    Detail,
-    Other,
-}
-
-#[derive(Clone, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Along {
-    Horizontal,
-    Vertical,
-}
-
-#[derive(Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct View {
-    pub id: String,
-    #[serde(rename = "kind")]
-    pub _kind: ViewKind,
-    #[serde(deserialize_with = "given")]
-    pub name: Option<String>,
-    #[serde(rename = "box", deserialize_with = "given")]
-    pub _box: Option<[f64; 4]>,
-    pub lines_up_with: Vec<LinesUp>,
-}
-
-#[derive(Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct LinesUp {
-    pub view: String,
-    #[serde(rename = "along")]
-    pub _along: Along,
 }
 
 #[derive(Deserialize, Serialize, Clone, Copy, PartialEq, Eq, Debug)]

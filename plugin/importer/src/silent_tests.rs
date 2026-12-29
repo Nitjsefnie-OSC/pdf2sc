@@ -123,3 +123,42 @@ fn a_solid_part_that_is_made_from_tube_is_marked() {
         assert!(!is, "{words}: {rows:#?}");
     }
 }
+
+/// Lines in the empty middle of the plate, thinner than its edges. The row about them is there each time.
+#[test]
+fn a_line_inside_of_a_view_marks_the_part_when_it_can_be_an_edge() {
+    let line = |[a, b, c, d]: [f64; 4]| format!("\n0.5 w [] 0 d {a} {b} m {c} {d} l S");
+    let head = "\n300 350 m 305.35 357.38 l 307.38 355.35 l h f";
+    let aslant = |many: u32| -> String {
+        let at = |i: u32| 250.0 + 12.0 * f64::from(i);
+        (0..many)
+            .map(|i| line([at(i), 330.0, at(i) + 20.0, 370.0]))
+            .collect()
+    };
+    let leader = line([300.0, 350.0, 340.0, 390.0]);
+    let window = [
+        [250.0, 330.0, 370.0, 330.0],
+        [370.0, 330.0, 370.0, 370.0],
+        [370.0, 370.0, 250.0, 370.0],
+        [250.0, 370.0, 250.0, 330.0],
+    ];
+    for (what, more, is_asked) in [
+        ("a step", line([250.0, 350.0, 380.0, 350.0]), true),
+        ("a window", window.map(line).concat(), true),
+        ("a line without an arrow", leader.clone(), true),
+        ("a leader", format!("{leader}{head}"), false),
+        (
+            "a leader and a step",
+            format!("{leader}{head}{}", line([250.0, 340.0, 380.0, 340.0])),
+            true,
+        ),
+        ("a middle line", line([180.0, 404.0, 232.0, 404.0]), false),
+        ("two slanted lines", aslant(2), true),
+        ("hatching", aslant(6), false),
+    ] {
+        let (is, rows) = is_marked(onto(sheet(), &more));
+        let row = |r: &[String; 2]| r[0].contains("inside of the front view: ");
+        assert!(rows.iter().any(row), "{what}: {rows:#?}");
+        assert_eq!(is, is_asked, "{what}: {rows:#?}");
+    }
+}

@@ -6,7 +6,7 @@
 use super::Given;
 use super::given::Sizes;
 use super::page::{Arc, P, View, dist, near};
-use super::unplaced::{equal, is_round, own};
+use super::unplaced::{EQUAL, equal, is_round, own};
 use crate::file::Kind;
 use std::f64::consts::{FRAC_PI_3, PI};
 
@@ -102,4 +102,50 @@ pub fn level(views: &mut [View], sizes: &Sizes) -> Vec<String> {
         ));
     }
     told
+}
+
+/// Whether a size at `own`, which counts for so many, can be the one of this equal round too. When there are exactly so many of
+/// its own kind, whole circles or arcs, it is for them only: a hole says nothing about a corner of the same radius (#201).
+pub fn can_be_for(view: &View, own: &Arc, count: u32, other: &Arc) -> bool {
+    let one_kind = own.whole() == other.whole() || dist(own.centre, other.centre) < 0.3;
+    near(own.radius, other.radius, EQUAL)
+        && (one_kind || equal(view, own, |_| true).len() != count as usize)
+}
+
+/// Whether the equal rounds of a view are drawn in more than one width of line. That speaks against one size for all of them: one
+/// can be only a mark (#201).
+pub fn in_two_widths(view: &View, like: &Arc) -> bool {
+    let equal = |a: &&Arc| a.whole() == like.whole() && near(a.radius, like.radius, EQUAL);
+    let mut all = view.arcs.iter().filter(equal);
+    all.any(|a| a.other != like.other)
+}
+
+pub fn by_typ(name: &str, n: usize) -> String {
+    format!("{name} counts for {n} equal rounds of its view, because TYP stands beside it")
+}
+
+/// TYP at a round: it counts for all equal ones of its view that have no size of their own. Not when
+/// they are drawn in two widths of line: it is a size at one of several then, and that is a question.
+pub fn typical(views: &[View], sizes: &mut [Given], told: &mut Vec<String>) {
+    for i in 0..sizes.len() {
+        let s = &sizes[i];
+        if !s.typical || s.count > 1 || !is_round(s) {
+            continue;
+        }
+        let Some((view, arc)) = views.iter().find_map(|v| Some((v, own(v, s)?))) else {
+            continue;
+        };
+        if in_two_widths(view, arc) {
+            continue;
+        }
+        let others: Vec<usize> = (0..sizes.len())
+            .filter(|k| *k != i && is_round(&sizes[*k]))
+            .filter_map(|k| Some(own(view, &sizes[k])?.id))
+            .collect();
+        let n = equal(view, arc, |a| !others.contains(&a.id)).len();
+        if n > 1 {
+            told.push(by_typ(&sizes[i].name(), n));
+            sizes[i].count = n as u32;
+        }
+    }
 }

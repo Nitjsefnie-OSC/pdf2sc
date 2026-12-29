@@ -8,6 +8,7 @@ mod assemble;
 mod component;
 
 pub mod answers;
+pub mod assume;
 pub mod build;
 pub mod comment;
 pub mod design;
@@ -23,6 +24,7 @@ pub mod manifest;
 pub mod mark;
 pub mod measure;
 pub mod names;
+pub mod neat;
 pub mod number;
 pub mod panel;
 pub mod part;
@@ -33,6 +35,7 @@ pub mod table;
 pub mod tolerated;
 pub mod unit;
 pub mod unit_named;
+pub mod unusable;
 pub mod with_picture;
 
 /// The most entries of a file that the table takes. With it a run stays within SolidCraft's 256 calls

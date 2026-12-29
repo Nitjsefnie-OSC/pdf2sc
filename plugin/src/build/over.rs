@@ -134,20 +134,9 @@ mod tests {
     #[test]
     fn an_arc_belongs_to_a_radius_only_on_its_own_round() {
         let size = |kind| Given {
-            size: 0,
-            kind,
             value: 10.0,
-            through: false,
-            other: None,
-            count: 1,
             points: vec![[110.0, 100.0], [100.0, 110.0], [90.0, 100.0]],
-            depth: None,
-            typical: false,
-            centered: None,
-            wider: false,
-            tap: None,
-            own: None,
-            general: false,
+            ..Given::new(0, kind)
         };
         let arc = |x: f64, radius: f64, sweep: f64| Arc {
             centre: [x, 100.0],
@@ -155,6 +144,7 @@ mod tests {
             from: 0.0,
             sweep,
             id: 0,
+            other: None,
         };
         let radius = size(Kind::Radius);
         assert!(goes_on(&radius, &arc(100.0, 10.0, 1.0)));

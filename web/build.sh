@@ -21,6 +21,12 @@ cp web/page/* format/check.js "$out/"
   cat format/pdf2sc-2.schema.json
   echo '};'
 } > "$out/schema.js"
+{
+  echo "// The names of a thickness, as the plugin has them. Made by web/build.sh from format/thickness-names.json."
+  printf 'export default '
+  cat format/thickness-names.json
+  echo ';'
+} > "$out/thickness-names.js"
 python3 -I web/vendor.py target/vendor "$out"
 python3 -I web/example.py "$out/example.pdf"
 if [ -n "${PDF2SC_RULES:-}" ]; then

@@ -70,6 +70,7 @@ mod sizes {
     }
 }
 
+use pdf2sc_plugin::assume::assume;
 use pdf2sc_plugin::build::chamfers::TWO_SIZES;
 use pdf2sc_plugin::build::frame::of_the_sheet;
 use pdf2sc_plugin::build::num::{named, sizes_in};
@@ -95,6 +96,10 @@ pub struct Ready {
     pub not: Vec<String>,
     /// The sizes of the part that nobody has confirmed, by their numbers in the file.
     pub open: Vec<usize>,
+    /// What is to say about the sizes that no text of the drawing gives. Their numbers come behind those of the file.
+    pub measured: Vec<String>,
+    /// How many sizes the file has.
+    pub given: usize,
     /// Those that begin with "check this:", and why.
     pub check: BTreeMap<usize, Vec<String>>,
 }
@@ -190,8 +195,24 @@ pub fn without(mut file: File, mut doubts: Doubts, against: bool) -> Option<With
 
 /// The part of this file, when its sizes make one that looks like the drawing. A size that nobody has confirmed does not stop
 /// it, and says so in the design. `doubts`: why the page is not sure about a size, by its number. `against`: as above.
-pub fn ready(mut file: File, mut doubts: Doubts, against: bool) -> Result<Ready, Why> {
+/// `middle`: a hole that is drawn in the middle may be put there.
+pub fn ready(
+    mut file: File,
+    mut doubts: Doubts,
+    against: bool,
+    middle: bool,
+) -> Result<Ready, Why> {
     let open = confirmed(&mut file);
+    let given = file.dimensions.len();
+    // Without a part the reason stands below, where all of them do.
+    let taken = assume(&mut file, middle).unwrap_or_default();
+    let mut measured = Vec::new();
+    for t in taken {
+        if t.size >= given {
+            measured.push(t.whole.clone());
+        }
+        doubts.entry(t.size).or_default().push(t.whole);
+    }
     if let Ok(plan) = plan_with(&file, Which::None) {
         let text = |i: usize| file.dimensions[i].text.clone().unwrap_or_default();
         for told in plan.assumed.iter().filter(|t| t.starts_with(HOLE)) {
@@ -232,6 +253,8 @@ pub fn ready(mut file: File, mut doubts: Doubts, against: bool) -> Result<Ready,
         unit: named_unit,
         sheet,
         open,
+        measured,
+        given,
         check,
     })
 }

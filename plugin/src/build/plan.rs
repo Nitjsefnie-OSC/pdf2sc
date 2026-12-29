@@ -14,6 +14,7 @@ use super::flat_plan::flat_plan;
 use super::follows::{COUNT, MIDDLE, WHICH};
 use super::frame::with_frame;
 use super::given::{Sizes, Turn, sizes_of};
+use super::lack::with_lack;
 use super::look_hidden::{ASSUMED, bare};
 use super::look_thread::threaded;
 use super::mouths::restored;
@@ -129,8 +130,13 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
             // What stops the part with them says more, unless it is about the lengths again.
             let again = ["place", "add up", "length"];
             by_reference(file, chosen, first, &turn, &all).map_err(|other| {
+                // A size for reference goes before one that is measured.
                 let same = again.iter().any(|words| other.rule.contains(words));
-                if same { why } else { other }
+                if same && other.rule != NO_SIZE {
+                    why
+                } else {
+                    other
+                }
             })
         }
         out => out,
@@ -221,8 +227,9 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
                 at: 0.0,
             });
             threads_inside(&all.threads, &views, i, by, &mut sizes, &mut assumed)?;
-            let draft = turned(groups, &views, i, &sizes, &edges.edges).map_err(hint)?;
-            (draft, section)
+            let draft = turned(groups, &views, i, &sizes, &edges.edges);
+            let lacks = |why| with_lack(hint(why), file, turn, &views, &all, side);
+            (draft.map_err(lacks)?, section)
         }
         None => {
             assumed.extend(level(&mut views, &all));
@@ -232,7 +239,8 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             assumed.extend(told);
             let thick = all.thick.as_ref();
             let on_page = (views.as_mut_slice(), groups);
-            let made = prism(on_page, &sizes, first, hatched, &edges, thick).map_err(hint)?;
+            let made = prism(on_page, &sizes, first, hatched, &edges, thick);
+            let made = made.map_err(|why| with_lack(hint(why), file, turn, &views, &all, None))?;
             restored(&mut views, &drawn, &edges.rims);
             made
         }
@@ -249,11 +257,11 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let known: Vec<Given> = sizes.iter().cloned().chain(aside).collect();
     let threads = threaded(&views, &sizes);
     let cut = section.map(|s| s.view).or(hatched);
-    no_line_beyond(groups, &views, page, cut.is_some())?;
+    let mut over = no_line_beyond(groups, &views, page, cut.is_some())?;
     if side.is_none() {
         each_depth_used(&sizes, &draft.steps)?;
     }
-    let over = passed_over(groups, &known, &views, &threads, cut)?;
+    over.extend(passed_over(groups, &known, &views, &threads, cut)?);
     assumed.extend(draft.assumed);
     if side.is_some() {
         // On a turned part the word places nothing.
@@ -336,7 +344,7 @@ fn of_chosen(file: &File, chosen: &Chosen, which: Which) -> Res<Plan> {
         // Only when the answer makes a difference has somebody to give it.
         None => match ways() {
             [Ok(one), Ok(other)] if one.same(&other) => Ok(one),
-            [Err(one), Err(other)] if one == other => Err(one),
+            [Err(one), Err(other)] if one == other || one.lacks_as(&other) => Err(one),
             [Ok(one), Ok(other)] => the_one_that_fits([one, other]).ok_or_else(not_named),
             _ => Err(not_named()),
         },

@@ -119,7 +119,8 @@ await test("a change that is typed and not kept", WIDE, async (h) => {
 });
 
 await test("a key that is held down answers one question", WIDE, async (h) => {
-  await h.choose(drawing("02-bracket"));
+  await python(h, "web/tests/no_scale.py");
+  await h.choose(join(h.out, "no-scale-bracket.pdf"));
   let now = await settled(h);
   await h.run(`${h.id("make-value")}.focus()`);
   await h.key(".");

@@ -1,0 +1,176 @@
+//! Puts what can be taken for a missing size into the file of dimensions, one after the other, until there is a part (#201). The
+//! importer and the page both do it here. Each thing that was taken comes back with the sentence that marks it "check this:".
+//! When there is no part all the same, nothing stays in the file, and the person reads the question.
+//! Provenance: original code. What can be taken, and what speaks against it, only build/lack.rs says.
+
+use crate::answers::add;
+use crate::build::Stop;
+use crate::build::lack::{Lack, Lines};
+use crate::build::num::sizes_in;
+use crate::build::plan::{Which, plan_with};
+use crate::file::{Dimension, File, Kind, Unit};
+use crate::measure::tidy;
+use crate::neat::{number, places};
+
+/// Who has read a size that no text gives.
+const MEASURED: &str = "measured from the lines";
+/// What stands for the word CENTERED at a hole that was put into the middle without one. No word of a drawing becomes this: those
+/// that the builder takes for CENTERED are in capital letters (given.rs).
+pub const AS_DRAWN: &str = "drawn in the middle";
+
+/// So many things are taken for one part, and no more: nobody would check them all, and the page has to answer soon.
+const MOST: usize = 40;
+
+/// Whether no text gives this size.
+pub fn is_measured(d: &Dimension) -> bool {
+    d.read_by.name.as_deref() == Some(MEASURED)
+}
+
+/// What was in the file before.
+enum Before {
+    /// Not this size.
+    Nothing,
+    Count(f64),
+    Elsewhere,
+}
+
+/// One thing that the drawing does not say.
+pub struct Taken {
+    /// The number of its size in the file.
+    pub size: usize,
+    /// The question about it, and all that is to say.
+    pub ask: String,
+    pub whole: String,
+    before: Before,
+}
+
+/// `from`: the edge that it was measured from, in words. Without one it says in which view and which way.
+fn measured(file: &mut File, lines: Lines, from: Option<&str>) -> Taken {
+    let unit = file.drawing.unit.unwrap_or(Unit::Mm);
+    let (value, off) = (lines.mm / unit.factor(), lines.off / unit.factor());
+    let n = number(value, off, unit);
+    // One place more than the lines can tell shows how near the neat number is.
+    let digits = places(off) + usize::from(n.neat);
+    let sign = unit.sign();
+    let taken = tidy(n.value, 6);
+    let place = from.map_or(lines.way, |from| format!("from {from}"));
+    let whole = format!(
+        "No size was read for this length, {place}. The lines measure {} \u{b1} {} {sign}, and {taken} {sign} was taken.",
+        tidy(value, digits),
+        tidy(off, digits),
+    );
+    let d = add(file, Kind::Length, &taken.to_string());
+    d.points = lines.points;
+    (d.read_by.name, d.doubtful) = (Some(MEASURED.into()), true);
+    d.read_by.who = crate::file::Who::Reader;
+    Taken {
+        size: file.dimensions.len() - 1,
+        ask: format!("measured {place}"),
+        whole,
+        before: Before::Nothing,
+    }
+}
+
+fn take(file: &mut File, lack: Lack, from: Option<&str>) -> Option<Taken> {
+    Some(match lack {
+        Lack::Not(_) => return None,
+        Lack::Lines(lines) => measured(file, lines, from),
+        Lack::Middle(size) => {
+            file.dimensions[size].in_the_middle = true;
+            Taken {
+                size,
+                ask: "is it in the middle?".into(),
+                whole: "No text says where this hole is. It is drawn in the middle of its view, and was put there.".into(),
+                before: Before::Elsewhere,
+            }
+        }
+        Lack::Equal(size, many) => Taken {
+            size,
+            ask: format!("is it for all {many} equal rounds?"),
+            whole: format!(
+                "It stands at one of {many} equal rounds, and no size was read at the others. It was taken for all of them."
+            ),
+            before: Before::Count(std::mem::replace(
+                &mut file.dimensions[size].count,
+                many as f64,
+            )),
+        },
+    })
+}
+
+/// The reason, and why nothing was taken there. `first`: where the first size was measured, which is the question when what was
+/// measured is of no use, because nobody can look it up on the drawing.
+fn told(given: usize, first: Option<Stop>, last: Stop) -> Stop {
+    let of_measured = sizes_in(&last.about).any(|i| i >= given);
+    let (mut stop, why) = match (first, last.lack.as_deref().cloned()) {
+        (Some(first), _) if of_measured => {
+            (first, "what they measure does not fit together".into())
+        }
+        (_, Some(Lack::Not(why))) => (last, why),
+        (Some(first), Some(_)) => (first, format!("more than {MOST} sizes are missing")),
+        _ => return last,
+    };
+    stop.about += &format!("; it was not taken from the lines, because {why}");
+    stop
+}
+
+/// Takes all that can be taken, and leaves it in the file also when there is still no part. `middle`: what is drawn in the
+/// middle may be put there; not when the person has said that it is not meant so.
+pub fn take_all(file: &mut File, middle: bool) -> (Vec<Taken>, Option<Stop>) {
+    let given = file.dimensions.len();
+    let (mut taken, mut first) = (Vec::new(), None);
+    loop {
+        let Err(stop) = plan_with(file, Which::None) else {
+            return (taken, None);
+        };
+        let may = |lack: &Lack| taken.len() < MOST && (middle || !matches!(lack, Lack::Middle(_)));
+        let lack = stop.lack.as_deref().cloned().filter(may);
+        let from = stop.gap.as_ref().map(|gap| gap.end.as_str());
+        match lack.and_then(|lack| take(file, lack, from)) {
+            Some(one) => {
+                if one.size >= given {
+                    first.get_or_insert(stop);
+                }
+                taken.push(one);
+            }
+            None => return (taken, Some(told(given, first, stop))),
+        }
+    }
+}
+
+pub fn undo(file: &mut File, taken: Vec<Taken>) {
+    for t in taken.into_iter().rev() {
+        match t.before {
+            Before::Nothing => file.dimensions.truncate(t.size),
+            Before::Count(count) => file.dimensions[t.size].count = count,
+            Before::Elsewhere => file.dimensions[t.size].in_the_middle = false,
+        }
+    }
+}
+
+/// What was taken for the part, or why there is none; then the file is as it was.
+pub fn assume(file: &mut File, middle: bool) -> Result<Vec<Taken>, Stop> {
+    let (taken, stop) = take_all(file, middle);
+    let Some(stop) = stop else {
+        return Ok(taken);
+    };
+    undo(file, taken);
+    Err(stop)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::build::stop;
+
+    #[test]
+    fn a_question_never_names_a_size_that_nobody_finds_on_the_drawing() {
+        let first = || Some(stop("first", "{1}"));
+        // The file has five sizes, and the one with the number 5 was measured.
+        let of_measured = told(5, first(), stop("last", "{1}, {5} differ"));
+        assert_eq!(of_measured.rule, "first");
+        assert!(of_measured.about.contains("does not fit together"));
+        let of_given = told(5, first(), stop("last", "{1}, {4} differ"));
+        assert_eq!(of_given, stop("last", "{1}, {4} differ"));
+    }
+}

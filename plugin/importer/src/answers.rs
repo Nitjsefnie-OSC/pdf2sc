@@ -7,6 +7,7 @@ use crate::part::{Why, refusal};
 use crate::sizes::Read;
 use crate::thick::{in_material, speaks_of_it};
 use pdf2sc_plugin::answers::{ONE_VIEW, centered, has_thickness, missing, thick};
+use pdf2sc_plugin::assume::assume;
 use pdf2sc_plugin::build::floors::{AS_DEEP, DEEPER, NOT_SHOWN, TOO_DEEP};
 use pdf2sc_plugin::build::num::sizes_in;
 use pdf2sc_plugin::build::places::AGREE;
@@ -173,6 +174,15 @@ pub fn answered(
     }
     let rule = match (lacks.thickness, lacks.middle.is_empty()) {
         (false, true) => {
+            match assume(&mut read.file, true) {
+                Err(stop) => return (rows, Err(refusal(read.file, &stop))),
+                Ok(all) => {
+                    for t in all {
+                        let ask = Question::new(t.ask, t.whole);
+                        read.doubts.entry(t.size).or_default().push(ask);
+                    }
+                }
+            }
             through(&mut read);
             return (rows, Ok(read));
         }

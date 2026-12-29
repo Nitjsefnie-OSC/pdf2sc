@@ -21,11 +21,11 @@
 | A bore that a turned part shows only by dashed lines | It is built, when an end view shows its circle too | No end view |
 | Two diameters that are drawn almost alike ([#107](https://github.com/mkinney/pdf2sc/issues/107)) | Which is which follows from where their extension lines end | The lines do not say it, or the larger one is drawn smaller |
 
-**Equal rounds with one size** ([#127](https://github.com/mkinney/pdf2sc/issues/127)). A size at one of several equal rounds, without a count or `TYP`, stays a question. New is only what the question says: which size, how many rounds, and that a count on the web page answers it. That rounds look equal is no proof.
+**Equal rounds with one size** ([#127](https://github.com/mkinney/pdf2sc/issues/127)). A size at one of several equal rounds, without a count or `TYP`, stays a question. New is only what the question says: which size, how many rounds, and that a count on the web page answers it. That rounds look equal is no proof. **Changed later by the owner:** they are [taken as equal and marked](201-assumed.md) when nothing speaks against it.
 
 **The frame.** Some sheets have a wide frame that ends far above the lower edge of the page, with the title block below. It is a frame when it is as wide as nine tenths of the page and as high as half of it, and all marks of sizes are inside.
 
-**What stays the same.** No size comes from the paper. The scale says only which edge or round is meant. After building, each view that was used is drawn again and compared, and if something does not fit, nothing is built.
+**What stays the same.** No size comes from the paper, except one that is [missing on it](201-assumed.md). The scale says only which edge or round is meant. After building, each view that was used is drawn again and compared, and if something does not fit, nothing is built.
 
 **What can still go wrong.** A person can choose views of two parts that happen to line up. Then the sizes or the look at the built part mostly do not fit, but two plain parts can fit by chance. So the panel names what was not chosen, and the result says it again.
 

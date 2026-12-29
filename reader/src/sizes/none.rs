@@ -45,11 +45,11 @@ pub fn no_places(found: &mut Found, sheet: &Sheet) {
     }
 }
 
-/// A number in the gap of a line with an arrow at both ends stands in no cell of a table: a rule has no arrows.
+/// A number in the gap of a line with an arrow at both ends stands in no cell of a table and at no zone: a rule has no arrows.
 pub fn no_cells(pairs: &[Pair], sheet: &mut Sheet) {
     for d in pairs.iter().filter(|d| d.inside && d.gap.is_some()) {
         for r in &d.texts {
-            if sheet.others[*r] == Some(Why::Table) {
+            if matches!(sheet.others[*r], Some(Why::Table | Why::Zone)) {
                 sheet.others[*r] = None;
             }
         }

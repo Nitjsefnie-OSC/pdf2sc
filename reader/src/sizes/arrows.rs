@@ -1,7 +1,8 @@
-//! Arrows among the lines and filled shapes of a page: filled ones, open ones, and slashes.
+//! Arrows among the lines and filled shapes of a page: filled ones, open ones, and slashes. More ends are in ends.rs.
 //! Provenance: port of `arrowsOf` and what it needs in `web/page/read-lines.js`, of this repository; the forms are common
 //! practice.
 
+use super::ends::{beyond, dots, outlined};
 use super::geometry::{
     along, around, back, box_of, cross, dot, grown, middle, minus, to_segment, unit,
 };
@@ -38,7 +39,7 @@ pub fn far_end([a, b]: [Point; 2], p: Point) -> Point {
 }
 
 /// The way of the line that runs into the back of a head, or through all of it.
-fn line_of(ground: &Ground, a: &Arrow) -> Option<Point> {
+pub fn line_of(ground: &Ground, a: &Arrow) -> Option<Point> {
     let foot = along(a.tip, a.way, -a.long);
     // Two corners, each up to 0.07 points off.
     let crooked = 0.02 + 0.15 / a.long;
@@ -308,7 +309,10 @@ pub fn arrows_of(ground: &Ground) -> Arrows {
         }
     };
     keep(filled(ground), &mut tips);
+    keep(outlined(ground, &ends), &mut tips);
     keep(open(ground, &ends, &tips), &mut tips);
+    keep(beyond(ground, &ends, &tips), &mut tips);
     keep(slashes(ground, &ends), &mut tips);
+    keep(dots(ground, &ends), &mut tips);
     Arrows { all, tips, ends }
 }

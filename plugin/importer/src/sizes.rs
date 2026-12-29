@@ -8,13 +8,15 @@ use crate::nothing;
 use crate::part::Why;
 use crate::sheet::{far, general, known, lines, title};
 use crate::unit::{self, Choice, Taken};
-use pdf2sc_plugin::file::{self, File};
+use pdf2sc_plugin::build::true_scale::no_scale_in_two;
+use pdf2sc_plugin::file::{self, File, UnitFrom};
 use pdf2sc_plugin::unit_named::Named;
+use pdf2sc_plugin::unusable::Unusable;
 use pdf2sc_plugin::{MAX_ROWS, short};
 use pdf2sc_reader::Page;
 use pdf2sc_reader::sizes::{About, Doubt, Kind, Note, Size, Sizes, State, Unit};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const READER: &str = "pdf2sc reader";
 
@@ -42,7 +44,11 @@ impl Read {
     /// For the parameter that names the unit. A question about all sizes is one about the unit.
     pub fn unit_named(&self) -> Named {
         let doubt = self.doubts.values().flatten().find(|q| q.of_all);
-        Named::new(&self.file, doubt.map(|q| q.whole.as_str()))
+        let doubt = doubt.map(|q| q.whole.as_str());
+        // A sheet with both units does not name the one that was taken.
+        let by_drawing = self.file.drawing.unit_from == Some(UnitFrom::Drawing);
+        let both = self.unit.as_ref().filter(|_| by_drawing);
+        Named::new(&self.file, doubt.or(both.map(|b| b[1].as_str())))
     }
 }
 
@@ -53,12 +59,25 @@ fn words(size: &Size) -> Option<String> {
     Some(short(&all.join(", "), 200)).filter(|w| !w.is_empty())
 }
 
+fn kind_of(kind: Kind) -> file::Kind {
+    match kind {
+        Kind::Length => file::Kind::Length,
+        Kind::Diameter => file::Kind::Diameter,
+        Kind::Radius => file::Kind::Radius,
+        Kind::Angle => file::Kind::Angle,
+    }
+}
+
 struct List {
     all: Vec<Value>,
     doubts: BTreeMap<usize, Vec<Question>>,
     unused: Vec<[String; 2]>,
     /// What stands at these.
     lost: Vec<String>,
+    /// What they can be about.
+    unusable: Vec<Unusable>,
+    /// Those that have a count on the sheet, also of 1.
+    counted: BTreeSet<usize>,
     unit: &'static str,
     /// Why the unit is not sure. Each number then says so.
     unit_doubt: Option<Question>,
@@ -98,6 +117,26 @@ impl List {
         self.unused.push([short(&size.text, 80), why.into()]);
         self.lost.push(size.text.clone());
         self.lost.extend(size.words.iter().cloned());
+        // That it has no line, or stands at an odd place or by a word, says nothing against its number. Digits, a point or a unit
+        // beside it can.
+        let is_word = |t: &str| t.chars().filter(|c| c.is_alphabetic()).count() > 3;
+        let harmless = |d: &Doubt| match d {
+            Doubt::NotJoined | Doubt::Where(_) => true,
+            Doubt::Near(t) => is_word(t) && !t.contains(|c: char| c.is_numeric()),
+            _ => false,
+        };
+        let sure = size.others.is_empty() && size.doubts.iter().all(harmless);
+        let unit = if self.unit == "inch" {
+            file::Unit::Inch
+        } else {
+            file::Unit::Mm
+        };
+        self.unusable.push(Unusable {
+            value: size.value.filter(|_| sure).map(|v| v * unit.factor()),
+            kind: kind_of(size.kind),
+            text: size.text.clone(),
+            points: size.points.clone(),
+        });
     }
 
     fn size(&mut self, size: &Size, per_point: Option<f64>) {
@@ -139,6 +178,9 @@ impl List {
         });
         if size.reference || size.basic {
             more["role"] = json!(if size.reference { "reference" } else { "basic" });
+        }
+        if size.counted {
+            self.counted.insert(self.all.len());
         }
         self.add(kind, &more, doubts);
     }
@@ -217,6 +259,8 @@ pub fn read_in(
         doubts: BTreeMap::new(),
         unused: Vec::new(),
         lost: Vec::new(),
+        unusable: Vec::new(),
+        counted: BTreeSet::new(),
         unit_doubt: taken.doubt.map(Question::of_all),
         unit: match taken.unit {
             Unit::Mm => "mm",
@@ -264,6 +308,11 @@ pub fn read_in(
     let left = sizes.left.iter().map(|l| &l.text);
     let comments = page.comments.iter().map(|c| &c.text);
     file.texts = left.chain(comments).chain(&list.lost).cloned().collect();
+    let places = sizes.left.iter().map(|l| (l.text.as_str(), &l.corners[..]));
+    file.texts
+        .extend(no_scale_in_two(&places.collect::<Vec<_>>()));
+    file.unread = Some(sizes.bare.clone());
+    (file.unusable, file.counted) = (list.unusable, list.counted);
     Ok(Read {
         file,
         doubts: list.doubts,

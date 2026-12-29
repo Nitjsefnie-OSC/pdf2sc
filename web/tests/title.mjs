@@ -179,6 +179,14 @@ check("an assumed one is called so, and goes with its unit", () => {
   assert.equal(got.work.drawing.general_tolerance, undefined);
 });
 check("a typed thickness is as thick as before in another unit, and the page says so (#206)", () => {
+  // Under each name that the plugin takes (#215). Another one can be the thickness of a piece of the part: a number of the drawing.
+  for (const [name, now] of [["Plate thickness", 0.3937008], ["part thickness", 0.3937008], [" thickness of the plate ", 0.3937008], ["thickness of the part", 0.3937008], ["web thickness", 10]]) {
+    const { work } = page("60", { rows: usual() });
+    const added = { ...structuredClone(work.dimensions[0]), name, text: "10", value: 10, unit: "mm", points: [], read_by: { who: "person", name: null } };
+    work.dimensions.push(added);
+    assert.equal(Boolean(setUnit(work, "inch")), now !== 10, name);
+    assert.deepEqual([added.value, added.unit], [now, "inch"], name);
+  }
   const { work } = page("60", { rows: usual() });
   const typed10 = { ...structuredClone(work.dimensions[0]), id: "thick", name: "thickness", text: "10", value: 10, unit: "mm", tolerance: { upper: 0.1, lower: 0 }, points: [], read_by: { who: "person", name: null } };
   const thick = structuredClone(typed10);

@@ -3,11 +3,12 @@
 
 use crate::answers::{Answers, answered};
 use crate::part::{Built, part};
-use crate::sizes::{Source, read};
+use crate::sizes::{Read, Source, read};
 use crate::tests::{MODEL, StandIn};
 use crate::{Opened, Want, open, saved};
 use pdf2sc_plugin::mark::NAME;
 use pdf2sc_reader::Drawing;
+use pdf2sc_reader::sizes::{Doubt, Kind, Sizes};
 use serde_json::{Value, json};
 use std::f64::consts::FRAC_PI_4;
 
@@ -28,7 +29,8 @@ fn volume(thick: f64) -> f64 {
     thick * (130.0 * 80.0 - FRAC_PI_4 * (32.0 * 32.0 + 4.0 * 9.0 * 9.0))
 }
 
-fn built(typed: Answers) -> Built {
+/// The sheet as it is read, after this change to what the reader found.
+fn as_read_with(change: impl FnOnce(&mut Sizes)) -> Read {
     let drawing = Drawing::open(plate()).expect("a PDF");
     let page = drawing.read(0).expect("a page");
     let source = Source {
@@ -36,11 +38,18 @@ fn built(typed: Answers) -> Built {
         sha256: &"a".repeat(64),
         pages: 1,
     };
-    let sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
-    let read = read(&page, &sizes, &source, None)
-        .map_err(|w| w.rule)
-        .expect("read");
-    let read = answered(read, typed, &[]).1.map_err(|w| w.rule);
+    let mut sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
+    change(&mut sizes);
+    let read = read(&page, &sizes, &source, None).map_err(|w| w.rule);
+    read.expect("read")
+}
+
+fn as_read() -> Read {
+    as_read_with(|_| ())
+}
+
+fn built(typed: Answers) -> Built {
+    let read = answered(as_read(), typed, &[]).1.map_err(|w| w.rule);
     part(read.expect("enough")).expect("a part")
 }
 
@@ -88,12 +97,8 @@ fn both_answers_give_the_plate() {
 #[test]
 fn a_missing_answer_is_named_with_what_to_do() {
     let mut host = StandIn::new(&built(typed(Some(THICK), true).answers).solid);
-    let ways = [
-        (typed(None, false), "type its thickness, and tick"),
-        (typed(None, true), "type its thickness, and tick"),
-        (typed(Some(THICK), false), "tick \"In the middle\""),
-    ];
-    for (want, next) in ways {
+    for middle in [false, true] {
+        let (want, next) = (typed(None, middle), "type its thickness.");
         let (design, summary, rows) = opened(want, &mut host);
         assert!(summary.contains(next), "{want:?}: {summary}");
         assert!(rows[0].starts_with("No part: "), "{rows:#?}");
@@ -245,4 +250,73 @@ fn a_thickness_below_zero_is_said() {
         "{summary}"
     );
     assert_eq!(rows[0], "No part: the thickness that you typed is below 0.");
+}
+
+/// The hole of 32 is drawn in the middle, and no text says so. Nobody has to tick it (#201).
+#[test]
+fn what_is_drawn_in_the_middle_is_put_there_and_marked() {
+    let typed = Answers {
+        thickness: Some(THICK),
+        middle: false,
+    };
+    let built = built(typed);
+    assert!((built.solid.volume() / volume(THICK) - 1.0).abs() < 1e-3);
+    let all = built.params.all.iter();
+    let marks = all.filter_map(|p| p["comment"].as_str());
+    let is =
+        |c: &&str| c.starts_with("check this:") && c.contains("drawn in the middle of its view");
+    assert_eq!(marks.filter(is).count(), 1);
+    let mut rows = built.params.checks.iter();
+    assert!(rows.any(|c| c[0].ends_with("is it in the middle?")));
+    // What else stands on the sheet reaches the rule: then it is the question that it was.
+    let rules = [
+        (typed.thickness, "places that are only drawn in the middle"),
+        (
+            None,
+            "only one view, and places that are only drawn in the middle",
+        ),
+    ];
+    for (thickness, rule) in rules {
+        let mut read = as_read();
+        read.file.texts.push("DO NOT SCALE".into());
+        let typed = Answers { thickness, ..typed };
+        let why = answered(read, typed, &[]).1.err().expect("a question");
+        assert_eq!(why.rule, rule);
+        assert!(why.about.contains("meant to be in the middle?"));
+    }
+    let line = [[1.0, 1.0], [9.0, 1.0]];
+    let read = as_read_with(|s| s.bare.push(line));
+    assert!(read.file.unread.is_some_and(|all| all.contains(&line)));
+}
+
+/// A size that no part can go by is named, and it reaches the rule too; also that the sheet counts a size, though it is there once.
+#[test]
+fn what_was_seen_and_not_used_reaches_the_rule() {
+    assert!(as_read().file.unusable.is_empty());
+    let lost = |near: &'static str, value: Option<f64>| {
+        let read = as_read_with(|s| {
+            let mut one = s.sizes.iter().find(|s| s.kind == Kind::Length).cloned();
+            let one = one.as_mut().expect("a length");
+            (one.text, one.value) = ("500".into(), value);
+            one.doubts = vec![Doubt::NotJoined, Doubt::Near(near.into())];
+            one.others.clear();
+            one.points.clear();
+            s.sizes.push(one.clone());
+        });
+        let last = read.file.unusable.last().expect("one");
+        assert_eq!((last.text.as_str(), last.points.len()), ("500", 0));
+        last.value
+    };
+    // Its number is sure when only a word stands beside it, and not when that can be a piece of it or its unit.
+    assert_eq!(lost("DATE", Some(500.0)), Some(500.0));
+    for near in ["5", ".", "MM", "PAGE 2"] {
+        assert_eq!(lost(near, Some(500.0)), None, "{near}");
+    }
+    assert_eq!(lost("DATE", None), None);
+
+    let counted = |yes: bool| {
+        let read = as_read_with(|s| s.sizes.iter_mut().for_each(|s| s.counted = yes));
+        !read.file.counted.is_empty()
+    };
+    assert!(counted(true) && !counted(false));
 }

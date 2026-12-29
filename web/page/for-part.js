@@ -1,7 +1,7 @@
 // Whether this becomes a part, said before the person saves (#31, #152): nobody should find that out in SolidCraft. What can be
 // built is only for the rules of the plugin to say (rules.js); here stands what the page knows about its own steps. Original code.
 
-import { isFlatFile } from "./flat-file.js";
+import { isFlatFile } from "./thickness.js";
 import { canReturn, returnFlat } from "./flat-page.js";
 import { askRules, inWords } from "./rules.js";
 import { savable } from "./savable.js";

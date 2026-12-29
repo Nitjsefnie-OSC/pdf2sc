@@ -2,6 +2,7 @@
 //! gives a plugin 64 KiB for that, so only what the table needs is kept, with short keys.
 //! Provenance: original code; the limits are SolidCraft's (docs/plugins.md, user-storage, v0.68.0).
 
+use crate::assume::is_measured;
 use crate::build::chamfers;
 use crate::build::deep::{Said, depth_of};
 use crate::build::plan::{Which, plan_with};
@@ -94,6 +95,9 @@ pub struct Size {
     /// It has marks on the drawing.
     #[serde(rename = "p", default, skip_serializing_if = "no")]
     pub placed: bool,
+    /// No text gives it.
+    #[serde(rename = "z", default, skip_serializing_if = "no")]
+    pub measured: bool,
     /// What its marks measure, when that does not fit.
     #[serde(rename = "m", default, skip_serializing_if = "Option::is_none")]
     pub misfit: Option<String>,
@@ -261,6 +265,7 @@ impl Size {
             first: corrected(&d),
             others: (!others.is_empty()).then(|| short(&others.join(" or "), 100)),
             placed: !d.points.is_empty(),
+            measured: is_measured(&d),
             id: d.id,
             key: d.key,
             kind: d.kind,

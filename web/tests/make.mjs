@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readdir, rm, writeFile } from "node:fs/promises";
+import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pdf } from "./files.mjs";
 import { fits, test } from "./hands.mjs";
@@ -53,8 +53,9 @@ async function way(h, file, answers, measures, finger = false) {
   return p;
 }
 
-const PLATE = [["How thick is the part?", "10"], ["Is this in the middle of its view: the hole Ø32 and the distance 50?", { press: "Yes" }]];
-const BRACKET = [["from the lower edge of the front view", ".5"], ["How do the views stand", { press: "third angle" }], ["from the left edge of the view from the right", "1"]];
+// What no text gives is measured from the lines, and named (#201).
+const PLATE = [["How thick is the part?", "10"]];
+const BRACKET = [["How do the views stand", { press: "third angle" }]];
 
 await test("a plate at 1440", WIDE, (h) => way(h, drawing("01-plate"), PLATE, "130 x 80 x 10 mm"));
 await test("a plate at 390", PHONE, (h) => way(h, drawing("01-plate"), PLATE, "130 x 80 x 10 mm", true));
@@ -75,11 +76,34 @@ await test("the made angle bar", WIDE, (h) => made(h, "bar", "80 x 40 x 20 mm"))
 await test("the made block", WIDE, (h) => made(h, "block", "90 x 30 x 40 mm"));
 await test("the made pin", WIDE, (h) => made(h, "pin", "90 x 30 x 30 mm"));
 await test("the made bush", WIDE, (h) => made(h, "bush", "50 x 40 x 40 mm"));
+await test("the made cover", WIDE, (h) => made(h, "cover", "80 x 40 x 15 mm"));
 await test("the made ring", WIDE, (h) => made(h, "ring", "8 x 60 x 60 mm", [], "only_end"));
 // The note stands by itself, at the size of the outside, in a comment of the file, and in the title block.
 for (const [name, says] of [["ring-noted", "BORE DEPTH 5"], ["ring-outside", "BLIND"], ["ring-comment", "12 DEEP"], ["ring-title", "BLIND RING"]]) {
   await test(`the made ${name}`, WIDE, (h) => made(h, name, "8 x 60 x 60 mm", [[`go through? The page found no size or word that says it. But on the drawing stands "${says}".`, { press: "Yes" }]], "only_end"));
 }
+
+// A size is missing. The page assumes it like the importer, or something on the sheet speaks against that (#201).
+async function assumed(h, name) {
+  const done = spawnSync("python3", ["-I", root("plugin/importer/ci/assumed.py"), h.out], { encoding: "utf8" });
+  assert.equal(done.status, 0, done.stderr);
+  const { [name]: volume } = JSON.parse(await readFile(join(h.out, "truth.json"), "utf8"));
+  await h.choose(join(h.out, `${name}.pdf`));
+  const now = await settled(h);
+  assert.equal(now === "can", volume !== null, now);
+  const says = { equal: /It was taken for all of them/, middle: /It is drawn in the middle of its view, and was put there/, measured: /The lines measure 30 .*and 30 mm was taken/ };
+  if (volume) assert.match(await h.text(name === "measured" ? "make" : "make-sizes"), says[name]);
+}
+await test("assumed: equal rounds", WIDE, (h) => assumed(h, "equal"));
+await test("assumed: not when the size counts one", WIDE, (h) => assumed(h, "equal-once"));
+await test("assumed: not when a count of one stands beside it", WIDE, (h) => assumed(h, "equal-once-beside"));
+await test("assumed: not when another size there was not read", WIDE, (h) => assumed(h, "equal-unread"));
+await test("assumed: not when the scale is none", WIDE, (h) => assumed(h, "equal-scale-none"));
+await test("assumed: the middle", WIDE, (h) => assumed(h, "middle"));
+await test("assumed: not when a length has no line", WIDE, (h) => assumed(h, "middle-no-line"));
+await test("assumed: what the lines measure", WIDE, (h) => assumed(h, "measured"));
+await test("assumed: nothing is measured when a length has no line", WIDE, (h) => assumed(h, "measured-no-line"));
+await test("assumed: not on a sheet that is not to be scaled", WIDE, (h) => assumed(h, "middle-not-scaled"));
 
 // The way before there was a button for the part: the same sheet, up to the file for the plugin.
 await test("a shop sheet by the longer way", WIDE, async (h) => {
@@ -105,7 +129,8 @@ await test("a shop sheet by the longer way", WIDE, async (h) => {
 
 await test("what else a person can answer", WIDE, async (h) => {
   const p = person(h, false);
-  await h.choose(drawing("01-plate"));
+  assert.equal(spawnSync("python3", ["-I", root("web/tests/no_scale.py"), h.out]).status, 0);
+  await h.choose(join(h.out, "no-scale-plate.pdf"));
   let now = await settled(h);
   await p.press("#make-value");
   await p.type("0");

@@ -46,6 +46,37 @@ pub(crate) fn circle(a: Point, b: Point, c: Point) -> Option<(Point, f64)> {
     Some(([a[0] + x, a[1] + y], x.hypot(y)))
 }
 
+/// The circle that fits a ring of places best, by least squares (Kasa). Each place of a coarse grid is a little off, and a circle
+/// through three of them is farther off than all of them together (#201).
+fn best_circle(ring: &[Point]) -> Option<(Point, f64)> {
+    let n = ring.len() as f64;
+    let mean = [0, 1].map(|k| ring.iter().map(|p| p[k]).sum::<f64>() / n);
+    let (mut uu, mut vv, mut uv, mut uz, mut vz) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for p in ring {
+        let (u, v) = (p[0] - mean[0], p[1] - mean[1]);
+        let z = u * u + v * v;
+        (uu, vv, uv) = (uu + u * u, vv + v * v, uv + u * v);
+        (uz, vz) = (uz + u * z, vz + v * z);
+    }
+    let cross = 2.0 * (uu * vv - uv * uv);
+    if cross <= 1e-9 {
+        return None;
+    }
+    let (a, b) = ((uz * vv - vz * uv) / cross, (vz * uu - uz * uv) / cross);
+    let radius = (a * a + b * b + (uu + vv) / n).sqrt();
+    Some(([mean[0] + a, mean[1] + b], radius))
+}
+
+/// A closed ring of short strokes whose places are on a grid of up to 0.12.
+fn ring_of(points: &[Point]) -> Option<Arc> {
+    let (first, last) = (points.first()?, points.last()?);
+    if distance(*first, *last) > 0.01 || !flats_of(points).is_empty() {
+        return None;
+    }
+    let (centre, radius) = best_circle(&points[1..])?;
+    arc_on(points, (centre, radius), 0.11_f64.min(0.03 * radius))
+}
+
 fn arc_of(points: &[Point]) -> Option<Arc> {
     let (a, z) = (*points.first()?, *points.last()?);
     let middle = points[points.len() >> 1];
@@ -61,6 +92,12 @@ fn arc_of(points: &[Point]) -> Option<Arc> {
     }
     // A place with one digit after the point is up to 0.07 off, and so is the circle through three of them (#41).
     let off = 0.05_f64.max((0.02 * radius).min(0.15)).max(0.006 * radius);
+    arc_on(points, (centre, radius), off)
+}
+
+/// The arc from the first to the last of these places, when each is so near to the circle and they go on in one direction.
+fn arc_on(points: &[Point], (centre, radius): (Point, f64), off: f64) -> Option<Arc> {
+    let (a, z) = (*points.first()?, *points.last()?);
     let farthest = points.iter().fold(0.0_f64, |most, p| {
         most.max((distance(*p, centre) - radius).abs())
     });
@@ -136,7 +173,7 @@ pub fn split(Run { points, bent }: &Run, out: &mut Found) {
     // All of it first: with rounded places the short steps of one round do not turn evenly (#41).
     if points.len() >= 12
         && !bent.contains(&true)
-        && let Some(all) = arc_of(points)
+        && let Some(all) = arc_of(points).or_else(|| ring_of(points))
     {
         let flats = flats_of(points);
         let Some(first) = flats.first() else {

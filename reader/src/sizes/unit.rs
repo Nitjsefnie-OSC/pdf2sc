@@ -48,6 +48,27 @@ const NAMES: [&str; 9] = [
     "LINEAR",
     "SIZES",
 ];
+/// The same in other languages. Some of these words have a second meaning, so the unit has to stand right behind them.
+const NAMES_ELSEWHERE: [&str; 18] = [
+    "单位",
+    "單位",
+    "単位",
+    "단위",
+    "EINHEIT",
+    "EINHEITEN",
+    "UNITÉ",
+    "UNITÉS",
+    "COTES",
+    "UNIDAD",
+    "UNIDADES",
+    "COTAS",
+    "MEDIDAS",
+    "UNITÀ",
+    "EENHEID",
+    "ENHET",
+    "ENHED",
+    "JEDNOSTKA",
+];
 
 /// Do these texts say one of these words as the unit: DIMENSIONS IN INCHES, ALL MM, (MM)?
 fn says(texts: &[String], words: &[&str]) -> bool {
@@ -67,7 +88,12 @@ fn says(texts: &[String], words: &[&str]) -> bool {
                         let rest = before.strip_suffix(w);
                         rest.is_some_and(|r| !r.ends_with(|c: char| c.is_ascii_alphanumeric()))
                     });
-                    all || NAMES.iter().any(named)
+                    let near = before.trim_end_matches([' ', ':', '：', '=', '(', '（', '[']);
+                    let elsewhere = |name: &&str| {
+                        let rest = near.strip_suffix(*name);
+                        rest.is_some_and(|r| !r.ends_with(char::is_alphabetic))
+                    };
+                    all || NAMES.iter().any(named) || NAMES_ELSEWHERE.iter().any(elsewhere)
                 })
         })
     })
@@ -230,4 +256,40 @@ pub fn named(words: &[Unit], marks: Marks) -> (Option<(Unit, By)>, Vec<Unit>) {
         None => Vec::new(),
     };
     (unit, all)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Unit, units_of, upper};
+
+    fn named(text: &str) -> Vec<Unit> {
+        units_of(&[upper(text)])
+    }
+
+    #[test]
+    fn a_unit_is_named_in_other_languages_too() {
+        for text in [
+            "Sheet 7 | 单位 mm | 2026",
+            "単位：mm",
+            "Einheit: mm",
+            "Cotes (mm)",
+            "Cotas mm",
+        ] {
+            assert_eq!(named(text), [Unit::Mm], "{text}");
+        }
+        assert_eq!(named("Einheiten: inch"), [Unit::Inch]);
+    }
+
+    /// An office, a number of pieces, one size: the unit of something else.
+    #[test]
+    fn another_meaning_of_these_words_names_no_unit() {
+        for text in [
+            "设计单位 XY | 板厚 3 mm",
+            "单位 件 | 112 mm",
+            "Einheit 4, Rohr 20 mm",
+            "主单位mm",
+        ] {
+            assert_eq!(named(text), [], "{text}");
+        }
+    }
 }

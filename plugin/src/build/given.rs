@@ -10,6 +10,7 @@ use super::page::{Arc, Group, P, dist};
 use super::strokes::whole_rounds;
 use super::threads::{COUNTS, Thread, thread};
 use super::{Depth, Given, Res, stop};
+use crate::assume::{AS_DRAWN, is_measured};
 use crate::file::{About, Dash, Dimension, Drawing, File, Kind, Unit};
 use crate::general::Role;
 use crate::holds::{Whole, its_fit, role, whole};
@@ -91,7 +92,12 @@ fn beside(words: &str, kind: Kind) -> Beside {
     let said = words.to_uppercase();
     let centered = matches!(
         said.as_str(),
-        "CENTERED" | "CENTRED" | "CENTERED AS SHOWN" | "CENTRED AS SHOWN"
+        "CENTERED"
+            | "CENTRED"
+            | "CENTERED AS SHOWN"
+            | "CENTRED AS SHOWN"
+            | "CENTERED AS DRAWN"
+            | "CENTRED AS DRAWN"
     );
     if matches!(kind, Kind::Length | Kind::Diameter) && centered {
         out.centered = Some(words);
@@ -163,6 +169,7 @@ pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
                 from: from + turn.by,
                 sweep,
                 id: group.arcs.len(),
+                other: None,
             });
         }
     }
@@ -292,6 +299,7 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
             centered,
             other,
         } = beside(d.words.as_deref().unwrap_or(""), d.kind);
+        let centered = centered.or_else(|| d.in_the_middle.then(|| AS_DRAWN.into()));
         let (own, general) = own(d, &file.drawing, factor);
         let mut one = Given {
             value: d.value.unwrap_or(0.0) * if d.kind == Kind::Angle { 1.0 } else { factor },
@@ -309,6 +317,8 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
             wider,
             own,
             general,
+            measured: is_measured(d),
+            one_reading: d.other_readings.is_empty(),
             ..Given::new(size, d.kind)
         };
         let mut depths = (0..file.dimensions.len())

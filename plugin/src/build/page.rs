@@ -27,6 +27,8 @@ pub struct Arc {
     pub sweep: f64,
     /// Its number in the view that it was found in.
     pub id: usize,
+    /// How wide its line is, when that is another width than the outline has (drawn_holes.rs).
+    pub other: Option<f64>,
 }
 
 /// The lines of one kind.
@@ -126,7 +128,7 @@ pub fn circle(points: &[P]) -> Option<(P, f64)> {
 }
 
 /// Arcs of one circle that follow each other are one arc: many programs cut a circle at its seam.
-fn joined(arcs: &[Arc]) -> Vec<Arc> {
+pub fn joined(arcs: &[Arc]) -> Vec<Arc> {
     let mut out = arcs.to_vec();
     let follows = |c: &Arc, d: &Arc| {
         !c.whole()

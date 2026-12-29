@@ -280,3 +280,31 @@ fn a_hole_with_its_own_size_is_not_compared_with_another_one() {
     let text = told(&two_holes(FIFTH, 5.4, |s| s.words("THRU TYP"), &[own]).file());
     assert!(!text.contains("is drawn"), "{text}");
 }
+
+/// The holes of a thread are compared as well, each by its own round: M6 is drawn between its core and its outside, and one of the
+/// two is as large as it may be (#84). The hole on the right stands for both when the note looks
+/// for its holes, so the note asks when that one is too large.
+#[test]
+fn a_hole_of_a_thread_that_is_drawn_too_large_beside_another_one_is_never_built_without_a_word() {
+    let how = |wide: [f64; 2]| {
+        let mut d = two_holes(FIFTH, wide[1], |s| s, &[]);
+        d.sizes.truncate(6);
+        d.arcs[0][2] = wide[0] / 2.0 * FIFTH;
+        let [x, y] = [d.arcs[0][0], d.arcs[0][1]];
+        d.notes.push(("2X M6 THRU", "thread", [x, y]));
+        let text = told(&d.file());
+        let largest = wide[0].max(wide[1]);
+        let words = format!(" is drawn {largest} mm wide, and its number counts");
+        let all = text.contains("(2 times) for the thread M6x1");
+        match (all, text.contains(&words), text.contains("is drawn")) {
+            (true, false, false) => "built".to_string(),
+            (true, true, true) => "told".to_string(),
+            (false, false, false) if text.contains("fits no group of equal holes") => {
+                "asked".into()
+            }
+            _ => text,
+        }
+    };
+    let all = [[5.2, 5.0], [6.1, 6.1], [6.1, 6.45], [6.45, 6.1]].map(how);
+    assert_eq!(all, ["built", "built", "asked", "told"]);
+}

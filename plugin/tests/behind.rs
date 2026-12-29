@@ -297,3 +297,53 @@ fn the_place_and_the_size_of_a_boss_are_asked_as_those_of_a_hole() {
     let text = told(&d.file());
     assert!(text.contains("is drawn 16 mm wide"), "{text}");
 }
+
+/// A plate of 160 x 80 x 20 mm with two bosses of Ø8 on its far side, on a sheet of 1:5, from the front and from the right. One
+/// has the size with its count, the other one is drawn `wide` mm. `pieces`: in how many arcs each round is drawn.
+fn two_bosses(wide: f64, pieces: usize) -> Drawing {
+    let by = 72.0 / 25.4 / 5.0;
+    let (right, low) = (X + 160.0 * by, Y + 80.0 * by);
+    let [face, back, end] = [0.0, 20.0, 30.0].map(|z| right + 60.0 + z * by);
+    let middles = [40.0, 120.0].map(|x| [X + x * by, Y + 40.0 * by]);
+    let step = [36.0, 44.0].map(|y| Y + y * by);
+    let mut d = Drawing::new();
+    d.solid.extend(box_of(X, Y, right, low));
+    d.solid.extend(box_of(face, Y, back, low));
+    d.solid.extend([
+        [back, step[0], end, step[0]],
+        [end, step[0], end, step[1]],
+        [end, step[1], back, step[1]],
+    ]);
+    let sweep = TAU / pieces as f64;
+    for (c, wide) in middles.iter().zip([8.0, wide]) {
+        let piece = |i| [c[0], c[1], wide / 2.0 * by, i as f64 * sweep, sweep];
+        d.dashed_arcs.extend((0..pieces).map(piece));
+    }
+    d.sizes.extend([
+        across(160.0, X, right, low + 30.0),
+        down(80.0, Y, low, 80.0),
+        across(20.0, face, back, low + 30.0),
+        across(10.0, back, end, low + 50.0),
+        across(40.0, X, middles[0][0], low + 50.0),
+        across(40.0, middles[1][0], right, low + 50.0),
+        down(40.0, Y, middles[0][1], 60.0),
+        round("diameter", 8.0, middles[0], 4.0 * by, ALL).times(2),
+    ]);
+    d
+}
+
+/// Two dashed rounds that are less than `EQUAL` apart on a small sheet are built with one number, and that is said (#84).
+#[test]
+fn a_boss_behind_that_is_drawn_in_another_size_than_the_one_that_counts_for_it_is_told() {
+    for pieces in [1, 2] {
+        for (wide, said) in [(8.0, false), (8.1, false), (8.4, true)] {
+            let file = two_bosses(wide, pieces).file();
+            built(&file, "on the far side of the front view");
+            let text = told(&file);
+            let words = format!("(Ø8 mm) is drawn {wide} mm wide, and its number counts");
+            let all = text.contains("one of the rounds of ") && text.contains(&words);
+            assert_eq!(all, said, "{pieces} {wide}: {text}");
+            assert_eq!(text.contains("is drawn"), said, "{pieces} {wide}: {text}");
+        }
+    }
+}

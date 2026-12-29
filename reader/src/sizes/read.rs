@@ -108,11 +108,11 @@ fn join(
     let (late, list): (Vec<_>, Vec<_>) = list.into_iter().partition(is_late);
     let mut done = assign(&items, &list, drawn, None, &[]);
     let mut lines = lengths_say(&items, &done, drawn);
-    if let Some(first) = lines {
+    if let Some(first) = &lines {
         done = assign(&items, &list, drawn, Some(first.per_point), &[]);
         lines = lengths_say(&items, &done, drawn).or(lines);
     }
-    let per_point = lines.map(|l| l.per_point);
+    let per_point = lines.as_ref().map(|l| l.per_point);
     let before: Vec<_> = done.values().map(|got| key(drawn, &got.place)).collect();
     done.extend(assign(&items, &late, drawn, per_point, &before));
     for (item, got) in at_lines(runs, sheet, unit, drawn, ground, &done, per_point) {
@@ -285,7 +285,7 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         lines,
     } = join(items, &crowded, &runs, &mut sheet, &drawn, &ground, unit);
     let bare = bare_lines(&runs, &items, &drawn, &ground, &done);
-    let per_point = lines.map(|l| l.per_point);
+    let per_point = lines.as_ref().map(|l| l.per_point);
     let Placed { mut items, got } = place(items, &done, &head, &mut sheet);
     // Only now, with each size at its line, it is known which texts are left: none of them near a size is passed over.
     let stray = items.iter().zip(&got).map(|(i, got)| {
@@ -377,7 +377,7 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         marks,
         foreign,
         both,
-        scale: weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines),
+        scale: weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines.as_ref()),
         sizes,
         notes,
         left,
@@ -387,7 +387,7 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         bare: bare.into_iter().map(|l| l.map(round)).collect(),
         unseen: page.unseen + ground.far,
         way: way_of(&ground),
-        frames: frames(&ground, &runs, &sheet.others),
+        frames: frames(&ground, &runs, &sheet.others, &items),
         joined: joined(&runs, &sheet.others),
     })
 }

@@ -8,24 +8,18 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { pdf } from "./files.mjs";
+import { oldReader, pageReader } from "./pdf.mjs";
 
 const load = (name) => import(pathToFileURL(resolve(process.argv[2], name)).href);
-const warn = console.warn;
-console.warn = () => {}; // pdf.js misses the canvas of a browser, which reading does not need
-const pdfjs = await load("pdf.min.mjs");
-console.warn = warn;
-pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(resolve(process.argv[2], "pdf.worker.min.mjs")).href;
-const [{ content }, { readPage }, { circle }] = [await load("content.js"), await load("read.js"), await load("geometry.js")];
+const { circle } = await load("geometry.js");
+const readOld = await oldReader(process.argv[2]);
+const readPdf = await pageReader(process.argv[2]);
 
 async function read(body) {
   const file = pdf(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 612] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
     ["", Buffer.from(body, "latin1")], "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"]);
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(file), verbosity: 0 }).promise;
-  const page = await doc.getPage(1);
-  const got = await content(page, pdfjs.OPS, await doc.getOptionalContentConfig());
-  await doc.loadingTask.destroy();
-  return { ...got, result: readPage(got, { width: 612, height: 612 }) };
+  return { ...(await readOld(file)).found, result: await readPdf(file) };
 }
 
 // The side of a rib: a slope, a round at its top and the upright side down from it. Up is up here, as in a PDF.

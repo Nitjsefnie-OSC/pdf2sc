@@ -39,7 +39,7 @@ fn read(page: &Page, sizes: &Sizes) -> Value {
         y.then(x)
     });
     let on = [page.width, page.height];
-    let all = sizes.sizes.iter().map(size::size);
+    let all = sizes.sizes.iter().map(|s| size::size(s, &sizes.frames));
     let all: Vec<Value> = all.chain(notes.iter().map(|n| size::note(n, on))).collect();
     let by = sizes.by.map(|by| match by {
         By::Words => "words",

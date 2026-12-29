@@ -17,6 +17,7 @@ mod boxes;
 mod brackets;
 mod budget;
 mod callouts;
+mod circled;
 mod depth;
 mod doubt;
 mod drawn;

@@ -3,13 +3,17 @@
 //! Provenance: port of `web/page/read-frames.js`, of this repository; the form of a frame: ASME Y14.5 and ISO 1101.
 
 use super::areas::Why;
+use super::beside::at_frames;
 use super::boxes::Frame;
+use super::circled::framed;
 use super::frame_signs::{Strokes, symbol_like, symbol_of};
 use super::geometry::{Area, box_of, round};
 use super::ground::{Ground, Shape};
+use super::join::Item;
 use super::run::Run;
 use super::sign::{Sign, sign_in};
 use crate::shapes::{Point, distance};
+use std::collections::HashSet;
 
 /// Strokes in one cell.
 const MOST: usize = 400;
@@ -21,6 +25,8 @@ const CELLS: usize = 5;
 pub struct InFrame {
     pub text: String,
     pub corners: [Point; 4],
+    /// The middles of the sizes that it stands at. What it says is not read into them.
+    pub sizes: Vec<Point>,
 }
 
 fn is_unknown(text: &str) -> bool {
@@ -132,7 +138,7 @@ fn symbol_in(ground: &Ground, r: &Run, cell: Cell) -> String {
 }
 
 /// Does something stand beside the texts of a cell that is in none of them, as a letter in a circle that is drawn as lines?
-fn has_more(ground: &Ground, r: &Run, own: &[&Run], cell: Cell) -> bool {
+fn has_more(ground: &Ground, aside: &HashSet<Shape>, r: &Run, own: &[&Run], cell: Cell) -> bool {
     let e = 0.03 * cell.tall();
     // Corners of short strokes: many of them can be a circle.
     let mut small: Vec<Point> = Vec::new();
@@ -148,7 +154,7 @@ fn has_more(ground: &Ground, r: &Run, own: &[&Run], cell: Cell) -> bool {
         (c - a).max(d - b) > 0.2 * r.size
     };
     for shape in ground.near.within(cell.area(r)) {
-        if ground.aside.contains(&shape) {
+        if aside.contains(&shape) {
             continue;
         }
         let points = match shape {
@@ -206,7 +212,7 @@ fn first(ground: &Ground, r: &Run, f: &Frame, own: &str) -> String {
     }
 }
 
-fn words(ground: &Ground, f: &Frame, list: &[&Run]) -> String {
+fn words(ground: &Ground, aside: &HashSet<Shape>, f: &Frame, list: &[&Run]) -> String {
     let r = list[0];
     let mut cells = Vec::new();
     for i in 0..f.cells() {
@@ -219,7 +225,7 @@ fn words(ground: &Ground, f: &Frame, list: &[&Run]) -> String {
         let own = own.join(" ");
         cells.push(match (own.is_empty(), i) {
             (false, 0) => symbol_of(&own).map_or_else(|| first(ground, r, f, &own), String::from),
-            (false, _) if has_more(ground, r, &said, cell) => format!("{own} ?"),
+            (false, _) if has_more(ground, aside, r, &said, cell) => format!("{own} ?"),
             (false, _) => own,
             (true, 0) => symbol_in(ground, r, cell),
             (true, _) => match sign_in(ground, r, cell.u0 + 0.5, cell.u1 - 0.5) {
@@ -244,10 +250,16 @@ fn words(ground: &Ground, f: &Frame, list: &[&Run]) -> String {
 }
 
 /// The frames of the page. "?" stands for each sign that is not known.
-pub fn frames(ground: &Ground, runs: &[Run], others: &[Option<Why>]) -> Vec<InFrame> {
+pub fn frames(
+    ground: &Ground,
+    runs: &[Run],
+    others: &[Option<Why>],
+    items: &[Item],
+) -> Vec<InFrame> {
+    let (all, aside) = framed(ground, runs, others);
+    let stands_at = at_frames(items, runs, others);
     let mut groups: Vec<([i64; 4], &Frame, Vec<&Run>)> = Vec::new();
-    let framed = runs.iter().zip(others);
-    for (r, _) in framed.filter(|(_, why)| **why == Some(Why::Frame)) {
+    for r in &all {
         let Some(f) = &r.frame else { continue };
         let ends = [r.corner(f.x0(), f.low), r.corner(f.x1(), f.low)];
         let [[a, b], [c, d]] = ends.map(|p| p.map(|v| (v / 2.0).round() as i64));
@@ -265,8 +277,11 @@ pub fn frames(ground: &Ground, runs: &[Run], others: &[Option<Why>]) -> Vec<InFr
             r.corner(f.x1(), f.high),
             r.corner(f.x0(), f.high),
         ];
+        let at = corners[0];
+        let near = stands_at.iter().filter(|n| distance(n.0, at) < 1.5);
         InFrame {
-            text: words(ground, f, &list),
+            text: words(ground, &aside, f, &list),
+            sizes: near.map(|n| n.1).collect(),
             corners: corners.map(round),
         }
     };

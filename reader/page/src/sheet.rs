@@ -50,12 +50,17 @@ pub fn general(g: &General) -> Value {
         rules: g.rules.clone(),
         standard: g.standard.clone(),
     });
+    let place = if g.in_title {
+        "in the title block"
+    } else {
+        "on the drawing"
+    };
     let doubts = g.questions.iter().map(
         |q| json!({"text": q.text, "why": why_open(q.why), "use": q.says.as_ref().map(common)}),
     );
     json!({
         "state": state, "text": g.text, "rules": own["rules"], "standard": g.standard, "unit": g.unit.map(|u| u.to_string()),
-        "place": if g.in_title { "in the title block" } else { "on the drawing" }, "left": g.in_part.then_some(&g.text),
+        "place": (!g.text.is_empty()).then_some(place), "left": g.in_part.then_some(&g.text),
         "angles": g.angles, "doubts": doubts.collect::<Vec<_>>(),
     })
 }
@@ -80,17 +85,9 @@ pub fn scale(sizes: &Sizes) -> Value {
     };
     let said = s.said.as_ref().zip(s.ratio);
     let said = said.map(|(text, [of, to])| json!({"of": of, "to": to, "text": text}));
-    // Those that do not fit, by their text; none when they are not exactly those that are missing in the count.
-    let off = sizes.sizes.iter();
-    let off = off.filter(|z| z.fits == Some(false) && !z.reference);
-    let off = off.filter(|z| z.kind != pdf2sc_reader::sizes::Kind::Angle);
-    let mut off: Vec<&String> = off.map(|z| &z.text).collect();
-    if off.len() + s.fit != s.of {
-        off.clear();
-    }
     json!({
         "state": state, "unit": s.unit.map(|u| u.to_string()), "perPoint": s.per_point, "perWords": s.per_words, "said": said,
-        "fit": s.fit, "of": s.of, "not": off,
+        "fit": s.fit, "of": s.of, "not": s.not,
     })
 }
 
@@ -134,14 +131,36 @@ pub fn comments(page: &Page) -> Vec<Value> {
         .collect()
 }
 
+/// Does this place lie in the box, whichever way that is turned?
+fn holds([a, b, _, d]: &[[f64; 2]; 4], p: [f64; 2]) -> bool {
+    [b, d].into_iter().all(|to| {
+        let [x, y] = [to[0] - a[0], to[1] - a[1]];
+        let along = (p[0] - a[0]) * x + (p[1] - a[1]) * y;
+        along > 0.0 && along < x * x + y * y
+    })
+}
+
+/// A text whose last letter can stand in its frame as another sign: .010 M.
+fn ends_as_sign(text: &str) -> bool {
+    text.ends_with(|c: char| c.is_ascii_uppercase())
+}
+
 /// Everything on the sheet that is no size, with its reason and its place.
 pub fn others(page: &Page, sizes: &Sizes) -> Vec<Value> {
     let mut out: Vec<Value> = sizes.bare.iter().map(|l| bare(*l)).collect();
     // The texts of a frame stand in its words; one that is in none of its cells stands there by itself.
     let in_frame = |text: &str| sizes.frames.iter().any(|f| f.text.contains(text));
+    // A letter in a circle there is one of its signs: Ⓜ.
+    let is_sign = |c: &[[f64; 2]; 4]| {
+        let at = [0, 1].map(|i| (c[0][i] + c[2][i]) / 2.0);
+        sizes.frames.iter().any(|f| holds(&f.corners, at))
+    };
     for l in &sizes.left {
         let its = match l.why {
-            Why::Frame if in_frame(&l.text) => continue,
+            Why::Frame if in_frame(&l.text) || ends_as_sign(&l.text) && is_sign(&l.corners) => {
+                continue;
+            }
+            Why::Letter if is_sign(&l.corners) => continue,
             Why::Frame => Why::Note,
             other => other,
         };
@@ -182,7 +201,10 @@ pub fn lost(page: &Page, sizes: &Sizes, picture: bool) -> Vec<String> {
         _ => false,
     };
     let asides = page.asides(sizes).into_iter().filter(is_told);
-    out.extend(asides.map(|a| a.text));
+    out.extend(asides.map(|a| match a.topic {
+        Topic::NoNumber => format!("{} Below the list in step 2 you can see where.", a.text),
+        _ => a.text,
+    }));
     let is_placed = |s: &&pdf2sc_reader::sizes::Size| !s.points.is_empty();
     let alone = sizes.sizes.len();
     if alone >= LOST && sizes.bare.is_empty() && !sizes.sizes.iter().any(|s| is_placed(&s)) {
@@ -207,9 +229,14 @@ pub fn tell(page: &Page, sizes: &Sizes, lost: &[String]) -> Vec<String> {
             sizes.general.text
         ));
     }
+    let asides = page.asides(sizes);
+    let of = |topics: &[Topic]| -> Vec<String> {
+        let all = asides.iter().filter(|a| topics.contains(&a.topic));
+        all.map(|a| a.text.clone()).collect()
+    };
+    out.extend(of(&[Topic::General, Topic::Tolerances]));
     out.extend(lost.iter().cloned());
-    let plan = page.asides(sizes).into_iter();
-    out.extend(plan.filter(|a| a.topic == Topic::Plan).map(|a| a.text));
+    out.extend(of(&[Topic::Plan]));
     out
 }
 

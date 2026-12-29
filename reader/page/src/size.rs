@@ -1,7 +1,7 @@
 //! One size or note as the page shows it: how sure it is as a number, and why a person has to look at it.
 //! Provenance: the form and the shares are those of `finish` in `web/page/read.js`, of this repository.
 
-use pdf2sc_reader::sizes::{About, Doubt, Kind, Note, Size, Word};
+use pdf2sc_reader::sizes::{About, Doubt, InFrame, Kind, Note, Size, Word};
 use serde_json::{Value, json};
 
 const SURE: f64 = 0.98;
@@ -24,7 +24,13 @@ fn left_by(doubt: &Doubt) -> f64 {
         | Doubt::MaybeLimits(_)
         | Doubt::CrossedBar
         | Doubt::Where(_) => 0.8,
-        Doubt::OtherCircle | Doubt::Word(Word::Typical | Word::Basic | Word::Spaced) => 0.95,
+        // It asks, and the number itself is read without any doubt.
+        Doubt::Chamfer(_) | Doubt::MaybeChamfer(_) | Doubt::Circles { .. } => 1.0,
+        Doubt::OtherCircle
+        | Doubt::TwoLimits(..)
+        | Doubt::OneLimit(_)
+        | Doubt::Frame
+        | Doubt::Word(Word::Typical | Word::Basic | Word::Spaced) => 0.95,
         _ => 0.9,
     }
 }
@@ -35,13 +41,16 @@ fn sure(from: f64, doubts: &[Doubt]) -> f64 {
 }
 
 /// Each sentence once.
-fn hints(doubts: &[Doubt], told: &[String]) -> Vec<String> {
+fn hints(doubts: &[Doubt], told: &[String], frames: &[&str]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    for text in doubts
-        .iter()
-        .map(ToString::to_string)
-        .chain(told.iter().cloned())
-    {
+    let say = |d: &Doubt| match (d, frames) {
+        (Doubt::Frame, [_, ..]) => format!(
+            "A tolerance frame stands at it, and is not read: {}.",
+            frames.join(", ")
+        ),
+        _ => d.to_string(),
+    };
+    for text in doubts.iter().map(say).chain(told.iter().cloned()) {
         if !out.contains(&text) {
             out.push(text);
         }
@@ -49,7 +58,10 @@ fn hints(doubts: &[Doubt], told: &[String]) -> Vec<String> {
     out
 }
 
-pub fn size(s: &Size) -> Value {
+/// `frames`: what the tolerance frames at it say. That goes with its words, and into nothing else of it.
+pub fn size(s: &Size, frames: &[InFrame]) -> Value {
+    let frames = frames.iter().filter(|f| f.sizes.contains(&s.at));
+    let framed: Vec<&str> = frames.map(|f| f.text.as_str()).collect();
     let kind = match s.kind {
         Kind::Length => "length",
         Kind::Diameter => "diameter",
@@ -59,7 +71,7 @@ pub fn size(s: &Size) -> Value {
     let unread = |d: &Doubt| matches!(d, Doubt::Unread(_) | Doubt::Strange);
     // Its text stands in its words then, and nothing is said to be a number.
     let is_unread = s.value.is_none() && s.doubts.iter().any(unread);
-    let mut hints = hints(&s.doubts, &s.told);
+    let mut hints = hints(&s.doubts, &s.told, &framed);
     if s.basic {
         hints.push(
             "Basic size (in a box): the exact one, its tolerance stands in a frame.".to_string(),
@@ -69,14 +81,17 @@ pub fn size(s: &Size) -> Value {
         hints.push("In brackets or marked REF: only for reference.".to_string());
     }
     let tolerance = s.tolerance.filter(|_| s.value.is_some());
-    let words = Some(s.words.join(", ")).filter(|w| !w.is_empty());
+    let words = s.words.iter().map(String::as_str);
+    let words: Vec<&str> = words.chain(framed.iter().copied()).collect();
+    let words = Some(words.join(", ")).filter(|w| !w.is_empty());
     json!({
         "kind": kind, "about": null, "text": (!is_unread).then_some(&s.text), "value": s.value,
         "tolerance": tolerance.map(|t| json!({"upper": t.upper, "lower": t.lower})),
         "count": s.count, "counted": s.counted, "others": s.others, "hints": hints, "points": s.points, "fits": s.fits,
         "sure": if is_unread { UNREAD } else { sure(SURE, &s.doubts) },
         "reference": s.reference, "basic": s.basic, "words": words,
-        "look": !s.doubts.is_empty() || s.reference, "box": s.corners, "at": s.at, "alike": s.alike,
+        "look": !s.doubts.is_empty() || s.reference, "box": s.corners, "at": s.at,
+        "alike": Some(&s.alike).filter(|a| !a.is_empty()),
     })
 }
 
@@ -90,7 +105,7 @@ pub fn note(n: &Note, page: [f64; 2]) -> Value {
     let on = [0, 1].map(|i| n.at[i].clamp(0.0, page[i]));
     json!({
         "kind": "note", "about": about, "text": n.text, "value": null, "tolerance": null, "count": n.count, "others": [],
-        "hints": hints(&n.doubts, &[]), "points": [on], "fits": null, "sure": sure(SURE_NOTE, &n.doubts), "reference": false,
+        "hints": hints(&n.doubts, &[], &[]), "points": [on], "fits": null, "sure": sure(SURE_NOTE, &n.doubts), "reference": false,
         "basic": false, "words": null, "look": !n.doubts.is_empty(), "box": n.corners, "at": n.at,
     })
 }

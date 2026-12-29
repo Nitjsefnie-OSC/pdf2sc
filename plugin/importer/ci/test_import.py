@@ -39,6 +39,7 @@ HOLES = ("inspect.holes", {})
 DRILL = 0.089
 IN_NOTES = {"block": [12], SHOP: [0.25, DRILL]}
 SHOP_BOX = [n * INCH for n in (shop.WIDE, shop.DEEP, shop.TOP + shop.ROUND)]
+PIN = "drawings/03-shaft.pdf"
 ORIGINAL = "Original drawing (does not change)"  # plugin/src/mark.rs
 ROW = 68  # letters that SolidCraft's report shows for sure (src/report.rs)
 
@@ -118,6 +119,21 @@ def is_built(host, name, path, volume, box, drawn, unit=1):
         assert moved, f"{name}: {p['name']} changes nothing"
     print(f"{name}: built, {got:.3f} mm3 as by school arithmetic, {len(sizes)} sizes that change it, {len(marked)} to check", flush=True)
     return len(sizes)
+
+
+def the_step_pin(host):
+    """No text gives its largest diameter, 1.75 inch: measured and marked with the choice at first, a question with STOP."""
+    path = ROOT / "tests" / PIN
+    right = math.pi / 4 * (1**2 * 2.5 + 1.75**2 * 1.75 + 0.75**2 * 1.75) * INCH**3
+    reply, (measured, listed) = host.open(path, MEASURE, LIST)
+    got, box = volume_and_box(PIN, measured)
+    assert near(got, right) and all(near(a, b) for a, b in zip(sorted(box), (1.75 * INCH, 1.75 * INCH, 6 * INCH))), (got, right, box)
+    marked = [p["value"] for p in without_unit(PIN, listed) if p["comment"].startswith(MARK)]
+    assert len(marked) == 1 and near(marked[0], 1.75 * INCH), marked
+    assert reply["loss_report"]["summary"].startswith("Built, but 1 size was missing: it is measured from the lines."), reply
+    reply, (measured,) = host.open(path, MEASURE, **STOP)
+    assert not measured["bodies"] and "its lines show them" in reply["loss_report"]["items"][0]["title"], reply
+    print(f"{PIN}: {got:.3f} mm3 with one diameter measured and marked, and a question with Stop", flush=True)
 
 
 def review_first(host, name, path, needed):
@@ -315,6 +331,8 @@ def main(package, scratch, cli="solidcraft-cli"):
     for name, why in samples.items():
         if why is None and name.startswith("unit/"):
             unit_sheet(host, name, plates[pathlib.Path(name).stem])
+        elif name == PIN:
+            the_step_pin(host)
         elif why is None:
             assert name == SHOP, f"{name}: its volume is not known here"
             path = ROOT / "tests" / name

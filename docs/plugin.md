@@ -56,7 +56,7 @@ It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, a
 | Blocks with ribs | what the outlines of the views leave together: ribs that stand on a base, with sloping sides and rounded tops. The holes as in a plate |
 | Plates with one view (after 0.1.0, not released yet) | the same as above, when you type the thickness on the page. A hole without a word about its depth goes through, and that is said under "Assumed", also when all lines of the sheet are of one kind |
 | Flat parts from a picture (after 0.1.0, not released yet: [build it](#build-and-test)) | one outline of straight edges, with round holes that go through, and the thickness that you typed on the page |
-| Turned parts | steps, chamfers and grooves outside; bores and grooves inside, when the drawing shows a section, or when dashed lines and the circle in an end view show them |
+| Turned parts | steps, chamfers and grooves outside; bores and grooves inside, when the drawing shows a section, or when dashed lines and the circle in an end view show them. A hole beside the axis that the drawing calls `THRU` and gives a place for ([the rule](decisions/201-axis-holes.md)) |
 
 - **Only from sizes that you confirmed.** It needs all of them: a size that is not ticked, or that has another value in your design, stops it, and it says which one.
 - **It needs the lines of the drawing.** They are in the file when the drawing is a PDF from a CAD program and you left the tick at step 5 of the page. From a picture they are in it only when the page has read [a flat outline](web-page.md#a-picture-of-a-flat-part), and you pressed "Get the part". From any other scan or picture it builds nothing yet.
@@ -181,7 +181,7 @@ CI packs the plugin once, on Linux, and tries this one file on Windows and macOS
 - With **Remember these options** SolidCraft fills in what you typed the last time. Look at the thickness and the unit then: they were those of another drawing. SolidCraft remembers nothing unless you tick that box.
 - Tolerances stand in the comments of the parameters.
 
-It builds what the other plugin builds, and most drawings are still refused: of the PDFs in `tests/` it builds the [shop sheet](../tests/drawings/15-shop-sheet.pdf) and eleven made-up plates, and with a typed thickness the [plate](../tests/drawings/01-plate.pdf). [samples.json](../plugin/importer/tests/samples.json) has the reason for each other one. Of several pages it opens the first one and says so. A scan, a file with a password or a damaged one is refused in one sentence. From the root of the repository:
+It builds what the other plugin builds, and most drawings are still refused: of the PDFs in `tests/` it builds the [shop sheet](../tests/drawings/15-shop-sheet.pdf), eleven made-up plates, the [step pin](../tests/drawings/03-shaft.pdf) with one measured diameter, and with a typed thickness the [plate](../tests/drawings/01-plate.pdf). [samples.json](../plugin/importer/tests/samples.json) has the reason for each other one. Of several pages it opens the first one and says so. A scan, a file with a password or a damaged one is refused in one sentence. From the root of the repository:
 
 ```sh
 cargo test --workspace --all-features

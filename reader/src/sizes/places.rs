@@ -2,6 +2,7 @@
 //! Provenance: port of `atLines` and the end of `readPage` in `web/page/read.js`, of this repository.
 
 use super::areas::{Sheet, Why};
+use super::arrows::Arrows;
 use super::assign::{Done, Got, assign, key};
 use super::doubt::Doubt;
 use super::ground::Ground;
@@ -97,20 +98,27 @@ pub fn at_lines(
     out
 }
 
-/// The sizes of the numbers among the lines of a crowded view, which look like a table. Only what says by itself that it is a
-/// size, by its sign or its tolerance, is taken.
-pub fn in_views(runs: &[Run], sheet: &Sheet, unit: Option<Unit>, drawn: &Drawn) -> Vec<Item> {
-    let tips: Vec<Point> = drawn.arrows.all.iter().map(|a| a.tip).collect();
-    let mut out = Vec::new();
+/// Frees the texts among the lines of a crowded view, which look like a table, before the sizes look for their lines: what says by
+/// itself that it is a size, by its sign or its tolerance, and what has no number and can belong to one. Gives those sizes.
+pub fn in_views(
+    runs: &[Run],
+    sheet: &mut Sheet,
+    unit: Option<Unit>,
+    arrows: &Arrows,
+) -> HashSet<usize> {
+    let tips: Vec<Point> = arrows.all.iter().map(|a| a.tip).collect();
+    let mut out = HashSet::new();
     for i in none::in_views(sheet, &tips, runs) {
-        let Some(mut item) = item(runs, i, unit) else {
-            continue;
-        };
-        let main = &mut item.main;
-        let says = main.signed || main.tolerance.is_some();
-        if main.is_size() && !main.loose && main.value.is_some() && says {
-            main.doubt(Doubt::Where("among many lines, as in a table"));
-            out.push(item);
+        let is_size = item(runs, i, unit).is_some_and(|item| {
+            let main = item.main;
+            let says = main.signed || main.tolerance.is_some();
+            main.is_size() && !main.loose && main.value.is_some() && says
+        });
+        if is_size {
+            out.insert(i);
+        }
+        if is_size || !runs[i].has_digit() {
+            sheet.others[i] = None;
         }
     }
     out

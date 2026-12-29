@@ -79,7 +79,7 @@ impl Prism<'_> {
         let mut made: Vec<(usize, Num, Vec<Side>)> = Vec::new();
         for b in bosses.iter().copied() {
             let given = given(b);
-            given.known_words()?;
+            self.known_words(given)?;
             if given.through || given.wider || given.depth.is_some() {
                 let why = "the words beside it are those of a hole, and the outline shows a boss";
                 return Err(question(given, why));
@@ -119,7 +119,7 @@ impl Prism<'_> {
 
     fn blind(&self, view: usize, round: &Round, face: &Face, floors: &mut Vec<Floor>) -> Res<Hole> {
         let given = &self.solver.sizes[round.given];
-        given.known_words()?;
+        self.known_words(given)?;
         self.has_inner(view, round)?;
         if given.through {
             let why = "a hole that is THRU is seen from both sides";

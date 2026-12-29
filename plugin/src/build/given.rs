@@ -240,6 +240,8 @@ pub struct Sizes {
     pub thick: Option<Given>,
     /// The sheet says ALL HOLES THROUGH.
     pub noted: bool,
+    /// The part is tried as a turned one with holes beside its axis (axis_holes.rs).
+    pub beside_axis: bool,
 }
 
 impl Sizes {

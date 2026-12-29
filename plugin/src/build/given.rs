@@ -4,6 +4,7 @@
 use super::all_through::{Note as AllThrough, is_meant, note as all_through};
 use super::angles::Angles;
 use super::counts::counts;
+use super::dashes::put_together;
 use super::deep::depth_of;
 use super::flat::{is_thickness, slack};
 use super::num::plain;
@@ -186,7 +187,9 @@ pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
             });
         }
     }
+    // A dash that is drawn twice touches its double, and no gap would be found.
     out.iter_mut().for_each(once);
+    put_together(&mut out);
     out.iter_mut().for_each(whole_rounds);
     out
 }
@@ -200,10 +203,11 @@ pub struct Note {
     pub counted: bool,
     pub confirmed: bool,
     pub thread: Thread,
+    pub points: Vec<P>,
 }
 
 /// `4X` in the text counts where the file has the note once, as when the text was typed. Other numbers are a question.
-fn note(size: usize, d: &Dimension, text: &str, unit: Unit) -> Note {
+fn note(size: usize, d: &Dimension, text: &str, unit: Unit, turn: &Turn) -> Note {
     let field = d.count as u32;
     let said = counts(text);
     let count = match said.as_slice() {
@@ -224,6 +228,7 @@ fn note(size: usize, d: &Dimension, text: &str, unit: Unit) -> Note {
         counted: count.is_some_and(|n| n != field),
         confirmed: d.confirmed,
         thread,
+        points: d.points.iter().map(|p| turn.at(*p)).collect(),
     }
 }
 
@@ -308,7 +313,7 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
                 }
             }
             if let (Some(About::Thread), Some(text)) = (d.about, d.text.as_deref()) {
-                out.threads.push(note(size, d, text, unit));
+                out.threads.push(note(size, d, text, unit, turn));
             }
             continue;
         }

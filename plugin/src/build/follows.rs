@@ -6,6 +6,7 @@
 //! Provenance: original code; plane geometry. The lines of the page only say which places are meant, never how far apart.
 
 use super::equal::equal;
+use super::lack::told_middle;
 use super::num::Num;
 use super::outer::Loop;
 use super::page::{P, View, near};
@@ -198,12 +199,7 @@ fn in_the_middle(
             }
             continue;
         }
-        let text = format!(
-            "{} is CENTERED: its middle is that of {}",
-            s.name(),
-            v.called()
-        );
-        tell(told, text);
+        tell(told, told_middle(s, v));
         let half = half.times(runs(v.role)[k].1);
         step(solver, view, k, [whole[0], at], &half);
         solver.solve()?;

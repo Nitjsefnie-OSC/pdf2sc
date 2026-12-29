@@ -135,6 +135,8 @@ pub struct Size {
     pub tolerance: Option<Tolerance>,
     /// How often it is there.
     pub count: u32,
+    /// The drawing says so. Else it is 1, and nobody has said it.
+    pub counted: bool,
     /// What else the number can be.
     pub others: Vec<String>,
     /// Words of the drawing that go into its name.

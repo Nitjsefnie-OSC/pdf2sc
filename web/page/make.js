@@ -32,6 +32,13 @@ const isKept = () => [app.saved, mine().kept].includes(write(app.work));
 const lines = () => app.work?.drawing.lines ?? app.reading?.result.lines ?? null;
 const isGuess = ({ unit_from: from }) => ["last_time", "default"].includes(from);
 
+// The two ends of each dimension line whose number was not read (read-bare.js has a box around it). null: the drawing was not read.
+function withoutNumber(result) {
+  if (result?.state !== "read") return null;
+  const half = ([x, y], [u, v]) => [(x + u) / 2, (y + v) / 2];
+  return result.others.filter((o) => o.why === "line").map(({ box: [a, b, c, d] }) => [half(a, d), half(b, c)]);
+}
+
 // The question for the rules. The lines are in it also when the person wants none in the file of the sizes.
 function question() {
   const { work, reading } = app;
@@ -39,13 +46,16 @@ function question() {
   const { file, wrong } = savable({ ...work, drawing: { ...work.drawing, lines: lines(), file_name: [...app.file.name].slice(0, 255).join("") } }, schemas);
   if (wrong) return null;
   const doubts = {};
+  const counted = [];
   file.dimensions.forEach(({ id }, i) => {
     const d = work.dimensions.find((x) => x.id === id);
     // What the person has just said beside a size is no doubt about it.
     const why = doubt(before.has(id) ? { ...d, words: before.get(id) } : d, work.drawing, reading);
     if (why && d.kind !== "note") doubts[i] = [`${why.text}.`];
+    if (reading?.counted.has(id)) counted.push(i);
   });
-  return JSON.stringify({ file, doubts, not_in_the_middle: notInTheMiddle, against_unit: isAgainst(work.drawing, app.result), texts: (app.result?.others ?? []).map((o) => o.text) });
+  const texts = app.result?.others ?? [];
+  return JSON.stringify({ file, doubts, counted, not_in_the_middle: notInTheMiddle, against_unit: isAgainst(work.drawing, app.result), texts: texts.map((o) => o.text), boxes: texts.map((o) => o.box), unread: withoutNumber(app.result) });
 }
 
 function button(text, press) {

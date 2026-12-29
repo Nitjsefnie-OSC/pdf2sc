@@ -135,6 +135,7 @@ fn cover(main: &mut Item, second: &Item, is_mm: bool, rough: bool) {
         main.main.doubt(Doubt::OtherSays(all.join(" ")));
         main.main.word(text.clone());
     }
+    main.main.counted |= second.main.counted;
     main.own = Some(main.run.corners(0.0).map(round));
     let r = &mut main.run;
     (r.x0, r.x1) = (r.x0.min(second.run.x0), r.x1.max(second.run.x1));

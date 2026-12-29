@@ -156,6 +156,8 @@ def against():
     yield sheet("c-inch-whole numbers", "inch", numbers="plain", values="heavy")
     yield sheet("c-inch-whole numbers and M6", "inch", ("M6",), numbers="plain", values="heavy")
     yield sheet("c-inch-whole numbers and 1-4-20", "inch", ("1-4-20",), numbers="plain", values="heavy")
+    for name, signs in (("ISO 2768", ("ISO 2768",)), ("H7", ("H7",)), (f"{PM}0.1", (f"{PM}0.1",)), ("H7 and M6", ("H7", "M6"))):
+        yield sheet(f"c-inch-whole numbers and {name}", "inch", signs, numbers="plain", values="heavy")
     yield sheet("c-inch-lines at a scale of mm", "inch", (".250",), lines=20 * pen.MM, true_size=True)
     for name, signs in (
             ("numbers and 1-4-20", ("whole", "1-4-20")), ("numbers, ISO 2768 and 1-4-20", ("whole", "ISO 2768", "1-4-20")), ("ISO 2768 and 1-4-20", ("ISO 2768", "1-4-20")),
@@ -163,6 +165,12 @@ def against():
             ("numbers and 7 DRILL", ("whole", "7 DRILL")), ("scale and 1-4-20", ("scale", "1-4-20")), ("scale and .XXX", ("scale", ".XXX")), ("only 1-4-20 and .XXX", ("1-4-20", ".XXX")),
             ("only 10-32 and .XXX", ("10-32", ".XXX"))):
         yield sheet(f"c-mm-{name}", "mm", signs)
+    # An American part, now in mm: its numbers are 12.70 and 88.90, and its title block and its screws are the old ones.
+    xx = tolerance(f".XX {PM}.01")
+    for name, signs, more in ((".XXX", (".XXX",), ()), (".XX", (), (xx,)), ("1-4-20", ("1-4-20",), ()), ("1-4-20 and .XXX", ("1-4-20", ".XXX"), ()),
+                              ("7 DRILL and .XX", ("7 DRILL",), (xx,)), (f"{PM}1-64", (f"{PM}1-64",), ())):
+        yield sheet(f"c-mm-converted and {name}", "mm", ("12.70", *signs), more)
+    yield sheet("c-mm-three places, 1-4-20 and .XXX", "mm", ("1-4-20", ".XXX"), numbers="three", values="whole")
     yield sheet("c-mm-lines at a scale of inches", "mm", ("whole",), lines=pen.INCH / 50, true_size=True)
 
 
@@ -213,7 +221,7 @@ def write(out, names=None):
         if names is None or name in names:
             s, sizes = draw(one)
             (out / file_name(name)).write_bytes(s.pdf())
-            truth[name] = {"file": file_name(name), "unit": one.unit, "signs": one.signs, "sizes_mm": sizes}
+            truth[name] = {"file": file_name(name), "unit": one.unit, "both": name.startswith("d-"), "signs": one.signs, "sizes_mm": sizes}
     return truth
 
 

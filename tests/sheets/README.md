@@ -81,12 +81,12 @@ A sheet gives
 - **right:** the part, as [judge.py](judge.py) compares it with the truth. It may stand another way, but not be the mirror image;
 - **marked:** the right part, and a size that says "check this". A sheet that names no unit has to have that mark at the unit, else it counts as wrong: the unit was guessed in silence;
 - **question:** no part, and the reason;
-- **asked:** what is right for a sheet that must not give a part in silence (`must_ask` in its truth says why): no part and the reason, or the part as it was drawn with a size that says "check this". The right part without a mark is wrong here, because it was a guess;
+- **asked:** what is right for a sheet that must not give a part in silence (`must_ask` in its truth says why): no part and the reason, or the part as it was drawn with a size that says "check this". The right part without a mark is wrong here, because it was a guess. For a table and an assembly each part is wrong;
 - **wrong, marked** or **wrong:** another part, with or without a size that says "check this".
 
 What is not right today stands in [known.json](known.json) with its reason. The test is red when a sheet does worse than its row, and also when it does better: then change its row in the same pull request, or take it out when the sheet is right now. A row `*/lines` stands for each part in that style that has no row of its own, and a row `flange/*` for each other style of that part. **A wrong part without a mark is never known:** it has no row, and the test stays red until it is repaired.
 
-A mark counts wherever it stands. The test does not know if it is at the size that is wrong, so read the line of a **wrong, marked** sheet.
+A mark counts wherever it stands. The test does not know if it is at the size that is wrong, so read the line of a **wrong, marked** sheet, and of an **asked** one that gives a part.
 
 The page reads pictures too. [made-sheets.mjs](../../web/tests/made-sheets.mjs) gives it the same screenshots and scans and counts the sizes that it reads right and wrong against the labels. It counts no parts, because the page builds none from a picture before a person has compared each size. It fails when a wrong or invented size has no mark, or when fewer sizes are right than before.
 

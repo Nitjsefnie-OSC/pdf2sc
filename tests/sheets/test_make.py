@@ -182,12 +182,14 @@ class Sheets(unittest.TestCase):
 
     def values(self, labels):
         """A number is the distance of its points on the paper, or its round is as large."""
+        table = next((one["text"] for one in labels["others"] if one["kind"] == "table"), None)
         for one in labels["sizes"]:
             k = labels["points_per_unit"] * labels["views"][one["view"]].get("times", 1)
             if "letter" in one:
                 self.assertIsNone(one["value"])
                 self.assertRegex(one["text"], rf"(^|[ØR]){one['letter']}( |$)")
-                continue
+                number = table[1][table[0].index(one["letter"])]  # the first of the three parts is the one that is drawn
+                one = {**one, "value": float(number), "text": number}
             drawn = one.get("drawn", one["value"])
             if one["kind"] == "depth":
                 continue

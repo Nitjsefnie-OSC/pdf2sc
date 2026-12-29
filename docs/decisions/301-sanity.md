@@ -1,0 +1,81 @@
+# 301: Can the drawing exist with the sizes that were read?
+
+**Status:** proposed. No owner decision is recorded yet; the [open questions](#open-for-the-owner) are at the end.
+
+A misread or wrongly tied size shall be found before a part is built, and the one that is wrong shall be named. Nothing is ever corrected silently: the program says which size it doubts and what its line says, and the person decides.
+
+## What is checked, and where
+
+"No part" is a refusal with its reason. "A mark" is "?? check this:" at the size, with a part. Files are in [plugin/src/build](../../plugin/src/build) unless another folder is named, tests in [plugin/tests](../../plugin/tests).
+
+| Check | Where | When it fails | Test | Missing before, and now |
+|---|---|---|---|---|
+| **a) Each size against its line** | the reader, for a PDF (`reader/src/sizes/doubt.rs`); `look.rs` on the finished part; `true_scale.rs` only for sizes that are measured; `measure.rs` only for the table of the panel | a mark; no part; not measured; a word in the table | `importer/src/sane`, `measured.rs`, `look.rs` | The refusal said only "a view is larger or smaller than on the drawing". **New:** `sane.rs` names the size, what its line says, and the usual slip behind it |
+| **b) Chains and two ways to one place** | `places.rs`, `net.rs`, `corners.rs`; across two views by the shared axes of the part | no part; all sizes of the chain are named | `sane.rs`, `flat.rs`, `made/not-adding-up.pdf` | Which one of the chain is wrong. **New:** the one that line and chain contradict. **New:** a chain that differs only by its last decimals gives a part and a mark (`rounding.rs`) |
+| **c) Each closed outline** | `corners.rs`, `outer.rs`, `closed.rs`; edges that cross in `flat.rs`; `look.rs` and the solid (`importer/src/edges.rs`) for the rest | no part | `flat.rs`, `round_ends.rs`, `importer/src/sane` | The size behind it. **New:** it is named when the lines show it |
+| **d) Holes** | through an edge or another hole: `flat.rs`; counts: `round_sizes.rs`, `follows.rs`, `flat_holes.rs`; two sizes for one round: `round_sizes.rs`; depth: `floors.rs`; counterbore: `mouth_cuts.rs`, `side_drill.rs`, `unseen.rs`; all of them once more by `look.rs` | no part | `flat.rs`, `contradicts.rs`, `alike.rs`, `one_view.rs` | A part from several views has no rule of its own for a hole through an edge: only the look at the lines finds it. A wrong count on a turned part changes nothing in the part and is only named |
+| **e) The views against each other** | `places.rs` (one axis for all views that show it), `views.rs`, `in_line.rs` | no part | `sheet.rs`, `in_line.rs` | Nothing found. A wrong size in one view is now named by the scale of all views |
+| **f) Reasonable values** | the unit of the whole sheet: `importer/src/unit.rs` and the reader; one size: nowhere | asked; nothing | `unit.rs`, `numbers.rs`, `sane.rs` | One size that is 10, 100, 25.4 or 2 times off. **New:** it is said beside the size |
+| **g) Enough sizes** | missing: `places.rs`, `lack.rs`; twice: `twice.rs`, `reference.rs`; not used: `unused.rs` | asked or measured with a mark; named | `measured.rs`, `left_over.rs`, `follows.rs` | Nothing found |
+
+## The new rule: which one is wrong
+
+All views of a part have one scale, unless the sheet has a detail. `sane.rs` compares each size with its line, by the exact lines of its view when they are found, else by its marks.
+
+- The scale that most sizes agree on counts. More sizes must agree than disagree, and a number with a second reading is no witness.
+- A size that does not fit it is named: "80 mm does not fit: its line and the chain of the others say 50 mm". The chain is mentioned only when it gives the same.
+- When only two sizes speak and they contradict each other, both are named: nothing says which one is wrong.
+- A usual slip is added when the ratio is 10, 100, 25.4 or, at a round, 2.
+- Two sizes or more that agree with each other in another scale are a detail and are not named, unless that other scale is 25.4 times the first.
+- Nothing is said when more than three do not fit, in a picture, and on a sheet that says that it is not to scale.
+- How exactly a line and a number are known counts: 0.2 points for a line that was found, 1 point and 2 % for a mark, half the last decimal, and the tolerance.
+
+It never stops a part. Behind a refusal it adds its sentence. On a part that is built all the same it is a mark.
+
+## The new rule: a rounded chain
+
+3 x 33.33 is 99.99, and the total says 100. None of the numbers is wrong. There is a part when
+
+- the chain has three sizes or more, all plain lengths, none for reference;
+- parts and total differ by no more than half the last decimal of each size together, and never by more than 0.1 mm. A whole number counts as exact.
+
+The part goes by the total, and the part of the chain that was rounded most follows from the others. This stands under "Assumed", and the total has a mark. Two sizes for one place that differ, however little, stay a question.
+
+## What it finds
+
+`plugin/importer/src/sane` changes one thing at a time on 33 made-up sheets (17, and 16 of them again at a quarter of the scale), the same cases each time: 1568 wrong ones and 923 right ones. It goes from the sizes and lines on, without a PDF, so what the reader itself doubts is not counted.
+
+Each cell is before / after. "Named": no part or a mark, and the wrong size is among those that are named. "Found": the same, and it is not named. "Harmless": the part is right all the same.
+
+| Wrong on purpose | Cases | Named | Found | Harmless | No mark |
+|---|---|---|---|---|---|
+| one digit | 248 | 103 / 246 | 142 / 1 | 1 / 1 | 2 / 0 |
+| a 6 for an 8 | 67 | 18 / 66 | 48 / 0 | 0 / 0 | 1 / 1 |
+| a lost point | 248 | 80 / 247 | 167 / 0 | 1 / 1 | 0 / 0 |
+| the other unit | 248 | 126 / 247 | 121 / 0 | 1 / 1 | 0 / 0 |
+| at the neighbour's line | 181 | 93 / 181 | 88 / 0 | 0 / 0 | 0 / 0 |
+| radius for diameter | 51 | 26 / 51 | 25 / 0 | 0 / 0 | 0 / 0 |
+| a wrong count | 55 | 26 / 26 | 4 / 4 | 25 / 25 | 0 / 0 |
+| two at once | 222 | 86 / 221 | 136 / 1 | 0 / 0 | 0 / 0 |
+| one missing | 248 | - | 224 / 224 | 24 / 24 | 0 / 0 |
+
+`sane.rs` alone blames only wrong sizes in 1348 cases, a right one beside the wrong one in 15 (14 of them on a sheet with only two sizes that speak, where both are named), only a right one in 2 (one sheet in both scales: two wrong sizes that agree by chance), and nobody in 339. On no right sheet it blames anybody.
+
+| Right sheets | Cases | Stopped | A new mark | Quiet |
+|---|---|---|---|---|
+| sizes rounded to 1, 2 or 3 decimals | 468 | 14 / 2 | 10 / 22 | 444 / 444 |
+| a tolerance at each size | 99 | 0 / 0 | 0 / 0 | 99 / 99 |
+| marks up to 0.1 points off | 264 | 28 / 28 | 0 / 0 | 236 / 236 |
+| one hole not to scale, and the sheet says so | 92 | 68 / 68 | 0 / 0 | 24 / 24 |
+
+## What it cannot find
+
+- **What no line can show.** The one case without a mark is a hole of 0.408 in for 0.406 in: 0.05 mm, less than the width of a line. No other size speaks of it.
+- A wrong size on a sheet whose sizes mostly do not fit, or that is not to scale.
+- A single size of a detail looks like a wrong one, and is named when there is no part for another reason.
+
+## Open for the owner
+
+1. **A sheet that says that it is not to scale.** Its part is still compared with its lines, so a size that is drawn another way on purpose stops it (68 of 92 above), as before this change. To let it through means a part that nobody has compared with the drawing. Shall it be built with a mark at each size that does not fit, or stay refused?
+2. **Marks that are 0.1 points off** stop 28 of 264 right sheets, 26 of them round parts ("no outlines that the sizes belong to"). This was so before. How exact the marks of real PDFs are has to be counted first.
+3. **The rounded chain** builds what was refused before. Is a mark enough there, and is 0.1 mm the right limit?

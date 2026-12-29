@@ -47,6 +47,8 @@ The part of a version is also the text of its release. Before a version is tagge
 - Needs SolidCraft 0.76.0 or newer.
 - An angle that the lengths of the drawing say too stops no part any more ([#148](https://github.com/mkinney/pdf2sc/issues/148)). It is compared with them: when it says something else there is no part, and the angle is named.
 - A word inside of a view that is drawn as lines, as thick as the edges, stops no part any more ([#148](https://github.com/mkinney/pdf2sc/issues/148)). It is not built, and its lines are named.
+- Names the size that is probably the wrong one when there is no part ([#301](https://github.com/mkinney/pdf2sc/issues/301)): "80 mm does not fit: its line and the chain of the others say 50 mm", with the usual slip behind it, such as a lost decimal point. In SolidCraft and on the web page. When there is a part all the same, the size has a mark. Nothing is corrected by itself.
+- Builds a part from a chain that differs from its total only by its last decimals, such as 3 x 33.33 = 100 ([#301](https://github.com/mkinney/pdf2sc/issues/301)). It goes by the total, says so under "Assumed", and marks the total. Before, there was no part.
 
 ## 0.1.0 - 2026-12-27
 

@@ -165,7 +165,12 @@ pub fn left(text: &str) -> Option<String> {
         };
         return Some(format!("{lines} beside the views: {ask} of the part?"));
     }
-    if let Some((lines, _)) = before.split_once(", in another width than its edges") {
+    // The second one is that of a sheet with one width for everything.
+    let words = [
+        ", in another width than its edges",
+        ", apart from its closed outlines",
+    ];
+    if let Some((lines, _)) = words.iter().find_map(|w| before.split_once(w)) {
         let ask = if many(lines) {
             "are they edges"
         } else {

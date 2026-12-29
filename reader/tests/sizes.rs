@@ -6,7 +6,7 @@ mod common;
 use common::drawn::{arm, leader, length, one, others_are_sure, read, round, sizes_of, two};
 use common::{text, with};
 use pdf2sc_reader::Refusal;
-use pdf2sc_reader::sizes::{About, Doubt, Kind, Sizes, State, Unit};
+use pdf2sc_reader::sizes::{About, Doubt, Kind, Note, Sizes, State, Unit};
 
 #[test]
 fn plain_lengths_are_sure_and_give_the_scale() {
@@ -335,12 +335,31 @@ fn a_page_that_takes_too_long_is_refused() {
 /// No sign is put before a text at a hole that was not read (#206).
 #[test]
 fn what_cannot_be_read_at_a_hole_stays_as_it_stands() {
-    for said in ["\\33012 C'BORE X 15 DEEP", "M12 X 1.75 X 20 DEEP"] {
+    for said in ["M12 C'BORE X 15 DEEP", "M12 X 1.75 X 20"] {
         let all = read(&leader(said, 100.0, 200.0, 12.0));
         let hole = one(&all, &said.replace("\\330", "Ø"));
         assert_eq!((hole.kind, hole.value), (Kind::Diameter, None));
         assert!(hole.others.is_empty() && !hole.sure(), "{hole:?}");
     }
+}
+
+/// Each number of a counterbore and of a thread with its depth has its place (#311).
+#[test]
+fn a_counterbore_in_words_and_a_metric_thread_have_their_depth() {
+    let all = read(&leader("\\33012 C'BORE X 15 DEEP", 100.0, 200.0, 12.0));
+    let hole = one(&all, "Ø12");
+    assert_eq!((hole.kind, hole.value), (Kind::Diameter, Some(12.0)));
+    assert_eq!(hole.words, ["counterbore"]);
+    let depth = |n: &&Note| n.about == About::Depth && n.text.contains("15");
+    assert_eq!(all.notes.iter().filter(depth).count(), 1);
+    let said = "M12 X 1.75 X 20 DEEP";
+    let all = read(&leader(said, 100.0, 200.0, 12.0));
+    let notes: Vec<_> = all
+        .notes
+        .iter()
+        .map(|n| (n.about, &n.text[..], n.count))
+        .collect();
+    assert_eq!(notes, [(About::Thread, said, 1)]);
 }
 
 /// The builder takes the depth from the text of the note (#74).

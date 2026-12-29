@@ -8,12 +8,14 @@ use super::letters::{readable, tidy, upper};
 use super::pattern::{Found, patterns};
 use super::reading::Reading;
 use super::run::Run;
-use super::value::plain;
+use super::synonyms::plain;
+use super::value;
 
 const SHOWN: usize = 120;
 
 patterns! {
-    PIECE = new(r"\d*[.,]?\d+|\p{{L}}+|[^\s\p{{L}}\d.,;:()\[\]+±\-/⁄×]");
+    /// The X of 3XR5 is a sign of its own.
+    PIECE = new(r"\d*[.,]?\d+|(?<=\d)X(?=S?[RØ])|(?<=\d )X(?=S?[RØ])|\p{{L}}+|[^\s\p{{L}}\d.,;:()\[\]+±\-/⁄×]");
     /// Said by its kind, or in words.
     KNOWN = new(r"^[XØ⌴⌵□]$");
     /// What its kind, its count and its unit say without the words: Ø for DIA, 4 x for 4 HOLES.
@@ -38,12 +40,12 @@ pub fn shown(text: &str) -> String {
 }
 
 fn pieces(text: &str) -> Vec<String> {
-    let all = PIECE.all(&upper(&tidy(&readable(text))));
+    let all = PIECE.all(&upper(&plain(&tidy(&readable(text)))));
     let mut all: Vec<String> = all.iter().map(Found::all).collect();
     all.retain(|t| !KNOWN.is(t));
     // 007 and 7.0 are one number here.
     for t in &mut all {
-        if let Some(n) = plain(t) {
+        if let Some(n) = value::plain(t) {
             *t = n.to_string();
         }
     }

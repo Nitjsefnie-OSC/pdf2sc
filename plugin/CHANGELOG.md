@@ -52,6 +52,7 @@ The part of a version is also the text of its release. Before a version is tagge
 - Needs SolidCraft 0.76.0 or newer.
 - An angle that the lengths of the drawing say too stops no part any more ([#148](https://github.com/mkinney/pdf2sc/issues/148)). It is compared with them: when it says something else there is no part, and the angle is named.
 - A word inside of a view that is drawn as lines, as thick as the edges, stops no part any more ([#148](https://github.com/mkinney/pdf2sc/issues/148)). It is not built, and its lines are named.
+- Reads more of what a text says ([#311](https://github.com/mkinney/pdf2sc/issues/311)): `C'BORE`, `CSK`, `DIAMETER`, `THROUGH` and a depth in words as their signs, and `.375 DRILL` as a hole without a question. A finish, a hardness, a torque, a coat and a weight are named as such and are no sizes. A date, a pitch that no thread has, and a tolerance as large as its size are not taken in silence any more.
 
 ## 0.1.0 - 2026-12-27
 

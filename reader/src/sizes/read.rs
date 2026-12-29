@@ -9,7 +9,7 @@ use super::assign::{Done, assign, key};
 use super::bare::bare_lines;
 use super::beside::{Texts, beside};
 use super::budget::Budget;
-use super::callouts::{callouts, is_harmless};
+use super::callouts::callouts;
 use super::depth::depths_at_lines;
 use super::doubt::Doubt;
 use super::dual_text::part_rows;
@@ -30,11 +30,13 @@ use super::reading::{Reading, Sort};
 use super::run::{Run, runs_of};
 use super::scale::{Lines, lengths_say, weigh};
 use super::second::second_units;
+use super::synonyms::says_no_more;
 use super::times::Counts;
 use super::title::title_of;
 use super::unsaid::text_of;
 use super::words::read_drawn;
 use super::words_of::conversions;
+use super::works::set_aside;
 use super::{By, Left, Note, Size, Sizes, Unit, none};
 use crate::shapes::distance;
 use crate::{Page, Refusal};
@@ -195,6 +197,7 @@ pub fn read_as(page: &Page, chosen: Option<Unit>, tried: Option<Unit>) -> Result
     let arrows = arrows_of(&ground);
     let tips: Vec<_> = arrows.all.iter().map(|a| a.tip).collect();
     let mut sheet = sheet_of(&ground, &runs, &tips);
+    set_aside(&runs, &mut sheet.others);
     let boxed = |why: &Option<Why>| matches!(why, Some(Why::Table | Why::Zone));
     if sheet.others.iter().any(boxed) {
         none::keep_balloons(&mut sheet, &tips, &runs);
@@ -334,7 +337,7 @@ pub fn read_as(page: &Page, chosen: Option<Unit>, tried: Option<Unit>) -> Result
         if page.font_missing {
             size.doubts.push(Doubt::FontMissing);
         }
-        let odd = |w: &&String| !is_harmless(w);
+        let odd = |w: &&String| !says_no_more(w);
         if size.doubts.is_empty()
             && let Some(word) = size.words.iter().find(odd)
         {

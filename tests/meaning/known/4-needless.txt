@@ -154,3 +154,8 @@ asked | inch | DECIMALS // below .XX ±.015 // below .XXX ±.006
 why: 40 and R3.2 in one row are two sizes. Each has its value, and each is marked because the other one is near.
 repair: beside.rs: no doubt between two texts that are whole sizes by themselves; their lines say which is which (slice 7).
 marked | mm | 40 // behind R3.2
+
+== Radians or a radius
+why: 0,5 rad in small letters can be an angle of 29 degrees. 0.6 rad has to ask (std-numbers.txt), and nothing in the text tells the two apart.
+repair: the line decides: at an arc it is a radius.
+marked | mm | 0,5 rad

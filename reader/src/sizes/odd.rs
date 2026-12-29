@@ -7,6 +7,7 @@ use super::doubt::Doubt;
 use super::pattern::patterns;
 use super::reading::{Reading, Sort};
 use super::value::PARTS;
+use std::f64::consts::TAU;
 use std::fmt;
 
 /// More holes than this are seldom counted by a number in brackets alone.
@@ -19,6 +20,8 @@ patterns! {
     BOTTOM = new(r"[/⁄] ?(\d+)$");
     STEEL = new(r"^1\.\d{{4}}$");
     ALONE = new(r"^\( ?(\d{{1,2}}) ?\)$");
+    /// Only in small letters: .25 RAD is a radius.
+    RADIANS = new(r"\d ?rad\b");
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -110,6 +113,10 @@ fn with_blank(number: &str) -> Option<String> {
 
 /// `whole`: the text with its brackets. `number`: only its number. `limits`: how its tolerance is written.
 pub fn look(read: &mut Reading, whole: &str, number: &str, limits: &str, unit: Option<Unit>) {
+    let turn = read.value.is_some_and(|v| v <= TAU);
+    if RADIANS.is(whole) && turn && unit != Some(Unit::Inch) {
+        read.doubt(Doubt::Odd(Odd::Radians));
+    }
     if STEEL.is(whole) && unit != Some(Unit::Inch) {
         read.doubt(Doubt::Odd(Odd::Steel));
     }

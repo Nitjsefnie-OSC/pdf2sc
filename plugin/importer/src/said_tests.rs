@@ -324,8 +324,8 @@ fn no_row_goes_on_in_the_next_one() {
     }
 }
 
-/// What is never a part of the shape has no row. What can be has one: the angle of 70° stands on the sheet, and lines that belong
-/// to nothing.
+/// What is never a part of the shape has no row. What can be has one: lines that belong to nothing, and
+/// what the sheet has in brackets, also the angle (70°), whose side is no line that belongs to nothing (#148).
 #[test]
 fn only_what_can_matter_has_a_row() {
     let [(_, items), _] = reports("");
@@ -337,10 +337,8 @@ fn only_what_can_matter_has_a_row() {
         assert!(!named, "{idle}: {rows:#?}");
     }
     let says = |row: &str| assert!(rows.iter().any(|r| r.starts_with(row)), "{row}: {rows:#?}");
-    says("The size \"70°\": ");
     says("7 lines beside the views: ");
-    says("1 line inside of the front view: ");
-    says("1.750 in, which the drawing has for reference only");
+    says("1.750 in, 70 deg, which the drawing has for reference only");
     says("Check R.25 in: how many places have it? (TYP)");
     says("Assumed: R.25 in counts for 2 equal rounds");
 }

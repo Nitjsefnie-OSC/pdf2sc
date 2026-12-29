@@ -27,6 +27,8 @@
  "*/detail": {"is": "question", "why": "No part: its views do not line up with each other. The detail is taken for a view"},
  "plate/broken": {"is": "question", "why": "No part: one length stands at no view of the part. A piece of the view is left out, so its lines are shorter than their sizes"},
  "*/broken": {"is": "question", "why": "No part: its views do not line up with each other. The two ends of the broken view are taken for two views"},
+ "*/screenshot": {"is": "question", "why": "A PNG, and the importer opens only PDF files (#275 opens pictures)"},
+ "*/scan": {"is": "question", "why": "Not opened: the page is a scan or a photo, and only a PDF that a CAD program saved can be opened so far"},
  "*/no-table": {"is": "question", "why": "The PDF does not name its letters, so no size is understood (#272 reads those that the font itself names). For some sheets the report says that the numbers are drawn as lines, which is not true (#269)"},
  "*/lines": {"is": "question", "why": "No text at the sizes: the numbers are drawn as lines, and the importer reads only text"}
 }

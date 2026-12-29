@@ -50,7 +50,13 @@ BASE = {
     # other view; a detail, so many times larger; a view that is broken. `clear`: more room for that beside a view. `strokes`: each dash is a line.
     "section": False, "hatch": (5, 9), "hatch_turn": [45, 45, 135], "cut_across": [True, False], "detail": None, "broken": False,
     "break": ["wave", "zigzag"], "clear": 0, "strokes": False,
+    # Is the sheet a picture (raster.py)? "screen": a clean screenshot; "grey", "two": a scan in grey, or in black and white only. `tilt`: how it lay on
+    # the glass, in degrees; `pull`: how much longer the scan is than the sheet; `soft`: over how many dots an edge fades.
+    "picture": None, "dpi": 150, "tilt": (-1.1, 1.1), "pull": (-0.004, 0.004), "soft": (1.2, 2.0),
 }
+
+# What a sheet needs that becomes a picture: raster.py paints lines and shapes, no text and no dashes of the PDF.
+PAINTED = {"letters": ["filled", "filled", "lines"], "hand": [None, None, None, 0.5], "pen": (0.09, 0.13), "strokes": True}
 
 STYLES = {
     "tidy": {"about": "nothing but the views, their sizes, a frame and a title block that names all"},
@@ -73,14 +79,22 @@ STYLES = {
                 "lift": (36, 46), "over": (3, 5)},
     "detail": {"about": "a small place stands beside the views again, larger, and only there with its size", "detail": [2, 2, 4]},
     "broken": {"about": "a piece of a long view is left out, so that some sizes are longer than their lines", "broken": True},
+    "screenshot": {"about": "a clean picture of the screen, a PNG and no PDF", "picture": "screen", "dpi": [110, 130, 150, 200], **PAINTED},
+    "scan": {"about": "a rough scan of the same sheet as in screenshot: a PDF that holds only a picture, turned a little, with noise and dust", "same": "screenshot",
+             "picture": ["grey", "grey", "two"], "dpi": [150, 150, 200, 200], **PAINTED},
 }
+
+
+def sheet_name(part, style, seed):
+    """What the luck of a sheet begins with. Two styles that show the same sheet have the same one."""
+    return f"{part}/{STYLES[style].get('same', style)}/{seed}"
 
 
 def looks(style, luck):
     """What a sheet of this style looks like, with the luck of its seed."""
     said = {**BASE, **STYLES[style]}
     # A colour, a triple, is no range; and all is taken in one order, so that a new entry at the end changes nothing before it.
-    look = {name: luck.take(said[name]) for name in said if name != "about"}
+    look = {name: luck.take(said[name]) for name in said if name not in ("about", "same")}
     look["thin"] = max(0.35, look["thick"] * look["thin_share"])
     # The rules of drawing ask for room for the number between two lines.
     look["step"] = max(look["step"], 1.9 * look["size"])

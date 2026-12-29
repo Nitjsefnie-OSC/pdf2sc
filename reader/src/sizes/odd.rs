@@ -91,4 +91,7 @@ pub fn look(read: &mut Reading, whole: &str, number: &str, limits: &str, unit: O
     if (large && read.sort != Sort::Angle && !limits.is_empty()) || NO_POINT.is(limits) {
         read.doubt(Doubt::Odd(Odd::Point(limits.trim().into())));
     }
+    if read.reference && read.tolerance.is_some() {
+        read.doubt(Doubt::Odd(Odd::Tolerated));
+    }
 }

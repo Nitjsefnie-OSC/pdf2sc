@@ -40,7 +40,7 @@ pub struct Chosen {
     pub(super) shapes: Vec<Heap>,
     pub(super) page: [f64; 4],
     /// The width of a line does not say what is an edge (one_width.rs).
-    one_width: bool,
+    pub(super) one_width: bool,
 }
 
 /// Where the sizes and the notes about threads are marked, before it is asked whether they can be used.
@@ -340,16 +340,7 @@ impl Chosen {
 
     /// A refusal because of the views says which ones are on the sheet. With several parts on it nothing else is worth
     /// saying before the person has chosen one.
-    pub fn question(&self, why: Stop) -> Stop {
-        let why = self.with_views(why);
-        if self.one_width {
-            one_width::told(why)
-        } else {
-            why
-        }
-    }
-
-    fn with_views(&self, why: Stop) -> Stop {
+    pub(super) fn with_views(&self, why: Stop) -> Stop {
         let about_sheet = [
             NO_PROJECTION,
             "a drawing without a unit",

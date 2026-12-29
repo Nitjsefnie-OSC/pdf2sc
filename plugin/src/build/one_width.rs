@@ -8,7 +8,7 @@ use super::heaps::{Heap, heaps, line_up};
 use super::over::{drawn_for, goes_on};
 use super::page::{Arc, Bounds, Group, Line, MOST, TOO_MANY};
 use super::places::NO_SIZE;
-use super::views::{NO_LINE_UP, SMALL_SHAPE};
+use super::views::{Chosen, NO_LINE_UP, SMALL_SHAPE};
 use super::{Given, Stop};
 use crate::file::Kind;
 
@@ -16,8 +16,16 @@ use crate::file::Kind;
 /// of another sheet. What is inside of a view and belongs to no size is named, and a view among them is a question.
 pub const LOOSE: f64 = -1.0;
 
+impl Chosen {
+    /// A refusal with what the sheet itself has to do with it.
+    pub fn question(&self, why: Stop) -> Stop {
+        let why = self.with_views(why);
+        if self.one_width { told(why) } else { why }
+    }
+}
+
 /// A refusal because of the views, or of an edge that nothing explains, says what makes them hard to find on such a sheet.
-pub fn told(why: Stop) -> Stop {
+fn told(why: Stop) -> Stop {
     let of_edges = [
         NO_LINE_UP,
         SMALL_SHAPE,

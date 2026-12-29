@@ -4,6 +4,7 @@
 use super::Size;
 use super::doubt::Doubt;
 use super::geometry::box_of;
+use crate::Page;
 use crate::scan::Doubtful;
 
 /// So many signs of one text are named.
@@ -41,6 +42,15 @@ pub fn is_loose(points: usize, text: &str) -> bool {
         && text
             .chars()
             .all(|c| c.is_ascii_digit() || " .,-".contains(c))
+}
+
+/// Each size that was read from a picture says so, behind its other doubts.
+pub fn from_picture(sizes: &mut [Size], page: &Page) {
+    if page.scanned.is_some() {
+        for size in sizes {
+            size.doubts.push(Doubt::Picture);
+        }
+    }
 }
 
 #[cfg(test)]

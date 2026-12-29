@@ -2,7 +2,7 @@
 
 **Status:** proposed in the pull request that adds this file; it holds when that is merged.
 
-**Chosen:** the importer opens PNG, JPEG and WebP. Lines, circles, arrows and numbers are found in Rust (`reader/src/scan`), and go to the same rules and the same builder as those of a PDF. The numbers are read by a small net of our own that knows 68 signs.
+**Chosen:** the importer opens PNG, JPEG and WebP. Lines, circles, arrows and numbers are found in Rust (`reader/src/scan`), and go to the same rules and the same builder as those of a PDF. The numbers are read by a small net of our own that knows 79 signs.
 
 **Why now:** the first person who tried the plugin has only pictures of clean drawings, and was told that they are "damaged".
 

@@ -5,7 +5,7 @@
 use super::angles::fans_of;
 use super::areas::{Sheet, Why, sheet_of};
 use super::arrows::{Arrows, arrows_of};
-use super::assign::{Done, assign};
+use super::assign::{Done, assign, key};
 use super::bare::bare_lines;
 use super::beside::{Texts, beside};
 use super::budget::Budget;
@@ -16,13 +16,13 @@ use super::finish::{Whole, count_circles, finish, is_stray};
 use super::general::general_of;
 use super::geometry::{middle, round};
 use super::ground::Ground;
-use super::join::{Candidates, Drawn, Item, Leader, candidates};
+use super::join::{Candidate, Candidates, Drawn, Item, Leader, candidates};
 use super::leaders::{circle_at, circles_of, leaders_of};
 use super::letters::{strange, tidy, upper};
 use super::notes::in_lists;
 use super::own::of_sheet;
 use super::pairs::pairs_of;
-use super::pictured::{is_loose, unclear};
+use super::pictured::{from_picture, is_loose, unclear};
 use super::places::{Placed, at_lines, in_views, place};
 use super::reading::{Reading, Sort};
 use super::run::{Run, runs_of};
@@ -89,8 +89,10 @@ struct Joined {
     lines: Option<Lines>,
 }
 
+/// `crowded`: the sizes among the lines of a crowded view, by their text. The others find their lines and the scale first.
 fn join(
     mut items: Vec<Item>,
+    crowded: &HashSet<usize>,
     runs: &[Run],
     sheet: &mut Sheet,
     drawn: &Drawn,
@@ -102,6 +104,8 @@ fn join(
         .map(|i| &runs[i])
         .collect();
     let Candidates { list, head } = candidates(&items, Some(&notes), drawn, ground);
+    let is_late = |c: &Candidate| crowded.contains(&items[c.item].id);
+    let (late, list): (Vec<_>, Vec<_>) = list.into_iter().partition(is_late);
     let mut done = assign(&items, &list, drawn, None, &[]);
     let mut lines = lengths_say(&items, &done, drawn);
     if let Some(first) = lines {
@@ -109,13 +113,11 @@ fn join(
         lines = lengths_say(&items, &done, drawn).or(lines);
     }
     let per_point = lines.map(|l| l.per_point);
+    let before: Vec<_> = done.values().map(|got| key(drawn, &got.place)).collect();
+    done.extend(assign(&items, &late, drawn, per_point, &before));
     for (item, got) in at_lines(runs, sheet, unit, drawn, ground, &done, per_point) {
         sheet.others[item.id] = None;
         done.insert(items.len(), got);
-        items.push(item);
-    }
-    for item in in_views(runs, sheet, unit, drawn) {
-        sheet.others[item.id] = None;
         items.push(item);
     }
     depths_at_lines(&mut items, unit, drawn, ground, &mut done, per_point);
@@ -241,12 +243,17 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         both,
     } = named(&runs, &sheet.others, &ground);
     let unit = chosen.or(by.map(|n| n.0));
+    let crowded = in_views(&runs, &mut sheet, unit, &arrows);
     callouts(&mut runs, &mut sheet.others, &ground, unit);
     let drawn = drawn_of(&ground, arrows, &runs, &sheet);
     // The texts of the sheet come first, then those without a size, then loose numbers: in a crowd, the first ones find room in
     // the name of a size.
     let is_of_sheet: Vec<bool> = sheet.others.iter().map(Option::is_some).collect();
     let mut items = take(&runs, &sheet.others, unit);
+    for item in items.iter_mut().filter(|i| crowded.contains(&i.id)) {
+        item.main
+            .doubt(Doubt::Where("among many lines, as in a table"));
+    }
     let taken: HashSet<usize> = items.iter().map(|i| i.id).collect();
     for (i, r) in runs.iter().enumerate() {
         if sheet.others[i].is_none() && !taken.contains(&i) {
@@ -274,7 +281,7 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         done,
         head,
         lines,
-    } = join(items, &runs, &mut sheet, &drawn, &ground, unit);
+    } = join(items, &crowded, &runs, &mut sheet, &drawn, &ground, unit);
     let bare = bare_lines(&runs, &items, &drawn, &ground, &done);
     let per_point = lines.map(|l| l.per_point);
     let Placed { mut items, got } = place(items, &done, &head, &mut sheet);
@@ -344,15 +351,13 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         {
             size.doubts.push(Doubt::Among(word.clone()));
         }
-        if page.scanned.is_some() {
-            size.doubts.push(Doubt::Picture);
-        }
         sizes.push(size);
         at.push(round_at);
     }
     for i in loose {
         sheet.others[i] = Some(Why::Note);
     }
+    from_picture(&mut sizes, page);
     count_circles(&mut sizes, &at, &drawn.circles);
     order(&mut sizes);
     let general = general_of(&runs, &sheet.others, &units, &sizes, &notes);

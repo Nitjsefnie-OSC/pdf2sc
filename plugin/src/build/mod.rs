@@ -82,6 +82,7 @@ mod side_drill;
 pub mod side_holes;
 mod side_walls;
 pub mod sides;
+pub mod slots;
 pub mod speaks;
 pub mod steps;
 pub mod strokes;

@@ -74,6 +74,7 @@ pub fn prism<'a>(
         for round in all.iter().filter(|r| !r.arc.whole()) {
             solver.touch(v, round);
         }
+        solver.slot_tips(v);
     }
     solver.solve()?;
     let bent = solver.bent(open, &mut rounds)?;

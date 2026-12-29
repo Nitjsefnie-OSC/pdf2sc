@@ -276,6 +276,7 @@ pub fn read_in(
     }
     let guesses = Guesses {
         of_the_sheet: !about.is_empty() || taken.told.is_some(),
+        unit: taken.is_guess.then(|| unit::word(taken.unit)),
         ..Guesses::default()
     };
     let per_point = scale.per_point.or(scale.per_words).filter(|p| *p > 0.0);
@@ -338,10 +339,6 @@ pub fn read_in(
         .extend(no_scale_in_two(&places.collect::<Vec<_>>()));
     file.unread = Some(sizes.bare.clone());
     (file.unusable, file.counted) = (list.unusable, list.counted);
-    let guesses = Guesses {
-        unit: taken.is_guess.then(|| unit::word(taken.unit)),
-        ..Guesses::default()
-    };
     Ok(Read {
         file,
         doubts: list.doubts,

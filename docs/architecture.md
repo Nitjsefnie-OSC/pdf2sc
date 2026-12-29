@@ -44,7 +44,7 @@ Between See and Read stands a text with its place, what else its letters can be,
 | 11 Check [#319](https://github.com/mkinney/pdf2sc/issues/319) | Does the part, drawn again, show the sheet? | the steps that build the part, the page (1) | it fits, or what does not | `plugin/src/build/`, `plugin/importer/src/` | `slices/11-check/` |
 | 12 Report and design [#320](https://github.com/mkinney/pdf2sc/issues/320) | What does the person hear, and what does SolidCraft get? | all doubts, the steps that build the part | the report, and the design with its named sizes | `plugin/importer/src/` | `slices/12-report/` |
 
-[slices/today.txt](../slices/today.txt) says for each file which slice it belongs to today. The files that it calls `road` lead through all slices and belong to none.
+[slices/today.txt](../slices/today.txt) says for nearly each file which slice it belongs to today. The files that it calls `road` lead through all slices and belong to none.
 
 ## The three ideas
 

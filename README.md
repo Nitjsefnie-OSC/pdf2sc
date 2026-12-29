@@ -17,7 +17,7 @@
 4. It compares the finished part with your drawing.
 5. Where it is not sure, it is meant to put a mark at the size or to ask you, never to guess in silence.
 
-It works by fixed rules, and needs no AI service. We are dividing the program into thirteen small steps, so that each can be tested and repaired alone: [the steps, and which of this is only planned](docs/architecture.md).
+It works by fixed rules, and needs no AI service. We are dividing the program into thirteen small steps, so that each can be tested and repaired alone: [the steps, and which of this is only planned](docs/architecture.md). Today, for example, the views are still found last, with the help of the sizes.
 
 ## Works today
 
@@ -27,7 +27,7 @@ It works by fixed rules, and needs no AI service. We are dividing the program in
 - **Named sizes in SolidCraft.** Each confirmed size can become a parameter such as `plate_length`.
 - **Building simple plates, brackets and turned parts** from a CAD PDF. With the plugin 0.1.0 all 42 parts of our own test came out the same as the original. With the version after it, which is not released, it is [40 of the 42](docs/results.md#what-the-questions-cost): the other two, plain plates in two views, are a question.
 - **Building one flat part from a clean picture**, such as a screenshot: straight edges and round holes that go through. You look at each size and type the thickness ([how](docs/web-page.md#a-picture-of-a-flat-part)). It was tried only on pictures that our own tests paint. **The plugin 0.1.0 cannot do this yet:** it needs the version after it, which is not released.
-- **Opening a PDF in SolidCraft itself**, without the web page: drop it on the window, and a simple part comes in a new design. When something is missing, it builds with as few guesses as it can. The name of the design then begins with `CHECK:`, and each guessed size says "check this" ([how](docs/plugin.md#the-importer-a-pdf-opens-in-solidcraft)). **This is in no release yet.**
+- **Opening a PDF in SolidCraft itself**, without the web page: drop it on the window, and a simple part comes in a new design. When something is missing, it builds where it can, with as few guesses as possible. The name of the design then begins with `CHECK:`, and each guessed size says "check this" ([how](docs/plugin.md#the-importer-a-pdf-opens-in-solidcraft)). **This is in no release yet.**
 
 ## Does not work yet
 
@@ -41,7 +41,7 @@ It works by fixed rules, and needs no AI service. We are dividing the program in
 - **A file with several sheets as several parts** ([#37](https://github.com/mkinney/pdf2sc/issues/37)).
 - **A full test in SolidCraft's window.** The tests that run with each change use the command line. A few drawings were opened by hand in the window: [what was tried there, and what not](docs/plugin.md#not-tested).
 
-When the plugin does not understand a drawing, it is meant to say why and build nothing. Only a PDF that you open in SolidCraft itself is built with marked guesses, where that is possible. [All numbers, and what may still go wrong](docs/results.md).
+When the plugin does not understand a drawing, it is meant to say why and build nothing. Two ways can give a part with guesses in it: a PDF that you open in SolidCraft itself, and the SolidCraft file that the web page saves. The page asks about more of them first. In both, each guess is meant to be marked "check this" ([what the page takes without asking](docs/decisions/189-page-saves-sc.md#what-is-accepted-without-a-persons-look)): look for these marks in the parameters. [All numbers, and what may still go wrong](docs/results.md).
 
 ## How you can help
 

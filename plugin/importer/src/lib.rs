@@ -81,6 +81,7 @@ use compare::{Host, compare};
 use design::{FIRST, More, design};
 use features::written;
 use part::Why;
+use pdf2sc_plugin::build::known::Open;
 use pdf2sc_reader::sizes::{Aside, Unit};
 use pdf2sc_reader::{Drawing, Page, Refusal};
 use report::Report;
@@ -191,6 +192,7 @@ pub fn open(
     want: Want,
     host: &mut dyn Host,
 ) -> Result<Opened, Refusal> {
+    let _known = Open::new();
     let sha256 = sha256::sha256(&bytes);
     let drawing = Drawing::open(bytes)?;
     let (page, turn) = drawing.read_upright(0)?;

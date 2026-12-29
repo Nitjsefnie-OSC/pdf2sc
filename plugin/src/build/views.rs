@@ -2,10 +2,11 @@
 //! picture of the part, seen aslant, is left out by itself. What is left out is named, with its sizes.
 //! Provenance: original code; plane geometry.
 
+use super::by_kind::groups;
 use super::chamfers::note;
 use super::drawn_holes::with_holes;
 use super::frame::{place, without_frame};
-use super::given::{Turn, groups};
+use super::given::Turn;
 use super::heaps::{Heap, heaps, line_up, numbered};
 use super::one_width;
 use super::page::{Arc, Group, Line, MOST, P, bounds, dist, near, outlines};

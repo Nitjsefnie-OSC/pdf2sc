@@ -1,23 +1,20 @@
-//! What the planner starts from: the lines of the page by their kind, and the sizes that a part may be built from.
+//! What the planner starts from: the page as it is turned, and the sizes that a part may be built from.
 //! Provenance: original code; the fields are those of docs/format.md.
 
 use super::all_through::{Note as AllThrough, is_meant, note as all_through};
 use super::angles::Angles;
 use super::counts::counts;
-use super::dashes::put_together;
 use super::deep::depth_of;
 use super::flat::{is_thickness, slack};
 use super::num::plain;
 use super::own::{Own, fit};
-use super::page::{Arc, Group, P, dist};
+use super::page::{P, dist};
 use super::speaks::says_not_through;
-use super::strokes::whole_rounds;
 use super::thread_depth::with_depth;
 use super::threads::{COUNTS, Thread, thread};
-use super::twice::once;
 use super::{Depth, Given, Res, stop};
 use crate::assume::{AS_DRAWN, is_measured};
-use crate::file::{About, Dash, Dimension, Drawing, File, Kind, Unit};
+use crate::file::{About, Dimension, Drawing, File, Kind, Unit};
 use crate::general::Role;
 use crate::holds::{Whole, its_fit, role, whole};
 use crate::measure::tidy;
@@ -155,44 +152,6 @@ impl Turn {
             p[1] * self.cos - p[0] * self.sin,
         ]
     }
-}
-
-/// The lines of the page as it is turned. Lines of one kind are one group, however the file has them: what the
-/// outlines are is found by their kind, and nothing of that kind may get lost. A round in pieces is put together.
-pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
-    let mut out: Vec<Group> = Vec::new();
-    for l in drawing.lines.iter().flatten() {
-        let (dash, chain) = (l.dash != Dash::None, l.dash == Dash::Chain);
-        let same = |g: &Group| (g.width, g.dash, g.chain) == (l.width, dash, chain);
-        let i = out.iter().position(same).unwrap_or_else(|| {
-            out.push(Group {
-                width: l.width,
-                dash,
-                chain,
-                lines: Vec::new(),
-                arcs: Vec::new(),
-            });
-            out.len() - 1
-        });
-        let group = &mut out[i];
-        let line = |&[x, y, u, v]: &[f64; 4]| (turn.at([x, y]), turn.at([u, v]));
-        group.lines.extend(l.lines.iter().map(line));
-        for &[x, y, radius, from, sweep] in &l.arcs {
-            group.arcs.push(Arc {
-                centre: turn.at([x, y]),
-                radius,
-                from: from + turn.by,
-                sweep,
-                id: group.arcs.len(),
-                other: None,
-            });
-        }
-    }
-    // A dash that is drawn twice touches its double, and no gap would be found.
-    out.iter_mut().for_each(once);
-    put_together(&mut out);
-    out.iter_mut().for_each(whole_rounds);
-    out
 }
 
 /// A note about a thread, before it is known whether it is one of a hole that the builder needs.

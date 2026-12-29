@@ -63,11 +63,11 @@ pub struct Tolerance {
     pub lower: f64,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct File {
     #[serde(rename = "format")]
-    _format: String,
+    pub _format: String,
     pub version: f64,
     pub drawing: Drawing,
     pub dimensions: Vec<Dimension>,
@@ -96,7 +96,7 @@ pub struct File {
     pub unusable: Vec<Unusable>,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Drawing {
     pub sha256: String,
@@ -147,7 +147,7 @@ pub enum Dash {
 }
 
 /// The lines of one kind.
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct LineKind {
     pub width: f64,
@@ -156,7 +156,7 @@ pub struct LineKind {
     pub arcs: Vec<[f64; 5]>,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum DrawingKind {
     Pdf,
@@ -176,7 +176,7 @@ pub enum PageUnit {
     Px,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Page {
     pub number: f64,
@@ -186,7 +186,7 @@ pub struct Page {
     pub unit: PageUnit,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Scale {
     pub from: [f64; 2],
@@ -195,7 +195,7 @@ pub struct Scale {
     pub text: String,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct TitleBlock {
     #[serde(deserialize_with = "given")]
@@ -210,7 +210,7 @@ pub struct TitleBlock {
     pub scale: Option<String>,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum ViewKind {
     Front,
@@ -224,14 +224,14 @@ pub enum ViewKind {
     Other,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum Along {
     Horizontal,
     Vertical,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct View {
     pub id: String,
@@ -244,7 +244,7 @@ pub struct View {
     pub lines_up_with: Vec<LinesUp>,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct LinesUp {
     pub view: String,
@@ -269,7 +269,7 @@ pub enum Who {
     Reader,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct ReadBy {
     pub who: Who,
@@ -277,7 +277,7 @@ pub struct ReadBy {
     pub name: Option<String>,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct First {
     #[serde(deserialize_with = "given")]
@@ -286,7 +286,7 @@ pub struct First {
     pub value: Option<f64>,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Dimension {
     pub id: String,

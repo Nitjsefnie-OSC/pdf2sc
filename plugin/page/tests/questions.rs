@@ -4,7 +4,7 @@
 #[path = "../../tests/common/mod.rs"]
 mod common;
 
-use common::sheet::{Drawing, angle, plate_among_views};
+use common::sheet::{Drawing, angle, plate_among_views, round_corner, step_in_lines};
 use common::{set, size};
 use pdf2sc_page::make::look;
 use serde_json::{Value, json};
@@ -112,4 +112,15 @@ fn a_line_that_does_not_fit_is_named_and_lit_up() {
     is(&said(&file, &other), "ask", "line");
     let no = json!({"not_despite": true});
     is(&said(&file, &no), "cannot", "cannot");
+}
+
+/// The same two sheets as in the importer's tests: both go by plugin/src/first.rs.
+#[test]
+fn a_plate_that_would_lose_something_is_not_asked_about_first() {
+    let mut file = step_in_lines().file();
+    file["drawing"]["projection"] = Value::Null;
+    is(&said(&file, &json!({})), "ask", "projection");
+    let asks = said(&round_corner().file(), &json!({}));
+    is(&asks, "ask", "lengths");
+    assert_eq!(asks["items"][0]["text"], "8");
 }

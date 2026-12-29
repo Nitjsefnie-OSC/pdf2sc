@@ -1,16 +1,15 @@
 //! The questions that a person new to CAD can answer when the sizes alone make no part (#201): whether it is one flat plate, all
 //! missing lengths in one list, and one line that does not fit the others. What is asked about is lit up in the drawing: `points`
 //! are the ends of its lines, two for each.
-//! Provenance: original code. When a yes makes a part, only the plugin's rules say (plate.rs, measured.rs, build/look_odd.rs).
+//! Provenance: original code. When a yes makes a part, and which one comes first, only the plugin's rules
+//! say (first.rs, plate.rs, measured.rs, build/look_odd.rs).
 
-use pdf2sc_plugin::answers::{has_thickness, thick};
-use pdf2sc_plugin::assume::{Taken, take_all, undo};
-use pdf2sc_plugin::build::Stop;
+use pdf2sc_plugin::answers::has_thickness;
+use pdf2sc_plugin::assume::Taken;
 use pdf2sc_plugin::build::given::Turn;
 use pdf2sc_plugin::build::page::{Line, P};
-use pdf2sc_plugin::file::{Dimension, File, Kind};
-use pdf2sc_plugin::measured::measure;
-use pdf2sc_plugin::plate::plate_of;
+use pdf2sc_plugin::file::{Dimension, File};
+use pdf2sc_plugin::plate::Plate;
 use serde_json::{Value, json};
 
 /// The question in the shape that the page knows; `choices` as in make.rs.
@@ -31,43 +30,8 @@ pub fn on_the_file(file: &File, points: &[P]) -> Vec<P> {
     points.iter().map(back).collect()
 }
 
-/// Whether the thickness alone makes a part of the one view. Then nobody has to know what goes through.
-pub fn thickness_is_enough(file: &mut File, middle: bool) -> bool {
-    let factor = file.drawing.unit.map_or(1.0, |u| u.factor());
-    let lengths = file.dimensions.iter().filter(|d| d.kind != Kind::Angle);
-    let largest = lengths.filter_map(|d| d.value).fold(1.0, f64::max) * factor;
-    thick(file, largest);
-    let (taken, stop) = take_all(file, middle);
-    undo(file, taken);
-    file.dimensions.pop();
-    stop.is_none()
-}
-
-/// How much has to speak for a plate before it is asked about.
-#[derive(Clone, Copy, PartialEq)]
-pub enum Least {
-    /// All other views show its edge, and a yes makes the part.
-    Edges,
-    /// A yes makes the part.
-    Part,
-    /// With a yes the lines show all that is still missing.
-    Lines,
-}
-
-/// Whether the sizes make a part when all that is missing is measured.
-pub fn can_be_measured(file: &mut File, middle: bool) -> bool {
-    let first = file.dimensions.len();
-    let can = measure(file, middle).is_ok();
-    file.dimensions.truncate(first);
-    can
-}
-
 /// "Is this one flat plate?"
-pub fn plate(file: &mut File, middle: bool, least: Least) -> Option<Value> {
-    let plate = plate_of(file, middle)?;
-    if least != Least::Lines && !plate.whole || least == Least::Edges && !plate.edges_only {
-        return None;
-    }
+pub fn plate(file: &File, plate: &Plate) -> Value {
     let known = has_thickness(file);
     let mut text = "Is this one flat plate, cut right through?".to_string();
     if !known {
@@ -97,19 +61,12 @@ pub fn plate(file: &mut File, middle: bool, least: Least) -> Option<Value> {
         [x0, y0],
     ];
     out["points"] = json!(on_the_file(file, &ends));
-    Some(out)
+    out
 }
 
-/// All sizes that no text gives and the lines show, in one list. None when they make no part, or when one length alone is
-/// missing: that one the person types.
-pub fn lengths(file: &mut File, middle: bool, why: &Stop) -> Option<Value> {
-    let first = file.dimensions.len();
-    let taken = measure(file, middle).ok()?;
+/// All sizes that no text gives and the lines show, in one list.
+pub fn lengths(new: &[Dimension], taken: &[Taken]) -> Value {
     let many = taken.len();
-    let new = file.dimensions.split_off(first);
-    if many < 2 && why.gap.is_some() {
-        return None;
-    }
     let text = if many == 1 {
         "The page found no number for 1 size, and the lines of the drawing show it. Take it?".into()
     } else {
@@ -124,8 +81,8 @@ pub fn lengths(file: &mut File, middle: bool, why: &Stop) -> Option<Value> {
     out["points"] = json!(ends.collect::<Vec<_>>());
     // `whole` goes into the mark of the size: what the lines measure, and what was taken for it.
     let item = |(d, t): (&Dimension, &Taken)| json!({"kind": d.kind, "text": d.text, "value": d.value, "points": d.points, "whole": t.whole});
-    out["items"] = json!(new.iter().zip(&taken).map(item).collect::<Vec<_>>());
-    Some(out)
+    out["items"] = json!(new.iter().zip(taken).map(item).collect::<Vec<_>>());
+    out
 }
 
 /// "Build it all the same?" `about`: which line it is, and what the others show there.

@@ -3,15 +3,21 @@
 //! Provenance: original code; which words are about the shape, `reader/src/sizes/speaks.rs` says.
 
 use pdf2sc_plugin::short;
-use pdf2sc_reader::sizes::{Aside, IN_TABLE, Topic, asks_for_shape, speaks_of_shape};
+use pdf2sc_reader::sizes::{
+    Aside, IN_TABLE, Topic, asks_for_shape, asks_in_title, speaks_of_shape,
+};
 
 /// Letters of that row: a small window shows them too.
 const SHORT: usize = 60;
 /// Letters of the texts behind their row: with the words around them they stay under those of one row (points.rs).
 const TEXTS: usize = 700;
 
-fn is_of_the_shape(text: &str) -> bool {
-    speaks_of_shape(text) || asks_for_shape(text)
+/// In a title block FORM and BLANK are labels.
+fn asks(topic: Topic, text: &str) -> bool {
+    match topic {
+        Topic::TitleBlock => asks_in_title(text),
+        _ => asks_for_shape(text),
+    }
 }
 
 /// A number, but not only that of the note itself (2. PAINT GRAY). No word in it is known, so it can be a size of anything.
@@ -25,9 +31,9 @@ fn has_a_number(text: &str) -> bool {
 }
 
 /// What is named first: a text about the shape, then one that can be.
-fn turn(text: &str) -> u8 {
+fn turn(topic: Topic, text: &str) -> u8 {
     match text {
-        t if is_of_the_shape(t) => 0,
+        t if speaks_of_shape(t) || asks(topic, t) => 0,
         t if has_a_number(t) => 1,
         _ => 2,
     }
@@ -40,19 +46,19 @@ pub fn asks_for_more(asides: &[Aside], left: &[String], noted: Option<&str>) -> 
     let is_text = |a: &&Aside| matches!(a.topic, Topic::Notes | Topic::TitleBlock | Topic::Marks);
     let loose = asides.iter().filter(is_text).flat_map(|a| {
         let counts = |e: &&[String; 2]| a.topic != Topic::Marks || e[1] == IN_TABLE;
-        a.each.iter().filter(counts).map(|e| e[0].as_str())
+        let texts = a.each.iter().filter(counts);
+        texts.map(|e| (a.topic, e[0].as_str()))
     });
+    let mut loose = loose.filter(|(_, t)| noted != Some(t));
     // The note "M6", or "CSK" beside a hole.
-    let left = left.iter().map(String::as_str);
-    let mut all = loose.filter(|t| noted != Some(t)).chain(left);
-    all.any(asks_for_shape)
+    loose.any(|(topic, t)| asks(topic, t)) || left.iter().any(|t| asks_for_shape(t))
 }
 
 /// The notes, the marks and the texts of the title block that are in no size: one row for all, and all of them behind it. The row says
 /// how many can be about the shape, and these come first. When none has a word about it, those with a number do.
 pub fn only_texts(asides: &[Aside]) -> Option<[String; 2]> {
     let of = |topic: Topic| asides.iter().filter(move |a| a.topic == topic);
-    let mut all: Vec<(&str, String)> = Vec::new();
+    let mut all: Vec<(&str, String, u8)> = Vec::new();
     for (topic, place) in [
         (Topic::Notes, ""),
         (Topic::TitleBlock, " in the title block"),
@@ -63,12 +69,12 @@ pub fn only_texts(asides: &[Aside]) -> Option<[String; 2]> {
                 Topic::Marks => format!(" {why}"),
                 _ => place.into(),
             };
-            all.push((text, format!("\"{text}\"{why}")));
+            all.push((text, format!("\"{text}\"{why}"), turn(topic, text)));
         }
     }
-    all.sort_by_key(|(text, _)| turn(text));
-    let (one, _) = all.first()?;
-    let many = |its: u8| all.iter().filter(|(t, _)| turn(t) == its).count();
+    all.sort_by_key(|its| its.2);
+    let (one, ..) = all.first()?;
+    let many = |its: u8| all.iter().filter(|t| t.2 == its).count();
     let (of_the_shape, numbers) = (many(0), many(1));
     let (row, bare) = match (all.len(), of_the_shape) {
         (1, _) => (
@@ -116,9 +122,9 @@ pub fn only_texts(asides: &[Aside]) -> Option<[String; 2]> {
 }
 
 /// The texts, as many as one row of the report has room for behind it, and how many more there are.
-fn listed(all: &[(&str, String)]) -> String {
+fn listed(all: &[(&str, String, u8)]) -> String {
     let mut out = String::new();
-    for (i, (_, text)) in all.iter().enumerate() {
+    for (i, (_, text, _)) in all.iter().enumerate() {
         let text = short(text, TEXTS);
         if out.chars().count() + text.chars().count() > TEXTS {
             return format!("{out}, and {} more on the sheet", all.len() - i);

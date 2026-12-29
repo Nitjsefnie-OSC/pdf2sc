@@ -26,3 +26,14 @@ Only the first page of a file is read ([168](168-pdf-to-part.md)). That stays.
 6. *Room and time.* The limits for texts, lines and time hold for one page.
 
 A first step that needs none of this: read each page alone, and name in the row what it is ("page 2: 1 view, 5 sizes").
+
+## 2. Words that say that the sheet is flat and the part is not
+
+`FOLD`, `ROLL`, `FORM`, `FLAT PATTERN`, `DEVELOPED`, `BLANK` and `RAD` ask for a shape, as `BEND` did already ([speaks.rs](../../reader/src/sizes/speaks.rs)). The flat plate is built as before, the last row says that the text can be about the shape, and the name gets `CHECK: `.
+
+- `FLAT PATTERN` and `DEVELOPED` count in the name of the part too: `TITLE: BRACKET, FLAT PATTERN` is said, and marks the part without any other word.
+- These ask nothing: `FORMED IN ONE PIECE`, `ROLLED STEEL`, `COLD ROLLED`, `HOT ROLLED`, `ROLL PIN`, `ROLLING DIRECTION`, `DEVELOPED BY` somebody, `BREAK SHARP EDGES .015 RAD MAX`.
+- `FORM` and `BLANK` alone ask nothing in a title block, where they are a label or an empty field. Nor do `FORM APPROVED`, `FORM 2579` and `LEFT BLANK` anywhere.
+- `THREAD ROLLING`, alone or with `PERMITTED` and the like, is a process and asks nothing any more. `THREAD ROLLING BOTH ENDS` asks for a thread, as before.
+
+**What can go wrong.** A folded part that is drawn as it is when it is finished, with a note such as `FOLD UP 90`, gets a mark for nothing. That is the same as with `BEND`.

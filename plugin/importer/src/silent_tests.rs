@@ -64,6 +64,31 @@ fn a_second_page_is_named_and_marks_the_part() {
     assert!(rows[0][1].contains("What the others show is not in the part"));
 }
 
+/// The sheet can show the flat piece, before it is folded.
+#[test]
+fn a_fold_marks_the_part_and_a_material_does_not() {
+    for words in [
+        "FOLD LINE",
+        "FOLD UP 90",
+        "ROLL TO 150 RAD",
+        "FLAT PATTERN",
+        "TITLE: BRACKET, FLAT PATTERN",
+    ] {
+        let (is, rows) = with(words);
+        let row = format!("Not in the part: the text \"{words}\"");
+        assert!(is && rows.iter().any(|r| r[0] == row), "{words}: {rows:#?}");
+    }
+    for words in [
+        "FORMED IN ONE PIECE",
+        "COLD ROLLED STEEL",
+        "ROLL PIN",
+        "THREAD ROLLING",
+    ] {
+        let (is, rows) = with(words);
+        assert!(!is, "{words}: {rows:#?}");
+    }
+}
+
 #[test]
 fn a_sheet_that_says_there_are_more_is_marked() {
     let (is, rows) = with("SHEET 1 OF 2");

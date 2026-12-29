@@ -71,6 +71,21 @@ function isIn(a, b) {
   return w > 0 && h > 0 && w * h > 0.5 * (a[2] - a[0]) * (a[3] - a[1]);
 }
 
+// The words of the file are exact, so they win over what the picture was read as; the picture says at which line they stand.
+// `texts`: {why, text, box, size}, with `size` where the file reads a size there. Returns the size with the file's words (that text
+// goes into `taken`), or null when it stands at no line and the list of the texts says it already.
+function inWords(s, texts, taken) {
+  const there = texts.filter((t) => isIn(boxOf(s.box), boxOf(t.box)));
+  if (!there.length) return s;
+  const same = s.points.length ? there.filter((t) => t.size?.kind === s.kind && !taken.has(t)) : [];
+  const own = same.find((t) => t.text === s.text) ?? (same.length === 1 ? same[0] : null);
+  const hints = there.some((t) => t.text === s.text) ? s.hints : [...s.hints, `In the picture this was read as ${s.text ?? "no number"}. The text of the file here is: ${(own ?? there[0]).text}.`];
+  if (!own) return s.kind === "note" || !s.points.length ? null : { ...s, hints };
+  taken.add(own);
+  const { about, text, value, tolerance, count, others, reference, words } = own.size;
+  return { ...s, about, text, value, tolerance, count, others, reference, words, hints, fits: value === s.value ? s.fits : null };
+}
+
 // Reads the page as a picture when it holds no text of its own. It never stops the person: without it all works by hand.
 // `page`: its size; `turn`: how the person has turned it, null when nobody has. No size is shown before it is known
 // which way is up. `going`: false when something else was opened meanwhile.
@@ -85,10 +100,14 @@ export async function orScan(result, page, turn = null, going = () => true) {
   }
   const tell = [...new Set([...(result.tell ?? []), ...read.tell])];
   // What the file says as text is not lost: also its numbers stand in the list. In the picture they were read a second time.
-  const texts = [...result.others, ...result.sizes.map(({ text, box }) => ({ why: "note", text, box }))];
-  const own = texts.filter((t) => t.why !== "line" && t.box?.length).map((t) => boxOf(t.box));
-  const isNew = ({ why, box, points }) => why === "line" || !box?.length || points?.length || !own.some((o) => isIn(boxOf(box), o));
-  read = { ...read, sizes: read.sizes.filter(isNew), others: read.others.filter(isNew) };
+  const all = [...result.others, ...result.sizes.map((size) => ({ why: "note", text: size.text, box: size.box, size }))];
+  // A comment is no text of the drawing, and its box can lie around a whole view.
+  const own = all.filter((t) => !["line", "comment"].includes(t.why) && t.box?.length);
+  const taken = new Set();
+  const sizes = read.sizes.map((s) => inWords(s, own, taken)).filter(Boolean);
+  const isNew = ({ why, box }) => why === "line" || !box?.length || !own.some((o) => isIn(boxOf(box), boxOf(o.box)));
+  read = { ...read, sizes, others: read.others.filter(isNew) };
+  const texts = all.filter((t) => !taken.has(t)).map(({ size, ...t }) => t);
   if (read.state === "read" && read.sizes.length) return { ...read, tell, others: [...texts, ...read.others] };
   return { ...result, state: "read", sizes: [], others: [...texts, ...read.others], tell, unit: null, turn: read.state === "way" ? 0 : read.turn ?? 0, scale: { state: "none" }, scan: true, none: read.state, why: read.why, flat: read.flat ?? null };
 }

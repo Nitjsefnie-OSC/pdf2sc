@@ -364,7 +364,7 @@ export function readPage(given, page) {
   const said = generalOf(runs, others, units, sizes);
   const common = given.scan ? toCompare(said) : said;
   const places = pairs.length + open.length + leaders.length;
-  const picture = !given.scan && isPicture(content, sizes, places);
+  const picture = !given.scan && isPicture(content, sizes, places, near);
   const strokes = !given.scan && isDrawn(content, sizes);
   const lost = places ? 0 : Math.max(words, kept.filter(alone).length);
   const notRead = told(content, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0, picture);

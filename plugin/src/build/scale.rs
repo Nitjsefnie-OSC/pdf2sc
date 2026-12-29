@@ -2,6 +2,8 @@
 //! Provenance: original code.
 
 use super::Given;
+use super::far_side::only_dashed;
+use super::look_thread::shown_as;
 use super::page::{Arc, View, circle, dist, near};
 use super::unplaced::{EQUAL, OFF, ROUNDED, is_round, own};
 use crate::file::{Drawing, Kind, Unit};
@@ -42,12 +44,16 @@ pub fn scale(drawing: &Drawing) -> Option<f64> {
 /// part a point of the page is. `edges`: those of a turned part, with the size that each was built by, and whether it runs along
 /// the part: each of these counts by itself, and of slanted ones, such as a small chamfer, the end that fits best. Elsewhere the
 /// whole circle at the marks counts. A part of a circle is left out: a file that rounds its places draws its radius less well (alike.rs).
+/// A hole of a thread may be drawn as its core, its drill or its outside.
 pub fn drawn_otherwise(
     views: &[View],
     edges: &[(usize, f64, bool)],
     sizes: &[Given],
     by: f64,
 ) -> Vec<Otherwise> {
+    // What has no size among the rounds in full lines is looked for among the dashed ones, as in far_side.rs.
+    let hidden = views.iter().map(only_dashed);
+    let all: Vec<View> = views.iter().cloned().chain(hidden).collect();
     let other = |s: &Given| {
         let (centre, r) = circle(&s.points)?;
         let said = 0.5 * s.value / by;
@@ -57,15 +63,22 @@ pub fn drawn_otherwise(
             mine.map(|e| e.1)
         };
         let marked = |a: &&Arc| a.whole() && dist(a.centre, centre) < 1.0 && near(a.radius, r, 1.0);
-        let seen = views.iter().flat_map(|v| &v.arcs).filter(marked);
-        let hidden = views.iter().flat_map(|v| &v.dashed_arcs).filter(marked);
+        let (seen, hidden) = all.split_at(views.len());
+        let round = |of: &[View]| {
+            let at = of.iter().flat_map(|v| &v.arcs).filter(marked);
+            at.map(|a| a.radius).min_by(nearest)
+        };
         let drawn = its(true).max_by(nearest);
-        let drawn = drawn.or_else(|| its(false).chain(seen.map(|a| a.radius)).min_by(nearest));
-        let drawn = drawn.or_else(|| hidden.map(|a| a.radius).min_by(nearest))?;
-        let apart = |r: &f64| !near(*r, said, OFF * said + ROUNDED);
+        let drawn = drawn.or_else(|| its(false).chain(round(seen)).min_by(nearest));
+        let drawn = drawn.or_else(|| round(hidden))?;
+        let [low, high] = match &s.tap {
+            Some(tap) => shown_as(tap).map(|r| r / by),
+            None => [1.0 - OFF, 1.0 + OFF].map(|share| share * said),
+        };
+        let apart = |r: &f64| *r < low - ROUNDED || *r > high + ROUNDED;
         let its = Some((drawn, false)).filter(|d| apart(&d.0));
         // Equal on the paper can still be another size on the part, when the sheet is small.
-        let more = || counted(views, sizes, s).into_iter().filter(apart);
+        let more = || counted(&all, sizes, s).into_iter().filter(apart);
         let (drawn, counted) = its.or_else(|| Some((more().max_by(nearest)?, true)))?;
         Some(Otherwise {
             size: s.size,
@@ -73,22 +86,24 @@ pub fn drawn_otherwise(
             counted,
         })
     };
-    // A thread has a drill, a core and an outside, and look_thread.rs compares all of them.
-    let plain = |s: &&Given| s.kind == Kind::Diameter && s.tap.is_none();
-    sizes.iter().filter(plain).filter_map(other).collect()
+    let diameters = sizes.iter().filter(|s| s.kind == Kind::Diameter);
+    diameters.filter_map(other).collect()
 }
 
 /// The radii on the page of the whole circles that a size with TYP or a count is for, but for those with a size of their own.
 fn counted(views: &[View], sizes: &[Given], s: &Given) -> Vec<f64> {
-    let at = views.iter().find_map(|v| Some((v, own(v, s)?)));
-    let Some((view, its)) = at.filter(|(_, its)| s.count > 1 && its.whole()) else {
+    let at = |s: &Given| {
+        let mut all = views.iter().enumerate();
+        all.find_map(|(i, v)| Some((i, *own(v, s)?)))
+    };
+    let Some((view, its)) = at(s).filter(|(_, its)| s.count > 1 && its.whole()) else {
         return Vec::new();
     };
     let others = sizes.iter().filter(|o| o.size != s.size && is_round(o));
-    let others: Vec<usize> = others.filter_map(|o| Some(own(view, o)?.id)).collect();
+    let others: Vec<(usize, usize)> = others.filter_map(at).map(|(i, a)| (i, a.id)).collect();
     let equal = |a: &&Arc| a.whole() && near(a.radius, its.radius, EQUAL);
-    let all = view.arcs.iter().filter(equal);
-    all.filter(|a| !others.contains(&a.id))
+    let all = views[view].arcs.iter().filter(equal);
+    all.filter(|a| !others.contains(&(view, a.id)))
         .map(|a| a.radius)
         .collect()
 }

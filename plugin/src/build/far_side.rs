@@ -44,15 +44,20 @@ pub fn question(given: &Given, why: &str) -> Stop {
     stop(ONLY_DASHED, &format!("{}; {why}", given.name()))
 }
 
+/// The view with the whole circles that its dashed lines show, in place of its rounds.
+pub fn only_dashed(v: &View) -> View {
+    let whole = joined(&v.dashed_arcs).into_iter().filter(Arc::whole);
+    let arcs = whole.enumerate().map(|(id, a)| Arc { id, ..a }).collect();
+    View { arcs, ..v.clone() }
+}
+
 impl Solver<'_> {
     /// The sizes that no round in full lines has, at the circles that only dashed lines show.
     pub fn hidden_rounds(&mut self) -> Res<()> {
         let views = self.views;
         for (i, v) in views.iter().enumerate() {
-            let whole = joined(&v.dashed_arcs).into_iter().filter(Arc::whole);
-            let arcs: Vec<Arc> = whole.enumerate().map(|(id, a)| Arc { id, ..a }).collect();
-            if !arcs.is_empty() {
-                let hidden = View { arcs, ..v.clone() };
+            let hidden = only_dashed(v);
+            if !hidden.arcs.is_empty() {
                 let (rounds, _) = self.sized(i, &hidden, true)?;
                 self.hidden.extend(rounds.into_iter().map(|r| (i, r)));
             }

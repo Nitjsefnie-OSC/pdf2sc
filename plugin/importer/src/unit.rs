@@ -22,6 +22,7 @@ pub struct Choice {
     /// The sheet as it is read without the choice, which would hide what is against it.
     pub plain: Sizes,
     pub against: Option<Against>,
+    signs: UnitSigns,
 }
 
 /// What the drawing says against the choice.
@@ -31,6 +32,8 @@ pub struct Against {
     pub line: String,
     /// The same with the signs.
     pub whole: String,
+    /// It can be why there is no part.
+    pub can_be_why: bool,
 }
 
 impl Against {
@@ -67,13 +70,23 @@ fn refused(rule: &str, signs: Option<&UnitSigns>) -> Why {
     }
 }
 
-fn against(page: &Page, plain: &Sizes, unit: Unit) -> Option<Against> {
+/// Why the signs that are listed are not enough. None: there is no sign.
+fn too_few(signs: &UnitSigns) -> Option<&'static str> {
+    match signs.of(Unit::Mm).len() + signs.of(Unit::Inch).len() {
+        0 => None,
+        1 => Some("One sign is not enough: two are needed."),
+        _ => Some(
+            "That is too little: two signs are needed, a text counts as one, and numbers such as 1.375 can be mm too.",
+        ),
+    }
+}
+
+fn against(plain: &Sizes, signs: &UnitSigns, unit: Unit) -> Option<Against> {
     // Centimeters are refused in any case.
     if plain.unit == Some(unit) || plain.foreign.is_some() {
         return None;
     }
     let (yes, no) = (word(unit), word(other(unit)));
-    let signs = page.unit_signs(plain);
     let signs = signs.strong(other(unit));
     let says = if plain.unit.is_some() {
         format!("the drawing says {no}")
@@ -93,17 +106,30 @@ fn against(page: &Page, plain: &Sizes, unit: Unit) -> Option<Against> {
     Some(Against {
         line: format!("{line}."),
         whole,
+        can_be_why: true,
     })
 }
 
 impl Choice {
     pub fn new(page: &Page, unit: Unit) -> Result<Self, Refusal> {
         let plain = page.sizes()?;
+        let signs = page.unit_signs(&plain);
         Ok(Choice {
             unit,
-            against: against(page, &plain, unit),
+            against: against(&plain, &signs, unit),
             plain,
+            signs,
         })
+    }
+
+    /// For the first line of a report with a part: what is against the choice, or that nothing speaks for it.
+    pub fn line(&self) -> Option<String> {
+        if let Some(against) = &self.against {
+            return Some(against.line.clone());
+        }
+        let is_said = self.plain.unit.is_some() || !self.signs.strong(self.unit).is_empty();
+        let yes = word(self.unit);
+        (!is_said).then(|| format!("You chose {yes}; the drawing does not say its unit."))
     }
 
     /// The person has the last word. When the drawing says something else, each number tells it.
@@ -113,11 +139,15 @@ impl Choice {
             Some(against) => Some([against.row(), against.whole.clone()]),
             None if self.plain.unit.is_some() => None,
             None => {
-                let yes = word(self.unit);
-                Some([
-                    format!("Check the unit: you chose {yes}, and the drawing names none"),
-                    format!("The drawing does not name its unit. You chose {yes}."),
-                ])
+                let (yes, no) = (word(self.unit), word(other(self.unit)));
+                let mut whole = format!("The drawing does not name its unit. You chose {yes}.");
+                // Strong ones are in `against`.
+                let weak = self.signs.of(other(self.unit));
+                if !weak.is_empty() {
+                    whole += &format!(" A weak sign for {no}: {}.", weak.join("; "));
+                }
+                let row = format!("Check the unit: you chose {yes}, and the drawing names none");
+                Some([row, whole])
             }
         };
         Taken {
@@ -158,7 +188,11 @@ pub fn taken(page: &Page, sizes: &Sizes, choice: Option<&Choice>) -> Result<Take
         }
         Says::TooFew => {
             let line = "it does not say whether it is in mm or in inches";
-            return Err(refused(line, Some(&signs)));
+            let mut why = refused(line, Some(&signs));
+            if let Some(few) = too_few(&signs) {
+                why.about += &format!(" {few}");
+            }
+            return Err(why);
         }
     };
     let its = word(unit);

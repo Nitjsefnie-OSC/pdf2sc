@@ -68,9 +68,12 @@ pub fn at_lines(
                     (drawn.pairs[p].long * s - v).abs() < (0.02 * v).max(1.5 * s)
                 })
             };
-            // Beside a free line of exactly its length it may stand as far away as any other number does.
+            // One at the edge may stand as far from a free line of exactly its length as any other number does.
+            let at_edge = sheet.others[own[c.item].id] == Some(Why::Zone);
             let exact = |p: usize| {
-                free.contains(&p) && value.is_some_and(|(s, v)| !is_off(v, drawn.pairs[p].long, s))
+                at_edge
+                    && free.contains(&p)
+                    && value.is_some_and(|(s, v)| !is_off(v, drawn.pairs[p].long, s))
             };
             let near = c.score < 0.6 || c.score < BESIDE && c.place.pair.is_some_and(exact);
             near && c.place.pair.is_none_or(|p| free.contains(&p) || fits(p))

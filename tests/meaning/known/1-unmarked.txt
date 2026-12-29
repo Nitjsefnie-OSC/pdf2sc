@@ -8,11 +8,6 @@ unmarked | inch | 1/4-20 UNC-2B LEFT HAND ¦ #4-40 UNC L.H. ¦ #10-24 UNC-2B L.H
 unmarked | inch | 5/16-18 UNC-2B L.H. ¦ 1/2-13 UNC LH ¦ 5/16-18 UNC LEFT HAND ¦ 1/4-20 UNC LH ¦ 1/4-20 UNC-LH ¦ 3/8-16 UNC-2A-LH
 unmarked | mm | M16 LH ¦ M4 LH ¦ M10 LH ¦ M6 LH ¦ M12 LH
 
-== A diameter through a part is a length
-why: .250 THRU can only be a hole: a length does not go through. The sign for the diameter is missing, and that needs a mark.
-repair: measure.rs (sort_of): THRU behind a number without a sign makes a diameter with a doubt, as DRILL does (words.rs, cut).
-unmarked | inch | .250 THRU
-
 == MIN and MAX of a depth get lost
 why: With .75 MIN the hole can be deeper. The hole with its depth is taken as if .75 were the size.
 repair: words.rs (with_depth): the group `more` of DEPTH is not used; it gives AtLeast or AtMost for the depth.

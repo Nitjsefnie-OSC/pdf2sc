@@ -164,13 +164,21 @@ pub fn size(r: &Run, whole: &str, unit: Option<Unit>) -> Option<Reading> {
     let angle = !degree.is_empty();
     let number = SLASH.replaced(&part("number"), |_| "/".into());
     let number = MIXED.replaced(&number, |_| " ".into());
-    let sort = sort_of(angle, &sign, &behind);
+    // A length does not go through a part, a hole does.
+    let hole = sign.is_empty() && !angle && behind.contains("THRU");
+    let sort = match sort_of(angle, &sign, &behind) {
+        Sort::Length if hole => Sort::Diameter,
+        sort => sort,
+    };
     let mut read = Reading::new(sort, text_of(sort, &number, &degree, &own));
     if MAYBE_THOUSAND.is(&number) && !number.starts_with("0,") {
         // 1,250 can be two numbers: a person says which.
         read.others = vec![number.replace(',', "."), number.replace(',', "")];
     }
     let signs = format!("{sign}{behind}");
+    if hole && sort == Sort::Diameter && !ROUND.is(&signs) {
+        read.doubt(Doubt::ByWord("THRU".into()));
+    }
     if ROUND.is(&signs) && format!("{sign}{}", NO_RADIUS.without(&behind)).contains('R') {
         read.doubt(Doubt::TwoSigns);
         read.word(inner);

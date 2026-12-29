@@ -79,7 +79,13 @@ fn a_note_in_another_form_takes_the_inspection_plan_away() {
     for note in ["BREAK AT 2 PLACES", "KEYWAY", "HOLES AT 1 1/4 PCD"] {
         assert_eq!(plan(note), Some(3), "{note}");
     }
-    for note in ["NOTE1", "HARDEN AT 1", "KEY 1 GROUND", "ANMERKUNG 1"] {
+    let named = ["NOTE1", "HARDEN AT 1", "KEY 1 GROUND", "ANMERKUNG 1"];
+    let items = [
+        "ITEM 1 HOLES REAMED",
+        "FLAG 2 EDGES GROUND",
+        "ITEM 1 1/4-20 UNC",
+    ];
+    for note in named.into_iter().chain(items) {
         assert_eq!(plan(note), None, "{note}");
     }
 }

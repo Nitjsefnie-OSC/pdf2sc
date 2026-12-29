@@ -35,7 +35,7 @@ fn page(wide: f64, high: f64, with_part: bool) -> Vec<u8> {
 }
 
 /// Both pictures as one. PNG can write each row as what it differs in from the one above. To look for the best way takes three times
-/// as long on a drawing, which is white nearly everywhere, and makes the file 6 % smaller (#288).
+/// as long on a drawing, which is white nearly everywhere, and makes the file 6 to 11 % smaller (#288).
 fn stacked(above: &Painted, below: &Painted) -> Option<Picture> {
     let [[wide, high], [its, more]] = [below.pixels(), above.pixels()];
     if wide != its {

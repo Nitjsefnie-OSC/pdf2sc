@@ -246,12 +246,12 @@ pub fn read(
 }
 
 /// The row about views that were set in line.
+pub const OUT_OF_LINE: &str = "Assumed: a view a little out of line belongs to the others";
+
+/// The same with what stands behind it. It is said with a part and without one.
 pub fn out_of_line(moved: &[String]) -> [String; 2] {
-    let more = "Look whether it shows the same part: if not, the part is wrong.";
-    [
-        "Assumed: a view a little out of line belongs to the others".into(),
-        format!("{}. {more}", moved.join(". ")),
-    ]
+    let more = "Look whether it shows the same part: if not, the part is wrong, or the reason why there is none.";
+    [OUT_OF_LINE.into(), format!("{}. {more}", moved.join(". "))]
 }
 
 /// The same in this unit, also when there are no sizes.

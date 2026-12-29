@@ -63,6 +63,12 @@ fn moves(all: &[Heap]) -> Option<Vec<Move>> {
     out.filter(|out| !out.is_empty())
 }
 
+/// All views as they are drawn, with the numbers that the person can choose them by.
+pub fn numbered(file: &File) -> Option<String> {
+    let chosen = Turn::new(file.drawing.turn).and_then(|t| Chosen::new(file, &t));
+    chosen.ok().map(|c| c.list())
+}
+
 /// Sets the views in line and says which ones it moved. The file stays as it is when that does not make one part of them.
 pub fn set_in_line(file: &mut File) -> Vec<String> {
     let chosen = Turn::new(file.drawing.turn).and_then(|t| Ok((Chosen::new(file, &t)?, t)));
@@ -117,14 +123,22 @@ pub fn set_in_line(file: &mut File) -> Vec<String> {
         for s in sizes.iter().filter(|s| owners(s, &all) == [one.view]) {
             file.dimensions[s.size].points.iter_mut().for_each(go);
         }
-        // A line whose number nobody could read speaks against the view that it is at.
-        for ends in file.unread.iter_mut().flatten() {
-            let line = Given {
-                points: ends.map(|p| turn.at(p)).to_vec(),
-                ..Given::new(0, Kind::Length)
+        // A line whose number nobody could read, and a size that no part can go by, speak against the view that they are at.
+        let is_its = |points: &[P], kind: Kind| {
+            let its = Given {
+                points: points.iter().map(|p| turn.at(*p)).collect(),
+                ..Given::new(0, kind)
             };
-            if owners(&line, &all) == [one.view] {
+            owners(&its, &all) == [one.view]
+        };
+        for ends in file.unread.iter_mut().flatten() {
+            if is_its(ends, Kind::Length) {
                 ends.iter_mut().for_each(go);
+            }
+        }
+        for u in &mut file.unusable {
+            if is_its(&u.points, u.kind) {
+                u.points.iter_mut().for_each(go);
             }
         }
         let text = format!(

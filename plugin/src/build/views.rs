@@ -321,7 +321,7 @@ impl Chosen {
     }
 
     /// All views with their numbers, and which of them line up.
-    fn list(&self) -> String {
+    pub(super) fn list(&self) -> String {
         let n = self.shapes.len();
         let mut all: Vec<String> = (0..n.min(LISTED)).map(|i| self.at(i)).collect();
         if n > LISTED {

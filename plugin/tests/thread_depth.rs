@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::sheet::tapped_plate;
+use common::sheet::{Drawing, across, box_of, round, tapped_plate};
 use common::{after, made, told};
 use pdf2sc_plugin::build::thread_depth::{CAN_BE_DEEPER, UNCLEAR};
 
@@ -84,4 +84,33 @@ fn a_depth_that_nobody_has_confirmed_builds_nothing() {
     let last = file["dimensions"].as_array().unwrap().len() - 1;
     file["dimensions"][last]["confirmed"] = serde_json::json!(false);
     assert!(told(&file).contains("nobody has confirmed"));
+}
+
+#[test]
+fn a_thread_in_the_end_of_a_turned_part_is_as_deep_as_both_say() {
+    // 40 mm wide and 30 long, 3 points for a mm, with a hole for M12 that is drawn 10 deep from the right.
+    let (m, r) = (210.0, 15.45);
+    let mut d = Drawing::new();
+    d.solid.extend(box_of(100.0, m - 60.0, 190.0, m + 60.0));
+    for wide in [60.0, r] {
+        d.arcs.push([440.0, m, wide, 0.0, std::f64::consts::TAU]);
+    }
+    d.dashed
+        .extend([-r, r].map(|off| [160.0, m + off, 190.0, m + off]));
+    d.dashed.push([160.0, m - r, 160.0, m + r]);
+    d.sizes.extend([
+        across(30.0, 100.0, 190.0, 300.0),
+        across(10.0, 160.0, 190.0, 285.0),
+        round("diameter", 40.0, [60.0, m], 60.0, [0.3, 2.4, 4.5]),
+    ]);
+    for (note, says) in [
+        ("M12 10 DEEP", CAN_BE_DEEPER),
+        ("M12 8 DEEP", "a depth that no hole of the part has"),
+    ] {
+        let mut d = d.clone();
+        d.notes.push((note, "thread", [460.0, m - 60.0]));
+        let text = told(&d.file());
+        assert!(text.contains(says), "{note}: {text}");
+        assert_eq!(text.starts_with("Will be built"), says == CAN_BE_DEEPER);
+    }
 }

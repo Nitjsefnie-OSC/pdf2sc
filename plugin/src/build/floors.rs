@@ -16,6 +16,9 @@ const NEAR: f64 = 0.3;
 /// Points: a floor is so far from both faces.
 const INSIDE: f64 = 1.0;
 
+/// No word and no line says how many walls a hole goes through.
+pub const HOW_MANY: &str = "a hole through one wall or through more";
+
 /// The places of the straight lines across the paper's k, each once.
 pub fn places(lines: &[Line], k: usize) -> Vec<f64> {
     let level = lines.iter().filter(|l| near(l.0[k], l.1[k], 0.05));

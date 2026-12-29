@@ -230,6 +230,7 @@ pub fn turned(
     let mut bore: Vec<Vec<[Num; 2]>> = Vec::new();
     let mut rings: Vec<Vec<[Num; 2]>> = Vec::new();
     let mut ends_open = [false, false];
+    let mut edges = Vec::new();
     for (n, pair) in stops.windows(2).enumerate() {
         let (low, high) = (pair[0], pair[1]);
         let at = (low + high) / 2.0;
@@ -261,6 +262,8 @@ pub fn turned(
         for (_, (a, b)) in &rims {
             radii.push([along(*a, *b, &from)?, along(*a, *b, &to)?]);
         }
+        let far = radii.iter().map(|[a, b]| (a.value + b.value) / 2.0);
+        edges.push(([low, high], far.collect()));
         let Some([first, last]) = radii.pop() else {
             continue;
         };
@@ -321,7 +324,7 @@ pub fn turned(
     let truth = |_, l| apart_round(&solver, middle, &radius, l);
     let compared = angles.agree(views, sizes, &truth)?;
     let mut draft = Draft::new("turned part");
-    draft.not = not;
+    (draft.not, draft.along) = (not, edges);
     draft.not.extend(compared);
     if let (Some(s), Some(told)) = (unseen, taken.flatten()) {
         draft.takes(s.noted, told);

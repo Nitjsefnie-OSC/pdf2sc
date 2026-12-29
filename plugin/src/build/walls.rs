@@ -168,15 +168,6 @@ fn goes_on(
 }
 
 impl Prism<'_> {
-    pub fn known_words(&self, given: &Given) -> Res<()> {
-        let Some(other) = &given.other else {
-            return Ok(());
-        };
-        let rule = "a word beside a hole that the builder does not know";
-        let about = format!("\"{other}\" beside {}", given.name());
-        Err(stop(rule, &about))
-    }
-
     /// The depth in the note of a thread can be that of the thread alone. A view that shows the hole from face to face says so, and
     /// then it is a question. `deep`: that depth, and how far it is to the other face.
     pub fn as_deep_as_drawn(&self, view: usize, round: &Round, [deep, room]: [f64; 2]) -> Res<()> {

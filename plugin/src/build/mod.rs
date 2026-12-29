@@ -97,6 +97,7 @@ pub mod walls;
 pub mod which_end;
 mod which_side;
 pub mod windows;
+pub mod work;
 
 use crate::file::Kind;
 use num::Num;

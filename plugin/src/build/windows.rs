@@ -9,6 +9,7 @@ use super::sides::{runs, toward};
 use super::{Res, stop};
 use std::collections::BTreeMap;
 
+pub const NOT_THROUGH: &str = "a window that is not shown to go through";
 const POCKET: &str = "a window that could be a pocket: its lines are also those of something else";
 
 pub struct Window {
@@ -136,17 +137,17 @@ pub fn crossings(of: &Loop, k: usize, value: f64) -> Vec<f64> {
 }
 
 /// What another view shows of how deep a window is.
-struct Deep {
-    view: usize,
+pub struct Deep {
+    pub view: usize,
     /// The paper's way of the depth there.
-    k: usize,
+    pub k: usize,
     /// Where the part begins and ends there.
-    at: Vec<f64>,
+    pub at: Vec<f64>,
     /// The places of the window's two sides.
-    spots: [f64; 2],
+    pub spots: [f64; 2],
 }
 
-fn depths(solver: &Solver, loops: &[Loop], view: usize, window: &Window) -> Vec<Deep> {
+pub fn depths(solver: &Solver, loops: &[Loop], view: usize, window: &Window) -> Vec<Deep> {
     let [left, right, up, down] = window.sides();
     let role = solver.views[view].role;
     let deep = toward(role).0;
@@ -189,12 +190,7 @@ pub fn goes_through(
     window: usize,
     windows: &[Window],
 ) -> Res<()> {
-    let closed = || {
-        stop(
-            "a window that is not shown to go through",
-            solver.views[view].called(),
-        )
-    };
+    let closed = || stop(NOT_THROUGH, solver.views[view].called());
     let mut doubt = Vec::new();
     for Deep {
         view: i,

@@ -13,12 +13,15 @@ const MEET: f64 = 0.05;
 const OFF: f64 = 0.11;
 /// The same as a share of the radius, for very small rounds.
 const SHARE: f64 = 0.05;
+/// But a grid of 0.1 puts a place up to 0.07 beside its round, however small that is (#201).
+const GRID: f64 = 0.08;
 /// How far the middle of a stroke may be from the round that it stands for. More can be seen on paper: that is a side.
 const FLAT: f64 = 0.06;
 /// A longer stroke is a side in any case.
 const LONG: f64 = 8.0;
-/// Fewer pieces say nothing, and so does a smaller turn (in radians).
+/// Fewer pieces say nothing, and so does a smaller turn (in radians). An arc among strokes stands for strokes itself.
 const LEAST: usize = 5;
+const ARC: usize = 2;
 const TURN: f64 = 0.3;
 
 struct Piece {
@@ -91,7 +94,7 @@ fn fit(points: &[P]) -> Option<(P, f64)> {
 /// The one arc that these places in their order and these strokes stand for.
 fn round(points: &[P], strokes: &[f64]) -> Option<Arc> {
     let (centre, radius) = fit(points)?;
-    let off = OFF.min(SHARE * radius);
+    let off = OFF.min(GRID.max(SHARE * radius));
     let near = |p: &P| (dist(*p, centre) - radius).abs() <= off;
     let flat = |long: &f64| long * long / (8.0 * radius) <= FLAT;
     if !points.iter().all(near) || !strokes.iter().all(flat) {
@@ -156,7 +159,7 @@ pub fn whole_rounds(group: &mut Group) {
     let short = |(a, b): &Line| dist(*a, *b) <= LONG;
     let (mine, sides): (Vec<Line>, Vec<Line>) = group.lines.iter().partition(|l| short(l));
     let (open, mut arcs): (Vec<Arc>, Vec<Arc>) = group.arcs.iter().partition(|c| !c.whole());
-    if mine.len() + open.len() < LEAST {
+    if mine.len() + ARC * open.len() < LEAST {
         return;
     }
     let strokes = mine.iter().map(|&(a, b)| Piece {
@@ -181,6 +184,7 @@ pub fn whole_rounds(group: &mut Group) {
     }
     // Where a side ends as well, a round ends.
     blocks.iter().for_each(|n| at[*n].push(usize::MAX));
+    let weight = |(k, _): &(usize, bool)| if pieces[*k].arc.is_some() { ARC } else { 1 };
     let mut used = vec![false; pieces.len()];
     let mut gone = vec![false; pieces.len()];
     for i in 0..pieces.len() {
@@ -200,7 +204,7 @@ pub fn whole_rounds(group: &mut Group) {
         let side = |k: usize| pieces[k].arc.is_none() && pieces[k].long() > most;
         for run in all
             .split(|(k, _)| side(*k))
-            .filter(|run| run.len() >= LEAST)
+            .filter(|run| run.iter().map(weight).sum::<usize>() >= LEAST)
         {
             let (first, back) = run[0];
             let mut points = vec![pieces[first].ends[usize::from(back)]];

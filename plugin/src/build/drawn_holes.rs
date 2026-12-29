@@ -3,10 +3,10 @@
 //! Provenance: original code; plane geometry. The rule is docs/decisions/201-drawn-holes.md.
 
 use super::Given;
-use super::frame::without_frame;
+use super::frame::{from_line, without_frame};
 use super::heaps::heaps;
 use super::outer::{Loop, outer_loop};
-use super::page::{Arc, Bounds, Group, MOST, P, TOUCH, View, dist, outlines};
+use super::page::{Arc, Bounds, Group, Line, MOST, P, TOUCH, View, dist, outlines};
 use super::unplaced::{is_round, own};
 use super::windows::crossings;
 
@@ -47,6 +47,15 @@ impl Around {
     }
 }
 
+/// Whether the circle is the sign for a diameter, drawn in lines as some files have their texts: one line of its own kind goes right
+/// through its middle, and a little beyond it at both ends. The middle lines of a hole are two.
+fn is_sign(c: &Arc, its: &Group) -> bool {
+    let beyond = |p: &P| (c.radius..2.0 * c.radius).contains(&dist(*p, c.centre));
+    let through =
+        |l: &&Line| beyond(&l.0) && beyond(&l.1) && from_line(c.centre, **l) < 0.1 * c.radius;
+    its.lines.iter().filter(through).count() == 1
+}
+
 /// Takes the circles that are holes from the other groups into the one of the outlines.
 pub fn with_holes(groups: &mut [Group], sizes: &[Given], page: Bounds) {
     let Ok(outline) = outlines(groups, sizes) else {
@@ -83,13 +92,17 @@ pub fn with_holes(groups: &mut [Group], sizes: &[Given], page: Bounds) {
         let mut lines = groups.iter().filter(|g| !g.dash).flat_map(|g| &g.lines);
         lines.any(|(a, b)| on(a) || on(b))
     };
-    let is_hole = |c: &Arc| {
+    let is_hole = |c: &Arc, g: &Group| {
         let inside = |v: &Around| v.has(c) && !v.has_edge_in(c);
-        c.whole() && alone(c) && views.iter().any(inside) && (marked(c) || !led(c))
+        c.whole()
+            && alone(c)
+            && !is_sign(c, g)
+            && views.iter().any(inside)
+            && (marked(c) || !led(c))
     };
     let take: Vec<Vec<bool>> = groups
         .iter()
-        .map(|g| g.arcs.iter().map(|c| could(g) && is_hole(c)).collect())
+        .map(|g| g.arcs.iter().map(|c| could(g) && is_hole(c, g)).collect())
         .collect();
     let mut holes = Vec::new();
     for (g, take) in groups.iter_mut().zip(take) {

@@ -32,7 +32,11 @@ pub fn shown_elsewhere(view: usize, built: &[Built]) -> bool {
             let ways = runs(other.view.role);
             (0..2).filter(|m| ways[*m].0 == axis).any(|m| {
                 let here = |on_page: f64| near(place_on(&other.view, m, on_page).1, at, NEAR);
-                let level = |l: &Line| near(l.0[m], l.1[m], 0.05) && here(l.0[m]);
+                // A slanted edge ends at an edge that this view shows as a point, as at the corner of a tab.
+                let level = |l: &Line| match way(l.0, l.1) {
+                    Some(k) => k == m && here(l.0[m]),
+                    None => here(l.0[m]) || here(l.1[m]),
+                };
                 let mut rounds = other.seen.arcs.iter().flat_map(|c| c.extremes());
                 other.seen.lines.iter().any(level) || rounds.any(|p| here(p[m]))
             })

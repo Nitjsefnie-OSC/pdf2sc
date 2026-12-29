@@ -8,11 +8,10 @@ use super::given::{Note, Sizes};
 use super::look_thread::{EITHER, shown_as, with_size};
 use super::no_drill::{measured_drill, without_drill};
 use super::page::{Arc, P, View, circle, dist, near};
+use super::thread_groups::{in_pieces, no_count};
 use super::threads::{Tap, Thread};
 use super::{Given, Res, stop};
 use crate::file::Kind;
-
-pub const PIECES: &str = "a thread whose hole is not drawn as a whole circle";
 
 pub const WHICH_ROUND: &str = "a size that fits more than one group of equal rounds";
 
@@ -31,12 +30,12 @@ pub const ONE_PLACE: f64 = 3.0 * ROUNDED;
 const MARKED: f64 = 1.0;
 
 /// Equal rounds of one view without a size.
-struct Open {
-    view: usize,
+pub struct Open {
+    pub view: usize,
     whole: bool,
     /// On the page.
-    radius: f64,
-    middles: Vec<P>,
+    pub radius: f64,
+    pub middles: Vec<P>,
     /// Then TYP does not say that it is for all of them.
     two_widths: bool,
 }
@@ -122,15 +121,15 @@ fn times(n: usize) -> String {
 
 /// The groups that a round of this many and of this diameter on the part can be. `slack`: how much smaller and larger the
 /// drawing may show it, as shares.
-struct Wanted {
-    whole: bool,
-    count: u32,
-    typical: bool,
+pub struct Wanted {
+    pub whole: bool,
+    pub count: u32,
+    pub typical: bool,
     /// The least and the greatest radius in mm.
-    radius: [f64; 2],
+    pub radius: [f64; 2],
 }
 
-fn fitting(open: &[Open], want: &Wanted, scale: Option<f64>) -> Vec<usize> {
+pub fn fitting(open: &[Open], want: &Wanted, scale: Option<f64>) -> Vec<usize> {
     let fits = |o: &Open| {
         let all = want.typical && want.count == 1 && !o.two_widths;
         let many = o.middles.len() == want.count as usize || all;
@@ -144,7 +143,7 @@ fn fitting(open: &[Open], want: &Wanted, scale: Option<f64>) -> Vec<usize> {
 }
 
 /// The holes that a note about a thread is for.
-fn wanted(note: &Note, tap: &Tap) -> Wanted {
+pub fn wanted(note: &Note, tap: &Tap) -> Wanted {
     Wanted {
         whole: true,
         count: note.count,
@@ -176,36 +175,6 @@ pub fn drill_told(tap: &Tap, hole: &Given) -> Option<String> {
             tap.unit.sign()
         )
     })
-}
-
-/// The question about a thread whose hole is drawn with a gap, or in pieces that do not go on from one to the next: no size on
-/// the sheet would help there.
-fn in_pieces(
-    views: &[View],
-    open: &[Open],
-    note: &Note,
-    sizes: &[Given],
-    scale: Option<f64>,
-) -> Res<()> {
-    let Thread::Hole(tap) = &note.thread else {
-        return Ok(());
-    };
-    let fits = |whole: bool| Wanted {
-        whole,
-        count: 1,
-        typical: true,
-        radius: shown_as(tap),
-    };
-    if with_size(sizes, note, tap).is_some() || !fitting(open, &fits(true), scale).is_empty() {
-        return Ok(());
-    }
-    match fitting(open, &fits(false), scale).first() {
-        Some(i) if scale.is_some() => {
-            let about = format!("{{{}}}, in {}", note.size, views[open[*i].view].called());
-            Err(stop(PIECES, &about))
-        }
-        _ => Ok(()),
-    }
 }
 
 /// Gives the sizes without a place theirs. `scale`: how many mm of the part a point of the page is. In `told` stands what
@@ -252,6 +221,7 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
     }
     for note in &sizes.threads {
         in_pieces(views, &open, note, &out, scale)?;
+        no_count(views, &open, note, &out, scale)?;
         if let Thread::NoDrill(tap) = &note.thread
             && let Some(text) = measured_drill(views, note, tap, &mut out)
         {

@@ -83,8 +83,7 @@ pub fn balloons_of(ground: &Ground, runs: &[Run]) -> Balloons {
     let mut run_set = HashSet::new();
     let mut lines = HashSet::new();
     for (i, r) in runs.iter().enumerate() {
-        if !r.odd
-            && r.frame.is_none()
+        if r.frame.is_none()
             && is_number(&r.text)
             && let Some((centre, radius, own)) = circle_of(ground, r)
         {

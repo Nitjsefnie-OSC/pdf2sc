@@ -82,9 +82,9 @@ fn asks(read: Read, stop: &Stop, plate: &Plate) -> Why {
     }
 }
 
-/// The plate, when the page would ask about it first. The page asks for the thickness before all else. The form takes it together
+/// What the page would ask first. The page asks for the thickness before all else. The form takes it together
 /// with the ticks, so what comes behind it is said at once.
-fn proposed(file: &mut File, typed: Answers) -> Option<Plate> {
+fn proposed(file: &mut File, typed: Answers) -> Option<First> {
     let open = Open {
         plate: true,
         lines: true,
@@ -107,10 +107,7 @@ fn proposed(file: &mut File, typed: Answers) -> Option<Plate> {
         file.dimensions.pop();
         its = then?;
     }
-    match its {
-        First::Plate(plate) => Some(plate),
-        _ => None,
-    }
+    Some(its)
 }
 
 /// The sizes after this answer.
@@ -119,6 +116,8 @@ pub struct Put {
     /// For a tick that changes nothing.
     pub row: Option<[String; 2]>,
     pub edge: Edge,
+    /// The lines do not show what is missing: that was tried already, and on a full sheet it takes seconds.
+    pub no_lines: bool,
 }
 
 /// Puts the tick to the sizes, or asks for it.
@@ -129,7 +128,7 @@ pub fn one_plate(mut read: Read, typed: Answers) -> Result<Put, Why> {
         Ok(lacks) => lacks.thickness,
         Err(_) => true,
     };
-    let (mut row, mut edge) = (None, Edge::default());
+    let (mut row, mut edge, mut no_lines) = (None, Edge::default(), false);
     if typed.plate {
         let plate = is_open.then(|| plate_of(&mut read.file, true)).flatten();
         if let Some(plate) = plate {
@@ -156,10 +155,16 @@ pub fn one_plate(mut read: Read, typed: Answers) -> Result<Put, Why> {
             let is = "\"One flat plate\" is ticked, and was not used";
             row = Some([is.into(), why.into()]);
         }
-    } else if let Err(stop) = &lacks
-        && let Some(plate) = proposed(&mut read.file, typed)
-    {
-        return Err(asks(read, stop, &plate));
+    } else if let Err(stop) = &lacks {
+        match proposed(&mut read.file, typed) {
+            Some(First::Plate(plate)) => return Err(asks(read, stop, &plate)),
+            its => no_lines = matches!(its, Some(First::Nothing)),
+        }
     }
-    Ok(Put { read, row, edge })
+    Ok(Put {
+        read,
+        row,
+        edge,
+        no_lines,
+    })
 }

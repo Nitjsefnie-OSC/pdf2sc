@@ -167,7 +167,7 @@ pub fn answered(
     let both = one_plate(read, typed).and_then(|put| {
         rows.extend(put.row);
         edge = put.edge;
-        measured(put.read, typed)
+        measured(put.read, typed, put.no_lines)
     });
     let mut read = match both {
         Ok((read, row)) => {

@@ -2,6 +2,9 @@
 //! and what each step shows in the seam types of the crate `sheet` fits together: a reading names a text that is there, a tie
 //! names a reading and a place that are there. Original code.
 
+mod common;
+
+use common::{text, with};
 use pdf2sc_reader::sizes::{Unit, places_of, sizes_of, statements_of, texts_of, ties_of};
 use pdf2sc_reader::{Drawing, Page};
 use pdf2sc_sheet::{Kind, Shows, Sort, open};
@@ -115,4 +118,43 @@ fn what_the_steps_show_in_the_seam_types_fits_together() {
         sizes > 300 && joined > 200 && rounds > 50 && of_sheet > 300 && doubts > 20,
         "{sizes} {joined} {rounds} {of_sheet} {doubts}"
     );
+}
+
+/// The numbers of the texts in a run are those of the page, whatever the reader sorts and leaves out: here the lower
+/// text comes first, one text stands there twice, one far outside of the sheet, and one was read by something else.
+#[test]
+fn a_run_names_its_texts_by_their_numbers_on_the_page() {
+    let content = [
+        text("LOWEST", 50.0, 50.0),
+        text("KNOWN", 50.0, 350.0),
+        text("TWICE", 50.0, 200.0),
+        text("TOP", 50.0, 300.0),
+    ];
+    let mut page = with(&content.concat()).read().unwrap();
+    let mut twin = page.texts[2].clone();
+    twin.at[0] += 0.3;
+    let mut outside = page.texts[2].clone();
+    (outside.text, outside.at) = ("OUTSIDE".into(), [50.0, 5000.0]);
+    page.texts.splice(0..0, [outside, twin]);
+    let number = |words: &str| {
+        let all = page.texts.iter().enumerate();
+        let its: Vec<usize> = all.filter(|(_, t)| t.text == words).map(|t| t.0).collect();
+        its
+    };
+    assert_eq!(number("TWICE").len(), 2, "{:?}", common::texts(&page));
+    assert_eq!(number("OUTSIDE").len(), 1);
+    let known: HashSet<usize> = number("KNOWN").into_iter().collect();
+    assert_eq!(known.len(), 1);
+    let texts = texts_of(&page, &known);
+    let before = texts.runs();
+    for runs in [before, statements_of(texts, None).runs()] {
+        let mut seen: Vec<&str> = runs.iter().map(|r| r.words.as_str()).collect();
+        seen.sort_unstable();
+        assert_eq!(seen, ["LOWEST", "TOP", "TWICE"]);
+        for run in &runs {
+            let mut from = run.from.clone();
+            from.sort_unstable();
+            assert_eq!(from, number(&run.words), "{}", run.words);
+        }
+    }
 }

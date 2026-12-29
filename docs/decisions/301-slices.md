@@ -66,7 +66,7 @@ A pull request changes files of one slice. One that must touch two says in its d
 | The crate `sheet` with `Claim`, the seam types and the test that no doubt gets lost; nobody uses it | [#321](https://github.com/mkinney/pdf2sc/pull/321) |
 | `slices/today.txt` and the script of the CI rule, not switched on | [#321](https://github.com/mkinney/pdf2sc/pull/321) |
 | The script that gathers one file for each change and each known sheet; nothing reads it | [#321](https://github.com/mkinney/pdf2sc/pull/321) |
-| `read()` of the reader is five public functions, each of which shows what it found in the seam types; the same output byte for byte | the pull request after that one |
+| `read()` of the reader is five public functions, each of which shows what it found in the seam types; the same output byte for byte | [#324](https://github.com/mkinney/pdf2sc/pull/324) |
 | The release and `test_styles.py` read the gathered files; the two lists go | after that |
 | Views before the ties, from lines alone; `Settled` as the one place for unit, scale and projection; the importer hands claims to the builder | steps 4 to 6 of the plan |
 | Each slice a crate in its folder; the CI rule on | step 7 of the plan |

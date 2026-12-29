@@ -109,7 +109,9 @@ fn runs_of(seen: &Seen) -> Vec<pdf2sc_sheet::Run> {
     all.map(|(r, why)| pdf2sc_sheet::Run {
         words: r.text.clone(),
         area: area_of(r.corners(0.0)),
-        from: r.from.clone(),
+        from: (r.from.iter())
+            .flat_map(|t| seen.ground.on_page[*t].iter().copied())
+            .collect(),
         kind: kind_of(*why),
     })
     .collect()
@@ -202,7 +204,7 @@ fn span_at(drawn: &Drawn, place: &Place) -> Option<usize> {
 
 impl Texts<'_> {
     /// Slice 3 in the seam types: each text with its box and its kind, in the order of the reader. Before the pieces of a
-    /// callout are put together.
+    /// callout are put together. `Run::from` counts in `Page::texts`; of a text that stands there twice it has both numbers.
     pub fn runs(&self) -> Vec<pdf2sc_sheet::Run> {
         runs_of(&self.seen)
     }
@@ -244,7 +246,7 @@ impl Ties<'_> {
 
     /// Slice 7 in the seam types: for each text that says a size, at which place it stands. `Tied::reading` counts in
     /// `readings`, `Tied::span` in `spans`. Whether the number is as long as its line is found by the last step, and so are the
-    /// doubts of a tie.
+    /// doubts of a tie. An angle at two arrows without a whole round line `stands`, but has no span: the types cannot say it yet.
     pub fn tied(&self) -> Vec<Tied> {
         let mut at = 0;
         let mut out = Vec::new();

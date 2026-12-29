@@ -99,7 +99,8 @@ fn order(sizes: &mut [Size]) {
 }
 
 /// Step 1 (slice 3): the texts of a page as a person sees them, and which of them belong to the sheet and not to the part.
-/// `known`: the texts of the page that something else has read.
+/// `known`: the texts of the page that something else has read. One page at a time in a thread: the limit on work is one counter
+/// for each thread, and only `sizes_of` says that it was reached, so what the steps show before that can be incomplete.
 pub fn texts_of<'a>(page: &'a Page, known: &HashSet<usize>) -> Texts<'a> {
     let budget = Budget::begin();
     let mut ground = Ground::without(page, known);

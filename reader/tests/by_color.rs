@@ -1,0 +1,70 @@
+//! Lines of one width that only their color tells apart (#188): those of the sizes get a thinner pen. Original code.
+
+mod common;
+
+use common::drawn::{length, two};
+use common::{Sheet, with};
+use pdf2sc_reader::{Page, Pen};
+
+/// How wide the lines of this color are, before and after. All others stay as they are.
+fn widths(sheet: &Sheet, color: [u8; 3]) -> Vec<f64> {
+    let mut page = sheet.read().unwrap();
+    let sizes = page.sizes().unwrap();
+    page.thin_by_color(&sizes);
+    of_color(&page, color)
+}
+
+fn of_color(page: &Page, color: [u8; 3]) -> Vec<f64> {
+    let pens = page.lines.iter().filter_map(|(_, pen)| pen.as_ref());
+    let its = |p: &&Pen| p.color == Some(color);
+    let mut out: Vec<f64> = pens.filter(its).map(|p| p.width).collect();
+    out.sort_by(f64::total_cmp);
+    out.dedup();
+    out
+}
+
+const BLACK: [u8; 3] = [0, 0, 0];
+const RED: [u8; 3] = [153, 0, 0];
+
+/// Three sizes in red, and a black part. `more` is drawn too.
+fn sheet(more: &str) -> Sheet {
+    let red = "0.6 0 0 RG 0.6 0 0 rg\n";
+    let sizes = two() + &length("80", 60.0, 100.0, 160.0);
+    let part = "0 0 0 RG 100 150 200 80 re S\n";
+    with(&format!("{red}{sizes}{part}{more}"))
+}
+
+#[test]
+fn the_lines_of_the_sizes_are_thinner_than_the_edges() {
+    let all = sheet("");
+    assert_eq!(widths(&all, RED), [0.5]);
+    assert_eq!(widths(&all, BLACK), [1.0]);
+}
+
+#[test]
+fn pale_and_dashed_lines_are_thinner_too() {
+    let more = "0.88 G 400 150 m 450 150 l S 0 0 1 RG [6 3] 0 d 400 160 m 450 160 l S [] 0 d 0 1 0 RG 400 170 m 450 170 l S\n";
+    let all = sheet(more);
+    assert_eq!(widths(&all, [224, 224, 224]), [0.5]);
+    assert_eq!(widths(&all, [0, 0, 255]), [0.5]);
+    assert_eq!(widths(&all, [0, 255, 0]), [1.0]);
+}
+
+/// Then the width says what an edge is, and the color nothing.
+#[test]
+fn on_a_sheet_with_two_widths_nothing_changes() {
+    let all = sheet("2 w 400 150 m 450 150 l S\n");
+    assert_eq!(widths(&all, RED), [1.0]);
+}
+
+/// Two sizes are not enough, and a sheet all in red has no edges in another color.
+#[test]
+fn a_color_that_says_nothing_changes_nothing() {
+    let red = "0.6 0 0 RG 0.6 0 0 rg\n";
+    let part = "0 0 0 RG 100 150 200 80 re S\n";
+    assert_eq!(widths(&with(&format!("{red}{}{part}", two())), RED), [1.0]);
+    let sizes = two() + &length("80", 60.0, 100.0, 160.0);
+    let mut all = with("");
+    all.content = format!("{red}{sizes}100 150 200 80 re S\n");
+    assert_eq!(widths(&all, RED), [1.0]);
+}

@@ -19,6 +19,17 @@ After that the sheet is one with two widths, and all other rules stay as they ar
 
 **When the views are still not clear,** or a line in them is an edge that nothing explains, the reason says first that all lines of the sheet are equally wide. It says so too when each line of a size closes a shape with others.
 
+**When the color says it** ([#188](https://github.com/mkinney/pdf2sc/issues/188), proposed with the pull request that adds this part). Some programs draw every line in one width and the sizes in a color of their own. A PDF that is opened in SolidCraft is looked at for that first:
+
+| What | Taken when | Else |
+|---|---|---|
+| **The color of the sizes** | all whole lines have one width; three or more lengths stand at lines of this color, and at most a quarter as many at lines of another one; three or more lines have another color | the rules above |
+| **A line in that color, a dashed line, and one paler than 200 of 255** in red, green and blue | then it is thinner than the edges, as on a sheet with two widths | |
+
+The rows above are then not needed: a line of a size that closes a shape is no edge either. A real edge in the color of the sizes is not lost without a word: it is a thin line inside of its view, and named. The file that the web page saves has no colors, so there the rules above stay.
+
+**A frame with gaps, or with a corner cut out for its title block,** has lines on all four sides within 3 % of the edge of the page, on each side at least 30 % of its length, and all marks of the sizes inside. A view that is so large has its sizes outside.
+
 **What can go wrong.**
 - An edge with a gap at its end closes nothing. It is named as a line inside of its view, unless it lies just as a line of a marked size does: between the two marks of a length, behind one of them that is at no edge, along a side of an angle, or from a round toward its middle. Then nobody can tell the two apart, and it is not named. An outline with a gap is no outline, and there is no part.
 - An edge that goes on for more than 10 points beyond its view is taken for a line of a size, and is not named.

@@ -247,7 +247,7 @@ impl<'a> Device<'a> for Page {
             self.draw(
                 run,
                 fill,
-                stroke.map(|s| Pen::of(s, props.transform)),
+                stroke.map(|s| Pen::of(s, props.transform, &props.paint)),
                 sight,
             );
         }

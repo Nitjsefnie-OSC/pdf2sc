@@ -21,6 +21,7 @@ pub mod corners;
 pub mod counts;
 pub mod cut;
 pub mod deep;
+mod diagonal;
 pub mod diameters;
 pub mod drawn_holes;
 pub mod ends;
@@ -81,6 +82,7 @@ pub mod unused;
 pub mod views;
 pub mod walls;
 pub mod which_end;
+mod which_side;
 pub mod windows;
 
 use crate::file::Kind;

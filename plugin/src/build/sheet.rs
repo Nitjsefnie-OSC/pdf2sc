@@ -3,6 +3,7 @@
 //! Provenance: original code, the same rules as tools/roundtrip/looks.py of this repository.
 
 use super::Given;
+use super::diagonal::{aslant, each_way, holes};
 use super::look_thread::{Threaded, threaded};
 use super::page::{Arc, Group, Line, P, Role, View, circle, dist, near};
 use crate::file::Kind;
@@ -159,8 +160,17 @@ impl Sheet {
                 })
             }
         };
+        // A slanted one is looked for both ways.
+        let all = |s: &Given| match holes(&views, s) {
+            Some((_, [a, b])) => {
+                let way = |k: usize| Marked::Length(s.size, each_way(s), k, [a[k], b[k]]);
+                vec![way(0), way(1)]
+            }
+            None if aslant(s).is_some() => Vec::new(),
+            None => marked(s).into_iter().collect(),
+        };
         Sheet {
-            sizes: sizes.iter().filter_map(marked).collect(),
+            sizes: sizes.iter().flat_map(all).collect(),
             threads: threaded(&views, sizes),
             views: views.iter().map(|v| shown(groups, v)).collect(),
             side,

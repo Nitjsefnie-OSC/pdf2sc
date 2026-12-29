@@ -34,7 +34,8 @@ use super::unplaced::placed;
 use super::unseen::no_word_against;
 use super::unused::{each_depth_used, left_out};
 use super::views::{Chosen, NO_PROJECTION};
-use super::which_end::{Ends, the_one_that_fits};
+use super::which_end::Ends;
+use super::which_side::the_one_of_the_sheet;
 use super::{Given, Res, Stop, stop};
 use crate::file::{File, Kind, Projection, Unit};
 use serde::{Deserialize, Serialize};
@@ -348,7 +349,7 @@ fn of_chosen(file: &File, chosen: &Chosen, which: Which) -> Res<Plan> {
         None => match ways() {
             [Ok(one), Ok(other)] if one.same(&other) => Ok(one),
             [Err(one), Err(other)] if one == other || one.lacks_as(&other) => Err(one),
-            [Ok(one), Ok(other)] => the_one_that_fits([one, other]).ok_or_else(not_named),
+            [Ok(one), Ok(other)] => the_one_of_the_sheet([one, other]).ok_or_else(not_named),
             _ => Err(not_named()),
         },
     }

@@ -25,6 +25,7 @@ import shop  # noqa: E402
 from asked import asks  # noqa: E402
 from assumed import assumes  # noqa: E402
 from both_units import both_units  # noqa: E402
+from by_edges import BY_EDGES, says_its_projection  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
 from no_part import a_little_off, is_refused  # noqa: E402
 from only_end import goes_through, without_unit  # noqa: E402
@@ -36,7 +37,7 @@ from units import INCH, MARK, MEASURE, SHOP, near, the_unit_is_chosen, unit_shee
 HOLES = ("inspect.holes", {})
 # What stands in notes, in the unit of the sheet; the drill of the shop sheet is on no drawing and is the usual one.
 DRILL = 0.089
-IN_NOTES = {"block": [12], SHOP: [0.25, DRILL]}
+IN_NOTES = {"block": [12], SHOP: [0.25, DRILL]} | {name: more for name, (*_, more) in BY_EDGES.items()}
 SHOP_BOX = [n * INCH for n in (shop.WIDE, shop.DEEP, shop.TOP + shop.ROUND)]
 ORIGINAL = "Original drawing (does not change)"  # plugin/src/mark.rs
 ROW = 68  # letters that SolidCraft's report shows for sure (src/report.rs)
@@ -103,6 +104,8 @@ def is_built(host, name, path, volume, box, drawn, unit=1):
     (body,) = measured["bodies"]
     if name == SHOP:
         has_its_holes(holes, body, DRILL)
+    if name in BY_EDGES:
+        says_its_projection(name, report)
     if name == "plate":
         low = body["bbox"]["min"]
         places = sorted([*(round(h["center"][k] - low[k], 6) for k in (0, 2)), round(h["diameter"], 6)] for h in holes["holes"])
@@ -313,10 +316,11 @@ def main(package, scratch, cli="solidcraft-cli"):
         if why is None and name.startswith("unit/"):
             unit_sheet(host, name, plates[pathlib.Path(name).stem])
         elif why is None:
-            assert name == SHOP, f"{name}: its volume is not known here"
+            assert name == SHOP or name in BY_EDGES, f"{name}: its volume is not known here"
             path = ROOT / "tests" / name
             truth = json.loads((path.parent / "truth.json").read_text(encoding="utf-8"))[path.stem]
-            review_first(host, name, path, is_built(host, name, path, shop.volume(DRILL) * INCH**3, SHOP_BOX, values(truth["sizes"]), INCH))
+            volume, box, unit = BY_EDGES[name][:3] if name in BY_EDGES else (shop.volume(DRILL) * INCH**3, SHOP_BOX, INCH)
+            review_first(host, name, path, is_built(host, name, path, volume, box, values(truth["sizes"]), unit))
         else:
             is_refused(host, name, ROOT / "tests" / name, why, MEASURE, LIST)
     typed_answers(host, scratch)

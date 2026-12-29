@@ -5,6 +5,7 @@
 //! a count, that is a question too, also where nothing lacks a size; what cannot be checked is told.
 //! Provenance: original code; plane geometry. The lines of the page only say which places are meant, never how far apart.
 
+use super::diagonal::aslant;
 use super::equal::equal;
 use super::lack::told_middle;
 use super::num::Num;
@@ -45,6 +46,9 @@ pub fn long(solver: &Solver, given: &Given) -> Option<Long> {
     let (Kind::Length, &[p, q]) = (given.kind, given.points.as_slice()) else {
         return None;
     };
+    if aslant(given).is_some() {
+        return None;
+    }
     let k = usize::from(!near(p[1], q[1], EQUAL));
     Some(Long {
         view: solver.view_of(p, q, k)?,

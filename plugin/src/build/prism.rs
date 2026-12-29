@@ -76,6 +76,7 @@ pub fn prism<'a>(
     let bent = solver.bent(open, &mut rounds)?;
     let loops = views.iter().map(outer_loop).collect::<Res<Vec<_>>>()?;
     let follows = follow(&mut solver, &loops)?;
+    let slanted = std::mem::take(&mut solver.slanted);
     // Two posts seen from two sides look like four: only a view of the third direction says which places
     // belong together.
     let ways = |plain: bool| {
@@ -121,7 +122,7 @@ pub fn prism<'a>(
     };
     let mut draft = Draft::new(kind);
     (draft.assumed, draft.not) = follows;
-    draft.assumed.extend(bent);
+    draft.assumed.extend(bent.into_iter().chain(slanted));
     part.told(&mut draft, front, stepped)?;
     let (mut floors, mut open) = (Vec::new(), Vec::new());
     let faces = part.behind(&rounds, &mut floors, &mut script, &mut draft)?;

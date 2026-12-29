@@ -1,5 +1,6 @@
 //! Is 2x 60 two times 60, or 2 by 60 (#63)? The sheet itself has to show it: the length fits its dimension line with two arrows,
-//! the number before it does not, and no shape on the sheet is as long as the one and as wide as the other, closed or open.
+//! the number before it does not, and no shape on the sheet is as long as the one and as wide as the other, closed or open. Where a
+//! picture can hold one (#88), nobody knows.
 //! Provenance: port of `pointed` and `isCount` in `web/page/read-times.js`, of this repository.
 
 use super::ground::Ground;
@@ -9,7 +10,7 @@ use super::pattern::{Found, patterns};
 use super::reading::Reading;
 use super::scale::is_off;
 use super::stepped::stepped;
-use super::strip::{Strip, shaped};
+use super::strip::{Strip, hides, shaped};
 use std::cell::Cell;
 
 /// Sizes that show how a sheet writes its numbers.
@@ -102,9 +103,11 @@ impl<'a> Counts<'a> {
             return false;
         }
         let strip = Strip::new(self.ground, d);
-        self.looked.set(self.looked.get() + strip.all.len());
+        let looked = strip.all.len() + strip.sides.len();
+        self.looked.set(self.looked.get() + looked);
         // Zeros show less than a whole size with its point: a drawn slot of just these two sides is still asked about.
-        !shaped(&strip, n / scale)
+        !hides(&strip, n / scale)
+            && !shaped(&strip, n / scale)
             && (written == Written::Zeros || !stepped(&strip, n / scale, self.pairs))
     }
 }

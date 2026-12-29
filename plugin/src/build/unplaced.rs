@@ -30,7 +30,7 @@ pub const ONE_PLACE: f64 = 3.0 * ROUNDED;
 const MARKED: f64 = 1.0;
 
 /// Equal rounds of one view without a size.
-struct Open {
+pub(super) struct Open {
     view: usize,
     whole: bool,
     /// On the page.
@@ -78,7 +78,7 @@ pub fn equal(view: &View, like: &Arc, free: impl Fn(&Arc) -> bool) -> Vec<P> {
     out
 }
 
-fn open_rounds(views: &[View], sizes: &[Given]) -> Vec<Open> {
+pub(super) fn open_rounds(views: &[View], sizes: &[Given]) -> Vec<Open> {
     let mut out: Vec<Open> = Vec::new();
     for (i, v) in views.iter().enumerate() {
         let given: Vec<(&Arc, u32)> = sizes
@@ -121,15 +121,15 @@ fn times(n: usize) -> String {
 
 /// The groups that a round of this many and of this diameter on the part can be. `slack`: how much smaller and larger the
 /// drawing may show it, as shares.
-struct Wanted {
-    whole: bool,
-    count: u32,
-    typical: bool,
+pub(super) struct Wanted {
+    pub whole: bool,
+    pub count: u32,
+    pub typical: bool,
     /// The least and the greatest radius in mm.
-    radius: [f64; 2],
+    pub radius: [f64; 2],
 }
 
-fn fitting(open: &[Open], want: &Wanted, scale: Option<f64>) -> Vec<usize> {
+pub(super) fn fitting(open: &[Open], want: &Wanted, scale: Option<f64>) -> Vec<usize> {
     let fits = |o: &Open| {
         let all = want.typical && want.count == 1 && !o.two_widths;
         let many = o.middles.len() == want.count as usize || all;
@@ -200,6 +200,15 @@ fn in_pieces(
 /// Gives the sizes without a place theirs. `scale`: how many mm of the part a point of the page is. In `told` stands what
 /// was assumed.
 pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Given>, Vec<String>)> {
+    placed_without(views, sizes, &std::collections::BTreeSet::new(), scale)
+}
+
+pub(super) fn placed_without(
+    views: &[View],
+    sizes: &Sizes,
+    skip: &std::collections::BTreeSet<usize>,
+    scale: Option<f64>,
+) -> Res<(Vec<Given>, Vec<String>)> {
     let mut out = sizes.used.clone();
     let mut told = Vec::new();
     typical(views, &mut out, &mut told);
@@ -219,7 +228,7 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
     };
     for s in out
         .iter_mut()
-        .filter(|s| is_round(s) && s.points.is_empty())
+        .filter(|s| is_round(s) && s.points.is_empty() && !skip.contains(&s.size))
     {
         let by = if s.kind == Kind::Diameter { 0.5 } else { 1.0 };
         let want = Wanted {
@@ -239,7 +248,7 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
             s.name()
         ));
     }
-    for note in &sizes.threads {
+    for note in sizes.threads.iter().filter(|n| !skip.contains(&n.size)) {
         in_pieces(views, &open, note, &out, scale)?;
         // A thread at holes that have their size, or on a part without holes, stays a note.
         if !open.iter().any(|o| o.whole) {

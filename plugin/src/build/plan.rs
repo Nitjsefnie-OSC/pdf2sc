@@ -16,7 +16,6 @@ use super::frame::with_frame;
 use super::given::{Sizes, Turn, sizes_of};
 use super::lack::with_lack;
 use super::look_hidden::{ASSUMED, bare};
-use super::look_thread::threaded;
 use super::mouths::restored;
 use super::num::{named, sizes_in};
 use super::over::{HATCH, hidden_in_face, passed_over};
@@ -26,11 +25,12 @@ use super::prism::prism;
 use super::reference::only_for_reference;
 use super::scale::{drawn_otherwise, on_part, scale};
 use super::sheet::{Marked, Section, Sheet};
+use super::side_drill::all_threads;
+use super::side_holes;
 use super::sides::toward;
 use super::steps::Step;
 use super::threads::Tap;
 use super::turned::{hatching, turned, turned_roles, turned_view, without_marks};
-use super::unplaced::placed;
 use super::unseen::no_word_against;
 use super::unused::{each_depth_used, left_out};
 use super::views::{Chosen, NO_PROJECTION};
@@ -211,6 +211,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let by = by.or_else(|| all.scale());
     let drawn = views.clone();
     let edges = chamfers(file, &chosen.skip, &mut views, side, by)?;
+    let mut side_found = side_holes::Found::default();
     let (mut draft, section) = match side {
         Some(i) => {
             turned_roles(&mut views, i, first);
@@ -235,12 +236,11 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         None => {
             assumed.extend(level(&mut views, &all));
             across(&views, groups, &mut all.used);
-            let told;
-            (sizes, told) = placed(&views, &all, by)?;
-            assumed.extend(told);
-            let thick = all.thick.as_ref();
-            let on_page = (views.as_mut_slice(), groups);
-            let made = prism(on_page, &sizes, first, hatched, &edges, thick);
+            (side_found, sizes) =
+                side_holes::place(&mut views, groups, &all, first, by, &mut assumed)?;
+            let p = (views.as_mut_slice(), groups);
+            let h = (sizes.as_slice(), side_found.holes.as_slice());
+            let made = prism(p, h, first, hatched, &edges, all.thick.as_ref());
             let made = made.map_err(|why| with_lack(hint(why), file, turn, &views, &all, None))?;
             restored(&mut views, &drawn, &edges.rims);
             made
@@ -257,9 +257,9 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     // The lines of the sizes that were set aside are explained as well.
     let aside = all.aside.iter().map(|s| s.0.clone());
     let known: Vec<Given> = sizes.iter().cloned().chain(aside).collect();
-    let threads = threaded(&views, &sizes);
+    let threads = all_threads(&views, &sizes, &side_found.holes);
     let cut = section.map(|s| s.view).or(hatched);
-    let mut over = no_line_beyond(groups, &views, page, cut.is_some())?;
+    let mut over = no_line_beyond(groups, &views, &side_found.holes, page, cut.is_some())?;
     if side.is_none() {
         each_depth_used(&sizes, &draft.steps)?;
     }
@@ -289,6 +289,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     assumed.extend(otherwise.iter().map(|o| o.told(unit)));
     let taps = sizes.iter().filter_map(|s| Some((s.size, s.tap.clone()?)));
     let mut sheet = Sheet::new(groups, views, &sizes, side, section);
+    sheet.with_side_holes(&side_found.holes, &sizes);
     let thick = all.thick.iter().map(|s| Marked::Thick(s.size, s.value));
     sheet.sizes.extend(thick);
     // Of a plate the other views are left out, with their dashed lines.

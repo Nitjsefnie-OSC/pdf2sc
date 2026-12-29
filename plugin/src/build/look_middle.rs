@@ -49,6 +49,48 @@ pub fn on_middle(
             }
         }
     }
+    if walls.is_empty() && !all.iter().any(|o| toward(o.view.role).0 == along) {
+        let straight = part
+            .hidden
+            .lines
+            .iter()
+            .chain(&part.seen.lines)
+            .filter(|(p, q)| near(p[k], q[k], 0.05) && dist(*p, *q) > 0.5);
+        let ys: Vec<f64> = straight.map(|(p, _)| p[k]).collect();
+        for (i, &w0) in ys.iter().enumerate() {
+            for &w1 in &ys[i + 1..] {
+                let wall = (w1 - w0).abs() / 2.0;
+                if wall > 0.5
+                    && near((w0 + w1) / 2.0, a[k], 0.6)
+                    && walls.iter().all(|w| (w - wall).abs() > 0.01)
+                {
+                    let confirmed = all.iter().any(|o| {
+                        let ways = runs(o.view.role);
+                        (0..2).find(|m| ways[*m].0 == along).is_some_and(|m| {
+                            toward(o.view.role).0 != toward(v.role).0 && {
+                                let lines: Vec<f64> = o
+                                    .hidden
+                                    .lines
+                                    .iter()
+                                    .chain(&o.seen.lines)
+                                    .filter(|(p, q)| {
+                                        near(p[1 - m], q[1 - m], 0.05) && dist(*p, *q) > 0.5
+                                    })
+                                    .map(|(p, _)| p[1 - m])
+                                    .collect();
+                                lines.iter().any(|x| {
+                                    lines.iter().any(|y| near((x - y).abs(), 2.0 * wall, 0.6))
+                                })
+                            }
+                        })
+                    });
+                    if confirmed {
+                        walls.push(wall);
+                    }
+                }
+            }
+        }
+    }
     let shift = |p: P, off: f64, on: f64| {
         if k == 0 {
             [p[0] + off, p[1] + on]

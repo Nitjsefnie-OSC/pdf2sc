@@ -187,6 +187,20 @@ impl Built {
         let fits = |a: f64, b: f64| ((a - b).abs() - value).abs() <= 1.5 * AGREE;
         from.iter().any(|a| to.iter().any(|b| fits(*a, *b)))
     }
+
+    /// Model coordinate along axis `k` that lands at page coordinate `m`.
+    pub(super) fn model_at(&self, k: usize, m: f64) -> f64 {
+        let sign = if k == 0 { 1.0 } else { -1.0 };
+        self.middle[k] + sign * (m - self.at[k]) / self.scale
+    }
+
+    /// Are there two places along the paper's k at `middle` that are as far apart as `wide`?
+    pub(super) fn has_pair(&self, k: usize, middle: f64, wide: f64) -> bool {
+        let all = &self.places[k];
+        let at_mid = |a: f64, b: f64| near(self.place([(a + b) / 2.0; 2])[k], middle, 0.9);
+        let fits = |a: f64, b: f64| ((a - b).abs() - wide).abs() <= 1.5 * AGREE && at_mid(a, b);
+        all.iter().any(|a| all.iter().any(|b| fits(*a, *b)))
+    }
 }
 
 /// Where in the design the part is built: in the active component.
@@ -251,8 +265,21 @@ pub fn built(sheet: &Sheet, shots: &[Value]) -> Result<(f64, Vec<Built>), String
 
 /// What is not as on the drawing, in words with `{3}` for size 3. `shots`: the answers to `questions`.
 pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
-    let (scale, built) = built(sheet, shots)?;
+    let (scale, mut built) = built(sheet, shots)?;
     in_place(sheet, scale)?;
+    // A hole seen only from the side has silhouette walls, not a circle; record confirmed centers for `apart`.
+    for size in &sheet.sizes {
+        if let Marked::Side(_, radius, sides) = size {
+            for &(v, k, m) in sides {
+                if let Some(b) = built.get_mut(v)
+                    && b.has_pair(k, m, 2.0 * radius)
+                {
+                    let c = b.model_at(k, m);
+                    b.places[k].push(c);
+                }
+            }
+        }
+    }
     // Lengths first: a hole at a wrong place comes from one of them.
     let is_length = |m: &&Marked| matches!(m, Marked::Length(..));
     let (lengths, rounds): (Vec<_>, Vec<_>) = sheet.sizes.iter().partition(is_length);
@@ -266,6 +293,15 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
                     dist(b.place(*o), *centre) < 1.5 && (r - radius).abs() <= AGREE
                 };
                 let any = built.iter().any(|b| b.rounds.iter().any(|o| is(b, o)));
+                (size, any)
+            }
+            Marked::Side(size, radius, sides) => {
+                let any = !sides.is_empty()
+                    && sides.iter().all(|(v, k, m)| {
+                        built
+                            .get(*v)
+                            .is_some_and(|b| b.has_pair(*k, *m, 2.0 * radius))
+                    });
                 (size, any)
             }
             // flat.rs has compared it.
@@ -290,7 +326,7 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
                 };
                 one.all_on(&own)
             };
-            as_built(lines, &part.view, sheet, scale, there)
+            as_built(lines, i, &part.view, sheet, scale, there)
         };
         let seen = moved(&on.seen, [&part.seen, &part.smooth]);
         let hidden = moved(&on.hidden, [&part.hidden, &part.smooth_hidden]);

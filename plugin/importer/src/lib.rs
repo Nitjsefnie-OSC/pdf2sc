@@ -51,6 +51,8 @@ mod saved_tests;
 mod sha256;
 mod sheet;
 mod shot;
+#[cfg(test)]
+mod side_holes_tests;
 mod sizes;
 mod solid;
 mod surfaces;

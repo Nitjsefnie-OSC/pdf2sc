@@ -16,6 +16,7 @@ use super::outer::{Loop, outer_loop};
 use super::page::{Arc, Group, P, View, dist};
 use super::places::{Round, Solver};
 use super::sheet::Section;
+use super::side_holes::SideHole;
 use super::sides::{READ, roles, runs, toward};
 use super::steps::{Cut, How, Script};
 use super::unseen::{has_step, not_cut};
@@ -30,7 +31,7 @@ pub struct Prism<'a> {
     /// The number of the view that is a section.
     pub hatched: Option<usize>,
     /// How thick the part is towards the eye, when it has one view only.
-    thick: Option<&'a Given>,
+    pub(super) thick: Option<&'a Given>,
 }
 
 /// A hole or some equal ones, all from one side.
@@ -44,7 +45,7 @@ pub struct Hole {
 /// part with one view.
 pub fn prism<'a>(
     (views, groups): (&'a mut [View], &[Group]),
-    sizes: &'a [Given],
+    (sizes, side): (&'a [Given], &[SideHole]),
     first: bool,
     hatched: Option<usize>,
     chamfers: &Chamfers,
@@ -66,6 +67,7 @@ pub fn prism<'a>(
         open.extend(others.into_iter().map(|arc| (v, arc)));
     }
     solver.hidden_rounds()?;
+    super::side_drill::mark_used(&mut solver, side);
     solver.all_used()?;
     for (v, all) in rounds.iter().enumerate() {
         for round in all.iter().filter(|r| !r.arc.whole()) {
@@ -147,7 +149,7 @@ pub fn prism<'a>(
         }
         let inside = rounds[v].iter().filter(|r| !used.contains(&r.arc.id));
         for hole in part.holes(v, inside, &mut floors, &mut draft)? {
-            part.drill(v, hole, &mut script, &mut draft);
+            part.drill_on(views[v].role, hole, &mut script, &mut draft);
         }
         for (n, w) in windows.iter().enumerate() {
             if !thick.is_some_and(|t| t.through) {
@@ -156,20 +158,13 @@ pub fn prism<'a>(
             let sides = outline(&part.solver, v, &w.outline, &rounds[v])?;
             let what = if w.arcs.is_empty() { "window" } else { "slot" };
             let name = format!("{what} {} in {}", open.len() + 1, views[v].called());
-            script.extrude(
-                views[v].role,
-                &sides,
-                &Cut::Through(part.reach(v)?),
-                How::Cut,
-                &name,
-            );
+            let through = Cut::Through(part.reach(v)?);
+            script.extrude(views[v].role, &sides, &through, How::Cut, &name);
             draft.will.push(format!("{name}, through"));
-            open.push((
-                v,
-                w.outline.corners().iter().map(|c| c.at).collect::<Vec<P>>(),
-            ));
+            open.push((v, w.outline.corners().iter().map(|c| c.at).collect()));
         }
     }
+    part.drill_side(side, &mut script, &mut draft)?;
     part.mouths(&chamfers.mouths, &rounds, &mut script, &mut draft)?;
     let mut section = None;
     floors.extend(faces);
@@ -181,7 +176,7 @@ pub fn prism<'a>(
         not_cut(&part.solver, groups, (v, at), &draft.taken())?;
     }
     let threads = threaded(views, sizes);
-    hidden_too(&part.solver, &part.loops, &floors, &open, &threads)?;
+    hidden_too(&part.solver, &part.loops, &floors, &open, &threads, side)?;
     part.solver.all_reached()?;
     draft.tolerated = script.tolerated.into_iter().collect();
     draft.steps = script.steps;
@@ -279,8 +274,13 @@ impl Prism<'_> {
         Ok(out)
     }
 
-    pub fn drill(&self, view: usize, hole: Hole, script: &mut Script, draft: &mut Draft) {
-        let role = self.solver.views[view].role;
+    pub(super) fn drill_on(
+        &self,
+        role: super::page::Role,
+        hole: Hole,
+        script: &mut Script,
+        draft: &mut Draft,
+    ) {
         let given = &self.solver.sizes[hole.given];
         let n = draft.next_hole();
         draft.drilled.insert(given.size);

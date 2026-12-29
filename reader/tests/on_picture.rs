@@ -158,6 +158,13 @@ fn what_is_slanted_inside_of_a_straight_view_stays() {
     assert_eq!(gone(&(picture(UNDER) + VIEW + view + &hatched)), 0);
 }
 
+/// Most of what is on this picture runs level and upright, so it is no picture of the part seen aslant.
+#[test]
+fn a_small_slanted_shape_beside_a_shaded_straight_view_stays() {
+    let both = "2 w 402 190 70 50 re S 480 200 m 494 200 l 480 214 l h S\n";
+    assert_eq!(gone(&(picture(UNDER) + VIEW + both)), 0);
+}
+
 /// A shading and its shadow are two pictures, and the edges over them are left out once.
 #[test]
 fn two_pictures_over_each_other_count_once() {

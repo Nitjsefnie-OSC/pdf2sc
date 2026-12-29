@@ -236,11 +236,11 @@ pub fn part(read: Read) -> Result<Built, Why> {
         .ok()
         .and_then(|_| Sketches::new(&read.file, false));
     let text = |odd: &Odd| odd.text(views.as_ref().and_then(|v| v.number_at(odd.middle())));
-    let mut kept = Kept::new(read.file, None);
-    kept.part = match plan {
+    let plan = match plan {
         Ok(plan) => Its::Can(Box::new(plan)),
         Err(stop) => Its::Cannot(stop),
     };
+    let mut kept = Kept::with(read.file, None, vec![plan]);
     table::start(&mut kept, &[]);
     let rows = table::rows(&kept, &[]);
     let plan: &Plan = match &kept.part {

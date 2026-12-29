@@ -2,7 +2,7 @@
 //! Provenance: original code after ISO 32000-1, 7.3.8 and 7.4, on the public interface of hayro-syntax (MIT or
 //! Apache-2.0).
 
-use crate::unpack::Unmeasured::{self, TooLong, Unclear};
+use crate::unpack::Unmeasured::{self, Damaged, TooLong, Unclear};
 use crate::unpack::{MOST_UNPACKED, MOST_WORK, Measured, through};
 use hayro_interpret::hayro_syntax::Filter;
 use hayro_interpret::hayro_syntax::object::dict::keys::{
@@ -144,14 +144,15 @@ fn places<'a>(file: &'a [u8], word: &'a [u8]) -> impl Iterator<Item = usize> + '
 
 /// The budget for the whole file.
 struct Left {
-    /// Each byte is read about once. More than that is a file whose parts stand inside of each other.
+    /// Each byte is read about once. More than that is a damaged file: its parts stand inside of each other, or what looks
+    /// like the beginning of one is none.
     bytes: usize,
     work: usize,
 }
 
 impl Left {
     fn take(&mut self, read: usize) -> Result<(), Unmeasured> {
-        self.bytes = self.bytes.checked_sub(read).ok_or(TooLong)?;
+        self.bytes = self.bytes.checked_sub(read).ok_or(Damaged)?;
         Ok(())
     }
 
@@ -191,7 +192,7 @@ impl Left {
         } else {
             found.read
         };
-        self.take(128 + read)
+        self.take(read)
     }
 }
 
@@ -238,6 +239,7 @@ pub fn check(file: &[u8]) -> Result<(), Unmeasured> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::unpack::START;
 
     /// The first filter gives little and the second one a lot: all of it counts for the whole file.
     #[test]
@@ -245,6 +247,7 @@ mod tests {
         // 300 bytes as three runs, written in hexadecimal digits.
         let part = b"<< /Filter [/AHx /RL] >>\nstream\n9d209d209d2080>\nendstream";
         let check = |work| {
+            let work = 2 * START + work;
             let mut left = Left { bytes: 1000, work };
             let (dict, data) = left.dictionary(part, 0)?.expect("a part");
             left.part(part, &dict, data).map(|()| left.work)

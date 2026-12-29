@@ -17,7 +17,7 @@ pub fn about(page: &Page) -> Vec<[&'static str; 3]> {
         out.push([
             "damaged",
             "Lines or numbers may be missing: compare with the PDF",
-            "The page is damaged at one place, and what is drawn after it could not be read.",
+            "The PDF is damaged at one place, or a piece of it is missing, and what is drawn there or after it could not be read.",
         ]);
     }
     if page.unsure > 0 {

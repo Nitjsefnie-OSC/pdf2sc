@@ -7,6 +7,7 @@ use super::idle::is_idle;
 use super::letters::tidy;
 use super::pattern::patterns;
 use super::said::scale_of;
+use super::speaks::speaks_of_shape;
 use super::unsaid::shown;
 use super::{Left, Sizes, Unit};
 use crate::Page;
@@ -19,6 +20,8 @@ patterns! {
     /// 2026-12-24 and SHEET 1 OF 2 say nothing about the shape. 1-1/16 and 2-10-32 can, so a date needs its whole year.
     OF_SHEET = any_case(r"^\d{{4}}[-./]\d{{1,2}}[-./]\d{{1,2}}$|^\d{{1,2}}[-./]\d{{1,2}}[-./]\d{{4}}$|^(?:(?:SHEET|PAGE|BLATT):? ?)?\d{{1,3}} (?:OF|VON) \d{{1,3}}$");
     SCALE = any_case(r"\d+(?:\.\d+)? ?[:/] ?\d+(?:\.\d+)?|\b(?:FULL|HALF) (?:SIZE|SCALE)\b");
+    /// The words around a scale, and the size of the sheet that it is for: DRAWING SCALE, @ A3. In front, the number of the note.
+    OF_SCALE = any_case(r"^\d{{1,2}}[.)] |\b(?:(?:DRAWING|PLOT|PRINT) )?(?:SCALE|SIZE)\b|(?:@|\b(?:AT|ON|FOR)\b)? ?\bA[0-4]\b");
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,12 +143,28 @@ fn no_number(sizes: &Sizes) -> Option<Aside> {
     })
 }
 
-/// A caption or a name says nothing about the shape. What has a number, or is a whole sentence, can. That the letters of a field
-/// or of the scale are somewhere in it does not make it one of them.
+/// Does a text that names a scale say more than that and the name of a view: SCALE 1:1, ALL CHAMFERS 1 X 45°? The two numbers of a
+/// scale can also be texts of their own, and those say no more.
+fn is_more_than_scale(text: &str) -> bool {
+    let text = tidy(text);
+    let Some(m) = SCALE.find(&text) else {
+        return false;
+    };
+    let rest = OF_SCALE.replaced(&format!("{} {}", m.before(), m.after()), |_| " ".into());
+    let rest = tidy(rest.trim_matches(|c: char| !c.is_alphanumeric()));
+    !rest.is_empty() && !is_idle(&rest, false)
+}
+
+/// A caption or a name says nothing about the shape. What has a number, is a whole sentence or has one of the words of `speaks.rs`
+/// can. That the letters of a field or of the scale are somewhere in it does not make it one of them.
 fn is_loose_in_title(sizes: &Sizes, text: &str) -> bool {
     let mut text = tidy(text);
     if OF_SHEET.is(&text) {
         return false;
+    }
+    // What speaks of the shape is looked for in all of it: 1/4 THK looks like a scale too.
+    if speaks_of_shape(&text) {
+        return true;
     }
     let scale = &sizes.scale;
     let said = scale_of(&text).map(|s| s.text);
@@ -170,6 +189,7 @@ fn left(sizes: &Sizes) -> [Option<Aside>; 4] {
         Why::Note | Why::Strange => true,
         // 4 and B name a zone of the sheet. A longer text there is something else.
         Why::Zone => letters(l.text.trim()) > 2,
+        Why::Scale => is_more_than_scale(&l.text),
         _ => false,
     });
     let marks = of(&|l| match l.why {

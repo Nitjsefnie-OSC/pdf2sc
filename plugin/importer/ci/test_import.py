@@ -117,8 +117,10 @@ def is_built(host, name, path, volume, box, drawn, unit=1):
         change = ("parameters.change", {"name": p["name"], "expression": f"({p['expression']}) * 1.004"})
         after = edges(host, path, body["name"], change)
         moved = len(after) != len(before) or any(abs(a - b) > 1e-4 for x, y in zip(after, before) for a, b in zip(x, y))
-        assert moved, f"{name}: {p['name']} changes nothing"
-    print(f"{name}: built, {got:.3f} mm3 as by school arithmetic, {len(sizes)} sizes that change it, {len(marked)} to check", flush=True)
+        # One that is more than the part needs, such as the last one of a full row, is named in the report.
+        told = any(i["title"].startswith(f"A change of {p['expression']}: that follows from the other sizes") for i in report["items"])
+        assert moved != told, f"{name}: {p['name']} changes nothing, or the report is wrong about it"
+    print(f"{name}: built, {got:.3f} mm3 as by school arithmetic, {len(sizes)} sizes that change it or are named as not needed, {len(marked)} to check", flush=True)
     return len(sizes)
 
 
@@ -320,7 +322,8 @@ def main(package, scratch, cli="solidcraft-cli"):
             path = ROOT / "tests" / name
             truth = json.loads((path.parent / "truth.json").read_text(encoding="utf-8"))[path.stem]
             volume, box, unit = BY_EDGES[name][:3] if name in BY_EDGES else (shop.volume(DRILL) * INCH**3, SHOP_BOX, INCH)
-            review_first(host, name, path, is_built(host, name, path, volume, box, values(truth["sizes"]), unit))
+            built = is_built(host, name, path, volume, box, values(truth["sizes"]), unit)
+            review_first(host, name, path, built - len(BY_EDGES[name][3]) if name in BY_EDGES else built)  # nothing is measured there
         else:
             is_refused(host, name, ROOT / "tests" / name, why, MEASURE, LIST)
     typed_answers(host, scratch)

@@ -117,6 +117,7 @@ fn round(points: &[P], strokes: &[f64]) -> Option<Arc> {
         from: angle(if turn > 0.0 { first } else { last }),
         sweep: if whole { TAU } else { turn.abs().min(TAU) },
         id: 0,
+        other: None,
     })
 }
 
@@ -271,6 +272,7 @@ mod tests {
                 from: 0.0,
                 sweep: PI,
                 id: 0,
+                other: None,
             };
             let mut lines = strokes(3.2, 180.0, 360.0, 12, 0.0);
             let got = put(lines.clone(), vec![arc]);
@@ -321,6 +323,7 @@ mod tests {
             from,
             sweep: PI,
             id: 0,
+            other: None,
         };
         let (a, b) = (half(0.0, PI / 2.0), half(0.6, -PI / 2.0));
         let lines = vec![

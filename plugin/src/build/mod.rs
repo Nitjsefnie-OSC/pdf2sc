@@ -4,6 +4,7 @@
 //! Provenance: original code, the same rules as tools/roundtrip of this repository; what each means is in
 //! docs/results.md.
 
+mod about;
 mod across;
 pub mod advice;
 pub mod alike;
@@ -20,6 +21,7 @@ pub mod counts;
 pub mod cut;
 pub mod deep;
 pub mod diameters;
+pub mod drawn_holes;
 pub mod ends;
 pub mod equal;
 pub mod explain;

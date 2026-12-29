@@ -3,14 +3,16 @@
 //! Nothing is built here: `assume.rs` puts it into the sizes, where each one says "check this:".
 //! Provenance: original code; plane geometry. The rules are docs/decisions/201-assumed.md.
 
+use super::about::{About, Run, SAME, can_be_about, ends, is_about, middle};
+use super::alike::in_two_widths;
 use super::counts::counts;
 use super::given::{Sizes, Turn};
-use super::page::{Arc, P, View, circle, dist, near};
+use super::page::{P, View, dist, near};
 use super::places::Solver;
 use super::sides::{page_at, place_on, runs};
 use super::sure_scale::{Scale, scale_of};
 use super::true_scale::{is_against, is_no_scale, mm_per_point};
-use super::unplaced::{EQUAL, own};
+use super::unplaced::own;
 use super::{Given, Stop};
 use crate::assume::AS_DRAWN;
 use crate::file::{File, Kind};
@@ -19,10 +21,6 @@ use crate::unusable::{Unusable, unusable};
 
 /// Points: how far the middle of a hole may be from that of its view, as for the word CENTERED.
 const EVEN: f64 = 0.2;
-/// Points: two places that are one.
-const SAME: f64 = 0.5;
-/// Points: how far a mark or the end of a line may be from the round that it is about, as in unplaced.rs.
-const MARKED: f64 = 1.0;
 /// mm: a length that can be off by more is not measured. A whole mm could not be told from the next one.
 const COARSE: f64 = 0.25;
 
@@ -66,26 +64,6 @@ pub struct Lines {
     pub off: f64,
     /// Which way it runs in which view, in words for behind "measured".
     pub way: String,
-}
-
-/// What a size that is not known has to be about, to speak against what is taken.
-enum About {
-    /// Where the hole in the middle of the view is.
-    Middle,
-    /// A length along one axis of the part, in each view that shows this axis.
-    Along(Vec<Run>),
-    /// How large the rounds with this radius on the paper are.
-    Rounds(f64),
-}
-
-/// How an axis of the part runs in a view.
-struct Run {
-    /// Along the paper's x or y.
-    k: usize,
-    /// The two ends of the view.
-    ends: P,
-    /// Where the length ends.
-    at: f64,
 }
 
 struct Sheet<'a> {
@@ -180,6 +158,11 @@ impl Sheet<'_> {
     }
 
     fn lack(&self, open: &Open) -> Result<Lack, String> {
+        if let Open::Rounds { view, size, .. } = *open
+            && self.in_two_widths(&self.views[view], size)
+        {
+            return Err("one of these rounds is drawn in another width of line".into());
+        }
         if self.unread.is_none() {
             return Err("the file of sizes does not say what else stands on the drawing".into());
         }
@@ -260,6 +243,13 @@ impl Sheet<'_> {
         self.aside.iter().filter(is).copied().min_by_key(elsewhere)
     }
 
+    /// Whether the equal rounds of this size are drawn in lines of two widths.
+    fn in_two_widths(&self, v: &View, size: usize) -> bool {
+        let its = self.sizes.iter().find(|s| s.size == size);
+        let arc = its.and_then(|s| own(v, s));
+        arc.is_some_and(|a| in_two_widths(v, a))
+    }
+
     /// Whether the drawing says for how many a size is, also when that is for one.
     fn counted(&self, size: usize) -> bool {
         if self.file.counted.contains(&size) {
@@ -294,55 +284,6 @@ impl Sheet<'_> {
     }
 }
 
-/// The middles of the rounds of this view that are as large.
-fn rounds(v: &View, radius: f64) -> impl Iterator<Item = P> {
-    let like = move |a: &&Arc| near(a.radius, radius, EQUAL);
-    v.arcs.iter().filter(like).map(|a| a.centre)
-}
-
-/// Whether the drawing gives with this dimension line what is missing: where the hole is, when it ends at the middle of the view; how
-/// large a round is, when it goes from one side of it to the other; or a length.
-fn is_about(l: &[P; 2], about: &About, v: &View) -> bool {
-    let level = |k: usize| near(l[0][1 - k], l[1][1 - k], SAME);
-    let ends_at = |k: usize, at: f64| l.iter().any(|p| near(p[k], at, 2.0 * SAME));
-    match about {
-        About::Middle => (0..2).any(|k| level(k) && ends_at(k, middle(v)[k])),
-        // Any place can follow from the number of a line that runs this way at a view, not only its ends.
-        About::Along(all) => all.iter().any(|&Run { k, ends, at }| {
-            let there = |p: &P| ends[0] - 2.0 * SAME < p[k] && p[k] < ends[1] + 2.0 * SAME;
-            let runs = level(k) && !near(l[0][k], l[1][k], SAME);
-            runs && (l.iter().all(there) || ends_at(k, at))
-        }),
-        &About::Rounds(radius) => rounds(v, radius).any(|c| {
-            let side = |k: usize, at: f64| l.iter().any(|p| near(p[k], at, MARKED));
-            let beside = |k: usize| level(k) && side(k, c[k] - radius) && side(k, c[k] + radius);
-            let through = [0, 1].map(|k| (l[0][k] + l[1][k]) / 2.0);
-            let across = near(dist(l[0], l[1]), 2.0 * radius, MARKED) && dist(through, c) < MARKED;
-            across || (0..2).any(beside)
-        }),
-    }
-}
-
-/// The same for a size that was seen. One without a line can stand for any place or round of its kind; a number without the sign
-/// of a diameter for both. An angle says neither.
-fn can_be_about(u: &Unusable, about: &About, v: &View) -> bool {
-    match (u.points.as_slice(), about) {
-        _ if u.kind == Kind::Angle => false,
-        ([], About::Middle | About::Along(..)) => u.kind == Kind::Length,
-        ([], About::Rounds(_)) => true,
-        (&[p, q], _) => is_about(&[p, q], about, v),
-        (points, About::Rounds(radius)) => circle(points).is_some_and(|(c, r)| {
-            near(r, *radius, MARKED) && rounds(v, *radius).any(|o| dist(o, c) < MARKED)
-        }),
-        _ => false,
-    }
-}
-
-/// The two ends of the view along the paper's k.
-fn ends(v: &View, k: usize) -> P {
-    [[v.x0, v.x1], [v.y0, v.y1]][k]
-}
-
 /// `part`: from where to where. None for all of the view.
 fn length(v: &View, k: usize, part: Option<P>, scale: &Scale) -> Result<Lack, String> {
     let [from, at] = part.unwrap_or(ends(v, k));
@@ -362,10 +303,6 @@ fn length(v: &View, k: usize, part: Option<P>, scale: &Scale) -> Result<Lack, St
         off,
         way: format!("{} {}", way[k], v.called()),
     }))
-}
-
-fn middle(v: &View) -> P {
-    [(v.x0 + v.x1) / 2.0, (v.y0 + v.y1) / 2.0]
 }
 
 /// What is told about a hole whose middle is that of its view.

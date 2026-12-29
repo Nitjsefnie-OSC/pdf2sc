@@ -169,6 +169,7 @@ pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
                 from: from + turn.by,
                 sweep,
                 id: group.arcs.len(),
+                other: None,
             });
         }
     }

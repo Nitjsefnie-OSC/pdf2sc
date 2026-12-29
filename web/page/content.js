@@ -2,7 +2,7 @@
 // line, circle and filled shape, in points of the page as it is shown, y down. What a page hides (a layer that
 // is off, the invisible text under a scan) is not taken. Path codes and operators: pdf.js, ISO 32000-1. Original code.
 
-import { apply, circle, distance } from "./geometry.js";
+import { apply, bestCircle, circle, distance } from "./geometry.js";
 import { inSight, PEN, penAfter, written } from "./in-sight.js";
 import { smooth, stairsIn } from "./stairs.js";
 
@@ -25,6 +25,12 @@ function arcOf(points) {
   if (!c || c.radius > 5000) return null;
   // A place with one digit after the point is up to 0.07 off, and so is the circle through three of them (#41).
   const off = Math.max(0.05, Math.min(0.15, 0.02 * c.radius), 0.006 * c.radius);
+  return arcOn(points, c, off);
+}
+
+// The arc from the first to the last of these points, when each is so near to the circle and they go on in one direction.
+function arcOn(points, c, off) {
+  const [a, z] = [points[0], points.at(-1)];
   const farthest = points.reduce((most, p) => Math.max(most, Math.abs(distance(p, c.centre) - c.radius)), 0);
   if (!(farthest <= off)) return null;
   let sweep = 0;
@@ -49,6 +55,13 @@ function flatsOf(points) {
   return long.flatMap((l, i) => (l > most ? [i] : []));
 }
 
+// A closed ring of short strokes whose places are on a grid of up to 0.12: one circle, by all of its corners (#201).
+function ringOf(points) {
+  if (distance(points[0], points.at(-1)) > 0.01 || flatsOf(points).length) return null;
+  const c = bestCircle(points.slice(1));
+  return c && arcOn(points, c, Math.min(0.11, 0.03 * c.radius));
+}
+
 // Lines and arcs of a round with straight sides in one path (#89): each step that is much longer than the others is a line, and
 // what lies between two of them is an arc or a row of lines.
 function cutAt(flats, points, out) {
@@ -66,7 +79,7 @@ function cutAt(flats, points, out) {
 // Splits one run of points into straight lines and arcs. A circle often comes as many short lines.
 function split(points, bent, out) {
   // All of it first: with rounded places the short steps of one round do not turn evenly (#41).
-  const all = points.length >= 12 && !bent.includes(true) ? arcOf(points) : null;
+  const all = points.length >= 12 && !bent.includes(true) ? arcOf(points) ?? ringOf(points) : null;
   if (all) {
     const flats = flatsOf(points);
     if (!flats.length) {

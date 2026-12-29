@@ -112,8 +112,9 @@ export function wayUp({ pic, id, cap, words, line }, recognize, fitOf) {
   // A clean picture comes from a program and not from a scanner (scan-shade.js). There the sizes are enough when most letters
   // are level and two sizes say the same in two units only so, and nothing speaks against it (docs/decisions/163-pictures.md).
   if (line && words.length <= ALL && weight[0] >= weight[1]) {
-    const agree = groups.map((g) => sum(g, (w) => both(w).map((r) => Number(twoIn(r?.text ?? "")?.state === "agree"))));
-    if (agree[0][0] > 1 && !agree[0][1] && !agree[1][1]) return { quarter: 0, proof: "units", signs };
+    const agree = groups[0].filter((w) => twoIn(both(w)[0]?.text ?? "")?.state === "agree").length;
+    const against = groups.some((g) => g.some((w) => ["agree", "near"].includes(twoIn(both(w)[1]?.text ?? "")?.state)));
+    if (agree > 1 && !against) return { quarter: 0, proof: "units", signs };
   }
 
   // The guess: the way in which most numbers agree with their lines.

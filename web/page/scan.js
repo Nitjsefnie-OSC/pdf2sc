@@ -19,7 +19,7 @@ import { inFractions, mixedRow, strokesIn } from "./scan-fraction.js";
 import { readRow, UNKNOWN } from "./scan-letters.js";
 import { linesOf } from "./scan-lines.js";
 import { evened, inkBelow, inkOf, pieces, skewOf, through } from "./scan-picture.js";
-import { paperOf, withoutShade } from "./scan-shade.js";
+import { LEFT_OUT, paperOf, withoutShade } from "./scan-shade.js";
 import { chainsOf, thinned } from "./scan-thin.js";
 import { inTwoUnits, together, twoIn } from "./scan-two.js";
 import { workOf } from "./scan-work.js";
@@ -71,27 +71,28 @@ function rowsIn(sheet, recognize = null, all = pieces(sheet.ink)) {
 }
 
 // What they say: `rows`, and `blank`, those that nothing could be read of. `strokes`: each can be a 1, or no letter at all.
-function lettersOf({ pic, id, cap, words }, recognize) {
+// `painted`: by a program. Only there two numbers are taken for one size in two units; scans and photos are read as before (#5).
+function lettersOf({ pic, id, cap, words }, recognize, painted) {
   const [rows, blank, strokes] = [[], [], []];
   for (const word of words) {
     let row = readRow(pic, id, word, cap, recognize);
     if (row?.stroke) strokes.push({ ...row, word });
     if (!row?.text) row = null;
     // Letters on their side are read from below on most sheets, and from above on some.
-    if (word.up && !agreeing(row) && !(row?.sure > 0.985 && !/^[01689. ]+$/.test(row.text) && !row.doubts.length)) row = better(row, readRow(pic, id, word, cap, recognize, true));
+    if (word.up && !(painted && agreeing(row)) && !(row?.sure > 0.985 && !/^[01689. ]+$/.test(row.text) && !row.doubts.length)) row = better(row, readRow(pic, id, word, cap, recognize, true), painted);
     if (row?.text) rows.push(mixedRow({ ...row, word }));
     else if (word.items.length > 1 || word.items.some((p) => p.role === "letter")) blank.push(word);
   }
-  return { rows: inTwoUnits(together(rows, cap)), blank, strokes };
+  return { rows: painted ? inTwoUnits(together(rows, cap)) : rows, blank, strokes };
 }
 const agreeing = (row) => twoIn(row?.text ?? "")?.state === "agree";
 
 // Of the same row read from below and from above: the one that makes more sense. 96 can be 69 and 16 can be 91, so when
 // both make sense it is said.
-function better(a, b) {
+function better(a, b, painted) {
   const worth = (r) => (r ? r.sure - 0.12 * r.doubts.length - (r.text.includes(UNKNOWN) ? 0.4 : 0) - 0.1 * r.notes.length : -1);
   // Two units that say the same are no accident: only the right way round they do.
-  if (agreeing(a) !== agreeing(b)) return agreeing(a) ? a : b;
+  if (painted && agreeing(a) !== agreeing(b)) return agreeing(a) ? a : b;
   const [good, other] = worth(b) > worth(a) + 0.03 ? [b, a] : [a, b];
   if (good && other?.text && good.text !== other.text && worth(good) - worth(other) < 0.1) {
     good.notes.push(`Read from the other side it says ${other.text}`);
@@ -166,13 +167,14 @@ const nothing = (state, tell = []) => ({ state, scan: true, turn: 0, unit: null,
 // A clean picture, but no scan in a PDF, is read with its lines cut out first (scan-cut.js). When its lengths do not prove
 // that reading, it is read as a scan too, and the better one stays (scan-best.js).
 export function readScan(grey, page, recognize, quarter = null, keep = () => {}) {
-  if (page.unit !== "px" || paperOf(grey) === null) return readOnce(grey, false, page, recognize, quarter, keep);
+  const painted = page.unit === "px" && paperOf(grey) !== null;
+  if (!painted) return readOnce(grey, false, painted, page, recognize, quarter, keep);
   let found = null;
   recognize.learn?.(false);
-  const clean = readOnce(grey, true, page, recognize, quarter, (f) => { found = f; });
+  const clean = readOnce(grey, true, painted, page, recognize, quarter, (f) => { found = f; });
   recognize.learn?.(true);
   let other = null;
-  const scan = clean.scale.proven ? null : readOnce(grey, false, page, recognize, quarter, (f) => { other = f; });
+  const scan = clean.scale.proven ? null : readOnce(grey, false, painted, page, recognize, quarter, (f) => { other = f; });
   const read = scan ? bestOf(clean, scan) : clean;
   // The rules for the outline of a flat part were made for the lines and arrows of a scan.
   const seen = other && scan.turn === read.turn ? other : found;
@@ -180,9 +182,11 @@ export function readScan(grey, page, recognize, quarter = null, keep = () => {})
   return read;
 }
 
-function readOnce(grey, clean, page, recognize, quarter, keep) {
+// `clean`: with its lines cut out. `painted`: by a program, in either way of reading.
+function readOnce(grey, clean, painted, page, recognize, quarter, keep) {
   const zoom = grey.w / page.width;
   const first = clean ? withoutShade(grey) : evened(grey);
+  const shade = clean && first !== grey ? [LEFT_OUT] : [];
   const ink = inkOf(first, inkBelow(first));
   if (ink.b.reduce((n, v) => n + v, 0) > INKED * ink.b.length) return nothing("mostly ink");
   const { list } = pieces(ink);
@@ -200,7 +204,7 @@ function readOnce(grey, clean, page, recognize, quarter, keep) {
   const now = way.quarter === (quarter ?? 0) ? lying : { clean, ...straight(first, skew, way.quarter, k) };
   const got = now === lying ? rowsIn(now, recognize, seenThere.all) : rowsIn(now, recognize);
   if (!got) return nothing("too much");
-  const { rows, blank, strokes } = lettersOf(got, recognize);
+  const { rows, blank, strokes } = lettersOf(got, recognize, painted);
   const { cap, bars } = got;
   if (!rows.length && !got.frames.length) return nothing("no letters");
   const drawn = drawnOn(now, got);
@@ -251,7 +255,7 @@ function readOnce(grey, clean, page, recognize, quarter, keep) {
   if (work) for (const s of sizes) s.points = work.at(s);
   // On a sheet that says each size in two units a single number that stands at no line is no size. On each other one a digit
   // alone at no line, that is not clear either, is a piece of a letter.
-  const inTwo = rows.filter(({ two }) => two?.state === "agree").length > 2;
+  const inTwo = rows.filter(({ two }) => ["agree", "near"].includes(two?.state)).length > 2;
   const stray = now.clean ? sizes.filter((s) => !s.points.length && !s.two && ((inTwo && s.kind === "length") || (/^\d°?$/.test(s.text ?? "") && s.sure < DIM))) : [];
   for (const s of stray) sizes.splice(sizes.indexOf(s), 1);
   const worry = (s) => (s.kind === "note" ? 3 : !s.points.length || s.fits === false || s.value === null ? 0 : s.doubt ? 1 : 2);
@@ -260,13 +264,13 @@ function readOnce(grey, clean, page, recognize, quarter, keep) {
   // Of two tolerance frames at one place the one whose tolerance was read stays.
   const twice = (o) => o.why === "frame" && !/\d/.test(o.text) && read.others.some((f) => f !== o && f.why === "frame" && /\d/.test(f.text) && meet(f, o));
   const others = read.others.filter((o) => !twice(o)).map((o) => ({ ...o, text: o.text.replaceAll(UNKNOWN, "?"), box: o.box.map(back) }));
-  others.push(...stray.map(({ text, box }) => ({ why: "letter", text, box })));
+  others.push(...stray.map(({ text, box }) => ({ why: inTwo ? "note" : "letter", text, box })));
   for (const w of blank) others.push({ why: "strange", text: "?", box: [[w.x0, w.y0], [w.x1, w.y0], [w.x1, w.y1], [w.x0, w.y1]].map(([x, y]) => back(p([x, y]))) });
   for (const [a, b] of lost) {
     const by = Math.abs(a[0] - b[0]) > Math.abs(a[1] - b[1]) ? [0, cap / 3] : [cap / 3, 0];
     others.push({ why: "line", text: `a line of ${Math.round(distance(back(p(a)), back(p(b))))} points`, box: [[a, -1], [b, -1], [b, 1], [a, 1]].map(([c, s]) => back(p([c[0] + s * by[0], c[1] + s * by[1]]))) });
   }
-  return { ...read, fractions: inFractions(read, sizes), reader: READER, scan: true, turn: turnOf(skew, way.quarter), proof: way.proof, scale: { ...scaleOf(read, page, perPoint && perPoint / perUnit), proven: Boolean(work && read.unit) && agree(read) }, lines: work && agree(read) ? work.lines : null, projection: work && projection(rows.map(({ text }) => ({ text: text.replace(/(third|first) ?-?angle/i, "$1 angle ") }))), sizes, others, joined, title: titleAsked(read.title), general: { ...read.general, doubts: read.general.doubts.map((d) => ({ ...d, text: d.text.replaceAll(UNKNOWN, "?") })) }, tell: [...(grey.dark ? [DARK] : []), ...(seen < SMALL ? [`The letters of this scan are only ${seen} pixels high. Many numbers will be missing or wrong. A scan with 300 dpi or more is better.`] : []), ...read.tell] };
+  return { ...read, fractions: inFractions(read, sizes), reader: READER, scan: true, turn: turnOf(skew, way.quarter), proof: way.proof, scale: { ...scaleOf(read, page, perPoint && perPoint / perUnit), proven: Boolean(work && read.unit) && agree(read) }, lines: work && agree(read) ? work.lines : null, projection: work && projection(rows.map(({ text }) => ({ text: text.replace(/(third|first) ?-?angle/i, "$1 angle ") }))), sizes, others, joined, lost: [...shade, ...read.lost], title: titleAsked(read.title), general: { ...read.general, doubts: read.general.doubts.map((d) => ({ ...d, text: d.text.replaceAll(UNKNOWN, "?") })) }, tell: [...(grey.dark ? [DARK] : []), ...(seen < SMALL ? [`The letters of this scan are only ${seen} pixels high. Many numbers will be missing or wrong. A scan with 300 dpi or more is better.`] : []), ...shade, ...read.tell] };
 }
 
 const turnOf = (skew, quarter) => {

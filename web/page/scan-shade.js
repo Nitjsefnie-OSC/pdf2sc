@@ -54,7 +54,10 @@ function blots({ w, h, g }, paper) {
 
 const isShaded = (p) => p.x1 - p.x0 > SMALLEST && p.y1 - p.y0 > SMALLEST && p.fill > 0.25 * p.at.length && [...p.tones].filter((n) => n > 0.08 * p.fill).length > 1;
 
-// The same picture with paper where a shaded view was. Nothing is done to a scan or a photo.
+// For the person, since a view can be shaded too, and what only it shows is then not in the part.
+export const LEFT_OUT = "A shaded picture on this drawing was left out. If it shows more than the other views, the part does not have it: compare them.";
+
+// The same picture with paper where a shaded view was, or the picture itself when there was none. Nothing is done to a scan or a photo.
 export function withoutShade(grey) {
   const paper = paperOf(grey);
   if (paper === null) return grey;

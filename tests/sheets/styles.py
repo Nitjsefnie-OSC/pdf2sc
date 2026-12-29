@@ -20,7 +20,7 @@ class Luck:
         return some[int(self.chance.random() * len(some))]
 
     def take(self, said):
-        if isinstance(said, tuple) and len(said) == 2:
+        if isinstance(said, tuple) and len(said) == 2 and not isinstance(said[0], str):
             return self.between(*said)
         return self.pick(said) if isinstance(said, list) else said
 
@@ -46,6 +46,15 @@ BASE = {
 
 STYLES = {
     "tidy": {"about": "nothing but the views, their sizes, a frame and a title block that names all"},
+    "marks": {"about": "a logo, a stamp and small symbols beside the views",
+              "asides": [("logo", "stamp", "small symbol"), ("logo", "small symbol", "small symbol"), ("stamp", "small symbol", "small symbol")]},
+    "pictures": {"about": "a picture of the part in lines, a shaded one, or both, beside the views",
+                 "asides": [("line picture",), ("shaded picture",), ("line picture", "shaded picture")]},
+    "no-unit": {"about": "no word names the unit; the numbers are written as in mm or as in inches", "names_unit": False},
+    "angle": {"about": "first or third angle, and only a symbol says which, or nothing does", "angle": ["first", "first", "third"], "names_angle": False},
+    "colour": {"about": "coloured sizes, and short notes that are not level", "asides": ("aslant note", "aslant note"),
+               "ink_sizes": [(0, 0, 0.8), (0.8, 0, 0), (0, 0.45, 0.1), (0.6, 0, 0.6)], "ink_centre": [(0, 0, 0), (0.8, 0, 0), (0.4, 0.4, 0.4)],
+               "ink_hidden": [(0, 0, 0), (0, 0, 0), (0.4, 0.4, 0.4)]},
 }
 
 

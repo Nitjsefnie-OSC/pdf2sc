@@ -15,6 +15,7 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from asides import beside  # noqa: E402
 from drawn import View  # noqa: E402
 from paper import Paper, apart, around, pen  # noqa: E402
 from parts import PARTS  # noqa: E402
@@ -77,6 +78,12 @@ def attempt(part, look, words, paper, scale, name):
     for n in names:
         views[n].s, views[n].x, views[n].y = s, at[n][0] + x, at[n][1] + y
         views[n].draw()
+    taken = [moved(reach[n], at[n][0] + x, at[n][1] + y) for n in names]
+    taken.append((MARGIN, MARGIN, s.width - MARGIN, low - 10) if title.form == "strip" else title.box)
+    if some:
+        taken.append((MARGIN, MARGIN, MARGIN + 180, MARGIN + 8 + lines))
+    if not beside(s, part, look["asides"], taken, (MARGIN + 8, MARGIN + 8, s.width - MARGIN - 8, s.height - MARGIN - 8), words, luck):
+        return None
     s.labels = {"format": FORMAT, "made": name, "page": {"width": s.width, "height": s.height, "unit": "point", "from": "top left"},
                 "unit": part.unit, "projection": look["angle"], "scale": scale, "points_per_unit": round(k, 6), **s.labels}
     return s

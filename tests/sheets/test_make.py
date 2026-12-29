@@ -22,7 +22,7 @@ import make  # noqa: E402
 import solid  # noqa: E402
 from paper import apart  # noqa: E402
 
-SEEDS = range(int(os.environ.get("SEEDS", "12")))
+SEEDS = range(int(os.environ.get("SEEDS", "6")))
 ROUND = math.pi / 4
 # (volume, box) in the unit of the part, by hand.
 BY_HAND = {

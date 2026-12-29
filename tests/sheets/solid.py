@@ -206,12 +206,13 @@ def slanted(part, eye, steps=36):
     up = cross(eye, right)
     near = span(part) * 1e-4
     lines, rings = edges(part, eye)
-    runs = [[tuple(u + i / steps * (v - u) for u, v in zip(a, b)) for i in range(steps + 1)] for a, b in lines]
+    # Each second point is only for the look: the middle of an arc, not of its chord, which lies inside of the part.
+    runs = [[tuple(u + i / steps / 2 * (v - u) for u, v in zip(a, b)) for i in range(2 * steps + 1)] for a, b in lines]
     for middle, axis, r in rings:
         i, j = [n for n in range(3) if n != axis]
         ring = []
-        for n in range(2 * steps + 1):
-            p, a = list(middle), math.pi * n / steps
+        for n in range(4 * steps + 1):
+            p, a = list(middle), math.pi * n / steps / 2
             p[i] += r * math.cos(a)
             p[j] += r * math.sin(a)
             ring.append(tuple(p))
@@ -219,8 +220,7 @@ def slanted(part, eye, steps=36):
     out = []
     for run in runs:
         now = []
-        for a, b in zip(run, run[1:]):
-            middle = tuple((u + v) / 2 for u, v in zip(a, b))
+        for a, middle, b in zip(run[::2], run[1::2], run[2::2]):
             if seen(part, middle, tuple(v - u for u, v in zip(a, b)), eye, near):
                 now = now or [a]
                 now.append(b)

@@ -10,6 +10,7 @@ use crate::sizes::Read;
 use crate::thick::in_order;
 use pdf2sc_plugin::answers::{ONE_VIEW, centered, has_thickness, missing, thick};
 use pdf2sc_plugin::assume::assume;
+use pdf2sc_plugin::build::alike::ONE_MIDDLE;
 use pdf2sc_plugin::build::all_through::HAS_FLOOR;
 use pdf2sc_plugin::build::bites::AS_THE_EDGE;
 use pdf2sc_plugin::build::floors::{AS_DEEP, DEEPER, NOT_SHOWN, TOO_DEEP};
@@ -154,6 +155,9 @@ fn through(read: &mut Read) {
         } else if text.ends_with(AS_THE_EDGE) {
             ask = "is it as deep as its edge?";
             "No text says how deep this round is. It was cut as deep as the edge that it lies in."
+        } else if text.contains(ONE_MIDDLE) {
+            ask = "is it for both arcs?";
+            "The file draws two arcs of one circle with two radii, and only one has a size. It was taken for both."
         } else {
             continue;
         };

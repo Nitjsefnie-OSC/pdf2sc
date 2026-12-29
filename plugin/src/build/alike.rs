@@ -3,10 +3,10 @@
 //! equal, and that is said. Two radii that can be told apart on the drawing stay two.
 //! Provenance: original code.
 
-use super::Given;
 use super::given::Sizes;
 use super::page::{Arc, P, View, circle, dist, near};
 use super::unplaced::{EQUAL, equal, is_round, own};
+use super::{Given, measured};
 use crate::file::Kind;
 use std::f64::consts::{FRAC_PI_3, PI, TAU};
 
@@ -17,7 +17,8 @@ const ENDS: f64 = 0.3;
 /// less than `EQUAL` apart on the paper are one before this is asked.
 const SPREAD: f64 = 0.03;
 
-/// Points: the places of two arcs of one circle lie so near to it. With 0.1 an R20 and an R20.4 around one middle would be one.
+/// Points: the places of two arcs of one circle lie so near to it. It tells R20 from R20.4 at 3
+/// points for a mm only on arcs of 1 radian or more; at 0.5 radians R20 and R21 are one. So the size is asked about.
 const ON: f64 = 0.06;
 /// A share of the radius: as far the radii of two such arcs are off, not more.
 const OFF: f64 = 0.05;
@@ -37,37 +38,88 @@ fn one_circle(a: &Arc, b: &Arc) -> Option<(P, f64)> {
     (is_on && fits).then_some((centre, radius))
 }
 
-/// Gives two arcs of one circle its middle and its radius. Returns what is told about that.
-fn of_one_circle(view: &mut View) -> Vec<String> {
+/// The words behind the two radii: the importer asks for a look at the size then.
+pub const ONE_MIDDLE: &str = " around one middle, which differ by ";
+
+/// Whether this is the only size at the arc, and it counts for one.
+fn alone_at(view: &View, sizes: &Sizes, s: &Given) -> Option<Arc> {
+    let arc = *own(view, s)?;
+    let at_it = |o: &&Given| is_round(o) && own(view, o).is_some_and(|a| a.id == arc.id);
+    let one = sizes.used.iter().filter(at_it).count() == 1;
+    (one && s.count == 1 && !s.typical).then_some(arc)
+}
+
+/// Gives the arcs without a size the circle of the one that has it, when they are parts of one. A size at each of them, or one
+/// that counts for more, says already what holds for them. Returns what is told about that.
+fn of_one_circle(view: &mut View, sizes: &Sizes) -> Vec<String> {
     let mut told = Vec::new();
-    for i in 1..view.arcs.len() {
-        for k in 0..i {
-            let Some((centre, radius)) = one_circle(&view.arcs[i], &view.arcs[k]) else {
+    let rounds = || sizes.used.iter().filter(|s| is_round(s));
+    for s in rounds() {
+        let Some(first) = alone_at(view, sizes, s) else {
+            continue;
+        };
+        let aside = sizes.aside.iter().map(|a| &a.0).filter(|s| is_round(s));
+        let sized: Vec<usize> = rounds()
+            .chain(aside)
+            .filter_map(|o| Some(own(view, o)?.id))
+            .collect();
+        let another = |a: &&Arc| a.id != first.id;
+        let mut others = view.arcs.iter().filter(another);
+        let Some((centre, radius)) = others.find_map(|a| one_circle(&first, a)) else {
+            continue;
+        };
+        // One circle for all of them.
+        let is_on = |a: &&Arc| {
+            let places = [0.0, a.sweep / 2.0, a.sweep].map(|by| dist(a.at(by), centre));
+            !a.whole()
+                && near(a.radius, radius, OFF * radius)
+                && places.iter().all(|r| near(*r, radius, ON))
+        };
+        let all: Vec<Arc> = view
+            .arcs
+            .iter()
+            .filter(another)
+            .filter(is_on)
+            .copied()
+            .collect();
+        // Another size that can be the one of these too: what holds is not clear then.
+        let counted = |o: &&Given| o.count > 1 || o.typical;
+        let mut more = rounds().filter(counted).filter_map(|o| own(view, o));
+        let is_more = |a: &Arc| {
+            all.iter()
+                .any(|o| !a.whole() && near(a.radius, o.radius, EQUAL))
+        };
+        if more.any(is_more) || all.iter().any(|a| sized.contains(&a.id)) {
+            continue;
+        }
+        let off = |a: &Arc| (a.radius - first.radius).abs();
+        let farthest = all.iter().max_by(|a, b| off(a).total_cmp(&off(b)));
+        // Those that the file has with one radius need no word.
+        if let Some(other) = farthest.filter(|a| off(a) > EQUAL) {
+            told.push(format!(
+                "{} is for arcs of {} and {}{ONE_MIDDLE}{:.1} %",
+                s.name(),
+                measured(first.radius),
+                measured(other.radius),
+                100.0 * off(other) / first.radius
+            ));
+        }
+        for arc in &mut view.arcs {
+            if arc.id != first.id && all.iter().all(|a| a.id != arc.id) {
                 continue;
+            }
+            let [from, to] = arc
+                .ends()
+                .map(|p| (p[1] - centre[1]).atan2(p[0] - centre[0]));
+            *arc = Arc {
+                centre,
+                radius,
+                from,
+                sweep: (to - from).rem_euclid(TAU),
+                ..*arc
             };
-            // Those that the file has with one radius need no word.
-            if !near(view.arcs[i].radius, view.arcs[k].radius, EQUAL) {
-                told.push(format!(
-                    "two arcs in {} are taken as one circle",
-                    view.called()
-                ));
-            }
-            for n in [i, k] {
-                let arc = &mut view.arcs[n];
-                let [from, to] = arc
-                    .ends()
-                    .map(|p| (p[1] - centre[1]).atan2(p[0] - centre[0]));
-                *arc = Arc {
-                    centre,
-                    radius,
-                    from,
-                    sweep: (to - from).rem_euclid(TAU),
-                    ..*arc
-                };
-            }
         }
     }
-    told.dedup();
     told
 }
 
@@ -119,7 +171,10 @@ fn middles(rounds: &[Arc]) -> usize {
 
 /// Gives the rounds that a size counts for the radius of the one that it stands at. Returns what is told about that.
 pub fn level(views: &mut [View], sizes: &Sizes) -> Vec<String> {
-    let mut told: Vec<String> = views.iter_mut().flat_map(of_one_circle).collect();
+    let mut told: Vec<String> = Vec::new();
+    for view in views.iter_mut() {
+        told.extend(of_one_circle(view, sizes));
+    }
     for s in &sizes.used {
         if !is_round(s) || !(s.typical || s.count > 1) {
             continue;
@@ -232,15 +287,21 @@ mod tests {
     #[test]
     fn two_radii_around_one_middle_are_two_rounds() {
         // 3 points for a mm: R20 above, and below R20 or R20.4.
-        let arc = |radius: f64, toward: f64| Arc {
+        let arc = |radius: f64, toward: f64, sweep: f64| Arc {
             centre: [0.0, 0.0],
             radius,
-            from: toward * PI - 0.5,
-            sweep: 1.0,
+            from: toward * PI - sweep / 2.0,
+            sweep,
             id: 0,
             other: None,
         };
-        assert!(one_circle(&arc(60.0, 1.5), &arc(60.0, 0.5)).is_some());
-        assert!(one_circle(&arc(60.0, 1.5), &arc(61.2, 0.5)).is_none());
+        let one = |radius: f64, sweep: f64| {
+            one_circle(&arc(60.0, 1.5, sweep), &arc(radius, 0.5, sweep)).is_some()
+        };
+        assert!(one(60.0, 1.0));
+        assert!(!one(61.2, 1.0));
+        // The limit: short arcs do not show it. That is why the size gets a question.
+        assert!(one(61.2, 0.8) && one(61.8, 0.6) && one(63.0, 0.5));
+        assert!(!one(63.0, 0.8));
     }
 }

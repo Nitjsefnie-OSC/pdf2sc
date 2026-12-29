@@ -5,6 +5,11 @@
 use crate::part::Why;
 use pdf2sc_reader::sizes::NoSizes;
 
+fn quoted(texts: &[String]) -> String {
+    let texts: Vec<String> = texts.iter().map(|t| format!("\"{t}\"")).collect();
+    texts.join("; ")
+}
+
 pub fn why(why: &NoSizes) -> Why {
     let (rule, more) = match why {
         NoSizes::Picture => (
@@ -15,12 +20,15 @@ pub fn why(why: &NoSizes) -> Why {
             "its numbers are drawn as lines, and only text is read here",
             "Save the PDF again so that its texts stay text, when the CAD program can do that. Or take the web page, which reads such a sheet as a picture.".into(),
         ),
+        NoSizes::NotJoined { texts } => (
+            "its numbers were read, but not what they measure",
+            format!("Some of them: {}. No arrow was found at their lines. It may have a form that is not known here.", quoted(texts)),
+        ),
         NoSizes::NotUnderstood { texts, strange } => {
-            let texts: Vec<String> = texts.iter().map(|t| format!("\"{t}\"")).collect();
             let mut more = if texts.is_empty() {
                 String::from("No text of it has a number.")
             } else {
-                format!("These have a number: {}.", texts.join("; "))
+                format!("These have a number: {}.", quoted(texts))
             };
             if *strange {
                 more += " The file does not say which letters some of its signs are. Save the PDF again with other letters.";
@@ -32,5 +40,31 @@ pub fn why(why: &NoSizes) -> Why {
     Why {
         more,
         ..Why::new(rule)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::words::{Next, plain};
+
+    #[test]
+    fn each_reason_has_its_next_step_and_names_what_was_read() {
+        let texts = vec![String::from("42"), String::from("R7")];
+        let strange = false;
+        let named = [
+            NoSizes::NotJoined {
+                texts: texts.clone(),
+            },
+            NoSizes::NotUnderstood { texts, strange },
+        ];
+        let others = [NoSizes::Picture, NoSizes::Drawn, NoSizes::Nothing];
+        for one in named.iter().chain(&others) {
+            let why = why(one);
+            // One without a row in reasons.txt would send the person to "Review first".
+            assert!(matches!(plain(&why.rule).1, Next::There(_)), "{one:?}");
+            let names = why.more.contains("\"42\"; \"R7\"");
+            assert_eq!(names, named.contains(one), "{one:?}");
+        }
     }
 }

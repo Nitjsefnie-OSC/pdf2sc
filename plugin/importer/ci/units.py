@@ -76,7 +76,7 @@ def the_unit_is_chosen(host, truth):
         assert told == (against or not name.startswith("forms-")), (name, unit, reply)
         print(f"unit/{name}, {unit}: {said}", flush=True)
     # The choice can be why there is no part.
-    for name, unit in ((SHOP, "Millimeters"), ("unit/mm-numbers-inch-lines.pdf", "Inches")):
+    for name, unit in ((SHOP, "Millimeters"), ("unit/inch-one-size-in-mm.pdf", "Millimeters")):
         reply, (measured,) = host.open(ROOT / "tests" / name, MEASURE, unit=unit)
         said = reply["loss_report"]["summary"]
         assert not measured["bodies"] and said.startswith("There is no part yet") and " You chose " in said, (name, unit, reply)

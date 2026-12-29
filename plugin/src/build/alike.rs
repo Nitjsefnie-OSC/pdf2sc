@@ -5,10 +5,10 @@
 
 use super::Given;
 use super::given::Sizes;
-use super::page::{Arc, P, View, dist, near};
+use super::page::{Arc, P, View, circle, dist, near};
 use super::unplaced::{EQUAL, equal, is_round, own};
 use crate::file::Kind;
-use std::f64::consts::{FRAC_PI_3, PI};
+use std::f64::consts::{FRAC_PI_3, PI, TAU};
 
 /// Points: how far the ends of two equal rounds may differ in width.
 const ENDS: f64 = 0.3;
@@ -16,6 +16,60 @@ const ENDS: f64 = 0.3;
 /// How far the widest and the narrowest of all equal rounds may differ, as a share of the widest: less than R5 and R5.2. Rounds
 /// less than `EQUAL` apart on the paper are one before this is asked.
 const SPREAD: f64 = 0.03;
+
+/// Points: the places of two arcs of one circle lie so near to it. With 0.1 an R20 and an R20.4 around one middle would be one.
+const ON: f64 = 0.06;
+/// A share of the radius: as far the radii of two such arcs are off, not more.
+const OFF: f64 = 0.05;
+
+/// The circle that both arcs are a part of, when the ends and the middle of each lie on it (#188). A short arc has a radius and a
+/// middle that are off by much more than its places are.
+fn one_circle(a: &Arc, b: &Arc) -> Option<(P, f64)> {
+    if a.whole() || b.whole() {
+        return None;
+    }
+    let places = |c: &Arc| [c.at(0.0), c.at(c.sweep / 2.0), c.at(c.sweep)];
+    let (first, second) = (places(a), places(b));
+    let (centre, radius) = circle(&[first[0], first[2], second[1]])?;
+    let mut all = first.iter().chain(&second);
+    let is_on = all.all(|p| near(dist(*p, centre), radius, ON));
+    let fits = [a, b].iter().all(|c| near(c.radius, radius, OFF * radius));
+    (is_on && fits).then_some((centre, radius))
+}
+
+/// Gives two arcs of one circle its middle and its radius. Returns what is told about that.
+fn of_one_circle(view: &mut View) -> Vec<String> {
+    let mut told = Vec::new();
+    for i in 1..view.arcs.len() {
+        for k in 0..i {
+            let Some((centre, radius)) = one_circle(&view.arcs[i], &view.arcs[k]) else {
+                continue;
+            };
+            // Those that the file has with one radius need no word.
+            if !near(view.arcs[i].radius, view.arcs[k].radius, EQUAL) {
+                told.push(format!(
+                    "two arcs in {} are taken as one circle",
+                    view.called()
+                ));
+            }
+            for n in [i, k] {
+                let arc = &mut view.arcs[n];
+                let [from, to] = arc
+                    .ends()
+                    .map(|p| (p[1] - centre[1]).atan2(p[0] - centre[0]));
+                *arc = Arc {
+                    centre,
+                    radius,
+                    from,
+                    sweep: (to - from).rem_euclid(TAU),
+                    ..*arc
+                };
+            }
+        }
+    }
+    told.dedup();
+    told
+}
 
 /// The less of its circle a round shows, the more its radius is off for the same slip of its ends. A whole circle has a good
 /// radius in any file.
@@ -65,7 +119,7 @@ fn middles(rounds: &[Arc]) -> usize {
 
 /// Gives the rounds that a size counts for the radius of the one that it stands at. Returns what is told about that.
 pub fn level(views: &mut [View], sizes: &Sizes) -> Vec<String> {
-    let mut told = Vec::new();
+    let mut told: Vec<String> = views.iter_mut().flat_map(of_one_circle).collect();
     for s in &sizes.used {
         if !is_round(s) || !(s.typical || s.count > 1) {
             continue;
@@ -147,5 +201,46 @@ pub fn typical(views: &[View], sizes: &mut [Given], told: &mut Vec<String>) {
             told.push(by_typ(&sizes[i].name(), n));
             sizes[i].count = n as u32;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The upper arc over a chord of 60 points, `high` points high at its middle.
+    fn over(high: f64) -> Arc {
+        let radius = (900.0 + high * high) / (2.0 * high);
+        let sweep = 2.0 * (30.0 / radius).asin();
+        Arc {
+            centre: [0.0, radius - high],
+            radius,
+            from: 1.5 * PI - sweep / 2.0,
+            sweep,
+            id: 0,
+            other: None,
+        }
+    }
+
+    #[test]
+    fn flat_arcs_with_quite_other_radii_are_not_one_circle() {
+        assert!(one_circle(&over(8.0), &over(8.05)).is_some());
+        // As near to each other on the paper, but one radius is 900 points and the other 818.
+        assert!(one_circle(&over(0.5), &over(0.55)).is_none());
+    }
+
+    #[test]
+    fn two_radii_around_one_middle_are_two_rounds() {
+        // 3 points for a mm: R20 above, and below R20 or R20.4.
+        let arc = |radius: f64, toward: f64| Arc {
+            centre: [0.0, 0.0],
+            radius,
+            from: toward * PI - 0.5,
+            sweep: 1.0,
+            id: 0,
+            other: None,
+        };
+        assert!(one_circle(&arc(60.0, 1.5), &arc(60.0, 0.5)).is_some());
+        assert!(one_circle(&arc(60.0, 1.5), &arc(61.2, 0.5)).is_none());
     }
 }

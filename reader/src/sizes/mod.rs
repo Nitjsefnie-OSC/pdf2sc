@@ -27,6 +27,7 @@ mod geometry;
 mod grids;
 mod ground;
 mod idle;
+mod in_pictures;
 mod join;
 mod leaders;
 mod letters;

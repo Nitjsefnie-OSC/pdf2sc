@@ -14,51 +14,10 @@ use pdf2sc_check::damage::{damaged, latent, wrong_sizes};
 use pdf2sc_check::flat::Path;
 use pdf2sc_check::given::{Given, Place};
 use pdf2sc_check::same::same;
+use pdf2sc_check::tally::{Row, table};
 use pdf2sc_check::told::{Case, read};
 use pdf2sc_check::trial::{Broken, wrong_parts};
 use pdf2sc_check::verdict::State;
-
-const HEADS: [&str; 6] = [
-    "right",
-    "right, marked",
-    "right, asked",
-    "wrong, asked",
-    "wrong, marked",
-    "WRONG WITHOUT A MARK",
-];
-
-#[derive(Default, Clone)]
-struct Row {
-    name: String,
-    counts: [usize; 6],
-    silent: Vec<String>,
-}
-
-impl Row {
-    fn add(&mut self, right: bool, state: State, about: impl Fn() -> String) {
-        let k = match (right, state) {
-            (true, State::Fits) => 0,
-            (true, State::Marked) => 1,
-            (true, State::Asked) => 2,
-            (false, State::Asked) => 3,
-            (false, State::Marked) => 4,
-            (false, State::Fits) => 5,
-        };
-        self.counts[k] += 1;
-        if k == 5 && self.silent.len() < 12 {
-            self.silent.push(about());
-        }
-    }
-
-    fn line(&self) -> String {
-        let all: usize = self.counts.iter().sum();
-        format!(
-            "| {} | {all} | {} |",
-            self.name,
-            self.counts.map(|c| c.to_string()).join(" | ")
-        )
-    }
-}
 
 /// A number between -1 and 1 that is the same on each computer for the same count.
 struct Luck(u64);
@@ -185,6 +144,10 @@ fn main() {
             state,
             format!("{}: {}", case.name, words(&case.given, &verdict).join(" ")),
         ));
+        if say.as_deref() == Some("as it is") && state != State::Fits {
+            let said = words(&case.given, &verdict).join("\n    ");
+            println!("{} | {state:?}\n    {said}", case.name);
+        }
         let sizes = case.given.values();
         let truth = case.given.part.made(&sizes);
         // A thousandth of a mm, as the judge of the made-up sheets has it.
@@ -231,23 +194,8 @@ fn main() {
         cases.len(),
         if scan { ", each as after a scan" } else { "" }
     );
-    println!(
-        "| | cases | {} |\n|---|---|{}",
-        HEADS.join(" | "),
-        "---|".repeat(HEADS.len())
-    );
-    rows.iter().for_each(|r| println!("{}", r.line()));
-    let broken: usize = rows
-        .iter()
-        .skip(2)
-        .map(|r| r.counts.iter().sum::<usize>())
-        .sum();
-    let silent: usize = rows.iter().map(|r| r.counts[5]).sum();
-    println!("\n{broken} sheets broken on purpose; WRONG WITHOUT A MARK: {silent}");
-    for r in rows.iter().filter(|r| !r.silent.is_empty()) {
-        println!("\n{}, wrong without a mark, the first ones:", r.name);
-        r.silent.iter().for_each(|s| println!("    {s}"));
-    }
+    let (table, silent) = table(&rows);
+    println!("{table}");
     if silent > 0 {
         std::process::exit(1);
     }

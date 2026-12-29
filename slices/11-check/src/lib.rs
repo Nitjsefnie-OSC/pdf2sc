@@ -20,6 +20,7 @@ pub mod outline;
 pub mod part;
 pub mod same;
 pub mod solid;
+pub mod tally;
 pub mod ties;
 pub mod told;
 pub mod trial;

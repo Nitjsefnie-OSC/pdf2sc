@@ -92,8 +92,8 @@ def size_40(x, y):
 PLATE = "q 1.2 w 140 40 120 60 re S Q"
 
 
-def one_letter(contours, letter):
-    """A TrueType font with one shape, which its own table calls `letter`; the objects of the PDF for it."""
+def one_letter(contours, letter, first=6):
+    """A TrueType font with one shape, which its own table calls `letter`; the four objects of the PDF for it, numbered from `first` on."""
     glyph, box = made_font.outline([[(x * EM, y * EM) for x, y in c] for c in contours])
     wide = max(1, box[2]) + 60
     table = struct.pack(">HHHHI", 0, 1, 3, 1, 12) + struct.pack(">15H", 4, 32, 0, 4, 4, 1, 0, ord(letter), 0xFFFF, 0, ord(letter), 0xFFFF, (1 - ord(letter)) % 65536, 1, 0) + b"\0\0"
@@ -111,10 +111,10 @@ def one_letter(contours, letter):
     data = struct.pack(">IHHHH", 0x10000, len(tables), 64, 2, 16 * len(tables) - 64) + rows + body
     hexed = data.hex() + ">"
     return [o.encode() for o in (
-        "<< /Type /Font /Subtype /Type0 /BaseFont /MADEUP+One /Encoding /Identity-H /DescendantFonts [7 0 R] >>",
+        "<< /Type /Font /Subtype /Type0 /BaseFont /MADEUP+One /Encoding /Identity-H /DescendantFonts [%d 0 R] >>" % (first + 1),
         "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /MADEUP+One /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >>"
-        f" /FontDescriptor 8 0 R /DW {wide} /CIDToGIDMap /Identity >>",
-        f"<< /Type /FontDescriptor /FontName /MADEUP+One /Flags 4 /FontBBox [-200 -200 {made_font.EM} 900] /ItalicAngle 0 /Ascent 900 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 9 0 R >>",
+        f" /FontDescriptor {first + 2} 0 R /DW {wide} /CIDToGIDMap /Identity >>",
+        f"<< /Type /FontDescriptor /FontName /MADEUP+One /Flags 4 /FontBBox [-200 -200 {made_font.EM} 900] /ItalicAngle 0 /Ascent 900 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 {first + 3} 0 R >>",
         f"<< /Length {len(hexed)} /Length1 {len(data)} /Filter /ASCIIHexDecode >>\nstream\n{hexed}\nendstream")]
 
 

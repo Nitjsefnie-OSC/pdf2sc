@@ -95,6 +95,28 @@ python3 tests/signs/finish_look.py "tick by hand"                               
 
 [known-finish.json](known-finish.json) has each fault of today under its cause, with what was read. The run is red when an answer changes, also when it gets better: then `--write`, and look at what changed. A fault without a cause is told, and needs one in [finish_known.py](finish_known.py). These tests are not in the CI yet either.
 
+## All signs, one tiny sheet at a time
+
+The same kind of test for every sign of the list, by the same run ([#311](https://github.com/mkinney/pdf2sc/issues/311)): 7040 tests in about 40 s with two processes, one of twelve of them in about 4 s.
+
+```sh
+python3 tests/signs/test_every.py                                                                  # the cases and the judge, without a reader
+python3 tests/signs/every_sign.py target/web-page target/release/examples/sizes                    # one of twelve, always the same ones
+python3 tests/signs/every_sign.py target/web-page target/release/examples/sizes --all              # all, against known-every.json
+python3 tests/signs/every_sign.py target/web-page target/release/examples/sizes --all --show "depth, pdf"
+```
+
+- **Alone:** the sign is what it is, or honestly not known. No size comes out.
+- **Beside a real size 40:** it adds no letter and no digit. Ø, R, □, ↧, X, ° and the others of the column `at_a_number` change what the 40 is, and that change has to come out; with all others the 40 stays 40 without a mark.
+- **With its usual text** ([usual.py](usual.py)): `⌴ Ø.50 ↧ .25`, `3X Ø.25`, `|⌖|Ø.010Ⓜ|A|B|C|`. The numbers in a frame, at a finish and at a weld are no sizes of the part.
+- **Apart from its look-alikes:** each pair of the column `looks_like`, both ways round.
+- **In frames:** each characteristic in a frame with one, two, three and five cells and in two frames one over the other, beside a basic 40 that stays a size.
+- **Made in five ways:** clean lines, three hands, a letter of an open font, or of a font made here when none has the sign, and plain text.
+
+A finish, a weld, a material and the like only have to do no harm ([what counts](https://github.com/mkinney/pdf2sc/issues/311#issuecomment-8201259932)): put aside in silence is right. A text of these sheets stands at no dimension line; the mark that says so (`NotJoined`) is not counted against the sign, so a WRONG answer can show that mark.
+
+[known-every.json](known-every.json) has the faults of today under their causes, one line for each sign; the tool writes it.
+
 ## The sources of the list
 
 Each row names the document, its year, and the paragraph, table, figure or page. No figure and no sentence of these documents is copied; the shapes are our own strokes.
@@ -128,4 +150,6 @@ Each row names the document, its year, and the paragraph, table, figure or page.
 | [sheets.py](sheets.py), [test_signs.py](test_signs.py) | the books to look at; the checks of all this |
 | [finish.py](finish.py), [finish_cases.py](finish_cases.py), [finish_page.py](finish_page.py) | the surface sign: the run; its cases; their sheets |
 | [finish_judge.py](finish_judge.py), [finish_known.py](finish_known.py) | its judge; the causes of what is wrong today |
+| [every_sign.py](every_sign.py), [every_cases.py](every_cases.py), [usual.py](usual.py), [every_page.py](every_page.py) | all signs: the run, by that of finish.py; the cases; their usual texts; their sheets |
+| [every_judge.py](every_judge.py), [every_known.py](every_known.py), [test_every.py](test_every.py) | their judge; the causes; the checks |
 | [finish.txt](finish.txt), [finish_look.py](finish_look.py), [test_finish.py](test_finish.py) | three more shapes; the sheets to look at; the checks |

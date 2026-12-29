@@ -3,10 +3,15 @@
 //! Provenance: original code. The table is `cmap` of the OpenType specification
 //! (<https://learn.microsoft.com/typography/opentype/spec/cmap>), read by skrifa (MIT or Apache-2.0).
 
-use crate::sign_shape::sign_of;
-use hayro_interpret::font::OutlineGlyph;
+use crate::sign_shape::{MOST_WORK, sign_of};
+use hayro_interpret::font::{FontData, OutlineGlyph};
+use hayro_interpret::kurbo::BezPath;
+use skrifa::instance::{LocationRef, Size};
+use skrifa::outline::{DrawSettings, OutlinePen};
 use skrifa::{FontRef, MetadataProvider};
+use std::cell::Cell;
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// More than any font has: it can have 65535 shapes, and one shape can stand for a few letters.
 const MOST_PAIRS: usize = 200_000;
@@ -16,14 +21,80 @@ const MOST_SIGNS: usize = 4096;
 /// One shape for a digit and for something else, such as 0 and O.
 const EITHER: char = '\u{fffd}';
 
+/// The fonts that hayro paints with because the PDF names one and does not have it. The number of a shape means nothing in them.
+#[derive(Clone, Default)]
+pub struct Substitutes(Arc<Mutex<Vec<FontData>>>);
+
+impl Substitutes {
+    pub fn add(&self, font: &FontData) {
+        if !self.has(font) {
+            let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            all.push(Arc::clone(font));
+        }
+    }
+
+    /// The same bytes at the same place: the PDF can have a copy of its own.
+    fn has(&self, font: &FontData) -> bool {
+        let all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let bytes = |f: &FontData| f.as_ref().as_ref().as_ptr_range();
+        all.iter().any(|f| bytes(f) == bytes(font))
+    }
+}
+
 #[derive(Default)]
 pub struct OwnLetters {
+    pub substitutes: Substitutes,
     fonts: HashMap<u128, HashMap<u32, char>>,
     signs: HashMap<(u128, u32), Option<char>>,
+    /// The work on shapes so far.
+    done: Cell<usize>,
+}
+
+/// A shape as the font has it.
+#[derive(Default)]
+struct Outline(BezPath);
+
+impl OutlinePen for Outline {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.0.move_to((x, y));
+    }
+
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.0.line_to((x, y));
+    }
+
+    fn quad_to(&mut self, a: f32, b: f32, x: f32, y: f32) {
+        self.0.quad_to((a, b), (x, y));
+    }
+
+    fn curve_to(&mut self, a: f32, b: f32, c: f32, d: f32, x: f32, y: f32) {
+        self.0.curve_to((a, b), (c, d), (x, y));
+    }
+
+    fn close(&mut self) {
+        self.0.close_path();
+    }
+}
+
+/// Whether the table calls one of the four signs by a letter of a keyboard. Then its other letters are not true either, also that of
+/// a sign whose shape is not known here.
+fn is_of_signs(font: &FontRef, done: &Cell<usize>) -> bool {
+    let (table, shapes) = (font.charmap(), font.outline_glyphs());
+    let mut letters = ('!'..='ÿ').filter(|c| !matches!(c, 'Ø' | 'ø'));
+    letters.any(|c| {
+        let Some(shape) = table.map(c).and_then(|n| shapes.get(n)) else {
+            return false;
+        };
+        let mut outline = Outline::default();
+        let how = DrawSettings::unhinted(Size::unscaled(), LocationRef::default());
+        shape.draw(how, &mut outline).is_ok() && sign_of(&outline.0, done).is_some()
+    })
 }
 
 fn both(a: char, b: char) -> char {
-    if a == EITHER || a.is_ascii_digit() != b.is_ascii_digit() {
+    let is_of_number = |c: char| c.is_ascii_digit() || matches!(c, '.' | ',');
+    let is_other_number = a != b && is_of_number(a) && is_of_number(b);
+    if a == EITHER || a.is_ascii_digit() != b.is_ascii_digit() || is_other_number {
         EITHER
     } else {
         // Such as a space and one that holds two words together, or A in two alphabets.
@@ -32,13 +103,14 @@ fn both(a: char, b: char) -> char {
 }
 
 /// The letters of a font by its shapes. The codes of a font of symbols are no letters: there an "n" can be a Ø.
-fn letters(font: &[u8]) -> HashMap<u32, char> {
+fn letters(font: &[u8], done: &Cell<usize>) -> HashMap<u32, char> {
     let mut out = HashMap::new();
     let Ok(font) = FontRef::new(font) else {
         return out;
     };
     let table = font.charmap();
-    if table.is_symbol() {
+    // Not looked at to the end is not known either.
+    if table.is_symbol() || is_of_signs(&font, done) || done.get() >= MOST_WORK {
         return out;
     }
     for (code, shape) in table.mappings().take(MOST_PAIRS) {
@@ -56,14 +128,18 @@ fn letters(font: &[u8]) -> HashMap<u32, char> {
 impl OwnLetters {
     /// The shape comes first: a font of signs can have a table that calls its Ø an "n".
     pub fn letter(&mut self, glyph: &OutlineGlyph) -> Option<char> {
+        // hayro does not hand out each font.
+        let own = glyph.font_data()?;
+        if self.substitutes.has(&own.data) {
+            return None;
+        }
         let (font, shape) = (glyph.identifier().font_key(), glyph.glyph_id().to_u32());
         let sign = match self.signs.get(&(font, shape)) {
             Some(known) => *known,
+            None if self.signs.len() >= MOST_SIGNS => None,
             None => {
-                let sign = sign_of(&glyph.outline());
-                if self.signs.len() < MOST_SIGNS {
-                    self.signs.insert((font, shape), sign);
-                }
+                let sign = sign_of(&glyph.outline(), &self.done);
+                self.signs.insert((font, shape), sign);
                 sign
             }
         };
@@ -74,8 +150,7 @@ impl OwnLetters {
             if self.fonts.len() >= MOST_FONTS {
                 return None;
             }
-            let own = glyph.font_data();
-            let own = own.map_or_else(HashMap::new, |f| letters(f.data.as_ref().as_ref()));
+            let own = letters(own.data.as_ref().as_ref(), &self.done);
             self.fonts.insert(font, own);
         }
         self.fonts.get(&font)?.get(&shape).copied()
@@ -90,13 +165,16 @@ mod tests {
     fn one_shape_for_a_digit_and_a_letter_is_no_digit() {
         assert_eq!(both('O', '0'), EITHER);
         assert_eq!(both(both('l', '1'), 'I'), EITHER);
+        assert_eq!(both('1', '7'), EITHER);
+        assert_eq!(both('.', ','), EITHER);
         assert_eq!(both('\u{a0}', ' '), ' ');
     }
 
     #[test]
     fn what_is_no_font_has_no_letters() {
-        assert!(letters(b"").is_empty());
-        assert!(letters(b"%!PS-AdobeFont").is_empty());
-        assert!(letters(&[0, 1, 0, 0, 255, 255, 0, 0, 0, 0, 0, 0]).is_empty());
+        let none = |font: &[u8]| letters(font, &Cell::new(0)).is_empty();
+        assert!(none(b""));
+        assert!(none(b"%!PS-AdobeFont"));
+        assert!(none(&[0, 1, 0, 0, 255, 255, 0, 0, 0, 0, 0, 0]));
     }
 }

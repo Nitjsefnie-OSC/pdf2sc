@@ -57,7 +57,7 @@ pub struct Page {
     pub(crate) too_much: bool,
     rows: Rows,
     numbered: Numbered,
-    own_letters: OwnLetters,
+    pub(crate) own_letters: OwnLetters,
     clips: Vec<Rect>,
     /// How many lines and shapes nobody sees. They count for the limit too.
     hidden: usize,

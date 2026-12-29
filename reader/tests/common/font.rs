@@ -73,10 +73,15 @@ pub fn depth() -> Shape {
 }
 
 pub fn diameter() -> Shape {
+    round_of(36)
+}
+
+/// Ø, its round with so many corners outside, and as many inside.
+pub fn round_of(corners: i32) -> Shape {
     let round = |radius: f64, way: f64| {
-        let at = |i| f64::from(i) * way * TAU / 36.0;
+        let at = |i| f64::from(i) * way * TAU / f64::from(corners);
         let point = |a: f64| (400.0 + radius * a.cos(), 350.0 + radius * a.sin());
-        (0..36)
+        (0..corners)
             .map(|i| point(at(i)))
             .map(|p| (p.0 as i16, p.1 as i16))
             .collect()

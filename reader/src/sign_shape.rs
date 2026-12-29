@@ -3,10 +3,14 @@
 //! Provenance: original code; what the signs look like is common practice on drawings.
 
 use hayro_interpret::kurbo::{BezPath, Point, Rect, Shape};
+use std::cell::Cell;
 use std::f64::consts::{PI, TAU};
 
 /// A sign has few strokes. More than this is something else, or a hostile font.
 const MOST_PIECES: usize = 200;
+/// How much work the shapes of one page may take: a piece that is compared with a point is one. A hostile file can have thousands
+/// of shapes that each look like a sign almost to the end.
+pub const MOST_WORK: usize = 40_000_000;
 /// In how many places a row or a ray is looked at.
 const FINE: usize = 100;
 const RAYS: usize = 48;
@@ -15,6 +19,7 @@ const RAYS: usize = 48;
 struct Painted<'a> {
     path: &'a BezPath,
     box_: Rect,
+    done: &'a Cell<usize>,
 }
 
 /// The painted pieces of a row or a ray, from 0 to 1.
@@ -43,7 +48,8 @@ fn near(a: f64, b: f64, slip: f64) -> bool {
 
 impl Painted<'_> {
     fn is_at(&self, x: f64, y: f64) -> bool {
-        self.path.winding(Point::new(x, y)) != 0
+        self.done.set(self.done.get() + self.path.elements().len());
+        self.done.get() < MOST_WORK && self.path.winding(Point::new(x, y)) != 0
     }
 
     /// `up`: from 0 at the foot of the shape to 1 at its head.
@@ -136,17 +142,18 @@ impl Painted<'_> {
     }
 }
 
-/// The sign that this shape of a font is, when its form leaves no doubt.
-pub fn sign_of(path: &BezPath) -> Option<char> {
-    if path.elements().len() > MOST_PIECES {
+/// The sign that this shape of a font is, when its form leaves no doubt. `done` is the work so far; after `MOST_WORK` no shape is a
+/// sign any more.
+pub fn sign_of(path: &BezPath, done: &Cell<usize>) -> Option<char> {
+    if path.elements().len() > MOST_PIECES || done.get() >= MOST_WORK {
         return None;
     }
     let box_ = path.bounding_box();
     if !(box_.width() > 0.0 && box_.height() > 0.0 && box_.is_finite()) {
         return None;
     }
-    let it = Painted { path, box_ };
-    if it.is_counterbore() {
+    let it = Painted { path, box_, done };
+    let sign = if it.is_counterbore() {
         Some('⌴')
     } else if it.is_countersink() {
         Some('⌵')
@@ -154,13 +161,19 @@ pub fn sign_of(path: &BezPath) -> Option<char> {
         Some('↧')
     } else {
         it.is_diameter().then_some('Ø')
-    }
+    };
+    // Without the last points the form is not known.
+    sign.filter(|_| done.get() < MOST_WORK)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{sign_of as sign_with, *};
     use hayro_interpret::kurbo::{Affine, Circle, Line, Stroke, StrokeOpts, stroke};
+
+    fn sign_of(path: &BezPath) -> Option<char> {
+        sign_with(path, &Cell::new(0))
+    }
 
     /// Strokes as wide as 1, as a font paints them.
     fn painted(lines: &[[f64; 4]], round: Option<(f64, f64)>) -> BezPath {
@@ -253,5 +266,22 @@ mod tests {
         wild.line_to((f64::INFINITY, 1.0));
         wild.line_to((1.0, f64::NAN));
         assert_eq!(sign_of(&wild), None);
+    }
+
+    /// Each look costs what it did, also one that finds nothing.
+    #[test]
+    fn the_work_on_all_shapes_has_an_end() {
+        let zero = painted(&[[-3.0, -4.0, 3.0, 4.0]], Some((6.0, 1.0)));
+        let slash = painted(&[[-5.0, -8.0, 5.0, 8.0]], Some((6.0, 1.0)));
+        let done = Cell::new(0);
+        assert_eq!(sign_with(&zero, &done), None);
+        assert!(done.get() > 0);
+        assert_eq!(sign_with(&slash, &done), Some('Ø'));
+        // The end comes in the middle of a look, and then before one.
+        done.set(MOST_WORK - 1000);
+        assert_eq!(sign_with(&slash, &done), None);
+        let end = done.get();
+        assert_eq!(sign_with(&slash, &done), None);
+        assert_eq!(done.get(), end);
     }
 }

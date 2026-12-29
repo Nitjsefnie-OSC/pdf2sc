@@ -3,7 +3,9 @@
 
 mod common;
 
-use common::font::{Shape, Table, counterbore, countersink, depth, diameter, font, objects, plain};
+use common::font::{
+    Shape, Table, counterbore, countersink, depth, diameter, font, objects, plain, round_of,
+};
 use common::{Sheet, text, texts};
 use pdf2sc_reader::Page;
 
@@ -52,6 +54,73 @@ fn a_sign_is_known_by_its_shape() {
         let said: String = page.texts.iter().map(|t| t.text.as_str()).collect();
         assert_eq!(said.replace(' ', ""), "Ø12⌴12⌵12↧12");
     }
+}
+
+/// The arrow of this font has a head that is too low to be known. The table calls it x, and `Ø6 x 12` is another drawing.
+#[test]
+fn a_font_that_calls_one_sign_a_letter_names_nothing() {
+    let low = |y: i16| if y < 620 { y / 2 } else { y };
+    let arrow = depth().concat();
+    let missed = arrow.into_iter().map(|(x, y)| (x, low(y))).collect();
+    let all = [('n', diameter()), ('x', vec![missed]), ('6', plain())];
+    // Also when the sign that is known comes later, or not at all on this page.
+    for (said, reads) in [
+        ("n6x", "Ø\u{fffd}\u{fffd}"),
+        ("x6n", "\u{fffd}\u{fffd}Ø"),
+        ("x", "\u{fffd}"),
+    ] {
+        let page = read(&own(said, &all, 50.0, 100.0), &font(&all, Table::Unicode));
+        assert_eq!(texts(&page), [(reads, false)]);
+    }
+}
+
+/// A font of letters has an Ø too, and calls it so.
+#[test]
+fn a_sign_by_its_own_name_says_nothing_against_the_table() {
+    let all = [('Ø', diameter()), ('6', plain())];
+    let page = read(&own("Ø6", &all, 50.0, 100.0), &font(&all, Table::Unicode));
+    assert_eq!(texts(&page), [("Ø6", false)]);
+}
+
+/// Another font is painted then, and its Ø has a number that means something else in the font of the drawing.
+#[test]
+fn a_font_that_is_not_in_the_file_shows_no_sign() {
+    for name in ["Made", "ArialMT", "TimesNewRomanPSMT", "Courier", "Symbol"] {
+        let mut sheet = Sheet {
+            content: "10 10 m 200 10 l S\n".into(),
+            fonts: "/F2 7 0 R",
+            ..Sheet::default()
+        };
+        for n in 1..400 {
+            let (x, y) = (20 + n % 20 * 28, 30 + n / 20 * 17);
+            sheet.content += &format!("BT /F2 10 Tf 1 0 0 1 {x} {y} Tm <{n:04x}> Tj ET\n");
+        }
+        for object in objects(7, &[]) {
+            let without = object.replace("/FontFile2 10 0 R", "");
+            sheet
+                .more
+                .push(without.replace("/Made", &format!("/{name}")));
+        }
+        let page = sheet.read().unwrap();
+        let said: String = page.texts.iter().map(|t| t.text.as_str()).collect();
+        assert!(!said.is_empty());
+        assert!(!said.contains(['Ø', '⌴', '⌵', '↧']), "{name}: {said}");
+    }
+}
+
+/// Each shape is an Ø of nearly 200 pieces. A hostile file can have thousands of them.
+#[test]
+fn after_some_work_no_shape_is_looked_at_any_more() {
+    let codes = (0..120).filter_map(|n| char::from_u32(0x100 + n));
+    let all: Vec<(char, Shape)> = codes.map(|c| (c, round_of(93))).collect();
+    let said: String = all.iter().map(|l| l.0).collect();
+    let content = own(&said, &all, 20.0, 100.0).replace("10 Tf", "1 Tf");
+    let page = read(&content, &font(&all, Table::Symbols(0xf000)));
+    let said: String = page.texts.iter().map(|t| t.text.as_str()).collect();
+    assert!(
+        said.starts_with('Ø') && said.ends_with('\u{fffd}'),
+        "{said}"
+    );
 }
 
 /// A font of symbols says nothing about a shape that is no known sign, and one without a table nothing at all.

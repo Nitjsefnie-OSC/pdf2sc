@@ -13,6 +13,8 @@ const MEET: f64 = 0.05;
 const OFF: f64 = 0.11;
 /// The same as a share of the radius, for very small rounds.
 const SHARE: f64 = 0.05;
+/// But a grid of 0.1 puts a place up to 0.07 beside its round, however small that is (#201).
+const GRID: f64 = 0.08;
 /// How far the middle of a stroke may be from the round that it stands for. More can be seen on paper: that is a side.
 const FLAT: f64 = 0.06;
 /// A longer stroke is a side in any case.
@@ -92,7 +94,7 @@ fn fit(points: &[P]) -> Option<(P, f64)> {
 /// The one arc that these places in their order and these strokes stand for.
 fn round(points: &[P], strokes: &[f64]) -> Option<Arc> {
     let (centre, radius) = fit(points)?;
-    let off = OFF.min(SHARE * radius);
+    let off = OFF.min(GRID.max(SHARE * radius));
     let near = |p: &P| (dist(*p, centre) - radius).abs() <= off;
     let flat = |long: &f64| long * long / (8.0 * radius) <= FLAT;
     if !points.iter().all(near) || !strokes.iter().all(flat) {
@@ -353,6 +355,20 @@ mod tests {
             ([0.3, -3.0], [0.6, -3.0]),
         ];
         assert_eq!(put(lines, vec![a, b]).arcs.len(), 2);
+    }
+
+    #[test]
+    fn a_very_small_round_on_a_grid_is_one_arc() {
+        for r in (0..24).map(|i| 0.6 + 0.05 * f64::from(i)) {
+            for n in [5, 6, 7] {
+                let mut lines = strokes(r, 180.0, 270.0, n, 0.1);
+                let (a, b) = (lines[0].0, lines[lines.len() - 1].1);
+                lines.push((a, [a[0], a[1] + 40.0]));
+                lines.push((b, [b[0] + 40.0, b[1]]));
+                let got = put(lines, Vec::new());
+                assert_eq!((got.lines.len(), got.arcs.len()), (2, 1), "{r} {n}");
+            }
+        }
     }
 
     #[test]

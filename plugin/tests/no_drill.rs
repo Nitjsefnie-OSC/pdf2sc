@@ -126,40 +126,49 @@ fn what_speaks_against_measuring_is_heard() {
     }
 }
 
-/// What the part of these equal holes says, after a yes to all that is asked; or the last question.
+/// What the part of these equal holes says and each question that was answered by itself, after a yes to all that is missing; or
+/// the last question.
 fn all_of(d: &Drawing) -> Result<(String, String), String> {
     let mut file = seen(d);
     let said = |why: Stop| format!("{} ({})", why.rule, why.about);
-    if assume(&mut file, true).is_err() {
+    let mut taken = assume(&mut file, true);
+    if taken.is_err() {
         measure(&mut file, true).map_err(said)?;
-        assume(&mut file, true).map_err(said)?;
+        taken = assume(&mut file, true);
     }
+    let asks: Vec<String> = taken.map_err(said)?.into_iter().map(|t| t.ask).collect();
     let plan = plan_with(&file, Which::None).map_err(said)?;
-    Ok((plan.will.join("; "), plan.assumed.join("; ")))
+    Ok((plan.will.join("; "), asks.join("; ")))
 }
 
 #[test]
 fn a_note_without_a_count_at_equal_holes_is_for_all_of_them_and_says_so() {
     // With a drill in our table, and without one.
-    for (wide, note, name) in [(5.0, "M6 THRU", "M6"), (14.0, "M16 THRU", "M16")] {
-        let (will, told) = all_of(&plate(4, wide, note)).unwrap();
+    for (wide, note, name) in [(5.0, "M6 THRU", "M6x1"), (14.0, "M16 THRU", "M16")] {
+        let (will, asks) = all_of(&plate(4, wide, note)).unwrap();
         let says = format!("(4 times) for the thread {name}");
         assert!(will.contains(&says), "{will}");
-        assert!(told.contains("4 equal rounds"), "{told}");
+        assert!(asks.contains("is it for all 4 equal rounds?"), "{asks}");
         // At one hole nothing is assumed about how many.
-        let (_, told) = all_of(&plate(1, wide, note)).unwrap();
-        assert!(!told.contains("equal rounds"), "{told}");
-        // Another hole is none of them.
+        let (_, asks) = all_of(&plate(1, wide, note)).unwrap();
+        assert!(!asks.contains("equal rounds"), "{asks}");
+        // A wider hole is none of them.
         let mut d = plate(3, wide, note);
         d.arcs.push([440.0, 280.0, 3.0 * wide, 0.0, TAU]);
-        assert!(all_of(&d).is_err());
+        let (will, asks) = all_of(&d).unwrap();
+        let says = format!("(3 times) for the thread {name}");
+        assert!(will.contains(&says), "{will}");
+        assert!(asks.contains("is it for all 3 equal rounds?"), "{asks}");
     }
 }
 
 #[test]
 fn a_count_that_the_note_says_is_kept() {
-    for (wide, note) in [(5.0, "1X M6 THRU"), (14.0, "2X M16 THRU")] {
+    for (wide, note) in [(5.0, "1X M6 THRU"), (14.0, "1X M16 THRU")] {
         let why = all_of(&plate(4, wide, note)).unwrap_err();
-        assert!(!why.contains("4 equal rounds"), "{why}");
+        assert!(why.contains("stands how often it is there"), "{why}");
+    }
+    for (wide, note) in [(5.0, "2X M6 THRU"), (14.0, "2X M16 THRU")] {
+        assert!(all_of(&plate(4, wide, note)).is_err(), "{note}");
     }
 }

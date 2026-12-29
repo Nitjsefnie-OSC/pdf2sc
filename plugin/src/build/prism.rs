@@ -128,14 +128,16 @@ pub fn prism<'a>(
     let faces = part.behind(&rounds, &mut floors, &mut script, &mut draft)?;
     let mut in_section = Vec::new();
     for v in 0..views.len() {
-        let mut windows = windows_of(&views[v], &part.loops[v])?;
+        let out = (&mut floors, &mut script, &mut draft);
+        let (plain, bitten) = part.bites(v, &rounds[v], out)?;
+        let mut windows = windows_of(&plain, &part.loops[v])?;
         // The plan of a rib is a closed loop as well, and the outlines have made it already.
         let step = |l: &_| shown(&part.solver, &part.loops, v, l);
         windows.retain(|w| {
             let plain = w.arcs.is_empty() && w.lines.iter().all(step);
             !(plain && stands_up(&part.solver, &part.loops, v, w))
         });
-        let mut used = part.loops[v].arcs();
+        let mut used = [part.loops[v].arcs(), bitten].concat();
         used.extend(windows.iter().flat_map(|w| w.arcs.iter().map(|a| a.id)));
         let mut lines: Vec<_> = windows.iter().flat_map(|w| w.lines.clone()).collect();
         // The edge of the face that a boss stands on goes on over the boss.

@@ -10,7 +10,7 @@ use super::equal::equal;
 use super::lack::told_middle;
 use super::num::Num;
 use super::outer::Loop;
-use super::page::{P, View, near};
+use super::page::{Arc, View, near};
 use super::places::Solver;
 use super::sides::runs;
 use super::{Given, Res, Stop, stop};
@@ -170,25 +170,33 @@ fn centered(solver: &mut Solver, told: &mut Vec<String>) -> Res<()> {
     }
     for (view, round) in solver.radii.clone() {
         let s = &sizes[round.given];
-        if s.centered.is_some() && round.arc.whole() {
-            in_the_middle(solver, told, view, s, round.arc.centre)?;
+        if s.centered.is_some() {
+            in_the_middle(solver, told, view, s, &round.arc)?;
         }
     }
     Ok(())
 }
 
-/// A hole that is CENTERED: its middle is that of its view, from left to right and up and down.
+/// A hole that is CENTERED: its middle is that of its view, from left to right and up and down. A round that is no whole circle
+/// stands at an edge: the word is for each way in which it is drawn in the middle, and there has to be one.
 fn in_the_middle(
     solver: &mut Solver,
     told: &mut Vec<String>,
     view: usize,
     s: &Given,
-    centre: P,
+    round: &Arc,
 ) -> Res<()> {
-    for (k, at) in centre.into_iter().enumerate() {
+    let ways = (0..2).map(|k| even(&solver.views[view], s, k, [round.centre[k]; 2]));
+    let ways: Vec<Res<()>> = ways.collect();
+    if round.whole() || ways.iter().all(Result::is_err) {
+        ways.iter().cloned().collect::<Res<()>>()?;
+    }
+    for (k, at) in round.centre.into_iter().enumerate() {
+        if ways[k].is_err() {
+            continue;
+        }
         let v = &solver.views[view];
         let whole = reach(v, k);
-        even(v, s, k, [at; 2])?;
         let place = |at: f64| solver.place(view, k, at).map(|p| p.1);
         let (Ok(low), Ok(high)) = (place(whole[0]), place(whole[1])) else {
             let why = off_middle(v, s);
@@ -203,7 +211,14 @@ fn in_the_middle(
             }
             continue;
         }
-        tell(told, told_middle(s, v));
+        let text = if round.whole() {
+            told_middle(s, v)
+        } else {
+            let way = ["from left to right", "up and down"][k];
+            let (name, view) = (s.name(), v.called());
+            format!("{name} is CENTERED: its middle is that of {view}, {way}")
+        };
+        tell(told, text);
         let half = half.times(runs(v.role)[k].1);
         step(solver, view, k, [whole[0], at], &half);
         solver.solve()?;

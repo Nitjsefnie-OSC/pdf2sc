@@ -13,12 +13,12 @@ import zipfile
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts"))
 from download import download  # noqa: E402
 
-VERSION = "0.75.0"
+VERSION = "0.76.0"
 RELEASE = f"https://github.com/tangency-labs/solidcraft/releases/download/v{VERSION}"
 FILES = {
-    ("Darwin", "arm64"): ("macos-aarch64", "372a757c1820ee5f25e62ba7edc26ddb6beaa82222386211b4da08a6ac3c3d0a"),
-    ("Darwin", "x86_64"): ("macos-x86_64", "b4c3a4253bbcd1c189eba52f3453912a35430f4805dbe242c9eb6f971efe54e8"),
-    ("Windows", "AMD64"): ("windows-x64", "2c2d4de4c496034e288a0de3e1d5b72496c5ba612a71d40c9786230e66ba7554"),
+    ("Darwin", "arm64"): ("macos-aarch64", "d6ab476949eb4866e93816c1f63a004982ac9b2f4c10e6db6c4aeaffc18f7e2a"),
+    ("Darwin", "x86_64"): ("macos-x86_64", "4c6337118619905e114a88b456a8b4a35afc614a47e4b3c694f38428fc4dcbe9"),
+    ("Windows", "AMD64"): ("windows-x64", "ab4498b264c3e661c7027cd717135b2102054d9ce4d54ca2042c4b31357f058f"),
 }
 
 

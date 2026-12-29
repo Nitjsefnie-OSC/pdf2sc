@@ -8,10 +8,10 @@ use super::cut::NOT_ONE;
 use super::diameters::TOO_CLOSE;
 use super::floors::{DEEPER, TOO_DEEP};
 use super::follows::{COUNT, EITHER as EITHER_PLACES, MIDDLE, WHICH};
-use super::given::ANGLE;
 use super::look_thread::EITHER;
 use super::no_round::{NO_ARC, NO_ROUND};
 use super::num::named;
+use super::page::TOO_MANY;
 use super::places::NEARLY;
 use super::round_sizes::{ONE_OF_MORE, ONLY_DASHED};
 use super::threads::{COUNTS, NO_DEPTH, NOT_LISTED, RANGE, WORD};
@@ -62,6 +62,11 @@ pub fn advice(rule: &str) -> &'static str {
         }
         "more lines close to each other than the builder can look through" => {
             "Between them could be a view of the part. A large table or a picture made of lines can be the reason."
+        }
+        TOO_MANY
+        | "lines inside a view that form no closed window"
+        | "something inside of a window" => {
+            "Are they letters or a picture, drawn as lines? The builder leaves out only a word that stands clear of the edges. It needs a PDF without them. Or draw the part with the sizes as parameters."
         }
         "a view that touches the frame of the sheet" => {
             "What touches the frame is taken for a part of the sheet, and this stands in line with a view."
@@ -148,7 +153,6 @@ pub fn advice(rule: &str) -> &'static str {
         ONE_OF_MORE => {
             "Do all of them have this size? If so, write on the web page how many times it is there. If not, mark the size of each one."
         }
-        ANGLE => "The builder goes by lengths and rounds only.",
         "a corner without a size" | "a hole without a place" => {
             "Open the drawing on the web page again: the page asks for what is missing."
         }

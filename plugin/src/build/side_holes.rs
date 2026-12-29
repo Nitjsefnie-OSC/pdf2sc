@@ -29,17 +29,6 @@ pub struct Found {
     pub told: Vec<String>,
 }
 
-impl Found {
-    /// Returns the size indices of thread notes and diameters already matched to side holes.
-    pub fn skip(&self) -> BTreeSet<usize> {
-        self.used_notes
-            .iter()
-            .chain(&self.used_diameters)
-            .copied()
-            .collect()
-    }
-}
-
 struct GroupMatch {
     holes: Vec<SideHole>,
     pointed: bool,
@@ -184,7 +173,29 @@ pub fn place(
     } else {
         Found::default()
     };
-    let (mut out, told) = super::unplaced::placed_without(views, sizes, &found.skip(), scale)?;
+    let rest = Sizes {
+        used: sizes
+            .used
+            .iter()
+            .filter(|s| !found.used_diameters.contains(&s.size))
+            .cloned()
+            .collect(),
+        threads: sizes
+            .threads
+            .iter()
+            .filter(|n| !found.used_notes.contains(&n.size))
+            .cloned()
+            .collect(),
+        ..sizes.clone()
+    };
+    let (mut out, told) = super::unplaced::placed(views, &rest, scale)?;
+    out.extend(
+        sizes
+            .used
+            .iter()
+            .filter(|s| found.used_diameters.contains(&s.size))
+            .cloned(),
+    );
     out.extend(found.added.iter().cloned());
     assumed.extend(told);
     assumed.extend(found.told.iter().cloned());

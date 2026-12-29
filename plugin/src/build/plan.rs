@@ -236,10 +236,9 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         None => {
             assumed.extend(level(&mut views, &all));
             across(&views, groups, &mut all.used);
-            let lacks = |why| with_lack(why, file, turn, &views, &all, None);
             (side_found, sizes) =
                 side_holes::place(&mut views, groups, &all, first, by, &mut assumed)
-                    .map_err(lacks)?;
+                    .map_err(|why| with_lack(why, file, turn, &views, &all, None))?;
             let p = (views.as_mut_slice(), groups);
             let h = (sizes.as_slice(), side_found.holes.as_slice());
             let made = prism(p, h, first, hatched, &edges, all.thick.as_ref());

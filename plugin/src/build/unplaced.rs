@@ -211,15 +211,6 @@ fn in_pieces(
 /// Gives the sizes without a place theirs. `scale`: how many mm of the part a point of the page is. In `told` stands what
 /// was assumed.
 pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Given>, Vec<String>)> {
-    placed_without(views, sizes, &std::collections::BTreeSet::new(), scale)
-}
-
-pub(super) fn placed_without(
-    views: &[View],
-    sizes: &Sizes,
-    skip: &std::collections::BTreeSet<usize>,
-    scale: Option<f64>,
-) -> Res<(Vec<Given>, Vec<String>)> {
     let mut out = sizes.used.clone();
     let mut told = Vec::new();
     typical(views, &mut out, &mut told);
@@ -239,7 +230,7 @@ pub(super) fn placed_without(
     };
     for s in out
         .iter_mut()
-        .filter(|s| is_round(s) && s.points.is_empty() && !skip.contains(&s.size))
+        .filter(|s| is_round(s) && s.points.is_empty())
     {
         let by = if s.kind == Kind::Diameter { 0.5 } else { 1.0 };
         let want = Wanted {
@@ -259,7 +250,7 @@ pub(super) fn placed_without(
             s.name()
         ));
     }
-    for note in sizes.threads.iter().filter(|n| !skip.contains(&n.size)) {
+    for note in &sizes.threads {
         in_pieces(views, &open, note, &out, scale)?;
         if let Thread::NoDrill(tap) = &note.thread
             && let Some(text) = measured_drill(views, note, tap, &mut out)

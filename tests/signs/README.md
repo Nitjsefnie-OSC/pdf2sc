@@ -76,6 +76,25 @@ A page may ask about any size from a scan, however clear its letters are. So WRO
 
 `--large --write` also fills the column `read_today` of the list, from the easy cases: written with care or clean, level, 2 mm or higher. **yes:** at least 8 of 10 are right at each door that was tried, and at most 1 of 20 is WRONG. **partly:** at least 2 of 10 at some door. The two projection signs are "partly" by hand: `symbol.rs` knows them on a whole sheet.
 
+## The surface sign and its look-alikes
+
+A second set of tiny sheets ([#311](https://github.com/mkinney/pdf2sc/issues/311)), made with the shapes, fonts and hands above: 327 tests in about 3 s. Each has one sign, at most one text beside it and one right answer, and its name says all of it: `pdf: tick as clean lines, beside 40`.
+
+```sh
+python3 tests/signs/test_finish.py                                                       # the cases and the judge, without a reader
+python3 tests/signs/finish.py target/web-page target/release/examples/sizes              # all, against known-finish.json
+python3 tests/signs/finish.py target/web-page target/release/examples/sizes --show tick  # the answers to some of them
+python3 tests/signs/finish_look.py "tick by hand"                                        # target/signs: the sheets to look at
+```
+
+- **The sign and its text:** `3.2`, `125`, `Ra 3.2`, `Rz 25`, `63 RMS`, `N7`, `0.8/Ra 1.6`, over the short leg or under a bar, alone and with a size 40 near it. Right: the text is left out as a finish, and 40 stays 40 without a mark.
+- **The sign is not a character:** three surface signs, a countersink sign, a V, a 7, a tick, a weld arrow and a square root, as clean lines, by three hands and as a letter of a font, alone and beside 40. Right: each is what it is, and 40 gets no letter or digit more.
+- **Two doors:** `pdf` is the reader in Rust, on a sheet with lines and text. `picture` is the letter reader of scans, on the row of the sign alone: it cannot say what a finish is, so there only the letters are judged, and only the texts that [letters.txt](letters.txt) can write.
+- **`no sign`:** the same texts and the 40 without a sign. What is red there is no fault of a sign.
+- **A surface sign and a weld arrow are in no open font** of [FONTS.md](FONTS.md). A font made in the test holds our own strokes, once under a code without a meaning and once under the letter v, as fonts of signs do.
+
+[known-finish.json](known-finish.json) has each fault of today under its cause, with what was read. The run is red when an answer changes, also when it gets better: then `--write`, and look at what changed. A fault without a cause is told, and needs one in [finish_known.py](finish_known.py). These tests are not in the CI yet either.
+
 ## The sources of the list
 
 Each row names the document, its year, and the paragraph, table, figure or page. No figure and no sentence of these documents is copied; the shapes are our own strokes.
@@ -104,3 +123,6 @@ Each row names the document, its year, and the paragraph, table, figure or page.
 | [cases.py](cases.py), [by_page.mjs](by_page.mjs), [by_shape.py](by_shape.py) | which cases there are; the doors to the two readers |
 | [answers.py](answers.py), [tables.py](tables.py), [run.py](run.py) | the judge; the tables and reasons; the run |
 | [sheets.py](sheets.py), [test_signs.py](test_signs.py) | the books to look at; the checks of all this |
+| [finish.py](finish.py), [finish_cases.py](finish_cases.py), [finish_page.py](finish_page.py) | the surface sign: the run; its cases; their sheets |
+| [finish_judge.py](finish_judge.py), [finish_known.py](finish_known.py) | its judge; the causes of what is wrong today |
+| [finish.txt](finish.txt), [finish_look.py](finish_look.py), [test_finish.py](test_finish.py) | three more shapes; the sheets to look at; the checks |

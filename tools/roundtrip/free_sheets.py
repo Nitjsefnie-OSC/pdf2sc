@@ -14,6 +14,7 @@ import pathlib
 import sys
 import tempfile
 import urllib.parse
+import urllib.request
 import zipfile
 
 sys.dont_write_bytecode = True
@@ -24,6 +25,16 @@ MOST = 20_000_000  # bytes of one file
 MEASURE = ("inspect.measure", {})
 sys.path[:0] = [str(ROOT / "scripts")]
 from download import download  # noqa: E402
+
+
+class Ask(urllib.request.Request):
+    """An address, with a name of our own: nist.gov refuses the one that Python gives."""
+
+    def __init__(self, url):
+        super().__init__(url, headers={"User-Agent": "free-sheets/1.0"})
+
+    def __str__(self):
+        return self.full_url
 
 
 def checked(data, right, name):
@@ -45,11 +56,11 @@ def fetch(kept, folder):
                 continue
             if "zip" in source:
                 if source["zip"] not in zips:
-                    zips[source["zip"]] = checked(download(source["zip"], MOST), source["sha256"], source["zip"])
+                    zips[source["zip"]] = checked(download(Ask(source["zip"]), MOST), source["sha256"], source["zip"])
                 with zipfile.ZipFile(io.BytesIO(zips[source["zip"]])) as z:
                     data = z.read(source["files"] + name)
             else:
-                data = download(source["files"] + urllib.parse.quote(name), MOST)
+                data = download(Ask(source["files"] + urllib.parse.quote(name)), MOST)
             path.write_bytes(checked(data, right, name))
     return paths
 
@@ -79,7 +90,8 @@ def look(sheet, paths, package, scratch):
     from test_import import Importer
 
     (model,) = run([MEASURE], start=paths[sheet["model"]])[0]["bodies"]
-    if abs(model["volume_mm3"] - sheet["volume_mm3"]) > 1e-6 * sheet["volume_mm3"] or not is_like(model, sheet):
+    # The list has three decimals.
+    if abs(model["volume_mm3"] - sheet["volume_mm3"]) > 1e-3 + 1e-6 * sheet["volume_mm3"] or not is_like(model, sheet):
         sys.exit(f"{sheet['model']}: the model is not measured as in the list: {model['volume_mm3']}")
     host = Importer("solidcraft-cli", package, scratch)
     replies, error = host.run(("file.import", {"path": str(paths[sheet["drawing"]])}), MEASURE)

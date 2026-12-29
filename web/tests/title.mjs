@@ -28,7 +28,7 @@ check("a month and its year are no scale and no number of the drawing (#115)", (
   for (const date of ["12/2026", "1/1998", "07/2026"]) {
     const rows = [...usual(), [28, [cell(170, "DATE", date), cell(170, "WEIGHT", "")]]];
     assert.equal(page("60", { rows }).work.drawing.title_block.scale, "1:1", date);
-    assert.equal(page("60", { rows: usual({ number: date }) }).work.drawing.title_block.drawing_number, undefined, date);
+    assert.equal(page("60", { rows: usual({ number: date }) }).work.drawing.title_block.drawing_number, null, date);
   }
 });
 check("label and value in one text, no lines", () => {

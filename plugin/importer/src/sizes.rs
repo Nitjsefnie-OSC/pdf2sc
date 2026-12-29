@@ -74,9 +74,11 @@ fn kind_of(kind: Kind) -> file::Kind {
     }
 }
 
-/// Whether its own number or its place is not sure. What is drawn as lines beside it says nothing against either (#50).
+/// Whether its own number or its place is not sure. What is drawn beside it, as lines (#50) or as a sign that nobody knows (#301),
+/// says nothing against either.
 fn is_doubtful(size: &Size) -> bool {
-    let own = size.doubts.iter().any(|d| *d != Doubt::DrawnText);
+    let beside = |d: &Doubt| matches!(d, Doubt::DrawnText | Doubt::Beside);
+    let own = !size.doubts.iter().all(beside);
     !size.others.is_empty() || own || size.fits == Some(false)
 }
 

@@ -2,6 +2,8 @@
 //! design with the part that its sizes make, and the sheet as a hidden picture; or without a part, the sheet with its lines.
 //! Provenance: original code; the interface is SolidCraft's (wit/plugin.wit).
 
+#[cfg(test)]
+mod all_outputs;
 mod answers;
 #[cfg(test)]
 mod answers_tests;
@@ -87,13 +89,17 @@ mod tried_tests;
 mod unit;
 #[cfg(test)]
 mod unit_tests;
+mod volume;
 mod without;
 mod words;
+#[cfg(test)]
+mod work_tests;
 
 use compare::{Host, compare};
 use design::{FIRST, More, design};
 use features::written;
 use part::Why;
+use pdf2sc_plugin::build::known::Open;
 use pdf2sc_reader::sizes::{Aside, Unit};
 use pdf2sc_reader::{Drawing, Page, Refusal};
 use report::Report;
@@ -204,11 +210,12 @@ pub fn open(
     want: Want,
     host: &mut dyn Host,
 ) -> Result<Opened, Refusal> {
+    let _known = Open::new();
     let sha256 = sha256::sha256(&bytes);
     let drawing = Drawing::open(bytes)?;
     let (page, turn) = drawing.read_upright(0)?;
-    let picture = drawing.paint_turned(0, turn)?;
-    let mut report = Report::new(&page, drawing.pages(), picture.is_some());
+    let painted = drawing.paint_turned(0, turn)?;
+    let mut report = Report::new(&page, drawing.pages(), painted.is_some());
     let source = Source {
         name,
         sha256: &sha256,
@@ -287,11 +294,10 @@ pub fn open(
             }
         }
     }
-    let marked = picture
-        .as_ref()
-        .and_then(|p| mark::marked(p, more.body.is_some()));
+    let picture =
+        painted.and_then(|p| mark::marked(&p, more.body.is_some()).or_else(|| p.packed()));
     Ok(Opened {
-        design: whole(&more, marked.as_ref().or(picture.as_ref())),
+        design: whole(&more, picture.as_ref()),
         report: report.json(),
     })
 }

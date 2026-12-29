@@ -14,7 +14,7 @@ fn pixels(box_: &'static str, turn: Option<Turn>) -> [f64; 2] {
     let sheet = Sheet { box_, ..with("") };
     let drawing = Drawing::open(sheet.bytes()).expect("a drawing");
     let picture = drawing.paint_turned(0, turn).expect("a page");
-    picture.expect("a picture").pixels.map(f64::from)
+    picture.expect("a picture").pixels().map(f64::from)
 }
 
 #[test]

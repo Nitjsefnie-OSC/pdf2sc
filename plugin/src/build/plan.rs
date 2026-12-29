@@ -39,13 +39,13 @@ use super::unseen::no_word_against;
 use super::unused::{Left, each_depth_used, left_out};
 use super::views::{Chosen, NO_PROJECTION};
 use super::which_end::{Ends, the_one_that_fits};
-use super::{Given, Res, Stop, stop};
+use super::{Given, Res, Stop, known, stop, work};
 use crate::file::{File, Kind, Projection, Unit};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Plan {
     pub kind: String,
     pub will: Vec<String>,
@@ -333,6 +333,11 @@ pub fn plan_with(file: &File, which: Which) -> Res<Plan> {
     if file.drawing.lines.is_none() {
         return Err(stop("no lines of the drawing in the file", ""));
     }
+    known::plan(file, which, || new_plan(file, which))
+}
+
+fn new_plan(file: &File, which: Which) -> Res<Plan> {
+    work::planned();
     let chosen = Turn::new(file.drawing.turn).and_then(|turn| Chosen::new(file, &turn));
     let out = chosen.and_then(|c| of_chosen(file, &c, which).map_err(|why| c.question(why)));
     out.map_err(|why| Stop {

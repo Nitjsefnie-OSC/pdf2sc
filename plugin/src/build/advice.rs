@@ -15,7 +15,7 @@ use super::round_sizes::{ONE_OF_MORE, ONLY_DASHED};
 use super::threads::{COUNTS, NO_DEPTH, NOT_LISTED, RANGE, WORD};
 use super::unplaced::{PIECES, WHICH_ROUND};
 use super::unseen::NO_STEP;
-use super::views::{EITHER as EITHER_VIEW, NO_LINE_UP, NOT_THERE, SMALL_SHAPE};
+use super::views::{EITHER as EITHER_VIEW, NO_LINE_UP, NO_PROJECTION, NOT_THERE, SMALL_SHAPE};
 use super::walls::NO_DEPTH_AT_ALL;
 
 /// What the person can do about it, by the rule.
@@ -24,7 +24,7 @@ pub fn advice(rule: &str) -> &'static str {
         "no lines of the drawing in the file" => {
             "Open your work on the web page again, let it write the lines of the drawing into the file (step 3), and save it. A scan or a photo has no such lines."
         }
-        "the sheet does not name its projection" => {
+        NO_PROJECTION => {
             "Say on the web page, in step 1, where the view from above stands. The other way round it is another part."
         }
         "a size that nobody has confirmed" => "Confirm it on the web page, or delete it there.",

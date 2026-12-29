@@ -17,6 +17,7 @@ use std::collections::BTreeSet;
 pub const NO_LINE_UP: &str = "views that do not line up with one front view";
 pub const SMALL_SHAPE: &str = "a small shape that lines up with no view";
 pub const NOT_THERE: &str = "a view that is not on the sheet";
+pub const NO_PROJECTION: &str = "the sheet does not name its projection";
 pub const EITHER: &str = "a size that may belong to a view of the part or to another one";
 
 /// Points: the middle lines of a view go so far beyond it.
@@ -335,7 +336,7 @@ impl Chosen {
     /// saying before the person has chosen one.
     pub fn question(&self, why: Stop) -> Stop {
         let about_sheet = [
-            "the sheet does not name its projection",
+            NO_PROJECTION,
             "a drawing without a unit",
             "a shape as wide as the page",
         ];

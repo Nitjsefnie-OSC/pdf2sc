@@ -19,7 +19,7 @@ use super::look_hidden::{ASSUMED, bare};
 use super::look_thread::threaded;
 use super::mouths::restored;
 use super::num::{named, sizes_in};
-use super::over::passed_over;
+use super::over::{HATCH, hidden_in_face, passed_over};
 use super::page::{P, Role, bounds, views_of};
 use super::places::NO_SIZE;
 use super::prism::prism;
@@ -33,7 +33,7 @@ use super::turned::{hatching, turned, turned_roles, turned_view, without_marks};
 use super::unplaced::placed;
 use super::unseen::no_word_against;
 use super::unused::{each_depth_used, left_out};
-use super::views::Chosen;
+use super::views::{Chosen, NO_PROJECTION};
 use super::which_end::{Ends, the_one_that_fits};
 use super::{Given, Res, Stop, stop};
 use crate::file::{File, Kind, Projection, Unit};
@@ -76,9 +76,6 @@ pub struct Plan {
     #[serde(skip)]
     pub ends: Ends,
 }
-
-/// More slanted lines than this in a view of a plate or a block are the hatching of a section.
-const HATCH: usize = 4;
 
 /// With more steps than this the part is built with fewer of the dimensions that only carry a tolerance: one click has
 /// room for only so many calls, and the part comes first.
@@ -265,6 +262,9 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         each_depth_used(&sizes, &draft.steps)?;
     }
     over.extend(passed_over(groups, &known, &views, &threads, cut)?);
+    if file.plate.is_some() {
+        over.extend(views.iter().filter_map(|v| hidden_in_face(v, &threads)));
+    }
     assumed.extend(draft.assumed);
     if side.is_some() {
         // On a turned part the word places nothing.
@@ -341,7 +341,7 @@ pub fn plan_with(file: &File, which: Which) -> Res<Plan> {
 }
 
 fn of_chosen(file: &File, chosen: &Chosen, which: Which) -> Res<Plan> {
-    let not_named = || stop("the sheet does not name its projection", "");
+    let not_named = || stop(NO_PROJECTION, "");
     let ways = || [false, true].map(|first| drawn(file, chosen, first, which));
     match *file.drawing.projection {
         Some(p) => drawn(file, chosen, p == Projection::First, which),

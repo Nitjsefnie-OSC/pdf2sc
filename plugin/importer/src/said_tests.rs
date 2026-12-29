@@ -1,7 +1,7 @@
 //! What stands on the sheet and is not in the part is in the report, with the part and with "Review first": the shop sheet with
 //! one text or line more. With SolidCraft itself: ci/test_import.py. Original code.
 
-use crate::report::ROW;
+use crate::points::ROW;
 use crate::tests::{MODEL, REVIEW, StandIn, built_from, sheet};
 use crate::{Want, open};
 use serde_json::Value;
@@ -242,6 +242,7 @@ fn a_text_that_can_be_the_thickness_is_named() {
         (EDGES, "MATERIAL: 8 MM STEEL PLATE", NOT_FOUND, asks),
         // Beside MATERIAL in the title block.
         ("S235", "PL 8", NOT_FOUND, asks),
+        ("S235", "8 MM", NOT_FOUND, asks),
     ] {
         let said = plate(old, new, MODEL);
         assert_eq!(said[0], first, "{new}");
@@ -257,9 +258,12 @@ fn a_text_that_can_be_the_thickness_is_named() {
 fn a_typed_thickness_is_compared_with_what_the_sheet_can_say() {
     let mut want = MODEL;
     (want.answers.thickness, want.answers.middle) = (Some(10.0), true);
-    let said = plate("S235", "PL 8", want);
-    let row = "Check the thickness: you typed 10 mm, the sheet says \"PL 8\"";
-    assert!(said.iter().any(|r| r == row), "{said:#?}");
+    for text in ["PL 8", "8 MM"] {
+        let said = plate("S235", text, want);
+        let row = format!("Check the thickness: you typed 10 mm, the sheet says \"{text}\"");
+        let rows = said.iter().filter(|r| **r == row).count();
+        assert_eq!(rows, 1, "{said:#?}");
+    }
 }
 
 /// Nothing is said of a sheet that does not have it.

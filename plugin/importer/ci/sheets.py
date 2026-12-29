@@ -225,6 +225,11 @@ NOT_USED = [
     (alone(rows(("FINISH", "ALL CHAMFERS 1 X 45\u00b0"))), "title_block", "ALL CHAMFERS 1 X 45\u00b0"),
     (alone(rows(("REV", "B"), ("FINISH", "BREAK ALL EDGES 0.5"))), "title_block", "BREAK ALL EDGES 0.5"),
     (alone(lambda s: (in_the_block("\u00b10.2", "\u00b10.15")(s), s.text(480, 520, "\u00b10.1"))), "tolerances", "\"\u00b10.1\""),
+    (alone(lambda s: s.text(480, 520, "SCALE 1:1, ALL CHAMFERS 1 X 45\u00b0")), "notes", "SCALE 1:1, ALL CHAMFERS 1 X 45\u00b0"),
+    (alone(in_the_block("MOUNTING PLATE", "PLATE 12THK")), "title_block", "PLATE 12THK"),
+    (alone(in_the_block("STEEL", "STEEL T=12")), "title_block", "STEEL T=12"),
+    (alone(rows(("FINISH", "BREAK EDGES"))), "title_block", "BREAK EDGES"),
+    (alone(rows(("FINISH", "DEBURR"))), "title_block", "DEBURR"),
     (alone(lambda s: s.text(480, 520, "2 X 45\u00b0")), "left", "2 X 45\u00b0"),
     (alone(lines_inside), "left", "2 lines inside of the front view"),
 ]
@@ -253,6 +258,14 @@ def overfull():
     for i in range(count):
         s.text(30 + 45 * (i % 11), 28 + 5 * (i // 11), f"PAINT {chr(65 + i // 26)}{chr(65 + i % 26)}X", 4)
     return count, s.pdf()
+
+
+def with_another_thickness():
+    """The plate is drawn 8 mm thick at 1:1, and the number is a little off: (the number, whether there is a part, whether to check it, PDF)."""
+    for number, is_built, is_marked in (("8.2", True, False), ("7.7", True, True), ("8.4", True, True), ("7.5", False, False), ("8.5", False, False)):
+        s = example.draw()
+        in_the_block("8", number)(s)
+        yield number, is_built, is_marked, s.pdf()
 
 
 def with_an_unclear_size():

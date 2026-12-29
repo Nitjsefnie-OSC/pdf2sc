@@ -69,11 +69,15 @@ pub fn can_be_about(u: &Unusable, about: &About, v: &View) -> bool {
         ([], About::Middle | About::Along(..)) => u.kind == Kind::Length,
         ([], About::Rounds(_)) => true,
         (&[p, q], _) => is_about(&[p, q], about, v),
-        (points, About::Rounds(radius)) => circle(points).is_some_and(|(c, r)| {
-            near(r, *radius, MARKED) && rounds(v, *radius).any(|o| dist(o, c) < MARKED)
-        }),
+        (points, About::Rounds(radius)) => at_round(circle(points), v, *radius),
         _ => false,
     }
+}
+
+/// Whether the circle through the marks of a size is one of the rounds with this radius.
+pub fn at_round(marked: Option<(P, f64)>, v: &View, radius: f64) -> bool {
+    let is = |(c, r)| near(r, radius, MARKED) && rounds(v, radius).any(|o| dist(o, c) < MARKED);
+    marked.is_some_and(is)
 }
 
 /// The two ends of the view along the paper's k.

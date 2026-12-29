@@ -20,15 +20,10 @@ fn about(v: &View, arc: &Arc) -> String {
     format!("{}, {} in radius", v.called(), measured(arc.radius))
 }
 
-/// The round itself, for lack.rs, which can measure it.
-pub fn bare(arc: &Arc) -> Open {
-    let [x, y] = arc.centre;
-    Open::Bare([x, y, arc.radius, arc.from, arc.sweep])
-}
-
-pub fn unsized_round(v: &View, arc: &Arc) -> Stop {
+/// `view`: the number of the view `v`, so that lack.rs can measure the round there.
+pub fn unsized_round(view: usize, v: &View, arc: &Arc) -> Stop {
     Stop {
-        open: Some(bare(arc).into()),
+        open: Some(Open::Bare { view, arc: *arc }.into()),
         ..stop("a round without a size", &about(v, arc))
     }
 }
@@ -82,7 +77,7 @@ impl Solver<'_> {
                 Some((i, inner, self.beside_its_side(*view, arc)?))
             });
             let Some((i, inner, radius)) = found else {
-                return Err(unsized_round(&views[first], &alone));
+                return Err(unsized_round(first, &views[first], &alone));
             };
             let (view, arc) = open.remove(i);
             let v = &views[view];

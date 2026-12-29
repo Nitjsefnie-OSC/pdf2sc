@@ -3,6 +3,7 @@
 //! Provenance: original code.
 
 use crate::answers::{Answers, answered};
+use crate::answers_tests::common::sheet::{Drawing, across, box_of, down, round};
 use crate::one_plate_tests::{sheet, volume};
 use crate::part::{Built, Why, part};
 use crate::sizes::Read;
@@ -84,4 +85,59 @@ fn the_plate_is_asked_about_first() {
     let why = made(Answers::default(), "").err().expect("a question");
     let rule = "views that make no part, and one of them could be a flat plate";
     assert_eq!(why.rule, rule);
+}
+
+/// All that is missing is said at once.
+#[test]
+fn a_thickness_that_is_missing_too_is_said_with_the_list() {
+    // 100 x 60 mm, 3 points for a mm, with a hole of 10 mm. Of two smaller ones no text says anything.
+    let mut d = Drawing::new();
+    let whole = std::f64::consts::TAU;
+    d.solid.extend(box_of(100.0, 100.0, 400.0, 280.0));
+    for [x, y, r] in [
+        [160.0, 130.0, 15.0],
+        [340.0, 145.0, 9.0],
+        [190.0, 250.0, 9.0],
+    ] {
+        d.arcs.push([x, y, r, 0.0, whole]);
+    }
+    d.thin.push([100.0, 320.0, 400.0, 320.0]);
+    d.sizes.extend([
+        across(100.0, 100.0, 400.0, 320.0),
+        down(60.0, 100.0, 280.0, 60.0),
+        round("diameter", 10.0, [160.0, 130.0], 15.0, [0.3, 2.4, 4.5]),
+        across(20.0, 100.0, 160.0, 340.0),
+        down(10.0, 100.0, 130.0, 40.0),
+    ]);
+    let mut file = d.file();
+    for size in file["dimensions"].as_array_mut().expect("sizes") {
+        size["confirmed"] = true.into();
+    }
+    let ask = |thickness: Option<f64>| {
+        let mut read = as_read("");
+        read.file = pdf2sc_plugin::file::read(file.to_string().as_bytes()).expect("a file");
+        read.file.unread = Some(Vec::new());
+        let typed = Answers {
+            thickness,
+            ..Answers::default()
+        };
+        let (rows, made) = answered(read, typed, &[]);
+        (rows, made.err().expect("a question"))
+    };
+    let (_, why) = ask(None);
+    let rule = "sizes that no text gives, and the lines of the drawing show them";
+    assert_eq!(why.rule, rule);
+    let too = "How thick it is was not found either: type it too. ";
+    assert!(why.about.starts_with(too), "{}", why.about);
+    let (rows, why) = ask(Some(5.0));
+    assert!(!why.about.contains("How thick"), "{}", why.about);
+    let row = "The thickness that you typed, 5 mm: type it again with the tick";
+    assert!(rows.iter().any(|r| r[0] == row), "{rows:#?}");
+}
+
+#[test]
+fn equal_sizes_stand_in_the_list_once() {
+    let all = ["20 mm", "\u{d8}4 mm", "20 mm"].map(String::from);
+    let list = crate::measured::listed(all.into_iter());
+    assert_eq!(list, "20 mm (2 times), \u{d8}4 mm");
 }

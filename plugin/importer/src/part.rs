@@ -71,6 +71,8 @@ pub struct Built {
     pub assumed: Vec<String>,
     /// What stands on the drawing and is not in the part.
     pub not: Vec<String>,
+    /// The line that does not fit, when the part is built all the same.
+    pub odd: Option<String>,
 }
 
 /// What stands on the drawing, in the place of `{3}` in a text about size 3.
@@ -242,12 +244,13 @@ pub fn part(read: Read) -> Result<Built, Why> {
             crate::part::params(&kept, &rows, &doubts, Some(&needed))?
         }
     };
-    let odd: Vec<String> = odd.into_iter().map(|odd| odd.text).collect();
+    let odd = odd.map(|odd| told(&odd.text, &rows));
     let all = |list: &[String]| list.iter().map(|t| told(t, &rows)).collect::<Vec<_>>();
     Ok(Built {
         body: body_name(&kept, &[]),
         assumed: all(&plan.assumed),
-        not: all(&[plan.not.as_slice(), &plan.over, &odd].concat()),
+        not: all(&[plan.not.as_slice(), &plan.over].concat()),
+        odd,
         params,
         features,
         solid,

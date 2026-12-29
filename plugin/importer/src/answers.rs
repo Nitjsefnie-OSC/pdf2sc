@@ -4,8 +4,8 @@
 
 use crate::ask::Question;
 use crate::measured::measured;
-use crate::one_plate::one_plate;
-use crate::part::{Why, refusal};
+use crate::one_plate::{Edge, one_plate};
+use crate::part::{Built, Why, refusal};
 use crate::sizes::Read;
 use crate::thick::{in_material, speaks_of_it};
 use pdf2sc_plugin::answers::{ONE_VIEW, centered, has_thickness, missing, thick};
@@ -62,6 +62,17 @@ impl Answers {
             despite: ticked("despite"),
         }
     }
+
+    /// The row for "Build it all the same" when no line was the matter. `made`: the part, when there is one.
+    pub fn despite_unused(&self, made: Option<&Built>) -> Option<[String; 2]> {
+        let why = match made {
+            Some(built) if built.odd.is_some() => return None,
+            Some(_) => "The part does not need this tick: no line speaks against it.",
+            None => "There is another reason why there is no part.",
+        };
+        let row = "\"Build it all the same\" is ticked, and was not used";
+        self.despite.then(|| [row.into(), why.into()])
+    }
 }
 
 /// `10 mm`, or `0.375 in` on a sheet in inches. One that no part has is written short: `1.000e300 mm`.
@@ -89,6 +100,18 @@ fn not_used(mm: f64, file: &File, enough: bool) -> [String; 2] {
     [
         format!("The thickness that you typed, {its}, was not used"),
         why.into(),
+    ]
+}
+
+/// The row for a typed thickness when the report asks for a tick first: the form is empty the next time.
+fn again(mm: f64, file: &File) -> [String; 2] {
+    if has_thickness(file) {
+        return not_used(mm, file, false);
+    }
+    let its = long(mm, file);
+    [
+        format!("The thickness that you typed, {its}: type it again with the tick"),
+        "No part was built, so it was not used yet.".into(),
     ]
 }
 
@@ -139,17 +162,22 @@ pub fn answered(
     let mut read = read;
     read.file.despite = typed.despite.then_some(Yes::Any);
     let mut rows = Vec::new();
-    let plate = one_plate(read, typed);
-    let both = plate.and_then(|(read, row)| {
-        rows.extend(row);
-        measured(read, typed)
+    let mut edge = Edge::default();
+    let again = typed.thickness.map(|mm| again(mm, &read.file));
+    let both = one_plate(read, typed).and_then(|put| {
+        rows.extend(put.row);
+        edge = put.edge;
+        measured(put.read, typed)
     });
     let mut read = match both {
         Ok((read, row)) => {
             rows.extend(row);
             read
         }
-        Err(why) => return (rows, Err(why)),
+        Err(why) => {
+            rows.extend(again);
+            return (rows, Err(why));
+        }
     };
     let mut lacks = match missing(&mut read.file) {
         Ok(lacks) => lacks,
@@ -178,10 +206,10 @@ pub fn answered(
             lacks.thickness = false;
             let its = long(mm, &read.file);
             // It can be left over from another drawing, and the sheet is hidden: so the report always has it.
-            rows.push([
-                format!("Thickness {its}: you typed it, no size says it"),
-                "The part gets what you typed. Compare it with the drawing.".into(),
-            ]);
+            let (row, ask) = edge.beside(mm, &read.file);
+            rows.push(row);
+            let last = read.file.dimensions.len() - 1;
+            read.doubts.entry(last).or_default().extend(ask);
             let notes = asides.iter().flat_map(|a| a.each.iter().map(|e| &e[0]));
             let notes = notes.filter(|t| speaks_of_it(t)).cloned();
             let material = in_material(read.file.drawing.title_block.material.as_ref(), asides);

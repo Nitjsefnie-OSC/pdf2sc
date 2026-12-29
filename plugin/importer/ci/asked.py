@@ -102,7 +102,16 @@ def asks(host, scratch, measure):
         assert len(measured["bodies"]) == 1, (name, rows)
         assert math.isclose(measured["bodies"][0]["volume_mm3"], volume, rel_tol=1e-6), (name, measured, volume)
         assert any(says in r for r in rows), (name, rows)
+        # The tick can be left over from another drawing, so the line comes before all else.
+        assert name != "line" or rows[0].startswith("One line does not fit the others: "), rows
         print(f"asked, {name}: no part without the answer, and {volume:.3f} mm3 with it", flush=True)
+    # What was typed counts, and the report has both numbers.
+    reply, (measured,) = host.open(scratch / "asked-plate.pdf", measure, plate=True, thickness=8)
+    rows = [i["title"] for i in reply["loss_report"]["items"]]
+    volume = SHEETS["plate"][3] * 8 / THICK
+    assert math.isclose(measured["bodies"][0]["volume_mm3"], volume, rel_tol=1e-6), (measured, volume)
+    assert any(f"you typed it, and the edge of the plate says {THICK} mm" in r for r in rows), rows
+    print(f"asked, plate: {volume:.3f} mm3 with 8 mm typed, and both numbers named", flush=True)
 
 
 if __name__ == "__main__":

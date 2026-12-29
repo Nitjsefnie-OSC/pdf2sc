@@ -5,7 +5,7 @@ import { write } from "./check.js";
 import { isTouched, takeOver } from "./flat-by-hand.js";
 import { drawFlat, SIGNS } from "./flat-draw.js";
 import { fileOf, spanOf } from "./flat-file.js";
-import { setUnit } from "./filled-in.js";
+import { inUnit, setUnit } from "./filled-in.js";
 import { nextOf } from "./flat-next.js";
 import { saidOf } from "./flat-said.js";
 import { agree, answer, begin, forget, inOneLine, leaveOut, setCount, setWords, settle } from "./flat-state.js";
@@ -21,7 +21,7 @@ import { canvasOf, quarterOf } from "./scan-page.js";
 import { remember, why } from "./unit.js";
 import { $, app, ask, forms, say, stopTask } from "./work.js";
 
-let it = null; // {work, state, now, chosen, keys, touched, apart, saved: {text, name}}: the outline on the screen, and the work that it is of; apart: the steps by hand hold something that this list does not
+let it = null; // {work, state, now, chosen, keys, touched, apart, saved: {text, name}, drawn, typed}: the outline on the screen, and the work that it is of; drawn, typed: the thickness that was taken from the drawing, or that the unit was changed under; apart: the steps by hand hold something that this list does not
 const READY = "Compare the list with the drawing. Then say how thick the part is and press Get the part.";
 let hand = null; // what "Mark by hand" does
 let left = null; // {it, thick, dimensions}: the outline that the person has left to mark by hand, and the sizes by hand as they were then
@@ -46,6 +46,17 @@ export function showWay(step) {
 }
 
 const thick = () => typedThickness($("flat-thick").value, it.state.unit);
+// The outline goes over to this unit. A typed thickness is as thick as before (#215), and one that was taken from the drawing keeps
+// its number, as each size does. Returns what to tell the person, or "".
+function toUnit(unit) {
+  const [old, text, { value }] = [it.state.unit, $("flat-thick").value.trim(), thick()];
+  it.state = { ...it.state, unit };
+  if (unit === old || !value || it.drawn) return "";
+  if (it.typed?.text !== text || it.typed.unit !== old) it.typed = { kind: "length", text, value, unit: old, tolerance: null };
+  const told = inUnit(it.typed, unit);
+  $("flat-thick").value = it.typed.text;
+  return told;
+}
 
 // What stands in the field for a size and is not taken yet, or "".
 const waiting = () => (it && !$("flat-ask").hidden && !$("flat-form").hidden ? $("flat-value").value.trim() : "");
@@ -200,7 +211,7 @@ function act(choice, row, q) {
     case "answer": return next(answer(state, row, choice.value, choice.text));
     case "out": return next(leaveOut(state, row));
     case "thick":
-      $("flat-thick").value = choice.text;
+      $("flat-thick").value = it.drawn = choice.text;
       return next(leaveOut(state, row, "thickness"));
     case "count": return next(setCount(state, choice.id ?? row.id, choice.value));
     case "words": return next(setWords(state, row.id, null));
@@ -316,8 +327,8 @@ export async function returnFlat() {
   }
   const { state, taken, again } = found;
   Object.assign(kept.it, { state, chosen: null, apart: kept.it.apart || lost, touched: kept.it.touched || taken.length + again.length > 0 });
-  enter(kept.it, kept.thick);
-  const told = [taken.length ? `Taken over from your work by hand: ${inShort(taken)}.` : "", again.length ? `Asked again, because the list had another number: ${inShort(again)}.` : ""].filter(Boolean);
+  const turned = enter(kept.it, kept.thick);
+  const told = [taken.length ? `Taken over from your work by hand: ${inShort(taken)}.` : "", again.length ? `Asked again, because the list had another number: ${inShort(again)}.` : "", turned.trim()].filter(Boolean);
   if (told.length) say(told.join(" "));
 }
 const inShort = (all) => [...all.slice(0, 6), ...(all.length > 6 ? [`${all.length - 6} more`] : [])].join("; ");
@@ -327,7 +338,7 @@ function enter(outline, thickness) {
   it = outline;
   $("flat-thick").value = thickness;
   $("flat-thick-error").textContent = "";
-  it.state = { ...it.state, unit: app.work.drawing.unit };
+  const told = toUnit(app.work.drawing.unit);
   for (const i of [1, 2, 3]) $(`step-${i}`).hidden = true;
   $("flat-part").hidden = true;
   $("flat-check").hidden = false;
@@ -337,6 +348,7 @@ function enter(outline, thickness) {
   say(it.now.question ? "The page has read this drawing. A picture can be misread: compare each size." : READY);
   $("flat-title").focus({ preventScroll: true });
   scrollTo(0, 0);
+  return told;
 }
 
 export function leaveFlat() {
@@ -370,17 +382,16 @@ export function startFlat(byHand) {
   $("flat-again").onclick = save;
   $("flat-return").onclick = back;
   $("flat-thick").oninput = () => {
-    it.touched = true;
+    Object.assign(it, { touched: true, drawn: null });
     $("flat-thick-error").textContent = "";
     tell();
   };
   $("flat-thick").onkeydown = (e) => { if (e.key === "Enter") allRight(); };
   for (const radio of document.querySelectorAll('[name="flat-unit"]')) radio.onchange = () => {
-    const kept = setUnit(app.work, radio.value);
+    const kept = [...new Set([setUnit(app.work, radio.value), toUnit(radio.value)])].join("");
     if (kept) say(kept.trim());
     app.work.drawing.unit_from = "person";
     remember(radio.value);
-    it.state = { ...it.state, unit: radio.value };
     it.touched = true;
     const text = waiting();
     show();

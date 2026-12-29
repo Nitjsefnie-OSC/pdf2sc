@@ -31,7 +31,7 @@ pub struct Prism<'a> {
     /// The number of the view that is a section.
     pub hatched: Option<usize>,
     /// How thick the part is towards the eye, when it has one view only.
-    thick: Option<&'a Given>,
+    pub thick: Option<&'a Given>,
 }
 
 /// A hole or some equal ones, all from one side.
@@ -128,14 +128,16 @@ pub fn prism<'a>(
     let faces = part.behind(&rounds, &mut floors, &mut script, &mut draft)?;
     let mut in_section = Vec::new();
     for v in 0..views.len() {
-        let mut windows = windows_of(&views[v], &part.loops[v])?;
+        let out = (&mut floors, &mut script, &mut draft);
+        let (plain, bitten) = part.bites(v, &rounds[v], out)?;
+        let mut windows = windows_of(&plain, &part.loops[v])?;
         // The plan of a rib is a closed loop as well, and the outlines have made it already.
         let step = |l: &_| shown(&part.solver, &part.loops, v, l);
         windows.retain(|w| {
             let plain = w.arcs.is_empty() && w.lines.iter().all(step);
             !(plain && stands_up(&part.solver, &part.loops, v, w))
         });
-        let mut used = part.loops[v].arcs();
+        let mut used = [part.loops[v].arcs(), bitten].concat();
         used.extend(windows.iter().flat_map(|w| w.arcs.iter().map(|a| a.id)));
         let mut lines: Vec<_> = windows.iter().flat_map(|w| w.lines.clone()).collect();
         // The edge of the face that a boss stands on goes on over the boss.
@@ -151,10 +153,8 @@ pub fn prism<'a>(
             part.drill(v, hole, &mut script, &mut draft);
         }
         for (n, w) in windows.iter().enumerate() {
-            if !thick.is_some_and(|t| t.through) {
-                let told = open_windows::through(&part, v, n, &windows)?;
-                draft.assumed.extend(told);
-            }
+            let told = open_windows::through(&part, v, n, &windows)?;
+            draft.assumed.extend(told);
             let sides = outline(&part.solver, v, &w.outline, &rounds[v])?;
             let what = if w.arcs.is_empty() { "window" } else { "slot" };
             let name = format!("{what} {} in {}", open.len() + 1, views[v].called());

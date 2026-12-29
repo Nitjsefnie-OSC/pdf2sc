@@ -21,26 +21,29 @@ pub fn bare(sheet: &Sheet) -> bool {
     sheet.views.iter().all(|v| none(&v.hidden))
 }
 
-/// Whether each hidden line of this view of the built part lies where another view has a line that is seen.
-pub fn shown_elsewhere(view: usize, built: &[Built]) -> bool {
+/// Whether each hidden line of this view of the built part lies where another view has a line that is seen, or at a floor that the
+/// person is asked about (`asked`, sheet.rs).
+pub fn shown_elsewhere(view: usize, built: &[Built], asked: &[(usize, f64)]) -> bool {
     let part = &built[view];
     // Whether another view has a line or the side of a round at this place along the paper's k.
     let seen = |k: usize, on_page: f64| {
         let (axis, at) = place_on(&part.view, k, on_page);
         let others = built.iter().enumerate().filter(|(i, _)| *i != view);
-        others.into_iter().any(|(_, other)| {
-            let ways = runs(other.view.role);
-            (0..2).filter(|m| ways[*m].0 == axis).any(|m| {
-                let here = |on_page: f64| near(place_on(&other.view, m, on_page).1, at, NEAR);
-                // A slanted edge ends at an edge that this view shows as a point, as at the corner of a tab.
-                let level = |l: &Line| match way(l.0, l.1) {
-                    Some(k) => k == m && here(l.0[m]),
-                    None => here(l.0[m]) || here(l.1[m]),
-                };
-                let mut rounds = other.seen.arcs.iter().flat_map(|c| c.extremes());
-                other.seen.lines.iter().any(level) || rounds.any(|p| here(p[m]))
+        let is_asked = asked.iter().any(|f| f.0 == axis && near(f.1, at, NEAR));
+        is_asked
+            || others.into_iter().any(|(_, other)| {
+                let ways = runs(other.view.role);
+                (0..2).filter(|m| ways[*m].0 == axis).any(|m| {
+                    let here = |on_page: f64| near(place_on(&other.view, m, on_page).1, at, NEAR);
+                    // A slanted edge ends at an edge that this view shows as a point, as at the corner of a tab.
+                    let level = |l: &Line| match way(l.0, l.1) {
+                        Some(k) => k == m && here(l.0[m]),
+                        None => here(l.0[m]) || here(l.1[m]),
+                    };
+                    let mut rounds = other.seen.arcs.iter().flat_map(|c| c.extremes());
+                    other.seen.lines.iter().any(level) || rounds.any(|p| here(p[m]))
+                })
             })
-        })
     };
     let shown = |line: &Line| match way(line.0, line.1) {
         Some(k) => seen(k, line.0[k]),
@@ -87,7 +90,7 @@ mod tests {
             Built::new(&front, view(100.0, 40.0, Role::Front), 1.0),
             Built::new(&shot(&[side], 5.0), view(200.0, 5.0, Role::Right), 1.0),
         ];
-        shown_elsewhere(1, &built.map(Option::unwrap))
+        shown_elsewhere(1, &built.map(Option::unwrap), &[])
     }
 
     #[test]

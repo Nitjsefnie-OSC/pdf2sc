@@ -32,6 +32,9 @@ fn own_size(part: &Prism, view: usize, w: &Window) -> Option<usize> {
 
 /// What is taken for a window of a view, when no other view shows that it goes through; None when one does.
 pub fn through(part: &Prism, view: usize, n: usize, windows: &[Window]) -> Res<Option<String>> {
+    if part.thick.is_some_and(|t| t.through) {
+        return Ok(None);
+    }
     let (solver, loops) = (&part.solver, &part.loops);
     let why = match goes_through(solver, loops, view, n, windows) {
         Ok(()) => return Ok(None),

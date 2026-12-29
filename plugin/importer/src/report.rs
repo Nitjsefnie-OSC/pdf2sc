@@ -363,13 +363,11 @@ impl Report {
         // The row says it too. What to do next is never cut off for it.
         if items.iter().any(|i| i["code"] == "drawn") {
             let next = " Next: ";
-            let told = format!(" Letters that are drawn as lines were not read.{next}");
-            let with = line.replacen(next, &told, 1);
-            line = if with.chars().count() <= LINE {
-                with
-            } else {
-                line
-            };
+            let long = [" Letters drawn as lines", " Drawn letters"];
+            let with =
+                long.map(|told| line.replacen(next, &format!("{told} were not read.{next}"), 1));
+            let fits = with.into_iter().find(|l| l.chars().count() <= LINE);
+            line = fits.unwrap_or(line);
         }
         json!({"summary": short(&line, LINE), "items": items})
     }

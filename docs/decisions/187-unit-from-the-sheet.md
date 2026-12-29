@@ -45,11 +45,11 @@ A page without any text keeps the old words.
 
 ## Letters drawn as lines beside texts
 
-One real size on a sheet was enough, and nobody was told that the other letters are lines (#50). Now the report says it, with a part and without, and a size or a thread beside such letters asks for a look: they can be its tolerance or its count. No part is refused because of them, since they can be a note.
+One real size on a sheet was enough, and nobody was told that the other letters are lines (#50). Now the report says it, with a part and without, and a size or a thread beside such letters asks for a look: they can be its tolerance or its count. No part is refused because of them, since they can be a note. An angle beside them is still compared with the lengths, and when the two contradict each other there is no part.
 
 A sheet with sizes has threads, teeth of gears, holes and hatching, which look a little like letters. So a word is told only when three letters or more, of one height, stand on one line that is level or upright, close together, each with more than one stroke, and not all of one form. The rule for a sheet without sizes, above, asks for less.
 
-**What it cannot see:** one or two drawn letters, such as `2X`, and rows that lie aslant.
+**What it cannot see:** one or two drawn letters, such as `2X`, also when a `1` or a point stands between more of them, as in `100` or `0.25`; letters whose strokes do not meet at their ends, such as `T`, `H`, `X` and `+`; and rows that lie aslant.
 
 ## Dropped
 

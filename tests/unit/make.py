@@ -131,6 +131,33 @@ def note_as_lines():
     return s
 
 
+def tolerance_as_lines():
+    """All sizes are texts, and behind the 100 stands something that is drawn as lines: its tolerance, for all that a reader knows (#50)."""
+    s = draw(METRIC, rows=[("DIMENSIONS IN", "MILLIMETERS"), ("SCALE", "1:1")])
+    lettered(s).text(326, 199, "205")
+    return s
+
+
+def bevel_against_lines():
+    """The angle of a bevel lies along its lines, and its lengths say 36.87 degrees. Its tolerance is drawn as lines (#50)."""
+    s = pen.Sheet(unit=pen.MM, size=11)
+    s.view(170, 260)
+    s.edge([(0, 0), (100, 0), (100, 45), (80, 60), (0, 60)], close=True)
+    s.across((0, 0), (100, 0), -64, "100", 100)
+    s.across((0, 0), (0, 60), 64, "60", 60)
+    s.across((80, 60), (100, 60), 60, "20", 20)
+    s.across((100, 60), (100, 45), 80, "15", 15)
+    s.corner(80, 60, -36.87, 0, 40, "37.3\u00b0", 37.3)
+    x, y = s.at(80, 60)
+    s.view(590, 260)
+    s.edge([(0, 0), (8, 0), (8, 60), (0, 60)], close=True)
+    s.edge([(0, 45), (8, 45)])
+    s.across((0, 60), (8, 60), 34, "8", 8)
+    s.frame([("TITLE", "BEVEL"), ("DIMENSIONS IN", "MILLIMETERS"), ("SCALE", "1:1"), ("PROJECTION", "THIRD ANGLE")])
+    lettered(s).text(x + 74, y - 22.5, "205")
+    return s
+
+
 def in_a_book():
     """The drawing is one gray picture among real words, as on a page of a book (#50)."""
     s = pen.Sheet()
@@ -199,6 +226,7 @@ SHEETS = {
     "letters-as-shapes": (None, lambda: drawn(True)),
     "sizes-by-letters": (None, by_letters),
     "one-size-among-lines": (None, lambda: drawn(False, "100")),
+    "bevel-against-lines": (None, bevel_against_lines),
     "picture-in-a-book": (None, in_a_book),
     "number-alone": (None, number_alone),
     # The usual ways to write a size: a point first, turned, limits above each other, fractions.
@@ -206,6 +234,7 @@ SHEETS = {
     "forms-fractions": (THIN, lambda: draw(THIN, FRACTION, rows=[("DIMENSIONS IN", "INCHES"), ("SCALE", "1:1")])),
     "forms-on-its-side": (METRIC, on_its_side),
     "forms-note-as-lines": (METRIC, note_as_lines),
+    "forms-tolerance-as-lines": (METRIC, tolerance_as_lines),
 }
 
 

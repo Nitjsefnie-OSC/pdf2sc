@@ -7,6 +7,7 @@ use crate::sizes::{Source, read};
 use crate::tests::{MODEL, StandIn};
 use crate::{Opened, open};
 use pdf2sc_reader::Drawing;
+use serde_json::Value;
 use sheet::Sheet;
 use sheet::drawn::round;
 use std::f64::consts::PI;
@@ -179,30 +180,37 @@ fn a_frame_in_another_color_costs_no_part() {
     assert_eq!(reports[0], reports[1]);
 }
 
-/// The rows about lines that are no edges by their color alone.
+/// The rows about lines that are no edges by their color alone. The name of the design says "CHECK: " with such a row, and only
+/// then: nothing else on these sheets is a guess.
 fn rows_by_color(bytes: Vec<u8>, volume: f64) -> Vec<String> {
     let its = built(bytes.clone()).unwrap_or_else(|why| panic!("{why}"));
     let is = its.solid.volume();
     assert!((is / volume - 1.0).abs() < 1e-3, "{is}");
     let mut host = StandIn::new(&its.solid);
-    let report = open(bytes, "x.pdf", MODEL, &mut host)
-        .expect("opened")
-        .report;
+    let Opened { design, report } = open(bytes, "x.pdf", MODEL, &mut host).expect("opened");
     let items = report["items"].as_array().expect("rows").iter();
     let its = items.filter(|i| i.to_string().contains("color"));
     let titles = its.map(|i| {
         assert_eq!(i["code"], "assumed");
         i["title"].as_str().unwrap_or_default().to_string()
     });
-    titles.collect()
+    let titles: Vec<String> = titles.collect();
+    let design: Value = serde_json::from_str(&design).expect("a design");
+    let name = if titles.is_empty() { "" } else { "CHECK: x" };
+    assert_eq!(design["name"], name, "{report:#}");
+    titles
 }
 
 const ONE_LINE: &str = "Assumed: 1 line in the front view is no edge by color";
 
-/// A plate with its upper right corner cut out, in black, and lines in red as the sizes are. `step`: where the upright length of
-/// the lower step is marked.
+/// A plate of 100 by 50 by 10 with its upper right corner cut out and a hole of 10.
+const STEP_VOLUME: f64 = (100.0 * 50.0 - 50.0 * 25.0 - PI * 25.0) * 10.0;
+
+/// That plate in black, and lines in red as the sizes are. `step`: where the upright length of the lower step is marked. The hole is
+/// dashed from the side: a sheet without any dashed line has a guess of its own.
 fn with_a_step(step: f64, more: &str) -> Vec<u8> {
-    let plate = "100 150 m 300 150 l 300 200 l 200 200 l 200 250 l 100 250 l h S 380 150 20 100 re S 380 200 m 400 200 l S\n";
+    let plate = "100 150 m 300 150 l 300 200 l 200 200 l 200 250 l 100 250 l h S 380 150 20 100 re S 380 200 m 400 200 l S\n[6 3] 0 d 380 165 m 400 165 l S 380 185 m 400 185 l S [] 0 d\n";
+    let hole = round(250.0, 175.0, 10.0);
     let leads = Leads::Closed;
     let from = if step < 300.0 {
         [[step, 150.0], [200.0, 200.0]]
@@ -227,17 +235,31 @@ fn with_a_step(step: f64, more: &str) -> Vec<u8> {
             [[200.0, 225.0], [300.0, 225.0]],
             [[200.0, 225.0], [300.0, 200.0]],
         ),
+        (
+            "75",
+            [[100.0, 135.0], [250.0, 135.0]],
+            [[100.0, 150.0], [250.0, 175.0]],
+        ),
+        (
+            "12.5",
+            [[80.0, 150.0], [80.0, 175.0]],
+            [[100.0, 150.0], [250.0, 175.0]],
+        ),
     ] {
         sizes += &size(number, ends, from, leads);
     }
+    let s = 0.5_f64.sqrt();
+    let [x, y] = [250.0 + 10.0 * s, 175.0 - 10.0 * s];
+    sizes += &format!("{x} {y} m 335 90 l 345 90 l S\n");
+    sizes += &(head([x, y], [-s, s]) + &sheet::text("\\33010 THRU", 348.0, 86.5));
     let red = "0.6 0 0 RG 0.6 0 0 rg";
-    bytes(&format!("{FRAME}{plate}{red} {sizes}{more}"))
+    bytes(&format!("{FRAME}{plate}{hole}{red} {sizes}{more}"))
 }
 
 /// A length across the cut is marked at the wall itself, and the edge of a step goes on from there, with a gap at its end.
 #[test]
 fn an_edge_in_the_color_of_the_sizes_is_named() {
-    let rows = |more: &str| rows_by_color(with_a_step(340.0, more), 37_500.0);
+    let rows = |more: &str| rows_by_color(with_a_step(340.0, more), STEP_VOLUME);
     assert!(rows("").is_empty());
     assert_eq!(rows("197 225 m 100 225 l S\n"), [ONE_LINE]);
 }
@@ -246,7 +268,7 @@ fn an_edge_in_the_color_of_the_sizes_is_named() {
 /// the same, but for the edges that it meets at both ends.
 #[test]
 fn a_line_from_edge_to_edge_in_the_color_of_the_sizes_is_named_also_at_a_mark() {
-    let rows = |more: &str| rows_by_color(with_a_step(105.0, more), 37_500.0);
+    let rows = |more: &str| rows_by_color(with_a_step(105.0, more), STEP_VOLUME);
     assert!(rows("").is_empty());
     assert_eq!(rows("200 200 m 100 200 l S\n"), [ONE_LINE]);
 }

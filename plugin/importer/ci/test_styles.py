@@ -23,7 +23,7 @@ from judge import against, state, table  # noqa: E402
 from make import PARTS, STYLES, Luck, fits, looks, sheet_name, write  # noqa: E402
 from test_import import HOLES, LIST, MARK, MEASURE, Importer  # noqa: E402
 
-WORKERS = 4
+WORKERS = int(os.environ.get("WORKERS", "4"))
 KNOWN = ROOT / "tests/sheets/known.json"
 # Which projection each part has in the style "angle", and whether the symbol for it is there: all four are in the test.
 ANGLES = {"washer": ("third", True), "bushing": ("first", True), "pin": ("third", False), "plate": ("first", False), "bracket": ("first", True),
@@ -54,7 +54,7 @@ def one(host, path, names_unit):
         refused = re.search(r"pdf2sc does not support [^:]*: ([^\\\"]+)", str(why))
         if not refused:
             raise
-        return "question", f"Not opened: {refused[1]}"
+        return "asked" if "must_ask" in truth else "question", f"Not opened: {refused[1]}"
     report = reply["loss_report"]
     marks = [p["name"] for p in listed["parameters"] if p["comment"].startswith(MARK)]
     now = state(measured, holes, truth, marks, reply.get("errors"), names_unit)
@@ -80,7 +80,10 @@ def ready(cli, package, scratch):
 
 def main(package, scratch, cli="solidcraft-cli"):
     start, scratch = time.monotonic(), pathlib.Path(scratch).resolve()
-    paths = {f"{part}/{style}": write(scratch / "sheets", part, style, seed_of(part, style)) for style in STYLES for part in PARTS if fits(part, style)}
+    wanted = [(part, style) for style in STYLES for part in PARTS if fits(part, style)]
+    with concurrent.futures.ProcessPoolExecutor(WORKERS) as pool:  # an old scan takes some seconds to paint
+        made = pool.map(write, [scratch / "sheets"] * len(wanted), *zip(*wanted), [seed_of(*one) for one in wanted])
+        paths = {f"{part}/{style}": path for (part, style), path in zip(wanted, made)}
     hosts = queue.SimpleQueue()
     for i in range(WORKERS):
         hosts.put(ready(cli, package, scratch / f"host-{i}"))

@@ -83,6 +83,26 @@ fn an_angle_may_be_rounded() {
     }
 }
 
+/// Measured inside the part, between the upper edge itself and the slope: 143.13 degrees.
+#[test]
+fn an_angle_may_stand_on_the_inside_of_the_corner() {
+    let sheet = |value: f64| {
+        let mut d = bevel(36.87);
+        let last = d.sizes.len() - 1;
+        d.sizes[last] = angle(value, [420.0, 100.0], [[370.0, 100.0], [460.0, 130.0]]);
+        d.file()
+    };
+    let told = "the angle {7} is not used: the lengths say the same";
+    for value in [143.13, 143.0] {
+        let plan = planned(&sheet(value));
+        assert!(plan.not.iter().any(|t| t == told), "{:?}", plan.not);
+    }
+    let mut file = opened(&sheet(140.0));
+    thick(&mut file, 3.0);
+    let why = plan(&file).err().unwrap();
+    assert_eq!(why.rule, "sizes that do not add up");
+}
+
 #[test]
 fn an_angle_that_says_something_else_is_a_question() {
     for (value, off) in [(38.5, "1.63"), (53.13, "16.26"), (45.0, "8.13")] {

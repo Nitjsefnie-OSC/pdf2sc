@@ -75,7 +75,7 @@ At the end the page goes through all texts of the drawing once more: each one is
 
 ## Letters without a name
 
-A PDF can write its texts without saying which letter a shape is. The Rust library then knows Ø, ⌴, ⌵ and ↧ by the shape that the font paints, and other letters by the font's own table; what neither says stays a `�` ([when](decisions/188-letters-of-the-font.md)).
+A PDF can write its texts without saying which letter a shape is. The Rust library then knows Ø, ⌴, ⌵ and ↧ by the shape that the font paints, and other letters by the font's own table; what neither says stays a `�`. A size or a note with a sign that only its shape tells asks for a look, unless the scale or a round of the drawing confirms it ([when](decisions/188-letters-of-the-font.md)).
 
 ## Hidden texts
 

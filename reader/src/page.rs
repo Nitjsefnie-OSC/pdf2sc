@@ -287,6 +287,7 @@ impl<'a> Device<'a> for Page {
             self.filled = first;
         }
         for glyph in run.glyphs() {
+            let mut by_shape = false;
             let text = match glyph.as_unicode() {
                 Some(BfString::Char(c)) => of_file(c).to_string(),
                 Some(BfString::String(s)) => s.chars().map(of_file).collect(),
@@ -294,8 +295,9 @@ impl<'a> Device<'a> for Page {
                     Glyph::Outline(g) => {
                         let font = g.identifier().font_key();
                         let own = self.own_letters.letter(g);
-                        own.unwrap_or_else(|| self.numbered.add(font, g.glyph_id().to_u32()))
-                            .to_string()
+                        by_shape = own.is_some_and(|o| o.only_by_shape);
+                        let unknown = || self.numbered.add(font, g.glyph_id().to_u32());
+                        own.map_or_else(unknown, |o| o.letter).to_string()
                     }
                     Glyph::Type3(_) => "\u{fffd}".into(),
                 },
@@ -313,6 +315,7 @@ impl<'a> Device<'a> for Page {
                 width: f64::from(advance.unwrap_or(0.0)) * wide,
                 height: c.hypot(d) * 1000.0,
                 em: wide * 1000.0,
+                by_shape,
             };
             // Too small or too large to be read, or at no place at all.
             if !(wide > 0.0 && letter.height > 0.5 && letter.height < 500.0)

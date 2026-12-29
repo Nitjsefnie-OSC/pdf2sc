@@ -45,9 +45,17 @@ impl Substitutes {
 pub struct OwnLetters {
     pub substitutes: Substitutes,
     fonts: HashMap<u128, HashMap<u32, char>>,
-    signs: HashMap<(u128, u32), Option<char>>,
+    signs: HashMap<(u128, u32), Option<Known>>,
     /// The work on shapes so far.
     done: Cell<usize>,
+}
+
+/// What a letter is that the PDF does not name.
+#[derive(Clone, Copy)]
+pub struct Known {
+    pub letter: char,
+    /// The table of the font does not say the same: the sizes ask when nothing on the sheet confirms the sign.
+    pub only_by_shape: bool,
 }
 
 /// A shape as the font has it.
@@ -91,6 +99,20 @@ fn is_of_signs(font: &FontRef, done: &Cell<usize>) -> bool {
     })
 }
 
+/// Whether the table of the font calls this shape by the sign that it is. That for a diameter has a few codes that look alike.
+fn is_named(font: &[u8], shape: u32, sign: char) -> bool {
+    let Ok(font) = FontRef::new(font) else {
+        return false;
+    };
+    let table = font.charmap();
+    let calls = |c: &char| table.map(*c).is_some_and(|n| n.to_u32() == shape);
+    let codes = match sign {
+        'Ø' => &['Ø', 'ø', '\u{2300}', '\u{2205}'][..],
+        _ => &[sign],
+    };
+    !table.is_symbol() && codes.iter().any(calls)
+}
+
 fn both(a: char, b: char) -> char {
     let is_of_number = |c: char| c.is_ascii_digit() || matches!(c, '.' | ',');
     let is_other_number = a != b && is_of_number(a) && is_of_number(b);
@@ -127,7 +149,7 @@ fn letters(font: &[u8], done: &Cell<usize>) -> HashMap<u32, char> {
 
 impl OwnLetters {
     /// The shape comes first: a font of signs can have a table that calls its Ø an "n".
-    pub fn letter(&mut self, glyph: &OutlineGlyph) -> Option<char> {
+    pub fn letter(&mut self, glyph: &OutlineGlyph) -> Option<Known> {
         // hayro does not hand out each font.
         let own = glyph.font_data()?;
         if self.substitutes.has(&own.data) {
@@ -138,7 +160,10 @@ impl OwnLetters {
             Some(known) => *known,
             None if self.signs.len() >= MOST_SIGNS => None,
             None => {
-                let sign = sign_of(&glyph.outline(), &self.done);
+                let sign = sign_of(&glyph.outline(), &self.done).map(|letter| Known {
+                    letter,
+                    only_by_shape: !is_named(own.data.as_ref().as_ref(), shape, letter),
+                });
                 self.signs.insert((font, shape), sign);
                 sign
             }
@@ -153,7 +178,11 @@ impl OwnLetters {
             let own = letters(own.data.as_ref().as_ref(), &self.done);
             self.fonts.insert(font, own);
         }
-        self.fonts.get(&font)?.get(&shape).copied()
+        let letter = *self.fonts.get(&font)?.get(&shape)?;
+        Some(Known {
+            letter,
+            only_by_shape: false,
+        })
     }
 }
 

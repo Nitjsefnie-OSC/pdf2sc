@@ -6,11 +6,20 @@ A PDF can write its texts with the numbers of the shapes in a font, and leave ou
 
 | Source | Taken when | Without a mark because |
 |---|---|---|
-| **The shape that the font paints**: Ø ⌴ ⌵ ↧ | the whole form is there: the round with its line that goes on outside of it, the level line with an upright one at each end, the two slanted lines from one foot, the arrow down from a level line; and the font is in the PDF | the form is what a person reads too; no letter has it |
+| **The shape that the font paints**: Ø ⌴ ⌵ ↧ | the whole form is there: the round with its line that goes on outside of it, the level line with an upright one at each end, the two slanted lines from one foot, the arrow down from a level line; and the font is in the PDF | the form is what a person reads too, no letter has it, and something else confirms the sign; else it asks (below) |
 | **The font's own table of letters** (`cmap`), when it is one of Unicode and calls none of the four signs by a letter of a keyboard | the shape stands for one letter, or for a few that read the same | the same table is what other programs write their texts with |
 | **The order of the shapes** in fonts of Windows | two words of a drawing come out with it, as before; not asked for a shape that the table gives two meanings | |
 
 Everything else stays unknown: the text has a `�`, is in no size, and the report lists it.
+
+**A sign that only its shape tells is confirmed, or it asks**, by [the maintainer's rule](https://github.com/mkinney/pdf2sc/pull/272#issuecomment-8192670762):
+
+- No mark: the size fits its line at the scale of the sheet, or its line leads to a whole round and the sign is a Ø. A part of a round is not enough, and a round says nothing about ⌴ or ⌵.
+- "Check this": all else, with the question whether the sign is right. Nothing in the drawing is compared with a note, so a depth with such a ↧ in the callout of a hole always asks, also when its hole is sure. The depth in the note of a thread does too.
+- A size without a line, or one that does not fit, has its own question already.
+- When the font's own table calls the shape by the same sign, two sources say it, and it is no sign by its shape alone.
+
+Whether the rule also counts for the ordinary letters and digits from the font's own table is open. They have no mark now.
 
 **A font of signs is never read by its table.** It calls its Ø an `n`, or by any other letter, and nobody promises which. So the shape comes before the table, and a table of symbols is not used at all. Neither is one of Unicode that calls a shape known as one of the four signs an `n` or another letter of a keyboard: its other letters are not true either, also that of a sign whose shape is missed. No list of letters for such fonts stands in the code: no public source that could be read here gives one.
 

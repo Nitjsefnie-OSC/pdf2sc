@@ -1,0 +1,169 @@
+//! What the check found, in plain words: each finding is a question (no part without an answer), a mark (the part, with
+//! "check this" at a size or a place) or a note (a witness, or something that could not be asked and did no harm).
+//! Provenance: original code. The three weights are those of docs/decisions/301-slices.md: asked, marked, and silent.
+
+use crate::compare::{Odd, Which};
+use crate::given::Given;
+use crate::model::Model;
+use crate::part::plain;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Finding {
+    /// A line that the view of the sheet has and the part has not, or the other way round.
+    Line { view: usize, odd: Odd },
+    /// The view and the part, drawn again, have no line in common.
+    Nowhere { view: usize },
+    /// The size stands where the part has nothing.
+    NoPlace { size: usize },
+    /// The part is `has` long where the size stands.
+    NotBy { size: usize, has: f64 },
+    /// These sizes say one thing in two ways and do not agree, by `by`.
+    Contradict { sizes: Vec<usize>, by: f64 },
+    /// No size fixes this number of the part.
+    Loose { unknown: usize },
+    /// Moving the size moves nothing of the part.
+    Nothing { size: usize },
+    /// Moving the size moves the part, and not what the size measures.
+    NotItsOwn { size: usize },
+    /// Moving the size moves what the other one measures.
+    Another { size: usize, other: usize },
+    /// The line of the size is `line` long, and that is farther from its number than the sheet is exact.
+    Off { size: usize, line: f64 },
+    /// The sheet is not exact enough to show a wrong last digit of this size.
+    Coarse { size: usize },
+    /// No line of the sheet shows how deep this is: only the number says it.
+    Unproved { size: usize },
+    /// A letter stands there and no number.
+    NoNumber { size: usize },
+    /// Its dimension line runs aslant, and such sizes are not counted yet.
+    Aslant { size: usize },
+    /// No view shows this body with a seen line, and its hidden lines could not be compared.
+    Unseen { body: usize },
+    /// The sheet has one width of line, so a line of a size cannot be told from an edge.
+    OneWidth,
+    /// Two bodies of the part meet in a curve that the check cannot draw, or a view looks at the part aslant.
+    CannotDraw,
+    /// The size follows from the others, and agrees with them: a witness.
+    Twice { size: usize, with: Vec<usize> },
+    /// The hidden lines of this view were not compared: it draws none, or it is a section.
+    HiddenNotCompared { view: usize },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Weight {
+    Note,
+    Mark,
+    Ask,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    /// Nothing to say: the part shows the sheet, and the sizes fix it.
+    Fits,
+    /// The part, with marks.
+    Marked,
+    /// No part without an answer.
+    Asked,
+}
+
+impl Finding {
+    pub fn weight(&self) -> Weight {
+        match self {
+            Finding::Line { .. }
+            | Finding::Nowhere { .. }
+            | Finding::NoPlace { .. }
+            | Finding::NotBy { .. }
+            | Finding::Contradict { .. } => Weight::Ask,
+            Finding::Twice { .. } | Finding::HiddenNotCompared { .. } => Weight::Note,
+            _ => Weight::Mark,
+        }
+    }
+
+    /// The size that it is about, where it is about one: there the mark goes.
+    pub fn size(&self) -> Option<usize> {
+        match *self {
+            Finding::NoPlace { size }
+            | Finding::NotBy { size, .. }
+            | Finding::Nothing { size }
+            | Finding::NotItsOwn { size }
+            | Finding::Another { size, .. }
+            | Finding::Off { size, .. }
+            | Finding::Coarse { size }
+            | Finding::Unproved { size }
+            | Finding::NoNumber { size }
+            | Finding::Aslant { size }
+            | Finding::Twice { size, .. } => Some(size),
+            _ => None,
+        }
+    }
+
+    /// One plain sentence for the person.
+    pub fn words(&self, given: &Given, model: &Model) -> String {
+        let values = given.values();
+        let size = |i: usize| {
+            given.sizes.get(i).map_or_else(
+                || "a size".to_string(),
+                |s| {
+                    if s.words.is_empty() {
+                        s.value.map_or_else(|| "a size".to_string(), plain)
+                    } else {
+                        s.words.clone()
+                    }
+                },
+            )
+        };
+        let view = |i: usize| given.views.get(i).map_or("a", |v| v.frame.name());
+        let list = |some: &[usize]| some.iter().map(|&i| size(i)).collect::<Vec<_>>().join(", ");
+        match self {
+            Finding::Line { view: v, odd } => {
+                let what = if odd.round { "a circle or an arc" } else { "a line" };
+                let whose = odd.of.map_or_else(String::new, |b| format!(" (of {})", given.part.named(b, &values)));
+                match odd.which {
+                    Which::SheetSeen => format!("The {} view has {what} that the part does not have.", view(*v)),
+                    Which::PartSeen => format!("The part has {what}{whose} that the {} view does not have.", view(*v)),
+                    Which::SheetHidden => format!("The {} view has a hidden {} that the part does not have.", view(*v), if odd.round { "circle or arc" } else { "line" }),
+                    Which::PartHidden => format!("The part has a hidden {}{whose} that the {} view does not have.", if odd.round { "circle or arc" } else { "line" }, view(*v)),
+                }
+            }
+            Finding::Nowhere { view: v } => format!("The {} view and the part have no line in common.", view(*v)),
+            Finding::NoPlace { size: s } => format!("The size {} stands where the part has nothing.", size(*s)),
+            Finding::NotBy { size: s, has } => format!("The part does not go by the size {}: it is {} there.", size(*s), plain(*has)),
+            Finding::Contradict { sizes, by } => format!("The sizes {} do not agree: they are {} apart.", list(sizes), plain(*by)),
+            Finding::Loose { unknown } => format!("No size on the sheet says {}. It was taken as drawn: check it.", model.named(*unknown, &given.part, &values)),
+            Finding::Nothing { size: s } => format!("The size {} changes nothing of the part: it may belong to another place.", size(*s)),
+            Finding::NotItsOwn { size: s } => format!("The size {} does not move what it measures: it may belong to another place.", size(*s)),
+            Finding::Another { size: s, other } => format!("The size {} moves what {} measures: one of them may stand at the place of the other.", size(*s), size(*other)),
+            Finding::Off { size: s, line } => format!("The size {} does not fit its line, which is {} long: check the number.", size(*s), plain(*line)),
+            Finding::Coarse { size: s } => format!("The drawing is too coarse to show whether the last digit of {} is right: compare it with the sheet.", size(*s)),
+            Finding::Unproved { size: s } => format!("No line shows how deep {} is: only the number says it.", size(*s)),
+            Finding::NoNumber { size: s } => format!("The size {} is a letter without a number.", size(*s)),
+            Finding::Aslant { size: s } => format!("The size {} runs aslant and was not checked.", size(*s)),
+            Finding::Unseen { body } => format!("No view shows {} with a full line, and its hidden lines could not be compared.", given.part.named(*body, &values)),
+            Finding::OneWidth => "The sheet has one width of line: only whether each edge of the part is drawn was checked.".to_string(),
+            Finding::CannotDraw => "The part has a shape that the check cannot draw again: it was not compared in full.".to_string(),
+            Finding::Twice { size: s, with } => format!("The size {} follows from {}, and they agree.", size(*s), list(with)),
+            Finding::HiddenNotCompared { view: v } => format!("The hidden lines of the {} view were not compared.", view(*v)),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Verdict {
+    pub findings: Vec<Finding>,
+    /// How exact the sheet is: so far, in points, most of its sizes are from their lines.
+    pub exact: f64,
+}
+
+impl Verdict {
+    pub fn state(&self) -> State {
+        match self.findings.iter().map(Finding::weight).max() {
+            Some(Weight::Ask) => State::Asked,
+            Some(Weight::Mark) => State::Marked,
+            _ => State::Fits,
+        }
+    }
+
+    pub fn of(&self, weight: Weight) -> impl Iterator<Item = &Finding> {
+        self.findings.iter().filter(move |f| f.weight() == weight)
+    }
+}

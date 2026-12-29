@@ -3,10 +3,21 @@
 //! repairs nothing: it says what differs, in plain words, and hands each doubt on.
 //! Provenance: original code. Decision: docs/decisions/319-check-slice.md.
 
+pub mod check;
+pub mod compare;
+pub mod count;
 pub mod curves;
 pub mod draw;
+pub mod exact;
 pub mod flat;
 pub mod geo;
+pub mod given;
+pub mod ink;
+pub mod meets;
+pub mod model;
 pub mod outline;
 pub mod part;
 pub mod solid;
+pub mod ties;
+pub mod told;
+pub mod verdict;

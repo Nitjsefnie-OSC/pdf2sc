@@ -1,0 +1,162 @@
+//! The check: the part is drawn again in each view of the sheet and compared with its ink; the sizes are counted; each
+//! number is held against its line. All that differs or could not be asked is a finding of the verdict. Nothing is repaired.
+//! Provenance: original code. Decision: docs/decisions/319-check-slice.md.
+
+use crate::compare::{Fine, compare, lay};
+use crate::count::{Moved, count, moves};
+use crate::draw::{cut_open, draw};
+use crate::exact::exact;
+use crate::flat::Piece;
+use crate::geo::P2;
+use crate::given::{Cut, Given, Kind, Look, Place};
+use crate::ink::{Ink, ink, thick_width};
+use crate::model::{Model, value};
+use crate::ties::{Row, Tie, round_at, tie};
+use crate::verdict::{Finding, Verdict};
+
+/// No more findings of one view are told: a part that fits nowhere would give one for each of its lines.
+const MOST_LINES: usize = 6;
+
+pub fn check(given: &Given, fine: &Fine) -> Verdict {
+    let sizes = given.values();
+    let solid = given.part.made(&sizes);
+    let model = Model::of(&given.part, &sizes);
+    let x = model.values(&sizes);
+    let mut findings = Vec::new();
+    let (thick, thinner) = thick_width(&given.strokes, &given.views);
+    if !thinner {
+        findings.push(Finding::OneWidth);
+    }
+    // 1. Each view: drawn again, laid on its ink, compared.
+    let mut cannot = false;
+    let mut views: Vec<(Look, Option<P2>, Ink)> = Vec::new();
+    let mut shown = vec![false; given.part.bodies.len()];
+    let mut dark = vec![false; given.part.bodies.len()];
+    for (v, look) in given.views.iter().enumerate() {
+        let ink = ink(&given.strokes, look, thick);
+        if look.cut == Cut::Detail {
+            // A detail shows a piece of another view again, larger. It is laid, so that its sizes find their places, and
+            // not compared: its lines end where its circle does, and it adds no shape.
+            let laid = lay(&draw(&solid, &look.frame).pieces, &ink, look, fine);
+            views.push((*look, laid.map(|l| l.at), ink));
+            continue;
+        }
+        let drawn = match look.cut {
+            Cut::Section { at } => draw(&cut_open(&solid, &look.frame, at), &look.frame),
+            _ => draw(&solid, &look.frame),
+        };
+        cannot |= drawn.cannot;
+        let Some(laid) = lay(&drawn.pieces, &ink, look, fine) else {
+            findings.push(Finding::Nowhere { view: v });
+            views.push((*look, None, ink));
+            continue;
+        };
+        let (mut odd, unasked) = compare(&drawn.pieces, &ink, look, laid.at, fine, !thinner);
+        odd.sort_by(|a, b| b.long.total_cmp(&a.long));
+        findings.extend(
+            odd.into_iter()
+                .take(MOST_LINES)
+                .map(|odd| Finding::Line { view: v, odd }),
+        );
+        if unasked.hidden {
+            findings.push(Finding::HiddenNotCompared { view: v });
+        }
+        let mark = |some: &mut Vec<bool>, seen: bool| {
+            drawn
+                .pieces
+                .iter()
+                .filter(|p: &&Piece| p.seen == seen)
+                .for_each(|p| some.iter_mut().skip(p.of).take(1).for_each(|s| *s = true))
+        };
+        mark(&mut shown, true);
+        if unasked.hidden {
+            mark(&mut dark, false);
+        } else {
+            mark(&mut shown, false);
+        }
+        views.push((*look, Some(laid.at), ink));
+    }
+    if cannot {
+        findings.push(Finding::CannotDraw);
+    }
+    findings.extend(
+        (0..shown.len())
+            .filter(|&b| dark[b] && !shown[b])
+            .map(|body| Finding::Unseen { body }),
+    );
+    // 2. What the sizes fix.
+    let mut rows: Vec<Row> = Vec::new();
+    let mut circles = vec![None; given.sizes.len()];
+    for (n, size) in given.sizes.iter().enumerate() {
+        let Some((look, at, _)) = views.get(size.view) else {
+            findings.push(Finding::NoPlace { size: n });
+            continue;
+        };
+        if let (Kind::Depth, Place::Round { middle, radius }, Some(at)) =
+            (size.kind, size.place, at)
+        {
+            circles[n] = round_at(&model, &x, look, *at, middle, radius, fine.near);
+        }
+        match tie(size, n, &model, &x, look, *at, fine.near) {
+            Tie::Rows(found) => {
+                for row in found {
+                    let has = value(&row.form, &x);
+                    if (has - row.rhs).abs() > row.per * size.step / 2.0 + 1e-9 {
+                        findings.push(Finding::NotBy {
+                            size: n,
+                            has: has / row.per,
+                        });
+                    }
+                    rows.push(row);
+                }
+            }
+            Tie::NoPlace => findings.push(Finding::NoPlace { size: n }),
+            Tie::NoNumber => findings.push(Finding::NoNumber { size: n }),
+            Tie::Aslant => findings.push(Finding::Aslant { size: n }),
+            Tie::NoView => {}
+        }
+    }
+    let steps: Vec<f64> = given.sizes.iter().map(|s| s.step).collect();
+    let counted = count(&model, &x, &rows, &steps, solid.span());
+    findings.extend(
+        counted
+            .contradict
+            .iter()
+            .map(|(sizes, by)| Finding::Contradict {
+                sizes: sizes.clone(),
+                by: *by,
+            }),
+    );
+    findings.extend(counted.twice.iter().map(|(size, with)| Finding::Twice {
+        size: *size,
+        with: with.clone(),
+    }));
+    findings.extend(
+        counted
+            .loose
+            .iter()
+            .map(|&unknown| Finding::Loose { unknown }),
+    );
+    findings.extend(
+        moves(&model, &sizes, &rows, &counted)
+            .into_iter()
+            .map(|m| match m {
+                Moved::Nothing { size } => Finding::Nothing { size },
+                Moved::NotItsOwn { size } => Finding::NotItsOwn { size },
+                Moved::Another { size, other } => Finding::Another { size, other },
+            }),
+    );
+    // 3. Each number against its line.
+    let (more, exact) = exact(given, &model, &x, &views, &circles, fine.near);
+    findings.extend(more);
+    Verdict { findings, exact }
+}
+
+/// The sentences of a verdict, the questions first.
+pub fn words(given: &Given, verdict: &Verdict) -> Vec<String> {
+    let sizes = given.values();
+    let model = Model::of(&given.part, &sizes);
+    let mut all: Vec<&Finding> = verdict.findings.iter().collect();
+    all.sort_by_key(|f| std::cmp::Reverse(f.weight()));
+    all.into_iter().map(|f| f.words(given, &model)).collect()
+}

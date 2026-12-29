@@ -38,8 +38,8 @@ A size that says itself what it is (`HEX`, `SQ`, `WIDE`, `LONG`, `THK`, `KEYWAY`
 | Sheets | A diameter without a sign that was a length without a question, before | After | Right before and not now |
 |---|---|---|---|
 | 220 small ones made for this ([tests/round-or-flat](../../tests/round-or-flat)): 24 cases with round parts, 20 with flat ones, in five looks | 209 of 210 | 0: 65 right (6 of them with another question), 145 ask | 0 |
-| [tests/sheets](../../tests/sheets), 1015 of them, 5 seeds of each part and style, their sign taken out where the size stands at an edge | 646 of 881; 134 had another question, 101 are not found | 0: 764 right (133 of them with another question), 16 ask, 101 not found | 0 of 6421 |
-| the same as they are, with their signs | none | none | 0 of 7972 |
+| [tests/sheets](../../tests/sheets), 1015 of them, 5 seeds of each part and style, their sign taken out where the size stands at an edge | 646 of 881; 134 had another question, 101 are not found | 0: 764 right (133 of them with another question), 16 ask, 101 not found | 0 of 5206 |
+| the same as they are, with their signs | none | none | 0 of 5828 |
 
 On the 70 PDFs of the repository one size of 549 changes: `.567` in [old-us-sheets/50-double-gear](../../tests/old-us-sheets) is the round of a hatched section, was a length, and is now a diameter that asks about its sign. No right size there has a new question.
 

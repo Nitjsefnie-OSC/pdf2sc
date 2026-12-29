@@ -1,10 +1,5 @@
 # The worst: a wrong value, a wrong kind or a loss, and no mark says so. The most dangerous first.
 
-== A tolerance as large as its size, or larger
-why: .500 ±5 and .500 ±005 have lost a point. No part is made to them, and 0 as the lower limit is no size.
-repair: value.rs or measure.rs (read_tolerance): a mark when a limit is as large as the size, or when a limit is a whole number with zeros in front.
-unmarked | inch | .500 ±005 ¦ .500 +.005 -000 ¦ .500 ±.5 ¦ .500 ±5
-
 == Left hand gets lost behind a thread
 why: LH, L.H. and LEFT HAND change the part: a right hand thread does not fit it. The text stays in the note, but nothing says to look.
 repair: threads.rs: a doubt of its own for LH, L.H., LEFT HAND, as EACH is one for TYP.

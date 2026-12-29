@@ -5,6 +5,7 @@
 use super::Unit;
 use super::doubt::{Doubt, Word};
 use super::letters::upper;
+use super::odd;
 use super::one_side::{ONE, one_side};
 use super::pattern::{Found, patterns};
 use super::reading::{Either, Reading, Sort};
@@ -222,6 +223,9 @@ pub fn size(r: &Run, whole: &str, unit: Option<Unit>) -> Option<Reading> {
         });
     }
     read.reference = bare.is_some() || behind.contains("REF");
+    let limits = r.limits.as_ref().map(|l| l.join(" "));
+    let limits = limits.or(m.named("tolerance")).unwrap_or_default();
+    odd::look(&mut read, whole, &part("number"), &limits, unit);
     read.signed = !sign.is_empty() || sort != Sort::Length;
     Some(read)
 }

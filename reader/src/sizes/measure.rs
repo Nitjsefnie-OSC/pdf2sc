@@ -236,6 +236,7 @@ fn counts(read: &mut Reading, count: Option<&str>, times: Option<&str>, behind: 
         read.doubt(Doubt::Count(both));
     }
     read.count = n.max(1);
+    read.counted = count.is_some() || times.is_some();
 }
 
 /// Limits of its own come first. False: what stands behind the number is no part of a size, such as 1.01-1.03.

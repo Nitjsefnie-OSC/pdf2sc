@@ -2,6 +2,7 @@
 //! only from them, walking from one to the next. The scale of the paper is never used for a size.
 //! Provenance: original code, the same rules as tools/roundtrip/places.py of this repository.
 
+use super::lack::Open;
 use super::num::{Num, sizes_in};
 use super::page::{Arc, P, View, dist, near};
 use super::sides::{place_on, runs};
@@ -122,6 +123,8 @@ pub struct Solver<'a> {
     axes: [Axis; 3],
     /// (number of the view, round) of the arcs whose size was read.
     pub radii: Vec<(usize, Round)>,
+    /// The same of the circles that only dashed lines show (behind.rs). They are in `radii` too.
+    pub hidden: Vec<(usize, Round)>,
     /// The sizes of rounds that belong to an arc of a view.
     pub used: BTreeSet<usize>,
     /// What the sheet says about a place without a size of its own, and why that is not clear (follows.rs): the axis and
@@ -136,6 +139,7 @@ impl<'a> Solver<'a> {
             sizes,
             axes: Default::default(),
             radii: Vec::new(),
+            hidden: Vec::new(),
             used: BTreeSet::new(),
             doubts: Vec::new(),
         };
@@ -182,7 +186,10 @@ impl<'a> Solver<'a> {
                 .chain(&v.dashed)
                 .chain(&v.middles)
                 .any(straight)
-                || v.arcs.iter().any(|c| near(c.centre[k], value, 0.4))
+                || v.arcs
+                    .iter()
+                    .chain(&v.dashed_arcs)
+                    .any(|c| near(c.centre[k], value, 0.4))
                 || v.lines
                     .iter()
                     .any(|(a, b)| near(a[k], value, 0.4) || near(b[k], value, 0.4))
@@ -326,6 +333,14 @@ impl<'a> Solver<'a> {
         let about = format!("{}, {away} from {side}", v.called());
         Err(Stop {
             gap: self.gap(view, k, on_page),
+            open: Some(
+                Open::Place {
+                    view,
+                    k,
+                    at: on_page,
+                }
+                .into(),
+            ),
             ..stop(NO_SIZE, &about)
         })
     }

@@ -66,7 +66,13 @@ fn a_thickness_is_known_by_its_name() {
         file["dimensions"][2]["words"] = json!("CENTERED");
         file
     };
-    for name in ["thickness", "Plate thickness", "thickness of the plate"] {
+    for name in [
+        "thickness",
+        "Plate thickness",
+        "part thickness",
+        "thickness of the plate",
+        "thickness of the part",
+    ] {
         built(&named(name), "a plate of");
     }
     common::asked(&named("web thickness"), "without a place");

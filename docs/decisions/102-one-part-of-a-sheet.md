@@ -21,7 +21,7 @@
 | A bore that a turned part shows only by dashed lines | It is built, when an end view shows its circle too | No end view |
 | Two diameters that are drawn almost alike ([#107](https://github.com/mkinney/pdf2sc/issues/107)) | Which is which follows from where their extension lines end | The lines do not say it, or the larger one is drawn smaller |
 
-**Equal rounds with one size** ([#127](https://github.com/mkinney/pdf2sc/issues/127)). A size at one of several equal rounds, without a count or `TYP`, stays a question. New is only what the question says: which size, how many rounds, and that a count on the web page answers it. That rounds look equal is no proof.
+**Equal rounds with one size** ([#127](https://github.com/mkinney/pdf2sc/issues/127)). A size at one of several equal rounds, without a count or `TYP`, stays a question. New is only what the question says: which size, how many rounds, and that a count on the web page answers it. That rounds look equal is no proof. **Changed later by the owner:** they are [taken as equal and marked](201-assumed.md) when nothing speaks against it.
 
 **The frame.** Some sheets have a wide frame that ends far above the lower edge of the page, with the title block below. It is a frame when it is as wide as nine tenths of the page and as high as half of it, and all marks of sizes are inside.
 

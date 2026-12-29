@@ -8,6 +8,7 @@ mod across;
 pub mod advice;
 pub mod alike;
 pub mod aside;
+pub mod behind;
 pub mod bent;
 pub mod beside;
 pub mod beyond;
@@ -23,6 +24,7 @@ pub mod drawn_holes;
 pub mod ends;
 pub mod equal;
 pub mod explain;
+pub mod far_side;
 pub mod flat;
 pub mod flat_holes;
 pub mod flat_plan;
@@ -31,6 +33,7 @@ pub mod follows;
 pub mod frame;
 pub mod given;
 pub mod heaps;
+pub mod lack;
 pub mod look;
 pub mod look_hidden;
 pub mod look_middle;
@@ -59,6 +62,7 @@ pub mod strokes;
 pub mod thread_table;
 pub mod threads;
 pub mod tolerances;
+pub mod true_scale;
 pub mod turned;
 pub mod unplaced;
 pub mod unseen;
@@ -83,6 +87,11 @@ pub struct Stop {
     /// The one length that is missing here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gap: Option<Gap>,
+    /// What has no size here, for lack.rs, which says what can be taken there. Never in a file.
+    #[serde(skip)]
+    open: Option<Box<lack::Open>>,
+    #[serde(skip)]
+    pub lack: Option<Box<lack::Lack>>,
 }
 
 /// From an end of a view that has its place to a place that has none.
@@ -102,6 +111,8 @@ pub fn stop(rule: &str, about: &str) -> Stop {
         rule: rule.into(),
         about: about.into(),
         gap: None,
+        open: None,
+        lack: None,
     }
 }
 
@@ -211,6 +222,7 @@ pub struct Draft {
     /// The edges that are seen from both ends of a turned part.
     ends: which_end::Ends,
     holes: usize,
+    bosses: usize,
     /// The sizes that the holes of a plate or a block are drilled by.
     drilled: BTreeSet<usize>,
 }
@@ -228,6 +240,7 @@ impl Draft {
             drawn: Vec::new(),
             ends: Default::default(),
             holes: 0,
+            bosses: 0,
             drilled: BTreeSet::new(),
         }
     }
@@ -243,5 +256,10 @@ impl Draft {
     fn next_hole(&mut self) -> usize {
         self.holes += 1;
         self.holes
+    }
+
+    fn next_boss(&mut self) -> usize {
+        self.bosses += 1;
+        self.bosses
     }
 }

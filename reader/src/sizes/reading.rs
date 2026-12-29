@@ -39,6 +39,8 @@ pub struct Reading {
     pub value: Option<f64>,
     pub tolerance: Option<Tolerance>,
     pub count: u32,
+    /// The drawing says how often it is there, also when that is once.
+    pub counted: bool,
     /// What else the number can be.
     pub others: Vec<String>,
     pub doubts: Vec<Doubt>,
@@ -72,6 +74,7 @@ impl Reading {
             value: None,
             tolerance: None,
             count: 1,
+            counted: false,
             others: Vec::new(),
             doubts: Vec::new(),
             told: Vec::new(),

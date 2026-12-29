@@ -2,7 +2,7 @@
 
 import { beside } from "./beside.js";
 import { largest } from "./filled-in.js";
-import { isThickness } from "./flat-file.js";
+import { isThickness } from "./thickness.js";
 import { generalLine, isReference, notUsed } from "./general.js";
 import { isOpen, scaleProblem, told } from "./judge.js";
 import { left } from "./left.js";

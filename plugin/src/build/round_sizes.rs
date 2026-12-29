@@ -3,13 +3,15 @@
 
 use super::alike::can_be_for;
 use super::bent::{inside, unsized_round};
-use super::page::{Arc, P, dist, near};
+use super::lack::Open;
+use super::page::{Arc, P, View, dist, near};
 use super::places::{Round, Solver};
 use super::unplaced::{EQUAL, own};
-use super::{Given, Res, measured, stop};
+use super::{Given, Res, Stop, measured, stop};
 use crate::file::Kind;
 
-/// Nobody says whether the size is for all of them: that is asked and never taken (#127).
+/// Nobody says whether the size is for all of them (#127). It is taken for them, and marked, when nothing speaks against it
+/// (lack.rs).
 pub const ONE_OF_MORE: &str = "a size at one of several equal rounds";
 pub const ONLY_DASHED: &str = "a diameter or radius of a round that only dashed lines show";
 
@@ -17,10 +19,16 @@ impl Solver<'_> {
     /// The size of each circle and arc of a view, and the arcs without one that go around one with a size (bent.rs).
     pub fn round_sizes(&mut self, view: usize) -> Res<(Vec<Round>, Vec<Arc>)> {
         let views = self.views;
-        let v = &views[view];
+        self.sized(view, &views[view], false)
+    }
+
+    /// `v`: the view with the rounds that are looked at, all seen or all `hidden`. A hidden one may be without a size.
+    pub fn sized(&mut self, view: usize, v: &View, hidden: bool) -> Res<(Vec<Round>, Vec<Arc>)> {
         let mut given: Vec<(usize, usize)> = Vec::new(); // (arc, size)
         for (i, s) in self.sizes.iter().enumerate() {
-            if !matches!(s.kind, Kind::Diameter | Kind::Radius) {
+            // What a view shows in full lines is not looked for among the hidden rounds.
+            let seen = hidden && self.used.contains(&i);
+            if seen || !matches!(s.kind, Kind::Diameter | Kind::Radius) {
                 continue;
             }
             if let Some(arc) = own(v, s) {
@@ -57,7 +65,7 @@ impl Solver<'_> {
             let own: Vec<(usize, usize)> = fits.iter().filter(|g| g.0 == a.id).copied().collect();
             let same = if own.is_empty() { fits } else { own };
             let Some(&(arc, size)) = same.first() else {
-                if a.whole() {
+                if a.whole() && !hidden {
                     let at = format!("{}, {} in diameter", v.called(), measured(a.radius * 2.0));
                     return Err(stop("a circle without a size", &at));
                 }
@@ -79,7 +87,22 @@ impl Solver<'_> {
                     }
                 }
                 let many = format!("{} equal rounds in {}", all.len(), v.called());
-                return Err(stop(ONE_OF_MORE, &format!("{}, {many}", s.name())));
+                // Those that have a size of their own keep it.
+                let its = |p: &&P| {
+                    let mut others = same.iter().filter(|g| g.1 != size);
+                    !others.any(|g| dist(v.arcs[g.0].centre, **p) < 0.3)
+                };
+                let open = Open::Rounds {
+                    view,
+                    size: s.size,
+                    many: all.iter().filter(its).count(),
+                    radius: a.radius,
+                };
+                return Err(Stop {
+                    // lack.rs looks only at the full lines for what speaks against it.
+                    open: (!hidden).then(|| open.into()),
+                    ..stop(ONE_OF_MORE, &format!("{}, {many}", s.name()))
+                });
             }
             let i = found.iter().position(|f| like(f.0, size));
             let i = i.unwrap_or_else(|| {
@@ -98,7 +121,8 @@ impl Solver<'_> {
             self.radii.push((view, round.clone()));
             out.push(round);
         }
-        if let Some(alone) = open.iter().find(|a| inside(a, &out).is_none()) {
+        let alone = open.iter().find(|a| inside(a, &out).is_none());
+        if let Some(alone) = alone.filter(|_| !hidden) {
             return Err(unsized_round(v, alone));
         }
         for (size, spots) in found {

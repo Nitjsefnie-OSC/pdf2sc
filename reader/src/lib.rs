@@ -29,8 +29,8 @@ pub use pen::Pen;
 pub use sight::{Part, Text};
 pub use upright::Turn;
 
-use hayro_interpret::hayro_syntax::object::dict::keys::{OBJ_STM, OCMD, TYPE, USER_UNIT, VE};
-use hayro_interpret::hayro_syntax::object::{Dict, Name, Object, Stream};
+use hayro_interpret::hayro_syntax::object::dict::keys::{OCMD, TYPE, USER_UNIT, VE};
+use hayro_interpret::hayro_syntax::object::{Dict, Name, Object};
 use hayro_interpret::hayro_syntax::page::Page as PdfPage;
 use hayro_interpret::hayro_syntax::{LoadPdfError, Pdf};
 use hayro_interpret::kurbo::Rect;
@@ -78,7 +78,7 @@ impl fmt::Display for Refusal {
             Self::PageSize => "its page has no size that can be used",
             Self::TooMuch => "the page has more lines or texts than a drawing of one part",
             Self::TooLong => {
-                "a part of it is longer than 256 MB when it is unpacked, or its parts together take too long"
+                "a part of it is too long when it is unpacked, or its parts together take too long"
             }
             Self::Unclear => {
                 "it does not say plainly how a part of it is packed. Save it again with another program, and open that"
@@ -116,11 +116,6 @@ fn unit(page: &PdfPage<'_>) -> Option<f32> {
     }
 }
 
-/// Does the part hold a group of other objects?
-fn is_group(part: &Stream<'_>) -> bool {
-    part.dict().get::<Name<'_>>(TYPE).as_deref() == Some(OBJ_STM)
-}
-
 /// A PDF file that is open.
 pub struct Drawing {
     pdf: Pdf,
@@ -139,11 +134,15 @@ impl Drawing {
             LoadPdfError::Invalid => Refusal::NoPdf,
         })?;
         let (mut work, mut damaged) = (unpack::MOST_WORK, false);
+        let mut grouped = unpack::MOST_GROUPED;
         for object in pdf.objects() {
             if let Object::Stream(part) = object {
                 let found = packed::measure(&part, unpack::MOST_UNPACKED)?;
                 work = work.checked_sub(found.work).ok_or(Refusal::TooLong)?;
-                damaged |= is_group(&part) && (!found.whole || part.decoded_data().is_err());
+                if packed::is_group(part.dict()) {
+                    grouped = grouped.checked_sub(found.long).ok_or(Refusal::TooLong)?;
+                    damaged |= !found.whole || part.decoded_data().is_err();
+                }
             }
         }
         Ok(Self { pdf, damaged })

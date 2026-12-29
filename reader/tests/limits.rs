@@ -162,6 +162,23 @@ fn a_page_of_many_parts_is_measured_as_one() {
     assert_eq!(sheet.read().err(), Some(Refusal::TooMuch));
 }
 
+/// hayro keeps the groups of objects unpacked, so all of them together have a limit that fits a plugin (#301).
+#[test]
+fn groups_of_objects_that_are_too_long_together() {
+    let open = |groups: &[usize]| {
+        let mut sheet = with("");
+        for megabytes in groups {
+            let entries = "/Type /ObjStm /N 0 /First 0 /Filter [/ASCIIHexDecode /FlateDecode]";
+            sheet.more.push(stream(entries, &hex(&packed(*megabytes))));
+        }
+        Drawing::open(sheet.bytes()).err()
+    };
+    assert_eq!(open(&[12]), None);
+    assert_eq!(open(&[4, 4, 4]), None);
+    assert_eq!(open(&[13]), Some(Refusal::TooLong));
+    assert_eq!(open(&[4, 4, 5]), Some(Refusal::TooLong));
+}
+
 #[test]
 fn any_part_that_is_too_long_when_it_is_unpacked() {
     let open = |bytes: Vec<u8>| Drawing::open(bytes).err();

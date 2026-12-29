@@ -10,8 +10,12 @@ use hayro::{PixmapSettings, RenderCache, RenderSettings, render};
 
 /// Two pixels for each point, 144 to the inch: the thinnest lines and the numbers of a sheet stay sharp.
 const SCALE: f32 = 2.0;
-/// A larger page gets fewer pixels for each point: the picture is held in memory, four bytes for each pixel.
+/// A larger page gets fewer pixels for each point: the picture is held in memory, four bytes for each pixel. This is its longer
+/// side.
 const MOST_PIXELS: f32 = 8000.0;
+/// And this is all of it, 64 MiB: an A1 sheet keeps its two pixels, and an A0 sheet gets 1.4. SolidCraft gives the plugin 128 MiB
+/// for everything, and 8000 lines with 1500 texts were measured to need 40 of them.
+const MOST_AREA: f32 = 16_777_216.0;
 
 pub struct Picture {
     pub png: Vec<u8>,
@@ -68,6 +72,8 @@ impl Drawing {
         if width.min(height) * scale < 1.0 {
             return Ok(None);
         }
+        let copies = if turn.is_some() { 2.0 } else { 1.0 };
+        let scale = scale.min((MOST_AREA / copies / (width * height)).sqrt());
         let settings = PixmapSettings {
             x_scale: scale,
             y_scale: scale,

@@ -3,10 +3,10 @@
 //! Apache-2.0).
 
 use crate::unpack::Unmeasured::{self, Damaged, TooLong, Unclear};
-use crate::unpack::{MOST_UNPACKED, MOST_WORK, Measured, through};
+use crate::unpack::{MOST_GROUPED, MOST_UNPACKED, MOST_WORK, Measured, through};
 use hayro_interpret::hayro_syntax::Filter;
 use hayro_interpret::hayro_syntax::object::dict::keys::{
-    DECODE_PARMS, DP, F, FILTER, LENGTH, PREDICTOR,
+    DECODE_PARMS, DP, F, FILTER, FIRST, LENGTH, OBJ_STM, PREDICTOR, TYPE,
 };
 use hayro_interpret::hayro_syntax::object::{
     Array, Dict, FromBytes, MaybeRef, Name, Object, Stream,
@@ -63,6 +63,11 @@ fn row(dict: &Dict<'_>) -> Vec<(Filter, bool)> {
         .enumerate()
         .filter_map(|(i, name)| Some((filter(&name)?, is_changed(dict, i))))
         .collect()
+}
+
+/// Does the part hold a group of other objects? Such a part has to say where the first one begins.
+pub fn is_group(dict: &Dict<'_>) -> bool {
+    dict.contains_key(FIRST) || dict.get::<Name<'_>>(TYPE).as_deref() == Some(OBJ_STM)
 }
 
 /// What becomes of the packed data of a stream, if that is not longer than `room`.
@@ -148,6 +153,8 @@ struct Left {
     /// like the beginning of one is none.
     bytes: usize,
     work: usize,
+    /// For what the groups of objects hold.
+    grouped: usize,
 }
 
 impl Left {
@@ -185,7 +192,10 @@ impl Left {
         } else {
             return self.take(rest.len());
         };
-        let found = through(part, &row(dict), MOST_UNPACKED, self.work)?;
+        let group = is_group(dict);
+        let room = if group { self.grouped } else { MOST_UNPACKED };
+        let found = through(part, &row(dict), room, self.work)?;
+        self.grouped -= if group { found.long } else { 0 };
         self.work = self.work.checked_sub(found.work).ok_or(TooLong)?;
         let read = if part.len() < rest.len() {
             part.len()
@@ -202,6 +212,7 @@ pub fn check(file: &[u8]) -> Result<(), Unmeasured> {
     let mut left = Left {
         bytes: 2 * file.len() + (1 << 20),
         work: MOST_WORK,
+        grouped: MOST_GROUPED,
     };
     // Where the data of the parts behind a number begin.
     let mut known = BTreeSet::new();
@@ -248,7 +259,11 @@ mod tests {
         let part = b"<< /Filter [/AHx /RL] >>\nstream\n9d209d209d2080>\nendstream";
         let check = |work| {
             let work = 2 * START + work;
-            let mut left = Left { bytes: 1000, work };
+            let mut left = Left {
+                bytes: 1000,
+                work,
+                grouped: 0,
+            };
             let (dict, data) = left.dictionary(part, 0)?.expect("a part");
             left.part(part, &dict, data).map(|()| left.work)
         };
@@ -265,6 +280,7 @@ mod tests {
             let mut left = Left {
                 bytes: 1 << 30,
                 work: 1 << 20,
+                grouped: 0,
             };
             (0..parts).try_for_each(|_| {
                 let (dict, data) = left.dictionary(one, 0)?.expect("a part");

@@ -34,7 +34,7 @@ fn page(wide: f64, high: f64, with_part: bool) -> Vec<u8> {
     .into_bytes()
 }
 
-/// Both pictures as one, row by row: a large sheet unpacked would take 256 MB.
+/// Both pictures as one, row by row: a large sheet unpacked would take 64 MB more.
 fn stacked(above: &Picture, below: &Picture) -> Option<Picture> {
     let open = |p: &Picture| {
         png::Decoder::new(Cursor::new(p.png.clone()))

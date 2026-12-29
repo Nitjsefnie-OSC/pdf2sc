@@ -23,6 +23,7 @@ const FIELDS = { unit: "under Check the sizes", times: (before) => `Type only th
 let turn = 0; // an answer to an older question changes nothing
 let asked = ""; // the work as it was asked about last
 let now = null; // {state, ...}: the newest answer
+let waits = false; // for the person: a second press on what is answered already does not count
 // What the person has said here. before: id -> the words that stood beside the size before; kept: the work as it was opened or
 // saved last, with no more in it than the answers that were given here since.
 let own = { work: null };
@@ -88,6 +89,8 @@ async function closeForms() {
 
 // The person has answered: the work changes, and the rules look at it again. `given`: the answer, for who comes back to it.
 function answer(change, given) {
+  if (!waits) return;
+  waits = false;
   const kept = isKept();
   keepAnswer(mine(), now.text, given);
   change();
@@ -169,7 +172,8 @@ async function no(say) {
 // To the question before, with what was answered there. The part is looked at again.
 async function back() {
   const { work } = app;
-  if (!(await closeForms()) || app.work !== work || !canGoBack(mine(), write(work))) return;
+  if (!(await closeForms()) || app.work !== work || !waits || !canGoBack(mine(), write(work))) return;
+  waits = false;
   const kept = isKept();
   goBack(mine());
   mine().after = write(work);
@@ -248,8 +252,8 @@ function show() {
 const UNIT = { state: "ask", what: "unit", text: "Are the sizes in millimeters or in inches? The page did not find it on the drawing.", sizes: [], choices: [{ say: "Millimeters", unit: "mm" }, { say: "Inches", unit: "inch" }] };
 
 // Asks the rules again when the work is another one than before. `answered`: the person has just answered here, and the next
-// question gets the focus, or the line that says what the part is. Never a button: a key that is still held down would press it
-// before anybody has read what it says.
+// question gets the focus, or the line that says what the part is. Never a button, nor a field with a number in it: a key that is
+// still held down would press it, or send the number, before anybody has read what it says.
 async function look(answered = false) {
   if ($("make").hidden) return;
   const { work } = app;
@@ -258,17 +262,19 @@ async function look(answered = false) {
   turn += 1;
   const newest = turn;
   const mineNow = mine();
+  if (!answered) mineNow.isBack = false;
   const text = question();
   $("make-save").disabled = true;
   const answer = isGuess(drawing) && work.dimensions.length ? UNIT : await lookAt(text);
   if (newest !== turn || answer === undefined || app.work !== work) return;
   const points = now?.points && app.stage.points === now.points;
   now = orPause(mineNow, answer ?? { state: "unknown" });
+  waits = true;
   if (points) app.stage.set({ points: [], kind: null });
   show();
   if (["cannot", "open"].includes(now.state)) openSteps();
   if (!answered) return;
-  $(now.state !== "ask" ? "make-said" : now.choices.length ? "make-question" : "make-value").focus({ preventScroll: true });
+  $(now.state !== "ask" ? "make-said" : now.choices.length || $("make-value").value ? "make-question" : "make-value").focus({ preventScroll: true });
 }
 
 async function save() {

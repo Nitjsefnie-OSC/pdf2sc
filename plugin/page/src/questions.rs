@@ -4,7 +4,7 @@
 //! Provenance: original code. When a yes makes a part, only the plugin's rules say (plate.rs, measured.rs, build/look_odd.rs).
 
 use pdf2sc_plugin::answers::{has_thickness, thick};
-use pdf2sc_plugin::assume::{take_all, undo};
+use pdf2sc_plugin::assume::{Taken, take_all, undo};
 use pdf2sc_plugin::build::Stop;
 use pdf2sc_plugin::build::given::Turn;
 use pdf2sc_plugin::build::page::{Line, P};
@@ -104,7 +104,8 @@ pub fn plate(file: &mut File, middle: bool, least: Least) -> Option<Value> {
 /// missing: that one the person types.
 pub fn lengths(file: &mut File, middle: bool, why: &Stop) -> Option<Value> {
     let first = file.dimensions.len();
-    let many = measure(file, middle).ok()?.len();
+    let taken = measure(file, middle).ok()?;
+    let many = taken.len();
     let new = file.dimensions.split_off(first);
     if many < 2 && why.gap.is_some() {
         return None;
@@ -121,8 +122,9 @@ pub fn lengths(file: &mut File, middle: bool, why: &Stop) -> Option<Value> {
     let mut out = ask("lengths", &text, &[], &choices);
     let ends = new.iter().flat_map(|d| d.points.iter().take(2));
     out["points"] = json!(ends.collect::<Vec<_>>());
-    let item = |d: &Dimension| json!({"kind": d.kind, "text": d.text, "value": d.value, "points": d.points});
-    out["items"] = json!(new.iter().map(item).collect::<Vec<_>>());
+    // `whole` goes into the mark of the size: what the lines measure, and what was taken for it.
+    let item = |(d, t): (&Dimension, &Taken)| json!({"kind": d.kind, "text": d.text, "value": d.value, "points": d.points, "whole": t.whole});
+    out["items"] = json!(new.iter().zip(&taken).map(item).collect::<Vec<_>>());
     Some(out)
 }
 

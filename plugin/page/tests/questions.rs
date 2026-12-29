@@ -70,6 +70,13 @@ fn all_missing_sizes_are_one_list_and_a_no_asks_for_the_first() {
     let items = asks["items"].as_array().unwrap();
     assert_eq!(items.len(), 7, "{asks}");
     assert_eq!(asks["points"].as_array().map(Vec::len), Some(14));
+    // What goes into the mark of each: the measured number and the one that was taken.
+    for item in items {
+        let whole = item["whole"].as_str().unwrap();
+        let taken = format!("and {} mm was taken.", item["text"].as_str().unwrap());
+        let is = whole.contains("The lines measure ") && whole.ends_with(&taken);
+        assert!(is, "{item}");
+    }
     let one = said(&file, &json!({"plate": plate["plate"], "one_by_one": true}));
     // How large the hole is, the person marks on the drawing.
     is(&one, "cannot", "cannot");
@@ -78,7 +85,9 @@ fn all_missing_sizes_are_one_list_and_a_no_asks_for_the_first() {
     for item in items {
         let kind = item["kind"].as_str().unwrap();
         let n = size(&mut file, kind, 1.0, &[], None);
-        set(&mut file["dimensions"][n], item.clone());
+        for key in ["text", "value", "points"] {
+            file["dimensions"][n][key] = item[key].clone();
+        }
         let by = json!({"read_by": {"who": "reader", "name": "measured from the lines"}});
         set(&mut file["dimensions"][n], by);
     }

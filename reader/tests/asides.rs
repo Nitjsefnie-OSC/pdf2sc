@@ -168,6 +168,7 @@ fn a_short_text_of_the_title_block_that_speaks_of_the_shape_is_said() {
         ("MATERIAL", "12MM STEEL"),
         ("MATERIAL", "1/4\" STEEL"),
         ("MATERIAL", "PL 12"),
+        ("MATERIAL", "STEEL 16GA"),
         ("MATERIAL", "STEEL, DEBURRED"),
         ("FINISH", "BREAK EDGES"),
         ("FINISH", "DEBURR"),
@@ -177,6 +178,17 @@ fn a_short_text_of_the_title_block_that_speaks_of_the_shape_is_said() {
         let all = with(label, said);
         let is_it = |a: &(Topic, String)| a.0 == Topic::TitleBlock && a.1.contains(said);
         assert!(all.iter().any(is_it), "{label}, {said}: {all:?}");
+    }
+    // A fraction looks like a scale, also on a sheet that names no other one or the same one.
+    for said in ["1/4\" STEEL", "PL 1/4", "STEEL T=1/4", "1/4 THK"] {
+        for scale in [None, Some("1:1"), Some("1:4")] {
+            let mut rows = ROWS.to_vec();
+            rows[3].1 = said;
+            rows.extend(scale.map(|s| ("SCALE", s)));
+            let all = block(&rows, "");
+            let is_it = |a: &(Topic, String)| a.0 == Topic::TitleBlock && a.1.contains(said);
+            assert!(all.iter().any(is_it), "{said}, {scale:?}: {all:?}");
+        }
     }
     for (label, said) in [
         ("TITLE", "BASE PLATE"),

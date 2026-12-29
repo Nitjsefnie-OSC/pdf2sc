@@ -68,7 +68,8 @@ def on_noise(sheet, wide=3000, high=2120):
 OURS = {"a line of 60.0 mm has no number": "has no number", "the sheet has several": "another value for the same sizes",
         "1 text that nobody can see": "(1)"}
 THICK = ["THK 12", "12 THICK", "PLATE THICKNESS 12"]
-MATERIALS = ["12 PLATE", "PL 12", "STEEL 12", "AL 6061 .5 THK"]  # the question for the thickness repeats each of them
+MATERIALS = ["12 PLATE", "PL 12", "STEEL 12", "AL 6061 .5 THK"]  # looked for in the question for the thickness, which alone names 12 PLATE and STEEL 12
+FRACTIONS = ['1/4" STEEL', "PL 1/4", "STEEL 1/4 IN"]  # each looks like a scale, and the sheet has another one
 HOLES = ["ALL HOLES 5 DEEP", "HOLES M6 TAPPED", "BREAK ALL EDGES 1 X 45\u00b0"]
 
 
@@ -85,6 +86,8 @@ def main(out):
     for i, text in enumerate(THICK):
         put(f"thick-{i + 1}", text, one_view(text))
     put("thick-material", "STEEL, 12 THICK", one_view(material="STEEL, 12 THICK"))
+    for i, text in enumerate(FRACTIONS):
+        put(f"fraction-{i + 1}", text, one_view(material=text))
     for i, text in enumerate(HOLES):
         put(f"holes-{i + 1}", text, with_text(text))
     put("thick-nowhere", None, one_view())

@@ -122,6 +122,24 @@ impl Prism<'_> {
         }
     }
 
+    /// Whether the step that a view from the side shows at a hidden round is as wide as another one too, which has a size of its
+    /// own: then nothing says whose it is.
+    fn of_another_too(&self, view: usize, side: Across, round: &Round) -> bool {
+        let middle = |r: &Round| self.middle(view, side, &r.arc);
+        let steps = |r: &Round| {
+            let shown = self.shown_from(view, side, &r.arc);
+            matches!(shown, Some(Shown::Boss { .. }))
+        };
+        let there = |r: &Round| {
+            let both = middle(round).zip(middle(r));
+            both.is_some_and(|(a, b)| near(a, b, round.arc.radius))
+        };
+        let others = self.solver.hidden.iter().filter(|(v, _)| *v == view);
+        others
+            .map(|(_, r)| r)
+            .any(|r| r.given != round.given && there(r) && steps(r))
+    }
+
     /// Whether nothing else than these bosses of a view stands behind the face that they stand on: that is cut away for them.
     pub fn stand_alone(&self, view: usize, bosses: &[&Boss]) -> bool {
         let up = |f: &Face| self.up(view, f);
@@ -221,8 +239,11 @@ impl Prism<'_> {
                     "the other views do not show whether it is a boss or a hole",
                 )
             };
-            for shown in sides.filter_map(|s| self.shown_from(view, s, &round.arc)) {
+            for (side, shown) in
+                sides.filter_map(|s| Some((s, self.shown_from(view, s, &round.arc)?)))
+            {
                 match shown {
+                    Shown::Boss { .. } if self.of_another_too(view, side, round) => {}
                     Shown::Boss { back, end } => {
                         let same = |b: &(Face, Face)| {
                             near(up(&b.0), up(&back), NEAR) && near(up(&b.1), up(&end), NEAR)

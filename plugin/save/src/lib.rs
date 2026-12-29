@@ -74,6 +74,7 @@ use pdf2sc_plugin::assume::assume;
 use pdf2sc_plugin::build::chamfers::TWO_SIZES;
 use pdf2sc_plugin::build::frame::of_the_sheet;
 use pdf2sc_plugin::build::num::{named, sizes_in};
+use pdf2sc_plugin::build::page::Line;
 use pdf2sc_plugin::build::plan::{Which, plan_with};
 use pdf2sc_plugin::build::sides::READ;
 use pdf2sc_plugin::file::{File, Unit};
@@ -111,6 +112,8 @@ pub struct Why {
     /// Which size or place it is about.
     pub about: String,
     pub more: String,
+    /// The one line that does not fit the others, when a yes builds the part all the same: its ends on the page as it is turned.
+    pub odd: Option<Line>,
 }
 
 /// What the builder took by itself about one hole. Who opens the design later sees it at the size.
@@ -231,6 +234,7 @@ pub fn ready(
         rule: why.rule,
         about: why.about,
         more: why.more,
+        odd: why.odd,
     })?;
     let name = |i: &usize| built.params.names.get(*i).cloned().flatten();
     let open: Vec<usize> = open.into_iter().filter(|i| name(i).is_some()).collect();
@@ -243,7 +247,8 @@ pub fn ready(
         _ => (1.0, "mm", 3),
     };
     let long = READ.map(|k| tidy((high[k] - low[k]) / by, digits).to_string());
-    let not = built.not.iter().filter(|t| !of_the_sheet(t));
+    let not = built.odd.iter().chain(&built.not);
+    let not = not.filter(|t| !of_the_sheet(t));
     let not = not.cloned().collect();
     Ok(Ready {
         measures: format!("{} {sign}", long.join(" x ")),

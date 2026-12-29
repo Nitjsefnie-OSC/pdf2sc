@@ -23,8 +23,8 @@ pub use page::{Page, Pen};
 pub use sight::{Part, Text};
 pub use upright::Turn;
 
-use hayro_interpret::hayro_syntax::object::dict::keys::{OCMD, TYPE, USER_UNIT, VE};
-use hayro_interpret::hayro_syntax::object::{Dict, Name, Object};
+use hayro_interpret::hayro_syntax::object::dict::keys::{OBJ_STM, OCMD, TYPE, USER_UNIT, VE};
+use hayro_interpret::hayro_syntax::object::{Dict, Name, Object, Stream};
 use hayro_interpret::hayro_syntax::page::Page as PdfPage;
 use hayro_interpret::hayro_syntax::{LoadPdfError, Pdf};
 use hayro_interpret::kurbo::Rect;
@@ -52,6 +52,8 @@ pub enum Refusal {
     TooLong,
     /// Nobody can say before how long a part of it becomes.
     Unclear,
+    /// To find its parts takes too long.
+    Damaged,
     Picture,
     Empty,
     /// The lines and texts are there, but no size is looked for.
@@ -75,6 +77,9 @@ impl fmt::Display for Refusal {
             Self::Unclear => {
                 "it does not say plainly how a part of it is packed. Save it again with another program, and open that"
             }
+            Self::Damaged => {
+                "it is damaged, and finding its parts takes too long. Save it again with another program, and open that"
+            }
             Self::Picture => {
                 "the page is a scan or a photo. Only a PDF that a CAD program saved can be opened so far"
             }
@@ -91,6 +96,7 @@ impl From<unpack::Unmeasured> for Refusal {
         match why {
             unpack::Unmeasured::TooLong => Self::TooLong,
             unpack::Unmeasured::Unclear => Self::Unclear,
+            unpack::Unmeasured::Damaged => Self::Damaged,
         }
     }
 }
@@ -104,9 +110,16 @@ fn unit(page: &PdfPage<'_>) -> Option<f32> {
     }
 }
 
+/// Does the part hold a group of other objects?
+fn is_group(part: &Stream<'_>) -> bool {
+    part.dict().get::<Name<'_>>(TYPE).as_deref() == Some(OBJ_STM)
+}
+
 /// A PDF file that is open.
 pub struct Drawing {
     pdf: Pdf,
+    /// A group of objects is damaged, and nobody can say which pages the lost ones belong to.
+    damaged: bool,
 }
 
 impl Drawing {
@@ -119,14 +132,15 @@ impl Drawing {
             LoadPdfError::Decryption(_) => Refusal::Password,
             LoadPdfError::Invalid => Refusal::NoPdf,
         })?;
-        let mut work = unpack::MOST_WORK;
+        let (mut work, mut damaged) = (unpack::MOST_WORK, false);
         for object in pdf.objects() {
             if let Object::Stream(part) = object {
                 let found = packed::measure(&part, unpack::MOST_UNPACKED)?;
                 work = work.checked_sub(found.work).ok_or(Refusal::TooLong)?;
+                damaged |= is_group(&part) && (!found.whole || part.decoded_data().is_err());
             }
         }
-        Ok(Self { pdf })
+        Ok(Self { pdf, damaged })
     }
 
     pub fn pages(&self) -> usize {
@@ -143,7 +157,7 @@ impl Drawing {
             return Err(Refusal::PageSize);
         }
         let damaged = work::check(page).map_err(|_| Refusal::TooMuch)?;
-        Ok((page, damaged))
+        Ok((page, damaged || self.damaged))
     }
 
     /// All that a person sees on page `number` (from 0), or why it is no drawing that can be read.

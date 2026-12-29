@@ -31,7 +31,7 @@ fn solid(bytes: &[u8], thickness: Option<f64>) -> Solid {
     };
     let typed = Answers {
         thickness,
-        middle: false,
+        ..Answers::default()
     };
     let read = answered(read, typed, &[]).1.map_err(|w| w.rule);
     let part = part(read.expect("enough")).map_err(|w| w.rule);

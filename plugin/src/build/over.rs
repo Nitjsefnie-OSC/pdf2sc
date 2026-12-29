@@ -13,6 +13,8 @@ const ARROW: f64 = 10.0;
 /// Shorter lines and smaller rounds than these are arrows and letters; in a small view they are a share of it.
 const SHORT: f64 = 6.0;
 const SHARE: f64 = 0.2;
+/// More slanted lines than this in a view of a plate or a block are the hatching of a section.
+pub const HATCH: usize = 4;
 
 /// How far a place is from a line, and from the nearer one of its ends.
 fn from_line(p: P, (a, b): Line) -> (f64, f64) {
@@ -76,6 +78,62 @@ pub fn leads_to_thread(t: &Threaded, (a, b): Line) -> bool {
     at(a, b) || at(b, a)
 }
 
+/// How many lines and rounds inside of a view are in another width than its edges, which have this `width`, and are drawn for no
+/// size and no thread. `hatched`: the view is a section, and its slanted lines are none of the part.
+pub fn other_lines(
+    (groups, width): (&[Group], f64),
+    v: &View,
+    sizes: &[Given],
+    threads: &[&Threaded],
+    hatched: bool,
+) -> usize {
+    let others = || groups.iter().filter(|g| !g.dash && g.width != width);
+    let [wide, high] = v.size();
+    let short = SHORT.min(SHARE * wide.min(high));
+    let counts = |l: &&Line| {
+        let (a, b) = **l;
+        // The same edge once more.
+        let on = |edge: &Line| from_line(a, *edge).0 < 0.3 && from_line(b, *edge).0 < 0.3;
+        v.holds(&a)
+            && v.holds(&b)
+            && dist(a, b) > short
+            && !(hatched && aslant(l))
+            && !v.lines.iter().any(on)
+            && !sizes.iter().any(|s| drawn_for(s, **l))
+            && !threads.iter().any(|t| leads_to_thread(t, **l))
+    };
+    let inside = |c: &&Arc| {
+        let all = || c.extremes().iter().all(|p| v.holds(p));
+        c.radius > short / 2.0
+            && (v.holds(&c.centre) || all())
+            && !sizes.iter().any(|s| goes_on(s, c))
+            && !threads.iter().any(|t| round_thread(t, c))
+    };
+    let lines = others().flat_map(|g| &g.lines).filter(counts).count();
+    lines + others().flat_map(|g| &g.arcs).filter(inside).count()
+}
+
+/// What the view of the face of a flat plate shows dashed, in words: no such plate has anything behind its face.
+pub fn hidden_in_face(v: &View, threads: &[Threaded]) -> Option<String> {
+    let seen = |(a, b): &&Line| {
+        let on = |edge: &Line| from_line(*a, *edge).0 < 0.3 && from_line(*b, *edge).0 < 0.3;
+        v.lines.iter().any(on)
+    };
+    let again = |c: &&Arc| {
+        let one = |o: &Arc| dist(o.centre, c.centre) < 1.0 && near(o.radius, c.radius, 0.3);
+        v.arcs.iter().any(one) || threads.iter().any(|t| round_thread(t, c))
+    };
+    let lines = v.dashed.iter().filter(|l| !seen(l)).count();
+    let many = lines + v.dashed_arcs.iter().filter(|c| !again(c)).count();
+    let what = if many == 1 { "line" } else { "lines" };
+    (many > 0).then(|| {
+        format!(
+            "{many} dashed {what} inside of {}, though you said that it is one flat plate (if something is cut from behind there, this is not the whole part)",
+            v.called()
+        )
+    })
+}
+
 /// In words, one text for each view that has such lines. `cut`: the view that is a section; its hatching is no line of
 /// the part.
 pub fn passed_over(
@@ -86,35 +144,11 @@ pub fn passed_over(
     cut: Option<usize>,
 ) -> Res<Vec<String>> {
     let width = outlines(groups, sizes)?.width;
-    let others = || groups.iter().filter(|g| !g.dash && g.width != width);
     let mut out = Vec::new();
     for (i, v) in views.iter().enumerate() {
-        let threads = || threads.iter().filter(|t| t.view == i);
-        let [wide, high] = v.size();
-        let short = SHORT.min(SHARE * wide.min(high));
-        let counts = |l: &&Line| {
-            let (a, b) = **l;
-            let hatch = cut == Some(i) && aslant(l);
-            // The same edge once more.
-            let on = |edge: &Line| from_line(a, *edge).0 < 0.3 && from_line(b, *edge).0 < 0.3;
-            v.holds(&a)
-                && v.holds(&b)
-                && dist(a, b) > short
-                && !hatch
-                && !v.lines.iter().any(on)
-                && !sizes.iter().any(|s| drawn_for(s, **l))
-                && !threads().any(|t| leads_to_thread(t, **l))
-        };
-        let inside = |c: &&Arc| {
-            let all = || c.extremes().iter().all(|p| v.holds(p));
-            c.radius > short / 2.0
-                && (v.holds(&c.centre) || all())
-                && !sizes.iter().any(|s| goes_on(s, c))
-                && !threads().any(|t| round_thread(t, c))
-        };
-        let lines = others().flat_map(|g| &g.lines).filter(counts).count();
-        let arcs = others().flat_map(|g| &g.arcs).filter(inside).count();
-        let (many, if_so) = match lines + arcs {
+        let its: Vec<&Threaded> = threads.iter().filter(|t| t.view == i).collect();
+        let hatched = cut == Some(i);
+        let (many, if_so) = match other_lines((groups, width), v, sizes, &its, hatched) {
             0 => continue,
             1 => ("1 line".to_string(), "it is an edge"),
             n => (format!("{n} lines"), "they are edges"),

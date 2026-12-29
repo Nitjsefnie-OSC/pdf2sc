@@ -282,7 +282,11 @@ export function drawMarks(c, m, work, { chosen = null, values = false, room = nu
 // The points that a person is setting now, a small cross at each, and the mark that they make. `next`: where the pointer is
 // while a point is still to come; a line runs there from the last one.
 export function drawPoints(c, m, points, kind, next = null) {
-  if (kind === "asked") return stroke(c, shape({ kind: "length", points }, m), COLORS.next, 5, false); // the length that is missing (make.js)
+  // What a question is about (make-ask.js): one length, or several lines, two points for each.
+  if (kind === "asked") {
+    const lines = points.flatMap((p, i) => (i % 2 ? [[apply(m, points[i - 1]), apply(m, p)]] : []));
+    return stroke(c, lines.length > 1 ? { lines } : shape({ kind: "length", points }, m), COLORS.next, lines.length > 8 ? 2 : 5, false);
+  }
   const p = points.map((q) => apply(m, q));
   if (kind && p.length === POINTS[kind]) {
     const s = shape({ kind, points }, m, true);

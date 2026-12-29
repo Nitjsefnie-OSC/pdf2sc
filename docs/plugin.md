@@ -160,10 +160,11 @@ CI packs the plugin once, on Linux, and tries this one file on Windows and macOS
 **In no release yet.** `plugin/importer` is to become the one plugin of pdf2sc: its name is `pdf2sc`, its id `pdf2sc-open`. A PDF from a CAD program that you open or drop on the window becomes a new design, never a part of an open one, with **the part** in its true size and its sizes as parameters.
 
 1. Open the PDF. SolidCraft shows a form.
-2. When the thickness of a plate was not found, type its **Thickness**, such as `10 mm` or `3/8 in`. When several holes or a length are meant to be in the middle and no size says so, tick **In the middle**. Else change nothing.
+2. When the thickness of a plate was not found, type its **Thickness**, such as `10 mm` or `3/8 in`. When several holes or a length are meant to be in the middle and no size says so, tick **In the middle**. Three more ticks are for what a report has told you: **One flat plate**, **Measure what is missing** and **Build it all the same**. Else change nothing.
 3. Press **Open**. When an answer is missing, or the thickness does not fit the depth of a hole, there is no part, and the first line of the report says so.
 
 - **What the drawing leaves out can be assumed:** a hole that is drawn in the middle, one size for equal rounds, and a length that is measured from the lines when their scale is sure. Each has its mark "check this:" with the reason. [When it is not](decisions/201-assumed.md): a sheet that is not to scale, sizes that do not fit its lines.
+- **Three answers can make a part where the sizes alone do not** ([when](decisions/201-asked.md)). **One flat plate**: it is cut right through, and made from one view with the thickness that you type, or with the one at its edge when you type none; the report names what the other views show, and both numbers when yours is not the one at the edge. **Measure what is missing**: all sizes that no text gives are taken from the lines, also rounds and more than 40, each with "check this:". **Build it all the same**: one line does not fit the others; the report names it, and the sizes that lead to it say "check this:". Look at the drawing before you tick one of them.
 - **Nobody has checked the part then, and the report says so.** A doubtful size has its likelier value, and its comment in **Parameters** begins with "check this:" and the reason. The report has a row for each, with its value and what to check. Compare the part with the sheet before anybody cuts metal.
 - **What stands on the sheet and is not used is in the report too:** a note such as BREAK ALL EDGES, a general tolerance that is not clear, a loose tolerance, a dimension line without a number. Each row is one short message. What can never matter for the part is not in it: the name of a section, who drew the sheet, its frame.
 - **The part stands as the front view shows it, and is shown alone.** The drawing lies flat to the left of it and is hidden: press the eye of **Original drawing (does not change)** under **Canvases**. It does not follow the part when you change a size.
@@ -173,7 +174,7 @@ CI packs the plugin once, on Linux, and tries this one file on Windows and macOS
 - **When no size is found,** the report says which of three it is: a scan or a photo, letters that are drawn as lines, or texts that were not understood as sizes. It also says what you can do.
 - **Review first** in the form gives the sheet with its lines and all sizes, and no part.
 - **The file that the web page saved** opens with it too: **Plugins** menu, **Open sizes from the web page**. It has no picture of the sheet. When there is no part, the report says how many of its sizes are in **Parameters**, and why each other one is not. A thickness that the file has counts, and not the one in the form: correct it on the web page.
-- With **Remember these options** SolidCraft fills in what you typed the last time. Look at the thickness and the unit then: they were those of another drawing.
+- With **Remember these options** SolidCraft fills in what you typed the last time. Look at the thickness, the unit and the ticks then: they were those of another drawing. SolidCraft remembers nothing unless you tick that box. When "Build it all the same" was still ticked and one line does not fit, the first row of the report names the line.
 - Tolerances stand in the comments of the parameters.
 
 It builds what the other plugin builds, and most drawings are still refused: of the PDFs in `tests/` it builds the [shop sheet](../tests/drawings/15-shop-sheet.pdf) and eleven made-up plates, and with a typed thickness the [plate](../tests/drawings/01-plate.pdf). [samples.json](../plugin/importer/tests/samples.json) has the reason for each other one. Of several pages it opens the first one and says so. A scan, a file with a password or a damaged one is refused in one sentence. From the root of the repository:
@@ -186,7 +187,7 @@ solidcraft-cli plugin test target/pdf2sc-open --require-cases
 python3 plugin/importer/ci/test_import.py target/pdf2sc-open <empty folder>
 ```
 
-The last one opens each PDF of `tests/` and five made-up sheets in SolidCraft, and compares the volume, the box and each size of a part with the known ones. It also puts one wrong number at each place of the made-up sheets: none of them may give a part. And it chooses the unit of sheets that do not say it, the right one and the wrong one.
+The last one opens each PDF of `tests/` and eight made-up sheets in SolidCraft, and compares the volume, the box and each size of a part with the known ones. It also puts one wrong number at each place of the made-up sheets: none of them may give a part. And it chooses the unit of sheets that do not say it, the right one and the wrong one.
 
 What was decided: [how a PDF is read](decisions/166-open-a-pdf.md), also about the release, [how it becomes a part](decisions/168-pdf-to-part.md), and [what is asked in SolidCraft](decisions/188-asked-in-solidcraft.md).
 

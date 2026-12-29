@@ -162,6 +162,10 @@ fn is_loose_in_title(sizes: &Sizes, text: &str) -> bool {
     if OF_SHEET.is(&text) {
         return false;
     }
+    // What speaks of the shape is looked for in all of it: 1/4 THK looks like a scale too.
+    if speaks_of_shape(&text) {
+        return true;
+    }
     let scale = &sizes.scale;
     let said = scale_of(&text).map(|s| s.text);
     let is_said = |s: String| scale.said.iter().chain(&scale.unsure).any(|o| *o == s);
@@ -171,9 +175,7 @@ fn is_loose_in_title(sizes: &Sizes, text: &str) -> bool {
         // What stands beside the scale is looked at alone.
         text = format!("{} {}", m.before(), m.after());
     }
-    text.contains(|c: char| c.is_ascii_digit())
-        || text.split_whitespace().count() > 2
-        || speaks_of_shape(&text)
+    text.contains(|c: char| c.is_ascii_digit()) || text.split_whitespace().count() > 2
 }
 
 fn left(sizes: &Sizes) -> [Option<Aside>; 4] {

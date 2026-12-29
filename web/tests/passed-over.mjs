@@ -34,7 +34,7 @@ await test("a text that no size has stands beside the button", PHONE, async (h) 
     if (words) assert.ok((await h.run(`${h.id("make-unused")}.innerText`)).includes(words), `${name}: ${await h.text("make-unused")}`);
     if (name.startsWith("thick-")) {
       assert.match(now, /^How thick is the part\? The page found one view, and no size for this\./);
-      assert.equal(now.includes(`On the drawing stands: "${words}".`), Boolean(words), now);
+      assert.equal(["On the drawing stands", "The material on the drawing"].some((s) => now.includes(`${s}: "${words}".`)), Boolean(words), now);
     } else assert.equal(now, "can", name);
     if (["thick-1", "holes-1"].includes(name)) await h.picture(name);
   }

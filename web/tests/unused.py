@@ -87,7 +87,7 @@ def main(out):
         put(f"thick-{i + 1}", text, one_view(text))
     put("thick-material", "STEEL, 12 THICK", one_view(material="STEEL, 12 THICK"))
     for i, text in enumerate(FRACTIONS):
-        put(f"fraction-{i + 1}", text, one_view(material=text))
+        put(f"thick-fraction-{i + 1}", text, one_view(material=text))
     for i, text in enumerate(HOLES):
         put(f"holes-{i + 1}", text, with_text(text))
     put("thick-nowhere", None, one_view())

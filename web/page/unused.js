@@ -23,7 +23,7 @@ const SCALE = /\d+(?:\.\d+)? ?[:/] ?\d+(?:\.\d+)?|\b(?:FULL|HALF) (?:SIZE|SCALE)
 const OF_SCALE = /^\d{1,2}[.)] |\b(?:(?:DRAWING|PLOT|PRINT) )?(?:SCALE|SIZE)\b|(?:@|\b(?:AT|ON|FOR)\b)? ?\bA[0-4]\b/gi;
 // Texts of one or two words that speak about the shape all the same (#186): how thick the plate is, and what is done to its edges.
 const SPEAKS = [
-  /\d ?(?:(?:MM|CM|IN|INCH(?:ES)?|THK|THICK|DICK)\b|")|\b(?:THK|THICK(?:NESS)?|DICKE)\.? ?[:=]? ?\.?\d|\b(?:T ?=|PL) ?\.?\d/i,
+  /\d ?(?:(?:MM|CM|IN|INCH(?:ES)?|THK|THICK|DICK|GA(?:UGE)?)\b|")|\b(?:THK|THICK(?:NESS)?|DICKE)\.? ?[:=]? ?\.?\d|\b(?:T ?=|PL) ?\.?\d/i,
   /\b(?:BREAK|DEBURR(?:ED|ING)?|BURRS?|EDGES|CORNERS|CHAMFER(?:S|ED)?|FILLETS?|THRU|ENTGRATE[NT]|GRATFREI|KANTEN|FASEN?)\b/i,
 ];
 const HEAD = /^UNLESS OTHERWISE (?:SPECIFIED|NOTED|STATED) ?:?$/i; // of the general tolerance
@@ -43,7 +43,8 @@ const isField = (text, title) => Object.values(title ?? {}).some(({ text: value 
 function inTitle(text, { title, scale }) {
   if (OF_SHEET.test(text) || BY.test(text) || isField(text, title)) return false;
   const rest = scale.said ? text.replace(SCALE, " ").trim() : text; // what stands beside the scale is looked at alone
-  return /\d/.test(rest) || words(rest) > 2 || speaks(rest);
+  // What speaks of the shape is looked for in all of it: 1/4" STEEL looks like a scale too.
+  return /\d/.test(rest) || words(rest) > 2 || speaks(text);
 }
 
 // Does a text that names a scale say more than that and the name of a view: SCALE 1:1, ALL CHAMFERS 1 X 45°? The two numbers of a

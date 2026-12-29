@@ -100,6 +100,22 @@ fn each_refusal_is_a_plain_sentence() {
     }
 }
 
+/// hayro leaves out all that comes behind a path that it cannot read (#180). A page that only ends in a strange way is whole.
+#[test]
+fn a_page_that_is_damaged_in_the_middle() {
+    let damaged = |content: &str| {
+        let page = with(content).read().expect("a drawing");
+        (page.damaged, page.texts.len())
+    };
+    let word = text("R12", 100.0, 200.0);
+    for bad in ["5 m 9 9 l S", "1e1 5 m 9 9 l S", "5 m 5 m 5 m", "(9 9 l"] {
+        assert_eq!(damaged(&format!("{bad} {word}")), (true, 0), "{bad}");
+    }
+    for good in ["", "5 5 m 9 9 l S", "5 w 1 J unknown", "% words", "7 8"] {
+        assert_eq!(damaged(&format!("{word} {good}")), (false, 1), "{good}");
+    }
+}
+
 /// Files with bytes that were changed, left out or cut off: read or refused, but never a crash. Not compressed, so that
 /// the changes reach the content of the page too.
 #[test]

@@ -1,10 +1,9 @@
-//! How long the packed parts of a file are when they are unpacked, found out without keeping them in memory: hayro unpacks
-//! a part to its end, however long that is.
+//! How long packed data are when they are unpacked, found out without keeping them in memory: hayro unpacks a part to its
+//! end, however long that is.
 //! Provenance: original code after ISO 32000-1, 7.4 (the filters), and RFC 1950 and 1951.
 
 use flate2::bufread::DeflateDecoder;
 use hayro_interpret::hayro_syntax::Filter;
-use hayro_interpret::hayro_syntax::object::Stream;
 use std::borrow::Cow;
 use std::io::Read;
 
@@ -20,73 +19,56 @@ fn within(long: usize, room: usize) -> Result<usize, TooLong> {
     if long <= room { Ok(long) } else { Err(TooLong) }
 }
 
-/// How long the packed data of a stream becomes, if that is not more than `room`.
-pub fn length(stream: &Stream<'_>, room: usize) -> Result<usize, TooLong> {
-    let mut data = stream.raw_data();
-    let filters = stream.filters();
-    let grows = |f: &Filter| {
+/// How long `data` becomes behind this row of filters, and how much of it was read. With each filter stands whether a
+/// predictor changes what it unpacked: the next one gets other data then.
+pub fn through(
+    data: &[u8],
+    row: &[(Filter, bool)],
+    room: usize,
+) -> Result<(usize, usize), TooLong> {
+    let grows = |(f, _): &(Filter, bool)| {
         matches!(
             f,
             Filter::FlateDecode | Filter::LzwDecode | Filter::RunLengthDecode
         )
     };
     // The others make it shorter, or they are for pictures.
-    let Some(last) = filters.iter().rposition(grows) else {
-        return within(data.len(), room);
+    let Some(last) = row.iter().rposition(grows) else {
+        return Ok((within(data.len(), room)?, 0));
     };
-    for filter in &filters[..last] {
-        data = Cow::Owned(match filter {
-            Filter::AsciiHexDecode => hex(&data),
-            Filter::Ascii85Decode => ascii_85(&data),
-            Filter::FlateDecode => {
+    let mut data = Cow::Borrowed(data);
+    let mut first = None;
+    let until = |data: &[u8], end: u8| data.iter().position(|b| *b == end).unwrap_or(data.len());
+    for filter in &row[..last] {
+        let (kept, read) = match filter {
+            (Filter::AsciiHexDecode, _) => (hex(&data), until(&data, b'>')),
+            (Filter::Ascii85Decode, _) => (ascii_85(&data), until(&data, b'~')),
+            (Filter::FlateDecode, false) => {
                 let mut kept = Vec::new();
-                inflate(&data, room, |part| kept.extend_from_slice(part))?;
-                kept
+                let (_, read) = inflate(&data, room, |part| kept.extend_from_slice(part))?;
+                (kept, read)
             }
-            Filter::Crypt => continue,
+            (Filter::Crypt, _) => continue,
             // No program writes such a row of filters.
             _ => return Err(TooLong),
-        });
+        };
+        first.get_or_insert(read);
+        data = Cow::Owned(kept);
     }
-    match filters[last] {
-        Filter::FlateDecode => inflate(&data, room, |_| ()).map(|(long, _)| long),
-        Filter::RunLengthDecode => run_length(&data, room),
+    let (long, read) = match row[last].0 {
+        Filter::FlateDecode => inflate(&data, room, |_| ())?,
+        Filter::RunLengthDecode => run_length(&data, room)?,
         // Which of the two ways it is stands in the parameters. The longer one is right for sure.
-        _ => Ok(lzw(&data, room, true)?.max(lzw(&data, room, false)?)),
-    }
-}
-
-/// The same for all that is packed in the usual way, before anything else reads the file: the table of the objects can be
-/// packed too, and hayro unpacks it while it opens the file.
-pub fn check(file: &[u8]) -> Result<(), TooLong> {
-    const WORD: &[u8] = b"stream";
-    // Each part is read once. More than that is a file whose parts stand inside of each other.
-    let mut left = 2 * file.len() + (1 << 20);
-    let mut from = 0;
-    while let Some(i) = file[from..].windows(WORD.len()).position(|w| w == WORD) {
-        let at = from + i;
-        from = at + WORD.len();
-        if file[..at].ends_with(b"end") {
-            continue;
+        _ => {
+            let [a, b] = [lzw(&data, room, true)?, lzw(&data, room, false)?];
+            (a.0.max(b.0), a.1.max(b.1))
         }
-        let blanks = file[from..]
-            .iter()
-            .take_while(|b| matches!(b, b' ' | b'\t'));
-        let data = &file[from + blanks.count()..];
-        let data = data
-            .strip_prefix(b"\r\n")
-            .or_else(|| data.strip_prefix(b"\n"))
-            .or_else(|| data.strip_prefix(b"\r"));
-        if let Some(data) = data {
-            let (_, read) = inflate(data, MOST_UNPACKED, |_| ())?;
-            left = left.checked_sub(read + 128).ok_or(TooLong)?;
-        }
-    }
-    Ok(())
+    };
+    Ok((long, first.unwrap_or(read)))
 }
 
 /// How long it becomes, and how much of `data` was read. What is damaged ends where the damage is.
-fn inflate(
+pub fn inflate(
     data: &[u8],
     room: usize,
     mut each: impl FnMut(&[u8]),
@@ -117,7 +99,7 @@ fn inflate(
     Ok((long, read.saturating_sub(zeros.len())))
 }
 
-fn run_length(data: &[u8], room: usize) -> Result<usize, TooLong> {
+fn run_length(data: &[u8], room: usize) -> Result<(usize, usize), TooLong> {
     let (mut at, mut long) = (0, 0);
     while let Some(n) = data.get(at).map(|b| usize::from(*b)).filter(|n| *n != 128) {
         let (read, more) = if n < 128 {
@@ -128,11 +110,11 @@ fn run_length(data: &[u8], room: usize) -> Result<usize, TooLong> {
         at += read;
         long = within(long + more, room)?;
     }
-    Ok(long)
+    Ok((long, at.min(data.len())))
 }
 
 /// Only the length of each entry of the table is kept, not its bytes.
-fn lzw(data: &[u8], room: usize, early: bool) -> Result<usize, TooLong> {
+fn lzw(data: &[u8], room: usize, early: bool) -> Result<(usize, usize), TooLong> {
     const CLEAR: usize = 256;
     const END: usize = 257;
     let fresh = || {
@@ -143,7 +125,9 @@ fn lzw(data: &[u8], room: usize, early: bool) -> Result<usize, TooLong> {
     let mut table = fresh();
     let (mut before, mut long) = (None, 0);
     let (mut bits, mut have) = (0_usize, 0);
+    let mut read = 0;
     for byte in data {
+        read += 1;
         bits = (bits << 8 | usize::from(*byte)) & 0xf_ffff;
         have += 8;
         let wide = match table.len() + usize::from(early) {
@@ -177,7 +161,7 @@ fn lzw(data: &[u8], room: usize, early: bool) -> Result<usize, TooLong> {
         long = within(long + entry, room)?;
         before = Some(code);
     }
-    Ok(long)
+    Ok((long, read))
 }
 
 fn hex(data: &[u8]) -> Vec<u8> {
@@ -255,9 +239,9 @@ mod tests {
     #[test]
     fn the_other_filters() {
         let packed = [0x80, 0x0b, 0x60, 0x50, 0x22, 0x0c, 0x0c, 0x85, 0x01];
-        assert_eq!(lzw(&packed, 10, true), Ok(10));
+        assert_eq!(lzw(&packed, 10, true), Ok((10, 9)));
         assert_eq!(lzw(&packed, 9, true), Err(TooLong));
-        assert_eq!(run_length(&[4, 1, 2, 3, 4, 5, 253, 3, 128], 9), Ok(9));
+        assert_eq!(run_length(&[4, 1, 2, 3, 4, 5, 253, 3, 128], 9), Ok((9, 8)));
         assert_eq!(run_length(&[129, 3, 129, 4, 128], 255), Err(TooLong));
         assert_eq!(hex(b"AF3 E2 91>"), [0xaf, 0x3e, 0x29, 0x10]);
         assert_eq!(ascii_85(b"87cURD]i,\"Ebo80~>"), b"Hello World!");

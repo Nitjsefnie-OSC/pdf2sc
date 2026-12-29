@@ -2,6 +2,7 @@
 //! each row below is a whole message, short enough to be read there. What can never matter for the part has no row (rows.rs).
 //! Provenance: original code; the fields are those of SolidCraft's report for importers (docs/plugins.md, v0.75.0).
 
+use crate::doubts;
 use crate::kept::Kept;
 use crate::part::{Built, Params, Why};
 use crate::rows::{assumed, behind, fresh, large, left, of_topic, split, unread};
@@ -112,21 +113,8 @@ impl Report {
             chose: None,
             typed: Vec::new(),
         };
-        if page.font_missing {
-            out.add(
-                LOOK,
-                "font",
-                "Some signs may be missing: compare the numbers with the PDF",
-                "A font of this PDF could not be read.",
-            );
-        }
-        if page.unsure > 0 {
-            out.add(
-                LOOK,
-                "unsure",
-                "Some lines may not be on the drawing: compare with the picture",
-                "The PDF may hide them, or gives them no place on the sheet.",
-            );
+        for [code, row, more] in doubts::about(page) {
+            out.add(LOOK, code, row, more);
         }
         if !painted {
             out.add(

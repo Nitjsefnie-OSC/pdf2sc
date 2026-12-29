@@ -27,7 +27,13 @@ It is that of the paper: `UserUnit` counts. A page whose `UserUnit` is no number
 
 ## What takes too long is refused before it is read
 
-hayro reads and unpacks to the end and cannot be stopped. So `reader/src/unpack.rs` measures each packed part first, without keeping it, and `reader/src/work.rs` goes through the page and only counts. The limits: 256 MB for one part, 64 MB for all that the page draws, with a form counted each time that it is drawn, and 10,000 forms, masks, patterns and parts of the page. All test drawings stay within them. Not all that the painting of the picture costs is counted yet.
+hayro reads and unpacks to the end and cannot be stopped. So `reader/src/packed.rs` finds each packed part before hayro opens the file, and `reader/src/unpack.rs` measures it behind all its filters, without keeping what comes out. `reader/src/work.rs` goes through the page, and through the comments that are painted on it, and only counts. The limits: 256 MB for one part, 64 MB for all that the page draws, with a form counted each time that it is drawn, and 10,000 forms, masks, patterns and parts of the page. All test drawings stay within them. Not all that the painting of the picture costs is counted yet.
+
+Refused too, because nobody can say before how long the part becomes, and no program writes a file like that: a predictor in a filter that has another unpacking filter behind it, and filters that stand in an object of their own. **Not covered:** a file that is protected without a password. Its parts can be measured only after hayro has opened it, so a group of objects in it is unpacked before.
+
+## A page that is damaged
+
+hayro stops at a path that it cannot read and says nothing, so what is drawn behind it is missing, in the lines and texts and in the picture. The reader puts a mark behind the content and sees whether hayro gets there. If not, the drawing opens, and the report says that lines or numbers may be missing.
 
 flate2 (MIT or Apache-2.0) is named as a dependency for the measuring. hayro's own pictures needed it already, so the plugin gets no new crate.
 

@@ -15,6 +15,7 @@ pub mod compare;
 mod component;
 mod cutters;
 mod design;
+mod doubts;
 mod edges;
 mod features;
 mod formula;

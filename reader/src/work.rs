@@ -2,11 +2,12 @@
 //! is drawn many times is walked through each time. This goes the same way, but it only counts, and stops at a limit.
 //! Provenance: original code on the public interface of hayro-syntax (MIT or Apache-2.0).
 
-use crate::unpack::{TooLong, length};
+use crate::packed::length;
+use crate::unpack::TooLong;
 use hayro_interpret::hayro_syntax::content::TypedIter;
 use hayro_interpret::hayro_syntax::content::ops::TypedInstruction;
 use hayro_interpret::hayro_syntax::object::dict::keys::{
-    BBOX, CONTENTS, FORM, G, RESOURCES, SMASK, SUBTYPE, X_STEP, Y_STEP,
+    ANNOTS, AP, AS, BBOX, CONTENTS, F, FORM, G, N, RESOURCES, SMASK, SUBTYPE, X_STEP, Y_STEP,
 };
 use hayro_interpret::hayro_syntax::object::{Array, Dict, Name, Object, Rect, Stream};
 use hayro_interpret::hayro_syntax::page::{Page, Resources};
@@ -17,18 +18,26 @@ const MOST_BYTES: usize = 64 << 20;
 const MOST_CALLS: usize = 10_000;
 /// hayro goes no deeper either, so a form that draws itself comes to an end.
 const DEEPEST: usize = 50;
+/// A comment with one of these flags is not painted: it is hidden, or only printed.
+const NOT_PAINTED: u32 = 1 << 1 | 1 << 5;
+/// Stands behind all that is drawn, as an operator that nobody knows: hayro says nothing when it stops before the end.
+const END: &[u8] = b"\npdf2sc-end";
 
 struct Left {
     bytes: usize,
     calls: usize,
+    /// Something that is drawn is damaged, and hayro leaves out all that comes behind the damage.
+    damaged: bool,
 }
 
-pub fn check(page: &Page<'_>) -> Result<(), TooLong> {
+/// Whether the page is damaged, so that a part of it is missing when hayro reads or paints it.
+pub fn check(page: &Page<'_>) -> Result<bool, TooLong> {
     let mut left = Left {
         bytes: MOST_BYTES,
         calls: MOST_CALLS,
+        damaged: false,
     };
-    // Before `typed_operations`, which unpacks them all.
+    // Before `page_stream`, which unpacks them all.
     if let Some(one) = page.raw().get::<Stream<'_>>(CONTENTS) {
         left.take(&one)?;
     } else if let Some(several) = page.raw().get::<Array<'_>>(CONTENTS) {
@@ -38,7 +47,32 @@ pub fn check(page: &Page<'_>) -> Result<(), TooLong> {
             }
         }
     }
-    left.walk(page.typed_operations(), page.resources(), 0)
+    let resources = page.resources();
+    left.walk(page.page_stream().unwrap_or_default(), resources, 0)?;
+    // What lies on the page is painted too, but it is not a part of what is read.
+    let damaged = left.damaged;
+    if let Some(all) = page.raw().get::<Array<'_>>(ANNOTS) {
+        for one in all.filter_iter::<Dict<'_>>() {
+            if one.get::<u32>(F).unwrap_or(0) & NOT_PAINTED == 0
+                && let Some(form) = appearance(&one)
+            {
+                left.form(&form, resources, 0)?;
+            }
+        }
+    }
+    Ok(damaged)
+}
+
+/// How a comment looks, as hayro finds it: one form, or one for each of its states.
+fn appearance<'a>(comment: &Dict<'a>) -> Option<Stream<'a>> {
+    match comment.get::<Dict<'_>>(AP)?.get::<Object<'_>>(N)? {
+        Object::Stream(form) => Some(form),
+        Object::Dict(states) => comment
+            .get::<Name<'_>>(AS)
+            .and_then(|state| states.get::<Stream<'_>>(state))
+            .or_else(|| states.get::<Stream<'_>>(b"Off")),
+        _ => None,
+    }
 }
 
 impl Left {
@@ -50,12 +84,16 @@ impl Left {
 
     fn walk(
         &mut self,
-        mut ops: TypedIter<'_>,
+        content: &[u8],
         resources: &Resources<'_>,
         deep: usize,
     ) -> Result<(), TooLong> {
+        let content = [content, END].concat();
+        let mut ops = TypedIter::new(&content);
+        let mut ended = false;
         while let Some(op) = ops.next() {
             match op {
+                TypedInstruction::Fallback(name) => ended = **name == *END.trim_ascii(),
                 TypedInstruction::XObject(name) => {
                     if let Some(form) = resources.get_x_object(name.0)
                         && form.dict().get::<Name<'_>>(SUBTYPE).as_deref() == Some(FORM)
@@ -81,6 +119,7 @@ impl Left {
                 _ => {}
             }
         }
+        self.damaged |= !ended;
         Ok(())
     }
 
@@ -97,10 +136,9 @@ impl Left {
         let Ok(content) = form.decoded_data() else {
             return Ok(());
         };
-        let ops = TypedIter::new(&content);
         match form.dict().get::<Dict<'_>>(RESOURCES) {
-            Some(own) => self.walk(ops, &Resources::new(own), deep + 1),
-            None => self.walk(ops, outside, deep + 1),
+            Some(own) => self.walk(&content, &Resources::new(own), deep + 1),
+            None => self.walk(&content, outside, deep + 1),
         }
     }
 

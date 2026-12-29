@@ -3,10 +3,12 @@
 //! named. A flat part from one outline goes by its angles (flat.rs).
 //! Provenance: original code; school geometry.
 
+use super::lack::COARSE;
 use super::num::{Num, sizes_in};
 use super::page::{Line, P, View, dist, near};
 use super::places::{AGREE, Solver};
 use super::sides::runs;
+use super::sure_scale::{Scale, scale_of};
 use super::{Draft, Given, Res, stop};
 use crate::measure::tidy;
 
@@ -17,12 +19,47 @@ const SHORT: f64 = 3.0;
 /// The sine between an arm and an edge along it.
 const SAME_WAY: f64 = 0.05;
 
-/// The confirmed angles, and how far the rounding of the drawing can move a number.
+/// The confirmed angles.
 #[derive(Clone, Default)]
 pub struct Angles {
     pub all: Vec<Given>,
-    /// In mm and in degrees.
-    pub slack: [f64; 2],
+    /// In degrees: how far the rounding of its own text can move each of them.
+    rounded: Vec<f64>,
+    /// In mm: how far the rounding of the drawing can move a length.
+    pub slack: f64,
+}
+
+/// Half of the last place of an angle as it is written: `37°`, `36,9°`, `36° 52'` or `36° 52' 12"`.
+fn half_place(text: &str) -> f64 {
+    let has = |signs: &[char]| text.contains(signs);
+    if has(&['"', '\u{201d}', '\u{2033}']) || text.contains("''") {
+        return 0.5 / 3600.0;
+    }
+    if has(&['\'', '\u{2019}', '\u{2032}']) {
+        return 0.5 / 60.0;
+    }
+    let after = text.split_once(['.', ',']).map_or("", |(_, after)| after);
+    let places = after.chars().take_while(char::is_ascii_digit).count();
+    0.5 * 0.1_f64.powi(places as i32)
+}
+
+/// How far a length that was measured can be from the true one, in mm: the lines are so exact, and the number that was taken lies
+/// as near to what they measure (neat.rs).
+fn measured_off(s: &Given, views: &[View], sizes: &[Given]) -> f64 {
+    let known: Vec<&Given> = sizes.iter().collect();
+    let off = |&p: &P, &q: &P| {
+        let v = views.iter().find(|v| v.holds(&p) && v.holds(&q))?;
+        let k = usize::from(!near(p[1], q[1], 0.3));
+        match scale_of(v, &known) {
+            Scale::Sure(sure) if sure.runs(k) => Some(sure.measure(k, dist(p, q))[1]),
+            _ => None,
+        }
+    };
+    let its = match s.points.as_slice() {
+        [p, q] => off(p, q),
+        _ => None,
+    };
+    2.0 * its.unwrap_or(COARSE).min(COARSE)
 }
 
 /// Where an arm goes on the finished part, as the page is seen.
@@ -30,8 +67,6 @@ struct Way {
     to: P,
     /// In degrees.
     slack: f64,
-    /// A length in it was measured from the lines.
-    measured: bool,
 }
 
 /// How far the true ends of a line are apart, along the paper's x and y, when sizes lead to both. `at`: the view and its number.
@@ -82,12 +117,19 @@ fn edge_along(view: &View, corner: P, arm: P) -> Option<Line> {
 }
 
 impl Angles {
-    /// `truth`: how far the true ends of a line of the view are apart, along the page's x and y.
+    /// `text`: as the drawing has it.
+    pub fn add(&mut self, angle: Given, text: &str) {
+        self.all.push(angle);
+        self.rounded.push(half_place(text));
+    }
+
+    /// `off`: how far the size with this number can be from the true one, in mm. `truth`: how far the true ends of a line of the
+    /// view are apart, along the page's x and y.
     fn way(
         &self,
         view: &View,
         (corner, arm): (P, P),
-        sizes: &[Given],
+        off: &dyn Fn(usize) -> f64,
         truth: &dyn Fn(Line) -> Option<[Num; 2]>,
     ) -> Option<Way> {
         let arm_to = [arm[0] - corner[0], arm[1] - corner[1]];
@@ -99,23 +141,16 @@ impl Angles {
         if let Some(k) = (0..2).find(|k| near(line.0[*k], line.1[*k], 0.1)) {
             let mut to = [0.0; 2];
             to[1 - k] = arm_to[1 - k].signum();
-            return Some(Way {
-                to,
-                slack: 0.0,
-                measured: false,
-            });
+            return Some(Way { to, slack: 0.0 });
         }
         let by = edge_along(view, corner, arm).and_then(truth)?;
         let [x, y] = [by[0].value, by[1].value];
         let sign = (x * arm_to[0] + y * arm_to[1]).signum();
-        let its = |n: &Num| sizes_in(&n.text()).collect::<Vec<_>>();
-        let slack = |n: &Num| self.slack[0] * its(n).len() as f64;
+        let slack = |n: &Num| sizes_in(&n.text()).map(off).sum::<f64>();
         let turned = (slack(&by[0]) * y.abs() + slack(&by[1]) * x.abs()) / (x * x + y * y);
-        let is_measured = |i: &usize| sizes.iter().any(|s| s.size == *i && s.measured);
         (x.hypot(y) > AGREE).then(|| Way {
             to: [x * sign, y * sign],
             slack: turned.to_degrees(),
-            measured: by.iter().any(|n| its(n).iter().any(is_measured)),
         })
     }
 
@@ -141,13 +176,17 @@ impl Angles {
         truth: &dyn Fn(usize, Line) -> Option<[Num; 2]>,
     ) -> Res<Vec<String>> {
         let (mut same, mut open) = (Vec::new(), Vec::new());
-        for angle in &self.all {
+        let off = |size: usize| {
+            let measured = sizes.iter().find(|s| s.size == size && s.measured);
+            measured.map_or(self.slack, |s| measured_off(s, views, sizes))
+        };
+        for (angle, rounded) in self.all.iter().zip(&self.rounded) {
             let &[corner, p, q] = angle.points.as_slice() else {
                 open.push(angle.name());
                 continue;
             };
             let at = |i: usize| {
-                let way = |arm: P| self.way(&views[i], (corner, arm), sizes, &|l| truth(i, l));
+                let way = |arm: P| self.way(&views[i], (corner, arm), &off, &|l| truth(i, l));
                 Some([way(p)?, way(q)?])
             };
             let Some([a, b]) = (0..views.len()).find_map(at) else {
@@ -158,19 +197,16 @@ impl Angles {
             let dot = a.to[0] * b.to[0] + a.to[1] * b.to[1];
             let is = cross.abs().atan2(dot).to_degrees();
             // It can also be meant the long way round.
-            let off = (is - angle.value)
+            let far = (is - angle.value)
                 .abs()
                 .min((360.0 - is - angle.value).abs());
-            if off <= self.slack[1] + a.slack + b.slack + AGREE {
+            if far <= rounded + a.slack + b.slack + AGREE {
                 same.push(angle.name());
-            } else if a.measured || b.measured {
-                // What the lines say is not as sure as a number of the drawing, and it says so already.
-                open.push(angle.name());
             } else {
                 let name = angle.name();
                 let about = format!(
                     "{name} is {} degrees off from what the others say",
-                    tidy(off, 3)
+                    tidy(far, 3)
                 );
                 return Err(stop("sizes that do not add up", &about));
             }

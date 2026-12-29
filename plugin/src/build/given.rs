@@ -266,7 +266,7 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
         noted: matches!(all_through(file), AllThrough::Counts(_)),
         ..Sizes::default()
     };
-    out.angles.slack = [false, true].map(|angle| slack(file, angle));
+    out.angles.slack = slack(file, false);
     let whose = |d: &Dimension| {
         let id = d.belongs_to.as_deref();
         file.dimensions
@@ -364,7 +364,7 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
             return refuse("a size without a place on the drawing");
         }
         if d.kind == Kind::Angle && !flat {
-            out.angles.all.push(one);
+            out.angles.add(one, d.text.as_deref().unwrap_or(""));
             continue;
         }
         if two {

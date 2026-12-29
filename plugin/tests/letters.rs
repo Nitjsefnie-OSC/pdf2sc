@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::sheet::{Drawing, L, across, box_of, down};
+use common::sheet::{Drawing, L, across, box_of, down, round};
 use common::{asked, size};
 use pdf2sc_plugin::answers::thick;
 use pdf2sc_plugin::build::plan::{Plan, plan};
@@ -75,6 +75,81 @@ fn a_word_of_strokes_is_named_and_not_built() {
     assert!(plan.over[0].starts_with(told), "{:?}", plan.over);
     let bare = planned(&plate(&[]).file());
     assert_eq!(plan.steps.len(), bare.steps.len());
+}
+
+/// `N`, `X`, `K` and `Z` with strokes at 45 degrees, 10 points high.
+fn slanted(x: f64, y: f64) -> Vec<L> {
+    let all: [&[L]; 4] = [
+        &[
+            [0.0, 0.0, 0.0, 10.0],
+            [0.0, 0.0, 10.0, 10.0],
+            [10.0, 10.0, 10.0, 0.0],
+        ],
+        &[[0.0, 0.0, 10.0, 10.0], [0.0, 10.0, 10.0, 0.0]],
+        &[
+            [0.0, 0.0, 0.0, 10.0],
+            [0.0, 5.0, 5.0, 0.0],
+            [0.0, 5.0, 5.0, 10.0],
+        ],
+        &[
+            [0.0, 0.0, 10.0, 0.0],
+            [10.0, 0.0, 0.0, 10.0],
+            [0.0, 10.0, 10.0, 10.0],
+        ],
+    ];
+    let mut out = Vec::new();
+    for (i, letter) in all.iter().enumerate() {
+        let by = x + 14.0 * i as f64;
+        out.extend(
+            letter
+                .iter()
+                .map(|l| [l[0] + by, l[1] + y, l[2] + by, l[3] + y]),
+        );
+    }
+    out
+}
+
+/// The plate with a hole. Only its thickness is typed: nobody has said that it is one flat plate.
+fn with_hole(letters: &[L]) -> Drawing {
+    let mut d = plate(letters);
+    let hole = [180.0, 260.0];
+    d.arcs
+        .push([hole[0], hole[1], 20.0, 0.0, std::f64::consts::TAU]);
+    d.sizes.extend([
+        round("diameter", 10.0, hole, 20.0, [0.3, 2.4, 4.5]).words("THRU"),
+        across(20.0, 100.0, 180.0, 360.0),
+        down(20.0, 260.0, 340.0, 80.0),
+    ]);
+    d
+}
+
+/// Letters are no hatching, however many of their lines go aslant: the plate is no section because of them.
+#[test]
+fn slanted_and_curved_letters_make_no_section() {
+    let round: Vec<L> = (0..5)
+        .flat_map(|i| outlined(250.0 + 11.0 * f64::from(i), 200.0))
+        .collect();
+    for word in [slanted(250.0, 200.0), round] {
+        let sheet = with_hole(&word).file();
+        let mut file = read(sheet.to_string().as_bytes()).ok().unwrap();
+        thick(&mut file, 3.0);
+        let plan = plan(&file).unwrap_or_else(|why| panic!("{why:?}"));
+        let told = format!("{} lines inside of the front view", word.len());
+        assert_eq!(plan.over.len(), 1, "{:?}", plan.over);
+        assert!(plan.over[0].starts_with(&told), "{:?}", plan.over);
+    }
+}
+
+/// Hatching as thick as the edges, in four fields that it does not fill to their sides, is no word: it stays a question.
+#[test]
+fn fields_of_hatching_are_no_word() {
+    let stroke = |x: f64| [x, 210.0, x + 10.0, 200.0];
+    let field = |i: u32| [0.0, 4.0, 8.0].map(|by| stroke(220.0 + 30.0 * f64::from(i) + by));
+    let hatching: Vec<L> = (0..4).flat_map(field).collect();
+    let sheet = with_hole(&hatching).file();
+    let mut file = read(sheet.to_string().as_bytes()).ok().unwrap();
+    thick(&mut file, 3.0);
+    assert!(plan(&file).is_err());
 }
 
 /// "more lines than a simple part has" was all that was said about such a sheet.

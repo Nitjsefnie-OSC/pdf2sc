@@ -6,6 +6,7 @@ mod common;
 use common::sheet::{Drawing, P, Said, across, down, pin, round};
 use common::{asked, built, set, size};
 use pdf2sc_plugin::answers::{Missing, missing, thick};
+use pdf2sc_plugin::assume::{assume, is_measured};
 use pdf2sc_plugin::build::plan::{Plan, plan};
 use pdf2sc_plugin::file::{File, read};
 use serde_json::{Value, json};
@@ -80,6 +81,70 @@ fn a_bevel_with_its_angle_builds() {
 fn an_angle_may_be_rounded() {
     for value in [37.0, 36.9, 323.13] {
         planned(&bevel(value).file());
+    }
+}
+
+/// Each angle goes by its own decimals: a second one, at another place of the sheet, has more of them.
+#[test]
+fn an_angle_goes_by_its_own_decimals() {
+    // The lengths are so exact that they leave the angle no room of their own.
+    let exact = |mut file: Value| {
+        file["dimensions"][0]["text"] = json!("100.00");
+        file
+    };
+    let sheet = |value: f64| {
+        let mut d = bevel(value);
+        d.sizes.push(angle(
+            22.5,
+            [300.0, 200.0],
+            [[350.0, 200.0], [330.0, 212.4]],
+        ));
+        exact(d.file())
+    };
+    let told = "the angle {7} is not used: the lengths say the same";
+    let whole = planned(&sheet(37.0));
+    assert!(whole.not.iter().any(|t| t == told), "{:?}", whole.not);
+    let refused = |sheet: &Value| {
+        let mut file = opened(sheet);
+        thick(&mut file, 3.0);
+        plan(&file).err().unwrap().rule
+    };
+    assert_eq!(refused(&sheet(37.1)), "sizes that do not add up");
+    // Minutes are as exact as they are written: 36.87 degrees are 36° 52'.
+    let minutes = |text: &str, value: f64| {
+        let mut file = exact(bevel(value).file());
+        file["dimensions"][7]["text"] = json!(text);
+        file
+    };
+    planned(&minutes("36° 52'", 36.0 + 52.0 / 60.0));
+    let other = minutes("36° 40'", 36.0 + 40.0 / 60.0);
+    assert_eq!(refused(&other), "sizes that do not add up");
+}
+
+/// One length of the bevel stands nowhere and is measured from the lines.
+#[test]
+fn an_angle_against_a_measured_length_is_a_question_too() {
+    let sheet = |value: f64| {
+        let mut d = bevel(value);
+        d.sizes.remove(3);
+        let mut file = opened(&d.file());
+        file.unread = Some(Vec::new());
+        thick(&mut file, 3.0);
+        file
+    };
+    for value in [36.87, 37.0, 36.6] {
+        let mut file = sheet(value);
+        let taken = assume(&mut file, true).unwrap_or_else(|why| panic!("{why:?}"));
+        assert_eq!(taken.len(), 1);
+        assert!(is_measured(&file.dimensions[taken[0].size]));
+        let plan = plan(&file).unwrap_or_else(|why| panic!("{why:?}"));
+        let told = "the angle {6} is not used: the lengths say the same";
+        assert!(plan.not.iter().any(|t| t == told), "{:?}", plan.not);
+    }
+    for value in [45.0, 35.0] {
+        let why = assume(&mut sheet(value), true).err().unwrap();
+        assert_eq!(why.rule, "sizes that do not add up");
+        assert!(why.about.starts_with("{6} is "), "{}", why.about);
     }
 }
 

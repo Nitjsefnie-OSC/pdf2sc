@@ -8,6 +8,7 @@ use super::frame::from_line;
 use super::heaps::{Heap, heaps};
 use super::outer::split;
 use super::page::{Bounds, Group, Line, P, TOUCH, View, dist, outlines};
+use super::turned::aslant;
 use super::views::at_places;
 
 /// The width of the lines that were taken for letters: narrower than any line of a sheet, as LOOSE (one_width.rs) is, and not the
@@ -34,6 +35,13 @@ fn is_opening(h: &Heap) -> bool {
         of.iter_mut().filter(|c| **c == a).for_each(|c| *c = b);
     }
     n > 0 && ends.iter().all(|e| *e == 2) && of.iter().all(|c| *c == of[0])
+}
+
+/// Whether it is nothing but slanted strokes side by side, as hatching is.
+fn is_hatching(h: &Heap) -> bool {
+    let falls = |(a, b): &Line| (b[0] - a[0]) * (b[1] - a[1]) > 0.0;
+    let same = |l: &Line| aslant(l) && falls(l) == falls(&h.lines[0]);
+    h.arcs.is_empty() && h.lines.iter().all(same)
 }
 
 fn within(a: &Bounds, b: &Bounds) -> bool {
@@ -120,7 +128,7 @@ pub fn without_letters(groups: &mut Vec<Group>, sizes: &[Given]) {
     });
     let is_word = |row: &Vec<usize>| {
         let strange = row.iter().filter(|i| !is_opening(&small[**i])).count();
-        strange * ONE_IN >= row.len()
+        strange * ONE_IN >= row.len() && !row.iter().all(|i| is_hatching(&small[*i]))
     };
     let words = (0..2).flat_map(|k| rows(&small, k)).filter(is_word);
     let mut letters: Vec<usize> = words.flatten().collect();

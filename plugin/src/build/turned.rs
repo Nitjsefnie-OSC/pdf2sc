@@ -8,6 +8,7 @@ use super::chamfers::Edge;
 use super::corners::{Side, Spot};
 use super::diameters::Diameters;
 use super::follows::on_a_turned_part;
+use super::letters::LETTERS;
 use super::num::Num;
 use super::page::{Group, Line, Role, TOUCH, View, dist, near};
 use super::places::Solver;
@@ -74,7 +75,7 @@ pub fn aslant((a, b): &Line) -> bool {
     near((a[0] - b[0]).abs(), (a[1] - b[1]).abs(), 0.25)
 }
 
-/// How many slanted lines of a section does this view have?
+/// How many slanted lines of a section does this view have? Those of letters are none (letters.rs).
 pub fn hatching(groups: &[Group], side: &View) -> usize {
     let slanted = |(a, b): &Line| {
         aslant(&(*a, *b))
@@ -83,7 +84,7 @@ pub fn hatching(groups: &[Group], side: &View) -> usize {
             && side.holds(b)
             && !side.lines.contains(&(*a, *b))
     };
-    let whole = groups.iter().filter(|g| !g.dash);
+    let whole = groups.iter().filter(|g| !g.dash && g.width != LETTERS);
     let lines = whole.flat_map(|g| &g.lines);
     lines.filter(|l| slanted(l)).count()
 }

@@ -16,6 +16,10 @@ pub const NEAR: f64 = 0.8;
 const FROM_VIEW: f64 = 24.0;
 /// The sine of the angle that two lines of one direction may differ by.
 const ALONG: f64 = 0.08;
+/// The sine of the angle from which on one line crosses another.
+const ACROSS: f64 = 0.3;
+/// So much less square than the most square one may an extension line be, as a cosine.
+const SQUARE: f64 = 0.05;
 const SHORTEST: f64 = 2.5;
 /// No wider is the gap that a dimension line leaves for its words, in points.
 const GAP: f64 = 120.0;
@@ -135,7 +139,19 @@ pub fn marked(drawn: &Drawn, ends: &[End]) -> Vec<Marked> {
                 .find(ends_here)
                 .filter(|_| end.points.is_none())
         });
-        if end.points.is_none() || shaft.is_some() {
+        // A slash or a dot points nowhere. It is a mark where a thin line ends, or where another line crosses the thin
+        // line that it lies on: the edge or the extension line that is meant. A spot of dirt on a line has neither.
+        let is_met = shaft.is_some()
+            || lines.iter().any(|i| {
+                let Some(w) = way_of(&drawn.lines[*i]) else {
+                    return false;
+                };
+                drawn.lines.iter().any(|l| {
+                    from_piece(end.at, l.from, l.to) <= NEAR
+                        && way_of(l).is_some_and(|v| cross(w, v).abs() > ACROSS)
+                })
+            });
+        if (end.points.is_none() && is_met) || (end.points.is_some() && shaft.is_some()) {
             out.push(Marked {
                 end: *end,
                 lines,
@@ -199,11 +215,16 @@ fn foot(drawn: &Drawn, m: &Marked, u: Point, views: &[View]) -> Point {
         let all = views.iter().map(|v| from_area(p, &v.area));
         all.fold(f64::INFINITY, f64::min)
     };
+    // Of the lines through the tip those that are most square to the dimension line: a scratch across it is none.
+    let skew = |i: &usize| way_of(&drawn.lines[*i]).map(|w| dot(w, u).abs());
+    let least = m.lines.iter().filter_map(&skew).fold(0.9, f64::min);
     let mut best: Option<(f64, f64, Point)> = None;
-    for l in m.lines.iter().map(|i| &drawn.lines[*i]) {
-        if !way_of(l).is_some_and(|w| dot(w, u).abs() < 0.9) {
-            continue;
-        }
+    for l in m
+        .lines
+        .iter()
+        .filter(|i| skew(i).is_some_and(|k| k <= least + SQUARE))
+        .map(|i| &drawn.lines[*i])
+    {
         for end in [l.from, l.to] {
             let key = (to_view(end), -distance(end, m.end.at), end);
             let is_better =

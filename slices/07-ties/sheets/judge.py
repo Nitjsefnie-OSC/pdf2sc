@@ -11,6 +11,7 @@ import math
 
 SMALL = 1.0  # points: two places that are one
 ASIDE = 3.0  # points: how far beside its dimension line a tip may be found
+OF_A_HOLE = ("depth", "thread", "angle")  # what a note says of a hole and is no size in the plane
 STATES = ("right", "right, marked", "asked", "wrong, marked", "WRONG")
 
 
@@ -44,6 +45,12 @@ def is_at(true, place):
     if "circle" in measures:
         x, y, r = measures["circle"]
         got = place.get("round")
+        if true["kind"] in OF_A_HOLE:
+            # No size in the plane: the question is which hole it belongs to. A round about the same middle, or a tip in the hole.
+            return math.dist(got[:2], (x, y)) <= SMALL if got else math.dist(place["tips"][:2], (x, y)) <= r + SMALL
+        if not got and true.get("line") and place["way"] != "leader":
+            # A round that is measured between two thin lines beside it, as a length is: the place is its dimension line.
+            return all(min(math.dist(tip, end) for end in true["line"]) <= SMALL for tip in (place["tips"][:2], place["tips"][2:]))
         return bool(got) and math.dist(got[:2], (x, y)) <= SMALL and abs(got[2] - r) <= SMALL
     if true.get("line") and len(measures.get("points") or ()) == 2:
         if "round" in place or place["way"] == "leader":

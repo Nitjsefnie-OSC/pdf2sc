@@ -15,23 +15,44 @@ const SLIP: f64 = 0.7;
 /// So many scales of one group of views are tried, and "none".
 pub const MOST: usize = 4;
 
-/// How many digits stand behind the point of the first number of the words. A fraction is exact.
-pub fn decimals(text: &str) -> u32 {
+/// To how many digits behind the point the value was rounded: those of the number in the words that says the value. A
+/// fraction is exact, and so is a value that no number of the words says (20 mm on a sheet in inches): its digits are
+/// those of another unit.
+pub fn decimals(text: &str, value: f64) -> u32 {
+    const EXACT: u32 = 4;
     if text.contains('/') {
-        return 4;
+        return EXACT;
     }
-    let mut count = None;
-    for c in text.chars() {
-        match (c, count) {
-            ('.' | ',', None) => count = Some(0),
-            (d, Some(n)) if d.is_ascii_digit() => count = Some(n + 1),
-            (d, None) if d.is_ascii_digit() => {}
-            (_, Some(n)) if n > 0 => break,
-            (_, Some(_)) => count = None,
-            _ => {}
+    let chars: Vec<char> = text.chars().collect();
+    let is_part = |i: usize| {
+        let is_point = matches!(chars[i], '.' | ',');
+        let digit_follows = chars.get(i + 1).is_some_and(char::is_ascii_digit);
+        chars[i].is_ascii_digit() || (is_point && digit_follows)
+    };
+    let mut at = 0;
+    while at < chars.len() {
+        if !is_part(at) {
+            at += 1;
+            continue;
+        }
+        let from = at;
+        let mut point = None;
+        while at < chars.len() && is_part(at) && !(point.is_some() && !chars[at].is_ascii_digit()) {
+            if !chars[at].is_ascii_digit() {
+                point = Some(at);
+            }
+            at += 1;
+        }
+        let word: String = chars[from..at]
+            .iter()
+            .map(|c| if *c == ',' { '.' } else { *c })
+            .collect();
+        let says = word.parse::<f64>().ok();
+        if says.is_some_and(|v| (v - value).abs() <= 1e-9 * value.abs().max(1.0)) {
+            return point.map_or(0, |p| (at - p - 1) as u32).min(6);
         }
     }
-    count.unwrap_or(0).min(6)
+    EXACT
 }
 
 /// Is the number as long as the line? `scale`: points of the page for one unit of the number.
@@ -131,11 +152,17 @@ mod tests {
 
     #[test]
     fn the_digits_behind_the_point() {
-        assert_eq!(decimals("Ø0.406 THRU"), 3);
-        assert_eq!(decimals("12,5"), 1);
-        assert_eq!(decimals("4X Ø11"), 0);
-        assert_eq!(decimals("1 1/2"), 4);
-        assert_eq!(decimals("R5."), 0);
+        assert_eq!(decimals("Ø0.406 THRU", 0.406), 3);
+        assert_eq!(decimals("12,5", 12.5), 1);
+        assert_eq!(decimals("4X Ø11", 11.0), 0);
+        assert_eq!(decimals("1 1/2", 1.5), 4);
+        assert_eq!(decimals("R5.", 5.0), 0);
+        assert_eq!(decimals("Ø.266", 0.266), 3);
+        assert_eq!(decimals("Ø8.1 - 8.4", 8.4), 1);
+        assert_eq!(decimals("1.500 [38.1]", 1.5), 3);
+        // The digits of another unit, or of a number that was read as another one, say nothing of the rounding.
+        assert_eq!(decimals("20 mm", 0.787402), 4);
+        assert_eq!(decimals("20", 26.666), 4);
     }
 
     #[test]

@@ -54,7 +54,8 @@ fn laid(numbers: &[&Number], places: &[Place], at: &[Option<usize>]) -> Vec<Laid
             low: a.min(b),
             high: a.max(b),
             value: reading.value.unwrap_or(0.0),
-            rounded: 0.5 * 10f64.powi(-(decimals(&reading.text) as i32)),
+            rounded: 0.5
+                * 10f64.powi(-(decimals(&reading.text, reading.value.unwrap_or(0.0)) as i32)),
         });
     }
     out

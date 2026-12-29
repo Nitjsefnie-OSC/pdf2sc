@@ -209,3 +209,29 @@ fn a_number_far_from_every_line_has_no_place_and_says_so() {
     assert_eq!(solved.ties[alone].value().span, None);
     assert_eq!(doubts(&solved.ties[alone]), ["no-place"]);
 }
+
+#[test]
+fn a_spot_of_dirt_on_the_line_and_a_scratch_across_it_move_no_place() {
+    let mut pad = Pad::new();
+    pad.view([100.0, 100.0, 220.0, 180.0], &[]);
+    let wide = pad.size(0, [100.0, 220.0], 180.0, 200.0, "60", 60.0);
+    pad.size(1, [100.0, 180.0], 100.0, 80.0, "40", 40.0);
+    // Two spots on the dimension line, one of them inside the left arrow, and a thin scratch through the right tip.
+    for middle in [[101.5, 200.0], [190.0, 200.0]] {
+        let turned = (0..8).map(|i| f64::from(i) * std::f64::consts::FRAC_PI_4);
+        let points = turned.map(|a| [middle[0] + 0.7 * a.cos(), middle[1] + 0.7 * a.sin()]);
+        pad.sheet.drawn.shapes.push(pdf2sc_ties::Shape {
+            points: points.collect(),
+            closed: true,
+            filled: true,
+        });
+    }
+    pad.line([110.0, 110.0], [238.0, 215.0], pdf2sc_ties::Pen::Thin);
+    let solved = solve(&pad.sheet, STEPS).unwrap();
+    let tie = &solved.ties[wide];
+    assert!(tie.is_sure(), "{:?}", doubts(tie));
+    let place = &solved.places[tie.value().span.unwrap()];
+    let mut ends = [place.span.from, place.span.to];
+    ends.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    assert_eq!(ends, [[100.0, 182.0], [220.0, 182.0]]);
+}

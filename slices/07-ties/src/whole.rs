@@ -109,7 +109,8 @@ impl<'a> Table<'a> {
         let reading = &self.numbers[n].reading;
         let long = self.places[place].long(reading.sort)?;
         let scale = scales[self.group_of[place]?]?;
-        Some(fits(self.value(n), decimals(&reading.text), long, scale))
+        let digits = decimals(&reading.text, reading.value.unwrap_or(0.0));
+        Some(fits(self.value(n), digits, long, scale))
     }
 
     /// What the line of the place says for a number of this sort, in the unit of the numbers.
@@ -184,7 +185,10 @@ impl<'a> Table<'a> {
                     out.push(Pair {
                         number: n,
                         value: self.value(n),
-                        decimals: decimals(&number.reading.text),
+                        decimals: decimals(
+                            &number.reading.text,
+                            number.reading.value.unwrap_or(0.0),
+                        ),
                         long,
                     });
                 }

@@ -69,12 +69,15 @@ def made_charts(charts, maker, out):
     end, names = true_input.listen(paper, (ink.Ink,)), []
     try:
         import single  # noqa: PLC0415
-        for name, sheet in single.sheets(single.table()):
-            labels = {**sheet.labels, "made": {"part": "chart", "style": name.split(",")[0], "seed": 0}, "chart": True}
-            file = name.replace(", ", "-").replace(" ", "-")
-            (out / f"{file}.labels.json").write_text(json.dumps(labels), encoding="utf-8")
-            (out / f"{file}.ties.txt").write_text(true_input.text_of(labels, sheet.heard, charts=True), encoding="utf-8")
-            names.append(file)
+        families = {name: some for name, some in single.table().items() if some[0].how[0] not in ("row", "tolerance")}
+        for family, some in families.items():
+            for i, group in enumerate(single.sheets(some), 1):
+                sheet = single.together(group, family, str(i))
+                labels = {**sheet.labels, "made": {"part": "chart", "style": family, "seed": 0}, "chart": True}
+                file = f"{family}-{i}".replace(", ", "-").replace(" ", "-")
+                (out / f"{file}.labels.json").write_text(json.dumps(labels), encoding="utf-8")
+                (out / f"{file}.ties.txt").write_text(true_input.text_of(labels, sheet.heard, charts=True), encoding="utf-8")
+                names.append(file)
     finally:
         end()
     return names
@@ -106,7 +109,7 @@ def scored(tool, out, names, how):
         one = {"name": name, "style": labels["made"]["style"], "took": took, "sizes": [], "scales": [], "refused": said if code else ""}
         if not code:
             got = judge.read(printed)
-            kept = hurt.get("kept") or true_input.numbers_of(labels)  # the number in the labels of each number that went in
+            kept = hurt["kept"] if "kept" in hurt else true_input.numbers_of(labels)  # the number in the labels of each number that went in
             for n, i in enumerate(kept):
                 true, tie = labels["sizes"][i], got["ties"][n]
                 now = damage.state(how, hurt, true, tie, got, i) if how else judge.state(true, tie, got["places"])

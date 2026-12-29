@@ -52,6 +52,8 @@ mod report;
 mod rows;
 #[cfg(test)]
 mod said_tests;
+#[cfg(test)]
+mod sane;
 pub mod saved;
 #[cfg(test)]
 mod saved_tests;

@@ -10,7 +10,7 @@ use super::places::Round;
 use super::prism::{Hole, Prism};
 use super::sides::toward;
 use super::steps::{Cut, How, Script};
-use super::{Depth, Draft, Given, Res, stop};
+use super::{Depth, Draft, Res};
 
 impl Prism<'_> {
     /// Builds what lies behind the part, before any other hole is drilled. Comes back with the faces that bosses stand on.
@@ -156,15 +156,5 @@ impl Prism<'_> {
             },
             circles: vec![Side::Circle(centre, round.radius.clone())],
         })
-    }
-
-    /// Each hole goes through here: no word beside it is passed over.
-    pub fn known_words(&self, given: &Given) -> Res<()> {
-        let Some(other) = &given.other else {
-            return Ok(());
-        };
-        let rule = "a word beside a hole that the builder does not know";
-        let about = format!("\"{other}\" beside {}", given.name());
-        Err(stop(rule, &about))
     }
 }

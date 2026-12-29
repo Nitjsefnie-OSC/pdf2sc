@@ -7,7 +7,8 @@ use super::letters::{readable, tidy, upper};
 use super::pattern::{Found, patterns};
 use super::reading::Reading;
 use super::run::Run;
-use super::value::plain;
+use super::synonyms::plain;
+use super::value;
 
 const SHOWN: usize = 120;
 
@@ -36,12 +37,12 @@ pub fn shown(text: &str) -> String {
 }
 
 fn pieces(text: &str) -> Vec<String> {
-    let all = PIECE.all(&upper(&tidy(&readable(text))));
+    let all = PIECE.all(&upper(&plain(&tidy(&readable(text)))));
     let mut all: Vec<String> = all.iter().map(Found::all).collect();
     all.retain(|t| !KNOWN.is(t));
     // 007 and 7.0 are one number here.
     for t in &mut all {
-        if let Some(n) = plain(t) {
+        if let Some(n) = value::plain(t) {
             *t = n.to_string();
         }
     }

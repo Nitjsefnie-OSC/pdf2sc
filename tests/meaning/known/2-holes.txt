@@ -116,24 +116,7 @@ marked | mm | Ø4,2 THRU // below CBORE Ø11 X 12 DEEP ¦ Ø6.6 THRU // below C'
 == THROUGH, DURCH, THRU in front or in brackets
 why: Only THRU and THRU ALL behind the number are known. THROUGH in full is the most usual form of it in old drawings.
 repair: measure.rs: BEHIND takes THROUGH, THRU. and DURCH, in brackets too; SIZE takes them in front.
-marked | inch | Ø.500 ±.010 THROUGH ¦ Ø2-3/8 ±.002 THROUGH ¦ Ø1/4 ±.010 THROUGH ¦ Ø 0.332 THRU. ¦ Ø.201 THRU. ¦ Ø 13/64 THROUGH ¦ Ø.266 THROUGH
-marked | inch | Ø .406 THRU. ¦ Ø.266 THRU. ¦ Ø 1/4 THROUGH ¦ Ø13/64 THROUGH ¦ Ø0.332 -  THRU ALL ¦ Ø.266 -  THRU ¦ Ø.201 -  THRU ALL ¦ Ø0.332 -  THRU
-marked | inch | Ø13/64 -  THRU ALL ¦ Ø1/4 -  THRU ¦ Ø13/64 (THRU ALL) ¦ Ø9/32 (thru) ¦ Ø1/4 (thru) ¦ Ø13/64 (THRU) ¦ Ø1/4 (THRU ALL) ¦ Ø.201 (thru)
-marked | inch | Ø.201 (THRU) ¦ THRU Ø13/64 ¦ THROUGH Ø.406 ¦ THRU Ø0.332 ¦ THROUGH Ø.201 ¦ THRU Ø.266 ¦ 0.332 DIA THROUGH ¦ 9/32DIA THROUGH
-marked | inch | .250 DIA THROUGH ¦ 8X Ø .250 THROUGH ¦ 12X Ø.201 THROUGH ¦ 4X Ø .250 THROUGH ¦ 2X Ø.266 THROUGH ¦ 4X Ø9/32 THROUGH ¦ Ø9/32 THROUGH 8X
-marked | inch | Ø.250 THROUGH 3 PLCS ¦ Ø0.332 THROUGH 2 PLACES ¦ Ø9/32 THROUGH 4 HOLES ¦ Ø9/32 THROUGH 10X ¦ Ø0.332 THROUGH 8 PLCS
-marked | inch | Ø13/64 THROUGH 3 PLACES ¦ Ø9/32 THROUGH 6 HOLES ¦ Ø.201 THROUGH 12X ¦ Ø0.332 THROUGH 12 PLCS ¦ 3 HOLES Ø9/32 THROUGH
-marked | inch | 3 HOLES Ø.266 THROUGH ¦ 12 HOLES Ø1/4 THROUGH ¦ Ø.250 (THRU)
-marked | mm | Ø12,5 ±0.05 THROUGH ¦ Ø40 ±0.05 THROUGH ¦ Ø31.75 ±0.2 THROUGH ¦ Ø5.5 THROUGH ¦ Ø 4.5 THROUGH ¦ Ø4.5 THRU. ¦ Ø 8.4 THRU. ¦ Ø6.6 THROUGH
-marked | mm | Ø8.4 THRU. ¦ Ø 6.6 THRU. ¦ Ø6.6 -  THRU ¦ Ø4,2 -  THRU ALL ¦ Ø4.5 -  THRU ¦ Ø6.0 -  THRU ALL ¦ Ø8.4 -  THRU ALL ¦ Ø4.5 (THRU ALL)
-marked | mm | Ø6.6 (thru) ¦ Ø4,2 (THRU) ¦ Ø4,2 (THRU ALL) ¦ Ø8.4 (thru) ¦ Ø4.5 (THRU) ¦ Ø8.4 (THRU ALL) ¦ Ø6.0 (thru) ¦ THRU Ø8.4 ¦ THROUGH Ø6.0
-marked | mm | THRU Ø6.6 ¦ THROUGH Ø4.5 ¦ THROUGH Ø8.4 ¦ 3.3 DIA THROUGH ¦ 8.4 DIA THROUGH ¦ 4.5 DIA THROUGH ¦ 3X Ø4.5 THROUGH ¦ 10X Ø 5.5 THROUGH
-marked | mm | 3X Ø3.3 THROUGH ¦ 6X Ø 8.4 THROUGH ¦ 2X Ø6.6 THROUGH ¦ 8X Ø 4,2 THROUGH ¦ Ø6.6 THROUGH 6 HOLES ¦ Ø4.5 THROUGH 6X ¦ Ø3.3 THROUGH 2 PLCS
-marked | mm | Ø6.0 THROUGH 6 PLACES ¦ Ø6.0 THROUGH 8 HOLES ¦ Ø8.4 THROUGH 4X ¦ Ø8.4 THROUGH 3 PLCS ¦ Ø8.4 THROUGH 10 PLACES ¦ Ø5.5 THROUGH 8 HOLES
-marked | mm | Ø3.3 THROUGH 8X ¦ 10 HOLES Ø4.5 THROUGH ¦ 4 HOLES Ø3.3 THROUGH ¦ 12 HOLES Ø3.3 THROUGH ¦ THRU Ø6 ¦ Ø6 DURCH ¦ Ø6 THROUGH ¦ Ø6 THRU.
 marked | mm | Ø12 THRU ±0.05
-asked | inch | 0.332DIA THROUGH
-asked | mm | 6.0DIA THROUGH ¦ 4.5DIA THROUGH
 
 == A depth in another order
 why: DEEP, DP, DEPTH and TIEF are known behind their number only, without a comma, a count or a tolerance behind it.
@@ -174,12 +157,9 @@ asked | inch | 2X #36 DRILL
 why: cut reads DRILL and REAM, and the rest of the text is then no size.
 repair: words.rs (cut): the dash before a count goes, and THROUGH as above.
 marked | inch | .406 REAM THROUGH ¦ 1/4 DRILL THROUGH ¦ 0.332 REAM THROUGH ¦ 13/64 REAM THROUGH ¦ 9/32 DRILL THROUGH ¦ DRILL .406 THROUGH
-marked | inch | REAM .250 THROUGH ¦ DRILL 1/4 THROUGH ¦ REAM .266 THROUGH ¦ DRILL 9/32 THROUGH ¦ REAM .406 THROUGH ¦ .250 REAM - 12 PLCS
-marked | inch | 13/64 DRILL - 12 PLCS ¦ 0.332 REAM - 3 HOLES ¦ .406 DRILL - 2 HOLES ¦ 13/64 REAM - 8 PLACES ¦ .250 DRILL - 2 PLACES
-marked | inch | 13/64 REAM - 3 PLCS ¦ DRILL 1/4 - 2 HOLES
+marked | inch | REAM .250 THROUGH ¦ DRILL 1/4 THROUGH ¦ REAM .266 THROUGH ¦ DRILL 9/32 THROUGH ¦ REAM .406 THROUGH
 marked | mm | 6.6 DRILL THROUGH ¦ 3.3 REAM THROUGH ¦ 4,2 DRILL THROUGH ¦ 4,2 REAM THROUGH ¦ 5.5 REAM THROUGH ¦ REAM 4.5 THROUGH ¦ DRILL 4.5 THROUGH
-marked | mm | REAM 6.6 THROUGH ¦ DRILL 6.0 THROUGH ¦ 4.5 DRILL - 8 PLACES ¦ 8.4 REAM - 3 HOLES ¦ 4,2 DRILL - 3 HOLES ¦ 4.5 REAM - 6 PLCS
-marked | mm | 8.4 DRILL - 10 PLCS ¦ 6.6 REAM - 4 PLACES
+marked | mm | REAM 6.6 THROUGH ¦ DRILL 6.0 THROUGH
 
 == The radius at the floor of a counterbore
 why: ⌴ Ø.72 ↧ .30 R.04 is usual in one row. The R behind the depth hides the depth.

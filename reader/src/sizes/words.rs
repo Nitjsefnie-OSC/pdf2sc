@@ -14,6 +14,7 @@ use super::pattern::{Found, patterns};
 use super::reading::{About, Reading, Sort};
 use super::run::Run;
 use super::sums::steps;
+use super::synonyms::plain;
 use super::threads::{CUT, threads};
 use super::twice::{in_unit, rounded, second, square};
 use super::works::work_of;
@@ -309,7 +310,7 @@ fn parts(r: &Run, text: &str, unit: Option<Unit>, head: &str) -> Vec<Reading> {
 /// The readings of a run: one, or a hole and its depth; nothing when it is no size.
 pub fn read_run(r: &Run, unit: Option<Unit>) -> Vec<Reading> {
     let whole = r.after.as_ref().map(|a| format!("{} {a}", r.text));
-    let said = tidy(whole.as_ref().unwrap_or(&r.text));
+    let said = plain(&tidy(whole.as_ref().unwrap_or(&r.text)));
     if is_date(&said) || work_of(&said).is_some() {
         return Vec::new();
     }
@@ -321,7 +322,7 @@ pub fn read_run(r: &Run, unit: Option<Unit>) -> Vec<Reading> {
     if r.limits.is_none() && r.pair.is_none() && !r.lone && mark_of(&both).is_some() {
         return Vec::new();
     }
-    let said = tidy(&r.text);
+    let said = plain(&tidy(&r.text));
     // n6 near another number is a fit, also with its limits (`lone_letters`).
     let fit = || {
         let limits = r.limits.as_ref().map_or(String::new(), |l| l.join(" "));
@@ -372,7 +373,7 @@ pub fn read_run(r: &Run, unit: Option<Unit>) -> Vec<Reading> {
     };
     let mut reads = match round {
         Some(read) => vec![read],
-        None => parts(r, &text, unit, &without(&tidy(&r.text))),
+        None => parts(r, &text, unit, &without(&said)),
     };
     if let Some(main) = reads.first_mut().filter(|m| m.is_size()) {
         if !inside.is_empty() {

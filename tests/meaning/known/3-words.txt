@@ -3,15 +3,8 @@
 == A diameter in other words
 why: DIAM, DIAMETER, O.D., I.D., PCD and D= say as much as DIA.
 repair: measure.rs: SIGN and BEHIND take them, letters.rs (upper) could make them one word.
-marked | inch | .375 DIAM. ¦ 2.1875 DIAMETER ¦ .0625 diameter ¦ .0625 DIAM ¦ 1.250 DIAM. ¦ .250 DIAMETER ¦ 3/4 diameter ¦ 1.250 DIAM ¦ 1/2 DIAM.
-marked | inch | 3/4 DIAMETER ¦ 13/64 diameter ¦ .250 DIAM ¦ .0625 I.D. ¦ 2-3/8 OD ¦ 1/4 O.D. ¦ 1.000 ID ¦ 1/4 I.D. ¦ 1 1/2 OD ¦ 3.500 O.D. ¦ 3.500 ID
-marked | inch | 3/4 I.D. ¦ 2.1875 OD ¦ 1 1/2 ID ¦ OD 1.250 ¦ O.D. 5/16 ¦ ID .375 ¦ I.D. 1/2 ¦ OD 1.000 ¦ O.D. .5 ¦ ID 1/4 ¦ I.D. .0625 ¦ O.D. 13/64
-marked | inch | ID 1/2 ¦ I.D. 2-3/8 ¦ 1 1/2 PCD ¦ 13/64 PCD ¦ .500 DIAM ¦ .500 DIAM. ¦ .500 DIAMETER ¦ DIAMETER .500 ¦ .500 O.D. ¦ .500 OD ¦ 1.25 I.D.
-marked | inch | 1.25 ID ¦ .62 O.D. ¦ MINOR DIA .334
-marked | mm | 3.2 DIAMETER ¦ 63.5 DIAM. ¦ 3.2 DIAM ¦ 12,5 diameter ¦ 25 DIAM. ¦ 63.5 DIAM ¦ 20.0 diameter ¦ 12,5 DIAMETER ¦ 100 DIAM. ¦ 8.5 DIAM
-marked | mm | 20 diameter ¦ 25 ID ¦ 20 I.D. ¦ 3.2 OD ¦ 100 O.D. ¦ 100 OD ¦ 20.0 O.D. ¦ 8.5 I.D. ¦ 40 OD ¦ 40 O.D. ¦ O.D. 100 ¦ ID 150 ¦ I.D. 12,5
-marked | mm | OD 31.75 ¦ O.D. 20 ¦ ID 0.8 ¦ I.D. 0.8 ¦ OD 150 ¦ O.D. 20.0 ¦ ID 31.75 ¦ I.D. 0,5 ¦ OD 25 ¦ 12.5 PCD ¦ 31.75 PCD ¦ 100 PCD ¦ OD 40
-marked | mm | PCD 62 ¦ 5 x Ø8 // below PCD 62
+marked | inch | 1 1/2 PCD ¦ 13/64 PCD ¦ MINOR DIA .334
+marked | mm | ID 150 ¦ 12.5 PCD ¦ 31.75 PCD ¦ 100 PCD ¦ PCD 62 ¦ 5 x Ø8 // below PCD 62
 asked | inch | D =1.250 ¦ d =.0625 ¦ D=3.500 ¦ d=1.250 ¦ D = .375 ¦ d = 2.1875 ¦ D= 1/2 ¦ d= 1 1/2 ¦ D =3.500 ¦ d =1.000 ¦ D=5/16 ¦ d=.0625 ¦ d = .5
 asked | inch | D= 1.000 ¦ D =1 1/2 ¦ d =.500 ¦ D=.500 ¦ D = .500
 asked | mm | D =40 ¦ d= 150 ¦ D= 12.5 ¦ d = 31.75 ¦ D = 40 ¦ d=12.5 ¦ D=0,5 ¦ d =0.8 ¦ D =0,5 ¦ d= 3.2 ¦ D= 63.5 ¦ d = 20 ¦ D = 3.2 ¦ D=20.0 ¦ d =25
@@ -20,11 +13,9 @@ asked | mm | D =25 ¦ d= 40 ¦ D= 20 ¦ d = 25 ¦ D=12
 == A radius in other words
 why: RADIUS, RAD in front, R. with a point behind the number, and R=10.
 repair: measure.rs: SIGN and BEHIND.
-marked | inch | 3/4 R. ¦ 3/4R. ¦ 2-3/8 R. ¦ 1/2R. ¦ 1/2 R. ¦ .500 RADIUS ¦ 13/64 RADIUS ¦ 1.000 RADIUS ¦ Radius 2.1875 ¦ RAD .375 ¦ RADIUS 1 1/2
-marked | inch | Radius 1/2 ¦ RAD 3.500 ¦ RADIUS 1.250 ¦ Radius .250 ¦ RAD 1/4 ¦ RADIUS 0.750 ¦ RAD .25 ¦ 1/16 RADIUS ¦ .25 R. ¦ TRUE R2.2 ¦ R MAX .04
-marked | mm | 40 RADIUS ¦ 31.75 RADIUS ¦ 12.5 RADIUS ¦ RADIUS 0.8 ¦ Radius 20.0 ¦ RAD 0,5 ¦ RADIUS 0,5 ¦ Radius 0,5 ¦ RAD 150 ¦ Radius 31.75 ¦ RAD 8.5
-marked | mm | RADIUS 3 ¦ R18 TRUE ¦ TRUE RADIUS 18 ¦ FILLET R4 ¦ 2 FILLETS R4 ¦ RAD 0.6 ¦ RAD 3.2
-asked | inch | .500R. ¦ R = 3.4
+marked | inch | R MAX .04
+marked | mm | R18 TRUE ¦ FILLET R4 ¦ 2 FILLETS R4
+asked | inch | R = 3.4
 asked | mm | R=10
 
 == The sign for a ball with a blank
@@ -63,13 +54,6 @@ repair: measure.rs: SIGN takes ~ and gives a doubt.
 asked | inch | ~ 3.500 ¦ ~ .375 ¦ ~ .0625
 asked | mm | ~ 25 ¦ ~ 0,5
 
-== Degrees and the unit in full words
-why: 45 DEGREES, 1.5 INCHES, 25 mm. with a point.
-repair: measure.rs: UNIT takes INCHES and MM., DEG takes DEGREES as value.rs does.
-marked | inch | 7.5 DEGREES ¦ 22.5 DEGREES ¦ 15 DEGREES ¦ 5/16INCHES ¦ 3.500 INCHES ¦ 2-3/8INCHES ¦ 45 DEGREES ¦ 1.5 INCHES
-marked | mm | 15 DEGREES ¦ 60 DEGREES ¦ 30 DEGREES ¦ 150 mm. ¦ 20 mm. ¦ 12,5 mm. ¦ 25 mm.
-asked | mm | 100mm. ¦ 150mm. ¦ 25mm.
-
 == The angle of a chamfer first
 why: 45° X .06 is as usual as .06 X 45°, and FASE is German for a chamfer.
 repair: words.rs: CHAMFER takes both orders and the word.
@@ -91,14 +75,6 @@ why: ±30' has minutes only, and limits in brackets stand behind a fit.
 repair: measure.rs: limits_form takes minutes at an angle, and brackets around limits.
 marked | mm | 45° ±30' ¦ Ø20 H7 (+0.021/0)
 asked | mm | 0°15' ±0°6'
-
-== REF in brackets or in front
-why: The brackets and the word say the same, .375 (REF).
-repair: measure.rs: BEHIND takes a word in brackets, SIZE takes REF in front.
-marked | inch | R13/64 (REF) ¦ .375 (REF) ¦ Ø1.000 (REF) ¦ R0.750 (REF) ¦ .250 (REF) ¦ REF. 1/4 ¦ REF 0.750 ¦ REF. 1 1/2 ¦ REF 3.500 ¦ REF. 0.750
-marked | inch | REF 1.500 ¦ 1.500 (REF)
-marked | mm | R12,5 (REF) ¦ Ø100 (REF) ¦ 0,5 (REF) ¦ R150 (REF) ¦ Ø0,5 (REF) ¦ 12.5 (REF) ¦ REF. 3.2 ¦ REF 100 ¦ REF. 100 ¦ REF 3.2 ¦ REF. 0.8
-marked | mm | REF 0,5 ¦ Ø9 (REF)
 
 == The size in the other unit
 why: [31.75] 1.250 has the other unit in front, and .500±.005 [12.7±0.13] has a tolerance in both.
@@ -129,8 +105,7 @@ asked | mm | M6 ↧12 ¦ M6x1 ↧12 ¦ M6 X 12 DEEP ¦ M6 TIEF 12 ¦ M12 x 1.75,
 why: M6 THROUGH, M8 LEFT HAND, GEWINDE M6, 1/4"-20 UNC, NO. 10-32, NPT 1/4, N.C., G1/4 A, TAP 1/4-20 THRU.
 repair: threads.rs: THREAD, SHORT and LEAD take them.
 marked | inch | 1/4"-20 UNC ¦ NO. 10-32 UNF ¦ TAP 1/4-20 THRU ¦ NPT 1/4 ¦ 1/4-20 N.C.
-asked | mm | M4 THROUGH ¦ M8 THROUGH ¦ M6 THROUGH ¦ M6X1 THROUGH ¦ M8X1.25 THROUGH ¦ M10X1,5 THROUGH ¦ M8 LEFT HAND ¦ M16 LEFT HAND ¦ M6 LEFT HAND
-asked | mm | GEWINDE M6 ¦ G1/4 A ¦ G3/8 B ¦ M12 x 1.5 - LH
+asked | mm | M8 LEFT HAND ¦ M16 LEFT HAND ¦ M6 LEFT HAND ¦ GEWINDE M6 ¦ G1/4 A ¦ G3/8 B ¦ M12 x 1.5 - LH
 asked | inch | ISO METRIC THREAD M9
 
 == The pitch behind a dash
@@ -141,14 +116,8 @@ asked | mm | M8-1.25
 == A count in other words
 why: TWO HOLES, 6 PL, 10 CORNERS, 4 TROUS, - 4 HOLES and (10X).
 repair: measure.rs: count and times take these words, brackets in front, a comma and a dash.
-marked | inch | THREE PLCS Ø1.000 ¦ FOUR HOLES Ø1.250 ¦ SIX PLACES Ø1 1/2 ¦ THREE PLCS Ø.375 ¦ TWO HOLES Ø.500 ¦ EIGHT PLACES Ø3/4 ¦ FOUR PLCS Ø2.1875
-marked | inch | EIGHT HOLES Ø.0625 ¦ THREE PLACES Ø1/2 ¦ .375 (6 PL) ¦ 1/2 (2 PL) ¦ 5/16 (3 PL) ¦ .500 6 PL. ¦ 0.750 4 PL ¦ 1 1/2 2 PL. ¦ 1.000 10 PL
-marked | inch | .5 4 PL. ¦ 0.750 12 PL ¦ R2.1875 10 CORNERS ¦ R.250 2 CORNERS ¦ R1/4 2 CORNERS ¦ FOUR HOLES Ø.250 ¦ .500 2 PL ¦ .500 (2 PL)
-marked | inch | .250 DIA - 4 HOLES ¦ .250 DIA, 4 HOLES ¦ .500 TWO PLACES ¦ R.25 4 CORNERS
-marked | mm | TWO PLCS Ø31.75 ¦ TWO HOLES Ø20 ¦ FOUR PLACES Ø31.75 ¦ EIGHT PLCS Ø20 ¦ SIX PLACES Ø20.0 ¦ THREE PLCS Ø40 ¦ SIX HOLES Ø3.2
-marked | mm | THREE PLACES Ø3.2 ¦ 63.5 (12 PL) ¦ 40 (2 PL) ¦ 0.8 (8 PL) ¦ 150 3 PL. ¦ 3.2 2 PL ¦ 63.5 4 PL. ¦ 3.2 3 PL ¦ 0.8 6 PL. ¦ 3.2 6 PL
-marked | mm | R8.5 8 CORNERS ¦ R3.2 2 CORNERS ¦ R12.5 6 CORNERS ¦ 4 BOHRUNGEN Ø6 ¦ 4 TROUS Ø6 ¦ 4 HÅL Ø6 ¦ Ø6 8X EQ SP ¦ 6 agujeros Ø 8
-marked | mm | 5 taladros Ø4,5 ¦ 3 FORI Ø7 ¦ 6 agujeros M5
+marked | inch | .250 DIA, 4 HOLES
+marked | mm | Ø6 8X EQ SP ¦ 6 agujeros Ø 8 ¦ 5 taladros Ø4,5 ¦ 3 FORI Ø7 ¦ 6 agujeros M5
 asked | inch | (10X) Ø3.500 ¦ (12x) Ø.0625 ¦ (6) Ø.5 ¦ (8X) Ø1 1/2 ¦ (6x) Ø.500 ¦ (10) Ø.500 ¦ (8X) Ø1.250 ¦ (3x) Ø.250 ¦ (6) Ø3/4 ¦ (2) Ø.250
 asked | inch | (2X) Ø.250
 asked | mm | (3x) Ø40 ¦ (2) Ø63.5 ¦ (6X) Ø100 ¦ (6x) Ø3.2 ¦ (12) Ø31.75 ¦ (8X) Ø100 ¦ (2x) Ø100 ¦ (2) Ø8.5 ¦ (2X) Ø31.75

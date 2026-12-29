@@ -89,10 +89,11 @@ def rows_for(name):
     return name, f"*/{style}", f"{part}/*"
 
 
-def against(known, results):
-    """What does not agree with the list of known failures: a sentence for each. A wrong part without a mark is never known."""
+def against(known, results, whole=True):
+    """What does not agree with the list of known failures: a sentence for each. A wrong part without a mark is never known.
+    `whole`: each sheet of the list has to be among the results."""
     used = {n for name in results for n in rows_for(name)}
-    out = [f"{name}: in {LIST}, and no sheet of this test" for name in known if name not in used]
+    out = [f"{name}: in {LIST}, and no sheet of this test" for name in known if whole and name not in used]
     for name, (now, why) in results.items():
         # A row for a whole part or style is about the sheets that should give a part.
         listed = "asked" if now == "asked" and name not in known else row_of(known, name).get("is", "right")

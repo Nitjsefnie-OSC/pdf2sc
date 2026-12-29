@@ -61,6 +61,18 @@ def fits(part, style):
     return bool(PARTS[part]().items) == STYLES[style].get("assembly", False) and all(need(PARTS[part]()) for name, need in NEEDS.items() if STYLES[style].get(name))
 
 
+def small_set(is_question=lambda name: False):
+    """Pairs in which each part and each style is there. Where there is a choice, a sheet that gives a part goes before one that gives a
+    question, because more can get worse there, and then the part that was there less often."""
+    found = []
+    for i, style in enumerate(STYLES):
+        may = [part for part in PARTS if fits(part, style)]
+        times = lambda part: sum(p == part for p, _ in found)
+        found.append((min(may, key=lambda p: (is_question(f"{p}/{style}"), times(p), (may.index(p) - i) % len(may))), style))
+    there = {part for part, _ in found}
+    return found + [(part, next(style for style in STYLES if fits(part, style))) for part in PARTS if part not in there]
+
+
 def one_view(s, part, look, name, asked, k, letter):
     """The view with this name, as the style has it."""
     if look["section"] and (at := plane(part, name)) is not None:

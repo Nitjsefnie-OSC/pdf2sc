@@ -60,7 +60,23 @@ Widths of lines, arrows, letters, gaps and the title block differ from seed to s
 
 ## What the importer makes of them
 
-[test_styles.py](../../plugin/importer/ci/test_styles.py) opens each part in each style once with SolidCraft, in each pull request that changes more than text, and prints a table. A sheet gives
+[test_styles.py](../../plugin/importer/ci/test_styles.py) opens the sheets with SolidCraft and judges what comes.
+
+| When | What |
+|---|---|
+| in each pull request that changes more than text | a small set: each part once and each style once, about 23 sheets |
+| once a day, [made-up-sheets.yml](../../.github/workflows/made-up-sheets.yml) | each part in each style, with a table of part by style; and the same in five looks that no day had before, where only a wrong part without a mark fails |
+
+After a change of the reader or the builder, start the daily run for your branch too (Actions > Made-up sheets > Run workflow), or on your computer:
+
+```sh
+sh plugin/importer/package.sh target/pdf2sc-open
+python3 plugin/importer/ci/test_styles.py target/pdf2sc-open target/made-up                  # all pairs, a minute or two
+python3 plugin/importer/ci/test_styles.py target/pdf2sc-open target/made-up --small
+python3 plugin/importer/ci/test_styles.py target/pdf2sc-open target/made-up --more 100 5     # looks 100 to 104
+```
+
+A sheet gives
 
 - **right:** the part, as [judge.py](judge.py) compares it with the truth. It may stand another way, but not be the mirror image;
 - **marked:** the right part, and a size that says "check this". A sheet that names no unit has to have that mark at the unit, else it counts as wrong: the unit was guessed in silence;
@@ -73,6 +89,19 @@ What is not right today stands in [known.json](known.json) with its reason. The 
 A mark counts wherever it stands. The test does not know if it is at the size that is wrong, so read the line of a **wrong, marked** sheet.
 
 The page reads pictures too. [made-sheets.mjs](../../web/tests/made-sheets.mjs) gives it the same screenshots and scans and counts the sizes that it reads right and wrong against the labels. It counts no parts, because the page builds none from a picture before a person has compared each size. A size without a mark fails, and so does a count that is worse than before.
+
+## Add a style
+
+A new trouble of real sheets becomes a style in the pull request that repairs it. When it was seen on a private sheet, take over **the kind of trouble, in words**, and nothing else: no part, size, name, logo or layout, and nothing traced or resized.
+
+1. Give the trouble a name and one sentence in `STYLES` of [styles.py](styles.py), and say there what it changes of `BASE`.
+2. When `BASE` has no entry for it, add one **at its end**, with the value that means "as usual". The seed is taken in this order, so an entry in the middle gives every sheet another look. Then use it where it is drawn: `drawn.py` for a view and its sizes, `cuts.py` for a view of another kind, `asides.py` for what stands beside the views, `title.py` for the title block.
+3. When not each part can have it, add to `NEEDS` in [make.py](make.py) what a part needs.
+4. Label what is new on the sheet, and give it a row in the tables of this page.
+5. Make some sheets and look at them: a person has to be able to read them, and they should look like real ones. `python3 tests/sheets/test_make.py` finds words that lie on each other.
+6. Run all pairs. What is not right goes into [known.json](known.json) with what the importer says. A wrong part without a mark gets an issue with the command that makes the sheet.
+
+A new part goes to the **end** of its list, in [more_parts.py](more_parts.py) or a file beside it, because its place there is its seed in the test. It needs its volume and box by hand in `test_make.py`, its projection in `ANGLES` of `test_styles.py`, and only the sizes that a person needs to make it.
 
 ## How it is built
 
@@ -88,6 +117,6 @@ The page reads pictures too. [made-sheets.mjs](../../web/tests/made-sheets.mjs) 
 | [raster.py](raster.py) | paints a sheet as a picture: a screenshot or a scan |
 | [letters.py](letters.py), [font.py](font.py) | letters of our own as strokes of a pen, plain or by hand; the TrueType font that is made of them |
 | [asides.py](asides.py) | what is no view: logos, stamps, symbols, pictures, aslant notes |
-| [test_make.py](test_make.py), [test_judge.py](test_judge.py) | check the truth against arithmetic by hand, the labels against the sheet, and the judge with wrong and mirrored parts. `SEEDS=40 python3 tests/sheets/test_make.py` tries more looks than the 6 of a pull request |
+| [test_make.py](test_make.py), [test_judge.py](test_judge.py) | check the truth against arithmetic by hand, the labels against the sheet, and the judge with wrong and mirrored parts. `SEEDS=40 python3 tests/sheets/test_make.py` tries more looks than the 2 of a pull request; the daily run has 20 |
 
 What was decided, and why: [266-made-up-sheets.md](../../docs/decisions/266-made-up-sheets.md).

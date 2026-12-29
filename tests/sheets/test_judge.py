@@ -102,6 +102,7 @@ class Judge(unittest.TestCase):
         self.assertIn("WRONG", said("wrong")[0])
         self.assertEqual(len(said("wrong", "wrong")), 2, "an unmarked wrong part is never known")
         self.assertTrue(against({"b/s": {"is": "question"}}, {}))
+        self.assertEqual(against({"b/s": {"is": "question"}}, {}, whole=False), [])
 
     def test_a_row_for_a_whole_part(self):
         """It goes last: a row of the sheet itself or of its style is nearer."""

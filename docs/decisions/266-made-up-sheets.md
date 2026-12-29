@@ -18,6 +18,9 @@ A generator, [tests/sheets](../../tests/sheets/README.md), makes a test sheet fr
 - **Some sheets must not give a part in silence:** a size is missing, two sizes do not agree, a table has the sizes of three parts, or it is an assembly. No part and a reason is right for them, and so is the part as drawn with a size that asks. The right part without a question counts as wrong, because it was a guess. For an assembly each part is wrong.
 - **What is not right yet stands in one list** with its reason, [known.json](../../tests/sheets/known.json). The test is red when a sheet gets worse and when it gets better, so the list is always today's state. A wrong part without a mark cannot be on it.
 
+- **A pull request tests a small set, a day tests all pairs.** Each part and each style is in the small set once, with sheets that give a part before those that give a question. All pairs would take longer than they tell for most changes. The price: a change of the reader can make a sheet better or worse that only the daily run sees, so it can be started for a branch by hand.
+- **Each day also tries five looks that were never tried,** and only a wrong part without a mark fails there. The number of the look is in the output, so the same sheet can be made again.
+
 ## What is usual on a sheet
 
 The ranges in [styles.py](../../tests/sheets/styles.py) were set by eye after the published sheets in [tests/public](../../tests/public) and by the sheets that this repository draws already. They are choices for tests, not a standard:

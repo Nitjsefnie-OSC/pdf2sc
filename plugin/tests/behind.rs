@@ -226,6 +226,18 @@ fn what_no_view_tells_is_a_question() {
     asked(&d.file(), "a size at one of several equal rounds");
 }
 
+#[test]
+fn one_size_is_not_taken_for_all_dashed_rounds() {
+    let mut d = boss();
+    d.dashed_arcs.push([295.0, BOSS[1], 24.0, 0.0, TAU]);
+    d.sizes.push(across(65.0, X, 295.0, 110.0));
+    let read = pdf2sc_plugin::file::read(d.file().to_string().as_bytes());
+    let mut file = read.ok().unwrap();
+    file.unread = Some(Vec::new());
+    let (taken, _) = pdf2sc_plugin::assume::take_all(&mut file, true);
+    assert!(taken.is_empty());
+}
+
 /// Two dashed rounds of one size and at one height, each with its own size and place, and a step that is as wide as both in the
 /// view from the right, which is cut through the first one.
 fn two_at_one_height() -> Drawing {

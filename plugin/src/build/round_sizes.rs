@@ -87,7 +87,8 @@ impl Solver<'_> {
                     radius: a.radius,
                 };
                 return Err(Stop {
-                    open: Some(open.into()),
+                    // lack.rs looks only at the full lines for what speaks against it.
+                    open: (!hidden).then(|| open.into()),
                     ..stop(ONE_OF_MORE, &format!("{}, {many}", s.name()))
                 });
             }

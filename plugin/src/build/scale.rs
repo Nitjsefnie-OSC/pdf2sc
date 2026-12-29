@@ -2,10 +2,35 @@
 //! Provenance: original code.
 
 use super::Given;
+use super::far_side::only_dashed;
+use super::look_thread::shown_as;
 use super::page::{Arc, View, circle, dist, near};
-use super::unplaced::{OFF, ROUNDED};
+use super::unplaced::{EQUAL, OFF, ROUNDED, is_round, own};
 use crate::file::{Drawing, Kind, Unit};
 use crate::measure::tidy;
+
+/// A size whose round is drawn in another size than its number says.
+pub struct Otherwise {
+    pub size: usize,
+    /// How wide it is drawn, in mm of the part.
+    pub wide: f64,
+    /// It is not the round at the marks, but one that TYP or the count adds (#84).
+    pub counted: bool,
+}
+
+impl Otherwise {
+    pub fn told(&self, unit: Unit) -> String {
+        let wide = self.wide / unit.factor();
+        let wide = tidy(wide, if unit == Unit::Inch { 4 } else { 2 });
+        let (size, sign) = (self.size, unit.sign());
+        let who = if self.counted {
+            "one of the rounds of "
+        } else {
+            ""
+        };
+        format!("{who}{{{size}}} is drawn {wide} {sign} wide, and its number counts")
+    }
+}
 
 /// What the page measures as so many mm of the part, for one point of the page.
 pub fn scale(drawing: &Drawing) -> Option<f64> {
@@ -19,12 +44,16 @@ pub fn scale(drawing: &Drawing) -> Option<f64> {
 /// part a point of the page is. `edges`: those of a turned part, with the size that each was built by, and whether it runs along
 /// the part: each of these counts by itself, and of slanted ones, such as a small chamfer, the end that fits best. Elsewhere the
 /// whole circle at the marks counts. A part of a circle is left out: a file that rounds its places draws its radius less well (alike.rs).
+/// A hole of a thread may be drawn as its core, its drill or its outside.
 pub fn drawn_otherwise(
     views: &[View],
     edges: &[(usize, f64, bool)],
     sizes: &[Given],
     by: f64,
-) -> Vec<(usize, f64)> {
+) -> Vec<Otherwise> {
+    // What has no size among the rounds in full lines is looked for among the dashed ones, as in far_side.rs.
+    let hidden = views.iter().map(only_dashed);
+    let all: Vec<View> = views.iter().cloned().chain(hidden).collect();
     let other = |s: &Given| {
         let (centre, r) = circle(&s.points)?;
         let said = 0.5 * s.value / by;
@@ -34,16 +63,49 @@ pub fn drawn_otherwise(
             mine.map(|e| e.1)
         };
         let marked = |a: &&Arc| a.whole() && dist(a.centre, centre) < 1.0 && near(a.radius, r, 1.0);
-        let seen = views.iter().flat_map(|v| &v.arcs).filter(marked);
-        let hidden = views.iter().flat_map(|v| &v.dashed_arcs).filter(marked);
+        let (seen, hidden) = all.split_at(views.len());
+        let round = |of: &[View]| {
+            let at = of.iter().flat_map(|v| &v.arcs).filter(marked);
+            at.map(|a| a.radius).min_by(nearest)
+        };
         let drawn = its(true).max_by(nearest);
-        let drawn = drawn.or_else(|| its(false).chain(seen.map(|a| a.radius)).min_by(nearest));
-        let drawn = drawn.or_else(|| hidden.map(|a| a.radius).min_by(nearest))?;
-        (!near(drawn, said, OFF * said + ROUNDED)).then_some((s.size, 2.0 * drawn * by))
+        let drawn = drawn.or_else(|| its(false).chain(round(seen)).min_by(nearest));
+        let drawn = drawn.or_else(|| round(hidden))?;
+        let [low, high] = match &s.tap {
+            Some(tap) => shown_as(tap).map(|r| r / by),
+            None => [1.0 - OFF, 1.0 + OFF].map(|share| share * said),
+        };
+        let apart = |r: &f64| *r < low - ROUNDED || *r > high + ROUNDED;
+        let its = Some((drawn, false)).filter(|d| apart(&d.0));
+        // Equal on the paper can still be another size on the part, when the sheet is small.
+        let more = || counted(&all, sizes, s).into_iter().filter(apart);
+        let (drawn, counted) = its.or_else(|| Some((more().max_by(nearest)?, true)))?;
+        Some(Otherwise {
+            size: s.size,
+            wide: 2.0 * drawn * by,
+            counted,
+        })
     };
-    // A thread has a drill, a core and an outside, and look_thread.rs compares all of them.
-    let plain = |s: &&Given| s.kind == Kind::Diameter && s.tap.is_none();
-    sizes.iter().filter(plain).filter_map(other).collect()
+    let diameters = sizes.iter().filter(|s| s.kind == Kind::Diameter);
+    diameters.filter_map(other).collect()
+}
+
+/// The radii on the page of the whole circles that a size with TYP or a count is for, but for those with a size of their own.
+fn counted(views: &[View], sizes: &[Given], s: &Given) -> Vec<f64> {
+    let at = |s: &Given| {
+        let mut all = views.iter().enumerate();
+        all.find_map(|(i, v)| Some((i, *own(v, s)?)))
+    };
+    let Some((view, its)) = at(s).filter(|(_, its)| s.count > 1 && its.whole()) else {
+        return Vec::new();
+    };
+    let others = sizes.iter().filter(|o| o.size != s.size && is_round(o));
+    let others: Vec<(usize, usize)> = others.filter_map(at).map(|(i, a)| (i, a.id)).collect();
+    let equal = |a: &&Arc| a.whole() && near(a.radius, its.radius, EQUAL);
+    let all = views[view].arcs.iter().filter(equal);
+    all.filter(|a| !others.contains(&(view, a.id)))
+        .map(|a| a.radius)
+        .collect()
 }
 
 /// `<12.5>` in a text becomes what it is on the part.

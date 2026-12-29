@@ -74,6 +74,7 @@ mod tried_tests;
 mod unit;
 #[cfg(test)]
 mod unit_tests;
+mod volume;
 mod without;
 mod words;
 

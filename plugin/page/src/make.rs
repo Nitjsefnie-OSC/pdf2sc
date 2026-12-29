@@ -134,8 +134,11 @@ fn stopped(asked: &Asked, file: &mut File, why: &Stop) -> Value {
         && !middle.is_empty()
     {
         let part = |i: &usize| {
-            let round = file.dimensions.get(*i).map(|d| d.kind) == Some(Kind::Diameter);
-            let what = if round { "the hole" } else { "the distance" };
+            let what = match file.dimensions.get(*i).map(|d| d.kind) {
+                Some(Kind::Diameter) => "the hole",
+                Some(Kind::Radius) => "the round",
+                _ => "the distance",
+            };
             format!("{what} {}", called(file, *i))
         };
         let parts: Vec<String> = middle.iter().map(part).collect();

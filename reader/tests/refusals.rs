@@ -161,6 +161,29 @@ fn a_piece_that_cannot_be_unpacked() {
     assert_eq!(damaged("no digits>"), (true, true));
 }
 
+/// A piece whose object is not in the file, or is no content, is left out without a word (#242).
+#[test]
+fn a_piece_that_is_missing() {
+    let page = |entry: &'static str, content: &str| {
+        let mut sheet = with(content);
+        sheet.page = entry;
+        sheet.resources = "/XObject << /Form 7 0 R /Lost 99 0 R >>";
+        let form = "/Type /XObject /Subtype /Form /BBox [0 0 600 400]";
+        sheet.more.push(stream(form, "10 50 m 200 50 l S"));
+        let page = sheet.read().expect("a drawing");
+        (page.damaged, page.lines.len())
+    };
+    for (entry, damaged) in [
+        ("/Contents [3 0 R 7 0 R]", false),
+        ("/Contents [3 0 R 99 0 R 7 0 R]", true),
+        ("/Contents [3 0 R 7 0 R 4 0 R]", true),
+    ] {
+        assert_eq!(page(entry, ""), (damaged, 2), "{entry}");
+    }
+    assert_eq!(page("/Rotate 0", "/Form Do"), (false, 2));
+    assert_eq!(page("/Rotate 0", "/Lost Do /Form Do"), (true, 2));
+}
+
 /// Files with bytes that were changed, left out or cut off: read or refused, but never a crash. Not compressed, so that
 /// the changes reach the content of the page too.
 #[test]

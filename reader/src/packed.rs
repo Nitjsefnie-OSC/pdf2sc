@@ -253,4 +253,29 @@ mod tests {
         assert_eq!(check(327), Ok(0));
         assert_eq!(check(326), Err(TooLong));
     }
+
+    /// To begin a filter costs time too, so many small parts are work like a few long ones (#242).
+    #[test]
+    fn many_small_parts_are_work() {
+        let one = b"<< /Filter /Fl >>\nstream\n\x03\x00\nendstream\n";
+        let check = |parts: usize| {
+            let mut left = Left {
+                bytes: 1 << 30,
+                work: 1 << 20,
+            };
+            (0..parts).try_for_each(|_| {
+                let (dict, data) = left.dictionary(one, 0)?.expect("a part");
+                left.part(one, &dict, data)
+            })
+        };
+        assert_eq!(check(10), Ok(()));
+        assert_eq!(check(1000), Err(TooLong));
+    }
+
+    /// Nothing is wrong with such a file: each byte of it is read once (#242).
+    #[test]
+    fn many_small_parts_are_no_damage() {
+        let one = "1 0 obj<</Filter/Fl>>stream\n\x03\0\nendstream endobj\n";
+        assert_eq!(super::check(one.repeat(40_000).as_bytes()), Ok(()));
+    }
 }

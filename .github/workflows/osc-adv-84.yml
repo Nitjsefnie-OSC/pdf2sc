@@ -1,0 +1,64 @@
+name: OSC a unit on a scan, and the rounds of a count
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        required: true
+        type: string
+      red_ref:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  rules:
+    name: rules, ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: with the change, ref: "${{ inputs.target_ref }}"}
+          - {name: only the tests, ref: "${{ inputs.red_ref }}"}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run: {working-directory: plugin}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - run: git rev-parse HEAD
+      - run: cargo test --locked --test alike --test numbers --test side_view --test bores --test behind --no-fail-fast
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --locked --all-targets -- -D warnings
+  scans:
+    name: scans, ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: with the change, ref: "${{ inputs.target_ref }}"}
+          - {name: only the tests, ref: "${{ inputs.red_ref }}"}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "22"
+      - run: git rev-parse HEAD
+      - run: |
+          rustup toolchain install 1.99.1 --profile minimal --target wasm32-unknown-unknown
+          rustup default 1.99.1
+          sh web/build.sh target/web-page
+      - run: node web/tests/named.mjs target/web-page target/smoke
+      - if: ${{ !cancelled() }}
+        run: node web/tests/scans.mjs target/web-page target/smoke/1 google-chrome 1 -v
+      - if: ${{ !cancelled() }}
+        run: node web/tests/scans.mjs target/web-page target/smoke/7 google-chrome 7 -v
+      - if: ${{ !cancelled() }}
+        run: node web/tests/scans.mjs target/web-page target/smoke/0 google-chrome 0 -v

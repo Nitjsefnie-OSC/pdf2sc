@@ -92,6 +92,7 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::AsNear | Doubt::OnlyFits => "which of two lines does it belong to?",
         Doubt::Pushed => "another number stands at its line too",
         Doubt::OtherCircle => "which of two circles does it mean?",
+        Doubt::WhichCircle => "which circle has this size?",
         Doubt::Crowd => "which texts around it belong to it?",
         Doubt::Frame => "the tolerance frame at it is not read",
         Doubt::MoreComments => "a comment in the PDF may change it",

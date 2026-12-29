@@ -16,6 +16,8 @@ pub const AWAY: [f64; 3] = [0.5, 1.0, 1.5];
 pub enum Sign {
     None,
     Known(char),
+    /// The ° of an angle, and the ± of its limits behind it.
+    Limits,
     /// Something is drawn there, and nobody knows what.
     Odd,
 }
@@ -127,7 +129,23 @@ struct Bar {
     steep: bool,
 }
 
+fn kind(bars: &[Bar], is: fn(&Bar) -> bool) -> Vec<&Bar> {
+    bars.iter().filter(|b| is(b)).collect()
+}
+
 impl Bar {
+    fn flat(&self) -> bool {
+        self.flat
+    }
+
+    fn steep(&self) -> bool {
+        self.steep
+    }
+
+    fn slant(&self) -> bool {
+        !self.flat && !self.steep
+    }
+
     fn foot(&self) -> f64 {
         self.a[1].min(self.b[1])
     }
@@ -169,16 +187,19 @@ fn name(lines: &[Stroke], rounds: &[Ring], base: f64, em: f64) -> Sign {
     }
     if !rounds.is_empty() {
         let up = rounds.iter().any(|o| o.centre[1] > base + 0.4 * em);
-        return if up && bars.is_empty() {
-            Sign::Known('°')
-        } else {
-            Sign::Odd
-        };
+        if up && bars.is_empty() {
+            return Sign::Known('°');
+        }
+        let behind = |b: &Bar| rounds.iter().all(|o| b.a[0].min(b.b[0]) > o.centre[0]);
+        let all = [Bar::flat, Bar::steep, Bar::slant].map(|is| kind(&bars, is));
+        let [flat, steep, slant] = &all;
+        let is_limits =
+            up && bars.iter().all(behind) && upright(flat, steep, slant, base, em) == Some('±');
+        return if is_limits { Sign::Limits } else { Sign::Odd };
     }
-    let flat: Vec<&Bar> = bars.iter().filter(|b| b.flat).collect();
-    let steep: Vec<&Bar> = bars.iter().filter(|b| b.steep).collect();
-    let slant: Vec<&Bar> = bars.iter().filter(|b| !b.flat && !b.steep).collect();
-    if let Some(sign) = upright(&flat, &steep, &slant, base, em) {
+    let all = [Bar::flat, Bar::steep, Bar::slant].map(|is| kind(&bars, is));
+    let [flat, steep, slant] = &all;
+    if let Some(sign) = upright(flat, steep, slant, base, em) {
         return Sign::Known(sign);
     }
     if let ([], [], [p, q]) = (&flat[..], &steep[..], &slant[..]) {

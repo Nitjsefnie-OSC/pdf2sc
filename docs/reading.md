@@ -97,6 +97,14 @@ Two limits stay together also when the rows of other dimensions are close by: a 
 
 A file can write a limit in pieces, and in any order: the digits before the signs, or the size and the sign of its limit in one text. The page goes by where they stand (`web/tests/pieces.mjs`). One form is not read yet and asks for a look: the minus in the text of the size, with `.000` over `.004` behind it.
 
+**Only the Rust library so far** ([#301](https://github.com/mkinney/pdf2sc/issues/301)); the page gets these rules when it uses the library ([#167](https://github.com/mkinney/pdf2sc/issues/167)):
+
+- One leader at rings on one middle, as of a counterbore, stands for each size of its note. When no length on the sheet tells the scale, each size goes to the ring that is as large as it says, by the scale that the sheet names, or by how large the rings are to each other. When they do not tell, or in more than one way, the size asks which circle it is.
+- `R.377` over `R.373` is one radius with two limits, and so is `Ø.750` over `Ø.748`, or `4X R.377` over `R.373`. It asks for a look, as other limits above each other do. Two rows with a leader each are two sizes.
+- An angle can have limits in degrees and minutes: `30° ±.5 DEG`, `35° +1° -2°`, `30°15' ±5'`, also when ° and ± are drawn as lines. What stands behind an angle and is not understood asks for a look.
+- A second unit in brackets can have its own tolerance, `45 ±0.1 [1.772 ±.004]`. When the two do not say the same, the size asks.
+- Two sizes side by side, each in the gap of its own dimension line, are two. When nothing shows that, the first one asks, and the second one is listed under what was left out.
+
 **Arrows that make no place** (`web/page/read-none.js`). Two sizes in two views often stand on one line, and then the last arrow of the one points at the first arrow of the other. When both sizes are shorter than the space between them, that space is no size: they had room for their arrows inside, so it would have it too. The arrows at the middles of the sheet's frame, its centring marks, are none either. Such a space takes only a number that fits its length, and it makes no other number doubtful. When the space is not longer than both sizes, the page goes on asking.
 
 **Two equal places on one line** (`web/page/read-twin.js`). Behind the arrows of a narrow place, a number can stand over the place beside it. When both are equally long, the number fits both, and its length does not say which one it belongs to. When the other place has no number of its own, the page asks for a look. A number in the gap of its line stays without a question, and so does a chain in which each place has its number.

@@ -103,6 +103,8 @@ pub enum Doubt {
     /// The file does not name this sign: only its shape tells it, and nothing on the sheet confirms it.
     ByShape(char),
     OtherCircle,
+    /// One arrow stands for several sizes, and the circles do not show which of them has this one.
+    WhichCircle,
     /// Another number of circles is drawn than the callouts of this size say.
     Circles {
         said: usize,
@@ -198,6 +200,9 @@ impl Doubt {
             }
             Self::OtherCircle => {
                 "Two circles lie one inside the other here, and the arrow ends at the other one. Look which of the two has this size."
+            }
+            Self::WhichCircle => {
+                "One arrow stands here for more than one size, and the circles do not show which of them has this one. Look which circle it is."
             }
             Self::Crowd => "So many texts stand around it that nobody can tell which belong to it.",
             Self::Frame => "A tolerance frame stands at it, and is not read.",

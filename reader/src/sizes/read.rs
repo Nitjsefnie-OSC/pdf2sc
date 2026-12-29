@@ -13,18 +13,20 @@ use super::callouts::{callouts, is_harmless};
 use super::depth::depths_at_lines;
 use super::doubt::Doubt;
 use super::drawn_words::drawn_beside;
-use super::finish::{Whole, count_circles, doubt_file, finish, is_stray};
+use super::finish::{Round, Whole, count_circles, doubt_file, finish, is_stray};
 use super::general::general_of;
 use super::geometry::{middle, round};
 use super::ground::Ground;
 use super::join::{Candidate, Candidates, Drawn, Item, Leader, candidates};
 use super::leaders::{circle_at, circles_of, leaders_of};
 use super::letters::{strange, tidy, upper};
+use super::lost::{missed, only_words};
 use super::notes::in_lists;
 use super::own::of_sheet;
 use super::pairs::pairs_of;
 use super::places::{Placed, at_lines, in_views, place};
 use super::reading::{Reading, Sort};
+use super::rings;
 use super::run::{Run, runs_of};
 use super::scale::{Lines, lengths_say, weigh};
 use super::second::second_units;
@@ -196,25 +198,6 @@ fn note(read: &Reading, r: &Run, ground: &Ground) -> Option<Note> {
     })
 }
 
-/// The check over the whole page: a text that is in no size and in no list is a text that got lost, so it goes into the list.
-fn missed(runs: &[Run], others: &[Option<Why>], items: &[Item], ground: &Ground) -> Vec<Left> {
-    let listed = runs.iter().zip(others).filter(|(_, why)| why.is_some());
-    let seen = listed.map(|(r, _)| r).chain(items.iter().map(|i| &i.run));
-    let seen: HashSet<usize> = seen.flat_map(|r| r.from.iter().copied()).collect();
-    let lost = ground.texts.iter().enumerate();
-    lost.filter(|(i, _)| !seen.contains(i))
-        .map(|(_, t)| {
-            let ([x, y], h) = (t.at, t.height);
-            Left {
-                text: t.text.clone(),
-                why: Why::Note,
-                corners: [[x, y], [x + h, y], [x + h, y - h], [x, y - h]].map(round),
-                used: false,
-            }
-        })
-        .collect()
-}
-
 /// What does not fit or has no line stands first, then what needs a look; each from top to bottom.
 fn order(sizes: &mut [Size]) {
     let worry = |s: &Size| match s.fits {
@@ -299,7 +282,12 @@ pub fn read_page(
     } = join(items, &crowded, &runs, &mut sheet, &drawn, &ground, unit);
     let bare = bare_lines(&runs, &items, &drawn, &ground, &done);
     let per_point = lines.map(|l| l.per_point);
-    let Placed { mut items, got } = place(items, &done, &head, &mut sheet);
+    let Placed { mut items, mut got } = place(items, &done, &head, &mut sheet);
+    // The lines say a scale: then each size is compared with it below (finish.rs).
+    let times = per_point.is_none().then(|| {
+        let by_words = weigh(sheet.scale.as_ref(), Vec::new(), unit, None).per_words;
+        rings::share(&mut items, &mut got, &drawn, by_words)
+    });
     // Only now, with each size at its line, it is known which texts are left: none of them near a size is passed over.
     let stray = items.iter().zip(&got).map(|(i, got)| {
         i.main.is_size() && is_stray(&i.main, got.as_ref().map(|g| &g.place), &drawn, per_point)
@@ -337,7 +325,7 @@ pub fn read_page(
         counts,
     };
     let (mut sizes, mut at, mut notes) = (Vec::new(), Vec::new(), Vec::new());
-    for (item, got) in items.iter().zip(&got) {
+    for (i, (item, got)) in items.iter().zip(&got).enumerate() {
         let reads = [&item.main].into_iter().chain(&item.more);
         notes.extend(reads.filter_map(|read| note(read, &item.run, &ground)));
         if !item.main.is_size() {
@@ -352,7 +340,12 @@ pub fn read_page(
             size.doubts.push(Doubt::Among(word.clone()));
         }
         sizes.push(size);
-        at.push(round_at);
+        let times = times.as_ref().map_or(item.main.count, |t| t[i]);
+        at.push(round_at.map(|(centre, radius)| Round {
+            centre,
+            radius,
+            times,
+        }));
     }
     count_circles(&mut sizes, &at, &drawn.circles);
     order(&mut sizes);
@@ -373,6 +366,7 @@ pub fn read_page(
     });
     let mut left: Vec<Left> = left.collect();
     left.extend(missed(&runs, &sheet.others, &items, &ground));
+    left.extend(only_words(&items));
     if ground.work.is_too_much() || budget.is_spent() {
         return Err(Refusal::Crowded);
     }

@@ -19,6 +19,9 @@ jobs:
       - run: python3 scripts/test_text_only.py
       - run: python3 tests/sheets/test_make.py
       - run: python3 tests/sheets/test_judge.py
+      - run: python3 tests/charts/test_charts.py
+      - run: python3 tests/charts/test_cases.py
+      - run: python3 tests/charts/tolerances/test_score.py
       - run: python3 scripts/check.py
       # The list of free drawings with a model (#115). The run over the drawings themselves needs their sources: no part of CI.
       - run: python3 tools/roundtrip/test_free_sheets.py
@@ -171,8 +174,8 @@ jobs:
           mkdir "$RUNNER_TEMP/saved"
           python3 ../tools/roundtrip/test_saved.py "$RUNNER_TEMP/page" "$RUNNER_TEMP/saved"
   # The PDF reader and the importer that opens a PDF in SolidCraft (#166). It is in no release yet.
-  # Three jobs side by side: `rust` has the tests of the code, `compare` the page's reader against the Rust reader, and
-  # `open` what SolidCraft does with the importer.
+  # Four jobs side by side: `rust` has the tests of the code, `compare` the page's reader against the Rust reader, `charts` one
+  # skill of the reader at a time, and `open` what SolidCraft does with the importer.
   rust:
     needs: changes
     if: needs.changes.outputs.text_only != 'true'
@@ -216,6 +219,26 @@ jobs:
           python3 -I tests/doubts/make.py "$RUNNER_TEMP/doubts"
           python3 -I tests/doubts/make.py "$RUNNER_TEMP/doubt-styles" --styles
           node web/tests/sizes.mjs "$RUNNER_TEMP/page" target/release/examples/sizes "$RUNNER_TEMP/styles" "$RUNNER_TEMP/doubts" "$RUNNER_TEMP/doubt-styles"
+  # What the reader finds in small drawings that try one skill each. All of them run once a day: charts.yml.
+  charts:
+    needs: changes
+    if: needs.changes.outputs.text_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup default 1.99.1
+      - run: cargo build --locked --release --package pdf2sc-reader --example read --example sizes
+      - name: Charts that try one skill of the reader each, the small set, against the list of what is not right yet (#266)
+        run: python3 -I tests/charts/run.py
+      - name: Each box and each row of the charts as a test of its own (#301)
+        run: |
+          cargo build --locked --release --manifest-path tests/charts/tolerances/probe/Cargo.toml --target-dir target/charts-probe
+          python3 -I tests/charts/run_cases.py
   open:
     needs: changes
     if: needs.changes.outputs.text_only != 'true'
@@ -294,7 +317,7 @@ jobs:
   tested:
     # Also when the run is cancelled: a skipped job would count as passed. Not for a change of text: it packs nothing.
     if: ${{ always() && needs.changes.outputs.text_only != 'true' }}
-    needs: [changes, rules, pack, plugin, rust, compare, open, systems]
+    needs: [changes, rules, pack, plugin, rust, compare, charts, open, systems]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -302,7 +325,7 @@ jobs:
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          if [ "$RESULTS" != "success success success success success success success success" ]; then
+          if [ "$RESULTS" != "success success success success success success success success success" ]; then
             echo "::error::not all passed: $RESULTS"
             exit 1
           fi

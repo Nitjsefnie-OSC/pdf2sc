@@ -1,6 +1,6 @@
 """Three books to look at (#301), into target/signs: every sign clean with its name and meaning, each sign 12 times by hand, and each sign in each
 font with a gap where the font has none. They are made up and show no drawing. PDF after ISO 32000-1. Original code, no packages.
-Usage: python3 tests/signs/sheets.py [folder]
+Usage: python3 tests/signs/sheets.py [folder]      python3 tests/signs/sheets.py --overview   makes overview.png anew
 """
 
 import pathlib
@@ -9,6 +9,7 @@ import zlib
 
 import faces
 import hand
+import paint
 import signs
 
 WIDE, HIGH = 842, 595  # A4, lying
@@ -164,7 +165,27 @@ def in_fonts():
     return book
 
 
+def overview(across=17, cell=62):
+    """All signs in one small picture, each once by hand: the only one that the repository keeps."""
+    names, rows = list(signs.ways()), []
+    for i in range(0, len(names), across):
+        row = bytearray(b"\xff" * across * cell * cell)
+        for j, name in enumerate(names[i:i + across]):
+            p = hand.picture(name, 0, "plain", 1, 21)
+            left, top = j * cell + (cell - p["w"]) // 2, (cell - p["h"]) // 2
+            for y in range(max(0, -top), min(p["h"], cell - top)):
+                for x in range(max(0, j * cell - left), min(p["w"], (j + 1) * cell - left)):
+                    v = p["grey"][y * p["w"] + x]
+                    row[(top + y) * across * cell + left + x] = 255 if v > 205 else v // 32 * 32  # few greys and no grain: a small file
+        rows.append(bytes(row))
+    grey = b"".join(rows)
+    return paint.png(across * cell, len(grey) // (across * cell), grey)
+
+
 def main():
+    if sys.argv[1:] == ["--overview"]:
+        (signs.HERE / "overview.png").write_bytes(overview())
+        return
     out = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else signs.HERE.parents[1] / "target/signs"
     out.mkdir(parents=True, exist_ok=True)
     for book in (all_signs(), by_hand(), in_fonts()):

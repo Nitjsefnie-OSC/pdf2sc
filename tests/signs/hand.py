@@ -70,16 +70,22 @@ class Waves:
 
 def written(name, way, trouble="plain", seed=0):
     """The strokes of a sign by hand: [(is it filled, points)], a capital is about 1 high."""
-    luck = random.Random(f"{name}/{way}/{trouble}/{seed}")
+    return by_hand(signs.strokes(name, way), f"{name}/{way}/{trouble}/{seed}", trouble)
+
+
+def by_hand(shapes, words, trouble="plain"):
+    """Clean strokes as a hand makes them. `words`: what the chance follows from."""
+    luck = random.Random(words)
     strong = lambda what, much, little: much if trouble == what else little
     lean = math.tan(math.radians(luck.uniform(15, 30) * luck.choice([1, 1, 1, -0.6]) if trouble == "slanted" else luck.uniform(-3, 7)))
     wide = luck.choice([luck.uniform(0.62, 0.75), luck.uniform(1.3, 1.55)]) if trouble == "out of proportion" else luck.uniform(0.92, 1.1)
     tilt = strong("out of proportion", luck.uniform(-0.18, 0.18), 0.0)
     waves = Waves(luck, strong("unsteady", 0.045, 0.012))
-    x0, _, x1, _ = signs.box(name, way)
+    xs = [x for _, points in shapes for x, _ in points]
+    x0, x1 = min(xs), max(xs)
     loose, run = strong("ends", 0.05, 0.012), strong("ends", 0.13, 0.025)
     out, gone = [], luck.uniform(0, 5)
-    for filled, points in signs.strokes(name, way):
+    for filled, points in shapes:
         points = list(points)
         if not filled and len(points) > 1:
             closed = math.dist(points[0], points[-1]) < 0.02

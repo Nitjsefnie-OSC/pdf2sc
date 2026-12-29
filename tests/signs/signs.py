@@ -91,3 +91,12 @@ def rows():
         raise ValueError("SIGNS.tsv: other columns than signs.py knows")
     out = [dict(zip(COLUMNS, line.split("\t"), strict=True)) for line in lines]
     return {row["name"]: row for row in out}
+
+
+def write_read(read):
+    """Puts what was measured into the column `read_today`."""
+    at = COLUMNS.index("read_today")
+    head, *lines = (HERE / "SIGNS.tsv").read_text(encoding="utf-8").splitlines()
+    cells = [line.split("\t") for line in lines]
+    done = ["\t".join([*c[:at], read[c[0]], *c[at + 1:]]) for c in cells]
+    (HERE / "SIGNS.tsv").write_text("\n".join([head, *done]) + "\n", encoding="utf-8")

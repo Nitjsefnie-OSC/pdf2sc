@@ -1,7 +1,7 @@
 //! A sheet that names no unit and gives each size in both (#201): one unit is taken, and the report says which one and how far the
 //! other numbers are from it, with sizes in the design and without. Original code.
 
-use crate::report::ROW;
+use crate::points::ROW;
 use crate::tests::{MODEL, REVIEW, StandIn};
 use crate::{Want, open};
 use pdf2sc_reader::sizes::Unit;

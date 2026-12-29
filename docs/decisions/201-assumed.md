@@ -17,7 +17,7 @@ Each of these makes it a question again:
 - **A text** anywhere on the sheet that says that it is not to scale, or that nobody shall measure on it: `NOT TO SCALE`, `NOT TO BE SCALED`, `DO NOT MEASURE`, `N.T.S.`, `SCALE: NONE`, and the same in the other languages of the sheets that were seen. Also when the label `SCALE` and its `NONE` are two texts, or when the scale in the title block is `NONE`.
 - **A size that does not fit its lines** in that view. It stands against all three: in a view that is stretched, or that has a piece broken out, what looks even or equal proves nothing either.
 - **Another size.** A size of the drawing always wins, also one for reference. When one for reference does not fit the others, so that it cannot be used, and the missing place can follow from it, that is a question which names it. A round with a size of its own keeps it.
-- **Another width of line:** one of the equal rounds is drawn in another width than the others. It [can be only a mark](201-drawn-holes.md).
+- **Another width of line:** one of the equal rounds is drawn in another width than the others. It [can be only a mark](201-drawn-holes.md). For the same reason a round without a size that is drawn in another width than the edges is never measured.
 - **A count at the size:** `1X Ø6` is not for all of them. The reader says that it read a count, also when that is 1.
 - **A dimension line whose number could not be read,** when it can be about what is missing. The drawing gives a size there, and only the program does not know it. One to the middle of the view stops the first assumption, and one across one of the equal rounds the second. One that runs along the view stops all measuring that way, because the place can follow from it. This holds for each view that shows the same axis of the part: depth runs up and down in the view from above, and from left to right in the view from the right.
 - **A size that was seen and could not be used,** in the same way. One at another place is not about it. One without a line can be about anything of its kind, but a number that is surely larger than the whole view is no place and no round in it. An angle never is.
@@ -42,13 +42,13 @@ The scale of another view, or the one in the title block, proves nothing here: a
 - Else the number has only the places that the lines can tell.
 - It gets no general tolerance: that one is for the sizes of the drawing.
 - The mark says both: "The lines measure 30.05 ± 0.09 mm, and 30 mm was taken."
-- A length is measured from the nearer end of the view that has a place, so that errors do not add up. At most 40 things are taken for one part: nobody checks more.
+- A length is measured from the nearer end of the view that has a place, so that errors do not add up. At most 40 things are taken for one part by itself: nobody checks more. For more the person is [asked, with one list](201-asked.md).
 
 ## Not assumed
 
 - **Flat parts from a picture, and outlines that go by angles** ([31](31-outline-to-part.md)): there a person answers each question on the page.
 - **The panel for a part in an open design:** it goes by the file of sizes.
-- **A diameter or a radius,** also one that a turned part shows only from its side. It [may be measured](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8171675093) by the same rule, when the scale is sure, and marked "check this:". It is not built yet: a round without a size stays a question until a later pull request.
+- **A diameter or a radius,** also one that a turned part shows only from its side. It [may be measured](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8171675093) by the same rule, when the scale is sure, and marked "check this:". By itself nothing does that yet: a round without a size is taken only after [a yes to the list of all of them](201-asked.md).
 - **Rounds that their view shows only dashed** (#110): what speaks against it is looked for at the full lines.
 - **That a row or a circle of holes is even about the middle.** Their places are measured like any other length, or asked for as before.
 

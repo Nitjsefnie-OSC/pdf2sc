@@ -67,7 +67,10 @@ impl Solver<'_> {
             let Some(&(arc, size)) = same.first() else {
                 if a.whole() && !hidden {
                     let at = format!("{}, {} in diameter", v.called(), measured(a.radius * 2.0));
-                    return Err(stop("a circle without a size", &at));
+                    return Err(Stop {
+                        open: Some(Open::Bare { view, arc: *a }.into()),
+                        ..stop("a circle without a size", &at)
+                    });
                 }
                 open.push(*a);
                 continue;
@@ -123,7 +126,7 @@ impl Solver<'_> {
         }
         let alone = open.iter().find(|a| inside(a, &out).is_none());
         if let Some(alone) = alone.filter(|_| !hidden) {
-            return Err(unsized_round(v, alone));
+            return Err(unsized_round(view, v, alone));
         }
         for (size, spots) in found {
             let all = given.iter().filter(|g| like(g.1, size));

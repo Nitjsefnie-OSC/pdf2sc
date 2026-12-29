@@ -14,7 +14,7 @@ use std::f64::consts::FRAC_PI_4;
 
 /// The made-up sheets of the builder's tests.
 #[path = "../../tests/common/mod.rs"]
-mod common;
+pub mod common;
 
 const THICK: f64 = 10.0;
 const FILE: &[u8] = include_bytes!("../../../format/examples/plate-with-lines.pdf2sc.json");
@@ -69,7 +69,11 @@ pub fn said(design: &str, report: &Value) -> (Value, String, Vec<String>) {
 }
 
 fn typed(thickness: Option<f64>, middle: bool) -> Want {
-    let answers = Answers { thickness, middle };
+    let answers = Answers {
+        thickness,
+        middle,
+        ..Answers::default()
+    };
     Want { answers, ..MODEL }
 }
 
@@ -200,7 +204,7 @@ fn deep(depth: &str, thickness: f64) -> (Value, String, Vec<String>, f64) {
     };
     let answers = Answers {
         thickness: Some(thickness),
-        middle: false,
+        ..Answers::default()
     };
     let solid = match answered(read, answers, &[]).1.and_then(part) {
         Ok(made) => made.solid,
@@ -257,7 +261,7 @@ fn a_thickness_below_zero_is_said() {
 fn what_is_drawn_in_the_middle_is_put_there_and_marked() {
     let typed = Answers {
         thickness: Some(THICK),
-        middle: false,
+        ..Answers::default()
     };
     let built = built(typed);
     assert!((built.solid.volume() / volume(THICK) - 1.0).abs() < 1e-3);

@@ -1,7 +1,7 @@
 // The box over the form of step 2 that says what a program has read (#6): the piece of the picture of a scan, how sure the
 // program was, and what else it could be. Original code.
 
-import { fromScan } from "./judge.js";
+import { fromScan, MEASURED, ofMeasured } from "./judge.js";
 import { doubtOf, pieceOf } from "./scan-page.js";
 import { $, app } from "./work.js";
 
@@ -14,7 +14,7 @@ export function showDoubt(old, take) {
   const hints = app.reading?.hints.get(old.id) ?? [];
   const sure = old.confidence >= 0.9 ? "quite sure" : old.confidence >= 0.6 ? "fairly sure" : "not sure";
   $("doubt-piece").replaceChildren(...[pieceOf(old.id, true)].filter(Boolean));
-  $("doubt-text").textContent = [fromScan(old) ? doubtOf(old) : `Read by ${old.read_by.name}: ${old.text ?? "nothing that is a number"}. It is ${sure} (${Math.round(100 * old.confidence)} %).`, ...hints].join(" ");
+  $("doubt-text").textContent = [fromScan(old) ? doubtOf(old) : old.read_by.name === MEASURED ? ofMeasured(old) : `Read by ${old.read_by.name}: ${old.text ?? "nothing that is a number"}. It is ${sure} (${Math.round(100 * old.confidence)} %).`, ...hints].join(" ");
   $("doubt-others").hidden = !old.other_readings.length;
   $("doubt-buttons").replaceChildren(...old.other_readings.map((text) => {
     const b = document.createElement("button");

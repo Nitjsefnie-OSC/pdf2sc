@@ -44,6 +44,9 @@ pub const MODEL: Want = Want {
     answers: Answers {
         thickness: None,
         middle: false,
+        plate: false,
+        measure: false,
+        despite: false,
     },
 };
 pub const REVIEW: Want = Want {
@@ -52,6 +55,7 @@ pub const REVIEW: Want = Want {
 };
 
 /// It answers as SolidCraft does, about this part. `change` makes another part of it.
+#[derive(Default)]
 pub struct StandIn {
     measured: Value,
     edges: Value,

@@ -1,0 +1,136 @@
+//! The one line of a view that no other line supports (#201): which one it is, and which sizes lead there. With a clear yes of the person the part is built all the same, and these sizes say "check this:".
+//! Decision: docs/decisions/201-asked.md. Provenance: original code; plane geometry.
+
+use super::look::{built, unlike};
+use super::page::{Line, dist, near};
+use super::sheet::{Marked, Sheet};
+use crate::measure::tidy;
+use serde_json::Value;
+
+/// More lines than this are not looked through one by one.
+const MOST: usize = 400;
+/// Points: two lines at one place.
+const SAME: f64 = 0.5;
+
+/// Which line the person has said yes to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Yes {
+    /// The one that the question named: its two ends on the page as it is turned.
+    To(Line),
+    /// Whichever it is: the form of SolidCraft is filled in before the drawing is open, and the report names the line then.
+    Any,
+}
+
+/// The one line.
+#[derive(Clone, Debug)]
+pub struct Odd {
+    pub line: Line,
+    /// Which line it is and what is wrong with it, in words.
+    pub text: String,
+    /// The sizes that lead to its place, by their numbers. There is always one.
+    pub sizes: Vec<usize>,
+}
+
+/// The paper's way across a line, when it is level or upright.
+fn across((a, b): &Line) -> Option<usize> {
+    (0..2).find(|k| near(a[*k], b[*k], 0.3))
+}
+
+fn middle((a, b): &Line) -> [f64; 2] {
+    [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0]
+}
+
+/// The sizes that end at this place along the paper's k, or else the shortest one that goes over it.
+fn sizes_at(sheet: &Sheet, k: usize, at: f64) -> Vec<usize> {
+    let lengths = || {
+        sheet.sizes.iter().filter_map(|s| match s {
+            Marked::Length(size, _, way, ends) if *way == k => Some((*size, *ends)),
+            _ => None,
+        })
+    };
+    let ends_there = |ends: [f64; 2]| ends.iter().any(|e| near(*e, at, 1.0));
+    let mut out: Vec<usize> = lengths().filter(|s| ends_there(s.1)).map(|s| s.0).collect();
+    if out.is_empty() {
+        let over = |ends: &[f64; 2]| ends[0].min(ends[1]) <= at && at <= ends[0].max(ends[1]);
+        let long = |ends: &[f64; 2]| (ends[0] - ends[1]).abs();
+        let shortest = lengths().filter(|s| over(&s.1));
+        let shortest = shortest.min_by(|a, b| long(&a.1).total_cmp(&long(&b.1)));
+        out.extend(shortest.map(|s| s.0));
+    }
+    if out.is_empty() {
+        out.extend(sheet.sizes.first().map(Marked::size));
+    }
+    out
+}
+
+/// The one straight line without which the whole drawing looks like the part. None when more than that is wrong. `unit`: how many
+/// mm one of the drawing is, and its sign.
+fn odd(sheet: &Sheet, shots: &[Value], (factor, sign): (f64, &str)) -> Option<Odd> {
+    let (scale, parts) = built(sheet, shots).ok()?;
+    if sheet
+        .views
+        .iter()
+        .map(|v| v.seen.lines.len())
+        .sum::<usize>()
+        > MOST
+    {
+        return None;
+    }
+    for (i, part) in parts.iter().enumerate() {
+        for (n, line) in sheet.views[i].seen.lines.iter().enumerate() {
+            let mut all = sheet.clone();
+            all.views[i].seen.lines.remove(n);
+            if unlike(&all, shots).is_err() {
+                continue;
+            }
+            let k = across(line).unwrap_or(0);
+            let (view, at) = (&part.view, middle(line)[k]);
+            let long = |points: f64| {
+                let long = tidy(points / scale / factor, if factor > 1.0 { 3 } else { 2 });
+                format!("{long} {sign}")
+            };
+            let (from, end) = [(view.x0, "left"), (view.y0, "upper")][k];
+            return Some(Odd {
+                line: *line,
+                text: format!(
+                    "the other views show nothing for a line in {}, {} long and {} from its {end} end",
+                    view.called(),
+                    long(dist(line.0, line.1)),
+                    long((at - from).abs())
+                ),
+                sizes: sizes_at(sheet, k, at),
+            });
+        }
+    }
+    None
+}
+
+impl Yes {
+    fn means(self, odd: &Odd) -> bool {
+        let same = |(a, b): Line| {
+            let (p, q) = odd.line;
+            dist(a, p) < SAME && dist(b, q) < SAME || dist(a, q) < SAME && dist(b, p) < SAME
+        };
+        match self {
+            Yes::Any => true,
+            Yes::To(line) => same(line),
+        }
+    }
+}
+
+/// `unlike`, and when only one line is wrong, that line. With a yes to it the part is as good as one that looks like its drawing,
+/// and the line comes back for the marks.
+pub fn agree(
+    sheet: &Sheet,
+    shots: &[Value],
+    unit: (f64, &str),
+    yes: Option<Yes>,
+) -> Result<Option<Odd>, (String, Option<Odd>)> {
+    let Err(why) = unlike(sheet, shots) else {
+        return Ok(None);
+    };
+    match odd(sheet, shots, unit) {
+        Some(odd) if yes.is_some_and(|yes| yes.means(&odd)) => Ok(Some(odd)),
+        odd => Err((why, odd)),
+    }
+}

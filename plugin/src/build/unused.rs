@@ -1,6 +1,7 @@
 //! What stands in the file and the steps do not go by: it is named, and a depth that no hole has is a question (#78).
 //! Provenance: original code.
 
+use super::flat::says_thickness;
 use super::num::{plain, sizes_in};
 use super::steps::Step;
 use super::views::Chosen;
@@ -53,10 +54,11 @@ pub fn left_out(
             out.push(format!("the note \"{text}\""));
         }
     }
-    // Only at a hole THRU says something that the builder goes by.
+    // Only at a hole THRU says something that the builder goes by. The thickness of a flat plate has it from the person.
+    let is_plate = |s: &Given| file.plate.is_some() && says_thickness(&file.dimensions[s.size]);
     for s in sizes
         .iter()
-        .filter(|s| s.through && s.kind != Kind::Diameter)
+        .filter(|s| s.through && s.kind != Kind::Diameter && !is_plate(s))
     {
         out.push(format!("\"THRU\" beside {}", s.name()));
     }

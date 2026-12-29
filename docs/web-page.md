@@ -5,7 +5,7 @@ https://labs.craftydevs.org/pdf2sc/ opens an old shop drawing in your browser. A
 ## A PDF: from the drawing to the part
 
 1. **Drop the PDF.** The page reads it and says how large the part will be.
-2. **Answer what is missing.** The page asks one thing at a time, and only what it cannot know: how thick a part with one view is, whether something is meant to stand in the middle, how far a hole is from an edge when no size says it. Many drawings need no answer. A number that the lines contradict is not taken, and a very strange thickness is asked once more.
+2. **Answer what is missing.** The page asks one thing at a time, and only what it cannot know: how thick a part with one view is, whether something is meant to stand in the middle, how far a hole is from an edge when no size says it. It can also ask whether the part is [one flat plate, whether to take all missing sizes from the lines, and whether to build although one line does not fit](decisions/201-asked.md). What it asks about is lit up in the drawing. **Back** shows the question before, with your answer. After three questions it asks whether to go on. Many drawings need no answer. A number that the lines contradict is not taken, and a very strange thickness is asked once more.
    **What the page did not use from the drawing stands above the button**: a note such as `THK 12` or `ALL HOLES 5 DEEP`, a tolerance at no size, a line without a number, a scale that does not fit. Look whether the part needs it.
 3. **Press "Save for SolidCraft"**, and open the file in SolidCraft with **File > Open**. It needs SolidCraft 0.75.0 or newer, and no plugin.
 
@@ -91,7 +91,7 @@ To see the page, serve it: `python3 -m http.server -d target/web-page`.
 | `format/` | the format of the saved work: schema, checker, examples |
 | `web/page/` | the page: plain HTML, CSS and JavaScript modules |
 | `plugin/page/`, `web/rules.sh` | the plugin's rules for the page, and how they are built. CI compares what the page says with what the plugin says ([test_said.py](../tools/roundtrip/test_said.py)) |
-| `web/page/make.js`, `plugin/save/` | "Save for SolidCraft": the questions, and the file. CI opens each saved file in SolidCraft ([test_saved.py](../tools/roundtrip/test_saved.py)) |
+| `web/page/make.js`, `web/page/make-ask.js`, `plugin/save/` | "Save for SolidCraft": the questions, and the file. CI opens each saved file in SolidCraft ([test_saved.py](../tools/roundtrip/test_saved.py)) |
 | `web/example.py` | draws the example. CI takes it from the page to the finished part ([test_example.py](../tools/roundtrip/test_example.py)) |
 | `tests/drawings/` | twenty drawings with the truth about each size, and the script that draws them |
 | `tests/scans/` | two scans of a US Navy book, with the truth about each size |

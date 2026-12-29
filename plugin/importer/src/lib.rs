@@ -51,6 +51,7 @@ mod odd_tests;
 mod one_plate;
 #[cfg(test)]
 mod one_plate_tests;
+mod pages;
 mod part;
 mod path;
 mod points;
@@ -66,6 +67,8 @@ mod sheet;
 mod shot;
 #[cfg(test)]
 mod side_holes_tests;
+#[cfg(test)]
+mod silent_tests;
 mod sizes;
 mod solid;
 mod surfaces;

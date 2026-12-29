@@ -6,6 +6,7 @@
 use crate::ask::Question;
 use crate::guesses::Guesses;
 use crate::nothing;
+use crate::pages::not_read;
 use crate::part::Why;
 use crate::sheet::{far, general, known, lines, title};
 use crate::unit::{self, Choice, Taken};
@@ -287,6 +288,7 @@ pub fn read_in(
     let mut guesses = Guesses {
         of_the_sheet: !about.is_empty() || taken.told.is_some(),
         unit: taken.is_guess.then(|| unit::word(taken.unit)),
+        not_read: not_read(source.pages, sizes.of_sheets()),
         ..Guesses::default()
     };
     let per_point = scale.per_point.or(scale.per_words).filter(|p| *p > 0.0);

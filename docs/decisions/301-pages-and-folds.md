@@ -1,0 +1,28 @@
+# 301: Pages that were not read, folds, tubes and thin lines mark the part
+
+**Status:** proposed in the pull request that adds this file.
+
+The second hunt for a wrong part without a mark ([#301](https://github.com/mkinney/pdf2sc/issues/301)) found parts that were built as if the drawing had said all, though it says that something is missing. Nothing more is built now. But the name of the design says `CHECK: `, and a row of the report says why.
+
+## 1. More than one sheet
+
+Only the first page of a file is read ([168](168-pdf-to-part.md)). That stays.
+
+- **A file with more than one page:** the name gets `CHECK: `, and the first row says "Look here: page 2 was not read and is not in the part". Behind it stands that the other pages can change the part.
+- **A sheet that says that there are more** (`SHEET 1 OF 2`, `SHT 2 OF 3`, `BLATT 1 VON 2`, `1 OF 2` in the title block or beside the label SHEET), when the file has fewer pages than that: the same, with the numbers of the sheets.
+- `SHEET 1 OF 1` asks nothing. With a slash it counts only when nothing else is in the text: `SHEET 1/4 THK` is a plate.
+- **A cover, a parts list or an empty page counts as not read too.** To say that a page does not matter, somebody has to read it.
+- Without a part nothing is new: the first line says "This is page 1 of 2" as before.
+
+**What can go wrong.** A file whose other pages do not matter gets a mark for nothing. `SHEET 1` and `OF 2` as two texts in two cells are not joined, and `SEE SHEET 2` alone is not looked at: then only the number of pages helps. A file of sizes that the web page saved is not changed: there the person chose the page and confirmed each size.
+
+**What reading all pages would need.** This is not built. It belongs to the slice of the views ([#312](https://github.com/mkinney/pdf2sc/issues/312)), and needs an answer to each of these:
+
+1. *What is on the page?* Views with sizes, or a parts list, a cover, a certificate. A page that is wrongly called "no drawing" would be the same silent fault again, so in doubt it stays a mark.
+2. *Which part is it of?* The same part goes on over several sheets, or each sheet has a part of its own. Signs are the number and the name in the title block and `SHEET n OF m`. When they do not agree it is a question: views of two parts in one design are worse than a missing page.
+3. *Which view is it, and where does it stand?* Views on one page find each other because they stand in line. Across pages nothing is in line. Only names are left (`SECTION A-A`, `VIEW FROM THE REAR`, `DETAIL B`) with the arrows of the section on another page, and sizes and outlines that fit.
+4. *What holds for which page?* Each page has its own scale, and can have its own unit, projection and general tolerance.
+5. *What does the file say?* The format of the sizes ([format.md](../format.md)) has one page with its lines and points. Several pages are a new version of it.
+6. *Room and time.* The limits for texts, lines and time hold for one page.
+
+A first step that needs none of this: read each page alone, and name in the row what it is ("page 2: 1 view, 5 sizes").

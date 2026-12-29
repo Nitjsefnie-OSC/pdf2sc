@@ -35,6 +35,7 @@ impl Page {
             pen.width *= by;
         }
         self.fills.iter_mut().flatten().for_each(on);
-        self.blots.iter_mut().flatten().for_each(|n| *n *= by);
+        let boxes = self.blots.iter_mut().chain(&mut self.opaque.0);
+        boxes.flatten().for_each(|n| *n *= by);
     }
 }

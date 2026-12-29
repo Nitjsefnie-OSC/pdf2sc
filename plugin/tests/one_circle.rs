@@ -63,3 +63,25 @@ fn a_size_for_both_arcs_is_built_as_it_was() {
         assert!(!told.contains("around one middle"), "{told}");
     }
 }
+
+/// It has no place, and only the second arc has no size: that is where it belongs, as before.
+#[test]
+fn a_radius_without_a_place_keeps_the_second_arc() {
+    let mut d = key([0.01, 0.05], 0.0);
+    let mut nowhere = d.sizes[2].clone();
+    nowhere.points.clear();
+    d.sizes.push(nowhere);
+    let told = told(&d);
+    assert!(told.starts_with("Will be built: "), "{told}");
+    assert!(told.contains("the only round that it fits"), "{told}");
+    assert!(!told.contains("around one middle"), "{told}");
+}
+
+/// Equal radii, and the lower arc stands 0.4 points farther down: that can be a longer part, so it is said.
+#[test]
+fn equal_arcs_with_two_middles_are_not_joined_without_a_word() {
+    let told = told(&key([0.0, 0.0], 0.4));
+    assert!(told.starts_with("Will be built: "), "{told}");
+    assert!(told.contains("around one middle"), "{told}");
+    assert!(told.contains("their middles are drawn "), "{told}");
+}

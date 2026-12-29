@@ -89,19 +89,24 @@ fn of_one_circle(view: &mut View, sizes: &Sizes) -> Vec<String> {
             all.iter()
                 .any(|o| !a.whole() && near(a.radius, o.radius, EQUAL))
         };
-        if more.any(is_more) || all.iter().any(|a| sized.contains(&a.id)) {
+        // One without a place finds its arc later (unplaced.rs).
+        let nowhere = |o: &Given| o.kind == Kind::Radius && o.points.is_empty();
+        if rounds().any(nowhere) || more.any(is_more) || all.iter().any(|a| sized.contains(&a.id)) {
             continue;
         }
         let off = |a: &Arc| (a.radius - first.radius).abs();
         let farthest = all.iter().max_by(|a, b| off(a).total_cmp(&off(b)));
-        // Those that the file has with one radius need no word.
-        if let Some(other) = farthest.filter(|a| off(a) > EQUAL) {
+        // Those that the file has with one radius and one middle need no word.
+        let apart = |a: &Arc| dist(a.centre, first.centre);
+        let middles = all.iter().map(apart).fold(0.0, f64::max);
+        if let Some(other) = farthest.filter(|a| off(a) > EQUAL || middles > 0.3) {
             told.push(format!(
-                "{} is for arcs of {} and {}{ONE_MIDDLE}{:.1} %",
+                "{} is for arcs of {} and {}{ONE_MIDDLE}{:.1} %; their middles are drawn {} apart",
                 s.name(),
                 measured(first.radius),
                 measured(other.radius),
-                100.0 * off(other) / first.radius
+                100.0 * off(other) / first.radius,
+                measured(middles)
             ));
         }
         for arc in &mut view.arcs {

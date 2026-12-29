@@ -167,7 +167,7 @@ fn through(read: &mut Read) {
             "No text says how deep this round is. It was cut as deep as the edge that it lies in."
         } else if text.contains(ONE_MIDDLE) {
             ask = "is it for both arcs?";
-            "The file draws two arcs of one circle with two radii, and only one has a size. It was taken for both."
+            "The file draws two arcs of one circle with two radii or two middles, and only one has a size. It was taken for both."
         } else {
             continue;
         };

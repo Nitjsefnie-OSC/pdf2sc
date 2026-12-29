@@ -14,6 +14,7 @@ use super::reading::{Reading, Sort};
 use super::scale::is_off;
 use super::times::Counts;
 use super::{Kind, Size};
+use crate::Page;
 use crate::shapes::{Point, distance};
 
 /// Points: a CAD program draws equal holes equally large.
@@ -181,6 +182,8 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
             main.doubt(Doubt::OnlyFits);
         } else if got.pushed {
             main.doubt(Doubt::Pushed);
+        } else if got.twin {
+            main.doubt(Doubt::Twin);
         }
         if kind == Kind::Length && place.circle.is_some() {
             kind = Kind::Diameter;
@@ -240,6 +243,20 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
     (size, round_at)
 }
 
+/// What is doubtful about the whole file is so about each size of it.
+pub fn doubt_file(page: &Page, size: &mut Size) {
+    let all = [
+        (
+            page.unsure > 0 && !size.points.is_empty(),
+            Doubt::UnsureLines,
+        ),
+        (page.comments_left > 0, Doubt::MoreComments),
+        (page.font_missing, Doubt::FontMissing),
+    ];
+    let its = all.into_iter().filter(|d| d.0).map(|d| d.1);
+    size.doubts.extend(its);
+}
+
 /// Are there as many circles of a size as its callouts say? `at`: the circle at each size.
 pub fn count_circles(sizes: &mut [Size], at: &[Option<(Point, f64)>], circles: &[Circle]) {
     let whole: Vec<&Circle> = circles.iter().filter(|c| c.sweep > WHOLE).collect();
@@ -283,4 +300,20 @@ pub fn count_circles(sizes: &mut [Size], at: &[Option<(Point, f64)>], circles: &
             }
         }
     }
+}
+
+/// What does not fit or has no line stands first, then what needs a look; each from top to bottom.
+pub fn order(sizes: &mut [Size]) {
+    let worry = |s: &Size| match s.fits {
+        _ if s.points.is_empty() || s.value.is_none() => 0,
+        Some(false) => 0,
+        _ if s.doubts.is_empty() && !s.reference => 2,
+        _ => 1,
+    };
+    sizes.sort_by(|a, b| {
+        let by_place = a.at[1]
+            .total_cmp(&b.at[1])
+            .then(a.at[0].total_cmp(&b.at[0]));
+        worry(a).cmp(&worry(b)).then(by_place)
+    });
 }

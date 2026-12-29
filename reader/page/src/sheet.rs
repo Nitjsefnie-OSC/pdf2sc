@@ -2,7 +2,7 @@
 //! Provenance: the form is that of `readPage` in `web/page/read.js` and of `web/page/linework.js`, of this repository.
 
 use pdf2sc_reader::sizes::{
-    Aside, Common, Field, For, General, Open, Scale, Sizes, State, Title, Topic, Why,
+    Aside, Common, Field, For, General, Holes, Open, Scale, Sizes, State, Title, Topic, Why,
 };
 use pdf2sc_reader::{LineKind, Page};
 use serde_json::{Value, json};
@@ -192,11 +192,27 @@ fn of_file(page: &Page) -> Vec<String> {
     all.map(|a| a.1.to_string()).collect()
 }
 
+/// What was assumed for a table of holes, and the rows of it that are no sizes (docs/decisions/201-hole-table.md).
+fn holes(h: &Holes) -> Vec<String> {
+    let off = h.off.iter().map(|row| {
+        format!("A row of the table of holes fits no circle, and is not in the list: {row}. The place or the size in the table is another one than that of the circle.")
+    });
+    let mark = (h.radius > 0.0).then(|| {
+        format!("Assumed: the small circle at \"{}\" is no hole. It marks the origin of the table of holes.", h.said)
+    });
+    off.chain(mark).collect()
+}
+
 /// What was not read, or is not sure, and is in no list of the page. `picture`: the page is read as a picture too.
 pub fn lost(page: &Page, sizes: &Sizes, picture: bool) -> Vec<String> {
     let mut out = of_file(page);
     let is_told = |a: &Aside| match a.topic {
-        Topic::NoNumber | Topic::Unseen | Topic::Hidden | Topic::Comments | Topic::Scales => true,
+        Topic::NoNumber
+        | Topic::Unseen
+        | Topic::Hidden
+        | Topic::Comments
+        | Topic::Scales
+        | Topic::Drawn => true,
         Topic::Pictures => page.pictured > PICTURE && !picture,
         _ => false,
     };
@@ -212,6 +228,7 @@ pub fn lost(page: &Page, sizes: &Sizes, picture: bool) -> Vec<String> {
             "The page found no dimension line on this sheet, so none of its {alone} numbers is joined to one. If the drawing has such lines, their arrows have a form that the page does not know, and you mark the sizes by hand."
         ));
     }
+    out.extend(sizes.holes.iter().flat_map(holes));
     if let Some(which) = page.projection().filter(|_| page.projection_is_drawn()) {
         out.push(format!(
             "Assumed: {which}-angle projection, from the symbol on the sheet. No word on the sheet names it. If the symbol is wrong, the part is mirrored."

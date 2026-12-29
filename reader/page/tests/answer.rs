@@ -4,6 +4,7 @@
 #[path = "../../tests/common/mod.rs"]
 mod common;
 
+use common::holes::{HEADS, ROWS, sheet};
 use common::{Sheet, drawn::two, text, with};
 use pdf2sc_reader_page::answer::answer;
 use serde_json::{Value, json};
@@ -109,4 +110,36 @@ fn a_round_on_a_coarse_grid_is_one_arc() {
     let found = arcs(&format!("{path} S"));
     assert_eq!(found.len(), 1);
     assert!((found[0][2].as_f64().expect("a radius") - 40.0).abs() < 0.2);
+}
+
+/// #201: a table of holes gives sizes. What was assumed for it is said, and so is a row that gives none.
+#[test]
+fn a_table_of_holes_says_what_was_assumed() {
+    let told = |all: &Value, what: &str| {
+        let tell = all["tell"].as_array().expect("sentences");
+        tell.iter()
+            .any(|t| t.as_str().is_some_and(|t| t.contains(what)))
+    };
+    let arcs = |all: &Value| {
+        let kinds = all["lines"].as_array().expect("lines").iter();
+        kinds
+            .map(|k| k["arcs"].as_array().map_or(0, Vec::len))
+            .sum::<usize>()
+    };
+    let all = answer(sheet(HEADS, &ROWS).bytes(), 0);
+    assert!(told(&all, "REF (0,0)\" is no hole") && !told(&all, "fits no circle"));
+    let drawn = pdf2sc_reader::Drawing::open(sheet(HEADS, &ROWS).bytes()).and_then(|d| d.look(0));
+    let drawn = drawn.expect("a drawing").arcs.len();
+    assert_eq!(
+        arcs(&all),
+        drawn - 1,
+        "the mark of the origin is no line of the part"
+    );
+    let mut rows = ROWS;
+    rows[1] = ["H2", "58", "25", "\\33010"];
+    let all = answer(sheet(HEADS, &rows).bytes(), 0);
+    assert!(told(
+        &all,
+        "fits no circle, and is not in the list: H2: X 58, Y 25, Ø10."
+    ));
 }

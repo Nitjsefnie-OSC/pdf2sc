@@ -2,6 +2,8 @@
 //! Provenance: port of `linework` in `web/page/linework.js`, of this repository.
 
 use crate::Page;
+use crate::shapes::{Arc, distance};
+use crate::sizes::Holes;
 
 /// As many as docs/format.md allows.
 const MOST_KINDS: usize = 20;
@@ -39,16 +41,21 @@ fn kind<'a>(all: &'a mut Vec<LineKind>, width: f64, dash: &'static str) -> &'a m
 }
 
 impl Page {
-    /// All of them, the widest kind first.
-    pub fn line_kinds(&self) -> Vec<LineKind> {
+    /// All of them, the widest kind first. `holes`: the mark at the origin of a table of holes is no hole.
+    pub fn line_kinds(&self, holes: Option<&Holes>) -> Vec<LineKind> {
         let mut all = Vec::new();
+        let is_mark = |a: &Arc| {
+            holes.is_some_and(|h| {
+                distance(a.centre, h.origin) < 0.1 && (a.radius - h.radius).abs() < 0.1
+            })
+        };
         for ([a, b], pen) in &self.lines {
             // A line without a pen was drawn as a thin filled box.
             let (width, dash) = pen.as_ref().map_or((0.0, "none"), |p| (p.width, p.dash));
             let line = [a[0], a[1], b[0], b[1]].map(|n| round(n, 3));
             kind(&mut all, width, dash).lines.push(line);
         }
-        for (arc, pen) in &self.arcs {
+        for (arc, pen) in self.arcs.iter().filter(|a| !is_mark(&a.0)) {
             let [x, y, r] = [arc.centre[0], arc.centre[1], arc.radius].map(|n| round(n, 3));
             let [from, sweep] = [arc.from, arc.sweep].map(|n| round(n, 5));
             let arc = [x, y, r, from, sweep];
@@ -59,8 +66,8 @@ impl Page {
     }
 
     /// The same; none when a file cannot hold them all: some alone would be another drawing.
-    pub fn linework(&self) -> Option<Vec<LineKind>> {
-        let all = self.line_kinds();
+    pub fn linework(&self, holes: Option<&Holes>) -> Option<Vec<LineKind>> {
+        let all = self.line_kinds(holes);
         let fits = all.len() <= MOST_KINDS && self.lines.len() + self.arcs.len() <= MOST_LINES;
         fits.then_some(all)
     }

@@ -5,7 +5,7 @@
 
 use pdf2sc_plugin::file::{self, New};
 use pdf2sc_plugin::short;
-use pdf2sc_reader::sizes::{For, Rule, Sizes, Title};
+use pdf2sc_reader::sizes::{For, Holes, Rule, Sizes, Title};
 use pdf2sc_reader::{LineKind, Page};
 use serde_json::{Value, json};
 
@@ -30,13 +30,15 @@ fn written(all: &[LineKind]) -> Value {
 }
 
 /// The lines by their kind, the widest first; none when a file cannot hold them all: some alone would be another drawing.
-pub fn lines(page: &Page) -> Value {
-    page.linework().map_or(Value::Null, |all| written(&all))
+pub fn lines(page: &Page, holes: Option<&Holes>) -> Value {
+    let all = page.linework(holes);
+    all.map_or(Value::Null, |all| written(&all))
 }
 
 /// All of them, also when they are more than a file can hold.
 pub fn all_lines(page: &Page) -> New<Vec<file::LineKind>> {
-    serde_json::from_value(written(&page.line_kinds())).map_or_else(|_| New::default(), New::says)
+    serde_json::from_value(written(&page.line_kinds(None)))
+        .map_or_else(|_| New::default(), New::says)
 }
 
 /// Only when it holds without a question.

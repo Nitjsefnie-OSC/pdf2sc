@@ -55,7 +55,7 @@ fn read(page: &Page, sizes: &Sizes) -> Value {
         "covered": page.pictured > sheet::PICTURE, "drawn": drawn, "picture": is_picture || drawn,
         "title": sheet::title(&sizes.title), "sizes": all, "others": sheet::others(page, sizes), "joined": sizes.joined,
         "tell": sheet::tell(page, sizes, &lost), "lost": lost, "plan": sizes.plan.unwrap_or(0),
-        "lines": page.linework().filter(|l| !l.is_empty()).map(|l| sheet::lines(&l)), "projection": page.projection(),
+        "lines": page.linework(sizes.holes.as_ref()).filter(|l| !l.is_empty()).map(|l| sheet::lines(&l)), "projection": page.projection(),
     })
 }
 

@@ -9,6 +9,9 @@ use common::{asked, draw, told};
 use pdf2sc_plugin::build::dashes::put_together;
 use pdf2sc_plugin::build::page::{Group, Line, dist};
 use std::f64::consts::TAU;
+use std::sync::mpsc::channel;
+use std::thread::spawn;
+use std::time::Duration;
 
 const M: f64 = 210.0;
 const ALL: [f64; 3] = [0.3, 2.4, 4.5];
@@ -61,6 +64,45 @@ fn single_strokes_are_the_same_as_dashed_lines() {
     let text = told(&dashed.file());
     assert!(text.contains("a bore, with the diameter"), "{text}");
     assert_eq!(told(&file), text);
+    // The same when the file draws each dash twice.
+    draw(&mut file, 0.7, "none", &single, &[]);
+    assert_eq!(told(&file), text);
+}
+
+#[test]
+fn a_short_middle_line_is_no_hidden_line() {
+    // Long, short, long, as at a small hole.
+    let one = |x: f64| [[x, x + 14.0], [x + 17.0, x + 21.0], [x + 24.0, x + 38.0]];
+    let short = [100.0, 180.0, 260.0].into_iter().flat_map(one);
+    let alone: Vec<L> = short.map(|[a, b]| [a, 160.0, b, 160.0]).collect();
+    let mut beside = alone.clone();
+    for y in [100.0, 120.0] {
+        beside.extend(strokes([100.0, y, 300.0, y], &[8.0]));
+    }
+    for lines in [alone, beside] {
+        let out = made(&lines);
+        assert!(
+            !out.dash && out.lines.len() == lines.len(),
+            "{:?}",
+            out.lines
+        );
+    }
+}
+
+#[test]
+fn a_ring_that_a_line_runs_into_comes_to_an_end() {
+    // Two of the three ends at the corner touch the third one, but not each other.
+    let lines = [
+        [0.03, 0.0, 10.0, 0.0],
+        [0.0, 0.0, 0.0, 0.6],
+        [0.0, 0.6, -0.5, 0.3],
+        [-0.5, 0.3, -0.03, 0.0],
+    ];
+    let (send, done) = channel();
+    spawn(move || send.send(made(&lines)));
+    let out = done.recv_timeout(Duration::from_secs(20));
+    let out = out.expect("it goes around for ever");
+    assert!(!out.dash && out.lines.len() == 4);
 }
 
 fn group(width: f64, lines: &[L]) -> Group {

@@ -18,6 +18,8 @@ const AHEAD: f64 = 0.866;
 const OFF: f64 = 0.3;
 /// So many dashes between two gaps say how long a dash is.
 const LEAST: usize = 3;
+/// So many times as long as the usual dash between the gaps of its row, a dash at the end of the row is the long one of a middle line.
+const OUTER: f64 = 1.75;
 /// The share of these dashes that are equally long, by a quarter more or less, and the share of the pen that is dashes.
 const EQUAL: f64 = 0.7;
 const ALL: f64 = 0.9;
@@ -83,7 +85,10 @@ impl Strokes {
             .collect();
         let next = |e: usize| match touch[e][..] {
             [] => gaps[e].filter(|f| gaps[*f] == Some(e)).map(|f| (f, true)),
-            [f] if f / 2 != e / 2 && out.goes_on(e, f, false) => Some((f, false)),
+            // `f` may touch one more than `e` does. Only when each touches just the other, a walk comes back to where it began.
+            [f] if f / 2 != e / 2 && touch[f].len() == 1 && out.goes_on(e, f, false) => {
+                Some((f, false))
+            }
             _ => None,
         };
         out.next = ends.clone().map(next).collect();
@@ -175,7 +180,27 @@ impl Strokes {
     }
 }
 
+/// The one in the middle, by length.
+fn usual(dashes: &[f64]) -> Option<f64> {
+    let mut all = dashes.to_vec();
+    all.sort_by(f64::total_cmp);
+    all.get(all.len() / 2).copied()
+}
+
 impl Row {
+    /// The dashes between two gaps.
+    fn inner(&self) -> &[f64] {
+        let last = self.dashes.len().saturating_sub(1).max(1);
+        self.dashes.get(1..last).unwrap_or(&[])
+    }
+
+    /// Long, short, long: also where a middle line is so short that no long stroke stands between two gaps.
+    fn is_middle(&self) -> bool {
+        let ends = [self.dashes.first(), self.dashes.last()];
+        let long = |by: f64| ends.iter().flatten().any(|d| **d > OUTER * by);
+        usual(self.inner()).is_some_and(long)
+    }
+
     fn line(&self) -> Option<Line> {
         let (a, b) = (*self.places.first()?, *self.places.last()?);
         let along = way(a, b);
@@ -211,16 +236,16 @@ impl Row {
 }
 
 /// Whether these rows are dashed lines, and hardly anything else is there: the long and short strokes of a middle line are not
-/// equally long, and an outline or a dimension line has no gaps.
+/// equally long, and an outline or a dimension line has no gaps. With one middle line, the pen draws more than hidden lines.
 fn are_dashes(rows: &[Row]) -> bool {
-    let inner = rows.iter().filter(|r| r.dashes.len() > 2);
-    let inner = inner.flat_map(|r| &r.dashes[1..r.dashes.len() - 1]);
-    let mut inner: Vec<f64> = inner.copied().collect();
-    inner.sort_by(f64::total_cmp);
-    let Some(usual) = inner.get(inner.len() / 2).filter(|_| inner.len() >= LEAST) else {
+    let inner: Vec<f64> = rows.iter().flat_map(Row::inner).copied().collect();
+    let Some(usual) = usual(&inner).filter(|_| inner.len() >= LEAST) else {
         return false;
     };
-    let equal = inner.iter().filter(|d| near(**d, *usual, usual / 4.0));
+    if rows.iter().any(Row::is_middle) {
+        return false;
+    }
+    let equal = inner.iter().filter(|d| near(**d, usual, usual / 4.0));
     let long = |r: &Row| r.dashes.iter().sum::<f64>();
     let whole: f64 = rows.iter().map(long).sum();
     let dashed: f64 = rows.iter().filter(|r| r.dashes.len() > 1).map(long).sum();

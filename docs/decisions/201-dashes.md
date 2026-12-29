@@ -4,14 +4,15 @@
 
 Many programs do not write "this line is dashed" into a PDF. They write each dash as a short line of its own. To the plugin these were edges that begin and end at nothing, so such a sheet gave no part.
 
-**The rule** ([dashes.rs](../../plugin/src/build/dashes.rs)). What is drawn with one pen (one width, one colour) becomes hidden lines when all of this holds:
+**The rule** ([dashes.rs](../../plugin/src/build/dashes.rs)). What is drawn with one pen (one width of line; the file does not say the colour) becomes hidden lines when all of this holds:
 
 - the pen is narrower than another one of the sheet. The widest pen draws the edges, and a sheet with one pen says nothing;
 - its strokes go on from one to the next over gaps of at most 6 points of the paper, no more than 30 degrees aslant;
 - at least three dashes stand between two gaps, and 70 % of these are equally long, by a quarter more or less. The long and short strokes of a middle line are not;
+- no row is long, short, long: a dash at its end more than 1.75 times as long as the usual one between its gaps. That is a middle line, also a short one at a small hole, and a pen that draws one stays as it is;
 - 90 % of all that the pen draws lies in such rows. A pen that also draws dimension lines stays as it is.
 
-Then each row becomes one line or one round, when all its places lie within 0.3 points of it. A line ends at a corner, and where three strokes meet. A bent row that is no round stays in its pieces, but as a hidden line.
+Then each row becomes one line or one round, when all its places lie within 0.3 points of it. A line ends at a corner, and where three strokes meet. What is drawn twice is one line before all this. A bent row that is no round stays in its pieces, but as a hidden line.
 
 **What can go wrong.** A thin pen that draws only a row of equal short marks, one behind the other, is taken for a hidden line. It can not become an edge that way: a hidden line that fits nothing is a question, and the finished part is compared with all lines of the drawing as before.
 

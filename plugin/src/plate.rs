@@ -36,6 +36,15 @@ pub fn is_plate(file: &mut File, plate: &Plate) {
     file.plate = Some(plate.at);
 }
 
+/// Whether a text of the drawing speaks of a depth.
+fn has_a_depth(file: &File) -> bool {
+    let sizes = file.dimensions.iter();
+    let sizes = sizes.flat_map(|d| [(d.text.as_ref(), false), (d.words.as_ref(), true)]);
+    let sizes = sizes.filter_map(|(text, beside)| Some((text?, beside)));
+    let mut texts = sizes.chain(file.texts.iter().map(|t| (t, false)));
+    texts.any(|(t, beside)| speaks_of_a_depth(t, beside))
+}
+
 /// The view that would make a part if it were the outline of a flat plate, or None. The file is as it was then. `middle`: as in
 /// `assume`.
 pub fn plate_of(file: &mut File, middle: bool) -> Option<Plate> {
@@ -43,9 +52,7 @@ pub fn plate_of(file: &mut File, middle: bool) -> Option<Plate> {
         return None;
     }
     // Where a text speaks of a depth, not all goes through, and the depth is the question.
-    let sizes = file.dimensions.iter();
-    let mut texts = sizes.flat_map(|d| d.text.iter().chain(d.words.iter()));
-    if texts.any(|t| speaks_of_a_depth(t)) || file.texts.iter().any(|t| speaks_of_a_depth(t)) {
+    if has_a_depth(file) {
         return None;
     }
     let turn = Turn::new(file.drawing.turn).ok()?;

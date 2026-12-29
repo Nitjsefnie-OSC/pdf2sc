@@ -36,7 +36,7 @@ def unit_sheet(host, name, right):
     is_plate(name, measured, right, 1)
     mixed = name == "unit/inch-one-size-in-mm.pdf"  # that size and the lines name the unit (#301)
     likely = "/forms-" not in name and not mixed
-    sizes = without_unit(name, listed, sure=not likely)
+    sizes = without_unit(name, listed, sure=not (likely or mixed))
     left = collections.Counter(round(n, 6) for n in right["sizes_mm"])
     left.subtract(round(p["value"], 6) for p in sizes)
     assert min(left.values()) >= 0, (name, +left, -left)

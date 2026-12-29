@@ -2,10 +2,13 @@
 
 use crate::both_tests::common;
 use crate::points::ROW;
+use crate::sizes::{Source, read};
 use crate::tests::StandIn;
+use crate::tried::Doubt;
 use crate::{Want, open};
 use common::drawn::length;
 use common::text;
+use pdf2sc_reader::Drawing;
 use pdf2sc_reader::sizes::Unit;
 use serde_json::Value;
 
@@ -107,5 +110,24 @@ fn a_part_is_built_from_a_mixed_sheet() {
     box_mm.sort_by(f64::total_cmp);
     for (is, right) in box_mm.iter().zip([12.7, 63.5, 101.6]) {
         assert!((is - right).abs() < 1e-6, "{box_mm:?}");
+    }
+}
+
+/// The words name the unit, and each size of the other one says it itself: nothing is left to check about the unit of the design.
+#[test]
+fn a_unit_in_words_is_not_asked_because_of_a_few_sizes_in_the_other_one() {
+    for (words, is_said) in [(MM, true), ("PLATE", false)] {
+        let pdf = sheet(&NAMED, words);
+        let page = Drawing::open(pdf).expect("a PDF").read(0).expect("a page");
+        let source = Source {
+            name: "x.pdf",
+            sha256: &"a".repeat(64),
+            pages: 1,
+        };
+        let sizes = page.sizes().map_err(|e| e.to_string()).expect("sizes");
+        let read = read(&page, &sizes, &source, None, Doubt::Build);
+        let read = read.unwrap_or_else(|w| panic!("{}", w.rule));
+        assert_eq!(read.guesses.unit_is_said, is_said, "{words}");
+        assert_eq!(read.guesses.of_the_sheet, !is_said, "{words}");
     }
 }

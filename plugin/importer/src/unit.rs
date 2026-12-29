@@ -7,7 +7,7 @@ use crate::mixed;
 use crate::part::Why;
 use crate::tried::Doubt;
 use pdf2sc_plugin::measure::tidy;
-use pdf2sc_reader::sizes::{Both, Says, Sign, Sizes, Unit, UnitSigns};
+use pdf2sc_reader::sizes::{Both, By, Says, Sign, Sizes, Unit, UnitSigns};
 use pdf2sc_reader::{Page, Refusal};
 
 pub struct Taken {
@@ -20,6 +20,8 @@ pub struct Taken {
     pub told: Option<[String; 2]>,
     /// One sign alone says it.
     pub is_guess: bool,
+    /// Words of the sheet name it, and nothing else on the sheet asks about it.
+    pub is_said: bool,
 }
 
 /// The unit that the person chose. It can be left over from the drawing before.
@@ -241,6 +243,7 @@ impl Choice {
             told,
             doubt,
             is_guess: false,
+            is_said: false,
         }
     }
 }
@@ -259,21 +262,17 @@ pub fn taken(
     }
     if let Some(choice) = choice {
         let mut taken = choice.taken();
-        if let Some([row, more]) = mixed::row(&sizes.kinds, taken.unit) {
-            taken.told = Some(match taken.told {
-                Some([first, whole]) => [first, format!("{whole} {more}")],
-                None => [row, more],
-            });
-        }
+        taken.told = mixed::with(taken.told, &sizes.kinds, taken.unit);
         return Ok(taken);
     }
     if let Some(unit) = sizes.unit {
+        let both = sizes.both.as_ref().map(|b| guessed_row(b, unit));
         return Ok(Taken {
             unit,
             from: "drawing",
             doubt: None,
-            told: (sizes.both.as_ref().map(|b| guessed_row(b, unit)))
-                .or_else(|| mixed::row(&sizes.kinds, unit)),
+            is_said: both.is_none() && sizes.by == Some(By::Words) && !sizes.kinds.is_open,
+            told: mixed::with(both, &sizes.kinds, unit),
             is_guess: false,
         });
     }
@@ -313,5 +312,6 @@ pub fn taken(
         doubt: Some(text.clone()),
         told: Some([row, text]),
         is_guess,
+        is_said: false,
     })
 }

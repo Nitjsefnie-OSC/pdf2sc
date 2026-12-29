@@ -1,7 +1,7 @@
 //! What the report says once about a sheet that mixes inch and mm: which sizes were taken in the other unit.
 //! Provenance: original code; the rules are in docs/decisions/301-unit-kinds.md (#301).
 
-use pdf2sc_reader::sizes::{Kinds, Other, Proof, Unit};
+use pdf2sc_reader::sizes::{Kinds, Other, Proof, SheetKind, Unit};
 
 /// So many sizes are named.
 const NAMED: usize = 12;
@@ -27,10 +27,12 @@ pub fn row(kinds: &Kinds, unit: Unit) -> Option<[String; 2]> {
     let first = kinds.others.first()?;
     let n = kinds.others.len();
     let were = if n == 1 { "size was" } else { "sizes were" };
-    let row = format!(
-        "This drawing mixes inch and mm: {n} {were} taken in {}",
-        first.unit
-    );
+    // Each size in both units, and a few in one of them only: that is no mixed sheet.
+    let begin = match kinds.kind {
+        Some(SheetKind::Both) => "Not all sizes are in both units",
+        _ => "This drawing mixes inch and mm",
+    };
+    let row = format!("{begin}: {n} {were} taken in {}", first.unit);
     let by = |by: Proof| -> Vec<&Other> { kinds.others.iter().filter(|o| o.by == by).collect() };
     let (own, line) = (by(Proof::OwnSign), by(Proof::Line));
     let mut more = format!("{row}, and all others in {unit}.");
@@ -44,4 +46,13 @@ pub fn row(kinds: &Kinds, unit: Unit) -> Option<[String; 2]> {
         );
     }
     Some([row, more])
+}
+
+/// The row for the unit, with what `row` says behind it, or that one alone.
+pub fn with(told: Option<[String; 2]>, kinds: &Kinds, unit: Unit) -> Option<[String; 2]> {
+    let mixed = row(kinds, unit);
+    match (told, mixed) {
+        (Some([first, whole]), Some([_, more])) => Some([first, format!("{whole} {more}")]),
+        (told, mixed) => told.or(mixed),
+    }
 }

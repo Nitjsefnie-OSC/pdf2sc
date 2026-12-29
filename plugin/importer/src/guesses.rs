@@ -35,6 +35,8 @@ pub struct Guesses {
     /// Something about the whole sheet was assumed, and has its row: by which symbol the views stand, which of two units counts, or
     /// that a view a little out of line belongs to the others.
     pub of_the_sheet: bool,
+    /// Words of the sheet name its unit, also when a few sizes have the other one (mixed.rs).
+    pub unit_is_said: bool,
     /// A text of the sheet asks for a hole or another shape that is not in the part (texts.rs).
     pub lacks: bool,
 }

@@ -52,7 +52,8 @@ impl Read {
         let doubt = doubt.map(|q| q.whole.as_str());
         // A sheet with both units does not name the one that was taken.
         let by_drawing = self.file.drawing.unit_from == Some(UnitFrom::Drawing);
-        let both = self.unit.as_ref().filter(|_| by_drawing);
+        let is_open = by_drawing && !self.guesses.unit_is_said;
+        let both = self.unit.as_ref().filter(|_| is_open);
         Named::new(&self.file, doubt.or(both.map(|b| b[1].as_str())))
     }
 }
@@ -291,7 +292,8 @@ pub fn read_in(
         ]);
     }
     let mut guesses = Guesses {
-        of_the_sheet: !about.is_empty() || taken.told.is_some(),
+        of_the_sheet: !about.is_empty() || (taken.told.is_some() && !taken.is_said),
+        unit_is_said: taken.is_said,
         unit: taken.is_guess.then(|| unit::word(taken.unit)),
         ..Guesses::default()
     };

@@ -96,7 +96,8 @@ pub fn with_holes(groups: &mut [Group], sizes: &[Given], page: Bounds) {
         let mut take = take.into_iter();
         g.arcs.retain(|c| {
             let taken = take.next().unwrap_or(false);
-            holes.extend(taken.then_some(*c));
+            let other = Some(g.width);
+            holes.extend(taken.then_some(Arc { other, ..*c }));
             !taken
         });
     }

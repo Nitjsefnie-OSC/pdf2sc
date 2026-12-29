@@ -308,6 +308,7 @@ fn shown(
                 from: 0.0,
                 sweep: std::f64::consts::TAU,
                 id: arcs.len(),
+                other: None,
             });
         }
         let (middle, wide) = (at[n + b.circles[0]], b.radius());

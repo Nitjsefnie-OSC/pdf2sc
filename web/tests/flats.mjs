@@ -70,6 +70,20 @@ for (const times of [2, 3]) for (const flats of [[], [0]]) {
   const got = await look(`${each.map((p, i) => `${p.join(" ")} ${i ? "l" : "m"}`).join(" ")} h S\n`);
   assert.deepEqual([got.arcs.length, long(got)], [1, flats.length], `each corner ${times} times, ${flats.length} flats`);
 }
+// Small rings with their places on a grid of 0.12 are one circle too (#201), as in reader/tests/rounds.rs; one that is longer
+// than wide is none.
+const grid = (v) => (Math.round(v / 0.12) * 0.12).toFixed(2);
+const ring = (x, y, wide, high, n) => `${Array.from({ length: n }, (_, i) => (2 * Math.PI * i) / n).map((t, i) => `${grid(x + wide * Math.cos(t))} ${grid(y + high * Math.sin(t))} ${i ? "l" : "m"}`).join(" ")} h S\n`;
+for (let i = 0; i < 40; i += 1) {
+  const at = [200 + 0.017 * i, 150 + 0.031 * i];
+  for (const r of [3.54, 4.26, 5.66]) for (const n of [20, 21, 24]) {
+    const [got, what] = [await look(ring(...at, r, r, n)), `a ring of ${r} on a grid, ${n} strokes, ${i}`];
+    assert.deepEqual([got.arcs.length, got.lines.length], [1, 0], what);
+    assert.ok(Math.abs(got.arcs[0].radius - r) < 0.06 && Math.abs(sweep(got) - 2 * Math.PI) < 0.01, what);
+  }
+  const long = await look(ring(at[0], 150, 5, 4.4, 24));
+  assert.ok(!long.arcs.some((a) => a.sweep > 2 * Math.PI - 0.02), `longer than wide, ${i}`);
+}
 
 // The .125 from the flat to where the round would be, with its arrows from outside, one of them right at the flat.
 const FLATTED = CX + 0.875 * R;

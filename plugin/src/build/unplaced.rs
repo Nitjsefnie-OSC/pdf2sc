@@ -3,7 +3,7 @@
 //! that it fits; when none fits or more than one, it is a question. What was taken this way is told as an assumption.
 //! Provenance: original code. The scale of the paper only says which round is meant, never how large it is.
 
-use super::alike::can_be_for;
+use super::alike::{by_typ, can_be_for, in_two_widths, typical};
 use super::given::{Note, Sizes};
 use super::look_thread::{EITHER, shown_as, with_size};
 use super::page::{Arc, P, View, circle, dist, near};
@@ -36,6 +36,8 @@ struct Open {
     /// On the page.
     radius: f64,
     middles: Vec<P>,
+    /// Then TYP does not say that it is for all of them.
+    two_widths: bool,
 }
 
 /// The arc of a view that a size stands at: the nearest one to its marks, because the two rounds of a thin wall are both near.
@@ -99,6 +101,7 @@ fn open_rounds(views: &[View], sizes: &[Given]) -> Vec<Open> {
                     whole: a.whole(),
                     radius: a.radius,
                     middles: equal(v, a, free),
+                    two_widths: in_two_widths(v, a),
                 });
             }
         }
@@ -116,32 +119,6 @@ fn times(n: usize) -> String {
     format!("{n} {}", if n == 1 { "time" } else { "times" })
 }
 
-fn by_typ(name: &str, n: usize) -> String {
-    format!("{name} counts for {n} equal rounds of its view, because TYP stands beside it")
-}
-
-/// TYP at a round: it counts for all equal ones of its view that have no size of their own.
-fn typical(views: &[View], sizes: &mut [Given], told: &mut Vec<String>) {
-    for i in 0..sizes.len() {
-        let s = &sizes[i];
-        if !s.typical || s.count > 1 || !is_round(s) {
-            continue;
-        }
-        let Some((view, arc)) = views.iter().find_map(|v| Some((v, own(v, s)?))) else {
-            continue;
-        };
-        let others: Vec<usize> = (0..sizes.len())
-            .filter(|k| *k != i && is_round(&sizes[*k]))
-            .filter_map(|k| Some(own(view, &sizes[k])?.id))
-            .collect();
-        let n = equal(view, arc, |a| !others.contains(&a.id)).len();
-        if n > 1 {
-            told.push(by_typ(&sizes[i].name(), n));
-            sizes[i].count = n as u32;
-        }
-    }
-}
-
 /// The groups that a round of this many and of this diameter on the part can be. `slack`: how much smaller and larger the
 /// drawing may show it, as shares.
 struct Wanted {
@@ -154,7 +131,8 @@ struct Wanted {
 
 fn fitting(open: &[Open], want: &Wanted, scale: Option<f64>) -> Vec<usize> {
     let fits = |o: &Open| {
-        let many = o.middles.len() == want.count as usize || want.typical && want.count == 1;
+        let all = want.typical && want.count == 1 && !o.two_widths;
+        let many = o.middles.len() == want.count as usize || all;
         let size = scale.is_none_or(|by| {
             let slip = ROUNDED * by;
             want.radius[0] - slip <= o.radius * by && o.radius * by <= want.radius[1] + slip
@@ -322,6 +300,7 @@ mod tests {
             from: 0.0,
             sweep: TAU,
             id: 0,
+            other: None,
         }
     }
 

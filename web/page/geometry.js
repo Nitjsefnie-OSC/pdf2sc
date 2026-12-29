@@ -69,3 +69,20 @@ export function toSegment(p, a, b) {
   const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
   return distance(p, [a[0] + t * dx, a[1] + t * dy]);
 }
+
+// The circle that fits a ring of points best, by least squares (Kasa): {centre, radius}, or null. Each place of a coarse grid is
+// a little off, and a circle through three of them is farther off than all of them together (#201).
+export function bestCircle(ring) {
+  const n = ring.length;
+  const mean = [0, 1].map((k) => ring.reduce((sum, p) => sum + p[k], 0) / n);
+  let [uu, vv, uv, uz, vz] = [0, 0, 0, 0, 0];
+  for (const p of ring) {
+    const [u, v] = [p[0] - mean[0], p[1] - mean[1]];
+    const z = u * u + v * v;
+    [uu, vv, uv, uz, vz] = [uu + u * u, vv + v * v, uv + u * v, uz + u * z, vz + v * z];
+  }
+  const cross = 2 * (uu * vv - uv * uv);
+  if (!(cross > 1e-9)) return null;
+  const [a, b] = [(uz * vv - vz * uv) / cross, (vz * uu - uz * uv) / cross];
+  return { centre: [mean[0] + a, mean[1] + b], radius: Math.sqrt(a * a + b * b + (uu + vv) / n) };
+}

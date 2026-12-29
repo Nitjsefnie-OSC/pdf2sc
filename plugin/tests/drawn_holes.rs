@@ -4,8 +4,10 @@
 
 mod common;
 
-use common::sheet::{Drawing, across, box_of, down, round};
+use common::sheet::{Drawing, across, box_of, down, pin, round};
 use common::{asked, built, draw, set, size, told};
+use pdf2sc_plugin::assume::assume;
+use pdf2sc_plugin::file::read;
 use serde_json::{Value, json};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
@@ -157,8 +159,69 @@ fn the_two_axes_of_a_sheet_are_passed_over_and_named() {
         vec![upright],
         vec![level, [260.0, 80.0, 260.0, 240.0]],
         vec![level, upright, [350.0, 80.0, 350.0, 240.0]],
+        vec![level, upright, [350.0, 80.0, 350.0, 360.0]],
+        vec![upright, [350.0, 80.0, 350.0, 360.0]],
     ] {
         d.chain = chain;
         asked(&thick(&d), "a middle line where no round is");
+    }
+}
+
+/// A line that has its reason is no axis of the sheet: beside it one line without a round is still alone.
+#[test]
+fn a_middle_line_beside_the_usual_ones_is_a_question() {
+    let mut d = plate();
+    d.arcs.extend(HOLES.map(|at| circle(at, 20.0)));
+    let usual = [[80.0, 220.0, 520.0, 220.0], [300.0, 80.0, 300.0, 360.0]];
+    d.chain = usual.to_vec();
+    built(&thick(&d), "hole 1 (4 times)");
+    for more in [[260.0, 80.0, 260.0, 360.0], [80.0, 180.0, 520.0, 180.0]] {
+        d.chain = [&usual[..], &[more]].concat();
+        asked(&thick(&d), "a middle line where no round is");
+    }
+    // A shaft with its axis, and the line of a hole across it.
+    let mut d = pin(Some("2 X 45°"));
+    d.chain = vec![[90.0, 210.0, 230.0, 210.0]];
+    built(&d.file(), "");
+    d.chain.push([150.0, 155.0, 150.0, 265.0]);
+    asked(&d.file(), "a middle line where no round is");
+}
+
+/// A size at one of four equal rounds, of which the last ones are drawn in another width.
+fn one_size(thin: usize, words: Option<&'static str>, placed: bool) -> Value {
+    let holes = HOLES.map(|at| circle(at, 20.0));
+    let mut d = plate();
+    d.arcs.extend(&holes[..4 - thin]);
+    let size = &mut d.sizes[6];
+    (size.count, size.words) = (1, words);
+    if !placed {
+        size.points.clear();
+    }
+    with(&d, 1.0, &holes[4 - thin..])
+}
+
+#[test]
+fn a_size_is_not_taken_for_an_equal_round_in_another_width() {
+    let taken = |thin: usize| {
+        let json = one_size(thin, None, true).to_string();
+        let mut file = read(json.as_bytes()).ok().unwrap();
+        file.unread = Some(Vec::new());
+        assume(&mut file, true)
+    };
+    for thin in [1, 3] {
+        let about = taken(thin).err().expect("a question").about;
+        assert!(about.contains("in another width of line"), "{about}");
+    }
+    // All in one width, whichever it is.
+    for thin in [0, 4] {
+        assert_eq!(taken(thin).ok().unwrap().len(), 1);
+    }
+    // TYP does not say that a mark in another line is a hole.
+    for placed in [true, false] {
+        for thin in [0, 4] {
+            built(&one_size(thin, Some("TYP"), placed), "hole 1 (4 times)");
+        }
+        let text = told(&one_size(1, Some("TYP"), placed));
+        assert!(text.starts_with("The part cannot be built: "), "{text}");
     }
 }

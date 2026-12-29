@@ -154,6 +154,7 @@ impl Built {
                 from: -start.min(start + sweep) - sweep.abs(),
                 sweep: sweep.abs(),
                 id: 0,
+                other: None,
             });
             self.rounds.push((centre, r));
             for (all, c) in self.places.iter_mut().zip(centre) {

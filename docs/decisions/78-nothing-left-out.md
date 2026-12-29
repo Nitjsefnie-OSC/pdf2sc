@@ -19,7 +19,7 @@
 | More lines close to each other than the plugin can look through | A question (plugin only) |
 | The same, when it hangs on the frame of the sheet | A question (plugin only, the test builder knows no frame) |
 | A dashed line that goes on beyond its view | A question |
-| A middle line that goes on beyond its view, where no round is | A question |
+| A middle line that goes on beyond its view, where no round is | A question. The plugin passes over and names [the two axes of a sheet](201-drawn-holes.md); the test builder still asks |
 | A length that no other size ties to the part | A question |
 | A depth that no hole and no bore has; a diameter off the middle of a turned part; `THRU` on a turned part without a bore from end to end | A question |
 | `THRU` beside something that is no diameter; the depth of a size for reference, and the words beside it ([#90](90-what-follows.md)) | Named |

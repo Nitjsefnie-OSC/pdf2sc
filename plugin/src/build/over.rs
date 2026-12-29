@@ -144,6 +144,7 @@ mod tests {
             from: 0.0,
             sweep,
             id: 0,
+            other: None,
         };
         let radius = size(Kind::Radius);
         assert!(goes_on(&radius, &arc(100.0, 10.0, 1.0)));

@@ -183,19 +183,20 @@ impl Drawing {
     }
 
     /// The same, also when there are no lines on the page: a picture can have texts beside it, and who shows the page shows these.
-    /// Lines and rounds that are drawn as a staircase are smooth here (`stairs.rs`), and not yet in `read` (#303).
+    /// Here lines and rounds that are drawn as a staircase are smooth (`stairs.rs`), and a line that is drawn as a thin box has its
+    /// width. `read` does not do this yet (#303).
     pub fn look(&self, number: usize) -> Result<Page, Refusal> {
         self.interpret(number, true)
     }
 
-    fn interpret(&self, number: usize, stairs: bool) -> Result<Page, Refusal> {
+    fn interpret(&self, number: usize, fine: bool) -> Result<Page, Refusal> {
         let (page, damaged) = self.page(number)?;
         let (width, height) = page.render_dimensions();
         let (width, height) = (f64::from(width), f64::from(height));
         let font_missing = Arc::new(AtomicBool::new(false));
         let seen = Arc::clone(&font_missing);
         let mut out = Page::new(width, height, self.has_expressions());
-        out.stairs = stairs;
+        out.fine = fine;
         let substitutes = out.own_letters.substitutes.clone();
         let usual = InterpreterSettings::default();
         let resolver = Arc::clone(&usual.font_resolver);

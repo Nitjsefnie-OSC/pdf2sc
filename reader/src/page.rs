@@ -31,7 +31,7 @@ pub struct Page {
     pub width: f64,
     pub height: f64,
     pub texts: Vec<Text>,
-    /// A line without a pen was drawn as a thin filled box.
+    /// One without a pen was drawn as a thin filled box.
     pub lines: Vec<([Point; 2], Option<Pen>)>,
     pub arcs: Vec<(Arc, Pen)>,
     pub fills: Vec<Vec<Point>>,
@@ -57,8 +57,8 @@ pub struct Page {
     /// The PDF is damaged at one place, or a piece of it is lost: something is missing, here and in the picture.
     pub damaged: bool,
     pub(crate) too_much: bool,
-    /// Are lines and rounds that are drawn as a staircase made smooth (`stairs.rs`)?
-    pub(crate) stairs: bool,
+    /// Smooth staircases (`stairs.rs`), and a width for a thin box. The importer does without (#303).
+    pub(crate) fine: bool,
     rows: Rows,
     numbered: Numbered,
     pub(crate) own_letters: OwnLetters,
@@ -120,7 +120,7 @@ impl Page {
 
     fn stroked(&mut self, run: &Run, pen: &Pen) {
         let mut found = Found::default();
-        shapes::split(run, self.stairs, &mut found);
+        shapes::split(run, self.fine, &mut found);
         self.lines
             .extend(found.lines.into_iter().map(|l| (l, Some(pen.clone()))));
         self.arcs
@@ -205,7 +205,7 @@ impl Page {
             self.unsure += usize::from(sight == Sight::Unsure);
         } else {
             let mut found = Found::default();
-            shapes::split(&run, self.stairs, &mut found);
+            shapes::split(&run, self.fine, &mut found);
             self.hidden += found.lines.len() + found.arcs.len() + 1;
         }
     }
@@ -218,13 +218,15 @@ impl Page {
         if thin.is_empty() && self.fills.len() == before {
             self.blots.extend(shapes::small(run));
         }
-        for [a, b] in thin {
+        for ([a, b], width) in thin {
+            let pen = self.fine.then(|| Pen::of_box(width));
             let line = Run {
                 points: vec![a, b],
                 bent: vec![false],
             };
             for piece in clip::seen(&line, clip.inflate(1.0, 1.0)) {
-                self.lines.push(([piece.points[0], piece.points[1]], None));
+                self.lines
+                    .push(([piece.points[0], piece.points[1]], pen.clone()));
             }
         }
     }

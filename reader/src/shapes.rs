@@ -300,10 +300,10 @@ pub fn runs(path: &BezPath, transform: Affine) -> Vec<Run> {
     out
 }
 
-/// A filled shape: a thin box is a line, a shape of few corners is kept (an arrow head). Gives the box of one with more.
+/// A filled shape: a thin box is a line with a width, a shape of few corners is kept (an arrow head). Gives the box of one with more.
 pub fn filled(
     run: &Run,
-    lines: &mut Vec<[Point; 2]>,
+    lines: &mut Vec<([Point; 2], f64)>,
     fills: &mut Vec<Vec<Point>>,
 ) -> Option<[f64; 4]> {
     let mut corners: Vec<Point> = Vec::new();
@@ -320,11 +320,12 @@ pub fn filled(
         let t = distance(b, c).max(distance(d, a));
         if s.min(t) < 1.5 && s.max(t) > 6.0 * s.min(t) {
             let mid = |p: Point, q: Point| [(p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0];
-            lines.push(if s > t {
+            let line = if s > t {
                 [mid(a, d), mid(b, c)]
             } else {
                 [mid(a, b), mid(c, d)]
-            });
+            };
+            lines.push((line, s.min(t)));
             return None;
         }
     }

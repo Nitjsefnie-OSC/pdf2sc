@@ -6,6 +6,7 @@
 
 use super::arrows::{Arrows, line_of, round_of};
 use super::bits::{Bit, bits_in, touch};
+use super::filled;
 use super::geometry::{Area, box_of, cross, minus, unit};
 use super::ground::Ground;
 use super::near::Work;
@@ -223,7 +224,19 @@ impl Beside<'_> {
         let [u0, _, u1, _] = heap.area;
         let is_bracket = heap.high() > 0.7 * r.size && heap.wide() < 0.45 * heap.high();
         (is_bracket && r.bracket.is_some())
+            || self.is_painted(heap)
             || matches!(sign_in(self.ground, r, u0 - e, u1 + e), Sign::Known(c) if r.text.contains(c))
+    }
+
+    /// Is it a filled shape that was read as a sign of this run?
+    fn is_painted(&self, heap: &Heap) -> bool {
+        let bits = || heap.bits.iter().map(|i| &self.bits[*i]);
+        let shapes: Option<Vec<&[Point]>> = bits().map(|b| b.shape.as_deref()).collect();
+        let sign = shapes.and_then(|all| filled::name(self.ground, &all, self.r.size));
+        sign.is_some_and(|c| {
+            let mut texts = self.r.from.iter().map(|t| &self.ground.texts[*t]);
+            texts.any(|t| t.by_shape.contains(&c))
+        })
     }
 
     /// Does it stand at this number, and at no other text more closely?

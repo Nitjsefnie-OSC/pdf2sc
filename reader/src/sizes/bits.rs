@@ -18,22 +18,26 @@ pub struct Bit {
     /// Larger than any sign.
     pub long: bool,
     pub own: Option<Shape>,
+    /// All corners of a filled shape.
+    pub shape: Option<Vec<Point>>,
 }
 
 /// None: too much is drawn there. `most`: how long a stroke of a sign can be.
 pub fn bits_in(ground: &Ground, r: &Run, zone: Area, most: f64) -> Option<Vec<Bit>> {
     let mut out: Vec<Bit> = Vec::new();
-    let mut put = |points: Vec<Point>, filled: bool, own: Option<Shape>| {
-        let area = box_of(&points);
-        let long = area[2] - area[0] > most || area[3] - area[1] > most;
-        out.push(Bit {
-            points,
-            area,
-            filled,
-            long,
-            own,
-        });
-    };
+    let mut put =
+        |points: Vec<Point>, filled: bool, own: Option<Shape>, shape: Option<Vec<Point>>| {
+            let area = box_of(&points);
+            let long = area[2] - area[0] > most || area[3] - area[1] > most;
+            out.push(Bit {
+                points,
+                area,
+                filled,
+                long,
+                own,
+                shape,
+            });
+        };
     let shapes = ground.near.within(zone);
     let fills = ground.shapes.within(zone);
     let blots = ground.blots.within(zone);
@@ -52,17 +56,21 @@ pub fn bits_in(ground: &Ground, r: &Run, zone: Area, most: f64) -> Option<Vec<Bi
             points.into_iter().map(|p| r.local(p)).collect(),
             false,
             Some(shape),
+            None,
         );
     }
     for i in fills {
         let f = &ground.fills[i];
         let around = f.iter().chain(f.first());
-        put(around.map(|p| r.local(*p)).collect(), true, None);
+        let points: Vec<Point> = around.map(|p| r.local(*p)).collect();
+        put(points.clone(), true, None, Some(points));
     }
     for i in blots {
         let [x0, y0, x1, y1] = ground.blot(i);
         let around = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
-        put(around.map(|p| r.local(p)).to_vec(), true, None);
+        let corners = ground.blot_shape(i).iter().map(|p| r.local(*p));
+        let points = around.map(|p| r.local(p)).to_vec();
+        put(points, true, None, Some(corners.collect()));
     }
     ground.work.add(out.len());
     Some(out)

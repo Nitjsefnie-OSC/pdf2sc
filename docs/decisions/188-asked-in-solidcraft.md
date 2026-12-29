@@ -57,7 +57,7 @@ SolidCraft 0.76.0 can show fields in the order in which a plugin declares them (
 | `then` | What to do with the sizes |
 | `unit` | Unit |
 
-A new field needs a name that sorts to its place; a test in `plugin/importer/src/form_tests.rs` says so. Three names are new: `how_thick` was `thickness`, `is_flat_plate` was `plate`, `odd_line` was `despite`. Who calls the plugin with an old name gets the same as with the new one. What **Remember these options** kept under an old name is dropped by SolidCraft itself, before the plugin is asked. That is never a wrong part: the thickness or the tick is missing then, there is no part, and the report says what to type or tick.
+A new field needs a name that sorts to its place; a test in `plugin/importer/src/form_tests.rs` says so. Three names are new: `how_thick` was `thickness`, `is_flat_plate` was `plate`, `odd_line` was `despite`. A script that opens a drawing by `solidcraft-cli` with an old name is refused by SolidCraft, which names the field. What **Remember these options** kept under an old name is dropped by SolidCraft itself, before the plugin is asked. That is never a wrong part: the thickness or the tick is missing then, there is no part, and the report says what to type or tick.
 
 ## The part comes alone
 

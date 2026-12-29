@@ -281,7 +281,7 @@ def saved_flat_plate(host, scratch):
     path.write_text(json.dumps(flat.without("10")), encoding="utf-8")
     right, box = flat.by_hand(thickness=7)
     # The name of before still counts, for a script that has it.
-    reply, (measured,) = host.open(path, MEASURE, thickness=7)
+    reply, (measured,) = host.open(path, MEASURE, how_thick=7)
     got, its = volume_and_box(path.name, measured)
     assert near(got, right) and all(near(a, b) for a, b in zip(sorted(its), sorted(box))), (got, right, its, box)
     assert any(i["title"] == "Thickness 7 mm: you typed it, no size says it" for i in reply["loss_report"]["items"]), reply

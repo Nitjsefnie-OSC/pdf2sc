@@ -52,17 +52,16 @@ pub struct Answers {
 
 impl Answers {
     /// SolidCraft 0.76.0 sorts the fields by these names as soon as a file is chosen, whatever order plugin.json declares: so the
-    /// names are such that the order is right. The names of before still count for a script that has them.
+    /// names are such that the order is right.
     pub fn new(options: &Value) -> Self {
-        let get = |name: &str, old: &str| options.get(name).or_else(|| options.get(old));
-        let ticked = |name, old| get(name, old).and_then(Value::as_bool) == Some(true);
-        let thickness = get("how_thick", "thickness").and_then(Value::as_f64);
+        let ticked = |name: &str| options.get(name).and_then(Value::as_bool) == Some(true);
+        let thickness = options.get("how_thick").and_then(Value::as_f64);
         Answers {
             thickness: thickness.filter(|mm| mm.is_finite() && *mm != 0.0),
-            middle: ticked("middle", "middle"),
-            plate: ticked("is_flat_plate", "plate"),
-            measure: ticked("measure", "measure"),
-            despite: ticked("odd_line", "despite"),
+            middle: ticked("middle"),
+            plate: ticked("is_flat_plate"),
+            measure: ticked("measure"),
+            despite: ticked("odd_line"),
         }
     }
 

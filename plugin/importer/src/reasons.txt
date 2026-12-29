@@ -73,7 +73,7 @@ a diameter that the side view does not show | the side view does not show one of
 a diameter or radius of a round that only dashed lines show | one size is at a round that only dashed lines show | yourself
 two diameters too close to tell apart | two diameters are too alike to tell them apart | yourself
 sizes that do not add up | some of its sizes do not add up | there: correct the size that is wrong
-sizes that add up only nearly, as after rounding | some sizes differ a little, as after rounding | there: change one of the sizes that are named below by that little. None has to be wrong
+sizes that add up only nearly, as after rounding | some sizes differ a little, as after rounding | there: change one of the sizes below, so that they add up exactly. None has to be wrong
 sizes with which the edges would cross | with these sizes its edges would cross | there: check each size
 sizes with which a hole would run into an edge or into another hole | with these sizes a hole would run into an edge or a hole | there: check each size
 two sizes for one hole | one hole has two sizes | there: delete the one of the two that is wrong

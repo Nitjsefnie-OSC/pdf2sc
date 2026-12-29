@@ -142,7 +142,7 @@ await test("a list of missing sizes at 390", PHONE, (h) => many(h, true));
 
 async function line(h, finger) {
   const { p, press, now } = await opened(h, "line", finger);
-  assert.equal(now, "One line does not fit the others. View 2 (from above) has a line that no other view shows. It is 20 mm long, and 10 mm from the left end of the view. Build the part all the same?");
+  assert.equal(now, "One line does not fit the others. View 1 (from above) has a line that no other view shows. It is 20 mm long, and 10 mm from the left end of the view. Build the part all the same?");
   assert.equal(await lit(h), 1, "the line");
   await look(h, "1-question");
   await press("No");

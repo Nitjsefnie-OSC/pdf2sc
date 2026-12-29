@@ -228,7 +228,7 @@ fn deep(depth: &str, thickness: f64) -> (Value, String, Vec<String>, f64) {
         Ok(made) => made.solid,
         Err(_) => built(typed(Some(THICK), true).answers).solid,
     };
-    let options = json!({"thickness": thickness}).to_string();
+    let options = json!({"how_thick": thickness}).to_string();
     let out = saved::open(&bytes, &options, &mut StandIn::new(&solid)).expect("opened");
     let (design, summary, rows) = said(&out.design, &out.report);
     (design, summary, rows, solid.volume())

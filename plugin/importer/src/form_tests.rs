@@ -81,11 +81,8 @@ fn the_report_names_the_ticks_of_the_form() {
     assert!(found >= 9, "{found}");
 }
 
-/// A script that has the names of before gets the same part. The new name goes before the old one.
 #[test]
-fn the_names_of_before_still_count() {
-    let old =
-        json!({"thickness": 8.0, "plate": true, "middle": true, "measure": true, "despite": true});
+fn each_answer_of_the_form_counts() {
     let new = json!({"how_thick": 8.0, "is_flat_plate": true, "middle": true, "measure": true, "odd_line": true});
     let all = Answers {
         thickness: Some(8.0),
@@ -94,9 +91,5 @@ fn the_names_of_before_still_count() {
         measure: true,
         despite: true,
     };
-    assert_eq!(Answers::new(&old), all);
     assert_eq!(Answers::new(&new), all);
-    let both = json!({"how_thick": 5.0, "thickness": 8.0, "is_flat_plate": false, "plate": true});
-    let both = Answers::new(&both);
-    assert_eq!((both.thickness, both.plate), (Some(5.0), false));
 }

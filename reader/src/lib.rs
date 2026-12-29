@@ -9,6 +9,7 @@ mod comments;
 mod enlarge;
 mod linework;
 mod numbered;
+mod on_picture;
 mod opaque;
 mod own_letters;
 mod packed;

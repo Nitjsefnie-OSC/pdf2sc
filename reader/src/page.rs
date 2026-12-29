@@ -43,6 +43,8 @@ pub struct Page {
     pub opaque: Opaque,
     /// The boxes of the pictures alone.
     pub picture_boxes: Opaque,
+    /// How many of them have their edges drawn over them as lines, which were left out.
+    pub drawn_over: usize,
     /// How many texts nobody sees, or not all of them, and how many pictures there are.
     pub unseen: usize,
     pub images: usize,

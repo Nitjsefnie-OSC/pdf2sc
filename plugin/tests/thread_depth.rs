@@ -5,7 +5,7 @@
 mod common;
 
 use common::sheet::{Drawing, across, box_of, round, tapped_plate};
-use common::{after, made, told};
+use common::{after, depth, made, told};
 use pdf2sc_plugin::build::thread_depth::{CAN_BE_DEEPER, UNCLEAR};
 
 fn said(deep: f64, note: &'static str) -> String {
@@ -65,6 +65,32 @@ fn a_depth_that_is_not_clear_is_a_question() {
         let text = said(6.0, note);
         assert!(text.starts_with("The part cannot be built: "), "{text}");
         assert!(text.contains(UNCLEAR), "{note}: {text}");
+    }
+}
+
+#[test]
+fn a_note_that_does_not_fit_the_size_of_its_hole_is_a_question() {
+    // The hole is Ø2.5 mm and 6 mm deep, or goes through.
+    for (far, note, fits) in [
+        (6.0, "M3 5 DEEP", true),
+        (6.0, "M3 5 DEEP, DRILL 6 DEEP", true),
+        (6.0, "M3 8 DEEP", false),
+        (6.0, "M3 4 DEEP, DRILL 5 DEEP", false),
+        (10.0, "M3 6 DEEP", true),
+        (10.0, "M3 6 DEEP, DRILL 8 DEEP", false),
+    ] {
+        let mut d = tapped_plate(far, note);
+        let hole = round("diameter", 2.5, [190.0, 210.0], 3.75, [0.3, 2.4, 4.5]);
+        let through = if far < 10.0 { "" } else { "THRU" };
+        d.sizes.push(hole.words(through));
+        let mut file = d.file();
+        if through.is_empty() {
+            let its = d.sizes.len() - 1;
+            depth(&mut file, "6 DEEP", its);
+        }
+        let text = told(&file);
+        assert_eq!(text.starts_with("Will be built: "), fits, "{note}: {text}");
+        assert_eq!(text.contains(UNCLEAR), !fits, "{note}: {text}");
     }
 }
 

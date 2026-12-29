@@ -23,7 +23,7 @@
 - **A thread with a depth** (proposed for [#74](https://github.com/mkinney/pdf2sc/issues/74)):
   - `.50 DEEP, DRILL .62 DEEP`: the hole is as deep as the drill. `.50 DEEP, DRILL THRU`: it goes through. Neither is marked.
   - `.50 DEEP` alone: the hole is that deep, and it says "check this:", because the drill often goes deeper than the thread and nobody says how far. The depth is a parameter.
-  - A question: `THRU` and a depth without the word DRILL, two depths of one kind, a drill less deep than its thread, a depth in another unit, and a view that shows the hole from face to face though the note says less.
+  - A question: `THRU` and a depth without the word DRILL, two depths of one kind, a drill less deep than its thread, a depth in another unit, one that does not fit the size that the hole has itself, and views that show the hole from face to face though the note says less.
 - **A question, never an assumption:** a thread that is not in the table and has no drill, until the person says yes to [its drawn hole](#a-thread-that-no-table-has), a thread that is not said to go through and that no view shows [going through](102-one-part-of-a-sheet.md), another word in the note (`HELICOIL`), a thread that fits no group of equal holes or more than one.
 - The thread is not cut. The hole has the size of the drill and carries the name of the thread.
 
@@ -37,6 +37,20 @@
 - **Drawn at its outside** it stays a question, because the outside is no drill. Drawn at its core, the hole comes out a little smaller than a drill would make it. The drawing does not say which of the two it shows, so the person has to look.
 - A thread in the table still gets the drill of the table, and a drill in the note still wins.
 
+### A hole that is seen only from the side
+
+**Proposed** in [#255](https://github.com/mkinney/pdf2sc/pull/255), for threads and for diameters ([#105](https://github.com/mkinney/pdf2sc/issues/105)).
+
+- **When two pairs of dashed lines are a round hole:** no view looks along the hole, two views show a pair, both pairs are equally wide and run from face to face, and that width fits the thread or the diameter. The drawing shows no circle, so without such a note or size it is a question.
+- **Which hole a note is for:** the one that it or its leader points at. When it points at none, the only one that fits, and "Assumed" says so. The same holds for a diameter without a place, and for `TYP` at several of them.
+- **It stays a question:**
+  - a hole with its size that fits the thread as well, unless the note points at the side hole and at no other,
+  - more than one way to put the pairs together, unless the count says which,
+  - a pair in one view only, walls that end inside of the part, and a thread with a depth,
+  - no size to its middle: it is measured only after the yes to [the list of missing sizes](201-asked.md).
+- **A note at dashed lines along which a view looks** is for the circle in that view, as before.
+- **After building** the two walls are compared with the drawing in both views, and each size to the middle of the hole with the middle of the built walls.
+
 **Other things that are taken for granted, and said the same way.**
 - `TYP` at a round counts for the equal rounds of its view that have no size of their own.
 - A round without a place on the drawing goes to the only group of rounds that it fits. The scale of the paper says which one, never how large it is; on a sheet without a scale, the longest size gives it.
@@ -48,6 +62,6 @@
 - To take the diameter from the paper. (Replaced for [threads that no table has](#a-thread-that-no-table-has).) A drawing shows a tapped hole at its drill, its core or its outside, and the paper is not true enough for any of them.
 - A rule in place of a table (the major diameter less the pitch). Both charts have numbers that differ from it, such as .0890 for #4-40, where it gives .0870.
 
-**Known gaps.** The drawn hole of a thread that no table has, in a turned part. Metric threads over M14 and pipe threads, for which no source was found that may be cited. A metric thread with a depth in a PDF, such as `M6 12 DEEP`: the reader takes it for a diameter that it cannot read, so it has to be written as a note on the web page. Threaded holes beside a view without a circle, and a depth that stands at a dimension line of its own.
+**Known gaps.** The drawn hole of a thread that no table has, in a turned part. Metric threads over M14 and pipe threads, for which no source was found that may be cited. A metric thread with a depth in a PDF, such as `M6 12 DEEP`: the reader takes it for a diameter that it cannot read, so it has to be written as a note on the web page. A depth that stands at a dimension line of its own.
 
 **Cost to change.** One row of a table for each thread.

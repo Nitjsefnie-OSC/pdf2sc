@@ -12,7 +12,7 @@ use super::own::{Own, fit};
 use super::page::{Arc, Group, P, dist};
 use super::speaks::says_not_through;
 use super::strokes::whole_rounds;
-use super::thread_depth::with_room;
+use super::thread_depth::with_depth;
 use super::threads::{COUNTS, Thread, thread};
 use super::twice::once;
 use super::{Depth, Given, Res, stop};
@@ -204,12 +204,13 @@ pub struct Note {
     pub counted: bool,
     pub confirmed: bool,
     pub thread: Thread,
+    pub points: Vec<P>,
     /// The one that the text of the note gives the hole.
     pub depth: Option<Depth>,
 }
 
 /// `4X` in the text counts where the file has the note once, as when the text was typed. Other numbers are a question.
-fn note(size: usize, d: &Dimension, text: &str, unit: Unit, depth: Option<Depth>) -> Note {
+fn note(size: usize, d: &Dimension, text: &str, unit: Unit, turn: &Turn) -> Note {
     let field = d.count as u32;
     let said = counts(text);
     let count = match said.as_slice() {
@@ -229,8 +230,9 @@ fn note(size: usize, d: &Dimension, text: &str, unit: Unit, depth: Option<Depth>
         count: count.unwrap_or(field),
         counted: count.is_some_and(|n| n != field),
         confirmed: d.confirmed,
-        thread: with_room(thread, depth.as_ref()),
-        depth,
+        thread,
+        points: d.points.iter().map(|p| turn.at(*p)).collect(),
+        depth: None,
     }
 }
 
@@ -324,8 +326,8 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
                 }
             }
             if let (Some(About::Thread), Some(text)) = (d.about, d.text.as_deref()) {
-                let depth = depths(size).next();
-                out.threads.push(note(size, d, text, unit, depth));
+                let one = note(size, d, text, unit, turn);
+                out.threads.push(with_depth(one, depths(size).next()));
             }
             continue;
         }

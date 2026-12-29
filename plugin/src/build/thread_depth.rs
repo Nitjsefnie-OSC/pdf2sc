@@ -172,14 +172,16 @@ pub fn own_sizes(file: &mut File) {
     file.dimensions.extend(all.into_iter().take(room));
 }
 
-/// The thread of a note, or the question about its depth when the file had no room for one more size.
-pub fn with_room(thread: Thread, depth: Option<&Depth>) -> Thread {
-    match thread {
-        Thread::Hole(tap) | Thread::NoDrill(tap) if tap.deep.is_some() && depth.is_none() => {
-            Thread::Open(UNCLEAR, format!("\"{}\"", tap.name))
-        }
-        thread => thread,
+/// The note with the depth of its hole, or with the question about it when the file had no room for one more size.
+pub fn with_depth(mut note: Note, depth: Option<Depth>) -> Note {
+    if let Thread::Hole(tap) | Thread::NoDrill(tap) = &note.thread
+        && tap.deep.is_some()
+        && depth.is_none()
+    {
+        note.thread = Thread::Open(UNCLEAR, format!("\"{}\"", tap.name));
     }
+    note.depth = depth;
+    note
 }
 
 /// What is said about a hole whose note does not name the depth of its drill.
@@ -199,19 +201,26 @@ pub fn deep_told(note: &Note, hole: &Given) -> Option<String> {
     })
 }
 
-/// A thread is never deeper than its hole, when that has a size and a depth of its own.
+/// A thread is never deeper than its hole, when that has a size of its own, and a drill is as deep as it.
 pub fn fits_in(note: &Note, hole: &Given) -> Res<()> {
-    match (&note.depth, &hole.depth) {
-        (Some(Depth { size, value }), Some(its)) if *value > its.value + 1e-6 => {
-            let about = format!(
-                "{{{size}}}, and the hole {} is {{{}}}",
-                hole.name(),
-                its.size
-            );
-            Err(stop(UNCLEAR, &about))
-        }
-        _ => Ok(()),
+    let Some(own) = &note.depth else {
+        return Ok(());
+    };
+    let of_drill = matches!(&note.thread, Thread::Hole(t) | Thread::NoDrill(t) if t.deep.as_ref().is_some_and(|d| d.of_drill));
+    let (fits, its) = match &hole.depth {
+        Some(its) if of_drill => ((own.value - its.value).abs() < 1e-6, its.size),
+        Some(its) => (own.value < its.value + 1e-6, its.size),
+        None => (!of_drill, hole.size),
+    };
+    if fits {
+        return Ok(());
     }
+    let about = format!(
+        "{{{}}}, and the hole {} is {{{its}}}",
+        own.size,
+        hole.name()
+    );
+    Err(stop(UNCLEAR, &about))
 }
 
 #[cfg(test)]

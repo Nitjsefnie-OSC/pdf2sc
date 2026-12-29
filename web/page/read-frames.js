@@ -48,13 +48,18 @@ function symbolIn(near, r, [u0, u1, low, high]) {
 // Does something stand beside the texts of a cell that is in none of them, as a letter in a circle that is drawn as lines?
 function more(near, r, own, [u0, u1, low, high]) {
   const e = 0.03 * (high - low);
+  const small = []; // corners of short strokes: many of them can be a circle
   const loose = (points) => {
     const [a, b, c, d] = boxOf(points);
     const mid = (a + c) / 2;
-    return a > u0 + e && c < u1 - e && b > low + e && d < high - e && Math.max(c - a, d - b) > 0.2 * r.size && !own.some((o) => mid > o.x0 - 0.1 * r.size && mid < o.x1 + 0.1 * r.size);
+    if (!(a > u0 + e && c < u1 - e && b > low + e && d < high - e) || own.some((o) => mid > o.x0 - 0.1 * r.size && mid < o.x1 + 0.1 * r.size)) return false;
+    small.push([a, b], [c, d]);
+    return Math.max(c - a, d - b) > 0.2 * r.size;
   };
   const box = boxOf([r.corner(u0, low), r.corner(u1, low), r.corner(u1, high), r.corner(u0, high)]);
-  return near.in(box).some(({ line, arc }) => !near.aside?.has(line ?? arc) && loose(line ? [r.local(line[0]), r.local(line[1])] : pointsOf(arc, r))) || near.fills.in(box).some((f) => loose(f.map(r.local)));
+  if (near.in(box).some(({ line, arc }) => !near.aside?.has(line ?? arc) && loose(line ? [r.local(line[0]), r.local(line[1])] : pointsOf(arc, r))) || near.fills.in(box).some((f) => loose(f.map(r.local)))) return true;
+  const [a, b, c, d] = boxOf(small);
+  return Math.max(c - a, d - b) > 0.4 * r.size;
 }
 
 // The higher cell on the left that two or more rows of a frame share, as [u0, u1, low, high], or null.

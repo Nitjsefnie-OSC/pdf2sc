@@ -12,8 +12,9 @@ use super::budget::Budget;
 use super::callouts::callouts;
 use super::depth::depths_at_lines;
 use super::doubt::Doubt;
+use super::drawn_words::drawn_beside;
 use super::dual_text::part_rows;
-use super::finish::{Whole, count_circles, finish, is_stray};
+use super::finish::{Whole, count_circles, doubt_file, finish, is_stray, order};
 use super::general::general_of;
 use super::geometry::{middle, round};
 use super::ground::Ground;
@@ -33,11 +34,12 @@ use super::second::second_units;
 use super::synonyms::says_no_more;
 use super::times::Counts;
 use super::title::title_of;
+use super::twin::twins;
 use super::unsaid::text_of;
 use super::words::read_drawn;
 use super::words_of::conversions;
 use super::works::set_aside;
-use super::{By, Left, Note, Size, Sizes, Unit, none};
+use super::{By, Left, Note, Sizes, Unit, none};
 use crate::shapes::distance;
 use crate::{Page, Refusal};
 use std::collections::HashSet;
@@ -126,6 +128,9 @@ fn join(
         items.push(item);
     }
     depths_at_lines(&mut items, unit, drawn, ground, &mut done, per_point);
+    if let Some(scale) = per_point {
+        twins(&mut done, &items, drawn, scale);
+    }
     Joined {
         items,
         done,
@@ -171,27 +176,17 @@ fn missed(runs: &[Run], others: &[Option<Why>], items: &[Item], ground: &Ground)
         .collect()
 }
 
-/// What does not fit or has no line stands first, then what needs a look; each from top to bottom.
-fn order(sizes: &mut [Size]) {
-    let worry = |s: &Size| match s.fits {
-        _ if s.points.is_empty() || s.value.is_none() => 0,
-        Some(false) => 0,
-        _ if s.doubts.is_empty() && !s.reference => 2,
-        _ => 1,
-    };
-    sizes.sort_by(|a, b| {
-        let by_place = a.at[1]
-            .total_cmp(&b.at[1])
-            .then(a.at[0].total_cmp(&b.at[0]));
-        worry(a).cmp(&worry(b)).then(by_place)
-    });
-}
-
 /// `chosen`: the unit that a person chose. The numbers are read in it, whatever the drawing names.
 /// `tried`: the unit of the sizes that name none, when nothing on the sheet says it.
-pub fn read_as(page: &Page, chosen: Option<Unit>, tried: Option<Unit>) -> Result<Sizes, Refusal> {
+/// `known`: the texts of the page that something else has read.
+pub fn read_as(
+    page: &Page,
+    chosen: Option<Unit>,
+    tried: Option<Unit>,
+    known: &HashSet<usize>,
+) -> Result<Sizes, Refusal> {
     let budget = Budget::begin();
-    let mut ground = Ground::new(page);
+    let mut ground = Ground::without(page, known);
     let mut runs = runs_of(&mut ground);
     let ground = ground;
     let arrows = arrows_of(&ground);
@@ -306,6 +301,7 @@ pub fn read_as(page: &Page, chosen: Option<Unit>, tried: Option<Unit>) -> Result
         let reads = std::iter::once(&mut item.main).chain(&mut item.more);
         reads.for_each(|read| read.doubt(Doubt::CrossedBar));
     }
+    let strokes = drawn_beside(page, &mut items);
     let counts = Counts::new(
         &ground,
         &drawn.pairs,
@@ -328,15 +324,7 @@ pub fn read_as(page: &Page, chosen: Option<Unit>, tried: Option<Unit>) -> Result
             continue;
         }
         let (mut size, round_at) = finish(item, got.as_ref(), &whole);
-        if page.unsure > 0 && !size.points.is_empty() {
-            size.doubts.push(Doubt::UnsureLines);
-        }
-        if page.comments_left > 0 {
-            size.doubts.push(Doubt::MoreComments);
-        }
-        if page.font_missing {
-            size.doubts.push(Doubt::FontMissing);
-        }
+        doubt_file(page, &mut size);
         let odd = |w: &&String| !says_no_more(w);
         if size.doubts.is_empty()
             && let Some(word) = size.words.iter().find(odd)
@@ -393,6 +381,8 @@ pub fn read_as(page: &Page, chosen: Option<Unit>, tried: Option<Unit>) -> Result
         general,
         title,
         bare: bare.into_iter().map(|l| l.map(round)).collect(),
+        drawn: strokes,
         unseen: page.unseen + ground.far,
+        holes: None,
     })
 }

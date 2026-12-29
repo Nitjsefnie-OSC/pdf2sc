@@ -3,6 +3,7 @@
 //! Provenance: port of `web/page/read.js` and what it uses, of this repository.
 
 mod agree;
+mod alone;
 mod angles;
 mod areas;
 mod arrows;
@@ -19,12 +20,13 @@ mod boxes;
 mod brackets;
 mod budget;
 mod callouts;
-mod convert;
 mod chamfers;
+mod convert;
 mod dates;
 mod depth;
 mod doubt;
 mod drawn;
+mod drawn_words;
 mod dual;
 mod dual_text;
 mod ends;
@@ -36,6 +38,9 @@ mod geometry;
 mod grids;
 mod ground;
 mod half_heads;
+mod hole_cells;
+mod hole_rows;
+mod hole_table;
 mod idle;
 mod in_pictures;
 mod join;
@@ -94,6 +99,7 @@ mod title;
 mod tried;
 mod tries;
 mod twice;
+mod twin;
 mod unit;
 mod unit_scale;
 mod unit_signs;
@@ -110,6 +116,7 @@ pub use areas::Why;
 pub use asides::{Aside, Topic};
 pub use doubt::{Doubt, Taken, Word};
 pub use general::{General, Open, Question};
+pub use hole_table::Holes;
 pub use kinds::{Kinds, Other, Proof, SheetKind, Witness};
 pub use main_unit::Sign;
 pub use meaning::{Meaning, meaning};
@@ -126,7 +133,7 @@ pub use value::Tolerance;
 pub use works::Work;
 
 pub(crate) use asides::asides;
-pub(crate) use tries::read;
+pub(crate) use hole_rows::read;
 
 use crate::shapes::Point;
 use std::fmt;
@@ -277,6 +284,10 @@ pub struct Sizes {
     pub title: Title,
     /// The ends of the dimension lines that have no number, or one that could not be read.
     pub bare: Vec<[Point; 2]>,
+    /// Around each word or number that is drawn as lines or shapes on a sheet with texts. Nobody has read them.
+    pub drawn: Vec<[f64; 4]>,
     /// How many texts nobody sees, or that stand far outside of the page.
     pub unseen: usize,
+    /// The table that some of the sizes are from.
+    pub holes: Option<Holes>,
 }

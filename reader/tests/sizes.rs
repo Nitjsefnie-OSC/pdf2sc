@@ -6,7 +6,7 @@ mod common;
 use common::drawn::{arm, leader, length, one, others_are_sure, read, round, sizes_of, two};
 use common::{text, with};
 use pdf2sc_reader::Refusal;
-use pdf2sc_reader::sizes::{About, Doubt, Kind, Note, Sizes, State, Unit};
+use pdf2sc_reader::sizes::{Doubt, Kind, Sizes, State, Unit};
 
 #[test]
 fn plain_lengths_are_sure_and_give_the_scale() {
@@ -178,6 +178,41 @@ fn a_number_that_does_not_fit_its_line_asks() {
     others_are_sure(&all);
 }
 
+/// A place that is too narrow for its number: the arrows stand outside, and the number behind the right one.
+fn narrow(number: &str, x: f64, y: f64, long: f64) -> String {
+    let end = x + long;
+    let (from, to) = (x - 24.0, end + 24.0);
+    let (low, high) = (y + 1.2, y - 1.2);
+    let (a, b) = (x - 7.0, end + 7.0);
+    let mut out = format!("{from} {y} m {to} {y} l S\n");
+    for at in [x, end] {
+        out += &format!("{at} {} m {at} {} l S\n", y - 30.0, y + 4.0);
+    }
+    out +=
+        &format!("{x} {y} m {a} {low} l {a} {high} l f {end} {y} m {b} {low} l {b} {high} l f\n");
+    out + &text(number, to + 3.0, y - 3.5)
+}
+
+/// The number stands over the second place, and belongs to the first one (#78).
+#[test]
+fn one_number_for_two_equal_places_asks() {
+    let first = narrow("10", 100.0, 200.0, 20.0);
+    let all = read(&(first.clone() + &narrow("", 150.0, 200.0, 20.0)));
+    let size = one(&all, "10");
+    assert_eq!(size.fits, Some(true));
+    assert!(
+        size.doubts.contains(&Doubt::Twin) && !size.sure(),
+        "{size:?}"
+    );
+    others_are_sure(&all);
+    let alone = read(&first);
+    assert!(one(&alone, "10").sure(), "{alone:#?}");
+    let chain = [60.0, 140.0, 220.0].map(|x| length("40", x, 200.0, 80.0));
+    let all = read(&chain.concat());
+    assert_eq!(all.sizes.len(), 5);
+    assert!(all.sizes.iter().all(pdf2sc_reader::sizes::Size::sure));
+}
+
 #[test]
 fn a_size_in_brackets_is_only_for_reference() {
     let all = read(&length("\\(30\\)", 60.0, 200.0, 60.0));
@@ -330,44 +365,4 @@ fn a_page_that_takes_too_long_is_refused() {
         .collect();
     let page = with(&(two() + &lines)).read().unwrap();
     assert_eq!(page.sizes().unwrap_err(), Refusal::Crowded);
-}
-
-/// No sign is put before a text at a hole that was not read (#206).
-#[test]
-fn what_cannot_be_read_at_a_hole_stays_as_it_stands() {
-    for said in ["M12 C'BORE X 15 DEEP", "M12 X 1.75 X 20"] {
-        let all = read(&leader(said, 100.0, 200.0, 12.0));
-        let hole = one(&all, &said.replace("\\330", "Ø"));
-        assert_eq!((hole.kind, hole.value), (Kind::Diameter, None));
-        assert!(hole.others.is_empty() && !hole.sure(), "{hole:?}");
-    }
-}
-
-/// Each number of a counterbore and of a thread with its depth has its place (#311).
-#[test]
-fn a_counterbore_in_words_and_a_metric_thread_have_their_depth() {
-    let all = read(&leader("\\33012 C'BORE X 15 DEEP", 100.0, 200.0, 12.0));
-    let hole = one(&all, "Ø12");
-    assert_eq!((hole.kind, hole.value), (Kind::Diameter, Some(12.0)));
-    assert_eq!(hole.words, ["counterbore"]);
-    let depth = |n: &&Note| n.about == About::Depth && n.text.contains("15");
-    assert_eq!(all.notes.iter().filter(depth).count(), 1);
-    let said = "M12 X 1.75 X 20 DEEP";
-    let all = read(&leader(said, 100.0, 200.0, 12.0));
-    let notes: Vec<_> = all
-        .notes
-        .iter()
-        .map(|n| (n.about, &n.text[..], n.count))
-        .collect();
-    assert_eq!(notes, [(About::Thread, said, 1)]);
-}
-
-/// The builder takes the depth from the text of the note (#74).
-#[test]
-fn an_inch_thread_with_its_depth_is_one_note() {
-    for said in ["#4-40 UNC-2B .50 DEEP", "1/4-20 UNC .50 DEEP, DRILL THRU"] {
-        let all = read(&leader(said, 100.0, 200.0, 12.0));
-        let notes: Vec<_> = all.notes.iter().map(|n| (n.about, &n.text[..])).collect();
-        assert_eq!(notes, [(About::Thread, said)]);
-    }
 }

@@ -96,9 +96,15 @@ Real sheets of single parts, for all to use (#4). [public/SHA256SUMS](public/SHA
 | [unit/letters-as-lines.pdf](unit/letters-as-lines.pdf) | all letters are strokes: no size to read | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
 | [unit/letters-as-shapes.pdf](unit/letters-as-shapes.pdf) | all letters are filled shapes: no size to read | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
 | [unit/sizes-by-letters.pdf](unit/sizes-by-letters.pdf) | letters at the dimension lines, their numbers on another sheet: no size to read | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
+| [unit/one-size-among-lines.pdf](unit/one-size-among-lines.pdf) | one size is a text, all other letters are strokes: no part, and the report says that they were not read | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
+| [unit/bevel-against-lines.pdf](unit/bevel-against-lines.pdf) | the angle of a bevel says something else than its lengths, and letters beside it are strokes: no part | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
+| [unit/picture-in-a-book.pdf](unit/picture-in-a-book.pdf) | a gray picture on a part of the page, with a caption and a page number: no size to read | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
+| [unit/number-alone.pdf](unit/number-alone.pdf) | an outline without a size, and a page number: no size to read | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
 | [unit/forms-decimal.pdf](unit/forms-decimal.pdf) | sizes with a point first, turned, with two limits above each other | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
 | [unit/forms-fractions.pdf](unit/forms-fractions.pdf) | sizes as fractions, `1 1/2`, `2½` and `½` | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
 | [unit/forms-on-its-side.pdf](unit/forms-on-its-side.pdf) | the page lies on its side in the file, and the file does not say so | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
+| [unit/forms-note-as-lines.pdf](unit/forms-note-as-lines.pdf) | all sizes are texts, and a note is strokes: a part, and the report says that the note was not read | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
+| [unit/forms-tolerance-as-lines.pdf](unit/forms-tolerance-as-lines.pdf) | all sizes are texts, and letters beside one of them are strokes: a part, and that size asks for a look | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
 
 [unit/truth.json](unit/truth.json) has the volume and the box of each plate of `unit/` by school arithmetic; null means that no part may come from the sheet. The reason stands in [samples.json](../plugin/importer/tests/samples.json).
 
@@ -134,5 +140,42 @@ Ten sheets from documents of the US government, and two more as scans only ([#11
 The [round trip](../tools/roundtrip/README.md) makes its drawings while it runs, too. Its parts of the [FreeCAD library](https://github.com/FreeCAD/FreeCAD-library) (CC-BY 3.0) are not here, and neither are their drawings: [sources.json](../tools/roundtrip/sources.json) names each of the 1417 with its authors and commit. [library.json](../tools/roundtrip/library.json) names the 100 of the first trial.
 
 **Twelve drawings, nine of other people and three of our own, that have a 3D model of the same part** ([#115](https://github.com/mkinney/pdf2sc/issues/115)) are not here either: [free-sheets.json](../tools/roundtrip/free-sheets.json) has the source, the licence, the sums and the volume of each, and [one command](../tools/roundtrip/README.md#free-drawings-with-their-models) fetches and builds them.
+
+## Models that are not ours
+
+STEP files of other people, for the whole way from the part to the part (#8): [tools/roundtrip/test_models.py](../tools/roundtrip/test_models.py). They come from [tangency-labs/models](https://github.com/tangency-labs/models), unchanged. [models/SHA256SUMS](models/SHA256SUMS) has the sum of each, the same as in the model's own note, and the test checks it.
+
+**They are proposed there, not accepted yet.** On 2026-12-27 the folder `step/` of the main branch (commit `57abdd6f71c4202fcda78d19dcfdb54dde80a7a9`) held no model, only a README. All 14 STEP models stood in open pull requests; the commit in each row is the last one of its pull request. The licence was read in three places: the file `LICENSE` is CC0 1.0, the README says that who opens a pull request releases its files under CC0-1.0, and the text of each pull request here says "Released under CC0-1.0". The model's own note names no other licence.
+
+| File | What it shows | Source: commit and path | SHA-256 | Licence |
+|---|---|---|---|---|
+| [models/filleted-boss-grid.step](models/filleted-boss-grid.step) | a plate with 8 x 8 round bosses, each with a fillet at its foot and round its top; 0.9 MB | [`092000093f46aa41e2c3a06cde91b1b656568477`](https://github.com/tangency-labs/models/tree/092000093f46aa41e2c3a06cde91b1b656568477/step/filleted-boss-grid), `step/filleted-boss-grid/filleted-boss-grid.step` | `842505915f16ab26d83cf85c16a58f5fdbdaf255aa859934fb739a7ac8696efa` | [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [models/sliver-faces.step](models/sliver-faces.step) | a block whose side has four steps of 0.001 mm and less; 17 KB | [`11eb06a0c2949cb9c6cfb747f027540801faed62`](https://github.com/tangency-labs/models/tree/11eb06a0c2949cb9c6cfb747f027540801faed62/step/sliver-faces), `step/sliver-faces/sliver-faces.step` | `366d369d959049f085c1d7954a7c4cee7b7c077df73f36d4177a4b04ed3777a3` | [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
+What becomes of them today: both are refused, none is built, and none comes out as another part.
+
+| Model | Full drawing | On a sheet with gaps |
+|---|---|---|
+| filleted-boss-grid | refused: "free, ball or ring faces" (#98) | not finished within a minute |
+| sliver-faces | refused: "a step or an offset too small to be seen" (#99) | the builder and the plugin refuse: "a side that no view shows" (#78) |
+
+The other 12 are not here. A test needs one closed body that a drawing with a few views can describe, in a file of at most 1 MB:
+
+| Model | Why not |
+|---|---|
+| large-assembly-700 | an assembly, 700 bodies |
+| large-assembly-1200 | an assembly, 1200 bodies; 1.2 MB |
+| component-tree-650 | an assembly, 500 bodies |
+| nested-rotated-assembly | an assembly, 32 bodies |
+| tessellated-brep-mix | an assembly, 3 bodies, one of them only triangles |
+| closed-edge-vertex-offsets | five open surfaces, no solid body |
+| untrimmed-surface-body | an open surface, no solid body |
+| vertices-off-curves | an open surface of free-form faces, no solid body |
+| spline-profile-prism | its outline is a free curve |
+| twisted-sweep-tube | free-form surfaces: a slot that twists |
+| coil-flush-cylinder | free-form surfaces: a coil; 1.6 MB |
+| toothed-plate-50k-faces | 46 MB, 50,002 faces |
+
+None of the 14 is a weapon or a part of one.
 
 The browser tests make their other drawings while they run ([web/tests/files.mjs](../web/tests/files.mjs)), also the photos that hold a place ([web/tests/photos.mjs](../web/tests/photos.mjs)): the place is invented.

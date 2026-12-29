@@ -18,12 +18,16 @@ mod both_tests;
 mod by_shape_tests;
 #[cfg(test)]
 mod choice_tests;
+#[cfg(test)]
+mod color_tests;
 pub mod compare;
 #[cfg(target_arch = "wasm32")]
 mod component;
 mod cutters;
 mod design;
 mod doubts;
+#[cfg(test)]
+mod drawn_tests;
 mod edges;
 mod features;
 #[cfg(test)]
@@ -32,9 +36,14 @@ mod formula;
 #[cfg(test)]
 mod guessed_unit_tests;
 mod guesses;
+mod holes;
+#[cfg(test)]
+mod holes_tests;
 #[cfg(test)]
 mod in_line_tests;
 mod kept;
+#[cfg(test)]
+mod let_pass_tests;
 mod mark;
 mod measured;
 #[cfg(test)]
@@ -202,9 +211,8 @@ pub fn open(
 ) -> Result<Opened, Refusal> {
     let sha256 = sha256::sha256(&bytes);
     let drawing = Drawing::open(bytes)?;
-    let (page, turn) = drawing.read_upright(0)?;
+    let (mut page, turn) = drawing.read_upright(0)?;
     let picture = drawing.paint_turned(0, turn)?;
-    let mut report = Report::new(&page, drawing.pages(), picture.is_some());
     let source = Source {
         name,
         sha256: &sha256,
@@ -213,6 +221,10 @@ pub fn open(
     let sizes = page
         .sizes_in(want.unit)
         .map_err(|why| Why::new(why.to_string()));
+    if let Ok(sizes) = &sizes {
+        page.thin_by_color(sizes);
+    }
+    let mut report = Report::new(&page, drawing.pages(), picture.is_some());
     if let Ok(sizes) = &sizes {
         report.asides = page.asides(sizes);
     }

@@ -9,7 +9,7 @@ use super::pattern::patterns;
 use super::said::{is_month, scale_of};
 use super::speaks::speaks_of_shape;
 use super::unsaid::shown;
-use super::{Left, Sizes, Unit};
+use super::{Left, NoSizes, Sizes, Unit};
 use crate::Page;
 use crate::shapes::distance;
 
@@ -32,6 +32,8 @@ pub enum Topic {
     Tolerances,
     /// Dimension lines without a number.
     NoNumber,
+    /// Words that are drawn as lines.
+    Drawn,
     Unseen,
     /// Texts that the file may hide.
     Hidden,
@@ -253,7 +255,7 @@ fn left(sizes: &Sizes) -> [Option<Aside>; 5] {
 }
 
 /// What the file has besides its drawing.
-fn file(page: &Page, sizes: &Sizes) -> [Option<Aside>; 4] {
+fn file(page: &Page, sizes: &Sizes) -> [Option<Aside>; 5] {
     let some = |topic, n: usize, text: String| {
         let each = plain(vec![n.to_string()]);
         (n > 0).then_some(Aside { topic, text, each })
@@ -261,7 +263,17 @@ fn file(page: &Page, sizes: &Sizes) -> [Option<Aside>; 4] {
     let comments = page.comments.len() + page.comments_left;
     let hidden = page.texts.iter().filter(|t| t.unsure);
     let hidden = plain(hidden.map(|t| shown(&t.text)).collect());
+    // When that is why no size was found, it is said there.
+    let is_told = !sizes.drawn.is_empty() && page.no_sizes(sizes) == Some(NoSizes::Drawn);
+    let drawn = if is_told { 0 } else { sizes.drawn.len() };
     [
+        some(
+            Topic::Drawn,
+            drawn,
+            format!(
+                "Letters that are drawn as lines are not read ({drawn} words or numbers). Compare the drawing with the sizes."
+            ),
+        ),
         some(
             Topic::Unseen,
             sizes.unseen,
@@ -293,7 +305,7 @@ fn file(page: &Page, sizes: &Sizes) -> [Option<Aside>; 4] {
 /// The most important ones first.
 pub fn asides(page: &Page, sizes: &Sizes) -> Vec<Aside> {
     let [tolerances, notes, marks, works, block] = left(sizes);
-    let [unseen, hidden, comments, pictures] = file(page, sizes);
+    let [drawn, unseen, hidden, comments, pictures] = file(page, sizes);
     let scales = &sizes.scale.unsure;
     let several = (scales.len() > 1).then(|| named(scales)).flatten();
     let scales = several.map(|t| Aside {
@@ -310,8 +322,8 @@ pub fn asides(page: &Page, sizes: &Sizes) -> Vec<Aside> {
     });
     let (general, bare) = (general(sizes), no_number(sizes));
     let all = [
-        general, tolerances, bare, unseen, hidden, comments, scales, notes, marks, works, block,
-        pictures, plan,
+        drawn, general, tolerances, bare, unseen, hidden, comments, scales, notes, marks, works,
+        block, pictures, plan,
     ];
     all.into_iter().flatten().collect()
 }

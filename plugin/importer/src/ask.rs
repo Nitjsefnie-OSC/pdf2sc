@@ -92,6 +92,7 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::NoValue(_) => "its number is not clear",
         Doubt::OneLimit(_) => "is 0 its other limit?",
         Doubt::Strange => "a letter of it cannot be read",
+        Doubt::DrawnText => "what is drawn beside it was not read",
         Doubt::OddSign => "what sign stands before it?",
         Doubt::CrossedBar => "is it a fraction?",
         Doubt::TwoSigns | Doubt::NoSign => "is it a diameter or a radius?",
@@ -129,7 +130,7 @@ fn ask(doubt: &Doubt) -> String {
     match doubt {
         Doubt::OtherUnit(u) | Doubt::LooksLike(u) => format!("is it in {u}?"),
         Doubt::TakenIn(u) => format!("taken in {u}, by its line. Is that right?"),
-        Doubt::Unread(s) | Doubt::BehindCount(s) | Doubt::Left(s) => {
+        Doubt::Unread(s) | Doubt::BehindCount(s) | Doubt::Left(s) | Doubt::Row(s) => {
             format!("what does \"{}\" mean?", t(s))
         }
         Doubt::Odd(o) => odd(o),

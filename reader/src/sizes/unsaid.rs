@@ -18,7 +18,7 @@ patterns! {
     /// Said by its kind, or in words.
     KNOWN = new(r"^[XØ⌴⌵□]$");
     /// What its kind, its count and its unit say without the words: Ø for DIA, 4 x for 4 HOLES.
-    SAID = new(r#"^(?:DIA|RAD|S?R|SØ?|REF|DEG|MM|IN|INCH|"|°|HOLES?|PLACES?|PLCS?)$"#);
+    SAID = new(r#"^(?:DIA|RAD|S?R|SØ?|REF|DEG|MM|IN|INCH|"|°|HOLES?|PLACES?|PLCS?|TYP(?:ICAL)?)$"#);
     NO_SPACE = new(r"[\s°]");
 }
 

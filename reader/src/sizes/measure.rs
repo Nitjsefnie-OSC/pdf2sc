@@ -58,7 +58,8 @@ patterns! {
     LIMIT_SLASH = new(r" ?/ ?(?=[+-])");
     NEXT_SIGN = new(r"([\d.,]) ?([+-]) ?");
     SAID_BY_KIND = any_case(r"\b(?:DIA|RAD|R|REF)\b\.?");
-    COUNTED = any_case(r"\b(?:HOLES?|PLACES?|PLCS?)\b\.?");
+    /// How often: TYP says no more when a number says it too.
+    COUNTED = any_case(r"\b(?:TYP(?:ICAL)?|HOLES?|PLACES?|PLCS?)\b\.?");
     COUNT_WORD = new(r"HOLES?|PLACES?|PLCS?");
     FIT = new(r"(?:^|[ ,\d])[A-HJ-NP-Z]{{1,2}}\d{{1,2}}");
     BOLT_CIRCLE = new(r"B\.?C\b");

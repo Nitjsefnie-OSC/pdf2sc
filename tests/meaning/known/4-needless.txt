@@ -8,15 +8,6 @@ marked | inch | REAM .250 THRU ¦ DRILL .406 THRU ¦ REAM 13/64 THRU ¦ DRILL 1/
 marked | mm | 4.5 REAM THRU ¦ 4,2 DRILL THRU ¦ 8.4 REAM THRU ¦ 8.4 DRILL THRU ¦ 3.3 REAM THRU ¦ 6.0 DRILL THRU ¦ DRILL 3.3 THRU ¦ REAM 4.5 THRU
 marked | mm | DRILL 6.6 THRU ¦ REAM 6.0 THRU
 
-== Typical with its count
-why: R.5 TYP 6 PLCS says at how many places, and the mark says that this is not said.
-repair: measure.rs (meaning): no Typical when a count is there.
-marked | inch | R.5 TYP 6 PLCS ¦ Ø2.1875 TYP 4 PLCS ¦ R0.750 TYP 12 PLACES ¦ Ø1/4 TYP 3 PLACES ¦ R5/16 TYP 3 PLCS ¦ Ø1/2 TYP 8 PLCS
-marked | inch | R.500 TYP 4 PLACES ¦ Ø1/2 TYP 2 PLACES ¦ R1.250 TYP 3 PLCS ¦ Ø3/4 TYP 3 PLCS ¦ R.500 TYP 6 PLACES ¦ Ø1/2 TYP 8 PLACES
-marked | inch | Ø.250 TYP 4 PLCS
-marked | mm | Ø12,5 TYP 8 PLACES ¦ R20 TYP 10 PLACES ¦ Ø20 TYP 4 PLCS ¦ R63.5 TYP 8 PLCS ¦ Ø20.0 TYP 2 PLACES ¦ R63.5 TYP 12 PLACES ¦ Ø12.5 TYP 6 PLCS
-marked | mm | R20.0 TYP 8 PLCS ¦ Ø40 TYP 10 PLACES ¦ R20 TYP 4 PLACES ¦ Ø25 TYP 2 PLCS ¦ R20.0 TYP 6 PLCS
-
 == Ten times or ten by
 why: 3X .500 without a second size. The mark comes at each such row because nothing is drawn here: only a drawing can show that it is a count and no slot of 3 by .500.
 repair: none in the reader. The check against the drawing in finish.rs (times) and times.rs stays: without it 2X 10 at a slot of 2 by 10 is a count without a mark (reader/tests/counts.rs). A person decides whether the table should want the mark.

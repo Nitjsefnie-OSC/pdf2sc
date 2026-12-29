@@ -88,7 +88,7 @@ export const textOf = (r) => [r.text, ...(r.limits ?? []), ...(r.pair?.slice(1) 
 // a counterbore, which are said by its kind or in words.
 const pieces = (text) => (tidy(readable(text)).toUpperCase().match(/\d*[.,]?\d+|(?<=\d ?)X(?=S?[RØ])|\p{L}+|[^\s\p{L}\d.,;:()[\]+±\-/\u2044×]/gu) ?? []).filter((t) => !/^[XØ⌴⌵□]$/.test(t)).map((t) => (/\d/.test(t) ? String(Number(t.replace(",", "."))) : t));
 // What its kind, its count and its unit say without the words: Ø for DIA, 4 x for 4 HOLES.
-const SAID = /^(?:DIA|RAD|S?R|SØ?|REF|DEG|MM|IN|INCH|"|°|HOLES?|PLACES?|PLCS?)$/;
+const SAID = /^(?:DIA|RAD|S?R|SØ?|REF|DEG|MM|IN|INCH|"|°|HOLES?|PLACES?|PLCS?|TYP(?:ICAL)?)$/;
 
 // The words and numbers in the text of a size that none of its rows says: they were read and left out. First the texts of
 // the page that went into it and are not in its text; `own`: is this text of the page in no other run?

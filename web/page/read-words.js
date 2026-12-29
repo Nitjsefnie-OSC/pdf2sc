@@ -180,7 +180,7 @@ function size(r, whole, unit) {
   }
   // What stands behind the number, in the letters of the drawing: h7 is another fit than H7.
   const said = m.indices.groups.behind ? inner.slice(...m.indices.groups.behind) : "";
-  const counted = count || times ? /\b(?:HOLES?|PLACES?|PLCS?)\b\.?/gi : /^$/;
+  const counted = count || times ? /\b(?:TYP(?:ICAL)?|HOLES?|PLACES?|PLCS?)\b\.?/gi : /^$/;
   const rest = said.replace(/\b(?:DIA|RAD|R|REF)\b\.?/gi, "").replace(counted, "").replace(/^[ ,]+|[ ,]+$/g, "").replace(/ {2,}/g, " ");
   if (rest) words.push(rest);
   for (const [test, by, hint] of MEANS) if (rest && test.test(upperOf(rest))) doubt(by, hint(rest));

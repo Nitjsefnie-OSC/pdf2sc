@@ -3,6 +3,7 @@
 //! en.wikipedia.org/wiki/Unified_Thread_Standard; the metric pitch: en.wikipedia.org/wiki/ISO_metric_screw_thread; 0BA to 22BA:
 //! en.wikipedia.org/wiki/British_Association_screw_threads, all as named there.
 
+use super::behind::behind as words_behind;
 use super::doubt::Doubt;
 use super::pattern::{Found, patterns};
 use super::pitches;
@@ -146,6 +147,9 @@ pub fn threads(up: &str) -> Option<Thread> {
     }
     if let Some(said) = EACH.find(&rest).filter(|_| all.is_empty()) {
         doubts.push(Doubt::Count(said.all()));
+    }
+    if !measured && doubts.is_empty() {
+        doubts.extend(words_behind(&rest).map(Doubt::Odd));
     }
     let range = range.map(|r| Doubt::Range(first(&r), r.group(3).unwrap_or_default()));
     doubts.extend(range.clone());

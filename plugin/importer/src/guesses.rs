@@ -24,6 +24,8 @@ pub struct Guesses {
     pub middle: usize,
     /// Sizes that stand at one of several equal rounds, and are taken for all.
     pub equal: usize,
+    /// Notes about a chamfer that do not say for how many edges they are, and are taken for all that are drawn that large.
+    pub chamfers: usize,
     /// How many of the four steps were needed: the middle, the lines, the plate, one odd line.
     pub steps: usize,
     /// All views beside that of the plate show only its edge.
@@ -80,6 +82,11 @@ impl Guesses {
                 "size is taken for all equal rounds.",
                 "sizes are taken for all equal rounds.",
             ),
+            many(
+                self.chamfers,
+                "note is taken for all chamfers that are drawn this large.",
+                "notes are taken for all chamfers that are drawn this large.",
+            ),
         ];
         let begins = out.is_empty();
         out.extend(more.into_iter().flatten());
@@ -124,6 +131,7 @@ impl Guesses {
         let measured = many(self.measured, "size", "sizes");
         let middle = many(self.middle, "place", "places");
         let equal = many(self.equal, "size", "sizes");
+        let chamfers = many(self.chamfers, "note", "notes");
         for (what, behind, more) in [
             (
                 measured,
@@ -139,6 +147,11 @@ impl Guesses {
                 equal,
                 "taken for all equal rounds",
                 "It stands at one of them only. Each one says \"check this\" in Parameters.",
+            ),
+            (
+                chamfers,
+                "taken for all chamfers drawn this large",
+                "It does not say for how many edges it is. Each one says \"check this\" in Parameters.",
             ),
         ] {
             if let Some(what) = what {

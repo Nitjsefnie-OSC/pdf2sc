@@ -54,7 +54,7 @@ pub fn prism<'a>(
     thick: Option<&'a Given>,
 ) -> Res<(Draft, Option<Section>)> {
     let front = roles(views, first)?;
-    let (divided, views) = (undivided(views), &*views);
+    let (divided, views) = (undivided(views, groups), &*views);
     // A section alone says that something is cut there, and no view shows what.
     if views.len() < 2 && (thick.is_none() || hatched.is_some()) {
         return Err(stop("only one view", ""));

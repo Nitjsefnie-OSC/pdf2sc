@@ -135,6 +135,43 @@ fn a_line_stays_when_a_face_that_leans_back_would_not_be_seen() {
     }
 }
 
+/// A section from the right through the left half has the right half cut away, so it does not show that this one leans back: it is
+/// no view from that side.
+#[test]
+fn a_section_is_no_view_from_the_side_of_a_line() {
+    let hole = [X + 45.0, Y + 60.0];
+    let sheet = |hatch: u32, with_hole: bool| {
+        let mut d = block(WHOLE, &IN_TWO);
+        let line = |i: f64| {
+            let x = RIGHT_SIDE + 12.0 * i;
+            [x, LOW - 2.0, x + 8.0, LOW - 10.0]
+        };
+        d.thin.extend((1..=hatch).map(|i| line(f64::from(i))));
+        if with_hole {
+            let walls = [Y + 51.0, Y + 69.0];
+            let walls = walls.map(|y| [RIGHT_SIDE, y, RIGHT_SIDE + 90.0, y]);
+            d.solid.extend(walls.iter().filter(|_| hatch > 0));
+            d.arcs.push([hole[0], hole[1], 9.0, 0.0, TAU]);
+            d.sizes.extend([
+                round("diameter", 6.0, hole, 9.0, [0.3, 2.4, 4.5]),
+                across(15.0, X, hole[0], 290.0),
+                down(20.0, Y, hole[1], X - 40.0),
+            ]);
+        }
+        told(&d.file())
+    };
+    // Through the hole, and through the solid with so few lines that it is not taken for a section elsewhere.
+    for text in [sheet(5, true), sheet(3, false)] {
+        assert!(text.starts_with("The part cannot be built: "), "{text}");
+        assert!(!text.contains(TOLD), "{text}");
+    }
+    // The same sheets with a whole view from the right.
+    for text in [sheet(0, true), sheet(0, false)] {
+        assert!(text.starts_with("Will be built: "), "{text}");
+        assert!(text.contains(TOLD), "{text}");
+    }
+}
+
 /// When the sheet shows that the right half leans back, no plain block is built.
 #[test]
 fn a_face_that_leans_back_in_the_view_from_the_side_is_no_flat_one() {

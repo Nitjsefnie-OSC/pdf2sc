@@ -2,8 +2,9 @@
 //! only drawn in two pieces. The line divides a flat face and is no edge of the shape, so it is left out and told (#201).
 //! Provenance: original code; plane geometry.
 
-use super::page::{Line, P, TOUCH, View, dist, near};
+use super::page::{Group, Line, P, TOUCH, View, dist, near};
 use super::sides::{page_at, place_on, runs, toward};
+use super::turned::hatching;
 use super::windows::covered;
 
 /// Points: two places that are one along an axis, as for a step that another view shows (explain.rs).
@@ -28,11 +29,13 @@ fn goes_on(v: &View, p: P, j: usize) -> bool {
 
 /// Whether the sheet would show a face at one side of such a line that leans back or is hollow. The views along the line show only
 /// its ends, and such a face can begin and end with nothing. The view from one side can have it behind the other half: it shows it
-/// when the sheet has hidden lines, and else the views from both sides do. `k`: the paper's way across the line.
-fn would_show(views: &[View], v: &View, k: usize) -> bool {
+/// when the sheet has hidden lines, and else the views from both sides do. A section is none of them: the half with the face can be
+/// the one that is cut away. `cut`: which views have hatching. `k`: the paper's way across the line.
+fn would_show(views: &[View], cut: &[bool], v: &View, k: usize) -> bool {
     let across = runs(v.role)[k].0;
     let from = |up: bool| {
-        let mut all = views.iter().map(|w| toward(w.role));
+        let whole = views.iter().zip(cut).filter(|(_, cut)| !**cut);
+        let mut all = whole.map(|(w, _)| toward(w.role));
         all.any(|(axis, sign)| axis == across && (sign > 0.0) == up)
     };
     let hidden = |w: &View| !w.dashed.is_empty() || !w.dashed_arcs.is_empty();
@@ -45,13 +48,13 @@ fn would_show(views: &[View], v: &View, k: usize) -> bool {
 
 /// Whether the lines at this place of a view, across the paper's k, only divide a face: another view, which looks along them, shows it
 /// going on there. What lies deeper at the same place is hidden behind that face.
-fn divides(views: &[View], n: usize, k: usize, at: f64) -> bool {
+fn divides((views, cut): (&[View], &[bool]), n: usize, k: usize, at: f64) -> bool {
     let v = &views[n];
     let level = |l: &&Line| near(l.0[k], l.1[k], 0.05) && near(l.0[k], at, 0.05);
     let its: Vec<Line> = v.lines.iter().filter(level).copied().collect();
     let [low, high] = [[v.y0, v.y1], [v.x0, v.x1]][k];
     // A step over a part of the width would be drawn only as long as it is.
-    if !covered(&its, k, at, low, high) || !would_show(views, v, k) {
+    if !covered(&its, k, at, low, high) || !would_show(views, cut, v, k) {
         return false;
     }
     let (axis, along) = place_on(v, k, at);
@@ -74,8 +77,9 @@ fn divides(views: &[View], n: usize, k: usize, at: f64) -> bool {
     there.peek().is_some() && there.all(goes_on_there)
 }
 
-/// Takes such lines out of the views, and says so. The views have their roles already.
-pub fn undivided(views: &mut [View]) -> Vec<String> {
+/// Takes such lines out of the views, and says so. The views have their roles already. `groups`: all lines of the page.
+pub fn undivided(views: &mut [View], groups: &[Group]) -> Vec<String> {
+    let cut: Vec<bool> = views.iter().map(|v| hatching(groups, v) > 0).collect();
     let mut told = Vec::new();
     for n in 0..views.len() {
         let v = &views[n];
@@ -87,7 +91,7 @@ pub fn undivided(views: &mut [View]) -> Vec<String> {
             let at = a[k];
             let inside = [v.x0, v.y0][k] + TOUCH < at && at < [v.x1, v.y1][k] - TOUCH;
             let known = gone.iter().any(|g| g.0 == k && near(g.1, at, 0.05));
-            if inside && !known && divides(views, n, k, at) {
+            if inside && !known && divides((views, &cut), n, k, at) {
                 gone.push((k, at));
             }
         }

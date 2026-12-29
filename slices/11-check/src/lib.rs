@@ -1,0 +1,12 @@
+//! Slice 11 of the way from a drawing to a part (#301, #319): the last guard before a person gets a part. It draws the part
+//! again in the views of the sheet and compares it with the lines of the sheet, and it counts what the sizes fix (#323). It
+//! repairs nothing: it says what differs, in plain words, and hands each doubt on.
+//! Provenance: original code. Decision: docs/decisions/319-check-slice.md.
+
+pub mod curves;
+pub mod draw;
+pub mod flat;
+pub mod geo;
+pub mod outline;
+pub mod part;
+pub mod solid;

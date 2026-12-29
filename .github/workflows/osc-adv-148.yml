@@ -1,0 +1,57 @@
+name: OSC angles that repeat
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        required: true
+        type: string
+      red_ref:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  rules:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: with the change, ref: "${{ inputs.target_ref }}"}
+          - {name: only the tests, ref: "${{ inputs.red_ref }}"}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run: {working-directory: plugin}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - run: git rev-parse HEAD
+      - run: cargo test --locked --test angles --test answers
+      - if: ${{ !cancelled() && matrix.name == 'with the change' }}
+        run: cargo test --locked --no-fail-fast
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: what the panel says about more sheets, with and without the widths
+        if: ${{ !cancelled() }}
+        run: |
+          cat > tests/osc_try.rs <<'R'
+          mod common;
+          use common::{shop::shop, plate_with_lines, told};
+          #[test]
+          fn sheets() {
+              for (name, file) in [("shop", shop()), ("plate", plate_with_lines())] {
+                  println!("TRY {name}, as it is: {}", told(&file).replace('\n', " / "));
+                  for width in [0.0, 1.0] {
+                      let mut one = file.clone();
+                      for g in one["drawing"]["lines"].as_array_mut().unwrap() {
+                          g["width"] = serde_json::json!(width);
+                      }
+                      println!("TRY {name}, {width}: {}", told(&one).replace('\n', " / "));
+                  }
+              }
+          }
+          R
+          cargo test --locked --test osc_try -- --nocapture

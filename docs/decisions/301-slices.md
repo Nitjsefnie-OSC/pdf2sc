@@ -55,7 +55,7 @@ A pull request changes files of at most one slice. [scripts/one_slice.py](../../
 `plugin/CHANGELOG.md`, `tests/sheets/known.json` and the lists of modules are where pull requests of different slices meet. The plan has one file for each change and for each known sheet, with a script that gathers them (its step 8).
 
 - [scripts/gather.py](../../scripts/gather.py) is that script. A change is one small file with its rows for the changelog, and the rows are gathered in the order of the names of the files, so that the list is the same whichever pull request is merged first. A known sheet `block/tidy` is the file `block/tidy.json`. `split` writes the list of today into such files, and the test holds that they say the same when they are gathered again.
-- **The switch is not in this pull request.** `plugin/ci/release.py` reads the changelog and `test_styles.py` reads `known.json`, so the switch changes files that 10 and 7 of the open pull requests touch. It is the first pull request after they are in: `plugin/changes/` and `tests/sheets/known/` are proposed as the folders, until each slice has its own.
+- **The switch is not made yet.** `plugin/ci/release.py` reads the changelog and `test_styles.py` reads `known.json`, so the switch changes files that 10 and 7 of the open pull requests touch. It is the first pull request after they are in: `plugin/changes/` and `tests/sheets/known/` are proposed as the folders, until each slice has its own.
 - The lists of modules end when each slice is a crate.
 
 ## The way there
@@ -63,9 +63,9 @@ A pull request changes files of at most one slice. [scripts/one_slice.py](../../
 | Step | State |
 |---|---|
 | The board: an issue for each slice, the table in #301 | done |
-| The crate `sheet` with `Claim`, the seam types and the test that no doubt gets lost; nobody uses it | this pull request |
-| `slices/today.txt` and the script of the CI rule, not switched on | this pull request |
-| The script that gathers one file for each change and each known sheet; nothing reads it | this pull request |
+| The crate `sheet` with `Claim`, the seam types and the test that no doubt gets lost; nobody uses it | [#321](https://github.com/mkinney/pdf2sc/pull/321) |
+| `slices/today.txt` and the script of the CI rule, not switched on | [#321](https://github.com/mkinney/pdf2sc/pull/321) |
+| The script that gathers one file for each change and each known sheet; nothing reads it | [#321](https://github.com/mkinney/pdf2sc/pull/321) |
 | `read()` of the reader becomes five public functions with the seam types, the same output byte for byte | waits for the open pull requests |
 | The release and `test_styles.py` read the gathered files; the two lists go | after that |
 | Views before the ties, from lines alone; `Settled` as the one place for unit, scale and projection; the importer hands claims to the builder | steps 4 to 6 of the plan |
@@ -74,7 +74,7 @@ A pull request changes files of at most one slice. [scripts/one_slice.py](../../
 ## Why the crate is as it is
 
 - **No dependency, and the doubt is a parameter.** Every slice will depend on `sheet`, so it depends on nothing. `Claim<T, D>` takes the list of doubts as `D`: today that is the reader's `sizes::Doubt` with its sentences for the person. When a slice outside of the reader raises doubts, that list moves into `sheet`, in a pull request of its own.
-- **A workspace of its own, for now.** A new member would change the `Cargo.toml` above, and this pull request has new files only. Its own small workflow runs its tests. With its first user it becomes a member, and both go.
+- **A workspace of its own, for now.** A new member would change the `Cargo.toml` above, and the pull request that adds the crate has new files only. Its own small workflow runs its tests. With its first user it becomes a member, and both go.
 - **Plain facts in the seam types.** They follow the labels of the made-up sheets: a box is left, top, right, bottom; a place is in points from the top left corner. `Span` has the places that are meant, not the tips of the arrows. `Reading` says for what it holds, which is where values that stand elsewhere go: a letter with a table and a note for all holes are read by slice 4 and tied by slice 7.
 - **Three slices have no type yet.** The steps that build a part, the verdict of the check and the report get theirs when their slice is cut out. A type that nobody has used is a guess.
 - **The name `Claim`** is also used on two branches that wait, for other things: the numbers that ask for a place (`issue-301-ties`) and a length with its witnesses (`issue-301-outline`). They are private there. Each gets a name of its own when it meets the seam.

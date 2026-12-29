@@ -11,7 +11,6 @@ use crate::thoughts::listed;
 use pdf2sc_plugin::answers::{ONE_VIEW, has_thickness, missing, thick};
 use pdf2sc_plugin::assume::Taken;
 use pdf2sc_plugin::build::Stop;
-use pdf2sc_plugin::build::given::ANGLE;
 use pdf2sc_plugin::file::{File, Kind};
 use pdf2sc_plugin::first::largest;
 use pdf2sc_plugin::measured::measure;
@@ -26,7 +25,7 @@ fn with_any_thickness(file: &mut File, mm: Option<f64>) -> Result<(Vec<Taken>, b
         Ok(all) => return Ok((all, false)),
         Err(why) => why,
     };
-    if ![ONE_VIEW, ANGLE].contains(&why.rule.as_str()) || has_thickness(file) {
+    if why.rule != ONE_VIEW || has_thickness(file) {
         return Err(why);
     }
     let n = file.dimensions.len();

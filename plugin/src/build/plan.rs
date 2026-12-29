@@ -9,7 +9,7 @@ use super::beside::beside_the_views;
 use super::beyond::no_line_beyond;
 use super::chamfers::{Said, chamfers};
 use super::diameters::threads_inside;
-use super::flat::is_flat;
+use super::flat::{is_flat, no_thickness};
 use super::flat_plan::flat_plan;
 use super::follows::{COUNT, EITHER, MIDDLE, WHICH};
 use super::frame::with_frame;
@@ -121,6 +121,7 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
         let per_mm = scale(d).map(|by| 1.0 / by);
         return flat_plan(file, chosen, &all, per_mm);
     }
+    no_thickness(file, &chosen.groups, &all)?;
     match made(file, chosen, first, &turn, all.clone()) {
         // Without any size for reference it would be the same again, and a list of missing sizes asks many times.
         Err(why) if all.aside.is_empty() => Err(why),
@@ -228,7 +229,7 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
                 at: 0.0,
             });
             threads_inside(&all.threads, &views, i, by, &mut sizes, &mut assumed)?;
-            let draft = turned(groups, &views, i, &sizes, &edges.edges);
+            let draft = turned(groups, &views, i, &sizes, (&edges.edges, &all.angles));
             let lacks = |why| with_lack(hint(why), file, turn, &views, &all, side);
             (draft.map_err(lacks)?, section)
         }
@@ -236,11 +237,13 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             assumed.extend(level(&mut views, &all));
             across(&views, groups, &mut all.used);
             let told;
-            (sizes, told) = placed(&views, &all, by)?;
+            let lacks = |why| with_lack(why, file, turn, &views, &all, None);
+            (sizes, told) = placed(&views, &all, by).map_err(lacks)?;
             assumed.extend(told);
             let thick = all.thick.as_ref();
             let on_page = (views.as_mut_slice(), groups);
-            let made = prism(on_page, &sizes, first, hatched, &edges, thick);
+            let known = (sizes.as_slice(), &all.angles);
+            let made = prism(on_page, known, first, hatched, &edges, thick);
             let made = made.map_err(|why| with_lack(hint(why), file, turn, &views, &all, None))?;
             restored(&mut views, &drawn, &edges.rims);
             made
@@ -255,8 +258,8 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     sizes.extend(all.thick.clone());
     assumed.extend(edges.told);
     // The lines of the sizes that were set aside are explained as well.
-    let aside = all.aside.iter().map(|s| s.0.clone());
-    let known: Vec<Given> = sizes.iter().cloned().chain(aside).collect();
+    let aside = all.aside.iter().map(|s| &s.0).chain(&all.angles.all);
+    let known: Vec<Given> = sizes.iter().chain(aside).cloned().collect();
     let threads = threaded(&views, &sizes);
     let cut = section.map(|s| s.view).or(hatched);
     let mut over = no_line_beyond(groups, &views, page, cut.is_some())?;
@@ -287,10 +290,13 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     });
     let unit = d.unit.unwrap_or(Unit::Mm);
     assumed.extend(otherwise.iter().map(|o| o.told(unit)));
-    let taps = sizes.iter().filter_map(|s| Some((s.size, s.tap.clone()?)));
+    // A hole that was measured is a size of its own, and no note (no_drill.rs).
+    let noted = sizes.iter().filter(|s| !s.measured);
+    let taps = noted.filter_map(|s| Some((s.size, s.tap.clone()?)));
     let mut sheet = Sheet::new(groups, views, &sizes, side, section);
     let thick = all.thick.iter().map(|s| Marked::Thick(s.size, s.value));
     sheet.sizes.extend(thick);
+    sheet.asked = draft.asked;
     // Of a plate the other views are left out, with their dashed lines.
     if bare(&sheet) && file.plate.is_none() {
         assumed.push(ASSUMED.into());

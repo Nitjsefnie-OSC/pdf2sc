@@ -60,6 +60,7 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
   app.said = kept ? app.said ?? app.result?.scale.said ?? null : null;
   app.result = result;
   if (kept ? kept.unread && !dimensions.length && !drawing.scale : fresh) giveUnit(work, result, kept ? drawing : other);
+  if (result.state === "read" || !kept) app.places = places;
   if (result.state !== "read") return;
   // What stays from the reading before keeps its place and its hints, and is not proposed a second time.
   const stays = kept ? dimensions.map((d) => ({ d, box: kept.places.get(d.id) })) : [];

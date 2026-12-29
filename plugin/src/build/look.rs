@@ -2,8 +2,9 @@
 //! and every line of the one has to lie on a line of the other over its whole length: seen on seen, hidden
 //! on hidden, a middle line along its own round. And both ends of every size have to be there, that far
 //! apart. The page's points are used to compare, never for a size.
-//! Provenance: original code, the same rules as tools/roundtrip/looks.py of this repository; plane geometry.
+//! Provenance: original code; plane geometry. The rules of tools/roundtrip/looks.py, and more for a slight bend.
 
+use super::look_bend::slight;
 use super::look_hidden::{bare, none, shown_elsewhere};
 use super::look_middle::{on_middle, pitch};
 use super::look_thread::{as_built, in_place, reach, walls};
@@ -78,7 +79,7 @@ pub struct Built {
     pub scale: f64,
     pub seen: Lines,
     pub hidden: Lines,
-    /// Where a round runs into a side without a bend. A sheet may leave such a line out.
+    /// Where a round runs into a side without a bend, or with a slight one (look_bend.rs). A sheet may leave such a line out.
     smooth: Lines,
     smooth_hidden: Lines,
     /// mm along the paper's x and y: where a line ends, or a round has its middle or its side.
@@ -98,7 +99,7 @@ fn boundary(shot: &Value) -> Option<[P; 2]> {
 }
 
 impl Built {
-    fn new(shot: &Value, view: View, scale: f64) -> Option<Self> {
+    pub(super) fn new(shot: &Value, view: View, scale: f64) -> Option<Self> {
         let [low, high] = boundary(shot)?;
         let mut out = Built {
             middle: [(low[0] + high[0]) / 2.0, (low[1] + high[1]) / 2.0],
@@ -240,12 +241,17 @@ pub fn built(sheet: &Sheet, shots: &[Value]) -> Result<(f64, Vec<Built>), String
     if !sizes.iter().all(|(p, m)| near(*p, m * scale, 1.5)) {
         return Err("a view is larger or smaller than on the drawing".into());
     }
-    let built = sheet
+    let mut built = sheet
         .views
         .iter()
         .zip(shots)
         .map(|(v, shot)| Built::new(shot, v.view(), scale).ok_or_else(strange))
         .collect::<Result<Vec<_>, _>>()?;
+    let edges = slight(&built);
+    for (part, edges) in built.iter_mut().zip(edges) {
+        part.smooth.lines.extend(&edges);
+        part.smooth_hidden.lines.extend(edges);
+    }
     Ok((scale, built))
 }
 
@@ -306,7 +312,7 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
             return wrong("has a hidden line on the drawing that the part does not have");
         }
         let cut = sheet.section.is_some_and(|s| s.view == i);
-        let left_out = bare && (sheet.side.is_some() || shown_elsewhere(i, &built));
+        let left_out = bare && (sheet.side.is_some() || shown_elsewhere(i, &built, &sheet.asked));
         // A hidden line behind one that is seen is not drawn.
         if !left_out && !cut && !part.hidden.all_on(&[&hidden, &seen]) {
             return wrong(if none(&on.hidden) {

@@ -3,6 +3,7 @@
 //! Provenance: original code, the same rules as tools/roundtrip/rebuild.py of this repository.
 
 use super::all_through::floor_against;
+use super::angles::Angles;
 use super::chamfers::Chamfers;
 use super::corners::{Side, outline, spot};
 use super::cut::cut;
@@ -44,7 +45,7 @@ pub struct Hole {
 /// part with one view.
 pub fn prism<'a>(
     (views, groups): (&'a mut [View], &[Group]),
-    sizes: &'a [Given],
+    (sizes, angles): (&'a [Given], &Angles),
     first: bool,
     hatched: Option<usize>,
     chamfers: &Chamfers,
@@ -127,14 +128,16 @@ pub fn prism<'a>(
     let faces = part.behind(&rounds, &mut floors, &mut script, &mut draft)?;
     let mut in_section = Vec::new();
     for v in 0..views.len() {
-        let mut windows = windows_of(&views[v], &part.loops[v])?;
+        let out = (&mut floors, &mut script, &mut draft);
+        let (plain, bitten) = part.bites(v, &rounds[v], out)?;
+        let mut windows = windows_of(&plain, &part.loops[v])?;
         // The plan of a rib is a closed loop as well, and the outlines have made it already.
         let step = |l: &_| shown(&part.solver, &part.loops, v, l);
         windows.retain(|w| {
             let plain = w.arcs.is_empty() && w.lines.iter().all(step);
             !(plain && stands_up(&part.solver, &part.loops, v, w))
         });
-        let mut used = part.loops[v].arcs();
+        let mut used = [part.loops[v].arcs(), bitten].concat();
         used.extend(windows.iter().flat_map(|w| w.arcs.iter().map(|a| a.id)));
         let mut lines: Vec<_> = windows.iter().flat_map(|w| w.lines.clone()).collect();
         // The edge of the face that a boss stands on goes on over the boss.
@@ -183,6 +186,7 @@ pub fn prism<'a>(
     let threads = threaded(views, sizes);
     hidden_too(&part.solver, &part.loops, &floors, &open, &threads)?;
     part.solver.all_reached()?;
+    angles.agree_with(&part.solver, views, sizes, &mut draft)?;
     draft.tolerated = script.tolerated.into_iter().collect();
     part.solver.name_lengths(&mut draft, false);
     draft.steps = script.steps;
@@ -318,15 +322,6 @@ impl Prism<'_> {
             let name = format!("hole_{n}_depth");
             draft.roles.entry(size).or_insert(name);
         }
-    }
-
-    pub fn known_words(&self, given: &Given) -> Res<()> {
-        let Some(other) = &given.other else {
-            return Ok(());
-        };
-        let rule = "a word beside a hole that the builder does not know";
-        let about = format!("\"{other}\" beside {}", given.name());
-        Err(stop(rule, &about))
     }
 
     /// The wide end of a counterbore has the hole in it.

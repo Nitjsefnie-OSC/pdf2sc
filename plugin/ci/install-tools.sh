@@ -21,8 +21,8 @@ fetch() { # <program> <address> <sha256>
 }
 
 fetch solidcraft-cli \
-  https://github.com/tangency-labs/solidcraft/releases/download/v0.75.0/solidcraft-cli-0.75.0-linux-x86_64.tar.gz \
-  958562d0abc017656ba40feeff3d001ae7eaf769f72542215eda43d373886565
+  https://github.com/tangency-labs/solidcraft/releases/download/v0.76.0/solidcraft-cli-0.76.0-linux-x86_64.tar.gz \
+  223e920db124747d6df5f3317d051c2f8ee2fe21f37e1873889454be6d26019b
 fetch wasm-tools \
   https://github.com/bytecodealliance/wasm-tools/releases/download/v1.243.0/wasm-tools-1.243.0-x86_64-linux.tar.gz \
   f261622f8015d38ebe9c3345cc2f7bb5de055d3a66ab44efdf78f11068ed9d9f

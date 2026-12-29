@@ -53,6 +53,8 @@ pub struct Ground {
     pub lines: Vec<Line>,
     pub arcs: Vec<Round>,
     pub fills: Vec<Vec<Point>>,
+    /// What nobody looks into.
+    pub opaque: Vec<Area>,
     pub texts: Vec<Text>,
     /// How many texts were left out, because they stand far outside of the page.
     pub far: usize,
@@ -184,6 +186,7 @@ impl Ground {
             lines,
             arcs,
             fills,
+            opaque: page.opaque.0.clone(),
             texts: once(texts, &work),
             near: Near::new(&work),
             shapes: Near::new(&work),

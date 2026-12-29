@@ -9,11 +9,13 @@ mod across;
 pub mod advice;
 pub mod alike;
 pub mod all_through;
+pub mod angles;
 pub mod aside;
 pub mod behind;
 pub mod bent;
 pub mod beside;
 pub mod beyond;
+pub mod bites;
 pub mod bridges;
 pub mod chamfers;
 pub mod closed;
@@ -38,7 +40,9 @@ pub mod harmless;
 pub mod heaps;
 pub mod lack;
 mod lengths;
+pub mod letters;
 pub mod look;
+mod look_bend;
 pub mod look_hidden;
 pub mod look_middle;
 pub mod look_odd;
@@ -47,10 +51,13 @@ pub mod meets;
 mod mouth_cuts;
 mod mouths;
 pub mod net;
+mod no_drill;
+pub mod no_round;
 pub mod num;
 mod one_plate;
 pub mod one_width;
 pub mod outer;
+mod ovals;
 pub mod over;
 pub mod own;
 pub mod page;
@@ -73,6 +80,7 @@ pub mod threads;
 pub mod tolerances;
 pub mod true_scale;
 pub mod turned;
+mod twice;
 pub mod unplaced;
 pub mod unseen;
 pub mod unused;
@@ -252,6 +260,8 @@ pub struct Draft {
     bosses: usize,
     /// The sizes that the holes of a plate or a block are drilled by.
     drilled: BTreeSet<usize>,
+    /// The floors that a question names (sheet.rs).
+    asked: Vec<(usize, f64)>,
 }
 
 impl Draft {
@@ -270,6 +280,7 @@ impl Draft {
             holes: 0,
             bosses: 0,
             drilled: BTreeSet::new(),
+            asked: Vec::new(),
         }
     }
 

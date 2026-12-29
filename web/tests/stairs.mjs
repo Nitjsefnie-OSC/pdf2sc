@@ -63,21 +63,15 @@ function sheet(shape, r) {
 const near = (a, b, by) => Math.abs(a - b) <= by;
 const faults = [];
 let count = 0;
-// Its 24 strokes are only eight steps of the grid long: they turn so unevenly that the round is not found whole. The radius then
-// has no line, and says so.
-const KNOWN = (grid, r, draw) => grid === 0.12 && r === 9 && draw === WAYS[2][2];
-const WAYS = [["one path", 0, (o) => path(o)], ["single strokes", 0, (o) => single(o)], ["one path on a grid of 1/600 inch", 0.12, (o) => path(onGrid(o, 0.12))],
+const WAYS = [["one path", 0, (o) => path(o)], ["single strokes", 0, (o) => single(o)],
+  ...[12, 24, 48, 90].flatMap((n) => [0.12, 0.24].map((grid) => [`${n} strokes on a grid of ${grid}`, grid, (o) => path(onGrid(o, grid)), n])),
   ["a staircase of 1/600 inch", 0.12, (o) => path(staircase(o, 0.12))], ["a staircase of 1/300 inch", 0.24, (o) => path(staircase(o, 0.24))]];
-for (const [name, grid, draw] of WAYS) for (const r of [9, 18, 40]) for (const back of [false, true]) {
+for (const [name, grid, draw, n] of WAYS) for (const r of [9, 18, 40]) for (const back of [false, true]) {
   count += 1;
   const what = `${name}, R${r}${back ? ", from the other end" : ""}`;
-  const points = rib(r);
+  const points = rib(r, n);
   const got = await read(sheet(draw(back ? points.reverse() : points), r));
   const s = got.result.sizes.find((o) => o.kind === "radius");
-  if (KNOWN(grid, r, draw)) {
-    if (!s?.look || s.points.length) faults.push(`${what}: ${JSON.stringify(s)}`);
-    continue;
-  }
   const off = 0.15 + 2 * grid;
   const round = got.arcs.filter((o) => near(o.radius, r, off));
   if (round.length !== 1 || !near(round[0].centre[0], X, off) || !near(round[0].centre[1], 612 - Y, off)) faults.push(`${what}: ${JSON.stringify(got.arcs.map((o) => [o.radius, o.centre]))}`);
@@ -100,6 +94,23 @@ await flat("a zigzag", Array.from({ length: 30 }, (_, i) => [100 + 3 * i, 100 + 
 await flat("a level line as a staircase", staircase([[100, 100], [220, 100]], 0.24), 1);
 await flat("a slope as a staircase", staircase([[100, 100], [220, 161]], 0.24), 1);
 await flat("a corner as a staircase", staircase([[100, 100], [220, 100], [220, 190]], 0.24), 2);
+
+// Eight sides, each in three strokes, with their places on a grid.
+const corners = Array.from({ length: 9 }, (_, i) => on(12, 45 * i));
+const sides = corners.slice(1).flatMap((o, i) => [1, 2, 3].map((k) => corners[i].map((v, j) => v + ((o[j] - v) * k) / 3)));
+await flat("a shape of eight sides on a grid", onGrid([corners[0], ...sides, [X + 12, Y - 70]], 0.12), 25);
+
+// Rows of small teeth: a circle goes through the three places of any corner, but a corner is no round. In mm and on the grid of
+// 1/300 inch, and teeth of five short sides. A corner of 30° is told by its few strokes, one of 45° by its turn.
+const teeth = (n, ...way) => Array.from({ length: n * way.length }).reduce((out, _, i) => {
+  const [[x, y], [u, v]] = [out.at(-1), way[i % way.length]];
+  return [...out, [x + u, y + v]];
+}, [[100, 100]]);
+const HALF = 36 / 25.4; // 0.5 mm
+await flat("teeth of 0.5 mm", teeth(6, [HALF, 0], [HALF, HALF], [HALF, 0], [HALF, -HALF]), 24);
+await flat("teeth on a grid", teeth(6, [2.4, 0], [1.68, 1.68], [2.4, 0], [1.68, -1.68]), 24);
+await flat("teeth with corners of 30°", teeth(6, [2.4, 0], [1.68, 0.96], [2.4, 0], [1.68, -0.96]), 24);
+await flat("teeth of five sides", teeth(6, [0, 1.44], [0.96, 0.96], [1.44, 0], [0.96, -0.96], [0, -1.44], [2.4, 0]), 36);
 
 assert.deepEqual(faults, []);
 console.log(`rounds in one path with their sides: ok, ${count} drawings`);

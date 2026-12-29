@@ -1,10 +1,10 @@
 # 188: What the drawing does not say is asked in SolidCraft
 
-**Status:** the hole on a sheet with one view is decided (below); all else is proposed in the pull request that adds this file. It is about points 2 and 4 of [#188](https://github.com/mkinney/pdf2sc/issues/188) and the first point of [#148](https://github.com/mkinney/pdf2sc/issues/148).
+**Status:** on `main` since [#195](https://github.com/mkinney/pdf2sc/pull/195). What the maintainer has decided has its link below: the hole on a sheet with one view, and that the part comes alone. All else was the choice of that pull request. It is about points 2 and 4 of [#188](https://github.com/mkinney/pdf2sc/issues/188) and the first point of [#148](https://github.com/mkinney/pdf2sc/issues/148).
 
-## What SolidCraft 0.75.0 lets a plugin do
+## What SolidCraft lets a plugin do
 
-From its [plugins.md](https://github.com/tangency-labs/solidcraft/blob/v0.75.0/docs/plugins.md):
+From its [plugins.md](https://github.com/tangency-labs/solidcraft/blob/v0.76.0/docs/plugins.md), the same in 0.75.0 and in 0.76.0:
 
 | Wanted | Possible? |
 |---|---|
@@ -14,6 +14,7 @@ From its [plugins.md](https://github.com/tangency-labs/solidcraft/blob/v0.75.0/d
 | a length in that form, in any unit | **yes:** `"unit": "mm"`. The person can type `3/8 in`, and the plugin gets mm |
 | a form that asks only for what is missing on this drawing | **not with this reader.** What the form may read of a file is its first 64 KiB, for 0.5 seconds. The sizes of a sheet need the whole file |
 | two importers in one plugin | **yes** |
+| a button that shows and hides the original, for a plugin that opens a PDF | **no:** "Panels belong to command plugins; the importer world remains separate". So a row of the report says where the one eye is |
 
 ## What was chosen
 
@@ -26,6 +27,8 @@ From its [plugins.md](https://github.com/tangency-labs/solidcraft/blob/v0.75.0/d
 5. The file that the web page saved opens with the same plugin, through a second entry in the **Plugins** menu. It has the same two questions, and the field **Views of the part**. A flat part whose outline goes by angles is asked for its thickness too.
 
 **In the middle** is there because the test plate needs it. Nothing on [that sheet](../../tests/drawings/01-plate.pdf) says that its large hole and its rows of holes are in the middle, and [90](90-what-follows.md) forbids to take that from the look of it. It is off until the person ticks it. **Changed later:** a single hole in the middle of its view is [put there and marked](201-assumed.md) without the tick, when the lines of the sheet can be trusted.
+
+**Proposed** for [#201](https://github.com/mkinney/pdf2sc/issues/201): the same tick is also for the radius of a round at an edge that is no whole circle. Such a round is seldom in the middle both ways, so the answer, or the word `CENTERED` beside the radius, counts for each way in which it is drawn so. When that is none, it is a question. The report names each size that the tick is for. It counts also on a sheet that says `DO NOT SCALE`, because the person says it and nothing is measured.
 
 **A hole on a sheet with one view goes through** when nothing beside its size says how deep it is, because one view cannot show a depth. It is not taken for sure: the size is marked "check this", and the report asks "does it go through?". **Decided by the maintainer on 2026-12-28:** a hole without a word about its depth, on a part with one view, goes through and is marked "check this:". ([#207](https://github.com/mkinney/pdf2sc/pull/207)) The other choice was no part until somebody says that the hole goes through. A flat part from a picture is still asked, as [31](31-outline-to-part.md) says. So is a hole when a text of the sheet [speaks of a depth](201-always-a-file.md#a-hole-that-only-the-view-of-its-end-shows).
 
@@ -41,7 +44,7 @@ The same is asked of a sheet with more views. Before, a hole that was too deep w
 
 ## The form
 
-**Proposed** in the pull request that adds this part, for [#211](https://github.com/mkinney/pdf2sc/issues/211).
+On `main` since [#247](https://github.com/mkinney/pdf2sc/pull/247), for [#211](https://github.com/mkinney/pdf2sc/issues/211).
 
 SolidCraft 0.76.0 can show fields in the order in which a plugin declares them (`"x-solidcraft-field-order": "declared"`), but not in a form for a chosen file: there it sorts them by their internal names. So the names are chosen to sort right, and the order is declared too, for the day when SolidCraft keeps it:
 

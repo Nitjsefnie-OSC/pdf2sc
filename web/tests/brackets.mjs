@@ -76,6 +76,13 @@ for (const turn of [false, true]) for (const how of Object.keys(HOW)) {
     assert.deepEqual([s.reference, s.look, s.hints.some((h) => h.startsWith("Two brackets are drawn a little away"))], [false, true, true], `${what}: two brackets, ${room} away`);
     assert.equal(read(around(how, 16.7, { room, right: false })).look, false, `${what}: one bracket, ${room} away`);
   }
+  // Much higher than the number, as around several rows (#88): the page asks, up to six letters. One alone says nothing.
+  for (const high of [30, 40, 58]) {
+    const tall = (left, right) => both(left ? HOW[how](137, 92 - high / 2, 92 + high / 2, 3 + high / 12, -1) : {}, right ? HOW[how](160, 92 - high / 2, 92 + high / 2, 3 + high / 12, 1) : {});
+    const s = read(tall(true, true));
+    assert.deepEqual([s.reference, s.look, s.hints.some((h) => h.endsWith("much higher than it. When they belong to it, it is only for reference."))], [false, true, true], `${what}: brackets ${high} high`);
+    for (const one of [tall(true, false), tall(false, true)]) assert.equal(read(one).look, false, `${what}: one bracket ${high} high`);
+  }
   // The way in which they are bent counts: )100( are no brackets.
   const wrong = read(both(HOW[how](138, 87, 98.5, 2.5, 1), HOW[how](160, 87, 98.5, 2.5, -1)));
   assert.equal(wrong.reference, false, `${what}: bent towards the number`);

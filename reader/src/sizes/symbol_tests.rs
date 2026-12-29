@@ -2,8 +2,8 @@
 //! Provenance: original code.
 
 use super::*;
+use crate::Pen;
 use crate::Text;
-use crate::page::Pen;
 use crate::shapes::Arc;
 use std::f64::consts::{PI, TAU};
 

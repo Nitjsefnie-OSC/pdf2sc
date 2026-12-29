@@ -5,6 +5,7 @@
 //! Provenance: original code; plane geometry. The rule is docs/decisions/201-axis-holes.md.
 
 use super::angles::Angles;
+use super::apart::apart;
 use super::bolt_circle::{NOT_EVEN, rings};
 use super::chamfers::Edge;
 use super::corners::Side;
@@ -13,7 +14,7 @@ use super::given::Sizes;
 use super::lack::Lack;
 use super::num::Num;
 use super::page::{Arc, Group, Line, P, TOUCH, View, circle, dist, near};
-use super::places::{AGREE, NO_SIZE, apart};
+use super::places::{AGREE, NO_SIZE};
 use super::plan::Plan;
 use super::steps::{Cut, How, Script};
 use super::turned::{hatching, turned, turned_view};

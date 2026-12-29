@@ -3,12 +3,13 @@
 //! beside a hole becomes a size of its own behind those of the file, so that it is a parameter that a person can correct.
 //! Provenance: original code; plane geometry. The rule is docs/decisions/301-bolt-circle.md.
 
+use super::apart::apart;
 use super::axis_holes::{is_at, outside, without};
 use super::given::pieces;
 use super::no_round::NO_ROUND;
 use super::num::Num;
 use super::page::{Arc, Group, P, View, circle, dist, near};
-use super::places::{AGREE, NO_SIZE, apart};
+use super::places::{AGREE, NO_SIZE};
 use super::unplaced::{EQUAL, marks, own};
 use super::{Given, Res, stop};
 use crate::file::{Dimension, File, Kind, New};

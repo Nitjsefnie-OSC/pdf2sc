@@ -14,14 +14,12 @@ use super::diameters::threads_inside;
 use super::flat::{is_flat, no_thickness};
 use super::flat_plan::flat_plan;
 use super::follows::{COUNT, EITHER, MIDDLE, WHICH};
-use super::frame::with_frame;
 use super::given::{Sizes, Turn, sizes_of};
 use super::lack::with_lack;
 use super::look_hidden::{ASSUMED, bare};
 use super::lost::no_shared_width;
 use super::mouths::restored;
 use super::not_to_scale::by_sizes_alone;
-use super::num::{named, sizes_in};
 use super::over::{HATCH, hidden_in_face, passed_over};
 use super::page::{P, Role, bounds, views_of};
 use super::places::NO_SIZE;
@@ -44,8 +42,7 @@ use super::which_end::{Ends, the_one_that_fits};
 use super::{Given, Res, Stop, known, stop, work};
 use crate::file::{File, Kind, Projection, Unit};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Plan {
@@ -381,34 +378,5 @@ impl Plan {
     fn same(&self, other: &Plan) -> bool {
         let text = |p: &Plan| serde_json::to_string(p).ok();
         text(self).is_some() && text(self) == text(other)
-    }
-
-    /// What will be built, what was assumed for it, and what not. `name`: how a size is called.
-    pub fn told(&self, name: &dyn Fn(usize) -> String) -> [String; 3] {
-        let list = |all: &[String]| named(&all.join("; "), name);
-        let not = [self.not.as_slice(), &self.over].concat();
-        let not = if not.is_empty() {
-            String::new()
-        } else {
-            format!("Not built: {}.", list(&not))
-        };
-        let assumed = if self.assumed.is_empty() {
-            String::new()
-        } else {
-            let all = list(&self.assumed);
-            format!(
-                "Assumed: {all}. If this is not so, change it on the web page, or the size in the design."
-            )
-        };
-        [
-            format!("Will be built: {}.", list(&self.will)),
-            assumed,
-            with_frame(not, self.framed),
-        ]
-    }
-
-    /// The sizes that a step needs.
-    pub fn needs(args: &Value) -> BTreeSet<usize> {
-        sizes_in(&args.to_string()).collect()
     }
 }

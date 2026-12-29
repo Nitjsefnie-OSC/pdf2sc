@@ -24,6 +24,7 @@ use super::leaders::{circle_at, circles_of, leaders_of};
 use super::letters::{strange, tidy, upper};
 use super::lost::{missed, only_words};
 use super::notes::in_lists;
+use super::order::order;
 use super::own::of_sheet;
 use super::pairs::pairs_of;
 use super::places::{Placed, at_lines, in_views, place};
@@ -37,7 +38,7 @@ use super::title::title_of;
 use super::twin::twins;
 use super::unsaid::text_of;
 use super::words::read_drawn;
-use super::{Both, Left, Note, Size, Sizes, Unit, none, unit};
+use super::{Both, Left, Note, Sizes, Unit, none, unit};
 use crate::shapes::distance;
 use crate::{Page, Refusal};
 use std::collections::HashSet;
@@ -200,22 +201,6 @@ fn note(read: &Reading, r: &Run, ground: &Ground, unknown: &Unknown) -> Option<N
         corners: r.corners(0.0).map(round),
         at: round(r.middle()),
     })
-}
-
-/// What does not fit or has no line stands first, then what needs a look; each from top to bottom.
-fn order(sizes: &mut [Size]) {
-    let worry = |s: &Size| match s.fits {
-        _ if s.points.is_empty() || s.value.is_none() => 0,
-        Some(false) => 0,
-        _ if s.doubts.is_empty() && !s.reference => 2,
-        _ => 1,
-    };
-    sizes.sort_by(|a, b| {
-        let by_place = a.at[1]
-            .total_cmp(&b.at[1])
-            .then(a.at[0].total_cmp(&b.at[0]));
-        worry(a).cmp(&worry(b)).then(by_place)
-    });
 }
 
 /// `chosen`: the unit that a person chose. The numbers are read in it, whatever the drawing names. `known`: the texts of the page

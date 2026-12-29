@@ -2,13 +2,14 @@
 //! design, or without a part the sizes alone. There is no sheet: the file has only its lines.
 //! Provenance: original code; the rules are those of the plugin that worked in the open design (plugin/src).
 
+use crate::as_drawn::{as_drawn, out_of_line};
 use crate::ask::Question;
 use crate::compare::Host;
 use crate::design::{More, design};
 use crate::guesses::Guesses;
 use crate::kept::Kept;
 use crate::report::{Report, Said};
-use crate::sizes::{Read, as_drawn, out_of_line};
+use crate::sizes::Read;
 use crate::tried::{Answers, tried};
 use crate::without::Without;
 use crate::{Opened, built};

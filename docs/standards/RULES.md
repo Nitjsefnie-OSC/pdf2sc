@@ -1,6 +1,6 @@
 # Rules for reading a drawing
 
-Each rule stands once. Facts in our own words; the paragraph and the printed page stand behind each rule. All example numbers are made up. "Ours" marks a conclusion or a piece of advice that no standard gives in these words. In WAYS.tsv the column "replaces" names the lines of three older working lists (W: first list, A: ASME list, I: ISO list). **Mark** means: build it, and show the person that this was assumed. **Ask** means: no value without an answer.
+Each rule stands once. Facts in our own words; the paragraph and the printed page stand behind each rule. All example numbers are made up. "Ours" marks a conclusion or a piece of advice that no standard gives in these words. In the `WAYS` lists the column "replaces" names the lines of three older working lists (W: first list, A: ASME list, I: ISO list). **Mark** means: build it, and show the person that this was assumed. **Ask** means: no value without an answer.
 
 Short names of the sources:
 

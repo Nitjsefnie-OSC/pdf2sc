@@ -3,6 +3,7 @@
 //! Provenance: port of `propose` in `web/page/proposals.js`, of this repository. What a size is, and which reading of it is the
 //! likelier one, stands in `reader/`.
 
+use crate::as_drawn::{as_drawn, out_of_line};
 use crate::ask::Question;
 use crate::guesses::Guesses;
 use crate::holes;
@@ -11,8 +12,6 @@ use crate::part::Why;
 use crate::several;
 use crate::sheet::{far, general, known, lines, title};
 use crate::unit::{self, Choice, Taken};
-use pdf2sc_plugin::build::broken::close_up;
-use pdf2sc_plugin::build::enlarged::set_back;
 use pdf2sc_plugin::build::in_line::set_in_line;
 use pdf2sc_plugin::build::not_to_scale::{only_it, without_it};
 use pdf2sc_plugin::build::true_scale::no_scale_in_two;
@@ -269,34 +268,6 @@ pub fn read(
         choice,
         unit::taken(page, sizes, choice, on_doubt)?,
     )
-}
-
-/// The row about views that were set in line.
-pub const OUT_OF_LINE: &str = "Assumed: a view a little out of line belongs to the others";
-
-/// The same with what stands behind it. It is said with a part and without one.
-pub fn out_of_line(moved: &[String]) -> [String; 2] {
-    let more = "Look whether it shows the same part: if not, the part is wrong, or the reason why there is none.";
-    [OUT_OF_LINE.into(), format!("{}. {more}", moved.join(". "))]
-}
-
-/// Puts enlarged details back to their place, and the pieces that are not drawn into broken views. The rows about it. These are no
-/// guesses: the lines of the sheet show both.
-pub fn as_drawn(file: &mut File) -> Vec<[String; 2]> {
-    let row = |row: &str, all: Vec<String>, more: &str| {
-        (!all.is_empty()).then(|| [row.into(), format!("{}. {more}", all.join(". "))])
-    };
-    let details = row(
-        "The view in a circle was taken as an enlarged detail",
-        set_back(file),
-        "Its sizes were built at that place, and it is no view of its own.",
-    );
-    let broken = row(
-        "A view with a break in it was taken as one view",
-        close_up(file),
-        "The length of the part is from the sizes that run across the break.",
-    );
-    details.into_iter().chain(broken).collect()
 }
 
 /// The same in this unit, also when there are no sizes.

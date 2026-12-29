@@ -9,6 +9,7 @@ mod answers;
 mod answers_tests;
 #[cfg(test)]
 mod arcs_tests;
+mod as_drawn;
 #[cfg(test)]
 mod as_drawn_tests;
 mod ask;

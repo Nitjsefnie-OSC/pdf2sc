@@ -3,7 +3,8 @@
 //! Provenance: original code against SolidCraft's commands (docs/commands, v0.68.0).
 
 use crate::build::flat;
-use crate::build::look::{self, Place};
+use crate::build::look;
+use crate::build::look_ask::{Place, questions};
 use crate::build::look_hidden::left_off;
 use crate::build::num::named;
 use crate::build::own::{asked, is_saved, unit_of};
@@ -91,7 +92,7 @@ fn measured(body: &str) -> Done<Value> {
 /// eye is cut away, looked at, and the cut is deleted again.
 fn pictures(sheet: &Sheet, body: &str, whole: &Value, place: &Place) -> Done<Vec<Value>> {
     const LOOK: &str = "drawing.view.snapshot";
-    let asked = look::questions(sheet, place);
+    let asked = questions(sheet, place);
     let mut out = Vec::new();
     for (i, question) in asked.iter().enumerate() {
         let Some(section) = sheet.section.filter(|s| s.view == i) else {

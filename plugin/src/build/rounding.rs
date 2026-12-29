@@ -4,9 +4,9 @@
 //! part of what lacks, and only when the lines say the same.
 //! Provenance: original code; school arithmetic. Decision: docs/decisions/301-sanity.md.
 
+use super::apart::{APART, NEARLY};
 use super::given::{Sizes, Turn};
 use super::num::{Num, sizes_in};
-use super::places::{APART, NEARLY};
 use super::plan::Plan;
 use super::sane::{Seen, best, rounded, seen_all};
 use super::{Given, Res, Stop};

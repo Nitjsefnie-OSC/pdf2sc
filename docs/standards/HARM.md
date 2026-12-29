@@ -1,6 +1,6 @@
 # 25 ways that give a wrong part in silence
 
-Worst first. The order is our judgement: first what makes the whole part wrong, then a wrong or missing feature, then a wrong depth or thickness, then a wrong tolerance or check. Higher stands what is common and what no other size on the sheet contradicts. All numbers are made up. The ids are those of WAYS.tsv, the rule numbers those of RULES.md.
+Worst first. The order is our judgement: first what makes the whole part wrong, then a wrong or missing feature, then a wrong depth or thickness, then a wrong tolerance or check. Higher stands what is common and what no other size on the sheet contradicts. All numbers are made up. The ids are those of the `WAYS` lists, the rule numbers those of RULES.md.
 
 ## 1. View order without a sign
 

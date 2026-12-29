@@ -48,12 +48,13 @@ Each door asks the reader in the way that it really meets a sign.
 | `symbol` | a picture, as in the first cell of a tolerance frame | `symbolLike` in [symbols.js](../../web/page/symbols.js), after thinning |
 | `strokes` | the same as strokes | `symbolLike` |
 | `beside` | a PDF: a number as text, and the sign beside it as strokes | the shape reader in Rust: [sign.rs](../../reader/src/sizes/sign.rs) |
-| `filled` | the same, the sign as a filled shape | the same |
+| `filled` | the same, the sign as a filled shape | [filled.rs](../../reader/src/sizes/filled.rs) and [guard.rs](../../reader/src/sizes/guard.rs) |
 
 **What cannot read a single sign at all today**
 
 - The Rust reader has no way in for a sign alone. It looks for signs only beside a number that is text.
-- Nothing in Rust on `main` reads letters or digits that are drawn as strokes, nor signs that are filled shapes. Pull requests #261 and #272 are about parts of this and were open on 2026-12-29.
+- Nothing in Rust reads letters or digits that are drawn as strokes. Of filled shapes it knows six signs before a number: Ø ⌴ ⌵ ↧ R □.
+- What the Rust reader does not know beside a number gets a mark: "Something is drawn beside this number that cannot be read". So at the doors `beside` and `filled` no sign is lost in silence, and none is taken for another one. A sheet here has only one size, so nothing confirms a sign that is known by its shape, and it stays "unsure".
 - The letter reader of scans gives nothing for a row without a letter or a digit. So a Ø, ±, ° or a point alone is never read; the door `words` shows them with a number.
 - No door here tries the signs that need a whole sheet: the projection signs, balloons, drawn threads, break lines. Here they only show whether they are taken for letters.
 
@@ -97,3 +98,18 @@ A page may ask about any size from a scan, however clear its letters are. So WRO
 | [cases.py](cases.py), [by_page.mjs](by_page.mjs), [by_shape.py](by_shape.py) | which cases there are; the doors to the two readers |
 | [answers.py](answers.py), [tables.py](tables.py), [run.py](run.py) | the judge; the tables and reasons; the run |
 | [sheets.py](sheets.py), [test_signs.py](test_signs.py) | the books to look at; the checks of all this |
+
+## For the reader of pictures in Rust
+
+The page's reader of scans stays as it is. These answers without a mark are the most dangerous ones, because each makes another size. The reader of pictures in Rust ([#275](https://github.com/mkinney/pdf2sc/issues/275)) has to get them right, or ask:
+
+| Stands there | Is taken for | What it does | What tells them apart |
+|---|---|---|---|
+| `±` | `-` | a tolerance to both sides becomes one to one side | a second level stroke over the first one, and an upright one through it. A `-` before a tolerance has nothing above it up to the height of the digits |
+| `⌴` | `C` | a counterbore becomes a chamfer or a letter | open at the top, not at the right; corners, no bow; wider than high |
+| `⌵` | `V` | a countersink becomes a letter, and its angle a loose number | about twice as wide as high; a `V` is higher than wide |
+| `↧` | `T` or `7` | a depth becomes a letter, or one more digit: ↧.25 as 7.25 | the head of an arrow at the foot, on both sides of the stem |
+
+- **What cannot be read is told too.** Ink at the place of a sign, on the line of a number and about as high as it, that is no known sign has to make the size ask, as in guard.rs. It must not be dropped before the letters are read.
+- **A second witness:** the length of the line, the round at the leader. `7.25` does not fit where `.25` is a depth.
+- The doors `letters` and `words` are the test for it, with the same judge.

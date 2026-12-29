@@ -91,12 +91,13 @@ def of_shape(case, said):
     if "refused" in said:
         return NONE, "refused"
     size = next(iter(said["sizes"]), None)
-    found = size["text"] if size else next(iter([n["text"] for n in said["notes"]] + [t for t, _ in said["left"]]), None)
+    of = size or next(iter(said["notes"]), None)
+    found = of["text"] if of else next(iter(t for t, _ in said["left"]), None)
     if found is None:
         return NONE, "nothing"
     before, _, after = found.partition(case["number"])
     got = normal("".join(WORDS.get(w, "") for w in (size["words"] if size else ())) + before + after)
-    is_marked = bool(size) and any(code not in OWN for code, _ in size["doubts"])
+    is_marked = bool(of) and any(code not in OWN for code, _ in of["doubts"])
     name = case["sign"]
     wanted = signs.says(name, case["way"])
     if wanted is not None and got == normal(wanted):

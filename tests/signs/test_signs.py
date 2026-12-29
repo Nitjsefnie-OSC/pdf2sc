@@ -103,6 +103,10 @@ class Judge(unittest.TestCase):
         self.assertEqual(grade("spherical-diameter", "Ø25"), "wrong")
         self.assertEqual(grade("surface-any"), "right")
         self.assertEqual(grade("surface-any", words=["countersink"]), "wrong")
+        # A depth is a note, and its mark counts too.
+        for doubts, wanted in (([], "right"), ([["ByShape", ""]], "unsure")):
+            said = {"sizes": [], "notes": [{"text": "↧25", "doubts": doubts}], "left": []}
+            self.assertEqual(answers.of_shape(cases.of("filled", "depth", "plain", number="25"), said)[0], wanted)
 
 
 class Known(unittest.TestCase):

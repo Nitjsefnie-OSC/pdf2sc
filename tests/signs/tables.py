@@ -14,9 +14,9 @@ WHY = {
     "no-such-sign": "The letter reader of pictures knows no such sign. It says nothing, or takes it for letters.",
     "letters": "The text recognition takes the letter for another one, or a digit gets a question (scan-digits.js).",
     "symbol": "symbolLike (symbols.js) asks when the form is not near enough to one of its own forms, on purpose.",
-    "unknown-stroke": "sign.rs knows Ø, °, ±, □ and the signs for depth, counterbore and countersink in their clean form. Before a number it marks most others; what it does not see is lost.",
-    "behind": "Behind a number sign.rs looks only for a °. Each other sign there is lost without a mark.",
-    "filled": "Nothing on main reads a sign that is a filled shape and no text: the number stays, the sign is lost without a mark. Pull request #272 is about four of them.",
+    "unknown-stroke": "sign.rs knows Ø, °, ±, □ and the signs for depth, counterbore and countersink in their clean form. What else is drawn beside a number gets a mark (guard.rs).",
+    "behind": "Behind a number sign.rs looks only for a °. Each other sign there gets a mark (guard.rs).",
+    "filled": "filled.rs knows Ø ⌴ ⌵ ↧ R □ by their shape. With one size on the sheet nothing confirms them, so they ask. Each other filled shape gets a mark (guard.rs).",
     "words": "One letter or sign of the row is read wrong, lost, or gets a question.",
 }
 BEHIND = {"prime", "double-prime", "times", "common-zone"}

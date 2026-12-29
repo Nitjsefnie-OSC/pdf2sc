@@ -23,6 +23,7 @@ sys.path[:0] = [str(ROOT / "plugin/ci"), str(ROOT / "tests/drawings"), str(ROOT 
 import flat  # noqa: E402
 import shop  # noqa: E402
 from assumed import assumes  # noqa: E402
+from both_units import both_units  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
 from no_part import is_refused  # noqa: E402
 from only_end import goes_through, without_unit  # noqa: E402
@@ -252,9 +253,9 @@ def typed_answers(host, scratch):
         assert near(volume_and_box("changed", changed)[0], 12 * face), changed
         first, second = map(pictures, saved)
         assert first == second and [(c["name"], c["visible"]) for c in second] == [(ORIGINAL, False)], [c["name"] for c in second]
-    for options, words in (({}, "type its thickness, and tick"), ({"thickness": 10}, 'tick "In the middle"'), ({"middle": True}, "type its thickness")):
+    for options in ({}, {"middle": True}):
         reply, (measured,) = host.open(path, MEASURE, **options)
-        assert not measured["bodies"] and words in reply["loss_report"]["summary"], (options, reply)
+        assert not measured["bodies"] and "type its thickness." in reply["loss_report"]["summary"], (options, reply)
     print(f"the plate from one side: {10 * face:.3f} mm3 with 10 typed, and asked about when it is not", flush=True)
 
 
@@ -382,6 +383,7 @@ def main(package, scratch, cli="solidcraft-cli"):
     typed_answers(host, scratch)
     goes_through(host, scratch, MEASURE, LIST)
     assumes(host, scratch, MEASURE)
+    both_units(host, scratch, MEASURE)
     depth_and_thickness(host, scratch)
     saved_sizes(host)
     saved_flat_plate(host, scratch)

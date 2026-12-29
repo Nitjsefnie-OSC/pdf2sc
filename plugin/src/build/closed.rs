@@ -239,6 +239,7 @@ mod tests {
             from,
             sweep,
             id: 0,
+            other: None,
         };
         let circle = Group {
             arcs: vec![arc(0.2, TAU)],

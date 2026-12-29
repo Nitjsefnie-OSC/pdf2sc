@@ -25,7 +25,7 @@
 
 **The frame.** Some sheets have a wide frame that ends far above the lower edge of the page, with the title block below. It is a frame when it is as wide as nine tenths of the page and as high as half of it, and all marks of sizes are inside.
 
-**What stays the same.** No size comes from the paper. The scale says only which edge or round is meant. After building, each view that was used is drawn again and compared, and if something does not fit, nothing is built.
+**What stays the same.** No size comes from the paper, except one that is [missing on it](201-assumed.md). The scale says only which edge or round is meant. After building, each view that was used is drawn again and compared, and if something does not fit, nothing is built.
 
 **What can still go wrong.** A person can choose views of two parts that happen to line up. Then the sizes or the look at the built part mostly do not fit, but two plain parts can fit by chance. So the panel names what was not chosen, and the result says it again.
 

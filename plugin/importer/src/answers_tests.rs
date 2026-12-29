@@ -6,7 +6,6 @@ use crate::part::{Built, part};
 use crate::sizes::{Read, Source, read};
 use crate::tests::{MODEL, StandIn};
 use crate::{Opened, Want, open, saved};
-use pdf2sc_plugin::answers::centered;
 use pdf2sc_plugin::mark::NAME;
 use pdf2sc_reader::Drawing;
 use pdf2sc_reader::sizes::{Doubt, Kind, Sizes};
@@ -49,13 +48,9 @@ fn as_read() -> Read {
     as_read_with(|_| ())
 }
 
-fn built_from(read: Read, typed: Answers) -> Built {
-    let read = answered(read, typed, &[]).1.map_err(|w| w.rule);
-    part(read.expect("enough")).expect("a part")
-}
-
 fn built(typed: Answers) -> Built {
-    built_from(as_read(), typed)
+    let read = answered(as_read(), typed, &[]).1.map_err(|w| w.rule);
+    part(read.expect("enough")).expect("a part")
 }
 
 fn opened(want: Want, host: &mut StandIn) -> (Value, String, Vec<String>) {
@@ -102,12 +97,8 @@ fn both_answers_give_the_plate() {
 #[test]
 fn a_missing_answer_is_named_with_what_to_do() {
     let mut host = StandIn::new(&built(typed(Some(THICK), true).answers).solid);
-    let ways = [
-        (typed(None, false), "type its thickness, and tick"),
-        (typed(None, true), "type its thickness, and tick"),
-        (typed(Some(THICK), false), "tick \"In the middle\""),
-    ];
-    for (want, next) in ways {
+    for middle in [false, true] {
+        let (want, next) = (typed(None, middle), "type its thickness.");
         let (design, summary, rows) = opened(want, &mut host);
         assert!(summary.contains(next), "{want:?}: {summary}");
         assert!(rows[0].starts_with("No part: "), "{rows:#?}");
@@ -261,22 +252,14 @@ fn a_thickness_below_zero_is_said() {
     assert_eq!(rows[0], "No part: the thickness that you typed is below 0.");
 }
 
-/// The hole of 32 is drawn in the middle, and no text says so. Nobody has to tick it (#201). The rows of the small holes are
-/// put there by a word.
+/// The hole of 32 is drawn in the middle, and no text says so. Nobody has to tick it (#201).
 #[test]
 fn what_is_drawn_in_the_middle_is_put_there_and_marked() {
     let typed = Answers {
         thickness: Some(THICK),
         middle: false,
     };
-    let rows_said = || {
-        let mut read = as_read();
-        let mut all = read.file.dimensions.iter();
-        let rows = all.position(|d| d.text.as_deref() == Some("50"));
-        centered(&mut read.file, &[rows.expect("how far apart they are")]);
-        read
-    };
-    let built = built_from(rows_said(), typed);
+    let built = built(typed);
     assert!((built.solid.volume() / volume(THICK) - 1.0).abs() < 1e-3);
     let all = built.params.all.iter();
     let marks = all.filter_map(|p| p["comment"].as_str());
@@ -294,7 +277,7 @@ fn what_is_drawn_in_the_middle_is_put_there_and_marked() {
         ),
     ];
     for (thickness, rule) in rules {
-        let mut read = rows_said();
+        let mut read = as_read();
         read.file.texts.push("DO NOT SCALE".into());
         let typed = Answers { thickness, ..typed };
         let why = answered(read, typed, &[]).1.err().expect("a question");

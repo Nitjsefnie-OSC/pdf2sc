@@ -7,17 +7,20 @@ use super::page::{P, View, dist, near};
 use super::unplaced::{is_round, own};
 use crate::file::Kind;
 
-/// Points of the paper: how far a length on the paper may be from what its number says.
-const LIMIT: f64 = 0.2;
+/// Points of the paper: how far a length on the paper may be from what its number says. A length that is measured can be off by
+/// as much, because its ends are drawn no better.
+pub const LIMIT: f64 = 0.2;
 /// Points: the end of a size stands at a line of the view, as in `Solver::view_of`.
 const AT: f64 = 0.4;
 
 /// A size against the lines of a view.
-struct Compared<'a> {
-    given: &'a Given,
+pub struct Compared<'a> {
+    pub given: &'a Given,
     /// Points from one end to the other; for a radius from the middle to the edge.
-    points: f64,
-    mm: f64,
+    pub points: f64,
+    pub mm: f64,
+    /// Whether it runs along the paper's x, and its y; a round counts for both.
+    pub along: [bool; 2],
 }
 
 /// Where a line, a middle or the edge of a round of this view stands, nearest to this place along the paper's k.
@@ -50,6 +53,7 @@ fn compared<'a>(v: &View, given: &'a Given) -> Option<Compared<'a>> {
             given,
             points: by * arc.radius,
             mm: given.value,
+            along: [true; 2],
         });
     }
     let (Kind::Length, &[p, q]) = (given.kind, given.points.as_slice()) else {
@@ -62,35 +66,26 @@ fn compared<'a>(v: &View, given: &'a Given) -> Option<Compared<'a>> {
         given,
         points,
         mm: given.value,
+        along: [k == 0, k == 1],
     })
 }
 
-fn longest<'a, 'b>(all: &'b [Compared<'a>]) -> Option<&'b Compared<'a>> {
-    all.iter().max_by(|a, b| a.points.total_cmp(&b.points))
+pub fn longest<'a, 'b>(all: impl Iterator<Item = &'b Compared<'a>>) -> Option<&'b Compared<'a>>
+where
+    'a: 'b,
+{
+    all.max_by(|a, b| a.points.total_cmp(&b.points))
+}
+
+/// What the drawing says about this view. What was measured before is no witness.
+pub fn all<'a>(v: &View, sizes: &[&'a Given]) -> Vec<Compared<'a>> {
+    let given = sizes.iter().filter(|s| !s.measured);
+    given.filter_map(|s| compared(v, s)).collect()
 }
 
 /// How large a point of this view is on the part, by its longest size.
 pub fn mm_per_point(v: &View, sizes: &[&Given]) -> Option<f64> {
-    let all: Vec<Compared> = sizes.iter().filter_map(|s| compared(v, s)).collect();
-    longest(&all).map(|c| c.mm / c.points)
-}
-
-/// What disagrees in this view, in words for behind "because". `sizes`: all that the drawing gives, also those for reference.
-pub fn not_in_scale(v: &View, sizes: &[&Given]) -> Option<String> {
-    let all: Vec<Compared> = sizes.iter().filter_map(|s| compared(v, s)).collect();
-    let first = longest(&all)?;
-    let by = first.mm / first.points;
-    let differs = |c: &&Compared| {
-        let slip = LIMIT * (1.0 + c.points / first.points);
-        !near(c.points * by, c.mm, slip * by)
-    };
-    let other = all.iter().find(differs)?;
-    Some(format!(
-        "{} and {} are not drawn in one scale in {}",
-        first.given.name(),
-        other.given.name(),
-        v.called()
-    ))
+    longest(all(v, sizes).iter()).map(|c| c.mm / c.points)
 }
 
 /// What a sheet says when nobody may measure on it, in capital letters and in the languages of the sheets that were seen.
@@ -107,8 +102,8 @@ const NOT_TO_SCALE: [&str; 11] = [
     "\u{4e0d}\u{53ef}\u{6309}",         // may not be ... by
     "\u{4e0d}\u{6309}\u{6bd4}\u{4f8b}", // not by the scale
 ];
-/// So many words can stand between NOT and what is not to be done: NOT TO BE SCALED, NOT DRAWN TO SCALE.
-const BETWEEN: usize = 3;
+/// So many words can stand between NOT and what is not to be done: NOT DRAWN TO SCALE, NOT TO BE USED FOR SCALING.
+const BETWEEN: usize = 4;
 const DONE: [&str; 5] = ["SCALE", "SCALED", "SCALING", "MEASURE", "MEASURED"];
 const LABEL: [&str; 2] = ["SCALE", "MASSSTAB"];
 const NONE: [&str; 4] = ["NONE", "N/A", "OHNE", "KEINER"];
@@ -214,49 +209,6 @@ pub fn no_scale_in_two(texts: &[(&str, &[P])]) -> Vec<String> {
 mod tests {
     use super::*;
 
-    fn length(size: usize, value: f64, points: [[f64; 2]; 2]) -> Given {
-        Given {
-            value,
-            points: points.to_vec(),
-            ..Given::new(size, Kind::Length)
-        }
-    }
-
-    /// 100 by 50 points, with a line at 40 from the left.
-    fn view() -> View {
-        let corners = [[0.0, 0.0], [100.0, 0.0], [100.0, 50.0], [0.0, 50.0]];
-        let mut lines: Vec<_> = (0..4).map(|i| (corners[i], corners[(i + 1) % 4])).collect();
-        lines.push(([40.0, 0.0], [40.0, 50.0]));
-        View::new(lines, &[])
-    }
-
-    fn is_wrong(sizes: &[Given]) -> bool {
-        not_in_scale(&view(), &sizes.iter().collect::<Vec<_>>()).is_some()
-    }
-
-    fn wide(value: f64) -> Given {
-        length(0, value, [[0.0, -9.0], [100.0, -9.0]])
-    }
-
-    fn part(value: f64) -> Given {
-        length(1, value, [[0.0, -5.0], [40.0, -5.0]])
-    }
-
-    fn high(value: f64) -> Given {
-        length(2, value, [[-9.0, 0.0], [-9.0, 50.0]])
-    }
-
-    #[test]
-    fn a_size_that_does_not_fit_its_lines_says_that_the_scale_is_wrong() {
-        assert!(is_wrong(&[wide(200.0), part(81.0)]));
-        // Stretched: 100 points are 200 mm one way, and 50 points are 104 mm the other way.
-        assert!(is_wrong(&[wide(200.0), high(104.0)]));
-        // 0.2 points of the paper are 0.4 mm of this part, and a little more for the long one.
-        assert!(!is_wrong(&[wide(200.0), part(80.4)]));
-        assert!(is_wrong(&[wide(200.0), part(80.7)]));
-        assert!(!is_wrong(&[]) && !is_wrong(&[wide(200.0)]));
-    }
-
     #[test]
     fn a_text_can_forbid_to_measure() {
         for text in [
@@ -270,6 +222,7 @@ mod tests {
             "nicht ma\u{df}st\u{e4}blich",
             "DRAWING NOT TO BE SCALED",
             "NOT DRAWN TO SCALE",
+            "NOT TO BE USED FOR SCALING",
             "NOT-TO-SCALE",
             "DO NOT MEASURE",
             "SCALE - NONE",

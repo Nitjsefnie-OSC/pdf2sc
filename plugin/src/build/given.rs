@@ -11,7 +11,7 @@ use super::speaks::says_not_through;
 use super::strokes::whole_rounds;
 use super::threads::{COUNTS, Thread, thread};
 use super::{Depth, Given, Res, stop};
-use crate::assume::AS_DRAWN;
+use crate::assume::{AS_DRAWN, is_measured};
 use crate::file::{About, Dash, Dimension, Drawing, File, Kind, Unit};
 use crate::general::Role;
 use crate::holds::{Whole, its_fit, role, whole};
@@ -171,6 +171,7 @@ pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
                 from: from + turn.by,
                 sweep,
                 id: group.arcs.len(),
+                other: None,
             });
         }
     }
@@ -318,6 +319,8 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
             wider,
             own,
             general,
+            measured: is_measured(d),
+            one_reading: d.other_readings.is_empty(),
             ..Given::new(size, d.kind)
         };
         let mut depths = (0..file.dimensions.len())

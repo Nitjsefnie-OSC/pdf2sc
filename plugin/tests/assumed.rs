@@ -151,15 +151,6 @@ fn a_hole_that_is_drawn_in_the_middle_is_put_there() {
 }
 
 #[test]
-fn a_hole_beside_the_middle_is_not_put_there() {
-    // A mm beside it.
-    let d = plate(&[[123.0, 60.0]]);
-    assert_eq!(question(seen(&d.file())).rule, "a place without a size");
-    // The person has said that it is not meant so.
-    assert!(assume(&mut seen(&one().file()), false).is_err());
-}
-
-#[test]
 fn a_dimension_line_to_the_middle_whose_number_was_not_read_is_a_question() {
     let with = |line: [[f64; 2]; 2]| {
         let mut file = seen(&one().file());
@@ -232,6 +223,15 @@ fn a_length_without_a_line_in_the_file_speaks_against_the_middle() {
 }
 
 #[test]
+fn a_round_for_reference_without_a_line_speaks_against_the_equal_ones() {
+    let mut json = pair().file();
+    let n = common::size(&mut json, "diameter", 6.1, &[], None);
+    let more = json!({"text": "\u{d8}6.1", "role": "reference", "tolerance": null});
+    common::set(&mut json["dimensions"][n], more);
+    says(seen(&json), "6.1\" can be about this");
+}
+
+#[test]
 fn a_dimension_line_across_an_equal_round_whose_number_was_not_read_is_a_question() {
     let mut file = seen(&pair().file());
     let y = Y + 100.0;
@@ -260,17 +260,6 @@ fn centered_as_drawn_on_the_sheet_is_a_word_of_the_sheet() {
     d.sizes[3].words = Some("CENTERED AS DRAWN");
     let (file, all) = taken(&d);
     assert!(all.is_empty() && file.dimensions.iter().all(|d| !d.in_the_middle));
-}
-
-#[test]
-fn what_was_taken_before_the_question_is_not_kept() {
-    // The size is taken for both, and nobody knows where they are.
-    let mut file = seen(&plate(&[[60.0, 60.0], [180.0, 60.0]]).file());
-    let (all, _) = pdf2sc_plugin::assume::take_all(&mut file, true);
-    assert_eq!((all.len(), file.dimensions[3].count), (1, 2.0));
-    pdf2sc_plugin::assume::undo(&mut file, all);
-    assert_eq!(file.dimensions[3].count, 1.0);
-    assert_eq!(question(file).rule, "a place without a size");
 }
 
 #[test]

@@ -55,6 +55,21 @@ export function marksOf(items) {
   return marks;
 }
 
+// Of the sizes that stand there in both units, one above the other, the one whose two numbers differ most: {mm, inch, apart}, `apart`
+// in mm; null when there is none. No unit is taken from it: the person is asked, and sees what the choice changes (#201).
+export function apartOf(items) {
+  const sizes = (unit) => items.filter(({ reads, main }) => reads.length === 1 && main.unit === unit && main.value && ["length", "diameter", "radius"].includes(main.kind));
+  const pairs = sizes("mm").flatMap((mm) => sizes("inch").map((inch) => {
+    const [a, b] = [mm.r, inch.r];
+    const digits = inch.main.text.split(/[.,]/)[1]?.match(/^\d*/)[0].length ?? 0;
+    const near = Math.abs(a.y - b.y) <= 2 * a.size && a.along[0] * b.along[0] + a.along[1] * b.along[1] > 0.999 && Math.min(a.x1, b.x1) > Math.max(a.x0, b.x0);
+    const apart = Math.abs(mm.main.value - 25.4 * inch.main.value);
+    const same = apart <= (digits ? 25.4 * 0.6 * 10 ** -digits : 0.01 * mm.main.value);
+    return near && same ? { mm: a.text, inch: b.text, apart } : null;
+  }));
+  return pairs.filter(Boolean).reduce((most, p) => (most && most.apart >= p.apart ? most : p), null);
+}
+
 // Words and sizes together: {unit, units, by}. The sizes name a unit when more than half of them say it, and at least four
 // times as many as say the other one. `unit`: the one that the drawing names, or null; `units`: all that it names; `by`:
 // "words" or "sizes", what the unit is taken from.

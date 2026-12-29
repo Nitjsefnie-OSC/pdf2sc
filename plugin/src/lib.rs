@@ -24,6 +24,7 @@ pub mod manifest;
 pub mod mark;
 pub mod measure;
 pub mod names;
+pub mod neat;
 pub mod number;
 pub mod panel;
 pub mod part;

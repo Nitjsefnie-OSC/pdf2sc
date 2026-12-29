@@ -53,8 +53,9 @@ async function way(h, file, answers, measures, finger = false) {
   return p;
 }
 
-const PLATE = [["How thick is the part?", "10"], ["Is this in the middle of its view: the hole Ø32 and the distance 50?", { press: "Yes" }]];
-const BRACKET = [["from the lower edge of the front view", ".5"], ["How do the views stand", { press: "third angle" }], ["from the left edge of the view from the right", "1"]];
+// What no text gives is measured from the lines, and named (#201).
+const PLATE = [["How thick is the part?", "10"]];
+const BRACKET = [["How do the views stand", { press: "third angle" }]];
 
 await test("a plate at 1440", WIDE, (h) => way(h, drawing("01-plate"), PLATE, "130 x 80 x 10 mm"));
 await test("a plate at 390", PHONE, (h) => way(h, drawing("01-plate"), PLATE, "130 x 80 x 10 mm", true));
@@ -93,7 +94,8 @@ async function assumed(h, name) {
   await h.choose(join(h.out, `${name}.pdf`));
   const now = await settled(h);
   assert.equal(now === "can", volume !== null, now);
-  if (volume) assert.match(await h.text("make-sizes"), name === "middle" ? /It is drawn in the middle of its view, and was put there/ : /It was taken for all of them/);
+  const says = { equal: /It was taken for all of them/, middle: /It is drawn in the middle of its view, and was put there/, measured: /The lines measure 30 .*and 30 mm was taken/ };
+  if (volume) assert.match(await h.text(name === "measured" ? "make" : "make-sizes"), says[name]);
 }
 await test("assumed: equal rounds", WIDE, (h) => assumed(h, "equal"));
 await test("assumed: not when the size counts one", WIDE, (h) => assumed(h, "equal-once"));
@@ -102,6 +104,8 @@ await test("assumed: not when another size there was not read", WIDE, (h) => ass
 await test("assumed: not when the scale is none", WIDE, (h) => assumed(h, "equal-scale-none"));
 await test("assumed: the middle", WIDE, (h) => assumed(h, "middle"));
 await test("assumed: not when a length has no line", WIDE, (h) => assumed(h, "middle-no-line"));
+await test("assumed: what the lines measure", WIDE, (h) => assumed(h, "measured"));
+await test("assumed: nothing is measured when a length has no line", WIDE, (h) => assumed(h, "measured-no-line"));
 await test("assumed: not on a sheet that is not to be scaled", WIDE, (h) => assumed(h, "middle-not-scaled"));
 
 // The way before there was a button for the part: the same sheet, up to the file for the plugin.
@@ -128,7 +132,8 @@ await test("a shop sheet by the longer way", WIDE, async (h) => {
 
 await test("what else a person can answer", WIDE, async (h) => {
   const p = person(h, false);
-  await h.choose(drawing("01-plate"));
+  assert.equal(spawnSync("python3", ["-I", root("web/tests/no_scale.py"), h.out]).status, 0);
+  await h.choose(join(h.out, "no-scale-plate.pdf"));
   let now = await settled(h);
   await p.press("#make-value");
   await p.type("0");

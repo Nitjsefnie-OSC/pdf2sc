@@ -27,6 +27,8 @@ pub struct Arc {
     pub sweep: f64,
     /// Its number in the view that it was found in.
     pub id: usize,
+    /// How wide its line is, when that is another width than the outline has (drawn_holes.rs).
+    pub other: Option<f64>,
 }
 
 /// The lines of one kind.

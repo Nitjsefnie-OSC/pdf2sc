@@ -31,7 +31,7 @@ use super::times::Counts;
 use super::title::title_of;
 use super::unsaid::text_of;
 use super::words::read_drawn;
-use super::{Left, Note, Size, Sizes, Unit, none, unit};
+use super::{Both, Left, Note, Size, Sizes, Unit, none, unit};
 use crate::shapes::distance;
 use crate::{Page, Refusal};
 use std::collections::HashSet;
@@ -132,6 +132,7 @@ struct Named {
     units: Vec<Unit>,
     marks: unit::Marks,
     foreign: Option<&'static str>,
+    both: Option<Both>,
 }
 
 fn named(runs: &[Run], others: &[Option<Why>], ground: &Ground) -> Named {
@@ -150,7 +151,9 @@ fn named(runs: &[Run], others: &[Option<Why>], ground: &Ground) -> Named {
     let (mut copy, mut whys) = (runs.to_vec(), others.to_vec());
     callouts(&mut copy, &mut whys, ground, before);
     let mut asked = take(&copy, &whys, before);
-    second_units(&mut asked, before, ground);
+    let both = second_units(&mut asked, before, ground).into_iter();
+    let both = both.filter_map(|s| s.both);
+    let both = both.max_by(|a, b| a.apart.total_cmp(&b.apart));
     let marks = unit::marks_of(&asked);
     let (unit, units) = unit::named(&in_words, marks);
     let foreign = if units.is_empty() {
@@ -159,6 +162,8 @@ fn named(runs: &[Run], others: &[Option<Why>], ground: &Ground) -> Named {
         None
     };
     Named {
+        // Words that name one unit leave no choice.
+        both: both.filter(|_| unit.is_some_and(|u| u.1 == unit::By::Sizes)),
         unit,
         units,
         marks,
@@ -223,7 +228,8 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
     let ground = ground;
     let mut sheet = sheet_of(&ground, &runs);
     let arrows = arrows_of(&ground);
-    if sheet.others.contains(&Some(Why::Table)) {
+    let boxed = |why: &Option<Why>| matches!(why, Some(Why::Table | Why::Zone));
+    if sheet.others.iter().any(boxed) {
         none::no_cells(&pairs_of(&ground, &arrows, &runs).pairs, &mut sheet);
     }
     let Named {
@@ -231,6 +237,7 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         units,
         marks,
         foreign,
+        both,
     } = named(&runs, &sheet.others, &ground);
     let unit = chosen.or(by.map(|n| n.0));
     callouts(&mut runs, &mut sheet.others, &ground, unit);
@@ -247,9 +254,13 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         }
     }
     let is_text: Vec<bool> = sheet.others.iter().map(Option::is_some).collect();
-    for (i, is_joined) in second_units(&mut items, unit, &ground) {
-        let why = if is_joined { Why::Joined } else { Why::Second };
-        sheet.others[i] = Some(why);
+    for s in second_units(&mut items, unit, &ground) {
+        let why = if s.may_count {
+            Why::Joined
+        } else {
+            Why::Second
+        };
+        sheet.others[s.id] = Some(why);
     }
     // The numbers of a list of notes, and those in it, are no sizes; what has a line of its own stays one.
     let listed = in_lists(&items, &runs, &ground, &drawn);
@@ -355,6 +366,7 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         units,
         marks,
         foreign,
+        both,
         scale: weigh(sheet.scale.as_ref(), sheet.unsure, unit, lines),
         sizes,
         notes,

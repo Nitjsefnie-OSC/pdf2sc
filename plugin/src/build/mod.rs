@@ -4,6 +4,7 @@
 //! Provenance: original code, the same rules as tools/roundtrip of this repository; what each means is in
 //! docs/results.md.
 
+mod about;
 mod across;
 pub mod advice;
 pub mod alike;
@@ -20,6 +21,7 @@ pub mod counts;
 pub mod cut;
 pub mod deep;
 pub mod diameters;
+pub mod drawn_holes;
 pub mod ends;
 pub mod equal;
 pub mod explain;
@@ -58,6 +60,7 @@ pub mod sides;
 pub mod speaks;
 pub mod steps;
 pub mod strokes;
+mod sure_scale;
 pub mod thread_table;
 pub mod threads;
 pub mod tolerances;
@@ -162,6 +165,10 @@ pub struct Given {
     pub own: Option<own::Own>,
     /// The tolerance is the general one of the drawing.
     pub general: bool,
+    /// It was measured from the lines (assume.rs).
+    pub measured: bool,
+    /// Its text can be read in one way only.
+    pub one_reading: bool,
 }
 
 impl Given {
@@ -182,6 +189,8 @@ impl Given {
             tap: None,
             own: None,
             general: false,
+            measured: false,
+            one_reading: true,
         }
     }
 

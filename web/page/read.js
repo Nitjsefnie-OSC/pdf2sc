@@ -23,7 +23,7 @@ import { inOrder, onPage, shapesNear } from "./read-near.js";
 import { corners, middle, once, runsOf } from "./read-texts.js";
 import { isCount, pointed } from "./read-times.js";
 import { titleOf } from "./read-title.js";
-import { foreignOf, marksOf, named, unitsOf } from "./read-unit.js";
+import { apartOf, foreignOf, marksOf, named, unitsOf } from "./read-unit.js";
 import { mayCount } from "./read-twice.js";
 import { readRun, strange, tidy } from "./read-words.js";
 
@@ -236,7 +236,7 @@ function missed(texts, seen) {
 
 const commentsOf = ({ comments = [] }) => comments.map(({ text, box }) => ({ why: "comment", text, box: box.map(round) }));
 
-// `content`: what content.js gives. Returns {state, turn, unit, units, by, marks, foreign, scale, general, covered, drawn, title, sizes, others, lost, plan}; read-general.js, read-title.js, read-unit.js and docs/reading.md say what each means.
+// `content`: what content.js gives. Returns {state, turn, unit, units, by, marks, both, foreign, scale, general, covered, drawn, title, sizes, others, lost, plan}; read-general.js, read-title.js, read-unit.js and docs/reading.md say what each means.
 export function readPage(given, page) {
   const content = inOrder(onPage(given, page));
   const none = (state) => ({ state, turn: 0, unit: null, scale: { state: "none" }, sizes: [], others: commentsOf(content), tell: told(content) });
@@ -270,6 +270,7 @@ export function readPage(given, page) {
   const asked = take(copy, before).items;
   const marks = marksOf(asked);
   const { unit, units, by } = named(inWords, marks);
+  const both = unit ? null : apartOf(asked);
   const foreign = units.length ? null : foreignOf(sayings, asked);
   callouts(runs, others, near, unit);
   const { items, second, none: unread } = take(runs, unit);
@@ -364,5 +365,5 @@ export function readPage(given, page) {
   const common = given.scan ? toCompare(said) : said;
   const lost = pairs.length || open.length || leaders.length ? 0 : Math.max(words, kept.filter(alone).length);
   const notRead = told(content, words, sheet.unsure, bare.length, lost >= 3 ? lost : 0);
-  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, foreign, scale, general: common, covered: content.pictures > 0.1, drawn: !given.scan && isDrawn(content, sizes), title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), lost: notRead, plan: belongs.plan, tell: [...toldOfAll(others, common), ...notRead, ...belongs.tell] };
+  return { state: "read", reader: READER, turn: -way, unit, units, by, marks, both, foreign, scale, general: common, covered: content.pictures > 0.1, drawn: !given.scan && isDrawn(content, sizes), title: titleOf({ runs, others, lines: content.lines, way }), sizes, others: [...bare, ...list2, ...commentsOf(content)], joined: [...others].filter(([, why]) => why === "joined").map(([r]) => corners(r).map(round)), lost: notRead, plan: belongs.plan, tell: [...toldOfAll(others, common), ...notRead, ...belongs.tell] };
 }

@@ -52,6 +52,7 @@ impl<'de> Deserialize<'de> for Lines {
                 from: from as f64 / 1e5,
                 sweep: sweep as f64 / 1e5,
                 id,
+                other: None,
             });
         Ok(Lines {
             lines: places.map(|[x, y, u, v]| ([x, y], [u, v])).collect(),

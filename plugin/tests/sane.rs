@@ -104,10 +104,35 @@ fn a_rounded_chain_gives_a_part_that_goes_by_its_total() {
     assert!(made.assumed.contains(text));
 }
 
+/// The limit follows the decimals that stand there, up to it and not beyond.
+#[test]
+fn one_of_the_last_decimal_for_each_member_is_rounding() {
+    for (wide, by) in [
+        ([33.4, 33.4, 33.4], "0.2"),
+        ([33.5, 33.4, 33.4], "0.3"),
+        ([33.34, 33.34, 33.35], "0.03"),
+        ([50.0, 30.0, 20.1], "0.1"),
+    ] {
+        let made =
+            plan(&file(steps(wide, 100.0))).unwrap_or_else(|w| panic!("{wide:?}: {}", w.about));
+        assert_eq!(made.rounded.len(), 1, "{wide:?}");
+        let text = &made.rounded[0].1;
+        assert!(
+            text.contains(&format!("differ by {by} mm, as after rounding")),
+            "{text}"
+        );
+    }
+}
+
 #[test]
 fn what_no_rounding_explains_is_still_a_question() {
-    // Whole numbers are exact, and 0.2 mm is more than the last digits can hide.
-    for wide in [[33.0, 33.0, 33.0], [33.4, 33.4, 33.4]] {
+    // Whole numbers are exact, and more than one of the last decimal for each member is no rounding.
+    for wide in [
+        [33.0, 33.0, 33.0],
+        [33.5, 33.5, 33.4],
+        [33.31, 33.32, 33.33],
+        [50.0, 30.0, 20.4],
+    ] {
         let why = plan(&file(steps(wide, 100.0))).err().expect("no part");
         assert!(why.rule.starts_with("sizes that"), "{}", why.rule);
     }

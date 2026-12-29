@@ -1,6 +1,6 @@
-//! 3 x 33.33 = 100: a chain that differs from its total by no more than its last decimals can hide (#301). None of the numbers is
-//! wrong, so there is a part. It goes by the total, one size of the chain follows from the others, and both are said: the person
-//! sees it before and after.
+//! 3 x 33.33 = 100: a chain that differs from its total by no more than one of the last decimal of each of its members (#301).
+//! None of the numbers is wrong, so there is a part. It goes by the total, one size of the chain follows from the others, and both
+//! are said: the person sees it before and after.
 //! Provenance: original code; school arithmetic. Decision: docs/decisions/301-sanity.md.
 
 use super::given::Sizes;
@@ -13,8 +13,6 @@ use crate::file::{File, Kind};
 use crate::general::Role;
 use crate::holds::role;
 
-/// mm: sizes of one decimal that differ by its last digit. More is no rounding, also where an inch has one decimal.
-const MORE: f64 = 0.1;
 /// So many chains of one part are looked at.
 const MOST: usize = 8;
 
@@ -38,8 +36,9 @@ fn follows(file: &File, all: &Sizes, why: &Stop) -> Option<(usize, usize)> {
     let total = chain.iter().max_by(|a, b| a.value.total_cmp(&b.value))?;
     let parts = chain.iter().filter(|s| s.size != total.size);
     let sum: f64 = parts.clone().map(|s| s.value).sum();
-    let slack: f64 = chain.iter().map(|s| rounded(file, s.size)).sum();
-    if (sum - total.value).abs() > slack.min(MORE) + 1e-9 {
+    // One of the last decimal for each member of the chain: twice the half that rounding hides. A whole number counts as exact.
+    let slack: f64 = parts.clone().map(|s| 2.0 * rounded(file, s.size)).sum();
+    if (sum - total.value).abs() > slack + 1e-9 {
         return None;
     }
     // What is rounded most follows from the others: of equal ones the last one.

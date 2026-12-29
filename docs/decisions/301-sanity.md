@@ -51,10 +51,12 @@ What this gives up: on such a sheet a wrong size that no other size contradicts 
 
 ## The new rule: a rounded chain
 
-3 x 33.33 is 99.99, and the total says 100. None of the numbers is wrong. There is a part when
+3 x 33.33 is 99.99, and the total says 100. None of the numbers is wrong. [Decided](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8198681222): a mark is enough, the total counts, and the limit follows the digits that stand there. There is a part when
 
 - the chain has three sizes or more, all plain lengths, none for reference;
-- parts and total differ by no more than half the last decimal of each size together, and never by more than 0.1 mm. A whole number counts as exact.
+- parts and total differ by no more than one of the last decimal of each member together: 0.03 mm for three members such as 33.33, 0.3 mm for three such as 33.4. The total is no member. Before, it was half of it for each size, and never more than 0.1 mm.
+
+A whole number has no decimals and counts as exact, as before: 3 x 33 is not 100, because one of its last digit for each member would be 3 mm. The decision does not speak of whole numbers, so this is the careful reading of it.
 
 The part goes by the total, and the part of the chain that was rounded most follows from the others. This stands under "Assumed", and the total has a mark. Two sizes for one place that differ, however little, stay a question.
 
@@ -98,4 +100,4 @@ One hole of each sheet called `NTS` beside its size, 46 cases: a part each time,
 ## Open for the owner
 
 1. **Marks that are 0.1 points off** stop 28 of 264 right sheets, 26 of them round parts ("no outlines that the sizes belong to"). This was so before. How exact the marks of real PDFs are has to be counted first.
-2. **The rounded chain** builds what was refused before. Is a mark enough there, and is 0.1 mm the right limit?
+2. **A chain of whole numbers.** Read to the letter, one of the last digit for each member is 1 mm for a whole number, so 3 x 33 = 100 would be a rounded chain. It is still refused. Shall it stay so?

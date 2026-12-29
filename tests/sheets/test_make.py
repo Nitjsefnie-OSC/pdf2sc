@@ -19,6 +19,7 @@ import unittest
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import cuts  # noqa: E402
 import font  # noqa: E402
 import letters  # noqa: E402
 import make  # noqa: E402
@@ -75,6 +76,24 @@ class Parts(unittest.TestCase):
         self.assertTrue(looks[(0.25, 0.0), (0.25, 1.875)])
         self.assertFalse(looks[(0.0, middle - 0.375), (2.0, middle - 0.375)])
 
+    def test_a_section(self):
+        """What is cut is as large as by hand: the hatching covers it, and the holes are not covered."""
+        areas = {"washer": 4 * (34 - 13), "bushing": 0.25 * (1.875 - 0.75) + 1.75 * (1.25 - 0.75), "plate": 0.375 * (2.75 - 0.875),
+                 "bracket": 60 * 8 + 37 * 8 - 7 * 8, "block": 3 * 1.25 - 0.406 * 0.875 - 0.688 * 0.375}
+        self.assertEqual(set(areas), {n for n, p in make.PARTS.items() if p().section}, "each part with a section has its area above")
+        for name, area in areas.items():
+            part = make.PARTS[name]()
+            view = {"side": "right"}.get(part.section[0], part.section[0])
+            step = max(part.box()[1]) / 400
+            lines = solid.hatching(part, view, cuts.plane(part, view), step, 45)
+            self.assertAlmostEqual(sum(math.dist(a, b) for a, b in lines) * step / area, 1, delta=0.01, msg=name)
+        edges, _ = solid.view(make.PARTS["bushing"](), "front", cuts.plane(make.PARTS["bushing"](), "front"))
+        middle = 1.875 / 2
+        found = {(a, b) for a, b, seen in edges if seen}
+        self.assertEqual(len(found), len(edges), "nothing hidden is drawn in a section")
+        self.assertIn(((0.0, middle - 0.375), (2.0, middle - 0.375)), found)
+        self.assertFalse(any(a[0] == b[0] == 0.25 and a[1] < middle - 0.5 < b[1] for a, b in found), "collar and tube are one piece")
+
     def test_the_bracket_from_both_sides(self):
         """The foot is in front of the wall from the right, and behind it from the left."""
         for name, seen in (("right", True), ("left", False)):
@@ -86,7 +105,7 @@ class Parts(unittest.TestCase):
 class Sheets(unittest.TestCase):
     def each(self, look, seeds=SEEDS):
         for style in make.STYLES:
-            for part in make.PARTS:
+            for part in [p for p in make.PARTS if make.fits(p, style)]:
                 for seed in seeds:
                     with self.subTest(f"{part}/{style}/{seed}"):
                         look(*make.sheet(part, style, seed))
@@ -116,8 +135,8 @@ class Sheets(unittest.TestCase):
 
     def values(self, labels):
         """A number is the distance of its points on the paper, or its round is as large."""
-        k = labels["points_per_unit"]
         for one in labels["sizes"]:
+            k = labels["points_per_unit"] * labels["views"][one["view"]].get("times", 1)
             if one["kind"] == "depth":
                 continue
             measures = one["measures"]
@@ -125,6 +144,9 @@ class Sheets(unittest.TestCase):
                 self.assertAlmostEqual(2 * measures["circle"][2] / k, one["value"], delta=0.03 / k, msg=one)
             else:
                 way = [abs(a - b) / k for a, b in zip(*one["line"])]
+                if one.get("broken"):  # a piece is missing on the paper
+                    self.assertLess(max(way), one["value"] - 0.03 / k, one)
+                    continue
                 self.assertAlmostEqual(max(way), one["value"], delta=0.03 / k, msg=one)
                 points = [abs(a - b) / k for a, b in zip(*measures["points"])]
                 self.assertTrue(any(abs(n - one["value"]) < 0.03 / k for n in points), one)

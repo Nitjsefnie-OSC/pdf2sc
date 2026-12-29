@@ -19,7 +19,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path[:0] = [str(HERE), str(ROOT / "tests/sheets")]
 from judge import against, state, table  # noqa: E402
-from make import PARTS, STYLES, Luck, looks, write  # noqa: E402
+from make import PARTS, STYLES, Luck, fits, looks, write  # noqa: E402
 from test_import import HOLES, LIST, MARK, MEASURE, Importer  # noqa: E402
 
 WORKERS = 4
@@ -59,7 +59,7 @@ def one(host, path, names_unit):
 
 def main(package, scratch, cli="solidcraft-cli"):
     start, scratch = time.monotonic(), pathlib.Path(scratch).resolve()
-    paths = {f"{part}/{style}": write(scratch / "sheets", part, style, seed_of(part, style)) for style in STYLES for part in PARTS}
+    paths = {f"{part}/{style}": write(scratch / "sheets", part, style, seed_of(part, style)) for style in STYLES for part in PARTS if fits(part, style)}
     hosts = queue.SimpleQueue()
     for i in range(WORKERS):
         hosts.put(Importer(cli, pathlib.Path(package).resolve(), scratch / f"host-{i}"))

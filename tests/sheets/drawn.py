@@ -21,9 +21,9 @@ def number(value, unit, look):
 class View:
     """`name`: front, above, right or left. `x`, `y`: where its lower left corner is on the page; `k`: points for one unit."""
 
-    def __init__(self, s, part, name, asked, k):
+    def __init__(self, s, part, name, asked, k, cut=None):
         self.s, self.part, self.name, self.asked, self.k, self.look = s, part, name, asked, k, s.look
-        self.lines, self.rounds = view(part, name)
+        self.lines, self.rounds = view(part, name, cut)
         ends = [p for a, b, _ in self.lines for p in (a, b)] + [(c[0] + w * r, c[1] + w * r) for c, r, _ in self.rounds for w in (1, -1)]
         self.low = min(p[0] for p in ends), min(p[1] for p in ends)
         self.size = tuple(max(p[i] for p in ends) - self.low[i] for i in (0, 1))
@@ -41,15 +41,32 @@ class View:
     def box(self):
         return self.x, self.y, self.x + self.size[0] * self.k, self.y + self.size[1] * self.k
 
+    def pieces(self, a, b):
+        """What of a line is drawn."""
+        return [(a, b)]
+
+    def is_broken(self, one):
+        """Is this size longer than its line on the paper?"""
+        return False
+
+    def has(self, rod):
+        """Is something of this round still there?"""
+        return True
+
+    def label(self):
+        return {"name": self.name}
+
     def draw(self):
-        s, look = self.s, self.look
-        s.labels["views"].append({"name": self.name, "seen_from": {"front": "the front", "above": "above"}.get(self.name, f"the {self.name}"), "box": s.box_down(self.box())})
+        s, look = self.s.measure(), self.look
+        seen_from = {"front": "the front", "above": "above"}.get(self.name, f"the {self.name}")
+        s.labels["views"].append({**self.label(), "seen_from": seen_from, "box": s.box_down(self.box())})
         for looks in (False, True):
             s.ink(look["ink"] if looks else look["ink_hidden"])
             width, dash = (look["thick"], "") if looks else (look["thin"], look["dash"])
             for a, b, there in self.lines:
                 if there == looks:
-                    s.line(*self.on(a), *self.on(b), width, dash)
+                    for p, q in self.pieces(a, b):
+                        s.line(*self.on(p), *self.on(q), width, dash)
             for c, r, there in self.rounds:
                 if there == looks:
                     s.ring(*self.on(c), r * self.k, width, dash)
@@ -74,7 +91,7 @@ class View:
         s, thin, chain = self.s, self.look["thin"], self.look["chain"]
         eye, over = VIEWS[self.name][0], self.look["over"]
         crosses, axes = {}, set()
-        for rod in [a for a in self.part.adds + self.part.cuts if hasattr(a, "axis")]:
+        for rod in [a for a in self.part.adds + self.part.cuts if hasattr(a, "axis") and self.has(a)]:
             if abs(eye[rod.axis]) > 0.5:
                 at = tuple(round(n, 3) for n in self.flat(rod.point(rod.a)))
                 crosses[at] = max(crosses.get(at, 0), rod.d / 2 * self.k)
@@ -103,8 +120,8 @@ class View:
         return u, v + way * self.look["gap"]
 
     def value(self, one):
-        k = 0 if one.side in ("below", "above") else 1
-        return round(abs(self.flat(one.a)[k] - self.flat(one.b)[k]) / self.k, 6)
+        along = VIEWS[self.name][1 if one.side in ("below", "above") else 2]
+        return round(abs(dot(one.a, along) - dot(one.b, along)), 6)
 
     def words(self, one):
         return (DIA if one.round else "") + number(self.value(one), self.part.unit, self.look)
@@ -119,7 +136,7 @@ class View:
         edge = {"below": box[1], "above": box[3], "left": box[0], "right": box[2]}[one.side]
         # Level numbers at lines that stand need more room between the lines.
         most = 0 if level or not (look["words"] == "gap" and look["upright"]) else max(s.wide(self.words(o)) for o in self.asked if isinstance(o, Long) and o.side == one.side)
-        at = edge + way * (max(look["first"], most / 2 + 8) + one.row * max(look["step"], most + 5))
+        at = edge + way * (max(look["first"], most / 2 + 8 + look["clear"]) + one.row * max(look["step"], most + 5))
         p, q = sorted((self.flat(one.a), self.flat(one.b)), key=lambda p: p[0 if level else 1])
         a, b = (p[0], q[0]) if level else (p[1], q[1])
         value, words = self.value(one), self.words(one)
@@ -160,7 +177,7 @@ class View:
         else:
             x, y, turn = at - off + CAP / 2 * size, m - long / 2, 90
         put = s.put(x, y, words, turn=turn)
-        s.is_size(words, value, "diameter" if one.round else "length", put, {"points": [s.shown(*p), s.shown(*q)]}, [turned(a, at), turned(b, at)], turn=turn)
+        s.is_size(words, value, "diameter" if one.round else "length", put, {"points": [s.shown(*p), s.shown(*q)]}, [turned(a, at), turned(b, at)], turn=turn, broken=self.is_broken(one))
 
     def round(self, one, rows, nth):
         """A leader from the round to a place above the view, and its words there. `rows`: dimension lines above the view."""

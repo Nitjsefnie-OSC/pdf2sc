@@ -165,24 +165,27 @@ def shaded_picture(s, part, x, y, luck):
 ASIDES = {"logo": logo, "stamp": stamp, "small symbol": small_symbol, "aslant note": aslant, "line picture": line_picture, "shaded picture": shaded_picture}
 
 
+def free(reach, taken, room, luck):
+    """How far to move something that reaches so far, so that it stands on a free place inside of the box `room`; none when there is no place."""
+    a, b, c, d = reach
+    wide, high = room[2] - room[0] - (c - a), room[3] - room[1] - (d - b)
+    for _ in range(400 if min(wide, high) > 0 else 0):
+        x, y = room[0] + luck.between(0, 1) * wide, room[1] + luck.between(0, 1) * high
+        if all(apart((x, y, x + c - a, y + d - b), other, 7) for other in taken):
+            return x - a, y - b
+    return None
+
+
 def beside(s, part, some, taken, room, words, luck):
     """Puts each of `some` on a free place of the sheet inside of the box `room`; `taken`: boxes that are not free. False when there is no place."""
     for n, name in enumerate(some):
         draw = lambda paper, x, y: ASIDES[name](paper, part, x, y, Luck(f"{words}/{n}/{name}"))
         scratch = Paper(s.width, s.height, s.look)
         draw(scratch, 0, 0)
-        a, b, c, d = scratch.reach
-        wide, high = room[2] - room[0] - (c - a), room[3] - room[1] - (d - b)
-        if min(wide, high) <= 0:
+        if not (at := free(scratch.reach, taken, room, luck)):
             return False
-        for _ in range(400):
-            x, y = room[0] + luck.between(0, 1) * wide, room[1] + luck.between(0, 1) * high
-            box = x, y, x + c - a, y + d - b
-            if all(apart(box, other, 7) for other in taken):
-                break
-        else:
-            return False
-        said = draw(s, x - a, y - b)
+        box = tuple(n + at[i % 2] for i, n in enumerate(scratch.reach))
+        said = draw(s, *at)
         s.is_other(name, box, *(said if isinstance(said, tuple) else (said,)))
         taken.append(box)
     return True

@@ -5,7 +5,7 @@
 use super::Unit;
 use super::brackets::Bracket;
 use super::dates::is_date;
-use super::doubt::Doubt;
+use super::doubt::{Doubt, Word};
 use super::letters::{readable, strange, tidy, upper};
 use super::measure::{BEHIND, NUMBER, SIGN, UNIT, ZERO, limits_form, size};
 use super::pattern::{Found, patterns};
@@ -206,7 +206,14 @@ fn with_depth(r: &Run, text: &str, unit: Option<Unit>, head: &str) -> Option<Vec
         };
         out.push(hole);
     }
-    out.push(Reading::new(Sort::Note(About::Depth), deep));
+    let mut deep = Reading::new(Sort::Note(About::Depth), deep);
+    if let Some(limit) = depth.named("more") {
+        deep.doubt(Doubt::Word(match limit.contains("MAX") {
+            true => Word::AtMost,
+            false => Word::AtLeast,
+        }));
+    }
+    out.push(deep);
     if !limits.is_empty() && !known {
         for read in &mut out {
             read.doubt(Doubt::HoleOrDepth(limits.clone()));

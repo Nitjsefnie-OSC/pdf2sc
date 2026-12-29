@@ -56,6 +56,7 @@ mod pairs;
 mod parts;
 mod pattern;
 mod phrases;
+mod pitches;
 mod places;
 mod projection;
 mod read;

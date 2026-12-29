@@ -8,12 +8,6 @@ unmarked | inch | 1/4-20 UNC-2B LEFT HAND ¦ #4-40 UNC L.H. ¦ #10-24 UNC-2B L.H
 unmarked | inch | 5/16-18 UNC-2B L.H. ¦ 1/2-13 UNC LH ¦ 5/16-18 UNC LEFT HAND ¦ 1/4-20 UNC LH ¦ 1/4-20 UNC-LH ¦ 3/8-16 UNC-2A-LH
 unmarked | mm | M16 LH ¦ M4 LH ¦ M10 LH ¦ M6 LH ¦ M12 LH
 
-== A thread with a pitch that no thread has
-why: M6 X 12 is a screw of the length 12, M6x20 one of 20: threads.rs itself says that no pitch of a metric thread is more than a quarter of its size. 1/4-19 is no usual pair of the unified threads (wiki-uts).
-repair: threads.rs: may_be_pitch has the check for metric threads already, it is for a count only; and a table of the usual pairs for BARE.
-unmarked | inch | 1/4-19
-unmarked | mm | M6 X 12 ¦ M6x20 ¦ M12 x 45 ¦ M10 x 22
-
 == m6 is a fit or a thread
 why: The small letter is the fit of a shaft, the large one a thread. The reader makes all letters large before it looks.
 repair: words.rs (parts): a doubt when the drawing has a small m and no pitch.

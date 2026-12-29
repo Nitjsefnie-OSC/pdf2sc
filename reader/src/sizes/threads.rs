@@ -5,6 +5,7 @@
 
 use super::doubt::Doubt;
 use super::pattern::{Found, patterns};
+use super::pitches;
 use super::value::plain;
 
 const FRACTION: &str = r"(?:\d+[ -])?\d+[/⁄]\d+";
@@ -148,6 +149,7 @@ pub fn threads(up: &str) -> Option<Thread> {
     }
     let range = range.map(|r| Doubt::Range(first(&r), r.group(3).unwrap_or_default()));
     doubts.extend(range.clone());
+    doubts.extend(pitches::pitch(&rest).map(Doubt::Odd));
     if measured {
         doubts.push(Doubt::Measured);
     }
@@ -191,6 +193,8 @@ mod tests {
             "G 1/2-14 HOLES",
             "M6 (5)",
             "6-32",
+            "M6 X 12",
+            "1/4-19",
         ] {
             let read = threads(text).unwrap_or_else(|| panic!("{text}"));
             assert!(!read.doubts.is_empty(), "{text}");

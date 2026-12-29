@@ -18,6 +18,7 @@ use super::frame::with_frame;
 use super::given::{Sizes, Turn, sizes_of};
 use super::lack::with_lack;
 use super::look_hidden::{ASSUMED, bare};
+use super::lost::no_shared_width;
 use super::mouths::restored;
 use super::num::{named, sizes_in};
 use super::over::{HATCH, hidden_in_face, passed_over};
@@ -276,6 +277,10 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let otherwise = by.map_or_else(Vec::new, |by| {
         drawn_otherwise(&views, &draft.drawn, &sizes, by)
     });
+    if let Some(at) = side {
+        let told: Vec<usize> = otherwise.iter().map(|o| o.size).collect();
+        no_shared_width(&views[at], &draft.drawn, &told)?;
+    }
     let unit = d.unit.unwrap_or(Unit::Mm);
     assumed.extend(otherwise.iter().map(|o| o.told(unit)));
     // A hole that was measured is a size of its own, and no note (no_drill.rs).

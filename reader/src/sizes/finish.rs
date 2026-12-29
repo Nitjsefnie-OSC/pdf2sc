@@ -181,6 +181,8 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
             main.doubt(Doubt::OnlyFits);
         } else if got.pushed {
             main.doubt(Doubt::Pushed);
+        } else if got.twin {
+            main.doubt(Doubt::Twin);
         }
         if kind == Kind::Length && place.circle.is_some() {
             kind = Kind::Diameter;

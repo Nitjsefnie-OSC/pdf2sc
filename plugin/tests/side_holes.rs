@@ -121,6 +121,23 @@ fn a_side_thread_works_even_with_a_circle_hole_on_the_sheet() {
 }
 
 #[test]
+fn a_side_hole_nearly_in_line_with_a_circle_has_a_place_of_its_own() {
+    // One size leads to the side hole, and the circle stands so many points beside it (#78).
+    let beside = |off: f64| {
+        let (mut d, x) = (slanted(&[7.5], Some("M6 THRU"), true), 175.0 + off);
+        d.arcs.push([x, 180.0, 12.0, 0.0, TAU]);
+        let walls = [168.0, 192.0].map(|y| [440.0, y, 470.0, y]);
+        d.dashed.extend(walls);
+        let own = round("diameter", 8.0, [x, 180.0], 12.0, [0.3, 2.4, 4.5]);
+        d.sizes
+            .extend([down(10.0, 150.0, 180.0, 355.0), own.words("THRU")]);
+        d.file()
+    };
+    built(&beside(0.0), "hole 2 for the thread M6x1, drilled");
+    asked(&beside(0.3), "two places that are drawn too close");
+}
+
+#[test]
 fn equal_side_holes_require_a_count_or_separate_notes() {
     let mut d = slanted(&[7.5], Some("M6 THRU"), true);
     d.dashed

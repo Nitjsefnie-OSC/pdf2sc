@@ -239,8 +239,8 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let known: Vec<Given> = sizes.iter().chain(aside).cloned().collect();
     let threads = all_threads(&views, &sizes, &side_found.holes);
     let cut = section.map(|s| s.view).or(hatched);
-    let in_sides = &side_found.holes;
-    let mut over = no_line_beyond(groups, &views, &sizes, in_sides, page, cut.is_some())?;
+    let holes = &side_found.holes;
+    let mut over = no_line_beyond(groups, &views, &sizes, holes, page, cut.is_some())?;
     if side.is_none() {
         each_depth_used(&sizes, &draft.steps)?;
     }

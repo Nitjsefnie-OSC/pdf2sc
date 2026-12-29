@@ -123,6 +123,8 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
         return flat_plan(file, chosen, &all, per_mm);
     }
     match made(file, chosen, first, &turn, all.clone()) {
+        // Without any size for reference it would be the same again, and a list of missing sizes asks many times.
+        Err(why) if all.aside.is_empty() => Err(why),
         Err(why) if [NO_SIZE, COUNT, MIDDLE, WHICH].contains(&why.rule.as_str()) => {
             // What stops the part with them says more, unless it is about the lengths again.
             let again = ["place", "add up", "length"];

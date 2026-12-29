@@ -25,16 +25,14 @@ import shop  # noqa: E402
 from assumed import assumes  # noqa: E402
 from both_units import both_units  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
-from no_part import is_refused  # noqa: E402
+from no_part import a_little_off, is_refused  # noqa: E402
 from only_end import goes_through, without_unit  # noqa: E402
 from seats import SEATS  # noqa: E402
 from sheets import SHEETS, example, module, one_view, overfull, with_a_wrong_number, with_an_unclear_size, with_more, with_nothing_more  # noqa: E402
 from test_sheet import has_its_holes  # noqa: E402
+from units import INCH, MARK, MEASURE, SHOP, near, the_unit_is_chosen, unit_sheet, volume_and_box  # noqa: E402
 
-MEASURE, HOLES = ("inspect.measure", {}), ("inspect.holes", {})
-MARK = "check this: "
-INCH = 25.4
-SHOP = "drawings/15-shop-sheet.pdf"
+HOLES = ("inspect.holes", {})
 # What stands in notes, in the unit of the sheet; the drill of the shop sheet is on no drawing and is the usual one.
 DRILL = 0.089
 IN_NOTES = {"block": [12], SHOP: [0.25, DRILL]}
@@ -70,17 +68,6 @@ class Importer(Host):
         rows = r[0]["loss_report"]["items"]
         assert all(0 < len(i["title"]) <= ROW and i["severity"] in ("dropped", "info") for i in rows), (path.name, rows)
         return r[0], r[1:]
-
-
-def volume_and_box(name, measured):
-    """Its volume, and how wide, deep and high it stands."""
-    assert len(measured["bodies"]) == 1, (name, measured)
-    (body,) = measured["bodies"]
-    return body["volume_mm3"], [b - a for a, b in zip(body["bbox"]["min"], body["bbox"]["max"])]
-
-
-def near(a, b):
-    return abs(a - b) <= 1e-6 * abs(b)
 
 
 def edges(host, path, body, *change):
@@ -300,56 +287,6 @@ def saved_flat_plate(host, scratch):
     print(f"a saved flat plate without its thickness: {got:.3f} mm3 with 7 typed, and asked about when it is not", flush=True)
 
 
-def unit_sheet(host, name, right):
-    """A sheet of tests/unit that gives a part: in the right unit, and each number says so when the drawing does not name it."""
-    reply, (measured, listed) = host.open(ROOT / "tests" / name, MEASURE, LIST)
-    assert reply["loss_report"]["summary"].startswith("The part is built, but nobody has checked it yet."), (name, reply)
-    is_plate(name, measured, right, 1)
-    likely = "/forms-" not in name
-    sizes = without_unit(name, listed, sure=not likely)
-    left = collections.Counter(round(n, 6) for n in right["sizes_mm"])
-    left.subtract(round(p["value"], 6) for p in sizes)
-    assert min(left.values()) >= 0, (name, +left, -left)
-    for p in sizes:
-        assert ("does not name its unit" in p["comment"] and p["comment"].startswith(MARK)) == likely, (name, p)
-    rows = [i["title"] for i in reply["loss_report"]["items"] if i["code"] == "unit"]
-    assert len(rows) == likely and all(r.startswith("Check the unit: ") for r in rows), (name, rows)
-    print(f"{name}: built with its volume and box, the unit {'likely' if likely else 'named'}", flush=True)
-
-
-def is_plate(name, measured, right, times):
-    got, box = volume_and_box(name, measured)
-    assert near(got, right["volume_mm3"] * times**3), (name, got, right)
-    assert all(near(a, b * times) for a, b in zip(sorted(box), sorted(right["box_mm"]))), (name, box, right)
-
-
-def the_unit_is_chosen(host, truth):
-    """What gives no part by itself gives the one of the chosen unit. A choice against the drawing is in the first line."""
-    metric, thin = truth["mm-by-title"], truth["inch-by-fractions"]
-    for name, unit, right, times, against in (
-        ("one-sign", "Millimeters", metric, 1, False), ("one-sign", "Inches", metric, INCH, True),
-        ("both-named", "Millimeters", metric, 1, True), ("both-named", "Inches", metric, INCH, True),
-        ("inch-numbers-mm-lines", "Inches", thin, 1, True), ("no-sign", "Inches", None, 1, True),
-        ("forms-fractions", "Inches", thin, 1, False), ("forms-fractions", "Millimeters", thin, 1 / INCH, True),
-        ("mm-by-title-alone", "Inches", metric, INCH, True),
-        ("inch-by-title-alone", "Millimeters", truth["inch-by-title-alone"], 1 / INCH, True),
-    ):
-        reply, (measured,) = host.open(ROOT / "tests/unit" / f"{name}.pdf", MEASURE, unit=unit)
-        said = reply["loss_report"]["summary"]
-        if right:
-            is_plate(name, measured, right, times)
-        assert len(measured["bodies"]) == 1 and ("You chose " in said) == against, (name, unit, said)
-        told = any("You chose " in i["message"] for i in reply["loss_report"]["items"])
-        assert told == (against or not name.startswith("forms-")), (name, unit, reply)
-        print(f"unit/{name}, {unit}: {said}", flush=True)
-    # The choice can be why there is no part.
-    for name, unit in ((SHOP, "Millimeters"), ("unit/inch-one-size-in-mm.pdf", "Inches")):
-        reply, (measured,) = host.open(ROOT / "tests" / name, MEASURE, unit=unit)
-        said = reply["loss_report"]["summary"]
-        assert not measured["bodies"] and said.startswith("There is no part yet") and " You chose " in said, (name, unit, reply)
-        print(f"{name}, {unit}: {said}", flush=True)
-
-
 def values(sizes):
     return [s["value"] for s in sizes if s.get("value")]
 
@@ -390,6 +327,7 @@ def main(package, scratch, cli="solidcraft-cli"):
     the_unit_is_chosen(host, plates)
     likely = module("tests/unit/make.py").SHEETS["mm-by-lines"][1]
     wrong_numbers(host, "mm-by-lines", lambda: (likely(),), scratch)
+    a_little_off(host, scratch, MEASURE, LIST)
     says_what_is_not_used(host, scratch)
     asks_on_a_full_sheet(host, scratch)
     names_what_it_cannot_read(host, scratch)

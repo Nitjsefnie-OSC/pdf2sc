@@ -72,13 +72,15 @@ pub fn speaks_of_it(text: &str) -> bool {
     says_how_thick(text) || can_be_thickness(text)
 }
 
-/// The value of the field MATERIAL, when it speaks of it. Such a value is in no aside, but for a long one.
+/// The value of the field MATERIAL, when it speaks of it. An aside has it already only when the aside speaks of it by itself:
+/// 1/4" STEEL does so only behind the word MATERIAL.
 pub fn in_material(material: Option<&String>, asides: &[Aside]) -> Option<String> {
     let text = material.filter(|m| speaks_of_it(&format!("MATERIAL: {m}")))?;
     // Piece by piece: PL 8 does not stand in PL 80.
     let own = pieces(text);
     let mut others = asides.iter().flat_map(|a| a.each.iter().map(|e| &e[0]));
-    let is_there = others.any(|o| pieces(o).windows(own.len()).any(|w| *w == own[..]));
+    let has = |o: &str| pieces(o).windows(own.len()).any(|w| *w == own[..]);
+    let is_there = others.any(|o| speaks_of_it(o) && has(o));
     (!is_there).then(|| text.clone())
 }
 
@@ -188,6 +190,10 @@ mod tests {
         assert_eq!(of("8 MM STEEL PLATE", "MATERIAL: 8 MM STEEL PLATE"), None);
         for other in ["COVER PL 80", "PL 8.5"] {
             assert_eq!(of("PL 8", other).as_deref(), Some("PL 8"), "{other}");
+        }
+        // Alone, the note does not speak of it: nobody else names it.
+        for text in ["1/4\" STEEL", "STEEL 12MM"] {
+            assert_eq!(of(text, text).as_deref(), Some(text));
         }
     }
 

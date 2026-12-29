@@ -192,19 +192,28 @@ fn is_joined(drawn: &Drawn, a: Point, b: Point) -> bool {
     sum >= 0.6 * far || (begins && ends && far - sum <= GAP)
 }
 
-/// What is meant at a tip: the far end of the extension line through it, or the tip itself.
-fn foot(drawn: &Drawn, m: &Marked, u: Point) -> Point {
-    let across = m.lines.iter().filter_map(|i| {
-        let l = &drawn.lines[*i];
-        let w = way_of(l)?;
-        (dot(w, u).abs() < 0.9).then(|| {
-            let (a, b) = (distance(l.from, m.end.at), distance(l.to, m.end.at));
-            (a.max(b), if a > b { l.from } else { l.to })
-        })
-    });
-    across
-        .max_by(|a, b| a.0.total_cmp(&b.0))
-        .map_or(m.end.at, |f| f.1)
+/// What is meant at a tip: the end of the extension line through it that lies at a view, or the tip itself. Of two ends
+/// that are as near to a view, the one that is farther from the tip: an extension line goes a little beyond its arrow.
+fn foot(drawn: &Drawn, m: &Marked, u: Point, views: &[View]) -> Point {
+    let to_view = |p: Point| {
+        let all = views.iter().map(|v| from_area(p, &v.area));
+        all.fold(f64::INFINITY, f64::min)
+    };
+    let mut best: Option<(f64, f64, Point)> = None;
+    for l in m.lines.iter().map(|i| &drawn.lines[*i]) {
+        if !way_of(l).is_some_and(|w| dot(w, u).abs() < 0.9) {
+            continue;
+        }
+        for end in [l.from, l.to] {
+            let key = (to_view(end), -distance(end, m.end.at), end);
+            let is_better =
+                best.is_none_or(|b| key.0 < b.0 - 0.5 || (key.0 <= b.0 + 0.5 && key.1 < b.1));
+            if is_better {
+                best = Some(key);
+            }
+        }
+    }
+    best.map_or(m.end.at, |b| b.2)
 }
 
 /// The view that a point belongs to: the smallest one that holds it, else the nearest one that is not far.
@@ -259,7 +268,7 @@ fn pair(drawn: &Drawn, all: &[Marked], i: usize, j: usize, views: &[View]) -> Op
     if all.iter().any(between) {
         return None;
     }
-    let (from, to_) = (foot(drawn, a, u), foot(drawn, b, u));
+    let (from, to_) = (foot(drawn, a, u, views), foot(drawn, b, u, views));
     let view = match (view_of(views, from), view_of(views, to_)) {
         // Two views can lie over each other when one of them is none: the one that is near both ends is taken.
         (Some(v), Some(w)) if v != w => view_of_both(views, from, to_),

@@ -327,7 +327,7 @@ def the_unit_is_chosen(host, truth):
     for name, unit, right, times, against in (
         ("one-sign", "Millimeters", metric, 1, False), ("one-sign", "Inches", metric, INCH, True),
         ("both-named", "Millimeters", metric, 1, True), ("both-named", "Inches", metric, INCH, True),
-        ("inch-numbers-mm-lines", "Inches", thin, 1, True), ("no-sign", "Inches", None, 1, False),
+        ("inch-numbers-mm-lines", "Inches", thin, 1, True), ("no-sign", "Inches", None, 1, True),
         ("forms-fractions", "Inches", thin, 1, False), ("forms-fractions", "Millimeters", thin, 1 / INCH, True),
         ("mm-by-title-alone", "Inches", metric, INCH, True),
         ("inch-by-title-alone", "Millimeters", truth["inch-by-title-alone"], 1 / INCH, True),

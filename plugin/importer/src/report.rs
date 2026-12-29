@@ -59,6 +59,8 @@ pub struct Report {
     from: From,
     /// The unit that the person chose is not the one of the drawing.
     pub against: Option<Against>,
+    /// What the first line says of the chosen unit when there is a part.
+    pub chose: Option<String>,
     /// The rows about the thickness that the person typed.
     pub typed: Vec<[String; 2]>,
 }
@@ -107,6 +109,7 @@ impl Report {
             asides: Vec::new(),
             from: if painted { From::Picture } else { From::Lines },
             against: None,
+            chose: None,
             typed: Vec::new(),
         };
         if page.font_missing {
@@ -145,6 +148,7 @@ impl Report {
             asides: Vec::new(),
             from: From::File,
             against: None,
+            chose: None,
             typed: Vec::new(),
         }
     }
@@ -218,8 +222,8 @@ impl Report {
         let sizes = params.all.len();
         // A unit from the last drawing can still be chosen, so this stands in the first line. All sizes are doubtful then, and
         // there is no room to say both.
-        let doubt = match (self.against.take(), params.asked.len()) {
-            (Some(against), _) => format!(" {} Check each size.", against.line),
+        let doubt = match (self.chose.take(), params.asked.len()) {
+            (Some(line), _) => format!(" {line} Check each size."),
             (None, 0) => String::new(),
             (None, 1) => format!(" 1 of its {sizes} sizes is doubtful: look for \"Check\" below."),
             (None, n) => {
@@ -281,9 +285,9 @@ impl Report {
         let thick = thick::named(&mut reason, &self.asides, material);
         // In a wrong unit a good sheet can give no part, and the reason alone would send the person to the wrong place.
         let against = self.against.take();
-        let if_right = against.as_ref().map_or(String::new(), |_| {
-            format!("If the unit is right: {}", next.said())
-        });
+        let can_be_why = against.as_ref().is_some_and(|a| a.can_be_why);
+        let if_right = can_be_why.then(|| format!("If the unit is right: {}", next.said()));
+        let if_right = if_right.unwrap_or_default();
         let more = [why.about.as_str(), &why.more, &if_right, next.more()].map(str::trim);
         let more: Vec<&str> = more.into_iter().filter(|m| !m.is_empty()).collect();
         self.add(
@@ -295,7 +299,9 @@ impl Report {
         let (mut line, mut next) = (String::new(), next);
         if let Some(against) = against {
             line = format!(" {}", against.line);
-            next = Next::Other("open this PDF again and check its Unit");
+            if can_be_why {
+                next = Next::Other("open this PDF again and check its Unit");
+            }
             let more = format!(
                 "{} If you did not mean to choose it, open the drawing again with the Unit \"From the drawing\".",
                 against.whole

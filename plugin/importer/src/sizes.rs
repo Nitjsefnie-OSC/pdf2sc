@@ -8,6 +8,7 @@ use crate::guesses::Guesses;
 use crate::holes;
 use crate::nothing;
 use crate::part::Why;
+use crate::several;
 use crate::sheet::{far, general, known, lines, title};
 use crate::unit::{self, Choice, Taken};
 use pdf2sc_plugin::build::in_line::set_in_line;
@@ -47,9 +48,9 @@ pub struct Read {
 }
 
 impl Read {
-    /// For the parameter that names the unit. A question about all sizes is one about the unit.
+    /// For the parameter that names the unit.
     pub fn unit_named(&self) -> Named {
-        let doubt = self.doubts.values().flatten().find(|q| q.of_all);
+        let doubt = self.doubts.values().flatten().find(|q| q.of_unit);
         let doubt = doubt.map(|q| q.whole.as_str());
         // A sheet with both units does not name the one that was taken.
         let by_drawing = self.file.drawing.unit_from == Some(UnitFrom::Drawing);
@@ -95,12 +96,15 @@ struct List {
     unit: &'static str,
     /// Why the unit is not sure. Each number then says so.
     unit_doubt: Option<Question>,
+    /// Why the sheet may show several parts. Each size then says so.
+    sheet_doubt: Option<Question>,
     page: [f64; 2],
 }
 
 impl List {
     fn add(&mut self, kind: &str, more: &Value, mut doubts: Vec<Question>) {
         let n = self.all.len();
+        doubts.extend(self.sheet_doubt.clone());
         // A thread has its own unit in its name.
         if kind != "note" || more["about"] == "depth" {
             doubts.extend(self.unit_doubt.clone());
@@ -290,6 +294,7 @@ pub fn read_in(
     }
     let mut guesses = Guesses {
         of_the_sheet: !about.is_empty() || taken.told.is_some(),
+        several: several::guess(sizes),
         unit: taken.is_guess.then(|| unit::word(taken.unit)),
         ..Guesses::default()
     };
@@ -301,7 +306,8 @@ pub fn read_in(
         lost: Vec::new(),
         unusable: Vec::new(),
         counted: BTreeSet::new(),
-        unit_doubt: taken.doubt.map(Question::of_all),
+        unit_doubt: taken.doubt.map(Question::of_unit),
+        sheet_doubt: guesses.several.as_deref().map(several::question),
         unit: match taken.unit {
             Unit::Mm => "mm",
             Unit::Inch => "inch",

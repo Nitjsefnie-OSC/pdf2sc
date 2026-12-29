@@ -23,6 +23,8 @@ mod choice_tests;
 pub mod compare;
 #[cfg(target_arch = "wasm32")]
 mod component;
+#[cfg(test)]
+mod count_tests;
 mod cutters;
 mod design;
 mod doubts;
@@ -70,6 +72,9 @@ mod said_tests;
 pub mod saved;
 #[cfg(test)]
 mod saved_tests;
+mod several;
+#[cfg(test)]
+mod several_tests;
 mod sha256;
 mod sheet;
 mod shot;
@@ -105,7 +110,7 @@ use pdf2sc_reader::{Drawing, Page, Refusal};
 use report::Report;
 use serde_json::Value;
 use sizes::{Source, read};
-use tried::{Answers, Tried, tried};
+use tried::{Answers, Doubt, Tried, tried};
 use unit::Choice;
 use without::Without;
 
@@ -193,6 +198,9 @@ fn in_each_unit(
     want: Want,
     asides: &[Aside],
 ) -> bool {
+    if several::is_why(why) {
+        return true;
+    }
     let plain = read(page, &choice.plain, source, None, want.answers.doubt);
     let made = match want.then {
         Then::Review => plain.and_then(part::review).map(drop),
@@ -236,6 +244,14 @@ pub fn open(
     let read = match (&sizes, &choice) {
         (Ok(sizes), Ok(choice)) => read(&page, sizes, &source, choice.as_ref(), want.answers.doubt),
         (Err(why), _) | (_, Err(why)) => Err(why.clone()),
+    };
+    // This reason goes before all others: in the right unit there would be no part either. The sizes alone can still be seen.
+    let stop = want.answers.doubt == Doubt::Stop;
+    let several = sizes.as_ref().ok();
+    let several = several.and_then(|sizes| several::why(sizes, stop));
+    let read = match several.filter(|_| want.then == Then::Model) {
+        Some(why) => Err(why),
+        None => read,
     };
     let without = || match (&sizes, &choice) {
         (Ok(sizes), Ok(choice)) => {

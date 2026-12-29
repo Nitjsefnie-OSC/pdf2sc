@@ -5,6 +5,7 @@
 use super::angles::fans_of;
 use super::areas::{Sheet, Why, sheet_of};
 use super::arrows::{Arrows, arrows_of};
+use super::assembly::signs_of;
 use super::assign::{Done, assign, key};
 use super::bare::bare_lines;
 use super::beside::{Texts, beside};
@@ -301,6 +302,7 @@ pub fn read_page(
     let mut order_of: Vec<usize> = (0..runs.len()).collect();
     order_of.sort_by_key(|i| (!is_of_sheet[*i], !is_text[*i]));
     let (own, plan) = of_sheet(&runs, &sheet.others, &ground);
+    let assembly = signs_of(&runs, &sheet, &ground, &drawn.pairs);
     let texts = Texts {
         runs: &runs,
         order: &order_of,
@@ -388,6 +390,7 @@ pub fn read_page(
         notes,
         left,
         plan,
+        assembly,
         general,
         title,
         bare: bare.into_iter().map(|l| l.map(round)).collect(),

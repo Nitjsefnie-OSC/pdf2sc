@@ -31,6 +31,7 @@ from clicks import LIST, Host  # noqa: E402
 from no_part import a_little_off, is_refused  # noqa: E402
 from only_end import goes_through, without_unit  # noqa: E402
 from seats import SEATS  # noqa: E402
+from several import as_drawn, one_part  # noqa: E402
 from sheets import SHEETS, example, module, one_view, overfull, with_a_wrong_number, with_an_unclear_size, with_more, with_nothing_more  # noqa: E402
 from test_sheet import has_its_holes  # noqa: E402
 from units import INCH, MARK, MEASURE, SHOP, near, the_unit_is_chosen, unit_sheet, volume_and_box  # noqa: E402
@@ -334,10 +335,13 @@ def main(package, scratch, cli="solidcraft-cli"):
     subprocess.run([sys.executable, "-I", str(ROOT / "tests/unit/make.py"), str(scratch / "unit")], check=True)
     for path in (scratch / "unit").iterdir():
         assert path.read_bytes() == (ROOT / "tests/unit" / path.name).read_bytes(), f"{path.name} is not what make.py draws"
+    as_drawn(scratch)
     plates = json.loads((ROOT / "tests/unit/truth.json").read_text(encoding="utf-8"))
     for name, why in samples.items():
         if why is None and name.startswith("unit/"):
             unit_sheet(host, name, plates[pathlib.Path(name).stem])
+        elif why is None and name.startswith("assembly/"):
+            one_part(host, name)
         elif name == PIN:
             the_step_pin(host)
         elif why is None:

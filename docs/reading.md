@@ -168,7 +168,7 @@ The percentage is no measured chance. It begins high and gets lower for each dou
 
 A size needs **a look of its own**, however sure it is, when something beside it can change what it means: a fit, a limit, `TYP`, a bolt circle, a tolerance that stood apart, any text near it that was not taken in full. So it does when the page finds another number of circles of its size than its count says; circles of one size are counted over the whole sheet, those drawn dashed apart. Only `THRU`, counterbore and countersink do not ask for it. The words stay with the size, as far as they have room there and it is clear whose they are: in its row, and in the saved file.
 
-When a saved work is opened again and an open proposal in it says something else than the drawing, the page shows both and asks for a look.
+When a saved work is opened again and an open proposal in it says something else than the drawing, the page shows both and asks for a look. A size that a reader of the page read then, that nobody has confirmed and that it does not find on the drawing now, says so in the list and in the form, also when something else is open about it. How sure the page was then is not shown any more.
 
 ## The title block
 

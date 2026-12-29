@@ -21,6 +21,7 @@ mod convert;
 mod depth;
 mod doubt;
 mod drawn;
+mod dual;
 mod ends;
 mod finish;
 mod further;
@@ -40,8 +41,10 @@ mod levels;
 mod likelier;
 mod limited;
 mod limits;
+mod main_unit;
 mod marks;
 mod measure;
+mod named;
 mod near;
 mod no_sizes;
 mod none;
@@ -78,11 +81,13 @@ mod times;
 mod title;
 mod tried;
 mod twice;
+mod twin;
 mod unit;
 mod unit_signs;
 mod unsaid;
 mod value;
 mod words;
+mod words_of;
 mod zones;
 
 pub use agree::Common;
@@ -91,6 +96,7 @@ pub use areas::Why;
 pub use asides::{Aside, Topic};
 pub use doubt::{Doubt, Taken, Word};
 pub use general::{General, Open, Question};
+pub use main_unit::Sign;
 pub use no_sizes::NoSizes;
 pub use reading::About;
 pub use scale::{Scale, State};
@@ -208,6 +214,11 @@ pub struct Both {
     pub inch: String,
     /// How far the two numbers are apart, in mm.
     pub apart: f64,
+    /// What says that the unit that was taken is the main one, and what says the other one.
+    pub by: Sign,
+    pub against: Vec<Sign>,
+    /// Some sizes are round in mm only, and others in inches only.
+    pub mixed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -220,7 +231,8 @@ pub struct Sizes {
     pub marks: Marks,
     /// A unit that is not read: centimeters, meters or feet.
     pub foreign: Option<&'static str>,
-    /// No words name one unit, and sizes stand there in both: one of the two units was taken. The size with the largest difference.
+    /// Sizes stand there in both units, and the sheet does not say itself which one counts, or something is against it. The size with
+    /// the largest difference.
     pub both: Option<Both>,
     pub scale: Scale,
     /// First those with a doubt.

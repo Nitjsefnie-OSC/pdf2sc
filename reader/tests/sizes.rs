@@ -156,13 +156,16 @@ fn of_two_units_the_one_of_the_sheet_is_taken() {
     others_are_sure(&all);
 }
 
-/// The unit behind a tolerance is not the one of a size: neither number is taken.
+/// The unit behind a tolerance is that of its number. Only the inches have limits here: the size in mm is taken, and asks.
 #[test]
-fn a_tolerance_with_its_unit_is_no_size_in_two_units() {
+fn a_tolerance_of_the_other_unit_is_told_and_asked_about() {
     let all = read(&length("0.63 \\261.01in [15.9mm]", 60.0, 200.0, 80.0));
-    let size = all.sizes.iter().find(|s| s.text.contains("0.63"));
-    let size = size.unwrap_or_else(|| panic!("{all:#?}"));
-    assert!(size.value.is_none() && !size.sure(), "{size:?}");
+    let size = one(&all, "15.9 mm");
+    let other = |d: &Doubt| matches!(d, Doubt::OtherSays(text) if text.contains(".01in"));
+    assert!(
+        size.value == Some(15.9) && size.doubts.iter().any(other),
+        "{size:?}"
+    );
     others_are_sure(&all);
 }
 

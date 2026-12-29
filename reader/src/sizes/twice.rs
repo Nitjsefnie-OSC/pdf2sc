@@ -8,6 +8,7 @@ use super::measure::{size, unit_of};
 use super::pattern::{Found, patterns};
 use super::reading::Reading;
 use super::run::Run;
+use super::second::is_same_tolerance;
 use super::value::plain;
 
 const OWN: &str = r#"(?:mm|inch|in\.?|")?"#;
@@ -87,6 +88,21 @@ pub fn second(read: &mut Reading, inside: &[String], unit: Option<Unit>) {
     let own = *read.unit.get_or_insert(same);
     if unit.is_some_and(|u| u != own) {
         read.doubt(Doubt::OtherUnit(own));
+    }
+}
+
+/// The same for the number that `dual.rs` took out of the text. Its limits are compared, and never taken: they were converted too.
+pub fn beside(read: &mut Reading, r: &Run, other: &str, unit: Option<Unit>) {
+    second(read, &[other.to_string()], unit);
+    let own = Run::plain(other.trim_matches(['[', ']', '(', ')', ' ']));
+    let limits = size(&own, &own.text, None).and_then(|o| o.tolerance);
+    let (mine, its) = ((read.tolerance, r), (limits, &own));
+    let is_same = match unit.or(read.unit) {
+        Some(Unit::Inch) => is_same_tolerance(its, mine),
+        _ => is_same_tolerance(mine, its),
+    };
+    if !is_same || (limits.is_some() && read.tolerance.is_none()) {
+        read.doubt(Doubt::OtherSays(other.into()));
     }
 }
 

@@ -11,7 +11,7 @@ use super::pattern::{Found, patterns};
 use super::reading::{About, Reading, Sort};
 use super::run::Run;
 use super::threads::{CUT, threads};
-use super::twice::{in_unit, rounded, second, square};
+use super::twice::{beside as told, in_unit, rounded, second, square};
 
 patterns! {
     DEPTH = new(r" ?(?:↧ ?(?<a>{NUMBER})|[X×]? ?(?<b>{NUMBER}) ?(?:DEEP|DP\.?|DEPTH))(?<more> (?:MIN|MAX)\.?)?$");
@@ -363,7 +363,9 @@ pub fn read_run(r: &Run, unit: Option<Unit>) -> Vec<Reading> {
         None => parts(r, &text, unit, &without(&tidy(&r.text))),
     };
     if let Some(main) = reads.first_mut().filter(|m| m.is_size()) {
-        if !inside.is_empty() {
+        if let Some(other) = &r.second {
+            told(main, r, other, unit);
+        } else if !inside.is_empty() {
             second(main, &inside, unit);
         } else if text != both {
             main.doubt(Doubt::SquareBrackets);

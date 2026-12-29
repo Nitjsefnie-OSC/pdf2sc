@@ -25,7 +25,8 @@ pub fn text_of(r: &Run) -> String {
     let limits = r.limits.iter().flatten();
     let pair = r.pair.iter().map(|p| &p[1]);
     let all = [&r.text].into_iter().chain(limits).chain(pair);
-    let all: Vec<&str> = all.chain(&r.after).map(String::as_str).collect();
+    let all = all.chain(&r.after).chain(&r.second);
+    let all: Vec<&str> = all.map(String::as_str).collect();
     all.join(" ")
 }
 

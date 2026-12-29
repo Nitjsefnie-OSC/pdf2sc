@@ -72,9 +72,41 @@ pub struct Run {
     pub nil: bool,
     /// It begins with the letter n, and no number near it makes it a fit.
     pub lone: bool,
+    /// The same size in the other unit, which stood in this text too (dual.rs).
+    pub second: Option<String>,
 }
 
 impl Run {
+    /// A text without a place.
+    pub fn plain(text: &str) -> Self {
+        Self {
+            text: text.into(),
+            along: [1.0, 0.0],
+            size: 0.0,
+            x0: 0.0,
+            x1: 0.0,
+            y: 0.0,
+            low: 0.0,
+            high: 0.0,
+            from: Vec::new(),
+            odd: false,
+            frame: None,
+            bracket: None,
+            limits: None,
+            row: None,
+            stacked: false,
+            crossed: false,
+            pair: None,
+            after: None,
+            vague: Vec::new(),
+            pieces: Vec::new(),
+            whole: None,
+            nil: false,
+            lone: false,
+            second: None,
+        }
+    }
+
     pub fn local(&self, [x, y]: Point) -> Point {
         let [cos, sin] = self.along;
         [x * cos + y * sin, x * sin - y * cos]
@@ -139,29 +171,10 @@ pub fn over(a: &Run, b: &Run) -> f64 {
 fn run(ground: &Ground, i: usize) -> Run {
     let t = &ground.texts[i];
     let mut out = Run {
-        text: t.text.trim().to_string(),
         along: t.along,
         size: t.height,
-        x0: 0.0,
-        x1: 0.0,
-        y: 0.0,
-        low: 0.0,
-        high: 0.0,
         from: vec![i],
-        odd: false,
-        frame: None,
-        bracket: None,
-        limits: None,
-        row: None,
-        stacked: false,
-        crossed: false,
-        pair: None,
-        after: None,
-        vague: Vec::new(),
-        pieces: Vec::new(),
-        whole: None,
-        nil: false,
-        lone: false,
+        ..Run::plain(t.text.trim())
     };
     let [x0, y] = out.local(t.at);
     (out.x0, out.x1, out.y) = (x0, x0 + t.width, y);

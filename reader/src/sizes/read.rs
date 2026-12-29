@@ -18,7 +18,8 @@ use super::geometry::{middle, round};
 use super::ground::Ground;
 use super::join::{Candidate, Candidates, Drawn, Item, Leader, candidates};
 use super::leaders::{circle_at, circles_of, leaders_of};
-use super::letters::{strange, tidy, upper};
+use super::letters::strange;
+use super::named::{Named, named};
 use super::notes::in_lists;
 use super::own::of_sheet;
 use super::pairs::pairs_of;
@@ -29,9 +30,11 @@ use super::scale::{Lines, lengths_say, weigh};
 use super::second::second_units;
 use super::times::Counts;
 use super::title::title_of;
+use super::twin::part_rows;
 use super::unsaid::text_of;
 use super::words::read_drawn;
-use super::{Both, Left, Note, Size, Sizes, Unit, none, unit};
+use super::words_of::conversions;
+use super::{Left, Note, Size, Sizes, Unit, none};
 use crate::shapes::distance;
 use crate::{Page, Refusal};
 use std::collections::HashSet;
@@ -41,7 +44,7 @@ pub fn item(runs: &[Run], id: usize, unit: Option<Unit>) -> Option<Item> {
 }
 
 /// What the free texts say when the drawing has this unit.
-fn take(runs: &[Run], others: &[Option<Why>], unit: Option<Unit>) -> Vec<Item> {
+pub fn take(runs: &[Run], others: &[Option<Why>], unit: Option<Unit>) -> Vec<Item> {
     let free = (0..runs.len()).filter(|i| others[*i].is_none() && !runs[*i].nil);
     free.filter_map(|i| item(runs, i, unit)).collect()
 }
@@ -128,51 +131,6 @@ fn join(
     }
 }
 
-/// The unit that a drawing names, by its words and by its sizes.
-struct Named {
-    unit: Option<(Unit, unit::By)>,
-    units: Vec<Unit>,
-    marks: unit::Marks,
-    foreign: Option<&'static str>,
-    both: Option<Both>,
-}
-
-fn named(runs: &[Run], others: &[Option<Why>], ground: &Ground) -> Named {
-    let sayings: Vec<String> = runs
-        .iter()
-        .filter(|r| !r.text.starts_with('['))
-        .map(|r| upper(&tidy(&r.text)))
-        .collect();
-    // The sizes say their unit too. They are asked on a copy: the pieces of a callout are put together for good only when the
-    // unit is known, because a size of the other one has no value.
-    let in_words = unit::units_of(&sayings);
-    let before = match in_words[..] {
-        [one] => Some(one),
-        _ => None,
-    };
-    let (mut copy, mut whys) = (runs.to_vec(), others.to_vec());
-    callouts(&mut copy, &mut whys, ground, before);
-    let mut asked = take(&copy, &whys, before);
-    let both = second_units(&mut asked, before, ground).into_iter();
-    let both = both.filter_map(|s| s.both);
-    let both = both.max_by(|a, b| a.apart.total_cmp(&b.apart));
-    let marks = unit::marks_of(&asked);
-    let (unit, units) = unit::named(&in_words, marks);
-    let foreign = if units.is_empty() {
-        unit::foreign_of(&sayings, &asked)
-    } else {
-        None
-    };
-    Named {
-        // Words that name one unit leave no choice.
-        both: both.filter(|_| unit.is_some_and(|u| u.1 == unit::By::Sizes)),
-        unit,
-        units,
-        marks,
-        foreign,
-    }
-}
-
 fn note(read: &Reading, r: &Run) -> Option<Note> {
     let Sort::Note(about) = read.sort else {
         return None;
@@ -236,14 +194,25 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         none::keep_balloons(&mut sheet, &tips, &runs);
         none::no_cells(&pairs_of(&ground, &arrows, &runs).pairs, &mut sheet);
     }
+    part_rows(&mut runs, &mut sheet.others);
+    let tables = conversions(&runs);
+    for i in &tables {
+        sheet.others[*i] = Some(Why::Table);
+    }
+    let views = none::in_views(&sheet, &tips, &runs);
     let Named {
         unit: by,
         units,
         marks,
         foreign,
         both,
-    } = named(&runs, &sheet.others, &ground);
+        dual,
+    } = named(&runs, &sheet.others, &views, &tables, &ground);
     let unit = chosen.or(by.map(|n| n.0));
+    if let Some(unit) = unit {
+        dual.put(&mut runs, unit);
+    }
+    dual.free(&runs, &mut sheet.others);
     let crowded = in_views(&runs, &mut sheet, unit, &arrows);
     callouts(&mut runs, &mut sheet.others, &ground, unit);
     let drawn = drawn_of(&ground, arrows, &runs, &sheet);
@@ -263,7 +232,7 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
         }
     }
     let is_text: Vec<bool> = sheet.others.iter().map(Option::is_some).collect();
-    for s in second_units(&mut items, unit, &ground) {
+    for s in second_units(&mut items, unit, &ground, &dual) {
         let why = if s.may_count {
             Why::Joined
         } else {

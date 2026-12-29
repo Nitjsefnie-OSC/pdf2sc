@@ -3,16 +3,18 @@
 
 use super::convert::{Two, Written};
 use super::doubt::Doubt;
+use super::dual::Dual;
 use super::geometry::round;
 use super::ground::Ground;
 use super::join::Item;
 use super::levels::split;
 use super::pattern::{Found, patterns};
+use super::reading::Sort;
 use super::run::{Run, over};
 use super::twice::may_count;
-use super::value;
+use super::value::{self, Tolerance};
 use super::words::read_drawn;
-use super::{Both, Unit};
+use super::{Both, Sign, Unit};
 
 patterns! {
     PART = new(r"[.,](\d+)");
@@ -35,12 +37,12 @@ fn finest(r: &Run) -> i32 {
 
 /// Do the tolerances of both units say the same? Each number is rounded by itself: at most by the last digit that its text has,
 /// and never by a third.
-fn is_same_tolerance(mm: &Item, inch: &Item) -> bool {
-    let (Some(a), Some(b)) = (mm.main.tolerance, inch.main.tolerance) else {
+pub fn is_same_tolerance(mm: (Option<Tolerance>, &Run), inch: (Option<Tolerance>, &Run)) -> bool {
+    let (Some(a), Some(b)) = (mm.0, inch.0) else {
         return true;
     };
-    let last = |i: &Item| 10_f64.powi(-finest(&i.run));
-    let slip = 0.6 * (25.4 * last(inch) + last(mm));
+    let last = |r: &Run| 10_f64.powi(-finest(r));
+    let slip = 0.6 * (25.4 * last(inch.1) + last(mm.1));
     [(a.upper, b.upper), (a.lower, b.lower)]
         .into_iter()
         .all(|(a, b)| {
@@ -94,12 +96,16 @@ fn is_same(a: &Item, b: &Item, unit: Option<Unit>, ground: &Ground) -> Option<bo
     if named && digits(b) == 0 && miss > 0.01 * inch {
         return None;
     }
+    let (up, down) = if r.y > q.y { (r, q) } else { (q, r) };
+    // A dimension line between two numbers without a unit and without a bracket makes them two sizes.
+    if !bracket && !named && split(ground, up, down) {
+        return None;
+    }
     // A small size over its rounded inches, 0.8 over .03, is asked about; not when a dimension line goes between them.
     let rough = !bracket && miss > if named { 0.01 } else { 0.03 } * inch;
-    let (up, down) = if r.y > q.y { (r, q) } else { (q, r) };
     let may =
         unit == Some(Unit::Mm) && inch < 1.0 && digits(b) > digits(a) && digits(b) > 1 && same_sort;
-    (!rough || named || (may && !split(ground, up, down))).then_some(rough)
+    (!rough || named || may).then_some(rough)
 }
 
 /// Is the other number the one that stays, converted?
@@ -129,7 +135,11 @@ fn cover(main: &mut Item, second: &Item, is_mm: bool, rough: bool) {
     if may_count(text) {
         read.doubt(Doubt::MaybeCount(text.clone()));
         read.word(text.clone());
-    } else {
+    } else if !read
+        .doubts
+        .iter()
+        .any(|d| matches!(d, Doubt::NotTheSame { .. }))
+    {
         let said = if is_mm { "inches" } else { "millimeters" };
         read.told.push(format!(
             "Beside it stands the same size in {said}: {}.",
@@ -146,7 +156,8 @@ fn cover(main: &mut Item, second: &Item, is_mm: bool, rough: bool) {
     } else {
         (second, &*main)
     };
-    if !is_same_tolerance(mm, inch)
+    let limits = |i: &Item| i.main.tolerance;
+    if !is_same_tolerance((limits(mm), &mm.run), (limits(inch), &inch.run))
         || (own.tolerance.is_some() && main.main.tolerance.is_none())
         || own.count != main.main.count
         || words
@@ -161,6 +172,34 @@ fn cover(main: &mut Item, second: &Item, is_mm: bool, rough: bool) {
     (r.low, r.high) = (r.low.min(second.run.low), r.high.max(second.run.high));
     r.row = None;
     r.from.extend(&second.run.from);
+}
+
+/// 4X Ø, THRU and TYP stand at one of the two numbers only, and mean both. The brackets say nothing more: `dual.rs` has looked at
+/// all of the sheet.
+fn share(main: &mut Item, second: &mut Item) {
+    let (own, its) = (&mut main.main, &mut second.main);
+    own.doubts.retain(|d| *d != Doubt::SquareBrackets);
+    own.reference &= !main.run.text.starts_with('(');
+    if !own.signed && its.signed {
+        (own.sort, own.signed) = (its.sort, true);
+        let sign = if its.sort == Sort::Radius { 'R' } else { 'Ø' };
+        own.text.insert(0, sign);
+    }
+    if !own.counted && its.counted {
+        (own.count, own.counted) = (its.count, true);
+    }
+    if own.words.is_empty() {
+        own.words.clone_from(&its.words);
+        let means = |d: &Doubt| matches!(d, Doubt::Word(_) | Doubt::Fit(_) | Doubt::Count(_));
+        its.doubts
+            .iter()
+            .filter(|d| means(d))
+            .for_each(|d| own.doubt(d.clone()));
+    }
+    (its.count, its.counted) = (own.count, own.counted);
+    if its.words.is_empty() {
+        its.words.clone_from(&own.words);
+    }
 }
 
 /// What it says in its own unit. In that of the drawing a tolerance of the other one is only a word.
@@ -189,11 +228,19 @@ fn both_of(mm: &Item, inch: &Item) -> Option<Both> {
         mm: mm.run.text.clone(),
         inch: inch.run.text.clone(),
         apart: (number_of(mm)? - 25.4 * number_of(inch)?).abs(),
+        by: Sign::First,
+        against: Vec::new(),
+        mixed: false,
     })
 }
 
 /// Takes these runs out of `items`.
-pub fn second_units(items: &mut Vec<Item>, unit: Option<Unit>, ground: &Ground) -> Vec<Second> {
+pub fn second_units(
+    items: &mut Vec<Item>,
+    unit: Option<Unit>,
+    ground: &Ground,
+    dual: &Dual,
+) -> Vec<Second> {
     let mut gone = vec![false; items.len()];
     let mut out = Vec::new();
     // Where some sizes name only one unit, it is the one of all: in the other they would have no number of their own.
@@ -204,7 +251,11 @@ pub fn second_units(items: &mut Vec<Item>, unit: Option<Unit>, ground: &Ground) 
             if i == k || gone[i] || gone[k] || !can_be_one(&items[i]) || !can_be_one(&items[k]) {
                 continue;
             }
-            let Some(rough) = is_same(&items[i], &items[k], unit, ground) else {
+            let is_known = unit.is_some() && dual.is_one(&items[i].run, &items[k].run);
+            let same = is_same(&items[i], &items[k], unit, ground);
+            // Of a known pair only the names of both units say here that it is one: then its rounded number is asked about.
+            let known = same.unwrap_or(false) && both_named(&items[i], &items[k]);
+            let Some(rough) = (if is_known { Some(known) } else { same }) else {
                 continue;
             };
             // Without a unit the number without brackets is the size, and the two together say its unit. When both name
@@ -222,7 +273,7 @@ pub fn second_units(items: &mut Vec<Item>, unit: Option<Unit>, ground: &Ground) 
             let is_mm = own == Unit::Mm;
             let (main, other) = if is_mm { (i, k) } else { (k, i) };
             gone[other] = true;
-            let second = in_its_unit(&items[other]);
+            let mut second = in_its_unit(&items[other]);
             out.push(Second {
                 id: second.id,
                 may_count: may_count(&second.run.text),
@@ -231,6 +282,9 @@ pub fn second_units(items: &mut Vec<Item>, unit: Option<Unit>, ground: &Ground) 
             let main = &mut items[main];
             if unit.is_none() {
                 main.main.unit.get_or_insert(own);
+            }
+            if is_known {
+                share(main, &mut second);
             }
             check(main, &second, own);
             cover(main, &second, is_mm, rough);

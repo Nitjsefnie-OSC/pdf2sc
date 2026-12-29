@@ -11,6 +11,7 @@ pub mod alike;
 pub mod all_through;
 pub mod angles;
 pub mod aside;
+mod axes;
 pub mod axis_holes;
 pub mod behind;
 pub mod bent;

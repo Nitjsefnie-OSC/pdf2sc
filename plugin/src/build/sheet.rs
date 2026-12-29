@@ -3,6 +3,7 @@
 //! Provenance: original code, the same rules as tools/roundtrip/looks.py of this repository.
 
 use super::Given;
+use super::axes::compare;
 use super::axis_holes::is_at_a_hole;
 use super::diagonal::{aslant, each_way, holes};
 use super::look_middle::usual;
@@ -183,8 +184,10 @@ impl Sheet {
             None if aslant(s).is_some() => Vec::new(),
             None => marked(s).into_iter().collect(),
         };
+        let mut marks: Vec<Marked> = sizes.iter().flat_map(all).collect();
+        compare(&views, &mut marks);
         Sheet {
-            sizes: sizes.iter().flat_map(all).collect(),
+            sizes: marks,
             threads: threaded(&views, sizes),
             views: views.iter().map(|v| shown(groups, v)).collect(),
             side,

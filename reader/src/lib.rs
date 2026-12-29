@@ -8,6 +8,7 @@ mod clip;
 mod comments;
 mod enlarge;
 mod numbered;
+mod on_picture;
 mod opaque;
 mod packed;
 mod page;

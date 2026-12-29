@@ -36,6 +36,7 @@ impl Page {
         }
         self.fills.iter_mut().flatten().for_each(on);
         let boxes = self.blots.iter_mut().chain(&mut self.opaque.0);
+        let boxes = boxes.chain(&mut self.pictures);
         boxes.flatten().for_each(|n| *n *= by);
     }
 }

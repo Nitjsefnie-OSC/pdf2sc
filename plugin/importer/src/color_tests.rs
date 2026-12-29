@@ -79,12 +79,17 @@ fn sizes() -> String {
 
 /// `color`: that of the sizes.
 fn drawn(color: &str) -> Vec<u8> {
+    with(color, "")
+}
+
+/// `more` is drawn in black.
+fn with(color: &str, more: &str) -> Vec<u8> {
     let notes = sheet::text("ALL DIMENSIONS IN MM", 30.0, 40.0)
         + &sheet::text("THIRD ANGLE PROJECTION", 30.0, 25.0);
     // Pale lines that the notes were written on.
     let pale = "0.88 G 450 320 m 520 340 l 515 350 l 445 330 l h S 0 G\n";
     let content = format!(
-        "0.36 w {FRAME}{PLATE}{}{pale}{color} RG {color} rg {}{notes}",
+        "0.36 w {FRAME}{PLATE}{}{more}{pale}{color} RG {color} rg {}{notes}",
         round(200.0, 200.0, 20.0),
         sizes()
     );
@@ -105,6 +110,7 @@ fn built(bytes: Vec<u8>) -> Result<Built, String> {
     };
     let sizes = page.sizes().map_err(|e| e.to_string())?;
     page.thin_by_color(&sizes);
+    page.without_pictures(&sizes);
     let read = read(&page, &sizes, &source, None).map_err(|w| w.rule)?;
     part(read).map_err(|w| format!("{}: {}", w.rule, w.more))
 }
@@ -124,4 +130,25 @@ fn red_sizes_on_a_sheet_with_one_width_are_no_edges() {
 #[test]
 fn black_sizes_on_such_a_sheet_give_no_part() {
     assert!(built(drawn("0 0 0")).is_err());
+}
+
+/// The plate once more, shaded and seen from above and from the side, with its edges as lines over the picture.
+#[test]
+fn a_shaded_picture_of_the_part_is_no_view() {
+    let shaded = "q 118 0 0 84 451 281 cm BI /W 1 /H 1 /CS /G /BPC 8 ID Z\nEI Q\n";
+    let edges = "450 325 m 510 300 l 570 325 l 510 365 l h S 450 325 m 450 305 l 510 280 l 570 305 l 570 325 l S 510 300 m 510 280 l S\n";
+    let its = built(with("0.6 0 0", &format!("{shaded}{edges}"))).expect("a part");
+    let volume = its.solid.volume();
+    assert!((volume / VOLUME - 1.0).abs() < 1e-3, "{volume}");
+    // What was left out is said.
+    let mut host = StandIn::new(&its.solid);
+    let bytes = with("0.6 0 0", &format!("{shaded}{edges}"));
+    let Opened { report, .. } = open(bytes, "x.pdf", MODEL, &mut host).expect("opened");
+    let items = report["items"].to_string();
+    assert!(
+        items.contains("The edges over a shaded picture of the part (1)"),
+        "{report:#}"
+    );
+    // Without the picture they can be a view, and there is no part.
+    assert!(built(with("0.6 0 0", edges)).is_err());
 }

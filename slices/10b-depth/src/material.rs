@@ -7,13 +7,22 @@ use pdf2sc_features::{Feature, Role, Shape};
 /// A piece along the axis, in mm.
 pub(crate) type Piece = [f64; 2];
 
-/// The pieces of the body along the axis of `feature`, at its middle, the lowest first. `long`: the three lengths of the body.
-pub(crate) fn material(all: &[&Feature], feature: &Feature, long: [f64; 3]) -> Vec<Piece> {
+/// The pieces of the body along the axis of `feature`, at its middle, the lowest first, and the features that took material
+/// away there. `long`: the three lengths of the body.
+pub(crate) fn material(
+    all: &[&Feature],
+    feature: &Feature,
+    long: [f64; 3],
+) -> (Vec<Piece>, Vec<usize>) {
     let mut gone: Vec<Piece> = Vec::new();
+    let mut took = Vec::new();
     let other: Vec<usize> = (0..3).filter(|a| *a != feature.axis).collect();
     // The place of the feature along each edge of the body that is not its axis.
     let at = |axis: usize| feature.at[usize::from(other[1] == axis)];
-    for one in all.iter().filter(|f| !std::ptr::eq(**f, feature)) {
+    for (n, one) in all.iter().enumerate() {
+        if std::ptr::eq(*one, feature) {
+            continue;
+        }
         let plane: Vec<usize> = (0..3).filter(|a| *a != one.axis).collect();
         match (&one.shape, &one.role) {
             (Shape::Step { low, high }, Role::Step) if one.axis != feature.axis => {
@@ -22,6 +31,7 @@ pub(crate) fn material(all: &[&Feature], feature: &Feature, long: [f64; 3]) -> V
                 let across = plane[1 - along];
                 if low[1 - along] < at(across) && at(across) < high[1 - along] {
                     gone.push([low[along], high[along]]);
+                    took.push(n);
                 }
             }
             (Shape::Ring { diameter, from, to }, _) if one.axis == feature.axis => {
@@ -31,6 +41,7 @@ pub(crate) fn material(all: &[&Feature], feature: &Feature, long: [f64; 3]) -> V
                     .sqrt();
                 if far > diameter / 2.0 {
                     gone.push([*from, *to]);
+                    took.push(n);
                 }
             }
             _ => {}
@@ -47,5 +58,5 @@ pub(crate) fn material(all: &[&Feature], feature: &Feature, long: [f64; 3]) -> V
     if long[feature.axis] > from + 1e-9 {
         out.push([from, long[feature.axis]]);
     }
-    out
+    (out, took)
 }

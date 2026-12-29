@@ -90,8 +90,9 @@ def main():
         return 0
     names, keys, truths = zip(*sheets(make, said.seeds))
     if said.damage:
-        hurt = [(f"{n}/{how}", k, {**t, "must_ask": f"the input is damaged: {how}"}) for n, good, t in zip(names, keys, truths)
-                for how, k in damage.each(good, n)]
+        # The truth stays as it is: a damage that does not reach the part (say, a size of the body, which slice 9 has said) may
+        # leave it right in silence; a part that is wrong then has to have a mark.
+        hurt = [(f"{n}/{how}", k, t) for n, good, t in zip(names, keys, truths) for how, k in damage.each(good, n)]
         names, keys, truths = zip(*hurt)
     found = ask(said.binary, keys)
     results = {n: judge.judge(f, t) for n, f, t in zip(names, found, truths)}

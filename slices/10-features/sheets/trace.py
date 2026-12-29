@@ -30,7 +30,7 @@ def tracing():
     """While this holds, each sheet of make.py has `drawn`: {"lines": [...], "arcs": [...]}. Call `maker` first."""
     import paper  # noqa: PLC0415  (found beside make.py)
     base, sheet = paper.pen.Sheet, paper.Paper
-    before = base.line, base.arc, sheet.path
+    before = base.line, base.arc, sheet.path, sheet.tip, sheet.line, sheet.ring
 
     def room(s):
         if not hasattr(s, "drawn"):
@@ -38,28 +38,57 @@ def tracing():
         return s.drawn
 
     def line(s, x1, y1, x2, y2, width=0.35, dash=""):
-        room(s)["lines"].append({"a": s.shown(x1, y1), "b": s.shown(x2, y2), "width": round(width, 2), "dash": kind(dash)})
+        if not getattr(s, "quiet", False):
+            room(s)["lines"].append({"a": s.shown(x1, y1), "b": s.shown(x2, y2), "width": round(width, 2), "dash": kind(dash)})
         before[0](s, x1, y1, x2, y2, width, dash)
 
     def arc(s, x, y, r, start=0, end=360, width=1.0, dash="", force=None):
         # On the page y goes down, so the arc runs the other way round: from -end to -start.
-        room(s)["arcs"].append({"centre": s.shown(x, y), "radius": round(r * s.printed, 3), "from": -end, "sweep": end - start,
-                                "width": round(width, 2), "dash": kind(dash)})
+        if not getattr(s, "quiet", False):
+            room(s)["arcs"].append({"centre": s.shown(x, y), "radius": round(r * s.printed, 3), "from": -end, "sweep": end - start,
+                                    "width": round(width, 2), "dash": kind(dash)})
         before[1](s, x, y, r, start, end, width, dash, force)
 
     def path(s, points, width, close=False, fill=False, dash=""):
-        if not fill:
+        if not fill and not getattr(s, "quiet", False):
             ends = list(points) + ([points[0]] if close else [])
             for p, q in zip(ends, ends[1:]):
                 if math.dist(p, q) > 1e-9:
                     room(s)["lines"].append({"a": s.shown(*p), "b": s.shown(*q), "width": round(width, 2), "dash": kind(dash)})
         before[2](s, points, width, close, fill, dash)
 
-    base.line, base.arc, sheet.path = line, arc, path
+    def hushed(s, draw, *where, **how):
+        s.quiet = True
+        try:
+            draw(s, *where, **how)
+        finally:
+            s.quiet = False
+
+    def tip(s, *where, **how):
+        # The end of a size line belongs to the size: the slice that sorts the lines has taken it away, also when it is a thick slash.
+        hushed(s, before[3], *where, **how)
+
+    def whole(s, x1, y1, x2, y2, width=0.35, dash=""):
+        # Dashes that are each a line of their own: the true answer of the slices before is the one line that they are.
+        if dash and s.look["strokes"] and not getattr(s, "quiet", False):
+            room(s)["lines"].append({"a": s.shown(x1, y1), "b": s.shown(x2, y2), "width": round(width, 2), "dash": kind(dash)})
+            hushed(s, before[4], x1, y1, x2, y2, width, dash)
+        else:
+            before[4](s, x1, y1, x2, y2, width, dash)
+
+    def ring(s, x, y, r, width, dash="", start=0, end=360):
+        if dash and s.look["strokes"] and not getattr(s, "quiet", False):
+            room(s)["arcs"].append({"centre": s.shown(x, y), "radius": round(r * s.printed, 3), "from": -end, "sweep": end - start,
+                                    "width": round(width, 2), "dash": kind(dash)})
+            hushed(s, before[5], x, y, r, width, dash, start, end)
+        else:
+            before[5](s, x, y, r, width, dash, start, end)
+
+    base.line, base.arc, sheet.path, sheet.tip, sheet.line, sheet.ring = line, arc, path, tip, whole, ring
     try:
         yield
     finally:
-        base.line, base.arc, sheet.path = before
+        base.line, base.arc, sheet.path, sheet.tip, sheet.line, sheet.ring = before
 
 
 def page_of(s):

@@ -5,7 +5,8 @@ sheet; slice 9 is the box of the truth. Original code, no packages.
 What the labels cannot say stands here as a rule:
 - A view is in line with the front view when it has a name of a straight view; a detail is in line with none.
 - A length of the body is said when one size of the sheet runs from one end of a view to the other; else it is open, and the
-  outline has a doubt for it. A sheet that lacks an outer size has no true body without a question.
+  outline has a doubt for it. A sheet that lacks an outer size has no true body without a question. A size in a detail says a
+  length of the body when it runs the same way and has its value: a detail shows a window, not the whole view.
 """
 
 INCH = 25.4
@@ -52,6 +53,13 @@ def body_of(labels, truth, part):
             level, upright = shows[view["name"]]
             said[level] |= spans_whole(labels, n, True)
             said[upright] |= spans_whole(labels, n, False)
+        if view["name"] == "detail" and view.get("of") in shows:
+            for size in labels["sizes"]:
+                points = size.get("measures", {}).get("points")
+                if size.get("view") == n and points and size.get("value") is not None:
+                    level = abs(points[0][0] - points[1][0]) >= abs(points[0][1] - points[1][1])
+                    axis_ = shows[view["of"]][0 if level else 1]
+                    said[axis_] |= abs(size["value"] * (INCH if labels["unit"] == "inch" else 1) - box[axis_]) < 1e-6
     order = [0, 1, 2]
     if form == "turned":
         order = [axis] + [a for a in (0, 1, 2) if a != axis]

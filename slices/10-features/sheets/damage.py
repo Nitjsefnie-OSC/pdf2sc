@@ -1,5 +1,5 @@
 """The key of a sheet, damaged on purpose (#317): as if a slice before had made one fault. The slice must then ask or mark; a part
-that is right or wrong without a mark is the worst fault. Which size is hit follows from the name of the sheet, so that a run is
+that is wrong without a mark is the worst fault. A part that is still right needs no mark: the damage did not reach it. Which size is hit follows from the name of the sheet, so that a run is
 the same each time. Original code, no packages.
 """
 

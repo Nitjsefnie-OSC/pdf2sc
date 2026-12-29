@@ -99,9 +99,13 @@ pub(crate) fn rest<D>(
     }
     doubts.extend(ties.doubts.iter().cloned());
     let mut readings = ties.unused.clone();
-    // A size between two places that no feature and no face of the body has: it placed nothing.
-    for tie in sheet.ties {
-        let n = tie.value().reading;
+    // A size between two places that no feature and no face of the body has: it placed nothing. So did a size with a value
+    // that came without a tie: a number of the sheet that is not in the part is never passed over in silence.
+    for n in 0..sheet.readings.len() {
+        let tied = sheet.ties.iter().any(|t| t.value().reading == n);
+        if !tied && sheet.readings[n].value().value.is_none() {
+            continue;
+        }
         let quiet = sheet.readings.get(n).is_none_or(|r| {
             let r = r.value();
             r.reference

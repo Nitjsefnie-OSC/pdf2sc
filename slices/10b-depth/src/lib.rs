@@ -46,7 +46,7 @@ struct Found {
 }
 
 /// The depths of all features. The features are handed on beside them, as they are: their doubts stay where they are, and a
-/// depth takes over the doubts of the words and of the views that it goes by.
+/// depth takes over the doubts of the words and of the views that it goes by, and those of the features that it was reckoned from.
 pub fn depths<D: Clone + PartialEq + From<Doubt>>(
     sheet: &Sheet<D>,
     features: &Features<D>,
@@ -60,6 +60,14 @@ pub fn depths<D: Clone + PartialEq + From<Doubt>>(
         let said = words(sheet, feature);
         let (reach, doubts, views) = one(frame, &all, n, &said);
         let mut claim = Claim::only(reach);
+        // A depth is no surer than what it was reckoned from: the feature itself, its mouths, and the steps and rings that
+        // took material away on its line.
+        let mouths = (0..all.len())
+            .filter(|m| matches!(all[*m].role, Role::Mouth { of: Some(inner), .. } if inner == n));
+        let took = material(&all, feature, frame.long).1;
+        for from in std::iter::once(n).chain(mouths).chain(took) {
+            claim.inherit(features.features[from].doubts().iter().cloned());
+        }
         doubts
             .into_iter()
             .for_each(|d| claim.doubt(Slice::Depth, D::from(d)));
@@ -115,7 +123,7 @@ fn one(frame: &Frame, all: &[&Feature], n: usize, said: &Words) -> (Reach, Vec<D
             Vec::new(),
         );
     }
-    let pieces = material(all, feature, frame.long);
+    let (pieces, _) = material(all, feature, frame.long);
     let look = frame.looks.get(feature.view).copied().flatten();
     let near = look.map_or(NEAR, |l| l.near());
     // The walls of a hole and of its mouths are one run: a counterbore above a hole that goes through.

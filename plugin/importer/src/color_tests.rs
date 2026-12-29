@@ -25,74 +25,104 @@ fn head([x, y]: [f64; 2], [u, v]: [f64; 2]) -> String {
     format!("{x} {y} m {a} {b} l {c} {d} l f\n")
 }
 
-/// From a to b with the number in a gap. The lines that lead to it begin at the corners of the view and end at it, so that they
-/// close a shape with it.
-fn size(number: &str, a: [f64; 2], b: [f64; 2], from: [[f64; 2]; 2]) -> String {
+/// How the lines that lead to a size are drawn. `Closed`: they begin at the corners of the view and end at the dimension line, so
+/// that they close a shape with it. `Loose`: with a gap at the view, and a little beyond the dimension line, as is usual.
+#[derive(Clone, Copy, PartialEq)]
+enum Leads {
+    Closed,
+    Loose,
+}
+
+fn led([x, y]: [f64; 2], to: [f64; 2], leads: Leads) -> String {
+    let long = (to[0] - x).hypot(to[1] - y);
+    let by = |n: f64| [(to[0] - x) / long * n, (to[1] - y) / long * n];
+    let [gap, more] = match leads {
+        Leads::Closed => [0.0; 2],
+        Leads::Loose => [2.0, 3.0],
+    }
+    .map(by);
+    let (a, b) = (x + gap[0], y + gap[1]);
+    format!("{a} {b} m {} {} l S\n", to[0] + more[0], to[1] + more[1])
+}
+
+/// From a to b with the number in a gap. `from`: where the lines that lead to it begin.
+fn size(number: &str, [a, b]: [[f64; 2]; 2], from: [[f64; 2]; 2], leads: Leads) -> String {
     let long = (b[0] - a[0]).hypot(b[1] - a[1]);
     let way = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
     let middle = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
     let gap = 9.0;
     let [p, q] = [-gap, gap].map(|s| [middle[0] + s * way[0], middle[1] + s * way[1]]);
     let mut out = String::new();
-    for [s, t] in [[a, p], [q, b], [from[0], a], [from[1], b]] {
+    for [s, t] in [[a, p], [q, b]] {
         out += &format!("{} {} m {} {} l S\n", s[0], s[1], t[0], t[1]);
+    }
+    for (s, t) in from.into_iter().zip([a, b]).filter(|(s, t)| s != t) {
+        out += &led(s, t, leads);
     }
     let left = middle[0] - 2.8 * number.len() as f64;
     out + &head(a, way.map(|n| -n)) + &head(b, way) + &sheet::text(number, left, middle[1] - 3.5)
 }
 
-fn sizes() -> String {
-    let mut out = size(
-        "100",
-        [100.0, 120.0],
-        [300.0, 120.0],
-        [[100.0, 150.0], [300.0, 150.0]],
-    );
-    out += &size(
-        "50",
-        [100.0, 290.0],
-        [200.0, 290.0],
-        [[100.0, 250.0], [200.0, 225.0]],
-    );
-    out += &size(
-        "50",
-        [340.0, 150.0],
-        [340.0, 250.0],
-        [[300.0, 150.0], [300.0, 250.0]],
-    );
-    out += &size(
-        "25",
-        [60.0, 150.0],
-        [60.0, 200.0],
-        [[100.0, 150.0], [175.0, 200.0]],
-    );
-    // The narrow one: its arrows stand outside, and the number behind the right one.
-    out +=
-        "380 150 m 380 120 l S 400 150 m 400 120 l S 355 120 m 380 120 l S 400 120 m 440 120 l S\n";
+/// The 10 of the side view, the narrow one: its arrows stand outside, and the number behind the right one.
+fn thickness(leads: Leads) -> String {
+    let mut out = led([380.0, 150.0], [380.0, 120.0], leads);
+    out += &led([400.0, 150.0], [400.0, 120.0], leads);
+    out += "355 120 m 380 120 l S 400 120 m 440 120 l S\n";
     out += &(head([380.0, 120.0], [1.0, 0.0]) + &head([400.0, 120.0], [-1.0, 0.0]));
-    out += &sheet::text("10", 443.0, 116.5);
+    out + &sheet::text("10", 443.0, 116.5)
+}
+
+fn sizes(leads: Leads) -> String {
+    let mut out = thickness(leads);
+    for (number, ends, from) in [
+        (
+            "100",
+            [[100.0, 120.0], [300.0, 120.0]],
+            [[100.0, 150.0], [300.0, 150.0]],
+        ),
+        (
+            "50",
+            [[100.0, 290.0], [200.0, 290.0]],
+            [[100.0, 250.0], [200.0, 225.0]],
+        ),
+        (
+            "50",
+            [[340.0, 150.0], [340.0, 250.0]],
+            [[300.0, 150.0], [300.0, 250.0]],
+        ),
+        (
+            "25",
+            [[60.0, 150.0], [60.0, 200.0]],
+            [[100.0, 150.0], [175.0, 200.0]],
+        ),
+    ] {
+        out += &size(number, ends, from, leads);
+    }
     let s = 0.5_f64.sqrt();
     let tip = 200.0 + 20.0 * s;
     out += &format!("{tip} {tip} m 270 270 l 280 270 l S\n");
     out + &head([tip, tip], [-s, -s]) + &sheet::text("\\33020 THRU", 283.0, 266.5)
 }
 
-/// `color`: that of the sizes.
-fn drawn(color: &str) -> Vec<u8> {
+fn bytes(content: &str) -> Vec<u8> {
     let notes = sheet::text("ALL DIMENSIONS IN MM", 30.0, 40.0)
         + &sheet::text("THIRD ANGLE PROJECTION", 30.0, 25.0);
-    // Pale lines that the notes were written on.
-    let pale = "0.88 G 450 320 m 520 340 l 515 350 l 445 330 l h S 0 G\n";
-    let content = format!(
-        "0.36 w {FRAME}{PLATE}{}{pale}{color} RG {color} rg {}{notes}",
-        round(200.0, 200.0, 20.0),
-        sizes()
-    );
     let sheet = Sheet {
-        content,
+        content: format!("0.36 w {content}{notes}"),
         ..Sheet::default()
     };
     sheet.bytes()
+}
+
+/// `color`: that of the sizes.
+fn drawn(color: &str) -> Vec<u8> {
+    // Pale lines that the notes were written on.
+    let pale = "0.88 G 450 320 m 520 340 l 515 350 l 445 330 l h S 0 G\n";
+    let hole = round(200.0, 200.0, 20.0);
+    let sizes = sizes(Leads::Closed);
+    bytes(&format!(
+        "{FRAME}{PLATE}{hole}{pale}{color} RG {color} rg {sizes}"
+    ))
 }
 
 fn built(bytes: Vec<u8>) -> Result<Built, String> {
@@ -124,4 +154,76 @@ fn red_sizes_on_a_sheet_with_one_width_are_no_edges() {
 #[test]
 fn black_sizes_on_such_a_sheet_give_no_part() {
     assert!(built(drawn("0 0 0")).is_err());
+}
+
+/// The part and its sizes are black, and #109 finds the edges. The frame has a color of its own, which says nothing about them.
+#[test]
+fn a_frame_in_another_color_costs_no_part() {
+    let of = |frame: &str| {
+        let hole = round(200.0, 200.0, 20.0);
+        let sizes = sizes(Leads::Loose);
+        bytes(&format!(
+            "{frame} RG 12 12 576 376 re S 0 0 0 RG {PLATE}{hole}{sizes}"
+        ))
+    };
+    let mut reports = Vec::new();
+    for frame in ["0 0 0", "0 0 1"] {
+        let its = built(of(frame)).unwrap_or_else(|why| panic!("{frame}: {why}"));
+        let volume = its.solid.volume();
+        assert!((volume / VOLUME - 1.0).abs() < 1e-3, "{frame}: {volume}");
+        let mut host = StandIn::new(&its.solid);
+        let opened = open(of(frame), "x.pdf", MODEL, &mut host).expect("opened");
+        reports.push(opened.report["items"].clone());
+    }
+    assert_eq!(reports[0], reports[1]);
+}
+
+/// A plate with its upper right corner cut out, in black. A length across the cut is marked at the wall itself, and the edge of a
+/// step goes on from there, in red as the sizes are.
+#[test]
+fn an_edge_in_the_color_of_the_sizes_is_named() {
+    let plate = "100 150 m 300 150 l 300 200 l 200 200 l 200 250 l 100 250 l h S 380 150 20 100 re S 380 200 m 400 200 l S\n";
+    let leads = Leads::Closed;
+    let mut sizes = thickness(leads);
+    for (number, ends, from) in [
+        (
+            "100",
+            [[100.0, 120.0], [300.0, 120.0]],
+            [[100.0, 150.0], [300.0, 150.0]],
+        ),
+        (
+            "50",
+            [[60.0, 150.0], [60.0, 250.0]],
+            [[100.0, 150.0], [100.0, 250.0]],
+        ),
+        (
+            "25",
+            [[340.0, 150.0], [340.0, 200.0]],
+            [[300.0, 150.0], [300.0, 200.0]],
+        ),
+        (
+            "50",
+            [[200.0, 225.0], [300.0, 225.0]],
+            [[200.0, 225.0], [300.0, 200.0]],
+        ),
+    ] {
+        sizes += &size(number, ends, from, leads);
+    }
+    let of = |edge: &str| {
+        let red = "0.6 0 0 RG 0.6 0 0 rg";
+        bytes(&format!("{FRAME}{plate}{red} {sizes}{edge}"))
+    };
+    let named = |edge: &str| {
+        let its = built(of(edge)).unwrap_or_else(|why| panic!("{edge}: {why}"));
+        let volume = its.solid.volume();
+        assert!((volume / 37_500.0 - 1.0).abs() < 1e-3, "{edge}: {volume}");
+        let mut host = StandIn::new(&its.solid);
+        let opened = open(of(edge), "x.pdf", MODEL, &mut host).expect("opened");
+        opened
+            .report
+            .to_string()
+            .contains("inside of the front view")
+    };
+    assert!(!named(""));
+    assert!(named("197 225 m 100 225 l S\n"));
 }

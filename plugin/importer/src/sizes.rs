@@ -328,6 +328,7 @@ pub fn read_in(
     file.texts
         .extend(no_scale_in_two(&places.collect::<Vec<_>>()));
     file.unread = Some(sizes.bare.clone());
+    file.by_color = page.by_color;
     (file.unusable, file.counted) = (list.unusable, list.counted);
     Ok(Read {
         file,

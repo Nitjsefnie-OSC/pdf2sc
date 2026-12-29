@@ -26,12 +26,16 @@ fn of_color(page: &Page, color: [u8; 3]) -> Vec<f64> {
 const BLACK: [u8; 3] = [0, 0, 0];
 const RED: [u8; 3] = [153, 0, 0];
 
+const BLUE: [u8; 3] = [0, 0, 255];
+
+/// Two views, whose edges are in line with the marks of the sizes.
+const VIEWS: &str = "60 150 200 80 re S 340 150 100 80 re S\n";
+
 /// Three sizes in red, and a black part. `more` is drawn too.
 fn sheet(more: &str) -> Sheet {
     let red = "0.6 0 0 RG 0.6 0 0 rg\n";
     let sizes = two() + &length("80", 60.0, 100.0, 160.0);
-    let part = "0 0 0 RG 100 150 200 80 re S\n";
-    with(&format!("{red}{sizes}{part}{more}"))
+    with(&format!("{red}{sizes}0 0 0 RG {VIEWS}{more}"))
 }
 
 #[test]
@@ -61,10 +65,23 @@ fn on_a_sheet_with_two_widths_nothing_changes() {
 #[test]
 fn a_color_that_says_nothing_changes_nothing() {
     let red = "0.6 0 0 RG 0.6 0 0 rg\n";
-    let part = "0 0 0 RG 100 150 200 80 re S\n";
+    let part = format!("0 0 0 RG {VIEWS}");
     assert_eq!(widths(&with(&format!("{red}{}{part}", two())), RED), [1.0]);
     let sizes = two() + &length("80", 60.0, 100.0, 160.0);
     let mut all = with("");
-    all.content = format!("{red}{sizes}100 150 200 80 re S\n");
+    all.content = format!("{red}{sizes}{VIEWS}");
     assert_eq!(widths(&all, RED), [1.0]);
+}
+
+/// The part and its sizes in black: the other color is that of the frame, or also of middle lines that are in line with some marks.
+#[test]
+fn another_color_that_is_not_that_of_the_edges_changes_nothing() {
+    let sizes = two() + &length("80", 60.0, 100.0, 160.0);
+    let frame = "0 0 1 RG 10 10 580 380 re S\n";
+    let middles = "60 240 m 60 300 l S 260 240 m 260 300 l S 340 240 m 340 300 l S\n";
+    for blue in [frame.to_string(), format!("{frame}{middles}")] {
+        let all = with(&format!("{sizes}{VIEWS}{blue}"));
+        assert_eq!(widths(&all, BLACK), [1.0], "{blue}");
+        assert_eq!(widths(&all, BLUE), [1.0], "{blue}");
+    }
 }

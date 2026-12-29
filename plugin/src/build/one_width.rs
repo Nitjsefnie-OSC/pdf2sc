@@ -53,6 +53,17 @@ fn told(why: Stop) -> Stop {
     Stop { about, ..why }
 }
 
+/// Lines that only their color made thinner than the edges (#188) are treated as those that `split` takes out: an edge can have
+/// the color of the sizes too, and then it is named.
+pub fn loosen(groups: &mut [Group]) {
+    let whole = groups.iter().filter(|g| !g.dash).map(|g| g.width);
+    let widest = whole.fold(0.0, f64::max);
+    let is_thinner = |g: &&mut Group| !g.dash && 0.0 < g.width && g.width < widest;
+    for group in groups.iter_mut().filter(is_thinner) {
+        group.width = LOOSE;
+    }
+}
+
 /// Whether all whole lines are equally wide and some of them belong to the sizes. The round line of a marked angle is taken out of
 /// them first: it runs from edge to edge. When a line of a size closes no shape, all that closes none is taken out too, and the
 /// dashed lines count as thinner than the edges.

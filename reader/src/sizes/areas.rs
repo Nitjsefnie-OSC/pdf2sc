@@ -11,6 +11,7 @@ use super::parts::in_parts;
 use super::pattern::patterns;
 use super::run::Run;
 use super::said::{Said, scale_of};
+use super::zones::zones;
 use crate::shapes::Point;
 
 patterns! {
@@ -132,7 +133,7 @@ fn why(
     i: usize,
     parts: &Parts,
     at: Point,
-    [scale, listed]: [bool; 2],
+    [scale, listed, zone]: [bool; 3],
 ) -> Option<Why> {
     let r = &runs[i];
     let digits = |more: &str| {
@@ -162,6 +163,9 @@ fn why(
         Why::Letter
     } else if short && in_hexagon(ground, r) {
         Why::Flag
+    } else if zone {
+        // Not before the circles: 1, 2, 3 in circles are the numbers of an inspection plan.
+        Why::Zone
     } else if r.text.len() <= 4 && digits(".") && (at_check(ground, r) || at_surface(ground, r)) {
         Why::Finish
     } else if (NOTE.is(&r.text) && WORD.is(&r.text) && !COUNTED.is(&r.text)) || r.size < 1.0 {
@@ -177,6 +181,7 @@ pub fn sheet_of(ground: &Ground, runs: &[Run]) -> Sheet {
     let parts = parts(runs, ground, turn);
     let stacked = stacked_scale(ground, runs);
     let listed = in_parts(runs);
+    let zoned = zones(runs);
     let mut found: Vec<(Said, Point, bool, bool)> = Vec::new();
     let mut others = Vec::new();
     for (i, r) in runs.iter().enumerate() {
@@ -196,7 +201,7 @@ pub fn sheet_of(ground: &Ground, runs: &[Run]) -> Sheet {
             i,
             &parts,
             at,
-            [is_scale, listed.contains(&i)],
+            [is_scale, listed.contains(&i), zoned.contains(&i)],
         ));
     }
     let sheet = Sheet {

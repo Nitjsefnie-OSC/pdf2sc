@@ -18,6 +18,7 @@ mod callouts;
 mod depth;
 mod doubt;
 mod drawn;
+mod ends;
 mod finish;
 mod further;
 mod gather;
@@ -76,6 +77,7 @@ mod unit_signs;
 mod unsaid;
 mod value;
 mod words;
+mod zones;
 
 pub use agree::Common;
 pub use areas::Why;

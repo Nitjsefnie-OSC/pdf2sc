@@ -223,7 +223,8 @@ pub fn read(page: &Page, chosen: Option<Unit>) -> Result<Sizes, Refusal> {
     let ground = ground;
     let mut sheet = sheet_of(&ground, &runs);
     let arrows = arrows_of(&ground);
-    if sheet.others.contains(&Some(Why::Table)) {
+    let boxed = |why: &Option<Why>| matches!(why, Some(Why::Table | Why::Zone));
+    if sheet.others.iter().any(boxed) {
         none::no_cells(&pairs_of(&ground, &arrows, &runs).pairs, &mut sheet);
     }
     let Named {

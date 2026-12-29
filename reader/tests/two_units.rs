@@ -1,0 +1,77 @@
+//! A sheet that gives each size in both units, one above the other, and names neither for the whole drawing (#201). Original code.
+
+mod common;
+
+use common::drawn::sizes_of;
+use common::{text, with};
+use pdf2sc_reader::sizes::{Doubt, Sizes, Unit};
+
+/// A dimension line with a gap, in which two texts stand above each other. 72 points are one inch.
+fn both([above, below]: [&str; 2], [x, y, long]: [f64; 3]) -> String {
+    let (end, half) = (x + long, x + long / 2.0);
+    let head = |tip: f64, way: f64| {
+        let foot = tip - 7.0 * way;
+        let (a, b) = (y + 1.2, y - 1.2);
+        format!("{tip} {y} m {foot} {a} l {foot} {b} l f\n")
+    };
+    let (from, to) = (half - 30.0, half + 30.0);
+    let mut out = format!("{x} {y} m {from} {y} l S\n{to} {y} m {end} {y} l S\n");
+    for at in [x, end] {
+        out += &format!("{at} {} m {at} {} l S\n", y - 25.0, y + 4.0);
+    }
+    out += &(head(x, -1.0) + &head(end, 1.0));
+    out + &text(above, half - 14.0, y - 2.0) + &text(below, half - 22.0, y - 14.0)
+}
+
+fn sheet(sizes: [[&str; 2]; 3]) -> Sizes {
+    let at = [
+        [60.0, 340.0, 144.0],
+        [300.0, 290.0, 216.0],
+        [60.0, 200.0, 180.0],
+    ];
+    let all = sizes.into_iter().zip(at).map(|(t, at)| both(t, at));
+    sizes_of(&with(&all.collect::<String>()))
+}
+
+const INCH: [[&str; 2]; 3] = [
+    ["2.00\"", "50.80 mm"],
+    ["3.00\"", "76.20 mm"],
+    ["2.50\"", "63.50 mm"],
+];
+
+#[test]
+fn the_size_above_is_taken_and_the_one_below_is_told() {
+    for (sizes, unit, value) in [
+        (INCH, Unit::Inch, 2.0),
+        (INCH.map(|[a, b]| [b, a]), Unit::Mm, 50.8),
+    ] {
+        let all = sheet(sizes);
+        assert_eq!((all.unit, all.sizes.len()), (Some(unit), 3), "{all:#?}");
+        let size = all.sizes.iter().find(|s| s.value == Some(value));
+        let size = size.unwrap_or_else(|| panic!("no {value}: {all:#?}"));
+        assert!(size.sure(), "{:?}", size.doubts);
+        assert!(size.told[0].contains(sizes[0][1]), "{:?}", size.told);
+    }
+}
+
+/// Two sizes that only stand close to each other stay two, and nothing says the unit then.
+#[test]
+fn two_sizes_that_differ_are_never_one() {
+    let all = sheet([
+        ["2.00\"", "60.00 mm"],
+        ["3.00\"", "90.00 mm"],
+        ["2.50\"", "70.00 mm"],
+    ]);
+    assert_eq!((all.unit, all.units.len()), (None, 2), "{all:#?}");
+}
+
+/// 2.0 in is 50.8 mm. 49.4 mm would be 1.94 in, which is 2.0 only when it is rounded: that one is asked about.
+#[test]
+fn a_rounded_size_is_asked_about() {
+    let [_, b, c] = INCH;
+    let all = sheet([["2.0 in", "49.4 mm"], b, c]);
+    let size = all.sizes.iter().find(|s| s.value == Some(2.0));
+    let doubts = size.map(|s| s.doubts.clone()).unwrap_or_default();
+    let rough = |d: &Doubt| matches!(d, Doubt::Rough(_));
+    assert!(doubts.iter().any(rough), "{all:#?}");
+}

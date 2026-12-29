@@ -10,6 +10,7 @@ use super::levels::split;
 use super::pattern::{Found, patterns};
 use super::run::{Run, over};
 use super::twice::may_count;
+use super::value;
 
 patterns! {
     PART = new(r"[.,](\d+)");
@@ -18,7 +19,8 @@ patterns! {
 /// How many digits the text of a size has behind its point.
 fn digits(item: &Item) -> i32 {
     let part = item.main.text.split(['.', ',']).nth(1);
-    part.map_or(0, |p| p.chars().count() as i32)
+    let digits = |p: &str| p.chars().take_while(char::is_ascii_digit).count();
+    part.map_or(0, |p| digits(p) as i32)
 }
 
 /// The most digits that a number of this run has behind its point.
@@ -45,13 +47,32 @@ fn is_same_tolerance(mm: &Item, inch: &Item) -> bool {
         })
 }
 
+/// Its number in the unit that stands at it. A size in the other unit than that of the drawing has no value of its own.
+fn number_of(i: &Item) -> Option<f64> {
+    let bare = |own: Unit| {
+        let text = i.main.text.trim_start_matches(['Ø', 'R']);
+        let ends = match own {
+            Unit::Mm => ["mm", "mm"],
+            Unit::Inch => ["in", "\""],
+        };
+        let number = ends.iter().find_map(|e| text.strip_suffix(e))?;
+        value::value(number.trim_end()).ok()
+    };
+    i.main.value.or_else(|| bare(i.main.unit?))
+}
+
 fn can_be_one(i: &Item) -> bool {
-    i.more.is_empty() && i.main.is_plain() && i.main.value.is_some_and(|v| v != 0.0)
+    i.more.is_empty() && i.main.is_plain() && number_of(i).is_some_and(|v| v != 0.0)
+}
+
+/// Does each of them name its own unit, `a` millimeters and `b` inches?
+fn both_named(a: &Item, b: &Item) -> bool {
+    (a.main.unit, b.main.unit) == (Some(Unit::Mm), Some(Unit::Inch))
 }
 
 /// Are these the same size, `a` in millimeters and `b` in inches? Then whether only its rounded inches say so.
 fn is_same(a: &Item, b: &Item, unit: Option<Unit>, ground: &Ground) -> Option<bool> {
-    let (mm, inch) = (a.main.value?, b.main.value?);
+    let (mm, inch) = (number_of(a)?, number_of(b)?);
     let (r, q) = (&a.run, &b.run);
     if (r.y - q.y).abs() > 2.0 * r.size || !r.same_way(q) || over(r, q) < 0.0 {
         return None;
@@ -59,7 +80,8 @@ fn is_same(a: &Item, b: &Item, unit: Option<Unit>, ground: &Ground) -> Option<bo
     // Square brackets say that it is a second unit: then only the last digit is rounded, .8 [.03].
     let bracket = [r, q].iter().any(|x| x.text.contains(['[', ']']));
     let miss = (mm / 25.4 - inch).abs();
-    if miss > 0.6 * 10_f64.powi(-digits(b)) || (unit.is_none() && !bracket) {
+    let named = both_named(a, b);
+    if miss > 0.6 * 10_f64.powi(-digits(b)) || (unit.is_none() && !bracket && !named) {
         return None;
     }
     let same_sort = a.main.sort == b.main.sort;
@@ -67,11 +89,11 @@ fn is_same(a: &Item, b: &Item, unit: Option<Unit>, ground: &Ground) -> Option<bo
         return None;
     }
     // A small size over its rounded inches, 0.8 over .03, is asked about; not when a dimension line goes between them.
-    let rough = !bracket && miss > 0.03 * inch;
+    let rough = !bracket && miss > if named { 0.01 } else { 0.03 } * inch;
     let (up, down) = if r.y > q.y { (r, q) } else { (q, r) };
     let may =
         unit == Some(Unit::Mm) && inch < 1.0 && digits(b) > digits(a) && digits(b) > 1 && same_sort;
-    (!rough || (may && !split(ground, up, down))).then_some(rough)
+    (!rough || named || (may && !split(ground, up, down))).then_some(rough)
 }
 
 /// The size that stays covers both, and says what only the other one says.
@@ -137,8 +159,12 @@ pub fn second_units(
             let Some(rough) = is_same(&items[i], &items[k], unit, ground) else {
                 continue;
             };
-            // Without a unit the number without brackets is the size, and the two together say its unit.
-            let bare = if items[k].run.text.starts_with('[') {
+            // Without a unit the number without brackets is the size, and the two together say its unit. When both name
+            // their units, the one above is.
+            let (r, q) = (&items[i].run, &items[k].run);
+            let in_brackets = |r: &Run| r.text.starts_with('[');
+            let above = both_named(&items[i], &items[k]) && !in_brackets(r) && r.y > q.y;
+            let bare = if in_brackets(q) || above {
                 Unit::Mm
             } else {
                 Unit::Inch

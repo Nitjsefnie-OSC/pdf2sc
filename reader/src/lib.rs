@@ -13,6 +13,7 @@ mod page;
 mod pen;
 #[cfg(feature = "picture")]
 pub mod picture;
+pub mod scan;
 pub mod shapes;
 mod sight;
 pub mod sizes;
@@ -62,6 +63,12 @@ pub enum Refusal {
     Empty,
     /// The lines and texts are there, but no size is looked for.
     Crowded,
+    /// A picture file that is damaged, or of a kind that is not read.
+    BadPicture,
+    /// With more pixels than are read.
+    LargePicture,
+    /// It is no drawing: no paper with lines on it.
+    Photo,
 }
 
 impl fmt::Display for Refusal {
@@ -89,6 +96,9 @@ impl fmt::Display for Refusal {
             }
             Self::Empty => "there are no lines on the page",
             Self::Crowded => "the page has so many lines on one place, or so much text, that its sizes cannot be found",
+            Self::BadPicture => "the picture is damaged, or a piece of it is missing. Save it again as PNG, and open that",
+            Self::LargePicture => "the picture has too many pixels. Make it smaller, to 4000 x 3000 at most, and open that",
+            Self::Photo => "it is no drawing with lines on plain paper, but a photo or a shaded picture. Take a picture of the drawing with its views and sizes",
         })
     }
 }

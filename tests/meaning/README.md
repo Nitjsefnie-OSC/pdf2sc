@@ -4,10 +4,10 @@ A table of texts, each with what it must mean ([#301](https://github.com/mkinney
 
 ## Add a row
 
-1. Open the file in `rows/` that fits: `sizes`, `holes`, `threads`, `tolerances`, `counts`, `general` (the whole sheet), `units`, `slips` (letters that a scan mixes up) or `none` (no size).
+1. Open the file in `rows/` that fits: `sizes`, `holes`, `threads`, `tolerances`, `counts`, `general` (the whole sheet), `units`, `slips` (letters that a scan mixes up) or `none` (no size). The files `std-*` hold what the drawing standards allow, see below.
 2. Write one line: `text | unit | what | means | answer | why`, for example `Ø.250 THRU | inch | size | dia .25 through | taken | a hole through the part`.
 3. **unit** of the sheet: `inch`, `mm` or `?` (not known).
-4. **what**: `size thread tolerance general count angle reference basic scale unit none`.
+4. **what**: `size thread tolerance general count angle reference basic scale unit none`, and the families that are no size: `finish hardness heat` (treatment and coating) `edge weld knurl stock` (material and bars) `torque weight view frame` (tolerance frames and datums). A size beside one of them, `40 // behind Ra 3.2`, belongs to the family too, and its means are those of the size.
 5. **means**: `-` nothing, `?` nobody can know, else the words in the table below. Two things in one text: ` + ` between them.
 6. **answer**: `taken` (a machinist reads it and does not ask), `marked` (the value is clear, but something needs a look, such as TYP), `asked` (a machinist would ask), `ignored` (no size).
 7. **why**: the reason or the source. Write what is right by a standard, a handbook or shop use, before you run the test. Never what the reader says today.
@@ -26,6 +26,12 @@ A table of texts, each with what it must mean ([#301](https://github.com/mkinney
 | `thread 1/4-20`, `chamfer .06 45` | a thread, a chamfer |
 | `places3 .005 -.005`, also `decimals`, `fractions`, `angles`, `all` | a general tolerance, and for which sizes |
 | `standard ISO2768-m`, `unit mm`, `scale 1:2` | what is said for the whole sheet |
+
+## What the standards allow
+
+`rows/std-*.txt` has the ways of `tests/charts/STANDARDS.md` ([#301](https://github.com/mkinney/pdf2sc/issues/301)) that the text says by itself ([#311](https://github.com/mkinney/pdf2sc/issues/311)). Above each group stands the way, with the name of its case in brackets, and in most groups a look-alike that means something else. Only lines, places or views tell the others: [no-text.md](no-text.md) lists them. All words and numbers are our own.
+
+A finish, a hardness or a torque is never a size, and never a tolerance of its neighbour. Behind the table the test prints how many texts that are no size would become one, with a mark, when a line of the drawing carries them. That is no fault here, and not good either.
 
 ## The other files
 

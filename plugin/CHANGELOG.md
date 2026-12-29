@@ -20,6 +20,7 @@ The part of a version is also the text of its release. Before a version is tagge
 - Uses a chamfer note such as `2 X 45°`, `C2` or `2 X 2` for the edges that are drawn that large. Other notes are still not built.
 - Cuts the chamfer around the mouth of a hole, when a section shows its two slanted edges and the view of the hole the second circle ([#201](https://github.com/mkinney/pdf2sc/issues/201)). A diameter that is measured beside its circle belongs to it, and a hole in a counterbore goes through when the section shows the walls of both from face to face.
 - Builds the bore of a turned part from dashed lines too, when an end view shows its circle.
+- Takes a circle in a somewhat thinner line than the outline as a hole, so it needs a size ([#201](https://github.com/mkinney/pdf2sc/issues/201)). Before, the part was built without it, and only the panel said so. A hole and a corner of the same radius are counted each for itself, and the two middle lines across a whole view are named and passed over.
 - Tells two diameters that are drawn almost alike apart by their extension lines.
 - Says when a diameter that you marked is drawn in another size than its number, and how wide it is drawn. On a small sheet, such as 1:5, the result said before that each view looks like the drawing.
 - Takes a count such as `5X` also over ribs and gaps together, and `3X` also at the tallest of three equal steps, when it fits all straight sides of the outline that are as long. It says so under "Assumed".

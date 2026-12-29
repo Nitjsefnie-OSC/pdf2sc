@@ -1,6 +1,6 @@
 //! Holes that a sheet draws in another width of line than the outline (#201): whole circles in the material of a view become
 //! edges of it, so that each one needs a size like every other hole. A thin circle stays what it is: named, and not built.
-//! Provenance: original code; plane geometry. The rule is docs/decisions/201-more-sheets-read.md.
+//! Provenance: original code; plane geometry. The rule is docs/decisions/201-drawn-holes.md.
 
 use super::Given;
 use super::frame::without_frame;

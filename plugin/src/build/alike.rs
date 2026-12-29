@@ -6,7 +6,7 @@
 use super::Given;
 use super::given::Sizes;
 use super::page::{Arc, P, View, dist, near};
-use super::unplaced::{equal, is_round, own};
+use super::unplaced::{EQUAL, equal, is_round, own};
 use crate::file::Kind;
 use std::f64::consts::{FRAC_PI_3, PI};
 
@@ -102,4 +102,12 @@ pub fn level(views: &mut [View], sizes: &Sizes) -> Vec<String> {
         ));
     }
     told
+}
+
+/// Whether a size at `own`, which counts for so many, can be the one of this equal round too. When there are exactly so many of
+/// its own kind, whole circles or arcs, it is for them only: a hole says nothing about a corner of the same radius (#201).
+pub fn can_be_for(view: &View, own: &Arc, count: u32, other: &Arc) -> bool {
+    let one_kind = own.whole() == other.whole() || dist(own.centre, other.centre) < 0.3;
+    near(own.radius, other.radius, EQUAL)
+        && (one_kind || equal(view, own, |_| true).len() != count as usize)
 }

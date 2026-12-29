@@ -1,10 +1,11 @@
 //! Which size each circle and arc of the views has: its own, or that of an equal one with a count.
 //! Provenance: original code, the same rules as tools/roundtrip/places.py of this repository.
 
+use super::alike::can_be_for;
 use super::bent::{inside, unsized_round};
 use super::page::{Arc, P, dist, near};
 use super::places::{Round, Solver};
-use super::unplaced::{EQUAL, can_be_for, own};
+use super::unplaced::{EQUAL, own};
 use super::{Given, Res, measured, stop};
 use crate::file::Kind;
 

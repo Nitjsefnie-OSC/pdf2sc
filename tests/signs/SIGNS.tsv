@@ -1,0 +1,139 @@
+name	family	means	unicode	written_as	looks_like	stands	standards	read_today	reader_must	source
+0	digit	the digit 0 of a size, a count, a thread or a tolerance	0	-	O, Q, D, 6, Ø	in a number	all	yes	understand	this repository, docs/reading.md
+1	digit	the digit 1 of a size, a count, a thread or a tolerance	1	-	I, l, 7, /, |	in a number	all	partly	understand	this repository, docs/reading.md
+2	digit	the digit 2 of a size, a count, a thread or a tolerance	2	-	Z, 7	in a number	all	yes	understand	this repository, docs/reading.md
+3	digit	the digit 3 of a size, a count, a thread or a tolerance	3	-	8, 5, B	in a number	all	yes	understand	this repository, docs/reading.md
+4	digit	the digit 4 of a size, a count, a thread or a tolerance	4	-	9, A	in a number	all	partly	understand	this repository, docs/reading.md
+5	digit	the digit 5 of a size, a count, a thread or a tolerance	5	-	S, 6, 3	in a number	all	partly	understand	this repository, docs/reading.md
+6	digit	the digit 6 of a size, a count, a thread or a tolerance	6	-	b, G, 0, 5, 8; 9 on its head	in a number	all	partly	understand	this repository, docs/reading.md
+7	digit	the digit 7 of a size, a count, a thread or a tolerance	7	-	1, T, Z	in a number	all	yes	understand	this repository, docs/reading.md
+8	digit	the digit 8 of a size, a count, a thread or a tolerance	8	-	B, 3, 6, 0	in a number	all	yes	understand	this repository, docs/reading.md
+9	digit	the digit 9 of a size, a count, a thread or a tolerance	9	-	g, q, 4; 6 on its head	in a number	all	partly	understand	this repository, docs/reading.md
+A	letter	a letter in words, in the name of a datum, a view or a section	A	-	4	in a word, before a number, in a frame	all	yes	understand	this repository, docs/reading.md
+B	letter	a letter in words, in the name of a datum, a view or a section	B	-	8, 3	in a word, before a number, in a frame	all	yes	understand	this repository, docs/reading.md
+C	letter	controlled radius, before R	C	-	G, (	in a word, before a number, in a frame	all	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 371
+D	letter	a letter in words such as DIA, DEEP	D	-	0, O	in a word, before a number, in a frame	all	yes	understand	this repository, docs/reading.md
+E	letter	a letter in words, in the name of a datum, a view or a section	E	-	F	in a word, before a number, in a frame	all	partly	understand	this repository, docs/reading.md
+F	letter	a letter in words, in the name of a datum, a view or a section	F	-	E, P	in a word, before a number, in a frame	all	partly	understand	this repository, docs/reading.md
+G	letter	a letter in words, in the name of a datum, a view or a section	G	-	6, C	in a word, before a number, in a frame	all	yes	understand	this repository, docs/reading.md
+H	letter	a fit, before a number	H	-	N, M	in a word, before a number, in a frame	all	partly	understand	this repository, docs/reading.md
+I	letter	a letter in words; no name of a datum	I	-	1, l, |	in a word, before a number, in a frame	all	partly	understand	this repository, web/page/scan-frames.js
+J	letter	a letter in words, in the name of a datum, a view or a section	J	-	U	in a word, before a number, in a frame	all	yes	understand	this repository, docs/reading.md
+K	letter	a letter in words, in the name of a datum, a view or a section	K	-	X, R	in a word, before a number, in a frame	all	partly	understand	this repository, docs/reading.md
+L	letter	a letter in words, in the name of a datum, a view or a section	L	-	1	in a word, before a number, in a frame	all	yes	understand	this repository, docs/reading.md
+M	letter	a metric thread before a number	M	-	W on its head, N	in a word, before a number, in a frame	all	partly	understand	this repository, docs/reading.md
+N	letter	a letter in words, in the name of a datum, a view or a section	N	-	H, M	in a word, before a number, in a frame	all	partly	understand	this repository, docs/reading.md
+O	letter	a letter in words; no name of a datum	O	-	0, Q	in a word, before a number, in a frame	all	yes	understand	this repository, web/page/scan-frames.js
+P	letter	a letter in words, in the name of a datum, a view or a section	P	-	F, R	in a word, before a number, in a frame	all	partly	understand	this repository, docs/reading.md
+Q	letter	a letter in words; no name of a datum	Q	-	O, 0, Ø	in a word, before a number, in a frame	all	partly	understand	this repository, web/page/scan-frames.js
+R	letter	radius before a number	R	-	K, A, P	in a word, before a number, in a frame	all	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 510
+S	letter	spherical, before Ø or R	S	-	5, 8	in a word, before a number, in a frame	all	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 513
+T	letter	a letter in words such as THRU, TYP	T	-	7, Y	in a word, before a number, in a frame	all	yes	understand	this repository, docs/reading.md
+U	letter	a letter in words, in the name of a datum, a view or a section	U	-	V, J, ⌴	in a word, before a number, in a frame	all	partly	understand	this repository, docs/reading.md
+V	letter	a letter in words, in the name of a datum, a view or a section	V	-	U, ⌵, a surface sign	in a word, before a number, in a frame	all	partly	understand	this repository, docs/reading.md
+W	letter	a letter in words, in the name of a datum, a view or a section	W	-	M on its head, V	in a word, before a number, in a frame	all	partly	understand	this repository, docs/reading.md
+X	letter	times: a count, or between two numbers	X	-	K, the times sign	in a word, before a number, in a frame	all	partly	understand	this repository, docs/reading.md
+Y	letter	a letter in words, in the name of a datum, a view or a section	Y	-	V, T	in a word, before a number, in a frame	all	yes	understand	this repository, docs/reading.md
+Z	letter	a letter in words, in the name of a datum, a view or a section	Z	-	2, 7	in a word, before a number, in a frame	all	partly	understand	this repository, docs/reading.md
+point	point and line	the decimal point; lost, the size is 10, 100 or 1000 times too large	.	-	a speck of dirt, comma	in a number	all	partly	understand	this repository, docs/reading.md
+comma	point and line	the decimal comma of metric sheets	,	-	point, 1, prime	in a number	all	partly	understand	this repository, docs/reading.md
+fraction-bar	point and line	a fraction of an inch: numerator over a level bar	-	½ ¼ ¾ ⅛ ⅜ ⅝ ⅞ as one letter	a tolerance above and below, minus	in a number	all	no	understand	this repository, docs/reading.md
+slanted-fraction-bar	point and line	a fraction of an inch with a slanted bar	/	⁄, ½ ¼ ¾ as one letter	1, 7, /	in a number	all	partly	understand	this repository, docs/reading.md
+prime	point and line	feet, or minutes of an angle	′	' ’ ‘	1, comma, °	after a number	all	no	understand	this repository, docs/reading.md; Unicode 16.0, U+2032 PRIME
+double-prime	point and line	inches, or seconds of an angle	″	" ” “ ''	11, °	after a number	all	no	understand	this repository, docs/reading.md; Unicode 16.0, U+2033 DOUBLE PRIME
+plus	point and line	the upper limit of a tolerance	+	-	±, t, 4	before a number	all	no	understand	this repository, docs/reading.md
+minus	point and line	the lower limit of a tolerance, or a dash	−	- ‐ ‑ ‒ –	a piece of a dashed line, fraction bar	before a number	all	partly	understand	this repository, docs/reading.md; reader/src/sizes/letters.rs
+number-sign	point and line	number: a drill or screw by its number	#	No.	H, ±	before a number	ASME	partly	understand	this repository, docs/reading.md
+diameter	size	diameter: the size goes across a round	⌀	Ø ø ∅ Φ φ ɸ %%c; the letter n of a symbol font	0 with a slash, Q, 6, ⌖	before a number	ASME, ISO	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 503; reader/src/sizes/letters.rs
+radius	size	radius of a bow or a corner	R	RAD, r	K, A, P, 12	before a number	ASME, ISO	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 510
+spherical-diameter	size	diameter of a ball	S⌀	SØ, SPHER DIA	50, 5Ø	before a number	ASME, ISO	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 513
+spherical-radius	size	radius of a ball	SR	SPHER R	5R, SK	before a number	ASME, ISO	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 515
+controlled-radius	size	radius of a fair curve without flats or steps	CR	-	OR, GR	before a number	ASME	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 371
+square	size	a square section: one size holds for both ways	□	SQ; a letter of a symbol font	0, D, a basic frame, a datum	before a number	ASME, ISO	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 385
+arc-length	size	the size runs along the bow, not across it	⌒	-	a bracket on its side, the profile sign, a leader	above a number	ASME, ISO	no	understand	STEP AP214 schema AP214E3_2010.exp, line 8682; NIST Fully-Toleranced Test Case 11, Rev B, view A (tests/public/nist-ring.pdf)
+slope	size	slope: rise over run	⌳	-	a weld fillet, ∠	before a number	ASME	no	understand	STEP AP214 schema AP214E3_2010.exp, line 8683; Unicode 16.0, U+2333 SLOPE
+conical-taper	size	taper of a cone: change of the diameter over the length	⌲	-	an arrow, ▷	before a number	ASME	no	understand	STEP AP214 schema AP214E3_2010.exp, line 8682; Unicode 16.0, U+2332 CONICAL TAPER
+counterbore	size	a wider flat-bottomed hole over a hole	⌴	CBORE, C'BORE; a letter of a symbol font	U, a square that is open	before a number	ASME	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 461; Introduction to Machining, WA Open ProfTech, chapter 3.5, figure 3.26 (tests/public/five-holes.png)
+spotface	size	a shallow flat seat around a hole	⌴ with SF	SF, SPOTFACE; ⌴ alone on older sheets	counterbore, U	before a number	ASME	no	understand	NIST STEP File Analyzer, sfa-data.tcl, line 466; that it is ⌴ with SF inside: NO SOURCE READ YET; to check in ASME Y14.5
+countersink	size	a cone at the mouth of a hole	⌵	CSK, C'SINK; a letter of a symbol font	V, a surface sign	before a number	ASME	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 463; Introduction to Machining, WA Open ProfTech, chapter 3.5, figure 3.26 (tests/public/five-holes.png)
+depth	size	how deep a hole, a counterbore or a thread is	↧	DEEP, DP; a letter of a symbol font	T, an arrow, ⌵ with a line over it	before a number	ASME	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 464; Introduction to Machining, WA Open ProfTech, chapter 3.5, figure 3.26 (tests/public/five-holes.png)
+times	size	how many times, or by	×	X x	K, a plus that leans, ⌵	after or between numbers	ASME, ISO	partly	understand	NIST STEP File Analyzer, sfa-dimtol.tcl, line 1499; this repository, docs/reading.md
+degree	size	degrees of an angle	°	º %%d, DEG	0, o, a speck	after a number	all	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 502; reader/src/sizes/letters.rs
+plus-minus	size	the same tolerance both ways	±	+/- +- %%p	+, 4, t, ⟂ with a dash	between numbers	all	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 508; reader/src/sizes/letters.rs
+plus-over-minus	size	upper limit over lower limit	-	+.1/-.2	a fraction, ±	after a number	all	no	understand	this repository, docs/reading.md
+reference-brackets	size	only for reference: not to be made or measured by	( )	REF	C and D, 1, a round corner	around a number	ASME, ISO	yes	understand	NIST STEP File Analyzer, sfa-dimtol.tcl, line 749; NIST Fully-Toleranced Test Case 11, Rev B, view A (tests/public/nist-ring.pdf)
+basic-frame	size	exact place or form: the tolerance stands in a frame elsewhere	□ around it	BSC, BASIC	a datum, a cell of a frame, a square	around a number	ASME, ISO	partly	understand	NIST STEP File Analyzer, sfa-dimtol.tcl, line 746; NIST additive manufacturing test artifact, drawing, page 2 (tests/public/nist-artifact-2.png)
+not-to-scale	size	the number holds, not the drawn length	a line under it	NTS	a dimension line, a fraction bar	under a number	ASME, ISO	partly	understand	NO SOURCE READ YET; to check in ASME Y14.5, ISO 129-1
+statistical	size	the tolerance follows from statistics	⟨ST⟩	<ST>	a hexagon with a note number	after a number	ASME	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 387
+between	size	holds from one point to the other	↔	-	a dimension line	between letters	ASME, ISO	no	understand	NIST STEP File Analyzer, sfa-data.tcl, line 367
+all-around	size	holds for the whole outline of the view	⌮	ALL AROUND	a hole at a leader, weld all around	at the bend of a leader	ASME, ISO	no	understand	NIST STEP File Analyzer, sfa-data.tcl, line 361; Unicode 16.0, U+232E ALL AROUND-PROFILE
+all-over	size	holds for all surfaces of the part	-	ALL OVER	concentricity, a stepped hole	at the bend of a leader	ASME, ISO	no	understand	NIST STEP File Analyzer, sfa-data.tcl, line 362
+origin	size	the end from which the size counts	⌱	-	a small hole at a line	at a line	ASME	no	understand	STEP AP214 schema AP214E3_2010.exp, line 8736; Unicode 16.0, U+2331 DIMENSION ORIGIN
+straightness	geometric characteristic	each line of the surface is straight	⏤	− —	minus, a dash of a line	in a frame	ASME, ISO	yes	understand	NIST STEP File Analyzer, sfa-data.tcl, line 516
+flatness	geometric characteristic	the surface is flat	⏥	▱	a square that leans, D	in a frame	ASME, ISO	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 504
+circularity	geometric characteristic	each cut is round	○	◯	0, O, a hole	in a frame	ASME, ISO	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 511
+cylindricity	geometric characteristic	the whole cylinder is true	⌭	-	⌖, %, Ø between two strokes	in a frame	ASME, ISO	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 501
+line-profile	geometric characteristic	the form of each line of a surface	⌒	-	arc length, a bracket on its side	in a frame	ASME, ISO	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 505
+surface-profile	geometric characteristic	the form of a surface	⌓	-	D on its side, line profile	in a frame	ASME, ISO	yes	understand	NIST STEP File Analyzer, sfa-data.tcl, line 518
+angularity	geometric characteristic	a surface at this angle to a datum	∠	-	L, <, slope	in a frame	ASME, ISO	yes	understand	NIST STEP File Analyzer, sfa-data.tcl, line 495
+perpendicularity	geometric characteristic	square to a datum	⟂	⊥	T on its head, 1 with a foot	in a frame	ASME, ISO	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 507
+parallelism	geometric characteristic	parallel to a datum	∥	// ⫽	11, //	in a frame	ASME, ISO	yes	understand	NIST STEP File Analyzer, sfa-data.tcl, line 506
+position	geometric characteristic	how far from its exact place a hole may lie	⌖	⊕	Ø, a centre mark in a circle	in a frame	ASME, ISO	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 509
+concentricity	geometric characteristic	on the same axis as a datum	◎	⌾	O, 0, all over, projection circles	in a frame	ASME, ISO (not in ASME Y14.5-2018: NIST sfa-geotol.tcl, line 350)	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 499
+symmetry	geometric characteristic	in the middle of a datum	⌯	-	=, a pile of dashes	in a frame	ASME, ISO (not in ASME Y14.5-2018: NIST sfa-geotol.tcl, line 350)	yes	understand	NIST STEP File Analyzer, sfa-data.tcl, line 519
+circular-runout	geometric characteristic	how much each cut wobbles when it turns	↗	-	a leader arrow, /	in a frame	ASME, ISO	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 497
+total-runout	geometric characteristic	how much the whole surface wobbles when it turns	⌰	-	two arrows, //	in a frame	ASME, ISO	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 521
+old-symmetry	geometric characteristic	in the middle of a datum, on sheets of before	-	-	not known	in a frame	ASA, before ANSI Y14.5	not tried	understand	NO SOURCE READ YET; to check in MIL-STD-8, USASI Y14.5-1966. Not drawn: its form would be a guess
+old-position	geometric characteristic	true position, on sheets of before	-	TP, TRUE POSITION	not known	in a frame	ASA, before ANSI Y14.5	not tried	understand	NO SOURCE READ YET; to check in MIL-STD-8, USASI Y14.5-1966. Not drawn: its form would be a guess
+circled-M	letter in a circle or a frame	holds at maximum material	Ⓜ	(M)	a balloon with M, W on its head, N in a circle	after a number, in a frame	ASME, ISO	no	understand	NIST STEP File Analyzer, sfa-data.tcl, line 413
+circled-L	letter in a circle or a frame	holds at least material	Ⓛ	(L)	a balloon with L, 1 in a circle	after a number, in a frame	ASME, ISO	no	understand	NIST STEP File Analyzer, sfa-data.tcl, line 410
+circled-S	letter in a circle or a frame	holds at each size	Ⓢ	(S)	a balloon with S, 5, 8 in a circle	after a number, in a frame	ASME before 1994 (standard not checked)	no	understand	NIST STEP File Analyzer, sfa-data.tcl, line 471
+circled-P	letter in a circle or a frame	the zone stands out of the part	Ⓟ	(P)	a balloon with P, F, R in a circle	after a number, in a frame	ASME, ISO	no	understand	NIST STEP File Analyzer, sfa-data.tcl, line 382
+circled-F	letter in a circle or a frame	holds while the part is free	Ⓕ	(F)	a balloon with F, E, P in a circle	after a number, in a frame	ASME, ISO	no	understand	NIST STEP File Analyzer, sfa-data.tcl, line 408
+circled-T	letter in a circle or a frame	the plane that touches the surface	Ⓣ	(T)	a balloon with T, 7, Y in a circle	after a number, in a frame	ASME, ISO	no	understand	NIST STEP File Analyzer, sfa-data.tcl, line 435
+circled-U	letter in a circle or a frame	a zone that is not evenly divided	Ⓤ	(U)	a balloon with U, V, J, ⌴ in a circle	after a number, in a frame	ASME	no	understand	NIST STEP File Analyzer, sfa-data.tcl, line 389
+circled-E	letter in a circle or a frame	the envelope: form and size together	Ⓔ	(E)	a balloon with E, F in a circle	after a number, in a frame	ISO	no	understand	NIST STEP File Analyzer, sfa-data.tcl, line 356
+common-zone	letter in a circle or a frame	one zone for several surfaces	CZ	-	C2, 02	after a number, in a frame	ISO	partly	understand	NIST STEP File Analyzer, sfa-data.tcl, line 403
+datum-triangle	letter in a circle or a frame	this surface is the datum with the letter in the box	-	-	an arrow, a weld, a basic frame	at a line	ASME, ISO	yes	no size	NIST Fully-Toleranced Test Case 11, Rev B, view A and B (tests/public/nist-ring.pdf)
+old-datum	letter in a circle or a frame	the same on older sheets: the letter between two dashes in a box	-	-A-	a basic frame, a minus	at a line, alone	ASME before 1994 (standard not checked)	yes	no size	NO SOURCE READ YET; to check in ANSI Y14.5M-1982
+datum-target	letter in a circle or a frame	a point, line or area of the part that lies on the datum	-	-	a balloon, a fraction	alone, at a leader	ASME, ISO	yes	no size	STEP AP214 schema AP214E3_2010.exp, line 8692; NIST STEP File Analyzer User Guide, NIST AMS 200-12, figure 27, page 25; the form with a level line: NO SOURCE READ YET; to check in ASME Y14.5
+surface-any	surface	how smooth a surface has to be; the number at it is no size	√	a letter of a symbol font	V, √, ⌵, a check mark	at a line	all	partly	no size	Blueprint Reading and Sketching, US Navy, NAVEDTRA 12014, May 1994, figure 4-19, page 4-7 (tests/public/navy-shank.png)
+surface-cut	surface	the same, with material taken away	-	a letter of a symbol font	V, ⌵, ∇	at a line	ASME, ISO	partly	no size	NO SOURCE READ YET; to check in ASME Y14.36, ISO 21920-1 (before: ISO 1302)
+surface-as-is	surface	the same, no material may be taken away	-	a letter of a symbol font	V, Ø, 6	at a line	ASME, ISO	partly	no size	NO SOURCE READ YET; to check in ASME Y14.36, ISO 21920-1 (before: ISO 1302)
+lay-parallel	surface	the marks of the tool run along the line, sign =	-	-	=	at a line	ASME, ISO	partly	no size	NO SOURCE READ YET; to check in ASME Y14.36, ISO 21920-1 (before: ISO 1302)
+lay-across	surface	they run across it, sign ⟂	-	-	⟂	at a line	ASME, ISO	partly	no size	NO SOURCE READ YET; to check in ASME Y14.36, ISO 21920-1 (before: ISO 1302)
+lay-crossed	surface	they cross, sign X	-	-	X	at a line	ASME, ISO	yes	no size	NO SOURCE READ YET; to check in ASME Y14.36, ISO 21920-1 (before: ISO 1302)
+lay-many-ways	surface	they run in many ways, sign M	-	-	M	at a line	ASME, ISO	yes	no size	NO SOURCE READ YET; to check in ASME Y14.36, ISO 21920-1 (before: ISO 1302)
+lay-circles	surface	they are circles, sign C	-	-	C	at a line	ASME, ISO	yes	no size	NO SOURCE READ YET; to check in ASME Y14.36, ISO 21920-1 (before: ISO 1302)
+lay-rays	surface	they run out from the middle, sign R	-	-	R, a radius	at a line	ASME, ISO	yes	no size	NO SOURCE READ YET; to check in ASME Y14.36, ISO 21920-1 (before: ISO 1302)
+lay-grains	surface	no lines but grains, sign P	-	-	P	at a line	ASME, ISO	yes	no size	NO SOURCE READ YET; to check in ASME Y14.36, ISO 21920-1 (before: ISO 1302)
+old-finish-f	surface	this surface is machined, on old sheets	ƒ	f	f, 7, t, S	across a line	old US sheets	partly	no size	NO SOURCE READ YET; to check in an old edition of Blueprint Reading and Sketching
+old-triangle	surface	how smooth, on old sheets: one to four triangles	▽	∇, ▽▽	A on its head, ⌵, a datum	at a line	DIN and JIS, old	partly	no size	Unicode 16.0, U+25BD WHITE DOWN-POINTING TRIANGLE; its meaning: NO SOURCE READ YET; to check in DIN 3141, old JIS B 0601
+weld-fillet	welding	weld: a bead in a corner	-	-	a triangle, a slope	at a reference line	ASME (AWS), ISO: differ	partly	no size	NO SOURCE READ YET; to check in AWS A2.4, ISO 2553
+weld-square	welding	weld: a gap between two square edges	-	-	11, ∥	at a reference line	ASME (AWS), ISO: differ	yes	no size	NO SOURCE READ YET; to check in AWS A2.4, ISO 2553
+weld-V	welding	weld: both edges slanted	-	-	V, ⌵	at a reference line	ASME (AWS), ISO: differ	yes	no size	NO SOURCE READ YET; to check in AWS A2.4, ISO 2553
+weld-bevel	welding	weld: one edge slanted	-	-	K, 1/	at a reference line	ASME (AWS), ISO: differ	yes	no size	NO SOURCE READ YET; to check in AWS A2.4, ISO 2553
+weld-U	welding	weld: both edges hollowed	-	-	U, Y	at a reference line	ASME (AWS), ISO: differ	yes	no size	NO SOURCE READ YET; to check in AWS A2.4, ISO 2553
+weld-J	welding	weld: one edge hollowed	-	-	J, P	at a reference line	ASME (AWS), ISO: differ	yes	no size	NO SOURCE READ YET; to check in AWS A2.4, ISO 2553
+weld-flare-V	welding	weld: between two rounds	-	-	)(	at a reference line	ASME (AWS), ISO: differ	yes	no size	NO SOURCE READ YET; to check in AWS A2.4, ISO 2553
+weld-flare-bevel	welding	weld: between a round and a flat	-	-	1C, K	at a reference line	ASME (AWS), ISO: differ	yes	no size	NO SOURCE READ YET; to check in AWS A2.4, ISO 2553
+weld-plug	welding	weld: a filled hole or slot	-	-	⌴ on its head, a box	at a reference line	ASME (AWS), ISO: differ	yes	no size	NO SOURCE READ YET; to check in AWS A2.4, ISO 2553
+weld-spot	welding	weld: a spot	-	-	0, a hole	at a reference line	ASME (AWS), ISO: differ	yes	no size	NO SOURCE READ YET; to check in AWS A2.4, ISO 2553
+weld-seam	welding	weld: a row of spots	-	-	0 with two lines, ⌖	at a reference line	ASME (AWS), ISO: differ	yes	no size	NO SOURCE READ YET; to check in AWS A2.4, ISO 2553
+weld-field-flag	welding	weld: welded where it is set up	-	-	a flag, P	at a reference line	ASME (AWS), ISO: differ	yes	no size	NO SOURCE READ YET; to check in AWS A2.4, ISO 2553
+weld-all-around	welding	weld: all around the joint	-	-	a hole at a leader, all around	at a reference line	ASME (AWS), ISO: differ	yes	no size	NO SOURCE READ YET; to check in AWS A2.4, ISO 2553
+weld-tail	welding	weld: a note about the way of welding	-	-	<, an arrow	at a reference line	ASME (AWS), ISO: differ	yes	no size	NO SOURCE READ YET; to check in AWS A2.4, ISO 2553
+thread-outside	thread, projection and marks	an outside thread, drawn: two thin lines, or strokes in turn	-	-	a hidden edge, a step	on the part	ASME, ISO: differ	no	understand	NO SOURCE READ YET; to check in ASME Y14.6, ISO 6410-1
+thread-inside	thread, projection and marks	an inside thread, drawn: a circle and three quarters of a wider one	-	-	a counterbore, a stepped hole	on the part	ASME, ISO: differ	no	understand	NO SOURCE READ YET; to check in ASME Y14.6, ISO 6410-1; a dashed wider circle: Introduction to Machining, WA Open ProfTech, chapter 3.5, figure 3.26 (tests/public/five-holes.png)
+thread-text	thread, projection and marks	a thread as text: M6X1, 1/4-20 UNC	-	M6 × 1, 1/4-20	a size, a fraction, a range	alone, at a leader	ASME, ISO	partly	understand	this repository, docs/reading.md
+first-angle	thread, projection and marks	the view from the left stands on the right	-	FIRST ANGLE, 1ST ANGLE	a turned part with a hole, third angle	in the title block	ISO	partly	understand	this repository, reader/src/sizes/symbol.rs
+third-angle	thread, projection and marks	the view from the left stands on the left	-	THIRD ANGLE, 3RD ANGLE	a turned part with a hole, first angle	in the title block	ASME, ISO	partly	understand	this repository, reader/src/sizes/symbol.rs
+centre-line	thread, projection and marks	the middle of the part	℄	CL	C with a 1, G, E	at a line	ASME	partly	no size	Unicode 16.0, U+2104 CENTRE LINE SYMBOL
+revision-triangle	thread, projection and marks	changed here: see the list of changes	△ with a number	-	a 4, a datum, a weld	alone, beside a number	company habit	partly	no size	this repository, tests/sheets/README.md (kinds of small symbols)
+balloon	thread, projection and marks	the number of a part in the list of parts	①	(1)	a hole, a circled letter, 0	at a leader	ASME, ISO	yes	no size	Introduction to Machining, WA Open ProfTech, chapter 3.5, figure 3.26 (tests/public/five-holes.png)
+section-arrows	thread, projection and marks	cut here, seen this way	-	SECTION A-A	a dimension arrow, 4	at the end of a line	ASME, ISO	yes	no size	Introduction to Machining, WA Open ProfTech, chapter 3.5, figure 3.26 (tests/public/five-holes.png)
+detail-circle	thread, projection and marks	this place is shown larger elsewhere	-	DETAIL A	a hole, a balloon	on the part	ASME, ISO	yes	no size	NO SOURCE READ YET; to check in ASME Y14.3, ISO 128-3
+break-line	thread, projection and marks	a piece is left out: the part is longer than drawn	-	-	a wave of the outline, a resistor	across the part	ASME, ISO	no	understand	NO SOURCE READ YET; to check in ASME Y14.2, ISO 128-2
+north-arrow	thread, projection and marks	where north is, on plans	-	N	a section arrow, 4	alone	building plans	partly	no size	NO SOURCE READ YET; to check in a standard for building plans
+grain-arrow	thread, projection and marks	the way of the grain or of rolling	↔	GRAIN	a dimension line, between	on the part	company habit	yes	no size	NO SOURCE READ YET; to check in ASME Y14.5 or a mill's own rules
+other-trades	thread, projection and marks	electrical and hydraulic signs: no size	-	-	a break line, a hole	alone	other trades	yes	no size	NO SOURCE READ YET; to check in IEEE 315, ISO 1219-1

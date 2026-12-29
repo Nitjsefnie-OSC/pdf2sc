@@ -1,0 +1,99 @@
+# One picture, one sign, one answer
+
+Unit tests for the first skill of the reader: to know a single letter or sign ([#301](https://github.com/mkinney/pdf2sc/issues/301)).
+
+![All signs, each once by hand](overview.png)
+
+- **[SIGNS.tsv](SIGNS.tsv)** is the list: 138 signs that stand on drawings. A spreadsheet program opens it.
+- **By hand:** 136 of them are written from strokes, each in 4 to 6 ways, with 18 troubles. No font has a part in it.
+- **In fonts:** the same signs in 15 open fonts and in 3 faces of single strokes. [FONTS.md](FONTS.md) names them.
+
+All of it is made up. Nothing is traced or copied from a drawing, a standard or a font.
+
+## Commands
+
+The reader has to be built first:
+
+```sh
+sh web/build.sh target/web-page
+cargo build --locked --release --package pdf2sc-reader --example sizes
+```
+
+```sh
+python3 tests/signs/test_signs.py                                                   # the list, the hand and the judge, without a reader
+python3 tests/signs/run.py target/web-page target/release/examples/sizes            # the small set: 1024 cases, about 5 s
+python3 tests/signs/run.py target/web-page target/release/examples/sizes --large    # all: 58167 cases, about 4 minutes
+python3 tests/signs/run.py target/web-page target/release/examples/sizes --large --only depth   # one sign, case by case
+python3 tests/signs/hand.py depth                                                   # target/signs/depth.png: look at one sign
+python3 tests/signs/sheets.py                                                       # the three books to look at, in target/signs
+```
+
+Python and Node are needed, nothing else. The first run downloads the fonts, 4 MB at most for each. Pictures are made when the tests run and are not kept.
+
+**The tests are not in the CI yet.** These steps would go into `ci.yml`, in the job `open` after the page and the example `sizes` are built, and the last one with `--large` into a workflow that runs once a day:
+
+```yaml
+- run: python3 tests/signs/test_signs.py
+- run: python3 tests/signs/run.py "$RUNNER_TEMP/page" target/release/examples/sizes
+```
+
+## The doors
+
+Each door asks the reader in the way that it really meets a sign.
+
+| Door | What goes in | Who reads it |
+|---|---|---|
+| `letters` | a picture of one sign | the letter reader of scans: `readRow` in [scan-letters.js](../../web/page/scan-letters.js) |
+| `words` | a picture of a sign with its number: Ø.250, R.06, 45°, ±.005, 2X | the same |
+| `symbol` | a picture, as in the first cell of a tolerance frame | `symbolLike` in [symbols.js](../../web/page/symbols.js), after thinning |
+| `strokes` | the same as strokes | `symbolLike` |
+| `beside` | a PDF: a number as text, and the sign beside it as strokes | the shape reader in Rust: [sign.rs](../../reader/src/sizes/sign.rs) |
+| `filled` | the same, the sign as a filled shape | the same |
+
+**What cannot read a single sign at all today**
+
+- The Rust reader has no way in for a sign alone. It looks for signs only beside a number that is text.
+- Nothing in Rust on `main` reads letters or digits that are drawn as strokes, nor signs that are filled shapes. Pull requests #261 and #272 are about parts of this and were open on 2026-12-29.
+- The letter reader of scans gives nothing for a row without a letter or a digit. So a Ø, ±, ° or a point alone is never read; the door `words` shows them with a number.
+- No door here tries the signs that need a whole sheet: the projection signs, balloons, drawn threads, break lines. Here they only show whether they are taken for letters.
+
+**What the tests give the reader:** the height of the letters, because one sign alone cannot tell it. The learning of the text recognition is switched off, so that no picture changes the answer to the next one.
+
+## The answers
+
+- **right:** the sign, without a mark.
+- **unsure:** a question, a mark, or a sign that cannot be read. In a picture that no person can read this is the right answer; [answers.py](answers.py) lists those, after a look at each sign at 8 pixels and too thick.
+- **not read:** nothing comes out.
+- **WRONG:** another sign without a mark. A sign beside a number that is lost in silence is WRONG too: SØ25 is not 25.
+
+O and 0, 1 and I, 2 and Z, 5 and S count as the same when they stand alone, and on their side also 6 and 9, M and W, N and Z, H and I, C and U. With a number they do not. A sign that is no size has to stay one: WRONG is only when a digit, Ø, R, ± or ° comes out.
+
+A page may ask about any size from a scan, however clear its letters are. So WRONG here means that the letters came without a mark, not that a part is built from them.
+
+## What is known
+
+[known.json](known.json) is for the small set, [known-large.json](known-large.json) for all. Each row counts the answers of one sign at one door as right, unsure, not read, WRONG, and names the reason. A sign without a row is right each time. The test is red when a count changes, **also when it gets better:** then run with `--write` and look at what changed.
+
+`--large --write` also fills the column `read_today` of the list, from the easy cases: written with care or clean, level, 2 mm or higher. **yes:** at least 8 of 10 are right at each door that was tried, and at most 1 of 20 is WRONG. **partly:** at least 2 of 10 at some door. The two projection signs are "partly" by hand: `symbol.rs` knows them on a whole sheet.
+
+## The sources of the list
+
+38 rows say **NO SOURCE READ YET** and name the standard to check. Welding, lay signs and drawn threads are among them. Their forms are common practice as we know it and may differ from the standard. Two old signs, for symmetry and true position, are listed and not drawn: their form would be a guess.
+
+| In the column `source` | What it is |
+|---|---|
+| NIST STEP File Analyzer | [usnistgov/SFA](https://github.com/usnistgov/SFA), files of commit `67d4a82`, a work of the US government |
+| STEP AP214 schema | [stepcode/stepcode](https://github.com/stepcode/stepcode), commit `24783b4` |
+| Unicode 16.0 | the names of the characters |
+| tests/public | drawings of this repository; [tests/README.md](../README.md) has the source of each |
+
+## The files
+
+| File | What it does |
+|---|---|
+| [letters.txt](letters.txt), [sizes.txt](sizes.txt), [marks.txt](marks.txt) | the strokes of each sign; the head of the first one says how to read them |
+| [signs.py](signs.py), [hand.py](hand.py), [paint.py](paint.py) | the list; the hand, its pens and troubles; the picture |
+| [fonts.py](fonts.py), [faces.py](faces.py) | the fonts; each sign in each font |
+| [cases.py](cases.py), [by_page.mjs](by_page.mjs), [by_shape.py](by_shape.py) | which cases there are; the doors to the two readers |
+| [answers.py](answers.py), [tables.py](tables.py), [run.py](run.py) | the judge; the tables and reasons; the run |
+| [sheets.py](sheets.py), [test_signs.py](test_signs.py) | the books to look at; the checks of all this |

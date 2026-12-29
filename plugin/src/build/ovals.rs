@@ -6,7 +6,7 @@
 use super::heaps::Heap;
 use super::page::{Arc, Line, P, bounds, circle, dist};
 use std::collections::HashMap;
-use std::f64::consts::PI;
+use std::f64::consts::{PI, TAU};
 
 /// Points: two ends of a curve's steps are one place.
 const JOINT: f64 = 0.1;
@@ -24,6 +24,8 @@ const WORK: usize = 500_000;
 
 /// Of an ellipse that is not whole so much is seen, in radians: a little less than a quarter.
 const SEEN: f64 = 1.5;
+/// So many steps it has at least. Four corners of a plate can lie on one round when they are stretched, by chance.
+const FAR_STEPS: usize = 6;
 /// Points: a smaller curve fits a circle and an ellipse alike.
 const LEAST: f64 = 5.0;
 
@@ -51,14 +53,15 @@ fn goes_on_behind(steps: &mut Steps, (middle, (flat, turn)): &(P, Oval)) -> bool
         let (x, y) = (p[0] - middle[0], p[1] - middle[1]);
         [x * c + y * s, (y * c - x * s) / flat]
     };
-    // How far around it these places go, when they lie on one round.
-    let round = |all: &[P]| -> Option<(P, f64, f64)> {
+    // How far around it these places go, when they lie on one round, and the longest step of it.
+    let round = |all: &[P]| -> Option<(P, f64, f64, f64)> {
         let (first, last) = (*all.first()?, *all.last()?);
         let (at, r) = circle(&[first, all[all.len() / 2], last])?;
         let slack = BESIDE.0 + BESIDE.1 * r;
         let on = all.iter().all(|p| (dist(*p, at) - r).abs() < slack);
         let around = |w: &[P]| 2.0 * (dist(w[0], w[1]) / (2.0 * r)).min(1.0).asin();
-        on.then(|| (at, r, all.windows(2).map(around).sum()))
+        let each = || all.windows(2).map(around);
+        on.then(|| (at, r, each().sum(), each().fold(0.0, f64::max)))
     };
     for i in 0..steps.all.len() {
         let (a, mut at) = steps.all[i];
@@ -82,10 +85,13 @@ fn goes_on_behind(steps: &mut Steps, (middle, (flat, turn)): &(P, Oval)) -> bool
             plane.push(stretched(far));
             at = far;
         }
-        let Some((other, r, seen)) = round(&plane) else {
+        let Some((other, r, seen, longest)) = round(&plane) else {
             continue;
         };
-        if seen > SEEN
+        // As fine as a whole one: straight edges between a few corners are no curve.
+        let is_curve = way.len() >= FAR_STEPS && longest <= TAU / STEPS as f64;
+        if is_curve
+            && seen > SEEN
             && r * flat > LEAST
             && other[0].hypot(other[1]) > 1.0
             && round(&paper).is_none()

@@ -130,6 +130,35 @@ fn an_oval_with_a_round_that_is_no_far_end_is_no_picture() {
     }
 }
 
+/// The corners of the plate lie on one round when it is stretched as the oval hole in it, and there on no curve.
+#[test]
+fn a_plate_with_an_oval_hole_is_no_picture() {
+    let edges = |all: &[P]| -> Vec<[f64; 4]> {
+        let next = all.iter().cycle().skip(1);
+        let edge = |(p, q): (&P, &P)| [p[0], p[1], q[0], q[1]];
+        all.iter().zip(next).map(edge).collect()
+    };
+    let at = |x: f64, y: f64| [NEAR[0] + x, NEAR[1] + y];
+    let kite = [at(-40.0, 0.0), at(0.0, 36.0), at(90.0, 0.0), at(0.0, -36.0)];
+    // Seven corners on the same round, more than half around it: enough of them, but too far apart for a curve.
+    let on = |t: f64| at(25.0 + 65.0 * t.cos(), 39.0 * t.sin());
+    let many: Vec<P> = (0..8).map(|i| on(f64::from(i) * 0.75 + 0.3)).collect();
+    // Three short edges on it, and the others not: too few for a curve.
+    let few = [
+        on(0.0),
+        on(0.51),
+        on(1.02),
+        on(1.53),
+        at(-60.0, 45.0),
+        at(-50.0, -30.0),
+    ];
+    for corners in [&kite[..], &many, &few] {
+        let mut all = curve(NEAR, [20.0, 12.0], 0.0, [0.0, TAU]);
+        all.extend(edges(corners));
+        is_asked(&with(all));
+    }
+}
+
 #[test]
 fn a_size_at_the_picture_keeps_it() {
     let mut d = with(aslant());
@@ -169,6 +198,23 @@ fn a_small_view_is_not_lost() {
     d.solid.extend(box_of(100.0, 200.0, 220.0, 202.0));
     d.sizes.push(across(60.0, 100.0, 220.0, 230.0));
     d.sizes.push(down(1.0, 200.0, 202.0, 80.0));
+    d.arcs.push([400.0, 500.0, 1.0, 0.0, TAU]);
+    is_asked_about(&d);
+    // The same wire with a bend: its view is much wider and higher than the wire is thick.
+    let mut d = Drawing::new();
+    let corners = [
+        [100.0, 200.0],
+        [220.0, 200.0],
+        [220.0, 280.0],
+        [218.0, 280.0],
+        [218.0, 202.0],
+        [100.0, 202.0],
+    ];
+    let next = corners.iter().cycle().skip(1);
+    let edges = corners.iter().zip(next);
+    d.solid.extend(edges.map(|(p, q)| [p[0], p[1], q[0], q[1]]));
+    d.sizes.push(across(60.0, 100.0, 220.0, 310.0));
+    d.sizes.push(down(40.0, 200.0, 280.0, 250.0));
     d.arcs.push([400.0, 500.0, 1.0, 0.0, TAU]);
     is_asked_about(&d);
     // The mark of the sheet, when a size is at it.

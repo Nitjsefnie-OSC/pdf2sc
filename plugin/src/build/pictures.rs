@@ -66,7 +66,7 @@ fn without_a_size(mut these: Vec<usize>, shapes: &[Heap], sizes: &[Given]) -> Ve
 
 /// The shapes, by their numbers from 0, that are too small to be a view: a dot of ink, or what is left of a shaded picture. The end of
 /// a thin pin is as wide as the pin is from its side, so a shape that is as wide or as high as a side of a larger one is none of them.
-/// Neither is one in line with a view, or with a size at it.
+/// Neither is one in line with a view, or with a size at it, or a circle: a bent wire is much wider than its round end.
 pub fn specks(shapes: &[Heap], sizes: &[Given]) -> Vec<usize> {
     let most = shapes.iter().map(Heap::size).fold(0.0, f64::max);
     let sides = |h: &Heap| [0, 1].map(|k| h.bounds[k + 2] - h.bounds[k]);
@@ -77,7 +77,8 @@ pub fn specks(shapes: &[Heap], sizes: &[Given]) -> Vec<usize> {
             line_up(&o.bounds, &h.bounds) || sides(h).iter().any(same)
         };
         let mut large = shapes.iter().filter(|o| o.is_large());
-        h.size() < SPECK && h.size() * TIMES < most && !large.any(fits)
+        let is_round = h.arcs.iter().any(Arc::whole);
+        h.size() < SPECK && h.size() * TIMES < most && !is_round && !large.any(fits)
     };
     let all = (0..shapes.len()).filter(is_speck).collect();
     without_a_size(all, shapes, sizes)

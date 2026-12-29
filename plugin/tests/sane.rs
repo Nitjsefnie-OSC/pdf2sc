@@ -15,17 +15,22 @@ const DEEP: usize = 5;
 
 /// Three steps with a total, seen from the front and from above, 3 points for a mm.
 fn steps(wide: [f64; 3], total: f64) -> Value {
+    drawn(wide, wide, total)
+}
+
+/// The same with other lengths on the paper than the numbers say, in mm. The last one goes to the end.
+fn drawn(wide: [f64; 3], lines: [f64; 3], total: f64) -> Value {
     let (x, y, high) = (100.0, 450.0, [12.0, 26.0, 45.0]);
     let by = 300.0 / total;
     let mut d = Drawing::new();
     d.solid.extend(box_of(x, 200.0, x + 300.0, 248.0));
     let mut outline = vec![[x, y]];
     let mut from = x;
-    for (i, mm) in wide.into_iter().enumerate() {
+    for (i, mm) in lines.into_iter().enumerate() {
         let to = if i == 2 { x + 300.0 } else { from + by * mm };
         let up = y - by * high[i];
         outline.extend([[from, up], [to, up]]);
-        d.sizes.push(across(mm, from, to, 480.0));
+        d.sizes.push(across(wide[i], from, to, 480.0));
         if i > 0 {
             d.solid.push([from, 200.0, from, 248.0]);
         }
@@ -126,9 +131,8 @@ fn one_of_the_last_decimal_for_each_member_is_rounding() {
 
 #[test]
 fn what_no_rounding_explains_is_still_a_question() {
-    // Whole numbers are exact, and more than one of the last decimal for each member is no rounding.
+    // More than one of the last decimal for each member is no rounding.
     for wide in [
-        [33.0, 33.0, 33.0],
         [33.5, 33.5, 33.4],
         [33.31, 33.32, 33.33],
         [50.0, 30.0, 20.4],
@@ -136,6 +140,61 @@ fn what_no_rounding_explains_is_still_a_question() {
         let why = plan(&file(steps(wide, 100.0))).err().expect("no part");
         assert!(why.rule.starts_with("sizes that"), "{}", why.rule);
     }
+}
+
+const THIRD: f64 = 100.0 / 3.0;
+
+fn is_question(from: Value, what: &str) {
+    let why = plan(&file(from)).err().expect(what);
+    assert!(why.rule.starts_with("sizes that"), "{what}: {}", why.rule);
+}
+
+/// 3 x 33 = 100, drawn evenly: the total counts, and each size of the chain has a mark.
+#[test]
+fn whole_numbers_share_what_lacks() {
+    for (wide, total) in [([33.0; 3], 100.0), ([33.0, 33.0, 33.4], 100.0)] {
+        let lines = if wide[2] == 33.0 {
+            [THIRD; 3]
+        } else {
+            [33.29, 33.29, 33.42]
+        };
+        let made = plan(&file(drawn(wide, lines, total)));
+        let made = made.unwrap_or_else(|w| panic!("{wide:?}: {}", w.about));
+        let mut marked: Vec<usize> = made.rounded.iter().map(|r| r.0).collect();
+        marked.sort_unstable();
+        assert_eq!(marked, [0, 1, LAST, TOTAL]);
+        let text = &made.rounded[0].1;
+        assert!(
+            text.ends_with("the part goes by {3}, and the others share what lacks"),
+            "{text}"
+        );
+        let told = made.assumed.iter().filter(|a| *a == text).count();
+        assert_eq!(told, 1);
+    }
+}
+
+#[test]
+fn whole_numbers_that_the_lines_contradict_are_a_question() {
+    is_question(steps([33.0; 3], 100.0), "one is drawn as 34");
+    let longer = drawn([33.0; 3], [31.0, 31.0, 38.0], 100.0);
+    is_question(longer, "one is drawn clearly longer");
+    let misread = drawn([33.0, 38.0, 33.0], [THIRD; 3], 100.0);
+    is_question(misread, "38 for 33");
+    is_question(drawn([33.0; 3], [34.0; 3], 102.0), "102");
+    // 99 is right, and the heights say so too.
+    let mut total = steps([33.0; 3], 99.0);
+    (
+        total["dimensions"][TOTAL]["value"],
+        total["dimensions"][TOTAL]["text"],
+    ) = (json!(100.0), json!("100"));
+    is_question(total, "100 for 99");
+}
+
+#[test]
+fn whole_numbers_without_lines_that_can_say_so_are_a_question() {
+    let mut picture = drawn([33.0; 3], [THIRD; 3], 100.0);
+    picture["drawing"]["lines"] = Value::Null;
+    assert!(plan(&file(picture)).is_err());
 }
 
 /// Marks of a length that are not quite level are still those of a length across (#301).

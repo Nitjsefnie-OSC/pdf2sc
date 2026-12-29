@@ -4,6 +4,7 @@
 use super::faults::{cases, set, value};
 use super::sheets::Sheet;
 use super::{End, asked, built, end, on_all, right};
+use pdf2sc_plugin::build::not_to_scale::ALONE;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -70,6 +71,8 @@ fn another_wrong_size_beside_it_is_found() {
     let mut count: BTreeMap<End, usize> = BTreeMap::new();
     for (end, what) in on_all(rows) {
         *count.entry(end).or_default() += 1;
+        // A pin with three sizes: nothing is left that could contradict it, and the report says so.
+        assert!(end != End::Unmarked || what.contains(ALONE), "{what}");
         if [End::Unmarked, End::Found].contains(&end) {
             println!("beside {end:?}\t{what}");
         }

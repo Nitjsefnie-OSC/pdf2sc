@@ -34,7 +34,7 @@ fn less(v: &mut Value, by: f64) {
 }
 
 /// The same sheet with all lines and marks in a smaller scale.
-fn smaller(file: &mut Value, by: f64) {
+pub fn smaller(file: &mut Value, by: f64) {
     for one in file["dimensions"].as_array_mut().expect("sizes") {
         less(&mut one["points"], by);
     }
@@ -101,22 +101,29 @@ fn four(count: bool) -> Drawing {
 
 /// Stairs of 20 + 30 + 50 = 100, 16 deep, each step with its height. `total`: with the size over all of them.
 fn stairs(total: bool) -> Drawing {
+    let wide = [20.0, 30.0, 50.0];
+    stairs_of(wide, wide, total.then_some(100.0))
+}
+
+/// The same with other numbers, `wide`, and other lengths on the paper, `lines`.
+pub fn stairs_of(wide: [f64; 3], lines: [f64; 3], total: Option<f64>) -> Drawing {
     let (x, y) = (100.0, 450.0);
-    let steps = [(20.0, 12.0), (30.0, 26.0), (50.0, 45.0)];
+    let high = [12.0, 26.0, 45.0];
     let mut d = Drawing::new();
     let mut outline = vec![[0.0, 0.0]];
     let mut from = 0.0;
-    d.solid.extend(box_of(x, 200.0, x + 300.0, 248.0));
-    for (i, (wide, high)) in steps.into_iter().enumerate() {
-        outline.extend([[from, high], [from + wide, high]]);
-        let [a, b] = [from, from + wide].map(|mm| x + BY * mm);
-        d.sizes.push(across(wide, a, b, 480.0));
+    d.solid
+        .extend(box_of(x, 200.0, x + BY * lines.iter().sum::<f64>(), 248.0));
+    for (i, (long, high)) in lines.into_iter().zip(high).enumerate() {
+        outline.extend([[from, high], [from + long, high]]);
+        let [a, b] = [from, from + long].map(|mm| x + BY * mm);
+        d.sizes.push(across(wide[i], a, b, 480.0));
         let side = [440.0, 460.0, 480.0][i];
         d.sizes.push(down(high, y - BY * high, y, side));
         if i > 0 {
             d.solid.push([a, 200.0, a, 248.0]);
         }
-        from += wide;
+        from += long;
     }
     outline.push([from, 0.0]);
     for (i, a) in outline.iter().enumerate() {
@@ -125,8 +132,8 @@ fn stairs(total: bool) -> Drawing {
         d.solid.push(line);
     }
     d.sizes.push(down(16.0, 200.0, 248.0, 440.0));
-    if total {
-        d.sizes.push(across(100.0, x, x + 300.0, 500.0));
+    if let Some(total) = total {
+        d.sizes.push(across(total, x, x + BY * from, 500.0));
     }
     d
 }

@@ -147,7 +147,11 @@ fn with_misfits(mut doubts: Doubts, misfits: &[Misfit], plan: &Plan, rows: &[Row
         odd.sizes().for_each(|i| ask(i, odd.ask(), &odd.told()));
     }
     for (i, whole) in &plan.rounded {
-        ask(*i, "the others add up to it only nearly".into(), whole);
+        ask(
+            *i,
+            "its chain adds up only nearly. Is it right?".into(),
+            whole,
+        );
     }
     doubts
 }

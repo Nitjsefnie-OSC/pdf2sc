@@ -1,6 +1,6 @@
 # 301: Can the drawing exist with the sizes that were read?
 
-**Status:** three points are decided in [this comment of #301](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8198681222): sheets not to scale, rounded chains, and marks a little off. The rest is proposed.
+**Status:** three points are decided in [this comment of #301](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8198681222): sheets not to scale, rounded chains, and marks a little off. What follows from it for whole numbers stands in [a later one](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8199953700). The rest is proposed.
 
 A misread or wrongly tied size shall be found before a part is built, and the one that is wrong shall be named. Nothing is ever corrected silently: the program says which size it doubts and what its line says, and the person decides.
 
@@ -11,7 +11,7 @@ A misread or wrongly tied size shall be found before a part is built, and the on
 | Check | Where | When it fails | Test | Missing before, and now |
 |---|---|---|---|---|
 | **a) Each size against its line** | the reader, for a PDF (`reader/src/sizes/doubt.rs`); `look.rs` on the finished part; `true_scale.rs` only for sizes that are measured; `measure.rs` only for the table of the panel | a mark; no part; not measured; a word in the table | `importer/src/sane`, `measured.rs`, `look.rs` | The refusal said only "a view is larger or smaller than on the drawing". **New:** `sane.rs` names the size, what its line says, and the usual slip behind it |
-| **b) Chains and two ways to one place** | `places.rs`, `net.rs`, `corners.rs`; across two views by the shared axes of the part | no part; all sizes of the chain are named | `sane.rs`, `flat.rs`, `made/not-adding-up.pdf` | Which one of the chain is wrong. **New:** the one that line and chain contradict. **New:** a chain that differs only by its last decimals gives a part and a mark (`rounding.rs`) |
+| **b) Chains and two ways to one place** | `places.rs`, `net.rs`, `corners.rs`; across two views by the shared axes of the part | no part; all sizes of the chain are named | `sane.rs`, `flat.rs`, `made/not-adding-up.pdf` | Which one of the chain is wrong. **New:** the one that line and chain contradict. **New:** a chain that differs only by its last digits gives a part and a mark (`rounding.rs`) |
 | **c) Each closed outline** | `corners.rs`, `outer.rs`, `closed.rs`; edges that cross in `flat.rs`; `look.rs` and the solid (`importer/src/edges.rs`) for the rest | no part | `flat.rs`, `round_ends.rs`, `importer/src/sane` | The size behind it. **New:** it is named when the lines show it |
 | **d) Holes** | through an edge or another hole: `flat.rs`; counts: `round_sizes.rs`, `follows.rs`, `flat_holes.rs`; two sizes for one round: `round_sizes.rs`; depth: `floors.rs`; counterbore: `mouth_cuts.rs`, `side_drill.rs`, `unseen.rs`; all of them once more by `look.rs` | no part | `flat.rs`, `contradicts.rs`, `alike.rs`, `one_view.rs` | A part from several views has no rule of its own for a hole through an edge: only the look at the lines finds it. A wrong count on a turned part changes nothing in the part and is only named |
 | **e) The views against each other** | `places.rs` (one axis for all views that show it), `views.rs`, `in_line.rs` | no part | `sheet.rs`, `in_line.rs` | Nothing found. A wrong size in one view is now named by the scale of all views |
@@ -41,6 +41,7 @@ It never stops a part. Behind a refusal it adds its sentence. On a part that is 
 - All others are still checked. The part is looked at once with that size as long as its line, and longer sizes over it changed by as much. Only when this looks like the drawing is the real part built. So another wrong size is found as before.
 - A line is an underline when it is level with the number and close below it, begins and ends where the number does, and touches nothing. A dimension line, a leader's shoulder, a box and a table do not pass.
 - An underlined number that fits its line asks nothing.
+- When only one other size is left, only that one says the scale, and nothing can contradict it. The part is built, and the report says "48 mm is right, but nobody could compare it".
 
 **The whole sheet.** The scale in the title block, or a text of its own, says so. A text with DETAIL, VIEW, SECTION, ISOMETRIC or the like is about one view and does not count, and `DO NOT SCALE DRAWING` does not either: it stands on sheets that are to scale.
 
@@ -56,9 +57,17 @@ What this gives up: on such a sheet a wrong size that no other size contradicts 
 - the chain has three sizes or more, all plain lengths, none for reference;
 - parts and total differ by no more than one of the last decimal of each member together: 0.03 mm for three members such as 33.33, 0.3 mm for three such as 33.4. The total is no member. Before, it was half of it for each size, and never more than 0.1 mm.
 
-A whole number has no decimals and counts as exact, as before: 3 x 33 is not 100, because one of its last digit for each member would be 3 mm. The decision does not speak of whole numbers, so this is the careful reading of it.
-
 The part goes by the total, and the part of the chain that was rounded most follows from the others. This stands under "Assumed", and the total has a mark. Two sizes for one place that differ, however little, stay a question.
+
+**Whole numbers.** 3 x 33 = 100 is such a chain too, [as was said later](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8199953700): it is built, the total counts, and each size of the chain has a mark. When the drawn lengths say that one member differs from the others, it is a question. This is how it is done, when the decimals alone do not explain the difference:
+
+- Parts and total differ by less than one of the last digit of each member together. For 3 x 33 that is less than 3 mm: 102 is a question, also when the lines are drawn evenly.
+- The members share what lacks, each by its last digit: 3 x 33 = 100 is built as 3 x 33.333. If only one of them took it, as with decimals, the part would have a step up to a mm beside its line. The parameters still say 33, and the places of the part follow from them and from the total.
+- The line of each member is as long as its share, by the scale of the total and as exactly as lines are known. 33 that is drawn as 34 between two others is a question.
+- The total fits the scale that most of the other sizes agree on. So 100 for 99 is not taken for rounding when the heights speak against it.
+- Without lines that say so, as in a picture, it stays a question. Fractions are exact.
+
+What this gives up: on a small sheet, where a line cannot tell the two apart, a wrong last digit in a chain can pass as rounding. Then the sizes of the chain are marked, and before there was no part. A flat part from one outline (`flat_plan.rs`) does not have this rule, nor the one for decimals: there such a chain is refused.
 
 ## Marks a little off
 
@@ -96,7 +105,7 @@ Each cell is before / after. "Named": no part or a mark, and the wrong size is a
 | marks up to 0.1 points off | 264 | 28 / 0 | 0 / 0 | 236 / 264 |
 | one hole not to scale, and the sheet says so | 92 | 68 / 0 | 0 / 0 | 24 / 92 |
 
-One hole of each sheet called `NTS` beside its size, 46 cases: a part each time, with a mark at that size and at no other. With one of the other sizes wrong as well, 799 cases: 771 named, 9 found, 18 harmless, 1 without a mark at the wrong size. That one is a pin with three sizes. When one of them is not to scale and another is wrong, nothing is left that could contradict it.
+One hole of each sheet called `NTS` beside its size, 46 cases: a part each time, with a mark at that size and at no other. With one of the other sizes wrong as well, 799 cases: 771 named, 9 found, 18 harmless, 1 without a mark at the wrong size. That one is a pin with three sizes. When one of them is not to scale and another is wrong, nothing is left that could contradict it. It still has no mark, and the report says now that nobody could compare it.
 
 The 1568 wrong ones once more, with all marks up to 0.1 points off as well: 1287 named, 4 found, 28 harmless, 1 without a mark, which is the same one as with exact marks. Of the 248 with a size missing, none is without a mark.
 
@@ -104,12 +113,12 @@ False alarms, which are the right sheets that are stopped: 98 before the three d
 
 ## What it cannot find
 
-- **What no line can show.** The one case without a mark is a hole of 0.408 in for 0.406 in: 0.05 mm, less than the width of a line. No other size speaks of it.
+- **What no line can show.** The one case without a mark among the 1568 is a hole of 0.408 in for 0.406 in: 0.05 mm, less than the width of a line. No other size speaks of it.
 - A wrong size on a sheet whose sizes mostly do not fit, or that calls itself not to scale.
 - A size not to scale in the panel of SolidCraft. The panel compares the finished part with the lines and has no second part to look at, so it still refuses there. A PDF that is opened, and the web page when it saves a design, build it.
 - The hole in a counterbore when it is not to scale: its leader ends at the larger circle, and only its size says which one is meant.
 - A single size of a detail looks like a wrong one, and is named when there is no part for another reason.
 
-## Open for the owner
+## Run in SolidCraft
 
-1. **A chain of whole numbers.** Read to the letter, one of the last digit for each member is 1 mm for a whole number, so 3 x 33 = 100 would be a rounded chain. It is still refused. Shall it stay so?
+Four made-up PDFs with three steps went through the packed importer with `solidcraft-cli` 0.77.0, without a window: 3 x 33 = 100 drawn evenly is a part of 100 x 16 x 45 mm with marks at all four sizes of the chain. One member drawn as 38, a total of 102, and 38 for 33 give no part, and the report names the sizes. In the window it was not tried.

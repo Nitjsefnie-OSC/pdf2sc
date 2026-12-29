@@ -3,8 +3,8 @@
 
 mod common;
 
-use common::sheet::{Drawing, across, box_of, down};
-use pdf2sc_plugin::build::not_to_scale::{NOT_COMPARED, as_drawn, sizes, whole};
+use common::sheet::{Drawing, across, box_of, down, pin};
+use pdf2sc_plugin::build::not_to_scale::{ALONE, NOT_COMPARED, as_drawn, sizes, whole};
 use pdf2sc_plugin::build::plan::plan;
 use pdf2sc_plugin::build::sane::odd;
 use pdf2sc_plugin::file::{File, read};
@@ -113,4 +113,25 @@ fn a_size_that_is_called_so_is_no_wrong_one_and_others_still_are() {
     let mut under = file(deep(25.0));
     under.not_to_scale.insert(DEEP);
     assert!(odd(&under).is_empty());
+}
+
+/// A pin with three sizes, one of them not to scale: nothing is left that could contradict its length, right or wrong.
+#[test]
+fn a_size_that_nothing_can_contradict_is_named() {
+    let said = |from: Value| {
+        let plan = plan(&file(from)).expect("a plan");
+        let its = plan.assumed.into_iter().filter(|a| a.ends_with(ALONE));
+        its.collect::<Vec<_>>()
+    };
+    let mut one = pin(Some("2 X 45\u{b0}")).file();
+    assert!(said(one.clone()).is_empty(), "two sizes agree");
+    one["dimensions"][1]["words"] = json!("NTS");
+    for long in [40.0, 48.0] {
+        one["dimensions"][0]["value"] = json!(long);
+        one["dimensions"][0]["text"] = json!(long.to_string());
+        assert_eq!(said(one.clone()), [format!("{{0}}{ALONE}")]);
+    }
+    let mut block = block();
+    block["dimensions"][DEEP]["words"] = json!("NTS");
+    assert!(said(block).is_empty(), "the others still speak");
 }

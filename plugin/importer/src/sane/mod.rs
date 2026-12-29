@@ -8,6 +8,7 @@ mod faults;
 mod marks_off;
 mod right;
 mod sheets;
+mod whole;
 
 use crate::compare::are_alike;
 use crate::part::{Built, Why};

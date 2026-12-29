@@ -19,7 +19,7 @@ use super::look_hidden::{ASSUMED, bare};
 use super::look_thread::threaded;
 use super::mouths::restored;
 use super::num::{named, sizes_in};
-use super::over::passed_over;
+use super::over::{HATCH, hidden_in_face, passed_over};
 use super::page::{P, Role, bounds, views_of};
 use super::places::NO_SIZE;
 use super::prism::prism;
@@ -76,9 +76,6 @@ pub struct Plan {
     #[serde(skip)]
     pub ends: Ends,
 }
-
-/// More slanted lines than this in a view of a plate or a block are the hatching of a section.
-const HATCH: usize = 4;
 
 /// With more steps than this the part is built with fewer of the dimensions that only carry a tolerance: one click has
 /// room for only so many calls, and the part comes first.
@@ -184,7 +181,8 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let (views, mut left) = views_of(groups, &all.used, page)?;
     let (mut views, marks): (Vec<_>, Vec<_>) = views.into_iter().map(without_marks).unzip();
     left.small += marks.iter().sum::<usize>();
-    let side = turned_view(&views);
+    // What the person calls a flat plate is no turned part, though one without holes looks like it.
+    let side = turned_view(&views).filter(|_| file.plate.is_none());
     // Only a part from one view needs the thickness said: elsewhere a view shows it, and it belongs to a place there.
     if let Some(s) = all
         .thick
@@ -208,7 +206,9 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             _ => why,
         }
     };
-    let hatched = (0..views.len()).find(|i| hatching(groups, &views[*i]) >= HATCH);
+    // A plate that is cut right through has slanted edges, and no section.
+    let is_section = |i: &usize| file.plate.is_none() && hatching(groups, &views[*i]) >= HATCH;
+    let hatched = (0..views.len()).find(is_section);
     let by = by.or_else(|| all.scale());
     let drawn = views.clone();
     let edges = chamfers(file, &chosen.skip, &mut views, side, by)?;
@@ -264,6 +264,9 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
         each_depth_used(&sizes, &draft.steps)?;
     }
     over.extend(passed_over(groups, &known, &views, &threads, cut)?);
+    if file.plate.is_some() {
+        over.extend(views.iter().filter_map(|v| hidden_in_face(v, &threads)));
+    }
     assumed.extend(draft.assumed);
     if side.is_some() {
         // On a turned part the word places nothing.
@@ -294,7 +297,8 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     let mut sheet = Sheet::new(groups, views, &sizes, side, section);
     let thick = all.thick.iter().map(|s| Marked::Thick(s.size, s.value));
     sheet.sizes.extend(thick);
-    if bare(&sheet) {
+    // Of a plate the other views are left out, with their dashed lines.
+    if bare(&sheet) && file.plate.is_none() {
         assumed.push(ASSUMED.into());
     }
     Ok(Plan {

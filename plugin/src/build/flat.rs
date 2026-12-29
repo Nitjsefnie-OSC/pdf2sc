@@ -58,7 +58,9 @@ pub fn says_thickness(d: &Dimension) -> bool {
 /// Whether the file is one of a flat part: it says how thick it is, and has the lines of one kind only.
 pub fn is_flat(file: &File, groups: &[Group]) -> bool {
     let thick = file.dimensions.iter().filter(|d| says_thickness(d));
-    thick.count() == 1 && groups.len() == 1
+    // One that is cut right through can have windows and round corners, which only prism.rs knows.
+    let other = || file.plate.is_some() && groups.first().and_then(corners_of).is_none();
+    thick.count() == 1 && groups.len() == 1 && !other()
 }
 
 /// The corners, when the lines are one closed way of straight edges.
@@ -276,7 +278,9 @@ pub fn flat(file: &File, groups: &[Group], all: &Sizes, per_mm: Option<f64>) -> 
             "{name} is for reference only, and it is taken because no other size gives this place"
         )
     });
-    let open = bores.iter().map(|b| &b.given).filter(|s| !s.through);
+    // The person has said that all of one flat plate is cut right through.
+    let open = |s: &&Given| !s.through && file.plate.is_none();
+    let open = bores.iter().map(|b| &b.given).filter(open);
     let assumed = assumed.chain(open.map(taken_through)).collect();
     Ok(Flat {
         draft,

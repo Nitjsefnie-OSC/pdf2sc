@@ -29,6 +29,7 @@ pub mod neat;
 pub mod number;
 pub mod panel;
 pub mod part;
+pub mod plate;
 pub mod row;
 pub mod rules;
 pub mod sketches;

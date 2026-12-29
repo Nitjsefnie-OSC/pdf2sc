@@ -4,6 +4,7 @@
 use super::all_through::{Note as AllThrough, is_meant, note as all_through};
 use super::angles::Angles;
 use super::counts::counts;
+use super::dashes::put_together;
 use super::deep::depth_of;
 use super::flat::{is_thickness, slack};
 use super::num::plain;
@@ -11,7 +12,7 @@ use super::own::{Own, fit};
 use super::page::{Arc, Group, P, dist};
 use super::speaks::says_not_through;
 use super::strokes::whole_rounds;
-use super::thread_depth::UNCLEAR;
+use super::thread_depth::with_room;
 use super::threads::{COUNTS, Thread, thread};
 use super::twice::once;
 use super::{Depth, Given, Res, stop};
@@ -187,7 +188,9 @@ pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
             });
         }
     }
+    // A dash that is drawn twice touches its double, and no gap would be found.
     out.iter_mut().for_each(once);
+    put_together(&mut out);
     out.iter_mut().for_each(whole_rounds);
     out
 }
@@ -221,19 +224,12 @@ fn note(size: usize, d: &Dimension, text: &str, unit: Unit, depth: Option<Depth>
         let about = format!("{} in its text, {field} beside it", said.join(" and "));
         Thread::Open(COUNTS, about)
     };
-    // The file had no room for one more size.
-    let thread = match thread {
-        Thread::Hole(tap) | Thread::NoDrill(tap) if tap.deep.is_some() && depth.is_none() => {
-            Thread::Open(UNCLEAR, format!("\"{}\"", tap.name))
-        }
-        thread => thread,
-    };
     Note {
         size,
         count: count.unwrap_or(field),
         counted: count.is_some_and(|n| n != field),
         confirmed: d.confirmed,
-        thread,
+        thread: with_room(thread, depth.as_ref()),
         depth,
     }
 }

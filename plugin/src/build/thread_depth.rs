@@ -172,6 +172,16 @@ pub fn own_sizes(file: &mut File) {
     file.dimensions.extend(all.into_iter().take(room));
 }
 
+/// The thread of a note, or the question about its depth when the file had no room for one more size.
+pub fn with_room(thread: Thread, depth: Option<&Depth>) -> Thread {
+    match thread {
+        Thread::Hole(tap) | Thread::NoDrill(tap) if tap.deep.is_some() && depth.is_none() => {
+            Thread::Open(UNCLEAR, format!("\"{}\"", tap.name))
+        }
+        thread => thread,
+    }
+}
+
 /// What is said about a hole whose note does not name the depth of its drill.
 pub fn deep_told(note: &Note, hole: &Given) -> Option<String> {
     let (Thread::Hole(tap) | Thread::NoDrill(tap)) = &note.thread else {

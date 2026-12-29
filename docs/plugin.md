@@ -12,7 +12,7 @@ It builds plates, brackets, stepped blocks, blocks with ribs and turned parts, a
 
 ## Install, update, remove
 
-It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser cannot install plugins.
+0.1.0 needs SolidCraft 0.75.0 or newer on a computer, and the state of `main` 0.76.0; SolidCraft in the browser cannot install plugins.
 
 **Install it from GitHub.**
 
@@ -29,7 +29,7 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
 
 | Step | How it was checked |
 |---|---|
-| Install the file, put a newer one in the place of an older one, remove it | tried in CI, with the commands behind these buttons ([install.py](../plugin/ci/install.py)), in SolidCraft 0.75.0 on Linux, Windows and macOS |
+| Install the file, put a newer one in the place of an older one, remove it | tried in CI, with the commands behind these buttons ([install.py](../plugin/ci/install.py)), in SolidCraft 0.76.0 on Linux, Windows and macOS |
 | All buttons and windows named here | **not tried**; from SolidCraft's documentation for [0.74.0](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/docs/plugins.md#installing) ("Installing", "Updates", "Removing") and, for the tick at Remove, [its texts](https://github.com/tangency-labs/solidcraft/blob/v0.74.0/assets/locales/en-GB.json) |
 | **Install from URL…** and **Update to** | **not tried**: they needed a release first |
 
@@ -75,6 +75,8 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
   - **The outer round of a bent wall** goes about the middle of the inner one, when it is drawn so. Its radius then follows from the wall and the inner radius, and a wall beside it that has no size is as thick as the other one; both are said. When it is drawn larger or smaller than that, or when the marks of the inner size can also mean the outer round, it is a question.
   - **A drawing without any hidden line** is built, and what none of its views shows is taken as not there.
 - **A round that its view shows only dashed** lies on the far side (#110). It is a round boss when the outline of another view has a step there, exactly as wide, and nothing else stands behind that face. A step that is as wide as two such rounds, each with a size of its own, says it for neither. It is a hole from behind when that outline is flat there and a depth beside the size, or its walls and its floor in another view, say how deep it goes. Else it is a question.
+- **An angle that the lengths say too** stops nothing: the part goes by the lengths, and the angle is compared with them.
+- **A word that is drawn as lines** inside of a view is not built, and its lines are named ([when it is one](decisions/168-pdf-to-part.md#what-is-accepted-without-a-persons-look)).
 - **A depth can stand in the section only,** at its own dimension line. It is taken for the hole whose walls end there.
 - **A size for reference, in brackets or with `REF`, is skipped,** and the panel names it. Only a round that has no other size, or a place that no other size gives, is made with it, and that is said too.
 - **Several parts on one sheet (after 0.1.0, not released yet):** the panel lists the views with their numbers and says which ones line up. Open the file again and type those of one part into **Which views**, such as `1, 3`. What you did not choose is named with its sizes. [How it is decided](decisions/102-one-part-of-a-sheet.md).
@@ -89,7 +91,7 @@ It needs SolidCraft 0.75.0 or newer on a computer; SolidCraft in the browser can
 - **It stands as the front view shows it (after 0.1.0, not released yet):** what is up on the drawing is up (Z) in the design. Version 0.1.0 lays it on its back.
 - **Then it is measured.** The plugin looks at the new part from the sides of the drawing, compares each line and each size with the file, and says the result. If something does not fit, nothing is built, and your design is as it was.
 
-It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth when something speaks against that it goes through, a hole with a word beside it that it does not know, a depth in another unit than the drawing, views from which the shape is not clear, **a side that no view shows**, a closed shape or a dashed line that it cannot place, a length or a diameter that nothing on the part goes by, a depth that no hole and no bore has, a projection that nobody has named, angles that are needed, pockets, threads that do not go through, a plate with one view only and no thickness, a drawing without hidden lines where the part has one at a place that no other view shows. Other notes are not built, and that is said too.
+It refuses, and says why: a place or a diameter without a size, sizes that do not add up, a hole without `THRU` or a depth when something speaks against that it goes through, a hole with a word beside it that it does not know, a depth in another unit than the drawing, views from which the shape is not clear, **a side that no view shows**, a closed shape or a dashed line that it cannot place, a length or a diameter that nothing on the part goes by, a depth that no hole and no bore has, a projection that nobody has named, an angle that is needed or that the lengths contradict, pockets, threads that do not go through, a plate with one view only and no thickness, a drawing without hidden lines where the part has one at a place that no other view shows. Other notes are not built, and that is said too.
 
 **"What does it look like from there?"** Two views with only straight sides fit a square bar, a three-cornered one and one with a round side. The plugin does not take the square one: also a plain plate in two views is refused. A third view, a step, or a hole that goes through answers it. There is no way to answer in the plugin or on the page yet: until then, draw the part with the parameters. [Why](decisions/78-nothing-left-out.md).
 
@@ -138,7 +140,7 @@ At most 200 dimensions in one file, notes included. For more, save the work twic
 
 ## Build and test
 
-It needs Rust with the target `wasm32-unknown-unknown`, `wasm-tools`, Python 3 and `solidcraft-cli` 0.75.0. [ci/install-tools.sh](../plugin/ci/install-tools.sh) gets the last two for Linux.
+It needs Rust with the target `wasm32-unknown-unknown`, `wasm-tools`, Python 3 and `solidcraft-cli` 0.76.0. [ci/install-tools.sh](../plugin/ci/install-tools.sh) gets the last two for Linux.
 
 ```sh
 cd plugin
@@ -154,7 +156,7 @@ python3 -I ci/flat.py target/pdf2sc <empty folder>
 
 Parts from drawings, compared by number: [by_plugin.py](../tools/roundtrip/by_plugin.py). `cargo run --example plan -- <file>` prints what would be built. The [web page](web-page.md#can-it-be-built) uses the same rules before the save: `page/` is the plugin without its interface to SolidCraft, and `cargo test --workspace` tests it too. A new rule needs no change there; when its advice should have other words on the page, they go into `page/src/here.rs`. What was decided and why: [parameters](decisions/7-plugin.md), [the part](decisions/7-build.md), [flat parts](decisions/31-outline-to-part.md), [the release](decisions/7-release.md), [tolerances](decisions/57-tolerances.md), [what follows without a number](decisions/90-what-follows.md), [one part of a sheet](decisions/102-one-part-of-a-sheet.md). [test_precision.py](../tools/roundtrip/test_precision.py) follows made-up sheets from the text on the drawing to the measured part and the tolerances that SolidCraft has.
 
-CI packs the plugin once, on Linux, and tries this one file on Windows and macOS too: [systems.py](../plugin/ci/systems.py) builds a part from a sheet whose folder and name have spaces, `ä` and `日`, compares each number with the part of Linux, and opens the design that Linux saved. [solidcraft_cli.py](../plugin/ci/solidcraft_cli.py) gets `solidcraft-cli` 0.75.0 for these two.
+CI packs the plugin once, on Linux, and tries this one file on Windows and macOS too: [systems.py](../plugin/ci/systems.py) builds a part from a sheet whose folder and name have spaces, `ä` and `日`, compares each number with the part of Linux, and opens the design that Linux saved. [solidcraft_cli.py](../plugin/ci/solidcraft_cli.py) gets `solidcraft-cli` 0.76.0 for these two.
 
 ### The importer: a PDF opens in SolidCraft
 

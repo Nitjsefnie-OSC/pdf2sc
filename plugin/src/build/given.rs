@@ -2,9 +2,10 @@
 //! Provenance: original code; the fields are those of docs/format.md.
 
 use super::all_through::{Note as AllThrough, is_meant, note as all_through};
+use super::angles::Angles;
 use super::counts::counts;
 use super::deep::depth_of;
-use super::flat::is_thickness;
+use super::flat::{is_thickness, slack};
 use super::num::plain;
 use super::own::{Own, fit};
 use super::page::{Arc, Group, P, dist};
@@ -233,6 +234,8 @@ pub struct Sizes {
     /// Those that the drawing has for reference only: they follow from the others. And whether they could be used.
     pub aside: Vec<(Given, bool)>,
     pub threads: Vec<Note>,
+    /// No part goes by them, and they have to be true in it. Those of a flat part are in `used`.
+    pub angles: Angles,
     /// How thick the part is, when no view shows it and the person has said it.
     pub thick: Option<Given>,
     /// The sheet says ALL HOLES THROUGH.
@@ -254,9 +257,6 @@ impl Sizes {
     }
 }
 
-/// Only a flat part goes by angles, and without a thickness nothing says that it is one (answers.rs).
-pub const ANGLE: &str = "an angle";
-
 /// `skip`: the sizes of what is not built (views.rs). `flat`: a part from one outline (flat.rs), which goes by angles too,
 /// and whose thickness has no place.
 pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) -> Res<Sizes> {
@@ -268,6 +268,7 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
         noted: matches!(all_through(file), AllThrough::Counts(_)),
         ..Sizes::default()
     };
+    out.angles.slack = slack(file, false);
     let whose = |d: &Dimension| {
         let id = d.belongs_to.as_deref();
         file.dimensions
@@ -365,7 +366,8 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
             return refuse("a size without a place on the drawing");
         }
         if d.kind == Kind::Angle && !flat {
-            return refuse(ANGLE);
+            out.angles.add(one, d.text.as_deref().unwrap_or(""));
+            continue;
         }
         if two {
             return refuse("two depths for one hole");

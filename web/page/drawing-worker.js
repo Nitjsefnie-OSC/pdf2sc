@@ -201,10 +201,7 @@ async function read() {
   const result = reader.readPage(found, { width, height });
   // For the plugin (#7). Without them the page still does all of its own work.
   const lines = result.state === "read" ? await reader.linework(open.page, pdfjs.OPS, layers).catch(() => null) : null;
-  // A page of a book: text of its own around a drawing that is only a picture.
-  // Or a few words are text, and the letters of the drawing are lines (#111).
-  const picture = result.state === "read" && ((!result.sizes.length && found.pictures > 0.1) || result.drawn);
-  return { ...result, lines, projection: reader.projection(found.texts), picture };
+  return { ...result, lines, projection: reader.projection(found.texts) };
 }
 
 let recognize = null;

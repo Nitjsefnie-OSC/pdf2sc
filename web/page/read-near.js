@@ -67,7 +67,7 @@ export function onPage(content, { width, height }) {
 }
 
 // The part of a line inside of a box, or null. Liang and Barsky's way: where it goes in and where it goes out.
-function clipped([a, b, ...more], box) {
+export function clipped([a, b, ...more], box) {
   let [from, to] = [0, 1];
   for (const i of [0, 1]) {
     const d = b[i] - a[i];

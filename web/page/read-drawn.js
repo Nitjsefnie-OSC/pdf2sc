@@ -3,7 +3,7 @@
 // picture. What looks like a row of letters: small groups of strokes of one height, close beside each other. Original code.
 
 import { distance } from "./geometry.js";
-import { boxOf, Near } from "./read-near.js";
+import { boxOf, clipped, Near } from "./read-near.js";
 
 const [LOW, HIGH] = [3, 30]; // points: so high can a letter be
 const FEW = 60; // texts of the file: with more the sheet says enough by itself
@@ -75,4 +75,22 @@ function lettersDrawn(content) {
 }
 
 // Has this page, read as text, to be read as a picture too? Not when one of its sizes stands at a line: then its texts say the sizes.
-export const isDrawn = (content, sizes) => !sizes.some((s) => s.kind !== "note" && s.points.length) && content.texts.length < FEW && lettersDrawn(content);
+const saysSizes = (sizes) => sizes.some((s) => s.kind !== "note" && s.points.length);
+export const isDrawn = (content, sizes) => !saysSizes(sizes) && content.texts.length < FEW && lettersDrawn(content);
+
+// Does a line of the drawing run close to this size? Its arrows can have a form that the page does not know, but something meets it at
+// an end: an arrow, or the line that it measures from. At the rule over the number of a page nothing does.
+function besideLine({ box }, near) {
+  const grown = ([x0, y0, x1, y1], by) => [x0 - by, y0 - by, x1 + by, y1 + by];
+  const around = grown(boxOf(box), distance(box[0], box[3]));
+  const across = ([a, b], [p, q]) => Math.abs((b[0] - a[0]) * (q[1] - p[1]) - (b[1] - a[1]) * (q[0] - p[0])) > 0.1 * distance(a, b) * distance(p, q);
+  return near.in(around).some(({ line }) => line && clipped(line, around) && [line[0], line[1]].some((end) => {
+    const at = grown([...end, ...end], 0.5);
+    return near.fills.in(at).length > 0 || near.in(at).some((o) => o.line && across(line, o.line) && clipped(o.line, at));
+  }));
+}
+
+// The same for a drawing that is a picture among real words, as in a book (#50, #134). A number that stands at no line, such as the
+// one of the page, is no size of it. `lines`: how many dimension lines and leaders the page itself has; `near`: its shapes.
+const PICTURE = 0.1; // of the page: a logo is smaller
+export const isPicture = (content, sizes, lines, near) => content.pictures > PICTURE && (!sizes.length || (!lines && !saysSizes(sizes) && !sizes.some((s) => s.kind !== "note" && besideLine(s, near))));

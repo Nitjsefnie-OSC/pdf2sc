@@ -52,12 +52,15 @@ pub fn open(bytes: &[u8], options: &str, host: &mut dyn Host) -> Result<Opened, 
     let sizes = read(bytes, &options)?;
     let said = Said::new(&sizes);
     let whole = |more: &More| design(None, None, more).to_string();
-    let (typed, made) = answered(sizes, Answers::new(&options), &[]);
+    let answers = Answers::new(&options);
+    let (typed, made) = answered(sizes, answers, &[]);
     report.typed = typed;
     let made = made.and_then(|sizes| {
         let said = Said::new(&sizes);
         built(sizes, &whole, host).map(|made| (said, made))
     });
+    let its = made.as_ref().ok().map(|(_, (_, part))| part);
+    report.typed.extend(answers.despite_unused(its));
     match made {
         Ok((said, (with, part))) => {
             report.part(&said, &part);

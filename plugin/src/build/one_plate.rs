@@ -88,11 +88,11 @@ impl Chosen {
         self.shapes.iter().position(|h| middle(&h.bounds))
     }
 
-    /// How thick the views beside this one show the plate, in mm, when a size there says it and no other one contradicts it.
+    /// How thick the views beside this one show the plate, in mm: each number once that a size there says.
     /// Also whether all other views show only its edge.
-    pub fn thick_beside(&self, file: &File, sizes: &[Given], at: P) -> (Option<f64>, bool) {
+    pub fn thick_beside(&self, file: &File, sizes: &[Given], at: P) -> (Vec<f64>, bool) {
         let Some(kept) = self.at_place(at) else {
-            return (None, false);
+            return (Vec::new(), false);
         };
         let plate = &self.shapes[kept];
         let mut edges_only = true;
@@ -111,11 +111,13 @@ impl Chosen {
                 _ => false,
             };
             let its = sizes.iter().filter(says);
-            found.extend(its.filter_map(|s| mm(file, s.size)));
+            for one in its.filter_map(|s| mm(file, s.size)) {
+                if !found.iter().any(|a| near(*a, one, AGREE)) {
+                    found.push(one);
+                }
+            }
         }
-        let first = found.first().copied();
-        let one = first.filter(|a| found.iter().all(|b| near(*a, *b, AGREE)));
-        (one, edges_only)
+        (found, edges_only)
     }
 
     /// Keeps the view in this place and its sizes. One that both this view and another one can have is a size of the plate.

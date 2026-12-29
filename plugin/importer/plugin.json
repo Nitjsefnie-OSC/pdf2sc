@@ -21,6 +21,13 @@
           "type": "object",
           "x-solidcraft-field-order": "declared",
           "properties": {
+            "plate": {
+              "type": "boolean",
+              "title": "One flat plate",
+              "description": "Tick it when the part is one flat plate, cut right through, and type its thickness. It is made from one view, and you are told what the others show.",
+              "default": false,
+              "x-solidcraft-visible-when": {"field": "then", "eq": "Create the model"}
+            },
             "thickness": {
               "type": "number",
               "unit": "mm",
@@ -32,6 +39,20 @@
               "type": "boolean",
               "title": "In the middle",
               "description": "Tick it when a hole that is drawn in the middle is meant to be there, and no size says so.",
+              "default": false,
+              "x-solidcraft-visible-when": {"field": "then", "eq": "Create the model"}
+            },
+            "measure": {
+              "type": "boolean",
+              "title": "Measure what is missing",
+              "description": "Tick it when you were told that sizes are missing. They are taken from the lines of the drawing, and each one says \"check this\" in Parameters.",
+              "default": false,
+              "x-solidcraft-visible-when": {"field": "then", "eq": "Create the model"}
+            },
+            "despite": {
+              "type": "boolean",
+              "title": "Build it all the same",
+              "description": "Tick it only when you were told that one line does not fit the others, and you have looked at it. What it is about says \"check this\" in Parameters.",
               "default": false,
               "x-solidcraft-visible-when": {"field": "then", "eq": "Create the model"}
             },
@@ -64,6 +85,12 @@
           "type": "object",
           "x-solidcraft-field-order": "declared",
           "properties": {
+            "plate": {
+              "type": "boolean",
+              "title": "One flat plate",
+              "description": "Tick it when the part is one flat plate, cut right through, and type its thickness. It is made from one view, and you are told what the others show.",
+              "default": false
+            },
             "thickness": {
               "type": "number",
               "unit": "mm",
@@ -74,6 +101,18 @@
               "type": "boolean",
               "title": "In the middle",
               "description": "Tick it when a hole that is drawn in the middle is meant to be there, and no size says so.",
+              "default": false
+            },
+            "measure": {
+              "type": "boolean",
+              "title": "Measure what is missing",
+              "description": "Tick it when you were told that sizes are missing. They are taken from the lines of the drawing, and each one says \"check this\" in Parameters.",
+              "default": false
+            },
+            "despite": {
+              "type": "boolean",
+              "title": "Build it all the same",
+              "description": "Tick it only when you were told that one line does not fit the others, and you have looked at it. What it is about says \"check this\" in Parameters.",
               "default": false
             },
             "views": {

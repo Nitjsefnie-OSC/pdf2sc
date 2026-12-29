@@ -5,7 +5,8 @@
 use crate::doubts;
 use crate::kept::Kept;
 use crate::part::{Built, Params, Why};
-use crate::rows::{assumed, behind, fresh, large, left, of_topic, split, unread};
+use crate::points::{ABOUT, LEFT, LOOK, Points};
+use crate::rows::{assumed, behind, large, left, of_topic, unread};
 use crate::sizes::Read;
 use crate::thick;
 use crate::unit::Against;
@@ -14,47 +15,15 @@ use pdf2sc_plugin::short;
 use pdf2sc_reader::Page;
 use pdf2sc_reader::sizes::{Aside, Topic};
 use serde_json::{Value, json};
-use std::collections::HashSet;
 
-/// Letters that a row shows for sure. SolidCraft 0.75.0 cuts a longer one off with "...": its own test
-/// `import_report_shows_whole_type_labels_and_notes` holds a row of 68 in a window of 1280 x 720. A smaller one can cut it off.
-pub const ROW: usize = 68;
-/// Rows. A sheet with more is no simple part, or it is meant to do harm. A question about a size is never cut off.
-const MOST: usize = 200;
-/// Letters of the text behind a row.
-const LONG: usize = 900;
 /// Letters of the first line. With more of them SolidCraft 0.75.0 does not open the drawing at all.
 const LINE: usize = 240;
-
-/// Something that is not in the part: SolidCraft puts "Left out" before it, and shows these first.
-const LEFT: &str = "dropped";
-/// Something to look at: "Note".
-const LOOK: &str = "info";
-
-/// One message, which can take more than one row.
-struct Point {
-    severity: &'static str,
-    code: &'static str,
-    text: String,
-    behind: String,
-}
-
-impl Point {
-    /// Which points are cut off first when there are too many: texts of the sheet, then others. None: never.
-    fn cut(&self) -> Option<u8> {
-        match self.code {
-            "notes" | "marks" | "title_block" | "hidden" => Some(0),
-            "check" | "part" | "about" | "unit" | "drawing" => None,
-            _ => Some(1),
-        }
-    }
-}
 
 pub struct Report {
     /// Which page it is, when the file has more.
     page: String,
     summary: String,
-    points: Vec<Point>,
+    points: Points,
     /// What stands on the sheet and is in no size.
     pub asides: Vec<Aside>,
     from: From,
@@ -106,7 +75,7 @@ impl Report {
                 String::new()
             },
             summary: String::new(),
-            points: Vec::new(),
+            points: Points::default(),
             asides: Vec::new(),
             from: if painted { From::Picture } else { From::Lines },
             against: None,
@@ -132,7 +101,7 @@ impl Report {
         Report {
             page: String::new(),
             summary: String::new(),
-            points: Vec::new(),
+            points: Points::default(),
             asides: Vec::new(),
             from: From::File,
             against: None,
@@ -142,14 +111,7 @@ impl Report {
     }
 
     fn add(&mut self, severity: &'static str, code: &'static str, text: &str, behind: &str) {
-        // SolidCraft opens no design whose report has an empty message.
-        let behind = if behind.is_empty() { text } else { behind };
-        self.points.push(Point {
-            severity,
-            code,
-            text: short(text, LONG),
-            behind: short(behind, LONG),
-        });
+        self.points.add(severity, code, text, behind);
     }
 
     fn aside(&mut self, wanted: fn(Topic) -> bool) {
@@ -240,6 +202,12 @@ impl Report {
     pub fn part(&mut self, said: &Said, built: &Built) {
         self.left(&built.not);
         self.said(said, &built.params);
+        // SolidCraft can fill the tick in from the last drawing, so this is what to read before all else.
+        if let Some(odd) = &built.odd {
+            let more = "The part is built all the same, because \"Build it all the same\" is ticked. That tick can be left over from another drawing: look at this line first.";
+            let row = format!("One line does not fit the others: {odd}");
+            self.points.first(LEFT, "odd", &row, more);
+        }
         for text in &built.assumed {
             if let Some(row) = assumed(text, &built.params) {
                 self.add(LOOK, "assumed", &row, &format!("{}.", large(text)));
@@ -304,7 +272,7 @@ impl Report {
         let about = about.filter(|_| !of_a_file).unwrap_or(&why.about);
         let about = about.trim_end_matches('.');
         if !about.is_empty() && (of_a_file || !about.contains("on the sheet are ")) {
-            self.add(LOOK, "about", &format!("Look here: {about}"), "");
+            self.add(LOOK, ABOUT, &format!("Look here: {about}"), "");
         }
         self.typed();
         for (code, row, more) in kept.rows() {
@@ -345,44 +313,7 @@ impl Report {
         };
     }
 
-    /// So many points that the rest fits, the last ones first.
-    fn cut(&mut self) {
-        let long = |p: &Point| split(&p.text, ROW).len();
-        let mut rows: usize = self.points.iter().map(long).sum();
-        let before = self.points.len();
-        for turn in [0, 1] {
-            for i in (0..self.points.len()).rev() {
-                if rows <= MOST {
-                    break;
-                }
-                if self.points[i].cut() == Some(turn) {
-                    rows -= long(&self.points.remove(i));
-                }
-            }
-        }
-        let row = match before - self.points.len() {
-            0 => return,
-            1 => "1 more point: this sheet has too many to list".to_string(),
-            n => format!("{n} more points: this sheet has too many to list"),
-        };
-        self.add(LEFT, "more", &row, "Look at the drawing itself.");
-    }
-
-    pub fn json(mut self) -> Value {
-        self.cut();
-        let mut items = Vec::new();
-        let mut there = HashSet::new();
-        for p in &self.points {
-            for (i, title) in fresh(&p.text, ROW, p.severity, &mut there)
-                .into_iter()
-                .enumerate()
-            {
-                let message = if i == 0 { &p.behind } else { "It goes on." };
-                items.push(json!({
-                    "severity": p.severity, "code": p.code, "title": title, "subject": "", "message": message,
-                }));
-            }
-        }
-        json!({"summary": short(&self.summary, LINE), "items": items})
+    pub fn json(self) -> Value {
+        json!({"summary": short(&self.summary, LINE), "items": self.points.items()})
     }
 }

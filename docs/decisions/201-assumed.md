@@ -42,13 +42,13 @@ The scale of another view, or the one in the title block, proves nothing here: a
 - Else the number has only the places that the lines can tell.
 - It gets no general tolerance: that one is for the sizes of the drawing.
 - The mark says both: "The lines measure 30.05 ± 0.09 mm, and 30 mm was taken."
-- A length is measured from the nearer end of the view that has a place, so that errors do not add up. At most 40 things are taken for one part: nobody checks more.
+- A length is measured from the nearer end of the view that has a place, so that errors do not add up. At most 40 things are taken for one part by itself: nobody checks more. For more the person is [asked, with one list](201-asked.md).
 
 ## Not assumed
 
 - **Flat parts from a picture, and outlines that go by angles** ([31](31-outline-to-part.md)): there a person answers each question on the page.
 - **The panel for a part in an open design:** it goes by the file of sizes.
-- **A diameter or a radius,** also one that a turned part shows only from its side. It [may be measured](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8171675093) by the same rule, when the scale is sure, and marked "check this:". It is not built yet: a round without a size stays a question until a later pull request.
+- **A diameter or a radius,** also one that a turned part shows only from its side. It [may be measured](https://github.com/mkinney/pdf2sc/issues/201#issuecomment-8171675093) by the same rule, when the scale is sure, and marked "check this:". By itself nothing does that yet: a round without a size is taken only after [a yes to the list of all of them](201-asked.md).
 - **Rounds that their view shows only dashed** (#110): what speaks against it is looked for at the full lines.
 - **That a row or a circle of holes is even about the middle.** Their places are measured like any other length, or asked for as before.
 

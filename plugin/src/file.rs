@@ -74,6 +74,10 @@ pub struct File {
     /// The numbers of the views that the person chose in the plugin (views.rs); none: all. Never in a file.
     #[serde(skip)]
     pub picked: Vec<usize>,
+    /// The middle of the view that is the outline of one flat plate, cut right through: the person has said so (plate.rs). Never
+    /// in a file.
+    #[serde(skip)]
+    pub plate: Option<[f64; 2]>,
     /// What else stands on the sheet and is in no size, as the importer or the page has read it. Never in a file.
     #[serde(skip)]
     pub texts: Vec<String>,

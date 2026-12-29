@@ -56,7 +56,7 @@ pub fn left_out(
     // Only at a hole THRU says something that the builder goes by.
     for s in sizes
         .iter()
-        .filter(|s| s.through && s.kind != Kind::Diameter)
+        .filter(|s| s.through && s.kind != Kind::Diameter && !s.points.is_empty())
     {
         out.push(format!("\"THRU\" beside {}", s.name()));
     }

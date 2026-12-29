@@ -337,6 +337,8 @@ pub fn sizes_of(file: &File, turn: &Turn, skip: &BTreeSet<usize>, flat: bool) ->
             return refuse("a size that nobody has confirmed");
         }
         if !flat && is_thickness(d) && out.thick.is_none() {
+            // The person has said that all of a flat plate is cut right through.
+            one.through = file.plate.is_some();
             out.thick = Some(one);
             continue;
         }

@@ -63,14 +63,25 @@ fn ends_at(mark: P, line: Line) -> bool {
 }
 
 /// The same where the width does not say that the line is no edge of this view (one_width.rs). A mark at an edge needs no
-/// extension line, so a line that only ends there is none. A leader does end at an edge: that of a round points at its
-/// middle, and a note has one mark.
+/// extension line, so a line that only ends there or goes on behind it is none. A leader does end at an edge: that of a
+/// round points at its middle, and a note has one mark.
 fn drawn_for_not_edge(s: &Given, line: Line, v: &View) -> bool {
     let (a, b) = line;
+    let at_edge = |p: P| {
+        let on = |c: &Arc| near(dist(p, c.centre), c.radius, 1.0);
+        v.lines.iter().any(|l| from_line(p, *l).0 < 1.0) || v.arcs.iter().any(on)
+    };
     let (between, leader) = match *s.points.as_slice() {
         [_] => (false, true),
-        [p, q] => (is_between(p, q, line), false),
-        _ if s.kind == Kind::Angle => (false, false),
+        [p, q] => {
+            let nearer = |e: P| if dist(e, p) < dist(e, q) { p } else { q };
+            let explained = |e: P| from_line(e, (p, q)).0 < 1.0 || !at_edge(nearer(e));
+            (
+                is_between(p, q, line) && explained(a) && explained(b),
+                false,
+            )
+        }
+        _ if s.kind == Kind::Angle => (runs_along(s, line), false),
         _ => {
             let points_at = |(m, _): (P, f64)| {
                 let area = (b[0] - a[0]) * (m[1] - a[1]) - (b[1] - a[1]) * (m[0] - a[0]);
@@ -79,12 +90,8 @@ fn drawn_for_not_edge(s: &Given, line: Line, v: &View) -> bool {
             (false, circle(&s.points).is_some_and(points_at))
         }
     };
-    let at_edge = |p: P| {
-        let on = |c: &Arc| near(dist(p, c.centre), c.radius, 1.0);
-        v.lines.iter().any(|l| from_line(p, *l).0 < 1.0) || v.arcs.iter().any(on)
-    };
     let mut marks = s.points.iter();
-    between || runs_along(s, line) || marks.any(|p| ends_at(*p, line) && (leader || !at_edge(*p)))
+    between || marks.any(|p| ends_at(*p, line) && (leader || !at_edge(*p)))
 }
 
 /// How much of a line is inside of a view and not along its sides.

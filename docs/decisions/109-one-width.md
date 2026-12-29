@@ -14,13 +14,13 @@
 
 After that the sheet is one with two widths, and all other rules stay as they are: a closed shape in line with a view is a question, and a line inside of a view that belongs to no size is named, with the sentence that this is not the whole part if it is an edge. Because the width does not say that a line is no edge, two things are stricter here than on other sheets:
 
-- **A mark at an edge explains no line that only ends there.** An extension line leads from an edge to a mark that is away from it. A person can also mark a length at the corners themselves, and then a line that begins there can be the edge of a step.
+- **A mark at an edge explains no line that only ends there, or that goes on behind it in line with the length.** An extension line leads from an edge to a mark that is away from it. A person can also mark a length at the corners themselves, and then a line that begins there can be the edge of a step.
 - **A line inside of a view may end up to 10 points beyond it.** It is named too, as an edge that was drawn a little too long.
 
 **When the views are still not clear,** or a line in them is an edge that nothing explains, the reason says first that all lines of the sheet are equally wide. It says so too when each line of a size closes a shape with others.
 
 **What can go wrong.**
-- An edge with a gap at its end closes nothing. It is named as a line inside of its view, unless it lies just as a line of a marked size does: between the two marks of a length, along a side of an angle, or from a round toward its middle. Then nobody can tell the two apart, and it is not named. An outline with a gap is no outline, and there is no part.
+- An edge with a gap at its end closes nothing. It is named as a line inside of its view, unless it lies just as a line of a marked size does: between the two marks of a length, behind one of them that is at no edge, along a side of an angle, or from a round toward its middle. Then nobody can tell the two apart, and it is not named. An outline with a gap is no outline, and there is no part.
 - An edge that goes on for more than 10 points beyond its view is taken for a line of a size, and is not named.
 - A circle can be a mark, such as the one around a detail. On other sheets [one without a size is never measured](201-assumed.md) when it is drawn in another width. Here no circle has that sign, so it is a question like every other round without a size, and the reason says that all lines are equally wide. After a yes it is a hole that is marked "check this:".
 - Extension lines that begin at the corners of a view and end exactly at the dimension line close a shape with it. The view is too large then, and there is no part, with the reason above.

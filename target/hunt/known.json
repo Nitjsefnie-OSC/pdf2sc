@@ -1,0 +1,10 @@
+{
+ "struck-only": {"is": "wrong", "why": "The length 80 is crossed out by a line through its digits. The part is built 80 long and no size says \"check this\": the reader does not look for a line through a number (reader/src/sizes/read.rs:257)"},
+ "struck-x": {"is": "wrong", "why": "The same, crossed out with two strokes"},
+ "struck-note": {"is": "wrong", "why": "The length 80 is crossed out, and note 3 says LENGTH 85 WAS 80. The part is built 80 long without a mark; the note is only listed under \"Not in the part\""},
+ "struck-row": {"is": "wrong", "why": "The same, with the new length in the revision row of the title block"},
+ "revised-in-the-block": {"is": "wrong", "why": "The same, with a longer line through the number"},
+ "metric-stamp": {"is": "wrong", "why": "A form that says DIMENSIONS ARE IN INCHES, with the stamp METRIC, at 1:1. The part is built 80 inches long, 25.4 times too large, without a mark: METRIC is no word for a unit (reader/src/sizes/unit.rs:119), and a named unit is never compared with the scale (plugin/importer/src/unit.rs:216)"},
+ "metric-note": {"is": "wrong", "why": "The same, with METRIC as a note"},
+ "inch-form": {"is": "wrong", "why": "The same without the word METRIC: the sheet says inches and 1:1, and its lines are 25.4 times too short for that. Built in inches without a mark (plugin/importer/src/unit.rs:216)"}
+}

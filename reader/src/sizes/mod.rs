@@ -26,6 +26,7 @@ mod general;
 mod geometry;
 mod grids;
 mod ground;
+mod half_heads;
 mod hole_cells;
 mod hole_rows;
 mod hole_table;

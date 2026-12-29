@@ -25,7 +25,7 @@ fn built() -> Built {
     built_from(sheet())
 }
 
-pub fn built_from(bytes: Vec<u8>) -> Built {
+pub fn read_from(bytes: Vec<u8>) -> Read {
     let drawing = Drawing::open(bytes).expect("a PDF");
     let page = drawing.read(0).expect("a page");
     let source = Source {
@@ -34,8 +34,11 @@ pub fn built_from(bytes: Vec<u8>) -> Built {
         pages: 1,
     };
     let sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
-    part(read(&page, &sizes, &source, None, crate::tried::Doubt::Build).expect("read"))
-        .expect("a part")
+    read(&page, &sizes, &source, None, crate::tried::Doubt::Build).expect("read")
+}
+
+pub fn built_from(bytes: Vec<u8>) -> Built {
+    part(read_from(bytes)).expect("a part")
 }
 
 /// What the form has when nothing is typed.

@@ -44,7 +44,7 @@ The unit is no step of these: when only the way of writing numbers says it, it i
 
 **How the part says it:**
 
-- The name of the design begins with `CHECK: `, also when only one size is doubtful or something was assumed that has a row, such as the projection from its symbol, or one of two units.
+- The name of the design begins with `CHECK: `, also when only one size is doubtful or something was assumed that has a row, such as the projection from its symbol, one of two units, or [a view a little out of line](102-one-part-of-a-sheet.md) that was set in line.
 - So does the name of a part that lacks what a text of the sheet asks for, a hole, a keyway or a chamfer, also when nothing had to be guessed ([decided](https://github.com/mkinney/pdf2sc/pull/263#issuecomment-8191172412)). `PAINT GRAY`, or a plain `BREAK SHARP EDGES`, does not count.
 - The first line says what was taken: "Built as one flat plate, 10 mm thick. The view from the right shows lines that do not fit this." The same stands in the first rows.
 - Each assumed size says "?? check this:" and why in **Parameters**. A plate says it at its thickness.

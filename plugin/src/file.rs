@@ -262,14 +262,14 @@ pub enum About {
     Other,
 }
 
-#[derive(Deserialize, Clone, PartialEq, Eq)]
+#[derive(Clone, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Who {
     Person,
     Reader,
 }
 
-#[derive(Deserialize, Clone)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReadBy {
     pub who: Who,

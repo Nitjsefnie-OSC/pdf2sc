@@ -208,8 +208,8 @@ impl Report {
     fn next(&mut self, how: &str, params: &Params, all: &str, some: &str) {
         let next = if self.points.is_empty() { all } else { some };
         let sizes = params.all.len();
-        // A unit from the last drawing can still be chosen, so this stands in the first line. All sizes are doubtful then, and
-        // there is no room to say both.
+        // A unit from the last drawing can still be chosen, so this stands in the first line. There is no room for the number of
+        // doubtful sizes too: each has its row, and to check each size is more.
         let doubt = match (self.chose.take(), params.asked.len()) {
             (Some(line), _) => format!(" {line} Check each size."),
             (None, 0) => String::new(),
@@ -296,6 +296,7 @@ impl Report {
             );
             self.add(LOOK, "unit", &against.row(), &more);
             kept.unit = None;
+            kept.other_unit = !can_be_why;
         }
         // A list of all views is no row, but for a file: its form asks for their numbers.
         let of_a_file = self.from == From::File;

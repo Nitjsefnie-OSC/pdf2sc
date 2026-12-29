@@ -17,9 +17,9 @@ UNIT = "drawing_unit"
 CHECK = "check this: "
 
 
-def ring(note=None, beside=None):
+def ring(note=None, beside=None, bore=f"{DIA}40"):
     """60 across and 8 long, with a bore of 40. No line is hidden, and nothing but the note says how deep the bore is. `beside`: how
-    far the note stands from the number of the bore, in points; none: below the views."""
+    far the note stands from the number of the bore, in points; none: below the views. `bore`: the text that has this number."""
     s = sheet("RING").view(150, 260)
     box(s, 8, 60)
     s.line(*s.at(-4, 30), *s.at(12, 30), 0.25, "10 2 2 2")
@@ -29,7 +29,7 @@ def ring(note=None, beside=None):
     s.view(470, 260)
     s.hole(30, 30, 60)
     s.hole(30, 30, 40, centre=False)
-    x, y = s.leader(30, 30, 20, 40, 60, f"{DIA}40", 40)
+    x, y = s.leader(30, 30, 20, 40, 60, bore, 40)
     if note:
         s.text(*((x + beside[0], y + beside[1]) if beside else (40, 80)), note)
     return s, rod(60, 8) - rod(40, 8)
@@ -72,6 +72,8 @@ def title():
     return s.pdf()
 
 
+# NOT and THRU as the reader hands them over: with the number taken out between them, and in the other order than on the sheet (#230).
+NOT_THROUGH = {"ring-not-thru": (None, None, f"DO NOT DRILL {DIA}40 THRU"), "ring-not-above": ("DO NOT DRILL", (0, 14), f"{DIA}40 THRU")}
 # A depth that went somewhere else than into the texts of the sheet (#201).
 ELSEWHERE = {"ring-outside": outside, "ring-no-line": no_line, "ring-comment": comment, "ring-title": title}
 
@@ -93,8 +95,8 @@ def goes_through(host, scratch, measure, sizes):
         _, bodies, rows, _ = opened(f"ring-with-a-depth-{i}", note, beside)
         assert not bodies and rows[0].startswith("No part: "), (note, beside, rows)
         assert beside or rows[0] == "No part: the depth of one hole was not found.", rows
-    for name, draw in ELSEWHERE.items():
-        _, bodies, rows, _ = opened(name, data=draw())
+    others = [opened(name, *of) for name, of in NOT_THROUGH.items()] + [opened(name, data=draw()) for name, draw in ELSEWHERE.items()]
+    for name, (_, bodies, rows, _) in zip([*NOT_THROUGH, *ELSEWHERE], others):
         assert not bodies and rows[0] == "No part: the depth of one hole was not found.", (name, rows)
     print(f"a ring whose side view shows no bore: {volume:.3f} mm3 and one question; with a depth in a note there is no part", flush=True)
 

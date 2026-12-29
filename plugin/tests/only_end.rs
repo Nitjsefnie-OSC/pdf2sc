@@ -128,8 +128,19 @@ fn a_depth_that_went_to_another_size_is_a_question() {
     let text = told(&d.file());
     assert!(text.starts_with("The part cannot be built: "), "{text}");
     // Not every THRU says that it goes through.
-    let text = told(&ring(Some("NOT THRU")).file());
-    assert!(text.contains("stands \"NOT THRU\""), "{text}");
+    for words in [
+        "NOT THRU",
+        "DO NOT DRILL THRU",
+        "BORE NOT, THRU",
+        "DO NOT DRILL, THRU",
+        "DO NOT DRILL .50 THRU",
+        // As the reader hands them over: the number taken out, and the words of a text above it behind its own.
+        "DO NOT DRILL ... THRU",
+        "THRU, DO NOT DRILL",
+    ] {
+        let text = told(&ring(Some(words)).file());
+        assert!(text.contains(&format!("stands \"{words}\"")), "{text}");
+    }
 }
 
 #[test]

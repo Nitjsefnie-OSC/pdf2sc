@@ -10,7 +10,7 @@ use super::beside::beside_the_views;
 use super::beyond::no_line_beyond;
 use super::chamfers::{Said, chamfers};
 use super::diameters::threads_inside;
-use super::flat::is_flat;
+use super::flat::{is_flat, no_thickness};
 use super::flat_plan::flat_plan;
 use super::follows::{COUNT, EITHER, MIDDLE, WHICH};
 use super::frame::with_frame;
@@ -24,7 +24,7 @@ use super::over::{HATCH, hidden_in_face, passed_over};
 use super::page::{P, Role, bounds, views_of};
 use super::places::NO_SIZE;
 use super::prism::prism;
-use super::reference::only_for_reference;
+use super::reference::{by_reference, only_for_reference};
 use super::scale::{drawn_otherwise, on_part, scale};
 use super::sheet::{Marked, Section, Sheet};
 use super::sides::toward;
@@ -122,13 +122,15 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
         let per_mm = scale(d).map(|by| 1.0 / by);
         return flat_plan(file, chosen, &all, per_mm);
     }
-    match either(&all, |all| made(file, chosen, first, &turn, all)) {
+    no_thickness(file, &chosen.groups, &all)?;
+    let made = |all| made(file, chosen, first, &turn, all);
+    match either(&all, made) {
         // Without any size for reference it would be the same again, and a list of missing sizes asks many times.
         Err(why) if all.aside.is_empty() => Err(why),
         Err(why) if [NO_SIZE, COUNT, EITHER, MIDDLE, WHICH].contains(&why.rule.as_str()) => {
             // What stops the part with them says more, unless it is about the lengths again.
             let again = ["place", "add up", "length"];
-            by_reference(file, chosen, first, &turn, &all).map_err(|other| {
+            by_reference(&all, made).map_err(|other| {
                 // A size for reference goes before one that is measured.
                 let same = again.iter().any(|words| other.rule.contains(words));
                 if same && other.rule != NO_SIZE {
@@ -140,32 +142,6 @@ fn with(file: &File, chosen: &Chosen, first: bool, which: Which) -> Res<Plan> {
         }
         out => out,
     }
-}
-
-/// The part with the lengths for reference that no other size stands for.
-fn by_reference(file: &File, chosen: &Chosen, first: bool, turn: &Turn, all: &Sizes) -> Res<Plan> {
-    let with = |wanted: &dyn Fn(usize) -> bool| {
-        let is = |(s, usable): &(Given, bool)| {
-            *usable && s.kind == Kind::Length && s.points.len() == 2 && wanted(s.size)
-        };
-        let mut sizes = all.clone();
-        let (taken, aside): (Vec<_>, Vec<_>) = sizes.aside.into_iter().partition(is);
-        let names: Vec<String> = taken.iter().map(|s| s.0.name()).collect();
-        sizes.used.extend(taken.into_iter().map(|s| s.0));
-        sizes.aside = aside;
-        made(file, chosen, first, turn, sizes).map(|plan| (plan, names))
-    };
-    // With all of them it shows which ones a place goes by. The others stay aside.
-    let (plan, _) = with(&|_| true)?;
-    let texts: Vec<String> = plan.steps.iter().map(|s| s.1.to_string()).collect();
-    let needed: BTreeSet<usize> = texts.iter().flat_map(|t| sizes_in(t)).collect();
-    let (mut plan, names) = with(&|size| needed.contains(&size))?;
-    plan.assumed.extend(names.iter().map(|name| {
-        format!(
-            "{name} is for reference only, and it is taken because no other size gives this place"
-        )
-    }));
-    Ok(plan)
 }
 
 fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) -> Res<Plan> {
@@ -229,7 +205,8 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
                 at: 0.0,
             });
             threads_inside(&all.threads, &views, i, by, &mut sizes, &mut assumed)?;
-            let draft = turned_with_holes(groups, &views, i, &sizes, &edges.edges);
+            let known = (edges.edges.as_slice(), &all.angles);
+            let draft = turned_with_holes(groups, &views, i, &sizes, known);
             let lacks = |why| with_lack(hint(why), file, turn, &views, &all, side);
             (draft.map_err(lacks)?, section)
         }
@@ -242,7 +219,8 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
             assumed.extend(told);
             let thick = all.thick.as_ref();
             let on_page = (views.as_mut_slice(), groups);
-            let made = prism(on_page, &sizes, first, hatched, &edges, thick);
+            let known = (sizes.as_slice(), &all.angles);
+            let made = prism(on_page, known, first, hatched, &edges, thick);
             let made = made.map_err(|why| with_lack(hint(why), file, turn, &views, &all, None))?;
             restored(&mut views, &drawn, &edges.rims);
             made
@@ -257,8 +235,8 @@ fn made(file: &File, chosen: &Chosen, first: bool, turn: &Turn, mut all: Sizes) 
     sizes.extend(all.thick.clone());
     assumed.extend(edges.told);
     // The lines of the sizes that were set aside are explained as well.
-    let aside = all.aside.iter().map(|s| s.0.clone());
-    let known: Vec<Given> = sizes.iter().cloned().chain(aside).collect();
+    let aside = all.aside.iter().map(|s| &s.0).chain(&all.angles.all);
+    let known: Vec<Given> = sizes.iter().chain(aside).cloned().collect();
     let threads = threaded(&views, &sizes);
     let cut = section.map(|s| s.view).or(hatched);
     let mut over = no_line_beyond(groups, &views, page, cut.is_some())?;

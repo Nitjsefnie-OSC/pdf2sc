@@ -4,6 +4,7 @@
 //! question.
 //! Provenance: original code; plane geometry. The rule is docs/decisions/201-axis-holes.md.
 
+use super::angles::Angles;
 use super::chamfers::Edge;
 use super::corners::Side;
 use super::floors::HOW_MANY;
@@ -178,7 +179,7 @@ pub fn turned_with_holes(
     views: &[View],
     at: usize,
     sizes: &[Given],
-    chamfers: &[Edge],
+    known: (&[Edge], &Angles),
 ) -> Res<Draft> {
     let (mut clean, found) = without(views);
     let (mut rest, mut holes) = (sizes.to_vec(), Vec::<Hole>::new());
@@ -233,7 +234,7 @@ pub fn turned_with_holes(
             far.join(" and ")
         ));
     }
-    let mut draft = turned(groups, &clean, at, &rest, chamfers)?;
+    let mut draft = turned(groups, &clean, at, &rest, known)?;
     if let Some(h) = holes.iter().find(|h| h.is_open(&draft.along)) {
         return Err(stop(HOW_MANY, &h.given.name()));
     }

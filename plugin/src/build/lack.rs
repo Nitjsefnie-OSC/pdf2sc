@@ -24,7 +24,7 @@ use std::f64::consts::PI;
 /// Points: how far the middle of a hole may be from that of its view, as for the word CENTERED.
 const EVEN: f64 = 0.2;
 /// mm: a length that can be off by more is not measured. A whole mm could not be told from the next one.
-const COARSE: f64 = 0.25;
+pub const COARSE: f64 = 0.25;
 
 /// What has no size, in the view with this number.
 #[derive(Clone, Debug, PartialEq)]

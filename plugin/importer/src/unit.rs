@@ -12,7 +12,8 @@ use crate::tried::Doubt;
 use pdf2sc_plugin::measure::tidy;
 use pdf2sc_reader::Page;
 use pdf2sc_reader::sizes::{
-    Both, By, MainSign as Sign, Says, Sizes, Sure, Unit, UnitSigns, sheet_facts, unit_that_fits,
+    Both, By, MainSign as Sign, Says, Sizes, Sure, Unit, UnitSigns, UnitWord, lean, sheet_facts,
+    unit_that_fits,
 };
 
 pub struct Taken {
@@ -161,10 +162,14 @@ pub fn taken(
         return not_named(page, sizes, fact.value.map(|v| v.unit), on_doubt);
     };
     let both = sizes.both.as_ref().map(|b| guessed_row(b, unit));
-    let is_said = both.is_none() && sizes.by == Some(By::Words) && !sizes.kinds.is_open;
+    let by_words = both.is_none() && sizes.by == Some(By::Words) && !sizes.kinds.is_open;
     let mut told = mixed::with(both, &sizes.kinds, unit);
     if fact.sure == Sure::Marked && told.is_none() {
-        let row = format!("Check the unit: {} taken, not all sizes agree", word(unit));
+        let (yes, no) = (word(unit), word(other(unit)));
+        let row = match by_words {
+            true => format!("Check the unit: the sheet says {yes}, but its numbers look like {no}"),
+            false => format!("Check the unit: {yes} taken, not all sizes agree"),
+        };
         told = Some([row, format!("{}.", large(&fact.why))]);
     }
     Ok(Taken {
@@ -173,8 +178,43 @@ pub fn taken(
         doubt: None,
         told,
         guess: None,
-        is_said,
+        is_said: by_words && fact.sure == Sure::Sure,
     })
+}
+
+/// The unit of a sheet that names it in one word only, and the rest of the sheet speaks for the other one.
+fn by_one_word(
+    page: &Page,
+    sizes: &Sizes,
+    said: &UnitWord,
+    likely: Option<Unit>,
+    on_doubt: Doubt,
+) -> Result<Taken, Why> {
+    let (signs, against) = (page.unit_signs(sizes), page.against_word(sizes, said));
+    let (its, no) = (word(said.unit), word(other(said.unit)));
+    let Some(unit) = likely.filter(|_| on_doubt == Doubt::Build) else {
+        let line = "one word on it says its unit, and the rest of it does not agree";
+        let mut why = refused(line, None);
+        why.about = format!(
+            "\"{}\" says {its}. For {no}: {}.",
+            said.text,
+            against.join("; ")
+        );
+        return Err(why);
+    };
+    let begin = format!("The drawing names {its} only by the word \"{}\"", said.text);
+    let (row, begin) = if unit == said.unit {
+        let row = format!("Guess: the unit is {its}, by one word, but other signs say {no}");
+        (row, format!("{begin}. For {no}: {}", against.join("; ")))
+    } else {
+        let row = format!("Guess: the unit is {no}, but one word on the sheet says {its}");
+        (row, begin)
+    };
+    let guess = format!(
+        "one word says {its}, and other signs say {no}: it is taken as {}.",
+        word(unit)
+    );
+    Ok(guessed(unit, row, &begin, signs.of(unit), Some(guess)))
 }
 
 /// The unit of a sheet that does not name one, or that names two. `likely`: what its statements come to.
@@ -184,6 +224,9 @@ fn not_named(
     likely: Option<Unit>,
     on_doubt: Doubt,
 ) -> Result<Taken, Why> {
+    if let Some(word) = &sizes.word {
+        return by_one_word(page, sizes, word, likely, on_doubt);
+    }
     let signs = page.unit_signs(sizes);
     let says = signs.says();
     let builds = on_doubt == Doubt::Build;
@@ -225,7 +268,7 @@ fn not_named(
         Says::TooFew if !signs.of(unit).is_empty() => {
             format!("Guess: the unit is {its}, and too little on the sheet says so")
         }
-        Says::TooFew if unit == Unit::Mm => {
+        Says::TooFew if unit == Unit::Mm && lean(sizes).is_none() => {
             "Guess: the unit is mm. Nothing on the drawing says it".into()
         }
         _ => format!("Guess: the unit is {its}, by the way its numbers are written"),

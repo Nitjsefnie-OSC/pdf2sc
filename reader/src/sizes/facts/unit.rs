@@ -9,6 +9,7 @@ use crate::sizes::letters::{tidy, upper};
 use crate::sizes::unit::units_of;
 use crate::sizes::unit_lean::lean;
 use crate::sizes::unit_signs::UnitSigns;
+use crate::sizes::unit_word::UnitWord;
 use crate::sizes::{By, Doubt, Says, SheetKind, Sizes, Unit};
 
 /// Texts in a list of witnesses.
@@ -39,7 +40,7 @@ fn witnesses(sizes: &Sizes) -> Vec<String> {
     all.map(|w| w.text.clone()).collect()
 }
 
-fn named(unit: Unit, sizes: &Sizes) -> Fact<UnitSaid> {
+fn named(page: &Page, unit: Unit, sizes: &Sizes) -> Fact<UnitSaid> {
     let kind = kind_of(unit, sizes);
     let value = Some(UnitSaid { unit, kind });
     let said = words(sizes);
@@ -60,6 +61,12 @@ fn named(unit: Unit, sizes: &Sizes) -> Fact<UnitSaid> {
     if sizes.kinds.is_open {
         let why = "some lines fit their numbers only in the other unit";
         return marked(said, why.into());
+    }
+    // A statement for the whole sheet wins, also against its numbers, but not without a mark.
+    let is_stated = sizes.by == Some(By::Words) && sizes.word.is_none();
+    let against = page.against_stated(sizes, unit);
+    if let Some(numbers) = against.filter(|_| is_stated && kind != UnitKind::Both) {
+        return marked(said, format!("words name {unit}, but its {numbers}"));
     }
     // Where each size names its own unit, what is written is no guess (docs/decisions/301-unit-kinds.md).
     let both_marks = sizes.marks.mm > 0 && sizes.marks.inch > 0 && !sizes.marks.all_say;
@@ -93,6 +100,17 @@ fn named(unit: Unit, sizes: &Sizes) -> Fact<UnitSaid> {
 fn has_misfit(sizes: &Sizes) -> bool {
     let is = |d: &Doubt| matches!(d, Doubt::NotTheSame { .. });
     sizes.sizes.iter().any(|s| s.doubts.iter().any(is))
+}
+
+/// The only word that names it does not fit the rest of the sheet: the likelier unit of the two.
+fn by_word(page: &Page, sizes: &Sizes, word: &UnitWord) -> Fact<UnitSaid> {
+    let unit = page.beside_word(sizes, word);
+    let kind = kind_of(unit, sizes);
+    let mut by = vec![word.text.clone()];
+    by.extend(page.against_word(sizes, word));
+    let its = word.unit;
+    let why = format!("one word alone names {its}, and the rest of the sheet speaks against it");
+    Fact::new(Some(UnitSaid { unit, kind }), Sure::Marked, by, why)
 }
 
 /// No word and no size names it: what the signs say, and mm when they say nothing.
@@ -154,14 +172,17 @@ pub fn unit(page: &Page, sizes: &Sizes) -> Fact<UnitSaid> {
         return Fact::new(None, Sure::Asked, words(sizes), why);
     }
     match sizes.unit {
-        Some(unit) => named(unit, sizes),
+        Some(unit) => named(page, unit, sizes),
         None if sizes.units.len() > 1 => Fact::new(
             None,
             Sure::Asked,
             [words(sizes), witnesses(sizes)].concat(),
             "it names more than one unit",
         ),
-        None => by_signs(page, sizes),
+        None => match &sizes.word {
+            Some(word) => by_word(page, sizes, word),
+            None => by_signs(page, sizes),
+        },
     }
 }
 

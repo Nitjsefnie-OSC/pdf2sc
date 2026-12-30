@@ -53,7 +53,7 @@ const NAMES: [&str; 9] = [
     "SIZES",
 ];
 /// The same in other languages. Some of these words have a second meaning, so the unit has to stand right behind them.
-const NAMES_ELSEWHERE: [&str; 18] = [
+pub const NAMES_ELSEWHERE: [&str; 18] = [
     "单位",
     "單位",
     "単位",

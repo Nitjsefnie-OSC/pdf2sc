@@ -1,18 +1,18 @@
 # 311: What the texts say about the whole sheet, and what is taken from them without a look
 
-**Status: accepted** ([comment](https://github.com/mkinney/pdf2sc/issues/311#issuecomment-8211474069)), with an answer to each of the six points that were open.
+**Status: accepted** ([comment](https://github.com/mkinney/pdf2sc/issues/311#issuecomment-8211474069)), with an answer to each of the six points that were open, and [comment](https://github.com/mkinney/pdf2sc/pull/340#issuecomment-8220547435) on one word alone and on too few signs.
 
-[Slice 4](https://github.com/mkinney/pdf2sc/issues/311) has one function now, `sheet_facts` ([docs/sheet-facts.md](../sheet-facts.md)): from the texts of a sheet to its unit, its scale and the scale of single views, its projection, its general tolerance, how many sheets and how many parts. Each fact says how sure it is and which texts say it. The steps are those of [the plan](https://github.com/mkinney/pdf2sc/issues/311#issuecomment-8207749091). The measure is the table of 260 made-up sheets in [tests/meaning/sheets](../../tests/meaning/README.md#what-the-texts-say-about-the-sheet).
+[Slice 4](https://github.com/mkinney/pdf2sc/issues/311) has one function now, `sheet_facts` ([docs/sheet-facts.md](../sheet-facts.md)): from the texts of a sheet to its unit, its scale and the scale of single views, its projection, its general tolerance, how many sheets and how many parts. Each fact says how sure it is and which texts say it. The steps are those of [the plan](https://github.com/mkinney/pdf2sc/issues/311#issuecomment-8207749091). The measure is the table of 270 made-up sheets in [tests/meaning/sheets](../../tests/meaning/README.md#what-the-texts-say-about-the-sheet).
 
 | | before | now |
 |---|---|---|
-| right | 159 | 226 |
+| right | 159 | 236 |
 | marked | 22 | 22 |
 | asked | 32 | 9 |
 | lost | 37 | 3 |
 | wrong without a mark | 9 | 0 |
 
-"Before" is the branch of the table with the plain parts merged in; the table itself was first counted with 158, 23, 34, 37 and 7. It had 259 sheets then. The answers below changed the right value of seven rows and added one.
+"Before" is the branch of the table with the plain parts merged in; the table itself was first counted with 158, 23, 34, 37 and 7. It had 259 sheets then. The answers below changed the right value of nine rows and added eleven.
 
 ## What is taken without a person's look
 
@@ -20,7 +20,7 @@ A fact is **sure** only when words of the sheet say it and nothing on the sheet 
 
 | Fact | Sure | Marked | A question |
 |---|---|---|---|
-| Unit | a note or the title block names it; METRIC as a word of its own is mm; each size names its unit; each size stands in both units, 25.4 apart | signs or the look of the numbers say it; two numbers of one size are not 25.4 apart; some lines fit only in the other unit; nothing says it: mm | two units named and no word says which is first; signs for both; a unit that is neither |
+| Unit | a note or the title block names it; one word alone, such as METRIC or MM, and nothing speaks for the other unit; each size names its unit; each size stands in both units, 25.4 apart | signs or the look of the numbers say it; two numbers of one size are not 25.4 apart; some lines fit only in the other unit; one word alone against the rest of the sheet; stated for the sheet, and the numbers plainly look like the other unit; nothing says it: mm | two units named and no word says which is first; signs for both; a unit that is neither |
 | Scale | one scale; NOT TO SCALE, NTS, SCALE: NONE alone | a ratio without the word SCALE | scales that differ; a ratio beside NOT TO SCALE; only views have one |
 | Projection | a word names it | only the drawn symbol | both are named |
 | General tolerance | read, and no question | one for angles that stands alone | a question about a part of it |
@@ -40,11 +40,22 @@ With **"Stop and tell me"** a unit that too little says, or nothing, still gives
 They were open when this file was proposed, and are [decided](https://github.com/mkinney/pdf2sc/issues/311#issuecomment-8211474069).
 
 1. **A unit that only the brackets say** (`1.000 [25.40]`): no mark, as [decision 201](201-ends-and-units.md) says. 25.4 between the two numbers proves which one is in inches. When they are not 25.4 apart there is a mark.
-2. **A sheet that says nothing about its unit:** mm, marked, and a part is built. The first line of the report and one of its first rows ask for the unit. This replaces that part of [decision 187](187-unit-from-the-sheet.md). The same holds when too little says the unit: the function takes the unit that the few signs speak for, marked. **The price:** one sign can point to the wrong unit. Four plates of [tests/unit](../../tests/README.md) show it: one in mm with nothing but `±.005 IN`, one in mm with an inch thread, one in inches whose numbers look like mm, and one in inches on which nothing says the unit. They gave no part before. Now each gives a part that is 25.4 times too large or too small, with `CHECK:` in its name and "check this" at each size. Signs for both units still give no part, unless only a thread or a drill speaks for the other one.
+2. **A sheet that says nothing about its unit:** mm, marked, and a part is built. The first line of the report and one of its first rows ask for the unit. This replaces that part of [decision 187](187-unit-from-the-sheet.md). The same holds when too little says the unit ([comment](https://github.com/mkinney/pdf2sc/pull/340#issuecomment-8220547435)): the function takes the unit that the few signs speak for, marked. **The price:** one sign can point to the wrong unit. Four plates of [tests/unit](../../tests/README.md) show it: one in mm with nothing but `±.005 IN`, one in mm with an inch thread, one in inches whose numbers look like mm, and one in inches on which nothing says the unit. They gave no part before. Now each gives a part that is 25.4 times too large or too small, with `CHECK:` in its name and "check this" at each size. Signs for both units still give no part, unless only a thread or a drill speaks for the other one.
 3. **Zeros at the end** (`4.00`, `2.50`, `1.75` and nothing else): inches, marked, when two sizes or more have them and nothing speaks for mm (`reader/src/sizes/unit_lean.rs`). A length such as `0.50`, below one with its zero, speaks for mm (RULES 47).
 4. **`ANGLES ±1°` alone:** the general tolerance for angles, marked: the report and the page say that it stands alone. When another text already gives one for angles it stays a question.
 5. **More than one sheet:** a part is built, with `CHECK:` and a row that names what was not read (`plugin/importer/src/more_sheets.rs`). For a file with more pages the row is "Check the part: page 2 of this PDF was not read", for one page whose texts count more sheets "Check the part: its drawing has more sheets than this one".
 6. **Said twice in two ways:** the function calls it a question. With "Build it" the importer takes the unit that the sizes and the lines fit, marked (`unit_that_fits`). When nothing speaks for either, or something for both, it asks. For two scales, and for two projections, the lines already decide ([301](301-plain-parts.md)).
+
+## One word alone
+
+[Decided](https://github.com/mkinney/pdf2sc/pull/340#issuecomment-8220547435) after a review: METRIC over a column of threads made a plate in inches 25.4 times too small, without a mark.
+
+- **A single word** (METRIC, MM, INCH) names the unit for sure only when the numbers, the tolerances and the lines do not speak for the other one. A thread or a drill does not count, and neither does the unit at a single size.
+- **When they do,** the part is built in the likelier unit: the other one when nothing else speaks for the word and the signs would be enough without it, else that of the word. Its name begins with `CHECK:`, each size has a doubt, and one row names both units. "Stop and tell me" gives no part. The page asks for the unit.
+- **Weak signs count too.** `0.375`, and zeros at the end as in `4.00`, speak for inches here. They do not count when a tolerance or the lines say the unit of the word: many programs write mm with three decimals.
+- **What is stated for the whole sheet wins:** a sentence, or the cell of the title block with its label, such as `DIMENSIONS IN` beside `MILLIMETERS`, or `UNITS: MM`. A word without a label counts as a single word, also in the title block. When the numbers plainly look like the other unit (two or more such as `.250`, or three or more whole numbers, as in [decision 187](187-unit-from-the-sheet.md)), and no line and no tolerance says the stated one, the part has `CHECK:` and one row. **The price:** a large part in inches with whole numbers only gets this row, when its lines have no usual scale.
+
+The rule stands in `reader/src/sizes/unit_word.rs`.
 
 "Not to scale" is recorded ([comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8198681222)), and so is that finish, material and hardness only have to do no harm ([comment](https://github.com/mkinney/pdf2sc/issues/311#issuecomment-8201259932)).
 

@@ -21,3 +21,12 @@ ALL DIMENSIONS IN MM ¦ 1.250 ±.005 ¦ .500 | unit mm | sure | HARM 4: the note
 DIMENSIONS ARE IN INCHES ¦ 0,5 ¦ 12,5 | unit inch | sure | RULES 46: the note decides, also against a comma
 1.50" ¦ 2.25" ¦ 3.00" ¦ 40 mm | unit inch | sure | RULES 49 and docs/decisions/301-unit-kinds.md: each size names its unit and needs no mark, and one row of the report names the odd one
 25 mm ¦ 40 mm ¦ 60 mm ¦ 1.5" | unit mm | sure | RULES 49 and docs/decisions/301-unit-kinds.md: each size names its unit and needs no mark, and one row of the report names the odd one
+METRIC ¦ 4.000 ¦ 2.500 ¦ .375 ¦ .250 | unit inch | marked | docs/decisions/311-sheet-facts.md, "One word alone": the word can be the head of a column, and the numbers are written the inch way (RULES 47)
+METRIC ¦ TOLERANCES ±.005 ¦ 40.5 ¦ 25.5 | unit mm | marked | docs/decisions/311-sheet-facts.md, "One word alone": one tolerance speaks for inches, and that is too little to take them
+METRIC ¦ 4.00 ¦ 2.50 ¦ 1.75 | unit mm | marked | docs/decisions/311-sheet-facts.md, "One word alone": zeros at the end lean to inches (RULES 47)
+METRIC ¦ M6 ¦ .375 ¦ .250 ¦ 1.500 | unit inch | marked | docs/decisions/311-sheet-facts.md, "One word alone": a thread does not count, also not for the word (RULES 48)
+INCH ¦ 40 ¦ 125 ¦ 60 | unit mm | marked | docs/decisions/311-sheet-facts.md, "One word alone": whole numbers speak for mm (RULES 47)
+MM ¦ .375 ¦ .250 ¦ 1.500 | unit inch | marked | docs/decisions/311-sheet-facts.md, "One word alone": a lone MM counts no more than METRIC
+MM ¦ 1/4-20 UNC ¦ 40 | unit mm | sure | docs/decisions/311-sheet-facts.md, "One word alone": a thread does not count (RULES 48)
+METRIC ¦ ISO 2768-m ¦ 7.000 ¦ 12.500 | unit mm | sure | docs/decisions/311-sheet-facts.md, "One word alone": three decimals can be mm too, and the tolerance says so
+UNITS: METRIC ¦ .375 ¦ .250 ¦ 1.500 | unit mm | marked | docs/decisions/311-sheet-facts.md, "One word alone": a field of the title block wins, and the numbers are told

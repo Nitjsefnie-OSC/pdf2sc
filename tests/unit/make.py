@@ -38,6 +38,8 @@ ZERO_FIRST = {**DECIMAL, 0.375: "0.375", 0.25: "0.250", 0.5: "0.500"}
 FRACTION = {4: "4", 2.5: "2\u00bd", 0.375: "3/8", 0.25: "\u00bc", 0.5: "\u00bd", 3: "3", 1.5: "1 1/2"}
 # Four digits after the point or none say something about the unit. Two do not.
 NEUTRAL = {4: "4.00", 2.5: "2.50", 0.375: "0.38", 0.25: "0.25", 0.5: "0.50", 3: "3.00", 1.5: "1.50"}
+SMALL = Plate(MM, 4, 2.5, 0.375, 0.25, 0.5)  # the numbers of THIN, in mm
+UNEVEN = Plate(MM, 100.25, 60.75, 8.25, 7.25, 15.25)
 ROUNDED = Plate(INCH, 4, 2.5, 0.38, 0.25, 0.5)  # as its numbers say it
 ZEROS = Plate(INCH, 8, 6, 1.5, 1.25, 1.75)
 HALF = Plate(INCH, 4, 2.5, 0.5, 0.25, 0.5)  # right with two digits too
@@ -124,6 +126,20 @@ def scan():
     s = pen.Sheet()
     s.frame([], title=False)
     s.out.append("q 760 0 0 510 41 42 cm BI /W 2 /H 2 /CS /G /BPC 8 /F /AHx ID f0e0e0f0> EI Q")
+    return s
+
+
+def with_threads(part, words, head):
+    """Beside the plate a table of threads for the mating part, with the word for a unit over its second column."""
+    s = draw(part, words, **SMALLER)
+    x, y, wide, step = 420, 470, 60, 16
+    for i in range(4):
+        s.line(x, y - i * step, x + 2 * wide, y - i * step, 0.5)
+    for i in range(3):
+        s.line(x + i * wide, y, x + i * wide, y - 3 * step, 0.5)
+    for i, row in enumerate((("BOLT", head), ("A", "M6"), ("B", "M8"))):
+        for k, text in enumerate(row):
+            s.text(x + k * wide + 5, y - (i + 1) * step + 4, text, 8)
     return s
 
 
@@ -231,6 +247,18 @@ SHEETS = {
     "inch-one-text-twice": (THIN, lambda: draw(THIN, {**DECIMAL, 2.5: f"2.500 {PM}.005"}, **SMALLER)),
     # Its numbers and its lines fit mm only.
     "both-named": (METRIC, lambda: draw(METRIC, rows=[("DIMENSIONS IN", "INCHES")], notes=("ALL DIMENSIONS IN MILLIMETERS",))),
+    # One word that stands alone names the unit, and the numbers or a tolerance speak for the other one
+    # (docs/decisions/311-sheet-facts.md, "One word alone").
+    "word-metric-over-threads": (THIN, lambda: with_threads(THIN, DECIMAL, "METRIC")),
+    "word-metric-alone": (THIN, lambda: draw(THIN, DECIMAL, notes=("METRIC",), **SMALLER)),
+    "word-inch-numbers-mm": (METRIC, lambda: draw(METRIC, notes=("INCH",), **SMALLER)),
+    "word-mm-inch-tolerance": (METRIC, lambda: draw(METRIC, MM2, notes=("MM",), rows=LIMIT, **SMALLER)),
+    # Nothing speaks against it: a thread is bought.
+    "forms-word-alone": (METRIC, lambda: draw(METRIC, notes=("METRIC", "THREADS OF THE MATING PART: 1/4-20 UNC"), **SMALLER)),
+    # In the title block with its label it is said for the sheet: it wins, and the numbers are told.
+    "forms-stated-against-numbers": (SMALL, lambda: draw(SMALL, DECIMAL, pen.INCH, rows=[("DIMENSIONS IN", "MILLIMETERS")], **SMALLER)),
+    # Really nothing: no whole number, none below one, no zero at the end.
+    "no-sign-at-all": (UNEVEN, lambda: draw(UNEVEN, **SMALLER)),
     # No size is found.
     "scan": (None, scan),
     "letters-as-lines": (None, lambda: drawn(False)),

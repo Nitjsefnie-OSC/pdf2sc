@@ -78,15 +78,19 @@ pub fn texts_of<'a>(page: &'a Page, known: &HashSet<usize>) -> Texts<'a> {
 /// Step 2 (slice 4): what each free text says. `chosen`: the unit that a person chose. The numbers are read in it, whatever the
 /// drawing names.
 pub fn statements_of(texts: Texts<'_>, chosen: Option<Unit>) -> Statements<'_> {
-    statements_as(texts, chosen, None)
+    statements_as(texts, chosen, Try::default())
 }
 
-/// `tried`: the unit of the sizes that name none, when nothing on the sheet says it (tries.rs).
-pub(super) fn statements_as(
-    texts: Texts<'_>,
-    chosen: Option<Unit>,
-    tried: Option<Unit>,
-) -> Statements<'_> {
+/// A page that is read once more (tries.rs).
+#[derive(Clone, Copy, Default)]
+pub struct Try {
+    /// The unit of the sizes that name none, when nothing on the sheet says it.
+    pub unit: Option<Unit>,
+    /// Without the only word that names a unit (unit_word.rs).
+    pub is_deaf: bool,
+}
+
+pub(super) fn statements_as(texts: Texts<'_>, chosen: Option<Unit>, tried: Try) -> Statements<'_> {
     let Texts {
         mut seen,
         arrows,
@@ -100,8 +104,9 @@ pub(super) fn statements_as(
         &views,
         &tables,
         &seen.ground,
+        tried.is_deaf,
     );
-    if let Some(unit) = tried {
+    if let Some(unit) = tried.unit {
         named.unit.get_or_insert((unit, By::Sizes));
         named.units = vec![unit];
     }

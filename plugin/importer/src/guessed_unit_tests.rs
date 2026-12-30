@@ -90,6 +90,11 @@ fn a_sheet_that_does_not_say_its_unit_gives_a_part_and_asks_for_the_unit_first()
         (
             "no-sign",
             format!("{named} mm."),
+            "the unit is mm, by the way its numbers are written",
+        ),
+        (
+            "no-sign-at-all",
+            format!("{named} mm."),
             "the unit is mm. Nothing on the drawing says it",
         ),
         (
@@ -143,12 +148,14 @@ fn no_sketch_is_sure_while_the_unit_is_not_known() {
     let (inch, mm) = (Some(Unit::Inch), Some(Unit::Mm));
     let filled = "Check the unit: mm was taken for these sizes and sketches";
     let nothing = "Guess: the unit is mm. Nothing on the drawing says it";
+    let written = "Guess: the unit is mm, by the way its numbers are written";
     let likely = "Check the unit: the drawing does not name it. It was taken as mm";
     let other = "Check the unit: you chose mm, but the drawing says inches";
     let chosen = "Check the unit: you chose inches, and the drawing names none";
     for (name, unit, row, sure) in [
         ("mm-title-inch-tolerance", None, Some(filled), false),
-        ("no-sign", None, Some(nothing), false),
+        ("no-sign", None, Some(written), false),
+        ("no-sign-at-all", None, Some(nothing), false),
         ("mm-by-lines", None, Some(likely), false),
         ("forms-fractions", mm, Some(other), false),
         ("no-sign", inch, Some(chosen), true),

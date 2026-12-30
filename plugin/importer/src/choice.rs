@@ -44,8 +44,11 @@ fn against(plain: &Sizes, signs: &UnitSigns, unit: Unit) -> Option<Against> {
     }
     let (yes, no) = (word(unit), word(other(unit)));
     let signs = signs.strong(other(unit));
+    let is_word = plain.word.as_ref().is_some_and(|w| w.unit != unit);
     let says = if plain.unit.is_some() && plain.both.is_none() {
         format!("the drawing says {no}")
+    } else if is_word {
+        format!("one word on the sheet says {no}")
     } else if plain.units.len() > 1 || plain.both.is_some() {
         format!("the drawing names {no} too")
     } else if signs.is_empty() {
@@ -86,9 +89,14 @@ impl Choice {
         if let Some(against) = &self.against {
             return Some(against.line.clone());
         }
-        let is_said = self.plain.unit.is_some() || !self.signs.strong(self.unit).is_empty();
+        let is_said = self.is_named() || !self.signs.strong(self.unit).is_empty();
         let yes = word(self.unit);
         (!is_said).then(|| format!("You chose {yes}; the drawing does not say its unit."))
+    }
+
+    /// Does the drawing name a unit, also by one word that the rest of it does not agree with?
+    fn is_named(&self) -> bool {
+        self.plain.unit.is_some() || self.plain.word.is_some()
     }
 
     /// The person has the last word. When the drawing says something else, each number tells it.
@@ -96,7 +104,7 @@ impl Choice {
         let doubt = self.against.as_ref().map(|a| a.whole.clone());
         let told = match &self.against {
             Some(against) => Some([against.row(), against.whole.clone()]),
-            None if self.plain.unit.is_some() => {
+            None if self.is_named() => {
                 let from = format!("You chose {}.", word(self.unit));
                 let both = self.plain.both.as_ref();
                 both.map(|b| both_row(b, self.unit, &from))

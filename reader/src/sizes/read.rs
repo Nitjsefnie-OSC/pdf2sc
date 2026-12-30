@@ -24,7 +24,7 @@ use super::own::of_sheet;
 use super::pictured::{by_words, from_picture, is_aside};
 use super::places::{Placed, place};
 use super::read_steps::{Joined, drawn_of, join};
-use super::read_texts::{statements_as, texts_of};
+use super::read_texts::{Try, statements_as, texts_of};
 use super::rings;
 use super::scale::weigh;
 use super::seams::{Places, Seen, Statements, Ties};
@@ -185,6 +185,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         marks,
         foreign,
         both,
+        word,
         dual: _,
     } = named;
     let unit = taken.unit;
@@ -279,6 +280,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         marks,
         foreign,
         both,
+        word,
         kinds: said,
         scale: scale.seen_on(page, unit),
         sizes,
@@ -300,12 +302,12 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
 }
 
 /// `chosen`: the unit that a person chose. The numbers are read in it, whatever the drawing names.
-/// `tried`: the unit of the sizes that name none, when nothing on the sheet says it.
+/// `tried`: what is taken when the sheet is read once more.
 /// `known`: the texts of the page that something else has read.
 pub fn read_as(
     page: &Page,
     chosen: Option<Unit>,
-    tried: Option<Unit>,
+    tried: Try,
     known: &HashSet<usize>,
 ) -> Result<Sizes, Refusal> {
     let said = statements_as(texts_of(page, known), chosen, tried);

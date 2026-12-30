@@ -101,6 +101,5 @@ mod tests {
             assert!(ways_of(text).is_empty(), "{text}");
         }
         assert_eq!(ways_of("FIRST ANGLE / THIRD ANGLE").len(), 2);
-        {}
     }
 }

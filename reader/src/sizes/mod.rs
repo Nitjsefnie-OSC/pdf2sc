@@ -124,6 +124,7 @@ mod unit;
 mod unit_lean;
 mod unit_scale;
 mod unit_signs;
+mod unit_word;
 mod unsaid;
 mod value;
 mod whole;
@@ -160,7 +161,9 @@ pub use speaks::{asks_for_shape, speaks_of_shape};
 pub use statement::{For, Rule};
 pub use title::{Field, Title};
 pub use unit::{By, Marks};
+pub use unit_lean::lean;
 pub use unit_signs::{Says, UnitSigns};
+pub use unit_word::UnitWord;
 pub use value::Tolerance;
 pub use works::Work;
 
@@ -301,6 +304,9 @@ pub struct Sizes {
     /// Sizes stand there in both units, and the sheet does not say itself which one counts, or something is against it. The size with
     /// the largest difference.
     pub both: Option<Both>,
+    /// The only word that names the unit, METRIC or MM alone. When the rest of the sheet speaks against it, it is no answer, and
+    /// `unit` is none.
+    pub word: Option<UnitWord>,
     /// Whether it is in mm, in inches, has both at each size, or mixes them, and what says so.
     pub kinds: Kinds,
     pub scale: Scale,

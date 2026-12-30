@@ -35,6 +35,8 @@ patterns! {
     /// How many of a part are needed, as a text of its own below its name: 2 REQD, QTY 4.
     NEEDED = any_case(r"^(?:\d{{1,3}} ?(?:REQ'?D|REQUIRED|OFF|PCS?|STÜCK|STK)\.?|(?:QTY|MAKE)[ .:]*\d{{1,3}})$");
     A_NAME = new(r"^\p{{L}}[\p{{L}} .'-]{{2,40}}$");
+    /// TAPPED HOLE over 4 REQD: a feature of the part, and no part.
+    FEATURE = any_case(r"(?:\b(?:HOLES?|SLOTS?|(?:COUNTER|C'?)?BORES?|C'?SINKS?|COUNTERSINKS?|CSK|POCKETS?|KEYWAYS?|KEYSEATS?|GROOVES?|CHAMFERS?|FILLETS?|THREADS?|NOTCH(?:ES)?|TAPPED|REAMED|DRILLED|NUTEN|GEWINDE)|BOHRUNG(?:EN)?)$");
     /// -1 SHOWN and -2 OPPOSITE: the sheet shows one part, and the other one is its mirror.
     SHOWN = any_case(r"^-?(\d{{1,3}}) (?:AS )?SHOWN$");
     OPPOSITE = any_case(r"^-?(\d{{1,3}}) (?:OPP(?:OSITE)?\b\.?(?: HAND)?|MIRROR(?:ED)?(?: IMAGE)?)$");
@@ -254,7 +256,9 @@ fn below_names(runs: &[Run], free: &dyn Fn(&usize) -> bool) -> Vec<String> {
                 && over(r, count) > 0.0
         };
         let name = runs.iter().filter(above).map(|r| tidy(&r.text));
-        let name = name.into_iter().find(|t| A_NAME.is(t) && !NEEDED.is(t));
+        let name = name
+            .into_iter()
+            .find(|t| A_NAME.is(t) && !NEEDED.is(t) && !FEATURE.is(t));
         names.extend(name.filter(|n| !names.contains(n)));
     }
     names

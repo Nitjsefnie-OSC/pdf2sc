@@ -101,6 +101,7 @@ fn a_likely_unit_is_to_be_checked_at_each_size() {
         let read = read_in(&name, None).unwrap_or_else(|w| panic!("{name}: {}", w.rule));
         let why = match name.as_str() {
             "both-named" => "names mm and inches",
+            name if name.starts_with("word-") => " only by the word \"",
             _ => "does not name its unit",
         };
         let said = |n: usize| {
@@ -118,7 +119,8 @@ fn a_likely_unit_is_to_be_checked_at_each_size() {
         let is_asked = ["Check the unit: ", "Guess: the unit is "]
             .iter()
             .any(|b| row.starts_with(b));
-        assert_eq!(is_asked, likely, "{name}: {row}");
+        let is_told = name == "forms-stated-against-numbers";
+        assert_eq!(is_asked, likely || is_told, "{name}: {row}");
         assert!(row.chars().count() <= ROW, "{row}");
         let params = part(read).unwrap_or_else(|w| panic!("{}", w.rule)).params;
         if likely {

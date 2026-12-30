@@ -1,5 +1,5 @@
 //! A wrong part never comes without a mark (#301): a sheet that is sure, with one thing more on it that says that the part is not all.
-//! Then the name of the design says "CHECK: ". Each trap beside it leaves the name as it is. With SolidCraft itself: target/hunt2.
+//! Then the name of the design says "CHECK: ". Each trap beside it leaves the name as it is. With SolidCraft itself: tests/hunt.
 //! Provenance: original code.
 
 use crate::points::ROW;

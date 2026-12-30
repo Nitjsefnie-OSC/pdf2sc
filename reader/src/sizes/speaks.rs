@@ -53,15 +53,24 @@ pub fn shows_a_blank(text: &str) -> bool {
 /// Whether this text asks for a hole, a thread, a keyway or another shape, or says how large one is. In doubt it does, but not when
 /// it only says to break the edges.
 pub fn asks_for_shape(text: &str) -> bool {
-    LABELS.is(&tidy(text)) || asks_in_title(text)
+    let tidied = tidy(text);
+    LABELS.is(&tidied) || is_of_a_sheet(&tidied) || asks_in_title(text)
 }
 
-/// The same of a text in the title block, where FORM and BLANK ask for nothing.
+/// FOLD, ROLL, FLAT PATTERN and RAD.
+fn is_of_a_sheet(text: &str) -> bool {
+    FORMED.is(text) || FLAT.is(text) || RAD.is(text) && !BROKEN.is(text)
+}
+
+/// The same of a text in the title block, where FORM and BLANK ask for nothing. Nor does one word alone, such as ROLL, FORMED or
+/// DEVELOPED: it can be the label of a field.
 pub fn asks_in_title(text: &str) -> bool {
     let text = tidy(text);
-    let words = [&HOLES, &CUTS, &LARGE, &GERMAN, &THREAD, &FORMED, &FLAT];
+    let parts = text.split(|c: char| !c.is_alphanumeric());
+    let is_alone = parts.filter(|p| !p.is_empty()).count() < 2;
+    let words = [&HOLES, &CUTS, &LARGE, &GERMAN, &THREAD];
     words.iter().any(|p| p.is(&text))
-        || RAD.is(&text) && !BROKEN.is(&text)
+        || !is_alone && is_of_a_sheet(&text)
         || threads(&text.to_uppercase()).is_some()
         || speaks_of_shape(&text) && !BROKEN.is(&text)
 }
@@ -132,7 +141,12 @@ mod tests {
         ] {
             assert!(asks_for_shape(text), "{text}");
         }
-        for text in ["BRACKET, FLAT PATTERN", "FOLD UP 90", "ROLL TO 150 RAD"] {
+        for text in [
+            "BRACKET, FLAT PATTERN",
+            "FLAT-PATTERN",
+            "FOLD UP 90",
+            "ROLL TO 150 RAD",
+        ] {
             assert!(asks_in_title(text), "{text}");
         }
     }
@@ -165,7 +179,16 @@ mod tests {
         ] {
             assert!(!asks_for_shape(text), "{text}");
         }
-        for text in ["BLANK", "FORM", "FORM 90"] {
+        for text in [
+            "BLANK",
+            "FORM",
+            "FORM 90",
+            "ROLL",
+            "FOLDED",
+            "FORMED:",
+            "DEVELOPED",
+            "RAD.",
+        ] {
             assert!(!asks_in_title(text), "{text}");
         }
     }

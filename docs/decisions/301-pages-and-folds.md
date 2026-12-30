@@ -33,7 +33,7 @@ A first step that needs none of this: read each page alone, and name in the row 
 
 - `FLAT PATTERN` and `DEVELOPED` count in the name of the part too: `TITLE: BRACKET, FLAT PATTERN` is said, and marks the part without any other word.
 - These ask nothing: `FORMED IN ONE PIECE`, `ROLLED STEEL`, `COLD ROLLED`, `HOT ROLLED`, `ROLL PIN`, `ROLLING DIRECTION`, `DEVELOPED BY` somebody, `BREAK SHARP EDGES .015 RAD MAX`.
-- `FORM` and `BLANK` alone ask nothing in a title block, where they are a label or an empty field. Nor do `FORM APPROVED`, `FORM 2579` and `LEFT BLANK` anywhere.
+- One word alone asks nothing in a title block, where it can be the label of a field: `ROLL`, `FOLDED`, `FORMED`, `DEVELOPED`, `RAD`. `FORM` and `BLANK` ask nothing there with other words either. Nor do `FORM APPROVED`, `FORM 2579` and `LEFT BLANK` anywhere.
 - `THREAD ROLLING`, alone or with `PERMITTED` and the like, is a process and asks nothing any more. `THREAD ROLLING BOTH ENDS` asks for a thread, as before.
 
 **What can go wrong.** A folded part that is drawn as it is when it is finished, with a note such as `FOLD UP 90`, gets a mark for nothing. That is the same as with `BEND`.

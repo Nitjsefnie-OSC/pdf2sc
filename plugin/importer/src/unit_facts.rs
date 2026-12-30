@@ -2,6 +2,7 @@
 //! where the two say the same, the statement is the answer; where they differ, the old way stays, and the difference has a name
 //! that can be counted (examples/unit_ways.rs). Provenance: original code; the plan is in docs/decisions/311-sheet-facts.md.
 
+use crate::mixed;
 use crate::part::Why;
 use crate::tried::Doubt;
 use crate::unit::{Taken, old_way, word};
@@ -38,10 +39,13 @@ pub fn of_fact(fact: &Fact<UnitSaid>) -> Way {
     }
 }
 
-/// The way of the program until now.
-pub fn of_old(old: &Result<Taken, Why>) -> Way {
+/// The way of the program until now. The row that lists the sizes in the other unit is no doubt about the unit of the sheet:
+/// each of those sizes has its own proof.
+pub fn of_old(old: &Result<Taken, Why>, sizes: &Sizes) -> Way {
+    let lists =
+        |taken: &Taken| !sizes.kinds.is_open && taken.told == mixed::row(&sizes.kinds, taken.unit);
     match old {
-        Ok(taken) if taken.told.is_none() => Way::Quiet(taken.unit),
+        Ok(taken) if taken.told.is_none() || lists(taken) => Way::Quiet(taken.unit),
         Ok(taken) => Way::Marked(taken.unit),
         Err(_) => Way::Asked,
     }
@@ -50,7 +54,7 @@ pub fn of_old(old: &Result<Taken, Why>) -> Way {
 /// The statement about the unit, when it comes to the same as the old way.
 pub fn agreed(page: &Page, sizes: &Sizes, old: &Result<Taken, Why>) -> Option<Fact<UnitSaid>> {
     let fact = sheet_facts(page, sizes).unit;
-    (of_fact(&fact) == of_old(old)).then_some(fact)
+    (of_fact(&fact) == of_old(old, sizes)).then_some(fact)
 }
 
 /// In which way the two differ on this page when nobody chose a unit, as one line without a word of the drawing. None: they
@@ -58,7 +62,7 @@ pub fn agreed(page: &Page, sizes: &Sizes, old: &Result<Taken, Why>) -> Option<Fa
 pub fn differs(page: &Page, stops: bool) -> Result<Option<String>, Refusal> {
     let sizes = page.sizes()?;
     let on_doubt = if stops { Doubt::Stop } else { Doubt::Build };
-    let old = of_old(&old_way(page, &sizes, on_doubt));
+    let old = of_old(&old_way(page, &sizes, on_doubt), &sizes);
     let new = of_fact(&sheet_facts(page, &sizes).unit);
     let line = format!("before: {}; by the statements: {}", old.name(), new.name());
     Ok((old != new).then_some(line))

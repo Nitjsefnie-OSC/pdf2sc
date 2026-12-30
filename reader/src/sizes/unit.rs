@@ -119,6 +119,12 @@ fn first(text: &str) -> String {
     out.trim().to_string()
 }
 
+/// HYBRID says that both units are there, and not which one a number is in.
+pub fn says_both(text: &str) -> bool {
+    let found = SYSTEM.find(text.trim());
+    found.is_some_and(|f| f.group(1).as_deref() == Some("HYBRID"))
+}
+
 /// The units that the words of a drawing name: none, one, or both. `texts`: in capital letters.
 pub fn units_of(texts: &[String]) -> Vec<Unit> {
     let texts: Vec<String> = texts.iter().map(|t| first(t)).collect();
@@ -129,9 +135,14 @@ pub fn units_of(texts: &[String]) -> Vec<Unit> {
             .any(|f| f.group(1).as_deref() == Some(word))
     };
     let (metric, hybrid) = (system("METRIC"), system("HYBRID"));
-    let mm = says(&texts, &MM) || has(&texts, &["MILLIMETERS", "MILLIMETRES"]) || metric || hybrid;
-    let inch =
-        says(&texts, &INCH) || has(&texts, &["INCHES"]) || texts.iter().any(|t| IN.is(t)) || hybrid;
+    let mm = says(&texts, &MM) || has(&texts, &["MILLIMETERS", "MILLIMETRES"]) || metric;
+    let inch = says(&texts, &INCH) || has(&texts, &["INCHES"]) || texts.iter().any(|t| IN.is(t));
+    // HYBRID says less than words that name the units: INCH [mm] beside it says which one is first.
+    let (mm, inch) = if hybrid && !mm && !inch {
+        (true, true)
+    } else {
+        (mm, inch)
+    };
     let both = [(mm, Unit::Mm), (inch, Unit::Inch)];
     both.into_iter().filter(|b| b.0).map(|b| b.1).collect()
 }
@@ -308,6 +319,10 @@ mod tests {
         assert_eq!(named("METRIC"), [Unit::Mm]);
         assert_eq!(named("UNITS: METRIC"), [Unit::Mm]);
         assert_eq!(named("HYBRID"), [Unit::Mm, Unit::Inch]);
+        assert_eq!(
+            units_of(&["HYBRID".into(), "INCH [MM]".into()]),
+            [Unit::Inch]
+        );
         for text in ["ISO METRIC THREAD M9", "METRIC COARSE", "HYBRID BEARING"] {
             assert_eq!(named(text), [], "{text}");
         }

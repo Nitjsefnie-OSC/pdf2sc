@@ -39,7 +39,8 @@ Three ways were tried on the 1,581 signs of `tests/signs`, with the same pieces 
 - A fraction with a level bar, and one number above another, come out as rows of their own; slice 3 puts them together.
 - A row that stands on its head and reads as well that way (66 and 99) is read level; an upright one gets a doubt and both readings.
 - Signs of tolerance frames, welds and surfaces are not read as what they are: they come out as `�` or marked.
-- The private real drawings were not measured: the tools of the slice read only the PDFs of our generators.
+- **Real scans (round for real files):** an example program opens a PDF page, a PNG or a JPEG, sets it upright and hands the slice its page; uneven light, grain, a blueprint and a second, lighter ink are dealt with before ink is told from paper. On made-up sheets that are worn on purpose the wrong answers without a mark fell for each kind (uneven light 672 to 1, faint ink 609 to 21, thick strokes 106 to 46 of 2,496 texts) and are 0 for none. On the made-up sheets as made 2 of 8,741 are left, on damaged texts 10 of 860, on the doors 0 of 1,581. On 181 private real files, counted only: about one text in four is sure in a PDF and one in eight in a picture; what is right there is not known, as they have no labels.
+- **Not solved:** lettering by hand is as in the first round. A teaching with our own pen strokes, signs that touch and wear was tried twice and read fewer made-up sheets right, so the numbers of the first round stay, and the teaching program of the branch no longer gives those bytes again.
 - Writing that runs on (script), other alphabets, and letters under about 7 pixels.
 
 ## Cost to change

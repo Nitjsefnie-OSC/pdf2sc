@@ -20,6 +20,7 @@ jobs:
       - run: python3 tests/sheets/test_make.py
       - run: python3 tests/sheets/test_old.py
       - run: python3 tests/sheets/test_judge.py
+      - run: python3 tests/plain/test_make.py
       - run: python3 tests/charts/test_charts.py
       - run: python3 tests/charts/test_cases.py
       - run: python3 tests/charts/test_standards.py
@@ -237,7 +238,7 @@ jobs:
           python3 -I tests/doubts/make.py "$RUNNER_TEMP/doubt-styles" --styles
           node web/tests/sizes.mjs target/web-page target/release/examples/sizes "$RUNNER_TEMP/styles" "$RUNNER_TEMP/doubts" "$RUNNER_TEMP/doubt-styles"
       - name: The page gets the sizes that its reader before gave, on each page of all these drawings (#303)
-        run: node web/tests/same.mjs target/web-page tests target/web-page/example.pdf "$RUNNER_TEMP/styles" "$RUNNER_TEMP/doubts" "$RUNNER_TEMP/doubt-styles"
+        run: node web/tests/same.mjs target/web-page --list reader/tests/differences.json tests target/web-page/example.pdf "$RUNNER_TEMP/styles" "$RUNNER_TEMP/doubts" "$RUNNER_TEMP/doubt-styles"
   open:
     needs: changes
     if: needs.changes.outputs.text_only != 'true'
@@ -269,6 +270,10 @@ jobs:
             !target/pdf2sc-open/tests/
           if-no-files-found: error
           retention-days: 30
+      - name: Home drawings, the simplest parts that a person at home draws, give their part (#301)
+        run: python3 plugin/importer/ci/test_plain.py target/pdf2sc-open "$RUNNER_TEMP/plain"
+      - name: The family of home drawings, 208 sheets of 13 simple parts, against the list of what gives no part yet (#301)
+        run: python3 plugin/importer/ci/test_family.py target/pdf2sc-open "$RUNNER_TEMP/family"
       # Last, because a change of the reader makes it red more often than the others.
       # All pairs run once a day: made-up-sheets.yml.
       - name: Untidy made-up sheets, each part once and each style once, against the list of what is not right yet (#266)

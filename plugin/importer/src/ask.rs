@@ -1,8 +1,9 @@
 //! What is not sure about a size, as one short question for the row of the report. The whole sentence stands behind it.
 //! Provenance: original code; the doubts are those of `reader/`.
 
+use pdf2sc_plugin::measure::tidy;
 use pdf2sc_plugin::short;
-use pdf2sc_reader::sizes::{Doubt, Taken, Word};
+use pdf2sc_reader::sizes::{Doubt, Odd, Taken, Word};
 
 /// Letters of a text of the drawing in a question. All of it stands in the whole sentence.
 const TEXT: usize = 24;
@@ -74,6 +75,27 @@ fn word(word: Word) -> &'static str {
     }
 }
 
+/// What the text of a size itself makes doubtful.
+fn odd(odd: &Odd) -> String {
+    let t = |text: &str| short(text, TEXT);
+    match odd {
+        Odd::Point(s) => format!("is a point missing in its tolerance \"{}\"?", t(s)),
+        Odd::Tolerated => "is it only for reference? It has a tolerance".into(),
+        Odd::Blank(s) => format!("is it {}?", t(s)),
+        Odd::Parts => "is the number below the bar right?".into(),
+        Odd::Steel => "is it a size or the number of a steel?".into(),
+        Odd::CountOrSize => "is it a size or a count?".into(),
+        Odd::Radians => "is it a radius or an angle in radians?".into(),
+        Odd::Ends(s) => format!("where else is it? ({})", t(s)),
+        Odd::NoAngle => "which angle does the chamfer have?".into(),
+        Odd::NoLength => "how long is the chamfer?".into(),
+        Odd::Sum(s) => format!("is their sum {} right?", t(s)),
+        Odd::Pitch(s) => format!("is {} its pitch or a length?", t(s)),
+        Odd::SmallLetter => "is it a thread or the fit of a shaft?".into(),
+        Odd::Behind(s) => format!("what does \"{}\" mean?", t(s)),
+    }
+}
+
 fn ask(doubt: &Doubt) -> String {
     let t = |text: &str| short(text, TEXT);
     let plain = match doubt {
@@ -104,6 +126,7 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::AsNear | Doubt::OnlyFits => "which of two lines does it belong to?",
         Doubt::Pushed => "another number stands at its line too",
         Doubt::OtherCircle => "which of two circles does it mean?",
+        Doubt::WhichUnit => "is it in mm or in inches?",
         Doubt::WhichCircle => "which circle has this size?",
         Doubt::Crowd => "which texts around it belong to it?",
         Doubt::Frame => "the tolerance frame at it is not read",
@@ -118,10 +141,12 @@ fn ask(doubt: &Doubt) -> String {
         return plain.into();
     }
     match doubt {
-        Doubt::OtherUnit(u) => format!("is it in {u}?"),
+        Doubt::OtherUnit(u) | Doubt::LooksLike(u) => format!("is it in {u}?"),
+        Doubt::TakenIn(u) => format!("taken in {u}, by its line. Is that right?"),
         Doubt::Unread(s) | Doubt::BehindCount(s) | Doubt::Left(s) | Doubt::Row(s) => {
             format!("what does \"{}\" mean?", t(s))
         }
+        Doubt::Odd(o) => odd(o),
         Doubt::Among(s) => format!("does \"{}\" change it?", t(s)),
         Doubt::Fit(s) => format!("the limits of its fit {} are not read", t(s)),
         Doubt::ByWord(s) => format!("is it a diameter, by \"{}\"?", t(s)),
@@ -130,7 +155,10 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::HoleOrDepth(s) => format!("is \"{}\" for the hole or its depth?", t(s)),
         Doubt::TimesOrBy(n, s) => format!("is it {n} times {0}, or {n} by {0}?", t(s)),
         Doubt::Range(a, b) => format!("is it a thread, or from {} to {}?", t(a), t(b)),
-        Doubt::NotTheSame(s) => format!("\"{}\" beside it is another size", t(s)),
+        Doubt::NotTheSame { other, apart, .. } => match apart {
+            Some(apart) => format!("\"{}\" beside it is {} mm off", t(other), tidy(*apart, 3)),
+            None => format!("\"{}\" beside it is another size", t(other)),
+        },
         Doubt::Rough(s) => format!("is \"{}\" the same size?", t(s)),
         Doubt::OtherSays(s) => format!("the other unit says \"{}\"", t(s)),
         Doubt::MaybeCount(s) => format!("is \"{}\" how often it is there?", t(s)),

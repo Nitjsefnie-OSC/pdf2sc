@@ -212,6 +212,12 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
     if main.letter && !(at_circle && fits == Some(true)) {
         main.doubt(Doubt::LetterN);
     }
+    // What only asked which number it is, the length of its line has said.
+    let settled = |d: &Doubt| matches!(d, Doubt::Odd(odd) if odd.is_settled());
+    if fits == Some(true) && main.doubts.iter().any(settled) {
+        main.doubts.retain(|d| !settled(d));
+        main.others.clear();
+    }
     if points.is_empty() {
         main.doubt(Doubt::NotJoined);
     } else if fits != Some(true) && is_underlined(r, whole.ground) {

@@ -27,3 +27,9 @@ repair: unit.rs (named) and where `Sizes::both` is filled: a unit that only pair
 unmarked | unit-mixed.txt | 1.000 [25.40] ¦ 2.500 [63.50]
 unmarked | unit-mixed.txt | 25.40 [1.000] ¦ 63.50 [2.500]
 unmarked | unit-mixed.txt | 12.7 [.500] ¦ 6.35 [.250] ¦ 40
+
+== Each size names its unit, and the unit of most counts as named
+why: Three sizes with " and one with mm, and no note. Since the unit kinds (#301) the sheet has the unit of most sizes, given as named by the sheet (By::Sizes), without a mark.
+repair: where the unit of the sheet is said: a unit that only the sizes say, while some say the other one, is the likely one and marked.
+unmarked | unit-mixed.txt | 1.50" ¦ 2.25" ¦ 3.00" ¦ 40 mm
+unmarked | unit-mixed.txt | 25 mm ¦ 40 mm ¦ 60 mm ¦ 1.5"

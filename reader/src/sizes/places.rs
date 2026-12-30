@@ -53,6 +53,7 @@ pub fn at_lines(
                     | Why::Second
                     | Why::Joined
                     | Why::Tolerance
+                    | Why::Work(_)
             )
         })
     };

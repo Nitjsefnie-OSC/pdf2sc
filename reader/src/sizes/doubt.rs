@@ -3,6 +3,7 @@
 //! repository.
 
 use super::Unit;
+use super::odd::Odd;
 use std::fmt;
 
 /// So many texts are named in one sentence.
@@ -34,6 +35,12 @@ pub enum Doubt {
     NoValue(String),
     /// The number has a unit that the drawing is not set to.
     OtherUnit(Unit),
+    /// No unit stands at it, and its line fits only when it is in this one, which is not that of the sheet (#301).
+    TakenIn(Unit),
+    /// Some lines of the sheet fit in mm and as many in inches.
+    WhichUnit,
+    /// It is written as numbers in this unit are, and no line says that it is in the one of the sheet.
+    LooksLike(Unit),
     /// A letter of it cannot be read.
     Strange,
     OddSign,
@@ -49,6 +56,8 @@ pub enum Doubt {
     /// A size with other words at it.
     Among(String),
     Word(Word),
+    /// What its own text makes doubtful (odd.rs).
+    Odd(Odd),
     Fit(String),
     /// A word such as DRILL says that it is a diameter.
     ByWord(String),
@@ -80,8 +89,13 @@ pub enum Doubt {
     Clearance,
     Bracket,
     SquareBrackets,
-    /// What stands in its brackets is not the same size in the other unit.
-    NotTheSame(String),
+    /// The number beside it is not this one in the other unit.
+    NotTheSame {
+        own: String,
+        other: String,
+        /// In mm. None: it is no number that can be meant.
+        apart: Option<f64>,
+    },
     /// The two units say the same only when the inches are rounded.
     Rough(String),
     /// What the size in the other unit has, and this one has not.
@@ -135,6 +149,12 @@ pub enum Doubt {
     Hidden(String),
     /// Large and small letters stand in it, which can be two texts.
     TwoHeights(String),
+}
+
+/// Not more than four places, and no zeros at the end.
+pub(super) fn short(n: f64) -> String {
+    let out = format!("{n:.4}");
+    out.trim_end_matches('0').trim_end_matches('.').into()
 }
 
 impl fmt::Display for Word {
@@ -211,6 +231,9 @@ impl Doubt {
             Self::OtherCircle => {
                 "Two circles lie one inside the other here, and the arrow ends at the other one. Look which of the two has this size."
             }
+            Self::WhichUnit => {
+                "Some lines of this sheet fit their numbers in mm, and others in inches. Look in which unit this one is."
+            }
             Self::WhichCircle => {
                 "One arrow stands here for more than one size, and the circles do not show which of them has this one. Look which circle it is."
             }
@@ -231,9 +254,18 @@ impl fmt::Display for Doubt {
             Self::OtherUnit(u) => {
                 write!(f, "It says {u}, but the drawing is set to the other unit.")
             }
+            Self::TakenIn(u) => write!(
+                f,
+                "It names no unit. It was taken in {u}, because only so it fits the length of its line. Look whether that is meant."
+            ),
+            Self::LooksLike(u) => write!(
+                f,
+                "It is written as a number in {u} is, but it was taken in the unit of the sheet. Look which one is meant."
+            ),
             Self::Unread(t) => write!(f, "Not read: {t}."),
             Self::Among(t) => write!(f, "Other words stand beside it: {t}."),
             Self::Word(word) => word.fmt(f),
+            Self::Odd(odd) => odd.fmt(f),
             Self::Fit(t) => write!(f, "A fit stands beside it: {t}. Its limits are not read."),
             Self::ByWord(t) => {
                 write!(
@@ -289,10 +321,17 @@ impl fmt::Display for Doubt {
                 f,
                 "It is read as a thread, but it can also be a range from {a} to {b}."
             ),
-            Self::NotTheSame(t) => write!(
-                f,
-                "Beside it stands {t}, which is not the same size in another unit."
-            ),
+            Self::NotTheSame { own, other, apart } => match apart {
+                Some(apart) => write!(
+                    f,
+                    "{own} and {other} stand here for one size in two units, but they are {} mm apart. Look which one is right.",
+                    short(*apart)
+                ),
+                None => write!(
+                    f,
+                    "Beside it stands {other}, which is not the same size in another unit."
+                ),
+            },
             Self::Rough(t) => write!(
                 f,
                 "{t} is the same size only when the inches are rounded. Look whether these are two sizes."

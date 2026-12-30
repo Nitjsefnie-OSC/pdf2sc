@@ -153,8 +153,8 @@ fn without<'a>(s: &'a str, mark: &str, at_start: bool) -> Option<&'a str> {
     }
 }
 
-/// Every way to read the text; empty when it is no plain number. An error when it names another unit.
-fn readings(text: &str, kind: Kind, unit: Unit) -> Result<Vec<Reading>, ()> {
+/// Every way to read the text; empty when it is no plain number. True: it names another unit, and the numbers are converted.
+fn readings(text: &str, kind: Kind, unit: Unit) -> (Vec<Reading>, bool) {
     let plain: String = text
         .chars()
         .map(|c| match c {
@@ -168,14 +168,14 @@ fn readings(text: &str, kind: Kind, unit: Unit) -> Result<Vec<Reading>, ()> {
     let plain = plain.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut s = plain.as_str();
     if kind == Kind::Angle {
-        return Ok(degrees(s));
+        return (degrees(s), false);
     }
     let (before, behind): (&[&str], &[&str]) = match kind {
         Kind::Diameter => (&["ø", "Ø", "⌀", "dia", "d"], &["dia.", "dia"]),
         Kind::Radius => (&["r"], &["rad.", "rad", "r"]),
         _ => (&[], &[]),
     };
-    let mut dot = false;
+    let (mut dot, mut by) = (false, None);
     if let Some((mark, rest)) = before.iter().find_map(|m| Some((*m, without(s, m, true)?))) {
         // DIA.5 can be 5 or .5: both are tried.
         dot = mark == "dia" && rest.starts_with('.');
@@ -197,14 +197,18 @@ fn readings(text: &str, kind: Kind, unit: Unit) -> Result<Vec<Reading>, ()> {
     {
         s = rest;
         if its != unit && !number(s).is_empty() {
-            return Err(());
+            by = Some(its.factor() / unit.factor());
         }
     }
     let mut ways = number(s);
     if dot {
         ways.extend(number(s[1..].trim_start()));
     }
-    Ok(ways)
+    if let Some(k) = by {
+        // SolidCraft gets the number in the unit of the drawing, and not the text.
+        ways = ways.into_iter().map(|(_, n)| (None, n * k)).collect();
+    }
+    (ways, by.is_some())
 }
 
 /// The size for SolidCraft, or why it is not taken.
@@ -214,9 +218,7 @@ pub fn size(text: &str, value: f64, kind: Kind, unit: Unit) -> Result<Size, Stri
     if value < LEAST {
         return Err("The number is too small to be a size.".into());
     }
-    let ways = readings(text, kind, unit).map_err(|()| {
-        format!("The text \"{shown}\" has another unit than the number, {value} {sign}. Correct it on the web page.")
-    })?;
+    let (ways, is_other) = readings(text, kind, unit);
     let near = |n: f64| (n - value).abs() <= NEAR * value;
     let of_value = format!("{value} {sign}");
     match ways.iter().find(|(_, n)| near(*n)) {
@@ -242,6 +244,9 @@ pub fn size(text: &str, value: f64, kind: Kind, unit: Unit) -> Result<Size, Stri
                 "Text on the drawing: \"{shown}\". Check the number."
             )),
         }),
+        None if is_other => Err(format!(
+            "The text \"{shown}\" has another unit than the number, {value} {sign}. Correct it on the web page."
+        )),
         None => Err(format!(
             "The text says \"{shown}\", the number is {value} {sign}. Correct it on the web page."
         )),

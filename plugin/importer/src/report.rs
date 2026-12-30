@@ -181,7 +181,12 @@ impl Report {
         for [row, more] in &said.about {
             self.add(LOOK, "drawing", row, more);
         }
-        self.aside(|topic| !matches!(topic, Topic::Notes | Topic::TitleBlock | Topic::Marks));
+        self.aside(|topic| {
+            !matches!(
+                topic,
+                Topic::Notes | Topic::TitleBlock | Topic::Marks | Topic::Works
+            )
+        });
     }
 
     fn left(&mut self, not: &[String]) {

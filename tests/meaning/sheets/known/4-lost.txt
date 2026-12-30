@@ -1,0 +1,13 @@
+# The reader says nothing about it.
+# A line: how it fails | the file of the row | its texts. ../../README.md says more.
+
+== A tolerance alone, or the head of a block without a value
+why: ±0.1 far from each size, and UNLESS OTHERWISE SPECIFIED with nothing behind it, raise no question.
+repair: general.rs (general_of): a tolerance that belongs to no size, and a head without its block, are asked.
+lost | general.txt | ±0.1 ¦ 40
+lost | general.txt | UNLESS OTHERWISE SPECIFIED ¦ 40
+
+== One part with a number of its own
+why: ITEM 3 alone on a sheet is no sign of several parts: two such names are (assembly.rs, named).
+repair: none without a decision: the sheet may show only this one part, and one sign marks each size of it (docs/decisions/293-several-parts.md).
+lost | sheets-parts.txt | ITEM 3 ¦ Ø10

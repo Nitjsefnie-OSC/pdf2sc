@@ -3,7 +3,7 @@
 //! drops a doubt is found.
 //! Provenance: original code, after the plan in issue #301 of this repository.
 
-use pdf2sc_sheet::{Claim, Closed, Margin, Raised, Reason, Slice, lost, open};
+use pdf2sc_sheet::{Claim, Closed, Margin, Raised, Reason, Slice, What, lost, open};
 
 #[derive(Clone, Debug, PartialEq)]
 enum Doubt {
@@ -57,7 +57,7 @@ fn work(
             // It makes two claims from one: both have its doubts.
             3 => {
                 let (value, others, doubts) = claim.into_parts();
-                let mut first = Claim::among(value, others, Margin::Clear);
+                let mut first = Claim::among(slice, value, others, Margin::Clear);
                 first.inherit(doubts.clone());
                 let mut second = Claim::only(value + 100);
                 second.inherit(doubts);
@@ -66,7 +66,7 @@ fn work(
             // It finds a second candidate that is as good: no doubt goes away by that.
             4 => {
                 let (value, _, doubts) = claim.into_parts();
-                let mut again = Claim::among(value, vec![value + 7], Margin::Narrow);
+                let mut again = Claim::among(slice, value, vec![value + 7], Margin::Narrow);
                 again.inherit(doubts);
                 out.push(again);
             }
@@ -76,7 +76,8 @@ fn work(
                     slice.closer(),
                     Reason::new("its line is as long as the number says"),
                 ) {
-                    claim.close(&closer, &why, |d| d.what == Doubt::NotJoined, closed);
+                    let proved = [What::Doubt(Doubt::NotJoined), What::Narrow];
+                    claim.close(&closer, &why, |d| proved.contains(&d.what), closed);
                 }
                 out.push(claim);
             }
@@ -143,9 +144,46 @@ fn a_slice_that_drops_a_doubt_is_found() {
         gone,
         [&Raised {
             by: Slice::Ties,
-            what: Doubt::NotJoined
+            what: What::Doubt(Doubt::NotJoined)
         }]
     );
+}
+
+#[test]
+fn a_narrow_margin_that_vanishes_is_found() {
+    let narrow = |by, value: u32| Size::among(by, value, vec![value + 7], Margin::Narrow);
+    let claim = narrow(Slice::Letters, 40);
+    let chosen = Raised {
+        by: Slice::Letters,
+        what: What::Narrow,
+    };
+    // A new claim from the value alone, or one that says "clear" without a proof.
+    let (value, others, _) = claim.clone().into_parts();
+    for careless in [
+        Size::only(value),
+        Size::among(Slice::Ties, value, others, Margin::Clear),
+    ] {
+        assert!(careless.is_sure());
+        assert_eq!(lost(&open(&claim), &open(&careless), &[]), [&chosen]);
+    }
+    // A new narrow choice of a later slice does not stand in for it.
+    let other = narrow(Slice::Ties, 40);
+    assert_eq!(lost(&open(&claim), &open(&other), &[]), [&chosen]);
+    // One claim from two narrow ones has both choices open.
+    let two = vec![claim.clone(), other.clone()];
+    let one = Size::only(80).after(other).after(claim);
+    assert!(lost(&open(&two), &open(&one), &[]).is_empty());
+    // It becomes sure by a closer and a reason, and by nothing else.
+    let mut proved = one.clone();
+    let (closer, why) = (
+        Slice::Settle.closer().unwrap(),
+        Reason::new("only 40 fits the scale of the view").unwrap(),
+    );
+    let mut closed = Vec::new();
+    proved.close(&closer, &why, |d| d.what == What::Narrow, &mut closed);
+    assert!(proved.is_sure() && closed.len() == 2);
+    assert!(lost(&open(&one), &open(&proved), &closed).is_empty());
+    assert_eq!(lost(&open(&one), &open(&proved), &[]).len(), 2);
 }
 
 #[test]
@@ -191,14 +229,14 @@ fn only_settle_and_check_close_a_doubt_and_say_by_what() {
         claim.doubts(),
         [Raised {
             by: Slice::Statements,
-            what: Doubt::Near(2)
+            what: What::Doubt(Doubt::Near(2))
         }]
     );
     assert_eq!(
         closed[0].doubt(),
         &Raised {
             by: Slice::Ties,
-            what: Doubt::NotJoined
+            what: What::Doubt(Doubt::NotJoined)
         }
     );
     assert_eq!(

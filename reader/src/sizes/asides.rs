@@ -6,10 +6,12 @@ use super::areas::Why;
 use super::idle::is_idle;
 use super::letters::tidy;
 use super::pattern::patterns;
-use super::said::{is_month, scale_of};
-use super::speaks::speaks_of_shape;
+use super::rows::is_month;
+use super::said::scale_of;
+use super::size_table::tables;
+use super::speaks::{shows_a_blank, speaks_of_shape};
 use super::unsaid::shown;
-use super::{Left, Sizes, Unit};
+use super::{Left, NoSizes, Sign, Sizes, Unit};
 use crate::Page;
 use crate::shapes::distance;
 
@@ -28,10 +30,14 @@ patterns! {
 pub enum Topic {
     /// The general tolerance is a question.
     General,
+    /// A tolerance for angles that stands alone was taken for all of them.
+    Angles,
     /// Tolerances that belong to no size for sure.
     Tolerances,
     /// Dimension lines without a number.
     NoNumber,
+    /// Words that are drawn as lines.
+    Drawn,
     Unseen,
     /// Texts that the file may hide.
     Hidden,
@@ -40,11 +46,19 @@ pub enum Topic {
     Notes,
     /// Tolerance frames, surface signs, tables and numbers in a circle or a hexagon.
     Marks,
+    /// A finish, a hardness, a coat, a torque, a weight, each with what it is.
+    Works,
     /// Texts of the title block that are in none of its fields.
     TitleBlock,
     Pictures,
+    /// Edges over a shaded picture that were left out (on_picture.rs).
+    Pictorial,
     /// Numbers in circles that were taken as those of an inspection plan.
     Plan,
+    /// A picture with more pieces of lines than are followed: the shortest, and what lies outside of the frame, were left out.
+    Crowded,
+    /// A table of sizes: the drawing names its sizes by letters, and their numbers stand in the table.
+    Tables,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -84,7 +98,7 @@ fn list(all: &[[String; 2]], why: bool) -> Option<String> {
 }
 
 /// Texts without a reason.
-fn plain(all: Vec<String>) -> Vec<[String; 2]> {
+pub fn plain(all: Vec<String>) -> Vec<[String; 2]> {
     all.into_iter().map(|t| [t, String::new()]).collect()
 }
 
@@ -99,6 +113,17 @@ fn named(all: &[String]) -> Option<String> {
 
 fn general(sizes: &Sizes) -> Option<Aside> {
     let g = &sizes.general;
+    if g.sure() && !g.alone.is_empty() {
+        let each = plain(g.alone.iter().map(|a| shown(a)).collect());
+        let all = list(&each, false)?;
+        return Some(Aside {
+            topic: Topic::Angles,
+            text: format!(
+                "Check the tolerance for angles: {all} stands alone, and was taken for all angles. It can be of one place."
+            ),
+            each,
+        });
+    }
     let asked = g.questions.iter();
     let asked: Vec<[String; 2]> = asked.map(|q| [shown(&q.text), q.why.to_string()]).collect();
     let is_asked = !asked.is_empty();
@@ -163,7 +188,7 @@ fn is_loose_in_title(sizes: &Sizes, text: &str) -> bool {
         return false;
     }
     // What speaks of the shape is looked for in all of it: 1/4 THK looks like a scale too.
-    if speaks_of_shape(&text) {
+    if speaks_of_shape(&text) || shows_a_blank(&text) {
         return true;
     }
     let scale = &sizes.scale;
@@ -178,15 +203,17 @@ fn is_loose_in_title(sizes: &Sizes, text: &str) -> bool {
     text.contains(|c: char| c.is_ascii_digit()) || text.split_whitespace().count() > 2
 }
 
-fn left(sizes: &Sizes) -> [Option<Aside>; 4] {
+fn left(sizes: &Sizes) -> [Option<Aside>; 5] {
     let of = |is: &dyn Fn(&Left) -> bool| -> Vec<&Left> {
-        let free = |l: &&Left| is(l) && !l.used && !is_idle(&l.text, l.why == Why::Title);
+        // Whether a sheet ends at that frame was found out by a rule: what it left out is named, whatever it is.
+        let idle = |l: &Left| l.why != Why::Outside && is_idle(&l.text, l.why == Why::Title);
+        let free = |l: &&Left| is(l) && !l.used && !idle(l);
         sizes.left.iter().filter(free).collect()
     };
     let letters = |t: &str| t.chars().count();
     let tolerances = of(&|l| l.why == Why::Tolerance);
     let notes = of(&|l| match l.why {
-        Why::Note | Why::Strange => true,
+        Why::Note | Why::Strange | Why::Outside => true,
         // 4 and B name a zone of the sheet. A longer text there is something else.
         Why::Zone => letters(l.text.trim()) > 2,
         Why::Scale => is_more_than_scale(&l.text),
@@ -201,6 +228,7 @@ fn left(sizes: &Sizes) -> [Option<Aside>; 4] {
         }
         _ => false,
     });
+    let works = once(&of(&|l| matches!(l.why, Why::Work(_))));
     let block = of(&|l| l.why == Why::Title && is_loose_in_title(sizes, &l.text));
     let one = |topic, all: Vec<&Left>, why, before: &str| {
         let each = once(&all);
@@ -229,6 +257,17 @@ fn left(sizes: &Sizes) -> [Option<Aside>; 4] {
             true,
             "They stand on the drawing, and are not read",
         ),
+        named(
+            &works
+                .iter()
+                .map(|[text, what]| format!("{what} {text}"))
+                .collect::<Vec<_>>(),
+        )
+        .map(|all| Aside {
+            topic: Topic::Works,
+            text: format!("They say how the part is made, and are no sizes: {all}."),
+            each: works,
+        }),
         one(
             Topic::TitleBlock,
             block,
@@ -239,7 +278,7 @@ fn left(sizes: &Sizes) -> [Option<Aside>; 4] {
 }
 
 /// What the file has besides its drawing.
-fn file(page: &Page, sizes: &Sizes) -> [Option<Aside>; 4] {
+fn file(page: &Page, sizes: &Sizes) -> [Option<Aside>; 7] {
     let some = |topic, n: usize, text: String| {
         let each = plain(vec![n.to_string()]);
         (n > 0).then_some(Aside { topic, text, each })
@@ -247,7 +286,17 @@ fn file(page: &Page, sizes: &Sizes) -> [Option<Aside>; 4] {
     let comments = page.comments.len() + page.comments_left;
     let hidden = page.texts.iter().filter(|t| t.unsure);
     let hidden = plain(hidden.map(|t| shown(&t.text)).collect());
+    // When that is why no size was found, it is said there.
+    let is_told = !sizes.drawn.is_empty() && page.no_sizes(sizes) == Some(NoSizes::Drawn);
+    let drawn = if is_told { 0 } else { sizes.drawn.len() };
     [
+        some(
+            Topic::Drawn,
+            drawn,
+            format!(
+                "Letters that are drawn as lines are not read ({drawn} words or numbers). Compare the drawing with the sizes."
+            ),
+        ),
         some(
             Topic::Unseen,
             sizes.unseen,
@@ -273,13 +322,37 @@ fn file(page: &Page, sizes: &Sizes) -> [Option<Aside>; 4] {
             page.images,
             format!("What stands in a picture on the page is not read ({}).", page.images),
         ),
+        some(
+            Topic::Pictorial,
+            page.drawn_over,
+            format!(
+                "The edges that are drawn over a shaded picture of the part were left out ({}). They show it aslant and are no view.",
+                page.drawn_over
+            ),
+        ),
+        some(
+            Topic::Crowded,
+            page.lines_left,
+            format!(
+                "This picture is full of small pieces, such as dust, a rough margin or very small text, and not all were followed: {} were left out, the shortest and what lies outside of the frame of the sheet. Sizes can be missing: compare the sizes with the drawing.",
+                page.lines_left
+            ),
+        ),
     ]
 }
 
 /// The most important ones first.
 pub fn asides(page: &Page, sizes: &Sizes) -> Vec<Aside> {
-    let [tolerances, notes, marks, block] = left(sizes);
-    let [unseen, hidden, comments, pictures] = file(page, sizes);
+    let [tolerances, notes, marks, works, block] = left(sizes);
+    let [
+        drawn,
+        unseen,
+        hidden,
+        comments,
+        pictures,
+        pictorial,
+        crowded,
+    ] = file(page, sizes);
     let scales = &sizes.scale.unsure;
     let several = (scales.len() > 1).then(|| named(scales)).flatten();
     let scales = several.map(|t| Aside {
@@ -287,7 +360,10 @@ pub fn asides(page: &Page, sizes: &Sizes) -> Vec<Aside> {
         text: format!("The sheet names more than one scale, and none was taken: {t}."),
         each: plain(scales.clone()),
     });
-    let plan = sizes.plan.map(|n| Aside {
+    // Numbers that point into the views are no inspection plan.
+    let points = |s: &Sign| matches!(s, Sign::Circles(_));
+    let plan = sizes.plan.filter(|_| !sizes.assembly.iter().any(points));
+    let plan = plan.map(|n| Aside {
         topic: Topic::Plan,
         text: format!(
             "The numbers 1 to {n} stand in circles, each once, and were taken as those of an inspection plan."
@@ -296,7 +372,22 @@ pub fn asides(page: &Page, sizes: &Sizes) -> Vec<Aside> {
     });
     let (general, bare) = (general(sizes), no_number(sizes));
     let all = [
-        general, tolerances, bare, unseen, hidden, comments, scales, notes, marks, block, pictures,
+        crowded,
+        drawn,
+        general,
+        tolerances,
+        bare,
+        tables(sizes),
+        unseen,
+        hidden,
+        comments,
+        scales,
+        notes,
+        marks,
+        works,
+        block,
+        pictures,
+        pictorial,
         plan,
     ];
     all.into_iter().flatten().collect()

@@ -1,0 +1,19 @@
+# A question about something that the sheet says.
+# A line: how it fails | the file of the row | its texts. ../../README.md says more.
+
+== ALL DIMENSIONS with a tolerance
+why: ALL DIMENSIONS ±.010 says which sizes it is for, and the reader asks which.
+repair: statement.rs: ALL DIMENSIONS as a label for each length.
+asked | general.txt | ALL DIMENSIONS ±.010
+
+== A thickness with a sign or a label gives no value
+why: THICKNESS: 6, T=8, a material with its stock size, or a thickness beside another length: the reader has no value, or cannot say which length it is.
+repair: no function in the reader today (docs/sheet-facts.md); T= and a label with a colon are not read by measure.rs.
+asked | thickness.txt | THICKNESS: 6
+asked | thickness.txt | T=8
+asked | thickness.txt | t=2
+asked | thickness.txt | 1/4 THK ¦ .250 THK
+asked | thickness.txt | 6 THK ¦ ALL DIMENSIONS IN MM ¦ 80
+asked | thickness.txt | MATERIAL: 6 MM STEEL PLATE
+asked | thickness.txt | MATL: 1018 CRS .125
+asked | thickness.txt | STOCK: 1/2 X 2 X 6

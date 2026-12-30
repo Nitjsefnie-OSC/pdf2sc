@@ -85,8 +85,11 @@ mod tests {
             per_words: None,
             said: None,
             unsure: Vec::new(),
+            views: Vec::new(),
             fit,
             of,
+            ratio: None,
+            not: Vec::new(),
         };
         let weak = |s: &Scale| is_clear(Unit::Inch, false, s);
         assert!(weak(&scale(inch / 2.0, 2, 2)));

@@ -31,16 +31,24 @@ pub struct Page {
     pub width: f64,
     pub height: f64,
     pub texts: Vec<Text>,
-    /// A line without a pen was drawn as a thin filled box.
+    /// One without a pen was drawn as a thin filled box.
     pub lines: Vec<([Point; 2], Option<Pen>)>,
     pub arcs: Vec<(Arc, Pen)>,
+    /// Only their color says which lines are thinner than the edges (by_color.rs).
+    pub by_color: bool,
+    /// How many lines of the sizes were told from the edges by their arrows, because one pen draws both (one_pen.rs).
+    pub one_pen: usize,
     pub fills: Vec<Vec<Point>>,
     /// The boxes of small filled shapes with too many corners to be kept: a letter that is drawn is one.
     pub blots: Vec<[f64; 4]>,
+    /// The corners of each of them, or none when they are too many for a sign.
+    pub(crate) blot_shapes: Vec<Vec<Point>>,
     /// The boxes of what nobody looks into: pictures, and filled shapes with too many corners.
     pub opaque: Opaque,
     /// The boxes of the pictures alone.
     pub picture_boxes: Opaque,
+    /// How many of them have their edges drawn over them as lines, which were left out.
+    pub drawn_over: usize,
     /// How many texts nobody sees, or not all of them, and how many pictures there are.
     pub unseen: usize,
     pub images: usize,
@@ -56,7 +64,17 @@ pub struct Page {
     pub font_missing: bool,
     /// The PDF is damaged at one place, or a piece of it is lost: something is missing, here and in the picture.
     pub damaged: bool,
+    /// The page is a picture that was read, and these signs of its texts are not sure. `None`: it is a page of a PDF.
+    pub scanned: Option<Vec<crate::scan::Doubtful>>,
+    /// A picture with too many pieces of lines: so many short ones were left out.
+    pub lines_left: usize,
+    /// The texts of such a picture that lie outside of the frame of its sheet: no size is looked for in them.
+    pub outside: Vec<Text>,
+    /// The tips of arrow heads of a picture that only its grey shows: too slim, small or blurred for the ink alone.
+    pub faint_heads: Vec<Point>,
     pub(crate) too_much: bool,
+    /// Smooth staircases (`stairs.rs`), and a width for a thin box. The importer does without (#303).
+    pub(crate) fine: bool,
     rows: Rows,
     numbered: Numbered,
     pub(crate) own_letters: OwnLetters,
@@ -90,24 +108,6 @@ impl Page {
         }
     }
 
-    /// The sizes of the page, its unit, its scale and its title block, each with what is doubtful about it.
-    pub fn sizes(&self) -> Result<crate::sizes::Sizes, crate::Refusal> {
-        crate::sizes::read(self, None)
-    }
-
-    /// The same when a person has chosen the unit.
-    pub fn sizes_in(
-        &self,
-        unit: Option<crate::sizes::Unit>,
-    ) -> Result<crate::sizes::Sizes, crate::Refusal> {
-        crate::sizes::read(self, unit)
-    }
-
-    /// What stands on the sheet and is in none of its `sizes`, in sentences for the person.
-    pub fn asides(&self, sizes: &crate::sizes::Sizes) -> Vec<crate::sizes::Aside> {
-        crate::sizes::asides(self, sizes)
-    }
-
     pub(crate) fn finish(&mut self) {
         self.flush();
         let (texts, unseen) = std::mem::take(&mut self.rows).finish();
@@ -118,7 +118,7 @@ impl Page {
 
     fn stroked(&mut self, run: &Run, pen: &Pen) {
         let mut found = Found::default();
-        shapes::split(run, &mut found);
+        shapes::split(run, self.fine, &mut found);
         self.lines
             .extend(found.lines.into_iter().map(|l| (l, Some(pen.clone()))));
         self.arcs
@@ -203,7 +203,7 @@ impl Page {
             self.unsure += usize::from(sight == Sight::Unsure);
         } else {
             let mut found = Found::default();
-            shapes::split(&run, &mut found);
+            shapes::split(&run, self.fine, &mut found);
             self.hidden += found.lines.len() + found.arcs.len() + 1;
         }
     }
@@ -214,15 +214,17 @@ impl Page {
         self.opaque
             .add(shapes::filled(run, &mut thin, &mut self.fills));
         if thin.is_empty() && self.fills.len() == before {
-            self.blots.extend(shapes::small(run));
+            self.blot(run);
         }
-        for [a, b] in thin {
+        for ([a, b], width) in thin {
+            let pen = self.fine.then(|| Pen::of_box(width));
             let line = Run {
                 points: vec![a, b],
                 bent: vec![false],
             };
             for piece in clip::seen(&line, clip.inflate(1.0, 1.0)) {
-                self.lines.push(([piece.points[0], piece.points[1]], None));
+                self.lines
+                    .push(([piece.points[0], piece.points[1]], pen.clone()));
             }
         }
     }
@@ -251,7 +253,7 @@ impl<'a> Device<'a> for Page {
             self.draw(
                 run,
                 fill,
-                stroke.map(|s| Pen::of(s, props.transform)),
+                stroke.map(|s| Pen::of(s, props.transform, &props.paint)),
                 sight,
             );
         }

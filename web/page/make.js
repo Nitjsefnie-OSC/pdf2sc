@@ -2,11 +2,13 @@
 // ask and what can be built, only the rules of the plugin say (plugin/page/src/make.rs): here the answer of the person goes into
 // the work. The steps by hand are closed below it, for who wants to look at a size or change it. Original code.
 
+import { chosen } from "./assumed.js";
 import { write } from "./check.js";
 import { setUnit } from "./filled-in.js";
 import { agrees, doubt } from "./judge.js";
 import { canGoBack, goBack, nothingSaid, orPause, remember as keepAnswer, showQuestion, sizeThatIsNew, takeMeasured, typedHere } from "./make-ask.js";
 import { showStep2 } from "./mark.js";
+import { asLengths, withoutSign } from "./no-sign.js";
 import { lookAt, makeFile } from "./rules.js";
 import { savable } from "./savable.js";
 import { showScale } from "./scale.js";
@@ -56,7 +58,7 @@ function question() {
     if (reading?.counted.has(id)) counted.push(i);
   });
   const texts = app.result?.others ?? [];
-  return JSON.stringify({ ...told, file, doubts, counted, not_in_the_middle: notInTheMiddle, against_unit: isAgainst(work.drawing, app.result), texts: texts.map((o) => o.text), boxes: texts.map((o) => o.box), unread: withoutNumber(app.result) });
+  return JSON.stringify({ ...told, file, doubts, counted, no_sign: withoutSign(file.dimensions, reading), not_in_the_middle: notInTheMiddle, against_unit: isAgainst(work.drawing, app.result), texts: texts.map((o) => o.text), boxes: texts.map((o) => o.box), unread: withoutNumber(app.result) });
 }
 
 function button(text, press) {
@@ -129,7 +131,7 @@ async function typed(e) {
   }, text);
 }
 
-async function choose({ say: said, words, projection, unit, plate, take, despite, more }) {
+async function choose({ say: said, words, projection, unit, plate, take, despite, round, more }) {
   const { work } = app;
   const { items } = now;
   if (more) {
@@ -141,14 +143,19 @@ async function choose({ say: said, words, projection, unit, plate, take, despite
   return answer(() => {
     if (plate) mine().told.plate = plate;
     if (despite) mine().told.despite = despite;
+    if (round) mine().told.round = round;
     if (take) takeMeasured(items);
     if (unit) {
       const kept = setUnit(work, unit);
       if (kept) say(kept.trim());
       work.drawing.unit_from = "person";
+      chosen(work, "unit");
       remember(unit);
     }
-    if (projection) work.drawing.projection = projection;
+    if (projection) {
+      work.drawing.projection = projection;
+      chosen(work, "projection");
+    }
     if (!words) return;
     for (const d of sizes) {
       if (!mine().before.has(d.id)) mine().before.set(d.id, d.words);
@@ -164,8 +171,9 @@ async function no(say) {
   if (!(await closeForms()) || app.work !== work) return undefined;
   if (what === "through") return toSize(sizes[0]);
   return answer(() => {
+    if (what === "round") asLengths(work.dimensions, app.reading);
     if (what === "middle") mine().notInTheMiddle = true;
-    else mine().told[{ plate: "not_a_plate", lengths: "one_by_one", line: "not_despite" }[what]] = true;
+    else mine().told[{ plate: "not_a_plate", lengths: "one_by_one", line: "not_despite", round: "not_round" }[what]] = true;
   }, say);
 }
 

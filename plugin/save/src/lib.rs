@@ -19,6 +19,8 @@ mod formula;
 mod meet;
 #[path = "../../importer/src/model.rs"]
 mod model;
+#[path = "../../importer/src/not_to_scale.rs"]
+mod not_to_scale;
 #[allow(dead_code)] // `refusal` is a way of the importer only
 #[path = "../../importer/src/part.rs"]
 mod part;
@@ -31,6 +33,9 @@ mod shot;
 #[allow(dead_code)] // `volume` is for SolidCraft's answer, which only the importer has
 #[path = "../../importer/src/solid.rs"]
 mod solid;
+#[allow(dead_code)] // `lying` is for SolidCraft's answer too
+#[path = "../../importer/src/stands.rs"]
+mod stands;
 #[path = "../../importer/src/surfaces.rs"]
 mod surfaces;
 
@@ -43,6 +48,8 @@ mod ask {
         pub mild: bool,
         /// About all sizes at once. The page asks for the unit itself, so none is.
         pub of_all: bool,
+        /// From a picture, as the importer reads one. The page asks about each size of a scan itself, so none is.
+        pub pictured: bool,
     }
 
     impl Question {
@@ -52,6 +59,7 @@ mod ask {
                 whole: whole.into(),
                 mild: false,
                 of_all: false,
+                pictured: false,
             }
         }
     }
@@ -63,6 +71,7 @@ mod sizes {
     use pdf2sc_plugin::file::File;
     use std::collections::BTreeMap;
 
+    #[derive(Clone)]
     pub struct Read {
         pub file: File,
         /// Why a size is not sure, by its number in the file.
@@ -76,10 +85,13 @@ use pdf2sc_plugin::build::bites::AS_THE_EDGE;
 use pdf2sc_plugin::build::chamfer_note::TWO_SIZES;
 use pdf2sc_plugin::build::frame::of_the_sheet;
 use pdf2sc_plugin::build::num::{named, sizes_in};
+use pdf2sc_plugin::build::over_round::OVER_ROUND;
 use pdf2sc_plugin::build::page::Line;
 use pdf2sc_plugin::build::plan::{Which, plan_with};
 use pdf2sc_plugin::build::sides::READ;
 use pdf2sc_plugin::build::thread_depth::CAN_BE_DEEPER;
+use pdf2sc_plugin::build::turned_reading::{NO_SIGN, Round};
+use pdf2sc_plugin::build::unseen::ONLY_END;
 use pdf2sc_plugin::file::{File, Unit};
 use pdf2sc_plugin::measure::tidy;
 use pdf2sc_plugin::sketches::{Sketches, title};
@@ -106,6 +118,8 @@ pub struct Ready {
     pub measured: Vec<String>,
     /// How many sizes the file has.
     pub given: usize,
+    /// What was taken for a round part. The page asks before it saves.
+    pub round: Option<Round>,
     /// Those that begin with "?? check this:", and why.
     pub check: BTreeMap<usize, Vec<String>>,
 }
@@ -228,10 +242,17 @@ pub fn ready(
         }
         doubts.entry(t.size).or_default().push(t.whole);
     }
+    let mut round = None;
     if let Ok(plan) = plan_with(&file, Which::None) {
+        round = Round::taken(&plan.assumed);
         let text = |i: usize| file.dimensions[i].text.clone().unwrap_or_default();
-        let is_taken =
-            |t: &&String| t.starts_with(HOLE) || t.ends_with(AS_THE_EDGE) || t.contains(ONE_MIDDLE);
+        // A window is no hole, and goes through by the same rule (open_windows.rs).
+        let is_taken = |t: &&String| {
+            let of_round = t.contains(ONE_MIDDLE) || t.ends_with(OVER_ROUND);
+            let ends = [ONLY_END, AS_THE_EDGE, NO_SIGN];
+            let by_its_end = ends.iter().any(|end| t.ends_with(end));
+            t.starts_with(HOLE) || by_its_end || of_round
+        };
         for told in plan.assumed.iter().filter(is_taken) {
             let many = if told.ends_with(CAN_BE_DEEPER) { 2 } else { 1 };
             for i in sizes_in(told).take(many) {
@@ -245,7 +266,7 @@ pub fn ready(
     }
     let sheet = design::Paper::new(&file);
     let (unit, named_unit) = (file.drawing.unit, unit_named(&file, against));
-    let mut built = part::part(read(file, &doubts)).map_err(|why| Why {
+    let mut built = not_to_scale::part(read(file, &doubts)).map_err(|why| Why {
         rule: why.rule,
         about: why.about,
         more: why.more,
@@ -257,7 +278,7 @@ pub fn ready(
     let check = built.params.asked.clone();
     unchecked(&mut built.params, &open);
     open.retain(|i| *i < given);
-    let [low, high] = built.solid.ends;
+    let [low, high] = built.ends();
     let (by, sign, digits) = match unit {
         Some(Unit::Inch) => (25.4, "in", 4),
         _ => (1.0, "mm", 3),
@@ -277,6 +298,7 @@ pub fn ready(
         open,
         measured,
         given,
+        round,
         check,
     })
 }

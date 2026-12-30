@@ -32,7 +32,7 @@ export const short = (text) => ([...text].length > 200 ? `${[...text].slice(0, 1
 
 // app.reading: {result, hints: Map(id -> [text]), places: Map(id -> four corners), looks: Set(id) of the sizes that
 // need a look of their own, counted: Set(id) of those whose count was read, also 1, differ: Set(id) of those that a saved work has in another way or alone, alike: Map(id ->
-// {points, others}): the mark that was read and the other circles that its count means, absent: sizes that are read here
+// {points, others}): the mark that was read and the other circles that its count means, noSign: Map(id -> the two ends of a length that was read as a diameter without its sign), absent: sizes that are read here
 // but not in a saved work, over, before, moved, roles: Map(id -> role) for a work from before there were roles
 // (general.js)}, or null. pieces: Map(id -> the piece of a scan where it stands). `fresh`: a new work. A saved one
 // holds what the person kept, and gets nothing added. `moved`: a list, when the saved work was made on another drawing
@@ -45,9 +45,8 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
   const hints = new Map();
   const places = new Map();
   const before = { turn: drawing.turn };
-  const [looks, counted] = [new Set(), new Set()];
-  const differ = new Set();
-  const alike = new Map();
+  const [looks, counted, differ] = [new Set(), new Set(), new Set()];
+  const [alike, noSign] = [new Map(), new Map()];
   const absent = [];
   const pieces = new Map();
   const asks = new Map();
@@ -56,7 +55,7 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
   const roles = kept?.roles ?? new Map();
   const older = !fresh && !moved && !drawing.general_tolerance && !dimensions.some((d) => d.role);
   // quarter: which way up a scan was read; null: it was not.
-  app.reading = { result, hints, places, pieces, looks, counted, differ, alike, absent, asks, unread, brought, over: 0, before, moved: kept ? stillTold(kept.moved) : moved, roles, quarter: result.scan && result.none !== "way" ? quarterOf(result.turn) : null };
+  app.reading = { result, hints, places, pieces, looks, counted, differ, alike, noSign, absent, asks, unread, brought, over: 0, before, moved: kept ? stillTold(kept.moved) : moved, roles, quarter: result.scan && result.none !== "way" ? quarterOf(result.turn) : null };
   app.said = kept ? app.said ?? app.result?.scale.said ?? null : null;
   app.result = result;
   if (kept ? kept.unread && !dimensions.length && !drawing.scale : fresh) giveUnit(work, result, kept ? drawing : other);
@@ -104,7 +103,7 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
       id: `d${last + 1}`,
       kind: s.kind,
       about: s.about,
-      name: null,
+      name: s.name ?? null,
       text: s.text,
       words: s.kind === "note" ? null : wordsOf(s),
       belongs_to: null,
@@ -139,6 +138,7 @@ export function propose(work, result, fresh = true, moved = null, other = undefi
     places.set(d.id, s.box);
     if (s.crop) pieces.set(d.id, s.crop);
     if (s.alike?.length) alike.set(d.id, { points: s.points, others: s.alike });
+    if (s.noSign) noSign.set(d.id, s.noSign);
     if (s.look || other) looks.add(d.id);
     if (s.counted) counted.add(d.id);
   }
@@ -163,7 +163,7 @@ function joinDepths(made, stay) {
 
 // What an open proposal of a saved work says and the drawing, read again now, does not; null when both say the same.
 function unlike(d, s) {
-  const now = { ...d, text: s.text, value: s.value, tolerance: s.value === null ? null : s.tolerance, count: s.count, name: null, words: d.kind === "note" ? null : wordsOf(s) };
+  const now = { ...d, text: s.text, value: s.value, tolerance: s.value === null ? null : s.tolerance, count: s.count, name: s.name ?? null, words: d.kind === "note" ? null : wordsOf(s) };
   const [saved, read] = [d, now].map((x) => JSON.stringify([x.text, x.value, x.tolerance && [x.tolerance.upper, x.tolerance.lower], x.count, beside(x)]));
   return saved === read ? null : `Your saved work says ${inFull(d)} here, but the page now reads ${inFull(now)} on the drawing. Which one is right?`;
 }
@@ -316,7 +316,7 @@ async function confirmAll({ list: shown, next }) {
 export const isPlace = ({ why }) => ["tolerance", "line", "comment"].includes(why) || (why === "absent" && Boolean(app.reading.moved));
 export const otherPlaces = () => [...(app.reading?.result.others ?? []), ...(app.reading?.absent ?? [])];
 
-const WHY = { tolerance: "Tolerances that belong to no size yet", line: "Dimension lines without a number", comment: "Comments, stamps and form fields", absent: "Read here, but not in your list", second: "The same size in another unit", frame: "Tolerance frames", title: "Title block", scale: "Scales", letter: "Letters and item numbers", flag: "Numbers of notes, in a hexagon", finish: "Surface signs", note: "Notes and words", table: "Tables", zone: "Edge of the sheet", strange: "Text that cannot be read" };
+const WHY = { tolerance: "Tolerances that belong to no size yet", line: "Dimension lines without a number", comment: "Comments, stamps and form fields", absent: "Read here, but not in your list", second: "The same size in another unit", frame: "Tolerance frames", title: "Title block", scale: "Scales", letter: "Letters and item numbers", flag: "Numbers of notes, in a hexagon", finish: "Surface signs", note: "Notes and words", table: "Tables", zone: "Edge of the sheet", outside: "Outside of the frame of the sheet", strange: "Text that cannot be read" };
 
 // The texts that were not taken as sizes, by their reason; a press shows the place.
 export function showOthers() {

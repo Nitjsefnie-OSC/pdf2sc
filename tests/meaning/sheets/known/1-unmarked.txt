@@ -1,0 +1,2 @@
+# Wrong, or a guess, and nothing says so: the worst. Only this file may hold such a row, and each needs its cause by hand.
+# A line: how it fails | the file of the row | its texts. ../../README.md says more.

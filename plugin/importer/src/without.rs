@@ -3,12 +3,13 @@
 //! likely here, and each size says "?? check this:".
 //! Provenance: original code; how the views are found and how large they are stands in `plugin/src/sketches.rs`.
 
+use crate::choice::Choice;
 use crate::kept::Kept;
 use crate::part::review;
 use crate::sheet::all_lines;
 use crate::sizes::{Read, Source, read_in};
 use crate::tried::Doubt;
-use crate::unit::{self, Choice, Taken, word};
+use crate::unit::{self, Taken, word};
 use pdf2sc_plugin::file::{self, File, Kind};
 use pdf2sc_plugin::sketches::Sketches;
 use pdf2sc_plugin::unit::is_known;
@@ -47,7 +48,7 @@ fn not_said(file: &File) -> [String; 2] {
 impl Without {
     pub fn new(read: Read) -> Self {
         // Such a question is only about the unit.
-        let unit_doubt = read.doubts.values().flatten().any(|q| q.of_all);
+        let unit_doubt = read.doubts.values().flatten().any(|q| q.of_unit);
         let sketches = Sketches::new(&read.file, unit_doubt);
         // Without a size nothing is as large as the unit says.
         let has_sizes = read.file.dimensions.iter().any(|d| d.value.is_some());
@@ -151,6 +152,7 @@ fn guess(unit: Unit) -> Taken {
         from: "default",
         doubt: Some(text),
         told: Some([row, more.into()]),
-        is_guess: false,
+        guess: None,
+        is_said: false,
     }
 }

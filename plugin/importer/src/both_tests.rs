@@ -74,6 +74,57 @@ fn the_report_says_which_unit_was_taken_and_the_largest_difference() {
     }
 }
 
+/// 120 mm is 4.72 in, but 4.72 in is not 120.0 mm: the mm were there first, and the note is told once, not at each size.
+#[test]
+fn a_note_that_the_numbers_do_not_bear_out_is_told_once() {
+    let note = "DIMENSIONS IN INCHES";
+    let sizes = [
+        ["4.72 [120.0]", ""],
+        ["2.76 [70.0]", ""],
+        ["1.18 [30.0]", note],
+    ];
+    let (report, design) = opened(&sizes, REVIEW);
+    let rows = rows(&report);
+    assert_eq!(rows.len(), 1, "{report:#}");
+    assert_eq!(
+        rows[0][0],
+        "Check the unit: mm taken, but a note says inches"
+    );
+    for more in [
+        "the conversion says mm",
+        "But a note says inches",
+        "The largest difference is 0.112 mm",
+    ] {
+        assert!(rows[0][1].contains(more), "{more}: {rows:?}");
+    }
+    let note = design["text_params"][0]["comment"].as_str();
+    assert!(
+        note.is_some_and(|n| n.starts_with("?? check this: ")),
+        "{note:?}"
+    );
+}
+
+/// Also the longest row fits its place.
+#[test]
+fn each_sign_has_a_row_that_fits() {
+    use pdf2sc_reader::sizes::MainSign as Sign;
+    for sign in [
+        Sign::OneNumber,
+        Sign::Sum,
+        Sign::Round,
+        Sign::Note,
+        Sign::Title,
+        Sign::Brackets,
+        Sign::General,
+        Sign::Limits,
+    ] {
+        for unit in [Unit::Mm, Unit::Inch] {
+            let row = crate::unit::against_row(sign, unit);
+            assert!(row.chars().count() <= ROW, "{row}");
+        }
+    }
+}
+
 /// Nobody says which of the two counts, so the name of the part begins with "CHECK: ". With a part: ci/both_units.py.
 #[test]
 fn one_of_two_units_is_a_guess() {
@@ -84,6 +135,7 @@ fn one_of_two_units_is_a_guess() {
             name: "x.pdf",
             sha256: &"a".repeat(64),
             pages: 1,
+            kind: "pdf",
         };
         let sizes = page.sizes().map_err(|e| e.to_string()).expect("sizes");
         let read =
@@ -117,4 +169,21 @@ fn a_chosen_unit_is_told_with_the_other_one() {
         assert_eq!(rows[0][0], row);
         assert!(rows[0][1].contains(more), "{rows:?}");
     }
+}
+
+/// The brackets hold the other unit: 25.4 between the numbers is a proof, and anything else is not (docs/decisions/311-sheet-facts.md).
+#[test]
+fn a_unit_by_the_brackets_is_marked_only_when_the_numbers_do_not_fit() {
+    let agree = [
+        ["1.000 [25.40]", ""],
+        ["2.500 [63.50]", ""],
+        ["3.000 [76.20]", ""],
+    ];
+    let mut apart = agree;
+    apart[2][0] = "3.000 [80.00]";
+    let (report, _) = opened(&agree, REVIEW);
+    assert_eq!(rows(&report), Vec::<[String; 2]>::new());
+    let (report, _) = opened(&apart, REVIEW);
+    let row = "Check the unit: inches taken, not all sizes agree";
+    assert_eq!(rows(&report)[0][0], row, "{report}");
 }

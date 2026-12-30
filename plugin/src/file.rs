@@ -3,7 +3,9 @@
 
 pub use crate::fields::{New, given};
 use crate::fields::{maybe, nothing};
+pub use crate::file_views::{Along, LinesUp, View, ViewKind};
 use crate::unusable::Unusable;
+use crate::whole_sheet::Assumed;
 use crate::with_picture::{WITH_PICTURE, has_picture, too_large};
 use crate::{rules, short};
 use serde::{Deserialize, Serialize};
@@ -63,40 +65,50 @@ pub struct Tolerance {
     pub lower: f64,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct File {
     #[serde(rename = "format")]
-    _format: String,
+    pub _format: String,
     pub version: f64,
     pub drawing: Drawing,
     pub dimensions: Vec<Dimension>,
     /// The numbers of the views that the person chose in the plugin (views.rs); none: all. Never in a file.
     #[serde(skip)]
     pub picked: Vec<usize>,
-    /// The middle of the view that is the outline of one flat plate, cut right through: the person has said so (plate.rs). Never
-    /// in a file.
+    /// The middle of the view that is one flat plate, cut right through, as the person said (plate.rs). Never in a file.
     #[serde(skip)]
     pub plate: Option<[f64; 2]>,
+    /// The person has said no to "Is this one round part?" (turned_reading.rs). Never in a file.
+    #[serde(skip)]
+    pub not_round: bool,
     /// The person has said to build the part all the same, though one line does not fit the others (look_odd.rs). Never in a file.
     #[serde(skip)]
     pub despite: Option<crate::build::look_odd::Yes>,
     /// What else stands on the sheet and is in no size, as the importer or the page has read it. Never in a file.
     #[serde(skip)]
     pub texts: Vec<String>,
-    /// The ends of the dimension lines whose number nobody could read. None when the sheet itself is not there, as with a file
-    /// that was saved: then nobody knows what speaks against its lines. Never in a file.
+    /// The ends of dimension lines whose number nobody could read. None: the sheet is not there, as with a saved file.
     #[serde(skip)]
     pub unread: Option<Vec<[[f64; 2]; 2]>>,
+    /// The tip of each arrow on the sheet, and a place one point before it, out of the arrow (build/inside.rs). Never in a file.
+    #[serde(skip)]
+    pub arrows: Vec<[[f64; 2]; 2]>,
     /// The sizes beside which the sheet says how often they are there, also once, by their numbers. Never in a file.
     #[serde(skip)]
     pub counted: BTreeSet<usize>,
+    /// The sizes that the sheet calls not to scale by a line or a text at them (build/not_to_scale.rs). Never in a file.
+    #[serde(skip)]
+    pub not_to_scale: BTreeSet<usize>,
     /// The sizes that were seen on the sheet and left out, because no number or no line was found. Never in a file.
     #[serde(skip)]
     pub unusable: Vec<Unusable>,
+    /// All whole lines are equally wide on the sheet, and the importer has made some thinner for their color alone. Never in a file.
+    #[serde(skip)]
+    pub by_color: bool,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Drawing {
     pub sha256: String,
@@ -119,6 +131,9 @@ pub struct Drawing {
     pub projection: New<Projection>,
     #[serde(default = "nothing")]
     pub lines: New<Vec<LineKind>>,
+    /// What the reader assumed about the whole sheet. Empty in a file from before it was added.
+    #[serde(default)]
+    pub assumed: Vec<Assumed>,
     pub title_block: TitleBlock,
     pub views: Vec<View>,
 }
@@ -147,7 +162,7 @@ pub enum Dash {
 }
 
 /// The lines of one kind.
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct LineKind {
     pub width: f64,
@@ -156,7 +171,7 @@ pub struct LineKind {
     pub arcs: Vec<[f64; 5]>,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum DrawingKind {
     Pdf,
@@ -176,7 +191,7 @@ pub enum PageUnit {
     Px,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Page {
     pub number: f64,
@@ -186,7 +201,7 @@ pub struct Page {
     pub unit: PageUnit,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Scale {
     pub from: [f64; 2],
@@ -195,7 +210,7 @@ pub struct Scale {
     pub text: String,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct TitleBlock {
     #[serde(deserialize_with = "given")]
@@ -208,48 +223,6 @@ pub struct TitleBlock {
     pub material: Option<String>,
     #[serde(deserialize_with = "given")]
     pub scale: Option<String>,
-}
-
-#[derive(Clone, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ViewKind {
-    Front,
-    Top,
-    Bottom,
-    Left,
-    Right,
-    Back,
-    Section,
-    Detail,
-    Other,
-}
-
-#[derive(Clone, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Along {
-    Horizontal,
-    Vertical,
-}
-
-#[derive(Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct View {
-    pub id: String,
-    #[serde(rename = "kind")]
-    pub _kind: ViewKind,
-    #[serde(deserialize_with = "given")]
-    pub name: Option<String>,
-    #[serde(rename = "box", deserialize_with = "given")]
-    pub _box: Option<[f64; 4]>,
-    pub lines_up_with: Vec<LinesUp>,
-}
-
-#[derive(Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct LinesUp {
-    pub view: String,
-    #[serde(rename = "along")]
-    pub _along: Along,
 }
 
 #[derive(Deserialize, Serialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -269,7 +242,7 @@ pub enum Who {
     Reader,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct ReadBy {
     pub who: Who,
@@ -277,7 +250,7 @@ pub struct ReadBy {
     pub name: Option<String>,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct First {
     #[serde(deserialize_with = "given")]
@@ -286,7 +259,7 @@ pub struct First {
     pub value: Option<f64>,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Dimension {
     pub id: String,
@@ -328,7 +301,7 @@ pub struct Dimension {
     pub confirmed: bool,
     #[serde(skip)] // Never in a file: drawn in the middle, and put there (assume.rs).
     pub in_the_middle: bool,
-    #[serde(skip)] // Nor this: the depth in the text of a note about a thread (thread_depth.rs).
+    #[serde(skip)] // Nor this: it is from the text of another one (bolt_circle.rs).
     pub of_thread: bool,
 }
 
@@ -388,11 +361,10 @@ pub fn read(bytes: &[u8]) -> Result<File, Refused> {
     };
     let mut file: File = serde_json::from_slice(bytes).map_err(|e| changed(&e.to_string()))?;
     rules::check(&file).map_err(|e| changed(&e))?;
-    if file.dimensions.len() > crate::MAX_ROWS {
+    let (many, most) = (file.dimensions.len(), crate::MAX_ROWS);
+    if many > most {
         return Err(Refused::NotForUs(format!(
-            "The file has {} dimensions, and this plugin takes at most {}. Split them into two files on the web page.",
-            file.dimensions.len(),
-            crate::MAX_ROWS
+            "The file has {many} dimensions, and this plugin takes at most {most}. Split them into two files on the web page."
         )));
     }
     crate::build::thread_depth::own_sizes(&mut file);

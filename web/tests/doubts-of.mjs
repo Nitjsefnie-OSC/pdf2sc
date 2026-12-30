@@ -7,6 +7,7 @@ const SAYS = [
   [/^Another dimension line is as near/, ["AsNear"]],
   [/^The number fits this line, but it also stands/, ["OnlyFits"]],
   [/^Another number stands at this line too/, ["Pushed"]],
+  [/^On the same line stands another place that is just as long/, ["Twin"]],
   [/^The line leads to a circle, but no Ø or R/, ["NoSign"]],
   [/^No circle shows that the letter n/, ["LetterN"]],
   [/^Two circles lie one inside the other here/, ["OtherCircle"]],
@@ -74,6 +75,7 @@ const SAYS = [
   [/^The file has the letter n before this number/, null, /^The file has the letter n/],
   [/^Basic size \(in a box\)/, null],
   [/^Of a counter/, null],
+  [/^TYP: it counts for all places/, null, /^TYP: it counts for all places/],
   [/^It fits the scale /, null, /^It fits the scale /],
   [/^A depth \(↧\) with a dimension line of its own/, null, /^A depth \(↧\) with/],
 ];

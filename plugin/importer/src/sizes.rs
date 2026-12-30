@@ -3,32 +3,32 @@
 //! Provenance: port of `propose` in `web/page/proposals.js`, of this repository. What a size is, and which reading of it is the
 //! likelier one, stands in `reader/`.
 
+use crate::as_drawn::{as_drawn, out_of_line};
 use crate::ask::Question;
+use crate::choice::Choice;
 use crate::guesses::Guesses;
+use crate::holes;
 use crate::nothing;
+use crate::one_size::{is_doubtful, kind_of, words};
+pub use crate::opened::Source;
+use crate::pages::not_read;
 use crate::part::Why;
-use crate::sheet::{far, general, known, lines, title};
-use crate::unit::{self, Choice, Taken};
+use crate::several;
+use crate::sheet::{assumed, far, general, known, lines, title};
+use crate::unit::{self, Taken};
 use pdf2sc_plugin::build::in_line::set_in_line;
+use pdf2sc_plugin::build::not_to_scale::{only_it, without_it};
 use pdf2sc_plugin::build::true_scale::no_scale_in_two;
 use pdf2sc_plugin::file::{self, File, UnitFrom};
 use pdf2sc_plugin::unit_named::Named;
 use pdf2sc_plugin::unusable::Unusable;
 use pdf2sc_plugin::{MAX_ROWS, short};
 use pdf2sc_reader::Page;
-use pdf2sc_reader::sizes::{About, Doubt, Kind, Note, Size, Sizes, State, Unit};
+use pdf2sc_reader::sizes::{About, Doubt, Kind, Note, Size, Sizes, Unit, sheet_facts};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 const READER: &str = "pdf2sc reader";
-
-/// Which drawing it is.
-pub struct Source<'a> {
-    pub name: &'a str,
-    pub sha256: &'a str,
-    /// How many pages the file has. The first one is read.
-    pub pages: usize,
-}
 
 #[derive(Clone)]
 pub struct Read {
@@ -46,36 +46,16 @@ pub struct Read {
 }
 
 impl Read {
-    /// For the parameter that names the unit. A question about all sizes is one about the unit.
+    /// For the parameter that names the unit.
     pub fn unit_named(&self) -> Named {
-        let doubt = self.doubts.values().flatten().find(|q| q.of_all);
+        let doubt = self.doubts.values().flatten().find(|q| q.of_unit);
         let doubt = doubt.map(|q| q.whole.as_str());
         // A sheet with both units does not name the one that was taken.
         let by_drawing = self.file.drawing.unit_from == Some(UnitFrom::Drawing);
-        let both = self.unit.as_ref().filter(|_| by_drawing);
+        let is_open = by_drawing && !self.guesses.unit_is_said;
+        let both = self.unit.as_ref().filter(|_| is_open);
         Named::new(&self.file, doubt.or(both.map(|b| b[1].as_str())))
     }
-}
-
-fn words(size: &Size) -> Option<String> {
-    let reference = size.reference.then(|| "for reference".to_string());
-    let all = reference.into_iter().chain(size.words.iter().cloned());
-    let all: Vec<String> = all.collect();
-    Some(short(&all.join(", "), 200)).filter(|w| !w.is_empty())
-}
-
-fn kind_of(kind: Kind) -> file::Kind {
-    match kind {
-        Kind::Length => file::Kind::Length,
-        Kind::Diameter => file::Kind::Diameter,
-        Kind::Radius => file::Kind::Radius,
-        Kind::Angle => file::Kind::Angle,
-    }
-}
-
-/// Whether a person has to look at it.
-fn is_doubtful(size: &Size) -> bool {
-    !size.others.is_empty() || !size.doubts.is_empty() || size.fits == Some(false)
 }
 
 struct List {
@@ -88,15 +68,20 @@ struct List {
     unusable: Vec<Unusable>,
     /// Those that have a count on the sheet, also of 1.
     counted: BTreeSet<usize>,
+    /// Those that the sheet calls not to scale, by a line under them or by a text near them.
+    not_to_scale: BTreeSet<usize>,
     unit: &'static str,
     /// Why the unit is not sure. Each number then says so.
     unit_doubt: Option<Question>,
+    /// Why the sheet may show several parts. Each size then says so.
+    sheet_doubt: Option<Question>,
     page: [f64; 2],
 }
 
 impl List {
     fn add(&mut self, kind: &str, more: &Value, mut doubts: Vec<Question>) {
         let n = self.all.len();
+        doubts.extend(self.sheet_doubt.clone());
         // A thread has its own unit in its name.
         if kind != "note" || more["about"] == "depth" {
             doubts.extend(self.unit_doubt.clone());
@@ -127,11 +112,16 @@ impl List {
         self.unused.push([short(&size.text, 80), why.into()]);
         self.lost.push(size.text.clone());
         self.lost.extend(size.words.iter().cloned());
+        self.against(size);
+    }
+
+    /// It can be the size that is missing somewhere, so nothing is measured in its place (docs/decisions/201-assumed.md).
+    fn against(&mut self, size: &Size) {
         // That it has no line, or stands at an odd place or by a word, says nothing against its number. Digits, a point or a unit
         // beside it can.
         let is_word = |t: &str| t.chars().filter(|c| c.is_alphabetic()).count() > 3;
         let harmless = |d: &Doubt| match d {
-            Doubt::NotJoined | Doubt::Where(_) => true,
+            Doubt::NotJoined | Doubt::Where(_) | Doubt::Picture => true,
             Doubt::Near(t) => is_word(t) && !t.contains(|c: char| c.is_numeric()),
             _ => false,
         };
@@ -173,6 +163,13 @@ impl List {
         if !placed && size.kind == Kind::Length {
             return self.unusable(size, "its line was not found");
         }
+        // Its line or its fraction alone says the unit: the number of the file is right only with that unit behind the text.
+        let taken_in = size.doubts.iter().find_map(|d| match d {
+            Doubt::TakenIn(unit) => Some(format!("{read} {}", unit.sign())),
+            Doubt::Fraction => Some(format!("{read} {}", Unit::Inch.sign())),
+            _ => None,
+        });
+        let read = taken_in.unwrap_or(read);
         let mut doubts: Vec<Question> = size.doubts.iter().map(Question::from).collect();
         if size.value.is_none() {
             let whole = format!("{read} was taken because it fits its line.");
@@ -182,8 +179,12 @@ impl List {
         }
         let others: Vec<String> = size.others.iter().map(|o| short(o, 80)).collect();
         let others: Vec<&String> = others.iter().filter(|o| !o.is_empty()).take(5).collect();
-        if !others.is_empty() {
-            let all: Vec<&str> = others.iter().map(|o| o.as_str()).collect();
+        // That question names the diameter already, and nothing else that it can be.
+        let is_asked = size.doubts.contains(&Doubt::LengthOrDiameter);
+        let sign = is_asked.then(|| short(&format!("\u{d8}{}", size.text), 80));
+        let all = others.iter().map(|o| o.as_str());
+        let all: Vec<&str> = all.filter(|o| sign.as_deref() != Some(*o)).collect();
+        if !all.is_empty() {
             let all = all.join(" or ");
             let whole = format!("It can also be read as {all}.");
             doubts.push(Question::new(format!("or is it {all}?"), whole));
@@ -202,6 +203,14 @@ impl List {
         }
         if size.counted {
             self.counted.insert(self.all.len());
+        }
+        let is_it = |d: &Doubt| match d {
+            Doubt::Underlined => true,
+            Doubt::Near(t) => only_it(t),
+            _ => false,
+        };
+        if size.doubts.iter().any(is_it) {
+            self.not_to_scale.insert(self.all.len());
         }
         self.add(kind, &more, doubts);
     }
@@ -250,15 +259,6 @@ pub fn read(
     )
 }
 
-/// The row about views that were set in line.
-pub const OUT_OF_LINE: &str = "Assumed: a view a little out of line belongs to the others";
-
-/// The same with what stands behind it. It is said with a part and without one.
-pub fn out_of_line(moved: &[String]) -> [String; 2] {
-    let more = "Look whether it shows the same part: if not, the part is wrong, or the reason why there is none.";
-    [OUT_OF_LINE.into(), format!("{}. {more}", moved.join(". "))]
-}
-
 /// The same in this unit, also when there are no sizes.
 pub fn read_in(
     page: &Page,
@@ -267,26 +267,18 @@ pub fn read_in(
     choice: Option<&Choice>,
     taken: Taken,
 ) -> Result<Read, Why> {
-    let mut about = Vec::new();
+    let mut about = holes::about(sizes)?;
     let scale = &sizes.scale;
-    // When it fits the lines in the other unit, the unit is what is wrong, and that is said.
-    let plain = choice.map_or(scale, |c| &c.plain.scale);
-    if [scale, plain].iter().all(|s| s.state == State::Differ) {
-        let said = scale.said.as_deref().unwrap_or_default();
-        about.push([
-            format!("The scale {said} does not fit the lines: the sizes were used"),
-            "The scale in the title block is another one than that of the lines.".into(),
-        ]);
-    }
-    if let Some(which) = page.projection().filter(|_| page.projection_is_drawn()) {
-        about.push([
-            format!("Assumed: {which}-angle projection, from the symbol on the sheet"),
-            "No word on the sheet names it. If the symbol is wrong, the part is mirrored.".into(),
-        ]);
-    }
+    about.extend(assumed(page, sizes, choice));
     let mut guesses = Guesses {
-        of_the_sheet: !about.is_empty() || taken.told.is_some(),
-        unit: taken.is_guess.then(|| unit::word(taken.unit)),
+        // A picture of which pieces were left out can lack a size, whatever its sizes say.
+        of_the_sheet: !about.is_empty()
+            || (taken.told.is_some() && !taken.is_said)
+            || page.lines_left > 0,
+        unit_is_said: taken.is_said,
+        several: several::guess(sizes),
+        unit: taken.guess,
+        not_read: not_read(source.pages, &sheet_facts(page, sizes).sheets),
         ..Guesses::default()
     };
     let per_point = scale.per_point.or(scale.per_words).filter(|p| *p > 0.0);
@@ -297,7 +289,9 @@ pub fn read_in(
         lost: Vec::new(),
         unusable: Vec::new(),
         counted: BTreeSet::new(),
-        unit_doubt: taken.doubt.map(Question::of_all),
+        not_to_scale: BTreeSet::new(),
+        unit_doubt: taken.doubt.map(Question::of_unit),
+        sheet_doubt: guesses.several.as_deref().map(several::question),
         unit: match taken.unit {
             Unit::Mm => "mm",
             Unit::Inch => "inch",
@@ -313,15 +307,16 @@ pub fn read_in(
             holes.push((size.at, before));
         }
     }
+    sizes.loose.iter().for_each(|size| list.against(size));
     for note in &sizes.notes {
         list.note(note, &holes);
     }
     let known = per_point.map(|p| known(&list.all, p, page));
     let name = Some(short(source.name, 200)).filter(|n| !n.is_empty());
     let mut drawing = json!({
-        "sha256": source.sha256, "file_name": name, "kind": "pdf", "turn": 0, "unit": list.unit, "unit_from": taken.from,
+        "sha256": source.sha256, "file_name": name, "kind": source.kind, "turn": 0, "unit": list.unit, "unit_from": taken.from,
         "page": {"number": 1, "of": source.pages.clamp(1, 10_000), "width": page.width, "height": page.height, "unit": "pt"},
-        "scale": known, "projection": page.projection(), "lines": lines(page),
+        "scale": known, "projection": page.projection(), "lines": lines(page, sizes.holes.as_ref()),
         "title_block": title(&sizes.title, scale.said.as_ref()), "views": [],
     });
     if let Some(general) = general(sizes) {
@@ -341,13 +336,23 @@ pub fn read_in(
         Why::new(why)
     })?;
     // All that is in no size of the file, as the page hands it over too (web/page/make.js): a depth can stand in any of it.
-    let left = sizes.left.iter().map(|l| &l.text);
+    // NTS near a size is about that size, and not about the whole sheet.
+    let mut near = sizes.sizes.iter().flat_map(|s| &s.doubts);
+    let is_near =
+        near.any(|d| matches!(d, Doubt::Near(t) | Doubt::NearBoth(t) if without_it(t).is_some()));
+    let left = sizes
+        .left
+        .iter()
+        .map(|l| &l.text)
+        .filter(|t| !(is_near && only_it(t)));
     let comments = page.comments.iter().map(|c| &c.text);
     file.texts = left.chain(comments).chain(&list.lost).cloned().collect();
     let places = sizes.left.iter().map(|l| (l.text.as_str(), &l.corners[..]));
     file.texts
         .extend(no_scale_in_two(&places.collect::<Vec<_>>()));
     file.unread = Some(sizes.bare.clone());
+    file.arrows.clone_from(&sizes.arrows);
+    file.by_color = page.by_color;
     // The depth in the note of a thread is as sure as the note, and as the unit.
     for i in 0..file.dimensions.len() {
         let note = file.dimensions[i].note_of(&file);
@@ -360,6 +365,11 @@ pub fn read_in(
         }
     }
     (file.unusable, file.counted) = (list.unusable, list.counted);
+    file.not_to_scale = list.not_to_scale;
+    // Putting a detail back or a broken view together is read from the lines, and still counts as a guess: the name says CHECK (#312).
+    let drawn = as_drawn(&mut file);
+    guesses.of_the_sheet |= !drawn.is_empty();
+    about.extend(drawn);
     let moved = set_in_line(&mut file);
     if !moved.is_empty() {
         about.push(out_of_line(&moved));

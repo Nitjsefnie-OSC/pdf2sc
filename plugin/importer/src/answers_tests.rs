@@ -1,7 +1,8 @@
 //! A plate that is drawn from one side, with what the person types into the form (#148, #188), and a file that the web page saved.
 //! With SolidCraft itself: ci/test_import.py. Original code.
 
-use crate::part::{Built, part};
+use crate::not_to_scale::part;
+use crate::part::Built;
 use crate::sizes::{Read, Source, read};
 use crate::tests::{MODEL, StandIn};
 use crate::tried::{Answers, Doubt, tried};
@@ -37,6 +38,7 @@ fn as_read_with(change: impl FnOnce(&mut Sizes)) -> Read {
         name: "x.pdf",
         sha256: &"a".repeat(64),
         pages: 1,
+        kind: "pdf",
     };
     let mut sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
     change(&mut sizes);

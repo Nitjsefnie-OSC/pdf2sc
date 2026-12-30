@@ -20,8 +20,8 @@ use Next::{Other, There, Yourself};
 impl Next {
     pub fn said(self) -> String {
         match self {
-            There(what) => format!("open this PDF on {PAGE} and {what}."),
-            Yourself => "open this PDF again with \"Review first\": you get its sizes, and draw the part yourself.".into(),
+            There(what) => format!("open this drawing on {PAGE} and {what}."),
+            Yourself => "open this file again with \"Review first\": you get its sizes, and draw the part yourself.".into(),
             Other(what) => format!("{what}."),
         }
     }
@@ -93,7 +93,8 @@ mod tests {
     }
 
     /// Texts of the builder that begin as a reason does and are none.
-    const OTHERS: [&str; 11] = [
+    const OTHERS: [&str; 12] = [
+        pdf2sc_plugin::build::bolt_circle::AS_IT_IS_DRAWN,
         pdf2sc_plugin::build::unseen::ONLY_END,
         pdf2sc_plugin::build::pictures::MARK,
         pdf2sc_plugin::build::pictures::PICTURE,

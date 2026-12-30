@@ -1,13 +1,14 @@
 //! The sheets of tests/unit all the way to the part (#187): which unit is taken, and that no part is 25.4 times too large or too
 //! small. The volumes are those of tests/unit/make.py, by school arithmetic. Original code.
 
+use crate::choice::Choice;
 use crate::edges::Skin;
-use crate::part::{Why, part};
+use crate::not_to_scale::part;
+use crate::part::Why;
 use crate::points::ROW;
 use crate::sizes::{Read, Source, read};
-use crate::tests::{MODEL, StandIn, only_views};
+use crate::tests::{MODEL, StandIn};
 use crate::tried::Doubt;
-use crate::unit::Choice;
 use crate::{Then, Want, open};
 use pdf2sc_reader::Drawing;
 use pdf2sc_reader::sizes::Unit;
@@ -35,6 +36,7 @@ pub fn read_for(name: &str, chosen: Option<Unit>, on_doubt: Doubt) -> Result<Rea
         name: "x.pdf",
         sha256: &"a".repeat(64),
         pages: 1,
+        kind: "pdf",
     };
     let choice = chosen.map(|unit| Choice::new(&page, unit).expect("its sizes"));
     read(
@@ -53,6 +55,11 @@ fn made(name: &str, chosen: Option<Unit>) -> Result<(f64, [f64; 3]), String> {
     let mut sides = [0, 1, 2].map(|k| ends[1][k] - ends[0][k]);
     sides.sort_by(f64::total_cmp);
     Ok((built.solid.volume(), sides))
+}
+
+/// How many times too large the guess makes it. A sheet can point to the wrong unit, and then the mark is what counts.
+fn times(right: &Value) -> f64 {
+    right["times"].as_f64().unwrap_or(1.0)
 }
 
 fn is(name: &str, got: &(f64, [f64; 3]), right: &Value, times: f64) {
@@ -76,7 +83,7 @@ fn each_sheet_gives_its_part_or_none() {
     let mut wrong = Vec::new();
     for (name, right) in truth() {
         match (made(&name, None), right.is_null()) {
-            (Ok(got), false) => is(&name, &got, &right, 1.0),
+            (Ok(got), false) => is(&name, &got, &right, times(&right)),
             (Err(_), true) => {}
             (got, _) => wrong.push(format!("{name}: {got:?}")),
         }
@@ -92,23 +99,28 @@ fn a_likely_unit_is_to_be_checked_at_each_size() {
             continue;
         }
         let read = read_in(&name, None).unwrap_or_else(|w| panic!("{name}: {}", w.rule));
+        let why = match name.as_str() {
+            "both-named" => "names mm and inches",
+            name if name.starts_with("word-") => " only by the word \"",
+            _ => "does not name its unit",
+        };
         let said = |n: usize| {
             let all = read.doubts.get(&n).into_iter().flatten();
-            all.into_iter()
-                .any(|d| d.of_all && d.whole.contains("does not name its unit"))
+            all.into_iter().any(|d| d.of_all && d.whole.contains(why))
         };
         let sizes = read.file.dimensions.iter().enumerate();
         let sizes = sizes.filter(|(_, d)| d.value.is_some());
         let sizes: Vec<bool> = sizes.map(|(n, _)| said(n)).collect();
         assert!(sizes.len() > 6, "{name}");
-        let likely = !name.starts_with("forms-");
+        let likely = !name.starts_with("forms-") && name != "inch-one-size-in-mm"; // mixed: told once (#301)
         assert!(sizes.iter().all(|s| *s == likely), "{name}: {sizes:?}");
         // The report asks it in one row. The rows of the sizes are for what is asked about one of them.
         let row = read.unit.as_ref().map_or("", |u| u[0].as_str());
         let is_asked = ["Check the unit: ", "Guess: the unit is "]
             .iter()
             .any(|b| row.starts_with(b));
-        assert_eq!(is_asked, likely, "{name}: {row}");
+        let is_told = name == "forms-stated-against-numbers";
+        assert_eq!(is_asked, likely || is_told, "{name}: {row}");
         assert!(row.chars().count() <= ROW, "{row}");
         let params = part(read).unwrap_or_else(|w| panic!("{}", w.rule)).params;
         if likely {
@@ -147,9 +159,15 @@ fn the_design_names_its_unit() {
             "inches",
             "?? check this: You chose inches, but ",
         ),
-        // Without a part: its signs do not agree.
         (
             "both-named",
+            None,
+            "mm",
+            "?? check this: The drawing names mm and inches. It was taken as mm: ",
+        ),
+        // Without a part: its signs do not agree.
+        (
+            "mm-title-inch-tolerance",
             None,
             "",
             "?? check this: The drawing does not say for sure",
@@ -306,7 +324,7 @@ fn a_choice_against_the_drawing_is_told_without_a_part_too() {
             "You chose mm, but the drawing says inches.",
         ),
         (
-            "inch-one-size-in-mm",
+            "mm-numbers-inch-lines",
             Unit::Inch,
             "You chose inches, but the sheet speaks for mm.",
         ),
@@ -334,7 +352,7 @@ fn a_choice_against_the_drawing_is_told_without_a_part_too() {
             assert_eq!(told.len(), 1, "{name}: {items:#?}");
             assert!(told[0].starts_with("Check the unit: you chose "));
             if then == Then::Model {
-                let end = format!("{said} Next: open this PDF again and check its Unit.");
+                let end = format!("{said} Next: open this file again and check its Unit.");
                 assert!(line.starts_with("There is no part yet, only sketches of "));
                 assert!(line.ends_with(&end), "{line}");
                 let first = items[0]["title"].as_str().expect("a row");
@@ -342,58 +360,4 @@ fn a_choice_against_the_drawing_is_told_without_a_part_too() {
             }
         }
     }
-}
-
-/// Without a part each sketch says that its size is to be checked, and the report asks for the unit in one row: when nothing says
-/// the unit, when it is only likely by its signs, and when the person's choice is not what the drawing says.
-#[test]
-fn no_sketch_is_sure_while_the_unit_is_not_known() {
-    let (inch, mm) = (Some(Unit::Inch), Some(Unit::Mm));
-    let filled = "Check the unit: mm was taken for these sizes and sketches";
-    let likely = "Check the unit: the drawing does not name it. It was taken as mm";
-    let other = "Check the unit: you chose mm, but the drawing says inches";
-    let chosen = "Check the unit: you chose inches, and the drawing names none";
-    for (name, unit, row, sure) in [
-        ("no-sign", None, Some(filled), false),
-        ("mm-by-lines", None, Some(likely), false),
-        ("forms-fractions", mm, Some(other), false),
-        ("no-sign", inch, Some(chosen), true),
-        ("forms-fractions", None, None, true),
-    ] {
-        // SolidCraft makes another part than the sizes say, so there is none.
-        let built = part(read_in("mm-by-title", None).unwrap_or_else(|w| panic!("{}", w.rule)));
-        let solid = built.unwrap_or_else(|w| panic!("{}", w.rule)).solid;
-        let mut host = StandIn::new(&solid);
-        host.is_another();
-        let opened = open(sheet(name), "x.pdf", Want { unit, ..MODEL }, &mut host).expect("opened");
-        let design: Value = serde_json::from_str(&opened.design).expect("JSON");
-        assert_eq!(only_views(&design), 2, "{name}");
-        let features = design["features"].as_array().expect("features");
-        let views = features.iter().filter_map(|f| f["name"].as_str());
-        for view in views.filter(|n| n.ends_with("(no part)")) {
-            assert_eq!(!view.starts_with("?? check this: "), sure, "{name}: {view}");
-        }
-        let items = opened.report["items"].as_array().expect("items");
-        let rows = items.iter().filter(|i| i["code"] == "unit");
-        let rows: Vec<&str> = rows.filter_map(|i| i["title"].as_str()).collect();
-        assert_eq!(rows, row.into_iter().collect::<Vec<_>>(), "{name}");
-        assert!(rows.iter().all(|r| r.chars().count() <= ROW));
-        let scale = "Check the sketches: their scale is not sure";
-        assert_eq!(items.iter().any(|i| i["title"] == scale), !sure, "{name}");
-    }
-}
-
-#[test]
-fn the_units_are_those_of_the_manifest() {
-    let manifest: Value = serde_json::from_str(include_str!("../plugin.json")).expect("JSON");
-    let unit = &manifest["runtime"]["entries"][0]["input_schema"]["properties"]["unit"];
-    let read = |v: &Value| Want::new(&json!({"unit": v}).to_string()).unit;
-    assert_eq!(read(&unit["default"]), None);
-    let all: Vec<_> = unit["enum"]
-        .as_array()
-        .expect("choices")
-        .iter()
-        .map(read)
-        .collect();
-    assert_eq!(all, [None, Some(Unit::Inch), Some(Unit::Mm)]);
 }

@@ -1,0 +1,34 @@
+# The importer as a native program, for measuring only (#328, docs/measured-2026-12.md): coverage with drawings, time and
+# memory of one file, a profile. No part of a release, and no member of the workspace above: it has a dependency
+# (pprof, behind the feature `profile`) that nothing else may get.
+[package]
+name = "measure-open"
+description = "Opens PDF drawings with the importer outside of SolidCraft and says how long each took"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[dependencies]
+pdf2sc-importer = { path = "../../../plugin/importer" }
+pdf2sc-reader = { path = "../../../reader", features = ["picture"] }
+serde_json = "1"
+pprof = { version = "=0.15.0", default-features = false, optional = true }
+
+[features]
+profile = ["dep:pprof"]
+
+# As the package is built (the Cargo.toml above), but with the names of the functions kept, for the profile.
+[profile.release]
+opt-level = "s"
+lto = true
+debug = true
+
+# As the tests of the importer are built.
+[profile.dev.package.pdf2sc-plugin]
+opt-level = 1
+[profile.dev.package.pdf2sc-importer]
+opt-level = 1

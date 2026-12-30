@@ -80,6 +80,8 @@ pub struct Statement {
     /// It says how the drawing is to be read.
     pub reads: bool,
     pub angular: bool,
+    /// A word names the class of sizes that it is for: ANGLES, FRACTIONS, DECIMALS, LINEAR.
+    pub classed: bool,
     /// Of each value whether it is in degrees.
     pub turns: Vec<bool>,
     /// How many parts of it are not known here.
@@ -169,7 +171,7 @@ impl Statement {
             false => WELDED.is(k),
         };
         let second = m.group(2).as_deref() == Some("2");
-        if self.standard.is_some() || second || !kind.iter().all(is_known) {
+        if self.standard.is_some() || second || kind.is_none() || !kind.iter().all(is_known) {
             self.unknown += 1;
             return;
         }
@@ -194,6 +196,7 @@ impl Statement {
         ];
         if let Some((_, what)) = subjects.iter().find(|(p, _)| p.is(&up)) {
             self.name(*what);
+            self.classed = true;
         } else if SPEAKS.is(&up) {
             self.speaks = true;
         } else if UNLESS.is(&up) {
@@ -320,6 +323,7 @@ mod tests {
         for text in [
             "HOLE TOLERANCE ±.002",
             "ISO 2768-2-K",
+            "ISO 2768",
             "DECIMALS AND FRACTIONS ±.01",
         ] {
             assert!(statement(text).unknown > 0, "{text}");

@@ -3,6 +3,7 @@
 
 use super::Unit;
 use super::join::Item;
+use super::kinds::is_torn;
 use super::letters::{tidy, upper};
 use super::pattern::patterns;
 use super::phrases::places;
@@ -17,6 +18,9 @@ patterns! {
     /// The second unit of a sheet that has both does not name it: INCHES [MM], or what is said of the sizes in brackets.
     SECOND = new(r"(\b{FIRST}\)?(?: AND| OR)? ?)[\[(]{NAME}[\])]");
     IN_BRACKETS = new(r"\bIN (?:BRACKETS|PARENTHES[EI]S)\b|\bBRACKETED\b|\[ ?\]|\( ?\)");
+    /// The word of a title block for the system of units, alone or in its field: METRIC is mm, and HYBRID says that both
+    /// units are there (NASA X-673-64-1F:1994 fig. 2b, p.6). METRIC THREAD names no unit of the sheet.
+    SYSTEM = new(r"^(?:(?:UNITS?|DIMENSIONS?|DIMS?|SYSTEM)[ :=]*|(?:THIS )?(?:DRAWING|DWG|SHEET) IS )?(METRIC|HYBRID)(?: UNITS?| SYSTEM| DRAWING)?$");
     /// Where another saying begins, also behind a dash or in brackets of its own.
     PART = new(r"[,;]|\. | [-—] |\b(?:AND|WITH|UNLESS|EXCEPT)\b|\((?=[A-Z]+ )|(?<= [A-Z]{{1,20}})\)");
 }
@@ -49,7 +53,7 @@ const NAMES: [&str; 9] = [
     "SIZES",
 ];
 /// The same in other languages. Some of these words have a second meaning, so the unit has to stand right behind them.
-const NAMES_ELSEWHERE: [&str; 18] = [
+pub const NAMES_ELSEWHERE: [&str; 18] = [
     "单位",
     "單位",
     "単位",
@@ -115,11 +119,30 @@ fn first(text: &str) -> String {
     out.trim().to_string()
 }
 
+/// HYBRID says that both units are there, and not which one a number is in.
+pub fn says_both(text: &str) -> bool {
+    let found = SYSTEM.find(text.trim());
+    found.is_some_and(|f| f.group(1).as_deref() == Some("HYBRID"))
+}
+
 /// The units that the words of a drawing name: none, one, or both. `texts`: in capital letters.
 pub fn units_of(texts: &[String]) -> Vec<Unit> {
     let texts: Vec<String> = texts.iter().map(|t| first(t)).collect();
-    let mm = says(&texts, &MM) || has(&texts, &["MILLIMETERS", "MILLIMETRES"]);
+    let system = |word: &str| {
+        let found = texts.iter().filter_map(|t| SYSTEM.find(t.trim()));
+        found
+            .into_iter()
+            .any(|f| f.group(1).as_deref() == Some(word))
+    };
+    let (metric, hybrid) = (system("METRIC"), system("HYBRID"));
+    let mm = says(&texts, &MM) || has(&texts, &["MILLIMETERS", "MILLIMETRES"]) || metric;
     let inch = says(&texts, &INCH) || has(&texts, &["INCHES"]) || texts.iter().any(|t| IN.is(t));
+    // HYBRID says less than words that name the units: INCH [mm] beside it says which one is first.
+    let (mm, inch) = if hybrid && !mm && !inch {
+        (true, true)
+    } else {
+        (mm, inch)
+    };
     let both = [(mm, Unit::Mm), (inch, Unit::Inch)];
     both.into_iter().filter(|b| b.0).map(|b| b.1).collect()
 }
@@ -188,7 +211,7 @@ fn measures(text: &str) -> bool {
 }
 
 /// A thread or a pipe has inches on a drawing in millimeters too.
-fn is_bought(text: &str) -> bool {
+pub fn is_bought(text: &str) -> bool {
     const WHOLE: [&str; 17] = [
         "NC", "NF", "NS", "PIPE", "TUBE", "THREAD", "THREADS", "THD", "THDS", "TAP", "TAPPED",
         "BOLT", "BOLTS", "SCREW", "SCREWS", "NPT", "BSP",
@@ -207,6 +230,8 @@ pub struct Marks {
     pub mm: usize,
     pub inch: usize,
     pub none: usize,
+    /// Each size has a unit of its own, and no two of them stand above each other in different ones.
+    pub all_say: bool,
 }
 
 pub fn marks_of(items: &[Item]) -> Marks {
@@ -224,6 +249,7 @@ pub fn marks_of(items: &[Item]) -> Marks {
             }
         }
     }
+    marks.all_say = marks.none == 0 && !is_torn(items);
     marks
 }
 
@@ -243,6 +269,14 @@ pub fn named(words: &[Unit], marks: Marks) -> (Option<(Unit, By)>, Vec<Unit>) {
         (Unit::Inch, marks.inch, marks.mm)
     };
     let sizes = (n > marks.none + other && n >= 4 * other).then_some(most);
+    // Each size says its own unit. The sheet needs one all the same, and none of them changes by it (#301).
+    if marks.all_say && n > 0 && other > 0 {
+        let one = match words {
+            [one] => *one,
+            _ => most,
+        };
+        return (Some((one, By::Sizes)), vec![one]);
+    }
     let unit = match words {
         [one] if sizes.is_none_or(|s| s == *one) => Some((*one, By::Words)),
         [_] => None,
@@ -278,6 +312,20 @@ mod tests {
             assert_eq!(named(text), [Unit::Mm], "{text}");
         }
         assert_eq!(named("Einheiten: inch"), [Unit::Inch]);
+    }
+
+    #[test]
+    fn the_word_for_the_system_of_units_names_it() {
+        assert_eq!(named("METRIC"), [Unit::Mm]);
+        assert_eq!(named("UNITS: METRIC"), [Unit::Mm]);
+        assert_eq!(named("HYBRID"), [Unit::Mm, Unit::Inch]);
+        assert_eq!(
+            units_of(&["HYBRID".into(), "INCH [MM]".into()]),
+            [Unit::Inch]
+        );
+        for text in ["ISO METRIC THREAD M9", "METRIC COARSE", "HYBRID BEARING"] {
+            assert_eq!(named(text), [], "{text}");
+        }
     }
 
     /// An office, a number of pieces, one size: the unit of something else.

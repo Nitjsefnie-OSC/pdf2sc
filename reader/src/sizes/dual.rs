@@ -7,7 +7,7 @@ use super::convert::{Two, Written};
 use super::dual_text::{Form, Twin, first_unit};
 use super::join::Item;
 use super::main_unit::{Main, Pair, Said, main_unit};
-use super::read::item;
+use super::read_texts::item;
 use super::run::{Run, over};
 use super::twice::may_count;
 use super::{Both, Unit, words_of};
@@ -158,14 +158,12 @@ fn find(runs: &[Run], free: &[usize]) -> (Vec<(usize, Twin)>, Vec<Above>, Vec<It
         all.filter(|t| t.1.agrees()).count()
     };
     let enough = [Form::Square, Form::Round, Form::Bare].map(|f| (f, good(f) >= FOR_SLIP));
-    // 1.260 (32) is no count when each number in round brackets is this one converted.
-    let mut round = twins.iter().filter(|t| t.1.form == Form::Round);
-    let is_count = round.clone().count() < BARE || !round.all(|t| t.1.agrees());
     twins.retain(|(_, twin)| {
         let enough = enough.contains(&(twin.form, true));
         // A bar between two numbers says little when it stands there once.
         let is_one = enough || (twin.agrees() && twin.form != Form::Bare);
-        is_one && !(twin.can_count && is_count)
+        // 51 (2) can be two holes of 51, also where each such number is its size converted: it stays a question.
+        is_one && !twin.can_count
     });
     let taken: HashSet<usize> = twins.iter().map(|t| t.0).collect();
     let items = free.iter().filter(|i| !taken.contains(i));

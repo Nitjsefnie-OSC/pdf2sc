@@ -47,10 +47,32 @@ fn a_hole_in_words_is_a_diameter() {
         assert_eq!((size.kind, size.value), (Kind::Diameter, Some(30.0)));
         assert!(size.sure(), "{said}: {:?}", size.doubts);
     }
+    // HOLE 1 can be the name of a hole: a bare whole number asks, whether its circle fits or not.
+    for (said, text, wide) in [("HOLE 30", "Ø30", 30.0), ("HOLE 1", "Ø1", 12.0)] {
+        let all = read(&leader(said, 100.0, 200.0, wide));
+        let size = one(&all, text);
+        assert!(size.doubts.contains(&Doubt::DrillNumber), "{size:?}");
+    }
     // A whole number before it can be how many there are: that is no size, as before.
     for said in ["30 HOLE", "30 HOLES"] {
         let all = read(&leader(said, 100.0, 200.0, 30.0));
         assert!(all.sizes.iter().all(|s| s.kind != Kind::Diameter), "{said}");
+    }
+}
+
+/// How far holes are apart is no diameter, also when the leader of the words points at one of them.
+#[test]
+fn how_far_holes_are_apart_is_no_diameter() {
+    for said in [
+        "HOLES SPACED 10 APART",
+        "10 APART",
+        "HOLES SPACED AT 10",
+        "HOLE SPACING 10",
+    ] {
+        let all = read(&leader(said, 100.0, 200.0, 30.0));
+        let is_ten = |s: &pdf2sc_reader::sizes::Size| s.value == Some(10.0);
+        assert!(!all.sizes.iter().any(is_ten), "{said}: {all:#?}");
+        assert!(all.left.iter().any(|l| l.text == said), "{said}: {all:#?}");
     }
 }
 

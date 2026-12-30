@@ -1,4 +1,5 @@
-//! Threads that cannot be as they are written: M6 X 12 is no thread but a screw 12 long, and 1/4-19 is no usual pair.
+//! Threads that cannot be as they are written, where whole.rs does not judge them: M12 X 2 has more than the coarse pitch, and
+//! no size has 1/2-10 UNC. The doubts are those of whole.rs.
 //! Provenance: original code (#311). The coarse threads are those of `plugin/src/build/thread_table.rs`, of this repository, with
 //! their public sources there. That no pitch of a metric thread is more than a quarter of its diameter: threads.rs.
 
@@ -54,17 +55,16 @@ patterns! {
 /// `rest`: a thread without its count and without the words before it, in capital letters.
 pub fn pitch(rest: &str) -> Option<Odd> {
     if let Some(m) = METRIC.find(rest) {
-        let own = m.group(2)?;
-        let (wide, pitch) = (plain(&m.group(1)?)?, plain(&own)?);
+        let (wide, pitch) = (plain(&m.group(1)?)?, plain(&m.group(2)?)?);
         let coarse = COARSE.iter().find(|c| c.0 == wide);
         let most = coarse.map_or(wide / 4.0, |c| c.1);
-        return (pitch > most).then_some(Odd::Pitch(own));
+        return (pitch > most).then_some(Odd::NoPitch);
     }
     let m = INCH.find(rest).filter(|_| !OTHER.is(rest))?;
     let (wide, own) = (m.group(1)?, m.group(2)?);
     let least = LEAST.iter().find(|l| l.0 == wide)?.1;
     let threads: u32 = own.parse().ok()?;
-    (threads < least || NEVER.contains(&threads)).then_some(Odd::Pitch(own))
+    (threads < least || NEVER.contains(&threads)).then_some(Odd::NoUsualPair)
 }
 
 #[cfg(test)]

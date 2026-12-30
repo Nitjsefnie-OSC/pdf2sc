@@ -1,6 +1,6 @@
 # name | alone | on the sheet | why
-chamfer-word-three-ways | marked | marked | CHAMFER 2: The angle of this chamfer is not said.
-chamfer-both-ends | marked | marked | 2 X 45° BOTH ENDS: It is there more than once: BOTH ENDS.
+chamfer-word-three-ways | marked | marked | CHAMFER 2: A chamfer without its angle: 45° is usual, and it is not said here.
+chamfer-both-ends | marked | marked | 2 X 45° BOTH ENDS: In its text also stands BOTH ENDS, and that is not read.
 angle-more-min | marked | marked | 45° MIN: Only a limit (MIN): at least this size.
 angle-more-minus-0 | asked | asked | 45°+3°/-0°: tolerance None
 angle-word-deg-at-leader | marked | marked | 15 DEG: Not joined to a line of the drawing.

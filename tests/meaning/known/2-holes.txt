@@ -123,4 +123,5 @@ asked | inch | B: 3X Ø.34 THRU
 == A thread and its drill in one note
 why: M10 x 18/Ø8,5 x 24 is the short form for a thread 18 deep in a hole 24 deep, M10 x 18/24 the same without its drill.
 repair: threads.rs: a form for thread, depth, stroke, drill and depth; it gives a thread and a hole.
-asked | mm | M10 x 18/Ø8,5 x 24 ¦ M5x10/Ø4.2x13 ¦ M10 x 18/24 ¦ M6 x 11/15
+asked | mm | M5x10/Ø4.2x13
+marked | mm | M10 x 18/Ø8,5 x 24 ¦ M10 x 18/24 ¦ M6 x 11/15

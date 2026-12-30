@@ -26,7 +26,7 @@ KINDS = ("inch", "mm", "both", "mixed")
 SAID = (*KINDS, "asked")
 KNOWN = HERE / "known.json"
 # The doubts that say something about the unit of a size.
-ABOUT_UNIT = {"TakenIn", "WhichUnit", "LooksLike", "OtherUnit", "DoesNotFit"}
+ABOUT_UNIT = {"TakenIn", "WhichUnit", "LooksLike", "Fraction", "OtherUnit", "DoesNotFit"}
 
 
 def program(root):

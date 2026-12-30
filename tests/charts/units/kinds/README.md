@@ -15,4 +15,4 @@ Made-up sheets that ask what kind they are, and in which unit each size is ([#30
 
 **What is true.** Each part is drawn as large as it is, so the true length of each size is known, whatever its number says.
 
-**The score** is a table: what the sheet is, and what the reader said. Below it stands how many sizes are in a wrong unit. One without a mark fails the run, and [known.json](known.json) cannot allow it. That list has all else that is not right today, and it is empty.
+**The score** is a table: what the sheet is, and what the reader said. Below it stands how many sizes are in a wrong unit. One without a mark fails the run, and [known.json](known.json) cannot allow it. That list has all else that is not right today: one sheet with `4.724 (120)` at each size, where each whole number in brackets asks, because it can be a count.

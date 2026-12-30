@@ -57,7 +57,7 @@ The made-up tests of signs, texts and fonts, and what the CI does with each (#31
 
 | Set | Asks | Cases | Here | CI | Job | Before | Now |
 |---|---|---|---|---|---|---|---|
-| [What a text means](meaning/README.md), `cargo test --test meaning` | the Rust reader, in Rust | 6087 rows | 2 s | | `rust` | each pull request | each pull request |
+| [What a text means](meaning/README.md), `cargo test --test meaning` | the Rust reader, in Rust | 6184 rows | 2 s | | `rust` | each pull request | each pull request |
 | [What the texts say about the sheet](meaning/README.md#what-the-texts-say-about-the-sheet), `cargo test --test sheets` | the Rust reader, in Rust | 259 rows | 1 s | | `rust` | not there | each pull request |
 | The checks of the test tools, `signs/test_*.py` | no reader | 6 files | 3 s | 4 s | `signs` | one of them | each pull request |
 | [Each sign, the small set](signs/README.md), `signs/run.py` | PDF: the Rust program; pictures: the page | 1451 | 5 s | 11 s | `signs` | each pull request, by counts | each pull request, case by case |
@@ -126,6 +126,10 @@ Real sheets of single parts, for all to use (#4). [public/SHA256SUMS](public/SHA
 | [unit/inch-weak-sign-at-its-scale.pdf](unit/inch-weak-sign-at-its-scale.pdf) | a plate in inches; the same numbers, and all lines are drawn at 1:1 in inches: a guess, as one-sign | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
 | [unit/inch-one-text-twice.pdf](unit/inch-one-text-twice.pdf) | a plate in inches; its numbers say so, and the only tolerance stands in one of them: a guess, as one-sign | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
 | [unit/both-named.pdf](unit/both-named.pdf) | both units are named: no part | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
+| [looks/two-tones.pdf](looks/two-tones.pdf) | a look that screenshots have: the part in heavy black, its sizes in grey painted over it, a length that is the size of a round, and a hole whose height no size gives | made up, drawn by [looks/make.py](looks/make.py); no real part | Apache-2.0, as this repository |
+| [looks/flats.pdf](looks/flats.pdf) | a disc with a flat at each side: its two round sides are arcs of one circle with one size, and no size says where the hole in the middle is | made up, drawn by [looks/make.py](looks/make.py); no real part | Apache-2.0, as this repository |
+| [looks/flats-slots.pdf](looks/flats-slots.pdf) | the same with two slots along circles around that hole, whose sizes point at a thin line that goes on along the circle | made up, drawn by [looks/make.py](looks/make.py); no real part | Apache-2.0, as this repository |
+| [looks/runs-on.pdf](looks/runs-on.pdf) | another: all is black, and the thin line of a size goes on where a heavy edge ends, without a gap | made up, drawn by [looks/make.py](looks/make.py); no real part | Apache-2.0, as this repository |
 | [unit/scan.pdf](unit/scan.pdf) | a gray picture with a drawn frame, as a scan in a PDF: no size to read | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
 | [unit/letters-as-lines.pdf](unit/letters-as-lines.pdf) | all letters are strokes: no size to read | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
 | [unit/letters-as-shapes.pdf](unit/letters-as-shapes.pdf) | all letters are filled shapes: no size to read | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
@@ -139,6 +143,11 @@ Real sheets of single parts, for all to use (#4). [public/SHA256SUMS](public/SHA
 | [unit/forms-on-its-side.pdf](unit/forms-on-its-side.pdf) | the page lies on its side in the file, and the file does not say so | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
 | [unit/forms-note-as-lines.pdf](unit/forms-note-as-lines.pdf) | all sizes are texts, and a note is strokes: a part, and the report says that the note was not read | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
 | [unit/forms-tolerance-as-lines.pdf](unit/forms-tolerance-as-lines.pdf) | all sizes are texts, and letters beside one of them are strokes: a part, and that size asks for a look | made up, drawn by [unit/make.py](unit/make.py); no real part | Apache-2.0, as this repository |
+| [pictures/plate.png](pictures/plate.png) | the made-up plate of [unit/mm-by-tolerance.pdf](unit/mm-by-tolerance.pdf), painted at 150 dpi | painted from our own drawing with ImageMagick; no real part | Apache-2.0, as this repository |
+| [pictures/plate.jpg](pictures/plate.jpg) | the same as JPEG, with its blur at each line | the same | the same |
+| [pictures/plate-dark.png](pictures/plate-dark.png) | the same, light on dark, as many screens show a drawing | the same | the same |
+| [pictures/plate-smaller.webp](pictures/plate-smaller.webp) | the same as WebP, made smaller, 1500 pixels wide | the same | the same |
+| [pictures/two-tones.png](pictures/two-tones.png) | [looks/two-tones.pdf](looks/two-tones.pdf), painted at 150 dpi | painted from our own drawing with our own reader; no real part | the same |
 | [assembly/all-signs.pdf](assembly/all-signs.pdf) | a shaft with two collars that is three parts: numbers in circles, a list with quantities, AS LISTED: no part | made up, drawn by [assembly/make.py](assembly/make.py); no real part | Apache-2.0, as this repository |
 | [assembly/list-from-below.pdf](assembly/list-from-below.pdf) | the same with dots for arrows, a list without lines that is read upwards, and no AS LISTED: no part | made up, drawn by [assembly/make.py](assembly/make.py); no real part | Apache-2.0, as this repository |
 | [assembly/circles-and-as-listed.pdf](assembly/circles-and-as-listed.pdf) | the same with the circles and AS LISTED, without the list: no part | made up, drawn by [assembly/make.py](assembly/make.py); no real part | Apache-2.0, as this repository |

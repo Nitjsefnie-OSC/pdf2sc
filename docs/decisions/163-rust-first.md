@@ -16,7 +16,7 @@
 
 - JavaScript: buttons, painting and the camera of the page.
 - Python: the tools that make test drawings and compare the result. They judge the reader, so they share no code with it.
-- Scans, for now: the text reader in Rust that was tried (ocrs) invented 18 sizes on five bad scans where the page's (Tesseract) invented 1. The five are drawings 01, 03, 04, 08 and 15 of `tests/drawings`, painted and made worse with `web/tests/scan-worse.mjs`; the program that compared them is not in the repository, so nobody else can repeat it yet.
+- Scans, for now: the text reader in Rust that was tried (ocrs) invented 18 sizes on five bad scans where the page's (Tesseract) invented 1. The five are drawings 01, 03, 04, 08 and 15 of `tests/drawings`, painted and made worse with `web/tests/scan-worse.mjs`; the program that compared them is not in the repository, so nobody else can repeat it yet. For the plugin this has changed: [pictures in Rust](163-pictures-in-rust.md).
 
 **Done:** the importer reads with the library, and since [#303](https://github.com/mkinney/pdf2sc/issues/303) the page does too, for a PDF. The rules in `web/page/read*.js` stay as long as scans need them.
 

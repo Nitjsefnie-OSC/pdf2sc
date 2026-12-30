@@ -3,7 +3,8 @@
 //! Provenance: original code; plane geometry.
 
 use super::closed::closed_shapes;
-use super::frame::{Left, SMALL, encloses_nothing, from_line, is_frame, place};
+use super::frame::{Left, SMALL, encloses_nothing, from_line, hangs_on_frame, is_frame, place};
+use super::meets::{NOTHING, wider};
 use super::page::{Arc, Bounds, Group, Line, P, TOUCH, View, bounds, near};
 use super::views::SMALL_SHAPE;
 use super::{Given, Res, stop};
@@ -162,11 +163,41 @@ fn is_head(b: &Bounds, lines: &[Line]) -> bool {
     size <= HEAD && lines.iter().any(ends_here)
 }
 
+/// Which of these can be a view with a gap in it: together, all that stands on one side of a view and goes no further along it lines
+/// up with that view. Lines in one direction, such as the marks of a frame, do not.
+fn open_views(all: &[Heap], views: &[View]) -> Vec<bool> {
+    let mut out = vec![false; all.len()];
+    for v in views {
+        let own = [v.x0, v.y0, v.x1, v.y1];
+        for (k, before) in [(0, true), (0, false), (1, true), (1, false)] {
+            let beside = |b: &Bounds| {
+                let within = own[k] - 1.0 < b[k] && b[k + 2] < own[k + 2] + 1.0;
+                let across = if before {
+                    b[3 - k] < own[1 - k]
+                } else {
+                    own[3 - k] < b[1 - k]
+                };
+                within && across
+            };
+            let mine = || all.iter().filter(|h| beside(&h.bounds));
+            let together = mine().map(|h| h.bounds).fold(NOTHING, wider);
+            let lines: Vec<Line> = mine().flat_map(|h| h.lines.iter().copied()).collect();
+            let arcs: Vec<Arc> = mine().flat_map(|h| h.arcs.iter().copied()).collect();
+            if line_up(&own, &together) && !encloses_nothing(&lines, &arcs) {
+                for (open, h) in out.iter_mut().zip(all) {
+                    *open |= beside(&h.bounds);
+                }
+            }
+        }
+    }
+    out
+}
+
 /// A view that is drawn in another kind of line than the others, or that hangs on the frame of the sheet, is none for the
-/// builder: that is a question. A closed shape in line with no view is counted in `left`, when it can be a view: the closed
-/// head of an arrow is none. `gone`: the lines that were taken for the frame.
+/// builder: that is a question. A closed shape in line with no view is counted in `left`, when it can be a view: the
+/// closed head of an arrow is none. `gone`: the lines that were taken for the frame. `aside`: the sizes that the builder does not go by.
 pub fn no_other_view(
-    (groups, sizes): (&[Group], &[Given]),
+    (groups, [sizes, aside]): (&[Group], [&[Given]; 2]),
     outline: &Group,
     gone: &Group,
     views: &[View],
@@ -213,7 +244,8 @@ pub fn no_other_view(
         }
         Ok(found)
     };
-    for groups in others {
+    let mut hangs = Group::default();
+    for (n, groups) in others.into_iter().enumerate() {
         let mut found = find(&groups, "a view in another kind of line")?;
         let lines = [&found.loose.lines[..], &found.others.lines[..]].concat();
         let may_be_a_view = |b: &Bounds| !inside(b) && !is_head(b, &lines);
@@ -221,10 +253,27 @@ pub fn no_other_view(
             left.count_shape(b, around(&b));
             left.has_frame |= is_frame(&b, (all_groups, sizes, views), page);
         }
+        // Full lines only: a middle line that ends at the frame carries nothing.
+        if n == 0 {
+            (found.loose, hangs) = hangs_on_frame(&found.loose, all_groups, [sizes, aside], page);
+        }
         left.loose.lines.append(&mut found.loose.lines);
         left.loose.arcs.append(&mut found.loose.arcs);
     }
-    find(&[gone], "a view that touches the frame of the sheet")?;
+    find(
+        &[gone, &hangs],
+        "a view that touches the frame of the sheet",
+    )?;
+    let hangs = heaps(&hangs);
+    let open = open_views(&hangs, views);
+    for (mut h, open) in hangs.into_iter().zip(open) {
+        if open {
+            left.loose.lines.append(&mut h.lines);
+            left.loose.arcs.append(&mut h.arcs);
+        } else {
+            left.frame += h.many();
+        }
+    }
     Ok(())
 }
 

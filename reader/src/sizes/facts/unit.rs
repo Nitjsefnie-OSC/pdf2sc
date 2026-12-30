@@ -60,7 +60,8 @@ fn named(unit: Unit, sizes: &Sizes) -> Fact<UnitSaid> {
         let why = "some lines fit their numbers only in the other unit";
         return marked(said, why.into());
     }
-    let both_marks = sizes.marks.mm > 0 && sizes.marks.inch > 0;
+    // Where each size names its own unit, what is written is no guess (docs/decisions/301-unit-kinds.md).
+    let both_marks = sizes.marks.mm > 0 && sizes.marks.inch > 0 && !sizes.marks.all_say;
     match sizes.by {
         Some(By::Words) => Fact::new(value, Sure::Sure, said, "named in words"),
         _ if kind == UnitKind::Both => marked(

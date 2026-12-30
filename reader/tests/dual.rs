@@ -177,6 +177,35 @@ fn a_whole_number_in_round_brackets_can_be_a_count() {
     assert!(one(&all, "70").sure());
 }
 
+/// Also when each number in brackets is its size converted: 51 (2) can still be two holes of 51.
+#[test]
+fn a_whole_number_in_round_brackets_asks_also_when_all_of_them_convert() {
+    for (texts, unit, mm) in [
+        (
+            [["51", "(2)"], ["76", "(3)"], ["127", "(5)"]],
+            "MM",
+            [51.0, 76.0, 127.0],
+        ),
+        (
+            [["1.260", "(32)"], ["2.520", "(64)"], ["3.780", "(96)"]],
+            "INCHES",
+            [32.0, 64.0, 96.0],
+        ),
+    ] {
+        let note = text(&format!("ALL DIMENSIONS IN {unit}"), 60.0, 60.0);
+        let escaped = |t: &str| t.replace('(', "\\(").replace(')', "\\)");
+        let written = texts.map(|[a, b]| [format!("{a} {}", escaped(b)), String::new()]);
+        let all = sheet(&written, mm, &note);
+        for [own, count] in texts {
+            let size = one(&all, own);
+            assert_eq!(size.value, own.parse().ok(), "{size:?}");
+            let asks = |d: &Doubt| *d == Doubt::Among(count.into());
+            assert!(size.doubts.iter().any(asks), "{size:?}");
+            assert!(size.words.iter().any(|w| w == count), "{size:?}");
+        }
+    }
+}
+
 /// One slip among sizes that agree: only this one asks.
 #[test]
 fn a_slip_is_told_at_its_size_only() {

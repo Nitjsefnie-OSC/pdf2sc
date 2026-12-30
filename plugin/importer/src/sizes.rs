@@ -33,6 +33,8 @@ pub struct Source<'a> {
     pub sha256: &'a str,
     /// How many pages the file has. The first one is read.
     pub pages: usize,
+    /// "pdf", or what kind of picture it is.
+    pub kind: &'static str,
 }
 
 #[derive(Clone)]
@@ -117,11 +119,16 @@ impl List {
         self.unused.push([short(&size.text, 80), why.into()]);
         self.lost.push(size.text.clone());
         self.lost.extend(size.words.iter().cloned());
+        self.against(size);
+    }
+
+    /// It can be the size that is missing somewhere, so nothing is measured in its place (docs/decisions/201-assumed.md).
+    fn against(&mut self, size: &Size) {
         // That it has no line, or stands at an odd place or by a word, says nothing against its number. Digits, a point or a unit
         // beside it can.
         let is_word = |t: &str| t.chars().filter(|c| c.is_alphabetic()).count() > 3;
         let harmless = |d: &Doubt| match d {
-            Doubt::NotJoined | Doubt::Where(_) => true,
+            Doubt::NotJoined | Doubt::Where(_) | Doubt::Picture => true,
             Doubt::Near(t) => is_word(t) && !t.contains(|c: char| c.is_numeric()),
             _ => false,
         };
@@ -163,9 +170,10 @@ impl List {
         if !placed && size.kind == Kind::Length {
             return self.unusable(size, "its line was not found");
         }
-        // Its line alone says the unit: the number of the file is right only with that unit behind the text.
+        // Its line or its fraction alone says the unit: the number of the file is right only with that unit behind the text.
         let taken_in = size.doubts.iter().find_map(|d| match d {
             Doubt::TakenIn(unit) => Some(format!("{read} {}", unit.sign())),
+            Doubt::Fraction => Some(format!("{read} {}", Unit::Inch.sign())),
             _ => None,
         });
         let read = taken_in.unwrap_or(read);
@@ -313,13 +321,14 @@ pub fn read_in(
             holes.push((size.at, before));
         }
     }
+    sizes.loose.iter().for_each(|size| list.against(size));
     for note in &sizes.notes {
         list.note(note, &holes);
     }
     let known = per_point.map(|p| known(&list.all, p, page));
     let name = Some(short(source.name, 200)).filter(|n| !n.is_empty());
     let mut drawing = json!({
-        "sha256": source.sha256, "file_name": name, "kind": "pdf", "turn": 0, "unit": list.unit, "unit_from": taken.from,
+        "sha256": source.sha256, "file_name": name, "kind": source.kind, "turn": 0, "unit": list.unit, "unit_from": taken.from,
         "page": {"number": 1, "of": source.pages.clamp(1, 10_000), "width": page.width, "height": page.height, "unit": "pt"},
         "scale": known, "projection": page.projection(), "lines": lines(page, sizes.holes.as_ref()),
         "title_block": title(&sizes.title, scale.said.as_ref()), "views": [],
@@ -370,7 +379,10 @@ pub fn read_in(
     }
     (file.unusable, file.counted) = (list.unusable, list.counted);
     file.not_to_scale = list.not_to_scale;
-    about.extend(as_drawn(&mut file));
+    // Putting a detail back or a broken view together is read from the lines, and still counts as a guess: the name says CHECK (#312).
+    let drawn = as_drawn(&mut file);
+    guesses.of_the_sheet |= !drawn.is_empty();
+    about.extend(drawn);
     let moved = set_in_line(&mut file);
     if !moved.is_empty() {
         about.push(out_of_line(&moved));

@@ -247,6 +247,13 @@ fn a_text_that_can_be_the_thickness_is_named() {
             "{said:#?}"
         );
     }
+    // The drawing is in mm. The number of a list is no part of the thickness, a fraction is inch stock, and .25 is a question.
+    for (new, its) in [("3. 8 THK", "8 mm"), ("1. 1/4 PLATE", "6.35 mm")] {
+        let said = plate(NOTE, new, MODEL);
+        let row = format!("Check the thickness: {its}, by the note \"{new}\"");
+        assert!(said.contains(&row), "{said:#?}");
+    }
+    assert_eq!(plate(NOTE, ".25 STOCK", MODEL)[0], NOT_FOUND);
     for (old, new) in [
         (NOTE, "T=8"),
         (NOTE, "t = 8"),

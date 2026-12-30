@@ -93,6 +93,19 @@ fn the_named_scale_says_which_size_is_drawn() {
     assert_eq!(one(&all, "Ø.281").doubts, [Doubt::WhichCircle]);
 }
 
+/// The paper of a picture has no known size, so there the same title block does not say it, and both are asked about.
+#[test]
+fn the_named_scale_says_nothing_on_a_picture() {
+    let words = text("ALL DIMENSIONS IN INCHES", 60.0, 60.0) + &text("SCALE 1:1", 60.0, 40.0);
+    let mut page = with(&(note(18.0, HOLE, WIDE) + &words)).read().unwrap();
+    page.scanned = Some(Vec::new());
+    let all = page.sizes().unwrap();
+    for text in ["Ø.281", "Ø.500"] {
+        let doubts = &one(&all, text).doubts;
+        assert_eq!(*doubts, [Doubt::WhichCircle, Doubt::Picture], "{text}");
+    }
+}
+
 /// Four holes with one note: the count of the hole holds for its counterbore too, and is no reason to ask.
 #[test]
 fn a_count_holds_for_all_rings_of_the_note() {

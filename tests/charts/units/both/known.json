@@ -1,5 +1,6 @@
 [
 {"state": "second, marked", "why": "Nothing on the sheet says which one counts: the first number is taken, always with a mark (decision 201, step 7).", "sheets": ["a-inch-nothing, b over a, named", "a-mm-nothing, b over a, named", "a-inch-nothing, b over a", "a-inch-nothing, b / a", "a-mm-nothing, b over a", "a-mm-nothing, b / a"]},
 {"state": "second, marked", "why": "Its words name the converted unit, and no number shows it: words go before brackets and tolerances (step 4). A mark says what is against it.", "sheets": ["c-inch-brackets, but title block", "c-inch-title block, but for reference", "c-mm-brackets, but title block", "c-mm-title block, but for reference"]},
-{"state": "second, marked", "why": "An old inch part, drawn again in mm: its inches are the round numbers (step 3). A mark says that the brackets and the title block say mm.", "sheets": ["c-mm-numbers of an old inch part"]}
+{"state": "second, marked", "why": "An old inch part, drawn again in mm: its inches are the round numbers (step 3). A mark says that the brackets and the title block say mm.", "sheets": ["c-mm-numbers of an old inch part"]},
+{"state": "second, marked", "why": "Whole numbers in round brackets can be counts, so none of them says that mm is there too: the first number is taken, and each one asks (decided in #332).", "sheets": ["c-mm-round, but b (a)"]}
 ]

@@ -4,23 +4,11 @@
 
 use super::Unit;
 use super::odd::Odd;
+pub use super::word_behind::Word;
 use std::fmt;
 
 /// So many texts are named in one sentence.
 const MOST: usize = 6;
-
-/// What a word behind a number says about it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Word {
-    Typical,
-    AtMost,
-    AtLeast,
-    Basic,
-    Spaced,
-    BoltCircle,
-    Square,
-    Ball,
-}
 
 /// What a text beside a size was taken as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,10 +25,14 @@ pub enum Doubt {
     OtherUnit(Unit),
     /// No unit stands at it, and its line fits only when it is in this one, which is not that of the sheet (#301).
     TakenIn(Unit),
+    /// A fraction without a unit on a sheet in mm, taken in inches: its line does not say that.
+    Fraction,
     /// Some lines of the sheet fit in mm and as many in inches.
     WhichUnit,
     /// It is written as numbers in this unit are, and no line says that it is in the one of the sheet.
     LooksLike(Unit),
+    /// A depth that names no unit, behind a hole whose own unit is not sure.
+    DepthUnit,
     /// A letter of it cannot be read.
     Strange,
     OddSign,
@@ -56,8 +48,6 @@ pub enum Doubt {
     /// A size with other words at it.
     Among(String),
     Word(Word),
-    /// What its own text makes doubtful (odd.rs).
-    Odd(Odd),
     Fit(String),
     /// A word such as DRILL says that it is a diameter.
     ByWord(String),
@@ -144,36 +134,23 @@ pub enum Doubt {
     Crowd,
     Frame,
     Comment(String),
+    /// The page is a picture: its letters and lines were recognized.
+    Picture,
+    /// A sign of it that was not clear on the picture, and what else it can be.
+    Sign(char, Option<char>),
     /// The file has comments that are not looked at.
     MoreComments,
     Hidden(String),
     /// Large and small letters stand in it, which can be two texts.
     TwoHeights(String),
+    /// What it can also be, or what does not go together in it (odd.rs).
+    Odd(Odd),
 }
 
 /// Not more than four places, and no zeros at the end.
 pub(super) fn short(n: f64) -> String {
     let out = format!("{n:.4}");
     out.trim_end_matches('0').trim_end_matches('.').into()
-}
-
-impl fmt::Display for Word {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Typical => {
-                "Typical (TYP): it counts for more places than this one. How many is not said."
-            }
-            Self::AtMost => "Only a limit (MAX): at most this size.",
-            Self::AtLeast => "Only a limit (MIN): at least this size.",
-            Self::Basic => "Basic size: the exact one, its tolerance stands elsewhere.",
-            Self::Spaced => "Equally spaced: where the others stand is not read.",
-            Self::BoltCircle => {
-                "Of a bolt circle (B.C.): the circle through the middles of holes, not a hole."
-            }
-            Self::Square => "A square: this size counts both ways.",
-            Self::Ball => "Of a ball (S).",
-        })
-    }
 }
 
 impl Doubt {
@@ -231,14 +208,21 @@ impl Doubt {
             Self::OtherCircle => {
                 "Two circles lie one inside the other here, and the arrow ends at the other one. Look which of the two has this size."
             }
+            Self::Fraction => {
+                "It is a fraction and names no unit, and the sheet is in mm. It was taken in inch, as fractions are written. Look whether that is meant."
+            }
             Self::WhichUnit => {
                 "Some lines of this sheet fit their numbers in mm, and others in inches. Look in which unit this one is."
+            }
+            Self::DepthUnit => {
+                "This depth names no unit, and that of its hole is not sure. It was taken in the unit of the sheet. Look whether that is meant."
             }
             Self::WhichCircle => {
                 "One arrow stands here for more than one size, and the circles do not show which of them has this one. Look which circle it is."
             }
             Self::Crowd => "So many texts stand around it that nobody can tell which belong to it.",
             Self::Frame => "A tolerance frame stands at it, and is not read.",
+            Self::Picture => "Check this: it was read from a picture.",
             Self::MoreComments => {
                 "The file has comments that are not read: they are too many, or their place is not clear. One of them can change this size."
             }
@@ -371,6 +355,11 @@ impl fmt::Display for Doubt {
                 f,
                 "{t} stands a little away from the number, and is taken as its number of times."
             ),
+            Self::Sign(c, Some(o)) => write!(
+                f,
+                "Check this: on the picture its {c} is not clear, and can also be {o}."
+            ),
+            Self::Sign(c, None) => write!(f, "Check this: on the picture its {c} is not clear."),
             Self::Left(t) => write!(f, "In its text also stands {t}, and that is not read."),
             Self::Row(t) => write!(
                 f,

@@ -148,7 +148,7 @@ The page takes the unit that the drawing names. It can stand in three places:
 | On the drawing | What the page says |
 |---|---|
 | words and sizes say the same, or only one of them says something | From the drawing. When only the sizes say it, and not all of them: From the drawing: 3 of 5 sizes say inches. |
-| the same, but a few sizes have the other unit | From the drawing. But 1 size says inches, please check. A size with the other unit behind it, as `12 mm` among inches, gets no value until you give it one. Of two numbers for one size that say their unit, as `2.00in (50.8mm)`, the one in the unit of the drawing is taken; when the first one is a fraction of the other unit, as `5/8in [15.9mm]`, the size gets no value until you give it one. Without a unit, as `2.00 (50.8)` on a drawing in millimeters, the first one is taken as it stands, 2 mm, and asks for a look |
+| the same, but a few sizes have the other unit | From the drawing. But 1 size says inches, please check. A size with the other unit behind it, as `12 mm` among inches, is taken in that unit and converted, and its row says so; from a scan it gets no value until you give it one. A fraction without a sign on a drawing in millimeters, as `3/8`, is taken in inch and asks for a look, unless its line fits in millimeters ([decision](decisions/301-unit-kinds.md)). Of two numbers for one size that say their unit, as `2.00in (50.8mm)`, the one in the unit of the drawing is taken; when the first one is a fraction of the other unit, as `5/8in [15.9mm]`, the size gets no value until you give it one. Without a unit, as `2.00 (50.8)` on a drawing in millimeters, the first one is taken as it stands, 2 mm, and asks for a look |
 | words and most sizes differ, or the sizes say both | The drawing names both units, please check. |
 | each size stands there in both units | The drawing gives sizes in both units, up to 0.094 mm apart (.39" and 10 mm). It is set to millimeters, please check. |
 | only a few sizes say one | Only 1 of 4 sizes says inches, please check. It does not decide: a pipe has inches on a drawing in millimeters too |
@@ -230,6 +230,8 @@ node web/tests/reading.mjs target/web-page target/smoke/drawings -v
 These drawings and the reader have the same author, so a good count here shows that nothing got worse, not that each drawing of the world is read well.
 
 ## Scans, photos and screenshots
+
+This is what the web page does. The plugin reads clean pictures itself, in Rust: [what it can and cannot](decisions/163-pictures-in-rust.md).
 
 A page without text that a program can read is read as a picture, on your computer:
 

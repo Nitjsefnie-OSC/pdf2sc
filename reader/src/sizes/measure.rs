@@ -5,11 +5,11 @@
 use super::Unit;
 use super::doubt::{Doubt, Word};
 use super::letters::upper;
-use super::odd;
 use super::one_side::{ONE, one_side};
 use super::pattern::{Found, patterns};
 use super::reading::{Either, Reading, Sort};
 use super::run::Run;
+use super::sound;
 use super::turned::turned;
 use super::value::{self, Tolerance, plain};
 
@@ -169,21 +169,13 @@ pub fn size(r: &Run, whole: &str, unit: Option<Unit>) -> Option<Reading> {
     let angle = !degree.is_empty();
     let number = SLASH.replaced(&part("number"), |_| "/".into());
     let number = MIXED.replaced(&number, |_| " ".into());
-    // A length does not go through a part, a hole does.
-    let hole = sign.is_empty() && !angle && behind.contains("THRU");
-    let sort = match sort_of(angle, &sign, &behind) {
-        Sort::Length if hole => Sort::Diameter,
-        sort => sort,
-    };
+    let sort = sort_of(angle, &sign, &behind);
     let mut read = Reading::new(sort, text_of(sort, &number, &degree, &own));
     if MAYBE_THOUSAND.is(&number) && !number.starts_with("0,") {
         // 1,250 can be two numbers: a person says which.
         read.others = vec![number.replace(',', "."), number.replace(',', "")];
     }
     let signs = format!("{sign}{behind}");
-    if hole && sort == Sort::Diameter && !ROUND.is(&signs) {
-        read.doubt(Doubt::ByWord("THRU".into()));
-    }
     if ROUND.is(&signs) && format!("{sign}{}", NO_RADIUS.without(&behind)).contains('R') {
         read.doubt(Doubt::TwoSigns);
         read.word(inner);
@@ -237,14 +229,12 @@ pub fn size(r: &Run, whole: &str, unit: Option<Unit>) -> Option<Reading> {
         read.either = Some(Either {
             n: count.and_then(|c| c.parse().ok()).unwrap_or(1),
             apart: !TIMES_CLOSE.is(&up),
-            number,
+            number: number.clone(),
         });
     }
     read.reference = bare.is_some() || behind.contains("REF");
-    let limits = r.limits.as_ref().map(|l| l.join(" "));
-    let limits = limits.or(m.named("tolerance")).unwrap_or_default();
-    odd::look(&mut read, whole, &part("number"), &limits, unit);
     read.signed = !sign.is_empty() || sort != Sort::Length;
+    sound::check(&mut read, whole, inner, &number, &behind, unit);
     Some(read)
 }
 
@@ -273,6 +263,9 @@ fn read_tolerance(
     unit: Option<Unit>,
 ) -> bool {
     let stacked = r.limits.is_some() || r.pair.is_some();
+    if !stacked && sound::is_glued(&m.named("tolerance").unwrap_or_default()) {
+        return false;
+    }
     let one = m.named("one");
     let inch = read.sort != Sort::Angle && unit.or(read.unit) == Some(Unit::Inch);
     let alone = one.as_deref().filter(|_| !stacked);
@@ -329,10 +322,11 @@ fn read_tolerance(
         let [a, b] = pair.clone();
         read.doubt(Doubt::TwoLimits(a, b));
     }
+    read.tolerance = parsed.filter(|_| read.value.is_some());
+    sound::limits(read, &limits);
     if !limits.is_empty() && (parsed.is_none() || read.value.is_none()) {
         read.word(limits.clone());
         read.doubt(Doubt::Tolerance(limits));
     }
-    read.tolerance = parsed.filter(|_| read.value.is_some());
     true
 }

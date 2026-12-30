@@ -34,7 +34,7 @@ pub fn why(sizes: &Sizes, stop: bool) -> Option<Why> {
     let all: Vec<String> = signs.iter().map(|s| large(&said(s))).collect();
     Some(Why {
         about: format!("{}.", all.join("; ")),
-        more: "Their lines together can look like one solid, which would be a wrong part. If it is one part all the same, open this PDF on the web page, save its sizes there, and open that file here. There you can also type which views belong to one part.".into(),
+        more: "Their lines together can look like one solid, which would be a wrong part. If it is one part all the same, open this drawing on the web page, save its sizes there, and open that file here. There you can also type which views belong to one part.".into(),
         ..Why::new(rule)
     })
 }

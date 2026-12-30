@@ -3,9 +3,12 @@
 //! makes of them, with the hole at its place: ci/test_plain.py.
 //! Provenance: original code.
 
+use crate::both_tests::common;
 use crate::part::Why;
 use crate::sizes::{Source, read};
 use crate::tried::{AT_FIRST, Answers, Tried, tried};
+use common::drawn::{leader, length, round};
+use common::text;
 use pdf2sc_reader::Drawing;
 use std::f64::consts::PI;
 
@@ -43,6 +46,7 @@ pub fn made(bytes: Vec<u8>) -> Result<Tried, Why> {
         name: "x.pdf",
         sha256: &"a".repeat(64),
         pages: 1,
+        kind: "pdf",
     };
     let answers = Answers {
         thickness: None,
@@ -91,6 +95,35 @@ fn a_hole_that_is_not_drawn_in_the_middle_is_measured_and_never_put_there() {
         is_the_plate(name, &tried);
         let its = &tried.guesses;
         assert!(its.middle == 0 && its.measured > 0, "{name}: {its:?}");
+    }
+}
+
+/// A plate of one view in mm, its thickness in a note, and a hole that was taken in inch, also as a fraction. No view shows
+/// the floor of the hole, so only the mark at the depth sends the person to it (#301).
+#[test]
+fn the_depth_of_a_hole_that_was_taken_in_inch_says_check_this_in_the_part() {
+    let outline = "2 w\n60 150 m 260 150 l 260 270 l 60 270 l h S\n";
+    for (said, wide, is_marked) in [
+        ("\\330.500 X .25 DEEP", 12.7, true),
+        ("\\3303/8 X .5 DEEP", 9.525, true),
+        ("\\33012 X 6 DEEP", 12.0, false),
+    ] {
+        let sheet = outline.to_string()
+            + &round(140.0, 210.0, wide)
+            + "0.5 w\n"
+            + &length("100", 60.0, 303.0, 200.0)
+            + &format!("q 0 1 -1 0 27 0 cm\n{}Q\n", length("60", 150.0, 0.0, 120.0))
+            + &leader(said, 140.0, 210.0, wide)
+            + &text("ALL DIMENSIONS IN MM", 60.0, 60.0)
+            + &text("20 MM THK", 60.0, 40.0);
+        let tried = made(common::with(&sheet).bytes());
+        let tried = tried.unwrap_or_else(|why| panic!("{said}: {}: {}", why.rule, why.about));
+        let all = &tried.built.params.all;
+        let depth = all.iter().find(|p| p["name"] == "hole_1_depth");
+        let depth = depth.unwrap_or_else(|| panic!("{said}: {all:#?}"));
+        let comment = depth["comment"].as_str().expect("a comment");
+        let asks = comment.contains("check this") && comment.contains("names no unit");
+        assert_eq!(asks, is_marked, "{said}: {comment}");
     }
 }
 

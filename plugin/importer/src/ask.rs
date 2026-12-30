@@ -3,7 +3,7 @@
 
 use pdf2sc_plugin::measure::tidy;
 use pdf2sc_plugin::short;
-use pdf2sc_reader::sizes::{Doubt, Odd, Taken, Word};
+use pdf2sc_reader::sizes::{Doubt, Taken, Word};
 
 /// Letters of a text of the drawing in a question. All of it stands in the whole sentence.
 const TEXT: usize = 24;
@@ -17,6 +17,8 @@ pub struct Question {
     pub mild: bool,
     /// It is about all sizes, as the unit is: the report asks it once, and not again at each of them.
     pub of_all: bool,
+    /// The size comes from a picture, as all of them do then: the report says that once too.
+    pub pictured: bool,
     /// It is about the unit.
     pub of_unit: bool,
 }
@@ -28,6 +30,7 @@ impl Question {
             whole: whole.into(),
             mild: false,
             of_all: false,
+            pictured: false,
             of_unit: false,
         }
     }
@@ -57,6 +60,7 @@ impl From<&Doubt> for Question {
         };
         Question {
             mild: matches!(doubt, Doubt::Near(t) if name(t)),
+            pictured: *doubt == Doubt::Picture,
             ..Question::new(ask(doubt), doubt.to_string())
         }
     }
@@ -72,27 +76,6 @@ fn word(word: Word) -> &'static str {
         Word::BoltCircle => "is it the circle through the holes?",
         Word::Square => "is it a square, as wide both ways?",
         Word::Ball => "is it a ball?",
-    }
-}
-
-/// What the text of a size itself makes doubtful.
-fn odd(odd: &Odd) -> String {
-    let t = |text: &str| short(text, TEXT);
-    match odd {
-        Odd::Point(s) => format!("is a point missing in its tolerance \"{}\"?", t(s)),
-        Odd::Tolerated => "is it only for reference? It has a tolerance".into(),
-        Odd::Blank(s) => format!("is it {}?", t(s)),
-        Odd::Parts => "is the number below the bar right?".into(),
-        Odd::Steel => "is it a size or the number of a steel?".into(),
-        Odd::CountOrSize => "is it a size or a count?".into(),
-        Odd::Radians => "is it a radius or an angle in radians?".into(),
-        Odd::Ends(s) => format!("where else is it? ({})", t(s)),
-        Odd::NoAngle => "which angle does the chamfer have?".into(),
-        Odd::NoLength => "how long is the chamfer?".into(),
-        Odd::Sum(s) => format!("is their sum {} right?", t(s)),
-        Odd::Pitch(s) => format!("is {} its pitch or a length?", t(s)),
-        Odd::SmallLetter => "is it a thread or the fit of a shaft?".into(),
-        Odd::Behind(s) => format!("what does \"{}\" mean?", t(s)),
     }
 }
 
@@ -126,8 +109,9 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::AsNear | Doubt::OnlyFits => "which of two lines does it belong to?",
         Doubt::Pushed => "another number stands at its line too",
         Doubt::OtherCircle => "which of two circles does it mean?",
-        Doubt::WhichUnit => "is it in mm or in inches?",
+        Doubt::WhichUnit | Doubt::DepthUnit => "is it in mm or in inches?",
         Doubt::WhichCircle => "which circle has this size?",
+        Doubt::Fraction => "a fraction, taken in inch. Is that right?",
         Doubt::Crowd => "which texts around it belong to it?",
         Doubt::Frame => "the tolerance frame at it is not read",
         Doubt::MoreComments => "a comment in the PDF may change it",
@@ -135,6 +119,7 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::TwoHeights(_) => "is it one text or two?",
         Doubt::MoreTolerances(_) => "which tolerance does it have?",
         Doubt::Word(w) => word(*w),
+        Doubt::Odd(odd) => odd.asks(),
         _ => "",
     };
     if !plain.is_empty() {
@@ -146,7 +131,6 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::Unread(s) | Doubt::BehindCount(s) | Doubt::Left(s) | Doubt::Row(s) => {
             format!("what does \"{}\" mean?", t(s))
         }
-        Doubt::Odd(o) => odd(o),
         Doubt::Among(s) => format!("does \"{}\" change it?", t(s)),
         Doubt::Fit(s) => format!("the limits of its fit {} are not read", t(s)),
         Doubt::ByWord(s) => format!("is it a diameter, by \"{}\"?", t(s)),
@@ -171,6 +155,8 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::Taken(s, Taken::Count) => format!("does \"{}\" count it?", t(s)),
         Doubt::TimesToo(_, n) => format!("is it there {n} times?"),
         Doubt::MoreTexts(n) => format!("do {n} more texts near it belong to it?"),
+        Doubt::Sign(c, Some(o)) => format!("is its {c} right, or is it {o}?"),
+        Doubt::Sign(c, None) => format!("is its {c} right?"),
         Doubt::Comment(s) => format!("does the comment \"{}\" change it?", t(s)),
         _ => "look at it".into(),
     }

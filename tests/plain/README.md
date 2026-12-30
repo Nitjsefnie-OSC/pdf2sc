@@ -56,7 +56,7 @@ python3 plugin/importer/ci/test_family.py <package folder> <empty folder>
 | pin | 15 | 16 | 0 | 16 | 0 | 0 | 0 |
 | rounded | 4 | 14 | 0 | 14 | 2 | 0 | 0 |
 | slot | 10 | 14 | 0 | 14 | 2 | 0 | 0 |
-| cbore | 0 | 6 | 0 | 6 | 10 | 0 | 0 |
-| **all** | **69** | **164** | **8** | **156** | **44** | **0** | **0** |
+| cbore | 0 | 8 | 0 | 8 | 8 | 0 | 0 |
+| **all** | **69** | **166** | **8** | **158** | **42** | **0** | **0** |
 
-"In `main`" is the importer of `main` after [#262](https://github.com/mkinney/pdf2sc/pull/262), "after" is with the rules of [the decision](../../docs/decisions/301-plain-parts.md), both with SolidCraft 0.76.0 on the same sheets. In `main`, 1 is right, 68 are right and marked, 136 ask, and 3 give a wrong part with a mark. Each of the 8 sheets of one view that say nothing about their thickness asks. What still asks most: the thickness of a part of one view (10, of which 8 do not say it), a sheet that names no unit and whose lines fit both (6), the projection (4), a depth with a unit of its own or in brackets at a counterbore (4), a word beside a hole (4), a size that was not found (4).
+"In `main`" is the importer of `main` after [#262](https://github.com/mkinney/pdf2sc/pull/262), "after" is with the rules of [the decision](../../docs/decisions/301-plain-parts.md), both with SolidCraft 0.76.0 on the same sheets. In `main`, 1 is right, 68 are right and marked, 136 ask, and 3 give a wrong part with a mark. Each of the 8 sheets of one view that say nothing about their thickness asks. What still asks most: the thickness of a part of one view (10, of which 8 do not say it), a sheet that names no unit and whose lines fit both (6), the projection (4), a side that no view shows (4), a word beside a hole (4), a size that was not found (4).

@@ -45,6 +45,13 @@ pub fn row(kinds: &Kinds, unit: Unit) -> Option<[String; 2]> {
             named(&line)
         );
     }
+    let written = by(Proof::Written);
+    if !written.is_empty() {
+        more += &format!(
+            " Because they are fractions, so look at each: {}.",
+            named(&written)
+        );
+    }
     Some([row, more])
 }
 

@@ -14,7 +14,6 @@ mod assign;
 mod at_ends;
 mod balloons;
 mod bare;
-mod behind;
 mod beside;
 mod bits;
 mod blocks;
@@ -23,7 +22,6 @@ mod boxes;
 mod brackets;
 mod budget;
 mod callouts;
-mod chamfers;
 mod circled;
 mod convert;
 mod dates;
@@ -82,20 +80,25 @@ mod pairs;
 mod parts;
 mod pattern;
 mod phrases;
+mod pictured;
 mod pitches;
 mod places;
 mod projection;
 mod read;
+mod read_steps;
+mod read_texts;
 mod reading;
 mod rings;
 mod rows;
 mod run;
 mod said;
 mod scale;
+mod seams;
 mod second;
 mod sign;
 mod sign_beside;
 mod slanted;
+mod sound;
 mod speaks;
 mod square;
 mod stack;
@@ -122,6 +125,8 @@ mod unit_scale;
 mod unit_signs;
 mod unsaid;
 mod value;
+mod whole;
+mod word_behind;
 mod words;
 mod words_of;
 mod works;
@@ -145,8 +150,11 @@ pub use main_unit::Sign as MainSign;
 pub use meaning::{Meaning, meaning};
 pub use no_sizes::NoSizes;
 pub use odd::Odd;
+pub use read::{places_of, sizes_of, ties_of};
+pub use read_texts::{statements_of, texts_of};
 pub use reading::About;
 pub use scale::{Scale, State};
+pub use seams::{Places, Statements, Texts, Ties};
 pub use speaks::{asks_for_shape, speaks_of_shape};
 pub use statement::{For, Rule};
 pub use title::{Field, Title};
@@ -297,6 +305,8 @@ pub struct Sizes {
     pub scale: Scale,
     /// First those with a doubt.
     pub sizes: Vec<Size>,
+    /// Bare numbers on a picture that stand at no line. None is taken as a size, but each can be one whose line was not found.
+    pub loose: Vec<Size>,
     pub notes: Vec<Note>,
     pub left: Vec<Left>,
     /// The numbers 1 to this one stand in circles of one size, each once, and no note has such a number. They are taken as those of

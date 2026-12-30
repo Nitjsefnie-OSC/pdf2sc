@@ -30,6 +30,7 @@ from by_edges import BY_EDGES, says_its_projection  # noqa: E402
 from clicks import LIST, Host  # noqa: E402
 from no_part import a_little_off, is_refused  # noqa: E402
 from only_end import goes_through, without_unit  # noqa: E402
+from pictures import from_pictures  # noqa: E402
 from seats import SEATS  # noqa: E402
 from several import as_drawn, full_sheet, one_part  # noqa: E402
 from side_by_side import AT_ONCE, side_by_side  # noqa: E402
@@ -374,6 +375,7 @@ def main(package, scratch, cli="solidcraft-cli"):
     more = (assumes, asks, names_what_it_lacks, has_its_bevel, both_units)
     jobs += [lambda host, folder, test=test: test(host, folder, MEASURE) for test in more]
     jobs += [lambda host, folder: saved_sizes(host), lambda host, folder: the_unit_is_chosen(host, plates)]
+    jobs += [lambda host, folder: from_pictures(host, plates)]
     package = pathlib.Path(package).resolve()
     side_by_side([Importer(cli, package, scratch / f"host-{i}") for i in range(AT_ONCE)], scratch, jobs)
     print(f"{len(jobs)} tests, all as they should be", flush=True)

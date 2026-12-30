@@ -1,6 +1,6 @@
 # 311: What one text says by itself, and when it asks
 
-**Status: proposed** on the branch that adds this file. Nothing here is decided by the owner.
+**Status:** accepted, as recorded in [pull request #332](https://github.com/mkinney/pdf2sc/pull/332#issuecomment-8211159080). Its open point (below) stays as it is for now.
 
 [Slice 4](https://github.com/mkinney/pdf2sc/issues/311) reads one text and says what it means. It does not choose the unit of the sheet and looks at no line. This file says what the library takes without a person's look now, and what it asks that it did not ask before. The measure is the table of 6087 texts in [tests/meaning](../../tests/meaning/README.md).
 
@@ -12,7 +12,7 @@
 | only listed as a note | 76 | 76 |
 | wrong, and nothing says so | 83 | 23 |
 
-The 23 are all left-hand threads (`1/4-20 UNC LH`). Another branch works on them.
+The 23 are all left-hand threads (`1/4-20 UNC LH`). [#331](https://github.com/mkinney/pdf2sc/pull/331) marks them. With it and its own rows the table has 6184 texts: 5473 right (89 %), and none is wrong without a mark.
 
 The 64 test PDFs give the same 524 sizes with the same values, 378 of them sure, before and now. Two sizes of one sheet have a new doubt.
 
@@ -52,11 +52,11 @@ A finish, a hardness, a heat treatment, a coat, a torque and a weight are kinds 
 
 `2X .500` alone still asks: two times, or 2 by .500.
 
-## Open, for the owner
+## Left as it is
 
 **A tolerance, a count or REF as a text of its own, right behind its size.** `±.005` in the same row, in letters as large, at most a letter and a half behind `.500`, and no other size near: there is one way to join them, and 26 rows of the table call the mark needless. It was tried in the library and in the page. It makes 26 rows right, and one of the 524 sizes sure (`130 ±0.1` of `13-apart`).
 
-It is **not** in this change. The page has a rule that such a size is never confirmed together with others (`web/tests/kept.mjs`, `web/tests/looks.mjs`), and [decision 141](141-one-sided-tolerances.md) proposes the same for a single limit. To drop it changes what is accepted without a person's look.
+It is **not** in this change. The page has a rule that such a size is never confirmed together with others (`web/tests/kept.mjs`, `web/tests/looks.mjs`), and [decision 141](141-one-sided-tolerances.md) proposes the same for a single limit. To drop it changes what is accepted without a person's look. [Decided](https://github.com/mkinney/pdf2sc/pull/332#issuecomment-8211159080): it keeps its mark for now.
 
 ## What was dropped
 

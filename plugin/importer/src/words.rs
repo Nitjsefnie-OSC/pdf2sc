@@ -20,8 +20,8 @@ use Next::{Other, There, Yourself};
 impl Next {
     pub fn said(self) -> String {
         match self {
-            There(what) => format!("open this PDF on {PAGE} and {what}."),
-            Yourself => "open this PDF again with \"Review first\": you get its sizes, and draw the part yourself.".into(),
+            There(what) => format!("open this drawing on {PAGE} and {what}."),
+            Yourself => "open this file again with \"Review first\": you get its sizes, and draw the part yourself.".into(),
             Other(what) => format!("{what}."),
         }
     }

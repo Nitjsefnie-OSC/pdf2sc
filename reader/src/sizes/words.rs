@@ -26,7 +26,8 @@ patterns! {
     AMONG = new(r#"^(?<before>[A-Z][A-Z .]{{1,24}} )?(?<size>(?:\d{{1,3}} ?[X×] ?)?{SIGN}? ?{NUMBER}(?: ?{})?(?: ?(?:°(?: ?\d+ ?')?|"|(?:MM|INCH|IN)(?![A-Z]))(?!\d))?)(?<words>[ ,;(+/±*-].{{0,50}})?$"#, limits_form());
     /// What can stand beside a size as a text of its own: a tolerance, a count, a word such as TYP or a fit.
     APART = new(r"^\(?({}|[+-] ?(?=[\d ]*[.,/]){NUMBER}|\+ ?\d+)( ?(?:°|{UNIT}))?\)?$", limits_form());
-    TIMES = new(r"^\(?(\d{{1,3}}) ?(?:[X×]|PLACES?|PLCS?\.?|HOLES?)\)?$");
+    /// 4 THRU HOLES says how many; 10 THRU HOLE is one hole and its size.
+    TIMES = new(r"^\(?(\d{{1,3}}) ?(?:[X×]|PLACES?|PLCS?\.?|HOLES?|THRU HOLES)\)?$");
     /// R10 alone is a radius and M6 a thread, no fit.
     WORD = new(r"^(?!S?R ?\d|M\d)\(?(?:(?:{BEHIND})(?![A-Z])[ ,]*)+\)?$");
     /// How many, and no size: 4 HOLES EQ SP.

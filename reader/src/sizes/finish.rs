@@ -13,6 +13,7 @@ use super::join::{Drawn, Item, Place};
 use super::leaders::{Circle, on_circle};
 use super::reading::{Reading, Sort};
 use super::scale::is_off;
+use super::sound;
 use super::times::Counts;
 use super::underline::is_underlined;
 use super::{Kind, Size};
@@ -169,6 +170,9 @@ fn unproved(item: &Item, fits: Option<bool>, at_round: bool, ground: &Ground) ->
 pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(Point, f64)>) {
     let Item { run: r, main, .. } = item;
     let mut main = main.clone();
+    if got.is_some_and(|g| g.place.pair.is_some() && g.place.circle.is_none()) {
+        sound::at_line(&mut main);
+    }
     let mut kind = match main.sort {
         Sort::Radius => Kind::Radius,
         Sort::Diameter => Kind::Diameter,

@@ -14,6 +14,8 @@ use super::reading::{Reading, Sort};
 const TURN: f64 = 6.3;
 /// The parts of an inch that a scale has.
 const PARTS: [u32; 7] = [2, 4, 8, 16, 32, 64, 128];
+/// The word that makes a bare number a hole, while no line says more.
+const THRU: &str = "THRU";
 
 patterns! {
     /// 12-29-2026: two whole numbers with the same sign and nothing between them are no two limits.
@@ -90,11 +92,11 @@ pub fn check(
     unit: Option<Unit>,
 ) {
     if read.sort == Sort::Length && !read.signed && THROUGH.is(behind) {
-        // Only a hole goes through, so the sign for the diameter is missing.
+        // It is mostly a hole that goes through, so the sign for the diameter is missing. `at_line` has the slot.
         read.sort = Sort::Diameter;
         read.signed = true;
         read.text.insert(0, 'Ø');
-        read.doubt(Doubt::ByWord("THRU".into()));
+        read.doubt(Doubt::ByWord(THRU.into()));
     }
     if read.reference && read.tolerance.is_some() {
         read.doubt(Doubt::Odd(Odd::ReferenceWithLimits));
@@ -113,6 +115,20 @@ pub fn check(
     if metric && small && read.sort == Sort::Radius && RADIANS.is(inner) {
         read.doubt(Doubt::Odd(Odd::Radians));
     }
+}
+
+/// 10 THRU at a dimension line and at no circle: a slot or a window goes through too, so the length stays a length. It can still be
+/// a hole that is seen from its side, and that is asked.
+pub fn at_line(read: &mut Reading) {
+    let by_word = |d: &Doubt| matches!(d, Doubt::ByWord(w) if w == THRU);
+    let Some(at) = read.doubts.iter().position(by_word) else {
+        return;
+    };
+    read.doubts[at] = Doubt::Odd(Odd::SlotOrHole);
+    read.others.push(read.text.clone());
+    read.text.remove(0);
+    read.sort = Sort::Length;
+    read.signed = false;
 }
 
 /// The parts of equal turns with their sum: the turns as a size with its count, the sum as it is written, and whether it is

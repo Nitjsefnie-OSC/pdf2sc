@@ -70,7 +70,18 @@ M8 | mm | thread | thread M8 | taken | the large letter is a thread
 # --- a length that goes through is a hole
 10 THRU | mm | size | dia 10 through | marked | no sign, but only a hole goes through
 2X .250 THRU | inch | size | dia 0.25 through x2 | marked | no sign, with its count
+4 THRU | mm | size | dia 4 through | marked | a small number alone: without the word HOLES it is no count
+.250 THRU HOLES | inch | size | dia 0.25 through | marked | a count has no decimals: the size of several holes, and not how many
+6.5 THRU HOLES | mm | size | dia 6.5 through | marked | the same in mm
+10 THRU HOLE | mm | size | dia 10 through | marked | one hole: the number is its size
 R5 THRU | mm | size | rad 5 through | taken | a round that goes through has its sign
+
+# --- so many holes that go through: a count, as 4 HOLES is
+4 THRU HOLES | mm | count | - | ignored | belongs to the size beside it
+12 THRU HOLES | inch | count | - | ignored | belongs to the size beside it
+(4 THRU HOLES) | mm | count | - | ignored | the same in brackets
+Ø6 // below 4 THRU HOLES | mm | count | dia 6 x4 through | marked | the count in the next row, and that they go through
+4 HOLES THRU | mm | count | ? | asked | how many and how far, without a size
 
 # --- a tolerance that cannot be meant
 12 ±12 | mm | tolerance | len 12 | asked | as large as the size: the least size is zero

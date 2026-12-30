@@ -54,7 +54,7 @@ Such a feature says what the other views must show: a box, as wide as the shape 
 - `sheet::Depth` says how deep, not from which face. The depth slice adds where it begins and ends, as its own type, until the seam has it.
 - It chooses no part on a sheet with several, and it reads no table of places.
 
-- A dashed circle at the same height, a view of the other face without the circle, and a step as wide as the circle speak against a hole that goes through in [201](201-always-a-file.md). The slices do not look for these three; the hole is marked all the same.
+- A dashed circle at the same height, a view of the other face without the circle, a step as wide as the circle, and a section through the hole that shows no wall of it on a sheet without hidden lines speak against a hole that goes through in [201](201-always-a-file.md). The slices do not look for these four yet: the hole goes through and is marked, where 201 makes it a question.
 - A spotface without a depth is open. Rule 26 of [RULES.md](../standards/RULES.md) proposes a very shallow cut with a mark, which nobody has decided.
 
 **Cost to change.** Small: two crates that nobody uses. The type `Features` becomes a seam when slice 11 reads it; from then on its change is a decision.

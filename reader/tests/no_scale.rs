@@ -46,6 +46,24 @@ fn equal_lines_with_other_numbers_say_so_on_a_picture() {
     assert!(odd.doubts.contains(&Doubt::DoesNotFit), "{odd:?}");
 }
 
+/// On a made-up sheet in inches (`python3 -I tests/sheets/make.py step dots --seed 2`) .625, 2.125 and 2.750 were read without
+/// their point. These three agree with each other, and the others are a thousand times off: 625 stood there without a mark.
+#[test]
+fn numbers_that_lost_their_point_and_agree_say_so() {
+    let lost = length("625", 60.0, 340.0, 62.5) + &length("2125", 300.0, 340.0, 212.5);
+    let kept = length("1.500", 60.0, 240.0, 150.0);
+    let all = sizes(&(lost.clone() + &kept), true);
+    assert_eq!(says(&all).len(), 3, "{all:?}");
+    assert!(says(&all).iter().all(|s| s.1), "{all:?}");
+    // One that is off by something else does not fit, and the others are as sure as before.
+    let odd = length("400", 60.0, 240.0, 150.0);
+    let all = sizes(&(lost.clone() + &odd), true);
+    assert!(says(&all).iter().all(|s| !s.1), "{all:?}");
+    // A PDF says nothing of it.
+    let all = sizes(&(lost + &kept), false);
+    assert!(says(&all).iter().all(|s| !s.1), "{all:?}");
+}
+
 #[test]
 fn a_pdf_and_a_lone_length_say_nothing_of_it() {
     let misread = length("10", 60.0, 340.0, 100.0) + &length("101", 300.0, 340.0, 100.0);

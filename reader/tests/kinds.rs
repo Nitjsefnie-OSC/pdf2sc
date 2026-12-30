@@ -263,3 +263,55 @@ fn a_depth_and_a_counterbore_have_the_unit_that_they_name() {
     let (hole, _) = others("\\3301/2\" X 9 DEEP");
     assert_eq!(hole.doubts, [Doubt::OtherUnit(Unit::Inch)]);
 }
+
+/// The doubts of the only note.
+fn depth(all: &Sizes) -> Vec<Doubt> {
+    let [note] = all.notes.as_slice() else {
+        panic!("{all:#?}");
+    };
+    note.doubts.clone()
+}
+
+/// The unit of a hole was taken from its line or from its way of writing, or is open. A depth behind it that names no unit stays in
+/// the unit of the sheet, and asks too.
+#[test]
+fn a_depth_without_a_unit_asks_when_the_unit_of_its_hole_does() {
+    let by_line = || Doubt::TakenIn(Unit::Inch);
+    for (said, wide, value, its) in [
+        (".500 X .25 DEEP", 12.7, 12.7, by_line()),
+        ("3/8 X .5 DEEP", 9.525, 9.525, by_line()),
+        ("3/8 X .5 DEEP", 14.0, 9.525, Doubt::Fraction),
+        // No line says more: it stays in mm.
+        (".500 X .25 DEEP", 17.0, 0.5, Doubt::LooksLike(Unit::Inch)),
+    ] {
+        let all = sheet_with(&leader(&format!("\\330{said}"), 200.0, 130.0, wide));
+        let hole = all.sizes.iter().find(|s| s.kind == Kind::Diameter);
+        let hole = hole.expect("a hole");
+        assert!(near(hole.value, value), "{said}: {hole:?}");
+        assert!(hole.doubts.contains(&its), "{said}: {hole:?}");
+        assert_eq!(depth(&all), [Doubt::DepthUnit], "{said}");
+    }
+    // Some lines fit in mm and as many in inches: the hole asks, and so does its depth.
+    let mut open = text(MM, 60.0, 40.0) + &leader("\\330.500 X .25 DEEP", 200.0, 130.0, 12.7);
+    let lines = [("100", 100.0), ("60", 60.0), ("2.000", 50.8)];
+    for (i, (number, mm)) in lines.iter().enumerate() {
+        open += &length(number, 60.0, 360.0 - 45.0 * i as f64, 2.0 * mm);
+    }
+    let open = sizes_of(&with(&open));
+    assert!(open.kinds.is_open, "{open:#?}");
+    assert_eq!(depth(&open), [Doubt::DepthUnit]);
+}
+
+/// A depth that names its unit, and one behind a hole in the unit of the sheet.
+#[test]
+fn a_depth_asks_nothing_when_its_unit_is_known() {
+    for said in [
+        ".500 X .25\" DEEP",
+        ".500 X 6 MM DEEP",
+        "12.7 X 6 DEEP",
+        "1/2\" X .25\" DEEP",
+    ] {
+        let all = sheet_with(&leader(&format!("\\330{said}"), 200.0, 130.0, 12.7));
+        assert!(depth(&all).is_empty(), "{said}: {all:#?}");
+    }
+}

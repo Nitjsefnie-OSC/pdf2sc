@@ -109,7 +109,7 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::AsNear | Doubt::OnlyFits => "which of two lines does it belong to?",
         Doubt::Pushed => "another number stands at its line too",
         Doubt::OtherCircle => "which of two circles does it mean?",
-        Doubt::WhichUnit => "is it in mm or in inches?",
+        Doubt::WhichUnit | Doubt::DepthUnit => "is it in mm or in inches?",
         Doubt::WhichCircle => "which circle has this size?",
         Doubt::Fraction => "a fraction, taken in inch. Is that right?",
         Doubt::Crowd => "which texts around it belong to it?",

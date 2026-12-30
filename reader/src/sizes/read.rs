@@ -241,6 +241,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     }
     if let Some(own) = taken.own {
         kinds::by_writing(&mut sizes, &is_free, own);
+        kinds::depths_behind(&sizes, &mut notes);
     }
     said.close(unit, taken.is_both);
     (loose.iter()).for_each(|l: &(usize, super::Size)| sheet.others[l.0] = Some(Why::Note));

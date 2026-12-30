@@ -31,6 +31,8 @@ pub enum Doubt {
     WhichUnit,
     /// It is written as numbers in this unit are, and no line says that it is in the one of the sheet.
     LooksLike(Unit),
+    /// A depth that names no unit, behind a hole whose own unit is not sure.
+    DepthUnit,
     /// A letter of it cannot be read.
     Strange,
     OddSign,
@@ -211,6 +213,9 @@ impl Doubt {
             }
             Self::WhichUnit => {
                 "Some lines of this sheet fit their numbers in mm, and others in inches. Look in which unit this one is."
+            }
+            Self::DepthUnit => {
+                "This depth names no unit, and that of its hole is not sure. It was taken in the unit of the sheet. Look whether that is meant."
             }
             Self::WhichCircle => {
                 "One arrow stands here for more than one size, and the circles do not show which of them has this one. Look which circle it is."

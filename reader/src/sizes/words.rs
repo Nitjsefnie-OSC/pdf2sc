@@ -166,8 +166,8 @@ fn cut(r: &Run, text: &str, unit: Option<Unit>) -> Option<Reading> {
     main.value.filter(|_| of_hole)?;
     let said = part(text, word.start(), word.end());
     if main.sort == Sort::Length {
-        // 7 DRILL can also be the number of a drill, or how many.
-        if WHOLE.is(&main.text) && unit != Some(Unit::Mm) {
+        // 7 DRILL can also be the number of a drill, or how many; HOLE 1 also the name of a hole, in mm too.
+        if WHOLE.is(&main.text) && (unit != Some(Unit::Mm) || ONE_HOLE.is(&word.all())) {
             main.doubt(Doubt::ByWord(said.clone()));
             main.doubt(Doubt::DrillNumber);
         }

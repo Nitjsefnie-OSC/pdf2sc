@@ -215,6 +215,12 @@ impl View {
         [self.x1 - self.x0, self.y1 - self.y0]
     }
 
+    /// Whether it shows hidden lines of its own. A view without any can lack them while the others have theirs (#188): then it is no
+    /// proof that something is not there, unless that would have to be seen in full lines.
+    pub fn shows_hidden(&self) -> bool {
+        !self.dashed.is_empty() || !self.dashed_arcs.is_empty()
+    }
+
     /// Three marks on a short arc say little about its circle when they are a little off: the only arc that carries them all.
     pub fn only_arc(&self, marks: &[P]) -> Option<&Arc> {
         let its = |a: &&Arc| !a.whole() && marks.iter().all(|p| a.carries(*p));
@@ -274,8 +280,12 @@ pub fn outlines<'a>(groups: &'a [Group], sizes: &[Given]) -> Res<&'a Group> {
 }
 
 /// The views as the outlines form them, each with the dashed lines inside of it, and how much belongs to none.
-/// `page`: its left, upper, right and lower end.
-pub fn views_of(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Res<(Vec<View>, Left)> {
+/// `aside`: the sizes that the builder does not go by. `page`: its left, upper, right and lower end.
+pub fn views_of(
+    groups: &[Group],
+    [sizes, aside]: [&[Given]; 2],
+    page: [f64; 4],
+) -> Res<(Vec<View>, Left)> {
     let outline = outlines(groups, sizes)?;
     if outline.lines.len() > MOST || outline.arcs.len() > MOST / 4 {
         return Err(stop(TOO_MANY, ""));
@@ -290,7 +300,14 @@ pub fn views_of(groups: &[Group], sizes: &[Given], page: [f64; 4]) -> Res<(Vec<V
         .into_iter()
         .map(|h| View::new(h.lines, &h.arcs))
         .collect();
-    no_other_view((groups, sizes), &outline, &gone, &views, page, &mut left)?;
+    no_other_view(
+        (groups, [sizes, aside]),
+        &outline,
+        &gone,
+        &views,
+        page,
+        &mut left,
+    )?;
     for view in &mut views {
         view.axes = axes(groups, view);
         for group in groups.iter().filter(|g| g.dash && g.width < outline.width) {

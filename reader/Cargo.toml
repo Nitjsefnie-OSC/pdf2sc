@@ -10,16 +10,25 @@ publish.workspace = true
 
 # hayro (MIT or Apache-2.0) reads the PDF, walks through its pages and paints them. All of it is Rust.
 [dependencies]
+# The types between the slices (#301), of this repository. It has no dependency of its own.
+pdf2sc-sheet = { path = "../sheet" }
 hayro = { version = "0.10", optional = true }
 hayro-interpret = "0.10"
 # flate2 (MIT or Apache-2.0) measures packed data before hayro unpacks it. hayro's own pictures bring it along already.
 flate2 = "1"
+# png, zune-jpeg and image-webp (MIT or Apache-2.0) unpack pictures. hayro has the first two already.
+png = "0.18"
+zune-jpeg = { version = "0.5", default-features = false, features = ["std"] }
+image-webp = "0.2"
 # skrifa (MIT or Apache-2.0) reads the table of letters inside a font. hayro reads its fonts with the same one.
 skrifa = "0.50"
 
 # serde_json (MIT or Apache-2.0) prints what was found, for web/tests/readers.mjs and sizes.mjs.
 [dev-dependencies]
 serde_json = "1"
+# skrifa and ab_glyph_rasterizer (MIT or Apache-2.0) paint the signs that examples/signs teaches. hayro has both already.
+skrifa = "0.50"
+ab_glyph_rasterizer = "0.1"
 
 [features]
 # Paints the page as a PNG picture.
@@ -29,3 +38,8 @@ picture = ["dep:hayro"]
 [[test]]
 name = "meaning"
 path = "../tests/meaning/meaning.rs"
+
+# What is known about a sheet from its texts, without a drawing (#311): the second table, beside the first one.
+[[test]]
+name = "sheets"
+path = "../tests/meaning/sheets/sheets.rs"

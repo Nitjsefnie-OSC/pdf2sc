@@ -35,7 +35,7 @@ Each slice has one question, one input and one output, its own tests and its own
 
 A folder holds all of its slice: `src/` (a crate), `tests/`, `sheets/` with its test sheets and what is known to fail, and `changes/` with one file for each change. The types between the slices are in `sheet/`. The numbers stay as they are in #301, so depth is 10b and no other slice gets a new number.
 
-Until a slice has its folder, [slices/today.txt](../../slices/today.txt) says for each file of `reader/src/`, `reader/src/sizes/`, `plugin/src/build/` and `plugin/importer/src/`, and for some tests in `reader/tests/`, which slice it belongs to: 303 files, each in one line. The files that the plan does not name were sorted by their first line, by an agent, and two lines differ from the plan on purpose: `symbol.rs` and `symbol_alone.rs` read the sign of the projection and are in slice 5, not 2; `meets.rs` finds closed shapes and is in slice 5, not 11. Twenty-one files are the one road through all slices (`read.rs`, `mod.rs`, `lib.rs`, `plan.rs` and their like) and belong to none.
+Until a slice has its folder, [slices/today.txt](../../slices/today.txt) says for each file of `reader/src/`, `reader/src/scan/`, `reader/src/sizes/`, `plugin/src/build/` and `plugin/importer/src/`, and for some tests in `reader/tests/`, which slice it belongs to: 416 files, each in one line. The files that the plan does not name were sorted by their first line, by an agent, and two lines differ from the plan on purpose: `symbol.rs` and `symbol_alone.rs` read the sign of the projection and are in slice 5, not 2; `meets.rs` finds closed shapes and is in slice 5, not 11. Thirty-two files and a test are the one road through all slices (`read.rs`, `mod.rs`, `lib.rs`, `plan.rs` and their like, and `pattern.rs` and `num.rs`, which know nothing of drawings) and belong to none.
 
 ## The rules
 
@@ -43,7 +43,7 @@ Until a slice has its folder, [slices/today.txt](../../slices/today.txt) says fo
 2. **A doubt is data.** Each thing handed on is a `Claim`: the value taken, the other candidates, the margin to the second best, and its doubts, each with the slice that raised it. A narrow margin is one of the doubts, so a claim that is made from a narrow one is not sure either. There is no percent: a claim is sure when nothing else fits or the next one is clearly worse, and nothing is open. A slice adds doubts and never drops one. Only Settle and Check close one, and write by what.
 3. **One test for all.** `sheet::lost` gets what went into a slice, what came out and what was closed, and names each doubt that is in neither. Each slice calls it in its own tests. The fields of a claim are not public, so a doubt leaves a claim only by `close`, which writes it into the list, or by `into_parts`, where `lost` finds it.
 4. **Score alone.** A slice is scored with the true answer of all slices before it: right, right and marked, asked, wrong and marked, wrong without a mark. The last one is 0 in each slice, or CI is red.
-5. **Not back.** Slices 1 to 7 run once and hand on candidates. Settle tries the few readings of the whole sheet side by side. No slice calls an earlier one again: it would have no input that a test can hold still.
+5. **Not back.** Slices 1 to 7 run once and hand on candidates. Settle tries the few readings of the whole sheet side by side. No slice calls an earlier one again: it would have no input that a test can hold still. In the code of today earlier slices still use later ones: [slices/ahead.txt](../../slices/ahead.txt) counts these uses for each pair of files, and [scripts/ahead.py](../../scripts/ahead.py) keeps the list from growing, in the CI job `rules` ([#328](https://github.com/mkinney/pdf2sc/issues/328)). It reads the code without the compiler, so it does not see a field of a type, nor a method whose name several files have.
 6. **One pull request, one slice.** See below.
 
 ## The CI rule: one pull request, one slice
@@ -73,7 +73,7 @@ A pull request changes files of one slice. One that must touch two gives its rea
 | The crate `sheet` with `Claim`, the seam types and the test that no doubt gets lost; nobody uses it | [#321](https://github.com/mkinney/pdf2sc/pull/321) |
 | `slices/today.txt` and the script of the CI rule, not switched on | [#321](https://github.com/mkinney/pdf2sc/pull/321) |
 | The script that gathers one file for each change and each known sheet; nothing reads it | [#321](https://github.com/mkinney/pdf2sc/pull/321) |
-| `read()` of the reader becomes five public functions with the seam types, the same output byte for byte | waits for the open pull requests |
+| `read()` of the reader is five public functions, each of which shows what it found in the seam types; the same output byte for byte | [#324](https://github.com/mkinney/pdf2sc/pull/324) |
 | The release and `test_styles.py` read the gathered files; the two lists go | after that |
 | Views before the ties, from lines alone; `Settled` as the one place for unit, scale and projection; the importer hands claims to the builder | steps 4 to 6 of the plan |
 | Each slice a crate in its folder; the CI rule on | step 7 of the plan |
@@ -81,7 +81,7 @@ A pull request changes files of one slice. One that must touch two gives its rea
 ## Why the crate is as it is
 
 - **No dependency, and the doubt is a parameter.** Every slice will depend on `sheet`, so it depends on nothing. `Claim<T, D>` takes the list of doubts as `D`: today that is the reader's `sizes::Doubt` with its sentences for the person. When a slice outside of the reader raises doubts, that list moves into `sheet`, in a pull request of its own.
-- **A workspace of its own, for now.** A new member would change the `Cargo.toml` above, and the pull request that adds the crate has new files only. Its own small workflow runs its tests. With its first user it becomes a member, and both go.
+- **A member of the workspace since the reader uses it.** Before, it was a workspace of its own, so that the pull request that added it had new files only.
 - **Plain facts in the seam types.** They follow the labels of the made-up sheets: a box is left, top, right, bottom; a place is in points from the top left corner. `Span` has the places that are meant, not the tips of the arrows. `Reading` says for what it holds, which is where values that stand elsewhere go: a letter with a table and a note for all holes are read by slice 4 and tied by slice 7.
 - **Three slices have no type yet.** The steps that build a part, the verdict of the check and the report get theirs when their slice is cut out. A type that nobody has used is a guess.
 - **The name `Claim`** is also used on two branches that wait, for other things: the numbers that ask for a place (`issue-301-ties`) and a length with its witnesses (`issue-301-outline`). They are private there. Each gets a name of its own when it meets the seam.

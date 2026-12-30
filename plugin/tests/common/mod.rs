@@ -3,8 +3,10 @@
 #![allow(dead_code)] // each test program uses a part of it
 
 pub mod key;
+pub mod post;
 pub mod sheet;
 pub mod shop;
+pub mod spanned;
 
 use pdf2sc_plugin::design::Parameter;
 use pdf2sc_plugin::file::read;

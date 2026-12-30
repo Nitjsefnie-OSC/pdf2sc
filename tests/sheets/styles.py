@@ -122,17 +122,29 @@ STYLES = {
                 "dpi": [125, 150], "tilt": (-1, 1), "yellow": (0, 1), "uneven": (0, 0.6), "dust": (0.1, 0.4)},
     "unreadable": {"about": "an old scan on which nobody can read one of the sizes: no part without a question", **AGED, "same": "unreadable", "hard": [False, True],
                    "copies": [0, 1], "stains": [0.5, 1], "creases": [0.5, 1], "torn": [0.5, 1], "lost": ["blot", "hole", "rubbed"]},
+    "one-pen": {"about": "the lines of the sizes are drawn with the pen of the edges: no width tells them apart", "thin_share": (1.0, 1.0)},
+    "large-arrows": {"about": "arrows as long as those of a large sheet that was printed small", "arrow": (16.5, 19)},
 }
+
+# Troubles that only a picture has, each found on real pictures that may not be shown (#163): the kind of trouble, and no sheet. They are
+# for the reader of pictures (reader/tests/made_pictures.rs), and are in no table of the sheets that SolidCraft opens.
+PICTURES = {
+    "slim-heads": {"about": "a small, soft picture of the screen: sizes drawn nearly as heavy as the edges, with short and slim arrow heads", "picture": "screen",
+                   "dpi": [110, 130], **PAINTED, "thin_share": (0.75, 0.95), "arrows": "fill", "arrow": (6.5, 8.5), "spread": (0.16, 0.22), "soft": (2.0, 3.0)},
+    "dots": {"about": "a clean picture of the screen whose dimension lines end in small filled rounds, not in arrow heads", "picture": "screen",
+             "dpi": [130, 150, 200], **PAINTED, "arrows": "dot"},
+}
+ALL = {**STYLES, **PICTURES}
 
 
 def sheet_name(part, style, seed):
     """What the luck of a sheet begins with. Two styles that show the same sheet have the same one."""
-    return f"{part}/{STYLES[style].get('same', style)}/{seed}"
+    return f"{part}/{ALL[style].get('same', style)}/{seed}"
 
 
 def looks(style, luck):
     """What a sheet of this style looks like, with the luck of its seed."""
-    said = {**BASE, **STYLES[style]}
+    said = {**BASE, **ALL[style]}
     # A colour, a triple, is no range; and all is taken in one order, so that a new entry at the end changes nothing before it.
     look = {name: luck.take(said[name]) for name in said if name not in ("about", "same")}
     look["thin"] = max(0.35, look["thick"] * look["thin_share"])

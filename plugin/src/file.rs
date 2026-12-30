@@ -79,6 +79,9 @@ pub struct File {
     /// The middle of the view that is one flat plate, cut right through, as the person said (plate.rs). Never in a file.
     #[serde(skip)]
     pub plate: Option<[f64; 2]>,
+    /// The person has said no to "Is this one round part?" (turned_reading.rs). Never in a file.
+    #[serde(skip)]
+    pub not_round: bool,
     /// The person has said to build the part all the same, though one line does not fit the others (look_odd.rs). Never in a file.
     #[serde(skip)]
     pub despite: Option<crate::build::look_odd::Yes>,
@@ -88,6 +91,9 @@ pub struct File {
     /// The ends of dimension lines whose number nobody could read. None: the sheet is not there, as with a saved file.
     #[serde(skip)]
     pub unread: Option<Vec<[[f64; 2]; 2]>>,
+    /// The tip of each arrow on the sheet, and a place one point before it, out of the arrow (build/inside.rs). Never in a file.
+    #[serde(skip)]
+    pub arrows: Vec<[[f64; 2]; 2]>,
     /// The sizes beside which the sheet says how often they are there, also once, by their numbers. Never in a file.
     #[serde(skip)]
     pub counted: BTreeSet<usize>,

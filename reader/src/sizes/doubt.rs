@@ -3,23 +3,12 @@
 //! repository.
 
 use super::Unit;
+use super::odd::Odd;
+pub use super::word_behind::Word;
 use std::fmt;
 
 /// So many texts are named in one sentence.
 const MOST: usize = 6;
-
-/// What a word behind a number says about it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Word {
-    Typical,
-    AtMost,
-    AtLeast,
-    Basic,
-    Spaced,
-    BoltCircle,
-    Square,
-    Ball,
-}
 
 /// What a text beside a size was taken as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +23,16 @@ pub enum Doubt {
     NoValue(String),
     /// The number has a unit that the drawing is not set to.
     OtherUnit(Unit),
+    /// No unit stands at it, and its line fits only when it is in this one, which is not that of the sheet (#301).
+    TakenIn(Unit),
+    /// A fraction without a unit on a sheet in mm, taken in inches: its line does not say that.
+    Fraction,
+    /// Some lines of the sheet fit in mm and as many in inches.
+    WhichUnit,
+    /// It is written as numbers in this unit are, and no line says that it is in the one of the sheet.
+    LooksLike(Unit),
+    /// A depth that names no unit, behind a hole whose own unit is not sure.
+    DepthUnit,
     /// A letter of it cannot be read.
     Strange,
     OddSign,
@@ -80,8 +79,13 @@ pub enum Doubt {
     Clearance,
     Bracket,
     SquareBrackets,
-    /// What stands in its brackets is not the same size in the other unit.
-    NotTheSame(String),
+    /// The number beside it is not this one in the other unit.
+    NotTheSame {
+        own: String,
+        other: String,
+        /// In mm. None: it is no number that can be meant.
+        apart: Option<f64>,
+    },
     /// The two units say the same only when the inches are rounded.
     Rough(String),
     /// What the size in the other unit has, and this one has not.
@@ -94,6 +98,12 @@ pub enum Doubt {
     Underlined,
     /// Some lines of the page may be hidden, and nobody knows which.
     UnsureLines,
+    /// A picture with more pieces of lines than are followed: the shortest were left out.
+    LinesLeft,
+    /// An arrow head of this size is so slim, small or blurred that only the grey of the picture shows it.
+    FaintHead,
+    /// A picture whose lengths agree on no scale: nothing confirms a number that was read from its letters.
+    NoScale,
     /// The file names a font that it does not have.
     FontMissing,
     AsNear,
@@ -130,98 +140,23 @@ pub enum Doubt {
     Crowd,
     Frame,
     Comment(String),
+    /// The page is a picture: its letters and lines were recognized.
+    Picture,
+    /// A sign of it that was not clear on the picture, and what else it can be.
+    Sign(char, Option<char>),
     /// The file has comments that are not looked at.
     MoreComments,
     Hidden(String),
     /// Large and small letters stand in it, which can be two texts.
     TwoHeights(String),
+    /// What it can also be, or what does not go together in it (odd.rs).
+    Odd(Odd),
 }
 
-impl fmt::Display for Word {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Typical => {
-                "Typical (TYP): it counts for more places than this one. How many is not said."
-            }
-            Self::AtMost => "Only a limit (MAX): at most this size.",
-            Self::AtLeast => "Only a limit (MIN): at least this size.",
-            Self::Basic => "Basic size: the exact one, its tolerance stands elsewhere.",
-            Self::Spaced => "Equally spaced: where the others stand is not read.",
-            Self::BoltCircle => {
-                "Of a bolt circle (B.C.): the circle through the middles of holes, not a hole."
-            }
-            Self::Square => "A square: this size counts both ways.",
-            Self::Ball => "Of a ball (S).",
-        })
-    }
-}
-
-impl Doubt {
-    /// The sentences without a part that changes.
-    fn plain(&self) -> Option<&'static str> {
-        Some(match self {
-            Self::Strange => "A letter of this text cannot be read.",
-            Self::OddSign => "Something is drawn before this number that cannot be read.",
-            Self::DrawnText => {
-                "Letters that are drawn as lines stand beside it, and they were not read. They can change this size."
-            }
-            Self::Beside => {
-                "Something is drawn beside this number that cannot be read. Compare it with the drawing."
-            }
-            Self::CrossedBar => {
-                "A line of the drawing runs through the bar of this fraction. Look whether it is a fraction."
-            }
-            Self::TwoSigns => "The signs of a diameter and of a radius stand at the same number.",
-            Self::DrillNumber => {
-                "A whole number at this word can also be the number of a drill, or how many holes there are."
-            }
-            Self::Measured => {
-                "A length, a depth or a drill stands behind this thread. It is not read as a size."
-            }
-            Self::Clearance => {
-                "A hole for this screw to go through, by its words: its size is not said."
-            }
-            Self::Bracket => {
-                "A bracket is drawn beside it, or a curve like one. With brackets it is only for reference."
-            }
-            Self::SquareBrackets => "It stands in square brackets: often the size in another unit.",
-            Self::NotJoined => "Not joined to a line of the drawing.",
-            Self::DoesNotFit => "The number does not fit the length of its line.",
-            Self::Underlined => {
-                "It is underlined: the sheet calls this size not to scale. It was taken as it is written."
-            }
-            Self::UnsureLines => {
-                "The file may hide some lines of this page. Look whether the drawing shows the line of this size."
-            }
-            Self::FontMissing => {
-                "The file names letters that it does not have, so a sign can be missing here. Compare this size with the drawing."
-            }
-            Self::AsNear => "Another dimension line is as near to this number.",
-            Self::OnlyFits => {
-                "The number fits this line, but it also stands at another one, which it does not fit."
-            }
-            Self::Pushed => "Another number stands at this line too, and has no line now.",
-            Self::Twin => {
-                "On the same line stands another place that is just as long, and it has no number. Look which one this number belongs to."
-            }
-            Self::NoSign => "The line leads to a circle, but no Ø or R stands before the number.",
-            Self::LetterN => {
-                "No circle shows that the letter n is the sign Ø here. Look whether that is meant."
-            }
-            Self::OtherCircle => {
-                "Two circles lie one inside the other here, and the arrow ends at the other one. Look which of the two has this size."
-            }
-            Self::WhichCircle => {
-                "One arrow stands here for more than one size, and the circles do not show which of them has this one. Look which circle it is."
-            }
-            Self::Crowd => "So many texts stand around it that nobody can tell which belong to it.",
-            Self::Frame => "A tolerance frame stands at it, and is not read.",
-            Self::MoreComments => {
-                "The file has comments that are not read: they are too many, or their place is not clear. One of them can change this size."
-            }
-            _ => return None,
-        })
-    }
+/// Not more than four places, and no zeros at the end.
+pub(super) fn short(n: f64) -> String {
+    let out = format!("{n:.4}");
+    out.trim_end_matches('0').trim_end_matches('.').into()
 }
 
 impl fmt::Display for Doubt {
@@ -231,9 +166,18 @@ impl fmt::Display for Doubt {
             Self::OtherUnit(u) => {
                 write!(f, "It says {u}, but the drawing is set to the other unit.")
             }
+            Self::TakenIn(u) => write!(
+                f,
+                "It names no unit. It was taken in {u}, because only so it fits the length of its line. Look whether that is meant."
+            ),
+            Self::LooksLike(u) => write!(
+                f,
+                "It is written as a number in {u} is, but it was taken in the unit of the sheet. Look which one is meant."
+            ),
             Self::Unread(t) => write!(f, "Not read: {t}."),
             Self::Among(t) => write!(f, "Other words stand beside it: {t}."),
             Self::Word(word) => word.fmt(f),
+            Self::Odd(odd) => odd.fmt(f),
             Self::Fit(t) => write!(f, "A fit stands beside it: {t}. Its limits are not read."),
             Self::ByWord(t) => {
                 write!(
@@ -289,10 +233,17 @@ impl fmt::Display for Doubt {
                 f,
                 "It is read as a thread, but it can also be a range from {a} to {b}."
             ),
-            Self::NotTheSame(t) => write!(
-                f,
-                "Beside it stands {t}, which is not the same size in another unit."
-            ),
+            Self::NotTheSame { own, other, apart } => match apart {
+                Some(apart) => write!(
+                    f,
+                    "{own} and {other} stand here for one size in two units, but they are {} mm apart. Look which one is right.",
+                    short(*apart)
+                ),
+                None => write!(
+                    f,
+                    "Beside it stands {other}, which is not the same size in another unit."
+                ),
+            },
             Self::Rough(t) => write!(
                 f,
                 "{t} is the same size only when the inches are rounded. Look whether these are two sizes."
@@ -332,6 +283,11 @@ impl fmt::Display for Doubt {
                 f,
                 "{t} stands a little away from the number, and is taken as its number of times."
             ),
+            Self::Sign(c, Some(o)) => write!(
+                f,
+                "Check this: on the picture its {c} is not clear, and can also be {o}."
+            ),
+            Self::Sign(c, None) => write!(f, "Check this: on the picture its {c} is not clear."),
             Self::Left(t) => write!(f, "In its text also stands {t}, and that is not read."),
             Self::Row(t) => write!(
                 f,

@@ -27,17 +27,30 @@ pub struct Picture {
 pub struct Painted(Pixmap);
 
 impl Painted {
+    /// Of a picture in grey, row by row. `None` when it has more pixels on one side than can be counted, or none.
+    pub(crate) fn grey([wide, high]: [usize; 2], rows: impl Iterator<Item = u8>) -> Option<Self> {
+        let [w, h] = [u16::try_from(wide).ok()?, u16::try_from(high).ok()?];
+        if w == 0 || h == 0 {
+            return None;
+        }
+        let mut out = Pixmap::new(w, h);
+        for (pixel, v) in out.data_as_u8_slice_mut().chunks_mut(4).zip(rows) {
+            pixel.copy_from_slice(&[v, v, v, u8::MAX]);
+        }
+        Some(Self(out))
+    }
+
     pub fn pixels(&self) -> [u32; 2] {
         [self.0.width(), self.0.height()].map(u32::from)
     }
 
-    /// Row by row, red, green and blue of each pixel. How opaque it is stands in none: the paper is white, so nothing shines through.
-    pub fn rows(&self) -> impl Iterator<Item = Vec<u8>> {
+    /// Row by row, red, green and blue of each pixel, without allocating a row. The paper is white, so nothing shines through.
+    pub fn rows(&self) -> impl Iterator<Item = impl Iterator<Item = [u8; 3]> + '_> {
         let rows = self
             .0
             .data_as_u8_slice()
             .chunks(usize::from(self.0.width()) * 4);
-        rows.map(|row| row.chunks(4).flat_map(|p| [p[0], p[1], p[2]]).collect())
+        rows.map(|row| row.chunks(4).map(|p| [p[0], p[1], p[2]]))
     }
 
     /// `None` when no PNG could be made of it.
@@ -89,11 +102,21 @@ impl Drawing {
         number: usize,
         turn: Option<Turn>,
     ) -> Result<Option<Painted>, Refusal> {
+        self.paint_at(number, turn, SCALE)
+    }
+
+    /// The same, with so many pixels for each point.
+    pub fn paint_at(
+        &self,
+        number: usize,
+        turn: Option<Turn>,
+        scale: f32,
+    ) -> Result<Option<Painted>, Refusal> {
         let (page, _) = self.page(number)?;
         let (width, height) = page.render_dimensions();
         // Turned, it is there twice for a moment.
         let most = MOST_PIXELS / if turn.is_some() { 2.0 } else { 1.0 };
-        let scale = SCALE.min(most / width.max(height));
+        let scale = scale.min(most / width.max(height));
         // A very long and narrow page would lose its shorter side.
         if width.min(height) * scale < 1.0 {
             return Ok(None);

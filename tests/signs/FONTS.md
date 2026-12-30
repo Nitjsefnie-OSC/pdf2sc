@@ -26,6 +26,17 @@ No font file is in this repository. A run downloads each one once from one commi
 
 **Three more faces are no fonts:** `cad`, `cad-slanted` and `cad-narrow` are the single strokes of [letters.txt](letters.txt), as a plotter writes them.
 
+**Six more, for whole dimension texts only** ([text_fuzz.py](text_fuzz.py), [#309](https://github.com/mkinney/pdf2sc/issues/309)). They stand in `MORE` of [fonts.py](fonts.py), come from the same commit, and their licence files were read there on 2026-12-29: SIL Open Font License 1.1, all six.
+
+| Name in the tests | Font | Kind | Source |
+|---|---|---|---|
+| `narrow-2` | Saira Extra Condensed | very narrow sans | google/fonts, `ofl/sairaextracondensed` |
+| `typewriter-2` | Cutive Mono | typewriter with thin strokes | the same, `ofl/cutivemono` |
+| `stencil-cut-2` | Stardos Stencil | a stencil with bridges and serifs | the same, `ofl/stardosstencil` |
+| `slanted` | Barlow Italic | slanted sans | the same, `ofl/barlow` |
+| `hand-3` | Gochi Hand | lettering by hand with a thick pen | the same, `ofl/gochihand` |
+| `mono-dot` | IBM Plex Mono | monospace, its 0 has a dot inside | the same, `ofl/ibmplexmono` |
+
 **Not found:** an open geometric font that has a circular 0 and also a 1 of one stroke. `geometric` has the 0; the 1 of one stroke is in `stencil-round` and in the three `cad` faces.
 
 `python3 tests/signs/fonts.py` prints the sum of each file and which signs it has.

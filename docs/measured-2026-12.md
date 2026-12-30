@@ -13,6 +13,15 @@ Part 1 of [#328](https://github.com/mkinney/pdf2sc/issues/328): what the tests c
 - **Most of the time of one file is the picture of the sheet**, not the reading: painting it and packing it as PNG. On the slow real drawings it is slice 5 (views): two functions that go over all lines for each line.
 - **Fuel and the memory of the importer could not be measured:** SolidCraft does not tell them, and a limit of 1 MiB, 1000 units of fuel or 50 ms in the manifest did not stop an import. See [what could not be measured](#what-could-not-be-measured).
 
+## What has changed since
+
+This page is about `cd47cfaf`, and nothing was measured again. Up to `a70badb6`, `main` has taken up some of it:
+
+- **The wait for the CI** ([table](#what-would-shorten-the-wait)): 1, 2 and 5 are done ([#333](https://github.com/mkinney/pdf2sc/pull/333), which has its own times before and after), and 3 came with [#275](https://github.com/mkinney/pdf2sc/pull/275). So "today" in part C is the CI before them. The check of the page (`pages.yml`), which was not measured here, is faster by [#334](https://github.com/mkinney/pdf2sc/pull/334).
+- **The picture as PNG** ([place 2](#d-the-time-of-one-file-from-opening-to-the-part)): a sheet without colour is packed with a palette ([#336](https://github.com/mkinney/pdf2sc/pull/336), [its numbers](picture-packing.md)).
+- **The uses of a later slice** are counted in CI ([#343](https://github.com/mkinney/pdf2sc/pull/343)). `pattern.rs` and `num.rs` belong to the shared road since then, and 23 files that stood in no slice have one, so the rows by slice would be cut a little differently today.
+- **New code is not in the numbers:** above all the reading of pictures (`reader/src/scan`). The crate `sheet/`, which the reader uses now, is not counted by `cover_report.py`.
+
 ## A. What the tests cover
 
 Lines and branches that ran, in four stages that add up. "Lines" are lines with code, without tests: 41,738 in 359 files. Branches are counted by `-Z coverage-options=branch`, which the stable toolchain takes only with `RUSTC_BOOTSTRAP=1`.
@@ -200,7 +209,7 @@ The order is a judgement from these numbers. `wave.py` gives a sum of ranks, whi
 - **The marks need a test of their own:** which sizes of a made-up sheet say "check this", so that no change can lose one.
 - **The two for speed (6 and 7) are small and stand apart,** and can go in before the wave.
 
-`main` has moved since `cd47cfaf`. `read_page` (182 lines, 25 changes) would have been in this table and is already parted (#324). Of the files above, `plan.rs`, `mod.rs`, `prism.rs`, `picture.rs`, `lib.rs` and `sizes.rs` have changed up to `9ba365ba`. All 26 functions of more than 100 lines: [the list](measured-2026-12-lists.md#functions-of-more-than-100-lines).
+`main` has moved since `cd47cfaf`. `read_page` (182 lines, 25 changes) would have been in this table and is already parted (#324). Of the files above, `plan.rs`, `mod.rs`, `join.rs`, `mark.rs`, `picture.rs`, `prism.rs`, `beside.rs`, `lib.rs` and `sizes.rs` have changed up to `a70badb6`. All 26 functions of more than 100 lines: [the list](measured-2026-12-lists.md#functions-of-more-than-100-lines).
 
 ## What could not be measured
 

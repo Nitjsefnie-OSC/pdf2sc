@@ -8,7 +8,7 @@ use super::doubt::Doubt;
 use super::ground::Ground;
 use super::join::{Drawn, Item, candidates};
 use super::pairs::Pair;
-use super::read::item;
+use super::read_texts::item;
 use super::reading::Sort;
 use super::run::Run;
 use super::scale::is_off;
@@ -53,6 +53,7 @@ pub fn at_lines(
                     | Why::Second
                     | Why::Joined
                     | Why::Tolerance
+                    | Why::Work(_)
             )
         })
     };
@@ -72,7 +73,8 @@ pub fn at_lines(
                 })
             };
             // One at the edge may stand as far from a free line of exactly its length as any other number does.
-            let at_edge = sheet.others[own[c.item].id] == Some(Why::Zone);
+            let why = sheet.others[own[c.item].id];
+            let at_edge = matches!(why, Some(Why::Zone | Why::Outside));
             let exact = |p: usize| {
                 at_edge
                     && free.contains(&p)

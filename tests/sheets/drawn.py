@@ -159,15 +159,15 @@ class View(Handwork):
 
     def words(self, one):
         if self.look["by_hand"]:
-            return wording.long(self.value(one), one.round, self.part.unit, self.look, self.luck(one, "words"))
-        return (DIA if one.round else "") + (one.letter or number(self.value(one) if one.said is None else one.said, self.part.unit, self.look))
+            return wording.long(self.value(one), one.round and one.sign, self.part.unit, self.look, self.luck(one, "words"))
+        return (DIA if one.round and one.sign else "") + (one.letter or number(self.value(one) if one.said is None else one.said, self.part.unit, self.look))
 
     def along(self, one):
         """Where a size begins and ends along its line, and how much of that is to spare: less than nothing, and the arrows come from outside."""
         look, level = self.look, one.side in ("below", "above")
         a, b = sorted(self.flat(p)[0 if level else 1] for p in (one.a, one.b))
         takes = self.takes(one, self.words(one)) if level or not (look["words"] == "gap" and look["upright"]) else self.size_of(one)
-        return a, b, b - a - (2 * look["arrow"] if look["arrows"] != "slash" else 0) - (takes + 5)
+        return a, b, b - a - (2 * look["arrow"] if look["arrows"] not in ("slash", "dot") else 0) - (takes + 5)
 
     def long(self, one):
         """A dimension beside the view: two extension lines, a line with arrows, and the number."""
@@ -210,7 +210,7 @@ class View(Handwork):
             else:
                 s.line(*turned(there, at), *turned(there - out * tail, at), thin)
             s.line(*turned(here, at), *turned(here + out * tail, at), thin)
-            if not gap or look["arrows"] == "slash":
+            if not gap or look["arrows"] in ("slash", "dot"):
                 s.line(*turned(a, at), *turned(b, at), thin)
             m = here + out * (tail + 3 + takes / 2)
         for u, angle in ends:

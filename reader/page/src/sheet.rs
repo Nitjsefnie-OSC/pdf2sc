@@ -97,12 +97,14 @@ fn why(why: Why) -> &'static str {
         Why::Title => "title",
         Why::Table => "table",
         Why::Zone => "zone",
+        Why::Outside => "outside",
         Why::Frame => "frame",
         Why::Scale => "scale",
         Why::Letter => "letter",
         Why::Flag => "flag",
         Why::Finish => "finish",
-        Why::Note => "note",
+        // A finish or a hardness by its words (works.rs): the page knows it as a note.
+        Why::Note | Why::Work(_) => "note",
         Why::Strange => "strange",
         Why::Second => "second",
         Why::Joined => "joined",
@@ -209,6 +211,8 @@ pub fn lost(page: &Page, sizes: &Sizes, picture: bool) -> Vec<String> {
         | Topic::Hidden
         | Topic::Comments
         | Topic::Scales
+        | Topic::Crowded
+        | Topic::Tables
         | Topic::Drawn => true,
         Topic::Pictures => page.pictured > PICTURE && !picture,
         _ => false,

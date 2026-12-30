@@ -15,7 +15,7 @@ HOLDS = {
     "balloon": "1234", "revision-triangle": "123A", "datum-target": ("A1", "B2", "C3", "A3"), "datum-triangle": "ABCA", "old-datum": ("-A-", "-B-", "-C-", "-D-"),
     "lay-crossed": "XXXX", "lay-many-ways": "MMMM", "lay-circles": "CCCC", "lay-rays": "RRRR", "lay-grains": "PPPP",
     "datum-target-point": "XXXX", "datum-target-movable": ("A1", "B2", "C3", "A3"), "weld-backing-strip": "MMMM", "weld-backing-removable": ("MR",) * 4,
-    "weld-instruction": ("A1", "B2", "C3", "A3"), "weld-staggered": "ZZZZ",
+    "weld-instruction": ("A1", "B2", "C3", "A3"), "weld-staggered": "ZZZZ", "any-length": ("/25", "/50", "/100", "/25"),
 }
 # Pictures that a person cannot read, as both were looked at: the wanted answer is "not sure".
 _BOTH = {"number-sign", "double-prime", "fraction-bar", "slanted-fraction-bar", "degree", "position", "symmetry", "spotface", "all-around", "all-over", "weld-seam", "datum-target",
@@ -71,8 +71,8 @@ def of_picture(case, said):
     if is_marked or (name.startswith("circled-") and text == name[-1]):
         return (UNSURE if readable else RIGHT), text
     if wanted is None and signs.rows()[name]["reader_must"] == "no size":
-        inside = HOLDS.get(name, ("",) * 4)[case["way"] % 4]
-        return (RIGHT if text == inside or not OF_A_SIZE & set(text) else WRONG), text
+        inside = signs.letters_in(name).replace(" ", "") or HOLDS.get(name, ("",) * 4)[case["way"] % 4]
+        return (RIGHT if text in (inside, f"({inside})") or not OF_A_SIZE & set(text) else WRONG), text
     return WRONG, text
 
 

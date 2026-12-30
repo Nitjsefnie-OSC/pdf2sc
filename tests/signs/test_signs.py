@@ -25,6 +25,7 @@ class List(unittest.TestCase):
             self.assertTrue(all(row.values()), name)
             self.assertIn(row["read_today"], ("yes", "partly", "no", "not tried"), name)
             self.assertIn(row["reader_must"], ("understand", "no size"), name)
+            self.assertIn(row["at_a_number"].split(":")[0], ("no", "before", "after", "around", "over", "under", "between"), name)
 
     def test_the_ways_to_write_a_sign_differ(self):
         for name, ways in signs.ways().items():

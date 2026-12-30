@@ -34,16 +34,23 @@ def page(sign, text, cap_mm, turned=False, filled=False, after=False, gap=0.25, 
         out.append(" h ".join(ways) + " h f")
     else:
         out += [f"{2 * pen * k * nib:.3f} w {way} S" if nib else f"{way} h f" for way, (nib, points) in zip(ways, sign) if len(points) > 1]
-    body = "\n".join([*out, "Q"]).encode("latin-1")
+    return pdf("\n".join([*out, "Q"]))
+
+
+def pdf(content, fonts="", more=()):
+    """One page of 400 x 400 points as a file. `fonts`: names for the objects `more`, the first of which has the number 6."""
+    body = content.encode("latin-1")
     objects = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-               b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
-               b"<< /Length %d >>\nstream\n%s\nendstream" % (len(body), body), b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"]
+               b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Contents 4 0 R /Resources << /Font << /F1 5 0 R%s >> >> >>" % fonts.encode(),
+               b"<< /Length %d >>\nstream\n%s\nendstream" % (len(body), body), b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+               *more]
     data, places = b"%PDF-1.4\n", []
     for i, o in enumerate(objects, 1):
         places.append(len(data))
         data += b"%d 0 obj\n%s\nendobj\n" % (i, o)
     table = "".join(f"{p:010d} 00000 n \n" for p in places)
-    return data + f"xref\n0 6\n0000000000 65535 f \n{table}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{len(data)}\n%%EOF\n".encode()
+    n = len(objects) + 1
+    return data + f"xref\n0 {n}\n0000000000 65535 f \n{table}trailer\n<< /Size {n} /Root 1 0 R >>\nstartxref\n{len(data)}\n%%EOF\n".encode()
 
 
 def read(program, pages):

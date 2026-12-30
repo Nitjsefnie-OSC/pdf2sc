@@ -2,6 +2,7 @@
 //! Provenance: original code.
 
 use super::Stop;
+use super::apart::NEARLY;
 use super::bent::OTHER_ROUND;
 use super::chamfers::{LONG_OR_MANY, OTHER_COUNT};
 use super::cut::NOT_ONE;
@@ -13,7 +14,6 @@ use super::lost::{ONE_PLACE, TOO_SMALL};
 use super::no_round::{NO_ARC, NO_ROUND};
 use super::num::named;
 use super::page::TOO_MANY;
-use super::places::NEARLY;
 use super::round_sizes::{ONE_OF_MORE, ONLY_DASHED};
 use super::thread_depth::UNCLEAR;
 use super::thread_groups::PIECES;

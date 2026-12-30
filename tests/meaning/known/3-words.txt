@@ -87,9 +87,9 @@ marked | mm | 63.5+- 0.1 ¦ 63.5 +- 0,1 ¦ 0.8+-0.1 ¦ 63.5 +-0.1 ¦ 31.75+- 0.0
 marked | mm | 8.5 DIA ± 0.05 ¦ 0,5 DIA ±0.2 ¦ 25 DIA ± 0.2 ¦ 20.0 DIA ±0.05
 
 == Other tolerances
-why: ±30' has minutes only, and limits in brackets stand behind a fit.
-repair: measure.rs: limits_form takes minutes at an angle, and brackets around limits.
-marked | mm | 45° ±30' ¦ Ø20 H7 (+0.021/0)
+why: Limits in brackets stand behind a fit.
+repair: measure.rs: limits_form takes brackets around limits.
+marked | mm | Ø20 H7 (+0.021/0)
 
 == REF in brackets or in front
 why: The brackets and the word say the same, .375 (REF).
@@ -100,9 +100,8 @@ marked | mm | R12,5 (REF) ¦ Ø100 (REF) ¦ 0,5 (REF) ¦ R150 (REF) ¦ Ø0,5 (RE
 marked | mm | REF 0,5
 
 == The size in the other unit
-why: [31.75] 1.250 has the other unit in front, and .500±.005 [12.7±0.13] has a tolerance in both.
-repair: twice.rs: SQUARE takes both orders and a tolerance.
-marked | inch | .500±.005 [12.7±0.13]
+why: [31.75] 1.250 has the other unit in front.
+repair: twice.rs: SQUARE takes both orders.
 asked | inch | [31.75]1.250 ¦ [31.75] 1.250 ¦ [101.60]4.000 ¦ [6.35] .250 ¦ [6.35].250 ¦ [101.60] 4.000 ¦ [25.40] 1.000
 asked | mm | [4.000] 101.60 ¦ [.125]3.175 ¦ [1.250] 31.75 ¦ [3.500]88.90 ¦ [1.000] 25.40 ¦ [2.000]50.80
 

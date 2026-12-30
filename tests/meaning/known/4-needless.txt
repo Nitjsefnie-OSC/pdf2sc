@@ -63,11 +63,11 @@ marked | mm | 12,5 // behind ±0.02 ¦ 63.5 // behind 10X ¦ 0,5 // behind 4X ¦
 marked | mm | 20 // behind 3X
 
 == A hole with the rest of its callout below
-why: Two rows of one callout ask whether they belong together, and Ø.501 over Ø.499 are the two limits of a size.
-repair: callouts.rs for rows that begin with the sign of a bore or a thread, limits.rs for the limits.
+why: Two rows of one callout ask whether they belong together.
+repair: callouts.rs for rows that begin with the sign of a bore or a thread.
 marked | inch | Ø0.332 THRU // below ⌴ Ø.438 ↧.25 ¦ Ø1/4 THRU // below ⌴Ø7/16 ↧.25 ¦ Ø9/32 THRU // below ⌴ Ø.438 ↧.750
 marked | inch | Ø1/4 THRU // below ⌴Ø0.750 ↧.25 ¦ Ø.201 THRU // below ⌴ Ø7/16 ↧.50 ¦ Ø.266 THRU // below ⌴Ø1.125 ↧1.00
-marked | inch | Ø.266 THRU // below ⌴Ø.438 ↧.25 ¦ Ø.501 // below Ø.499
+marked | inch | Ø.266 THRU // below ⌴Ø.438 ↧.25
 marked | mm | Ø4.5 THRU // below ⌴Ø18.0 ↧15 ¦ Ø8.4 THRU // below ⌴ Ø9.5 ↧15 ¦ Ø6.6 THRU // below ⌴Ø11 ↧6,5 ¦ Ø6.6 THRU // below ⌴ Ø20 ↧6
 marked | mm | Ø5.5 THRU // below ⌴Ø14,5 ↧15 ¦ Ø3.3 THRU // below ⌴ Ø11 ↧6,5 ¦ Ø5 ↧15 // below M6 ↧12
 

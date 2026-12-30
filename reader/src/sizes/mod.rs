@@ -5,31 +5,39 @@
 mod agree;
 mod alone;
 mod angles;
+mod apart;
 mod areas;
 mod arrows;
 mod asides;
+mod assembly;
 mod assign;
 mod at_ends;
 mod balloons;
 mod bare;
 mod beside;
+mod bits;
 mod blocks;
 mod boxes;
 mod brackets;
 mod budget;
 mod callouts;
+mod circled;
 mod depth;
 mod doubt;
 mod drawn;
 mod drawn_words;
 mod ends;
+mod filled;
 mod finish;
+mod frame_signs;
+mod frames;
 mod further;
 mod gather;
 mod general;
 mod geometry;
 mod grids;
 mod ground;
+mod guard;
 mod half_heads;
 mod hole_cells;
 mod hole_rows;
@@ -44,6 +52,7 @@ mod levels;
 mod likelier;
 mod limited;
 mod limits;
+mod lost;
 mod marks;
 mod meaning;
 mod measure;
@@ -53,7 +62,9 @@ mod none;
 mod notation;
 mod notes;
 mod one_side;
+mod order;
 mod own;
+mod own_line;
 mod pairs;
 mod parts;
 mod pattern;
@@ -62,6 +73,7 @@ mod places;
 mod projection;
 mod read;
 mod reading;
+mod rings;
 mod rows;
 mod run;
 mod said;
@@ -71,6 +83,7 @@ mod sign;
 mod sign_beside;
 mod slanted;
 mod speaks;
+mod square;
 mod stack;
 mod statement;
 mod stepped;
@@ -82,8 +95,10 @@ mod threads;
 mod times;
 mod title;
 mod tried;
+mod turned;
 mod twice;
 mod twin;
+mod underline;
 mod unit;
 mod unit_scale;
 mod unit_signs;
@@ -96,9 +111,11 @@ pub use agree::Common;
 pub use areas::IN_TABLE;
 pub use areas::Why;
 pub use asides::{Aside, Topic};
+pub use assembly::{Sign, are_several};
 pub use doubt::{Doubt, Taken, Word};
+pub use frames::InFrame;
 pub use general::{General, Open, Question};
-pub use hole_table::Holes;
+pub use hole_table::{Holes, Off};
 pub use meaning::{Meaning, meaning};
 pub use no_sizes::NoSizes;
 pub use reading::About;
@@ -239,6 +256,8 @@ pub struct Sizes {
     /// The numbers 1 to this one stand in circles of one size, each once, and no note has such a number. They are taken as those of
     /// an inspection plan, and no size asks because of them.
     pub plan: Option<usize>,
+    /// What says that the sheet shows several parts: each kind of sign once. `are_several` says whether they are enough.
+    pub assembly: Vec<Sign>,
     /// What holds for the sizes without a tolerance of their own. It is written into none of them.
     pub general: General,
     pub title: Title,
@@ -248,6 +267,11 @@ pub struct Sizes {
     pub drawn: Vec<[f64; 4]>,
     /// How many texts nobody sees, or that stand far outside of the page.
     pub unseen: usize,
+    /// For who shows the page: the way in which most letters run, in degrees clockwise, the tolerance frames in words, and where the
+    /// texts stand that a size has taken.
+    pub way: f64,
+    pub frames: Vec<InFrame>,
+    pub joined: Vec<[Point; 4]>,
     /// The table that some of the sizes are from.
     pub holes: Option<Holes>,
 }

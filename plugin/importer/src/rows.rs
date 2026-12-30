@@ -8,6 +8,7 @@ use crate::thoughts::large;
 use pdf2sc_plugin::build::alike::ONE_MIDDLE;
 use pdf2sc_plugin::build::all_through::HAS_FLOOR;
 use pdf2sc_plugin::build::frame::of_the_sheet;
+use pdf2sc_plugin::build::not_to_scale::{ALONE, NOT_COMPARED};
 use pdf2sc_plugin::build::over::BY_COLOR;
 use pdf2sc_reader::sizes::{Aside, Topic};
 use serde_json::Value;
@@ -34,6 +35,10 @@ pub fn behind(topic: Topic) -> (&'static str, &'static str) {
         Topic::Marks => ("marks", NOTHING),
         Topic::TitleBlock => ("title_block", NOTHING),
         Topic::Pictures => ("pictures", "Only lines and texts are read."),
+        Topic::Pictorial => (
+            "pictorial",
+            "They show the part aslant. If one of them is a view of its own, look what the part lacks.",
+        ),
         Topic::Plan => ("plan", "Each of them stands there once."),
     }
 }
@@ -78,6 +83,7 @@ pub fn of_topic(aside: &Aside) -> Vec<String> {
         Topic::Hidden => format!("Does the drawing show \"{text}\"? The PDF may hide it"),
         Topic::Comments => format!("Comments and stamps in the PDF ({text})"),
         Topic::Pictures => format!("What stands in pictures on the page ({text})"),
+        Topic::Pictorial => format!("The edges over a shaded picture of the part ({text})"),
         Topic::Plan => {
             format!("The numbers 1 to {text} in circles were taken as an inspection plan")
         }
@@ -241,6 +247,12 @@ pub fn assumed(text: &str, params: &Params) -> Option<String> {
         arcs.into()
     } else if let Some((views, _)) = text.split_once(" projection, which the sheet does not say") {
         format!("{views} projection, by their edges")
+    } else if let Some((said, _)) = text.split_once(NOT_COMPARED) {
+        format!("{said}: nobody compared the part with lines")
+    } else if let Some((_, by)) = text.split_once(", as after rounding: ") {
+        by.into()
+    } else if let Some((size, _)) = text.split_once(ALONE) {
+        format!("{size} is right, but nobody could compare it")
     } else if let Some((size, _)) = text.split_once(" is both lengths of the chamfer ") {
         format!("{size} is both lengths of a chamfer")
     } else {

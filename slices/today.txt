@@ -12,7 +12,7 @@
 2 reader/src/scan: beside.rs net.rs signs.rs teach.rs text.rs ways.rs words.rs
 2 reader/tests: own_letters.rs scans.rs
 
-3 reader/src/sizes: alone.rs apart.rs areas.rs assembly.rs balloons.rs blocks.rs boxes.rs callouts.rs further.rs grids.rs idle.rs level.rs marks.rs notes.rs own.rs parts.rs phrases.rs rows.rs run.rs slanted.rs stack.rs title.rs zones.rs
+3 reader/src/sizes: alone.rs apart.rs areas.rs assembly.rs balloons.rs blocks.rs boxes.rs callouts.rs frame.rs further.rs grids.rs idle.rs level.rs marks.rs notes.rs own.rs parts.rs phrases.rs rows.rs run.rs slanted.rs stack.rs title.rs zones.rs
 3 reader/tests: balloons.rs callouts.rs dates.rs fractions.rs zones.rs
 
 4 reader/src/sizes: agree.rs asides.rs budget.rs depth.rs gather.rs general.rs hole_cells.rs hole_table.rs limited.rs limits.rs lost.rs meaning.rs measure.rs no_sizes.rs notation.rs one_side.rs order.rs pattern.rs reading.rs second.rs speaks.rs statement.rs steps.rs threads.rs times.rs tried.rs turned.rs twice.rs unit_signs.rs unsaid.rs value.rs words.rs

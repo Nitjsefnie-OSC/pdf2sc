@@ -3,7 +3,8 @@
 
 use super::doubt::Doubt;
 use super::geometry::box_of;
-use super::scale::{Scale, State};
+use super::said::Said;
+use super::scale::{Scale, State, weigh};
 use super::{Note, Size, Unit};
 use crate::Page;
 use crate::scan::Doubtful;
@@ -13,7 +14,7 @@ use crate::shapes::Point;
 const MOST: usize = 3;
 
 /// The signs of the text of a size or a note that were not clear.
-pub fn unclear(doubts: &mut Vec<Doubt>, text: &str, corners: &[Point; 4], signs: &[Doubtful]) {
+fn unclear(doubts: &mut Vec<Doubt>, text: &str, corners: &[Point; 4], signs: &[Doubtful]) {
     let [x0, y0, x1, y1] = box_of(corners);
     let on = |d: &&Doubtful| (x0..=x1).contains(&d.at[0]) && (y0..=y1).contains(&d.at[1]);
     let all = signs.iter().filter(on);
@@ -39,11 +40,26 @@ fn is_lost_space(text: &str) -> bool {
 }
 
 /// A bare number on a picture that stands at no line can be a mark, a part of the frame or no number at all.
-pub fn is_loose(points: usize, text: &str) -> bool {
+fn is_loose(points: usize, text: &str) -> bool {
     points == 0
         && text
             .chars()
             .all(|c| c.is_ascii_digit() || " .,-".contains(c))
+}
+
+/// Gives a size of a picture its unclear signs. Is it a number that is not taken as a size?
+pub fn is_aside(page: &Page, size: &mut Size) -> bool {
+    let Some(signs) = &page.scanned else {
+        return false;
+    };
+    unclear(&mut size.doubts, &size.text, &size.corners, signs);
+    is_loose(size.points.len(), &size.text)
+}
+
+/// How long a point is by the title block alone. On a picture it does not say.
+pub fn by_words(page: &Page, said: Option<&Said>, unit: Option<Unit>) -> Option<f64> {
+    let scale = weigh(said, Vec::new(), unit, None);
+    scale.seen_on(page, unit).per_words
 }
 
 /// Each size and each note that was read from a picture says so, behind its other doubts. A depth, a thread or a chamfer becomes a

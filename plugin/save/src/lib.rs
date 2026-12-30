@@ -19,6 +19,8 @@ mod formula;
 mod meet;
 #[path = "../../importer/src/model.rs"]
 mod model;
+#[path = "../../importer/src/not_to_scale.rs"]
+mod not_to_scale;
 #[allow(dead_code)] // `refusal` is a way of the importer only
 #[path = "../../importer/src/part.rs"]
 mod part;
@@ -66,6 +68,7 @@ mod sizes {
     use pdf2sc_plugin::file::File;
     use std::collections::BTreeMap;
 
+    #[derive(Clone)]
     pub struct Read {
         pub file: File,
         /// Why a size is not sure, by its number in the file.
@@ -248,7 +251,7 @@ pub fn ready(
     }
     let sheet = design::Paper::new(&file);
     let (unit, named_unit) = (file.drawing.unit, unit_named(&file, against));
-    let mut built = part::part(read(file, &doubts)).map_err(|why| Why {
+    let mut built = not_to_scale::part(read(file, &doubts)).map_err(|why| Why {
         rule: why.rule,
         about: why.about,
         more: why.more,

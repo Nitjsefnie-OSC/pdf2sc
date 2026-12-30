@@ -22,8 +22,8 @@ fn drawings() -> Vec<(String, Vec<u8>, Value)> {
 fn painted(bytes: Vec<u8>, dpi: f32) -> Vec<u8> {
     let drawing = Drawing::open(bytes).unwrap();
     let (_, turn) = drawing.read_upright(0).unwrap();
-    let picture = drawing.paint_at(0, turn, dpi / 72.0).unwrap().unwrap();
-    picture.png
+    let painted = drawing.paint_at(0, turn, dpi / 72.0).unwrap().unwrap();
+    painted.packed().unwrap().png
 }
 
 fn read(png: &[u8]) -> Page {

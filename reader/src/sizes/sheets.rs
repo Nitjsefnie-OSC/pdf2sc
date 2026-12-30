@@ -8,7 +8,7 @@ use super::{Left, Sizes};
 
 patterns! {
     /// Also inside of a longer text: DWG 4711 SHEET 1 OF 2 REV B.
-    SAID = any_case(r"\b(?:SHEET|SHT|PAGE|PG|BLATT|SEITE)\b[.:]? ?(?:(?:NO|NR)\b[.:]? ?)?(\d{{1,3}}) ?(?:OF|VON) ?(\d{{1,3}})(?!\d|[.,/]\d)");
+    SAID = any_case(r"\b(?:SHEET|SHT|SH|PAGE|PG|BLATT|SEITE)\b[.:]? ?(?:(?:NO|NR)\b[.:]? ?)?(\d{{1,3}}) ?(?:OF|VON) ?(\d{{1,3}})(?!\d|[.,/]\d)");
     /// With a slash only when nothing else is there: SHEET 1/4 THK is a plate.
     SLASH = any_case(r"^(?:SHEET|SHT|PAGE|PG|BLATT|SEITE)\b[.:]? ?(\d{{1,3}}) ?/ ?(\d{{1,3}})$");
     /// Its label is another text.
@@ -62,6 +62,7 @@ mod tests {
             ("SHEET 1 OF 2", Some([1, 2])),
             ("Sheet: 2 of 12", Some([2, 12])),
             ("SHT. 1 OF 3", Some([1, 3])),
+            ("SH 1 OF 2", Some([1, 2])),
             ("SHEET NO. 1 OF 2", Some([1, 2])),
             ("BLATT 1 VON 4", Some([1, 4])),
             ("DWG 4711 SHEET 1 OF 2 REV B", Some([1, 2])),

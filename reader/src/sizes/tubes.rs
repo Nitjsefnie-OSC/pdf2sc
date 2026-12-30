@@ -7,15 +7,18 @@ use super::pattern::patterns;
 
 /// A number of a stock size: 3, 3.5, 3,5, .120, 1/8, 1-1/2.
 const NUMBER: &str = r"(?:(?:\d+[- ])?\d+/\d+|\d+[.,]\d+|[.,]\d+|\d+)";
+/// What a tube is called.
+const NAMES: &str = r"(?:TUBES?|TUBING|PIPES?|[A-ZÄÖÜ]*ROHRE?S?|HOLLOW (?:BARS?|SECTIONS?))";
 /// What can stand between a number and the next X.
 const AFTER: &str =
     r#"(?: ?(?:MM\b|INCH(?:ES)?\b|IN\b|"))?\.?(?: ?(?:O\.? ?D|SQ(?:UARE)?|DIA|ROUND)\b\.?)?"#;
 
 patterns! {
     /// PIPE THREAD, TUBE CLAMP and TUBE SHEET are other things.
-    TUBE = any_case(r"\b(?:TUBES?|TUBING|PIPES?|[A-ZÄÖÜ]*ROHRE?S?|HOLLOW (?:BARS?|SECTIONS?))\b(?![ -]?(?:THREADS?|TAPS?|TAPPED|PLUGS?|CLAMPS?|CLIPS?|SHEETS?|FITTINGS?|HANGERS?|SUPPORTS?|BRACKETS?|HOLDERS?|WRENCH(?:ES)?|BENDERS?|BENDING|FLANGES?|SIDE|ENDS?|MOUNTS?|CONNECTORS?|ADAPTERS?|SADDLES?)\b)");
-    /// The tube is what the part goes with: FITS TUBE 40 X 3, WELD TO STEEL TUBE. CUT TO LENGTH FROM TUBE is stock.
-    OTHER = any_case(r"\b(?:FITS?|FOR|INTO|ONTO|ON|TO|OVER|INSIDE|WITH|SUITS?|AROUND|FÜR|AUF|MIT)(?: (?!(?:FROM|OF|AUS)\b)[A-ZÄÖÜ]+){{0,3}} (?:TUBES?|TUBING|PIPES?|[A-ZÄÖÜ]*ROHRE?S?|HOLLOW (?:BARS?|SECTIONS?))\b");
+    TUBE = any_case(r"\b{NAMES}\b(?![ -]?(?:THREADS?|TAPS?|TAPPED|PLUGS?|CLAMPS?|CLIPS?|SHEETS?|FITTINGS?|HANGERS?|SUPPORTS?|BRACKETS?|HOLDERS?|WRENCH(?:ES)?|BENDERS?|BENDING|FLANGES?|SIDE|ENDS?|MOUNTS?|CONNECTORS?|ADAPTERS?|SADDLES?)\b)");
+    /// The tube is what the part goes with: FITS TUBE 40 X 3 OR PIPE, WELD TO STEEL TUBE. It is stock behind a word that says what the
+    /// part is or how long: CUT TO LENGTH FROM TUBE, MATERIAL TO BE STEEL TUBE, FOR THIS PART USE TUBE.
+    OTHER = any_case(r"\b(?:FITS?|FOR|INTO|ONTO|ON|TO|OVER|INSIDE|WITH|SUITS?|AROUND|FÜR|AUF|MIT)(?: (?!(?:FROM|OF|AUS|BE|USE(?! IN\b)|LENGTH|SIZE)\b)[A-ZÄÖÜ]+){{0,3}} {NAMES}\b(?:[ \d.,/X×Ø-]* (?:AND|OR|UND|ODER) {NAMES}\b)*");
     WALL = any_case(r#"(?<![\d.,/-])({NUMBER})(?: ?(?:MM|INCH(?:ES)?|IN|"))?\.? ?(?:THK\.? ?|THICK ?)?(?:WALL|WT|WAND)\b|\b(?:WALL|WT|WANDSTÄRKE|WANDDICKE|WAND)(?: ?(?:THICKNESS|THK\.?))? ?[:=]? ?({NUMBER})"#);
     /// SCH 40, SCHEDULE 80, 16 GA.
     NAMED = any_case(r"\bSCH(?:EDULE|\.)? ?\d{{1,3}}S?\b|\b\d{{1,2}} ?GA(?:UGE)?\b");
@@ -66,16 +69,22 @@ fn in_row(text: &str) -> Option<String> {
     (least.0 > 0.0 && least.0 < next.0 / 2.0).then(|| least.1.clone())
 }
 
-/// The tube that this text names as what the part is made from.
+/// The tube that this text names as what the part is made from. The text can name another one too, with which the part goes: TUBE 40 X 3,
+/// WELD TO PIPE 60 X 5. The sizes of that one are not its own.
 pub fn tube(text: &str) -> Option<Tube> {
     let text = tidy(text);
-    if !TUBE.is(&text) || OTHER.is(&text) {
-        return None;
-    }
-    let said = WALL.find(&text);
+    let others = OTHER.all(&text);
+    let is_own = |at: &usize| !others.iter().any(|o| (o.start()..o.end()).contains(at));
+    let own = TUBE.all(&text).iter().map(|t| t.start()).find(is_own)?;
+    let is_first = others.iter().all(|o| o.start() > own);
+    let from = if is_first { 0 } else { own };
+    let to = others.iter().map(|o| o.start()).find(|o| *o > own);
+    let to = to.unwrap_or(usize::MAX);
+    let its: String = text.chars().skip(from).take(to - from).collect();
+    let said = WALL.find(&its);
     let said = said.and_then(|m| m.group(1).or_else(|| m.group(2)));
-    let named = || NAMED.find(&text).map(|m| m.all());
-    let wall = said.or_else(named).or_else(|| in_row(&text));
+    let named = || NAMED.find(&its).map(|m| m.all());
+    let wall = said.or_else(named).or_else(|| in_row(&its));
     Some(Tube {
         is_stock: wall.is_some() || ROW.is(&text) || STOCK.is(&text),
         wall,
@@ -106,6 +115,12 @@ mod tests {
             ("SQUARE TUBE 1 X 1, 16 GA", "16 GA"),
             ("ROHR 40 x 3", "3"),
             ("PRÄZISIONSSTAHLROHR 40 x 2,5", "2,5"),
+            ("MATERIAL TO BE STEEL TUBE 40 X 3", "3"),
+            ("FOR THIS PART USE TUBE 40 X 3", "3"),
+            ("CUT TO LENGTH STEEL TUBE 40 X 3", "3"),
+            ("TUBE 40 X 3, WELD TO PIPE FLANGE", "3"),
+            ("40 OD X 3 WALL TUBE, FITS PIPE 60 X 5", "3"),
+            ("WELD TO PIPE 60 X 5, MATERIAL TUBE 40 X 3", "3"),
         ] {
             let its = tube(text).expect(text);
             assert_eq!(its.wall.as_deref(), Some(wall), "{text}");
@@ -123,6 +138,8 @@ mod tests {
             ("STEEL PIPE", false),
             ("MATERIAL: STEEL TUBE", true),
             ("MAKE FROM PIPE", true),
+            // The sizes can be those of the pipe.
+            ("SPACER TUBE, FITS PIPE 60 X 5", true),
         ] {
             let wall = None;
             assert_eq!(tube(text), Some(Tube { wall, is_stock }), "{text}");
@@ -140,6 +157,9 @@ mod tests {
             "TUBE SHEET 40 X 3",
             "FITS TUBE 40 X 3",
             "WELD TO STEEL TUBE 40 X 3",
+            "TO BE WELDED TO STEEL TUBE 40 X 3",
+            "FITS TUBE 40 X 3 OR PIPE 50 X 3",
+            "FOR USE IN TUBE 40 X 3",
             "FOR 40 X 3 TUBE CLAMP",
             "STEEL 1018",
         ] {

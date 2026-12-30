@@ -46,6 +46,7 @@ A first step that needs none of this: read each page alone, and name in the row 
 - The wall is the number at `WALL`, a schedule or a gauge, or the least number of a row, when it leaves room for a bore. `TUBE 40 OD X 34 ID` and `STEEL TUBE` have no wall that is said: then the row only says that the part is solid.
 - A part is hollow when one can look through its middle from end to end. One whose bore is drawn and built gets no mark from its material. A blind bore or a hole across the bar is no bore of a tube.
 - These ask nothing: `PIPE THREAD`, `PIPE PLUG`, `TUBE CLAMP`, `FITS TUBE 40 X 3`, `WELD TO STEEL TUBE 40 X 3`, and `SPACER TUBE` as the name of the part.
+- One text can name both: `TUBE 40 X 3, WELD TO PIPE FLANGE` is made from tube. Only a tube that the part goes with is passed over, and its sizes are not taken for the wall. `MATERIAL TO BE STEEL TUBE 40 X 3` names the stock too.
 
 **What can go wrong.** A tube with so thick a wall that less than a third of it is empty gets a mark for nothing when it is not turned. A wall of the text that differs from the bore that is drawn is not noticed. A material whose words stand in two texts, `TUBE` and `40 X 3`, is not joined.
 
@@ -57,11 +58,11 @@ The builder goes by the lines in the width of the edges, and passes over the oth
 - **A middle line:** it goes over the middle of a round, where an edge would end at the hole, or along the axis of a turned part. A round line through the middles of at least three holes is one too. A line in the middle of a flat view, with no round there, can be a ridge, and gets the mark.
 - **Hatching:** at least four slanted lines side by side, each as far from the next one.
 
-Letters that are drawn as lines inside of a view get the mark: what is engraved is not in the part.
+Letters that are drawn as lines inside of a view get the mark: what is engraved is not in the part. So does a view with so many lines and arrows that looking at each pair would take too long.
 
 **What can go wrong.** Four slanted ribs in a thin pen, evenly spaced, look like hatching. A leader without an arrow gets a mark for nothing.
 
 ## What stays as it is
 
-- The mark is that of the importer. The web page and the files that it saves are not changed.
+- The mark is that of the importer. The web page and the files that it saves are not changed. A part that is opened from such a file can get the mark for nothing by a leader over a view, since the file has no arrows.
 - No limit for what is built changed: each part that was built before is built still, with the same sizes.

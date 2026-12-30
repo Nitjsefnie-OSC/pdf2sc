@@ -107,6 +107,8 @@ fn a_solid_part_that_is_made_from_tube_is_marked() {
         ("MATERIAL: ERW TUBE 40 X 3", "3"),
         ("RECT TUBE 60 X 40 X 2.5", "2.5"),
         ("PIPE SCH 40", "SCH 40"),
+        ("MATERIAL TO BE STEEL TUBE 40 X 3", "3"),
+        ("TUBE 40 X 3, WELD TO PIPE FLANGE", "3"),
     ] {
         let (is, rows) = with(words);
         let row = format!("Look here: made from tube with a wall of {wall}, but built solid");
@@ -118,7 +120,12 @@ fn a_solid_part_that_is_made_from_tube_is_marked() {
     let (is, rows) = with("MATERIAL: STEEL TUBE");
     let row = "Look here: it is made from tube, and this part is solid";
     assert!(is && rows.iter().any(|r| r[0] == row), "{rows:#?}");
-    for words in ["FITS TUBE 40 X 3", "PIPE CLAMP", "MATERIAL: STEEL BAR"] {
+    for words in [
+        "FITS TUBE 40 X 3",
+        "WELD TO STEEL TUBE 40 X 3",
+        "PIPE CLAMP",
+        "MATERIAL: STEEL BAR",
+    ] {
         let (is, rows) = with(words);
         assert!(!is, "{words}: {rows:#?}");
     }

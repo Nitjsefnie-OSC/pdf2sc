@@ -13,7 +13,8 @@ const AT: f64 = 1.0;
 const PIECES: usize = 3;
 /// So many holes on one round line are a pattern, and the line is no edge.
 const HOLES: usize = 3;
-/// So many pairs of lines are looked at. A view with more is no simple part, and its lines are asked about.
+/// So many pairs of lines are looked at, and as many once more to follow the leaders. A view with more is no simple part, and its lines
+/// are asked about.
 const MOST: usize = 2_000_000;
 
 /// What is known about the sheet and one of its views.
@@ -48,15 +49,18 @@ fn runs_into([tip, before]: [P; 2], (a, b): Line) -> bool {
     (-HEAD..AT).contains(&first) && s.min(t) < first - AT && off.max(away) < AT + 0.03 * long
 }
 
-/// The lines from the arrows to their texts.
-fn leaders(of: &Known) -> Vec<Line> {
+/// The lines from the arrows to their texts. None when it takes too many steps.
+fn leaders(of: &Known) -> Option<Vec<Line>> {
     let mut all = Vec::new();
+    // How often all lines can be gone through. Each line that is found costs one time at least, so the list stays short too.
+    let mut left = (MOST / of.lines.len().max(1)).checked_sub(of.arrows.len())?;
     for arrow in of.arrows {
         let runs = |l: &&Line| runs_into(*arrow, **l);
         for first in of.lines.iter().filter(runs) {
             let (mut line, mut end) = (*first, other_end(*first, arrow[0]));
             all.push(line);
             for _ in 1..PIECES {
+                left = left.checked_sub(1)?;
                 let on = |l: &&Line| **l != line && dist(l.0, end).min(dist(l.1, end)) < TOUCH;
                 let mut next = of.lines.iter().filter(on);
                 // Where several lines meet, nothing says which one is its own.
@@ -68,7 +72,7 @@ fn leaders(of: &Known) -> Vec<Line> {
             }
         }
     }
-    all
+    Some(all)
 }
 
 /// Whether this line goes over the middle of a round, which no edge does: it would end at the hole. Or along the axis of a turned part.
@@ -124,7 +128,9 @@ pub fn can_be_edge(of: &Known, lines: &[Line], arcs: &[Arc]) -> bool {
     if all.saturating_mul(of.lines.len() + of.arcs.len()) > MOST {
         return true;
     }
-    let leaders = leaders(of);
+    let Some(leaders) = leaders(of) else {
+        return true;
+    };
     let is_known = |l: &Line| leaders.contains(l) || is_middle(of, *l) || is_hatching(of, *l);
     !lines.iter().all(is_known) || !arcs.iter().all(|c| is_pattern(of, c))
 }
@@ -252,5 +258,26 @@ mod tests {
         let begin = std::time::Instant::now();
         assert!(can_be_edge(&of, &many, &[]));
         assert!(begin.elapsed().as_secs() < 5);
+    }
+
+    /// Each line of a fan runs into each arrow, and would be followed from there.
+    #[test]
+    fn a_crowd_of_arrows_is_asked_about_soon() {
+        let fan = |i: u32| ([60.0, 40.0], [100.0, 40.0 + f64::from(i) / 10_000.0]);
+        let many: Vec<Line> = (0..8000).map(fan).collect();
+        let arrows = [[[59.0, 40.0], [58.0, 40.0]]; 200];
+        let view = View::new(vec![([0.0, 0.0], [200.0, 100.0])], &[]);
+        let asks = |lines: &[Line]| {
+            let of = Known {
+                arrows: &arrows,
+                view: &view,
+                turned: false,
+                lines,
+                arcs: &[],
+            };
+            can_be_edge(&of, &lines[..1], &[])
+        };
+        assert!(asks(&many));
+        assert!(!asks(&many[..1]), "one leader is known as before");
     }
 }

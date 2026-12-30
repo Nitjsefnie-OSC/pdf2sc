@@ -77,6 +77,8 @@ mod one_size;
 mod part;
 mod path;
 #[cfg(test)]
+mod plain_report_tests;
+#[cfg(test)]
 mod plain_tests;
 mod points;
 mod report;

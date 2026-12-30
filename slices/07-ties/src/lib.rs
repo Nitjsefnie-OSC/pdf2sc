@@ -11,6 +11,8 @@ mod drawn;
 mod ends;
 mod geometry;
 mod leads;
+mod looks;
+mod notes;
 mod places;
 mod rows;
 mod scales;
@@ -108,6 +110,18 @@ fn tied<D: Clone + From<Doubt>>(n: usize, f: &Found, is_drawn: bool) -> Claim<Ti
     claim
 }
 
+/// Slice 6: all places of the page, from its marks alone. None: the looks are used up.
+fn places_of(drawn: &Drawn, ends: &[ends::End], views: &[View]) -> Option<Vec<Place>> {
+    let mut looks = looks::Looks::new();
+    let marks = places::marked(drawn, ends, &mut looks)?;
+    let mut all = places::between(drawn, &marks, views, &mut looks)?;
+    leads::shelves(drawn, &mut all, &mut looks)?;
+    looks.spend(marks.len().saturating_mul(all.len()))?;
+    let used = places::used(&marks, &all);
+    all.extend(leads::leaders(drawn, &marks, &used, views, &mut looks)?);
+    Some(all)
+}
+
 /// Finds the places, ties each number, and settles the scale of each view. `steps`: the limit, `STEPS` as a rule.
 /// The same sheet gives the same answer each time.
 pub fn solve<D: Clone + From<Doubt>>(sheet: &Sheet<D>, steps: u64) -> Result<Solved<D>, Refusal> {
@@ -121,31 +135,24 @@ pub fn solve<D: Clone + From<Doubt>>(sheet: &Sheet<D>, steps: u64) -> Result<Sol
         .map(|v| v.value().clone())
         .collect();
     let ends = ends::ends(&sheet.drawn);
-    let looks = ends
-        .len()
-        .saturating_mul(sheet.drawn.lines.len().max(ends.len()));
-    if looks > places::MOST_LOOKS {
+    let all = places_of(&sheet.drawn, &ends, &views).ok_or_else(|| {
         let words =
             "The drawing has more arrows and lines than this program takes. It was not read.";
-        return Err(Refusal(words.into()));
-    }
-    let marks = places::marked(&sheet.drawn, &ends);
-    let mut all = places::between(&sheet.drawn, &marks, &views);
-    leads::shelves(&sheet.drawn, &mut all);
-    let used = places::used(&marks, &all);
-    all.extend(leads::leaders(&sheet.drawn, &marks, &used, &views));
+        Refusal(words.into())
+    })?;
 
     let numbers: Vec<&Number> = sheet.numbers.iter().map(Claim::value).collect();
-    let notes = stands::notes(&numbers);
-    let stands = stands::stands(&numbers, &all, &notes);
+    let notes = notes::notes(&numbers);
+    let own = stands::own(&numbers, &all);
+    let stands = stands::stands(&own, &all, &notes);
     let group_of_view = scales::groups(&views);
     let group_of = all
         .iter()
         .map(|p| p.span.view.map(|v| group_of_view[v]))
         .collect();
-    let table = whole::Table::new(&numbers, &all, &stands, group_of);
+    let table = whole::Table::new(&numbers, &all, &stands, group_of, &notes);
     let mut work = Work::new(steps);
-    let answer = solve::answer(&table, &notes, &group_of_view, &sheet.said, &mut work);
+    let answer = solve::answer(&table, &notes, &own, &group_of_view, &sheet.said, &mut work);
 
     let mut ties: Vec<Claim<Tied, D>> = Vec::new();
     for (n, f) in answer.found.iter().enumerate() {

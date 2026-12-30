@@ -6,6 +6,7 @@
 
 use crate::drawn::{Drawn, Line, Pen};
 use crate::geometry::{cross, distance, dot, from_piece, minus, unit};
+use crate::looks::Looks;
 use crate::places::{Marked, NEAR, Place, Way, view_of};
 use pdf2sc_sheet::{Point, Shows, Span, View};
 
@@ -36,14 +37,22 @@ fn free_end(drawn: &Drawn, first: usize, from: Point) -> Point {
     at
 }
 
-/// The places of the arrows that are no end of a dimension line. `used`: those that are.
-pub fn leaders(drawn: &Drawn, all: &[Marked], used: &[bool], views: &[View]) -> Vec<Place> {
+/// The places of the arrows that are no end of a dimension line. `used`: those that are. None: the looks
+/// are used up.
+pub fn leaders(
+    drawn: &Drawn,
+    all: &[Marked],
+    used: &[bool],
+    views: &[View],
+    looks: &mut Looks,
+) -> Option<Vec<Place>> {
     let mut out: Vec<Place> = Vec::new();
     let mut lead = 0;
     for (m, _) in all.iter().zip(used).filter(|(_, u)| !**u) {
         let Some(shaft) = m.shaft else {
             continue;
         };
+        looks.spend((BENDS + 1) * drawn.lines.len() + drawn.rounds.len())?;
         let tip = m.end.at;
         let arm = free_end(drawn, shaft, tip);
         let touched = drawn.rounds.iter().find(|r| {
@@ -67,6 +76,7 @@ pub fn leaders(drawn: &Drawn, all: &[Marked], used: &[bool], views: &[View]) -> 
             Some(first) => {
                 let mut radii: Vec<f64> = Vec::new();
                 for r in &drawn.rounds {
+                    looks.spend(radii.len())?;
                     let is_new = radii.iter().all(|o| (o - r.radius).abs() > NEAR);
                     if distance(r.middle, first.middle) <= NEAR && r.radius > 0.5 && is_new {
                         radii.push(r.radius);
@@ -88,17 +98,18 @@ pub fn leaders(drawn: &Drawn, all: &[Marked], used: &[bool], views: &[View]) -> 
         }
         lead += 1;
     }
-    out
+    Some(out)
 }
 
 /// Gives each place between two tips the lines that lead from its dimension line to words on a shelf: a thin line that
-/// begins on the dimension line, away from its ends, and goes another way.
-pub fn shelves(drawn: &Drawn, places: &mut [Place]) {
+/// begins on the dimension line, away from its ends, and goes another way. None: the looks are used up.
+pub fn shelves(drawn: &Drawn, places: &mut [Place], looks: &mut Looks) -> Option<()> {
     for place in places.iter_mut().filter(|p| p.way != Way::Leader) {
         let [a, b] = place.tips;
         let (Some(u), far) = (unit(minus(b, a)), distance(a, b)) else {
             continue;
         };
+        looks.spend(drawn.lines.len())?;
         for (i, l) in drawn.lines.iter().enumerate() {
             if l.pen != Pen::Thin {
                 continue;
@@ -108,9 +119,11 @@ pub fn shelves(drawn: &Drawn, places: &mut [Place]) {
                 let on = from_piece(near, a, b) <= NEAR && t > 0.15 * far && t < 0.85 * far;
                 let aside = unit(minus(other, near)).is_some_and(|w| cross(w, u).abs() > 0.3);
                 if on && aside {
+                    looks.spend(BENDS * drawn.lines.len())?;
                     place.arms.push(free_end(drawn, i, near));
                 }
             }
         }
     }
+    Some(())
 }

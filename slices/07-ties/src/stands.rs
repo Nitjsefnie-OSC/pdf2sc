@@ -1,8 +1,7 @@
 //! The first witness of a tie: the number stands at the place, as a person would write it there. On, over or under the
 //! dimension line between its tips; behind an arrow that comes from outside; or at the free end of a line that leads to the
-//! place. And which numbers are one note: those of one row, and rows under each other.
-//! Provenance: original code. The positions are those that every drawing shows; that the numbers of one note share their
-//! leader is from `reader/src/sizes/witness/choose.rs` (`Claim::block`) on the branch `issue-301-ties` of this repository.
+//! place.
+//! Provenance: original code. The positions are those that every drawing shows.
 
 use crate::drawn::Number;
 use crate::geometry::{cross, distance, dot, from_area, middle_of, minus, unit};
@@ -24,7 +23,7 @@ pub struct Stand {
     pub level: bool,
 }
 
-fn is_level(n: &Number) -> bool {
+pub fn is_level(n: &Number) -> bool {
     n.turn.to_radians().sin().abs() < 0.05
 }
 
@@ -94,44 +93,14 @@ fn alone(n: &Number, places: &[Place]) -> Vec<Stand> {
     out
 }
 
-/// For each number the note that it is in: level words in one row, or in rows under each other, are one note.
-pub fn notes(numbers: &[&Number]) -> Vec<usize> {
-    let mut of: Vec<usize> = (0..numbers.len()).collect();
-    fn root(of: &mut [usize], mut i: usize) -> usize {
-        while of[i] != i {
-            of[i] = of[of[i]];
-            i = of[i];
-        }
-        i
-    }
-    for i in 0..numbers.len() {
-        for j in i + 1..numbers.len() {
-            let (a, b) = (numbers[i], numbers[j]);
-            if !is_level(a) || !is_level(b) {
-                continue;
-            }
-            let em = a.high_and_long().0.max(b.high_and_long().0);
-            let (p, q) = (&a.area, &b.area);
-            let gap_x = (q.left - p.right).max(p.left - q.right);
-            let gap_y = (q.top - p.bottom).max(p.top - q.bottom);
-            let (ca, cb) = (middle_of(p), middle_of(q));
-            let row = (ca[1] - cb[1]).abs() < 0.5 * em && gap_x < 1.5 * em;
-            let over = gap_x < 0.0
-                && gap_y < 1.0 * em
-                && ((p.left - q.left).abs() < em || (ca[0] - cb[0]).abs() < 0.6 * em);
-            if row || over {
-                let (x, y) = (root(&mut of, i), root(&mut of, j));
-                of[x.max(y)] = x.min(y);
-            }
-        }
-    }
-    (0..numbers.len()).map(|i| root(&mut of, i)).collect()
+/// For each number the places where it stands by itself, the best first.
+pub fn own(numbers: &[&Number], places: &[Place]) -> Vec<Vec<Stand>> {
+    numbers.iter().map(|n| alone(n, places)).collect()
 }
 
 /// For each number the places where it can stand, the best first: by itself, and at the leader of its note.
-pub fn stands(numbers: &[&Number], places: &[Place], notes: &[usize]) -> Vec<Vec<Stand>> {
-    let own: Vec<Vec<Stand>> = numbers.iter().map(|n| alone(n, places)).collect();
-    let mut out = own.clone();
+pub fn stands(own: &[Vec<Stand>], places: &[Place], notes: &[usize]) -> Vec<Vec<Stand>> {
+    let mut out = own.to_vec();
     for (n, mine) in out.iter_mut().enumerate() {
         for (m, theirs) in own.iter().enumerate() {
             if m == n || notes[m] != notes[n] {

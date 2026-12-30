@@ -1,5 +1,5 @@
 //! Two checks that need no scale. The numbers of a row add up to the number over all of them; and the same two edges have
-//! the same number in two views that stand in line. Both look only at ties that were made, and both raise a doubt, never
+//! the same number, in one view and in two that stand in line. Both look only at ties that were made, and both raise a doubt, never
 //! a change.
 //! Provenance: original code. That a size is given once and that a second one may not disagree is rule 158 of
 //! docs/standards/RULES.md on the branch `issue-301-rules`; the sum of a row is school arithmetic.
@@ -63,7 +63,8 @@ fn laid(numbers: &[&Number], places: &[Place], at: &[Option<usize>]) -> Vec<Laid
     out
 }
 
-/// Walks from `at` to the end of `whole` over sizes that follow each other, and gives each row that gets there.
+/// Walks from `at` to the end of `whole` over sizes that follow each other, and gives each row that gets there. False: the
+/// tries are used up, and there may be more rows.
 fn walk(
     all: &[Laid],
     whole: &Laid,
@@ -71,12 +72,12 @@ fn walk(
     row: &mut Vec<usize>,
     found: &mut Vec<Vec<usize>>,
     tries: &mut usize,
-) {
+) -> bool {
     if (at - whole.high).abs() <= SAME {
         if row.len() >= 2 {
             found.push(row.clone());
         }
-        return;
+        return true;
     }
     for (i, one) in all.iter().enumerate() {
         let follows = one.view == whole.view
@@ -85,13 +86,21 @@ fn walk(
             && one.high <= whole.high + SAME
             && one.number != whole.number
             && !row.contains(&i);
-        if follows && *tries < MOST_TRIES && row.len() < 16 {
-            *tries += 1;
-            row.push(i);
-            walk(all, whole, one.high, row, found, tries);
-            row.pop();
+        if !follows {
+            continue;
+        }
+        if *tries >= MOST_TRIES {
+            return false;
+        }
+        *tries += 1;
+        row.push(i);
+        let is_done = walk(all, whole, one.high, row, found, tries);
+        row.pop();
+        if !is_done {
+            return false;
         }
     }
+    true
 }
 
 /// Can the last digits of the members explain that a row differs from the size over all of it by so much? Three members or
@@ -125,7 +134,7 @@ pub fn checked(
     let mut out: Vec<(usize, Doubt)> = Vec::new();
     for whole in &all {
         let (mut found, mut tries) = (Vec::new(), 0);
-        walk(
+        let is_done = walk(
             &all,
             whole,
             whole.low,
@@ -133,6 +142,9 @@ pub fn checked(
             &mut found,
             &mut tries,
         );
+        if !is_done {
+            out.push((whole.number, Doubt::RowNotChecked));
+        }
         for row in found {
             let sum: f64 = row.iter().map(|i| all[*i].value).sum();
             let differs = (sum - whole.value).abs();
@@ -157,14 +169,20 @@ pub fn checked(
             let (Some(v), Some(w)) = (a.view, b.view) else {
                 continue;
             };
-            let same_edges = v != w
-                && in_line(v, w)
+            let same_edges = (v == w || in_line(v, w))
                 && cross(a.way, b.way).abs() < 0.02
                 && (a.low - b.low).abs() <= SAME
                 && (a.high - b.high).abs() <= SAME;
             if same_edges && (a.value - b.value).abs() > 2.0 * NOISE {
-                out.push((a.number, Doubt::OtherView { says: b.value }));
-                out.push((b.number, Doubt::OtherView { says: a.value }));
+                let doubt = |says: f64| {
+                    if v == w {
+                        Doubt::SameEdges { says }
+                    } else {
+                        Doubt::OtherView { says }
+                    }
+                };
+                out.push((a.number, doubt(b.value)));
+                out.push((b.number, doubt(a.value)));
             }
         }
     }

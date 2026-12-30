@@ -77,7 +77,7 @@ def state(how, hurt, true, tie, got, i):
     """The state of a size on a damaged sheet. The number that was made wrong is right only with a mark: who is sure of it hands a
     wrong number on in silence, at whichever place."""
     now = judge.state(true, tie, got["places"])
-    if how == "wrong" and i == hurt["size"] and now == "right":
+    if how == "wrong" and i == hurt["size"] and tie["sure"]:
         return "WRONG"
     return now
 

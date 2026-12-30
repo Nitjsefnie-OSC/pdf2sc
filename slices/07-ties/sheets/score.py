@@ -5,7 +5,8 @@
     python3 -I slices/07-ties/sheets/score.py --damage wrong|missing|view     the same sheets with one thing damaged on purpose
     python3 -I slices/07-ties/sheets/score.py --charts tests/charts           the charts of dimensions instead of the sheets
 
-For each size: right / right, marked / asked / wrong, marked / WRONG (wrong without a mark). It ends with 1 when one size is WRONG.
+For each size: right / right, marked / asked / wrong, marked / WRONG (wrong without a mark) / not judged (the labels do not say where
+it is). It ends with 1 when one size is WRONG, when one is missing from the table, or when fewer were counted than --at-least.
 The sheets are made new each time by tests/sheets and kept in target/ties.
 Original code, no packages.
 """
@@ -91,12 +92,13 @@ def asked(tool, path):
 
 def scored(tool, out, names, how):
     """For each sheet the state of each of its sizes and of the scale of each view. `how`: the damage, or None."""
-    jobs = []
+    jobs, sheets = [], []
     for name in names:
         labels = json.loads((out / f"{name}.labels.json").read_text(encoding="utf-8"))
         text = (out / f"{name}.ties.txt").read_text(encoding="utf-8")
         hurt = damage.DAMAGES[how](labels, text, name) if how else {"text": text}
-        if hurt is None:
+        if hurt is None:  # it has no size that could be damaged
+            sheets.append({"name": name, "style": labels["made"]["style"], "took": 0, "sizes": [], "scales": [], "refused": "", "of": 0, "left_out": True})
             continue
         path = out / (f"{name}.{how}.txt" if how else f"{name}.ties.txt")
         if how:
@@ -104,9 +106,10 @@ def scored(tool, out, names, how):
         jobs.append((name, labels, hurt, path))
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         answers = list(pool.map(lambda job: asked(tool, job[3]), jobs))
-    sheets = []
     for (name, labels, hurt, _), (code, printed, said, took) in zip(jobs, answers):
         one = {"name": name, "style": labels["made"]["style"], "took": took, "sizes": [], "scales": [], "refused": said if code else ""}
+        # So many sizes the labels have: each one has to be in the table. One that was taken away is judged by its place.
+        one["of"] = len(true_input.numbers_of(labels)) - (how == "missing")
         if not code:
             got = judge.read(printed)
             kept = hurt["kept"] if "kept" in hurt else true_input.numbers_of(labels)  # the number in the labels of each number that went in
@@ -125,7 +128,7 @@ def scored(tool, out, names, how):
 
 
 def counted(sheets, pick=lambda size: True):
-    count = collections.Counter(s["state"] for sheet in sheets for s in sheet["sizes"] if s["state"] and pick(s))
+    count = collections.Counter(s["state"] for sheet in sheets for s in sheet["sizes"] if pick(s))
     return [count[state] for state in judge.STATES]
 
 
@@ -136,9 +139,11 @@ def printed(sheets, how):
         rows.append((style, *counts, sum(counts)))
     counts = counted(sheets)
     rows.append(("all", *counts, sum(counts)))
-    counts = counted(sheets, lambda size: size["kind"] != "depth")  # what before.py can count too
+    counts = counted(sheets, lambda size: size["kind"] != "depth")
     rows.append(("without depths", *counts, sum(counts)))
     print(judge.table(rows))
+    left_out = sum(1 for s in sheets if s.get("left_out"))
+    print(f"\nsizes in the labels: {sum(s['of'] for s in sheets)}" + (f"; {left_out} sheets have no size to damage and are left out" if left_out else ""))
     scales = collections.Counter(s for sheet in sheets for s in sheet["scales"])
     if scales:
         print("\nscale of each view:", ", ".join(f"{state} {scales[state]}" for state in judge.STATES))
@@ -153,6 +158,23 @@ def printed(sheets, how):
         print(f"\n{len(sheets)} sheets; the slowest took {slowest['took']:.2f} s ({slowest['name']})")
 
 
+def faults(sheets, at_least=1):
+    """Why the score is no pass, one sentence for each reason."""
+    out = []
+    silent = counted(sheets)[judge.STATES.index("WRONG")] + sum(s.get("lost") == "WRONG" for s in sheets)
+    if silent:
+        out.append(f"{silent} sizes are WRONG: wrong without a mark.")
+    refused = sum(1 for s in sheets if s["refused"])
+    if refused:
+        out.append(f"{refused} sheets were refused.")
+    in_table, in_labels = sum(counted(sheets)), sum(s["of"] for s in sheets)
+    if in_table != in_labels:
+        out.append(f"The table has {in_table} sizes and the labels have {in_labels}: each size has to be counted.")
+    if in_table < at_least:
+        out.append(f"Only {in_table} sizes were counted, and {at_least} is the least.")
+    return out
+
+
 def main():
     ask = argparse.ArgumentParser(description="The score of slices 6 to 8 alone, with the true answer of the slices before them.")
     ask.add_argument("--maker", default=str(ROOT / "tests/sheets"), help="the folder that has make.py")
@@ -162,6 +184,7 @@ def main():
     ask.add_argument("--damage", choices=tuple(damage.DAMAGES))
     ask.add_argument("--tool", default=str(HERE.parent / "target/release/examples/ties"))
     ask.add_argument("--out", default=str(ROOT / "target/ties"))
+    ask.add_argument("--at-least", type=int, default=1, help="so many sizes have to be counted")
     ask.add_argument("--show", help="print each size with one of these states, with ; between them")
     said = ask.parse_args()
     out = pathlib.Path(said.out).resolve() / ("charts" if said.charts else "sheets")
@@ -177,8 +200,9 @@ def main():
                 print(f"{s['state']}: {sheet['name']} size {s['size']} \"{s['text']}\" {','.join(s['doubts']) or '-'}")
     name = f"{'charts' if said.charts else 'sheets'}{'-' + said.damage if said.damage else ''}.json"
     (out.parent / name).write_text(json.dumps(sheets), encoding="utf-8")
-    silent = counted(sheets)[4] + sum(s["lost"] == "WRONG" for s in sheets if s.get("lost"))
-    sys.exit(1 if silent or any(s["refused"] for s in sheets) else 0)
+    why = faults(sheets, said.at_least)
+    print(*why, sep="\n", end="\n" if why else "")
+    sys.exit(1 if why else 0)
 
 
 if __name__ == "__main__":

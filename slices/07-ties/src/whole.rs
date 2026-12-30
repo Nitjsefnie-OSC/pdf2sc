@@ -8,7 +8,7 @@ use crate::drawn::Number;
 use crate::places::Place;
 use crate::scales::{Pair, decimals, fits};
 use crate::stands::Stand;
-use pdf2sc_sheet::Sort;
+use pdf2sc_sheet::{Reading, Sort};
 
 /// The witnesses of a tie as numbers that are added up. Standing is 0 to 1.
 const LIES: f64 = 0.25;
@@ -36,6 +36,40 @@ pub struct Table<'a> {
     /// Of each place the group of its view.
     pub group_of: Vec<Option<usize>>,
     pub parts: Vec<Part>,
+    /// For each number the first one that says the same.
+    same: Vec<usize>,
+}
+
+/// For each number the first one that says the same, itself or one before it. They say the same only when what hangs on them
+/// is the same too: their words and limits, and the other numbers of their notes, as a depth.
+fn the_same(numbers: &[&Number], notes: &[usize]) -> Vec<usize> {
+    // The text that says it is another one each time, so it is left out.
+    let says = |n: &&Number| Reading {
+        run: 0,
+        ..n.reading.clone()
+    };
+    let all: Vec<Reading> = numbers.iter().map(says).collect();
+    let mut of_note: Vec<Vec<usize>> = vec![Vec::new(); numbers.len()];
+    for (i, note) in notes.iter().enumerate() {
+        of_note[*note].push(i);
+    }
+    // Each other number of the one note has one that says the same in the other note, in whichever order.
+    let is_note = |i: usize, j: usize| {
+        let (a, b) = (&of_note[notes[i]], &of_note[notes[j]]);
+        let mut left: Vec<usize> = b.iter().copied().filter(|m| *m != j).collect();
+        let mut others = a.iter().filter(|m| **m != i);
+        a.len() == b.len()
+            && others.all(|m| {
+                let at = left.iter().position(|o| all[*o] == all[*m]);
+                at.map(|at| left.swap_remove(at)).is_some()
+            })
+    };
+    let mut out: Vec<usize> = Vec::new();
+    for i in 0..numbers.len() {
+        let first = (0..i).find(|j| out[*j] == *j && all[*j] == all[i] && is_note(*j, i));
+        out.push(first.unwrap_or(i));
+    }
+    out
 }
 
 /// Is it a number that something drawn in its view is as long as?
@@ -50,6 +84,7 @@ impl<'a> Table<'a> {
         places: &'a [Place],
         stands: &'a [Vec<Stand>],
         group_of: Vec<Option<usize>>,
+        notes: &[usize],
     ) -> Self {
         // Numbers first, then places: what is joined by a stand is one part.
         let n = numbers.len();
@@ -97,6 +132,7 @@ impl<'a> Table<'a> {
             stands,
             group_of,
             parts: parts.into_iter().map(|p| p.1).collect(),
+            same: the_same(numbers, notes),
         }
     }
 
@@ -135,11 +171,7 @@ impl<'a> Table<'a> {
 
     /// The numbers of a part that say the same as this one: they may change places, and nothing changes.
     pub fn same_as(&self, part: &Part, n: usize) -> Vec<usize> {
-        let says = |i: usize| {
-            let r = &self.numbers[i].reading;
-            (r.sort, r.count, r.reference)
-        };
-        let same = |i: &usize| says(*i) == says(n) && (self.value(*i) - self.value(n)).abs() < 1e-9;
+        let same = |i: &usize| self.same[*i] == self.same[n];
         part.rows.iter().copied().filter(same).collect()
     }
 

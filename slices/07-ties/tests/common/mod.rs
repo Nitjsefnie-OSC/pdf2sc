@@ -200,3 +200,14 @@ pub fn doubts<T>(claim: &Claim<T, Doubt>) -> Vec<&'static str> {
         })
         .collect()
 }
+
+/// A plate 60 wide and 40 high with a row of two sizes below it, the size over both, and its height at the left.
+pub fn plate() -> (Pad, [usize; 4]) {
+    let mut pad = Pad::new();
+    pad.view([100.0, 100.0, 220.0, 180.0], &[]);
+    let a = pad.size(0, [100.0, 150.0], 180.0, 200.0, "25", 25.0);
+    let b = pad.size(0, [150.0, 220.0], 180.0, 200.0, "35", 35.0);
+    let all = pad.size(0, [100.0, 220.0], 180.0, 220.0, "60", 60.0);
+    let high = pad.size(1, [100.0, 180.0], 100.0, 80.0, "40", 40.0);
+    (pad, [a, b, all, high])
+}

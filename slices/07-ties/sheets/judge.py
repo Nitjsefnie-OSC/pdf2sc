@@ -2,7 +2,8 @@
 
 A tie is at its right place when its place is the own dimension line of the size, between the right two edges, or its own round. Then
 it is `right` when the slice is sure, and `right, marked` when it has a doubt. Without a place it is `asked`. At another place it is
-`wrong, marked`, or, when the slice is sure of it, `WRONG`: wrong without a mark, which may never be.
+`wrong, marked`, or, when the slice is sure of it, `WRONG`: wrong without a mark, which may never be. When the labels do not say
+where the size is, it is `not judged`, and counted as that: nobody knows whether its place is right.
 
 Shares no code with the crate that it judges. Original code, plane geometry, no packages.
 """
@@ -12,7 +13,7 @@ import math
 SMALL = 1.0  # points: two places that are one
 ASIDE = 3.0  # points: how far beside its dimension line a tip may be found
 OF_A_HOLE = ("depth", "thread", "angle")  # what a note says of a hole and is no size in the plane
-STATES = ("right", "right, marked", "asked", "wrong, marked", "WRONG")
+STATES = ("right", "right, marked", "asked", "wrong, marked", "WRONG", "not judged")
 
 
 def read(text):
@@ -72,13 +73,13 @@ def is_at(true, place):
 
 
 def state(true, tie, places):
-    """One of STATES for a size, or None when the labels do not say where it is and the slice gives it no place."""
+    """One of STATES for a size."""
     place = places.get(tie["place"]) if tie["place"] is not None else None
     if place is None:
         return "asked" if tie["doubts"] else "WRONG"  # no place and no word about it
     right = is_at(true, place)
-    if right is None:  # an angle, a note at a point: the labels have no line for it
-        return "right, marked" if not tie["sure"] else None
+    if right is None:  # a chamfer, a note at a point: the labels have no line for it
+        return "not judged"
     if right:
         return "right" if tie["sure"] else "right, marked"
     return "wrong, marked" if not tie["sure"] else "WRONG"

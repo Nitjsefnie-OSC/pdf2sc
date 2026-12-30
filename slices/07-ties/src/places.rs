@@ -8,6 +8,7 @@
 use crate::drawn::{Drawn, Line, Pen};
 use crate::ends::End;
 use crate::geometry::{cross, distance, dot, from_area, from_piece, minus, unit};
+use crate::looks::Looks;
 use pdf2sc_sheet::{Point, Shows, Sort, Span, View};
 
 /// Two places are one, in points.
@@ -25,8 +26,6 @@ const SHORTEST: f64 = 2.5;
 const GAP: f64 = 120.0;
 /// No longer is a line that its words can hide wholly, in points.
 const WORDS: f64 = 72.0;
-/// More pairs of marks and lines than this are not looked at.
-pub const MOST_LOOKS: usize = 60_000_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Way {
@@ -107,16 +106,19 @@ fn way_of(l: &Line) -> Option<Point> {
     unit(minus(l.to, l.from))
 }
 
-/// Each end mark with its lines. An arrow without a line behind it is none of a size: it is left out.
-pub fn marked(drawn: &Drawn, ends: &[End]) -> Vec<Marked> {
+/// Each end mark with its lines. An arrow without a line behind it is none of a size: it is left out. None: the
+/// looks are used up.
+pub fn marked(drawn: &Drawn, ends: &[End], looks: &mut Looks) -> Option<Vec<Marked>> {
     let mut out = Vec::new();
     for end in ends {
-        let passes = |l: &&(usize, &Line)| {
-            matches!(l.1.pen, Pen::Thin | Pen::Chain)
-                && from_piece(end.at, l.1.from, l.1.to) <= NEAR
+        looks.spend(drawn.lines.len())?;
+        let is_near = |i: &usize| {
+            let l = &drawn.lines[*i];
+            from_piece(end.at, l.from, l.to) <= NEAR
         };
-        let all: Vec<(usize, &Line)> = drawn.lines.iter().enumerate().collect();
-        let lines: Vec<usize> = all.iter().filter(passes).map(|l| l.0).collect();
+        let near: Vec<usize> = (0..drawn.lines.len()).filter(is_near).collect();
+        let passes = |i: &usize| matches!(drawn.lines[*i].pen, Pen::Thin | Pen::Chain);
+        let lines: Vec<usize> = near.iter().copied().filter(passes).collect();
         let shaft = end.points.and_then(|way| {
             lines.iter().copied().find(|i| {
                 let l = &drawn.lines[*i];
@@ -141,16 +143,15 @@ pub fn marked(drawn: &Drawn, ends: &[End]) -> Vec<Marked> {
         });
         // A slash or a dot points nowhere. It is a mark where a thin line ends, or where another line crosses the thin
         // line that it lies on: the edge or the extension line that is meant. A spot of dirt on a line has neither.
-        let is_met = shaft.is_some()
-            || lines.iter().any(|i| {
-                let Some(w) = way_of(&drawn.lines[*i]) else {
-                    return false;
-                };
-                drawn.lines.iter().any(|l| {
-                    from_piece(end.at, l.from, l.to) <= NEAR
-                        && way_of(l).is_some_and(|v| cross(w, v).abs() > ACROSS)
-                })
-            });
+        let mut is_met = shaft.is_some();
+        for w in lines.iter().filter_map(|i| way_of(&drawn.lines[*i])) {
+            if is_met || end.points.is_some() {
+                break;
+            }
+            looks.spend(near.len())?;
+            let mut ways = near.iter().filter_map(|i| way_of(&drawn.lines[*i]));
+            is_met = ways.any(|v| cross(w, v).abs() > ACROSS);
+        }
         if (end.points.is_none() && is_met) || (end.points.is_some() && shaft.is_some()) {
             out.push(Marked {
                 end: *end,
@@ -159,7 +160,7 @@ pub fn marked(drawn: &Drawn, ends: &[End]) -> Vec<Marked> {
             });
         }
     }
-    out
+    Some(out)
 }
 
 /// Does this mark lie on one straight line with the place `other`, in the direction `u`? An arrow points along that line;
@@ -258,14 +259,23 @@ fn view_of_both(views: &[View], p: Point, q: Point) -> Option<usize> {
         .map(|k| k.0)
 }
 
-/// The pair of two marks as a place, when they are the two ends of one size.
-fn pair(drawn: &Drawn, all: &[Marked], i: usize, j: usize, views: &[View]) -> Option<Place> {
-    let (a, b) = (&all[i], &all[j]);
+/// The direction from one mark to another when both lie on one line in it.
+fn one_line(drawn: &Drawn, a: &Marked, b: &Marked) -> Option<Point> {
     let far = distance(a.end.at, b.end.at);
     let u = unit(minus(b.end.at, a.end.at)).filter(|_| far >= SHORTEST)?;
-    if !is_along(drawn, a, u, b.end.at) || !is_along(drawn, b, u, a.end.at) {
-        return None;
-    }
+    (is_along(drawn, a, u, b.end.at) && is_along(drawn, b, u, a.end.at)).then_some(u)
+}
+
+/// Two marks on one line, in the direction `u`, as a place, when they are the two ends of one size.
+fn pair(
+    drawn: &Drawn,
+    all: &[Marked],
+    ends: [&Marked; 2],
+    u: Point,
+    views: &[View],
+) -> Option<Place> {
+    let [a, b] = ends;
+    let far = distance(a.end.at, b.end.at);
     // +1: it points to the other one. 0: it points nowhere.
     let to = |m: &Marked, u: Point| {
         m.end
@@ -311,11 +321,24 @@ fn pair(drawn: &Drawn, all: &[Marked], i: usize, j: usize, views: &[View]) -> Op
 }
 
 /// All places between two marks. With arrows inside first: the same two tips are one place.
-pub fn between(drawn: &Drawn, all: &[Marked], views: &[View]) -> Vec<Place> {
+/// None: the looks are used up.
+pub fn between(
+    drawn: &Drawn,
+    all: &[Marked],
+    views: &[View],
+    looks: &mut Looks,
+) -> Option<Vec<Place>> {
     let mut out: Vec<Place> = Vec::new();
-    for i in 0..all.len() {
-        for j in i + 1..all.len() {
-            let Some(place) = pair(drawn, all, i, j, views) else {
+    // What a pair on one line is compared with: each line, and each mark with its lines.
+    let of_marks: usize = all.iter().map(|m| 1 + m.lines.len()).sum();
+    for (i, a) in all.iter().enumerate() {
+        for b in &all[i + 1..] {
+            looks.spend(1 + a.lines.len() + b.lines.len())?;
+            let Some(u) = one_line(drawn, a, b) else {
+                continue;
+            };
+            looks.spend(drawn.lines.len() + of_marks + out.len())?;
+            let Some(place) = pair(drawn, all, [a, b], u, views) else {
                 continue;
             };
             match out.iter().position(|o| o.is_same(&place)) {
@@ -325,7 +348,7 @@ pub fn between(drawn: &Drawn, all: &[Marked], views: &[View]) -> Vec<Place> {
             }
         }
     }
-    out
+    Some(out)
 }
 
 /// The marks that are an end of one of these places. An arrow that comes from outside is one too: its tail is no leader.

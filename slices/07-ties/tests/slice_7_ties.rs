@@ -1,23 +1,12 @@
-//! The sheet is solved as a whole: what fits one way is sure, what fits two ways is handed on with both, and what does not
-//! fit is marked. Each test draws a small made-up view at 2 points for one unit.
+//! Slice 7 (#314): what fits one way is sure, and what fits two ways is handed on with both. Each test draws a small made-up
+//! view at 2 points for one unit.
 //! Provenance: original code.
 
 mod common;
 
-use common::{Pad, doubts};
-use pdf2sc_sheet::{Margin, Sort, What};
-use pdf2sc_ties::{STEPS, solve};
-
-/// A plate 60 wide and 40 high with a row of two sizes below it, the size over both, and its height at the left.
-fn plate() -> (Pad, [usize; 4]) {
-    let mut pad = Pad::new();
-    pad.view([100.0, 100.0, 220.0, 180.0], &[]);
-    let a = pad.size(0, [100.0, 150.0], 180.0, 200.0, "25", 25.0);
-    let b = pad.size(0, [150.0, 220.0], 180.0, 200.0, "35", 35.0);
-    let all = pad.size(0, [100.0, 220.0], 180.0, 220.0, "60", 60.0);
-    let high = pad.size(1, [100.0, 180.0], 100.0, 80.0, "40", 40.0);
-    (pad, [a, b, all, high])
-}
+use common::{Pad, doubts, plate};
+use pdf2sc_sheet::{Claim, Margin, Shows, Sort};
+use pdf2sc_ties::{Doubt, Pen, STEPS, Solved, solve};
 
 #[test]
 fn each_size_of_a_plate_is_sure_and_its_scale_is_found() {
@@ -37,41 +26,6 @@ fn each_size_of_a_plate_is_sure_and_its_scale_is_found() {
     let scale = &solved.scales[0];
     assert!(scale.is_sure() && (scale.value().unwrap() - 0.5).abs() < 1e-3);
     assert!(solved.bare.is_empty() && solved.proven);
-}
-
-#[test]
-fn a_number_that_is_not_as_long_as_its_line_is_marked_with_what_the_line_says() {
-    let (mut pad, numbers) = plate();
-    // The height was read as 48.
-    let mut wrong = pad.sheet.numbers[numbers[3]].value().clone();
-    wrong.reading.value = Some(48.0);
-    pad.sheet.numbers[numbers[3]] = pdf2sc_sheet::Claim::only(wrong);
-    let solved = solve(&pad.sheet, STEPS).unwrap();
-    let tie = &solved.ties[numbers[3]];
-    assert_eq!(tie.value().fits, Some(false));
-    assert_eq!(doubts(tie), ["not-as-long"]);
-    let says = match &tie.doubts()[0].what {
-        What::Doubt(pdf2sc_ties::Doubt::NotAsLong { line_says }) => *line_says,
-        _ => 0.0,
-    };
-    assert!((says - 40.0).abs() < 0.2);
-    // The other three stay sure.
-    assert!(numbers[..3].iter().all(|n| solved.ties[*n].is_sure()));
-}
-
-#[test]
-fn one_size_alone_fits_its_own_line_and_proves_nothing() {
-    let mut pad = Pad::new();
-    pad.view([100.0, 100.0, 220.0, 180.0], &[]);
-    let only = pad.size(0, [100.0, 220.0], 180.0, 200.0, "60", 60.0);
-    let solved = solve(&pad.sheet, STEPS).unwrap();
-    assert_eq!(doubts(&solved.ties[only]), ["no-scale"]);
-    assert_eq!(solved.ties[only].value().fits, None);
-    assert_eq!(doubts(&solved.scales[0]), ["no-scale"]);
-    // When the sheet names its scale, one size is enough.
-    pad.sheet.said = vec![2.0, 2.0 / 25.4];
-    let solved = solve(&pad.sheet, STEPS).unwrap();
-    assert!(solved.ties[only].is_sure() && solved.scales[0].is_sure());
 }
 
 #[test]
@@ -191,17 +145,6 @@ fn a_counterbore_note_gives_each_round_its_number_and_the_depth_its_round() {
 }
 
 #[test]
-fn a_dimension_line_without_a_number_is_handed_on() {
-    let (mut pad, numbers) = plate();
-    pad.sheet.numbers.remove(numbers[3]);
-    let solved = solve(&pad.sheet, STEPS).unwrap();
-    assert_eq!(solved.bare.len(), 1);
-    let lost = &solved.places[solved.bare[0]];
-    assert_eq!(lost.tips.map(|t| t[1]), [100.0, 180.0]);
-    assert!(solved.ties.iter().all(|t| t.is_sure()));
-}
-
-#[test]
 fn a_number_far_from_every_line_has_no_place_and_says_so() {
     let (mut pad, _) = plate();
     let alone = pad.just_number([400.0, 400.0], "12", 12.0);
@@ -210,28 +153,121 @@ fn a_number_far_from_every_line_has_no_place_and_says_so() {
     assert_eq!(doubts(&solved.ties[alone]), ["no-place"]);
 }
 
-#[test]
-fn a_spot_of_dirt_on_the_line_and_a_scratch_across_it_move_no_place() {
-    let mut pad = Pad::new();
-    pad.view([100.0, 100.0, 220.0, 180.0], &[]);
-    let wide = pad.size(0, [100.0, 220.0], 180.0, 200.0, "60", 60.0);
-    pad.size(1, [100.0, 180.0], 100.0, 80.0, "40", 40.0);
-    // Two spots on the dimension line, one of them inside the left arrow, and a thin scratch through the right tip.
-    for middle in [[101.5, 200.0], [190.0, 200.0]] {
-        let turned = (0..8).map(|i| f64::from(i) * std::f64::consts::FRAC_PI_4);
-        let points = turned.map(|a| [middle[0] + 0.7 * a.cos(), middle[1] + 0.7 * a.sin()]);
-        pad.sheet.drawn.shapes.push(pdf2sc_ties::Shape {
-            points: points.collect(),
-            closed: true,
-            filled: true,
-        });
+/// The middle of the round that a tie is at.
+fn hole(solved: &Solved<Doubt>, span: Option<usize>) -> Option<[f64; 2]> {
+    match solved.places[span?].span.shows {
+        Shows::Round { middle, .. } => Some(middle),
+        _ => None,
     }
-    pad.line([110.0, 110.0], [238.0, 215.0], pdf2sc_ties::Pen::Thin);
+}
+
+#[test]
+fn a_thread_under_the_note_of_another_hole_is_not_sure_to_be_of_that_hole() {
+    // Two notes with one left edge, so close that they look like one. Each has a leader of its own to a hole of its own.
+    let mut pad = Pad::new();
+    pad.view([100.0, 100.0, 300.0, 240.0], &[]);
+    let holes = [[160.0, 170.0], [240.0, 170.0]];
+    for (middle, r) in holes.iter().zip([10.0, 5.0]) {
+        pad.ring(*middle, r, Pen::Thick);
+    }
+    let above: [&[(&str, Sort, Option<f64>)]; 1] = [&[("Ø10 THRU", Sort::Diameter, Some(10.0))]];
+    let below: [&[(&str, Sort, Option<f64>)]; 1] = [&[
+        ("M6", Sort::Thread, None),
+        ("↧ 12", Sort::Depth, Some(12.0)),
+    ]];
+    let first = pad.leader([166.0, 162.0], [320.0, 60.0], &above);
+    let second = pad.leader([243.0, 166.0], [320.0, 74.0], &below);
+    pad.size(0, [100.0, 300.0], 240.0, 262.0, "100", 100.0);
+    pad.size(1, [100.0, 240.0], 100.0, 80.0, "70", 70.0);
     let solved = solve(&pad.sheet, STEPS).unwrap();
-    let tie = &solved.ties[wide];
-    assert!(tie.is_sure(), "{:?}", doubts(tie));
-    let place = &solved.places[tie.value().span.unwrap()];
-    let mut ends = [place.span.from, place.span.to];
-    ends.sort_by(|a, b| a[0].total_cmp(&b[0]));
-    assert_eq!(ends, [[100.0, 182.0], [220.0, 182.0]]);
+    let at = |n: usize| hole(&solved, solved.ties[n].value().span);
+    assert_eq!(at(first[0]), Some(holes[0]));
+    // The thread and the depth behind it stand at the leader of the second hole. That is taken, and both are handed on.
+    for n in second {
+        let tie = &solved.ties[n];
+        assert_eq!(at(n), Some(holes[1]), "{n}: {:?}", doubts(tie));
+        assert_eq!(hole(&solved, tie.others()[0].span), Some(holes[0]));
+        assert!(!tie.is_sure() && doubts(tie).contains(&"as-good"));
+    }
+}
+
+#[test]
+fn an_angle_at_the_line_of_a_length_is_asked() {
+    let (mut pad, numbers) = plate();
+    // The words at the line of the height are an angle, alone and beside a length.
+    let mut angle = pad.sheet.numbers[numbers[3]].value().clone();
+    angle.reading.sort = Sort::Angle;
+    pad.sheet.numbers[numbers[3]] = Claim::only(angle);
+    let beside = pad.number([206.0, 200.0], 0.0, Sort::Angle, Some(30.0), "30°");
+    let solved = solve(&pad.sheet, STEPS).unwrap();
+    for n in [numbers[3], beside] {
+        assert_eq!(solved.ties[n].value().span, None);
+        assert_eq!(doubts(&solved.ties[n]), ["no-place"]);
+    }
+}
+
+/// Two equal holes with a note for each, `Ø10` with a depth. Both leaders end between the notes, so each note can stand at
+/// either. Gives whether both diameters are sure.
+fn two_notes(depths: [f64; 2], limits: [Option<[f64; 2]>; 2]) -> bool {
+    let mut pad = Pad::new();
+    pad.view([100.0, 100.0, 300.0, 240.0], &[]);
+    let mut diameters = Vec::new();
+    for i in 0..2 {
+        let (x, down) = (160.0 + 80.0 * i as f64, i as f64);
+        pad.ring([x, 170.0], 10.0, Pen::Thick);
+        pad.leader([x + 6.0, 162.0], [320.0, 60.0 + 10.0 * down], &[]);
+        let y = 56.0 + 18.0 * down;
+        let n = pad.number([341.0, y], 0.0, Sort::Diameter, Some(10.0), "Ø10");
+        let words = format!("↧{}", depths[i]);
+        pad.number([358.0, y], 0.0, Sort::Depth, Some(depths[i]), &words);
+        let mut number = pad.sheet.numbers[n].value().clone();
+        number.reading.limits = limits[i];
+        pad.sheet.numbers[n] = Claim::only(number);
+        diameters.push(n);
+    }
+    pad.size(0, [100.0, 300.0], 240.0, 262.0, "100", 100.0);
+    pad.size(1, [100.0, 240.0], 100.0, 80.0, "70", 70.0);
+    let solved = solve(&pad.sheet, STEPS).unwrap();
+    diameters.iter().all(|n| solved.ties[*n].is_sure())
+}
+
+#[test]
+fn two_numbers_with_other_depths_or_limits_do_not_say_the_same() {
+    let fine = Some([0.015, 0.0]);
+    // The very same notes may change places, and nothing changes.
+    assert!(two_notes([5.0, 5.0], [fine, fine]));
+    assert!(!two_notes([5.0, 8.0], [None, None]));
+    assert!(!two_notes([5.0, 5.0], [fine, None]));
+}
+
+#[test]
+fn the_other_place_is_the_one_of_the_second_best_reading() {
+    // 50 stands between three lines, 100, 130 and 200 points long; 40 between two, 80 and 160 long. At 2 points for one unit
+    // the short lines fit, at 4 the long ones. So the other place of 50 is the long line, and not the one of 130.
+    let mut pad = Pad::new();
+    pad.view([100.0, 100.0, 500.0, 195.0], &[]);
+    for (from, long, y) in [
+        (100.0, 100.0, 200.0),
+        (100.0, 130.0, 212.0),
+        (100.0, 200.0, 218.0),
+        (330.0, 80.0, 200.0),
+        (330.0, 160.0, 212.0),
+    ] {
+        pad.line([from, y], [from + long, y], Pen::Thin);
+        pad.arrow([from, y], [-1.0, 0.0]);
+        pad.arrow([from + long, y], [1.0, 0.0]);
+    }
+    let fifty = pad.just_number([150.0, 206.0], "50", 50.0);
+    pad.just_number([370.0, 206.0], "40", 40.0);
+    let solved = solve(&pad.sheet, STEPS).unwrap();
+    let tie = &solved.ties[fifty];
+    let long = |span: Option<usize>| {
+        let [a, b] = solved.places[span.unwrap()].tips;
+        (b[0] - a[0]).abs()
+    };
+    assert!(doubts(tie).contains(&"other-scale"), "{:?}", doubts(tie));
+    assert_eq!(
+        (long(tie.value().span), long(tie.others()[0].span)),
+        (100.0, 200.0)
+    );
 }

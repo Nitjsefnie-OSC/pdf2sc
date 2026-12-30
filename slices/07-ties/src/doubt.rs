@@ -19,6 +19,10 @@ pub enum Doubt {
     RowRounded { parts_say: f64 },
     /// The same two edges have another number in a view that stands in line.
     OtherView { says: f64 },
+    /// The same two edges, or two that lie less than a point beside them, have another number in the same view.
+    SameEdges { says: f64 },
+    /// The rows under this size have too many ways to be added up: they were not checked to their end.
+    RowNotChecked,
     /// The limit of steps was used up before the second best was known.
     NotProven,
     /// Another scale of the view fits as many sizes.
@@ -54,6 +58,12 @@ impl Doubt {
                     "Another view gives {says:.4} for the same two edges. Check which one holds."
                 )
             }
+            Self::SameEdges { says } => format!(
+                "This view gives {says:.4} too for these two edges, or for two very near to them. Check both."
+            ),
+            Self::RowNotChecked => {
+                "Too many sizes stand under this one to add them all up. Check that they agree.".into()
+            }
             Self::NotProven => {
                 "The drawing has too many sizes to be sure of this one. Check its place.".into()
             }
@@ -73,6 +83,8 @@ impl Doubt {
             Self::RowOff { .. } => "row-off",
             Self::RowRounded { .. } => "row-rounded",
             Self::OtherView { .. } => "other-view",
+            Self::SameEdges { .. } => "same-edges",
+            Self::RowNotChecked => "row-not-checked",
             Self::NotProven => "not-proven",
             Self::OtherScale => "other-scale",
             Self::OtherRound => "other-round",

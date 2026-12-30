@@ -3,8 +3,8 @@
 //! Provenance: original code. Decision: docs/decisions/314-ties-slice.md.
 
 use crate::assign::Work;
-use crate::drawn::Number;
 use crate::geometry::distance;
+use crate::notes::Beside;
 use crate::places::{Place, Way};
 use crate::scales::{Tried, proposed};
 use crate::stands::Stand;
@@ -56,7 +56,7 @@ pub struct Answer {
     pub proven: bool,
 }
 
-fn stand_of(stands: &[Stand], place: usize) -> f64 {
+pub fn stand_of(stands: &[Stand], place: usize) -> f64 {
     stands
         .iter()
         .find(|s| s.place == place)
@@ -102,7 +102,7 @@ fn of_cluster(
             let same = table.same_as(part, *n);
             let class: Vec<(usize, usize)> = same.iter().map(|m| (*m, place)).collect();
             let (mut second, mut next, mut proven) = (f64::NEG_INFINITY, None, true);
-            'near: for (i, whole) in near.iter().enumerate() {
+            'near: for whole in &near {
                 let mut barred = vec![(*n, place)];
                 for round in 0..=same.len() {
                     let bars = if round == 0 { &class } else { &barred };
@@ -116,7 +116,7 @@ fn of_cluster(
                         let total = whole.total - whole.sums[k] + sum;
                         if total > second {
                             second = total;
-                            next = if i == 0 { taken[r] } else { next };
+                            next = taken[r];
                         }
                     }
                     match taken[r] {
@@ -143,75 +143,11 @@ fn of_cluster(
     }
 }
 
-/// A note that is not drawn in its view (a depth, a thread, words) goes with the number of its note that stands before it
-/// in its row, else with the first one of its note; without one it takes the place where it stands by itself.
-fn of_note(
-    n: usize,
-    numbers: &[&Number],
-    notes: &[usize],
-    stands: &[Vec<Stand>],
-    found: &[Found],
-) -> Found {
-    let mine = &numbers[n].area;
-    let mates = (0..numbers.len()).filter(|m| {
-        *m != n && notes[*m] == notes[n] && is_drawn(numbers[*m]) && found[*m].place.is_some()
-    });
-    let key = |m: &usize| {
-        let o = &numbers[*m].area;
-        let in_row = (o.top - mine.top).abs() < 0.5 * (mine.bottom - mine.top).abs().max(1.0);
-        let before = in_row && o.left <= mine.left;
-        // Before it in its row first, then the rows above it from the nearest on, then what comes after.
-        let rank: f64 = if before {
-            0.0
-        } else if o.top <= mine.top {
-            1.0
-        } else {
-            2.0
-        };
-        (
-            rank,
-            (mine.top - o.top).abs() + (mine.left - o.left).abs(),
-            *m,
-        )
-    };
-    let mate = mates.min_by(|a, b| {
-        let (x, y) = (key(a), key(b));
-        x.0.total_cmp(&y.0)
-            .then(x.1.total_cmp(&y.1))
-            .then(x.2.cmp(&y.2))
-    });
-    if let Some(m) = mate {
-        return Found {
-            next: None,
-            stands: stand_of(&stands[n], found[m].place.unwrap_or(usize::MAX)),
-            fits: None,
-            line_says: None,
-            ..found[m].clone()
-        };
-    }
-    let (best, second) = (stands[n].first(), stands[n].get(1));
-    match best {
-        Some(s) if s.stands >= STANDS => Found {
-            place: Some(s.place),
-            next: second.map(|o| o.place),
-            margin: s.stands - second.map_or(0.0, |o| o.stands)
-                + CLEAR * f64::from(u8::from(second.is_none())),
-            only: second.is_none(),
-            stands: s.stands,
-            proven: true,
-            ..Found::default()
-        },
-        _ => Found {
-            proven: true,
-            ..Found::default()
-        },
-    }
-}
-
-/// The whole sheet. `group_of_view`: for each view its group; `said`: the scales that the sheet names.
+/// The whole sheet. `own`: where each number stands by itself; `group_of_view`: for each view its group; `said`: the scales that the sheet names.
 pub fn answer(
     table: &Table,
     notes: &[usize],
+    own: &[Vec<Stand>],
     group_of_view: &[usize],
     said: &[f64],
     work: &mut Work,
@@ -252,9 +188,16 @@ pub fn answer(
     for (g, scale) in by_group.iter_mut().enumerate() {
         scale.proven |= !table.parts.iter().any(|p| p.groups.contains(&g));
     }
+    let beside = Beside {
+        numbers: table.numbers,
+        places: table.places,
+        notes,
+        own,
+        stands: table.stands,
+    };
     for n in 0..table.numbers.len() {
         if !is_drawn(table.numbers[n]) {
-            found[n] = of_note(n, table.numbers, notes, table.stands, &found);
+            found[n] = beside.found(n, &found);
         } else if table.stands[n].is_empty() {
             found[n].proven = true;
         }

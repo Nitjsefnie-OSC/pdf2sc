@@ -1,5 +1,6 @@
 # The crate of slices 6 to 8 (#314): which size belongs to which two places, and which scale makes the most of them fit. Its
-# gate: no size of the made-up sheets and charts is at a wrong place without a mark, also with a wrong number or a view too many.
+# gate: no size of the made-up sheets and charts is at a wrong place without a mark, also with a wrong number or a view too many,
+# and none is missing from the table.
 # A workspace of its own until it is connected. Then its steps go into ci.yml, and this file goes.
 # No required check: it starts only for a change of these files.
 name: Ties
@@ -31,10 +32,11 @@ jobs:
         run: |
           python3 -I scripts/gather.py changes slices/07-ties/changes
           python3 -I scripts/gather.py known slices/07-ties/sheets/known
-      - name: No size is at a wrong place without a mark
+      - run: python3 -I slices/07-ties/sheets/test_score.py
+      - name: No size is at a wrong place without a mark, and none is missing
         run: |
           cargo build --release --locked --example ties --manifest-path slices/07-ties/Cargo.toml
-          for charts in "" "--charts tests/charts"; do
+          for charts in "--at-least 6000" "--at-least 1000 --charts tests/charts"; do
             for damage in "" "--damage wrong" "--damage view"; do
               python3 -I slices/07-ties/sheets/score.py $charts $damage
             done

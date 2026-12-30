@@ -21,8 +21,11 @@ use pdf2sc_plugin::build::flat::says_thickness as is_thickness;
 use pdf2sc_plugin::build::floors::{AS_DEEP, DEEPER, NOT_SHOWN, TOO_DEEP};
 use pdf2sc_plugin::build::look_odd::Yes;
 use pdf2sc_plugin::build::num::sizes_in;
+use pdf2sc_plugin::build::over_round::OVER_ROUND;
 use pdf2sc_plugin::build::places::AGREE;
 use pdf2sc_plugin::build::plan::{Which, plan_with};
+use pdf2sc_plugin::build::round_sizes::BARE;
+use pdf2sc_plugin::build::stop;
 use pdf2sc_plugin::build::thread_depth::CAN_BE_DEEPER;
 use pdf2sc_plugin::build::turned_reading::{NO_SIGN, Round};
 use pdf2sc_plugin::build::unseen::ONLY_END;
@@ -102,6 +105,18 @@ fn called(file: &File, sizes: &[usize]) -> String {
     all.join(" ")
 }
 
+/// The question about a round that has only a length across it (over_round.rs): with "Stop and tell me" that length is not its size
+/// before the person has said so.
+fn round_by_length(file: &File) -> Option<Why> {
+    let plan = plan_with(file, Which::None).ok()?;
+    let text = plan.assumed.iter().find(|t| t.ends_with(OVER_ROUND))?;
+    let length = sizes_in(text).next()?;
+    let about = format!(
+        "{{{length}}} ends at the outermost points of a round that has no size. Is it the size of this round?"
+    );
+    Some(refusal(file.clone(), &stop(BARE, &about)))
+}
+
 /// Why there is no part when only a guess makes it a round one, and nobody may guess.
 fn is_it_round(file: &File, its: &Round) -> Why {
     let text = |i: &usize| Some(short(file.dimensions.get(*i)?.text.as_deref()?, TEXT));
@@ -171,6 +186,9 @@ fn through(read: &mut Read) -> Option<Round> {
         } else if text.contains(ONE_MIDDLE) {
             ask = "is it for both arcs?";
             "The file draws two arcs of one circle with two radii or two middles, and only one has a size. It was taken for both."
+        } else if text.ends_with(OVER_ROUND) {
+            ask = "is it the size of this round?";
+            "No diameter or radius stands at this round. This length ends at its outermost points, and was taken as its size."
         } else if text.ends_with(AS_IT_IS_DRAWN) {
             ask = "do they stand evenly?";
             "No text says at which angles these holes stand. They are drawn evenly around the axis, and were put so."
@@ -311,6 +329,11 @@ pub fn answered(
                         read.doubts.entry(t.size).or_default().push(ask);
                     }
                 }
+            }
+            if way == Way::Ask
+                && let Some(why) = round_by_length(&read.file)
+            {
+                return (rows, Err(why));
             }
             if let Some(its) = through(&mut read).filter(|_| way == Way::Ask) {
                 return (rows, Err(is_it_round(&read.file, &its)));

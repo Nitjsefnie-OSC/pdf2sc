@@ -14,6 +14,8 @@ use crate::file::Kind;
 /// Nobody says whether the size is for all of them (#127). It is taken for them, and marked, when nothing speaks against it
 /// (lack.rs).
 pub const ONE_OF_MORE: &str = "a size at one of several equal rounds";
+/// Also what the importer asks with "Stop and tell me" where a length could be its size (over_round.rs).
+pub const BARE: &str = "a circle without a size";
 pub const ONLY_DASHED: &str = "a diameter or radius of a round that only dashed lines show";
 
 impl Solver<'_> {
@@ -49,7 +51,8 @@ impl Solver<'_> {
         let ends = slots(v);
         let mut open: Vec<Arc> = Vec::new();
         let mut out: Vec<Round> = Vec::new();
-        let mut found: Vec<(usize, Vec<P>)> = Vec::new();
+        // (size, the middles of its rounds, each with the number of its arcs)
+        let mut found: Vec<(usize, Vec<(P, usize)>)> = Vec::new();
         for a in &v.arcs {
             let fits = |g: &&(usize, usize)| {
                 let its = &v.arcs[g.0];
@@ -67,11 +70,17 @@ impl Solver<'_> {
             let own: Vec<(usize, usize)> = fits.iter().filter(|g| g.0 == a.id).copied().collect();
             let same = if own.is_empty() { fits } else { own };
             let Some(&(arc, size)) = same.first() else {
+                if let Some(round) = (!hidden).then(|| self.over_round(view, a)).flatten() {
+                    self.join_ends(view, &round);
+                    self.radii.push((view, round.clone()));
+                    out.push(round);
+                    continue;
+                }
                 if a.whole() && !hidden {
                     let at = format!("{}, {} in diameter", v.called(), measured(a.radius * 2.0));
                     return Err(Stop {
                         open: Some(Open::Bare { view, arc: *a }.into()),
-                        ..stop("a circle without a size", &at)
+                        ..stop(BARE, &at)
                     });
                 }
                 open.push(*a);
@@ -125,8 +134,10 @@ impl Solver<'_> {
                 found.push((size, Vec::new()));
                 found.len() - 1
             });
-            if found[i].1.iter().all(|p| dist(a.centre, *p) > 0.3) {
-                found[i].1.push(a.centre);
+            let spots = &mut found[i].1;
+            match spots.iter_mut().find(|p| dist(a.centre, p.0) <= 0.3) {
+                Some(spot) => spot.1 += 1,
+                None => spots.push((a.centre, 1)),
             }
             let by = if s.kind == Kind::Diameter { 0.5 } else { 1.0 };
             let round = Round {
@@ -147,7 +158,12 @@ impl Solver<'_> {
         for (size, spots) in found {
             let all = given.iter().filter(|g| like(g.1, size));
             let said: u32 = all.map(|g| self.sizes[g.1].count).sum();
-            if said as usize != spots.len() {
+            // Two slots around one middle, or the two ends of a disc with flats: 2X R can mean the two arcs of that circle. Only
+            // for a radius, and only when each middle has as many arcs: else a round that was not found is made up for by an arc.
+            let arcs: usize = spots.iter().map(|s| s.1).sum();
+            let even = spots.iter().all(|s| s.1 == spots[0].1);
+            let by_arcs = self.sizes[size].kind == Kind::Radius && even && said as usize == arcs;
+            if said as usize != spots.len() && !by_arcs {
                 let name = self.sizes[size].name();
                 let about = format!(
                     "{name}: {said} times, and {} in {}",

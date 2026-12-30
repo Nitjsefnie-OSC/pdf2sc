@@ -85,6 +85,7 @@ use pdf2sc_plugin::build::bites::AS_THE_EDGE;
 use pdf2sc_plugin::build::chamfer_note::TWO_SIZES;
 use pdf2sc_plugin::build::frame::of_the_sheet;
 use pdf2sc_plugin::build::num::{named, sizes_in};
+use pdf2sc_plugin::build::over_round::OVER_ROUND;
 use pdf2sc_plugin::build::page::Line;
 use pdf2sc_plugin::build::plan::{Which, plan_with};
 use pdf2sc_plugin::build::sides::READ;
@@ -247,9 +248,10 @@ pub fn ready(
         let text = |i: usize| file.dimensions[i].text.clone().unwrap_or_default();
         // A window is no hole, and goes through by the same rule (open_windows.rs).
         let is_taken = |t: &&String| {
+            let of_round = t.contains(ONE_MIDDLE) || t.ends_with(OVER_ROUND);
             let ends = [ONLY_END, AS_THE_EDGE, NO_SIGN];
             let by_its_end = ends.iter().any(|end| t.ends_with(end));
-            t.starts_with(HOLE) || by_its_end || t.contains(ONE_MIDDLE)
+            t.starts_with(HOLE) || by_its_end || of_round
         };
         for told in plan.assumed.iter().filter(is_taken) {
             let many = if told.ends_with(CAN_BE_DEEPER) { 2 } else { 1 };

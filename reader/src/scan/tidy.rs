@@ -4,7 +4,7 @@
 
 use super::arrows::Arrow;
 use super::fit::{Circle, cross, dot, minus};
-use super::lines::{Bow, Found, Stroke};
+use super::lines::{Bow, Found, Stroke, alike};
 use crate::shapes::{Point, distance};
 
 /// How far things may move, in pixels.
@@ -13,6 +13,8 @@ pub struct Slack {
     pub row: f64,
     /// Ends this near to a line or an arc are on it.
     pub end: f64,
+    /// The same for a tip that stands square on a line: its ink can smear over it.
+    pub tip: f64,
 }
 
 impl Slack {
@@ -20,6 +22,7 @@ impl Slack {
         Self {
             row: (0.045 * cap).max(1.0),
             end: 1.5 + 0.1 * cap,
+            tip: (0.25 * cap).max(1.5 + 0.1 * cap),
         }
     }
 }
@@ -63,7 +66,9 @@ pub fn levelled(found: &mut Found, slack: &Slack) {
         let long = s.long();
         for k in 0..2 {
             let off = (s.a[k] - s.b[k]).abs();
-            if off < (1.3 * slack.row).min(0.12 * long).max(0.004 * long) && off < 0.1 * long {
+            // Where a dash meets an edge its end is drawn to it.
+            let row = slack.row * if long < 20.0 * slack.row { 1.6 } else { 1.3 };
+            if off < row.min(0.12 * long).max(0.004 * long) && off < 0.1 * long {
                 let mean = s.middle()[k];
                 (s.a[k], s.b[k]) = (mean, mean);
                 break;
@@ -132,16 +137,21 @@ pub fn on_circle(c: &Circle, [a, b]: [Point; 2], p: Point) -> Option<Point> {
         .min_by(|q, r| distance(*q, p).total_cmp(&distance(*r, p)))
 }
 
-/// The ends of lines go to the lines that they touch.
+/// The ends of lines go to the lines that they touch. At a corner where a pen began and ended there is a notch, and both lines end short
+/// of the place where they cross.
 pub fn cornered(strokes: &mut [Stroke], slack: &Slack) {
-    let old: Vec<[Point; 2]> = strokes.iter().map(|s| [s.a, s.b]).collect();
+    let old: Vec<([Point; 2], Option<f64>)> =
+        strokes.iter().map(|s| ([s.a, s.b], s.weight)).collect();
     for (i, s) in strokes.iter_mut().enumerate() {
-        let mine = old[i];
+        let (mine, weight) = old[i];
         for (p, e) in [(mine[0], true), (mine[1], false)] {
             let near = old.iter().enumerate().filter(|(k, _)| *k != i);
-            let near = near.filter(|(_, l)| off(**l, p) < slack.end);
-            let met = near.filter_map(|(_, l)| crossing(mine, *l));
-            let met = met.filter(|q| distance(*q, p) < 1.6 * slack.end);
+            let met = near.filter_map(|(_, (l, its))| {
+                let q = crossing(mine, *l)?;
+                let is_near = |p: Point| distance(p, q) < 1.6 * slack.end;
+                let notch = || l.iter().any(|p| is_near(*p)) && alike(weight, *its);
+                (is_near(p) && (off(*l, p) < slack.end || notch())).then_some(q)
+            });
             let Some(q) = met.min_by(|q, r| distance(*q, p).total_cmp(&distance(*r, p))) else {
                 continue;
             };
@@ -202,9 +212,12 @@ pub fn tipped(arrows: &mut [Arrow], strokes: &[Stroke], slack: &Slack) {
         let mine = [line.a, line.b];
         let met = strokes
             .iter()
-            .filter(|s| off([s.a, s.b], a.tip) < slack.end)
+            .filter(|s| {
+                let square = dot(s.way(), a.way).abs() < 0.1;
+                off([s.a, s.b], a.tip) < if square { slack.tip } else { slack.end }
+            })
             .filter_map(|s| crossing(mine, [s.a, s.b]))
-            .filter(|q| distance(*q, a.tip) < 1.6 * slack.end)
+            .filter(|q| distance(*q, a.tip) < slack.tip.max(1.6 * slack.end))
             .min_by(|q, r| distance(*q, a.tip).total_cmp(&distance(*r, a.tip)));
         let way = line.way();
         let same = if dot(way, a.way) < 0.0 { -1.0 } else { 1.0 };

@@ -6,6 +6,7 @@
 use super::apart::apart;
 use super::lack::Open;
 use super::num::{Num, sizes_in};
+use super::over_round;
 use super::page::{Arc, P, View, dist, near, way_of};
 use super::sides::{place_on, runs};
 use super::slots::ends_at;
@@ -121,8 +122,8 @@ pub struct Solver<'a> {
     /// What the sheet says about a place without a size of its own, and why that is not clear (follows.rs): the axis and
     /// how far along it.
     pub doubts: Vec<(usize, f64, Stop)>,
-    /// What was taken for the slanted lengths (diagonal.rs).
-    pub slanted: Vec<String>,
+    /// What was taken for the slanted lengths (diagonal.rs), and for a round whose size is a length (over_round.rs).
+    pub taken: Vec<String>,
 }
 
 impl<'a> Solver<'a> {
@@ -135,7 +136,7 @@ impl<'a> Solver<'a> {
             hidden: Vec::new(),
             used: BTreeSet::new(),
             doubts: Vec::new(),
-            slanted: Vec::new(),
+            taken: Vec::new(),
         };
         for s in sizes {
             let (Kind::Length, &[p, q]) = (s.kind, s.points.as_slice()) else {
@@ -168,8 +169,15 @@ impl<'a> Solver<'a> {
         place_on(&self.views[view], k, value)
     }
 
-    /// The view that a length belongs to: both of its ends stand at a line or a middle of it, or else where a slot ends.
+    /// The view that a length belongs to: both of its ends stand at a line or a middle of it, or else where a slot ends, or else at
+    /// the outermost point of a round (over_round.rs).
     pub fn view_of(&self, p: P, q: P, k: usize) -> Option<usize> {
+        let found = self.view_at(p, q, k, false);
+        found.or_else(|| self.view_at(p, q, k, true))
+    }
+
+    /// `rounds`: only by the outermost points of rounds, else without them.
+    pub fn view_at(&self, p: P, q: P, k: usize, rounds: bool) -> Option<usize> {
         let has = |v: &View, value: f64| {
             let straight = |(a, b): &(P, P)| near(a[k], b[k], 0.05) && near(a[k], value, 0.4);
             let arc = |c: &Arc| near(c.centre[k], value, 0.4);
@@ -193,13 +201,16 @@ impl<'a> Solver<'a> {
             };
             (low - at).max(at - high).max(0.0)
         };
-        let nearest = |slots: bool| {
-            let there = |v: &View, at: f64| has(v, at) || slots && ends_at(v, k, at);
+        let nearest = |also: fn(&View, usize, f64) -> bool| {
+            let there = |v: &View, at: f64| has(v, at) || also(v, k, at);
             let fits = |i: &usize| [p, q].iter().all(|e| there(&self.views[*i], e[k]));
             let fits = (0..self.views.len()).filter(fits);
             fits.min_by(|a, b| away(&self.views[*a]).total_cmp(&away(&self.views[*b])))
         };
-        nearest(false).or_else(|| nearest(true))
+        if rounds {
+            return nearest(over_round::ends_at);
+        }
+        nearest(|_, _, _| false).or_else(|| nearest(ends_at))
     }
 
     /// The straight sides of a view that an arc runs into smoothly: along which way of the paper, and where.

@@ -1,0 +1,43 @@
+# Slices 10 and 10b of #301, the features and their depth (#317, #318): the crates slices/10-features and slices/10b-depth, alone.
+# The gate is their judge: each made-up sheet with the true answer of the slices before, whole and damaged on purpose, 3 seeds.
+# It ends with 1 when a part is wrong without a mark, when a doubt got lost, or when a sheet comes out otherwise than
+# slices/10b-depth/sheets/known.json says.
+# The crates are workspaces of their own until they have their first user. Then the steps go into ci.yml, and this file goes.
+# No required check: it starts only for a change of these files.
+name: Features slice
+on:
+  push:
+    branches: [main]
+    paths: ["slices/10-features/**", "slices/10b-depth/**", "sheet/**", "Cargo.toml", "tests/sheets/**", "tests/drawings/pen.py", ".github/workflows/features-slice.yml"]
+  pull_request:
+    paths: ["slices/10-features/**", "slices/10b-depth/**", "sheet/**", "Cargo.toml", "tests/sheets/**", "tests/drawings/pen.py", ".github/workflows/features-slice.yml"]
+permissions: {contents: read}
+jobs:
+  features-slice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt
+          rustup default 1.99.1
+      - name: Slice 10
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+        working-directory: slices/10-features
+      - name: Slice 10b
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --locked --release --example depth
+        working-directory: slices/10b-depth
+      - run: python3 slices/10-features/sheets/test_judge.py
+      - name: No whole sheet is wrong without a mark
+        run: python3 -I slices/10b-depth/sheets/score.py
+      - name: No damaged sheet is wrong without a mark
+        run: python3 -I slices/10b-depth/sheets/score.py --damage

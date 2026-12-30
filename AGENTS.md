@@ -42,7 +42,7 @@ The way from a drawing to a part is divided into thirteen slices, each with its 
 - **The tests and the score of the slice come first,** then the repair. The pull request shows the score before and after. Until the slice has a score of its own, it shows what there is: for slices 3 and 4 the table of [what a text means](tests/meaning/README.md), for the others the count of the [made-up sheets](tests/sheets/README.md), which judge the whole part.
 - **A slice does not use a later slice.** The uses that are still there are counted in `slices/ahead.txt`, and [scripts/ahead.py](scripts/ahead.py) is red in CI when one is added without a reason in its line, or when one went and the list was not brought up to date (`--write`). A new file gets its line in `slices/today.txt`: until then its uses are not counted.
 - **Never a wrong answer without a mark.** A doubt is handed on to the next slice, never dropped.
-- Take the rows of the slice in `HARM.md` first: the ways to write a size that give a wrong part in silence. That list is not in `main` yet ([#301](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8200235127)).
+- Take the rows of the slice in [HARM.md](docs/standards/HARM.md) first: the ways to write a size that give a wrong part in silence.
 - Counting on real drawings is a working rule of the maintainers and no duty of a contributor ([comment](https://github.com/mkinney/pdf2sc/pull/325#issuecomment-8203734598)): they count a change of what is read or built on private drawings before it goes in. Only the counts are named in public.
 - At most five pull requests are open at a time.
 

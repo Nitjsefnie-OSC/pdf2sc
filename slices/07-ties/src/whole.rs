@@ -40,6 +40,21 @@ pub struct Table<'a> {
     same: Vec<usize>,
 }
 
+/// The numbers of a note as a person reads them: row by row, and each row from the left.
+fn in_reading_order(note: &mut [usize], numbers: &[&Number]) {
+    let area = |n: usize| &numbers[n].area;
+    note.sort_by(|a, b| area(*a).top.total_cmp(&area(*b).top));
+    let mut from = 0;
+    while from < note.len() {
+        let first = area(note[from]);
+        let low = first.top + 0.5 * (first.bottom - first.top).abs().max(1.0);
+        let row = note[from..].iter().take_while(|n| area(**n).top < low);
+        let to = from + row.count().max(1);
+        note[from..to].sort_by(|a, b| area(*a).left.total_cmp(&area(*b).left));
+        from = to;
+    }
+}
+
 /// For each number the first one that says the same, itself or one before it. They say the same only when what hangs on them
 /// is the same too: their words and limits, and the other numbers of their notes, as a depth.
 fn the_same(numbers: &[&Number], notes: &[usize]) -> Vec<usize> {
@@ -53,8 +68,24 @@ fn the_same(numbers: &[&Number], notes: &[usize]) -> Vec<usize> {
     for (i, note) in notes.iter().enumerate() {
         of_note[*note].push(i);
     }
+    // Two equal numbers in one note have the same behind them only when the note says one thing several times over. This is
+    // after how many numbers it begins again.
+    let mut again: Vec<usize> = Vec::new();
+    for note in &mut of_note {
+        in_reading_order(note, numbers);
+        let long = note.len();
+        let is_again = |k: &usize| {
+            long.is_multiple_of(*k) && (*k..long).all(|i| all[note[i]] == all[note[i - k]])
+        };
+        again.push((1..long).find(is_again).unwrap_or(long.max(1)));
+    }
     // Each other number of the one note has one that says the same in the other note, in whichever order.
     let is_note = |i: usize, j: usize| {
+        if notes[i] == notes[j] {
+            let at = |n: usize| of_note[notes[i]].iter().position(|m| *m == n);
+            let apart = at(i).zip(at(j)).map(|(a, b)| a.abs_diff(b));
+            return apart.is_some_and(|k| k.is_multiple_of(again[notes[i]]));
+        }
         let (a, b) = (&of_note[notes[i]], &of_note[notes[j]]);
         let mut left: Vec<usize> = b.iter().copied().filter(|m| *m != j).collect();
         let mut others = a.iter().filter(|m| **m != i);

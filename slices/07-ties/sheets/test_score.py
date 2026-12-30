@@ -3,6 +3,8 @@
     python3 -I slices/07-ties/sheets/test_score.py
 """
 
+import contextlib
+import io
 import pathlib
 import sys
 import unittest
@@ -60,6 +62,12 @@ class Gate(unittest.TestCase):
     def test_a_wrong_size_a_lost_one_and_a_refused_sheet_are_faults(self):
         for some in (sheet("WRONG"), sheet("right", lost="WRONG"), sheet("right", refused="broken")):
             self.assertEqual(len(score.faults([some])), 1)
+
+    def test_a_sheet_that_is_left_out_does_not_stop_the_table(self):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            score.printed([sheet("right", lost="asked"), sheet(left_out=True)], "missing")
+        self.assertIn("the size that was taken away: asked 1\n", said.getvalue())
 
     def test_an_empty_score_is_no_pass(self):
         self.assertTrue(score.faults([]))

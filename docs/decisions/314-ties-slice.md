@@ -60,7 +60,7 @@ After that two checks that need no scale: the numbers of a **row** add up to the
 - All numbers of a sheet are taken in one unit. On a sheet that mixes mm and inches ([301-unit-kinds.md](301-unit-kinds.md)) the caller converts first; a number that was not converted does not fit its line and is marked.
 - A view that is broken, or not to scale, has numbers that are longer than their lines: right place, with a mark.
 - The unit, the projection and the kinds of a sheet (inch, mm, both, mixed) are not chosen here; the scale is points of the page for one unit of the numbers, whichever that is.
-- Two notes that stand close together can look like one. A depth or a thread whose row stands at another leader than its note is handed on with both places.
+- Two notes that stand close together can look like one. When lines to two places end at what looks like one note, its depths and threads are handed on with both places. Only a depth right behind a diameter that fits its round, in a row that no second leader touches, is not.
 - Angles that are not at a round or beside a diameter, half arrows on half views, sizes from a zero and letters with a table have no place yet: they are handed on without one, with a doubt.
 - A number that is lost where the slice sees no place is lost in silence: on the sheets of the point above, at a leader that ends at no round (the slice does not get the words that are no sizes, so it cannot tell it from a leader to a note), and where a size has no place yet. A dimension line and a round with an arrow that have no number are handed on.
 - A spot of dirt is taken for a dot only where a line ends or two lines cross; there it cannot be told from one.

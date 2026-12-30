@@ -11,6 +11,9 @@ use crate::stands::{Stand, is_level};
 use crate::whole::is_drawn;
 use pdf2sc_sheet::Sort;
 
+/// Two words of one row have a smaller gap than this, in letter heights.
+const WORDS: f64 = 0.75;
+
 /// For each number the note that it is in: level words in one row, or in rows under each other, are one note.
 pub fn notes(numbers: &[&Number]) -> Vec<usize> {
     let mut of: Vec<usize> = (0..numbers.len()).collect();
@@ -65,13 +68,19 @@ impl Beside<'_> {
     /// The drawn number that this one goes with: the one of its note that stands before it in its row, else the nearest one
     /// above it, else what comes after.
     fn mate(&self, n: usize, found: &[Found]) -> Option<usize> {
-        let mine = &self.numbers[n].area;
         let mates = (0..self.numbers.len()).filter(|m| {
             *m != n
                 && self.notes[*m] == self.notes[n]
                 && is_drawn(self.numbers[*m])
                 && found[*m].place.is_some()
         });
+        self.nearest(n, mates)
+    }
+
+    /// The one that this number is read after: the one before it in its row, else the nearest one above it, else what comes
+    /// after.
+    fn nearest(&self, n: usize, of: impl Iterator<Item = usize>) -> Option<usize> {
+        let mine = &self.numbers[n].area;
         let key = |m: &usize| {
             let o = &self.numbers[*m].area;
             let rank: f64 = if in_row(self.numbers[n], self.numbers[*m]) && o.left <= mine.left {
@@ -84,7 +93,7 @@ impl Beside<'_> {
             let far = (mine.top - o.top).abs() + (mine.left - o.left).abs();
             (rank, far, *m)
         };
-        mates.min_by(|a, b| {
+        of.min_by(|a, b| {
             let (x, y) = (key(a), key(b));
             x.0.total_cmp(&y.0)
                 .then(x.1.total_cmp(&y.1))
@@ -92,19 +101,20 @@ impl Beside<'_> {
         })
     }
 
-    /// How well the row of a number stands by itself at the marks of this place, and the best place with other marks.
-    fn of_row(&self, n: usize, place: usize) -> (f64, Option<Stand>) {
+    fn of_note(&self, n: usize) -> impl Iterator<Item = usize> + '_ {
+        (0..self.numbers.len()).filter(move |m| self.notes[*m] == self.notes[n])
+    }
+
+    /// How well the best of these numbers stands by itself at the marks of this place, and the best place with other marks.
+    fn marks(&self, of: impl Iterator<Item = usize>, place: usize) -> (f64, Option<Stand>) {
         let here = &self.places[place];
         let is_here = |s: &Stand| {
             let there = &self.places[s.place];
             let is_its_lead = here.lead.is_some() && there.lead == here.lead;
             s.place == place || is_its_lead || there.is_same(here)
         };
-        let mine = self.numbers[n];
-        let row = (0..self.numbers.len())
-            .filter(|m| self.notes[*m] == self.notes[n] && in_row(mine, self.numbers[*m]));
         let (mut at_it, mut other) = (0.0_f64, None::<Stand>);
-        for s in row.flat_map(|m| &self.own[m]) {
+        for s in of.flat_map(|m| &self.own[m]) {
             if is_here(s) {
                 at_it = at_it.max(s.stands);
             } else if other.is_none_or(|o| s.stands > o.stands) {
@@ -114,8 +124,33 @@ impl Beside<'_> {
         (at_it, other)
     }
 
-    /// With the number that it goes with. But when its own row stands at other marks, and those of its mate are not clearly
-    /// better, two notes can stand close together: the better one is taken, and both are handed on.
+    /// A depth or an angle right behind a drawn number that fits its place, with no wider gap than between two words: it is of
+    /// that number, whatever else stands near. A thread is not: it can begin a note of its own.
+    fn is_part_of(&self, n: usize, m: usize, found: &[Found]) -> bool {
+        let area = |i: usize| &self.numbers[i].area;
+        let from = area(m).left;
+        let is_behind = |i: &usize| {
+            let left = area(*i).left;
+            in_row(self.numbers[n], self.numbers[*i])
+                && (from..=area(n).left).contains(&left)
+                && *i != m
+        };
+        let mut row: Vec<usize> = self.of_note(n).filter(is_behind).collect();
+        row.sort_by(|a, b| area(*a).left.total_cmp(&area(*b).left));
+        let mut end = area(m).right;
+        let hangs = |i: usize| {
+            let is_near = area(i).left - end < WORDS * self.numbers[i].high_and_long().0;
+            end = area(i).right;
+            is_near && matches!(self.numbers[i].reading.sort, Sort::Depth | Sort::Angle)
+        };
+        in_row(self.numbers[n], self.numbers[m])
+            && row.last() == Some(&n)
+            && found[m].fits == Some(true)
+            && row.into_iter().all(hangs)
+    }
+
+    /// With the number that it goes with. But when lines to two places end at its note, two notes can stand close together.
+    /// Then the place of the row that it stands in, or is read after, is taken, and both are handed on.
     fn with_mate(&self, n: usize, m: usize, place: usize, found: &[Found]) -> Found {
         let with = Found {
             next: None,
@@ -124,16 +159,34 @@ impl Beside<'_> {
             line_says: None,
             ..found[m].clone()
         };
-        let (at_it, other) = self.of_row(n, place);
-        let Some(o) = other.filter(|o| o.stands >= STANDS && o.stands > at_it - CLEAR) else {
+        let stands = |s: &Stand| s.stands >= STANDS;
+        let of_row = |i: &usize| in_row(self.numbers[n], self.numbers[*i]);
+        let (mut at_it, other) = self.marks(self.of_note(n).filter(of_row), place);
+        let mut other = other.filter(|o| stands(o) && o.stands > at_it - CLEAR);
+        let mut any = None;
+        if other.is_none() {
+            // Its own row knows of no second place. Does its note?
+            any = self.marks(self.of_note(n), place).1.filter(stands);
+            if any.is_none() || self.is_part_of(n, m, found) {
+                return with;
+            }
+            if at_it < STANDS {
+                let marked = self.of_note(n).filter(|i| self.own[*i].iter().any(stands));
+                let near = self.nearest(n, marked);
+                (at_it, other) = self.marks(near.into_iter(), place);
+            }
+            other = other.filter(stands);
+        }
+        // A row farther off only tells that there is another place.
+        let is_better = other.is_some_and(|o| o.stands > at_it);
+        let Some(o) = other.or(any) else {
             return with;
         };
-        let is_better = o.stands > at_it;
         Found {
             place: Some(if is_better { o.place } else { place }),
             next: Some(if is_better { place } else { o.place }),
             stands: at_it.max(o.stands),
-            // Its note says one place and its row the other: that is never clear.
+            // Its note says one place, and its row or a row near it the other: that is never clear.
             margin: 0.0,
             only: false,
             ..with

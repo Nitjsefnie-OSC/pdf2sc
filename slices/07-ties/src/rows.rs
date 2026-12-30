@@ -7,6 +7,7 @@
 use crate::doubt::Doubt;
 use crate::drawn::Number;
 use crate::geometry::{cross, dot, minus, unit};
+use crate::looks::Looks;
 use crate::places::{Place, Way};
 use crate::scales::decimals;
 use crate::whole::is_drawn;
@@ -18,6 +19,8 @@ const SAME: f64 = 1.0;
 const NOISE: f64 = 1e-6;
 /// No more rows are tried for one size.
 const MOST_TRIES: usize = 2000;
+/// So many looks a pair of sizes that disagree costs: its two doubts are kept.
+const PAIR: usize = 1000;
 
 /// A tied size between two tips: its number, its direction, and from where to where it goes along it.
 struct Laid {
@@ -64,7 +67,7 @@ fn laid(numbers: &[&Number], places: &[Place], at: &[Option<usize>]) -> Vec<Laid
 }
 
 /// Walks from `at` to the end of `whole` over sizes that follow each other, and gives each row that gets there. False: the
-/// tries are used up, and there may be more rows.
+/// tries of the size or the looks of the sheet are used up, and there may be more rows.
 fn walk(
     all: &[Laid],
     whole: &Laid,
@@ -72,7 +75,11 @@ fn walk(
     row: &mut Vec<usize>,
     found: &mut Vec<Vec<usize>>,
     tries: &mut usize,
+    looks: &mut Looks,
 ) -> bool {
+    if looks.spend(all.len() + row.len()).is_none() {
+        return false;
+    }
     if (at - whole.high).abs() <= SAME {
         if row.len() >= 2 {
             found.push(row.clone());
@@ -94,7 +101,7 @@ fn walk(
         }
         *tries += 1;
         row.push(i);
-        let is_done = walk(all, whole, one.high, row, found, tries);
+        let is_done = walk(all, whole, one.high, row, found, tries, looks);
         row.pop();
         if !is_done {
             return false;
@@ -131,60 +138,164 @@ pub fn checked(
     in_line: &dyn Fn(usize, usize) -> bool,
 ) -> Vec<(usize, Doubt)> {
     let all = laid(numbers, places, at);
-    let mut out: Vec<(usize, Doubt)> = Vec::new();
+    let mut out: Vec<Vec<Doubt>> = vec![Vec::new(); numbers.len()];
+    // One limit for the whole sheet: a hostile one has thousands of sizes with thousands of rows under each.
+    let mut looks = Looks::new();
     for whole in &all {
-        let (mut found, mut tries) = (Vec::new(), 0);
-        let is_done = walk(
-            &all,
-            whole,
-            whole.low,
-            &mut Vec::new(),
-            &mut found,
-            &mut tries,
-        );
-        if !is_done {
-            out.push((whole.number, Doubt::RowNotChecked));
-        }
-        for row in found {
-            let sum: f64 = row.iter().map(|i| all[*i].value).sum();
-            let differs = (sum - whole.value).abs();
-            if differs <= NOISE * (row.len() + 1) as f64 {
-                continue;
-            }
-            let members: Vec<&Laid> = row.iter().map(|i| &all[*i]).collect();
-            let (doubt, only_whole) = match rounded(&members, differs) {
-                Some(decimals) => (Doubt::RowRounded { parts_say: sum }, decimals),
-                None => (Doubt::RowOff { parts_say: sum }, false),
-            };
-            let parts = members.iter().map(|m| m.number).filter(|_| !only_whole);
-            for n in parts.chain([whole.number]) {
-                if !out.contains(&(n, doubt.clone())) {
-                    out.push((n, doubt.clone()));
-                }
-            }
+        if add_up(&all, whole, &mut out, &mut looks).is_none() {
+            out[whole.number].push(Doubt::RowNotChecked);
         }
     }
     for (i, a) in all.iter().enumerate() {
-        for b in &all[i + 1..] {
-            let (Some(v), Some(w)) = (a.view, b.view) else {
-                continue;
-            };
-            let same_edges = (v == w || in_line(v, w))
-                && cross(a.way, b.way).abs() < 0.02
-                && (a.low - b.low).abs() <= SAME
-                && (a.high - b.high).abs() <= SAME;
-            if same_edges && (a.value - b.value).abs() > 2.0 * NOISE {
-                let doubt = |says: f64| {
-                    if v == w {
-                        Doubt::SameEdges { says }
-                    } else {
-                        Doubt::OtherView { says }
-                    }
-                };
-                out.push((a.number, doubt(b.value)));
-                out.push((b.number, doubt(a.value)));
+        if compare(a, &all[i + 1..], in_line, &mut out, &mut looks).is_none() {
+            // From here on nobody knows which of them agree.
+            for b in &all[i..] {
+                if !out[b.number].contains(&Doubt::RowNotChecked) {
+                    out[b.number].push(Doubt::RowNotChecked);
+                }
+            }
+            break;
+        }
+    }
+    let of_one = |(n, doubts): (usize, Vec<Doubt>)| doubts.into_iter().map(move |d| (n, d));
+    out.into_iter().enumerate().flat_map(of_one).collect()
+}
+
+/// The doubts of the rows under one size. None: not all of them were added up.
+fn add_up(all: &[Laid], whole: &Laid, out: &mut [Vec<Doubt>], looks: &mut Looks) -> Option<()> {
+    let (mut row, mut found, mut tries) = (Vec::new(), Vec::new(), 0);
+    let is_done = walk(
+        all, whole, whole.low, &mut row, &mut found, &mut tries, looks,
+    );
+    for row in found {
+        looks.spend(row.len())?;
+        let sum: f64 = row.iter().map(|i| all[*i].value).sum();
+        let differs = (sum - whole.value).abs();
+        if differs <= NOISE * (row.len() + 1) as f64 {
+            continue;
+        }
+        let members: Vec<&Laid> = row.iter().map(|i| &all[*i]).collect();
+        let (doubt, only_whole) = match rounded(&members, differs) {
+            Some(decimals) => (Doubt::RowRounded { parts_say: sum }, decimals),
+            None => (Doubt::RowOff { parts_say: sum }, false),
+        };
+        let parts = members.iter().map(|m| m.number).filter(|_| !only_whole);
+        for n in parts.chain([whole.number]) {
+            looks.spend(out[n].len())?;
+            if !out[n].contains(&doubt) {
+                out[n].push(doubt.clone());
             }
         }
     }
-    out
+    is_done.then_some(())
+}
+
+/// The doubts of one size and of those `after` it that are for the same two edges. None: not all of them were compared.
+fn compare(
+    a: &Laid,
+    after: &[Laid],
+    in_line: &dyn Fn(usize, usize) -> bool,
+    out: &mut [Vec<Doubt>],
+    looks: &mut Looks,
+) -> Option<()> {
+    looks.spend(after.len())?;
+    for b in after {
+        let (Some(v), Some(w)) = (a.view, b.view) else {
+            continue;
+        };
+        let same_edges = (v == w || in_line(v, w))
+            && cross(a.way, b.way).abs() < 0.02
+            && (a.low - b.low).abs() <= SAME
+            && (a.high - b.high).abs() <= SAME;
+        if same_edges && (a.value - b.value).abs() > 2.0 * NOISE {
+            looks.spend(PAIR)?;
+            let doubt = |says: f64| {
+                if v == w {
+                    Doubt::SameEdges { says }
+                } else {
+                    Doubt::OtherView { says }
+                }
+            };
+            out[a.number].push(doubt(b.value));
+            out[b.number].push(doubt(a.value));
+        }
+    }
+    Some(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pdf2sc_sheet::{Area, Holds, Reading, Span};
+
+    /// Each size from here to there on the page, with its value: what is checked, and how long it took.
+    fn timed(sizes: &[(f64, f64, f64)]) -> (Vec<(usize, Doubt)>, f64) {
+        let number = |value: f64| Number {
+            reading: Reading {
+                run: 0,
+                sort: Sort::Length,
+                text: format!("{value}"),
+                value: Some(value),
+                limits: None,
+                count: 1,
+                counted: false,
+                reference: false,
+                unit: None,
+                holds: Holds::Here,
+            },
+            area: Area::of([0.0; 4]),
+            turn: 0.0,
+        };
+        let place = |from: f64, to: f64| Place {
+            span: Span {
+                view: Some(0),
+                from: [from, 0.0],
+                to: [to, 0.0],
+                shows: Shows::Length,
+            },
+            tips: [[from, 0.0], [to, 0.0]],
+            way: Way::Inside,
+            arms: Vec::new(),
+            lead: None,
+            touched: true,
+        };
+        let numbers: Vec<Number> = sizes.iter().map(|s| number(s.2)).collect();
+        let places: Vec<Place> = sizes.iter().map(|s| place(s.0, s.1)).collect();
+        let at: Vec<Option<usize>> = (0..sizes.len()).map(Some).collect();
+        let start = std::time::Instant::now();
+        let numbers: Vec<&Number> = numbers.iter().collect();
+        let out = checked(&numbers, &places, &at, &|_, _| false);
+        (out, start.elapsed().as_secs_f64())
+    }
+
+    fn is_marked(out: &[(usize, Doubt)], size: usize) -> bool {
+        out.contains(&(size, Doubt::RowNotChecked))
+    }
+
+    #[test]
+    fn thousands_of_sizes_with_thousands_of_rows_take_no_minutes() {
+        // 11 steps, each given twice, and 4000 sizes over all of them: each of those has 2048 rows, and each try looks at
+        // every size of the sheet.
+        let step = |i: usize| (i as f64 * 30.0, i as f64 * 30.0 + 30.0, 15.0);
+        let mut sizes: Vec<(f64, f64, f64)> = (0..22).map(|i| step(i / 2)).collect();
+        sizes.resize(4022, (0.0, 330.0, 165.0));
+        let (out, took) = timed(&sizes);
+        assert!(took < 20.0, "{took} s");
+        assert!((22..4022).step_by(100).all(|n| is_marked(&out, n)));
+    }
+
+    #[test]
+    fn thousands_of_sizes_that_disagree_do_not_fill_the_memory() {
+        // Each two of them disagree: that would be 25 million doubts.
+        let sizes: Vec<(f64, f64, f64)> = (1..=5000).map(|i| (0.0, 330.0, f64::from(i))).collect();
+        let (out, took) = timed(&sizes);
+        assert!(
+            out.len() < 1_000_000 && took < 20.0,
+            "{}, {took} s",
+            out.len()
+        );
+        let mut marked: Vec<usize> = out.iter().map(|d| d.0).collect();
+        marked.dedup();
+        assert_eq!(marked.len(), 5000);
+    }
 }

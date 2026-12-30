@@ -20,10 +20,10 @@ One crate, `pdf2sc-ties`, holds three slices of [#301](https://github.com/mkinne
 
 - **Files:** `stands.rs` (where a number can stand), `notes.rs` (which numbers are one note, and where a depth, a thread or an angle goes), `assign.rs` (the assignment), `whole.rs` and `solve.rs` (the sheet, and the margin of each tie).
 - **Comes out:** a `Tied` for each number, with the other place when it fits two ways.
-- **Tests:** [tests/slice_7_ties.rs](tests/slice_7_ties.rs), and those in `assign.rs`.
+- **Tests:** [tests/slice_7_ties.rs](tests/slice_7_ties.rs), [tests/slice_7_notes.rs](tests/slice_7_notes.rs) (two notes close together, on every side), and those in `assign.rs`.
 - **Its number:** 5231 of 6632 sizes of the made-up sheets right and sure, 0 wrong without a mark.
 - **Two numbers may change places** only when all that hangs on them is the same: words, limits, and the other numbers of their notes.
-- **Two notes close together** can look like one. A depth or a thread whose own row stands at another leader than its note takes that one, with a mark and both places.
+- **Two notes close together** can look like one. When lines to two places end at such a note, a depth or a thread takes the place of the row that it stands in or is read after, with a mark and both places. Only a depth right behind a diameter that fits its round, in a row that no second leader touches, is sure there.
 - **An angle** has a place only at a round, or with a diameter. All others are asked.
 
 ## Slice 8, settle ([#315](https://github.com/mkinney/pdf2sc/issues/315))
@@ -34,5 +34,5 @@ One crate, `pdf2sc-ties`, holds three slices of [#301](https://github.com/mkinne
 - **Comes out:** for each view its scale, or none, with the others that fit as well.
 - **Tests:** [tests/slice_8_settle.rs](tests/slice_8_settle.rs), and those in `scales.rs`.
 - **Its number:** 1599 views of the made-up sheets right, 358 asked, 0 wrong.
-- **A row is added up**, however long. When there are too many ways to do it, the size over it says that it was not checked.
+- **A row is added up**, however long. When there are too many ways to do it, the size over it says that it was not checked. The rows and the pairs of a sheet share one limit.
 - **Two numbers for the same two edges** have a mark, in one view and in two that stand in line. Edges less than a point apart cannot be told from the same ones, so four right sizes of one chart have it too.

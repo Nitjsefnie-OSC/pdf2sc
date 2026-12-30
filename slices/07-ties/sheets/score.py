@@ -148,7 +148,7 @@ def printed(sheets, how):
     if scales:
         print("\nscale of each view:", ", ".join(f"{state} {scales[state]}" for state in judge.STATES))
     if how == "missing":
-        lost = collections.Counter(s["lost"] for s in sheets if s["lost"])
+        lost = collections.Counter(s["lost"] for s in sheets if s.get("lost"))
         print("the size that was taken away:", ", ".join(f"{k} {v}" for k, v in sorted(lost.items())))
     refused = [s for s in sheets if s["refused"]]
     if refused:

@@ -21,7 +21,8 @@ pub enum Doubt {
     OtherView { says: f64 },
     /// The same two edges, or two that lie less than a point beside them, have another number in the same view.
     SameEdges { says: f64 },
-    /// The rows under this size have too many ways to be added up: they were not checked to their end.
+    /// The rows under this size have too many ways to be added up, or the sheet has too many sizes to compare: this one was
+    /// not checked to the end.
     RowNotChecked,
     /// The limit of steps was used up before the second best was known.
     NotProven,
@@ -62,7 +63,7 @@ impl Doubt {
                 "This view gives {says:.4} too for these two edges, or for two very near to them. Check both."
             ),
             Self::RowNotChecked => {
-                "Too many sizes stand under this one to add them all up. Check that they agree.".into()
+                "Too many sizes stand near this one to add them up and compare them all. Check that they agree.".into()
             }
             Self::NotProven => {
                 "The drawing has too many sizes to be sure of this one. Check its place.".into()

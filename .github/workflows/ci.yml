@@ -237,7 +237,7 @@ jobs:
           python3 -I tests/doubts/make.py "$RUNNER_TEMP/doubt-styles" --styles
           node web/tests/sizes.mjs target/web-page target/release/examples/sizes "$RUNNER_TEMP/styles" "$RUNNER_TEMP/doubts" "$RUNNER_TEMP/doubt-styles"
       - name: The page gets the sizes that its reader before gave, on each page of all these drawings (#303)
-        run: node web/tests/same.mjs target/web-page tests target/web-page/example.pdf "$RUNNER_TEMP/styles" "$RUNNER_TEMP/doubts" "$RUNNER_TEMP/doubt-styles"
+        run: node web/tests/same.mjs target/web-page --list reader/tests/differences.json tests target/web-page/example.pdf "$RUNNER_TEMP/styles" "$RUNNER_TEMP/doubts" "$RUNNER_TEMP/doubt-styles"
   open:
     needs: changes
     if: needs.changes.outputs.text_only != 'true'

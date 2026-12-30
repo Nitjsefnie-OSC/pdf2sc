@@ -6,9 +6,11 @@
 use super::given::Turn;
 use super::heaps::Heap;
 use super::in_pieces::whole_sides;
-use super::page::{Line, P, TOUCH, dist};
+use super::over::other_lines;
+use super::page::{Arc, Group, Line, P, TOUCH, View, dist, outlines};
+use super::plate_side::hidden;
 use super::scale::on_part;
-use super::views::Chosen;
+use super::views::{Chosen, marks};
 use crate::file::{Dimension, File, Kind};
 
 /// Points: less is the rounding of a file, also of one that is exact.
@@ -151,11 +153,57 @@ fn each_point(file: &mut File, go: &dyn Fn(P) -> P) {
     }
 }
 
+/// How many lines, whole rounds and other rounds a view shows, and how many hidden ones of each.
+fn kinds(shape: &Heap, groups: &[Group]) -> [usize; 6] {
+    let of = |lines: &[Line], arcs: &[Arc]| {
+        let whole = arcs.iter().filter(|c| c.whole()).count();
+        [lines.len(), whole, arcs.len() - whole]
+    };
+    let (lines, arcs) = hidden(shape, groups);
+    let ([a, b, c], [d, e, f]) = (of(&shape.lines, &shape.arcs), of(&lines, &arcs));
+    [a, b, c, d, e, f]
+}
+
+/// How many lines and rounds of another width a view has that belong to no size (over.rs).
+fn told_of<'a>(chosen: &'a Chosen, file: &File) -> impl Fn(&Heap) -> usize + 'a {
+    let sizes = Turn::new(0.0).map(|turn| marks(file, &turn));
+    let sizes = sizes.unwrap_or_default();
+    move |shape| {
+        let view = View::new(shape.lines.clone(), &shape.arcs);
+        outlines(&chosen.groups, &sizes).map_or(0, |outline| {
+            let all = (chosen.groups.as_slice(), outline.width);
+            let (lines, arcs) = other_lines(all, &view, &sizes, &[], false);
+            lines.len() + arcs.len()
+        })
+    }
+}
+
+/// Whether each view of a sheet is there on the page that is `by` times as large, with the same lines, rounds and hidden ones in number
+/// and kind. One that is a mark on the sheet may be a view there. And no line is passed over there that the sheet has a row about.
+pub fn shows_the_same(file: &File, larger: &File, by: f64) -> bool {
+    let chosen = |file| Chosen::new(file, &Turn::new(0.0).ok()?).ok();
+    let (Some(one), Some(other)) = (chosen(file), chosen(larger)) else {
+        return false;
+    };
+    let (on_one, on_other) = (told_of(&one, file), told_of(&other, larger));
+    one.shapes.iter().all(|a| {
+        let is = |b: &Heap| {
+            let same = |k: usize| (a.bounds[k] * by - b.bounds[k]).abs() < EXACT * by;
+            (0..4).all(same)
+                && kinds(a, &one.groups) == kinds(b, &other.groups)
+                && on_one(a) <= on_other(b)
+        };
+        other.shapes.iter().any(is)
+    })
+}
+
 impl Small {
-    /// The same sheet on a larger page. Each number stays as it is, and so does the part: only what counts as one place is less.
-    pub fn larger(&self, file: &File) -> File {
+    /// The same sheet on a larger page. Each number stays as it is, and so does the part: only what counts as one place is less. What
+    /// each line is was settled at the size of the sheet (settled.rs). None when the views do not show the same there.
+    pub fn larger(&self, file: &File) -> Option<File> {
         let by = (CLEAR / self.least).clamp(2.0, MOST);
         let mut out = file.clone();
+        out.drawing.larger = Some(by);
         each_point(&mut out, &|p| [p[0] * by, p[1] * by]);
         for c in out
             .drawing
@@ -178,16 +226,21 @@ impl Small {
         }
         let page = &mut out.drawing.page;
         (page.width, page.height) = (page.width * by, page.height * by);
-        out
+        shows_the_same(file, &out, by).then_some(out)
+    }
+
+    /// The sides that are aslant: a small step is no line that is a little aslant.
+    fn slanted(&self) -> impl Iterator<Item = &(Line, [f64; 4])> {
+        let aslant = |(l, _): &&(Line, [f64; 4])| reach(l).into_iter().all(|by| by > EXACT);
+        self.sides.iter().filter(aslant)
     }
 
     /// The same sheet with each of these slanted sides straight: both ends at the place that lies further out in the view, and the
     /// edge that another view shows for it goes there too. A size of which that moves one end is no size of the part any more: its
-    /// text is handed back. None without a slanted side: a small step is no line that is a little aslant.
+    /// text is handed back. None without a slanted side.
     pub fn straight(&self, file: &File) -> Option<(File, Vec<String>)> {
         let mut moves: Vec<(usize, f64, f64)> = Vec::new();
-        let slanted = |(l, _): &&(Line, [f64; 4])| reach(l).into_iter().all(|by| by > EXACT);
-        for ((a, b), bounds) in self.sides.iter().filter(slanted) {
+        for ((a, b), bounds) in self.slanted() {
             for k in 0..2 {
                 let (low, high) = (a[k].min(b[k]), a[k].max(b[k]));
                 if is_small(high - low, *bounds) {
@@ -255,9 +308,22 @@ impl Small {
 
     /// Which sides these are, for a person: in which view, by its place on the sheet, and how far each goes aside.
     pub fn told(&self, file: &File) -> String {
+        self.in_words(file, self.sides.iter())
+    }
+
+    /// The same of the slanted ones alone, for who wants no guess. None when there is none.
+    pub fn asked(&self, file: &File) -> Option<String> {
+        Some(self.in_words(file, self.slanted())).filter(|t| !t.is_empty())
+    }
+
+    fn in_words<'a>(
+        &self,
+        file: &File,
+        sides: impl Iterator<Item = &'a (Line, [f64; 4])>,
+    ) -> String {
         let page = [0.0, 0.0, file.drawing.page.width, file.drawing.page.height];
         let mut all: Vec<String> = Vec::new();
-        for ((a, b), bounds) in &self.sides {
+        for ((a, b), bounds) in sides {
             let by = reach(&(*a, *b))
                 .into_iter()
                 .filter(|by| is_small(*by, *bounds));

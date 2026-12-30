@@ -6,7 +6,7 @@
 use crate::both_tests::common;
 use crate::part::Why;
 use crate::sizes::{Source, read};
-use crate::tried::{AT_FIRST, Answers, Tried, tried};
+use crate::tried::{AT_FIRST, Answers, Doubt, Tried, tried};
 use common::drawn::{leader, length, round};
 use common::text;
 use pdf2sc_reader::Drawing;
@@ -35,6 +35,11 @@ pub fn sheet(name: &str) -> Vec<u8> {
 
 /// As `open` of lib.rs does it, without SolidCraft.
 pub fn made(bytes: Vec<u8>) -> Result<Tried, Why> {
+    made_with(bytes, AT_FIRST)
+}
+
+/// The same with this choice of the form.
+pub fn made_with(bytes: Vec<u8>, doubt: Doubt) -> Result<Tried, Why> {
     let drawing = Drawing::open(bytes).map_err(|e| Why::new(e.to_string()))?;
     let (mut page, _) = drawing
         .read_upright(0)
@@ -50,7 +55,7 @@ pub fn made(bytes: Vec<u8>) -> Result<Tried, Why> {
     };
     let answers = Answers {
         thickness: None,
-        doubt: AT_FIRST,
+        doubt,
     };
     let read = read(&page, &sizes, &source, None, answers.doubt)?;
     tried(read, answers, &asides).1

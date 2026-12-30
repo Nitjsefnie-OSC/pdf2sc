@@ -18,8 +18,8 @@ const SIZES: usize = 20_000;
 struct Lines {
     number: usize,
     of: Vec<LineKind>,
-    /// Quarter turns: cosine and sine.
-    turn: [f64; 2],
+    /// Quarter turns: cosine and sine; and how many times as large as the sheet the page is.
+    turn: [f64; 3],
     groups: Vec<Group>,
 }
 
@@ -70,7 +70,7 @@ impl Drop for Open {
 }
 
 /// The lines by their kind (by_kind.rs), made by `make` only when these were not asked for before.
-pub fn groups(of: &[LineKind], turn: [f64; 2], make: impl FnOnce() -> Vec<Group>) -> Vec<Group> {
+pub fn groups(of: &[LineKind], turn: [f64; 3], make: impl FnOnce() -> Vec<Group>) -> Vec<Group> {
     let known = KNOWN.with_borrow(|known| {
         let mut all = known.as_ref()?.lines.iter();
         let its = all.find(|k| k.turn == turn && k.of == of)?;
@@ -110,6 +110,7 @@ fn without_lines(file: &File) -> File {
             _kind: d._kind.clone(),
             page: d.page.clone(),
             turn: d.turn,
+            larger: d.larger,
             unit: d.unit,
             unit_from: d.unit_from,
             general_tolerance: d.general_tolerance.clone(),
@@ -191,7 +192,7 @@ mod tests {
         let lines = lines(x);
         let turn = Turn::new(0.0).expect("straight");
         let make = || by_kind::by_kind(&lines, &turn);
-        let groups = groups(&lines, [turn.cos, turn.sin], make);
+        let groups = groups(&lines, [turn.cos, turn.sin, 1.0], make);
         assert_eq!(groups[0].lines[0].0, [x, 0.0]);
         work::done().grouped - before
     }

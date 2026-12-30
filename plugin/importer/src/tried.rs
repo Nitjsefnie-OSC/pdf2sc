@@ -18,6 +18,7 @@ use crate::texts::asks_for_more;
 use crate::thoughts::large;
 use crate::words::plain;
 use pdf2sc_plugin::answers::ONE_VIEW;
+use pdf2sc_plugin::build::lost::TOO_SMALL;
 use pdf2sc_plugin::build::small_sides::small as small_of;
 use pdf2sc_plugin::build::views::NO_LINE_UP;
 use pdf2sc_plugin::file::{File, Unit};
@@ -207,9 +208,9 @@ fn with_small_sides(read: &Read, go: &dyn Fn(Read) -> Went) -> Option<Went> {
         file,
         ..read.clone()
     };
-    let larger = go(with(small.larger(&read.file)));
-    if larger.1.is_ok() {
-        return Some(larger);
+    let larger = small.larger(&read.file).map(|file| go(with(file)));
+    if let Some(made) = larger.filter(|made| made.1.is_ok()) {
+        return Some(made);
     }
     let its = small.told(&read.file);
     let marked = |(rows, made): Went, gone: &[String]| {
@@ -229,10 +230,20 @@ fn with_small_sides(read: &Read, go: &dyn Fn(Read) -> Went) -> Option<Went> {
     }
     let again = small.straight(&read.file).map(|(file, gone)| {
         // What is still thin then is the whole view.
-        let thin = small_of(&file).map(|still| still.larger(&file));
+        let thin = small_of(&file).and_then(|still| still.larger(&file));
         marked(go(with(thin.unwrap_or(file))), &gone)
     });
     Some(again.filter(|a| a.1.is_ok()).unwrap_or(plain))
+}
+
+/// Why there is no part with a small slanted side when nothing may be guessed.
+fn small_side(its: &str) -> Why {
+    Why {
+        about: format!(
+            "A slanted side is {its}. With \"{BUILD}\" you get the part, and a row says what to look at."
+        ),
+        ..Why::new(TOO_SMALL)
+    }
 }
 
 /// The same from all shapes on the sheet. Last: why the views alone make no part, when it is a plate all the same.
@@ -246,7 +257,10 @@ fn by_all_shapes(
         (rows, read.and_then(|read| made(read, asides)))
     };
     if typed.doubt == Doubt::Stop {
+        // A side that would be lost is a question here, and no guess.
+        let lost = small_of(&read.file).and_then(|small| small.asked(&read.file));
         let (rows, made) = go(read, Way::Ask);
+        let made = made.and_then(|made| lost.map_or(Ok(made), |its| Err(small_side(&its))));
         return (rows, made, None);
     }
     let views = |read| go(read, Way::Views);

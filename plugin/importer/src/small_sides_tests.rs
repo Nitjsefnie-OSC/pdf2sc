@@ -3,13 +3,17 @@
 //! Provenance: original code.
 
 use crate::part::Why;
-use crate::plain_tests::made;
-use crate::tried::Tried;
+use crate::plain_tests::made_with;
+use crate::tried::{AT_FIRST, Doubt, Tried};
 
 fn bar(name: &str) -> Result<Tried, Why> {
+    chosen(name, AT_FIRST)
+}
+
+fn chosen(name: &str, doubt: Doubt) -> Result<Tried, Why> {
     let folder = env!("CARGO_MANIFEST_DIR");
     let path = format!("{folder}/../../tests/bars/sheets/{name}.pdf");
-    made(std::fs::read(path).expect("the drawing"))
+    made_with(std::fs::read(path).expect("the drawing"), doubt)
 }
 
 fn part(name: &str) -> Tried {
@@ -76,4 +80,34 @@ fn a_thin_bar_without_a_slanted_side_gets_no_word_about_one() {
         let is_quiet = its.straight.is_none() && its.measured == 0;
         assert!(is_quiet, "{name}: {its:?}");
     }
+}
+
+/// Its hidden lines are single strokes, and its corner is cut off by less than a point of the paper. On a larger sheet the gaps between the
+/// strokes were too wide for a hidden line, and the hole came out through. The other one has a round corner as well.
+#[test]
+fn a_hidden_floor_in_strokes_beside_a_small_side_stays_a_question() {
+    let why = bar("blind-1").err().expect("a question");
+    let says = why.about.contains("ends inside the part");
+    assert!(says, "{}: {}", why.rule, why.about);
+    let tried = part("through-3");
+    // The box less the round, the hole and the cut corner.
+    let (long, deep, high, r, wide, cut) = (145.0, 59.0, 76.0, 23.0, 15.0, 0.19);
+    let pi = std::f64::consts::PI;
+    let face = long * high - (1.0 - pi / 4.0) * r * r;
+    let volume = face * deep - cut * cut / 2.0 * long - pi * wide * wide / 4.0 * high;
+    let got = tried.built.solid.volume();
+    assert!((got / volume - 1.0).abs() < 1e-6, "{got}, {volume}");
+}
+
+/// Who wants no guess gets a question about the side, and no full square without a word.
+#[test]
+fn with_stop_a_small_slanted_side_is_a_question() {
+    for name in ["chamfer-0.6mm-1to2-lean", "chamfer-0.024in-1to2-lean"] {
+        let why = chosen(name, Doubt::Stop).err().expect("a question");
+        assert!(why.rule.contains("too small to be built"), "{}", why.rule);
+        assert!(why.about.contains("from its left end"), "{}", why.about);
+    }
+    let square = chosen("square-1mm-1to1-lean", Doubt::Stop);
+    let its = square.unwrap_or_else(|why| panic!("{}: {}", why.rule, why.about));
+    is_as_large("the square", &its, 70.0);
 }

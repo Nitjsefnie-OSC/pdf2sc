@@ -326,7 +326,7 @@ jobs:
         run: python3 -I tests/charts/whole/run.py target/pdf2sc-open
       - name: Sheets that were made to get a wrong part, 24 of 138, against the list of those that do (#301)
         run: python3 tests/hunt/run.py target/pdf2sc-open "$RUNNER_TEMP/hunt" --small
-      - run: python3 -I tests/bars/run.py target/pdf2sc-open "$RUNNER_TEMP/bars" --small # thin bars with small slanted sides (#78)
+      - run: for so in "--small" "--small --stop" "--floors 40"; do python3 -I tests/bars/run.py target/pdf2sc-open "$(mktemp -d)" $so || exit 1; done # small slanted sides (#78)
   # The same file on the other systems that people have (#130), with solidcraft-cli from its official release.
   systems:
     needs: pack

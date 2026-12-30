@@ -100,6 +100,7 @@ pub mod rounded;
 mod rounding;
 pub mod sane;
 pub mod scale;
+pub mod settled;
 pub mod sheet;
 mod side_drill;
 pub mod side_holes;

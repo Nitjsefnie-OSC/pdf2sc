@@ -1,0 +1,21 @@
+[package]
+name = "pdf2sc-measured"
+description = "Finds the sizes of a drawing from its lines alone: the factor at which most lengths are round at once"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "Apache-2.0"
+repository = "https://github.com/mkinney/pdf2sc"
+publish = false
+
+# One dependency: the crate of the seams (#301), for `Claim`, `Margin`, `Unit` and `Slice`. It has none itself. No other is
+# wanted: this crate is meant for the plugin, for the page as WebAssembly and for the command line.
+[dependencies]
+pdf2sc-sheet = { path = "../sheet" }
+
+# Nobody uses the crate yet (#143): it is a proposal, and the owner decides after the numbers. So it is a workspace of its own,
+# as `sheet` is, and the list of members in the Cargo.toml above stays as it is.
+[workspace]
+
+[profile.release]
+opt-level = 3

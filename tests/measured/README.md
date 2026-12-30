@@ -1,0 +1,60 @@
+# The trial "sizes from the lines" (#143)
+
+Can the sizes of a part be measured from its lines, when the sheet has no sizes or when a text is damaged? The finder is the crate [`measured`](../../measured); the proposal is [docs/decisions/143-measured.md](../../docs/decisions/143-measured.md). This folder makes the cases and judges the answers. The judge shares no code with the finder: it speaks with it through the command line tool only.
+
+```
+cargo build --release --manifest-path measured/Cargo.toml
+python3 -I tests/measured/make.py --seed 143 target/measured     # cases.txt, texts.txt, truth.json
+python3 -I tests/measured/judge.py target/measured               # target/measured/tables.md, and one line
+```
+
+The tables of seed 143 are in [RESULTS.md](RESULTS.md).
+
+## What a case is
+
+50 made-up parts ([parts.py](parts.py): turned, plates, brackets; 17 in mm, 11 in decimal inches, 9 in fractions, 4 not round, 4 converted from the other unit, 5 with two or three lengths) x 6 factors (as drawn, to fit the page 0.90 to 1.10, a paper step, two random ones 0.5 to 2, across and up apart) x 4 sheets (vector, scans of 300, 200 and 100 dots per inch) x 5 title blocks (scale and unit, scale only, unit only, none, a WRONG scale) = 6000 cases, all from one seed.
+
+A case begins where the lines are known: the places of the edges on the paper in mm, the circles, the frame and the page, with the error of the sheet. No PDF and no picture is made.
+
+## What is easier here than in life
+
+- The frames of 60 of 100 sheets have the margins that the finder knows. 15 of 100 have other margins and 25 have none.
+- An edge is off by a bell curve: 0.002 to 0.004 mm on a vector sheet, 0.05 to 0.12, 0.08 to 0.20 and 0.15 to 0.30 mm on the scans. The finder is told 0.01 mm and one dot.
+- A scan is not turned. A turn of one degree makes a length 0.015 in 100 shorter, which is far below the errors above; what a turn does to finding the edges belongs to the slices before this one.
+- Each edge is found and none is too many. No hatching, no centre line, no thread line is taken for an edge.
+- The texts are damaged by a simple rule of this folder (of 100 texts 0, 4, 8 and 18 on the four sheets: a digit taken for another, a lost point, a sign taken for a letter, a blot, a lost digit). The damage of pictures on the branch `issue-311-all-signs` was not used: it needs painted sheets and the reader of the page, and this trial has neither.
+
+## What counts
+
+- **Factor right**: the finder asked nothing, and its factor and its stretch are within 1 in 100 of the true ones.
+- **Asked**: the finder has a doubt. A person would get the question "Type one size that you know."
+- **WRONG AND SURE**: it asked nothing and the factor or the stretch is off by more than 1 in 100.
+
+## The numbers
+
+The rules were worked out on the seeds 143 and 7. The seeds 1 and 2 were run first when the rules stood; what they showed led to one more rule (a page as it was drawn needs round lengths too), so they are no longer fresh either.
+
+| seed | cases | right | asked | wrong and sure | of these with a true or silent title block | sizes right: text / lines / both |
+|--:|--:|--:|--:|--:|--:|--:|
+| 143 | 6000 | 6.5 % | 91.9 % | 96 | 0 | 92.5 % / 6.1 % / 94.8 % |
+| 7 | 6000 | 6.7 % | 91.7 % | 100 | 0 | 92.6 % / 6.3 % / 94.7 % |
+| 1 | 6000 | 6.4 % | 92.2 % | 81 | 1 | 92.6 % / 6.2 % / 94.7 % |
+| 2 | 6000 | 6.5 % | 91.9 % | 95 | 0 | 92.5 % / 6.4 % / 94.6 % |
+
+What they say:
+
+- **A title block that states a wrong scale is followed** on about 8 of 100 such sheets (96 of 1200): when the wrong scale leaves the numbers as round as the true one (80 for 40), no reader of lines can see it. Each such answer has the mark "measured, check this" and the row that names the scale it went by.
+- **With a true or silent title block: 1 wrong and sure in 19 200.** That sheet is a scan of 200 dots per inch that is 1.4 in 100 longer one way, with a frame of unusual margins that looks like a level one. It is not 0.
+- **Most sheets get the question.** Without a stated scale it is always asked: the double of each round length is round too. With a true scale, a unit and a usual frame the factor is found on 34 of 100 sheets as drawn, 33 printed to fit and 30 from another paper (seed 143).
+- **One typed size** settles 30 of 100 asked sheets, and is then wrong on 8 of 5514. The others stay asked, most because nothing shows whether the page is as high as it is wide: one size says how long the lines across are, not those up. A second size, the other way, is not built.
+- **Text and lines together** read more sizes right than the text alone (94.8 against 92.5 of 100) and leave 0.7 of 100 wrong without a mark, against 4.4. Another 0.8 of 100 are wrong with the mark "check this", and 3.7 are asked.
+
+## The files
+
+| file | what it does |
+|---|---|
+| [parts.py](parts.py) | the made-up parts |
+| [make.py](make.py) | the cases, the texts and the truth, from one seed |
+| [run.py](run.py) | gives the cases to the command line tool, four at a time, and reads its answers |
+| [judge.py](judge.py) | the tables of the factor, the lengths, the unit and the stretch |
+| [judge_text.py](judge_text.py) | text alone, lines alone, both |

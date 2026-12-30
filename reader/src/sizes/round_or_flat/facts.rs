@@ -10,6 +10,7 @@ use super::rows::{Part, Rows, alike, away, between, common, share};
 use super::words::Words;
 use crate::shapes::{Point, distance};
 use std::collections::HashSet;
+use std::f64::consts::PI;
 
 /// Of the 6.28 of a full circle.
 const WHOLE: f64 = 6.2;
@@ -152,6 +153,17 @@ fn has_other_width(s: &Sheet, b: &Body) -> bool {
     })
 }
 
+/// A round is drawn around the piece: it is a slot in the view of an end, whose centre line runs through it, or it stands in the
+/// circle of an enlarged detail. No round part is seen from its side there.
+fn is_in_a_round(s: &Sheet, b: &Body) -> bool {
+    s.circles.iter().any(|c| {
+        let centre = s.rows.local(c.centre);
+        let holds = |u: f64, v: f64| distance(centre, [u, v]) < c.radius + 1.0;
+        let all = b.u.iter().all(|u| b.v.iter().all(|v| holds(*u, *v)));
+        c.sweep > PI && !c.dash && (centre[0] - b.middle()).abs() < 1.0 && all
+    })
+}
+
 pub fn facts_of(s: &Sheet, b: &Body) -> Facts {
     let rows = s.rows;
     let (middle, long) = (b.middle(), b.long());
@@ -161,7 +173,7 @@ pub fn facts_of(s: &Sheet, b: &Body) -> Facts {
     let mut out = Facts {
         axis: axis.is_some(),
         word: s.words.round,
-        flat: s.words.flat,
+        flat: s.words.flat || is_in_a_round(s, b),
         lengthwise: along.is_some() && axis.is_none(),
         flat_end: has_flat_end(rows, b, axis),
         even: if b.inside.is_some() {

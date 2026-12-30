@@ -62,6 +62,13 @@ fn a_flat_part_keeps_its_length() {
     is_length(one(&view(&plate), "30"));
 }
 
+/// A slot in the round view of an end, on its centre line, and a piece in the circle of an enlarged detail.
+#[test]
+fn a_piece_within_a_round_keeps_its_length() {
+    let around = centre(130.0, 80.0, 240.0) + &round(130.0, 160.0, 65.0);
+    is_length(one(&view(&around), "30"));
+}
+
 /// The end of the part has two flat sides.
 #[test]
 fn a_square_end_keeps_the_length() {

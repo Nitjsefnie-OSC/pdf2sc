@@ -8,7 +8,7 @@ mod key;
 use key::Any;
 use pdf2sc_depth::{Depths, Doubt, depths};
 use pdf2sc_features::{Role, features};
-use pdf2sc_sheet::{Deep, lost, open};
+use pdf2sc_sheet::{Deep, What, lost, open};
 use serde_json::{Value, json};
 
 impl From<Doubt> for Any {
@@ -38,7 +38,7 @@ fn found(key: &Value) -> (Depths<Any>, usize) {
 }
 
 fn has(out: &Depths<Any>, feature: usize, doubt: &Doubt) -> bool {
-    let what = Any::from(doubt.clone());
+    let what = What::Doubt(Any::from(doubt.clone()));
     out.depths[feature].doubts().iter().any(|d| d.what == what)
 }
 
@@ -82,10 +82,9 @@ fn words_and_view_that_differ_leave_it_open() {
     let (out, gone) = found(&key);
     assert_eq!(gone, 0);
     assert_eq!(out.depths[1].value().depth.deep, None);
-    let differ = out.depths[1]
-        .doubts()
-        .iter()
-        .any(|d| matches!(&d.what, Any::Depth(what) if what.starts_with("WordsAndView")));
+    let differ = out.depths[1].doubts().iter().any(
+        |d| matches!(&d.what, What::Doubt(Any::Depth(what)) if what.starts_with("WordsAndView")),
+    );
     assert!(differ, "{:?}", out.depths[1].doubts());
 }
 
@@ -119,7 +118,7 @@ fn a_depth_is_no_surer_than_its_feature() {
     key["readings"][5]["doubts"] = json!([{"by": "letters", "what": "a 3 or an 8"}]);
     let (out, gone) = found(&key);
     assert_eq!(gone, 0);
-    let came = Any::Before("a 3 or an 8".into());
+    let came = What::Doubt(Any::Before("a 3 or an 8".into()));
     assert!(out.depths[0].doubts().iter().any(|d| d.what == came));
 }
 

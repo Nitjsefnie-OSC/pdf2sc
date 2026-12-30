@@ -7,7 +7,7 @@ mod key;
 
 use key::Any;
 use pdf2sc_features::{Doubt, Features, Mouth, Role, Shape, features};
-use pdf2sc_sheet::{Raised, lost, open};
+use pdf2sc_sheet::{Raised, What, lost, open};
 use serde_json::{Value, json};
 
 fn given(name: &str) -> Value {
@@ -27,7 +27,7 @@ fn all(found: &Features<Any>) -> Vec<&Raised<Any>> {
 fn has(found: &Features<Any>, doubt: &Doubt) -> bool {
     all(found)
         .iter()
-        .any(|d| d.what == Any::Features(doubt.clone()))
+        .any(|d| d.what == What::Doubt(Any::Features(doubt.clone())))
 }
 
 fn close(a: f64, b: f64) -> bool {
@@ -102,7 +102,7 @@ fn a_doubt_that_comes_in_goes_out_at_the_feature_that_was_made_of_it() {
     let owned = key::read(&key).expect("the key can be read");
     let out = features(&owned.sheet());
     assert!(lost(&open(&owned.sheet()), &open(&out), &[]).is_empty());
-    let came = Any::Before("a 3 or an 8".into());
+    let came = What::Doubt(Any::Before("a 3 or an 8".into()));
     assert!(out.features[0].doubts().iter().any(|d| d.what == came));
 }
 

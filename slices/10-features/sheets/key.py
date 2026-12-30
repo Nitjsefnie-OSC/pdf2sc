@@ -29,6 +29,8 @@ def spans_whole(labels, view, level):
     box = labels["views"][view]["box"]
     low, high = (box[0], box[2]) if level else (box[1], box[3])
     for size in labels["sizes"]:
+        if "lost" in size:
+            continue
         points = size.get("measures", {}).get("points")
         if size.get("view") == view and points and size.get("value") is not None and not size.get("letter"):
             ends = sorted(p[0 if level else 1] for p in points)
@@ -56,7 +58,7 @@ def body_of(labels, truth, part):
         if view["name"] == "detail" and view.get("of") in shows:
             for size in labels["sizes"]:
                 points = size.get("measures", {}).get("points")
-                if size.get("view") == n and points and size.get("value") is not None:
+                if size.get("view") == n and points and size.get("value") is not None and "lost" not in size:
                     level = abs(points[0][0] - points[1][0]) >= abs(points[0][1] - points[1][1])
                     axis_ = shows[view["of"]][0 if level else 1]
                     said[axis_] |= abs(size["value"] * (INCH if labels["unit"] == "inch" else 1) - box[axis_]) < 1e-6
@@ -83,9 +85,11 @@ def key(page, labels, truth, part):
     readings, spans, ties = [], [], []
     for n, size in enumerate(labels["sizes"]):
         letter = size.get("letter")
-        text = size["text"]
+        # A size that nobody can read on the paper has its place, and no number and no text.
+        gone = "lost" in size
+        text = "" if gone else size["text"]
         readings.append({
-            "run": n, "sort": SORTS.get(size["kind"], "other"), "text": text, "value": None if letter else size.get("value"),
+            "run": n, "sort": SORTS.get(size["kind"], "other"), "text": text, "value": None if letter or gone else size.get("value"),
             "count": size.get("count", 1), "counted": size.get("count", 1) > 1, "reference": bool(size.get("reference")),
             "unit": None, "holds": {"named": text} if letter else "here", "doubts": []})
         measures = size.get("measures") or {}

@@ -69,8 +69,9 @@ def tracing():
         hushed(s, before[3], *where, **how)
 
     def whole(s, x1, y1, x2, y2, width=0.35, dash=""):
-        # Dashes that are each a line of their own: the true answer of the slices before is the one line that they are.
-        if dash and s.look.get("strokes") and not getattr(s, "quiet", False):
+        # Dashes that are each a line of their own, and the many short pieces of a line that a person ruled: the true answer of the
+        # slices before is the one line that they are.
+        if (dash and s.look.get("strokes") or s.look.get("ruled")) and not getattr(s, "quiet", False):
             room(s)["lines"].append({"a": s.shown(x1, y1), "b": s.shown(x2, y2), "width": round(width, 2), "dash": kind(dash)})
             hushed(s, before[4], x1, y1, x2, y2, width, dash)
         else:
@@ -78,7 +79,7 @@ def tracing():
 
     def ring(s, x, y, r, width, dash="", *ends):
         start, end = ends or (0, 360)
-        if dash and s.look.get("strokes") and not getattr(s, "quiet", False):
+        if (dash and s.look.get("strokes") or s.look.get("ruled")) and not getattr(s, "quiet", False):
             room(s)["arcs"].append({"centre": s.shown(x, y), "radius": round(r * s.printed, 3), "from": -end, "sweep": end - start,
                                     "width": round(width, 2), "dash": kind(dash)})
             hushed(s, before[5], x, y, r, width, dash, *ends)
@@ -102,6 +103,10 @@ def traced(make, part, style, seed=0):
     """(the true page, the labels, the truth) of one sheet."""
     with tracing():
         s, truth = make.sheet(part, style, seed)
+    if s.look.get("lost"):
+        # aged.py takes one number away while it paints the picture of the sheet. Nothing is painted here: the seed says which.
+        may = [n for n in s.labels["sizes"] if n["kind"] != "depth"]
+        may[seed % len(may)]["lost"] = "not painted"
     return page_of(s), s.labels, truth
 
 

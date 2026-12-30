@@ -255,6 +255,11 @@ fn feature(draft: &mut Draft, role: Role, coords: &Coords, frame: &Frame) -> (Fe
         }
     });
     let seen: Vec<Seen> = seen.collect();
+    let unseen = draft.doubts.iter().filter_map(|d| match d {
+        Doubt::NoWalls { view } => Some(*view),
+        _ => None,
+    });
+    let unseen = unseen.collect();
     ids.extend(draft.seen.iter().flat_map(|s| s.ends));
     let mut from: Vec<usize> = ids
         .iter()
@@ -272,6 +277,7 @@ fn feature(draft: &mut Draft, role: Role, coords: &Coords, frame: &Frame) -> (Fe
         view: draft.view,
         said: draft.said.clone(),
         seen,
+        unseen,
         pattern: None,
         far_side: draft.rows.iter().any(|r| r.0.far_side),
         hidden: matches!(draft.kind, Kind::Round { hidden: true, .. }),

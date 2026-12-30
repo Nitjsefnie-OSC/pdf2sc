@@ -65,6 +65,8 @@ pub struct Feature {
     /// The readings of slice 4 that speak of it, by their numbers.
     pub said: Vec<usize>,
     pub seen: Vec<Seen>,
+    /// The views from the side that show hidden lines and no wall of this feature: they speak against one that goes through.
+    pub unseen: Vec<usize>,
     /// The pattern that it is one of.
     pub pattern: Option<usize>,
     /// Its note says FAR SIDE: it begins at the face that the view does not show.

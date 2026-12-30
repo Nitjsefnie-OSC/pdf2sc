@@ -1,7 +1,8 @@
 //! The rows of a note at a hole: each number is kept, and a word that is not known is said. Provenance: original code; the
-//! forms of the notes are those of docs/standards/RULES.md (branch issue-301-rules), rules 62, 72, 73, 79, 171, 174 and 183.
+//! forms of the notes are those of docs/standards/RULES.md, rules 62, 72, 73, 79, 171, 174 and 183.
 
 use pdf2sc_features::{Mouth, Row, rows};
+use pdf2sc_sheet::Unit;
 
 fn one(text: &str) -> Row {
     let all = rows(text);
@@ -85,8 +86,10 @@ fn the_far_side_and_a_circle_of_holes() {
 
 #[test]
 fn a_word_that_is_not_known_is_said() {
-    assert!(one("Ø6 REAM").unknown);
+    assert!(one("Ø6 HELICOIL").unknown);
     assert!(!one("Ø6 THRU").unknown);
+    // It says nothing about the shape of the hole (docs/decisions/301-plain-parts.md).
+    assert!(!one("Ø6 REAM THRU").unknown);
 }
 
 #[test]
@@ -103,4 +106,38 @@ fn a_text_of_any_kind_ends_without_a_panic() {
     ] {
         assert!(!rows(text).is_empty());
     }
+}
+
+#[test]
+fn a_depth_with_a_fraction_or_a_unit_of_its_own() {
+    let deep = |text: &str| {
+        let row = one(text);
+        (row.deep, row.deep_unit, row.blind)
+    };
+    assert_eq!(deep("Ø1/2 ↧ 3/8"), (Some(0.375), None, false));
+    assert_eq!(deep("Ø1/2 X 1 3/8 DEEP"), (Some(1.375), None, false));
+    assert_eq!(deep("Ø.5X.25 DEEP"), (Some(0.25), None, false));
+    assert_eq!(deep("Ø9 X 6 DEEP 2 PLACES"), (Some(6.0), None, false));
+    let (mm, inch) = (Some(Unit::Mm), Some(Unit::Inch));
+    assert_eq!(deep("Ø.500 X 6 MM DEEP"), (Some(6.0), mm, false));
+    assert_eq!(deep("Ø9 ↧ .25\""), (Some(0.25), inch, false));
+    // A word for a depth without its number: it ends in the part, and nobody knows where.
+    assert_eq!(deep("Ø9 DEEP"), (None, None, true));
+    let whole = one("Ø1/2\" THRU");
+    assert_eq!((whole.diameter, whole.diameter_unit), (Some(0.5), inch));
+}
+
+#[test]
+fn of_two_depths_in_one_row_the_deepest_counts_and_it_says_so() {
+    let row = one("Ø5 ↧16 ↧6");
+    assert_eq!((row.deep, row.unknown), (Some(16.0), true));
+}
+
+#[test]
+fn a_thread_with_a_fraction_keeps_its_size() {
+    let thread = one("1/4-20 UNC-2B THRU").thread.expect("a thread");
+    assert_eq!(
+        (thread.name.as_str(), thread.nominal),
+        ("0.25-20 UNC", Some(0.25))
+    );
 }

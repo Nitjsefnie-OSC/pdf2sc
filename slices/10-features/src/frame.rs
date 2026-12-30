@@ -2,7 +2,7 @@
 //! one point of it is. The first view that is in line with the most others is the front: x to the right, z up, y away. A part
 //! that stands another way is the same part.
 //! Provenance: original code. Where a view stands in first and in third angle: ISO 128 as told in rule 107 of
-//! docs/standards/RULES.md (branch issue-301-rules).
+//! docs/standards/RULES.md.
 
 use crate::doubt::Doubt;
 use pdf2sc_sheet::{Area, Body, Form, Point, Projection, Settled, Unit, Views};

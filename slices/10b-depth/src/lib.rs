@@ -57,7 +57,7 @@ pub fn depths<D: Clone + PartialEq + From<Doubt>>(
     };
     let mut out = Vec::new();
     for (n, feature) in all.iter().enumerate() {
-        let said = words(sheet, feature);
+        let said = words(sheet, &all, feature);
         let (reach, doubts, views) = one(frame, &all, n, &said);
         let mut claim = Claim::only(reach);
         // A depth is no surer than what it was reckoned from: the feature itself, its mouths, and the steps and rings that
@@ -240,6 +240,13 @@ fn decide(
     if let (Some(Shown::BeginsNowhere), Some(first)) = (view, each.first()) {
         return open(vec![Doubt::BeginsNowhere { view: first.0 }], true, false);
     }
+    doubts.extend(said.doubts.iter().cloned());
+    if said.differ {
+        doubts.push(Doubt::WordsDiffer);
+    }
+    if said.differ || said.open {
+        return open(doubts, false, true);
+    }
     let by_words = said.through || said.blind || said.deep.is_some();
     let mut word = said.deep;
     if let Role::Mouth { kind, of, angle } = &feature.role {
@@ -272,6 +279,19 @@ fn decide(
         by_words,
         doubts,
     };
+    // What the words alone give: as deep as they say, or through when that is the whole part, or open when it is more.
+    let by_word = |deep: f64, mut doubts: Vec<Doubt>| {
+        let same = near.min(0.01 * thick);
+        if deep > thick + same {
+            doubts.push(Doubt::DeeperThanPart);
+            open(doubts, false, true)
+        } else if deep >= thick - same {
+            doubts.push(Doubt::AsDeepAsPart);
+            taken(Deep::Through, near_side, false, true, doubts)
+        } else {
+            taken(Deep::To(deep), near_side, false, true, doubts)
+        }
+    };
     let seen_at = each.first().map_or(0, |e| e.0);
     match (word, said.through && !said.blind, view) {
         (
@@ -282,13 +302,20 @@ fn decide(
             }),
         ) if agree(deep, far) => taken(Deep::To(deep), high, true, true, doubts),
         (Some(deep), _, Some(Shown::Through)) if agree(deep, thick) => {
+            doubts.push(Doubt::AsDeepAsPart);
             taken(Deep::Through, near_side, true, true, doubts)
         }
         (Some(_), _, Some(_)) | (None, true, Some(Shown::Blind { .. })) => {
             doubts.push(Doubt::WordsAndView { view: seen_at });
             open(doubts, true, true)
         }
-        (Some(deep), _, None) => taken(Deep::To(deep), near_side, false, true, doubts),
+        (Some(deep), _, None) => {
+            // The note of a thread gives one depth, and the drill often goes deeper.
+            if matches!(&feature.role, Role::Tapped(t) if t.deep.is_none()) {
+                doubts.push(Doubt::ThreadDepthOnly);
+            }
+            by_word(deep, doubts)
+        }
         (None, true, shown) => taken(Deep::Through, near_side, shown.is_some(), true, doubts),
         (None, false, Some(Shown::Through)) if !said.blind => {
             taken(Deep::Through, near_side, true, false, doubts)
@@ -317,13 +344,7 @@ fn decide(
         // Only the thread has a depth: the hole is built as deep as the thread, and says so.
         (None, false, None) if thread.is_some() => {
             doubts.push(Doubt::ThreadDepthOnly);
-            taken(
-                Deep::To(thread.unwrap_or(0.0)),
-                near_side,
-                false,
-                true,
-                doubts,
-            )
+            by_word(thread.unwrap_or(0.0), doubts)
         }
         (None, false, Some(Shown::BeginsNowhere)) => open(doubts, true, by_words),
         (None, false, None) if said.blind => {
@@ -334,6 +355,10 @@ fn decide(
             open(doubts, false, false)
         }
         (None, false, None) => {
+            if let Some(against) = &said.against {
+                doubts.push(against.clone());
+                return open(doubts, false, false);
+            }
             doubts.push(Doubt::ThroughAssumed);
             taken(Deep::Through, near_side, false, false, doubts)
         }

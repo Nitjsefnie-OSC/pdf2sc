@@ -1,6 +1,6 @@
 //! What kind of thing each round is: a hole, the mouth of the hole inside it (counterbore, countersink, spotface), a tapped
 //! hole, a groove. The rows of one note are one hole: first the hole, then its mouths, each at the round of its size.
-//! Provenance: original code. Rule 171 of docs/standards/RULES.md (branch issue-301-rules): the rows of one hole note are one
+//! Provenance: original code. Rule 171 of docs/standards/RULES.md: the rows of one hole note are one
 //! hole.
 
 use crate::doubt::Doubt;
@@ -28,16 +28,16 @@ pub(crate) fn mouths(drafts: &mut [Draft]) {
         }
         drafts[i].rows.retain(|r| !moved.contains(r));
         for (row, unit, n) in moved {
-            let fits = |d: &Draft| match row.diameter {
-                Some(said) => (said * unit / 2.0 - d.radius).abs() <= 0.02 * d.radius + 0.05,
+            let fits = |d: &Draft| match row.wide(unit) {
+                Some(said) => (said / 2.0 - d.radius).abs() <= 0.02 * d.radius + 0.05,
                 None => d.rows.is_empty(),
             };
             let target = (0..drafts.len())
                 .find(|&j| j != i && around_same(&drafts[i], &drafts[j]) && fits(&drafts[j]));
             match target {
                 Some(j) => {
-                    if let (Some(d), None) = (row.diameter, drafts[j].size) {
-                        drafts[j].size = Some((d * unit, n));
+                    if let (Some(d), None) = (row.wide(unit), drafts[j].size) {
+                        drafts[j].size = Some((d, n));
                     }
                     drafts[j].said.push(n);
                     drafts[j].rows.insert(0, (row, unit, n));
@@ -103,7 +103,7 @@ pub(crate) fn roles(drafts: &mut [Draft]) -> Vec<Role> {
             ) => {
                 let mut thread = thread;
                 // A thread that is named M has its diameter and its pitch in mm, whatever the unit of the sheet is: a metric
-                // thread may stand on an inch sheet (rule 48 of docs/standards/RULES.md, branch issue-301-rules).
+                // thread may stand on an inch sheet (rule 48 of docs/standards/RULES.md).
                 let own = if thread.name.starts_with('M') {
                     1.0
                 } else {

@@ -3,7 +3,7 @@
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Doubt {
-    /// No word and no view says how deep it is: it goes through. Rule 28 of docs/standards/RULES.md (branch issue-301-rules).
+    /// No word and no view says how deep it is: it goes through. Rule 28 of docs/standards/RULES.md.
     ThroughAssumed,
     /// Only lines say where it ends, and no number: the depth is taken from the drawing.
     FromDrawing,
@@ -21,6 +21,22 @@ pub enum Doubt {
     ThreadDepthOnly,
     /// The walls that a view shows begin at no face of the part: open.
     BeginsNowhere { view: usize },
+    /// The hole goes by the depth of its words, which is that of the part: it goes through. A drawing hardly says a depth then
+    /// (docs/decisions/188-asked-in-solidcraft.md).
+    AsDeepAsPart,
+    /// The words say more than the part has there: one of the two numbers is wrong. Open.
+    DeeperThanPart,
+    /// The words themselves differ, or say a depth and THRU: open.
+    WordsDiffer,
+    /// The depth names no unit, and the note goes by the other one than the sheet. That of the sheet is taken.
+    DepthUnit { reading: usize },
+    /// As before, and the size before it has its own sign, so both units can be meant: open (docs/decisions/301-unit-kinds.md).
+    DepthUnitOpen { reading: usize },
+    /// No word gives a depth, and this view shows hidden lines and none of this feature: open
+    /// (docs/decisions/201-always-a-file.md, as the next one).
+    NotInView { view: usize },
+    /// No word at the feature gives a depth, and a text that is at no feature speaks of one: open.
+    DepthElsewhere { reading: usize },
     /// Where the feature is, the part has no material, or several pieces of it.
     NoMaterial,
 }

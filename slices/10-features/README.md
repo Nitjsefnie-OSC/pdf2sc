@@ -25,7 +25,7 @@ The score of slices 10 and 10b together is in [`../10b-depth/sheets/score.py`](.
 
 ## What the true input is
 
-A made-up sheet is drawn by `tests/sheets/make.py`, which knows the part. While it draws, `trace.py` takes down each line and round with its pen; the end of a size line is no line of the part, and dashes that are each a line of their own are the one line that they are, because the slices before would hand it on so. `key.py` makes the labels of the sheet into views, readings, spans and ties, and the box of the truth into the body. A length of the body that no size of the sheet says is open and has a doubt, as slice 9 would say it.
+A made-up sheet is drawn by `tests/sheets/make.py`, which knows the part. While it draws, `trace.py` takes down each line and round with its pen; the end of a size line is no line of the part, and dashes that are each a line of their own are the one line that they are, because the slices before would hand it on so. A line that is drawn by hand is the line that was meant. On a sheet with a size that nobody can read, one size has no number and no text. `key.py` makes the labels of the sheet into views, readings, spans and ties, and the box of the truth into the body. A length of the body that no size of the sheet says is open and has a doubt, as slice 9 would say it.
 
 ## What it cannot do
 

@@ -25,7 +25,7 @@ pub use doubt::Doubt;
 pub use drawn::{Arc, Dash, Drawn, Line, MOST};
 pub use feature::{Feature, Features, Left, Pattern, Rest, Role, Seen, Shape};
 pub use frame::{Frame, Look, NEAR};
-pub use words::{Mouth, Row, Thread, rows};
+pub use words::{Mouth, Row, Thread, mm_of, rows};
 
 use pdf2sc_sheet::{Body, Carries, Claim, Reading, Settled, Slice, Span, Tied, Views, lost, open};
 

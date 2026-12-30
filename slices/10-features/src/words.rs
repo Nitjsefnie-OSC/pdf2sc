@@ -2,8 +2,10 @@
 //! pitch, its depth and its drill, the far side, left-hand, a bolt circle. `sheet::Reading` has one value and no place for these,
 //! so they are read from its text here; they belong to slice 4 when the seam has fields for them. A word that is not known
 //! is said, never passed over: the feature gets a doubt.
-//! Provenance: original code. The forms of the notes are those of docs/standards/RULES.md (branch issue-301-rules): rules 62,
+//! Provenance: original code. The forms of the notes are those of docs/standards/RULES.md: rules 62,
 //! 72, 73, 79, 171, 174 and 183, and HARM.md 8, 10, 12 and 13.
+
+use pdf2sc_sheet::Unit;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mouth {
@@ -24,14 +26,18 @@ pub struct Thread {
     pub left_hand: bool,
 }
 
-/// One row of a note: the hole, or one of its mouths. All numbers are as they are written, in the unit of the note.
+/// One row of a note: the hole, or one of its mouths. All numbers are as they are written, in the unit of the note, but where a
+/// number has a sign of its own (`6 MM DEEP`, `.25" DEEP`): docs/decisions/301-unit-kinds.md.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Row {
     pub mouth: Option<Mouth>,
     pub diameter: Option<f64>,
+    pub diameter_unit: Option<Unit>,
     pub deep: Option<f64>,
+    pub deep_unit: Option<Unit>,
     pub through: bool,
-    /// DO NOT BREAK THRU, NOT THRU, BLIND: it ends in the part, whatever else the row says.
+    /// DO NOT BREAK THRU, NOT THRU, BLIND, or a word for a depth whose number is not there: it ends in the part, whatever else
+    /// the row says.
     pub blind: bool,
     /// The whole angle of a countersink, in degrees.
     pub angle: Option<f64>,
@@ -41,6 +47,30 @@ pub struct Row {
     pub circle: bool,
     /// A word of it is not known.
     pub unknown: bool,
+}
+
+pub fn mm_of(unit: Unit) -> f64 {
+    match unit {
+        Unit::Mm => 1.0,
+        Unit::Inch => 25.4,
+    }
+}
+
+impl Row {
+    /// The diameter in mm; `unit`: that of the note, for a number without a sign of its own.
+    pub(crate) fn wide(&self, unit: f64) -> Option<f64> {
+        self.diameter
+            .map(|d| d * self.diameter_unit.map_or(unit, mm_of))
+    }
+
+    /// Two depths in one row both start at the top face, and the deepest is the whole depth (rule 183). It says so.
+    fn goes(&mut self, value: f64, unit: Option<Unit>) {
+        let old = self.deep.map(|d| d * self.deep_unit.map_or(1.0, mm_of));
+        self.unknown |= old.is_some_and(|d| d != value * unit.map_or(1.0, mm_of));
+        if self.deep.is_none_or(|d| d < value) {
+            (self.deep, self.deep_unit) = (Some(value), unit);
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -79,7 +109,9 @@ fn tokens(text: &str) -> Vec<Token> {
             let from = i;
             while i < letters.len()
                 && (letters[i].is_alphabetic() && letters[i] != 'Ø'
-                    || matches!(letters[i], '\'' | '.'))
+                    || letters[i] == '\''
+                    // A point before a digit begins a number: `X.25 DEEP`.
+                    || letters[i] == '.' && !letters.get(i + 1).is_some_and(char::is_ascii_digit))
             {
                 i += 1;
             }
@@ -99,9 +131,9 @@ fn tokens(text: &str) -> Vec<Token> {
 }
 
 /// Words that count, place or limit, and say nothing about the shape of the hole.
-const QUIET: [&str; 22] = [
+const QUIET: [&str; 25] = [
     "X", "PLCS", "PLACES", "PL", "PLC", "HOLES", "HOLE", "TYP", "EQ", "SP", "EQUALLY", "SPACED",
-    "ON", "ALL", "REF", "NEAR", "RH", "DIA", "R", "MM", "IN", "INCH",
+    "ON", "ALL", "REF", "NEAR", "RH", "DIA", "R", "MM", "IN", "INCH", "DRILL", "REAM", "BORE",
 ];
 const SERIES: [&str; 6] = ["UNC", "UNF", "UNEF", "UNS", "UN", "NPT"];
 
@@ -116,6 +148,29 @@ fn word(all: &[Token], i: usize) -> Option<&str> {
     match all.get(i) {
         Some(Token::Word(w)) => Some(w),
         _ => None,
+    }
+}
+
+/// The number at `i`, also a fraction of an inch (`3/8`, `1 3/8`), with the sign of its unit, and what stands behind it.
+fn figure(all: &[Token], i: usize) -> Option<(f64, Option<Unit>, usize)> {
+    let part = |i: usize| {
+        let (top, low) = (number(all, i)?, number(all, i + 2)?);
+        let stroke = matches!(all.get(i + 1), Some(Token::Sign('/' | '⁄')));
+        let inch = [2.0, 4.0, 8.0, 16.0, 32.0, 64.0].contains(&low);
+        (stroke && inch && top < low && top.fract() == 0.0).then_some(top / low)
+    };
+    let first = number(all, i)?;
+    let (value, at) = match (part(i), part(i + 1)) {
+        (Some(n), _) => (n, i + 3),
+        (None, Some(n)) if first.fract() == 0.0 => (first + n, i + 4),
+        _ => (first, i + 1),
+    };
+    match (all.get(at), word(all, at)) {
+        (Some(Token::Sign('"' | '”' | '″')), _) | (_, Some("IN" | "INCH")) => {
+            Some((value, Some(Unit::Inch), at + 1))
+        }
+        (_, Some("MM")) => Some((value, Some(Unit::Mm), at + 1)),
+        _ => Some((value, None, at)),
     }
 }
 
@@ -182,28 +237,45 @@ pub fn rows(text: &str) -> Vec<Row> {
         }
         match &all[i] {
             Token::Sign('Ø') => {
-                row.diameter = number(&all, i + 1).or(row.diameter);
-                i += 1;
+                if let Some((value, unit, next)) = figure(&all, i + 1) {
+                    (row.diameter, row.diameter_unit) = (Some(value), unit);
+                    i = next;
+                    continue;
+                }
             }
-            Token::Sign('↧') => {
-                row.deep = number(&all, i + 1).or(row.deep);
-                i += 1;
-            }
+            Token::Sign('↧') => match figure(&all, i + 1) {
+                Some((value, unit, next)) => {
+                    row.goes(value, unit);
+                    i = next;
+                    continue;
+                }
+                None => row.blind |= row.deep.is_none(),
+            },
             Token::Sign('⌴') => mouth(&mut out, &mut row, Mouth::Counterbore),
             Token::Sign('⌵') => mouth(&mut out, &mut row, Mouth::Countersink),
             Token::Number(n) => match (all.get(i + 1), word(&all, i + 1), word(&all, i + 3)) {
                 (Some(Token::Sign('°')), _, _) => row.angle = Some(*n),
-                (_, Some("DEEP" | "DP" | "DEPTH"), _) => row.deep = Some(*n),
-                (Some(Token::Sign('-')), _, Some(series)) if SERIES.contains(&series) => {
-                    let name = format!("{n}-{} {series}", number(&all, i + 2).unwrap_or(0.0));
-                    row.thread = Some(Thread {
-                        name,
-                        nominal: Some(*n),
-                        ..Thread::default()
-                    });
-                    i += 3;
+                _ => {
+                    if let Some((value, unit, next)) = figure(&all, i) {
+                        if matches!(word(&all, next), Some("DEEP" | "DP" | "DEPTH")) {
+                            row.goes(value, unit);
+                            i = next + 1;
+                        } else if let (Some(Token::Sign('-')), Some(pitch), Some(series)) =
+                            (all.get(next), number(&all, next + 1), word(&all, next + 2))
+                            && SERIES.contains(&series)
+                        {
+                            row.thread = Some(Thread {
+                                name: format!("{value}-{pitch} {series}"),
+                                nominal: Some(value),
+                                ..Thread::default()
+                            });
+                            i = next + 3;
+                        } else {
+                            i = next;
+                        }
+                        continue;
+                    }
                 }
-                _ => {}
             },
             Token::Word(w) => match (w.as_str(), word(&all, i + 1)) {
                 ("CBORE" | "COUNTERBORE", _) => mouth(&mut out, &mut row, Mouth::Counterbore),
@@ -246,7 +318,14 @@ pub fn rows(text: &str) -> Vec<Row> {
                     row.circle = true;
                     i += usize::from(w == "BOLT");
                 }
-                ("DEEP" | "DP" | "DEPTH", _) => row.deep = number(&all, i + 1).or(row.deep),
+                ("DEEP" | "DP" | "DEPTH", _) => match figure(&all, i + 1) {
+                    Some((value, unit, next)) => {
+                        row.goes(value, unit);
+                        i = next;
+                        continue;
+                    }
+                    None => row.blind |= row.deep.is_none(),
+                },
                 (w, _) if QUIET.contains(&w) || SERIES.contains(&w) => {}
                 // A class of fit or of a thread: a letter or two with a digit, as H7 or 6H; the digit is a number of its own.
                 (w, _)

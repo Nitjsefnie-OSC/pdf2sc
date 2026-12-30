@@ -100,10 +100,12 @@ pub(crate) fn rest<D>(
     doubts.extend(ties.doubts.iter().cloned());
     let mut readings = ties.unused.clone();
     // A size between two places that no feature and no face of the body has: it placed nothing. So did a size with a value
-    // that came without a tie: a number of the sheet that is not in the part is never passed over in silence.
+    // that came without a tie: a number of the sheet that is not in the part is never passed over in silence. A size without
+    // both, which nobody could read, is named too; a text of another sort is not.
     for n in 0..sheet.readings.len() {
         let tied = sheet.ties.iter().any(|t| t.value().reading == n);
-        if !tied && sheet.readings[n].value().value.is_none() {
+        let reading = sheet.readings[n].value();
+        if !tied && reading.value.is_none() && reading.sort == pdf2sc_sheet::Sort::Other {
             continue;
         }
         let quiet = sheet.readings.get(n).is_none_or(|r| {

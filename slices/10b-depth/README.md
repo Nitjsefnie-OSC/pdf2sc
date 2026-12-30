@@ -13,18 +13,36 @@ Depth has two witnesses, and they are kept apart: the words at the feature, and 
 | are silent | shows it with a number at its end | taken |
 | are silent | shows it by lines only | taken from the drawing, marked |
 | say it | shows something else | open: a question |
-| are silent | is silent | through, marked (rule 28 of `docs/standards/RULES.md` on branch `issue-301-rules`) |
+| say more than the part has there | is silent | open |
+| say just as much as the part has there | is silent, or shows it through | through, marked |
+| say a depth and THRU, or two depths | | open |
+| are silent | is silent | through, marked ([201](../../docs/decisions/201-always-a-file.md#a-hole-that-only-the-view-of-its-end-shows)) |
+| are silent, and a text at no feature speaks of a depth | is silent | open |
+| are silent | has hidden lines, and none of this hole | open |
+
+"Open" is the answer of the slice: whether the part is then built with a mark or not is the choice of the person, for the first user of the crate.
+
+A depth goes by its own unit sign (`6 MM DEEP` on an inch sheet), else by the unit of the sheet; where the note has the other unit it is marked or open ([301](../../docs/decisions/301-unit-kinds.md)).
 
 A counterbore or a spotface without a depth, a countersink without an angle and a hole that ends in the part with no number are open. A depth is no surer than what it was reckoned from: it takes over the doubts of its feature, of its mouths, and of the steps and rings that took material away on its line.
 
 ## How it is tried
 
 ```
-cargo test                                     # the witnesses, each case of the table above
+cargo test                                     # the witnesses, and the settled rules (tests/settled.rs)
 cargo build --release --example depth          # then, from the root of the repository:
 python3 -I slices/10b-depth/sheets/score.py            # each made-up part in each style, with the true input
 python3 -I slices/10b-depth/sheets/score.py --damage   # the same with one size wrong, one gone, one view too many
 ```
+
+**The numbers**, each made-up part in each style with 3 seeds:
+
+| | right | right, marked | asked | wrong, marked | wrong without a mark |
+|---|--:|--:|--:|--:|--:|
+| 1035 whole sheets | 778 | 191 | 60 | 6 | **0** |
+| 6210 damaged ones | 45 | 3898 | 1357 | 910 | **0** |
+
+Not in it: the sheets with several parts. The hand-drawn, aged and photographed styles count as if the slices before had read each line where it was meant: what those slices would misread is not tried here. No real drawing was tried, because nothing makes the input of the slice from one yet.
 
 The score ends with 1 when a sheet is wrong without a mark, when a doubt of the input is in neither answer, or when a sheet comes out otherwise than `sheets/known.json` says. `--sheets` names the folder of another `make.py`, say that of a branch with more parts and styles.
 

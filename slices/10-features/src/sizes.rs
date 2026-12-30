@@ -2,7 +2,7 @@
 //! becomes its diameter, and a note keeps its rows. A count holds for the rounds that are drawn alike and have no size of their
 //! own; it has to be their number.
 //! Provenance: original code. One size at one of several like holes without a count is given to each and marked: rule 21 of
-//! docs/standards/RULES.md (branch issue-301-rules); that a count is checked against the drawn shapes: its rules 63 and 162.
+//! docs/standards/RULES.md; that a count is checked against the drawn shapes: its rules 63 and 162.
 
 use crate::Sheet;
 use crate::doubt::Doubt;
@@ -11,8 +11,8 @@ use crate::drawn::Drawn;
 use crate::frame::{Frame, Look, NEAR};
 use crate::nodes::{Coords, Id, Link};
 use crate::sort::Sorted;
-use crate::words::rows;
-use pdf2sc_sheet::{Holds, Point, Reading, Shows, Sort, Unit};
+use crate::words::{mm_of, rows};
+use pdf2sc_sheet::{Holds, Point, Reading, Shows, Sort};
 
 /// A circle of dashes of two lengths with a size: holes stand on it.
 #[derive(Clone, Copy, Debug)]
@@ -36,13 +36,6 @@ pub(crate) struct Ties {
     pub groups: Vec<(Vec<usize>, usize)>,
     /// The readings that are the size of the body itself.
     pub body: Vec<usize>,
-}
-
-fn mm_of(unit: Unit) -> f64 {
-    match unit {
-        Unit::Mm => 1.0,
-        Unit::Inch => 25.4,
-    }
 }
 
 fn pair(look: &Look, coords: &mut Coords, dim: usize, p: [f64; 2], q: [f64; 2]) -> (Id, Id) {

@@ -73,7 +73,8 @@ pub fn at_lines(
                 })
             };
             // One at the edge may stand as far from a free line of exactly its length as any other number does.
-            let at_edge = sheet.others[own[c.item].id] == Some(Why::Zone);
+            let why = sheet.others[own[c.item].id];
+            let at_edge = matches!(why, Some(Why::Zone | Why::Outside));
             let exact = |p: usize| {
                 at_edge
                     && free.contains(&p)

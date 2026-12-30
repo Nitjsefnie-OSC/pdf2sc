@@ -136,6 +136,7 @@ reader/src/lib.rs reader/src/linework.rs 1
 reader/src/page.rs reader/src/numbered.rs 2
 reader/src/page.rs reader/src/own_letters.rs 1
 reader/src/scan/sheet.rs reader/src/scan/text.rs 1
+reader/src/sizes/areas.rs reader/src/sizes/arrows.rs 1  # only hands the arrows on to blocks.rs, which asks them whether a rectangle is the frame of the sheet (#163)
 reader/src/sizes/areas.rs reader/src/sizes/said.rs 5  # the words for a scale, NOT TO SCALE and the name of a view tell which text is one; said.rs reads one text by itself
 reader/src/sizes/areas.rs reader/src/sizes/works.rs 1
 reader/src/sizes/asides.rs reader/src/sizes/said.rs 1
@@ -143,6 +144,10 @@ reader/src/sizes/assembly.rs reader/src/sizes/pairs.rs 1
 reader/src/sizes/bare.rs reader/src/sizes/assign.rs 2
 reader/src/sizes/bare.rs reader/src/sizes/join.rs 2
 reader/src/sizes/bits.rs reader/src/sizes/run.rs 1
+reader/src/sizes/blocks.rs reader/src/sizes/arrows.rs 1  # the outline of a large part looks like the frame of a sheet on a film: an arrow that reaches out of it tells them apart (#163)
+reader/src/sizes/blocks.rs reader/src/sizes/leaders.rs 1  # the same for a leader from the part to its words outside; the frame must be known before the texts are sorted (#163)
+reader/src/sizes/blocks.rs reader/src/sizes/reading.rs 1  # a text outside that reads as a size says that the rectangle is a part and no frame, else that size would be left out (#163)
+reader/src/sizes/blocks.rs reader/src/sizes/speaks.rs 1  # the same for a text outside that asks for a shape in words (#163)
 reader/src/sizes/brackets.rs reader/src/sizes/run.rs 3
 reader/src/sizes/callouts.rs reader/src/sizes/levels.rs 2
 reader/src/sizes/callouts.rs reader/src/sizes/reading.rs 3
@@ -167,6 +172,7 @@ reader/src/sizes/level.rs reader/src/sizes/budget.rs 2
 reader/src/sizes/level.rs reader/src/sizes/value.rs 1
 reader/src/sizes/limits.rs reader/src/sizes/levels.rs 6
 reader/src/sizes/lost.rs reader/src/sizes/join.rs 1
+reader/src/sizes/meaning.rs reader/src/sizes/arrows.rs 1  # a door for tests that goes through several slices: sheet_of of slice 3 now asks for the arrows (#163)
 reader/src/sizes/meaning.rs reader/src/sizes/hole_rows.rs 1
 reader/src/sizes/no_sizes.rs reader/src/sizes/likelier.rs 1
 reader/src/sizes/none.rs reader/src/sizes/join.rs 2
@@ -176,7 +182,7 @@ reader/src/sizes/notes.rs reader/src/sizes/join.rs 3
 reader/src/sizes/notes.rs reader/src/sizes/reading.rs 1
 reader/src/sizes/own_line.rs reader/src/sizes/run.rs 1
 reader/src/sizes/pictured.rs reader/src/sizes/said.rs 1
-reader/src/sizes/pictured.rs reader/src/sizes/scale.rs 3
+reader/src/sizes/pictured.rs reader/src/sizes/scale.rs 4  # Lines is new: whether the lengths of a picture agree on a scale is known only there, and each length says so when they do not (#163)
 reader/src/sizes/places.rs reader/src/sizes/scale.rs 1
 reader/src/sizes/reading.rs reader/src/sizes/kinds.rs 1
 reader/src/sizes/rings.rs reader/src/sizes/scale.rs 1

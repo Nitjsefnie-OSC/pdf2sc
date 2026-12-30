@@ -144,9 +144,11 @@ impl Report {
         self.asides = others;
         let all: Vec<Aside> = all;
         for a in all {
-            use Topic::{Comments, Hidden, Pictures, Plan, Scales};
-            let look = matches!(a.topic, Hidden | Scales | Plan | Comments)
-                || (a.topic == Pictures && self.small_pictures);
+            use Topic::{Comments, Crowded, Hidden, Pictures, Plan, Scales, Tables};
+            let look = matches!(
+                a.topic,
+                Comments | Crowded | Hidden | Plan | Scales | Tables
+            ) || (a.topic == Pictures && self.small_pictures);
             let severity = if look { LOOK } else { LEFT };
             let (code, more) = behind(a.topic);
             for row in of_topic(&a) {

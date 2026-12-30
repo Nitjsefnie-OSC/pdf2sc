@@ -3,6 +3,7 @@
 //! Provenance: original code; the size of the letters is that of `web/page/scan.js`, of this repository.
 
 use super::arrows::Arrow;
+use super::dots::Dot;
 use super::fit::{Circle, minus};
 use super::lines::Bow;
 use super::pens::{Drawn, Pens};
@@ -32,10 +33,16 @@ pub struct Trace {
     pub lines: Vec<Drawn>,
     pub bows: Vec<Bow>,
     pub arrows: Vec<Arrow>,
+    /// Small filled rounds on the lines: a dimension line can end in one.
+    pub dots: Vec<Dot>,
     pub said: Vec<Said>,
+    /// Those outside of the frame of a crowded sheet.
+    pub outside: Vec<Said>,
     pub pens: Pens,
     /// The boxes of shaded pictures of the part.
     pub shaded: Vec<[usize; 4]>,
+    /// So many short pieces of lines were left out, as the sheet has too many.
+    pub left: usize,
 }
 
 /// The part of a line that lies in a row of letters is a stroke of one: an underline does not go through them.
@@ -92,18 +99,27 @@ impl Trace {
             .iter()
             .map(|a| a.corners().into_iter().map(to).collect())
             .collect();
-        for s in &self.said {
-            page.texts.push(Text {
-                text: s.text.clone(),
-                at: to(s.at),
-                along: s.way.map(|n| n as f64),
-                width: s.long * q,
-                by_shape: Vec::new(),
-                height: s.cap * q / CAPITAL,
-                unsure: false,
-                parts: Vec::new(),
-            });
-        }
+        // A dot is a round of twelve corners, as a program draws it.
+        page.fills.extend(self.dots.iter().map(|d| {
+            let corner = |k: usize| {
+                let a = TAU * k as f64 / 12.0;
+                let (x, y) = (a.cos() * d.wide / 2.0, a.sin() * d.wide / 2.0);
+                to([d.centre[0] + x, d.centre[1] + y])
+            };
+            (0..12).map(corner).collect()
+        }));
+        let text = |s: &Said| Text {
+            text: s.text.clone(),
+            at: to(s.at),
+            along: s.way.map(|n| n as f64),
+            width: s.long * q,
+            by_shape: Vec::new(),
+            height: s.cap * q / CAPITAL,
+            unsure: false,
+            parts: Vec::new(),
+        };
+        page.texts.extend(self.said.iter().map(text));
+        page.outside = self.outside.iter().map(text).collect();
         let doubtful = self.said.iter().flat_map(|s| &s.unsure);
         page.scanned = Some(
             doubtful
@@ -119,6 +135,9 @@ impl Trace {
             [a[0], a[1], b[0], b[1]]
         }));
         page.images = self.shaded.len();
+        page.lines_left = self.left;
+        let weighed = self.arrows.iter().filter(|a| a.weighed);
+        page.faint_heads = weighed.map(|a| to(a.tip)).collect();
         page
     }
 }

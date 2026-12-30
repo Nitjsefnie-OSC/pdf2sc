@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { inTime } from "./in-time.mjs";
 
 const { readPage } = await import(pathToFileURL(resolve(process.argv[2], "read.js")).href);
 const EM = 10;
@@ -159,9 +160,6 @@ assert.equal(says(hole(["7BA TAP DRILL 2.1"]))[0][3], true, "a drill behind a th
 // Very many such words do not make the page slow.
 for (const [a, b] of [["DRILL", ".250"], ["3/8", "-16"]]) {
   const many = Array.from({ length: 2900 }, (_, i) => [text(a, 6 * (i % 100), 5 + 13 * Math.floor(i / 100), 4), text(b, 6 * (i % 100) + 2, 9 + 13 * Math.floor(i / 100), 4)]).flat();
-  const from = performance.now();
-  page({ texts: many });
-  const took = performance.now() - from;
-  assert.ok(took < 8000, `${a}: ${Math.round(took)} ms`);
+  inTime(`2900 times ${a} ${b}`, 8000, () => page({ texts: many }));
 }
 console.log("The words at holes and threads: all as they should be.");

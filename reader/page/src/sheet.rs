@@ -97,6 +97,7 @@ fn why(why: Why) -> &'static str {
         Why::Title => "title",
         Why::Table => "table",
         Why::Zone => "zone",
+        Why::Outside => "outside",
         Why::Frame => "frame",
         Why::Scale => "scale",
         Why::Letter => "letter",
@@ -210,6 +211,8 @@ pub fn lost(page: &Page, sizes: &Sizes, picture: bool) -> Vec<String> {
         | Topic::Hidden
         | Topic::Comments
         | Topic::Scales
+        | Topic::Crowded
+        | Topic::Tables
         | Topic::Drawn => true,
         Topic::Pictures => page.pictured > PICTURE && !picture,
         _ => false,

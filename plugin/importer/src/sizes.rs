@@ -14,7 +14,7 @@ pub use crate::opened::Source;
 use crate::pages::not_read;
 use crate::part::Why;
 use crate::several;
-use crate::sheet::{far, general, known, lines, title};
+use crate::sheet::{assumed, far, general, known, lines, title};
 use crate::unit::{self, Taken};
 use pdf2sc_plugin::build::in_line::set_in_line;
 use pdf2sc_plugin::build::not_to_scale::{only_it, without_it};
@@ -24,7 +24,7 @@ use pdf2sc_plugin::unit_named::Named;
 use pdf2sc_plugin::unusable::Unusable;
 use pdf2sc_plugin::{MAX_ROWS, short};
 use pdf2sc_reader::Page;
-use pdf2sc_reader::sizes::{About, Doubt, Kind, Note, Size, Sizes, State, Unit, sheet_facts};
+use pdf2sc_reader::sizes::{About, Doubt, Kind, Note, Size, Sizes, Unit, sheet_facts};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -265,23 +265,12 @@ pub fn read_in(
 ) -> Result<Read, Why> {
     let mut about = holes::about(sizes)?;
     let scale = &sizes.scale;
-    // When it fits the lines in the other unit, the unit is what is wrong, and that is said.
-    let plain = choice.map_or(scale, |c| &c.plain.scale);
-    if [scale, plain].iter().all(|s| s.state == State::Differ) {
-        let said = scale.said.as_deref().unwrap_or_default();
-        about.push([
-            format!("The scale {said} does not fit the lines: the sizes were used"),
-            "The scale in the title block is another one than that of the lines.".into(),
-        ]);
-    }
-    if let Some(which) = page.projection().filter(|_| page.projection_is_drawn()) {
-        about.push([
-            format!("Assumed: {which}-angle projection, from the symbol on the sheet"),
-            "No word on the sheet names it. If the symbol is wrong, the part is mirrored.".into(),
-        ]);
-    }
+    about.extend(assumed(page, sizes, choice));
     let mut guesses = Guesses {
-        of_the_sheet: !about.is_empty() || (taken.told.is_some() && !taken.is_said),
+        // A picture of which pieces were left out can lack a size, whatever its sizes say.
+        of_the_sheet: !about.is_empty()
+            || (taken.told.is_some() && !taken.is_said)
+            || page.lines_left > 0,
         unit_is_said: taken.is_said,
         several: several::guess(sizes),
         unit: taken.guess,

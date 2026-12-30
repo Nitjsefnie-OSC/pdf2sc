@@ -8,6 +8,7 @@ use super::letters::tidy;
 use super::pattern::patterns;
 use super::rows::is_month;
 use super::said::scale_of;
+use super::size_table::tables;
 use super::speaks::{shows_a_blank, speaks_of_shape};
 use super::unsaid::shown;
 use super::{Left, NoSizes, Sign, Sizes, Unit};
@@ -54,6 +55,10 @@ pub enum Topic {
     Pictorial,
     /// Numbers in circles that were taken as those of an inspection plan.
     Plan,
+    /// A picture with more pieces of lines than are followed: the shortest, and what lies outside of the frame, were left out.
+    Crowded,
+    /// A table of sizes: the drawing names its sizes by letters, and their numbers stand in the table.
+    Tables,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -93,7 +98,7 @@ fn list(all: &[[String; 2]], why: bool) -> Option<String> {
 }
 
 /// Texts without a reason.
-fn plain(all: Vec<String>) -> Vec<[String; 2]> {
+pub fn plain(all: Vec<String>) -> Vec<[String; 2]> {
     all.into_iter().map(|t| [t, String::new()]).collect()
 }
 
@@ -200,13 +205,15 @@ fn is_loose_in_title(sizes: &Sizes, text: &str) -> bool {
 
 fn left(sizes: &Sizes) -> [Option<Aside>; 5] {
     let of = |is: &dyn Fn(&Left) -> bool| -> Vec<&Left> {
-        let free = |l: &&Left| is(l) && !l.used && !is_idle(&l.text, l.why == Why::Title);
+        // Whether a sheet ends at that frame was found out by a rule: what it left out is named, whatever it is.
+        let idle = |l: &Left| l.why != Why::Outside && is_idle(&l.text, l.why == Why::Title);
+        let free = |l: &&Left| is(l) && !l.used && !idle(l);
         sizes.left.iter().filter(free).collect()
     };
     let letters = |t: &str| t.chars().count();
     let tolerances = of(&|l| l.why == Why::Tolerance);
     let notes = of(&|l| match l.why {
-        Why::Note | Why::Strange => true,
+        Why::Note | Why::Strange | Why::Outside => true,
         // 4 and B name a zone of the sheet. A longer text there is something else.
         Why::Zone => letters(l.text.trim()) > 2,
         Why::Scale => is_more_than_scale(&l.text),
@@ -271,7 +278,7 @@ fn left(sizes: &Sizes) -> [Option<Aside>; 5] {
 }
 
 /// What the file has besides its drawing.
-fn file(page: &Page, sizes: &Sizes) -> [Option<Aside>; 6] {
+fn file(page: &Page, sizes: &Sizes) -> [Option<Aside>; 7] {
     let some = |topic, n: usize, text: String| {
         let each = plain(vec![n.to_string()]);
         (n > 0).then_some(Aside { topic, text, each })
@@ -323,13 +330,29 @@ fn file(page: &Page, sizes: &Sizes) -> [Option<Aside>; 6] {
                 page.drawn_over
             ),
         ),
+        some(
+            Topic::Crowded,
+            page.lines_left,
+            format!(
+                "This picture is full of small pieces, such as dust, a rough margin or very small text, and not all were followed: {} were left out, the shortest and what lies outside of the frame of the sheet. Sizes can be missing: compare the sizes with the drawing.",
+                page.lines_left
+            ),
+        ),
     ]
 }
 
 /// The most important ones first.
 pub fn asides(page: &Page, sizes: &Sizes) -> Vec<Aside> {
     let [tolerances, notes, marks, works, block] = left(sizes);
-    let [drawn, unseen, hidden, comments, pictures, pictorial] = file(page, sizes);
+    let [
+        drawn,
+        unseen,
+        hidden,
+        comments,
+        pictures,
+        pictorial,
+        crowded,
+    ] = file(page, sizes);
     let scales = &sizes.scale.unsure;
     let several = (scales.len() > 1).then(|| named(scales)).flatten();
     let scales = several.map(|t| Aside {
@@ -349,8 +372,23 @@ pub fn asides(page: &Page, sizes: &Sizes) -> Vec<Aside> {
     });
     let (general, bare) = (general(sizes), no_number(sizes));
     let all = [
-        drawn, general, tolerances, bare, unseen, hidden, comments, scales, notes, marks, works,
-        block, pictures, pictorial, plan,
+        crowded,
+        drawn,
+        general,
+        tolerances,
+        bare,
+        tables(sizes),
+        unseen,
+        hidden,
+        comments,
+        scales,
+        notes,
+        marks,
+        works,
+        block,
+        pictures,
+        pictorial,
+        plan,
     ];
     all.into_iter().flatten().collect()
 }

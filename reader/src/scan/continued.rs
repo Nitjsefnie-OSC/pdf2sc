@@ -45,7 +45,7 @@ fn chain(b: &Bow, sign: f64, strokes: &[Stroke], same: bool, slip: f64, gap: f64
 /// Gives an arc the short straight pieces at its ends that lie on its circle: where a long side runs into it, its first piece can come
 /// out as those.
 pub fn completed(found: &mut Found, slip: f64) {
-    let Found { strokes, bows } = found;
+    let Found { strokes, bows, .. } = found;
     for b in bows.iter_mut().filter(|b| !b.is_whole()) {
         for sign in [1.0, -1.0] {
             let own = chain(b, sign, strokes, true, slip, slip);
@@ -73,7 +73,7 @@ fn taken(strokes: &mut Vec<Stroke>, own: &[Piece]) {
 
 /// Makes such pieces one arc, thin as they are. `edges`: all arcs, also those of the other tone.
 pub fn continued(found: &mut Found, edges: &[Bow], slip: f64, cap: f64) {
-    let Found { strokes, bows } = found;
+    let Found { strokes, bows, .. } = found;
     let is_long = |b: &&Bow| !b.is_whole() && b.sweep * b.circle.radius > cap;
     for b in edges.iter().filter(is_long) {
         for sign in [1.0, -1.0] {

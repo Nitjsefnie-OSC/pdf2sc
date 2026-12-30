@@ -66,6 +66,12 @@ pub struct Page {
     pub damaged: bool,
     /// The page is a picture that was read, and these signs of its texts are not sure. `None`: it is a page of a PDF.
     pub scanned: Option<Vec<crate::scan::Doubtful>>,
+    /// A picture with too many pieces of lines: so many short ones were left out.
+    pub lines_left: usize,
+    /// The texts of such a picture that lie outside of the frame of its sheet: no size is looked for in them.
+    pub outside: Vec<Text>,
+    /// The tips of arrow heads of a picture that only its grey shows: too slim, small or blurred for the ink alone.
+    pub faint_heads: Vec<Point>,
     pub(crate) too_much: bool,
     /// Smooth staircases (`stairs.rs`), and a width for a thin box. The importer does without (#303).
     pub(crate) fine: bool,

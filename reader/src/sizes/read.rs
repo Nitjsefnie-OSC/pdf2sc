@@ -15,7 +15,7 @@ use super::frames::{frames, joined};
 use super::general::general_of;
 use super::geometry::round;
 use super::kinds::{self, Kinds};
-use super::lost::{missed, only_words};
+use super::lost::{missed, only_words, outside};
 use super::named::Named;
 use super::note::note;
 use super::notes::in_lists;
@@ -246,7 +246,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     }
     said.close(unit, taken.is_both);
     (loose.iter()).for_each(|l: &(usize, super::Size)| sheet.others[l.0] = Some(Why::Note));
-    from_picture(&mut sizes, &mut notes, page);
+    from_picture(&mut sizes, &mut notes, page, lines.as_ref());
     count_circles(&mut sizes, &at, &drawn.circles);
     order(&mut sizes);
     let general = general_of(&runs, &sheet.others, &units, &sizes, &notes);
@@ -267,6 +267,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     let mut left: Vec<Left> = left.collect();
     left.extend(missed(&runs, &sheet.others, &items, &ground));
     left.extend(only_words(&items));
+    left.extend(outside(page));
     if ground.work.is_too_much() || budget.is_spent() {
         return Err(Refusal::Crowded);
     }

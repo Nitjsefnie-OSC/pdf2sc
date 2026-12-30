@@ -48,9 +48,9 @@ pub fn texts_of<'a>(page: &'a Page, known: &HashSet<usize>) -> Texts<'a> {
     let arrows = arrows_of(&ground);
     let unknown = unknown_beside(&ground, &arrows, &runs);
     let tips: Vec<_> = arrows.all.iter().map(|a| a.tip).collect();
-    let mut sheet = sheet_of(&ground, &runs, &tips);
+    let mut sheet = sheet_of(&ground, &runs, &arrows);
     set_aside(&runs, &mut sheet.others);
-    let boxed = |why: &Option<Why>| matches!(why, Some(Why::Table | Why::Zone));
+    let boxed = |why: &Option<Why>| matches!(why, Some(Why::Table | Why::Zone | Why::Outside));
     if sheet.others.iter().any(boxed) {
         none::keep_balloons(&mut sheet, &tips, &runs);
         none::no_cells(&pairs_of(&ground, &arrows, &runs).pairs, &mut sheet);

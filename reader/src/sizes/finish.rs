@@ -260,13 +260,24 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
     (size, round_at)
 }
 
-/// What is doubtful about the whole file is so about each size of it.
+/// Points: so near to a place of a size the tip of an arrow head is its own. Half the height of a capital.
+const AT_TIP: f64 = 3.3;
+
+/// Does this size end at an arrow head that was hard to see?
+fn at_faint_head(page: &Page, size: &Size) -> bool {
+    let near = |p: &Point| page.faint_heads.iter().any(|t| distance(*p, *t) < AT_TIP);
+    size.points.iter().any(near)
+}
+
+/// What is doubtful about the whole file is so about each size of it, and what is doubtful about its arrow heads.
 pub fn doubt_file(page: &Page, size: &mut Size) {
     let all = [
         (
             page.unsure > 0 && !size.points.is_empty(),
             Doubt::UnsureLines,
         ),
+        (page.lines_left > 0, Doubt::LinesLeft),
+        (at_faint_head(page, size), Doubt::FaintHead),
         (page.comments_left > 0, Doubt::MoreComments),
         (page.font_missing, Doubt::FontMissing),
     ];

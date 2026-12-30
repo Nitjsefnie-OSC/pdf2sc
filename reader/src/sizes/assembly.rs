@@ -224,7 +224,12 @@ fn listed(runs: &[Run]) -> usize {
 /// Parts that are called by name, each with another number.
 fn named(runs: &[Run], sheet: &Sheet) -> Option<Sign> {
     let (mut numbers, mut names, mut counted) = (BTreeSet::new(), Vec::new(), true);
-    let free = |i: &usize| !matches!(sheet.others[*i], Some(Why::Title | Why::Table | Why::Zone));
+    let free = |i: &usize| {
+        !matches!(
+            sheet.others[*i],
+            Some(Why::Title | Why::Table | Why::Zone | Why::Outside)
+        )
+    };
     for i in (0..runs.len()).filter(free) {
         let text = tidy(&runs[i].text);
         let Some(m) = NAMED.find(&text) else { continue };
@@ -301,7 +306,7 @@ pub fn signs_of(runs: &[Run], sheet: &Sheet, ground: &Ground, pairs: &[Pair]) ->
         let why = sheet.others[i];
         // In a title block, or a short name alone: PUMP ASSEMBLY, WELDMENT.
         let is_name = why == Some(Why::Title)
-            || (!matches!(why, Some(Why::Table | Why::Zone)) && !IN_NOTE.is(t));
+            || (!matches!(why, Some(Why::Table | Why::Zone | Why::Outside)) && !IN_NOTE.is(t));
         EXPLODED.is(t) || is_name && ASSEMBLY.is(t) && !GOES_INTO.is(t)
     });
     out.extend(title.map(Sign::Title));

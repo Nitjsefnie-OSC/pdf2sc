@@ -175,7 +175,10 @@ pub fn beside(items: &mut [Item], stray: &[bool], others: &mut [Option<Why>], te
         let r = &texts.runs[i];
         let why = others[i].filter(|w| !matches!(w, Why::Second | Why::Frame | Why::Work(_)));
         if let Some(why) = why.filter(|_| !texts.own.contains(&i)) {
-            let away = matches!(why, Why::Title | Why::Table | Why::Zone | Why::Scale);
+            let away = matches!(
+                why,
+                Why::Title | Why::Table | Why::Zone | Why::Outside | Why::Scale
+            );
             spots.push(spot(r, away, None));
             of.push(i);
         }

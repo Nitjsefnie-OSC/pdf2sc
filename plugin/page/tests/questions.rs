@@ -150,6 +150,44 @@ fn what_is_taken_for_a_round_part_is_asked() {
     }
 }
 
+/// The reader took the lengths as diameters itself (#301): the same question, before anything can be saved. The way from the PDF to it
+/// is tested in web/tests/no-sign.mjs.
+#[test]
+fn what_the_reader_took_as_a_diameter_is_asked_too() {
+    let mut file = with_signs(standing(AT, ABOVE), AT).file();
+    for d in file["dimensions"].as_array_mut().unwrap() {
+        d["confirmed"] = json!(false);
+    }
+    let last = file["dimensions"].as_array().map_or(0, Vec::len) - 1;
+    for i in [last - 1, last] {
+        let text = file["dimensions"][i]["text"].as_str().unwrap();
+        let text = format!("\u{d8}{text}");
+        file["dimensions"][i]["text"] = json!(text);
+    }
+    let ends = [
+        [[150.0, 140.0], [210.0, 140.0]],
+        [[162.0, 270.0], [198.0, 270.0]],
+    ];
+    let no_sign = json!({(last - 1).to_string(): ends[0], last.to_string(): ends[1]});
+    is(&said(&file, &json!({})), "can", "can");
+    let asks = said(&file, &json!({"no_sign": no_sign}));
+    is(&asks, "ask", "round");
+    let text = asks["text"].as_str().unwrap();
+    let says = "Is this one round part? The sizes 20, 12 have no sign for a diameter, and are taken as such.";
+    assert_eq!(text, says);
+    assert_eq!(asks["points"], json!(ends.concat()));
+    let answer = asks["choices"][0]["round"].clone();
+    let yes = json!({"no_sign": no_sign, "round": answer});
+    is(&said(&file, &yes), "can", "can");
+    // Who confirms one of them is not asked again after the yes, and one is still open before it.
+    file["dimensions"][last]["confirmed"] = json!(true);
+    is(&said(&file, &yes), "can", "can");
+    is(&said(&file, &json!({"no_sign": no_sign})), "ask", "round");
+    // Who has confirmed each of them has said it.
+    file["dimensions"][last - 1]["confirmed"] = json!(true);
+    is(&said(&file, &json!({"no_sign": no_sign})), "can", "can");
+}
+
 /// The same two sheets as in the importer's tests: both go by plugin/src/first.rs.
 #[test]
 fn a_plate_that_would_lose_something_is_not_asked_about_first() {

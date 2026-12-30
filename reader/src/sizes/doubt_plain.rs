@@ -61,6 +61,9 @@ impl Doubt {
                 "On the same line stands another place that is just as long, and it has no number. Look which one this number belongs to."
             }
             Self::NoSign => "The line leads to a circle, but no Ø or R stands before the number.",
+            Self::LengthOrDiameter => {
+                "No Ø stands before this number, but the part can be round here. Look whether it is a length or a diameter."
+            }
             Self::LetterN => {
                 "No circle shows that the letter n is the sign Ø here. Look whether that is meant."
             }

@@ -1,6 +1,6 @@
 // The questions that make a part when the sizes alone do not (#201), as a person new to CAD meets them, at 1440 and at 390: one flat
-// plate, all missing sizes in one list, one line that does not fit. The sheets are those of the importer's test (plugin/importer/ci/
-// asked.py). Usage: node web/tests/asked.mjs <built page> <folder> [chrome] [test]. Original code, no packages.
+// plate, all missing sizes in one list, one line that does not fit, one round part. The sheets are those of the importer's test
+// (plugin/importer/ci/asked.py) and of tests/round-or-flat. Usage: node web/tests/asked.mjs <built page> <folder> [chrome] [test]. Original code, no packages.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { fits, sleep, test } from "./hands.mjs";
 import { person, PHONE, root, settled, visible, WIDE } from "./part.mjs";
 
-async function opened(h, name, finger = false) {
-  const done = spawnSync("python3", ["-I", root("plugin/importer/ci/asked.py"), h.out], { encoding: "utf8" });
+async function opened(h, name, finger = false, sheets = "plugin/importer/ci/asked.py") {
+  const done = spawnSync("python3", ["-I", root(sheets), h.out], { encoding: "utf8" });
   assert.equal(done.status, 0, done.stderr);
   await h.choose(join(h.out, `${name}.pdf`));
   const p = person(h, finger);
@@ -157,6 +157,29 @@ async function line(h, finger) {
 }
 await test("a line that does not fit at 1440", WIDE, (h) => line(h, false));
 await test("a line that does not fit at 390", PHONE, (h) => line(h, true));
+
+// The reader took two numbers without a sign as diameters (#301). What it hands over and what the rules say to it: no-sign.mjs.
+async function round(h, finger) {
+  const { p, press, now } = await opened(h, "bushing-plain", finger, "tests/round-or-flat/make.py");
+  assert.match(now, /^Is this one round part\? The sizes \d+, \d+ have no sign for a diameter, and are taken as such\.$/);
+  assert.equal(await lit(h), 2, "both sizes");
+  const kinds = () => h.run(`(async () => (await import(document.querySelector('script[type="module"]').src.replace("app.js", "work.js"))).app.work.dimensions.map((d) => d.kind + " " + d.text).sort().join())()`);
+  assert.equal(await kinds(), "diameter \u00d824,diameter \u00d844,length 60");
+  await look(h, "1-question");
+  await press("No");
+  assert.notEqual(await settled(h, now), "can", "no part is made after a no");
+  assert.equal(await kinds(), "length 24,length 44,length 60");
+  await p.press("#make-back");
+  await h.until(`${h.id("make-question")}.checkVisibility() && ${h.id("make-question")}.textContent.startsWith("Is this one round part")`);
+  assert.equal(await kinds(), "diameter \u00d824,diameter \u00d844,length 60", "back takes the no away");
+  await press("Yes, one round part");
+  assert.equal(await settled(h, now), "can");
+  assert.equal(await h.text("make-said"), "The part: 60 x 44 x 44 mm");
+  assert.match(await h.text("make-sizes"), /not sure/i);
+  await look(h, "2-part");
+}
+await test("one round part at 1440", WIDE, (h) => round(h, false));
+await test("one round part at 390", PHONE, (h) => round(h, true));
 
 await test("not more than three questions in a row", WIDE, async (h) => {
   const p = person(h, false);

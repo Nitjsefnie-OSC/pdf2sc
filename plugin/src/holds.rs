@@ -31,11 +31,17 @@ pub enum Whole {
     /// Why the size gets none.
     #[serde(rename = "n")]
     None(String),
+    /// The drawing has one, and it is not clear whether it is for this size: why.
+    #[serde(rename = "o")]
+    Open(String),
 }
 
 impl Whole {
     /// `general tolerance ±0.005 in from .XXX of the drawing`, in the unit of the size.
     pub fn text(&self, unit: Unit) -> Option<String> {
+        if let Whole::Open(why) = self {
+            return Some(format!("general tolerance of the drawing not clear, {why}"));
+        }
         let Whole::Gives {
             tolerance,
             by,
@@ -207,17 +213,27 @@ fn by_rules(d: &Dimension, rules: &[Rule]) -> Result<(Tolerance, String), String
 /// What the general tolerance is for this size. None when there is nothing to say: no general one, no value, or a
 /// tolerance of its own, which always wins.
 pub fn whole(d: &Dimension, drawing: &Drawing) -> Option<Whole> {
-    let General {
-        from,
-        standard,
-        rules,
-        ..
-    } = drawing.general_tolerance.as_ref()?;
+    let open = drawing.general_open.as_ref();
+    let general = drawing.general_tolerance.as_ref();
+    if general.is_none() && open.is_none() {
+        return None;
+    }
     let (value, unit) = (d.value?, d.unit?);
     if d.kind == Kind::Note || d.tolerance.is_some() {
         return None;
     }
-    if let Some(why) = without(d) {
+    let without = without(d);
+    let Some(General {
+        from,
+        standard,
+        rules,
+        ..
+    }) = general
+    else {
+        let open = open.filter(|_| without.is_none());
+        return open.map(|why| Whole::Open(crate::short(why, 240)));
+    };
+    if let Some(why) = without {
         return Some(Whole::None(why.into()));
     }
     let found = match standard {

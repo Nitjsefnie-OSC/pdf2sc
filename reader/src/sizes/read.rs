@@ -258,7 +258,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     from_picture(&mut sizes, &mut notes, page, lines.as_ref());
     count_circles(&mut sizes, &at, &drawn.circles);
     order(&mut sizes);
-    let general = general_of(&runs, &sheet.others, &units, &sizes, &notes);
+    let general = general_of(&runs, &ground, &sheet.others, &units, &sizes, &notes);
     let title = title_of(&runs, &sheet, &ground);
     let used: HashSet<usize> = general.from.iter().chain(&title.from).copied().collect();
     let left = runs.iter().zip(&sheet.others).enumerate();

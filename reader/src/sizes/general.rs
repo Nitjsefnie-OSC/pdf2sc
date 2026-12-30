@@ -4,8 +4,9 @@
 use super::agree::{Common, agreed, is_nothing, together};
 use super::areas::Why;
 use super::gather::{Finder, LONE_X, NAMED, Said, TABLE, Used, is_strong, is_whole, short};
+use super::ground::Ground;
 use super::letters::tidy;
-use super::limited::Around;
+use super::limited::{Around, is_of_a_kind};
 use super::rows::Changes;
 use super::run::Run;
 use super::statement::{For, LONG, Rule, Statement, statement};
@@ -113,6 +114,7 @@ fn asked(questions: &[Question]) -> Vec<usize> {
 /// `sizes`, `notes`: what was read.
 pub fn general_of(
     runs: &[Run],
+    ground: &Ground,
     others: &[Option<Why>],
     units: &[Unit],
     sizes: &[Size],
@@ -230,6 +232,7 @@ pub fn general_of(
     let values = list.iter().chain(&besides).filter(|(_, s)| is_value(s));
     let around = Around {
         runs,
+        ground,
         texts: (0..runs.len())
             .filter(|i| !own.contains(i) && can(i) && is_short(i))
             .collect(),
@@ -242,6 +245,24 @@ pub fn general_of(
         let by = by.filter_map(|i| around.limit_of(i)).next();
         if let Some(by) = by.filter(|by| !limits.iter().any(|l| l.0 == *by)) {
             limits.push((by, u));
+        }
+    }
+    let beside = limits.len();
+    // HOLES ±0.1 says so wherever it stands.
+    let is_length =
+        |u: &&&Used| u.s.standard.is_some() || u.s.rules.iter().any(|r| r.of != For::Angles);
+    if let Some(u) = sure.iter().find(is_length) {
+        let asked = asked(&finder.questions);
+        let is_far = |(i, s): &&Said| {
+            is_value(s)
+                && is_of_a_kind(&runs[*i].text)
+                && !changes.has(runs, *i)
+                && !asked.contains(i)
+        };
+        for (i, _) in list.iter().filter(is_far) {
+            if !limits.iter().any(|l| l.0 == *i) {
+                limits.push((*i, u));
+            }
         }
     }
     let whole = together(sure.iter().map(|u| &u.s));
@@ -276,12 +297,13 @@ pub fn general_of(
             from: finder.whole(&sure, &out.text),
         });
     }
-    questions.extend(limits.iter().map(|(by, u)| {
+    questions.extend(limits.iter().enumerate().map(|(n, (by, u))| {
         let (one, other) = (finder.words_of(&[u]), tidy(&runs[*by].text));
+        let place = if n < beside { "beside it" } else { "elsewhere" };
         let mut from = finder.whole(&[*u], &one);
         from.extend(is_whole(&other).then_some(*by));
         Question {
-            text: format!("{}, and beside it {}", short(&one), short(&other)),
+            text: format!("{}, and {} {}", short(&one), place, short(&other)),
             why: Open::Limited,
             says: None,
             from,

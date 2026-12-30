@@ -24,3 +24,14 @@ TOLERANCES PER ISO 2768-c | standard ISO2768-c | sure | RULES 87
 ALLGEMEINTOLERANZEN ISO 2768-m | standard ISO2768-m | sure | RULES 87, on a German sheet
 ±0.1 ¦ 40 | tol ? | asked | shop use: a ± alone, far from each size: nothing says which sizes it is for
 UNLESS OTHERWISE SPECIFIED ¦ 40 | tol ? | asked | shop use: the sentence that begins a general tolerance, and no value: the rest of it is missing
+GENERAL TOLERANCES ±0.5 ¦ HOLES ±0.1 ¦ 40 | tol ? | asked | shop use: the holes have a value of their own, wherever it stands, so ±0.5 is not for all sizes
+GENERAL TOLERANCES ±0.5 // below PINS | tol ? | asked | shop use: a kind of feature right below the value says what it is for
+GENERAL TOLERANCES ±0.5 // below TURNED PARTS | tol ? | asked | shop use: a kind of part right below the value
+GENERAL TOLERANCES ±0.5 // below CENTER DISTANCES | tol ? | asked | shop use: a kind of size right below the value
+GENERAL TOLERANCES ±0.5 // below VIEW A | tol ? | asked | shop use: one view right below the value
+GENERAL TOLERANCES ±0.5 // below PART 2 | tol ? | asked | shop use: one part right below the value
+GENERAL TOLERANCES ISO 2768-m // above FLANGES | tol ? | asked | shop use: a heading over the standard
+ISO 2768-constructor | tol ? | asked | decision 56: the classes for lengths are f, m, c and v; a word that begins with c is none
+.XX ±.01 // below .XXX ±.005 // below BREAK SHARP EDGES | tol places2 .01 -.01 + tol places3 .005 -.005 | sure | shop use: an order about the edges limits nothing
+ISO 2768-mK // below MATERIAL: STEEL // below FINISH: ZINC PLATED | standard ISO2768-mK | sure | shop use: the next fields of the title block
+GENERAL TOLERANCES ±0.2 // below REMOVE ALL BURRS // below THIRD ANGLE PROJECTION | tol all .2 -.2 | sure | shop use: notes that every sheet has

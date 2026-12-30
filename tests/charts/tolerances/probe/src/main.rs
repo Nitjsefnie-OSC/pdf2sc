@@ -112,6 +112,7 @@ fn holds(page: &Page, sizes: &Sizes, size: &Size) -> Result<Value, Box<dyn Error
             json!({"from": "note", "upper": tolerance.upper, "lower": tolerance.lower, "by": by})
         }
         Some(Whole::None(why)) => json!({"from": "none", "why": why}),
+        Some(Whole::Open(why)) => json!({"from": "open", "why": why}),
         None => json!({"from": "none"}),
     })
 }

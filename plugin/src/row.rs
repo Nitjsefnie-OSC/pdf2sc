@@ -323,6 +323,9 @@ pub fn row(kept: &Kept, size: &Size, design: &[Parameter], gone: &[&Parameter]) 
     }
     match (&size.general, size.unit) {
         (Some(Whole::None(why)), _) => remarks.push(format!("No general tolerance: {why}.")),
+        (Some(Whole::Open(why)), _) => remarks.push(format!(
+            "The general tolerance of the drawing is not clear, {why}."
+        )),
         (Some(general), Some(unit)) => {
             let text = general.text(unit).unwrap_or_default();
             remarks.push(format!("It has the {text}."));

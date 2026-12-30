@@ -1,10 +1,11 @@
 //! The door to the reader: the texts of a row are put on an empty sheet, and for each fact of the row the reader's answer is
-//! brought into one plain form. Where the reader has no function for a question, the smallest one that there is is asked;
-//! docs/sheet-facts.md lists these.
+//! brought into one plain form. What is known about the whole sheet comes from one function, `sheet_facts`; the thickness, a
+//! count and which sizes there are have none, and the smallest function that there is is asked: docs/sheet-facts.md.
 //! Provenance: original code.
 
-use crate::row::{Fact, Place, Row, Unit, number};
-use pdf2sc_reader::sizes::{self, Doubt, For, Meaning, Says, Size, Why, are_several, meaning};
+use crate::row::{Fact as Fact_, Place, Row, Unit, number};
+use pdf2sc_reader::sizes::{self, Doubt, Fact, For, GeneralSaid, Meaning, ScaleSaid, SheetFacts};
+use pdf2sc_reader::sizes::{Size, Sure, meaning, sheet_facts};
 use pdf2sc_reader::{Page, Refusal, Text};
 
 /// The sheet, the height of the letters, the width of one, and the way from one row to the next, in points.
@@ -15,8 +16,8 @@ const ROW: f64 = 14.0;
 
 pub struct Read {
     pub meaning: Meaning,
-    says: Says,
-    projection: Option<&'static str>,
+    /// What the one function of the reader says about the sheet.
+    facts: SheetFacts,
 }
 
 /// What the reader says to one fact.
@@ -91,8 +92,7 @@ pub fn read(row: &Row) -> Result<Read, Refusal> {
     // No unit is given: the sheet has to say it.
     let meaning = meaning(texts, None)?;
     Ok(Read {
-        says: page.unit_signs(&meaning.sizes).says(),
-        projection: page.projection(),
+        facts: sheet_facts(&page, &meaning.sizes),
         meaning,
     })
 }
@@ -140,90 +140,64 @@ fn shown(sizes: &[(&Size, bool)]) -> String {
     }
 }
 
+/// A fact of `sheet_facts` in the form of the judge. `same`: is its value the one that the row wants?
+fn of_fact<T>(fact: &Fact<T>, same: impl Fn(&T) -> bool, said: String) -> Answer {
+    let said = format!("{said}: {} {:?}", fact.why, fact.by);
+    let got = match (&fact.value, fact.sure) {
+        (Some(v), Sure::Sure) if same(v) => Got::Same(true),
+        (Some(v), _) if same(v) => Got::Same(false),
+        (Some(_), sure) => Got::Other(sure == Sure::Sure),
+        (None, Sure::Unsaid) => Got::Nothing,
+        (None, _) => Got::Asked,
+    };
+    answer(got, said)
+}
+
 fn unit(read: &Read, want: Option<Unit>) -> Answer {
-    let s = &read.meaning.sizes;
+    let fact = &read.facts.unit;
     let ours = |u: sizes::Unit| match u {
         sizes::Unit::Mm => Unit::Mm,
         sizes::Unit::Inch => Unit::Inch,
     };
-    let (seen, sure, said) = match (s.foreign, s.unit, read.says) {
-        (Some(foreign), ..) => {
-            return answer(Got::Asked, format!("a unit that is not read: {foreign}"));
-        }
-        // Sizes in both units, and no word for one of them: the reader hands on that it chose. That is its mark.
-        (None, Some(u), _) if s.both.is_some() => (
-            u,
-            false,
-            format!("{u}, chosen of two units at each size, and handed on as a choice"),
-        ),
-        (None, Some(u), _) => (u, true, format!("{u}, named by the sheet ({:?})", s.by)),
-        (None, None, _) if s.units.len() > 1 => {
-            return answer(Got::Asked, "it names more than one unit");
-        }
-        (None, None, Says::Likely(u)) => (u, false, format!("{u}, likely by its signs, to check")),
-        (None, None, Says::Written(u)) => (
-            u,
-            false,
-            format!("{u}, a guess by how the numbers are written"),
-        ),
-        (None, None, Says::Differ) => {
-            return answer(Got::Asked, "its signs for mm and inches do not agree");
-        }
-        (None, None, Says::TooFew) => return answer(Got::Asked, "too few signs for a unit"),
+    let said = fact.value.map_or("no unit".to_string(), |v| {
+        format!("{} ({:?})", v.unit, v.kind)
+    });
+    of_fact(fact, |v| want == Some(ours(v.unit)), said)
+}
+
+fn scale(read: &Read, want: &Fact_) -> Answer {
+    let fact = &read.facts.scale;
+    let said = match fact.value {
+        Some(ScaleSaid::Ratio([paper, part])) => format!("{paper}:{part}"),
+        Some(ScaleSaid::NotToScale) => "not to scale".into(),
+        None => "no scale".into(),
     };
-    match want == Some(ours(seen)) {
-        true => answer(Got::Same(sure), said),
-        false => answer(Got::Other(sure), said),
-    }
+    let views: Vec<String> = read.facts.views.iter().flat_map(|v| v.by.clone()).collect();
+    let said = format!("{said}, at single views {views:?}");
+    let is_same = |v: &ScaleSaid| match (v, want) {
+        (ScaleSaid::Ratio([paper, part]), Fact_::Scale(Some([a, b]))) => same(paper * b, part * a),
+        (ScaleSaid::NotToScale, Fact_::NoScale) => true,
+        _ => false,
+    };
+    of_fact(fact, is_same, said)
 }
 
-fn scale(read: &Read, want: &Fact) -> Answer {
-    let s = &read.meaning.sizes;
-    let sc = &s.scale;
-    let is_named = s.left.iter().any(|l| l.why == Why::Scale);
-    let sure = sc.unsure.is_empty();
-    let open = sc.said.is_some() || !sure;
-    match (sc.ratio, want) {
-        (Some([paper, part]), _) => {
-            let said = format!("{paper}:{part}{}", if sure { "" } else { ", not sure" });
-            let is_same = matches!(want, Fact::Scale(Some([a, b])) if same(paper * b, part * a));
-            answer(
-                if is_same {
-                    Got::Same(sure)
-                } else {
-                    Got::Other(sure)
-                },
-                said,
-            )
-        }
-        (None, Fact::NoScale) if is_named && !open => answer(
-            Got::Same(true),
-            "no scale is taken, and a text is known to speak of the scale",
-        ),
-        (None, _) if open => answer(
-            Got::Asked,
-            format!(
-                "no scale is taken: said {:?}, not sure {:?}",
-                sc.said, sc.unsure
-            ),
-        ),
-        (None, _) => answer(Got::Nothing, "nothing about a scale"),
-    }
-}
-
+/// No word and no symbol: the views have to be tried both ways (RULES 109), which is a question that texts cannot answer.
 fn projection(read: &Read, want: Option<&str>) -> Answer {
-    match read.projection {
-        Some(way) if want == Some(way) => answer(Got::Same(true), way),
-        Some(way) => answer(Got::Other(true), way),
-        None => answer(Got::Asked, "no projection is named, or both"),
+    let fact = &read.facts.projection;
+    let said = fact.value.map_or("no projection", |v| v.name());
+    let out = of_fact(fact, |v| want == Some(v.name()), said.into());
+    match out.got {
+        Got::Nothing => answer(Got::Asked, out.read),
+        _ => out,
     }
 }
 
 /// The reader has no word for a thickness. It can only hand on a length; one length alone needs no choice, more than one do.
-fn thick(read: &Read, want: &Fact) -> Answer {
+fn thick(read: &Read, want: &Fact_) -> Answer {
     // What is not the thickness does harm only as a size that is taken, as in the table of single texts.
     let all = match want {
-        Fact::NoThick => taken(read),
+        Fact_::NoThick => taken(read),
         _ => all_sizes(read),
     };
     let lengths: Vec<_> = all
@@ -235,13 +209,13 @@ fn thick(read: &Read, want: &Fact) -> Answer {
     let valued: Vec<_> = lengths.iter().filter(|(s, _)| s.value.is_some()).collect();
     let got = match (want, &valued[..]) {
         (_, []) if !lengths.is_empty() => Got::Asked,
-        (Fact::NoThick, []) => Got::Same(true),
+        (Fact_::NoThick, []) => Got::Same(true),
         (_, []) => Got::Nothing,
-        (Fact::Thick(Some(v)), [(s, plain)]) if s.value.is_some_and(|is| same(is, *v)) => {
+        (Fact_::Thick(Some(v)), [(s, plain)]) if s.value.is_some_and(|is| same(is, *v)) => {
             Got::Same(*plain)
         }
-        (Fact::NoThick | Fact::Thick(_), [(_, plain)]) => Got::Other(*plain),
-        (Fact::NoThick, more) => Got::Other(more.iter().any(|(_, plain)| *plain)),
+        (Fact_::NoThick | Fact_::Thick(_), [(_, plain)]) => Got::Other(*plain),
+        (Fact_::NoThick, more) => Got::Other(more.iter().any(|(_, plain)| *plain)),
         _ => {
             return answer(
                 Got::Asked,
@@ -262,44 +236,37 @@ fn rule_for(name: &str) -> Option<For> {
     })
 }
 
-fn tolerance(read: &Read, want: &Fact) -> Answer {
-    let g = &read.meaning.sizes.general;
-    let sure = g.sure();
-    let rules: Vec<String> = g
-        .rules
-        .iter()
-        .map(|r| format!("{:?} +{} {}", r.of, r.tolerance.upper, r.tolerance.lower))
-        .collect();
-    let asks: Vec<String> = g
-        .questions
-        .iter()
-        .map(|q| format!("\"{}\": {}", q.text, q.why))
-        .collect();
-    let said = format!(
-        "rules [{}], standard {:?}, questions [{}]",
-        rules.join("; "),
-        g.standard,
-        asks.join("; ")
-    );
+fn tolerance(read: &Read, want: &Fact_) -> Answer {
+    let fact = &read.facts.tolerance;
+    let rules = |g: &GeneralSaid| -> Vec<String> {
+        let all = g.rules.iter();
+        all.map(|r| format!("{:?} +{} {}", r.of, r.tolerance.upper, r.tolerance.lower))
+            .collect()
+    };
+    let said = fact.value.as_ref().map_or("no rule".to_string(), |g| {
+        format!("rules [{}], standard {:?}", rules(g).join("; "), g.standard)
+    });
     let close = |name: &str| name.replace([' ', '-'], "").to_uppercase();
-    let has_any = !g.rules.is_empty() || g.standard.is_some();
-    let found = match want {
-        Fact::Tol(name, [upper, lower]) => {
+    // None: the reader has no rule for these sizes, which is nothing said about them.
+    let found = |g: &GeneralSaid| match want {
+        Fact_::Tol(name, [upper, lower]) => {
             let of = rule_for(name)
                 .unwrap_or_else(|| panic!("\"{name}\" is no kind of general tolerance"));
             let rule = g.rules.iter().find(|r| r.of == of);
             rule.map(|r| same(r.tolerance.upper, *upper) && same(r.tolerance.lower, *lower))
         }
-        Fact::Standard(name) => g.standard.as_ref().map(|s| close(s).contains(&close(name))),
-        _ => has_any.then_some(false),
+        Fact_::Standard(name) => {
+            let standard = g.standard.as_ref();
+            standard.map(|s| close(s).contains(&close(name)))
+        }
+        _ => Some(false),
     };
-    let got = match found {
-        Some(true) => Got::Same(sure),
-        Some(false) => Got::Other(sure),
-        None if !g.questions.is_empty() => Got::Asked,
-        None => Got::Nothing,
-    };
-    answer(got, said)
+    match fact.value.as_ref().map(found) {
+        Some(None) if fact.sure == Sure::Asked => answer(Got::Asked, said),
+        Some(None) => answer(Got::Nothing, said),
+        Some(Some(is_same)) => of_fact(fact, |_| is_same, said),
+        None => of_fact(fact, |_| false, said),
+    }
 }
 
 fn count(read: &Read, want: Option<u32>, of: &str) -> Answer {
@@ -335,20 +302,25 @@ fn count(read: &Read, want: Option<u32>, of: &str) -> Answer {
 }
 
 fn parts(read: &Read, several: bool) -> Answer {
-    let signs = &read.meaning.sizes.assembly;
-    let said: Vec<String> = signs.iter().map(ToString::to_string).collect();
-    let said = match said.is_empty() {
-        true => "no sign of several parts".into(),
-        false => said.join("; "),
+    let fact = &read.facts.parts;
+    let said = match fact.value {
+        Some(v) if v.several => "several parts",
+        _ => "one part",
     };
-    let got = match (several, are_several(signs), signs.is_empty()) {
-        (true, true, _) | (false, false, true) => Got::Same(true),
-        (true, false, false) => Got::Same(false),
-        (true, false, true) => Got::Nothing,
-        (false, true, _) => Got::Other(true),
-        (false, false, false) => Got::Other(false),
-    };
-    answer(got, said)
+    // No sign at all of a second part is nothing said, where the row wants several.
+    match (several, fact.value) {
+        (true, Some(v)) if !v.several => answer(Got::Nothing, "no sign of several parts"),
+        _ => of_fact(fact, |v| v.several == several, said.into()),
+    }
+}
+
+fn sheets(read: &Read, want: Option<u32>) -> Answer {
+    let fact = &read.facts.sheets;
+    let said = fact.value.map_or("no count".to_string(), |v| {
+        let at_least = if v.at_least { " at least" } else { "" };
+        format!("sheet {:?} of {}{at_least}", v.this, v.of)
+    });
+    of_fact(fact, |v| want == Some(v.of), said)
 }
 
 /// These sizes and no others: the worst that is found counts.
@@ -378,19 +350,16 @@ fn only(read: &Read, want: &[f64]) -> Answer {
     answer(got, shown(&all))
 }
 
-pub fn answer_to(read: &Read, fact: &Fact) -> Answer {
+pub fn answer_to(read: &Read, fact: &Fact_) -> Answer {
     match fact {
-        Fact::Unit(want) => unit(read, *want),
-        Fact::Scale(_) | Fact::NoScale => scale(read, fact),
-        Fact::Projection(want) => projection(read, want.as_deref()),
-        Fact::Thick(_) | Fact::NoThick => thick(read, fact),
-        Fact::Tol(..) | Fact::Standard(_) | Fact::NoTol => tolerance(read, fact),
-        Fact::Count(want, of) => count(read, *want, of.trim_start_matches(['Ø', 'R'])),
-        Fact::Parts(several) => parts(read, *several),
-        Fact::Sheets(_) => answer(
-            Got::Nothing,
-            "the reader has no answer to how many sheets there are",
-        ),
-        Fact::Sizes(want) => only(read, want),
+        Fact_::Unit(want) => unit(read, *want),
+        Fact_::Scale(_) | Fact_::NoScale => scale(read, fact),
+        Fact_::Projection(want) => projection(read, want.as_deref()),
+        Fact_::Thick(_) | Fact_::NoThick => thick(read, fact),
+        Fact_::Tol(..) | Fact_::Standard(_) | Fact_::NoTol => tolerance(read, fact),
+        Fact_::Count(want, of) => count(read, *want, of.trim_start_matches(['Ø', 'R'])),
+        Fact_::Parts(several) => parts(read, *several),
+        Fact_::Sheets(want) => sheets(read, *want),
+        Fact_::Sizes(want) => only(read, want),
     }
 }

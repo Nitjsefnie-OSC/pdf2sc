@@ -14,7 +14,7 @@ Only the first page of a file is read ([168](168-pdf-to-part.md)). That stays.
 - **A cover, a parts list or an empty page counts as not read too.** To say that a page does not matter, somebody has to read it.
 - Without a part nothing is new: the first line says "This is page 1 of 2" as before.
 
-**What can go wrong.** A file whose other pages do not matter gets a mark for nothing. `SHEET 1` and `OF 2` as two texts in two cells are not joined, and `SEE SHEET 2` alone is not looked at: then only the number of pages helps. A file of sizes that the web page saved is not changed: there the person chose the page and confirmed each size.
+**What can go wrong.** A file whose other pages do not matter gets a mark for nothing. `SHEET 1` and `OF 2` as two texts in two cells are not joined: then only the number of pages helps. `SEE SHEET 2` alone counts since [decision 311](311-sheet-facts.md), and so does `1 OF 2` alone in a note, which can count something else. A file of sizes that the web page saved is not changed: there the person chose the page and confirmed each size.
 
 **What reading all pages would need.** This is not built. It belongs to the slice of the views ([#312](https://github.com/mkinney/pdf2sc/issues/312)), and needs an answer to each of these:
 

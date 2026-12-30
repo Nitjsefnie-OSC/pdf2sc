@@ -170,3 +170,20 @@ fn a_chosen_unit_is_told_with_the_other_one() {
         assert!(rows[0][1].contains(more), "{rows:?}");
     }
 }
+
+/// The brackets hold the other unit: 25.4 between the numbers is a proof, and anything else is not (docs/decisions/311-sheet-facts.md).
+#[test]
+fn a_unit_by_the_brackets_is_marked_only_when_the_numbers_do_not_fit() {
+    let agree = [
+        ["1.000 [25.40]", ""],
+        ["2.500 [63.50]", ""],
+        ["3.000 [76.20]", ""],
+    ];
+    let mut apart = agree;
+    apart[2][0] = "3.000 [80.00]";
+    let (report, _) = opened(&agree, REVIEW);
+    assert_eq!(rows(&report), Vec::<[String; 2]>::new());
+    let (report, _) = opened(&apart, REVIEW);
+    let row = "Check the unit: inches taken, not all sizes agree";
+    assert_eq!(rows(&report)[0][0], row, "{report}");
+}

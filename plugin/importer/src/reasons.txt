@@ -134,6 +134,7 @@ two notes about one chamfer | two notes are about one chamfer | there: delete th
 a drawing without a unit | it does not say if it is in mm or in inches | there: choose mm or inches
 it does not say whether it is in mm or in inches | it does not say if it is in mm or in inches | other: open this file again and choose its Unit
 its signs for mm and for inches do not agree | its signs for mm and for inches do not agree | other: open this file again and choose its Unit
+one word on it says its unit, and the rest of it does not agree | one word says its unit, and other signs disagree | other: open this file again and choose its Unit
 it names more than one unit | it names both mm and inches | other: open this file again and choose its Unit
 no size was found on it | no size was found on the drawing | there: mark its sizes by hand
 the page in this PDF is a picture, not text | the page in this PDF is a picture, not text | there: check each size

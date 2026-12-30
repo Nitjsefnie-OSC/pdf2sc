@@ -5,7 +5,7 @@
 use super::inside::{Known, can_be_edge};
 use super::letters::{LETTERS, letters_in};
 use super::look_thread::Threaded;
-use super::one_width::LOOSE;
+use super::one_width::{COLORED, LOOSE};
 use super::page::{Arc, Group, Line, P, View, circle, dist, near, outlines};
 use super::turned::aslant;
 use super::{Given, Res};
@@ -99,6 +99,27 @@ fn drawn_for_not_edge(s: &Given, line: Line, v: &View) -> bool {
     between || marks.any(|p| ends_at(*p, line) && (leader || !at_edge(*p)))
 }
 
+/// Whether a line ends at edges of its view on both sides, as an edge does, and is not the dimension line between the own marks of
+/// a size. An extension line can end so by chance, and nothing tells the two apart.
+fn joins_edges((a, b): Line, v: &View, sizes: &[Given]) -> bool {
+    let on_arc = |p: P, c: &Arc| c.pieces().iter().any(|l| from_line(p, *l).0 < 1.0);
+    let meets = |p: P| {
+        v.lines.iter().any(|l| from_line(p, *l).0 < 1.0) || v.arcs.iter().any(|c| on_arc(p, c))
+    };
+    let is_its = |s: &Given| match *s.points.as_slice() {
+        [p, q] => [(a, b), (b, a)]
+            .iter()
+            .any(|(a, b)| dist(*a, p).max(dist(*b, q)) < 1.0),
+        // Through the middle of a round, from side to side.
+        _ if s.kind == Kind::Diameter => circle(&s.points).is_some_and(|(middle, r)| {
+            let on = |e: P| near(dist(e, middle), r, 1.0);
+            from_line(middle, (a, b)).0 < 1.0 && on(a) && on(b)
+        }),
+        _ => false,
+    };
+    meets(a) && meets(b) && !sizes.iter().any(is_its)
+}
+
 /// How much of a line is inside of a view and not along its sides.
 fn length_inside(v: &View, (a, b): Line) -> f64 {
     let (mut from, mut to) = (0.0_f64, 1.0_f64);
@@ -154,15 +175,16 @@ pub fn other_lines(
     let others = || groups.iter().filter(is_other);
     let [wide, high] = v.size();
     let short = SHORT.min(SHARE * wide.min(high));
-    let counts = |(loose, l): &(bool, &Line)| {
+    let counts = |(width, l): &(f64, &Line)| {
         let (a, b) = **l;
+        let (colored, loose) = (*width == COLORED, [LOOSE, COLORED].contains(width));
         let near_by = |p: &P| {
             v.x0 - ARROW < p[0] && p[0] < v.x1 + ARROW && v.y0 - ARROW < p[1] && p[1] < v.y1 + ARROW
         };
         let inside = v.holds(&a) && v.holds(&b) && dist(a, b) > short;
         let crosses = || near_by(&a) && near_by(&b) && length_inside(v, (a, b)) > short;
         let of_size = |s: &Given| {
-            if *loose {
+            if loose {
                 drawn_for_not_edge(s, **l, v)
             } else {
                 drawn_for(s, **l)
@@ -170,11 +192,11 @@ pub fn other_lines(
         };
         // The same edge once more.
         let on = |edge: &Line| from_line(a, *edge).0 < 0.3 && from_line(b, *edge).0 < 0.3;
-        (inside || *loose && crosses())
+        (inside || loose && crosses())
             && !(hatched && aslant(l))
             && !v.lines.iter().any(on)
-            && !sizes.iter().any(of_size)
-            && !threads.iter().any(|t| leads_to_thread(t, **l))
+            && (colored && joins_edges(**l, v, sizes)
+                || !sizes.iter().any(of_size) && !threads.iter().any(|t| leads_to_thread(t, **l)))
     };
     let inside = |c: &&Arc| {
         let all = || c.extremes().iter().all(|p| v.holds(p));
@@ -183,7 +205,7 @@ pub fn other_lines(
             && !sizes.iter().any(|s| goes_on(s, c))
             && !threads.iter().any(|t| round_thread(t, c))
     };
-    let lines = others().flat_map(|g| g.lines.iter().map(move |l| (g.width == LOOSE, l)));
+    let lines = others().flat_map(|g| g.lines.iter().map(move |l| (g.width, l)));
     let lines = lines.filter(counts).map(|(_, l)| *l).collect();
     let arcs = others().flat_map(|g| &g.arcs).filter(inside);
     (lines, arcs.copied().collect())
@@ -210,12 +232,28 @@ pub fn hidden_in_face(v: &View, threads: &[Threaded]) -> Option<String> {
     })
 }
 
+/// How the text about lines goes on that are no edges by their color alone.
+pub const BY_COLOR: &str = " of the part, because of ";
+
+fn by_color(many: usize, v: &View) -> String {
+    let (what, is_none, color, if_so) = match many {
+        1 => ("line", "is no edge", "its color", "it is an edge"),
+        _ => ("lines", "are no edges", "their color", "they are edges"),
+    };
+    format!(
+        "{many} {what} in {} {is_none}{BY_COLOR}{color} (if {if_so}, this is not the whole part)",
+        v.called()
+    )
+}
+
 /// The lines that are passed over.
 #[derive(Default)]
 pub struct Over {
-    /// In words, one text for each view that has such lines.
+    /// What is left out, in words, one text for each view that has such lines.
     pub told: Vec<String>,
-    /// One of them can be an edge: it is no leader, no middle line and no hatching (inside.rs).
+    /// What was taken for no edge by its color, in the same way.
+    pub by_color: Vec<String>,
+    /// One of those of `told` can be an edge: it is no leader, no middle line and no hatching (inside.rs).
     pub can_be_edge: bool,
 }
 
@@ -235,6 +273,8 @@ pub fn passed_over(
     } else {
         "in another width than its edges"
     };
+    // Then all lines that are not as wide as the edges are so by their color, but for letters.
+    let is_colored = groups.iter().any(|g| g.width == COLORED);
     let others = groups
         .iter()
         .filter(|g| !g.dash && g.width != width && g.width != LETTERS);
@@ -244,7 +284,11 @@ pub fn passed_over(
     for (i, v) in views.iter().enumerate() {
         let its: Vec<&Threaded> = threads.iter().filter(|t| t.view == i).collect();
         let hatched = cut == Some(i);
-        let (mine, rounds) = other_lines((groups, width), v, sizes, &its, hatched);
+        let (mut mine, mut rounds) = other_lines((groups, width), v, sizes, &its, hatched);
+        if is_colored && mine.len() + rounds.len() > 0 {
+            out.by_color.push(by_color(mine.len() + rounds.len(), v));
+            (mine, rounds) = (Vec::new(), Vec::new());
+        }
         let letters = letters_in(groups, v);
         let (many, if_so) = match mine.len() + rounds.len() + letters {
             0 => continue,

@@ -1,12 +1,17 @@
-//! The importer of pdf2sc (#166, #168): a PDF drawing that is opened in SolidCraft, or dropped on its window, becomes a new
+//! The importer of pdf2sc (#166, #168): a drawing that is opened in SolidCraft, or dropped on its window, as a PDF or a picture, becomes a new
 //! design with the part that its sizes make, and the sheet as a hidden picture; or without a part, the sheet with its lines.
 //! Provenance: original code; the interface is SolidCraft's (wit/plugin.wit).
 
+#[cfg(test)]
+mod all_outputs;
 mod answers;
 #[cfg(test)]
 mod answers_tests;
 #[cfg(test)]
 mod arcs_tests;
+mod as_drawn;
+#[cfg(test)]
+mod as_drawn_tests;
 mod ask;
 #[cfg(test)]
 mod bite_tests;
@@ -18,9 +23,13 @@ mod both_tests;
 mod by_shape_tests;
 #[cfg(test)]
 mod choice_tests;
+#[cfg(test)]
+mod color_tests;
 pub mod compare;
 #[cfg(target_arch = "wasm32")]
 mod component;
+#[cfg(test)]
+mod count_tests;
 mod cutters;
 mod design;
 mod doubts;
@@ -48,28 +57,47 @@ mod measured;
 #[cfg(test)]
 mod measured_tests;
 mod meet;
+mod mixed;
+#[cfg(test)]
+mod mixed_tests;
 mod model;
 #[cfg(test)]
 mod mouth_tests;
 #[cfg(test)]
 mod named_tests;
+mod not_to_scale;
+#[cfg(test)]
+mod not_to_scale_tests;
 mod nothing;
 #[cfg(test)]
 mod odd_tests;
 mod one_plate;
 #[cfg(test)]
 mod one_plate_tests;
+mod one_size;
+mod opened;
 mod pages;
 mod part;
 mod path;
+#[cfg(test)]
+mod pictured_tests;
+#[cfg(test)]
+mod plain_report_tests;
+#[cfg(test)]
+mod plain_tests;
 mod points;
 mod report;
 mod rows;
 #[cfg(test)]
 mod said_tests;
+#[cfg(test)]
+mod sane;
 pub mod saved;
 #[cfg(test)]
 mod saved_tests;
+mod several;
+#[cfg(test)]
+mod several_tests;
 mod sha256;
 mod sheet;
 mod shot;
@@ -84,6 +112,7 @@ mod surfaces;
 mod tests;
 mod texts;
 mod thick;
+mod thick_note;
 mod thoughts;
 mod tried;
 #[cfg(test)]
@@ -91,19 +120,24 @@ mod tried_tests;
 mod unit;
 #[cfg(test)]
 mod unit_tests;
+mod volume;
 mod without;
 mod words;
+#[cfg(test)]
+mod work_tests;
 
 use compare::{Host, compare};
 use design::{FIRST, More, design};
 use features::written;
+use opened::{Seen, seen};
 use part::Why;
+use pdf2sc_plugin::build::known::Open;
 use pdf2sc_reader::sizes::{Aside, Unit};
-use pdf2sc_reader::{Drawing, Page, Refusal};
+use pdf2sc_reader::{Page, Refusal};
 use report::Report;
 use serde_json::Value;
 use sizes::{Source, read};
-use tried::{Answers, Tried, tried};
+use tried::{Answers, Doubt, Tried, tried};
 use unit::Choice;
 use without::Without;
 
@@ -191,6 +225,9 @@ fn in_each_unit(
     want: Want,
     asides: &[Aside],
 ) -> bool {
+    if several::is_why(why) {
+        return true;
+    }
     let plain = read(page, &choice.plain, source, None, want.answers.doubt);
     let made = match want.then {
         Then::Review => plain.and_then(part::review).map(drop),
@@ -208,19 +245,28 @@ pub fn open(
     want: Want,
     host: &mut dyn Host,
 ) -> Result<Opened, Refusal> {
+    let _known = Open::new();
     let sha256 = sha256::sha256(&bytes);
-    let drawing = Drawing::open(bytes)?;
-    let (page, turn) = drawing.read_upright(0)?;
-    let picture = drawing.paint_turned(0, turn)?;
-    let mut report = Report::new(&page, drawing.pages(), picture.is_some());
+    let Seen {
+        mut page,
+        painted,
+        pages,
+        kind,
+    } = seen(bytes, name)?;
     let source = Source {
         name,
         sha256: &sha256,
-        pages: drawing.pages(),
+        pages,
+        kind,
     };
     let sizes = page
         .sizes_in(want.unit)
         .map_err(|why| Why::new(why.to_string()));
+    if let Ok(sizes) = &sizes {
+        page.thin_by_color(sizes);
+        page.without_pictures(sizes);
+    }
+    let mut report = Report::new(&page, pages, painted.is_some());
     if let Ok(sizes) = &sizes {
         report.asides = page.asides(sizes);
     }
@@ -233,6 +279,14 @@ pub fn open(
     let read = match (&sizes, &choice) {
         (Ok(sizes), Ok(choice)) => read(&page, sizes, &source, choice.as_ref(), want.answers.doubt),
         (Err(why), _) | (_, Err(why)) => Err(why.clone()),
+    };
+    // This reason goes before all others: in the right unit there would be no part either. The sizes alone can still be seen.
+    let stop = want.answers.doubt == Doubt::Stop;
+    let several = sizes.as_ref().ok();
+    let several = several.and_then(|sizes| several::why(sizes, stop));
+    let read = match several.filter(|_| want.then == Then::Model) {
+        Some(why) => Err(why),
+        None => read,
     };
     let without = || match (&sizes, &choice) {
         (Ok(sizes), Ok(choice)) => {
@@ -291,11 +345,10 @@ pub fn open(
             }
         }
     }
-    let marked = picture
-        .as_ref()
-        .and_then(|p| mark::marked(p, more.body.is_some()));
+    let picture =
+        painted.and_then(|p| mark::marked(&p, more.body.is_some()).or_else(|| p.packed()));
     Ok(Opened {
-        design: whole(&more, marked.as_ref().or(picture.as_ref())),
+        design: whole(&more, picture.as_ref()),
         report: report.json(),
     })
 }

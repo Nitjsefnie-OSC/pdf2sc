@@ -3,34 +3,42 @@
 //! (#167). This library knows nothing of SolidCraft, so that the web page and a command line tool can use it.
 //! Provenance: original code on the public interface of hayro-interpret (MIT or Apache-2.0).
 
+mod blots;
+mod by_color;
 mod clip;
 mod comments;
 mod enlarge;
+mod linework;
 mod numbered;
+mod on_picture;
 mod opaque;
 mod own_letters;
 mod packed;
 mod page;
+mod page_sizes;
 mod pen;
 #[cfg(feature = "picture")]
 pub mod picture;
+pub mod scan;
 pub mod shapes;
 mod sight;
 mod sign_shape;
 pub mod sizes;
+mod stairs;
 mod unpack;
 mod upright;
 mod work;
 
 pub use comments::Comment;
+pub use linework::LineKind;
 pub use opaque::Opaque;
 pub use page::Page;
 pub use pen::Pen;
 pub use sight::{Part, Text};
 pub use upright::Turn;
 
-use hayro_interpret::hayro_syntax::object::dict::keys::{OBJ_STM, OCMD, TYPE, USER_UNIT, VE};
-use hayro_interpret::hayro_syntax::object::{Dict, Name, Object, Stream};
+use hayro_interpret::hayro_syntax::object::dict::keys::{OCMD, TYPE, USER_UNIT, VE};
+use hayro_interpret::hayro_syntax::object::{Dict, Name, Object};
 use hayro_interpret::hayro_syntax::page::Page as PdfPage;
 use hayro_interpret::hayro_syntax::{LoadPdfError, Pdf};
 use hayro_interpret::kurbo::Rect;
@@ -54,6 +62,8 @@ pub enum Refusal {
     Password,
     NoPage,
     PageSize,
+    /// One that is drawn beside the lines.
+    PictureOnPage,
     TooMuch,
     TooLong,
     /// Nobody can say before how long a part of it becomes.
@@ -64,6 +74,18 @@ pub enum Refusal {
     Empty,
     /// The lines and texts are there, but no size is looked for.
     Crowded,
+    /// A picture file that is damaged, or of a kind that is not read.
+    BadPicture,
+    /// With more pixels than are read.
+    LargePicture,
+    /// It is no drawing: no paper with lines on it.
+    Photo,
+    /// Its words stand on their side or on their head.
+    Turned,
+    /// No piece of ink on it can be a letter or a digit.
+    NoNumbers,
+    /// Only a shaded picture of a part is on it.
+    Shaded,
 }
 
 impl fmt::Display for Refusal {
@@ -76,9 +98,12 @@ impl fmt::Display for Refusal {
             }
             Self::NoPage => "it has no page",
             Self::PageSize => "its page has no size that can be used",
+            Self::PictureOnPage => {
+                "a picture on the page has too many pixels. Save the PDF again with a smaller one, and open that"
+            }
             Self::TooMuch => "the page has more lines or texts than a drawing of one part",
             Self::TooLong => {
-                "a part of it is longer than 256 MB when it is unpacked, or its parts together take too long"
+                "a part of it is too long when it is unpacked, or its parts together take too long"
             }
             Self::Unclear => {
                 "it does not say plainly how a part of it is packed. Save it again with another program, and open that"
@@ -87,10 +112,18 @@ impl fmt::Display for Refusal {
                 "it is damaged, and finding its parts takes too long. Save it again with another program, and open that"
             }
             Self::Picture => {
-                "the page is a scan or a photo. Only a PDF that a CAD program saved can be opened so far"
+                "the page is a scan or a photo. Save the page as a picture, best as PNG, and open that"
             }
             Self::Empty => "there are no lines on the page",
             Self::Crowded => "the page has so many lines on one place, or so much text, that its sizes cannot be found",
+            Self::BadPicture => "the picture is damaged, or a piece of it is missing. Save it again as PNG, and open that",
+            Self::LargePicture => "the picture has too many pixels. Make it smaller, to 4000 x 3000 at most, and open that",
+            Self::Shaded => {
+                "it is a shaded picture of a part, and has no sizes to build from. Open the drawing of the part, with its views and sizes"
+            }
+            Self::Turned => "the drawing lies on its side or stands on its head. Turn the picture until its words can be read, and open that",
+            Self::NoNumbers => "it has no numbers that can be read. Open a larger picture of the drawing, with its views and sizes",
+            Self::Photo => "it is a photo or a shaded picture, and no drawing with lines on plain paper. Open a picture of the drawing, with its views and sizes",
         })
     }
 }
@@ -116,11 +149,6 @@ fn unit(page: &PdfPage<'_>) -> Option<f32> {
     }
 }
 
-/// Does the part hold a group of other objects?
-fn is_group(part: &Stream<'_>) -> bool {
-    part.dict().get::<Name<'_>>(TYPE).as_deref() == Some(OBJ_STM)
-}
-
 /// A PDF file that is open.
 pub struct Drawing {
     pdf: Pdf,
@@ -139,11 +167,15 @@ impl Drawing {
             LoadPdfError::Invalid => Refusal::NoPdf,
         })?;
         let (mut work, mut damaged) = (unpack::MOST_WORK, false);
+        let mut grouped = unpack::MOST_GROUPED;
         for object in pdf.objects() {
             if let Object::Stream(part) = object {
                 let found = packed::measure(&part, unpack::MOST_UNPACKED)?;
                 work = work.checked_sub(found.work).ok_or(Refusal::TooLong)?;
-                damaged |= is_group(&part) && (!found.whole || part.decoded_data().is_err());
+                if packed::is_group(part.dict()) {
+                    grouped = grouped.checked_sub(found.long).ok_or(Refusal::TooLong)?;
+                    damaged |= !found.whole || part.decoded_data().is_err();
+                }
             }
         }
         Ok(Self { pdf, damaged })
@@ -153,8 +185,18 @@ impl Drawing {
         self.pdf.pages().len()
     }
 
-    /// Also whether it is damaged, so that a part of it is missing.
-    fn page(&self, number: usize) -> Result<(&PdfPage<'_>, bool), Refusal> {
+    /// A page that can be painted.
+    #[cfg(feature = "picture")]
+    fn page(&self, number: usize) -> Result<(&PdfPage<'_>, work::Found), Refusal> {
+        let (page, found) = self.checked(number)?;
+        if found.large_picture {
+            return Err(Refusal::PictureOnPage);
+        }
+        Ok((page, found))
+    }
+
+    /// Also what is wrong with it.
+    fn checked(&self, number: usize) -> Result<(&PdfPage<'_>, work::Found), Refusal> {
         let page = self.pdf.pages().get(number).ok_or(Refusal::NoPage)?;
         let (width, height) = page.render_dimensions();
         let unit = unit(page).ok_or(Refusal::PageSize)?;
@@ -162,18 +204,43 @@ impl Drawing {
         if !fits(width) || !fits(height) {
             return Err(Refusal::PageSize);
         }
-        let damaged = work::check(page).map_err(|_| Refusal::TooMuch)?;
-        Ok((page, damaged || self.damaged))
+        let mut found = work::check(page).map_err(|_| Refusal::TooMuch)?;
+        found.damaged |= self.damaged;
+        Ok((page, found))
     }
 
     /// All that a person sees on page `number` (from 0), or why it is no drawing that can be read.
     pub fn read(&self, number: usize) -> Result<Page, Refusal> {
-        let (page, damaged) = self.page(number)?;
+        let (out, found) = self.interpret(number, false)?;
+        if out.lines.is_empty() && out.arcs.is_empty() {
+            return Err(if out.images > 0 {
+                Refusal::Picture
+            } else {
+                Refusal::Empty
+            });
+        }
+        // Not before: of a page that is only a scan, that is what has to be said.
+        if found.large_picture {
+            return Err(Refusal::PictureOnPage);
+        }
+        Ok(out)
+    }
+
+    /// The same, also when there are no lines on the page: a picture can have texts beside it, and who shows the page shows these.
+    /// Here lines and rounds that are drawn as a staircase are smooth (`stairs.rs`), and a line that is drawn as a thin box has its
+    /// width. `read` does not do this yet (#303). A picture with too many pixels is no reason to refuse here: it is not unpacked.
+    pub fn look(&self, number: usize) -> Result<Page, Refusal> {
+        Ok(self.interpret(number, true)?.0)
+    }
+
+    fn interpret(&self, number: usize, fine: bool) -> Result<(Page, work::Found), Refusal> {
+        let (page, found) = self.checked(number)?;
         let (width, height) = page.render_dimensions();
         let (width, height) = (f64::from(width), f64::from(height));
         let font_missing = Arc::new(AtomicBool::new(false));
         let seen = Arc::clone(&font_missing);
         let mut out = Page::new(width, height, self.has_expressions());
+        out.fine = fine;
         let substitutes = out.own_letters.substitutes.clone();
         let usual = InterpreterSettings::default();
         let resolver = Arc::clone(&usual.font_resolver);
@@ -201,18 +268,11 @@ impl Drawing {
         // Not before: the rules for lines and letters are for the units that the page was drawn in.
         out.enlarge(unit(page).map_or(1.0, f64::from));
         out.font_missing = font_missing.load(Ordering::Relaxed);
-        out.damaged = damaged;
+        out.damaged = found.damaged;
         if out.too_much {
             return Err(Refusal::TooMuch);
         }
-        if out.lines.is_empty() && out.arcs.is_empty() {
-            return Err(if out.images > 0 {
-                Refusal::Picture
-            } else {
-                Refusal::Empty
-            });
-        }
-        Ok(out)
+        Ok((out, found))
     }
 
     /// The same, turned upright when it lies on its side or a little askew, and how it was turned. Views only line up on a

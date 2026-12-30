@@ -5,10 +5,12 @@
 use super::Unit;
 use super::doubt::{Doubt, Word};
 use super::letters::upper;
+use super::odd;
 use super::one_side::{ONE, one_side};
 use super::pattern::{Found, patterns};
 use super::reading::{Either, Reading, Sort};
 use super::run::Run;
+use super::turned::turned;
 use super::value::{self, Tolerance, plain};
 
 pub const NUMBER: &str =
@@ -28,8 +30,8 @@ pub fn limits_form() -> String {
 
 fn size_form() -> String {
     let limits = limits_form();
-    let count =
-        r"(?:(?<count>\d{1,3}) ?(?:[X×](?= ?[Ø.\dRS□(])|(?:HOLES?|PLACES?|PLCS?\.?)(?= )) ?)?";
+    // (4) 8 DIA, as people write it at home (#301): how many, in brackets before the size.
+    let count = r"(?:(?:\((?<many>\d{1,2})\)(?= ?[Ø.\d])|(?<count>\d{1,3}) ?(?:[X×](?= ?[Ø.\dRS□(])|(?:HOLES?|PLACES?|PLCS?\.?)(?= ))) ?)?";
     let degree = r#"(?<degree> ?(?:°|DEG\.?)(?: ?\d+ ?')?(?: ?\d+ ?")?)?"#;
     let times = r"(?: ?\(?(?<![\d.,])(?<times>\d{1,3}) ?(?:X|PLACES?|PLCS?\.?|HOLES?)\)?)?";
     let front = format!(r"^{count}(?<sign>{SIGN})? ?(?<number>{NUMBER}){degree}(?<unit> ?{UNIT})?");
@@ -49,13 +51,17 @@ patterns! {
     DEG = new(r"DEG\.?");
     SLASH = new(r" ?[/⁄] ?");
     MIXED = new(r"-(?=\d+/)");
+    /// 100-25-10 is no size with two limits: they need a sign each, or a blank between them.
+    CHAIN = new(r"^(?:-[\d.,]+-|\+[\d.,]+\+)[\d.,]+$");
     MAYBE_THOUSAND = new(r"^\d{{1,3}},\d{{3}}$");
     /// The parts of a tolerance: how it is written with single blanks.
     FIRST_SIGN = new(r"^([+-]) ?");
     LIMIT_SLASH = new(r" ?/ ?(?=[+-])");
     NEXT_SIGN = new(r"([\d.,]) ?([+-]) ?");
     SAID_BY_KIND = any_case(r"\b(?:DIA|RAD|R|REF)\b\.?");
-    COUNTED = any_case(r"\b(?:HOLES?|PLACES?|PLCS?)\b\.?");
+    TYPICAL = any_case(r"\bTYP(?:ICAL)?\b");
+    /// How often: TYP says no more when a number says it too.
+    COUNTED = any_case(r"\b(?:TYP(?:ICAL)?|HOLES?|PLACES?|PLCS?)\b\.?");
     COUNT_WORD = new(r"HOLES?|PLACES?|PLCS?");
     FIT = new(r"(?:^|[ ,\d])[A-HJ-NP-Z]{{1,2}}\d{{1,2}}");
     BOLT_CIRCLE = new(r"B\.?C\b");
@@ -150,7 +156,9 @@ pub fn size(r: &Run, whole: &str, unit: Option<Unit>) -> Option<Reading> {
     let bare = whole.strip_prefix('(').and_then(|t| t.strip_suffix(')'));
     let inner = bare.unwrap_or(whole);
     let up = upper(inner);
-    let m = SIZE.find(&up)?;
+    let Some(m) = SIZE.find(&up) else {
+        return turned(r, whole, unit);
+    };
     let part = |name: &str| m.named(name).unwrap_or_default();
     let (sign, behind, tail) = (part("sign"), part("behind"), part("tail"));
     let own = m.named("unit").unwrap_or_else(|| DEGREE.without(&tail));
@@ -161,13 +169,21 @@ pub fn size(r: &Run, whole: &str, unit: Option<Unit>) -> Option<Reading> {
     let angle = !degree.is_empty();
     let number = SLASH.replaced(&part("number"), |_| "/".into());
     let number = MIXED.replaced(&number, |_| " ".into());
-    let sort = sort_of(angle, &sign, &behind);
+    // A length does not go through a part, a hole does.
+    let hole = sign.is_empty() && !angle && behind.contains("THRU");
+    let sort = match sort_of(angle, &sign, &behind) {
+        Sort::Length if hole => Sort::Diameter,
+        sort => sort,
+    };
     let mut read = Reading::new(sort, text_of(sort, &number, &degree, &own));
     if MAYBE_THOUSAND.is(&number) && !number.starts_with("0,") {
         // 1,250 can be two numbers: a person says which.
         read.others = vec![number.replace(',', "."), number.replace(',', "")];
     }
     let signs = format!("{sign}{behind}");
+    if hole && sort == Sort::Diameter && !ROUND.is(&signs) {
+        read.doubt(Doubt::ByWord("THRU".into()));
+    }
     if ROUND.is(&signs) && format!("{sign}{}", NO_RADIUS.without(&behind)).contains('R') {
         read.doubt(Doubt::TwoSigns);
         read.word(inner);
@@ -192,9 +208,14 @@ pub fn size(r: &Run, whole: &str, unit: Option<Unit>) -> Option<Reading> {
     is_whole.then_some(())?;
     // What stands behind the number, in the letters of the drawing: h7 is another fit than H7.
     let said = slice(inner, m.span_of("behind"));
-    let (count, times) = (m.named("count"), m.named("times"));
+    let count = m.named("count").or_else(|| m.named("many"));
+    let times = m.named("times");
     let mut rest = SAID_BY_KIND.without(&said);
     if count.is_some() || times.is_some() {
+        if TYPICAL.is(&rest) {
+            read.told
+                .push("TYP: it counts for all places of its number of times.".into());
+        }
         rest = COUNTED.without(&rest);
     }
     let rest: Vec<&str> = rest.split(' ').filter(|w| !w.is_empty()).collect();
@@ -220,6 +241,9 @@ pub fn size(r: &Run, whole: &str, unit: Option<Unit>) -> Option<Reading> {
         });
     }
     read.reference = bare.is_some() || behind.contains("REF");
+    let limits = r.limits.as_ref().map(|l| l.join(" "));
+    let limits = limits.or(m.named("tolerance")).unwrap_or_default();
+    odd::look(&mut read, whole, &part("number"), &limits, unit);
     read.signed = !sign.is_empty() || sort != Sort::Length;
     Some(read)
 }
@@ -262,7 +286,15 @@ fn read_tolerance(
     {
         return false;
     }
+    let tail = m.named("tail").unwrap_or_default();
+    // 30° ±.5 mm: no angle has such limits, so its words ask (#301).
+    if read.sort == Sort::Angle && !tail.is_empty() && !tail.contains('°') {
+        return false;
+    }
     let mut parsed = value::tolerance(&limits, None);
+    if CHAIN.is(&m.named("tolerance").unwrap_or_default()) {
+        parsed = None;
+    }
     if let Some(side) = side {
         parsed = side.tolerance;
         read.one_side = one.clone();
@@ -276,7 +308,6 @@ fn read_tolerance(
             )));
         }
     }
-    let tail = m.named("tail").unwrap_or_default();
     let at_number = m.named("unit").unwrap_or_default();
     let other_unit = !at_number.is_empty() && !tail.is_empty() && read.sort != Sort::Angle;
     if other_unit && at_number.contains("MM") != tail.contains("MM") {

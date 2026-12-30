@@ -3,7 +3,8 @@
 
 use crate::compare::Host;
 use crate::edges::Skin;
-use crate::part::{Built, part};
+use crate::not_to_scale::part;
+use crate::part::Built;
 use crate::sizes::{Read, Source, read};
 use crate::solid::Solid;
 use crate::tried::{AT_FIRST, Answers, BUILD, Doubt, STOP};
@@ -32,6 +33,7 @@ pub fn read_from(bytes: Vec<u8>) -> Read {
         name: "x.pdf",
         sha256: &"a".repeat(64),
         pages: 1,
+        kind: "pdf",
     };
     let sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
     read(&page, &sizes, &source, None, crate::tried::Doubt::Build).expect("read")

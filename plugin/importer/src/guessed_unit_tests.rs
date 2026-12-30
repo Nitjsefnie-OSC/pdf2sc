@@ -1,7 +1,7 @@
 //! A unit that nothing but the way of writing numbers says (#188): a part with that guess marked, or none for who wants to be told. What
 //! can mislead stays a question. The sheets are those of tests/unit. Original code.
 
-use crate::part::part;
+use crate::not_to_scale::part;
 use crate::points::ROW;
 use crate::tests::{MODEL, StandIn};
 use crate::tried::{Answers, Doubt};
@@ -69,7 +69,6 @@ fn what_can_mislead_is_still_asked() {
     for name in [
         "no-sign",
         "inch-weak-sign",
-        "inch-one-size-in-mm",
         "mm-one-text-of-inches",
         "mm-three-decimals-inch-thread",
         "mm-numbers-inch-lines",

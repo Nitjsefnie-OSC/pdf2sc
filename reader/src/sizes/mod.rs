@@ -5,31 +5,46 @@
 mod agree;
 mod alone;
 mod angles;
+mod apart;
 mod areas;
 mod arrows;
 mod asides;
+mod assembly;
 mod assign;
 mod at_ends;
 mod balloons;
 mod bare;
+mod behind;
 mod beside;
+mod bits;
 mod blocks;
+mod bores;
 mod boxes;
 mod brackets;
 mod budget;
 mod callouts;
+mod chamfers;
+mod circled;
+mod convert;
+mod dates;
 mod depth;
 mod doubt;
 mod drawn;
 mod drawn_words;
+mod dual;
+mod dual_text;
 mod ends;
+mod filled;
 mod finish;
+mod frame_signs;
+mod frames;
 mod further;
 mod gather;
 mod general;
 mod geometry;
 mod grids;
 mod ground;
+mod guard;
 mod half_heads;
 mod hole_cells;
 mod hole_rows;
@@ -37,6 +52,7 @@ mod hole_table;
 mod idle;
 mod in_pictures;
 mod join;
+mod kinds;
 mod leaders;
 mod letters;
 mod level;
@@ -44,24 +60,34 @@ mod levels;
 mod likelier;
 mod limited;
 mod limits;
+mod lost;
+mod main_unit;
 mod marks;
 mod meaning;
 mod measure;
+mod named;
 mod near;
 mod no_sizes;
 mod none;
 mod notation;
+mod note;
 mod notes;
+mod odd;
 mod one_side;
+mod order;
 mod own;
+mod own_line;
 mod pairs;
 mod parts;
 mod pattern;
 mod phrases;
+mod pictured;
+mod pitches;
 mod places;
 mod projection;
 mod read;
 mod reading;
+mod rings;
 mod rows;
 mod run;
 mod said;
@@ -72,37 +98,52 @@ mod sign;
 mod sign_beside;
 mod slanted;
 mod speaks;
+mod square;
 mod stack;
 mod statement;
 mod stepped;
 mod steps;
 mod strip;
+mod sums;
 mod symbol;
 mod symbol_alone;
+mod synonyms;
 mod threads;
 mod times;
 mod title;
 mod tried;
+mod tries;
 mod tubes;
+mod turned;
 mod twice;
 mod twin;
+mod two_lines;
+mod underline;
 mod unit;
 mod unit_scale;
 mod unit_signs;
 mod unsaid;
 mod value;
+mod word_behind;
 mod words;
+mod words_of;
+mod works;
 mod zones;
 
 pub use agree::Common;
 pub use areas::IN_TABLE;
 pub use areas::Why;
 pub use asides::{Aside, Topic};
+pub use assembly::{Sign, are_several};
 pub use doubt::{Doubt, Taken, Word};
+pub use frames::InFrame;
 pub use general::{General, Open, Question};
-pub use hole_table::Holes;
+pub use hole_table::{Holes, Off};
+pub use kinds::{Kinds, Other, Proof, SheetKind, Witness};
+pub use main_unit::Sign as MainSign;
 pub use meaning::{Meaning, meaning};
 pub use no_sizes::NoSizes;
+pub use odd::Odd;
 pub use reading::About;
 pub use scale::{Scale, State};
 pub use speaks::{asks_for_shape, asks_in_title, speaks_of_shape};
@@ -112,6 +153,7 @@ pub use tubes::{Tube, tube};
 pub use unit::{By, Marks};
 pub use unit_signs::{Says, UnitSigns};
 pub use value::Tolerance;
+pub use works::Work;
 
 pub(crate) use asides::asides;
 pub(crate) use hole_rows::read;
@@ -123,6 +165,16 @@ use std::fmt;
 pub enum Unit {
     Mm,
     Inch,
+}
+
+impl Unit {
+    /// As it stands behind a number.
+    pub fn sign(self) -> &'static str {
+        match self {
+            Self::Mm => "mm",
+            Self::Inch => "in",
+        }
+    }
 }
 
 impl fmt::Display for Unit {
@@ -220,6 +272,11 @@ pub struct Both {
     pub inch: String,
     /// How far the two numbers are apart, in mm.
     pub apart: f64,
+    /// What says that the unit that was taken is the main one, and what says the other one.
+    pub by: MainSign,
+    pub against: Vec<MainSign>,
+    /// Some sizes are round in mm only, and others in inches only.
+    pub mixed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -232,16 +289,23 @@ pub struct Sizes {
     pub marks: Marks,
     /// A unit that is not read: centimeters, meters or feet.
     pub foreign: Option<&'static str>,
-    /// No words name one unit, and sizes stand there in both: one of the two units was taken. The size with the largest difference.
+    /// Sizes stand there in both units, and the sheet does not say itself which one counts, or something is against it. The size with
+    /// the largest difference.
     pub both: Option<Both>,
+    /// Whether it is in mm, in inches, has both at each size, or mixes them, and what says so.
+    pub kinds: Kinds,
     pub scale: Scale,
     /// First those with a doubt.
     pub sizes: Vec<Size>,
+    /// Bare numbers on a picture that stand at no line. None is taken as a size, but each can be one whose line was not found.
+    pub loose: Vec<Size>,
     pub notes: Vec<Note>,
     pub left: Vec<Left>,
     /// The numbers 1 to this one stand in circles of one size, each once, and no note has such a number. They are taken as those of
     /// an inspection plan, and no size asks because of them.
     pub plan: Option<usize>,
+    /// What says that the sheet shows several parts: each kind of sign once. `are_several` says whether they are enough.
+    pub assembly: Vec<Sign>,
     /// What holds for the sizes without a tolerance of their own. It is written into none of them.
     pub general: General,
     pub title: Title,
@@ -253,6 +317,11 @@ pub struct Sizes {
     pub drawn: Vec<[f64; 4]>,
     /// How many texts nobody sees, or that stand far outside of the page.
     pub unseen: usize,
+    /// For who shows the page: the way in which most letters run, in degrees clockwise, the tolerance frames in words, and where the
+    /// texts stand that a size has taken.
+    pub way: f64,
+    pub frames: Vec<InFrame>,
+    pub joined: Vec<[Point; 4]>,
     /// The table that some of the sizes are from.
     pub holes: Option<Holes>,
 }

@@ -1,4 +1,4 @@
-//! What may be missing or wrong because of the PDF itself, whatever it shows: one row for the person, and what stands behind it.
+//! What may be missing or wrong because of the file itself, whatever it shows: one row for the person, and what stands behind it.
 //! Provenance: original code.
 
 use pdf2sc_reader::Page;
@@ -11,6 +11,13 @@ pub fn about(page: &Page) -> Vec<[&'static str; 3]> {
             "font",
             "Some signs may be missing: compare the numbers with the PDF",
             "A font of this PDF could not be read.",
+        ]);
+    }
+    if page.scanned.is_some() {
+        out.push([
+            "scanned",
+            "Check each size: they were read from a picture",
+            "A picture has no texts and no lines that a program can take over. The letters, lines and arrows were recognized, and one of them can be wrong or missing. A PDF from the CAD program is read more surely.",
         ]);
     }
     if page.damaged {

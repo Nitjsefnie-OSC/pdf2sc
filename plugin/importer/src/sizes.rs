@@ -10,6 +10,8 @@ use crate::guesses::Guesses;
 use crate::holes;
 use crate::nothing;
 use crate::one_size::{is_doubtful, kind_of, words};
+pub use crate::opened::Source;
+use crate::pages::not_read;
 use crate::part::Why;
 use crate::several;
 use crate::sheet::{far, general, known, lines, title};
@@ -22,21 +24,11 @@ use pdf2sc_plugin::unit_named::Named;
 use pdf2sc_plugin::unusable::Unusable;
 use pdf2sc_plugin::{MAX_ROWS, short};
 use pdf2sc_reader::Page;
-use pdf2sc_reader::sizes::{About, Doubt, Kind, Note, Size, Sizes, State, Unit};
+use pdf2sc_reader::sizes::{About, Doubt, Kind, Note, Size, Sizes, State, Unit, sheet_facts};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 const READER: &str = "pdf2sc reader";
-
-/// Which drawing it is.
-pub struct Source<'a> {
-    pub name: &'a str,
-    pub sha256: &'a str,
-    /// How many pages the file has. The first one is read.
-    pub pages: usize,
-    /// "pdf", or what kind of picture it is.
-    pub kind: &'static str,
-}
 
 #[derive(Clone)]
 pub struct Read {
@@ -288,12 +280,12 @@ pub fn read_in(
             "No word on the sheet names it. If the symbol is wrong, the part is mirrored.".into(),
         ]);
     }
-    about.extend(crate::more_sheets::row(page, sizes, source.pages));
     let mut guesses = Guesses {
         of_the_sheet: !about.is_empty() || (taken.told.is_some() && !taken.is_said),
         unit_is_said: taken.is_said,
         several: several::guess(sizes),
         unit: taken.guess,
+        not_read: not_read(source.pages, &sheet_facts(page, sizes).sheets),
         ..Guesses::default()
     };
     let per_point = scale.per_point.or(scale.per_words).filter(|p| *p > 0.0);
@@ -366,6 +358,7 @@ pub fn read_in(
     file.texts
         .extend(no_scale_in_two(&places.collect::<Vec<_>>()));
     file.unread = Some(sizes.bare.clone());
+    file.arrows.clone_from(&sizes.arrows);
     file.by_color = page.by_color;
     // The depth in the note of a thread is as sure as the note, and as the unit.
     for i in 0..file.dimensions.len() {

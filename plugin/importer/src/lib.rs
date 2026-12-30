@@ -49,6 +49,7 @@ mod guesses;
 mod holes;
 #[cfg(test)]
 mod holes_tests;
+mod hollow;
 #[cfg(test)]
 mod in_line_tests;
 mod kept;
@@ -63,9 +64,6 @@ mod mixed;
 #[cfg(test)]
 mod mixed_tests;
 mod model;
-mod more_sheets;
-#[cfg(test)]
-mod more_sheets_tests;
 #[cfg(test)]
 mod mouth_tests;
 #[cfg(test)]
@@ -86,6 +84,7 @@ mod one_size;
 mod opened;
 #[cfg(test)]
 mod over_round_tests;
+mod pages;
 mod part;
 mod path;
 #[cfg(test)]
@@ -114,6 +113,8 @@ mod sheet;
 mod shot;
 #[cfg(test)]
 mod side_holes_tests;
+#[cfg(test)]
+mod silent_tests;
 mod sizes;
 mod solid;
 mod some_views;
@@ -138,6 +139,7 @@ mod unit_tests;
 #[cfg(test)]
 mod unit_word_tests;
 mod volume;
+mod want;
 mod without;
 mod words;
 #[cfg(test)]
@@ -151,54 +153,12 @@ use opened::{Seen, by_one_pen, seen};
 use part::Why;
 use pdf2sc_plugin::build::known::Open;
 use pdf2sc_reader::Refusal;
-use pdf2sc_reader::sizes::Unit;
 use report::Report;
 use serde_json::Value;
 use sizes::{Source, read};
-use tried::{Answers, Doubt, Tried, tried};
+use tried::{Doubt, Tried, tried};
+pub use want::{Then, Want};
 use without::Without;
-
-/// What the person wants from a drawing: the fields of the form that SolidCraft shows before it opens one.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Want {
-    pub then: Then,
-    /// None: from the drawing.
-    pub unit: Option<Unit>,
-    pub answers: Answers,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Then {
-    #[default]
-    Model,
-    /// The sizes first, and no part.
-    Review,
-}
-
-/// The words of plugin.json for them.
-const REVIEW: &str = "Review first";
-const INCHES: &str = "Inches";
-const MILLIMETERS: &str = "Millimeters";
-
-impl Want {
-    /// `options`: what SolidCraft hands over, by the schema in plugin.json.
-    pub fn new(options: &str) -> Self {
-        let options: Value = serde_json::from_str(options).unwrap_or_default();
-        let word = |name: &str| options.get(name).and_then(Value::as_str);
-        Self {
-            then: match word("then") {
-                Some(REVIEW) => Then::Review,
-                _ => Then::Model,
-            },
-            unit: match word("unit") {
-                Some(INCHES) => Some(Unit::Inch),
-                Some(MILLIMETERS) => Some(Unit::Mm),
-                _ => None,
-            },
-            answers: Answers::new(&options),
-        }
-    }
-}
 
 /// The new design, as SolidCraft's own file, and the report that SolidCraft shows after it is open.
 pub struct Opened {

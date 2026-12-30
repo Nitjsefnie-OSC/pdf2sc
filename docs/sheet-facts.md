@@ -16,7 +16,7 @@ One function of the reader answers it ([#311](https://github.com/mkinney/pdf2sc/
 | `views` | the scales that stand at a single view | `areas.rs` (`of_view`) | They never change a size and never become the scale of the sheet |
 | `projection` | first or third angle | `projection.rs`, `symbol.rs` | Sure by a word. Marked by the drawn symbol alone. Asked when both are named. Unsaid else |
 | `tolerance` | the rules of the general tolerance, or the standard that gives it | `facts/tolerance.rs` over `general.rs`, `gather.rs`, `statement.rs` | Sure when the reader took it and asks nothing. Marked for one for angles that stands alone. Asked when it has a question; the value still has what was read |
-| `sheets` | which sheet this is, and of how many | `facts/sheets.rs` | Sure for SHEET 1 OF 2, and for a note that points to another sheet: then there are so many at least. Marked for `1 OF 2` without the word. Asked when two counts differ |
+| `sheets` | which sheet this is, and of how many | `facts/sheets.rs` | Sure for SHEET 1 OF 2, and for a note that points to another sheet: then there are so many at least. Marked for `1 OF 2` without the word, when it stands neither in the title block nor on a sheet with the label SHEET. Asked when two counts differ |
 | `parts` | several or one, and how many | `facts/parts.rs` over `assembly.rs` | Sure for one clear sign, such as a list of parts or -1 SHOWN, -2 OPPOSITE. Marked for a weak one |
 
 **The rules that hold for each fact:**
@@ -26,7 +26,7 @@ One function of the reader answers it ([#311](https://github.com/mkinney/pdf2sc/
 - A fact that only a sign or a habit says is marked, never sure.
 - "Not to scale" is a value of its own: the lines are then no witness for a size ([comment](https://github.com/mkinney/pdf2sc/issues/301#issuecomment-8198681222)).
 
-**Who uses it.** The importer takes the unit from it ([plugin/importer/src/unit.rs](../plugin/importer/src/unit.rs)). When the sheet names two units the fact is a question, and `unit_that_fits` says which of them its sizes and lines speak for ([the decision](decisions/311-sheet-facts.md)). It asks it for the sheets too: a part whose drawing has more sheets than the one that was read gets `CHECK:` before its name and a row that says so ([more_sheets.rs](../plugin/importer/src/more_sheets.rs)). The scale and the parts are still taken by the importer from `Sizes` as before.
+**Who uses it.** The importer takes the unit from it ([plugin/importer/src/unit.rs](../plugin/importer/src/unit.rs)). When the sheet names two units the fact is a question, and `unit_that_fits` says which of them its sizes and lines speak for ([the decision](decisions/311-sheet-facts.md)). It asks it for the sheets too: a part whose drawing has more sheets than the one that was read gets `CHECK:` before its name and a row that says so ([pages.rs](../plugin/importer/src/pages.rs)). The scale and the parts are still taken by the importer from `Sizes` as before.
 
 **What it does not say:**
 

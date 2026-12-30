@@ -46,6 +46,10 @@ pub struct Guesses {
     pub unit_is_said: bool,
     /// A text of the sheet asks for a hole or another shape that is not in the part (texts.rs).
     pub lacks: bool,
+    /// The pages and sheets that were not read: their rows, each with what stands behind it (pages.rs).
+    pub not_read: Vec<[String; 2]>,
+    /// It is made from tube, and the part is solid: the row, and what stands behind it (hollow.rs).
+    pub tube: Option<[String; 2]>,
 }
 
 /// Why the views alone make no part, behind "Built as one flat plate".
@@ -134,6 +138,12 @@ impl Guesses {
     /// The rows that come before all others, each short enough to be read whole.
     pub fn rows(&self, odd: Option<&str>) -> Points {
         let mut out = Points::default();
+        for [row, more] in &self.not_read {
+            out.add(LOOK, "pages", row, more);
+        }
+        if let Some([row, more]) = &self.tube {
+            out.add(LOOK, "guess", row, more);
+        }
         if let Some(odd) = odd {
             let more = format!(
                 "{odd}. All others fit, so the part is built without it. The sizes that lead to it say \"check this\" in Parameters. Look at this line first."
@@ -202,12 +212,16 @@ impl Guesses {
         out
     }
 
-    /// Whether everything of the part is said by the drawing and sure.
+    /// Whether everything of the part is said by the drawing and sure: no text asks for a shape that the part lacks, it is not solid
+    /// where it is made from tube, no line inside of a view can be an edge, and each page was read.
     pub fn is_sure(&self, built: &Built) -> bool {
         let is_assumed = |t: &String| assumed(t, &built.params).is_some();
         self.all(built.odd.as_deref()).is_empty()
             && !self.of_the_sheet
             && !self.lacks
+            && self.not_read.is_empty()
+            && self.tube.is_none()
+            && !built.can_be_edge
             && built.params.asked.is_empty()
             && !built.assumed.iter().any(is_assumed)
     }

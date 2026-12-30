@@ -1,5 +1,3 @@
 {
- "fold-line": {"is": "wrong", "why": "fault 2 of second.md: a flat pattern with FOLD LINE is built as a flat plate; FOLD and FLAT PATTERN are no words that ask for a shape"},
- "fold-up": {"is": "wrong", "why": "fault 2 of second.md: the same with FOLD UP 90"},
- "roll-rad": {"is": "wrong", "why": "fault 2 of second.md: the same with ROLL TO 150 RAD"}
+
 }

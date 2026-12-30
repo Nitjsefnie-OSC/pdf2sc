@@ -94,7 +94,7 @@ pub fn of(given: &Given, mm: f64) -> Option<(Sheet, Vec<Value>)> {
     let (mut views, mut shots, mut section) = (Vec::new(), Vec::new(), Value::Null);
     let mut edges: Vec<Path> = Vec::new();
     for look in given.views.iter().filter(|l| l.cut != Cut::Detail) {
-        let ink = ink(&given.strokes, look, thick);
+        let ink = ink(&given.strokes, &given.sizes, look, thick);
         let bounds = reach(&ink.thick)?;
         edges.extend(ink.thick.iter().chain(&ink.dashed).copied());
         if let (Cut::Section { at }, true) = (look.cut, section.is_null()) {

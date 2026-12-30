@@ -38,7 +38,8 @@ pub fn proved(given: &Given, verdict: &Verdict, size: usize) -> Option<Reason> {
 }
 
 /// Closes the doubts of a claim about a size that `which` names, where the size is proved. How many it closed; the others
-/// stay with the claim, which goes on to the report.
+/// stay with the claim, which goes on to the report. The witness speaks for the number alone, so `which` may name only
+/// doubts about the number: not that a thread is left-hand, that a page was not read, or that a part is folded or a tube.
 pub fn close<T, D>(
     claim: &mut Claim<T, D>,
     given: &Given,

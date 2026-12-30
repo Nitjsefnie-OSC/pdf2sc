@@ -17,7 +17,7 @@ A third, small one: **has each number a second witness?** The sheet says how exa
 - **Two witnesses that share nothing.** The lines know nothing of the numbers, and the count knows nothing of the lines. A hole that is moved shows in the lines; two equal numbers at each other's place show only when one is moved.
 - **The scale comes from slice 8 and never from the part.** Today the look takes it from the part itself, so a part that is wrong all over can pass.
 - **A view is laid where most of its lines fit,** not middle on middle: one wrong length then leaves the other lines in place, and the words name what is wrong and not everything.
-- **Few rules, each general.** No rule knows a kind of part. What is no outline (lines of sizes, hatching, centre lines) is told by the pen: thin, or dashes that are not all alike.
+- **Few rules, each general.** No rule knows a kind of part. What is no outline (lines of sizes, hatching, centre lines) is told by the pen: thin, or dashes that are not all alike. Where the lines of the sizes have the pen of the edges, a line that the part lacks can be one of theirs: that is a mark, and no question.
 - **It says how fine it sees.** A size is proved by its line only as far as the sheet is exact. Where the last digit of a number is finer than that, the check marks the size and does not close its doubt.
 
 ## The verdict

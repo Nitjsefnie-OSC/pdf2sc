@@ -2,14 +2,14 @@
 //! number is held against its line. All that differs or could not be asked is a finding of the verdict. Nothing is repaired.
 //! Provenance: original code. Decision: docs/decisions/319-check-slice.md.
 
-use crate::compare::{Fine, compare, lay};
+use crate::compare::{Fine, Which, compare, lay};
 use crate::count::{Moved, count, moves};
 use crate::draw::{cut_open, draw};
 use crate::exact::exact;
 use crate::flat::Piece;
 use crate::geo::P2;
 use crate::given::{Cut, Given, Kind, Look, Place};
-use crate::ink::{Ink, ink, thick_width};
+use crate::ink::{Ink, ink, one_pen, thick_width};
 use crate::model::{Model, value};
 use crate::ties::{Row, Tie, round_at, tie};
 use crate::verdict::{Finding, Verdict};
@@ -24,16 +24,16 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
     let x = model.values(&sizes);
     let mut findings = Vec::new();
     let (thick, thinner) = thick_width(&given.strokes, &given.views);
-    if !thinner {
-        findings.push(Finding::OneWidth);
-    }
+    // Where the sizes have the pen of the edges, a line that the part lacks may be one of theirs: a mark, and no question.
+    let one_pen = one_pen(&given.strokes, &given.sizes, thick, fine.near);
+    let mut one_width = !thinner;
     // 1. Each view: drawn again, laid on its ink, compared.
     let mut cannot = false;
     let mut views: Vec<(Look, Option<P2>, Ink)> = Vec::new();
     let mut shown = vec![false; given.part.bodies.len()];
     let mut dark = vec![false; given.part.bodies.len()];
     for (v, look) in given.views.iter().enumerate() {
-        let ink = ink(&given.strokes, look, thick);
+        let ink = ink(&given.strokes, &given.sizes, look, thick);
         if look.cut == Cut::Detail {
             // A detail shows a piece of another view again, larger. It is laid, so that its sizes find their places, and
             // not compared: its lines end where its circle does, and it adds no shape.
@@ -52,6 +52,10 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
             continue;
         };
         let (mut odd, unasked) = compare(&drawn.pieces, &ink, look, laid.at, fine, !thinner);
+        if one_pen && odd.iter().any(|o| o.which == Which::SheetSeen) {
+            odd.retain(|o| o.which != Which::SheetSeen);
+            one_width = true;
+        }
         odd.sort_by(|a, b| b.long.total_cmp(&a.long));
         findings.extend(
             odd.into_iter()
@@ -75,6 +79,9 @@ pub fn check(given: &Given, fine: &Fine) -> Verdict {
             mark(&mut shown, false);
         }
         views.push((*look, Some(laid.at), ink));
+    }
+    if one_width {
+        findings.push(Finding::OneWidth);
     }
     if cannot {
         findings.push(Finding::CannotDraw);

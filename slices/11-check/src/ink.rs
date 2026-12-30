@@ -7,7 +7,7 @@
 
 use crate::flat::Path;
 use crate::geo::{P2, far};
-use crate::given::{Look, Stroke};
+use crate::given::{Look, Place, Size, Stroke};
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Ink {
@@ -22,6 +22,8 @@ pub struct Ink {
 
 /// No tick of an arrow is longer, in points.
 const TICK: f64 = 12.0;
+/// Nor one that stands aslant across its thin line where a size has its arrow. Not elsewhere: hatching ends at edges like that.
+const LONG_TICK: f64 = 20.0;
 
 fn inside(look: &Look, p: P2, grow: f64) -> bool {
     let a = look.area;
@@ -59,6 +61,32 @@ pub fn thick_width(strokes: &[Stroke], views: &[Look]) -> (f64, bool) {
         .fold(0.0, f64::max);
     let thinner = strokes.iter().any(|s| s.width < 0.8 * thick);
     (thick, thinner)
+}
+
+/// Are the lines of the sizes drawn with the pen of the edges? The full strokes that lie on the dimension lines say it: then a
+/// line in a view can be one of a size, whatever is thinner elsewhere on the sheet, such as its frame.
+pub fn one_pen(strokes: &[Stroke], sizes: &[Size], thick: f64, near: f64) -> bool {
+    let (mut wide, mut all) = (0.0, 0.0);
+    for size in sizes {
+        let Place::Between { line: [a, b], .. } = size.place else {
+            continue;
+        };
+        let line = Path::Line { a, b };
+        let on_it = strokes.iter().filter(|s| {
+            s.dash.is_empty()
+                && !s.path.is_round()
+                && [0.0, 0.5, 1.0]
+                    .iter()
+                    .all(|&t| line.off(s.path.at(t)) <= near)
+        });
+        for s in on_it {
+            all += s.path.long();
+            if s.width >= 0.8 * thick {
+                wide += s.path.long();
+            }
+        }
+    }
+    wide > 0.5 * all
 }
 
 /// A dash: one stroke, or the strokes that follow each other without a gap (a dash on a round is drawn as short lines).
@@ -165,18 +193,38 @@ fn rows(thin: &[Path]) -> (Vec<Path>, f64) {
     (out, widest)
 }
 
+/// Can this size have an arrow here: at an end of its dimension line, or on its round?
+fn arrow_at(size: &Size, p: P2) -> bool {
+    match size.place {
+        Place::Between { line, .. } => line.iter().any(|e| far(*e, p) < 0.3),
+        Place::Round { middle, radius } => (far(middle, p) - radius).abs() < 0.3,
+    }
+}
+
 /// The ink of one view. `thick`: the width of the thick line of the sheet.
-pub fn ink(strokes: &[Stroke], look: &Look, thick: f64) -> Ink {
+pub fn ink(strokes: &[Stroke], sizes: &[Size], look: &Look, thick: f64) -> Ink {
     let mut out = Ink::default();
     let mut loose = Vec::new();
     // A short thick stroke across the end of a thin line is the tick of an arrow, as some sheets draw them, and no edge.
-    let ends: Vec<P2> = strokes
+    let ends: Vec<(P2, Option<P2>)> = strokes
         .iter()
         .filter(|s| s.width < 0.8 * thick)
-        .flat_map(|s| [s.path.at(0.0), s.path.at(1.0)])
+        .flat_map(|s| {
+            let (a, b) = (s.path.at(0.0), s.path.at(1.0));
+            let along = (!s.path.is_round()).then(|| way(a, b));
+            [(a, along), (b, along)]
+        })
         .collect();
     let tick = |path: &Path| {
-        !path.is_round() && path.long() < TICK && ends.iter().any(|e| far(*e, path.at(0.5)) < 0.3)
+        let (long, own) = (path.long(), way(path.at(0.0), path.at(1.0)));
+        let aslant = |u: P2| (0.5..0.87).contains(&(u[0] * own[0] + u[1] * own[1]).abs());
+        !path.is_round()
+            && long < LONG_TICK
+            && ends.iter().any(|(e, along)| {
+                far(*e, path.at(0.5)) < 0.3
+                    && (long < TICK
+                        || along.is_some_and(aslant) && sizes.iter().any(|s| arrow_at(s, *e)))
+            })
     };
     for s in strokes.iter().filter(|s| in_view(look, &s.path, 2.0)) {
         if s.dash.is_empty() && s.width >= 0.8 * thick && !tick(&s.path) {
@@ -253,7 +301,7 @@ mod tests {
         }
         let (thick, thinner) = thick_width(&strokes, &[look]);
         assert!((thick - 1.2).abs() < 1e-9 && thinner);
-        let ink = ink(&strokes, &look, thick);
+        let ink = ink(&strokes, &[], &look, thick);
         assert_eq!(
             ink.thick.len(),
             1,

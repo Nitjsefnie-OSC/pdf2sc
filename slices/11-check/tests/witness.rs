@@ -37,6 +37,27 @@ fn a_right_sheet_fits_without_a_word() {
     }
 }
 
+/// The ticks of this sheet are 19 points long and as thick as its edges: they stand aslant at the ends of thin lines.
+#[test]
+fn a_long_tick_of_an_arrow_is_no_edge() {
+    let (state, said) = verdict_of(&case("plate-large-arrows-1"));
+    assert_eq!(state, State::Fits, "{said}");
+}
+
+/// The lines of the sizes are drawn with the pen of the edges, and only the frame is thinner. A right part gets a mark that
+/// says so, and no question; a broken one is not passed over for it.
+#[test]
+fn a_sheet_of_one_pen_is_marked_and_not_asked() {
+    let case = case("block-one-pen-0");
+    let (state, said) = verdict_of(&case);
+    assert_eq!(state, State::Marked, "{said}");
+    assert!(said.contains("one width of line"), "{said}");
+    for broken in faults(&case, &[wrong_parts, wrong_sizes]) {
+        let state = check(&broken.given, &Fine::default()).state();
+        assert_ne!(state, State::Fits, "{} | {}", broken.kind, broken.about);
+    }
+}
+
 #[test]
 fn a_sheet_that_must_ask_does() {
     let (state, said) = verdict_of(&case("block-contradicting-0"));

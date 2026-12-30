@@ -202,6 +202,7 @@ def watch(make, drawn, paper):
     """Makes the pen, the views and the sizes of tests/sheets write down what they do. Nothing of the sheet changes."""
     base = paper.pen.Sheet
     line, arc, path, long, round_ = base.line, base.arc, paper.Paper.path, drawn.View.long, drawn.View.round
+    by_ruler, by_compass = paper.Paper.line, getattr(paper.Paper, "ring", None)
 
     def log(s, *what):
         s.__dict__.setdefault("ink_log", []).append(what)
@@ -219,6 +220,17 @@ def watch(make, drawn, paper):
             log(self, "path", list(points) + ([points[0]] if close else []), width, dash)
         return path(self, points, width, close, fill, dash)
 
+    # A line that a person ruled is many short pieces, each with its own width: here it is the one line that was meant.
+    def new_ruled(self, x1, y1, x2, y2, width=0.35, dash=""):
+        if self.look.get("ruled"):
+            log(self, "line", x1, y1, x2, y2, width, dash)
+        return by_ruler(self, x1, y1, x2, y2, width, dash)
+
+    def new_ring(self, x, y, r, width, dash="", start=0, end=360):
+        if self.look.get("ruled"):
+            log(self, "arc", x, y, r, start, end, width, dash)
+        return by_compass(self, x, y, r, width, dash, start, end)
+
     def tie(old):
         def new(self, one, *more):
             before = len(self.s.labels["sizes"])
@@ -228,6 +240,9 @@ def watch(make, drawn, paper):
         return new
 
     base.line, base.arc, paper.Paper.path = new_line, new_arc, new_path
+    paper.Paper.line = new_ruled
+    if by_compass:
+        paper.Paper.ring = new_ring
     drawn.View.long, drawn.View.round = tie(long), tie(round_)
 
 
@@ -258,6 +273,9 @@ def case(make, solid, parts, part_name, style, seed):
         if old_view:
             make.one_view = old_view
     labels, shown = s.labels, seen["part"]
+    if s.look.get("lost"):  # aged.py takes one number away when it paints the sheet; nothing is painted here, so one is taken by the seed
+        one = [n for n in labels["sizes"] if n["kind"] != "depth"][seed % sum(n["kind"] != "depth" for n in labels["sizes"])]
+        one["value"], one["text"] = None, "?"
     out = [HEAD, f"name {part_name}/{style}/{seed}", f"unit {labels['unit']}"]
     if truth.get("must_ask"):
         out.append(f"must_ask {truth['must_ask']}")

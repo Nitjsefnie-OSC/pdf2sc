@@ -31,7 +31,7 @@ from tables import tables  # noqa: E402
 from texts import HEIGHTS, TURNS, chart, chart_name  # noqa: E402
 
 KNOWN = {part: HERE / f"known-{part}.json" for part in ("small", "all")}
-WORKERS = 3
+WORKERS = 4  # as many as a runner of the CI has cores
 FONTS = [*REAL, *STROKES]
 Row = collections.namedtuple("Row", "chart font form high turn family box name words state why marked tied lost")
 

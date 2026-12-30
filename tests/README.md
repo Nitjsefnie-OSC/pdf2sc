@@ -49,6 +49,37 @@ Untidy made-up sheets, each with its known part, are made by one command and not
 
 [drawings/truth.json](drawings/truth.json) says for each of the twenty what stands on it and where: kind, value, tolerance, count, and the line or circle it belongs to. The script writes it while it draws. [web/tests/reading.mjs](../web/tests/reading.mjs) counts what the page reads right, wrong, not at all and too much, and checks that the files are what the script draws.
 
+## What runs where
+
+The made-up tests of signs, texts and fonts, and what the CI does with each (#311). "Before" is the state before this table was written: the small sets with each pull request, the large ones once a day, and four sets nowhere. Now each set runs in full with each pull request that touches code, but for one: of the 78,753 single signs a pull request runs one of four, always the same 19,554, and each push to `main` runs all. Nothing in a pull request is chosen by chance: the same commit gives the same answer. New seeds run on `main` only, and a find there becomes a fixed case by a line in [signs/found.txt](signs/found.txt).
+
+"Here" is one run on a desk computer with 16 cores that did other work too; "CI" is the step on a runner of GitHub with 4 cores, on 2026-12-30. The jobs run side by side on one build of the reader ([reader.yml](../.github/workflows/reader.yml), about 4 minutes), in [signs.yml](../.github/workflows/signs.yml); the two tables of texts run in the job `rust` of [ci.yml](../.github/workflows/ci.yml) with `cargo test`.
+
+| Set | Asks | Cases | Here | CI | Job | Before | Now |
+|---|---|---|---|---|---|---|---|
+| [What a text means](meaning/README.md), `cargo test --test meaning` | the Rust reader, in Rust | 6087 rows | 2 s | | `rust` | each pull request | each pull request |
+| [What the texts say about the sheet](meaning/README.md#what-the-texts-say-about-the-sheet), `cargo test --test sheets` | the Rust reader, in Rust | 259 rows | 1 s | | `rust` | not there | each pull request |
+| The checks of the test tools, `signs/test_*.py` | no reader | 6 files | 3 s | 4 s | `signs` | one of them | each pull request |
+| [Each sign, the small set](signs/README.md), `signs/run.py` | PDF: the Rust program; pictures: the page | 1451 | 5 s | 11 s | `signs` | each pull request, by counts | each pull request, case by case |
+| Each sign in each hand, font, size and trouble, `signs/run.py --large` | the same | 78,753 | 167 s | 354 s | `large` | once a day | each push to `main` |
+| One of four of them, `signs/run.py --share` | the same | 19,554 | 37 s | 90 s | `large` | not there | each pull request |
+| [The surface sign](signs/README.md#the-surface-sign-and-its-look-alikes), `signs/finish.py` | the same | 327 | 2 s | 4 s | `signs` | no | each pull request |
+| [All signs on tiny sheets](signs/README.md#all-signs-one-tiny-sheet-at-a-time), `signs/every_sign.py --all` | the same | 7040 | 28 s | 55 s | `signs` | no | each pull request |
+| [Both doors to the Rust reader](signs/README.md#both-doors-to-the-rust-reader), `signs/same.py` | the Rust program and the page, compared | 459 sheets | 5 s | 7 s | `signs` | not there | each pull request |
+| [Scanner fuzz](signs/README.md#the-scanner-fuzz) of signs and numbers, fixed seeds, `signs/fuzz.py` | the page (pictures) | 600 | 10 s | 23 s | `damage` | no | each pull request |
+| [Scanner fuzz of whole texts](signs/README.md#the-fuzz-of-whole-texts), fixed seeds, `signs/text_fuzz.py` | the page (pictures) | 56 | 6 s | 13 s | `damage` | no | each pull request |
+| Each text in each font, with damage, `signs/text_fuzz.py --all` | the page (pictures) | 3864 | 198 s | 126 to 190 s for each of 4 parts | `texts`, 4 jobs | no | each pull request |
+| New seeds, 1000 for signs and 300 for texts | the page (pictures) | 1300 | | 159 s | `new-seeds` | no | each push to `main` |
+| [The charts](charts/README.md), all typefaces, `charts/run.py --all` | the Rust programs | 1170 charts, 108,040 rows | 162 s | 57, 137 and 143 s for the 3 parts | `charts`, 3 jobs | once a day; 43 charts with each pull request | each pull request |
+| Each box and row of the charts alone, `charts/run_cases.py` | the Rust programs | 2166 | 2 s | 6 s | `ways` | each pull request | each pull request |
+| [The ways to write a tolerance](charts/tolerances/README.md), `charts/tolerances/run.py --all` | a probe around the Rust reader | 2544 | 12 s | 8 s | `ways` | once a day; 318 with each pull request | each pull request |
+| [Inch or mm](charts/units/README.md), `charts/units/run.py` | a probe around the Rust reader | 182 sheets | 5 to 19 s | 7 s | `ways` | once a day; 79 with each pull request | each pull request |
+| Of inch and mm at one size, `charts/units/both/score.py` | the probe and the Rust program | 340 | 28 s | 16 s | `ways` | once a day | each pull request |
+
+A picture is read by the page only: the reader of scans and photos is JavaScript, and no Rust program reads a picture yet. All that is a PDF asks the example program of `reader/`, and `same.py` shows on 459 sheets that the page gives the same answer.
+
+When a set is red, its lines name the case, what was read, what is right and the one command that runs this case alone: [signs/README.md](signs/README.md#when-a-test-is-red).
+
 ## Drawings that are not ours
 
 Real sheets of single parts, for all to use (#4). [public/SHA256SUMS](public/SHA256SUMS) has the sum of each file, and the test checks it.

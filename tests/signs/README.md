@@ -182,22 +182,23 @@ Every set runs with each pull request that touches code ([signs.yml](../../.gith
 | `signs` | the checks of the tools, the small set, the surface sign, all signs on tiny sheets, both doors |
 | `large` | one of four of the 78,753 cases, always the same ones; on main all of them |
 | `damage` | both kinds of scanner fuzz with their fixed seeds |
-| `texts`, two halves | each text in each font once, with damage |
-| `charts`, `ways` | the charts of [tests/charts](../charts/README.md): typefaces, ways to write a size, tolerances, units |
+| `texts`, four parts | each text in each font once, with damage |
+| `charts`, three parts by the form of the letters | all charts of [tests/charts](../charts/README.md) in all typefaces |
+| `ways` | each box and row of the charts alone, the ways to write a tolerance, inch or mm |
 | `new-seeds` | on main only |
 
 The fonts are fetched at a fixed commit, each with its sum, and kept in the cache of the CI. A download that fails ends the job with the name of the font: no test runs without its font, and none passes without it.
 
 ## When a test is red
 
-Each case that is not as its list says is printed with what was read, what is right, and the command that runs it alone:
+Each case that is not as its list says is printed with what was read, what is right, and the command that runs it alone. This one came from a reader that was broken on purpose, so that it read the counterbore sign as the countersink:
 
 ```
-NEW FAULT: depth, pdf as clean lines, beside 40
-    read:  40 (size): WRONG without a mark (sign-lost)
-    right: the size ↧40, without a mark; no other size, and no letter or digit that nobody wrote
+NEW FAULT: counterbore, pdf as clean lines, beside 40
+    read:  ⌵40 (size): WRONG without a mark (sign-lost)
+    right: the size ⌴40, without a mark; no other size, and no letter or digit that nobody wrote
     known: right, in no list
-    again: python3 tests/signs/every_sign.py target/web-page target/release/examples/sizes --case 'depth, pdf as clean lines, beside 40'
+    again: python3 tests/signs/every_sign.py target/web-page target/release/examples/sizes --case 'counterbore, pdf as clean lines, beside 40'
 ```
 
 - **NEW FAULT, CHANGED, WORSE:** repair it, or, when it is a fault of the reader that stays for now, run with `--write`. The fault goes under its cause.

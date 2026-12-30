@@ -1,10 +1,14 @@
 //! What limits a general tolerance to some sizes: a range (OVER 100 MM), another value, a kind of feature or a material, in the lines
-//! around it. Which sizes are meant is not worked out: the drawing asks.
-//! Provenance: port of `web/page/read-limited.js`, of this repository.
+//! around it, and each text right at it that is not understood (understood.rs). Which sizes are meant is not worked out: the drawing
+//! asks.
+//! Provenance: port of `web/page/read-limited.js`, of this repository; what is not understood, and headings in larger letters: #73.
 
+use super::ground::Ground;
 use super::letters::tidy;
 use super::pattern::patterns;
 use super::run::Run;
+use super::statement::statement;
+use super::understood::{is_caption, is_cut, is_understood};
 use super::value::plain;
 
 const NO: &str = "(?<![A-ZÄÖÜß])";
@@ -23,6 +27,7 @@ patterns! {
     OTHER = any_case(r"^(?:MATERIAL|MAT'?L|WERKSTOFF|FINISH|OBERFL|PLATING|COATING|HEAT TREAT|TITLE|DWG|DRAWING (?:NO|NUMBER|TITLE)|PART (?:NO|NUMBER|NAME)|REV|SCALE|SHEET(?! METAL)|DATE|DRAWN|CHECKED|APPR|WEIGHT|BENENNUNG|MA(?:SS|ß)STAB)");
     /// How rough a surface may be, as a line of its own: SURFACES 63 RA UNLESS OTHERWISE NOTED. It says nothing about a length.
     ROUGH = any_case(r"^(?:\d{{1,2}}[.)] )?(?:(?:ALL|MACHINED|OTHER) )*(?=.*(?:{FINE}|FINISH|ROUGHNESS|TEXTURE)\b)(?:SURFACES?|(?:SURFACE )?(?:FINISH|ROUGHNESS|TEXTURE))(?: (?:FINISH|ROUGHNESS|TEXTURE))?(?: (?:TO BE|IS|ARE))?[ :=]*(?:{FINE} ?)?\d+(?:[.,]\d+)? ?(?:[µμ] ?(?:M|IN)\.?|MICRO ?-?INCH(?:ES)?|MICRONS?)? ?{FINE}?(?: MAX\.?| OR BETTER)?(?:,? UNLESS OTHERWISE (?:NOTED|SPECIFIED|STATED|SHOWN|INDICATED))?\.?$");
+    WORD = any_case(r"[A-ZÄÖÜ]{{3}}");
     /// A note of its own begins.
     NUMBERED = new(r"^\d{{1,2}}[.)] ");
 }
@@ -30,6 +35,14 @@ patterns! {
 const LINES: usize = 12;
 /// Of the nearest texts: a page can hold thousands on one place.
 const MOST: usize = 150;
+/// Letters of one line are as large as the others; a heading can be so many times larger.
+const ALIKE: f64 = 1.3;
+const HEADING: f64 = 2.2;
+
+/// Does a word stand with a value, as in HOLES ±0.1?
+pub fn is_of_a_kind(text: &str) -> bool {
+    WORD.is(&tidy(text))
+}
 
 pub fn is_range(text: &str) -> bool {
     let is_span = || {
@@ -65,23 +78,58 @@ impl Line {
 /// The texts of the page that can limit a value: `texts` those that can, `values` the ones with a ± that was not taken.
 pub struct Around<'a> {
     pub runs: &'a [Run],
+    pub ground: &'a Ground,
     pub texts: Vec<usize>,
     pub values: Vec<usize>,
     /// Is it a size of the drawing, whose words speak of itself?
     pub is_size: Vec<bool>,
 }
 
+/// Where a text stands to the value: `next`: in the next line or close beside; `close`: also behind lines of nothing but known words;
+/// `over`: above it.
+#[derive(Clone, Copy)]
+struct Place {
+    next: bool,
+    close: bool,
+    over: bool,
+}
+
 impl Around<'_> {
-    fn says(&self, r: &Run, n: &Line, close: bool) -> bool {
-        let ratio = self.runs[n.id].size / r.size;
+    fn says(&self, r: &Run, n: &Line, near: &[Line], at: Place) -> bool {
         !n.field
             && !ROUGH.is(&n.text)
             && (is_range(&n.text)
                 || self.values.contains(&n.id)
-                || (close
-                    && !self.is_size[n.id]
-                    && ratio.max(1.0 / ratio) < 1.3
-                    && PART.is(&n.text)))
+                || (at.close && !self.is_size[n.id] && self.is_of_some(r, n, near, at)))
+    }
+
+    /// Does a text right at the value name some sizes, or something that is not understood?
+    fn is_of_some(&self, r: &Run, n: &Line, near: &[Line], at: Place) -> bool {
+        let o = &self.runs[n.id];
+        let times = o.size / r.size;
+        let is_line = times.max(1.0 / times) < ALIKE;
+        let is_part = PART.is(&n.text);
+        if is_line && is_part && at.next {
+            return true;
+        }
+        // A word in the next cell of the title block, or the value of another field, is not about the tolerance.
+        (is_line || (at.over && (1.0..HEADING).contains(&times)))
+            && (is_part || !is_understood(&n.text))
+            && !is_cut(r, o, self.ground)
+            && !self.has_caption(n, near)
+    }
+
+    /// Does the label of a field stand right before it in its row, or right above it?
+    fn has_caption(&self, n: &Line, near: &[Line]) -> bool {
+        let o = &self.runs[n.id];
+        near.iter().any(|f| {
+            let c = &self.runs[f.id];
+            let up = (c.y - o.y) / o.size;
+            let gap = (o.x0 - c.x1) / o.size;
+            let before = up.abs() < 0.5 && gap > -0.2 && gap < 10.0;
+            let above = up > 0.5 && up < 2.6 && (c.x0 - o.x0).abs() < o.size;
+            f.id != n.id && (before || above) && is_caption(&f.text)
+        })
     }
 
     /// The text that limits the value at `i`.
@@ -97,11 +145,16 @@ impl Around<'_> {
         ids.sort_by(|a, b| far(&self.runs[*a]).total_cmp(&far(&self.runs[*b])));
         ids.truncate(MOST);
         let near: Vec<Line> = ids.iter().map(|k| Line::of(*k, &self.runs[*k])).collect();
+        let at = |next| Place {
+            next,
+            close: next,
+            over: false,
+        };
         let beside = near.iter().find(|n| {
             let o = &self.runs[n.id];
             (o.y - r.y).abs() < 0.5 * r.size
                 && aside(o) < 15.0 * r.size
-                && self.says(r, n, aside(o) < 4.0 * r.size)
+                && self.says(r, n, &near, at(aside(o) < 4.0 * r.size))
         });
         if let Some(n) = beside {
             return Some(n.id);
@@ -116,7 +169,9 @@ impl Around<'_> {
     fn in_lines(&self, r: &Run, own: &Line, near: &[Line], up: bool) -> Option<usize> {
         let gap = |n: &Line, a: &Line| {
             let (n, a) = (&self.runs[n.id], &self.runs[a.id]);
-            (if up { n.y - a.y } else { a.y - n.y }) / a.size
+            // The room below a heading is that of its own letters.
+            let size = if up { a.size.max(n.size) } else { a.size };
+            (if up { n.y - a.y } else { a.y - n.y }) / size
         };
         let next = |n: &Line, a: &Line, wide: f64| {
             let (o, b) = (&self.runs[n.id], &self.runs[a.id]);
@@ -126,6 +181,7 @@ impl Around<'_> {
                 && o.x1 > b.x0 - wide * b.size
         };
         let mut row = vec![own];
+        let mut close = true;
         for i in 0..LINES {
             row.retain(|a| !up || !a.first);
             let from: Vec<(&Line, f64)> = row
@@ -145,9 +201,15 @@ impl Around<'_> {
                         .any(|(a, end)| next(n, a, 2.0) && gap(n, a) <= end + 0.3)
             };
             let here: Vec<&Line> = near.iter().filter(follows).collect();
-            if let Some(n) = here.iter().find(|n| self.says(r, n, i == 0)) {
+            let at = Place {
+                next: i == 0,
+                close,
+                over: up,
+            };
+            if let Some(n) = here.iter().find(|n| self.says(r, n, near, at)) {
                 return Some(n.id);
             }
+            close &= here.iter().all(|n| statement(&n.text).unknown == 0);
             if here.is_empty() {
                 break;
             }

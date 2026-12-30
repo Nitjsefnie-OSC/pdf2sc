@@ -125,6 +125,9 @@ pub struct Drawing {
     pub unit_from: Option<UnitFrom>,
     #[serde(default, deserialize_with = "maybe")]
     pub general_tolerance: Option<crate::general::General>,
+    /// Why the sheet's general tolerance is not clear, so that no size has it: each size says so. Never in a file.
+    #[serde(skip)]
+    pub general_open: Option<String>,
     #[serde(deserialize_with = "given")]
     pub scale: Option<Scale>,
     #[serde(default = "nothing")]

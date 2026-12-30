@@ -25,9 +25,15 @@ def test_font():
     assert check.problems(["tests/x/A.ttf", "tests/x/A.OFL.txt", "tests/x/B.ttf"], "", lambda f: "fine") == ["tests/x/B.ttf: a font without its licence beside it"]
 
 
+def test_numbers():
+    text = {"a/net.bin": "\0\n" * 401, "a/text.bin": "x\n" * 401, "a/path.bin": "\0 /Users/someone/x"}
+    assert check.problems(list(text), "", text.get) == ["a/text.bin: more than 400 lines", "a/path.bin: a private path"]
+
+
 if __name__ == "__main__":
     test_rules()
     test_base64()
     test_svg()
     test_font()
+    test_numbers()
     print("test_check: ok")

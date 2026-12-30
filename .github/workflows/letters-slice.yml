@@ -1,0 +1,51 @@
+# Slice 2 of #301, the letters (#309): the crate slices/02-letters, alone. Its gate is its two judges, which share no code with it:
+# no single sign of tests/signs is wrong without a mark, and on the made-up sheets, whole and damaged on purpose, only those texts
+# are that slices/02-letters/tests/known.txt names. The aim is that this list is empty.
+# The network of the crate is not made again here: that takes some minutes, and its README says how.
+# The crate is a workspace of its own until it has its first user. Then its steps go into ci.yml, and this file goes.
+# No required check: it starts only for a change of these files.
+name: Letters slice
+on:
+  push:
+    branches: [main]
+    paths: ["slices/02-letters/**", "sheet/**", "Cargo.toml", "tests/sheets/**", "tests/signs/**", "tests/drawings/pen.py", ".github/workflows/letters-slice.yml"]
+  pull_request:
+    paths: ["slices/02-letters/**", "sheet/**", "Cargo.toml", "tests/sheets/**", "tests/signs/**", "tests/drawings/pen.py", ".github/workflows/letters-slice.yml"]
+permissions: {contents: read}
+jobs:
+  letters-slice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt
+          rustup default 1.99.1
+      - name: The crate
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --locked --release --example ask
+        working-directory: slices/02-letters
+      - run: python3 -I slices/02-letters/tests/test_score.py
+      - name: The open fonts, each at a fixed commit, kept between runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: {path: target/sign-fonts, key: "sign-fonts-${{ hashFiles('tests/signs/fonts.py') }}"}
+      - run: python3 tests/signs/fonts.py --fetch
+      - name: No single sign is wrong without a mark
+        run: |
+          python3 -I slices/02-letters/tests/doors.py pack
+          python3 -I slices/02-letters/tests/run.py doors
+      - name: No word with letters and digits that look alike is wrong without a mark
+        run: python3 -I slices/02-letters/tests/alike.py
+      - name: Made-up sheets, whole, against the list of known faults
+        run: |
+          python3 -I slices/02-letters/tests/sheets.py pack
+          python3 -I slices/02-letters/tests/run.py sheets --known slices/02-letters/tests/known.txt
+      - name: The same sheets, damaged on purpose
+        run: |
+          python3 -I slices/02-letters/tests/damage.py --seed 1
+          python3 -I slices/02-letters/tests/run.py sheets --damaged 1 --known slices/02-letters/tests/known.txt

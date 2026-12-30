@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Repository rules that a machine can hold (AGENTS.md): each drawing has a row in tests/README.md, also one
 written as Base64, files stay under 400 lines, no private paths. An SVG in tests/ is a drawing too: a program writes
-it, with its font as Base64, so it needs a row and may be long. Original code."""
+it, with its font as Base64, so it needs a row and may be long. A file with a zero byte is numbers and has no lines.
+Original code."""
 import pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -23,7 +24,7 @@ def problems(files, rows, read):
             if not drawn:
                 continue
         text = read(name)
-        if not drawn and path.name not in ("LICENSE", "Cargo.lock", "package-lock.json") and text.count("\n") > 400:
+        if not drawn and path.name not in ("LICENSE", "Cargo.lock", "package-lock.json") and "\0" not in text and text.count("\n") > 400:
             out.append(f"{name}: more than 400 lines")
         if not name.startswith("scripts/") and re.search(r"/Users/|/home/[a-z]", text):
             out.append(f"{name}: a private path")

@@ -12,10 +12,11 @@ The one that invents least was to be taken. Compared on clean pictures: the draw
 
 | | Made up, 100 dpi: right / wrong | 150 dpi | 200 dpi | The 21 pictures: right / wrong |
 |---|---|---|---|---|
-| Own net, in the plugin | 126 / 8 | 139 / 7 | 145 / 3 | 193 / 11 |
+| Own net, in the plugin, since [#339](https://github.com/mkinney/pdf2sc/pull/339) | 129 / 8 | 140 / 7 | 145 / 3 | 216 / 14 |
+| The same before | 126 / 8 | 139 / 7 | 145 / 3 | 193 / 11 |
 | The page's reader with Tesseract, before [#287](https://github.com/mkinney/pdf2sc/pull/287) | 98 / 40 | 143 / 10 | 145 / 6 | 115 / 79 |
 
-At 150 dpi the page reads four sizes more. It has more wrong ones at each. No wrong size of the plugin is without a doubt of its own beside "read from a picture".
+At 150 dpi the page reads three sizes more. It has more wrong ones at each. No wrong size of the plugin is without a doubt of its own beside "read from a picture".
 
 The page reads clean pictures in a new way since then ([163-pictures.md](163-pictures.md)). That file counts 108 right, 62 wrong and 37 invented on the same 21 pictures, with a judge of its own; the table was not measured again. On its nine made-up pictures ([tests/shots](../../tests/README.md)) the page is ahead: it builds nine of nine parts, and the plugin six, none of the three at 100 dpi. The plugin reads 95 of their 102 sizes right and two wrong, both at 100 dpi and with a doubt: their text names its unit, so they get a value in it ([301-unit-kinds.md](301-unit-kinds.md)).
 
@@ -35,8 +36,10 @@ The page reads clean pictures in a new way since then ([163-pictures.md](163-pic
 - **A size in two units,** `40 [1.575in]`, is one size, the first one. When only the second one cannot be read, the first one stands with a doubt of its own, as in point 1 of [163-pictures.md](163-pictures.md). When both are read and differ, that is a doubt too. That they agree takes no doubt away here.
 - **The unit has to be named or chosen.** A picture does not know how large its paper was, so the scale proves nothing. What the sheet says in words counts.
 - **A sheet that lies on its side or stands on its head is refused** in one sentence. 60 on its head is a clean 09. The page asks the person which way is up; the plugin can only say it.
-- **Refused in one sentence:** a photo or a shaded picture, a picture without numbers, one with far too much on it, one with too many pixels, a broken one.
-- **Limits.** 12.5 million pixels, and 100 million for a PNG that is not interlaced, which is made smaller while it is read; known from the header before anything is unpacked. A drawing of 4000 x 3000 took 1.9 to 2.6 seconds within SolidCraft's 128 MB and 30 seconds. Noise, dust, grids and hatching over the whole picture were refused within 1.5 seconds.
+- **Refused in one sentence:** a photo or a shaded picture, a picture without numbers, one with too many letters, one with so many lines and letters that it would take too long, one with too many pixels, a broken one.
+- **A picture with far too many lines is read, not refused** ([decided](https://github.com/mkinney/pdf2sc/issues/163#issuecomment-8220078300)). Of more than 6000 pieces the longest are followed, and what lies outside of the frame of the sheet goes first. Each size says "check this:" for it, the name of the part begins with `CHECK:`, and the report says how many pieces were left out and names each text outside of the frame.
+- **Above a second, higher limit it is refused in one sentence.** The limit is the time that the picture would take, counted in pieces of lines: one piece that can be a letter counts as 12, and the limit is 54 000 (`reader/src/scan/crowd.rs`). It holds only where there are clearly more than 6000 pieces of lines, and is looked at before the letters are read and again while they are.
+- **Limits.** 12.5 million pixels, and 100 million for a PNG that is not interlaced, which is made smaller while it is read; known from the header before anything is unpacked. A drawing of 4000 x 3000 took 1.9 to 2.6 seconds within SolidCraft's 128 MB and 30 seconds. With the second limit, on a computer that was busy with other work: pictures of that size full of streaks, grids and dust were refused after 1.2 to 5.9 seconds, with the start of SolidCraft. Those just below the limit were read in 11 to 17 seconds, and real pages with too many lines in up to 12. A computer half as fast says the sentence after about 12 seconds of the 30; a picture just below the limit can need all of them there. Of 260 pages of PDFs that are not public, painted at 200 and 300 dpi, 48 were refused for too many lines or letters before, and 10 are now; no page that was read before is refused.
 - `png`, `zune-jpeg` and `image-webp` (MIT or Apache-2.0) unpack the files. The first two are in the plugin already, for the pictures inside of PDFs.
 
 ## From lines to a part

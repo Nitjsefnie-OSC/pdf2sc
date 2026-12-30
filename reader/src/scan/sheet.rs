@@ -36,6 +36,8 @@ pub struct Trace {
     /// Small filled rounds on the lines: a dimension line can end in one.
     pub dots: Vec<Dot>,
     pub said: Vec<Said>,
+    /// Those outside of the frame of a crowded sheet.
+    pub outside: Vec<Said>,
     pub pens: Pens,
     /// The boxes of shaded pictures of the part.
     pub shaded: Vec<[usize; 4]>,
@@ -106,18 +108,18 @@ impl Trace {
             };
             (0..12).map(corner).collect()
         }));
-        for s in &self.said {
-            page.texts.push(Text {
-                text: s.text.clone(),
-                at: to(s.at),
-                along: s.way.map(|n| n as f64),
-                width: s.long * q,
-                by_shape: Vec::new(),
-                height: s.cap * q / CAPITAL,
-                unsure: false,
-                parts: Vec::new(),
-            });
-        }
+        let text = |s: &Said| Text {
+            text: s.text.clone(),
+            at: to(s.at),
+            along: s.way.map(|n| n as f64),
+            width: s.long * q,
+            by_shape: Vec::new(),
+            height: s.cap * q / CAPITAL,
+            unsure: false,
+            parts: Vec::new(),
+        };
+        page.texts.extend(self.said.iter().map(text));
+        page.outside = self.outside.iter().map(text).collect();
         let doubtful = self.said.iter().flat_map(|s| &s.unsure);
         page.scanned = Some(
             doubtful

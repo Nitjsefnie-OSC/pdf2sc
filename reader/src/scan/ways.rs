@@ -2,6 +2,7 @@
 //! read only one way say how the sheet lies.
 //! Provenance: original code; that the way needs a proof is docs/decisions/5-scans.md, of this repository.
 
+use super::crowd::Load;
 use super::signs::{DOWN, HEAD, LEVEL, Sheet, UP, Way};
 use super::text::{Reader, Said};
 use super::words::Word;
@@ -80,12 +81,13 @@ fn on_side([below, above]: [Seen; 2], proofs: [usize; 2]) -> Seen {
 }
 
 impl Reader {
-    /// What each row says. An error: the sheet does not lie as it is read.
+    /// What each row says. An error: the sheet does not lie as it is read, or so much of it is no letter that the picture takes too long.
     pub fn rows(
         &self,
         sheet: &Sheet,
         words: &[Word],
         cap: f64,
+        load: &mut Load,
     ) -> Result<Vec<Option<Said>>, Refusal> {
         let read = |word: &Word| {
             // Of a few pieces the shape does not say which way they stand, as two digits that touch are wide.
@@ -98,7 +100,20 @@ impl Reader {
                 side: of([UP, DOWN], few || word.up),
             }
         };
-        let rows: Vec<Row> = words.iter().map(read).collect();
+        let mut rows: Vec<Row> = Vec::new();
+        for word in words {
+            let row = read(word);
+            let is_letter = |id: &u16| {
+                let all = row.level.iter().chain(&row.side).flatten();
+                all.into_iter().any(|(said, _)| said.ids.contains(id))
+            };
+            let ids = word.items.iter().map(|p| p.id);
+            load.lines_after_all(ids.filter(|id| !is_letter(id)));
+            if load.is_too_much() {
+                return Err(Refusal::TooMuch);
+            }
+            rows.push(row);
+        }
         let level = proofs(rows.iter().map(|r| &r.level));
         let side = proofs(rows.iter().map(|r| &r.side));
         let [lying, plain] = [

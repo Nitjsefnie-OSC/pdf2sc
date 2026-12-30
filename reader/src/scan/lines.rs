@@ -20,7 +20,7 @@ pub const ALIKE: f64 = 1.45;
 /// What is not so dark, as a part of the paper, is a gap.
 const FAINT: f64 = 0.12;
 /// More pieces of lines than this are not put together: it would take minutes.
-const MOST: usize = 6000;
+pub const MOST: usize = 6000;
 
 #[derive(Clone, Debug)]
 pub struct Stroke {

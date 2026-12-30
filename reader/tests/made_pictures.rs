@@ -2,9 +2,9 @@
 //! soft on a heavy line, dots in place of arrow heads, and a sheet with far more strokes than a drawing has. The sheets are tests/made-pictures and
 //! tests/pictures. Original code.
 
-use pdf2sc_reader::Page;
 use pdf2sc_reader::scan::Shot;
-use pdf2sc_reader::sizes::{Doubt, Kind, Size, Topic, Unit};
+use pdf2sc_reader::sizes::{Doubt, Kind, Size, Topic, Unit, Why};
+use pdf2sc_reader::{Page, Refusal};
 use std::path::Path;
 
 fn file(name: &str) -> Vec<u8> {
@@ -147,7 +147,7 @@ fn crowded_with(h: usize, outline: Option<[usize; 4]>) -> Vec<u8> {
 }
 
 /// The made-up plate inside of the frame of a sheet, and around the frame the edge of a film: level streaks, each longer than the
-/// short lines of the drawing, and more of them than are followed.
+/// short lines of the drawing, and more of them than are followed. Among them stands a number, the 100 of the plate once more.
 fn in_a_dirty_margin() -> Vec<u8> {
     let plate = Shot::open(&file("pictures/plate.png")).unwrap();
     let ([pw, ph], grey) = plate.picture();
@@ -176,7 +176,8 @@ fn in_a_dirty_margin() -> Vec<u8> {
         let mut x = 12 + (y / 8 % 3) * 40;
         while x + long < w - 12 {
             let beside = x + long + 30 > left && x < right + 30;
-            if !(beside && y + 30 > top && y < bottom + 30) {
+            let at_number = x + long > 360 && x < 600 && y > 360 && y < 500;
+            if !(beside && y + 30 > top && y < bottom + 30) && !at_number {
                 for k in 0..long {
                     all[y * w + x + k] = 0;
                     all[(y + 1) * w + x + k] = 0;
@@ -188,6 +189,16 @@ fn in_a_dirty_margin() -> Vec<u8> {
         y += 8;
     }
     assert!(streaks > 6000, "{streaks}");
+    let page = plate.read().unwrap();
+    let number = page.texts.iter().find(|t| t.text == "100").unwrap();
+    let k = pw as f64 / page.width;
+    let [x, y, wide, high] =
+        [number.at[0], number.at[1], number.width, number.height].map(|v| (v * k) as usize);
+    for j in 0..high + 4 {
+        let from = (y + 2 - high + j) * pw + x - 3;
+        let to = (400 + j) * w + 400;
+        all[to..to + wide + 6].copy_from_slice(&grey[from..from + wide + 6]);
+    }
     png(w, h, &all)
 }
 
@@ -207,6 +218,46 @@ fn the_margin_outside_of_the_frame_goes_before_the_drawing() {
     for size in &sizes {
         assert!(size.doubts.contains(&Doubt::LinesLeft), "{size:?}");
     }
+    // A text out there is in no size, and the person hears of it.
+    let got = page.sizes_in(Some(Unit::Mm)).unwrap();
+    let said = page.asides(&got);
+    let notes = said.iter().find(|a| a.topic == Topic::Notes);
+    let each = &notes.expect("it is said").each;
+    let number = ["100".to_string(), Why::Outside.said().to_string()];
+    assert!(each.contains(&number), "{each:?}");
+}
+
+/// With far more strokes, which cross each other, it would take longer than the plugin has: there the picture is refused, and before
+/// its letters are looked at.
+#[test]
+fn a_picture_with_far_too_many_strokes_is_refused() {
+    let plate = Shot::open(&file("pictures/plate.png")).unwrap();
+    let ([w, h], grey) = plate.picture();
+    let (wide, high) = (3 * w, 3 * h);
+    let mut all = vec![255_u8; wide * high];
+    for (y, row) in grey.chunks(w).enumerate() {
+        all[y * wide..y * wide + w].copy_from_slice(row);
+    }
+    // Slanted strokes beside the plate, each at a place of its own: a row of numbers that repeats only after a long time.
+    let (mut n, long) = (339_usize, 60);
+    let mut next = |most: usize| {
+        n = (n * 1_103_515_245 + 12_345) % (1 << 31);
+        (n >> 8) % most
+    };
+    for _ in 0..wide * high / 1_000 {
+        let (x, y) = (next(wide - long - 2), next(high - long - 2));
+        if x < w + 20 && y < h + 20 {
+            continue;
+        }
+        let up = next(2) == 1;
+        for k in 0..long {
+            let row = if up { y + long - k } else { y + k };
+            all[row * wide + x + k] = 0;
+            all[row * wide + x + k + 1] = 0;
+        }
+    }
+    let refused = Shot::open(&png(wide, high, &all)).unwrap().read();
+    assert_eq!(refused.err(), Some(Refusal::TooMuch));
 }
 
 /// A large rectangle on a crowded sheet is not its frame when the texts stand outside of it: it was taken for the frame, and the

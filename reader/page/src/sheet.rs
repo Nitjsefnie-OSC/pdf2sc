@@ -97,6 +97,7 @@ fn why(why: Why) -> &'static str {
         Why::Title => "title",
         Why::Table => "table",
         Why::Zone => "zone",
+        Why::Outside => "outside",
         Why::Frame => "frame",
         Why::Scale => "scale",
         Why::Letter => "letter",

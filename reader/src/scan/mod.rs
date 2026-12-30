@@ -149,6 +149,18 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     if words.taken.len() > MOST_LETTERS {
         return Err(Refusal::TooMuch);
     }
+    let chains = |ink: &Ink| thin::thinned(ink, |_| true).chains();
+    let chains = match &tones {
+        Some(t) => chains(&t.pale)
+            .into_iter()
+            .chain(chains(&t.black))
+            .collect(),
+        None => chains(&ink),
+    };
+    let mut load = crowd::Load::of(&chains, &all.id, ink.w, &words.taken);
+    if load.is_too_much() {
+        return Err(Refusal::TooMuch);
+    }
     let view = signs::Sheet {
         pic,
         id: &all.id,
@@ -156,7 +168,7 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     };
     let reader = text::Reader::new().ok_or(Refusal::BadPicture)?;
     let mut said = Vec::new();
-    let rows = reader.rows(&view, &words.words, cap)?;
+    let rows = reader.rows(&view, &words.words, cap, &mut load)?;
     for (w, own) in words.words.iter().zip(rows) {
         // What says nothing was lines.
         for p in &w.items {
@@ -192,9 +204,11 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
         found.left += p.left;
         found.margin |= p.margin;
     }
+    let mut outside = Vec::new();
     if let Some(frame) = frame.filter(|_| found.margin) {
-        // What looks like letters out there is dirt too.
-        said.retain(|s| crowd::inside(&frame, s.at, 0.5 * cap));
+        // What looks like letters out there is no drawing either. The person is told what it says.
+        let is_in = |s: &text::Said| crowd::inside(&frame, s.at, 0.5 * cap);
+        (said, outside) = said.into_iter().partition(is_in);
     }
     let sight = look.at(ink);
     let edges = tones.as_ref().map(|t| &t.black);
@@ -233,6 +247,7 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
         arrows,
         dots,
         said,
+        outside,
         pens,
         shaded,
     })

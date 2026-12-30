@@ -15,7 +15,7 @@ use super::frames::{frames, joined};
 use super::general::general_of;
 use super::geometry::round;
 use super::kinds::{self, Kinds};
-use super::lost::{missed, only_words};
+use super::lost::{missed, only_words, outside};
 use super::named::Named;
 use super::note::note;
 use super::notes::in_lists;
@@ -266,6 +266,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     let mut left: Vec<Left> = left.collect();
     left.extend(missed(&runs, &sheet.others, &items, &ground));
     left.extend(only_words(&items));
+    left.extend(outside(page));
     if ground.work.is_too_much() || budget.is_spent() {
         return Err(Refusal::Crowded);
     }

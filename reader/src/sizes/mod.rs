@@ -98,6 +98,7 @@ mod seams;
 mod second;
 mod sign;
 mod sign_beside;
+mod size_table;
 mod slanted;
 mod sound;
 mod speaks;

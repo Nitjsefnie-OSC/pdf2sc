@@ -49,7 +49,7 @@ Untidy made-up sheets, each with its known part, are made by one command and not
 
 [scans/truth.json](scans/truth.json) says what stands on the two scans and where, read by eye from enlarged pictures. `unclear`: that part of the size cannot be read by a person either.
 
-What stands on the made-up picture is in its test, [reader/tests/made_pictures.rs](../reader/tests/made_pictures.rs), which also makes a sheet with too many strokes out of [pictures/plate.png](pictures/plate.png).
+What stands on these two made-up pictures is in their test, [reader/tests/made_pictures.rs](../reader/tests/made_pictures.rs), which also makes a sheet with too many strokes out of [pictures/plate.png](pictures/plate.png).
 
 [drawings/truth.json](drawings/truth.json) says for each of the twenty what stands on it and where: kind, value, tolerance, count, and the line or circle it belongs to. The script writes it while it draws. [web/tests/reading.mjs](../web/tests/reading.mjs) counts what the page reads right, wrong, not at all and too much, and checks that the files are what the script draws.
 

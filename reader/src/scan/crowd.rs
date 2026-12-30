@@ -4,7 +4,10 @@
 
 use super::fit::Circle;
 use super::grey::{Piece, Pieces};
+use super::lines::MOST;
+use super::thin::Chain;
 use crate::shapes::Point;
+use std::collections::{HashMap, HashSet};
 
 /// Of the picture: a frame is at least so wide and so high.
 const LARGE: f64 = 0.55;
@@ -12,6 +15,10 @@ const LARGE: f64 = 0.55;
 const LEAN: f64 = 0.02;
 /// Of its length: so much of a side has ink.
 const WHOLE: f64 = 0.8;
+/// The time that a crowded picture takes, in pieces of lines: with more than this it is refused.
+const WORK: usize = 54_000;
+/// To look at one piece that can be a letter takes as long as so many pieces of lines.
+const LETTER: usize = 12;
 
 /// A run of points, alone or with something beside it.
 pub trait Run {
@@ -27,6 +34,48 @@ impl Run for &[Point] {
 impl Run for (Circle, Vec<Point>) {
     fn points(&self) -> &[Point] {
         &self.1
+    }
+}
+
+/// Would this picture take too long? The plugin has 30 seconds, and most of them go to the letters: it is said before all of them
+/// are looked at.
+pub struct Load {
+    /// Pieces of lines, without those of what can still be a letter.
+    lines: usize,
+    /// How many pieces each of these has, by its number.
+    of: HashMap<u16, usize>,
+    /// How many can be a letter, also those that turn out to be lines.
+    letters: usize,
+}
+
+impl Load {
+    /// `chains`: of all ink. `id`: which piece of ink each pixel belongs to. `taken`: the pieces that can be letters.
+    pub fn of(chains: &[Chain], id: &[u16], w: usize, taken: &HashSet<u16>) -> Self {
+        let mut out = Self {
+            lines: 0,
+            of: HashMap::new(),
+            letters: taken.len(),
+        };
+        for c in chains {
+            let own = c.points.get(c.points.len() / 2);
+            let own = own.and_then(|[x, y]| id.get(*y as usize * w + *x as usize));
+            match own.filter(|i| taken.contains(i)) {
+                Some(i) => *out.of.entry(*i).or_default() += 1,
+                None => out.lines += 1,
+            }
+        }
+        out
+    }
+
+    /// These are no letters.
+    pub fn lines_after_all(&mut self, ids: impl Iterator<Item = u16>) {
+        self.lines += ids.filter_map(|i| self.of.remove(&i)).sum::<usize>();
+    }
+
+    /// Only a crowded picture is, one with clearly more pieces of lines than are followed. Many letters alone have a limit of
+    /// their own.
+    pub fn is_too_much(&self) -> bool {
+        4 * self.lines > 5 * MOST && self.lines + LETTER * self.letters > WORK
     }
 }
 
@@ -212,6 +261,25 @@ mod tests {
         assert_eq!(longest(&mut runs, 3), 2);
         let long: Vec<usize> = runs.iter().map(|r| r.len()).collect();
         assert_eq!(long, [9, 5, 5]);
+    }
+
+    #[test]
+    fn a_crowded_picture_has_a_limit_too() {
+        let is = |lines: usize, letters: usize| {
+            let of = HashMap::from([(7, 2_000)]);
+            Load { lines, of, letters }.is_too_much()
+        };
+        assert!(!is(20_000, 500) && !is(9_000, 3_000));
+        assert!(is(60_000, 100) && is(15_000, 4_600));
+        // Many letters alone, until some of them are lines after all.
+        assert!(!is(6_000, 5_000));
+        let mut load = Load {
+            lines: 6_000,
+            of: HashMap::from([(7, 2_000)]),
+            letters: 5_000,
+        };
+        load.lines_after_all([7, 8].into_iter());
+        assert!(load.is_too_much());
     }
 
     #[test]

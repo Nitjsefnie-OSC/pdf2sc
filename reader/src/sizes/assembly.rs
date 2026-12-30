@@ -205,7 +205,12 @@ fn listed(runs: &[Run]) -> usize {
 /// Parts that are called by name, each with another number.
 fn named(runs: &[Run], sheet: &Sheet) -> Option<Sign> {
     let (mut numbers, mut names, mut counted) = (BTreeSet::new(), Vec::new(), true);
-    let free = |i: &usize| !matches!(sheet.others[*i], Some(Why::Title | Why::Table | Why::Zone));
+    let free = |i: &usize| {
+        !matches!(
+            sheet.others[*i],
+            Some(Why::Title | Why::Table | Why::Zone | Why::Outside)
+        )
+    };
     for i in (0..runs.len()).filter(free) {
         let text = tidy(&runs[i].text);
         let Some(m) = NAMED.find(&text) else { continue };

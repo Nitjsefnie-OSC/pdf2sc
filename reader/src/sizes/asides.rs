@@ -7,6 +7,7 @@ use super::idle::is_idle;
 use super::letters::tidy;
 use super::pattern::patterns;
 use super::said::{is_month, scale_of};
+use super::size_table::tables;
 use super::speaks::speaks_of_shape;
 use super::unsaid::shown;
 use super::{Left, NoSizes, Sign, Sizes, Unit};
@@ -94,7 +95,7 @@ fn list(all: &[[String; 2]], why: bool) -> Option<String> {
 }
 
 /// Texts without a reason.
-fn plain(all: Vec<String>) -> Vec<[String; 2]> {
+pub fn plain(all: Vec<String>) -> Vec<[String; 2]> {
     all.into_iter().map(|t| [t, String::new()]).collect()
 }
 
@@ -190,13 +191,15 @@ fn is_loose_in_title(sizes: &Sizes, text: &str) -> bool {
 
 fn left(sizes: &Sizes) -> [Option<Aside>; 5] {
     let of = |is: &dyn Fn(&Left) -> bool| -> Vec<&Left> {
-        let free = |l: &&Left| is(l) && !l.used && !is_idle(&l.text, l.why == Why::Title);
+        // Whether a sheet ends at that frame was found out by a rule: what it left out is named, whatever it is.
+        let idle = |l: &Left| l.why != Why::Outside && is_idle(&l.text, l.why == Why::Title);
+        let free = |l: &&Left| is(l) && !l.used && !idle(l);
         sizes.left.iter().filter(free).collect()
     };
     let letters = |t: &str| t.chars().count();
     let tolerances = of(&|l| l.why == Why::Tolerance);
     let notes = of(&|l| match l.why {
-        Why::Note | Why::Strange => true,
+        Why::Note | Why::Strange | Why::Outside => true,
         // 4 and B name a zone of the sheet. A longer text there is something else.
         Why::Zone => letters(l.text.trim()) > 2,
         Why::Scale => is_more_than_scale(&l.text),
@@ -258,28 +261,6 @@ fn left(sizes: &Sizes) -> [Option<Aside>; 5] {
             "They stand in the title block, and are not used",
         ),
     ]
-}
-
-/// A table with letters and numbers in its cells, which is no table of holes that was read: the sizes of the drawing that are
-/// named by a letter stand there, and none of them is read yet.
-fn tables(sizes: &Sizes) -> Option<Aside> {
-    let cells = sizes.left.iter().filter(|l| l.why == Why::Table && !l.used);
-    let cells: Vec<&str> = cells.map(|l| l.text.trim()).collect();
-    let is_letter = |t: &&&str| t.len() == 1 && t.bytes().all(|c| c.is_ascii_uppercase());
-    let mut letters: Vec<&str> = cells.iter().filter(is_letter).copied().collect();
-    letters.sort_unstable();
-    letters.dedup();
-    let is_number = |t: &&&str| {
-        t.contains(|c: char| c.is_ascii_digit()) && t.replace(',', ".").parse::<f64>().is_ok()
-    };
-    let numbers = cells.iter().filter(is_number).count();
-    (letters.len() >= 2 && numbers >= 3).then(|| Aside {
-        topic: Topic::Tables,
-        text: format!(
-            "This sheet has a table of sizes ({numbers} numbers). A size that the drawing names by a letter stands there, and is not read: take it from the table."
-        ),
-        each: plain(vec![numbers.to_string()]),
-    })
 }
 
 /// What the file has besides its drawing.

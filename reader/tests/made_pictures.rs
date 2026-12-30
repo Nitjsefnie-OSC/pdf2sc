@@ -1,5 +1,5 @@
 //! Made-up pictures with the troubles that keep the lines of real pictures from being found (#163): arrow heads that are slim and
-//! soft on a heavy line, and a sheet with far more strokes than a drawing has. The sheets are tests/made-pictures and
+//! soft on a heavy line, dots in place of arrow heads, and a sheet with far more strokes than a drawing has. The sheets are tests/made-pictures and
 //! tests/pictures. Original code.
 
 use pdf2sc_reader::Page;
@@ -53,6 +53,23 @@ fn slim_soft_arrow_heads_are_found_and_said() {
     assert!(sizes.iter().filter(said).count() >= 4);
     // The sizes that the ink alone gives say nothing of it.
     assert!(sizes.iter().any(|s| !said(&s)));
+}
+
+/// `python3 -I tests/sheets/make.py bracket dots --seed 2`: a clean picture of the screen whose dimension lines end in small
+/// filled rounds. The rules for the sizes know such a dot from a PDF; the picture gave none, so no size found its line (1 of the 12
+/// was right, a diameter by its sign).
+#[test]
+fn dots_at_the_ends_of_dimension_lines_are_found() {
+    let page = read(&file("made-pictures/bracket-dots-2.png"));
+    let sizes = page.sizes_in(Some(Unit::Mm)).unwrap().sizes;
+    let lengths = [60.0, 45.0, 8.0, 8.0, 14.0, 40.0, 30.0, 44.0, 12.0, 16.0];
+    let mut truth: Vec<(Kind, f64)> = lengths.map(|v| (Kind::Length, v)).to_vec();
+    truth.extend([(Kind::Diameter, 11.0), (Kind::Diameter, 7.0)]);
+    let (right, wrong) = judged(&sizes, &truth);
+    assert!(right >= 10 && wrong == 0, "{right} right, {wrong} wrong");
+    // Each length has its two ends.
+    let lengths = sizes.iter().filter(|s| s.kind == Kind::Length);
+    assert!(lengths.filter(|s| s.points.len() == 2).count() >= 9);
 }
 
 /// A picture in grey of these pixels.

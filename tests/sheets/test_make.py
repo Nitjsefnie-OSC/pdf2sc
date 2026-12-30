@@ -322,6 +322,11 @@ class Sheets(unittest.TestCase):
         look = make.looks("slim-heads", make.Luck("bracket/slim-heads/3"))
         self.assertGreater(look["thin"], 0.7 * look["thick"])
         self.assertLess(look["arrow"], look["size"])
+        self.assertEqual(make.looks("dots", make.Luck("bracket/dots/2"))["arrows"], "dot")
+        # A dot is a filled round of 24 corners, and no line of an arrow head is drawn.
+        sheet = make.sheet("bracket", "dots", 2)[0]
+        rounds = [line for line in sheet.out if line.endswith(" h f") and line.count(" l") == 23]
+        self.assertGreaterEqual(len(rounds), 2 * 9)
 
     def test_a_picture(self):
         """The screenshot and the scan show the same sheet, and the labels lead to the ink: at the words, and at the ends of each size."""

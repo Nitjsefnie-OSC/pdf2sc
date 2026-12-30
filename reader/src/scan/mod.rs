@@ -7,6 +7,7 @@ mod axes;
 mod beside;
 mod closed;
 mod crowd;
+mod dots;
 mod fit;
 mod grey;
 mod joined;
@@ -123,6 +124,7 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     }
     beside::doubted(&mut said, &all.list);
     let thin = thin::thinned(&ink, |i| !words.taken.contains(&all.id[i]));
+    let dots = dots::dots(&ink, cap, |i| !words.taken.contains(&all.id[i]));
     drop(all);
     let sight = lines::Sight {
         pic,
@@ -154,6 +156,7 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
         left: found.left,
         bows: found.bows,
         arrows,
+        dots,
         said,
         pens,
         shaded,

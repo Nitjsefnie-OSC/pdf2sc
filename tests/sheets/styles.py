@@ -129,6 +129,8 @@ STYLES = {
 PICTURES = {
     "slim-heads": {"about": "a small, soft picture of the screen: sizes drawn nearly as heavy as the edges, with short and slim arrow heads", "picture": "screen",
                    "dpi": [110, 130], **PAINTED, "thin_share": (0.75, 0.95), "arrows": "fill", "arrow": (6.5, 8.5), "spread": (0.16, 0.22), "soft": (2.0, 3.0)},
+    "dots": {"about": "a clean picture of the screen whose dimension lines end in small filled rounds, not in arrow heads", "picture": "screen",
+             "dpi": [130, 150, 200], **PAINTED, "arrows": "dot"},
 }
 ALL = {**STYLES, **PICTURES}
 

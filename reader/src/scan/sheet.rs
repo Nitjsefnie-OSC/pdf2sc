@@ -3,6 +3,7 @@
 //! Provenance: original code; the size of the letters is that of `web/page/scan.js`, of this repository.
 
 use super::arrows::Arrow;
+use super::dots::Dot;
 use super::fit::{Circle, minus};
 use super::lines::Bow;
 use super::pens::{Drawn, Pens};
@@ -32,6 +33,8 @@ pub struct Trace {
     pub lines: Vec<Drawn>,
     pub bows: Vec<Bow>,
     pub arrows: Vec<Arrow>,
+    /// Small filled rounds on the lines: a dimension line can end in one.
+    pub dots: Vec<Dot>,
     pub said: Vec<Said>,
     pub pens: Pens,
     /// The boxes of shaded pictures of the part.
@@ -94,6 +97,15 @@ impl Trace {
             .iter()
             .map(|a| a.corners().into_iter().map(to).collect())
             .collect();
+        // A dot is a round of twelve corners, as a program draws it.
+        page.fills.extend(self.dots.iter().map(|d| {
+            let corner = |k: usize| {
+                let a = TAU * k as f64 / 12.0;
+                let (x, y) = (a.cos() * d.wide / 2.0, a.sin() * d.wide / 2.0);
+                to([d.centre[0] + x, d.centre[1] + y])
+            };
+            (0..12).map(corner).collect()
+        }));
         for s in &self.said {
             page.texts.push(Text {
                 text: s.text.clone(),

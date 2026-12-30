@@ -74,8 +74,9 @@ pub fn through(part: &Prism, view: usize, n: usize, windows: &[Window]) -> Res<O
             ));
         }
     }
+    // The page gives a size without its unit, and "12 in the front view" reads as inches.
+    let its = solver.views[view].called();
     Ok(Some(format!(
-        "the window at {{{size}}} in {} goes through: nothing says so, and {ONLY_END}",
-        solver.views[view].called()
+        "in {its}, the window at {{{size}}} goes through: nothing says so, and {ONLY_END}"
     )))
 }

@@ -15,6 +15,7 @@ pub mod design;
 pub mod doubts;
 pub mod fields;
 pub mod file;
+mod file_views;
 pub mod first;
 pub mod found;
 pub mod general;
@@ -28,6 +29,7 @@ pub mod measured;
 pub mod names;
 pub mod neat;
 pub mod number;
+pub mod older;
 pub mod panel;
 pub mod part;
 pub mod plate;
@@ -39,6 +41,7 @@ pub mod tolerated;
 pub mod unit;
 pub mod unit_named;
 pub mod unusable;
+pub mod whole_sheet;
 pub mod with_picture;
 
 /// The most entries of a file that the table takes. With it a run stays within SolidCraft's 256 calls

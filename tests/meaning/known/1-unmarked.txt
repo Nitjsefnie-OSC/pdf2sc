@@ -1,0 +1,2 @@
+# The worst: a wrong value, a wrong kind or a loss, and no mark says so. The most dangerous first.
+# Nothing stands here since #310: the 83 texts of this list are right now, or have a mark. A new one is red, and needs its cause by hand.

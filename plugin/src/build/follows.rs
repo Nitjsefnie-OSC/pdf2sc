@@ -14,6 +14,7 @@ use super::page::{Arc, View, near};
 use super::places::Solver;
 use super::sides::runs;
 use super::{Given, Res, Stop, stop};
+use crate::assume::AS_DRAWN;
 use crate::file::Kind;
 use std::collections::BTreeMap;
 
@@ -153,7 +154,7 @@ fn centered(solver: &mut Solver, told: &mut Vec<String>) -> Res<()> {
             // The word is not needed; but it must not say something else.
             let off = a.add(&b).sub(&low).sub(&high).times(0.5);
             if off.value.abs() > SLIP {
-                return Err(super::places::apart(&off));
+                return Err(super::apart::apart(&off));
             }
             continue;
         }
@@ -198,16 +199,22 @@ fn in_the_middle(
         let v = &solver.views[view];
         let whole = reach(v, k);
         let place = |at: f64| solver.place(view, k, at).map(|p| p.1);
-        let (Ok(low), Ok(high)) = (place(whole[0]), place(whole[1])) else {
-            let why = off_middle(v, s);
-            doubt(solver, view, k, [at; 2], &why);
-            continue;
+        let ends = place(whole[0]).and_then(|low| Ok([low, place(whole[1])?]));
+        let [low, high] = match ends {
+            Ok(ends) => ends,
+            Err(lacks) => {
+                // Without a word on the drawing nothing is unclear about the middle: a size for the whole view is missing.
+                let taken = s.centered.as_deref() == Some(AS_DRAWN);
+                let why = if taken { lacks } else { off_middle(v, s) };
+                doubt(solver, view, k, [at; 2], &why);
+                continue;
+            }
         };
         let half = high.sub(&low).times(0.5);
         if let Ok(is) = place(at) {
             let off = is.sub(&low).sub(&half);
             if off.value.abs() > SLIP {
-                return Err(super::places::apart(&off));
+                return Err(super::apart::apart(&off));
             }
             continue;
         }
@@ -257,7 +264,7 @@ fn counted(solver: &mut Solver, loops: &[Loop], told: &mut Vec<String>) -> Res<V
                     // It has its size already, which must not be another one.
                     let off = b.sub(&a).times(runs(v.role)[k].1).sub(&s.num());
                     if off.value.abs() > SLIP {
-                        return Err(super::places::apart(&off));
+                        return Err(super::apart::apart(&off));
                     }
                 }
                 [Err(_), Err(_)] => {}
@@ -341,7 +348,7 @@ fn at_the_end(solver: &mut Solver, told: &mut Vec<String>) -> Res<()> {
 
 /// Finds the places that follow. In what comes back stands how, and which counts say nothing to the builder.
 pub fn follow(solver: &mut Solver, loops: &[Loop]) -> Res<(Vec<String>, Vec<String>)> {
-    let mut told = std::mem::take(&mut solver.slanted);
+    let mut told = std::mem::take(&mut solver.taken);
     loop {
         // One of them can give the other what it needs. Each time a new place has to be reached, so this comes to an end.
         let before = solver.reached();

@@ -1,16 +1,20 @@
 //! Puts the texts of a page together as a person sees them: pieces on one line, and the signs that are drawn beside them.
 //! Provenance: port of `runsOf`, `join`, `append`, `cells` and `posts` in `web/page/read-texts.js`, of this repository.
 
+use super::apart::{apart, are_two};
 use super::boxes::{Frame, frame};
 use super::brackets::{Bracket, ring, set_aside};
+use super::filled;
 use super::geometry::{Area, box_of};
 use super::ground::Ground;
 use super::level::{cut, zeros};
 use super::sign::{Sign, sign_in};
-use super::sign_beside::{Span, degree, first, has_round};
+use super::sign_beside::{Span, degree, first, has_round, minutes};
 use super::slanted::{slanted, stays_apart};
+use super::square::in_square;
 use super::stack::stack;
 use super::words::{is_number, lone_letters, sign_before};
+use crate::Text;
 use crate::shapes::Point;
 
 /// One of the texts that a run was put together from.
@@ -50,6 +54,8 @@ pub struct Run {
     pub from: Vec<usize>,
     /// Something is drawn before it that is not known.
     pub odd: bool,
+    /// That is only the drawn square bracket of a second unit (square.rs).
+    pub square: bool,
     pub frame: Option<Frame>,
     pub bracket: Option<Bracket>,
     /// Two limits that stand above each other behind it, and how high it is without them.
@@ -72,9 +78,42 @@ pub struct Run {
     pub nil: bool,
     /// It begins with the letter n, and no number near it makes it a fit.
     pub lone: bool,
+    /// The same size in the other unit, which stood in this text too (dual.rs).
+    pub second: Option<String>,
 }
 
 impl Run {
+    /// A text without a place.
+    pub fn plain(text: &str) -> Self {
+        Self {
+            text: text.into(),
+            along: [1.0, 0.0],
+            size: 0.0,
+            x0: 0.0,
+            x1: 0.0,
+            y: 0.0,
+            low: 0.0,
+            high: 0.0,
+            from: Vec::new(),
+            odd: false,
+            square: false,
+            frame: None,
+            bracket: None,
+            limits: None,
+            row: None,
+            stacked: false,
+            crossed: false,
+            pair: None,
+            after: None,
+            vague: Vec::new(),
+            pieces: Vec::new(),
+            whole: None,
+            nil: false,
+            lone: false,
+            second: None,
+        }
+    }
+
     pub fn local(&self, [x, y]: Point) -> Point {
         let [cos, sin] = self.along;
         [x * cos + y * sin, x * sin - y * cos]
@@ -130,7 +169,8 @@ impl Run {
             let mut texts = self.from.iter().map(|t| &ground.texts[*t]);
             said.contains(*c) && texts.any(|t| t.by_shape.contains(c))
         };
-        ['Ø', '⌴', '⌵', '↧'].into_iter().filter(is_one).collect()
+        let all = ['Ø', '⌴', '⌵', '↧', 'R', '□'].into_iter();
+        all.filter(is_one).collect()
     }
 
     /// `away`: how much farther before the number the sign stands than usual, in heights of the letters.
@@ -145,32 +185,13 @@ pub fn over(a: &Run, b: &Run) -> f64 {
     a.x1.min(b.x1) - a.x0.max(b.x0)
 }
 
-fn run(ground: &Ground, i: usize) -> Run {
-    let t = &ground.texts[i];
+/// One text of the page as a run. `i`: its number.
+pub fn run(t: &Text, i: usize) -> Run {
     let mut out = Run {
-        text: t.text.trim().to_string(),
         along: t.along,
         size: t.height,
-        x0: 0.0,
-        x1: 0.0,
-        y: 0.0,
-        low: 0.0,
-        high: 0.0,
         from: vec![i],
-        odd: false,
-        frame: None,
-        bracket: None,
-        limits: None,
-        row: None,
-        stacked: false,
-        crossed: false,
-        pair: None,
-        after: None,
-        vague: Vec::new(),
-        pieces: Vec::new(),
-        whole: None,
-        nil: false,
-        lone: false,
+        ..Run::plain(t.text.trim())
     };
     let [x0, y] = out.local(t.at);
     (out.x0, out.x1, out.y) = (x0, x0 + t.width, y);
@@ -243,6 +264,9 @@ fn join(row: Vec<Run>, ground: &Ground) -> Vec<Run> {
             || r.size.min(last.size) < 0.7 * em
             || !(-0.4 * em..=2.2 * em).contains(&gap)
             || stays_apart(last, &r)
+            // One text that was cut (`cells`, `apart`).
+            || last.from.last() == r.from.first()
+            || are_two(ground, last, &r)
             || !posts(ground, last, last.x1, r.x0).is_empty();
         if apart {
             out.push(r);
@@ -274,6 +298,7 @@ fn join(row: Vec<Run>, ground: &Ground) -> Vec<Run> {
             Sign::None if gap > 0.13 * last.size => last.text.push(' '),
             Sign::None => {}
             Sign::Known('°') => last.text.push('°'),
+            Sign::Limits => last.text.push_str("° ±"),
             Sign::Known(c) => last.text.extend([' ', c]),
             Sign::Odd => last.text.push_str(" ?"),
         }
@@ -290,7 +315,9 @@ pub fn runs_of(ground: &mut Ground) -> Vec<Run> {
     let mut ways: Vec<(i64, Vec<Run>)> = Vec::new();
     for (i, t) in ground.texts.iter().enumerate() {
         let way = t.along[1].atan2(t.along[0]).to_degrees().round() as i64;
-        let own = cells(ground, run(ground, i));
+        let own = cells(ground, run(t, i)).into_iter();
+        let mut own: Vec<Run> = own.flat_map(|r| apart(ground, r)).collect();
+        own.iter_mut().for_each(|r| minutes(ground, r));
         match ways.iter_mut().find(|(w, _)| *w == way) {
             Some((_, list)) => list.extend(own),
             None => ways.push((way, own)),
@@ -315,18 +342,28 @@ pub fn runs_of(ground: &mut Ground) -> Vec<Run> {
         }
     }
     let spans: Vec<Span> = all.iter().map(Span::of).collect();
+    let mut painted: Vec<(usize, char)> = Vec::new();
     for r in &mut all {
         first(ground, r, &spans);
+        // Another text of the line between the sign and the number, or as near to the sign: it can be the sign of that one.
+        let is_taken = |r: &Run, from: f64| spans.iter().any(|o| o.is_between(r, from));
+        let signs = filled::before(ground, r, is_taken);
+        painted.extend(signs.into_iter().map(|c| (r.from[0], c)));
         degree(ground, r);
     }
+    for (text, sign) in painted {
+        ground.texts[text].by_shape.push(sign);
+    }
+    let ground = &*ground;
     let mut out = stack(cut(all, ground), ground);
     zeros(&mut out);
     lone_letters(&mut out);
     for r in &mut out {
         // One sign before two limits stands at the middle of both.
-        if r.pair.is_some() && !r.text.starts_with('Ø') {
+        if r.pair.is_some() && !r.text.contains(['Ø', 'R']) {
             first(ground, r, &spans);
         }
+        r.square = r.odd && in_square(ground, r);
         r.frame = frame(ground, r);
         r.bracket = ring(r, ground);
     }

@@ -3,7 +3,7 @@
 //! Provenance: original code. Whether a part can be built, and what is missing, only the plugin's rules say.
 
 use crate::here::here;
-use crate::questions::{ask, lengths, line, on_the_file, plate};
+use crate::questions::{AsRound, ask, lengths, line, on_the_file, plate, round_part};
 use pdf2sc_plugin::answers::{MIDDLE, missing};
 use pdf2sc_plugin::assume::assume;
 use pdf2sc_plugin::build::Stop;
@@ -13,6 +13,7 @@ use pdf2sc_plugin::build::given::Turn;
 use pdf2sc_plugin::build::look_odd::Yes;
 use pdf2sc_plugin::build::num::{named, sizes_in};
 use pdf2sc_plugin::build::places::NO_SIZE;
+use pdf2sc_plugin::build::sane::why as probably;
 use pdf2sc_plugin::build::scale::on_part;
 use pdf2sc_plugin::build::true_scale::no_scale_in_two;
 use pdf2sc_plugin::build::views::NO_PROJECTION;
@@ -21,6 +22,7 @@ use pdf2sc_plugin::file::{self, File, Kind, Refused};
 use pdf2sc_plugin::first::{First, Open, first};
 use pdf2sc_plugin::mark;
 use pdf2sc_plugin::short;
+use pdf2sc_plugin::whole_sheet::is_row;
 use pdf2sc_save::{Ready, Without, ready, without};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -62,6 +64,10 @@ struct Asked {
     despite: Option<[[f64; 2]; 2]>,
     #[serde(default)]
     not_despite: bool,
+    #[serde(default)]
+    round: Option<AsRound>,
+    #[serde(default)]
+    not_round: bool,
 }
 
 impl Asked {
@@ -71,6 +77,7 @@ impl Asked {
         file.unread.clone_from(&self.unread);
         file.counted.clone_from(&self.counted);
         file.plate = self.plate;
+        file.not_round = self.not_round;
         let turn = Turn::new(file.drawing.turn).ok();
         let line = self.despite.zip(turn);
         file.despite = line.map(|([a, b], turn)| Yes::To((turn.at(a), turn.at(b))));
@@ -80,6 +87,10 @@ impl Asked {
             .extend(no_scale_in_two(&texts.collect::<Vec<_>>()));
     }
 }
+
+/// As the importer says it (plugin/importer/src/reasons.txt).
+const OFF: &str = "a row of the table of holes that fits no circle";
+const NO_NUMBER: &str = "a size without a number";
 
 fn cannot(rule: &str, about: String, advice: String, sizes: &[usize]) -> Value {
     json!({"state": "cannot", "rule": rule, "about": about, "advice": advice, "sizes": sizes})
@@ -128,6 +139,15 @@ fn stopped(asked: &Asked, file: &mut File, why: &Stop) -> Value {
     for i in sizes_in(&why.about).map(|i| on_page(i).unwrap_or(i)) {
         if !sizes.contains(&i) {
             sizes.push(i);
+        }
+    }
+    if rule == NO_NUMBER {
+        let is_off = |i: &usize| file.dimensions.get(*i).is_some_and(|d| is_row(file, d));
+        let off: Vec<usize> = sizes.iter().copied().filter(is_off).collect();
+        if let [i, ..] = off[..] {
+            let row = file.dimensions[i].words.as_deref().unwrap_or_default();
+            let advice = "The place or the size in the table is another one than that of the circle. In step 2, mark the circle and type its size, or delete the row when the part has no such hole.";
+            return cannot(OFF, short(row, 80), advice.into(), &off);
         }
     }
     if rule == TOO_DEEP {
@@ -212,7 +232,16 @@ fn stopped(asked: &Asked, file: &mut File, why: &Stop) -> Value {
         }
         _ => {}
     }
-    let about = named(&why.about, |i| called(file, i));
+    let mut about = named(&why.about, |i| called(file, i));
+    // Which size is probably the wrong one: it stands first, and it is lit first.
+    let probably = probably(file);
+    if !probably.is_empty() {
+        let said = named(&probably, |i| called(file, i));
+        about = format!("{about} {said}.").trim_start().into();
+        let wrong = sizes_in(&probably).filter(|i| !sizes.contains(i));
+        let wrong: Vec<usize> = wrong.collect();
+        sizes.splice(0..0, wrong);
+    }
     cannot(&why.rule, about, here(&why.rule), &sizes)
 }
 
@@ -240,10 +269,17 @@ fn made(bytes: &[u8]) -> Result<Ready, Value> {
     let mut as_it_is = as_it_is.map_err(|_| json!({"state": "open"}))?;
     asked.seen(&mut as_it_is);
     let no = asked.not_despite;
-    ready(as_it_is, asked.doubts, asked.against_unit, middle).map_err(|why| match why.odd {
+    let part = ready(as_it_is, asked.doubts, asked.against_unit, middle);
+    let part = part.map_err(|why| match why.odd {
         Some(odd) if !no => line(&file, &why.about, odd),
         _ => cannot(&why.rule, why.about, why.more, &[]),
-    })
+    })?;
+    match &part.round {
+        Some(its) if asked.round != Some(AsRound::new(&file, its)) => {
+            Err(round_part(&file, its, &|i| called(&file, i)))
+        }
+        _ => Ok(part),
+    }
 }
 
 /// What is there when there is no part, and no answer of the person would make one.

@@ -3,7 +3,9 @@
 //! Provenance: original code, the same rules as tools/roundtrip/looks.py of this repository.
 
 use super::Given;
+use super::axes::compare;
 use super::axis_holes::is_at_a_hole;
+use super::bolt_circle::Bolt;
 use super::diagonal::{aslant, each_way, holes};
 use super::look_middle::usual;
 use super::look_thread::{Threaded, threaded};
@@ -105,6 +107,8 @@ pub enum Marked {
     Thick(usize, f64),
     /// A hole seen only from the side: which size, its radius in mm, and `(view, across_k, middle)`.
     Side(usize, f64, Vec<(usize, usize, f64)>),
+    /// The circle through the middles of holes: which size, and its radius in mm (bolt_circle.rs).
+    Pitch(usize, f64),
 }
 
 /// The view that is a section: what stands on the side of the eye, from `at` on along the axis, is cut away in it.
@@ -128,9 +132,15 @@ pub struct Sheet {
     /// Floors that no view shows and that the person is asked about (bites.rs): the axis, and how far along it on the page.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub asked: Vec<(usize, f64)>,
+    /// How far a length can be off by its last decimal, in mm, by its number in the file (rounded.rs).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rounded: Vec<(usize, f64)>,
     /// How far a middle line goes on past its round (look_middle.rs).
     #[serde(default = "usual")]
     pub beyond: f64,
+    /// It is not to scale and says so, and its sizes do not fit its lines: these are no witness (not_to_scale.rs).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_witness: bool,
 }
 
 impl Marked {
@@ -139,12 +149,18 @@ impl Marked {
             Marked::Length(size, ..)
             | Marked::Round(size, ..)
             | Marked::Thick(size, _)
-            | Marked::Side(size, ..) => *size,
+            | Marked::Side(size, ..)
+            | Marked::Pitch(size, _) => *size,
         }
     }
 }
 
 impl Sheet {
+    pub fn slack(&self, size: usize) -> f64 {
+        let its = self.rounded.iter().find(|r| r.0 == size);
+        its.map_or(0.0, |r| r.1)
+    }
+
     pub fn new(
         groups: &[Group],
         views: Vec<View>,
@@ -164,6 +180,9 @@ impl Sheet {
             (kind, points) => {
                 let (c, r) = circle(points)?;
                 Some(match kind {
+                    _ if s.bolt.is_some_and(Bolt::is_circle) => {
+                        Marked::Pitch(s.size, s.value * 0.5)
+                    }
                     // On a turned part it is as good at the side view, from one side of it to the other.
                     Kind::Diameter if along_axis(s) => {
                         let y = level(c[1]);
@@ -183,14 +202,18 @@ impl Sheet {
             None if aslant(s).is_some() => Vec::new(),
             None => marked(s).into_iter().collect(),
         };
+        let mut marks: Vec<Marked> = sizes.iter().flat_map(all).collect();
+        compare(&views, &mut marks);
         Sheet {
-            sizes: sizes.iter().flat_map(all).collect(),
+            sizes: marks,
             threads: threaded(&views, sizes),
             views: views.iter().map(|v| shown(groups, v)).collect(),
             side,
             section,
             asked: Vec::new(),
+            rounded: Vec::new(),
             beyond: usual(),
+            no_witness: false,
         }
     }
 

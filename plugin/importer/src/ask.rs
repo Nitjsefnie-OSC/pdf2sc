@@ -1,6 +1,7 @@
 //! What is not sure about a size, as one short question for the row of the report. The whole sentence stands behind it.
 //! Provenance: original code; the doubts are those of `reader/`.
 
+use pdf2sc_plugin::measure::tidy;
 use pdf2sc_plugin::short;
 use pdf2sc_reader::sizes::{Doubt, Taken, Word};
 
@@ -16,6 +17,10 @@ pub struct Question {
     pub mild: bool,
     /// It is about all sizes, as the unit is: the report asks it once, and not again at each of them.
     pub of_all: bool,
+    /// The size comes from a picture, as all of them do then: the report says that once too.
+    pub pictured: bool,
+    /// It is about the unit.
+    pub of_unit: bool,
 }
 
 impl Question {
@@ -25,14 +30,23 @@ impl Question {
             whole: whole.into(),
             mild: false,
             of_all: false,
+            pictured: false,
+            of_unit: false,
         }
     }
 
-    /// Its row in the report is written elsewhere (unit.rs).
+    /// Its row in the report is written elsewhere (unit.rs, guesses.rs).
     pub fn of_all(whole: impl Into<String>) -> Self {
         Question {
             of_all: true,
             ..Question::new("", whole)
+        }
+    }
+
+    pub fn of_unit(whole: impl Into<String>) -> Self {
+        Question {
+            of_unit: true,
+            ..Question::of_all(whole)
         }
     }
 }
@@ -46,6 +60,7 @@ impl From<&Doubt> for Question {
         };
         Question {
             mild: matches!(doubt, Doubt::Near(t) if name(t)),
+            pictured: *doubt == Doubt::Picture,
             ..Question::new(ask(doubt), doubt.to_string())
         }
     }
@@ -70,7 +85,9 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::NoValue(_) => "its number is not clear",
         Doubt::OneLimit(_) => "is 0 its other limit?",
         Doubt::Strange => "a letter of it cannot be read",
+        Doubt::DrawnText => "what is drawn beside it was not read",
         Doubt::OddSign => "what sign stands before it?",
+        Doubt::Beside => "what is drawn beside it?",
         Doubt::CrossedBar => "is it a fraction?",
         Doubt::TwoSigns | Doubt::NoSign => "is it a diameter or a radius?",
         Doubt::DrillNumber => "is it a size, a drill number or a count?",
@@ -86,11 +103,15 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::SquareBrackets => "is it the same size in another unit?",
         Doubt::NotJoined => "which line does it belong to?",
         Doubt::DoesNotFit => "it does not fit the length of its line",
+        Doubt::Underlined => "the sheet calls it not to scale. Is it right?",
         Doubt::UnsureLines => "does the drawing show its line?",
         Doubt::FontMissing => "is a sign missing before it?",
         Doubt::AsNear | Doubt::OnlyFits => "which of two lines does it belong to?",
         Doubt::Pushed => "another number stands at its line too",
         Doubt::OtherCircle => "which of two circles does it mean?",
+        Doubt::WhichUnit | Doubt::DepthUnit => "is it in mm or in inches?",
+        Doubt::WhichCircle => "which circle has this size?",
+        Doubt::Fraction => "a fraction, taken in inch. Is that right?",
         Doubt::Crowd => "which texts around it belong to it?",
         Doubt::Frame => "the tolerance frame at it is not read",
         Doubt::MoreComments => "a comment in the PDF may change it",
@@ -98,14 +119,16 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::TwoHeights(_) => "is it one text or two?",
         Doubt::MoreTolerances(_) => "which tolerance does it have?",
         Doubt::Word(w) => word(*w),
+        Doubt::Odd(odd) => odd.asks(),
         _ => "",
     };
     if !plain.is_empty() {
         return plain.into();
     }
     match doubt {
-        Doubt::OtherUnit(u) => format!("is it in {u}?"),
-        Doubt::Unread(s) | Doubt::BehindCount(s) | Doubt::Left(s) => {
+        Doubt::OtherUnit(u) | Doubt::LooksLike(u) => format!("is it in {u}?"),
+        Doubt::TakenIn(u) => format!("taken in {u}, by its line. Is that right?"),
+        Doubt::Unread(s) | Doubt::BehindCount(s) | Doubt::Left(s) | Doubt::Row(s) => {
             format!("what does \"{}\" mean?", t(s))
         }
         Doubt::Among(s) => format!("does \"{}\" change it?", t(s)),
@@ -116,7 +139,10 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::HoleOrDepth(s) => format!("is \"{}\" for the hole or its depth?", t(s)),
         Doubt::TimesOrBy(n, s) => format!("is it {n} times {0}, or {n} by {0}?", t(s)),
         Doubt::Range(a, b) => format!("is it a thread, or from {} to {}?", t(a), t(b)),
-        Doubt::NotTheSame(s) => format!("\"{}\" beside it is another size", t(s)),
+        Doubt::NotTheSame { other, apart, .. } => match apart {
+            Some(apart) => format!("\"{}\" beside it is {} mm off", t(other), tidy(*apart, 3)),
+            None => format!("\"{}\" beside it is another size", t(other)),
+        },
         Doubt::Rough(s) => format!("is \"{}\" the same size?", t(s)),
         Doubt::OtherSays(s) => format!("the other unit says \"{}\"", t(s)),
         Doubt::MaybeCount(s) => format!("is \"{}\" how often it is there?", t(s)),
@@ -129,6 +155,8 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::Taken(s, Taken::Count) => format!("does \"{}\" count it?", t(s)),
         Doubt::TimesToo(_, n) => format!("is it there {n} times?"),
         Doubt::MoreTexts(n) => format!("do {n} more texts near it belong to it?"),
+        Doubt::Sign(c, Some(o)) => format!("is its {c} right, or is it {o}?"),
+        Doubt::Sign(c, None) => format!("is its {c} right?"),
         Doubt::Comment(s) => format!("does the comment \"{}\" change it?", t(s)),
         _ => "look at it".into(),
     }

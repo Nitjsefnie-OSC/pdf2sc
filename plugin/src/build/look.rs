@@ -6,13 +6,14 @@
 
 use super::look_bend::slight;
 use super::look_hidden::{bare, none, shown_elsewhere};
-use super::look_middle::{on_middle, pitch};
+use super::look_middle::{on_middle, pitch, ring};
+use super::look_mouth::through_the_mouth;
 use super::look_thread::{as_built, in_place, reach, walls};
 use super::page::{Arc, Line, P, View, dist, near};
 use super::places::AGREE;
+use super::rounded::nearest;
 use super::sheet::{Lines, Marked, Sheet};
-use super::sides::{runs, toward, upward};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::f64::consts::TAU;
 
 /// Points: two lines at one place.
@@ -48,7 +49,7 @@ pub fn steps(long: f64) -> Vec<f64> {
 }
 
 impl Lines {
-    fn has(&self, p: P) -> bool {
+    pub fn has(&self, p: P) -> bool {
         self.lines.iter().any(|l| beside(p, l) < NEAR)
             || self
                 .arcs
@@ -57,7 +58,7 @@ impl Lines {
     }
 
     /// Whether all places on these lines, but none near an end, are on one of the others.
-    fn all_on(&self, others: &[&Lines]) -> bool {
+    pub(super) fn all_on(&self, others: &[&Lines]) -> bool {
         let on = |p: P| others.iter().any(|o| o.has(p));
         let straight = |(a, b): &Line| {
             let at = |t: f64| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
@@ -178,15 +179,17 @@ impl Built {
         all.iter().any(|l| l.has(p))
     }
 
-    /// Are there two places along the paper's k, at these ends of a size, that are as far apart as it says?
-    fn apart(&self, k: usize, ends: [f64; 2], value: f64) -> bool {
+    /// How far apart two places along the paper's k are, at these ends of a size: those that are nearest to what it says.
+    pub fn apart(&self, k: usize, ends: [f64; 2], value: f64) -> Option<f64> {
         let at = |e: f64| -> Vec<f64> {
             let there = |v: &&f64| near(self.place([**v, **v])[k], e, 0.9);
             self.places[k].iter().filter(there).copied().collect()
         };
         let (from, to) = (at(ends[0]), at(ends[1]));
-        let fits = |a: f64, b: f64| ((a - b).abs() - value).abs() <= 1.5 * AGREE;
-        from.iter().any(|a| to.iter().any(|b| fits(*a, *b)))
+        let all = from
+            .iter()
+            .flat_map(|a| to.iter().map(move |b| (a - b).abs()));
+        all.min_by(|a, b| (a - value).abs().total_cmp(&(b - value).abs()))
     }
 
     /// The middle, in mm, of the two places along the paper's k that are as far apart as `wide` and lie evenly about `middle`,
@@ -201,43 +204,6 @@ impl Built {
             .filter(|c| off(*c) < 0.9)
             .min_by(|a, b| off(*a).total_cmp(&off(*b)))
     }
-}
-
-/// Where in the design the part is built: in the active component.
-#[derive(Default)]
-pub struct Place {
-    /// The placements from the top of the design to the active component.
-    pub path: Vec<u64>,
-    /// The bodies that are in it already.
-    pub bodies: Vec<String>,
-    /// The placements of other components in it.
-    pub children: Vec<u64>,
-}
-
-/// How SolidCraft is asked for each view: only the part itself is to be seen, nothing else of the design.
-pub fn questions(sheet: &Sheet, place: &Place) -> Vec<Value> {
-    let body = |b: &String| json!({"path": place.path, "body": b});
-    let bodies: Vec<Value> = place.bodies.iter().map(body).collect();
-    let under = |id: &u64| [place.path.as_slice(), &[*id]].concat();
-    let children: Vec<Vec<u64>> = place.children.iter().map(under).collect();
-    let unit = |axis: usize, sign: f64| {
-        let mut out = [0.0; 3];
-        out[axis] = sign;
-        out
-    };
-    sheet
-        .views
-        .iter()
-        .map(|v| {
-            let role = v.view().role;
-            let (axis, sign) = toward(role);
-            json!({
-                "view": {"direction": unit(axis, -sign), "up": unit(runs(role)[1].0, upward(role, 1))},
-                "scale": "1:1", "visual_style": "visible_hidden", "tangent_edges": "show",
-                "source": {"occurrences": [place.path]}, "hide_bodies": bodies, "hide": children,
-            })
-        })
-        .collect()
 }
 
 /// The lines of the built part in each view, and how many points of the page a mm of it is.
@@ -265,6 +231,18 @@ pub fn built(sheet: &Sheet, shots: &[Value]) -> Result<(f64, Vec<Built>), String
         part.smooth.lines.extend(&edges);
         part.smooth_hidden.lines.extend(edges);
     }
+    // A hole seen only from the side has silhouette walls, not a circle; the middle between the built ones is a place too.
+    for size in &sheet.sizes {
+        if let Marked::Side(_, radius, sides) = size {
+            for &(v, k, m) in sides {
+                if let Some(b) = built.get_mut(v)
+                    && let Some(c) = b.pair_at(k, m, 2.0 * radius)
+                {
+                    b.places[k].push(c);
+                }
+            }
+        }
+    }
     Ok((scale, built))
 }
 
@@ -282,27 +260,20 @@ fn side_holes(sheet: &Sheet, view: usize, scale: f64) -> Vec<(usize, f64, f64)> 
 
 /// What is not as on the drawing, in words with `{3}` for size 3. `shots`: the answers to `questions`.
 pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
-    let (scale, mut built) = built(sheet, shots)?;
-    in_place(sheet, scale)?;
-    // A hole seen only from the side has silhouette walls, not a circle; the middle between the built ones is a place too.
-    for size in &sheet.sizes {
-        if let Marked::Side(_, radius, sides) = size {
-            for &(v, k, m) in sides {
-                if let Some(b) = built.get_mut(v)
-                    && let Some(c) = b.pair_at(k, m, 2.0 * radius)
-                {
-                    b.places[k].push(c);
-                }
-            }
-        }
+    if sheet.no_witness {
+        return Ok(());
     }
+    let (scale, built) = built(sheet, shots)?;
+    in_place(sheet, scale)?;
     // Lengths first: a hole at a wrong place comes from one of them.
     let is_length = |m: &&Marked| matches!(m, Marked::Length(..));
     let (lengths, rounds): (Vec<_>, Vec<_>) = sheet.sizes.iter().partition(is_length);
     for size in lengths.into_iter().chain(rounds) {
         let (size, fits) = match size {
             Marked::Length(size, value, k, ends) => {
-                (size, built.iter().any(|b| b.apart(*k, *ends, *value)))
+                let slack = sheet.slack(*size).max(1.5 * AGREE);
+                let its = nearest(&built, *k, *ends, *value);
+                (size, its.is_some_and(|i| (i - value).abs() <= slack))
             }
             Marked::Round(size, radius, centre, _) => {
                 let is = |b: &Built, (o, r): &(P, f64)| {
@@ -320,6 +291,7 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
                     });
                 (size, any)
             }
+            Marked::Pitch(size, radius) => (size, built.iter().any(|b| ring(b, *radius))),
             // flat.rs has compared it.
             Marked::Thick(..) => continue,
         };
@@ -354,11 +326,16 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
         }
         // The wall of a thread that is seen may have its outside dashed.
         let walls = walls(sheet, i, scale, &part.seen);
-        if !hidden.all_on(&[&part.hidden, &part.smooth_hidden, &walls]) {
+        // The walls of a hole may be drawn on through its counterbore.
+        let mouths = through_the_mouth(&part.hidden);
+        if !hidden.all_on(&[&part.hidden, &part.smooth_hidden, &walls, &mouths]) {
             return wrong("has a hidden line that the part lacks");
         }
         let cut = sheet.section.is_some_and(|s| s.view == i);
-        let left_out = bare && (sheet.side.is_some() || shown_elsewhere(i, &built, &sheet.asked));
+        // A floor that is only asked about would be among the hidden lines of a sheet that has some.
+        let floors: &[_] = if bare { &sheet.asked } else { &[] };
+        let left_out =
+            bare && sheet.side.is_some() || none(&on.hidden) && shown_elsewhere(i, &built, floors);
         // A hidden line behind one that is seen is not drawn.
         if !left_out && !cut && !part.hidden.all_on(&[&hidden, &seen]) {
             return wrong(if none(&on.hidden) {
@@ -370,11 +347,17 @@ pub fn unlike(sheet: &Sheet, shots: &[Value]) -> Result<(), String> {
         let middles = &on.middles;
         let thread = |at: P| reach(sheet, i, at, scale);
         let holes = side_holes(sheet, i, scale);
-        if !middles
-            .lines
-            .iter()
-            .all(|l| on_middle(l, part, &built, (side, &holes), thread, sheet.beyond))
-            || !middles.arcs.iter().all(|c| pitch(part, c))
+        if !middles.lines.iter().all(|l| {
+            on_middle(
+                l,
+                middles,
+                part,
+                &built,
+                (side, &holes),
+                thread,
+                sheet.beyond,
+            )
+        }) || !middles.arcs.iter().all(|c| pitch(part, c))
         {
             return wrong("has a middle line where the part has no round");
         }

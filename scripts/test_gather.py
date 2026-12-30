@@ -37,7 +37,8 @@ def test_known(scratch):
     write(scratch, "block/tidy.json", '{"is": "marked", "why": "It asks at the counterbored hole."}')
     write(scratch, "plate/angle.json", '{"is": "question", "why": "No view from the side."}')
     write(scratch, "all/lines.json", '{"is": "question", "why": "Letters as lines are not read."}')
-    assert list(gather.known(scratch)) == ["*/lines", "block/tidy", "plate/angle"]
+    write(scratch, "flange/all.json", '{"is": "question", "why": "Holes beside the axis."}')
+    assert list(gather.known(scratch)) == ["*/lines", "block/tidy", "flange/*", "plate/angle"]
     assert json.loads(gather.main("known", scratch))["plate/angle"]["is"] == "question"
     for text in ("{", "[]", '{"is": "marked"}', '{"is": "", "why": "x"}'):
         write(scratch, "washer/hand.json", text)
@@ -54,8 +55,14 @@ def test_the_list_of_today(scratch):
     assert (scratch / "all/lines.json").is_file() == ("*/lines" in sheets)
 
 
+def test_split_refuses(scratch):
+    for name in ("all/lines", "block/all", "block", "a/b/c", "Block/tidy"):
+        write(scratch, "known.json", '{"%s": {"is": "marked", "why": "x"}}' % name)
+        assert name in refused(gather.split, scratch / "known.json", scratch / "out"), name
+
+
 if __name__ == "__main__":
-    for test in (test_changes, test_known, test_the_list_of_today):
+    for test in (test_changes, test_known, test_the_list_of_today, test_split_refuses):
         with tempfile.TemporaryDirectory() as scratch:
             test(pathlib.Path(scratch))
     print("test_gather: ok")

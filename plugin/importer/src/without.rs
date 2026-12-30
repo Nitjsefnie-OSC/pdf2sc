@@ -47,7 +47,7 @@ fn not_said(file: &File) -> [String; 2] {
 impl Without {
     pub fn new(read: Read) -> Self {
         // Such a question is only about the unit.
-        let unit_doubt = read.doubts.values().flatten().any(|q| q.of_all);
+        let unit_doubt = read.doubts.values().flatten().any(|q| q.of_unit);
         let sketches = Sketches::new(&read.file, unit_doubt);
         // Without a size nothing is as large as the unit says.
         let has_sizes = read.file.dimensions.iter().any(|d| d.value.is_some());
@@ -152,5 +152,6 @@ fn guess(unit: Unit) -> Taken {
         doubt: Some(text),
         told: Some([row, more.into()]),
         is_guess: false,
+        is_said: false,
     }
 }

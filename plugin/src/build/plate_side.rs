@@ -39,7 +39,10 @@ fn has_more(of: &Heap, groups: &[Group], sizes: &[Given]) -> bool {
     let view = View::new(of.lines.clone(), &of.arcs);
     let hatched = hatching(groups, &view) >= HATCH;
     let width = outlines(groups, sizes).map(|o| o.width);
-    width.is_ok_and(|width| other_lines((groups, width), &view, sizes, &[], hatched) > 0)
+    width.is_ok_and(|width| {
+        let (lines, arcs) = other_lines((groups, width), &view, sizes, &[], hatched);
+        !lines.is_empty() || !arcs.is_empty()
+    })
 }
 
 /// Whether a plate that is cut right through looks like this from its side: a box, and each line in it goes from face to face.

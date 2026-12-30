@@ -22,7 +22,7 @@ for (const file of ["hostile.mjs", "smoke.mjs", "pictures.mjs", "camera.mjs", "p
 }
 jobs.push([here("only-picture.mjs"), dir]);
 jobs.push([here("notes.mjs"), dir]);
-jobs.push([here("rules.mjs"), dir]);
+jobs.push([here("rules.mjs"), dir], [here("assumed.mjs"), dir]);
 jobs.push([here("limits.mjs"), dir]);
 jobs.push([here("holds.mjs"), dir]);
 jobs.push(...["public", "made"].map((which) => [here("public.mjs"), dir, out, chrome, which]));
@@ -34,9 +34,10 @@ jobs.push([here("send.mjs"), dir, out, chrome]);
 jobs.push([here("ends.mjs"), dir, out, chrome]);
 jobs.push([here("scan-keeps.mjs"), dir]);
 // The scans, each kind by itself: these take long too, so they begin early.
-jobs.splice(12, 0, ...[...KINDS.keys(), "public"].map((kind) => [here("scans.mjs"), dir, out, chrome, String(kind)]), [here("scan-ways.mjs"), dir, out, chrome], [here("scan-fractions.mjs"), dir, out, chrome], [here("scan-book.mjs"), dir, out, chrome], ...[0, 1, 2, 3, 4, 5].map((part) => [here("scan-frames.mjs"), dir, out, chrome, String(part)]), ...[0, 1, 2, 3].map((part) => [here("scan-chains.mjs"), dir, out, chrome, String(part)]), ...["scans-1", "scans-2", "clean"].map((which) => [here("old-us.mjs"), dir, out, chrome, which]));
-jobs.push([here("saves.mjs"), dir]);
+jobs.splice(12, 0, ...[...KINDS.keys(), "public"].map((kind) => [here("scans.mjs"), dir, out, chrome, String(kind)]), ...["screenshot", "scan"].map((style) => [here("made-sheets.mjs"), dir, out, chrome, style]), [here("scan-ways.mjs"), dir, out, chrome], [here("scan-fractions.mjs"), dir, out, chrome], [here("scan-book.mjs"), dir, out, chrome], ...[0, 1, 2, 3, 4, 5].map((part) => [here("scan-frames.mjs"), dir, out, chrome, String(part)]), ...[0, 1, 2, 3].map((part) => [here("scan-chains.mjs"), dir, out, chrome, String(part)]), ...["scans-1", "scans-2", "clean"].map((which) => [here("old-us.mjs"), dir, out, chrome, which]));
+jobs.push([here("saves.mjs"), dir], [here("broken.mjs"), dir]);
 jobs.push([here("lost.mjs"), dir]);
+jobs.push([here("again.mjs"), dir]);
 jobs.push(...["gone", "bare", "blurred", "wrong", "few", "holes", "proof", "file", "back", "others"].map((group) => [here("flat.mjs"), dir, group]));
 jobs.push(...["pieces.mjs", "agree.mjs", "stairs.mjs", "one-side.mjs"].map((name) => [here(name), dir]));
 jobs.push([here("two-units.mjs"), dir]);
@@ -63,7 +64,7 @@ const worker = async () => {
     if (code !== 0) failed += 1;
   }
 };
-await Promise.all(Array.from({ length: Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2))) }, worker));
+await Promise.all(Array.from({ length: Math.max(1, Math.min(4, availableParallelism())) }, worker));
 console.log(`the tests that took longest, of ${seconds(performance.now())} in all:`);
 for (const { name, ms } of times.sort((a, b) => b.ms - a.ms).slice(0, 10)) console.log(`${seconds(ms).padStart(9)} ${name}`);
 if (failed) {

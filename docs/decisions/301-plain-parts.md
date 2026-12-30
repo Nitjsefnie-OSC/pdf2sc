@@ -17,12 +17,12 @@ Each rule is general; none knows a plate.
 | A hole and its counterbore in one line, `Ø5 THRU ⌴Ø9 ↧6`, are read as the two lines that a drawing by the book has. Three bare numbers, `5 DRILL 9 CBORE 6 DEEP`, stay a question | as two lines have it |
 | **The scale of a view is certain** when two sizes of different length agree on it, the own size of a hole among them, or when one size on its line agrees with the scale that the sheet states (`SCALE 2:1`, a page in points). Then a place without a size is measured | each measured place |
 | **A unit of its own.** The sheet names no unit, its stated scale fits two lines or more in one unit, and the own line of a size fits only in the other unit: that size is taken in the other unit | the size, and the unit of the sheet |
-| **The thickness in a note.** A part of one view, no size and no typed number says how thick it is, and one note does: `1/4 THK`, `THICKNESS 6 MM`, or the stock with a unit, a point or a fraction (`1/4 PLATE`, `MATL .25 ALUM`). The note has one number and no word that is not known, and all such notes agree | the thickness, and a row with the note |
+| **The thickness in a note.** A part of one view, no size and no typed number says how thick it is, and one note does: `1/4 THK`, `THICKNESS 6 MM`, or the stock with a unit, a point or a fraction (`1/4 PLATE`, `MATL .25 ALUM`, `MATL 3/16 IN ALUM`). The note has one number and no word that is not known, and all such notes agree. Each note of the sheet and the field MATERIAL are read for it | the thickness, and a row with the note |
 | **How the views stand.** No word names the projection: when both make the same part, nobody is asked. When one makes a part and in the other the dashed lines of a view show nothing, the first one is taken. Not for a turned part, whose end view decides, and not for a file that the page saved: "Build the part" asks as before | "Assumed: … projection" |
 
 ## What stays a question
 
-- A bare whole number beside a word for stock: `5 PLATE`, `MATL 4 ALUM`. 304 STEEL and 6061 ALUM name an alloy.
+- A bare whole number beside a word for stock: `5 PLATE`, `MATL 4 ALUM`. It is never taken, and when it differs from what a clear note says, that note is not taken either. 304 STEEL and 6061 ALUM name an alloy and say nothing. That the lines of a second view confirm such a number is not looked at yet: a part with a second view has its thickness from that view.
 - Two notes about the thickness that differ, and a part of one view that says nothing about it.
 - A sheet without a unit whose lines fit both, and one whose signs speak against each other.
 - A part that is not the same in both projections, when the views do not decide.

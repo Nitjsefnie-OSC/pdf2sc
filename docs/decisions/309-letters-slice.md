@@ -34,7 +34,7 @@ Three ways were tried on the 1,581 signs of `tests/signs`, with the same pieces 
 
 ## What it cannot do
 
-- **Not solved:** a text whose ink hangs together with a line of the drawing is taken for a line, and where all of it is so, nothing marks it. That is most of the 21 above, and 49 of 860 texts that were damaged on purpose (a line or a blot through a text in a picture). It needs a rule of its own before this slice is switched on.
+- **Not solved:** a text whose ink hangs together with a line of the drawing is taken for a line, and where all of it is so, nothing marks it. That is most of the 21 above, and 49 of 860 texts that were damaged on purpose (a line or a blot through a text in a picture). It needs a rule of its own before this slice is switched on. **Second round:** lines and arcs are taken out of a picture before its ink is cut into pieces, a long straight stroke of a vector page is not joined with a sign, and a row that a line cut is marked `Crossed`: 3 of 8,741 and 9 of 860 are left, each named in the README of the slice.
 - Letters that touch each other come out as `�`.
 - A fraction with a level bar, and one number above another, come out as rows of their own; slice 3 puts them together.
 - A row that stands on its head and reads as well that way (66 and 99) is read level; an upright one gets a doubt and both readings.

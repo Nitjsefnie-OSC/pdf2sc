@@ -201,11 +201,11 @@ fn through(read: &mut Read) -> Option<Round> {
             continue;
         };
         if let Some(i) = sizes_in(text).next() {
-            let asks = read.doubts.entry(i).or_default();
             if text.ends_with(NO_SIGN) || text.ends_with(OVER_ROUND) {
-                no_sign::answered(asks);
+                no_sign::answered(read, i);
             }
-            asks.push(Question::new(ask, whole));
+            let ask = Question::new(ask, whole);
+            read.doubts.entry(i).or_default().push(ask);
         }
     }
     round
@@ -343,8 +343,11 @@ pub fn answered(
             {
                 return (rows, Err(why));
             }
-            if let Some(its) = through(&mut read).filter(|_| way == Way::Ask) {
-                return (rows, Err(is_it_round(&read.file, &its)));
+            let round = through(&mut read).map(|its| is_it_round(&read.file, &its));
+            if way == Way::Ask
+                && let Some(why) = round.or_else(|| no_sign::undecided(&read))
+            {
+                return (rows, Err(why));
             }
             if read.guesses.plate.is_some() {
                 read.guesses.plate = as_thick(&mut read);

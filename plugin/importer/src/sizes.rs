@@ -178,10 +178,12 @@ impl List {
         }
         let others: Vec<String> = size.others.iter().map(|o| short(o, 80)).collect();
         let others: Vec<&String> = others.iter().filter(|o| !o.is_empty()).take(5).collect();
-        // That question names the diameter already.
+        // That question names the diameter already, and nothing else that it can be.
         let is_asked = size.doubts.contains(&Doubt::LengthOrDiameter);
-        if !others.is_empty() && !is_asked {
-            let all: Vec<&str> = others.iter().map(|o| o.as_str()).collect();
+        let sign = is_asked.then(|| short(&format!("\u{d8}{}", size.text), 80));
+        let all = others.iter().map(|o| o.as_str());
+        let all: Vec<&str> = all.filter(|o| sign.as_deref() != Some(*o)).collect();
+        if !all.is_empty() {
             let all = all.join(" or ");
             let whole = format!("It can also be read as {all}.");
             doubts.push(Question::new(format!("or is it {all}?"), whole));

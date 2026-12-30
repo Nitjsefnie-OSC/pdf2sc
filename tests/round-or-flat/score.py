@@ -1,8 +1,9 @@
 """Is a size across a view a diameter or a length (#301)? Scored on the sheets of make.py, or with --sheets on those of tests/sheets.
-Usage: python3 -I tests/round-or-flat/score.py <program sizes> [--before <program sizes>] [--sheets N [--unsigned]] [--list] [--strict]
+Usage: python3 -I tests/round-or-flat/score.py <program sizes> [--before <program sizes>] [--sheets N [--unsigned]] [--list] [--strict] [--asked N]
 `--before`: the same program of an older state, to count the questions that are new at sizes that were right. `--sheets`: so many
-seeds of each part and style of tests/sheets. `--strict`: end with an error when a wrong kind has no mark. The judge shares no
-code with what it judges. Original code, no packages.
+seeds of each part and style of tests/sheets. `--strict`: end with an error when a wrong kind has no mark, or when a length is read as a diameter, also
+with one. `--asked`: how many right lengths ask whether they are diameters. That is the price of the rule, and it must not grow: another
+number is an error, a smaller one too, so that it is written down. The judge shares no code with what it judges. Original code, no packages.
 """
 
 import argparse
@@ -91,6 +92,12 @@ def group(label):
     return "a diameter with its sign" if "\u00d8" in label["text"] else "a diameter without a sign"
 
 
+def needless(rows):
+    """The right lengths that ask whether they are diameters."""
+    asks = lambda one: any(code == "LengthOrDiameter" for code, _ in one["doubts"])
+    return [(name, label["text"]) for name, label, one, _ in rows if label["kind"] == "length" and one and one["kind"] == "length" and asks(one)]
+
+
 def table(title, rows):
     print(f"\n| {title} | {' | '.join(STATES)} |\n|---|{'---|' * len(STATES)}")
     count = collections.defaultdict(collections.Counter)
@@ -108,6 +115,7 @@ def main():
     ask.add_argument("--unsigned", action="store_true", help="with --sheets: no sign at the diameters of a side view")
     ask.add_argument("--list", action="store_true", help="name each size that is not right")
     ask.add_argument("--strict", action="store_true")
+    ask.add_argument("--asked", type=int)
     args = ask.parse_args()
     with tempfile.TemporaryDirectory(prefix="round-or-flat-") as folder:
         truth = untidy(folder, args.sheets, args.unsigned) if args.sheets else small(folder)
@@ -127,8 +135,16 @@ def main():
         for name, label, one, what in now:
             if what != "right":
                 print(f"{name}: {label['text']} ({label['kind']}): {what}: {one and [one['kind'], *(d[1] for d in one['doubts'])]}")
+    asked = needless(now)
+    print(f"\nright lengths that ask whether they are diameters: {len(asked)}")
+    if args.list:
+        print("\n".join(f"  {name}: {text}" for name, text in asked))
     if args.strict and any(what == "WRONG, NO MARK" for *_, what in now):
         sys.exit("a size has the wrong kind, and nothing says so")
+    if args.strict and any(group(label) == "a length" and what == "wrong, asked" for _, label, _, what in now):
+        sys.exit("a length is read as another kind")
+    if args.asked not in (None, len(asked)):
+        sys.exit(f"{len(asked)} right lengths ask whether they are diameters, and it was {args.asked}")
 
 
 if __name__ == "__main__":

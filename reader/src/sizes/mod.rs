@@ -151,6 +151,7 @@ pub use odd::Odd;
 pub use read::{places_of, sizes_of, ties_of};
 pub use read_texts::{statements_of, texts_of};
 pub use reading::About;
+pub use round_or_flat::AsDiameter;
 pub use scale::{Scale, State};
 pub use seams::{Places, Statements, Texts, Ties};
 pub use speaks::{asks_for_shape, asks_in_title, speaks_of_shape};

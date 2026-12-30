@@ -1,7 +1,7 @@
 //! What is not sure about a size, as one short question for the row of the report. The whole sentence stands behind it.
 //! Provenance: original code; the doubts are those of `reader/`.
 
-use crate::no_sign::EITHER;
+use crate::no_sign::{DIAMETER, EITHER};
 use pdf2sc_plugin::measure::tidy;
 use pdf2sc_plugin::short;
 use pdf2sc_reader::sizes::{Doubt, Taken, Word};
@@ -92,6 +92,7 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::CrossedBar => "is it a fraction?",
         Doubt::TwoSigns | Doubt::NoSign => "is it a diameter or a radius?",
         Doubt::LengthOrDiameter => EITHER,
+        Doubt::AsDiameter(_) => DIAMETER,
         Doubt::DrillNumber => "is it a size, a drill number or a count?",
         Doubt::MaybeLimits(_) => "are the numbers beside it its limits?",
         Doubt::TwoSides(_) => "which number beside it is its other limit?",

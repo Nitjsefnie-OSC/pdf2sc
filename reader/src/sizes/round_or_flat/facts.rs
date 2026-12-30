@@ -36,6 +36,8 @@ pub struct Facts {
     pub hole: bool,
     /// Its end is drawn, and has two flat sides that far apart.
     pub flat_end: bool,
+    /// Two such sides on the same centre line. They are its end, or another piece of a view that is drawn broken: nobody can tell.
+    pub flat_in_line: bool,
     /// Something else that a round part does not have.
     pub flat: bool,
     /// The centre line runs along the dimension: it is a length on a part that can be round.
@@ -107,23 +109,25 @@ fn has_flats(rows: &Rows, b: &Body, axis: bool) -> bool {
     !at.is_empty() || slants.len() == 2
 }
 
-/// Two equal sides at both edges of the piece, outside of its view: they are its end, and that is not round.
-fn has_flat_end(rows: &Rows, b: &Body, axis: Option<Part>) -> bool {
+/// Two equal sides at both edges of the piece, outside of its view: they are its end, and that is not round. Comes back with whether
+/// there are some with a centre line of their own, and some on that of the piece.
+fn flat_ends(rows: &Rows, b: &Body, axis: Option<Part>) -> [bool; 2] {
     let sides = b.u.map(|at| rows.sides_at(at, Ink::Full));
     let view = [b.view[1], b.view[3]];
     let both = common(&sides[0], &sides[1]);
     rows.work
         .add(both.len() * (sides[0].len() + sides[1].len()));
+    let mut out = [false; 2];
     if rows.work.is_too_much() {
-        return false;
+        return out;
     }
-    both.into_iter().any(|p| {
+    for p in both {
         let both = sides.iter().all(|s| s.iter().any(|q| alike(*q, p)));
         let other = p[0] > view[1] + 3.0 || p[1] < view[0] - 3.0;
-        // One centre line through both: two pieces of one view.
         let one = axis.is_some_and(|a| a[0] < p[0] && a[1] > p[1]);
-        both && other && !one && p[1] - p[0] > 0.12 * b.long()
-    })
+        out[usize::from(one)] |= both && other && p[1] - p[0] > 0.12 * b.long();
+    }
+    out
 }
 
 /// Another view beside this one shows the same piece, and not as wide: a round part is as wide from all sides.
@@ -171,12 +175,14 @@ pub fn facts_of(s: &Sheet, b: &Body) -> Facts {
     let [u0, v0, u1, v1] = b.view;
     let axis = centre_line(&rows.sides, middle, b.v, [v0, v1]);
     let along = centre_line(&rows.faces, (b.v[0] + b.v[1]) / 2.0, b.u, [u0, u1]);
+    let [flat_end, flat_in_line] = flat_ends(rows, b, axis);
     let mut out = Facts {
         axis: axis.is_some(),
         word: s.words.round,
         flat: s.words.flat || is_in_a_round(s, b),
         lengthwise: along.is_some() && axis.is_none(),
-        flat_end: has_flat_end(rows, b, axis),
+        flat_end,
+        flat_in_line,
         even: if b.inside.is_some() {
             b.is_even()
         } else {

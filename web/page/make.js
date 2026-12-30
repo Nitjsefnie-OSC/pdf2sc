@@ -8,6 +8,7 @@ import { setUnit } from "./filled-in.js";
 import { agrees, doubt } from "./judge.js";
 import { canGoBack, goBack, nothingSaid, orPause, remember as keepAnswer, showQuestion, sizeThatIsNew, takeMeasured, typedHere } from "./make-ask.js";
 import { showStep2 } from "./mark.js";
+import { asLengths, withoutSign } from "./no-sign.js";
 import { lookAt, makeFile } from "./rules.js";
 import { savable } from "./savable.js";
 import { showScale } from "./scale.js";
@@ -57,7 +58,7 @@ function question() {
     if (reading?.counted.has(id)) counted.push(i);
   });
   const texts = app.result?.others ?? [];
-  return JSON.stringify({ ...told, file, doubts, counted, not_in_the_middle: notInTheMiddle, against_unit: isAgainst(work.drawing, app.result), texts: texts.map((o) => o.text), boxes: texts.map((o) => o.box), unread: withoutNumber(app.result) });
+  return JSON.stringify({ ...told, file, doubts, counted, no_sign: withoutSign(file.dimensions, reading), not_in_the_middle: notInTheMiddle, against_unit: isAgainst(work.drawing, app.result), texts: texts.map((o) => o.text), boxes: texts.map((o) => o.box), unread: withoutNumber(app.result) });
 }
 
 function button(text, press) {
@@ -170,6 +171,7 @@ async function no(say) {
   if (!(await closeForms()) || app.work !== work) return undefined;
   if (what === "through") return toSize(sizes[0]);
   return answer(() => {
+    if (what === "round") asLengths(work.dimensions, app.reading);
     if (what === "middle") mine().notInTheMiddle = true;
     else mine().told[{ plate: "not_a_plate", lengths: "one_by_one", line: "not_despite", round: "not_round" }[what]] = true;
   }, say);

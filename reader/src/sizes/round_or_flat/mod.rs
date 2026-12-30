@@ -24,6 +24,7 @@ use body::{Body, body_of, ends_of, reach};
 use facts::{Facts, Sheet, facts_of, is_next, round_between};
 use rows::Rows;
 use std::collections::HashSet;
+use std::fmt;
 use words::{is_not_round, words_of};
 
 /// So many points make a diameter. It still says that its sign is missing.
@@ -71,7 +72,7 @@ impl Facts {
             } else {
                 Verdict::Length
             }
-        } else if points >= SURE {
+        } else if points >= SURE && !self.flat_in_line {
             Verdict::Diameter
         } else if points > 0 || self.even {
             Verdict::Ask
@@ -81,7 +82,7 @@ impl Facts {
     }
 
     /// Why it is a diameter, for the person.
-    fn said(self) -> String {
+    fn why(self) -> String {
         let all = [
             (self.circle, "a round just as wide is drawn in line with it"),
             (self.axis, "a centre line runs through its middle"),
@@ -94,9 +95,25 @@ impl Facts {
             (self.word, "the sheet says that the part is turned"),
         ];
         let all: Vec<&str> = all.into_iter().filter(|f| f.0).map(|f| f.1).collect();
-        format!(
-            "No \u{d8} stands before this number. It is read as a diameter, because {}.",
-            all.join(", and ")
+        all.join(", and ")
+    }
+}
+
+/// A length that is read as a diameter. Its sign is missing all the same, so it has the question too.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AsDiameter {
+    /// The facts that say so.
+    pub why: String,
+    /// The two ends of the length, for a person who says that it is one.
+    pub ends: [Point; 2],
+}
+
+impl fmt::Display for AsDiameter {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "No \u{d8} stands before this number. It was read as a diameter, because {}. Look whether it is one.",
+            self.why
         )
     }
 }
@@ -275,7 +292,7 @@ fn look(
             match facts.verdict(body) {
                 Verdict::Length => {}
                 Verdict::Ask => ask(&mut sizes[i]),
-                Verdict::Diameter => make_round(&mut sizes[i], pair, page, facts.said()),
+                Verdict::Diameter => make_round(&mut sizes[i], pair, page, facts.why()),
             }
         }
     }
@@ -286,17 +303,17 @@ fn ask(size: &mut Size) {
     size.doubts.push(Doubt::LengthOrDiameter);
 }
 
-/// `why`: the facts that say so. Its sign is missing all the same, so it has the question too.
 fn make_round(size: &mut Size, pair: usize, page: &Around, why: String) {
     let points = points_of(Kind::Diameter, &place_at(pair), page.drawn, page.ground);
-    if points.is_empty() {
+    let (&[p, q], false) = (size.points.as_slice(), points.is_empty()) else {
         // Not all of it is on the page.
         ask(size);
         return;
-    }
+    };
     size.kind = Kind::Diameter;
     size.points = points;
     size.text.insert(0, '\u{d8}');
-    size.told.push(why);
-    size.doubts.push(Doubt::LengthOrDiameter);
+    let ends = [p, q];
+    size.doubts
+        .push(Doubt::AsDiameter(AsDiameter { why, ends }));
 }

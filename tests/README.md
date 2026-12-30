@@ -4,7 +4,7 @@ Each drawing in this repository has a row here. No row, no drawing.
 
 Untidy made-up sheets, each with its known part, are made by one command and not kept here: [sheets/README.md](sheets/README.md). So are the charts that try one skill of the reader each, a font, a sign or a way of dimensioning: [charts/README.md](charts/README.md). Two more folders hold tests that are made when they run: [signs/README.md](signs/README.md), one sign of a drawing at a time, and [hunt/README.md](hunt/README.md), sheets that were made to get a wrong part.
 
-Small sheets with round and flat parts whose sizes have no diameter sign are made while they are counted, and not kept: `python3 -I tests/round-or-flat/score.py <example program "sizes" of reader/>` ([#301](https://github.com/mkinney/pdf2sc/issues/301)).
+Small sheets with round and flat parts whose sizes have no diameter sign are made while they are counted, and not kept: `python3 -I tests/round-or-flat/score.py <example program "sizes" of reader/>` ([#301](https://github.com/mkinney/pdf2sc/issues/301)). With `--asked` it also counts the right lengths that ask whether they are diameters. [web/tests/no-sign.mjs](../web/tests/no-sign.mjs) takes the same sheets through the question of the web page.
 
 | File | What it shows | Source, figure and page | Licence |
 |---|---|---|---|

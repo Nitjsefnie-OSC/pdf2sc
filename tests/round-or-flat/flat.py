@@ -251,6 +251,33 @@ def one_line_for_both(page):
     return s.end("BLOCK")
 
 
+def boss_on_one_line(page):
+    """A square flange with a round boss just as wide. One centre line runs through its side and through the view of its end."""
+    s = page().view(150, 330)
+    s.box(0, 46, 40)
+    s.shape([(16, -20), (16, 20)], close=False)
+    s.box(80, 40, 40)
+    s.arc(*s.at(*s.p(100, 0)), 20 * s.unit)
+    s.middle_line(-4, 124)
+    s.middle_line(-24, 24, along=100)
+    s.dim((0, -20), (0, 20), -36, 40)
+    s.dim((0, -20), (16, -20), -36, 16)
+    s.dim((0, -20), (46, -20), -62, 46)
+    return s.end("FLANGE")
+
+
+def holes_on_a_circle(page):
+    """Two holes on a bolt circle, and how far they are apart: that is as far as the circle is wide, and it is a length all the same."""
+    s = page().view(190, 330)
+    s.rounds(0, 90)
+    s.arc(*s.at(0, 0), 32 * s.unit, dash="10 3 2 3", width=0.25)
+    for x in (-32, 32):
+        s.hole(x, 0, 9)
+    s.dim((-32, 0), (32, 0), -160, 64)
+    s.dim((-45, 0), (45, 0), -190, 90, words=f"{DIA}90", kind="diameter")
+    return s.end("COVER", ("THICKNESS 6",))
+
+
 def hidden_slot(page):
     """A slot behind the front: its two sides are hidden lines, as of a bore, and the end view shows that they are flat."""
     s = page().view(150, 330)
@@ -297,4 +324,5 @@ def link(page):
 
 
 CASES = [plate, plate_one_view, block, block_from_above, stepped_block, tongue_plate, slot, notch, bolt_with_end, bolt_one_view, keyway,
-         square_end, square_end_seen, bored_block, boss, flat_bar, one_line_for_both, hidden_slot, round_corners, link]
+         square_end, square_end_seen, bored_block, boss, flat_bar, one_line_for_both, boss_on_one_line,
+         holes_on_a_circle, hidden_slot, round_corners, link]

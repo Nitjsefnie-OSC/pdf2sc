@@ -36,11 +36,27 @@ fn a_centre_line_and_a_round_as_wide_make_a_diameter() {
     let size = one(&all, "\u{d8}30");
     assert_eq!((size.kind, size.value), (Kind::Diameter, Some(30.0)));
     // No sign stands there: it is marked, as each guess is.
-    assert_eq!(size.doubts, [Doubt::LengthOrDiameter]);
+    let [doubt @ Doubt::AsDiameter(its)] = size.doubts.as_slice() else {
+        panic!("{:?}", size.doubts);
+    };
     assert!(size.others.is_empty(), "{:?}", size.others);
-    assert!(!size.points.is_empty());
-    let said = size.told.join(" ");
-    assert!(said.contains("a round just as wide"), "{said}");
+    assert_eq!(size.points.len(), 3);
+    let said = doubt.to_string();
+    assert!(said.contains("because a round just as wide"), "{said}");
+    // What it is when the person says that it is a length.
+    let long = its.ends[1][0] - its.ends[0][0];
+    assert!((long.abs() - 60.0).abs() < 0.1, "{its:?}");
+}
+
+/// The square end stands on the same centre line as the side, and a boss just as wide is drawn in it. The flat sides can also be
+/// another piece of a broken view: nobody can tell, so it is a question, and no diameter.
+#[test]
+fn a_square_end_on_the_same_centre_line_is_a_question() {
+    let end = block(100.0, 25.0, 60.0, 60.0) + &round(130.0, 55.0, 30.0);
+    let all = view(&(centre(130.0, 15.0, 220.0) + &end));
+    let size = one(&all, "30");
+    assert_eq!(size.kind, Kind::Length);
+    assert_eq!(size.doubts, [Doubt::LengthOrDiameter]);
 }
 
 #[test]

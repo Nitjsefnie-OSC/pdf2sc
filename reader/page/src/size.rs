@@ -80,6 +80,11 @@ pub fn size(s: &Size, frames: &[InFrame]) -> Value {
     if s.reference {
         hints.push("In brackets or marked REF: only for reference.".to_string());
     }
+    // The length that it is when the person says that the part is not round (web/page/no-sign.js).
+    let no_sign = s.doubts.iter().find_map(|d| match d {
+        Doubt::AsDiameter(its) => Some(its.ends),
+        _ => None,
+    });
     let tolerance = s.tolerance.filter(|_| s.value.is_some());
     let words = s.words.iter().map(String::as_str);
     let words: Vec<&str> = words.chain(framed.iter().copied()).collect();
@@ -91,7 +96,7 @@ pub fn size(s: &Size, frames: &[InFrame]) -> Value {
         "sure": if is_unread { UNREAD } else { sure(SURE, &s.doubts) },
         "reference": s.reference, "basic": s.basic, "words": words,
         "look": !s.doubts.is_empty() || s.reference, "box": s.corners, "at": s.at,
-        "alike": Some(&s.alike).filter(|a| !a.is_empty()),
+        "alike": Some(&s.alike).filter(|a| !a.is_empty()), "noSign": no_sign,
     })
 }
 

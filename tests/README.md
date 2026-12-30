@@ -53,7 +53,7 @@ Untidy made-up sheets, each with its known part, are made by one command and not
 
 The made-up tests of signs, texts and fonts, and what the CI does with each (#311). "Before" is the state before this table was written: the small sets with each pull request, the large ones once a day, and four sets nowhere. Now each set runs in full with each pull request that touches code, but for one: of the 78,753 single signs a pull request runs one of four, always the same 19,554, and each push to `main` runs all. Nothing in a pull request is chosen by chance: the same commit gives the same answer. New seeds run on `main` only, and a find there becomes a fixed case by a line in [signs/found.txt](signs/found.txt).
 
-"Here" is one run on a desk computer with 16 cores that did other work too; "CI" is the step on a runner of GitHub with 4 cores, on 2026-12-30. The jobs run side by side on one build of the reader ([reader.yml](../.github/workflows/reader.yml), about 4 minutes), in [signs.yml](../.github/workflows/signs.yml); the two tables of texts run in the job `rust` of [ci.yml](../.github/workflows/ci.yml) with `cargo test`.
+"Here" is one run on a desk computer with 16 cores that did other work too; "CI" is the step on a runner of GitHub with 4 cores, in four runs on 2026-12-30; the same step took up to half as long again from one run to the next. The jobs run side by side on one build of the reader ([reader.yml](../.github/workflows/reader.yml), about 4 minutes), in [signs.yml](../.github/workflows/signs.yml); the two tables of texts run in the job `rust` of [ci.yml](../.github/workflows/ci.yml) with `cargo test`.
 
 | Set | Asks | Cases | Here | CI | Job | Before | Now |
 |---|---|---|---|---|---|---|---|
@@ -68,9 +68,9 @@ The made-up tests of signs, texts and fonts, and what the CI does with each (#31
 | [Both doors to the Rust reader](signs/README.md#both-doors-to-the-rust-reader), `signs/same.py` | the Rust program and the page, compared | 459 sheets | 5 s | 7 s | `signs` | not there | each pull request |
 | [Scanner fuzz](signs/README.md#the-scanner-fuzz) of signs and numbers, fixed seeds, `signs/fuzz.py` | the page (pictures) | 600 | 10 s | 23 s | `damage` | no | each pull request |
 | [Scanner fuzz of whole texts](signs/README.md#the-fuzz-of-whole-texts), fixed seeds, `signs/text_fuzz.py` | the page (pictures) | 56 | 6 s | 13 s | `damage` | no | each pull request |
-| Each text in each font, with damage, `signs/text_fuzz.py --all` | the page (pictures) | 3864 | 198 s | 126 to 190 s for each of 4 parts | `texts`, 4 jobs | no | each pull request |
+| Each text in each font, with damage, `signs/text_fuzz.py --all` | the page (pictures) | 3864 | 198 s | 2 to 3.5 minutes for each of 4 parts | `texts`, 4 jobs | no | each pull request |
 | New seeds, 1000 for signs and 300 for texts | the page (pictures) | 1300 | | 159 s | `new-seeds` | no | each push to `main` |
-| [The charts](charts/README.md), all typefaces, `charts/run.py --all` | the Rust programs | 1170 charts, 108,040 rows | 162 s | 57, 137 and 143 s for the 3 parts | `charts`, 3 jobs | once a day; 43 charts with each pull request | each pull request |
+| [The charts](charts/README.md), all typefaces, `charts/run.py --all` | the Rust programs | 1170 charts, 108,040 rows | 162 s | about 1, 2.5 and 2.5 to 4 minutes for the 3 parts | `charts`, 3 jobs | once a day; 43 charts with each pull request | each pull request |
 | Each box and row of the charts alone, `charts/run_cases.py` | the Rust programs | 2166 | 2 s | 6 s | `ways` | each pull request | each pull request |
 | [The ways to write a tolerance](charts/tolerances/README.md), `charts/tolerances/run.py --all` | a probe around the Rust reader | 2544 | 12 s | 8 s | `ways` | once a day; 318 with each pull request | each pull request |
 | [Inch or mm](charts/units/README.md), `charts/units/run.py` | a probe around the Rust reader | 182 sheets | 5 to 19 s | 7 s | `ways` | once a day; 79 with each pull request | each pull request |

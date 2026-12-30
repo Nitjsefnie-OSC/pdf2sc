@@ -28,6 +28,7 @@ fn built(sheet: &Sheet) -> Result<Built, String> {
         name: "x.pdf",
         sha256: &"a".repeat(64),
         pages: 1,
+        kind: "pdf",
     };
     let sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
     let read = read(&page, &sizes, &source, None, ANSWERS.doubt).map_err(|w| w.rule)?;

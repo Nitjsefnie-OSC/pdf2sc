@@ -38,6 +38,7 @@ fn as_read_with(change: impl FnOnce(&mut Sizes)) -> Read {
         name: "x.pdf",
         sha256: &"a".repeat(64),
         pages: 1,
+        kind: "pdf",
     };
     let mut sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
     change(&mut sizes);

@@ -69,6 +69,7 @@ mod pairs;
 mod parts;
 mod pattern;
 mod phrases;
+mod pictured;
 mod places;
 mod projection;
 mod read;
@@ -255,6 +256,8 @@ pub struct Sizes {
     pub scale: Scale,
     /// First those with a doubt.
     pub sizes: Vec<Size>,
+    /// Bare numbers on a picture that stand at no line. None is taken as a size, but each can be one whose line was not found.
+    pub loose: Vec<Size>,
     pub notes: Vec<Note>,
     pub left: Vec<Left>,
     /// The numbers 1 to this one stand in circles of one size, each once, and no note has such a number. They are taken as those of

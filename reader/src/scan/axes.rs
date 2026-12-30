@@ -1,0 +1,92 @@
+//! The center lines of a circle. In a small one they are two or three dashes with a point between them, too few to look like a dashed
+//! line: where they stand says what they are.
+//! Provenance: original code.
+
+use super::fit::{dot, minus};
+use super::lines::Bow;
+use super::pens::Drawn;
+use crate::shapes::Point;
+
+/// Heights of a capital: so far a center line goes out of its circle, and so far a dash lies beside it.
+const OUT: f64 = 1.6;
+const OFF: f64 = 0.12;
+
+/// The dashes on each axis of each whole circle become one center line, when they go past the circle at both sides.
+pub fn centered(lines: &mut Vec<Drawn>, bows: &[Bow], cap: f64) {
+    for c in bows.iter().filter(|b| b.is_whole()).map(|b| b.circle) {
+        for way in [[1.0, 0.0], [0.0, 1.0]] {
+            let on = |p: Point| dot(minus(p, c.centre), way);
+            let is_dash = |l: &Drawn| {
+                l.ends.iter().all(|p| {
+                    let [x, y] = minus(*p, c.centre);
+                    let beside = (x * way[1] - y * way[0]).abs();
+                    beside < OFF * cap && on(*p).abs() < c.radius + OUT * cap
+                })
+            };
+            let mine = lines.iter().filter(|l| is_dash(l));
+            let count = mine.clone().count();
+            let all: Vec<f64> = mine.flat_map(|l| l.ends).map(on).collect();
+            let low = all.iter().copied().fold(0.0, f64::min);
+            let high = all.iter().copied().fold(0.0, f64::max);
+            // One line through all of it can be a line of the part.
+            if count < 2 || low > -c.radius || high < c.radius {
+                continue;
+            }
+            let width = lines.iter().filter(|l| is_dash(l)).map(|l| l.width);
+            let width = width.fold(f64::MAX, f64::min);
+            lines.retain(|l| !is_dash(l));
+            lines.push(Drawn {
+                ends: [low, high].map(|s| [0, 1].map(|k| c.centre[k] + way[k] * s)),
+                width,
+                dash: "chain",
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scan::fit::Circle;
+    use std::f64::consts::TAU;
+
+    fn line(a: Point, b: Point) -> Drawn {
+        Drawn {
+            ends: [a, b],
+            width: 1.0,
+            dash: "none",
+        }
+    }
+
+    #[test]
+    fn the_dashes_through_a_hole_are_its_center_line() {
+        let hole = Bow {
+            circle: Circle {
+                centre: [100.0, 100.0],
+                radius: 40.0,
+            },
+            from: 0.0,
+            sweep: TAU,
+            weight: None,
+        };
+        let edge = line([20.0, 160.0], [180.0, 160.0]);
+        let mut all = vec![
+            line([48.0, 100.0], [70.0, 100.0]),
+            line([86.0, 101.0], [114.0, 100.0]),
+            line([130.0, 100.0], [152.0, 100.0]),
+            // One line through the hole is no center line for sure.
+            line([100.0, 50.0], [100.0, 150.0]),
+            edge,
+        ];
+        centered(&mut all, &[hole], 24.0);
+        let said: Vec<_> = all.iter().map(|l| (l.ends, l.dash)).collect();
+        assert_eq!(
+            said,
+            [
+                ([[100.0, 50.0], [100.0, 150.0]], "none"),
+                (edge.ends, "none"),
+                ([[48.0, 100.0], [152.0, 100.0]], "chain"),
+            ]
+        );
+    }
+}

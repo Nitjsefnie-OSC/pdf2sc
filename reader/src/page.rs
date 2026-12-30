@@ -62,6 +62,8 @@ pub struct Page {
     pub font_missing: bool,
     /// The PDF is damaged at one place, or a piece of it is lost: something is missing, here and in the picture.
     pub damaged: bool,
+    /// The page is a picture that was read, and these signs of its texts are not sure. `None`: it is a page of a PDF.
+    pub scanned: Option<Vec<crate::scan::Doubtful>>,
     pub(crate) too_much: bool,
     /// Smooth staircases (`stairs.rs`), and a width for a thin box. The importer does without (#303).
     pub(crate) fine: bool,

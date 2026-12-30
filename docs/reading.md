@@ -231,6 +231,8 @@ These drawings and the reader have the same author, so a good count here shows t
 
 ## Scans, photos and screenshots
 
+This is what the web page does. The plugin reads clean pictures itself, in Rust: [what it can and cannot](decisions/163-pictures-in-rust.md).
+
 A page without text that a program can read is read as a picture, on your computer:
 
 1. The paper is made even and the sheet is turned straight. A picture that is light on dark, as many screens are, is made dark on light.

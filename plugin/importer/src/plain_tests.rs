@@ -43,6 +43,7 @@ pub fn made(bytes: Vec<u8>) -> Result<Tried, Why> {
         name: "x.pdf",
         sha256: &"a".repeat(64),
         pages: 1,
+        kind: "pdf",
     };
     let answers = Answers {
         thickness: None,

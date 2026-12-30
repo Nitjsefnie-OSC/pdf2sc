@@ -21,6 +21,7 @@ One file for each critical decision, `<issue>-<slug>.md`: what was chosen, why, 
 | [94-what-the-sheet-proves.md](94-what-the-sheet-proves.md) | When the page asks for no look because the sheet itself says it |
 | [141-one-sided-tolerances.md](141-one-sided-tolerances.md) | When a tolerance with only one limit is taken without a look |
 | [163-pictures.md](163-pictures.md) | A clean picture of a drawing gives the part by itself |
+| [163-pictures-in-rust.md](163-pictures-in-rust.md) | The plugin reads pictures itself, with a small text reader of our own |
 | [167-sizes-in-rust.md](167-sizes-in-rust.md) | The sizes in Rust, one part after the other |
 | [187-unit-from-the-sheet.md](187-unit-from-the-sheet.md) | The unit that a sheet shows, and why no size was found |
 | [188-letters-of-the-font.md](188-letters-of-the-font.md) | Letters that the PDF does not name |

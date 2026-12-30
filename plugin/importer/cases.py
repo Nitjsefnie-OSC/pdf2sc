@@ -8,10 +8,13 @@ import shutil
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+sys.path[:0] = [str(HERE / "ci"), str(HERE.parent / "ci")]
+from pictures import grey  # noqa: E402
 TESTS = HERE.parents[1] / "tests"
-PAGE = "open this PDF on https://labs.craftydevs.org/pdf2sc/ and "
+PAGE = "open this drawing on https://labs.craftydevs.org/pdf2sc/ and "
 DRAWINGS = {  # the file, what there is without a part, and what to do next, in the first line of the report
-    "plate": ("drawings/01-plate.pdf", "1 view and 7 sizes", "open this PDF again and type its thickness."),
+    "plate": ("drawings/01-plate.pdf", "1 view and 7 sizes", "open this file again and type its thickness."),
     "crowded": ("drawings/12-crowded.pdf", "2 views and 19 sizes", PAGE + "change one of the sizes below, so that they add up exactly. None has to be wrong."),
     "old-gear": ("old-us-sheets/49-spur-gear/clean.pdf", "5 views and 21 sizes",
                  PAGE + "save its sizes. Then open that file here, and type which views to use."),
@@ -43,6 +46,13 @@ REFUSED = {  # what the sentence has in it
     "password": (pdf(LINE, trailer=LOCK), "protected with a password"),
     "scan": (pdf(b"q 600 0 0 400 0 0 cm BI /W 1 /H 1 /CS /G /BPC 8 ID a\nEI Q"), "a scan or a photo"),
     "empty": (pdf(b""), "no lines on the page"),
+}
+
+PICTURES = {  # a picture that is no drawing, or a broken one: never "damaged PDF"
+    "text.png": (b"60 x 40 x 8\n", "the picture is damaged"),
+    "huge.png": (grey(8, 8, lambda x, y: 255, says=(30000, 30000)), "too many pixels"),
+    "photo.png": (grey(300, 200, lambda x, y: (x * 7 + y * 13) % 251), "photo"),
+    "paper.png": (grey(300, 200, lambda x, y: 255), "no numbers"),
 }
 
 
@@ -81,6 +91,13 @@ def main(out):
         case(name, opened(bodies), **({"params": params} if params else {}))
     (out / "three-pages.pdf").write_bytes(pdf(LINE, count=3))
     case("three-pages", opened(0, summary=f"This is page 1 of 3. There is no part yet. Next: {PAGE}mark its sizes by hand."))
+    # A picture never says for sure which unit its numbers have, so it is chosen.
+    for name in ("plate.png", "plate.jpg"):
+        shutil.copyfile(TESTS / "pictures" / name, out / name)
+        case(name.replace(".", "-"), opened(1), file=name, params={"unit": "Millimeters"})
+    for name, (data, words) in PICTURES.items():
+        (out / name).write_bytes(data)
+        case(name.replace(".", "-"), {"error": "unsupported", "message": words}, file=name)
     for name, (data, words) in REFUSED.items():
         (out / f"{name}.pdf").write_bytes(data)
         case(name, {"error": "unsupported", "message": words})

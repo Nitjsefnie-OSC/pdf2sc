@@ -1,0 +1,173 @@
+//! Reads a drawing that is only a picture: a screenshot, a scan or a saved PNG, JPEG or WebP. It finds the lines, circles, arrows and
+//! letters, and gives them to the rules for the sizes as if a program had drawn them. No size from here is ever sure.
+//! Provenance: port of `web/page/scan.js` and what it uses, of this repository. The letters are read by a net of our own.
+
+mod arrows;
+mod axes;
+mod beside;
+mod closed;
+mod fit;
+mod grey;
+mod joined;
+mod lines;
+mod meet;
+mod net;
+mod open;
+#[cfg(feature = "picture")]
+mod paint;
+mod pens;
+mod profile;
+mod shade;
+mod sheet;
+mod signs;
+mod split;
+#[doc(hidden)]
+pub mod teach;
+mod text;
+mod thin;
+mod tidy;
+mod ways;
+mod words;
+
+pub use open::{Format, format_of};
+pub use sheet::Doubtful;
+
+use crate::{Page, Refusal};
+use grey::{Grey, Ink, Pieces};
+
+/// Pixels: letters are made at least this high before they are looked at.
+const CAP: f64 = 24.0;
+/// Pixels of the picture as it came: so far a pale line is seen beside a black one.
+const REACH: usize = 3;
+/// Heights of a capital: no stroke of a letter is so long.
+const LINE: f64 = 1.7;
+const MOST_PIXELS: f64 = 12.5e6;
+/// Pieces of letters: each one is looked at alone, and 34 000 took 22 of the 30 seconds that the plugin has.
+const MOST_LETTERS: usize = 8000;
+
+/// A picture that is open.
+pub struct Shot {
+    pic: Grey,
+    /// It was light on dark.
+    pub dark: bool,
+}
+
+impl Shot {
+    pub fn open(bytes: &[u8]) -> Result<Self, Refusal> {
+        let format = format_of(bytes).ok_or(Refusal::BadPicture)?;
+        let (pic, dark) = open::open(bytes, format)?;
+        Ok(Self { pic, dark })
+    }
+
+    /// How many pixels wide and high it is, and each in grey, row by row: dark lines on light paper.
+    pub fn picture(&self) -> ([usize; 2], &[u8]) {
+        ([self.pic.w, self.pic.h], &self.pic.g)
+    }
+
+    /// The page as the rules for the sizes know it, in points.
+    pub fn read(&self) -> Result<Page, Refusal> {
+        let paper = self.pic.paper().ok_or(Refusal::Photo)?;
+        let ink = self.pic.ink(paper, REACH);
+        let all = ink.pieces().ok_or(Refusal::TooMuch)?;
+        let seen = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
+        let most = (MOST_PIXELS / self.pic.g.len() as f64).sqrt();
+        let k = (CAP / seen).min(3.0).min(most).max(1.0);
+        let page = if k > 1.05 {
+            drop((ink, all));
+            let large = self.pic.enlarged(k);
+            let ink = large.ink(paper, (REACH as f64 * k).round() as usize);
+            let all = ink.pieces().ok_or(Refusal::TooMuch)?;
+            traced(&large, ink, all, paper)?.page()
+        } else {
+            traced(&self.pic, ink, all, paper)?.page()
+        };
+        if page.lines.is_empty() && page.arcs.is_empty() {
+            let shaded = page.images > 0;
+            return Err(if shaded {
+                Refusal::Shaded
+            } else {
+                Refusal::Photo
+            });
+        }
+        Ok(page)
+    }
+}
+
+fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet::Trace, Refusal> {
+    let cap = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
+    let shaded = shade::unshaded(pic, &mut ink, &mut all, cap);
+    let all = letters(&ink, all, cap).ok_or(Refusal::TooMuch)?;
+    let mut words = words::words_of(&all.list, cap);
+    if words.taken.len() > MOST_LETTERS {
+        return Err(Refusal::TooMuch);
+    }
+    let view = signs::Sheet {
+        pic,
+        id: &all.id,
+        paper,
+    };
+    let reader = text::Reader::new().ok_or(Refusal::BadPicture)?;
+    let mut said = Vec::new();
+    let rows = reader.rows(&view, &words.words, cap)?;
+    for (w, own) in words.words.iter().zip(rows) {
+        // What says nothing was lines.
+        for p in &w.items {
+            if !own.as_ref().is_some_and(|s| s.ids.contains(&p.id)) {
+                words.taken.remove(&p.id);
+            }
+        }
+        said.extend(own);
+    }
+    beside::doubted(&mut said, &all.list);
+    let thin = thin::thinned(&ink, |i| !words.taken.contains(&all.id[i]));
+    drop(all);
+    let sight = lines::Sight {
+        pic,
+        ink: &ink,
+        paper: f64::from(paper),
+        cap,
+    };
+    let mut found = sight.lines_of(&thin.chains()).ok_or(Refusal::TooMuch)?;
+    let mut arrows = arrows::arrows_on(&ink, &mut found.strokes, &found.bows, cap);
+    arrows.extend(arrows::arrows_on_bows(&ink, &mut found.bows, cap));
+    let slack = tidy::Slack::of(cap);
+    tidy::levelled(&mut found, &slack);
+    tidy::cornered(&mut found.strokes, &slack);
+    meet::joined(&mut found, &slack);
+    tidy::to_circles(&mut found.strokes, &found.bows, &slack);
+    tidy::tipped(&mut arrows, &found.strokes, &slack);
+    let pens = pens::Pens::of(&found);
+    let mut lines = pens::drawn(&found.strokes, &pens, cap);
+    axes::centered(&mut lines, &found.bows, cap);
+    Ok(sheet::Trace {
+        size: [pic.w, pic.h],
+        cap,
+        lines,
+        bows: found.bows,
+        arrows,
+        said,
+        pens,
+        shaded,
+    })
+}
+
+/// The pieces that can be letters. A number that touches its line stands free when the long lines are out; of what is cut so, only
+/// pieces as large as a letter are taken, as the rest are ends of lines.
+fn letters(ink: &Ink, whole: Pieces, cap: f64) -> Option<Pieces> {
+    let mut cut = ink.without_lines((LINE * cap) as usize).pieces()?;
+    let mut from = vec![0_u16; cut.list.len() + 1];
+    for (own, old) in cut.id.iter().zip(&whole.id) {
+        from[usize::from(*own)] = *old;
+    }
+    cut.list.retain(|p| {
+        let old = usize::from(from[usize::from(p.id)]).checked_sub(1);
+        let same = old
+            .and_then(|k| whole.list.get(k))
+            .is_some_and(|o| o.n == p.n);
+        let [w, h] = [p.wide(), p.high()].map(|n| n as f64 / cap);
+        let is_letter = |v: f64| (0.8..1.25).contains(&v);
+        // A point is small.
+        same || w.max(h) < 0.3 || is_letter(w.max(h)) || is_letter(w.min(h))
+    });
+    Some(cut)
+}

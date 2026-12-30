@@ -124,6 +124,7 @@ fn a_unit_in_words_is_not_asked_because_of_a_few_sizes_in_the_other_one() {
             name: "x.pdf",
             sha256: &"a".repeat(64),
             pages: 1,
+            kind: "pdf",
         };
         let sizes = page.sizes().map_err(|e| e.to_string()).expect("sizes");
         let read = read(&page, &sizes, &source, None, Doubt::Build);

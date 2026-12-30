@@ -17,6 +17,8 @@ pub struct Question {
     pub mild: bool,
     /// It is about all sizes, as the unit is: the report asks it once, and not again at each of them.
     pub of_all: bool,
+    /// The size comes from a picture, as all of them do then: the report says that once too.
+    pub pictured: bool,
     /// It is about the unit.
     pub of_unit: bool,
 }
@@ -28,6 +30,7 @@ impl Question {
             whole: whole.into(),
             mild: false,
             of_all: false,
+            pictured: false,
             of_unit: false,
         }
     }
@@ -57,6 +60,7 @@ impl From<&Doubt> for Question {
         };
         Question {
             mild: matches!(doubt, Doubt::Near(t) if name(t)),
+            pictured: *doubt == Doubt::Picture,
             ..Question::new(ask(doubt), doubt.to_string())
         }
     }
@@ -171,6 +175,8 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::Taken(s, Taken::Count) => format!("does \"{}\" count it?", t(s)),
         Doubt::TimesToo(_, n) => format!("is it there {n} times?"),
         Doubt::MoreTexts(n) => format!("do {n} more texts near it belong to it?"),
+        Doubt::Sign(c, Some(o)) => format!("is its {c} right, or is it {o}?"),
+        Doubt::Sign(c, None) => format!("is its {c} right?"),
         Doubt::Comment(s) => format!("does the comment \"{}\" change it?", t(s)),
         _ => "look at it".into(),
     }

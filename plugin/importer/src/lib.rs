@@ -1,4 +1,4 @@
-//! The importer of pdf2sc (#166, #168): a PDF drawing that is opened in SolidCraft, or dropped on its window, becomes a new
+//! The importer of pdf2sc (#166, #168): a drawing that is opened in SolidCraft, or dropped on its window, as a PDF or a picture, becomes a new
 //! design with the part that its sizes make, and the sheet as a hidden picture; or without a part, the sheet with its lines.
 //! Provenance: original code; the interface is SolidCraft's (wit/plugin.wit).
 
@@ -74,8 +74,11 @@ mod one_plate;
 #[cfg(test)]
 mod one_plate_tests;
 mod one_size;
+mod opened;
 mod part;
 mod path;
+#[cfg(test)]
+mod pictured_tests;
 #[cfg(test)]
 mod plain_report_tests;
 #[cfg(test)]
@@ -122,10 +125,11 @@ mod work_tests;
 use compare::{Host, compare};
 use design::{FIRST, More, design};
 use features::written;
+use opened::{Seen, seen};
 use part::Why;
 use pdf2sc_plugin::build::known::Open;
 use pdf2sc_reader::sizes::{Aside, Unit};
-use pdf2sc_reader::{Drawing, Page, Refusal};
+use pdf2sc_reader::{Page, Refusal};
 use report::Report;
 use serde_json::Value;
 use sizes::{Source, read};
@@ -239,13 +243,17 @@ pub fn open(
 ) -> Result<Opened, Refusal> {
     let _known = Open::new();
     let sha256 = sha256::sha256(&bytes);
-    let drawing = Drawing::open(bytes)?;
-    let (mut page, turn) = drawing.read_upright(0)?;
-    let painted = drawing.paint_turned(0, turn)?;
+    let Seen {
+        mut page,
+        painted,
+        pages,
+        kind,
+    } = seen(bytes, name)?;
     let source = Source {
         name,
         sha256: &sha256,
-        pages: drawing.pages(),
+        pages,
+        kind,
     };
     let sizes = page
         .sizes_in(want.unit)
@@ -254,7 +262,7 @@ pub fn open(
         page.thin_by_color(sizes);
         page.without_pictures(sizes);
     }
-    let mut report = Report::new(&page, drawing.pages(), painted.is_some());
+    let mut report = Report::new(&page, pages, painted.is_some());
     if let Ok(sizes) = &sizes {
         report.asides = page.asides(sizes);
     }

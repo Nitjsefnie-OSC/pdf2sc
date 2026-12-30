@@ -55,7 +55,7 @@ The first set was made by the same hand as the rule. The last 7 cases of it were
 - **Silent in the reader, as before:** a plain cylinder in one view without a centre line, a second view or a word. No fact tells it from a plate.
 - **Silent in the reader, as before:** a round piece with 1 or 2 points on a sheet that also says `PLATE` or `THK`, or that has one of the other flat signs. Asking there would bring questions to flat parts, which are right today.
 - A square block with a centre line and a round boss just as wide in line with it, drawn without any flat sign, becomes a diameter, with the question. The view of its end nearly always shows the square, and then it stays a length.
-- More questions on turned parts whose sheet shows little. There each one is at a number whose kind was wrong.
+- More questions, and not only where the kind was wrong. On 200 private PDFs with 1930 sizes 20 sizes ask now, 15 when copies of a page count once. Looked at by eye, 6 of the 15 are diameters, 7 are right lengths (for example the distance of two holes on a bolt circle), and 2 cannot be told from the cut-out. One fact is enough for a question: that is the price of the rule.
 
 **Where it stands.** In the Rust library, so in the plugin and, for a PDF, on the web page ([#303](https://github.com/mkinney/pdf2sc/issues/303)). Scans and photos on the page are still read in JavaScript, which does not have the rule. What differs from the page's reader before #303 on our drawings is in [differences.json](../../reader/tests/differences.json).
 

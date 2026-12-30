@@ -9,6 +9,7 @@ use crate::guesses::Guesses;
 use crate::holes;
 use crate::nothing;
 use crate::one_size::{is_doubtful, kind_of, words};
+pub use crate::opened::Source;
 use crate::pages::not_read;
 use crate::part::Why;
 use crate::several;
@@ -27,16 +28,6 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 const READER: &str = "pdf2sc reader";
-
-/// Which drawing it is.
-pub struct Source<'a> {
-    pub name: &'a str,
-    pub sha256: &'a str,
-    /// How many pages the file has. The first one is read.
-    pub pages: usize,
-    /// "pdf", or what kind of picture it is.
-    pub kind: &'static str,
-}
 
 #[derive(Clone)]
 pub struct Read {
@@ -381,7 +372,10 @@ pub fn read_in(
     }
     (file.unusable, file.counted) = (list.unusable, list.counted);
     file.not_to_scale = list.not_to_scale;
-    about.extend(as_drawn(&mut file));
+    // Putting a detail back or a broken view together is read from the lines, and still counts as a guess: the name says CHECK (#312).
+    let drawn = as_drawn(&mut file);
+    guesses.of_the_sheet |= !drawn.is_empty();
+    about.extend(drawn);
     let moved = set_in_line(&mut file);
     if !moved.is_empty() {
         about.push(out_of_line(&moved));

@@ -2,15 +2,19 @@
 //! Provenance: the first two are a port of `unitOf` in `web/page/read.js`, of this repository; the last one is original code (#301).
 
 use super::areas::Why;
+use super::arrows::Arrows;
 use super::callouts::callouts;
 use super::dual::Dual;
+use super::dual_text::part_rows;
 use super::ground::Ground;
 use super::letters::{tidy, upper};
 use super::main_unit::Sign;
-use super::read::take;
+use super::read_steps::take;
 use super::run::Run;
+use super::seams::Seen;
 use super::second::second_units;
-use super::{Both, Unit, unit};
+use super::words_of::conversions;
+use super::{Both, Unit, none, unit};
 use std::collections::HashSet;
 
 pub struct Named {
@@ -21,10 +25,22 @@ pub struct Named {
     pub both: Option<Both>,
     /// Which numbers of the sheet are one size in two units.
     pub dual: Dual,
+    /// More than half of the sizes stand there in both units.
+    pub is_both: bool,
+    /// A person chose the unit.
+    pub is_chosen: bool,
+}
+
+impl Named {
+    /// The unit in which the page is read, when it is that of the sheet. A person who chose against the sheet has the last word:
+    /// then its numbers stay as they are.
+    pub fn own(&self, unit: Option<Unit>) -> Option<Unit> {
+        unit.filter(|unit| self.unit.is_none_or(|by| by.0 == *unit))
+    }
 }
 
 /// `views`, `tables`: see `Dual::of`.
-pub fn named(
+fn named(
     runs: &[Run],
     others: &[Option<Why>],
     views: &[usize],
@@ -64,6 +80,8 @@ pub fn named(
             foreign: None,
             both: dual.both.clone(),
             dual,
+            is_both: false,
+            is_chosen: false,
         };
     }
     let (unit, units) = unit::named(&in_words, marks);
@@ -80,5 +98,37 @@ pub fn named(
         marks,
         foreign,
         dual,
+        is_both: false,
+        is_chosen: false,
     }
+}
+
+/// What the sheet names, and the unit in which the page is read. The numbers that stand there in two units are put in order with it.
+/// `chosen`, `tried`: see `read_as`.
+pub(super) fn settled(
+    seen: &mut Seen,
+    arrows: &Arrows,
+    chosen: Option<Unit>,
+    tried: Option<Unit>,
+) -> (Named, Option<Unit>) {
+    let (runs, sheet) = (&mut seen.runs, &mut seen.sheet);
+    part_rows(runs, &mut sheet.others);
+    let tables = conversions(runs);
+    for i in &tables {
+        sheet.others[*i] = Some(Why::Table);
+    }
+    let tips: Vec<_> = arrows.all.iter().map(|a| a.tip).collect();
+    let views = none::in_views(sheet, &tips, runs);
+    let mut named = named(runs, &sheet.others, &views, &tables, &seen.ground);
+    if let Some(unit) = tried {
+        named.unit = named.unit.or(Some((unit, unit::By::Sizes)));
+        named.units = vec![unit];
+    }
+    named.is_chosen = chosen.is_some();
+    let unit = chosen.or(named.unit.map(|n| n.0));
+    if let Some(unit) = unit {
+        named.dual.put(runs, unit);
+    }
+    named.dual.free(runs, &mut sheet.others);
+    (named, unit)
 }

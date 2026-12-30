@@ -156,7 +156,7 @@ python3 tests/signs/fuzz_look.py target/web-page                              # 
 python3 tests/signs/test_text.py                                   # the texts, the sheets and the judge, without a reader
 python3 tests/signs/text_fuzz.py target/web-page                   # two texts of each kind against known-text.json, about 15 s
 python3 tests/signs/text_fuzz.py target/web-page --new 2000        # new seeds: each find with its seed and its smallest damage
-python3 tests/signs/text_fuzz.py target/web-page --all             # each text in each face once against the folder known-text-all; --part 1/2: a half
+python3 tests/signs/text_fuzz.py target/web-page --all             # each text in each face once against the folder known-text-all; --part 1/4: a part
 python3 tests/signs/text_fuzz.py target/web-page --case "119[bad threshold 0.45]"      # one case again; its picture is target/signs/text-case.png
 python3 tests/signs/text_table.py target/web-page --clean          # the same without damage; --grid: heights and dots per inch
 python3 tests/signs/text_table.py                                  # target/TEXTFUZZ.md from --all, --clean and --grid

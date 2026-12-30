@@ -5,7 +5,7 @@ Usage: python3 tests/signs/text_fuzz.py <built page> [--write]      the fixed se
        ... --new 2000 [--start N]      new seeds, on main only: each find is printed with its seed, its smallest damage and the lines that make it
                                        a fixed case in found.txt. Never red
        ... --case "48213" or "48213[fold 0.25]"      one case again, exactly; its picture goes to target/signs/text-case.png
-       ... --all --part 1/2            the first of two halves of --all, so that two jobs of the CI share it
+       ... --all --part 1/4            the first of four parts of --all, so that four jobs of the CI share it
        ... --jobs 2                    how many processes
 Original code, no packages.
 """

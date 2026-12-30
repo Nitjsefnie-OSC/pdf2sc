@@ -80,8 +80,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
-    name: texts, half ${{ matrix.part }}
+        part: [1, 2, 3, 4]
+    name: texts, part ${{ matrix.part }} of 4
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -94,10 +94,19 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: {path: target/sign-fonts, key: "sign-fonts-${{ hashFiles('tests/signs/fonts.py') }}"}
       - run: python3 tests/signs/fonts.py --fetch
-      - name: Each of 184 dimension texts in each of 21 fonts with scanner damage, 3864 cases in two halves
-        run: python3 tests/signs/text_fuzz.py "$PAGE" --all --part ${{ matrix.part }}/2 --jobs 4
+      - name: Each of 184 dimension texts in each of 21 fonts with scanner damage, 3864 cases in four parts
+        run: python3 tests/signs/text_fuzz.py "$PAGE" --all --part ${{ matrix.part }}/4 --jobs 4
   # What the reader finds in small drawings that try one skill each: typefaces, ways to write a size, tolerances, units.
+  # Three jobs share the 1170 charts by the form of their letters: the two forms that are pictures take the most time.
   charts:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: "texts and strokes", only: "A/text,A/no table,A/strokes,A/shapes,B"}
+          - {name: "clean pictures", only: "A/clean"}
+          - {name: "rough scans", only: "A/rough"}
+    name: charts, ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -107,12 +116,12 @@ jobs:
         with: {name: reader, path: "${{ runner.temp }}"}
       - run: tar -xzf "$RUNNER_TEMP/reader.tar.gz"
       - name: Charts that try one skill of the reader each, all typefaces and all sheets, against the list of what is not right yet (#266)
-        run: python3 -I tests/charts/run.py --all --table "$RUNNER_TEMP/charts.md"
+        run: python3 -I tests/charts/run.py --all --only "${{ matrix.only }}" --table "$RUNNER_TEMP/charts.md"
       - name: Keep the tables
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: charts
+          name: charts, ${{ matrix.name }}
           path: ${{ runner.temp }}/charts.md
           if-no-files-found: ignore
           retention-days: 14

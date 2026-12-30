@@ -94,11 +94,14 @@ def clean(c):
     return every_page.picture(c)
 
 
-def picture(c, seed, steps):
-    p = clean(c)
+def damaged(p, seed, steps):
     for kind, s in steps:
         p = damage.KINDS[kind][1](p, s, random.Random(f"{seed}/{kind}"))
     return p
+
+
+def picture(c, seed, steps):
+    return damaged(clean(c), seed, steps)
 
 
 def judged(c, said, is_readable=True):
@@ -163,8 +166,9 @@ def smaller(steps):
     return out
 
 
-def shrunk(folder, wrong):
-    """{seed: (the smallest chain found that still gives a WRONG answer, what is read then)}. A sign that is WRONG when clean needs no damage."""
+def shrunk(folder, wrong, asked=asked, load=load):
+    """{seed: (the smallest chain found that still gives a WRONG answer, what is read then)}. A sign that is WRONG when clean needs no damage.
+    `asked`, `load`: for whole texts text_fuzz.py has its own."""
     now = {seed: (steps, shown) for seed, steps, _, _, shown in wrong}
     open_ = set(now)
     for seed, _, _, grade, shown in asked(folder, [(seed, ()) for seed in now]):

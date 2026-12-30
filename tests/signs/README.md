@@ -132,19 +132,46 @@ python3 tests/signs/fuzz_look.py target/web-page                              # 
 
 [known-fuzz.json](known-fuzz.json) has the faults of the fixed seeds by their cause: what it is, the smallest damage, what is read then, and what is read with all the damage. The run is red when one of them changes, also when it gets better: then `--write`.
 
+## The fuzz of whole texts
+
+184 dimension texts of 28 kinds ([#309](https://github.com/mkinney/pdf2sc/issues/309), [#310](https://github.com/mkinney/pdf2sc/issues/310), [#311](https://github.com/mkinney/pdf2sc/issues/311)) in 21 faces go through the same damage, with the same seeds, as the signs above. Each text stands on a small sheet with its dimension line, level, upright or slanted, 1.8 to 5 mm high.
+
+```sh
+python3 tests/signs/test_text.py                                   # the texts, the sheets and the judge, without a reader
+python3 tests/signs/text_fuzz.py target/web-page                   # two texts of each kind against known-text.json, about 15 s
+python3 tests/signs/text_fuzz.py target/web-page --new 2000        # new seeds: each find with its seed and its smallest damage
+python3 tests/signs/text_fuzz.py target/web-page --all             # each text in each face once against known-text-all.json
+python3 tests/signs/text_fuzz.py target/web-page --case "119[bad threshold 0.45]"      # one case again; its picture is target/signs/text-case.png
+python3 tests/signs/text_table.py target/web-page --clean          # the same without damage; --grid: heights and dots per inch
+python3 tests/signs/text_table.py                                  # target/TEXTFUZZ.md from --all, --clean and --grid
+python3 tests/signs/text_look.py target/web-page                   # target/text-fuzz-1.pdf and text-fuzz-2.pdf to look at
+```
+
+- **The texts** are in [texts.txt](texts.txt): rows of `tests/meaning` with their unit, meaning and answer. Those with a star are made up in the same form.
+- **The door** is `readScan` of the page, as each scan goes, told which way is up. It is not the letter reader alone: finding the text, its line and its meaning are part of the answer.
+- **A second row, `SECTION`,** stands on each sheet, with the same damage. The reader learns the height of letters from the whole sheet, and one short text alone is "no letters". This row is not judged.
+- **Two places are judged.** The letters: what the rows say, in any order. The size: value, kind, count, tolerance, depth, and the unit where the text names it. The unit of the whole sheet belongs to slice 8. A lost box around a basic size is no fault, for the same number is built. A text that nobody can know, such as `2'`, is right when a question comes out of it; a note without a size is right when no size does.
+- **Five answers:** right; right, marked; not known; wrong, marked; **WRONG**, without a mark, which is a fault at every strength.
+- **What is a mark?** Only what makes a person doubt the letters, also when it stands at another size and names this one. Not a mark: "the scale is not known" and "not joined to a line", which stand at every size here, and how a size is meant (TYP, a fit, a second unit). The page asks for a look at each size of a scan. That is not counted as a mark either, or nothing would ever be WRONG.
+- **A line that touches** runs into the side of the last letter at half its height. A line through the feet would hide the decimal point from a person too.
+
+[known-text.json](known-text.json) and [known-text-all.json](known-text-all.json) have each WRONG case under its cause, with the slice that has to repair it: the text, where it is WRONG, the smallest damage that still gives it (`[]`: the clean sheet), what is read then, and what is read with all the damage. The tool writes them. The run is red when an answer changes, also when it gets better: then `--write`.
+
 ## Into the CI, later
 
-None of these tests is in the CI yet. For each pull request, about half a minute, in the job `open` after the page and the example `sizes` are built:
+None of these tests is in the CI yet. For each pull request, less than a minute, in the job `open` after the page and the example `sizes` are built:
 
 ```yaml
 - run: python3 tests/signs/test_signs.py
 - run: python3 tests/signs/test_finish.py
 - run: python3 tests/signs/test_every.py
 - run: python3 tests/signs/test_fuzz.py
+- run: python3 tests/signs/test_text.py
 - run: python3 tests/signs/run.py "$RUNNER_TEMP/page" target/release/examples/sizes
 - run: python3 tests/signs/finish.py "$RUNNER_TEMP/page" target/release/examples/sizes
 - run: python3 tests/signs/every_sign.py "$RUNNER_TEMP/page" target/release/examples/sizes
 - run: python3 tests/signs/fuzz.py "$RUNNER_TEMP/page"
+- run: python3 tests/signs/text_fuzz.py "$RUNNER_TEMP/page"
 ```
 
 Once a day, in a workflow of its own:
@@ -153,6 +180,8 @@ Once a day, in a workflow of its own:
 - run: python3 tests/signs/run.py "$RUNNER_TEMP/page" target/release/examples/sizes --large
 - run: python3 tests/signs/every_sign.py "$RUNNER_TEMP/page" target/release/examples/sizes --all
 - run: python3 tests/signs/fuzz.py "$RUNNER_TEMP/page" --new 5000
+- run: python3 tests/signs/text_fuzz.py "$RUNNER_TEMP/page" --all
+- run: python3 tests/signs/text_fuzz.py "$RUNNER_TEMP/page" --new 1000
 ```
 
 The run with new seeds prints its finds and is never red: a find is a case to look at, not a change.
@@ -195,3 +224,7 @@ Each row names the document, its year, and the paragraph, table, figure or page.
 | [finish.txt](finish.txt), [finish_look.py](finish_look.py), [test_finish.py](test_finish.py) | three more shapes; the sheets to look at; the checks |
 | [fuzz.py](fuzz.py), [damage.py](damage.py) | the scanner fuzz: seeds, judge, smallest damage; the kinds of damage |
 | [fuzz_table.py](fuzz_table.py), [fuzz_look.py](fuzz_look.py), [test_fuzz.py](test_fuzz.py) | how strong a damage each sign stands; the books to look at; the checks |
+| [texts.txt](texts.txt), [text_rows.py](text_rows.py), [text_page.py](text_page.py) | whole texts: the list, how it is read, and their small sheets |
+| [text_fuzz.py](text_fuzz.py), [by_text.mjs](by_text.mjs), [text_judge.py](text_judge.py) | their seeds, runs and lists; the door to the reader; the judge and the causes |
+| [text_table.py](text_table.py), [text_worst.py](text_worst.py) | the tables; the worst faults with what each needs, and how far a size can be trusted |
+| [text_look.py](text_look.py), [test_text.py](test_text.py) | the books to look at; the checks |

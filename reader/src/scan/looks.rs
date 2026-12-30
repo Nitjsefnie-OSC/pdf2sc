@@ -78,9 +78,10 @@ fn traced(pic: &Grey) -> Found {
         ink: &ink,
         paper: 255.0,
         cap: CAP,
+        frame: None,
     };
     let chains = thinned(&ink, |_| true).chains();
-    sight.lines_of(chains).unwrap()
+    sight.lines_of(chains)
 }
 
 /// The corner of a plate with a round of this radius, or a sharp one with a notch where the two strokes end.
@@ -233,6 +234,7 @@ fn a_nearly_straight_arc_behind_a_side_is_more_of_it() {
         ink: &ink,
         paper: 255.0,
         cap: CAP,
+        frame: None,
     };
     let left = |radius: f64, long: f64| {
         let circle = Circle {

@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { inTime } from "./in-time.mjs";
 
 const { readPage } = await import(pathToFileURL(resolve(process.argv[2], "read.js")).href);
 const [W, EM] = [600, 10];
@@ -121,10 +122,7 @@ for (const how of Object.keys(HOW)) for (const lower of [true, false]) {
     return [x + 9 + a * (w - 18) + 9 * Math.cos(t), y + 9 + b * (h - 18) + 9 * Math.sin(t)];
   }));
   const many = { fills: Array.from({ length: 60 }, (_, i) => face(i, i / 2, 520, 350)), texts: Array.from({ length: 300 }, (_, i) => text(String(100 + i), 20 + 28 * (i % 20), 20 + 24 * Math.floor(i / 20))) };
-  const start = performance.now();
-  page(false, many);
-  const took = performance.now() - start;
-  assert.ok(took < 4000, `300 numbers on 60 filled faces: ${Math.round(took)} ms`);
+  inTime("300 numbers on 60 filled faces", 4000, () => page(false, many));
   const zigzag = { fills: [Array.from({ length: 58 }, (_, i) => [10 * i + 5, i % 2 ? 395 : 5])], texts: [{ ...text("7", 300, 380), height: 1, width: 0.6 }] };
   assert.equal(of(page(false, FIRST, LAST, zigzag), 80).fits, true, "a filled zigzag over the page");
 }

@@ -20,6 +20,11 @@ async function said(file) {
   return { all: unused(result), without: unused(result, "2. ALL HOLES THROUGH"), thick: Object.values(ofThickness(result)).flat() };
 }
 
+// What stands outside of the frame of a sheet on a film was left out by a rule: each text is named, also one letter or a heading.
+const beside = ["B", "NOTES:"].map((text) => ({ why: "outside", text }));
+const film = unused({ state: "read", scale: { state: "none" }, others: [...beside, { why: "zone", text: "C" }] });
+assert.deepEqual(film, ['"B" (outside of the frame of the sheet)', '"NOTES:" (outside of the frame of the sheet)']);
+
 const here = (name) => fileURLToPath(new URL(name, import.meta.url));
 const made = spawnSync("python3", ["-I", here("unused.py"), out], { encoding: "utf8" });
 assert.equal(made.status, 0, made.stderr);

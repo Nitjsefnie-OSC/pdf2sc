@@ -312,6 +312,23 @@ class Sheets(unittest.TestCase):
             self.assertEqual(len(tables["hmtx"]), 4 * len(wide))
             self.assertEqual(struct.unpack(">I", tables["loca"][-4:])[0], len(tables["glyf"]))
 
+    def test_troubles_of_pictures(self):
+        """A trouble of pictures is no style of the tables, and gives a picture with the same bytes each time; its heads are slim, on heavy lines."""
+        for name, trouble in make.PICTURES.items():
+            self.assertNotIn(name, make.STYLES)
+            self.assertEqual(trouble["picture"], "screen")
+            first, second = (make.save(tempfile.mkdtemp(), "one", *make.sheet("bracket", name, 3), "words").read_bytes() for _ in range(2))
+            self.assertEqual(first, second)
+            self.assertEqual(first[:8], b"\x89PNG\r\n\x1a\n")
+        look = make.looks("slim-heads", make.Luck("bracket/slim-heads/3"))
+        self.assertGreater(look["thin"], 0.7 * look["thick"])
+        self.assertLess(look["arrow"], look["size"])
+        self.assertEqual(make.looks("dots", make.Luck("bracket/dots/2"))["arrows"], "dot")
+        # A dot is a filled round of 24 corners, and no line of an arrow head is drawn.
+        sheet = make.sheet("bracket", "dots", 2)[0]
+        rounds = [line for line in sheet.out if line.endswith(" h f") and line.count(" l") == 23]
+        self.assertGreaterEqual(len(rounds), 2 * 9)
+
     def test_a_picture(self):
         """The screenshot and the scan show the same sheet, and the labels lead to the ink: at the words, and at the ends of each size."""
         for part in ("bracket", "bushing"):

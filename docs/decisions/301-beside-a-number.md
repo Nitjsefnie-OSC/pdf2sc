@@ -1,6 +1,6 @@
 # 301: What is drawn beside a number
 
-**Status:** proposed, for [#301](https://github.com/mkinney/pdf2sc/issues/301). It is about the Rust reader, which opens a PDF in SolidCraft. The web page reads as before.
+**Status:** proposed, for [#301](https://github.com/mkinney/pdf2sc/issues/301). It is about the Rust reader, which opens a PDF in SolidCraft and, since [#306](https://github.com/mkinney/pdf2sc/pull/306), reads it on the web page too. So the page asks about these sizes as well.
 
 A PDF can write the number of a size as text, and draw its sign as strokes or as a filled shape. Then a sign that the reader does not know was lost without a word: Ø25 became a length of 25, and SØ became Ø.
 

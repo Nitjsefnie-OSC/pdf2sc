@@ -101,9 +101,9 @@ why: TWO HOLES, 6 PL, 10 CORNERS, 4 TROUS, - 4 HOLES and (10X).
 repair: measure.rs: count and times take these words, brackets in front, a comma and a dash.
 marked | inch | .250 DIA, 4 HOLES
 marked | mm | Ø6 8X EQ SP ¦ 6 agujeros Ø 8 ¦ 5 taladros Ø4,5 ¦ 3 FORI Ø7 ¦ 6 agujeros M5
-asked | inch | (10X) Ø3.500 ¦ (12x) Ø.0625 ¦ (6) Ø.5 ¦ (8X) Ø1 1/2 ¦ (6x) Ø.500 ¦ (10) Ø.500 ¦ (8X) Ø1.250 ¦ (3x) Ø.250 ¦ (6) Ø3/4 ¦ (2) Ø.250
+asked | inch | (10X) Ø3.500 ¦ (12x) Ø.0625 ¦ (8X) Ø1 1/2 ¦ (6x) Ø.500 ¦ (8X) Ø1.250 ¦ (3x) Ø.250
 asked | inch | (2X) Ø.250
-asked | mm | (3x) Ø40 ¦ (2) Ø63.5 ¦ (6X) Ø100 ¦ (6x) Ø3.2 ¦ (12) Ø31.75 ¦ (8X) Ø100 ¦ (2x) Ø100 ¦ (2) Ø8.5 ¦ (2X) Ø31.75
+asked | mm | (3x) Ø40 ¦ (6X) Ø100 ¦ (6x) Ø3.2 ¦ (8X) Ø100 ¦ (2x) Ø100 ¦ (2X) Ø31.75
 
 == Threads by other letters
 why: NEF is the old extra fine, MJ has a round root, Rp and Rc are pipe threads. Of 1/2-28 NEF-2 a size of .5 is made, of Rc 1/2 too.

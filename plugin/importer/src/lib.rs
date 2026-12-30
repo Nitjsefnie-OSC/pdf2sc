@@ -87,6 +87,7 @@ mod surfaces;
 mod tests;
 mod texts;
 mod thick;
+mod thick_note;
 mod thoughts;
 mod tried;
 #[cfg(test)]

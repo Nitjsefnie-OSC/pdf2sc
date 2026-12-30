@@ -10,8 +10,8 @@ use super::threads::CUT;
 
 /// How often, before a size.
 const TIMES: &str = r"(?<n>(?:\d{1,3} ?[X×] ?)?)";
-const BORE: &str = r"(?:C['’ ]?BORE[DS]?|COUNTER[ -]?BORE[DS]?)";
-const SINK: &str = r"(?:CSK|C['’ ]?SINK|COUNTER[ -]?S[IU]NK|SENKUNG)";
+pub(super) const BORE: &str = r"(?:C['’ ]?BORE[DS]?|COUNTER[ -]?BORE[DS]?)";
+pub(super) const SINK: &str = r"(?:CSK|C['’ ]?SINK|COUNTER[ -]?S[IU]NK|SENKUNG)";
 
 patterns! {
     CUTTING = any_case(r"^{CUT}(?: ?(?:AND|&|\+) ?{CUT})*$");

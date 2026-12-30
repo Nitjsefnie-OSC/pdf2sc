@@ -48,12 +48,11 @@ fn how_the_views_stand_comes_before_a_plate_that_loses_a_step() {
     let (rule, its) = asked(&mut file, &ALL);
     assert_eq!(rule, "the sheet does not name its projection");
     assert!(matches!(its, First::Reason));
-    // Where all other views show only its edge, a yes loses nothing.
-    // With full lines in them the views would say it themselves (which_side.rs).
+    // Where all other views show only its edge, both projections make the same part, and nobody is asked (#301).
     let mut file = seen(&angle(true, &[], &[]), false);
-    let (rule, its) = asked(&mut file, &ALL);
-    assert_eq!(rule, "the sheet does not name its projection");
-    assert!(matches!(its, First::Plate(plate) if plate.edges_only));
+    let (taken, stop) = take_all(&mut file, true);
+    assert!(stop.is_none(), "{:?}", stop.map(|s| s.rule));
+    undo(&mut file, taken);
 }
 
 #[test]

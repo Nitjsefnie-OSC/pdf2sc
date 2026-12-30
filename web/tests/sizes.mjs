@@ -137,14 +137,22 @@ function compareNotes(page, rust, add, never) {
   }
 }
 
+// The one plain number of a text such as `Ø6 mm`, `.25"` or `1/4"`, or null.
+function written(text) {
+  const m = /^[Ø\u2300]?\s*(?:(\d+)\/(\d+)|(\d*\.?\d+))\s*(?:mm|in\.?|["\u2033])$/i.exec(text ?? "");
+  return m ? (m[3] ? Number(m[3]) : Number(m[1]) / Number(m[2])) : null;
+}
+
 // The text names the other unit than the sheet, and number and limits are those of the page, converted, and nothing else.
 function isConverted(s, t, unit) {
   const own = /mm$/i.test(s.text ?? "") ? "mm" : /(?:in\.?|["\u2033])$/i.test(s.text ?? "") ? "inch" : null;
-  if (!own || !unit || own === unit || !(s.value > 0)) return false;
+  // On a sheet that names its unit the page gives such a size no value and says so: then the number is the one of its text.
+  const value = s.value ?? (s.hints.some((h) => h.includes("but the drawing is set to")) ? written(s.text) : null);
+  if (!own || !unit || own === unit || !(value > 0)) return false;
   const k = own === "inch" ? 25.4 : 1 / 25.4;
   const same = (a, b) => Math.abs(a * k - b) < 1e-6;
   const limits = s.tolerance && t.tolerance ? same(s.tolerance.upper, t.tolerance[0]) && same(s.tolerance.lower, t.tolerance[1]) : !s.tolerance && !t.tolerance;
-  return s.kind === t.kind && same(s.value, t.value) && limits;
+  return s.kind === t.kind && same(value, t.value) && limits;
 }
 
 // All differences on one page: {size, what}, and those that are never allowed.

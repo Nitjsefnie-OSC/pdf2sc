@@ -26,3 +26,37 @@ To see why a sheet stops:
 ```sh
 PLAIN_SHEETS=tests/plain/seven cargo test -p pdf2sc-importer what_a_folder -- --ignored --nocapture
 ```
+
+## The family
+
+[make.py](make.py) draws 208 sheets of 13 simple parts, 16 looks of each, by a seed: a plate with one hole, with two and with four holes, a spacer, a washer, a disc, a bar with holes along its middle, an L bracket, a block with a tapped hole, a pin with a step, a plate with rounded corners, a plate with a slot and a plate with a counterbored hole ([parts.py](parts.py), [more_parts.py](more_parts.py)). [draw.py](draw.py) writes the PDF itself, with no package. The same part and seed give the same bytes, so no sheet is stored.
+
+The seed chooses what people choose: one, two or three views; inch, mm, both, mixed or no unit; `1/4`, `.25`, `0.25`, `1/4"`, `6mm`, `6 mm`, `M6`, `1/4-20`; with or without Ø, a scale, a title and centre lines; HOLE, DRILL, THRU, THICK, `1/4 PLATE`, `1/4 THK` on a sheet of one view; a hole in the middle with or without a size for its place. Some sheets of one view say nothing about the thickness: they must be asked about, and a part from one of them counts as wrong.
+
+```sh
+python3 -I tests/plain/make.py --list
+python3 -I tests/plain/make.py <folder>            # all sheets, each with its .truth.json
+python3 -I tests/plain/make.py <folder> plate 7    # one sheet
+python3 plugin/importer/ci/test_family.py <package folder> <empty folder>
+```
+
+[test_family.py](../../plugin/importer/ci/test_family.py) opens each sheet with SolidCraft and judges the part by [the judge of the made-up sheets](../sheets/judge.py), which shares no code with the reader. Each sheet is right, right and marked ("check this"), asked (no part, and the reason), wrong and marked, or WRONG WITHOUT A MARK. The last one always fails. [known.json](known.json) lists the sheets that give no part today, with what the report says first. The test fails when a sheet does worse than the list says, and also when it does better: then its row goes, in the same pull request.
+
+| Part | a part before | a part after | right | marked | asked | wrong, marked | WRONG WITHOUT A MARK |
+|---|---|---|---|---|---|---|---|
+| plate | 4 | 10 | 0 | 10 | 6 | 0 | 0 |
+| two-holes | 5 | 15 | 1 | 14 | 1 | 0 | 0 |
+| four-holes | 5 | 11 | 0 | 11 | 5 | 0 | 0 |
+| spacer | 10 | 14 | 5 | 9 | 2 | 0 | 0 |
+| washer | 7 | 13 | 2 | 11 | 3 | 0 | 0 |
+| disc | 4 | 12 | 0 | 12 | 4 | 0 | 0 |
+| bar | 5 | 11 | 0 | 11 | 5 | 0 | 0 |
+| bracket | 8 | 14 | 0 | 14 | 2 | 0 | 0 |
+| tapped | 4 | 8 | 0 | 8 | 8 | 0 | 0 |
+| pin | 16 | 16 | 0 | 16 | 0 | 0 | 0 |
+| rounded | 7 | 14 | 0 | 14 | 2 | 0 | 0 |
+| slot | 1 | 2 | 0 | 2 | 14 | 0 | 0 |
+| cbore | 0 | 0 | 0 | 0 | 16 | 0 | 0 |
+| **all** | **76** | **140** | **8** | **132** | **68** | **0** | **0** |
+
+"Before" is the reader before the rules of [the decision](../../docs/decisions/301-plain-parts.md), "after" is with them, both with SolidCraft 0.76.0 on the same sheets. Before, 4 were right, 72 right and marked, 132 asked. What still asks most: the thickness of a part of one view (16), sizes that make another shape than the drawing shows (11, the counterbored plate), the round end of a slot (10), a sheet that names no unit and whose lines fit both (6).

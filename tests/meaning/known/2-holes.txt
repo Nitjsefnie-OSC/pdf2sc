@@ -8,26 +8,27 @@ asked | inch | C'BORE Ø5/8 3/8 DP ¦ C'BORE 0.750, 1/2 DEEP ¦ CBORE Ø.500 1/2
 marked | mm | C’BORE 9.5 X 6,5 DP ¦ C'BORE 18.0 X 10 DP
 
 == A hole and its counterbore in one text
-why: Ø13/64 THRU ⌴ Ø7/16 ↧1/2 is the usual order of a callout from CAD. Each part is read when it is a text of its own.
-repair: words.rs (parts): cut the text at the sign or the word of a bore, and read each part.
-asked | inch | Ø13/64 THRU ⌴ Ø7/16 ↧1/2 ¦ Ø.250 THRU, ⌴ Ø1.125 ↧0.375 ¦ Ø.406 THRU ⌴Ø1.125 ↧.750 ¦ Ø9/32 THRU, ⌴Ø5/8 ↧.750 ¦ Ø9/32 THRU ⌴ Ø.438 ↧.50
-asked | inch | Ø0.332 THRU, ⌴ Ø5/8 ↧3/8 ¦ Ø1/4 THRU ⌴Ø.438 ↧1.00 ¦ Ø0.332 THRU, ⌴Ø5/8 ↧0.375 ¦ Ø0.332 THRU ⌴ Ø5/8 ↧.25 ¦ Ø.201 THRU, ⌴ Ø0.750 ↧3/8
-asked | inch | Ø.250 THRU ⌴Ø5/8 ↧.25 ¦ Ø.250 THRU, ⌴Ø.500 ↧0.375 ¦ Ø.406 THRU CBORE Ø1.125 X 1.00 DEEP ¦ Ø.266 THRU, CBORE Ø5/8 X 1/2 DEEP
-asked | inch | Ø9/32 THRU C'BORE Ø0.750 X 3/8 DEEP ¦ Ø.250 THRU, C'BORE Ø.438 X .750 DEEP ¦ Ø.201 THRU CBORE Ø5/8 X .750 DP
-asked | inch | Ø.201 THRU, CBORE Ø0.750 X 0.375 DP ¦ Ø.266 THRU C'BORE Ø1.125 X .25 DP ¦ Ø.201 THRU, C'BORE Ø7/16 X 3/8 DP
-asked | inch | Ø.201 THRU CBORE Ø0.750 X 1/2 DEEP ¦ Ø1/4 THRU, CBORE Ø5/8 X .25 DEEP ¦ Ø.266 THRU C'BORE Ø1.125 X .25 DEEP
-asked | inch | Ø.250 THRU, C'BORE Ø0.750 X .25 DEEP ¦ Ø.406 THRU CBORE Ø7/16 X 0.375 DP ¦ Ø1/4 THRU, CBORE Ø.500 X 1/2 DP
-asked | inch | Ø0.332 THRU C'BORE Ø.438 X .750 DP ¦ Ø.406 THRU, C'BORE Ø5/8 X 0.375 DP ¦ Ø.201 THRU CBORE Ø0.750 X 1.00 DEEP
-asked | inch | Ø9/32 THRU, CBORE Ø.438 X 1/2 DEEP ¦ Ø9/32 THRU C'BORE Ø0.750 X .25 DEEP ¦ Ø.250 THRU, C'BORE Ø.438 X .50 DEEP ¦ Ø.266 THRU ⌴Ø.438 ↧.25
-asked | inch | Ø.266 THRU CBORE Ø.438 X .25 DP
-asked | mm | Ø6.6 THRU ⌴ Ø14,5 ↧6 ¦ Ø3.3 THRU, ⌴ Ø9.5 ↧10 ¦ Ø5.5 THRU ⌴Ø11 ↧6,5 ¦ Ø4.5 THRU, ⌴Ø18.0 ↧12 ¦ Ø8.4 THRU ⌴ Ø18.0 ↧4.5
-asked | mm | Ø8.4 THRU, ⌴ Ø15 ↧6,5 ¦ Ø6.0 THRU ⌴Ø11 ↧12 ¦ Ø8.4 THRU, ⌴Ø20 ↧10 ¦ Ø6.0 THRU ⌴ Ø18.0 ↧12 ¦ Ø6.0 THRU, ⌴ Ø14,5 ↧6,5 ¦ Ø3.3 THRU ⌴Ø9.5 ↧6
-asked | mm | Ø4,2 THRU, ⌴Ø15 ↧4.5 ¦ Ø3.3 THRU CBORE Ø20 X 4.5 DEEP ¦ Ø4.5 THRU, C'BORE Ø20 X 15 DEEP ¦ Ø6.6 THRU C'BORE Ø9.5 X 10 DP
-asked | mm | Ø3.3 THRU, CBORE Ø20 X 6 DEEP ¦ Ø6.0 THRU CBORE Ø15 X 6 DP ¦ Ø4,2 THRU, C'BORE Ø15 X 6,5 DP ¦ Ø6.0 THRU C'BORE Ø9.5 X 6 DEEP
-asked | mm | Ø4.5 THRU, CBORE Ø18.0 X 10 DP ¦ Ø8.4 THRU CBORE Ø11 X 6,5 DEEP ¦ Ø8.4 THRU, C'BORE Ø11 X 4.5 DEEP ¦ Ø3.3 THRU C'BORE Ø14,5 X 6 DP
-asked | mm | Ø5.5 THRU, CBORE Ø20 X 6,5 DEEP ¦ Ø3.3 THRU CBORE Ø11 X 6 DP ¦ Ø5.5 THRU, C'BORE Ø9.5 X 12 DP ¦ Ø4.5 THRU C'BORE Ø20 X 15 DEEP
-asked | mm | Ø3.3 THRU, CBORE Ø14,5 X 6 DP ¦ Ø4,2 THRU CBORE Ø14,5 X 4.5 DEEP ¦ Ø5.5 THRU, C'BORE Ø20 X 4.5 DEEP ¦ Ø4.5 THRU C'BORE Ø15 X 6,5 DP
-asked | mm | Ø6.6 THRU, CBORE Ø11 X 4.5 DEEP ¦ ⌴ Ø15 ↧ 7 ⌴ Ø20 ↧ 2.5
+why: Ø13/64 THRU ⌴ Ø7/16 ↧1/2 is the usual order of a callout from CAD. two_lines.rs cuts the text at the sign or the word of a bore (#301), and each part is read as a text of its own; alone, each of the two asks whether the other belongs to it.
+repair: the test reads one text without its lines. On a sheet the two parts stand at one leader, as two rows do.
+marked | inch | Ø13/64 THRU ⌴ Ø7/16 ↧1/2 ¦ Ø.250 THRU, ⌴ Ø1.125 ↧0.375 ¦ Ø.406 THRU ⌴Ø1.125 ↧.750 ¦ Ø9/32 THRU, ⌴Ø5/8 ↧.750 ¦ Ø9/32 THRU ⌴ Ø.438 ↧.50
+marked | inch | Ø0.332 THRU, ⌴ Ø5/8 ↧3/8 ¦ Ø1/4 THRU ⌴Ø.438 ↧1.00 ¦ Ø0.332 THRU, ⌴Ø5/8 ↧0.375 ¦ Ø0.332 THRU ⌴ Ø5/8 ↧.25 ¦ Ø.201 THRU, ⌴ Ø0.750 ↧3/8
+marked | inch | Ø.250 THRU ⌴Ø5/8 ↧.25 ¦ Ø.250 THRU, ⌴Ø.500 ↧0.375 ¦ Ø.406 THRU CBORE Ø1.125 X 1.00 DEEP ¦ Ø.266 THRU, CBORE Ø5/8 X 1/2 DEEP
+marked | inch | Ø9/32 THRU C'BORE Ø0.750 X 3/8 DEEP ¦ Ø.250 THRU, C'BORE Ø.438 X .750 DEEP ¦ Ø.201 THRU CBORE Ø5/8 X .750 DP
+marked | inch | Ø.201 THRU, CBORE Ø0.750 X 0.375 DP ¦ Ø.266 THRU C'BORE Ø1.125 X .25 DP ¦ Ø.201 THRU, C'BORE Ø7/16 X 3/8 DP
+marked | inch | Ø.201 THRU CBORE Ø0.750 X 1/2 DEEP ¦ Ø1/4 THRU, CBORE Ø5/8 X .25 DEEP ¦ Ø.266 THRU C'BORE Ø1.125 X .25 DEEP
+marked | inch | Ø.250 THRU, C'BORE Ø0.750 X .25 DEEP ¦ Ø.406 THRU CBORE Ø7/16 X 0.375 DP ¦ Ø1/4 THRU, CBORE Ø.500 X 1/2 DP
+marked | inch | Ø0.332 THRU C'BORE Ø.438 X .750 DP ¦ Ø.406 THRU, C'BORE Ø5/8 X 0.375 DP ¦ Ø.201 THRU CBORE Ø0.750 X 1.00 DEEP
+marked | inch | Ø9/32 THRU, CBORE Ø.438 X 1/2 DEEP ¦ Ø9/32 THRU C'BORE Ø0.750 X .25 DEEP ¦ Ø.250 THRU, C'BORE Ø.438 X .50 DEEP ¦ Ø.266 THRU ⌴Ø.438 ↧.25
+marked | inch | Ø.266 THRU CBORE Ø.438 X .25 DP
+marked | mm | Ø6.6 THRU ⌴ Ø14,5 ↧6 ¦ Ø3.3 THRU, ⌴ Ø9.5 ↧10 ¦ Ø5.5 THRU ⌴Ø11 ↧6,5 ¦ Ø4.5 THRU, ⌴Ø18.0 ↧12 ¦ Ø8.4 THRU ⌴ Ø18.0 ↧4.5
+marked | mm | Ø8.4 THRU, ⌴ Ø15 ↧6,5 ¦ Ø6.0 THRU ⌴Ø11 ↧12 ¦ Ø8.4 THRU, ⌴Ø20 ↧10 ¦ Ø6.0 THRU ⌴ Ø18.0 ↧12 ¦ Ø6.0 THRU, ⌴ Ø14,5 ↧6,5 ¦ Ø3.3 THRU ⌴Ø9.5 ↧6
+marked | mm | Ø4,2 THRU, ⌴Ø15 ↧4.5 ¦ Ø3.3 THRU CBORE Ø20 X 4.5 DEEP ¦ Ø4.5 THRU, C'BORE Ø20 X 15 DEEP ¦ Ø6.6 THRU C'BORE Ø9.5 X 10 DP
+marked | mm | Ø3.3 THRU, CBORE Ø20 X 6 DEEP ¦ Ø6.0 THRU CBORE Ø15 X 6 DP ¦ Ø4,2 THRU, C'BORE Ø15 X 6,5 DP ¦ Ø6.0 THRU C'BORE Ø9.5 X 6 DEEP
+marked | mm | Ø4.5 THRU, CBORE Ø18.0 X 10 DP ¦ Ø8.4 THRU CBORE Ø11 X 6,5 DEEP ¦ Ø8.4 THRU, C'BORE Ø11 X 4.5 DEEP ¦ Ø3.3 THRU C'BORE Ø14,5 X 6 DP
+marked | mm | Ø5.5 THRU, CBORE Ø20 X 6,5 DEEP ¦ Ø3.3 THRU CBORE Ø11 X 6 DP ¦ Ø5.5 THRU, C'BORE Ø9.5 X 12 DP ¦ Ø4.5 THRU C'BORE Ø20 X 15 DEEP
+marked | mm | Ø3.3 THRU, CBORE Ø14,5 X 6 DP ¦ Ø4,2 THRU CBORE Ø14,5 X 4.5 DEEP ¦ Ø5.5 THRU, C'BORE Ø20 X 4.5 DEEP ¦ Ø4.5 THRU C'BORE Ø15 X 6,5 DP
+asked | mm | ⌴ Ø15 ↧ 7 ⌴ Ø20 ↧ 2.5
+marked | mm | Ø6.6 THRU, CBORE Ø11 X 4.5 DEEP
 
 == A countersink in words, or with its angle
 why: ⌵ Ø.500 X 82° has its angle in the pattern for a chamfer only, and CSK, CSINK, C'SINK, COUNTERSINK and SENKUNG are no words for a hole.

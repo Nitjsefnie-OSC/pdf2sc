@@ -29,8 +29,8 @@ pub fn limits_form() -> String {
 
 fn size_form() -> String {
     let limits = limits_form();
-    let count =
-        r"(?:(?<count>\d{1,3}) ?(?:[X×](?= ?[Ø.\dRS□(])|(?:HOLES?|PLACES?|PLCS?\.?)(?= )) ?)?";
+    // (4) 8 DIA, as people write it at home (#301): how many, in brackets before the size.
+    let count = r"(?:(?:\((?<many>\d{1,2})\)(?= ?[Ø.\d])|(?<count>\d{1,3}) ?(?:[X×](?= ?[Ø.\dRS□(])|(?:HOLES?|PLACES?|PLCS?\.?)(?= ))) ?)?";
     let degree = r#"(?<degree> ?(?:°|DEG\.?)(?: ?\d+ ?')?(?: ?\d+ ?")?)?"#;
     let times = r"(?: ?\(?(?<![\d.,])(?<times>\d{1,3}) ?(?:X|PLACES?|PLCS?\.?|HOLES?)\)?)?";
     let front = format!(r"^{count}(?<sign>{SIGN})? ?(?<number>{NUMBER}){degree}(?<unit> ?{UNIT})?");
@@ -205,7 +205,8 @@ pub fn size(r: &Run, whole: &str, unit: Option<Unit>) -> Option<Reading> {
     is_whole.then_some(())?;
     // What stands behind the number, in the letters of the drawing: h7 is another fit than H7.
     let said = slice(inner, m.span_of("behind"));
-    let (count, times) = (m.named("count"), m.named("times"));
+    let count = m.named("count").or_else(|| m.named("many"));
+    let times = m.named("times");
     let mut rest = SAID_BY_KIND.without(&said);
     if count.is_some() || times.is_some() {
         if TYPICAL.is(&rest) {

@@ -188,6 +188,7 @@ pub fn read_as(
     let budget = Budget::begin();
     let mut ground = Ground::without(page, known);
     let mut runs = runs_of(&mut ground);
+    super::two_lines::apart(&mut runs);
     let ground = ground;
     let arrows = arrows_of(&ground);
     let tips: Vec<_> = arrows.all.iter().map(|a| a.tip).collect();

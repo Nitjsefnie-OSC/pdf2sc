@@ -21,7 +21,7 @@ use super::twice::{beside as told, in_unit, rounded, second, square};
 use super::works::work_of;
 
 patterns! {
-    DEPTH = new(r" ?(?:↧ ?(?<a>{NUMBER})|[X×]? ?(?<b>{NUMBER}) ?(?:DEEP|DP\.?|DEPTH))(?<more> (?:MIN|MAX)\.?)?$");
+    DEPTH = new(r" ?(?:↧ ?(?<a>{NUMBER})(?: ?{UNIT})?|[X×]? ?(?<b>{NUMBER})(?: ?{UNIT})? ?(?:DEEP|DP\.?|DEPTH))(?<more> (?:MIN|MAX)\.?)?$");
     /// The number at one of these words is the diameter of a hole; not of a tool, a bar or a depth.
     HOLE = new(r"(?<![A-Z-])(?<!\bTAP ){CUT}(?: ?(?:AND|&|\+) ?{CUT})*(?! ?(?:RODS?|BUSH|JIG|POINT|TIP|BITS?|SIZE|DEPTH|DEEP|LENGTH|STOP))");
     /// One hole, named as such, and no count before it: 6mm HOLE, HOLE 1/4.

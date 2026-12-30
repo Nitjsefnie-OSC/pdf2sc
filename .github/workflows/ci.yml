@@ -19,6 +19,7 @@ jobs:
       - run: python3 scripts/test_text_only.py
       - run: python3 tests/sheets/test_make.py
       - run: python3 tests/sheets/test_judge.py
+      - run: python3 tests/plain/test_make.py
       - run: python3 scripts/check.py
       # The list of free drawings with a model (#115). The run over the drawings themselves needs their sources: no part of CI.
       - run: python3 tools/roundtrip/test_free_sheets.py
@@ -253,6 +254,8 @@ jobs:
           retention-days: 30
       - name: Home drawings, the simplest parts that a person at home draws, give their part (#301)
         run: python3 plugin/importer/ci/test_plain.py target/pdf2sc-open "$RUNNER_TEMP/plain"
+      - name: The family of home drawings, 208 sheets of 13 simple parts, against the list of what gives no part yet (#301)
+        run: python3 plugin/importer/ci/test_family.py target/pdf2sc-open "$RUNNER_TEMP/family"
       # Last, because a change of the reader makes it red more often than the others.
       # All pairs run once a day: made-up-sheets.yml.
       - name: Untidy made-up sheets, each part once and each style once, against the list of what is not right yet (#266)

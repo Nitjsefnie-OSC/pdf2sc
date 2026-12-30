@@ -38,6 +38,7 @@ use super::unseen::no_word_against;
 use super::unused::{Left, each_depth_used, left_out};
 use super::views::{Chosen, NO_PROJECTION};
 use super::which_end::{Ends, the_one_that_fits};
+use super::which_side::{same_part, the_one_that_explains};
 use super::{Given, Res, Stop, stop};
 use crate::file::{File, Kind, Projection, Unit};
 use serde::{Deserialize, Serialize};
@@ -349,9 +350,11 @@ fn of_chosen(file: &File, chosen: &Chosen, which: Which) -> Res<Plan> {
         Some(p) => drawn(file, chosen, p == Projection::First, which),
         // Only when the answer makes a difference has somebody to give it.
         None => match ways() {
-            [Ok(one), Ok(other)] if one.same(&other) => Ok(one),
+            [Ok(one), Ok(other)] if one.same(&other) || same_part(file, &one, &other) => Ok(one),
             [Err(one), Err(other)] if one == other || one.lacks_as(&other) => Err(one),
             [Ok(one), Ok(other)] => the_one_that_fits([one, other]).ok_or_else(not_named),
+            // Only with the sheet itself: a file that was saved was asked about at the page, and its answer is in it.
+            ways if file.unread.is_some() => the_one_that_explains(ways).ok_or_else(not_named),
             _ => Err(not_named()),
         },
     }

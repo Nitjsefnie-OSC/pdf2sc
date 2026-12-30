@@ -8,6 +8,7 @@ One file for each critical decision, `<issue>-<slug>.md`: what was chosen, why, 
 |---|---|
 | [163-rust-first.md](163-rust-first.md) | Rust first, one library that reads |
 | [301-slices.md](301-slices.md) | The work is split into slices, and the code follows the split |
+| [309-letters-slice.md](309-letters-slice.md) | In part proposed: one reader for letters that the file does not name |
 | [319-check-slice.md](319-check-slice.md) | Proposed: the check draws the part again, and counts what the sizes fix |
 
 ## Reading a drawing

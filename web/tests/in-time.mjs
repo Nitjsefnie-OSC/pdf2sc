@@ -4,9 +4,9 @@
 
 import assert from "node:assert/strict";
 
-// What the yardstick takes on a machine of the usual kind, in ms: the limits in the tests are meant for that one. The count of
-// times.mjs takes 7.5 to 10 times as long as the yardstick, and about 7.5 s on such a machine.
-export const USUAL = 800;
+// What the yardstick takes on a machine of the usual kind in the CI, in ms: the limits in the tests are meant for that one. The
+// count of times.mjs takes about 7.5 s on such a machine, and in the CI 6.5 times as long as the yardstick (11.5 s by 1772 ms).
+export const USUAL = 1150;
 const MOST = 2; // no machine gets more than twice the time
 const TRIES = 3; // something else can run beside one of them
 

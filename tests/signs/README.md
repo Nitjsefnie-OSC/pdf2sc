@@ -22,15 +22,17 @@ cargo build --locked --release --package pdf2sc-reader --example sizes
 ```sh
 python3 tests/signs/test_signs.py                                                   # the list, the hand and the judge, without a reader
 python3 tests/signs/run.py target/web-page target/release/examples/sizes            # the small set: 1451 cases, about 8 s
-python3 tests/signs/run.py target/web-page target/release/examples/sizes --large    # all: 78753 cases, about 6 minutes
+python3 tests/signs/run.py target/web-page target/release/examples/sizes --large    # all: 78753 cases, about 3 minutes with --jobs 4
+python3 tests/signs/run.py target/web-page target/release/examples/sizes --share    # one of four of all, always the same 19554
 python3 tests/signs/run.py target/web-page target/release/examples/sizes --large --only depth   # one sign, case by case
+python3 tests/signs/run.py target/web-page target/release/examples/sizes --case "beside: depth by hand, way 1 at 3.5 mm, plain"   # one case
 python3 tests/signs/hand.py depth                                                   # target/signs/depth.png: look at one sign
 python3 tests/signs/sheets.py                                                       # the three books to look at, in target/signs
 ```
 
 Python and Node are needed, nothing else. The first run downloads the fonts, 4 MB at most for each. Pictures are made when the tests run and are not kept.
 
-**In the CI:** `test_signs.py` and the small set run with each pull request ([ci.yml](../../.github/workflows/ci.yml)), `--large` once a day ([charts.yml](../../.github/workflows/charts.yml)).
+**In the CI:** all of it runs with each pull request that touches code, [as below](#in-the-ci).
 
 ## The doors
 
@@ -68,7 +70,7 @@ A page may ask about any size from a scan, however clear its letters are. So WRO
 
 ## What is known
 
-[known.json](known.json) is for the small set, [known-large.json](known-large.json) for all. Each row counts the answers of one sign at one door as right, unsure, not read, WRONG, and names the reason. A sign without a row is right each time. The test is red when a count changes, **also when it gets better:** then run with `--write` and look at what changed.
+[known.json](known.json) is for the small set, [known-large.json](known-large.json) for all, [known-share.json](known-share.json) for the one of four that a pull request runs; `--large --write` writes the last two together. Each row counts the answers of one sign at one door as right, unsure, not read, WRONG, and names the reason. A sign without a row is right each time. The small set also names each case that is not right, so its red line is the case that changed. The test is red when a count changes, **also when it gets better:** then run with `--write` and look at what changed.
 
 `--large --write` also fills the column `read_today` of the list, from the easy cases: written with care or clean, level, 2 mm or higher. **yes:** at least 8 of 10 are right at each door that was tried, and at most 1 of 20 is WRONG. **partly:** at least 2 of 10 at some door. The two projection signs are "partly" by hand: `symbol.rs` knows them on a whole sheet.
 
@@ -89,17 +91,18 @@ python3 tests/signs/finish_look.py "tick by hand"                               
 - **`no sign`:** the same texts and the 40 without a sign. What is red there is no fault of a sign.
 - **A surface sign and a weld arrow are in no open font** of [FONTS.md](FONTS.md). A font made in the test holds our own strokes, once under a code without a meaning and once under the letter v, as fonts of signs do.
 
-[known-finish.json](known-finish.json) has each fault of today under its cause, with what was read. The run is red when an answer changes, also when it gets better: then `--write`, and look at what changed. A fault without a cause is told, and needs one in [finish_known.py](finish_known.py). These tests are not in the CI yet either.
+[known-finish.json](known-finish.json) has each fault of today under its cause, with what was read. The run is red when an answer changes, also when it gets better: then `--write`, and look at what changed. A fault without a cause is told, and needs one in [finish_known.py](finish_known.py) before `--write` takes it.
 
 ## All signs, one tiny sheet at a time
 
-The same kind of test for every sign of the list, by the same run ([#311](https://github.com/mkinney/pdf2sc/issues/311)): 7040 tests in about 40 s with two processes, one of twelve of them in about 4 s.
+The same kind of test for every sign of the list, by the same run ([#311](https://github.com/mkinney/pdf2sc/issues/311)): 7040 tests in about 40 s with two processes, one of twelve of them in about 4 s. The CI runs all of them.
 
 ```sh
 python3 tests/signs/test_every.py                                                                  # the cases and the judge, without a reader
 python3 tests/signs/every_sign.py target/web-page target/release/examples/sizes                    # one of twelve, always the same ones
 python3 tests/signs/every_sign.py target/web-page target/release/examples/sizes --all              # all, against known-every.json
 python3 tests/signs/every_sign.py target/web-page target/release/examples/sizes --all --show "depth, pdf"
+python3 tests/signs/every_sign.py target/web-page target/release/examples/sizes --case "depth, pdf as clean lines, beside 40"   # one test
 ```
 
 - **Alone:** the sign is what it is, or honestly not known. No size comes out.
@@ -111,7 +114,17 @@ python3 tests/signs/every_sign.py target/web-page target/release/examples/sizes 
 
 A finish, a weld, a material and the like only have to do no harm ([what counts](https://github.com/mkinney/pdf2sc/issues/311#issuecomment-8201259932)): put aside in silence is right. A text of these sheets stands at no dimension line; the mark that says so (`NotJoined`) is not counted against the sign, so a WRONG answer can show that mark.
 
-[known-every.json](known-every.json) has the faults of today under their causes, one line for each sign; the tool writes it.
+The folder [known-every](known-every) has the faults of today, one file for each cause and one line for each sign; the tool writes it. The causes are in [every_known.py](every_known.py).
+
+## Both doors to the Rust reader
+
+The tests above ask the example program `sizes` of `reader/`: the Rust reader itself. The page reads a PDF with the same reader as WebAssembly. [same.py](same.py) sends 459 of the tiny sheets through both, always the same ones, and holds the answers against each other: kind, text, value, count, tolerance, whether the size asks for a look, and each sentence of doubt.
+
+```sh
+python3 tests/signs/same.py target/web-page target/release/examples/sizes
+```
+
+**Pictures are another matter.** The doors `letters`, `words`, `symbol`, `strokes` and `picture`, and both kinds of fuzz, ask the reader of scans, which is JavaScript and lives in the page alone ([AGENTS.md](../../AGENTS.md): scans stay there until a decision moves them). Node runs it, no browser. When the reader of pictures in Rust is there ([#275](https://github.com/mkinney/pdf2sc/issues/275)), the door is one function to change: `by_page` in [finish.py](finish.py) and [run.py](run.py).
 
 ## The scanner fuzz
 
@@ -120,7 +133,7 @@ A sign, alone, beside 40 or in its usual text, or a number with a point or a com
 ```sh
 python3 tests/signs/test_fuzz.py                                              # the seeds, the damages and the judge, without a reader
 python3 tests/signs/fuzz.py target/web-page                                   # seeds 1 to 600 against known-fuzz.json, about 15 s
-python3 tests/signs/fuzz.py target/web-page --new 5000                        # new seeds: each find with its seed and its smallest damage
+python3 tests/signs/fuzz.py target/web-page --new 5000                        # new seeds: each find with its seed and its smallest damage; on main only
 python3 tests/signs/fuzz.py target/web-page --case "211[streaks 0.1]"         # one case again; its picture is target/signs/case.png
 python3 tests/signs/fuzz_table.py target/web-page                             # up to which strength each sign is known, some minutes
 python3 tests/signs/fuzz_look.py target/web-page                              # target/signs/fuzz-1.pdf and fuzz-2.pdf to look at
@@ -133,6 +146,8 @@ python3 tests/signs/fuzz_look.py target/web-page                              # 
 
 [known-fuzz.json](known-fuzz.json) has the faults of the fixed seeds by their cause: what it is, the smallest damage, what is read then, and what is read with all the damage. The run is red when one of them changes, also when it gets better: then `--write`.
 
+**New seeds run on main only.** A pull request has no random choice: the same commit gives the same answer. On main the first seed comes from the commit, so that run can be made again too. A find is no fault of the commit that it ran on, so the job stays green and prints, for each find, the two lines that make it a fixed case: one in [found.txt](found.txt), one with its cause in [wrong-by-hand.txt](wrong-by-hand.txt). The same holds for the whole texts below.
+
 ## The fuzz of whole texts
 
 184 dimension texts of 28 kinds ([#309](https://github.com/mkinney/pdf2sc/issues/309), [#310](https://github.com/mkinney/pdf2sc/issues/310), [#311](https://github.com/mkinney/pdf2sc/issues/311)) in 21 faces go through the same damage, with the same seeds, as the signs above. Each text stands on a small sheet with its dimension line, level, upright or slanted, 1.8 to 5 mm high.
@@ -141,7 +156,7 @@ python3 tests/signs/fuzz_look.py target/web-page                              # 
 python3 tests/signs/test_text.py                                   # the texts, the sheets and the judge, without a reader
 python3 tests/signs/text_fuzz.py target/web-page                   # two texts of each kind against known-text.json, about 15 s
 python3 tests/signs/text_fuzz.py target/web-page --new 2000        # new seeds: each find with its seed and its smallest damage
-python3 tests/signs/text_fuzz.py target/web-page --all             # each text in each face once against known-text-all.json
+python3 tests/signs/text_fuzz.py target/web-page --all             # each text in each face once against the folder known-text-all; --part 1/2: a half
 python3 tests/signs/text_fuzz.py target/web-page --case "119[bad threshold 0.45]"      # one case again; its picture is target/signs/text-case.png
 python3 tests/signs/text_table.py target/web-page --clean          # the same without damage; --grid: heights and dots per inch
 python3 tests/signs/text_table.py                                  # target/TEXTFUZZ.md from --all, --clean and --grid
@@ -156,36 +171,40 @@ python3 tests/signs/text_look.py target/web-page                   # target/text
 - **What is a mark?** Only what makes a person doubt the letters, also when it stands at another size and names this one. Not a mark: "the scale is not known" and "not joined to a line", which stand at every size here, and how a size is meant (TYP, a fit, a second unit). The page asks for a look at each size of a scan. That is not counted as a mark either, or nothing would ever be WRONG.
 - **A line that touches** runs into the side of the last letter at half its height. A line through the feet would hide the decimal point from a person too.
 
-[known-text.json](known-text.json) and [known-text-all.json](known-text-all.json) have each WRONG case under its cause, with the slice that has to repair it: the text, where it is WRONG, the smallest damage that still gives it (`[]`: the clean sheet), what is read then, and what is read with all the damage. The tool writes them. The run is red when an answer changes, also when it gets better: then `--write`.
+[known-text.json](known-text.json) and the folder [known-text-all](known-text-all) have each WRONG case under its cause, with the slice that has to repair it: the text, where it is WRONG, the smallest damage that still gives it (`[]`: the clean sheet), what is read then, and what is read with all the damage. The tool writes them. The run is red when an answer changes, also when it gets better: then `--write`.
 
-## Into the CI, later
+## In the CI
 
-None of these tests is in the CI yet. For each pull request, less than a minute, in the job `open` after the page and the example `sizes` are built:
+Every set runs with each pull request that touches code ([signs.yml](../../.github/workflows/signs.yml), called by [ci.yml](../../.github/workflows/ci.yml)). One job builds the reader and the page ([reader.yml](../../.github/workflows/reader.yml)), the others run side by side on what it built and need no Rust. [The table of all sets](../README.md#what-runs-where) has the cases and the times.
 
-```yaml
-- run: python3 tests/signs/test_signs.py
-- run: python3 tests/signs/test_finish.py
-- run: python3 tests/signs/test_every.py
-- run: python3 tests/signs/test_fuzz.py
-- run: python3 tests/signs/test_text.py
-- run: python3 tests/signs/run.py "$RUNNER_TEMP/page" target/release/examples/sizes
-- run: python3 tests/signs/finish.py "$RUNNER_TEMP/page" target/release/examples/sizes
-- run: python3 tests/signs/every_sign.py "$RUNNER_TEMP/page" target/release/examples/sizes
-- run: python3 tests/signs/fuzz.py "$RUNNER_TEMP/page"
-- run: python3 tests/signs/text_fuzz.py "$RUNNER_TEMP/page"
+| Job | What it runs |
+|---|---|
+| `signs` | the checks of the tools, the small set, the surface sign, all signs on tiny sheets, both doors |
+| `large` | one of four of the 78,753 cases, always the same ones; on main all of them |
+| `damage` | both kinds of scanner fuzz with their fixed seeds |
+| `texts`, two halves | each text in each font once, with damage |
+| `charts`, `ways` | the charts of [tests/charts](../charts/README.md): typefaces, ways to write a size, tolerances, units |
+| `new-seeds` | on main only |
+
+The fonts are fetched at a fixed commit, each with its sum, and kept in the cache of the CI. A download that fails ends the job with the name of the font: no test runs without its font, and none passes without it.
+
+## When a test is red
+
+Each case that is not as its list says is printed with what was read, what is right, and the command that runs it alone:
+
+```
+NEW FAULT: depth, pdf as clean lines, beside 40
+    read:  40 (size): WRONG without a mark (sign-lost)
+    right: the size ↧40, without a mark; no other size, and no letter or digit that nobody wrote
+    known: right, in no list
+    again: python3 tests/signs/every_sign.py target/web-page target/release/examples/sizes --case 'depth, pdf as clean lines, beside 40'
 ```
 
-Once a day, in a workflow of its own:
-
-```yaml
-- run: python3 tests/signs/run.py "$RUNNER_TEMP/page" target/release/examples/sizes --large
-- run: python3 tests/signs/every_sign.py "$RUNNER_TEMP/page" target/release/examples/sizes --all
-- run: python3 tests/signs/fuzz.py "$RUNNER_TEMP/page" --new 5000
-- run: python3 tests/signs/text_fuzz.py "$RUNNER_TEMP/page" --all
-- run: python3 tests/signs/text_fuzz.py "$RUNNER_TEMP/page" --new 1000
-```
-
-The run with new seeds prints its finds and is never red: a find is a case to look at, not a change.
+- **NEW FAULT, CHANGED, WORSE:** repair it, or, when it is a fault of the reader that stays for now, run with `--write`. The fault goes under its cause.
+- **BETTER** is red too, so that no repair goes unseen: `--write` takes it off the list.
+- **A wrong answer without a mark that is new is not taken by `--write` alone.** The tool ends and prints one line for [wrong-by-hand.txt](wrong-by-hand.txt): the set, the case, and the cause, which a person writes. Then `--write` takes it. For the large set, which is held by counts, the line names the sign at its door and how many WRONG answers it may have.
+- **A fault that fits no cause** needs one in `finish_known.py` or `every_known.py` first.
+- The large set names the sign and door whose counts changed, and up to six of its cases, the WRONG ones first.
 
 ## The sources of the list
 
@@ -229,6 +248,9 @@ Each row names the document, its year, and the paragraph, table, figure or page.
 | [text_fuzz.py](text_fuzz.py), [by_text.mjs](by_text.mjs), [text_judge.py](text_judge.py) | their seeds, runs and lists; the door to the reader; the judge and the causes |
 | [text_table.py](text_table.py), [text_worst.py](text_worst.py) | the tables; the worst faults with what each needs, and how far a size can be trusted |
 | [text_look.py](text_look.py), [test_text.py](test_text.py) | the books to look at; the checks |
+| [red.py](red.py), [test_red.py](test_red.py) | what a red test says, what `--write` may take, lists as folders; the checks |
+| [wrong-by-hand.txt](wrong-by-hand.txt), [found.txt](found.txt) | by hand: the cause of each new WRONG answer; the seeds that main found |
+| [same.py](same.py), [by_reader.mjs](by_reader.mjs) | both doors to the Rust reader say the same; the door through the page |
 
 ## For the reader of pictures in Rust
 

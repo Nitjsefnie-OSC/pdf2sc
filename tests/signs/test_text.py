@@ -6,6 +6,7 @@ import json
 import unittest
 
 import fuzz
+import red
 import text_fuzz
 import text_judge
 import text_page
@@ -182,7 +183,7 @@ class Causes(unittest.TestCase):
 class Known(unittest.TestCase):
     def test_the_lists_are_of_their_seeds_and_causes(self):
         for name, seeds in (("fixed", text_fuzz.FIXED), ("all", text_fuzz.ALL)):
-            for key, group in json.loads(text_fuzz.KNOWN[name].read_text(encoding="utf-8")).items():
+            for key, group in red.read_list(text_fuzz.KNOWN[name]).items():
                 self.assertEqual((group["slice"], group["says"]), text_judge.CAUSES[key])
                 for seed, (what, _, least, _, _) in group["tests"].items():
                     self.assertIn(int(seed), seeds)

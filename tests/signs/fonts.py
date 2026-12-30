@@ -228,7 +228,19 @@ def font(name):
     return Font(name)
 
 
-if __name__ == "__main__":  # the sums, and which signs each font has
+def fetch():
+    """Each font into its folder, for the CI before the tests begin. A download that fails says which one and ends the job: no test runs without its font."""
+    for name, (_, url, _) in (FONTS | MORE).items():
+        try:
+            fetched(name)
+        except Exception as fault:  # the net, the server, or a file that is too long
+            sys.exit(f"::error::the font {name} was not fetched: {url}: {fault}")
+    print(f"{len(FONTS | MORE)} fonts are there, each with the sum that the tests expect")
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["--fetch"]:
+    fetch()
+elif __name__ == "__main__":  # the sums, and which signs each font has
     for name in FONTS | MORE:
         data = fetched(name)
         one = font(name)

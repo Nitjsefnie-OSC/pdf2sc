@@ -35,8 +35,11 @@ def why(key):
     return {"symbol": "symbol", "strokes": "symbol", "filled": "filled", "words": "words"}[door]
 
 
-def known(now):
-    rows = [f'    {json.dumps(k, ensure_ascii=False)}: {{"is": {json.dumps(n)}, "why": "{why(k)}"}}' for k, n in now.items() if n[0] < sum(n)]
+def known(now, cases=None):
+    """The file of what is known. `cases`: {door/sign: {case: grade}} of what is not right, for a set that is held case by case."""
+    def more(k):
+        return "" if cases is None else f', "cases": {json.dumps(cases.get(k, {}), ensure_ascii=False)}'
+    rows = [f'    {json.dumps(k, ensure_ascii=False)}: {{"is": {json.dumps(n)}, "why": "{why(k)}"{more(k)}}}' for k, n in now.items() if n[0] < sum(n)]
     used = {why(k) for k, n in now.items() if n[0] < sum(n)}
     reasons = [f'    "{k}": {json.dumps(v, ensure_ascii=False)}' for k, v in WHY.items() if k in used]
     return '{\n  "is": "right, unsure, none, wrong",\n  "why": {\n' + ",\n".join(reasons) + '\n  },\n  "known": {\n' + ",\n".join(rows) + "\n  }\n}\n"

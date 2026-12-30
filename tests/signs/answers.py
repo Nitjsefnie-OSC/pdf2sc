@@ -114,3 +114,21 @@ def of_shape(case, said):
 
 
 JUDGES = {"letters": of_picture, "symbol": of_symbol, "strokes": of_symbol, "beside": of_shape, "filled": of_shape, "words": of_picture}
+
+
+def right(case):
+    """What is right for a case, in words, for a red line."""
+    name, door = case["sign"], case["door"]
+    if door in ("symbol", "strokes"):
+        return signs.says(name) if name in signs.CHARACTERISTICS else "a question: it is none of the characteristics of a frame"
+    if door in ("beside", "filled"):
+        wanted = signs.says(name, case["way"])
+        return f"{wanted} at the number {case['number']}, without a mark" if wanted else f"the number {case['number']} alone, without a mark"
+    if "text" in case:
+        return f"{case['text']}, without a mark"
+    wanted = LETTERS.get(name) or signs.says(name, case["way"])
+    if not is_readable(name, case["trouble"], case["way"]):
+        return f"{wanted or 'nothing'}, or a question: no person can read this picture"
+    if wanted:
+        return f"{wanted}, without a mark"
+    return "no digit and no sign of a size: it is no size" if signs.rows()[name]["reader_must"] == "no size" else "nothing"

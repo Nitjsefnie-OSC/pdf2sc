@@ -1,9 +1,11 @@
 """Scanner fuzz for whole dimension texts (#309, #310, #311): a text of texts.txt in a font, at the size and place that it has on a sheet, goes
 through the kinds of damage of fuzz.py, all from one seed number. The judge (text_judge.py) looks at the letters and at the size that comes out.
 Usage: python3 tests/signs/text_fuzz.py <built page> [--write]      the fixed seeds against known-text.json, for each pull request
-       ... --all [--write]             each text in each font once, against known-text-all.json, for the daily run; also writes target/signs/text-all.json
-       ... --new 2000 [--start N]      new seeds, for the daily run: each find is printed with its seed and its smallest damage
+       ... --all [--write]             each text in each font once, against the folder known-text-all; also writes target/signs/text-all.json
+       ... --new 2000 [--start N]      new seeds, on main only: each find is printed with its seed, its smallest damage and the lines that make it
+                                       a fixed case in found.txt. Never red
        ... --case "48213" or "48213[fold 0.25]"      one case again, exactly; its picture goes to target/signs/text-case.png
+       ... --all --part 1/2            the first of two halves of --all, so that two jobs of the CI share it
        ... --jobs 2                    how many processes
 Original code, no packages.
 """
@@ -25,6 +27,7 @@ import time
 import damage
 import fuzz
 import paint
+import red
 import signs
 import text_judge
 import text_page
@@ -44,9 +47,10 @@ def fixed():
     return tuple(sorted(out))
 
 
-FIXED = fixed()
+FIXED = (*fixed(), *red.found("text"))  # and what new seeds found on main
 ALL = range(1, len(TEXTS) * len(FACES) + 1)  # each text in each font once
-KNOWN = {"fixed": signs.HERE / "known-text.json", "all": signs.HERE / "known-text-all.json"}
+KNOWN = {"fixed": signs.HERE / "known-text.json", "all": signs.HERE / "known-text-all"}  # the second is a folder: one file for each cause
+SAYS = {**{grade: grade for grade in GRADES}, WRONG: "WRONG without a mark"}
 OUT = signs.HERE.parents[1] / "target/signs"
 CHUNK = 24  # cases for one start of the reader
 SMALL_LETTERS = {"x", "h", "g", "a", "m"}  # the single strokes have capitals only: a fit h6 is not set in them
@@ -166,23 +170,36 @@ def known_of(reader, results):
 
 
 def written(known):
+    """{cause: its part of the list as JSON}, one seed on each line."""
     def say(x):
         return json.dumps(x, ensure_ascii=False)
-    parts = (f"{say(key)}: {{\n \"slice\": {group['slice']},\n \"says\": {say(group['says'])},\n \"tests\": {{\n" + ",\n".join(f"  {say(seed)}: {say(row)}" for seed, row in group["tests"].items()) + "}}"
-             for key, group in known.items())
-    return "{\n" + ",\n".join(parts) + "\n}\n"
+    return {key: f"{say(key)}: {{\n \"slice\": {group['slice']},\n \"says\": {say(group['says'])},\n \"tests\": {{\n" + ",\n".join(f"  {say(seed)}: {say(row)}" for seed, row in group["tests"].items()) + "}}"
+            for key, group in known.items()}
 
 
-def compared(reader, results, known):
+def right(c, steps):
+    """What is right, in words, for a red line: the letters, and what they mean (texts.txt)."""
+    means = {"?": "a question, nobody can know it", "-": "no size"}.get(c["means"], c["means"])
+    return f"the letters {text_rows.shown(c['text'])}, and the size: {means} ({c['answer']}){'' if load(c, steps) <= 1 else '; or not known: nobody can be sure at this damage'}"
+
+
+def compared(reader, results, known, command):
     """What differs from the list, also when it got better; and does the smallest damage of each still give the same answer?"""
     had = {int(seed): row for group in known.values() for seed, row in group["tests"].items()}
-    now = {seed: (c, shown) for seed, _, c, grade, shown in results if grade == WRONG}
-    out = [f"NEW FAULT: {fuzz.title(seed, fuzz.chain(seed))}: {c['name']}: read {shown}" for seed, (c, shown) in now.items() if seed not in had]
-    out += [f"CHANGED: {seed}: {row[0]}: read {now[seed][1]}, known is {row[4]}" for seed, row in had.items() if seed in now and now[seed][1] != row[4]]
-    out += [f"NO FAULT NOW: {seed}: {row[0]}: run with --write" for seed, row in had.items() if seed not in now]
+    out = []
+    for seed, steps, c, grade, shown in results:
+        name, row = f"{fuzz.title(seed, steps)}: {c['name']}", had.get(seed)
+        if grade == WRONG and not row:
+            out.append(red.said("NEW FAULT", name, f"{shown}: WRONG without a mark at the {places(c)}", right(c, steps), command(seed), "not WRONG, in no list"))
+        elif grade == WRONG and shown != row[4]:
+            out.append(red.said("CHANGED", name, f"{shown}: WRONG without a mark at the {places(c)}", right(c, steps), command(seed), f"WRONG without a mark, read {row[4]}"))
+        elif grade != WRONG and row:
+            out.append(red.said("BETTER", name, f"{shown}: {SAYS[grade]}", right(c, steps), command(seed), f"WRONG without a mark, read {row[4]}; {red.BETTER}"))
+    out += [f"NO SUCH TEST any more: {seed}: {row[0]}: run with --write, that takes it off the list" for seed, row in had.items() if seed not in {r[0] for r in results}]
     for seed, steps, c, grade, shown in reader.asked([fuzz.parsed(row[2]) for row in had.values()]):
         if grade != WRONG or shown != had[seed][3]:
-            out.append(f"CHANGED at its smallest damage: {fuzz.title(seed, steps)}: {c['name']}: {grade}, read {shown}, known is {had[seed][3]}")
+            known_is = f"WRONG without a mark, read {had[seed][3]}{f'; {red.BETTER}' if grade != WRONG else ''}"
+            out.append(red.said("CHANGED at its smallest damage", f"{fuzz.title(seed, steps)}: {c['name']}", f"{shown}: {SAYS[grade]}", right(c, steps), command(fuzz.title(seed, steps)), known_is))
     return out
 
 
@@ -195,13 +212,15 @@ def summary(results):
     return "\n".join([*lines, "WRONG without a mark at one of both: " + (", ".join(f"{key} {k}" for key, k in n.most_common()) or "none")])
 
 
-def one_case(reader, words):
+def one_case(reader, words, command):
     seed, steps = fuzz.parsed(words)
     _, _, c, grade, shown = reader.asked([(seed, steps)])[0]
     p = picture(c, seed, steps)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "text-case.png").write_bytes(paint.png(p["w"], p["h"], p["grey"]))
-    print(f"{fuzz.title(seed, steps)}: {c['name']}: {grade} {c['cause']}: letters {c['letters'][0]}, size {c['size'][0]}: {shown}; load {load(c, steps):.2f}")
+    why = f", cause {c['cause']}" if c["cause"] else ""
+    read = f"{shown}; letters {c['letters'][0]}, size {c['size'][0]}{why}; load {load(c, steps):.2f}, picture in target/signs/text-case.png"
+    print(red.said(SAYS[grade], f"{fuzz.title(seed, steps)}: {c['name']}", read, right(c, steps), command(words)))
 
 
 def main():
@@ -212,30 +231,41 @@ def main():
     ask.add_argument("--new", type=int)
     ask.add_argument("--start", type=int)
     ask.add_argument("--case")
+    ask.add_argument("--part")
     ask.add_argument("--jobs", type=int, default=2)
     given = ask.parse_args()
+    which, of = (int(n) for n in (given.part or "1/1").split("/"))
+    if given.part and (not given.all or given.write or not 1 <= which <= of):
+        sys.exit("--part i/n goes with --all, and not with --write")
     begin, reader = time.monotonic(), Reader(given.page, given.jobs)
+
+    def command(case):
+        return red.again("text_fuzz.py", given.page, "--case", case)
     if given.case:
-        one_case(reader, given.case)
+        one_case(reader, given.case, command)
         return
     first = given.start or random.SystemRandom().randrange(10**6, 10**9)
-    seeds = range(first, first + given.new) if given.new else ALL if given.all else FIXED
+    seeds = range(first, first + given.new) if given.new else [seed for seed in ALL if seed % of == which - 1] if given.all else FIXED
     results = reader.asked([(seed, fuzz.chain(seed)) for seed in seeds])
     print(f"seeds {seeds[0]} to {seeds[-1]}, in {time.monotonic() - begin:.1f} s\n{summary(results)}")
-    if given.all:
+    if given.all and not given.part:
         OUT.mkdir(parents=True, exist_ok=True)
         (OUT / "text-all.json").write_text(json.dumps(results, ensure_ascii=False, default=sorted), encoding="utf-8")
     file, faults = KNOWN["all" if given.all else "fixed"], []
     if given.new:
         for key, group in known_of(reader, results).items():
-            print("\n".join(f"{key}: {row[2]}: {row[0]}: WRONG at the {row[1]}: {row[3]}" for row in group["tests"].values()))
+            print("\n".join(fuzz.found_lines("text", key, seed, row[2], row[0], f"{row[3]} (WRONG at the {row[1]})", command) for seed, row in group["tests"].items()))
     elif given.write:
-        file.write_text(written(known_of(reader, results)), encoding="utf-8")
+        had = {seed for group in red.read_list(file).values() for seed in group["tests"]}
+        red.gate("text-all" if given.all else "text", [(str(seed), f"{shown} ({c['name']})", None) for seed, _, c, grade, shown in results if grade == WRONG and str(seed) not in had])
+        red.write_list(file, written(known_of(reader, results)))
     else:
-        faults = compared(reader, results, json.loads(file.read_text(encoding="utf-8")))
+        known = {key: {**group, "tests": {seed: row for seed, row in group["tests"].items() if int(seed) in set(seeds)}} for key, group in red.read_list(file).items()}
+        faults = compared(reader, results, known, command)
         print("\n".join(faults))
     print(f"in {time.monotonic() - begin:.1f} s")
-    sys.exit(1 if faults else 0)
+    if faults:
+        sys.exit(f"{len(faults)} of {len(results)} seeds are not as {file.name} says")
 
 
 if __name__ == "__main__":

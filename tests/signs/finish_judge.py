@@ -95,3 +95,19 @@ def is_misread(c, extra):
     """Was a sign that is no letter read as a letter or a digit?"""
     return bool(c["sign"]) and c["sign"] not in ("V", "7") and bool(extra)
 
+
+def right(c):
+    """What is right for a case, in words, for a red line."""
+    if c["door"] == "picture":
+        if c["part"] == "text":
+            return f"the row {c['text'].replace(' ', '')}, without a mark"
+        want = ["⌵40"] if c["sign"] == "countersink" and c["near"] else [t for t in (IS.get(c["sign"], ""), "40" if c["near"] else "") if t]
+        return f"the row{'s' if len(want) > 1 else ''} {' and '.join(want)}, without a mark, and no letter for the sign" if want else "nothing: the sign is no letter"
+    near = f"{'⌵40' if c['sign'] == 'countersink' else '40'} as a size without a mark" if c["near"] else ""
+    if c["part"] == "text":
+        own = f"{c['text']} left out as '{FINISH}'"
+    else:
+        sign = "" if c["near"] and c["sign"] == "countersink" else IS.get(c["sign"], "")
+        own = f"{sign} as what it is" if sign else "no letter and no digit for the sign" if c["sign"] and c["sign"] != "countersink" else ""
+    return "; ".join(t for t in (near, own) if t) or "nothing"
+

@@ -187,3 +187,15 @@ JUDGES = {"pdf": of_pdf, "picture": of_picture}
 def is_misread(c, extra):
     """Was a sign that is no letter read as a letter or a digit?"""
     return bool(c["sign"]) and signs.rows()[c["sign"]]["family"] not in ("digit", "letter") and bool(extra)
+
+
+def right(c):
+    """What is right for a case, in words, for a red line."""
+    if c["door"] == "picture":
+        if c["part"] in ("alone", "unlike"):
+            return answers.right({"door": cases.door(c["sign"]), "sign": c["sign"], "way": c["way"], "trouble": c["trouble"]})
+        of = c["sizes"][0] if c["part"] != "usual" else cell_of(c["text"]).replace("@", itself(c))
+        return f"the row {of}, without a mark{'; the sign may be put aside in silence' if harmless(c['sign']) else ''}"
+    if c["sizes"]:
+        return f"the size{'s' if len(c['sizes']) > 1 else ''} {', '.join(c['sizes'])}, without a mark; no other size, and no letter or digit that nobody wrote"
+    return f"no size{f'; {itself(c)} may come out as what it is' if itself(c) else ''}, and no letter or digit that nobody wrote"

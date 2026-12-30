@@ -2,11 +2,11 @@
 Usage: python3 tests/signs/test_every.py     Original code, no packages.
 """
 
-import json
 import unittest
 
 import every_cases
 import every_judge
+import red
 import signs
 from every_known import WHY
 from every_sign import KNOWN
@@ -85,7 +85,8 @@ class Judge(unittest.TestCase):
 class Known(unittest.TestCase):
     def test_each_fault_has_a_cause_and_a_test(self):
         names = {c["name"] for c in every_cases.every()}
-        for cause, group in json.loads(KNOWN.read_text(encoding="utf-8")).items():
+        self.assertTrue(all(file.read_text(encoding="utf-8").count("\n") <= 400 for file in KNOWN.glob("*.json")))
+        for cause, group in red.read_list(KNOWN).items():
             self.assertEqual(group["says"], WHY[cause])
             self.assertLessEqual({f"{sign}, {rest}" for sign, some in group["tests"].items() for rest in some}, names)
 

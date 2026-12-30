@@ -11,6 +11,7 @@ WHY = {
     "mark-on-neighbour": "at_check (marks.rs) looks far above and beside a number. It finds the sign of another text, and the real size 40 gets the mark 'at a surface sign' (Where).",
     "as-countersink": "sign.rs takes two slanted lines that meet at their foot for a countersink, also when one is much longer or when they are a V. 40 becomes a countersink without a mark.",
     "odd-sign": "sign.rs does not know what is drawn before the number: 40 stays 40, with the mark OddSign.",
+    "drawn-beside": "guard.rs marks a number when ink that is no known sign stands beside it on its row (Beside). 40 stays 40, with a mark that it does not need: the sign says nothing about it.",
     "font-says-v": "The table of the font calls the sign v, and sign_shape.rs does not know its shape: a letter v comes out.",
     "font-sign": "The letter is no letter of a size (✓, √) or has no name: 40 keeps its value and gets a mark.",
     "by-shape": "The font calls the countersink v. The reader knows it by its shape and asks, on purpose.",
@@ -36,7 +37,7 @@ def why(c, grade, shown, extra):
     elif c["called"]:
         found = {"text-beside": c["sign"] in ("V", "7"), "font-sign": c["sign"] not in ("V", "7")}
     else:
-        found = {"as-countersink": "⌵40" in shown, "mark-on-neighbour": "Where" in shown, "odd-sign": "OddSign" in shown, "drawn-letter": grade == "none"}
+        found = {"as-countersink": "⌵40" in shown, "mark-on-neighbour": "Where" in shown, "odd-sign": "OddSign" in shown, "drawn-beside": "Beside" in shown, "drawn-letter": grade == "none"}
     causes = [cause for cause, is_so in found.items() if is_so]
     if not causes:
         raise ValueError(f"{c['name']}: {shown}: a fault without a known cause; look at it and name one in finish_known.py")

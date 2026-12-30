@@ -46,11 +46,11 @@
  "says": "at_check and at_surface (marks.rs) look for two straight lines. A sign drawn by hand is many short ones: it is not known, and its number becomes a size with a mark.",
  "tests": {
   "pdf: surface sign by hand, 3.2 over its short leg": ["unsure", "3.2 (size, marked NotJoined)"],
-  "pdf: surface sign by hand, 3.2 over its short leg, a size 40 near it": ["unsure", "3.2 (size, marked NotJoined); 40 (size)"],
+  "pdf: surface sign by hand, 3.2 over its short leg, a size 40 near it": ["unsure", "3.2 (size, marked NotJoined Beside); 40 (size)"],
   "pdf: surface sign by hand, 3.2 under its bar": ["unsure", "3.2 (size, marked NotJoined OddSign)"],
   "pdf: surface sign by hand, 3.2 under its bar, a size 40 near it": ["unsure", "3.2 (size, marked NotJoined OddSign); 40 (size)"],
-  "pdf: surface sign by hand, 125 over its short leg": ["unsure", "125 (size, marked NotJoined)"],
-  "pdf: surface sign by hand, 125 over its short leg, a size 40 near it": ["unsure", "125 (size, marked NotJoined); 40 (size)"],
+  "pdf: surface sign by hand, 125 over its short leg": ["unsure", "125 (size, marked NotJoined Beside)"],
+  "pdf: surface sign by hand, 125 over its short leg, a size 40 near it": ["unsure", "125 (size, marked NotJoined Beside); 40 (size)"],
   "pdf: surface sign by hand, 125 under its bar": ["unsure", "125 (size, marked NotJoined OddSign)"],
   "pdf: surface sign by hand, 125 under its bar, a size 40 near it": ["unsure", "125 (size, marked NotJoined OddSign); 40 (size)"]}},
 "mark-on-neighbour": {
@@ -70,17 +70,17 @@
   "pdf: surface sign as clean lines, N7 under its bar, a size 40 near it": ["unsure", "40 (size, marked Where); N7 (a note)"],
   "pdf: surface sign as clean lines, 0.8/Ra 1.6 over its short leg, a size 40 near it": ["unsure", "40 (size, marked Where); 0.8/Ra 1.6 (a note)"],
   "pdf: surface sign as clean lines, 0.8/Ra 1.6 under its bar, a size 40 near it": ["unsure", "40 (size, marked Where); 0.8/Ra 1.6 (a note)"],
+  "pdf: surface sign as clean lines, beside 40": ["unsure", "40 (size, marked Where OddSign)"],
   "pdf: surface sign with a bar as clean lines, beside 40": ["unsure", "40 (size, marked Where OddSign)"],
   "pdf: surface sign with a circle as clean lines, beside 40": ["unsure", "40 (size, marked Where OddSign)"]}},
 "as-countersink": {
  "says": "sign.rs takes two slanted lines that meet at their foot for a countersink, also when one is much longer or when they are a V. 40 becomes a countersink without a mark.",
  "tests": {
-  "pdf: surface sign as clean lines, beside 40": ["wrong", "⌵40 (size)"],
-  "pdf: letter V as clean lines, beside 40": ["wrong", "⌵40 (size)"],
-  "pdf: tick as clean lines, beside 40": ["wrong", "⌵40 (size)"]}},
+  "pdf: letter V as clean lines, beside 40": ["wrong", "⌵40 (size)"]}},
 "odd-sign": {
  "says": "sign.rs does not know what is drawn before the number: 40 stays 40, with the mark OddSign.",
  "tests": {
+  "pdf: surface sign as clean lines, beside 40": ["unsure", "40 (size, marked Where OddSign)"],
   "pdf: surface sign by hand 1, beside 40": ["unsure", "40 (size, marked OddSign)"],
   "pdf: surface sign by hand 3, beside 40": ["unsure", "40 (size, marked OddSign)"],
   "pdf: surface sign with a bar as clean lines, beside 40": ["unsure", "40 (size, marked Where OddSign)"],
@@ -100,6 +100,7 @@
   "pdf: digit 7 by hand 1, beside 40": ["unsure", "40 (size, marked OddSign)"],
   "pdf: digit 7 by hand 2, beside 40": ["unsure", "40 (size, marked OddSign)"],
   "pdf: digit 7 by hand 3, beside 40": ["unsure", "40 (size, marked OddSign)"],
+  "pdf: tick as clean lines, beside 40": ["unsure", "40 (size, marked OddSign)"],
   "pdf: tick by hand 1, beside 40": ["unsure", "40 (size, marked OddSign)"],
   "pdf: tick by hand 2, beside 40": ["unsure", "40 (size, marked OddSign)"],
   "pdf: tick by hand 3, beside 40": ["unsure", "40 (size, marked OddSign)"],
@@ -108,6 +109,12 @@
   "pdf: square root by hand 1, beside 40": ["unsure", "40 (size, marked OddSign)"],
   "pdf: square root by hand 2, beside 40": ["unsure", "40 (size, marked OddSign)"],
   "pdf: square root by hand 3, beside 40": ["unsure", "40 (size, marked OddSign)"]}},
+"drawn-beside": {
+ "says": "guard.rs marks a number when ink that is no known sign stands beside it on its row (Beside). 40 stays 40, with a mark that it does not need: the sign says nothing about it.",
+ "tests": {
+  "pdf: surface sign by hand 2, beside 40": ["unsure", "40 (size, marked Beside)"],
+  "pdf: weld arrow as clean lines, beside 40": ["unsure", "40 (size, marked Beside)"],
+  "pdf: weld arrow by hand 2, beside 40": ["unsure", "40 (size, marked Beside)"]}},
 "font-says-v": {
  "says": "The table of the font calls the sign v, and sign_shape.rs does not know its shape: a letter v comes out.",
  "tests": {

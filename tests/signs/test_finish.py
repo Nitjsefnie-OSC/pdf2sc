@@ -3,6 +3,7 @@ Usage: python3 tests/signs/test_finish.py     Original code, no packages.
 """
 
 import json
+import types
 import unittest
 
 import finish
@@ -86,12 +87,20 @@ class Known(unittest.TestCase):
         for cause, group in json.loads(finish.KNOWN.read_text(encoding="utf-8")).items():
             self.assertEqual(group["says"], WHY[cause])
             self.assertLessEqual(set(group["tests"]), names)
+            self.assertNotEqual(cause, "no cause yet")
 
-    def test_each_change_is_told(self):
-        known = {"letters": {"says": "", "tests": {"a": ["wrong", "x"], "b": ["wrong", "y"]}}}
-        now = {"letters": {"says": "", "tests": {"a": ["unsure", "x"], "c": ["wrong", "z"]}}}
-        self.assertEqual([line.split(":")[0] for line in finish.compared(now, known)], ["CHANGED", "NEW FAULT", "RIGHT NOW, or no test any more"])
-        self.assertEqual(finish.compared(known, known), [])
+    def test_each_change_is_told_with_what_was_read_what_is_right_and_its_command(self):
+        known = {"letters": {"says": "", "tests": {"a": ["wrong", "x"], "b": ["wrong", "y"], "d": ["unsure", "v"], "gone": ["unsure", "w"]}}}
+        now = {"letters": {"says": "", "tests": {"a": ["unsure", "x"], "c": ["wrong", "z"], "d": ["wrong", "v"]}}}
+        results = [({"name": name}, grade, read, "") for name, (grade, read) in {**now["letters"]["tests"], "b": ("right", "40")}.items()]
+        kit = types.SimpleNamespace(right=lambda c: f"what is right at {c['name']}")
+        told = finish.compared(now, known, results, kit, lambda name: f"run --case {name}")
+        self.assertEqual([block.split(":")[0] for block in told], ["BETTER", "NEW FAULT", "CHANGED", "BETTER", "NO SUCH TEST any more"])
+        self.assertEqual(told[1].splitlines(), ["NEW FAULT: c", "    read:  z: WRONG without a mark (letters)", "    right: what is right at c", "    known: right, in no list", "    again: run --case c"])
+        self.assertIn("--write, that takes it off the list", told[0])
+        self.assertIn("--write, that takes it off the list", told[3])
+        self.assertNotIn("--write", told[2])
+        self.assertEqual(finish.compared(known, known, [({"name": n}, *is_now, "") for n, is_now in known["letters"]["tests"].items()], kit, str), [])
 
 
 if __name__ == "__main__":

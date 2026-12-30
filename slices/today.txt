@@ -42,7 +42,7 @@
 10b plugin/src/build: all_through.rs deep.rs floors.rs speaks.rs thread_depth.rs unseen.rs walls.rs
 
 11 plugin/importer/src: compare.rs cutters.rs edges.rs meet.rs path.rs shot.rs solid.rs surfaces.rs volume.rs
-11 plugin/src/build: look.rs look_ask.rs look_bend.rs look_hidden.rs look_middle.rs look_odd.rs look_thread.rs lost.rs over.rs rounded.rs sheet.rs
+11 plugin/src/build: look.rs look_ask.rs look_bend.rs look_hidden.rs look_middle.rs look_mouth.rs look_odd.rs look_thread.rs lost.rs over.rs rounded.rs sheet.rs
 
 12 plugin/importer/src: ask.rs design.rs doubts.rs features.rs formula.rs guesses.rs holes.rs kept.rs mark.rs measured.rs model.rs nothing.rs one_plate.rs points.rs reasons.txt report.rs rows.rs sha256.rs texts.rs thoughts.rs without.rs words.rs
 

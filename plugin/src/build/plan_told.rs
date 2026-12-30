@@ -5,6 +5,7 @@ use super::Stop;
 use super::frame::with_frame;
 use super::lost::TOO_SMALL;
 use super::num::{named, sizes_in};
+use super::one_width::Widths;
 use super::page::TOO_MANY;
 use super::places::NO_SIZE;
 use super::plan::Plan;
@@ -46,11 +47,38 @@ impl Plan {
     }
 }
 
+/// The report of the importer has a row for each thought.
+const EQUAL: &str =
+    "all lines of this sheet are equally wide; a line of a size can be taken for an edge";
+const NOT_LOOKED: &str = "all lines of this sheet are equally wide; they are too many to look for those of the sizes; a line of a size can be taken for an edge";
+
+/// A refusal with these words before its own.
+fn with(words: &str, why: Stop) -> Stop {
+    let about = if why.about.is_empty() {
+        words.into()
+    } else {
+        format!("{words}; {}", why.about)
+    };
+    Stop { about, ..why }
+}
+
 impl Chosen {
     /// A refusal with what the sheet itself has to do with it.
     pub fn question(&self, why: Stop) -> Stop {
         let why = self.with_views(why);
-        if self.one_width { told(why) } else { why }
+        match self.widths {
+            Widths::Equal => told(why),
+            _ => self.not_looked(why),
+        }
+    }
+
+    /// A refusal on a sheet whose lines are too many to be looked through says so, whatever its reason is.
+    pub(super) fn not_looked(&self, why: Stop) -> Stop {
+        if self.widths == Widths::TooMany {
+            with(NOT_LOOKED, why)
+        } else {
+            why
+        }
     }
 }
 
@@ -73,13 +101,5 @@ fn told(why: Stop) -> Stop {
     if !of_edges.contains(&why.rule.as_str()) {
         return why;
     }
-    // Two thoughts, and the report of the importer has a row for each.
-    let equal =
-        "all lines of this sheet are equally wide; a line of a size can be taken for an edge";
-    let about = if why.about.is_empty() {
-        equal.into()
-    } else {
-        format!("{equal}; {}", why.about)
-    };
-    Stop { about, ..why }
+    with(EQUAL, why)
 }

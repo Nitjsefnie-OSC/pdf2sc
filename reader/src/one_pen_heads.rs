@@ -142,14 +142,18 @@ fn open(lines: &[Line]) -> Vec<Head> {
 }
 
 /// A short line aslant across the place where two longer lines cross, or where a line meets a round. `ticks`: the short lines of
-/// other pens: many sheets draw the slash with a pen of its own. `rounds`: the middle and the radius of each round on the page.
+/// other pens: many sheets draw the slash with a pen of its own, and too many of its length are a pattern, not slashes. `rounds`: the
+/// middle and the radius of each round on the page.
 fn slashes(lines: &[Line], ticks: &[Line], rounds: &[(Point, f64)]) -> Vec<Head> {
     let mut out = Vec::new();
+    let is_long = |l: &&Line| (SLASH[0]..=SLASH[1]).contains(&distance(l[0], l[1]));
+    let few = ticks.iter().filter(is_long).count() <= MOST;
+    let ticks = if few { ticks } else { &[] };
     let own = lines.iter().enumerate().map(|(i, l)| (Some(i), None, l));
     let other = ticks.iter().enumerate().map(|(t, l)| (None, Some(t), l));
     for (i, tick, slash) in own.chain(other) {
         let long = distance(slash[0], slash[1]);
-        if !(SLASH[0]..=SLASH[1]).contains(&long) || out.len() >= MOST {
+        if !is_long(&slash) || out.len() >= MOST {
             continue;
         }
         let (at, way) = (middle(slash[0], slash[1]), way_of(*slash));
@@ -253,6 +257,8 @@ mod tests {
         // The slash can have a pen of its own, and a leader ends with one at its round.
         let all = heads(&cross[1..], &cross[..1], &[], &[]);
         assert!(all.len() == 1 && all[0].own.is_empty());
+        let pattern = vec![cross[0]; MOST + 1];
+        assert!(heads(&cross[1..], &pattern, &[], &[]).is_empty());
         let round = [([120.0, 50.0], 20.0)];
         assert_eq!(heads(&cross[1..2], &cross[..1], &round, &[]).len(), 1);
     }

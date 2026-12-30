@@ -24,7 +24,6 @@ from cuts import LETTERS, Broken, Cut, Detail, broken, plane, small_size, trace 
 from drawn import View  # noqa: E402
 from full import full  # noqa: E402
 from paper import Paper, apart, around, pen  # noqa: E402
-from parts import post  # noqa: E402
 from more_parts import PARTS as SINGLE  # noqa: E402
 from parts import post  # noqa: E402
 from raster import picture  # noqa: E402

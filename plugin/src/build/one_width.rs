@@ -18,6 +18,21 @@ pub const LOOSE: f64 = -1.0;
 /// The same for the lines that only their color made thinner than the edges (#188). Each of them that could be an edge is told.
 pub const COLORED: f64 = -3.0;
 
+/// What the widths of the lines say about the edges.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Widths {
+    /// The edges have a width of their own, or no line of a size is on the sheet.
+    Differ,
+    /// All are equal: the edges are those that close a shape.
+    Equal,
+    /// All are equal, and they are too many, or too many close to each other, to be looked through: a line of a size is still among
+    /// the edges.
+    TooMany,
+}
+
+/// What is said beside a part that was built all the same, such as one with many lines of letters.
+pub const NOT_LOOKED_FOR: &str = "the look for the lines of the sizes among the edges: all lines of this sheet are equally wide, and they are too many";
+
 /// A double frame has so many lines.
 const FRAME: usize = 8;
 
@@ -34,12 +49,12 @@ pub fn loosen(groups: &mut [Group]) {
 
 /// Whether all whole lines are equally wide and some of them belong to the sizes. The round line of a marked angle is taken out of
 /// them first: it runs from edge to edge. When a line of a size closes no shape, all that closes none is taken out too, and the
-/// dashed lines count as thinner than the edges.
-pub fn split(groups: &mut Vec<Group>, sizes: &[Given], page: Bounds) -> bool {
+/// dashed lines count as thinner than the edges. The limit comes before all that compares lines with each other: a file can have many.
+pub fn split(groups: &mut Vec<Group>, sizes: &[Given], page: Bounds) -> Widths {
     let aside = |g: &Group| is_frame(g, page) || is_far(g, sizes);
     let mut whole = (0..groups.len()).filter(|i| !groups[*i].dash && !aside(&groups[*i]));
     let (Some(edges), None) = (whole.next(), whole.next()) else {
-        return false;
+        return Widths::Differ;
     };
     let width = groups[edges].width;
     let of_a_size = |l: &Line| {
@@ -47,7 +62,13 @@ pub fn split(groups: &mut Vec<Group>, sizes: &[Given], page: Bounds) -> bool {
         lengths.any(|s| drawn_for(s, *l))
     };
     let all = &groups[edges];
-    let few = all.lines.len() <= MOST && all.arcs.len() <= MOST / 4;
+    let is_equal = |lines: &[Line], then: Widths| {
+        let equal = lines.iter().any(of_a_size);
+        if equal { then } else { Widths::Differ }
+    };
+    if all.lines.len() > MOST || all.arcs.len() > MOST / 4 {
+        return is_equal(&all.lines, Widths::TooMany);
+    }
     let of_an_angle =
         |c: &Arc| !c.whole() && sizes.iter().any(|s| s.kind == Kind::Angle && goes_on(s, c));
     let (angles, arcs): (Vec<Arc>, _) = all.arcs.iter().copied().partition(of_an_angle);
@@ -56,15 +77,17 @@ pub fn split(groups: &mut Vec<Group>, sizes: &[Given], page: Bounds) -> bool {
         arcs,
         ..*all
     };
-    let heads = heads::take(&mut rest);
+    let Some(heads) = heads::take(&mut rest) else {
+        return is_equal(&all.lines, Widths::TooMany);
+    };
     rest.lines = apart(&rest.lines);
-    // Too many of them, or too many close to each other.
-    let Some(found) = few.then(|| closed_shapes(&[&rest])).flatten() else {
-        return all.lines.iter().any(of_a_size);
+    // Too many close to each other.
+    let Some(found) = closed_shapes(&[&rest]) else {
+        return is_equal(&all.lines, Widths::TooMany);
     };
     let mut taken = found.others;
     if angles.is_empty() && heads.is_empty() && !taken.lines.iter().any(of_a_size) {
-        return found.edges.lines.iter().any(of_a_size);
+        return is_equal(&found.edges.lines, Widths::Equal);
     }
     taken.lines.extend(heads);
     let marks = small_ones(&without_frame(&found.edges, groups, sizes, page).0);
@@ -86,7 +109,7 @@ pub fn split(groups: &mut Vec<Group>, sizes: &[Given], page: Bounds) -> bool {
             arc.id = id;
         }
     }
-    true
+    Widths::Equal
 }
 
 /// Whether a kind of line draws nothing but the frame of the sheet: a few lines, each along more than half of the page. Programs give the

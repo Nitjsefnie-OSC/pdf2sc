@@ -4,6 +4,7 @@
 
 use super::frame::from_line;
 use super::page::{Group, Line, P, dist};
+use super::work;
 
 /// Points: a head is so long.
 const LONG: [f64; 2] = [2.0, 14.0];
@@ -13,6 +14,11 @@ const WIDE: [f64; 2] = [0.08, 0.7];
 const SAME: f64 = 0.3;
 /// The line behind a head may go aside by this share of its length, when it starts at a corner of the head.
 const TURN: f64 = 0.2;
+/// Points: what makes a head of two lines has an end this near to its tip: the line across its base, and the line behind it, which
+/// begins at 1.2 times its length at most and beside it by half of its base.
+const REACH: f64 = 18.0;
+/// More looks at a line near a tip than this, and the sheet is a pattern. No sheet of the tests takes a twentieth of it.
+const LOOKS: usize = 10_000_000;
 
 struct Head {
     tip: P,
@@ -33,6 +39,7 @@ impl Head {
     /// Whether a line goes on behind it, away from the tip: the line of a size or of a note. Programs draw it from the tip, from the
     /// base or from one corner of the base. `starts`: only the last two.
     fn has_line(&self, (a, b): Line, starts: bool) -> bool {
+        work::compared(1);
         let (way, long) = self.axis();
         let at = |p: P| [p[0] - self.tip[0], p[1] - self.tip[1]];
         let along = |p: P| at(p)[0] * way[0] + at(p)[1] * way[1];
@@ -77,16 +84,32 @@ fn head(one: Line, other: Line) -> Option<Head> {
 
 /// Takes the lines of all arrow heads out of a group. One is only a head when its own line goes on behind it: a slot that ends in a
 /// point has no such line. A filled head can be a fan of strokes from the tip, without a line across its base. The line behind it goes
-/// too: with two extension lines it would close a shape at the side of the view.
-pub fn take(group: &mut Group) -> Vec<Line> {
+/// too: with two extension lines it would close a shape at the side of the view. None when the lines are a pattern that takes too many
+/// looks: then nothing is taken.
+pub fn take(group: &mut Group) -> Option<Vec<Line>> {
     let short = |l: &&Line| dist(l.0, l.1) < 1.1 * LONG[1];
     let all: Vec<Line> = group.lines.iter().filter(short).copied().collect();
     let mut heads: Vec<Head> = Vec::new();
+    let mut looks = 0;
     for (i, one) in all.iter().enumerate() {
+        // The tip is an end of this line.
+        let is_near = |l: &&Line| {
+            let at = |p: P| dist(p, one.0).min(dist(p, one.1)) < REACH;
+            at(l.0) || at(l.1)
+        };
+        let mut around: Option<Vec<Line>> = None;
         for other in &all[i + 1..] {
             let Some(it) = head(*one, *other) else {
                 continue;
             };
+            let around = around.get_or_insert_with(|| {
+                let lines = group.lines.iter();
+                lines.filter(is_near).copied().collect()
+            });
+            looks += heads.len() + around.len();
+            if looks > LOOKS {
+                return None;
+            }
             let known = |h: &Head| dist(h.tip, it.tip) < SAME && h.holds(*one) && h.holds(*other);
             if heads.iter().any(known) {
                 continue;
@@ -96,8 +119,8 @@ pub fn take(group: &mut Group) -> Vec<Line> {
                 let is = |a: P, b: P| dist(l.0, a) < SAME && dist(l.1, b) < SAME;
                 is(p, q) || is(q, p)
             };
-            let is_open = !all.iter().any(base);
-            if group.lines.iter().any(|l| it.has_line(*l, is_open)) {
+            let is_open = !around.iter().any(base);
+            if around.iter().any(|l| it.has_line(*l, is_open)) {
                 heads.push(it);
             }
         }
@@ -105,7 +128,7 @@ pub fn take(group: &mut Group) -> Vec<Line> {
     let its = |l: Line| heads.iter().any(|h| h.holds(l) || h.has_line(l, false));
     let (gone, kept) = group.lines.iter().partition(|l| its(**l));
     group.lines = kept;
-    gone
+    Some(gone)
 }
 
 #[cfg(test)]
@@ -127,17 +150,17 @@ mod tests {
     #[test]
     fn a_head_goes_with_its_line_and_the_edge_stays() {
         let mut all = arrow(30.0);
-        assert_eq!(take(&mut all).len(), 5);
+        assert_eq!(take(&mut all).unwrap().len(), 5);
         assert_eq!(all.lines, [([100.0, 20.0], [100.0, 90.0])]);
     }
 
     #[test]
     fn a_small_point_without_a_line_behind_it_is_an_edge() {
         let mut all = arrow(1.0);
-        assert!(take(&mut all).is_empty());
+        assert!(take(&mut all).unwrap().is_empty());
         let mut open = arrow(1.0);
         open.lines.remove(1);
-        assert!(take(&mut open).is_empty());
+        assert!(take(&mut open).unwrap().is_empty());
     }
 
     /// As a program writes a filled head: strokes from the tip, no line across, and the line of the note from a corner.
@@ -156,7 +179,7 @@ mod tests {
             lines,
             ..Group::default()
         };
-        assert_eq!(take(&mut all).len(), 6);
+        assert_eq!(take(&mut all).unwrap().len(), 6);
     }
 
     #[test]
@@ -167,6 +190,6 @@ mod tests {
             lines,
             ..Group::default()
         };
-        assert!(take(&mut all).is_empty());
+        assert!(take(&mut all).unwrap().is_empty());
     }
 }

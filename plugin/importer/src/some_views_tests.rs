@@ -110,6 +110,20 @@ fn who_wants_no_guess_gets_none() {
     );
 }
 
+/// A second part from the front and from below. Its only size is as near to the one view as to the other, and says nothing sure.
+#[test]
+fn a_size_that_may_belong_to_two_shapes_is_told() {
+    let mut d = bar();
+    d.solid.extend(box_of(600.0, 300.0, 660.0, 340.0));
+    d.solid.extend(box_of(600.0, 400.0, 660.0, 450.0));
+    d.sizes.push(across(20.0, 600.0, 660.0, 370.0));
+    let file = pdf2sc_plugin::file::read(d.file().to_string().as_bytes()).expect("a file");
+    let told = readings(&file).0.remove(0).told;
+    assert_eq!(told.len(), 2, "{told:?}");
+    let shared = |t: &String| t.contains("its size may belong to another shape too");
+    assert!(told.iter().all(shared), "{told:?}");
+}
+
 /// The front view once more, twice as large, with one of its sizes.
 #[test]
 fn a_view_in_another_scale_does_not_have_to_line_up() {

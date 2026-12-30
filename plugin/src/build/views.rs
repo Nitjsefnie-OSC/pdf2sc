@@ -8,7 +8,7 @@ use super::frame::{place, without_frame};
 use super::given::Turn;
 pub use super::given::marks;
 use super::heaps::{Heap, heaps, line_up, numbered};
-use super::one_width;
+use super::one_width::{self, Widths};
 use super::page::{Arc, Group, Line, MOST, P, bounds, dist, near, outlines, way_of};
 use super::{Given, Res, Stop, stop};
 use crate::file::{File, Kind};
@@ -44,7 +44,7 @@ pub struct Chosen {
     /// Which other way to read a turned part is tried (turned_reading.rs).
     pub(super) reading: Option<usize>,
     /// The width of a line does not say what is an edge (one_width.rs).
-    pub(super) one_width: bool,
+    pub(super) widths: Widths,
 }
 
 /// Whether two views may be of one part. A round end lies on the middle of its part, however small it is.
@@ -202,7 +202,11 @@ impl Chosen {
             one_width::loosen(&mut groups);
         }
         // A picture has the outline alone, and its sizes stand at the edges themselves.
-        let one_width = !d.is_picture() && one_width::split(&mut groups, &sizes, page);
+        let widths = if d.is_picture() {
+            Widths::Differ
+        } else {
+            one_width::split(&mut groups, &sizes, page)
+        };
         with_holes(&mut groups, &sizes, page);
         super::letters::without_letters(&mut groups, &sizes);
         let shapes = shapes(&groups, &sizes, page);
@@ -215,15 +219,17 @@ impl Chosen {
             shapes,
             page,
             reading: None,
-            one_width,
+            widths,
         };
-        if let Some(at) = file.plate {
-            out.plate(file, &sizes, turn.at(at))?;
+        let made = if let Some(at) = file.plate {
+            out.plate(file, &sizes, turn.at(at))
         } else if out.by_person {
-            out.pick(file, &sizes)?;
+            out.pick(file, &sizes)
         } else {
             out.no_views(file, &sizes);
-        }
+            Ok(())
+        };
+        made.map_err(|why| out.not_looked(why))?;
         Ok(out)
     }
 

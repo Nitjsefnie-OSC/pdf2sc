@@ -143,6 +143,12 @@ impl<'a> Sheet<'a> {
         self.sizes.iter().any(is)
     }
 
+    /// Whether a size with a number can belong to a shape, and to another one too.
+    fn may_have_size(&self, i: usize) -> bool {
+        let mut all = marks(self.file, &self.turn).into_iter();
+        all.any(|s| s.kind != Kind::Note && owners(&s, self.shapes()).contains(&i))
+    }
+
     /// The scale that the sizes at these shapes agree about. None when there are none, or when they do not agree.
     fn scale(&self, of: &[usize]) -> Option<f64> {
         let mine = self.sizes.iter().filter(|(_, i)| of.contains(i));
@@ -251,9 +257,15 @@ impl<'a> Sheet<'a> {
             }
             let at = self.at(i);
             if !self.has_size(i) {
-                out.told.push(format!(
-                    "The shape {at} is no view of the part: no size stands at it, and it lines up with none"
-                ));
+                out.told.push(if self.may_have_size(i) {
+                    format!(
+                        "The shape {at} is no view of the part: its size may belong to another shape too, and it lines up with no view that was taken"
+                    )
+                } else {
+                    format!(
+                        "The shape {at} is no view of the part: no size stands at it, and it lines up with none"
+                    )
+                });
                 continue;
             }
             match scale.and_then(|scale| self.enlarged(i, way, scale)) {

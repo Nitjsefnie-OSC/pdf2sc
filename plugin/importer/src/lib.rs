@@ -255,11 +255,11 @@ pub fn open(
     let (seen, drawing) = seen(bytes, name)?;
     let (first, is_part) = one_way(seen, &sha256, 0, name, want, host)?;
     // No part from a PDF: are the lines of the sizes as thick as the edges? Then they are told apart by their arrows, and the part
-    // is marked. A picture is read one way only.
+    // is marked. A picture is read one way only. When the second look fails, the report of the first one stands.
     let Some(drawing) = drawing.filter(|_| !is_part && one_pen::may(&want)) else {
         return Ok(first);
     };
-    let Some((again, taken)) = by_one_pen(&drawing)? else {
+    let Ok(Some((again, taken))) = by_one_pen(&drawing) else {
         return Ok(first);
     };
     match one_way(again, &sha256, taken, name, want, host) {

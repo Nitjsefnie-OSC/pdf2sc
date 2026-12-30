@@ -10,11 +10,11 @@ The builder took every shape on the sheet as a view of one part, except a slante
 
 | What it is | Why it may be left out | When it stops the way |
 |---|---|---|
-| No size stands at it, as at a table | It says nothing about the part | It is as wide or as high as a view and stands out of line: then it can be a view that was moved |
+| No size stands at it, as at a table, or only one that may belong to another shape too: the row says which of the two | It says nothing about the part that is sure | It is as wide or as high as a view and stands out of line: then it can be a view that was moved |
 | An enlarged view, such as a detail | Its sizes agree about a scale of their own. Made as small as the view, seven tenths of its lines lie on that view: there its sizes go, and each asks to be checked | The sizes that moved would change which lines are edges |
 | Another view in its own scale | The same, without a place for its sizes: they are left out with it, and named | It lines up with another shape that was left out, in the same scale: that is a second part |
 | A view in line with one that is taken | Never. When its sizes say another scale, one of them is wrong, or was read wrong | Always |
-| Anything else with a size | Never | Always |
+| Anything else with a size that can belong to nothing else | Never | Always |
 
 **A part that is drawn broken** ([zigzag.rs](../../plugin/src/build/zigzag.rs)). [301-enlarged-and-broken](301-enlarged-and-broken.md) comes first, with its own signs: two pieces close to each other with a thin line across each open end, and a detail in two circles. What it does not take is tried here. Two equal lines with a slanted piece, one behind the other, at which two or more edges end and go on. Every length across them has to say the same about how much is left out, in the scale of the other sizes. Then the sheet is pulled apart by that much and the edges are joined. Without such a length, or with two that disagree, it stays a question. So it does when an edge of something else crosses the break.
 

@@ -3,6 +3,7 @@
 //! Provenance: original code.
 
 use super::page::{Arc, Group, Line, P, TOUCH, dist};
+use super::work;
 use std::collections::BTreeSet;
 
 /// Points: how finely places are told apart. Two paintings of one line have the same numbers in the file.
@@ -42,30 +43,38 @@ pub fn once(group: &mut Group) {
 
 /// Cuts lines that lie on each other for a stretch at each end of the others, and keeps each stretch once. The extension line of a size
 /// can run on over an edge, and those of two sizes lie at one place: each touches the other all along, and so the two would close a
-/// shape. All other lines stay as they are drawn.
+/// shape. All other lines stay as they are drawn. Each two lines are compared once at most.
 pub fn apart(lines: &[Line]) -> Vec<Line> {
     let mut left: Vec<Line> = lines.to_vec();
     let mut out = Vec::new();
     while let Some(one) = left.pop() {
         // All that lie on one straight line with this one, each over a stretch of another.
         let mut row = vec![one];
-        while let Some(i) = left
-            .iter()
-            .position(|l| row.iter().any(|r| overlaps(*r, *l)))
-        {
-            row.push(left.swap_remove(i));
+        // Which of those that are left lie on a line of the row so far.
+        let mut on: Vec<bool> = left.iter().map(|l| overlaps(one, *l)).collect();
+        while let Some(i) = on.iter().position(|on| *on) {
+            on.swap_remove(i);
+            let next = left.swap_remove(i);
+            for (on, l) in on.iter_mut().zip(&left) {
+                *on = *on || overlaps(next, *l);
+            }
+            row.push(next);
         }
-        if row.len() == 1 {
-            out.push(one);
-            continue;
-        }
-        let along = |p: P| way_along(row[0], p);
-        let mut ends: Vec<P> = row.iter().flat_map(|l| [l.0, l.1]).collect();
-        ends.sort_by(|a, b| along(*a).total_cmp(&along(*b)));
-        ends.dedup_by(|b, a| dist(*a, *b) < SAME);
-        out.extend(ends.windows(2).map(|two| (two[0], two[1])));
+        out.extend(cut(row));
     }
     out
+}
+
+/// The stretches between all ends of the lines of a row.
+fn cut(row: Vec<Line>) -> Vec<Line> {
+    if row.len() == 1 {
+        return row;
+    }
+    let along = |p: P| way_along(row[0], p);
+    let mut ends: Vec<P> = row.iter().flat_map(|l| [l.0, l.1]).collect();
+    ends.sort_by(|a, b| along(*a).total_cmp(&along(*b)));
+    ends.dedup_by(|b, a| dist(*a, *b) < SAME);
+    ends.windows(2).map(|two| (two[0], two[1])).collect()
 }
 
 /// How far along a line a place is, in points from its first end.
@@ -75,6 +84,7 @@ fn way_along((a, b): Line, p: P) -> f64 {
 
 /// Whether two lines lie on each other for more than a touch.
 fn overlaps(one: Line, other: Line) -> bool {
+    work::compared(1);
     let (long, short) = if dist(one.0, one.1) < dist(other.0, other.1) {
         (other, one)
     } else {
@@ -108,6 +118,39 @@ mod tests {
         for ends in [[0.0, 40.0], [40.0, 70.0], [70.0, 90.0]] {
             let is = |l: &Line| l.0[1].min(l.1[1]) == ends[0] && l.0[1].max(l.1[1]) == ends[1];
             assert_eq!(all.iter().filter(|l| is(l)).count(), 1, "{ends:?}");
+        }
+    }
+
+    /// The same rows in the same order as the plain way, which compares each line with the whole row again and again.
+    #[test]
+    fn rows_are_those_of_the_plain_way() {
+        let plain = |lines: &[Line]| {
+            let (mut left, mut rows) = (lines.to_vec(), Vec::new());
+            while let Some(one) = left.pop() {
+                let mut row = vec![one];
+                let on = |row: &[Line], l: &Line| row.iter().any(|r| overlaps(*r, *l));
+                while let Some(i) = left.iter().position(|l| on(&row, l)) {
+                    row.push(left.swap_remove(i));
+                }
+                rows.push(row);
+            }
+            rows
+        };
+        let mut seed = 7_u32;
+        let mut next = |most: u32| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            f64::from((seed >> 16) % most)
+        };
+        for _ in 0..50 {
+            let mut line = |_| {
+                let (at, from, long) = (0.04 * next(40), next(60), 1.0 + next(9));
+                ([from, at], [from + long, at + 0.02 * next(3)])
+            };
+            let lines: Vec<Line> = (0..60).map(&mut line).collect();
+            let rows = plain(&lines);
+            assert!(rows.iter().any(|r| r.len() > 2) && rows.len() > 1);
+            let cut: Vec<Line> = rows.into_iter().flat_map(cut).collect();
+            assert_eq!(apart(&lines), cut);
         }
     }
 

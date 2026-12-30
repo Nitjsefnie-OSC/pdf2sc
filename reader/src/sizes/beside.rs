@@ -26,6 +26,7 @@ const NAME: usize = 60;
 
 patterns! {
     REFERENCE = any_case(r"\bREF\b");
+    THROUGH = any_case(r"\bTHRU\b");
     /// 3X 45° can be a chamfer or an angle that is there three times.
     ANGLES = any_case(r"^(\d{{1,3}}) ?[X×] ?[\d.,]+ ?°");
     NOT_NUMBER = new(r"^[ØR]|°$");
@@ -63,6 +64,9 @@ fn join(item: &mut Item, text: &str, mark: Option<&Mark>, unit: Option<Unit>) {
         }
         Some(Mark::Count(n)) if main.count == 1 => {
             (main.count, main.counted) = (*n, true);
+            if THROUGH.is(text) {
+                main.word("THRU");
+            }
             return item.heed(&Doubt::Taken(text.into(), Taken::Count));
         }
         Some(Mark::Word(word)) if REFERENCE.is(word) => main.reference = true,

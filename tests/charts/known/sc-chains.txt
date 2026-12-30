@@ -11,5 +11,4 @@ std-angle-chain | marked, not at its place | marked, not at its place | 50°: An
 std-arc-steps | missed | missed | 3 x ⌒15: left out: a note
 std-length-on-bar | marked, not at its place | marked, not at its place | 54: Not joined to a line of the drawing.
 std-polar-place | marked, not at its place | marked, not at its place | R30: Not joined to a line of the drawing.
-std-equal-angles | missed | missed | 3 X 20° (=60°): a note: 3 X 20° (=60°)
 std-count-in-chain | right, not at its place | right, not at its place | 5 x Ø7: at other points

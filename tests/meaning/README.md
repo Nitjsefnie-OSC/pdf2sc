@@ -69,7 +69,7 @@ A line of `sheets/rows/*.txt`, one file for each kind: `texts | what is known | 
 ## The other files
 
 - `forms.txt`, `forms-more.txt`: forms such as `{n}X Ø{d}`. The maker puts values into them, with the same seed each time, and at most 20 rows for each form and unit. Its answers come from the values that it put in, never from the reader. How a form is written stands at the top of the file.
-- `known/`: what fails today, grouped by fault, each with `why:` and `repair:`. A new fault is red. A repaired one is red too, until its text is taken off the list. `1-unmarked.txt` is the worst: wrong, and nothing says so.
+- `known/`: what fails today, grouped by fault, each with `why:` and `repair:`. A new fault is red. A repaired one is red too, until its text is taken off the list. `1-unmarked.txt` is the worst: wrong, and nothing says so. It is empty since [#310](https://github.com/mkinney/pdf2sc/issues/310), and has to stay so.
 - `unmarked`: wrong or incomplete without a mark. `marked`: a mark that it does not need, or wrong with a mark. `asked`: a question that it does not need, or no value. `lost`: only listed as a note.
 - A number among words that the reader does not know is used only when a line of the drawing carries it, and then with a mark. The test counts it as `marked`, or as `asked` when it has no value. In a row that is `ignored` it does not count as a fault.
 - The mark that no line carries the size does not count: here nothing is drawn. The mark "two times, or 2 by" at `2X .500` comes for the same reason, but it counts: it stands in `4-needless.txt`, and the check behind it stays.

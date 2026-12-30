@@ -15,8 +15,8 @@
 3 reader/src/sizes: alone.rs apart.rs areas.rs assembly.rs balloons.rs blocks.rs boxes.rs callouts.rs further.rs grids.rs idle.rs level.rs marks.rs notes.rs own.rs parts.rs phrases.rs rows.rs run.rs slanted.rs stack.rs title.rs zones.rs
 3 reader/tests: balloons.rs callouts.rs dates.rs fractions.rs zones.rs
 
-4 reader/src/sizes: agree.rs asides.rs budget.rs depth.rs gather.rs general.rs hole_cells.rs hole_table.rs limited.rs limits.rs lost.rs meaning.rs measure.rs no_sizes.rs notation.rs one_side.rs order.rs pattern.rs reading.rs second.rs speaks.rs statement.rs steps.rs threads.rs times.rs tried.rs turned.rs twice.rs unit_signs.rs unsaid.rs value.rs words.rs
-4 reader/tests: asides.rs counts.rs limits.rs no_sizes.rs two_units.rs unit_signs.rs
+4 reader/src/sizes: agree.rs asides.rs budget.rs depth.rs gather.rs general.rs hole_cells.rs hole_table.rs limited.rs limits.rs lost.rs meaning.rs measure.rs no_sizes.rs notation.rs odd.rs one_side.rs order.rs pattern.rs reading.rs second.rs sound.rs speaks.rs statement.rs steps.rs threads.rs times.rs tried.rs turned.rs twice.rs unit_signs.rs unsaid.rs value.rs whole.rs words.rs
+4 reader/tests: asides.rs counts.rs limits.rs no_sizes.rs through.rs two_units.rs unit_signs.rs
 
 5 plugin/src/build: axes.rs beside.rs beyond.rs bridges.rs broken.rs by_kind.rs closed.rs cut.rs dashes.rs detail.rs divided.rs enlarged.rs frame.rs heads.rs heaps.rs in_line.rs in_pieces.rs letters.rs meets.rs of_a_size.rs one_width.rs outer.rs ovals.rs page.rs pictures.rs readings.rs sides.rs strokes.rs twice.rs views.rs zigzag.rs
 5 reader/src: on_picture.rs

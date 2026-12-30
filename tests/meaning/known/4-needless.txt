@@ -160,3 +160,8 @@ asked | inch | DECIMALS // below .XX ±.015 // below .XXX ±.006
 why: 40 and R3.2 in one row are two sizes. Each has its value, and each is marked because the other one is near.
 repair: beside.rs: no doubt between two texts that are whole sizes by themselves; their lines say which is which (slice 7).
 marked | mm | 40 // behind R3.2
+
+== A small radius with the word rad in small letters
+why: 0.6 rad on a sheet in mm can be an angle in radians, and that row asks (#310). 0,5 rad looks the same and is a radius: below 6.3, a full circle in radians, nothing in the text tells the two apart. A radius of 6.3 and more, RAD in large letters and a sheet in inches have no mark.
+repair: Only the line of the size can say it: an arc for a radius, two lines that meet for an angle. finish.rs can take the doubt away at an arc.
+marked | mm | 0,5 rad

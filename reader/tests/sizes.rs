@@ -367,7 +367,7 @@ fn a_page_that_takes_too_long_is_refused() {
 /// No sign is put before a text at a hole that was not read (#206).
 #[test]
 fn what_cannot_be_read_at_a_hole_stays_as_it_stands() {
-    for said in ["\\33012 C'BORE X 15 DEEP", "M12 X 1.75 X 20 DEEP"] {
+    for said in ["\\33012 C'BORE X 15 DEEP", "M12 / 1.75 X 20 DEEP"] {
         let all = read(&leader(said, 100.0, 200.0, 12.0));
         let hole = one(&all, &said.replace("\\330", "Ø"));
         assert_eq!((hole.kind, hole.value), (Kind::Diameter, None));
@@ -377,8 +377,12 @@ fn what_cannot_be_read_at_a_hole_stays_as_it_stands() {
 
 /// The builder takes the depth from the text of the note (#74).
 #[test]
-fn an_inch_thread_with_its_depth_is_one_note() {
-    for said in ["#4-40 UNC-2B .50 DEEP", "1/4-20 UNC .50 DEEP, DRILL THRU"] {
+fn a_thread_with_its_depth_is_one_note() {
+    for said in [
+        "#4-40 UNC-2B .50 DEEP",
+        "1/4-20 UNC .50 DEEP, DRILL THRU",
+        "M12 X 1.75 X 20 DEEP",
+    ] {
         let all = read(&leader(said, 100.0, 200.0, 12.0));
         let notes: Vec<_> = all.notes.iter().map(|n| (n.about, &n.text[..])).collect();
         assert_eq!(notes, [(About::Thread, said)]);

@@ -9,6 +9,8 @@ use crate::guesses::Guesses;
 use crate::holes;
 use crate::nothing;
 use crate::one_size::{is_doubtful, kind_of, words};
+pub use crate::opened::Source;
+use crate::pages::not_read;
 use crate::part::Why;
 use crate::several;
 use crate::sheet::{assumed, far, general, known, lines, title};
@@ -26,16 +28,6 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 const READER: &str = "pdf2sc reader";
-
-/// Which drawing it is.
-pub struct Source<'a> {
-    pub name: &'a str,
-    pub sha256: &'a str,
-    /// How many pages the file has. The first one is read.
-    pub pages: usize,
-    /// "pdf", or what kind of picture it is.
-    pub kind: &'static str,
-}
 
 #[derive(Clone)]
 pub struct Read {
@@ -281,6 +273,7 @@ pub fn read_in(
         unit_is_said: taken.is_said,
         several: several::guess(sizes),
         unit: taken.is_guess.then(|| unit::word(taken.unit)),
+        not_read: not_read(source.pages, sizes.of_sheets()),
         ..Guesses::default()
     };
     let per_point = scale.per_point.or(scale.per_words).filter(|p| *p > 0.0);
@@ -353,6 +346,7 @@ pub fn read_in(
     file.texts
         .extend(no_scale_in_two(&places.collect::<Vec<_>>()));
     file.unread = Some(sizes.bare.clone());
+    file.arrows.clone_from(&sizes.arrows);
     file.by_color = page.by_color;
     // The depth in the note of a thread is as sure as the note, and as the unit.
     for i in 0..file.dimensions.len() {

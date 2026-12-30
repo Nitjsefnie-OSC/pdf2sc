@@ -96,6 +96,7 @@ mod said;
 mod scale;
 mod seams;
 mod second;
+mod sheets;
 mod sign;
 mod sign_beside;
 mod size_table;
@@ -117,6 +118,7 @@ mod times;
 mod title;
 mod tried;
 mod tries;
+mod tubes;
 mod turned;
 mod twice;
 mod twin;
@@ -153,9 +155,10 @@ pub use read_texts::{statements_of, texts_of};
 pub use reading::About;
 pub use scale::{Scale, State};
 pub use seams::{Places, Statements, Texts, Ties};
-pub use speaks::{asks_for_shape, speaks_of_shape};
+pub use speaks::{asks_for_shape, asks_in_title, speaks_of_shape};
 pub use statement::{For, Rule};
 pub use title::{Field, Title};
+pub use tubes::{Tube, tube};
 pub use unit::{By, Marks};
 pub use unit_signs::{Says, UnitSigns};
 pub use value::Tolerance;
@@ -317,6 +320,8 @@ pub struct Sizes {
     pub title: Title,
     /// The ends of the dimension lines that have no number, or one that could not be read.
     pub bare: Vec<[Point; 2]>,
+    /// The tip of each arrow, and a place one point before it, out of the arrow.
+    pub arrows: Vec<[Point; 2]>,
     /// Around each word or number that is drawn as lines or shapes on a sheet with texts. Nobody has read them.
     pub drawn: Vec<[f64; 4]>,
     /// How many texts nobody sees, or that stand far outside of the page.

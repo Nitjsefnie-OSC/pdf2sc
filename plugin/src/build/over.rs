@@ -2,6 +2,7 @@
 //! the lines of a size. They are counted and told before and after the part is built.
 //! Provenance: original code; the distances are those of our own drawings (tools/roundtrip/sheet.py).
 
+use super::inside::{Known, can_be_edge};
 use super::letters::{LETTERS, letters_in};
 use super::look_thread::Threaded;
 use super::of_a_size::{ARROW, ends_at, from_line, is_between, runs_along};
@@ -101,7 +102,7 @@ pub fn leads_to_thread(t: &Threaded, (a, b): Line) -> bool {
     at(a, b) || at(b, a)
 }
 
-/// How many lines and rounds inside of a view are in another width than its edges, which have this `width`, and are drawn for no
+/// The lines and rounds inside of a view that are in another width than its edges, which have this `width`, and are drawn for no
 /// size and no thread. On a sheet with one width such a line may go a little beyond the view. `hatched`: the view is a section,
 /// and its slanted lines are none of the part.
 pub fn other_lines(
@@ -110,7 +111,7 @@ pub fn other_lines(
     sizes: &[Given],
     threads: &[&Threaded],
     hatched: bool,
-) -> usize {
+) -> (Vec<Line>, Vec<Arc>) {
     let is_other = |g: &&Group| !g.dash && g.width != width && g.width != LETTERS;
     let others = || groups.iter().filter(is_other);
     let [wide, high] = v.size();
@@ -146,8 +147,9 @@ pub fn other_lines(
             && !threads.iter().any(|t| round_thread(t, c))
     };
     let lines = others().flat_map(|g| g.lines.iter().map(move |l| (g.width, l)));
-    let lines = lines.filter(counts).count();
-    lines + others().flat_map(|g| &g.arcs).filter(inside).count()
+    let lines = lines.filter(counts).map(|(_, l)| *l).collect();
+    let arcs = others().flat_map(|g| &g.arcs).filter(inside);
+    (lines, arcs.copied().collect())
 }
 
 /// What the view of the face of a flat plate shows dashed, in words: no such plate has anything behind its face.
@@ -185,15 +187,27 @@ fn by_color(many: usize, v: &View) -> String {
     )
 }
 
-/// In words, one text for each view that has such lines: what is left out, and what was taken for no edge by its color.
-/// `cut`: the view that is a section; its hatching is no line of the part.
+/// The lines that are passed over.
+#[derive(Default)]
+pub struct Over {
+    /// What is left out, in words, one text for each view that has such lines.
+    pub told: Vec<String>,
+    /// What was taken for no edge by its color, in the same way.
+    pub by_color: Vec<String>,
+    /// One of those of `told` can be an edge: it is no leader, no middle line and no hatching (inside.rs).
+    pub can_be_edge: bool,
+}
+
+/// `cut`: the view that is a section; its hatching is no line of the part. `arrows`: those of the sheet (inside.rs). `side`: the
+/// view of a turned part from its side.
 pub fn passed_over(
     groups: &[Group],
     sizes: &[Given],
     views: &[View],
     threads: &[Threaded],
     cut: Option<usize>,
-) -> Res<[Vec<String>; 2]> {
+    (arrows, side): (&[[P; 2]], Option<usize>),
+) -> Res<Over> {
     let width = outlines(groups, sizes)?.width;
     let what = if groups.iter().any(|g| !g.dash && g.width < 0.0) {
         "apart from its closed outlines"
@@ -202,26 +216,40 @@ pub fn passed_over(
     };
     // Then all lines that are not as wide as the edges are so by their color, but for letters.
     let is_colored = groups.iter().any(|g| g.width == COLORED);
-    let (mut out, mut colored) = (Vec::new(), Vec::new());
+    let others = groups
+        .iter()
+        .filter(|g| !g.dash && g.width != width && g.width != LETTERS);
+    let lines: Vec<Line> = others.clone().flat_map(|g| g.lines.clone()).collect();
+    let arcs: Vec<Arc> = others.flat_map(|g| g.arcs.clone()).collect();
+    let mut out = Over::default();
     for (i, v) in views.iter().enumerate() {
         let its: Vec<&Threaded> = threads.iter().filter(|t| t.view == i).collect();
         let hatched = cut == Some(i);
-        let mut many = other_lines((groups, width), v, sizes, &its, hatched);
-        if is_colored && many > 0 {
-            colored.push(by_color(many, v));
-            many = 0;
+        let (mut mine, mut rounds) = other_lines((groups, width), v, sizes, &its, hatched);
+        if is_colored && mine.len() + rounds.len() > 0 {
+            out.by_color.push(by_color(mine.len() + rounds.len(), v));
+            (mine, rounds) = (Vec::new(), Vec::new());
         }
-        let (many, if_so) = match many + letters_in(groups, v) {
+        let letters = letters_in(groups, v);
+        let (many, if_so) = match mine.len() + rounds.len() + letters {
             0 => continue,
             1 => ("1 line".to_string(), "it is an edge"),
             n => (format!("{n} lines"), "they are edges"),
         };
-        out.push(format!(
+        let known = Known {
+            arrows,
+            view: v,
+            turned: side == Some(i),
+            lines: &lines,
+            arcs: &arcs,
+        };
+        out.can_be_edge |= letters > 0 || can_be_edge(&known, &mine, &rounds);
+        out.told.push(format!(
             "{many} inside of {}, {what} (if {if_so}, this is not the whole part)",
             v.called()
         ));
     }
-    Ok([out, colored])
+    Ok(out)
 }
 
 #[cfg(test)]

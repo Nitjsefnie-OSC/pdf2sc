@@ -15,7 +15,7 @@
 3 reader/src/sizes: alone.rs apart.rs areas.rs assembly.rs balloons.rs blocks.rs boxes.rs callouts.rs frame.rs further.rs grids.rs idle.rs level.rs marks.rs notes.rs own.rs parts.rs phrases.rs rows.rs run.rs slanted.rs stack.rs title.rs zones.rs
 3 reader/tests: balloons.rs callouts.rs dates.rs fractions.rs zones.rs
 
-4 reader/src/sizes: agree.rs asides.rs bores.rs budget.rs dates.rs depth.rs gather.rs general.rs hole_cells.rs hole_table.rs limited.rs limits.rs lost.rs meaning.rs measure.rs no_sizes.rs notation.rs note.rs odd.rs one_side.rs order.rs pattern.rs pitches.rs reading.rs second.rs size_table.rs sound.rs speaks.rs statement.rs steps.rs sums.rs synonyms.rs threads.rs times.rs tried.rs turned.rs twice.rs two_lines.rs unit_signs.rs unsaid.rs value.rs whole.rs word_behind.rs words.rs works.rs
+4 reader/src/sizes: agree.rs asides.rs bores.rs budget.rs dates.rs depth.rs gather.rs general.rs hole_cells.rs hole_table.rs limited.rs limits.rs lost.rs meaning.rs measure.rs no_sizes.rs notation.rs note.rs odd.rs one_side.rs order.rs pattern.rs pitches.rs reading.rs second.rs sheets.rs size_table.rs sound.rs speaks.rs statement.rs steps.rs sums.rs synonyms.rs threads.rs times.rs tried.rs tubes.rs turned.rs twice.rs two_lines.rs unit_signs.rs unsaid.rs value.rs whole.rs word_behind.rs words.rs works.rs
 4 reader/tests: asides.rs counts.rs limits.rs no_sizes.rs through.rs two_units.rs unit_signs.rs
 
 5 plugin/src/build: axes.rs beside.rs beyond.rs bridges.rs broken.rs by_kind.rs closed.rs cut.rs dashes.rs detail.rs divided.rs enlarged.rs frame.rs heads.rs heaps.rs in_line.rs in_pieces.rs letters.rs meets.rs of_a_size.rs one_width.rs outer.rs ovals.rs page.rs pictures.rs readings.rs sides.rs strokes.rs twice.rs views.rs zigzag.rs
@@ -45,11 +45,11 @@
 10b plugin/src/build: all_through.rs deep.rs floors.rs open_windows.rs speaks.rs thread_depth.rs unseen.rs walls.rs
 
 11 plugin/importer/src: compare.rs cutters.rs edges.rs meet.rs path.rs shot.rs solid.rs surfaces.rs volume.rs
-11 plugin/src/build: look.rs look_ask.rs look_bend.rs look_hidden.rs look_middle.rs look_mouth.rs look_odd.rs look_thread.rs lost.rs over.rs rounded.rs sheet.rs
+11 plugin/src/build: inside.rs look.rs look_ask.rs look_bend.rs look_hidden.rs look_middle.rs look_mouth.rs look_odd.rs look_thread.rs lost.rs over.rs rounded.rs sheet.rs
 
-12 plugin/importer/src: ask.rs design.rs doubts.rs features.rs formula.rs guesses.rs holes.rs kept.rs mark.rs measured.rs model.rs nothing.rs one_plate.rs points.rs reasons.txt report.rs rows.rs sha256.rs stands.rs texts.rs thoughts.rs without.rs words.rs
+12 plugin/importer/src: ask.rs design.rs doubts.rs features.rs formula.rs guesses.rs holes.rs hollow.rs kept.rs mark.rs measured.rs model.rs nothing.rs one_plate.rs pages.rs points.rs reasons.txt report.rs rows.rs sha256.rs stands.rs texts.rs thoughts.rs without.rs words.rs
 
-road plugin/importer/src: all_outputs.rs component.rs lib.rs one_size.rs opened.rs part.rs saved.rs sheet.rs sizes.rs some_views.rs tried.rs
+road plugin/importer/src: all_outputs.rs component.rs lib.rs one_size.rs opened.rs part.rs saved.rs sheet.rs sizes.rs some_views.rs tried.rs want.rs
 road plugin/src/build: given.rs known.rs mod.rs plan.rs plan_told.rs work.rs
 road reader/src/scan: mod.rs
 road reader/src/sizes: doubt.rs doubt_plain.rs geometry.rs ground.rs mod.rs near.rs read.rs read_steps.rs read_texts.rs seams.rs

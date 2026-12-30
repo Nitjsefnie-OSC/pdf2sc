@@ -13,6 +13,16 @@ pub struct Seen {
     pub kind: &'static str,
 }
 
+/// Which drawing it is.
+pub struct Source<'a> {
+    pub name: &'a str,
+    pub sha256: &'a str,
+    /// How many pages the file has. The first one is read.
+    pub pages: usize,
+    /// "pdf", or what kind of picture it is.
+    pub kind: &'static str,
+}
+
 /// The ends of names of picture files that SolidCraft hands over (plugin.json).
 const PICTURES: [&str; 4] = [".png", ".jpg", ".jpeg", ".webp"];
 

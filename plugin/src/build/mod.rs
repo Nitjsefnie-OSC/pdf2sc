@@ -55,6 +55,7 @@ mod heads;
 pub mod heaps;
 pub mod in_line;
 mod in_pieces;
+mod inside;
 pub mod known;
 pub mod lack;
 mod lengths;

@@ -25,6 +25,7 @@ class List(unittest.TestCase):
             self.assertTrue(all(row.values()), name)
             self.assertIn(row["read_today"], ("yes", "partly", "no", "not tried"), name)
             self.assertIn(row["reader_must"], ("understand", "no size"), name)
+            self.assertIn(row["at_a_number"].split(":")[0], ("no", "before", "after", "around", "over", "under", "between"), name)
 
     def test_the_ways_to_write_a_sign_differ(self):
         for name, ways in signs.ways().items():
@@ -111,12 +112,19 @@ class Judge(unittest.TestCase):
 
 class Known(unittest.TestCase):
     def test_each_row_has_a_reason(self):
-        for file in ("known.json", "known-large.json"):
+        for file in ("known.json", "known-large.json", "known-share.json"):
             got = json.loads((signs.HERE / file).read_text(encoding="utf-8"))
             for key, row in got["known"].items():
                 self.assertIn(row["why"], got["why"], key)
                 self.assertEqual(len(row["is"]), 4, key)
                 self.assertIn(key.split("/")[0], answers.JUDGES, key)
+                if file == "known.json":  # the small set names each case that is not right
+                    self.assertEqual([sum(grade == g for grade in row["cases"].values()) for g in answers.GRADES[1:]], row["is"][1:], key)
+
+    def test_the_share_is_a_part_of_all_and_no_more_than_its_list_says(self):
+        large, share = (json.loads((signs.HERE / file).read_text(encoding="utf-8"))["known"] for file in ("known-large.json", "known-share.json"))
+        for key, row in share.items():
+            self.assertTrue(all(a <= b for a, b in zip(row["is"][1:], large[key]["is"][1:])), key)
 
 
 if __name__ == "__main__":

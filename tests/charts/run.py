@@ -31,7 +31,7 @@ from tables import tables  # noqa: E402
 from texts import HEIGHTS, TURNS, chart, chart_name  # noqa: E402
 
 KNOWN = {part: HERE / f"known-{part}.json" for part in ("small", "all")}
-WORKERS = 3
+WORKERS = 4  # as many as a runner of the CI has cores
 FONTS = [*REAL, *STROKES]
 Row = collections.namedtuple("Row", "chart font form high turn family box name words state why marked tied lost")
 
@@ -163,13 +163,17 @@ def main():
     ask.add_argument("--table")
     ask.add_argument("--json")
     ask.add_argument("--reader", default=str(HERE.parents[1] / "target/release/examples"), help="the folder with the programs read and sizes")
-    ask.add_argument("--only", help="A or B")
+    ask.add_argument("--only", help="A or B, or forms of A as in 'A/text,A/no table', so that jobs of the CI share the work")
     options = ask.parse_args()
     load()
     reader, start = pathlib.Path(options.reader), time.monotonic()
     if not any((reader / f"sizes{end}").exists() for end in ("", ".exe")):
         ask.error(f"{reader} has no reader. Build it: cargo build --release --package pdf2sc-reader --example read --example sizes")
-    whats = [w for w in charts(options.all) if options.only in (None, w[0])]
+    only = set(options.only.split(",")) if options.only else None
+    if only and (only - {"A", "B", *(f"A/{form}" for form in FORMS)} or options.write):
+        ask.error("--only takes A, B or forms of A as in 'A/text,A/no table', and does not go with --write")
+    wanted = lambda kind, form: only is None or kind in only or f"{kind}/{form}" in only  # noqa: E731
+    whats = [w for w in charts(options.all) if wanted(w[0], w[2] if w[0] == "A" else "")]
     with tempfile.TemporaryDirectory() as folder, concurrent.futures.ProcessPoolExecutor(WORKERS) as pool:
         rows = [r for some in pool.map(read_one, whats, [folder] * len(whats), [reader] * len(whats)) for r in some]
     words = tables(rows)
@@ -181,13 +185,19 @@ def main():
     print(f"{len(whats)} charts, {len(rows)} rows, in {time.monotonic() - start:.0f} s", flush=True)
     now, part = small(names(rows)), "all" if options.all else "small"
     lists = {name: json.loads(path.read_text(encoding="utf-8")) if path.exists() else {} for name, path in KNOWN.items()}
-    known = {name: said_ for name, said_ in lists[part].items() if options.only in (None, name[0])}
+    known = {name: said_ for name, said_ in lists[part].items() if wanted(name[0], form_of(name))}
     if options.write:
         reasons = {name: said_["why"] for some in lists.values() for name, said_ in some.items()}
         KNOWN[part].write_text(in_rows({name: {"is": state, "why": reasons.get(name, "")} for name, state in now.items()}), encoding="utf-8")
         return
     worse = against(known, now)
     sys.exit("\n".join(["", *worse, "", f"Repaired or worse? Then change tests/charts/{KNOWN[part].name}: python3 -I tests/charts/run.py{' --all' * options.all} --write"]) if worse else 0)
+
+
+def form_of(name):
+    """The form of the chart that a name of the list belongs to: names() leaves it out for plain text."""
+    parts = name.split("/")
+    return parts[1] if len(parts) > 2 and parts[1] in FORMS else "text"
 
 
 def in_rows(some):

@@ -1,45 +1,22 @@
-# All charts for the skills of the reader (#266, #301), once a day: each kind of letters, height, direction and form, the tolerances in
-# all looks, all unit sheets and all signs. The small sets run in ci.yml with each pull request.
+# All made-up tests of signs, texts and fonts (#266, #301, #311) as main runs them, once a day and by hand: all 78,753 cases of single
+# signs and new seeds for the scanner fuzz. ci.yml runs the same sets with each pull request and each push to main (signs.yml).
+# By hand on a branch, to see the times of the jobs without a pull request:  gh workflow run charts.yml --ref <branch> -f all=false
 name: Charts
 on:
   schedule:
     - cron: "23 3 * * *"
   workflow_dispatch:
+    inputs:
+      all:
+        description: "All cases and new seeds, as on main. Without it: what a pull request runs"
+        type: boolean
+        default: true
 permissions: {contents: read}
 jobs:
-  all:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
-      - name: Install Rust
-        run: |
-          rustup toolchain install 1.99.1 --profile minimal --target wasm32-unknown-unknown
-          rustup default 1.99.1
-      - run: cargo build --locked --release --package pdf2sc-reader --example read --example sizes
-      - run: python3 -I tests/charts/run.py --all --table "$RUNNER_TEMP/charts.md"
-      - name: Each way to write a tolerance, in all looks
-        if: ${{ !cancelled() }}
-        run: |
-          cargo build --locked --release --manifest-path tests/charts/tolerances/probe/Cargo.toml --target-dir target/charts-probe
-          python3 -I tests/charts/tolerances/run.py --all --probe target/charts-probe/release/tolerance-probe
-      - name: Inch or mm, when the sheet does not say it
-        if: ${{ !cancelled() }}
-        run: python3 tests/charts/units/run.py
-      - name: Of inch and mm at one size, which one counts
-        if: ${{ !cancelled() }}
-        run: python3 tests/charts/units/both/score.py
-      - name: Each sign that stands on drawings, in each hand and font
-        if: ${{ !cancelled() }}
-        run: |
-          sh web/build.sh "$RUNNER_TEMP/page"
-          python3 tests/signs/run.py "$RUNNER_TEMP/page" target/release/examples/sizes --large --jobs 4
-      - name: Keep the tables
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: charts
-          path: ${{ runner.temp }}/charts.md
-          if-no-files-found: ignore
-          retention-days: 14
+  reader:
+    uses: ./.github/workflows/reader.yml
+  signs:
+    needs: reader
+    uses: ./.github/workflows/signs.yml
+    with:
+      all: ${{ github.event_name == 'schedule' || inputs.all }}

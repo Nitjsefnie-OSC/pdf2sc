@@ -245,8 +245,12 @@ pub fn answered(
         thick(&mut read.file, note.mm);
         lacks.thickness = false;
         let (its, text) = (long(note.mm, &read.file), short(&note.text, TEXT));
+        let in_inch = match note.as_inch {
+            true => " The drawing is in mm, and a fraction is inch stock: it was taken in inch.",
+            false => "",
+        };
         let whole = format!(
-            "The note \"{text}\" says it, and no view shows it. Compare it with the drawing."
+            "The note \"{text}\" says it, and no view shows it.{in_inch} Compare it with the drawing."
         );
         rows.push([
             format!("Check the thickness: {its}, by the note \"{text}\""),

@@ -60,6 +60,18 @@ impl Round {
         let end = assumed.iter().any(|t| t == ANYWHERE);
         (end || !signs.is_empty()).then_some(Round { signs, end })
     }
+
+    /// With the lengths that the reader took as diameters before the builder saw them (#301): whoever did it, it is one guess.
+    pub fn and_read(round: Option<Round>, mut signs: Vec<usize>) -> Option<Round> {
+        if signs.is_empty() {
+            return round;
+        }
+        let (own, end) = round.map_or((Vec::new(), false), |r| (r.signs, r.end));
+        signs.extend(own);
+        signs.sort_unstable();
+        signs.dedup();
+        Some(Round { signs, end })
+    }
 }
 
 /// Where a piece of the sheet goes: a turn, and then so far.

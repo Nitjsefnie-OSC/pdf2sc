@@ -26,6 +26,7 @@ use super::places::{Placed, place};
 use super::read_steps::{Joined, drawn_of, join};
 use super::read_texts::{Try, statements_as, texts_of};
 use super::rings;
+use super::round_or_flat::round_or_flat;
 use super::scale::weigh;
 use super::seams::{Places, Seen, Statements, Ties};
 use super::synonyms::says_no_more;
@@ -207,6 +208,8 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     let (mut sizes, mut at, mut notes) = (Vec::new(), Vec::new(), Vec::new());
     let (mut said, mut is_free) = (Kinds::default(), Vec::new());
     let mut loose = Vec::new();
+    // The dimension at each size, in their order: a number that is set aside is none of them.
+    let mut pairs = Vec::new();
     for (i, (item, got)) in items.iter().zip(&got).enumerate() {
         let reads = [&item.main].into_iter().chain(&item.more);
         notes.extend(reads.filter_map(|read| note(read, &item.run, &ground, &unknown)));
@@ -233,6 +236,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
         }
         is_free.push(item.main.unit.is_none() && item.main.other.is_none());
         sizes.push(size);
+        pairs.push(got.as_ref().and_then(|g| g.place.pair));
         let times = times.as_ref().map_or(item.main.count, |t| t[i]);
         at.push(round_at.map(|(centre, radius)| Round {
             centre,
@@ -246,6 +250,7 @@ pub fn sizes_of(ties: Ties<'_>) -> Result<Sizes, Refusal> {
     }
     said.close(unit, taken.is_both);
     (loose.iter()).for_each(|l: &(usize, super::Size)| sheet.others[l.0] = Some(Why::Note));
+    round_or_flat(&mut sizes, &pairs, (&ground, &drawn, &runs, &notes));
     from_picture(&mut sizes, &mut notes, page, lines.as_ref());
     count_circles(&mut sizes, &at, &drawn.circles);
     order(&mut sizes);

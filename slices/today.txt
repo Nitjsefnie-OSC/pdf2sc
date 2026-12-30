@@ -31,6 +31,8 @@
 7 plugin/src/build: apart.rs over_round.rs places.rs
 7 reader/src/sizes: assign.rs beside.rs finish.rs hole_rows.rs join.rs likelier.rs places.rs rings.rs twin.rs
 7 reader/tests: crowded.rs
+7 reader/src/sizes/round_or_flat: body.rs facts.rs lines.rs mod.rs rows.rs words.rs
+7 reader/tests: round_or_flat.rs
 
 8 plugin/importer/src: choice.rs mixed.rs not_to_scale.rs unit.rs
 8 plugin/src/build: not_to_scale.rs rounding.rs sane.rs scale.rs straight.rs sure_scale.rs true_scale.rs which_end.rs which_side.rs
@@ -41,7 +43,7 @@
 
 10 plugin/src/build: about.rs across.rs advice.rs alike.rs angles.rs aside.rs axis_holes.rs behind.rs bites.rs bolt_circle.rs chamfer_note.rs chamfers.rs counts.rs diagonal.rs drawn_holes.rs equal.rs equal_chamfers.rs explain.rs far_side.rs flat_holes.rs follows.rs harmless.rs lack.rs lengths.rs mouth_cuts.rs mouths.rs no_drill.rs no_round.rs own.rs reference.rs round_sizes.rs side_drill.rs side_holes.rs side_walls.rs slots.rs thread_groups.rs thread_table.rs threads.rs tolerances.rs unplaced.rs unused.rs windows.rs
 
-10b plugin/importer/src: answers.rs thick.rs thick_note.rs
+10b plugin/importer/src: answers.rs no_sign.rs thick.rs thick_note.rs
 10b plugin/src/build: all_through.rs deep.rs floors.rs open_windows.rs speaks.rs thread_depth.rs unseen.rs walls.rs
 
 11 plugin/importer/src: compare.rs cutters.rs edges.rs meet.rs path.rs shot.rs solid.rs surfaces.rs volume.rs

@@ -13,6 +13,7 @@ use pdf2sc_plugin::file::{Dimension, File};
 use pdf2sc_plugin::plate::Plate;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 /// The question in the shape that the page knows; `choices` as in make.rs.
 pub fn ask(what: &str, text: &str, sizes: &[usize], choices: &Value) -> Value {
@@ -105,8 +106,13 @@ impl AsRound {
     }
 }
 
-/// "Is this one round part?"
-pub fn round_part(file: &File, its: &Round, called: &dyn Fn(usize) -> String) -> Value {
+/// "Is this one round part?" `ends`: those of a length that the reader took as a diameter. What it has now are places on a circle.
+pub fn round_part(
+    file: &File,
+    its: &Round,
+    ends: &BTreeMap<usize, [P; 2]>,
+    called: &dyn Fn(usize) -> String,
+) -> Value {
     let mut text = "Is this one round part?".to_string();
     let names: Vec<String> = its.signs.iter().map(|i| called(*i)).collect();
     match names.as_slice() {
@@ -125,9 +131,12 @@ pub fn round_part(file: &File, its: &Round, called: &dyn Fn(usize) -> String) ->
     }
     let choices = json!([{"say": "Yes, one round part", "round": AsRound::new(file, its)}]);
     let mut out = ask("round", &text, &its.signs, &choices);
-    let sizes = its.signs.iter().filter_map(|i| file.dimensions.get(*i));
-    let ends = sizes.flat_map(|d| d.points.iter().take(2));
-    out["points"] = json!(ends.collect::<Vec<_>>());
+    let points = |i: &usize| {
+        let own = file.dimensions.get(*i).map(|d| d.points.as_slice());
+        ends.get(i).map(<[P; 2]>::as_slice).or(own)
+    };
+    let ends = its.signs.iter().filter_map(points);
+    out["points"] = json!(ends.flat_map(|p| p.iter().take(2)).collect::<Vec<_>>());
     out
 }
 

@@ -16,6 +16,7 @@ use pdf2sc_plugin::build::places::NO_SIZE;
 use pdf2sc_plugin::build::sane::why as probably;
 use pdf2sc_plugin::build::scale::on_part;
 use pdf2sc_plugin::build::true_scale::no_scale_in_two;
+use pdf2sc_plugin::build::turned_reading::Round;
 use pdf2sc_plugin::build::views::NO_PROJECTION;
 use pdf2sc_plugin::build::walls::NO_DEPTH_AT_ALL;
 use pdf2sc_plugin::file::{self, File, Kind, Refused};
@@ -68,9 +69,25 @@ struct Asked {
     round: Option<AsRound>,
     #[serde(default)]
     not_round: bool,
+    /// The lengths that the reader took as diameters because the part is drawn round there (#301), by their numbers from 0, each with
+    /// its two ends on the page of the file.
+    #[serde(default)]
+    no_sign: BTreeMap<usize, [[f64; 2]; 2]>,
 }
 
 impl Asked {
+    /// What was taken for a round part, by the builder or by the reader. Who has confirmed each diameter of the reader has said yes.
+    fn as_round(&self, file: &File, round: Option<Round>) -> Option<Round> {
+        let size = |i: &usize| file.dimensions.get(*i);
+        let is_round = |i: &usize| size(i).is_some_and(|d| d.kind == Kind::Diameter);
+        let signs: Vec<usize> = self.no_sign.keys().copied().filter(is_round).collect();
+        let is_open = signs.iter().any(|i| size(i).is_some_and(|d| !d.confirmed));
+        if round.is_none() && !is_open {
+            return None;
+        }
+        Round::and_read(round, signs)
+    }
+
     /// What the page has read on the drawing and what is in no file.
     fn seen(&self, file: &mut File) {
         file.texts.clone_from(&self.texts);
@@ -269,14 +286,17 @@ fn made(bytes: &[u8]) -> Result<Ready, Value> {
     let mut as_it_is = as_it_is.map_err(|_| json!({"state": "open"}))?;
     asked.seen(&mut as_it_is);
     let no = asked.not_despite;
-    let part = ready(as_it_is, asked.doubts, asked.against_unit, middle);
+    let doubts = asked.doubts.clone();
+    let part = ready(as_it_is.clone(), doubts, asked.against_unit, middle);
     let part = part.map_err(|why| match why.odd {
         Some(odd) if !no => line(&file, &why.about, odd),
         _ => cannot(&why.rule, why.about, why.more, &[]),
     })?;
-    match &part.round {
-        Some(its) if asked.round != Some(AsRound::new(&file, its)) => {
-            Err(round_part(&file, its, &|i| called(&file, i)))
+    match asked.as_round(&as_it_is, part.round.clone()) {
+        Some(its) if asked.round != Some(AsRound::new(&file, &its)) => {
+            // The reader puts the sign before what it takes as a diameter, and the sheet has none there.
+            let plain = |i| called(&file, i).trim_start_matches('\u{d8}').to_string();
+            Err(round_part(&file, &its, &asked.no_sign, &plain))
         }
         _ => Ok(part),
     }

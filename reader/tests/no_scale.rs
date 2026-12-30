@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::drawn::length;
+use common::drawn::{length, round};
 use common::with;
 use pdf2sc_reader::sizes::{Doubt, Size};
 
@@ -62,6 +62,19 @@ fn numbers_that_lost_their_point_and_agree_say_so() {
     // A PDF says nothing of it.
     let all = sizes(&(lost + &kept), false);
     assert!(says(&all).iter().all(|s| !s.1), "{all:?}");
+}
+
+/// A length that is read as a diameter without a sign (#301) still has the line of a length: it counts, and says so too.
+#[test]
+fn a_length_that_became_a_diameter_counts_too() {
+    let view = "100 110 60 100 re S\n[12 3 3 3] 0 d 130 100 m 130 220 l S [] 0 d\n";
+    let turned = length("30", 100.0, 240.0, 60.0) + view + &round(130.0, 60.0, 30.0);
+    let all = sizes(&(turned + &length("101", 300.0, 340.0, 100.0)), true);
+    assert_eq!(says(&all).len(), 2, "{all:?}");
+    let read = all.iter().find(|s| s.text == "\u{d8}30").unwrap();
+    let is_ours = |d: &Doubt| matches!(d, Doubt::AsDiameter(_));
+    assert!(read.doubts.iter().any(is_ours), "{read:?}");
+    assert!(says(&all).iter().all(|s| s.1), "{all:?}");
 }
 
 #[test]

@@ -38,7 +38,7 @@ The importer asks the function for the unit first (`plugin/importer/src/unit_fac
 | drawings of this repository | 95 | 79 | 4 | 12 | 0 |
 | real drawings, private | 72, 8 of them refused by the reader | 58 | 0 | 6 | 0 |
 
-The made-up sheets that the tests write show the same three kinds, and no other. So the statement is never less careful than the old way. The two kinds of difference are the two questions below, and the old way can go when they are answered.
+Of 1788 made-up sheets that the tests write, 1643 are the same, 109 have a mark only by the statement and 36 a part with a mark only by the statement; none goes the other way. So the statement is never less careful than the old way. The two kinds of difference are the two questions below, and the old way can go when they are answered.
 
 ## What the owner has to decide
 

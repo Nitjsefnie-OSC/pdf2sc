@@ -3,12 +3,13 @@
 //! asks.
 //! Provenance: port of `web/page/read-limited.js`, of this repository; what is not understood, and headings in larger letters: #73.
 
+use super::captions::{Near, values_of};
 use super::ground::Ground;
 use super::letters::tidy;
 use super::pattern::patterns;
 use super::run::Run;
 use super::statement::statement;
-use super::understood::{is_caption, is_cut, is_understood};
+use super::understood::{is_cut, is_understood};
 use super::value::plain;
 
 const NO: &str = "(?<![A-ZÄÖÜß])";
@@ -55,12 +56,14 @@ pub fn is_range(text: &str) -> bool {
     RANGE.is(text) || SIGNS.is(text) || is_span()
 }
 
-/// A text near the tolerance. `field`: another field begins; `first`: a note with its number begins.
+/// A text near the tolerance. `field`: another field begins; `first`: a note with its number begins; `taken`: it is the value of a
+/// label.
 struct Line {
     id: usize,
     text: String,
     field: bool,
     first: bool,
+    taken: bool,
 }
 
 impl Line {
@@ -70,6 +73,7 @@ impl Line {
             id,
             field: OTHER.is(&text),
             first: NUMBERED.is(&text),
+            taken: false,
             text,
         }
     }
@@ -95,16 +99,16 @@ struct Place {
 }
 
 impl Around<'_> {
-    fn says(&self, r: &Run, n: &Line, near: &[Line], at: Place) -> bool {
+    fn says(&self, r: &Run, n: &Line, at: Place) -> bool {
         !n.field
             && !ROUGH.is(&n.text)
             && (is_range(&n.text)
                 || self.values.contains(&n.id)
-                || (at.close && !self.is_size[n.id] && self.is_of_some(r, n, near, at)))
+                || (at.close && !self.is_size[n.id] && self.is_of_some(r, n, at)))
     }
 
     /// Does a text right at the value name some sizes, or something that is not understood?
-    fn is_of_some(&self, r: &Run, n: &Line, near: &[Line], at: Place) -> bool {
+    fn is_of_some(&self, r: &Run, n: &Line, at: Place) -> bool {
         let o = &self.runs[n.id];
         let times = o.size / r.size;
         let is_line = times.max(1.0 / times) < ALIKE;
@@ -116,20 +120,7 @@ impl Around<'_> {
         (is_line || (at.over && (1.0..HEADING).contains(&times)))
             && (is_part || !is_understood(&n.text))
             && !is_cut(r, o, self.ground)
-            && !self.has_caption(n, near)
-    }
-
-    /// Does the label of a field stand right before it in its row, or right above it?
-    fn has_caption(&self, n: &Line, near: &[Line]) -> bool {
-        let o = &self.runs[n.id];
-        near.iter().any(|f| {
-            let c = &self.runs[f.id];
-            let up = (c.y - o.y) / o.size;
-            let gap = (o.x0 - c.x1) / o.size;
-            let before = up.abs() < 0.5 && gap > -0.2 && gap < 10.0;
-            let above = up > 0.5 && up < 2.6 && (c.x0 - o.x0).abs() < o.size;
-            f.id != n.id && (before || above) && is_caption(&f.text)
-        })
+            && !n.taken
     }
 
     /// The text that limits the value at `i`.
@@ -144,7 +135,12 @@ impl Around<'_> {
         });
         ids.sort_by(|a, b| far(&self.runs[*a]).total_cmp(&far(&self.runs[*b])));
         ids.truncate(MOST);
-        let near: Vec<Line> = ids.iter().map(|k| Line::of(*k, &self.runs[*k])).collect();
+        let mut near: Vec<Line> = ids.iter().map(|k| Line::of(*k, &self.runs[*k])).collect();
+        let texts: Vec<Near> = near.iter().map(|n| (n.id, n.text.as_str())).collect();
+        let taken = values_of(self.runs, r, &texts);
+        for n in &mut near {
+            n.taken = taken.contains(&n.id);
+        }
         let at = |next| Place {
             next,
             close: next,
@@ -154,7 +150,7 @@ impl Around<'_> {
             let o = &self.runs[n.id];
             (o.y - r.y).abs() < 0.5 * r.size
                 && aside(o) < 15.0 * r.size
-                && self.says(r, n, &near, at(aside(o) < 4.0 * r.size))
+                && self.says(r, n, at(aside(o) < 4.0 * r.size))
         });
         if let Some(n) = beside {
             return Some(n.id);
@@ -167,16 +163,17 @@ impl Around<'_> {
     /// Line by line, up or down, as long as they follow each other closely. Another field or note right there ends them, also when
     /// what stands behind it is still near. The number of the own note stands in its first line: nothing above it counts.
     fn in_lines(&self, r: &Run, own: &Line, near: &[Line], up: bool) -> Option<usize> {
+        // In points: which of two is nearer does not depend on their letters.
         let gap = |n: &Line, a: &Line| {
-            let (n, a) = (&self.runs[n.id], &self.runs[a.id]);
-            // The room below a heading is that of its own letters.
-            let size = if up { a.size.max(n.size) } else { a.size };
-            (if up { n.y - a.y } else { a.y - n.y }) / size
+            let (n, a) = (self.runs[n.id].y, self.runs[a.id].y);
+            if up { n - a } else { a - n }
         };
         let next = |n: &Line, a: &Line, wide: f64| {
             let (o, b) = (&self.runs[n.id], &self.runs[a.id]);
-            (0.5..2.6).contains(&gap(n, a))
-                && gap(n, a) > 0.5
+            // The room below a heading is that of its own letters.
+            let size = if up { b.size.max(o.size) } else { b.size };
+            gap(n, a) > 0.5 * size
+                && gap(n, a) < 2.6 * size
                 && o.x0 < b.x1 + wide * b.size
                 && o.x1 > b.x0 - wide * b.size
         };
@@ -189,16 +186,16 @@ impl Around<'_> {
                 .map(|a| {
                     let ends = near.iter();
                     let ends = ends.filter(|n| (n.field || n.first) && next(n, a, 0.0));
-                    (*a, ends.map(|n| gap(n, a)).fold(2.6, f64::min))
+                    (*a, ends.map(|n| gap(n, a)).fold(f64::INFINITY, f64::min))
                 })
                 .collect();
             let follows = |n: &&Line| {
                 !row.iter().any(|a| a.id == n.id)
                     && !n.field
                     && (up || !n.first)
-                    && from
-                        .iter()
-                        .any(|(a, end)| next(n, a, 2.0) && gap(n, a) <= end + 0.3)
+                    && from.iter().any(|(a, end)| {
+                        next(n, a, 2.0) && gap(n, a) <= end + 0.3 * self.runs[a.id].size
+                    })
             };
             let here: Vec<&Line> = near.iter().filter(follows).collect();
             let at = Place {
@@ -206,7 +203,7 @@ impl Around<'_> {
                 close,
                 over: up,
             };
-            if let Some(n) = here.iter().find(|n| self.says(r, n, near, at)) {
+            if let Some(n) = here.iter().find(|n| self.says(r, n, at)) {
                 return Some(n.id);
             }
             close &= here.iter().all(|n| statement(&n.text).unknown == 0);

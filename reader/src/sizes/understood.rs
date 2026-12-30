@@ -3,6 +3,7 @@
 //! the drawing asks (#73): PINS, VIEW A, PART 2. No list has all such words, so this one names what is known.
 //! Provenance: original code; the orders are those of the notes in `tests/` and of `web/tests/limited.mjs`, of this repository.
 
+use super::captions::is_caption;
 use super::ground::Ground;
 use super::idle::is_idle;
 use super::pattern::patterns;
@@ -21,6 +22,10 @@ patterns! {
     /// The unit, the projection and the standard of the drawing, and how smooth its surfaces are.
     SHEET = any_case(r"^(?:UNITS?(?![A-Z])|(?:FIRST|THIRD|1ST|3RD)[ -]ANGLE|(?:GEOMETRIC )?(?:DIMENSIONING|TOLERANCING)(?![A-Z])|SURFACE (?:FINISH|ROUGHNESS|TEXTURE)(?![A-Z])|INCH(?:ES)?$|METRIC$)");
     HEAD = any_case(r"^(?:(?:GENERAL |OTHER )?NOTES?|ANMERKUNGEN|HINWEISE?|SPECIFICATIONS?|(?:DEFAULT|BLOCK) TOL(?:ERANCES?|S)?\.?) ?:?$");
+    /// Begins with a word about sizes. Only when all of it is known does it limit nothing: not DIMENSIONS OF PINS.
+    OF_SIZES = any_case(r"^(?:(?:ALL )?DIM|SIZE|(?:GENERAL )?TOL|UNLESS|ALLGEMEINTOL|FREIMA|MA(?:SS|ß)E)");
+    /// The size of the paper.
+    PAPER = any_case(r"^SIZE ?:? ?[A-F]\d?$");
     /// These are idle in a list of notes, but right below a tolerance they say what it is for.
     CAPTION = any_case(r"^(?:SECTION|VIEW|DETAIL|SCHNITT|ANSICHT|EINZELHEIT)(?![A-ZÄÖÜ])");
 }
@@ -31,18 +36,22 @@ pub fn is_understood(text: &str) -> bool {
     // MACH and BEND belong to the angles, which are asked by themselves.
     said.unknown == 0
         || said.angular
-        || is_label(text)
+        || is_field(text)
         || ORDER.is(text)
         || EDGES.is(text)
         || FINISH.is(text)
-        || SHEET.is(text)
-        || HEAD.is(text)
+        || is_heading(text)
         || (!CAPTION.is(text) && is_idle(text, true))
 }
 
-/// Is it a caption of a field, with its value somewhere beside or below it?
-pub fn is_caption(text: &str) -> bool {
-    is_label(text) && statement(text).unknown > 0
+/// A field of the title block, or a note that is usual there.
+fn is_field(text: &str) -> bool {
+    is_label(text) && (!OF_SIZES.is(text) || is_caption(text) || PAPER.is(text))
+}
+
+/// Does it say how the sheet is to be read, or begin a list?
+pub fn is_heading(text: &str) -> bool {
+    SHEET.is(text) || HEAD.is(text)
 }
 
 /// Does a line of the title block run between two texts? One that is no longer than the words is their underline.
@@ -92,6 +101,8 @@ mod tests {
             "ANGULAR: MACH ±1° BEND ±1°",
             "NOTES:",
             "ALL DIMENSIONS IN MM",
+            "SIZE",
+            "SIZE A3",
         ] {
             assert!(is_understood(text), "{text}");
         }
@@ -106,6 +117,11 @@ mod tests {
             "PLATE THICKNESS",
             "PAINTED SURFACES",
             "AFTER PLATING",
+            "DIMENSIONS OF PINS",
+            "DIMENSIONS IN VIEW A",
+            "SIZES OF FLANGES",
+            "TOLERANCES OF PINS",
+            "UNLESS ON PINS",
         ] {
             assert!(!is_understood(text), "{text}");
         }

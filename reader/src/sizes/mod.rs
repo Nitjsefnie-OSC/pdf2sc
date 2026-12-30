@@ -22,6 +22,7 @@ mod boxes;
 mod brackets;
 mod budget;
 mod callouts;
+mod captions;
 mod circled;
 mod convert;
 mod dates;

@@ -36,7 +36,8 @@ fn the_plugin_gives_what_the_page_shows() {
         let file = read(file.to_string().as_bytes()).unwrap_or_else(|e| panic!("{case}: {e:?}"));
         let got = match whole(&file.dimensions[0], &file.drawing) {
             None => Value::Null,
-            Some(Whole::None(why) | Whole::Open(why)) => json!({"none": why}),
+            Some(Whole::None(why)) => json!({"none": why}),
+            Some(Whole::Open(why)) => json!({"open": why}),
             Some(Whole::Gives { tolerance: t, .. }) => json!({"upper": t.upper, "lower": t.lower}),
         };
         let same = match (got.get("upper"), case["want"].get("upper")) {

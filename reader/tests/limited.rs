@@ -101,6 +101,9 @@ fn a_line_that_is_not_understood_limits_it() {
         "AFTER PLATING",
         "TYPE 3",
         "LEFT SIDE",
+        "DIMENSIONS OF PINS",
+        "DIMENSIONS IN VIEW A",
+        "SIZES OF FLANGES",
     ] {
         is_limited(&[(VALUE, 300.0, 200.0, 7.0), (by, 300.0, 191.0, 7.0)], by);
         let above = [(by, 300.0, 209.0, 7.0), (VALUE, 300.0, 200.0, 7.0)];
@@ -117,6 +120,45 @@ fn a_line_that_is_not_understood_limits_it() {
             (by, 300.0, 182.0, 7.0),
         ];
         is_limited(&after, by);
+    }
+}
+
+/// Which of two texts is nearer does not depend on their letters: a field in large letters behind a range does not hide it.
+#[test]
+fn a_range_before_a_larger_field_limits_it() {
+    for field in ["MATERIAL", "FINISH: ZINC", "SCALE 1:2"] {
+        let all = [
+            (field, 300.0, 222.0, 14.0),
+            ("OVER 100 MM", 300.0, 214.0, 7.0),
+            (VALUE, 300.0, 200.0, 7.0),
+        ];
+        is_limited(&all, "OVER 100 MM");
+    }
+}
+
+/// No label reaches across the line of the tolerance, and one that has its value takes no second one.
+#[test]
+fn a_note_above_it_takes_no_word_below_it() {
+    let notes = [
+        "MATERIAL: STEEL",
+        "DO NOT SCALE DRAWING",
+        "BREAK SHARP EDGES",
+    ];
+    for above in notes {
+        let word_first = [
+            (above, 300.0, 209.0, 7.0),
+            ("PINS", 300.0, 200.0, 7.0),
+            (VALUE, 300.0, 191.0, 7.0),
+        ];
+        is_limited(&word_first, "PINS");
+    }
+    for above in notes.into_iter().chain(["MATERIAL"]) {
+        let value_first = [
+            (above, 300.0, 209.0, 7.0),
+            (VALUE, 300.0, 200.0, 7.0),
+            ("PINS", 300.0, 191.0, 7.0),
+        ];
+        is_limited(&value_first, "PINS");
     }
 }
 

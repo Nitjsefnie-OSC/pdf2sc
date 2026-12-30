@@ -46,20 +46,20 @@ fn quoted(texts: &[String]) -> String {
 pub fn why(why: &NoSizes) -> Why {
     let (rule, more) = match why {
         NoSizes::Picture => (
-            "it is a scan or a photo, and only text is read here",
-            "Take the PDF that the CAD program saved, or the web page, which reads scans.".into(),
+            "the page in this PDF is a picture, not text",
+            "Take the PDF that the CAD program saved. Or save the page as a picture, best as PNG, and open that.".into(),
         ),
         NoSizes::PartPicture => (
-            "its drawing is a picture, and only text is read here",
-            "Take the PDF that the CAD program saved, or the web page, which reads such a picture.".into(),
+            "the drawing in this PDF is a picture, not text",
+            "Take the PDF that the CAD program saved. Or save the drawing as a picture, best as PNG, and open that.".into(),
         ),
         NoSizes::Alone { texts } => (
             "no number on it stands at a line of the drawing",
             format!("These have a number: {}.", quoted(texts)),
         ),
         NoSizes::Drawn => (
-            "its numbers are drawn as lines, and only text is read here",
-            "Save the PDF again so that its texts stay text, when the CAD program can do that. Or take the web page, which reads such a sheet as a picture.".into(),
+            "the numbers in this PDF are lines, not text",
+            "Save the PDF again so that its texts stay text, when the CAD program can do that. Or save the page as a picture, best as PNG, and open that.".into(),
         ),
         NoSizes::NotJoined { texts } => (
             "its numbers were read, but not what they measure",

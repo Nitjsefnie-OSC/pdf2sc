@@ -1,7 +1,8 @@
-# The reader and the importer (#166). `plugin/` is a package of its own, with its own lock file and its own release.
+# The reader, the reader for the web page (#303) and the importer (#166). `plugin/` is a package of its own, with its own lock file
+# and its own release.
 [workspace]
 resolver = "3"
-members = ["reader", "plugin/importer"]
+members = ["reader", "reader/page", "plugin/importer", "sheet"]
 exclude = ["plugin"]
 
 [workspace.package]
@@ -12,7 +13,17 @@ license = "Apache-2.0"
 repository = "https://github.com/mkinney/pdf2sc"
 publish = false
 
+# The tests read whole pictures and pages: without any optimization they take four times as long. Checks for overflow stay on.
+[profile.dev]
+opt-level = 1
+
 [profile.release]
 opt-level = "s"
 lto = true
 strip = true
+
+# The tests look at more than two thousand made-up parts (plugin/importer/src/sane): without this they take minutes.
+[profile.test.package.pdf2sc-plugin]
+opt-level = 1
+[profile.test.package.pdf2sc-importer]
+opt-level = 1

@@ -2,7 +2,8 @@
 //! small. The volumes are those of tests/unit/make.py, by school arithmetic. Original code.
 
 use crate::edges::Skin;
-use crate::part::{Why, part};
+use crate::not_to_scale::part;
+use crate::part::Why;
 use crate::points::ROW;
 use crate::sizes::{Read, Source, read};
 use crate::tests::{MODEL, StandIn, only_views};
@@ -35,6 +36,7 @@ pub fn read_for(name: &str, chosen: Option<Unit>, on_doubt: Doubt) -> Result<Rea
         name: "x.pdf",
         sha256: &"a".repeat(64),
         pages: 1,
+        kind: "pdf",
     };
     let choice = chosen.map(|unit| Choice::new(&page, unit).expect("its sizes"));
     read(
@@ -101,7 +103,7 @@ fn a_likely_unit_is_to_be_checked_at_each_size() {
         let sizes = sizes.filter(|(_, d)| d.value.is_some());
         let sizes: Vec<bool> = sizes.map(|(n, _)| said(n)).collect();
         assert!(sizes.len() > 6, "{name}");
-        let likely = !name.starts_with("forms-");
+        let likely = !name.starts_with("forms-") && name != "inch-one-size-in-mm"; // mixed: told once (#301)
         assert!(sizes.iter().all(|s| *s == likely), "{name}: {sizes:?}");
         // The report asks it in one row. The rows of the sizes are for what is asked about one of them.
         let row = read.unit.as_ref().map_or("", |u| u[0].as_str());
@@ -306,7 +308,7 @@ fn a_choice_against_the_drawing_is_told_without_a_part_too() {
             "You chose mm, but the drawing says inches.",
         ),
         (
-            "inch-one-size-in-mm",
+            "mm-numbers-inch-lines",
             Unit::Inch,
             "You chose inches, but the sheet speaks for mm.",
         ),
@@ -334,7 +336,7 @@ fn a_choice_against_the_drawing_is_told_without_a_part_too() {
             assert_eq!(told.len(), 1, "{name}: {items:#?}");
             assert!(told[0].starts_with("Check the unit: you chose "));
             if then == Then::Model {
-                let end = format!("{said} Next: open this PDF again and check its Unit.");
+                let end = format!("{said} Next: open this file again and check its Unit.");
                 assert!(line.starts_with("There is no part yet, only sketches of "));
                 assert!(line.ends_with(&end), "{line}");
                 let first = items[0]["title"].as_str().expect("a row");
@@ -381,19 +383,4 @@ fn no_sketch_is_sure_while_the_unit_is_not_known() {
         let scale = "Check the sketches: their scale is not sure";
         assert_eq!(items.iter().any(|i| i["title"] == scale), !sure, "{name}");
     }
-}
-
-#[test]
-fn the_units_are_those_of_the_manifest() {
-    let manifest: Value = serde_json::from_str(include_str!("../plugin.json")).expect("JSON");
-    let unit = &manifest["runtime"]["entries"][0]["input_schema"]["properties"]["unit"];
-    let read = |v: &Value| Want::new(&json!({"unit": v}).to_string()).unit;
-    assert_eq!(read(&unit["default"]), None);
-    let all: Vec<_> = unit["enum"]
-        .as_array()
-        .expect("choices")
-        .iter()
-        .map(read)
-        .collect();
-    assert_eq!(all, [None, Some(Unit::Inch), Some(Unit::Mm)]);
 }

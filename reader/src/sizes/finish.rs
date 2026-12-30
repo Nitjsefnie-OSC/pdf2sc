@@ -8,11 +8,14 @@ use super::assign::Got;
 use super::doubt::Doubt;
 use super::geometry::{middle, round};
 use super::ground::Ground;
+use super::guard::Unknown;
 use super::join::{Drawn, Item, Place};
 use super::leaders::{Circle, on_circle};
 use super::reading::{Reading, Sort};
 use super::scale::is_off;
+use super::sound;
 use super::times::Counts;
+use super::underline::is_underlined;
 use super::{Kind, Size};
 use crate::Page;
 use crate::shapes::{Point, distance};
@@ -102,6 +105,8 @@ pub struct Whole<'a> {
     pub sheet: &'a Sheet,
     pub per_point: Option<f64>,
     pub counts: Counts<'a>,
+    /// The texts with something beside them that nobody knows.
+    pub unknown: &'a Unknown,
 }
 
 impl Whole<'_> {
@@ -165,6 +170,9 @@ fn unproved(item: &Item, fits: Option<bool>, at_round: bool, ground: &Ground) ->
 pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(Point, f64)>) {
     let Item { run: r, main, .. } = item;
     let mut main = main.clone();
+    if got.is_some_and(|g| g.place.pair.is_some() && g.place.circle.is_none()) {
+        sound::at_line(&mut main);
+    }
     let mut kind = match main.sort {
         Sort::Radius => Kind::Radius,
         Sort::Diameter => Kind::Diameter,
@@ -208,8 +216,15 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
     if main.letter && !(at_circle && fits == Some(true)) {
         main.doubt(Doubt::LetterN);
     }
+    if !points.is_empty() && fits == Some(true) {
+        // A count or the number of a steel stands at no line that is as long as it says.
+        main.doubts
+            .retain(|d| !matches!(d, Doubt::Odd(o) if o.only_alone()));
+    }
     if points.is_empty() {
         main.doubt(Doubt::NotJoined);
+    } else if fits != Some(true) && is_underlined(r, whole.ground) {
+        main.doubt(Doubt::Underlined);
     } else if fits == Some(false) {
         main.doubt(Doubt::DoesNotFit);
     } else if let Some(sign) = unproved(item, fits, at_round, whole.ground) {
@@ -217,6 +232,8 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
     }
     if r.odd && r.frame.is_none() {
         main.doubt(Doubt::OddSign);
+    } else if whole.unknown.has(r) {
+        main.doubt(Doubt::Beside);
     }
     if !r.vague.is_empty() {
         main.doubt(Doubt::MaybeLimits(r.vague.clone()));
@@ -257,14 +274,21 @@ pub fn doubt_file(page: &Page, size: &mut Size) {
     size.doubts.extend(its);
 }
 
+/// The circle at a size, and how often the callout says that it is there.
+pub struct Round {
+    pub centre: Point,
+    pub radius: f64,
+    pub times: u32,
+}
+
 /// Are there as many circles of a size as its callouts say? `at`: the circle at each size.
-pub fn count_circles(sizes: &mut [Size], at: &[Option<(Point, f64)>], circles: &[Circle]) {
+pub fn count_circles(sizes: &mut [Size], at: &[Option<Round>], circles: &[Circle]) {
     let whole: Vec<&Circle> = circles.iter().filter(|c| c.sweep > WHOLE).collect();
     let like = |a: &Circle, b: &Circle| a.dash == b.dash && (a.radius - b.radius).abs() < LIKE;
     // The sizes with their circles, those of one size together.
     let mut groups: Vec<Vec<(usize, usize)>> = Vec::new();
     for (i, round) in at.iter().enumerate() {
-        let Some((centre, radius)) = round else {
+        let Some(Round { centre, radius, .. }) = round else {
             continue;
         };
         let own = whole
@@ -281,7 +305,9 @@ pub fn count_circles(sizes: &mut [Size], at: &[Option<(Point, f64)>], circles: &
         // Two texts at one circle speak of the same holes.
         let count_at = |own: usize| {
             let all = g.iter().filter(|x| x.1 == own);
-            all.map(|x| sizes[x.0].count as usize).max().unwrap_or(0)
+            all.filter_map(|x| Some(at[x.0].as_ref()?.times as usize))
+                .max()
+                .unwrap_or(0)
         };
         let mut owns: Vec<usize> = g.iter().map(|x| x.1).collect();
         owns.sort_unstable();

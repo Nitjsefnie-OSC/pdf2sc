@@ -10,6 +10,7 @@ pub mod advice;
 pub mod alike;
 pub mod all_through;
 pub mod angles;
+pub mod apart;
 pub mod aside;
 mod axes;
 pub mod axis_holes;
@@ -18,7 +19,10 @@ pub mod bent;
 pub mod beside;
 pub mod beyond;
 pub mod bites;
+pub mod bolt_circle;
 pub mod bridges;
+pub mod broken;
+pub mod by_kind;
 pub mod chamfer_note;
 pub mod chamfers;
 pub mod closed;
@@ -27,10 +31,13 @@ pub mod counts;
 pub mod cut;
 pub mod dashes;
 pub mod deep;
+mod detail;
 mod diagonal;
 pub mod diameters;
+pub mod divided;
 pub mod drawn_holes;
 pub mod ends;
+pub mod enlarged;
 pub mod equal;
 pub mod equal_chamfers;
 pub mod explain;
@@ -44,16 +51,21 @@ pub mod frame;
 pub mod from_lines;
 pub mod given;
 pub mod harmless;
+mod heads;
 pub mod heaps;
 pub mod in_line;
 mod in_pieces;
+mod inside;
+pub mod known;
 pub mod lack;
 mod lengths;
 pub mod letters;
 pub mod look;
+pub mod look_ask;
 mod look_bend;
 pub mod look_hidden;
 pub mod look_middle;
+mod look_mouth;
 pub mod look_odd;
 pub mod look_thread;
 pub mod lost;
@@ -63,38 +75,50 @@ mod mouths;
 pub mod net;
 mod no_drill;
 pub mod no_round;
+pub mod not_to_scale;
 pub mod num;
+pub mod of_a_size;
 mod one_plate;
 pub mod one_width;
+pub mod open_windows;
 pub mod outer;
 mod ovals;
 pub mod over;
+pub mod over_round;
 pub mod own;
 pub mod page;
 pub mod pictures;
 pub mod places;
 pub mod plan;
+mod plan_told;
 mod plate_side;
 pub mod prism;
+pub mod readings;
 pub mod reference;
 pub mod round_sizes;
 pub mod rounded;
+mod rounding;
+pub mod sane;
 pub mod scale;
 pub mod sheet;
 mod side_drill;
 pub mod side_holes;
 mod side_walls;
 pub mod sides;
+pub mod slots;
 pub mod speaks;
 pub mod steps;
+mod straight;
 pub mod strokes;
 mod sure_scale;
 pub mod thread_depth;
+pub mod thread_groups;
 pub mod thread_table;
 pub mod threads;
 pub mod tolerances;
 pub mod true_scale;
 pub mod turned;
+pub mod turned_reading;
 mod twice;
 pub mod unplaced;
 pub mod unseen;
@@ -104,6 +128,8 @@ pub mod walls;
 pub mod which_end;
 mod which_side;
 pub mod windows;
+pub mod work;
+mod zigzag;
 
 use crate::file::Kind;
 use num::Num;
@@ -176,6 +202,8 @@ pub struct Given {
     pub kind: Kind,
     /// In mm.
     pub value: f64,
+    /// It belongs to a chain that adds up only nearly: its number with its part of what lacks (rounding.rs).
+    pub shared: Option<Num>,
     /// THRU stands beside it.
     pub through: bool,
     /// A note of the sheet says it of all holes, nothing on the sheet could speak against it, and this one has no depth of its own
@@ -203,6 +231,8 @@ pub struct Given {
     pub measured: bool,
     /// Its text can be read in one way only.
     pub one_reading: bool,
+    /// It is the one of holes around the axis, or of the circle through their middles.
+    pub bolt: Option<bolt_circle::Bolt>,
 }
 
 impl Given {
@@ -212,6 +242,7 @@ impl Given {
             size,
             kind,
             value: 0.0,
+            shared: None,
             through: false,
             noted: false,
             other: None,
@@ -226,11 +257,13 @@ impl Given {
             general: false,
             measured: false,
             one_reading: true,
+            bolt: None,
         }
     }
 
     pub fn num(&self) -> Num {
-        Num::size(self.size, self.value)
+        let own = || Num::size(self.size, self.value);
+        self.shared.clone().unwrap_or_else(own)
     }
 
     /// Whether the sheet says that this hole goes through.

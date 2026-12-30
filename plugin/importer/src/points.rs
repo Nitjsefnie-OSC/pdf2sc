@@ -36,9 +36,8 @@ impl Point {
     fn cut(&self) -> Option<u8> {
         match self.code {
             "hidden" => Some(0),
-            "check" | "find" | "part" | "odd" | "guess" | "notes" | ABOUT | "unit" | "drawing" => {
-                None
-            }
+            "check" | "find" | "part" | "pages" | "odd" | "guess" | "notes" | ABOUT | "unit"
+            | "drawing" => None,
             _ => Some(1),
         }
     }

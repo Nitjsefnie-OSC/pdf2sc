@@ -3,7 +3,8 @@
 
 use crate::compare::Host;
 use crate::edges::Skin;
-use crate::part::{Built, part};
+use crate::not_to_scale::part;
+use crate::part::Built;
 use crate::sizes::{Read, Source, read};
 use crate::solid::Solid;
 use crate::tried::{AT_FIRST, Answers, BUILD, Doubt, STOP};
@@ -32,6 +33,7 @@ pub fn read_from(bytes: Vec<u8>) -> Read {
         name: "x.pdf",
         sha256: &"a".repeat(64),
         pages: 1,
+        kind: "pdf",
     };
     let sizes = page.sizes().map_err(|e| e.to_string()).expect("its sizes");
     read(&page, &sizes, &source, None, crate::tried::Doubt::Build).expect("read")
@@ -79,6 +81,19 @@ impl StandIn {
             edges: json!({"edges": edges}),
             staged: 0,
         }
+    }
+
+    /// SolidCraft with the part standing: what lies along X goes up.
+    pub fn upright(solid: &Solid) -> Self {
+        let up = |v: &Value| json!([-v[2].as_f64().expect("z"), v[1], v[0]]);
+        let mut out = Self::new(solid);
+        let its = &mut out.measured["bodies"][0]["bbox"];
+        let (low, high) = (up(&its["min"]), up(&its["max"]));
+        *its = json!({"min": [high[0], low[1], low[2]], "max": [low[0], high[1], high[2]]});
+        for edge in out.edges["edges"].as_array_mut().expect("edges") {
+            edge["mid"] = up(&edge["mid"]);
+        }
+        out
     }
 
     /// From now on it makes a part with two bodies, which is never the one of the drawing.

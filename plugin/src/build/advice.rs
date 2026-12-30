@@ -2,6 +2,7 @@
 //! Provenance: original code.
 
 use super::Stop;
+use super::apart::NEARLY;
 use super::bent::OTHER_ROUND;
 use super::chamfers::{LONG_OR_MANY, OTHER_COUNT};
 use super::cut::NOT_ONE;
@@ -13,11 +14,11 @@ use super::lost::{ONE_PLACE, TOO_SMALL};
 use super::no_round::{NO_ARC, NO_ROUND};
 use super::num::named;
 use super::page::TOO_MANY;
-use super::places::NEARLY;
 use super::round_sizes::{ONE_OF_MORE, ONLY_DASHED};
 use super::thread_depth::UNCLEAR;
+use super::thread_groups::PIECES;
 use super::threads::{COUNTS, NOT_LISTED, RANGE, WORD};
-use super::unplaced::{PIECES, WHICH_ROUND};
+use super::unplaced::WHICH_ROUND;
 use super::unseen::NO_STEP;
 use super::views::{EITHER as EITHER_VIEW, NO_LINE_UP, NO_PROJECTION, NOT_THERE, SMALL_SHAPE};
 use super::walls::NO_DEPTH_AT_ALL;
@@ -184,9 +185,6 @@ pub fn advice(rule: &str) -> &'static str {
         }
         "a word beside a hole that the builder does not know" => {
             "It knows only THRU and one fit for a hole there, such as H7. When the word changes nothing about the shape, take it out of what stands beside the number on the web page, and keep it as a note."
-        }
-        "a depth in another unit than the drawing" => {
-            "Change the note on the web page: the depth in the unit of the drawing."
         }
         "a depth that is no plain number" => {
             "Write the note on the web page with one number and DEEP, such as 9 DEEP or 1.25 DEEP."

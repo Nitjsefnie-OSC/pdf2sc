@@ -1,0 +1,20 @@
+[package]
+name = "pdf2sc-check-before"
+description = "What main does today with the same true input: its comparison of the built part with the sheet (plugin/src/build/look.rs), for the table of slice 11"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "Apache-2.0"
+repository = "https://github.com/mkinney/pdf2sc"
+publish = false
+
+# A package of its own, so that the check itself needs nothing of the plugin.
+[workspace]
+
+# The plugin without its glue to SolidCraft: the rule that is measured. pdf2sc-check: the cases, the faults and the
+# projector that stands in for SolidCraft's drawing. serde_json (MIT or Apache-2.0): the plugin takes its sheet and
+# SolidCraft's pictures in that form, and has no other door.
+[dependencies]
+pdf2sc-plugin = { path = "../../../plugin", default-features = false }
+pdf2sc-check = { path = ".." }
+serde_json = "1"

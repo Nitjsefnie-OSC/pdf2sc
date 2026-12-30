@@ -1,0 +1,209 @@
+//! What the check is given beside the part: the views with the side that each shows and its scale, the sizes at their places,
+//! and the strokes of the sheet. Places are points of 1/72 inch from the top left corner of the page, y down, as in the
+//! crate `sheet`; lengths of the part are in the unit of the sheet.
+//! Provenance: original code. The fields follow the labels of the made-up sheets (tests/sheets/README.md) and `sheet::Span`.
+
+use crate::draw::Frame;
+use crate::flat::Path;
+use crate::geo::P2;
+use crate::part::Part;
+use pdf2sc_sheet::{Area, Reading, Shows, Sort, Span};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Length,
+    Diameter,
+    Radius,
+    Depth,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Place {
+    /// Between two places of a view, measured along the dimension line `line`.
+    Between { from: P2, to: P2, line: [P2; 2] },
+    /// At a round of a view.
+    Round { middle: P2, radius: f64 },
+}
+
+/// A size at its place: slices 4, 6 and 7 together.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Size {
+    pub kind: Kind,
+    /// In the unit of the sheet. None: a letter stands there and no number.
+    pub value: Option<f64>,
+    /// One of the last digit as it is written: 0.001 for 0.375, and an eighth for 3/8.
+    pub step: f64,
+    pub count: u32,
+    /// The view that it is in, by its number.
+    pub view: usize,
+    pub place: Place,
+    /// Its line is not as long as its number says, and that is no fault: a broken view, an underlined number.
+    pub not_to_scale: bool,
+    /// As it stands on the sheet, for a sentence about it.
+    pub words: String,
+}
+
+impl Size {
+    /// A size from the seams: the reading of slice 4 at the span of slice 6, as slice 7 tied them. None for what is no
+    /// length and no round (an angle, a thread, a note), which the check does not count yet.
+    pub fn of(reading: &Reading, span: &Span) -> Option<Self> {
+        let kind = match reading.sort {
+            Sort::Length => Kind::Length,
+            Sort::Diameter => Kind::Diameter,
+            Sort::Radius => Kind::Radius,
+            Sort::Depth => Kind::Depth,
+            _ => return None,
+        };
+        let place = match span.shows {
+            // The seam has no dimension line, so the way between the two places is taken: right where they are level.
+            Shows::Length => Place::Between {
+                from: span.from,
+                to: span.to,
+                line: [span.from, span.to],
+            },
+            Shows::Round { middle, radius } => Place::Round { middle, radius },
+            Shows::Angle { .. } => return None,
+        };
+        Some(Self {
+            kind,
+            value: reading.value,
+            step: last_digit(&reading.text),
+            count: reading.count,
+            view: span.view?,
+            place,
+            not_to_scale: false,
+            words: reading.text.clone(),
+        })
+    }
+}
+
+/// One of the last digit of a number as it is written: 0.001 for 0.375, 1 for 12, and an eighth for 1 3/8. Of a text with
+/// both, the finer one.
+fn last_digit(text: &str) -> f64 {
+    let digits = |s: &str| s.chars().take_while(char::is_ascii_digit).count();
+    let places = text.rsplit_once('.').map_or(0, |(_, d)| digits(d));
+    let part = text.split_once('/').and_then(|(over, under)| {
+        let whole = over.ends_with(|c: char| c.is_ascii_digit());
+        let n = under[..digits(under)].parse::<u32>().ok()?;
+        (whole && n > 0).then(|| 1.0 / f64::from(n))
+    });
+    10f64.powi(-(places as i32)).min(part.unwrap_or(1.0))
+}
+
+/// What a view does with the part.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Cut {
+    Plain,
+    /// All that is nearer to the eye than `at` is taken away.
+    Section {
+        at: f64,
+    },
+    /// A piece of its length is left out: from `from` to `to` along the paper's right, and `room` points stand for it.
+    Broken {
+        from: f64,
+        to: f64,
+        room: f64,
+    },
+    /// A small place of another view again, larger. It adds sizes and never a shape, so it is not compared.
+    Detail,
+}
+
+/// A view: slice 5 says where it is, slice 8 its scale and, with the projection, from which side it looks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    pub area: Area,
+    pub frame: Frame,
+    /// Points of the page for one unit of the part.
+    pub scale: f64,
+    pub cut: Cut,
+}
+
+impl Look {
+    /// A place of the view (to the right, up, in units) on the page, when the corner 0, 0 of the view is at `at`.
+    pub fn put(&self, at: P2, p: P2) -> P2 {
+        let u = match self.cut {
+            Cut::Broken { from, to, room } if p[0] > from => {
+                p[0].max(to) - (to - from) + room / self.scale
+            }
+            _ => p[0],
+        };
+        [at[0] + self.scale * u, at[1] - self.scale * p[1]]
+    }
+
+    /// A path of the view on the page; in two pieces where a line runs over what a broken view leaves out.
+    pub fn paths(&self, at: P2, path: &Path) -> Vec<Path> {
+        match (*path, self.cut) {
+            (Path::Line { a, b }, Cut::Broken { from, to, .. })
+                if a[0].min(b[0]) <= from && a[0].max(b[0]) >= to =>
+            {
+                let (a, b) = if a[0] <= b[0] { (a, b) } else { (b, a) };
+                let on = |x: f64| [x, a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])];
+                vec![
+                    Path::Line {
+                        a: self.put(at, a),
+                        b: self.put(at, on(from)),
+                    },
+                    Path::Line {
+                        a: self.put(at, on(to)),
+                        b: self.put(at, b),
+                    },
+                ]
+            }
+            (Path::Line { a, b }, _) => vec![Path::Line {
+                a: self.put(at, a),
+                b: self.put(at, b),
+            }],
+            (Path::Arc { c, r, from, sweep }, _) => vec![Path::Arc {
+                c: self.put(at, c),
+                r: r * self.scale,
+                from: -from,
+                sweep: -sweep,
+            }],
+        }
+    }
+}
+
+/// One stroke of the pen. `dash`: the lengths of its dashes and gaps, empty for a full line.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stroke {
+    pub path: Path,
+    pub width: f64,
+    pub dash: Vec<f64>,
+}
+
+/// All that the check gets for one sheet.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Given {
+    pub part: Part,
+    pub sizes: Vec<Size>,
+    pub views: Vec<Look>,
+    pub strokes: Vec<Stroke>,
+}
+
+impl Given {
+    /// The values of the sizes, as the formulas of the part take them. A size without a number counts as 0.
+    pub fn values(&self) -> Vec<f64> {
+        self.sizes.iter().map(|s| s.value.unwrap_or(0.0)).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 3/8 ends in an eighth and not in a whole inch: else 1/4 and 3/4 would count as one number, rounded.
+    #[test]
+    fn the_last_digit_of_a_fraction_is_one_part_of_it() {
+        for (text, one) in [
+            ("0.375", 0.001),
+            ("40", 1.0),
+            ("3/8\" DEEP", 0.125),
+            ("2-1/2 DIA.", 0.5),
+            ("0.375 (3/8)", 0.001),
+            ("12 N/A", 1.0),
+            ("5/0", 1.0),
+        ] {
+            assert_eq!(last_digit(text), one, "{text}");
+        }
+    }
+}

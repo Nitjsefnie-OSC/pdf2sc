@@ -42,10 +42,13 @@ Untidy made-up sheets, each with its known part, are made by one command and not
 | [shots/drill-guide-100.png](shots/drill-guide-100.png), [shots/drill-guide-150.png](shots/drill-guide-150.png), [shots/drill-guide-200.png](shots/drill-guide-200.png) | the same: a drill guide block with three holes and a cross hole that one view shows as a circle | made up, drawn by [shots/make.py](shots/make.py) and painted by [shots/paint.mjs](shots/paint.mjs); no real part | Apache-2.0, as this repository |
 | [scans/clevis.png](scans/clevis.png) | a real scan: a clevis in two views, fractions with a bar, letters about 1 mm high | *Blueprint Reading and Sketching*, US Navy, NAVEDTRA 12014, May 1994, figure 3-25, page 3-9 (page 41 of [the PDF](https://archive.org/download/MManuals/UsNavyBlueprintReadingSketching1994.pdf)), painted at 300 dpi and cut out | work of the US government, in the public domain; the book says "Approved for public release; distribution is unlimited" |
 | [scans/pivot.png](scans/pivot.png) | a real scan: a base pivot, decimals, limits, tolerance frames, turned by 0.4 degrees | the same book, figure 3-28, page 3-11 (page 43 of the PDF), painted at 300 dpi and cut out | the same |
+| [made-pictures/bracket-slim-heads-3.png](made-pictures/bracket-slim-heads-3.png) | a small, soft picture of the screen: an angle bracket in three views, dimension lines nearly as heavy as the edges, short and slim arrow heads | made up, drawn by `python3 -I tests/sheets/make.py bracket slim-heads --seed 3` ([the trouble](sheets/README.md#troubles-of-pictures)) and packed again, the same pixels; no real part | Apache-2.0, as this repository |
 
 [shots/truth.json](shots/truth.json) has the box, the volume and the sizes of the three parts, by school arithmetic. [web/tests/make.mjs](../web/tests/make.mjs) drops the pictures on the page, and CI opens the saved parts in SolidCraft.
 
 [scans/truth.json](scans/truth.json) says what stands on the two scans and where, read by eye from enlarged pictures. `unclear`: that part of the size cannot be read by a person either.
+
+What stands on the made-up picture is in its test, [reader/tests/made_pictures.rs](../reader/tests/made_pictures.rs), which also makes a sheet with too many strokes out of [pictures/plate.png](pictures/plate.png).
 
 [drawings/truth.json](drawings/truth.json) says for each of the twenty what stands on it and where: kind, value, tolerance, count, and the line or circle it belongs to. The script writes it while it draws. [web/tests/reading.mjs](../web/tests/reading.mjs) counts what the page reads right, wrong, not at all and too much, and checks that the files are what the script draws.
 

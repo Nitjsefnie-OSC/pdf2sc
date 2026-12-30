@@ -13,7 +13,7 @@ use std::f64::consts::TAU;
 
 /// Two weights are of one kind of line when they differ by less than this.
 pub const ALIKE: f64 = 1.45;
-/// More lines than this are no drawing of a part, and to put them together would take minutes.
+/// More pieces of lines than this are not put together: it would take minutes.
 const MOST: usize = 6000;
 
 #[derive(Clone, Debug)]
@@ -118,6 +118,44 @@ pub struct Sight<'a> {
 pub struct Found {
     pub strokes: Vec<Stroke>,
     pub bows: Vec<Bow>,
+    /// So many short pieces were left out, as there were too many.
+    pub left: usize,
+}
+
+/// A run of points, alone or with something beside it.
+trait Run {
+    fn many(&self) -> usize;
+}
+
+impl Run for &[Point] {
+    fn many(&self) -> usize {
+        self.len()
+    }
+}
+
+impl Run for (Circle, Vec<Point>) {
+    fn many(&self) -> usize {
+        self.1.len()
+    }
+}
+
+/// Keeps the `most` longest, in their order, and says how many went.
+fn crowded<T: Run>(all: &mut Vec<T>, most: usize) -> usize {
+    if all.len() <= most {
+        return 0;
+    }
+    let mut long: Vec<usize> = all.iter().map(Run::many).collect();
+    long.sort_unstable_by(|a, b| b.cmp(a));
+    let least = long[most - 1];
+    let before = all.len();
+    let mut room = most - long.iter().take_while(|n| **n > least).count();
+    all.retain(|r| {
+        let n = r.many();
+        let stays = n > least || (n == least && room > 0);
+        room -= usize::from(n == least && room > 0);
+        stays
+    });
+    before - all.len()
 }
 
 impl Sight<'_> {
@@ -148,8 +186,8 @@ impl Sight<'_> {
         weigh(self.pic, self.paper, 0.6 * self.cap, &on)
     }
 
-    /// All lines and circles. None: far too many.
-    pub fn lines_of(&self, chains: &[Chain]) -> Option<Found> {
+    /// All lines and circles. Of far too many pieces only the longest are taken, and `left` says how many are not.
+    pub fn lines_of(&self, chains: &[Chain]) -> Found {
         let cap = self.cap;
         let least = (0.45 * cap) as usize;
         let (mut straight, mut round) = (Vec::new(), Vec::new());
@@ -167,9 +205,8 @@ impl Sight<'_> {
                 }
             }
         }
-        if straight.len() + round.len() > 3 * MOST {
-            return None;
-        }
+        // A sheet full of notes, or one with dust, has more pieces than can be put together: the longest are the drawing.
+        let left = crowded(&mut straight, MOST) + crowded(&mut round, MOST);
         let mut bows = self.rounded(round);
         let slip = self.slip();
         let lies = |p: &[Point]| {
@@ -191,9 +228,6 @@ impl Sight<'_> {
             }
         });
         let mut strokes: Vec<Stroke> = strokes.collect();
-        if strokes.len() > MOST {
-            return None;
-        }
         // A piece can come before what it touches has grown up to it, so it is done until nothing changes.
         for _ in 0..5 {
             let before = strokes.len();
@@ -208,7 +242,11 @@ impl Sight<'_> {
         for s in &mut strokes {
             s.weight = self.weigh_line(s.a, s.b).or(s.weight);
         }
-        Some(Found { strokes, bows })
+        Found {
+            strokes,
+            bows,
+            left,
+        }
     }
 
     /// Round pieces with the same middle and radius become one circle or arc.

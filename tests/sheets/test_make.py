@@ -311,6 +311,18 @@ class Sheets(unittest.TestCase):
             self.assertEqual(len(tables["hmtx"]), 4 * len(wide))
             self.assertEqual(struct.unpack(">I", tables["loca"][-4:])[0], len(tables["glyf"]))
 
+    def test_troubles_of_pictures(self):
+        """A trouble of pictures is no style of the tables, and gives a picture with the same bytes each time; its heads are slim, on heavy lines."""
+        for name, trouble in make.PICTURES.items():
+            self.assertNotIn(name, make.STYLES)
+            self.assertEqual(trouble["picture"], "screen")
+            first, second = (make.save(tempfile.mkdtemp(), "one", *make.sheet("bracket", name, 3), "words").read_bytes() for _ in range(2))
+            self.assertEqual(first, second)
+            self.assertEqual(first[:8], b"\x89PNG\r\n\x1a\n")
+        look = make.looks("slim-heads", make.Luck("bracket/slim-heads/3"))
+        self.assertGreater(look["thin"], 0.7 * look["thick"])
+        self.assertLess(look["arrow"], look["size"])
+
     def test_a_picture(self):
         """The screenshot and the scan show the same sheet, and the labels lead to the ink: at the words, and at the ends of each size."""
         for part in ("bracket", "bushing"):

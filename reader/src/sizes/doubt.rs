@@ -94,6 +94,10 @@ pub enum Doubt {
     Underlined,
     /// Some lines of the page may be hidden, and nobody knows which.
     UnsureLines,
+    /// A picture with more pieces of lines than are followed: the shortest were left out.
+    LinesLeft,
+    /// An arrow head of this size is so slim, small or blurred that only the grey of the picture shows it.
+    FaintHead,
     /// The file names a font that it does not have.
     FontMissing,
     AsNear,
@@ -196,6 +200,12 @@ impl Doubt {
             }
             Self::UnsureLines => {
                 "The file may hide some lines of this page. Look whether the drawing shows the line of this size."
+            }
+            Self::LinesLeft => {
+                "This picture has more lines than were followed, and the shortest were left out. Look whether the drawing shows the line of this size."
+            }
+            Self::FaintHead => {
+                "An arrow head of this size is hard to see in the picture. Look whether the size ends where the drawing shows it."
             }
             Self::FontMissing => {
                 "The file names letters that it does not have, so a sign can be missing here. Compare this size with the drawing."

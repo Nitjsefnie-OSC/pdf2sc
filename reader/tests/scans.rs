@@ -76,7 +76,11 @@ fn sums(dpi: f32) -> Sums {
         for note in &notes {
             assert!(note.doubts.contains(&Doubt::Picture), "{name}: {note:?}");
         }
-        for size in &sizes {
+        // A number that stands twice on a sheet is found by its value alone: what has no doubt of its own is matched first, so
+        // that of two readings of one number the doubted one is left over, and counts as wrong with a mark.
+        let mut sizes: Vec<&Size> = sizes.iter().collect();
+        sizes.sort_by_key(|s| s.doubts.len());
+        for size in sizes {
             assert!(size.doubts.contains(&Doubt::Picture), "{name}: {size:?}");
             if let Some(at) = left.iter().position(|t| is_it(size, t)) {
                 left.remove(at);
@@ -119,7 +123,7 @@ fn at_100_dpi() {
     let sums = sums(100.0);
     println!("{sums:?}");
     assert!(
-        sums.right >= 117 && sums.wrong <= 7 && sums.silent == 0,
+        sums.right >= 127 && sums.wrong <= 10 && sums.silent == 0,
         "{sums:?}"
     );
 }
@@ -129,7 +133,7 @@ fn at_150_dpi() {
     let sums = sums(150.0);
     println!("{sums:?}");
     assert!(
-        sums.right >= 136 && sums.wrong <= 6 && sums.silent == 0,
+        sums.right >= 139 && sums.wrong <= 6 && sums.silent == 0,
         "{sums:?}"
     );
 }

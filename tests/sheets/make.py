@@ -26,7 +26,7 @@ from full import full  # noqa: E402
 from paper import Paper, apart, around, pen  # noqa: E402
 from more_parts import PARTS as SINGLE  # noqa: E402
 from raster import picture  # noqa: E402
-from styles import STYLES, Luck, looks, sheet_name  # noqa: E402
+from styles import ALL, PICTURES, STYLES, Luck, looks, sheet_name  # noqa: E402
 from title import MARGIN, NOTES, Title, fields, frame, note_lines, notes  # noqa: E402
 from unfit import ASSEMBLIES, CHANGES  # noqa: E402
 
@@ -63,7 +63,7 @@ NEEDS = {"section": lambda part: part.section, "detail": small_size, "broken": b
 
 def fits(part, style):
     """Can this part have this style? A solid pin has no section, and a washer is not long. An assembly has a style of its own."""
-    return bool(PARTS[part]().items) == STYLES[style].get("assembly", False) and all(need(PARTS[part]()) for name, need in NEEDS.items() if must(STYLES[style].get(name)))
+    return bool(PARTS[part]().items) == ALL[style].get("assembly", False) and all(need(PARTS[part]()) for name, need in NEEDS.items() if must(ALL[style].get(name)))
 
 
 def must(said):
@@ -231,7 +231,7 @@ def save(out, name, s, truth, words=""):
 def main():
     ask = argparse.ArgumentParser(description="Makes one made-up test sheet, the truth of its part, and the labels of all that is on it.")
     ask.add_argument("part", nargs="?", choices=PARTS)
-    ask.add_argument("style", nargs="?", choices=STYLES)
+    ask.add_argument("style", nargs="?", choices=ALL)
     ask.add_argument("--seed", type=int, default=0, help="another number, another look of the same style")
     ask.add_argument("--out", default="target/sheets", help="the folder, by default target/sheets")
     ask.add_argument("--full", type=int, metavar="RIBS", help="in place of a part and a style: a full sheet, with so many ribs")
@@ -239,7 +239,8 @@ def main():
     ask.add_argument("--list", action="store_true", help="the parts and the styles")
     said = ask.parse_args()
     if said.list:
-        for title, some in (("Parts", {n: p().about for n, p in PARTS.items()}), ("Styles", {n: s["about"] for n, s in STYLES.items()})):
+        for title, some in (("Parts", {n: p().about for n, p in PARTS.items()}), ("Styles", {n: s["about"] for n, s in STYLES.items()}),
+                            ("Troubles of pictures", {n: s["about"] for n, s in PICTURES.items()})):
             print(f"{title}:", *(f"  {n:10} {about}" for n, about in some.items()), sep="\n")
     elif said.full:
         print(save(said.out, f"full-{said.full}-{said.left_out}-{said.seed}", *full(said.full, said.left_out, said.seed)))

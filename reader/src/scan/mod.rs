@@ -20,6 +20,7 @@ mod profile;
 mod shade;
 mod sheet;
 mod signs;
+mod slim;
 mod split;
 #[doc(hidden)]
 pub mod teach;
@@ -127,9 +128,9 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
         paper: f64::from(paper),
         cap,
     };
-    let mut found = sight.lines_of(&thin.chains()).ok_or(Refusal::TooMuch)?;
-    let mut arrows = arrows::arrows_on(&ink, &mut found.strokes, &found.bows, cap);
-    arrows.extend(arrows::arrows_on_bows(&ink, &mut found.bows, cap));
+    let mut found = sight.lines_of(&thin.chains());
+    let mut arrows = arrows::arrows_on(&sight, &mut found.strokes, &found.bows);
+    arrows.extend(arrows::arrows_on_bows(&sight, &mut found.bows));
     let slack = tidy::Slack::of(cap);
     tidy::levelled(&mut found, &slack);
     tidy::cornered(&mut found.strokes, &slack);
@@ -143,6 +144,7 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
         size: [pic.w, pic.h],
         cap,
         lines,
+        left: found.left,
         bows: found.bows,
         arrows,
         said,

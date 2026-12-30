@@ -4,8 +4,9 @@
 
 use super::fit::{dot, minus};
 use super::grey::Ink;
-use super::lines::{Bow, Stroke};
+use super::lines::{Bow, Sight, Stroke};
 use super::profile::{Profile, Ramp, profile, ramp};
+use super::slim::Weighed;
 use crate::shapes::{Point, distance};
 use std::f64::consts::TAU;
 
@@ -17,12 +18,14 @@ pub struct Arrow {
     pub long: f64,
     pub wide: f64,
     /// How thick its line is.
-    line: f64,
+    pub(super) line: f64,
     /// It ends at a line that crosses there.
-    stop: bool,
-    fit: f64,
+    pub(super) stop: bool,
+    pub(super) fit: f64,
     /// Where it stands along its line.
-    s: f64,
+    pub(super) s: f64,
+    /// Only the grey of the picture shows it (slim.rs): the ink alone does not.
+    pub weighed: bool,
 }
 
 /// The part of a heap of thicknesses that only grows, or only falls: without the edge of a line that crosses there, and without the
@@ -104,6 +107,7 @@ impl Look<'_> {
             stop: stop.is_some(),
             fit: r.fit,
             s,
+            weighed: false,
         });
     }
 
@@ -160,7 +164,8 @@ impl Look<'_> {
 }
 
 /// The arrows of one line.
-fn on_line(ink: &Ink, ends: [Point; 2], cap: f64) -> Vec<Arrow> {
+fn on_line(sight: &Sight, ends: [Point; 2]) -> Vec<Arrow> {
+    let (ink, cap) = (sight.ink, sight.cap);
     let p = profile(ink, ends, (0.3 * cap).round(), 1.65 * cap);
     let mut thin: Vec<f64> = p.out.iter().map(|v| v.abs()).collect();
     thin.retain(|v| *v > 0.0 && *v < 0.5 * cap);
@@ -203,7 +208,7 @@ fn on_line(ink: &Ink, ends: [Point; 2], cap: f64) -> Vec<Arrow> {
     look.open();
     look.found.retain(|a| a.ends(ink, cap));
     let of_open = look.found.split_off(filled);
-    let mut all = look.found;
+    let mut all = std::mem::take(&mut look.found);
     let is_new = |o: &Arrow| all.iter().all(|a| (a.s - o.s).abs() > 0.5 * cap);
     let new: Vec<Arrow> = of_open.into_iter().filter(is_new).collect();
     all.extend(new);
@@ -214,17 +219,29 @@ fn on_line(ink: &Ink, ends: [Point; 2], cap: f64) -> Vec<Arrow> {
             && (o.fit > a.fit || (o.fit == a.fit && o.s < a.s))
     };
     let best = all.iter().filter(|a| !all.iter().any(|o| better(a, o)));
-    best.cloned().collect()
+    let mut best: Vec<Arrow> = best.cloned().collect();
+    // What the ink alone does not show: slim, small and blurred heads.
+    let weighed = Weighed {
+        pic: sight.pic,
+        paper: sight.paper,
+        cap,
+        p: &p,
+        crossings: &look.crossings,
+    };
+    let slim = weighed.heads(&best);
+    best.extend(slim);
+    best
 }
 
 /// The arrows of all lines. A tip near to a circle is put on it; a line that ends short of its tip is drawn up to it.
-pub fn arrows_on(ink: &Ink, lines: &mut [Stroke], bows: &[Bow], cap: f64) -> Vec<Arrow> {
+pub fn arrows_on(sight: &Sight, lines: &mut [Stroke], bows: &[Bow]) -> Vec<Arrow> {
+    let cap = sight.cap;
     let mut out: Vec<Arrow> = Vec::new();
     for line in lines {
         if line.long() < 0.6 * cap {
             continue;
         }
-        for mut a in on_line(ink, [line.a, line.b], cap) {
+        for mut a in on_line(sight, [line.a, line.b]) {
             let off = |c: &Bow| distance(a.tip, c.circle.centre) - c.circle.radius;
             let near = bows.iter().filter(|c| off(c).abs() < 0.4 * cap && !a.stop);
             if let Some(c) = near.min_by(|p, q| off(p).abs().total_cmp(&off(q).abs())) {
@@ -254,7 +271,8 @@ pub fn arrows_on(ink: &Ink, lines: &mut [Stroke], bows: &[Bow], cap: f64) -> Vec
 }
 
 /// The arrows at the ends of arcs: the round lines of angles. Near its end an arc is as good as straight.
-pub fn arrows_on_bows(ink: &Ink, bows: &mut [Bow], cap: f64) -> Vec<Arrow> {
+pub fn arrows_on_bows(sight: &Sight, bows: &mut [Bow]) -> Vec<Arrow> {
+    let cap = sight.cap;
     let mut out = Vec::new();
     for c in bows {
         let r = c.circle.radius;
@@ -267,7 +285,7 @@ pub fn arrows_on_bows(ink: &Ink, bows: &mut [Bow], cap: f64) -> Vec<Arrow> {
             let line = [c.circle.at(end), c.circle.at(end + sign * back)];
             let long = distance(line[0], line[1]);
             let away = minus(line[0], line[1]);
-            let all = on_line(ink, line, cap).into_iter();
+            let all = on_line(sight, line).into_iter();
             let mine = all.filter(|a| a.s < 0.6 * cap && dot(a.way, away) / long > 0.9);
             let Some(mut a) = mine.max_by(|p, q| p.fit.total_cmp(&q.fit)) else {
                 continue;

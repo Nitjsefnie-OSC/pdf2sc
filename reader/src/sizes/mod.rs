@@ -34,6 +34,7 @@ mod drawn_words;
 mod dual;
 mod dual_text;
 mod ends;
+mod facts;
 mod filled;
 mod finish;
 mod frame_signs;
@@ -132,6 +133,10 @@ pub use areas::Why;
 pub use asides::{Aside, Topic};
 pub use assembly::{Sign, are_several};
 pub use doubt::{Doubt, Taken, Word};
+pub use facts::{
+    About as FactAbout, Asked, Fact, GeneralSaid, PartsSaid, Projection, ScaleSaid, SheetFacts,
+    SheetsSaid, Sure, UnitKind, UnitSaid, sheet_facts,
+};
 pub use frames::InFrame;
 pub use general::{General, Open, Question};
 pub use hole_table::{Holes, Off};

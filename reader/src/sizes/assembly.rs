@@ -10,7 +10,7 @@ use super::ground::{Ground, Round};
 use super::letters::tidy;
 use super::own::is_listed;
 use super::pairs::Pair;
-use super::pattern::patterns;
+use super::pattern::{Pattern, patterns};
 use super::run::{Run, over};
 use crate::shapes::{Point, distance};
 use std::collections::BTreeSet;
@@ -27,7 +27,17 @@ patterns! {
     HEADS = any_case(r"^(?:ITEM|POS)\b.* (?:QTY|QUANTITY|REQ'?D|MENGE|DESCRIPTION|NAME|BENENNUNG)\b");
     FIRST = new(r"^(\d{{1,3}})\.?(?= |$)");
     LISTED = any_case(r"^(?:(?:MATERIAL|MAT'?L|WERKSTOFF)[ .:]*)?(?:AS LISTED|(?:AS )?(?:SEE|PER|REFER TO|SIEHE|LAUT) (?:THE )?(?:(?:PARTS?|MATERIALS?) )?(?:LIST|BOM|B/M|BILL OF MATERIALS?|STÜCKLISTE))\.?$");
-    ASSEMBLY = any_case(r"^(?:\p{{L}}.* )?(?:SUB-?)?(?:ASSEMBLY|ASSY\.?|ZUSAMMENBAU|BAUGRUPPE)(?: (?:DRAWING|DWG\.?))?$");
+    ASSEMBLY = any_case(r"^(?:\p{{L}}.* )?(?:SUB-?)?(?:ASSEMBLY|ASSY\.?|WELDMENT|ZUSAMMENBAU|BAUGRUPPE)(?: (?:DRAWING|DWG\.?))?$");
+    /// A note about the work, and no name: DRILL AT ASSEMBLY, SEE ASSEMBLY DRAWING. Outside of a title block only a short name counts.
+    IN_NOTE = any_case(r"\b(?:AT|AFTER|BEFORE|ON|IN|DURING|WITH|TO|SEE|PER|UPON|FROM|OF|AND|PRIOR|UNTIL|WHEN|ALL|NO|NOT)\b|[\d,;:]|^(?:\S+ ){{4}}");
+    /// The head of a list of parts as a text of its own. A sheet of one part can have an empty list: it counts only beside another sign.
+    HEADING = any_case(r"^(?:(?:PARTS?|MATERIALS?) LIST|LIST OF (?:PARTS|MATERIALS?)|BILL OF MATERIALS?|BOM|B/M|STÜCKLISTE)$");
+    /// How many of a part are needed, as a text of its own below its name: 2 REQD, QTY 4.
+    NEEDED = any_case(r"^(?:\d{{1,3}} ?(?:REQ'?D|REQUIRED|OFF|PCS?|STÜCK|STK)\.?|(?:QTY|MAKE)[ .:]*\d{{1,3}})$");
+    A_NAME = new(r"^\p{{L}}[\p{{L}} .'-]{{2,40}}$");
+    /// -1 SHOWN and -2 OPPOSITE: the sheet shows one part, and the other one is its mirror.
+    SHOWN = any_case(r"^-?(\d{{1,3}}) (?:AS )?SHOWN$");
+    OPPOSITE = any_case(r"^-?(\d{{1,3}}) (?:OPP(?:OSITE)?\b\.?(?: HAND)?|MIRROR(?:ED)?(?: IMAGE)?)$");
     /// Where the part goes, not what the sheet shows. A word alone is the label of a cell.
     GOES_INTO = any_case(r"\b(?:NEXT|FINAL|USED|FOR|HIGHER|UPPER|MAIN|WHERE|REF)\b|^(?:ASSEMBLY|ASSY\.?)$");
     EXPLODED = any_case(r"^EXPLODED(?: VIEW)?$|^EXPLOSIONS(?:DARSTELLUNG|ZEICHNUNG)$");
@@ -55,6 +65,8 @@ pub enum Sign {
     Title(String),
     /// Names of parts that stand alone, as below their views. `counted`: with how often each is needed.
     Named { names: Vec<String>, counted: bool },
+    /// One part is shown, and another one is its mirror: -1 SHOWN, -2 OPPOSITE.
+    Mirrored([String; 2]),
 }
 
 impl fmt::Display for Sign {
@@ -70,6 +82,7 @@ impl fmt::Display for Sign {
                 let all: Vec<String> = names.iter().take(3).map(|n| format!("\"{n}\"")).collect();
                 write!(f, "it names {}", all.join(" and "))
             }
+            Self::Mirrored([shown, other]) => write!(f, "it says \"{shown}\" and \"{other}\""),
         }
     }
 }
@@ -77,7 +90,11 @@ impl fmt::Display for Sign {
 /// Do these signs say it for sure? Two of them do, and so do two parts by name with how many of each. One can mean something else:
 /// an inspection plan has numbers in circles too.
 pub fn are_several(signs: &[Sign]) -> bool {
-    signs.len() > 1 || matches!(signs, [Sign::Named { counted: true, .. }])
+    signs.len() > 1
+        || matches!(
+            signs,
+            [Sign::Named { counted: true, .. } | Sign::Mirrored(_)]
+        )
 }
 
 /// Does a line end at an edge, an arrow or a dot? A short line into an empty place is a part of a symbol. `own`: the line itself.
@@ -216,7 +233,42 @@ fn named(runs: &[Run], sheet: &Sheet) -> Option<Sign> {
             counted &= has_count;
         }
     }
+    if names.len() < 2 {
+        (names, counted) = (below_names(runs, &free), true);
+    }
     (names.len() > 1).then_some(Sign::Named { names, counted })
+}
+
+/// The names that have how many are needed right below them: LEFT BRACKET, 2 REQD.
+fn below_names(runs: &[Run], free: &dyn Fn(&usize) -> bool) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for count in (0..runs.len()).filter(free).map(|i| &runs[i]) {
+        if !NEEDED.is(&tidy(&count.text)) {
+            continue;
+        }
+        let above = |r: &&Run| {
+            let up = r.y - count.y;
+            r.same_way(count)
+                && up > 0.5 * count.size
+                && up < 2.5 * count.size
+                && over(r, count) > 0.0
+        };
+        let name = runs.iter().filter(above).map(|r| tidy(&r.text));
+        let name = name.into_iter().find(|t| A_NAME.is(t) && !NEEDED.is(t));
+        names.extend(name.filter(|n| !names.contains(n)));
+    }
+    names
+}
+
+/// -1 SHOWN and -2 OPPOSITE, with two different numbers.
+fn mirrored(runs: &[Run]) -> Option<Sign> {
+    let found = |is: &Pattern| {
+        let all = runs.iter().map(|r| tidy(&r.text));
+        all.into_iter()
+            .find_map(|t| Some((is.find(&t)?.group(1)?, t)))
+    };
+    let ((a, shown), (b, other)) = (found(&SHOWN)?, found(&OPPOSITE)?);
+    (a != b).then_some(Sign::Mirrored([shown, other]))
 }
 
 /// Each kind of sign once.
@@ -242,10 +294,18 @@ pub fn signs_of(runs: &[Run], sheet: &Sheet, ground: &Ground, pairs: &[Pair]) ->
     };
     out.extend(text(&|_, t| LISTED.is(t)).map(Sign::Listed));
     let title = text(&|i, t| {
-        let in_title = sheet.others[i] == Some(Why::Title);
-        EXPLODED.is(t) || in_title && ASSEMBLY.is(t) && !GOES_INTO.is(t)
+        let why = sheet.others[i];
+        // In a title block, or a short name alone: PUMP ASSEMBLY, WELDMENT.
+        let is_name = why == Some(Why::Title)
+            || (!matches!(why, Some(Why::Table | Why::Zone)) && !IN_NOTE.is(t));
+        EXPLODED.is(t) || is_name && ASSEMBLY.is(t) && !GOES_INTO.is(t)
     });
     out.extend(title.map(Sign::Title));
     out.extend(named(runs, sheet));
+    out.extend(mirrored(runs));
+    let has_list = |s: &Sign| matches!(s, Sign::List(_) | Sign::Listed(_));
+    if !out.is_empty() && !out.iter().any(has_list) {
+        out.extend(text(&|_, t| HEADING.is(t)).map(Sign::Listed));
+    }
     out
 }

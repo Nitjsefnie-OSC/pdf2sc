@@ -2,9 +2,9 @@
 //! Provenance: port of `lengthsSay`, `off` and `weigh` in `web/page/read.js`, of this repository.
 
 use super::Unit;
+use super::areas::Sheet;
 use super::assign::Done;
 use super::join::{Drawn, Item};
-use super::said::Said;
 
 /// Of a length: a CAD program draws exactly.
 const TIGHT: f64 = 0.006;
@@ -94,6 +94,8 @@ pub struct Scale {
     /// The same as numbers: so much on the paper for so much of the part.
     pub ratio: Option<[f64; 2]>,
     pub unsure: Vec<String>,
+    /// The scales that stand at a single view, as they are written. None of them is that of the sheet.
+    pub views: Vec<String>,
     /// How many sizes fit the scale of the lengths, and how many have a line.
     pub fit: usize,
     pub of: usize,
@@ -101,12 +103,9 @@ pub struct Scale {
     pub not: Vec<String>,
 }
 
-pub fn weigh(
-    said: Option<&Said>,
-    unsure: Vec<String>,
-    unit: Option<Unit>,
-    lines: Option<&Lines>,
-) -> Scale {
+/// `sheet`: what its words say about the scale.
+pub fn weigh(sheet: &Sheet, unit: Option<Unit>, lines: Option<&Lines>) -> Scale {
+    let said = sheet.scale.as_ref();
     let by = |u: Unit| {
         let inch = if u == Unit::Inch { 1.0 } else { 25.4 };
         inch / 72.0 * said.map_or(1.0, |s| s.to / s.of)
@@ -131,7 +130,8 @@ pub fn weigh(
         per_words: said.and(found).map(by),
         said: said.map(|s| s.text.clone()),
         ratio: said.map(|s| [s.of, s.to]),
-        unsure,
+        unsure: sheet.unsure.clone(),
+        views: sheet.views.iter().map(|v| v.text.clone()).collect(),
         fit: lines.map_or(0, |l| l.fit),
         of: lines.map_or(0, |l| l.of),
         not: lines.map_or_else(Vec::new, |l| l.not.clone()),

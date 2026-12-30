@@ -245,15 +245,10 @@ pub fn read_as(
     let Placed { mut items, mut got } = place(items, &done, &head, &mut sheet);
     // The lines say a scale: then each size is compared with it below (finish.rs).
     let times = per_point.is_none().then(|| {
-        let by_words = weigh(sheet.scale.as_ref(), Vec::new(), unit, None).per_words;
+        let by_words = weigh(&sheet, unit, None).per_words;
         rings::share(&mut items, &mut got, &drawn, by_words)
     });
-    let scale = weigh(
-        sheet.scale.as_ref(),
-        sheet.unsure.clone(),
-        unit,
-        lines.as_ref(),
-    );
+    let scale = weigh(&sheet, unit, lines.as_ref());
     if let Some(own) = of_sheet_unit {
         let before = kinds::Before {
             unit: own,

@@ -1,0 +1,151 @@
+//! The unit of a sheet as a fact: named in words, said by the sizes themselves, one of two units at each size, or only likely by
+//! signs. A unit that no word names is never more than marked; a sheet that says nothing at all is taken in mm, marked.
+//! Provenance: original code (#311). The rules: docs/decisions/187-unit-from-the-sheet.md, 201-ends-and-units.md,
+//! 301-unit-kinds.md and 311-sheet-facts.md; docs/standards/RULES.md, rules 46 to 49.
+
+use super::{Fact, Sure, UnitKind, UnitSaid};
+use crate::Page;
+use crate::sizes::letters::{tidy, upper};
+use crate::sizes::unit::units_of;
+use crate::sizes::unit_signs::{UnitSigns, lean};
+use crate::sizes::{By, Says, SheetKind, Sizes, Unit};
+
+/// Texts in a list of witnesses.
+const SHOWN: usize = 6;
+
+fn kind_of(unit: Unit, sizes: &Sizes) -> UnitKind {
+    let marks = sizes.marks;
+    match sizes.kinds.kind {
+        Some(SheetKind::Both) => UnitKind::Both,
+        Some(SheetKind::Mixed) => UnitKind::Mixed,
+        _ if sizes.both.is_some() => UnitKind::Both,
+        _ if marks.mm > 0 && marks.inch > 0 => UnitKind::Mixed,
+        _ if unit == Unit::Mm => UnitKind::Mm,
+        _ => UnitKind::Inch,
+    }
+}
+
+/// The texts whose words name a unit of the sheet.
+fn words(sizes: &Sizes) -> Vec<String> {
+    let names = |text: &str| !units_of(&[upper(&tidy(text))]).is_empty();
+    let all = sizes.left.iter().filter(|l| names(&l.text));
+    all.map(|l| l.text.clone()).take(SHOWN).collect()
+}
+
+/// The sizes that name their own unit.
+fn witnesses(sizes: &Sizes) -> Vec<String> {
+    let all = sizes.kinds.witnesses.iter().take(SHOWN);
+    all.map(|w| w.text.clone()).collect()
+}
+
+fn named(unit: Unit, sizes: &Sizes) -> Fact<UnitSaid> {
+    let kind = kind_of(unit, sizes);
+    let value = Some(UnitSaid { unit, kind });
+    let said = words(sizes);
+    let marked = |by: Vec<String>, why: String| Fact::new(value, Sure::Marked, by, why);
+    if let Some(both) = &sizes.both {
+        let pair = [both.mm.clone(), both.inch.clone()];
+        let against: Vec<String> = both.against.iter().map(ToString::to_string).collect();
+        let but = match against.is_empty() {
+            true => String::new(),
+            false => format!("; against it: {}", against.join(", ")),
+        };
+        let why = format!(
+            "sizes stand in both units, {unit} taken by {}{but}",
+            both.by
+        );
+        return marked([said, pair.to_vec()].concat(), why);
+    }
+    if sizes.kinds.is_open {
+        let why = "some lines fit their numbers only in the other unit";
+        return marked(said, why.into());
+    }
+    let both_marks = sizes.marks.mm > 0 && sizes.marks.inch > 0;
+    match sizes.by {
+        Some(By::Words) => Fact::new(value, Sure::Sure, said, "named in words"),
+        _ if kind == UnitKind::Both => marked(
+            witnesses(sizes),
+            format!("each size has both units and no word names the first: {unit} by the numbers"),
+        ),
+        _ if both_marks => marked(
+            witnesses(sizes),
+            format!("the sizes name both units and no word names one: {unit} is that of most"),
+        ),
+        _ => Fact::new(
+            value,
+            Sure::Sure,
+            witnesses(sizes),
+            "the sizes name their unit themselves",
+        ),
+    }
+}
+
+/// No word and no size names it: what the signs say, and mm when they say nothing.
+fn by_signs(page: &Page, sizes: &Sizes) -> Fact<UnitSaid> {
+    let signs = page.unit_signs(sizes);
+    let taken = |unit: Unit, by: Vec<String>, why: &str| {
+        let kind = kind_of(unit, sizes);
+        Fact::new(Some(UnitSaid { unit, kind }), Sure::Marked, by, why)
+    };
+    match signs.says() {
+        Says::Likely(unit) => taken(unit, signs.of(unit).to_vec(), "likely by its signs"),
+        Says::Written(unit) => taken(
+            unit,
+            signs.of(unit).to_vec(),
+            "a guess by the way its numbers are written",
+        ),
+        Says::Differ | Says::TooFew => few(sizes, &signs),
+    }
+}
+
+/// Too few signs, or signs for both units. A thread or a drill of the other unit proves nothing (RULES 48): it counts only
+/// when nothing else on the sheet speaks for a unit.
+fn few(sizes: &Sizes, signs: &UnitSigns) -> Fact<UnitSaid> {
+    let taken = |unit: Unit, by: Vec<String>, why: &str| {
+        let kind = kind_of(unit, sizes);
+        Fact::new(Some(UnitSaid { unit, kind }), Sure::Marked, by, why)
+    };
+    let differ = |by: Vec<String>| {
+        let why = "its signs for mm and for inches do not agree";
+        Fact::new(None, Sure::Asked, by, why)
+    };
+    let (mm, inch) = (signs.made(Unit::Mm), signs.made(Unit::Inch));
+    let bought = [signs.of(Unit::Mm).to_vec(), signs.of(Unit::Inch).to_vec()];
+    match (mm.is_empty(), inch.is_empty(), lean(sizes)) {
+        (false, false, _) => differ([mm, inch].concat()),
+        (false, true, _) => taken(Unit::Mm, mm, "few signs, and all for mm"),
+        (true, false, _) => taken(Unit::Inch, inch, "few signs, and all for inches"),
+        (true, true, Some(unit)) => taken(
+            unit,
+            Vec::new(),
+            "only by the way single numbers are written",
+        ),
+        (true, true, None) => match bought {
+            [mm, inch] if !mm.is_empty() && !inch.is_empty() => differ([mm, inch].concat()),
+            [mm, _] if !mm.is_empty() => taken(Unit::Mm, mm, "only a thread speaks for a unit"),
+            [_, inch] if !inch.is_empty() => taken(
+                Unit::Inch,
+                inch,
+                "only a thread or a drill speaks for a unit",
+            ),
+            _ => taken(Unit::Mm, Vec::new(), "nothing says the unit: mm"),
+        },
+    }
+}
+
+pub fn unit(page: &Page, sizes: &Sizes) -> Fact<UnitSaid> {
+    if let Some(foreign) = sizes.foreign {
+        let why = format!("it is in {foreign}, and only mm and inches are read");
+        return Fact::new(None, Sure::Asked, words(sizes), why);
+    }
+    match sizes.unit {
+        Some(unit) => named(unit, sizes),
+        None if sizes.units.len() > 1 => Fact::new(
+            None,
+            Sure::Asked,
+            [words(sizes), witnesses(sizes)].concat(),
+            "it names more than one unit",
+        ),
+        None => by_signs(page, sizes),
+    }
+}

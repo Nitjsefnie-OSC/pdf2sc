@@ -23,13 +23,6 @@ marked | counts.txt | Ø8 // behind 3 HOLES EQ SP
 marked | counts.txt | Ø.250 // behind (4) HOLES
 marked | counts.txt | Ø.250 // behind (4)
 
-== The name of an assembly is no sign of several parts
-why: PUMP ASSEMBLY, BRACKET ASSEMBLY and PARTS LIST are not seen here; one sign is left, which is not enough to be sure.
-repair: assembly.rs (signs_of): it takes the title only from a title block, which needs drawn lines; a text alone that ends in ASSEMBLY is a sign too.
-marked | sheets-parts.txt | PUMP ASSEMBLY ¦ SEE PARTS LIST
-marked | sheets-parts.txt | BRACKET ASSEMBLY ¦ AS LISTED
-marked | sheets-parts.txt | EXPLODED VIEW ¦ PARTS LIST
-
 == A thickness is only a number among words
 why: The reader has no thickness. 1/4 THK gives a length that is a size only at a line, and then with a mark.
 repair: no function in the reader today (docs/sheet-facts.md): words.rs would name the word, and `Sizes` would hand the thickness on.
@@ -46,3 +39,8 @@ marked | thickness.txt | BLECHDICKE 1,5
 why: 8 x 200 x 450 is read as 8 times 200.
 repair: times.rs: three numbers with two crosses are no count.
 marked | thickness.txt | 8 x 200 x 450
+
+== Zeros at the end of a number, and nothing else
+why: 4.00, 2.50 and 1.75 are no sign for a unit (docs/decisions/187-unit-from-the-sheet.md: "4.00 says nothing"), so the sheet is unclear and is taken in mm, marked. The row wants inches by RULES 47.
+repair: none without a decision: a program writes mm with two decimals too. The mark is there; whether such zeros lean to inches is for the owner (docs/decisions/311-sheet-facts.md).
+marked | unit-signs.txt | 4.00 ¦ 2.50 ¦ 1.75

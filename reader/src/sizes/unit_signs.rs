@@ -34,6 +34,8 @@ patterns! {
     /// In the middle of a note only a thread with all of its name is one: 1/4-20 UNC and M6X1.
     INCH_IN_NOTE = new(r"(?:^|[ X×(])(?:#\d+|\d+/\d+|\d+) ?- ?\d+ ?(?:UN[CFS]?|UNEF|N[CF])\b");
     MM_IN_NOTE = new(r"(?:^|[ X×(])M\d+ ?[X×] ?\d");
+    /// 0.7: a length below one with its zero is the mm way (RULES 47).
+    ZERO = new(r"^0\.\d+$");
     /// A drill with a number or a letter for its name.
     INCH_DRILL = new(r"(?:^|[ (])(?:(?:#|NO\.? ?)\d{{1,2}}|(?:LETTER|LTR\.?) [A-Z]) DRILL\b");
 }
@@ -45,6 +47,8 @@ struct Side {
     signs: Vec<String>,
     /// How many kinds of signs that is. A weak sign is none, and a text that is a sign already is not another one.
     kinds: usize,
+    /// Which of the signs is a thread or a drill: such a thing is bought, and can be of the other unit than the sheet.
+    bought: Vec<usize>,
 }
 
 /// What speaks for one unit and what for the other.
@@ -133,6 +137,13 @@ impl UnitSigns {
 
     pub fn of(&self, unit: Unit) -> &[String] {
         &self.side(unit).signs
+    }
+
+    /// The same without threads and drills: a thread of the other unit proves nothing about a sheet.
+    pub fn made(&self, unit: Unit) -> Vec<String> {
+        let side = self.side(unit);
+        let own = (0..side.signs.len()).filter(|i| !side.bought.contains(i));
+        own.map(|i| side.signs[i].clone()).collect()
     }
 
     /// The same, but nothing when all of them are weak: a person who chose the other unit is not warned for these.
@@ -236,6 +247,19 @@ impl UnitSigns {
     }
 }
 
+/// Too few signs: the way in which single numbers are written, when none is written the other way. Never more than a mark.
+pub fn lean(sizes: &Sizes) -> Option<Unit> {
+    let plain = sizes.sizes.iter().filter(|s| s.kind != Kind::Angle);
+    let texts = plain.filter(|s| s.value.is_some());
+    let texts: Vec<String> = texts.map(|s| SIGN.without(&tidy(&s.text))).collect();
+    let count = |all: &[&Pattern]| all.iter().map(|p| found(&texts, p).len()).sum::<usize>();
+    match (count(&[&COMMA, &WHOLE, &ZERO]), count(&[&INCH_ONLY])) {
+        (0, 1..) => Some(Unit::Inch),
+        (1.., 0) => Some(Unit::Mm),
+        _ => None,
+    }
+}
+
 impl Page {
     /// For a drawing that does not name one unit. `sizes`: as they are read when nobody has chosen a unit. A choice hides signs.
     pub fn unit_signs(&self, sizes: &Sizes) -> UnitSigns {
@@ -264,6 +288,11 @@ impl Page {
             if !all.is_empty() {
                 let is_kind = is_new(&all, &limits, &numbers);
                 out.add(unit, format!("{what} {}", shown(&all)), is_kind);
+                let side = match unit {
+                    Unit::Mm => &mut out.mm,
+                    Unit::Inch => &mut out.inch,
+                };
+                side.bought.push(side.signs.len() - 1);
             }
         }
         out.scale(sizes);

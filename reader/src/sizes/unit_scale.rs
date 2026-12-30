@@ -85,6 +85,7 @@ mod tests {
             per_words: None,
             said: None,
             unsure: Vec::new(),
+            views: Vec::new(),
             fit,
             of,
             ratio: None,

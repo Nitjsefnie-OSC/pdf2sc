@@ -18,6 +18,9 @@ patterns! {
     /// The second unit of a sheet that has both does not name it: INCHES [MM], or what is said of the sizes in brackets.
     SECOND = new(r"(\b{FIRST}\)?(?: AND| OR)? ?)[\[(]{NAME}[\])]");
     IN_BRACKETS = new(r"\bIN (?:BRACKETS|PARENTHES[EI]S)\b|\bBRACKETED\b|\[ ?\]|\( ?\)");
+    /// The word of a title block for the system of units, alone or in its field: METRIC is mm, and HYBRID says that both
+    /// units are there (NASA X-673-64-1F:1994 fig. 2b, p.6). METRIC THREAD names no unit of the sheet.
+    SYSTEM = new(r"^(?:(?:UNITS?|DIMENSIONS?|DIMS?|SYSTEM)[ :=]*|(?:THIS )?(?:DRAWING|DWG|SHEET) IS )?(METRIC|HYBRID)(?: UNITS?| SYSTEM| DRAWING)?$");
     /// Where another saying begins, also behind a dash or in brackets of its own.
     PART = new(r"[,;]|\. | [-—] |\b(?:AND|WITH|UNLESS|EXCEPT)\b|\((?=[A-Z]+ )|(?<= [A-Z]{{1,20}})\)");
 }
@@ -119,8 +122,16 @@ fn first(text: &str) -> String {
 /// The units that the words of a drawing name: none, one, or both. `texts`: in capital letters.
 pub fn units_of(texts: &[String]) -> Vec<Unit> {
     let texts: Vec<String> = texts.iter().map(|t| first(t)).collect();
-    let mm = says(&texts, &MM) || has(&texts, &["MILLIMETERS", "MILLIMETRES"]);
-    let inch = says(&texts, &INCH) || has(&texts, &["INCHES"]) || texts.iter().any(|t| IN.is(t));
+    let system = |word: &str| {
+        let found = texts.iter().filter_map(|t| SYSTEM.find(t.trim()));
+        found
+            .into_iter()
+            .any(|f| f.group(1).as_deref() == Some(word))
+    };
+    let (metric, hybrid) = (system("METRIC"), system("HYBRID"));
+    let mm = says(&texts, &MM) || has(&texts, &["MILLIMETERS", "MILLIMETRES"]) || metric || hybrid;
+    let inch =
+        says(&texts, &INCH) || has(&texts, &["INCHES"]) || texts.iter().any(|t| IN.is(t)) || hybrid;
     let both = [(mm, Unit::Mm), (inch, Unit::Inch)];
     both.into_iter().filter(|b| b.0).map(|b| b.1).collect()
 }
@@ -290,6 +301,16 @@ mod tests {
             assert_eq!(named(text), [Unit::Mm], "{text}");
         }
         assert_eq!(named("Einheiten: inch"), [Unit::Inch]);
+    }
+
+    #[test]
+    fn the_word_for_the_system_of_units_names_it() {
+        assert_eq!(named("METRIC"), [Unit::Mm]);
+        assert_eq!(named("UNITS: METRIC"), [Unit::Mm]);
+        assert_eq!(named("HYBRID"), [Unit::Mm, Unit::Inch]);
+        for text in ["ISO METRIC THREAD M9", "METRIC COARSE", "HYBRID BEARING"] {
+            assert_eq!(named(text), [], "{text}");
+        }
     }
 
     /// An office, a number of pieces, one size: the unit of something else.

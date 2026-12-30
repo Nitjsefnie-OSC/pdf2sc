@@ -6,6 +6,7 @@
 use crate::mixed;
 use crate::part::Why;
 use crate::tried::Doubt;
+use crate::unit_facts;
 use pdf2sc_plugin::measure::tidy;
 use pdf2sc_reader::sizes::{Both, By, MainSign as Sign, Says, Sizes, Unit, UnitSigns};
 use pdf2sc_reader::{Page, Refusal};
@@ -248,7 +249,8 @@ impl Choice {
     }
 }
 
-/// `on_doubt`: what the person wants when something is missing.
+/// `on_doubt`: what the person wants when something is missing. The person has the last word; else the statements of the sheet
+/// say the unit (unit_facts.rs), and where they come to something else than this program did before, the old way stays.
 pub fn taken(
     page: &Page,
     sizes: &Sizes,
@@ -264,6 +266,25 @@ pub fn taken(
         let mut taken = choice.taken();
         taken.told = mixed::with(taken.told, &sizes.kinds, taken.unit);
         return Ok(taken);
+    }
+    let old = old_way(page, sizes, on_doubt);
+    let fact = unit_facts::agreed(page, sizes, &old);
+    match (old, fact.and_then(|f| f.value)) {
+        // The sentences of the report are those of the old way: the two say the same.
+        (Ok(taken), Some(said)) => Ok(Taken {
+            unit: said.unit,
+            ..taken
+        }),
+        (old, _) => old,
+    }
+}
+
+/// How the unit was decided before the statements of the sheet were one function.
+pub fn old_way(page: &Page, sizes: &Sizes, on_doubt: Doubt) -> Result<Taken, Why> {
+    if let Some(unit) = sizes.foreign {
+        return Err(Why::new(format!(
+            "it is in {unit}, and only mm and inches are read"
+        )));
     }
     if let Some(unit) = sizes.unit {
         let both = sizes.both.as_ref().map(|b| guessed_row(b, unit));

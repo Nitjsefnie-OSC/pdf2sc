@@ -256,7 +256,9 @@ fn scale(row: &Row, seen: &Seen) -> Option<Outcome> {
         let (of, to) = s.split_once(':')?;
         Some(of.parse::<f64>().ok()? / to.parse::<f64>().ok()?)
     };
-    let said = scale.said.as_ref().and_then(ratio);
+    // The scale at the name of a view is a scale that the text says, though not that of the sheet.
+    let said = scale.said.as_ref().or(scale.views.first());
+    let said = said.and_then(ratio);
     if row.what != "scale" {
         return said.map(|_| Outcome::Unmarked);
     }

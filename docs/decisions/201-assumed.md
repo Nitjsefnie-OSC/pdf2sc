@@ -55,7 +55,7 @@ The scale of another view, or the one in the title block, proves nothing here: a
 
 ## The number that is taken
 
-- What was measured can be off by the same 0.2 points, in mm of the part. When that is more than 0.25 mm, nothing is measured: one whole mm could not be told from the next.
+- What was measured can be off by the same 0.2 points, in mm of the part. When that is more than 0.25 mm, nothing is measured: one whole mm could not be told from the next. On a sheet that is looked at larger for its small sides ([#78](78-nothing-left-out.md)) both limits count on the larger sheet, so they are up to 32 times finer; this is done only for a file whose lines meet to 0.004 points.
 - A neat number is taken when it lies within that error: a whole or half mm; in inches a fraction down to 1/64, or a tenth or a half tenth. The step has to be four times the error or more, or almost every length would be near a neat number. When a fraction and a decimal are both possible, neither is taken.
 - Else the number has only the places that the lines can tell.
 - It gets no general tolerance: that one is for the sizes of the drawing.

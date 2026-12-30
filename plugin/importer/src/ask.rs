@@ -111,7 +111,11 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::FaintHead => "does it end where the drawing shows it?",
         Doubt::NoScale => "the lines of this picture agree on no scale. Is the number right?",
         Doubt::FontMissing => "is a sign missing before it?",
-        Doubt::AsNear | Doubt::OnlyFits => "which of two lines does it belong to?",
+        Doubt::AsNear | Doubt::OnlyFits | Doubt::Swapped(_) => {
+            "which of two lines does it belong to?"
+        }
+        Doubt::OtherScale(_) => "does it belong to this line?",
+        Doubt::Narrow => "its line is too short to confirm it. Is the number right?",
         Doubt::Pushed => "another number stands at its line too",
         Doubt::OtherCircle => "which of two circles does it mean?",
         Doubt::WhichUnit | Doubt::DepthUnit => "is it in mm or in inches?",
@@ -121,7 +125,7 @@ fn ask(doubt: &Doubt) -> String {
         Doubt::Frame => "the tolerance frame at it is not read",
         Doubt::MoreComments => "a comment in the PDF may change it",
         Doubt::Hidden(_) => "does the drawing show it?",
-        Doubt::TwoHeights(_) => "is it one text or two?",
+        Doubt::TwoHeights(_) | Doubt::Glued(..) => "is it one text or two?",
         Doubt::MoreTolerances(_) => "which tolerance does it have?",
         Doubt::Word(w) => word(*w),
         Doubt::Odd(odd) => odd.asks(),

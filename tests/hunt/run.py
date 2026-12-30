@@ -74,9 +74,10 @@ def is_same(bodies, holes, truth):
     return found == sorted(([float(n) for n in at], wide) for at, wide in truth["holes"])
 
 
-def one(host, path, truth):
-    """(its state, what came out, line by line)"""
-    replies, error = host.run(("file.import", {"path": str(path)}), MEASURE, HOLES, LIST, ("component.list", {}))
+def one(host, path, truth, **options):
+    """(its state, what came out, line by line). `options`: what is chosen in the form."""
+    asked = {"path": str(path), **({"options": options} if options else {})}
+    replies, error = host.run(("file.import", asked), MEASURE, HOLES, LIST, ("component.list", {}))
     if error is not None or len(replies) < 5:
         return "error", [f"{error} {replies}"]
     reply, measured, holes, listed, tree = replies

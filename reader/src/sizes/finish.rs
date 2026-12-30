@@ -11,6 +11,7 @@ use super::ground::Ground;
 use super::guard::Unknown;
 use super::join::{Drawn, Item, Place};
 use super::leaders::{Circle, on_circle};
+use super::pairs::APART;
 use super::reading::{Reading, Sort};
 use super::scale::is_off;
 use super::sound;
@@ -166,6 +167,22 @@ fn unproved(item: &Item, fits: Option<bool>, at_round: bool, ground: &Ground) ->
     sign.filter(|_| fits != Some(true))
 }
 
+/// Is the place so short that the reader lets nearly each small number pass there?
+fn is_narrow(place: &Place, drawn: &Drawn) -> bool {
+    let its = place.pair.filter(|_| place.circle.is_none());
+    its.is_some_and(|p| drawn.pairs[p].long < APART)
+}
+
+/// Is this number put together from one that has decimals already, and a second one? Then the second can be another size, whose
+/// text touches it (#78): so few digits more do not show in the length of its line.
+fn is_glued(first: &str, second: &str, whole: &str) -> bool {
+    let has_decimals = first
+        .split_once(['.', ','])
+        .is_some_and(|(_, d)| !d.is_empty() && d.chars().all(|c| c.is_ascii_digit()));
+    let is_number = !second.is_empty() && second.chars().all(|c| c.is_ascii_digit());
+    has_decimals && is_number && whole.ends_with(&format!("{first}{second}"))
+}
+
 /// The size of an item, and the circle that it stands at.
 pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(Point, f64)>) {
     let Item { run: r, main, .. } = item;
@@ -227,6 +244,8 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
         main.doubt(Doubt::Underlined);
     } else if fits == Some(false) {
         main.doubt(Doubt::DoesNotFit);
+    } else if got.is_some_and(|g| is_narrow(&g.place, whole.drawn)) {
+        main.doubt(Doubt::Narrow);
     } else if let Some(sign) = unproved(item, fits, at_round, whole.ground) {
         main.doubt(Doubt::ByShape(sign));
     }
@@ -234,6 +253,12 @@ pub fn finish(item: &Item, got: Option<&Got>, whole: &Whole) -> (Size, Option<(P
         main.doubt(Doubt::OddSign);
     } else if whole.unknown.has(r) {
         main.doubt(Doubt::Beside);
+    }
+    if let [a, b] = r.pieces.as_slice()
+        && is_glued(&a.text, &b.text, &main.text)
+    {
+        main.others.push(a.text.clone());
+        main.doubt(Doubt::Glued(a.text.clone(), b.text.clone()));
     }
     if !r.vague.is_empty() {
         main.doubt(Doubt::MaybeLimits(r.vague.clone()));

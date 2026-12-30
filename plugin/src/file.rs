@@ -118,6 +118,9 @@ pub struct Drawing {
     pub _kind: DrawingKind,
     pub page: Page,
     pub turn: f64,
+    /// So many times as large as the sheet all places are, when it is looked at larger (build/small_sides.rs). Never in a file.
+    #[serde(skip)]
+    pub larger: Option<f64>,
     #[serde(deserialize_with = "given")]
     pub unit: Option<Unit>,
     /// None in a file from before it was added.

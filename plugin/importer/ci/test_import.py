@@ -339,8 +339,8 @@ def sample(host, name, why, plates):
         full_sheet(host, name)
     elif name == PIN:
         the_step_pin(host)
-    elif name.startswith("plain/"):
-        return  # test_plain.py compares each with its part
+    elif name.startswith("plain/") or why is None and name.startswith("bars/"):
+        return  # test_plain.py and tests/bars/run.py compare each with its part
     elif why is None:
         assert name == SHOP or name in BY_EDGES, f"{name}: its volume is not known here"
         path = ROOT / "tests" / name

@@ -4,6 +4,7 @@
 use super::dashes::put_together;
 use super::given::Turn;
 use super::page::{Arc, Group};
+use super::settled::times;
 use super::strokes::whole_rounds;
 use super::twice::once;
 use super::{known, work};
@@ -13,7 +14,16 @@ use crate::file::{Dash, Drawing, LineKind};
 /// outlines are is found by their kind, and nothing of that kind may get lost. A round in pieces is put together.
 pub fn groups(drawing: &Drawing, turn: &Turn) -> Vec<Group> {
     let lines = drawing.lines.as_deref().unwrap_or_default();
-    known::groups(lines, [turn.cos, turn.sin], || by_kind(lines, turn))
+    let by = drawing.larger.unwrap_or(1.0);
+    known::groups(lines, [turn.cos, turn.sin, by], || {
+        if drawing.larger.is_none() {
+            return by_kind(lines, turn);
+        }
+        // Dashes and strokes are put together by distances on the paper (settled.rs).
+        let mut out = by_kind(&times(lines, 1.0 / by), turn);
+        out.iter_mut().for_each(|g| g.grow(by));
+        out
+    })
 }
 
 pub fn by_kind(lines: &[LineKind], turn: &Turn) -> Vec<Group> {

@@ -18,8 +18,10 @@ use crate::texts::asks_for_more;
 use crate::thoughts::large;
 use crate::words::plain;
 use pdf2sc_plugin::answers::ONE_VIEW;
+use pdf2sc_plugin::build::lost::TOO_SMALL;
+use pdf2sc_plugin::build::small_sides::small as small_of;
 use pdf2sc_plugin::build::views::NO_LINE_UP;
-use pdf2sc_plugin::file::Unit;
+use pdf2sc_plugin::file::{File, Unit};
 use pdf2sc_plugin::measure::tidy;
 use pdf2sc_plugin::unit_named::Named;
 use pdf2sc_reader::sizes::Aside;
@@ -196,6 +198,54 @@ pub fn tried(
     }
 }
 
+type Went = (Vec<[String; 2]>, Result<Tried, Why>);
+
+/// A sheet with sides that are drawn smaller than what the builder takes as one place (#78). Looked at larger, they are in the part;
+/// when that gives none, they are built straight, and the part says so. None when there are no such sides.
+fn with_small_sides(read: &Read, go: &dyn Fn(Read) -> Went) -> Option<Went> {
+    let small = small_of(&read.file)?;
+    let with = |file: File| Read {
+        file,
+        ..read.clone()
+    };
+    let larger = small.larger(&read.file).map(|file| go(with(file)));
+    if let Some(made) = larger.filter(|made| made.1.is_ok()) {
+        return Some(made);
+    }
+    let its = small.told(&read.file);
+    let marked = |(rows, made): Went, gone: &[String]| {
+        let made = made.map(|mut made| {
+            let unused = match gone {
+                [] => String::new(),
+                all => format!("; not used there: \"{}\"", all.join("\", \"")),
+            };
+            made.guesses.straight = Some(format!("{its}{unused}")).filter(|t| !t.is_empty());
+            made
+        });
+        (rows, made)
+    };
+    let plain = go(read.clone());
+    if plain.1.is_ok() {
+        return Some(marked(plain, &[]));
+    }
+    let again = small.straight(&read.file).map(|(file, gone)| {
+        // What is still thin then is the whole view.
+        let thin = small_of(&file).and_then(|still| still.larger(&file));
+        marked(go(with(thin.unwrap_or(file))), &gone)
+    });
+    Some(again.filter(|a| a.1.is_ok()).unwrap_or(plain))
+}
+
+/// Why there is no part with a small slanted side when nothing may be guessed.
+fn small_side(its: &str) -> Why {
+    Why {
+        about: format!(
+            "A slanted side is {its}. With \"{BUILD}\" you get the part, and a row says what to look at."
+        ),
+        ..Why::new(TOO_SMALL)
+    }
+}
+
 /// The same from all shapes on the sheet. Last: why the views alone make no part, when it is a plate all the same.
 fn by_all_shapes(
     read: Read,
@@ -207,10 +257,14 @@ fn by_all_shapes(
         (rows, read.and_then(|read| made(read, asides)))
     };
     if typed.doubt == Doubt::Stop {
+        // A side that would be lost is a question here, and no guess.
+        let lost = small_of(&read.file).and_then(|small| small.asked(&read.file));
         let (rows, made) = go(read, Way::Ask);
+        let made = made.and_then(|made| lost.map_or(Ok(made), |its| Err(small_side(&its))));
         return (rows, made, None);
     }
-    let (rows, views) = go(read.clone(), Way::Views);
+    let views = |read| go(read, Way::Views);
+    let (rows, views) = with_small_sides(&read, &views).unwrap_or_else(|| views(read.clone()));
     if views.as_ref().is_ok_and(|v| v.guesses.steps == 0) {
         return (rows, views, None);
     }

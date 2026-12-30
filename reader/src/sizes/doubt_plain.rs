@@ -60,6 +60,9 @@ impl Doubt {
             Self::Twin => {
                 "On the same line stands another place that is just as long, and it has no number. Look which one this number belongs to."
             }
+            Self::Narrow => {
+                "Its line is hardly longer than a line is wide, so its length does not confirm the number. Compare it with the drawing."
+            }
             Self::NoSign => "The line leads to a circle, but no Ø or R stands before the number.",
             Self::LengthOrDiameter => {
                 "No Ø stands before this number, but the part can be round here. Look whether it is a length or a diameter."

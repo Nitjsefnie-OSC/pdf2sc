@@ -2,14 +2,13 @@
 //! picture of the part, seen aslant, is left out by itself. What is left out is named, with its sizes.
 //! Provenance: original code; plane geometry.
 
-use super::by_kind::groups;
-use super::drawn_holes::with_holes;
 use super::frame::{place, without_frame};
 use super::given::Turn;
 pub use super::given::marks;
 use super::heaps::{Heap, heaps, line_up, numbered};
-use super::one_width::{self, Widths};
+use super::one_width::Widths;
 use super::page::{Arc, Group, Line, MOST, P, bounds, dist, near, outlines, way_of};
+use super::settled::settled;
 use super::{Given, Res, Stop, stop};
 use crate::file::{File, Kind};
 use std::collections::BTreeSet;
@@ -195,20 +194,9 @@ fn names(sizes: &[usize]) -> String {
 impl Chosen {
     pub fn new(file: &File, turn: &Turn) -> Res<Self> {
         let d = &file.drawing;
-        let mut groups = groups(d, turn);
         let page = bounds(&[[0.0, 0.0], turn.at([d.page.width, d.page.height])]);
         let sizes = marks(file, turn);
-        if file.by_color {
-            one_width::loosen(&mut groups);
-        }
-        // A picture has the outline alone, and its sizes stand at the edges themselves.
-        let widths = if d.is_picture() {
-            Widths::Differ
-        } else {
-            one_width::split(&mut groups, &sizes, page)
-        };
-        with_holes(&mut groups, &sizes, page);
-        super::letters::without_letters(&mut groups, &sizes);
+        let (groups, widths) = settled(file, turn, &sizes, page);
         let shapes = shapes(&groups, &sizes, page);
         let mut out = Chosen {
             groups,

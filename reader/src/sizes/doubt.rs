@@ -112,6 +112,14 @@ pub enum Doubt {
     Pushed,
     /// A place beside it is just as long and has no number.
     Twin,
+    /// This other number fits its place too, and it fits the place of that one.
+    Swapped(String),
+    /// Its line is so short that each small number fits it.
+    Narrow,
+    /// Two texts that touch each other are read as one number: the first one alone fits as well.
+    Glued(String, String),
+    /// The scale that the title block says. The lines say another one, and too few of the sizes fit that.
+    OtherScale(String),
     NoSign,
     /// No sign stands before a number across a view, and the part can be round there (#301).
     LengthOrDiameter,
@@ -276,6 +284,18 @@ impl fmt::Display for Doubt {
             Self::Near(t) => write!(
                 f,
                 "Near it stands {t}. It is not known whether that belongs to it."
+            ),
+            Self::Swapped(t) => write!(
+                f,
+                "The number {t} stands close to it and fits this line too. Look which of the two belongs here."
+            ),
+            Self::Glued(a, b) => write!(
+                f,
+                "Two texts touch each other here, {a} and {b}. Look whether they are one number or two."
+            ),
+            Self::OtherScale(t) => write!(
+                f,
+                "The sheet says the scale {t}, but this line fits only another one, and so do too few of the other sizes. Look whether the number belongs to this line."
             ),
             Self::NearBoth(t) => write!(
                 f,

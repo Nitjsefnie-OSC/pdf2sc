@@ -317,8 +317,13 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "hayro-interpret",
+ "pdf2sc-sheet",
  "skrifa",
 ]
+
+[[package]]
+name = "pdf2sc-sheet"
+version = "0.1.0"
 
 [[package]]
 name = "pdf2sc-unit-probe"

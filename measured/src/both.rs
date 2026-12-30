@@ -1,4 +1,5 @@
-//! The text of a size together with its line: a number that does not fit its line is a slip, and the line says which.
+//! The text of a size together with its line. A text that the PDF gives exactly always wins, with a mark when its line says
+//! otherwise. A number that was read from a picture can be a slip of the reader, and then the line can say which.
 //! Provenance: original code. The factor comes from the sizes that agree with their lines, as in
 //! docs/decisions/201-always-a-file.md: two or more different ones, and more than half. The pairs of digits that are mistaken
 //! for each other are those of the damage of this trial; a real list would come from the letters slice.
@@ -12,6 +13,8 @@ use crate::sizes::WITHIN;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Read {
     pub text: String,
+    /// The PDF gives this text itself. False: it was read from a picture, and the reader can have taken one sign for another.
+    pub exact: bool,
     /// Its line, in mm of the paper, and one standard deviation of that.
     pub long: f64,
     pub err: f64,
@@ -21,13 +24,16 @@ pub struct Read {
 pub enum Verdict {
     /// The number fits its line.
     Agrees(f64),
-    /// The number does not fit its line, and exactly one near reading of the text does: that one is taken, and marked.
-    Slip(f64),
+    /// Only for a text from a picture: it does not fit its line, and exactly one near reading of it does. That one is taken,
+    /// and marked. `line`: what its line measures.
+    Slip { taken: f64, line: f64 },
+    /// The number does not fit its line and stays as it was read, marked.
+    Against { read: f64, line: f64 },
     /// No number could be read: the neat number of the line, marked as measured.
     Measured(f64),
     /// No factor is known, so the number is taken as it was read, unchecked.
     Unchecked(f64),
-    /// A question: the number and its line disagree and nothing near fits, or nothing was read and no neat number is near.
+    /// A question: the text is no number, and neither a near reading nor a neat number of the line stands for it.
     Ask,
 }
 
@@ -151,13 +157,22 @@ pub fn with_text(reads: &[Read], unit: Unit, found: Option<f64>) -> (Option<f64>
         .iter()
         .map(|read| {
             let fits = |v: &f64| (read.long - v * one).abs() <= slack(read);
-            if let Some(value) = number(&read.text).filter(fits) {
+            let (value, line) = (number(&read.text), read.long / one);
+            if let Some(value) = value.filter(fits) {
                 return Verdict::Agrees(value);
             }
-            let fitting: Vec<f64> = near(&read.text).into_iter().filter(fits).collect();
-            match fitting[..] {
-                [value] => Verdict::Slip(value),
-                [] if !read.text.chars().any(|c| c.is_ascii_digit()) => measured(read, k, unit),
+            // The size that the drawing gives wins: no other reading is even looked for where the text is exact.
+            let fitting: Vec<f64> = if read.exact {
+                Vec::new()
+            } else {
+                near(&read.text).into_iter().filter(fits).collect()
+            };
+            match (&fitting[..], value) {
+                (&[taken], _) => Verdict::Slip { taken, line },
+                (_, Some(read)) => Verdict::Against { read, line },
+                ([], None) if !read.text.chars().any(|c| c.is_ascii_digit()) => {
+                    measured(read, k, unit)
+                }
                 _ => Verdict::Ask,
             }
         })

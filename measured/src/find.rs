@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use crate::decide::decide;
+use crate::decide::{decide, stated_otherwise};
 use crate::neat::{GRIDS, Grid};
 use crate::peaks::search;
 use crate::score::evidence;
@@ -17,6 +17,8 @@ pub enum Refused {
     TooMuch,
     NoNumber,
     NoError,
+    BadTitle,
+    BadKnown,
     Nothing,
 }
 
@@ -26,6 +28,8 @@ impl fmt::Display for Refused {
             Self::TooMuch => "The sheet has more lines than one part can have, so nothing was measured.",
             Self::NoNumber => "A place of a line is no number, or it lies outside of any paper, so nothing was measured.",
             Self::NoError => "Nobody said how exactly the lines are placed, so nothing was measured.",
+            Self::BadTitle => "The scale, the page or the frame has a size that no drawing has, so nothing was measured.",
+            Self::BadKnown => "The size that you typed cannot be the size of its line, so nothing was measured. Type it again.",
             Self::Nothing => "The sheet has no two edges that could be measured.",
         })
     }
@@ -75,6 +79,8 @@ pub enum Doubt {
     StretchNotClear,
     /// The size that a person typed lies on a line too short to say the factor within 1 in 100 on this sheet.
     KnownTooShort,
+    /// The size that a person typed lies on a line that runs aslant, or nobody said which way, on a page that is stretched.
+    KnownAslant,
     /// The sheet names no unit, and the lengths are about as round in mm as in inches.
     UnitNotNamed,
     /// The sheet names a unit, and the lengths are round in the other one.
@@ -98,6 +104,8 @@ pub struct Found {
     /// The paper whose frame it is.
     pub paper: Option<&'static str>,
     pub by: By,
+    /// With a typed size, which wins: the factor that the stated scale and the frame give, when it is another one.
+    pub stated: Option<f64>,
     /// The lengths are round at the factor. False: the witnesses alone say it.
     pub round: bool,
     pub sizes: Vec<Size>,
@@ -126,7 +134,7 @@ pub fn named<T>(claim: &Claim<T, Doubt>) -> impl Iterator<Item = Doubt> + '_ {
 const UNIT_GAP: f64 = 4.6;
 
 pub fn find(lines: &Lines, sheet: &Sheet) -> Result<Found, Refused> {
-    check(lines)?;
+    check(lines, sheet)?;
     let plain = search(&terms(lines, 1.0, None));
     let (base, clear, peaks) = stretch::find(lines, sheet, plain);
     let at_stretch = |stretch: f64| terms(lines, stretch, None);
@@ -227,6 +235,7 @@ pub fn find(lines: &Lines, sheet: &Sheet) -> Result<Found, Refused> {
         print: decided.print,
         paper: decided.paper,
         by: decided.by,
+        stated: stated_otherwise(sheet, lines.error, base),
         round: decided.round,
     })
 }

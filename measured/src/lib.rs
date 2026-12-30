@@ -22,7 +22,7 @@ pub use find::{By, Doubt, Factor, Found, Refused, find, named};
 pub use neat::{plain, written};
 pub use paper::{FromFrame, PAPERS, Print, from_frame, print_kind, steps};
 pub use pdf2sc_sheet::{Claim, Margin, Slice, Unit, What};
-pub use say::{Said, say};
+pub use say::{Said, say, text_note};
 pub use sizes::Size;
 
 /// Which way a length runs on the page. A scanner can stretch one way more than the other.
@@ -68,9 +68,11 @@ pub struct Lines {
     pub error: f64,
 }
 
-/// One size that the person typed: this long on the paper, in mm, is this much.
+/// One size that the person typed: this long on the paper, in mm, as the page shows it, is this much.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Known {
+    /// Which way its line runs: a page can be longer up than across.
+    pub way: Way,
     pub long: f64,
     pub is: f64,
     pub unit: Unit,

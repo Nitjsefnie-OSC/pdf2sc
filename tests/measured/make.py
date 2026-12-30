@@ -143,7 +143,9 @@ def case(part, factor_kind, sheet, title, seed):
         dim["read"], dim["slip"] = dim["text"], None
         if r.uniform(0, 100) < damaged:
             dim["read"], dim["slip"] = damage(dim["text"], r)
-        texts.append(f"text {dim['way']} {dim['long']:.4f} {told * math.sqrt(2):.4f} {dim['read']}")
+        # A vector sheet is a PDF that gives its texts itself; the texts of a scan are read from a picture.
+        source = "exact" if sheet == "vector" else "picture"
+        texts.append(f"text {dim['way']} {dim['long']:.4f} {told * math.sqrt(2):.4f} {source} {dim['read']}")
     truth = dict(part=part["name"], kind=part["kind"], unit=unit, written=part["written"], hard=part["hard"] or "none",
                  lengths=made.lengths(part), factor=factor_kind, sheet=sheet, title=title, frame=frame_kind, k=k,
                  stretch=stretch, scale=scale, said=said if "scale" in title else None, print=print_, step=step,

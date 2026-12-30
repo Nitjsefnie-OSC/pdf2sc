@@ -89,6 +89,35 @@ def sizes(answers, truths, verdicts):
     return "\n".join(out) + "\n", rows["all"]
 
 
+def typed(cases, asked, truths, way):
+    """The asked sheets once more, each with its longest size that runs this way: a table, and the answers."""
+    more = {}
+    for name in asked:
+        dims = [d for d in truths[name]["dims"] if d["way"] == way]
+        if dims:
+            dim = max(dims, key=lambda d: d["value"])
+            more[name] = [f"known {dim['long']:.4f} {dim['value']} {truths[name]['unit']} {way}"]
+    again = run.ask([c for c in cases if c[0] in more], more)
+    rows = {f"the longest one {way}": Counter(), f"the longest one {way}, on a stretched page": Counter()}
+    for name, answer in again.items():
+        for n, count in enumerate(rows.values()):
+            if n == 0 or truths[name]["factor"] == "apart":
+                count[verdict(answer, truths[name])] += 1
+    return rows, again
+
+
+def told(again, truths):
+    """How often the typed size, which is true here, gets the row that the title block and the frame say another one."""
+    rows = {}
+    for lie in (False, True):
+        for frame in ("usual", "odd"):
+            some = [n for n in again if truths[n]["said"] and truths[n]["frame"] == frame and (truths[n]["title"] == "wrong scale") == lie]
+            count = sum(again[n].get("stated", "-") != "-" for n in some)
+            rows[f"the stated scale is {'wrong' if lie else 'true'}, the frame is {frame}"] = Counter({"with the row": count, "without": len(some) - count})
+    return table("The row \"by the title block and the frame, the size that you typed would be ...\", after a true size across",
+                 rows, ["with the row", "without"])
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("out", type=Path)
@@ -134,13 +163,9 @@ def main():
     mm = lambda unit: INCH if unit == "inch" else 1.0  # noqa: E731
     given = [near(s["measured"] * mm(s["unit"]), true_size(s["of"], truths[n]) * mm(truths[n]["unit"]))
              for n in asked for s in answers[n]["sizes"]]
-    more = {}
-    for name in asked:
-        t = truths[name]
-        dim = max((d for d in t["dims"] if d["way"] == "across"), key=lambda d: d["value"])
-        more[name] = [f"known {dim['long']:.4f} {dim['value']} {t['unit']}"]
-    again = run.ask([c for c in cases if c[0] in more], more)
-    after = Counter(verdict(again[n], truths[n]) for n in asked)
+    rows, again = typed(cases, asked, truths, "across")
+    after = rows["the longest one across"]
+    up_rows, up = typed(cases, asked, truths, "up")
     out.append(f"**The {len(asked)} sheets with a question.** The first guess was the true factor on {first} "
                f"({100 * first / len(asked):.0f} %), and the true factor was among the up to 7 that were named on {named} "
                f"({100 * named / len(asked):.0f} %). After one typed size (the longest one across): right {after['right']} "
@@ -148,11 +173,13 @@ def main():
     out.append(f"**Their sizes by the first guess.** These sheets get their sizes too, each with the mark \"measured, check this\". Of "
                f"{len(given)} lengths {sum(given)} ({100 * sum(given) / len(given):.0f} %) are within 1 in 100 of the true one. "
                "The others are wrong and marked.\n")
+    out.append(table("After one typed size", rows | up_rows, heads))
+    out.append(told(again, truths))
     for name in asked:
-        if verdict(again[name], truths[name]) == "right":
+        if name in again and verdict(again[name], truths[name]) == "right":
             answers[name], verdicts[name] = again[name], "right"
     text, all_sizes = sizes(answers, truths, verdicts)
-    out.append("After the typed size, all sheets together:\n\n" + text)
+    out.append("After the typed size across, all sheets together:\n\n" + text)
 
     # The unit, where the sheet names none.
     units = defaultdict(Counter)

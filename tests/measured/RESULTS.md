@@ -104,7 +104,25 @@
 
 **Their sizes by the first guess.** These sheets get their sizes too, each with the mark "measured, check this". Of 42811 lengths 9691 (23 %) are within 1 in 100 of the true one. The others are wrong and marked.
 
-After the typed size, all sheets together:
+**After one typed size**
+
+| | cases | right | asked | wrong |
+|---|--:|--:|--:|--:|
+| the longest one across | 5514 | 1676 (30 %) | 3830 (69 %) | 8 |
+| the longest one across, on a stretched page | 959 | 118 (12 %) | 834 (87 %) | 7 |
+| the longest one up | 5514 | 1215 (22 %) | 4295 (78 %) | 4 |
+| the longest one up, on a stretched page | 959 | 116 (12 %) | 839 (87 %) | 4 |
+
+**The row "by the title block and the frame, the size that you typed would be ...", after a true size across**
+
+| | cases | with the row | without |
+|---|--:|--:|--:|
+| the stated scale is true, the frame is usual | 1061 | 3 (0 %) | 1058 (100 %) |
+| the stated scale is true, the frame is odd | 351 | 173 (49 %) | 178 (51 %) |
+| the stated scale is wrong, the frame is usual | 623 | 583 (94 %) | 40 (6 %) |
+| the stated scale is wrong, the frame is odd | 185 | 173 (94 %) | 12 (6 %) |
+
+After the typed size across, all sheets together:
 
 **Each length, on the sheets whose factor was found.** Right: the neat number is the true size. Off: what the lines measure against the true size, in mm of the part.
 
@@ -147,13 +165,13 @@ After the typed size, all sheets together:
 
 ## Against and with the text
 
-The same sheets, with their sizes: 46800 sizes. Every size of "lines alone" has the mark "measured, check this". In "both" a size has a mark when its number did not fit its line and one near reading did, or when no number was read and the line gave a neat one.
+The same sheets, with their sizes: 46800 sizes. Every size of "lines alone" has the mark "measured, check this". In "both" a size has a mark when its number did not fit its line, or when no number was read and the line gave a neat one. The exact text of a PDF is never replaced; of a text from a picture the one near reading that fits is taken.
 
 | | sizes | right | right and marked | asked | wrong and marked | wrong without a mark |
 |---|--:|--:|--:|--:|--:|--:|
 | text alone | 46800 | 43270 (92.5 %) | 0 (0.0 %) | 1471 (3.1 %) | 0 (0.0 %) | 2059 (4.4 %) |
 | lines alone | 46800 | 0 (0.0 %) | 2844 (6.1 %) | 42925 (91.7 %) | 1031 (2.2 %) | 0 (0.0 %) |
-| both | 46800 | 42437 (90.7 %) | 1906 (4.1 %) | 1805 (3.9 %) | 338 (0.7 %) | 314 (0.7 %) |
+| both | 46800 | 42437 (90.7 %) | 2596 (5.5 %) | 569 (1.2 %) | 884 (1.9 %) | 314 (0.7 %) |
 
 **By the sheet**
 
@@ -161,16 +179,16 @@ The same sheets, with their sizes: 46800 sizes. Every size of "lines alone" has 
 |---|--:|--:|--:|--:|--:|--:|
 | vector, text alone | 11700 | 11700 (100.0 %) | 0 (0.0 %) | 0 (0.0 %) | 0 (0.0 %) | 0 (0.0 %) |
 | vector, lines alone | 11700 | 0 (0.0 %) | 1578 (13.5 %) | 9736 (83.2 %) | 386 (3.3 %) | 0 (0.0 %) |
-| vector, both | 11700 | 11581 (99.0 %) | 0 (0.0 %) | 110 (0.9 %) | 9 (0.1 %) | 0 (0.0 %) |
+| vector, both | 11700 | 11581 (99.0 %) | 119 (1.0 %) | 0 (0.0 %) | 0 (0.0 %) | 0 (0.0 %) |
 | scan300, text alone | 11700 | 11254 (96.2 %) | 0 (0.0 %) | 167 (1.4 %) | 0 (0.0 %) | 279 (2.4 %) |
 | scan300, lines alone | 11700 | 0 (0.0 %) | 723 (6.2 %) | 10627 (90.8 %) | 350 (3.0 %) | 0 (0.0 %) |
-| scan300, both | 11700 | 10934 (93.5 %) | 273 (2.3 %) | 390 (3.3 %) | 76 (0.6 %) | 27 (0.2 %) |
+| scan300, both | 11700 | 10934 (93.5 %) | 534 (4.6 %) | 50 (0.4 %) | 155 (1.3 %) | 27 (0.2 %) |
 | scan200, text alone | 11700 | 10768 (92.0 %) | 0 (0.0 %) | 396 (3.4 %) | 0 (0.0 %) | 536 (4.6 %) |
 | scan200, lines alone | 11700 | 0 (0.0 %) | 442 (3.8 %) | 11042 (94.4 %) | 216 (1.8 %) | 0 (0.0 %) |
-| scan200, both | 11700 | 10483 (89.6 %) | 532 (4.5 %) | 514 (4.4 %) | 106 (0.9 %) | 65 (0.6 %) |
+| scan200, both | 11700 | 10483 (89.6 %) | 755 (6.5 %) | 145 (1.2 %) | 252 (2.2 %) | 65 (0.6 %) |
 | scan100, text alone | 11700 | 9548 (81.6 %) | 0 (0.0 %) | 908 (7.8 %) | 0 (0.0 %) | 1244 (10.6 %) |
 | scan100, lines alone | 11700 | 0 (0.0 %) | 101 (0.9 %) | 11520 (98.5 %) | 79 (0.7 %) | 0 (0.0 %) |
-| scan100, both | 11700 | 9439 (80.7 %) | 1101 (9.4 %) | 791 (6.8 %) | 147 (1.3 %) | 222 (1.9 %) |
+| scan100, both | 11700 | 9439 (80.7 %) | 1188 (10.2 %) | 374 (3.2 %) | 477 (4.1 %) | 222 (1.9 %) |
 
 **The damaged texts, by their damage**
 
@@ -178,13 +196,18 @@ The same sheets, with their sizes: 46800 sizes. Every size of "lines alone" has 
 |---|--:|--:|--:|--:|--:|--:|
 | a blot, both | 1042 | 0 (0.0 %) | 651 (62.5 %) | 231 (22.2 %) | 160 (15.4 %) | 0 (0.0 %) |
 | a blot, text alone | 1042 | 0 (0.0 %) | 0 (0.0 %) | 1042 (100.0 %) | 0 (0.0 %) | 0 (0.0 %) |
-| a digit taken for another, both | 1147 | 0 (0.0 %) | 879 (76.6 %) | 61 (5.3 %) | 3 (0.3 %) | 204 (17.8 %) |
+| a digit taken for another, both | 1147 | 0 (0.0 %) | 879 (76.6 %) | 6 (0.5 %) | 58 (5.1 %) | 204 (17.8 %) |
 | a digit taken for another, text alone | 1147 | 0 (0.0 %) | 0 (0.0 %) | 14 (1.2 %) | 0 (0.0 %) | 1133 (98.8 %) |
-| a lost digit, both | 842 | 0 (0.0 %) | 0 (0.0 %) | 723 (85.9 %) | 23 (2.7 %) | 96 (11.4 %) |
+| a lost digit, both | 842 | 0 (0.0 %) | 0 (0.0 %) | 234 (27.8 %) | 512 (60.8 %) | 96 (11.4 %) |
 | a lost digit, text alone | 842 | 0 (0.0 %) | 0 (0.0 %) | 138 (16.4 %) | 0 (0.0 %) | 704 (83.6 %) |
-| a lost point, both | 222 | 0 (0.0 %) | 197 (88.7 %) | 11 (5.0 %) | 0 (0.0 %) | 14 (6.3 %) |
+| a lost point, both | 222 | 0 (0.0 %) | 197 (88.7 %) | 0 (0.0 %) | 11 (5.0 %) | 14 (6.3 %) |
 | a lost point, text alone | 222 | 0 (0.0 %) | 0 (0.0 %) | 0 (0.0 %) | 0 (0.0 %) | 222 (100.0 %) |
 | a sign taken for a letter, both | 277 | 0 (0.0 %) | 179 (64.6 %) | 98 (35.4 %) | 0 (0.0 %) | 0 (0.0 %) |
 | a sign taken for a letter, text alone | 277 | 0 (0.0 %) | 0 (0.0 %) | 277 (100.0 %) | 0 (0.0 %) | 0 (0.0 %) |
 
-A text that was read right and that "both" made wrong: 152.
+**What the line did to the texts, for each kind.** The vector sheets have the exact texts, the scans those from a picture.
+
+| | texts | read right, now wrong | read right, now asked | read wrong, now right | not read, now right |
+|---|--:|--:|--:|--:|--:|
+| exact | 11700 | 0 | 0 | 0 | 0 |
+| picture | 35100 | 143 | 0 | 1063 | 843 |

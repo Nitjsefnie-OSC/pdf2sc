@@ -9,7 +9,7 @@ use crate::neat::{GRIDS, Grid, mm};
 use crate::paper::{Print, frame_stretches, from_frame, print_kind};
 use crate::peaks::{Peak, same, tolerance};
 use crate::score::{Term, evidence, plainness, refine};
-use crate::{Sheet, Unit};
+use crate::{Known, Sheet, Unit, Way};
 
 #[derive(Clone, Debug)]
 pub struct Decided {
@@ -87,18 +87,49 @@ impl Pin {
 }
 
 fn pins(sheet: &Sheet, error: f64, base: f64) -> Vec<Pin> {
-    if let Some(known) = sheet.known {
-        return vec![Pin {
-            k: known.long / (known.is * mm(known.unit)),
-            tol: 1e-3 + 3.0 * error * std::f64::consts::SQRT_2 / known.long,
-            print: None,
-            paper: None,
-            by: By::Known,
-            kind: Print::One,
-            stretch: base,
-            stretched: false,
-        }];
+    match &sheet.known {
+        Some(known) => vec![typed(known, error, base)],
+        None => framed(sheet, error, base),
     }
+}
+
+/// The factor by a typed size. Its line is levelled like each other length: one that runs up is as long as the page shows it,
+/// less the stretch. How much of that is in a line aslant is not known: `Doubt::KnownAslant`.
+fn typed(known: &Known, error: f64, base: f64) -> Pin {
+    let long = if known.way == Way::Up {
+        known.long / base
+    } else {
+        known.long
+    };
+    Pin {
+        k: long / (known.is * mm(known.unit)),
+        tol: 1e-3 + 3.0 * error * std::f64::consts::SQRT_2 / known.long,
+        print: None,
+        paper: None,
+        by: By::Known,
+        kind: Print::One,
+        stretch: base,
+        stretched: false,
+    }
+}
+
+/// The factor that the stated scale and the frame give, when a typed size gives another one: the most usual of its prints.
+pub fn stated_otherwise(sheet: &Sheet, error: f64, base: f64) -> Option<f64> {
+    let typed = typed(sheet.known.as_ref()?, error, base);
+    let framed = framed(sheet, error, base);
+    if framed
+        .iter()
+        .any(|pin| same(pin.k, typed.k, typed.tol + pin.tol))
+    {
+        return None;
+    }
+    let most_usual = framed
+        .iter()
+        .reduce(|a, b| if b.prior() > a.prior() { b } else { a });
+    most_usual.map(|pin| pin.k)
+}
+
+fn framed(sheet: &Sheet, error: f64, base: f64) -> Vec<Pin> {
     let (Some(scale), Some(frame)) = (sheet.scale, sheet.frame) else {
         return Vec::new();
     };
@@ -260,6 +291,9 @@ pub fn decide(
     };
     if pin.by == By::Known && pin.tol > KNOWN_WITHIN {
         decided.doubts.push(Doubt::KnownTooShort);
+    }
+    if base != 1.0 && sheet.known.is_some_and(|known| known.way == Way::Free) {
+        decided.doubts.push(Doubt::KnownAslant);
     }
     if !decided.round {
         // Lengths that are not round say nothing about where in its error the factor lies: it stays where the witness says.

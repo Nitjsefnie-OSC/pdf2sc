@@ -2,20 +2,29 @@
 //! Provenance: original code.
 
 use crate::find::Refused;
+use crate::neat::mm;
 use crate::score::{Alt, Term};
-use crate::{Lines, Of, Way};
+use crate::{Lines, Of, Sheet, Way};
 
 /// More would be no drawing of one part.
 pub const MOST_PLACES: usize = 60;
 pub const MOST_THINGS: usize = 400;
+/// All places, rounds and lengths together: each of them is looked at with each factor that is tried.
+pub const MOST_ALL: usize = 2000;
 /// The largest sheet is 1189 mm long; with a print that doubles it, nothing on a page is longer.
 pub const LONGEST: f64 = 2500.0;
+/// A factor between paper and part beyond this, or below one through this, belongs to no drawing.
+const FARTHEST: f64 = 1e4;
 /// An edge is placed from one of the two ends of its view or from one of its two nearest neighbours.
 const NEIGHBOURS: usize = 2;
 
-pub fn check(lines: &Lines) -> Result<(), Refused> {
+pub fn check(lines: &Lines, sheet: &Sheet) -> Result<(), Refused> {
     let things = lines.edges.len() + lines.rounds.len() + lines.lone.len() + lines.same.len();
     if things > MOST_THINGS || lines.edges.iter().any(|e| e.at.len() > MOST_PLACES) {
+        return Err(Refused::TooMuch);
+    }
+    let in_edges: usize = lines.edges.iter().map(|e| e.at.len()).sum();
+    if in_edges + things - lines.edges.len() > MOST_ALL {
         return Err(Refused::TooMuch);
     }
     let places = lines.edges.iter().flat_map(|e| e.at.iter().copied());
@@ -30,6 +39,17 @@ pub fn check(lines: &Lines) -> Result<(), Refused> {
     }
     if !(lines.error.is_finite() && 0.0 < lines.error && lines.error <= 5.0) {
         return Err(Refused::NoError);
+    }
+    let good_factor = |k: f64| (1.0 / FARTHEST..=FARTHEST).contains(&k);
+    let sides = sheet.paper.iter().chain(&sheet.frame).flatten();
+    if !sheet.scale.is_none_or(good_factor) || !sides.copied().all(good_size) {
+        return Err(Refused::BadTitle);
+    }
+    let good_known = |k: crate::Known| {
+        good_size(k.long) && k.is > 0.0 && good_factor(k.long / (k.is * mm(k.unit)))
+    };
+    if !sheet.known.is_none_or(good_known) {
+        return Err(Refused::BadKnown);
     }
     Ok(())
 }

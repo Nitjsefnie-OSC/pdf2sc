@@ -1,72 +1,10 @@
 //! The finder on small made-up sheets, one answer each: when it is sure, when it asks, and what it can never see.
 //! Provenance: original; the parts are made up here.
 
-use pdf2sc_measured::{
-    By, Doubt, Edges, Found, Known, Lines, Refused, Round, Sheet, Unit, find, named,
-};
+mod made;
 
-const A4: [f64; 2] = [297.0, 210.0];
-/// The usual frame of an A4 sheet that lies: 20 mm free at the left, 10 mm elsewhere.
-const A4_FRAME: [f64; 2] = [267.0, 190.0];
-
-/// A plate 80 x 50 x 8 with two holes of 6, or the same numbers in another unit: `one` mm for each, drawn at `k`.
-fn plate(one: f64, k: f64, stretch: f64) -> Lines {
-    let across = |places: &[f64]| places.iter().map(|p| 30.0 + p * one * k).collect();
-    let up = |places: &[f64]| {
-        places
-            .iter()
-            .map(|p| 40.0 + p * one * k * stretch)
-            .collect()
-    };
-    Lines {
-        edges: vec![
-            Edges {
-                way: pdf2sc_measured::Way::Across,
-                at: across(&[0.0, 80.0, 10.0, 70.0]),
-            },
-            Edges {
-                way: pdf2sc_measured::Way::Up,
-                at: up(&[0.0, 50.0, 10.0, 40.0]),
-            },
-            Edges {
-                way: pdf2sc_measured::Way::Across,
-                at: across(&[100.0, 108.0]),
-            },
-        ],
-        rounds: vec![
-            Round {
-                wide: 6.0 * one * k,
-                high: 6.0 * one * k * stretch,
-                arc: false
-            };
-            2
-        ],
-        error: 0.01,
-        ..Lines::default()
-    }
-}
-
-fn sheet(print: f64) -> Sheet {
-    Sheet {
-        unit: Some(Unit::Mm),
-        scale: Some(1.0),
-        paper: Some(A4),
-        frame: Some(A4_FRAME.map(|side| side * print)),
-        ..Sheet::default()
-    }
-}
-
-fn doubts(found: &Found) -> Vec<Doubt> {
-    named(&found.factor).collect()
-}
-
-fn near(a: f64, b: f64) -> bool {
-    (a / b - 1.0).abs() < 2e-3
-}
-
-fn found(lines: &Lines, sheet: &Sheet) -> Found {
-    find(lines, sheet).unwrap()
-}
+use made::{A4_FRAME, doubts, found, near, plate, sheet};
+use pdf2sc_measured::{By, Doubt, Edges, Lines, Sheet, Unit};
 
 #[test]
 fn a_page_as_it_was_drawn_is_sure_and_each_length_is_its_neat_number() {
@@ -215,69 +153,6 @@ fn a_scale_that_lies_towards_larger_numbers_cannot_be_seen() {
 }
 
 #[test]
-fn one_typed_size_settles_it() {
-    let lines = plate(1.0, 0.97, 1.0);
-    let known = Known {
-        long: 80.0 * 0.97,
-        is: 80.0,
-        unit: Unit::Mm,
-    };
-    let found = found(
-        &lines,
-        &Sheet {
-            known: Some(known),
-            ..Sheet::default()
-        },
-    );
-    assert!(found.is_sure(), "{:?}", doubts(&found));
-    assert_eq!(found.by, By::Known);
-    assert!(near(found.factor.value().k, 0.97));
-}
-
-#[test]
-fn one_typed_size_is_not_enough_when_nothing_shows_that_the_page_is_level() {
-    let mut lines = plate(1.0, 0.97, 1.0);
-    lines.rounds.clear();
-    let known = Known {
-        long: 80.0 * 0.97,
-        is: 80.0,
-        unit: Unit::Mm,
-    };
-    let found = found(
-        &lines,
-        &Sheet {
-            known: Some(known),
-            ..Sheet::default()
-        },
-    );
-    assert!(!found.is_sure());
-    assert_eq!(doubts(&found), vec![Doubt::StretchNotClear]);
-    assert!(near(found.factor.value().k, 0.97));
-}
-
-#[test]
-fn a_typed_size_on_a_short_line_of_a_coarse_scan_is_not_enough() {
-    let lines = Lines {
-        error: 0.25,
-        ..plate(1.0, 0.97, 1.0)
-    };
-    let known = Known {
-        long: 8.0 * 0.97,
-        is: 8.0,
-        unit: Unit::Mm,
-    };
-    let found = found(
-        &lines,
-        &Sheet {
-            known: Some(known),
-            ..Sheet::default()
-        },
-    );
-    assert!(!found.is_sure());
-    assert!(doubts(&found).contains(&Doubt::KnownTooShort));
-}
-
-#[test]
 fn a_scanner_that_stretches_is_seen_by_the_circles() {
     let stretched = Sheet {
         frame: Some([A4_FRAME[0], A4_FRAME[1] * 1.02]),
@@ -366,25 +241,4 @@ fn a_stated_scale_alone_is_sure_only_when_that_is_switched_on() {
     assert!(trusting.is_sure());
     assert_eq!(trusting.by, By::Fit);
     assert!(near(trusting.factor.value().k, 0.97));
-}
-
-#[test]
-fn a_broken_sheet_ends_with_a_clear_message() {
-    let mut lines = plate(1.0, 1.0, 1.0);
-    lines.edges[0].at[1] = f64::NAN;
-    assert_eq!(find(&lines, &sheet(1.0)), Err(Refused::NoNumber));
-    let mut lines = plate(1.0, 1.0, 1.0);
-    lines.edges[0].at = vec![1.0; 500];
-    assert_eq!(find(&lines, &sheet(1.0)), Err(Refused::TooMuch));
-    let lines = Lines {
-        error: 0.0,
-        ..plate(1.0, 1.0, 1.0)
-    };
-    assert_eq!(find(&lines, &sheet(1.0)), Err(Refused::NoError));
-    let nothing = Lines {
-        error: 0.1,
-        ..Lines::default()
-    };
-    assert_eq!(find(&nothing, &sheet(1.0)), Err(Refused::Nothing));
-    assert!(Refused::Nothing.to_string().ends_with('.'));
 }

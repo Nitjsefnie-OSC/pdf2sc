@@ -5,7 +5,7 @@ use std::io::{self, BufRead, Write};
 
 use pdf2sc_measured::{
     Edges, Found, Known, Lines, Lone, Of, Read, Round, Sheet, Unit, Verdict, Way, find, named,
-    plain, say, with_text,
+    plain, say, text_note, with_text,
 };
 
 #[derive(Default)]
@@ -71,6 +71,7 @@ fn fact(case: &mut Case, line: &str) -> Option<()> {
         "known" => {
             let [long, is] = <[f64; 2]>::try_from(numbers(words.get(..2)?)?).ok()?;
             case.sheet.known = Some(Known {
+                way: way(words.get(3)?)?,
                 long,
                 is,
                 unit: unit(words.get(2)?)?,
@@ -99,10 +100,16 @@ fn fact(case: &mut Case, line: &str) -> Option<()> {
         "text" => {
             let up = way(words.first()?)? == Way::Up;
             let [long, err] = <[f64; 2]>::try_from(numbers(words.get(1..3)?)?).ok()?;
+            let exact = match *words.get(3)? {
+                "exact" => true,
+                "picture" => false,
+                _ => return None,
+            };
             case.reads.push((
                 up,
                 Read {
-                    text: words[3..].join(" "),
+                    text: words[4..].join(" "),
+                    exact,
                     long,
                     err,
                 },
@@ -168,7 +175,8 @@ fn answer(case: &Case, words: bool, out: &mut impl Write) -> io::Result<()> {
             for (n, verdict) in verdicts.iter().enumerate() {
                 let (what, value) = match verdict {
                     Verdict::Agrees(v) => ("agrees", Some(v)),
-                    Verdict::Slip(v) => ("slip", Some(v)),
+                    Verdict::Slip { taken, .. } => ("slip", Some(taken)),
+                    Verdict::Against { read, .. } => ("against", Some(read)),
                     Verdict::Measured(v) => ("measured", Some(v)),
                     Verdict::Unchecked(v) => ("unchecked", Some(v)),
                     Verdict::Ask => ("ask", None),
@@ -178,6 +186,12 @@ fn answer(case: &Case, words: bool, out: &mut impl Write) -> io::Result<()> {
                     "{name} {id} {n} {what} {}",
                     value.map_or("-".to_string(), |v| plain(*v, 6))
                 )?;
+                if words
+                    && name == "read"
+                    && let Some(note) = text_note(&reads[n], verdict, unit)
+                {
+                    writeln!(out, "mark {id} {n} {note}")?;
+                }
             }
         }
     }
@@ -215,7 +229,7 @@ fn found_line(id: &str, found: &Found, out: &mut impl Write) -> io::Result<()> {
     };
     writeln!(
         out,
-        "found {id} {} k={} round_in={} unit={} unit_sure={} stretch={} print={} by={:?} round={} evidence={} lead={} doubts={} others={}",
+        "found {id} {} k={} round_in={} unit={} unit_sure={} stretch={} print={} stated={} by={:?} round={} evidence={} lead={} doubts={} others={}",
         if found.is_sure() { "sure" } else { "ask" },
         plain(factor.k, 6),
         short(factor.unit),
@@ -223,6 +237,7 @@ fn found_line(id: &str, found: &Found, out: &mut impl Write) -> io::Result<()> {
         if found.unit.is_sure() { "yes" } else { "no" },
         plain(found.stretch, 5),
         found.print.map_or("-".to_string(), |p| plain(p, 5)),
+        found.stated.map_or("-".to_string(), |s| plain(s, 6)),
         found.by,
         if found.round { "yes" } else { "no" },
         plain(factor.evidence, 1),

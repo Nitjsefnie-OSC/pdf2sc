@@ -3,6 +3,7 @@
 //! Provenance: original code. The words follow AGENTS.md (one plain sentence that says what to do) and the mark `CHECK: ` of
 //! docs/decisions/201-assumed.md.
 
+use crate::both::{Read, Verdict};
 use crate::find::{By, Doubt, Found, named};
 use crate::neat::{mm, plain, written};
 use crate::paper::{Print, print_kind};
@@ -45,6 +46,7 @@ pub fn say(found: &Found, sheet: &Sheet) -> Said {
             "The page is {percent} % {way} up than across, as from a scanner: that was taken out."
         ));
     }
+    rows.extend(stated_row(found, sheet));
     let unit = *found.unit.value();
     for doubt in named(&found.unit) {
         rows.push(match doubt {
@@ -73,7 +75,7 @@ pub fn say(found: &Found, sheet: &Sheet) -> Said {
 fn first_row(found: &Found, sheet: &Sheet) -> String {
     let start = "Measured from the lines: the sheet has no sizes.";
     if found.by == By::Known {
-        return format!("{start} All of them go by the one size that you typed.");
+        return format!("{start} All of them go by {}.", typed(sheet));
     }
     let scale = sheet.scale.map_or(String::new(), |s| {
         format!(" Scale {} from the title block.", ratio(s))
@@ -104,19 +106,28 @@ fn open_row(found: &Found, sheet: &Sheet) -> String {
         "Measured from the lines: the sheet has no sizes, and how large the part is, is not sure:";
     let has = |d: Doubt| named(&found.factor).any(|raised| raised == d);
     let why = if has(Doubt::KnownTooShort) {
-        "the size that you typed lies on a short line, and this sheet is too coarse for that. Take the longest one"
-            .to_string()
+        format!(
+            "{} lies on a short line, and this sheet is too coarse for that. Take the longest one",
+            typed(sheet)
+        )
+    } else if has(Doubt::KnownAslant) {
+        format!(
+            "{} lies aslant, and this page is longer one way than the other. Take one that runs straight across or up",
+            typed(sheet)
+        )
     } else if has(Doubt::StretchNotClear) && found.by == By::Known {
         "nothing shows whether the page is as high as it is wide, and one size cannot say it"
             .to_string()
     } else if has(Doubt::StretchNotClear) && found.by == By::Frame {
         "the sheet is too coarse to show whether the page is as high as it is wide".to_string()
     } else if has(Doubt::ScaleAgainstLines) {
-        let says = sheet
-            .scale
-            .map_or("the size that you typed".to_string(), |s| {
-                format!("the scale {} with this frame", ratio(s))
-            });
+        // A typed size goes before the title block, so it is the one that does not fit.
+        let says = match sheet.scale {
+            Some(scale) if found.by != By::Known => {
+                format!("the scale {} with this frame", ratio(scale))
+            }
+            _ => typed(sheet),
+        };
         format!("{says} does not fit the lengths, which are round at another size")
     } else if has(Doubt::PaperNotClear) {
         "the frame fits two papers".to_string()
@@ -133,10 +144,66 @@ fn open_row(found: &Found, sheet: &Sheet) -> String {
     format!("{start} {why}. {}", taken(found, sheet))
 }
 
+/// `the size of 40 mm that you typed`.
+fn typed(sheet: &Sheet) -> String {
+    let size = sheet
+        .known
+        .map(|k| format!(" of {}", written(k.is, k.unit)));
+    format!("the size{} that you typed", size.unwrap_or_default())
+}
+
+/// The typed size wins, and a title block that says otherwise is shown.
+fn stated_row(found: &Found, sheet: &Sheet) -> Option<String> {
+    let (known, scale, stated) = (sheet.known?, sheet.scale?, found.stated?);
+    let places = if known.unit == Unit::Mm { 1 } else { 2 };
+    Some(format!(
+        "check this: by the scale {} from the title block and the frame, the size that you typed would be about {} {}, and not {}. The size that you typed was taken.",
+        ratio(scale),
+        plain(known.is * found.factor.value().k / stated, places),
+        short(known.unit),
+        written(known.is, known.unit)
+    ))
+}
+
+/// The row of a size whose text was read too. None: the text and its line agree, or no line could check it. The name of a
+/// design with such a row begins with `NAME_BEGINS`.
+pub fn text_note(read: &Read, verdict: &Verdict, unit: Unit) -> Option<String> {
+    let text: String = read.text.chars().take(40).collect();
+    let long = |line: f64| {
+        let places = if unit == Unit::Mm { 2 } else { 3 };
+        format!("{} {}", plain(line, places), short(unit))
+    };
+    match *verdict {
+        Verdict::Agrees(_) | Verdict::Unchecked(_) => None,
+        Verdict::Slip { taken, line } => Some(format!(
+            "check this: \"{text}\" was read, and its line measures {}. {} was taken.",
+            long(line),
+            written(taken, unit)
+        )),
+        Verdict::Against { read: value, line } => Some(format!(
+            "check this: {} was taken as {}, and its line measures {}.",
+            written(value, unit),
+            if read.exact {
+                "the drawing gives it"
+            } else {
+                "it was read"
+            },
+            long(line)
+        )),
+        Verdict::Measured(value) => Some(format!(
+            "measured, check this: {}, from its line. No number could be read.",
+            written(value, unit)
+        )),
+        Verdict::Ask => Some(format!(
+            "\"{text}\" was read, which is no size, and its line does not say which one it is. Type this size."
+        )),
+    }
+}
+
 /// By what the sizes go, when the factor is not sure.
 fn taken(found: &Found, sheet: &Sheet) -> String {
     if found.by == By::Known {
-        return "All sizes go by the one size that you typed.".to_string();
+        return format!("All sizes go by {}.", typed(sheet));
     }
     let k = found.factor.value().k;
     let is_one = |print: f64| (print - 1.0).abs() < AS_DRAWN;

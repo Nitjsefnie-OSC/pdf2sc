@@ -33,7 +33,7 @@ def text_alone(dim):
 def of_finder(what, value, true):
     if what == "ask":
         return "asked"
-    marked = what in ("slip", "measured")
+    marked = what in ("slip", "against", "measured")
     if same(value, true):
         return "right and marked" if marked else "right"
     return "wrong and marked" if marked else "wrong without a mark"
@@ -53,7 +53,7 @@ def tables(out_dir, truths):
     answers = run.ask(cases)
     ways = ("text alone", "lines alone", "both")
     all_, by_sheet, by_slip = defaultdict(Counter), defaultdict(Counter), defaultdict(Counter)
-    spoiled = 0
+    changed = {"exact": Counter(), "picture": Counter()}
     for name, _ in cases:
         truth, answer = truths[name], answers[name]
         if "refused" in answer:
@@ -67,16 +67,26 @@ def tables(out_dir, truths):
             if dim["slip"]:
                 for way in ("text alone", "both"):
                     by_slip[f"{dim['slip']}, {way}"][got[way]] += 1
-            elif got["both"].startswith("wrong"):
-                spoiled += 1
+            count = changed["exact" if truth["sheet"] == "vector" else "picture"]
+            before, after = got["text alone"], got["both"]
+            count["texts"] += 1
+            count["spoiled"] += before == "right" and after.startswith("wrong")
+            count["asked"] += before == "right" and after == "asked"
+            count["mended"] += before.startswith("wrong") and after.startswith("right")
+            count["read"] += before == "asked" and after.startswith("right")
     order = [f"{sheet}, {way}" for sheet in ("vector", "scan300", "scan200", "scan100") for way in ways]
     total = sum(all_["both"].values())
     text = ["## Against and with the text\n",
             f"The same sheets, with their sizes: {total} sizes. Every size of \"lines alone\" has the mark \"measured, check this\". "
-            "In \"both\" a size has a mark when its number did not fit its line and one near reading did, or when no number was "
-            "read and the line gave a neat one.\n",
+            "In \"both\" a size has a mark when its number did not fit its line, or when no number was read and the line gave a "
+            "neat one. The exact text of a PDF is never replaced; of a text from a picture the one near reading that fits is "
+            "taken.\n",
             rows_of(all_), "**By the sheet**\n", rows_of({k: by_sheet[k] for k in order}),
             "**The damaged texts, by their damage**\n", rows_of(dict(sorted(by_slip.items()))),
-            f"A text that was read right and that \"both\" made wrong: {spoiled}.\n"]
+            "**What the line did to the texts, for each kind.** The vector sheets have the exact texts, the scans those from a picture.\n",
+            "| | texts | read right, now wrong | read right, now asked | read wrong, now right | not read, now right |",
+            "|---|--:|--:|--:|--:|--:|",
+            *(f"| {kind} | {c['texts']} | {c['spoiled']} | {c['asked']} | {c['mended']} | {c['read']} |" for kind, c in changed.items()),
+            ""]
     right = lambda way: 100 * (all_[way]["right"] + all_[way]["right and marked"]) / total  # noqa: E731
     return "\n".join(text), "/".join(f"{right(way):.1f}%" for way in ways)

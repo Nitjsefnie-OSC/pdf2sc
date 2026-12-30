@@ -38,6 +38,7 @@ fn made(bytes: Vec<u8>) -> Option<Tried> {
         name: "x.pdf",
         sha256: &"a".repeat(64),
         pages: 1,
+        kind: "pdf",
     };
     let sizes = page.sizes().ok()?;
     let read = read(&page, &sizes, &source, None, MODEL.answers.doubt).ok()?;

@@ -84,6 +84,7 @@ fn one_of_two_units_is_a_guess() {
             name: "x.pdf",
             sha256: &"a".repeat(64),
             pages: 1,
+            kind: "pdf",
         };
         let sizes = page.sizes().map_err(|e| e.to_string()).expect("sizes");
         let read =

@@ -28,8 +28,7 @@ pub struct Kept {
 /// The page reads the drawing again, not the file.
 pub fn of_a_file(next: Next) -> String {
     next.said()
-        .replace("open this PDF again", "open this file again")
-        .replace("open this PDF on", "open your drawing on")
+        .replace("open this drawing on", "open your drawing on")
 }
 
 fn many(n: usize, one: &str) -> String {
@@ -69,7 +68,7 @@ impl Kept {
             (Next::Yourself, ..) => "draw the part yourself from these sketches.".into(),
             // With the thickness alone the next part would still be in the wrong unit.
             _ if self.other_unit => {
-                let again = "open this PDF again";
+                let again = "open this file again";
                 next.said()
                     .replacen(again, &format!("{again}, check its Unit"), 1)
             }

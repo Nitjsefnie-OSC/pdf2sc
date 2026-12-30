@@ -4,6 +4,10 @@ on:
   pull_request:
   workflow_call: # plugin-release.yml: the same build and tests, at the tag
 permissions: {contents: read}
+# A newer push stops the older run of the same pull request (#328). Each other run, on main or for a release, is a group of its own.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ci-pull-{0}', github.event.pull_request.number) || format('ci-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # Only text is changed? Then only `rules` runs. A release and every doubt run everything.
   changes:
@@ -19,6 +23,7 @@ jobs:
       - run: python3 scripts/test_text_only.py
       - run: python3 tests/sheets/test_make.py
       - run: python3 tests/sheets/test_old.py
+      - run: python3 tests/sheets/test_causes.py
       - run: python3 tests/sheets/test_judge.py
       - run: python3 tests/charts/test_charts.py
       - run: python3 tests/charts/test_cases.py
@@ -94,6 +99,8 @@ jobs:
             plugin/target/reader.bin
           if-no-files-found: error
           retention-days: 30
+  # What the packed file does, in two jobs of about the same length (#328): `roundtrip` has the many parts that go through the page
+  # and the plugin, `plugin` the rest. The times of the steps in a run say which one a new step goes to.
   plugin:
     needs: pack
     runs-on: ubuntu-latest
@@ -112,6 +119,8 @@ jobs:
           mkdir -p target/pdf2sc/tests
           python3 -I ci/release.py unpack target/to-install target/pdf2sc
           python3 -I ci/cases.py ci/cases.json target/pdf2sc/tests
+      - name: Compile it once for all starts of SolidCraft after this (#328)
+        run: python3 -I ci/precompile.py target/pdf2sc "$RUNNER_TEMP/compiled"
       - name: Install, update and remove it
         run: python3 -I ci/install.py target/to-install "$RUNNER_TEMP/install"
       - run: solidcraft-cli plugin check target/pdf2sc
@@ -125,8 +134,6 @@ jobs:
         run: python3 -I ci/builds.py target/pdf2sc "$RUNNER_TEMP/builds"
       - name: A flat part from its outline and its thickness, against a calculation by hand
         run: python3 -I ci/flat.py target/pdf2sc "$RUNNER_TEMP/flat"
-      # The round trip (#8), here because its tests draw and compare with solidcraft-cli.
-      - run: python3 ../tools/roundtrip/test_roundtrip.py
       - name: The page, with the reader and the rules that `pack` has built
         run: PDF2SC_READER="$PWD/target/reader.bin" PDF2SC_RULES="$PWD/target/rules.bin" sh ../web/build.sh "$RUNNER_TEMP/page"
       - name: The whole way of a part
@@ -136,21 +143,6 @@ jobs:
           PAGE="$RUNNER_TEMP/page" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_same.py
           PAGE="$RUNNER_TEMP/page" ROUNDTRIP_ALL=1 python3 ../tools/roundtrip/test_evidence.py
           PAGE="$RUNNER_TEMP/page" python3 ../tools/roundtrip/test_small_views.py
-      - run: python3 ../tools/roundtrip/test_another.py
-      # STEP file, drawing, the page's own reader and file, the plugin, and the part compared with the STEP file by number.
-      # The two plain plates are a question: their two views would also fit a wedge (#78).
-      - name: 42 parts through the page and the plugin
-        run: |
-          python3 ../tools/roundtrip/own_parts.py "$RUNNER_TEMP/own"
-          python3 ../tools/roundtrip/roundtrip.py "$RUNNER_TEMP/own" --out "$RUNNER_TEMP/run" --page "$RUNNER_TEMP/page" --workers 4
-          node ../tools/roundtrip/pagefile.mjs "$RUNNER_TEMP/page" "$RUNNER_TEMP/files" "$RUNNER_TEMP"/run/*.pdf
-          python3 ../tools/roundtrip/by_plugin.py target/pdf2sc "$RUNNER_TEMP/run" "$RUNNER_TEMP/files" --out "$RUNNER_TEMP/by-plugin.jsonl" --least 40
-      - name: Bars with a small end view, from 1 mm, through the page and the plugin
-        run: |
-          python3 ../tools/roundtrip/small_parts.py "$RUNNER_TEMP/bars"
-          python3 ../tools/roundtrip/roundtrip.py "$RUNNER_TEMP/bars" --out "$RUNNER_TEMP/bars-run" --page "$RUNNER_TEMP/page" --workers 4
-          node ../tools/roundtrip/pagefile.mjs "$RUNNER_TEMP/page" "$RUNNER_TEMP/bars-files" "$RUNNER_TEMP"/bars-run/*.pdf
-          python3 ../tools/roundtrip/by_plugin.py target/pdf2sc "$RUNNER_TEMP/bars-run" "$RUNNER_TEMP/bars-files" --out "$RUNNER_TEMP/bars.jsonl" --least 40
       - name: Each size as precise as on the drawing, and its tolerance
         run: python3 ../tools/roundtrip/test_precision.py "$RUNNER_TEMP/page" "$RUNNER_TEMP/precision" target/pdf2sc
       - name: The test drawings through the page and the plugin
@@ -182,6 +174,45 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/saved"
           python3 ../tools/roundtrip/test_saved.py "$RUNNER_TEMP/page" "$RUNNER_TEMP/saved"
+  roundtrip:
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run: {working-directory: plugin}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install solidcraft-cli, checked by its sum
+        run: sh ci/install-tools.sh "$RUNNER_TEMP/tools"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: packed, path: plugin/target}
+      - name: What the packed file holds, and the cases for it
+        run: |
+          mkdir -p target/pdf2sc/tests
+          python3 -I ci/release.py unpack target/to-install target/pdf2sc
+          python3 -I ci/cases.py ci/cases.json target/pdf2sc/tests
+      - name: Compile it once for all starts of SolidCraft after this (#328)
+        run: python3 -I ci/precompile.py target/pdf2sc "$RUNNER_TEMP/compiled"
+      # The round trip (#8), here because its tests draw and compare with solidcraft-cli.
+      - run: python3 ../tools/roundtrip/test_roundtrip.py
+      - name: The page, with the reader and the rules that `pack` has built
+        run: PDF2SC_READER="$PWD/target/reader.bin" PDF2SC_RULES="$PWD/target/rules.bin" sh ../web/build.sh "$RUNNER_TEMP/page"
+      - run: python3 ../tools/roundtrip/test_another.py
+      # STEP file, drawing, the page's own reader and file, the plugin, and the part compared with the STEP file by number.
+      # The two plain plates are a question: their two views would also fit a wedge (#78).
+      - name: 42 parts through the page and the plugin
+        run: |
+          python3 ../tools/roundtrip/own_parts.py "$RUNNER_TEMP/own"
+          python3 ../tools/roundtrip/roundtrip.py "$RUNNER_TEMP/own" --out "$RUNNER_TEMP/run" --page "$RUNNER_TEMP/page" --workers 4
+          node ../tools/roundtrip/pagefile.mjs "$RUNNER_TEMP/page" "$RUNNER_TEMP/files" "$RUNNER_TEMP"/run/*.pdf
+          python3 ../tools/roundtrip/by_plugin.py target/pdf2sc "$RUNNER_TEMP/run" "$RUNNER_TEMP/files" --out "$RUNNER_TEMP/by-plugin.jsonl" --least 40
+      - name: Bars with a small end view, from 1 mm, through the page and the plugin
+        run: |
+          python3 ../tools/roundtrip/small_parts.py "$RUNNER_TEMP/bars"
+          python3 ../tools/roundtrip/roundtrip.py "$RUNNER_TEMP/bars" --out "$RUNNER_TEMP/bars-run" --page "$RUNNER_TEMP/page" --workers 4
+          node ../tools/roundtrip/pagefile.mjs "$RUNNER_TEMP/page" "$RUNNER_TEMP/bars-files" "$RUNNER_TEMP"/bars-run/*.pdf
+          python3 ../tools/roundtrip/by_plugin.py target/pdf2sc "$RUNNER_TEMP/bars-run" "$RUNNER_TEMP/bars-files" --out "$RUNNER_TEMP/bars.jsonl" --least 40
   # The reader as programs and as the page, built once (reader.yml) for `compare` and for all jobs of `signs`.
   reader:
     needs: changes
@@ -255,6 +286,8 @@ jobs:
       - name: Each third party part of the importer and of the reader for the page has its notice
         run: python3 -I plugin/ci/notices.py plugin/importer pdf2sc-importer
       - run: sh plugin/importer/package.sh target/pdf2sc-open
+      - name: Compile it once for all starts of SolidCraft after this (#328)
+        run: python3 -I plugin/ci/precompile.py target/pdf2sc-open "$RUNNER_TEMP/compiled"
       - run: solidcraft-cli plugin check target/pdf2sc-open
       - name: SolidCraft opens drawings with it, and says why it does not open others
         run: solidcraft-cli plugin test target/pdf2sc-open --require-cases
@@ -273,6 +306,8 @@ jobs:
       # All pairs run once a day: made-up-sheets.yml.
       - name: Untidy made-up sheets, each part once and each style once, against the list of what is not right yet (#266)
         run: python3 plugin/importer/ci/test_styles.py target/pdf2sc-open "$RUNNER_TEMP/made-up" --small
+      - name: Made-up sheets on which not each shape is a view of the part (#301)
+        run: python3 plugin/importer/ci/test_causes.py target/pdf2sc-open "$RUNNER_TEMP/causes"
       - name: Whole parts, each with one thing that a drawing standard allows, against the list of what is not right yet (#301)
         run: python3 -I tests/charts/whole/run.py target/pdf2sc-open
       - name: Sheets that were made to get a wrong part, 24 of 138, against the list of those that do (#301)
@@ -307,6 +342,8 @@ jobs:
           mkdir -p target/pdf2sc/tests
           $PY ci/release.py unpack target/to-install target/pdf2sc
           $PY ci/cases.py ci/cases.json target/pdf2sc/tests
+      - name: Compile it once for all starts of SolidCraft after this (#328)
+        run: $PY ci/precompile.py target/pdf2sc "$RUNNER_TEMP/compiled"
       - name: Install, update and remove it, in a folder with spaces and other letters
         run: $PY ci/install.py target/to-install "$RUNNER_TEMP/Einbau für 日本"
       - run: solidcraft-cli plugin check target/pdf2sc
@@ -320,7 +357,7 @@ jobs:
   tested:
     # Also when the run is cancelled: a skipped job would count as passed. Not for a change of text: it packs nothing.
     if: ${{ always() && needs.changes.outputs.text_only != 'true' }}
-    needs: [changes, rules, pack, plugin, rust, reader, signs, compare, open, systems]
+    needs: [changes, rules, pack, plugin, roundtrip, rust, reader, signs, compare, open, systems]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -328,7 +365,7 @@ jobs:
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          if [ "$RESULTS" != "success success success success success success success success success success" ]; then
+          if [ "$RESULTS" != "success success success success success success success success success success success" ]; then
             echo "::error::not all passed: $RESULTS"
             exit 1
           fi

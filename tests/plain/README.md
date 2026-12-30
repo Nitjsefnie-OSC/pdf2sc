@@ -42,21 +42,21 @@ python3 plugin/importer/ci/test_family.py <package folder> <empty folder>
 
 [test_family.py](../../plugin/importer/ci/test_family.py) opens each sheet with SolidCraft and judges the part by [the judge of the made-up sheets](../sheets/judge.py), which shares no code with the reader. Each sheet is right, right and marked ("check this"), asked (no part, and the reason), wrong and marked, or WRONG WITHOUT A MARK. The last one always fails. [known.json](known.json) lists the sheets that give no part today, with what the report says first. The test fails when a sheet does worse than the list says, and also when it does better: then its row goes, in the same pull request.
 
-| Part | a part before | a part after | right | marked | asked | wrong, marked | WRONG WITHOUT A MARK |
+| Part | a part in `main` | a part after | right | marked | asked | wrong, marked | WRONG WITHOUT A MARK |
 |---|---|---|---|---|---|---|---|
-| plate | 4 | 10 | 0 | 10 | 6 | 0 | 0 |
-| two-holes | 5 | 15 | 1 | 14 | 1 | 0 | 0 |
-| four-holes | 5 | 11 | 0 | 11 | 5 | 0 | 0 |
-| spacer | 10 | 14 | 5 | 9 | 2 | 0 | 0 |
-| washer | 7 | 13 | 2 | 11 | 3 | 0 | 0 |
-| disc | 4 | 12 | 0 | 12 | 4 | 0 | 0 |
-| bar | 5 | 11 | 0 | 11 | 5 | 0 | 0 |
-| bracket | 8 | 14 | 0 | 14 | 2 | 0 | 0 |
-| tapped | 4 | 8 | 0 | 8 | 8 | 0 | 0 |
-| pin | 16 | 16 | 0 | 16 | 0 | 0 | 0 |
-| rounded | 7 | 14 | 0 | 14 | 2 | 0 | 0 |
-| slot | 1 | 2 | 0 | 2 | 14 | 0 | 0 |
-| cbore | 0 | 0 | 0 | 0 | 16 | 0 | 0 |
-| **all** | **76** | **140** | **8** | **132** | **68** | **0** | **0** |
+| plate | 3 | 12 | 0 | 12 | 4 | 0 | 0 |
+| two-holes | 4 | 15 | 1 | 14 | 1 | 0 | 0 |
+| four-holes | 2 | 12 | 0 | 12 | 4 | 0 | 0 |
+| spacer | 7 | 14 | 5 | 9 | 2 | 0 | 0 |
+| washer | 7 | 14 | 2 | 12 | 2 | 0 | 0 |
+| disc | 4 | 13 | 0 | 13 | 3 | 0 | 0 |
+| bar | 3 | 11 | 0 | 11 | 5 | 0 | 0 |
+| bracket | 6 | 14 | 0 | 14 | 2 | 0 | 0 |
+| tapped | 4 | 9 | 0 | 9 | 7 | 0 | 0 |
+| pin | 15 | 16 | 0 | 16 | 0 | 0 | 0 |
+| rounded | 4 | 14 | 0 | 14 | 2 | 0 | 0 |
+| slot | 10 | 14 | 0 | 14 | 2 | 0 | 0 |
+| cbore | 0 | 6 | 0 | 6 | 10 | 0 | 0 |
+| **all** | **69** | **164** | **8** | **156** | **44** | **0** | **0** |
 
-"Before" is the reader before the rules of [the decision](../../docs/decisions/301-plain-parts.md), "after" is with them, both with SolidCraft 0.76.0 on the same sheets. Before, 4 were right, 72 right and marked, 132 asked. What still asks most: the thickness of a part of one view (16), sizes that make another shape than the drawing shows (11, the counterbored plate), the round end of a slot (10), a sheet that names no unit and whose lines fit both (6).
+"In `main`" is the importer of `main` after [#262](https://github.com/mkinney/pdf2sc/pull/262), "after" is with the rules of [the decision](../../docs/decisions/301-plain-parts.md), both with SolidCraft 0.76.0 on the same sheets. In `main`, 1 is right, 68 are right and marked, 136 ask, and 3 give a wrong part with a mark. Each of the 8 sheets of one view that say nothing about their thickness asks. What still asks most: the thickness of a part of one view (10, of which 8 do not say it), a sheet that names no unit and whose lines fit both (6), the projection (4), a depth with a unit of its own or in brackets at a counterbore (4), a word beside a hole (4), a size that was not found (4).

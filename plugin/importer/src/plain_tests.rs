@@ -10,7 +10,7 @@ use pdf2sc_reader::Drawing;
 use std::f64::consts::PI;
 
 const INCH: f64 = 25.4;
-const IN_THE_MIDDLE: [&str; 7] = [
+pub const IN_THE_MIDDLE: [&str; 7] = [
     "a-inch-marks-and-6mm",
     "b-decimals-inches-stated",
     "c-no-scale-given",
@@ -19,12 +19,12 @@ const IN_THE_MIDDLE: [&str; 7] = [
     "f-mm-sheet-inch-plate",
     "g-no-units-no-scale",
 ];
-const ELSEWHERE: [&str; 2] = [
+pub const ELSEWHERE: [&str; 2] = [
     "h-hole-off-center-no-position",
     "i-hole-off-center-both-ways",
 ];
 
-fn sheet(name: &str) -> Vec<u8> {
+pub fn sheet(name: &str) -> Vec<u8> {
     let folder = env!("CARGO_MANIFEST_DIR");
     let path = format!("{folder}/../../tests/plain/seven/{name}.pdf");
     std::fs::read(path).expect("the drawing")

@@ -1,6 +1,7 @@
 //! From a dimension's text and value to an expression that keeps what stood on the drawing: 2.40 stays
-//! `2.40 in`, 3 7/16 stays `3 7/16 in`. The text is used only when it reads as the value. When it reads
-//! as another number the two contradict each other, and nobody may choose between them but the person.
+//! `2.40 in`, 3 7/16 stays `3 7/16 in`, and `6mm` on a sheet in inches stays `6 mm` (#301). The text is used only when it
+//! reads as the value. When it reads as another number the two contradict each other, and nobody may choose between them but
+//! the person.
 //! Provenance: original code; how a text is read follows web/page/values.js of this repository, how an
 //! expression is written follows SolidCraft's guide to parameters (docs/book/src/guide/parameters.md).
 
@@ -20,6 +21,8 @@ type Reading = (Option<String>, f64);
 pub struct Size {
     /// For SolidCraft, with its unit.
     pub expression: String,
+    /// The expression is the text of the sheet, and not the number of the file with all its digits.
+    pub as_written: bool,
     /// What the person should know about it.
     pub remark: Option<String>,
 }
@@ -153,8 +156,9 @@ fn without<'a>(s: &'a str, mark: &str, at_start: bool) -> Option<&'a str> {
     }
 }
 
-/// Every way to read the text; empty when it is no plain number. True: it names another unit, and the numbers are converted.
-fn readings(text: &str, kind: Kind, unit: Unit) -> (Vec<Reading>, bool) {
+/// Every way to read the text; empty when it is no plain number. With the other unit, when the text names it: the numbers are
+/// converted then, and what is written is in that unit.
+fn readings(text: &str, kind: Kind, unit: Unit) -> (Vec<Reading>, Option<Unit>) {
     let plain: String = text
         .chars()
         .map(|c| match c {
@@ -168,14 +172,14 @@ fn readings(text: &str, kind: Kind, unit: Unit) -> (Vec<Reading>, bool) {
     let plain = plain.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut s = plain.as_str();
     if kind == Kind::Angle {
-        return (degrees(s), false);
+        return (degrees(s), None);
     }
     let (before, behind): (&[&str], &[&str]) = match kind {
         Kind::Diameter => (&["ø", "Ø", "⌀", "dia", "d"], &["dia.", "dia"]),
         Kind::Radius => (&["r"], &["rad.", "rad", "r"]),
         _ => (&[], &[]),
     };
-    let (mut dot, mut by) = (false, None);
+    let (mut dot, mut other) = (false, None);
     if let Some((mark, rest)) = before.iter().find_map(|m| Some((*m, without(s, m, true)?))) {
         // DIA.5 can be 5 or .5: both are tried.
         dot = mark == "dia" && rest.starts_with('.');
@@ -197,18 +201,19 @@ fn readings(text: &str, kind: Kind, unit: Unit) -> (Vec<Reading>, bool) {
     {
         s = rest;
         if its != unit && !number(s).is_empty() {
-            by = Some(its.factor() / unit.factor());
+            other = Some(its);
         }
     }
     let mut ways = number(s);
     if dot {
         ways.extend(number(s[1..].trim_start()));
     }
-    if let Some(k) = by {
-        // SolidCraft gets the number in the unit of the drawing, and not the text.
-        ways = ways.into_iter().map(|(_, n)| (None, n * k)).collect();
+    if let Some(its) = other {
+        // The number in the unit of the drawing; SolidCraft gets the text with its own unit, which it knows.
+        let k = its.factor() / unit.factor();
+        ways = ways.into_iter().map(|(w, n)| (w, n * k)).collect();
     }
-    (ways, by.is_some())
+    (ways, other)
 }
 
 /// The size for SolidCraft, or why it is not taken.
@@ -218,7 +223,8 @@ pub fn size(text: &str, value: f64, kind: Kind, unit: Unit) -> Result<Size, Stri
     if value < LEAST {
         return Err("The number is too small to be a size.".into());
     }
-    let (ways, is_other) = readings(text, kind, unit);
+    let (ways, other) = readings(text, kind, unit);
+    let its = other.unwrap_or(unit).sign();
     let near = |n: f64| (n - value).abs() <= NEAR * value;
     let of_value = format!("{value} {sign}");
     match ways.iter().find(|(_, n)| near(*n)) {
@@ -235,16 +241,22 @@ pub fn size(text: &str, value: f64, kind: Kind, unit: Unit) -> Result<Size, Stri
             } else {
                 None
             };
-            let expression = written.as_ref().map_or(of_value, |w| format!("{w} {sign}"));
-            Ok(Size { expression, remark })
+            let expression = written.as_ref().map_or(of_value, |w| format!("{w} {its}"));
+            let as_written = written.is_some();
+            Ok(Size {
+                expression,
+                remark,
+                as_written,
+            })
         }
         None if ways.is_empty() => Ok(Size {
             expression: of_value,
+            as_written: false,
             remark: Some(format!(
                 "Text on the drawing: \"{shown}\". Check the number."
             )),
         }),
-        None if is_other => Err(format!(
+        None if other.is_some() => Err(format!(
             "The text \"{shown}\" has another unit than the number, {value} {sign}. Correct it on the web page."
         )),
         None => Err(format!(

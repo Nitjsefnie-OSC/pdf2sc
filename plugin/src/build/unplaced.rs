@@ -10,11 +10,10 @@ use super::look_thread::{EITHER, shown_as, with_size};
 use super::no_drill::{measured_drill, without_drill};
 use super::page::{Arc, P, View, circle, dist, near};
 use super::thread_depth::{deep_told, fits_in};
+use super::thread_groups::{in_pieces, no_count};
 use super::threads::{Tap, Thread, drill_told};
 use super::{Given, Res, stop};
 use crate::file::Kind;
-
-pub const PIECES: &str = "a thread whose hole is not drawn as a whole circle";
 
 pub const WHICH_ROUND: &str = "a size that fits more than one group of equal rounds";
 
@@ -34,11 +33,11 @@ const MARKED: f64 = 1.0;
 
 /// Equal rounds of one view without a size.
 pub(super) struct Open {
-    view: usize,
+    pub view: usize,
     whole: bool,
     /// On the page.
-    radius: f64,
-    middles: Vec<P>,
+    pub radius: f64,
+    pub middles: Vec<P>,
     /// Then TYP does not say that it is for all of them.
     two_widths: bool,
 }
@@ -147,7 +146,7 @@ pub(super) fn fitting(open: &[Open], want: &Wanted, scale: Option<f64>) -> Vec<u
 }
 
 /// The holes that a note about a thread is for.
-fn wanted(note: &Note, tap: &Tap) -> Wanted {
+pub(super) fn wanted(note: &Note, tap: &Tap) -> Wanted {
     Wanted {
         whole: true,
         count: note.count,
@@ -166,36 +165,6 @@ pub fn tapped(note: &Note, tap: &Tap) -> Given {
         depth: note.depth.clone(),
         tap: Some(tap.clone()),
         ..Given::new(note.size, Kind::Diameter)
-    }
-}
-
-/// The question about a thread whose hole is drawn with a gap, or in pieces that do not go on from one to the next: no size on
-/// the sheet would help there.
-fn in_pieces(
-    views: &[View],
-    open: &[Open],
-    note: &Note,
-    sizes: &[Given],
-    scale: Option<f64>,
-) -> Res<()> {
-    let Thread::Hole(tap) = &note.thread else {
-        return Ok(());
-    };
-    let fits = |whole: bool| Wanted {
-        whole,
-        count: 1,
-        typical: true,
-        radius: shown_as(tap),
-    };
-    if with_size(sizes, note, tap).is_some() || !fitting(open, &fits(true), scale).is_empty() {
-        return Ok(());
-    }
-    match fitting(open, &fits(false), scale).first() {
-        Some(i) if scale.is_some() => {
-            let about = format!("{{{}}}, in {}", note.size, views[open[*i].view].called());
-            Err(stop(PIECES, &about))
-        }
-        _ => Ok(()),
     }
 }
 
@@ -246,6 +215,7 @@ pub fn placed(views: &[View], sizes: &Sizes, scale: Option<f64>) -> Res<(Vec<Giv
     }
     for note in &sizes.threads {
         in_pieces(views, &open, note, &out, scale)?;
+        no_count(views, &open, note, &sizes.threads, &out, scale)?;
         if let Thread::NoDrill(tap) = &note.thread
             && let Some(text) = measured_drill(views, note, tap, &mut out)?
         {

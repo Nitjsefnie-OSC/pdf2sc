@@ -1,11 +1,13 @@
 //! The thickness that a note of the sheet says in words, for a part of one view (#301): `1/4 THK`, `THICKNESS 6 MM`, `1/4" PLATE`.
 //! It is taken only with "Build it, and mark each guess", when no size and no typed number says it, when the note has one number
-//! and no word that is not known, and when all such notes agree. The part then says "check this" at its thickness.
+//! and no word that is not known, and when all such notes agree. The part then says "check this" at its thickness. Each note of
+//! the sheet is read, also one that the list for the person (thick.rs) leaves out: `MATL 3/16 IN ALUM`. A bare whole number
+//! beside a word for stock (`MATL 4 ALUM`, `5 PLATE`) is never taken, and it stops a note that says another thickness.
 //! Provenance: original code; the rule is docs/decisions/301-plain-parts.md.
 
-use crate::thick::{in_order, is_thickness};
+use crate::thick::is_thickness;
 use pdf2sc_plugin::file::{File, Unit};
-use pdf2sc_reader::sizes::Aside;
+use pdf2sc_reader::sizes::{Aside, Topic};
 
 /// Words that say it for sure beside a number.
 const SURE: [&str; 5] = ["THK", "THICK", "THICKNESS", "DICKE", "DICK"];
@@ -27,6 +29,18 @@ const STOCK: [&str; 13] = [
 ];
 /// mm: two notes that are so close say the same.
 const SAME: f64 = 1e-6;
+
+/// A bare whole number beside a word for stock that is so large names an alloy: 304, 1018, 6061.
+const ALLOY: f64 = 100.0;
+
+/// How sure a note is to say the thickness: by a word for it, by a word for stock beside a number with a unit, a point or a
+/// fraction, or by such a word beside a bare whole number, which can be an alloy or a count as well.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum By {
+    Word,
+    Stock,
+    Bare,
+}
 
 /// What one note says.
 #[derive(Clone, Debug, PartialEq)]
@@ -67,8 +81,8 @@ fn pieces(text: &str) -> Vec<String> {
     out
 }
 
-/// (the thickness in mm, whether a word says for sure that it is one)
-fn said(text: &str, sheet: Option<Unit>) -> Option<(f64, bool)> {
+/// The thickness in mm, and by what the note says it.
+fn said(text: &str, sheet: Option<Unit>) -> Option<(f64, By)> {
     let (mut values, mut unit, mut sure, mut stock) = (Vec::new(), None, false, false);
     // 304 STEEL and 6061 ALUM name an alloy: beside such a word only a number with a unit, a point or a fraction is a size.
     let mut bare = false;
@@ -98,36 +112,67 @@ fn said(text: &str, sheet: Option<Unit>) -> Option<(f64, bool)> {
     }
     let [value] = values[..] else { return None };
     let mm = value * unit.or(sheet)?.factor();
-    let stock = stock && (unit.is_some() || !bare);
-    (mm > 0.0 && mm.is_finite() && (sure || stock)).then_some((mm, sure))
+    let by = match (sure, stock) {
+        (true, _) => By::Word,
+        (false, true) if unit.is_some() || !bare => By::Stock,
+        // 304 STEEL and 6061 ALUM name an alloy and say nothing.
+        (false, true) if value < ALLOY => By::Bare,
+        (false, true) => return None,
+        (false, false) => return None,
+    };
+    (mm > 0.0 && mm.is_finite()).then_some((mm, by))
+}
+
+/// The notes of the sheet and the texts of its title block, each once, and the field MATERIAL behind its word.
+fn texts(material: Option<&String>, asides: &[Aside]) -> Vec<(String, String)> {
+    let notes = asides
+        .iter()
+        .filter(|a| matches!(a.topic, Topic::Notes | Topic::TitleBlock));
+    let notes = notes.flat_map(|a| a.each.iter().map(|e| (e[0].clone(), e[0].clone())));
+    let field = material.map(|m| (m.clone(), format!("MATERIAL {m}")));
+    let mut out: Vec<(String, String)> = Vec::new();
+    for one in notes.chain(field) {
+        if !out.iter().any(|o| o.0 == one.0) {
+            out.push(one);
+        }
+    }
+    out
 }
 
 /// The one thickness that the notes of the sheet say. None when a note that speaks of a thickness for sure cannot be read so,
-/// or when two notes differ: then the person says it.
+/// when two notes differ, or when a bare number beside a word for stock says another one: then the person says it.
 pub fn noted(file: &File, asides: &[Aside]) -> Option<Noted> {
     let material = file.drawing.title_block.material.as_ref();
-    let texts = in_order(material, asides);
-    let all: Vec<(Option<(f64, bool)>, &String)> = texts
-        .iter()
-        .map(|t| (said(t, file.drawing.unit), t))
-        .collect();
-    if all
-        .iter()
-        .any(|(said, t)| said.is_none() && is_thickness(t))
+    of_notes(file.drawing.unit, material, asides)
+}
+
+fn of_notes(unit: Option<Unit>, material: Option<&String>, asides: &[Aside]) -> Option<Noted> {
+    let every = asides.iter().flat_map(|a| a.each.iter().map(|e| &e[0]));
+    if every
+        .into_iter()
+        .any(|t| is_thickness(t) && said(t, unit).is_none())
     {
         return None;
     }
-    let any_sure = all.iter().any(|(said, _)| said.is_some_and(|s| s.1));
-    let mut counted = all
-        .iter()
-        .filter_map(|(said, t)| said.filter(|s| s.1 == any_sure).map(|s| (s.0, *t)));
-    let (mm, text) = counted.next()?;
-    counted
-        .all(|(other, _)| (other - mm).abs() < SAME)
-        .then(|| Noted {
-            mm,
-            text: text.clone(),
-        })
+    let texts = texts(material, asides);
+    let all = texts.iter().filter_map(|(text, read)| {
+        let (mm, by) = said(read, unit).or_else(|| said(text, unit))?;
+        Some((mm, by, text))
+    });
+    let all: Vec<(f64, By, &String)> = all.collect();
+    // What a word for the thickness says goes before what the stock says.
+    let best = if all.iter().any(|a| a.1 == By::Word) {
+        By::Word
+    } else {
+        By::Stock
+    };
+    let (mm, _, text) = *all.iter().find(|a| a.1 == best)?;
+    let agrees =
+        |a: &(f64, By, &String)| (a.1 == By::Stock && best == By::Word) || (a.0 - mm).abs() < SAME;
+    all.iter().all(agrees).then(|| Noted {
+        mm,
+        text: text.clone(),
+    })
 }
 
 #[cfg(test)]
@@ -148,18 +193,75 @@ mod tests {
             ("THK .500 [12.70]", inch, 12.7),
             ("2,5 DICK", Some(Unit::Mm), 2.5),
         ] {
-            let (got, sure) = said(text, sheet).unwrap_or_else(|| panic!("{text}"));
-            assert!((got - mm).abs() < 1e-9 && sure, "{text}: {got}");
+            let (got, by) = said(text, sheet).unwrap_or_else(|| panic!("{text}"));
+            assert!((got - mm).abs() < 1e-9 && by == By::Word, "{text}: {got}");
         }
         for text in [
             "1/4 PLATE",
             "MATL .25 ALUM",
             ".25 STOCK",
             "MAT'L: 1/4 STEEL",
+            "MATL 1/4 IN ALUM",
+            "MATERIAL: 6.35 MM STEEL",
         ] {
-            let (got, sure) = said(text, inch).unwrap_or_else(|| panic!("{text}"));
-            assert!((got - 6.35).abs() < 1e-9 && !sure, "{text}: {got}");
+            let (got, by) = said(text, inch).unwrap_or_else(|| panic!("{text}"));
+            assert!(
+                (got - 6.35).abs() < 1e-9 && by == By::Stock,
+                "{text}: {got}"
+            );
         }
+    }
+
+    fn sheet_with(notes: &[&str], material: Option<&str>) -> Option<Noted> {
+        let each = notes.iter().map(|n| [n.to_string(), "a note".to_string()]);
+        let aside = Aside {
+            topic: Topic::Notes,
+            text: notes.join("; "),
+            each: each.collect(),
+        };
+        of_notes(
+            Some(Unit::Inch),
+            material.map(String::from).as_ref(),
+            &[aside],
+        )
+    }
+
+    /// The whole way from the notes of a sheet: the stock with a unit word is the thickness, beside a title and a count.
+    #[test]
+    fn the_stock_with_a_unit_a_fraction_or_a_point_gives_the_thickness() {
+        let got = sheet_with(&["MATL 3/16 IN ALUM", "PLATE", "QTY 2"], None).expect("a thickness");
+        assert!((got.mm - 4.7625).abs() < 1e-9, "{got:?}");
+        assert_eq!(got.text, "MATL 3/16 IN ALUM");
+        for note in ["1/4 PLATE", "MATL .25 ALUM", ".25 STOCK", "6.35 MM STEEL"] {
+            let got =
+                sheet_with(&[note, "BREAK ALL EDGES"], None).unwrap_or_else(|| panic!("{note}"));
+            assert!((got.mm - 6.35).abs() < 1e-9, "{note}: {got:?}");
+        }
+        let got = sheet_with(&["DEBURR"], Some("1/4 ALUM")).expect("by the field MATERIAL");
+        assert!(
+            (got.mm - 6.35).abs() < 1e-9 && got.text == "1/4 ALUM",
+            "{got:?}"
+        );
+        let got = sheet_with(&["MATL 3/16 IN ALUM", "6061 ALUM"], None).expect("beside an alloy");
+        assert!((got.mm - 4.7625).abs() < 1e-9, "{got:?}");
+        // A note about the thickness that has words that are not known stops all.
+        let got = sheet_with(&["1/4 PLATE", "MILL TO 3/16 THK"], None);
+        assert_eq!(got, None, "MILL and TO are not known");
+        // A word for the thickness goes before the stock.
+        let got = sheet_with(&["1/4 PLATE", "3/16 THK"], None).expect("the word");
+        assert!((got.mm - 4.7625).abs() < 1e-9, "{got:?}");
+    }
+
+    #[test]
+    fn a_bare_whole_number_beside_the_stock_stays_a_question() {
+        for note in ["MATL 4 ALUM", "5 PLATE", "6061 ALUM", "304 STEEL", "2 PL"] {
+            assert_eq!(sheet_with(&[note], None), None, "{note}");
+        }
+        assert_eq!(sheet_with(&["DEBURR"], Some("6061 ALUM")), None);
+        // Two notes that differ, and a bare number that says another thickness than a clear note.
+        assert_eq!(sheet_with(&["1/4 PLATE", "MATL .375 ALUM"], None), None);
+        assert_eq!(sheet_with(&["MATL 3/16 IN ALUM", "5 PLATE"], None), None);
+        assert_eq!(sheet_with(&["PLATE", "QTY 2"], None), None);
     }
 
     #[test]
@@ -179,7 +281,9 @@ mod tests {
             "WALL 3 THK MIN",
         ] {
             let sheet = (text != "6 THK").then_some(Unit::Mm);
-            assert!(said(text, sheet).is_none(), "{text}");
+            // A bare whole number beside the stock is known as such, and never taken.
+            let taken = said(text, sheet).filter(|s| s.1 != By::Bare);
+            assert!(taken.is_none(), "{text}");
         }
     }
 }

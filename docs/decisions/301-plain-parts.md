@@ -15,14 +15,15 @@ Each rule is general; none knows a plate.
 | A line that the file writes as a closed path is that one line, not two. A leader drawn by hand, whose tip touches one circle only and misses its middle by less than 30 degrees, means that circle | none: it is how the file is read |
 | `6mm HOLE` without Ø is the diameter of a hole. DRILL, REAM, BORE and HOLE at a round hole say nothing about its shape. `(4) 8 DIA` is four times. A depth may have its unit sign: `.25" DEEP` | as before: a number without Ø at a circle says "check this" |
 | A hole and its counterbore in one line, `Ø5 THRU ⌴Ø9 ↧6`, are read as the two lines that a drawing by the book has. Three bare numbers, `5 DRILL 9 CBORE 6 DEEP`, stay a question | as two lines have it |
+| **The walls of a hole drawn on through its counterbore.** Who draws at home draws the drill first, from face to face, and the counterbore or countersink over it. By the book these hidden lines end at the floor of the mouth, and so they do on the part. Such a line, inside the mouth and in line with a wall of the hole, says nothing against the part ([look_mouth.rs](../../plugin/src/build/look_mouth.rs)). The walls of the mouth are not let on through the part, and no other line in it | none: it is how the hole is drawn, and each size of it stands on the sheet |
 | **The scale of a view is certain** when two sizes of different length agree on it, the own size of a hole among them, or when one size on its line agrees with the scale that the sheet states (`SCALE 2:1`, a page in points). Then a place without a size is measured | each measured place |
 | **A unit of its own.** The sheet names no unit, its stated scale fits two lines or more in one unit, and the own line of a size fits only in the other unit: that size is taken in the other unit | the size, and the unit of the sheet |
-| **The thickness in a note.** A part of one view, no size and no typed number says how thick it is, and one note does: `1/4 THK`, `THICKNESS 6 MM`, or the stock with a unit, a point or a fraction (`1/4 PLATE`, `MATL .25 ALUM`). The note has one number and no word that is not known, and all such notes agree | the thickness, and a row with the note |
+| **The thickness in a note.** A part of one view, no size and no typed number says how thick it is, and one note does: `1/4 THK`, `THICKNESS 6 MM`, or the stock with a unit, a point or a fraction (`1/4 PLATE`, `MATL .25 ALUM`, `MATL 3/16 IN ALUM`). The note has one number and no word that is not known, and all such notes agree. Each note of the sheet and the field MATERIAL are read for it | the thickness, and a row with the note |
 | **How the views stand.** No word names the projection: when both make the same part, nobody is asked. When one makes a part and in the other the dashed lines of a view show nothing, the first one is taken. Not for a turned part, whose end view decides, and not for a file that the page saved: "Build the part" asks as before | "Assumed: … projection" |
 
 ## What stays a question
 
-- A bare whole number beside a word for stock: `5 PLATE`, `MATL 4 ALUM`. 304 STEEL and 6061 ALUM name an alloy.
+- A bare whole number beside a word for stock: `5 PLATE`, `MATL 4 ALUM`. It is never taken, and when it differs from what a clear note says, that note is not taken either. 304 STEEL and 6061 ALUM name an alloy and say nothing. That the lines of a second view confirm such a number is not looked at yet: a part with a second view has its thickness from that view.
 - Two notes about the thickness that differ, and a part of one view that says nothing about it.
 - A sheet without a unit whose lines fit both, and one whose signs speak against each other.
 - A part that is not the same in both projections, when the views do not decide.
@@ -38,7 +39,8 @@ Each rule is general; none knows a plate.
 - A hole in the middle in one direction only, and a pair or a row that stands evenly about the middle: such places are measured and marked when the scale is certain, and asked about when it is not. [201-assumed.md](201-assumed.md) still holds for rows.
 - Another view as a witness for the scale.
 - A thread drawn in the middle of a part without a size for its place: only a plain hole is put there.
-- The round ends of a slot, whose radius follows from its width, and a counterbore whose hidden lines the builder does not match: both end as a question. They are the largest groups left in the family.
+- A slot with two parallel sides and round ends that touch them is built since the builder of [#326](https://github.com/mkinney/pdf2sc/pull/326): the radius of its ends is half its width, which follows and is no guess, and nothing is marked for it. 14 of 16 such sheets give the part; the two others have one view and say nothing about their thickness, and have to ask.
+- Of the plate with a counterbored hole, 6 of 16 sheets give the part. What stops the others, each by a rule that stays as it is here: a depth with a unit of its own on a sheet in the other unit (`X 6 mm DEEP`; the builder refuses "a depth in another unit than the drawing" for a saved file too, and that needs a decision of its own); a counterbore with its unit behind the number on such a sheet; two sizes in one line, each with the other unit in brackets (`⌴Ø.375 [9.52] X .250 [6.35] DEEP`); a sheet without a unit whose plate reads as mm and whose hole as inches; two views of which none shows the plate from above; and one sheet whose view from above has no hidden lines.
 
 ## How it is held
 

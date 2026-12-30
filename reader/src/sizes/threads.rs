@@ -4,7 +4,9 @@
 //! en.wikipedia.org/wiki/British_Association_screw_threads, all as named there.
 
 use super::doubt::Doubt;
+use super::odd::Odd;
 use super::pattern::{Found, patterns};
+use super::pitches;
 use super::value::plain;
 use super::whole::of_thread;
 
@@ -150,7 +152,12 @@ pub fn threads(up: &str) -> Option<Thread> {
     // What no part of the thread says is never dropped (whole.rs).
     let own = NAMED.without(&REQUIRED.without(&COUNTS.replaced(&rest, |_| " ".into())));
     let said = !doubts.is_empty() || measured;
-    doubts.extend(of_thread(up, &rest, &own, said));
+    let mut own = of_thread(up, &rest, &own, said);
+    let judged = [Odd::NoPitch, Odd::NoUsualPair].map(Doubt::Odd);
+    if !own.iter().any(|d| judged.contains(d)) {
+        own.extend(pitches::pitch(&rest).map(Doubt::Odd));
+    }
+    doubts.extend(own);
     let range = range.map(|r| Doubt::Range(first(&r), r.group(3).unwrap_or_default()));
     doubts.extend(range.clone());
     if measured {
@@ -196,6 +203,8 @@ mod tests {
             "G 1/2-14 HOLES",
             "M6 (5)",
             "6-32",
+            "M6 X 12",
+            "1/4-19",
         ] {
             let read = threads(text).unwrap_or_else(|| panic!("{text}"));
             assert!(!read.doubts.is_empty(), "{text}");

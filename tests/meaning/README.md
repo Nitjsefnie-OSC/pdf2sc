@@ -31,7 +31,7 @@ A table of texts, each with what it must mean ([#301](https://github.com/mkinney
 
 `rows/std-*.txt` has the ways of `tests/charts/STANDARDS.md` ([#301](https://github.com/mkinney/pdf2sc/issues/301)) that the text says by itself ([#311](https://github.com/mkinney/pdf2sc/issues/311)). Above each group stands the way, with the name of its case in brackets, and in most groups a look-alike that means something else. Only lines, places or views tell the others: [no-text.md](no-text.md) lists them. All words and numbers are our own.
 
-A finish, a hardness or a torque is never a size, and never a tolerance of its neighbour. Behind the table the test prints how many texts that are no size would become one, with a mark, when a line of the drawing carries them. That is no fault here, and not good either.
+A finish, a hardness, a torque, a coat or a weight is never a size, and never a tolerance of its neighbour ([decision](../../docs/decisions/311-statements.md)). Behind the table the test prints how many texts that are no size would become one, with a mark, when a line of the drawing carries them. That is no fault here, and not good either.
 
 ## What the texts say about the sheet
 

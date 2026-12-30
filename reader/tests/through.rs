@@ -55,16 +55,13 @@ fn so_many_holes_that_go_through_are_a_count() {
 /// DRILL and REAM say that it is a hole, so THRU beside them asks nothing.
 #[test]
 fn a_drilled_hole_at_a_line_stays_a_hole() {
-    for (said, word) in [
-        ("30 DRILL THRU", "DRILL"),
-        ("30 REAM THRU", "REAM"),
-        ("30 THRU DRILL", "DRILL"),
-    ] {
+    for said in ["30 DRILL THRU", "30 REAM THRU", "30 THRU DRILL"] {
         let all = read(&length(said, 60.0, 200.0, 60.0));
         let hole = one(&all, "Ø30");
         assert_eq!((hole.kind, hole.value), (Kind::Diameter, Some(30.0)));
         assert_eq!(hole.fits, Some(true), "{said}");
-        assert_eq!(hole.doubts, [Doubt::ByWord(word.into())], "{said}");
+        // A drill makes round holes: on a sheet in mm the word alone asks nothing (docs/decisions/311-statements.md).
+        assert_eq!(hole.doubts, [], "{said}");
         assert!(hole.others.is_empty(), "{said}: {:?}", hole.others);
         others_are_sure(&all);
     }

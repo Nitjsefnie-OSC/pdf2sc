@@ -32,6 +32,8 @@ pub enum Odd {
     NoUsualPair,
     /// .06 CHAM
     NoAngle,
+    /// CHAM 45°
+    NoLength,
     /// 10 THRU at a line
     SlotOrHole,
 }
@@ -58,6 +60,7 @@ impl Odd {
             Self::NoPitch => "is the second number a depth or a length?",
             Self::NoUsualPair => "is it a thread? Its pitch is not usual",
             Self::NoAngle => "which angle does this chamfer have?",
+            Self::NoLength => "how long is this chamfer?",
             Self::SlotOrHole => "is it a length, as of a slot, or the diameter of a hole?",
         }
     }
@@ -103,6 +106,7 @@ impl fmt::Display for Odd {
                 "So many threads for an inch are not usual at this size. Look whether it is a thread, and whether its numbers are right."
             }
             Self::NoAngle => "A chamfer without its angle: 45° is usual, and it is not said here.",
+            Self::NoLength => "How long this chamfer is, is not said.",
             Self::SlotOrHole => {
                 "It goes through (THRU) and has no sign Ø, and its line ends at no circle. It is read as a length, as of a slot. Look whether it is the diameter of a hole."
             }

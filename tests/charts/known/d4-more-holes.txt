@@ -4,17 +4,17 @@ count-word-dash-before | asked | asked | 2-6 DIA: value 2.0
 count-word-off | asked | asked | 4 OFF 5 DIA: value 4.0
 count-word-places | right | marked | Ø5 3 PLACES: The drawing says 12 of this size, but 16 circles of it are drawn.
 count-word-plcs | right | marked | Ø5 4 PLCS: The drawing says 12 of this size, but 16 circles of it are drawn.
-hole-words-cbore | missed | missed | X 6 DEEP: not found; 14 C'BORE: not found; 8 DRILL: It is read as a diameter, because of the word beside it: DRILL.; A whole number at this word can also be the number of a drill, or how many holes there are.; Near it stands 14 C'BORE X 6 DEEP. It is not known whether that belongs to it.
-hole-words-csk | missed | missed | CSK 82° TO 12 DIA: not found; 6 DRILL: It is read as a diameter, because of the word beside it: DRILL.; A whole number at this word can also be the number of a drill, or how many holes there are.; Near it stands CSK 82° TO 12 DIA. It is not known whether that belongs to it.
+hole-words-cbore | marked | marked | 8 DRILL: It is read as a diameter, because of the word beside it: DRILL.; A whole number at this word can also be the number of a drill, or how many holes there are.
+hole-words-csk | marked | marked | 6 DRILL: It is read as a diameter, because of the word beside it: DRILL.; A whole number at this word can also be the number of a drill, or how many holes there are.
 hole-words-sf | marked | marked | Ø7 THRU: Near it stands SF Ø15. It is not known whether that belongs to it.; SF Ø15: Other words stand beside it: SF.
 hole-one-of-four-sized | marked | marked | Ø6: The drawing says 1 of this size, but 4 circles of it are drawn.
 hole-work-drill-number | asked | asked | DR NO. 30 (.128): value 30.0
 hole-work-drill | marked | marked | DRILL 6: It is read as a diameter, because of the word beside it: DRILL.; A whole number at this word can also be the number of a drill, or how many holes there are.
-hole-work-ream | marked | marked | 10 REAM: It is read as a diameter, because of the word beside it: REAM.; A whole number at this word can also be the number of a drill, or how many holes there are.
+hole-work-ream | marked | right | 10 REAM: It is read as a diameter, because of the word beside it: REAM.; A whole number at this word can also be the number of a drill, or how many holes there are.
 hole-screw-below-surface | asked | asked | made up: diameter FOR M5 SOCKET SCREW
-hole-far-leader | marked, not at its place | marked, not at its place | Ø6: Not joined to a line of the drawing.
+hole-far-leader | right | marked | Ø6: The drawing says 3 of this size, but 9 circles of it are drawn.
 thread-title-only | missed | missed | SCREW, M6 X 30, FULLY THREADED: not found
-count-bracket-behind | right | marked | Ø6 (2x): The drawing says 2 of this size, but 9 circles of it are drawn.
+count-bracket-behind | right | marked | Ø6 (2x): The drawing says 3 of this size, but 9 circles of it are drawn.
 count-bracket-before | asked | asked | (3x) Ø7: its number has no value
 hole-curved-leader | marked, not at its place | marked, not at its place | Ø7: Not joined to a line of the drawing.
 hole-shared-chamfer-note | marked | marked | CHAMFER 2: A chamfer without its angle: 45° is usual, and it is not said here.

@@ -30,8 +30,8 @@ pub fn limits_form() -> String {
 
 fn size_form() -> String {
     let limits = limits_form();
-    let count =
-        r"(?:(?<count>\d{1,3}) ?(?:[X×](?= ?[Ø.\dRS□(])|(?:HOLES?|PLACES?|PLCS?\.?)(?= )) ?)?";
+    // (4) 8 DIA, as people write it at home (#301): how many, in brackets before the size.
+    let count = r"(?:(?:\((?<many>\d{1,2})\)(?= ?[Ø.\d])|(?<count>\d{1,3}) ?(?:[X×](?= ?[Ø.\dRS□(])|(?:HOLES?|PLACES?|PLCS?\.?)(?= ))) ?)?";
     let degree = r#"(?<degree> ?(?:°|DEG\.?)(?: ?\d+ ?')?(?: ?\d+ ?")?)?"#;
     let times = r"(?: ?\(?(?<![\d.,])(?<times>\d{1,3}) ?(?:X|PLACES?|PLCS?\.?|HOLES?)\)?)?";
     let front = format!(r"^{count}(?<sign>{SIGN})? ?(?<number>{NUMBER}){degree}(?<unit> ?{UNIT})?");
@@ -51,13 +51,17 @@ patterns! {
     DEG = new(r"DEG\.?");
     SLASH = new(r" ?[/⁄] ?");
     MIXED = new(r"-(?=\d+/)");
+    /// 100-25-10 is no size with two limits: they need a sign each, or a blank between them.
+    CHAIN = new(r"^(?:-[\d.,]+-|\+[\d.,]+\+)[\d.,]+$");
     MAYBE_THOUSAND = new(r"^\d{{1,3}},\d{{3}}$");
     /// The parts of a tolerance: how it is written with single blanks.
     FIRST_SIGN = new(r"^([+-]) ?");
     LIMIT_SLASH = new(r" ?/ ?(?=[+-])");
     NEXT_SIGN = new(r"([\d.,]) ?([+-]) ?");
     SAID_BY_KIND = any_case(r"\b(?:DIA|RAD|R|REF)\b\.?");
-    COUNTED = any_case(r"\b(?:HOLES?|PLACES?|PLCS?)\b\.?");
+    TYPICAL = any_case(r"\bTYP(?:ICAL)?\b");
+    /// How often: TYP says no more when a number says it too.
+    COUNTED = any_case(r"\b(?:TYP(?:ICAL)?|HOLES?|PLACES?|PLCS?)\b\.?");
     COUNT_WORD = new(r"HOLES?|PLACES?|PLCS?");
     FIT = new(r"(?:^|[ ,\d])[A-HJ-NP-Z]{{1,2}}\d{{1,2}}");
     BOLT_CIRCLE = new(r"B\.?C\b");
@@ -196,9 +200,14 @@ pub fn size(r: &Run, whole: &str, unit: Option<Unit>) -> Option<Reading> {
     is_whole.then_some(())?;
     // What stands behind the number, in the letters of the drawing: h7 is another fit than H7.
     let said = slice(inner, m.span_of("behind"));
-    let (count, times) = (m.named("count"), m.named("times"));
+    let count = m.named("count").or_else(|| m.named("many"));
+    let times = m.named("times");
     let mut rest = SAID_BY_KIND.without(&said);
     if count.is_some() || times.is_some() {
+        if TYPICAL.is(&rest) {
+            read.told
+                .push("TYP: it counts for all places of its number of times.".into());
+        }
         rest = COUNTED.without(&rest);
     }
     let rest: Vec<&str> = rest.split(' ').filter(|w| !w.is_empty()).collect();
@@ -276,6 +285,9 @@ fn read_tolerance(
         return false;
     }
     let mut parsed = value::tolerance(&limits, None);
+    if CHAIN.is(&m.named("tolerance").unwrap_or_default()) {
+        parsed = None;
+    }
     if let Some(side) = side {
         parsed = side.tolerance;
         read.one_side = one.clone();

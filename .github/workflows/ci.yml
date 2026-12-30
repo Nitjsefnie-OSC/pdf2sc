@@ -25,6 +25,7 @@ jobs:
       - run: python3 tests/sheets/test_old.py
       - run: python3 tests/sheets/test_causes.py
       - run: python3 tests/sheets/test_judge.py
+      - run: python3 tests/plain/test_make.py
       - run: python3 tests/charts/test_charts.py
       - run: python3 tests/charts/test_cases.py
       - run: python3 tests/charts/test_standards.py
@@ -302,6 +303,10 @@ jobs:
             !target/pdf2sc-open/tests/
           if-no-files-found: error
           retention-days: 30
+      - name: Home drawings, the simplest parts that a person at home draws, give their part (#301)
+        run: python3 plugin/importer/ci/test_plain.py target/pdf2sc-open "$RUNNER_TEMP/plain"
+      - name: The family of home drawings, 208 sheets of 13 simple parts, against the list of what gives no part yet (#301)
+        run: python3 plugin/importer/ci/test_family.py target/pdf2sc-open "$RUNNER_TEMP/family"
       # Last, because a change of the reader makes it red more often than the others.
       # All pairs run once a day: made-up-sheets.yml.
       - name: Untidy made-up sheets, each part once and each style once, against the list of what is not right yet (#266)

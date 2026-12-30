@@ -320,6 +320,7 @@ mod tests {
         for text in [
             "HOLE TOLERANCE ±.002",
             "ISO 2768-2-K",
+            "ISO 2768",
             "DECIMALS AND FRACTIONS ±.01",
         ] {
             assert!(statement(text).unknown > 0, "{text}");

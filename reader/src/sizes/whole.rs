@@ -39,6 +39,8 @@ patterns! {
     NUMBERED_ALONE = new(r"^{NUMBERED}$");
     SOME_ANGLES = new(r"^\d{{1,3}} ?[X×] ?[\d.,]+ ?°$");
     TYPICAL = new(r"(?<![A-Z])TYP(?![A-Z])");
+    /// CHAM 45°
+    ONLY_ANGLE = new(r"^[^\d]*{NUMBER} ?°[^\d]*$");
     TWO_SIZES = new(r"{NUMBER} ?[X×] ?{NUMBER}");
     /// The words of a chamfer that are understood, and then its numbers.
     OF_CHAMFER = new(r"(?<![A-Z\d.,/])(?:CHAM(?:FER)?S?|CHFR|TYP|\d{{1,3}} ?(?:[X×](?! ?[\d.,])|PLACES?|PLCS?))(?![A-Z\d])\.?");
@@ -113,6 +115,8 @@ pub fn chamfer(up: &str, text: String) -> Reading {
         read.doubt(Doubt::MaybeChamfer("two sizes"));
     } else if !up.contains('°') && !TWO_SIZES.is(up) {
         read.doubt(Doubt::Odd(Odd::NoAngle));
+    } else if ONLY_ANGLE.is(up) {
+        read.doubt(Doubt::Odd(Odd::NoLength));
     }
     if TYPICAL.is(up) {
         read.doubt(Doubt::Word(Word::Typical));
@@ -198,6 +202,7 @@ mod tests {
         assert_eq!(doubts(".06 X 45° TYP."), std::slice::from_ref(&typical));
         assert_eq!(doubts("1 X 45° (TYP)"), [typical]);
         assert_eq!(doubts(".06 CHAM"), [Doubt::Odd(Odd::NoAngle)]);
+        assert_eq!(doubts("CHAM 45°"), [Doubt::Odd(Odd::NoLength)]);
         assert_eq!(
             doubts(".05 X 45° EACH END"),
             [Doubt::Left("EACH END".into())]

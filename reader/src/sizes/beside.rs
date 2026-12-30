@@ -173,7 +173,7 @@ pub fn beside(items: &mut [Item], stray: &[bool], others: &mut [Option<Why>], te
     let mut of = Vec::new();
     for i in texts.order.iter().copied() {
         let r = &texts.runs[i];
-        let why = others[i].filter(|w| !matches!(w, Why::Second | Why::Frame));
+        let why = others[i].filter(|w| !matches!(w, Why::Second | Why::Frame | Why::Work(_)));
         if let Some(why) = why.filter(|_| !texts.own.contains(&i)) {
             let away = matches!(why, Why::Title | Why::Table | Why::Zone | Why::Scale);
             spots.push(spot(r, away, None));

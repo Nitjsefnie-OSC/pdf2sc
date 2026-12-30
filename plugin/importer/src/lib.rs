@@ -58,6 +58,9 @@ mod measured;
 #[cfg(test)]
 mod measured_tests;
 mod meet;
+mod mixed;
+#[cfg(test)]
+mod mixed_tests;
 mod model;
 #[cfg(test)]
 mod mouth_tests;
@@ -81,6 +84,10 @@ mod part;
 mod path;
 #[cfg(test)]
 mod pictured_tests;
+#[cfg(test)]
+mod plain_report_tests;
+#[cfg(test)]
+mod plain_tests;
 mod points;
 mod report;
 mod rows;
@@ -114,6 +121,7 @@ mod surfaces;
 mod tests;
 mod texts;
 mod thick;
+mod thick_note;
 mod thoughts;
 mod tried;
 #[cfg(test)]

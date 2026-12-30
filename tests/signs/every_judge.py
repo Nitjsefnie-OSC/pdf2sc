@@ -93,7 +93,12 @@ def digits(text):
 
 
 def holds(want, text):
-    """Is this size in the text, and not as a piece of a longer number?"""
+    """Is this size in the text, and not as a piece of a longer number? The size of a counterbore or countersink is a diameter, and the
+    reader may write its Ø where the sheet has none: ⌴Ø40 is ⌴40."""
+    return any(holds_so(want, t) for t in {text, text.replace("⌴Ø", "⌴").replace("⌵Ø", "⌵")})
+
+
+def holds_so(want, text):
     return re.search(rf"(?<![\d.,]){re.escape(want)}(?!\d)" if want[0].isdigit() else rf"{re.escape(want)}(?!\d)", text) is not None
 
 

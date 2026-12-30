@@ -110,3 +110,8 @@ marked | mm | 40 // behind R3.2
 why: 0,5 rad in small letters can be an angle of 29 degrees. 0.6 rad has to ask (std-numbers.txt), and nothing in the text tells the two apart.
 repair: the line decides: at an arc it is a radius.
 marked | mm | 0,5 rad
+
+== The surface sign as a letter with a bare number
+why: √32 behind a size is a finish, but √ 40 alone can be a size beside a sign that nobody has read (tests/signs/finish.py), and nothing in the text tells the two apart. So the number is not set aside, and the size beside it asks.
+repair: works.rs (ROUGH_SIGN): the place decides, a sign at a surface or a number at a dimension line.
+marked | inch | Ø1.250 // behind √32

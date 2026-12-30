@@ -215,6 +215,12 @@ impl View {
         [self.x1 - self.x0, self.y1 - self.y0]
     }
 
+    /// Whether it shows hidden lines of its own. A view without any can lack them while the others have theirs (#188): then it is no
+    /// proof that something is not there, unless that would have to be seen in full lines.
+    pub fn shows_hidden(&self) -> bool {
+        !self.dashed.is_empty() || !self.dashed_arcs.is_empty()
+    }
+
     /// Three marks on a short arc say little about its circle when they are a little off: the only arc that carries them all.
     pub fn only_arc(&self, marks: &[P]) -> Option<&Arc> {
         let its = |a: &&Arc| !a.whole() && marks.iter().all(|p| a.carries(*p));

@@ -48,7 +48,8 @@ patterns! {
     /// Rp 1/2 is a pipe thread.
     ROUGH = new(r"^(?:[UL] )?(?:√ ?)?(?:(?:FINISH|ROUGHNESS)[ :]+)?R(?:[AZTQ]|MAX|P(?! ?\d+/)) ?=? ?[.,]?\d");
     ROUGH_BEHIND = new(r"^{RANGE} ?(?:{MICRO} ?(?:IN|M)\.? )?(?:R[AZPTQ]|RMS|AA|CLA|MICRO ?INCH(?:ES)?|{MICRO} ?IN)\b(?! ?=? ?[.,]?\d)");
-    ROUGH_SIGN = new(r"^√");
+    /// The sign with more than a bare number behind it. `√ 40` alone can be a size beside a sign that nobody has read: it stays a size and asks.
+    ROUGH_SIGN = new(r"^√(?! ?[\d.,]+$)");
     ROUGH_WAY = new(r"^-?{RANGE} ?/ ?R[AZ] ?\d");
     ROUGH_WORDS = new(r"^(?:MACHINE |SURFACE |MAX |ALL )*(?:FINISH|ROUGHNESS|TEXTURE|SURFACES|CLA|F\.?A\.?O\.?):? (?:MAX )?\d{{1,3}}(?![\d.,/]| ?(?:PLACES|PLCS|SIDES|MM\b))");
     ROUGH_OVER = new(r"^\d{{1,3}} (?:FINISH|ALL OVER)\b");
@@ -124,7 +125,7 @@ mod tests {
         for (kind, all) in [
             (
                 Work::Finish,
-                "Ra 3.2|Ra6.3|3.2 Ra|125 RMS|√ 63|32 µin|FINISH 125|125 ALL OVER|0.8/Ra 1.6|U Ra 3.2|Rmax 4",
+                "Ra 3.2|Ra6.3|3.2 Ra|125 RMS|√ N6|√63 ALL OVER|32 µin|FINISH 125|125 ALL OVER|0.8/Ra 1.6|U Ra 3.2|Rmax 4",
             ),
             (
                 Work::Hardness,
@@ -155,7 +156,7 @@ mod tests {
     fn what_looks_alike_stays_with_the_sizes() {
         let all = "R3.2|RAD 3.2|3.2 R|125|Ø24 N7|.030 DEEP|.040 THK|Rc 1/2|Rp 1/2|52 ±2|80 IN|3.75 LG|40 Ra 3.2|40 HRC 60|40 HB 250|40 √ Ra 1.6|\
             Ø24 H8 √ Ra 0.8|Ø.750 AFTER PLATING|.750 AFTER PLATING|1/4 PLATE|COPPER PLATE 1/4|.065 WT|16 G|FINISH .500|\
-            FINISH 2 PLACES|MASS 12|GRIND .500 TO 60 HRC|45° C'SINK|45° C|12 M|R 60|M6|C48|.500 CASE HARDEN .03|N7";
+            FINISH 2 PLACES|MASS 12|GRIND .500 TO 60 HRC|45° C'SINK|45° C|12 M|R 60|M6|C48|.500 CASE HARDEN .03|N7|√ 63|√ 40";
         for text in all.split('|') {
             assert_eq!(work_of(text.trim()), None, "{text}");
         }

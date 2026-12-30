@@ -10,7 +10,7 @@ use super::measure::{BEHIND, NUMBER, SIGN, UNIT, ZERO, limits_form, size};
 use super::pattern::{Found, patterns};
 use super::reading::{About, Reading, Sort};
 use super::run::Run;
-use super::sound::turns;
+use super::sound::{turns, unguess};
 use super::threads::{CUT, threads};
 use super::twice::{in_unit, rounded, second, square};
 use super::whole::{chamfer, of_note};
@@ -147,6 +147,8 @@ fn cut(r: &Run, text: &str, unit: Option<Unit>) -> Option<Reading> {
     let rest = BLANKS.replaced(&format!("{left} {right}"), |_| " ".into());
     let rest = rest.trim_matches([' ', ':', ',', '-']);
     let mut main = size(r, rest, unit).filter(|_| !MANY.is(&upper(rest)))?;
+    // DRILL says more than THRU: it is a hole at any line, and a whole number can be the one of a drill.
+    unguess(&mut main);
     let of_hole = matches!(main.sort, Sort::Length | Sort::Diameter);
     main.value.filter(|_| of_hole)?;
     let said = part(text, word.start(), word.end());

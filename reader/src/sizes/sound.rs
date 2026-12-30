@@ -117,18 +117,25 @@ pub fn check(
     }
 }
 
-/// 10 THRU at a dimension line and at no circle: a slot or a window goes through too, so the length stays a length. It can still be
-/// a hole that is seen from its side, and that is asked.
-pub fn at_line(read: &mut Reading) {
+/// Takes the guess by THRU back: the size is what its text says without it. The answer is where the guess stood among the doubts.
+pub fn unguess(read: &mut Reading) -> Option<usize> {
     let by_word = |d: &Doubt| matches!(d, Doubt::ByWord(w) if w == THRU);
-    let Some(at) = read.doubts.iter().position(by_word) else {
-        return;
-    };
-    read.doubts[at] = Doubt::Odd(Odd::SlotOrHole);
-    read.others.push(read.text.clone());
+    let at = read.doubts.iter().position(by_word)?;
+    read.doubts.remove(at);
     read.text.remove(0);
     read.sort = Sort::Length;
     read.signed = false;
+    Some(at)
+}
+
+/// 10 THRU at a dimension line and at no circle: a slot or a window goes through too, so the length stays a length. It can still be
+/// a hole that is seen from its side, and that is asked.
+pub fn at_line(read: &mut Reading) {
+    let round = read.text.clone();
+    if let Some(at) = unguess(read) {
+        read.doubts.insert(at, Doubt::Odd(Odd::SlotOrHole));
+        read.others.push(round);
+    }
 }
 
 /// The parts of equal turns with their sum: the turns as a size with its count, the sum as it is written, and whether it is

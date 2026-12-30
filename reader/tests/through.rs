@@ -2,8 +2,8 @@
 
 mod common;
 
-use common::drawn::{leader, length, one, others_are_sure, read, round};
-use common::text;
+use common::drawn::{leader, length, one, others_are_sure, read, round, sizes_of};
+use common::{text, with};
 use pdf2sc_reader::sizes::{Doubt, Kind, Odd};
 
 #[test]
@@ -50,4 +50,38 @@ fn so_many_holes_that_go_through_are_a_count() {
     assert!(!hole.sure());
     assert!(!all.sizes.iter().any(|s| s.value == Some(4.0)));
     others_are_sure(&all);
+}
+
+/// DRILL and REAM say that it is a hole, so THRU beside them asks nothing.
+#[test]
+fn a_drilled_hole_at_a_line_stays_a_hole() {
+    for (said, word) in [
+        ("30 DRILL THRU", "DRILL"),
+        ("30 REAM THRU", "REAM"),
+        ("30 THRU DRILL", "DRILL"),
+    ] {
+        let all = read(&length(said, 60.0, 200.0, 60.0));
+        let hole = one(&all, "Ø30");
+        assert_eq!((hole.kind, hole.value), (Kind::Diameter, Some(30.0)));
+        assert_eq!(hole.fits, Some(true), "{said}");
+        assert_eq!(hole.doubts, [Doubt::ByWord(word.into())], "{said}");
+        assert!(hole.others.is_empty(), "{said}: {:?}", hole.others);
+        others_are_sure(&all);
+    }
+}
+
+/// 7 can be the number of a drill, also when the hole goes through.
+#[test]
+fn a_drill_number_that_goes_through_asks() {
+    for unit in ["ALL DIMENSIONS IN INCHES", ""] {
+        for said in ["7 DRILL", "7 DRILL THRU"] {
+            let unit = text(unit, 60.0, 60.0);
+            let all = sizes_of(&with(&(leader(said, 100.0, 200.0, 30.0) + &unit)));
+            let hole = one(&all, "Ø7");
+            assert_eq!(hole.kind, Kind::Diameter);
+            for doubt in [Doubt::DrillNumber, Doubt::ByWord("DRILL".into())] {
+                assert!(hole.doubts.contains(&doubt), "{said}: {:?}", hole.doubts);
+            }
+        }
+    }
 }

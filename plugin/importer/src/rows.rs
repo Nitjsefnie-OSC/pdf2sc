@@ -43,6 +43,14 @@ pub fn behind(topic: Topic) -> (&'static str, &'static str) {
             "They show the part aslant. If one of them is a view of its own, look what the part lacks.",
         ),
         Topic::Plan => ("plan", "Each of them stands there once."),
+        Topic::Tables => (
+            "tables",
+            "The drawing names sizes by letters, and their numbers stand in a table. Such a table is not read: take these sizes from it.",
+        ),
+        Topic::Crowded => (
+            "crowded",
+            "The picture is full of small pieces, such as dust, a rough margin or very small text. The shortest, and what lies outside of the frame of the sheet, were not followed, so a line or a number of the drawing can be among them.",
+        ),
     }
 }
 
@@ -89,6 +97,16 @@ pub fn of_topic(aside: &Aside) -> Vec<String> {
         Topic::Pictorial => format!("The edges over a shaded picture of the part ({text})"),
         Topic::Plan => {
             format!("The numbers 1 to {text} in circles were taken as an inspection plan")
+        }
+        Topic::Tables => {
+            format!(
+                "The sheet has a table of sizes ({text} numbers): sizes named by a letter are missing"
+            )
+        }
+        Topic::Crowded => {
+            format!(
+                "Sizes may be missing: {text} small pieces of the picture were left out. Compare with the drawing"
+            )
         }
         // They stand in one row behind all others (texts.rs).
         Topic::Scales | Topic::Notes | Topic::Marks | Topic::Works | Topic::TitleBlock => {

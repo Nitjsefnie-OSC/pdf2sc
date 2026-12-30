@@ -8,6 +8,8 @@ mod beside;
 mod blunt;
 mod closed;
 mod continued;
+mod crowd;
+mod dots;
 mod fit;
 mod floors;
 mod grey;
@@ -32,6 +34,7 @@ mod shade;
 mod sharp;
 mod sheet;
 mod signs;
+mod slim;
 mod split;
 mod square;
 #[doc(hidden)]
@@ -117,6 +120,8 @@ struct Look<'a> {
     pic: &'a Grey,
     paper: u8,
     cap: f64,
+    /// The frame of the sheet, when it has one.
+    frame: Option<[f64; 4]>,
 }
 
 impl<'a> Look<'a> {
@@ -126,6 +131,7 @@ impl<'a> Look<'a> {
             ink,
             paper: f64::from(self.paper),
             cap: self.cap,
+            frame: self.frame,
         }
     }
 }
@@ -133,6 +139,7 @@ impl<'a> Look<'a> {
 fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet::Trace, Refusal> {
     let cap = words::letter_height(&all.list).ok_or(Refusal::NoNumbers)?;
     let shaded = shade::unshaded(pic, &mut ink, &mut all, cap);
+    let frame = crowd::frame(&all, [pic.w, pic.h]);
     let tones = tones::Tones::of(pic, &ink, paper, cap);
     let (mut all, mut dropped) = letters(&ink, all, cap).ok_or(Refusal::TooMuch)?;
     if let Some(t) = &tones {
@@ -142,6 +149,18 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     if words.taken.len() > MOST_LETTERS {
         return Err(Refusal::TooMuch);
     }
+    let chains = |ink: &Ink| thin::thinned(ink, |_| true).chains();
+    let chains = match &tones {
+        Some(t) => chains(&t.pale)
+            .into_iter()
+            .chain(chains(&t.black))
+            .collect(),
+        None => chains(&ink),
+    };
+    let mut load = crowd::Load::of(&chains, &all.id, ink.w, &words.taken);
+    if load.is_too_much() {
+        return Err(Refusal::TooMuch);
+    }
     let view = signs::Sheet {
         pic,
         id: &all.id,
@@ -149,7 +168,7 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     };
     let reader = text::Reader::new().ok_or(Refusal::BadPicture)?;
     let mut said = Vec::new();
-    let rows = reader.rows(&view, &words.words, cap)?;
+    let rows = reader.rows(&view, &words.words, cap, &mut load)?;
     for (w, own) in words.words.iter().zip(rows) {
         // What says nothing was lines.
         for p in &w.items {
@@ -161,29 +180,49 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
     }
     twofold::told(&mut said, &all.list, &mut words.taken);
     beside::doubted(&mut said, &all.list, &dropped);
+    let frame = frame.filter(|f| crowd::holds(f, said.iter().map(|s| s.at), 0.5 * cap));
     let is_line = |i: usize| !words.taken.contains(&all.id[i]);
-    let look = Look { pic, paper, cap };
+    let look = Look {
+        pic,
+        paper,
+        cap,
+        frame,
+    };
     let follow = |ink: &Ink| {
         let chains = thin::thinned(ink, is_line).chains();
-        let mut found = look.at(ink).lines_of(chains).ok_or(Refusal::TooMuch)?;
+        let mut found = look.at(ink).lines_of(chains);
         continued::completed(&mut found, look.at(ink).slip());
-        Ok::<_, Refusal>(found)
+        found
     };
-    // Arrows belong to the sizes, so they are in their tone.
+    // Arrows and dots belong to the sizes, so they are in their tone.
     let (mut found, part, ink) = match &tones {
-        Some(t) => (follow(&t.pale)?, Some(follow(&t.black)?), &t.pale),
-        None => (follow(&ink)?, None, &ink),
+        Some(t) => (follow(&t.pale), Some(follow(&t.black)), &t.pale),
+        None => (follow(&ink), None, &ink),
     };
+    let dots = dots::dots(ink, cap, is_line);
+    if let Some(p) = &part {
+        found.left += p.left;
+        found.margin |= p.margin;
+    }
+    let mut outside = Vec::new();
+    if let Some(frame) = frame.filter(|_| found.margin) {
+        // What looks like letters out there is no drawing either. The person is told what it says.
+        let is_in = |s: &text::Said| crowd::inside(&frame, s.at, 0.5 * cap);
+        (said, outside) = said.into_iter().partition(is_in);
+    }
+    let sight = look.at(ink);
     let edges = tones.as_ref().map(|t| &t.black);
-    let ink = arrows::Layers { ink, edges };
+    let layers = arrows::Layers {
+        sight: &sight,
+        edges,
+    };
     let round = part.iter().flat_map(|p| &p.bows).chain(&found.bows);
     let round: Vec<lines::Bow> = round.cloned().collect();
-    let slip = look.at(ink.ink).slip();
-    continued::continued(&mut found, &round, slip, cap);
+    continued::continued(&mut found, &round, sight.slip(), cap);
     let round = [round, found.bows.clone()].concat();
-    let mut arrows = arrows::arrows_on(ink, &mut found.strokes, &round, cap);
-    leader::reached(&mut found.strokes, &arrows, &look.at(ink.ink));
-    arrows.extend(arrows::arrows_on_bows(ink, &mut found.bows, cap));
+    let mut arrows = arrows::arrows_on(layers, &mut found.strokes, &round);
+    leader::reached(&mut found.strokes, &arrows, &sight);
+    arrows.extend(arrows::arrows_on_bows(layers, &mut found.bows));
     if let Some(p) = part {
         found.strokes.extend(p.strokes);
         found.bows.extend(p.bows);
@@ -203,9 +242,12 @@ fn traced(pic: &Grey, mut ink: Ink, mut all: Pieces, paper: u8) -> Result<sheet:
         size: [pic.w, pic.h],
         cap,
         lines,
+        left: found.left,
         bows: found.bows,
         arrows,
+        dots,
         said,
+        outside,
         pens,
         shaded,
     })

@@ -19,11 +19,12 @@ fn drawings() -> Vec<(String, Vec<u8>, Value)> {
     truth.into_iter().map(read).collect()
 }
 
-fn painted(bytes: Vec<u8>, dpi: f32) -> Vec<u8> {
+/// The picture, and how wide and high the sheet is in points.
+fn painted(bytes: Vec<u8>, dpi: f32) -> (Vec<u8>, [f64; 2]) {
     let drawing = Drawing::open(bytes).unwrap();
-    let (_, turn) = drawing.read_upright(0).unwrap();
+    let (sheet, turn) = drawing.read_upright(0).unwrap();
     let painted = drawing.paint_at(0, turn, dpi / 72.0).unwrap().unwrap();
-    painted.packed().unwrap().png
+    (painted.packed().unwrap().png, [sheet.width, sheet.height])
 }
 
 fn read(png: &[u8]) -> Page {
@@ -48,6 +49,17 @@ fn is_it(size: &Size, truth: &Value) -> bool {
     truth["kind"] == kind && value && same && near(size.count as f64, &truth["count"])
 }
 
+/// How far the number of a size that was read stands from that of the truth, in sheets: each as a share of its own sheet.
+fn apart(size: &Size, page: &Page, truth: &Value, sheet: [f64; 2]) -> f64 {
+    let middle = |k: usize| size.corners.iter().map(|c| c[k]).sum::<f64>() / 4.0;
+    let read = [middle(0) / page.width, middle(1) / page.height];
+    let said = [0, 1].map(|k| truth["at"][k].as_f64().map(|v| v / sheet[k]));
+    match said {
+        [Some(x), Some(y)] => (read[0] - x).hypot(read[1] - y),
+        _ => 1.0,
+    }
+}
+
 #[derive(Debug, Default)]
 struct Sums {
     all: usize,
@@ -58,9 +70,12 @@ struct Sums {
     silent: usize,
 }
 
+/// A picture with its name, how wide and high its sheet is in points, and what stands on it.
+type Sheet = (String, Vec<u8>, [f64; 2], Value);
+
 /// Reads these pictures and compares each with what stands on it.
-fn judged(all: &[(String, Vec<u8>, Value)]) -> Sums {
-    let one = |(name, png, truth): &(String, Vec<u8>, Value)| {
+fn judged(all: &[Sheet]) -> Sums {
+    let one = |(name, png, sheet, truth): &Sheet| {
         let page = read(png);
         let mut left: Vec<&Value> = truth["sizes"].as_array().unwrap().iter().collect();
         let mut sums = Sums {
@@ -73,17 +88,29 @@ fn judged(all: &[(String, Vec<u8>, Value)]) -> Sums {
             .sizes_in(Some(unit))
             .map(|s| (s.sizes, s.notes))
             .unwrap_or_default();
-        let mut sizes = sizes;
-        // Of two that are read alike, the one without a doubt is the right one: else it would count as silent.
-        sizes.sort_by_key(|s| s.doubts.len());
         let mut said = String::new();
         for note in &notes {
             assert!(note.doubts.contains(&Doubt::Picture), "{name}: {note:?}");
         }
-        for size in &sizes {
+        // A number can stand twice on a sheet, and can be read twice. Each size is the one of the truth at its place: of all pairs
+        // that agree, the nearest are taken first. Whether a size has a doubt changes nothing here.
+        let mut pairs = Vec::new();
+        for (i, size) in sizes.iter().enumerate() {
+            let agree = left.iter().enumerate().filter(|(_, t)| is_it(size, t));
+            pairs.extend(agree.map(|(k, t)| (apart(size, &page, t, *sheet), i, k)));
+        }
+        pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let (mut found, mut taken) = (vec![false; sizes.len()], vec![false; left.len()]);
+        for (_, i, k) in pairs {
+            if !found[i] && !taken[k] {
+                (found[i], taken[k]) = (true, true);
+            }
+        }
+        let mut taken = taken.into_iter();
+        left.retain(|_| !taken.next().unwrap_or(false));
+        for (size, found) in sizes.iter().zip(found) {
             assert!(size.doubts.contains(&Doubt::Picture), "{name}: {size:?}");
-            if let Some(at) = left.iter().position(|t| is_it(size, t)) {
-                left.remove(at);
+            if found {
                 sums.right += 1;
             } else if size.value.is_some() {
                 sums.wrong += 1;
@@ -118,7 +145,10 @@ fn judged(all: &[(String, Vec<u8>, Value)]) -> Sums {
 }
 
 fn sums(dpi: f32) -> Sums {
-    let paint = |(name, bytes, truth)| (format!("{name} at {dpi}"), painted(bytes, dpi), truth);
+    let paint = |(name, bytes, truth)| {
+        let (png, sheet) = painted(bytes, dpi);
+        (format!("{name} at {dpi}"), png, sheet, truth)
+    };
     judged(&drawings().into_iter().map(paint).collect::<Vec<_>>())
 }
 
@@ -133,7 +163,9 @@ fn in_two_units() {
         let mut truth = truth.clone();
         truth["scale"] = serde_json::json!([1, "mm"]);
         let bytes = std::fs::read(folder.join(&file)).unwrap();
-        (file, bytes, truth)
+        let shot = Shot::open(&bytes).unwrap();
+        let sheet = shot.picture().0.map(|n| n as f64 * 72.0 / f64::from(dpi));
+        (file, bytes, sheet, truth)
     };
     let each = truth
         .iter()
@@ -152,7 +184,7 @@ fn at_100_dpi() {
     let sums = sums(100.0);
     println!("{sums:?}");
     assert!(
-        sums.right >= 126 && sums.wrong <= 8 && sums.silent == 0,
+        sums.right >= 129 && sums.wrong <= 8 && sums.silent == 0,
         "{sums:?}"
     );
 }
@@ -162,7 +194,7 @@ fn at_150_dpi() {
     let sums = sums(150.0);
     println!("{sums:?}");
     assert!(
-        sums.right >= 139 && sums.wrong <= 7 && sums.silent == 0,
+        sums.right >= 140 && sums.wrong <= 7 && sums.silent == 0,
         "{sums:?}"
     );
 }

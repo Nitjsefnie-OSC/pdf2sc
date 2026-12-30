@@ -3,6 +3,7 @@
 //! Provenance: original code.
 
 use super::areas::sheet_of;
+use super::arrows::arrows_of;
 use super::geometry::round;
 use super::ground::Ground;
 use super::reading::{Reading, Sort};
@@ -29,7 +30,7 @@ pub fn meaning(texts: Vec<Text>, unit: Option<Unit>) -> Result<Meaning, Refusal>
     let unit = unit.or(sizes.unit);
     let mut ground = Ground::new(&page);
     let runs = runs_of(&mut ground);
-    let others = sheet_of(&ground, &runs, &[]).others;
+    let others = sheet_of(&ground, &runs, &arrows_of(&ground)).others;
     let free = runs.iter().zip(&others).filter(|(_, why)| why.is_none());
     let loose = free.filter_map(|(r, _)| {
         let main = read_drawn(r, unit).into_iter().next()?;

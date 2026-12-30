@@ -116,7 +116,7 @@ fn kind_of(why: Option<Why>) -> Kind {
         None | Some(Why::Second | Why::Joined | Why::Tolerance) => Kind::Free,
         Some(Why::Title) => Kind::Title,
         Some(Why::Table) => Kind::Table,
-        Some(Why::Zone) => Kind::Zone,
+        Some(Why::Zone | Why::Outside) => Kind::Zone,
         Some(Why::Frame) => Kind::Frame,
         Some(Why::Scale) => Kind::Scale,
         Some(Why::Letter) => Kind::Letter,

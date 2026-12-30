@@ -2,12 +2,17 @@
 //! Provenance: port of `sheetOf` in `web/page/read-sheet.js`, of this repository.
 
 use super::areas::turned;
+use super::arrows::Arrows;
 use super::balloons::Balloons;
+use super::frame::{Words, frame_of};
 use super::geometry::{Area, box_of, grown, holds};
 use super::grids::{grids, rim_of};
 use super::ground::Ground;
+use super::leaders::leaders_of;
 use super::phrases::is_title;
+use super::read_texts::item;
 use super::run::Run;
+use super::speaks::asks_for_shape;
 use crate::shapes::Point;
 
 pub struct Parts {
@@ -15,6 +20,8 @@ pub struct Parts {
     flats: Vec<Area>,
     pub tables: Vec<Area>,
     pub rim: Option<Area>,
+    /// That is a frame far from the edge of the page: each text outside of it is told to the person.
+    pub inner: bool,
     all: Area,
     pub size: [f64; 2],
 }
@@ -70,13 +77,12 @@ fn no_views(
     tables
 }
 
-/// `tips`: of the arrows of the page.
 pub fn parts(
     runs: &[Run],
     ground: &Ground,
     turn: [f64; 2],
     balloons: &Balloons,
-    tips: &[Point],
+    arrows: &Arrows,
 ) -> Parts {
     let up = |p: Point| turned(turn, p);
     let (w, h) = (ground.width, ground.height);
@@ -88,11 +94,41 @@ pub fn parts(
         .collect();
     let lines: Vec<[Point; 2]> = ground.lines.iter().map(|l| l.ends.map(up)).collect();
     let rim = rim_of(&lines, all, size);
+    // A sheet that fills only a part of its page: its frame is the edge, and what lies outside of it is no drawing.
+    let is_size = |i: usize| {
+        let text = &runs[i].text;
+        // A number alone says nothing: a film has one beside its sheet.
+        let bare = text.chars().all(|c| c.is_ascii_digit() || ".,".contains(c));
+        let main = item(runs, i, None).map(|item| item.main);
+        main.is_some_and(|m| m.is_size() && !m.loose && !bare) || asks_for_shape(text)
+    };
+    let said = || -> Vec<Words> {
+        let all = words.iter().enumerate();
+        all.map(|(i, x)| Words {
+            middle: x.1,
+            title: x.2,
+            size: is_size(i),
+        })
+        .collect()
+    };
+    let paths = || {
+        let one = |a| {
+            let its = leaders_of(ground, &arrows.ends, a).into_iter().flatten();
+            [a.tip].into_iter().chain(its).map(up).collect()
+        };
+        arrows.all.iter().map(one).collect()
+    };
+    let frame = match rim {
+        Some(_) => None,
+        None => frame_of(&lines, &said(), size, paths),
+    };
+    let (within, share) = frame.map_or((all, 0.06), |f| (f, 0.01));
+    let rim = rim.or(frame);
     // The pieces of the sheet's frame touch the title block, and would make one group of both.
     let rimmed = |[a, b]: &[Point; 2]| {
         [0, 1].into_iter().any(|i| {
-            let edge = 0.06 * size[i];
-            (a[i] - b[i]).abs() < 0.4 && (a[i] < all[i] + edge || a[i] > all[i + 2] - edge)
+            let edge = share * size[i];
+            (a[i] - b[i]).abs() < 0.4 && (a[i] < within[i] + edge || a[i] > within[i + 2] - edge)
         })
     };
     let bare = lines.iter().enumerate();
@@ -119,7 +155,7 @@ pub fn parts(
             .map(|(_, x)| x.1)
             .collect()
     };
-    let tips: Vec<Point> = tips.iter().map(|p| up(*p)).collect();
+    let tips: Vec<Point> = arrows.all.iter().map(|a| up(a.tip)).collect();
     let tables = no_views(tables, &bare, &of(false), [&of(true), &tips], size);
     // What lies between a title block and the sheet's frame belongs to it.
     for b in &mut title {
@@ -155,6 +191,7 @@ pub fn parts(
         flats,
         tables,
         rim,
+        inner: frame.is_some(),
         all,
         size,
     }
